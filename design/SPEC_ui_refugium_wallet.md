@@ -1,6 +1,6 @@
 # SPEC — Refugium Wallet desktop UI (`mr-gui`)
 
-> **Status: DRAFT 6 (2026-10-04).** Draft 1 (9fafadd) came from the UI brainstorm
+> **Status: DRAFT 7 (2026-10-04).** Draft 1 (9fafadd) came from the UI brainstorm
 > with Brian. Draft 2 (2cb9d22) folded review round R1 (`design/agent-reports/UI-R1-*`).
 > Draft 3 (921d353) folded round R2 (`UI-R2-A-facts.md`: 0 C / 3 I;
 > `UI-R2-B-ux-safety.md`: 1 C / 12 I) and Brian's epoch-numeral ruling. Draft 4 folds
@@ -12,7 +12,9 @@
 > (`UI-R4-A-facts.md`: 1 C / 3 I; `UI-R4-B-ux-safety.md`: 3 C / 12 I), cited as [A4-C1]
 > and so on, and Brian's rulings of 22:52 to 22:57: the SeedHammer is the seed sitting
 > with an offline computer as fallback (D14), random seed letters, and one shared hot
-> child. Not yet re-reviewed.
+> child. Draft 6 is 4fd0133. Draft 7 folds round R5 (`UI-R5-A-facts.md`: 1 C / 7 I;
+> `UI-R5-B-ux-safety.md`: 1 C / 10 I), cited as [A5-C1] and so on. Not yet
+> re-reviewed.
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
 > The format spec is `bg002h/mnemonic-refugium` `design/SPEC_refugium_mr1.md`
@@ -64,9 +66,9 @@ plates (§12) [B2-I9].
 | D9 | Epochs are Roman numerals. Epoch 0 is **Origin**, drawn with the shield glyph; numeral n is mr epoch n (Brian, 2026-10-04 22:12) (§5.4). |
 | D10 | Dark theme first; a light theme later. |
 | D11 | Heir cards are **sealed** by default (§9). |
-| D14 | **The SeedHammer is the sitting** (Brian, 2026-10-04 22:52, 22:56 "SeedHammer + fallback"). Refugium says how many seeds the set needs; the creator makes them on a Coldcard, a Jade or with dice, with word 1 random (the seat map places each letter); the SeedHammer checks the set (count, distinct letters) before engraving any ms1 plate, and runs the closing check. An offline computer runs whatever the fork cannot do yet. The hot seed is one **shared** BIP-85 child (22:57), made on the parent's signer. |
 | D12 | Wizard steps are numbered in Arabic numerals (1 to 9 since draft 5), so they never read as epochs. |
 | D13 | **No cold seed on the online computer; offline sitting for cold seeds** (Brian, 2026-10-04 22:31). The online app never accepts a cold seed, BIP-39 passphrase or ms1 string. Its **one exception is the hot wallet's seed** (Brian, 22:32): the app holds that one seed and signs the spending wallet with it (§4.6). Engraving and checking ms1 plates and mr's checks of seeds against the card run in **sittings** (§4.6, D14). Not chosen: running the whole app offline (it loses the node and dashboard), or typing seeds on the online computer. |
+| D14 | **The SeedHammer is the sitting** (Brian, 2026-10-04 22:52, 22:56 "SeedHammer + fallback"). Refugium says how many seeds the set needs; the creator makes them on a Coldcard, a Jade or with dice, with word 1 random (the seat map places each letter); the SeedHammer checks the set (count, distinct letters) before engraving any ms1 plate, and runs the closing check. An offline computer runs whatever the fork cannot do yet. The hot seed is one **shared** BIP-85 child (22:57), made on the parent's signer. |
 
 ## 3. Naming and repository
 
@@ -105,8 +107,8 @@ starts.
 | `plates_to_destroy` also returns | Which seeds need a new export or sitting after a change (§8.2) |
 | `letter_check` | A seed's letter (word 1's block) and fingerprint |
 | `seat_records` | Sitting only. From a seed, passphrase and seed plan: each seat's key record (`[fp/path]xpub`), master fingerprint, letter and seat-check line; and the checks a seed-free mint can only print: letter against seed, the 12-word refusal, the language consent, "a seed that derives no seat's key", a seed with a seat's fingerprint but another key, and BIP-85 child detection on cold seats (a `create` check reused here, not part of `mr verify`) [A3-I3, A4-M3] |
-| `hot_child` | Fallback sitting only (normally the signer's BIP-85 menu, §4.6.4). The BIP-85 hot child under mr's history rules, with the checks that need the parent: the sibling card's child entry is this seed's, `--first-hot-child` disproof, the no-seat parent's passphrase typed twice, the parent is not a detected child. Returns the words and the public record (index, letter, fingerprint, BIP 86 account xpub, hot seat key, four first addresses) |
-| `verify_set` with seeds | Sitting only. mr's closing runs (set, per kit, per-seed extra-plate rehearsal), plus seat-map letters and Fingerprints TLV against the seeds and the hot seat against the parent's child, with the child-detection re-check from `seat_records`; per-copy `--digest`; takes passphrases (§14 item 11) |
+| `hot_child` | Fallback sitting only (normally the signer's BIP-85 menu, §4.6.4). Also the preconditions of mr's `--hot-on` form: `--hot` on this card, a hot seat on the named card, that card not compromised and the newest with a child of this parent [A5-C1, A5-M9]. The BIP-85 hot child under mr's history rules, with the checks that need the parent: the sibling card's child entry is this seed's, `--first-hot-child` disproof, the no-seat parent's passphrase typed twice, the parent is not a detected child. Returns the words and the public record (index, letter, fingerprint, BIP 86 account xpub, hot seat key, four first addresses) |
+| `verify_set` with seeds | Sitting only. mr's closing runs (set, per kit, `--seat-lines` for sealed and executor-mode heirs, per-seed extra-plate rehearsal), plus seat-map letters and Fingerprints TLV against the seeds and the hot seat against the parent's child, with the child-detection re-check from `seat_records`; per-copy `--digest`; takes passphrases (§14 item 11) |
 | `create` from public records | Online. Mint from key records and the hot child's public record, with no seed in the call. Everything but the hot child already mints seed-free today, as prints; `--hot-child` and `--hot-on` need an mr1 change (§14 item 7) [A3-I3, A4-I2] |
 
 **App crates** (GUI-free crates in this repo, testable without a window): Core RPC and
@@ -186,12 +188,13 @@ dice, as in mr1 [A3-I6].
 
 ### 4.4 SeedHammer [B-I3, A-I14, A2-I3]
 
-- The engraver receives each plate's string by one named channel per plate kind
-  (*pending*: QR shown on this screen for the engraver's camera, or typed on the
-  engraver). ms1 plates are engraved from a sitting, so the engraver is brought to the
-  sitting computer for them; the card and mk1 plates are engraved from the online app.
-  A secret string is shown only on that channel's screen, only while that plate is
-  being sent.
+- The SeedHammer II has a touchscreen, a display and an NFC reader, and no camera
+  (firmware ea4b65b) [A5-I1]. ms1 plates are made on the SeedHammer from the words
+  typed on its touchscreen (§4.6.3), so no secret string leaves any computer. The card
+  and mk1 plates reach it from the online app by one channel per plate kind (*pending*:
+  NFC from a phone or reader, or typed on its touchscreen; QR needs a camera it lacks).
+  The upstream firmware has no BIP-39 passphrase entry; the seed sitting does not need
+  one (§4.6.3) [A5-M7].
 - **Blocker:** engraving the `mr1` card needs the `mr1` port in the SeedHammer fork,
   which does not exist yet, and mr1 documents no other route. Until the port ships,
   step 6 cannot finish for the card, so Create cannot reach registration. The port is
@@ -204,26 +207,38 @@ pipeline (`desktop-app/RECOMMENDATION.md`). Its recommendation, *pending* Brian'
 decision, is Slint (pure Rust) confirmed by a spike, with one Nix flake cross-building
 all three platforms. This spec is framework-neutral.
 
-### 4.6 Online app, seed sitting and closing sitting (D13, D14) [R3, R4]
+### 4.6 Online app, seed sitting and closing sitting (D13, D14) [R3, R4, R5]
 
 **Why this works.** Daily use and every future epoch need only public keys: members
 differ only in the unhardened branch (`/<M;N>/*`), so each seat's one account xpub
 covers every epoch and slot (mr1 spec §2). A new key round (a move, or a seed reused at
-the same seat) is a fresh USB export for a seed on a signer, and a sitting that reads
-its ms1 plate for a seed on no signer [A4-M8]. Signing happens on the signer. A cold
+the same seat) is a fresh USB export for a seed on a signer, and needs the seed loaded
+from its plate (§4.6.6) for a seed on no signer. Signing happens on the signer. A cold
 seed is needed only to engrave and check its ms1 plate and for mr's checks that compare
-seeds with the card. Those run in **sittings** (D14): on the SeedHammer, or on an
-offline computer as the fallback.
+seeds with the card. Those run in **sittings** (D14).
+
+**Who does what** (D14, with [A5-I2]). The **SeedHammer** fork takes the seed words on
+its touchscreen, shows each seed's letter, checks the set, and engraves and reads back
+the plates. Everything that is mr's own logic (seat records, child detection, the
+closing runs, address checks) runs in `mr-codec` on the **offline computer** (the
+Refugium Sitting image, §4.6.2), and moves to the SeedHammer only feature by feature,
+each one passing `mr-codec`'s test vectors, since the fork is a second implementation
+in Go (§4.1, §14 item 8). The SeedHammer II has no camera: it has a touchscreen, a
+display and an NFC reader [A5-I1].
 
 #### 4.6.1 The online app
 
 - **Its one seed is the shared hot child** (Brian, 2026-10-04: 22:32 one hot seed;
   22:34 "Child from sitting"; 22:57 "One shared child"): the BIP-85 child mr1 makes for
-  the cheap spending wallet, shared by every setup of the profile through mr's
-  `--hot-on`. It arrives once, through the **hot-seed field** (§4.6.4), lives in the
-  encrypted profile file (§10.3), signs the spending wallet (BIP 86 account 0, the
-  purpose mr writes) and fills the hot seat of any template that has one. Because the
-  child is shared, a compromise of this computer touches every setup at once (§7).
+  the cheap spending wallet. mr shares a child between cards only through `--hot-on`,
+  which needs a hot seat on both cards, so for cheap-wallet-only setups (the default)
+  **only the first setup carries `--hot-child`**; later setups mint without one and
+  the first card's bundle entry names the wallet (*default*; §14 item 7 asks the mr1
+  thread whether later cards should name it too) [A5-C1]. Setups with a hot seat
+  follow mr's `--hot-on` rules (§4.1). The seed arrives once, through the **hot-seed
+  field** (§4.6.4), lives in the encrypted profile file (§10.3), and signs the spending
+  wallet (BIP 86 account 0, the purpose mr writes). A compromise of this computer
+  touches every setup that names the child (§7).
 - **No other field takes a seed.** Every field except the hot-seed field and the two
   passphrase fields (profile passphrase, RPC password; masked, kept out of history)
   refuses and clears text holding a run of 6 or more BIP-39 words, or the prefix `ms1`,
@@ -232,183 +247,206 @@ offline computer as the fallback.
   If these are the words of one of your cold seeds, treat that seed as exposed: before
   any deposit, make a new seed for its seat; if the setup holds coins, plan a move
   (Recovery manual)." In "Kept at" the first line is gentler ("Use a code, not a list of
-  ordinary words"), and the hint says so up front [B3-I5, B4-N2].
-- **The hot-seed field refuses paste** and is typed word by word [B4-M7]. It refuses a
-  seed whose letter is not free or whose index is below mr's history floor, with mr's
-  texts; that the words are child i of the parent is confirmed by the closing sitting.
-- **Keys come from signers** over USB at each seat's Refugium path, for every cold seed,
-  including seeds that will not stay on a signer (an heir's seed is loaded, exported and
-  then wiped, §4.6.3). Holder seeds come as key records (`[fp/path]xpub`) from the
-  holder's own export [A3-I2]. After minting, the library mints the set's mk1 strings
+  ordinary words") [B3-I5, B4-N2].
+- **Keys come from signers** over USB at each seat's Refugium path, during the seed
+  sitting (§4.6.3), for every cold seed, including seeds that will not stay on a
+  signer. Holder seeds come as key records (`[fp/path]xpub`) from the holder's own
+  export [A3-I2]. After minting, the library mints the set's mk1 strings
   (`--from-md1`), which step 6 engraves and the app keeps as the set's public keys.
-- **Letters** come from the seed sitting, typed into the online app by the user as one
-  letter and the seed's 8-digit fingerprint per seed; the app checks each fingerprint
-  against the signer's export. A signer reports no letter [A3-M1]. mr's fixed texts for
-  letters it cannot check ("typed, not checked …") are shown verbatim, with the app's
-  note beside them: "the closing sitting checks this (step 7)" [A4-M9].
+- **Letters.** The user types each seed's letter, as the SeedHammer shows it, against
+  the key the app just exported. A signer reports no letter, and the binding of letter
+  to seat is checked by the closing sitting [A3-M1, B5-I7]. mr's fixed texts for
+  letters it cannot check are shown verbatim, with the app's note beside them: "the
+  closing sitting checks this (step 7)" [A4-M9].
 
-#### 4.6.2 Sitting rules (both kinds of sitting)
+#### 4.6.2 Sitting rules
 
-- **Where** (D14, Brian 2026-10-04 22:52 and 22:56): the **SeedHammer** is the
-  sitting device. It is offline by design, has a camera for plan QR codes and engraves
-  the plates. The fork must grow the sitting features (§14 item 8); until it has each
-  one, the **offline computer** runs it instead: a computer that is never online, or a
-  live system started with networking off. *Default*: the project ships a reproducible
-  minimal live image, **Refugium Sitting**, with `mr-gui`, its fonts and a screen
-  reader, built by the D2 pipeline. It boots on x86-64 PCs and Intel Macs; Apple
-  Silicon Macs cannot boot it, and Secure Boot needs a signed shim (*pending* the
-  plan) or Secure Boot turned off. Step 1 shows a "what you will need" card naming the
-  route and a wired keyboard, so nobody finds out at step 3 [B4-I8].
+- **The offline computer.** A computer that is never online, or a live system started
+  with networking off. *Default*: the project ships a reproducible minimal live image,
+  **Refugium Sitting**, with `mr-gui`, its fonts and a screen reader, built by the D2
+  pipeline. It boots on x86-64 PCs and Intel Macs; Apple Silicon Macs cannot boot it,
+  and Secure Boot needs a signed shim (*pending* the plan) or Secure Boot off. Step 1
+  shows a **"what you will need" card**: the route, a wired keyboard, an x86 computer
+  (or, on Apple Silicon only, a second computer), how many seeds, plates and sittings,
+  the expected remakes (§4.6.3), and the Coldcard firmware floor [B4-I8, B5-M10]. A
+  user who needs a screen reader runs every sitting on the offline computer [B5-M8].
 - **Network refusal** (offline computer). "Network up" means any non-loopback
   interface with carrier or association, any non-link-local address on a non-loopback
   interface, any default route, or a Wi-Fi or Bluetooth radio that is not blocked or
-  off [A4-M1]. The sitting refuses to start while any of these holds, names what it saw
-  and how to turn it off on that platform, and re-checks while it runs; if one comes up,
-  it blanks every secret, shows one non-secret screen (the plate in progress, if any)
-  and stops. There is no override. A Bluetooth keyboard therefore cannot be used.
-- **Memory only for secrets.** A sitting writes no secret anywhere. Public results
-  (letters, "plate verified", typed public plate strings) are saved as they are made,
-  so a crash costs no finished work [B4-I4, B4-M4]. Secrets follow §10.1. The
-  screen-reader opt-in for secret widgets is offered here.
+  off. The sitting refuses to start while any holds, names what it saw and how to turn
+  it off, and re-checks while it runs; if one comes up, it blanks every secret, shows
+  one non-secret screen (the plate in progress, if any) and stops. No override. A
+  Bluetooth keyboard cannot be used. On the SeedHammer, the fork keeps the NFC radio
+  off while any secret is held [A5-M7].
+- **Secrets in memory only.** No sitting writes a secret. Public results are kept on
+  the user's drive (offline computer) or, on the SeedHammer, erased from it at the end
+  of the sitting ("erase this setup's data from the engraver"), since they include
+  every xpub of the set [B5-M3].
 - **The plan comes first.** A sitting opens by showing its plan in the library's step
-  1 words (template, thresholds, heirs, every deadline, network, seats) and asks the
-  user to confirm it before any seed is typed.
-- **Policy words.** The seed sitting shows a short **policy check** (6 words computed
-  from the template and its settings) that the user writes on paper; the closing
-  sitting recomputes it from the steel card and refuses on a mismatch [B4-I3]. Named
-  "policy check", never "digest", to stay apart from mr's card digest [A4-N3].
-- **Channels.** Online app to sitting: a QR shown on the online screen (SeedHammer's
-  camera), or on the fallback a dedicated FAT32 or exFAT drive that the sitting mounts
-  only when the user picks it, `noexec,nodev,nosuid`, reads by name and unmounts. The
-  plan carries a random plan id and the draft revision; the online app refuses results
-  for another plan. Sitting to online app: only what the user types (letters,
-  fingerprints, the "plate verified" words, `sc:` lines), which is public. The plan holds
-  every xpub of the setup when one is known, so the online app says to wipe the drive
-  after use and lists it under abandon [B3-I1, B4-M4].
+  1 words and asks the user to confirm it before any seed is typed. The SeedHammer's
+  plan is small and typed on its touchscreen: the number of seeds and the letters
+  already in use [A5-I1].
+- **The paper.** The user keeps a short **check sheet**, written by hand, headed
+  "Check sheet: not a seed", in words from a list disjoint from BIP-39 [B5-N2]. At step
+  1 it gets the **policy check** (6 words from the template and its settings, shown
+  when the user approves the plan); the closing sitting recomputes it from the steel
+  card, shows the policy in words too, and adds the first and last 10 characters of
+  the address step 9 will hand out and of the spending wallet's first address. Steps 8 and 9 tick the signers against this paper
+  [B5-C1]. A legitimate edit after the sitting invalidates the sheet, and a lost sheet
+  is replaced, by a seed-free **policy sitting** that confirms the plan in words, shows
+  what changed and issues a new sheet [B5-I2].
+- **Channels** (offline computer). A dedicated FAT32 or exFAT drive that the sitting
+  mounts only when the user picks it, `noexec,nodev,nosuid`, reads by name and
+  unmounts. The plan carries a random plan id and the draft revision; the online app
+  refuses results for another plan. What comes back is typed by the user and public.
+  The online app says to wipe the drive after use and lists it under abandon.
 
 #### 4.6.3 Seed sitting (wizard step 3) [D14]
 
 Brian's flow (2026-10-04 22:52): Refugium says how many seeds the set needs; the creator
-makes them on a Coldcard, a Jade or with dice; then takes the words to the SeedHammer,
-which checks the set before it engraves anything.
+makes them on a Coldcard, a Jade or with dice; the SeedHammer checks the set before it
+engraves anything. The online app, the signer and the SeedHammer sit side by side; the
+online app never sees a word.
 
-1. **Make the seeds** outside the app, one per seed the plan names, by the device's
-   ordinary generate flow or with dice. Word 1 is **not** chosen: each seed's letter is
-   whatever its word 1 gives, and the seat map places it. So 12-word seeds are allowed
-   (mr's `--accept-12-word` confirmation: "word 1 was not chosen") [Brian 22:55].
-   - **Coldcard entropy advisory** [A4-C1]. Coldcard's own changelog ("July 2026
-     Security Advisory", firmware 3e32e32) says firmware from 2021 to July 2026
-     produced poor entropy and that master seeds can be trusted only from releases
-     after 5.6.0 (Mk4, Mk5), 1.5.0Q (Q), 4.2.0 (Mk3) and 6.6.0 (Edge). A seed made on a
-     Coldcard needs at least 5.6.1, 1.5.1Q or 6.6.1X (*default*: the release after each
-     listed level, since the advisory is ambiguous about the level itself). The guide
-     asks, for every seed, "Was this seed generated on a Coldcard before those
-     versions?" and refuses it if so, and step 4 reads each Coldcard's firmware version
-     over USB and refuses a Coldcard below the floor for making seeds. Other vendors'
-     advisories are not yet checked (§14 item 12).
-   - Non-English seeds are refused in v1 Create (*default*): Jade validates only
-     English, and mr's checklist needs a signet rehearsal per non-English seed before
-     registration, which v1 does not offer [B4-I10].
-2. **Load and export.** Every cold seed the creator makes is on a signer at least once
-   (where it was made, or loaded), and its key is exported over USB in step 4. A seed
-   that signs at slot 0 stays on its signer. An heir's seed, or any seed that never
-   signs at slot 0, is wiped from the device after its plate is verified and step 4's
-   export is done; between sittings it then lives only on its plate [B3-I4]. Step 2
-   shows how many devices the plan needs; with fewer devices than the creator's signing
-   seeds but at least a quorum, the extra signing seeds become **plate-only** (loaded
-   only to sign); with fewer than a quorum, Create refuses and says why [B4-I6].
-3. **The SeedHammer check, before any engraving.** The user types each seed's words
-   into the sitting. The sitting shows each seed's letter and fingerprint and checks
-   the whole set: the count matches the plan, every letter is distinct, and no letter
-   is one the user's other seeds already use (the plan lists them). On a clash it says
-   which seed to remake ("Seeds 2 and 5 both have letter K: wipe seed 5 from its device
-   and make a new one") and checks again. Nothing is engraved until the whole set
-   passes, so no plate is cut for a seed that is then remade [Brian 22:52].
-4. **Passphrase**, per seed if any: masked, entered twice, with a reveal toggle, under
-   mr's storage-separation rules. A seed that will live on a Coldcard gets a warning on
-   a non-ASCII passphrase, which Coldcard 5.6.2 and later rejects [A4-M7].
-5. **Engrave and read back** each ms1 plate: checksum, letter, fingerprint (the
-   expected string is never shown). A spoiled plate is destroyed before a retry
-   ("deform or grind it; it holds seed <L>").
-6. **Checks with the seeds** (`seat_records`): the 12-word and language rules, a seed
-   that derives no seat's key, a seed with a seat's fingerprint but another key, and
-   BIP-85 child detection against every seat key the plan already carries (a child of a
-   given seed on a cold seat is refused with no override) [A4-M3, A4-N6]. Seats whose
-   key arrives later (holders) are re-checked at import and in the closing sitting
-   [B4-M5].
-7. **Result**, typed into the online app per seed: its letter, fingerprint and
-   "plate verified". The policy check goes on the user's paper.
+1. **Before any seed is made** (step 1's card and step 3's opening): the Coldcard
+   entropy advisory [A4-C1, B5-I4, A5-M2]. Coldcard's own changelog ("July 2026
+   Security Advisory") says firmware from 2021 to July 2026 produced poor entropy and
+   that master seeds can be trusted only from releases after 5.6.0 (Mk4, Mk5), 1.5.0Q
+   (Q), 4.2.0 (Mk3) and 6.6.0 (Edge). A Coldcard that makes a seed must run at least
+   5.6.1, 1.5.1Q, 6.6.1X or 6.6.1QX (*default*: the release after each listed level);
+   a signing Coldcard runs Edge, so 6.6.1X or 6.6.1QX. From those releases, a new seed
+   requires the user's own entropy (key presses, dice or coins), and the guide says so.
+   An existing seed is refused if the user answers yes to "Was this seed generated on a
+   Coldcard before those versions?" Step 3 reads each Coldcard's firmware version over
+   USB before it makes a seed; that is a backstop, since today's version does not show
+   the version that made an older seed.
+2. **Per seed, in turn:**
+   - **Make it** on the signer (its ordinary generate flow) or with dice entered on a
+     Coldcard (which computes the last word) [B5-M12]. Word 1 is random: the letter is
+     whatever word 1 gives, and the seat map places it. Seeds are **24 words**
+     (*pending*, decision card: random letters with remakes on a clash cost up to 4
+     bits, which puts a 12-word seed below mr's 128-bit floor, mr1 §5c) [A5-I4].
+     Non-English seeds are refused in v1 Create (*default*) [B4-I10].
+   - **Type it into the SeedHammer** from the signer's screen, while the device shows
+     it (Jade shows a new seed's words only during creation), never via paper [B5-I3,
+     A5-M8]. The SeedHammer shows its letter.
+   - **Check the letter** against the set so far and the letters already in use: the
+     hot child's, every lettered bundle entry's, letters an heir holds across cards,
+     and holders' letters, which go into the plan first [A5-M1, B5-I8]. A seed already
+     in the plan (the same seed reused from another setup) is matched by fingerprint
+     and is not a clash. On a clash, the newest seed is dropped from the SeedHammer and
+     wiped from its device, and a new one is made [B5-M1]. Step 2 shows "letters free:
+     N of 16" and the expected remakes (3 seeds: 18 % chance of a clash; 4: 33 %;
+     5: 50 %; 7: 78 %, about 8.8 seeds made on average) [A5-M1].
+   - **Export its key** over USB to the online app at its seat's Refugium path, and type
+     its letter there. A passphrase, if any, is set on the signer first; the SeedHammer
+     never needs it, since a letter does not depend on it [B5-I7].
+   - **Device slots** [B5-I5, A5-I7]. A Jade holds one wallet; a Coldcard holds one
+     master seed plus temporary seeds (Seed Vault). The library returns a load
+     schedule: a signing seed is made on the device that will keep it; any other seed
+     (an heir's, or a plate-only signing seed) is made as a Coldcard temporary seed, or
+     on a spare device, and the guide never wipes a device's master signing seed.
+3. **The set check, then engraving.** When the count matches the plan and every letter
+   is distinct, the SeedHammer engraves each ms1 plate and reads it back (checksum,
+   letter); a spoiled plate is destroyed before a retry ("deform or grind it; it holds
+   seed <L>"). Nothing is engraved before the whole set passes [Brian 22:52]. The
+   SeedHammer holds the words in memory until every plate is verified, so an
+   interruption before then loses only unengraved, unfunded seeds, which are made
+   again.
+4. **Seeds that do not stay on a signer** (heirs', plate-only) are cleared from their
+   temporary slot after the closing sitting passes, not before, so a mint or closing
+   failure needs no reload [B5-M2]. Between sittings they then live only on their plate.
+5. **Result, typed into the online app per seed:** "plate verified". Mint waits for it.
 
 **Resume.** A sitting that stopped asks per seed: "Is seed <L> already engraved?" (read
-it from the plate and keep the plate) and "Is it on a signer?" (type it from the
-device: Coldcard's View Secret, opened before any passphrase is applied, since with one
-active it shows an xprv, not words; Jade has no such screen, so a seed on a Jade
-without a plate is wiped and made again, which loses nothing because nothing is funded
-yet). A plate cut off mid-engrave is destroyed first ("it holds part of seed <L>")
-[B4-I7, A4-M7].
+it from the plate, §4.6.6, and keep the plate) and "Is it on a signer?" (Coldcard's View
+Secret, opened before any passphrase is applied, since with one active it shows an xprv;
+Jade has none, so a Jade seed without a plate is wiped and made again, losing nothing
+because nothing is funded). A plate cut off mid-engrave is destroyed first ("it holds
+part of seed <L>") [B4-I7, A4-M7].
 
 **Never "Import Codex32"** [A4-I3]. Coldcard 5.6.3's Import Codex32 reads an `ms1`
 string as a raw BIP-32 master secret, while a Refugium ms1 plate holds BIP-39 entropy,
-so importing a plate makes a different wallet. Every device guide and the Recovery
-manual say: load a seed by typing its words.
+so importing a plate makes a different wallet. Every guide and the Recovery manual say:
+load a seed by typing its words (§4.6.6).
 
 #### 4.6.4 The hot seed
 
-The hot child is made on the parent's signer, by its own BIP-85 menu (Coldcard Mk
-"Derive Seed B85", Coldcard Q "Derive Seeds (BIP-85)", Jade "BIP85"), 12 or 24 words
-(Coldcard's 18-word option is outside mr's convention and is not offered), with the
-parent's passphrase active [A4-N4]. The user types it into the hot-seed field, which
-computes its letter and refuses one that is not free or below mr's floor, with mr's
-text; the user then tries the next index. No paper copy is needed. The closing sitting
-confirms the words are child i of the parent. On the fallback, the offline computer can
-derive the child instead (`hot_child`), and then the words cross by typing, from a
-second computer or from paper destroyed after use [B3-I9]. A later setup reuses the
-shared child by mr's `--hot-on`, which needs the parent seed in `create` today (§14
-item 7) [A4-I2].
+- **Parent.** Step 2 picks the parent among the creator's own seeds, under mr's rules
+  and texts: refused if an heir lists it or no role lists it; warned if it alone
+  satisfies a cold single-key path or a co-signer lists it. The guide asks whether the
+  parent's BIP-85 menu was used before; a BIP-85 wallet the user already keeps at index
+  0 to 15 is backed up by its own letter or swept, since mr reserves those indexes
+  [A5-M5].
+- **Making it.** On the parent's signer, by its own BIP-85 menu (Coldcard Mk:
+  Advanced/Tools > Derive Seed B85; Coldcard Q: Derive Seeds (BIP-85); Jade: Options >
+  Wallet > BIP85), with the parent's passphrase active, 12 or 24 words (Coldcard's
+  18-word option is outside mr's convention) [A5-N2]. A child is derived, not chosen,
+  so a 12-word child is fine.
+- **The hot-seed field** refuses paste and is typed word by word, with the index and
+  length the user chose typed beside it [A5-I6]. It refuses an index **at or below**
+  mr's history floor (mr's search takes the first index strictly above it), taken from
+  the cards in the bundle and `--first-hot-child`, and a child whose letter is not
+  free; the user then tries the next index. That the words are child i of the parent is
+  confirmed by the closing sitting, which shows the child's first address on the check
+  sheet (mr's "hot device check") [A5-M6].
+- On the fallback, the offline computer can derive the child instead (`hot_child`);
+  the words then cross by typing from a second computer, or by paper destroyed after
+  use [B3-I9].
 
-#### 4.6.5 Closing sitting (wizard step 7) [B3-C1, A3-I1, B4-C1]
+#### 4.6.5 Closing sitting (wizard step 7) [B3-C1, A3-I1, B4-C1, B5-C1]
 
 The only check of the minted card against the seeds off the online computer, and mr's
-closing checklist requires it. It runs on the SeedHammer or the fallback, after step 6.
+closing checklist requires it. It runs on the offline computer (§4.6, "Who does what").
 
-- **Input:** each kit's own copy of the `mr1` card, read from the steel (typed, or by
-  the SeedHammer), checked with mr's `--digest`, and the card digest printed on each
-  kit sheet [A4-M5]; the mk1 plates the runs need, read from the steel once here (the
-  only typed read-back of a public plate; step 6 checks only that it engraved) [B4-I4];
-  each seed read from its ms1 plate with its passphrase, which also rehearses recovery.
-- **Policy:** shown in the library's step 1 words; the policy check is recomputed and
-  must equal the one on the user's paper [B4-I3].
+- **Input:** each kit's own copy of the `mr1` card, typed from the steel and checked
+  with mr's `--digest` (the card digest is printed on each kit sheet); the mk1 plates
+  the runs need, typed from the steel once here (the only typed read-back of a public
+  plate); each seed read from its plate (§4.6.6) or typed from its signer, with its
+  passphrase, which also rehearses recovery. Typed public strings are saved to the
+  drive as they are entered [B4-I4].
+- **Policy:** shown in the library's step 1 words for the user to confirm, and its
+  policy check recomputed from the steel card must match the check sheet's [B4-I3].
 - **Runs**, exactly as mr's closing checklist prints them, through `verify_set` with
-  seeds: the set-level run, each kit's run, each per-seed extra-plate rehearsal; plus
-  the re-checks of child detection and of the hot seat filled from the parent's child.
-  Until the library's verify takes a passphrase (§14 item 11), a passphrase seed uses
-  mr's own fallback: left out of `--seeds` and its seats confirmed by device record
-  [A4-M4].
-- **What to register** [B4-C1]: for each member steps 8 and 9 will register or hand
-  out, the sitting shows each seat's xpub text as the signer will show it (with mr's
-  `kc:` key check), the policy in words and the first address. The user ticks each
-  against the signer's own screen in steps 8 and 9; the online app cannot tick it. A
-  member registered later gets the same check from a short **address-check sitting**.
-- **Kit sheets:** the sitting shows each kit's seat-check (`sc:`) lines, which the user
-  compares with the printed kit sheets before sealing any bag [B4-I2].
+  seeds: the set-level run; each co-signer's and each open heir's kit run; for each
+  sealed or executor-mode heir, `--seat-lines` with their own seed against their kit's
+  "seat key:" lines, without opening the bag [A5-I3, B5-I1]; each per-seed extra-plate
+  rehearsal; plus the re-checks of child detection and of the hot seat. Until the
+  library's verify takes a passphrase (§14 item 11), a passphrase seed uses mr's
+  fallback: left out of `--seeds` and its seats confirmed by device record.
+- **Check sheet** (§4.6.2): the policy check, the step-9 address and the spending
+  wallet's first address. The step-9 member and index are fixed in the plan at step 4,
+  and step 9 hands out exactly that [B5-M5]. A member registered later gets the same
+  from a short **address-check sitting**.
+- **Kit sheets:** the sitting shows each kit's "seat key:" lines, which the user
+  compares with the printed kit sheets before sealing any bag.
 - **Output:** pass, or the failing seats and plates mapped to an action, typed back as
   a short result line per run. Each closing-checklist item that needs seeds is ticked
   only by this; the online app offers no manual tick.
 
-**Holders.** A holder who made their own seed runs a **holder closing sitting**: no
-plan, just their kit's card copy, their kit's mk1 plates and their seed, running mr's
-per-kit command, and reads their seat's `sc:` line aloud to the creator, who compares
-it with the line the creator's closing sitting shows from the steel card. A sealed heir
-who made their own seed does this before the bag is sealed. It gates step 9 [B4-I2,
-B3-I11].
+**Holders.** A holder who made their own seed runs mr's kit command for their kit in
+their own sitting: an open heir or co-signer with their kit's card copy and mk1 plates,
+a sealed or executor-mode heir with `--seat-lines` and their kit sheet, never opening
+the bag. They read their seat's `sc:` line (from their own run) to the creator, who
+compares it with the line on that kit's sheet, which the closing sitting already checked
+against the steel [A5-I3, B5-M6]. It gates step 9.
 
 #### 4.6.6 Other sittings
 
+- **Load a seed from its plate** [B5-I6, A5-I7]: the offline computer (or the
+  SeedHammer fork, once it has the feature) reads an ms1 plate and shows its BIP-39
+  words for typing into a signer. This is the route for plate-only signing seeds, a
+  later setup that reuses an heir's seed, a replacement signer, and the heir's
+  recovery. The kit notes name it, and `ms-cli` as the command-line route.
 - **Plate re-check** (D-4): an ms1 plate is re-checked only in a sitting, whose result
   line returns "verified <date>".
-- **Restore the spending wallet** after "Open a setup from its plates" (§12): the
-  parent's signer derives the child again (§4.6.4), and the field takes it after the
-  closing-style check. mr's out-of-app restore line is shown too [B3-I8, B4-M9].
+- **Policy sitting** (§4.6.2): replaces a lost or stale check sheet; seed-free.
+- **Address-check sitting**: the check-sheet line for a member registered after
+  Create; seed-free, from the card and mk1 strings.
+- **Restore the spending wallet** after "Open a setup from its plates" (§12), only when
+  the user says the old computer was not lost or compromised: the parent's signer
+  derives the child again, and the field checks its letter and fingerprint against the
+  card's child entry [B5-I10, B5-M7].
 
 ## 5. Visual language
 
@@ -471,11 +509,14 @@ as small caps by design. Minimum sizes: 14 px body, 12 px tags.
 
 Text at 4.5:1 or better and controls at 3:1; targets of at least 44 px; full keyboard
 operation with a visible focus ring; real buttons, inputs and labels; screen-reader
-names for every icon-only control. Secret widgets are the one exception (§10.1).
+names for every icon-only control. Secret widgets are the one exception (§10.1). The
+SeedHammer has no screen reader, so a user who needs one runs every sitting on the
+offline computer, whose image carries one (§4.6.2); step 1's card asks [B5-M8].
 
 ## 6. Navigation
 
-Start screen: pick a profile (§4.2), or open a setup from its plates (§12). Then a left
+Start screen: pick a profile (§4.2), open a setup from its plates (§12), or report a
+lost or compromised Refugium computer (§7). Then a left
 sidebar: Overview, Receive, Epochs, Setups, Plates & kits, Signers, Recovery manual.
 The footer shows the node state, the network band when not mainnet, and "Cold keys stay on
 your signers and plates". On a narrow window the sidebar and the wizard's step rail stack above
@@ -498,21 +539,38 @@ the content.
   screen to catch a swapped destination. A destination in one of the user's own setups
   comes only from that setup's Receive (shown on its signer). A typed or pasted
   destination is shown in full, grouped, with "check it on the receiver's own screen",
-  and pasted text is re-read from the clipboard at confirm time and refused if it
-  changed. Every send signals RBF and offers a fee bump.
-- **This computer compromised** (an action on the spending wallet), following mr1 §7a
-  "Hot device lost or stolen" steps (0) to (4) [B4-C3, A4-I1]. Because the hot child is
-  shared, it covers every setup at once. (0) **Stop receiving** at once: every setup
-  where the child fills a seat, or is the cheap wallet, is marked COMPROMISED; Receive
-  and "Move the excess" refuse its addresses from then on, and D-2 shows it [B4-M10].
-  (1) Prepare the destination first: a member of another, uncompromised setup, or a
-  cold single-signature waypoint, shown on its signer. (2) Sweep the hot wallet there,
-  with a high fee and RBF, and count it as lost. (3) For a setup with a hot seat, move
-  every cold coin by mr's move procedure; where the hot path is already open at slot 0,
-  the screen says plainly that this is a race. (4) A new hot child comes only with a new
-  setup (`create` with `--retire-child` and the compromised setup given as
-  `--compromised`); later setups reuse that new child by `--hot-on`. The kit labels mr
-  prints for this are shown for the user to write on the kits.
+  with the limit stated plainly: "this computer cannot protect a payment from itself;
+  keep only small amounts here". Change goes to a fresh internal BIP 86 index. Every
+  send signals RBF and offers a fee bump [B5-M4].
+- **"This computer was lost or compromised"**, on the spending wallet and on the start
+  screen of a fresh install (where a lost computer is reported), renders mr1 §7a "Hot
+  device lost or stolen" in mr's own order and scope [B4-C3, A4-I1, A5-I5, B5-I9]. This
+  computer is "the device": every hot child whose words were ever on it, or on any
+  backup synced with it, is the thief's (X). Nothing is signed with X on this computer:
+  each signing step loads X, re-derived from its parent, onto a clean signer.
+  - **Scope.** A setup where X fills **any seat** is COMPROMISED. A cheap-wallet-only
+    setup (the default) keeps its members, which X cannot spend; only steps (2) and
+    (3) apply to it, and it stays a valid destination.
+  - **(0) Stop receiving** on every compromised setup at once: Receive and "Move the
+    excess" refuse its addresses from then on, and D-2 shows it [B4-M10]. The app shows
+    mr's label for every copy of its card (on the outside of a sealed bag) and the kit
+    notes, with the device name and loss date the user gives.
+  - **(1) Race the hot path first.** For each compromised setup, every UTXO whose hot
+    path is open now, or opens before a new set can be in every kit, at any epoch and
+    row: sweep it by any path open now, a path of the user's cold keys where one is
+    open, else the hot path with X on a clean signer; high fee, RBF, ready to bump.
+    Destination in mr's order: (a) a member of another setup where no lost child fills a
+    seat, or (c) a cold single-signature waypoint whose address is prepared before
+    anything else; never (b) in a race. mr forbids the ordinary move procedure on a
+    compromised card.
+  - **(2) Sweep the cheap wallet**, if the user can race the thief, to (a) or (c), and
+    count it as lost.
+  - **(3) A new set** (a new setup, through Create) given every compromised card as
+    `--compromised` and `--sibling`, `--retire-child` for every child that was ever on
+    this computer, and the newest card with a child of X's parent. Its new hot child
+    goes on a new device, which mr names in the kit notes.
+  - **(4) Sweep the rest** of each compromised setup into the new set, taking each
+    destination from the new card, and keep the old card, labelled.
 - **Epoch status tags** [B2-I11], each with icon and colour:
 
   | Tag | Trigger | Style |
@@ -565,19 +623,19 @@ library (§4.1); the UI never composes them.
 | Step | Screen | Must |
 |---|---|---|
 | 1 | Setup | Profile network (§4.2). A preset (`owner-heir`, `2of3-heir`, `3of5-2heirs`, each `wsh` by default or `-tr` in Advanced with "Jade cannot sign tap leaves") or Manual. Every preset's heir deadline is `after(1,260,000)` at Origin, moving by Δ (default 65,536 blocks, its duration worded by the library) each epoch [A4-N2]; `3of5-2heirs` adds heir 1's `older(65535)` (the library's duration after each deposit), and shows mr's alternative (a to-deadline row) worded by the library [B2-C1]. The slot table: Guided uses `none`; Advanced offers `classic` (with `--reorder-slot` where mr requires it) or edited rows. mr's preset privacy note. No plate count yet. |
-| 2 | People and roles | One participant per row: role (creator, co-signer, heir, or helper shown as "Executor"), which seeds their kit holds, a name kept only in the encrypted file. Per seed: made **by the creator** (step 3) or **by its holder** (their own device and their own sitting; they need an engraver, or engrave at the creator's sitting) [B4-M6]. Letters are not chosen here: they come from the seeds (§4.6.3). The number of devices the plan needs, and the plate-only rule (§4.6.3 rule 2). Each heir's card mode (mr1 §5c *Heir card modes*, §9). The spending wallet is a toggle, not a seat: the shared hot child (§4.6.1). A hot seat in the template only in Advanced or Manual, only where the hot-seat test passes, and only after the confirmation "This seat's seed lives in Refugium on this online computer. Whoever steals it can spend these coins by this path from <date>". The sibling question: list every other mr1 or md1 card on these paths, or attest there are none. A conservative round pre-check runs here (a letter-and-path match on a known card counts as a collision and bumps the round; an md1 sibling needs its keys); the mint's own sibling check must still pass, and a refusal there sends a signing seat back to a USB export and a seed on no signer back to a sitting [A4-M2]. |
-| 3 | Seed sitting | The online app shows the plan as a QR (or writes it to the drive) and waits; the sitting runs as §4.6.3 says. Back online, the user types each seed's letter, fingerprint and "plate verified", and the hot seed goes into the hot-seed field (§4.6.4). |
-| 4 | Keys and mint | Read the tip from the synced node (§4.2). Export each cold seat's xpub at its Refugium path over USB, and check its fingerprint against the one typed in step 3; then wipe the seeds that do not stay on a signer (§4.6.3 rule 2). Read each Coldcard's firmware version and apply the floor (§4.6.3). For a seed held by its holder: the holder brings the device, or the app imports the holder's key record, and the seat is confirmed by the holder closing sitting's `sc:` line (§4.6.5) [B4-I2]. Failure table, each row with the device's or library's text and a next action [B2-I5]: device not found; locked; Coldcard not on EDGE; Coldcard below the entropy floor; Coldcard not in Testnet Mode (Testnet4 on signet or testnet, Regtest on regtest); Jade cannot reach its PIN server; fingerprint differs from step 3 ("the seed or passphrase on this device is not seed <L>; do not continue"); two seats return the same key. Pre-flight [A2-I2, B2-I3]: the library's per-member signer warnings (`create_plan`), then one real registration on each chosen device of the member step 9 will hand out (computed now with `current`), named by `registration_name`, counting Jade registrations already recorded for other setups. A refusal returns to step 1 or 2 with the device's reason. **Mint** is disabled until every creator-made seed has "plate verified"; the disabled reason names the letters still missing [B3-C2]. The online mint uses the Fingerprints TLV (*default*). Then the library mints the card and the set's mk1 strings and shows the set id. |
+| 2 | People and roles | One participant per row: role (creator, co-signer, heir, or helper shown as "Executor"), which seeds their kit holds, a name kept only in the encrypted file. Per seed: made **by the creator** (step 3) or **by its holder** (their own device and their own sitting; they need an engraver, or engrave at the creator's sitting) [B4-M6]. Letters are not chosen here: they come from the seeds (§4.6.3); holders' letters are entered first, and the step shows "letters free: N of 16" with the expected remakes. The hot child's parent among the creator's own seeds (§4.6.4). The library's load schedule: how many devices, which seeds stay on which signer, which go to a Coldcard temporary seed or a spare device, and the plate-only rule (with fewer devices than the creator's signing seeds but at least a quorum, the extra signing seeds become plate-only, loaded from their plate to sign; with fewer than a quorum, Create refuses and says why) [B4-I6, B5-I5]. Each heir's card mode (mr1 §5c *Heir card modes*, §9). The spending wallet is a toggle, not a seat: the shared hot child (§4.6.1). A hot seat in the template only in Advanced or Manual, only where the hot-seat test passes, and only after the confirmation "This seat's seed lives in Refugium on this online computer. Whoever steals it can spend these coins by this path from <date>". The sibling question: list every other mr1 or md1 card on these paths, or attest there are none. A conservative round pre-check runs here (a letter-and-path match on a known card counts as a collision and bumps the round; an md1 sibling needs its keys); the mint's own sibling check must still pass, and a refusal there sends a signing seat back to a USB export and a seed on no signer back to a sitting [A4-M2]. |
+| 3 | Seeds and keys | The seed sitting, with the online app, the signer and the SeedHammer side by side (§4.6.3): each seed is made, typed into the SeedHammer, letter-checked and its key exported to the online app with its letter; then the set is engraved and the user types "plate verified" per seed. Coldcard firmware is read before any seed is made. The hot seed goes into the hot-seed field (§4.6.4). Failure table for the export, each row with the device's or library's text and a next action [B2-I5]: device not found; locked; Coldcard not on EDGE; Coldcard below the entropy floor; Coldcard not in Testnet Mode (Testnet4 on signet or testnet, Regtest on regtest); Jade cannot reach its PIN server; two seats return the same key. For a seed held by its holder: the holder brings the device, or the app imports the holder's key record; the holder's closing run confirms it (§4.6.5). |
+| 4 | Check and mint | Read the tip from the synced node (§4.2). Pre-flight [A2-I2, B2-I3]: the library's per-member signer warnings (`create_plan`), then one draft registration on each chosen device of the member step 9 will hand out, computed now with `current`; that member and its index are fixed in the plan [B5-M5]. Registrations are named by `registration_name`, counting Jade registrations already recorded for other setups. A refusal returns to step 1 or 2 with the device's reason. **Mint** is disabled until every creator-made seed has "plate verified"; the disabled reason names the letters still missing [B3-C2]. The online mint uses the Fingerprints TLV (*default*). The library then mints the card and the set's mk1 strings and shows the set id. |
 | 5 | Plate plan | The kits from `build_kits` (one kit rule, mr1 §1a; heir card modes, mr1 §5c). The extra mk1 plates (mandatory when the creator lists every seed; none for seats the card keys) appear attached to the ms1 plate the library names, or, on a one-seed card, as a place of their own with mr's label; never as a separate kit [A2-M3]. Each ms1 plate carries its letter label (Q33) and shows "engraved in the seed sitting" or "engraved by <holder>". "Kept at" is optional free text with the hint "use a code only you understand, not a list of ordinary words". A running total. |
 | 6 | Engrave | A queue of the public plates: each kit's copy of the card and the mk1 plates. Each is engraved and checked by the engraver's own confirmation; the typed read-back happens once, in the closing sitting [B4-I4]. Failure table: engraver disconnect, jam or power loss. Kit sheets: the library's closing checklist and kit notes, with the card digest, printable per kit (§10.4). |
-| 7 | Closing sitting | The closing sitting runs as §4.6.5 says. Back online, the user types each run's result line; a failure maps to "re-engrave plate X (destroy the old one)" or "back to step 4: the card is wrong" [B2-I6]. A sealed kit is sealed only after this pass and the `sc:` comparison [A2-M12]. |
-| 8 | Register signers | A grid of signer × member. Guided registers the member step 9 will hand out (done in step 4, adopted here); Advanced may add members and slots [A-M5, B2-I3]. Names from `registration_name`. On each device, the user ticks the policy, each seat's xpub and `kc:` against the closing sitting's screen, not the online app's [B4-C1]; then file deletion (§4.3). A refusal shows the device's text, offers another signer model, and states that no address is offered until a quorum is registered. Step 8 makes the setup **live** (§8.2). |
-| 9 | First address | The library's `current` at the setup's lead picks the epoch (slot 0); the index store and `index_check` pick the index. The address is shown on a signer and ticked against the closing sitting's first address; the on-screen text and Copy unlock only then [B4-C1, B2-M6]. Both limits in words, every duration from the library: "No non-quorum path can spend before block H (about Mon YYYY); heir 1 can spend this deposit <library duration> after it confirms: write that date on your deadline sheet" [B2-C1]. A copied address is excluded from clipboard history and cleared after 60 seconds. The calendar export (§11). The kit notes' device line names this computer as the hot child's device (mr1 §7a) [A4-M10]. Spending-wallet tab: its first BIP 86 address and the hot-balance ceiling (§7). |
+| 7 | Closing sitting | The closing sitting runs on the offline computer as §4.6.5 says, and the user completes the check sheet. Back online, the user types each run's result line; a failure maps to "re-engrave plate X (destroy the old one)" or "back to step 4: the card is wrong" [B2-I6]. A sealed kit is sealed only after this pass and the `sc:` comparison [A2-M12]. |
+| 8 | Register signers | A grid of signer × member. Guided registers the member step 9 will hand out (the step 4 draft registration, adopted here); Advanced may add members and slots [A-M5, B2-I3]. Names from `registration_name`. For each registration, adopted ones included, the user opens the device's own address view of that registered wallet at the planned index and ticks it against the check sheet's line, never against the online app's screen [B4-C1, B5-C1]; then file deletion (§4.3). A refusal shows the device's text, offers another signer model, and states that no address is offered until a quorum is registered. Step 8 makes the setup **live** (§8.2). |
+| 9 | First address | The library's `current` at the setup's lead picks the epoch (slot 0); the index store and `index_check` pick the index. The member and index are the ones fixed at step 4. The address is shown on a signer and ticked against the check sheet; the on-screen text and Copy unlock only then [B5-C1, B2-M6]. Both limits in words, every duration from the library: "No non-quorum path can spend before block H (about Mon YYYY); heir 1 can spend this deposit <library duration> after it confirms: write that date on your deadline sheet" [B2-C1]. A copied address is excluded from clipboard history and cleared after 60 seconds. The calendar export (§11). The kit notes' device line names this computer as the hot child's device (mr1 §7a) [A4-M10]. Spending-wallet tab: its first BIP 86 address, ticked against the check sheet's spending line (mr's hot device check), and the hot-balance ceiling (§7). |
 
 ### 8.1 Gating [B-C4, B3-C2]
 
-- Step 4 mints only when every creator-made seed has a verified ms1 plate and every
-  fingerprint matches its signer's export.
+- Step 4 mints only when every creator-made seed has a verified ms1 plate and a key
+  exported from its signer.
 - Step 5 opens only after step 4 has minted the card.
 - Step 7 opens when step 6 has engraved every public plate.
 - Step 8 opens only when every closing-sitting run passes and every closing-checklist
@@ -586,7 +644,7 @@ library (§4.1); the UI never composes them.
   following mr's checklist ("before the first deposit"). D-2 shows an outstanding one
   [B4-M10].
 - Step 9 offers an address only for a member registered on a quorum of signers, each
-  ticked against the closing sitting.
+  ticked against the check sheet.
 - A disabled "Continue" always shows its reason in text. There is no "continue
   without verifying".
 
@@ -597,12 +655,16 @@ library (§4.1); the UI never composes them.
   confirms before going on: an ms1 plate depends only on its seed; mk1 plates on their
   seat's key (seed, passphrase, seat, round) and on the card's (0, 0) stub, so a change
   of preset, template, epoch-0 lock or slot-0 row invalidates every mk1 plate; the card
-  depends on everything. The same call names which seeds need a new export or sitting;
-  only those results are refused, so a holder's untouched key stays valid [B4-I5]. A
-  pre-flight registration the change invalidates is listed for deletion on its device.
-- **Live setups.** A setup becomes live at its first registration (step 8). A live setup
+  depends on everything. The same call names which seeds need a new export or sitting,
+  and whether the check sheet needs a policy sitting; only those results are refused,
+  so a holder's untouched key stays valid [B4-I5, B5-I2]. A draft registration the
+  change invalidates is listed for deletion on its device.
+- **Live setups.** A setup becomes live at its first registration in step 8 or later;
+  step 4's registrations are draft ones [A5-M4]. A live setup
   is read-only: no step can be revisited and no plate of it is ever on a destroy list.
   Changing it means "Move to a new setup": a new setup, then mr1 §7a's move [B4-C2].
+  A live setup that never received anything can be **retired**: it keeps every plate
+  and its watch, and leaves Receive [B5-M11].
 - **Resume.** The online app holds no cold secret, so it resumes at its last step,
   treating an interrupted engraving as spoiled. A stopped sitting follows §4.6.3's
   resume.
@@ -685,11 +747,12 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
   with the exclusion checked at each start. The plan sets the KDF parameters, the
   passphrase strength floor and the auto-lock timeout.
 - The passphrase screen says: "Forgetting this passphrase loses names, places and
-  records here, never funds: your plates restore every setup, and your spending wallet
-  comes back from seed <L>'s plate through a sitting." [B3-M6]
+  records here, never funds: your plates restore every setup. Your spending wallet comes
+  back from seed <L>, unless this computer was lost or compromised, in which case
+  Refugium helps you sweep it instead." [B3-M6, B5-I10]
 - **Cold seeds are never stored** by the app or a sitting. Between sittings a signing
   seed lives on its signer and its plate; any other seed (an heir's) only on its plate
-  (§4.6.3 rule 2) [B4-N3]. The hot seed is the one secret in the profile file. Because
+  (§4.6.3 item 4) [B4-N3]. The hot seed is the one secret in the profile file. Because
   that file sits on an online computer, the hot wallet holds small amounts only (§7's
   ceiling).
 
@@ -729,16 +792,19 @@ copies.
   signers at the new seats' paths. A seed on no signer (an heir's) needs its ms1 plate
   at a sitting, and that plate is in the heir's kit, possibly sealed; the plan says so
   and offers the heir's own holder sitting (reading back an `sc:` line) or a new heir
-  seed instead [B4-I9]. Reusing the shared hot child (`--hot-on`) needs its parent seed
-  in `create` until §14 item 7 lands, so until then the parent's plate goes to a
-  sitting too [A4-I2]. The closing sitting (step 7) is always needed: it is mr's check
+  seed instead [B4-I9]. A later cheap-wallet-only setup makes no hot child (§4.6.1);
+  a later setup with a hot seat uses `--hot-on`, which needs the parent seed in
+  `create`, so such a setup waits for §14 item 7 [A4-I2, B5-M7]. The closing sitting (step 7) is always needed: it is mr's check
   of the new card against the seeds. Step 5 shows only the new plates needed (the new
   card and its mk1 plates). The bundle list on the card names sibling cards.
 - **Open a setup from its plates** (v1, watch-only): the `mr1` card strings plus the
   seats' keys from mk1 plates or the card (public data only, no seed). It rebuilds the
   deadlines, the watch wallet and the dashboard; D-5 reads "unknown, re-check your
   signers". This is how a user returns after losing the computer or the app passphrase.
-  It ends with "Restore your spending wallet" (§4.6.6) [B4-M9].
+  It first asks why: if the old computer was lost, stolen or may be compromised, it
+  opens "This computer was lost or compromised" (§7) and does **not** restore the
+  spending wallet, whose child the thief may hold; otherwise it ends with "Restore your
+  spending wallet" (§4.6.6) [B4-M9, B5-I10].
 - Moving a set to new keys (successor sets) follows mr1's rotation draft and is later.
 
 ## 13. Later (not in this spec)
@@ -755,8 +821,8 @@ mobile app.
 3. Jade PIN server (§4.3), with both QR modes' costs stated.
 4. SeedHammer channel per plate kind (§4.4).
 5. **Prerequisites before Create can finish** [B3-I15, B4-I11, A4-M4]: M0 (§4.1); the
-   SeedHammer fork's `mr1` port and sitting features (item 8), or the Refugium Sitting
-   image as the fallback (§4.6.2); item 7 for any setup with a spending wallet; item
+   SeedHammer fork's `mr1` port and its seed-sitting features (item 8); the Refugium
+   Sitting image (§4.6.2), which the closing sitting needs in any case; item 7 for any setup with a spending wallet; item
    11, or mr's interim device-record fallback, for any passphrase seed; and for mainnet
    the Refugium purpose number (Q35). mr1's heir card modes are merged (master
    384a9a1, §5c *Heir card modes*), so `build_kits` can make sealed kits.
@@ -770,13 +836,17 @@ mobile app.
    the child's public record instead, with the closing sitting confirming parentage. A
    child read from a signer's BIP-85 menu means the user may try several indexes, and
    sibling cards' child entries are confirmed only in the closing sitting [A3-M8,
-   A4-I2].
-8. **SeedHammer fork sitting features** (D14): read the plan QR; take typed seed words;
-   show letters and fingerprints and check the set (count, distinct letters, letters
-   already used) before engraving; encode and engrave ms1 plates with the BIP-39
-   meaning (`entr`), never Coldcard's raw-master Codex32 form [A4-I3]; read back plates;
-   `seat_records`' checks; the closing sitting's runs, policy check, `sc:` and `kc:`
-   lines and first addresses. Each feature the fork lacks runs on the fallback.
+   A4-I2]. Also: `--hot-on` needs a hot seat on both cards (mr1 L10994-10996), so a
+   shared cheap-wallet-only child is carried by the first card only; should later
+   cards name it in their bundle list? [A5-C1]
+8. **SeedHammer fork seed-sitting features** (D14): a typed plan (seed count, letters
+   in use); typed seed words on the touchscreen; each seed's letter and the set check
+   (count, distinct letters, letters in use) before engraving; words held in memory
+   until every plate is verified; ms1 plates with the BIP-39 meaning (`entr`), never
+   Coldcard's raw-master Codex32 form [A4-I3]; read-back; NFC off while a secret is
+   held; erasing the setup's data at the end. Later, feature by feature and only
+   against `mr-codec`'s test vectors: loading a seed from its plate, `seat_records`'
+   checks and the closing runs [A5-I2]. The SeedHammer has no camera [A5-I1].
 9. (closed by D14) Heir seeds between sittings: loaded on a signer only to export,
    then wiped once the plate is verified, so they live on their plate.
 10. (closed) The app never generates seeds; seeds come from signers or dice, as mr1
