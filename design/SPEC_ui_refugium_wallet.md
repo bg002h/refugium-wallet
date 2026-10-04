@@ -533,8 +533,8 @@ the content.
   its coins, absolute or relative. Selecting a column lists each path in words with
   its own opening, every duration from the library ("Heir 2 alone: from block H";
   "Heir 1 alone: <library duration> after each deposit, earliest block H") [A3-N4].
-- **D-4 Plates:** plates the user holds show "verified <date>" from step 6 or 7 or a
-  later re-check. The card and mk1 plates are re-checked here with step 6's read-back;
+- **D-4 Plates:** plates the user holds show "verified <date>" from step 7 or a later
+  re-check. The card and mk1 plates may be re-checked here by typing them (public);
   an ms1 plate only in a sitting ("Check plate <L> in a sitting"), whose
   record returns "verified <date>" [B3-I13, A3-I5]. Optional re-check interval
   (*default*: none, so no nag) [B2-M9]. Plates in other kits show "verified at
