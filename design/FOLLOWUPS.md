@@ -108,7 +108,10 @@ line reads "pending" until the owning thread files the primary entry.
   Pre-release fork builds (the rehearsal images) pass on the framework addendum's G-13
   alone; only the release-signed image needs two builders (G-13a, second builder O-10)
   (UI brainstorm ruling 2026-10-05 09:30Z item 3; F-703 updated at mnemonic-engrave
-  5f5ce5d, PR 12).
+  5f5ce5d, PR 12). The F9b release also gets its own offline source archive in the fork,
+  built and checked the same way as the framework addendum's G-10a archive and mirrored
+  by every builder (UI brainstorm ruling 2026-10-05 09:50Z item 2; to be asked of the
+  fork thread by the UI brainstorm thread).
 - Companion: mnemonic-engrave `design/FOLLOWUPS.md` F-703 (blocked on E4), the fork's tracker (branch `claude/project-thread-59q2a6`; reaches master by PR)
 - Status: open
 

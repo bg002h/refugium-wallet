@@ -1361,11 +1361,12 @@ dice, as in mr1 [A3-I6].
 
 The thread "App framework and reproducible builds" owns the framework and the build
 pipeline (`desktop-app/RECOMMENDATION.md`). Brian adopted Slint (pure Rust) on
-2026-10-05 at 03:41 UTC, after the spike, with one Nix flake cross-building all three
-platforms. How this spec's rules are met in Slint, and how builds are made
-reproducible, is in `design/SPEC_framework_slint.md`, which this spec governs. The rest
-of this spec stays framework-neutral (framework addendum P-1, from refugium-wallet PR
-3, head commit 12d81b1c183006a83c19c19f074600f7adfe088f) [C2-I1].
+2026-10-05 at 03:41 UTC, after the spike. One Nix flake builds it: Linux and Windows
+builds are proven, and macOS has not been attempted yet (addendum G-14, O-1; UI
+brainstorm ruling 2026-10-05 09:50Z, item 1). How this spec's rules are met in Slint,
+and how builds are made reproducible, is in `design/SPEC_framework_slint.md`, which
+this spec governs. The rest of this spec stays framework-neutral (framework addendum
+P-1, from refugium-wallet PR 3, head commit 12d81b1c183006a83c19c19f074600f7adfe088f) [C2-I1].
 
 ### 4.6 Online app, seed sitting and closing sitting (D13, D14) [R3, R4, R5]
 
@@ -3414,3 +3415,9 @@ item 3: F9a's builders, plan-side). Row ids P1 to P9 and C1 to C12 are unchanged
 | 09:45Z item 1: custom signets | §4.2 "Finding the node": on Core 26.0 to 28.x a custom signet's `signet_challenge` comes from `getblocktemplate` with rules `["segwit","signet"]` (non-main chains skip the not-connected and initial-sync checks), Core 29.0 and later from `getblockchaininfo`; the source lines are cited and marked verified by reading the source, not by running a node. Plan A1 follows |
 | 09:45Z item 2: three defaults confirmed | §4.2 "Which chain 'Testnet' is" (no node reachable, bound at first connection), §4.4 holder bullet (a missing line is refused and typed again) and §4.4 step 6 (the check order) are rules, the *default* marks dropped; the plan's per-plate "engraving completed" record (A9) and S6's "run in progress" record likewise. RC28-M2, M6, M7 and RC2-M1, M2 to M4 rows above stay as history |
 
+### 09:50Z ruling
+
+| Item | Fold |
+|---|---|
+| 09:50Z item 1: §4.5 macOS (P-1) | §4.5: the Nix flake's Linux and Windows builds are proven; macOS has not been attempted yet (addendum G-14, O-1). The P-1 row above stays as history |
+| 09:50Z item 2: P-23 archives | Plan only (S7, F9b, R4); no spec text changes |

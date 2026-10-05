@@ -1267,7 +1267,10 @@ Risk set throughout (seeds).
   3), Brian. **Irreversible**: as F9a. Done when: as F9a, on this release, the rollback
   and TBYB check included (07:40Z, item 1), except that G-13 alone does not pass it: two
   builders meeting addendum G-13a reproduce the unsigned image, G-13's one-machine gate
-  never standing in for them (09:30Z, item 3; RC28-M8).
+  never standing in for them (09:30Z, item 3; RC28-M8); the release has its own offline
+  source archive in the fork, built and checked the same way as addendum G-10a's
+  archive and mirrored by every builder (UI brainstorm ruling 2026-10-05 09:50Z, item 2;
+  to be asked of the fork thread by the UI brainstorm thread; `mr-gui-f9-fork-release`).
 
 ### Lane A: app crates (refugium-wallet, no window)
 
@@ -2562,7 +2565,17 @@ standing in for them here (09:20Z item 1); A0d's checks pass on S7's invocation;
 kernel-config test passes on this image; S3's refusal tests pass on this release; the
 release boots on the target laptops and Orca speaks U4's screens on each; U0's per-OS
 stick-writing commands equal the commands S3 publishes; #4's exact revision id is in
-S7's signed reference data (UI brainstorm rulings 2026-10-05 04:30Z and 04:40Z). R2
+S7's signed reference data (UI brainstorm rulings 2026-10-05 04:30Z and 04:40Z); this
+S7 release has its own offline source archive, built and checked the same way as
+addendum G-10a's archive (made by the named release builder with its own
+`ARCHIVE-SHA256SUMS`, every other builder passing G-10a's checks 1 to 5 on it before
+signing), and mirrored by every builder; whether it is signed through its own
+`ATTESTATION-1`, as G-10a's is, and what it holds beyond the Sitting image's sources
+are not stated by the ruling and stay with the framework thread (refugium-wallet PR 4);
+F9b's fork release, which this release pins, has its own archive in the fork (F9b).
+Each re-signed S7 release (R2's re-sign loop) gets its own archive (an inference: each
+re-sign is an S7 release). R1 does not have to come before S7 (UI brainstorm ruling
+2026-10-05 09:50Z, item 2; P-23 option (b)). R2
 rehearses with this release, and R4 publishes the last S7 release R2 passed (R2's
 re-sign loop). Risk set (irreversible).
 
@@ -2765,14 +2778,16 @@ only after the opt-in (the spec's §10.1 after its R41-M1; UI brainstorm ruling
   checklist's mainnet rows pass and the funds are swept.
 - **R4. Publish v1.0.1.** Brian's typed go-ahead naming the release. Publishes R1's
   app artifacts and S7's Sitting release together. The offline source archive of
-  addendum G-10a that R1 made is mirrored by every builder; published with the first
+  addendum G-10a that R1 made, S7's own archive and F9b's archive in the fork (09:50Z,
+  item 2) are each mirrored by every builder; published with the first
   public release (O-12) (addendum P-8 as narrowed by the UI brainstorm ruling 2026-10-05
   09:20Z, item 2; PLAN-R28-I2), so that UI D2's "anyone can rebuild" still holds once
   third-party hosts drift; whether v1.0.1 is that release, and so when the archive, the
   signatures and the attestations become public, is addendum O-12, open (§9 item 1),
   and R4 does not decide it. Depends: R3, S7. Done when: the published hashes equal
-  R1's and S7's two-builder hashes, and the archive is mirrored by every builder;
-  published with the first public release (O-12).
+  R1's and S7's two-builder hashes, and R1's archive, the archive of the S7 release
+  published and F9b's archive in the fork are each mirrored by every builder; published
+  with the first public release (O-12) (UI brainstorm ruling 2026-10-05 09:50Z, item 2).
 
 ## 6. Order and critical path
 
@@ -2994,14 +3009,15 @@ Asked now (each blocks something):
      with the addendum's open items so it is not lost, but the one item of this list
      that is not asked now;
    - O-10: who the second builder is, under G-13a, and who the named release builder
-     is, who makes G-10a's archive (R1); until then A0, S1's builds used before release
+     is, who makes G-10a's archive (R1) and each S7 release's archive (09:50Z item 2); until then A0, S1's builds used before release
      (the H0 offline computer and the rehearsals) and F9a's rehearsal fork images pass on
      G-13 alone (addendum P-6's interim, extended to S1 by the UI brainstorm ruling
      2026-10-05 09:20Z, item 1, and to F9a by 09:30Z, item 3); F9b's release-signed fork
      image, S7's signed image and R1 depend on it (§6; PLAN-R28-I1; RC28-M8);
    - O-12: whether v1.0.1 is the FOSS release, which decides when G-10a's archive, the
-     signatures and the attestations become public; R4 mirrors the archive by every
-     builder and publishes it with the first public release (09:20Z item 2).
+     signatures and the attestations become public; R4 mirrors the archives (R1's, S7's
+     and F9b's in the fork) by every builder and publishes them with the first public
+     release (09:20Z item 2; 09:50Z item 2).
 2. (settled 03:40) Development and rehearsals use the existing fork key `846aa289…`. A
    new fork key, made offline, replaces it before the v1 release (E4b).
 3. (settled 03:41) Coldcard only in v1; Jade deferred. Jade is simply absent from v1,
@@ -4070,3 +4086,10 @@ default signet's block-1 hash stays UNVERIFIED until A1 checks it against a node
 | 09:45Z item 1: A1's custom signets | A1: on Core 26.0 to 28.x `getblocktemplate` with rules `["segwit","signet"]` returns `signet_challenge` and, on any non-main chain, skips the not-connected and initial-sync checks, so it works on a freshly started private signet; Core 29.0 and later keep `getblockchaininfo`. The block-1 hash fallback, the pinned default-signet hash, its UNVERIFIED mark, the Done-when hash check, A1's default-signet node in Depends and the "`getblocktemplate` is not used" text are removed; A1's Done-when gains a test against a real Core 26, 27 or 28 signet node; citation (`mining.cpp` L704, L706-710, L768-769, L944 at v26.0; L726-733, L968 at v28.2; `kernel/chainparams.h` L101) marked verified by reading the source, not by running a node. The RC28-M9 move tests keep only the challenge comparisons |
 | 09:45Z item 2: five defaults confirmed | The *default* marks dropped in A1 (a testnet profile with no node binds at first connection), A9 (the holder's missing line; the check order with the mismatched closing code first; the per-plate "engraving completed" record) and S6 (the "run in progress" record); also the one in A9's refusal of a missing or mistyped session code, which sits in the same check-order sentence. Rows above stay as history |
 
+### 09:50Z ruling
+
+| Item | Fold |
+|---|---|
+| 09:50Z source | UI brainstorm ruling 2026-10-05 09:50Z, items 1 and 2; the addendum's own follow-up is refugium-wallet PR 4 (framework thread) |
+| 09:50Z item 2: P-23 option (b) | S7's Done-when: each S7 release (each re-sign included, an inference) has its own offline source archive, built and checked as G-10a's (named release builder, `ARCHIVE-SHA256SUMS`, other builders' checks 1 to 5) and mirrored by every builder; F9b's archive in the fork; R1 need not precede S7 (no §6 edge added). F9b's Done-when: its own archive in the fork (fork thread asked by the UI brainstorm thread; FOLLOWUPS `mr-gui-f9-fork-release`). R4's text and Done-when: R1's, S7's and F9b's archives each mirrored by every builder, published with the first public release (O-12). Answers the PLAN-R28-M10 and addendum-defect question whether G-10a's archive covers S7's image: S7 has its own; whether it carries its own `ATTESTATION-1` and what it holds stay with the framework thread (PR 4). §9 item 1's O-10 and O-12 bullets name the three archives. RECHECK-0950 (Sonnet): 0C/0I/2M/2N, all folded |
+| 09:50Z item 1 | UI spec §4.5 only (macOS not yet attempted); the plan already says so (gate G, A0, P-3) |
