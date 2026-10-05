@@ -5,7 +5,11 @@ Plan: design/IMPLEMENTATION_PLAN_mr_gui_v1.md §3b (UI brainstorm ruling 2026-10
 brainstorm ruling 2026-10-05 06:30Z: slot 0's key hash and the page locks of pages
 provisioning never writes are revision rows; at the precheck every white-label anomaly
 is one refusal; and 06:55Z item C: an unreadable row outside the walk is refused when
-its page's lock differs from retail). H0 uses this until A7 lands.
+its page's lock differs from retail; 07:00Z item 1: the retail lock values are a
+fixture, 0 a placeholder pending H0; 07:10Z item 4: the same split for an unreadable
+fixed row; 07:15Z: an unreadable lock row condemns; 07:15Z and 07:20Z: §3b's set, whose
+outside rows are compared with the reference, and the full-dump hash). H0 uses this
+until A7 lands.
 Run: python3 -B design/agent-reports/PLAN-R15-revid-vectors.py
 """
 import hashlib
@@ -23,7 +27,13 @@ LOCKW = {0xf80 + 2 * p + k for p in LOCKED_BY_PROVISIONING for k in (0, 1)}
 RAW = (set(range(0x038, 0x040)) | {0x054} | set(range(0x059, 0x05d))
        | set(range(0x080, 0x090)) | (set(range(0xf80, 0x1000)) - LOCKW))
 NOREV = set(range(0x090, 0x0c0)) | LOCKW   # key slots 1 to 3, provisioning's page locks
-RETAIL_LOCK = {}                      # lock row -> retail value (H0's reads; absent = 0)
+LOCKROWS = set(range(0xf80, 0x1000))  # every page's LOCK0 and LOCK1 (pages 1 and 2's included)
+# Test fixture (07:00Z item 1; R23-M1): lock row -> the set of its values in the revisions
+# recorded in the running release's reference data (S3); a lock holds its retail value
+# when it equals one of them. Every value here is 0, a placeholder pending H0 (pages 1
+# and 2's LOCK1, inferred 0x040404 in §3b's table, included). A7's vectors keep this
+# fixture when H0's values arrive, so no vector changes status; S4 passes the release's.
+RETAIL_LOCK = {l: frozenset({0}) for l in LOCKROWS}
 FIXEDROWS = set(MASK) | NOREV        # every row with a fixed bit (all rows provisioning writes)
 STRDEF = [4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15]
 
@@ -56,17 +66,17 @@ def ecc_read(raw):
         return fixes[0] & 0xffff, 'repaired'
     return None, 'uncorrectable'
 
-def revid(rom_ver, rows):
+def revid(rom_ver, rows, retail=RETAIL_LOCK):
     """rows: address -> raw 24-bit value (absent = 0; None = the host cannot read it).
     Returns (preimage, id, status), status one of:
-    'unreadable' - a row of the id's row set that is not a walked row cannot be read,
-                   and its page's lock rows hold their retail values (fixed-bit rows
-                   are the fixed-bit check's, which runs first): precheck condemned
-                   (iii), no id (CHIPID-only form); this wins;
+    'unreadable' - a lock row cannot be read (07:15Z), or a row of the id's row set
+                   that is not a walked row, or a fixed-bit row (07:10Z item 4), cannot
+                   be read and its page's lock rows hold their retail values: precheck
+                   condemned (iii), no id (CHIPID-only form); this wins;
     'refused'    - a white-label anomaly: a walked row lands on a row with a fixed bit,
                    or is not a clean ECC encoding, uncorrectable or unreadable; or a
-                   row outside the walk cannot be read under a page lock that differs
-                   from retail (06:55Z item C):
+                   row outside the walk (a fixed-bit row included) cannot be read under
+                   a page lock that differs from retail (06:55Z item C, 07:10Z item 4):
                    "Refused: revision unknown", permanent; id computed and noted when
                    every row of the id's row set was read (id None otherwise);
     'ok'."""
@@ -103,8 +113,10 @@ def revid(rom_ver, rows):
         d16(a)
     def retail_lock(a):                       # the page's lock rows hold their retail values
         p = a >> 6
-        return all(r(l) == RETAIL_LOCK.get(l, 0) for l in (0xf80 + 2 * p, 0xf81 + 2 * p))
-    nonwalk = ((set(MASK) | RAW) - ext) & unread
+        return all(r(l) in retail[l] for l in (0xf80 + 2 * p, 0xf81 + 2 * p))
+    if LOCKROWS & unread:                     # an unreadable lock row condemns (07:15Z)
+        return None, None, 'unreadable'
+    nonwalk = ((set(MASK) | RAW | NOREV) - ext) & unread
     if any(retail_lock(a) for a in nonwalk):  # an unreadable row that is not walked
         return None, None, 'unreadable'
     refused = (bool(ext & FIXEDROWS) or bool(nonwalk)
@@ -117,6 +129,35 @@ def revid(rom_ver, rows):
         v = r(a) & MASK[a] if a in MASK else r(a)
         out += a.to_bytes(2, 'big') + v.to_bytes(3, 'big')
     return out, hashlib.sha256(out).digest()[:8], 'refused' if refused else 'ok'
+
+def rowset(rows):
+    """§3b's set: the id's row set, the fixed-only rows and the walked rows."""
+    ext = set()
+    r = lambda a: (rows.get(a, 0) or 0) if a <= 0xfff else 0
+    a0, a1, a2 = r(0x059), r(0x05a), r(0x05b)
+    ubf = (a0 & a1) | (a1 & a2) | (a2 & a0)
+    rd = lambda a: (ecc_read(r(a))[0] or 0) if a <= 0xfff and rows.get(a, 0) is not None else 0
+    addr = rd(0x05c) if ubf & 0x400000 else 0
+    if addr:
+        ext |= {0x05c} | {addr + i for i in range(16)}
+        for i in STRDEF:
+            d = rd(addr + i)
+            n, uni, off = d & 0x7f, d & 0x80, d >> 8
+            ext |= {addr + off + k for k in range(n if uni else (n + 1) // 2)}
+    return set(MASK) | RAW | NOREV | {a for a in ext if a <= 0xfff}
+
+DUMPTAG = b"refugium-otp-dump-v1"
+def dump_hash(rows):
+    """The dump hash (UI brainstorm rulings 2026-10-05 07:15Z and 07:20Z; its encoding is
+    the plan's default): the first 64 bits of SHA-256 over the framed tag, then every row
+    0x000 to 0xfff (the full dump), ascending, as two address bytes and three raw bytes.
+    None when a row cannot be read (it has no raw value)."""
+    out = lp(DUMPTAG)
+    for a in range(0x1000):
+        if rows.get(a, 0) is None:
+            return None
+        out += a.to_bytes(2, 'big') + (rows.get(a, 0) or 0).to_bytes(3, 'big')
+    return hashlib.sha256(out).digest()[:8]
 
 def show(name, rom, rows):
     out, h, st = revid(rom, rows)
@@ -153,6 +194,10 @@ V20 = {0x05c: None}                               # address row unreadable, addr
 V21 = {a: E(0x5a5a) for a in range(0x080, 0x090)}  # slot 0 key rows (revision, 06:30Z)
 V21[0xf81] = 0x040404                             # page 0 LOCK1 (not written by provisioning)
 V22 = dict(V19); V22[0xf81] = 0x040404            # V19 under a page 0 lock that differs from retail
+V23 = {0xf82: None, 0xffd: 0x040404}              # page 1's LOCK0 unreadable, page 62's LOCK1 not retail
+V24 = {0x0b0: None, 0xf84: 0x000001}              # a slot 3 key row unreadable, page 2's LOCK0 not retail
+V25 = {0x0b0: None}                               # the same row under the retail locks
+D3 = {0x0c0: E(0x1234)}                           # a user row (page 3) written
 if __name__ == "__main__":
     show("V1 A4 all zero", 4, V1)
     show("V2 A4 fixed bits set (BOOT_FLAGS0/1, slot 1, pages 1 and 2 locks)", 4, V2)
@@ -172,5 +217,15 @@ if __name__ == "__main__":
     show("V20 V1 with USB_WHITE_LABEL_ADDR unreadable (no white label)", 4, V20)
     show("V21 V1 with slot 0 key rows and page 0 LOCK1 set", 4, V21)
     show("V22 V19 with page 0 LOCK1 differing from retail", 4, V22)
+    show("V23 V1 with page 1 LOCK0 unreadable, page 62 LOCK1 not retail", 4, V23)
+    show("V24 V1 with a slot 3 key row unreadable, page 2 LOCK0 not retail", 4, V24)
+    show("V25 V1 with a slot 3 key row unreadable, retail locks", 4, V25)
+    print("== D1 dump hash of V1", dump_hash(V1).hex())
+    print("== D2 dump hash of V3", dump_hash(V3).hex())
+    print("== D3 dump hash of V1 with row 0x0c0 data 0x1234", dump_hash(D3).hex(),
+          "outside §3b's set:", 0x0c0 not in rowset(D3))
+    print("== D4 dump hash of V2", dump_hash(V2).hex())
+    print("== D5 dump hash of V25", dump_hash(V25))
+    print("== rows outside §3b's set: V1", 0x1000 - len(rowset(V1)), "V3", 0x1000 - len(rowset(V3)))
     print("ecc(0x0c00)=%06x V7 FLASH_DEVINFO=%06x" % (E(0x0c00), V7[0x054]))
     print("V11 0x05c=%06x V12 0x10b=%06x V13 0x10b=%06x" % (V11[0x05c], V12[0x10b], V13[0x10b]))

@@ -440,9 +440,11 @@ dice, as in mr1 [A3-I6].
   [R35-M7]; a holder's report is exempt from this refusal, and a condemned outcome for
   any CHIPID is recorded condemned (UI brainstorm ruling 2026-10-05 07:10Z) [R36-M7].
   The registry also records, for each board, whether provisioning left `KEY_INVALID`
-  clear or wrote 0xC (UI brainstorm ruling 2026-10-05 07:10Z) [R36-M8]. No record of a
-  unit's OTP row values needs keeping: the revision rows' recorded values are shared
-  reference data, and the unit's own revision id is on the check sheet.
+  clear or wrote 0xC (UI brainstorm ruling 2026-10-05 07:10Z) [R36-M8]. The only record
+  of a unit's own OTP row values is provisioning's full dump in the registry (below);
+  the revision rows' recorded values are shared reference data, and the unit's own
+  revision id and dump hash are on the check sheet (UI brainstorm ruling 2026-10-05
+  07:20Z) [plan R23 fold].
 - **Expected OTP state.** The precheck and the image check each read every OTP row (the
   full dump) (UI brainstorm ruling 2026-10-05 07:15Z). Every bit of every OTP row in
   plan §3b's set is **fixed** or **revision**; a row outside that set must be erased or
