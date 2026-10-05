@@ -1,0 +1,109 @@
+# FOLLOWUPS — refugium-wallet (`mr-gui`)
+
+Cross-repo asks from the build plan (`design/IMPLEMENTATION_PLAN_mr_gui_v1.md` §4).
+Each entry here is the companion of a primary entry in the target repository's
+`design/FOLLOWUPS.md`. The two cite each other and close in lockstep. A `Companion:`
+line reads "pending" until the owning thread files the primary entry.
+
+## mr-gui-m1-catchup
+
+- Tier: cross-repo (mnemonic-refugium, build branch `claude/project-thread-o0042a`)
+- Owner: thread "Begin the Refugium build"
+- Ask: plan phase M-1. Build mr1 PRs 32 to 35 (guard cap, hand-out `--reorder-slot`,
+  journeys round 4, purpose number 270028 on the card, retire `MainnetUntilPr` and
+  `NetworkNotGiven`). Re-mint the vectors, and update toolkit manual chapter `45-mr.md`
+  in the same PR.
+- Done when: the plan's M-1 Done-when holds.
+- Companion: pending
+- Status: open
+
+## mr-gui-m0-library-api
+
+- Tier: cross-repo (mnemonic-refugium, build branch)
+- Owner: thread "Begin the Refugium build"
+- Ask: plan phases M0-pre (golden corpus) and M0a to M0g (diagnostics model,
+  `create_plan`/`create`, `mint_mk1`, `export_descriptors`, checks and `hand_out`,
+  sitting calls behind a `sitting` feature with `hot_public_record` as the one online
+  seed call, shared texts, remaining surface including the kit-note consent-line parser).
+- Done when: each phase's Done-when holds.
+- Companion: pending
+- Status: open
+
+## mr-gui-m0e-hot-child-public-record
+
+- Tier: cross-repo (mnemonic-refugium spec)
+- Owner: thread "Reusing seeds across key slots"
+- Ask: an mr1 spec change so that `create` (`--hot-child`, `--hot-on`) can mint from the hot
+  child's public record without the parent seed, with the closing sitting confirming
+  parentage (UI spec §14 item 7). Plan phase M0e builds it. If it slips, plan §9 item 6
+  applies.
+- Companion: pending
+- Status: open
+
+## mr-gui-verify-passphrase-ruling
+
+- Tier: cross-repo (mnemonic-refugium spec), only if needed
+- Owner: thread "Reusing seeds across key slots"
+- Ask: say whether `verify` with passphrases (UI §14 item 11; build FOLLOWUP
+  `mr-m11-passphrase-prompt`) needs a spec ruling before M0d builds it.
+- Companion: pending
+- Status: open
+
+## mr-gui-kit-note-codex32
+
+- Tier: cross-repo (mnemonic-refugium spec; ms1 spec told)
+- Owner: thread "Reusing seeds across key slots"
+- Ask: the kit-note wording "never use Coldcard's Import Codex32 on an ms1 plate" (UI
+  §14 item 13).
+- Companion: pending
+- Status: open
+
+## mr-gui-e1-mr1-class
+
+- Tier: cross-repo (mnemonic-engrave)
+- Owner: new thread "mnemonic-engrave for Refugium"
+- Ask: plan phase E1. `Class::Mr` with its packed string form, partial-set rule,
+  vectors, a spec §3.3 amendment and an R0 loop. The library takes an injected mr1
+  validator; me's CLI supplies one from `mr-codec` behind the optional feature `mr1-cli`.
+- Companion: pending
+- Status: open
+
+## mr-gui-e2-library-surface
+
+- Tier: cross-repo (mnemonic-engrave)
+- Owner: new thread "mnemonic-engrave for Refugium"
+- Ask: plan phase E2. Region padding as a library function, a `[features]` table with a
+  lean default, and an md-codec pin equal to mr's. When mr re-pins md-codec, me is
+  bumped in the same week.
+- Companion: pending
+- Status: open
+
+## mr-gui-e3-otp-tooling
+
+- Tier: cross-repo (mnemonic-engrave)
+- Owner: new thread "mnemonic-engrave for Refugium"
+- Ask: plan phases E3a and E3b. The picotool pin; `DISABLE_OTP_BOOT`; `KEY_INVALID` 0xC
+  accepted; the precheck rows (`FLASH_DEVINFO`, white label, page locks); raw reads of
+  all three copies; explicit-range erase. Pico 2 rehearsal first. E3b runs on one real
+  SeedHammer, and only on Brian's typed go-ahead per board and step.
+- Companion: pending
+- Status: open
+
+## mr-gui-f-refugium-features
+
+- Tier: cross-repo (bg002h/seedhammer)
+- Owner: new thread "SeedHammer fork for Refugium"
+- Ask: plan phases F1 to F7. The mr1 port, plan entry and codes, letter and set check,
+  read-back, the ms1 plus Standard SeedQR layout, numbered groups, and the Refugium
+  build profile. Each is Rust-first against the `refugium-codes` and `mr-codec` vectors.
+- Companion: pending
+- Status: open
+
+## mr-gui-f9-fork-release
+
+- Tier: cross-repo (bg002h/seedhammer)
+- Owner: new thread "SeedHammer fork for Refugium"
+- Ask: plan phase F9. A signed UF2 under the key model Brian picks (E4), a reproducible
+  unsigned build, and a fork `copy-signature`. Signing needs Brian's typed go-ahead.
+- Companion: pending
+- Status: open
