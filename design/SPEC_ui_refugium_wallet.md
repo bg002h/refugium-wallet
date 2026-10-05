@@ -185,8 +185,8 @@
 > the UI brainstorm thread's rulings on that addendum, relayed (UI brainstorm ruling 2026-10-05 06:36Z): Slint recorded
 > as adopted, the secret widget for the profile passphrase and the RPC password, secret
 > fields exposed by role and label, Core discovery, crash and residual-write texts, the
-> D1 architectures (*pending* Brian, addendum O-8); the addendum's P-13 residuals are
-> held (§15).
+> D1 architectures (*pending* Brian, addendum O-8); the addendum's P-13 residuals were
+> held (§15), then accepted by Brian's decision, 2026-10-05 10:35Z (§10.1).
 > It also folds the review R41 (`UI-R41-review.md`: 0 C / 0 I / 9 M / 8 N) with the UI
 > brainstorm ruling of 2026-10-05 09:20Z (the one-button "only together" reading
 > confirmed for a CHIPID in progress; P-14 amended to the label "Passphrase, hidden";
@@ -2365,6 +2365,11 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
   spellcheck, autocomplete or IME learning [R17-M7]. The profile passphrase and the RPC
   password (§4.2, §10.3) use the same widget, though they are not secrets in the sense
   above (framework addendum P-12, O-11) [C2-I7].
+- Residual: the framework's key events and the words a screen displays pass through
+  strings the app cannot wipe. Single keystrokes and single displayed words may survive
+  in freed memory until it is reused. No full secret is ever assembled outside the
+  locked buffer. Core dumps stay off while a secret is held (framework addendum P-13,
+  accepted by Brian's decision, 2026-10-05 10:35Z; O-11 closed).
 - By default a secret field is exposed without its value (its role and a label such as
   "Passphrase, hidden"), so a screen-reader user can find it. Its value, and its length,
   are exposed only after the user turns that on for the screen, with a warning that
@@ -3329,7 +3334,7 @@ The framework addendum `design/SPEC_framework_slint.md` (refugium-wallet PR 3, h
 commit 12d81b1c183006a83c19c19f074600f7adfe088f, merged at a8dd5f2) proposes, in its
 §10, changes to this spec and to the plan. The UI brainstorm thread ruled on them,
 relayed (UI brainstorm ruling 2026-10-05 06:36Z): P-1 to P-11, P-15, P-17 ("none"), P-19 to P-22 adopted as proposed;
-P-6 with its interim; P-12 and P-14 adopted; P-13 held; P-13a already settled; P-16's
+P-6 with its interim; P-12 and P-14 adopted; P-13 held (accepted later, Brian's decision 2026-10-05 10:35Z); P-13a already settled; P-16's
 two bullets and helper note adopted verbatim as the owner's copy; P-18 adopted as the
 proposed default, *pending* Brian (O-8). The addendum's open items O-1, O-2, O-5 to O-8,
 O-10 and O-12 stay open in plan §9, cited to the addendum; this spec answers none of
@@ -3341,7 +3346,7 @@ them. Plan-targeted proposals are the plan's to fold and are listed here only.
 | P-2 §14 item 1 | §14 item 1: closed by Brian (2026-10-05 03:41), Slint; still open under the plan's gate G: macOS builds (addendum G-14, O-1) and the Slint licence (addendum O-5) |
 | P-3, P-4, P-5, P-6, P-7, P-8, P-9, P-10, P-11 | Plan-side (gate G, §9 item 1, §0 Baselines with PR 3's head commit, A0 with its interim on O-10, R1, R4, A0 and A0d, S1, lane U) |
 | P-12 secret widget for the passphrase and RPC password | §10.1: the profile passphrase and the RPC password use the secret text-field widget, though they are not secrets in §10.1's sense (O-11 decided for this point) |
-| P-13 residuals of key events and displayed words | Held: the owner asked Brian on a card (addendum O-11, P-13). No text change; placeholder row |
+| P-13 residuals of key events and displayed words | Accepted (Brian's decision, 2026-10-05 10:35Z, "Accept" on the P-13 card): §10.1 gains the addendum's residual bullet (single keystrokes and single displayed words may stay in freed memory; no full secret assembled outside the locked buffer; core dumps off while a secret is held). O-11 closed |
 | P-13a Jade in v1 | No text change: v1 is Coldcard only and Jade is deferred (Brian, decision card 2026-10-05 03:41Z), as §4.3, §13 and §14 item 3 already say; the addendum's off-by-default-feature text is not folded, since Jade is simply absent from v1. Plan §9 item 3 is the plan's |
 | P-14 secret fields in the accessibility tree | §10.1 (and §5.5's wording): by default a secret field is exposed by its role and a label such as "Passphrase, 14 characters, hidden", without its value; the value only after the per-screen opt-in, with its warning. Amended by UI brainstorm ruling 2026-10-05 09:20Z, item 4: the label is "Passphrase, hidden" and the length comes only after the opt-in (R41 table, R41-N8) |
 | P-15 Core discovery | §4.2 "Finding the node": the cookie in the network-specific data directory, or `-rpccookiefile`; Core 28.0's Windows move to `%LOCALAPPDATA%\Bitcoin`, both checked; an unreadable cookie gives a clear error and the `rpcauth` path; `test` and `testnet4` kept apart; custom signets told apart. Plan A1's part is the plan's |
@@ -3349,7 +3354,7 @@ them. Plan-targeted proposals are the plan's to fold and are listed here only.
 | P-17 software rendering control | None: no visible control; the choice stays the addendum's command-line flag or environment variable (G-4). No text change |
 | P-18 D1 architectures | §2 D1: Linux and Windows on x86_64, macOS universal (x86_64 and arm64), the proposed default, *pending* Brian (addendum O-8); not asked now |
 | P-19, P-20, P-21, P-22 | Plan-side (§8 risk 7, lane A's `unwrap_used`/`expect_used`, the pending-broadcast record in A2, A4 and U2, A0's static-Nix precondition). §10.3 cites P-21 |
-| Open items O-1, O-2, O-5 to O-8, O-10, O-12 | Open; not answered here. O-6 is cited at D3 [R41-N7], O-8 at D1, O-11 at §10.1 (P-12 and P-14 decided, P-13 held) |
+| Open items O-1, O-2, O-5 to O-8, O-10, O-12 | Open; not answered here. O-6 is cited at D3 [R41-N7], O-8 at D1, O-11 at §10.1, closed (P-12 and P-14 decided; P-13 accepted, Brian's decision 2026-10-05 10:35Z) |
 
 ### R41
 
@@ -3421,3 +3426,9 @@ item 3: F9a's builders, plan-side). Row ids P1 to P9 and C1 to C12 are unchanged
 |---|---|
 | 09:50Z item 1: §4.5 macOS (P-1) | §4.5: the Nix flake's Linux and Windows builds are proven; macOS has not been attempted yet (addendum G-14, O-1). The P-1 row above stays as history |
 | 09:50Z item 2: P-23 archives | Plan only (S7, F9b, R4); no spec text changes |
+
+### Brian's decision 2026-10-05 10:35Z (P-13)
+
+| Item | Fold |
+|---|---|
+| P-13 accepted | §10.1: new "Residual" bullet, the addendum's P-13 text verbatim; the P-13 placeholder row above replaced. O-11 closed (P-12, P-13 and P-14 all decided); the Slint addendum table's intro and open-items row now say so; the draft note's "held" and the R41 table's intro ("U1's test pending P-13") stay as history. RECHECK-1035 (Sonnet): 0C/0I/3M/2N, folded; its Nit 2 (the addendum's own O-11, P-13 and §3 rows) is the framework thread's |

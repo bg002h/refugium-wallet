@@ -89,7 +89,8 @@
 > differences of the spec's fold check `UI-R41-review.md`, by the UI brainstorm ruling
 > 2026-10-05 09:20Z (the second builder gating S7's signed image and R1, not S1's
 > pre-release builds; R4's archive published with the first public release; the
-> one-button reading; the secret widget's label; U1's toolkit-string test pending P-13).
+> one-button reading; the secret widget's label; U1's toolkit-string test pending P-13,
+> since replaced by UI §10.1's residual, Brian's decision 2026-10-05 10:35Z).
 > Its re-check (`RECHECK-R28-R41.md`, 0C/0I/9M/7N, cited RC28-*) is folded with the UI
 > brainstorm rulings 2026-10-05 09:25Z (the holder's guide-first flow confirmed; its
 > item 1, A1's block-1 fallback, is replaced by 09:45Z's) and 09:30Z
@@ -2627,13 +2628,13 @@ goes back to lane A or M first.
   fields (refuse and clear 6+ BIP-39 words or `ms1`, clear the clipboard after a paste;
   M0f), the BOOTSEL warning (A8), accessibility rules (§5.5, §10.1), the testnet profile's chain label and, for a Core 26 or 27 node, the spec's testnet3 text, both from A1 (RC2-M2). Depends: G, A5,
     A8, M0f, A1. Done when, beyond the per-screen checks below: a testnet profile bound to `testnet4` shows that chain label, and one bound to `test` on a Core 26 or 27 fixture shows the testnet3 text verbatim (UI §4.2 "Which chain 'Testnet' is"; RC2-M2); typed secret text lives in
-  A5's locked arena and is zeroed on drop (the arena inspected after drop); "typed
-  secret text never enters a toolkit string" is *pending* P-13 (held; addendum O-11),
-  since each keystroke passes through winit's and Slint's unwiped `KeyEvent.text`
-  (addendum §3): until Brian answers P-13, U1 runs addendum §3's memory scan, failing on
-  the full secret or a run of two or more words and reporting single-keystroke residues,
-  and P-13's answer sets the final test (UI brainstorm ruling 2026-10-05 09:20Z, item 6;
-  PLAN-R28-M5); a per-OS assertion that the capture-exclusion call was made,
+  A5's locked arena and is zeroed on drop (the arena inspected after drop); the test
+  "typed secret text never enters a toolkit string" is replaced by the stated residual
+  of UI §10.1 (Brian's decision, 2026-10-05 10:35Z, accepting addendum P-13; O-11
+  closed), since each keystroke passes through winit's and Slint's unwiped
+  `KeyEvent.text` (addendum §3): U1 runs addendum §3's memory scan, failing on the full
+  secret or a run of two or more words and reporting single-keystroke residues (UI
+  brainstorm ruling 2026-10-05 09:20Z, item 6; PLAN-R28-M5); a per-OS assertion that the capture-exclusion call was made,
   and a screenshot check of the "what holds on this system" text; secret fields set the
   IME and spellcheck hints off; the profile passphrase and RPC password fields are the
   secret widget (P-12); a provoked crash and a provoked start failure show the spec's
@@ -3994,7 +3995,7 @@ sources and CHANGELOG; rust-clippy master).
 | P-10 S1 | S1: the Nix-native `mr-gui` (`sitting`) wrapped with its runtime library path in the image closure once U4 delivers it (no S1 → U4 edge: it lands in S7's image), the AT-SPI bus with toolkit accessibility on, prebuilt fontconfig caches and `XDG_CACHE_HOME` on tmpfs, picotool's udev rule only in this image |
 | P-11 U1 | U1 Done-when: a side-by-side comparison with the approved mockup, signed off by Brian |
 | P-12 secret widget scope | U1: the profile passphrase and the RPC password use the secret widget; U1 test. The spec's §10.1 sentence is spec-side |
-| P-13 residuals | **Held** (P-13, O-11): Brian was asked on a card; placeholder row only, no text change in this plan until he answers |
+| P-13 residuals | Accepted (Brian's decision, 2026-10-05 10:35Z): U1's test "typed secret text never enters a toolkit string" is replaced by UI §10.1's stated residual; U1 keeps addendum §3's memory scan; O-11 closed |
 | P-13a Jade | Already settled (Brian, decision card 2026-10-05 03:41Z): v1 is Coldcard only and Jade is simply absent from v1; no off-by-default-feature text is folded (§9 item 3, A3a unchanged). The addendum's G-6a and O-9 still describe a `jade` feature; that is the framework thread's to update (flagged back) |
 | P-14 secret fields in the accessibility tree | U1 and lane U's Done-when: a secret field is exposed by its role and label, its value only after the opt-in (the optional text, adopted); the label reads "Passphrase, hidden", its length shown only after the opt-in (P-14 amended by the UI brainstorm ruling 2026-10-05 09:20Z, item 4); the spec's §10.1 text is spec-side |
 | P-15 Core discovery | A1: the cookie in the network-specific directory or at `-rpccookiefile`; both Windows data directories (Core 28 moved the default to `%LOCALAPPDATA%\Bitcoin`, keeping the old one when present); an unreadable cookie's error and the `rpcauth` path; `test` and `testnet4` kept apart; custom signets told apart; fixture tests. UI §4.2's part is spec-side |
@@ -4005,7 +4006,7 @@ sources and CHANGELOG; rust-clippy master).
 | P-20 lane A, no `unwrap` or `expect` | Lane A's intro and A0's workspace lints deny clippy's `unwrap_used` and `expect_used` outside tests (both lints exist, rust-clippy master, checked) |
 | P-21 pending-broadcast record | A4 writes and clears it in the encrypted profile around `sendrawtransaction`; U2's next-start text and txid lookup; A4 Depends gains A5 (§6 updated; no cycle: A5 depends only on A0 and M0d); A4 tests |
 | P-22 static-Nix precondition | A0's Done-when: the pinned nixpkgs builds a static Nix (G-10a item 4) twice in clean stores with identical output in A0's first CI run, else the pin moves or a G-10a remedy is applied before it is accepted. The addendum's reason (musl lacking `SYS_close_range` at the spike's pin) is the addendum's finding, not re-checked here (UNVERIFIED in this round) |
-| O-1, O-2, O-5 to O-8, O-10, O-12 | Open in §9 item 1, cited to the addendum; O-6 is §9 item 11; O-4 is answered by P-7 (R1); O-3 is the framework thread's; O-9 is settled (P-13a); O-11 waits on P-13 (held) |
+| O-1, O-2, O-5 to O-8, O-10, O-12 | Open in §9 item 1, cited to the addendum; O-6 is §9 item 11; O-4 is answered by P-7 (R1); O-3 is the framework thread's; O-9 is settled (P-13a); O-11 closed (P-13 accepted, Brian's decision 2026-10-05 10:35Z) |
 
 ### PLAN-R28
 
@@ -4096,3 +4097,9 @@ default signet's block-1 hash stays UNVERIFIED until A1 checks it against a node
 | 09:55Z source | UI brainstorm ruling 2026-10-05 09:55Z, answering RECHECK-0950's Minors and the F9b ask |
 | 09:55Z: S7 archive | S7: the archive carries its own `ATTESTATION-1` as G-10a's does, and holds the Sitting image's full source closure (nixpkgs pin and derivation sources, `mr-gui` and the Sitting crates at the signed commit, vendored Rust dependencies, G-10a's static Nix), not the F9b firmware; each re-sign is a new S7 release with its own archive (a rule, no longer an inference; the "open for the framework thread" text removed) |
 | 09:55Z: F9b ask | F9b and FOLLOWUPS `mr-gui-f9-fork-release`: the fork thread put the archive rule in F-703 (mnemonic-engrave ae7dccc, PR 13); "to be asked" replaced |
+
+### Brian's decision 2026-10-05 10:35Z (P-13)
+
+| Item | Fold |
+|---|---|
+| P-13 accepted | U1's Done-when: the toolkit-string test is replaced by UI §10.1's stated residual (single keystrokes and single displayed words may stay in freed memory; no full secret outside the locked buffer; core dumps off while a secret is held); the memory scan stays. The P-13 placeholder row replaced. O-11 closed, and the open-items row and the draft note say so; the PLAN-R28-M5 row stays as history. RECHECK-1035 (Sonnet): 0C/0I/3M/2N, folded |
