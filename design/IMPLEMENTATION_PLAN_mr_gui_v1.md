@@ -1097,7 +1097,8 @@ a seat of that letter with another known fingerprint refused, an unknown one onl
 warning. A9 supplies it from the child's parent export, the export made on seed P's own
 signer that the profile stores with the child's record (the step-3 export of the
 setup whose field took the child; on a profile restored from plates, the export at
-"Restore the spending wallet"), never a later setup's own export of P, a fingerprint looked up by letter, a holder's
+"Restore the spending wallet", or after a device loss the new child's own step-3
+export), never a later setup's own export of P, a fingerprint looked up by letter, a holder's
 record or a card's TLV; it is not part of `hot_public_record`, whose signature is
 unchanged. Done when: a record mint refuses a missing field where needed, a
 `00000000` field, a seat of P's letter with another fingerprint and a field equal to
@@ -2016,8 +2017,11 @@ predicates:
   at "Restore the spending wallet", a later setup on a restored profile without
   that restore refused until it is done, and a device-loss profile's new child
   storing its own parent export; a passphrase answer contradicting the export
-  refused; step (1)'s fingerprint refusal after two confirmed retypes routed to
-  exporting seed P again); a later setup's closing sitting
+  refused; step (1)'s fingerprint refusal after two confirmed retypes mapped online per
+  branch: with a pass given the field, the retype; a pass without the field not
+  counted; on the minting setup without one, a re-export showing <fp> as the retype
+  and one showing another fingerprint replacing P's exports and remaking the child
+  at step 3; on a later setup without one, the minting setup's check); a later setup's closing sitting
   planned with seed P and its passphrase, counted in the seed list and estimates; a
   parentage refusal shown with mr's remedy per kind (UI §4.6.4); a second child
   refused, the hot seat rules; for a new child the index from M0d's `hot_floor`, any
@@ -2178,7 +2182,7 @@ online without the "later release may know the revision" line (PLAN-R27-M9); tes
   keeps its child", the hot seed kept); mr's unknown-fingerprint warning shown without
   its last clause; a later
   sharing-form setup with a hot seat over an earlier hot-seat card minting; "not sure"
-  followed by each of its two answers, by the third answer "cannot tell" (taken as "seed <P>'s own"),
+  followed by each of its answers, the third "cannot tell" (taken as "seed <P>'s own"),
   and by leaving the field (seed P into the exposure ledger); a later setup whose sitting runs before the first setup's pass, a later setup
   passing first and the minting setup then mismatching with seed P mistyped, and two
   setups in one session; seed P reused on a seat of a later card keeping the sharing
@@ -2668,11 +2672,12 @@ seed-P export reaches the online app as a step-3 export does, not through the re
 channel), the hot child
 on the fallback. S6 writes a "run in progress" record to the sitting drive when a flow starts, naming the flow and its open step, updates it as steps complete and clears it when the flow ends or is abandoned (the state "a sitting's work in progress" means for U4's next-start text; no earlier phase defined it; 09:45Z item 2; RC2-M4). Depends: S2, M0d, M0e (every closing sitting's parentage run; or §9 item 6's fallback), M0g, F2 to F5, A10. S6 also records each passing parentage run on the sitting drive, keyed by the record (parent letter, length, index, child fingerprint), and picks UI §4.6.4's mismatch text (step (1)'s own outcomes; step (2)'s pass-keyed texts) from the plan stick's passes and the drive's, in any session (UI §4.6.4; review UI-Q43-fold-review-r5 M-3). Done when: a flow stopped at an open step leaves the record naming it, and a finished or abandoned flow leaves none; on the M15 set, a later setup passing first and the minting setup then mismatching with seed P mistyped, two setups in one session, and two setups in two sessions each pick the "a pass exists" text, and step (1)'s
 fingerprint refusal and its unknown-fingerprint key refusal each pick their own text
-whatever the passes; S6 counts step (1)'s fingerprint retypes per run and, after two
-with the user's confirmation, shows the pass-keyed exit (UI §4.6.4) and returns its
-verdict as a fixed-menu pick in the result code: tested with a pass, on the minting
-setup without one (the re-export showing <fp> and showing another fingerprint), and on
-a later setup without one; each closing and
+whatever the passes; S6 counts step (1)'s fingerprint retypes in the run's record on
+the sitting drive and, after two with the user's confirmation, shows the pass-keyed
+exit (UI §4.6.4), counting only passes given `--hot-parent-fp`, and returns its
+verdict as a pick from UI §4.6.2's failure menu: tested with a pass given the field,
+a pass without it, on the minting setup without one, and on a later setup without
+one (the re-export's outcomes are online, A9); each closing and
 holder run returns the A7 code that the online app's A9 recomputes, on the M15 set; each
 other sitting has a test on the M15 set. Risk set.
 
@@ -4404,4 +4409,13 @@ Report: `/mnt/project-files/ui-brainstorm/reviews/UI-Q43-fold-review-r1.md`.
 |---|---|
 | I-1, M-4 | S6: owns the retype count and the pass-keyed exit, returned as a fixed-menu pick; tests per branch |
 | M-1, M-2, N-1 | A9 tests: the device-loss profile's own parent export; the step-4 re-seat compare with re-export; "cannot tell" as a third answer |
+| Others | Spec-side and FOLLOWUPS |
+
+### Review UI-Q43-fold-review-r10 (0 C / 0 I / 4 M / 2 N)
+
+| Finding | Fold |
+|---|---|
+| M-1, M-4 | S6: only passes given the field count; the verdict is a pick from UI §4.6.2's failure menu |
+| M-3 | A9 tests the exit's branches online; S6 tests only what the sitting shows and returns |
+| N-2 | M0e's device-loss source; "each of its answers"; the retype count on the sitting drive |
 | Others | Spec-side and FOLLOWUPS |
