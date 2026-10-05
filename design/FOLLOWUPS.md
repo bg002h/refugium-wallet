@@ -55,8 +55,8 @@ line reads "pending" until the owning thread files the primary entry.
 - Owner: thread "Reusing seeds across key slots"
 - Ask: the kit-note wording "never use Coldcard's Import Codex32 on an ms1 plate" (UI
   §14 item 13).
-- Companion: mnemonic-refugium `design/SPEC_refugium_mr1.md` §9 Q45 (branch `claude/project-thread-4lxmv5`; reaches master with the next spec PR)
-- Status: open
+- Companion: mnemonic-refugium `design/SPEC_refugium_mr1.md` §9 Q45 (on master since PR 38, c3b90a15)
+- Status: resolved. mnemonic-refugium spec PR 38 (merge c3b90a15) added §9 Q45 and the ms1 restore note to `create`'s kit notes (commit c8907657, refined in 417d82c1 and db778814).
 
 ## mr-gui-e1-mr1-class
 
