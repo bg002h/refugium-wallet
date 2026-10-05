@@ -1451,8 +1451,11 @@ display and an NFC reader [A5-I1].
   exported with another fingerprint than when the spending wallet was made: export it
   again with the passphrase the spending wallet was made with, or keep this one".
   Until a pass given `--hot-parent-fp` proves the stored export, it may be the wrong
-  one, so the app also offers "the earlier export was wrong", which takes §4.6.4's
-  re-export branch for the minting setup; kept, it is a clash of P's letter,
+  one, so the app also offers "the earlier export was wrong": this setup's step-3
+  export then replaces the child's parent export, the minting setup is listed as
+  needing to mint again with it and engrave again before any deposit (its closing
+  sitting's step (1) would refuse it anyway), and this setup mints with the new
+  export; kept, it is a clash of P's letter,
   which mints without the sharing form like any other. The first setup
   always passes it, since P fills a seat there; a later setup passes it whenever P or
   any seed of P's letter fills a non-hot seat. Each such seat with another known
@@ -1690,7 +1693,7 @@ display and an NFC reader [A5-I1].
     plan id, the run's name, the card digest and "pass". A wrong code is refused with
     "type the code your sitting showed for <run>". Only pass codes open gates. A failed
     run's detail is entered by picking from the plan's own seats and plates and the
-    parentage outcomes wizard step 7 lists, each with an A7 id (a fixed menu the online app builds), never free text, which could carry data out; a pick
+    parentage outcomes wizard step 7 lists (plan A7's ids PA1 to PA13; a fixed menu the online app builds), never free text, which could carry data out; a pick
     still carries a few bits per failed run, which is accepted; unknown detail maps to
     "run the sitting again" [B7-M6, B9-I2, A9-I1, A10-M9].
   - **A holder's run** uses the kit-sheet digest and the seat number in place of the
@@ -3912,3 +3915,12 @@ Report: `/mnt/project-files/ui-brainstorm/reviews/UI-Q43-fold-review-r11.md` (Mi
 | P2-3 | §4.6.1: the re-seat compare offers "the earlier export was wrong" until a field-given pass proves it |
 | P2-4 | §4.6.4 and step 7: a new export re-mints with the child kept; step (2) decides any remake |
 | P2-1, P2-5 | Plan-side and FOLLOWUPS |
+
+### Review UI-Q43-fold-review-r12 (0 C / 0 I / 2 M / 0 N)
+
+Report: `/mnt/project-files/ui-brainstorm/reviews/UI-Q43-fold-review-r12.md` (Minor re-check).
+
+| Finding | Fold |
+|---|---|
+| P3-1 | §4.6.2: the parentage menu is plan A7's PA1 to PA13 |
+| P3-2 | §4.6.1: "the earlier export was wrong" replaces the child's parent export with this setup's step-3 export and lists the minting setup for a re-mint |
