@@ -37,8 +37,16 @@ line reads "pending" until the owning thread files the primary entry.
   child's public record without the parent seed, with the closing sitting confirming
   parentage (UI spec §14 item 7). Plan phase M0e builds it. If it slips, plan §9 item 6
   applies.
-- Companion: mnemonic-refugium `design/SPEC_refugium_mr1.md` §9 Q43 (branch `claude/project-thread-4lxmv5`; reaches master with the next spec PR)
-- Status: open
+- Companion: mnemonic-refugium `design/SPEC_refugium_mr1.md` §9 Q43 (on master since PR 45, af81664)
+- Status: resolved. mnemonic-refugium spec PR 45 (merge af81664) added §5c *Minting from the hot child's public record* (`--hot-record`, `--hot-key`, `--hot-parent-passphrase`, tried children), `verify`'s parentage form, and the sharing form, which Brian ruled on a card (2026-10-05 13:43, "Every card": later setups' cards also name the shared hot child). Folded into UI §4.1, §4.6.1 to §4.6.5, §7 (device loss (3)), §12 and §14 items 7 and 11, and plan §1 (cut line), §2, §4's owner table, M0d, M0e, A9, the dependency table, the long poles, risk 8 and §9 item 6. Plan M0e now waits on the build's mirror of PRs 45 and 47; plan §9 item 6 applies if that slips. Spec PR 47 (0cf68d8) added `--hot-parent-fp` (entry `mr-gui-q43-parent-letter-clash`); the app supplies it from seed P's own export and leaves `hot_public_record`'s signature unchanged.
+
+## mr-gui-q43-parent-letter-clash
+
+- Tier: cross-repo (mnemonic-refugium spec)
+- Owner: thread "Reusing seeds across key slots 2"
+- Ask: a later sharing-form card is a record run with `--hot-child <L>:<len>` while seed L may fill no seat; another seed of letter L on that card is not seen online, and the closing sitting then needs two seeds of one letter (UI review UI-Q43-fold-review-r2 I-D, *inferred* from mr1's letter rules). The app checks it at step 2 or 4 (UI §4.6.1); an mr-side refusal before engraving backs it up.
+- Companion: mnemonic-refugium `design/SPEC_refugium_mr1.md` §5c *The parent's fingerprint* (on master since PR 47, 0cf68d8)
+- Status: resolved. mnemonic-refugium spec PR 47 (merge 0cf68d8) adds `--hot-parent-fp`, seed L's master fingerprint, required on a record run whose card has a non-hot seat of letter L; a seat of that letter with another known fingerprint is refused before engraving, an unknown one only warns. Folded into UI §4.6.1 and plan M0e, A9 and A10 (the app takes it from the child's parent export, the export of seed P stored with the child's record, on a restored profile the export at "Restore the spending wallet", or after a device loss the new child's own step-3 export; never a later setup's own export of P, a lookup by letter, a holder's record or a card's TLV).
 
 ## mr-gui-verify-passphrase-ruling
 
