@@ -110,9 +110,9 @@ line reads "pending" until the owning thread files the primary entry.
   (UI brainstorm ruling 2026-10-05 09:30Z item 3; F-703 updated at mnemonic-engrave
   5f5ce5d, PR 12). The F9b release also gets its own offline source archive in the fork,
   built and checked the same way as the framework addendum's G-10a archive and mirrored
-  by every builder (UI brainstorm ruling 2026-10-05 09:50Z item 2; to be asked of the
-  fork thread by the UI brainstorm thread).
-- Companion: mnemonic-engrave `design/FOLLOWUPS.md` F-703 (blocked on E4), the fork's tracker (branch `claude/project-thread-59q2a6`; reaches master by PR)
+  by every builder (UI brainstorm ruling 2026-10-05 09:50Z item 2; in F-703 at
+  mnemonic-engrave ae7dccc, PR 13).
+- Companion: F-703 (bg002h/mnemonic-engrave) (blocked on E4; archive rule at ae7dccc, PR 13), the fork's tracker (branch `claude/project-thread-59q2a6`; reaches master by PR)
 - Status: open
 
 ## mr-gui-f9-no-otp-rollback

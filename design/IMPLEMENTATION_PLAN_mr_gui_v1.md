@@ -1270,7 +1270,7 @@ Risk set throughout (seeds).
   never standing in for them (09:30Z, item 3; RC28-M8); the release has its own offline
   source archive in the fork, built and checked the same way as addendum G-10a's
   archive and mirrored by every builder (UI brainstorm ruling 2026-10-05 09:50Z, item 2;
-  to be asked of the fork thread by the UI brainstorm thread; `mr-gui-f9-fork-release`).
+  in F-703, mnemonic-engrave ae7dccc, PR 13; 09:55Z; `mr-gui-f9-fork-release`).
 
 ### Lane A: app crates (refugium-wallet, no window)
 
@@ -2569,13 +2569,13 @@ S7's signed reference data (UI brainstorm rulings 2026-10-05 04:30Z and 04:40Z);
 S7 release has its own offline source archive, built and checked the same way as
 addendum G-10a's archive (made by the named release builder with its own
 `ARCHIVE-SHA256SUMS`, every other builder passing G-10a's checks 1 to 5 on it before
-signing), and mirrored by every builder; whether it is signed through its own
-`ATTESTATION-1`, as G-10a's is, and what it holds beyond the Sitting image's sources
-are not stated by the ruling and stay with the framework thread (refugium-wallet PR 4);
-F9b's fork release, which this release pins, has its own archive in the fork (F9b).
-Each re-signed S7 release (R2's re-sign loop) gets its own archive (an inference: each
-re-sign is an S7 release). R1 does not have to come before S7 (UI brainstorm ruling
-2026-10-05 09:50Z, item 2; P-23 option (b)). R2
+signing), signed through its own `ATTESTATION-1` as G-10a's is, and mirrored by every
+builder. It holds the Sitting image's full source closure: the nixpkgs pin and the
+derivation sources, `mr-gui` and the Sitting crates at the signed commit, their vendored
+Rust dependencies, and the static Nix G-10a uses; not the F9b firmware, which this
+release pins and which has its own archive in the fork (F9b). Each re-sign (R2's
+re-sign loop) is a new S7 release with its own archive. R1 does not have to come before
+S7 (UI brainstorm rulings 2026-10-05 09:50Z, item 2, P-23 option (b), and 09:55Z). R2
 rehearses with this release, and R4 publishes the last S7 release R2 passed (R2's
 re-sign loop). Risk set (irreversible).
 
@@ -4093,3 +4093,6 @@ default signet's block-1 hash stays UNVERIFIED until A1 checks it against a node
 | 09:50Z source | UI brainstorm ruling 2026-10-05 09:50Z, items 1 and 2; the addendum's own follow-up is refugium-wallet PR 4 (framework thread) |
 | 09:50Z item 2: P-23 option (b) | S7's Done-when: each S7 release (each re-sign included, an inference) has its own offline source archive, built and checked as G-10a's (named release builder, `ARCHIVE-SHA256SUMS`, other builders' checks 1 to 5) and mirrored by every builder; F9b's archive in the fork; R1 need not precede S7 (no §6 edge added). F9b's Done-when: its own archive in the fork (fork thread asked by the UI brainstorm thread; FOLLOWUPS `mr-gui-f9-fork-release`). R4's text and Done-when: R1's, S7's and F9b's archives each mirrored by every builder, published with the first public release (O-12). Answers the PLAN-R28-M10 and addendum-defect question whether G-10a's archive covers S7's image: S7 has its own; whether it carries its own `ATTESTATION-1` and what it holds stay with the framework thread (PR 4). §9 item 1's O-10 and O-12 bullets name the three archives. RECHECK-0950 (Sonnet): 0C/0I/2M/2N, all folded |
 | 09:50Z item 1 | UI spec §4.5 only (macOS not yet attempted); the plan already says so (gate G, A0, P-3) |
+| 09:55Z source | UI brainstorm ruling 2026-10-05 09:55Z, answering RECHECK-0950's Minors and the F9b ask |
+| 09:55Z: S7 archive | S7: the archive carries its own `ATTESTATION-1` as G-10a's does, and holds the Sitting image's full source closure (nixpkgs pin and derivation sources, `mr-gui` and the Sitting crates at the signed commit, vendored Rust dependencies, G-10a's static Nix), not the F9b firmware; each re-sign is a new S7 release with its own archive (a rule, no longer an inference; the "open for the framework thread" text removed) |
+| 09:55Z: F9b ask | F9b and FOLLOWUPS `mr-gui-f9-fork-release`: the fork thread put the archive rule in F-703 (mnemonic-engrave ae7dccc, PR 13); "to be asked" replaced |
