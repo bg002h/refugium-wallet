@@ -16,7 +16,7 @@
 
 | What | Where | Revision |
 |---|---|---|
-| UI spec | `bg002h/refugium-wallet` `design/SPEC_ui_refugium_wallet.md` | draft 17, d2cd925; draft 18 folds §3's errata and is fold-checked before this plan's next round, which re-bases here on it |
+| UI spec | `bg002h/refugium-wallet` `design/SPEC_ui_refugium_wallet.md` | draft 18 (folds §3's errata, cited [P-E1] to [P-E12]; fold-checked in round R1 beside this plan); draft 17 was d2cd925 |
 | mr1 format spec | `bg002h/mnemonic-refugium` `design/SPEC_refugium_mr1.md` | master 1f53d2e (PR 35: purpose number 270028 on the card) |
 | mr build (`mr-codec`, `mr-cli`) | `bg002h/mnemonic-refugium` branch `claude/project-thread-o0042a` | 5bb4eea |
 | mnemonic-engrave (`me`, systemwide container) | `bg002h/mnemonic-engrave` | ba03958 |
@@ -107,8 +107,8 @@ but not reproducible builds yet.
 
 ## 3. Spec errata (UI spec draft 18)
 
-These go into UI spec draft 18, which is fold-checked by its own review (as R15 and R16
-were) before this plan's next round; the plan then re-bases on draft 18. Errata 10 and
+These are folded into UI spec draft 18, which gets its own fold check (as R15 and R16
+did) in round R1, beside this plan's review. Errata 10 and
 11 change what the user is told, so Brian acknowledges them (§9 items 8 and 9); until
 then draft 18 marks them *pending*.
 
