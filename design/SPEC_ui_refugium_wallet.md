@@ -654,7 +654,8 @@ dice, as in mr1 [A3-I6].
     outside plan §3b's set with the signed release's reference for that revision id; as
     a cross-check it recomputes the hash of its full dump and compares it with the hash
     on the check sheet (expected state above) [R19-M6, R22-M5] (UI brainstorm rulings
-    2026-10-05 07:15Z and 07:20Z). Any OTP row it cannot read condemns (rows C2 and C8),
+    2026-10-05 07:15Z and 07:20Z); a hash that differs is row C3 even when every row
+    comparison passes, since a wrong sheet can't be told from a tampered board. Any OTP row it cannot read condemns (rows C2 and C8),
     since a host can lock page 2 against reading; at the image check every walked-row
     fault condemns, (iii) (UI brainstorm ruling 2026-10-05 06:30Z) [R32-M5].
     `DEBUG_DISABLE` stays clear by mnemonic-engrave's recorded decision, so SWD can
@@ -745,7 +746,7 @@ dice, as in mr1 [A3-I6].
   | P9 | Provisioning | A key row, `KEY_VALID` bit or lock row that reads back wrong; an unintended bit set in a flag row; an install whose verify keeps failing by a mismatch, or whose PD boot keeps failing [R35-M3, R35-N3] | Retired | — | None (no seeds) | The Retired text; a key row that reads wrong leaves its valid bit unset (slot 1 is required, so retiring is the *default* cost) [A11-M2, A11-N5]. An intended flag bit missing in one copy is written again and re-read, not an outcome [A10-M3] |
   | C1 | Image check | The CHIPID differs from the check sheet | No verdict | — | None | "If this is another engraver, connect the provisioned one, or provision this one, which adds its CHIPID in Refugium" [B11-M1, B12-M1, R22-M5] |
   | C2 | Image check | No revision id: a revision row it cannot read, or a walked-row fault (not a clean ECC encoding, unreadable or uncorrectable) | Condemned | (iii) | The exposure question | The condemned text, CHIPID-only form [R32-M1, R33-N2] |
-  | C3 | Image check, then online | (b): the revision id differs from the check sheet, or the id typed online differs from the registered one | Condemned | (iii) | The exposure question | The condemned text; the online app runs the condemned flow [owner I1] |
+  | C3 | Image check, then online | (b): the revision id differs from the check sheet, the recomputed dump hash differs from the sheet's (07:20Z), or the id typed online differs from the registered one | Condemned | (iii) | The exposure question | The condemned text; for a dump-hash difference it adds that the check sheet or its copy may be wrong; the online app runs the condemned flow [owner I1] |
   | C4 | Image check, then online | The id matches the check sheet but this release has no record of it | Image check: revision unknown; registry state unchanged, id noted | — | None | "This Sitting release does not know this board's revision; use the release this SeedHammer was provisioned with, or a later one"; no seed, no plates. Accepted online only when the typed id equals the registered one, else C3 [R27-N3, owner I1] |
   | C5 | Image check | (a): any key in slot 2 or 3, a slot-1 key other than the pinned one, a valid bit outside the expected state; or any row outside plan §3b's set that differs from the signed release's reference for the revision id (UI brainstorm ruling 2026-10-05 07:20Z), an OTP change since provisioning in which seed data could be (UI brainstorm ruling 2026-10-05 07:15Z) | Condemned | (i) | Every seed since provisioning | The condemned text and the image-suspect follow-up |
   | C6 | Image check | An unknown image in flash (none of C7's benign cases), or a flash range the boot ROM refuses | Condemned | (ii) | Every seed since the last passing image check (none if the registry shows none) | The condemned text and the image-suspect follow-up [R19-M5, R25-M2] |
