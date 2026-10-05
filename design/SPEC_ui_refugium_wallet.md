@@ -344,11 +344,14 @@ dice, as in mr1 [A3-I6].
   Core's `getblockchaininfo` names them, and custom signets are told apart (Core 29.0
   and later report `signet_challenge` there; how an older node's signet is told apart
   is the plan's, A1).
-- **Which chain "Testnet" is** (*default*) [R41-M4]. A testnet profile is bound to one
-  chain when it is created: `testnet4` when the node it is created against is Core 28.0
-  or newer, otherwise `test` (testnet3); the chain is shown with the profile, and a
-  node later found on the other one is "wrong network for this profile" (node states
-  below). The consequence for the node floor: `testnet4` exists only from Core 28.0
+- **Which chain "Testnet" is** [R41-M4; UI brainstorm ruling 2026-10-05 09:20Z]. A
+  testnet profile is bound to one chain when it is created and never switches:
+  `testnet4` when the node it is created against is Core 28.0 or newer, otherwise
+  `test` (testnet3); the chain is shown with the profile, and a node later found on the
+  other one is "wrong network for this profile" (node states below). A user whose node
+  is Core 26 or 27 sees, in the profile's text: "Your node is Core <v>: this profile
+  uses testnet3, which Bitcoin Core 28.0 deprecated; testnet4 needs Core 28.0 or
+  newer." The consequence for the node floor: `testnet4` exists only from Core 28.0
   (`src/util/chaintype.cpp`: absent at v27.0, present at v28.0, checked), so a Core
   26.0 or 27.x node can serve only a testnet3 profile, and Core 28.0 already marks
   testnet3 deprecated ("Support for testnet3 is deprecated and will be removed in an
@@ -2459,8 +2462,8 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
   [R5-N3], the launcher may run a desktop helper (`zenity`, `kdialog`, `xmessage`,
   `notify-send`), and such a helper may write its own toolkit state (for example KDE's
   KConfig). The addendum's G-4 no-write test covers the helpers, and whatever it finds is
-  added to this list (*default*: edits the owner's copy, sent to the UI brainstorm
-  thread) [R41-N6].
+  added to this list (owner edit of the verbatim copy, UI brainstorm ruling 2026-10-05
+  09:20Z) [R41-N6].
 
 ### 10.4 Printed and exported pages [B2-M10, B2-I10]
 
@@ -3331,8 +3334,8 @@ UI brainstorm ruling 2026-10-05 09:20Z: item 3 confirms R41-M8's reading of 08:3
 1; item 4 amends P-14 (R41-N8); item 5 gives the owner's word to edit P-16's verbatim
 copy as proposed (R41-M5, R41-M6, R41-N1), recorded below as owner edits; items 1, 2
 and 6 are plan-side (O-10 and S1's builders, R4's mirror wording, U1's test pending
-P-13). The R41-N6 edit to the same copy goes beyond item 5 and is *default*. The
-review's addendum defects and its plan-side differences are the framework thread's and
+P-13). The R41-N6 edit to the same copy and R41-M4's reading are confirmed by the same
+09:20Z ruling. The review's addendum defects and its plan-side differences are the framework thread's and
 the plan's. Row ids P1 to P9 and C1 to C12 are unchanged.
 
 | Finding | Fold |
@@ -3340,7 +3343,7 @@ the plan's. Row ids P1 to P9 and C1 to C12 are unchanged.
 | R41-M1 secret displays | §10.1: a secret display (words or an ms1 string shown, not typed: the hot child's words, a seed loaded from its plate) follows the secret-field rule: its role and a label such as "Word 3 of 24, hidden" by default, the words only after the opt-in; §5.5: "The values of secret fields and secret displays are the one exception" |
 | R41-M2 revision id in a holder's closing report | §4.4 holder bullet and the holder's guide order: the holder reports the revision id their closing check showed, with its check characters (compared on screen with the id written by hand on their sheet), beside the `KEY_INVALID` value, dump hash and closing code; the online app compares the id with the registered one as at the creator's closing check, a difference being row C3. Plan A9 holder gate (3) and its test follow (cross-file ask) |
 | R41-M3 exposure on escalation from Retired | §4.4 registry and the Retired paragraph: when a Retired CHIPID is condemned, an exposure question already answered at its retirement stands and is not asked again; (i) and (ii) expose by themselves. Matches plan A9 |
-| R41-M4 the testnet profile's chain | §4.2 new bullet "Which chain 'Testnet' is" (*default*): a testnet profile is bound at creation to `testnet4` when the node is Core 28.0 or newer, else to `test` (testnet3); a node on the other chain is "wrong network for this profile"; node floor consequence: `testnet4` needs Core 28.0 (`chaintype.cpp`, absent at v27.0, present at v28.0, checked), so 26.0 and 27.x serve only testnet3, which Core 28.0 marks deprecated (`chainparamsbase.cpp` at v28.0, checked); mainnet, signet and regtest keep the 26.0 floor. Plan A1 names the mapping in its chain-map test (cross-file ask) |
+| R41-M4 the testnet profile's chain (09:20Z) | §4.2 new bullet "Which chain 'Testnet' is" (UI brainstorm ruling 2026-10-05 09:20Z, not *default*): the chain is bound at creation and never switches; a testnet profile is bound at creation to `testnet4` when the node is Core 28.0 or newer, else to `test` (testnet3); a node on the other chain is "wrong network for this profile"; node floor consequence: `testnet4` needs Core 28.0 (`chaintype.cpp`, absent at v27.0, present at v28.0, checked), so 26.0 and 27.x serve only testnet3, which Core 28.0 marks deprecated (`chainparamsbase.cpp` at v28.0, checked); mainnet, signet and regtest keep the 26.0 floor; the profile's text tells a Core 26 or 27 user that testnet3 is deprecated ("Your node is Core <v>: this profile uses testnet3, which Bitcoin Core 28.0 deprecated; testnet4 needs Core 28.0 or newer."). Plan A1 names the mapping in its chain-map test (cross-file ask) |
 | R41-M5 P-16's pointers (owner edit, 09:20Z item 5) | §10.3 "Crashes and logging": "follow the resume rules (§4.6.3, §4.6.5) and the wipe rule (§4.4), and treat a plate not shown as 'engraving completed' as §8 step 6, §8.2 and §4.6.3 'Resume' direct"; the SeedHammer engraves on its own USB-PD supply, disconnected from both computers (§4.4 "Each cycle"), so a crash interrupts a payload write, never an engraving; the closing sentence drops "or an engraving" and now reads "false after a broadcast, or during a payload write". Owner edit of the verbatim copy |
 | R41-M6 residual writes (owner edit, 09:20Z item 5) | §10.3 "Residual writes": "A sitting writes no file outside the sitting drive, tmpfs included; the writes its steps name (provisioning's writes, payloads and wipe payloads to the SeedHammer, a plan stick's wipe) are not residual writes." Owner edit of the verbatim copy |
 | R41-M7 condemned CHIPID at the precheck entry | §4.4 registry and row P1's Outcome: a precheck entry for a CHIPID held as condemned is refused with the Condemned text (condemned is terminal), not the "not the board Refugium holds" text; the no-downgrade pointer shows the Retired or the Condemned text for a Retired or condemned CHIPID, since no image check lifts either. Plan A9 follows (cross-file ask) |
@@ -3351,9 +3354,9 @@ the plan's. Row ids P1 to P9 and C1 to C12 are unchanged.
 | R41-N3 C3's lost-sheet reason | Row C3's user text: for a provisioned CHIPID, "Without its check sheet, this board can't be checked against what it held at provisioning: a closing check compares nothing, so it would accept any change made since"; for any state but provisioned or no entry, "Refugium shows no provisioning in progress for this SeedHammer". Wording only, under 08:55Z item 3 |
 | R41-N4 citations of 08:55Z item 4 and 08:35Z | 08:55Z item 4 cited in the §4.4 holder bullet (twice), §4.6.2 "The paper" and the header; the R40 intro says "four" readings; "printed" is cited to the R40-M2 fold and plan A11, and 08:35Z holder-flow item 1 only for the number going on the holder's own sheet |
 | R41-N5 the holder's re-run precheck | §4.4 holder bullet: the CHIPID and id are written "from their Sitting's precheck screen (the precheck run again if the Sitting was stopped)", matching the guide order and row P1. Plan S4 "Codes and records" aligns (cross-file ask) |
-| R41-N6 P-16's helper note (*default*) | §10.3 "Residual writes": "Note for the owner" dropped and "the addendum's G-4 no-write test" written; edits the owner's copy beyond 09:20Z item 5, so *default*, sent to the UI brainstorm thread |
+| R41-N6 P-16's helper note (owner edit, 09:20Z) | §10.3 "Residual writes": "Note for the owner" dropped and "the addendum's G-4 no-write test" written. Owner edit of the verbatim copy under UI brainstorm ruling 2026-10-05 09:20Z, not *default* |
 | R41-N7 D3 packaging | §2 D3: "Packaging is Brian's (*pending*, framework addendum O-6); the framework thread recommends …"; the Slint table's open-items row cites O-6 at D3 |
 | R41-N8 P-14's label (09:20Z item 4) | §10.1: the default label is "Passphrase, hidden"; the value and its length are exposed only after the opt-in. Amends P-14's adopted text; the Slint table's P-14 row notes the amendment. Ruled, not *default* |
 | Addendum defects 1 to 8 | Not folded here: the framework thread's (`design/SPEC_framework_slint.md` is not edited by this thread) |
 | Plan-side differences | "With the guide or kit", A1's custom-signet mechanism on nodes before 29.0, the S4 P7 Exposure cell, and A9's wording for R41-M2, M3, M7, M8 and M9: plan-side (cross-file asks) |
-| Pending | None: 09:20Z decides R41-M8, R41-N8 and the P-16 owner edits (R41-M5, M6, N1); R41-M4 and R41-N6 are *default* |
+| Pending | None: 09:20Z decides R41-M4, R41-M8, R41-N6, R41-N8 and the P-16 owner edits (R41-M5, M6, N1) |
