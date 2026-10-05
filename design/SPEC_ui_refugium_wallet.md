@@ -251,7 +251,7 @@ plates (§12) [B2-I9].
 |---|---|
 | D1 | Desktop first. One codebase for Linux, macOS and Windows. Linux and Windows on x86_64; macOS universal (x86_64 and arm64) (*pending* Brian, framework addendum O-8; the addendum's proposed default, P-18) [C2-M15]. |
 | D2 | Deterministic (reproducible) builds on all three platforms. |
-| D3 | Linux ships distro-independent binaries. Packaging (framework addendum O-6): tarball and AppImage approved (Brian, 2026-10-05 11:00Z); a .deb for udev rules is not yet confirmed (plan §9 item 11); Flathub later, no Snap, as the framework thread recommends [R41-N7]. |
+| D3 | Linux ships distro-independent binaries. Packaging (framework addendum O-6, decided by Brian 2026-10-05): tarball and AppImage (11:00Z) and a .deb that installs the udev rules (11:07Z); Flathub later, no Snap, as the framework thread recommends [R41-N7]. |
 | D4 | Mobile later, as a separate app. |
 | D5 | The creator is the first user, and Create is the first journey. No users exist until v1.0.1 is published. |
 | D6 | Every flow has a guided wizard, with Advanced and Manual options. |
@@ -3442,3 +3442,9 @@ item 3: F9a's builders, plan-side). Row ids P1 to P9 and C1 to C12 are unchanged
 | O-1, O-5 | §14 item 1 and §4.5: macOS cross-built on Linux; Slint royalty-free licence 2.0 with the badge; gate G waits only on G-14. The P-2 row and the 09:50Z §4.5 row above stay as history |
 | O-6 | D3: tarball and AppImage approved; the .deb not yet confirmed (plan §9 item 11) |
 | O-2 | Plan-side (gate G, §9 item 1): the arm64 start stays in R1 (G-17) |
+
+### Brian's decision 2026-10-05 11:07Z (the .deb)
+
+| Item | Fold |
+|---|---|
+| O-6 | D3: the .deb ships, installing the udev rules; O-6 fully decided (addendum draft 29). The 11:00Z O-6 row stays as history |

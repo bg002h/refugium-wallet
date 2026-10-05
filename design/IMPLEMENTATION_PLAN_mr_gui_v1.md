@@ -2998,14 +2998,14 @@ Asked now (each blocks something):
    settled too (Brian, 2026-10-05 11:00Z, framework thread: "Let's cross build on Linux,
    Apple silicon Mac available occasionally for testing, royalty free license, approve
    tarball and Appimage") (addendum P-4):
-   - O-1 (decided): macOS is cross-built on Linux (G-14); the SDK, deployment target
-     and where the permanent macOS half of G-13 runs follow that option in the addendum;
+   - O-1 (decided): macOS is cross-built on Linux (G-14); the permanent macOS half of
+     G-13 runs on the 13764k self-hosted runner (Brian, 11:07Z); the SDK and deployment
+     target are the framework thread's to pick in the addendum;
    - O-2 (decided): an Apple Silicon Mac is available occasionally for testing; the
      arm64 start stays in R1 (G-17), not gate G;
    - O-5 (decided): the Slint royalty-free licence 2.0 with the "Made with Slint"
-     badge; whether the Sitting image counts as an "embedded system" under it is the
-     framework thread's to record in the addendum;
-   - O-6 (partly decided): D3 packaging, which is item 11.
+     badge; the Sitting image is not an "embedded system" under it (Brian, 11:07Z);
+   - O-6 (decided): D3 packaging, which is item 11.
    Still open, from the addendum's §8, each cited there and none answered here:
    - O-7: OS minimums for a decade-long promise (glibc 2.28, the Windows build, the
      macOS deployment target);
@@ -3048,9 +3048,9 @@ Asked now (each blocks something):
     new sealed unit is bought as the second read, or Brian rules by a typed message
     naming that board's CHIPID and the id (UI brainstorm ruling 2026-10-05 06:30Z) (§7
     board table).
-11. D3 Linux packaging (O-6): tarball and AppImage approved (Brian, 2026-10-05 11:00Z);
-    the .deb (for the udev rules) is not yet confirmed and is still asked; Flathub later
-    and no Snap stay the recommendation.
+11. (settled 2026-10-05 11:00Z and 11:07Z) D3 Linux packaging (O-6): tarball and
+    AppImage approved (11:00Z); the .deb, which installs the udev rules, ships (11:07Z).
+    Flathub later and no Snap stay the recommendation.
 12. The security contact named in release notes (UI §4.4), and any override flag the
     A9a table marks for a ruling.
 13. Typed go-aheads for each irreversible step: OTP writes (E3b, S4, S7b), making E4b's
@@ -3993,7 +3993,7 @@ sources and CHANGELOG; rust-clippy master).
 |---|---|
 | P-1, P-2 (UI spec §4.5, §14 item 1) | Spec-side; nothing here beyond gate G (P-3) |
 | P-3 gate G | Gate G: Slint recorded (Brian, 2026-10-05 03:41 UTC); Linux and Windows pass; O-1, O-2 and O-5 decided (Brian, 11:00Z; table below); G now waits only on G-14. A0's toolchain no longer waits on G |
-| P-4 §9 item 1 | Settled: Slint; O-1, O-2 and O-5 decided (Brian, 11:00Z); O-6 partly (item 11); still open beneath it: O-7, O-8, O-10, O-12 |
+| P-4 §9 item 1 | Settled: Slint; O-1, O-2, O-5 and O-6 decided (Brian, 11:00Z and 11:07Z; tables below); still open beneath it: O-7, O-8, O-10, O-12 |
 | P-5 §0 baselines | Row "Framework addendum", citing PR 3's head commit 12d81b1c183006a83c19c19f074600f7adfe088f and the merge a8dd5f2 |
 | P-6 A0 | Adopted with its interim: Rust 1.92.0 (G-10), "Depends: none"; two builders (G-13a) on Linux and Windows; the macOS leg after O-1's licence half; G-13 alongside, never replacing, the two-builder check; until Brian names the second builder (O-10), A0 passes on G-13 alone; the interim extended to S1's pre-release builds, and O-10 named in S7's and R1's Depends (UI brainstorm ruling 2026-10-05 09:20Z, item 1; PLAN-R28-I1), and by 09:30Z item 3 to F9a's unsigned image, F9b's release-signed one needing O-10 (RC28-M8, RC2-N4) |
 | P-7 R1 | Done-when appended: G-13a builders, G-17's real-window tests, a from-source toolchain rebuild before v1.0.1 (O-4), the .deb's udev rules matching no `2e8a` id (G-16). Its Jade clause ("no release invocation enables Jade until §9 item 3 is decided") is not folded: §9 item 3 is decided and Jade is simply absent from v1 (P-13a's row) |
@@ -4013,7 +4013,7 @@ sources and CHANGELOG; rust-clippy master).
 | P-20 lane A, no `unwrap` or `expect` | Lane A's intro and A0's workspace lints deny clippy's `unwrap_used` and `expect_used` outside tests (both lints exist, rust-clippy master, checked) |
 | P-21 pending-broadcast record | A4 writes and clears it in the encrypted profile around `sendrawtransaction`; U2's next-start text and txid lookup; A4 Depends gains A5 (§6 updated; no cycle: A5 depends only on A0 and M0d); A4 tests |
 | P-22 static-Nix precondition | A0's Done-when: the pinned nixpkgs builds a static Nix (G-10a item 4) twice in clean stores with identical output in A0's first CI run, else the pin moves or a G-10a remedy is applied before it is accepted. The addendum's reason (musl lacking `SYS_close_range` at the spike's pin) is the addendum's finding, not re-checked here (UNVERIFIED in this round) |
-| O-1, O-2, O-5 to O-8, O-10, O-12 | O-1, O-2 and O-5 decided, O-6 partly (Brian, 11:00Z; table below); O-7, O-8, O-10, O-12 open in §9 item 1, cited to the addendum; O-6 is §9 item 11; O-4 is answered by P-7 (R1); O-3 is the framework thread's; O-9 is settled (P-13a); O-11 closed (P-13 accepted, Brian's decision 2026-10-05 10:35Z) |
+| O-1, O-2, O-5 to O-8, O-10, O-12 | O-1, O-2, O-5 and O-6 decided (Brian, 11:00Z and 11:07Z; tables below); O-7, O-8, O-10, O-12 open in §9 item 1, cited to the addendum; O-6 is §9 item 11; O-4 is answered by P-7 (R1); O-3 is the framework thread's; O-9 is settled (P-13a); O-11 closed (P-13 accepted, Brian's decision 2026-10-05 10:35Z) |
 
 ### PLAN-R28
 
@@ -4123,3 +4123,14 @@ available occasionally for testing, royalty free license, approve tarball and Ap
 | O-5 Slint licence | Decided: royalty-free 2.0 with the "Made with Slint" badge. Gate G, §9 item 1; the embedded-system reading is the framework thread's to record |
 | O-6 D3 packaging | Partly decided: tarball and AppImage approved; the .deb not yet confirmed, still asked in §9 item 11 |
 | Gate G | Waits only on G-14: two matching macOS builds, plus a start on the 2017 Mac |
+
+### Brian's decisions 2026-10-05 11:07Z (framework thread)
+
+Brian answered the framework thread's three questions: "1) yes 2) yes 3) I accept your
+recommendation" (addendum draft 29, refugium-wallet PR 8).
+
+| Item | Fold |
+|---|---|
+| O-6 the .deb | Decided: the .deb ships (it installs the udev rules). §9 item 11 settled; the 11:00Z table's O-6 row stays as history |
+| O-5 embedded system | Decided: the Sitting image is not an embedded system under the royalty-free licence. §9 item 1 |
+| O-1 macOS half of G-13 | Decided: runs on the 13764k self-hosted runner. §9 item 1 |
