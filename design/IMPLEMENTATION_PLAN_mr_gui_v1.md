@@ -1,6 +1,6 @@
 # IMPLEMENTATION PLAN — Refugium Wallet desktop app (`mr-gui`) v1
 
-> **Status: DRAFT 6 (2026-10-05).** Draft 1 (117abda) was reviewed in round R0 (lens A,
+> **Status: DRAFT 7 (2026-10-05).** Draft 1 (117abda) was reviewed in round R0 (lens A,
 > facts: 0C/6I/14M/5N; lens B, coverage and sequencing: 2C/15I/11M/4N; reports
 > `design/agent-reports/PLAN-R0-A.md`, `PLAN-R0-B.md`). Draft 2 (b0ebc6a) folded every
 > R0 finding. Round R1 on draft 2: lens A 0C/6I/11M/5N, lens B 0C/7I/13M/3N
@@ -11,7 +11,8 @@
 > spec draft 20). Round R3 on draft 4: lens A 0C/2I/6M/1N, lens B 0C/2I/8M/2N, UI fold
 > check R19 0C/0I/7M/3N (the UI spec is green). **Draft 5** folds R3's Important
 > findings, and R3-A m4 with them. Round R4 on draft 5: lens A 0C/2I/5M/2N, lens B
-> 0C/0I/8M/1N. **Draft 6** folds R4-A's two Importants. The fold table is §10.
+> 0C/0I/8M/1N. **Draft 6** folds R4-A's two Importants; its re-check R5 found 0C/1I/3M
+> (an ungated mimic profile), which **draft 7** folds. The fold table is §10.
 > Brian asked for the plan on 2026-10-05 01:08 ("Start plan then!"), after agreeing that it is written without a GUI framework: everything below
 > the screens is planned in full, and a framework gate (G) stands before the screens.
 > Process: this plan is reviewed to 0 Critical / 0 Important before any code. Each
@@ -447,7 +448,8 @@ check runs in CI and fails on a deliberately duplicated codec.
 **A0d. D13 checks.** The online `mr-gui` depends on `mr-codec` without `sitting`; only
 the Sitting build enables it. CI, on the exact release invocations: `cargo tree -e
 features` over `mr-codec` fails if `sitting` is on in the online build and off in the
-Sitting build; a public-API listing of `mr-codec` without `sitting` (rustdoc JSON on a
+Sitting build, and fails if S4's test-only `rehearsal` feature is on in any release
+build; a public-API listing of `mr-codec` without `sitting` (rustdoc JSON on a
 pinned nightly used only for this check) fails if any public item but
 `hot_public_record` names `Seed`, `SeedSet`, `Xpriv` or BIP-85 entropy in its inputs
 or its outputs, and fails if a public item that takes a string or bytes is not on a
@@ -649,15 +651,22 @@ structure, board version "5") with read-back; slot 1 stays empty, as on a retail
 so S4's precheck accepts the board and S4's own key-burn row runs on it. S4 has a
 **mimic profile**: it burns a rehearsal key into slot 1 in place of the fork key and
 expects that key in the post-provisioning OTP check, so a mimic board can never pass
-for a provisioned SeedHammer; it runs only
+for a provisioned SeedHammer. The mimic profile exists only behind a test-only cargo
+feature `rehearsal` that no release build enables (A0d's feature-graph check covers
+it for the online, Sitting and S7 release invocations), and even there it runs only on
+a CHIPID in the recorded rehearsal-board list and refuses the fork key. The production
+profile refuses any CHIPID on that list and the rehearsal key hash; it runs only
 on 16 MB RP2350B boards at A4 (the Pimoroni Pico Plus 2 W today; plain Pico Plus 2
 stock is A2) bought for rehearsal, their CHIPIDs recorded.
-Depends: E3a, E3b, S3, A7, A9, H0. Done when: rehearsed end to end on a retail-mimic
+Depends: E3a, E3b, S3, A7, A9, H0, A0d. Done when: rehearsed end to end on a retail-mimic
 board with every failure row provoked, including a `FLASH_DEVINFO` value other than
 retail (condemned), a payload planted at
 `0x10E00000` that the check finds, an image that copies its boot pages to 8 MiB, and
 an image whose partition table denies BOOTSEL write and read on unpartitioned space and
-on the payload region (each condemned); the PD boot row is proved on SeedHammer #2
+on the payload region (each condemned); the gates provoked: the mimic profile refused
+on a CHIPID not on the rehearsal list and with the fork key, the production profile
+refused on a listed CHIPID and with the rehearsal key, and the `rehearsal` feature
+absent from the release builds; the PD boot row is proved on SeedHammer #2
 only (a bare board has no PD supply or display); then on SeedHammer #2 per §7's board
 table, under Brian's typed go-ahead naming the CHIPID and each step. Risk set
 (irreversible).
@@ -812,7 +821,7 @@ Edges (A → B means B depends on A), taken from each phase's Depends line:
 | S7 | S3, U4, A0d, F9 |
 | S2 | S1, A7, A10, H0 |
 | S3 | S1, F9 |
-| S4 | E3a, E3b, S3, A7, A9, H0 |
+| S4 | E3a, E3b, S3, A7, A9, H0, A0d |
 | S5 | A6, A10, S4, F1 |
 | S6 | S2, M0d, M0g, F2 to F5, A10 |
 | U0 | H0 |
@@ -1028,3 +1037,4 @@ Asked now (each blocks something):
 |---|---|
 | A-I1 parser can switch off the open-member check | M0g parser outputs only the three stored consents, never `--open-slot`; composer's own line round-trips; end-to-end test that the confirmation is still asked; UI draft 21 §12 |
 | A-I2 slot-1 rehearsal key breaks S4's rehearsal | Mimic leaves slot 1 empty; S4 mimic profile burns a rehearsal key and expects it |
+| R5-I1 mimic profile ungated | S4: `rehearsal` test-only feature absent from release builds (A0d); mimic profile only on listed rehearsal CHIPIDs, refuses the fork key; production profile refuses listed CHIPIDs and the rehearsal key; each gate provoked in S4's Done-when |
