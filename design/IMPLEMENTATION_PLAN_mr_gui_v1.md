@@ -1285,7 +1285,8 @@ predicates:
   (provisioned, Retired when provisioning failed or the install kept failing, which may
   still engrave public plates, keeps the custody rule and has its own A7 pick,
   condemned, or unprovisioned when the precheck refused it ("Refused: revision
-  unknown"), with the revision id noted, or when provisioning did not see it in BOOTSEL,
+  unknown"), with the revision id noted (for V18's board, which has no id, by the
+  CHIPID-only form), or when provisioning did not see it in BOOTSEL,
   S4; "Image check: revision unknown" leaves the state and seed history unchanged and
   notes the revision id; UI brainstorm ruling 2026-10-05 04:40Z), whether it has taken
   seeds in a Refugium session (for an OTP mismatch the online menu asks for the sub-id,
@@ -1552,7 +1553,8 @@ revision unknown" (its *default* text has "yet" only for an id with no record an
 item 5 refusal, and drops it for the causes no record lifts, also when the id has no
 record; UI brainstorm ruling 2026-10-05 04:55Z, R32-M4, R33-M4): not condemned, no OTP
 write, no key burn, no fork image, no seed; A9's registry records the board as
-unprovisioned with its revision id noted. Only an id with no record (and no §3b item 5
+unprovisioned with its revision id noted (for V18's board, which has no id, by the
+CHIPID-only form) [R21-N1]. Only an id with no record (and no §3b item 5
 refusal) becomes a recorded entry, and only under H0's two-unit rule (or Brian's ruling
 under H0), in a later signed Sitting release; a known id whose revision rows differ is
 never recorded for those rows (recording refuses it, S3), so that board stays
@@ -2709,3 +2711,4 @@ R19 table did not list erratum 7 and risk 9; the R20-M3 row adds them.
 | R20-N2 script docstring | `'unreadable'`: a row of the id's row set (§3b table rows other than the boot keys and page locks, which the fixed-bit check evaluates first) that is not a walked row, or a row the boot ROM reads, cannot be read |
 | R33-M2 (plan side) V18's CHIPID-only entry | A7: the form carries the sub-id for a condemned outcome; V18's refusal carries no sub-id; A7's test and A9's registry text and Done-when say so |
 | R33-M4 "yet" with a permanent cause | A7 and S4: the *default* text has "yet" only for an id with no record and no §3b item 5 refusal; otherwise, also when the id has no record, the text without "yet"; A7 and S4 Done-when add a combined-cause test (an id with no record and a walked row that is not a clean ECC encoding) |
+| R21-N1 V18 in the registry wording | A9 registry bullet and S4: "with the revision id noted (for V18's board, which has no id, by the CHIPID-only form)" |
