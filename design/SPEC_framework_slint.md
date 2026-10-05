@@ -1,6 +1,9 @@
 # SPEC — `mr-gui` framework addendum: Slint and reproducible builds (gate G)
 
-> **Status: DRAFT 28, 2026-10-05, post-merge owner sync.** Draft 27 records the
+> **Status: DRAFT 29, 2026-10-05, post-merge owner sync.** Draft 29 records Brian's
+> 11:07Z answers: ship the .deb (O-6), the Sitting image is not an embedded system
+> (O-5), and the permanent macOS half of G-13 runs on the 13764k self-hosted runner
+> (O-1). Draft 27 records the
 > UI brainstorm rulings of 09:50Z and 09:55Z on P-23 (option (b), S7 archive contents),
 > and Brian's acceptance of P-13 (10:35Z), which closes O-11. Draft 28 records Brian's
 > 11:00Z answers on O-1, O-2, O-5 and O-6. Draft 22 closed the R0 loop
@@ -94,16 +97,16 @@
   to add an About screen and a variant without the link.
 
   The royalty-free licence excludes use "within Embedded Systems". The Sitting image
-  (G-15) is a single-purpose OS on an ordinary PC. It is probably not an embedded
-  system, but that question stays open under O-5 [F2-M9].
+  (G-15) is a single-purpose OS on an ordinary PC. **Decided (Brian 2026-10-05
+  11:07Z): it is not an embedded system**, so the royalty-free licence covers it
+  (O-5) [F2-M9].
 
   GPLv3 is the alternative; it makes every shipped binary GPLv3 as a whole. Slint
   also ships a commercial licence (`LicenseRef-Slint-Software-3.0`), listed for
   completeness [F2-N2]. This is the thread's reading of Slint's LICENSE.md and the
   licence texts, not legal advice.
 - **D3 Linux packaging (UI spec D3, plan §9 item 11, O-6)** [C2-N3]. Brian approved the
-  tarball and the AppImage (Brian 2026-10-05 11:00Z). The rest of the recommendation stays the plan's
-  default until he confirms it:
+  tarball and the AppImage (Brian 2026-10-05 11:00Z) and the .deb (11:07Z). Decided:
   - a tarball and an AppImage, plus a .deb that installs udev rules for signers only
     (G-16);
   - Flathub as a later, optional channel;
@@ -124,7 +127,7 @@
     Coldcard only, G-6a.)
   - Flathub signs the build, so our attestations wouldn't cover it.
 
-  (research/03-linux-packaging.md.) The .deb is still Brian's to confirm (O-6).
+  (research/03-linux-packaging.md.) The .deb is decided (Brian 2026-10-05 11:07Z; O-6).
 - **Architectures** [C2-M15]. As proposed, v1 ships x86_64 only on Linux and Windows,
   and universal2 (x86_64 and arm64) on macOS. There is no Linux aarch64 and no Windows
   on Arm. UI D1 says only "Linux, macOS and Windows", so this scope is O-8.
@@ -780,7 +783,8 @@ screens known today:
       equality) and before step 2, in step 5 likewise after its step 0, and only
       where macOS outputs are rebuilt. A Linux-only rebuild builds the Linux release
       derivations and matches the Linux lines of the first attestation's
-      `SHA256SUMS`. Whether a CI runner may hold the SDK for this is part of O-1.
+      `SHA256SUMS`. A CI runner may hold the SDK for this only on Brian's own 13764k
+      runner (O-1, decided 11:07Z).
     - **Under "On a Mac"** (O-1): the Darwin stdenv pulls nixpkgs' `apple-sdk` into
       every Darwin derivation, so practically every non-Refugium Darwin output is
       Apple SDK content. The Darwin Nix tarball is the one exception, as an
@@ -1064,9 +1068,12 @@ screens known today:
     - **On a Mac:** the same flake, on the 2017 Mac (Xcode 15.2, which can still
       target macOS 11) or an Apple Silicon Mac.
   - **G-13 for macOS.** A Linux CI runner holding the SDK is itself a use on a
-    non-Apple computer, and possibly hosting on a server. So the permanent macOS half
-    of G-13 runs on a macOS CI runner under the "On a Mac" option. Under the Linux
-    option, whether a Linux CI runner may hold the SDK is part of O-1.
+    non-Apple computer, and possibly hosting on a server. **Decided (Brian 2026-10-05
+    11:07Z, O-1):** the permanent macOS half of G-13 runs on the self-hosted runner on
+    Brian's own 13764k. That runner holds an SDK Brian downloaded with his own Apple
+    ID, the same use he accepted for a builder under the Linux cross-build. It is not
+    a hosted server, and the Apple SDK rule (G-10a) still bars uploading, caching or
+    copying the SDK or any path whose `.drv` closure holds it, CI artefacts included.
   - Either way:
     - **Each builder downloads the `.xip` with their own Apple ID** and checks the
       pinned sha256. Brian cannot hand his copy over: that would be redistribution.
@@ -1171,13 +1178,13 @@ screens known today:
     real path.
   - picotool's udev rule exists only in this image (plan S1), never in the online
     packages (G-16).
-  - Whether the image counts as an "embedded system" under the royalty-free licence
-    is part of O-5.
+  - The image is not an "embedded system" under the royalty-free licence (Brian
+    2026-10-05 11:07Z, O-5).
 
 ## 6. Packaging and signing (feeds plan R1)
 
 - **G-16 Packaging inside the flake.** The tarball and the AppImage are approved (Brian 2026-10-05 11:00Z;
-  O-6). The .deb is the plan's §9 item 11 default, pending Brian's word [C2-M7].
+  O-6), and so is the .deb (11:07Z) [C2-M7].
   - **Tarball:** `LC_ALL=C tar --sort=name --mtime=@$SOURCE_DATE_EPOCH --owner=0
     --group=0 --numeric-owner` with a pinned GNU tar, then `gzip -n`. If the POSIX
     format is used, add `--pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime`.
@@ -1336,12 +1343,12 @@ screens known today:
 
 | Id | Item | Owner |
 |---|---|---|
-| O-1 | macOS. **Decided (Brian 2026-10-05 11:00Z): cross-build on Linux (G-14).** So the "On a Mac" consequences below do not apply: no archived Darwin Nix, and the static Linux Nix covers the macOS outputs (G-10a). Each builder downloads its own Xcode SDK with its own Apple ID, on non-Apple hardware, which Brian accepts under the Xcode licence. **Still open:** which Xcode SDK, and which deployment target. The SDK version does not set the minimum: Bitcoin Core builds with the 26.1.1 SDK and targets 14, and Liana builds with 12.2 and targets 11. Also, per option, where the permanent macOS half of G-13 runs, and whether a Linux CI runner may hold the SDK. Plan A0's macOS leg waits for the licence half [C2-I2, F2-I6]. **Hardware and accounts each option implies** [R3-M11]: under "On a Mac", an archived dynamic Darwin Nix for G-10a's macOS rebuild, which then depends on a macOS that runs it [R8-M4]; because the Darwin stdenv pulls nixpkgs' `apple-sdk`, a Darwin half of the archive that holds only `.drv` files and sources, so rebuilding it needs Apple's downloads and a rebuild of the Darwin stdenv chain (G-10a "The Apple SDK rule") [R14-I2]; that the release `.app`, its zip and that Darwin Nix tarball are the Apple SDK rule's allow-list and may ship after the content scan, which the addendum argues is ordinary binary distribution but which is not legal advice and is Brian's to confirm [R15-I1]; and a macOS CI runner for the permanent G-13 half (it is not a builder, G-13a), and a Mac for each builder; under either option, an Apple ID for each builder. | Brian (CI host for the permanent macOS half of G-13); this thread (SDK and target) |
+| O-1 | macOS. **Decided (Brian 2026-10-05 11:00Z): cross-build on Linux (G-14).** So the "On a Mac" consequences below do not apply: no archived Darwin Nix, and the static Linux Nix covers the macOS outputs (G-10a). Each builder downloads its own Xcode SDK with its own Apple ID, on non-Apple hardware, which Brian accepts under the Xcode licence. **CI host decided (Brian 2026-10-05 11:07Z):** the permanent macOS half of G-13 runs on the self-hosted runner on 13764k, which holds Brian's own SDK download (G-14). **Still open (this thread):** which Xcode SDK, and which deployment target. The SDK version does not set the minimum: Bitcoin Core builds with the 26.1.1 SDK and targets 14, and Liana builds with 12.2 and targets 11. Plan A0's macOS leg waits for the licence half [C2-I2, F2-I6]. **Hardware and accounts each option implies** [R3-M11]: under "On a Mac", an archived dynamic Darwin Nix for G-10a's macOS rebuild, which then depends on a macOS that runs it [R8-M4]; because the Darwin stdenv pulls nixpkgs' `apple-sdk`, a Darwin half of the archive that holds only `.drv` files and sources, so rebuilding it needs Apple's downloads and a rebuild of the Darwin stdenv chain (G-10a "The Apple SDK rule") [R14-I2]; that the release `.app`, its zip and that Darwin Nix tarball are the Apple SDK rule's allow-list and may ship after the content scan, which the addendum argues is ordinary binary distribution but which is not legal advice and is Brian's to confirm [R15-I1]; and a macOS CI runner for the permanent G-13 half (it is not a builder, G-13a), and a Mac for each builder; under either option, an Apple ID for each builder. | This thread (SDK and target) |
 | O-2 | An Apple Silicon Mac for arm64 checks. **Decided (Brian 2026-10-05 11:00Z):** one is available occasionally for testing. The arm64 start stays in G-17, not gate G. **Closed.** | Closed |
 | O-3 | mingw CRT: `msvcrt.dll` (now) or UCRT | this thread, before R1 |
 | O-4 | A from-source toolchain rebuild by one builder before v1.0.1 (G-10 trust note). Folded into plan R1's Done-when (§10 P-7, PR 2) | plan R1 |
-| O-5 | Slint licence. **Decided (Brian 2026-10-05 11:00Z): royalty-free 2.0**, attribution by the "Made with Slint" badge on the download page (§1). **Still open:** whether the Sitting image is an "embedded system" under that licence (proposed: no) [F2-M9, F2-N2] | Brian (embedded question) |
-| O-6 | D3 packaging (§1). **Decided (Brian 2026-10-05 11:00Z):** tarball and AppImage approved. **Still open:** the .deb with signer udev rules (the plan's default) | Brian (.deb) |
+| O-5 | Slint licence. **Decided (Brian 2026-10-05 11:00Z): royalty-free 2.0**, attribution by the "Made with Slint" badge on the download page (§1). **Decided (11:07Z):** the Sitting image is not an "embedded system" under that licence [F2-M9, F2-N2] | Closed |
+| O-6 | D3 packaging (§1). **Decided (Brian 2026-10-05 11:00Z):** tarball and AppImage approved. **Decided (11:07Z):** ship the .deb with signer udev rules | Closed |
 | O-7 | OS minimums, a decade-long promise: glibc 2.28, the Windows build (proposed Windows 10 22H2, its final version; capture exclusion needs 2004 or later; Windows 10 Home and Pro reached end of support on 14 October 2025, and consumer ESU ends on 13 October 2026, so this minimum outlives the vendor's support [R4-M7]) and the macOS deployment target (with O-1) [C2-M8] | Brian |
 | O-8 | Architectures: x86_64 only on Linux and Windows, universal2 on macOS (no Linux aarch64, no Windows on Arm) [C2-M15]. UI D1 and the plan's A0 and R1 carry it as the proposed default, pending this item (P-18) | Brian (UI D1) |
 | O-9 | **Closed (decided).** Is Jade in v1? No: v1 is Coldcard only, and Jade is absent from v1, with no off-by-default feature (Coldcard only and Jade deferred: Brian, decision card 2026-10-05 03:41Z; no off-by-default feature: UI brainstorm ruling 2026-10-05 06:36Z). UI §4.3, §14 item 3 and plan §9 item 3 already said so, so no owner text changed. G-6a and G-16 follow it [C2-I8, R21-M6, R21-N5] | Brian (decided) |
@@ -1745,6 +1752,14 @@ checked against the owner documents at d376ce1.
 | R22-M5 Windows handle test and inheritance | G-5a: `NULL`, `INVALID_HANDLE_VALUE`, or `GetFileType` `FILE_TYPE_UNKNOWN` with an error; `CreateProcess` with `bInheritHandles` and `STARTUPINFO.hStdError`, or Rust's `Stdio::inherit()` |
 | R22-N1 "pending (folded …)" | The three fold rows read "was pending; folded on PR 2" |
 | R22-N2 owner head and rulings | Header names d376ce1 and cites 09:25Z and 09:30Z |
+
+### Brian 11:07Z (draft 29)
+
+| Item | Where folded |
+|---|---|
+| O-6: ship the .deb | §1 D3 bullet; G-16; §8 O-6 closed |
+| O-5: Sitting image is not an embedded system | §1 licence bullet; G-15; §8 O-5 closed |
+| O-1: permanent macOS G-13 on the 13764k runner | G-14 "G-13 for macOS"; §8 O-1 (SDK and target left, this thread's) |
 
 ### Brian 11:00Z (draft 28)
 
