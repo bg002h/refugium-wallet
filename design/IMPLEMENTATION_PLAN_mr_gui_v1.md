@@ -1094,10 +1094,10 @@ hot child" kit line and a sharing-form card's "set <id> shares child" line are
 printed. M0e also takes mr1 PR 47's `--hot-parent-fp` (0cf68d8, §5c *The parent's
 fingerprint*): required on a record run whose card has a non-hot seat of P's letter;
 a seat of that letter with another known fingerprint refused, an unknown one only
-warning. A9 supplies it from an export made on seed P's own signer (this setup's step 3
-when P is seated, every first setup included; else the profile's record of P's last
-export; on a profile restored from plates, the export at "Restore the spending
-wallet" or this setup's step 3), never a fingerprint looked up by letter, a holder's
+warning. A9 supplies it from the child's parent export, the export made on seed P's own
+signer that the profile stores with the child's record (the step-3 export of the
+setup whose field took the child; on a profile restored from plates, the export at
+"Restore the spending wallet"), never a later setup's own export of P, a fingerprint looked up by letter, a holder's
 record or a card's TLV; it is not part of `hot_public_record`, whose signature is
 unchanged. Done when: a record mint refuses a missing field where needed, a
 `00000000` field, a seat of P's letter with another fingerprint and a field equal to
@@ -2010,10 +2010,13 @@ predicates:
   "not sure" compare, the step-4 rerun only on the setup whose field took the words,
   K = P re-picking the parent, and a later setup never wiping the hot seed (UI §4.6.4);
   `--hot-parent-fp` from P's own export (a first-setup mint passing it from P's
-  step-3 export, a later setup with P seated from its own step-3 export, a later
-  setup with P unseated from the profile's record, a restored profile from the export
-  at "Restore the spending wallet"; a passphrase answer contradicting that export
-  refused); a later setup's closing sitting
+  step-3 export, a later setup with P seated or unseated passing the stored child's
+  parent export, a later setup re-seating P with another passphrase found at step 2
+  as a clash of P's letter and minted without, a restored profile passing the export
+  at "Restore the spending wallet" and a later setup on a restored profile without
+  that restore refused until it is done; a passphrase answer contradicting the export
+  refused; step (1)'s fingerprint refusal after two confirmed retypes routed to
+  exporting seed P again); a later setup's closing sitting
   planned with seed P and its passphrase, counted in the seed list and estimates; a
   parentage refusal shown with mr's remedy per kind (UI §4.6.4); a second child
   refused, the hot seat rules; for a new child the index from M0d's `hot_floor`, any
@@ -2174,8 +2177,8 @@ online without the "later release may know the revision" line (PLAN-R27-M9); tes
   keeps its child", the hot seed kept); mr's unknown-fingerprint warning shown without
   its last clause; a later
   sharing-form setup with a hot seat over an earlier hot-seat card minting; "not sure"
-  followed by each of its two answers and by leaving the field (seed P into the
-  exposure ledger); a later setup whose sitting runs before the first setup's pass, a later setup
+  followed by each of its two answers, by "cannot tell" (taken as "seed <P>'s own"),
+  and by leaving the field (seed P into the exposure ledger); a later setup whose sitting runs before the first setup's pass, a later setup
   passing first and the minting setup then mismatching with seed P mistyped, and two
   setups in one session; seed P reused on a seat of a later card keeping the sharing
   form; the "Refugium made set <id>" re-ask; the "the child's" and "seed P's own"
@@ -2659,7 +2662,9 @@ record is set during a write, cleared after it, and left set by a write killed m
 **S6. Sitting flows.** Seed sitting (with the fork), closing sitting runs and their
 codes, holder sittings (`--seat-lines` for sealed or executor-mode heirs; a kit run and
 `sc:` for open heirs and co-signers), other sittings (§4.6.6: load from plate, plate
-re-check, policy, spending line, address check, restore spending wallet), the hot child
+re-check, policy, spending line, address check, restore spending wallet, whose
+seed-P export reaches the online app as a step-3 export does, not through the result
+channel), the hot child
 on the fallback. S6 writes a "run in progress" record to the sitting drive when a flow starts, naming the flow and its open step, updates it as steps complete and clears it when the flow ends or is abandoned (the state "a sitting's work in progress" means for U4's next-start text; no earlier phase defined it; 09:45Z item 2; RC2-M4). Depends: S2, M0d, M0e (every closing sitting's parentage run; or §9 item 6's fallback), M0g, F2 to F5, A10. S6 also records each passing parentage run on the sitting drive, keyed by the record (parent letter, length, index, child fingerprint), and picks UI §4.6.4's mismatch text (step (1)'s own outcomes; step (2)'s pass-keyed texts) from the plan stick's passes and the drive's, in any session (UI §4.6.4; review UI-Q43-fold-review-r5 M-3). Done when: a flow stopped at an open step leaves the record naming it, and a finished or abandoned flow leaves none; on the M15 set, a later setup passing first and the minting setup then mismatching with seed P mistyped, two setups in one session, and two setups in two sessions each pick the "a pass exists" text, and step (1)'s
 fingerprint refusal and its unknown-fingerprint key refusal each pick their own text
 whatever the passes; each closing and
@@ -4377,4 +4382,13 @@ Report: `/mnt/project-files/ui-brainstorm/reviews/UI-Q43-fold-review-r1.md`.
 | M-4 | A10: the plan stick carries the key records of P-letter seats of unknown fingerprint |
 | M-5 | M0e: the `00000000` seat's sitting cases and the missing-record refusal; A9: the warning without its last clause and the guardrail wording |
 | N-1 | FOLLOWUPS q43 entry: the source wording |
+| Others | Spec-side |
+
+### Review UI-Q43-fold-review-r8 (0 C / 1 I / 3 M / 2 N)
+
+| Finding | Fold |
+|---|---|
+| I-1 | M0e and A9: `--hot-parent-fp` from the child's parent export only; a re-seated P compared with it; tests |
+| M-1, M-3 | A9: "cannot tell" test; the retype exit test |
+| M-2 | M0e, A9 and S6: the restore's export reaches the online app as a step-3 export; a restored profile needs the restore before a later setup |
 | Others | Spec-side |
