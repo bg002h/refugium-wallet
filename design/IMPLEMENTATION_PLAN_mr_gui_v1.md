@@ -1284,8 +1284,9 @@ modules do (addendum G-5a), since a panic in a lane A crate is the same silent c
 1.18.1's `rust-version` is "1.92", its workspace `Cargo.toml` at tag v1.18.1, checked),
 with mr-codec's tests also run on it (1.85 is its floor, not a cap); vendored
 dependencies; the miniscript `[patch]` repeated; the Nix flake building a headless
-binary for Linux and Windows (mingw) on x86_64 and, once Brian decides O-1's licence
-half, macOS universal2 (x86_64 and arm64) (PLAN-R28-M8), the architectures *default*,
+binary for Linux and Windows (mingw) on x86_64 and macOS universal2 (x86_64 and
+arm64), the macOS leg cross-built on Linux (O-1 decided, Brian 2026-10-05 11:00Z;
+PLAN-R28-M8), the architectures *default*,
 pending Brian (addendum O-8, P-18); `cargo nextest` on the self-hosted runners; a
 reproducibility check: addendum G-13's one-machine gate from day one, and two builders
 with the same SHA256SUMS (addendum G-13a) once Brian names the second builder (addendum
@@ -1312,8 +1313,8 @@ vector-replay test crate in the app workspace runs mr-codec's published corpus a
 container vectors under the app's own `Cargo.lock`, since the app resolves its own
 `bitcoin`, `secp256k1` and patched `miniscript`. The D13 checks are A0d. Depends: none
 (PLAN-R28-N4: the toolchain is stated once, above). Done when: two builders (addendum G-13a)
-produce the same headless binary on Linux and Windows; the macOS leg follows once Brian
-decides the Xcode licence question (addendum O-1); the addendum's one-machine G-13 gate
+produce the same headless binary on Linux and Windows; the macOS leg, cross-built on
+Linux (addendum O-1, decided by Brian 2026-10-05 11:00Z), passes once addendum G-14 does; the addendum's one-machine G-13 gate
 runs in CI alongside, and never replaces, the two-builder check; until Brian names the
 second builder (addendum O-10), A0 passes on G-13 alone and adds the independent
 rebuild once he has (addendum P-6, which keeps "Depends: none" true while O-10 is open;
@@ -2604,13 +2605,16 @@ Important. Screens U3 to U6 and the release (R1, R2) depend on it; a firmware bu
 
 Brian decides the framework from the framework thread's report: the Slint spike's look
 (done) and its reproducible build on all three platforms (in progress), against the
-fallbacks (iced, Tauri). Also the Slint licence choice. Only U1 to U6 waits on G (and
+fallbacks (iced, Tauri). Also the Slint licence choice (decided, below). Only U1 to U6 waits on G (and
 S1's accessibility re-check; A0's toolchain is fixed at Rust 1.92.0, addendum G-10).
 Lanes H, M, E, F, A, S and U0 do not. Done when: Brian's choice is recorded here and the
 framework's reproducible build passes on all three platforms. Recorded: Slint (Brian,
 2026-10-05 03:41 UTC; addendum `design/SPEC_framework_slint.md`). Linux and Windows
-pass. Still open: macOS (addendum G-14) and the licence (addendum O-5). The arm64 start
-on Apple hardware is in R1 (addendum G-17), unless Brian puts it here (addendum O-2)
+pass. Decided by Brian, 2026-10-05 11:00Z, in the framework thread: macOS is cross-built
+on Linux (addendum O-1); the Slint royalty-free licence 2.0, with the "Made with Slint"
+attribution badge (addendum O-5); an Apple Silicon Mac is available occasionally for
+testing, so the arm64 start stays in R1 (addendum O-2, G-17). Gate G now waits only on
+addendum G-14 passing: two matching macOS builds, plus a start on the 2017 Mac
 (addendum P-3; §9 item 1).
 
 ### Lane U: screens (framework-neutral here; made concrete after G)
@@ -2990,18 +2994,19 @@ need more than one board; S7 waits for #4's revision id (UI brainstorm rulings
 ## 9. Decisions for Brian
 
 Asked now (each blocks something):
-1. (settled 2026-10-05 03:41) The GUI framework: Slint. Still asked under gate G: the
-   Slint licence and where macOS builds (addendum O-5, O-1) (addendum P-4). Also open,
-   from the addendum's §8, each cited there and none answered here:
-   - O-1: macOS, where it builds (a Linux cross-build or a Mac, G-14), which Xcode SDK
-     and deployment target, where the permanent macOS half of G-13 runs, and the
-     hardware and accounts each option implies; A0's macOS leg waits for its licence
-     half;
-   - O-2: an Apple Silicon Mac for arm64 checks, and whether the arm64 start belongs in
-     gate G (the addendum proposes not: G-17, in R1);
-   - O-5: the Slint licence (royalty-free with the badge, GPLv3 or commercial), and
-     whether the Sitting image is an "embedded system" under the royalty-free licence;
-   - O-6: D3 packaging, which is item 11;
+1. (settled 2026-10-05 03:41) The GUI framework: Slint. The gate G questions are
+   settled too (Brian, 2026-10-05 11:00Z, framework thread: "Let's cross build on Linux,
+   Apple silicon Mac available occasionally for testing, royalty free license, approve
+   tarball and Appimage") (addendum P-4):
+   - O-1 (decided): macOS is cross-built on Linux (G-14); the SDK, deployment target
+     and where the permanent macOS half of G-13 runs follow that option in the addendum;
+   - O-2 (decided): an Apple Silicon Mac is available occasionally for testing; the
+     arm64 start stays in R1 (G-17), not gate G;
+   - O-5 (decided): the Slint royalty-free licence 2.0 with the "Made with Slint"
+     badge; whether the Sitting image counts as an "embedded system" under it is the
+     framework thread's to record in the addendum;
+   - O-6 (partly decided): D3 packaging, which is item 11.
+   Still open, from the addendum's §8, each cited there and none answered here:
    - O-7: OS minimums for a decade-long promise (glibc 2.28, the Windows build, the
      macOS deployment target);
    - O-8: architectures; A0 and R1 build the proposed default, x86_64 on Linux and
@@ -3043,7 +3048,9 @@ Asked now (each blocks something):
     new sealed unit is bought as the second read, or Brian rules by a typed message
     naming that board's CHIPID and the id (UI brainstorm ruling 2026-10-05 06:30Z) (§7
     board table).
-11. D3 Linux packaging, still *pending* in the spec (default: the recommendation).
+11. D3 Linux packaging (O-6): tarball and AppImage approved (Brian, 2026-10-05 11:00Z);
+    the .deb (for the udev rules) is not yet confirmed and is still asked; Flathub later
+    and no Snap stay the recommendation.
 12. The security contact named in release notes (UI §4.4), and any override flag the
     A9a table marks for a ruling.
 13. Typed go-aheads for each irreversible step: OTP writes (E3b, S4, S7b), making E4b's
@@ -3985,8 +3992,8 @@ sources and CHANGELOG; rust-clippy master).
 | Proposal | Fold |
 |---|---|
 | P-1, P-2 (UI spec §4.5, §14 item 1) | Spec-side; nothing here beyond gate G (P-3) |
-| P-3 gate G | Gate G: Slint recorded (Brian, 2026-10-05 03:41 UTC); Linux and Windows pass; still open macOS (G-14) and the licence (O-5); the arm64 start in R1 (G-17) unless Brian puts it in G (O-2). A0's toolchain no longer waits on G |
-| P-4 §9 item 1 | Settled: Slint; still asked under gate G: O-5, O-1; the other open items listed beneath it (O-2, O-6 as item 11, O-7, O-8, O-10, O-12) |
+| P-3 gate G | Gate G: Slint recorded (Brian, 2026-10-05 03:41 UTC); Linux and Windows pass; O-1, O-2 and O-5 decided (Brian, 11:00Z; table below); G now waits only on G-14. A0's toolchain no longer waits on G |
+| P-4 §9 item 1 | Settled: Slint; O-1, O-2 and O-5 decided (Brian, 11:00Z); O-6 partly (item 11); still open beneath it: O-7, O-8, O-10, O-12 |
 | P-5 §0 baselines | Row "Framework addendum", citing PR 3's head commit 12d81b1c183006a83c19c19f074600f7adfe088f and the merge a8dd5f2 |
 | P-6 A0 | Adopted with its interim: Rust 1.92.0 (G-10), "Depends: none"; two builders (G-13a) on Linux and Windows; the macOS leg after O-1's licence half; G-13 alongside, never replacing, the two-builder check; until Brian names the second builder (O-10), A0 passes on G-13 alone; the interim extended to S1's pre-release builds, and O-10 named in S7's and R1's Depends (UI brainstorm ruling 2026-10-05 09:20Z, item 1; PLAN-R28-I1), and by 09:30Z item 3 to F9a's unsigned image, F9b's release-signed one needing O-10 (RC28-M8, RC2-N4) |
 | P-7 R1 | Done-when appended: G-13a builders, G-17's real-window tests, a from-source toolchain rebuild before v1.0.1 (O-4), the .deb's udev rules matching no `2e8a` id (G-16). Its Jade clause ("no release invocation enables Jade until §9 item 3 is decided") is not folded: §9 item 3 is decided and Jade is simply absent from v1 (P-13a's row) |
@@ -4006,7 +4013,7 @@ sources and CHANGELOG; rust-clippy master).
 | P-20 lane A, no `unwrap` or `expect` | Lane A's intro and A0's workspace lints deny clippy's `unwrap_used` and `expect_used` outside tests (both lints exist, rust-clippy master, checked) |
 | P-21 pending-broadcast record | A4 writes and clears it in the encrypted profile around `sendrawtransaction`; U2's next-start text and txid lookup; A4 Depends gains A5 (§6 updated; no cycle: A5 depends only on A0 and M0d); A4 tests |
 | P-22 static-Nix precondition | A0's Done-when: the pinned nixpkgs builds a static Nix (G-10a item 4) twice in clean stores with identical output in A0's first CI run, else the pin moves or a G-10a remedy is applied before it is accepted. The addendum's reason (musl lacking `SYS_close_range` at the spike's pin) is the addendum's finding, not re-checked here (UNVERIFIED in this round) |
-| O-1, O-2, O-5 to O-8, O-10, O-12 | Open in §9 item 1, cited to the addendum; O-6 is §9 item 11; O-4 is answered by P-7 (R1); O-3 is the framework thread's; O-9 is settled (P-13a); O-11 closed (P-13 accepted, Brian's decision 2026-10-05 10:35Z) |
+| O-1, O-2, O-5 to O-8, O-10, O-12 | O-1, O-2 and O-5 decided, O-6 partly (Brian, 11:00Z; table below); O-7, O-8, O-10, O-12 open in §9 item 1, cited to the addendum; O-6 is §9 item 11; O-4 is answered by P-7 (R1); O-3 is the framework thread's; O-9 is settled (P-13a); O-11 closed (P-13 accepted, Brian's decision 2026-10-05 10:35Z) |
 
 ### PLAN-R28
 
@@ -4103,3 +4110,16 @@ default signet's block-1 hash stays UNVERIFIED until A1 checks it against a node
 | Item | Fold |
 |---|---|
 | P-13 accepted | U1's Done-when: the toolkit-string test is replaced by UI §10.1's stated residual (single keystrokes and single displayed words may stay in freed memory; no full secret outside the locked buffer; core dumps off while a secret is held); the memory scan stays. The P-13 placeholder row replaced. O-11 closed, and the open-items row and the draft note say so; the PLAN-R28-M5 row stays as history. RECHECK-1035 (Sonnet): 0C/0I/3M/2N, folded |
+
+### Brian's decisions 2026-10-05 11:00Z (gate G, framework thread)
+
+Brian's words, in the framework thread: "Let's cross build on Linux, Apple silicon Mac
+available occasionally for testing, royalty free license, approve tarball and Appimage".
+
+| Item | Fold |
+|---|---|
+| O-1 macOS builds | Decided: cross-built on Linux. Gate G's text, A0's Delivers and Done-when (the macOS leg no longer waits on a licence decision, only on G-14), §9 item 1. PLAN-R28-M8's row above stays as history |
+| O-2 Apple Silicon | Decided: a Mac is available occasionally for testing; the arm64 start stays in R1 (G-17). Gate G, §9 item 1 |
+| O-5 Slint licence | Decided: royalty-free 2.0 with the "Made with Slint" badge. Gate G, §9 item 1; the embedded-system reading is the framework thread's to record |
+| O-6 D3 packaging | Partly decided: tarball and AppImage approved; the .deb not yet confirmed, still asked in §9 item 11 |
+| Gate G | Waits only on G-14: two matching macOS builds, plus a start on the 2017 Mac |
