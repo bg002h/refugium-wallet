@@ -121,5 +121,11 @@ line reads "pending" until the owning thread files the primary entry.
   condemn every board. The release check enforces it with the pinned picotool's `info`
   in both F9a and F9b (no `seal --rollback`). Anti-rollback is on the post-v1 list,
   next to key rotation (UI brainstorm ruling 2026-10-05 07:40Z; plan R24-I1, spec R37-I4).
+  The image also carries no partition table, and Refugium's step 4 boots it by a normal
+  power-on, never a flash-update boot: on a flash-update boot of an image with a
+  partition table, the boot ROM's implicit buy can erase a flash sector
+  (`varm_launch_image.c`, `varm_flash_boot.c`). Whether the current fork image has a
+  partition table is UNVERIFIED; the F9a/F9b release check refuses one (UI brainstorm
+  ruling 2026-10-05 08:10Z item 4).
 - Companion: mnemonic-engrave `design/FOLLOWUPS.md` F-707 (bg002h/mnemonic-engrave, commit 35daadb, PR 9)
 - Status: open
