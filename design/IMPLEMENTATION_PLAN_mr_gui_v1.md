@@ -877,7 +877,9 @@ Advanced); and **revision rows**, which provisioning never writes (`USB_BOOT_FLA
 inside the signed Sitting release (S3), holds only the revision rows of each recorded
 pair. **Precheck**: it reads every row first, then evaluates the fixed rows against
 their retail values (slot 1 holding the fork key is accepted, so SeedHammer #1 to #3 go
-through Refugium's provisioning like any other board), where any fault condemns; then
+through Refugium's provisioning like any other board; TODO: which fork key or keys the
+precheck accepts once v1 moves to the new key, per §9 item 10, open with Brian), where
+any fault condemns; then
 the pair, where a pair with no record (a white label claiming an unrecorded board
 version included) is not provisioned ("cannot check this board revision yet"): not
 condemned, no OTP write, no key burn, no fork image, no seed, A9's registry keeping it
