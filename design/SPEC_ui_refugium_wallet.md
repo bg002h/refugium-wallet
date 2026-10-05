@@ -1,6 +1,6 @@
 # SPEC — Refugium Wallet desktop UI (`mr-gui`)
 
-> **Status: DRAFT 19 (2026-10-05).** Draft 1 (9fafadd) came from the UI brainstorm
+> **Status: DRAFT 20 (2026-10-05).** Draft 1 (9fafadd) came from the UI brainstorm
 > with Brian. Draft 2 (2cb9d22) folded review round R1 (`design/agent-reports/UI-R1-*`).
 > Draft 3 (921d353) folded round R2 (`UI-R2-A-facts.md`: 0 C / 3 I;
 > `UI-R2-B-ux-safety.md`: 1 C / 12 I) and Brian's epoch-numeral ruling. Draft 4 folds
@@ -55,6 +55,10 @@
 > PR 35's purpose number on the card, Core RPC on `127.0.0.1`, library calls for mk1
 > and watch descriptors, the digest from the packed blob, white-label OTP rows, the
 > Secure Boot route, the release trailer. Draft 18 is 6be9497.
+> **Draft 20** folds the Important findings of fold check R18 (`UI-R18-fold-check.md`:
+> 0 C / 2 I: refusals by kind at Receive; consents restored from the kit notes) and
+> one of plan review R2 (`PLAN-R2-A.md` I1: a refused flash range condemns the
+> engraver; `FLASH_DEVINFO` in the expected OTP state).
 > **Draft 19** folds the Critical and Important findings of fold check R17
 > (`UI-R17-fold-check.md`: 0 C / 4 I; its Minors and Nits go to a separate thread) and
 > Brian's rulings of 01:55: T2 Macs are not supported, and network hardware with no
@@ -349,7 +353,13 @@ dice, as in mr1 [A3-I6].
   value is a mismatch) [P-E7]. Retail units write them on the device, one string being
   the board revision, so the expected values are recorded per board revision by a raw
   read of a retail unit and added to mnemonic-engrave's hardware inventory before
-  this check ships (*inferred*, the plan records them). Any OTP row the check cannot read
+  this check ships (*inferred*, the plan records them). `BOOT_FLAGS0`'s
+  `FLASH_DEVINFO_ENABLE` bit and the `FLASH_DEVINFO` row hold their retail values too,
+  since a smaller flash size there puts the payload region out of the boot ROM's
+  reach. Every erase, read and verify of the flash uses the explicit 16 MB range, and
+  a range the boot ROM refuses (a partition table denying BOOTSEL access, or a flash
+  bound below 16 MB) counts as an unknown image: the engraver is condemned [P-R2-A-I1].
+  Any OTP row the check cannot read
   counts as a mismatch, since a host can lock page 2 against reading. `DEBUG_DISABLE`
   stays clear by mnemonic-engrave's recorded decision, so SWD can still read SRAM while
   a seed is held: physical custody (§4.6.2's power-off rule) is the control.
@@ -1348,11 +1358,20 @@ the content.
   destination §7 offers. Then it runs `current` at the lead, the index
   store and `index_check`, and the open-member guardrail (§10.2), through the
   library's hand-out call, passing the setup's recorded hand-out consents. An epoch
-  beyond `create`'s two-horizon sweep is tested here, possibly years later: if mr
-  refuses a later-deposit reorder or a lock-up window, the app shows mr's text and
-  its two ways out, an Advanced "consent now" that re-runs the hand-out with the
-  consent (recorded in the setup), or moving the coins to a new set (Recovery
-  manual) [P-E4]. If the chosen member
+  beyond `create`'s two-horizon sweep is tested here, possibly years later. A
+  refusal is handled by its kind, as mr1 §7a step (2) says [P-E4, R18-I1]:
+  - **later-deposit reorder** (row made without `--reorder-slot`): mr's text, then
+    an Advanced "consent now" that re-runs the hand-out with `--reorder-slot`, or a
+    move to a new set (Recovery manual). A consent given now is recorded in the
+    setup, and the app prints a replacement line for the creator's kit notes ("slot
+    s: a hand-out needs `--reorder-slot`, consented <date>"), as for the waypoint;
+  - **short lock-up window** (row made without `--lockup-no-window`): the app runs
+    `current` for the longest lead mr allows (from the refusal, the cap line or the
+    horizon) and offers the address at that lead when it is longer than the lead
+    used; if that is refused too, or no longer lead exists, it offers only the move
+    to a new set. There is no "consent now" for a window.
+  A setup with no recorded consents yet (opened from its plates, §12) shows "enter
+  the hand-out consents from the creator's kit notes" instead of a refusal. If the chosen member
   is not registered on a quorum of signers, it offers "Register this member" (the
   step 8 flow) first. Then "Show on signer" before any copy (as step 9).
 - **Receive for the spending wallet** [B3-M9]: a fresh BIP 86 index, shown on screen
@@ -1598,7 +1617,10 @@ copies.
 - **Open a setup from its plates** (v1, watch-only): the `mr1` card strings plus the
   seats' keys from mk1 plates or the card (public data only, no seed). It rebuilds the
   deadlines, the watch wallet and the dashboard; D-5 reads "unknown, re-check your
-  signers". This is how a user returns after losing the computer or the app passphrase.
+  signers". The card records no hand-out consent, so it then asks for the creator kit
+  notes' per-row consent lines ("slot s: a hand-out needs …"; public, typed or picked)
+  and stores them as the setup's recorded consents; until they are entered, Receive
+  on that setup asks for them (§7) [R18-I2]. This is how a user returns after losing the computer or the app passphrase.
   It first asks why: if the old computer was lost, stolen or may be compromised, it
   opens "This computer was lost or compromised" (§7) and does **not** restore the
   spending wallet, whose child the thief may hold; otherwise it ends with "Restore your
