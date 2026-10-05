@@ -4,7 +4,8 @@ Plan: design/IMPLEMENTATION_PLAN_mr_gui_v1.md §3b (UI brainstorm ruling 2026-10
 04:55Z, with its addendums and the R16 to R20 and R32 rulings, as simplified by the UI
 brainstorm ruling 2026-10-05 06:30Z: slot 0's key hash and the page locks of pages
 provisioning never writes are revision rows; at the precheck every white-label anomaly
-is one refusal). H0 uses this until A7 lands.
+is one refusal; and 06:55Z item C: an unreadable row outside the walk is refused when
+its page's lock differs from retail). H0 uses this until A7 lands.
 Run: python3 -B design/agent-reports/PLAN-R15-revid-vectors.py
 """
 import hashlib
@@ -22,6 +23,7 @@ LOCKW = {0xf80 + 2 * p + k for p in LOCKED_BY_PROVISIONING for k in (0, 1)}
 RAW = (set(range(0x038, 0x040)) | {0x054} | set(range(0x059, 0x05d))
        | set(range(0x080, 0x090)) | (set(range(0xf80, 0x1000)) - LOCKW))
 NOREV = set(range(0x090, 0x0c0)) | LOCKW   # key slots 1 to 3, provisioning's page locks
+RETAIL_LOCK = {}                      # lock row -> retail value (H0's reads; absent = 0)
 FIXEDROWS = set(MASK) | NOREV        # every row with a fixed bit (all rows provisioning writes)
 STRDEF = [4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15]
 
@@ -57,11 +59,14 @@ def ecc_read(raw):
 def revid(rom_ver, rows):
     """rows: address -> raw 24-bit value (absent = 0; None = the host cannot read it).
     Returns (preimage, id, status), status one of:
-    'unreadable' - a row of the id's row set that is not a walked row cannot be read
-                   (fixed-bit rows are the fixed-bit check's, which runs first):
-                   precheck condemned (iii), no id (CHIPID-only form); this wins;
+    'unreadable' - a row of the id's row set that is not a walked row cannot be read,
+                   and its page's lock rows hold their retail values (fixed-bit rows
+                   are the fixed-bit check's, which runs first): precheck condemned
+                   (iii), no id (CHIPID-only form); this wins;
     'refused'    - a white-label anomaly: a walked row lands on a row with a fixed bit,
-                   or is not a clean ECC encoding, uncorrectable or unreadable:
+                   or is not a clean ECC encoding, uncorrectable or unreadable; or a
+                   row outside the walk cannot be read under a page lock that differs
+                   from retail (06:55Z item C):
                    "Refused: revision unknown", permanent; id computed and noted when
                    every row of the id's row set was read (id None otherwise);
     'ok'."""
@@ -96,9 +101,14 @@ def revid(rom_ver, rows):
     ext = {a for a in ext if a <= 0xfff}
     for a in ext:                             # every white-label row is a walked row
         d16(a)
-    if ((set(MASK) | RAW) - ext) & unread:    # an unreadable row that is not walked
+    def retail_lock(a):                       # the page's lock rows hold their retail values
+        p = a >> 6
+        return all(r(l) == RETAIL_LOCK.get(l, 0) for l in (0xf80 + 2 * p, 0xf81 + 2 * p))
+    nonwalk = ((set(MASK) | RAW) - ext) & unread
+    if any(retail_lock(a) for a in nonwalk):  # an unreadable row that is not walked
         return None, None, 'unreadable'
-    refused = bool(ext & FIXEDROWS) or any(st != 'clean' for st in state.values())
+    refused = (bool(ext & FIXEDROWS) or bool(nonwalk)
+               or any(st != 'clean' for st in state.values()))
     addrs = sorted(set(MASK) | RAW | (ext - NOREV))
     if set(addrs) & unread:                   # an unread walked row has no raw value
         return None, None, 'refused'
@@ -142,6 +152,7 @@ V19 = dict(V3); V19[0x03a] = None                 # a CRIT0 copy the host cannot
 V20 = {0x05c: None}                               # address row unreadable, address-valid majority clear
 V21 = {a: E(0x5a5a) for a in range(0x080, 0x090)}  # slot 0 key rows (revision, 06:30Z)
 V21[0xf81] = 0x040404                             # page 0 LOCK1 (not written by provisioning)
+V22 = dict(V19); V22[0xf81] = 0x040404            # V19 under a page 0 lock that differs from retail
 if __name__ == "__main__":
     show("V1 A4 all zero", 4, V1)
     show("V2 A4 fixed bits set (BOOT_FLAGS0/1, slot 1, pages 1 and 2 locks)", 4, V2)
@@ -160,5 +171,6 @@ if __name__ == "__main__":
     show("V19 V3 with a CRIT0 copy unreadable", 4, V19)
     show("V20 V1 with USB_WHITE_LABEL_ADDR unreadable (no white label)", 4, V20)
     show("V21 V1 with slot 0 key rows and page 0 LOCK1 set", 4, V21)
+    show("V22 V19 with page 0 LOCK1 differing from retail", 4, V22)
     print("ecc(0x0c00)=%06x V7 FLASH_DEVINFO=%06x" % (E(0x0c00), V7[0x054]))
     print("V11 0x05c=%06x V12 0x10b=%06x V13 0x10b=%06x" % (V11[0x05c], V12[0x10b], V13[0x10b]))
