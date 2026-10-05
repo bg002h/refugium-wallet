@@ -45,8 +45,8 @@ line reads "pending" until the owning thread files the primary entry.
 - Tier: cross-repo (mnemonic-refugium spec)
 - Owner: thread "Reusing seeds across key slots 2"
 - Ask: a later sharing-form card is a record run with `--hot-child <L>:<len>` while seed L may fill no seat; another seed of letter L on that card is not seen online, and the closing sitting then needs two seeds of one letter (UI review UI-Q43-fold-review-r2 I-D, *inferred* from mr1's letter rules). The app checks it at step 2 or 4 (UI §4.6.1); an mr-side refusal before engraving backs it up.
-- Companion: mnemonic-refugium `design/SPEC_refugium_mr1.md` §5c *Minting from the hot child's public record* (the spec thread's default, being folded 2026-10-05: a record field carrying the parent's master fingerprint, required when the card has a seat of letter L)
-- Status: open (spec fold in progress)
+- Companion: mnemonic-refugium `design/SPEC_refugium_mr1.md` §5c *The parent's fingerprint* (on master since PR 47, 0cf68d8)
+- Status: resolved. mnemonic-refugium spec PR 47 (merge 0cf68d8) adds `--hot-parent-fp`, seed L's master fingerprint, required on a record run whose card has a non-hot seat of letter L; a seat of that letter with another known fingerprint is refused before engraving, an unknown one only warns. Folded into UI §4.6.1 and plan M0e, A9 and A10 (the app reads it from seed P's own signer or plate, never a seat).
 
 ## mr-gui-verify-passphrase-ruling
 
