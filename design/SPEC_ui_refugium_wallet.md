@@ -1,6 +1,6 @@
 # SPEC — Refugium Wallet desktop UI (`mr-gui`)
 
-> **Status: DRAFT 21 (2026-10-05).** Draft 1 (9fafadd) came from the UI brainstorm
+> **Status: DRAFT 22 (2026-10-05).** Draft 1 (9fafadd) came from the UI brainstorm
 > with Brian. Draft 2 (2cb9d22) folded review round R1 (`design/agent-reports/UI-R1-*`).
 > Draft 3 (921d353) folded round R2 (`UI-R2-A-facts.md`: 0 C / 3 I;
 > `UI-R2-B-ux-safety.md`: 1 C / 12 I) and Brian's epoch-numeral ruling. Draft 4 folds
@@ -55,18 +55,162 @@
 > PR 35's purpose number on the card, Core RPC on `127.0.0.1`, library calls for mk1
 > and watch descriptors, the digest from the packed blob, white-label OTP rows, the
 > Secure Boot route, the release trailer. Draft 18 is 6be9497.
-> **Draft 21** adds one clause from plan review R4 (`PLAN-R4-A.md` I1): consent lines
-> read back in §12 never store `--open-slot`.
-> **Draft 20** folds the Important findings of fold check R18 (`UI-R18-fold-check.md`:
-> 0 C / 2 I: refusals by kind at Receive; consents restored from the kit notes) and
-> one of plan review R2 (`PLAN-R2-A.md` I1: a refused flash range condemns the
-> engraver; `FLASH_DEVINFO` in the expected OTP state).
 > **Draft 19** folds the Critical and Important findings of fold check R17
 > (`UI-R17-fold-check.md`: 0 C / 4 I; its Minors and Nits go to a separate thread) and
 > Brian's rulings of 01:55: T2 Macs are not supported, and network hardware with no
-> driver bound counts as off.
+> driver bound counts as off. It also drops the Advanced shim route (*default*, plan
+> R1 A-I6) [R18-N1]. Draft 19 is 818a4fe.
+> **Draft 20** folds the Important findings of fold check R18 (`UI-R18-fold-check.md`:
+> 0 C / 2 I: refusals by kind at Receive; consents restored from the kit notes) and
+> one of plan review R2 (`PLAN-R2-A.md` I1: a refused flash range condemns the
+> engraver; `FLASH_DEVINFO` in the expected OTP state). Draft 20 is 4dbc7f7.
+> **Draft 21** adds one clause from plan review R4 (`PLAN-R4-A.md` I1): consent lines
+> read back in §12 never store `--open-slot`. Draft 21 is bafb3eb.
+> **Draft 22** folds the Minors and Nits of fold checks R17 (`UI-R17-fold-check.md`: 7 M
+> / 5 N), R18 (`UI-R18-fold-check.md`: 8 M / 2 N) and R19 (`UI-R19-fold-check.md`: 7 M /
+> 3 N), in a separate thread per Brian (02:01), cited as [R17-M1], [R18-N2], [R19-M3]
+> and so on, and the UI brainstorm ruling of 2026-10-05 03:10Z (a board revision with no
+> recorded retail values is refused at the precheck, not condemned, §4.4). It also folds
+> edits the plan's fold asked for, and the Minors and Nits of the re-check R20
+> (`UI-R20-fold-check.md`: 6 M / 3 N), three of them per the UI brainstorm ruling of
+> 2026-10-05 03:25Z (board revisions, the "consents entered" mark, step 4's lock-up
+> consent), which also confirms the release rollback refusal and "nothing past N", and
+> the re-check R21 (`UI-R21-fold-check.md`: 1 I / 4 M / 2 N) with the UI brainstorm
+> ruling of 2026-10-05 03:40Z (the engraver's pair on the check sheet and in the image
+> check, the precheck order, and the condemned, not-provisioned and retired outcomes),
+> which replaces the 03:25Z sentence on provisioned boards, and the re-check R22
+> (`UI-R22-fold-check.md`: 7 M / 4 N) with the UI brainstorm ruling of 2026-10-05
+> 03:55Z, which replaces 03:40Z where they differ (fixed and revision rows, two agreeing
+> reference reads, the pair typed with the CHIPID, the image check's order and failure
+> rows, a pair unknown to a release refused, not condemned), Brian's decisions of 03:41Z
+> (Coldcard only in v1) and 03:51Z (new SeedHammers for v1; slot 1 holds the fork
+> release key hash the Sitting release pins; replaces his 03:40Z fork-key decision), and
+> the re-check R23 (`UI-R23-fold-check.md`: 5 M / 5 N) with the UI brainstorm ruling of
+> 2026-10-05 04:00Z (fixed and revision bits, interrupted runs, the image check's
+> BOOTSEL and mismatch rows, the offline and online halves of a condemned outcome, H0
+> per Coldcard model, append-only pair records), and the re-check R24
+> (`UI-R24-fold-check.md`: 1 I / 4 M / 6 N) with the UI brainstorm ruling of 2026-10-05
+> 04:15Z (the OTP-mismatch row's three sub-ids, the precheck's prefix and resume rule,
+> unclassified bits as revision bits, retired fork keys), and the re-check R25
+> (`UI-R25-fold-check.md`: 1 I / 5 M / 7 N) with the 04:15Z addendum (a retired key at
+> the precheck) and the UI brainstorm ruling of 2026-10-05 04:30Z (retired-key
+> precedence, sub-id (ii) in full, the two retired states, precheck faults by sub-id,
+> revision-bit variants refused at the precheck). (Since the 04:40Z ruling, "pair" in
+> these notes is the revision id, the two retired states are one Retired state, and v1
+> has no retired-key outcome [R27-N2].) It also folds the re-check R26
+> (`UI-R26-fold-check.md`: 2 I / 3 M / 6 N) with the UI brainstorm ruling of 2026-10-05
+> 04:40Z, which removes the retired-key outcome from v1 (the manifest keeps an empty
+> retired-key list; rotation is a later item) and replaces the pair and its variants
+> with one revision id. It also folds the re-check R27 (`UI-R27-fold-check.md`: 2 M / 5
+> N) and plan review R14's N5, with the 04:40Z ruling's refinement (a revision id is
+> recorded once two units produce it; a known id with different rows is refused at the
+> precheck; the image check's order; the image check's own revision-unknown pick). It
+> also folds the re-check R28 (`UI-R28-fold-check.md`: 3 M / 5 N), plan review R15's N1
+> and the UI brainstorm ruling of 2026-10-05 04:55Z (the id's encoding and display in
+> plan §3b, raw inputs as the primary record, an unreadable revision row condemned as
+> (iii)). It also folds the re-check R29 (`UI-R29-fold-check.md`: 1 I / 2 M / 6 N) under
+> the 04:55Z ruling and its addendum (the silicon revision as plan §3b's token, Brian's
+> typed single-read exception, the precheck's read-then-compute order, every redundant
+> copy emitted raw), and, from plan review R16's rulings, the precheck refusal for a
+> white-label pointer onto a row with a fixed bit [R30-N4]. It also folds the re-check
+> R30 (`UI-R30-fold-check.md`: 4 M / 5 N) with the 04:55Z R30-M2 ruling (a condemned
+> board entered by CHIPID alone when it has no revision id) and its R17-M1 and R18
+> rulings (the walk read as the boot ROM's ECC read; a non-clean walked row refused; an
+> uncorrectable walked row the boot ROM reads condemned, winning over the fixed-row
+> refusal (the pointer or any string) [R32-N5]; one it never reads refused) [R31-N3],
+> and the re-check R31 (`UI-R31-fold-check.md`: 3 M / 8 N). It also folds the re-check
+> R32 (`UI-R32-fold-check.md`: 5 M / 5 N) with the 04:55Z R32 rulings (two precheck
+> texts, both *default*; only walked rows the boot ROM reads can condemn at the precheck
+> [R33-N5]) and plan review R19's M1, M4 and N4 (the image check's order and its second
+> no-id case, the walked-row set). It also folds the re-check R33
+> (`UI-R33-fold-check.md`: 4 M / 5 N). It also folds the owner read of 45c3fe4
+> (`OWNER-READ-45c3fe4.md`: 6 I / 16 M / 5 N) with the UI brainstorm ruling of
+> 2026-10-05 06:30Z, which restructures §4.4's engraver outcomes into one table (the
+> revision id typed online after each image check, a registry that never downgrades,
+> fixed bits only where provisioning writes or must find empty, one precheck refusal
+> with one text for every white-label anomaly, retirement for a seed-taking board
+> BOOTSEL never answers). It also folds the review R35 (`UI-R35-review.md`: 5 I / 11 M /
+> 6 N) and plan review R22's spec-side items with the UI brainstorm rulings of
+> 2026-10-05 06:45Z (secure boot fixed, resume, rogue keys in slots 2 and 3, the silicon
+> token, 03:10) and 06:55Z (one severity order at the image check, when a board has
+> taken seeds, unreadable rows by page lock, BOOTSEL loss at a payload write, holders'
+> and codeless checks' typed ids, no buffer-cap overrun). It also folds the review R36
+> (`UI-R36-review.md`: 2 I / 11 M / 6 N) and plan review R23's spec-side items with the
+> UI brainstorm rulings of 2026-10-05 07:00Z and 07:10Z (seeds marked when a session
+> number is issued, the whole control board destroyed at disposal, the complete sequence
+> with `KEY_INVALID` either way, unreadable fixed rows by page lock, C7 and C9 before
+> C4, the kept page-lock step), and 07:15Z and 07:20Z (the full dump and its hash, rows
+> outside plan §3b's set, `KEY_INVALID` on the check sheet, the unreadable lock row,
+> P7's lifting rule). It also folds the review R37 (`UI-R37-review.md`: 4 I / 12 M /
+> 7 N) and plan review R24's spec-side items with the UI brainstorm rulings of
+> 2026-10-05 07:25Z (page 0's per-chip rows and its write lock, only the dump hash in
+> the registry, a lock's retail value per the board's own id, the dump hash's input, an
+> unreadable lock row) and 07:40Z (no OTP rollback version and no TBYB in v1 fork
+> images, a holder's CHIPID marked at plan issue, the holder's report, provisioning in
+> progress until the closing check, sub-id (i)'s reason, no use for a retired board) and
+> 07:45Z (sub-id (i)'s reason, page 0's lock as likely unlocked and the fallback's
+> revision-bit consequence, the collision guard as permanent, C3's text for a closing
+> check outside provisioning). It also folds the review R38 (`UI-R38-review.md`: 3 I /
+> 12 M / 8 N) and plan review R25's spec-side items with the UI brainstorm rulings of
+> 2026-10-05 07:50Z (a lock's retail value for a board with no revision id) and 08:05Z
+> (`ROLLBACK_REQUIRED` a fixed bit found clear, the provisioning number, a seed session
+> before the closing check, rows outside plan §3b's set against the record, sub-id
+> (i)'s reason), and the UI brainstorm ruling of 2026-10-05 08:10Z (the creator's
+> online app issues a holder's provisioning number, its delivery "with the holder's
+> plan" superseded by 08:15Z; the readings folded under 08:05Z confirmed; step 4's
+> normal power-on boot, the fork image's partition table marked UNVERIFIED and refused
+> by the fork's release check; a permanent P7 refusal of a board in progress retired
+> with no exposure only when no session number was issued; a re-typed precheck entry).
+> It also folds the review R39 (`UI-R39-review.md`: 3 I / 7 M / 9 N) and plan review
+> PLAN-R26's spec-side items with the UI brainstorm rulings of 2026-10-05 08:15Z (a
+> holder's precheck entry first, the provisioning number back after the holder's
+> read-only precheck and before provisioning's first write [R40-M1], the holder's closing report checked against the number, the plan issued after it;
+> the window of a board with a session number and no passing check counted from that
+> number's issue) and 08:30Z (a closing check that opens a session shows two codes, the
+> closing code and the unchanged session code; the holder's closing code; P9's exposure
+> after a session issue; Retired by P9 terminal; P7's permanent cause first; the
+> `ROLLBACK_REQUIRED` text), the fork thread's 08:19Z report (no partition table in
+> the unsealed fork images at c0f9379), and 08:35Z (the lost-sheet closing check and
+> every Retired cause terminal as rules; the custody exit scoped to a provisioned board
+> with seeds; the holder's number on their own check sheet, asked for after the
+> read-only precheck).
+> It also folds the review R40 (`UI-R40-review.md`: 0 C / 0 I / 7 M / 7 N) and plan
+> review PLAN-R27's spec-side items (`PLAN-R27.md`: M1, M2, M4, M5, N6, N7) with the UI
+> brainstorm ruling of 2026-10-05 08:55Z (a condemning result escalates a Retired
+> CHIPID to condemned; every window with no passing check counts from the first session
+> number issued; C3's lost-sheet reason reworded; the holder writes the CHIPID and
+> revision id by hand on blank lines [R41-N4]), and the framework addendum's
+> proposals to this spec (`design/SPEC_framework_slint.md` §10, from refugium-wallet
+> PR 3, head commit 12d81b1c183006a83c19c19f074600f7adfe088f, merged at a8dd5f2) under
+> the UI brainstorm thread's rulings on that addendum, relayed (UI brainstorm ruling 2026-10-05 06:36Z): Slint recorded
+> as adopted, the secret widget for the profile passphrase and the RPC password, secret
+> fields exposed by role and label, Core discovery, crash and residual-write texts, the
+> D1 architectures (*pending* Brian, addendum O-8); the addendum's P-13 residuals were
+> held (§15), then accepted by Brian's decision, 2026-10-05 10:35Z (§10.1).
+> It also folds the review R41 (`UI-R41-review.md`: 0 C / 0 I / 9 M / 8 N) with the UI
+> brainstorm ruling of 2026-10-05 09:20Z (the one-button "only together" reading
+> confirmed for a CHIPID in progress; P-14 amended to the label "Passphrase, hidden";
+> the owner's word to edit P-16's verbatim copy): secret displays under the
+> accessibility rule, the revision id in a holder's closing report, the exposure answer
+> at retirement standing on escalation, the testnet profile's chain, the
+> Condemned text for a condemned CHIPID's precheck entry, and "During or since" in the
+> exposure question (§15, R41) [RC28-M1].
+> It also folds the re-check `RECHECK-R28-R41.md` (0 C / 0 I / 9 M / 7 N, cited RC28-*)
+> with the UI brainstorm rulings of 2026-10-05 09:25Z (the holder's guide-first flow
+> confirmed) and 09:30Z (the P-16 edits beyond R41's proposals confirmed as owner edits,
+> the PD-supply claim to be verified in the plan's R2; the secret display's label "Word
+> 3, hidden") (§15, Re-check R28/R41).
+> It also folds the UI brainstorm ruling of 2026-10-05 09:45Z (§4.2: custom signets on
+> Core 26.0 to 28.x are told apart by `getblocktemplate`'s `signet_challenge`; the
+> holder's missing line, the check order and the testnet profile with no node are
+> rules, no longer *default*) (§15, Re-check R28/R41).
+> The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
+> UI brainstorm rulings are cited by their time; the 04:40Z and 04:55Z texts, 12
+> messages with their send times, are verbatim in
+> `design/agent-reports/RULINGS-0440Z-0455Z-verbatim.md` (UI brainstorm ruling
+> 2026-10-05 07:00Z).
 > The format spec is `bg002h/mnemonic-refugium` `design/SPEC_refugium_mr1.md`
 > ("mr1 spec"). Wherever this spec and the mr1 spec disagree, the mr1 spec wins and
 > this spec is wrong.
@@ -105,9 +249,9 @@ plates (§12) [B2-I9].
 
 | # | Decision |
 |---|---|
-| D1 | Desktop first. One codebase for Linux, macOS and Windows. |
+| D1 | Desktop first. One codebase for Linux, macOS and Windows. Linux and Windows on x86_64; macOS universal (x86_64 and arm64) (*pending* Brian, framework addendum O-8; the addendum's proposed default, P-18) [C2-M15]. |
 | D2 | Deterministic (reproducible) builds on all three platforms. |
-| D3 | Linux ships distro-independent binaries. Packaging is the framework thread's (*pending*: its recommendation is tarball + AppImage, a .deb for udev rules, Flathub later, no Snap). |
+| D3 | Linux ships distro-independent binaries. Packaging is Brian's (*pending*, framework addendum O-6); the framework thread recommends tarball + AppImage, a .deb for udev rules, Flathub later, no Snap [R41-N7]. |
 | D4 | Mobile later, as a separate app. |
 | D5 | The creator is the first user, and Create is the first journey. No users exist until v1.0.1 is published. |
 | D6 | Every flow has a guided wizard, with Advanced and Manual options. |
@@ -152,13 +296,14 @@ starts.
 
 | Format library function | Purpose |
 |---|---|
-| `create_plan` | Validate a draft setup; return refusals, warnings, notes and per-member signer warnings (Jade, key caps) with mr's texts |
+| `create_plan` | Validate a draft setup; return refusals, warnings, notes and per-member signer warnings (key caps) with mr's texts |
 | `build_kits` | Kit contents per role and heir card mode, extra-plate placement and labels |
 | `closing_checklist` | The ordered checklist and kit notes, seat-check lines included |
 | `verify_set`, `verify_plate` | Set-level `mr verify` and per-plate checks, returning the failing seats and plates |
 | `plates_to_destroy` | Given a change to a draft, which engraved plates it invalidates |
 | `current` | Absolute-lock epoch choice, plus per-path relative-lock waits and warnings |
 | `index_check` | mr's scan-range check and warnings for a hand-out index |
+| `hand_out` | The member and index for a setup at a tip, with every guard `member` and `address` apply (the open-member guardrail, the reorder and lock-up window re-tests), taking the setup's recorded consents; returns mr's refusal text and its kind (§7) [R18-M5] |
 | `plates_to_destroy` also returns | Which seeds need a new export or sitting after a change (§8.2) |
 | `letter_check` | A seed's letter (word 1's block) and fingerprint |
 | `seat_records` | Sitting only. From a seed, passphrase and seed plan: each seat's key record (`[fp/path]xpub`), master fingerprint, letter and seat-check line; and the checks a seed-free mint can only print: letter against seed, the 12-word refusal, the language consent, "a seed that derives no seat's key", a seed with a seat's fingerprint but another key, and BIP-85 child detection on cold seats (a `create` check reused here, not part of `mr verify`) [A3-I3, A4-M3] |
@@ -171,8 +316,9 @@ starts.
 **App crates** (GUI-free crates in this repo, testable without a window): Core RPC and
 the watch wallet; PSBTs; signer transport; `registration_name` and the **load
 schedule** (device rules are signer facts, not format) [A6-N2]; the **payload
-manifest** and its digests, through mnemonic-engrave's `sysw::pubhash` (the digest
-only, held to the container's vectors) [A10-I1]; the SeedHammer payload writer, which
+manifest** and its digests, through mnemonic-engrave's container code and
+`sysw::pubhash` (pack, open and digest, held to the container's vectors) [A10-I1,
+R17-M3]; the SeedHammer payload writer, which
 runs only in the offline sitting (§4.4); the used-address-index store; encrypted local state;
 calendar and print export. The app never generates a seed: seeds come from signers or
 dice, as in mr1 [A3-I6].
@@ -195,7 +341,38 @@ dice, as in mr1 [A3-I6].
   authentication by default; a stored password lives in the encrypted file (§10.3). No
   other server, no telemetry, no auto-update. Core 26.0 or newer (miniscript in
   taproot leaves); an older node is refused by name. Descriptors are imported split
-  by chain, since Core before 29.0 refuses the `<M;N>` form [P-E3].
+  by chain, since Core before 29.0 refuses the `<M;N>` form (bitcoin/bitcoin PR
+  22838, milestone 29.0) [P-E3, R20-N3].
+- **Finding the node** (framework addendum P-15) [C2-I11]. The cookie is in the
+  network-specific data directory (Core resolves a relative `-rpccookiefile`, default
+  `.cookie`, against it), or wherever `-rpccookiefile` names. On Windows, Core 28.0
+  moved the default data directory from `AppData\Roaming\Bitcoin` to
+  `%LOCALAPPDATA%\Bitcoin` (`AppData\Local\Bitcoin`) and keeps using the old one when it
+  exists, so the app checks both. An unreadable cookie gives a clear error and offers
+  the `rpcauth` path. The chain map keeps `test` (testnet3) and `testnet4` apart, as
+  Core's `getblockchaininfo` names them, and custom signets are told apart (Core 29.0
+  and later report `signet_challenge` there; on Core 26.0 to 28.x it comes from
+  `getblocktemplate` with rules `["segwit","signet"]`, which on any non-main chain
+  skips the not-connected and initial-sync checks, so it works on a freshly started
+  private signet: `src/rpc/mining.cpp` at v26.0 L704, L706-710, L768-769 and L944, at
+  v28.2 L726-733 and L968, and `src/kernel/chainparams.h` L101, verified by reading the
+  source, not by running a node) [UI brainstorm ruling 2026-10-05 09:45Z].
+- **Which chain "Testnet" is** [R41-M4; UI brainstorm ruling 2026-10-05 09:20Z]. A
+  testnet profile is bound to one chain when it is created and never switches:
+  `testnet4` when the node it is created against is Core 28.0 or newer, otherwise
+  `test` (testnet3); the chain is shown with the profile, and a node later found on the
+  other one is "wrong network for this profile" (node states below). A testnet profile
+  created with no node reachable is bound at its first successful connection, before
+  any address is shown [RC28-M2; UI brainstorm ruling 2026-10-05 09:45Z, item 2]. A user whose node
+  is Core 26 or 27 sees, in the profile's text: "Your node is Core <v>: this profile
+  uses testnet3, which Bitcoin Core 28.0 deprecated; testnet4 needs Core 28.0 or
+  newer." The consequence for the node floor: `testnet4` exists only from Core 28.0
+  (`src/util/chaintype.cpp`: absent at v27.0, present at v28.0, checked), so a Core
+  26.0 or 27.x node can serve only a testnet3 profile, and Core 28.0 already marks
+  testnet3 deprecated ("Support for testnet3 is deprecated and will be removed in an
+  upcoming release", `src/chainparamsbase.cpp` at v28.0, checked), so a testnet3
+  profile may lose its node with a later Core release. Mainnet, signet and regtest keep
+  the 26.0 floor.
 - **Watch wallet** (*default*). A watch-only descriptor wallet in Core holds every
   member of each setup inside its horizon, each descriptor ranged at least over the
   heir's default scan range (0..999), so the dashboard and an heir's scan agree. The
@@ -218,42 +395,26 @@ dice, as in mr1 [A3-I6].
 
 ### 4.3 Signers [A-I10, B-I5, A2-M5, A2-M6, A2-M11]
 
-- **Coldcard** (Mk4, Mk5, Q) needs an **EDGE** build (X, or QX on the Q) for
-  miniscript; release firmware refuses. On signet or testnet it must be in Danger
-  Zone > Testnet Mode (Testnet4 on signet or testnet, Regtest on regtest), or it fails "wrong chain". **Jade** signs `wsh()`
-  only (no tap leaves), holds at most 16 registrations in total across all setups,
-  and allows at most 15 keys, a 511-character policy template and depth 12. Jade has
-  no signet setting and uses its testnet mode. The app registers on Jade with keys
-  passed separately (the BIP 388 policy form), which mr's per-member warning assumes.
-  Other devices are later.
-- **Jade PIN server**: Jade needs a PIN server reached over the network, which
-  conflicts with §4.2. *Pending*: self-hosted PIN server, the app as relay, or a QR
-  mode. Jade has two QR modes, and the decision must state their costs [A3-I7,
-  A4-M6]: **QR PIN Unlock** keeps a PIN-encrypted seed, but its PIN-server exchange
-  runs through a web page on another, online device, so it is still a network PIN
-  server; **SeedQR** keeps no seed, so a SeedQR (an extra secret copy, with its own
-  storage and destroy rules) or the typed words are needed at every session. In both,
-  Jade's QR export takes only a script type and an account, so it cannot export a key
-  at the Refugium path, and step 3 needs USB for that seat. Jade also answers a USB key
-  request only when it was unlocked over USB (a QR-unlocked Jade answers none), and a
-  new Jade seed persists only after its PIN is set against a PIN server; without one it
-  is a temporary signer. So making or keeping a seed on a Jade waits for this decision,
-  and step 1's card says so (§14 item 5) [A6-M1, A6-M15, B6-M9].
+- **Coldcard** (Mk4, Mk5, Q) needs an **EDGE** build (X, or QX on the Q) for miniscript;
+  release firmware refuses. On signet or testnet it must be in Danger Zone > Testnet
+  Mode (Testnet4 on signet or testnet, Regtest on regtest), or it fails "wrong chain".
+  Coldcard is the only signer in v1 (Brian, decision card 2026-10-05 03:41Z); Jade and
+  other devices are later (§13). Each listed model, on the EDGE firmware floor this spec
+  states (§4.6.3), is confirmed by the plan's H0; a model H0 cannot confirm is removed
+  from the v1 list (UI brainstorm ruling 2026-10-05 04:00Z).
 - **Signing by name.** Coldcard picks the first registered wallet whose key origins
   match on every route. So the app signs each PSBT over USB with `stxn` carrying the
   member's wallet name, or tells the user to start from that member's wallet menu.
   One PSBT per member, never one spanning members.
 - **Wallet names** from `registration_name`: letters, digits, `-` and `_` only, at
-  most 15 characters on Jade and 30 on Coldcard, unique per member (for example
+  most 30 characters on Coldcard, unique per member (for example
   `FamVault-e3s0`). On Coldcard, register by USB, microSD or Virtual Disk file (the
   name is the file name up to its first dot). A Coldcard QR import names the wallet by
   checksum, so the app records the name the device shows.
-- **Channels.** Coldcard: USB, microSD, Virtual Disk and NFC; the Q adds QR. Jade: USB
-  and QR. Keys at the Refugium path `m/270028'/coin'/(32r+i)'` come over USB only on both.
-- **Address view at an index** [A6-M12, B6-N3]. Steps 8 and 9 tick a registered
-  wallet's address computed by the device itself. Jade: the app asks Jade over USB to
-  show index <i> of <wallet name> (Jade has no address browser for registered wallets;
-  its QR scan search is the alternative). Coldcard: the wallet's address explorer, with
+- **Channels.** Coldcard: USB, microSD, Virtual Disk and NFC; the Q adds QR. Keys at
+  the Refugium path `m/270028'/coin'/(32r+i)'` come over USB only.
+- **Address view at an index** [A6-M12, B6-N3]. Steps 8 and 9 tick a registered wallet's
+  address computed by the device itself. Coldcard: the wallet's address explorer, with
   the "AE Start Index" setting turned on when the index is not 0, or the USB
   show-address command. The plan confirms the Edge miniscript explorer's route.
 - **Trust on a later host.** Every registration screen tells the user to compare the
@@ -288,25 +449,108 @@ dice, as in mr1 [A3-I6].
     guards against mistakes, not attackers [B10-I2, A11-N1, B11-N3];
   - a holder who engraves on their own SeedHammer runs the same provisioning and image
     check on their own offline computer, and joins that holder's step-9 gate (§8.1).
-    Before the creator's app issues that holder's plan, the holder reports their
-    engraver's CHIPID with its check characters (public), which the app verifies. The
-    holder's plan is a printed page (public), listing what the holder types on their
-    fork at plan entry: the holder id, their seat number (the lowest, when one seed
-    fills several seats) and the code their own image check shows (never printed). The
-    holder's guide gives the order: provision, report the CHIPID, receive the printed
-    plan, run the image check, then the seed session [B12-M4]. Guided defaults holders to
-    "engrave at the creator's sitting" (§4.6.3 item 2) and shows the cost of each:
-    their own engraver and offline computer, or their presence at the creator's step 3
-    (words and export) and step 7 [B8-M8, B9-M9, B10-M5, A11-M6, B11-M5, B12-M5];
+    The order is fixed (UI brainstorm ruling 2026-10-05 08:15Z, items 1 and 2) [R39-I1,
+    PLAN-R26-I1, PLAN-R26-I2]. First the holder reports their precheck's CHIPID and
+    revision id with their check characters (public); the creator types them into the
+    online app, which verifies them (UI brainstorm ruling 2026-10-05 03:55Z) [R22-M3],
+    records the CHIPID as provisioning in progress, held as the holder's, and returns the
+    holder's provisioning number (registry below), which goes on the holder's own check
+    sheet (UI brainstorm ruling 2026-10-05 08:35Z, holder-flow item 1), printed there
+    with its check characters (the R40-M2 fold, plan A11) [R41-N4]; the creator sends
+    that sheet to the holder once the precheck entry is typed [RC28-N5]. The holder's
+    guide reaches them earlier, before their precheck, since its first instruction is
+    to run it, and carries no number (UI brainstorm ruling 2026-10-05 09:25Z, item 2)
+    [R40-M1]. The holder's Sitting asks for the
+    number after the read-only precheck and before provisioning's first write, as a
+    creator's does (UI brainstorm ruling 2026-10-05 08:35Z, holder-flow item 2)
+    [R40-M1]; a holder who stopped after the precheck to wait for the number runs the
+    precheck again and then types it [R40-M2]. The holder then provisions and reports
+    the revision id their closing check showed, with its check characters (the closing
+    check shows it first and the holder compares it with the id written by hand on their
+    sheet) [R41-M2], and the closing check's `KEY_INVALID` value and dump hash (UI
+    brainstorm ruling 2026-10-05 07:40Z, item 3) [R37-M4], with its closing code. The
+    holder's check sheet carries only the printed provisioning number and blank lines:
+    the holder writes the CHIPID and revision id on it by hand from their Sitting's
+    precheck screen (the precheck run again if the Sitting was stopped) [R41-N5] (UI
+    brainstorm ruling 2026-10-05 08:55Z, item 4) [R41-N4], and the two closing values
+    from the closing check,
+    so the sheet stays the holder's own copy of what the board showed; nothing goes on a
+    plan page, which does not exist yet [R40-M2, PLAN-R27-M4]. The
+    creator types the report in, and the online app accepts it only with a closing code
+    that matches that CHIPID's number: a mismatch is refused and typed again (a wrong
+    number held in the holder's Sitting: registry below). The report is that
+    entry's closing check, under the same rules as the creator's own (registry below):
+    the online app compares its revision id with the registered one, as at the
+    creator's closing check, and one that differs is row C3 [R41-M2]; a report missing
+    the revision id, the `KEY_INVALID` value or the dump hash is refused and typed
+    again, recording nothing [RC28-M6; 09:45Z item 2]; accepted, it makes
+    the CHIPID provisioned. Only then does the online app issue the
+    holder's plan, and it marks the CHIPID as having taken seeds at that issue, the
+    holder's analogue of a session number (UI brainstorm ruling 2026-10-05 07:40Z, item
+    2) [R37-I3]. The holder's plan is
+    a printed page (public), listing what the holder types on their fork at plan entry:
+    the holder id, their seat number (the lowest, when one seed fills several seats) and
+    the code their own image check shows (never printed). Beside that code, in the
+    report the creator types into the online app, the holder gives the revision id the
+    check showed, with its check characters, and the `KEY_INVALID` value and dump hash
+    it took from their check sheet; the creator's online app compares them with the
+    reported ones (rows C3 and C4) (UI brainstorm ruling 2026-10-05 06:55Z) [R35-I5,
+    R38-M4]. The provisioning number a holder's own provisioning needs before its first
+    write (below) is issued by the creator's online app, which holds the holder's
+    precheck entry (UI brainstorm ruling 2026-10-05 08:10Z, item 1), and reaches the
+    holder after their read-only precheck and before provisioning's first write, not with
+    the plan (UI brainstorm rulings 2026-10-05 08:15Z, item 1, which replaces 08:10Z's
+    "with the holder's plan", and 08:35Z, holder-flow item 2) [R38 fold, 08:05Z item 2,
+    R39-I1, R40-M1]. The holder's guide gives the order: run the precheck and report its
+    CHIPID and revision id; receive the provisioning number, printed on their check
+    sheet; run the precheck again if the Sitting was stopped, write its CHIPID and
+    revision id on the sheet's blank lines, and type the number into the Sitting after
+    the precheck, before the first write (UI brainstorm rulings 2026-10-05 08:35Z,
+    holder-flow items 1 and 2, and 08:55Z, item 4) [R40-M2, R41-N4]; provision; report the
+    closing check's revision id with its check characters, `KEY_INVALID` value, dump
+    hash and closing code [R23-M2, R37-M4, R41-M2];
+    receive the printed plan; run the image check; then the seed session [B12-M4]
+    (UI brainstorm ruling 2026-10-05 08:15Z, item 1). Guided defaults holders to
+    "engrave at the creator's sitting" (§4.6.3 item 2) and shows the cost of each: their
+    own engraver and offline computer, or their presence at the creator's step 3 (words
+    and export) and step 7 [B8-M8, B9-M9, B10-M5, A11-M6, B11-M5, B12-M5];
   - **an engraver that has taken seeds is kept at least as carefully as an ms1 plate,
     and never where one of the set's ms1 plates is kept** [B11-I1, B12-N6]: a bad
-    Sitting image could have re-keyed it so that it kept every seed (below). It is
-    never given away, sold or lent until an image check from a later, independently
-    obtained Sitting release passes on it, or that release has erased its flash.
-    "Independently obtained" means obtained and checked as the first stick was
-    (§4.6.2), never only by the installed image's own check [B12-M3]. A condemned
-    engraver (below) is destroyed (its flash chip) when disposed of [R15-M1]. The kit notes
-    and the "Retired" text say so. This adds no step to Create.
+    Sitting image could have re-keyed it so that it kept every seed (below). It is never
+    given away, sold or lent until an image check from a later, independently obtained
+    Sitting release passes on it; an erase alone is not an exit (UI brainstorm ruling
+    2026-10-05 07:10Z) [R36-I2]. "Independently obtained" means obtained and checked as
+    the first stick was (§4.6.2), never only by the installed image's own check
+    [B12-M3]. The exit is text only, in the kit notes and the engraver's registry view, with no
+    online action, since nothing typed online names the release that ran a check
+    [PLAN-R27-M7]. That exit applies to exactly one registry state: a CHIPID **provisioned**
+    that has taken seeds, the creator's or a holder's; the online app accepts the
+    passing result only for a CHIPID it holds as provisioned (registry below). A check
+    on such a board that gives no verdict or does not pass (rows C1, C4 with its state
+    unchanged, C7, C9 and C10) leaves it provisioned and in custody, the exit still
+    ahead. A CHIPID in progress that has taken seeds (a session number issued before
+    the closing check, step 6), a P7 cause that may lift included, reaches the exit
+    only once its closing check is accepted, which makes it provisioned, and a later
+    image check then passes. A condemned CHIPID and a Retired one, whatever the cause
+    (P7, P9 or C11), are never offered the exit: both are terminal, and the online app
+    refuses a passing result for either (UI brainstorm ruling 2026-10-05 08:35Z). An
+    unprovisioned CHIPID, or one with no entry, never takes seeds, so the rule does not
+    reach it. A condemned engraver, one retired by row C11 (below), or one retired by
+    row P9 or P7 while the registry shows it has taken seeds (no later release can pass
+    an image check on it and Retired is terminal (UI brainstorm ruling 2026-10-05
+    08:35Z, item 2), so it has no exit) is disposed of by destroying its whole
+    control board, the RP2350 (whose OTP its firmware can write) and the flash chip
+    together [R15-M1, R36-I2, R38-M12] (UI brainstorm rulings 2026-10-05 07:10Z and, for a
+    board retired by P9 or P7, 08:10Z). For a provisioned board, a
+    passing image check suffices as the exit because it compares every OTP row, the rows
+    outside plan §3b's set against the signed release's reference (page 0's per-chip
+    rows, which page 0's factory write lock, if plan H0 confirms it, keeps from any
+    write, excepted) and the full dump against the check sheet's hash (UI brainstorm
+    rulings 2026-10-05 07:20Z and 07:25Z, item 1): seed data written to OTP would show
+    as a change and condemn (UI brainstorm ruling 2026-10-05 07:15Z). The kit notes of
+    a provisioned engraver that has taken seeds say so; the Condemned and Retired texts
+    (below) give the disposal instead and never offer the exit (UI brainstorm ruling
+    2026-10-05 08:35Z). This adds no step to Create.
 - **What the checks below can and cannot catch** [B11-I1]. Each engraver check is made
   by the Sitting image, which holds the engraver in BOOTSEL at provisioning, at every
   image check, every payload write and every wipe. An honest image catches a unit that
@@ -328,190 +572,699 @@ dice, as in mr1 [A3-I6].
 - **The CHIPID names an engraver** [B10-M1, A10-M5, B10-M6, B11-M1, A11-M5]. The offline
   computer reads it in BOOTSEL and shows it in picotool's spelling: 16 hex characters,
   uppercase, without `0x` (the form `--ser` takes; the word-reversed OTP-row form is
-  never shown), followed by 4 check characters from a hash of it. The user writes the
-  CHIPID on the check sheet at provisioning and types it, with the check characters,
-  into the online app, which verifies them; the check sheet is then compared with the
-  online app's copy. Every OTP write is bound to it, and every code below hashes all 16
-  characters in that spelling; the fork, which will read its CHIPID from OTP rows
-  (*inferred*: the fork carries no board-unique field today), converts it to the same
-  spelling, with a shared test vector [A12-N1]. The fork shows its own CHIPID at plan
-  entry; if it differs from the check sheet, the user stops and types no seed: the
-  Sitting image may be bad, so it is obtained again by another route (§4.6.2)
-  [B12-M1]. The CHIPID lives in the
-  online app and on the check sheet; a lost sitting drive costs only its resume strings
-  and payload files [A11-N3, B11-N1, B11-N2].
-- **Expected OTP state**, fixed so that any sitting can check it and no record needs
-  keeping [A10-M5, B10-N1, A11-M4]: slot 0 holds SeedHammer's key hash and stays valid,
-  so official releases still boot (the image check refuses them); slot 1 holds the
-  fork's key hash (fingerprint `846aa289…` in mnemonic-engrave's hardware inventory, if
-  the Refugium fork keeps that key); `KEY_VALID` is 0x3; slots 2 and 3 are empty and
-  not valid; secure boot is on; `DISABLE_OTP_BOOT` is set in all three `BOOT_FLAGS0`
-  copies (it takes precedence over `ENABLE_OTP_BOOT`, so OTP-booted code cannot answer
-  in the boot ROM's place); the page-lock rows for OTP pages 1 and 2 hold the values
-  the plan fixes from the runbook (retail: `LOCK1` 0x040404, `LOCK0` 0); and, only with
-  the Advanced hardening below, `KEY_INVALID` is 0xC; `USB_BOOT_FLAGS`,
-  `USB_WHITE_LABEL_ADDR` and the white-label structure it points to hold their retail
-  values (a host that sets them can change the USB id BOOTSEL shows, so any other
-  value is a mismatch) [P-E7]. Retail units write them on the device, one string being
-  the board revision, so the expected values are recorded per board revision by a raw
-  read of a retail unit and added to mnemonic-engrave's hardware inventory before
-  this check ships (*inferred*, the plan records them). `BOOT_FLAGS0`'s
-  `FLASH_DEVINFO_ENABLE` bit and the `FLASH_DEVINFO` row hold their retail values too,
-  since a smaller flash size there puts the payload region out of the boot ROM's
-  reach. Every erase, read and verify of the flash uses the explicit 16 MB range, and
-  a range the boot ROM refuses (a partition table denying BOOTSEL access, or a flash
-  bound below 16 MB) counts as an unknown image: the engraver is condemned [P-R2-A-I1].
-  Any OTP row the check cannot read
-  counts as a mismatch, since a host can lock page 2 against reading. `DEBUG_DISABLE`
-  stays clear by mnemonic-engrave's recorded decision, so SWD can still read SRAM while
-  a seed is held: physical custody (§4.6.2's power-off rule) is the control.
+  never shown), together with the engraver's revision id (below) and 4 check characters
+  from a hash of both (UI brainstorm ruling 2026-10-05 04:40Z). The user writes both on
+  the check sheet at provisioning and types both, with the check characters, into the
+  online app, which verifies them and stores them in its engraver registry (below); the
+  check sheet is then compared with the online app's copy (UI brainstorm ruling
+  2026-10-05 03:55Z) [R22-M3]. When no revision id exists, the offline computer shows
+  the **CHIPID-only form** instead: the CHIPID, check characters over the CHIPID, an
+  explicit "no revision id" mark and, for a condemned outcome, the sub-id. Rows P4 and
+  P6 at the precheck (found before the id is computed), P7 on a board with no id, and C2,
+  or any image-check outcome where C2 also applies, produce it [R37-N5]; P4 at a re-read
+  shows the precheck's id [R35-M4, plan R22-M6]. The form
+  records only a condemned outcome or the precheck's Refused: revision unknown; the
+  online app refuses it for provisioning (UI brainstorm ruling 2026-10-05 04:55Z)
+  [R30-M2, R33-M2]. Every OTP write is bound to the CHIPID [R31-N8], and every code
+  below hashes all 16 characters in that spelling; the fork, which will read its CHIPID
+  from OTP rows (*inferred*: the fork carries no board-unique field today), converts it
+  to the same spelling, with a shared test vector [A12-N1]. The fork shows its own
+  CHIPID at plan entry; if it differs from the check sheet, the user stops and types no
+  seed: the Sitting image may be bad, so it is obtained again by another route (§4.6.2)
+  [B12-M1]. The CHIPID lives in the online app and on the check sheet; a lost sitting
+  drive costs only its resume strings and payload files [A11-N3, B11-N1, B11-N2].
+- **The engraver registry** (online app) holds each engraver's CHIPID, revision id,
+  state (unprovisioned, provisioning in progress, provisioned, retired or condemned)
+  and whether it has taken seeds in a Refugium session [A10-M5, B10-N1, A11-M4, R20-M3,
+  R21-I1, R22-M2, plan R9-N5]. It never downgrades (UI brainstorm ruling 2026-10-05
+  06:30Z) [owner I2]: condemned is terminal, and a CHIPID recorded as in progress,
+  provisioned or retired, or as having taken seeds, is never overwritten by an
+  unprovisioned or refused record, the CHIPID-only form included; the online app
+  rejects such an entry and points the user to an image check, or, for a Retired or
+  condemned CHIPID, shows the Retired text for its cause or the Condemned text instead,
+  since no image check lifts either [R40-M5, R41-M7]. Retired is terminal for
+  every cause, P7, P9 and C11 (UI brainstorm rulings 2026-10-05 08:30Z, item 4, for P9,
+  and 08:35Z, item 2, for every cause) [PLAN-R26-M10]: no later release, image check or
+  entry lifts it, and a precheck entry (row P1) typed for a Retired CHIPID is refused with
+  "This SeedHammer was retired" and the Retired text (below), and no provisioning
+  number is issued. Terminal means no exit, not no escalation: a condemning result on a
+  Retired CHIPID (any condemned row, C3 included) records it condemned, with that row's
+  sub-id, condemned text and exposure, and a condemned CHIPID never goes back (UI
+  brainstorm ruling 2026-10-05 08:55Z, item 1) [PLAN-R27-M5]; an exposure question
+  already answered at its retirement stands and is not asked again, and sub-ids (i) and
+  (ii) expose by themselves, as for any CHIPID (plan A9) [R41-M3]. A precheck entry (row P1)
+  typed for a CHIPID held as provisioned or condemned is refused too, and issues no
+  number, since that would be a downgrade: an honestly provisioned board cannot pass the
+  precheck again (it is a complete sequence, row P2), so the board is not the one
+  Refugium holds under that CHIPID, or the CHIPID was mistyped, and the online app
+  points the user to the guide; for a CHIPID held as condemned, which may be the very
+  board Refugium holds, the online app shows the Condemned text instead (condemned is
+  terminal) [R41-M7]; a precheck entry for a CHIPID recorded unprovisioned
+  (row P7), or with no entry, is recorded as provisioning in progress like any new entry
+  (*default*) [R40-M4]. The one exception to the no-downgrade rule is a
+  row-P7 refusal for a CHIPID in progress (a resumed run refused, for example by an
+  older Sitting release or a row changed while the run was interrupted): the online
+  app records it by its cause instead of rejecting it, so the user is not sent round
+  the image check (row C12) and back; for a cause that may lift, the state stays in
+  progress and the user is told to resume with the release the run started with, or a
+  later one; for a permanent cause, the CHIPID is Retired (row P7) (UI brainstorm
+  ruling 2026-10-05 08:10Z) [R38-M2, plan R25-M3]. When a permanent cause and one that
+  may lift both apply, the permanent cause wins, so a CHIPID in progress is Retired, and
+  the screen shows both causes, the permanent one first (UI brainstorm ruling 2026-10-05
+  08:30Z, item 5) [R39-M3, PLAN-R26-M5]. That Retired record carries no
+  exposure only when no session number has been issued for the CHIPID, since the fork
+  takes no seed before a passing check's code; if one has been issued, the CHIPID was
+  marked as having taken seeds at its issue (UI brainstorm ruling 2026-10-05 07:10Z),
+  and the online app asks the exposure question as for any retired board that has
+  taken seeds, its window counted from the issue of the first session number issued
+  for it (UI brainstorm ruling 2026-10-05 08:55Z, item 2) [R40-M3], which gets the
+  condemned custody and disposal (custody bullet above) (UI brainstorm rulings
+  2026-10-05 08:10Z and 08:15Z, item 3) [R39-M1]; a P9 retirement after a session number
+  was issued is treated the same way (UI brainstorm ruling 2026-10-05 08:30Z, item 3)
+  [R39-M2, PLAN-R26-M3]. A CHIPID becomes **provisioning in progress** when its entry is
+  typed from a precheck that passes (row P1), a holder's included (holder bullet above),
+  and **provisioned** only when the result of provisioning's closing image check (step
+  6), with its `KEY_INVALID` value and dump hash, is typed and accepted, a holder's
+  closing report included; never at P1 (UI brainstorm rulings 2026-10-05 07:40Z, item 5,
+  and 08:15Z, items 1 and 2) [R37-M9, R39-I1]; a P5
+  or P9 during provisioning changes the in-progress state to condemned or Retired
+  [R36-M7, R38-N4]. **The precheck entry is required before provisioning writes anything**
+  [R40-M1] (UI brainstorm ruling 2026-10-05 08:05Z, item 2) [R38-I2, R39-N8]: when the
+  user types the CHIPID and revision id from a passing precheck, the online app returns
+  a short **provisioning number** for that CHIPID, with check characters, checked when
+  it is typed into the Sitting image [R39-N7]; the user types it into the Sitting image
+  at provisioning step 1, after the read-only precheck and before the first write, a
+  holder as a creator (UI brainstorm ruling 2026-10-05 08:35Z, holder-flow item 2),
+  which writes nothing until it has one, and the Sitting image
+  folds it into the closing check's **closing code** (step 6), never into a session's
+  code (UI brainstorm ruling 2026-10-05 08:30Z, item 1); the online app accepts the
+  closing check's `KEY_INVALID` value and dump hash only with a closing code that
+  matches that CHIPID's number. The online app tests the state first: closing values for
+  a CHIPID in any state but in progress (unprovisioned, provisioned, Retired, condemned
+  or with no entry) are row C3
+  whatever their code [R39-N4, PLAN-R26-M9, R40-N4]; for a CHIPID in progress, a closing code
+  that does not match is refused and typed again, never accepted, and is not row C3 (UI
+  brainstorm ruling 2026-10-05 08:10Z; for a holder's report, 08:15Z, item 2). Refused
+  again, the online app shows this CHIPID's provisioning number and says: "Run the
+  closing check again and type this number into it", since a wrong number held in the
+  Sitting (for example another CHIPID's) puts a wrong code on every run [R39-M7]. A
+  resumed run takes the same number, which the online app shows again for a CHIPID in
+  progress: the precheck entry typed again for a CHIPID in progress returns the same
+  number, and a re-typed revision id that differs from the entry's is row C3, condemned
+  (iii) (UI brainstorm ruling 2026-10-05 08:10Z). A closing check that ends in row C4
+  records no state change (the id is noted, as at row C4): the entry stays in progress
+  and its provisioning number is not used up [plan R25-M4, R39-N2]. The number crosses
+  as a typed code: at provisioning only typed codes cross between the two computers, in
+  both directions, and no stick or cable carries anything between them (UI brainstorm
+  ruling 2026-10-05 08:05Z, item 2). This guards against mistakes, such as a closing
+  check typed for a board that was never prechecked here; it does not guard against a
+  user who lies, who can type any precheck entry for any board. The online app refuses a
+  passing or C4 image-check result for a CHIPID it holds neither as provisioned nor, for
+  the closing check alone, as in progress, and points the user to the guide: buy the
+  SeedHammer new and sealed [R35-M7]; a board met with a complete sequence (row P2) and
+  no dump hash on its check sheet is accepted as the closing check only while the
+  registry shows its provisioning in progress, and is otherwise row C3 (UI brainstorm
+  ruling 2026-10-05 07:40Z, item 4); a holder's closing report is the closing check of
+  its in-progress, holder-held entry, under the same rules (it replaces the exemption
+  R38-M6 gave a holder's verified report) (UI brainstorm ruling 2026-10-05 08:15Z, items
+  1 and 2) [R39-I1, PLAN-R26-I2], and a condemned outcome for any CHIPID is recorded
+  condemned (UI brainstorm ruling 2026-10-05 07:10Z) [R36-M7]. The registry also
+  records, for each board, whether provisioning left `KEY_INVALID` clear or wrote 0xC
+  (UI brainstorm ruling 2026-10-05 07:10Z) [R36-M8], and the dump hash of provisioning's
+  full dump, typed from the check sheet beside the revision id. It never keeps the dump
+  itself: no record anywhere holds a unit's own OTP row values; the revision rows'
+  recorded values are shared reference data, and the unit's own revision id,
+  `KEY_INVALID` value and dump hash are on the check sheet and in the registry (UI
+  brainstorm ruling 2026-10-05 07:25Z, item 2, which corrects 07:20Z's "full dump kept
+  online, in the registry") [plan R23 fold, R37 fold]. Only typed codes cross from the
+  offline computer to the online app; that rule is unchanged (UI brainstorm ruling
+  2026-10-05 07:25Z, item 2), and at provisioning the provisioning number crosses the
+  other way, typed too (UI brainstorm ruling 2026-10-05 08:05Z, item 2).
+- **Expected OTP state.** The precheck and the image check each read every OTP row (the
+  full dump) (UI brainstorm ruling 2026-10-05 07:15Z). Every bit of every OTP row in
+  plan §3b's set is **fixed** or **revision**; a row outside that set must hold the
+  value recorded for the revision id at the precheck (row P7), and must equal the
+  signed release's reference for the revision id at the image check (row C5), so the
+  precheck and the image check make the same comparison; a row the record holds no
+  value for must be erased, since erased means "no record" (UI brainstorm rulings
+  2026-10-05 07:20Z and 08:05Z, item 4) [R38-M8, plan R25-M6]. **Page 0's per-chip
+  rows** are excluded from that per-revision comparison, in P7 and in C5: the rows the
+  factory writes per chip, such as `CHIPID0` to `CHIPID3` (0x000 to 0x003), `RANDID0` to
+  `RANDID7` (0x004 to 0x00b), `ROSC_CALIB` (0x010), `LPOSC_CALIB` (0x011), `NUM_GPIOS`
+  (0x018) and `INFO_CRC0` and `INFO_CRC1` (0x036, 0x037) (row addresses from pico-sdk
+  `otp_data.h`); plan H0 lists the exact rows, taken from the RP2350 datasheet. They
+  stay in the dump hash, and the CHIPID rows stay in the CHIPID comparison (row C1). The
+  guard: page 0's write lock, as the factory sets it, is a fixed bit that must be found
+  set (below), so firmware cannot write those rows and seed data cannot hide there. That
+  lock is `LOCK_S` at read-only or stricter, which stops Secure software, firmware and
+  the boot ROM alike; `LOCK_BL` alone does not count, since pico-sdk `otp_data.h` gives
+  it "No hardware effect" (dummy bits a bootloader reads for its own permissions), and
+  `LOCK_NS` binds only Non-secure code; the three copies are combined by per-bit
+  majority (`otp_data.h`: "Locks are stored with 3-way majority vote encoding"), which
+  plan H0 confirms against the datasheet [R38-M1, R39-N6]. If plan H0 finds page
+  0 not write-locked at retail, a spec change is filed before S4 ships: the check sheet
+  then adds a separate hash over the per-chip rows, and a difference in it is sub-id (i)
+  (UI brainstorm ruling 2026-10-05 07:25Z, item 1) [plan R23 pending]; the same change
+  makes page 0's write lock a revision bit instead of a fixed bit, since otherwise every
+  honest board would fail it. H0 decides; the inferred retail `LOCK1` value 0x040404
+  (below) would leave page 0 not write-locked (UI brainstorm ruling 2026-10-05 07:45Z,
+  item 2). Provisioning's
+  closing image check (step 6) takes the board's full dump and shows its **dump hash**:
+  the first 64 bits of SHA-256 over the domain tag `refugium-otp-dump-v1` followed by
+  every OTP row, 4096 rows (64 pages of 64 rows, rows 0x000 to 0xfff, each its 24 raw
+  bits), framed and written as plan §3b says, with check characters; plan H0 checks the
+  row count and width against the datasheet (UI brainstorm ruling 2026-10-05 07:25Z,
+  item (b)). The dump itself is kept nowhere: the check sheet carries its hash, which
+  the user also types into the online app beside the revision id, and the registry keeps
+  that hash (UI brainstorm ruling 2026-10-05 07:25Z, item 2, correcting 07:20Z's "kept
+  online, in the registry"). The fork image, and every earlier fork release a Sitting
+  release lists, carries no OTP rollback version and no TBYB flag in v1; with no
+  partition table (no A/B slots) and booted by a normal power-on on the PD supply,
+  never a flash-update boot (UI brainstorm ruling 2026-10-05 08:10Z, item 4), booting it writes neither OTP nor flash: the boot ROM
+  writes an OTP rollback row and sets `ROLLBACK_REQUIRED` when it secure-boots an image
+  with a rollback version, clears a TBYB image's flag in flash on its buy, and, on the
+  buy of an image booted as a flash update, erases the sector its A/B version logic
+  marked (pico-bootrom-rp2350 `varm_launch_image.c` and `varm_flash_boot.c`: the erase
+  address is set only for the flash-update boot's block and cleared otherwise;
+  picotool 2.3.1's `load -x` of a flash image asks for a flash-update boot, `main.cpp`,
+  so step 4 never boots that way, and plan S4 never runs `load -x` or a flash-update
+  reboot and tests its command log for neither [R39-N1]; `otp_data.h`:
+  `ROLLBACK_REQUIRED` is "Set automatically the first time a binary with a rollback
+  version is booted"). The fork's unsealed images carry no partition table: at fork
+  main c0f9379, the default and `-tags refugium` builds (TinyGo 0.41.1, the flake's
+  flags) hold exactly one picobin block, with only an `IMAGE_TYPE` item and the last
+  item, from TinyGo's `targets/rp2350_embedded_block.s` (the fork thread's report,
+  mnemonic-engrave F-707, extended at 3098076 in PR 10; this round checked the TinyGo
+  file at tag v0.41.1 and the item codes in pico-sdk `picobin.h`: `0x42` is
+  `IMAGE_TYPE`, a partition table would be item `0x0a` and a rollback version would
+  sit in a `VERSION` item `0x48`, and the image-type flags
+  `0x1021` leave the TBYB bit `0x8000` clear). Whether the **sealed** image, after
+  `picotool seal --sign --clear`, carries one is still UNVERIFIED (the flake's seal call
+  passes no partition table) (UI brainstorm ruling 2026-10-05 08:10Z, item 4); plan
+  F9a's and F9b's release check refuses an image with a partition table, found by the
+  pinned picotool's `info -a`, and so proves the sealed image (this repo's FOLLOWUPS
+  `mr-gui-f9-no-otp-rollback`, updated at 1ed0eae; mnemonic-engrave F-707); plan S4's
+  before-and-after test also compares the flash outside the image and the payload region
+  [R38-N8]. The release check enforces this with the pinned picotool's `info` (plan F9a
+  and F9b), plan S4 tests that the full dump is byte-identical before and after step 4's
+  boot, and plan H0 reads rows 0x04e to 0x053 (`DEFAULT_BOOT_VERSION0` and `1`) and
+  `ROLLBACK_REQUIRED` on retail units; anti-rollback is a later item (§13) (UI
+  brainstorm ruling 2026-10-05 07:40Z, item 1) [R37-I4]. The bit table is plan §3b's
+  [R24-M1], with bit positions from pico-sdk `otp_data.h` (master 079c6f3), checked by
+  plan H0 against the RP2350 datasheet's OTP section before S4 ships, any difference
+  filed as a spec change (UI brainstorm ruling 2026-10-05 04:00Z, sourcing note)
+  [R23-M3, R24-M2]. A bit not classified is a revision bit (UI brainstorm rulings
+  2026-10-05 04:15Z and 04:40Z). Every comparison of revision data is byte equality of
+  plan §3b's encoding (the revision id's preimage), so fixed bits in rows they share
+  never take part [plan R16-M1, R30-M1]:
+  - **Fixed bits** are only the bits provisioning writes or must find empty or set (UI
+    brainstorm rulings 2026-10-05 06:30Z and 06:45Z) [owner I4, R35-M1]: the key rows of
+    slots 1 to 3, `KEY_VALID` and `KEY_INVALID`, the OTP-boot flags (`DISABLE_OTP_BOOT`,
+    which provisioning sets in all three `BOOT_FLAGS0` copies and which takes precedence
+    over `ENABLE_OTP_BOOT`, so OTP-booted code cannot answer in the boot ROM's place;
+    `ENABLE_OTP_BOOT`, which provisioning must find empty, so it must be found clear (UI
+    brainstorm ruling 2026-10-05 06:30Z) [R35-N4]; `SECURE_BOOT_ENABLE`, which must be
+    found set (UI brainstorm ruling 2026-10-05 06:45Z) [R35-M1, plan R22-M1]), the
+    page locks of pages 1 and 2, which provisioning writes and which stay fixed (UI
+    brainstorm ruling 2026-10-05 06:45Z) [plan R22-M2], page 0's write lock, as the
+    factory sets it, which must be found set (the `LOCK_S` bits of page 0's lock rows,
+    at read-only or stricter, above; plan H0 confirms them from the datasheet; the rest
+    of those rows stays revision bits) (UI brainstorm ruling 2026-10-05 07:25Z, item 1)
+    [R38-M1], and `ROLLBACK_REQUIRED` (`BOOT_FLAGS0` bit 11, in its three copies), which
+    must be found clear: v1 fork images carry no rollback version, and the boot ROM
+    refuses to secure-boot an image without one once the bit is set
+    (pico-bootrom-rp2350 `varm_launch_image.c`), so provisioning would burn a key on a
+    board that can never boot the fork (UI brainstorm ruling 2026-10-05 08:05Z, item 1)
+    [plan R25-I2]; set in any of its three copies at the precheck, it is a permanent
+    row-P7 refusal before any write, not P6 (UI brainstorm ruling 2026-10-05 08:10Z), and plan H0's Done-when requires retail units to read it clear (if
+    they do not, 07:40Z item 1 is reconsidered). Each has a retail value, which
+    the precheck checks, and a provisioned value, which the image check checks. Retail:
+    slot 1 empty (slot 1 holding the pinned hash or a prefix of it is a prefix of
+    provisioning's writes, step 1) [R24-N3], slots 2 and 3 empty and not valid,
+    `KEY_VALID` with slot 0 set, `KEY_INVALID` clear, `ENABLE_OTP_BOOT` and
+    `DISABLE_OTP_BOOT` clear, `SECURE_BOOT_ENABLE` set, page 0's write lock set
+    [A12-N3], `ROLLBACK_REQUIRED` clear (08:05Z, item 1). Page locks are compared
+    by exact equality with plan §3b's values, which replaces the earlier property test
+    (`LOCK_S`, `LOCK_BL`, `KEY_R`, `KEY_W`) (retail `LOCK1` 0x040404 and `LOCK0` 0,
+    likely, pending plan H0's reads (UI brainstorm ruling 2026-10-05 07:45Z, item 2);
+    provisioned, the values the plan fixes from the runbook) [owner I4]. Provisioned:
+    slot 1 holds the one fork release key hash the Sitting release pins (recorded in
+    mnemonic-engrave's hardware inventory; no release
+    accepts two keys) (Brian, decision card 2026-10-05 03:51Z); `KEY_VALID` has slots 0
+    and 1 set; slots 2 and 3 are empty and not valid; `KEY_INVALID` is clear, or 0xC
+    with the Advanced hardening below; the value set at provisioning (clear or 0xC) is
+    recorded in the registry (UI brainstorm ruling 2026-10-05 07:10Z) [R36-M8] and on
+    the check sheet; the offline image check compares the board with the value the user
+    types from the check sheet, and the online app compares the value typed beside the
+    id with the registered one (UI brainstorm ruling 2026-10-05 07:15Z) [R37-M3,
+    R37-M4]; page 0's write lock is still set; `ROLLBACK_REQUIRED` is still clear (found set
+    in any copy at an image check, it is row C8, condemned (iii)) (UI brainstorm rulings
+    2026-10-05 08:05Z, item 1, and 08:10Z).
+  - **Revision bits**, recorded per revision id and never written by provisioning: slot
+    0's key hash (SeedHammer's production key; it stays valid, so official releases
+    still boot, and the image check refuses them), the locks of pages provisioning never
+    writes (UI brainstorm ruling 2026-10-05 06:30Z) [owner I4], `USB_BOOT_FLAGS`,
+    `USB_WHITE_LABEL_ADDR` and the white-label structure it points to (a host that sets
+    them can change the USB id BOOTSEL shows) [P-E7], `FLASH_DEVINFO_ENABLE` in all
+    three `BOOT_FLAGS0` copies and the `FLASH_DEVINFO` row (a smaller flash size there
+    puts the payload region out of the boot ROM's reach) [R18-M8, R19-M6, R19-M7], the
+    `CRIT1` bits provisioning leaves alone, and every unclassified bit. The retail value
+    of a lock on a page provisioning never writes is the value H0 records on retail
+    units under the two-unit rule; the vectors' 0 is a placeholder pending H0 (UI
+    brainstorm ruling 2026-10-05 07:00Z) [R36-M4]. A lock holds its retail value when it
+    equals the value recorded for that board's own revision id, not that of any other
+    recorded revision; a board whose id has no record is already refused (row P7) (UI
+    brainstorm ruling 2026-10-05 07:25Z, item (a)), and its refusal shows the unknown-id
+    cause: an unreadable row under a lock with a per-revision retail value is not judged
+    until a later release records the id, which then judges it by that id's lock record
+    (row P6 or P7) [R38-M3]. **When the board has no revision id** (a row of the id's
+    row set cannot be read), a lock holds its retail value when it equals that lock
+    row's value in any recorded revision; this applies only to the no-id case, so an
+    unreadable row of the id's row set under such a lock stays row P6, condemned (iii)
+    (UI brainstorm ruling 2026-10-05 07:50Z) [R38-I1]. A rotated SeedHammer key or a
+    different lock on a page provisioning never writes is therefore a new revision,
+    refused at the precheck, not condemned: an honest unit whose fixed bits match the
+    retail values above, and whose rows under their pages' retail locks all read, is
+    never condemned at the precheck [owner I4, R35-I3]. A known limitation: an upstream
+    key SeedHammer adds in slot 2 or 3 is a rogue key, condemned as (i) by rule (UI
+    brainstorm ruling 2026-10-05 06:45Z) [R35-N6].
+
+  A board's **revision id** is the first 64 bits of SHA-256 over plan §3b's canonical
+  revision encoding of its silicon revision (§3b's token from the boot ROM's version
+  byte at 0x13, never picotool's printed text and never the white label; this is the
+  defined token 04:55Z asked for and supersedes 03:25Z's `picotool info -a` (UI
+  brainstorm ruling 2026-10-05 06:45Z) [owner M7]), its board version (from the white
+  label) and its full revision-bit set, every redundant copy emitted raw as its own row;
+  its byte-exact encoding, vectors and display form are plan §3b's (UI brainstorm ruling
+  2026-10-05 04:55Z) [R27-M2, R28-N1, R29-I1]. Plan H0's raw reads, every row and every
+  copy, are the primary record and ship in the reference record, with each id's preimage
+  derived from them; plan S3 re-derives the preimage at build and at load and refuses a
+  record whose preimage or id differs; nothing freezes until plan S7 signs (UI
+  brainstorm ruling 2026-10-05 04:55Z) [R31-M1]. A revision id is recorded once two
+  qualifying units, read independently, produce that exact id; two units that give
+  different ids are two different revisions, each needing its own second read; recording
+  refuses an id already recorded with a different preimage (UI brainstorm ruling
+  2026-10-05 04:40Z) [R29-N1, R30-M1]. A unit may be one of the two reads for its own id
+  (the UI brainstorm ruling 2026-10-05 03:55Z supersedes 03:40Z's "a board is never its
+  own reference", as 06:45Z confirms) [owner M6]; each unit's OTP writes since retail
+  must be in mnemonic-engrave's hardware inventory, and none may touch a revision bit;
+  where no second unit with an id exists, a new sealed retail unit is read for it, as
+  plan H0 records (UI brainstorm ruling 2026-10-05 03:55Z) [R22-N3, R29-N2]. SeedHammer
+  #1 to #3 qualify as reads, since their inventory writes touch only fixed bits. Plan S4
+  needs a recorded id for the development board it runs on: normally from the two-unit
+  rule among #1 to #3; if no two match, a sealed unit is bought as the second read, or
+  Brian rules by typed message naming the CHIPID and the id (UI brainstorm ruling
+  2026-10-05 06:30Z) [owner I5]; its real-board run uses #2, then #3, then the bought
+  sealed unit, and never #1 (UI brainstorm ruling 2026-10-05 07:00Z). For #4 (plan S7)
+  the same applies: a single-read record happens only on Brian's typed ruling naming
+  #4's CHIPID and its id, recorded as a named exception in the reference record; without
+  it the phase waits [R29-M1, R30-M3]. Recorded ids ship inside the signed Sitting
+  release; one recorded later reaches users only through a later signed release (§4.6.2
+  "Later releases"). The **walked rows** are the white-label rows plan §3b item 5
+  defines (the address row, the structure rows and the string rows of all 11
+  definitions); the walk decodes them as the boot ROM's ECC read does, while the id
+  hashes each one's raw 24 bits [R31-N5, R32-M3].
 - **Engraver provisioning sitting** (once per engraver, on the offline computer, before
   it takes its first seed) [B8-I2, A8-M4, A8-M6, B9-I3, A9-M5 to M7, A9-M10, B9-M3,
   A10-M2, A10-M4, B10-M2, B10-M3, B10-I4, A11-M1 to M3]. Guided tells the user to buy
   the SeedHammer new and sealed, since a used unit may fail the precheck [B11-N4].
   Provisioning trusts the unit's state as received. It first shows what cannot be
   undone: the burned key and `DISABLE_OTP_BOOT`. Then, with the unit entered into
-  BOOTSEL by its button (below), in this order:
-  1. **Precheck, before any write.** Slot 0 holds SeedHammer's hash, slot 1 is empty or
-     holds the fork's, slots 2 and 3 are empty and not valid, `KEY_INVALID` is clear
-     for slots 0 and 1, `ENABLE_OTP_BOOT` is clear, no page lock bars the bootloader or
-     secure access (`LOCK_S`, `LOCK_BL` zero; `KEY_R` and `KEY_W` clear in `LOCK0`, as
-     the runbook disqualifies), and secure boot is on [A12-N3]. Any other state is refused before anything is
-     burned: "Someone has changed this SeedHammer. Never type a seed into it." (It may
-     still engrave public plates, which the closing sitting checks.)
+  BOOTSEL by its button (below), in this order; every outcome is a row of the outcome
+  table below:
+  1. **Precheck, before any write**, run only on a retail board or an interrupted run; a
+     board on which every mandatory write is set (slot 1's 16 key rows and its
+     `KEY_VALID` bit, `DISABLE_OTP_BOOT` in its three copies, and the page locks of
+     pages 1 and 2) [R37-N3], with `KEY_INVALID` either clear or 0xC (the complete
+     sequence) (UI brainstorm ruling 2026-10-05 07:10Z) [R35-N5, plan
+     R22-I1, R36-M8, plan R23-I1] skips it and goes to the image check (step 6) (UI
+     brainstorm ruling 2026-10-05 06:30Z) [owner I2]; the precheck never treats a
+     complete sequence as a prefix. It reads every row, shows the CHIPID, checks the
+     fixed bits against their retail values or a prefix of provisioning's writes (rows
+     P4 and P6) [R35-N1], then computes the revision id and shows it beside the CHIPID
+     with their check characters (row P7) [R29-M2]. On a pass (row P1) it writes nothing
+     until the user has typed the CHIPID and revision id into the online app and typed
+     back the provisioning number the online app returns (registry above); Guided waits
+     for it (UI brainstorm ruling 2026-10-05 08:05Z, item 2) [R38-I2]. The Sitting asks
+     for the number after this read-only precheck and before provisioning's first
+     write, for a holder as for a creator (UI brainstorm ruling 2026-10-05 08:35Z,
+     holder-flow item 2). The fixed order
+     of provisioning's writes is: slot 1's 16 key rows; slot 1's `KEY_VALID` bit; the
+     image install (no OTP write); `DISABLE_OTP_BOOT` in its three copies; the Advanced
+     `KEY_INVALID` (only if chosen); the page locks (step 5) (UI brainstorm ruling
+     2026-10-05 04:15Z) [R24-M3]. A prefix is counted per OTP row write, partly written
+     redundant copies included. A step is resumable when every fixed bit already set in
+     the rows it writes is also set in its target value; writing the remaining bits
+     completes it, since OTP bits only go from 0 to 1 [R25-M1]. The boot-key rows are
+     ECC rows (pico-sdk `otp_data.h`: "Bits 15:0 of SHA-256 hash of boot key 0 (ECC)"),
+     so a partly written key row is compared and completed as the raw row, ECC bits
+     included (*inferred* until plan S4 confirms; picotool 2.3.1's `otp set` refuses an
+     ECC write to a partly written row, "Cannot modify OTP ECC row(s)") [R25-N1,
+     R26-N6]. A resumed run repeats steps 2 and 4, which write no OTP, and skips OTP
+     writes already complete (UI brainstorm ruling 2026-10-05 06:45Z) [owner M11,
+     R35-M9]. Nothing is burned on a condemned or refused board.
   2. Erase all of flash (the plan confirms the tool support, and whether the top sector
-     stays) [A10-M7, B10-M2].
-  3. Re-read the CHIPID and the OTP state, refusing any change since the precheck. If
-     slot 1 is empty: write the fork key's hash rows, read back all 16 rows, and only
-     then set slot 1's `KEY_VALID` bit and read back the three `BOOT_FLAGS1` copies.
-     If slot 1 holds the fork's key with its valid bit clear (an interrupted earlier
-     run): read back the rows, then set the bit [A12-M2].
-     (Already done on three SeedHammer boards per mnemonic-engrave's hardware
-     inventory.)
-  4. Install the fork's signed image, carried by the Sitting image, and confirm it
-     boots on the PD supply.
-  5. Re-read the CHIPID and the OTP state again, refusing any change. Only then set
-     `DISABLE_OTP_BOOT`, writing and reading back all three copies, and, with the
-     Advanced hardening, `KEY_INVALID` on slots 2 and 3 [A10-M2, A11-M1].
-  6. Run the image check below; its pass ends provisioning. Without a plan id it shows
-     no code. If the user types the CHIPID into Refugium when the precheck shows it and
-     opens step 3 before this check, the check takes that session's plan id and number
-     and its code serves the seed session too, so one button entry does both [B11-N8,
-     B12-N1]. There is no provisioning
-     code or gate: the image check that opens each seed session reads the same OTP
-     state [B10-I4, B10-N2].
+     stays: plan §3a) [A10-M7, B10-M2, plan R1-B M-11].
+  3. Re-read the CHIPID and the OTP state (rows P3 and P4: any change other than this
+     run's own writes [owner N5]). If slot 1's key rows are empty or partly written
+     (every set bit of each raw row also set in the pinned hash's raw row): write the
+     remaining bits, read back all 16 rows, and only then set slot 1's `KEY_VALID` bit
+     and read back the three `BOOT_FLAGS1` copies. If slot 1 holds the pinned hash with
+     its valid bit clear: read back the rows, then set the bit [A12-M2]. If slot 1 holds
+     the pinned hash with its valid bit already set: this step is done (UI brainstorm
+     ruling 2026-10-05 04:15Z) [R24-M3]. (SeedHammer #1 to #3, keyed earlier, stay
+     development boards; v1 uses new SeedHammers (Brian, decision card 2026-10-05
+     03:51Z).)
+  4. Install the fork's signed image, carried by the Sitting image, and confirm it boots
+     on the PD supply, by a normal power-on, never a flash-update boot (UI brainstorm
+     ruling 2026-10-05 08:10Z, item 4). Its boot writes
+     no OTP and no flash, since the image carries no OTP rollback version and no TBYB
+     flag (expected state above) (UI brainstorm ruling 2026-10-05 07:40Z, item 1)
+     [R37-I4, R38-N8].
+  5. Re-read the CHIPID and the OTP state again (rows P3 and P4, as step 3). Only then
+     set `DISABLE_OTP_BOOT`, writing and reading back all three copies, and, with the
+     Advanced hardening, `KEY_INVALID` on slots 2 and 3 [A10-M2, A11-M1]. Last, write
+     the page locks of pages 1 and 2 to their provisioned values and read them back.
+     This step is kept: the UI brainstorm ruling 2026-10-05 06:45Z replaces 04:15Z's
+     removal of it when retail equals provisioned [plan R22-M2, R36-M3, plan R23-M7]. If
+     H0 finds the sequence has no lock step where one is needed, that is not a
+     reclassification: a spec change adding the step is filed before S4 ships.
+  6. Run the image check below as provisioning's **closing check**; its pass ends
+     provisioning. It is the one image check that takes no `KEY_INVALID` value or dump
+     hash from the check sheet and compares neither: on a pass, as any image check shows
+     its code only on a pass, it shows the dump hash of its full dump, the `KEY_INVALID`
+     value it read and its closing code (below); a closing check that does not pass
+     (a condemning row, C4, C7 or C9) shows its row and pick and no closing code, dump
+     hash or `KEY_INVALID` value, so no failed check can be typed in as provisioning's
+     result [PLAN-R27-M1]. The user writes the two closing values on the check sheet
+     and types them into the online app beside the revision id; that typed result, accepted,
+     makes the CHIPID provisioned (registry above) [R37-M3, R37-M4]. The online app
+     accepts it as the closing check only while the registry shows that CHIPID's
+     provisioning in progress; otherwise an image check on a board with no dump hash on
+     its check sheet is row C3 (UI brainstorm ruling 2026-10-05 07:40Z, items 4 and 5).
+     Its **closing code** hashes the provisioning number from provisioning step 1 (typed
+     again at the check when the run skipped the precheck, row P2, or the sitting drive
+     lost it) and the CHIPID it read, and the online app accepts the `KEY_INVALID` value
+     and dump hash only with that code (registry above) (UI brainstorm ruling 2026-10-05
+     08:05Z, item 2) [R38-I2]. A user with no number to type (a board found complete,
+     row P2, whose entry is not in progress, so the online app shows none) runs the
+     check with "no number" marked; its closing code then carries that mark, and the
+     online app records the result as row C3, the state being tested first (registry
+     above), a rule, not a default (UI brainstorm ruling 2026-10-05 08:35Z, item 1)
+     [PLAN-R26-M9]. The mark is its own input to the closing code, never a number such
+     as zero, so a no-number input never equals a numbered one, though two short codes of
+     different inputs may coincide: the "no number" form is recognised by its typed mark,
+     not by the code's value, and the Sitting shows the mark beside the code; plan A7
+     defines the encoding (presence byte 0x00 alone, or 0x01 followed by the number) and
+     vectors
+     [PLAN-R27-M2]. While the registry shows the entry in progress, the closing check may
+     be run again whatever the check sheet already holds, marking that the sheet has no
+     values yet: on a pass it shows the same codes again, and this is the way back when they were
+     lost or refused ("Its code" below) [R40-M6]. The user may open step 3 once the precheck's
+     entry is in [R23-M2]: the check then also takes that session's plan id and number
+     and, this once in a board's life, shows **two codes**: the closing code, typed into
+     the online app with the closing values, and the session's ordinary image-check
+     code, unchanged, which the fork demands and checks at plan entry as at any other
+     session [B11-N8, B12-N1]. The provisioning number is folded into the closing code
+     only, never into the session's code, so the fork's plan entry and code are the
+     same at every session (UI brainstorm ruling 2026-10-05 08:30Z, item 1, which
+     narrows 08:05Z item 2's single folded code) [R39-I3, PLAN-R26-I3]. While the
+     CHIPID is in progress, the closing values, the closing code and that session's code
+     are one entry, accepted or refused together (refused, they are typed again): the checks run in this order [RC28-M7, RC2-M1]: (1) a closing code that does not match the provisioning number is refused and typed again, never row C3; (2) only once it matches, a revision id differing from the registered one is row C3, whether or not the session's code is there; (3) an entry with that session's code missing or mistyped is then refused and typed again before any verdict [09:45Z item 2]; so
+     the online app accepts that session's code only together with the matching closing
+     code and the closing values; once the CHIPID is provisioned, that session's code is
+     accepted from an ordinary image check of session N like any session's (UI
+     brainstorm ruling 2026-10-05 09:20Z, item 3, confirming this reading of 08:30Z
+     item 1's "only together") [R41-M8]; a closing check that fails is recorded by its row as usual,
+     condemned included, and the CHIPID counts as having taken seeds from the issue of
+     the first session number issued for it, which also starts its exposure window (UI
+     brainstorm rulings 2026-10-05 07:10Z, 08:05Z, item 3, 08:15Z, item 3, 08:30Z, item
+     1, and 08:55Z, item 2) [R38-I3, plan R25-I1, R39-M1, R40-M3]. A holder's closing check opens no session: the holder's plan does not
+     yet exist (holder bullet above). There is no separate
+     provisioning gate before a seed session: the image check that opens each seed
+     session reads the same OTP state [B10-I4, B10-N2].
 
   **Advanced hardening: `KEY_INVALID`** (*default* off) [B10-I4]. Without it, a key
-  burned later into a free slot by someone else is detected by the next image check
-  from an honest Sitting image, and the engraver is condemned (below) before it takes
-  a seed [R16-M1];
-  with it, prevented. Neither setting stops a bad Sitting image, which does the
-  provisioning itself (above). Its cost: the unit can never take a replacement fork
-  key. Untested: `DISABLE_OTP_BOOT` and `KEY_INVALID` are in no runbook yet, so they
-  are rehearsed on a Pico 2 and then run on one SeedHammer before this sitting ships
-  (§14 item 5).
-
-  **Failures**, each with a next action that stays inside Refugium [B10-M3, B10-I4]:
-  - precheck refused, or the state changed between reads: as the precheck says;
-  - BOOTSEL not seen: check the button route (below) and the cable, then try again;
-    after repeated failure, "Engrave public plates only; ms1 plates need another
-    provisioned SeedHammer, or a helper who can reach the button" [B11-M10];
-  - a key row reads back wrong: do not set its valid bit; retire the engraver. The
-    runbook would move to the next free slot, but the expected state needs slot 1, so
-    retiring is the *default* cost [A11-M2, A11-N5];
-  - an unintended bit is set in a flag row: retire the engraver;
-  - an intended flag bit missing in one copy: write it again and re-read, since OTP
-    bits only go from 0 to 1 [A10-M3];
-  - the image install, its verify or the PD boot fails: install again; if it keeps
-    failing, retire the engraver;
-  - the closing image check fails: its own rows below.
-
-  **Retired** means: "This SeedHammer may still engrave public plates. ms1 plates need
-  another provisioned SeedHammer", with where to buy one, and the custody rule above.
-  An engraver retired for a rogue key, an OTP mismatch or a substituted plate (step 7)
-  is **condemned** instead: "Never use this SeedHammer again for any plate; destroy
-  its flash chip when you dispose of it", with where to buy a new one; ms1 plates
-  wait for a newly provisioned SeedHammer [B14-M3, R15-M1]. A key row or flag bit that
-  fails during provisioning, before any seed, only retires the unit.
+  burned later into a free slot by someone else is detected by the next image check from
+  an honest Sitting image, and the engraver is condemned before it takes a seed
+  [R16-M1]; with it, prevented. Neither setting stops a bad Sitting image, which does
+  the provisioning itself (above). Its cost: the unit can never take a replacement fork
+  key. Untested: `DISABLE_OTP_BOOT` and `KEY_INVALID` are in no runbook yet, so they are
+  rehearsed on a Pico 2 and then run on one SeedHammer before this sitting ships (§14
+  item 5).
 - **Image check before any session in which the SeedHammer takes a secret** [B8-M7,
   A8-I2, A8-M2, A9-M8, B9-M4, B9-M5, B9-M10, A9-N3]. It is valid for one session in the
   user's custody; a resume, or any time the unit was out of sight or connected to
   anything else, needs a new one. A check without a code also comes before a payload
-  cycle when the unit left the user's custody since its last passing check [B11-M11].
-  - From a powered-off machine, the user holds the button on the control board
-    (labelled **reset** on the unit mnemonic-engrave used; the code calls it the
-    BOOTSEL button) while connecting it to the offline computer, then releases it, so
-    the boot ROM, not the firmware, answers. A firmware-initiated reboot into BOOTSEL
-    never counts, and the two look alike (dark screen, `RP2350 Boot`), so the plan
-    confirms the button's wiring with a one-time test: hold it while connecting the PD
-    supply, then release; a BOOTSEL button leaves the screen dark until power is
-    removed, while a reset button lets the app start on release (*inferred*)
-    [A10-M1, A10-N6]. The plan states before Create ships whether the case must be
-    opened to reach the button; if so, the shopping list says so and the guide shows
-    how to leave it reachable, done once at provisioning [B11-M10].
+  cycle when the unit left the user's custody since its last passing check [B11-M11]. It
+  makes no registry lookup on the offline computer. Every engraver goes through
+  Refugium's provisioning (SeedHammer #1 to #3 stay development boards (Brian, decision
+  card 2026-10-05 03:51Z)), so every board that reaches an image check has its revision
+  id on its check sheet (UI brainstorm ruling 2026-10-05 03:55Z) [R21-I1, R21-M1,
+  R22-M5]. Its outcomes are rows C1 to C12 of the outcome table below.
+  - From a powered-off machine, the user holds the button on the control board (labelled
+    **reset** on the unit mnemonic-engrave used; the code calls it the BOOTSEL button)
+    while connecting it to the offline computer, then releases it, so the boot ROM, not
+    the firmware, answers. A firmware-initiated reboot into BOOTSEL never counts, and
+    the two look alike (dark screen, `RP2350 Boot`), so the plan confirms the button's
+    wiring with a one-time test: hold it while connecting the PD supply, then release; a
+    BOOTSEL button leaves the screen dark until power is removed, while a reset button
+    lets the app start on release (*inferred*) [A10-M1, A10-N6]. The plan states before
+    Create ships whether the case must be opened to reach the button; if so, the
+    shopping list says so and the guide shows how to leave it reachable, done once at
+    provisioning [B11-M10].
   - **No plan stick is needed** [B11-M7]. The user types the plan id (4 words from the
-    check-sheet list, shown by the online app) and the session number into the check
-    (a holder: the holder id and seat number from their printed plan) [B11-N5]. The
-    check shows the CHIPID it read, with its check characters, for comparison with the
-    check sheet. It then verifies flash (`picotool verify`) against the fork image whose
-    hash the Sitting image release **pins**, refusing any image signed by SeedHammer's
-    own key. Its reference is the reproducible fork build plus the fork owner's
-    signature. `picotool verify` covers only the image's ranges, so the check reads the
-    rest of flash against an expected map: erased outside the image and the payload
-    region (the top sector as the plan confirms); no Sealed Payload at `0x10E00000`;
-    and, before a secret session, no `MNEMSYSW` container in the payload region, so a
-    region a wipe payload overwrote passes [A10-M7, B10-M2].
-  - It reads the boot-key hashes, the key-valid and key-invalid flags, the OTP-boot
-    bits and the page locks against the expected state above.
+    check-sheet list, shown by the online app) and the session number into the check (a
+    holder: the holder id and seat number from their printed plan) [B11-N5], and the
+    check sheet's `KEY_INVALID` value and dump hash, or marks that the sheet has none
+    yet (provisioning not finished: provisioning's closing check, step 6, or row C12)
+    [R37-M3]; at provisioning's closing check, the provisioning number too (step 6)
+    [R38-I2], and a holder's closing check takes the provisioning number alone, with
+    neither a holder id nor a seat number, since the holder's plan does not exist yet
+    (UI brainstorm rulings 2026-10-05 08:15Z, item 1, and 08:30Z, item 2) [R39-I2]. The
+    check first shows the CHIPID, and the revision id it computes from what it reads
+    when there is one, with their check characters (the CHIPID-only form when there is
+    none, row C2), and the user compares them with the check sheet before any automatic
+    verdict [R21-I1, R22-M5, R33-M3]. It then verifies flash (`picotool verify`) against
+    the fork image whose hash the Sitting image release **pins**, refusing any image
+    signed by SeedHammer's own key. Its reference is the reproducible fork build plus
+    the fork owner's signature. `picotool verify` covers only the image's ranges, so the
+    check reads the rest of flash against an expected map: erased outside the image and
+    the payload region (the top sector as the plan confirms, plan §3a); no Sealed
+    Payload at `0x10E00000`; and, before a secret session, no `MNEMSYSW` container in
+    the payload region, so a region a wipe payload overwrote passes [A10-M7, B10-M2].
+    Every erase, read and verify of the flash uses the explicit 16 MB range; this
+    assumes a retail unit's flash reads and erases over that range in BOOTSEL without
+    refusal (*inferred*, the plan confirms on a retail unit) [P-R2-A-I1, R19-M7]. Since
+    the fork never writes flash, a flash mismatch outside the payload region means some
+    host had the unit in BOOTSEL (rows C6 and C7) [B13-I1].
+  - After the user has compared the CHIPID and, when there is one, the revision id
+    [R33-M3], it reads every OTP row and compares the fixed bits with their provisioned
+    values, the revision bits with the reference for that revision id, and every row
+    outside plan §3b's set (page 0's per-chip rows excepted) with the signed release's
+    reference for that revision id; as a cross-check it recomputes the hash of its full
+    dump and compares it with the dump hash typed from the check sheet (expected state
+    above) [R19-M6, R22-M5, R37-M3] (UI brainstorm rulings 2026-10-05 07:15Z, 07:20Z and
+    07:25Z); a hash that differs is row C3 even when every row comparison passes, since a
+    wrong sheet cannot be told from a tampered board [R37-N1]. Provisioning's closing
+    check (step 6) compares neither value; it produces both. Any OTP row it cannot read
+    condemns (rows C2 and C8), since a host can lock page 2 against reading; at the
+    image check every walked-row
+    fault condemns, (iii) (UI brainstorm ruling 2026-10-05 06:30Z) [R32-M5].
+    `DEBUG_DISABLE` stays clear by mnemonic-engrave's recorded decision, so SWD can
+    still read SRAM while a seed is held: physical custody (§4.6.2's power-off rule) is
+    the control.
   - **Its code** hashes the plan id (for a holder, the holder id and seat number), the
-    CHIPID it read and the **session number** [A10-M6, B10-M4]. The online app shows a
+    CHIPID it read and the **session number** [A10-M6, B10-M4], never the provisioning
+    number. Provisioning's closing check shows a separate **closing code** over the
+    provisioning number and the CHIPID it read (step 6) [R38-I2], and, when it also
+    opens a session, the session's code beside it, two codes (UI brainstorm ruling
+    2026-10-05 08:30Z, item 1) [R39-I3]. A holder's closing check, which runs before the
+    holder's plan exists, shows only the closing code with no session, over the
+    provisioning number and the CHIPID it read (UI brainstorm ruling 2026-10-05 08:30Z,
+    item 2) [R39-I2, PLAN-R26-I2]. The online app shows a
     new session number each time the user chooses "Start" or "Resume the seed sitting"
-    in step 3; reopening the app or waking the computer is not a resume [B11-M2].
-    **The fork demands that code** at plan entry before it takes a seed word,
-    recomputing it from its own CHIPID and the plan typed on it [B10-I4]. The online
-    app collects it with the plate codes, and mint waits for it (§8.1). Like every code,
-    it guards against a skipped step, not an attacker. A holder's code carries no
-    session number; the holder's guide states the one-session rule. **A lost or
-    refused code**: the disabled mint reason offers "Lost or refused the code for
-    session N? Run an image check on the offline computer and type session N; it shows
-    that session's code" (no seed is involved). Refused twice, it adds: "Compare the
-    CHIPID in Refugium with the one the SeedHammer shows at plan entry; if they differ
-    and the check sheet agrees with the SeedHammer, correct it in Refugium; if the
-    check sheet agrees with Refugium, the Sitting image may be bad: do not mint; get the
-    Sitting image again by another route (§4.6.2) and remake this session's seeds. The
-    set is not yet funded" [B11-M1, B11-M2, B12-M1].
-  - **Failures.**
-    - The CHIPID shown differs from the check sheet: "If this is another engraver,
-      connect the provisioned one, or provision this one, which adds its CHIPID in
-      Refugium" [B11-M1, B12-M1].
-    - A payload still loaded (a `MNEMSYSW` container in the region before a secret
-      session): "Write the wipe payload (§4.4), then check again" [B11-M3].
-    - A flash mismatch outside the payload region means some host had the unit in
-      BOOTSEL, since the fork never writes flash; the check names what it found (an
-      official SeedHammer release, recognised by its signature, is benign; so is an
-      earlier fork release whose hash the current Sitting release lists, as after a
-      routine update; flash in which every sector matches the pinned image, a listed
-      earlier fork release or an official release, or is erased, is an interrupted
-      install) [B13-I1, B14-M1]. Each Sitting release carries, under its signature (in the release trailer, §4.6.2), the
-      list of earlier fork release hashes it accepts [B14-N1]. It asks:
-      "During any session since the last passing check, did the SeedHammer leave your
-      sight, or was it connected to anything but its own supply and this computer?"
-      "Yes" or "I don't know" treats those sessions' seeds as exposed, as below; "No"
-      treats them as safe, unless the image found is unknown (none of the benign cases
-      above), which is treated as a rogue key below. Then the
-      user installs the pinned image from the offline computer and checks again
-      [B10-M11, B10-N3, B11-M4, B12-N7].
-    - An OTP mismatch or an unreadable OTP row: the engraver is condemned (above) [R15-M1].
-      **A key hash in slot 2 or 3, or any valid bit outside the
-      expected state, decides exposure by itself** [B12-I2, B13-M2]: a BOOTSEL host
-      burned a key, and the check cannot tell whether that host was a third party or
-      the Sitting image, so every seed typed into this SeedHammer since its
-      provisioning is exposed (remake if unfunded; move if funded). The custody
-      question then decides only whether the image is also suspect: on "No", "Get the
-      Sitting image again by another route (§4.6.2) and report the release to the
-      security contact its release notes name" [B13-N3]. Other OTP differences keep
-      the question: "Yes" or "I don't know" treats every seed from the last passing
-      check on as exposed [B11-M4].
+    in step 3; reopening the app or waking the computer is not a resume [B11-M2]. **The
+    fork demands that code** at plan entry before it takes a seed word, recomputing it
+    from its own CHIPID and the plan typed on it [B10-I4]; it never sees a closing
+    code. The online app collects it
+    with the plate codes, and mint waits for it (§8.1). Like every code, it guards
+    against a skipped step, not an attacker. A holder's code carries no session number;
+    the holder's guide states the one-session rule. **A lost or refused code**: the
+    disabled mint reason offers "Lost or refused the code for session N? Run an image
+    check on the offline computer and type session N; it shows that session's code" (no
+    seed is involved). For a session opened at provisioning's closing check, while the
+    CHIPID is still in progress in Refugium, an ordinary image check cannot help (its
+    result is refused for a CHIPID in progress, and the session's code is accepted only
+    with the closing code), so the reason offers instead: "Lost or refused the codes for
+    session N? Run the closing check again on the offline computer, typing the
+    provisioning number and session N; it shows both codes again" (step 6) [R40-M6].
+    Refused twice, it adds: "Compare the CHIPID in Refugium with the
+    one the SeedHammer shows at plan entry; if they differ and the check sheet agrees
+    with the SeedHammer, correct it in Refugium; if the check sheet agrees with
+    Refugium, the Sitting image may be bad: do not mint; get the Sitting image again by
+    another route (§4.6.2) and remake this session's seeds. The set is not yet funded"
+    [B11-M1, B11-M2, B12-M1].
+  - **The revision id goes online too** (UI brainstorm rulings 2026-10-05 06:30Z and
+    06:55Z) [owner I1, R35-I2, R35-I5, R35-M8]. With the session's code, the user types
+    into the online app the revision id the check showed, with its check characters; a
+    holder types it beside their own code (§8.1); an image check with no code (before a
+    payload cycle, or for the custody rule) has the id typed alone. Beside the id the
+    user also types the `KEY_INVALID` value and the dump hash the check took from the
+    check sheet (at provisioning's closing check, the values it showed), never values an
+    ordinary check read from the board [R37-M4, R38-M7]. A check
+    that ends in row C2 is entered by its pick with the CHIPID-only form [R35-N2]. The
+    online app marks the CHIPID as having taken seeds as soon as it issues a session
+    number for it (Start or Resume), which replaces 06:55Z's trigger (UI brainstorm ruling
+    2026-10-05 07:10Z) [R36-I1], and a holder's CHIPID when it issues that holder's plan
+    (UI brainstorm ruling 2026-10-05 07:40Z, item 2) [R37-I3]. The online app compares
+    the typed id, `KEY_INVALID` value and dump hash with those its registry holds for the
+    CHIPID (at provisioning's closing check it compares the id and records the two values):
+    any that differs is row C3, condemned (iii), whatever the user saw; Image check:
+    revision unknown (row C4) is accepted only when the typed id
+    equals the registered one. So check (b) does not rest on the user's eyes alone.
+    Online, a **passing check** is one whose code and typed id were both accepted; a
+    check with no code never resets a window (UI brainstorm ruling 2026-10-05 07:00Z).
+    Sub-id (i) counts from provisioning, which as a window's start means the CHIPID's
+    P1 (precheck) entry, so every session number issued for it, the one-button session's
+    included, falls inside (i)'s window [PLAN-R27-M8]; every other exposure window (rows P5, C6, C7,
+    C11 and the exposure question) starts at the last passing check, or at provisioning
+    if there is none [R36-M2]. For a CHIPID with a session number issued and no passing
+    check (provisioning in progress: a closing check that fails, or a P7 or P9
+    retirement after the issue), every window but (i)'s starts at the issue of the first
+    session number issued for it ((i)'s start, the P1 entry, precedes that issue and
+    exposes the same seeds, since none is taken before it) [R41-N2], since every Start or Resume issues a new
+    one, and the question names that session, "session N, issued <date>" (UI brainstorm
+    rulings 2026-10-05 08:15Z, item 3, and 08:55Z, item 2, which reads "that session
+    number" as the first issued) [R39-M1, PLAN-R26-M2, R40-M3, PLAN-R27-N7].
+- **Engraver outcomes** (UI brainstorm ruling 2026-10-05 06:30Z) [owner I6]. Every
+  outcome of the precheck, provisioning and the image check is one row below, stated
+  once; each row that ends a check without a pass is a pick in the check's fixed menu
+  (§4.6.2), except P3, P8, C10 and C12, which record nothing [R37-N4], and plan S4's
+  outcome table and A7's menu ids use these row ids. The
+  precheck, after P2, evaluates P4, P6 and P7 in that order, so a rogue key on an
+  unknown revision is still condemned; P3 and P4 apply again at each re-read [R29-M2,
+  R35-N1, plan R22-M7]. The image check takes C10 first, since nothing is read without
+  BOOTSEL, then C1 [R27-M1, plan R14-N5, plan R22-M7], then C12, which decides alone (UI
+  brainstorm ruling 2026-10-05 07:40Z, item 5) [R37-M9]. **Severity order** (UI brainstorm
+  ruling 2026-10-05 06:55Z), which replaces 06:45Z's order over C5 to C8 [R35-I1, plan
+  R22-I1]: among C2 to C9 every row that applies is found, and the most severe outcome
+  decides: condemned (i), then (ii), then (iii), then retired (only C11, which is
+  decided before C2) [R36-N1], then revision unknown (C4). C7 and C9, which condemn
+  nothing, decide only when no condemning row applies, and before C4; when both apply
+  both are shown: install the pinned image, write the wipe payload, then check again (UI
+  brainstorm ruling 2026-10-05 07:00Z) [R36-M1, plan R23-N4]. A board none of whose C
+  rows applies passes the image check: seeds may be typed and the code is shown
+  [R36-N3]. Exposure uses the widest window among the rows that apply, and every
+  matching sub-id is recorded on the entry. Exposure applies only when the registry
+  shows the CHIPID has taken seeds; otherwise the outcome is recorded without asking
+  [R22-M1]. Each condemned row has a sub-id (UI brainstorm ruling 2026-10-05 04:15Z)
+  [R24-I1], and its Exposure cell is the sub-id's rule: **(i) rogue key** decides
+  exposure by itself, since a BOOTSEL host is the cause of an added or changed boot key
+  slot, a rehearsal key, a written row outside §3b's set, or an OTP change between the
+  provisioning reads, and the check cannot tell a third party from the Sitting image;
+  the table decides the outcome, and this reason only describes it (UI brainstorm
+  rulings 2026-10-05 07:40Z, item 6, 07:45Z, item 1, and 08:05Z, item 5; one list,
+  plan A7's shown string, merging 07:45Z item 1's list and 08:05Z item 5's clause
+  without changing either) [B12-I2, B13-M2, R27-N5, R37-M8, R38-M9, R38-N5, R40-N7];
+  **(ii) unknown image or refused flash range** decides it by itself (UI brainstorm
+  ruling 2026-10-05 04:30Z) [R25-M2]; **(iii) any other difference** asks the **exposure
+  question**, "During or since <the last passing check>, did the SeedHammer
+  leave your sight, or was it connected to anything other than its own USB-PD supply and
+  the offline Sitting computer (for example this online computer, or any other
+  computer)?" [R37-I2], where "Yes" or "I don't know" exposes every seed from the last
+  passing
+  check (as defined above) on and "No" exposes none [B11-M4]. The online app fills in
+  that check by session number and date, or "provisioning, <date>" (UI brainstorm ruling
+  2026-10-05 07:10Z) [R36-M10], or, with no passing check and a session issued,
+  "session N, issued <date>" for the first session number issued (UI brainstorm rulings
+  2026-10-05 08:15Z, item 3, and 08:55Z, item 2) [R39-M1, R40-M3]. "During or since"
+  keeps the named session inside the window: "During or since session 4, issued 12
+  Oct, …" asks about session 4 itself too, which "since" alone would seem to exclude
+  (window unchanged) [R41-M9].
+  For a holder's engraver the creator answers it, and its text first says "Ask <holder>
+  before you answer: only they know where their SeedHammer has been" (UI brainstorm
+  ruling 2026-10-05 07:40Z, item 2) [R37-I3]; the question then names "their own offline
+  Sitting computer" in place of "the offline Sitting computer (for example this online
+  computer, or any other computer)" [R38-N7]. A holder's code carries no session number
+  and the holder takes no seed before their plan is issued (holder bullet above), so for
+  a holder's engraver the window starts at the issue of that holder's plan, when the online app
+  marked the CHIPID as having taken seeds (UI brainstorm ruling 2026-10-05 07:40Z, item
+  2), and the app fills in "<holder>'s plan, issued <date>" [R38-M5, R40-N1,
+  PLAN-R27-N6]. For (i) and (ii)
+  both the offline row and the online app
+  show the image-suspect follow-up, "Get the Sitting image again by another route
+  (§4.6.2) and report the release to the security contact its release notes name"
+  [B13-N3, R23-M4]. The offline row names the sub-id of every matching row, most severe
+  first; the online menu takes one sub-id input per matching row (UI brainstorm ruling
+  2026-10-05 07:10Z) [R36-M6], and "Not sure" counts as (i). Exposed seeds are remade if
+  unfunded and moved if funded.
+
+  | Row | Check | Condition | Outcome | Sub-id | Exposure | What the user sees and does |
+  |---|---|---|---|---|---|---|
+  | P1 | Precheck | Retail fixed bits, or a prefix of provisioning's writes in their fixed order; revision id recorded and its preimage equal to the reference; none of P4, P6 and P7 applies [R37-N2] | Provisioning runs (a resumed run repeats steps 2 and 4 and resumes the OTP writes at the first incomplete one) (UI brainstorm ruling 2026-10-05 06:45Z) [R35-M9, R37-N2]; typed into the online app, the CHIPID becomes provisioning in progress, and becomes provisioned only when the closing check's result is accepted (UI brainstorm ruling 2026-10-05 07:40Z, item 5) [R37-M9]; a precheck entry for a Retired CHIPID is refused (registry above) (UI brainstorm ruling 2026-10-05 08:30Z, item 4), and so is one for a CHIPID held as provisioned or condemned, with no number issued (for a condemned CHIPID, with the Condemned text) [R41-M7]; one for a CHIPID recorded unprovisioned, or with no entry, is recorded in progress (registry above) (*default*) [R40-M4] | — | None | Type the CHIPID and revision id into Refugium, then type the provisioning number it shows into the Sitting; steps 2 to 6 follow (a holder reports the CHIPID and revision id to the creator, who sends the number back on the holder's own check sheet, UI brainstorm rulings 2026-10-05 08:15Z, item 1, and 08:35Z, holder-flow item 1, printed there by the R40-M2 fold [RC28-N7]; a holder who stopped after the precheck runs it again, writes the CHIPID and revision id on the sheet's blank lines and types the number) [R39-M6, R40-M1, R40-M2] |
+  | P2 | Precheck | Every mandatory write is set, with `KEY_INVALID` clear or 0xC (the complete sequence) (UI brainstorm ruling 2026-10-05 07:10Z) [R35-N5, R36-M8] | Precheck skipped | — | None | Goes to the image check (step 6). With no values on the check sheet it runs as provisioning's closing check (type the provisioning number Refugium shows for this CHIPID (a holder: the number on their own check sheet) [R40-N5], or mark "no number" when it shows none, which the online app then records as row C3, UI brainstorm ruling 2026-10-05 08:35Z, item 1) [R39-M6, PLAN-R26-M9], which the online app accepts only while the registry shows that CHIPID's provisioning in progress; otherwise the result is row C3 (UI brainstorm ruling 2026-10-05 07:40Z, item 4). A result with the sheet's values for a CHIPID the online app does not hold as provisioned is refused [owner I2, R35-M7] |
+  | P3 | Re-reads, steps 3 and 5 | A different CHIPID between reads | Provisioning stops, no verdict | — | None | Provisioning stops; nothing recorded (UI brainstorm ruling 2026-10-05 04:40Z, part D) [R28-M2] |
+  | P4 | Precheck; re-reads, steps 3 and 5 | A key fault: a slot-1 key other than the pinned hash or a prefix of it (with or without its valid bit), a valid bit without a matching hash, any key in slot 2 or 3 (UI brainstorm ruling 2026-10-05 06:45Z); the rehearsal key hash in any key slot of a CHIPID not on the rehearsal-board list (plan trigger p2) [R37-M7]; or an OTP change on the same CHIPID between reads other than this run's own writes | Condemned | (i) | Every seed since provisioning | "Someone has changed this SeedHammer" and the condemned text (UI brainstorm ruling 2026-10-05 04:40Z, part D, confirmed by 04:55Z) [R22-M7, R26-N5, R27-N4, R29-N4, R29-N6]. The image-suspect follow-up [R35-M5]; at the precheck, the CHIPID-only form (no id yet) [R35-M4] |
+  | P5 | Provisioning, steps 2 and 4 | An erase, read or verify the boot ROM refuses (not permitted, or out of bounds over the explicit 16 MB range) | Condemned | (ii) | Every seed since the last passing image check | The condemned text and the image-suspect follow-up [R19-M5, P-R2-A-I1, R35-M5] |
+  | P6 | Precheck | Any other fixed bit not at its retail value or a prefix (`ROLLBACK_REQUIRED` set excepted: row P7) (UI brainstorm ruling 2026-10-05 08:05Z, item 1), or a row outside the walk (a fixed-bit row, a plan §3b revision row, or a row outside plan §3b's set) that cannot be read under its page's retail lock (UI brainstorm rulings 2026-10-05 06:45Z, 06:55Z and 07:15Z) [R37-M1]; for a board with no revision id, a lock is at its retail value when it equals that lock row's value in any recorded revision, so an unreadable row of the id's row set under such a lock is here (UI brainstorm ruling 2026-10-05 07:50Z) [R38-I1]; a fixed row unreadable under a lock that differs from retail is P7 (UI brainstorm ruling 2026-10-05 07:10Z) [R36-M4]; a page-lock row it cannot read is (iii) here, whatever its page's lock (UI brainstorm rulings 2026-10-05 07:15Z and 07:25Z, item (c)) | Condemned | (iii) | The exposure question | The condemned text; the CHIPID-only form [R35-M4]. Plan H0 confirms a retail unit reads every compared row, else a spec change before S4 ships [R31-M3, R35-I3] |
+  | P7 | Precheck | Any white-label anomaly (a walked row that is not a clean ECC encoding, unreadable or uncorrectable; a pointer or string landing on a row with a fixed bit) (UI brainstorm ruling 2026-10-05 06:45Z, point 3); a row that cannot be read on a page whose lock differs from the retail value recorded for the board's own revision id, or, for a board with no revision id, from that lock row's value in every recorded revision (UI brainstorm ruling 2026-10-05 07:50Z) [R38-I1], fixed rows included and lock rows excepted (row P6) (UI brainstorm rulings 2026-10-05 06:55Z, 07:10Z and 07:25Z, items (a) and (c)) [R36-M4]; a row outside plan §3b's set whose value differs from the value recorded for the revision id, erased where the record holds none, page 0's per-chip rows excepted (plan H0 records each revision's non-empty rows outside §3b's set from retail units) [R39-M4] (UI brainstorm rulings 2026-10-05 07:15Z, 07:25Z, item 1, and 08:05Z, item 4) [R38-M8]; `ROLLBACK_REQUIRED` set in any of its three copies (UI brainstorm rulings 2026-10-05 08:05Z, item 1, and 08:10Z) [plan R25-I2]; or a revision id this release has no record of (a known id whose preimage differs is such an id; an unreadable row on such a board is not judged, and the refusal shows this cause, §4.4 revision bits) [R38-M3] | Refused: revision unknown, not provisioned; permanent for a white-label anomaly, an unreadable row [R36-M5], `ROLLBACK_REQUIRED` set (UI brainstorm ruling 2026-10-05 08:05Z, item 1) or a known id whose preimage differs (the collision guard: no release records an id twice) (UI brainstorm ruling 2026-10-05 07:45Z, item 3) [plan R24-N3]; for any other id with no record, until a later release records it; for a row outside plan §3b's set that differs from the record, only when a later release records those exact values for that id under the two-unit rule (UI brainstorm ruling 2026-10-05 07:20Z). For a CHIPID in progress (a resumed run), the online app records the refusal by its cause: one that may lift keeps it in progress, a permanent one retires it (registry above) (UI brainstorm ruling 2026-10-05 08:10Z) [R38-M2, plan R25-M3]. When several causes apply, the refusal is permanent if any permanent cause applies (an unreadable row not judged, under the unknown-id cause, does not count as permanent [R38-M3]), so a CHIPID in progress is Retired (UI brainstorm ruling 2026-10-05 08:30Z, item 5) [R39-M3, PLAN-R26-M5] | — | None (no seeds); a CHIPID in progress retired here after a session number was issued for it: the exposure question, as for any retired board that has taken seeds, counted from the first session number's issue (registry above) (UI brainstorm rulings 2026-10-05 08:10Z, 08:15Z, item 3, and 08:55Z, item 2) [R39-M1, R40-M3] | "This SeedHammer's revision can't be checked by this Sitting release." For an id with no record (other than the collision guard), or a row outside plan §3b's set whose values no release records, the guide adds that a later release may know the revision, except when a permanent cause also applies (the Sitting leaves the line out) or the CHIPID is Retired (the online app leaves it out; the offline Sitting makes no registry lookup), which no later release lifts [PLAN-R27-M9] (UI brainstorm ruling 2026-10-05 08:35Z, item 2). For `ROLLBACK_REQUIRED` set, under that headline, the cause reads "This SeedHammer's OTP carries a rollback flag; it can't be used with Refugium" (UI brainstorm ruling 2026-10-05 08:30Z, item 6, which rewords 08:05Z item 1's text; routing unchanged) [R39-M5]. When several causes apply, the screen shows every cause, the permanent one first (UI brainstorm ruling 2026-10-05 08:30Z, item 5) [R39-M3]. For a white-label anomaly, an unreadable row, `ROLLBACK_REQUIRED` set or a known id whose preimage differs, the refusal is permanent (UI brainstorm rulings 2026-10-05 07:45Z, item 3, and 08:05Z, item 1), and the guide says to use another SeedHammer, bought new and sealed (UI brainstorm ruling 2026-10-05 07:20Z) [R35-M10, R37-I1]. On a resumed run whose cause may lift, the text says to resume with the release the run started with, or a later one [R38-M2]. For a CHIPID not in progress, recorded unprovisioned, with the id or by the CHIPID-only form [R40-N3]. A white label claiming an unrecorded board version gives such an id [R21-M2]; plan H0 confirms retail units show no white-label anomaly, else a spec change before S4 ships [R30-M4] (UI brainstorm ruling 2026-10-05 06:30Z) [owner M13, M14, M15] |
+  | P8 | Provisioning | BOOTSEL not seen, after the button route and cable steps | Stays unprovisioned, engraves nothing | — | None (no seeds); a board that has taken seeds goes to C10 and C11 | "Use another SeedHammer, or a helper who can reach the button" [B11-M10, R22-M6]. Nothing is recorded online as P8, since no CHIPID was read; if this SeedHammer has already taken seeds, it is reported online as row C11, identified by the CHIPID and revision id from the check sheet with their check characters, and the guide says so [R36-M11, R37-M6] |
+  | P9 | Provisioning | A key row, `KEY_VALID` bit or lock row that reads back wrong; an unintended bit set in a flag row; an install whose verify keeps failing by a mismatch, or whose PD boot keeps failing [R35-M3, R35-N3] | Retired, terminal (UI brainstorm rulings 2026-10-05 08:30Z, item 4, and 08:35Z, item 2) [PLAN-R26-M10] | — | None (no seeds); after a session number was issued for the CHIPID: the exposure question, as for any retired board that has taken seeds, counted from the first session number's issue (UI brainstorm rulings 2026-10-05 08:30Z, item 3, 08:15Z, item 3, and 08:55Z, item 2) [R39-M2, PLAN-R26-M3, R40-M3] | The Retired text; a key row that reads wrong leaves its valid bit unset (slot 1 is required, so retiring is the *default* cost) [A11-M2, A11-N5]. An intended flag bit missing in one copy is written again and re-read, not an outcome [A10-M3] |
+  | C1 | Image check | The CHIPID differs from the check sheet | No verdict | — | None | "If this is another engraver, connect the provisioned one, or provision this one, which adds its CHIPID in Refugium" [B11-M1, B12-M1, R22-M5] |
+  | C2 | Image check | No revision id: a row of the id's row set it cannot read, the lock rows of pages other than 1 and 2 included [R37-M2], or a walked-row fault (not a clean ECC encoding, unreadable or uncorrectable) | Condemned | (iii) | The exposure question | The condemned text, CHIPID-only form [R32-M1, R33-N2] |
+  | C3 | Image check, then online; or the online precheck entry [R39-N3] | (b): the revision id differs from the check sheet, the recomputed dump hash differs from the one typed from the sheet (07:20Z), or the id, `KEY_INVALID` value or dump hash typed online differs from the registered one [R37-M4]; or a closing check (no values on the check sheet) for a CHIPID whose provisioning the registry does not show in progress (UI brainstorm ruling 2026-10-05 07:40Z, item 4); or, online, a precheck entry typed again for a CHIPID in progress with a revision id that differs from the entry's (UI brainstorm ruling 2026-10-05 08:10Z); for a CHIPID in progress, a closing code that does not match the provisioning number is not C3: it is refused and typed again (UI brainstorm ruling 2026-10-05 08:10Z); closing values for a CHIPID not in progress are C3 whatever their code [R39-N4]; a holder's closing report is a closing check here, under the same rules (UI brainstorm ruling 2026-10-05 08:15Z, items 1 and 2) [R39-I1] | Condemned | (iii) | The exposure question | The condemned text; for a dump-hash difference it adds that the check sheet, or the copy typed into Refugium, may be wrong [R37-M4]; for a closing check outside provisioning, it explains the closing check's rules (step 6): a board found complete with no `KEY_INVALID` value or dump hash on its sheet is accepted only while Refugium shows its provisioning in progress; for a CHIPID Refugium holds as provisioned, the reason given is "Without its check sheet, this board can't be checked against what it held at provisioning: a closing check compares nothing, so it would accept any change made since", for a CHIPID with no entry, that a lost sheet cannot be told from a board provisioned elsewhere, and for any other state (unprovisioned, Retired or condemned), "Refugium shows no provisioning in progress for this SeedHammer" (UI brainstorm rulings 2026-10-05 07:45Z, item 4, and 08:55Z, item 3, a wording fix; 08:35Z item 1's routing unchanged) [R40-M7, R41-N3]; for a re-typed precheck entry, it says the revision id now differs from the one this board's provisioning started with [R39-N3]; the online app runs the condemned flow [owner I1] |
+  | C4 | Image check, then online | The id matches the check sheet but this release has no record of it | Image check: revision unknown; registry state unchanged, id noted | — | None | "This Sitting release does not know this board's revision; use the release this SeedHammer was provisioned with, or a later one"; no seed, no plates. Accepted online only when the typed id equals the registered one, else C3 [R27-N3, owner I1] |
+  | C5 | Image check | (a): any key in slot 2 or 3, a slot-1 key other than the pinned one, a valid bit outside the expected state; the rehearsal key hash in any key slot of a CHIPID not on the rehearsal-board list (plan trigger p2) [R37-M7]; or any row outside plan §3b's set, page 0's per-chip rows excepted, that differs from the signed release's reference for the revision id (UI brainstorm rulings 2026-10-05 07:20Z and 07:25Z, item 1), an OTP change since provisioning in which seed data could be (UI brainstorm ruling 2026-10-05 07:15Z) | Condemned | (i) | Every seed since provisioning | The condemned text and the image-suspect follow-up |
+  | C6 | Image check | An unknown image in flash (none of C7's benign cases), or a flash range the boot ROM refuses | Condemned | (ii) | Every seed since the last passing image check (none if the registry shows none) | The condemned text and the image-suspect follow-up [R19-M5, R25-M2] |
+  | C7 | Image check | A flash mismatch outside the payload region with a benign image: an official SeedHammer release (by its signature; benign only while it carries no OTP rollback version and no TBYB flag, since booting one that does writes OTP, which C3, C5 and C8 then find (C8 through `ROLLBACK_REQUIRED`, UI brainstorm ruling 2026-10-05 08:05Z, item 1); upstream main seals without `--rollback`, published releases UNVERIFIED) (UI brainstorm ruling 2026-10-05 07:40Z, item 1) [R37-I4], an earlier fork release the running release lists (in its signed trailer, §4.6.2), or an interrupted install (every sector the pinned image, a listed release, an official release or erased) | No verdict on the board | — | The exposure question, for the sessions since the last passing check | The check names what it found; then install the pinned image and check again [B13-I1, B14-M1, B14-N1, B10-M11] |
+  | C8 | Image check | (a): any other fixed bit not at its provisioned value (`KEY_INVALID` against the value typed from the check sheet [R37-M3]; `ROLLBACK_REQUIRED` set in any copy (UI brainstorm rulings 2026-10-05 08:05Z, item 1, and 08:10Z)), or revision rows not equal to the reference for the id, or any other OTP row it cannot read (a row with only fixed bits, or a row outside plan §3b's set; C2 takes every row of the id's row set, the lock rows of pages other than 1 and 2 included) [R35-M3, plan R22-N6, R37-M2]; a page-lock row it cannot read is (iii), here for pages 1 and 2 and in C2 for the others, unless a more severe row also applies (UI brainstorm ruling 2026-10-05 07:15Z) | Condemned | (iii) | The exposure question | The condemned text [R27-M2] |
+  | C9 | Image check | A payload still loaded (a `MNEMSYSW` container in the region before a secret session) | Not passed | — | None | "Write the wipe payload (§4.4), then check again" [B11-M3]; when C7 also applies, both are shown: install the pinned image, write the wipe payload, then check again (UI brainstorm ruling 2026-10-05 07:00Z) [plan R24-M13] |
+  | C10 | Image check, or a payload write or wipe (§8 step 6) | BOOTSEL not seen | Not passed; nothing is recorded online, and C11 is its own pick [R35-M11] | — | None | "Check the button route and cable, then try again"; no seed, no plates (UI brainstorm ruling 2026-10-05 04:00Z) [R23-M5] |
+  | C11 | Image check, or a payload write or wipe (§8 step 6), then online (UI brainstorm ruling 2026-10-05 06:55Z) [R35-I4] | BOOTSEL still not seen after the button route and cable steps | If the registry shows the CHIPID has taken seeds: Retired, terminal (UI brainstorm ruling 2026-10-05 08:35Z, item 2), no seeds and no plates; otherwise not passed, state unchanged | — | When retired: the exposure question, counted from its last passing check, or, with none, from its first session number's issue (UI brainstorm rulings 2026-10-05 08:15Z, item 3, and 08:55Z, item 2) [R40-M3] | "Use another provisioned SeedHammer"; the online app identifies the engraver by the CHIPID and revision id from the check sheet, with their check characters [R36-N4]; when retired, the C11 text below (UI brainstorm ruling 2026-10-05 07:00Z) [R23-M5, owner I3, R35-M6] |
+  | C12 | Image check | No `KEY_INVALID` value or dump hash on the check sheet yet, and the fixed bits a prefix of provisioning's writes short of the complete sequence, the empty prefix of a board never provisioned included (provisioning still in progress, or not yet started) (UI brainstorm ruling 2026-10-05 07:40Z, item 5) [R37-M9, plan R25-N9] | Not passed, nothing condemned; decided alone, after C10 and C1 | — | None | "Finish provisioning" (on the empty prefix, "Provision this SeedHammer"): run provisioning, whose precheck resumes it, or starts it on a board never provisioned (row P1); no seed, no plates, no code; nothing is recorded online and the registry entry, if any, is unchanged [R38-N3, plan R25-N9] |
+
+  **Condemned**: "Never use this SeedHammer again for any plate; destroy its whole
+  control board (the main chip and the flash chip) when you dispose of it" (UI
+  brainstorm ruling 2026-10-05 07:10Z) [R36-I2], with where to buy a new one, and, until
+  disposal, keep it at least as carefully as an ms1 plate, never where one is kept
+  [R37-M5]; ms1 plates wait for a newly provisioned
+  SeedHammer [B14-M3, R15-M1, R23-M4]. **Retired**: v1 has one retired state and no
+  retired-key outcome (UI brainstorm ruling 2026-10-05 04:40Z); the registry records it
+  with its row, P7 (a resumed run's permanent refusal, registry above) [R38-M2], P9 or
+  C11, and its plate rule is stated here once [R35-M6]. A retired
+  board does nothing in Refugium, public plates included (UI brainstorm ruling
+  2026-10-05 07:40Z, item 7, which drops "Retired by P9 may still engrave public
+  plates") [R37-M10]. Retired by P9: "This SeedHammer cannot be used in Refugium. Every
+  plate needs another provisioned SeedHammer", with where to buy one; retired by P7,
+  the P7 text and the same sentence. Every Retired cause, P7, P9 and C11, is terminal,
+  and a later precheck entry for a Retired CHIPID is refused with "This SeedHammer was
+  retired" (UI brainstorm rulings 2026-10-05 08:30Z, item 4, and 08:35Z, item 2)
+  [PLAN-R26-M10]; no Retired text offers any exit, neither the custody exit
+  (custody bullet above) nor a later release (UI brainstorm ruling 2026-10-05 08:35Z).
+  Terminal is not final against a worse verdict: a condemning result recorded for a
+  Retired CHIPID makes it condemned, with the Condemned text, and it never returns to
+  Retired (registry above) (UI brainstorm ruling 2026-10-05 08:55Z, item 1)
+  [PLAN-R27-M5]; an exposure question answered at its retirement stands and is not
+  asked again (registry above) [R41-M3]. If the registry
+  shows it has taken seeds (a session issued before the closing check, step 6), no later
+  release can pass an image check on it, so the text adds the condemned custody and
+  disposal: "Never use it again for any plate; destroy its whole control board (the main
+  chip and the flash chip) when you dispose of it", and until disposal it is kept at
+  least as carefully as an ms1 plate, never where one is kept [R38-M12] (UI brainstorm
+  ruling 2026-10-05 08:10Z), and the exposure question is asked, counted from the
+  first session number's issue (UI brainstorm rulings 2026-10-05 08:10Z for P7, 08:30Z,
+  item 3, for P9, 08:15Z, item 3, and 08:55Z, item 2) [R39-M2, R40-M3]. Retired by P7 or P9 for a board in progress
+  with no session number issued carries no exposure (registry above) (UI brainstorm
+  ruling 2026-10-05 08:10Z). Retired by C11, which has its own text and is terminal (UI
+  brainstorm rulings 2026-10-05 07:00Z and 08:35Z, item 2) [plan R23-N5]: "This SeedHammer can no longer be
+  checked. Never use it again for any plate; destroy its whole control board (the main
+  chip and the flash chip) when you dispose of it" (UI brainstorm ruling 2026-10-05
+  07:10Z), with where to buy one; no later check can reach it in BOOTSEL, and until
+  disposal it is kept at least as carefully as an ms1 plate, never where one is kept
+  [R36-M9]. A substituted plate (§8 step 7) also condemns. The offline row shows the
+  verdict and the custody instruction; the online app records the outcome, under the
+  registry's no-downgrade rule (above).
 - **USB channel** (Brian, 2026-10-04 23:21). The card and the mk1 strings reach the
   SeedHammer II over USB in mnemonic-engrave's record format, **packed and written by
   the offline Sitting computer** [B7-C1]: the online app puts them on the plan stick
@@ -534,18 +1287,19 @@ dice, as in mr1 [A3-I6].
     manifest**. The sitting packs exactly the manifest and refuses to reorder or re-cut
     it. The online app computes each payload's digest with mnemonic-engrave's
     `sysw::pubhash` (§4.1) from the packed blob itself (pack, open, hash), never from
-    its own input list, and refuses a payload whose digest differs from the
-    manifest's [P-E6]; and the user writes **all 8 groups** on the check sheet: a
-    32-bit prefix can be ground in seconds by the image it checks, and
-    mnemonic-engrave's digest spec rejects even 64 bits on cost [A11-N2]. At load the
-    user compares the **SeedHammer's** screen with the check sheet, never only with the
-    sitting's screen. That catches a wrong or swapped string, unless the Sitting image is
-    itself bad: it holds the engraver in BOOTSEL, so it can also replace the firmware
-    whose screen is compared (§4.4, "What the checks below can and cannot catch") [B9-M12, B11-I1]. The strings
-    reveal every coin of the set, so they sit in the SeedHammer's flash only while it is
-    engraved, in the creator's custody; between engraving days the SeedHammer stays
-    unplugged in custody, and if it will leave custody the payload is overwritten
-    first. Brian accepted this (2026-10-05 00:13, "Cleartext, then wipe").
+    its own input list, and refuses a payload whose blob, once opened, does not hold
+    exactly the manifest's records in order [P-E6, R17-M3]; and the user writes **all 8
+    groups** on the check sheet: a 32-bit prefix can be ground in seconds by the image
+    it checks, and mnemonic-engrave's digest spec rejects even 64 bits on cost [A11-N2].
+    At load the user compares the **SeedHammer's** screen with the check sheet, never
+    only with the sitting's screen. That catches a wrong or swapped string, unless the
+    Sitting image is itself bad: it holds the engraver in BOOTSEL, so it can also
+    replace the firmware whose screen is compared (§4.4, "What the checks below can and
+    cannot catch") [B9-M12, B11-I1]. The strings reveal every coin of the set, so they
+    sit in the SeedHammer's flash only while it is engraved, in the creator's custody;
+    between engraving days the SeedHammer stays unplugged in custody, and if it will
+    leave custody the payload is overwritten first. Brian accepted this (2026-10-05
+    00:13, "Cleartext, then wipe").
   - **Overwriting is a delivered payload** (Brian, 2026-10-05 00:14: "Sh2 is read only;
     the user will have to deliver a payload to over write after engraving"). The
     SeedHammer never writes or erases its own flash. After the last plate, the user
@@ -563,9 +1317,11 @@ dice, as in mr1 [A3-I6].
     and counts cycles from the real cap for step 1's card.
   - **Each cycle**: the SeedHammer starts powered off; if it left the user's custody
     since its last passing image check, run one (no code needed) [B11-M11]; connect it
-    to the offline computer, which writes in BOOTSEL on bus power; move the cable to its USB-PD supply;
-    compare the digest with the check sheet; engrave; reconnect to the offline computer
-    to write the wipe payload [A7-M2].
+    to the offline computer, which writes in BOOTSEL on bus power; move the cable to its
+    USB-PD supply; compare the digest with the check sheet; engrave; reconnect to the
+    offline computer to write the wipe payload [A7-M2]. BOOTSEL not seen at the payload
+    write or the wipe is rows C10 and C11 (UI brainstorm ruling 2026-10-05 06:55Z)
+    [R35-I4].
   - **Records** are canonical lowercase strings without display groups [A7-I2].
   - **Writer.** The Sitting image needs a PICOBOOT writer: a bundled `picotool` built
     by the D2 pipeline, or a Rust implementation (§14 item 5) [A7-M3, B8-N3].
@@ -586,9 +1342,9 @@ dice, as in mr1 [A3-I6].
     ms1-plus-SeedQR plate is a new fork layout (§14 item 8): the fork encodes the QR
     from the same held words that passed the typed read-back, with test vectors, since
     the read-back checks only the string [A9-M1].
-  - **Readers in v1** are signers with cameras: the Coldcard Q and Jade read a Standard
-    SeedQR as words. For public plates, only the Coldcard Q reads the QR, showing it as
-    text to type; Jade cannot ("Unhandled QR payload") [A9-M2]. Camera read-back on the
+  - **Readers in v1**: the Coldcard Q, the one v1 signer with a camera, reads a Standard
+    SeedQR as words, and reads a public plate's QR, showing it as text to type [A9-M2]
+    (Brian, decision card 2026-10-05 03:41Z). Camera read-back on the
     offline computer is later (§13). Never a phone, since even public plates reveal the
     set.
   - **An ms1 plate's QR is the seed** in one photo. The "where secrets are shown" rule
@@ -599,14 +1355,18 @@ dice, as in mr1 [A3-I6].
 - **Blocker:** engraving the `mr1` card needs the `mr1` port in the SeedHammer fork,
   which does not exist yet, and mr1 documents no other route. Until the port ships,
   step 6 cannot finish for the card, so Create cannot reach registration. The port is
-  a prerequisite milestone alongside M0. (Mainnet is blocked until Q35 anyway.)
+  a prerequisite milestone alongside M0 [R17-M1].
 
 ### 4.5 Framework
 
 The thread "App framework and reproducible builds" owns the framework and the build
-pipeline (`desktop-app/RECOMMENDATION.md`). Its recommendation, *pending* Brian's
-decision, is Slint (pure Rust) confirmed by a spike, with one Nix flake cross-building
-all three platforms. This spec is framework-neutral.
+pipeline (`desktop-app/RECOMMENDATION.md`). Brian adopted Slint (pure Rust) on
+2026-10-05 at 03:41 UTC, after the spike. One Nix flake builds it: Linux and Windows
+builds are proven, and macOS has not been attempted yet (addendum G-14, O-1; UI
+brainstorm ruling 2026-10-05 09:50Z, item 1). How this spec's rules are met in Slint,
+and how builds are made reproducible, is in `design/SPEC_framework_slint.md`, which
+this spec governs. The rest of this spec stays framework-neutral (framework addendum
+P-1, from refugium-wallet PR 3, head commit 12d81b1c183006a83c19c19f074600f7adfe088f) [C2-I1].
 
 ### 4.6 Online app, seed sitting and closing sitting (D13, D14) [R3, R4, R5]
 
@@ -681,7 +1441,10 @@ display and an NFC reader [A5-I1].
   screen reader, built by the D2 pipeline. It boots on x86-64 PCs and on Intel Macs
   without a T2 chip. Intel Macs with a T2 chip (2018 to 2020) are not supported as the
   offline computer in v1 (Brian, 2026-10-05 01:55; their external boot needs the
-  Startup Security Utility's "No Security") [P-E10]; Apple Silicon Macs cannot boot it.
+  Startup Security Utility's "No Security") [P-E10]. They would also need external
+  boot allowed in that utility, and their keyboard and trackpad need a driver outside
+  the mainline kernel (t2linux's `apple-bce`, *inferred*) [R17-N2]. Apple Silicon Macs
+  cannot boot it.
   Secure Boot is turned off on this computer (*default*). A Secure Boot route
   (Debian's signed shim with an enrolled Refugium key, MOK) is not in v1: its signed
   boot loader and kernel would sit inside the reproducible image, and the MOK key
@@ -702,24 +1465,38 @@ display and an NFC reader [A5-I1].
       the profile and named in the kit notes, with the offer to hash the written stick
       on a second machine before first boot.
     The hash covers the stick's first N bytes, N being the image length the release
-    states (a live image is written to the whole device, partition table included).
-    A release is one file: the image, then a trailer at byte offset N holding the
-    signed manifest (N, the image hash, the pinned fork image hash, the accepted
-    earlier fork releases) and its minisign signature; the trailer is written to the
-    stick with the image, outside the hashed bytes [P-E12];
-    the guide gives the command per operating system, or the release ships a small
-    verifier. On a mismatch: do not boot the stick; write it again on another computer,
-    or get one from a trusted person [B10-M9, A10-N5]. Once written, the stick never
-    goes back into the online computer. **Later releases** (fork updates, fixes, an
+    states (a live image is written to the whole device, partition table included). A
+    release is one file: the image, then a trailer at byte offset N holding the signed
+    manifest (a release version, N, the image hash, the pinned fork image hash, the
+    pinned fork key hash, the accepted earlier fork releases, a retired fork key hash
+    list (empty in v1, kept for later releases), the reference data keyed by revision
+    id) and its minisign signature; the trailer is written to the stick with the image,
+    outside the hashed bytes [P-E12]. A verifier finds the trailer by its fixed magic
+    and refuses it unless it starts at exactly the N its signed manifest names; N, the
+    hashes, the accepted list, the retired-key list and the reference data are read only
+    from the signed manifest [R25-N3, plan R13-N7]. The manifest and its signature are
+    also published as separate files beside the release (*default*), so the guide can
+    give the command per operating system (`minisign -V` on them, then a hash of the
+    first N bytes); the release also ships a small verifier. The booted image reads
+    nothing on its own stick past N: no persistence and no scan of other partitions on
+    it (*default*) [R17-M4]. On a mismatch: do not boot the stick; write it again on
+    another computer, or get one from a trusted person [B10-M9, A10-N5]. Once written,
+    the stick never goes back into the online computer. **Later releases** (fork
+    updates, fixes, recorded retail row sets for new board revisions (§4.4) [R22-N4], an
     heir's recovery decades on) are checked on the offline computer itself: the
-    installed Sitting image verifies the new release's signature against the release
-    key it pins, and the hash of the new stick's first N bytes, mounting the new stick
-    read-only, before it boots. So a later stick may be written on any computer. This
-    guards against a corrupted download only, since a bad installed image would pass
-    anything; a release used for the custody rule (§4.4), or after any mismatch, is
-    obtained and checked as the first stick was [B11-M8, B12-M3]. The signing key's fingerprint and the release
-    hash are shown on step 1's card and confirmed on a second device (a phone, or a
-    previous verified release's printed Recovery manual) [B9-N2].
+    installed Sitting image verifies the new release's signature against the release key
+    it pins, and the hash of the new stick's first N bytes, mounting the new stick
+    read-only, before it boots; it refuses a release whose version is older than its own
+    [R17-M4]. The retired-key list stays empty in v1; a later release may use it
+    (rotation, §13) (UI brainstorm ruling 2026-10-05 04:40Z). Revision-id records are
+    append-only, so each release carries every earlier release's records (UI brainstorm
+    ruling 2026-10-05 04:00Z) [R23-N3, R24-N2]. So a later stick may be written on any
+    computer. This guards against a corrupted download only, since a bad installed image
+    would pass anything; a release used for the custody rule (§4.4), or after any
+    mismatch, is obtained and checked as the first stick was [B11-M8, B12-M3]. The
+    signing key's fingerprint, the image hash and N are shown on step 1's card and
+    confirmed on a second device (a phone, or a previous verified release's printed
+    Recovery manual) [B9-N2, R17-N3].
   - **The kit notes name the image's hash and where a copy of the image is kept**, so
     an heir boots the same image or one checked the same way, and say the plates do not
     depend on it: any codex32 decoder and the md and mk tools suffice [B9-N4]. §10.1
@@ -729,7 +1506,8 @@ display and an NFC reader [A5-I1].
   why it is needed, so the burden shows up front rather than one gate at a time [B4-I8,
   B5-M10, B6-I7, B10-I4, B10-M7]:
   - the **offline computer**: a second x86 computer that will never go online again
-    (§4.6.2);
+    (§4.6.2): not a 2018 to 2020 Intel Mac (T2) or an Apple Silicon Mac, and one whose
+    firmware lets you turn Secure Boot off [R17-M2];
   - a USB stick for the **Refugium Sitting** image, and a **sitting drive** that stays
     with the offline computer;
   - **plan sticks**: one new USB stick per crossing, never brought back (the card says
@@ -739,8 +1517,7 @@ display and an NFC reader [A5-I1].
     a small screwdriver if the plan finds that the button route needs the case opened
     [B11-N4];
   - a wired keyboard, and camera covers for both computers (§4.6.3);
-  - the **signers**: how many, the Coldcard firmware floor, and whether a Jade can be
-    used yet (§4.3);
+  - the **signers**: how many Coldcards, and the Coldcard firmware floor (§4.3);
   - how many **seeds, plates and sittings**, and the expected remakes;
   - **time**, from the library's plan: how much typing each sitting needs and about how
     long ("about N characters, about H hours; you can stop after any run, except in the
@@ -764,13 +1541,26 @@ display and an NFC reader [A5-I1].
   interface with carrier or association, any non-link-local address on a non-loopback
   interface, any default route, or a Wi-Fi or Bluetooth radio that is not blocked or
   off. The Sitting image carries no network, Wi-Fi, Bluetooth or cellular-modem
-  drivers, built into the kernel or as modules (WWAN and modem drivers such as
-  `option`, `qcserial`, `qmi_wwan`, `cdc_mbim`, `cdc_acm` on a modem interface, and
-  `ppp` included), so network hardware with no driver bound is inert and counts as
-  off; any bound network or modem driver, any `wwan` class device, or any network
-  interface other than loopback counts as up (Brian, 2026-10-05 01:55) [P-E11]. The sitting refuses to start while any holds, names what it saw and how to turn
-  it off, and re-checks while it runs; if one comes up, it blanks every secret, shows
-  one non-secret screen (the plate in progress, if any) and stops. No override. A
+  drivers, built into the kernel or as modules: the USB-net (`cdc_ether`,
+  `rndis_host`, `cdc_ncm`), `thunderbolt_net` and `firewire-net` drivers, the WWAN
+  core and its drivers (`mtk_t7xx`, `iosm`, `mhi_wwan_ctrl`, `mhi_wwan_mbim`,
+  `mhi_net`), the USB modem drivers (`option`, `qcserial`, `sierra`, the USB serial
+  core `usbserial` with its generic driver, `cdc_acm`, `cdc_wdm`, `qmi_wwan`,
+  `cdc_mbim`) and `ppp`; none is needed by a sitting [R17-M6, R18-M6]. So network
+  hardware with no driver bound is inert and counts as off (Brian, 2026-10-05 01:55)
+  [P-E11]; any bound network or modem driver, any `wwan` class device, or any network
+  interface other than loopback counts as up (*default*, R17-I4) [R18-M7]. The image
+  carries no tunnel driver, built in or as a module (`ipip`, `sit`, `ip6_tunnel`,
+  `ip_gre`, `ip6_gre`, `ip_vti`, `ip6_vti`), since each adds a fallback interface
+  (`tunl0`, `sit0`, `ip6tnl0`, `gre0`, `gretap0`, `erspan0`, `ip6gre0`, `ip_vti0`,
+  `ip6_vti0`) when it is built in or loaded, so a booted image shows only `lo` (the plan
+  tests this) [R17-M6, R20-M4]. The guide asks for no network cable in the offline
+  computer, since out-of-band management firmware on some laptops (Intel AMT) can use a
+  wired port without the operating system, and for its Thunderbolt and FireWire ports to
+  stay empty [R17-M6]. The sitting refuses to start while any holds, names what it saw
+  and how to turn it off, and re-checks while it runs; if one comes up, it blanks every
+  secret, shows one non-secret screen (the plate in progress, if any) and
+  stops. No override. A
   Bluetooth keyboard cannot be used. On the SeedHammer, the fork keeps the NFC radio
   off while any secret is held [A5-M7].
 - **Where secrets are shown** [B7-I2]. Whenever seed words, an ms1 string or an ms1
@@ -828,12 +1618,15 @@ display and an NFC reader [A5-I1].
     "run the sitting again" [B7-M6, B9-I2, A9-I1, A10-M9].
   - **A holder's run** uses the kit-sheet digest and the seat number in place of the
     plan id and card digest, since a holder has the kit sheet but not the plan; each
-    kit sheet prints its digest [A7-M6]. A holder's image check, which runs before
-    mint and so before any kit sheet exists, uses the holder id from the holder's plan
-    instead (§4.4) [B10-M5].
-- **The paper.** The user keeps a short **check sheet**, written by hand, headed
-  "Check sheet: not a seed", in words from a list disjoint from BIP-39 [B5-N2]. It
-  gets:
+    kit sheet prints its digest [A7-M6]. A holder's image check after the holder's plan is
+    issued, which runs before mint and so before any kit sheet exists, uses the holder
+    id from the holder's plan instead (§4.4) [B10-M5]; a holder's provisioning closing
+    check, which runs before that plan exists, takes neither and shows only the closing
+    code, over the provisioning number and the CHIPID (§4.4, "Its code") (UI brainstorm
+    ruling 2026-10-05 08:30Z, item 2) [R39-I2].
+- **The paper.** The user keeps a short **check sheet**, written by hand (a holder's
+  arrives with one printed line, below), headed "Check sheet: not a seed", in words from
+  a list disjoint from BIP-39 [B5-N2]. It gets:
   - the **policy check** (6 words from the template and its settings), written at the
     step-4 pre-flight when the plan is final, since step 2 can still change the
     template [B6-M6];
@@ -844,9 +1637,20 @@ display and an NFC reader [A5-I1].
     own run (§4.6.5) [A6-I3];
   - each creator-made seed's plate code, one row per letter, from the SeedHammer's
     summary screen, crossed out after mint [B9-M2];
-  - the engraver's CHIPID (all 16 characters), written at provisioning and compared
-    with the online app's copy, and all 8 groups of each payload's digest, from the
-    online app (§4.4) [B9-M3, B9-M12, B10-I1, B10-M1, B11-N2].
+  - at the precheck, the engraver's CHIPID (all 16 characters) and its revision id (16
+    characters, written like the CHIPID, plan §3b) [R29-N5], with their check characters,
+    compared with the online app's copy [R21-I1]; at provisioning's closing image check,
+    the `KEY_INVALID` value set at provisioning (clear or 0xC) and the dump hash of its
+    full OTP dump (UI brainstorm rulings 2026-10-05 07:15Z and 07:25Z) [R37-N6]; and,
+    from the online app, all 8 groups of each payload's digest (§4.4) [B9-M3, B9-M12,
+    B10-I1, B10-M1, B11-N2];
+  - for a holder who engraves on their own SeedHammer, their own check sheet: printed
+    by the creator's online app with the holder's provisioning number, which goes on
+    this sheet (UI brainstorm ruling 2026-10-05 08:35Z, holder-flow item 1), and its
+    check characters (the R40-M2 fold), and blank lines on which the holder writes the
+    CHIPID and revision id by hand at the precheck (UI brainstorm ruling 2026-10-05
+    08:55Z, item 4) and the two closing values at the closing check; nothing else on it
+    is printed (§4.4 holder bullet) [R40-M2, R41-N4].
   An address is written as the 10 characters after its prefix (the human-readable
   part, the `1` and the witness-version character, such as `bc1q`, `tb1p` or
   `bcrt1q`) and its last 10, about 100 bits [A6-N3, B6-N2, B7-N2]. Steps 8 and 9 tick the
@@ -864,30 +1668,41 @@ display and an NFC reader [A5-I1].
   *default*). Advanced may instead use one **write-protect stick** whose switch the
   stick's own controller enforces, from the models the plan has tested with a raw write
   as root (`blockdev --setrw`, then `dd`); whether a given model's controller enforces
-  it is *inferred* until tested. Never an SD card's lock tab, which only the card
-  reader and host honour (*inferred*) [A11-N4]. The user sets the switch on the online computer after the
-  plan is written, and the honest sitting refuses that stick while it reports
+  it is *inferred* until tested. Never an SD card's lock tab, which only the card reader
+  and host honour (*inferred*) [A11-N4]. The user sets the switch on the online computer
+  after the plan is written, and the honest sitting refuses that stick while it reports
   writable: "Turn the stick's write-protect switch on, on the other computer, then
   insert it again." The sitting mounts every plan stick read-only
   (`noexec,nodev,nosuid`), reads by name and unmounts. The sitting keeps what it saves
   (typed public strings for resume, payload files) on a separate **sitting drive** that
-  stays with the offline computer and is wiped only there. Nothing returns to the
-  online app but what the user types: pass codes it recomputes and picks from fixed
-  menus (a few bits per failed run). Three typed returns are not recomputed on entry,
-  so they remain a channel that §10.1 names: a holder's key record from a sitting
-  (§12), which can carry about 256 bits; a passphrase seed's plate code; and the
-  engraver's CHIPID, whose check characters come from the same image, checked at plan
-  entry against the SeedHammer's own display and at mint by the image-check code
-  [B11-M1, B12-M1]. Where the holder's signer is at hand, step 3 exports from it over
-  USB and no key record is needed; a record typed from a sitting stays the channel
-  §10.1 names [B11-M6, B12-N7]. The plan carries a random plan id and the draft revision; the
-  online app refuses results for another plan. The plan also carries the engraver's
-  CHIPID, the payload manifest (§4.4) and the seats' device records from the step-3
-  exports, which the closing runs need [A6-M16]; no plan stick crosses before step 3
-  (§4.4). The abandon list names the plan sticks and the sitting drive's files for the
-  plan (§8.2). For a live setup, used plan sticks hold every public string of the set:
-  they are wiped on the offline computer after the closing sitting, or kept with the
-  sitting drive [B11-N7].
+  stays with the offline computer and is wiped only there. Nothing returns to the online
+  app but what the user types: pass codes it recomputes and picks from fixed menus (a
+  few bits per failed run). Four typed returns are not recomputed on entry, so they
+  remain a channel that §10.1 names: a holder's key record from a sitting (§12), which
+  can carry about 256 bits; a passphrase seed's plate code; the engraver's CHIPID
+  and revision id, whose check characters come from the same image, the CHIPID checked
+  at plan entry against the SeedHammer's own display and at mint by the image-check code
+  [B11-M1, B12-M1, R23-M2], and the revision id typed after each image check compared
+  with the registered one (§4.4, row C3) [owner I1]; and the engraver's `KEY_INVALID`
+  value and dump hash (about 65 bits: the 64-bit dump hash and one bit of `KEY_INVALID`,
+  never recomputed online), entered at provisioning's closing check, a holder's closing
+  report included, and afterwards only compared with the registered ones (§4.4, row
+  C3) [R37-M4, R38-N1]. The provisioning number crosses the other way, online to
+  offline, and the closing check's closing code that carries it back is recomputed
+  online, so it adds no return; at the one closing check that opens a session, the
+  session's code is shown beside it, as a second code, and is recomputed too (UI
+  brainstorm ruling 2026-10-05 08:30Z, item 1)
+  (§4.4, step 6) (UI brainstorm ruling 2026-10-05 08:05Z, item 2) [R38-I2]. Where the
+  holder's signer is at hand, step 3 exports from it over USB and no key record is
+  needed; a record typed from a sitting stays the channel §10.1 names [B11-M6, B12-N7].
+  The plan carries a random plan id and the draft revision; the online app refuses
+  results for another plan. The plan also carries the engraver's CHIPID, the payload
+  manifest (§4.4) and the seats' device records from the step-3 exports, which the
+  closing runs need [A6-M16]; no plan stick crosses before step 3 (§4.4). The abandon
+  list names the plan sticks and the sitting drive's files for the plan (§8.2). For a
+  live setup, used plan sticks hold every public string of the set: they are wiped on
+  the offline computer after the closing sitting, or kept with the sitting drive
+  [B11-N7].
 
 #### 4.6.3 Seed sitting (wizard step 3) [D14]
 
@@ -965,7 +1780,7 @@ phase and an export phase [B6-I1].
      23:48); Guided never offers it [A5-I4].
      Non-English seeds are refused in v1 Create (*default*) [B4-I10].
    - **Type it into the SeedHammer** from the signer's screen, while the device shows
-     it (Jade shows a new seed's words only during creation), never via paper [B5-I3,
+     it, never via paper [B5-I3,
      A5-M8]. The SeedHammer shows its letter.
    - **Check the letter** against the set so far and the letters already in use: every
      lettered bundle entry's, the hot child's on a later setup (on the first, mr picks
@@ -995,8 +1810,6 @@ phase and an export phase [B6-I1].
      creator's signer, outside its secure element. Advanced may allow it, with
      Coldcard's own warning, and then step 7 requires a tick per seed ("seed <L>
      deleted from Seed Vault on <device>") before step 8 opens, and D-2 shows any left.
-   - A Jade holds one wallet, and a Jade seed persists only once its PIN-server
-     question is settled (§4.3).
    - The guide never wipes a device's funded or engraved master seed.
 7. **The set check, then engraving, as one last words phase** [B7-I2]. No export
    phase is interleaved: the online computer stays closed until the last ms1 plate is
@@ -1013,16 +1826,21 @@ phase and an export phase [B6-I1].
    their device at export, so from engraving on they live only on their plate. The
    closing sitting reads them from their plates, and a mint or closing failure that
    needs one reloads it from its plate (§4.6.6) [A6-I1, A6-M10].
-9. **Result, typed into the online app:** the session's image-check code (§4.4) and, per
-   seed, the plate's result code (§4.6.2), accepted after the "SeedHammer powered off"
-   tick. Mint waits for both.
+9. **Result, typed into the online app:** the session's image-check code and the
+   revision id the check showed, with its check characters, and beside it the
+   `KEY_INVALID` value and dump hash the check showed or took (§4.4, row C3)
+   (UI brainstorm ruling 2026-10-05 06:30Z) [owner I1, R37-M4, R38-N2], and, for a
+   session opened at provisioning's closing check, its closing code with the closing
+   values (§4.4 step 6) [R40-N2], and, per seed, the plate's result code
+   (§4.6.2), accepted after the "SeedHammer powered off" tick. Mint waits for all of
+   them.
 
 **Resume.** A sitting that stopped asks per seed: "Is seed <L> already engraved?" (read
 it from the plate, §4.6.6, and keep the plate) and "Is it on a signer?" (Coldcard's View
-Secret, opened before any passphrase is applied, since with one active it shows an xprv;
-Jade has none). A seed that is on neither, such as a temporary seed lost at power-off
-or a Jade seed without a plate, is made again, losing nothing because nothing is
-funded. **The online app voids a remade seed's exported keys and letter** ("seed <old
+Secret, opened before any passphrase is applied, since with one active it shows an
+xprv). A seed that is on neither, such as a temporary seed lost at power-off, is made
+again, losing nothing because nothing is funded. **The online app voids a remade seed's
+exported keys and letter** ("seed <old
 L> was made again: export the new seed's keys") [B6-I3]. A plate cut off mid-engrave
 is destroyed first ("it holds part of seed <L>") [B4-I7, A4-M7].
 
@@ -1050,10 +1868,10 @@ offline QR decoder reads it, never a phone". The mr1 spec thread owns that wordi
   0 to 15 is backed up by its own letter or swept, since mr reserves those indexes
   [A5-M5].
 - **Making it.** On the parent's signer, by its own BIP-85 menu (Coldcard Mk:
-  Advanced/Tools > Derive Seed B85; Coldcard Q: Derive Seeds (BIP-85); Jade: Options >
-  Wallet > BIP85), with the parent's passphrase active, 24 words (*default*, to match
-  the cold seeds; 12 in Advanced, which mr allows for a derived child; Coldcard's
-  18-word option is outside mr's convention) [A5-N2]. The words are shown on the
+  Advanced/Tools > Derive Seed B85; Coldcard Q: Advanced/Tools > Derive Seeds (BIP-85))
+  [R23-N5], with the parent's passphrase active, 24 words (*default*, to match the cold
+  seeds; 12 in Advanced, which mr allows for a derived child; Coldcard's 18-word option
+  is outside mr's convention) [A5-N2]. The words are shown on the
   parent's signer, so §4.6.2's "where secrets are shown" rule applies, and the child
   is typed into the hot-seed field once the camera is uncovered.
 - **The hot-seed field** [A5-I6, A6-I4] refuses paste and is typed word by word, with
@@ -1229,7 +2047,8 @@ as small caps by design. Minimum sizes: 14 px body, 12 px tags.
 
 Text at 4.5:1 or better and controls at 3:1; targets of at least 44 px; full keyboard
 operation with a visible focus ring; real buttons, inputs and labels; screen-reader
-names for every icon-only control. Secret widgets are the one exception (§10.1). The
+names for every icon-only control. The values of secret fields and secret displays are
+the one exception (§10.1) [R41-M1]. The
 SeedHammer has no screen reader: a user who needs one runs every other sitting on the
 offline computer, whose image carries one, and needs a trusted sighted helper for ms1
 engraving (§4.6.2); step 1's card says so [B5-M8, B6-M8].
@@ -1350,32 +2169,57 @@ the content.
   `--min-lead` floor and always below the shortest relative wait of the setup (the
   editor shows mr's warning otherwise) [B2-M5].
 - **Move coins.** "Plan the move" opens the Recovery manual page for that setup's move
-  procedure (mr1 §7a) with the library's commands filled in. A guided move flow is
-  later.
+  procedure (mr1 §7a) with the library's commands filled in, the destination
+  `address` carrying the setup's recorded consents (§11) [R18-M4]. A guided move flow
+  is later.
 - **Receive** (sidebar, per setup) [B2-I4, B7-I4]: opens only after the setup's
   step 9 has passed; while a holder's sitting is outstanding it shows step 9's
   disabled reason, naming the holder and the way out: "If <holder> cannot run their
   sitting: retire this setup and create it again (Recovery manual)" [B8-M5]. The same
-  holds for "Move the excess" and for any
-  destination §7 offers. Then it runs `current` at the lead, the index
-  store and `index_check`, and the open-member guardrail (§10.2), through the
-  library's hand-out call, passing the setup's recorded hand-out consents. An epoch
-  beyond `create`'s two-horizon sweep is tested here, possibly years later. A
-  refusal is handled by its kind, as mr1 §7a step (2) says [P-E4, R18-I1]:
-  - **later-deposit reorder** (row made without `--reorder-slot`): mr's text, then
-    an Advanced "consent now" that re-runs the hand-out with `--reorder-slot`, or a
-    move to a new set (Recovery manual). A consent given now is recorded in the
-    setup, and the app prints a replacement line for the creator's kit notes ("slot
-    s: a hand-out needs `--reorder-slot`, consented <date>"), as for the waypoint;
+  holds for "Move the excess" and for any destination §7 offers. Then it runs
+  `current` at the lead, the index store and `index_check`, and the open-member
+  guardrail (§10.2), through the library's hand-out call (`hand_out`, §4.1), passing
+  the setup's recorded hand-out consents. Every hand-out re-tests the order of paths
+  and, on a lock-up row, the window at the current tip; an epoch past `create`'s
+  two-horizon sweep is first tested here, possibly years later [R18-M1]. Every line
+  mr's hand-out prints is shown with the address (§10.2) [R19-N2]. A refusal is
+  handled by its kind, as mr1 §7a step (2) says [P-E4, R18-I1]:
+  - **reorder**, for a later deposit or at the current tip (row made without
+    `--reorder-slot`) [R18-M1]: mr's text, then an Advanced "consent now" that re-runs
+    the hand-out with `--reorder-slot`, or a move to a new setup. A consent given now
+    is recorded in the setup, and the app prints a replacement for that row's line in
+    the creator's kit notes, as for the waypoint: "slot s: a hand-out needs
+    `--reorder-slot`, consented <date>", keeping any consent the row already holds
+    (such as `--lockup-slot`) and mr's checked-to suffix [R19-M1, plan R5 m2];
   - **short lock-up window** (row made without `--lockup-no-window`): the app runs
     `current` for the longest lead mr allows (from the refusal, the cap line or the
     horizon) and offers the address at that lead when it is longer than the lead
     used; if that is refused too, or no longer lead exists, it offers only the move
-    to a new set. There is no "consent now" for a window.
-  A setup with no recorded consents yet (opened from its plates, §12) shows "enter
-  the hand-out consents from the creator's kit notes" instead of a refusal. If the chosen member
-  is not registered on a quorum of signers, it offers "Register this member" (the
-  step 8 flow) first. Then "Show on signer" before any copy (as step 9).
+    to a new setup. There is no "consent now" for a window;
+  - **a missing `--lockup-slot`** (a lock-up row handed out without it, as after a
+    restore whose lines were lost): mr's text, then an Advanced "consent now" that
+    re-runs the hand-out with `--lockup-slot`, recorded as a kit-note line as above,
+    or a move to a new setup (UI brainstorm ruling 2026-10-05 03:25Z) [R20-M1];
+  - **any other refusal** (for example a row that has ended): mr's text and only the
+    move to a new setup [R19-M3].
+  So "consent now" is offered only for `--reorder-slot` and `--lockup-slot`. It is
+  never offered for `--lockup-no-window`: a window refusal follows the short lock-up
+  window row above (`current` at the longest lead, or the move) [R18-I1]. Nor for
+  `--open-slot`, which is never stored: §10.2's confirmation is asked at each hand-out.
+  In every case, re-entering the creator kit notes' consent lines is a further way
+  back (UI brainstorm ruling 2026-10-05 03:25Z) [R20-M1].
+  A move to a new setup is §8.2's "Move to a new setup" (mr1 §7a "Moving to a new
+  set"); at Receive it covers future deposits and any coins the setup already holds
+  [R18-M4]. Every setup has a "consents entered" mark: a setup created in the app has
+  it set at create; a setup opened from its plates (§12) gets it when the user
+  confirms the creator kit notes' consent lines (lines that need no consent included)
+  or answers "lines lost" or "none", the last two storing no consent. Receive asks for
+  the lines before the first hand-out after a restore. The mark is not a gate beyond
+  that question: wherever mr needs a consent that was not stored, mr refuses, and the
+  refusal is handled as above (UI brainstorm ruling 2026-10-05 03:25Z) [R19-M2,
+  R20-M1]. If the chosen member is not registered on a quorum of signers, it
+  offers "Register this member" (the step 8 flow) first. Then "Show on signer" before
+  any copy (as step 9).
 - **Receive for the spending wallet** [B3-M9]: a fresh BIP 86 index, shown on screen
   (there is no signer), the ceiling warning above, and the clipboard rule. It opens only
   after step 9's spending tick [B6-I4].
@@ -1389,29 +2233,42 @@ library (§4.1); the UI never composes them.
 
 | Step | Screen | Must |
 |---|---|---|
-| 1 | Setup | Profile network (§4.2). A preset (`owner-heir`, `2of3-heir`, `3of5-2heirs`, each `wsh` by default or `-tr` in Advanced with "Jade cannot sign tap leaves") or Manual. Every preset's heir deadline is `after(1,260,000)` at Origin, moving by Δ (default 65,536 blocks, its duration worded by the library) each epoch [A4-N2]; `3of5-2heirs` adds heir 1's `older(65535)` (the library's duration after each deposit), and shows mr's alternative (a to-deadline row) worded by the library [B2-C1]. The slot table: Guided uses `none`; Advanced offers `classic` (with `--reorder-slot` where mr requires it) or edited rows. mr's preset privacy note. No plate count yet. |
+| 1 | Setup | Profile network (§4.2). A preset (`owner-heir`, `2of3-heir`, `3of5-2heirs`, each `wsh` by default or `-tr` in Advanced) or Manual. Every preset's heir deadline is `after(1,260,000)` at Origin, moving by Δ (default 65,536 blocks, its duration worded by the library) each epoch [A4-N2]; `3of5-2heirs` adds heir 1's `older(65535)` (the library's duration after each deposit), and shows mr's alternative (a to-deadline row) worded by the library [B2-C1]. The slot table: Guided uses `none`; Advanced offers `classic` (with `--reorder-slot` where mr requires it) or edited rows. mr's preset privacy note. No plate count yet. |
 | 2 | People and roles | One participant per row: role (creator, co-signer, heir, or helper shown as "Executor"), which seeds their kit holds, a name kept only in the encrypted file. **Seats pick seeds**: each seat names its seed, and one seed may fill several seats, with mr's same-seed guardrail (§4.6.3 item 3). Per seed: made **by the creator** (step 3) or **by its holder** (their own device and their own sitting; they need an engraver, or engrave at the creator's sitting) [B4-M6]. Letters are not chosen here: they come from the seeds (§4.6.3); holders' letters are entered first (§4.6.3 item 2), and the step shows "letters free: N of 16" with the expected remakes. The hot child's parent among the creator's own seeds (§4.6.4). The load schedule (§4.6.3 item 6): how many devices, which seeds stay on which signer, which are made one at a time as a Coldcard temporary seed or on a spare device, and the plate-only rule (with fewer devices than the creator's signing seeds but at least a quorum, the extra signing seeds become plate-only, loaded from their plate to sign; with fewer than a quorum, counting the creator's devices and the devices holders declare, Create refuses and says whose are missing) [B4-I6, B5-I5, B6-M14]. Each heir's card mode (mr1 §5c *Heir card modes*, §9). The spending wallet is a toggle, not a seat: the shared hot child (§4.6.1). A hot seat in the template only in Advanced or Manual, only where the hot-seat test passes and the child can be shared (§4.6.1), and only after the confirmation "This seat's seed lives in Refugium on this online computer. Whoever steals it can spend these coins by this path from <date>". The sibling question: list every other mr1 or md1 card on these paths, or attest there are none. A conservative round pre-check runs here (a letter-and-path match on a known card counts as a collision and bumps the round; an md1 sibling needs its keys); the mint's own sibling check must still pass, and a refusal there sends a signing seat back to a USB export and a seed on no signer back to a sitting [A4-M2]. |
-| 3 | Seeds and keys | The seed sitting (§4.6.3), opened once holders' letters and the engraver's CHIPID are in; the SeedHammer takes no seed until the session's image check has passed and its code is typed on it (§4.4): per seed, a words phase with this computer closed or its camera covered (make the seed, type it into the SeedHammer, check its letter) and then an export phase (keys over USB for every seat the seed fills, its letter typed here); then, as one last words phase, the set is engraved and each ms1 plate is typed back on the SeedHammer, which is then powered off, and the user types the session's image-check code and each plate's result code here. Coldcard firmware is read before any seed is made. The hot seed goes into the hot-seed field at the index it names (§4.6.4). Failure table for the export, each row with the device's or library's text and a next action [B2-I5]: device not found; locked; Coldcard not on EDGE; Coldcard below the entropy floor; Coldcard not in Testnet Mode (Testnet4 on signet or testnet, Regtest on regtest); Jade unlocked by QR or unable to reach its PIN server; two seats return the same key. For a seed held by its holder: the holder brings the device, or the app imports the holder's key record; the holder's own sitting confirms it (§4.6.5). A holder's seed engraved at the creator's sitting counts as creator-made: its export here with the holder present, and its closing run in step 7 [B12-M5]. |
-| 4 | Check and mint | Read the tip from the synced node (§4.2). Pre-flight [A2-I2, B2-I3]: the library's per-member signer warnings (`create_plan`), then one draft registration on each chosen device of the member step 9 will hand out, computed now with `current`; that member and its index are fixed in the plan [B5-M5]. Registrations are named by `registration_name`, counting Jade registrations already recorded for other setups. A refusal returns to step 1 or 2 with the device's reason. The plan is now final, so the user writes its **policy check** on the check sheet [B6-M6]. **Mint** is disabled until every creator-made seed has its plate's result code; the disabled reason names the letters still missing [B3-C2, B6-I3]. The online mint uses the Fingerprints TLV (*default*). The library then mints the card and the set's mk1 strings and shows the set id. mr's guard sweep checks each row's epochs up to two horizons and prints the epoch it checked to, which the step shows and the kit notes carry ("checked to epoch c"); Advanced offers `--check-all-epochs` for the full sweep (mr1 PR 32; also on any upgrade). The hand-out consents chosen here (`--reorder-slot`, `--lockup-slot`, `--lockup-no-window`) are stored in the setup, since the card does not record them [P-E4]. |
+| 3 | Seeds and keys | The seed sitting (§4.6.3), opened once holders' letters and the engraver's CHIPID and revision id are in [R23-M2]; the SeedHammer takes no seed until the session's image check has passed and its code is typed on it (§4.4): per seed, a words phase with this computer closed or its camera covered (make the seed, type it into the SeedHammer, check its letter) and then an export phase (keys over USB for every seat the seed fills, its letter typed here); then, as one last words phase, the set is engraved and each ms1 plate is typed back on the SeedHammer, which is then powered off, and the user types the session's image-check code and each plate's result code here, and, for a session opened at provisioning's closing check, its closing code with the closing values (§4.4 step 6) [R40-N2]. Coldcard firmware is read before any seed is made. The hot seed goes into the hot-seed field at the index it names (§4.6.4). Failure table for the export, each row with the device's or library's text and a next action [B2-I5]: device not found; locked; Coldcard not on EDGE; Coldcard below the entropy floor; Coldcard not in Testnet Mode (Testnet4 on signet or testnet, Regtest on regtest); two seats return the same key. For a seed held by its holder: the holder brings the device, or the app imports the holder's key record; the holder's own sitting confirms it (§4.6.5). A holder's seed engraved at the creator's sitting counts as creator-made: its export here with the holder present, and its closing run in step 7 [B12-M5]. |
+| 4 | Check and mint | Read the tip from the synced node (§4.2). Pre-flight [A2-I2, B2-I3]: the library's per-member signer warnings (`create_plan`), then one draft registration on each chosen device of the member step 9 will hand out, computed now with `current`; that member and its index are fixed in the plan [B5-M5]. Registrations are named by `registration_name`. A refusal returns to step 1 or 2 with the device's reason. The plan is now final, so the user writes its **policy check** on the check sheet [B6-M6]. **Mint** is disabled until every creator-made seed has its plate's result code; the disabled reason names the letters still missing [B3-C2, B6-I3]. The online mint uses the Fingerprints TLV (*default*). The library then mints the card and the set's mk1 strings and shows the set id. mr's guard sweep checks each row's epochs up to two horizons; when the cap stops a row, the step shows mr's line naming the epoch it checked to, and the kit notes carry it ("checked to epoch c"); Advanced offers `--check-all-epochs` for the full sweep (mr1 PR 32) [R18-M3]. A `create` refusal for a lock-up row or its window shows mr's text, with the opening dates and safe gap mr prints per row, and offers that consent in Advanced (UI brainstorm ruling 2026-10-05 03:25Z) [R18-M3, R20-M5]. The hand-out consents chosen at steps 1 and 4 (`--reorder-slot`, `--lockup-slot`, `--lockup-no-window`) are stored in the setup, since the card does not record them [P-E4, R18-M3]. `--open-slot` is never stored: on an unmarked row that the open test finds open, the app passes it only after §10.2's confirmation at that hand-out, and never on a §7a destination run (mr1 §7a step (2)) [R18-M2]. |
 | 5 | Plate plan | The kits from `build_kits` (one kit rule, mr1 §1a; heir card modes, mr1 §5c). The extra mk1 plates (mandatory when the creator lists every seed; none for seats the card keys) appear attached to the ms1 plate the library names, or, on a one-seed card, as a place of their own with mr's label; never as a separate kit [A2-M3]. Each ms1 plate carries its letter label (Q33) and shows "engraved in the seed sitting" or "engraved by <holder>". "Kept at" is optional free text with the hint "use a code only you understand, not a list of ordinary words". A running total. |
-| 6 | Engrave | A queue of the public plates: each kit's copy of the card and the mk1 plates, carried with the payload manifest on a plan stick to the offline Sitting computer, which packs exactly the manifest into systemwide-container payloads (cleartext, checked by digest), writes each to the SeedHammer over USB and, after the last plate, writes a wipe payload over its region (§4.4); the online computer never connects to the SeedHammer. The guide gives each cycle's cable and power moves, and the user compares the SeedHammer's digest with all 8 groups on the check sheet. Each plate is marked "engraving completed"; the typed check happens once, in the closing sitting [B4-I4, A6-M6]. Failure table, each row with a next action: engraver disconnect, jam or power loss; SeedHammer not seen in BOOTSEL; `picotool load --verify` mismatch; digest mismatch at load (do not engrave; first compare the check sheet with the online app's screen for that payload; then run an image check and write the payload again; if it mismatches again, the Sitting image or its release is suspect: get the Sitting stick again by another route, §4.6.2, and repeat) [B11-M9]; payload refused (mr1 records before the fork admits them); region overwrite failed (keep the SeedHammer in your custody and try again; if it keeps failing, keep it with the set's public plates, never where an ms1 plate is kept, since its flash reveals the set) [B14-M4] [B8-M4, B11-M3]. Step 6 ends with one of two ticks: "wipe payload written; SeedHammer unplugged and in your custody", or "overwrite failed; the SeedHammer is kept in custody, away from the ms1 plates" (the kit notes then name it, under §4.4's custody rule) [B11-M3, B12-M2, B12-N3]. Kit sheets: the library's closing checklist and kit notes, with the card digest, printable per kit (§10.4). |
+| 6 | Engrave | A queue of the public plates: each kit's copy of the card and the mk1 plates, carried with the payload manifest on a plan stick to the offline Sitting computer, which packs exactly the manifest into systemwide-container payloads (cleartext, checked by digest), writes each to the SeedHammer over USB and, after the last plate, writes a wipe payload over its region (§4.4); the online computer never connects to the SeedHammer. The guide gives each cycle's cable and power moves, and the user compares the SeedHammer's digest with all 8 groups on the check sheet. Each plate is marked "engraving completed"; the typed check happens once, in the closing sitting [B4-I4, A6-M6]. Failure table, each row with a next action: engraver disconnect, jam or power loss (the plate is spoiled, as the resume rule treats an interrupted engraving: destroy it and engrave it again; if custody was broken, run an image check, rows C6 and C7, before the cycle is run again) [R37-M12]; SeedHammer not seen in BOOTSEL (no payload is written: "Check the button route and cable; if it keeps failing, use another provisioned SeedHammer", as at the image check, §4.4 rows C10 and C11) [R24-N6]; `picotool load --verify` mismatch (write again once; if it repeats, run an image check, rows C6 and C7, before any further write) (*default*) [R37-M12]; digest mismatch at load (do not engrave; first compare the check sheet with the online app's screen for that payload; then run an image check and write the payload again; if it mismatches again, the Sitting image or its release is suspect: get the Sitting stick again by another route, §4.6.2, and repeat) [B11-M9]; payload refused (mr1 records before the fork admits them); region overwrite failed (keep the SeedHammer in your custody and try again; if it keeps failing, keep it at least as carefully as an ms1 plate, never where one is kept, as §4.4's custody rule requires of an engraver that has taken seeds; its flash also reveals the set) [B14-M4, R38-M11] [B8-M4, B11-M3]. Step 6 ends with one of two ticks: "wipe payload written; SeedHammer unplugged and in your custody", or "overwrite failed; the SeedHammer is kept at least as carefully as an ms1 plate, never where one is kept" (the kit notes then name it, under §4.4's custody rule) [B11-M3, B12-M2, B12-N3]. Kit sheets: the library's closing checklist and kit notes, with the card digest, printable per kit (§10.4). |
 | 7 | Closing sitting | The closing sitting runs on the offline computer as §4.6.5 says, and the user completes the check sheet. It can run in several sessions (one per kit if wanted). Back online, the user types each run's result code; a failure maps to "re-engrave plate X (destroy the old one)", "type the hot child again" or "back to step 4: the card is wrong" [B2-I6]. A sealed kit is sealed only after its runs and the plate spot-check below pass, the holder-made seat-key lines included [A2-M12, B6-I8, B13-M1]. With Seed Vault allowed (Advanced), a "deleted from Seed Vault" tick per seed [B6-I2]. **Checks outside the Sitting image** [B12-I1]: after the closing sitting, the online app asks for a few characters from each public plate, at positions it picks at random and names as they appear on the steel (for example "group 7, characters 1 to 4", in the plate's printed grouping; two groups of 4 from the data part; *default* in Guided) [B13-N2]. It minted those strings, so this reveals nothing new, and it is the one check of a public plate that a bad Sitting image cannot answer. **On a mismatch** [B13-I2]: re-read that group from the steel; if it still differs, the app asks for further groups of that plate. If a mismatch survives the re-read, the user types the whole plate (it is public, and the app minted it), and the app counts the differing characters [B14-M2]. Exactly one differing character, confirmed by re-reading that character on the steel, is treated once as a misengraving: re-engrave plate X (destroy the old one) and run that plate's closing run and its spot-check again, since the closing sitting passed it [R15-M2, R16-M2]. More than one, or a second misengraving on the same engraver, means [R15-N1] the engraver or the Sitting image is bad, and that firmware saw every seed: the engraver is condemned (§4.4), the Sitting image is obtained again by another route (§4.6.2), and every seed of the set is remade, which is not yet funded, including holders' seeds engraved or checked under the same Sitting release [B14-N4]. In Advanced, an ms1 plate's SeedQR may be scanned on a Coldcard Q as a temporary seed and its fingerprint compared with the step-3 export (*inferred*, the plan confirms), under §4.6.2's secret rules. |
-| 8 | Register signers | A grid of signer × member. Guided registers the member step 9 will hand out (the step 4 draft registration, adopted here); Advanced may add members and slots [A-M5, B2-I3]. Names from `registration_name`. For each registration, adopted ones included, the user has the device show that registered wallet's address at the planned index (§4.3 "Address view") and ticks it against the check sheet's line, never against the online app's screen [B4-C1, B5-C1]; then file deletion (§4.3). A refusal shows the device's text, offers another signer model, and states that no address is offered until a quorum is registered. Step 8 makes the setup **live** (§8.2). |
-| 9 | First address | The member and index fixed at step 4. Step 9 runs `current` at the setup's lead again; if the tip has since moved it to another member, step 9 refuses the fixed one, says why, and routes to registering the new member and an address-check sitting [A6-M13, B6-M7]. Step 9 passes the setup's recorded hand-out consents, as Receive does (§7) [P-E4]. The address is shown on a signer and ticked against the check sheet; the on-screen text and Copy unlock only then [B5-C1, B2-M6]. Both limits in words, every duration from the library: "No non-quorum path can spend before block H (about Mon YYYY); heir 1 can spend this deposit <library duration> after it confirms: write that date on your deadline sheet" [B2-C1]. A copied address is excluded from clipboard history and cleared after 60 seconds. The calendar export (§11). On the setup that carries the hot child [A6-N6]: the kit notes' device line names this computer as the hot child's device (mr1 §7a) [A4-M10], and a spending-wallet tab shows its first BIP 86 address, ticked against the check sheet's spending line (mr's hot device check), which opens the spending wallet's Receive, and the hot-balance ceiling (§7). |
+| 8 | Register signers | A grid of signer × member. Guided registers the member step 9 will hand out (the step 4 draft registration, adopted here); Advanced may add members and slots [A-M5, B2-I3]. Names from `registration_name`. For each registration, adopted ones included, the user has the device show that registered wallet's address at the planned index (§4.3 "Address view") and ticks it against the check sheet's line, never against the online app's screen [B4-C1, B5-C1]; then file deletion (§4.3). A refusal shows the device's text, offers another of the v1 Coldcard models H0 confirmed (§4.3), never the model that refused [R23-N5, R24-N5, R25-N4], and states that no address is offered until a quorum is registered. Step 8 makes the setup **live** (§8.2). |
+| 9 | First address | The member and index fixed at step 4. Step 9 runs `current` at the setup's lead again; if the tip has since moved it to another member, step 9 refuses the fixed one, says why, and routes to registering the new member and an address-check sitting [A6-M13, B6-M7]. Step 9 passes the setup's recorded hand-out consents and handles a refusal as Receive does (§7) [P-E4, R18-M1]. The address is shown on a signer and ticked against the check sheet; the on-screen text and Copy unlock only then [B5-C1, B2-M6]. Both limits in words, every duration from the library: "No non-quorum path can spend before block H (about Mon YYYY); heir 1 can spend this deposit <library duration> after it confirms: write that date on your deadline sheet" [B2-C1]. A copied address is excluded from clipboard history and cleared after 60 seconds. The calendar export (§11). On the setup that carries the hot child [A6-N6]: the kit notes' device line names this computer as the hot child's device (mr1 §7a) [A4-M10], and a spending-wallet tab shows its first BIP 86 address, ticked against the check sheet's spending line (mr's hot device check), which opens the spending wallet's Receive, and the hot-balance ceiling (§7). |
 
 ### 8.1 Gating [B-C4, B3-C2]
 
-- Step 1 names the engraver provisioning (§4.4) on its shopping list; nothing about
-  it is needed at step 1 [B8-M10, A8-M6, B9-M11].
-- Step 3 opens only when every holder-made seed's letter is in, or its holder is
-  marked to make a new seed after the creator, or to engrave at the creator's sitting
-  [B6-I9, B10-M5], and the engraver's CHIPID is in. Each Start or Resume of the seed
-  sitting shows a new session number [B12-N4]. The SeedHammer itself takes no seed word until that
-  session's image-check code is typed on it (§4.4) [B10-I4, A10-M6, B10-M4].
+- Wizard step 1 names the engraver provisioning (§4.4) on its shopping list; nothing
+  about it is needed at wizard step 1 (provisioning step 1, the precheck, is another
+  step) [B8-M10, A8-M6, B9-M11, R39-N8].
+- Step 3 opens only when every holder-made seed's letter is in, or its holder is marked
+  to make a new seed after the creator, or to engrave at the creator's sitting [B6-I9,
+  B10-M5], and the engraver's CHIPID and revision id are in, from the precheck entry
+  that also returns the provisioning number (§4.4) [R23-M2, R38-I2]; a session opened
+  at provisioning's closing check gets two codes there, the session's own code (typed
+  on the fork, and online with the closing code) and the closing code (§4.4 step 6)
+  [R40-N2] (UI brainstorm ruling 2026-10-05
+  08:30Z, item 1) [R39-I3]. Each Start or
+  Resume of the seed sitting shows a new session number [B12-N4], issued only for a
+  CHIPID in progress or provisioned: Start or Resume is refused for any other state
+  (unprovisioned, no entry, condemned or Retired), pointing to "ms1 plates wait for a
+  newly provisioned SeedHammer" [PLAN-R27-M6]. The SeedHammer itself
+  takes no seed word until that session's image-check code is typed on it (§4.4)
+  [B10-I4, A10-M6, B10-M4].
 - Step 4 mints only when every creator-made seed has its plate's result code and a key
   exported for every seat it fills, none of them voided by a resume [B6-I3], and the
-  image-check code of every step-3 session is in (a session that never reached the
-  SeedHammer is marked "not run") [B10-I4].
+  image-check code of every step-3 session, with the revision id, `KEY_INVALID` value
+  and dump hash the check showed or took, is in [R37-M4], with the matching closing
+  code for a session opened at the closing check (UI brainstorm ruling 2026-10-05
+  08:30Z, item 1) (a session that never reached
+  the SeedHammer is marked "not run") [B10-I4, owner I1].
 - Step 5 opens only after step 4 has minted the card.
 - Step 7 opens when step 6 has engraved every public plate and one of its two ending
   ticks is in [B11-M3, B12-M2].
@@ -1419,10 +2276,11 @@ library (§4.1); the UI never composes them.
   included, each with its result code, the plate spot-check passes [B12-I1], and every closing-checklist item before
   registration is ticked (items needing seeds by the closing sitting only), and, where
   Advanced allowed Seed Vault, every "deleted from Seed Vault" tick [B6-I4, B8-M10].
-- Holder-made seeds (other than those engraved at the creator's sitting, which count
-  as creator-made [B12-M5]) do not block step 8; their holder closing sitting gates step 9,
+- Holder-made seeds (other than those engraved at the creator's sitting, which count as
+  creator-made [B12-M5]) do not block step 8; their holder closing sitting gates step 9,
   following mr's checklist ("before the first deposit"), together with the holder's
-  image-check code when they engraved on their own SeedHammer (§4.4). D-2 shows an
+  image-check code, with the revision id, `KEY_INVALID` value and dump hash beside it,
+  when they engraved on their own SeedHammer (§4.4) [R35-I5, R37-M4]. D-2 shows an
   outstanding one [B4-M10, B10-M5].
 - Step 9 offers an address only for a member registered on a quorum of signers, each
   ticked against the check sheet, and only when `current` still picks it.
@@ -1460,10 +2318,11 @@ library (§4.1); the UI never composes them.
   ("keep plate <L>: it serves <setup code>"); seeds on signers (wipe unless another
   setup uses them); kits, cards and mk1 plates handed to holders, and holders'
   registrations; the plan sticks; the sitting drive's files for this draft (wiped in a
-  sitting on the offline computer; the engraver's CHIPID stays in Refugium) [B10-M6]; device registrations; printed kit sheets; calendar
-  events; the Core watch wallet; the SeedHammer's payload region (§4.4); the check
-  sheet; any seed left in Coldcard Seed Vault. The shared hot seed is kept, and its wallet not swept,
-  while any other setup uses it [B4-I12].
+  sitting on the offline computer; the engraver's CHIPID and revision id stay in
+  Refugium) [B10-M6, R23-M2]; device registrations; printed kit sheets; calendar events;
+  the Core watch wallet; the SeedHammer's payload region (§4.4); the check sheet; any
+  seed left in Coldcard Seed Vault. The shared hot seed is kept, and its wallet not
+  swept, while any other setup uses it [B4-I12].
 
 ## 9. Heir privacy (ruling 2026-10-04) [A2-I1]
 
@@ -1501,9 +2360,25 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
   the app asks the OS to exclude it, sharing type none, which some capture tools
   ignore). Linux cannot. The screen says what holds on this system [P-E8].
 - Secret text fields are a custom widget that keeps its text in a zeroizing,
-  memory-locked buffer, since stock text inputs do not wipe [P-E8].
-- Secret widgets are left out of the accessibility tree unless the user turns that on
-  for the screen, with a warning that other programs can read it.
+  memory-locked buffer, since stock text inputs do not wipe [P-E8]. The widget itself
+  implements the rules below: the opt-in accessibility exposure, masking, and no
+  spellcheck, autocomplete or IME learning [R17-M7]. The profile passphrase and the RPC
+  password (§4.2, §10.3) use the same widget, though they are not secrets in the sense
+  above (framework addendum P-12, O-11) [C2-I7].
+- Residual: the framework's key events and the words a screen displays pass through
+  strings the app cannot wipe. Single keystrokes and single displayed words may survive
+  in freed memory until it is reused. No full secret is ever assembled outside the
+  locked buffer. Core dumps stay off while a secret is held (framework addendum P-13,
+  accepted by Brian's decision, 2026-10-05 10:35Z; O-11 closed).
+- By default a secret field is exposed without its value (its role and a label such as
+  "Passphrase, hidden"), so a screen-reader user can find it. Its value, and its length,
+  are exposed only after the user turns that on for the screen, with a warning that
+  other programs can read it (framework addendum P-14, O-11, as amended by UI brainstorm
+  ruling 2026-10-05 09:20Z, item 4: no length in the default label) [F2-I3, R41-N8]. A
+  secret display (words or an ms1 string shown, not typed: the hot child's words, a seed
+  loaded from its plate, §4.6.6) follows the same rule: its role and a label such as "Word 3,
+  hidden" by default, and the word count and the words only after the opt-in (UI
+  brainstorm ruling 2026-10-05 09:30Z, item 2) [R41-M1, RC28-M5].
 - Secret fields disable spellcheck, autocomplete and IME learning; passphrase fields
   are masked.
 - Camera frames (when camera read-back arrives) are never written to disk and are
@@ -1515,22 +2390,30 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
 - **Residual trust** [B8-C1, B9-I1, B9-I2, A10-I2, A10-M9]: every sitting trusts the
   Refugium Sitting image, which is why §4.6.2 says how to obtain and check it, why it
   runs on a separate computer (D17), why plans cross on new or controller-protected
-  sticks, and why mostly recomputed codes and fixed picks come back. Three typed
-  returns are not recomputed on entry and remain a channel out of a bad image: a
-  holder's key record from a sitting (about 256 bits), a passphrase seed's plate code,
-  and the engraver's CHIPID, checked at plan entry against the SeedHammer's own
-  display and at mint by the image-check code (§4.6.2) [B11-M1, B12-M1]. **A bad image can also re-key the engraver** (§4.4): that firmware then
-  sees every seed typed into it, can keep them in its flash and can show a matching
-  digest while engraving a swapped string. So an engraver that has taken seeds is kept
-  at least as carefully as an ms1 plate until a later, independently obtained release
-  checks or erases it. The closing sitting runs in the same image and does not catch a
-  bad one; step 7's plate spot-check, typed into the online app, is what catches a
-  swapped public plate [B11-I1, B12-I1]. It reads a few random characters per plate,
-  so it catches a substituted string but only rarely a few altered characters, and it
-  does not read a plate's QR; a mismatch that survives a full typed plate condemns the
-  engraver (step 7) [B14-N2]. An ms1 plate is checked outside the image
-  only by the Advanced SeedQR check, which reads its QR, not its string; in Guided, an
-  ms1 plate rests on the image and the engraver [B13-M3].
+  sticks, and why mostly recomputed codes and fixed picks come back. Four typed returns
+  are not recomputed on entry and remain a channel out of a bad image: a holder's key
+  record from a sitting (about 256 bits), a passphrase seed's plate code, the
+  engraver's CHIPID and revision id, the CHIPID checked at plan entry against the
+  SeedHammer's own display and at mint by the image-check code (§4.6.2) [B11-M1, B12-M1,
+  R23-M2], and the revision id typed after each image check compared with the registered
+  one (§4.4, row C3) [owner I1], and the engraver's `KEY_INVALID` value and dump hash
+  (about 65 bits: the 64-bit dump hash and one bit of `KEY_INVALID`, entered at
+  provisioning's closing check, a holder's closing report included, and afterwards
+  only compared with the registered ones) [R37-M4, R38-N1]. **A bad image can also
+  re-key the engraver** (§4.4): that firmware then sees every seed typed into it, can
+  keep them in its flash or its OTP and can show a matching digest while engraving a
+  swapped string. So an engraver that has taken seeds is kept at least as carefully as
+  an ms1 plate; a provisioned one is kept so until an image check from a later,
+  independently obtained release passes on it, while a condemned or Retired one has no
+  such exit and is kept so until its whole control board is destroyed (§4.4) (UI
+  brainstorm rulings 2026-10-05 07:10Z and 08:35Z) [R36-I2]. The closing sitting
+  runs in the same image and does not catch a bad one; step 7's plate spot-check, typed
+  into the online app, is what catches a swapped public plate [B11-I1, B12-I1]. It reads
+  a few random characters per plate, so it catches a substituted string but only rarely
+  a few altered characters, and it does not read a plate's QR; a mismatch that survives
+  a full typed plate condemns the engraver (step 7) [B14-N2]. An ms1 plate is checked
+  outside the image only by the Advanced SeedQR check, which reads its QR, not its
+  string; in Guided, an ms1 plate rests on the image and the engraver [B13-M3].
 
   A rogue key found by a later release on an engraver that never left custody
   implicates the earlier release (§4.4) [B12-I2]. The engraver is never kept where
@@ -1571,6 +2454,45 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
   (§4.6.3 items 6 and 8; Seed Vault off by default) [B4-N3, A6-I1]. The hot seed is the one secret in the profile file. Because
   that file sits on an online computer, the hot wallet holds small amounts only (§7's
   ceiling).
+- **Crashes and logging** (framework addendum P-16, the owner's copy, with the owner's
+  edits of UI brainstorm rulings 2026-10-05 09:20Z, item 5, and 09:30Z, item 1) [C2-I10, R3-I3, R4-M6, R5-M1,
+  R6-M3, R7-N3, R41-M5, R41-N1]. No log file is written. Diagnostics go to the terminal
+  only, on request, with wallet data redacted. A crash shows: "Refugium stopped
+  unexpectedly." with the version and the source location, and nothing else but the
+  documented hints: it never says what did or did not happen. If Refugium fails to start, it says: "Refugium could
+  not start on this computer." with the same details, and on Linux points to running
+  `mr-gui --diagnostic` from a terminal (and to the missing-library guidance when that
+  was the cause). On Linux and Windows, a crash within a few seconds of the first
+  frame, when hardware graphics were in use, adds: "Try starting it with
+  --software-render." It is never added to a start failure, since simple graphics were
+  already tried. On the next start, when the profile or the sitting drive shows work in
+  progress, Refugium says what to check: after a send, look up the transaction on the
+  node before sending again; in a sitting, follow the resume rules (§4.6.3, §4.6.5) and
+  the wipe rule (§4.4), and treat a plate not shown as "engraving completed" as §8 step
+  6, §8.2 and §4.6.3 "Resume" direct. The SeedHammer engraves on its own USB-PD supply,
+  disconnected from both computers (§4.4 "Each cycle"), so a crash can interrupt a
+  payload write, never an engraving (a claim about the device, to be verified in the
+  plan's R2 rehearsal; if R2 finds otherwise, "or an engraving" goes back into the
+  closing sentence below; UI brainstorm ruling 2026-10-05 09:30Z, item 1) [RC28-M3].
+  The next-start
+  guidance after a send depends on the plan's pending-broadcast record (framework
+  addendum P-21, plan lane A and U2): without it, the app cannot know a send was in
+  flight [R4-M6]. No crash text claims "nothing was sent" or "plates are unaffected":
+  both are false after a broadcast, or during a payload write [R41-M5].
+- **Residual writes** (framework addendum P-16, the owner's copy, with the owner's edit
+  of UI brainstorm ruling 2026-10-05 09:20Z, item 5) [R4-M4, R4-M5, R41-M6].
+  Outside the profile file, the only things written on an online computer are the
+  host's shared, non-secret caches, as measured on each platform in the addendum's
+  G-17: today expected to be the fontconfig user cache on Linux, the GPU driver's shader
+  cache on Windows and macOS, and, unless the app turns it off, macOS's saved window
+  state. A sitting writes no file outside the sitting drive, tmpfs included; the writes
+  its steps name (provisioning's writes, payloads and wipe payloads to the SeedHammer, a
+  plan stick's wipe) are not residual writes. On the Linux missing-library path only
+  [R5-N3], the launcher may run a desktop helper (`zenity`, `kdialog`, `xmessage`,
+  `notify-send`), and such a helper may write its own toolkit state (for example KDE's
+  KConfig). The addendum's G-4 no-write test covers the helpers, and whatever it finds is
+  added to this list (owner edit of the verbatim copy, UI brainstorm ruling 2026-10-05
+  09:20Z) [R41-N6].
 
 ### 10.4 Printed and exported pages [B2-M10, B2-I10]
 
@@ -1583,7 +2505,10 @@ copies.
 
 - **Recovery manual** (sidebar), per setup: what each kit holds and can or cannot
   restore (mr1 §1a); which secrets are on no plate; every deadline; the mr1 §7a spend,
-  sweep and move commands filled in for this setup, with mr epoch numbers.
+  sweep and move commands filled in for this setup, with mr epoch numbers, the
+  destination `address` carrying the setup's recorded consents and never
+  `--open-slot`, `--accept-clamped`, `--accept-deadline` or `--beyond-horizon` (mr1
+  §7a step (2)) [R18-M4].
 - **Reminders.** The app cannot remind anyone while closed, so it exports reminders:
   - At step 9, a calendar file (`.ics`) with an event at each epoch deadline minus the
     lead and another at the deadline itself, plus, for setups with a relative-lock
@@ -1622,27 +2547,44 @@ copies.
   signers". The card records no hand-out consent, so it then asks for the creator kit
   notes' per-row consent lines ("slot s: a hand-out needs …"; public, typed or picked)
   and stores them as the setup's recorded consents (`--reorder-slot`, `--lockup-slot`,
-  `--lockup-no-window` only: a line naming `--open-slot` stores nothing, since the
-  open-member confirmation is asked at every hand-out, §10.2) [PLAN-R4-A-I1]; until
-  they are entered, Receive on that setup asks for them (§7) [R18-I2]. This is how a user returns after losing the computer or the app passphrase.
-  It first asks why: if the old computer was lost, stolen or may be compromised, it
-  opens "This computer was lost or compromised" (§7) and does **not** restore the
-  spending wallet, whose child the thief may hold; otherwise it ends with "Restore your
-  spending wallet" (§4.6.6) [B4-M9, B5-I10].
+  `--lockup-no-window` only: a line naming `--open-slot` stores nothing for
+  `--open-slot`, and its other consents are kept, since the open-member confirmation
+  is asked at every hand-out, §10.2) [PLAN-R4-A-I1, plan R5 m1]. The setup's
+  "consents entered" mark is set when the user confirms the lines, lines that need no
+  consent included, or answers "lines lost" or "none", which store no consent; until
+  then, Receive on that setup asks for them before its first hand-out. A consent mr
+  later needs is handled at its refusal as §7 says: "consent now" (Advanced) or the
+  move for `--reorder-slot` and `--lockup-slot`; for `--lockup-no-window` the
+  short-window handling or the move; for `--open-slot` §10.2's confirmation at each
+  hand-out; and in every case the lines may be entered again (UI brainstorm ruling
+  2026-10-05 03:25Z) [R18-I2, R19-M2, R20-M1]. This is how a user returns after losing
+  the computer or the app passphrase. It first asks why: if the old computer was lost,
+  stolen or may be compromised, it opens "This computer was lost or compromised" (§7)
+  and does **not** restore the spending wallet, whose child the thief may hold;
+  otherwise it ends with "Restore your spending wallet" (§4.6.6) [B4-M9, B5-I10].
 - Moving a set to new keys (successor sets) follows mr1's rotation draft and is later.
 
 ## 13. Later (not in this spec)
 
 Recovery journey for heirs (spending from plates, using a sitting to read ms1 plates);
-QR transfer from the sitting back to the online app; non-English seeds in Create; a guided move-coins flow; the travel
-presign flow; upgrading an existing md1 wallet; camera read-back of plates; light theme;
-mobile app.
+QR transfer from the sitting back to the online app; non-English seeds in Create; a
+guided move-coins flow; the travel presign flow; upgrading an existing md1 wallet;
+camera read-back of plates; light theme; Jade and its PIN-server question (Brian,
+decision card 2026-10-05 03:41Z); fork key rotation, one design item for Brian: a
+retired-key outcome with its precedence and flash rules, and moving existing engravers
+to a new key in slot 2 (UI brainstorm rulings 2026-10-05 04:15Z and 04:40Z); fork
+anti-rollback (an OTP rollback version in fork images, which makes the boot ROM's OTP
+writes a legitimate change between reads), beside key rotation (UI brainstorm ruling
+2026-10-05 07:40Z, item 1); mobile app.
 
 ## 14. Open questions and prerequisites
 
-1. GUI framework (framework thread; Slint spike recommended).
+1. (closed by Brian, 2026-10-05 03:41) GUI framework: Slint
+   (`SPEC_framework_slint.md`). Still open under the plan's gate G: macOS builds
+   (addendum G-14, O-1) and the Slint licence (addendum O-5) (framework addendum P-2)
+   [C2-I1].
 2. (closed) Hot seed: one BIP-85 child, shared by every setup (Brian, 22:34 and 22:57).
-3. Jade PIN server (§4.3), with both QR modes' costs stated.
+3. (settled: Jade deferred past v1) (Brian, decision card 2026-10-05 03:41Z).
 4. (closed by Brian, 23:21 and 23:47) SeedHammer channel: USB, mnemonic-engrave's
    systemwide container, packed and written by the offline Sitting computer (§4.4).
    Cross-repo ask for mnemonic-engrave (to mirror in its FOLLOWUPS, as for mt1): a new
@@ -1650,23 +2592,25 @@ mobile app.
    fork's mr1 port [A8-M1], including the mr1 record's packed string form, which the
    online app's payload manifest and digest depend on (§4.4) [A10-I1, A10-N2].
 5. **Prerequisites before Create can finish** [B3-I15, B4-I11, A4-M4] (and before the
-   Advanced `KEY_INVALID` hardening is offered: mnemonic-engrave's boot-key tooling,
-   the Pico 2 rehearsal script including its `--sh2-verify-valid` mode, must accept `KEY_INVALID` 0xC
-   as the expected state [A13-N1]): M0 (§4.1); the
+   Advanced `KEY_INVALID` hardening is offered: mnemonic-engrave's boot-key tooling, the
+   Pico 2 rehearsal script including its `--sh2-verify-valid` mode, must accept
+   `KEY_INVALID` 0xC as the expected state [A13-N1]): M0 (§4.1); the
    SeedHammer fork's `mr1` port and its seed-sitting features (item 8); the Refugium
    Sitting image (§4.6.2), which the closing sitting needs in any case; item 7 for any
    setup with a spending wallet; item 11, or mr's interim device-record fallback, for
-   any passphrase seed; item 3 before any seed is made or kept on a Jade [B6-M9];
-   `--seat-lines` and the "seat key:" prefix are built (*fixed in draft 18*, [P-E2])
-   [A6-M2]; the engraver provisioning sitting, whose `DISABLE_OTP_BOOT` step (and
-   the Advanced `KEY_INVALID`) is rehearsed on a Pico 2 and then run on one SeedHammer,
-   with the whole-flash erase and the button test confirmed [A9-M5, A9-M7, A10-M2,
-   A10-M7, A10-M1], and the button-entered image check (§4.4) [B7-C1, B8-I2, A8-I2]; a PICOBOOT payload writer on the Sitting image (bundled `picotool`
-   or a Rust implementation) [A7-M3]; a signed release process for the Sitting image, each release carrying the signed list of earlier fork release hashes it accepts (§4.4) [R15-N2]
-   (§4.6.2) [B8-C1]; mnemonic-engrave's systemwide container with mr1 records
-   (item 4). The Refugium purpose number is settled: 270028 on the card, mainnet gate
-   retired (mr1 PR 35, master 1f53d2e) [P-E1]; mr1 PRs 32 to 35 must be in the build
-   (the plan's M-1). mr1's heir card modes are merged (master
+   any passphrase seed;
+   `--seat-lines` and the "seat key:" prefix (built [P-E2]) [A6-M2, R17-N1]; the
+   engraver provisioning sitting, whose `DISABLE_OTP_BOOT` step (and the Advanced
+   `KEY_INVALID`) is rehearsed on a Pico 2 and then run on one SeedHammer, with the
+   whole-flash erase and the button test confirmed [A9-M5, A9-M7, A10-M2, A10-M7,
+   A10-M1], and the button-entered image check (§4.4) [B7-C1, B8-I2, A8-I2]; a
+   PICOBOOT payload writer on the Sitting image (bundled `picotool` or a Rust
+   implementation) [A7-M3]; a signed release process for the Sitting image, each release
+   carrying in its signed trailer (§4.6.2) the list of earlier fork release hashes it
+   accepts (§4.4) [R15-N2, R17-N3] [B8-C1]; mnemonic-engrave's systemwide container with
+   mr1 records (item 4). The Refugium purpose number is settled: 270028 on the card,
+   mainnet gate retired (mr1 PR 35, master 1f53d2e) [P-E1]; mr1 PRs 32 to 35 must be in
+   the build (the plan's M-1). mr1's heir card modes are merged (master
    384a9a1, §5c *Heir card modes*), so `build_kits` can make sealed kits.
 6. Whether a keyed card (Pubkeys TLV) could replace most mk1 plates in kits, to cut
    the plate count (about 63 for the 3-of-5 preset). A format question for the spec
@@ -1697,9 +2641,13 @@ mobile app.
    encoded from the same held words that passed the read-back, with test vectors
    [A9-M1]; the session's image-check code demanded at plan entry and recomputed from
    the plan and its own CHIPID, read from OTP and converted to picotool's spelling with
-   a shared test vector, and shown at plan entry (§4.4) [B10-I4, A11-M5, B11-M1]; NFC off while a secret is held; the NFC `lock-boot` OTP writer and the QA command removed from the Refugium build [P-E7]; mr1 records in the systemwide container (§4.4). The
-   honest fork firmware never writes flash, so nothing is erased by it: the user powers it off
-   [A7-M2, B7-I3]. Later, feature by feature and only against `mr-codec`'s
+   a shared test vector, and shown at plan entry (§4.4) [B10-I4, A11-M5, B11-M1]; NFC
+   off while a secret is held; the NFC `lock-boot` OTP writer and the QA command
+   removed from the Refugium build [P-E7]; every fork image sealed with no OTP rollback
+   version and no TBYB flag (§4.4) (UI brainstorm ruling 2026-10-05 07:40Z, item 1)
+   [R37-I4]; mr1 records in the systemwide container
+   (§4.4). The honest fork firmware never writes flash, so nothing is erased by it:
+   the user powers it off [A7-M2, B7-I3]. Later, feature by feature and only against `mr-codec`'s
    test vectors: loading a seed from its plate, `seat_records`' checks and the closing
    runs [A5-I2]. The SeedHammer has no camera [A5-I1].
 9. (closed by D14, corrected in draft 8) Heir seeds between sittings: made as a
@@ -1711,8 +2659,9 @@ mobile app.
 11. (mr1 spec thread) `verify` with passphrases: the closing sitting needs the
     library's verify to take a passphrase, which the build's `mr verify` does not yet;
     mr's device-record fallback works meanwhile.
-12. Other signer vendors' entropy advisories (Jade, and any later device) are not yet
-    checked; the Coldcard floor (§4.6.3) is set from Coldcard's own changelog [A4-C1].
+12. Other signer vendors' entropy advisories (Jade and any later device, after v1) are
+    not yet checked; the Coldcard floor (§4.6.3) is set from Coldcard's own changelog
+    [A4-C1].
 13. (mr1 and ms1 spec threads, told 2026-10-04) Coldcard's "Import Codex32" reads an
     ms1 string as a raw master secret; recovery texts should say "type the words"
     [A4-I3]. Also the kit-note line on decoding an ms1 plate by hand (payload = 00 then
@@ -1720,3 +2669,766 @@ mobile app.
     for other seeds) and on reading its Standard SeedQR (four digits per word, each the
     word's BIP-39 index), §4.6.3; the mr1 thread owns that wording, and mr1 has no QR
     text yet [A7-I4, A10-N3, B10-M10].
+
+## 15. Fold table (draft 22)
+
+Draft 22 folds the Minor and Nit findings of fold checks R17 (on draft 18), R18 (on
+draft 19) and R19 (on draft 20). A finding that a later draft had already settled is
+marked so. R19's ids are cited with an `R19-` prefix. It also carries the UI brainstorm
+ruling of 2026-10-05 03:10Z on R18-M8(b), the plan cross-file edits and the re-checks
+R20 to R33, the owner read of 45c3fe4, the reviews R35, R36, R37, R38, R39, R40 and R41 and
+plan reviews R22's, R23's, R24's, R25's, PLAN-R26's and PLAN-R27's spec-side items with
+the UI brainstorm rulings of 03:25Z, 03:40Z, 03:55Z, 04:00Z, 04:15Z (and its addendum),
+04:30Z, 04:40Z, 04:55Z, 06:30Z, 06:45Z, 06:55Z, 07:00Z, 07:10Z, 07:15Z, 07:20Z, 07:25Z,
+07:40Z, 07:45Z, 07:50Z, 08:05Z, 08:10Z, 08:15Z, 08:30Z, 08:35Z, 08:55Z and 09:20Z, Brian's
+decisions, and the framework addendum's proposals to this spec under the UI brainstorm
+thread's rulings relayed (UI brainstorm ruling 2026-10-05 06:36Z) [R40-N6] (sub-tables below; the
+04:40Z and 04:55Z texts are verbatim in
+`design/agent-reports/RULINGS-0440Z-0455Z-verbatim.md`). Some folds add rules the plan
+already holds: the later-release check refuses an older release, and the image reads
+nothing on its own stick past N (R17-M4) [R20-M6].
+
+| Finding | Fold |
+|---|---|
+| R17-M1 stale Q35 gate | §4.4 "Blocker": sentence deleted |
+| R17-M2 shopping list (T2, Apple Silicon, Secure Boot) | §4.6.2 "What you will need": the offline computer's line; the shim alternative is gone (draft 19) |
+| R17-M3 erratum 6 leftovers | (a) §4.1 app crates: pack, open and digest; (b) §4.4 "Cleartext, checked by digest": refuses a blob that does not hold exactly the manifest's records in order |
+| R17-M4 trailer mechanics | §4.6.2 "Getting it": (a) trailer found by its magic, must start at the signed N; (b) manifest and signature also published as separate files, per-OS commands, plus the verifier; (c) the image reads nothing past N on its stick; (d) a release version in the manifest, and the later-release check refuses an older one (as plan S3); (c) and (d) confirmed by UI brainstorm ruling 2026-10-05 03:25Z |
+| R17-M5 precheck lacks white-label rows | §4.4 provisioning step 1 lists them (with R19-M6) |
+| R17-M6 erratum 11 and 9 points | (a) §4.6.2 network refusal: no tunnel driver, built in or module (R20-M4), only `lo`, the plan tests it; (b) the guide asks for no network cable (out-of-band firmware); (c) USB-net, `thunderbolt_net` and `firewire-net` named, built-in drivers covered, ports left empty; (d) no longer applies: the shim route was dropped in draft 19, so the image carries no Secure Boot signatures (shim, GRUB, kernel) [R20-N2] |
+| R17-M7 secret widget and accessibility | §10.1: the widget implements the opt-in exposure, masking and IME rules |
+| R17-N1 "fixed in draft 18" marker | §14 item 5: "(built [P-E2])" |
+| R17-N2 T2 reason incomplete | §4.6.2: external boot setting and the out-of-tree keyboard and trackpad driver (*inferred*) |
+| R17-N3 trailer in §14; "the release hash" | §14 item 5 names the signed trailer; step 1's card shows the image hash and N (§4.6.2) |
+| R17-N4 unverified facts | No text change. Core: `importdescriptors` handles multipath descriptors from v29.0 (absent in v28.0; bitcoin/bitcoin PR 22838, milestone 29.0, now cited in §4.2 [R20-N3]), so §4.2 stands. P-E2 (`--seat-lines` built) rests on the plan's recon |
+| R17-N5 long lines | Rewrapped in §4.4 and §14 items 5 and 8; step 4's line is a table row and stays one line |
+| R18-M1 Receive framing; step 9 refusal | §7 Receive: every hand-out re-tests at the current tip; reorder kind covers a later deposit or the current tip; step 9 handles a refusal as Receive does |
+| R18-M2 `--open-slot` | Step 4: never stored; passed only after §10.2's confirmation at that hand-out, never on a §7a destination run. §12's read-back already stores none (draft 21) |
+| R18-M3 step 4 overstatements | Step 4: the cap line shown only when the cap stops a row; a `create` lock-up refusal offers its consent in Advanced; consents from steps 1 and 4; "also on any upgrade" dropped |
+| R18-M4 moves carry the consents; "new set" pointer | §11 and §7 "Move coins": destination `address` carries the recorded consents, never the four flags mr1 §7a step (2) excludes; §7 Receive points to §8.2 "Move to a new setup" |
+| R18-M5 no hand-out call in §4.1 | §4.1 table: `hand_out` row |
+| R18-M6 modem driver list | §4.6.2 network refusal: WWAN core and PCIe drivers, `sierra`, `usbserial`, `cdc_acm`, `cdc_wdm` named; "on a modem interface" dropped; none needed by a sitting |
+| R18-M7 01:55 attribution | §4.6.2: Brian's ruling covers only "no driver bound counts as off"; the modem and `wwan` rule is *default* (R17-I4) |
+| R18-M8 white-label placement; unrecorded revisions | (a) §4.4 expected OTP state: white-label rows before the Advanced clause. (b) Escalated to the brainstorm thread (with plan R2-B M-4), then folded per the UI brainstorm ruling 2026-10-05 03:10Z: §4.4 expected OTP state and provisioning step 1: an unrecorded board revision is refused ("cannot check this board revision yet"), not condemned, with no OTP write, key burn or seed; kept unprovisioned in the registry until its values are recorded |
+| R18-N1 header omits the shim drop | Header, draft 19 note |
+| R18-N2 long line | §4.6.2 network refusal rewrapped |
+| R19-M1 replacement kit-note line | §7 Receive: mr's line with `--reorder-slot` added, other consents and the checked-to suffix kept |
+| R19-M2 "not entered" vs "none needed"; one trigger | §7 Receive and §12: a "consents entered" mark; Receive asks before the first hand-out after a restore |
+| R19-M3 other refusal kinds | §7 Receive: any other refusal shows mr's text and only the move (or re-entering the consent lines after a restore) |
+| R19-M4 `--open-slot` read back at §12 | Already fixed in draft 21 (§12, [PLAN-R4-A-I1]); step 4 now says the same (R18-M2) |
+| R19-M5 refused-range failure rows | §4.4 provisioning failures: refused erase, read or verify condemns; install row narrowed to a mismatch; image-check failures: refused range row |
+| R19-M6 precheck lacks `FLASH_DEVINFO`; three copies | §4.4 provisioning step 1 and expected OTP state: all three `BOOT_FLAGS0` copies; image-check read list |
+| R19-M7 Advanced-only ambiguity; retail precondition | §4.4 expected OTP state: `FLASH_DEVINFO` before the Advanced clause; a retail unit reads and erases the range without refusal (*inferred*, the plan confirms) |
+| R19-N1 header order and hashes | Header: drafts 19 to 21 in order, each with its hash |
+| R19-N2 hand-out prints | §7 Receive: every line mr's hand-out prints is shown with the address |
+| R19-N3 long lines | §4.4 expected OTP state and §12 rewrapped; step 4's line is a table row |
+
+Plan cross-file edits, asked by the plan's fold of the same round:
+
+| Plan finding | Fold |
+|---|---|
+| plan R1-B M-11 stale Q35 gate | §4.4 "Blocker": sentence deleted (with R17-M1) |
+| plan R1-B M-11 (b) top sector | §4.4 provisioning step 2 and the image check's expected map cite plan §3a |
+| plan R5 m1 `--open-slot` line | §12: a line naming `--open-slot` stores nothing for that flag and keeps its other consents |
+| plan R5 m2 replacement line | §7 Receive: the replacement line keeps any consent the row already holds (with R19-M1) |
+
+Re-check R20 (`UI-R20-fold-check.md`: 0 C / 0 I / 6 M / 3 N) on draft 22:
+
+| Finding | Fold |
+|---|---|
+| R20-M1 "consents entered" gate with lost kit notes | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 03:25Z: §7 Receive and §12: the mark is set at create for setups made in the app; after a restore Receive asks for the lines once, and "lines lost" or "none" sets the mark with no stored consent; at mr's refusal, "consent now" (Advanced) or the move only for `--reorder-slot` and `--lockup-slot`; never for `--lockup-no-window` (window guard CONFIRMED by the 03:25Z ruling: short-window handling or the move, per R18-I1) or `--open-slot` (§10.2 at each hand-out); re-entering the kit-note lines is always a further way back |
+| R20-M2 source of the board revision; image-check case | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 03:25Z: §4.4 expected OTP state: a revision is (silicon revision from `picotool info -a`, board version from the white label); the whole recorded row set is compared; an unrecorded board version is refused, later decided by a genuine retail read; a provisioned board is checked against the revision recorded for its CHIPID (different: condemned; CHIPID not in the registry: unknown engraver); this sentence is replaced by the 03:40Z ruling (R21-I1 row). The rehearsal-profile clause is not added, since the spec does not discuss that profile |
+| R20-M3 "the registry" undefined | §4.4: the online app's engraver registry (CHIPID and state, plan A9); "no record needs keeping" now reads as no record of a unit's own values, the per-revision values being shared reference data. No outcome changed |
+| R20-M4 tunnel modules | §4.6.2 network refusal: no tunnel driver, built in or as a module, with the fallback interfaces each creates (kernel source: `ipip.c`, `sit.c`, `ip6_tunnel.c`, `ip_gre.c`, `ip6_gre.c`, `ip_vti.c`, `ip6_vti.c`). What is refused is unchanged |
+| R20-M5 step 4 lock-up consent offer | Sent to the UI brainstorm thread; confirmed by UI brainstorm ruling 2026-10-05 03:25Z: step 4 keeps the Advanced offer and restores R18-M3(b)'s opening dates and safe gap |
+| R20-M6 header and §15 intro | Header's Draft 22 note names the 03:10Z ruling, the plan cross-file edits and R20; §15 intro names them and the new rollback and past-N rules |
+| R20-N1 long lines | Rewrapped in §4.4 (image check, digest) and §14 item 5 |
+| R20-N2 "no signatures" | §15 R17-M6 row: no Secure Boot signatures (shim, GRUB, kernel) |
+| R20-N3 Core 29.0 citation | §4.2 cites bitcoin/bitcoin PR 22838, milestone 29.0 |
+
+Re-check R21 (`UI-R21-fold-check.md`: 0 C / 1 I / 4 M / 2 N) on draft 22, with plan
+review R8 (`PLAN-R8.md`):
+
+| Finding | Fold |
+|---|---|
+| R21-I1 provisioned-board revision has no data path; registry contents | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 03:40Z, replacing the 03:25Z sentence on provisioned boards: §4.4 expected OTP state: the image check compares the whole row set for the pair it reads with the recorded retail row sets shipped in the signed Sitting release (no registry lookup offline), and a fork-keyed board with an unrecorded pair is condemned; the pair goes on the check sheet beside the CHIPID and is shown by the image check (a different pair for the same CHIPID: condemned); the registry holds each engraver's CHIPID, pair and state; reference units and later releases carrying new pairs; precheck order (revision-independent rows, then the pair, then per-revision rows); exposure question at the precheck only for a CHIPID that has taken seeds |
+| R21-M1 "unknown engraver" points at a row that does not say it | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 03:40Z: the term is dropped; a CHIPID that is not the check sheet's follows the image check's CHIPID row |
+| R21-M2 "handled the same way" ambiguous | §4.4 expected OTP state: a white label claiming an unrecorded board version is such a pair, refused at the precheck, not condemned; the ambiguous sentence is removed |
+| R21-M3 plan S1 tunnel modules | Plan-side: plan R8 table |
+| R21-M4 plan half of R20-M5 | Plan-side: plan R8 table |
+| R21-N1 rewrap leftovers | §4.4 expected OTP state, the digest bullet, §4.6.2 "Later releases" and §12 rewrapped |
+| R21-N2 plan erratum 7 "board revision" | Plan-side: plan R8 table |
+| plan R8-M4 provisioning step 1 "may still engrave public plates" | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 03:40Z: the clause is removed; condemned (precheck fault, state change between reads), not provisioned (unrecorded pair, engraves nothing) and retired (key row or flag bit failing, install that keeps failing; may still engrave public plates) in step 1, the failure rows and "Retired" |
+
+Re-check R22 (`UI-R22-fold-check.md`: 0 C / 0 I / 7 M / 4 N) on draft 22, with plan
+review R9 (`PLAN-R9.md`):
+
+| Finding | Fold |
+|---|---|
+| R22-M1 precheck exposure question needs online registry data | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 03:55Z: §4.4 "Retired": whenever the user records a condemned outcome for a CHIPID, the online app asks the exposure question if its registry shows the CHIPID has taken seeds, else records it condemned without asking; step 1 points there |
+| R22-M2 / plan R9-N5 "no record" and registry "only" | §4.4 expected OTP state: no record of a unit's OTP row values needs keeping; its pair is on the check sheet; the registry holds CHIPID, pair, state and whether it has taken seeds in a Refugium session. No outcome changed |
+| R22-M3 no step enters the pair into the online app | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 03:55Z: §4.4 CHIPID paragraph: the offline computer shows CHIPID and pair with check characters over both; the user writes both on the check sheet and types both into the online app, which stores the pair; a holder's CHIPID report carries the pair; §4.6.2 check sheet |
+| R22-M4 image-check failure rows for the pair outcomes | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 03:55Z: §4.4 image-check Failures, each a fixed-menu pick: (a) a fixed or revision row differs, folded into the OTP-mismatch row; (b) a different pair for the same CHIPID: condemned, exposure as for any OTP mismatch; a pair unknown to the running release: refused, not condemned |
+| R22-M5 CHIPID comparison vs the automatic OTP verdict | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 03:55Z: §4.4 expected OTP state and image check: CHIPID and pair shown first, compared by the user before any verdict; a different CHIPID gives no verdict; every engraver, boards keyed before Refugium included, goes through Refugium's provisioning; rows split into fixed rows (retail and provisioned values) and revision rows (reference data per pair) |
+| R22-M6 "BOOTSEL not seen" allows public plates | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 03:55Z: §4.4 provisioning failures: the unit stays unprovisioned and engraves nothing, "Use another SeedHammer, or a helper who can reach the button" |
+| R22-M7 precheck message | §4.4 provisioning step 1: "Someone has changed this SeedHammer" with the condemned text |
+| R22-N1 rewrap leftovers | §4.4 expected OTP state, §4.6.2 "Later releases" and step 1 rewrapped |
+| R22-N2 plan §0 baseline row | Plan-side: plan R9 table |
+| R22-N3 reference-unit wording; "never its own reference" | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 03:55Z: §4.4: a pair is recorded only when two independent reads agree on every revision row; no write since retail may touch a revision row; a unit may be one of the two reads; a new sealed unit makes up the second read; this replaces the 03:40Z reference rule |
+| R22-N4 later releases omit new pair records | §4.6.2 "Later releases" lists recorded retail row sets for new board revisions |
+| E4 fork key (Brian 2026-10-05 03:40Z, card plus message) | Superseded by the 03:51Z row below |
+| New SeedHammers for v1 (Brian, decision card 2026-10-05 03:51Z) | §4.4 expected OTP state: slot 1 holds the fork release key hash the Sitting release pins (recorded in the hardware inventory); one pinned key per release, no release accepts two; the `846aa289…` fingerprint and the "if the Refugium fork keeps that key" conditional dropped. Provisioning step 1: slot 1 empty, or the pinned hash with its valid bit clear (an interrupted run). Step 3: #1 to #3 stay development boards. Image check paragraph: the clause on boards keyed before Refugium replaced |
+| Coldcard only in v1 (Brian, decision card 2026-10-05 03:41Z) | Scope cut; every place touched: §4.1 table `create_plan` ("Jade" dropped from the signer warnings); §4.3 Coldcard bullet (Jade's limits, testnet mode and BIP 388 registration removed; "Coldcard is the only signer in v1; Jade and other devices are later (§13)"); §4.3 "Jade PIN server" bullet removed; §4.3 wallet names (Jade's 15-character limit); §4.3 channels (Jade's); §4.3 address view (Jade's route); §4.4 QR "Readers in v1" (Coldcard Q only); §4.6.2 shopping list (signers line); §4.6.3 item 4 "Type it into the SeedHammer" (Jade's words note); §4.6.3 item 6 (Jade device-slot bullet removed); §4.6.3 "Resume" (Jade's View Secret and Jade seed); §4.6.4 "Making it" (Jade's BIP-85 menu); §8 step 1 (`-tr` note); §8 step 3 (Jade failure row); §8 step 4 (Jade registration count); §13 (Jade and its PIN-server question after v1); §14 item 3 (settled: Jade deferred past v1); §14 item 5 (Jade prerequisite removed); §14 item 12 (Jade's advisory after v1). Historical §15 rows unchanged |
+
+Re-check R23 (`UI-R23-fold-check.md`: 0 C / 0 I / 5 M / 5 N) on draft 22, with plan
+review R10 (`PLAN-R10.md`) and the UI brainstorm ruling of 2026-10-05 04:00Z:
+
+| Finding | Fold |
+|---|---|
+| R23-M1 / plan R10-M8 slot 1 conditional and fingerprint | Already fixed by the 03:51Z fold (row above): slot 1 holds the pinned fork release key hash; no conditional, no fingerprint |
+| R23-M2 "CHIPID" where the pair goes with it | "CHIPID and pair" wherever the user types, reports or returns it: §4.4 holder guide order and provisioning step 6; §4.6.2 Channels typed returns; §8 step 3 row; §8.1 step 3 gate; §8.2 abandon list; §10.1 residual trust |
+| R23-M3 fixed and revision rows split per bit | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 04:00Z: §4.4 expected OTP state: the split is per bit; an unclassified bit is fail-closed at its retail value; the bit table is plan §3b [R24-M1], sourced as R24-M2's row states; the fail-closed rule is replaced by 04:15Z item 4 below |
+| R23-M4 condemned outcome offline vs online | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 04:00Z: §4.4 "Retired" and the OTP-mismatch row: the offline row shows the verdict and the custody instruction; the online app records the outcome and asks the exposure question only if the CHIPID took seeds; for a rogue key the image-suspect follow-up ("get the Sitting image again by another route, and report the release") appears in both, whatever the registry says |
+| R23-M5 image-check failure rows | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 04:00Z: §4.4 image-check Failures: (a) and (b) in the one OTP-mismatch row with its exposure rule and menu pick; the separate (b) row removed; "pair unknown to this release" (refused) keeps its own pick; new row "BOOTSEL not seen": no seed and no plates, "Check the button route and cable; if it keeps failing, use another provisioned SeedHammer" |
+| R23-N1 step 1 double citation | §4.4 provisioning step 1 cites "UI brainstorm rulings 2026-10-05 03:40Z and 03:55Z" once; CHIPID paragraph, check-sheet item, holder guide, step 6, "Retired", "Making it", Channels and §10.1 rewrapped |
+| R23-N2 "Retired" list of condemned causes | §4.4 "Retired" adds a pair that differs from the check sheet for the same CHIPID and a flash range the boot ROM refuses |
+| R23-N3 later releases drop pair records | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 04:00Z: §4.6.2 "Later releases": pair records are append-only; each release carries every earlier release's records |
+| R23-N4 plan-side | Plan-side: plan R10 table |
+| R23-N5 Q's BIP-85 path; "another signer model" | §4.6.4 "Making it": Coldcard Q path Advanced/Tools > Derive Seeds (BIP-85) (verified, Coldcard firmware `shared/flow.py`); §8 step 8 offers another Coldcard model (Mk4, Mk5, Q) |
+| 04:00Z item 3 interrupted run | §4.4 provisioning step 1: the precheck accepts exactly the retail state or any prefix of provisioning's writes in their fixed order; anything else condemns |
+| 04:00Z item 7 Coldcard models | §4.3 Coldcard bullet: each listed model on the stated EDGE floor (§4.6.3) is confirmed by plan H0; a model H0 cannot confirm is removed from the v1 list |
+
+Re-check R24 (`UI-R24-fold-check.md`: 0 C / 1 I / 4 M / 6 N) on draft 22, with plan
+review R11 (`PLAN-R11.md`) and the UI brainstorm ruling of 2026-10-05 04:15Z:
+
+| Finding | Fold |
+|---|---|
+| R24-I1 one OTP-mismatch pick cannot carry "rogue key" | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 04:15Z: §4.4 image check: one OTP-mismatch row with three sub-ids, each its own pick: (i) rogue key (exposure by itself, every seed since provisioning, image-suspect follow-up), (ii) unknown image or refused flash range (their existing rule, unchanged; both flash rows point to it), (iii) any other OTP difference, (a) and (b) included (the exposure question, from the last passing check); the offline row shows the sub-id by name, the online menu asks for it, "Not sure" is (i); "Retired" handles exposure by sub-id |
+| R24-M1 bit table is plan §3b | §4.4 expected OTP state cites plan §3b; the R23-M3 row above corrected |
+| R24-M2 / plan R11-M1 bit-table source | Per UI brainstorm ruling 2026-10-05 04:00Z, sourcing note: §4.4 expected OTP state: bit positions from pico-sdk `otp_data.h` (master 079c6f3); plan H0 checks the table against the RP2350 datasheet's OTP section before S4 ships; any difference is filed as a spec change |
+| R24-M3 prefix rule without continuations | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 04:15Z: §4.4 step 1: the fixed order (key rows, `KEY_VALID`, image install, `DISABLE_OTP_BOOT` ×3, Advanced `KEY_INVALID`, page locks), prefixes counted per row write, a step resumable when its set bits lie inside its target, a set bit outside condemns, a set valid bit with another key is a rogue key, the complete sequence goes to the image check; step 3: partly written key rows completed, and a new branch for the pinned hash with its valid bit already set (step done); step 5: the page-lock write, only where provisioned differs from retail (removed if H0 confirms they are equal) |
+| R24-M4 plan S4 "refused" for a foreign slot-1 hash | Plan-side: plan R11 table |
+| R24-N1 whitespace-only line in the image-check Failures | Removed |
+| R24-N2 append-only sentence inside the "Later releases" parenthesis | Moved after the parenthesised sentence in §4.6.2; paragraph rewrapped |
+| R24-N3 step 1 retail list includes the pinned hash | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 04:15Z: §4.4 step 1: retail is slot 1 empty; the pinned hash is a prefix |
+| R24-N4 rewrap fragments and over-width lines | §4.6.2 Channels, §8.1 step 3, §8.2 abandon list and §10.1 residual trust rewrapped |
+| R24-N5 step 8 offers the refusing model | §8 step 8: another of the v1 Coldcard models (Mk4, Mk5, Q), never the model that refused |
+| R24-N6 §8 step 6 "SeedHammer not seen in BOOTSEL" has no next action | §8 step 6: no payload is written; "Check the button route and cable; if it keeps failing, use another provisioned SeedHammer", as at the image check (step 6 runs on a provisioned SeedHammer) |
+| 04:15Z item 4 unclassified bits (plan R11-M6) | §4.4 expected OTP state: an unclassified bit is a revision bit (recorded per pair, never written, not fixed at retail; a new retail revision differing in one is an unrecorded pair, refused); replaces 04:00Z's fail-closed sentence. Reference reads: the two reads define every revision bit; #1 to #3 qualify; on disagreement a third sealed unit, then Brian |
+| 04:15Z item 5 retired fork keys (plan R11-M7) (superseded: removed by 04:40Z, R26-I1) [owner N4] | §4.4 fixed rows: a later release may retire earlier fork keys by listing their hashes in its signed data; image check: a new row, slot 1 holding a retired key is retired, "Provisioned for an earlier fork key; it can no longer take seeds", no public plates; any other slot-1 key is (i); "Retired" carries the exception; §4.6.2 "Later releases" carries the retired-keys list; §13: moving engravers to a new key in slot 2 is a later design item for Brian |
+
+Re-check R25 (`UI-R25-fold-check.md`: 0 C / 1 I / 5 M / 7 N) on draft 22, with plan
+review R12 (`PLAN-R12.md`), the UI brainstorm ruling of 2026-10-05 04:15Z (addendum) and
+the UI brainstorm ruling of 2026-10-05 04:30Z:
+
+| Finding | Fold |
+|---|---|
+| R25-I1 retired-key row has no precedence | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 04:30Z: §4.4 precheck and the image check's retired-key row: Retired (earlier key) applies only when every other row is at its expected (earlier release's provisioned) value, slots 2 and 3 empty and every fixed and revision bit as expected; otherwise a rogue key is (i), any other mismatch (iii); "Retired" paragraph says "with nothing else wrong" |
+| R25-M1 resume rule per row vs revision bits | §4.4 step 1: "every fixed bit already set in the rows it writes"; a fixed bit outside the target condemns; revision bits in those rows compared as revision bits against the pair's record, after the pair check; "fixed bits" for "fixed rows" |
+| R25-M2 sub-id (ii) circular | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 04:30Z: §4.4 (ii) defined in full: an unknown image in flash or a refused flash range; exposure by itself, every seed since the last passing image check of the CHIPID (none if the registry shows none); the image-suspect follow-up always, offline and online; both flash rows say "sub-id (ii)"; "Retired" paragraph: (i) and (ii) decide exposure by themselves, follow-up for both |
+| R25-M3 plan S4 fail-closed sentence | Plan-side: plan R12 table |
+| R25-M4 plan S4/A9 exposure question for every condemned CHIPID | Plan-side: plan R12 table |
+| R25-M5 plan S4 Done-when contradiction on a retired key | Plan-side: plan R12 table |
+| R25-N1 boot-key rows are ECC rows | §4.4 step 1 and step 3: partly written key rows compared and completed as the raw row, ECC bits included (*inferred* until plan S4 confirms the tool); ECC verified, pico-sdk `otp_data.h` (`OTP_DATA_BOOTKEY0_0`: "Bits 15:0 of SHA-256 hash of boot key 0 (ECC)") |
+| R25-N2 retired key with its valid bit clear | Folded per UI brainstorm ruling 2026-10-05 04:15Z, addendum: §4.4 step 1: key rows exactly matching a hash on the release's retired list, valid bit set or clear, are refused, "Provisioned for an earlier fork key", nothing written, recorded retired with its own pick, and the online app asks no exposure question; any other non-empty slot 1 stays (i) |
+| R25-N3 manifest omits the retired-key list | §4.6.2: the manifest list names the retired fork key hashes; "read only from the signed manifest" names the retired-key list |
+| R25-N4 step 8 hard-codes the models | §8 step 8: "another of the v1 Coldcard models H0 confirmed (§4.3), never the model that refused" |
+| R25-N5 precheck faults have no sub-id | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 04:30Z: §4.4 step 1: precheck faults shown by sub-id in the offline row: key fault (i), refused flash range (ii), any other fixed-bit fault (iii); online handling as at the image check; the provisioning failure row for a refused range names (ii) |
+| R25-N6 generic "Retired" text vs retired-key outcome | §4.4 "Retired": the retired-key outcome shows its own text and engraves nothing, public plates included |
+| R25-N7 plan §9 item 13 lacks S7b | Plan-side: plan R12 table |
+| 04:30Z item 4 two retired states | §4.4 "Retired": "Retired (public plates)" (provisioning failed or install kept failing) and "Retired (earlier key)" (engraves nothing), each a registry state with its own pick; the image check's pick renamed "Retired (earlier key)"; the retired-key test is a fixed-bit test before the pair |
+| 04:30Z item 7 revision-bit variants | §4.4 reference data and step 1: at the precheck, clean fixed bits with revision bits differing from the record are refused, "This board's revision rows differ from the record; cannot check it yet"; the registry notes the variant, recorded only under the two-read rule keyed by its full revision-bit set; at the image check any change is (iii); replaces the precheck half of the 03:10Z rule |
+
+Re-check R26 (`UI-R26-fold-check.md`: 0 C / 2 I / 3 M / 6 N) on draft 22, with plan
+review R13 (`PLAN-R13.md`) and the UI brainstorm ruling of 2026-10-05 04:40Z. That ruling
+removes the retired-key outcome from v1 and replaces the pair and its variants with one
+revision id, so the R25, 04:15Z-item-5, addendum and 04:30Z-item-2/4 rows above describe
+text that is now gone, as do the 04:30Z item 7 row (revision-bit variants), the 04:15Z
+item 4 row ("recorded per pair") and every earlier row using "pair" or "variant" (R21-M2,
+R22-M2 to M5, R22-N3, R23-M2, R23-N2, R23-N3 among them); they stay as history [R27-N1].
+
+| Finding | Fold |
+|---|---|
+| R26-I1 "and no flash mismatch" beyond 04:30Z | Clause removed from the image check's retired-key row; flash handling for a retired key sent to the brainstorm thread. Sent to the UI brainstorm thread; settled by UI brainstorm ruling 2026-10-05 04:40Z: the retired-key row, the "Retired (earlier key)" state and its picks are removed; any slot-1 key other than the pinned hash is (i); rotation (retired-key outcome with its precedence and flash rules, and the slot-2 move) is one §13 item |
+| R26-I2 revision variants unchecked at the image check | Sent to the UI brainstorm thread; settled by UI brainstorm ruling 2026-10-05 04:40Z: §4.4: the revision id, a short hash over silicon revision, white-label board version and the full revision-bit set; reference data keyed by it; two-read rule per id; the CHIPID paragraph, check sheet (§4.6.3), online entry and holder report carry CHIPID and revision id with check characters; the image check computes and shows it; same CHIPID with a different id is (iii); an unknown id is refused. "Pair" and "variant" swept from all live text |
+| R26-M1 precheck precedence for a retired key | Sent to the UI brainstorm thread; settled by UI brainstorm ruling 2026-10-05 04:40Z: no retired-key outcome in v1; the precheck's retired-list rule and its precedence sentence removed |
+| R26-M2 Retired (earlier key) text drops the custody rule | Sent to the UI brainstorm thread; settled by UI brainstorm ruling 2026-10-05 04:40Z: moot, the state is removed; the one Retired text keeps the custody rule |
+| R26-M3 / plan R13-M4 two precheck refusals (superseded: two picks, R27-N3) [owner M1] | Sent to the UI brainstorm thread; settled by UI brainstorm ruling 2026-10-05 04:40Z: one precheck outcome "refused: revision unknown", one pick, recorded online as unprovisioned with the revision id noted; the image check's unknown-id row uses the same pick |
+| R26-N1 §15 R25-I1 row vs spec text | Superseded: the text the row describes is removed by 04:40Z; this table records the removal |
+| R26-N2 order of retired test vs "pair unknown" at the image check | Folded, then removed with the retired-key row by 04:40Z |
+| R26-N3 generic retired wording | Folded as "Retired (public plates)", then simplified by 04:40Z: with no retired-key state, v1 has one state, **Retired** (public plates may still be engraved), with its own pick |
+| R26-N4 pick name "Retired (earlier key)" | Moot: the state and its pick are removed by 04:40Z |
+| R26-N5 "a key fault is (i)" broader than (i) | Sent to the UI brainstorm thread; settled by UI brainstorm ruling 2026-10-05 04:40Z: §4.4 step 1 and (i): any key fault, a valid bit without a matching hash included, is (i), and so is a state change between reads |
+| R26-N6 picotool ECC rows | §4.4 step 1: picotool 2.3.1 `otp set` refuses an ECC write to a partly written row ("Cannot modify OTP ECC row(s)"), so completion is a raw write of the full target value; still *inferred* until S4 |
+| plan R13-N7 manifest list | §4.6.2: the manifest names the pinned fork key hash, a retired fork key hash list (empty in v1) and the reference data keyed by revision id; "read only from the signed manifest" names the reference data |
+| 04:40Z A manifest and §13 | §4.6.2 "Later releases": the retired-key list stays empty in v1, kept for later releases; §13: one rotation item replaces the slot-2 item |
+
+Re-check R27 (`UI-R27-fold-check.md`: 0 C / 0 I / 2 M / 5 N) on draft 22, with plan
+review R14's N5 (`PLAN-R14.md`) and the UI brainstorm ruling 2026-10-05 04:40Z
+(refinement: the recording rule, the R27-M2 ruling and the R14-M1 image-check ruling)
+[R28-N3]. The R26-I2 "short hash" and R26-M3 "same pick" wording above is superseded by
+it; those rows stay as history [R28-N5]:
+
+| Finding | Fold |
+|---|---|
+| R27-M1 / plan R14-N5 image-check order | §4.4 image-check paragraph: (b) first (a revision id that differs from the check sheet is condemned, sub-id (iii), even when also unknown to the release), then the revision-unknown refusal, then (a); the Failures row is qualified "a revision id that matches the check sheet" |
+| R27-M2 known id with different revision rows | Folded per UI brainstorm ruling 2026-10-05 04:40Z (R27-M2 ruling): §4.4: the precheck refuses a known id whose revision rows differ from its reference as Refused: revision unknown; at the image check the same mismatch is (a), sub-id (iii); the id is at least 64 bits of SHA-256 over the canonical revision-bit encoding (plan §3b), shown in the same form as the CHIPID check characters; recording refuses an id already recorded with different revision rows |
+| Recording rule (refinement) | Folded per UI brainstorm ruling 2026-10-05 04:40Z: §4.4: an id is recorded once two qualifying units produce that exact id; different ids are different revisions, each needing its own second read; no third-unit step; Brian rules only when no second unit with an id can be found and it blocks a phase (plan S7, for #4). §4.6.2 and §13 hold no two-read text, so nothing changed there |
+| R27-N1 R26 preamble history list | The R26 preamble names the 04:30Z item 7 row, the 04:15Z item 4 row and the earlier "pair" and "variant" rows as history |
+| R27-N2 header history wording | The header's Draft 22 note adds that "pair" is now the revision id, the two retired states one Retired state, and v1 has no retired-key outcome |
+| R27-N3 one pick, two texts | Folded per UI brainstorm ruling 2026-10-05 04:40Z (R14-M1 ruling), not unified: two outcomes, each its own pick. Precheck: **Refused: revision unknown**, "This Sitting release cannot check this board's revision yet", recorded unprovisioned with the revision id noted. Image check: **Image check: revision unknown**, "This Sitting release does not know this board's revision; use the release this SeedHammer was provisioned with, or a later one", no seed and no plates, registry state unchanged with the revision id noted |
+| R27-N4 / plan R14-N5 "(sub-id (i))" placement; "refusing" in steps 3 and 5 | §4.4 provisioning Failures: "a precheck fault (by its sub-id), or the state changed between reads (sub-id (i))"; steps 3 and 5: any change condemns the engraver, sub-id (i) |
+| R27-N5 (i)'s explanation | §4.4 (i): "a BOOTSEL host changed the key state or the OTP (burned a key, set a valid bit without a matching hash, or wrote between reads)" |
+| UI brainstorm ruling 2026-10-05 04:40Z (refinement), Reading 1 | Confirmed: one Retired state with its own pick; §4.4 already says so, no change [R28-N4] |
+
+Re-check R28 (`UI-R28-fold-check.md`: 0 C / 0 I / 3 M / 5 N) on draft 22, with plan
+review R15's N1 (`PLAN-R15.md`) and the UI brainstorm ruling 2026-10-05 04:55Z on plan
+R15-I1. The R27-M2 row's id wording and the R27-N4 row's "any change condemns" are
+superseded by it; those rows stay as history [R29-N3].
+
+| Finding | Fold |
+|---|---|
+| R28-M1 known id with different rows told to wait | §4.4 revision-id paragraph and provisioning Failures: "until a record arrives" and "once its revision id is recorded" now cover only an id with no record; a known id whose revision rows differ from its reference is never recorded for those rows, so that board stays unprovisioned under every release |
+| R28-M2 steps 3 and 5 condemn on a CHIPID change | Reverts the R27-N4 overreach: steps 3 and 5 and the provisioning Failures: a different CHIPID between reads stops provisioning with no verdict, as the image check's CHIPID row; a change in the OTP state of the same CHIPID condemns as (i) (UI brainstorm ruling 2026-10-05 04:40Z, part D, confirmed by 04:55Z) |
+| R28-M3 "Retired" sentence covers both refusals | §4.4 "Retired": the sentence names only the precheck's Refused: revision unknown (not provisioned); Image check: revision unknown leaves the registry state as it is |
+| R28-N1 id wording vs plan §3b | §4.4: "the first 64 bits of SHA-256 over the canonical revision encoding plan §3b defines (silicon revision, board version and revision-bit set)" |
+| R28-N2 "no third-unit step" citation | §4.4: "the UI brainstorm ruling 2026-10-05 04:40Z (refinement) replaces 04:15Z's third-unit step" |
+| R28-N3 R27 preamble cites a scratchpad file | The R27 preamble cites "UI brainstorm ruling 2026-10-05 04:40Z (refinement)" and is rewrapped |
+| R28-N4 Reading 1 row; R14-N5 in the R27-N4 row | R27 table: a row for Reading 1 (one Retired state confirmed, no text change); the R27-N4 row's label names plan R14-N5 |
+| R28-N5 R26-I2 and R26-M3 rows superseded | The R27 preamble marks the R26-I2 "short hash" and R26-M3 "same pick" wording as superseded history |
+| plan R15-N1 what Brian rules on | §4.4: the one exception to the two-unit rule is Brian's ruling, only when no second unit with an id can be found and that blocks a phase (plan S7, for #4), on whether that phase may proceed with the single-unit id |
+| UI brainstorm ruling 2026-10-05 04:55Z (plan R15-I1) id display form | §4.4: the id's byte-exact encoding, vectors and display form are plan §3b's; the silicon revision is §3b's token (`A` and the boot ROM's version byte at 0x13), never picotool's printed text (folded by R29-I1); the spec refers to §3b and no longer says "the same form as the CHIPID check characters" |
+| UI brainstorm ruling 2026-10-05 04:55Z raw inputs as the primary record | §4.4: the reference record's primary content is the raw inputs (every row read, every copy); ids are derived and recomputed if the definition changes before S7 is signed; nothing freezes until then |
+| UI brainstorm ruling 2026-10-05 04:55Z unreadable revision row at the precheck | §4.4 step 1's sub-id list and the provisioning Failures: an unreadable revision row condemns as (iii); H0 confirms a retail unit reads every compared row, else a spec change before S4 ships |
+| UI brainstorm ruling 2026-10-05 04:55Z R28-M2 revert | Confirmed: a different CHIPID between reads stops provisioning with no verdict; an OTP change on the same CHIPID is (i) |
+
+Re-check R29 (`UI-R29-fold-check.md`: 0 C / 1 I / 2 M / 6 N) on draft 22, with the UI
+brainstorm ruling 2026-10-05 04:55Z, its addendum and its R16 rulings (plan review R16,
+`PLAN-R16.md`). The R28 table's plan R15-N1 row ("may proceed with the single-unit id")
+is superseded by R29-M1; it stays as history [R30-N3]:
+
+| Finding | Fold |
+|---|---|
+| R29-I1 silicon revision as picotool's text | Folded per UI brainstorm ruling 2026-10-05 04:55Z (brainstorm-approved): §4.4: the silicon revision is plan §3b's token (`A` and the boot ROM's version byte at 0x13, read in BOOTSEL), never picotool's printed text and never the white-label structure; the 04:55Z display-form row above updated |
+| R29-M1 Brian's exception and the recording rule | Brainstorm-approved wording: §4.4: an id is recorded once two qualifying units produce it, "or by Brian's typed ruling below"; a single-read record for #4 happens only on Brian's typed ruling naming #4's CHIPID and the revision id, recorded as a named exception in the reference record, never a default; otherwise the phase waits |
+| R29-M2 precheck order | §4.4 step 1: reads every row first, shows the CHIPID, evaluates the fixed bits, then computes the revision id and shows it beside the CHIPID; an unreadable revision row leaves no id and condemns as (iii), after the fixed bits (so a rogue key with an unreadable row is (i)) |
+| R29-N1 recording refusal inputs | §4.4: "with different inputs (silicon revision, board version or revision rows)" |
+| R29-N2 stale *inferred* | §4.4: the sealed-unit step cites plan H0; "*inferred* until the plan records them" dropped |
+| R29-N3 R27 rows superseded | The R28 preamble marks the R27-M2 id wording and the R27-N4 "any change condemns" as history |
+| R29-N4 CHIPID split citation | §4.4 steps 3 and 5 and the provisioning Failures cite "UI brainstorm ruling 2026-10-05 04:40Z, part D, confirmed by 04:55Z" |
+| R29-N5 written form of the revision id | §4.6.3 check sheet: "its revision id (16 characters, written like the CHIPID, plan §3b)" |
+| R29-N6 unqualified "state change between reads" | §4.4 step 1's sub-id list, "Retired" and (i): "an OTP state change on the same CHIPID between reads" |
+| UI brainstorm ruling 2026-10-05 04:55Z addendum, redundant copies | §4.4: the id emits every redundant copy raw, as its own row, never a combined value, so copies that disagree always change the id |
+| R16 mirror (UI brainstorm ruling 2026-10-05 04:55Z, R16-I1 and R16-M2) white-label pointer into a fixed or written row; ECC rows in the id | §4.4 revision-id paragraph, step 1 and the provisioning Failures: at the precheck, a white-label pointer, or any string it reaches, landing in a plan §3b fixed row or any row provisioning writes is Refused: revision unknown; H0 confirms retail units never point there; it cannot arise at the image check. The spec does not say how ECC rows enter the id, so it keeps "plan §3b defines" (§3b hashes them as full raw 24 bits) |
+
+Re-check R30 (`UI-R30-fold-check.md`: 0 C / 0 I / 4 M / 5 N) on draft 22, with the UI
+brainstorm ruling 2026-10-05 04:55Z, its second addendum and its R30-M2 and R17-M1
+rulings (plan review R17, `PLAN-R17.md`). The R29 table's "R16 mirror" row ("plan §3b
+fixed row") and the R28 table's "raw inputs as the primary record" row are superseded by
+R30-N2 and R30-M1 (itself corrected by R31-M1); they stay as history [R31-N4].
+
+| Finding | Fold |
+|---|---|
+| R30-M1 comparisons are byte equality of §3b's encoding | §4.4: plan H0's raw reads (every row, every copy) are the primary record; the shipped reference record carries each id's preimage with those reads as provenance; every comparison of revision data (recording, the precheck's "rows differ", the image check's (a)) is byte equality of §3b's encoding, so fixed bits in shared rows never take part; recording refuses an id already recorded with a different preimage |
+| R30-M2 condemned board with no revision id | Folded per UI brainstorm ruling 2026-10-05 04:55Z (R30-M2 ruling): §4.4 CHIPID paragraph: when no revision id exists, the offline computer shows the CHIPID alone, check characters over the CHIPID, an explicit "no revision id" mark and the sub-id; that form only records a condemned outcome; the online app refuses it for provisioning; step 1 and the image check's unreadable-row sentence point to it |
+| R30-M3 Brian's exception scope | §4.4: the one exception to the two-unit rule is for #4's id only (plan S7), on Brian's typed ruling naming #4's CHIPID and the revision id, matching plan §3a, H0 and S3 |
+| R30-M4 pointer refusal told to wait | §4.4 revision-id paragraph and provisioning Failures: the pointer refusal is permanent, no record lifts it, the board stays unprovisioned under every release; H0 confirms retail units never point there, else a spec change before S4 ships |
+| R30-N1 pointer clause without a verb | §4.4 revision-id paragraph and step 1: "the board's white-label pointer, or any string it reaches, lands on …" |
+| R30-N2 "plan §3b fixed row" | §4.4 revision-id paragraph, step 1 and Failures: "a row with a fixed bit (plan §3b item 5; every row provisioning writes is one)" |
+| R30-N3 R29 preamble | "ruling … ruling" fixed, wrapped, the R16 rulings named, and the R28 plan R15-N1 row marked superseded by R29-M1 |
+| R30-N4 header and the pointer refusal | The header's Draft 22 note names the precheck refusal for a white-label pointer onto a row with a fixed bit |
+| R30-N5 plan-side | Plan-side: three plan places to say "an OTP state change on the same CHIPID between reads" |
+| plan R17-M1 mirror (UI brainstorm ruling 2026-10-05 04:55Z, R17-M1) ECC state of walked rows | §4.4 revision-id paragraph, step 1 and the provisioning Failures: the precheck's Refused: revision unknown also covers a white-label row the walk reads that is not a clean ECC encoding (BRP-inverted or needing correction); a walked row the boot ROM would treat as uncorrectable counts as unreadable, condemned (iii), added where unreadable rows are listed; the walk decodes rows as the boot ROM's ECC read does; H0 confirms retail walked rows are clean |
+
+Re-check R31 (`UI-R31-fold-check.md`: 0 C / 0 I / 3 M / 8 N) on draft 22, with plan
+review R18's M6 and N5 (`PLAN-R18.md`) and the UI brainstorm ruling 2026-10-05 04:55Z's
+R18 rulings (R18-M1 and R18-M5) [R32-N2]. The R30-M1 row's "with those reads as
+provenance" is superseded by R31-M1, and the R30 table's "plan R17-M1 mirror" row is
+narrowed by the R18-M5 ruling (only walked rows the boot ROM reads condemn) [R32-N3];
+they stay as history.
+
+| Finding | Fold |
+|---|---|
+| R31-M1 / plan R18-M6 "as provenance" | §4.4: H0's raw reads are the primary record and ship in the reference record, with each id's preimage derived from them; plan S3 re-derives the preimage at build and at load and refuses a record whose preimage or id differs; "as provenance" dropped |
+| R31-M2 non-clean walked row told to wait | §4.4 revision-id paragraph and Failures: "until a record arrives" and "once its revision id is recorded" now cover only an id with no record; a non-clean walked row (and, per the R18-M5 ruling, an uncorrectable walked row the boot ROM never reads) stays refused under every release with the pointer case; no record lifts them |
+| R31-M3 no-id cases (history; corrected by R32-M1) | §4.4 CHIPID paragraph lists every no-id case: a precheck condemned on its fixed bits, a revision row the precheck cannot read, an uncorrectable walked row the boot ROM reads, a revision row the image check cannot read; step 1 and the image check say the same |
+| R31-N1 doubled citation | §4.4 step 1: one citation, "[R29-M2, plan R17-M1, plan R18-M5, R31-N1]" |
+| R31-N2 "[R17 mirror]" tag | Retagged "[plan R17-M1]" throughout; the R30 table row renamed "plan R17-M1 mirror" |
+| R31-N3 header | The header's Draft 22 note names the R17-M1 and R18 rulings' rules |
+| R31-N4 / plan R18-N5 R30 preamble | Wrapped; names the second addendum and the R30-M2 and R17-M1 rulings; marks the R28 "raw inputs as the primary record" row as history |
+| R31-N5 the walk and walked rows | §4.4: "walked row" defined once (a row the walk reads, following `USB_WHITE_LABEL_ADDR` to the white-label structure and its strings, plan §3b item 5) and used throughout; a walked row the boot ROM reads and cannot correct condemns (iii), not refused; the id still hashes every walked row's raw 24 bits |
+| R31-N6 "yet" for permanent refusals | §4.4: the precheck text keeps "yet" only for an id with no record; the causes no record lifts show the same text without "yet" |
+| R31-N7 plan-side | Plan-side: plan S4 Done-when "an OTP state change on the same CHIPID between reads" |
+| R31-N8 "bound to it" | §4.4 CHIPID paragraph: "Every OTP write is bound to the CHIPID" |
+| UI brainstorm ruling 2026-10-05 04:55Z, R18-M1 precedence | §4.4 revision-id paragraph, step 1 and Failures: a board with both a pointer or string on a row with a fixed bit and an uncorrectable walked row the boot ROM reads is condemned, (iii), entered by CHIPID alone |
+| UI brainstorm ruling 2026-10-05 04:55Z, R18-M5 rows the boot ROM never reads | §4.4 revision-id paragraph, step 1 and Failures: only rows the boot ROM actually reads can condemn; an uncorrectable walked row the boot ROM never reads is Refused: revision unknown, permanently |
+
+Re-check R32 (`UI-R32-fold-check.md`: 0 C / 0 I / 5 M / 5 N) on draft 22, with plan
+review R19's M1, M4 and N4 (`PLAN-R19.md`), and the UI brainstorm ruling 2026-10-05
+04:55Z's R32 rulings (R32-M4, R32-M5). The R31 table's R18-M5 row ("only rows the boot
+ROM actually reads can condemn") is narrowed to walked rows by R32-M5, and the R30-M2
+row's "only records a condemned outcome" is widened by the R32-M5 follow-up (the refusal
+for an unreadable walked row the boot ROM never reads, recorded unprovisioned) [R33-N4];
+they stay as history.
+
+| Finding | Fold |
+|---|---|
+| R32-M1 image check's no-id case for an uncorrectable walked row | §4.4 CHIPID paragraph's no-id list adds, at the image check, a walked row the boot ROM reads and would treat as uncorrectable; the image-check verdict order and its unreadable-row sentence add it; the R31-M3 row's "every no-id case" claim is marked history, corrected here |
+| plan R19-M4 image-check order | §4.4 image check: the CHIPID comparison first (a different CHIPID follows the CHIPID row with no verdict), then the no-id condemnation (iii), then (b), then the revision-unknown refusal, then (a) |
+| R32-M2 vacuous "the boot ROM never reads an uncorrectable walked row" | §4.4 revision-id paragraph: "an uncorrectable walked row the boot ROM never reads" |
+| R32-M3 / plan R19-M1 walked rows and boot-ROM-read rows | §4.4: a walked row is the address row, the 16 structure rows and the string rows of all 11 definitions whatever their valid bits, when the majority address-valid bit is set and the address is not 0 (plan §3b item 5); the rows the boot ROM reads are a subset given there (structure rows whose valid bit is set, their strings up to each field's buffer cap, none for a Unicode definition at 8 to 15) |
+| R32-M4 second displayed text | Folded per UI brainstorm ruling 2026-10-05 04:55Z (R32 rulings): §4.4 keeps two texts for the precheck's Refused: revision unknown, "yet" only for an id with no record, the same without "yet" for the causes no record lifts; both marked *default* |
+| R32-M5 scope of "only rows the boot ROM actually reads can condemn" | Folded per UI brainstorm ruling 2026-10-05 04:55Z (R32 rulings): §4.4 scopes the rule to walked rows: an unreadable or uncorrectable walked row the boot ROM never reads is Refused: revision unknown, permanently (revision-id paragraph, step 1, Failures, the CHIPID no-id list); unreadable fixed-bit rows and §3b's other revision rows still condemn (iii) |
+| R32-N1 "only for an id with no record" | §4.4: "For an id with no record this lasts until a record arrives; for the other causes, under every release (below)" |
+| R32-N2 unwrapped lines; possessive | CHIPID paragraph and the R31 preamble rewrapped; "the UI brainstorm ruling 2026-10-05 04:55Z's R18 rulings (R18-M1 and R18-M5)" |
+| R32-N3 R30 "plan R17-M1 mirror" row | The R31 preamble marks it narrowed by the R18-M5 ruling, as history |
+| R32-N4 plan-side | Plan-side: plan §3a row |
+| R32-N5 header "pointer refusal" | The header says "winning over the fixed-row refusal (the pointer or any string)" |
+| plan R19-N4 missing "or" | §4.4 step 1's sub-id list: "an unreadable revision row, or a walked row the boot ROM reads and would treat as uncorrectable" |
+| UI brainstorm ruling 2026-10-05 04:55Z, R32-M5 follow-up | §4.4 CHIPID paragraph: the CHIPID-only form also records the permanent precheck refusal for an unreadable walked row the boot ROM never reads (recorded unprovisioned); the online app still refuses the form for provisioning. Image check: any OTP row it cannot read condemns, (iii), walked rows the boot ROM never reads included; the carve-out is the precheck's only |
+
+Re-check R33 (`UI-R33-fold-check.md`: 0 C / 0 I / 4 M / 5 N) on draft 22.
+
+| Finding | Fold |
+|---|---|
+| R33-M1 precedence sentence's antecedent | §4.4: condemnation wins when the board has "a walked row the boot ROM reads that it cannot read or correct"; when the uncorrectable walked row is one the boot ROM never reads, both causes are refusals |
+| R33-M2 the refusal for an unreadable walked row the boot ROM never reads | §4.4 CHIPID paragraph: the no-id list includes it (the carve-out dropped there); the form carries the sub-id only for a condemned outcome, none for this refusal; revision-id paragraph: "with its revision id noted (for a board with no id, by the CHIPID-only form, above)" |
+| R33-M3 image-check procedure bullets | §4.4 image check: shows the revision id only when there is one, the CHIPID-only form otherwise (condemned, (iii)); "After the user has compared the CHIPID and, when there is one, the revision id" |
+| R33-M4 which text when causes combine | §4.4: "yet" only for an id with no record when no cause that no record lifts applies; the text without "yet" whenever such a cause applies (both *default*) |
+| R33-N1 boot-read subset | §4.4: adds "majority" before valid bit and excludes a definition reading 0x0000 or 0xffff |
+| R33-N2 "such a walked row" | §4.4 image check: "a walked row the boot ROM reads and would treat as uncorrectable" |
+| R33-N3 verbless clause; split citations | §4.4: "or the board has an unreadable or uncorrectable walked row the boot ROM never reads", one citation |
+| R33-N4 R30-M2 row widened | The R32 preamble marks the R30-M2 row's "only records a condemned outcome" as widened by the R32-M5 follow-up, as history |
+| R33-N5 carve-out limited to the precheck | §4.4: "At the precheck, among walked rows, only those …"; the header says "at the precheck" |
+
+Owner read 45c3fe4 (`OWNER-READ-45c3fe4.md`: 0 C / 6 I / 16 M / 5 N) on plan draft 8 and
+this draft, with the UI brainstorm ruling 2026-10-05 06:30Z. This is a restructure:
+§4.4's engraver outcomes are one table (rows P1 to P9 and C1 to C11), each rule stated
+once, and the old Failures lists, the "Retired" paragraph and the image check's
+OTP-mismatch sub-id list are replaced by it. Earlier rows about the walked-row
+condemn/refuse split, the boot-read subset at the precheck, the two precheck texts
+("yet"), the known-id-rows-differ refusal and its permanence stay as history. The
+rehearsal key condemned as (i) (plan trigger p2; rows P4 and C5) [plan R22-N4] and the
+two-unit rule that lets a unit be one of the two reads for its own id are intended: they
+supersede the 03:25Z ruling's "condemned with the exposure question" and the 03:40Z
+ruling's "a board is never its own reference".
+
+| Finding | Fold |
+|---|---|
+| owner I1 check (b) rests on the user's eyes | §4.4 image check "The revision id goes online too": the user types the revision id the check showed, with check characters, beside the code; the online app compares it with the registered id; a difference is row C3, condemned (iii); row C4 (Image check: revision unknown) is accepted only on equality. §4.6.3 item 9, §4.6.2 Channels, §8.1 step 4 and §10.1 name the typed id. The §8 table's step 3 row is left as is (no table edits) and points to §4.6.3 |
+| owner I2 registry downgrade; complete sequence | §4.4 new "engraver registry" bullet: the registry never downgrades; condemned is terminal; a CHIPID recorded provisioned or retired, or with seeds, is never overwritten by an unprovisioned, refused or CHIPID-only record, and the online app points to an image check. Step 1 and row P2: the precheck runs only on a retail board or an interrupted run; a complete sequence skips it |
+| owner I3 BOOTSEL not seen on a seed-taking board | Rows C10 and C11: after the button-route and cable steps, a persistent failure on a CHIPID the registry shows has taken seeds is Retired, no seeds and no plates, with the exposure question counted from its last passing check; a board that never took seeds is unchanged |
+| owner I4 retail values per revision id | §4.4 Expected OTP state: fixed bits are only the bits provisioning writes or must find empty (key rows of slots 1 to 3, `KEY_VALID`, `KEY_INVALID`, the OTP-boot flags, the page locks of pages 1 and 2); slot 0's key hash and the locks of pages provisioning never writes are revision bits; page locks use plan §3b's exact equality (the `LOCK_S`/`LOCK_BL`/`KEY_R`/`KEY_W` property test is dropped; retail values *inferred* until H0); "an honest new unit is never condemned" is now "an honest unit whose fixed bits match the retail values above is never condemned at the precheck". Secure boot (on) stays fixed, marked *pending*, since the ruling's list does not name it. Risk 9's known limitation is plan-side |
+| owner I5 S4 path to a recorded id | §4.4 revision-id paragraph: S4 needs a recorded id for its development board, from the two-unit rule among #1 to #3, else a sealed second unit or Brian's typed ruling naming the CHIPID and id. Plan-side: S4, H0, §9 item 10 |
+| owner I6 one outcome table | §4.4 "Engraver outcomes": short prose (evaluation order, exposure rules, sub-ids, follow-up) and one table (row, check, condition, outcome, sub-id, exposure, what the user sees and does); step 1, steps 3 and 5 and the image check cite row ids. Plan-side: S4's table, A7's menu ids and S4's Done-when use the same row ids |
+| owner M1 contradictory fold rows | The R26-M3 row's label marks it superseded by R27-N3 (two picks) |
+| owner M2, M3, M8, M9, M10, M12, M16 | Plan-side |
+| owner M4 rehearsal key as (i) | Plan-side; the preamble above records it as intended, superseding 03:25Z |
+| owner M5 rulings not in the log (settled by 06:45Z: the rulings are the owner's) | No spec change; for Brian to confirm the 04:55Z ruling, its addenda and R16 to R32 rulings, and 04:40Z's refinements, and the 03:07Z/03:10 spelling |
+| owner M6 "never its own reference" | §4.4 revision-id paragraph: "this two-unit rule replaces 03:40Z's 'a board is never its own reference'"; the preamble records it as intended |
+| owner M7 silicon source (confirmed by 06:45Z) | No change; rests on the 04:55Z ruling (M5) |
+| owner M11 resume semantics | §4.4 step 1: a resumed run repeats steps 2 and 4, which write no OTP, and skips OTP writes already complete (*default*) |
+| owner M13 walked-row split at the precheck (buffer-cap overrun dropped by 06:55Z F) | Row P7: at the precheck every white-label anomaly (a walked row not clean, unreadable or uncorrectable; a pointer or string on a row with a fixed bit; a buffer-cap overrun) is Refused: revision unknown, permanent, CHIPID-only form when there is no id; row C2: at the image check a walked-row fault is still (iii). The boot-read subset, the condemn/refuse split and the precedence rule are removed from §4.4 |
+| owner M14 known id, rows differ | Row P7: a known id whose preimage differs counts as an id with no record; no own text or permanence rule |
+| owner M15 two precheck texts | Row P7: one text, "This SeedHammer's revision can't be checked by this Sitting release."; the guide adds that a later release may know the revision |
+| owner N1, N2, N3 | Plan-side |
+| owner N4 retired-key fold row | The 04:15Z item 5 row's label marks it superseded by 04:40Z |
+| owner N5 re-reads and this run's writes | §4.4 steps 3 and 5 and row P4: "other than this run's own writes" |
+| 06:30Z CHIPID-only form (superseded by R35-M4: P4 also produces it) | §4.4 CHIPID bullet: the form records only a condemned outcome or the precheck's Refused: revision unknown; rows P6, P7 and C2 produce it; the registry's no-downgrade rule applies to it |
+
+Review R35 (`UI-R35-review.md`: 0 C / 5 I / 11 M / 6 N) on draft 22 at 15a4b54, with plan
+review R22's spec-side items (`PLAN-R22.md`) and the UI brainstorm rulings 2026-10-05
+06:45Z (with its point-3 clarification: 06:30Z wins at the precheck) and 06:55Z. The
+owner-read rows above on secure boot (*pending*), the precheck order and P7's "buffer-cap
+overrun" are superseded by these rows and stay as history. Row ids P1 to P9 and C1 to C11
+are unchanged.
+
+| Finding | Fold |
+|---|---|
+| R35-I1 / plan R22-I1 no precedence among the image check's rows | §4.4 "Engraver outcomes": the severity order (06:55Z A) stated once above the table: among C2, C3 and C5 to C9 every row that applies is found; condemned (i), then (ii), then (iii), then retired, then revision unknown; the widest exposure window; every matching sub-id recorded. C7 and C9, which condemn nothing, decide only when no condemning row applies (a consequence of "condemned first") |
+| R35-I2 "has taken seeds" undefined; C3's window | §4.4 "The revision id goes online too": typing a session's code marks the CHIPID as having taken seeds, recorded before the id comparison; online, a passing check is one whose code and typed id were both accepted, and exposure windows start at the last such check, else at provisioning (06:55Z B); the exposure question points to that definition |
+| R35-I3 honest-unit claim and lock-induced unreadable rows | Row P6: a row outside the walk that cannot be read under its page's retail lock is (iii); row P7: a row that cannot be read on a page whose lock differs from the retail value is refused (06:55Z C); the claim reads "… and whose rows under their pages' retail locks all read" |
+| R35-I4 BOOTSEL not seen at a payload write | §4.4 "Each cycle": BOOTSEL not seen at the payload write or the wipe is rows C10 and C11; rows C10 and C11 name the payload write (06:55Z D). The §8 step 6 cell's pointer now reads "as at the image check, §4.4 rows C10 and C11" (pointer text only) |
+| R35-I5 holder's revision id never goes online | §4.4 holder bullet and §8.1 holder gate: the holder types the revision id beside their code, compared with the reported id (rows C3, C4) (06:55Z E) |
+| R35-M1 / plan R22-M1 secure boot *pending* | §4.4 fixed bits: `SECURE_BOOT_ENABLE`, must be found set, named in the list; *pending* removed (06:45Z #1) |
+| R35-M2 / plan R22-M3 buffer-cap overrun | Dropped from row P7 (06:55Z F); the owner M13 row's label notes it |
+| R35-M3 C2/C8 and P5/P9 overlaps; plan R22-N6 | C8: "any other OTP row it cannot read (a row with only fixed bits; C2 takes revision rows)"; P9: "an install whose verify keeps failing by a mismatch" |
+| R35-M4 / plan R22-M6 CHIPID-only producers | §4.4 CHIPID bullet: rows P4 and P6 at the precheck, P7 with no id, and C2 produce the form; P4 at a re-read shows the precheck's id; P4's and P6's cells name it |
+| R35-M5 image-suspect follow-up in P4 and P5 | Rows P4 and P5 name it, as C5 and C6 do |
+| R35-M6 two Retired plate rules; C11 exit | §4.4 "Retired": one state, recorded with its row (P9 or C11), its plate rule stated once there; C11's Retired is terminal, with its own text (*default*), disposal by destroying the flash chip and custody as an ms1 plate until then |
+| R35-M7 board first met complete | §4.4 registry bullet and row P2: the online app refuses an image-check result for a CHIPID it does not hold as provisioned and points to the guide (buy new and sealed) |
+| R35-M8 codeless image checks | §4.4 "The revision id goes online too": an image check with no code has the id typed alone (06:55Z E) |
+| R35-M9 resume wording | Row P1: "repeats steps 2 and 4 and resumes the OTP writes at the first incomplete one"; step 1's resume rule cites 06:45Z #4 in place of *default* |
+| R35-M10 one P7 text and permanent refusals | Row P7: only for an id with no record does the guide say a later release may know it; for the other causes the refusal is permanent and the guide says to use another SeedHammer, bought new and sealed |
+| R35-M11 / plan R22-M4 C10 and C11 one pick | Row C10: nothing is recorded online, and C11 is its own pick |
+| R35-N1 / plan R22-M7 order sentence | "The precheck, after P2, evaluates P4, P6 and P7 … P3 and P4 apply again at each re-read"; step 1: "rows P4 and P6"; the image check takes C10 first, since nothing is read without BOOTSEL, then C1 |
+| R35-N2 CHIPID-only form in the coded sentence | §4.4: "A check that ends in row C2 is entered by its pick with the CHIPID-only form" |
+| R35-N3 lock row and `KEY_VALID` read-back | Row P9: "A key row, `KEY_VALID` bit or lock row that reads back wrong" |
+| R35-N4 why `ENABLE_OTP_BOOT` clear | §4.4 fixed bits: provisioning must find it empty (06:30Z) |
+| R35-N5 / plan R22-I1 "complete sequence" | Step 1 and row P2: "every bit of provisioning's writes is set" |
+| R35-N6 known limitation | §4.4 revision bits: an upstream key SeedHammer adds in slot 2 or 3 is a rogue key, (i), by rule (06:45Z #5) |
+| plan R22-I2 resume order | No spec change: the spec already repeats steps 2 and 4 in their places and skips complete OTP writes; plan-side |
+| plan R22-M2 page locks 1 and 2 | §4.4 fixed bits and step 5: they stay fixed; if H0 finds no lock step where one is needed, a spec change adding it is filed before S4 ships (06:45Z #2) |
+| plan R22-N4 stale "(plan P2)" | The owner-read preamble: "(plan trigger p2; rows P4 and C5)" |
+| plan R22 other items | Plan-side |
+| 06:45Z #3 and its clarification | Row P6 keeps its split: at the precheck any walked-row fault is P7; P6's (iii) covers only rows outside the walk; at the image check any unreadable row is (iii) (C2, C8) |
+| 06:45Z #4 resume | Step 1 and row P1 (above) |
+| 06:45Z #5 slot 2 or 3 key | Rows P4 and C5: "any key in slot 2 or 3"; known limitation (R35-N6) |
+| 06:45Z #6 precedence over C5 to C8 | Replaced by 06:55Z A (R35-I1 row) |
+| 06:45Z #7 rulings, M7, 03:10, M6 | §4.4 revision id: the ROM byte 0x13 token supersedes 03:25Z's `picotool info -a`; at the two-unit rule, 03:55Z supersedes "a board is never its own reference"; every "03:07Z" now reads "03:10Z", the log's time (six places, rows of §15 included); the owner M5 and M7 rows' labels note 06:45Z; the rulings-log rows pointing to `RULINGS-0440Z-0455Z-verbatim.md` are outside this file |
+| 06:55Z A to F | Rows above: A (R35-I1), B (R35-I2), C (R35-I3), D (R35-I4), E (R35-I5, M8), F (R35-M2) |
+
+Review R36 (`UI-R36-review.md`: 0 C / 2 I / 11 M / 6 N) on draft 22 at 261d588, with plan
+review R23's spec-side items (`PLAN-R23.md`: I1, M2, M7, N4, N5) and the UI brainstorm
+rulings 2026-10-05 07:00Z and 07:10Z (with the accepted alignment list), and 07:15Z and
+07:20Z (the full dump and its hash, rows outside plan §3b's set, `KEY_INVALID` on the
+check sheet, the unreadable lock row, P7's lifting rule) [R37-M11]. The R35 rows on
+06:55Z B's trigger (R35-I2), the step-5 lock text (plan R22-M2) and C11's disposal
+(R35-M6), and the "06:30Z CHIPID-only form" row (R36-N5), are superseded where these rows
+say so and stay as history; so are R35-N5's "every bit of provisioning's writes is set",
+which R36-M8 replaced with "every mandatory write", and R35-M7's refusal, which R36-M7
+narrowed to passing and C4 results [R37-N7]. Row ids P1 to P9 and C1 to C11 are unchanged.
+
+| Finding | Fold |
+|---|---|
+| R36-I1 seeds marked too late | §4.4 "The revision id goes online too": the online app marks a CHIPID as having taken seeds as soon as it issues a session number for it (Start or Resume), replacing 06:55Z B's trigger; the window still starts at the last check whose code and id were both accepted (07:10Z #2) |
+| R36-I2 disposal and custody exit | §4.4 custody bullet, Condemned and C11 texts: destroy the whole control board (RP2350 and flash together) (07:10Z #3, replacing 07:00Z #4's "flash chip"); the custody exit is a passing image check from a later, independently obtained release, and an erase alone is not an exit; §10.1: "in its flash or its OTP", exit by a passing image check. **Not papered over:** the spec's image check compares only the OTP rows plan §3b names (fixed rows and the id's row set), not every OTP row, so the reason 07:10Z asks the documents to give does not hold; the custody bullet marks it *pending* and it is flagged to the owner |
+| R36-M1 / plan R23-N4 C4 and C7/C9 | §4.4 severity order: "among C2 to C9"; C7 and C9 decide only when no condemning row applies, and before C4; when both apply both are shown (07:00Z #3) |
+| R36-M2 (i) window | §4.4: sub-id (i) counts from provisioning; every other window (P5, C6, C7, C11, the exposure question) from the last passing check, else provisioning; a codeless check never resets a window (07:00Z #2) |
+| R36-M3 / plan R23-M7 page-lock step | §4.4 step 5: the step is kept; 06:45Z #2 replaces 04:15Z's removal; the removal sentence is struck |
+| R36-M4 / plan R23-M2 retail lock value; fixed rows under a different lock | §4.4 revision bits: a never-written page's retail lock value is what H0 records on retail units under the two-unit rule, the vectors' 0 a placeholder pending H0 (07:00Z #1); rows P6 and P7: an unreadable fixed row under a lock that differs from retail is P7, under the retail lock (iii) (07:10Z #4). An unreadable lock row itself is not ruled (reported) |
+| R36-M5 P7 permanence | P7 Outcome: "permanent for a white-label anomaly or an unreadable row" |
+| R36-M6 sub-id input | §4.4: the offline row names the sub-id of every matching row, most severe first; the online menu takes one sub-id input per matching row |
+| R36-M7 "provisioned" transition | §4.4 registry: a CHIPID becomes provisioned when typed from a passing precheck (P1) or when a holder's report is verified, and a later P5 or P9 changes it; the refusal covers passing and C4 results only, holder reports are exempt, and a condemned outcome for any CHIPID is recorded |
+| R36-M8 / plan R23-I1 `KEY_INVALID` and the complete sequence | §4.4 step 1 and row P2: every mandatory write set, `KEY_INVALID` clear or 0xC; the precheck never treats a complete sequence as a prefix; the registry records which value each board got; the provisioned fixed bits say the image check expects the recorded value (07:10Z #1). How the offline check learns it is marked *pending* (reported) |
+| R36-M9 C11 custody wording | "kept at least as carefully as an ms1 plate, never where one is kept" |
+| R36-M10 which check starts the window | §4.4 exposure question: "since <the last passing check>", filled in by the online app with its session number and date, or "provisioning, <date>" |
+| R36-M11 P8 on a seeded board | Row P8: a board that has taken seeds is reported online as C11; the guide says so; Exposure cell points to C10 and C11 |
+| R36-N1 "retired" in the order | "then retired (only C11, which is decided before C2)" |
+| R36-N2 owner M5 cell | That cell reads "the 03:07Z/03:10 spelling" again, the question it recorded; the spec's other history rows were aliased to 03:10Z in the R35 round, while the plan kept its history rows |
+| R36-N3 pass outcome | §4.4: "A board none of whose C rows applies passes the image check: seeds may be typed and the code is shown" |
+| R36-N4 cross-document differences | Row C11 says the online app identifies the engraver by the CHIPID and revision id from the check sheet, with their check characters; C10 and C11 already name the wipe; the rest plan-side |
+| R36-N5 superseded history | The "06:30Z CHIPID-only form" row's label marks it superseded by R35-M4; the owner M13 row's label already notes the dropped buffer-cap overrun |
+| R36-N6 P9 board's public plates | §4.4 Retired: a P9 board, which cannot pass an image check, engraves public plates only while it stays in the user's custody |
+| plan R23-N5 C11 *default* | C11's text and terminality cite 07:00Z #4, not *default* |
+| plan R23 other items | Plan-side |
+| 07:00Z #1, #2, #3 | R36-M4, R36-M2, R36-M1 rows |
+| 07:00Z #4 | C11 own text and terminal; its "flash chip" is replaced by 07:10Z #3 |
+| 07:00Z #5 S4 boards | §4.4 revision-id paragraph: the real-board run uses #2, then #3, then the bought sealed unit, never #1 |
+| 07:00Z #6 rulings pointer | Header: the 04:40Z and 04:55Z texts are verbatim in `design/agent-reports/RULINGS-0440Z-0455Z-verbatim.md`; the §15 intro repeats the pointer |
+| 07:10Z #1 to #4 | R36-M8, R36-I1, R36-I2, R36-M4 rows |
+| 07:10Z alignment list | C4 after C7/C9 (R36-M1); windows (R36-M2); the question names its session (R36-M10); page-lock step (R36-M3); one sub-id input per row (R36-M6); provisioned transition (R36-M7); wipe in C10/C11 (already in the spec); Nits (above) |
+| UI brainstorm ruling 2026-10-05 07:15Z, custody exit (supersedes this table's R36-I2 "not papered over" note) | §4.4 Expected OTP state: the precheck and the image check each read every OTP row (the full dump); provisioning's full dump, taken at its closing image check, is part of the board's record and the check sheet carries its hash (§4.6.2 check sheet item). Row P7 adds a row outside plan §3b's set that is not erased and not recorded for the revision id (H0 confirms retail units leave those rows empty); row C5 adds any row outside that set that differs from the provisioning record, (i), exposure from provisioning. The custody bullet states the reason, every OTP row compared, and drops *pending* |
+| UI brainstorm ruling 2026-10-05 07:15Z, `KEY_INVALID` at the offline check | §4.4 provisioned fixed bits and the check-sheet item: the check sheet records the value set at provisioning (clear or 0xC); the offline image check compares it, and the online app compares it when the id is typed; *pending* dropped |
+| UI brainstorm ruling 2026-10-05 07:15Z, unreadable lock row | Row P6: a page-lock row the precheck cannot read is (iii); row C8: at the image check it is (iii) unless a more severe row also applies |
+| UI brainstorm ruling 2026-10-05 07:20Z, item 1 (where the dump lives) | §4.4 Expected OTP state, the image check and the custody bullet: the offline image check compares rows outside plan §3b's set with the signed release's reference for the revision id and recomputes the check sheet's dump hash as a cross-check; the full dump is kept online only, in the registry; no offline store. Row C5 compares against that reference, in place of 07:15Z's "provisioning record" |
+| UI brainstorm ruling 2026-10-05 07:20Z, item 2 (P7 permanence) | Row P7's Outcome: a non-erased row outside plan §3b's set lifts only when a later release records those exact values for that id under the two-unit rule; the white-label and unreadable-row causes stay permanent |
+
+### R37
+
+Review R37 (`UI-R37-review.md`: 0 C / 4 I / 12 M / 7 N) on draft 22 at 15d51bf, with plan
+review R24's spec-side items (`PLAN-R24.md`: N7, M1, M6, M13) and the UI brainstorm
+rulings 2026-10-05 07:15Z, 07:20Z, 07:25Z and 07:40Z. The 07:25Z ruling settles the two
+points R37 left open (page 0's per-chip rows; the full dump's channel online), and the
+07:40Z ruling decides the five R37 findings that needed a ruling (R37-I3, I4, M8, M9,
+M10), so no row is pending. The 07:20Z row above on where the dump lives ("kept online
+only, in the registry") is corrected by 07:25Z item 2, the R35-M10 row's "only for an id
+with no record" by R37-I1, the R36-M7 row's "provisioned at P1" by 07:40Z item 5, and the
+R36-N6 row's public plates for a P9 board by 07:40Z item 7; they stay as history. Row ids
+P1 to P9 and C1 to C11 are unchanged; row C12 is new.
+
+| Finding | Fold |
+|---|---|
+| R37-I1 / plan R24-N7 P7 user text | Row P7's user text follows the per-cause permanence: for an id with no record, or a row outside plan §3b's set whose values no release records, a later release may know the revision; a white-label anomaly or an unreadable row is permanent, and the guide says to buy another SeedHammer new and sealed (07:20Z item 2) |
+| R37-I2 exposure question names the online computer | §4.4: "… connected to anything other than its own USB-PD supply and the offline Sitting computer (for example this online computer, or any other computer)?"; plan A9 mirrors (cross-file ask) |
+| R37-I3 holders never take seeds (07:40Z item 2) | §4.4 holder bullet and "The revision id goes online too": a holder's CHIPID is marked as having taken seeds when the online app issues that holder's plan; the creator answers the exposure question for a holder's engraver, and its text first says to ask the holder |
+| R37-I4 boot-ROM OTP writes for rollback (07:40Z item 1) | §4.4 Expected OTP state and step 4: v1 fork images, and every earlier fork release a Sitting release lists, carry no OTP rollback version and no TBYB flag; the release check enforces it with the pinned picotool's `info` (plan F9a, F9b), S4 tests the full dump byte-identical before and after step 4's boot, H0 reads rows 0x04e to 0x053 and `ROLLBACK_REQUIRED` on retail units; row C7's official release is benign only while it carries neither; §13: fork anti-rollback, beside key rotation. The fork-side cross-repo entry is drafted for the coordinator to file |
+| R37-M1 / plan R24-N7 P6 omits rows outside §3b's set | Row P6: "(a fixed-bit row, a plan §3b revision row, or a row outside plan §3b's set)", citing 07:15Z |
+| R37-M2 / plan R24-M6, N7 C2 and C8 unreadable rows | Row C2: "a row of the id's row set it cannot read, the lock rows of pages other than 1 and 2 included"; row C8: "a row with only fixed bits, or a row outside plan §3b's set; C2 takes every row of the id's row set …"; an unreadable lock row is (iii), in C8 for pages 1 and 2 and in C2 for the others. Plan C2/C8 to align (cross-file ask) |
+| R37-M3 how the offline check learns the sheet's values | §4.4 "No plan stick is needed": the user types the check sheet's `KEY_INVALID` value and dump hash into the check, or marks that the sheet has none yet; the image check compares them (C8, C3); step 6: provisioning's closing check compares neither and shows both, which the user writes on the sheet and types online |
+| R37-M4 online inputs; C3's "its copy"; typed returns | §4.4: the user types the `KEY_INVALID` value and dump hash beside the id after every image check (at the closing check, the values it showed), and a holder's report carries both (07:40Z item 3); the online app compares them with the registered ones, a difference being C3; C3's text reads "the check sheet, or the copy typed into Refugium, may be wrong"; §4.6.2 Channels and §10.1 now name four typed returns, the fourth being the `KEY_INVALID` value and dump hash; §4.6.3 item 9 and §8.1's step 4 and holder gate list them |
+| R37-M5 Condemned custody level | Condemned text: "until disposal, keep it at least as carefully as an ms1 plate, never where one is kept" |
+| R37-M6 / plan R24-M1 P8 on a seeded board | The spec's reading is kept, as it matches the registry's no-downgrade rule and C11: nothing is recorded online as P8, since no CHIPID was read; a board that has taken seeds is reported online as C11, identified by the check sheet's CHIPID and revision id with their check characters. Plan P8 and A9 to align (cross-file ask) |
+| R37-M7 rehearsal key (p2) in P4 and C5 | Rows P4 and C5: "the rehearsal key hash in any key slot of a CHIPID not on the rehearsal-board list (plan trigger p2)" |
+| R37-M8 sub-id (i)'s reason (07:40Z item 6) | §4.4: (i) decides exposure by itself "since a BOOTSEL host changed a fixed bit, slot 0's key, or a row outside plan §3b's set". The rows' routing is unchanged (see the report's flag) |
+| R37-M9 provisioned at P1 (07:40Z items 4 and 5) | §4.4 registry: a new state, provisioning in progress, set when a passing precheck (P1) is typed; provisioned only when the closing check's result, with its `KEY_INVALID` value and dump hash, is accepted, or a holder's report is verified. Row P1 says so. New row C12: an image check with no values on the check sheet on a board whose fixed bits are a prefix short of the complete sequence refuses with "Finish provisioning" and sends the user to the precheck's resume; nothing condemned, nothing recorded. Row P2 and C3: a complete board with no sheet values is the closing check only while the registry shows provisioning in progress, otherwise C3 (iii) |
+| R37-M10 retired by P9 (07:40Z item 7) | §4.4 Retired: the "may still engrave public plates" sentence and R36-N6's custody clause are dropped; a retired board does nothing in Refugium; the P9 text reads "This SeedHammer cannot be used in Refugium. Every plate needs another provisioned SeedHammer" |
+| R37-M11 rulings not named | Header, §15 intro and the R36 preamble name 07:15Z and 07:20Z, and the header and §15 intro also 07:25Z and 07:40Z |
+| R37-M12 §8 step 6 failure rows | Disconnect, jam or power loss: the plate is spoiled, destroyed and engraved again, with an image check (C6, C7) first if custody was broken; `picotool load --verify` mismatch: write once more, and if it repeats run an image check (C6, C7) before any further write (*default*) |
+| R37-N1 over-width line | Rewrapped; "can't" reads "cannot" |
+| R37-N2 P1 cells | Row P1: "Provisioning runs (a resumed run repeats steps 2 and 4 …)"; Condition adds "none of P4, P6 and P7 applies" |
+| R37-N3 mandatory writes | Step 1 names them once: slot 1's 16 key rows and its `KEY_VALID` bit, `DISABLE_OTP_BOOT` in its three copies, and the page locks of pages 1 and 2 |
+| R37-N4 picks | "… except P3, P8, C10 and C12, which record nothing" |
+| R37-N5 CHIPID-only producers | "… and C2, or any image-check outcome where C2 also applies, produce it" |
+| R37-N6 check-sheet item | Split: at the precheck, the CHIPID and revision id; at provisioning's closing image check, the `KEY_INVALID` value and dump hash; from the online app, each payload's digest |
+| R37-N7 R36 preamble history | The R36 preamble adds R35-N5 (replaced by R36-M8) and R35-M7 (narrowed by R36-M7) |
+| plan R24-M13 C7 with C9 | Row C9 repeats §4.4's "when both apply both are shown: install the pinned image, write the wipe payload, then check again"; the plan's Order paragraph mirrors it |
+| plan R24 other items | Plan-side |
+| 07:25Z item 1 page 0's per-chip rows | §4.4 Expected OTP state, custody bullet, image check, rows P7 and C5: page 0's per-chip rows (`CHIPID0` to `3`, `RANDID0` to `7`, `ROSC_CALIB`, `LPOSC_CALIB`, `NUM_GPIOS`, `INFO_CRC0` and `1`; H0 lists the exact rows from the datasheet) are excluded from the per-revision comparison and stay in the dump hash and the CHIPID comparison. Guard: page 0's factory write lock is a fixed bit, retail and provisioned value set (P6, C8 when not); if H0 finds it unlocked at retail, a spec change before S4 adds a per-chip-rows hash whose difference is (i) |
+| 07:25Z item 2 registry keeps the hash only | §4.4 registry and Expected OTP state: the registry keeps the dump hash, typed from the check sheet beside the id, never the dump; this corrects 07:20Z's "full dump kept online, in the registry"; only typed codes cross from offline to online |
+| 07:25Z (a) a lock's retail value | §4.4 revision bits and row P7: a lock holds its retail value when it equals the value recorded for the board's own revision id |
+| 07:25Z (b) dump hash input | §4.4 Expected OTP state: first 64 bits of SHA-256 over `refugium-otp-dump-v1` and all 4096 rows (64 pages of 64 rows, 24 raw bits each), framed as plan §3b says; H0 checks the count against the datasheet |
+| 07:25Z (c) unreadable lock row | Rows P6 and P7: an unreadable lock row is P6, whatever its page's lock |
+| 07:40Z items 1 to 7 | R37-I4, R37-I3, R37-M4 (item 3), R37-M9 (items 4 and 5), R37-M8 and R37-M10 rows above |
+| Pending | None: 07:40Z decides R37-I3, R37-I4, R37-M8, R37-M9 and R37-M10 |
+
+Addendum, UI brainstorm ruling 2026-10-05 07:45Z (on this round's flags):
+
+| Finding | Fold |
+|---|---|
+| 07:45Z item 1 sub-id (i)'s reason (supersedes the R37-M8 row's wording) | §4.4: (i) decides exposure by itself since a BOOTSEL host made "an added or changed boot key slot, a rehearsal key, or a written row outside §3b's set"; the table decides the outcome, the reason only describes it; no routing change |
+| 07:45Z item 2 page 0 lock | §4.4: retail `LOCK1` 0x040404 marked likely, pending H0; the 07:25Z fallback adds that if H0 confirms page 0 is not write-locked, page 0's write lock becomes a revision bit instead of a fixed bit, with the per-chip-rows hash, in the spec change filed before S4 |
+| 07:45Z item 3 / plan R24-N3 collision guard | Row P7: a known id whose preimage differs is permanent, with white-label anomalies and unreadable rows; the user text says so |
+| 07:45Z item 4 C3 text for a closing check outside provisioning | Row C3: the text explains step 6's closing-check rule, so a user who lost the sheet sees why |
+
+### R38
+
+Review R38 (`UI-R38-review.md`: 0 C / 3 I / 12 M / 8 N) on draft 22 at db4a686, with plan
+review R25's spec-side items (`PLAN-R25.md`: I1, I2, M3, M6, M10, N8, N9) and the UI
+brainstorm rulings 2026-10-05 07:50Z (a lock's retail value for a board with no revision
+id) and 08:05Z (five items). The 08:05Z ruling decides the four R38 findings that needed
+a ruling (R38-I2, I3, M8, M9) and plan R25-I2, so no row is pending. The R37 table's
+07:25Z (a) row ("the value recorded for the board's own revision id") is narrowed for a
+board with no id by 07:50Z, and the R37-M8 and 07:45Z item 1 rows' reason text is
+extended by 08:05Z item 5; they stay as history. Row ids P1 to P9 and C1 to C12 are
+unchanged.
+
+| Finding | Fold |
+|---|---|
+| R38-I1 / plan R25-N8 no-id retail lock (07:50Z) | §4.4 revision bits: when the board has no revision id, a lock holds its retail value when it equals that lock row's value in any recorded revision; no-id case only, so an unreadable row of the id's row set under such a lock stays P6, condemned (iii); V19 and V20 unchanged. Rows P6 and P7 say so |
+| R38-I2 closing check bound to the precheck (08:05Z item 2) | §4.4 registry, step 1, step 6, the image check's inputs and its code: the precheck entry is required before step 1 writes anything; the online app returns a short provisioning number, typed into the Sitting image at step 1 and folded into the closing check's code; closing values are accepted only with the matching code; at provisioning only typed codes cross, in both directions; the text says it guards against mistakes, not a user who lies. §4.6.2 Channels: the number adds no typed return. §8.1 step 3 gate names the entry. A holder's number source is marked *pending* (flagged) |
+| R38-I3 / plan R25-I1 seed session before the closing check (08:05Z item 3) | Step 6: the spec's one-button flow stays; the session's code is accepted only together with the closing values; a failed closing check is recorded by its row as usual; seeds count from the session's issue (07:10Z). Plan A9 aligns (cross-file ask) |
+| R38-M1 page 0's guard bits | §4.4 Expected OTP state and fixed bits: page 0's write lock is `LOCK_S` at read-only or stricter; `LOCK_BL` alone does not count ("No hardware effect", pico-sdk `otp_data.h`); H0 confirms how the copies combine |
+| R38-M2 / plan R25-M3 in-progress P7 loop | §4.4 registry: a P7 refusal for a CHIPID in progress is recorded by its cause, not rejected; a cause that may lift keeps it in progress (resume with the run's release or a later one), a permanent cause retires it (row P7). Row P7 and Retired say so; "in progress" stays in the no-downgrade list |
+| R38-M3 unknown id with an unreadable row | §4.4 revision bits and row P7: the refusal shows the unknown-id cause; a later release that records the id judges the row by that id's lock record (P6 or P7) |
+| R38-M4 holder's per-session return | Holder bullet: beside the code, in the report the creator types online, the holder gives the revision id, `KEY_INVALID` value and dump hash; the online app compares them |
+| R38-M5 / R38-N7 holder's exposure question | §4.4: for a holder's engraver the window starts at the issue of the holder's plan (07:40Z item 2), filled in as "<holder>'s plan, issued <date>"; the question names "their own offline Sitting computer" |
+| R38-M6 holder's report and C3 | §4.4 registry: a holder's verified report is exempt from both rules; row C3's Condition says it is not a closing check. Superseded by 08:15Z (a holder's closing report is a closing check; R39 table); kept as history |
+| R38-M7 / plan R25-M8 source of the typed values | The spec's reading is kept: the values typed after an ordinary check are the check sheet's, never values read from the board; plan A9 aligns (cross-file ask) |
+| R38-M8 / plan R25-M6 outside rows (08:05Z item 4) | §4.4 Expected OTP state and row P7: a row outside plan §3b's set must hold the value recorded for the id, erased where the record holds none; the precheck and the image check make the same comparison. P7's lifting clause reads "a row … that differs from the record" |
+| R38-M9 sub-id (i)'s reason (08:05Z item 5) | §4.4: "… or a written row outside §3b's set, or an OTP change between the provisioning reads"; no routing change |
+| R38-M10 rulings not named | Header and §15 intro name 07:45Z, 07:50Z and 08:05Z |
+| R38-M11 step-6 custody | §8 step 6, overwrite failed and its tick: kept at least as carefully as an ms1 plate, never where one is kept |
+| R38-M12 retired after taking seeds | Custody bullet and Retired: a board retired by P9 or P7 while the registry shows it has taken seeds gets the condemned custody and disposal (destroy the whole control board), since no later release can pass an image check on it |
+| plan R25-I2 `ROLLBACK_REQUIRED` (08:05Z item 1) | §4.4 fixed bits: `ROLLBACK_REQUIRED` is a fixed bit, retail and provisioned value clear; set at the precheck it is a permanent P7 refusal before any write (P6 excepts it), text "This SeedHammer has run firmware with a rollback version …"; H0's Done-when requires retail units clear, else 07:40Z item 1 is reconsidered; row C7 names C8 among the rows a rollback-versioned official boot trips. The text is superseded by 08:30Z item 6 (R39 table, R39-M5); kept as history [R40-N6] |
+| R38-N1 typed-return wording | §4.6.2 and §10.1: "about 65 bits (the 64-bit dump hash and one bit of `KEY_INVALID`), entered at provisioning's closing check or in a holder's report, and afterwards only compared" |
+| R38-N2 item 9 | §4.6.3 item 9: "the check showed or took" |
+| R38-N3 / plan R25-N9 C12 | Row C12: the empty prefix of a never-provisioned board is included ("Provision this SeedHammer"); "the registry entry, if any, is unchanged" |
+| R38-N4 "a later P5 or P9" | §4.4 registry: "a P5 or P9 during provisioning changes the in-progress state to condemned or Retired" |
+| R38-N5 reason grammar | §4.4: "since a BOOTSEL host is the cause of …", the ruling's phrase kept |
+| R38-N6 plan-side | Plan-side |
+| R38-N8 implicit-buy erase | §4.4 Expected OTP state and step 4: no partition table and a normal power-on boot, never a flash-update boot; the boot ROM's downgrade erase is set only for a flash-update boot (`varm_flash_boot.c`), and picotool 2.3.1's `load -x` requests one; the fork image's partition table and S4's picotool route are UNVERIFIED; S4's before-and-after test adds the flash outside the image and payload region (cross-file ask). The S4-route UNVERIFIED is stale (plan S4 never runs `load -x`), and the partition-table point is narrowed to the sealed image (R39 table, R39-N1); kept as history |
+| Known pending point: custody bullet's page-0 lock | Custody bullet: "which page 0's factory write lock, if plan H0 confirms it, keeps from any write" |
+| plan R25-M10 C10 menu id | The spec's reading is kept: C10 is not a pick and records nothing; plan A7 and A9 align (cross-file ask) |
+| plan R25 other items | Plan-side |
+
+Addendum, UI brainstorm ruling 2026-10-05 08:10Z (on the readings sent after the
+08:05Z fold; items 7 and 8 ruled in its update, also cited 08:10Z). It closes the
+holder's number source, which the R38-I2 row above marked *pending*; that row stays as
+history. Readings 2, 3, 5 and 6 were already folded and gain only the citation.
+
+| Finding | Fold |
+|---|---|
+| 08:10Z item 1 holder's provisioning number | §4.4 holder bullet: the creator's online app, which holds the holder's precheck entry, issues the number, and it goes to the holder with the holder's plan; the *pending* mark is dropped. Plan A9 mirrors it. Superseded by 08:15Z item 1 (the number goes back before provisioning step 1; R39 table); kept as history |
+| 08:10Z item 2 in-progress P7 by cause | Citation only: §4.4 registry and row P7 (a permanent cause retires, a cause that may lift keeps the entry in progress) |
+| 08:10Z item 3 `ROLLBACK_REQUIRED` | Citation only: §4.4 fixed bits (any of its three copies at the precheck, P7; found set at an image check, C8 (iii), now said in the provisioned values) and rows P7 and C8 |
+| 08:10Z item 4 power-on boot, no partition table | §4.4 Expected OTP state and step 4: the normal power-on boot cited; the fork image's partition table marked UNVERIFIED and made a check: plan F9a's and F9b's release check refuses an image with a partition table (`picotool info -a`), and plan H0 or F9 confirms; FOLLOWUPS `mr-gui-f9-no-otp-rollback` (updated at 1ed0eae) and mnemonic-engrave F-707 (being extended by the fork thread) cited |
+| 08:10Z item 5 closing code mismatch | Citation only: §4.4 registry ("refused and typed again, never accepted, and is not row C3") and row C3's Condition |
+| 08:10Z item 6 whole-board disposal | Citation only: custody bullet and Retired (a board retired by P9 or P7 that has taken seeds) |
+| 08:10Z item 7 permanent P7 on a board in progress | §4.4 registry, Retired and row P7 (Outcome and Exposure): Retired with no exposure only when no session number has been issued for the CHIPID; otherwise the 07:10Z marking stands, the exposure question is asked as for any retired board that has taken seeds, with the condemned custody and disposal |
+| 08:10Z item 8 re-typed precheck entry | §4.4 registry and row C3: the precheck entry typed again for a CHIPID in progress returns the same number; a re-typed revision id that differs is C3 (iii) |
+| Plan cross-file ask (plan R25-M4) | §4.4 registry: a closing check that ends in C4 records nothing; the entry stays in progress and its provisioning number is not used up. "Records nothing" is superseded by "records no state change (the id is noted)" (R39 table, R39-N2); kept as history [R40-N6] |
+
+### R39
+
+Review R39 (`UI-R39-review.md`: 0 C / 3 I / 7 M / 9 N) on draft 22 at 50d2acc, with plan
+review PLAN-R26's spec-side items (`PLAN-R26.md`: I1, I2, I3, M2, M3, M5, M9, M10), the
+UI brainstorm rulings 2026-10-05 08:15Z (the holder flow and the window start) and
+08:30Z (six items, on this round's flags), and the fork thread's 08:19Z report (relayed
+data, not a ruling). 08:30Z decides every finding that needed a ruling (R39-I2, I3, M2,
+M3, M5; PLAN-R26-M3, M5, M10), so no row is pending. The 08:10Z item 1 row, the R38-M6
+row and the R38-N8 row above are superseded or narrowed and stay as history. Row ids P1
+to P9 and C1 to C12 are unchanged.
+
+| Finding | Fold |
+|---|---|
+| R39-I1 / PLAN-R26-I1, I2 holder flow (08:15Z items 1 and 2) | §4.4 holder bullet: the holder reports the precheck's CHIPID and revision id first; the creator types them, the online app records the CHIPID in progress (the holder's) and returns the number, which goes back with the guide or kit before provisioning step 1; the holder provisions and reports the closing values with the closing code, written on their own check sheet (blank lines with the guide or kit; the plan page does not exist yet); the online app accepts them only with a code matching the number (a mismatch is refused and typed again); the plan is issued after that, with the seeds-taken mark at its issue (07:40Z item 2). Guide order restated. Registry and row C3: a holder's closing report is the closing check of its in-progress entry, under the same rules, replacing R38-M6's exemption. Header and the 08:10Z item 1 row cite 08:15Z |
+| R39-I2 / PLAN-R26-I2 holder's closing code (08:30Z item 2) | §4.4 "Its code", the image check's typed inputs and §4.6.2 "A holder's run": a holder's provisioning closing check takes neither the holder id nor the seat number and shows the no-session closing code, over the provisioning number and the CHIPID; §4.6.2's holder sentence is qualified "after the holder's plan is issued". Ruled, not *default* |
+| R39-I3 / PLAN-R26-I3 one-button code (08:30Z item 1, option (b)) | §4.4 step 6, "Its code", §4.6.2 Channels and §8.1 step 3 and step 4 gates: the closing check that opens a session shows two codes, once in a board's life: the closing code (provisioning number and CHIPID), typed online, and the session's ordinary code, unchanged, which the fork checks as at any session; the number is never folded into the session's code; the online app accepts the session's code only with the matching closing code. This narrows 08:05Z item 2's single folded code; the "one button entry does both" wording is dropped. §4.6.2 "The plan comes first" and §14 item 8 are unchanged, since the fork's plan and code are unchanged |
+| R39-M1 / PLAN-R26-M2 window start (08:15Z item 3) | §4.4 exposure rules: for a CHIPID with a session number issued and no passing check, every window, (i)'s included, starts at that issue, and the question names "session N, issued <date>"; cited in the registry's retirement sentence, step 6, the Retired paragraph and the P7 and P9 Exposure cells |
+| R39-M2 / PLAN-R26-M3 P9 exposure (08:30Z item 3) | Registry, Retired and row P9's Exposure: a P9 retirement after a session number was issued asks the exposure question, counted from that issue, as P7 does |
+| R39-M3 / PLAN-R26-M5 P7 cause precedence (08:30Z item 5) | Registry and row P7 (Outcome and user text): the permanent cause wins, so a board in progress is Retired; both causes are shown, the permanent one first; an unreadable row not judged under the unknown-id cause (R38-M3) is not a permanent cause |
+| R39-M4 P7's stale H0 clause | Row P7's Condition: "(plan H0 records each revision's non-empty rows outside §3b's set from retail units)". §15's 07:15Z row is history and keeps its wording |
+| R39-M5 `ROLLBACK_REQUIRED` text (08:30Z item 6) | Row P7's user text: under P7's usual headline, the cause reads "This SeedHammer's OTP carries a rollback flag; it can't be used with Refugium"; routing (any copy, permanent P7) unchanged |
+| R39-M6 P1 and P2 user texts | Row P1: "Type the CHIPID and revision id into Refugium, then type the provisioning number it shows into the Sitting; steps 2 to 6 follow" (a holder's variant per 08:15Z); row P2: type the number Refugium shows, or mark "no number" when it shows none |
+| R39-M7 wrong provisioning number in the Sitting | §4.4 registry: refused again, the online app shows the CHIPID's number and says "Run the closing check again and type this number into it" (matches plan A9) |
+| R39-N1 / fork thread 08:19Z partition table | §4.4 Expected OTP state: the S4-route UNVERIFIED is dropped (plan S4 never runs `load -x` or a flash-update reboot and tests its command log); the unsealed fork images at c0f9379 carry no partition table (one picobin block, an `IMAGE_TYPE` item and the last item, from TinyGo's `rp2350_embedded_block.s`; mnemonic-engrave F-707 extended at 3098076, PR 10); the sealed image stays UNVERIFIED and the F9a/F9b release check proves it. The R38-N8 row is marked as history |
+| R39-N2 C4 at the closing check | §4.4 registry: "records no state change (the id is noted, as at row C4)" |
+| R39-N3 C3 re-typed precheck entry | Row C3: Check "Image check, then online; or the online precheck entry"; user text adds that the revision id now differs from the one this board's provisioning started with |
+| R39-N4 / PLAN-R26-M9 test order | §4.4 registry and row C3: the state is tested first; closing values for a CHIPID not in progress are C3 whatever their code; only for a CHIPID in progress is a mismatched code refused and typed again |
+| PLAN-R26-M9 lost sheet, no number | §4.4 step 6 and row P2: a user with no number (complete board, entry not in progress) runs the closing check with "no number" marked, and the online app records C3 (*default*) |
+| PLAN-R26-M10 Retired by P9 terminal (08:30Z item 4) | §4.4 registry, Retired and rows P1 and P9: Retired is terminal for every cause; a precheck entry for a Retired CHIPID is refused with "This SeedHammer was retired" and no number is issued |
+| R39-N5 quotation mark | §8 step 6: the second ending tick opens its quotation |
+| R39-N6 lock-copy combination | §4.4 Expected OTP state: per-bit majority, citing `otp_data.h` ("Locks are stored with 3-way majority vote encoding"); H0 confirms against the datasheet |
+| R39-N7 check characters | §4.4 registry: the provisioning number carries check characters, checked when typed into the Sitting |
+| R39-N8 "step 1" | §4.4: "provisioning step 1" where the number is meant; §8.1: "wizard step 1" |
+| R39-N9 / PLAN-R26-M6, N4 plan-side differences | Plan-side: C3's condition clauses and C7's C8 mention are already in the spec's rows; §3b's "likely" mark and A10's timing wording are the plan's |
+| Pending | None: 08:30Z decides R39-I2, I3, M2, M3 and M5 and PLAN-R26-M3, M5 and M10 |
+
+**Addendum, UI brainstorm ruling 2026-10-05 08:35Z.** Both readings are confirmed as
+rules, the custody exit is checked for consistency, and the two holder-flow choices are
+ruled. The PLAN-R26-M9 row above keeps its *default* mark as history.
+
+| Point | Fold |
+|---|---|
+| 08:35Z item 1 lost sheet, no number | §4.4 step 6 and row P2: a closing check run with "no number" marked on a complete board whose entry is not in progress is recorded as row C3 (iii); a rule, the *default* mark dropped |
+| 08:35Z item 2 every Retired cause terminal | §4.4 registry, Retired and rows P9 and C11: Retired is terminal for every cause (P7, P9 and C11); no later release, image check or entry lifts it; no Retired text offers any exit. Row P7's user text: "a later release may know the revision" is not added when a permanent cause also applies or the CHIPID is Retired |
+| 08:35Z consistency check, custody exit: states reached | A board under the custody rule has taken seeds, so its CHIPID is provisioned, in progress (a session number issued before the closing check; a P7 cause that may lift keeps it there; a closing check ending in C4 keeps it there), Retired (P7 or P9 after a session number's issue, or C11) or condemned. A provisioned board stays provisioned through C1, C4 (state unchanged), C7, C9 and C10. Unprovisioned or no entry never takes seeds |
+| 08:35Z consistency check, custody exit: ruling | The exit applies to exactly one state: **provisioned** with seeds, the creator's or a holder's; the online app accepts the passing result only for a CHIPID held as provisioned. In progress with seeds reaches it only once its closing check is accepted (provisioned) and a later image check passes. Condemned and Retired (every cause) are terminal and never offered it; their texts give the whole-board disposal. The exit therefore still applies to something and is kept, not deleted. Stated in the custody bullet (with the kit notes' and the Condemned and Retired texts' sentence) and §10.1 |
+| 08:35Z holder-flow item 1 | §4.4 holder bullet and the holder's guide order: the holder's provisioning number is printed on the holder's own check sheet, sent with the guide or kit; a rule |
+| 08:35Z holder-flow item 2 | §4.4 holder bullet, registry and provisioning step 1: the Sitting asks for the number after the read-only precheck and before provisioning's first write, for holders and creators alike; a rule |
+
+### R40
+
+Review R40 (`UI-R40-review.md`: 0 C / 0 I / 7 M / 7 N) on draft 22 at 6ea90f0, with plan
+review PLAN-R27's spec-side items (`PLAN-R27.md`: M1, M2, M4, M5, N6, N7) and the UI
+brainstorm ruling 2026-10-05 08:55Z, which confirms four readings as rules: (1) a
+condemning result escalates a Retired CHIPID to condemned, which never goes back; (2)
+every window with no passing check counts from the first session number issued; (3)
+C3's lost-sheet reason is a wording fix only; (4) the holder writes the CHIPID and
+revision id by hand on blank lines (folded in the R40-M2 row; "four" per R41-N4). R40-M4's P1-entry rule stays *default*.
+The 08:35Z holder-flow item 1 row above ("sent with the guide or kit") and the R39-I1
+row's "before provisioning step 1" and "blank lines with the guide or kit" are narrowed
+by R40-M1 and R40-M2 below and stay as history. Row ids P1 to P9 and C1 to C12 are
+unchanged.
+
+| Finding | Fold |
+|---|---|
+| R40-M1 "before provisioning step 1" | Header, §4.4 holder bullet (twice) and registry: the holder's number arrives after the read-only precheck and before provisioning's first write (08:35Z holder-flow item 2); "The precheck entry is required before provisioning writes anything". The holder's guide reaches the holder before their precheck, since its first instruction is to run it; the check sheet carrying the number follows once the creator has typed the precheck entry (*default*). Row P1's holder variant aligned. Plan A9's quotation of "before provisioning step 1" follows (cross-file ask) |
+| R40-M2 / PLAN-R27-M4 holder's check sheet | §4.4 holder bullet and guide order, row P1 and §4.6.2 "The paper": the holder's own check sheet is printed by the creator's online app with only the provisioning number and its check characters (08:35Z holder-flow item 1), and blank lines on which the holder writes the CHIPID and revision id by hand at the precheck and the two closing values at the closing check; the CHIPID and id are not printed, so the sheet stays the holder's own copy of what the board showed (PLAN-R27-M4 option (a); R40-M2's printed-lines fix is not taken). A holder who stopped after the precheck runs it again and then types the number. Plan A11 aligns (cross-file ask) |
+| R40-M3 / PLAN-R27-N7 window start (08:55Z item 2) | §4.4 registry, step 6, the exposure rules, the question's fill-in, Retired and the P7, P9 and C11 Exposure cells: a CHIPID with no passing check counts every window from the issue of the first session number issued for it; C11's cell reads "counted from its last passing check, or, with none, from its first session number's issue". Ruled, not *default* |
+| R40-M4 P1 entry on a held CHIPID | §4.4 registry and row P1's Outcome: a precheck entry for a CHIPID held as provisioned or condemned is refused and issues no number (no downgrade; the board is not the one held under that CHIPID, or the CHIPID was mistyped; the user is pointed to the guide); one for a CHIPID recorded unprovisioned, or with no entry, is recorded in progress like any new entry (*default*). Plan A9 adds the tests (cross-file ask) |
+| R40-M5 Retired and the image-check pointer | §4.4 registry's no-downgrade sentence: for a Retired CHIPID the online app shows the Retired text for its cause instead of pointing to an image check |
+| R40-M6 lost code at a one-button closing check | §4.4 "Its code": for a session opened at provisioning's closing check, while the CHIPID is in progress, the disabled mint reason says "Run the closing check again on the offline computer, typing the provisioning number and session N; it shows both codes again"; step 6: while the entry is in progress the closing check may be run again whatever the sheet already holds, marking that the sheet has no values yet. Plan A9 adds a test (cross-file ask) |
+| R40-M7 C3's lost-sheet reason (08:55Z item 3) | Row C3's user text: for a CHIPID held as provisioned, "a lost sheet can't be checked against the board" (a closing check compares nothing with what the board held at provisioning); for a CHIPID with no entry, the earlier reason stays. Wording only; 08:35Z item 1's routing is unchanged, and R40-M7's alternative (giving back the registered values) is not adopted |
+| R40-N1 / PLAN-R27-N6 holder's window reason | §4.4 exposure rules: "A holder's code carries no session number and the holder takes no seed before their plan is issued (holder bullet above), so …"; the rule is unchanged |
+| R40-N2 one-button closing code in the step-3 lists | §4.6.3 item 9 and §8 step 3: "and, for a session opened at provisioning's closing check, its closing code with the closing values"; §8.1: "the session's own code (typed on the fork, and online with the closing code) and the closing code" |
+| R40-N3 P7 "recorded unprovisioned" | Row P7's user text: "For a CHIPID not in progress, recorded unprovisioned, …" |
+| R40-N4 states not in progress | §4.4 registry: "a CHIPID in any state but in progress (unprovisioned, provisioned, Retired, condemned or with no entry)" |
+| R40-N5 P2 holder variant | Row P2: "(a holder: the number on their own check sheet)" |
+| R40-N6 §15 drift | §15 intro names 08:35Z (and 08:55Z, R40, PLAN-R27 and the framework addendum); the R38 "plan R25-I2" row and the R38 addendum's "Plan cross-file ask (plan R25-M4)" row are marked superseded and kept as history |
+| R40-N7 sub-id (i)'s reason | §4.4: one list, "an added or changed boot key slot, a rehearsal key, a written row outside §3b's set, or an OTP change between the provisioning reads", plan A7's shown string, noted as merging 07:45Z item 1 and 08:05Z item 5 without changing either |
+| PLAN-R27-M1 closing code only on a pass | §4.4 step 6: the closing code, the dump hash and the `KEY_INVALID` value are shown only when the closing check passes, as any check's code is; a closing check that does not pass (a condemning row, C4, C7 or C9) shows its row and pick and none of them. Mirrors the plan's fold of PLAN-R27-M1 |
+| PLAN-R27-M2 the "no number" closing code | §4.4 step 6: the "no number" mark is its own input to the closing code, never a number such as zero, so a no-number input never equals a numbered one; the "no number" form is recognised by its typed mark, not by the code's value (two short codes can coincide), and the Sitting shows the mark beside the code; plan A7 defines the encoding (presence byte 0x00 alone, or 0x01 and the number) and vectors |
+| PLAN-R27-M5 condemning result on a Retired CHIPID (08:55Z item 1) | §4.4 registry and Retired: terminal means no exit, not no escalation; a condemning result on a Retired CHIPID (any condemned row, C3 included) records it condemned, with that row's sub-id, text and exposure, and it never returns to Retired. Ruled, not *default* |
+| Plan-side differences (R40, not counted) | A9's "since provisioning, <date>" fill-in, A11's printed CHIPID and id (R40-M2), A9's "before provisioning step 1" (R40-M1), and A9 tests for R40-M4 and R40-M6: plan-side (cross-file asks) |
+| PLAN-R27-M6 session number only in progress or provisioned | §8.1 step 3: a session number is issued only for a CHIPID in progress or provisioned; Start or Resume is refused for any other state (plan A9, S4) |
+| PLAN-R27-M7 custody exit is text only | §4.4 custody bullet: the exit is text in the kit notes and the registry view, with no online action (plan §3b, A9) |
+| PLAN-R27-M8 provisioning as a window's start | §4.4 exposure rules: provisioning, as a window's start, is the P1 (precheck) entry (plan A9) |
+| PLAN-R27-M9 where the "later release" line is left out | §4.4 row P7's user text: left out by the Sitting for a permanent cause, by the online app for a Retired CHIPID (plan A7, A9) |
+| Pending | None: 08:55Z decides R40-M3, R40-M7 and PLAN-R27-M5; R40-M4 and the guide's timing (R40-M1) are *default* (the guide's timing since confirmed, 09:25Z item 2; RC2-N5) |
+
+### Slint addendum
+
+The framework addendum `design/SPEC_framework_slint.md` (refugium-wallet PR 3, head
+commit 12d81b1c183006a83c19c19f074600f7adfe088f, merged at a8dd5f2) proposes, in its
+§10, changes to this spec and to the plan. The UI brainstorm thread ruled on them,
+relayed (UI brainstorm ruling 2026-10-05 06:36Z): P-1 to P-11, P-15, P-17 ("none"), P-19 to P-22 adopted as proposed;
+P-6 with its interim; P-12 and P-14 adopted; P-13 held (accepted later, Brian's decision 2026-10-05 10:35Z); P-13a already settled; P-16's
+two bullets and helper note adopted verbatim as the owner's copy; P-18 adopted as the
+proposed default, *pending* Brian (O-8). The addendum's open items O-1, O-2, O-5 to O-8,
+O-10 and O-12 stay open in plan §9, cited to the addendum; this spec answers none of
+them. Plan-targeted proposals are the plan's to fold and are listed here only.
+
+| Proposal | Fold |
+|---|---|
+| P-1 §4.5 Framework | §4.5: Brian adopted Slint (pure Rust) on 2026-10-05 at 03:41 UTC, after the spike, with one Nix flake cross-building all three platforms; how this spec's rules are met in Slint and how builds are made reproducible is in `design/SPEC_framework_slint.md`, which this spec governs; the rest stays framework-neutral. Cites PR 3's head commit |
+| P-2 §14 item 1 | §14 item 1: closed by Brian (2026-10-05 03:41), Slint; still open under the plan's gate G: macOS builds (addendum G-14, O-1) and the Slint licence (addendum O-5) |
+| P-3, P-4, P-5, P-6, P-7, P-8, P-9, P-10, P-11 | Plan-side (gate G, §9 item 1, §0 Baselines with PR 3's head commit, A0 with its interim on O-10, R1, R4, A0 and A0d, S1, lane U) |
+| P-12 secret widget for the passphrase and RPC password | §10.1: the profile passphrase and the RPC password use the secret text-field widget, though they are not secrets in §10.1's sense (O-11 decided for this point) |
+| P-13 residuals of key events and displayed words | Accepted (Brian's decision, 2026-10-05 10:35Z, "Accept" on the P-13 card): §10.1 gains the addendum's residual bullet (single keystrokes and single displayed words may stay in freed memory; no full secret assembled outside the locked buffer; core dumps off while a secret is held). O-11 closed |
+| P-13a Jade in v1 | No text change: v1 is Coldcard only and Jade is deferred (Brian, decision card 2026-10-05 03:41Z), as §4.3, §13 and §14 item 3 already say; the addendum's off-by-default-feature text is not folded, since Jade is simply absent from v1. Plan §9 item 3 is the plan's |
+| P-14 secret fields in the accessibility tree | §10.1 (and §5.5's wording): by default a secret field is exposed by its role and a label such as "Passphrase, 14 characters, hidden", without its value; the value only after the per-screen opt-in, with its warning. Amended by UI brainstorm ruling 2026-10-05 09:20Z, item 4: the label is "Passphrase, hidden" and the length comes only after the opt-in (R41 table, R41-N8) |
+| P-15 Core discovery | §4.2 "Finding the node": the cookie in the network-specific data directory, or `-rpccookiefile`; Core 28.0's Windows move to `%LOCALAPPDATA%\Bitcoin`, both checked; an unreadable cookie gives a clear error and the `rpcauth` path; `test` and `testnet4` kept apart; custom signets told apart. Plan A1's part is the plan's |
+| P-16 crashes, logging and residual writes | §10.3: "Crashes and logging" and "Residual writes" bullets and the helper note, verbatim as the owner's copy (edited since with the owner's word, UI brainstorm ruling 2026-10-05 09:20Z, item 5: R41 table); the crash text never says what did or did not happen; the next-start guidance after a send cites its dependency on P-21 |
+| P-17 software rendering control | None: no visible control; the choice stays the addendum's command-line flag or environment variable (G-4). No text change |
+| P-18 D1 architectures | §2 D1: Linux and Windows on x86_64, macOS universal (x86_64 and arm64), the proposed default, *pending* Brian (addendum O-8); not asked now |
+| P-19, P-20, P-21, P-22 | Plan-side (§8 risk 7, lane A's `unwrap_used`/`expect_used`, the pending-broadcast record in A2, A4 and U2, A0's static-Nix precondition). §10.3 cites P-21 |
+| Open items O-1, O-2, O-5 to O-8, O-10, O-12 | Open; not answered here. O-6 is cited at D3 [R41-N7], O-8 at D1, O-11 at §10.1, closed (P-12 and P-14 decided; P-13 accepted, Brian's decision 2026-10-05 10:35Z) |
+
+### R41
+
+Review R41 (`UI-R41-review.md`: 0 C / 0 I / 9 M / 8 N) on draft 22 at 132005f, with the
+UI brainstorm ruling 2026-10-05 09:20Z: item 3 confirms R41-M8's reading of 08:30Z item
+1; item 4 amends P-14 (R41-N8); item 5 gives the owner's word to edit P-16's verbatim
+copy as proposed (R41-M5, R41-M6, R41-N1), recorded below as owner edits; items 1, 2
+and 6 are plan-side (O-10 and S1's builders, R4's mirror wording, U1's test pending
+P-13). The R41-N6 edit to the same copy and R41-M4's reading are confirmed by the same
+09:20Z ruling. The review's addendum defects and its plan-side differences are the framework thread's and
+the plan's. Row ids P1 to P9 and C1 to C12 are unchanged.
+
+| Finding | Fold |
+|---|---|
+| R41-M1 secret displays | §10.1: a secret display (words or an ms1 string shown, not typed: the hot child's words, a seed loaded from its plate) follows the secret-field rule: its role and a label such as "Word 3 of 24, hidden" by default, the words only after the opt-in; §5.5: "The values of secret fields and secret displays are the one exception" |
+| R41-M2 revision id in a holder's closing report | §4.4 holder bullet and the holder's guide order: the holder reports the revision id their closing check showed, with its check characters (compared on screen with the id written by hand on their sheet), beside the `KEY_INVALID` value, dump hash and closing code; the online app compares the id with the registered one as at the creator's closing check, a difference being row C3. Plan A9 holder gate (3) and its test follow (cross-file ask) |
+| R41-M3 exposure on escalation from Retired | §4.4 registry and the Retired paragraph: when a Retired CHIPID is condemned, an exposure question already answered at its retirement stands and is not asked again; (i) and (ii) expose by themselves. Matches plan A9 |
+| R41-M4 the testnet profile's chain (09:20Z) | §4.2 new bullet "Which chain 'Testnet' is" (UI brainstorm ruling 2026-10-05 09:20Z, not *default*): the chain is bound at creation and never switches; a testnet profile is bound at creation to `testnet4` when the node is Core 28.0 or newer, else to `test` (testnet3); a node on the other chain is "wrong network for this profile"; node floor consequence: `testnet4` needs Core 28.0 (`chaintype.cpp`, absent at v27.0, present at v28.0, checked), so 26.0 and 27.x serve only testnet3, which Core 28.0 marks deprecated (`chainparamsbase.cpp` at v28.0, checked); mainnet, signet and regtest keep the 26.0 floor; the profile's text tells a Core 26 or 27 user that testnet3 is deprecated ("Your node is Core <v>: this profile uses testnet3, which Bitcoin Core 28.0 deprecated; testnet4 needs Core 28.0 or newer."). Plan A1 names the mapping in its chain-map test (cross-file ask) |
+| R41-M5 P-16's pointers (owner edit, 09:20Z item 5) | §10.3 "Crashes and logging": "follow the resume rules (§4.6.3, §4.6.5) and the wipe rule (§4.4), and treat a plate not shown as 'engraving completed' as §8 step 6, §8.2 and §4.6.3 'Resume' direct"; the SeedHammer engraves on its own USB-PD supply, disconnected from both computers (§4.4 "Each cycle"), so a crash interrupts a payload write, never an engraving; the closing sentence drops "or an engraving" and now reads "false after a broadcast, or during a payload write". Owner edit of the verbatim copy |
+| R41-M6 residual writes (owner edit, 09:20Z item 5) | §10.3 "Residual writes": "A sitting writes no file outside the sitting drive, tmpfs included; the writes its steps name (provisioning's writes, payloads and wipe payloads to the SeedHammer, a plan stick's wipe) are not residual writes." Owner edit of the verbatim copy |
+| R41-M7 condemned CHIPID at the precheck entry | §4.4 registry and row P1's Outcome: a precheck entry for a CHIPID held as condemned is refused with the Condemned text (condemned is terminal), not the "not the board Refugium holds" text; the no-downgrade pointer shows the Retired or the Condemned text for a Retired or condemned CHIPID, since no image check lifts either. Plan A9 follows (cross-file ask) |
+| R41-M8 one-button acceptance (09:20Z item 3) | §4.4 step 6: while the CHIPID is in progress, the closing values, the closing code and the session's code are one entry, accepted or refused together (refused, typed again); once the CHIPID is provisioned, that session's code is accepted from an ordinary image check of session N like any session's. Ruled, not *default*. Plan A9 adds the tests (cross-file ask) |
+| R41-M9 "since" in the exposure question | §4.4: the question reads "During or since <the last passing check>, did …", so the named session (session N, the session a passing check opened, provisioning or a holder's plan issue) is inside the window; window unchanged. Plan A9's text test follows (cross-file ask) |
+| R41-N1 "and nothing else" (owner edit, 09:20Z item 5) | §10.3: "with the version and the source location, and nothing else but the documented hints: it never says what did or did not happen". Owner edit of the verbatim copy |
+| R41-N2 (i)'s window start | §4.4 exposure rules: with a session issued and no passing check, every window but (i)'s starts at the first session number's issue; (i)'s start, the P1 entry, precedes it and exposes the same seeds |
+| R41-N3 C3's lost-sheet reason | Row C3's user text: for a provisioned CHIPID, "Without its check sheet, this board can't be checked against what it held at provisioning: a closing check compares nothing, so it would accept any change made since"; for any state but provisioned or no entry, "Refugium shows no provisioning in progress for this SeedHammer". Wording only, under 08:55Z item 3 |
+| R41-N4 citations of 08:55Z item 4 and 08:35Z | 08:55Z item 4 cited in the §4.4 holder bullet (twice), §4.6.2 "The paper" and the header; the R40 intro says "four" readings; "printed" is cited to the R40-M2 fold and plan A11, and 08:35Z holder-flow item 1 only for the number going on the holder's own sheet |
+| R41-N5 the holder's re-run precheck | §4.4 holder bullet: the CHIPID and id are written "from their Sitting's precheck screen (the precheck run again if the Sitting was stopped)", matching the guide order and row P1. Plan S4 "Codes and records" aligns (cross-file ask) |
+| R41-N6 P-16's helper note (owner edit, 09:20Z) | §10.3 "Residual writes": "Note for the owner" dropped and "the addendum's G-4 no-write test" written. Owner edit of the verbatim copy under UI brainstorm ruling 2026-10-05 09:20Z, not *default* |
+| R41-N7 D3 packaging | §2 D3: "Packaging is Brian's (*pending*, framework addendum O-6); the framework thread recommends …"; the Slint table's open-items row cites O-6 at D3 |
+| R41-N8 P-14's label (09:20Z item 4) | §10.1: the default label is "Passphrase, hidden"; the value and its length are exposed only after the opt-in. Amends P-14's adopted text; the Slint table's P-14 row notes the amendment. Ruled, not *default* |
+| Addendum defects 1 to 8 | Not folded here: the framework thread's (`design/SPEC_framework_slint.md` is not edited by this thread) |
+| Plan-side differences | "With the guide or kit", A1's custom-signet mechanism on nodes before 29.0, the S4 P7 Exposure cell, and A9's wording for R41-M2, M3, M7, M8 and M9: plan-side (cross-file asks) |
+| Pending | None: 09:20Z decides R41-M4, R41-M8, R41-N6, R41-N8 and the P-16 owner edits (R41-M5, M6, N1) |
+
+### Re-check R28/R41
+
+The re-check `RECHECK-R28-R41.md` (0 C / 0 I / 9 M / 7 N, cited RC28-*) of the R41 fold
+and the plan's PLAN-R28 fold at 23d2c43, with the UI brainstorm rulings 2026-10-05
+09:25Z (item 1, plan A1's block-1 fallback, is plan-side; item 2 confirms the holder's
+guide-first flow) and 09:30Z (item 1: the P-16 edits beyond R41's proposals are owner
+edits, the PD-supply claim to be verified in the plan's R2; item 2: "Word 3, hidden";
+item 3: F9a's builders, plan-side). Row ids P1 to P9 and C1 to C12 are unchanged.
+
+| Finding | Fold |
+|---|---|
+| 09:25Z item 2 the holder's guide first | §4.4 holder bullet: the guide reaches the holder before their precheck and carries no number, cited to 09:25Z item 2; the *default* mark dropped |
+| RC28-M1 header | The header's "(*default*)" on the testnet profile's chain dropped: the UI brainstorm thread relayed at 09:20Z its confirmation of both the mapping and the Core 26/27 deprecation line (not quoted verbatim; RC2-N1) |
+| RC28-M2 testnet profile with no node | §4.2 "Which chain 'Testnet' is": a testnet profile created with no node reachable is bound at its first successful connection, before any address is shown (*default*). Plan A1 owns the chain label and the testnet3 text, with tests (cross-file ask) |
+| RC28-M3 P-16's extra edits (09:30Z item 1) | Confirmed as owner edits (the PD-supply sentence, the dropped "or an engraving", the §4.6.3 "Resume" pointer, "provisioning's writes"). §10.3 marks the PD-supply sentence a device claim to be verified in the plan's R2 rehearsal; if R2 finds otherwise, "or an engraving" goes back in |
+| RC28-M4 next-start states | Plan-side (S5's payload-write record, U3's plate guidance at the online app's next start); §10.3 unchanged |
+| RC28-M5 secret display label (09:30Z item 2) | §10.1: "Word 3, hidden" by default, the word count and the words only after the opt-in |
+| RC28-M6 holder's missing line | §4.4 holder bullet: a report missing the revision id, the `KEY_INVALID` value or the dump hash is refused and typed again, recording nothing (*default*). Plan A9 follows |
+| RC28-M7 one entry against C3 | §4.4 step 6: an entry with that session's code missing or mistyped is refused and typed again before any verdict, except that a revision id differing from the registered one is row C3 whether or not the session's code is there (*default*). Plan A9 follows |
+| RC28-M8, M9, N1 to N4, N6 | Plan-side |
+| RC28-N5 "which" | §4.4 holder bullet: "the creator sends that sheet to the holder once the precheck entry is typed" |
+| RC28-N7 row P1's citation | Row P1's user text: "printed there by the R40-M2 fold", 08:15Z item 1 and 08:35Z holder-flow item 1 cited for the number going back on the holder's own sheet |
+| RC2-M1 order of the one-entry checks | §4.4 step 6: (1) a closing code not matching the provisioning number is refused and typed again, never row C3; (2) once it matches, a differing revision id is row C3 whether or not the session's code is there; (3) then a missing or mistyped session code is refused and typed again (*default*). Plan A9 and its test follow |
+| RC2-M2 to M4, N7 | Plan-side (U1 depends on A1; A9 records the per-plate "engraving completed" mark, *default*; S6's run-in-progress record; A1's default-signet node) |
+| RC2-N1 RC28-M1's basis | The row cites the 09:20Z confirmation as relayed by the UI brainstorm thread, not verbatim |
+| RC2-N5 stale *default* | The "Pending" row notes the guide's timing since confirmed (09:25Z item 2) |
+| Pending | None: 09:25Z and 09:30Z decide the guide timing, RC28-M3 and RC28-M5; RC28-M2, M6 and M7 (as ordered by RC2-M1) are *default* |
+| 09:45Z item 1: custom signets | §4.2 "Finding the node": on Core 26.0 to 28.x a custom signet's `signet_challenge` comes from `getblocktemplate` with rules `["segwit","signet"]` (non-main chains skip the not-connected and initial-sync checks), Core 29.0 and later from `getblockchaininfo`; the source lines are cited and marked verified by reading the source, not by running a node. Plan A1 follows |
+| 09:45Z item 2: three defaults confirmed | §4.2 "Which chain 'Testnet' is" (no node reachable, bound at first connection), §4.4 holder bullet (a missing line is refused and typed again) and §4.4 step 6 (the check order) are rules, the *default* marks dropped; the plan's per-plate "engraving completed" record (A9) and S6's "run in progress" record likewise. RC28-M2, M6, M7 and RC2-M1, M2 to M4 rows above stay as history |
+
+### 09:50Z ruling
+
+| Item | Fold |
+|---|---|
+| 09:50Z item 1: §4.5 macOS (P-1) | §4.5: the Nix flake's Linux and Windows builds are proven; macOS has not been attempted yet (addendum G-14, O-1). The P-1 row above stays as history |
+| 09:50Z item 2: P-23 archives | Plan only (S7, F9b, R4); no spec text changes |
+
+### Brian's decision 2026-10-05 10:35Z (P-13)
+
+| Item | Fold |
+|---|---|
+| P-13 accepted | §10.1: new "Residual" bullet, the addendum's P-13 text verbatim; the P-13 placeholder row above replaced. O-11 closed (P-12, P-13 and P-14 all decided); the Slint addendum table's intro and open-items row now say so; the draft note's "held" and the R41 table's intro ("U1's test pending P-13") stay as history. RECHECK-1035 (Sonnet): 0C/0I/3M/2N, folded; its Nit 2 (the addendum's own O-11, P-13 and §3 rows) is the framework thread's |
