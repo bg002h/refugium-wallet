@@ -2,7 +2,8 @@
 
 > **Status: DRAFT 30, 2026-10-05, post-merge owner sync.** Draft 30 records Brian's
 > 13:51Z ruling: macOS is a tier 2 build priority (§1 "Platform tiers"), so gate G
-> closes on Linux and Windows and G-14 moves out of it. Draft 29 records Brian's
+> closes on Linux and Windows and G-14 moves out of it, and his 13:52Z answer on O-13:
+> v1.0 ships without waiting for macOS. Draft 29 records Brian's
 > 11:07Z answers: ship the .deb (O-6), the Sitting image is not an embedded system
 > (O-5), and the permanent macOS half of G-13 runs on the 13764k self-hosted runner
 > (O-1). Draft 27 records the
@@ -82,9 +83,8 @@
     addendum (G-9, G-10a's Apple SDK rule, G-13, G-14, G-17). macOS work starts once
     the tier 1 work in hand allows, and macOS failures never block a tier 1
     milestone. A macOS build ships only after G-14 and G-17's macOS rows pass.
-  - **Proposed default, Brian's to confirm (O-13):** v1.0 ships on Linux and Windows
-    without waiting for macOS, and macOS joins the first release after its G-14 and
-    G-17 pass.
+  - **v1.0 ships on Linux and Windows without waiting for macOS** (Brian 2026-10-05
+    13:52Z, O-13). macOS joins the first release after its G-14 and G-17 pass.
 - **When gate G closes** [C2-I2]. The plan's gate G needs Brian's recorded choice, the
   reproducible build on the platforms it covers, and the Slint licence choice. This
   addendum therefore proposes that gate G closes when all of these hold:
@@ -1370,7 +1370,7 @@ screens known today:
 | O-10 | Who the second builder is, under G-13a's independence rules [C2-I3]; and who the named release builder is, who makes G-10a's archive [R10-I1]. Until this is decided, plan A0 cannot meet P-6's two-builder Done-when. Interim (UI brainstorm ruling 2026-10-05 09:20Z, item 1, on P-6): A0, S1's pre-release builds (the H0 offline computer and the rehearsals) and F9a's pre-release fork builds (09:30Z, item 3) pass on G-13 alone, and add the independent rebuild once O-10 is decided; only S7's signed image, R1 and the release-signed fork image (F9b) need the second builder (G-13a) [R3-M10, R21-M2, R22-M1] | Brian |
 | O-11 | Secret scope and residuals. **Decided:** the profile passphrase and the RPC password use the secret widget (P-12, adopted); a secret field is exposed without its value, labelled for example "Passphrase, hidden", its length only after the opt-in (P-14, adopted; 09:20Z item 4); a secret display likewise, labelled for example "Word 3, hidden", its word count and words only after the opt-in (UI §10.1, R41-M1; 09:30Z item 2) [R22-I2]; the stated residuals of §3's secret field and secret display are accepted, and words are not rasterised (P-13, adopted; Brian's card 10:35Z) [C2-C1, C2-I7, F2-I3, F2-M6]. **Closed.** | Closed (Brian 10:35Z) |
 | O-12 | Is v1.0.1 the FOSS release? It decides when G-10a's archive, the signatures and the attestations become public (§6). UI brainstorm ruling 2026-10-05 09:20Z, item 2, on P-8: R4 publishes the archive with the first public release, and every builder mirrors it [R3-M9] | Brian |
-| O-13 | macOS is tier 2 (decided, Brian 2026-10-05 13:51Z). **Open:** does v1.0 ship on Linux and Windows without waiting for macOS? Proposed: yes; macOS joins the first release after G-14 and G-17 pass (§1 "Platform tiers") | Brian |
+| O-13 | macOS is tier 2 (decided, Brian 2026-10-05 13:51Z). **Decided (Brian 2026-10-05 13:52Z):** v1.0 ships on Linux and Windows without waiting for macOS; macOS joins the first release after G-14 and G-17 pass (§1 "Platform tiers") | Closed |
 
 ## 9. Fold table
 
@@ -1773,7 +1773,8 @@ checked against the owner documents at d376ce1.
 
 | Item | Where folded |
 |---|---|
-| macOS is a tier 2 build priority | §1 "Platform tiers" (new); §1 gate G item 2 (tier 1 builds; G-14 out); G-14 A0 and Done-when notes; §8 O-1; §8 O-13 (new: does v1.0 wait for macOS) |
+| macOS is a tier 2 build priority | §1 "Platform tiers" (new); §1 gate G item 2 (tier 1 builds; G-14 out); G-14 A0 and Done-when notes; §8 O-1; §8 O-13 (new) |
+| O-13 (13:52Z): v1.0 ships without macOS | §1 "Platform tiers"; §8 O-13 closed |
 
 ### Brian 11:07Z (draft 29)
 
