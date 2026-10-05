@@ -1,7 +1,7 @@
 # SPEC — `mr-gui` framework addendum: Slint and reproducible builds (gate G)
 
 > **Status: DRAFT 27, 2026-10-05, post-merge owner sync.** Draft 27 records the
-> UI brainstorm ruling of 09:50Z on P-23 (option (b)). Draft 22 closed the R0 loop
+> UI brainstorm rulings of 09:50Z and 09:55Z on P-23 (option (b), S7 archive contents). Draft 22 closed the R0 loop
 > at 0 Critical / 0 Important (R0-20) and merged as refugium-wallet PR 3 (head
 > 12d81b1, merge a8dd5f2). The owners then folded §10 into the UI spec and the plan on
 > refugium-wallet PR 2 (branch `claude/project-thread-rcj081`) and sent back rulings
@@ -1109,6 +1109,11 @@ screens known today:
     brainstorm 09:50Z, §10 P-23 option (b)):** each S7 release gets its own G-10a
     archive from the named release builder, and S7's Done-when names it. R1 need not
     come before S7; the two stay parallel inputs to R2.
+    **Ruled (09:55Z):** S7's archive carries its own `ATTESTATION-1`, as G-10a's
+    does, and holds the Sitting image's full source closure: the nixpkgs pin and
+    derivation sources, `mr-gui` and the Sitting crates at the signed commit, their
+    vendored Rust dependencies, and the static Nix. It does not hold the F9b
+    firmware, which the fork archives. Each re-sign of S7 gets its own archive.
   - **What the archive does not cover** [R22-I3]. S7's release file (plan S3, S7)
     also packs the F9b firmware image, a signed trailer and manifest, and H0's
     reference data. None of these is built by this flake:
@@ -1737,11 +1742,12 @@ checked against the owner documents at d376ce1.
 | R22-N1 "pending (folded …)" | The three fold rows read "was pending; folded on PR 2" |
 | R22-N2 owner head and rulings | Header names d376ce1 and cites 09:25Z and 09:30Z |
 
-### UI brainstorm 09:50Z (draft 27)
+### UI brainstorm 09:50Z and 09:55Z (draft 27)
 
 | Item | Where folded |
 |---|---|
 | P-23 ruled option (b) | G-15 (S7 archive per release, F9b archive in the fork via F-703); §10 P-23 ruling line |
+| P-23 09:55Z: S7 archive contents | G-15 and §10 P-23: own `ATTESTATION-1`, full source closure, no F9b, one archive per re-sign |
 
 ### R0-23 owner-sync review and 09:45Z (draft 26)
 
@@ -2088,6 +2094,10 @@ R4-M4, R4-M5, R4-M6, R5-M1, R5-N3, R6-M3, R7-N3]
 - **Ruling (UI brainstorm 2026-10-05 09:50Z): option (b).** Each S7 release gets its
   own G-10a archive, and R1 need not come before S7. F9b gets its own offline source
   archive in the fork, added to the fork's F-703. Option (a) is withdrawn.
+- **Ruling (09:55Z):** S7's archive carries its own `ATTESTATION-1` and holds the
+  Sitting image's full source closure (nixpkgs pin and derivation sources, `mr-gui`
+  and the Sitting crates at the signed commit, vendored Rust dependencies, the static
+  Nix), not the F9b firmware. Each S7 re-sign gets its own archive.
 - Reason: G-10a's archive is per release tag and per flake. S7 has its own step and
   a re-sign loop, and its release file packs the F9b UF2, a signed trailer and
   manifest, and H0's reference data, none of which this flake builds (addendum
