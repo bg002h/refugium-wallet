@@ -31,7 +31,8 @@
 > retired-key outcome in v1), and R14 (`PLAN-R14.md`), by its refinements, and R15
 > (`PLAN-R15.md`, with the UI fold check R28), partly by the ruling of 04:55Z (§3b's
 > byte-exact revision id), and R16 (`PLAN-R16.md`), by that ruling's addendum and its R16
-> rulings. The fold tables are §10.
+> rulings, and R17 (`PLAN-R17.md`, with the plan mirrors of the UI fold check R30), by
+> its second addendum and its R17 and R30 rulings. The fold tables are §10.
 > Brian asked for the plan on 2026-10-05 01:08 ("Start plan then!"), after agreeing that it is written without a GUI framework: everything below
 > the screens is planned in full, and a framework gate (G) stands before the screens.
 > Process: this plan is reviewed to 0 Critical / 0 Important before any code. Each
@@ -179,7 +180,9 @@ draft 19). Brian settled errata 10 and 11 on 2026-10-05 at 01:55.
    first 64 bits (so at least 64) of SHA-256 over the canonical revision-bit encoding of
    the silicon revision, the board version and the full revision-bit set as §3b encodes
    it). At the precheck, a revision id with no recorded values, or a known id whose
-   revision rows differ from its reference, is refused ("Refused: revision unknown"),
+   revision rows differ from its reference, or a board whose white-label structure or a
+   string it reaches lands on a row with a fixed bit, or a walked white-label row that
+   is not a clean ECC encoding (§3b item 5), is refused ("Refused: revision unknown"),
    not condemned; an id with no record can be provisioned once a signed Sitting release
    carries its values, while a known id whose rows differ is never recorded for those
    rows (recording refuses it), so that board stays unprovisioned under every release;
@@ -226,7 +229,7 @@ draft 19). Brian settled errata 10 and 11 on 2026-10-05 at 01:55.
 | KDF, passphrase strength floor, auto-lock (§10.3) | A5: Argon2id, 256 MiB, 3 passes, 1 lane, raised until one unlock takes at least 1 s on the slowest supported machine; floor: zxcvbn score 3 or more and 12 characters or more; auto-lock after 10 minutes idle and on system sleep. The parameters are stored in the file's header, so they can be raised later; A5 names the slowest supported machine and an upper bound for one unlock there | A5 tests and benchmark |
 | The RP2350-E10 absolute block in the expected flash map (§4.4) | picotool 2.3.1's `load` (default build, with RP2350 A2 support) skips a UF2's RP2350-E10 absolute block (default location `0x10ffff00`) and only records its address; S4 confirms on the 16 MB mimic board what an install leaves there (on E3a's 4 MB Pico 2 that address aliases), and the expected map states it | S4's dump after an install on a mimic board; the expected map in S4's table |
 | T2 Macs (§4.6.2) | Not supported (Brian, 01:55) | Draft 19 text |
-| White-label and other retail OTP rows (§14 item 8, §4.4) | Erratum 7; H0 records, by raw read and by row address, every row §3b names: `CRIT0` (0x038 to 0x03f), `CRIT1` (0x040 to 0x047), `BOOT_FLAGS1` (0x04b to 0x04d), the boot-key rows (0x080 to 0x0bf), `BOOT_FLAGS0` (0x048 to 0x04a), `FLASH_DEVINFO` (0x054), `USB_BOOT_FLAGS` (0x059 to 0x05b), `USB_WHITE_LABEL_ADDR` (0x05c) and the white-label structure it points to, and the page locks of all 64 pages (0xf80 to 0xfff); it adds them to mnemonic-engrave's hardware inventory. Fixed rows (key slots, slot 1 holding the one fork key hash the running Sitting release pins and slots 2 and 3 empty and not valid, Brian, decision card 2026-10-05 03:51Z; `KEY_VALID`/`KEY_INVALID`, the OTP-boot flags including `DISABLE_OTP_BOOT`, page locks, secure boot) have a retail value and a provisioned value: the precheck accepts the retail state or a prefix of the provisioning writes in their fixed order (S4), and the image check expects the provisioned value; the classes are per bit (§3b, UI brainstorm ruling 2026-10-05 04:00Z); revision rows (`USB_BOOT_FLAGS`, `USB_WHITE_LABEL_ADDR` and the white-label structure, `FLASH_DEVINFO_ENABLE`, `FLASH_DEVINFO`, the `CRIT1` bits provisioning leaves alone, and every bit not otherwise classified, UI brainstorm ruling 2026-10-05 04:15Z) are never written by provisioning, and the reference data holds only these, keyed by revision id. The revision id is §3b's: the first 64 bits (so at least 64) of SHA-256 over the canonical revision-bit encoding of the silicon revision (read from the chip's boot ROM), the board version (from the white label) and the full revision-bit set as §3b encodes it (ECC rows as all 24 raw bits), recorded once two qualifying units produce that exact id, or, for #4's id only, on Brian's typed ruling naming #4's CHIPID and the revision id, never by default (a single read, named as an exception in the reference record) (H0) (UI brainstorm rulings 2026-10-05 04:40Z and 04:55Z). At the precheck, the fixed bits are evaluated first (a fault condemns, with its sub-id, S4); a revision id with no recorded values, or a known id whose revision rows differ from its reference, is refused ("Refused: revision unknown"), not condemned; an id with no record is provisioned later once its values ship in a signed Sitting release, while a known id whose rows differ is never recorded for those rows (recording refuses it), so that board stays unprovisioned under every release; a revision row the precheck cannot read condemns as sub-id (iii), and a white-label structure or string landing on a row with a fixed bit is "Refused: revision unknown" (UI brainstorm ruling 2026-10-05 04:55Z; R16-M2); in the image check, the user first compares the CHIPID and revision id shown with the check sheet, a revision id that differs on the same CHIPID is condemned (sub-id (iii)), a revision id the running release does not know is "Image check: revision unknown" (refused, not condemned, registry state unchanged), and otherwise the fixed rows must hold their provisioned values and the revision rows the reference for that id (UI brainstorm rulings 2026-10-05 03:07Z, 03:25Z, 03:55Z and 04:40Z) | H0 row; S4 test against those values, and S4's provoked revision-id rows |
+| White-label and other retail OTP rows (§14 item 8, §4.4) | Erratum 7; H0 records, by raw read and by row address, every row §3b names: `CRIT0` (0x038 to 0x03f), `CRIT1` (0x040 to 0x047), `BOOT_FLAGS1` (0x04b to 0x04d), the boot-key rows (0x080 to 0x0bf), `BOOT_FLAGS0` (0x048 to 0x04a), `FLASH_DEVINFO` (0x054), `USB_BOOT_FLAGS` (0x059 to 0x05b), `USB_WHITE_LABEL_ADDR` (0x05c) and the white-label structure it points to, and the page locks of all 64 pages (0xf80 to 0xfff); it adds them to mnemonic-engrave's hardware inventory. Fixed rows (key slots, slot 1 holding the one fork key hash the running Sitting release pins and slots 2 and 3 empty and not valid, Brian, decision card 2026-10-05 03:51Z; `KEY_VALID`/`KEY_INVALID`, the OTP-boot flags including `DISABLE_OTP_BOOT`, page locks, secure boot) have a retail value and a provisioned value: the precheck accepts the retail state or a prefix of the provisioning writes in their fixed order (S4), and the image check expects the provisioned value; the classes are per bit (§3b, UI brainstorm ruling 2026-10-05 04:00Z); revision rows (`USB_BOOT_FLAGS`, `USB_WHITE_LABEL_ADDR` and the white-label structure, `FLASH_DEVINFO_ENABLE`, `FLASH_DEVINFO`, the `CRIT1` bits provisioning leaves alone, and every bit not otherwise classified, UI brainstorm ruling 2026-10-05 04:15Z) are never written by provisioning, and the reference data holds only these, keyed by revision id. The revision id is §3b's: the first 64 bits (so at least 64) of SHA-256 over the canonical revision-bit encoding of the silicon revision (read from the chip's boot ROM), the board version (from the white label) and the full revision-bit set as §3b encodes it (ECC rows as all 24 raw bits), recorded once two qualifying units produce that exact id, or, for #4's id only, on Brian's typed ruling naming #4's CHIPID and the revision id, never by default (a single read, named as an exception in the reference record) (H0) (UI brainstorm rulings 2026-10-05 04:40Z and 04:55Z). At the precheck, the fixed bits are evaluated first (a fault condemns, with its sub-id, S4); a revision id with no recorded values, or a known id whose revision rows differ from its reference, is refused ("Refused: revision unknown"), not condemned; an id with no record is provisioned later once its values ship in a signed Sitting release, while a known id whose rows differ is never recorded for those rows (recording refuses it), so that board stays unprovisioned under every release; a revision row the precheck cannot read condemns as sub-id (iii), and a white-label structure or string landing on a row with a fixed bit, or a walked white-label row that is not a clean ECC encoding, is "Refused: revision unknown" (UI brainstorm ruling 2026-10-05 04:55Z; R16-M2, R17-M1); in the image check, the user first compares the CHIPID and revision id shown with the check sheet, a revision id that differs on the same CHIPID is condemned (sub-id (iii)), a revision id the running release does not know is "Image check: revision unknown" (refused, not condemned, registry state unchanged), and otherwise the fixed rows must hold their provisioned values and the revision rows the reference for that id (UI brainstorm rulings 2026-10-05 03:07Z, 03:25Z, 03:55Z and 04:40Z) | H0 row; S4 test against those values, and S4's provoked revision-id rows |
 
 ### 3b. OTP bit classes (UI brainstorm rulings 2026-10-05 04:00Z, 04:15Z, 04:40Z and 04:55Z)
 
@@ -284,67 +287,90 @@ two-byte big-endian length followed by its bytes.
    locks) is left out.
 5. **White-label rows.** This item says only which rows are white-label rows; they are
    revision rows, emitted inside item 4's stream, so a structure below 0x038 comes
-   before `CRIT0` (V8). When `WHITE_LABEL_ADDR_VALID` is set, the white-label rows are
-   the 16 rows from `USB_WHITE_LABEL_ADDR`, and, for each of its 11 string definitions
-   (indices 4 to 6 and 8 to 15) whatever its valid bit, the rows its string occupies
-   (from the address plus the definition's high byte: half the character count rounded
-   up, or the character count if Unicode). The walk reads the address, each definition
-   and each board-version character from bits 15:0 of the raw row. This bounds the rows
-   to the structure's fixed maximum, the address plus 0 to 381 (an offset of at most 255
-   and at most 127 rows). Rows past 0xfff do not exist: they are left out, and a
-   definition there counts as zero. A white-label row that is also a revision row of the
-   table below keeps that row's form and is emitted once. When the bit is clear, no
-   white-label row is emitted. **At the precheck**, a structure row or a string row that
-   lands on a row with a fixed bit (`CRIT1`, `BOOT_FLAGS0`, `BOOT_FLAGS1`, the boot keys
-   or the page locks, which include every row provisioning writes) is "Refused: revision
-   unknown", not condemned; the id is still computed and noted (UI brainstorm ruling
-   2026-10-05 04:55Z; R16-M2). At the image check this cannot arise: the precheck
-   refused such a board, and a moved pointer changes the id, which (b) catches.
+   before `CRIT0` (V8). When `WHITE_LABEL_ADDR_VALID` is set and the address is not 0
+   (an address of 0 is no white label, as in the boot ROM, pico-bootrom-rp2350 master,
+   `src/nsboot/native/usb_device.c` L1116; R17-N1), the white-label rows are the 16 rows
+   from `USB_WHITE_LABEL_ADDR`, and, for each of its 11 string definitions (indices 4 to
+   6 and 8 to 15) whatever its valid bit, the rows its string occupies (from the address
+   plus the definition's high byte: half the character count rounded up, or the
+   character count if Unicode). The walk reads the address, each definition and each
+   board-version character as the boot ROM's ECC read returns them, so it follows what
+   the boot ROM follows: a row whose bits 23:22 are both set is inverted, then a
+   single-bit error is corrected (the boot ROM reads these rows by ECC read,
+   `usb_device.c` L1124, L1153 and L1761; the ECC read is the hardware's decoded value,
+   `varm_otp.c` L394-397 and L410-411,
+   https://github.com/raspberrypi/pico-bootrom-rp2350/blob/master/src/main/arm/varm_otp.c;
+   the code is picotool 2.3.1's `otp_calculate_ecc`, main.cpp L5474-5486; the correction
+   rule, a single-bit error corrected and a worse one uncorrectable, is pending H0's
+   datasheet check) (UI brainstorm ruling 2026-10-05 04:55Z; R17-M1). The row stream
+   still carries every walked row's full raw 24 bits (item 4). The white-label rows are
+   bounded to the structure's fixed maximum, the address plus 0 to 381 (an offset of at
+   most 255 and at most 127 rows). Rows past 0xfff do not exist: they are left out, and
+   a definition or a board-version character there counts as zero (a character reads as
+   0x00, U+0000; R17-N2). A white-label row that is also a revision row of the table
+   below keeps that row's form and is emitted once. When the bit is clear or the address
+   is 0, no white-label row is emitted. **At the precheck**, a structure row or a string
+   row that lands on a row with a fixed bit (`CRIT1`, `BOOT_FLAGS0`, `BOOT_FLAGS1`, the
+   boot keys or the page locks, which include every row provisioning writes) is
+   "Refused: revision unknown", not condemned; the id is still computed and noted (UI
+   brainstorm ruling 2026-10-05 04:55Z; R16-M2). At the image check this cannot arise:
+   the precheck refused such a board, and a moved pointer changes the id, which (b)
+   catches. Every white-label row (the address row, the 16 structure rows and every
+   string row) is a walked row. **At the precheck**, a walked row that is not a clean
+   ECC encoding (bits 23:22 set, or bits 21:0 not `otp_calculate_ecc` of bits 15:0, so
+   BRP-inverted or needing correction) is also "Refused: revision unknown", with the id
+   computed and noted (V11, V12); a walked row the ECC read cannot correct is
+   unreadable, so the engraver is condemned, sub-id (iii), with no id and A7's
+   CHIPID-only form (V13) (UI brainstorm ruling 2026-10-05 04:55Z; R17-M1).
 
-A valid bit counts as set when it is set in any of `USB_BOOT_FLAGS`' three copies. This
-rule only decides which rows the walk follows and whether the board version is decoded;
-the three copies are hashed as their own rows. It is kept because the address-valid bit
-is needed: an unwritten address of 0 would put the structure on the chip's own rows
-(`CHIPID0` is row 0x000). The boot ROM's own three-copy read is a per-bit majority vote
-(`s_varm_step_safe_otp_read_rbit3_guarded`, `varm_otp.c` L429-434), so the walk follows
-the structure whenever the boot ROM would, and possibly more; that the boot ROM reads
-`USB_BOOT_FLAGS` this way is pending H0's datasheet check (UI brainstorm ruling
-2026-10-05 04:55Z, addendum). That the white-label string rows are ECC rows, so that
-their characters are in bits 15:0, is *inferred* (the structure's 16 rows are ECC,
-`otp_data.h`; picotool 2.3.1 writes white labels with ECC by default), pending H0. The
-id is the digest's first 8 bytes, written like the CHIPID (16 characters, four bits
-each, most significant first), with A7's check characters over the CHIPID and the id. A
-revision row the precheck cannot read leaves no id: the engraver is condemned, sub-id
-(iii) (UI brainstorm ruling 2026-10-05 04:55Z). This section owns the function; A7
-implements it with the vectors below, and until A7 lands the reference implementation is
-`design/agent-reports/PLAN-R15-revid-vectors.py` (UI brainstorm rulings 2026-10-05
-04:40Z and 04:55Z; R16-N3). H0's raw inputs (every row read, every copy) are the primary
-record, and ids are derived from them; if this definition changes before S7 is signed,
-every id is recomputed from the raw inputs, and nothing freezes until S7 signs (UI
-brainstorm ruling 2026-10-05 04:55Z). **Every comparison of revision data is byte
-equality of this encoding (the id's preimage)**: recording's "different inputs" (S3),
-S3's load check, the precheck's "rows differ from its reference" and the image check's
-(a) "revision rows equal the reference" (S4) (R16-M1). The reference data is keyed by
-the revision id; each record carries that preimage, with H0's raw reads as provenance,
-and the reads behind it: the CHIPIDs of the two qualifying units, or the named exception
-(Brian's typed ruling naming #4's CHIPID and the revision id); S3 computes each id from
-the preimage with A7's function, refuses to record an id already present with a
-different preimage, refuses a record with neither two reads nor the exception, and on
-load recomputes every id and refuses an inconsistent record (R15-M1, R15-M2, R16-N2).
-H0's two-unit rule applies per revision id; a single-read record for #4's id is made
-only on Brian's typed ruling naming #4's CHIPID and the revision id, never by default,
-and is named as an exception in the reference record (UI R29-M1). A new retail unit
-whose revision bits differ from every recorded set has an unrecorded revision id:
-refused, not condemned; so is a known id whose revision rows differ from its reference
-(UI brainstorm ruling 2026-10-05 04:40Z), and since recording refuses that id with those
-rows, the board stays unprovisioned under every release; this branch is the collision
-guard (S4). At the image check, a changed revision bit changes the revision id, so a
-board moved between revision sets is caught: a revision id that differs from the check
-sheet on the same CHIPID is sub-id (iii), condemned (UI brainstorm ruling 2026-10-05
-04:40Z, which replaces 04:30Z's pair-plus-variant rule). Retail values of fixed bits are
-H0's raw reads (§3a, H0); provisioned values are §3a's and S4's. The bit lists are taken
-from pico-sdk's generated register header
-`src/rp2350/hardware_regs/include/hardware/regs/otp_data.h` (master 079c6f3,
+A `USB_BOOT_FLAGS` valid bit counts as set by a per-bit majority over the three copies
+(set in at least two), as the boot ROM decides the white label (pico-bootrom-rp2350
+master, `src/nsboot/native/usb_device.c` L1755-1762,
+https://github.com/raspberrypi/pico-bootrom-rp2350/blob/master/src/nsboot/native/usb_device.c),
+pending H0's datasheet check; one copy set and two clear counts as clear (V10) (UI
+brainstorm ruling 2026-10-05 04:55Z, second addendum, which replaces the earlier "any
+copy" rule). This rule only decides which rows the walk follows and whether the board
+version is decoded; the three copies are hashed as their own rows. That the white-label
+string rows are ECC rows, so that the ECC read applies to them, is *inferred* (the
+structure's 16 rows are ECC, `otp_data.h`; picotool 2.3.1 writes white labels with ECC
+by default), pending H0. The id is the digest's first 8 bytes, written like the CHIPID
+(16 characters, four bits each, most significant first), with A7's check characters over
+the CHIPID and the id. A revision row the precheck cannot read, an uncorrectable walked
+row included, leaves no id: the engraver is condemned, sub-id (iii), with A7's
+CHIPID-only form (UI brainstorm ruling 2026-10-05 04:55Z; R30-M2). This section owns the
+function; A7 implements it with the vectors below, and until A7 lands the reference
+implementation is `design/agent-reports/PLAN-R15-revid-vectors.py` (UI brainstorm
+rulings 2026-10-05 04:40Z and 04:55Z; R16-N3). H0's raw inputs (every row read, every
+copy) are the primary record, and ids are derived from them; if this definition changes
+before S7 is signed, every id is recomputed from the raw inputs, and nothing freezes
+until S7 signs (UI brainstorm ruling 2026-10-05 04:55Z). **Every comparison of revision
+data is byte equality of this encoding (the id's preimage)**: recording's "different
+inputs" (S3), S3's load check, the precheck's "rows differ from its reference" and the
+image check's (a) "revision rows equal the reference" (S4) (R16-M1). The reference data
+is keyed by the revision id; each record carries H0's raw reads, the primary record (UI
+brainstorm ruling 2026-10-05 04:55Z), and the preimage §3b derives from them, and every
+comparison uses the preimage (R17-M2); it also carries the reads behind it: the CHIPIDs
+of the two qualifying units, or the named exception (Brian's typed ruling naming #4's
+CHIPID and the revision id); S3 computes each id from the preimage with A7's function,
+refuses to record an id already present with a different preimage, refuses a record with
+neither two reads nor the exception, and, at build and at load, re-derives the preimage
+from the record's raw reads with A7's function (for a two-read record, from each unit's
+reads, which must agree) and recomputes the id, refusing a record whose preimage or id
+differs (R15-M1, R15-M2, R16-N2, R17-M2). H0's two-unit rule applies per revision id; a
+single-read record for #4's id is made only on Brian's typed ruling naming #4's CHIPID
+and the revision id, never by default, and is named as an exception in the reference
+record (UI R29-M1). A new retail unit whose revision bits differ from every recorded set
+has an unrecorded revision id: refused, not condemned; so is a known id whose revision
+rows differ from its reference (UI brainstorm ruling 2026-10-05 04:40Z), and since
+recording refuses that id with those rows, the board stays unprovisioned under every
+release; this branch is the collision guard (S4). At the image check, a changed revision
+bit changes the revision id, so a board moved between revision sets is caught: a
+revision id that differs from the check sheet on the same CHIPID is sub-id (iii),
+condemned (UI brainstorm ruling 2026-10-05 04:40Z, which replaces 04:30Z's
+pair-plus-variant rule). Retail values of fixed bits are H0's raw reads (§3a, H0);
+provisioned values are §3a's and S4's. The bit lists are taken from pico-sdk's generated
+register header `src/rp2350/hardware_regs/include/hardware/regs/otp_data.h` (master
+079c6f3,
 https://github.com/raspberrypi/pico-sdk/blob/master/src/rp2350/hardware_regs/include/hardware/regs/otp_data.h),
 generated, *inferred*, from the same register description as the RP2350 datasheet's OTP
 data list (the header says only that it is generated). This header is the authoritative
@@ -380,7 +406,11 @@ data holds picotool 2.3.1's `otp_calculate_ecc` value of it (main.cpp L5474-5486
 0x0c00 is raw 0x1e0c00). The masks and row forms follow the table above, so every id
 here is pending H0's datasheet check of the table, and V3, V4 and V8 also pend H0 on the
 board-version field and the string rows' ECC form. V5 and V9 are refused at the precheck
-(item 5); their ids are shown for A7's tests. None is a retail read.
+(item 5); V10 has the valid bit in one copy only (majority clear, no white label
+walked); V11 (a BRP-inverted address row) and V12 (a single-bit error in a definition)
+are walked through the ECC read and refused at the precheck; V13 has no id
+(uncorrectable, condemned (iii)); the ids of V5, V9, V11 and V12 are shown for A7's
+tests. None is a retail read.
 
 ```
 V1  ROM version byte 4 (A4); every row 0; no white label.
@@ -464,6 +494,41 @@ V9  A4; USB_BOOT_FLAGS 0x400000 (x3); USB_WHITE_LABEL_ADDR 0x0088: the structure
     00450000000046000000004700000000480000000049000000004a000000004b
     000000004c000000004d00000000540000000059400000005a400000005b4000
     00005c2b0088
+V10 V3 with USB_BOOT_FLAGS 0x400e00 in the first copy only (0x05a, 0x05b read 0):
+    the majority is clear, so no white-label row is walked; board version empty.
+    id cc4e669870566c42; input (166 bytes):
+    0017726566756769756d2d7265766973696f6e2d69642d763100024134000000
+    380000000039000000003a000000003b000000003c000000003d000000003e00
+    0000003f00000000400000000041000000004200000000430000000044000000
+    00450000000046000000004700000000480000000049000000004a000000004b
+    000000004c000000004d00000000541e0c000059400e00005a000000005b0000
+    00005c0d0100
+V11 V3 with USB_WHITE_LABEL_ADDR raw 0xf2feff (BRP set; raw bits 15:0 0xfeff): the ECC
+    read inverts it to 0x0100, so the walk follows V3's structure. Refused at the
+    precheck (not clean). id a97b16f8516ce752; input (267 bytes):
+    0017726566756769756d2d7265766973696f6e2d69642d763100024134000135
+    00380000000039000000003a000000003b000000003c000000003d000000003e
+    000000003f000000004000000000410000000042000000004300000000440000
+    0000450000000046000000004700000000480000000049000000004a00000000
+    4b000000004c000000004d00000000541e0c000059400e00005a400e00005b40
+    0e00005cf2feff01000000000101000000010200000001030000000104000000
+    01050000000106000000010700000001080000000109171002010a191104010b
+    121301010c000000010d000000010e000000010f000000011021485301112148
+    5301122749490113060035
+V12 V3 with 0x10b raw 0x121300 (bit 0 of 0x121301 cleared): the ECC read corrects it
+    to 0x1301, so the board version is "5". Refused at the precheck (needs
+    correction). id a65004f89ddeff51; input (267 bytes):
+    0017726566756769756d2d7265766973696f6e2d69642d763100024134000135
+    00380000000039000000003a000000003b000000003c000000003d000000003e
+    000000003f000000004000000000410000000042000000004300000000440000
+    0000450000000046000000004700000000480000000049000000004a00000000
+    4b000000004c000000004d00000000541e0c000059400e00005a400e00005b40
+    0e00005c0d010001000000000101000000010200000001030000000104000000
+    01050000000106000000010700000001080000000109171002010a191104010b
+    121300010c000000010d000000010e000000010f000000011021485301112148
+    5301122749490113060035
+V13 V3 with 0x10b raw 0x121302 (two bits off 0x121301): uncorrectable, so unreadable;
+    no id (condemned (iii) at the precheck, A7's CHIPID-only form).
 ```
 
 ## 4. Repositories and who owns what
@@ -527,7 +592,8 @@ revision, the board version and the full revision-bit set as §3b encodes it); i
 definition changes before S7 is signed, every id is recomputed from the raw inputs, and
 nothing freezes until S7 signs (UI brainstorm rulings 2026-10-05 04:40Z and 04:55Z). H0
 also confirms that no retail unit's white-label structure or strings land on a row with
-a fixed bit (§3b item 5; a unit that does is filed as a spec change before S4 ships; UI
+a fixed bit, and that every retail walked white-label row is a clean ECC encoding (§3b
+item 5, R17-M1; a unit that does not is filed as a spec change before S4 ships; UI
 brainstorm ruling 2026-10-05 04:55Z, R16-M2). H0 also settles §3b's items pending H0
 (the version byte, the board-version field, the string rows' ECC form). Before A7 lands,
 H0 derives ids with `design/agent-reports/PLAN-R15-revid-vectors.py`, which reproduces
@@ -563,17 +629,17 @@ row and every copy, by row address), the primary record, with the revision ids d
 from them, added to mnemonic-engrave's hardware inventory. Done when: every row has an
 outcome; a retail unit reads every row the precheck compares, or the row it cannot read
 is filed as a spec change before S4 ships (UI brainstorm ruling 2026-10-05 04:55Z); no
-retail unit's white-label structure or strings land on a row with a fixed bit, or that
-is filed as a spec change before S4 ships (R16-M2); H0's recorded Coldcard sessions
-replay through A3a's mock, byte for byte in the recorder's serialised form (A3a); at
-least one revision id is recorded under the two-unit rule, or the missing read is named
-as pending (#4's read, or the second new sealed unit §9 item 10 provides; Brian rules
-only if no second unit with #4's id can be found, UI brainstorm ruling 2026-10-05
-04:40Z), and S7 and S7b, which need #4's exact revision id, wait for it (S7 and S7b
-Depends); the §3b bit table is checked against the RP2350 datasheet's OTP register
-section on Brian's machine, before S4 ships (UI brainstorm ruling 2026-10-05 04:00Z,
-sourcing note); any negative outcome or table difference is filed as a spec change
-before U3 starts.
+retail unit's white-label structure or strings land on a row with a fixed bit, and every
+retail walked white-label row is a clean ECC encoding, or that is filed as a spec change
+before S4 ships (R16-M2, R17-M1); H0's recorded Coldcard sessions replay through A3a's
+mock, byte for byte in the recorder's serialised form (A3a); at least one revision id is
+recorded under the two-unit rule, or the missing read is named as pending (#4's read, or
+the second new sealed unit §9 item 10 provides; Brian rules only if no second unit with
+#4's id can be found, UI brainstorm ruling 2026-10-05 04:40Z), and S7 and S7b, which
+need #4's exact revision id, wait for it (S7 and S7b Depends); the §3b bit table is
+checked against the RP2350 datasheet's OTP register section on Brian's machine, before
+S4 ships (UI brainstorm ruling 2026-10-05 04:00Z, sourcing note); any negative outcome
+or table difference is filed as a spec change before U3 starts.
 
 ### Lane M: the format library (mnemonic-refugium)
 
@@ -999,32 +1065,40 @@ OTP-mismatch row has three sub-ids, each with its own id (UI brainstorm ruling
 2026-10-05 04:15Z): (i) rogue key; (ii) an unknown image in flash or a flash range the
 boot ROM refuses; (iii) any other OTP difference, including (a) a fixed or revision bit
 that differs and (b) a revision id that differs from the check sheet on the same CHIPID;
-any key fault, including a valid bit without a matching hash, and a state that changes
-between reads are (i) (UI brainstorm ruling 2026-10-05 04:40Z); the online menu asks for
-the sub-id, and an answer of "not sure" maps to (i); and the menu has its own rows, each
-with its own id: "Refused: revision unknown" at the precheck (recorded online as
-unprovisioned with the revision id noted); "Image check: revision unknown", a separate
-id (no seed and no plates, the registry state unchanged with the revision id noted, and
-the text: use the release this SeedHammer was provisioned with, or a later one);
-"BOOTSEL not seen" (no seed and no plates); and "Retired" (may still engrave public
-plates), as the spec lists them (UI brainstorm rulings 2026-10-05 03:55Z, 04:00Z and
-04:40Z). Precheck faults use the same sub-ids (UI brainstorm ruling 2026-10-05 04:30Z).
-There is no retired-key id in v1 (UI brainstorm ruling 2026-10-05 04:40Z). A7 also
-implements §3b's revision-id function with test vectors, and holds the policy check, the
-address lines, and **the printed grouping of public plates**: group size, numbering from
-1, which characters count as the data part, grouping across the chunks of a chunked card
-(over mr-codec's existing `chunked` module) and on mk1 plates. Pure functions with JSON
-vectors, so the fork (F2, F4, F6), the Sitting and the online spot-check (A9) compute
-the same codes and groups. Depends: A0, M-1. Done when: vectors published, §3b's
-revision-id vectors V1 to V9 reproduced, with a test per case (copies and fixed bits
-masked, an ECC row as 24 raw bits, a BRP-flipped ECC row giving a different id (V7
-against V3), no white label, a Unicode string definition, a structure past 0xfff, a
-structure below 0x038 (V8), a structure or string on a row with a fixed bit flagged for
-the precheck's refusal (V5, V9), and a revision row unreadable at the precheck giving no
-id, so the precheck condemns as (iii); UI brainstorm ruling 2026-10-05 04:55Z; R16-I1,
-M2, M3), a test that "not sure" maps to sub-id (i), holder variants and grouping
-included; property tests (no collisions in small spaces, words disjoint from BIP-39,
-every character of a plate in exactly one numbered group).
+any key fault, including a valid bit without a matching hash, and an OTP state change on
+the same CHIPID between reads are (i) (UI brainstorm ruling 2026-10-05 04:40Z; R30-N5);
+the online menu asks for the sub-id, and an answer of "not sure" maps to (i); and the
+menu has its own rows, each with its own id: "Refused: revision unknown" at the precheck
+(recorded online as unprovisioned with the revision id noted); "Image check: revision
+unknown", a separate id (no seed and no plates, the registry state unchanged with the
+revision id noted, and the text: use the release this SeedHammer was provisioned with,
+or a later one); "BOOTSEL not seen" (no seed and no plates); and "Retired" (may still
+engrave public plates), as the spec lists them (UI brainstorm rulings 2026-10-05 03:55Z,
+04:00Z and 04:40Z). Precheck faults use the same sub-ids (UI brainstorm ruling
+2026-10-05 04:30Z). There is no retired-key id in v1 (UI brainstorm ruling 2026-10-05
+04:40Z). When no revision id exists (a revision row the precheck cannot read), A7 gives
+the CHIPID-only form: check characters over the CHIPID alone, an explicit "no revision
+id" mark and the sub-id, used only to record a condemned outcome (UI brainstorm ruling
+2026-10-05 04:55Z, R30-M2 ruling). A7 also implements §3b's revision-id function with
+test vectors, and holds the policy check, the address lines, and **the printed grouping
+of public plates**: group size, numbering from 1, which characters count as the data
+part, grouping across the chunks of a chunked card (over mr-codec's existing `chunked`
+module) and on mk1 plates. Pure functions with JSON vectors, so the fork (F2, F4, F6),
+the Sitting and the online spot-check (A9) compute the same codes and groups. Depends:
+A0, M-1. Done when: vectors published, §3b's revision-id vectors V1 to V13 reproduced
+(V10: the majority valid-bit rule, one copy set; V11 and V12: walked rows read through
+the ECC read, a BRP-inverted address and a corrected definition, each refused at the
+precheck; V13: an uncorrectable walked row giving no id and the CHIPID-only form;
+R17-M1), with a test per case (copies and fixed bits masked, an ECC row as 24 raw bits,
+a BRP-flipped ECC row giving a different id (V7 against V3), no white label, a Unicode
+string definition, a structure past 0xfff, a structure below 0x038 (V8), a structure or
+string on a row with a fixed bit flagged for the precheck's refusal (V5, V9), and a
+revision row unreadable at the precheck giving no id, so the precheck condemns as (iii);
+UI brainstorm ruling 2026-10-05 04:55Z; R16-I1, M2, M3), a test that the CHIPID-only
+form's check characters cover the CHIPID alone and carry the "no revision id" mark and
+the sub-id (R30-M2), a test that "not sure" maps to sub-id (i), holder variants and
+grouping included; property tests (no collisions in small spaces, words disjoint from
+BIP-39, every character of a plate in exactly one numbered group).
 
 **A8. BOOTSEL watcher.** `nusb` hotplug watch for `2e8a:000f` (the RP2350 BOOTSEL id,
 which the fork's TinyGo runtime also uses) and the RP2040 BOOTSEL id `2e8a:0003`,
@@ -1052,25 +1126,28 @@ predicates:
 - session numbering per Start/Resume, and the lost or refused code texts;
 - the engraver registry: CHIPID and revision id (§3b) for every engraver, typed by the
   user from the offline computer's provisioning screen and verified by their check
-  characters (A7), state (provisioned, Retired when provisioning failed or the install
-  kept failing, which may still engrave public plates, keeps the custody rule and has
-  its own A7 pick, condemned, or unprovisioned when the precheck refused it ("Refused:
-  revision unknown"), with the revision id noted, or when provisioning did not see it in BOOTSEL,
-  S4; "Image check: revision unknown" leaves the state and seed history unchanged and
-  notes the revision id; UI brainstorm ruling 2026-10-05 04:40Z), whether it has taken
-  seeds in a Refugium session (for an OTP mismatch the online menu asks for the sub-id,
-  A7: (i) rogue key: every seed since provisioning is exposed by itself, plus the
-  image-suspect follow-up; (ii) an unknown image in flash or a flash range the boot ROM
-  refuses: every seed typed since the last passing image check of that CHIPID is exposed
-  by itself, no question (none if the registry shows none), plus the image-suspect
-  follow-up (UI brainstorm ruling 2026-10-05 04:30Z); (iii) any other OTP difference:
-  the exposure question, counted from the last passing check; a user who cannot say
-  which is treated as (i), with a test; precheck faults use the same sub-ids (UI
-  brainstorm ruling 2026-10-05 04:30Z); for a CHIPID with no seeds the board is recorded
-  condemned without asking; the image-suspect follow-up, get the Sitting image again by
-  another route and report the release, appears online whatever the registry says; UI
-  brainstorm rulings 2026-10-05 03:55Z, 04:00Z, 04:15Z, 04:30Z and 04:40Z), custody
-  ticks, misengraving count, and "ms1 plates wait for a newly provisioned SeedHammer";
+  characters (A7); A7's CHIPID-only form (no revision id) is accepted only to record a
+  condemned outcome and refused for provisioning (UI brainstorm ruling 2026-10-05
+  04:55Z, R30-M2 ruling); state (provisioned, Retired when provisioning failed or the
+  install kept failing, which may still engrave public plates, keeps the custody rule
+  and has its own A7 pick, condemned, or unprovisioned when the precheck refused it
+  ("Refused: revision unknown"), with the revision id noted, or when provisioning did
+  not see it in BOOTSEL, S4; "Image check: revision unknown" leaves the state and seed
+  history unchanged and notes the revision id; UI brainstorm ruling 2026-10-05 04:40Z),
+  whether it has taken seeds in a Refugium session (for an OTP mismatch the online menu
+  asks for the sub-id, A7: (i) rogue key: every seed since provisioning is exposed by
+  itself, plus the image-suspect follow-up; (ii) an unknown image in flash or a flash
+  range the boot ROM refuses: every seed typed since the last passing image check of
+  that CHIPID is exposed by itself, no question (none if the registry shows none), plus
+  the image-suspect follow-up (UI brainstorm ruling 2026-10-05 04:30Z); (iii) any other
+  OTP difference: the exposure question, counted from the last passing check; a user who
+  cannot say which is treated as (i), with a test; precheck faults use the same sub-ids
+  (UI brainstorm ruling 2026-10-05 04:30Z); for a CHIPID with no seeds the board is
+  recorded condemned without asking; the image-suspect follow-up, get the Sitting image
+  again by another route and report the release, appears online whatever the registry
+  says; UI brainstorm rulings 2026-10-05 03:55Z, 04:00Z, 04:15Z, 04:30Z and 04:40Z),
+  custody ticks, misengraving count, and "ms1 plates wait for a newly provisioned
+  SeedHammer";
 - the exposure ledger, fed by image-check and spot-check outcomes: seeds exposed →
   remake if unfunded, move if funded; a rogue key decides exposure by itself;
 - the step-7 spot-check: random groups named as on the steel (A7's grouping), re-read,
@@ -1108,13 +1185,14 @@ predicates:
   bullet and per gate outside it, per step-7 verdict branch, per image-check failure
   row's outcome, and per advisory answer; a test that "Image check: revision unknown"
   leaves the registry state unchanged and "Refused: revision unknown" records
-  unprovisioned (UI brainstorm ruling 2026-10-05 04:40Z); tests of a new setup over a
-  two-setup M15 bundle; a test that a stated hot-child index other than `hot_floor`'s is
-  refused; a test that a step-4 `create` refusal for a lock-up row and one for its
-  window show the per-row opening dates and safe gap and offer the consent in Advanced;
-  a property test that no sequence of events opens step 4, 8 or 9 with a code missing; a
-  property test that no event sequence funds a set with a seed in the exposure ledger.
-  Risk set.
+  unprovisioned (UI brainstorm ruling 2026-10-05 04:40Z); a test that the CHIPID-only
+  form records a condemned outcome and is refused for provisioning (R30-M2); tests of a
+  new setup over a two-setup M15 bundle; a test that a stated hot-child index other than
+  `hot_floor`'s is refused; a test that a step-4 `create` refusal for a lock-up row and
+  one for its window show the per-row opening dates and safe gap and offer the consent
+  in Advanced; a property test that no sequence of events opens step 4, 8 or 9 with a
+  code missing; a property test that no event sequence funds a set with a seed in the
+  exposure ledger. Risk set.
 
 **A10. Plan-stick format.** A versioned file with a writer (online) and a reader
 (sitting): plan id, draft revision, engraver CHIPID, payload manifest, seats' device
@@ -1198,30 +1276,33 @@ the signed manifest; the reference-set builder computes each id from H0's raw in
 with A7's function and refuses to record an id already present with a different preimage
 (§3b's byte comparison, R16-M1); each record carries the reads behind it (the CHIPIDs of
 the two qualifying units) or the named exception (Brian's typed ruling naming #4's
-CHIPID and the revision id), and the builder refuses a record with neither (R16-N2);
-loading a reference set recomputes every id from its record's preimage and refuses an
-inconsistent record (R15-M1, R15-M2), so a newly recorded revision id reaches users only
-through a later signed Sitting release (UI brainstorm rulings 2026-10-05 03:40Z, 03:55Z
-and 04:40Z); revision-id records are append-only, each release carrying every earlier
-release's records, and a test checks that a later release's reference set is a superset
-of the earlier one's (UI brainstorm ruling 2026-10-05 04:00Z); the offline check of a
-later release by the installed image; the small verifier for the first stick (a static
-binary per OS, built by the same flake, also published as commands per OS). Depends: S1,
-F9, A7 (the revision-id function). **Irreversible**: signing a Sitting release with the
-release key and publishing it need Brian's typed go-ahead naming the release hash. S3's
-own tests sign with a test key; the first signing under the release key is S7's. Done
-when: a tampered trailer, a wrong signature, a wrong N, an older version and a fork hash
-not in the accepted list, a tampered pinned fork key hash, a tampered retired-key field
-and tampered reference data are each refused (both are read only from the signed
-manifest); a later release's reference set is a superset of the earlier one's (the
-append-only test); the builder refuses an id already recorded with a different preimage,
-and accepts two reads whose raw rows differ only in fixed bits (as #1 and a sealed
-retail unit), a record with neither two reads nor the named exception is refused, and a
-load refuses a record whose preimage does not give its id (R15-M1, R15-M2, R16-M1,
-R16-N2); the verifier and the per-OS commands agree on the vectors; a release written to
-a stick with each tool the guide recommends has its trailer read back raw; a magic
-planted inside the image is not taken for the trailer; a booted image opens nothing on
-its stick past N. Risk set.
+CHIPID and the revision id), and the builder refuses a record with neither (R16-N2); at
+build and at load the preimage is re-derived from the record's raw reads (H0's primary
+record, UI brainstorm ruling 2026-10-05 04:55Z) with A7's function, from each qualifying
+unit's reads, which must agree, and the id recomputed, and a record whose preimage or id
+differs is refused (R15-M1, R15-M2, R17-M2), so a newly recorded revision id reaches
+users only through a later signed Sitting release (UI brainstorm rulings 2026-10-05
+03:40Z, 03:55Z and 04:40Z); revision-id records are append-only, each release carrying
+every earlier release's records, and a test checks that a later release's reference set
+is a superset of the earlier one's (UI brainstorm ruling 2026-10-05 04:00Z); the offline
+check of a later release by the installed image; the small verifier for the first stick
+(a static binary per OS, built by the same flake, also published as commands per OS).
+Depends: S1, F9, A7 (the revision-id function). **Irreversible**: signing a Sitting
+release with the release key and publishing it need Brian's typed go-ahead naming the
+release hash. S3's own tests sign with a test key; the first signing under the release
+key is S7's. Done when: a tampered trailer, a wrong signature, a wrong N, an older
+version and a fork hash not in the accepted list, a tampered pinned fork key hash, a
+tampered retired-key field and tampered reference data are each refused (both are read
+only from the signed manifest); a later release's reference set is a superset of the
+earlier one's (the append-only test); the builder refuses an id already recorded with a
+different preimage, and accepts two reads whose raw rows differ only in fixed bits (as
+#1 and a sealed retail unit), a record with neither two reads nor the named exception is
+refused, and the builder and a load each refuse a record whose preimage is not the one
+its raw reads give, or whose preimage does not give its id (R15-M1, R15-M2, R16-M1,
+R16-N2, R17-M2); the verifier and the per-OS commands agree on the vectors; a release
+written to a stick with each tool the guide recommends has its trailer read back raw; a
+magic planted inside the image is not taken for the trailer; a booted image opens
+nothing on its stick past N. Risk set.
 
 **S4. Engraver provisioning and image check.** Wrappers around the pinned picotool:
 CHIPID read, precheck (raw rows, every redundant copy), explicit-range whole-flash erase
@@ -1277,31 +1358,34 @@ prefix of it (valid bit clear), and key rows other than the pinned hash with slo
 valid bit set, are sub-id (i) (R14-M4); there is no retired-key outcome (UI brainstorm
 ruling 2026-10-05 04:40Z, which removes 04:15Z item 5, its addendum and 04:30Z's
 "earlier key" state). Precheck faults use the image check's sub-ids, shown by name in
-the offline row: any key fault, including a valid bit without a matching hash, and a
-state that changes between reads are (i); a refused flash range is (ii); any other
-fixed-bit fault is (iii); online handling as at the image check (UI brainstorm rulings
-2026-10-05 04:30Z and 04:40Z). Before the key step and again before `DISABLE_OTP_BOOT`,
-provisioning re-reads the CHIPID and the OTP state: a different CHIPID stops
-provisioning with no verdict (as the image check's CHIPID row), and a change in the OTP
-state of the same CHIPID since the last read condemns the engraver, sub-id (i) (the
-spec's steps 3 and 5; UI brainstorm ruling 2026-10-05 04:40Z, part D, confirmed by
-04:55Z; R28-M2). A complete sequence counts as already provisioned and goes to the image
-check. So an interrupted run resumes, and SeedHammer #1 to #3 go through Refugium's
-provisioning like any other board under a build that pins `846aa289…`. **Accepted key**
-(Brian, decision card 2026-10-05 03:51Z): each Sitting release pins exactly one fork
-release key hash; the precheck accepts slot 1 only as above, and the image check expects
-that same hash; no release accepts two fork keys; slots 2 and 3 stay empty and not
-valid. The expected state is strict, with no test-only exception. Before v1, development
-and rehearsal builds pin `846aa289…`, and boards #1 to #3 serve only those builds and
-never run a v1 release. S7's Sitting release v1 pins E4b's new offline key; S7b
-provisions SeedHammer #4 under that release for R2 and R3 (§7 board table). After the
-fixed bits the precheck computes the revision id from what it read; a revision row it
-cannot read leaves no id and condemns the engraver, sub-id (iii) (UI brainstorm ruling
-2026-10-05 04:55Z). A white-label structure or string landing on a row with a fixed bit
-(§3b item 5) is "Refused: revision unknown", as below; at the image check this cannot
-arise (UI brainstorm ruling 2026-10-05 04:55Z; R16-M2). A revision id with no record in
-the running release (a new board version, or revision bits that differ from every
-recorded set), or a known id whose revision rows differ from its reference (§3b's byte
+the offline row: any key fault, including a valid bit without a matching hash, and an
+OTP state change on the same CHIPID between reads are (i) (R30-N5); a refused flash
+range is (ii); any other fixed-bit fault is (iii); online handling as at the image check
+(UI brainstorm rulings 2026-10-05 04:30Z and 04:40Z). Before the key step and again
+before `DISABLE_OTP_BOOT`, provisioning re-reads the CHIPID and the OTP state: a
+different CHIPID stops provisioning with no verdict (as the image check's CHIPID row),
+and a change in the OTP state of the same CHIPID since the last read condemns the
+engraver, sub-id (i) (the spec's steps 3 and 5; UI brainstorm ruling 2026-10-05 04:40Z,
+part D, confirmed by 04:55Z; R28-M2). A complete sequence counts as already provisioned
+and goes to the image check. So an interrupted run resumes, and SeedHammer #1 to #3 go
+through Refugium's provisioning like any other board under a build that pins
+`846aa289…`. **Accepted key** (Brian, decision card 2026-10-05 03:51Z): each Sitting
+release pins exactly one fork release key hash; the precheck accepts slot 1 only as
+above, and the image check expects that same hash; no release accepts two fork keys;
+slots 2 and 3 stay empty and not valid. The expected state is strict, with no test-only
+exception. Before v1, development and rehearsal builds pin `846aa289…`, and boards #1 to
+#3 serve only those builds and never run a v1 release. S7's Sitting release v1 pins
+E4b's new offline key; S7b provisions SeedHammer #4 under that release for R2 and R3 (§7
+board table). After the fixed bits the precheck computes the revision id from what it
+read; a revision row it cannot read leaves no id and condemns the engraver, sub-id (iii)
+(UI brainstorm ruling 2026-10-05 04:55Z). A white-label structure or string landing on a
+row with a fixed bit (§3b item 5) is "Refused: revision unknown", as below; at the image
+check this cannot arise (UI brainstorm ruling 2026-10-05 04:55Z; R16-M2). So is a walked
+white-label row that is not a clean ECC encoding; a walked row the ECC read cannot
+correct is unreadable, condemned as (iii) with A7's CHIPID-only form (§3b item 5; UI
+brainstorm ruling 2026-10-05 04:55Z; R17-M1). A revision id with no record in the
+running release (a new board version, or revision bits that differ from every recorded
+set), or a known id whose revision rows differ from its reference (§3b's byte
 comparison; UI brainstorm ruling 2026-10-05 04:40Z), is one outcome, "Refused: revision
 unknown": not condemned, no OTP write, no key burn, no fork image, no seed; A9's
 registry records the board as unprovisioned with its revision id noted. An id with no
@@ -1311,24 +1395,24 @@ recorded for those rows (recording refuses it, S3), so that board stays unprovis
 under every release (UI brainstorm ruling 2026-10-05 04:40Z; R28-M1). The "known id,
 rows differ" branch is the collision guard: S3's load check refuses a record whose
 inputs do not give its id, so the branch is reached only by a 64-bit collision,
-accidental or crafted; S4 provokes it by injecting, in a `rehearsal` test build or on
-the emulator, a reference record keyed by the board's id with different rows, past the
-load-time check (R15-M2). So an honest new unit is never condemned, and no seed reaches
-an unchecked board. At provisioning the offline computer shows the CHIPID and the
-revision id together, with check characters computed over both (A7); the user writes
-both on the check sheet and types both into the online app, which verifies them and
-stores them in A9. The outcomes, in the spec's terms: condemned is a precheck fault or a
-state that changes between reads; not provisioned is "Refused: revision unknown" (it
-engraves nothing); Retired is a key row or flag bit that fails during provisioning, or
-an install that keeps failing (a Retired board may still engrave public plates, keeps
-the custody rule and has its own A7 pick; UI brainstorm ruling 2026-10-05 04:40Z, as the
-spec names it). The offline check's row shows the verdict and the custody instruction
-(keep or destroy the unit, keep it away from ms1 plates); for sub-ids (i) and (ii) the
-image-suspect branch (get the Sitting image again by another route, and report the
-release) stays in that row whatever the registry says (UI brainstorm ruling 2026-10-05
-04:30Z; R13-M2). Whenever a condemned outcome is recorded for a CHIPID that A9's
-registry shows has taken seeds in a Refugium session, the online app handles exposure by
-the sub-id: (i) every seed since provisioning is exposed by itself, with the
+accidental or crafted; S4 provokes it by injecting, in a `rehearsal` test build, a
+reference record keyed by the board's id with different rows, past the load-time check
+(R15-M2). So an honest new unit is never condemned, and no seed reaches an unchecked
+board. At provisioning the offline computer shows the CHIPID and the revision id
+together, with check characters computed over both (A7); the user writes both on the
+check sheet and types both into the online app, which verifies them and stores them in
+A9. The outcomes, in the spec's terms: condemned is a precheck fault or an OTP state
+change on the same CHIPID between reads (R30-N5); not provisioned is "Refused: revision
+unknown" (it engraves nothing); Retired is a key row or flag bit that fails during
+provisioning, or an install that keeps failing (a Retired board may still engrave public
+plates, keeps the custody rule and has its own A7 pick; UI brainstorm ruling 2026-10-05
+04:40Z, as the spec names it). The offline check's row shows the verdict and the custody
+instruction (keep or destroy the unit, keep it away from ms1 plates); for sub-ids (i)
+and (ii) the image-suspect branch (get the Sitting image again by another route, and
+report the release) stays in that row whatever the registry says (UI brainstorm ruling
+2026-10-05 04:30Z; R13-M2). Whenever a condemned outcome is recorded for a CHIPID that
+A9's registry shows has taken seeds in a Refugium session, the online app handles
+exposure by the sub-id: (i) every seed since provisioning is exposed by itself, with the
 image-suspect follow-up; (ii) every seed typed since the last passing image check of
 that CHIPID is exposed by itself, with the image-suspect follow-up; (iii) the exposure
 question, counted from the last passing check; for a CHIPID with no seeds it records the
@@ -1406,48 +1490,54 @@ preparation script refused on a recorded silicon revision (§3b's token) other t
 chosen revision id's and on an unlisted CHIPID, each before any write, the mimic profile
 refused on a CHIPID not on the rehearsal list and with the fork key, the production
 profile refused on a listed CHIPID at the CHIPID row with no other row run, and a
-rehearsal key hash on an unlisted CHIPID condemned among the fixed rows (on the
-emulator, or on a mimic with its CHIPID spoofed in a `rehearsal` test build, since the
-mimic's real CHIPID is listed), a revision id with no record (a new board version, and
-clean fixed bits with revision bits that differ from every recorded set) refused at the
-precheck as "Refused: revision unknown", not condemned, recorded unprovisioned with its
-revision id (UI brainstorm ruling 2026-10-05 04:40Z), a board whose slot 1 holds any
-hash other than the pinned one or a prefix of it (valid bit clear), or key rows other
-than the pinned hash with the valid bit set, condemned as sub-id (i) (at the precheck,
-and at the image check by the OTP-mismatch row with its exposure rule; Brian, decision
-card 2026-10-05 03:51Z; R11-M4, UI brainstorm ruling 2026-10-05 04:40Z), an OTP state
-changed between reads on the same CHIPID shown as (i), each precheck fault shown with
-its sub-id by name in the offline row (R13-N4), a partly written key row read and
-completed raw, a rogue key on a board of an unrecorded revision id condemned (the fixed
-rows are evaluated first), a known revision id whose revision rows differ from its
-reference (an injected record, R15-M2) refused at the precheck and (a), sub-id (iii), at
-the image check, a revision row unreadable at the precheck condemned as (iii) (UI
-brainstorm ruling 2026-10-05 04:55Z), a white-label structure or string landing on a row
-with a fixed bit refused at the precheck as "Refused: revision unknown" (on the
-emulator, or on a mimic by spoofing in a `rehearsal` test build; R16-M2), a different
-CHIPID at a provisioning re-read stopping provisioning with no verdict (R28-M2), at the
-image check a revision id unknown to the running release refused and not condemned with
-the registry state unchanged, a revision id on the check sheet that differs from the one
-read for the same CHIPID condemned by (b) as (iii) (including a board moved between
-recorded revision sets), a different CHIPID sent to the CHIPID row with no verdict, a
-fixed or revision row changed after provisioning condemned by (a) (each on a mimic board
-by spoofing in a `rehearsal` test build, or on the emulator, whichever S4 can do),
-"BOOTSEL not seen" in provisioning leaving the unit unprovisioned, and at the image
-check giving no seed and no plates, one interrupted prefix of the provisioning writes
-accepted by the precheck and completed, one out-of-order state condemned (UI brainstorm
-ruling 2026-10-05 04:00Z), a prefix cut between redundant copies accepted and resumed, a
-set bit outside a step's target condemned, the pinned key with its valid bit already set
-resumed at the next step, a set valid bit with other key rows condemned as sub-id (i), a
-complete sequence sent to the image check, a revision id that differs from the sheet and
-is also unknown to the release condemned by (b), a state changed between reads
-condemned, a key row that fails during provisioning retiring the board, and A0d's check
-failing on a release invocation with `rehearsal` turned on; the RP2350-E10 block
-location read in the dump after an install on a mimic (§3a); the release build's
-rehearsal-board list is non-empty, carries the rehearsal key hash, and equals the
-committed file; the PD boot row is proved on a SeedHammer whose revision id is recorded
-(#2 if it is; a bare board has no PD supply or display); then on that SeedHammer per
-§7's board table, under Brian's typed go-ahead naming the CHIPID and each step (#4 under
-the release is S7b's). Risk set (irreversible).
+rehearsal key hash on an unlisted CHIPID condemned among the fixed rows (by injecting
+raw OTP reads into S4's read layer in a `rehearsal` test build, on a mimic with its
+CHIPID spoofed, since the mimic's real CHIPID is listed; R17-N4), a revision id with no
+record (a new board version, and clean fixed bits with revision bits that differ from
+every recorded set) refused at the precheck as "Refused: revision unknown", not
+condemned, recorded unprovisioned with its revision id (UI brainstorm ruling 2026-10-05
+04:40Z), a board whose slot 1 holds any hash other than the pinned one or a prefix of it
+(valid bit clear), or key rows other than the pinned hash with the valid bit set,
+condemned as sub-id (i) (at the precheck, and at the image check by the OTP-mismatch row
+with its exposure rule; Brian, decision card 2026-10-05 03:51Z; R11-M4, UI brainstorm
+ruling 2026-10-05 04:40Z), an OTP state changed between reads on the same CHIPID shown
+as (i), each precheck fault shown with its sub-id by name in the offline row (R13-N4), a
+partly written key row read and completed raw, a rogue key on a board of an unrecorded
+revision id condemned (the fixed rows are evaluated first), a known revision id whose
+revision rows differ from its reference (an injected record, R15-M2) refused at the
+precheck and (a), sub-id (iii), at the image check, a revision row unreadable at the
+precheck condemned as (iii) (UI brainstorm ruling 2026-10-05 04:55Z), a white-label
+structure or string landing on a row with a fixed bit refused at the precheck as
+"Refused: revision unknown" (by injecting raw OTP reads into S4's read layer in a
+`rehearsal` test build; R16-M2, R17-N4), a revision row unreadable at the precheck
+giving A7's CHIPID-only form (R30-M2), a BRP-inverted walked row and a walked row
+needing a single-bit correction each refused at the precheck as "Refused: revision
+unknown", and an uncorrectable walked row condemned as (iii) with the CHIPID-only form
+(each by injecting raw OTP reads into S4's read layer in a `rehearsal` test build;
+R17-M1), a different CHIPID at a provisioning re-read stopping provisioning with no
+verdict (R28-M2), at the image check a revision id unknown to the running release
+refused and not condemned with the registry state unchanged, a revision id on the check
+sheet that differs from the one read for the same CHIPID condemned by (b) as (iii)
+(including a board moved between recorded revision sets), a different CHIPID sent to the
+CHIPID row with no verdict, a fixed or revision row changed after provisioning condemned
+by (a) (each on a mimic board by injecting raw OTP reads into S4's read layer in a
+`rehearsal` test build; R17-N4), "BOOTSEL not seen" in provisioning leaving the unit
+unprovisioned, and at the image check giving no seed and no plates, one interrupted
+prefix of the provisioning writes accepted by the precheck and completed, one
+out-of-order state condemned (UI brainstorm ruling 2026-10-05 04:00Z), a prefix cut
+between redundant copies accepted and resumed, a set bit outside a step's target
+condemned, the pinned key with its valid bit already set resumed at the next step, a set
+valid bit with other key rows condemned as sub-id (i), a complete sequence sent to the
+image check, a revision id that differs from the sheet and is also unknown to the
+release condemned by (b), a state changed between reads condemned, a key row that fails
+during provisioning retiring the board, and A0d's check failing on a release invocation
+with `rehearsal` turned on; the RP2350-E10 block location read in the dump after an
+install on a mimic (§3a); the release build's rehearsal-board list is non-empty, carries
+the rehearsal key hash, and equals the committed file; the PD boot row is proved on a
+SeedHammer whose revision id is recorded (#2 if it is; a bare board has no PD supply or
+display); then on that SeedHammer per §7's board table, under Brian's typed go-ahead
+naming the CHIPID and each step (#4 under the release is S7b's). Risk set
+(irreversible).
 
 **S5. Payload writer and wipe.** Packs exactly the manifest (from A10), with the
 custody check that needs no code first; writes in BOOTSEL, `picotool load --verify`,
@@ -1758,7 +1848,9 @@ named as an exception in the reference record, or S7 waits (UI brainstorm ruling
 9. **Hardware unknowns** (H0): a negative answer forces spec changes; H0 runs early so
    they land before U3. A SeedHammer whose revision id (silicon revision, board version
    and full revision-bit set as §3b encodes it) has no recorded values, or is a known id
-   whose revision rows differ from its reference, is refused ("Refused: revision
+   whose revision rows differ from its reference, or whose white-label structure or a
+   string it reaches lands on a row with a fixed bit, or has a walked white-label row
+   that is not a clean ECC encoding (§3b item 5), is refused ("Refused: revision
    unknown"), not condemned. An id with no record waits until a reference read of it
    ships in a later signed Sitting release, and users with such boards wait for it; a
    known id whose rows differ is never recorded for those rows, so that board stays
@@ -2345,3 +2437,24 @@ bits", vectors V1 to V6) is history, superseded by the R16-I1 row.
 | R16-N2 two-unit rule not enforced | §3b and S3: each record carries the CHIPIDs of its two qualifying units or the named exception (Brian's typed ruling naming #4's CHIPID and the revision id); the builder refuses a record with neither, with a test |
 | R16-N3 script uncited; V5's row 0x1003 | §3b and H0 cite `design/agent-reports/PLAN-R15-revid-vectors.py` (name kept) as the reference implementation until A7 lands; V5's impossible row dropped; the script is updated (ECC rows raw, the fixed-row flag, V7 to V9) and every vector recomputed; all nine re-verified with `sha256sum` over the hex, in the script's output and in the plan's text |
 | UI R29-M1 single-read exception | H0, S7, §3b, §3a row, §7 board table, risk 9 and §9 item 10: a single-read record for #4's id only on Brian's typed ruling naming #4's CHIPID and the revision id, never by default |
+
+### R17
+
+`PLAN-R17.md` (re-check of draft 8, 6985014) and the plan mirrors of the UI fold check
+R30 (`UI-R30-fold-check.md`), with the second addendum to the UI brainstorm ruling
+2026-10-05 04:55Z and its R30-M2 and R17-M1 rulings (all cited as 04:55Z). The R16 table's
+"any copy" row is history, superseded by the second-addendum row.
+
+| Finding | Fold |
+|---|---|
+| 04:55Z second addendum: valid-bit majority | §3b: a `USB_BOOT_FLAGS` valid bit counts as set by a per-bit majority over the three copies, as the boot ROM decides the white label (pico-bootrom-rp2350 `usb_device.c` L1755-1762), pending H0's datasheet check; replaces the "any copy" rule; vector V10 (one copy set, two clear: no white label walked); A7 reproduces V1 to V10; the script uses the majority |
+| R17-M1 walk vs the boot ROM's ECC read | UI brainstorm ruling 2026-10-05 04:55Z (both options): §3b item 5: the walk reads each walked row (every white-label row) as the boot ROM's ECC read does, BRP undone and a single-bit error corrected (`usb_device.c` L1124, L1153, L1761; `varm_otp.c` L394-397, L410-411; the correction rule pending H0's datasheet check); a walked row that is not a clean ECC encoding is "Refused: revision unknown" at the precheck; an uncorrectable walked row is unreadable, (iii) with A7's CHIPID-only form; the hash still covers all 24 raw bits. Erratum 7, the §3a row and risk 9 add the refusal; H0 confirms retail walked rows are clean, else a spec change before S4 ships (text and Done-when); vectors V11 (BRP-inverted address row) and V12 (a corrected definition), both refused, and V13 (uncorrectable, no id); A7 tests; S4 text and Done-when (injected raw OTP reads in a `rehearsal` test build); the script decodes as the ECC read. V1 to V10 unchanged (every walked row in them is clean) |
+| R17-M2 raw reads demoted to provenance | §3b: each record carries H0's raw reads, the primary record (04:55Z), and the preimage derived from them; comparisons use the preimage; S3 (text and Done-when): the builder and the load check re-derive the preimage from the raw reads (each qualifying unit's, which must agree) and refuse a mismatch |
+| R17-N1 the rule's citation and reason | §3b item 5: an address of 0 is no white label, as in the boot ROM (`usb_device.c` L1116), so the walk never reaches the chip's own rows; the majority citation is `usb_device.c`; the old "unwritten address of 0" reason is dropped; the script matches (no vector changes) |
+| R17-N2 a board-version character past 0xfff | §3b item 5: it reads as 0x00 (U+0000), as the script does |
+| R17-N3 erratum 7 and risk 9 | Both add the white-label structure or string landing on a row with a fixed bit to the precheck's "Refused: revision unknown" causes |
+| R17-N4 "on the emulator" in S4 | S4 text (the R15-M2 injection) and Done-when (the rehearsal-key row, the R16-M2 refusal, the (a) rows): by injecting raw OTP reads into S4's read layer in a `rehearsal` test build; "on the emulator" dropped there |
+| R30-M2 (ruling: option 1) | A7: when no revision id exists, the CHIPID-only form (check characters over the CHIPID, an explicit "no revision id" mark, the sub-id), used only to record a condemned outcome, with a test; A9: accepted only to record a condemned outcome, refused for provisioning, with a test; S4 Done-when: an unreadable revision row gives that form |
+| R30-N5 "state that changes between reads" | A7, S4 (the precheck sub-ids and the outcome list): "an OTP state change on the same CHIPID between reads" |
+| R30-M3 exception scope | Checked: the plan already limits the single-read record to #4's id, on Brian's typed ruling naming #4's CHIPID and the revision id (§3a row, §3b, H0, S3, S7, §7, risk 9, §9 item 10); no change |
+| R30-M1, M4, N1 to N4 | Spec only (no plan change) |

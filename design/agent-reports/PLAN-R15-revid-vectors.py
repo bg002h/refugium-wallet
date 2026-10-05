@@ -1,7 +1,7 @@
 """Reference implementation of plan §3b's revision id, and its vectors.
 
 Plan: design/IMPLEMENTATION_PLAN_mr_gui_v1.md §3b (UI brainstorm ruling 2026-10-05
-04:55Z, with its addendum and the R16 rulings). H0 uses this until A7 lands.
+04:55Z, with its addendums and the R16 and R17 rulings). H0 uses this until A7 lands.
 Run: python3 design/agent-reports/PLAN-R15-revid-vectors.py
 """
 import hashlib
@@ -29,38 +29,73 @@ def ecc(x):
     p5 = par(x) ^ p0 ^ p1 ^ p2 ^ p3 ^ p4
     return x | ((p0 | p1 << 1 | p2 << 2 | p3 << 3 | p4 << 4 | p5 << 5) << 16)
 
+def ecc_read(raw):
+    """The boot ROM's ECC read of one row, as §3b models it (pending H0's datasheet check).
+    Returns (data, state): state is 'clean', 'repaired' (BRP-inverted or single-bit
+    corrected: the precheck refuses) or 'uncorrectable' (unreadable: condemned (iii))."""
+    state = 'clean'
+    if raw >> 22 == 3:                       # bit-repair by polarity: invert the row
+        raw ^= 0xffffff; state = 'repaired'
+    elif raw >> 22:                          # one of bits 23:22 set: not a clean encoding
+        state = 'repaired'
+    w = raw & 0x3fffff
+    if ecc(w & 0xffff) == w:
+        return w & 0xffff, state
+    fixes = [w ^ (1 << b) for b in range(22) if ecc((w ^ (1 << b)) & 0xffff) == w ^ (1 << b)]
+    if len(fixes) == 1:                      # single-bit error, corrected
+        return fixes[0] & 0xffff, 'repaired'
+    return None, 'uncorrectable'
+
 def revid(rom_ver, rows):
     """rows: address -> raw 24-bit value (absent = 0).
-    Returns (preimage, id, refused): refused is True when the white-label structure or a
-    string it reaches lands on a row with a fixed bit (precheck: Refused: revision unknown)."""
+    Returns (preimage, id, status). status is 'ok'; 'refused' when the white-label
+    structure or a string it reaches lands on a row with a fixed bit, or a walked row is
+    not a clean ECC encoding (precheck: Refused: revision unknown); or 'unreadable' when
+    a walked row is uncorrectable (precheck: condemned (iii), no id)."""
     r = lambda a: rows.get(a, 0) if a <= 0xfff else 0
-    ubf = r(0x059) | r(0x05a) | r(0x05b)          # a valid bit counts if any copy has it
+    states = set()
+    def d16(a):                               # the walk reads a row as the boot ROM's ECC read
+        if a > 0xfff:
+            return 0
+        v, st = ecc_read(r(a)); states.add(st)
+        return v if v is not None else 0
+    a0, a1, a2 = r(0x059), r(0x05a), r(0x05b)
+    ubf = (a0 & a1) | (a1 & a2) | (a2 & a0)       # per-bit majority, as the boot ROM
     ext, bv = set(), b""
+    addr = 0
     if ubf & 0x400000:                            # WHITE_LABEL_ADDR_VALID
-        addr = r(0x05c) & 0xffff                  # the walk reads raw bits 15:0
+        addr = d16(0x05c)
+    if (ubf & 0x400000) and addr:                 # address 0 = no white label
         ext |= {addr + i for i in range(16)}
         for i in STRDEF:
-            d = r(addr + i) & 0xffff
+            d = d16(addr + i)
             n, uni, off = d & 0x7f, d & 0x80, d >> 8
             ext |= {addr + off + k for k in range(n if uni else (n + 1) // 2)}
-        d = r(addr + 11) & 0xffff                 # SCSI_INQUIRY_VERSION
+        d = d16(addr + 11)                        # SCSI_INQUIRY_VERSION
         if (ubf & 0x800) and not (d & 0x80):
             n, off = d & 0x7f, d >> 8
-            bs = b"".join(bytes([r(addr + off + k) & 0xff, (r(addr + off + k) >> 8) & 0xff])
+            bs = b"".join(bytes([d16(addr + off + k) & 0xff, d16(addr + off + k) >> 8])
                           for k in range((n + 1) // 2))
             bv = bs[:n].decode('latin-1').encode('utf-8')
     ext = {a for a in ext if a <= 0xfff}
-    refused = bool(ext & FIXEDROWS)
+    for a in ext:                             # every white-label row is a walked row
+        d16(a)
+    refused = bool(ext & FIXEDROWS) or 'repaired' in states
     addrs = sorted(set(MASK) | RAW | (ext - NOREV))
     out = lp(TAG) + lp(("A%d" % rom_ver).encode()) + lp(bv)
     for a in addrs:
         v = r(a) & MASK[a] if a in MASK else r(a)
         out += a.to_bytes(2, 'big') + v.to_bytes(3, 'big')
-    return out, hashlib.sha256(out).digest()[:8], refused
+    if 'uncorrectable' in states:
+        return None, None, 'unreadable'
+    return out, hashlib.sha256(out).digest()[:8], 'refused' if refused else 'ok'
 
 def show(name, rom, rows):
-    out, h, ref = revid(rom, rows)
-    print("==", name, "len", len(out), "id", h.hex(), "REFUSED" if ref else "")
+    out, h, st = revid(rom, rows)
+    if out is None:
+        print("==", name, "UNREADABLE (no id)")
+        return
+    print("==", name, "len", len(out), "id", h.hex(), "REFUSED" if st == 'refused' else "")
     hx = out.hex()
     for i in range(0, len(hx), 64):
         print("   ", hx[i:i + 64])
@@ -78,6 +113,10 @@ V7 = dict(wl); V7[0x054] = 0xc00000 | (E(0x0c00 ^ 0xffff) ^ 0x3fffff)   # BRP-fl
 V8 = {0x059: 0x400800, 0x05a: 0x400800, 0x05b: 0x400800, 0x05c: E(0x010),
       0x01b: E(0x1001), 0x020: E(0x0035)}
 V9 = {0x059: 0x400000, 0x05a: 0x400000, 0x05b: 0x400000, 0x05c: E(0x088)}
+V10 = dict(V3); V10[0x05a] = 0; V10[0x05b] = 0   # one copy set, two clear: valid bit clear
+V11 = dict(V3); V11[0x05c] = E(0x100) ^ 0xffffff  # BRP-inverted address row, reads 0x0100
+V12 = dict(V3); V12[0x10b] = E(0x1301) ^ 0x1     # single-bit error, corrected to 0x1301
+V13 = dict(V3); V13[0x10b] = E(0x1301) ^ 0x3     # two-bit error: uncorrectable
 if __name__ == "__main__":
     show("V1 A4 all zero", 4, V1)
     show("V2 A4 fixed bits set", 4, V2)
@@ -88,4 +127,9 @@ if __name__ == "__main__":
     show("V7 V3 with FLASH_DEVINFO BRP-flipped", 4, V7)
     show("V8 A4 struct below 0x038", 4, V8)
     show("V9 A4 struct on boot-key rows", 4, V9)
+    show("V10 V3 with USB_BOOT_FLAGS set in one copy only", 4, V10)
+    show("V11 V3 with USB_WHITE_LABEL_ADDR BRP-inverted", 4, V11)
+    show("V12 V3 with a single-bit error in definition 11", 4, V12)
+    show("V13 V3 with a two-bit error in definition 11", 4, V13)
     print("ecc(0x0c00)=%06x V7 FLASH_DEVINFO=%06x" % (E(0x0c00), V7[0x054]))
+    print("V11 0x05c=%06x V12 0x10b=%06x V13 0x10b=%06x" % (V11[0x05c], V12[0x10b], V13[0x10b]))
