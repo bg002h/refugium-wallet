@@ -1,7 +1,7 @@
 """Reference implementation of plan §3b's revision id, and its vectors.
 
 Plan: design/IMPLEMENTATION_PLAN_mr_gui_v1.md §3b (UI brainstorm ruling 2026-10-05
-04:55Z, with its addendums and the R16 to R19 and R32 rulings). H0 uses this until A7 lands.
+04:55Z, with its addendums and the R16 to R20 and R32 rulings). H0 uses this until A7 lands.
 Run: python3 design/agent-reports/PLAN-R15-revid-vectors.py
 """
 import hashlib
@@ -56,7 +56,9 @@ CAP = {4: (30, 60), 5: (30, 60), 6: (30, 60),          # nsboot_usb_client.c L27
 def revid(rom_ver, rows):
     """rows: address -> raw 24-bit value (absent = 0; None = the host cannot read it).
     Returns (preimage, id, status), status one of:
-    'unreadable' - a §3b table row cannot be read, or a row the boot ROM reads
+    'unreadable' - a row of the id's row set (§3b table rows other than the boot keys
+                   and page locks, which the fixed-bit check evaluates first) cannot be
+                   read and is not a walked row, or a row the boot ROM reads
                    (usb_device.c) cannot be read or is uncorrectable: precheck condemned
                    (iii), no id (CHIPID-only form); this wins (R18-M1);
     'refused'    - a walked row lands on a row with a fixed bit, is not a clean ECC
@@ -103,7 +105,7 @@ def revid(rom_ver, rows):
     boot = {a for a in boot if a <= 0xfff}
     for a in ext:                             # every white-label row is a walked row
         d16(a)
-    table = (set(MASK) | RAW) - ext - {0x05c}
+    table = (set(MASK) | RAW) - ext            # 0x05c is never in ext; walked, it is in boot
     if (table & unread) or any(state.get(a) in ('uncorrectable', 'unreadable') for a in boot):
         return None, None, 'unreadable'
     refused = bool(ext & FIXEDROWS) or any(st != 'clean' for st in state.values())
@@ -155,6 +157,7 @@ V17.update({0x114: E(0x4141), 0x115: E(0x4141), 0x117: E(0x0041), 0x116: 0x00000
 V17c = dict(V17); V17c[0x114] = 0x000003          # control: 0x114 is within the cap
 V18 = dict(V3); V18[0x10e] = None                 # definition 14 (not valid): the host cannot read it
 V19 = dict(V3); V19[0x03a] = None                 # a CRIT0 copy the host cannot read
+V20 = {0x05c: None}                               # address row unreadable, address-valid majority clear
 if __name__ == "__main__":
     show("V1 A4 all zero", 4, V1)
     show("V2 A4 fixed bits set", 4, V2)
@@ -176,5 +179,6 @@ if __name__ == "__main__":
     show("V17c V17 with row 0x114 (within the cap) uncorrectable", 4, V17c)
     show("V18 V3 with unused definition 14 unreadable", 4, V18)
     show("V19 V3 with a CRIT0 copy unreadable", 4, V19)
+    show("V20 V1 with USB_WHITE_LABEL_ADDR unreadable (no white label)", 4, V20)
     print("ecc(0x0c00)=%06x V7 FLASH_DEVINFO=%06x" % (E(0x0c00), V7[0x054]))
     print("V11 0x05c=%06x V12 0x10b=%06x V13 0x10b=%06x" % (V11[0x05c], V12[0x10b], V13[0x10b]))

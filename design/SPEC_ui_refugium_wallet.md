@@ -120,9 +120,10 @@
 > refusal (the pointer or any string) [R32-N5]; one it never reads refused) [R31-N3],
 > and the re-check R31 (`UI-R31-fold-check.md`: 3 M / 8 N). It also folds the re-check
 > R32 (`UI-R32-fold-check.md`: 5 M / 5 N) with the 04:55Z R32 rulings (two precheck
-> texts, both *default*; only walked rows the boot ROM reads can condemn) and plan
-> review R19's M1, M4 and N4 (the image check's order and its second no-id case, the
-> walked-row set). The fold table is §15 [R20-M6].
+> texts, both *default*; only walked rows the boot ROM reads can condemn at the precheck
+> [R33-N5]) and plan review R19's M1, M4 and N4 (the image check's order and its second
+> no-id case, the walked-row set). It also folds the re-check R33
+> (`UI-R33-fold-check.md`: 4 M / 5 N). The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
 > The format spec is `bg002h/mnemonic-refugium` `design/SPEC_refugium_mr1.md`
@@ -381,24 +382,24 @@ dice, as in mr1 [A3-I6].
   id in its engraver registry (UI brainstorm ruling 2026-10-05 04:40Z); the check sheet
   is then compared with the online app's copy (UI brainstorm ruling 2026-10-05 03:55Z)
   [R22-M3]. When no revision id exists (a precheck condemned on its fixed bits, before
-  the id is computed; a revision row the precheck cannot read, other than a walked row
-  the boot ROM never reads; a walked row (defined below) the boot ROM reads and would
-  treat as uncorrectable; or, at the image check, a revision row it cannot read or such
-  a walked row) [R31-M3, R32-M1], the offline computer shows the CHIPID alone, with
-  check characters over the CHIPID, an explicit "no revision id" mark and the sub-id.
-  That form records only two outcomes: a condemned outcome, so entering a condemned
-  board never waits on an id; and the permanent precheck refusal for an unreadable
-  walked row the boot ROM never reads, which the online app records as unprovisioned.
-  The online app refuses the form for provisioning (UI brainstorm ruling 2026-10-05
-  04:55Z) [R30-M2, R32-M5]. Every OTP write is bound to the CHIPID [R31-N8], and every
-  code below hashes all 16 characters in that spelling; the fork, which will read its
-  CHIPID from OTP rows (*inferred*: the fork carries no board-unique field today),
-  converts it to the same spelling, with a shared test vector [A12-N1]. The fork shows
-  its own CHIPID at plan entry; if it differs from the check sheet, the user stops and
-  types no seed: the Sitting image may be bad, so it is obtained again by another route
-  (§4.6.2) [B12-M1]. The CHIPID lives in the online app and on the check sheet; a lost
-  sitting drive costs only its resume strings and payload files [A11-N3, B11-N1,
-  B11-N2].
+  the id is computed; a revision row the precheck cannot read, a walked row the boot ROM
+  never reads included; a walked row (defined below) the boot ROM reads and would treat
+  as uncorrectable; or, at the image check, a revision row it cannot read or such a
+  walked row) [R31-M3, R32-M1], the offline computer shows the CHIPID alone, with check
+  characters over the CHIPID, an explicit "no revision id" mark and, for a condemned
+  outcome, the sub-id [R33-M2]. That form records only two outcomes: a condemned
+  outcome, so entering a condemned board never waits on an id; and the permanent
+  precheck refusal for an unreadable walked row the boot ROM never reads (no sub-id),
+  which the online app records as unprovisioned [R33-M2]. The online app refuses the
+  form for provisioning (UI brainstorm ruling 2026-10-05 04:55Z) [R30-M2, R32-M5]. Every
+  OTP write is bound to the CHIPID [R31-N8], and every code below hashes all 16
+  characters in that spelling; the fork, which will read its CHIPID from OTP rows
+  (*inferred*: the fork carries no board-unique field today), converts it to the same
+  spelling, with a shared test vector [A12-N1]. The fork shows its own CHIPID at plan
+  entry; if it differs from the check sheet, the user stops and types no seed: the
+  Sitting image may be bad, so it is obtained again by another route (§4.6.2) [B12-M1].
+  The CHIPID lives in the online app and on the check sheet; a lost sitting drive costs
+  only its resume strings and payload files [A11-N3, B11-N1, B11-N2].
 - **Expected OTP state**, fixed so that any sitting can check it and no record of a
   unit's OTP row values needs keeping (the revision rows' recorded values below are
   shared reference data; the unit's own revision id is written on the check sheet; and
@@ -483,52 +484,57 @@ dice, as in mr1 [A3-I6].
   when the majority white-label-address valid bit is set and the address is not 0, the
   address row, the 16 structure rows and the string rows of all 11 string definitions,
   whatever their valid bits [R31-N5, R32-M3]. The rows the boot ROM itself reads are a
-  subset, given in plan §3b item 5 (the address row, the structure rows whose valid bit
-  is set, and the string rows of those definitions up to each field's buffer cap; a
-  Unicode definition at index 8 to 15 is read into none) [R32-M3, plan R19-M1]. If this
-  release has no record of the revision id, or the id is known but the board's revision
-  rows differ from its reference, or the board's white-label pointer, or any string it
-  reaches, lands on a row with a fixed bit (plan §3b item 5; every row provisioning
-  writes is one) (UI brainstorm ruling 2026-10-05 04:55Z) [R30-N1, R30-N2], or a walked
-  row is not a clean ECC encoding (BRP-inverted or needing correction), or an unreadable
-  or uncorrectable walked row the boot ROM never reads (UI brainstorm ruling 2026-10-05
-  04:55Z) [R32-M2] [plan R17-M1, plan R18-M5], the precheck's one outcome is **Refused:
-  revision unknown** (UI brainstorm ruling 2026-10-05 04:40Z) [R27-M2]. The text is
-  "This Sitting release cannot check this board's revision yet" for an id with no
-  record, and the same without "yet" for the causes no record lifts (below) (both
-  *default*) (UI brainstorm ruling 2026-10-05 04:55Z) [R31-N6, R32-M4]. The board is not
-  condemned, and not provisioned: it gets no OTP write, no key burn, no fork image and
-  no seed, so it engraves nothing. For an id with no record this lasts until a record
-  arrives; for the other causes, under every release (below) [R28-M1, R31-M2, R32-N1].
-  The online app records it unprovisioned with its revision id noted, with its own pick,
-  separate from the image check's (UI brainstorm ruling 2026-10-05 04:40Z) [R26-M3,
-  R27-N3]. A white label claiming an unrecorded board version, or retail revision bits
-  no recorded id has, gives such an id [R21-M2]. A board refused only because its id has
-  no record can be provisioned once its revision id is recorded [R31-M2]. A known id
-  whose revision rows differ from its reference is never recorded for those rows
-  (recording refuses it), so that board stays unprovisioned under every release
-  [R28-M1]. So does a board refused for its white-label pointer, for a walked row that
-  is not a clean ECC encoding, or for an unreadable or uncorrectable walked row the boot
-  ROM never reads: no record lifts these refusals; plan H0 confirms retail units never
-  point there and retail walked rows are clean, and a retail unit that does not is filed
-  as a spec change before S4 ships (UI brainstorm ruling 2026-10-05 04:55Z) [R30-M4,
-  R31-M2, plan R17-M1]. The walk decodes each walked row as the boot ROM's ECC read
-  does, while the id still hashes every walked row's raw 24 bits [R31-N5]. A walked row
-  the boot ROM reads and that its ECC read cannot correct is not refused: it is
-  unreadable and condemns, sub-id (iii) (step 1). Among walked rows, only those the boot
-  ROM actually reads can condemn: an unreadable or uncorrectable walked row the boot ROM
-  never reads is Refused: revision unknown, permanently; unreadable fixed-bit rows and
-  plan §3b's other revision rows still condemn, (iii) (UI brainstorm ruling 2026-10-05
-  04:55Z) [plan R18-M5, R32-M5]. When a board both lands its pointer or a string on a
-  row with a fixed bit and has such an uncorrectable walked row, condemnation wins:
-  (iii), entered by CHIPID alone [plan R18-M1] (UI brainstorm ruling 2026-10-05 04:55Z).
-  At the image check the revision id is computed again from what the check reads, so
-  moving a board to other revision bits changes its id and is caught: for the same
-  CHIPID, a different revision id is sub-id (iii), condemned. So an honest new unit is
-  never condemned, and no seed reaches an unchecked board (UI brainstorm rulings
-  2026-10-05 04:30Z and 04:40Z) [R26-I2]; this replaces the precheck half of the 03:07Z
-  rule, under which any other value for a recorded revision was a mismatch (condemned)
-  (UI brainstorm ruling 2026-10-05 03:07Z) [R18-M8].
+  subset, given in plan §3b item 5 (the address row, the structure rows whose majority
+  valid bit is set, and the string rows of those definitions, other than a definition
+  reading 0x0000 or 0xffff, up to each field's buffer cap [R33-N1]; a Unicode definition
+  at index 8 to 15 is read into none) [R32-M3, plan R19-M1]. If this release has no
+  record of the revision id, or the id is known but the board's revision rows differ
+  from its reference, or the board's white-label pointer, or any string it reaches,
+  lands on a row with a fixed bit (plan §3b item 5; every row provisioning writes is
+  one) (UI brainstorm ruling 2026-10-05 04:55Z) [R30-N1, R30-N2], or a walked row is not
+  a clean ECC encoding (BRP-inverted or needing correction), or the board has an
+  unreadable or uncorrectable walked row the boot ROM never reads (UI brainstorm ruling
+  2026-10-05 04:55Z) [R32-M2, plan R17-M1, plan R18-M5, R33-N3], the precheck's one
+  outcome is **Refused: revision unknown** (UI brainstorm ruling 2026-10-05 04:40Z)
+  [R27-M2]. The text is "This Sitting release cannot check this board's revision yet"
+  for an id with no record when no cause that no record lifts applies, and the same
+  without "yet" whenever such a cause applies (below) (both *default*) [R33-M4] (UI
+  brainstorm ruling 2026-10-05 04:55Z) [R31-N6, R32-M4]. The board is not condemned, and
+  not provisioned: it gets no OTP write, no key burn, no fork image and no seed, so it
+  engraves nothing. For an id with no record this lasts until a record arrives; for the
+  other causes, under every release (below) [R28-M1, R31-M2, R32-N1]. The online app
+  records it unprovisioned with its revision id noted (for a board with no id, by the
+  CHIPID-only form, above) [R33-M2], with its own pick, separate from the image check's
+  (UI brainstorm ruling 2026-10-05 04:40Z) [R26-M3, R27-N3]. A white label claiming an
+  unrecorded board version, or retail revision bits no recorded id has, gives such an id
+  [R21-M2]. A board refused only because its id has no record can be provisioned once
+  its revision id is recorded [R31-M2]. A known id whose revision rows differ from its
+  reference is never recorded for those rows (recording refuses it), so that board stays
+  unprovisioned under every release [R28-M1]. So does a board refused for its
+  white-label pointer, for a walked row that is not a clean ECC encoding, or for an
+  unreadable or uncorrectable walked row the boot ROM never reads: no record lifts these
+  refusals; plan H0 confirms retail units never point there and retail walked rows are
+  clean, and a retail unit that does not is filed as a spec change before S4 ships (UI
+  brainstorm ruling 2026-10-05 04:55Z) [R30-M4, R31-M2, plan R17-M1]. The walk decodes
+  each walked row as the boot ROM's ECC read does, while the id still hashes every
+  walked row's raw 24 bits [R31-N5]. A walked row the boot ROM reads and that its ECC
+  read cannot correct is not refused: it is unreadable and condemns, sub-id (iii) (step
+  1). At the precheck, among walked rows, only those the boot ROM actually reads can
+  condemn [R33-N5]: an unreadable or uncorrectable walked row the boot ROM never reads
+  is Refused: revision unknown, permanently; unreadable fixed-bit rows and plan §3b's
+  other revision rows still condemn, (iii) (UI brainstorm ruling 2026-10-05 04:55Z)
+  [plan R18-M5, R32-M5]. When a board both lands its pointer or a string on a row with a
+  fixed bit and has a walked row the boot ROM reads that it cannot read or correct
+  (above), condemnation wins: (iii), entered by CHIPID alone [plan R18-M1, R33-M1] (UI
+  brainstorm ruling 2026-10-05 04:55Z); when the uncorrectable walked row is one the
+  boot ROM never reads, both causes are refusals. At the image check the revision id is
+  computed again from what the check reads, so moving a board to other revision bits
+  changes its id and is caught: for the same CHIPID, a different revision id is sub-id
+  (iii), condemned. So an honest new unit is never condemned, and no seed reaches an
+  unchecked board (UI brainstorm rulings 2026-10-05 04:30Z and 04:40Z) [R26-I2]; this
+  replaces the precheck half of the 03:07Z rule, under which any other value for a
+  recorded revision was a mismatch (condemned) (UI brainstorm ruling 2026-10-05 03:07Z)
+  [R18-M8].
 
   The image check makes no registry lookup on the offline computer. It first shows the
   CHIPID, and the revision id it computes from what it reads when there is one, and the
@@ -557,11 +563,12 @@ dice, as in mr1 [A3-I6].
   plan confirms on a retail unit) [R19-M7]. Any OTP row the check cannot read counts as
   a mismatch and condemns, (iii), walked rows the boot ROM never reads included: the
   walked-row carve-out applies at the precheck only (UI brainstorm ruling 2026-10-05
-  04:55Z) [R32-M5] (a revision row it cannot read, or such a walked row, leaves no id,
-  and the board is entered online by CHIPID alone, above [R30-M2, R31-M3, R32-M1]),
-  since a host can lock page 2 against reading. `DEBUG_DISABLE` stays clear by
-  mnemonic-engrave's recorded decision, so SWD can still read SRAM while a seed is held:
-  physical custody (§4.6.2's power-off rule) is the control.
+  04:55Z) [R32-M5] (a revision row it cannot read, or a walked row the boot ROM reads
+  and would treat as uncorrectable, leaves no id [R33-N2], and the board is entered
+  online by CHIPID alone, above [R30-M2, R31-M3, R32-M1]), since a host can lock page 2
+  against reading. `DEBUG_DISABLE` stays clear by mnemonic-engrave's recorded decision,
+  so SWD can still read SRAM while a seed is held: physical custody (§4.6.2's power-off
+  rule) is the control.
 - **Engraver provisioning sitting** (once per engraver, on the offline computer, before
   it takes its first seed) [B8-I2, A8-M4, A8-M6, B9-I3, A9-M5 to M7, A9-M10, B9-M3,
   A10-M2, A10-M4, B10-M2, B10-M3, B10-I4, A11-M1 to M3]. Guided tells the user to buy
@@ -760,20 +767,22 @@ dice, as in mr1 [A3-I6].
   - **No plan stick is needed** [B11-M7]. The user types the plan id (4 words from the
     check-sheet list, shown by the online app) and the session number into the check (a
     holder: the holder id and seat number from their printed plan) [B11-N5]. The check
-    first shows the CHIPID and the revision id it computes from what it reads, with
-    their check characters, and the user compares both with the check sheet before any
-    automatic verdict [R21-I1, R22-M5]. It then verifies flash (`picotool verify`)
-    against the fork image whose hash the Sitting image release **pins**, refusing any
-    image signed by SeedHammer's own key. Its reference is the reproducible fork build
-    plus the fork owner's signature. `picotool verify` covers only the image's ranges,
-    so the check reads the rest of flash against an expected map: erased outside the
-    image and the payload region (the top sector as the plan confirms, plan §3a); no
-    Sealed Payload at `0x10E00000`; and, before a secret session, no `MNEMSYSW`
+    first shows the CHIPID, and the revision id it computes from what it reads when
+    there is one, with their check characters (the CHIPID-only form when there is none:
+    condemned, (iii), above), and the user compares them with the check sheet before any
+    automatic verdict [R21-I1, R22-M5, R33-M3]. It then verifies flash (`picotool
+    verify`) against the fork image whose hash the Sitting image release **pins**,
+    refusing any image signed by SeedHammer's own key. Its reference is the reproducible
+    fork build plus the fork owner's signature. `picotool verify` covers only the
+    image's ranges, so the check reads the rest of flash against an expected map: erased
+    outside the image and the payload region (the top sector as the plan confirms, plan
+    §3a); no Sealed Payload at `0x10E00000`; and, before a secret session, no `MNEMSYSW`
     container in the payload region, so a region a wipe payload overwrote passes
     [A10-M7, B10-M2].
-  - After the user has compared the CHIPID and the revision id, it reads the fixed rows
-    against their provisioned values and the revision rows against the reference for
-    that revision id (expected state above) [R19-M6, R22-M5].
+  - After the user has compared the CHIPID and, when there is one, the revision id
+    [R33-M3], it reads the fixed rows against their provisioned values and the revision
+    rows against the reference for that revision id (expected state above) [R19-M6,
+    R22-M5].
   - **Its code** hashes the plan id (for a holder, the holder id and seat number), the
     CHIPID it read and the **session number** [A10-M6, B10-M4]. The online app shows a
     new session number each time the user chooses "Start" or "Resume the seed sitting"
@@ -2157,7 +2166,7 @@ Draft 22 folds the Minor and Nit findings of fold checks R17 (on draft 18), R18 
 draft 19) and R19 (on draft 20). A finding that a later draft had already settled is
 marked so. R19's ids are cited with an `R19-` prefix. It also carries the UI brainstorm
 ruling of 2026-10-05 03:07Z on R18-M8(b), the plan cross-file edits and the re-checks
-R20 to R32 with the UI brainstorm rulings of 03:25Z, 03:40Z, 03:55Z, 04:00Z, 04:15Z (and
+R20 to R33 with the UI brainstorm rulings of 03:25Z, 03:40Z, 03:55Z, 04:00Z, 04:15Z (and
 its addendum), 04:30Z 04:40Z and 04:55Z and Brian's decisions (sub-tables below). Some
 folds add rules the plan already holds: the later-release check refuses an older
 release, and the image reads nothing on its own stick past N (R17-M4) [R20-M6].
@@ -2439,8 +2448,11 @@ they stay as history.
 
 Re-check R32 (`UI-R32-fold-check.md`: 0 C / 0 I / 5 M / 5 N) on draft 22, with plan
 review R19's M1, M4 and N4 (`PLAN-R19.md`), and the UI brainstorm ruling 2026-10-05
-04:55Z's R32 rulings (R32-M4, R32-M5). The R31 table's R18-M5 row ("only rows the boot ROM
-actually reads can condemn") is narrowed to walked rows by R32-M5; it stays as history.
+04:55Z's R32 rulings (R32-M4, R32-M5). The R31 table's R18-M5 row ("only rows the boot
+ROM actually reads can condemn") is narrowed to walked rows by R32-M5, and the R30-M2
+row's "only records a condemned outcome" is widened by the R32-M5 follow-up (the refusal
+for an unreadable walked row the boot ROM never reads, recorded unprovisioned) [R33-N4];
+they stay as history.
 
 | Finding | Fold |
 |---|---|
@@ -2457,3 +2469,17 @@ actually reads can condemn") is narrowed to walked rows by R32-M5; it stays as h
 | R32-N5 header "pointer refusal" | The header says "winning over the fixed-row refusal (the pointer or any string)" |
 | plan R19-N4 missing "or" | §4.4 step 1's sub-id list: "an unreadable revision row, or a walked row the boot ROM reads and would treat as uncorrectable" |
 | UI brainstorm ruling 2026-10-05 04:55Z, R32-M5 follow-up | §4.4 CHIPID paragraph: the CHIPID-only form also records the permanent precheck refusal for an unreadable walked row the boot ROM never reads (recorded unprovisioned); the online app still refuses the form for provisioning. Image check: any OTP row it cannot read condemns, (iii), walked rows the boot ROM never reads included; the carve-out is the precheck's only |
+
+Re-check R33 (`UI-R33-fold-check.md`: 0 C / 0 I / 4 M / 5 N) on draft 22.
+
+| Finding | Fold |
+|---|---|
+| R33-M1 precedence sentence's antecedent | §4.4: condemnation wins when the board has "a walked row the boot ROM reads that it cannot read or correct"; when the uncorrectable walked row is one the boot ROM never reads, both causes are refusals |
+| R33-M2 the refusal for an unreadable walked row the boot ROM never reads | §4.4 CHIPID paragraph: the no-id list includes it (the carve-out dropped there); the form carries the sub-id only for a condemned outcome, none for this refusal; revision-id paragraph: "with its revision id noted (for a board with no id, by the CHIPID-only form, above)" |
+| R33-M3 image-check procedure bullets | §4.4 image check: shows the revision id only when there is one, the CHIPID-only form otherwise (condemned, (iii)); "After the user has compared the CHIPID and, when there is one, the revision id" |
+| R33-M4 which text when causes combine | §4.4: "yet" only for an id with no record when no cause that no record lifts applies; the text without "yet" whenever such a cause applies (both *default*) |
+| R33-N1 boot-read subset | §4.4: adds "majority" before valid bit and excludes a definition reading 0x0000 or 0xffff |
+| R33-N2 "such a walked row" | §4.4 image check: "a walked row the boot ROM reads and would treat as uncorrectable" |
+| R33-N3 verbless clause; split citations | §4.4: "or the board has an unreadable or uncorrectable walked row the boot ROM never reads", one citation |
+| R33-N4 R30-M2 row widened | The R32 preamble marks the R30-M2 row's "only records a condemned outcome" as widened by the R32-M5 follow-up, as history |
+| R33-N5 carve-out limited to the precheck | §4.4: "At the precheck, among walked rows, only those …"; the header says "at the precheck" |
