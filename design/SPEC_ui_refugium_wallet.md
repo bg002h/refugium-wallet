@@ -2586,8 +2586,8 @@ writes a legitimate change between reads), beside key rotation (UI brainstorm ru
    11:00Z: macOS cross-built on Linux (addendum O-1) and the Slint royalty-free licence
    2.0 with the badge (addendum O-5). macOS is a tier 2 build (Brian, 13:51Z;
    addendum draft 30), so gate G is met on Linux and Windows, and macOS builds
-   (addendum G-14) gate only the first release that carries macOS; whether v1.0 ships
-   without it is the addendum's O-13 (framework addendum P-2) [C2-I1].
+   (addendum G-14) gate only the first release that carries macOS; v1.0 ships without
+   macOS (Brian, decision card 13:52Z, addendum O-13) (framework addendum P-2) [C2-I1].
 2. (closed) Hot seed: one BIP-85 child, shared by every setup (Brian, 22:34 and 22:57).
 3. (settled: Jade deferred past v1) (Brian, decision card 2026-10-05 03:41Z).
 4. (closed by Brian, 23:21 and 23:47) SeedHammer channel: USB, mnemonic-engrave's
@@ -3457,3 +3457,9 @@ item 3: F9a's builders, plan-side). Row ids P1 to P9 and C1 to C12 are unchanged
 | Item | Fold |
 |---|---|
 | macOS tier 2 | §14 item 1 and §4.5: Linux and Windows are tier 1; gate G is met without macOS; G-14 gates only a release carrying macOS; v1.0 without macOS is the addendum's O-13. D1's platform list is unchanged (one codebase for all three). The 11:00Z rows above stay as history |
+
+### Brian's decision 2026-10-05 13:52Z (O-13)
+
+| Item | Fold |
+|---|---|
+| v1.0 without macOS | §14 item 1: v1.0 ships on Linux and Windows; macOS joins the first release after G-14 and G-17 pass. D1 unchanged |
