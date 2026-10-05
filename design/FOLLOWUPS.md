@@ -124,8 +124,9 @@ line reads "pending" until the owning thread files the primary entry.
   The image also carries no partition table, and Refugium's step 4 boots it by a normal
   power-on, never a flash-update boot: on a flash-update boot of an image with a
   partition table, the boot ROM's implicit buy can erase a flash sector
-  (`varm_launch_image.c`, `varm_flash_boot.c`). Whether the current fork image has a
-  partition table is UNVERIFIED; the F9a/F9b release check refuses one (UI brainstorm
-  ruling 2026-10-05 08:10Z item 4).
+  (`varm_launch_image.c`, `varm_flash_boot.c`). The fork thread found no partition table
+  in the unsealed default and `-tags refugium` images at fork main c0f9379 (one picobin
+  block, IMAGE_DEF and LAST only); the sealed image is UNVERIFIED, and the F9a/F9b
+  release check refuses one (UI brainstorm ruling 2026-10-05 08:10Z item 4).
 - Companion: mnemonic-engrave `design/FOLLOWUPS.md` F-707 (bg002h/mnemonic-engrave, commit 35daadb, PR 9; partition-table extension 3098076, PR 10)
 - Status: open
