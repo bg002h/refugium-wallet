@@ -1,6 +1,7 @@
 # SPEC — `mr-gui` framework addendum: Slint and reproducible builds (gate G)
 
-> **Status: DRAFT 26, 2026-10-05, post-merge owner sync.** Draft 22 closed the R0 loop
+> **Status: DRAFT 27, 2026-10-05, post-merge owner sync.** Draft 27 records the
+> UI brainstorm ruling of 09:50Z on P-23 (option (b)). Draft 22 closed the R0 loop
 > at 0 Critical / 0 Important (R0-20) and merged as refugium-wallet PR 3 (head
 > 12d81b1, merge a8dd5f2). The owners then folded §10 into the UI spec and the plan on
 > refugium-wallet PR 2 (branch `claude/project-thread-rcj081`) and sent back rulings
@@ -1104,11 +1105,10 @@ screens known today:
     archive's `release-drvs.txt`, its `.drv` closure is in the export set, and the
     offline rebuild (G-10a steps 2 and 3) rebuilds it and matches its line in
     `SHA256SUMS`. S7 has its own two-builder step and a re-sign loop (R4 publishes
-    the last S7 release R2 passed), so this does not hold by itself. **Proposed to the
-    plan owner (§10 P-23):** S7's OS image is built from R1's release tag, and S7's
-    image hash equals its line in R1's `SHA256SUMS`; otherwise each S7 release gets
-    its own G-10a archive from the named release builder, and S7's Done-when says
-    so.
+    the last S7 release R2 passed), so this does not hold by itself. **Ruled (UI
+    brainstorm 09:50Z, §10 P-23 option (b)):** each S7 release gets its own G-10a
+    archive from the named release builder, and S7's Done-when names it. R1 need not
+    come before S7; the two stay parallel inputs to R2.
   - **What the archive does not cover** [R22-I3]. S7's release file (plan S3, S7)
     also packs the F9b firmware image, a signed trailer and manifest, and H0's
     reference data. None of these is built by this flake:
@@ -1118,9 +1118,8 @@ screens known today:
     - the signed trailer and manifest carry signatures, and H0's reference data is
       measured on hardware; none is rebuilt from source.
 
-    **Proposed to the owner (§10 P-23):** the fork's release (F9b) gets the same
-    archive treatment in its own repository, or states its own rebuild limits; until
-    one of those is decided, it is a residual for Brian.
+    **Ruled (09:50Z, §10 P-23):** the fork's release (F9b) gets its own offline
+    source archive in `bg002h/seedhammer`, tracked in the fork's F-703.
   - **Nothing in the covered image is unexportable**, by rule and by check:
     - it is built for Linux only, so its `.drv` closure holds no Apple SDK source,
       and G-10a's Apple SDK rule and content scan run on the export as for every
@@ -1738,6 +1737,12 @@ checked against the owner documents at d376ce1.
 | R22-N1 "pending (folded …)" | The three fold rows read "was pending; folded on PR 2" |
 | R22-N2 owner head and rulings | Header names d376ce1 and cites 09:25Z and 09:30Z |
 
+### UI brainstorm 09:50Z (draft 27)
+
+| Item | Where folded |
+|---|---|
+| P-23 ruled option (b) | G-15 (S7 archive per release, F9b archive in the fork via F-703); §10 P-23 ruling line |
+
 ### R0-23 owner-sync review and 09:45Z (draft 26)
 
 Review `agent-reports/framework-slint/R0-23-owner-sync.md` (0C/1I/1M/2N),
@@ -2080,6 +2085,9 @@ R4-M4, R4-M5, R4-M6, R5-M1, R5-N3, R6-M3, R7-N3]
   source archive treatment in `bg002h/seedhammer` (its sources, TinyGo 0.41.1 and
   the fork flake's inputs), or it states its own rebuild limits. Until one is
   decided, it is a residual for Brian.
+- **Ruling (UI brainstorm 2026-10-05 09:50Z): option (b).** Each S7 release gets its
+  own G-10a archive, and R1 need not come before S7. F9b gets its own offline source
+  archive in the fork, added to the fork's F-703. Option (a) is withdrawn.
 - Reason: G-10a's archive is per release tag and per flake. S7 has its own step and
   a re-sign loop, and its release file packs the F9b UF2, a signed trailer and
   manifest, and H0's reference data, none of which this flake builds (addendum
