@@ -982,10 +982,7 @@ dice, as in mr1 [A3-I6].
      same at every session (UI brainstorm ruling 2026-10-05 08:30Z, item 1, which
      narrows 08:05Z item 2's single folded code) [R39-I3, PLAN-R26-I3]. While the
      CHIPID is in progress, the closing values, the closing code and that session's code
-     are one entry, accepted or refused together (refused, they are typed again): an
-     entry with that session's code missing or mistyped is refused and typed again
-     before any verdict, except that a revision id differing from the registered one is
-     row C3 whether or not the session's code is there (*default*) [RC28-M7]; so
+     are one entry, accepted or refused together (refused, they are typed again): the checks run in this order [RC28-M7, RC2-M1]: (1) a closing code that does not match the provisioning number is refused and typed again, never row C3; (2) only once it matches, a revision id differing from the registered one is row C3, whether or not the session's code is there; (3) an entry with that session's code missing or mistyped is then refused and typed again before any verdict (*default*); so
      the online app accepts that session's code only together with the matching closing
      code and the closing values; once the CHIPID is provisioned, that session's code is
      accepted from an ordinary image check of session N like any session's (UI
@@ -3315,7 +3312,7 @@ unchanged.
 | PLAN-R27-M7 custody exit is text only | §4.4 custody bullet: the exit is text in the kit notes and the registry view, with no online action (plan §3b, A9) |
 | PLAN-R27-M8 provisioning as a window's start | §4.4 exposure rules: provisioning, as a window's start, is the P1 (precheck) entry (plan A9) |
 | PLAN-R27-M9 where the "later release" line is left out | §4.4 row P7's user text: left out by the Sitting for a permanent cause, by the online app for a Retired CHIPID (plan A7, A9) |
-| Pending | None: 08:55Z decides R40-M3, R40-M7 and PLAN-R27-M5; R40-M4 and the guide's timing (R40-M1) are *default* |
+| Pending | None: 08:55Z decides R40-M3, R40-M7 and PLAN-R27-M5; R40-M4 and the guide's timing (R40-M1) are *default* (the guide's timing since confirmed, 09:25Z item 2; RC2-N5) |
 
 ### Slint addendum
 
@@ -3391,7 +3388,7 @@ item 3: F9a's builders, plan-side). Row ids P1 to P9 and C1 to C12 are unchanged
 | Finding | Fold |
 |---|---|
 | 09:25Z item 2 the holder's guide first | §4.4 holder bullet: the guide reaches the holder before their precheck and carries no number, cited to 09:25Z item 2; the *default* mark dropped |
-| RC28-M1 header | The header's "(*default*)" on the testnet profile's chain dropped: 09:20Z confirmed both the mapping and the Core 26/27 deprecation line |
+| RC28-M1 header | The header's "(*default*)" on the testnet profile's chain dropped: the UI brainstorm thread relayed at 09:20Z its confirmation of both the mapping and the Core 26/27 deprecation line (not quoted verbatim; RC2-N1) |
 | RC28-M2 testnet profile with no node | §4.2 "Which chain 'Testnet' is": a testnet profile created with no node reachable is bound at its first successful connection, before any address is shown (*default*). Plan A1 owns the chain label and the testnet3 text, with tests (cross-file ask) |
 | RC28-M3 P-16's extra edits (09:30Z item 1) | Confirmed as owner edits (the PD-supply sentence, the dropped "or an engraving", the §4.6.3 "Resume" pointer, "provisioning's writes"). §10.3 marks the PD-supply sentence a device claim to be verified in the plan's R2 rehearsal; if R2 finds otherwise, "or an engraving" goes back in |
 | RC28-M4 next-start states | Plan-side (S5's payload-write record, U3's plate guidance at the online app's next start); §10.3 unchanged |
@@ -3401,4 +3398,8 @@ item 3: F9a's builders, plan-side). Row ids P1 to P9 and C1 to C12 are unchanged
 | RC28-M8, M9, N1 to N4, N6 | Plan-side |
 | RC28-N5 "which" | §4.4 holder bullet: "the creator sends that sheet to the holder once the precheck entry is typed" |
 | RC28-N7 row P1's citation | Row P1's user text: "printed there by the R40-M2 fold", 08:15Z item 1 and 08:35Z holder-flow item 1 cited for the number going back on the holder's own sheet |
-| Pending | None: 09:25Z and 09:30Z decide the guide timing, RC28-M3 and RC28-M5; RC28-M2, M6 and M7 are *default* |
+| RC2-M1 order of the one-entry checks | §4.4 step 6: (1) a closing code not matching the provisioning number is refused and typed again, never row C3; (2) once it matches, a differing revision id is row C3 whether or not the session's code is there; (3) then a missing or mistyped session code is refused and typed again (*default*). Plan A9 and its test follow |
+| RC2-M2 to M4, N7 | Plan-side (U1 depends on A1; A9 records the per-plate "engraving completed" mark, *default*; S6's run-in-progress record; A1's default-signet node) |
+| RC2-N1 RC28-M1's basis | The row cites the 09:20Z confirmation as relayed by the UI brainstorm thread, not verbatim |
+| RC2-N5 stale *default* | The "Pending" row notes the guide's timing since confirmed (09:25Z item 2) |
+| Pending | None: 09:25Z and 09:30Z decide the guide timing, RC28-M3 and RC28-M5; RC28-M2, M6 and M7 (as ordered by RC2-M1) are *default* |
