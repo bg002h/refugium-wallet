@@ -1,6 +1,6 @@
 # SPEC — Refugium Wallet desktop UI (`mr-gui`)
 
-> **Status: DRAFT 20 (2026-10-05).** Draft 1 (9fafadd) came from the UI brainstorm
+> **Status: DRAFT 21 (2026-10-05).** Draft 1 (9fafadd) came from the UI brainstorm
 > with Brian. Draft 2 (2cb9d22) folded review round R1 (`design/agent-reports/UI-R1-*`).
 > Draft 3 (921d353) folded round R2 (`UI-R2-A-facts.md`: 0 C / 3 I;
 > `UI-R2-B-ux-safety.md`: 1 C / 12 I) and Brian's epoch-numeral ruling. Draft 4 folds
@@ -55,6 +55,8 @@
 > PR 35's purpose number on the card, Core RPC on `127.0.0.1`, library calls for mk1
 > and watch descriptors, the digest from the packed blob, white-label OTP rows, the
 > Secure Boot route, the release trailer. Draft 18 is 6be9497.
+> **Draft 21** adds one clause from plan review R4 (`PLAN-R4-A.md` I1): consent lines
+> read back in §12 never store `--open-slot`.
 > **Draft 20** folds the Important findings of fold check R18 (`UI-R18-fold-check.md`:
 > 0 C / 2 I: refusals by kind at Receive; consents restored from the kit notes) and
 > one of plan review R2 (`PLAN-R2-A.md` I1: a refused flash range condemns the
@@ -1619,8 +1621,10 @@ copies.
   deadlines, the watch wallet and the dashboard; D-5 reads "unknown, re-check your
   signers". The card records no hand-out consent, so it then asks for the creator kit
   notes' per-row consent lines ("slot s: a hand-out needs …"; public, typed or picked)
-  and stores them as the setup's recorded consents; until they are entered, Receive
-  on that setup asks for them (§7) [R18-I2]. This is how a user returns after losing the computer or the app passphrase.
+  and stores them as the setup's recorded consents (`--reorder-slot`, `--lockup-slot`,
+  `--lockup-no-window` only: a line naming `--open-slot` stores nothing, since the
+  open-member confirmation is asked at every hand-out, §10.2) [PLAN-R4-A-I1]; until
+  they are entered, Receive on that setup asks for them (§7) [R18-I2]. This is how a user returns after losing the computer or the app passphrase.
   It first asks why: if the old computer was lost, stolen or may be compromised, it
   opens "This computer was lost or compromised" (§7) and does **not** restore the
   spending wallet, whose child the thief may hold; otherwise it ends with "Restore your

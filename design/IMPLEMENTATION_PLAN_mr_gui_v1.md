@@ -1,6 +1,6 @@
 # IMPLEMENTATION PLAN — Refugium Wallet desktop app (`mr-gui`) v1
 
-> **Status: DRAFT 5 (2026-10-05).** Draft 1 (117abda) was reviewed in round R0 (lens A,
+> **Status: DRAFT 6 (2026-10-05).** Draft 1 (117abda) was reviewed in round R0 (lens A,
 > facts: 0C/6I/14M/5N; lens B, coverage and sequencing: 2C/15I/11M/4N; reports
 > `design/agent-reports/PLAN-R0-A.md`, `PLAN-R0-B.md`). Draft 2 (b0ebc6a) folded every
 > R0 finding. Round R1 on draft 2: lens A 0C/6I/11M/5N, lens B 0C/7I/13M/3N
@@ -10,7 +10,8 @@
 > UI fold check R18 0C/2I/8M/2N. **Draft 4** folds R2's Important findings (with UI
 > spec draft 20). Round R3 on draft 4: lens A 0C/2I/6M/1N, lens B 0C/2I/8M/2N, UI fold
 > check R19 0C/0I/7M/3N (the UI spec is green). **Draft 5** folds R3's Important
-> findings, and R3-A m4 with them. The fold table is §10.
+> findings, and R3-A m4 with them. Round R4 on draft 5: lens A 0C/2I/5M/2N, lens B
+> 0C/0I/8M/1N. **Draft 6** folds R4-A's two Importants. The fold table is §10.
 > Brian asked for the plan on 2026-10-05 01:08 ("Start plan then!"), after agreeing that it is written without a GUI framework: everything below
 > the screens is planned in full, and a framework gate (G) stands before the screens.
 > Process: this plan is reviewed to 0 Critical / 0 Important before any code. Each
@@ -325,11 +326,17 @@ allows, the `--compromised`/`--sibling`/`--retire-child` inputs for the new set)
 characters between two strings (over mr-codec's existing `repair`); the hand-out
 consent lines of the creator's kit notes as data (`handout_consents`): a parser from
 the printed lines back to per-row consent flags, refusing any line it cannot read
-exactly, and the composer of a replacement line after a later "consent now". Depends:
+exactly, whose output holds only the three stored consents (`--reorder-slot`,
+`--lockup-slot`, `--lockup-no-window`) and never `--open-slot`, which stays a
+confirmation asked at every hand-out (§10.2); and the composer of the app's own
+replacement line after a later "consent now", which the parser reads back. Depends:
 M0c. Done
 when: each call has tests against the M15 vectors, and the CLI paths that already exist
 are golden-corpus byte-identical; the consent-line parser round-trips every line mr
-prints, refuses altered lines, and never yields a consent the line does not state.
+prints and every line the composer prints (the "consented <date>" form included),
+refuses altered lines, never yields a consent the line does not state, and on a line
+naming `--open-slot` yields no open-slot consent, so `hand_out` still asks the
+open-member confirmation (tested end to end).
 Risk set.
 
 ### Lane E: mnemonic-engrave (cross-repo)
@@ -638,8 +645,11 @@ boards: a script that first refuses any board whose `picotool info -a` revision 
 not A4, then burns SeedHammer's public production key hash into slot 0 with its valid
 bit, turns secure boot on, and writes every other row H0 read from the retail unit
 (`BOOT_FLAGS0`, `FLASH_DEVINFO`, `CRIT1`, page locks, `USB_BOOT_FLAGS`, the white-label
-structure, board version "5") with read-back; slot 1 gets a rehearsal key, never the
-fork key, so a mimic board can never pass for a provisioned SeedHammer; it runs only
+structure, board version "5") with read-back; slot 1 stays empty, as on a retail unit,
+so S4's precheck accepts the board and S4's own key-burn row runs on it. S4 has a
+**mimic profile**: it burns a rehearsal key into slot 1 in place of the fork key and
+expects that key in the post-provisioning OTP check, so a mimic board can never pass
+for a provisioned SeedHammer; it runs only
 on 16 MB RP2350B boards at A4 (the Pimoroni Pico Plus 2 W today; plain Pico Plus 2
 stock is A2) bought for rehearsal, their CHIPIDs recorded.
 Depends: E3a, E3b, S3, A7, A9, H0. Done when: rehearsed end to end on a retail-mimic
@@ -1011,3 +1021,10 @@ Asked now (each blocks something):
 | A-I2 D13 boundary by module | M0d gates item by item (constructors, `Xpriv` BIP-85, `letter_check` split); A0d bans the types in inputs and outputs, allowlists string and byte inputs, pinned nightly for rustdoc JSON |
 | B-I1 refusal-by-kind untested | M0c returns the longest lead; M0g consent-line parser and composer; A2 tests each branch and the restore state; R2 rows |
 | B-I2 `FLASH_DEVINFO` has no source | H0 reads it (and `BOOT_FLAGS0`, `CRIT1`, page locks); E3a lists it; mimic writes H0's raw values (R3-A m4); S4 provokes a mismatch |
+
+### R4 (Important findings; Minors and Nits go to a separate thread)
+
+| Finding | Fold |
+|---|---|
+| A-I1 parser can switch off the open-member check | M0g parser outputs only the three stored consents, never `--open-slot`; composer's own line round-trips; end-to-end test that the confirmation is still asked; UI draft 21 §12 |
+| A-I2 slot-1 rehearsal key breaks S4's rehearsal | Mimic leaves slot 1 empty; S4 mimic profile burns a rehearsal key and expects it |
