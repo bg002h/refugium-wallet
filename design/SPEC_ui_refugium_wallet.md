@@ -1432,8 +1432,9 @@ display and an NFC reader [A5-I1].
   mr1's letter rules; the mr1 spec thread is folding an online refusal, a record
   field carrying the parent's master fingerprint, FOLLOWUPS
   `mr-gui-q43-parent-letter-clash`). So the app finds both clashes at step 2 or 4, never at step 7,
-  and mints that setup without the sharing form (*default*, pending Brian, §14 item
-  7): the card names no hot child, its closing sitting needs neither seed P nor the
+  and mints that setup without the sharing form (Brian, decision card 2026-10-05
+  14:20, "Mint without", for the child's letter; seed P's letter follows the same rule,
+  *default*, §14 item 7): the card names no hot child, its closing sitting needs neither seed P nor the
   parentage check, and its kit notes say "this card does not name the spending
   wallet: set <id> does, so keep a card that names it" (when the user disowned every
   card naming the child, it says only "this card does not name the spending
@@ -2751,11 +2752,10 @@ writes a legitimate change between reads), beside key rotation (UI brainstorm ru
    closing sitting runs `verify`'s parentage form with the parent seed. Its sharing
    form, `--hot-on` without `--hot`, puts the shared child on every later card
    (§4.6.1). The build mirrors it (plan M0e); until then the plan's §9 item 6 applies
-   [A3-M8, A4-I2, A5-C1, A6-N1]. Open for Brian (decision card, 2026-10-05): when the
-   child's letter, or seed P's letter, is taken on a later card by a seed that cannot
-   be remade, the sharing form cannot be used; the app mints that setup naming no
-   child, with a kit note (*default*, §4.6.1), or refuses the setup until that seat
-   gets another seed.
+   [A3-M8, A4-I2, A5-C1, A6-N1]. When the child's letter is taken on a later card by a
+   seed that cannot be remade, the app mints that setup naming no child, with a kit
+   note (Brian, decision card 2026-10-05 14:20, "Mint without"; §4.6.1); seed P's
+   letter taken the same way follows the same rule (*default*).
 8. **SeedHammer fork seed-sitting features** (D14): the plan (plan id as 4 words,
    session number, seed count, letters in use), typed on the touchscreen [A7-M1,
    B12-N5]; typed seed words on the touchscreen; each
@@ -3661,3 +3661,9 @@ Report: `/mnt/project-files/ui-brainstorm/reviews/UI-Q43-fold-review-r3.md`.
 | N-4 | §4.6.4: the record rebuilt from the profile's hot seed before the plan stick is written again |
 | N-5 | §4.6.4: a holder-record match has its own text |
 | M-3, N-2, N-3 | Plan-side |
+
+### Brian's decision 2026-10-05 14:20 ("Mint without")
+
+| Item | Fold |
+|---|---|
+| Letter clash on a later card | §4.6.1 and §14 item 7: a later setup whose card cannot take the hot child's letter is minted without the sharing form, with the kit note; seed P's letter follows the same rule (*default*, the card asked only about the child's letter) |

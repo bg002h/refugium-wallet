@@ -1987,7 +1987,8 @@ predicates:
   card whose hot seat holds the child (others only given), mr's own-card questions
   shown and answered by the user, another card offered after a "no", and a setup
   whose card cannot take the child's or seed P's letter found at step 2 or 4 and
-  minted without it with its kit note (*default*, UI §14 item 7); the fingerprint
+  minted without it with its kit note (Brian, decision card 2026-10-05 14:20, "Mint
+  without"; seed P's letter by the same rule, *default*; UI §14 item 7); the fingerprint
   pre-check refusing a cold seed's words in the hot-seed field before anything is
   stored, with the exposure text (UI §4.6.4); a later setup's closing sitting
   planned with seed P and its passphrase, counted in the seed list and estimates; a
