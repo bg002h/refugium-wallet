@@ -1091,7 +1091,10 @@ the sitting) and the fingerprint cross-check's refusals are refused with mr1's t
 `--hot-parent-passphrase yes` is accepted, the parentage form passing with P's
 passphrase and refusing without it; the no-hot-seat hint and a record mint's "newest
 hot child" kit line and a sharing-form card's "set <id> shares child" line are
-printed. M0e also
+printed. Once the mr1 spec thread's parent-fingerprint field lands (FOLLOWUPS
+`mr-gui-q43-parent-letter-clash`), M0e passes it with every record run whose card has
+a seat of P's letter, from P's seat export, and `hot_public_record`'s result carries
+it where the app knows it. M0e also
 gives `hot_child` the parentage check: mr1 `verify`'s whole parentage form with seed P
 and its passphrase, the floor and history rerun included, never the child's own words;
 Done when it refuses a wrong child (another index, another passphrase), the child's
@@ -1923,7 +1926,8 @@ predicates:
   check, or, with none, from its first session number's issue (08:15Z, item 3;
   PLAN-R26-M2); "BOOTSEL not seen" (C10) is never recorded (UI brainstorm rulings 2026-10-05
   03:55Z, 04:00Z, 04:15Z, 04:30Z, 04:40Z, 06:30Z and 06:55Z);
-- the exposure ledger, fed by image-check and spot-check outcomes: seeds exposed →
+- the exposure ledger, fed by image-check and spot-check outcomes and by the hot-seed
+  field's fingerprint pre-check (a cold or holder seed's words typed, UI §4.6.4): seeds exposed →
   remake if unfunded, move if funded; a rogue key decides exposure by itself;
 - the step-7 spot-check: random groups named as on the steel (A7's grouping), re-read,
   further groups, the whole typed plate, the differing-character count (M0g), one
@@ -2137,7 +2141,11 @@ online without the "later release may know the revision" line (PLAN-R27-M9); tes
   exposure ledger and, with K = P on a funded earlier setup, a move planned and
   another parent picked; tests of the pre-check's split: a hot-seat match (mr's (g)
   text), a cold seat with the child's letter (guardrail then exposure), a holder
-  record; a later setup whose sitting runs before the first setup's pass; a test of a later
+  record; a later setup whose sitting runs before the first setup's pass, a later setup
+  passing first and the minting setup then mismatching with seed P mistyped, and two
+  setups in one session; seed P reused on a seat of a later card keeping the sharing
+  form; the "Refugium made set <id>" re-ask; the "the child's", "seed P's own" and
+  "not sure" answers; a test of a later
   setup where a holder's seed has seed P's letter, found at step 2; a test that a step-4 `create` refusal for a lock-up row
   and one for its window show the per-row opening dates and safe gap and offer the
   consent in Advanced; a property test that no sequence of events opens step 4, 8 or 9
@@ -2147,8 +2155,10 @@ online without the "later release may know the revision" line (PLAN-R27-M9); tes
 **A10. Plan-stick format.** A versioned file with a writer (online) and a reader
 (sitting): plan id, draft revision, engraver CHIPID, payload manifest, seats' device
 records, hot child's public record and, in a versioned optional section tested once
-M0e lands (not a Depends edge), the parentage form's inputs (its history values and
-the setups whose earlier pass proves the child), public strings; the holder plan's content. The
+M0e lands (not a Depends edge), the parentage form's inputs (its history values, seed
+P's seat fingerprint where it has one, and each setup naming the record that has
+passed, with the record's parent letter, length, index and child fingerprint; the
+sitting adds same-session passes from the sitting drive), public strings; the holder plan's content. The
 result channel back (codes typed) carries nothing else: recomputed pass codes, fixed-menu
 picks, and the spec's four typed returns that are not recomputed (a holder's key record,
 a passphrase seed's plate code, the engraver's CHIPID and revision id, and the
@@ -4285,3 +4295,14 @@ Report: `/mnt/project-files/ui-brainstorm/reviews/UI-Q43-fold-review-r1.md`.
 | N-2 | M0e tests the "set <id> shares child" line |
 | N-3 | Long pole (3) names A9 → U6 |
 | M-1, M-2, M-4 to M-6, N-1, N-4, N-5 | Spec-side and FOLLOWUPS |
+
+### Review UI-Q43-fold-review-r4 (0 C / 1 I / 6 M / 6 N)
+
+| Finding | Fold |
+|---|---|
+| I-1 | A10's parentage section carries each passing setup with the record's identity; A9 tests for both orders and one session |
+| M-4 | The exposure ledger is fed by the hot-seed pre-check |
+| M-6 | M0e: the parent-fingerprint field once the spec lands it |
+| N-3 | A9 tests: P reused on a seat, the re-ask, the three answers |
+| N-6 | A10: seed P's seat fingerprint |
+| Others | Spec-side |
