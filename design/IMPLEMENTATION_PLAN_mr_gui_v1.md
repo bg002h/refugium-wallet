@@ -2011,10 +2011,11 @@ predicates:
   K = P re-picking the parent, and a later setup never wiping the hot seed (UI §4.6.4);
   `--hot-parent-fp` from P's own export (a first-setup mint passing it from P's
   step-3 export, a later setup with P seated or unseated passing the stored child's
-  parent export, a later setup re-seating P with another passphrase found at step 2
-  as a clash of P's letter and minted without, a restored profile passing the export
-  at "Restore the spending wallet" and a later setup on a restored profile without
-  that restore refused until it is done; a passphrase answer contradicting the export
+  parent export, a later setup re-seating P with another passphrase found at step 4,
+  offered a re-export, and, kept, minted without as a clash of P's letter, a restored profile passing the export
+  at "Restore the spending wallet", a later setup on a restored profile without
+  that restore refused until it is done, and a device-loss profile's new child
+  storing its own parent export; a passphrase answer contradicting the export
   refused; step (1)'s fingerprint refusal after two confirmed retypes routed to
   exporting seed P again); a later setup's closing sitting
   planned with seed P and its passphrase, counted in the seed list and estimates; a
@@ -2177,7 +2178,7 @@ online without the "later release may know the revision" line (PLAN-R27-M9); tes
   keeps its child", the hot seed kept); mr's unknown-fingerprint warning shown without
   its last clause; a later
   sharing-form setup with a hot seat over an earlier hot-seat card minting; "not sure"
-  followed by each of its two answers, by "cannot tell" (taken as "seed <P>'s own"),
+  followed by each of its two answers, by the third answer "cannot tell" (taken as "seed <P>'s own"),
   and by leaving the field (seed P into the exposure ledger); a later setup whose sitting runs before the first setup's pass, a later setup
   passing first and the minting setup then mismatching with seed P mistyped, and two
   setups in one session; seed P reused on a seat of a later card keeping the sharing
@@ -2667,7 +2668,11 @@ seed-P export reaches the online app as a step-3 export does, not through the re
 channel), the hot child
 on the fallback. S6 writes a "run in progress" record to the sitting drive when a flow starts, naming the flow and its open step, updates it as steps complete and clears it when the flow ends or is abandoned (the state "a sitting's work in progress" means for U4's next-start text; no earlier phase defined it; 09:45Z item 2; RC2-M4). Depends: S2, M0d, M0e (every closing sitting's parentage run; or §9 item 6's fallback), M0g, F2 to F5, A10. S6 also records each passing parentage run on the sitting drive, keyed by the record (parent letter, length, index, child fingerprint), and picks UI §4.6.4's mismatch text (step (1)'s own outcomes; step (2)'s pass-keyed texts) from the plan stick's passes and the drive's, in any session (UI §4.6.4; review UI-Q43-fold-review-r5 M-3). Done when: a flow stopped at an open step leaves the record naming it, and a finished or abandoned flow leaves none; on the M15 set, a later setup passing first and the minting setup then mismatching with seed P mistyped, two setups in one session, and two setups in two sessions each pick the "a pass exists" text, and step (1)'s
 fingerprint refusal and its unknown-fingerprint key refusal each pick their own text
-whatever the passes; each closing and
+whatever the passes; S6 counts step (1)'s fingerprint retypes per run and, after two
+with the user's confirmation, shows the pass-keyed exit (UI §4.6.4) and returns its
+verdict as a fixed-menu pick in the result code: tested with a pass, on the minting
+setup without one (the re-export showing <fp> and showing another fingerprint), and on
+a later setup without one; each closing and
 holder run returns the A7 code that the online app's A9 recomputes, on the M15 set; each
 other sitting has a test on the M15 set. Risk set.
 
@@ -4392,3 +4397,11 @@ Report: `/mnt/project-files/ui-brainstorm/reviews/UI-Q43-fold-review-r1.md`.
 | M-1, M-3 | A9: "cannot tell" test; the retype exit test |
 | M-2 | M0e, A9 and S6: the restore's export reaches the online app as a step-3 export; a restored profile needs the restore before a later setup |
 | Others | Spec-side |
+
+### Review UI-Q43-fold-review-r9 (0 C / 1 I / 4 M / 2 N)
+
+| Finding | Fold |
+|---|---|
+| I-1, M-4 | S6: owns the retype count and the pass-keyed exit, returned as a fixed-menu pick; tests per branch |
+| M-1, M-2, N-1 | A9 tests: the device-loss profile's own parent export; the step-4 re-seat compare with re-export; "cannot tell" as a third answer |
+| Others | Spec-side and FOLLOWUPS |
