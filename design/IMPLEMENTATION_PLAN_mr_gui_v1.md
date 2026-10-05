@@ -2720,9 +2720,9 @@ only after the opt-in (the spec's §10.1 after its R41-M1; UI brainstorm ruling
 ### Lane R: release
 
 - **R1. Release builds.** Reproducible builds for Linux (tarball, AppImage, .deb with
-  udev rules; D3 per §9 item 11) and Windows, and macOS (tier 2: only in a release
-  that carries it, after G-14 and G-17; whether v1.0 ships without it is §9 item 1's
-  O-13), on A0's architectures (*default*,
+  udev rules; D3 per §9 item 11) and Windows. v1.0 ships without macOS (Brian,
+  decision card 2026-10-05 13:52Z, "Ship without"; addendum O-13); macOS (tier 2)
+  joins the first release after G-14 and G-17 pass. On A0's architectures (*default*,
   pending Brian, addendum O-8), multi-builder SHA256SUMS (RECOMMENDATION.md), G-10a's
   offline source archive with its `ARCHIVE-SHA256SUMS`, made by the named release
   builder (O-10), and the manifest `ATTESTATION-1` (the release tag and the sha256 of
@@ -3027,9 +3027,8 @@ Asked now (each blocks something):
    Apple silicon Mac available occasionally for testing, royalty free license, approve
    tarball and Appimage"; 13:51Z: "Let's put Mac as a tier 2 build priority")
    (addendum P-4):
-   - O-13 (asked, on the framework thread's card): does v1.0 ship on Linux and Windows
-     without waiting for macOS? The addendum proposes yes (draft 30); R1 and R2 build
-     macOS only when Brian's answer puts it in v1.0;
+   - O-13 (decided, decision card 13:52Z, "Ship without"): v1.0 ships on Linux and
+     Windows; macOS joins the first release after G-14 and G-17 pass (R1);
    - O-1 (decided): macOS is cross-built on Linux (G-14); the permanent macOS half of
      G-13 runs on the 13764k self-hosted runner (Brian, 11:07Z); the SDK and deployment
      target are the framework thread's to pick in the addendum;
@@ -4179,6 +4178,12 @@ refugium-wallet PR 10).
 | R1 | macOS only in a release that carries it (after G-14, G-17) |
 | §9 item 1 | O-13 added: does v1.0 ship without macOS (proposed yes; asked on the framework thread's card) |
 | Risk 7 | macOS not yet reproducible delays only a release carrying macOS |
+
+### Brian's decision 2026-10-05 13:52Z (O-13, framework thread card)
+
+| Item | Fold |
+|---|---|
+| O-13 | Decided, "Ship without": v1.0 is Linux and Windows; macOS joins the first release after G-14 and G-17 pass. R1 and §9 item 1; the 13:51Z table's "asked" row stays as history |
 
 ### mr1 spec PR 45 (§9 Q43) and Brian's decision 2026-10-05 13:43 ("Every card")
 
