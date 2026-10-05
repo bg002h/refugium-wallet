@@ -104,8 +104,11 @@
 > with one revision id. It also folds the re-check R27 (`UI-R27-fold-check.md`: 2 M / 5
 > N) and plan review R14's N5, with the 04:40Z ruling's refinement (a revision id is
 > recorded once two units produce it; a known id with different rows is refused at the
-> precheck; the image check's order; the image check's own revision-unknown pick). The
-> fold table is §15 [R20-M6].
+> precheck; the image check's order; the image check's own revision-unknown pick). It
+> also folds the re-check R28 (`UI-R28-fold-check.md`: 3 M / 5 N), plan review R15's N1
+> and the UI brainstorm ruling of 2026-10-05 04:55Z (the id's encoding and display in
+> plan §3b, raw inputs as the primary record, an unreadable revision row condemned as
+> (iii)). The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
 > The format spec is `bg002h/mnemonic-refugium` `design/SPEC_refugium_mr1.md`
@@ -413,11 +416,15 @@ dice, as in mr1 [A3-I6].
   A board's **revision id** is a hash over its silicon revision, read from the chip as
   `picotool info -a` reports it, never from the white-label structure; its board
   version, read from the white-label structure, which retail units write on the device;
-  and its full revision-bit set: at least 64 bits of SHA-256 over the canonical
-  revision-bit encoding plan §3b defines, a length at which an accidental collision is
-  negligible, shown in the same form as the CHIPID check characters (UI brainstorm
-  ruling 2026-10-05 04:40Z) [R27-M2]. The reference data holds the revision rows, keyed
-  by revision id. A revision id is recorded once two qualifying units, read
+  and its full revision-bit set: the first 64 bits of SHA-256 over the canonical
+  revision encoding plan §3b defines (silicon revision, board version and revision-bit
+  set), a length at which an accidental collision is negligible [R28-N1] (UI brainstorm
+  ruling 2026-10-05 04:40Z) [R27-M2]. Its byte-exact encoding, test vectors and display
+  form are plan §3b's (UI brainstorm ruling 2026-10-05 04:55Z). The reference record's
+  primary content is the raw inputs, every row read and every copy; revision ids are
+  derived from them, keyed so, and recomputed from the raw inputs if the definition
+  changes before plan S7 is signed; nothing freezes until S7 signs (UI brainstorm ruling
+  2026-10-05 04:55Z). A revision id is recorded once two qualifying units, read
   independently, produce that exact id (UI brainstorm ruling 2026-10-05 04:40Z); two
   units that give different ids are two different revisions, not a disagreement, and
   each id needs its own second, matching read. Recording refuses an id already recorded
@@ -428,29 +435,33 @@ dice, as in mr1 [A3-I6].
   unit with that id exists, a new sealed retail unit is read for it (*inferred* until
   the plan records them) (UI brainstorm ruling 2026-10-05 03:55Z) [R22-N3]. SeedHammer
   #1 to #3 qualify as reads, since their inventory writes touch only fixed bits (slot
-  1's key rows and valid bit); Brian rules only when no second unit with a given id can
-  be found and that blocks a phase (plan S7, for #4); there is no third-unit step (UI
-  brainstorm rulings 2026-10-05 04:15Z and 04:40Z). The recorded revision ids ship
-  inside the signed Sitting release; one recorded later reaches users only through a
-  later signed release (§4.6.2 "Later releases"). The precheck computes the revision id
-  from what it reads; the host-writable values are only part of its inputs. If this
-  release has no record of it, or the id is known but the board's revision rows differ
-  from its reference, the precheck's one outcome is **Refused: revision unknown** (UI
-  brainstorm ruling 2026-10-05 04:40Z) [R27-M2]: "This Sitting release cannot check this
-  board's revision yet". The board is not condemned, and not provisioned: it gets no OTP
-  write, no key burn, no fork image and no seed, so it engraves nothing until a record
-  arrives; the online app records it unprovisioned with its revision id noted, with its
-  own pick, separate from the image check's (UI brainstorm ruling 2026-10-05 04:40Z)
-  [R26-M3, R27-N3]. A white label claiming an unrecorded board version, or retail
-  revision bits no recorded id has, gives such an id [R21-M2]. The board can be
-  provisioned once its revision id is recorded. At the image check the revision id is
-  computed again from what the check reads, so moving a board to other revision bits
-  changes its id and is caught: for the same CHIPID, a different revision id is sub-id
-  (iii), condemned. So an honest new unit is never condemned, and no seed reaches an
-  unchecked board (UI brainstorm rulings 2026-10-05 04:30Z and 04:40Z) [R26-I2]; this
-  replaces the precheck half of the 03:07Z rule, under which any other value for a
-  recorded revision was a mismatch (condemned) (UI brainstorm ruling 2026-10-05 03:07Z)
-  [R18-M8].
+  1's key rows and valid bit); the one exception to the two-unit rule is a ruling by
+  Brian, only when no second unit with a given id can be found and that blocks a phase
+  (plan S7, for #4), on whether that phase may proceed with the single-unit id [plan
+  R15-N1]; the UI brainstorm ruling 2026-10-05 04:40Z (refinement) replaces 04:15Z's
+  third-unit step [R28-N2]. The recorded revision ids ship inside the signed Sitting
+  release; one recorded later reaches users only through a later signed release (§4.6.2
+  "Later releases"). The precheck computes the revision id from what it reads; the
+  host-writable values are only part of its inputs. If this release has no record of it,
+  or the id is known but the board's revision rows differ from its reference, the
+  precheck's one outcome is **Refused: revision unknown** (UI brainstorm ruling
+  2026-10-05 04:40Z) [R27-M2]: "This Sitting release cannot check this board's revision
+  yet". The board is not condemned, and not provisioned: it gets no OTP write, no key
+  burn, no fork image and no seed, so it engraves nothing; for an id with no record,
+  until a record arrives [R28-M1]; the online app records it unprovisioned with its
+  revision id noted, with its own pick, separate from the image check's (UI brainstorm
+  ruling 2026-10-05 04:40Z) [R26-M3, R27-N3]. A white label claiming an unrecorded board
+  version, or retail revision bits no recorded id has, gives such an id [R21-M2]. A
+  board whose id has no record can be provisioned once its revision id is recorded. A
+  known id whose revision rows differ from its reference is never recorded for those
+  rows (recording refuses it), so that board stays unprovisioned under every release
+  [R28-M1]. At the image check the revision id is computed again from what the check
+  reads, so moving a board to other revision bits changes its id and is caught: for the
+  same CHIPID, a different revision id is sub-id (iii), condemned. So an honest new unit
+  is never condemned, and no seed reaches an unchecked board (UI brainstorm rulings
+  2026-10-05 04:30Z and 04:40Z) [R26-I2]; this replaces the precheck half of the 03:07Z
+  rule, under which any other value for a recorded revision was a mismatch (condemned)
+  (UI brainstorm ruling 2026-10-05 03:07Z) [R18-M8].
 
   The image check makes no registry lookup on the offline computer. It first shows the
   CHIPID and the revision id it computes from what it reads, and the user compares both
@@ -499,59 +510,65 @@ dice, as in mr1 [A3-I6].
      check's sub-ids, by name in the offline row: any key fault, a valid bit without a
      matching hash included, is (i), and so is a state change between reads; a refused
      flash range is (ii); any other fixed-bit fault is (iii) (UI brainstorm ruling
-     2026-10-05 04:40Z) [R26-N5]; online handling as at the image check (UI brainstorm
-     ruling 2026-10-05 04:30Z) [R25-N5]. The fixed order is: slot 1's 16 key rows; slot
-     1's `KEY_VALID` bit; the image install (no OTP write); `DISABLE_OTP_BOOT` in its
-     three copies; the Advanced `KEY_INVALID` (only if chosen); the page locks (step 5).
-     A prefix is counted per OTP row write, partly written redundant copies included. A
-     step is resumable when every fixed bit already set in the rows it writes is also
-     set in its target value: writing the remaining bits completes it, since OTP bits
-     only go from 0 to 1; a fixed bit set outside the target condemns. Revision bits in
-     those rows are not part of the step's target: they are compared as revision bits,
-     against the reference for the revision id, after the revision-id check [R25-M1].
-     The boot-key rows are ECC rows (pico-sdk `otp_data.h`: "Bits 15:0 of SHA-256 hash
-     of boot key 0 (ECC)"), so a partly written key row is compared and completed as the
-     raw row, ECC bits included (*inferred* until plan S4 confirms the tool's raw read
-     and write) [R25-N1]; picotool 2.3.1 supports this: its `otp set` refuses an ECC
-     write to a row already partly written ("Cannot modify OTP ECC row(s)"), so
-     completion is a raw write of the full target value [R26-N6]. In v1 no earlier fork
-     key exists for any user, so any slot-1 key other than the pinned hash or a prefix
-     of it, with or without its valid bit, and key rows other than the pinned hash with
-     slot 1's valid bit set, are a rogue key (sub-id (i), image check below) (UI
-     brainstorm ruling 2026-10-05 04:40Z). The complete sequence counts as already
-     provisioned and goes to the image check (step 6) (UI brainstorm ruling 2026-10-05
-     04:15Z) [R24-M3]. Only then the revision id: one this release has no record of, or
-     a known id whose revision rows differ from its reference, is Refused: revision
-     unknown, and the board is not provisioned (above) (UI brainstorm ruling 2026-10-05
-     04:40Z) [R26-M3, R27-M2, R17-M5, R19-M6, R18-M8]. A rogue key on an unknown
-     revision is still condemned, since the fixed bits come first. Nothing is burned on
-     a condemned engraver, and the precheck shows "Someone has changed this SeedHammer"
-     with the condemned text (below): "Never use this SeedHammer again for any plate;
-     destroy its flash chip when you dispose of it" [R22-M7]. Its exposure handling is
-     the online app's, when the user records the outcome (Retired, below) [R21-I1,
-     R22-M1, plan R8-M3, R8-M4, R8-N5].
+     2026-10-05 04:40Z) [R26-N5], and so is an unreadable revision row; plan H0 confirms
+     a retail unit reads every compared row, and a retail row H0 finds unreadable is
+     filed as a spec change before S4 ships (UI brainstorm ruling 2026-10-05 04:55Z);
+     online handling as at the image check (UI brainstorm ruling 2026-10-05 04:30Z)
+     [R25-N5]. The fixed order is: slot 1's 16 key rows; slot 1's `KEY_VALID` bit; the
+     image install (no OTP write); `DISABLE_OTP_BOOT` in its three copies; the Advanced
+     `KEY_INVALID` (only if chosen); the page locks (step 5). A prefix is counted per
+     OTP row write, partly written redundant copies included. A step is resumable when
+     every fixed bit already set in the rows it writes is also set in its target value:
+     writing the remaining bits completes it, since OTP bits only go from 0 to 1; a
+     fixed bit set outside the target condemns. Revision bits in those rows are not part
+     of the step's target: they are compared as revision bits, against the reference for
+     the revision id, after the revision-id check [R25-M1]. The boot-key rows are ECC
+     rows (pico-sdk `otp_data.h`: "Bits 15:0 of SHA-256 hash of boot key 0 (ECC)"), so a
+     partly written key row is compared and completed as the raw row, ECC bits included
+     (*inferred* until plan S4 confirms the tool's raw read and write) [R25-N1];
+     picotool 2.3.1 supports this: its `otp set` refuses an ECC write to a row already
+     partly written ("Cannot modify OTP ECC row(s)"), so completion is a raw write of
+     the full target value [R26-N6]. In v1 no earlier fork key exists for any user, so
+     any slot-1 key other than the pinned hash or a prefix of it, with or without its
+     valid bit, and key rows other than the pinned hash with slot 1's valid bit set, are
+     a rogue key (sub-id (i), image check below) (UI brainstorm ruling 2026-10-05
+     04:40Z). The complete sequence counts as already provisioned and goes to the image
+     check (step 6) (UI brainstorm ruling 2026-10-05 04:15Z) [R24-M3]. Only then the
+     revision id: one this release has no record of, or a known id whose revision rows
+     differ from its reference, is Refused: revision unknown, and the board is not
+     provisioned (above) (UI brainstorm ruling 2026-10-05 04:40Z) [R26-M3, R27-M2,
+     R17-M5, R19-M6, R18-M8]. A rogue key on an unknown revision is still condemned,
+     since the fixed bits come first. Nothing is burned on a condemned engraver, and the
+     precheck shows "Someone has changed this SeedHammer" with the condemned text
+     (below): "Never use this SeedHammer again for any plate; destroy its flash chip
+     when you dispose of it" [R22-M7]. Its exposure handling is the online app's, when
+     the user records the outcome (Retired, below) [R21-I1, R22-M1, plan R8-M3, R8-M4,
+     R8-N5].
   2. Erase all of flash (the plan confirms the tool support, and whether the top sector
      stays: plan §3a) [A10-M7, B10-M2, plan R1-B M-11].
-  3. Re-read the CHIPID and the OTP state; any change since the precheck condemns the
-     engraver, sub-id (i) [R27-N4]. If slot 1's key rows are empty or partly written
-     (every set bit of each raw row also set in the pinned hash's raw row [R25-N1]):
-     write the remaining bits, read back all 16 rows, and only then set slot 1's
-     `KEY_VALID` bit and read back the three `BOOT_FLAGS1` copies. If slot 1 holds the
-     pinned hash with its valid bit clear (an interrupted earlier run): read back the
-     rows, then set the bit [A12-M2]. If slot 1 holds the pinned hash with its valid bit
-     already set: this step is done; resume at the next. This widens the 03:51Z "valid
-     bit clear" on purpose (UI brainstorm ruling 2026-10-05 04:15Z) [R24-M3].
-     (SeedHammer #1 to #3, keyed earlier, stay development boards; v1 uses new
-     SeedHammers (Brian, decision card 2026-10-05 03:51Z).)
+  3. Re-read the CHIPID and the OTP state. A different CHIPID stops provisioning with no
+     verdict, as the image check's CHIPID row; a change in the OTP state of the same
+     CHIPID since the precheck condemns the engraver, sub-id (i) [R27-N4, R28-M2]. If
+     slot 1's key rows are empty or partly written (every set bit of each raw row also
+     set in the pinned hash's raw row [R25-N1]): write the remaining bits, read back all
+     16 rows, and only then set slot 1's `KEY_VALID` bit and read back the three
+     `BOOT_FLAGS1` copies. If slot 1 holds the pinned hash with its valid bit clear (an
+     interrupted earlier run): read back the rows, then set the bit [A12-M2]. If slot 1
+     holds the pinned hash with its valid bit already set: this step is done; resume at
+     the next. This widens the 03:51Z "valid bit clear" on purpose (UI brainstorm ruling
+     2026-10-05 04:15Z) [R24-M3]. (SeedHammer #1 to #3, keyed earlier, stay development
+     boards; v1 uses new SeedHammers (Brian, decision card 2026-10-05 03:51Z).)
   4. Install the fork's signed image, carried by the Sitting image, and confirm it
      boots on the PD supply.
-  5. Re-read the CHIPID and the OTP state again; any change condemns the engraver,
-     sub-id (i) [R27-N4]. Only then set `DISABLE_OTP_BOOT`, writing and reading back all
-     three copies, and, with the Advanced hardening, `KEY_INVALID` on slots 2 and 3
-     [A10-M2, A11-M1]. Last, write the page locks to their provisioned values and read
-     them back, a step that exists only where the provisioned value differs from retail:
-     if plan H0 confirms retail `LOCK1` 0x040404 equals the provisioned value, the step
-     is removed (UI brainstorm ruling 2026-10-05 04:15Z) [R24-M3].
+  5. Re-read the CHIPID and the OTP state again. A different CHIPID stops provisioning
+     with no verdict; a change in the OTP state of the same CHIPID condemns the
+     engraver, sub-id (i) [R27-N4, R28-M2]. Only then set `DISABLE_OTP_BOOT`, writing
+     and reading back all three copies, and, with the Advanced hardening, `KEY_INVALID`
+     on slots 2 and 3 [A10-M2, A11-M1]. Last, write the page locks to their provisioned
+     values and read them back, a step that exists only where the provisioned value
+     differs from retail: if plan H0 confirms retail `LOCK1` 0x040404 equals the
+     provisioned value, the step is removed (UI brainstorm ruling 2026-10-05 04:15Z)
+     [R24-M3].
   6. Run the image check below; its pass ends provisioning. Without a plan id it shows
      no code. If the user types the CHIPID and revision id into Refugium when the
      precheck shows them [R23-M2] and opens step 3 before this check, the check takes
@@ -570,10 +587,15 @@ dice, as in mr1 [A3-I6].
   (§14 item 5).
 
   **Failures**, each with a next action that stays inside Refugium [B10-M3, B10-I4]:
-  - a precheck fault (by its sub-id), or the state changed between reads (sub-id (i)):
-    condemned [R27-N4, plan R14-N5]; a revision id this release has no record of, or a
-    known id whose revision rows differ from its reference: Refused: revision unknown,
-    not provisioned (precheck) (UI brainstorm rulings 2026-10-05 03:40Z and 04:40Z);
+  - a precheck fault (by its sub-id: a key fault (i), a refused flash range (ii), any
+    other fixed-bit fault or an unreadable revision row (iii) (UI brainstorm ruling
+    2026-10-05 04:55Z)), or the OTP state of the same CHIPID changed between reads
+    (sub-id (i)): condemned [R27-N4, plan R14-N5]; a different CHIPID between reads:
+    provisioning stops with no verdict [R28-M2]; a revision id this release has no
+    record of, or a known id whose revision rows differ from its reference: Refused:
+    revision unknown, not provisioned (precheck; for an id with no record, until a
+    record arrives; for a known id with different rows, under every release) [R28-M1]
+    (UI brainstorm rulings 2026-10-05 03:40Z and 04:40Z);
   - BOOTSEL not seen: check the button route (below) and the cable, then try again;
     after repeated failure the unit stays unprovisioned and engraves nothing: "Use
     another SeedHammer, or a helper who can reach the button" [B11-M10] (UI brainstorm
@@ -610,9 +632,10 @@ dice, as in mr1 [A3-I6].
   image-suspect follow-up appears in both places, whatever the registry says (below) (UI
   brainstorm rulings 2026-10-05 04:00Z and 04:30Z) [R23-M4, R25-M2]. A key row or flag
   bit that fails during provisioning, before any seed, or an install that keeps failing,
-  only retires the unit, which may still engrave public plates [R26-N3]. A board refused
-  as revision unknown is neither: the board is not provisioned and engraves nothing (UI
-  brainstorm ruling 2026-10-05 03:40Z).
+  only retires the unit, which may still engrave public plates [R26-N3]. A board
+  Refused: revision unknown at the precheck is neither: it is not provisioned and
+  engraves nothing (UI brainstorm rulings 2026-10-05 03:40Z and 04:40Z); Image check:
+  revision unknown leaves the registry state as it is (below) [R28-M3].
 - **Image check before any session in which the SeedHammer takes a secret** [B8-M7,
   A8-I2, A8-M2, A9-M8, B9-M4, B9-M5, B9-M10, A9-N3]. It is valid for one session in the
   user's custody; a resume, or any time the unit was out of sight or connected to
@@ -2027,10 +2050,10 @@ Draft 22 folds the Minor and Nit findings of fold checks R17 (on draft 18), R18 
 draft 19) and R19 (on draft 20). A finding that a later draft had already settled is
 marked so. R19's ids are cited with an `R19-` prefix. It also carries the UI brainstorm
 ruling of 2026-10-05 03:07Z on R18-M8(b), the plan cross-file edits and the re-checks
-R20 to R27 with the UI brainstorm rulings of 03:25Z, 03:40Z, 03:55Z, 04:00Z, 04:15Z (and
-its addendum), 04:30Z and 04:40Z and Brian's decisions (sub-tables below). Some folds
-add rules the plan already holds: the later-release check refuses an older release, and
-the image reads nothing on its own stick past N (R17-M4) [R20-M6].
+R20 to R28 with the UI brainstorm rulings of 03:25Z, 03:40Z, 03:55Z, 04:00Z, 04:15Z (and
+its addendum), 04:30Z 04:40Z and 04:55Z and Brian's decisions (sub-tables below). Some
+folds add rules the plan already holds: the later-release check refuses an older
+release, and the image reads nothing on its own stick past N (R17-M4) [R20-M6].
 
 | Finding | Fold |
 |---|---|
@@ -2208,8 +2231,10 @@ R22-M2 to M5, R22-N3, R23-M2, R23-N2, R23-N3 among them); they stay as history [
 | 04:40Z A manifest and §13 | §4.6.2 "Later releases": the retired-key list stays empty in v1, kept for later releases; §13: one rotation item replaces the slot-2 item |
 
 Re-check R27 (`UI-R27-fold-check.md`: 0 C / 0 I / 2 M / 5 N) on draft 22, with plan
-review R14's N5 (`PLAN-R14.md`) and the UI brainstorm ruling 2026-10-05 04:40Z refinement (`ruling-0440-refinement.md`:
-the recording rule, the R27-M2 ruling and the R14-M1 image-check ruling):
+review R14's N5 (`PLAN-R14.md`) and the UI brainstorm ruling 2026-10-05 04:40Z
+(refinement: the recording rule, the R27-M2 ruling and the R14-M1 image-check ruling)
+[R28-N3]. The R26-I2 "short hash" and R26-M3 "same pick" wording above is superseded by
+it; those rows stay as history [R28-N5]:
 
 | Finding | Fold |
 |---|---|
@@ -2219,5 +2244,26 @@ the recording rule, the R27-M2 ruling and the R14-M1 image-check ruling):
 | R27-N1 R26 preamble history list | The R26 preamble names the 04:30Z item 7 row, the 04:15Z item 4 row and the earlier "pair" and "variant" rows as history |
 | R27-N2 header history wording | The header's Draft 22 note adds that "pair" is now the revision id, the two retired states one Retired state, and v1 has no retired-key outcome |
 | R27-N3 one pick, two texts | Folded per UI brainstorm ruling 2026-10-05 04:40Z (R14-M1 ruling), not unified: two outcomes, each its own pick. Precheck: **Refused: revision unknown**, "This Sitting release cannot check this board's revision yet", recorded unprovisioned with the revision id noted. Image check: **Image check: revision unknown**, "This Sitting release does not know this board's revision; use the release this SeedHammer was provisioned with, or a later one", no seed and no plates, registry state unchanged with the revision id noted |
-| R27-N4 "(sub-id (i))" placement; "refusing" in steps 3 and 5 | §4.4 provisioning Failures: "a precheck fault (by its sub-id), or the state changed between reads (sub-id (i))"; steps 3 and 5: any change condemns the engraver, sub-id (i) |
+| R27-N4 / plan R14-N5 "(sub-id (i))" placement; "refusing" in steps 3 and 5 | §4.4 provisioning Failures: "a precheck fault (by its sub-id), or the state changed between reads (sub-id (i))"; steps 3 and 5: any change condemns the engraver, sub-id (i) |
 | R27-N5 (i)'s explanation | §4.4 (i): "a BOOTSEL host changed the key state or the OTP (burned a key, set a valid bit without a matching hash, or wrote between reads)" |
+| UI brainstorm ruling 2026-10-05 04:40Z (refinement), Reading 1 | Confirmed: one Retired state with its own pick; §4.4 already says so, no change [R28-N4] |
+
+Re-check R28 (`UI-R28-fold-check.md`: 0 C / 0 I / 3 M / 5 N) on draft 22, with plan
+review R15's N1 (`PLAN-R15.md`) and the UI brainstorm ruling 2026-10-05 04:55Z on plan
+R15-I1.
+
+| Finding | Fold |
+|---|---|
+| R28-M1 known id with different rows told to wait | §4.4 revision-id paragraph and provisioning Failures: "until a record arrives" and "once its revision id is recorded" now cover only an id with no record; a known id whose revision rows differ from its reference is never recorded for those rows, so that board stays unprovisioned under every release |
+| R28-M2 steps 3 and 5 condemn on a CHIPID change | Reverts the R27-N4 overreach: steps 3 and 5 and the provisioning Failures: a different CHIPID between reads stops provisioning with no verdict, as the image check's CHIPID row; a change in the OTP state of the same CHIPID condemns as (i) (UI brainstorm ruling 2026-10-05 04:40Z, part D) |
+| R28-M3 "Retired" sentence covers both refusals | §4.4 "Retired": the sentence names only the precheck's Refused: revision unknown (not provisioned); Image check: revision unknown leaves the registry state as it is |
+| R28-N1 id wording vs plan §3b | §4.4: "the first 64 bits of SHA-256 over the canonical revision encoding plan §3b defines (silicon revision, board version and revision-bit set)" |
+| R28-N2 "no third-unit step" citation | §4.4: "the UI brainstorm ruling 2026-10-05 04:40Z (refinement) replaces 04:15Z's third-unit step" |
+| R28-N3 R27 preamble cites a scratchpad file | The R27 preamble cites "UI brainstorm ruling 2026-10-05 04:40Z (refinement)" and is rewrapped |
+| R28-N4 Reading 1 row; R14-N5 in the R27-N4 row | R27 table: a row for Reading 1 (one Retired state confirmed, no text change); the R27-N4 row's label names plan R14-N5 |
+| R28-N5 R26-I2 and R26-M3 rows superseded | The R27 preamble marks the R26-I2 "short hash" and R26-M3 "same pick" wording as superseded history |
+| plan R15-N1 what Brian rules on | §4.4: the one exception to the two-unit rule is Brian's ruling, only when no second unit with an id can be found and that blocks a phase (plan S7, for #4), on whether that phase may proceed with the single-unit id |
+| UI brainstorm ruling 2026-10-05 04:55Z (plan R15-I1) id display form | §4.4: the id's byte-exact encoding, vectors and display form are plan §3b's; the spec refers to §3b and no longer says "the same form as the CHIPID check characters" |
+| UI brainstorm ruling 2026-10-05 04:55Z raw inputs as the primary record | §4.4: the reference record's primary content is the raw inputs (every row read, every copy); ids are derived and recomputed if the definition changes before S7 is signed; nothing freezes until then |
+| UI brainstorm ruling 2026-10-05 04:55Z unreadable revision row at the precheck | §4.4 step 1's sub-id list and the provisioning Failures: an unreadable revision row condemns as (iii); H0 confirms a retail unit reads every compared row, else a spec change before S4 ships |
+| UI brainstorm ruling 2026-10-05 04:55Z R28-M2 revert | Confirmed: a different CHIPID between reads stops provisioning with no verdict; an OTP change on the same CHIPID is (i) |
