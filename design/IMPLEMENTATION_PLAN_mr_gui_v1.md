@@ -223,9 +223,9 @@ register header `src/rp2350/hardware_regs/include/hardware/regs/otp_data.h` (mas
 079c6f3,
 https://github.com/raspberrypi/pico-sdk/blob/master/src/rp2350/hardware_regs/include/hardware/regs/otp_data.h),
 generated from the same register description as the RP2350 datasheet's OTP data list.
-TODO (UNVERIFIED): the datasheet's OTP register section itself
-(https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf) was not fetched; the UI
-brainstorm thread decides whether this source suffices. Redundant copies (R1 to R7, or
+This header is the authoritative source for bit positions in this plan (UI brainstorm
+ruling 2026-10-05 04:04Z); H0 checks the table against the datasheet's OTP register section
+(https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf) before S4 ships. Redundant copies (R1 to R7, or
 R1 and R2) take their row's classes; bits 23:0 of each row are listed, ECC rows by
 value.
 
@@ -320,8 +320,10 @@ when: every row has an outcome; H0's recorded Coldcard sessions replay through A
 mock, byte for byte in the recorder's serialised form (A3a); at least one pair is
 recorded under the two-agreeing-reads rule, or the missing read is named as pending
 (#4's read, or the second new sealed unit §9 item 10 provides), and S4's run that needs
-it waits for it (S4 Depends); any negative outcome is filed as a spec change before U3
-starts.
+it waits for it (S4 Depends); the §3b bit table is checked against the RP2350
+datasheet's OTP register section on Brian's machine, before S4 ships (UI brainstorm
+ruling 2026-10-05 04:04Z); any negative outcome or table difference is filed as a spec
+change before U3 starts.
 
 ### Lane M: the format library (mnemonic-refugium)
 
@@ -1733,7 +1735,7 @@ items first sent to the UI brainstorm thread are folded per its ruling of 04:00Z
 | R10-I1 R2 and R3 rehearse S7's release on boards keyed to `846aa289…` | Folded per Brian, decision card 2026-10-05 03:51Z and confirmed by UI brainstorm ruling 2026-10-05 04:00Z: R2 and R3 Depends name §9 item 10 (SeedHammer #4 provisioned under E4b's key), §6 rows; S3 carries the one pinned fork key hash in each release's signed data (rehearsal builds `846aa289…`, S7 the new key); S4's accepted-key rule |
 | R10-M1 A3a recording source; A3a and H0 circularity | A3a: recorder's serialised, versioned transcript format defines "byte for byte"; simulator session if drivable, else a fixture transcript, and replaying H0's real sessions is H0's Done-when |
 | R10-M2 H0 confirms only Mk4 | UI brainstorm ruling 2026-10-05 04:00Z: H0 and the §3a signer row cover every Coldcard model v1 lists (Mk4, Mk5, Q), each on the spec's EDGE firmware floor; a model H0 cannot confirm is removed from v1's list |
-| R10-M3 fixed/revision split is per bit | UI brainstorm ruling 2026-10-05 04:00Z: new §3b per-bit table from pico-sdk `otp_data.h` (datasheet section not fetched: TODO in §3b), unclassified bits fail-closed; H0 reads `CRIT0`, all copies of `BOOT_FLAGS1` and the boot-key rows; H0's inventory check per bit; §3a row; S4 |
+| R10-M3 fixed/revision split is per bit | UI brainstorm ruling 2026-10-05 04:00Z: new §3b per-bit table from pico-sdk `otp_data.h` (datasheet section not fetched here; per UI brainstorm ruling 2026-10-05 04:04Z the header is the source and H0 checks the table against the datasheet before S4 ships), unclassified bits fail-closed; H0 reads `CRIT0`, all copies of `BOOT_FLAGS1` and the boot-key rows; H0's inventory check per bit; §3a row; S4 |
 | R10-M4 precheck accepted set and interrupted runs | UI brainstorm ruling 2026-10-05 04:00Z: the precheck accepts exactly the retail state or a prefix of the provisioning writes in their fixed order, anything else condemned (S4, §3a); Done-when: one interrupted prefix accepted and completed, one out-of-order state condemned |
 | R10-M5 image-check "BOOTSEL not seen ... public plates only" | UI brainstorm ruling 2026-10-05 04:00Z: clause dropped; at the image check, no seed and no plates ("check the button route and cable; if it keeps failing, use another provisioned SeedHammer"); S4 and its Done-when |
 | R10-M6 (a) as a new failure row | UI brainstorm ruling 2026-10-05 04:00Z: (a) and (b) fold into the existing OTP-mismatch row with its exposure rule and A7 id; the one new row is "pair unknown to this release" (A7, S4) |
