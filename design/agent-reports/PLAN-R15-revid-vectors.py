@@ -8,8 +8,11 @@ is one refusal; and 06:55Z item C: an unreadable row outside the walk is refused
 its page's lock differs from retail; 07:00Z item 1: the retail lock values are a
 fixture, 0 a placeholder pending H0; 07:10Z item 4: the same split for an unreadable
 fixed row; 07:15Z: an unreadable lock row condemns; 07:15Z and 07:20Z: §3b's set, whose
-outside rows are compared with the reference, and the full-dump hash). H0 uses this
-until A7 lands.
+outside rows are compared with the reference, and the full-dump hash; 07:25Z: a lock's
+retail value is the one recorded for the board's own revision id (item (a)), the
+dump-hash encoding confirmed (item (b)), an unreadable lock row condemns whatever its
+page's lock (item (c)); R24-N4: an unreadable walked lock row condemns, V26). H0 uses
+this until A7 lands.
 Run: python3 -B design/agent-reports/PLAN-R15-revid-vectors.py
 """
 import hashlib
@@ -28,12 +31,17 @@ RAW = (set(range(0x038, 0x040)) | {0x054} | set(range(0x059, 0x05d))
        | set(range(0x080, 0x090)) | (set(range(0xf80, 0x1000)) - LOCKW))
 NOREV = set(range(0x090, 0x0c0)) | LOCKW   # key slots 1 to 3, provisioning's page locks
 LOCKROWS = set(range(0xf80, 0x1000))  # every page's LOCK0 and LOCK1 (pages 1 and 2's included)
-# Test fixture (07:00Z item 1; R23-M1): lock row -> the set of its values in the revisions
-# recorded in the running release's reference data (S3); a lock holds its retail value
-# when it equals one of them. Every value here is 0, a placeholder pending H0 (pages 1
-# and 2's LOCK1, inferred 0x040404 in §3b's table, included). A7's vectors keep this
-# fixture when H0's values arrive, so no vector changes status; S4 passes the release's.
-RETAIL_LOCK = {l: frozenset({0}) for l in LOCKROWS}
+# Test fixture (07:25Z item (a), replacing 07:00Z item 1's "some recorded revision"
+# reading; R23-M1): lock row -> its value in the record of the board's own revision id
+# in the running release's reference data (S3); a lock holds its retail value when it
+# equals it. The fixture is one recorded id's lock rows, every value 0, a placeholder
+# pending H0 (pages 1 and 2's LOCK1, inferred 0x040404 in §3b's table, included; page
+# 0's write lock, a fixed bit that must be found set, 07:25Z item 1, is clear here, so a
+# real precheck finds that fault first, P6). A board with no id (V19, V20, V22) has no
+# own record; with one recorded id the plan's interim reading (any recorded revision,
+# pending the owner, §10 R24) gives the same value. A7's vectors keep this fixture when
+# H0's values arrive, so no vector changes status; S4 passes the board's own record's.
+RETAIL_LOCK = {l: 0 for l in LOCKROWS}
 FIXEDROWS = set(MASK) | NOREV        # every row with a fixed bit (all rows provisioning writes)
 STRDEF = [4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15]
 
@@ -69,7 +77,7 @@ def ecc_read(raw):
 def revid(rom_ver, rows, retail=RETAIL_LOCK):
     """rows: address -> raw 24-bit value (absent = 0; None = the host cannot read it).
     Returns (preimage, id, status), status one of:
-    'unreadable' - a lock row cannot be read (07:15Z), or a row of the id's row set
+    'unreadable' - a lock row cannot be read, a walked one included (07:15Z; R24-N4), or a row of the id's row set
                    that is not a walked row, or a fixed-bit row (07:10Z item 4), cannot
                    be read and its page's lock rows hold their retail values: precheck
                    condemned (iii), no id (CHIPID-only form); this wins;
@@ -113,7 +121,7 @@ def revid(rom_ver, rows, retail=RETAIL_LOCK):
         d16(a)
     def retail_lock(a):                       # the page's lock rows hold their retail values
         p = a >> 6
-        return all(r(l) in retail[l] for l in (0xf80 + 2 * p, 0xf81 + 2 * p))
+        return all(r(l) == retail[l] for l in (0xf80 + 2 * p, 0xf81 + 2 * p))
     if LOCKROWS & unread:                     # an unreadable lock row condemns (07:15Z)
         return None, None, 'unreadable'
     nonwalk = ((set(MASK) | RAW | NOREV) - ext) & unread
@@ -197,6 +205,7 @@ V22 = dict(V19); V22[0xf81] = 0x040404            # V19 under a page 0 lock that
 V23 = {0xf82: None, 0xffd: 0x040404}              # page 1's LOCK0 unreadable, page 62's LOCK1 not retail
 V24 = {0x0b0: None, 0xf84: 0x000001}              # a slot 3 key row unreadable, page 2's LOCK0 not retail
 V25 = {0x0b0: None}                               # the same row under the retail locks
+V26 = dict(V5); V26[0xffb] = None                 # page 61's LOCK1, a walked row, unreadable
 D3 = {0x0c0: E(0x1234)}                           # a user row (page 3) written
 if __name__ == "__main__":
     show("V1 A4 all zero", 4, V1)
@@ -220,12 +229,13 @@ if __name__ == "__main__":
     show("V23 V1 with page 1 LOCK0 unreadable, page 62 LOCK1 not retail", 4, V23)
     show("V24 V1 with a slot 3 key row unreadable, page 2 LOCK0 not retail", 4, V24)
     show("V25 V1 with a slot 3 key row unreadable, retail locks", 4, V25)
+    show("V26 V5 with page 61 LOCK1 (a walked lock row) unreadable", 4, V26)
     print("== D1 dump hash of V1", dump_hash(V1).hex())
     print("== D2 dump hash of V3", dump_hash(V3).hex())
     print("== D3 dump hash of V1 with row 0x0c0 data 0x1234", dump_hash(D3).hex(),
           "outside §3b's set:", 0x0c0 not in rowset(D3))
     print("== D4 dump hash of V2", dump_hash(V2).hex())
-    print("== D5 dump hash of V25", dump_hash(V25))
+    print("== D5 dump hash of V25 (a row the host cannot read: no dump hash)", dump_hash(V25))
     print("== rows outside §3b's set: V1", 0x1000 - len(rowset(V1)), "V3", 0x1000 - len(rowset(V3)))
     print("ecc(0x0c00)=%06x V7 FLASH_DEVINFO=%06x" % (E(0x0c00), V7[0x054]))
     print("V11 0x05c=%06x V12 0x10b=%06x V13 0x10b=%06x" % (V11[0x05c], V12[0x10b], V13[0x10b]))
