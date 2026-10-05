@@ -1,7 +1,7 @@
 """Reference implementation of plan §3b's revision id, and its vectors.
 
 Plan: design/IMPLEMENTATION_PLAN_mr_gui_v1.md §3b (UI brainstorm ruling 2026-10-05
-04:55Z, with its addendums and the R16, R17 and R18 rulings). H0 uses this until A7 lands.
+04:55Z, with its addendums and the R16 to R19 and R32 rulings). H0 uses this until A7 lands.
 Run: python3 design/agent-reports/PLAN-R15-revid-vectors.py
 """
 import hashlib
@@ -46,20 +46,32 @@ def ecc_read(raw):
         return fixes[0] & 0xffff, 'repaired'
     return None, 'uncorrectable'
 
+# Bytes the boot ROM reads from string definition i, by the consumer's buffer (A4 boot
+# ROM, pico-bootrom-rp2350 c6cdb17): i -> (ASCII cap, Unicode cap or None if ignored)
+CAP = {4: (30, 60), 5: (30, 60), 6: (30, 60),          # nsboot_usb_client.c L275
+       8: (11, None),                                  # usb_virtual_disk.c L487, L526
+       9: (8, None), 10: (16, None), 11: (4, None),    # usb_msc.c L242-244, scsi_ir.h L21-23
+       12: (127, None), 13: (127, None), 14: (127, None), 15: (127, None)}  # L385, L396
+
 def revid(rom_ver, rows):
-    """rows: address -> raw 24-bit value (absent = 0).
+    """rows: address -> raw 24-bit value (absent = 0; None = the host cannot read it).
     Returns (preimage, id, status), status one of:
-    'unreadable' - a row the boot ROM reads (usb_device.c) is uncorrectable: precheck
-                   condemned (iii), no id (CHIPID-only form); this wins (R18-M1);
+    'unreadable' - a §3b table row cannot be read, or a row the boot ROM reads
+                   (usb_device.c) cannot be read or is uncorrectable: precheck condemned
+                   (iii), no id (CHIPID-only form); this wins (R18-M1);
     'refused'    - a walked row lands on a row with a fixed bit, is not a clean ECC
-                   encoding, or is uncorrectable but never read by the boot ROM:
-                   Refused: revision unknown, permanent, id computed and noted;
+                   encoding, or is uncorrectable or unreadable but never read by the boot
+                   ROM: Refused: revision unknown, permanent; id computed and noted when
+                   every hashed row was read (id None otherwise);
     'ok'."""
-    r = lambda a: rows.get(a, 0) if a <= 0xfff else 0
+    r = lambda a: (rows.get(a, 0) or 0) if a <= 0xfff else 0
+    unread = {a for a, v in rows.items() if v is None}
     state = {}
     def d16(a):                               # the walk reads a row as the boot ROM's ECC read
         if a > 0xfff:
             return 0
+        if a in unread:
+            state[a] = 'unreadable'; return 0
         v, st = ecc_read(r(a)); state[a] = st
         return v if v is not None else 0      # an uncorrectable row counts as 0 for the walk
     a0, a1, a2 = r(0x059), r(0x05a), r(0x05b)
@@ -74,10 +86,13 @@ def revid(rom_ver, rows):
         for i in STRDEF:
             d = d16(addr + i)
             n, uni, off = d & 0x7f, d & 0x80, d >> 8
-            rows_i = {addr + off + k for k in range(n if uni else (n + 1) // 2)}
-            ext |= rows_i
-            if ubf & (1 << i) and d not in (0x0000, 0xffff):        # strings it uses (L1144)
-                boot |= rows_i
+            ext |= {addr + off + k for k in range(n if uni else (n + 1) // 2)}
+            if ubf & (1 << i) and d not in (0x0000, 0xffff):        # L1144
+                acap, ucap = CAP[i]
+                if uni and ucap is None:
+                    continue                      # Unicode into an ASCII buffer: skipped (L1146)
+                nbytes = min(ucap if uni else acap, 2 * n if uni else n)
+                boot |= {addr + off + k for k in range((nbytes + 1) // 2)}   # L1149-1157
         d = d16(addr + 11)                        # SCSI_INQUIRY_VERSION
         if (ubf & 0x800) and not (d & 0x80):
             n, off = d & 0x7f, d >> 8
@@ -88,20 +103,23 @@ def revid(rom_ver, rows):
     boot = {a for a in boot if a <= 0xfff}
     for a in ext:                             # every white-label row is a walked row
         d16(a)
+    table = (set(MASK) | RAW) - ext - {0x05c}
+    if (table & unread) or any(state.get(a) in ('uncorrectable', 'unreadable') for a in boot):
+        return None, None, 'unreadable'
+    refused = bool(ext & FIXEDROWS) or any(st != 'clean' for st in state.values())
     addrs = sorted(set(MASK) | RAW | (ext - NOREV))
+    if set(addrs) & unread:                   # an unread walked row has no raw value
+        return None, None, 'refused'
     out = lp(TAG) + lp(("A%d" % rom_ver).encode()) + lp(bv)
     for a in addrs:
         v = r(a) & MASK[a] if a in MASK else r(a)
         out += a.to_bytes(2, 'big') + v.to_bytes(3, 'big')
-    if any(state.get(a) == 'uncorrectable' for a in boot):
-        return None, None, 'unreadable'
-    refused = bool(ext & FIXEDROWS) or any(st != 'clean' for st in state.values())
     return out, hashlib.sha256(out).digest()[:8], 'refused' if refused else 'ok'
 
 def show(name, rom, rows):
     out, h, st = revid(rom, rows)
     if out is None:
-        print("==", name, "UNREADABLE (no id)")
+        print("==", name, "UNREADABLE (no id)" if st == 'unreadable' else "REFUSED (no id)")
         return
     print("==", name, "len", len(out), "id", h.hex(), "REFUSED" if st == 'refused' else "")
     hx = out.hex()
@@ -125,9 +143,18 @@ V10 = dict(V3); V10[0x05a] = 0; V10[0x05b] = 0   # one copy set, two clear: vali
 V11 = dict(V3); V11[0x05c] = E(0x100) ^ 0xffffff  # BRP-inverted address row, reads 0x0100
 V12 = dict(V3); V12[0x10b] = E(0x1301) ^ 0x1     # single-bit error, corrected to 0x1301
 V13 = dict(V3); V13[0x10b] = E(0x1301) ^ 0x3     # two-bit error: uncorrectable
+# V14: an accepted prefix state (CRIT1 bit 0 set as at retail; slot 0 and slot 1, the pinned
+# hash, valid: KEY_VALID 0x3 in all three copies; the boot-key rows are left out of the id)
 V14 = {0x059: 0x400018, 0x05a: 0x400018, 0x05b: 0x400018, 0x05c: E(0x048),
        0x04b: 0x000003, 0x04c: 0x000003, 0x04d: 0x000003}  # structure over BOOT_FLAGS1
+V14.update({a: 0x000001 for a in range(0x040, 0x048)})
 V15 = dict(V3); V15[0x10d] = 0x000003            # unused definition 13, uncorrectable
+V16 = dict(V4); V16[0x113] = 0x000003            # Unicode version string: never read (L1146)
+V17 = dict(V3); V17[0x10b] = E(0x1309)            # version, 9 characters at offset 0x13
+V17.update({0x114: E(0x4141), 0x115: E(0x4141), 0x117: E(0x0041), 0x116: 0x000003})  # 0x116 past the 4-byte cap
+V17c = dict(V17); V17c[0x114] = 0x000003          # control: 0x114 is within the cap
+V18 = dict(V3); V18[0x10e] = None                 # definition 14 (not valid): the host cannot read it
+V19 = dict(V3); V19[0x03a] = None                 # a CRIT0 copy the host cannot read
 if __name__ == "__main__":
     show("V1 A4 all zero", 4, V1)
     show("V2 A4 fixed bits set", 4, V2)
@@ -144,5 +171,10 @@ if __name__ == "__main__":
     show("V13 V3 with a two-bit error in definition 11", 4, V13)
     show("V14 A4 structure over BOOT_FLAGS1, entries 3 and 4 valid", 4, V14)
     show("V15 V3 with unused definition 13 uncorrectable", 4, V15)
+    show("V16 V4 with the Unicode version string row uncorrectable", 4, V16)
+    show("V17 V3, version 9 chars, row 0x116 past the cap uncorrectable", 4, V17)
+    show("V17c V17 with row 0x114 (within the cap) uncorrectable", 4, V17c)
+    show("V18 V3 with unused definition 14 unreadable", 4, V18)
+    show("V19 V3 with a CRIT0 copy unreadable", 4, V19)
     print("ecc(0x0c00)=%06x V7 FLASH_DEVINFO=%06x" % (E(0x0c00), V7[0x054]))
     print("V11 0x05c=%06x V12 0x10b=%06x V13 0x10b=%06x" % (V11[0x05c], V12[0x10b], V13[0x10b]))
