@@ -11,8 +11,10 @@ fixed row; 07:15Z: an unreadable lock row condemns; 07:15Z and 07:20Z: §3b's se
 outside rows are compared with the reference, and the full-dump hash; 07:25Z: a lock's
 retail value is the one recorded for the board's own revision id (item (a)), the
 dump-hash encoding confirmed (item (b)), an unreadable lock row condemns whatever its
-page's lock (item (c)); R24-N4: an unreadable walked lock row condemns, V26). H0 uses
-this until A7 lands.
+page's lock (item (c)); R24-N4: an unreadable walked lock row condemns, V26; 07:50Z: a
+board with no id compares its locks with any recorded revision; 08:05Z item 1:
+ROLLBACK_REQUIRED, BOOT_FLAGS0 bit 11, is a fixed bit, masked out of the id, V27). H0
+uses this until A7 lands.
 Run: python3 -B design/agent-reports/PLAN-R15-revid-vectors.py
 """
 import hashlib
@@ -20,7 +22,8 @@ TAG = b"refugium-revision-id-v1"
 # Non-ECC rows with a fixed bit: address -> mask of revision bits (union over §3b's table)
 MASK = {}
 for a in range(0x040, 0x048): MASK[a] = 0xfffffe                         # CRIT1 (bit 0 fixed)
-for a in range(0x048, 0x04b): MASK[a] = 0xffffff & ~((1 << 13) | (1 << 14))  # BOOT_FLAGS0
+for a in range(0x048, 0x04b): MASK[a] = 0xffffff & ~((1 << 11) | (1 << 13) | (1 << 14))  # BOOT_FLAGS0
+# (bit 11, ROLLBACK_REQUIRED, fixed since UI brainstorm ruling 2026-10-05 08:05Z item 1: 0xff97ff)
 for a in range(0x04b, 0x04e): MASK[a] = 0xffffff & ~0x00000f & ~0x000f00     # BOOT_FLAGS1
 # Rows emitted as their full raw 24 bits (every bit a revision bit), ECC rows included:
 # CRIT0, FLASH_DEVINFO, USB_BOOT_FLAGS, USB_WHITE_LABEL_ADDR, slot 0's key hash (06:30Z)
@@ -38,8 +41,9 @@ LOCKROWS = set(range(0xf80, 0x1000))  # every page's LOCK0 and LOCK1 (pages 1 an
 # pending H0 (pages 1 and 2's LOCK1, inferred 0x040404 in §3b's table, included; page
 # 0's write lock, a fixed bit that must be found set, 07:25Z item 1, is clear here, so a
 # real precheck finds that fault first, P6). A board with no id (V19, V20, V22) has no
-# own record; with one recorded id the plan's interim reading (any recorded revision,
-# pending the owner, §10 R24) gives the same value. A7's vectors keep this fixture when
+# own record; for it alone a lock holds its retail value if it equals that lock row's
+# value in any recorded revision (UI brainstorm ruling 2026-10-05 07:50Z, the no-id case
+# only); with one recorded id that gives the same value. A7's vectors keep this fixture when
 # H0's values arrive, so no vector changes status; S4 passes the board's own record's.
 RETAIL_LOCK = {l: 0 for l in LOCKROWS}
 FIXEDROWS = set(MASK) | NOREV        # every row with a fixed bit (all rows provisioning writes)
@@ -206,6 +210,7 @@ V23 = {0xf82: None, 0xffd: 0x040404}              # page 1's LOCK0 unreadable, p
 V24 = {0x0b0: None, 0xf84: 0x000001}              # a slot 3 key row unreadable, page 2's LOCK0 not retail
 V25 = {0x0b0: None}                               # the same row under the retail locks
 V26 = dict(V5); V26[0xffb] = None                 # page 61's LOCK1, a walked row, unreadable
+V27 = {0x048: 1 << 11, 0x049: 1 << 11, 0x04a: 1 << 11}  # ROLLBACK_REQUIRED set (fixed: S4 refuses, P7)
 D3 = {0x0c0: E(0x1234)}                           # a user row (page 3) written
 if __name__ == "__main__":
     show("V1 A4 all zero", 4, V1)
@@ -230,6 +235,8 @@ if __name__ == "__main__":
     show("V24 V1 with a slot 3 key row unreadable, page 2 LOCK0 not retail", 4, V24)
     show("V25 V1 with a slot 3 key row unreadable, retail locks", 4, V25)
     show("V26 V5 with page 61 LOCK1 (a walked lock row) unreadable", 4, V26)
+    show("V27 V1 with ROLLBACK_REQUIRED set in all three copies (fixed, masked)", 4, V27)
+    print("== BOOT_FLAGS0 mask %06x" % MASK[0x048])
     print("== D1 dump hash of V1", dump_hash(V1).hex())
     print("== D2 dump hash of V3", dump_hash(V3).hex())
     print("== D3 dump hash of V1 with row 0x0c0 data 0x1234", dump_hash(D3).hex(),
