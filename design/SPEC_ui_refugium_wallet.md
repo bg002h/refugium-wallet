@@ -1408,20 +1408,28 @@ display and an NFC reader [A5-I1].
   need a key at a hot seat path the first record lacks), and `--hot-parent-passphrase`.
   It gives every card in the bundle as `--sibling` or `--bundle-card` and names with
   `--hot-on` **every given card whose hot seat holds the child**, as mr requires, with
-  that card's `--sibling-keys` where it has no fingerprint at its hot seat; when no
-  card has a hot seat, it names one card whose entry names the child (any one: they
-  share index i). A named card with no hot seat (the cheap-wallet-only default) mr
-  admits by its entry alone, printing that it is unconfirmed and that the closing
-  sitting checks it; mr also asks, for each card it cannot confirm, whether it is the
-  user's own card with this child. The app shows mr's prints and questions verbatim
-  and the user answers each; the app never answers for them, a "no" on a named card
-  ends the mint with mr's refusal text, and the closing sitting asks the same
-  questions again, which must get the same answers (mr1 §5c). **When the child's
-  letter is not free on the later card** (a holder's, a reused or an existing heir's
-  seed, or a lettered bundle entry, with the child's letter; a seed the creator makes
-  is remade instead, §4.6.3), mr refuses the sharing form with no override, so the
-  app mints that setup without it (*default*, pending Brian, §14 item 7): the card
-  names no hot child, and its kit notes say "this card does not name the spending
+  that card's `--sibling-keys` where it has neither a fingerprint nor a Pubkeys TLV
+  key at its hot seat; when no card has a hot seat, it names one card whose entry
+  names the child (any one: they share index i), and the other cards naming it are
+  only given, so an answer about them refuses nothing. A named card with no hot seat
+  (the cheap-wallet-only default) mr admits by its entry alone, printing that it is
+  unconfirmed and that the closing sitting checks it; mr also asks, for each card it
+  cannot confirm, whether it is the user's own card with this child. The app shows
+  mr's prints and questions verbatim and the user answers each; the app never answers
+  for them. A "no" on a named card is refused by mr; the app then offers to name
+  another card whose entry names the child, and when the user disowns every such
+  card, mints the setup without the sharing form, as below. The closing sitting asks
+  again, in mr's parent-run wording, about each card seed P cannot confirm or
+  disprove; the user answers as before unless the card is not theirs (mr1 §5c).
+  **When the child's letter, or seed P's letter, is not free on the later card** (a
+  holder's, a reused or an existing heir's seed, or a lettered bundle entry, with
+  that letter; a seed the creator makes is remade instead, §4.6.3), mr refuses the
+  sharing form (the child's letter, with no override), or, for P's letter, a card
+  with two seeds of one letter cannot pass the closing sitting, which needs seed P
+  beside that seed. So the app finds both clashes at step 2 or 4, never at step 7,
+  and mints that setup without the sharing form (*default*, pending Brian, §14 item
+  7): the card names no hot child, its closing sitting needs neither seed P nor the
+  parentage check, and its kit notes say "this card does not name the spending
   wallet: set <id> does, so keep a card that names it". **A hot seat shares the child
   only when the named card has a hot seat** (mr's `--hot-on` with `--hot`, §4.1). So
   a hot seat (Advanced or Manual) is offered only on the first setup with the
@@ -1546,7 +1554,8 @@ display and an NFC reader [A5-I1].
     [B11-N4];
   - a wired keyboard, and camera covers for both computers (§4.6.3);
   - the **signers**: how many Coldcards, and the Coldcard firmware floor (§4.3);
-  - how many **seeds, plates and sittings**, and the expected remakes;
+  - how many **seeds, plates and sittings**, and the expected remakes (on a later
+    setup, seed P too, for the parentage check, §12);
   - **time**, from the library's plan: how much typing each sitting needs and about how
     long ("about N characters, about H hours; you can stop after any run, except in the
     seed sitting's final words phase") [B9-N3], the touchscreen read-back of each ms1
@@ -1811,8 +1820,9 @@ phase and an export phase [B6-I1].
      it, never via paper [B5-I3,
      A5-M8]. The SeedHammer shows its letter.
    - **Check the letter** against the set so far and the letters already in use: every
-     lettered bundle entry's, the hot child's on a later setup (on the first, the hot-seed
-     field moves to the next index until its letter is free, §4.6.4), letters an heir holds across cards, and
+     lettered bundle entry's, the hot child's and seed P's on a later setup whose card
+     will name the hot child (§4.6.1; on the first, the hot-seed field moves to the next
+     index until the child's letter is free, §4.6.4), letters an heir holds across cards, and
      holders' letters [A5-M1, B5-I8, A6-N5]. A reused seed is not typed here; the plan
      lists its letter as in use [A6-M4]. On a clash, the newest seed is dropped from the
      SeedHammer and wiped from its device, and a new one is made [B5-M1]. Step 2 shows
@@ -1916,6 +1926,20 @@ offline QR decoder reads it, never a phone". The mr1 spec thread owns that wordi
   mr checks them and writes them onto the hot device's kit line, so a lost device
   retires them too. The field also asks whether the parent had a passphrase when the
   child was made (mr's `--hot-parent-passphrase`, for the kit notes' texts).
+- **A cold seed typed as the child.** Before the record is kept, the app compares
+  `hot_public_record`'s fingerprint with every master fingerprint and key record it
+  already holds (the seats' exports, holder records, the bundle cards' Fingerprints
+  TLVs). On a match the words are a cold seed's, most likely seed P's own: the field
+  clears them, nothing is stored, and the app says "These words are seed <K>'s, not
+  a hot child: they were typed into this online computer, so treat seed <K> as
+  exposed: before any deposit, make a new seed for its seat (Recovery manual). Then
+  make the hot child on seed <P>'s signer and type the child's words." mr's online
+  check (f) and the closing sitting's "the record's keys are seed <L>'s own" print
+  (for a parent that fills no seat, which the app cannot see) map to the same text,
+  the profile's copy wiped and `plates_to_destroy` listing what to engrave again;
+  mr's "load the child on the signer before exporting its keys" is not shown, since
+  the app exports no record from a signer. Check (f)'s other branch, the child on a
+  cold seat of this or a given card, shows mr's guardrail text and remedy.
 - **Parentage is checked before the setup goes live** [B6-I4]. The online app mints
   from the child's public record (mr1 §5c *Minting from the hot child's public
   record*: parent letter, length and index, the child's word 1, its key records at
@@ -1943,10 +1967,16 @@ offline QR decoder reads it, never a phone". The mr1 spec thread owns that wordi
   "The words in Refugium are not child <len>/<i> of seed <P>: type the child again
   (step 3), mint again, and engrave again the plates Refugium lists."
   (`plates_to_destroy` names them.) On a later setup that names the child by the
-  sharing form there is no hot-seed field, so the app says instead "The spending
-  wallet's words are not child <len>/<i> of seed <P>: every setup that names it is
-  affected; do not deposit to the spending wallet, and make a new child (§7, the hot
-  device lost)", listing those setups.
+  sharing form, an earlier setup's check has already proved these words are child
+  <len>/<i> of seed P, so the app says instead "Setup <n>'s check proved the spending
+  wallet's words are child <len>/<i> of seed <P>: seed <P> or its passphrase as typed
+  now differs from then. Type them again.", naming the part when it can compare P's
+  seat fingerprint or the kit notes' fingerprint line. Should no earlier pass exist,
+  which the gates make unreachable, the app stops the spending wallet's Receive and
+  sends the user to §7's spending-wallet steps (a child that seed P cannot restore),
+  not the stolen-device ones. A record that is not this card's child entry (mr's
+  "the record names child …") is the app's own fault, a wrong stored record: the app
+  says so and writes the plan stick again, rather than showing mr's remedy.
   The match also gives the check sheet its spending line (mr's "hot device check"),
   and the spending wallet's Receive waits for step 9's spending tick [A5-M6].
 - On the fallback, the offline computer can derive the child instead (`hot_child`);
@@ -2597,8 +2627,8 @@ copies.
   heir's kit. The plan says so and offers the heir's own sitting, which returns the
   seed's key record (`[fp/path]xpub`) at the new seat's path, typed into the online
   app, or a new heir seed instead [B4-I9, A6-I3]. A later cheap-wallet-only setup makes
-  no new hot child: it names the shared one by mr's sharing form (§4.6.1), so its
-  closing sitting also takes seed P, the hot child's parent, with its passphrase, for
+  no new hot child: it names the shared one by mr's sharing form (§4.6.1; not a setup
+  minted without it), so its closing sitting also takes seed P, the hot child's parent, with its passphrase, for
   mr's parentage check, even where P fills no seat on the new card (a plate-only P
   means its ms1 plate at that sitting); the plan, the seed list and "What you will
   need" count it. A later setup may have a hot seat only when an earlier card
@@ -2690,10 +2720,11 @@ writes a legitimate change between reads), beside key rotation (UI brainstorm ru
    closing sitting runs `verify`'s parentage form with the parent seed. Its sharing
    form, `--hot-on` without `--hot`, puts the shared child on every later card
    (§4.6.1). The build mirrors it (plan M0e); until then the plan's §9 item 6 applies
-   [A3-M8, A4-I2, A5-C1, A6-N1]. Open for Brian: when the child's letter is taken on a
-   later card by a seed that cannot be remade, mr refuses the sharing form; the app
-   mints that setup naming no child, with a kit note (*default*, §4.6.1), or refuses
-   the setup until that seat gets another seed.
+   [A3-M8, A4-I2, A5-C1, A6-N1]. Open for Brian (decision card, 2026-10-05): when the
+   child's letter, or seed P's letter, is taken on a later card by a seed that cannot
+   be remade, the sharing form cannot be used; the app mints that setup naming no
+   child, with a kit note (*default*, §4.6.1), or refuses the setup until that seat
+   gets another seed.
 8. **SeedHammer fork seed-sitting features** (D14): the plan (plan id as 4 words,
    session number, seed count, letters in use), typed on the touchscreen [A7-M1,
    B12-N5]; typed seed words on the touchscreen; each
@@ -3560,3 +3591,22 @@ Report: `/mnt/project-files/ui-brainstorm/reviews/UI-Q43-fold-review-r1.md`.
 | M-2, M-3, M-4, M-9, N-3 | §4.6.1 and §4.6.3 reworded: no search in a record run; the hot-seed field moves the index; the full argument set; one own-card question per unconfirmed card, asked again at the sitting; mr's own "closing sitting checks it" tail kept, the app's note dropped |
 | M-8 | §4.1 `verify_set` row points to `hot_child` for parentage |
 | M-5, M-6, M-7, N-1, N-2 | Plan-side and FOLLOWUPS |
+
+### Review UI-Q43-fold-review-r2 (0 C / 4 I / 7 M / 5 N)
+
+Report: `/mnt/project-files/ui-brainstorm/reviews/UI-Q43-fold-review-r2.md`.
+
+| Finding | Fold |
+|---|---|
+| I-A A9 and S6 need M0e | Plan-side |
+| I-B a cold seed typed as the child | §4.6.4: an online fingerprint pre-check before the record is kept; check (f) and the sitting's "seed <L>'s own" print mapped to an exposure text, never mr's "load the child on the signer" |
+| I-C later-setup mismatch | §4.6.4: the earlier pass proves the child, so the app asks to type seed P and its passphrase again; no compromise flow |
+| I-D seed P's letter on a later card | §4.6.1 and §4.6.3: P's letter is in use on a later setup; a clash with a seed that cannot be remade takes the same *default* as the child's letter, found at step 2 or 4; §14 item 7's question widened (to be confirmed against the build, raised with the mr1 spec thread) |
+| M-A | Plan-side (only hot-seat cards named; the rest only given) |
+| M-B | §4.6.1: the sitting asks again, in parent-run wording, only about cards seed P cannot decide |
+| M-C | §4.6.1: after a "no", another card is offered; if every one is disowned, the setup mints without the sharing form |
+| M-G | §4.6.4: a record not matching the card's entry is the app's fault (plan stick written again); "seed <L>'s own" mapped (I-B) |
+| N-1 | "What you will need": seed P on a later setup; plan A10 |
+| N-2 | §4.6.1 and §12: a setup minted without the sharing form needs neither seed P nor the parentage check |
+| N-4 | §4.6.1: `--sibling-keys` where neither a fingerprint nor a Pubkeys TLV key |
+| M-D, M-E, M-F, N-3, N-5 | Plan-side |

@@ -1063,7 +1063,8 @@ fingerprint form (gated). `mr-cli` enables `sitting`. M0d also delivers a `#[use
 marker static under the feature, for A0d's controls, referenced from code the Sitting
 binary's entry reaches (for example through `std::hint::black_box`), since `#[used]`
 alone does not stop the linker dropping it. Depends: M0c. Done when: one test per UI
-§4.1 sitting-call row, including child detection and the seating passphrase-seed
+§4.1 sitting-call row, except `hot_child`'s parentage form and its `--hot-on` rerun
+(M0e), including child detection and the seating passphrase-seed
 fallback (`verify_set`), on the M15 seeds; a compile-fail test, in a crate outside mr's workspace, that
 the gated calls are absent without the feature; `hot_public_record` equals the gated
 path's record on the M15 hot child; the online word-1 letter equals the gated form's
@@ -1074,18 +1075,22 @@ set.
 (mnemonic-refugium PR 45, af81664: §5c *Minting from the hot child's public record*,
 §9 Q43; UI §14 item 7; `mr-gui-m0e-hot-child-public-record` resolved); M0e moves the
 build's record route (its "Build impact" list, mirrored by the build thread) into the
-library: `create` with `--hot-record` (tried values included), `--hot-key` and
-`--hot-parent-passphrase`, and the sharing form, `--hot-on` without `--hot`, which
+library: `create` with `--hot-child`, `--hot-record` (tried values included),
+`--hot-key`, `--hot-parent-passphrase` and, where a named card needs it,
+`--sibling-keys`, and the sharing form, `--hot-on` without `--hot`, which
 every later setup uses (Brian, decision card 2026-10-05 13:43, "Every card"; UI
 §4.6.1). Depends: the build's mirror of PR 45, M0b, M0d. Done when: a mint from the
 public record is byte-identical to the parent-seed mint on the M15 vectors where the
 parent run's search takes the same index; mr1 §5c's `--hot-on` record vector (S, then
 V with `--hot-on S`) passes; a sharing-form card, from a record and from seed P,
-names the first card's child, and a "no" to its own-card question is refused; a
-bundle with a hot-seat card and a sharing-form card names both with `--hot-on`; a
+names the first card's child, and a "no" to its own-card question is refused; over a
+bundle with a hot-seat card and a sharing-form card, the hot-seat card is named with
+`--hot-on` and the sharing-form card only given, a "no" about it refusing nothing; a
 tried child above the index, the parent's own keys given as the record (online and at
-the sitting), the fingerprint cross-check's refusals and `--hot-parent-passphrase yes`
-in a build whose verify takes no passphrase are refused with mr1's texts. M0e also
+the sitting) and the fingerprint cross-check's refusals are refused with mr1's texts;
+`--hot-parent-passphrase yes` is accepted, the parentage form passing with P's
+passphrase and refusing without it; the no-hot-seat hint and a record mint's "newest
+hot child" kit line are printed. M0e also
 gives `hot_child` the parentage check: mr1 `verify`'s whole parentage form with seed P
 and its passphrase, the floor and history rerun included, never the child's own words;
 Done when it refuses a wrong child (another index, another passphrase), the child's
@@ -1978,9 +1983,12 @@ predicates:
   library's plan;
 - the hot-child rules: the first setup mints the child from its record and every later
   setup names it by the sharing form (UI §4.6.1), with `--hot-on` naming every given
-  card whose hot seat holds the child, mr's own-card questions shown and answered by
-  the user, and a setup whose card cannot take the child's letter minted without it
-  and its kit note (*default*, UI §14 item 7); a later setup's closing sitting
+  card whose hot seat holds the child (others only given), mr's own-card questions
+  shown and answered by the user, another card offered after a "no", and a setup
+  whose card cannot take the child's or seed P's letter found at step 2 or 4 and
+  minted without it with its kit note (*default*, UI §14 item 7); the fingerprint
+  pre-check refusing a cold seed's words in the hot-seed field before anything is
+  stored, with the exposure text (UI §4.6.4); a later setup's closing sitting
   planned with seed P and its passphrase, counted in the seed list and estimates; a
   parentage refusal shown with mr's remedy per kind (UI §4.6.4); a second child
   refused, the hot seat rules; for a new child the index from M0d's `hot_floor`, any
@@ -1992,7 +2000,9 @@ predicates:
   `--check-all-epochs`, recorded into the setup (A2); a `create` refusal for a lock-up
   row or its window shown with mr's text and the opening dates and safe gap mr prints
   per row, offering that consent in Advanced (UI step 4; UI brainstorm ruling 2026-10-05
-  03:25Z). Depends: M0c, M0d (`hot_floor`), M0g, A7, A2. Done when: the per-plate "engraving completed" mark persists across a restart (RC2-M3); one test per §8.1
+  03:25Z). Depends: M0c, M0d (`hot_floor`), M0e (the record route, the sharing form and
+  the parentage form its tests use; under §9 item 6's fallback, A9 tests later setups
+  minted with no child instead), M0g, A7, A2. Done when: the per-plate "engraving completed" mark persists across a restart (RC2-M3); one test per §8.1
     bullet and per gate outside it, per step-7 verdict branch, per image-check failure
   row's outcome (each S4 table row's online effect), and per advisory answer; a test
   that "Image check: revision unknown" leaves the registry state unchanged and "Refused:
@@ -2114,9 +2124,13 @@ online without the "later release may know the revision" line (PLAN-R27-M9); tes
   its closing sitting planned with seed P; a test that, for a new child, a stated
   hot-child index other than `hot_floor`'s is refused, and that a later setup's index
   i, at the floor, is not; a test over a bundle with a hot-seat card and a
-  sharing-form card naming both with `--hot-on`; a test of a later setup whose card
+  sharing-form card naming the hot-seat card with `--hot-on` and giving the other; a test of a later setup whose card
   takes the child's letter, minted without the sharing form with its kit note; a test
-  per parentage refusal kind showing mr's remedy; a test that a step-4 `create` refusal for a lock-up row
+  per parentage refusal kind showing mr's remedy, the record-not-the-entry case as
+  the app's own fault, the "seed <L>'s own" print and check (f) as the exposure text,
+  and a later setup's mismatch as "type seed P again"; a test that seed P's own words
+  typed into the hot-seed field are refused and never stored; a test of a later
+  setup where a holder's seed has seed P's letter, found at step 2; a test that a step-4 `create` refusal for a lock-up row
   and one for its window show the per-row opening dates and safe gap and offer the
   consent in Advanced; a property test that no sequence of events opens step 4, 8 or 9
   with a code missing; a property test that no event sequence funds a set with a seed in
@@ -2124,7 +2138,9 @@ online without the "later release may know the revision" line (PLAN-R27-M9); tes
 
 **A10. Plan-stick format.** A versioned file with a writer (online) and a reader
 (sitting): plan id, draft revision, engraver CHIPID, payload manifest, seats' device
-records, hot child's public record, public strings; the holder plan's content. The
+records, hot child's public record and, on a setup whose card names it, the parentage
+form's inputs (its history values and the setups whose earlier pass proves the child),
+public strings; the holder plan's content. The
 result channel back (codes typed) carries nothing else: recomputed pass codes, fixed-menu
 picks, and the spec's four typed returns that are not recomputed (a holder's key record,
 a passphrase seed's plate code, the engraver's CHIPID and revision id, and the
@@ -2591,7 +2607,7 @@ record is set during a write, cleared after it, and left set by a write killed m
 codes, holder sittings (`--seat-lines` for sealed or executor-mode heirs; a kit run and
 `sc:` for open heirs and co-signers), other sittings (§4.6.6: load from plate, plate
 re-check, policy, spending line, address check, restore spending wallet), the hot child
-on the fallback. S6 writes a "run in progress" record to the sitting drive when a flow starts, naming the flow and its open step, updates it as steps complete and clears it when the flow ends or is abandoned (the state "a sitting's work in progress" means for U4's next-start text; no earlier phase defined it; 09:45Z item 2; RC2-M4). Depends: S2, M0d, M0g, F2 to F5, A10. Done when: a flow stopped at an open step leaves the record naming it, and a finished or abandoned flow leaves none; each closing and
+on the fallback. S6 writes a "run in progress" record to the sitting drive when a flow starts, naming the flow and its open step, updates it as steps complete and clears it when the flow ends or is abandoned (the state "a sitting's work in progress" means for U4's next-start text; no earlier phase defined it; 09:45Z item 2; RC2-M4). Depends: S2, M0d, M0e (every closing sitting's parentage run; or §9 item 6's fallback), M0g, F2 to F5, A10. Done when: a flow stopped at an open step leaves the record naming it, and a finished or abandoned flow leaves none; each closing and
 holder run returns the A7 code that the online app's A9 recomputes, on the M15 set; each
 other sitting has a test on the M15 set. Risk set.
 
@@ -2882,7 +2898,7 @@ every phase with a typed go-ahead or bench time (R12-N5):
 | A6 | A0, E1, E2, M0b |
 | A7 | A0, M-1 |
 | A9a | M-1 |
-| A9 | M0c, M0d, M0g, A7, A2 |
+| A9 | M0c, M0d, M0e (or §9 item 6's fallback), M0g, A7, A2 |
 | A10 | A6, A7, M0b, M0d, M0f |
 | A11 | A2, A7, M0f, M0g |
 | S1 | A0, E3a (picotool pin) |
@@ -2890,7 +2906,7 @@ every phase with a typed go-ahead or bench time (R12-N5):
 | S3 | S1, F9a, A7 |
 | S4 | E3a, E3b, S3, A7, A9, H0, A0d, §9 item 5, Brian |
 | S5 | A6, A10, S4, F1 |
-| S6 | S2, M0d, M0g, F2 to F5, A10 |
+| S6 | S2, M0d, M0e (or §9 item 6's fallback), M0g, F2 to F5, A10 |
 | S7 | S3, U4, A0d, F9b, E4b, H0, §9 item 4, O-10 (§9 item 1), Brian |
 | S7b | S7, E4b, H0, Brian |
 | U0 | H0 |
@@ -2924,7 +2940,8 @@ brainstorm ruling 2026-10-05 09:20Z, item 1, and to F9a's rehearsal fork images 
 Long poles to R2: (1) the fork: E2 → E1 (E1 also behind M-1) → F1 → F9a (also behind E4a
 and F2 to F7; F9b, for S7, also behind E4b) → S3 → S4 → S5 → U4 → S7 → S7b, and R1 in
 parallel → R2; (2) the library: M-1 → M0-pre → M0a → M0b → M0c → M0g → A2 → A9 → S4 and
-U3; (3) the build's mirror of the mr1 spec change behind M0e (spec merged, PR 45); (4) Brian's bench time (H0, E3b, S4's real
+U3; (3) the build's mirror of the mr1 spec change behind M0e (spec merged, PR 45), which
+gates A9 → S4 and U3, and S6 → U4 → S7, as well as R2; (4) Brian's bench time (H0, E3b, S4's real
 board, S7b, R2), which gates (1) and (2) through H0 and E3b. Start at once and in
 parallel: M-1, E2, E3a, A0, then A3a, A7 and F5, F7; E4b and the open §9 items go to
 Brian now, except O-8, which is *pending* Brian and not asked now (UI brainstorm ruling
@@ -3000,7 +3017,9 @@ need more than one board; S7 waits for #4's revision id (UI brainstorm rulings
    (addendum G-14; tier 2, so it delays only a release carrying macOS), nor the
    Sitting image as configured (S1) (addendum P-19).
 8. **The build of the mr1 hot-child change slips** (M0e; the spec is merged, PR 45),
-   and with it the default journey's spending wallet. §9 item 6 sets the fallback.
+   and with it the default journey's spending wallet, A9 and S6, and, under §9 item
+   6's fallback, the sharing form: later setups' cards name no hot child until it
+   lands. §9 item 6 sets the fallback.
 9. **Hardware unknowns** (H0): a negative answer forces spec changes; H0 runs early so
    they land before U3. A SeedHammer with a revision id that has no record, a row outside §3b's set whose value differs from the record for its id (08:05Z, item 4),
    a white-label anomaly, or a row it
@@ -4211,8 +4230,8 @@ refugium-wallet PR 10).
 | Item | Fold |
 |---|---|
 | Spec change merged | M0e: depends on the build's mirror of PR 45 (af81664), not on a spec PR; its Done-when gains the `--hot-on` record vector, the sharing form and the wrong-child cases; risk 8, the cut line and §9 item 6 now name the build, not the spec |
-| Companion note 1 | M0d: `hot_public_record(words, index, parent_passphrase, hot_seat_paths, network)`, returning the BIP 84, 49 and 44 account xpubs beside BIP 86 and the key at a `--hot-on` card's hot seat path when that card has no fingerprint there |
-| Companion note 2 | M0d: `hot_child`'s parentage check runs mr1 `verify`'s whole parentage form with seed P and its passphrase, the history rerun included, never the child's words |
+| Companion note 1 (signature superseded by r1 M-7, below) | M0d: `hot_public_record(words, index, parent_passphrase, hot_seat_paths, network)`, returning the BIP 84, 49 and 44 account xpubs beside BIP 86 and the key at a `--hot-on` card's hot seat path when that card has no fingerprint there |
+| Companion note 2 (moved to M0e by r1 I-8, below) | M0d: `hot_child`'s parentage check runs mr1 `verify`'s whole parentage form with seed P and its passphrase, the history rerun included, never the child's words |
 | "Every card" | A9: every later setup names the child by the sharing form, the user answering mr's own-card question; tried children and the passphrase answer passed to `create` |
 
 ### Review UI-Q43-fold-review-r1 (0 C / 8 I / 9 M / 3 N)
@@ -4233,3 +4252,18 @@ Report: `/mnt/project-files/ui-brainstorm/reviews/UI-Q43-fold-review-r1.md`.
 | N-1 | §2's line rewritten |
 | N-2 | FOLLOWUPS "Folded into" list completed |
 | I-1, I-2, M-1 to M-4, M-8, M-9, N-3 | Spec-side |
+
+### Review UI-Q43-fold-review-r2 (0 C / 4 I / 7 M / 5 N)
+
+| Finding | Fold |
+|---|---|
+| I-A A9 and S6 need M0e | A9 and S6 Depends gain M0e (or §9 item 6's fallback), their table rows too; long pole (3) names A9 → S4 and U3, S6 → U4 → S7 |
+| I-B, I-C, I-D, M-G | A9: the fingerprint pre-check, the exposure text, a later setup's "type seed P again", P's letter found at step 2 or 4; tests (UI §4.6.1, §4.6.3, §4.6.4) |
+| M-A | M0e and A9: only hot-seat cards named; the sharing-form card given |
+| M-D | M0d's Done-when excepts `hot_child`'s parentage form (M0e) |
+| M-E | Risk 8: A9, S6 and, under the fallback, the sharing form |
+| M-F | M0e: `--hot-parent-passphrase yes` accepted and the parentage form tested with and without P's passphrase |
+| N-1 | A10 carries the parentage form's inputs |
+| N-3 | M0e's argument list and the no-hot-seat hint and "newest hot child" tests |
+| N-5 | The PR 45 fold table's companion rows marked superseded |
+| M-B, M-C, N-2, N-4 | Spec-side |
