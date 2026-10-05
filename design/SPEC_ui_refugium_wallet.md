@@ -200,6 +200,10 @@
 > confirmed) and 09:30Z (the P-16 edits beyond R41's proposals confirmed as owner edits,
 > the PD-supply claim to be verified in the plan's R2; the secret display's label "Word
 > 3, hidden") (§15, Re-check R28/R41).
+> It also folds the UI brainstorm ruling of 2026-10-05 09:45Z (§4.2: custom signets on
+> Core 26.0 to 28.x are told apart by `getblocktemplate`'s `signet_challenge`; the
+> holder's missing line, the check order and the testnet profile with no node are
+> rules, no longer *default*) (§15, Re-check R28/R41).
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -347,15 +351,19 @@ dice, as in mr1 [A3-I6].
   exists, so the app checks both. An unreadable cookie gives a clear error and offers
   the `rpcauth` path. The chain map keeps `test` (testnet3) and `testnet4` apart, as
   Core's `getblockchaininfo` names them, and custom signets are told apart (Core 29.0
-  and later report `signet_challenge` there; how an older node's signet is told apart
-  is the plan's, A1).
+  and later report `signet_challenge` there; on Core 26.0 to 28.x it comes from
+  `getblocktemplate` with rules `["segwit","signet"]`, which on any non-main chain
+  skips the not-connected and initial-sync checks, so it works on a freshly started
+  private signet: `src/rpc/mining.cpp` at v26.0 L704, L706-710, L768-769 and L944, at
+  v28.2 L726-733 and L968, and `src/kernel/chainparams.h` L101, verified by reading the
+  source, not by running a node) [UI brainstorm ruling 2026-10-05 09:45Z].
 - **Which chain "Testnet" is** [R41-M4; UI brainstorm ruling 2026-10-05 09:20Z]. A
   testnet profile is bound to one chain when it is created and never switches:
   `testnet4` when the node it is created against is Core 28.0 or newer, otherwise
   `test` (testnet3); the chain is shown with the profile, and a node later found on the
   other one is "wrong network for this profile" (node states below). A testnet profile
   created with no node reachable is bound at its first successful connection, before
-  any address is shown (*default*) [RC28-M2]. A user whose node
+  any address is shown [RC28-M2; UI brainstorm ruling 2026-10-05 09:45Z, item 2]. A user whose node
   is Core 26 or 27 sees, in the profile's text: "Your node is Core <v>: this profile
   uses testnet3, which Bitcoin Core 28.0 deprecated; testnet4 needs Core 28.0 or
   newer." The consequence for the node floor: `testnet4` exists only from Core 28.0
@@ -475,7 +483,7 @@ dice, as in mr1 [A3-I6].
     the online app compares its revision id with the registered one, as at the
     creator's closing check, and one that differs is row C3 [R41-M2]; a report missing
     the revision id, the `KEY_INVALID` value or the dump hash is refused and typed
-    again, recording nothing (*default*) [RC28-M6]; accepted, it makes
+    again, recording nothing [RC28-M6; 09:45Z item 2]; accepted, it makes
     the CHIPID provisioned. Only then does the online app issue the
     holder's plan, and it marks the CHIPID as having taken seeds at that issue, the
     holder's analogue of a session number (UI brainstorm ruling 2026-10-05 07:40Z, item
@@ -982,7 +990,7 @@ dice, as in mr1 [A3-I6].
      same at every session (UI brainstorm ruling 2026-10-05 08:30Z, item 1, which
      narrows 08:05Z item 2's single folded code) [R39-I3, PLAN-R26-I3]. While the
      CHIPID is in progress, the closing values, the closing code and that session's code
-     are one entry, accepted or refused together (refused, they are typed again): the checks run in this order [RC28-M7, RC2-M1]: (1) a closing code that does not match the provisioning number is refused and typed again, never row C3; (2) only once it matches, a revision id differing from the registered one is row C3, whether or not the session's code is there; (3) an entry with that session's code missing or mistyped is then refused and typed again before any verdict (*default*); so
+     are one entry, accepted or refused together (refused, they are typed again): the checks run in this order [RC28-M7, RC2-M1]: (1) a closing code that does not match the provisioning number is refused and typed again, never row C3; (2) only once it matches, a revision id differing from the registered one is row C3, whether or not the session's code is there; (3) an entry with that session's code missing or mistyped is then refused and typed again before any verdict [09:45Z item 2]; so
      the online app accepts that session's code only together with the matching closing
      code and the closing values; once the CHIPID is provisioned, that session's code is
      accepted from an ordinary image check of session N like any session's (UI
@@ -3403,3 +3411,6 @@ item 3: F9a's builders, plan-side). Row ids P1 to P9 and C1 to C12 are unchanged
 | RC2-N1 RC28-M1's basis | The row cites the 09:20Z confirmation as relayed by the UI brainstorm thread, not verbatim |
 | RC2-N5 stale *default* | The "Pending" row notes the guide's timing since confirmed (09:25Z item 2) |
 | Pending | None: 09:25Z and 09:30Z decide the guide timing, RC28-M3 and RC28-M5; RC28-M2, M6 and M7 (as ordered by RC2-M1) are *default* |
+| 09:45Z item 1: custom signets | §4.2 "Finding the node": on Core 26.0 to 28.x a custom signet's `signet_challenge` comes from `getblocktemplate` with rules `["segwit","signet"]` (non-main chains skip the not-connected and initial-sync checks), Core 29.0 and later from `getblockchaininfo`; the source lines are cited and marked verified by reading the source, not by running a node. Plan A1 follows |
+| 09:45Z item 2: three defaults confirmed | §4.2 "Which chain 'Testnet' is" (no node reachable, bound at first connection), §4.4 holder bullet (a missing line is refused and typed again) and §4.4 step 6 (the check order) are rules, the *default* marks dropped; the plan's per-plate "engraving completed" record (A9) and S6's "run in progress" record likewise. RC28-M2, M6, M7 and RC2-M1, M2 to M4 rows above stay as history |
+

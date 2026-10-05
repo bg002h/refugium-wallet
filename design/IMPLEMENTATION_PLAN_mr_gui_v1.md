@@ -91,11 +91,16 @@
 > pre-release builds; R4's archive published with the first public release; the
 > one-button reading; the secret widget's label; U1's toolkit-string test pending P-13).
 > Its re-check (`RECHECK-R28-R41.md`, 0C/0I/9M/7N, cited RC28-*) is folded with the UI
-> brainstorm rulings 2026-10-05 09:25Z (A1's block-1 fallback kept, the pinned
-> default-signet hash verified in A1; the holder's guide-first flow confirmed) and 09:30Z
+> brainstorm rulings 2026-10-05 09:25Z (the holder's guide-first flow confirmed; its
+> item 1, A1's block-1 fallback, is replaced by 09:45Z's) and 09:30Z
 > (the extra P-16 edits confirmed as owner edits, the PD-supply claim checked in R2; the
 > secret display's label "Word 3, hidden"; F9a's pre-release fork builds on G-13 alone,
 > only the release-signed fork image, F9b, needing two builders).
+> The UI brainstorm ruling 2026-10-05 09:45Z is folded too: A1 tells custom signets
+> apart on Core 26.0 to 28.x by `getblocktemplate` (rules `["segwit","signet"]`), which
+> returns `signet_challenge` and works on a freshly started private signet; the
+> block-1 hash fallback and the pinned default-signet hash are gone; five *default*
+> marks are dropped (item 2).
 > The fold tables are §10.
 > Brian asked for the plan on 2026-10-05 01:08 ("Start plan then!"), after agreeing that it is written without a GUI framework: everything below
 > the screens is planned in full, and a framework gate (G) stands before the screens.
@@ -1362,33 +1367,32 @@ bound when it is created to `testnet4` if the node is Core 28.0 or newer, otherw
 `test` (testnet3), and never switches; a node later found on the other chain is "wrong
 network for this profile" (UI brainstorm ruling 2026-10-05 09:20Z; the spec's R41-M4); a
 testnet profile created with no node reachable is bound at its first successful
-connection, before any address is shown (*default*; RC28-M2); A1 owns the chain label
+connection, before any address is shown (UI brainstorm ruling 2026-10-05 09:45Z, item 2; RC28-M2); A1 owns the chain label
 shown with the profile and, for a Core 26 or 27 node, the spec's testnet3 text (UI
 §4.2 "Which chain 'Testnet' is"), which U1 renders, with a U1 test, U1 depending on A1 (RC28-M2, RC2-M2), and custom signets are told apart (addendum P-15;
-R0-1-facts I11) by this mechanism (PLAN-R28-M3; the block-1 fallback kept by the UI brainstorm
-ruling 2026-10-05 09:25Z, item 1, since Brian's private-signet rehearsals may run on an
-older node): every signet shares one genesis block and the `signet` data directory,
-and before Core 29.0 `getblockchaininfo` reports no `signet_challenge` (absent from
-`src/rpc/blockchain.cpp` at v26.0 to v28.0, present at v29.0, checked), so A1 cannot
-tell them apart from `getblockchaininfo` there; on Core 29.0 and later the profile
-records the node's `signet_challenge` and compares it on every connection, and also
-records block 1's hash once the node has one; on 26.0 to 28.x it records the hash of
-block 1 (`getblockhash 1`) and compares that, a node with no block 1 yet showing the
-"still syncing" state until it has one; a signet profile made on such a node and later
-moved to a 29.0 node gains the challenge then, only after that node's block-1 hash
-matches the recorded one, and one moved from 29.0 or later to an older node is compared
-by its recorded block-1 hash (RC28-M9); the default signet's block-1 hash is pinned in
-the app and stays UNVERIFIED until A1 checks it against a default-signet node (the
-explorers returned 403; UI brainstorm ruling 2026-10-05 09:25Z, item 1), so a custom signet is never taken for
-the default one on an older node; `getblocktemplate`'s `signet_challenge`, present
-on older Core, is not used, since it needs a connected, synced node;
+R0-1-facts I11) by this mechanism (PLAN-R28-M3; UI brainstorm ruling 2026-10-05 09:45Z, item 1, which replaces the
+block-1 fallback of 09:25Z): every signet shares one genesis block and the `signet` data
+directory, and before Core 29.0 `getblockchaininfo` reports no `signet_challenge` (absent
+from `src/rpc/blockchain.cpp` at v26.0 to v28.0, present at v29.0, checked); on Core 29.0
+and later the profile records the node's `signet_challenge` from `getblockchaininfo` and
+compares it on every connection; on Core 26.0 to 28.x A1 calls `getblocktemplate` with
+rules `["segwit","signet"]`, which returns `signet_challenge`, and records and compares
+that. On any non-main chain `getblocktemplate` skips the not-connected and initial-sync
+checks, so it works on a freshly started private signet (`src/rpc/mining.cpp` at v26.0:
+L704 guards the not-connected error L706-707 and the initial-download error L710 with
+`!IsTestChain()`, L768-769 requires the rules `segwit` and `signet` on signet, L944 pushes
+`signet_challenge`; at v28.2: the guard at L726, the errors L728-733, `signet_challenge`
+L968; `src/kernel/chainparams.h` L101: `IsTestChain()` is true for every chain but main;
+verified by reading the source, not by running a node; the Done-when test below runs one).
+There is no block-1 hash and no pinned default-signet hash; a profile moved across the
+29.0 line is compared by the same recorded challenge;
 a remote node over a SOCKS proxy (Tor) or an SSH tunnel with the user's acknowledgement
 and the RPC password stored in the profile file (§4.2); Core version refusal below 26.0;
 network matching the profile; descriptor watch wallets with a neutral name, imported
 split by chain (`importdescriptors`); `scantxoutset` recovery scans (0..999 auto-extend,
 over mr-codec's existing `export` scan plan); the nine node states of §4.2 (pruned below
 birth, wallets disabled, rescan progress, old tip anchor and the rest); the tip anchor
-and its refresh before a release (`mr-tip-anchor-refresh`). Depends: M0b; and, for the pinned-hash check in Done-when only, an external need that is not a §6 edge: a default-signet node, Brian's or any public-signet Core node (RC2-N7)
+and its refresh before a release (`mr-tip-anchor-refresh`). Depends: M0b
 (`export_descriptors`). Done when: regtest tests on Core 31.1 and 26.0 pass, Core 25.x
 is refused, each node state has a fixture test, and a remote node is reached through a
 SOCKS5 proxy and through an SSH-forwarded port, refused without the acknowledgement, its
@@ -1401,16 +1405,16 @@ this profile" state, never re-bound; R41-M4, 09:20Z; a testnet profile created w
 node reachable, then connected to a 28.0 and to a 26.0 fixture, bound at that first
 connection with no address shown before it, and the chain label and, on a 26.0 and a
 27.x fixture, the testnet3 text verbatim; RC28-M2), and of two custom
-signets told apart (addendum P-15), by `signet_challenge` on a Core 29.0-or-later
-fixture and by block 1's hash on a 26.0 fixture, each also told apart from the default
-signet, and a 26.0 signet node with no block 1 shown as still syncing (PLAN-R28-M3);
-fixture tests of moves across the 29.0 line: a profile made on a 28.x fixture moved to
-a 29.0 fixture of the same signet gaining its challenge, one moved to a 29.0 fixture of
-another custom signet shown as the wrong network without adopting its challenge, and one
-made on 29.0 moved to a 26.0 fixture matched by its block-1 hash (RC28-M9); and the
-pinned default-signet block-1 hash verified against a default-signet node's
-`getblockhash 1`, the node's version and the date recorded beside the pin, the hash
-UNVERIFIED until then (UI brainstorm ruling 2026-10-05 09:25Z, item 1).
+signets told apart (addendum P-15), by `signet_challenge` from `getblockchaininfo` on a
+Core 29.0-or-later fixture and by `getblocktemplate`'s `signet_challenge` on a 26.0
+fixture (PLAN-R28-M3); fixture tests of moves across the 29.0 line: a profile made on a
+28.x fixture moved to a 29.0 fixture of the same signet still matching, and one moved to
+a 29.0 fixture of another custom signet shown as the wrong network (RC28-M9); and a test
+against a real Core 26, 27 or 28 signet node, freshly started with no peers and no
+blocks, where `getblocktemplate` with rules `["segwit","signet"]` returns the node's
+`signet_challenge` and two such nodes with different challenges are told apart; the
+source citation above is verified by reading the source, not by running a node
+(UI brainstorm ruling 2026-10-05 09:45Z, item 1).
 
 **A2. Setup model and dashboard data.** Setups, members, epochs, deadlines, funded state
 per epoch, the used-index store, each setup's recorded hand-out consents, the
@@ -1669,7 +1673,7 @@ checks that its API carries exactly the offered flags.
 predicates:
 - every §8.1 gate, and the §8.2 draft/live state machine, edits through
   `plates_to_destroy`, retire, resume and the abandon list;
-- the per-plate "engraving completed" mark, which the user sets at the online app's step 6 as each plate is engraved (UI §8 step 6: "Each plate is marked 'engraving completed'"), kept in A2's store so it survives a restart, read by U3's next-start guidance; no other phase records it, and A9 owns it as the owner of the §8 wizard state (*default*; RC2-M3, RC2-M4), with a persistence test: a mark set, the app restarted, the mark still set, a plate never marked reading as not completed;
+- the per-plate "engraving completed" mark, which the user sets at the online app's step 6 as each plate is engraved (UI §8 step 6: "Each plate is marked 'engraving completed'"), kept in A2's store so it survives a restart, read by U3's next-start guidance; no other phase records it, and A9 owns it as the owner of the §8 wizard state (09:45Z item 2; RC2-M3, RC2-M4), with a persistence test: a mark set, the app restarted, the mark still set, a plate never marked reading as not completed;
 - session numbering per Start/Resume, and the lost or refused code texts; a session
   number is issued only for an engraver whose CHIPID A9 holds in progress or
   provisioned: Start or Resume with an engraver recorded condemned, Retired (whatever
@@ -1799,7 +1803,7 @@ predicates:
   the ordinary one and carries no provisioning number; PLAN-R26-I3): "only together"
   holds while the CHIPID is in progress, when the closing values, the closing code and,
   for a closing check that opened a session, that session's code are one entry,
-  accepted or refused together (refused, all are typed again), the checks running in this order (*default*; RC28-M7, RC2-M1): (1) a closing code that does not match the provisioning number is refused and typed again, never row C3; (2) only once it matches, a revision id differing from the registered one is row C3, whether or not the session's code is there; (3) an entry with that session's code missing or mistyped is then refused and typed again before any verdict; once the CHIPID is
+  accepted or refused together (refused, all are typed again), the checks running in this order (09:45Z item 2; RC28-M7, RC2-M1): (1) a closing code that does not match the provisioning number is refused and typed again, never row C3; (2) only once it matches, a revision id differing from the registered one is row C3, whether or not the session's code is there; (3) an entry with that session's code missing or mistyped is then refused and typed again before any verdict; once the CHIPID is
   provisioned, that session's code is accepted from an ordinary image check of session
   N like any session's (UI brainstorm ruling 2026-10-05 09:20Z, item 3, confirming the
   spec's reading R41-M8); Create step 4
@@ -1921,7 +1925,7 @@ predicates:
   recovery above (08:15Z, item 2); A9 compares the reported revision id with the
   registered one, as at the creator's closing check, and one that differs is row C3
   (the spec's R41-M2); a report missing the revision id, the `KEY_INVALID` value or the
-  dump hash is refused and typed again, recording nothing (*default*; RC28-M6); the
+  dump hash is refused and typed again, recording nothing (09:45Z item 2; RC28-M6); the
   holder entry records the values as a creator's
   entry records them; (4) only then is the holder's plan issued, and the holder's CHIPID
   is marked as having taken seeds at its issue (07:40Z, item 2, which 08:15Z, item 1,
@@ -2014,7 +2018,7 @@ the registered one runs the (iii) flow as C3 (UI R37-M4); that a holder's closin
 carries the revision id with its check characters, one equal to the registered id
 accepted and one that differs recorded as row C3 (the spec's R41-M2); that a holder's report missing
 the revision id, the `KEY_INVALID` value or the dump hash is refused and typed again,
-recording nothing (*default*; RC28-M6), and that a holder's typed `KEY_INVALID` differing from their
+recording nothing (09:45Z item 2; RC28-M6), and that a holder's typed `KEY_INVALID` differing from their
 report's runs the (iii) flow (07:40Z, item 3; R24-M3); that a holder's CHIPID is marked
 as having taken seeds when their plan is issued, and a condemned outcome on it asks the
 creator the exposure question with the "ask the holder first" text (07:40Z, item 2);
@@ -2540,7 +2544,7 @@ record is set during a write, cleared after it, and left set by a write killed m
 codes, holder sittings (`--seat-lines` for sealed or executor-mode heirs; a kit run and
 `sc:` for open heirs and co-signers), other sittings (§4.6.6: load from plate, plate
 re-check, policy, spending line, address check, restore spending wallet), the hot child
-on the fallback. S6 writes a "run in progress" record to the sitting drive when a flow starts, naming the flow and its open step, updates it as steps complete and clears it when the flow ends or is abandoned (the state "a sitting's work in progress" means for U4's next-start text; *default*, no earlier phase defined it; RC2-M4). Depends: S2, M0d, M0g, F2 to F5, A10. Done when: a flow stopped at an open step leaves the record naming it, and a finished or abandoned flow leaves none; each closing and
+on the fallback. S6 writes a "run in progress" record to the sitting drive when a flow starts, naming the flow and its open step, updates it as steps complete and clears it when the flow ends or is abandoned (the state "a sitting's work in progress" means for U4's next-start text; no earlier phase defined it; 09:45Z item 2; RC2-M4). Depends: S2, M0d, M0g, F2 to F5, A10. Done when: a flow stopped at an open step leaves the record naming it, and a finished or abandoned flow leaves none; each closing and
 holder run returns the A7 code that the online app's A9 recomputes, on the M15 set; each
 other sitting has a test on the M15 set. Risk set.
 
@@ -4062,3 +4066,7 @@ default signet's block-1 hash stays UNVERIFIED until A1 checks it against a node
 | RC2-N2, N4, N5, N6, N8 | PLAN-R28 intro cites 6cc002b; P-6 row records F9a's extension; the R40-M1 row notes the 09:25Z confirmation; the header's holder-flow sentence tidied; §0 cites spec §15 |
 | RC2-N3 F-703 | RC28-M8's row: F-703 updated at mnemonic-engrave 5f5ce5d, PR 12 (FOLLOWUPS' record; not checkable here) |
 | RC2-N7 A1's node | A1's Depends: an external need, not a §6 edge, a default-signet node (Brian's, or any public-signet Core node) for the pinned-hash check |
+| 09:45Z source | UI brainstorm ruling 2026-10-05 09:45Z (items 1 and 2), folded; the coordinator's source check of v26.0 and v28.2 is in A1 |
+| 09:45Z item 1: A1's custom signets | A1: on Core 26.0 to 28.x `getblocktemplate` with rules `["segwit","signet"]` returns `signet_challenge` and, on any non-main chain, skips the not-connected and initial-sync checks, so it works on a freshly started private signet; Core 29.0 and later keep `getblockchaininfo`. The block-1 hash fallback, the pinned default-signet hash, its UNVERIFIED mark, the Done-when hash check, A1's default-signet node in Depends and the "`getblocktemplate` is not used" text are removed; A1's Done-when gains a test against a real Core 26, 27 or 28 signet node; citation (`mining.cpp` L704, L706-710, L768-769, L944 at v26.0; L726-733, L968 at v28.2; `kernel/chainparams.h` L101) marked verified by reading the source, not by running a node. The RC28-M9 move tests keep only the challenge comparisons |
+| 09:45Z item 2: five defaults confirmed | The *default* marks dropped in A1 (a testnet profile with no node binds at first connection), A9 (the holder's missing line; the check order with the mismatched closing code first; the per-plate "engraving completed" record) and S6 (the "run in progress" record); also the one in A9's refusal of a missing or mistyped session code, which sits in the same check-order sentence. Rows above stay as history |
+
