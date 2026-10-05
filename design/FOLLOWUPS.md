@@ -96,7 +96,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Ask: plan phases F1 to F7. The mr1 port, plan entry and codes, letter and set check,
   read-back, the ms1 plus Standard SeedQR layout, numbered groups, and the Refugium
   build profile. Each is Rust-first against the `refugium-codes` and `mr-codec` vectors.
-- Companion: pending
+- Companion: mnemonic-engrave `design/FOLLOWUPS.md` F-702, the fork's tracker (branch `claude/project-thread-59q2a6`; reaches master by PR)
 - Status: open
 
 ## mr-gui-f9-fork-release
@@ -105,5 +105,5 @@ line reads "pending" until the owning thread files the primary entry.
 - Owner: new thread "SeedHammer fork for Refugium"
 - Ask: plan phase F9. A signed UF2 under the key model Brian picks (E4), a reproducible
   unsigned build, and a fork `copy-signature`. Signing needs Brian's typed go-ahead.
-- Companion: pending
+- Companion: mnemonic-engrave `design/FOLLOWUPS.md` F-703 (blocked on E4), the fork's tracker (branch `claude/project-thread-59q2a6`; reaches master by PR)
 - Status: open
