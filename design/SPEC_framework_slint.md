@@ -1,6 +1,8 @@
 # SPEC — `mr-gui` framework addendum: Slint and reproducible builds (gate G)
 
-> **Status: DRAFT 29, 2026-10-05, post-merge owner sync.** Draft 29 records Brian's
+> **Status: DRAFT 30, 2026-10-05, post-merge owner sync.** Draft 30 records Brian's
+> 13:51Z ruling: macOS is a tier 2 build priority (§1 "Platform tiers"), so gate G
+> closes on Linux and Windows and G-14 moves out of it. Draft 29 records Brian's
 > 11:07Z answers: ship the .deb (O-6), the Sitting image is not an embedded system
 > (O-5), and the permanent macOS half of G-13 runs on the 13764k self-hosted runner
 > (O-1). Draft 27 records the
@@ -72,17 +74,29 @@
     user and another time zone. An independent review confirmed it on the final
     source (REVIEW.md).
   - **macOS was not attempted** (it needs Apple's SDK).
+- **Platform tiers (Brian 2026-10-05 13:51Z: "Let's put Mac as a tier 2 build
+  priority").**
+  - **Tier 1: Linux and Windows.** They gate every milestone: gate G, plan A0, every
+    S-phase Done-when that names a platform, and every release.
+  - **Tier 2: macOS.** The flake keeps the macOS target and every macOS rule in this
+    addendum (G-9, G-10a's Apple SDK rule, G-13, G-14, G-17). macOS work starts once
+    the tier 1 work in hand allows, and macOS failures never block a tier 1
+    milestone. A macOS build ships only after G-14 and G-17's macOS rows pass.
+  - **Proposed default, Brian's to confirm (O-13):** v1.0 ships on Linux and Windows
+    without waiting for macOS, and macOS joins the first release after its G-14 and
+    G-17 pass.
 - **When gate G closes** [C2-I2]. The plan's gate G needs Brian's recorded choice, the
-  reproducible build on all three platforms, and the Slint licence choice. This
+  reproducible build on the platforms it covers, and the Slint licence choice. This
   addendum therefore proposes that gate G closes when all of these hold:
   1. the decision is folded into the plan and the UI spec (P-1 to P-5). Met: folded
      on refugium-wallet PR 2 [R21-M4];
-  2. G-14 passes: two macOS builds match, and the app starts on a real Mac (x86_64,
-     on the 2017 Mac);
+  2. the tier 1 reproducible builds hold: Linux and Windows bit-identical. Met by the
+     spike (above), to be re-run on the A0 flake. G-14 (macOS) is **not** part of
+     gate G, since macOS is tier 2 (Brian 2026-10-05 13:51Z);
   3. Brian has decided the licence (O-5). Met: royalty-free 2.0 (Brian 2026-10-05 11:00Z).
 
-  An arm64 start on real Apple hardware is **not** proposed as part of gate G. It
-  moves to G-17, before release. Brian has an Apple Silicon Mac available occasionally
+  An arm64 start on real Apple hardware is **not** part of gate G either. It is in
+  G-17, before the first release that carries macOS. Brian has an Apple Silicon Mac available occasionally
   for testing (Brian 2026-10-05 11:00Z; O-2), which serves G-17.
 - **Slint licence: royalty-free 2.0** (plan gate G; O-5; decided, Brian 2026-10-05 11:00Z) [C2-I2, C2-N3]. The royalty-free licence
   2.0 was recommended. It leaves Refugium's own licence free (MIT/Unlicense like the
@@ -1091,12 +1105,13 @@ screens known today:
       the `.app` and its zip may be uploaded; a sysroot or per-slice build may not. A
       run-time-closure check would miss an unpacked SDK [R14-I1, R15-I1, R16-I1,
       R17-I1, R17-I2].
-  - **Plan A0's macOS leg waits for O-1's licence half** [C2-I2]. Until then, A0's
-    Done-when covers Linux and Windows only (§10 P-6).
+  - **Plan A0's Done-when covers Linux and Windows only** [C2-I2]. macOS is tier 2
+    (§1 "Platform tiers"), so A0's macOS leg is follow-on work, not part of A0 (§10
+    P-6).
   - Done when per-slice builds match, two builds of the universal `.app` match, and
     the app starts on a real Mac. The 2017 Intel Mac runs x86_64 only, so an arm64
-    start needs an Apple Silicon machine (O-2). As proposed in §1, that start is part
-    of G-17, not gate G. The real-Mac start also checks G-4's two-process launcher:
+    start needs an Apple Silicon machine (O-2). That start is part of G-17. G-14 gates
+    the first release carrying macOS, not gate G (§1 "Platform tiers"). The real-Mac start also checks G-4's two-process launcher:
     one Dock icon, no lasting bounce, and the child window activated [R3-M3].
 - **G-15 Sitting image** [C2-I4, C2-M10]. The Refugium Sitting image (plan lane S) is a
   NixOS image from the same flake (plan §2, S1). It runs this same `mr-gui` built with
@@ -1343,7 +1358,7 @@ screens known today:
 
 | Id | Item | Owner |
 |---|---|---|
-| O-1 | macOS. **Decided (Brian 2026-10-05 11:00Z): cross-build on Linux (G-14).** So the "On a Mac" consequences below do not apply: no archived Darwin Nix, and the static Linux Nix covers the macOS outputs (G-10a). Each builder downloads its own Xcode SDK with its own Apple ID, on non-Apple hardware, which Brian accepts under the Xcode licence. **CI host decided (Brian 2026-10-05 11:07Z):** the permanent macOS half of G-13 runs on the self-hosted runner on 13764k, which holds Brian's own SDK download (G-14). **Still open (this thread):** which Xcode SDK, and which deployment target. The SDK version does not set the minimum: Bitcoin Core builds with the 26.1.1 SDK and targets 14, and Liana builds with 12.2 and targets 11. Plan A0's macOS leg waits for the licence half [C2-I2, F2-I6]. **Hardware and accounts each option implies** [R3-M11]: under "On a Mac", an archived dynamic Darwin Nix for G-10a's macOS rebuild, which then depends on a macOS that runs it [R8-M4]; because the Darwin stdenv pulls nixpkgs' `apple-sdk`, a Darwin half of the archive that holds only `.drv` files and sources, so rebuilding it needs Apple's downloads and a rebuild of the Darwin stdenv chain (G-10a "The Apple SDK rule") [R14-I2]; that the release `.app`, its zip and that Darwin Nix tarball are the Apple SDK rule's allow-list and may ship after the content scan, which the addendum argues is ordinary binary distribution but which is not legal advice and is Brian's to confirm [R15-I1]; and a macOS CI runner for the permanent G-13 half (it is not a builder, G-13a), and a Mac for each builder; under either option, an Apple ID for each builder. | This thread (SDK and target) |
+| O-1 | macOS. **Decided (Brian 2026-10-05 11:00Z): cross-build on Linux (G-14).** So the "On a Mac" consequences below do not apply: no archived Darwin Nix, and the static Linux Nix covers the macOS outputs (G-10a). Each builder downloads its own Xcode SDK with its own Apple ID, on non-Apple hardware, which Brian accepts under the Xcode licence. **CI host decided (Brian 2026-10-05 11:07Z):** the permanent macOS half of G-13 runs on the self-hosted runner on 13764k, which holds Brian's own SDK download (G-14). **Still open (this thread):** which Xcode SDK, and which deployment target. The SDK version does not set the minimum: Bitcoin Core builds with the 26.1.1 SDK and targets 14, and Liana builds with 12.2 and targets 11. Plan A0 covers Linux and Windows only, since macOS is tier 2 (§1) [C2-I2, F2-I6]. **Hardware and accounts each option implies** [R3-M11]: under "On a Mac", an archived dynamic Darwin Nix for G-10a's macOS rebuild, which then depends on a macOS that runs it [R8-M4]; because the Darwin stdenv pulls nixpkgs' `apple-sdk`, a Darwin half of the archive that holds only `.drv` files and sources, so rebuilding it needs Apple's downloads and a rebuild of the Darwin stdenv chain (G-10a "The Apple SDK rule") [R14-I2]; that the release `.app`, its zip and that Darwin Nix tarball are the Apple SDK rule's allow-list and may ship after the content scan, which the addendum argues is ordinary binary distribution but which is not legal advice and is Brian's to confirm [R15-I1]; and a macOS CI runner for the permanent G-13 half (it is not a builder, G-13a), and a Mac for each builder; under either option, an Apple ID for each builder. | This thread (SDK and target) |
 | O-2 | An Apple Silicon Mac for arm64 checks. **Decided (Brian 2026-10-05 11:00Z):** one is available occasionally for testing. The arm64 start stays in G-17, not gate G. **Closed.** | Closed |
 | O-3 | mingw CRT: `msvcrt.dll` (now) or UCRT | this thread, before R1 |
 | O-4 | A from-source toolchain rebuild by one builder before v1.0.1 (G-10 trust note). Folded into plan R1's Done-when (§10 P-7, PR 2) | plan R1 |
@@ -1355,6 +1370,7 @@ screens known today:
 | O-10 | Who the second builder is, under G-13a's independence rules [C2-I3]; and who the named release builder is, who makes G-10a's archive [R10-I1]. Until this is decided, plan A0 cannot meet P-6's two-builder Done-when. Interim (UI brainstorm ruling 2026-10-05 09:20Z, item 1, on P-6): A0, S1's pre-release builds (the H0 offline computer and the rehearsals) and F9a's pre-release fork builds (09:30Z, item 3) pass on G-13 alone, and add the independent rebuild once O-10 is decided; only S7's signed image, R1 and the release-signed fork image (F9b) need the second builder (G-13a) [R3-M10, R21-M2, R22-M1] | Brian |
 | O-11 | Secret scope and residuals. **Decided:** the profile passphrase and the RPC password use the secret widget (P-12, adopted); a secret field is exposed without its value, labelled for example "Passphrase, hidden", its length only after the opt-in (P-14, adopted; 09:20Z item 4); a secret display likewise, labelled for example "Word 3, hidden", its word count and words only after the opt-in (UI §10.1, R41-M1; 09:30Z item 2) [R22-I2]; the stated residuals of §3's secret field and secret display are accepted, and words are not rasterised (P-13, adopted; Brian's card 10:35Z) [C2-C1, C2-I7, F2-I3, F2-M6]. **Closed.** | Closed (Brian 10:35Z) |
 | O-12 | Is v1.0.1 the FOSS release? It decides when G-10a's archive, the signatures and the attestations become public (§6). UI brainstorm ruling 2026-10-05 09:20Z, item 2, on P-8: R4 publishes the archive with the first public release, and every builder mirrors it [R3-M9] | Brian |
+| O-13 | macOS is tier 2 (decided, Brian 2026-10-05 13:51Z). **Open:** does v1.0 ship on Linux and Windows without waiting for macOS? Proposed: yes; macOS joins the first release after G-14 and G-17 pass (§1 "Platform tiers") | Brian |
 
 ## 9. Fold table
 
@@ -1752,6 +1768,12 @@ checked against the owner documents at d376ce1.
 | R22-M5 Windows handle test and inheritance | G-5a: `NULL`, `INVALID_HANDLE_VALUE`, or `GetFileType` `FILE_TYPE_UNKNOWN` with an error; `CreateProcess` with `bInheritHandles` and `STARTUPINFO.hStdError`, or Rust's `Stdio::inherit()` |
 | R22-N1 "pending (folded …)" | The three fold rows read "was pending; folded on PR 2" |
 | R22-N2 owner head and rulings | Header names d376ce1 and cites 09:25Z and 09:30Z |
+
+### Brian 13:51Z (draft 30)
+
+| Item | Where folded |
+|---|---|
+| macOS is a tier 2 build priority | §1 "Platform tiers" (new); §1 gate G item 2 (tier 1 builds; G-14 out); G-14 A0 and Done-when notes; §8 O-1; §8 O-13 (new: does v1.0 wait for macOS) |
 
 ### Brian 11:07Z (draft 29)
 
