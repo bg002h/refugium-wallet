@@ -1,9 +1,12 @@
 # IMPLEMENTATION PLAN — Refugium Wallet desktop app (`mr-gui`) v1
 
-> **Status: DRAFT 2 (2026-10-05).** Draft 1 (117abda) was reviewed in round R0 (lens A,
+> **Status: DRAFT 3 (2026-10-05).** Draft 1 (117abda) was reviewed in round R0 (lens A,
 > facts: 0C/6I/14M/5N; lens B, coverage and sequencing: 2C/15I/11M/4N; reports
-> `design/agent-reports/PLAN-R0-A.md`, `PLAN-R0-B.md`). Draft 2 folds every finding;
-> the fold table is §10. Brian asked for the plan on 2026-10-05 01:08 ("Start plan
+> `design/agent-reports/PLAN-R0-A.md`, `PLAN-R0-B.md`). Draft 2 (b0ebc6a) folded every
+> R0 finding. Round R1 on draft 2: lens A 0C/6I/11M/5N, lens B 0C/7I/13M/3N
+> (`PLAN-R1-A.md`, `PLAN-R1-B.md`). Draft 3 folds R1's Important findings; per Brian
+> (02:01) its Minors and Nits go to a separate thread, which sends back anything
+> Critical or Important. The fold table is §10. Brian asked for the plan on 2026-10-05 01:08 ("Start plan
 > then!"), after agreeing that it is written without a GUI framework: everything below
 > the screens is planned in full, and a framework gate (G) stands before the screens.
 > Process: this plan is reviewed to 0 Critical / 0 Important before any code. Each
@@ -16,7 +19,7 @@
 
 | What | Where | Revision |
 |---|---|---|
-| UI spec | `bg002h/refugium-wallet` `design/SPEC_ui_refugium_wallet.md` | draft 18 (folds §3's errata, cited [P-E1] to [P-E12]; fold-checked in round R1 beside this plan); draft 17 was d2cd925 |
+| UI spec | `bg002h/refugium-wallet` `design/SPEC_ui_refugium_wallet.md` | draft 19 (draft 18, 6be9497, folded §3's errata, cited [P-E1] to [P-E12]; draft 19 folds fold check R17's Important findings and Brian's 01:55 rulings) |
 | mr1 format spec | `bg002h/mnemonic-refugium` `design/SPEC_refugium_mr1.md` | master 1f53d2e (PR 35: purpose number 270028 on the card) |
 | mr build (`mr-codec`, `mr-cli`) | `bg002h/mnemonic-refugium` branch `claude/project-thread-o0042a` | 5bb4eea |
 | mnemonic-engrave (`me`, systemwide container) | `bg002h/mnemonic-engrave` | ba03958 |
@@ -107,10 +110,8 @@ but not reproducible builds yet.
 
 ## 3. Spec errata (UI spec draft 18)
 
-These are folded into UI spec draft 18, which gets its own fold check (as R15 and R16
-did) in round R1, beside this plan's review. Errata 10 and
-11 change what the user is told, so Brian acknowledges them (§9 items 8 and 9); until
-then draft 18 marks them *pending*.
+These are folded into UI spec draft 18, fold-checked in R17 (0 C / 4 I, folded in
+draft 19). Brian settled errata 10 and 11 on 2026-10-05 at 01:55.
 
 1. **Purpose number.** mr1 master puts Pr = 270028 on the card and retires
    `MainnetUntilPr`, the mainnet hand-out warning and `NetworkNotGiven` (a run with no
@@ -120,9 +121,13 @@ then draft 18 marks them *pending*.
 2. `--seat-lines` and "seat key:" are built (UI §14 item 5).
 3. Core RPC over 127.0.0.1 with the cookie file, not a Unix socket; minimum Core 26.0;
    descriptors imported split by chain (§4.2).
-4. Hand-outs (`member`/`address`, at step 9 and any step-4 draft that hands out) refuse
-   a later-deposit reorder without `--reorder-slot` (mr1 PR 32, kept at every hand-out
-   by PR 33); guard cap at two horizons, `--check-all-epochs` for the full sweep (PR 32).
+4. `create`'s guard sweep stops at two horizons and prints the epoch it checked to;
+   `--check-all-epochs` (on `create` and upgrade) sweeps all (PR 32). An epoch past the
+   cap is tested at its hand-out (`member`/`address`), possibly years later, which may
+   refuse a later-deposit reorder or a lock-up window unless the setup's recorded
+   consents (`--reorder-slot`, `--lockup-slot`, `--lockup-no-window`) are passed (PR
+   32, kept at every hand-out by PR 33). The card records no consent, so the app
+   stores them; a refusal offers "consent now" (Advanced) or a move to a new set.
 5. mr mints no mk1 strings today; `create` from the library will (§4.1 table gains
    `mint_mk1`, and `export_descriptors` for the watch wallet).
 6. The payload digest comes from the packed blob; the online app enforces 255 records
@@ -131,19 +136,20 @@ then draft 18 marks them *pending*.
    item 8). The image check and provisioning compare `USB_BOOT_FLAGS` and the
    white-label rows with the retail state recorded in the hardware inventory; any
    override (it can change the BOOTSEL USB id) counts as an OTP mismatch, so the
-   engraver is condemned (§4.4).
+   engraver is condemned (§4.4). Retail units write these on the device and one string
+   is the board revision, so H0 records the expected values per board revision.
 8. Secret text fields are a custom widget (§10.1); macOS capture exclusion is "asks the
    OS to exclude" (a known ScreenCaptureKit gap); Linux cannot.
-9. Secure Boot: off by default on the offline computer; Debian's shim plus an enrolled
-   Refugium key (MOK) as an Advanced route, whose GRUB and kernel carry SBAT metadata;
-   the guide notes that the Microsoft CA a laptop trusts decides whether it boots;
-   never Refugium's own shim (§4.6.2).
-10. *Pending Brian* (§9 item 8): T2 Macs are **not supported** as the offline computer
-    in v1 (default), instead of "external boot with No Security" (§4.6.2).
-11. *Pending Brian* (§9 item 9): network refusal on the Sitting image. Radios have no
-    driver, so "network hardware present with no driver bound counts as inert; any
-    bound network driver, or any network interface other than loopback, refuses"
-    (§4.6.2). The refusal keeps no override.
+9. Secure Boot: off on the offline computer. A shim route (Debian's shim plus an
+   enrolled Refugium MOK key) is not in v1: its signed boot files would sit inside the
+   reproducible image and the MOK key would be a new long-lived root. Never Refugium's
+   own shim (§4.6.2).
+10. T2 Macs are **not supported** as the offline computer in v1 (Brian, 01:55)
+    (§4.6.2).
+11. Network refusal on the Sitting image (Brian, 01:55): the image carries no network,
+    Wi-Fi, Bluetooth or cellular-modem drivers (built in or modules), so hardware with
+    no driver bound counts as off; any bound network or modem driver, `wwan` device or
+    non-loopback interface refuses (§4.6.2). No override.
 12. **Release manifest.** A Sitting release is one file: the image (N bytes) followed by
     a trailer at byte offset N (a fixed magic, a length, the manifest naming N, the
     image hash, the pinned fork image hash and the accepted earlier fork releases, then
@@ -156,7 +162,7 @@ then draft 18 marks them *pending*.
 | Spec text | Answer or owner | Done when |
 |---|---|---|
 | Page-lock values from the runbook (§4.4) | S4 fixes them from mnemonic-engrave's runbook, re-read on the pinned picotool | Values in S4's table; checked by E3a's rehearsal |
-| Whole-flash erase and the top sector (§4.4) | `picotool erase` with no range erases all flash, top sector included (picotool 2.3.1 `main.cpp`: "Erase all of flash memory. This is the default"); S4 uses it and checks with a full `picotool save -a` dump | Dump on a Pico 2 shows all 0xFF |
+| Whole-flash erase and the top sector (§4.4) | picotool's "all flash" guesses the size from the flash contents (`guess_flash_size`), so an image can make it stop at 8 MiB, and it refuses on erased flash. S4 always passes an explicit range from the board type in the hardware inventory: `picotool erase -r 0x10000000 0x11000000`, then `picotool save -r` over the same range; the top sector is erased | Dump on a 16 MB RP2350B (Pico Plus 2) shows all 0xFF, including after an image that copies its boot pages to 8 MiB |
 | Button wiring, and whether the case must be opened (§4.4) | H0 on SeedHammer #1 (no OTP write) | H0 row recorded; spec text updated if the case must open |
 | Edge miniscript explorer route (§4.3) | H0 | H0 row; guide text in U0 |
 | Coldcard USB data off without a reboot (§4.6.3 item 4) | H0 | H0 row |
@@ -165,8 +171,8 @@ then draft 18 marks them *pending*.
 | 96-digit Standard SeedQR within the fork's QR size cap | F5 | F5 vector |
 | Write-protect stick models (§4.6.2, Advanced) | H0 tests candidate models with a raw write; S2 lists the ones that passed | H0 row; S2 list |
 | KDF, passphrase strength floor, auto-lock (§10.3) | A5: Argon2id, 256 MiB, 3 passes, 1 lane, raised until one unlock takes at least 1 s on the slowest supported machine; floor: zxcvbn score 3 or more and 12 characters or more; auto-lock after 10 minutes idle and on system sleep | A5 tests and benchmark |
-| T2 Macs (§4.6.2) | §9 item 8 (default: not supported) | Draft 18 text |
-| White-label rows (§14 item 8) | Erratum 7 | S4 test |
+| T2 Macs (§4.6.2) | Not supported (Brian, 01:55) | Draft 19 text |
+| White-label rows (§14 item 8) | Erratum 7; H0 records retail values per board revision by a raw read of SeedHammer #1 and adds them to mnemonic-engrave's hardware inventory | H0 row; S4 test against those values |
 
 ## 4. Repositories and who owns what
 
@@ -195,20 +201,24 @@ PR; M0 aims for no flag change.
 Notation: each phase lists **Depends**, **Delivers**, **Done when** (tests or checks that
 must pass), and **Risk set** if it touches funds, seeds, keys, normative codec
 behaviour or an irreversible action (R0 plan review plus adversarial execution review
-mandatory). **Irreversible steps** (OTP writes on a SeedHammer, mainnet funds,
-publication) each need Brian's typed go-ahead naming the board's CHIPID or the release,
-and the step.
+mandatory). **Irreversible steps** (OTP writes on a SeedHammer, signing under a boot
+key or a release key, mainnet funds, publication) each need Brian's typed go-ahead
+naming the board's CHIPID or the artifact hash, and the step.
 
 ### Lane H: hardware confirmations (refugium-wallet, early)
 
 **H0. Hardware confirmations.** One row per item in §3a marked H0, run on test devices
-with the M15 test seeds on signet, no OTP write: the button route on SeedHammer #1, the
-Edge explorer route, Coldcard USB data off, export, registration, address display and
-signing at `m/270028'` on Coldcard Mk4/Edge and Jade (Jade with its PIN server only if
-§9 item 3 allows it on a test device), the Coldcard Q SeedQR check, write-protect stick
-models. Depends: M-1 (vectors at 270028), Brian at the bench. Delivers: a table (item,
-device and firmware, outcome, the spec text it confirms or changes). Done when: every
-row has an outcome; any negative outcome is filed as a spec change before U3 starts.
+with the M15 test seeds on signet: the button route on SeedHammer #1, the Edge explorer
+route, Coldcard USB data off, export, registration, address display and signing at
+`m/270028'` on Coldcard Mk4/Edge and Jade (Jade with its PIN server only if §9 item 3
+allows it on a test device), the Coldcard Q SeedQR check, write-protect stick models,
+and a raw OTP read (no write) of SeedHammer #1's `USB_BOOT_FLAGS`, `USB_WHITE_LABEL_ADDR`
+and white-label structure. Depends: M-1 (vectors at 270028), A3a (transport and
+recorder), Brian at the bench. Delivers: a table (item, device and firmware, outcome,
+the spec text it confirms or changes); recorded Coldcard and Jade transcripts for A3b;
+the retail white-label values per board revision, added to mnemonic-engrave's hardware
+inventory. Done when: every row has an outcome; the transcripts replay through A3a;
+any negative outcome is filed as a spec change before U3 starts.
 
 ### Lane M: the format library (mnemonic-refugium)
 
@@ -237,25 +247,37 @@ checks and the minting sequence from `mr-cli` into `mr-codec` (or a new crate
 `mr-create`), returning the M0a model. Add `mint_mk1` (the set's mk1 strings) and
 `export_descriptors` (watch descriptors per member, split by chain and multipath). The
 network is a required typed argument on every entry point, never an `Option`. The
-24-word default and the 12-word override (D15) are library rules. Long runs take a
-cancel flag and report progress. Input: the flag-disposition table (A9a). Depends:
-M0a, A9a. Done when: the full `mr-cli` suite at the M-1 head passes and the golden
-corpus is byte-identical with `mr-cli` rebuilt on the call; new tests for collect mode
-(a draft with N problems returns N), cancel, a refusal without a network, and the
-12-word refusal without the override. Risk set (minting).
+24-word default and the 12-word override (D15) are library rules. The guard sweep's
+"checked to epoch c" and `--check-all-epochs` are returned in the result. Long runs
+take a cancel flag and report progress. Input: the flag-disposition table (A9a).
+Depends: M0a, A9a. Done when: the full `mr-cli` suite at the M-1 head passes and the
+golden corpus is byte-identical with `mr-cli` rebuilt on the call; new tests for
+collect mode (a draft with N problems returns N), cancel, a refusal without a network,
+the 12-word refusal without the override, `mint_mk1` against the M15 set's mk1 vectors,
+and `export_descriptors` imported into Core regtest (A1). Risk set (minting).
 
-**M0c. Checks as structured calls.** `verify_set`, `verify_plate`,
+**M0c. Checks and hand-out as structured calls.** `verify_set`, `verify_plate`,
 `closing_checklist` (structured items, not shell lines), `plates_to_destroy` (new),
 `index_check`, `letter_check`, `current` (already library), `build_kits` (already
-library). Depends: M0b. Done when: golden corpus byte-identical; new tests for
-`plates_to_destroy` over every UI spec §8.2 change kind. Risk set.
+library), and **`hand_out`**: the member and index for a setup at a tip, with every
+guard `member`/`address` apply (the open-member guardrail and its confirmation, the
+clamped-lock confirmation, the later-deposit reorder and lock-up window tests with the
+consents passed in) as M0a diagnostics; `mr member`/`mr address` rebuilt on it.
+Depends: M0b. Done when: golden corpus byte-identical (`member` and `address`
+included); new tests for `plates_to_destroy` over every UI spec §8.2 change kind,
+`verify_plate` per failure kind, and `hand_out`'s open-member, clamped-lock, reorder
+and lock-up refusals with and without each consent. Risk set.
 
-**M0d. Sitting calls.** `seat_records` (one composite call), `hot_child` (parentage
-check and public record), `verify_set` with seeds and passphrases (closes FOLLOWUP
-`mr-m11-passphrase-prompt`; if the spec needs a ruling first, `mr-gui-verify-passphrase-ruling`
-gates this item), the child-detection re-check, seat-key lines for holders. Depends:
-M0c. Done when: one test per UI §4.1 sitting-call row, including child detection, a
-wrong child, and the passphrase-seed fallback, on the M15 seeds. Risk set.
+**M0d. Sitting calls and the `sitting` feature.** `seat_records` (one composite call),
+`hot_child` (parentage check and public record), `verify_set` with seeds and
+passphrases (closes FOLLOWUP `mr-m11-passphrase-prompt`; if the spec needs a ruling
+first, `mr-gui-verify-passphrase-ruling` gates this item), plate loading, the
+child-detection re-check, seat-key lines for holders. Every call that takes a cold
+seed, BIP-39 passphrase or ms1 string sits behind a `mr-codec` cargo feature
+`sitting`, off by default; `mr-cli` enables it. Depends: M0c. Done when: one test per
+UI §4.1 sitting-call row, including child detection, a wrong child and the
+passphrase-seed fallback, on the M15 seeds; a compile-fail test that the calls are
+absent without the feature. Risk set.
 
 **M0e. Minting from the hot child's public record.** Waits on the mr1 spec change
 (UI §14 item 7; `mr-gui-m0e-hot-child-public-record`). Depends: spec PR, M0b, M0d.
@@ -271,50 +293,55 @@ its own. Depends: M0b. Done when: golden corpus byte-identical; matcher tests at
 spec's 6-word and `ms1` thresholds, glued words and other wordlists.
 
 **M0g. Remaining library surface.** The calls the GUI needs that mr has only as CLI
-text or not at all: BIP 388 policy text and `member --as policy` (the `sc:` line); the
-chunked-card layout (N strings per card, for A6, F6 and step 7); `repair` and the count
-of differing characters between two strings (step 7); the `@j` seat-number mapping;
+text or not at all: BIP 388 policy text and `member --as policy` (the `sc:` line);
 `compromise_plan` (which setups a compromised seed fills, the destinations the library
 allows, the `--compromised`/`--sibling`/`--retire-child` inputs for the new set);
 `manual_commands` (the mr1 §7a commands filled in for a setup); `rebuild_from_plates`
-(card plus mk1 strings to members and watch descriptors). Depends: M0c. Done when: each
-call has tests against the M15 vectors, and the CLI paths that already exist are
-golden-corpus byte-identical. Risk set.
+(card plus mk1 strings to members and watch descriptors); the count of differing
+characters between two strings (over mr-codec's existing `repair`). Depends: M0c. Done
+when: each call has tests against the M15 vectors, and the CLI paths that already exist
+are golden-corpus byte-identical. Risk set.
 
 ### Lane E: mnemonic-engrave (cross-repo)
 
 **E1. mr1 record class.** `Class::Mr` with its packed string form (one record per
 chunk, canonical lowercase), partial-set rule, vectors, spec §3.3 amendment, R0 loop.
-me validates mr1 strings through `mr-codec` by git rev; the rev matches the app's.
-Depends: M-1 (string layer stable), E2 (one md-codec). Done when: the vectors pass in
-me, and the app's CI check (A0) finds exactly one `mr-codec`, one `md-codec` and one
-`ms-codec` in the resolved graph. Risk set (normative admission).
+me validates mr1 strings through `mr-codec` by git rev with `default-features = false`
+(never `sitting`); the rev matches the app's. Depends: M-1 (string layer stable), E2
+(one md-codec). Done when: the vectors pass in me, and A0's codec check passes on the
+app with me linked. Risk set (normative admission).
 
-**E2. Library surface for the app.** Region padding as a library function; clap and
-rpassword moved out of library modules; a `[features]` table with a lean default;
-`sysw::pack` and `open` keep AES-256-GCM (the sealed path stays, aes-gcm is small); an
-md-codec pin equal to mr's. Depends: none. Done when: `refugium-wallet` builds against
-me with the lean features and one md-codec; me's own tests pass.
+**E2. Library surface for the app.** Region padding as a library function; a
+`[features]` table with a lean default (clap and rpassword stay in `main.rs`, where they
+already are); `sysw::pack` and `open` keep AES-256-GCM (the sealed path stays, aes-gcm
+is small); an md-codec pin equal to mr's. Depends: none. Done when: `refugium-wallet`
+builds against me with the lean features and one md-codec; me's own tests pass.
 
-**E3a. OTP tooling and rehearsal.** `DISABLE_OTP_BOOT` write and read-back, `KEY_INVALID`
-0xC as an accepted state in the rehearsal script and its `--sh2-verify-valid` mode, the
-precheck UI §4.4 lists (page locks, `ENABLE_OTP_BOOT` clear), raw reads of all three
-copies of each boot-flag row (picotool's majority vote hides unequal copies), and
-`USB_BOOT_FLAGS` plus the white-label rows (erratum 7). Uses the pinned picotool
-(S1). Depends: none. Done when: the whole sequence passes on Pico 2 boards, including
-an injected unequal copy that the check refuses. Pico 2 boards are consumables bought
-for rehearsal; their burns need no per-board go-ahead (§9 item 5 confirms).
+**E3a. OTP tooling, rehearsal and the picotool pin.** Owns the picotool version
+decision: one pinned picotool (2.3.1 by overlay with its pico-sdk, or 2.2.0-a4 if 2.3.1's
+field names, `otp set` copy behaviour or erase semantics differ in a way the runbook did
+not cover), used by E3a, S1, S4 and the fork's `nix develop`. Then: `DISABLE_OTP_BOOT`
+write and read-back, `KEY_INVALID` 0xC as an accepted state in the rehearsal script and
+its `--sh2-verify-valid` mode, the precheck UI §4.4 lists (page locks,
+`ENABLE_OTP_BOOT` clear, the white-label rows against H0's values), raw reads of all
+three copies of each boot-flag row, explicit-range erase and save (§3a). Depends: none
+(the white-label comparison takes H0's values when they exist). Done when: the whole
+OTP sequence passes on 4 MB Pico 2 boards, including an injected unequal copy that the
+check refuses. Pico 2 boards are consumables bought for rehearsal; their burns need no
+per-board go-ahead (§9 item 5 confirms).
 
-**E3b. First real SeedHammer.** E3a on SeedHammer #1. Depends: E3a, E4 decided, H0's
-button row. **Irreversible**: Brian's typed go-ahead naming the board's CHIPID and each
-step (key burn, `DISABLE_OTP_BOOT`, `KEY_INVALID`). Done when: the read-back matches
-the expected OTP state. Risk set.
+**E3b. First real SeedHammer.** E3a's OTP steps on SeedHammer #1, which already trusts
+`846aa289…` in slot 1: `DISABLE_OTP_BOOT`, and `KEY_INVALID` only if §9 item 14 allows
+it on a test board. Depends: E3a, E4 decided, H0's button and white-label rows.
+**Irreversible**: Brian's typed go-ahead naming the board's CHIPID and each step. Done
+when: the read-back matches the expected OTP state. Risk set.
 
 **E4. Fork release and key model.** Decide Model B (who holds `846aa289…`, rotation,
 revocation), a `copy-signature` that proves a signed UF2 is the reproducible build plus
 a signature under the fork key, and a release procedure. **Brian decides** (§9 item 2),
-and the outcome decides whether boards #1 to #3, which already trust `846aa289…` in
-slot 1, stay usable (§7 board table). Depends: none.
+and the outcome decides whether boards #1 to #3 stay usable (§7 board table). Depends:
+none. Done when: Brian's decision is recorded in this plan and in mnemonic-engrave's
+FOLLOWUPS, with the procedure written.
 
 ### Lane F: the SeedHammer fork (cross-repo, Go, strictly after Rust)
 
@@ -335,9 +362,9 @@ needs no release decision; only F9 waits on E4. Risk set throughout (seeds).
   summary screen before power-off. Depends: A7. Done when: A7's plate-code vectors.
 - **F5. ms1 plus Standard SeedQR layout** from the held words. Done when: layout
   vectors, and a 96-digit SeedQR fits the QR size cap.
-- **F6. Public plates in numbered, countable groups**, in the chunked-card layout
-  (M0g). Depends: M0g. Done when: group-numbering vectors that the step-7 spot-check
-  (A9) uses.
+- **F6. Public plates in numbered, countable groups**, as A7's printed-grouping
+  function defines them. Depends: A7. Done when: A7's grouping vectors pass in the
+  emulator, chunked cards and mk1 plates included.
 - **F7. Refugium build profile.** NFC off while a secret is held (single-sig verify's
   NFC gatherer included); `lock-boot` and the QA command removed; BIP-39 passphrase
   entry off in the seed sitting. Done when: a build test asserts both commands are
@@ -347,8 +374,10 @@ needs no release decision; only F9 waits on E4. Risk set throughout (seeds).
   on the SeedHammer (each against mr-codec vectors).
 - **F9. Fork release.** A signed UF2 under E4's model, its reproducible unsigned build,
   a fork `copy-signature` proof, and the hash the Sitting release pins. Depends: F1 to
-  F7, E4. Done when: a second builder reproduces the unsigned image and
-  `copy-signature` verifies the signed one; F7's build test passes on the release.
+  F7, E4. **Irreversible**: signing under the fork key needs Brian's typed go-ahead
+  naming the unsigned image hash. Done when: a second builder reproduces the unsigned
+  image and `copy-signature` verifies the signed one; F7's build test passes on the
+  release.
 
 ### Lane A: app crates (refugium-wallet, no window)
 
@@ -359,14 +388,18 @@ Lane A fans out from A0; within it only the stated Depends hold.
 cap); vendored dependencies; the miniscript `[patch]` repeated; the Nix flake building a
 headless binary for Linux, Windows (mingw) and macOS (universal); `cargo nextest` on
 the self-hosted runners; a reproducibility check (two builders, same SHA256SUMS) from
-day one; a CI check that the resolved graph has one copy each of `mr-codec`,
-`md-codec` and `ms-codec`. **D13 mechanism**: the seed-taking calls (`seat_records`,
-`verify_set` with seeds, `hot_child`, plate loading) live behind a cargo feature
-`sitting` that only the Sitting image's build enables; the online release binary is
-built without it, so it has no entry point that takes a cold seed, BIP-39 passphrase or
-ms1 string. Depends: none (the toolchain number is fixed after G; until then 1.92).
-Done when: two builds of the headless binary match on each platform; a test over the
-online build's symbol table finds no `sitting` entry point.
+day one. **Codec check**: CI fails if the resolved graph holds more than one copy of
+`mr-codec`, `md-codec` or `mk-codec`. `ms-codec` is the exception: mr uses crates.io
+0.9 and me git 0.10, and no ms-codec type crosses between them (the app hands me only
+public mr1, md1 and mk1 strings; the online app never handles an ms1 string), so the
+check lists it with that reason. **D13 mechanism**: the online `mr-gui` depends on
+`mr-codec` without `sitting`; only the Sitting build enables it. CI runs, on the exact
+release invocation, `cargo tree -e features` over `mr-codec` and fails if `sitting` is
+on; a `#[used]` marker static under the feature is checked present in the Sitting
+build and absent in the online build (unstripped), as positive and negative controls.
+Depends: none (the toolchain number is fixed after G; until then 1.92). Done when: two
+builds of the headless binary match on each platform; the codec check and the D13
+checks run in CI, the D13 checks failing on a deliberately mis-featured build.
 
 **A1. Node.** `core-rpc` crate on `jsonrpc` + `corepc-types`: cookie auth on 127.0.0.1;
 a remote node over a SOCKS proxy (Tor) or an SSH tunnel with the user's acknowledgement
@@ -380,24 +413,33 @@ regtest tests on Core 31.1 and 26.0 pass, Core 25.x is refused, and each node st
 a fixture test.
 
 **A2. Setup model and dashboard data.** Setups, members, epochs, deadlines, funded
-state per epoch, the used-index store, the hot-balance ceiling, D-1 to D-5 items and
-epoch status tags (Refresh soon, Move soon, Open), the epoch names (Origin, Roman
-numerals, "(mr epoch n)", Arabic above XXXIX, accessible names), estimated dates when no
-node is reachable (never amounts), the waypoint watch of the compromise flow. Depends:
-M0b, M0c, M0g, A1. Done when: model tests from mr-codec vectors and regtest scenarios
-(deposit, epoch roll, deadline near, compromise waypoint), and unit tests for the
-epoch naming.
+state per epoch, the used-index store, each setup's recorded hand-out consents, the
+hot-balance ceiling, D-1 to D-5 items and epoch status tags (Refresh soon, Move soon,
+Open), the epoch names (Origin, Roman numerals, "(mr epoch n)", Arabic above XXXIX,
+accessible names), estimated dates when no node is reachable (never amounts), the
+waypoint watch of the compromise flow; every address hand-out goes through M0c's
+`hand_out` with the recorded consents, and a refusal carries its two ways out ("consent
+now" in Advanced, or a move to a new set). Depends: M0b, M0c, M0g, A1. Done when: model
+tests from mr-codec vectors and regtest scenarios (deposit, epoch roll, deadline near,
+compromise waypoint, a hand-out past the guard cap refused then allowed with consent),
+and unit tests for the epoch naming.
 
-**A3. Signers.** `async-hwi` with Coldcard and Jade only; Jade behind a feature until
-§14 item 3 is decided and Jade's own entropy advisories (§14 item 12) are checked.
-Export at the Refugium path; registration with `registration_name` by USB and by
-microSD / Virtual Disk file (with the delete-file prompt and the QR-import name);
-the address view at an index (route from H0); signing by name, one PSBT per member;
-Jade limits (wsh only, 16 registrations, 15 keys, 511 characters, depth 12); the load
-schedule and device rules; the Coldcard firmware version read over USB (input to A9's
-advisory rule). Depends: M0b, H0 (routes). Done when: tests against async-hwi's `HWI`
-trait with a mock device replaying recorded Coldcard and Jade transcripts (recorded in
-H0), plus Jade's QEMU emulator if its transport reaches it. Risk set (keys).
+**A3a. Signer transport and recorder.** `async-hwi` with Coldcard and Jade only (Jade
+behind a feature until §14 item 3 is decided and Jade's own entropy advisories, §14
+item 12, are checked); a transcript recorder around the transport, and a replaying mock
+behind async-hwi's `HWI` trait; an in-house TCP transport for Jade's QEMU emulator.
+Depends: A0. Done when: a session with the Jade emulator is recorded and replays
+byte for byte; the mock passes async-hwi's trait tests.
+
+**A3b. Signer logic.** Export at the Refugium path; registration with
+`registration_name` by USB and by microSD / Virtual Disk file (with the delete-file
+prompt and the QR-import name); the address view at an index (route from H0); signing
+by name, one PSBT per member; Jade limits (wsh only, 16 registrations, 15 keys, 511
+characters, depth 12); the load schedule and device rules; the Coldcard firmware
+version read over USB (input to A9's advisory rule). Depends: A3a, M0b, H0
+(transcripts and routes). Done when: tests replaying H0's transcripts for each call,
+the load schedule over the `3of5-2heirs` set, and each Jade limit refused. Risk set
+(keys).
 
 **A4. PSBTs.** Spend from the spending wallet (RBF, fee bump, fresh change), cold
 spends and moves (per member and path), fee rules, `sendall` lead (mr1 Q42). Depends:
@@ -418,28 +460,34 @@ seed).
 **A6. Payload manifest and digest.** From the minted strings: the ordered manifest, the
 cut at card boundaries (never splitting a card, chunked cards included), the 255-record
 cap, the digest computed through `pack` → `open` → `public_data_hash` and refused if it
-differs from the manifest's. Depends: A0, E1, E2, M0g. Done when: tests against me's
+differs from the manifest's. Depends: A0, E1, E2, M0b. Done when: tests against me's
 container vectors and a `3of5-2heirs` set, including a 256-record queue refused.
 
 **A7. Codes crate (`refugium-codes`).** The check-sheet word list (disjoint from
 BIP-39), plan id as 4 words, plate result codes, closing-run codes, holder run codes
 (kit-sheet digest and seat number in place of plan id and card digest), the image-check
 code (and its holder form: holder id and seat number, no session number), CHIPID check
-characters, the policy check, the address lines. Pure functions with JSON vectors, so
-the fork (F2, F4) and the Sitting compute the same codes. Depends: A0. Done when:
-vectors published, holder variants included; property tests (no collisions in small
-spaces, words disjoint from BIP-39).
+characters, the policy check, the address lines, and **the printed grouping of public
+plates**: group size, numbering from 1, which characters count as the data part,
+grouping across the chunks of a chunked card (over mr-codec's existing `chunked`
+module) and on mk1 plates. Pure functions with JSON vectors, so the fork (F2, F4, F6),
+the Sitting and the online spot-check (A9) compute the same codes and groups. Depends:
+A0, M-1. Done when: vectors published, holder variants and grouping included; property
+tests (no collisions in small spaces, words disjoint from BIP-39, every character of a
+plate in exactly one numbered group).
 
-**A8. BOOTSEL watcher.** `nusb` hotplug watch for `2e8a:000f`, the RP2040 BOOTSEL id
-`2e8a:0003` and the fork's runtime id, raising the UI spec §4.4 warning, which says
-detection comes after the fact. Depends: A0. Done when: tests on Linux; manual check on
-Windows and macOS.
+**A8. BOOTSEL watcher.** `nusb` hotplug watch for `2e8a:000f` (the RP2350 BOOTSEL id,
+which the fork's TinyGo runtime also uses) and the RP2040 BOOTSEL id `2e8a:0003`,
+raising the UI spec §4.4 warning, which says detection comes after the fact. Depends:
+A0. Done when: tests on Linux; manual check on Windows and macOS.
 
 **A9a. Advanced and Manual surface.** A flag-disposition table for every `create`
 override flag (offer in Advanced, hide, or refuse, with the reason; those needing a
 policy ruling go to Brian, §9 item 12), and Manual mode's template entry and library
-admission. Depends: M-1. Done when: the table covers every `CreateArgs` field (a test
-fails on a new field without a row) and is an input to M0b.
+admission. Depends: M-1. Done when: the table covers every flag in `mr create --help`
+at the M-1 head (a test in refugium-wallet parses the help output of the pinned `mr`
+binary and fails on a flag without a row), and M0b's API carries exactly the offered
+flags.
 
 **A9. Wizard and safety model.** GUI-free and independent of G. Owns, as pure state and
 predicates:
@@ -450,11 +498,12 @@ predicates:
   ticks, misengraving count, and "ms1 plates wait for a newly provisioned SeedHammer";
 - the exposure ledger, fed by image-check and spot-check outcomes: seeds exposed →
   remake if unfunded, move if funded; a rogue key decides exposure by itself;
-- the step-7 spot-check: random groups named as on the steel (F6), re-read, further
-  groups, the whole typed plate, the differing-character count (M0g), one confirmed
-  difference = one misengraving, more or a second = condemned plus every seed remade;
-- the Coldcard entropy advisory: the firmware floor table, the version read by A3, the
-  three-answer question with "yes" and "I don't know" refused;
+- the step-7 spot-check: random groups named as on the steel (A7's grouping), re-read,
+  further groups, the whole typed plate, the differing-character count (M0g), one
+  confirmed difference = one misengraving, more or a second = condemned plus every
+  seed remade;
+- the Coldcard entropy advisory: the firmware floor table, the version read by A3b,
+  the three-answer question with "yes" and "I don't know" refused;
 - Guided's refusal of one seed across two holders' roles; letters typed against
   exports; a reused seed matched by fingerprint; letter conflicts; "letters free N of
   16"; voiding remade seeds' keys on resume;
@@ -462,7 +511,9 @@ predicates:
   outstanding-holder item, the holder closing sitting gating step 9;
 - the "What you will need" estimates (typing, engraving hours, cycles) from the
   library's plan;
-- the hot-child rules: first setup only, a second child refused, the hot seat rules.
+- the hot-child rules: first setup only, a second child refused, the hot seat rules;
+- the step-4 consents (`--reorder-slot`, `--lockup-slot`, `--lockup-no-window`) and
+  `--check-all-epochs`, recorded into the setup (A2).
 Depends: M0c, M0g, A7, A2. Done when: one test per §8.1 bullet, per step-7 verdict
 branch, per image-check failure row's outcome, and per advisory answer; a property test
 that no sequence of events opens step 4, 8 or 9 with a code missing; a property test
@@ -471,58 +522,64 @@ that no event sequence funds a set with a seed in the exposure ledger. Risk set.
 **A10. Plan-stick format.** A versioned file with a writer (online) and a reader
 (sitting): plan id, draft revision, engraver CHIPID, payload manifest, seats' device
 records, hot child's public record, public strings; the holder plan's content. The
-result channel back (codes typed) carries nothing else. Depends: A6, A7, M0b. Done
+result channel back (codes typed) carries nothing else. Depends: A6, A7, M0b, M0f. Done
 when: round-trip tests; a foreign plan id and a stale draft revision are refused; any
 secret-shaped field (M0f matcher) is refused by the writer and the reader.
 
 **A11. Calendar and print export.** `.ics` events and the deadline sheet with the §11
 field rules (no amounts, no "bitcoin", neutral titles); printable pages without names
 or secrets (§10.4), the check sheet, kit sheets, the holder plan page. PDF rendering
-from a layout the screens share later. Depends: A2, A7. Done when: unit tests for every
-field rule and a test that no printed page carries a secret-shaped string.
+from a layout the screens share later. Depends: A2, A7, M0f. Done when: unit tests for
+every field rule and a test that no printed page carries a secret-shaped string.
 
 ### Lane S: the Refugium Sitting image
 
 S1 to S6 hold no screens; the sitting's screens are U4.
 
-**S1. Image.** NixOS image from the same flake on a stable nixpkgs with one pinned
-picotool (2.3.1 by overlay, or 2.2.0-a4 if E3a finds 2.3.1's field names or `otp set`
-copy behaviour differ in a way the runbook did not cover) shared by E3a, S4, the fork's
-`nix develop` and the image: x86-64, BIOS and UEFI, network, Wi-Fi and Bluetooth
-drivers compiled out, no swap, internal disks never mounted, Xorg kiosk with Orca and a
-speech engine, fonts, `mr-gui` built with the `sitting` feature (a placeholder binary
-until U4), picotool's udev rule. Secure Boot off by default; the Advanced Debian-shim
-route with SBAT metadata (erratum 9). Depends: A0. Done when: two builders produce the
-same image hash for this configuration; it boots on the target laptops (a used x86
-laptop, an Intel Mac without T2), and the shim route boots on one; Orca speaks a
+**S1. Image.** NixOS image from the same flake on a stable nixpkgs, with E3a's pinned
+picotool: x86-64, BIOS and UEFI; network, Wi-Fi, Bluetooth, cellular-modem and WWAN
+drivers (USB-serial modem drivers, `qmi_wwan`, `cdc_mbim`, `ppp`, USB-net,
+Thunderbolt-net and FireWire-net classes) left out, built-in and modules alike; no
+swap; internal disks never mounted; Xorg kiosk with Orca and a speech engine; fonts;
+`mr-gui` built with `mr-codec`'s `sitting` feature (a placeholder binary until U4);
+picotool's udev rule. Secure Boot off; no shim route in v1 (erratum 9). Depends: A0,
+E3a (picotool pin). Done when: two builders produce the same image hash for this
+configuration; the kernel config test finds none of the excluded drivers; it boots on
+the target laptops (a used x86 laptop, an Intel Mac without T2); Orca speaks a
 placeholder screen on each, with any audio fallback noted. The accessibility stack is
 re-checked after G.
 
 **S2. Sitting mode.** The network refusal (erratum 11; re-checked while running, blanks
 secrets and stops); the "where secrets are shown" rules; power-off rules; plan sticks
 read-only by name through A10; write-protect stick models from H0; the sitting drive;
-result codes from A7; no secret ever written. Depends: S1, A7, A10. Done when:
-fixture-driven sysfs/netlink tests for every network-up condition (bound driver,
-interface other than loopback, hot-plugged adapter), each refusing and blanking; a
-test that no file is written outside the sitting drive's allowed paths. Risk set.
+result codes from A7; no secret ever written. Depends: S1, A7, A10, H0. Done when:
+fixture-driven sysfs/netlink tests for every network-up condition (bound network
+driver, bound modem driver, `wwan` device, interface other than loopback, hot-plugged
+adapter), each refusing and blanking; a test that no file is written outside the
+sitting drive's allowed paths. Risk set.
 
-**S3. Releases.** The release file of erratum 12 (image plus signed trailer); the
-pinned fork image hash from F9 and the list of accepted earlier fork releases; the
-offline check of a later release by the installed image; the small verifier for the
-first stick (a static binary per OS, built by the same flake, also published as
-commands per OS). Depends: S1, F9. Done when: a tampered trailer, a wrong signature, a
-wrong N and a fork hash not in the accepted list are each refused; the verifier and
+**S3. Releases.** The release file of erratum 12 (image plus signed trailer at the
+signed offset N, the manifest carrying a release version so the offline check refuses
+a rollback); the pinned fork image hash from F9 and the list of accepted earlier fork
+releases; the offline check of a later release by the installed image; the small
+verifier for the first stick (a static binary per OS, built by the same flake, also
+published as commands per OS). Depends: S1, F9. **Irreversible**: signing a Sitting
+release with the release key and publishing it need Brian's typed go-ahead naming the
+release hash. Done when: a tampered trailer, a wrong signature, a wrong N, an older
+version and a fork hash not in the accepted list are each refused; the verifier and
 the per-OS commands agree on the vectors. Risk set.
 
 **S4. Engraver provisioning and image check.** Wrappers around the pinned picotool:
-CHIPID read, precheck (raw rows, three copies, `USB_BOOT_FLAGS` and white-label rows),
-whole-flash erase (§3a), key burn with read-back before the valid bit, image install
-and PD boot check, `DISABLE_OTP_BOOT` (and Advanced `KEY_INVALID`), page locks from
-§3a, the flash map and OTP state check (no `MNEMSYSW` before a secret session), the
-codes, every failure row; benign images (official by signature, listed earlier fork
-releases, an interrupted install); the outcome of each row handed to A9's registry and
-exposure ledger. Depends: E3a, S3, A7, A9. Done when: rehearsed end to end on Pico 2
-boards with every failure row provoked; then on SeedHammer #2 per §7's board table,
+CHIPID read, precheck (raw rows, three copies, `USB_BOOT_FLAGS` and white-label rows
+against H0's values), explicit-range whole-flash erase (§3a), key burn with read-back
+before the valid bit, image install and PD boot check, `DISABLE_OTP_BOOT` (and Advanced
+`KEY_INVALID`), page locks from §3a, the flash map and OTP state check (no `MNEMSYSW`
+before a secret session), the codes, every failure row; benign images (official by
+signature, listed earlier fork releases, an interrupted install); the outcome of each
+row handed to A9's registry and exposure ledger. Depends: E3a, E3b, S3, A7, A9, H0.
+Done when: rehearsed end to end on a 16 MB RP2350B (Pico Plus 2) with every failure
+row provoked, including a payload planted at `0x10E00000` that the check finds and an
+image that copies its boot pages to 8 MiB; then on SeedHammer #2 per §7's board table,
 under Brian's typed go-ahead naming the CHIPID and each step. Risk set (irreversible).
 
 **S5. Payload writer and wipe.** Packs exactly the manifest (from A10), with the
@@ -549,32 +606,38 @@ custody and condemned texts, the accessibility statement. Each external fact car
 its source in a fact table and is checked against authoritative text (vendor docs,
 firmware changelogs) by a separate review lens. Depends: H0 for the hardware rows.
 Done when: a test finds every guide string the spec quotes, verbatim; the fact review
-is at 0 Critical / 0 Important.
+is at 0 Critical / 0 Important. Screens U3 to U6 and the release (R1, R2) depend on it;
+a firmware bump (risk 10) re-runs its fact check.
 
 ### Gate G: the GUI framework
 
 Brian decides the framework from the framework thread's report: the Slint spike's look
 (done) and its reproducible build on all three platforms (in progress), against the
-fallbacks (iced, Tauri). Also the Slint licence choice. Only lane U1 to U6 waits on G
-(and A0's final toolchain number, and S1's accessibility re-check). Lanes H, M, E, F,
-A, S and U0 do not.
+fallbacks (iced, Tauri). Also the Slint licence choice. Only U1 to U6 waits on G (and
+A0's final toolchain number, and S1's accessibility re-check). Lanes H, M, E, F, A, S
+and U0 do not. Done when: Brian's choice is recorded here and the framework's
+reproducible build passes on all three platforms.
 
 ### Lane U: screens (framework-neutral here; made concrete after G)
 
 Each screen renders lane A's models and holds no rule of its own; a rule found missing
 goes back to lane A or M first.
 - **U1.** Shell: theme tokens (UI §5), navigation (§6), profiles and networks (§4.2),
-  the secret-field widget (capture and accessibility exclusion, spellcheck and IME
-  off), the guard on ordinary fields (refuse and clear 6+ BIP-39 words or `ms1`, clear
-  the clipboard after a paste; M0f), accessibility rules (§5.5, §10.1).
-- **U2.** Dashboard (§7), epoch horizon, D-items, spending wallet send.
+  the secret-field widget (zeroizing buffer from A5, capture and accessibility
+  exclusion with the opt-in, masking, spellcheck and IME off), the guard on ordinary
+  fields (refuse and clear 6+ BIP-39 words or `ms1`, clear the clipboard after a paste;
+  M0f), the BOOTSEL warning (A8), accessibility rules (§5.5, §10.1). Depends: G, A5,
+  A8, M0f.
+- **U2.** Dashboard (§7), epoch horizon, D-items, Receive with hand-out refusals and
+  their ways out, spending wallet send. Depends: G, U1, A2, A4.
 - **U3.** Create wizard steps 1 to 9, rendering A9's gates, verdicts and texts.
-  Depends: A9, A10, A3, H0, M0e (or §9 item 6's fallback).
-- **U4.** Sitting-mode screens (in S1's image).
+  Depends: G, U1, A9, A10, A3b, H0, U0, M0e (or §9 item 6's fallback).
+- **U4.** Sitting-mode screens (in S1's image). Depends: G, U1, S2, S4, S5, S6, U0.
 - **U5.** Recovery manual pages (M0g `manual_commands`), reminders and calendar export
-  (A11), printed pages (A11).
+  (A11), printed pages (A11). Depends: G, U1, A11, M0g, U0.
 - **U6.** Open a setup from its plates (M0g), a new setup from the existing bundle
-  (§12), several setups, the compromise flow (§7; M0g, A2).
+  (§12), several setups, the compromise flow (§7; M0g, A2). Depends: G, U1, A2, A4,
+  M0g, U0.
 Done when, per screen: behaviour tests headless (the framework's testing backend);
 screenshot checks against the mockup tokens; an automated contrast check (text
 4.5:1, controls 3:1); a minimum-target assertion (44 px); a keyboard-only traversal
@@ -585,21 +648,32 @@ control has a name and secret widgets are absent by default.
 
 - **R1. Release builds.** Reproducible builds for Linux (tarball, AppImage, .deb with
   udev rules; D3 per §9 item 11), Windows and macOS, detached signatures, multi-builder
-  SHA256SUMS (RECOMMENDATION.md), the tip anchor refreshed. Depends: U1 to U6, A0, §9
-  item 4. Done when: two builders match on every artifact; signatures verify.
-- **R2. Signet rehearsal (v1.0.0).** Depends: R1, S3, S6, F9, U3 to U6, M0e (or the
-  fallback). A written checklist, split into agent steps (journeys over the app) and
-  Brian's hands-on steps (signers, engraver): Create on `3of5-2heirs` and
-  `owner-heir` with the M15 seeds on Coldcard (Jade only if §9 item 3 allows); every
-  step-7 failure branch provoked once; the image-check failure rows on a Pico 2 or the
-  emulator; Open from plates on a clean computer; a spending-wallet send. SeedHammer
-  per §7's board table, OTP steps under Brian's typed go-ahead. Done when: every
-  checklist row passes, with result codes recorded.
+  SHA256SUMS (RECOMMENDATION.md), the tip anchor refreshed. Depends: U1 to U6, U0, A0,
+  §9 item 4. Done when: two builders match on every artifact; signatures verify; A0's
+  codec and D13 checks and U0's verbatim-string test pass on the release invocation.
+- **R2. Signet rehearsal (v1.0.0).** Depends: R1, S3, S4, S5, S6, F9, E3b, U0, U3 to
+  U6, M0e (or the fallback). A written checklist, split into agent steps (journeys over
+  the app) and Brian's hands-on steps (signers, engraver), each with the M15 seeds on
+  Coldcard (Jade only if §9 item 3 allows):
+  - Create on `3of5-2heirs` and on `owner-heir`, end to end;
+  - every step-7 failure branch provoked once; the image-check failure rows on a Pico
+    Plus 2 or the emulator;
+  - a holder sitting for a sealed heir (`--seat-lines`) and for an open holder (`sc:`);
+  - a second setup from the existing bundle (shared hot child, plate-only load);
+  - the compromise flow (0) to (4), with real sweeps by signers;
+  - an edit after engraving through `plates_to_destroy`, and an Abandon;
+  - a closing sitting resumed across two sessions;
+  - an engraving queue cut into two payloads, with an induced wipe failure;
+  - a Receive past the guard cap, refused, then allowed with consent;
+  - Open from plates on a clean computer; a spending-wallet send.
+  SeedHammer per §7's board table, OTP steps under Brian's typed go-ahead. Done when:
+  every checklist row passes, with result codes recorded.
 - **R3. Mainnet rehearsal.** Brian's typed go-ahead, with seed provenance, the maximum
   amount and the sweep at the end decided by him (§9 item 7); seeds made fresh on his
-  signers for this rehearsal, never the M15 seeds. Done when: the checklist's mainnet
-  rows pass and the funds are swept.
-- **R4. Publish v1.0.1.** Brian's typed go-ahead naming the release. Depends: R3.
+  signers for this rehearsal, never the M15 seeds. Depends: R2. Done when: the
+  checklist's mainnet rows pass and the funds are swept.
+- **R4. Publish v1.0.1.** Brian's typed go-ahead naming the release. Depends: R3. Done
+  when: the published artifacts' hashes equal R1's two-builder hashes.
 
 ## 6. Order and critical path
 
@@ -607,7 +681,8 @@ Edges (A → B means B depends on A), taken from each phase's Depends line:
 
 | Phase | Depends on |
 |---|---|
-| H0 | M-1 |
+| M-1 | — |
+| H0 | M-1, A3a |
 | M0-pre | M-1 |
 | M0a | M0-pre |
 | M0b | M0a, A9a |
@@ -622,40 +697,51 @@ Edges (A → B means B depends on A), taken from each phase's Depends line:
 | E3b | E3a, E4, H0 |
 | E4 | Brian |
 | F1 | E1 |
-| F2, F3, F4 | A7 |
-| F5 | — |
-| F6 | M0g |
-| F7 | — |
+| F2, F3, F4, F6 | A7 |
+| F5, F7 | — |
 | F9 | F1 to F7, E4 |
 | A0 | — |
 | A1 | M0b |
 | A2 | M0b, M0c, M0g, A1 |
-| A3 | M0b, H0 |
+| A3a | A0 |
+| A3b | A3a, M0b, H0 |
 | A4 | M0b, A1 |
-| A5, A7, A8 | A0 |
-| A6 | A0, E1, E2, M0g |
+| A5, A8 | A0 |
+| A6 | A0, E1, E2, M0b |
+| A7 | A0, M-1 |
 | A9a | M-1 |
 | A9 | M0c, M0g, A7, A2 |
-| A10 | A6, A7, M0b |
-| A11 | A2, A7 |
-| S1 | A0 |
-| S2 | S1, A7, A10 |
+| A10 | A6, A7, M0b, M0f |
+| A11 | A2, A7, M0f |
+| S1 | A0, E3a |
+| S2 | S1, A7, A10, H0 |
 | S3 | S1, F9 |
-| S4 | E3a, S3, A7, A9 |
+| S4 | E3a, E3b, S3, A7, A9, H0 |
 | S5 | A6, A10, S4, F1 |
 | S6 | S2, M0d, M0g, F2 to F5, A10 |
 | U0 | H0 |
-| U1, U2, U4, U5, U6 | G, and the lane-A models each renders |
-| U3 | G, A9, A10, A3, H0, M0e or fallback |
-| R1 | U1 to U6, A0 |
-| R2 | R1, S3, S6, F9, U3 to U6, M0e or fallback |
+| G | Brian |
+| U1 | G, A5, A8, M0f |
+| U2 | G, U1, A2, A4 |
+| U3 | G, U1, A9, A10, A3b, H0, U0, M0e or fallback |
+| U4 | G, U1, S2, S4, S5, S6, U0 |
+| U5 | G, U1, A11, M0g, U0 |
+| U6 | G, U1, A2, A4, M0g, U0 |
+| R1 | U1 to U6, U0, A0, §9 item 4 |
+| R2 | R1, S3, S4, S5, S6, F9, E3b, U0, U3 to U6, M0e or fallback |
 | R3 | R2, Brian |
 | R4 | R3, Brian |
 
-Long poles: (1) M-1 → E2/E1 → F1 → F9 (also behind E4, F2 to F7) → S3 → S4 → S5; (2)
-M-1 → M0-pre → M0a → M0b → M0c → M0g → A9 → U3; (3) the mr1 spec change behind M0e.
-Start at once and in parallel: M-1, E2, E3a, A0, A7, F5, F7; E4 and the §9 items go to
-Brian now.
+Every phase is upstream of R4 except F8 (after v1). No cycle: E3a owns the picotool
+pin that S1 consumes, and A3a's recorder is what H0 uses, so neither pair waits on the
+other.
+
+Long poles to R2: (1) the fork: M-1 → E2/E1 → F1 → F9 (also behind E4 and F2 to F7) →
+S3 → S4 → S5 → U4 → R1 → R2; (2) the library: M-1 → M0-pre → M0a → M0b → M0c → M0g →
+A2 → A9 → S4 and U3; (3) the mr1 spec change behind M0e; (4) Brian's bench time (H0,
+E3b, S4's real board, R2), which gates (1) and (2) through H0 and E3b. Start at once and
+in parallel: M-1, E2, E3a, A0, then A3a, A7 and F5, F7; E4 and the §9 items go to Brian
+now.
 
 ## 7. Testing
 
@@ -666,27 +752,33 @@ Brian now.
 - **Regtest** (Core 31.1 and 26.0 on the self-hosted runner) for the node, watch
   wallet, PSBTs and the dashboard model.
 - **Emulator** (`cmd/emu`) for every fork flow before hardware.
-- **Signers**: recorded transcripts replayed against the `HWI` trait; hardware in H0
-  and R2.
+- **Signers**: transcripts recorded in H0 replayed through A3a's mock; Jade's QEMU
+  emulator; hardware in H0 and R2.
 - **Signet rehearsal** (R2) with the public M15 seeds; never real seeds in tests.
 - `cargo nextest run --locked`; `[profile.test] opt-level = 2` keeps debug assertions.
 
-**Board table.** Pico 2 boards: OTP rehearsals (E3a, S4), consumables. SeedHammer #1
-to #3 already trust `846aa289…` in slot 1. No real-board OTP write happens before E4 is
+**Board table.** Rehearsal consumables: 4 MB Pico 2 boards for OTP-only rehearsals
+(E3a); 16 MB RP2350B (Pico Plus 2) boards for S4's flash-map rehearsal, since
+`0x10E00000` aliases on a 4 MB part. SeedHammer #1 to #3 already trust `846aa289…` in
+slot 1, so their key burn is done; what remains per board is `DISABLE_OTP_BOOT` and,
+if §9 item 14 allows, `KEY_INVALID`. No real-board OTP write happens before E4 is
 decided. Then, if E4 keeps `846aa289…`: #1 for H0 (no OTP write) and E3b; #2 for S4's
-real-board run and R2; #3 stays with no further OTP write as the reserve, used for R3
-only on Brian's go-ahead. If E4 picks a new key, boards #1 to #3 cannot take it (slot
-1 is taken), and §9 item 10 asks Brian whether to buy new boards.
+real-board run and R2; #3 stays untouched as the reserve, and if R3 needs it, S4 runs
+on it first under Brian's go-ahead. If E4 picks a new key, boards #1 to #3 could take it
+only in slot 2, which the spec's expected OTP state does not allow, so §9 item 10 asks
+Brian whether to buy new boards or change that state.
 
 ## 8. Risks
 
 1. **The fork lane is the long pole**: nine features, Rust-first, two languages, then
-   a release. Mitigation: A7 early, F5 and F7 at once, and the release decision (E4)
-   asked now.
+   a release. Mitigation: A7 early (it now owns the printed grouping, so F6 no longer
+   waits on M0g), F5 and F7 at once, and the release decision (E4) asked now.
 2. **Fork release model undecided** (E4) blocks F9, S3, S4, E3b and the boards.
-3. **Codec copies**: two md-codec (mr 0.48.4, me 0.47), and possibly two mr-codec or
-   ms-codec (0.9 against git 0.10) revs in one binary. E2 aligns md-codec; A0's CI
-   check refuses more than one copy of each.
+3. **Codec copies**: md-codec (mr 0.48.4, me 0.47) aligned by E2; mr-codec and
+   mk-codec held to one copy by A0's check; ms-codec stays at two copies (0.9 and git
+   0.10) with no type crossing, which A0's check documents. If a later change makes an
+   ms-codec type cross, aligning mr-codec on ms-codec 0.10 is a normative change with
+   re-minted vectors and needs its own FOLLOWUPS pair.
 4. **OTP steps are irreversible and untested on SeedHammer** (E3b, S4); only three
    boards, all keyed to `846aa289…`.
 5. **M0 size**: a large move; the golden corpus (M0-pre) is the net, phases are small,
@@ -698,12 +790,15 @@ only on Brian's go-ahead. If E4 picks a new key, boards #1 to #3 cannot take it 
    spending wallet. §9 item 6 sets the fallback.
 9. **Hardware unknowns** (H0): a negative answer forces spec changes; H0 runs early so
    they land before U3.
-10. **async-hwi is pre-1.0** and Coldcard Edge firmware drifts: pin versions; A3's
-    transcripts are re-recorded at each firmware bump.
+10. **async-hwi is pre-1.0** and Coldcard Edge firmware drifts: pin versions; H0's
+    transcripts are re-recorded and U0's fact check re-run at each firmware bump.
 11. **Fork upstream drift**: the fork rebases on upstream SeedHammer; each rebase
     re-runs the emulator vectors and F7's build test.
-12. **Spec churn**: draft 18 is not yet fold-checked; the plan re-bases on it.
+12. **Spec churn**: the UI spec is at draft 19; its Minors go to a separate thread.
 13. **No effort estimate**: the cut line (§1) decides what waits.
+14. **Brian's bench time** is on the critical path (H0, E3b, S4's real board, R2, R3):
+    each bench session is planned in advance with its checklist, so one visit covers
+    every row it can.
 
 ## 9. Decisions for Brian
 
@@ -714,22 +809,29 @@ Asked now (each blocks something):
 3. Jade's PIN server (UI §14 item 3), and whether H0 may use it on a test device.
 4. Signing identities for releases (Apple Developer ID, Windows certificate), and the
    Sitting release's minisign key holder.
-5. Pico 2 boards as consumables: their OTP burns need no per-board go-ahead (*default*).
+5. Pico 2 and Pico Plus 2 boards as consumables: their OTP burns need no per-board
+   go-ahead (*default*).
 6. If the mr1 hot-child spec change slips: v1 ships with the hot child minted in a
    sitting from the parent seed (as mr does today), or v1 waits (*default*: wait).
 7. Mainnet rehearsal (R3): seed provenance, maximum amount, sweep; publishing v1.0.1
    (R4).
-8. Erratum 10: T2 Macs not supported as the offline computer (*default*).
-9. Erratum 11: the network refusal rule.
-10. If E4 picks a new fork key: buy new SeedHammers for testing, since #1 to #3 cannot
-    take it.
+8. (settled 01:55) T2 Macs not supported.
+9. (settled 01:55) Driverless network hardware counts as off.
+10. If E4 picks a new fork key: buy new SeedHammers for testing, or allow slot 2 in the
+    expected OTP state.
 11. D3 Linux packaging, still *pending* in the spec (default: the recommendation).
 12. The security contact named in release notes (UI §4.4), and any override flag the
     A9a table marks for a ruling.
-13. Typed go-aheads for each irreversible step (E3b, S4, R2, R3, R4), board by board
-    and step by step.
+13. Typed go-aheads for each irreversible step: OTP writes (E3b, S4, R2, R3), signing
+    under the fork key (F9), signing and publishing a Sitting release (S3), mainnet
+    funds (R3), publishing v1.0.1 (R4); board by board and step by step.
+14. Whether `KEY_INVALID` (the Advanced hardening, which rules out any later key in
+    slots 2 and 3) may be burned on test boards #1 and #2 (*default*: not on #1 to #3).
 
-## 10. Fold table (R0)
+## 10. Fold tables
+
+### R0
+
 
 | Finding | Fold |
 |---|---|
@@ -782,3 +884,19 @@ Asked now (each blocks something):
 | B-N2 v1.0.0 | §1 versions |
 | B-N3 graph | Edge table |
 | B-N4 "see F7" | Erratum 7 decided |
+
+### R1 (Important findings; Minors and Nits go to a separate thread)
+
+| Finding | Fold |
+|---|---|
+| A-I1 heuristic erase | §3a explicit range; S4 tests an 8 MiB boot-page copy |
+| A-I2 4 MB rehearsal board | Pico Plus 2 for S4; planted-payload test; §7 board table |
+| A-I3 / B-I3 D13 feature and test | M0d `sitting` feature in mr-codec; E1 `default-features = false`; A0 feature-graph check with positive control; R1 re-runs it |
+| A-I4 ms-codec copies | A0 codec check names the exception with its reason; risk 3 |
+| A-I5 / B-I1 / B-I6 graph dead ends | §6 table rewritten; S4→S5→U4→R1→R2, U0→U3 to U6, R1, R2; H0→S2, S4; E3a owns the picotool pin |
+| A-I6 shim route | Not in v1 (erratum 9, UI draft 19) |
+| B-I2 signing and publication | Notation; F9 and S3 gated; §9 item 13 |
+| B-I4 hand-out | M0c `hand_out`; A2 consents; UI draft 19 §7 Receive and step 4 |
+| B-I5 printed grouping | A7 owns it (over `chunked`); F6 and A9 consume; critical path restated |
+| B-I7 transcripts | A3a recorder and mock; H0 records; A3b replays |
+| UI-R17 I1 to I4 | UI draft 19: Receive consents and ways out; `--check-all-epochs` at step 4; white-label values recorded per board revision by H0; modem drivers left out and counted |
