@@ -14,7 +14,7 @@ line reads "pending" until the owning thread files the primary entry.
   `NetworkNotGiven`). Re-mint the vectors, and update toolkit manual chapter `45-mr.md`
   in the same PR.
 - Done when: the plan's M-1 Done-when holds.
-- Companion: pending
+- Companion: mnemonic-refugium `design/FOLLOWUPS.md` entry `mr-gui-m1-catchup` (branch `claude/project-thread-o0042a`, 6e2556881; reaches master when PR 3 merges)
 - Status: open
 
 ## mr-gui-m0-library-api
@@ -26,7 +26,7 @@ line reads "pending" until the owning thread files the primary entry.
   sitting calls behind a `sitting` feature with `hot_public_record` as the one online
   seed call, shared texts, remaining surface including the kit-note consent-line parser).
 - Done when: each phase's Done-when holds.
-- Companion: pending
+- Companion: mnemonic-refugium `design/FOLLOWUPS.md` entry `mr-gui-m0-library-api` (branch `claude/project-thread-o0042a`, 6e2556881; reaches master when PR 3 merges)
 - Status: open
 
 ## mr-gui-m0e-hot-child-public-record
@@ -37,7 +37,7 @@ line reads "pending" until the owning thread files the primary entry.
   child's public record without the parent seed, with the closing sitting confirming
   parentage (UI spec §14 item 7). Plan phase M0e builds it. If it slips, plan §9 item 6
   applies.
-- Companion: pending
+- Companion: mnemonic-refugium `design/SPEC_refugium_mr1.md` §9 Q43 (branch `claude/project-thread-4lxmv5`; reaches master with the next spec PR)
 - Status: open
 
 ## mr-gui-verify-passphrase-ruling
@@ -46,8 +46,8 @@ line reads "pending" until the owning thread files the primary entry.
 - Owner: thread "Reusing seeds across key slots"
 - Ask: say whether `verify` with passphrases (UI §14 item 11; build FOLLOWUP
   `mr-m11-passphrase-prompt`) needs a spec ruling before M0d builds it.
-- Companion: pending
-- Status: open
+- Companion: mnemonic-refugium `design/SPEC_refugium_mr1.md` §9 Q44 (branch `claude/project-thread-4lxmv5`; reaches master with the next spec PR)
+- Status: closed, no ruling needed (Q44): mr1 §5c already gives `verify` `--passphrase <n>=…` and the prompt. M0d builds the library's verify the same way; build FOLLOWUP `mr-m11-passphrase-prompt` covers the read-verb prompt.
 
 ## mr-gui-kit-note-codex32
 
@@ -55,7 +55,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Owner: thread "Reusing seeds across key slots"
 - Ask: the kit-note wording "never use Coldcard's Import Codex32 on an ms1 plate" (UI
   §14 item 13).
-- Companion: pending
+- Companion: mnemonic-refugium `design/SPEC_refugium_mr1.md` §9 Q45 (branch `claude/project-thread-4lxmv5`; reaches master with the next spec PR)
 - Status: open
 
 ## mr-gui-e1-mr1-class
