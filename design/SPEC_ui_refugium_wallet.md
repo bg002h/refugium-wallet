@@ -1693,7 +1693,7 @@ display and an NFC reader [A5-I1].
     plan id, the run's name, the card digest and "pass". A wrong code is refused with
     "type the code your sitting showed for <run>". Only pass codes open gates. A failed
     run's detail is entered by picking from the plan's own seats and plates and the
-    parentage outcomes wizard step 7 lists (plan A7's ids PA1 to PA13; a fixed menu the online app builds), never free text, which could carry data out; a pick
+    parentage outcomes wizard step 7 lists (plan A7's ids PA1 to PA14; a fixed menu the online app builds), never free text, which could carry data out; a pick
     still carries a few bits per failed run, which is accepted; unknown detail maps to
     "run the sitting again" [B7-M6, B9-I2, A9-I1, A10-M9].
   - **A holder's run** uses the kit-sheet digest and the seat number in place of the
@@ -3924,3 +3924,12 @@ Report: `/mnt/project-files/ui-brainstorm/reviews/UI-Q43-fold-review-r12.md` (Mi
 |---|---|
 | P3-1 | §4.6.2: the parentage menu is plan A7's PA1 to PA13 |
 | P3-2 | §4.6.1: "the earlier export was wrong" replaces the child's parent export with this setup's step-3 export and lists the minting setup for a re-mint |
+
+### Review UI-Q43-fold-review-r13 (0 C / 0 I / 1 M / 1 N)
+
+Report: `/mnt/project-files/ui-brainstorm/reviews/UI-Q43-fold-review-r13.md` (Minor re-check).
+
+| Finding | Fold |
+|---|---|
+| M-1 | §4.6.2: plan A7's PA1 to PA14 ("type the hot child again" is PA14) |
+| N-1 | Line wrapping left as is |

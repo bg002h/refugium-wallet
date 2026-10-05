@@ -1611,14 +1611,17 @@ characters (computed over the CHIPID and the revision id together, UI brainstorm
 2026-10-05 03:55Z and 04:40Z), the image-check failure rows as a fixed menu with shared
 row ids (S4 shows the id, A9 maps the pick the user types back to exposure): exactly the
 A7 id column of S4's outcome table, where "—" is no pick (R22-M5). The closing
-sitting's parentage outcomes are a second fixed menu with their own ids, PA1 to PA13,
-one per outcome UI wizard step 7 maps a parentage failure to, in its order: PA1 type
+sitting's parentage outcomes are a second fixed menu with their own ids, PA1 to PA14,
+one per outcome UI wizard step 7 maps a parentage failure to (its entries after the
+first two; "re-engrave plate X" is a pick from the plan's plates, and "type the hot
+child again", step (2)'s no-pass verdict, is PA14): PA1 type
 seed P again (after a pass), PA2 run the minting setup's check, PA3 re-check the hot
 seat's mk1 plate, PA4 mint again with the inputs mr names, PA5 type seed P again until
 it shows <fp>, PA6 export seed P again (after two confirmed retypes), PA7 write the
 plan stick again, PA8 mint again without the sharing form, PA9 pick another parent
 (first setup), PA10 mint and engrave again every setup naming the spending wallet,
-PA11 wipe the hot seed, PA12 rebuild the hot child's record, PA13 the card is wrong;
+PA11 wipe the hot seed, PA12 rebuild the hot child's record, PA13 the card is wrong,
+PA14 type the hot child again;
 S6 shows the id, A9 maps it back to UI §4.6.4's text. The OTP-mismatch row
 has three sub-ids, each with its own id (UI brainstorm ruling 2026-10-05 04:15Z): (i) a
 key fault, the rehearsal key on an unlisted CHIPID (S4 rows P4 and C5), an OTP state
@@ -1694,7 +1697,8 @@ brainstorm rulings 2026-10-05 04:55Z and 06:30Z; R16-I1, M2, M3), a test that th
 CHIPID-only form's check characters cover the CHIPID alone and carry the "no revision
 id" mark, with the sub-id for each condemned no-id case and no sub-id for P7's refusal
 (R30-M2, R18-M2, R33-M2), a test that the menu ids equal the A7 id column of S4's table, a test that
-the parentage menu's PA ids cover exactly UI wizard step 7's parentage outcomes,
+the parentage menu's PA1 to PA14 cover exactly UI wizard step 7's parentage
+outcomes,
 a test that "not sure" maps to sub-id (i), a test that P7's cause field gives each
 cause's guide text (the `ROLLBACK_REQUIRED` cause's included), a test that sub-id (i)'s
 reason carries 08:05Z item 5's clause, provisioning-number and closing-code vectors (a changed provisioning number or CHIPID
@@ -4447,3 +4451,10 @@ Report: `/mnt/project-files/ui-brainstorm/reviews/UI-Q43-fold-review-r1.md`.
 |---|---|
 | P3-1 | A7: the parentage outcomes are their own menu, PA1 to PA13, with a coverage test |
 | P3-2 | Spec-side |
+
+### Review UI-Q43-fold-review-r13 (0 C / 0 I / 1 M / 1 N)
+
+| Finding | Fold |
+|---|---|
+| M-1 | A7: PA14 "type the hot child again"; "re-engrave plate X" stays a plate pick |
+| N-1 | Line wrapping left as is |
