@@ -1,6 +1,6 @@
 # SPEC — Refugium Wallet desktop UI (`mr-gui`)
 
-> **Status: DRAFT 13 (2026-10-05).** Draft 1 (9fafadd) came from the UI brainstorm
+> **Status: DRAFT 14 (2026-10-05).** Draft 1 (9fafadd) came from the UI brainstorm
 > with Brian. Draft 2 (2cb9d22) folded review round R1 (`design/agent-reports/UI-R1-*`).
 > Draft 3 (921d353) folded round R2 (`UI-R2-A-facts.md`: 0 C / 3 I;
 > `UI-R2-B-ux-safety.md`: 1 C / 12 I) and Brian's epoch-numeral ruling. Draft 4 folds
@@ -39,7 +39,10 @@
 > **Draft 13** folds round R11 (`UI-R11-A-facts.md`: 0 C / 0 I; `UI-R11-B-ux-safety.md`:
 > 0 C / 1 I), cited as [A11-M1], [B11-I1] and so on, and Brian's rulings of 00:38
 > (encourage making seeds on hardware wallets) and 00:39 (a separate offline computer,
-> D17). Not yet re-reviewed.
+> D17). Draft 13 is 22ee0cd.
+> **Draft 14** folds round R12 (`UI-R12-A-facts.md`: 0 C / 0 I; `UI-R12-B-ux-safety.md`:
+> 0 C / 2 I), cited as [A12-M1], [B12-I1] and so on: a plate spot-check outside the
+> Sitting image, and a rogue key that settles exposure by itself. Not yet re-reviewed.
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
 > The format spec is `bg002h/mnemonic-refugium` `design/SPEC_refugium_mr1.md`
@@ -252,7 +255,7 @@ dice, as in mr1 [A3-I6].
     BOOTSEL by itself) [A9-M4, B9-M1];
   - the online app watches for a USB device in BOOTSEL (the RP2350 boot ROM's USB id
     `2e8a:000f`, per mnemonic-engrave's runbook) and, if one appears, says: "Unplug the
-    SeedHammer, or any other board in BOOTSEL, now. A SeedHammer must never be
+    SeedHammer, or any other RP2350 board in BOOTSEL, now. A SeedHammer must never be
     connected to this computer; run an image check before it next takes a seed." This
     guards against mistakes, not attackers [B10-I2, A11-N1, B11-N3];
   - a holder who engraves on their own SeedHammer runs the same provisioning and image
@@ -261,13 +264,19 @@ dice, as in mr1 [A3-I6].
     engraver's CHIPID with its check characters (public), which the app verifies. The
     holder's plan is a printed page (public), listing what the holder types on their
     fork at plan entry: the holder id, their seat number (the lowest, when one seed
-    fills several seats) and their image check's code. Guided defaults holders to
-    "engrave at the creator's sitting" (§4.6.3 item 2) and shows the cost of the
-    alternative [B8-M8, B9-M9, B10-M5, A11-M6, B11-M5];
-  - **an engraver that has taken seeds is kept like an ms1 plate** [B11-I1]: a bad
-    Sitting image could have re-keyed it so that it kept them (below). It is never
-    given away, sold or lent until an image check from a later, independently obtained
-    Sitting release passes on it, or that release has erased its flash. One that ever
+    fills several seats) and the code their own image check shows (never printed). The
+    holder's guide gives the order: provision, report the CHIPID, receive the printed
+    plan, run the image check, then the seed session [B12-M4]. Guided defaults holders to
+    "engrave at the creator's sitting" (§4.6.3 item 2) and shows the cost of each:
+    their own engraver and offline computer, or their presence at the creator's step 3
+    (words and export) and step 7 [B8-M8, B9-M9, B10-M5, A11-M6, B11-M5, B12-M5];
+  - **an engraver that has taken seeds is kept at least as carefully as an ms1 plate,
+    and never where one of the set's ms1 plates is kept** [B11-I1, B12-N6]: a bad
+    Sitting image could have re-keyed it so that it kept every seed (below). It is
+    never given away, sold or lent until an image check from a later, independently
+    obtained Sitting release passes on it, or that release has erased its flash.
+    "Independently obtained" means obtained and checked as the first stick was
+    (§4.6.2), never only by the installed image's own check [B12-M3]. One that ever
     failed an OTP check is destroyed (its flash chip) when disposed of. The kit notes
     and the "Retired" text say so. This adds no step to Create.
 - **What the checks below can and cannot catch** [B11-I1]. Each engraver check is made
@@ -277,9 +286,13 @@ dice, as in mr1 [A3-I6].
   key into a free slot, install its own firmware and report the expected state. That
   firmware then shows whatever digest the check sheet carries while it engraves a
   swapped string, and can keep every seed typed into it in its flash. `KEY_INVALID`
-  does not stop this, since the image does the provisioning. Against a bad image the
-  defences are how the image is obtained (§4.6.2), the closing sitting's typed checks
-  of every plate, and the custody rule above; §10.1 states the residual.
+  does not stop a bad image that does the provisioning itself; after an honest
+  provisioning with it set, a bad image that comes later finds no free slot to burn
+  into [A12-M1]. The closing sitting runs in the same image, so it does not catch a
+  bad one. Against a bad image the defences are how the image is obtained (§4.6.2),
+  the custody rule above, and the checks made outside the image in step 7: the plate
+  spot-check typed into the online app and, in Advanced, an ms1 plate's fingerprint
+  read on a signer (§8, step 7) [B12-I1]; §10.1 states the residual.
 - **The CHIPID names an engraver** [B10-M1, A10-M5, B10-M6, B11-M1, A11-M5]. The offline
   computer reads it in BOOTSEL and shows it in picotool's spelling: 16 hex characters,
   uppercase, without `0x` (the form `--ser` takes; the word-reversed OTP-row form is
@@ -287,9 +300,12 @@ dice, as in mr1 [A3-I6].
   CHIPID on the check sheet at provisioning and types it, with the check characters,
   into the online app, which verifies them; the check sheet is then compared with the
   online app's copy. Every OTP write is bound to it, and every code below hashes all 16
-  characters in that spelling; the fork, which reads its CHIPID from OTP rows, converts
-  it to the same spelling, with a shared test vector. The fork shows its own CHIPID at
-  plan entry, for the user to compare with the check sheet. The CHIPID lives in the
+  characters in that spelling; the fork, which will read its CHIPID from OTP rows
+  (*inferred*: the fork carries no board-unique field today), converts it to the same
+  spelling, with a shared test vector [A12-N1]. The fork shows its own CHIPID at plan
+  entry; if it differs from the check sheet, the user stops and types no seed: the
+  Sitting image may be bad, so it is obtained again by another route (§4.6.2)
+  [B12-M1]. The CHIPID lives in the
   online app and on the check sheet; a lost sitting drive costs only its resume strings
   and payload files [A11-N3, B11-N1, B11-N2].
 - **Expected OTP state**, fixed so that any sitting can check it and no record needs
@@ -314,8 +330,9 @@ dice, as in mr1 [A3-I6].
   BOOTSEL by its button (below), in this order:
   1. **Precheck, before any write.** Slot 0 holds SeedHammer's hash, slot 1 is empty or
      holds the fork's, slots 2 and 3 are empty and not valid, `KEY_INVALID` is clear
-     for slots 0 and 1, `ENABLE_OTP_BOOT` is clear, the page locks hold their retail
-     values, and secure boot is on. Any other state is refused before anything is
+     for slots 0 and 1, `ENABLE_OTP_BOOT` is clear, no page lock bars the bootloader or
+     secure access (`LOCK_S`, `LOCK_BL` zero; `KEY_R` and `KEY_W` clear in `LOCK0`, as
+     the runbook disqualifies), and secure boot is on [A12-N3]. Any other state is refused before anything is
      burned: "Someone has changed this SeedHammer. Never type a seed into it." (It may
      still engrave public plates, which the closing sitting checks.)
   2. Erase all of flash (the plan confirms the tool support, and whether the top sector
@@ -323,6 +340,8 @@ dice, as in mr1 [A3-I6].
   3. Re-read the CHIPID and the OTP state, refusing any change since the precheck. If
      slot 1 is empty: write the fork key's hash rows, read back all 16 rows, and only
      then set slot 1's `KEY_VALID` bit and read back the three `BOOT_FLAGS1` copies.
+     If slot 1 holds the fork's key with its valid bit clear (an interrupted earlier
+     run): read back the rows, then set the bit [A12-M2].
      (Already done on three SeedHammer boards per mnemonic-engrave's hardware
      inventory.)
   4. Install the fork's signed image, carried by the Sitting image, and confirm it
@@ -330,9 +349,11 @@ dice, as in mr1 [A3-I6].
   5. Re-read the CHIPID and the OTP state again, refusing any change. Only then set
      `DISABLE_OTP_BOOT`, writing and reading back all three copies, and, with the
      Advanced hardening, `KEY_INVALID` on slots 2 and 3 [A10-M2, A11-M1].
-  6. Run the image check below; its pass ends provisioning. When step 3 of Create is
-     already open, it takes that session's number and its code serves the seed
-     session too, so one button entry does both [B11-N8]. There is no provisioning
+  6. Run the image check below; its pass ends provisioning. Without a plan id it shows
+     no code. If the user types the CHIPID into Refugium when the precheck shows it and
+     opens step 3 before this check, the check takes that session's plan id and number
+     and its code serves the seed session too, so one button entry does both [B11-N8,
+     B12-N1]. There is no provisioning
      code or gate: the image check that opens each seed session reads the same OTP
      state [B10-I4, B10-N2].
 
@@ -406,12 +427,13 @@ dice, as in mr1 [A3-I6].
     that session's code" (no seed is involved). Refused twice, it adds: "Compare the
     CHIPID in Refugium with the one the SeedHammer shows at plan entry; if they differ
     and the check sheet agrees with the SeedHammer, correct it in Refugium; if the
-    check sheet agrees with Refugium, the Sitting image may be bad (§4.6.2)" [B11-M1,
-    B11-M2].
+    check sheet agrees with Refugium, the Sitting image may be bad: do not mint; get the
+    Sitting image again by another route (§4.6.2) and remake this session's seeds. The
+    set is not yet funded" [B11-M1, B11-M2, B12-M1].
   - **Failures.**
-    - A CHIPID other than the one the online app holds: "Connect the provisioned
-      engraver, or provision this one as a new engraver", which adds its CHIPID in the
-      online app [B11-M1].
+    - The CHIPID shown differs from the check sheet: "If this is another engraver,
+      connect the provisioned one, or provision this one, which adds its CHIPID in
+      Refugium" [B11-M1, B12-M1].
     - A payload still loaded (a `MNEMSYSW` container in the region before a secret
       session): "Write the wipe payload (§4.4), then check again" [B11-M3].
     - A flash mismatch outside the payload region means some host had the unit in
@@ -419,13 +441,21 @@ dice, as in mr1 [A3-I6].
       official SeedHammer release, recognised by its signature, is benign). It asks:
       "During any session since the last passing check, did the SeedHammer leave your
       sight, or was it connected to anything but its own supply and this computer?"
-      "Yes" or "I don't know" treats that session's seeds as exposed, as below; "No"
-      treats them as safe. Then the user installs the pinned image from the offline
-      computer and checks again [B10-M11, B10-N3, B11-M4].
+      "Yes" or "I don't know" treats those sessions' seeds as exposed, as below; "No"
+      treats them as safe, unless the image found is unknown (neither the pinned fork
+      image nor an official release), which is treated as a rogue key below. Then the
+      user installs the pinned image from the offline computer and checks again
+      [B10-M11, B10-N3, B11-M4, B12-N7].
     - An OTP mismatch or an unreadable OTP row: retire the engraver and never type a
-      seed into it again. The same question decides exposure: "Yes" or "I don't know"
-      treats every seed typed in any session from the last passing check on as exposed
-      (remake them if the set is unfunded; move if funded) [B11-M4].
+      seed into it again. **A key hash in slot 2 or 3, or any valid bit outside the
+      expected state, decides by itself** [B12-I2]: a BOOTSEL host burned a key. If the
+      user answers "Yes" or "I don't know", every seed typed in any session from the
+      last passing check on is exposed. If "No", the Sitting image that last checked
+      this SeedHammer is suspect: "Treat every seed typed since its provisioning as
+      exposed (remake if unfunded; move if funded). Get the Sitting image again by
+      another route (§4.6.2) and report the release." Other OTP differences keep the
+      question: "Yes" or "I don't know" treats every seed from the last passing check
+      on as exposed [B11-M4].
 - **USB channel** (Brian, 2026-10-04 23:21). The card and the mk1 strings reach the
   SeedHammer II over USB in mnemonic-engrave's record format, **packed and written by
   the offline Sitting computer** [B7-C1]: the online app puts them on the plan stick
@@ -617,8 +647,11 @@ display and an NFC reader [A5-I1].
     goes back into the online computer. **Later releases** (fork updates, fixes, an
     heir's recovery decades on) are checked on the offline computer itself: the
     installed Sitting image verifies the new release's signature against the release
-    key it pins, and the hash of the new stick's first N bytes, before the new stick
-    boots. So a later stick may be written on any computer [B11-M8]. The signing key's fingerprint and the release
+    key it pins, and the hash of the new stick's first N bytes, mounting the new stick
+    read-only, before it boots. So a later stick may be written on any computer. This
+    guards against a corrupted download only, since a bad installed image would pass
+    anything; a release used for the custody rule (§4.4), or after any mismatch, is
+    obtained and checked as the first stick was [B11-M8, B12-M3]. The signing key's fingerprint and the release
     hash are shown on step 1's card and confirmed on a second device (a phone, or a
     previous verified release's printed Recovery manual) [B9-N2].
   - **The kit notes name the image's hash and where a copy of the image is kept**, so
@@ -772,11 +805,11 @@ display and an NFC reader [A5-I1].
   menus (a few bits per failed run). Three typed returns are not recomputed on entry,
   so they remain a channel that §10.1 names: a holder's key record from a sitting
   (§12), which can carry about 256 bits; a passphrase seed's plate code; and the
-  engraver's CHIPID, whose check characters come from the same image and which only
-  the image-check code verifies, at mint [B11-M1]. Where the seed is on a signer, the
-  online app binds the key record by exporting the same path from that signer over
-  USB and comparing; a record typed from a sitting alone stays the channel §10.1 names
-  [B11-M6]. The plan carries a random plan id and the draft revision; the
+  engraver's CHIPID, whose check characters come from the same image, checked at plan
+  entry against the SeedHammer's own display and at mint by the image-check code
+  [B11-M1, B12-M1]. Where the holder's signer is at hand, step 3 exports from it over
+  USB and no key record is needed; a record typed from a sitting stays the channel
+  §10.1 names [B11-M6, B12-N7]. The plan carries a random plan id and the draft revision; the
   online app refuses results for another plan. The plan also carries the engraver's
   CHIPID, the payload manifest (§4.4) and the seats' device records from the step-3
   exports, which the closing runs need [A6-M16]; no plan stick crosses before step 3
@@ -788,7 +821,8 @@ display and an NFC reader [A5-I1].
 #### 4.6.3 Seed sitting (wizard step 3) [D14]
 
 Brian's flow (2026-10-04 22:52): Refugium says how many seeds the set needs; the creator
-makes them on a Coldcard, a Jade or with dice; the SeedHammer checks the set before it
+makes them on a hardware wallet (dice entered on a Coldcard as the alternative); the
+SeedHammer checks the set before it
 engraves anything. The online app never receives a word, but the online computer is the
 machine D13 distrusts, so **no seed's words are shown near it**: each seed has a words
 phase and an export phase [B6-I1].
@@ -1270,11 +1304,11 @@ library (§4.1); the UI never composes them.
 |---|---|---|
 | 1 | Setup | Profile network (§4.2). A preset (`owner-heir`, `2of3-heir`, `3of5-2heirs`, each `wsh` by default or `-tr` in Advanced with "Jade cannot sign tap leaves") or Manual. Every preset's heir deadline is `after(1,260,000)` at Origin, moving by Δ (default 65,536 blocks, its duration worded by the library) each epoch [A4-N2]; `3of5-2heirs` adds heir 1's `older(65535)` (the library's duration after each deposit), and shows mr's alternative (a to-deadline row) worded by the library [B2-C1]. The slot table: Guided uses `none`; Advanced offers `classic` (with `--reorder-slot` where mr requires it) or edited rows. mr's preset privacy note. No plate count yet. |
 | 2 | People and roles | One participant per row: role (creator, co-signer, heir, or helper shown as "Executor"), which seeds their kit holds, a name kept only in the encrypted file. **Seats pick seeds**: each seat names its seed, and one seed may fill several seats, with mr's same-seed guardrail (§4.6.3 item 3). Per seed: made **by the creator** (step 3) or **by its holder** (their own device and their own sitting; they need an engraver, or engrave at the creator's sitting) [B4-M6]. Letters are not chosen here: they come from the seeds (§4.6.3); holders' letters are entered first (§4.6.3 item 2), and the step shows "letters free: N of 16" with the expected remakes. The hot child's parent among the creator's own seeds (§4.6.4). The load schedule (§4.6.3 item 6): how many devices, which seeds stay on which signer, which are made one at a time as a Coldcard temporary seed or on a spare device, and the plate-only rule (with fewer devices than the creator's signing seeds but at least a quorum, the extra signing seeds become plate-only, loaded from their plate to sign; with fewer than a quorum, counting the creator's devices and the devices holders declare, Create refuses and says whose are missing) [B4-I6, B5-I5, B6-M14]. Each heir's card mode (mr1 §5c *Heir card modes*, §9). The spending wallet is a toggle, not a seat: the shared hot child (§4.6.1). A hot seat in the template only in Advanced or Manual, only where the hot-seat test passes and the child can be shared (§4.6.1), and only after the confirmation "This seat's seed lives in Refugium on this online computer. Whoever steals it can spend these coins by this path from <date>". The sibling question: list every other mr1 or md1 card on these paths, or attest there are none. A conservative round pre-check runs here (a letter-and-path match on a known card counts as a collision and bumps the round; an md1 sibling needs its keys); the mint's own sibling check must still pass, and a refusal there sends a signing seat back to a USB export and a seed on no signer back to a sitting [A4-M2]. |
-| 3 | Seeds and keys | The seed sitting (§4.6.3), opened once holders' letters and the engraver's CHIPID are in; the SeedHammer takes no seed until the session's image check has passed and its code is typed on it (§4.4): per seed, a words phase with this computer closed or its camera covered (make the seed, type it into the SeedHammer, check its letter) and then an export phase (keys over USB for every seat the seed fills, its letter typed here); then, as one last words phase, the set is engraved and each ms1 plate is typed back on the SeedHammer, which is then powered off, and the user types the session's image-check code and each plate's result code here. Coldcard firmware is read before any seed is made. The hot seed goes into the hot-seed field at the index it names (§4.6.4). Failure table for the export, each row with the device's or library's text and a next action [B2-I5]: device not found; locked; Coldcard not on EDGE; Coldcard below the entropy floor; Coldcard not in Testnet Mode (Testnet4 on signet or testnet, Regtest on regtest); Jade unlocked by QR or unable to reach its PIN server; two seats return the same key. For a seed held by its holder: the holder brings the device, or the app imports the holder's key record; the holder's own sitting confirms it (§4.6.5). |
+| 3 | Seeds and keys | The seed sitting (§4.6.3), opened once holders' letters and the engraver's CHIPID are in; the SeedHammer takes no seed until the session's image check has passed and its code is typed on it (§4.4): per seed, a words phase with this computer closed or its camera covered (make the seed, type it into the SeedHammer, check its letter) and then an export phase (keys over USB for every seat the seed fills, its letter typed here); then, as one last words phase, the set is engraved and each ms1 plate is typed back on the SeedHammer, which is then powered off, and the user types the session's image-check code and each plate's result code here. Coldcard firmware is read before any seed is made. The hot seed goes into the hot-seed field at the index it names (§4.6.4). Failure table for the export, each row with the device's or library's text and a next action [B2-I5]: device not found; locked; Coldcard not on EDGE; Coldcard below the entropy floor; Coldcard not in Testnet Mode (Testnet4 on signet or testnet, Regtest on regtest); Jade unlocked by QR or unable to reach its PIN server; two seats return the same key. For a seed held by its holder: the holder brings the device, or the app imports the holder's key record; the holder's own sitting confirms it (§4.6.5). A holder's seed engraved at the creator's sitting counts as creator-made: its export here with the holder present, and its closing run in step 7 [B12-M5]. |
 | 4 | Check and mint | Read the tip from the synced node (§4.2). Pre-flight [A2-I2, B2-I3]: the library's per-member signer warnings (`create_plan`), then one draft registration on each chosen device of the member step 9 will hand out, computed now with `current`; that member and its index are fixed in the plan [B5-M5]. Registrations are named by `registration_name`, counting Jade registrations already recorded for other setups. A refusal returns to step 1 or 2 with the device's reason. The plan is now final, so the user writes its **policy check** on the check sheet [B6-M6]. **Mint** is disabled until every creator-made seed has its plate's result code; the disabled reason names the letters still missing [B3-C2, B6-I3]. The online mint uses the Fingerprints TLV (*default*). The library then mints the card and the set's mk1 strings and shows the set id. |
 | 5 | Plate plan | The kits from `build_kits` (one kit rule, mr1 §1a; heir card modes, mr1 §5c). The extra mk1 plates (mandatory when the creator lists every seed; none for seats the card keys) appear attached to the ms1 plate the library names, or, on a one-seed card, as a place of their own with mr's label; never as a separate kit [A2-M3]. Each ms1 plate carries its letter label (Q33) and shows "engraved in the seed sitting" or "engraved by <holder>". "Kept at" is optional free text with the hint "use a code only you understand, not a list of ordinary words". A running total. |
-| 6 | Engrave | A queue of the public plates: each kit's copy of the card and the mk1 plates, carried with the payload manifest on a plan stick to the offline Sitting computer, which packs exactly the manifest into systemwide-container payloads (cleartext, checked by digest), writes each to the SeedHammer over USB and, after the last plate, writes a wipe payload over its region (§4.4); the online computer never connects to the SeedHammer. The guide gives each cycle's cable and power moves, and the user compares the SeedHammer's digest with all 8 groups on the check sheet. Each plate is marked "engraving completed"; the typed check happens once, in the closing sitting [B4-I4, A6-M6]. Failure table, each row with a next action: engraver disconnect, jam or power loss; SeedHammer not seen in BOOTSEL; `picotool load --verify` mismatch; digest mismatch at load (do not engrave; first compare the check sheet with the online app's screen for that payload; then run an image check and write the payload again; if it mismatches again, the Sitting image or its release is suspect: get the Sitting stick again by another route, §4.6.2, and repeat) [B11-M9]; payload refused (mr1 records before the fork admits them); region overwrite failed (keep the SeedHammer in your custody and try again; if it keeps failing, keep it with your plates, since its flash reveals the set) [B8-M4, B11-M3]. Step 6 ends with the tick "wipe payload written; SeedHammer back on its own supply" [B11-M3]. Kit sheets: the library's closing checklist and kit notes, with the card digest, printable per kit (§10.4). |
-| 7 | Closing sitting | The closing sitting runs on the offline computer as §4.6.5 says, and the user completes the check sheet. It can run in several sessions (one per kit if wanted). Back online, the user types each run's result code; a failure maps to "re-engrave plate X (destroy the old one)", "type the hot child again" or "back to step 4: the card is wrong" [B2-I6]. A sealed kit is sealed only after its runs pass, the holder-made seat-key lines included [A2-M12, B6-I8]. With Seed Vault allowed (Advanced), a "deleted from Seed Vault" tick per seed [B6-I2]. |
+| 6 | Engrave | A queue of the public plates: each kit's copy of the card and the mk1 plates, carried with the payload manifest on a plan stick to the offline Sitting computer, which packs exactly the manifest into systemwide-container payloads (cleartext, checked by digest), writes each to the SeedHammer over USB and, after the last plate, writes a wipe payload over its region (§4.4); the online computer never connects to the SeedHammer. The guide gives each cycle's cable and power moves, and the user compares the SeedHammer's digest with all 8 groups on the check sheet. Each plate is marked "engraving completed"; the typed check happens once, in the closing sitting [B4-I4, A6-M6]. Failure table, each row with a next action: engraver disconnect, jam or power loss; SeedHammer not seen in BOOTSEL; `picotool load --verify` mismatch; digest mismatch at load (do not engrave; first compare the check sheet with the online app's screen for that payload; then run an image check and write the payload again; if it mismatches again, the Sitting image or its release is suspect: get the Sitting stick again by another route, §4.6.2, and repeat) [B11-M9]; payload refused (mr1 records before the fork admits them); region overwrite failed (keep the SeedHammer in your custody and try again; if it keeps failing, keep it with your plates, since its flash reveals the set) [B8-M4, B11-M3]. Step 6 ends with one of two ticks: "wipe payload written; SeedHammer unplugged and in your custody", or "overwrite failed; the SeedHammer is kept with the plates" (the kit notes then name it) [B11-M3, B12-M2, B12-N3]. Kit sheets: the library's closing checklist and kit notes, with the card digest, printable per kit (§10.4). |
+| 7 | Closing sitting | The closing sitting runs on the offline computer as §4.6.5 says, and the user completes the check sheet. It can run in several sessions (one per kit if wanted). Back online, the user types each run's result code; a failure maps to "re-engrave plate X (destroy the old one)", "type the hot child again" or "back to step 4: the card is wrong" [B2-I6]. A sealed kit is sealed only after its runs pass, the holder-made seat-key lines included [A2-M12, B6-I8]. With Seed Vault allowed (Advanced), a "deleted from Seed Vault" tick per seed [B6-I2]. **Checks outside the Sitting image** [B12-I1]: after the closing sitting, the online app asks for a few characters from each public plate, at positions it picks at random (two groups of 4 from the data part; *default* in Guided). It minted those strings, so this reveals nothing new, and it is the one check of a public plate that a bad Sitting image cannot answer; a mismatch maps to "re-engrave plate X" and makes the Sitting image suspect (§4.6.2). In Advanced, an ms1 plate's SeedQR may be scanned on a Coldcard Q as a temporary seed and its fingerprint compared with the step-3 export (*inferred*, the plan confirms), under §4.6.2's secret rules. |
 | 8 | Register signers | A grid of signer × member. Guided registers the member step 9 will hand out (the step 4 draft registration, adopted here); Advanced may add members and slots [A-M5, B2-I3]. Names from `registration_name`. For each registration, adopted ones included, the user has the device show that registered wallet's address at the planned index (§4.3 "Address view") and ticks it against the check sheet's line, never against the online app's screen [B4-C1, B5-C1]; then file deletion (§4.3). A refusal shows the device's text, offers another signer model, and states that no address is offered until a quorum is registered. Step 8 makes the setup **live** (§8.2). |
 | 9 | First address | The member and index fixed at step 4. Step 9 runs `current` at the setup's lead again; if the tip has since moved it to another member, step 9 refuses the fixed one, says why, and routes to registering the new member and an address-check sitting [A6-M13, B6-M7]. The address is shown on a signer and ticked against the check sheet; the on-screen text and Copy unlock only then [B5-C1, B2-M6]. Both limits in words, every duration from the library: "No non-quorum path can spend before block H (about Mon YYYY); heir 1 can spend this deposit <library duration> after it confirms: write that date on your deadline sheet" [B2-C1]. A copied address is excluded from clipboard history and cleared after 60 seconds. The calendar export (§11). On the setup that carries the hot child [A6-N6]: the kit notes' device line names this computer as the hot child's device (mr1 §7a) [A4-M10], and a spending-wallet tab shows its first BIP 86 address, ticked against the check sheet's spending line (mr's hot device check), which opens the spending wallet's Receive, and the hot-balance ceiling (§7). |
 
@@ -1284,21 +1318,22 @@ library (§4.1); the UI never composes them.
   it is needed at step 1 [B8-M10, A8-M6, B9-M11].
 - Step 3 opens only when every holder-made seed's letter is in, or its holder is
   marked to make a new seed after the creator, or to engrave at the creator's sitting
-  [B6-I9, B10-M5], and the engraver's CHIPID is in. Each opening or resume of step 3
-  shows a new session number. The SeedHammer itself takes no seed word until that
+  [B6-I9, B10-M5], and the engraver's CHIPID is in. Each Start or Resume of the seed
+  sitting shows a new session number [B12-N4]. The SeedHammer itself takes no seed word until that
   session's image-check code is typed on it (§4.4) [B10-I4, A10-M6, B10-M4].
 - Step 4 mints only when every creator-made seed has its plate's result code and a key
   exported for every seat it fills, none of them voided by a resume [B6-I3], and the
   image-check code of every step-3 session is in (a session that never reached the
   SeedHammer is marked "not run") [B10-I4].
 - Step 5 opens only after step 4 has minted the card.
-- Step 7 opens when step 6 has engraved every public plate and its wipe tick is in
-  [B11-M3].
+- Step 7 opens when step 6 has engraved every public plate and one of its two ending
+  ticks is in [B11-M3, B12-M2].
 - Step 8 opens only when every closing-sitting run passes, the hot child's parentage
-  included, each with its result code, and every closing-checklist item before
+  included, each with its result code, the plate spot-check passes [B12-I1], and every closing-checklist item before
   registration is ticked (items needing seeds by the closing sitting only), and, where
   Advanced allowed Seed Vault, every "deleted from Seed Vault" tick [B6-I4, B8-M10].
-- Holder-made seeds do not block step 8; their holder closing sitting gates step 9,
+- Holder-made seeds (other than those engraved at the creator's sitting, which count
+  as creator-made [B12-M5]) do not block step 8; their holder closing sitting gates step 9,
   following mr's checklist ("before the first deposit"), together with the holder's
   image-check code when they engraved on their own SeedHammer (§4.4). D-2 shows an
   outstanding one [B4-M10, B10-M5].
@@ -1393,13 +1428,15 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
   sticks, and why mostly recomputed codes and fixed picks come back. Three typed
   returns are not recomputed on entry and remain a channel out of a bad image: a
   holder's key record from a sitting (about 256 bits), a passphrase seed's plate code,
-  and the engraver's CHIPID, verified only at mint by the image-check code (§4.6.2)
-  [B11-M1]. **A bad image can also re-key the engraver** (§4.4): that firmware then
+  and the engraver's CHIPID, checked at plan entry against the SeedHammer's own
+  display and at mint by the image-check code (§4.6.2) [B11-M1, B12-M1]. **A bad image can also re-key the engraver** (§4.4): that firmware then
   sees every seed typed into it, can keep them in its flash and can show a matching
   digest while engraving a swapped string. So an engraver that has taken seeds is kept
-  like an ms1 plate until a later, independently obtained release checks or erases it,
-  and the closing sitting's typed checks are what catch a swapped public plate
-  [B11-I1]. The residual is largest when the stick is written on the online computer.
+  at least as carefully as an ms1 plate until a later, independently obtained release
+  checks or erases it. The closing sitting runs in the same image and does not catch a
+  bad one; step 7's plate spot-check, typed into the online app, is what catches a
+  swapped public plate [B11-I1, B12-I1]. A rogue key found by a later release on an
+  engraver that never left custody implicates the earlier release (§4.4) [B12-I2]. The residual is largest when the stick is written on the online computer.
 - A secret leaves a sitting only by: the engraver, and the user loading a seed onto a
   signer. On the fallback computer the hot words may also cross by typing from a second
   computer, or by paper destroyed after use (§4.6.4) [B3-I9]. The hot seed leaves the
@@ -1537,8 +1574,9 @@ mobile app.
    seat on the named card (mr1 L8061-8067) [A6-N1], so a
    shared cheap-wallet-only child is carried by the first card only; should later
    cards name it in their bundle list? [A5-C1]
-8. **SeedHammer fork seed-sitting features** (D14): the plan (plan id, seed count,
-   letters in use), typed on the touchscreen [A7-M1]; typed seed words on the touchscreen; each
+8. **SeedHammer fork seed-sitting features** (D14): the plan (plan id as 4 words,
+   session number, seed count, letters in use), typed on the touchscreen [A7-M1,
+   B12-N5]; typed seed words on the touchscreen; each
    seed's letter and the set check (count, distinct letters, letters in use) before
    engraving; words held in memory until every plate is checked; ms1 plates with the
    BIP-39 meaning (`entr`), never Coldcard's raw-master Codex32 form [A4-I3]; the typed
@@ -1550,7 +1588,7 @@ mobile app.
    [A9-M1]; the session's image-check code demanded at plan entry and recomputed from
    the plan and its own CHIPID, read from OTP and converted to picotool's spelling with
    a shared test vector, and shown at plan entry (§4.4) [B10-I4, A11-M5, B11-M1]; NFC off while a secret is held; mr1 records in the systemwide container (§4.4). The
-   firmware never writes flash, so nothing is erased by it: the user powers it off
+   honest fork firmware never writes flash, so nothing is erased by it: the user powers it off
    [A7-M2, B7-I3]. Later, feature by feature and only against `mr-codec`'s
    test vectors: loading a seed from its plate, `seat_records`' checks and the closing
    runs [A5-I2]. The SeedHammer has no camera [A5-I1].
