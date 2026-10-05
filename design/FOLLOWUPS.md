@@ -121,5 +121,5 @@ line reads "pending" until the owning thread files the primary entry.
   condemn every board. The release check enforces it with the pinned picotool's `info`
   in both F9a and F9b (no `seal --rollback`). Anti-rollback is on the post-v1 list,
   next to key rotation (UI brainstorm ruling 2026-10-05 07:40Z; plan R24-I1, spec R37-I4).
-- Companion: pending (the fork's tracker; the UI brainstorm thread files it)
+- Companion: mnemonic-engrave `design/FOLLOWUPS.md` F-707 (bg002h/mnemonic-engrave, commit 35daadb, PR 9)
 - Status: open
