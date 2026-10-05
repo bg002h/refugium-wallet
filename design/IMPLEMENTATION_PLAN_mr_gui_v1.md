@@ -1284,9 +1284,9 @@ modules do (addendum G-5a), since a panic in a lane A crate is the same silent c
 1.18.1's `rust-version` is "1.92", its workspace `Cargo.toml` at tag v1.18.1, checked),
 with mr-codec's tests also run on it (1.85 is its floor, not a cap); vendored
 dependencies; the miniscript `[patch]` repeated; the Nix flake building a headless
-binary for Linux and Windows (mingw) on x86_64 and macOS universal2 (x86_64 and
-arm64), the macOS leg cross-built on Linux (O-1 decided, Brian 2026-10-05 11:00Z;
-PLAN-R28-M8), the architectures *default*,
+binary for Linux and Windows (mingw) on x86_64 (tier 1) and, as tier 2, macOS
+universal2 (x86_64 and arm64), cross-built on Linux (O-1 decided, Brian 2026-10-05
+11:00Z; tier 2, Brian 13:51Z, addendum draft 30; PLAN-R28-M8), the architectures *default*,
 pending Brian (addendum O-8, P-18); `cargo nextest` on the self-hosted runners; a
 reproducibility check: addendum G-13's one-machine gate from day one, and two builders
 with the same SHA256SUMS (addendum G-13a) once Brian names the second builder (addendum
@@ -1313,8 +1313,10 @@ vector-replay test crate in the app workspace runs mr-codec's published corpus a
 container vectors under the app's own `Cargo.lock`, since the app resolves its own
 `bitcoin`, `secp256k1` and patched `miniscript`. The D13 checks are A0d. Depends: none
 (PLAN-R28-N4: the toolchain is stated once, above). Done when: two builders (addendum G-13a)
-produce the same headless binary on Linux and Windows; the macOS leg, cross-built on
-Linux (addendum O-1, decided by Brian 2026-10-05 11:00Z), passes once addendum G-14 does; the addendum's one-machine G-13 gate
+produce the same headless binary on Linux and Windows; the macOS leg is tier 2 (Brian,
+2026-10-05 13:51Z, "Let's put Mac as a tier 2 build priority"; addendum draft 30) and
+is not part of A0's Done-when: it passes with addendum G-14, which gates only the first
+release carrying macOS; the addendum's one-machine G-13 gate
 runs in CI alongside, and never replaces, the two-builder check; until Brian names the
 second builder (addendum O-10), A0 passes on G-13 alone and adds the independent
 rebuild once he has (addendum P-6, which keeps "Depends: none" true while O-10 is open;
@@ -2604,18 +2606,22 @@ Important. Screens U3 to U6 and the release (R1, R2) depend on it; a firmware bu
 ### Gate G: the GUI framework
 
 Brian decides the framework from the framework thread's report: the Slint spike's look
-(done) and its reproducible build on all three platforms (in progress), against the
+(done) and its reproducible build on Linux and Windows (done), against the
 fallbacks (iced, Tauri). Also the Slint licence choice (decided, below). Only U1 to U6 waits on G (and
 S1's accessibility re-check; A0's toolchain is fixed at Rust 1.92.0, addendum G-10).
-Lanes H, M, E, F, A, S and U0 do not. Done when: Brian's choice is recorded here and the
-framework's reproducible build passes on all three platforms. Recorded: Slint (Brian,
+Lanes H, M, E, F, A, S and U0 do not. Done when: Brian's choice and licence are recorded
+here and the framework's reproducible build passes on Linux and Windows (tier 1).
+Recorded: Slint (Brian,
 2026-10-05 03:41 UTC; addendum `design/SPEC_framework_slint.md`). Linux and Windows
 pass. Decided by Brian, 2026-10-05 11:00Z, in the framework thread: macOS is cross-built
 on Linux (addendum O-1); the Slint royalty-free licence 2.0, with the "Made with Slint"
 attribution badge (addendum O-5); an Apple Silicon Mac is available occasionally for
-testing, so the arm64 start stays in R1 (addendum O-2, G-17). Gate G now waits only on
-addendum G-14 passing: two matching macOS builds, plus a start on the 2017 Mac
-(addendum P-3; §9 item 1).
+testing, so the arm64 start stays in R1 (addendum O-2, G-17). **macOS is tier 2**
+(Brian, 2026-10-05 13:51Z, "Let's put Mac as a tier 2 build priority"; addendum draft
+30, refugium-wallet PR 10): Linux and Windows are tier 1 and gate every milestone;
+macOS never blocks a tier 1 milestone. So gate G is met (Linux and Windows pass, the
+licence is decided), and addendum G-14 (two matching macOS builds, plus a start on the
+2017 Mac) gates only the first release that carries macOS (addendum P-3; §9 item 1).
 
 ### Lane U: screens (framework-neutral here; made concrete after G)
 
@@ -2695,7 +2701,9 @@ only after the opt-in (the spec's §10.1 after its R41-M1; UI brainstorm ruling
 ### Lane R: release
 
 - **R1. Release builds.** Reproducible builds for Linux (tarball, AppImage, .deb with
-  udev rules; D3 per §9 item 11), Windows and macOS, on A0's architectures (*default*,
+  udev rules; D3 per §9 item 11) and Windows, and macOS (tier 2: only in a release
+  that carries it, after G-14 and G-17; whether v1.0 ships without it is §9 item 1's
+  O-13), on A0's architectures (*default*,
   pending Brian, addendum O-8), multi-builder SHA256SUMS (RECOMMENDATION.md), G-10a's
   offline source archive with its `ARCHIVE-SHA256SUMS`, made by the named release
   builder (O-10), and the manifest `ATTESTATION-1` (the release tag and the sha256 of
@@ -2949,7 +2957,8 @@ need more than one board; S7 waits for #4's revision id (UI brainstorm rulings
 6. **Jade** is deferred past v1 (Coldcard only; Brian, decision card 2026-10-05 03:41Z,
    §9 item 3); its PIN-server question (UI §14 item 3) returns with it.
 7. **Reproducible builds** proven for Linux and Windows in the spike; macOS not yet
-   (addendum G-14), nor the Sitting image as configured (S1) (addendum P-19).
+   (addendum G-14; tier 2, so it delays only a release carrying macOS), nor the
+   Sitting image as configured (S1) (addendum P-19).
 8. **The mr1 hot-child spec change slips** (M0e), and with it the default journey's
    spending wallet. §9 item 6 sets the fallback.
 9. **Hardware unknowns** (H0): a negative answer forces spec changes; H0 runs early so
@@ -2997,7 +3006,11 @@ Asked now (each blocks something):
 1. (settled 2026-10-05 03:41) The GUI framework: Slint. The gate G questions are
    settled too (Brian, 2026-10-05 11:00Z, framework thread: "Let's cross build on Linux,
    Apple silicon Mac available occasionally for testing, royalty free license, approve
-   tarball and Appimage") (addendum P-4):
+   tarball and Appimage"; 13:51Z: "Let's put Mac as a tier 2 build priority")
+   (addendum P-4):
+   - O-13 (asked, on the framework thread's card): does v1.0 ship on Linux and Windows
+     without waiting for macOS? The addendum proposes yes (draft 30); R1 and R2 build
+     macOS only when Brian's answer puts it in v1.0;
    - O-1 (decided): macOS is cross-built on Linux (G-14); the permanent macOS half of
      G-13 runs on the 13764k self-hosted runner (Brian, 11:07Z); the SDK and deployment
      target are the framework thread's to pick in the addendum;
@@ -4134,3 +4147,16 @@ recommendation" (addendum draft 29, refugium-wallet PR 8).
 | O-6 the .deb | Decided: the .deb ships (it installs the udev rules). §9 item 11 settled; the 11:00Z table's O-6 row stays as history |
 | O-5 embedded system | Decided: the Sitting image is not an embedded system under the royalty-free licence. §9 item 1 |
 | O-1 macOS half of G-13 | Decided: runs on the 13764k self-hosted runner. §9 item 1 |
+
+### Brian's decision 2026-10-05 13:51Z (macOS tier 2, framework thread)
+
+Brian's words: "Let's put Mac as a tier 2 build priority" (addendum draft 30,
+refugium-wallet PR 10).
+
+| Item | Fold |
+|---|---|
+| Gate G | Done when: Linux and Windows reproducible builds (met by the spike) and the licence; G-14 out of gate G, gating only the first release carrying macOS. The 11:00Z "Waits only on G-14" row above stays as history |
+| A0 | Delivers macOS as tier 2; Done-when Linux and Windows only |
+| R1 | macOS only in a release that carries it (after G-14, G-17) |
+| §9 item 1 | O-13 added: does v1.0 ship without macOS (proposed yes; asked on the framework thread's card) |
+| Risk 7 | macOS not yet reproducible delays only a release carrying macOS |
