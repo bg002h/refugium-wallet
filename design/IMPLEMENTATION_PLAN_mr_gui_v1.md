@@ -60,9 +60,11 @@
 > number was issued; a re-typed precheck entry), and PLAN-R26 (`PLAN-R26.md`,
 > 0C/3I/10M/9N, cited as PLAN-R26-* beside the UI fold check R26's ids, with the plan
 > side of `UI-R39-review.md`), by the UI brainstorm rulings of 08:15Z (the holder's flow:
-> the precheck entry typed by the creator, the number returned, printed on the holder's
-> own check sheet, before the holder's provisioning writes (the guide reaching the holder
-> earlier, before their precheck; PLAN-R28), the closing values and closing code reported
+> the precheck entry typed by the creator, the number returned "with the guide or kit",
+> since replaced: printed on the holder's own check sheet by 08:35Z and sent once the
+> precheck entry is typed, the guide reaching the holder earlier, before their precheck,
+> the spec's R40-M1, confirmed by the UI brainstorm ruling 2026-10-05 09:25Z, item 2;
+> RC28-N4; before the holder's provisioning writes), the closing values and closing code reported
 > and checked against the number, the plan issued only then; the exposure window from a
 > session number's issue), which replaces 08:10Z item 1's "with the holder's plan", and
 > 08:30Z (two codes at the closing check that opens a one-button session, which narrows
@@ -88,6 +90,12 @@
 > 2026-10-05 09:20Z (the second builder gating S7's signed image and R1, not S1's
 > pre-release builds; R4's archive published with the first public release; the
 > one-button reading; the secret widget's label; U1's toolkit-string test pending P-13).
+> Its re-check (`RECHECK-R28-R41.md`, 0C/0I/9M/7N, cited RC28-*) is folded with the UI
+> brainstorm rulings 2026-10-05 09:25Z (A1's block-1 fallback kept, the pinned
+> default-signet hash verified in A1; the holder's guide-first flow confirmed) and 09:30Z
+> (the extra P-16 edits confirmed as owner edits, the PD-supply claim checked in R2; the
+> secret display's label "Word 3, hidden"; F9a's pre-release fork builds on G-13 alone,
+> only the release-signed fork image, F9b, needing two builders).
 > The fold tables are §10.
 > Brian asked for the plan on 2026-10-05 01:08 ("Start plan then!"), after agreeing that it is written without a GUI framework: everything below
 > the screens is planned in full, and a framework gate (G) stands before the screens.
@@ -101,7 +109,7 @@
 
 | What | Where | Revision |
 |---|---|---|
-| UI spec | `bg002h/refugium-wallet` `design/SPEC_ui_refugium_wallet.md` | draft 22 (draft 18, 6be9497, folded §3's errata, cited [P-E1] to [P-E12]; draft 19, 818a4fe, folded fold check R17's Importants and Brian's 01:55 rulings; draft 20, 4dbc7f7, folded R18's and R2-A I1; draft 21, bafb3eb, folded R4-A's Importants; draft 22 folds the Minors and Nits, the plan's cross-file asks, R20, R21, R22, the UI brainstorm rulings of 03:10Z, 03:25Z, 03:40Z, 03:55Z, 04:00Z, 04:15Z (with its addendum), 04:30Z, 04:40Z (with its refinements) and 04:55Z (with its addenda and its R16 to R32 rulings), and Brian's decisions of 03:40Z, 03:41Z and 03:51Z; the 06:30Z ruling's spec side is folded at 15a4b54 (§4.4 "Engraver outcomes"), 06:45Z and 06:55Z folded at 261d588, 07:00Z to 07:20Z at acfe330, and the registry's full-dump wording at 15d51bf; 07:25Z and 07:40Z, with R37, at bad77ef, and 07:45Z at 836e973; 07:50Z and 08:05Z, with R38, at 60e250a, and 08:10Z at 50d2acc; 08:15Z and 08:30Z, with R39, at e282f10, and 08:35Z at 6ea90f0 (PLAN-R26-N1, PLAN-R27-N1); 08:55Z, R40, PLAN-R27's spec side and the framework addendum's spec-side proposals at 3ccc584; PLAN-R27 M2 and M6 to M9 at 132005f (PLAN-R28-M2); the spec's own fold check at 132005f is `UI-R41-review.md`, folded with the UI brainstorm ruling 2026-10-05 09:20Z at 21a66cb, whose plan-side differences and cross-file asks this plan mirrors (PLAN-R28 table) |
+| UI spec | `bg002h/refugium-wallet` `design/SPEC_ui_refugium_wallet.md` | draft 22 (draft 18, 6be9497, folded §3's errata, cited [P-E1] to [P-E12]; draft 19, 818a4fe, folded fold check R17's Importants and Brian's 01:55 rulings; draft 20, 4dbc7f7, folded R18's and R2-A I1; draft 21, bafb3eb, folded R4-A's Importants; draft 22 folds the Minors and Nits, the plan's cross-file asks, R20, R21, R22, the UI brainstorm rulings of 03:10Z, 03:25Z, 03:40Z, 03:55Z, 04:00Z, 04:15Z (with its addendum), 04:30Z, 04:40Z (with its refinements) and 04:55Z (with its addenda and its R16 to R32 rulings), and Brian's decisions of 03:40Z, 03:41Z and 03:51Z; the 06:30Z ruling's spec side is folded at 15a4b54 (§4.4 "Engraver outcomes"), 06:45Z and 06:55Z folded at 261d588, 07:00Z to 07:20Z at acfe330, and the registry's full-dump wording at 15d51bf; 07:25Z and 07:40Z, with R37, at bad77ef, and 07:45Z at 836e973; 07:50Z and 08:05Z, with R38, at 60e250a, and 08:10Z at 50d2acc; 08:15Z and 08:30Z, with R39, at e282f10, and 08:35Z at 6ea90f0 (PLAN-R26-N1, PLAN-R27-N1); 08:55Z, R40, PLAN-R27's spec side and the framework addendum's spec-side proposals at 3ccc584; PLAN-R27 M2 and M6 to M9 at 132005f (PLAN-R28-M2); the spec's own fold check at 132005f is `UI-R41-review.md`, folded with the UI brainstorm ruling 2026-10-05 09:20Z at 21a66cb, and with that ruling's confirmations (the testnet binding, R41-M4, R41-N6 and the Core 26/27 text) at 6cc002b, the spec baseline (RC28-N3), with the re-check RC28 and the rulings of 09:25Z and 09:30Z folded spec-side in the same round (§10 "Re-check R28/R41"), whose plan-side differences and cross-file asks this plan mirrors (PLAN-R28 table) |
 | UI brainstorm rulings 04:40Z and 04:55Z (verbatim) | `design/agent-reports/RULINGS-0440Z-0455Z-verbatim.md` | the 12 owner messages with their send times; the owner's rulings, cited in this plan as 04:40Z and 04:55Z with their addenda and R16 to R32 rulings (UI brainstorm ruling 2026-10-05 06:45Z, item 7) |
 | mr1 format spec | `bg002h/mnemonic-refugium` `design/SPEC_refugium_mr1.md` | master 1f53d2e (PR 35: purpose number 270028 on the card) |
 | mr build (`mr-codec`, `mr-cli`) | `bg002h/mnemonic-refugium` branch `claude/project-thread-o0042a` | 5bb4eea |
@@ -1217,8 +1225,10 @@ Risk set throughout (seeds).
   hash the rehearsal Sitting releases (S3's tests, S4) pin. Depends: F1 to F7, E4a,
   E3a (the picotool pin its release check runs; R25-N5), H0 (its `ROLLBACK_REQUIRED`
   reading only, which S4 and F9a wait on; PLAN-R26-M1), Brian. **Irreversible**: signing under the fork key needs Brian's typed go-ahead
-  naming the unsigned image hash. Done when: a second builder reproduces the unsigned
-  image and `copy-signature` verifies the signed one; F7's build test passes on the
+  naming the unsigned image hash. Done when: the unsigned image passes addendum G-13's
+  one-machine gate (F9a's pre-release fork builds, the rehearsal images, pass on G-13
+  alone, as S1's do; only the release-signed fork image, F9b, needs two builders, O-10;
+  UI brainstorm ruling 2026-10-05 09:30Z, item 3; RC28-M8) and `copy-signature` verifies the signed one; F7's build test passes on the
   release; the release check runs the pinned picotool's `info -a` on the signed image
   (every block, not only the best one: picotool 2.3.1 main.cpp L4072-4097) and finds no
   "rollback version", "rollback rows" or "tbyb" line in any block (L3789-3797 print the
@@ -1247,9 +1257,12 @@ Risk set throughout (seeds).
   so it boots only on a board with `ROLLBACK_REQUIRED` clear (L416-423), which S4's
   precheck requires (UI brainstorm ruling 2026-10-05 08:05Z, item 1).
 - **F9b. v1 fork release.** The same, signed under E4b's new key: the release S7 pins
-  (owner read M8, as E4 was split). Depends: F9a's build procedure, E4b, Brian.
-  **Irreversible**: as F9a. Done when: as F9a, on this release, the rollback and TBYB
-  check included (07:40Z, item 1).
+  (owner read M8, as E4 was split). Depends: F9a's build procedure, E4b, O-10 (§9 item 1:
+  the second builder, under addendum G-13a; UI brainstorm ruling 2026-10-05 09:30Z, item
+  3), Brian. **Irreversible**: as F9a. Done when: as F9a, on this release, the rollback
+  and TBYB check included (07:40Z, item 1), except that G-13 alone does not pass it: two
+  builders meeting addendum G-13a reproduce the unsigned image, G-13's one-machine gate
+  never standing in for them (09:30Z, item 3; RC28-M8).
 
 ### Lane A: app crates (refugium-wallet, no window)
 
@@ -1347,18 +1360,26 @@ cookie gives a clear error and the `rpcauth` path; the chain map keeps `test` an
 "signet", "regtest", checked; `testnet4` absent at v27.0, checked): a testnet profile is
 bound when it is created to `testnet4` if the node is Core 28.0 or newer, otherwise to
 `test` (testnet3), and never switches; a node later found on the other chain is "wrong
-network for this profile" (UI brainstorm ruling 2026-10-05 09:20Z; the spec's R41-M4), and custom signets are told apart (addendum P-15;
-R0-1-facts I11) by this mechanism (*default*, sent to the UI brainstorm thread;
-PLAN-R28-M3): every signet shares one genesis block and the `signet` data directory,
+network for this profile" (UI brainstorm ruling 2026-10-05 09:20Z; the spec's R41-M4); a
+testnet profile created with no node reachable is bound at its first successful
+connection, before any address is shown (*default*; RC28-M2); A1 owns the chain label
+shown with the profile and, for a Core 26 or 27 node, the spec's testnet3 text (UI
+§4.2 "Which chain 'Testnet' is"), which U1 renders (RC28-M2), and custom signets are told apart (addendum P-15;
+R0-1-facts I11) by this mechanism (PLAN-R28-M3; the block-1 fallback kept by the UI brainstorm
+ruling 2026-10-05 09:25Z, item 1, since Brian's private-signet rehearsals may run on an
+older node): every signet shares one genesis block and the `signet` data directory,
 and before Core 29.0 `getblockchaininfo` reports no `signet_challenge` (absent from
 `src/rpc/blockchain.cpp` at v26.0 to v28.0, present at v29.0, checked), so A1 cannot
 tell them apart from `getblockchaininfo` there; on Core 29.0 and later the profile
-records the node's `signet_challenge` and compares it on every connection; on 26.0 to
-28.x it records the hash of block 1 (`getblockhash 1`) and compares that, a node with
-no block 1 yet showing the "still syncing" state until it has one, and a signet
-profile made on such a node and later moved to a 29.0 node gaining the challenge then;
-the default signet's block-1 hash is pinned in the app from a source A1 names
-(UNVERIFIED here: not fetched in this round), so a custom signet is never taken for
+records the node's `signet_challenge` and compares it on every connection, and also
+records block 1's hash once the node has one; on 26.0 to 28.x it records the hash of
+block 1 (`getblockhash 1`) and compares that, a node with no block 1 yet showing the
+"still syncing" state until it has one; a signet profile made on such a node and later
+moved to a 29.0 node gains the challenge then, only after that node's block-1 hash
+matches the recorded one, and one moved from 29.0 or later to an older node is compared
+by its recorded block-1 hash (RC28-M9); the default signet's block-1 hash is pinned in
+the app and stays UNVERIFIED until A1 checks it against a default-signet node (the
+explorers returned 403; UI brainstorm ruling 2026-10-05 09:25Z, item 1), so a custom signet is never taken for
 the default one on an older node; `getblocktemplate`'s `signet_challenge`, present
 on older Core, is not used, since it needs a connected, synced node;
 a remote node over a SOCKS proxy (Tor) or an SSH tunnel with the user's acknowledgement
@@ -1376,10 +1397,20 @@ in each network's directory and at `-rpccookiefile`, of both Windows data direct
 of an unreadable cookie's error, of `test` against `testnet4` (a testnet profile created
 against a Core 28.0-or-later fixture bound to `testnet4`, one created against 26.0 bound
 to `test`, and each, later shown a node on the other chain, in the "wrong network for
-this profile" state, never re-bound; R41-M4, 09:20Z), and of two custom
+this profile" state, never re-bound; R41-M4, 09:20Z; a testnet profile created with no
+node reachable, then connected to a 28.0 and to a 26.0 fixture, bound at that first
+connection with no address shown before it, and the chain label and, on a 26.0 and a
+27.x fixture, the testnet3 text verbatim; RC28-M2), and of two custom
 signets told apart (addendum P-15), by `signet_challenge` on a Core 29.0-or-later
 fixture and by block 1's hash on a 26.0 fixture, each also told apart from the default
-signet, and a 26.0 signet node with no block 1 shown as still syncing (PLAN-R28-M3).
+signet, and a 26.0 signet node with no block 1 shown as still syncing (PLAN-R28-M3);
+fixture tests of moves across the 29.0 line: a profile made on a 28.x fixture moved to
+a 29.0 fixture of the same signet gaining its challenge, one moved to a 29.0 fixture of
+another custom signet shown as the wrong network without adopting its challenge, and one
+made on 29.0 moved to a 26.0 fixture matched by its block-1 hash (RC28-M9); and the
+pinned default-signet block-1 hash verified against a default-signet node's
+`getblockhash 1`, the node's version and the date recorded beside the pin, the hash
+UNVERIFIED until then (UI brainstorm ruling 2026-10-05 09:25Z, item 1).
 
 **A2. Setup model and dashboard data.** Setups, members, epochs, deadlines, funded state
 per epoch, the used-index store, each setup's recorded hand-out consents, the
@@ -1492,7 +1523,8 @@ code (and its holder form: holder id and seat number, no session number), the
 CHIPID's precheck entry, typed into the Sitting at step 1; for a holder's own
 provisioning it reaches the holder printed on their own check sheet, sent once the
 creator has typed the holder's precheck entry, the holder's guide having reached them
-earlier, before their precheck (*default*, as the spec's R40-M1); UI brainstorm rulings
+earlier, before their precheck (UI brainstorm ruling 2026-10-05 09:25Z, item 2,
+confirming the spec's R40-M1); UI brainstorm rulings
 2026-10-05 08:15Z, item 1, and 08:35Z, holder-flow item 1; PLAN-R28) and **the closing code**, the code provisioning's closing
 check shows, computed over the provisioning number and the CHIPID it read and nothing
 else (UI brainstorm ruling 2026-10-05 08:05Z, item 2, as narrowed by 08:30Z, item 1;
@@ -1766,7 +1798,10 @@ predicates:
   the ordinary one and carries no provisioning number; PLAN-R26-I3): "only together"
   holds while the CHIPID is in progress, when the closing values, the closing code and,
   for a closing check that opened a session, that session's code are one entry,
-  accepted or refused together (refused, all are typed again); once the CHIPID is
+  accepted or refused together (refused, all are typed again): an entry with that
+  session's code missing or mistyped is refused and typed again before any verdict,
+  except that a revision id differing from the registered one is row C3 whether or not
+  the session's code is there (*default*; RC28-M7); once the CHIPID is
   provisioned, that session's code is accepted from an ordinary image check of session
   N like any session's (UI brainstorm ruling 2026-10-05 09:20Z, item 3, confirming the
   spec's reading R41-M8); Create step 4
@@ -1825,9 +1860,9 @@ predicates:
   the exposure question names the session its window starts from, by session number and
     date, or "provisioning, <date>" (the spec's fill-in; 07:10Z; R23-M8), or, with no
   passing check and a session issued, "session N, issued <date>" for the first session
-  number issued (08:15Z, item 3; 08:55Z, item 2), and asks, "During or since <that
-  start>, did the SeedHammer …", so the named session is inside the window (the spec's
-  R41-M9; window unchanged), whether the SeedHammer left the user's sight or was connected to anything other than its own
+  number issued (08:15Z, item 3; 08:55Z, item 2), and asks "During or since <that
+  start>, did the SeedHammer …" (so the named session is inside the window; the spec's
+  R41-M9; window unchanged; RC28-N2), the question being whether the SeedHammer left the user's sight or was connected to anything other than its own
   USB-PD supply and the offline Sitting computer (for example this online computer, or
   any other computer), never "this computer", since it is asked on the online app (UI
   R37-I2); for a holder-owned CHIPID the creator answers it, and its text tells them to
@@ -1872,7 +1907,7 @@ predicates:
   after their read-only precheck and before the first provisioning write (the spec's
   wording since its R40-M1, replacing "before provisioning step 1"); the holder's guide
   reaches them earlier, before their precheck, since its first instruction is to run
-  it, and carries no number (*default*, as in the spec; PLAN-R28): the holder's
+  it, and carries no number (UI brainstorm ruling 2026-10-05 09:25Z, item 2; PLAN-R28): the holder's
   Sitting asks for it after the
   read-only precheck and before the first provisioning write, as a creator's does (UI
   brainstorm ruling 2026-10-05 08:35Z, holder-flow item 2),
@@ -1887,7 +1922,9 @@ predicates:
   carrying the number it issued, a mismatch refused and typed again, never C3, with the
   recovery above (08:15Z, item 2); A9 compares the reported revision id with the
   registered one, as at the creator's closing check, and one that differs is row C3
-  (the spec's R41-M2); the holder entry records the values as a creator's
+  (the spec's R41-M2); a report missing the revision id, the `KEY_INVALID` value or the
+  dump hash is refused and typed again, recording nothing (*default*; RC28-M6); the
+  holder entry records the values as a creator's
   entry records them; (4) only then is the holder's plan issued, and the holder's CHIPID
   is marked as having taken seeds at its issue (07:40Z, item 2, which 08:15Z, item 1,
   keeps); the holder's
@@ -1969,7 +2006,7 @@ number unconsumed (R25-M4); that closing values typed for a provisioned CHIPID, 
 one with no entry, record C3 (iii); that a passing result other than the closing
 check's on a CHIPID in progress is refused, and that a C12 pick records nothing (07:40Z,
 items 4 and 5; 08:05Z, item 2; R24-M4, R38-I2); the one-button flow: a session number
-issued for a CHIPID in progress marks it as having taken seeds at issue, its code alone is refused while the CHIPID is in progress, the closing values and a matching closing code typed with that session's code missing or mistyped are refused as one entry and leave the CHIPID in progress (09:20Z item 3), once provisioned session N's code from an ordinary image check is accepted (09:20Z item 3), its code with the closing values and the matching
+issued for a CHIPID in progress marks it as having taken seeds at issue, its code alone is refused while the CHIPID is in progress, the closing values and a matching closing code typed with that session's code missing or mistyped are refused as one entry and leave the CHIPID in progress (09:20Z item 3), the same entry with a revision id differing from the registered one records C3 whether or not the session's code is there (RC28-M7), once provisioned session N's code from an ordinary image check is accepted (09:20Z item 3), its code with the closing values and the matching
 closing code (two codes, the session code the ordinary one; 08:30Z, item 1) is
 accepted once and makes the CHIPID provisioned, Create step 4 opening only then, and a
 condemned closing check on it counts exposure from the first session number's issue
@@ -1978,7 +2015,8 @@ R25-I1, R38-I3); that a typed dump hash differing from
 the registered one runs the (iii) flow as C3 (UI R37-M4); that a holder's closing report
 carries the revision id with its check characters, one equal to the registered id
 accepted and one that differs recorded as row C3 (the spec's R41-M2); that a holder's report missing
-either new line is refused, and that a holder's typed `KEY_INVALID` differing from their
+the revision id, the `KEY_INVALID` value or the dump hash is refused and typed again,
+recording nothing (*default*; RC28-M6), and that a holder's typed `KEY_INVALID` differing from their
 report's runs the (iii) flow (07:40Z, item 3; R24-M3); that a holder's CHIPID is marked
 as having taken seeds when their plan is issued, and a condemned outcome on it asks the
 creator the exposure question with the "ask the holder first" text (07:40Z, item 2);
@@ -2068,7 +2106,8 @@ or 0xC, written at provisioning's closing image check, UI brainstorm ruling 2026
 07:15Z; R24-M2), kit sheets, the holder's check sheet, a page of its own (the number's place by UI brainstorm ruling 2026-10-05 08:35Z, holder-flow item 1), printed once the creator has
 typed the holder's precheck entry and sent then, after the holder's read-only precheck
 and before their provisioning writes (the holder's guide goes earlier, before their
-precheck, and carries no number; *default*, as the spec's R40-M1; PLAN-R28), never on the holder plan page, which does not exist until
+precheck, and carries no number; UI brainstorm ruling 2026-10-05 09:25Z, item 2,
+confirming the spec's R40-M1; PLAN-R28), never on the holder plan page, which does not exist until
 the holder's closing report is accepted: it carries the provisioning number, printed
 with its check characters (08:35Z, holder-flow item 1), and blank lines on which the
 holder writes by hand the CHIPID and revision id, with their check characters, from
@@ -2349,8 +2388,8 @@ which asks for it after the read-only precheck and before the first provisioning
 for creators and holders alike (UI brainstorm ruling 2026-10-05 08:35Z, holder-flow item
 2); a holder's entry is typed by the creator from the holder's report, and its number
 goes back printed on the holder's own check sheet, sent once the entry is typed, the
-guide having reached the holder before their precheck (*default*, as the spec's R40-M1;
-PLAN-R28) (A9, A11;
+guide having reached the holder before their precheck (UI brainstorm ruling 2026-10-05
+09:25Z, item 2, confirming the spec's R40-M1; PLAN-R28) (A9, A11;
 08:15Z, item 1; UI brainstorm ruling 2026-10-05 08:35Z, holder-flow item 1).
 Provisioning's closing image check (step 6), when it passes, also shows the dump hash of its full dump,
 the `KEY_INVALID` value it read and the closing code (with the session's ordinary code
@@ -2491,9 +2530,13 @@ wipe, R23-M3). Depends: A6, A10, S4, F1. Each step-6 failure has the spec's next
 which is destroyed and engraved again, with an image check (rows C6 and C7) before the
 cycle is run again if custody was broken; a `picotool load --verify` mismatch is written
 again once, and if it repeats, an image check (C6, C7) runs before any further write
-(*default*). Done when: tested on the emulator's reader and
-on a provisioned SeedHammer, including a refused 256-record payload, an induced
-overwrite failure, and each step-6 failure's next action.
+(*default*). S5 writes a "payload write in progress" record to the sitting drive before
+each payload or wipe write and clears it once that write ends (its digest compared, or
+the wipe done), which U4's next-start text reads (RC28-M4). Done when: tested on the
+emulator's reader and on a provisioned SeedHammer, including a refused 256-record
+payload, an induced overwrite failure, and each step-6 failure's next action; the
+record is set during a write, cleared after it, and left set by a write killed midway
+(RC28-M4).
 
 **S6. Sitting flows.** Seed sitting (with the fork), closing sitting runs and their
 codes, holder sittings (`--seat-lines` for sealed or executor-mode heirs; a kit run and
@@ -2589,9 +2632,13 @@ goes back to lane A or M first.
   per-screen checks: with a pending-broadcast record present, the next start shows the
   spec's next-start text verbatim (UI §10.3) and offers no send before the txid's
   lookup on the node has answered (PLAN-R28-M4).
-- **U3.** Create wizard steps 1 to 9, rendering A9's gates, verdicts and texts.
-  Depends: G, U1, A9, A10, A11 (kit sheets at steps 5 and 6), A3b, H0, U0, M0e (or §9
-  item 6's fallback).
+- **U3.** Create wizard steps 1 to 9, rendering A9's gates, verdicts and texts, and at
+  the online app's next start, while a setup has a plate not marked "engraving
+  completed" (A2's state; the mark is the online app's, UI §8 step 6), the spec's §10.3
+  plate guidance (RC28-M4). Depends: G, U1, A9, A10, A11 (kit sheets at steps 5 and 6),
+  A3b, H0, U0, M0e (or §9 item 6's fallback). Done when, beyond the per-screen checks:
+  the online app restarted with a plate not marked "engraving completed" shows that
+  guidance verbatim, and with none, shows none (RC28-M4).
 - **U4.** Sitting-mode screens (in S1's image), with S1's accessibility re-check: Orca
   speaks each screen on the target laptops with the chosen framework; and the sitting's
   next-start text (UI §10.3, addendum P-16): when the sitting drive shows work in
@@ -2599,10 +2646,14 @@ goes back to lane A or M first.
   rule (UI §4.4), and to treat a plate not shown as "engraving completed" as UI §8 step
   6, §8.2 and §4.6.3 "Resume" direct (the spec's §10.3 wording after the owner's edit of
   the P-16 copy, UI brainstorm ruling 2026-10-05 09:20Z, item 5), read from the sitting
-  drive's state as S2 and S6 keep it (PLAN-R28-M4). Depends: G, U1, S2, S4, S5, S6, U0. Done
-  when, beyond the per-screen checks: a sitting drive left with a payload write in
-  progress, and one with a plate not shown as "engraving completed", each show the spec's next-start text verbatim at the
-  next start, and a clean drive shows none (PLAN-R28-M4).
+  drive's state as S2 and S6 keep it and from S5's payload-write record; the sitting
+  drive holds no "engraving completed" mark (that is the online app's, U3), so U4 shows
+  the guidance whenever the drive shows a sitting's work in progress (PLAN-R28-M4;
+  RC28-M4). Depends: G, U1, S2, S4, S5, S6, U0. Done
+  when, beyond the per-screen checks: a sitting drive left with S5's payload-write
+  record set, and one with a sitting's work in progress and no such record, each show
+  the spec's next-start text verbatim at the next start, and a clean drive shows none
+  (PLAN-R28-M4; RC28-M4).
 - **U5.** Recovery manual pages (M0g `manual_commands`), reminders and calendar export
   (A11), printed pages (A11), the composed kit-note line offered for printing after
   "consent now". Depends: G, U1, A11, M0g, U0.
@@ -2618,8 +2669,9 @@ default, the label "Passphrase, hidden" (or its field's equivalent) with no leng
 its length and value only after the opt-in (addendum P-14 as amended by the UI
 brainstorm ruling 2026-10-05 09:20Z, item 4), and a secret display (words or an ms1
 string shown, not typed: the hot child's words, a seed loaded from its plate) shows its
-role and a label such as "Word 3 of 24, hidden", the words only after the opt-in (the
-spec's §10.1 after its R41-M1; PLAN-R28).
+role and a label such as "Word 3, hidden", with no word count, the count and the words
+only after the opt-in (the spec's §10.1 after its R41-M1; UI brainstorm ruling
+2026-10-05 09:30Z, item 2; RC28-M5).
 
 ### Lane R: release
 
@@ -2634,8 +2686,9 @@ spec's §10.1 after its R41-M1; PLAN-R28).
   (`mr-gui-tip-anchor-refresh`). Depends: U1 to U6, U0, A0, §9 item 4, A0d, O-10 (§9
   item 1: the second builder and the named release builder, under addendum G-13a; UI
   brainstorm ruling 2026-10-05 09:20Z, item 1; PLAN-R28-I1), Brian.
-  **Irreversible**: signing the artifacts (detached signatures, Apple
-  Developer ID and notarization, Windows certificate) needs Brian's typed go-ahead
+  **Irreversible**: signing `ATTESTATION-1` (the detached signatures) and the artifacts'
+  platform signatures (Apple Developer ID and notarization, Windows certificate;
+  RC28-N6) needs Brian's typed go-ahead
   naming the artifact hashes. Done when: two builders match on every unsigned artifact;
   signatures verify; A0's codec check, A0d's D13 checks and U0's verbatim-string test
   pass on the release invocation; the shipped tip anchor's height is within a stated
@@ -2691,10 +2744,19 @@ spec's §10.1 after its R41-M1; PLAN-R28).
     now" with its kit-note line printed;
   - an address-check sitting for a moved member and a restore-spending-wallet sitting
     (§4.6.6); the Recovery manual pages and calendar export printed for one setup;
-  - Open from plates on a clean computer; a spending-wallet send.
+  - Open from plates on a clean computer; a spending-wallet send;
+  - the SeedHammer engraving on its own USB-PD supply once its payload is written: the
+    Sitting app and the online app each killed while #4 engraves a plate, the engraving
+    completing undisturbed, so an app crash cannot interrupt an engraving (the spec's
+    §10.3 device claim, to be verified here; UI brainstorm ruling 2026-10-05 09:30Z,
+    item 1; RC28-M3).
   SeedHammer per §7's board table: R2 writes no OTP on #4 (S7b did), and mimic burns fall
   under §9 item 5 (R12-M3). Done when:
-  every checklist row passes, with result codes recorded.
+  every checklist row passes, with result codes recorded; if the PD-supply row finds
+  that a crash can interrupt an engraving, "or an engraving" goes back into the spec's
+  §10.3 crash copy ("both are false after a broadcast, or during a payload write or an
+  engraving"), its PD-supply sentence is withdrawn, and U1's and U4's verbatim texts
+  follow (09:30Z, item 1).
 - **R3. Mainnet rehearsal.** Brian's typed go-ahead, with seed provenance, the maximum
   amount and the sweep at the end decided by him (§9 item 7); seeds made fresh on his
   signers for this rehearsal, never the M15 seeds; the engraver is a new SeedHammer
@@ -2738,7 +2800,7 @@ every phase with a typed go-ahead or bench time (R12-N5):
 | F2, F3, F4, F6 | A7 |
 | F5, F7 | — |
 | F9a | F1 to F7, E4a, E3a, H0 (`ROLLBACK_REQUIRED` reading only; PLAN-R26-M1), Brian |
-| F9b | F9a, E4b, Brian |
+| F9b | F9a, E4b, O-10 (§9 item 1), Brian |
 | A0 | — |
 | A0d | A0, M0d |
 | A1 | M0b |
@@ -2783,10 +2845,11 @@ other. A0d defines the Sitting build's invocation that S1 adopts, so A0d does no
 on S1. #4's provisioning under S7's release is its own phase, S7b, after S7, so S4 (which
 S7 needs through U4) does not wait on S7 (UI brainstorm ruling 2026-10-05 04:15Z).
 O-10 (§9 item 1, the second builder and the named release builder) is an external gate,
-like Brian and the §9 items, with no incoming edge, so it adds no cycle; it gates S7 and
-R1, the signed releases, and not A0 or S1, whose builds before release pass on addendum
-G-13 alone (P-6's interim, extended to S1's pre-release builds by the UI brainstorm
-ruling 2026-10-05 09:20Z, item 1), so H0 and S4 on the critical path do not wait for it
+like Brian and the §9 items, with no incoming edge, so it adds no cycle; it gates F9b,
+S7 and R1, the signed releases, and not A0, S1 or F9a, whose builds before release pass
+on addendum G-13 alone (P-6's interim, extended to S1's pre-release builds by the UI
+brainstorm ruling 2026-10-05 09:20Z, item 1, and to F9a's rehearsal fork images by
+09:30Z, item 3; RC28-M8), so H0 and S4 on the critical path do not wait for it
 (PLAN-R28-I1).
 
 Long poles to R2: (1) the fork: E2 → E1 (E1 also behind M-1) → F1 → F9a (also behind E4a
@@ -2924,17 +2987,18 @@ Asked now (each blocks something):
    - O-6: D3 packaging, which is item 11;
    - O-7: OS minimums for a decade-long promise (glibc 2.28, the Windows build, the
      macOS deployment target);
-      - O-8: architectures; A0 and R1 build the proposed default, x86_64 on Linux and
+   - O-8: architectures; A0 and R1 build the proposed default, x86_64 on Linux and
      Windows and universal2 on macOS (addendum P-18), *pending* Brian, not asked now
      (UI brainstorm ruling 2026-10-05 06:36Z: "don't ask now"; PLAN-R28-M9): listed
      with the addendum's open items so it is not lost, but the one item of this list
      that is not asked now;
-      - O-10: who the second builder is, under G-13a, and who the named release builder
-     is, who makes G-10a's archive (R1); until then A0, and S1's builds used before
-     release (the H0 offline computer and the rehearsals), pass on G-13 alone (addendum
-     P-6's interim, extended to S1 by the UI brainstorm ruling 2026-10-05 09:20Z, item
-     1); S7's signed image and R1 depend on it (§6; PLAN-R28-I1);
-      - O-12: whether v1.0.1 is the FOSS release, which decides when G-10a's archive, the
+   - O-10: who the second builder is, under G-13a, and who the named release builder
+     is, who makes G-10a's archive (R1); until then A0, S1's builds used before release
+     (the H0 offline computer and the rehearsals) and F9a's rehearsal fork images pass on
+     G-13 alone (addendum P-6's interim, extended to S1 by the UI brainstorm ruling
+     2026-10-05 09:20Z, item 1, and to F9a by 09:30Z, item 3); F9b's release-signed fork
+     image, S7's signed image and R1 depend on it (§6; PLAN-R28-I1; RC28-M8);
+   - O-12: whether v1.0.1 is the FOSS release, which decides when G-10a's archive, the
      signatures and the attestations become public; R4 mirrors the archive by every
      builder and publishes it with the first public release (09:20Z item 2).
 2. (settled 03:40) Development and rehearsals use the existing fork key `846aa289…`. A
@@ -3962,3 +4026,33 @@ is UNVERIFIED (not fetched).
 | UI-R41 plan-side: lane U | Lane U's Done-when: the label "Passphrase, hidden" with no length, the length and value only after the opt-in (09:20Z item 4, amending P-14; U1 and the Slint table's P-14 row too); a secret display exposes its role and a label such as "Word 3 of 24, hidden", the words only after the opt-in (R41-M1) |
 | 09:20Z item 5 (owner edit of P-16's copy) | Spec-side; plan mirrors: U4's sitting next-start text uses the edited pointers and "a plate not shown as 'engraving completed'"; S2's no-write test excepts the writes the sitting's steps name (provisioning's writes, payloads and wipe payloads, a plan stick's wipe), tmpfs included |
 | Addendum defects AD1 to AD8 | The framework thread's; not edited here (flagged back), with one addition: whether G-10a's archive covers S7's Sitting image (PLAN-R28-M10) |
+
+### Re-check R28/R41
+
+`RECHECK-R28-R41.md` (targeted re-check of the PLAN-R28 and UI-R41 folds at 23d2c43,
+0C/0I/9M/7N; cited RC28-*), with the UI brainstorm rulings 2026-10-05 09:25Z (items 1
+and 2, cited 09:25Z) and 09:30Z (items 1 to 3, cited 09:30Z), which decide RC28-M3, M5
+and M8 and the two post-fold items, so those carry no *default* mark. The remaining
+*defaults* are named in their rows. No external fact is added in this round; the
+default signet's block-1 hash stays UNVERIFIED until A1 checks it against a node.
+
+| Finding | Fold |
+|---|---|
+| 09:25Z item 1: A1's block-1 fallback | A1's custom-signet mechanism kept and no longer *default*: `signet_challenge` on Core 29.0 and later, block 1's hash on 26.0 to 28.x (Brian's private-signet rehearsals may run on an older node); A1's Done-when verifies the pinned default-signet block-1 hash against a default-signet node's `getblockhash 1` (the explorers returned 403), the hash UNVERIFIED until then |
+| 09:25Z item 2: the holder's guide first | Confirmed: the guide reaches the holder first, before their precheck, and carries no number; the number is printed on the holder's own check sheet, sent once the creator types the precheck entry. *default* dropped in the header, A7's provisioning-number paragraph, A9 holder gate (2), A11 and S4 (the spec drops it too) |
+| RC28-M1 the spec's header | Spec-side: the header's "(*default*)" on the testnet chain dropped (09:20Z confirmed both the mapping and the Core 26/27 deprecation line); no plan change |
+| RC28-M2 testnet profile with no node | A1: a testnet profile created with no node reachable is bound at its first successful connection, before any address is shown (*default*, as the spec); A1 owns the chain label shown with the profile and the spec's testnet3 text for a Core 26 or 27 node, U1 rendering them; A1 fixture tests of both |
+| RC28-M3 P-16's extra edits (09:30Z item 1) | Confirmed as owner edits. The PD-supply sentence is a device claim: R2's checklist gains a row (the Sitting app and the online app each killed while #4 engraves, the engraving completing), and R2's Done-when says that if it fails, "or an engraving" goes back into the spec's §10.3 copy, the PD-supply sentence is withdrawn, and U1's and U4's verbatim texts follow |
+| RC28-M4 U4's next-start fixtures | S5 writes and clears a "payload write in progress" record on the sitting drive around each payload or wipe write, with a test; U4 reads it and shows the guidance whenever the drive shows a sitting's work in progress; the "engraving completed" mark is the online app's, so U3 shows the plate guidance at the online app's next start (A2's state), with a test |
+| RC28-M5 the secret display's label (09:30Z item 2) | Lane U's Done-when: "Word 3, hidden", with no word count; the count and the words only after the opt-in |
+| RC28-M6 the holder's missing line | A9 holder gate (3) and its test: a report missing the revision id, the `KEY_INVALID` value or the dump hash is refused and typed again, recording nothing (*default*, as the spec) |
+| RC28-M7 one entry against C3 | A9: an entry with that session's code missing or mistyped is refused and typed again before any verdict, but a revision id differing from the registered one is row C3 whether or not the session's code is there (*default*, as the spec); A9 test |
+| RC28-M8 F9a's builders (09:30Z item 3) | F9a's Done-when: the unsigned image passes addendum G-13 alone (its pre-release fork builds, the rehearsal images, as S1's); F9b, the release-signed fork image, needs two builders under G-13a, G-13 never standing in: O-10 added to F9b's Depends and to §6 row F9b (an external gate with no incoming edge; §6 re-checked: 60 phases, acyclic, S4 not downstream of O-10); the §6 note and §9 O-10 name F9a and F9b. The fork thread's F-703 entry is to match (09:30Z item 3; relayed by the coordinator, not edited here) |
+| RC28-M9 signet moves across 29.0 | A1: the profile records block 1's hash on every Core line, beside the challenge on 29.0 and later; a profile moved to 29.0 gains the challenge only after the block-1 hashes match, and one moved back to an older node is compared by its block-1 hash; fixture tests both ways and against another custom signet |
+| RC28-N1 §9 indentation | O-8, O-10 and O-12 indented 3 spaces, as O-1 to O-7 |
+| RC28-N2 A9's exposure sentence | Reworded: asks "During or since <that start>, did the SeedHammer …", the question being whether it left the user's sight or was connected to anything else |
+| RC28-N3 §0's spec baseline | §0 names 6cc002b, where the 09:20Z confirmations landed, as the spec baseline |
+| RC28-N4 header's 08:15Z paraphrase | The header gives 08:15Z's "with the guide or kit" as replaced, citing 08:35Z for the check sheet and the spec's R40-M1 with 09:25Z item 2 for the timing |
+| RC28-N5 the spec's "which" | Spec-side: "the creator sends that sheet to the holder once the precheck entry is typed" |
+| RC28-N6 R1's Irreversible line | "signing `ATTESTATION-1` (the detached signatures) and the artifacts' platform signatures" |
+| RC28-N7 row P1's citation | Spec-side: "printed" cited to the R40-M2 fold in row P1's user text |
