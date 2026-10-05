@@ -1608,7 +1608,8 @@ so a no-number input never equals any numbered input; the Sitting shows the mark
 the code, and it is typed online with the code, so A9 tells a no-number code by its
 mark, never by the code's value (spec step 6, PLAN-R27-M2), CHIPID check
 characters (computed over the CHIPID and the revision id together, UI brainstorm rulings
-2026-10-05 03:55Z and 04:40Z), the image-check failure rows as a fixed menu with shared
+2026-10-05 03:55Z and 04:40Z), the closing sitting's parentage outcomes (UI wizard step 7's list) as a fixed menu
+with A7 ids, the image-check failure rows as a fixed menu with shared
 row ids (S4 shows the id, A9 maps the pick the user types back to exposure): exactly the
 A7 id column of S4's outcome table, where "—" is no pick (R22-M5). The OTP-mismatch row
 has three sub-ids, each with its own id (UI brainstorm ruling 2026-10-05 04:15Z): (i) a
@@ -2020,8 +2021,9 @@ predicates:
   refused; step (1)'s fingerprint refusal after two confirmed retypes mapped online per
   branch: with a pass given the field, the retype; a pass without the field not
   counted; on the minting setup without one, a re-export showing <fp> as the retype
-  and one showing another fingerprint replacing P's exports and remaking the child
-  at step 3; on a later setup without one, the minting setup's check); a later setup's closing sitting
+  and one showing another fingerprint replacing P's exports and re-minting with the
+  child kept; a later setup's re-seat compare offering "the earlier export was
+  wrong" only before a field-given pass; on a later setup without one, the minting setup's check); a later setup's closing sitting
   planned with seed P and its passphrase, counted in the seed list and estimates; a
   parentage refusal shown with mr's remedy per kind (UI §4.6.4); a second child
   refused, the hot seat rules; for a new child the index from M0d's `hot_floor`, any
@@ -2200,8 +2202,8 @@ records, hot child's public record and, in a versioned optional section tested o
 M0e lands (not a Depends edge), the parentage form's inputs (its history values, seed
 P's seat fingerprint where it has one, `--hot-parent-fp` where the card needs it, the key record of every seat of P's
 letter whose fingerprint is unknown, as `--keys`, and each setup naming the record that has
-passed, with the record's parent letter, length, index and child fingerprint; the
-sitting adds every pass recorded on the sitting drive, S6), public strings; the holder plan's content. The
+passed, with the record's parent letter, length, index and child fingerprint and
+whether that run was given `--hot-parent-fp`; the sitting adds every pass recorded on the sitting drive, S6), public strings; the holder plan's content. The
 result channel back (codes typed) carries nothing else: recomputed pass codes, fixed-menu
 picks, and the spec's four typed returns that are not recomputed (a holder's key record,
 a passphrase seed's plate code, the engraver's CHIPID and revision id, and the
@@ -2670,7 +2672,8 @@ codes, holder sittings (`--seat-lines` for sealed or executor-mode heirs; a kit 
 re-check, policy, spending line, address check, restore spending wallet, whose
 seed-P export reaches the online app as a step-3 export does, not through the result
 channel), the hot child
-on the fallback. S6 writes a "run in progress" record to the sitting drive when a flow starts, naming the flow and its open step, updates it as steps complete and clears it when the flow ends or is abandoned (the state "a sitting's work in progress" means for U4's next-start text; no earlier phase defined it; 09:45Z item 2; RC2-M4). Depends: S2, M0d, M0e (every closing sitting's parentage run; or §9 item 6's fallback), M0g, F2 to F5, A10. S6 also records each passing parentage run on the sitting drive, keyed by the record (parent letter, length, index, child fingerprint), and picks UI §4.6.4's mismatch text (step (1)'s own outcomes; step (2)'s pass-keyed texts) from the plan stick's passes and the drive's, in any session (UI §4.6.4; review UI-Q43-fold-review-r5 M-3). Done when: a flow stopped at an open step leaves the record naming it, and a finished or abandoned flow leaves none; on the M15 set, a later setup passing first and the minting setup then mismatching with seed P mistyped, two setups in one session, and two setups in two sessions each pick the "a pass exists" text, and step (1)'s
+on the fallback. S6 writes a "run in progress" record to the sitting drive when a flow starts, naming the flow and its open step, updates it as steps complete and clears it when the flow ends or is abandoned (the state "a sitting's work in progress" means for U4's next-start text; no earlier phase defined it; 09:45Z item 2; RC2-M4). Depends: S2, M0d, M0e (every closing sitting's parentage run; or §9 item 6's fallback), M0g, F2 to F5, A10. S6 also records each passing parentage run on the sitting drive, keyed by the record (parent letter, length, index, child fingerprint) with whether
+the run was given `--hot-parent-fp`, and picks UI §4.6.4's mismatch text (step (1)'s own outcomes; step (2)'s pass-keyed texts) from the plan stick's passes and the drive's, in any session (UI §4.6.4; review UI-Q43-fold-review-r5 M-3). Done when: a flow stopped at an open step leaves the record naming it, and a finished or abandoned flow leaves none; on the M15 set, a later setup passing first and the minting setup then mismatching with seed P mistyped, two setups in one session, and two setups in two sessions each pick the "a pass exists" text, and step (1)'s
 fingerprint refusal and its unknown-fingerprint key refusal each pick their own text
 whatever the passes; S6 counts step (1)'s fingerprint retypes in the run's record on
 the sitting drive and, after two with the user's confirmation, shows the pass-keyed
@@ -4418,4 +4421,13 @@ Report: `/mnt/project-files/ui-brainstorm/reviews/UI-Q43-fold-review-r1.md`.
 | M-1, M-4 | S6: only passes given the field count; the verdict is a pick from UI §4.6.2's failure menu |
 | M-3 | A9 tests the exit's branches online; S6 tests only what the sitting shows and returns |
 | N-2 | M0e's device-loss source; "each of its answers"; the retype count on the sitting drive |
+| Others | Spec-side and FOLLOWUPS |
+
+### Review UI-Q43-fold-review-r11 (0 C / 0 I / 3 M / 2 N)
+
+| Finding | Fold |
+|---|---|
+| P2-1 | A10 and S6: each pass records whether its run was given `--hot-parent-fp` |
+| P2-2 | A7: the parentage outcomes as a fixed menu with ids |
+| P2-3, P2-4 | A9 tests |
 | Others | Spec-side and FOLLOWUPS |
