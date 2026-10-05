@@ -37,8 +37,8 @@ line reads "pending" until the owning thread files the primary entry.
   child's public record without the parent seed, with the closing sitting confirming
   parentage (UI spec §14 item 7). Plan phase M0e builds it. If it slips, plan §9 item 6
   applies.
-- Companion: mnemonic-refugium `design/SPEC_refugium_mr1.md` §9 Q43 (branch `claude/project-thread-4lxmv5`; reaches master with the next spec PR)
-- Status: open
+- Companion: mnemonic-refugium `design/SPEC_refugium_mr1.md` §9 Q43 (on master since PR 45, af81664)
+- Status: resolved. mnemonic-refugium spec PR 45 (merge af81664) added §5c *Minting from the hot child's public record* (`--hot-record`, `--hot-key`, `--hot-parent-passphrase`, tried children), `verify`'s parentage form, and the sharing form, which Brian ruled on a card (2026-10-05 13:43, "Every card": later setups' cards also name the shared hot child). Folded into UI §4.1, §4.6.1, §4.6.4, §4.6.5 and §14 item 7, and plan M0d, M0e and A9. Plan M0e now waits on the build's mirror of PR 45; plan §9 item 6 applies if that slips.
 
 ## mr-gui-verify-passphrase-ruling
 

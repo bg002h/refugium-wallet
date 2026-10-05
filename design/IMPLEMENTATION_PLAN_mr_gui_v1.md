@@ -150,8 +150,8 @@ Brian's typed go-ahead (R4). Until then no user exists (D5).
 sitting: F1 to F7, F9a and F9b are required for v1 (step 6 cannot engrave the card
 without F1; the spot-check needs F6; F7 removes the NFC OTP writer). F8 (loading a seed
 from its plate, closing runs on the SeedHammer) is not in v1; those runs use the offline
-computer, as the spec's fallback allows. If the mr1 hot-child spec change (M0e) slips,
-see §9 item 6.
+computer, as the spec's fallback allows. If the build of the mr1 hot-child change
+(M0e; spec PR 45 merged) slips, see §9 item 6.
 
 ## 2. What the recon found (summary)
 
@@ -165,7 +165,7 @@ so they do not pin the texts byte for byte; M0-pre records a golden corpus first
 mr never mints mk1 strings (it prints `mk encode` commands); watch descriptors come
 from `mr export`; `verify` takes no passphrase (open FOLLOWUP `mr-m11-passphrase-prompt`,
 a build item); `--hot-child` needs the parent seed (an mr1 spec change is needed first,
-with no FOLLOWUP yet); `--seat-lines` and "seat key:" are already built; mr1 PRs 32 to
+with no FOLLOWUP yet; since merged as mr1 PR 45, af81664, M0e); `--seat-lines` and "seat key:" are already built; mr1 PRs 32 to
 35 (guard cap and hand-out `--reorder-slot` refusal, journeys round 4, purpose number on
 the card, `NetworkNotGiven` retired so a run without `--network` is mainnet) are not
 yet built. Toolchain pin 1.85.0; md-codec by git rev; a miniscript `[patch]`. About 23
@@ -807,7 +807,7 @@ exit is custody text, not an online action: A9 shows it only for that state
 | Work | Repository | Owner |
 |---|---|---|
 | M-1 catch-up, M0 library API, `mr-cli` rebuilt on it | `mnemonic-refugium` (build branch) | thread "Begin the Refugium build"; asked by FOLLOWUPS pair (below) |
-| mr1 spec change: minting from the hot child's public record; verify with a passphrase if it needs a ruling (§14 item 11); kit-note "never Import Codex32" (§14 item 13) | `mnemonic-refugium` spec | thread "Reusing seeds across key slots"; FOLLOWUPS pair each |
+| mr1 spec change: minting from the hot child's public record (merged: PR 45, af81664, §9 Q43); verify with a passphrase if it needs a ruling (§14 item 11); kit-note "never Import Codex32" (§14 item 13) | `mnemonic-refugium` spec | thread "Reusing seeds across key slots"; FOLLOWUPS pair each |
 | E1 to E3 | `mnemonic-engrave` | a new thread "mnemonic-engrave for Refugium", started when this plan is green; FOLLOWUPS pair each |
 | F1 to F9b | `bg002h/seedhammer` | a new thread "SeedHammer fork for Refugium", started when this plan is green; FOLLOWUPS pair each |
 | No OTP rollback version, no TBYB and no partition table in any v1 fork image, enforced by F9a's and F9b's release check (`picotool info -a`; no partition table in the unsealed images built at fork main c0f9379, by the fork thread's report of 08:19Z; the sealed image UNVERIFIED until F9a's and F9b's release check) (UI brainstorm rulings 2026-10-05 07:40Z, item 1, and 08:10Z, item 4; R24-I1) | `bg002h/seedhammer` | thread "SeedHammer fork for Refugium"; this repo's FOLLOWUPS entry `mr-gui-f9-no-otp-rollback` (05cc6f4; its partition-table and power-on-boot text added at 1ed0eae; the fork thread's unsealed-image result of 08:19Z added at d2a5def, PLAN-R28-N1), companion mnemonic-engrave F-707 (bg002h/mnemonic-engrave commit 35daadb, PR 9, extended with the partition-table point at commit 3098076, PR 10, by the fork thread's report of 08:19Z; this repo's Companion line was added at ccdf915 and updated with 3098076 at da2be7e, PLAN-R27-N5); F-707 is the companion §4's cross-repo rule needs; whether a further entry goes in the fork's own tracker (`bg002h/seedhammer`, the entry's tier) is the UI brainstorm thread's call, which filed F-707 (R25-M9) |
@@ -1029,17 +1029,24 @@ refusal (equal to the lead mr1 §7a reads, by its E49 rule, from `mr current --s
 none. Risk set.
 
 **M0d. Sitting calls and the `sitting` feature.** `seat_records` (one composite call),
-`hot_child` (parentage check and public record), `verify_set` with seeds and passphrases
+`hot_child` (the parentage check, which runs mr1 `verify`'s whole parentage form with
+seed P and its passphrase, the floor and history rerun included and never the child's
+own words, mr1 §5c and §9 Q43; and the public record), `verify_set` with seeds and passphrases
 (closes FOLLOWUP `mr-m11-passphrase-prompt`; if the spec needs a ruling first,
 `mr-gui-verify-passphrase-ruling` gates this item), plate loading, the child-detection
 re-check, seat-key lines for holders. **The D13 boundary**: mr-codec has one `Seed` type
 for hot and cold seeds, and its modules mix online items with seed-taking ones (seeds,
 hot, history, export, bip85, kits, seatkey, plates), so the boundary is drawn item by
 item. The online build keeps exactly one seed call, `hot_public_record(words, index,
-hot_seat_path, network) -> HotRecord` (one seed, no passphrase, no seed set, no ms1: the
-hot child's letter, fingerprint, BIP 86 account xpub, hot seat key and first addresses
-at the stated index; a child's words do not encode its index, so the index is an input,
-and A9 checks it against `hot_floor`). Beside it, a seed-free `hot_floor(cards, retired,
+parent_passphrase, hot_seat_paths, network) -> HotRecord` (one seed, no passphrase of
+its own, no seed set, no ms1; `parent_passphrase` is the yes/no answer mr1 records as
+`--hot-parent-passphrase`, not a passphrase; the hot child's letter, fingerprint, the
+BIP 86, 84, 49 and 44 account xpubs, its key at this card's hot seat path and at each
+`--hot-on` card's hot seat path where that card has no Fingerprints TLV entry there
+(or `00000000`), and first addresses, at the stated index, as the `--hot-record` and
+`--hot-key` values mr1 §5c requires; a child's words do not encode its index, so the
+index is an input, and A9 checks it against `hot_floor`; spec thread companion notes
+to mr1 PR 45, af81664). Beside it, a seed-free `hot_floor(cards, retired,
 parent_letter)` gives the index the hot-seed field names (UI §4.6.4: from every card in
 the bundle, confirmed or not, and every retired child; it cannot disprove a card, so it
 can sit above mr's floor), refusing 16 or more with mr's text. Everything else that
@@ -1060,11 +1067,20 @@ path's record on the M15 hot child; the online word-1 letter equals the gated fo
 letter on every M15 seed; `hot_floor` tests on the M15 bundle with a retired child. Risk
 set.
 
-**M0e. Minting from the hot child's public record.** Waits on the mr1 spec change
-(UI §14 item 7; `mr-gui-m0e-hot-child-public-record`). Depends: spec PR, M0b, M0d.
-Done when: a mint from the public record is byte-identical to the parent-seed mint on
-the M15 vectors, and M0d's closing-sitting parentage check refuses a wrong child.
-Risk set.
+**M0e. Minting from the hot child's public record.** The mr1 spec change is merged
+(mnemonic-refugium PR 45, af81664: §5c *Minting from the hot child's public record*,
+§9 Q43; UI §14 item 7; `mr-gui-m0e-hot-child-public-record` resolved); M0e moves the
+build's record route (its "Build impact" list, mirrored by the build thread) into the
+library: `create` with `--hot-record` (tried values included), `--hot-key` and
+`--hot-parent-passphrase`, and the sharing form, `--hot-on` without `--hot`, which
+every later setup uses (Brian, decision card 2026-10-05 13:43, "Every card"; UI
+§4.6.1). Depends: the build's mirror of PR 45, M0b, M0d. Done when: a mint from the
+public record is byte-identical to the parent-seed mint on the M15 vectors where the
+parent run's search takes the same index; mr1 §5c's `--hot-on` record vector (S, then
+V with `--hot-on S`) passes; a sharing-form card, from a record, names the first
+card's child, and a "no" to its own-card question is refused; M0d's closing-sitting
+parentage check refuses a wrong child (another index, another passphrase) and the
+child's own words given as seed P. Risk set.
 
 **M0f. Shared texts.** The CLI's rewrites of library error texts move into the library
 so `mr` and `mr-gui` show the same words. The seed-shaped-text matcher moves to the
@@ -1948,9 +1964,12 @@ predicates:
   new heir seed; the shared-child rules; step 5 showing only the new plates;
 - the "What you will need" estimates (typing, engraving hours, cycles) from the
   library's plan;
-- the hot-child rules: first setup only, a second child refused, the hot seat rules;
-  the index from M0d's `hot_floor`, any other stated index refused before
-  `hot_public_record` is called; the hot seed read only through `hot_public_record`;
+- the hot-child rules: the first setup mints the child from its record and every later
+  setup names it by the sharing form (UI §4.6.1), mr's own-card question shown and
+  answered by the user; a second child refused, the hot seat rules; the index from
+  M0d's `hot_floor`, any other stated index refused before `hot_public_record` is
+  called; every child typed and not used passed as a tried `--hot-record` value; the
+  parent-passphrase answer; the hot seed read only through `hot_public_record`;
 - the step-4 consents (`--reorder-slot`, `--lockup-slot`, `--lockup-no-window`) and
   `--check-all-epochs`, recorded into the setup (A2); a `create` refusal for a lock-up
   row or its window shown with mr's text and the opening dates and safe gap mr prints
@@ -2808,7 +2827,7 @@ every phase with a typed go-ahead or bench time (R12-N5):
 | M0b | M0a, A9a |
 | M0c | M0b |
 | M0d | M0c |
-| M0e | mr1 spec change, M0b, M0d |
+| M0e | the build's mirror of mr1 PR 45, M0b, M0d |
 | M0f | M0b |
 | M0g | M0c |
 | E1 | M-1, E2, A0 |
@@ -2876,7 +2895,7 @@ brainstorm ruling 2026-10-05 09:20Z, item 1, and to F9a's rehearsal fork images 
 Long poles to R2: (1) the fork: E2 → E1 (E1 also behind M-1) → F1 → F9a (also behind E4a
 and F2 to F7; F9b, for S7, also behind E4b) → S3 → S4 → S5 → U4 → S7 → S7b, and R1 in
 parallel → R2; (2) the library: M-1 → M0-pre → M0a → M0b → M0c → M0g → A2 → A9 → S4 and
-U3; (3) the mr1 spec change behind M0e; (4) Brian's bench time (H0, E3b, S4's real
+U3; (3) the build's mirror of the mr1 spec change behind M0e (spec merged, PR 45); (4) Brian's bench time (H0, E3b, S4's real
 board, S7b, R2), which gates (1) and (2) through H0 and E3b. Start at once and in
 parallel: M-1, E2, E3a, A0, then A3a, A7 and F5, F7; E4b and the open §9 items go to
 Brian now, except O-8, which is *pending* Brian and not asked now (UI brainstorm ruling
@@ -2950,8 +2969,8 @@ need more than one board; S7 waits for #4's revision id (UI brainstorm rulings
    §9 item 3); its PIN-server question (UI §14 item 3) returns with it.
 7. **Reproducible builds** proven for Linux and Windows in the spike; macOS not yet
    (addendum G-14), nor the Sitting image as configured (S1) (addendum P-19).
-8. **The mr1 hot-child spec change slips** (M0e), and with it the default journey's
-   spending wallet. §9 item 6 sets the fallback.
+8. **The build of the mr1 hot-child change slips** (M0e; the spec is merged, PR 45),
+   and with it the default journey's spending wallet. §9 item 6 sets the fallback.
 9. **Hardware unknowns** (H0): a negative answer forces spec changes; H0 runs early so
    they land before U3. A SeedHammer with a revision id that has no record, a row outside §3b's set whose value differs from the record for its id (08:05Z, item 4),
    a white-label anomaly, or a row it
@@ -3033,7 +3052,7 @@ Asked now (each blocks something):
    Sitting release's minisign key holder.
 5. Pico 2 and 16 MB RP2350B (Pico Plus 2 W) boards as consumables: their OTP burns, the retail-mimic
    preparation included, need no per-board go-ahead (*default*).
-6. If the mr1 hot-child spec change slips: v1 ships with the hot child minted in a
+6. If the build of the mr1 hot-child change slips (the spec is merged, PR 45): v1 ships with the hot child minted in a
    sitting from the parent seed (as mr does today), or v1 waits (*default*: wait).
 7. Mainnet rehearsal (R3): seed provenance, maximum amount, sweep; publishing v1.0.1
    (R4).
@@ -4134,3 +4153,12 @@ recommendation" (addendum draft 29, refugium-wallet PR 8).
 | O-6 the .deb | Decided: the .deb ships (it installs the udev rules). §9 item 11 settled; the 11:00Z table's O-6 row stays as history |
 | O-5 embedded system | Decided: the Sitting image is not an embedded system under the royalty-free licence. §9 item 1 |
 | O-1 macOS half of G-13 | Decided: runs on the 13764k self-hosted runner. §9 item 1 |
+
+### mr1 spec PR 45 (§9 Q43) and Brian's decision 2026-10-05 13:43 ("Every card")
+
+| Item | Fold |
+|---|---|
+| Spec change merged | M0e: depends on the build's mirror of PR 45 (af81664), not on a spec PR; its Done-when gains the `--hot-on` record vector, the sharing form and the wrong-child cases; risk 8, the cut line and §9 item 6 now name the build, not the spec |
+| Companion note 1 | M0d: `hot_public_record(words, index, parent_passphrase, hot_seat_paths, network)`, returning the BIP 84, 49 and 44 account xpubs beside BIP 86 and the key at a `--hot-on` card's hot seat path when that card has no fingerprint there |
+| Companion note 2 | M0d: `hot_child`'s parentage check runs mr1 `verify`'s whole parentage form with seed P and its passphrase, the history rerun included, never the child's words |
+| "Every card" | A9: every later setup names the child by the sharing form, the user answering mr's own-card question; tried children and the passphrase answer passed to `create` |
