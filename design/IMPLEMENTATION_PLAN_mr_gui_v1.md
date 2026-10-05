@@ -16,8 +16,9 @@
 > 0C/0I/5M. **Draft 8** folds the Minors and Nits of rounds R1 to R6 (`PLAN-R1-A.md` to
 > `PLAN-R6.md`), in the separate thread Brian asked for (02:01), with UI spec draft 22,
 > its cross-file asks, and two UI brainstorm rulings of 03:07Z (an unrecorded board
-> revision; the production profile's scope); no Critical or Important was folded. The
-> fold tables are §10.
+> revision; the production profile's scope); no Critical or Important was folded. A
+> re-check of draft 8, R7 (`PLAN-R7.md`, 0C/1I/9M/5N), is folded into draft 8 too, its
+> Important by the UI brainstorm ruling of 03:25Z. The fold tables are §10.
 > Brian asked for the plan on 2026-10-05 01:08 ("Start plan then!"), after agreeing that it is written without a GUI framework: everything below
 > the screens is planned in full, and a framework gate (G) stands before the screens.
 > Process: this plan is reviewed to 0 Critical / 0 Important before any code. Each
@@ -140,11 +141,16 @@ draft 19). Brian settled errata 10 and 11 on 2026-10-05 at 01:55.
    consents (`--reorder-slot`, `--lockup-slot`, `--lockup-no-window`) are passed (PR
    32, kept at every hand-out by PR 33). The card records no consent, so the app
    stores them, and "Open a setup from its plates" reads them back from the creator's
-   kit notes. A refusal is handled by kind (UI draft 20 §7): a reorder offers "consent
-   now" (Advanced) or a move to a new set; a short window offers the longest lead mr
-   allows, then only the move; any other kind (a lock-up row handed out without
-   `--lockup-slot`, a row that has ended) offers only the move, or, after a restore,
-   entering the consent lines again (UI draft 22 §7).
+   kit notes. A refusal is handled by kind (UI draft 22 §7; UI brainstorm ruling
+   2026-10-05 03:25Z). A refusal for `--reorder-slot` or `--lockup-slot` (the latter a
+   "missing stored consent", for example a lock-up row handed out without
+   `--lockup-slot` after "lines lost") shows mr's text, then offers Advanced "consent
+   now", recorded as a kit-note line, or the move. "Consent now" is never offered for
+   `--lockup-no-window`: a window refusal follows the short lock-up window row
+   (`current` at the longest lead mr allows, or the move) (R18-I1); nor for
+   `--open-slot`, which is §10.2's confirmation at each hand-out and is never stored.
+   Any other refusal (a row that has ended) offers only the move. In every case,
+   entering the kit-note consent lines again is a further way back.
 5. mr mints no mk1 strings today; `create` from the library will (§4.1 table gains
    `mint_mk1`, and `export_descriptors` for the watch wallet).
 6. The payload digest comes from the packed blob; the online app enforces 255 records
@@ -154,7 +160,9 @@ draft 19). Brian settled errata 10 and 11 on 2026-10-05 at 01:55.
    white-label rows with the retail state recorded in the hardware inventory; any
    override (it can change the BOOTSEL USB id) counts as an OTP mismatch, so the
    engraver is condemned (§4.4). Retail units write these on the device and one string
-   is the board revision, so H0 records the expected values per board revision.
+   is the board revision, so H0 records the expected values per board revision. A
+   revision with no recorded values is refused, not condemned, until its values are
+   recorded (§3a, S4).
 8. Secret text fields are a custom widget (§10.1); macOS capture exclusion is "asks the
    OS to exclude" (a known ScreenCaptureKit gap); Linux cannot.
 9. Secure Boot: off on the offline computer. A shim route (Debian's shim plus an
@@ -164,8 +172,8 @@ draft 19). Brian settled errata 10 and 11 on 2026-10-05 at 01:55.
 10. T2 Macs are **not supported** as the offline computer in v1 (Brian, 01:55)
     (§4.6.2).
 11. Network refusal on the Sitting image: the image carries no network, Wi-Fi,
-    Bluetooth or cellular-modem drivers (built in or modules). (Brian, 01:55): network
-    hardware with no driver bound counts as off; any bound network or modem driver,
+    Bluetooth or cellular-modem drivers (built in or modules). Network hardware with no
+    driver bound counts as off (Brian, 01:55). Any bound network or modem driver,
     `wwan` class device or non-loopback interface refuses (*default*, UI R17-I4)
     (§4.6.2). No override.
 12. **Release manifest.** A Sitting release is one file: the image (N bytes) followed by
@@ -189,9 +197,9 @@ draft 19). Brian settled errata 10 and 11 on 2026-10-05 at 01:55.
 | 96-digit Standard SeedQR within the fork's QR size cap | F5 | F5 vector |
 | Write-protect stick models (§4.6.2, Advanced) | H0 tests candidate models with a raw write; S2 lists the ones that passed | H0 row; S2 list |
 | KDF, passphrase strength floor, auto-lock (§10.3) | A5: Argon2id, 256 MiB, 3 passes, 1 lane, raised until one unlock takes at least 1 s on the slowest supported machine; floor: zxcvbn score 3 or more and 12 characters or more; auto-lock after 10 minutes idle and on system sleep. The parameters are stored in the file's header, so they can be raised later; A5 names the slowest supported machine and an upper bound for one unlock there | A5 tests and benchmark |
-| The RP2350-E10 absolute block in the expected flash map (§4.4) | picotool 2.3.1's `load` (default build, with RP2350 A2 support) skips a UF2's RP2350-E10 absolute block (default location `0x10ffff00`) and only records its address; E3a confirms on hardware what an install leaves there, and the expected map states it | E3a's dump after an install; the expected map in S4's table |
+| The RP2350-E10 absolute block in the expected flash map (§4.4) | picotool 2.3.1's `load` (default build, with RP2350 A2 support) skips a UF2's RP2350-E10 absolute block (default location `0x10ffff00`) and only records its address; S4 confirms on the 16 MB mimic board what an install leaves there (on E3a's 4 MB Pico 2 that address aliases), and the expected map states it | S4's dump after an install on a mimic board; the expected map in S4's table |
 | T2 Macs (§4.6.2) | Not supported (Brian, 01:55) | Draft 19 text |
-| White-label and other retail OTP rows (§14 item 8, §4.4) | Erratum 7; H0 records retail values per board revision by a raw read of SeedHammer #1, by row address: `CRIT1` (0x040 to 0x047), `BOOT_FLAGS0` (0x048 to 0x04a), `FLASH_DEVINFO` (0x054), `USB_BOOT_FLAGS` (0x059 to 0x05b), `USB_WHITE_LABEL_ADDR` (0x05c) and the white-label structure it points to, and the page locks of all 64 pages (0xf80 to 0xfff); it adds them to mnemonic-engrave's hardware inventory. A revision with no recorded values is refused at the precheck ("cannot check this board revision yet"), not condemned, and provisioned later once a raw read of a retail unit of that revision records them (UI brainstorm ruling 2026-10-05 03:07Z) | H0 row; S4 test against those values, and S4's provoked unrecorded-revision refusal |
+| White-label and other retail OTP rows (§14 item 8, §4.4) | Erratum 7; H0 records retail values per board revision by a raw read of SeedHammer #1, by row address: `CRIT1` (0x040 to 0x047), `BOOT_FLAGS0` (0x048 to 0x04a), `FLASH_DEVINFO` (0x054), `USB_BOOT_FLAGS` (0x059 to 0x05b), `USB_WHITE_LABEL_ADDR` (0x05c) and the white-label structure it points to, and the page locks of all 64 pages (0xf80 to 0xfff); it adds them to mnemonic-engrave's hardware inventory. A revision with no recorded values is refused at the precheck ("cannot check this board revision yet"), not condemned, and provisioned later once a raw read of a genuine retail unit of that revision records them; a revision is the pair (silicon revision read from the chip, board version from the white label) (UI brainstorm rulings 2026-10-05 03:07Z and 03:25Z) | H0 row; S4 test against those values, and S4's provoked unrecorded-revision refusal |
 
 ## 4. Repositories and who owns what
 
@@ -234,21 +242,24 @@ with the M15 test seeds on signet: the button route on SeedHammer #1, the Edge e
 route, Coldcard USB data off, export, registration, address display and signing at
 `m/270028'` on Coldcard Mk4/Edge and Jade (Jade with its PIN server only if §9 item 3
 allows it on a test device), the Coldcard Q SeedQR check, write-protect stick models,
-and a raw OTP read (no write), with E3a's pinned picotool, of SeedHammer #1's rows the
-precheck compares, every redundant copy included: `CRIT1` (eight copies), `BOOT_FLAGS0`
-(all three copies, `FLASH_DEVINFO_ENABLE` included), `FLASH_DEVINFO`, `USB_BOOT_FLAGS`
-(three copies), `USB_WHITE_LABEL_ADDR` and the white-label structure, and the `LOCK0`
-and `LOCK1` rows of all 64 pages (row addresses in §3a); it confirms that these retail
-rows leave BOOTSEL reachable, and records the board revision of #3 by a raw read too (no
-write); a read of the explicit 16 MB range in BOOTSEL on SeedHammer #1 completes with no
-boot-ROM refusal (UI §4.4 marks this *inferred*; the erase over that range is confirmed
-at S4 on #2). Depends: M-1 (vectors at 270028), A3a (transport and recorder), E3a's
-picotool pin, Brian at the bench. Delivers: a table (item, device and firmware, outcome,
-the spec text it confirms or changes); recorded Coldcard and Jade transcripts for A3b;
-the retail value of every row read, by row address and per board revision, added to
-mnemonic-engrave's hardware inventory. Done when: every row has an outcome; the
-transcripts replay through A3a; any negative outcome is filed as a spec change before U3
-starts.
+and a raw OTP read (no write), with E3a's pinned picotool, of SeedHammer #1's and #2's
+rows the precheck compares, every redundant copy included: `CRIT1` (eight copies),
+`BOOT_FLAGS0` (all three copies, `FLASH_DEVINFO_ENABLE` included), `FLASH_DEVINFO`,
+`USB_BOOT_FLAGS` (three copies), `USB_WHITE_LABEL_ADDR` and the white-label structure,
+and the `LOCK0` and `LOCK1` rows of all 64 pages (row addresses in §3a); it confirms
+that these retail rows leave BOOTSEL reachable, and records the board revision of #3 by
+a raw read too (no write). A board revision is the pair of silicon revision (as
+`picotool info -a` reads it from the chip) and board version (from the white-label
+structure); S4 needs #2's pair recorded, so if #2's differs from #1's, #2's own read
+records it (UI brainstorm ruling 2026-10-05 03:25Z); a read of the explicit 16 MB range
+in BOOTSEL on SeedHammer #1 completes with no boot-ROM refusal (UI §4.4 marks this
+*inferred*; the erase over that range is confirmed at S4 on #2). Depends: M-1 (vectors
+at 270028), A3a (transport and recorder), E3a's picotool pin, Brian at the bench.
+Delivers: a table (item, device and firmware, outcome, the spec text it confirms or
+changes); recorded Coldcard and Jade transcripts for A3b; the retail value of every row
+read, by row address and per board revision, added to mnemonic-engrave's hardware
+inventory. Done when: every row has an outcome; the transcripts replay through A3a; any
+negative outcome is filed as a spec change before U3 starts.
 
 ### Lane M: the format library (mnemonic-refugium)
 
@@ -279,14 +290,16 @@ returning the M0a model. Add `mint_mk1` (the set's mk1 strings) and `export_desc
 (watch descriptors per member, split by chain and multipath). The network is a required
 typed argument on every entry point, never an `Option`. The 24-word default and the
 12-word override (D15) are library rules. The guard sweep's "checked to epoch c" and
-`--check-all-epochs` are returned in the result. Long runs take a cancel flag and report
-progress. Input: the flag-disposition table (A9a). Depends: M0a, A9a. Done when: the
-full `mr-cli` suite at the M-1 head passes and the golden corpus is byte-identical with
-`mr-cli` rebuilt on the call; the API carries exactly the flags A9a's table offers; new
-tests for collect mode (a draft with N problems returns N), cancel, no network-less
-entry point (a compile-fail test; the CLI maps a missing `--network` to mainnet, as PR
-35 says), the 12-word refusal without the override, `mint_mk1` against the M15 set's mk1
-vectors, and `export_descriptors` imported into Core regtest (A1). Risk set (minting).
+`--check-all-epochs` are returned in the result, with the hand-out consents the draft
+carries (`--reorder-slot`, `--lockup-slot`, `--lockup-no-window`), which A2 records.
+Long runs take a cancel flag and report progress. Input: the flag-disposition table
+(A9a). Depends: M0a, A9a. Done when: the full `mr-cli` suite at the M-1 head passes and
+the golden corpus is byte-identical with `mr-cli` rebuilt on the call; the API carries
+exactly the flags A9a's table offers; new tests for collect mode (a draft with N
+problems returns N), cancel, no network-less entry point (a compile-fail test; the CLI
+maps a missing `--network` to mainnet, as PR 35 says), the 12-word refusal without the
+override, `mint_mk1` against the M15 set's mk1 vectors, and `export_descriptors`
+imported into Core regtest (A1). Risk set (minting).
 
 **M0c. Checks and hand-out as structured calls.** `verify_set`, `verify_plate`,
 `closing_checklist` (structured items, not shell lines), `plates_to_destroy` (new),
@@ -296,20 +309,25 @@ guard `member`/`address` apply (the open-member guardrail and its confirmation, 
 clamped-lock confirmation, the later-deposit reorder and lock-up window tests with the
 consents passed in) as M0a diagnostics, and on a lock-up window refusal the longest lead
 mr allows for that row (mr1 §7a step (2)), or "no longer lead" when none is longer than
-the lead used; each refusal carries its kind (reorder, short window, or other); `mr
-member`/`mr address` rebuilt on it. Every consent flag `member`/`address` take
-(`--open-slot`, `--accept-clamped`, `--reorder-slot`, `--lockup-slot`,
-`--lockup-no-window`, `--accept-deadline`, `--beyond-horizon`, and
-`--accept-unconfirmed-seeds` and `--compromised`) has a row in A9a's table: recorded,
-confirmed at each hand-out, or never offered. Depends: M0b. Done when: golden corpus
-byte-identical (`member` and `address` included); new tests for `plates_to_destroy` over
-every UI spec §8.2 change kind, `verify_plate` per failure kind, `closing_checklist`'s
-items against the CLI's lines on the M15 set, and `hand_out`'s open-member,
-clamped-lock, reorder, lock-up, deadline and beyond-horizon refusals with and without
-each consent, each with its kind, and the longest lead returned on a window refusal
-(equal to the lead mr1 §7a reads, by its E49 rule, from `mr current --slot S --lead
-<horizon> --min-lead M` on the same row), and "no longer lead" when there is none. Risk
-set.
+the lead used; each refusal carries its kind (reorder, short window, missing stored
+consent, open-member confirmation, or other), and a window refusal is always of the
+short-window kind, so "consent now" is offered only for `--reorder-slot` and
+`--lockup-slot` (UI brainstorm ruling 2026-10-05 03:25Z); `mr member`/`mr address`
+rebuilt on it. Every consent flag `member`/`address` take (`--open-slot`,
+`--accept-clamped`, `--reorder-slot`, `--lockup-slot`, `--lockup-no-window`,
+`--accept-deadline`, `--beyond-horizon`, and `--accept-unconfirmed-seeds` and
+`--compromised`) has a row in A9a's table: recorded, confirmed at each hand-out, or
+never offered. Depends: M0b. Done when: golden corpus byte-identical (`member` and
+`address` included); new tests for `plates_to_destroy` over every UI spec §8.2 change
+kind, `verify_plate` per failure kind, `closing_checklist`'s items against the CLI's
+lines on the M15 set, and `hand_out`'s open-member, clamped-lock, reorder, lock-up,
+deadline and beyond-horizon refusals with and without each consent, each with its kind
+(a lock-up row without `--lockup-slot` as a missing stored consent, an ended row as
+other, every window refusal as short window and never offering "consent now", an
+`--open-slot` refusal as the confirmation), and the longest lead returned on a window
+refusal (equal to the lead mr1 §7a reads, by its E49 rule, from `mr current --slot S
+--lead <horizon> --min-lead M` on the same row), and "no longer lead" when there is
+none. Risk set.
 
 **M0d. Sitting calls and the `sitting` feature.** `seat_records` (one composite call),
 `hot_child` (parentage check and public record), `verify_set` with seeds and passphrases
@@ -320,9 +338,9 @@ for hot and cold seeds, and its modules mix online items with seed-taking ones (
 hot, history, export, bip85, kits, seatkey, plates), so the boundary is drawn item by
 item. The online build keeps exactly one seed call, `hot_public_record(words, index,
 hot_seat_path, network) -> HotRecord` (one seed, no passphrase, no seed set, no ms1: the
-hot child's letter, the stated index checked against the floor, fingerprint, BIP 86
-account xpub, hot seat key and first addresses; a child's words do not encode its index,
-so the index is an input). Beside it, a seed-free `hot_floor(cards, retired,
+hot child's letter, fingerprint, BIP 86 account xpub, hot seat key and first addresses
+at the stated index; a child's words do not encode its index, so the index is an input,
+and A9 checks it against `hot_floor`). Beside it, a seed-free `hot_floor(cards, retired,
 parent_letter)` gives the index the hot-seed field names (UI §4.6.4: from every card in
 the bundle, confirmed or not, and every retired child; it cannot disprove a card, so it
 can sit above mr's floor), refusing 16 or more with mr's text. Everything else that
@@ -379,8 +397,8 @@ included), refuses altered lines, never yields a consent the line does not state
 a line naming `--open-slot` yields no open-slot consent, so `hand_out` still asks the
 open-member confirmation (tested end to end); a line composed for a row that also holds
 `--lockup-slot` reads back with both. These tests use a set whose kit notes state each
-consent (R4-B suggests mr's `m13a` stress set or the `m14_regtest` set; M0g names it),
-not only the M15 set, whose rows may need none. Risk set.
+consent (mr's `m13a` stress set or `m14_regtest` set, picked before the tests are
+written), not only the M15 set, whose rows may need none. Risk set.
 
 ### Lane E: mnemonic-engrave (cross-repo)
 
@@ -412,21 +430,24 @@ md-codec; me's own tests pass.
 **E3a. OTP tooling, rehearsal and the picotool pin.** Owns the picotool version
 decision: one pinned picotool (2.3.1 by overlay with its pico-sdk, or 2.2.0-a4 if
 2.3.1's field names, `otp set` copy behaviour or erase semantics differ in a way the
-runbook did not cover), used by H0, E3a, S1, S4 and the fork's `nix develop`. Then:
-`DISABLE_OTP_BOOT` write and read-back, `KEY_INVALID` 0xC as an accepted state in the
-rehearsal script and its `--sh2-verify-valid` mode, the precheck UI §4.4 lists (page
-locks, `ENABLE_OTP_BOOT` clear, `FLASH_DEVINFO_ENABLE` and `FLASH_DEVINFO`, the
-white-label rows against H0's values), raw reads of all three copies of each boot-flag
-row, explicit-range erase and save (§3a; a 4 MiB range on the 4 MB Pico 2, where a 16
-MiB range would read aliases, so the 16 MiB range is proved only in S4), and a
-**rehearsal profile**: the expected OTP state with a rehearsal key in slot 0 in place of
-SeedHammer's, no white-label comparison, and `FLASH_DEVINFO_ENABLE` and `FLASH_DEVINFO`
-compared with the board's own values read before the run, stating the rows it cannot
-prove (slot 0's identity, white-label and `FLASH_DEVINFO` retail values, flash map above
-4 MB). Depends: §9 item 5 (consumable burns). Done when: the whole OTP sequence passes
-on 4 MB Pico 2 boards under the rehearsal profile, including an injected unequal copy
-that the check refuses. Pico 2 boards are consumables bought for rehearsal; their burns
-need no per-board go-ahead (§9 item 5 confirms).
+runbook did not cover), used by H0, E3a, S1, S4 and the fork's `nix develop`. The pin is
+E3a's first deliverable, recorded before any board work; H0 and S1 wait only on it, not
+on the rest of E3a. Then: `DISABLE_OTP_BOOT` write and read-back, `KEY_INVALID` 0xC as
+an accepted state in the rehearsal script and its `--sh2-verify-valid` mode, the
+precheck UI §4.4 lists (page locks, `ENABLE_OTP_BOOT` clear, `FLASH_DEVINFO_ENABLE` and
+`FLASH_DEVINFO`, the white-label rows against H0's values), raw reads of all three
+copies of each boot-flag row, explicit-range erase and save (§3a; a 4 MiB range on the 4
+MB Pico 2, where a 16 MiB range would read aliases, so the 16 MiB range is proved only
+in S4), and a **rehearsal profile**: the expected OTP state with a rehearsal key in slot
+0 in place of SeedHammer's, no white-label comparison, and `FLASH_DEVINFO_ENABLE` and
+`FLASH_DEVINFO` compared with the board's own values read before the run (the precheck's
+comparison against H0's values is wired when H0's table lands and is tested in S4, so
+E3a's own Done-when does not need H0), stating the rows it cannot prove (slot 0's
+identity, white-label and `FLASH_DEVINFO` retail values, flash map above 4 MB). Depends:
+§9 item 5 (consumable burns). Done when: the whole OTP sequence passes on 4 MB Pico 2
+boards under the rehearsal profile, including an injected unequal copy that the check
+refuses. Pico 2 boards are consumables bought for rehearsal; their burns need no
+per-board go-ahead (§9 item 5 confirms).
 
 **E3b. First real SeedHammer.** E3a's OTP steps on SeedHammer #1, which already trusts
 `846aa289…` in slot 1: `DISABLE_OTP_BOOT`, and `KEY_INVALID` only if §9 item 14 allows
@@ -503,7 +524,9 @@ container vectors under the app's own `Cargo.lock`, since the app resolves its o
 `bitcoin`, `secp256k1` and patched `miniscript`. The D13 checks are A0d. Depends: none
 (the toolchain number is fixed after G; until then 1.92). Done when: two builds of the
 headless binary match on each platform; the codec check runs in CI and fails on a
-deliberately duplicated codec; the vector-replay crate passes.
+deliberately duplicated codec; the vector-replay crate passes on the vectors that exist
+when A0 runs, and is re-run when M-1 re-mints mr-codec's corpus and when E1 adds me's
+mr1 container vectors.
 
 **A0d. D13 checks.** The online `mr-gui` depends on `mr-codec` without `sitting`; only
 the Sitting build enables it. A0d defines the Sitting build's cargo invocation, which
@@ -546,22 +569,36 @@ hot-balance ceiling, D-1 to D-5 items and epoch status tags (Refresh soon, Move 
 Open), the epoch names (Origin, Roman numerals, "(mr epoch n)", Arabic above XXXIX,
 accessible names), estimated dates when no node is reachable (never amounts), the
 waypoint watch of the compromise flow; every address hand-out goes through M0c's
-`hand_out` with the recorded consents, and a refusal carries mr's ways out by kind
-(reorder: "consent now" in Advanced, recorded with a kit-note line, or a move to a new
-set; short window: the longest lead, then only the move; any other kind: only the move,
-or entering the consent lines again after a restore); consents read back from the kit
-notes when a setup is opened from its plates, with a per-setup "consents entered" mark
-set when the user confirms the lines, even when every line reads "needs no consent", and
-Receive asking for the lines before the first hand-out until it is set. Depends: M0b,
-M0c, M0g, A1. Done when: model tests from mr-codec vectors and regtest scenarios
-(deposit, epoch roll, deadline near, compromise waypoint, a reorder refusal cured by
-"consent now" with its kit-note line composed, a window refusal answered at the longest
-lead and, when that is refused, offering only the move, a window refusal with no longer
-lead going straight to the move, a setup opened from its plates asking for its consents
-before any hand-out and then handing out with the parsed consents, on M0g's set whose
-kit notes state each consent, the "consents entered" mark set by confirming lines that
-all need no consent, and a refusal of another kind offering only the move, or
-re-entering the lines after a restore), and unit tests for the epoch naming.
+`hand_out` with the recorded consents, and a refusal carries mr's ways out by kind (UI
+brainstorm ruling 2026-10-05 03:25Z: a refusal for `--reorder-slot` or for
+`--lockup-slot`, a missing stored consent such as a lock-up row handed out without
+`--lockup-slot` after "lines lost": mr's text, then Advanced "consent now", recorded as
+a kit-note line, or a move to a new set; never "consent now" for `--lockup-no-window`,
+since a window refusal always follows the short lock-up window row, the longest lead,
+then only the move (R18-I1), nor for `--open-slot`, which is §10.2's confirmation at
+each hand-out and never stored; any other kind, such as an ended row: only the move; in
+every case, entering the kit-note consent lines again is a further way back); consents
+read back from the kit notes when a setup is opened from its plates, with a per-setup
+"consents entered" mark (UI brainstorm ruling 2026-10-05 03:25Z): set at create for a
+setup created in the app; after a restore, Receive asks once, before the first hand-out,
+for the consent lines, and confirming them (even when every line reads "needs no
+consent") or answering "lines lost" or "none" sets it, the last two with no stored
+consents; it is not a gate beyond that question. Depends: M0b, M0c, M0g, A1. Done when:
+model tests from mr-codec vectors and regtest scenarios (deposit, epoch roll, deadline
+near, compromise waypoint, a reorder refusal cured by "consent now" with its kit-note
+line composed, a window refusal answered at the longest lead and, when that is refused,
+offering only the move, a window refusal with no longer lead going straight to the move,
+a setup opened from its plates asking for its consents before any hand-out and then
+handing out with the parsed consents, on M0g's set whose kit notes state each consent,
+the "consents entered" mark set at create for a setup made in the app, set by confirming
+lines that all need no consent, and set with no stored consents by answering "lines
+lost" (then a reorder refusal offering "consent now" or the move), the question asked
+only once, a missing-consent refusal (a lock-up row without `--lockup-slot`) offering
+Advanced "consent now" with its kit-note line or the move, a window refusal never
+offering "consent now", an `--open-slot` refusal asking §10.2's confirmation and storing
+nothing, a refusal of another kind, such as an ended row, offering only the move, and
+re-entering the kit-note lines offered as a further way back in each case), and unit
+tests for the epoch naming.
 
 **A3a. Signer transport and recorder.** `async-hwi` with Coldcard and Jade only (Jade
 behind a feature until §14 item 3 is decided and Jade's own entropy advisories, §14
@@ -594,19 +631,20 @@ Risk set (funds).
 parameters in §3a), passphrase strength floor and auto-lock (§3a), format version,
 atomic writes, backup-location checks per OS at each start; secret buffers in a small
 arena locked page by page (`mlock`/`VirtualLock`, `madvise(MADV_DONTDUMP)`,
-`prctl(PR_SET_DUMPABLE, 0)` and `setrlimit(RLIMIT_CORE, 0)`, since a system with
-`fs.suid_dumpable` 2 and a pipe `core_pattern` still dumps a non-dumpable process and
-systemd-coredump honours the core limit; a lock failure is a stated warning, not a
-crash), zeroized on drop; crash and core dumps off while a secret is held (the Windows
-and macOS crash-dump controls named per OS in A5, each checked against the vendor's
-documentation); the hot seed passes only through `hot_public_record`, the online
-build's one seed call (M0d); clipboard rules per OS
-(concealed types; Linux says what it cannot do). Depends: A0. Done when: unit tests; a
-fuzz target for the file parser; a test that the arena is locked and that the app
-starts under the default 8 MiB `RLIMIT_MEMLOCK` and under 64 KiB; a test that forces a
-lock failure and finds the stated warning; a test that the hot-seed path calls no
-other seed function; the KDF benchmark. Risk set (hot
-seed).
+`prctl(PR_SET_DUMPABLE, 0)`, which makes the kernel skip the dump, and
+`setrlimit(RLIMIT_CORE, 0)` as defence in depth: the kernel ignores the core limit for a
+pipe `core_pattern`, but systemd-coredump honours it, though other pipe handlers may
+not; a lock failure is a stated warning, not a crash), zeroized on drop; crash and core
+dumps off while a secret is held (the A5 implementer names the Windows and macOS
+crash-dump controls, citing the vendor's documentation, before A5's tests are written);
+the hot seed passes only through `hot_public_record`, the online build's one seed call
+(M0d); clipboard rules per OS (concealed types; Linux says what it cannot do). Depends:
+A0, M0d (`hot_public_record`). Done when: unit tests; a fuzz target for the file parser;
+a test that the arena is locked and that the app starts under the default 8 MiB
+`RLIMIT_MEMLOCK` and under 64 KiB; a test that forces a lock failure and finds the
+stated warning; a test that both dump calls were made; a test per OS of the named
+crash-dump control; a test that the hot-seed path calls no other seed function; the KDF
+benchmark. Risk set (hot seed).
 
 **A6. Payload manifest and digest.** From the minted strings: the ordered manifest, the
 cut at card boundaries (never splitting a card, chunked cards included), the 255-record
@@ -640,12 +678,14 @@ A0. Done when: tests on Linux; manual check on Windows and macOS.
 
 **A9a. Advanced and Manual surface.** A flag-disposition table for every `create`
 override flag (offer in Advanced, hide, or refuse, with the reason; those needing a
-policy ruling go to Brian, §9 item 12), a row per consent flag of `mr member` and
-`mr address` (M0c), and Manual mode's template entry and library admission. Depends:
-M-1. Done when: the table covers every flag in `mr create --help`, and every consent
-flag in `mr member --help` and `mr address --help`, at the M-1 head (a test in
-refugium-wallet parses the help output of the pinned `mr` binary and fails on a flag
-without a row). M0b's Done-when checks that its API carries exactly the offered flags.
+policy ruling go to Brian, §9 item 12; `--lockup-slot` is offered, since mr1 `create`
+refuses a lock-up row without it, and M0b's result carries it, UI brainstorm ruling
+2026-10-05 03:25Z), a row per consent flag of `mr member` and `mr address` (M0c), and
+Manual mode's template entry and library admission. Depends: M-1. Done when: the table
+covers every flag in `mr create --help`, and every consent flag in `mr member --help`
+and `mr address --help`, at the M-1 head (a test in refugium-wallet parses the help
+output of the pinned `mr` binary and fails on a flag without a row). M0b's Done-when
+checks that its API carries exactly the offered flags.
 
 **A9. Wizard and safety model.** GUI-free and independent of G. Owns, as pure state and
 predicates:
@@ -681,14 +721,15 @@ predicates:
 - the "What you will need" estimates (typing, engraving hours, cycles) from the
   library's plan;
 - the hot-child rules: first setup only, a second child refused, the hot seat rules;
-  the index from M0d's `hot_floor`; the hot seed read only through
-  `hot_public_record`;
+  the index from M0d's `hot_floor`, any other stated index refused before
+  `hot_public_record` is called; the hot seed read only through `hot_public_record`;
 - the step-4 consents (`--reorder-slot`, `--lockup-slot`, `--lockup-no-window`) and
   `--check-all-epochs`, recorded into the setup (A2).
 Depends: M0c, M0d (`hot_floor`), M0g, A7, A2. Done when: one test per §8.1 bullet and
 per gate outside it,
 per step-7 verdict branch, per image-check failure row's outcome, and per advisory
-answer; tests of a new setup over a two-setup M15 bundle; a property test
+answer; tests of a new setup over a two-setup M15 bundle; a test that a stated hot-child
+index other than `hot_floor`'s is refused; a property test
 that no sequence of events opens step 4, 8 or 9 with a code missing; a property test
 that no event sequence funds a set with a seed in the exposure ledger. Risk set.
 
@@ -730,14 +771,14 @@ and their core `usbnet` (`USB_USBNET`); `thunderbolt_net` (`USB4_NET`); `firewir
 (`USB_ACM`), `cdc_wdm` (`USB_WDM`), `qmi_wwan` (`USB_NET_QMI_WWAN`) and `cdc_mbim`
 (`USB_NET_CDC_MBIM`); and `ppp` (`PPP`); no built-in tunnel driver; no swap; internal
 disks never mounted; Xorg kiosk with Orca and a speech engine; fonts; a placeholder
-binary until U4 (built with `mr-codec`'s `sitting` feature from A0d on); picotool's udev
-rule. Secure Boot off; no shim route in v1 (erratum 9). Depends: A0, E3a (picotool pin).
-Done when: two builders produce the same image hash for this configuration; the kernel
-config test finds none of the excluded drivers; a booted image shows only `lo` (no
-built-in tunnel driver: no `sit0`, `tunl0`, `ip6tnl0`); it boots on the target laptops
-(a used x86 laptop, an Intel Mac without T2); Orca speaks a placeholder screen on each,
-with any audio fallback noted. The accessibility stack is re-checked after G, in U4 and
-S7.
+binary until U4 (built with `mr-codec`'s `sitting` feature from A0d on, by the
+invocation A0d records, never a second one of S1's own); picotool's udev rule. Secure
+Boot off; no shim route in v1 (erratum 9). Depends: A0, E3a (picotool pin). Done when:
+two builders produce the same image hash for this configuration; the kernel config test
+finds none of the excluded drivers; a booted image shows only `lo` (no built-in tunnel
+driver: no `sit0`, `tunl0`, `ip6tnl0`); it boots on the target laptops (a used x86
+laptop, an Intel Mac without T2); Orca speaks a placeholder screen on each, with any
+audio fallback noted. The accessibility stack is re-checked after G, in U4 and S7.
 
 **S2. Sitting mode.** The network refusal (erratum 11; re-checked while running, blanks
 secrets and stops); the "where secrets are shown" rules; power-off rules; plan sticks
@@ -750,15 +791,16 @@ allowed paths. Risk set.
 
 **S3. Releases.** The release file of erratum 12 (image plus signed trailer at the
 signed offset N, the manifest carrying a release version so the offline check refuses a
-rollback); a verifier tries each place the trailer's fixed magic occurs and accepts only
-a trailer that starts at exactly the N its signed manifest names, reading N, the hashes
-and the accepted list only from that signed manifest (so a magic inside the image, such
-as in the verifier's own code, is never taken for the trailer); the manifest and its
-signature are also published as separate files beside the release, so the per-OS
-commands run `minisign -V` on them and then hash the first N bytes; the booted image
-reads nothing on its own stick past N (no persistence, no scan of other partitions on
-it); the pinned fork image hash from F9 and the list of accepted earlier fork releases;
-the offline check of a later release by the installed image; the small verifier for the
+rollback, confirmed by UI brainstorm ruling 2026-10-05 03:25Z); a verifier tries each
+place the trailer's fixed magic occurs and accepts only a trailer that starts at exactly
+the N its signed manifest names, reading N, the hashes and the accepted list only from
+that signed manifest (so a magic inside the image, such as in the verifier's own code,
+is never taken for the trailer); the manifest and its signature are also published as
+separate files beside the release, so the per-OS commands run `minisign -V` on them and
+then hash the first N bytes; the booted image reads nothing on its own stick past N (no
+persistence, no scan of other partitions on it; UI brainstorm ruling 2026-10-05 03:25Z);
+the pinned fork image hash from F9 and the list of accepted earlier fork releases; the
+offline check of a later release by the installed image; the small verifier for the
 first stick (a static binary per OS, built by the same flake, also published as commands
 per OS). Depends: S1, F9. **Irreversible**: signing a Sitting release with the release
 key and publishing it need Brian's typed go-ahead naming the release hash. S3's own
@@ -779,23 +821,30 @@ before the valid bit, image install and PD boot check, `DISABLE_OTP_BOOT` (and A
 read and verify by the explicit 16 MB range, a range the boot ROM refuses counting as an
 unknown image (condemned, UI draft 20 §4.4), in provisioning as in the image check; the
 install row (install again, then retire) covers only a mismatch at its verify or a
-failed PD boot (UI draft 22 §4.4); a board revision with no recorded retail values is
-refused at the precheck ("cannot check this board revision yet"): not condemned, no OTP
-write, no key burn, no seed, and the registry keeps it unprovisioned with its revision
-noted, provisionable once an H0-style raw read of a retail unit of that revision has
-recorded its values, while any other value on a recorded revision is a mismatch
-(condemned) (UI brainstorm ruling 2026-10-05 03:07Z); benign images (official by
-signature, listed earlier fork releases, an interrupted install); the outcome of each
-row handed to A9's registry and exposure ledger, as A7's fixed-menu row ids.
-**Retail-mimic preparation** for rehearsal boards: a script, behind the same test-only
-`rehearsal` build and run only on a CHIPID in the recorded rehearsal-board list, that
-first refuses any board whose `picotool info -a` revision is not A4, then burns
-SeedHammer's public production key hash into slot 0 with its valid bit, turns secure
-boot on, and writes every other row H0 read from the retail unit, every redundant copy
-included (`BOOT_FLAGS0`, `FLASH_DEVINFO`, `CRIT1`, `USB_BOOT_FLAGS`, the white-label
-structure, board version "5", and the page locks of all 64 pages, written last so that
-no lock refuses a later row) with read-back; slot 1 stays empty, as on a retail unit, so
-S4's precheck accepts the board and S4's own key-burn row runs on it. S4 has a **mimic
+failed PD boot (UI draft 22 §4.4); a board revision is the pair (silicon revision, read
+from the chip as `picotool info -a` reports it, never from the white-label structure;
+board version, from the white-label structure), and the precheck compares the whole row
+set recorded for that pair, not only the host-writable rows; a pair with no recorded
+retail values, a white label claiming an unrecorded board version included, is refused
+at the precheck ("cannot check this board revision yet"): not condemned, no OTP write,
+no key burn, no seed, and the registry keeps it unprovisioned with its revision noted,
+until an H0-style raw read of a genuine retail unit of that revision records its values,
+after which a board whose rows differ from them is condemned; any other value on a
+recorded revision is a mismatch (condemned); in the image check of a provisioned board,
+a revision other than the one the registry recorded at provisioning for that CHIPID is a
+mismatch (condemned), and a board missing from the registry is an unknown engraver (UI
+brainstorm rulings 2026-10-05 03:07Z and 03:25Z); benign images (official by signature,
+listed earlier fork releases, an interrupted install); the outcome of each row handed to
+A9's registry and exposure ledger, as A7's fixed-menu row ids. **Retail-mimic
+preparation** for rehearsal boards: a script, behind the same test-only `rehearsal`
+build and run only on a CHIPID in the recorded rehearsal-board list, that first refuses
+any board whose `picotool info -a` revision is not A4, then burns SeedHammer's public
+production key hash into slot 0 with its valid bit, turns secure boot on, and writes
+every other row H0 read from the retail unit, every redundant copy included
+(`BOOT_FLAGS0`, `FLASH_DEVINFO`, `CRIT1`, `USB_BOOT_FLAGS`, the white-label structure,
+board version "5", and the page locks of all 64 pages, written last so that no lock
+refuses a later row) with read-back; slot 1 stays empty, as on a retail unit, so S4's
+precheck accepts the board and S4's own key-burn row runs on it. S4 has a **mimic
 profile**: it burns a rehearsal key into slot 1 in place of the fork key and expects
 that key in the post-provisioning OTP check, so a mimic board can never pass for a
 provisioned SeedHammer. Images it installs on a mimic are signed with the rehearsal key;
@@ -806,32 +855,40 @@ enables (A0d's feature-graph check covers it for the online, Sitting and S7 rele
 invocations), and even there it runs only on a CHIPID in the recorded rehearsal-board
 list and refuses the fork key. The mimic profile and the preparation script run only on
 16 MB RP2350B boards at A4 (the Pimoroni Pico Plus 2 W today; plain Pico Plus 2 stock is
-A2) bought for rehearsal, their CHIPIDs recorded. The production profile, on a CHIPID on
-that list or with the rehearsal key hash, refuses the whole S4 run, the read-only
-precheck and image-check rows included, not only the key burn and OTP writes (UI
-brainstorm ruling 2026-10-05 03:07Z). The rehearsal-board list is a committed, reviewed
-file built into every Sitting build whatever its features, so the production profile's
-gate never depends on `rehearsal`; every rehearsal board is recorded before S7, and a
-board bought later is not used with a release image until a Sitting release lists it.
-Depends: E3a, E3b, S3, A7, A9, H0, A0d, §9 item 5. Done when: rehearsed end to end on a
-retail-mimic board with every failure row provoked, including a payload planted at
-`0x10E00000` that the check finds, an image that copies its boot pages to 8 MiB, and an
-image whose partition table denies BOOTSEL write and read on unpartitioned space and on
-the payload region (each condemned), and, last, a `FLASH_DEVINFO` value other than
-retail (condemned; the burn leaves that board permanently non-retail, so it is done
-after every other row has passed); S4's failure rows and A7's menu ids are the same set;
-the gates provoked: the preparation script refused on a recorded non-A4 `picotool info
--a` and on an unlisted CHIPID, each before any write, the mimic profile refused on a
-CHIPID not on the rehearsal list and with the fork key, the production profile refused
-on a listed CHIPID and with the rehearsal key, each before its first row (the read-only
-precheck included), a board revision with no recorded retail values refused at the
-precheck and not condemned (on a mimic board by spoofing the revision in a `rehearsal`
-test build, or on the emulator, whichever S4 can do), and A0d's check failing on a
-release invocation with `rehearsal` turned on; the release build's rehearsal-board list
-is non-empty and equals the committed file; the PD boot row is proved on SeedHammer #2
-only (a bare board has no PD supply or display); then on SeedHammer #2 per §7's board
-table, under Brian's typed go-ahead naming the CHIPID and each step. Risk set
-(irreversible).
+A2) bought for rehearsal, their CHIPIDs recorded. The production profile has two
+triggers (UI brainstorm rulings 2026-10-05 03:07Z and 03:25Z). (i) The CHIPID read is
+S4's first row; a CHIPID on the rehearsal-board list refuses the whole run there, before
+any other row, the read-only precheck and image-check rows included: it is a rehearsal
+board, not an engraver, so it gets no registry entry and no exposure question. (ii) The
+rehearsal key hash in any slot of a board whose CHIPID is not listed is found at the
+precheck's key-slot read: it is an unexpected key, so the engraver is condemned and the
+exposure question is asked (UI §4.4's unexpected-key rule), and nothing past that read
+runs. The rehearsal-board list and the rehearsal key hash (a public key hash) are one
+committed, reviewed file built into every Sitting build whatever its features, so the
+production profile's gates never depend on `rehearsal`; every rehearsal board is
+recorded before S7, and a board bought later is not used with a release image until a
+Sitting release lists it. Depends: E3a, E3b, S3, A7, A9, H0 (#2's revision recorded),
+A0d, §9 item 5. Done when: rehearsed end to end on a retail-mimic board with every
+failure row provoked, including a payload planted at `0x10E00000` that the check finds,
+an image that copies its boot pages to 8 MiB, and an image whose partition table denies
+BOOTSEL write and read on unpartitioned space and on the payload region (each
+condemned), and, last, a `FLASH_DEVINFO` value other than retail (condemned; the burn
+leaves that board permanently non-retail, so it is done after every other row has
+passed); S4's failure rows and A7's menu ids are the same set; the gates provoked: the
+preparation script refused on a recorded non-A4 `picotool info -a` and on an unlisted
+CHIPID, each before any write, the mimic profile refused on a CHIPID not on the
+rehearsal list and with the fork key, the production profile refused on a listed CHIPID
+at the CHIPID row with no other row run, and a rehearsal key hash on an unlisted CHIPID
+condemned at the key-slot read with the exposure question (on the emulator, or on a
+mimic with its CHIPID spoofed in a `rehearsal` test build, since the mimic's real CHIPID
+is listed), a board revision with no recorded retail values refused at the precheck and
+not condemned (on a mimic board by spoofing the revision in a `rehearsal` test build, or
+on the emulator, whichever S4 can do), and A0d's check failing on a release invocation
+with `rehearsal` turned on; the release build's rehearsal-board list is non-empty,
+carries the rehearsal key hash, and equals the committed file; the PD boot row is proved
+on SeedHammer #2 only (a bare board has no PD supply or display); then on SeedHammer #2
+per §7's board table, under Brian's typed go-ahead naming the CHIPID and each step. Risk
+set (irreversible).
 
 **S5. Payload writer and wipe.** Packs exactly the manifest (from A10), with the
 custody check that needs no code first; writes in BOOTSEL, `picotool load --verify`,
@@ -989,14 +1046,15 @@ Edges (A → B means B depends on A), taken from each phase's Depends line:
 | A3a | A0 |
 | A3b | A3a, M0b, H0 |
 | A4 | M0b, A1 |
-| A5, A8 | A0 |
+| A5 | A0, M0d |
+| A8 | A0 |
 | A6 | A0, E1, E2, M0b |
 | A7 | A0, M-1 |
 | A9a | M-1 |
 | A9 | M0c, M0d, M0g, A7, A2 |
 | A10 | A6, A7, M0b, M0d, M0f |
 | A11 | A2, A7, M0f, M0g |
-| S1 | A0, E3a |
+| S1 | A0, E3a (picotool pin) |
 | S2 | S1, A7, A10, H0 |
 | S3 | S1, F9 |
 | S4 | E3a, E3b, S3, A7, A9, H0, A0d, §9 item 5 |
@@ -1016,8 +1074,9 @@ Edges (A → B means B depends on A), taken from each phase's Depends line:
 | R3 | R2, Brian |
 | R4 | R3, S7, Brian |
 
-Every phase is upstream of R4 except F8 (after v1). No cycle: E3a owns the picotool
-pin that S1 and H0 consume, A3a's recorder is what H0 uses, and the check that M0b
+Every phase is upstream of R4 except F8 (after v1). No cycle: E3a's first deliverable is
+the picotool pin, which is all that S1 and H0 consume (E3a's comparison against H0's
+values is tested in S4, not in E3a), A3a's recorder is what H0 uses, and the check that M0b
 carries exactly A9a's offered flags is M0b's own Done-when, so no pair waits on the
 other. A0d defines the Sitting build's invocation that S1 adopts, so A0d does not wait
 on S1.
@@ -1079,8 +1138,9 @@ Brian whether to buy new boards or change that state.
    spending wallet. §9 item 6 sets the fallback.
 9. **Hardware unknowns** (H0): a negative answer forces spec changes; H0 runs early so
    they land before U3. A SeedHammer of a board revision with no recorded retail values
-   is refused at the precheck, not condemned, until a raw read of a retail unit of that
-   revision records its values (S4; UI brainstorm ruling 2026-10-05 03:07Z); H0 records
+   is refused at the precheck, not condemned, until a raw read of a genuine retail unit
+   of that revision (silicon revision and board version) records its values (S4; UI
+   brainstorm rulings 2026-10-05 03:07Z and 03:25Z); H0 reads #1 and #2 and records
    #3's revision.
 10. **async-hwi is pre-1.0** and Coldcard Edge firmware drifts: pin versions; H0's
     transcripts are re-recorded and U0's fact check re-run at each firmware bump.
@@ -1124,7 +1184,7 @@ Asked now (each blocks something):
     release artifacts (R1), mainnet funds (R3), publishing v1.0.1 (R4); board by board
     and step by step.
 14. Whether `KEY_INVALID` (the Advanced hardening, which rules out any later key in
-    slots 2 and 3) may be burned on test boards #1 and #2 (*default*: not on #1 to #3).
+    slots 2 and 3) may be burned on test boards #1 to #3 (*default*: not on #1 to #3).
 
 ## 10. Fold tables
 
@@ -1346,6 +1406,52 @@ Spec cross-file (UI spec draft 22, asked by the spec thread):
 | 3. R17-M6a only `lo` | S1 Done-when: a booted image shows only `lo` (no `sit0`, `tunl0`, `ip6tnl0`) |
 | 4. R19-M7 retail range read | H0: a read of the explicit 16 MB range on #1 completes with no refusal; the erase is confirmed at S4 on #2 |
 | 5. R19-M5 refused-range rows | S4: refused erase, read or verify condemns in provisioning as in the check (no new case: S4 already counted every refused range as an unknown image); install row narrowed to a verify mismatch or failed PD boot. The unrecorded-revision outcome is the 03:07Z ruling (R2-B M-4 above) |
-| 6. R19-M1, M2, M3 consents | Erratum 4, M0c (refusal kind, "other" included), M0g (composer keeps mr's line, other consents and suffix), A2 ("consents entered" mark; other kinds: move only, or re-entering the lines after a restore), with tests |
+| 6. R19-M1, M2, M3 consents | Erratum 4, M0c (refusal kind, "other" included), M0g (composer keeps mr's line, other consents and suffix), A2 ("consents entered" mark), with tests; refined by the 03:25Z ruling and its addendum (missing stored consent offers "consent now" or the move; other kinds the move only; the window guard, confirmed) |
 | 7. R17-M4 trailer mechanics | S3: trailer accepted only at the signed N; manifest and signature published separately for the per-OS commands; the booted image reads nothing past N; Done-when rows |
 | 8. Risk 12 draft number | Already draft 22 (R3-B M-8 fold) |
+
+### R7 (Minor re-check of draft 8)
+
+`PLAN-R7.md`, a re-check of draft 8: 0C/1I/9M/5N. Draft 8 folds its Minors and Nits;
+R7-I1, M1 and M7 went to the UI brainstorm thread and are folded from its ruling of
+2026-10-05 03:25Z.
+
+| Finding | Fold |
+|---|---|
+| R7-I1 outcome of a production-profile refusal on the rehearsal key hash | UI brainstorm ruling 2026-10-05 03:25Z: S4 splits the triggers; a listed CHIPID is refused at the CHIPID row (rehearsal board: no registry entry, no exposure question); the rehearsal key hash on an unlisted CHIPID is an unexpected key, condemned with the exposure question; a Done-when row for each |
+| R7-M1 source of the rehearsal key hash; "before its first row" | UI brainstorm ruling 2026-10-05 03:25Z: the hash is in the same committed file as the CHIPID list, built into every Sitting build; the key trigger fires at the key-slot read; "before its first row" dropped for it; the release-list test checks the hash |
+| R7-M2 §3a E10 row owner | §3a: S4 confirms on the 16 MB mimic board (the address aliases on E3a's 4 MB Pico 2) |
+| R7-M3 H0 waits on all of E3a | E3a: the pin is its first deliverable, and H0 and S1 wait only on it; the comparison against H0's values is tested in S4; §6 S1 row and no-cycle note |
+| R7-M4 A5 needs M0d | A5 Depends M0d; §6 rows A5 and A8 split |
+| R7-M5 S1 and A0d's invocation | S1 builds with the invocation A0d records, never a second one of its own (no new edge, so S1 does not wait on the M chain) |
+| R7-M6 A0 replay crate before the vectors exist | A0: passes on the vectors that exist when A0 runs, and is re-run at M-1 and E1 |
+| R7-M7 board #2's revision; the image-check path for an unrecorded revision | UI brainstorm ruling 2026-10-05 03:25Z: a revision is the pair (silicon revision from the chip, board version from the white label); H0 reads #1 and #2 and #3's revision; S4 Depends on #2's revision recorded; a claimed unrecorded version is refused, then decided by a later genuine retail read; the image check compares the revision the registry recorded (a different one condemned); risk 9, §3a |
+| R7-M8 `RLIMIT_CORE` rationale | A5 restated: `PR_SET_DUMPABLE` 0 makes the kernel skip the dump; the core limit is defence in depth, ignored by the kernel for a pipe `core_pattern` but honoured by systemd-coredump; a test that both calls were made |
+| R7-M9 `hot_public_record` and the floor | M0d: the record is at the stated index, and A9 checks that index against `hot_floor` before the call; A9 test |
+| R7-N1 erratum 11 attribution | Erratum 11 split into two sentences |
+| R7-N2 Windows and macOS controls not named | A5: the implementer names them, citing vendor documentation, before the tests; a test per OS |
+| R7-N3 §9 item 14 boards | §9 item 14: "#1 to #3" in both places |
+| R7-N4 erratum 7 and the unrecorded revision | Erratum 7 points to §3a and S4 |
+| R7-N5 reviewer cited in M0g | M0g names the two sets, picked before the tests are written |
+
+UI brainstorm ruling 2026-10-05 03:25Z, other points: the "consents entered" mark is
+confirmed and is not a hard gate ("lines lost" or "none" sets it with no stored
+consents; a setup made in the app has it at create) (A2); mr1 `create` refuses a lock-up
+row without `--lockup-slot`, so A9a offers it and M0b's result carries it; S3's rollback
+refusal and "nothing past N" are confirmed (S3).
+
+Addendum to that ruling (coordinator, mirroring UI draft 22): the "consents entered"
+mark is set at create in the app and asked once after a restore, and is not a gate
+beyond that question (A2); refusal kinds gain "missing stored consent" (a lock-up row
+without `--lockup-slot`: mr's text, then Advanced "consent now" with its kit-note line,
+or the move), and any other refusal, such as an ended row, offers only the move
+(erratum 4, M0c, A2); a window refusal is always handled as the short lock-up window,
+never with "consent now", which keeps UI R18-I1 closed (confirmed by the UI brainstorm
+thread under the same 03:25Z ruling, which also names `--reorder-slot` and
+`--lockup-slot` as the only consents offered "consent now", `--open-slot` as never
+stored, and re-entering the kit-note lines as a further way back in every case). Tests
+in A2 and M0c.
+
+| Finding | Fold |
+|---|---|
+| R7 follow-up: consent-now scope and the window guard | UI brainstorm ruling 2026-10-05 03:25Z (confirmed): erratum 4, M0c and A2 offer "consent now" only for `--reorder-slot` and `--lockup-slot` (missing stored consent); never for `--lockup-no-window` (window refusal follows the short-window row, R18-I1) or `--open-slot` (§10.2, never stored); other kinds the move only; re-entering the kit-note lines a further way back in every case; mark set at create, asked once after a restore; tests in A2 and M0c |
