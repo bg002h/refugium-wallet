@@ -224,7 +224,7 @@ register header `src/rp2350/hardware_regs/include/hardware/regs/otp_data.h` (mas
 https://github.com/raspberrypi/pico-sdk/blob/master/src/rp2350/hardware_regs/include/hardware/regs/otp_data.h),
 generated from the same register description as the RP2350 datasheet's OTP data list.
 This header is the authoritative source for bit positions in this plan (UI brainstorm
-ruling 2026-10-05 04:04Z); H0 checks the table against the datasheet's OTP register section
+ruling 2026-10-05 04:00Z, sourcing note); H0 checks the table against the datasheet's OTP register section
 (https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf) before S4 ships. Redundant copies (R1 to R7, or
 R1 and R2) take their row's classes; bits 23:0 of each row are listed, ECC rows by
 value.
@@ -322,7 +322,7 @@ recorded under the two-agreeing-reads rule, or the missing read is named as pend
 (#4's read, or the second new sealed unit §9 item 10 provides), and S4's run that needs
 it waits for it (S4 Depends); the §3b bit table is checked against the RP2350
 datasheet's OTP register section on Brian's machine, before S4 ships (UI brainstorm
-ruling 2026-10-05 04:04Z); any negative outcome or table difference is filed as a spec
+ruling 2026-10-05 04:00Z, sourcing note); any negative outcome or table difference is filed as a spec
 change before U3 starts.
 
 ### Lane M: the format library (mnemonic-refugium)
