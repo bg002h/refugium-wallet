@@ -151,7 +151,7 @@ sitting: F1 to F7, F9a and F9b are required for v1 (step 6 cannot engrave the ca
 without F1; the spot-check needs F6; F7 removes the NFC OTP writer). F8 (loading a seed
 from its plate, closing runs on the SeedHammer) is not in v1; those runs use the offline
 computer, as the spec's fallback allows. If the build of the mr1 hot-child change
-(M0e; spec PR 45 merged) slips, see §9 item 6.
+(M0e; spec PRs 45 and 47 merged) slips, see §9 item 6.
 
 ## 2. What the recon found (summary)
 
@@ -808,7 +808,7 @@ exit is custody text, not an online action: A9 shows it only for that state
 | Work | Repository | Owner |
 |---|---|---|
 | M-1 catch-up, M0 library API, `mr-cli` rebuilt on it | `mnemonic-refugium` (build branch) | thread "Begin the Refugium build"; asked by FOLLOWUPS pair (below) |
-| mr1 spec change: minting from the hot child's public record (merged: PR 45, af81664, §9 Q43); verify with a passphrase if it needs a ruling (§14 item 11); kit-note "never Import Codex32" (§14 item 13) | `mnemonic-refugium` spec | thread "Reusing seeds across key slots"; FOLLOWUPS pair each |
+| mr1 spec change: minting from the hot child's public record (merged: PR 45, af81664, §9 Q43, and PR 47, 0cf68d8, `--hot-parent-fp`); verify with a passphrase if it needs a ruling (§14 item 11); kit-note "never Import Codex32" (§14 item 13) | `mnemonic-refugium` spec | thread "Reusing seeds across key slots"; FOLLOWUPS pair each |
 | E1 to E3 | `mnemonic-engrave` | a new thread "mnemonic-engrave for Refugium", started when this plan is green; FOLLOWUPS pair each |
 | F1 to F9b | `bg002h/seedhammer` | a new thread "SeedHammer fork for Refugium", started when this plan is green; FOLLOWUPS pair each |
 | No OTP rollback version, no TBYB and no partition table in any v1 fork image, enforced by F9a's and F9b's release check (`picotool info -a`; no partition table in the unsealed images built at fork main c0f9379, by the fork thread's report of 08:19Z; the sealed image UNVERIFIED until F9a's and F9b's release check) (UI brainstorm rulings 2026-10-05 07:40Z, item 1, and 08:10Z, item 4; R24-I1) | `bg002h/seedhammer` | thread "SeedHammer fork for Refugium"; this repo's FOLLOWUPS entry `mr-gui-f9-no-otp-rollback` (05cc6f4; its partition-table and power-on-boot text added at 1ed0eae; the fork thread's unsealed-image result of 08:19Z added at d2a5def, PLAN-R28-N1), companion mnemonic-engrave F-707 (bg002h/mnemonic-engrave commit 35daadb, PR 9, extended with the partition-table point at commit 3098076, PR 10, by the fork thread's report of 08:19Z; this repo's Companion line was added at ccdf915 and updated with 3098076 at da2be7e, PLAN-R27-N5); F-707 is the companion §4's cross-repo rule needs; whether a further entry goes in the fork's own tracker (`bg002h/seedhammer`, the entry's tier) is the UI brainstorm thread's call, which filed F-707 (R25-M9) |
@@ -1094,15 +1094,19 @@ hot child" kit line and a sharing-form card's "set <id> shares child" line are
 printed. M0e also takes mr1 PR 47's `--hot-parent-fp` (0cf68d8, §5c *The parent's
 fingerprint*): required on a record run whose card has a non-hot seat of P's letter;
 a seat of that letter with another known fingerprint refused, an unknown one only
-warning. A9 supplies it from the export made on seed P's own signer when P was made or
-loaded (step 3 on the first setup, which always needs it; the profile's record of
-that export on a later setup), never a fingerprint looked up by letter, a holder's
+warning. A9 supplies it from an export made on seed P's own signer (this setup's step 3
+when P is seated, every first setup included; else the profile's record of P's last
+export; on a profile restored from plates, the export at "Restore the spending
+wallet" or this setup's step 3), never a fingerprint looked up by letter, a holder's
 record or a card's TLV; it is not part of `hot_public_record`, whose signature is
 unchanged. Done when: a record mint refuses a missing field where needed, a
 `00000000` field, a seat of P's letter with another fingerprint and a field equal to
 another letter's seat, and only warns for a seat of unknown fingerprint; the
 parentage form's step (1) refuses seed P with a mistyped passphrase on a first-setup
-card, and each field-mismatch text appears, each with mr1's text. M0e also
+card, and each field-mismatch text appears; a card whose seat of P's letter carries
+`00000000` warns and mints, and its sitting refuses another seed there and passes
+seed L; a sitting without that seat's key gives mr's "no fingerprint: give its plate
+or record" refusal; each with mr1's text. M0e also
 gives `hot_child` the parentage check: mr1 `verify`'s whole parentage form with seed P
 and its passphrase, the floor and history rerun included, never the child's own words;
 Done when it refuses a wrong child (another index, another passphrase), the child's
@@ -2006,7 +2010,10 @@ predicates:
   "not sure" compare, the step-4 rerun only on the setup whose field took the words,
   K = P re-picking the parent, and a later setup never wiping the hot seed (UI §4.6.4);
   `--hot-parent-fp` from P's own export (a first-setup mint passing it from P's
-  step-3 export, a later setup with P seated from the profile's record); a later setup's closing sitting
+  step-3 export, a later setup with P seated from its own step-3 export, a later
+  setup with P unseated from the profile's record, a restored profile from the export
+  at "Restore the spending wallet"; a passphrase answer contradicting that export
+  refused); a later setup's closing sitting
   planned with seed P and its passphrase, counted in the seed list and estimates; a
   parentage refusal shown with mr's remedy per kind (UI §4.6.4); a second child
   refused, the hot seat rules; for a new child the index from M0d's `hot_floor`, any
@@ -2146,8 +2153,12 @@ online without the "later release may know the revision" line (PLAN-R27-M9); tes
   sharing-form card naming the hot-seat card with `--hot-on` and giving the other; a test of a later setup whose card
   takes the child's letter, minted without the sharing form with its kit note; a test
   per parentage refusal kind showing mr's remedy, the record-not-the-entry case as
-  the app's own fault, the "seed <L>'s own" print as the exposure text, step (1)'s seed-P refusals as
-  the pass-keyed texts and its field-mismatch texts as the app's fault,
+  the app's own fault, the "seed <L>'s own" print as the exposure text, step (1)'s own outcomes (both fingerprint
+  refusals, the second field-mismatch text included, as a seed-P retype to the
+  exported fingerprint, on a later setup whose only seat of P's letter carries
+  `00000000` too; "was mistyped here" and the missing-record refusal as the app's
+  fault; the unknown-fingerprint key refusal as mint without on a later setup and as
+  a new parent and child on the first, never a retype),
   a mismatch after a pass as "type seed P again", a later setup's mismatch with no
   pass as "run the minting setup's check", and a key or account mismatch with seed P
   confirmed as the plate re-check; a test that seed P's own words
@@ -2158,9 +2169,13 @@ online without the "later release may know the revision" line (PLAN-R27-M9); tes
   text, only for a card whose entry is another child), any cold-seat match (the
   exposure text and index i + 1), a holder record; a step-4 rerun where an export
   arriving after the field's entry matches it (the hot seed wiped); a later setup
-  whose new cold seat matches the hot seed (mr's guardrail, the hot seed kept); a later
+  whose new cold seat matches the hot seed (mr's guardrail shown without "make a new
+  child above the floor" and with "that seat needs a new seed: the spending wallet
+  keeps its child", the hot seed kept); mr's unknown-fingerprint warning shown without
+  its last clause; a later
   sharing-form setup with a hot seat over an earlier hot-seat card minting; "not sure"
-  followed by the same words, by different words, and by leaving the field; a later setup whose sitting runs before the first setup's pass, a later setup
+  followed by each of its two answers and by leaving the field (seed P into the
+  exposure ledger); a later setup whose sitting runs before the first setup's pass, a later setup
   passing first and the minting setup then mismatching with seed P mistyped, and two
   setups in one session; seed P reused on a seat of a later card keeping the sharing
   form; the "Refugium made set <id>" re-ask; the "the child's" and "seed P's own"
@@ -2175,7 +2190,8 @@ online without the "later release may know the revision" line (PLAN-R27-M9); tes
 (sitting): plan id, draft revision, engraver CHIPID, payload manifest, seats' device
 records, hot child's public record and, in a versioned optional section tested once
 M0e lands (not a Depends edge), the parentage form's inputs (its history values, seed
-P's seat fingerprint where it has one, `--hot-parent-fp` where the card needs it, and each setup naming the record that has
+P's seat fingerprint where it has one, `--hot-parent-fp` where the card needs it, the key record of every seat of P's
+letter whose fingerprint is unknown, as `--keys`, and each setup naming the record that has
 passed, with the record's parent letter, length, index and child fingerprint; the
 sitting adds every pass recorded on the sitting drive, S6), public strings; the holder plan's content. The
 result channel back (codes typed) carries nothing else: recomputed pass codes, fixed-menu
@@ -2644,7 +2660,9 @@ record is set during a write, cleared after it, and left set by a write killed m
 codes, holder sittings (`--seat-lines` for sealed or executor-mode heirs; a kit run and
 `sc:` for open heirs and co-signers), other sittings (§4.6.6: load from plate, plate
 re-check, policy, spending line, address check, restore spending wallet), the hot child
-on the fallback. S6 writes a "run in progress" record to the sitting drive when a flow starts, naming the flow and its open step, updates it as steps complete and clears it when the flow ends or is abandoned (the state "a sitting's work in progress" means for U4's next-start text; no earlier phase defined it; 09:45Z item 2; RC2-M4). Depends: S2, M0d, M0e (every closing sitting's parentage run; or §9 item 6's fallback), M0g, F2 to F5, A10. S6 also records each passing parentage run on the sitting drive, keyed by the record (parent letter, length, index, child fingerprint), and picks UI §4.6.4's mismatch text, for step (1)'s seed-P refusals as for step (2)'s, from the plan stick's passes and the drive's, in any session (UI §4.6.4; review UI-Q43-fold-review-r5 M-3). Done when: a flow stopped at an open step leaves the record naming it, and a finished or abandoned flow leaves none; on the M15 set, a later setup passing first and the minting setup then mismatching with seed P mistyped, two setups in one session, and two setups in two sessions each pick the "a pass exists" text; each closing and
+on the fallback. S6 writes a "run in progress" record to the sitting drive when a flow starts, naming the flow and its open step, updates it as steps complete and clears it when the flow ends or is abandoned (the state "a sitting's work in progress" means for U4's next-start text; no earlier phase defined it; 09:45Z item 2; RC2-M4). Depends: S2, M0d, M0e (every closing sitting's parentage run; or §9 item 6's fallback), M0g, F2 to F5, A10. S6 also records each passing parentage run on the sitting drive, keyed by the record (parent letter, length, index, child fingerprint), and picks UI §4.6.4's mismatch text (step (1)'s own outcomes; step (2)'s pass-keyed texts) from the plan stick's passes and the drive's, in any session (UI §4.6.4; review UI-Q43-fold-review-r5 M-3). Done when: a flow stopped at an open step leaves the record naming it, and a finished or abandoned flow leaves none; on the M15 set, a later setup passing first and the minting setup then mismatching with seed P mistyped, two setups in one session, and two setups in two sessions each pick the "a pass exists" text, and step (1)'s
+fingerprint refusal and its unknown-fingerprint key refusal each pick their own text
+whatever the passes; each closing and
 holder run returns the A7 code that the online app's A9 recomputes, on the M15 set; each
 other sitting has a test on the M15 set. Risk set.
 
@@ -3141,7 +3159,7 @@ Asked now (each blocks something):
    Sitting release's minisign key holder.
 5. Pico 2 and 16 MB RP2350B (Pico Plus 2 W) boards as consumables: their OTP burns, the retail-mimic
    preparation included, need no per-board go-ahead (*default*).
-6. If the build of the mr1 hot-child change slips (the spec is merged, PR 45; the sharing form is part of that build, so under this fallback later setups' cards name no hot child until it lands, against "Every card"): v1 ships with the hot child minted in a
+6. If the build of the mr1 hot-child change slips (the spec is merged, PRs 45 and 47; the sharing form is part of that build, so under this fallback later setups' cards name no hot child until it lands, against "Every card"): v1 ships with the hot child minted in a
    sitting from the parent seed (as mr does today), or v1 waits (*default*: wait).
 7. Mainnet rehearsal (R3): seed provenance, maximum amount, sweep; publishing v1.0.1
    (R4).
@@ -4346,4 +4364,17 @@ Report: `/mnt/project-files/ui-brainstorm/reviews/UI-Q43-fold-review-r1.md`.
 | M-1 | M0e's Depends, the dependency table, long pole (3), risk 8: the build's mirror of PRs 45 and 47 |
 | M-5 | A9's stale label fixed; M0e's PR 47 Done-when lists the missing-field, `00000000`, warning and other-letter cases |
 | N-3 | FOLLOWUPS m0e entry notes PR 47 and the unchanged `hot_public_record` |
+| Others | Spec-side |
+
+### Review UI-Q43-fold-review-r7 (0 C / 2 I / 5 M / 2 N)
+
+| Finding | Fold |
+|---|---|
+| I-1, I-2 | A9 and S6: step (1)'s own outcomes (fingerprint refusals as a seed-P retype, the second field-mismatch text included; "was mistyped here" and the missing record as the app's fault; the unknown-fingerprint key refusal as mint without or a new parent); tests |
+| M-1 | §1's cut line, §4's owner table and §9 item 6 name PRs 45 and 47 |
+| M-2 | A9: "not sure" tested with its two answers and leaving the field |
+| M-3 | M0e and A9: the field's source per case (this setup's step 3, the profile's record, a restored profile); the contradicting passphrase answer refused; tests |
+| M-4 | A10: the plan stick carries the key records of P-letter seats of unknown fingerprint |
+| M-5 | M0e: the `00000000` seat's sitting cases and the missing-record refusal; A9: the warning without its last clause and the guardrail wording |
+| N-1 | FOLLOWUPS q43 entry: the source wording |
 | Others | Spec-side |
