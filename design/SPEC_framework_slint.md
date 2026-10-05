@@ -1,59 +1,37 @@
 # SPEC — `mr-gui` framework addendum: Slint and reproducible builds (gate G)
 
-> **Status: DRAFT 22, 2026-10-05. R0 loop closed at 0 Critical / 0 Important
-> (R0-20).** Draft 22 folds review round R0-20's Minors and Nits
-> (`agent-reports/framework-slint/R0-20.md`, 0C/0I/2M/2N, cited [R20-x]).
-> Draft 21 folded review round R0-19
-> (`agent-reports/framework-slint/R0-19.md`, 0C/1I/1M/0N, cited [R19-x]).
-> Draft 20 folded review round R0-18
-> (`agent-reports/framework-slint/R0-18.md`, 0C/1I/0M/1N, cited [R18-x]).
-> Draft 19 folded review round R0-17
-> (`agent-reports/framework-slint/R0-17.md`, 0C/2I, cited [R17-x]).
-> Draft 18 folded review round R0-16
-> (`agent-reports/framework-slint/R0-16.md`, 0C/1I/1M/0N, cited [R16-x]).
-> Draft 17 folded review round R0-15
-> (`agent-reports/framework-slint/R0-15.md`, 0C/1I/0M/1N, cited [R15-x]).
-> Draft 16 folded review round R0-14
-> (`agent-reports/framework-slint/R0-14.md`, 0C/2I/1M/2N, cited [R14-x]).
-> Draft 15 folded review round R0-13
-> (`agent-reports/framework-slint/R0-13.md`, 0C/1I/2M/2N, cited [R13-x]).
-> Draft 14 folded review round R0-12
-> (`agent-reports/framework-slint/R0-12.md`, 0C/1I/4M/4N, cited [R12-x]).
-> Draft 13 folded review round R0-11
-> (`agent-reports/framework-slint/R0-11.md`, 0C/1I/3M/4N, cited [R11-x]).
-> Draft 12 folded review round R0-10
-> (`agent-reports/framework-slint/R0-10.md`, 0C/1I/3M/2N, cited [R10-x]).
-> Draft 11 folded review round R0-9
-> (`agent-reports/framework-slint/R0-9.md`, 0C/1I/3M/1N, cited [R9-x]).
-> Draft 10 folded review round R0-8
-> (`agent-reports/framework-slint/R0-8.md`, 0C/1I/4M/4N, cited [R8-x]).
-> Draft 9 folded review round R0-7
-> (`agent-reports/framework-slint/R0-7.md`, 0C/1I/3M/4N, cited [R7-x]).
-> Draft 8 folded review round R0-6
-> (`agent-reports/framework-slint/R0-6.md`, 0C/2I/5M/3N, cited [R6-x]).
-> Draft 7 folded review round R0-5
-> (`agent-reports/framework-slint/R0-5.md`, 0C/2I/3M/3N, cited [R5-x]).
-> Draft 6 folded review round R0-4
-> (`agent-reports/framework-slint/R0-4.md`, 0C/2I/8M/2N, cited [R4-x]).
-> Draft 5 folded review round R0-3
-> (`agent-reports/framework-slint/R0-3.md`, 0C/5I/11M/4N, cited [R3-x]).
-> Draft 4 folded review round R0-2
-> (`agent-reports/framework-slint/R0-2-consistency.md`, 1C/12I/15M/4N, cited
-> [C2-x]; `agent-reports/framework-slint/R0-2-facts.md`, 0C/6I/11M/4N, cited
-> [F2-x]). Draft 3 folded R0-1-facts
-> (`agent-reports/framework-slint/R0-1-facts.md`, 3C/12I/13M, cited [F-x]), as
-> far as it applies to this narrowed addendum. The fold table is §9. Draft 1 was a
-> standalone app spec (`/mnt/project-files/desktop-app/SPEC_desktop_app.r1-superseded.md`).
-> Review R0-1 found it duplicated and contradicted this repo's UI spec and build plan
-> (`agent-reports/framework-slint/R0-1-completeness.md`, C1 to C3, cited
-> [C-x]). Draft 2 narrowed it to what the plan's **gate G** needs.
+> **Status: DRAFT 26, 2026-10-05, post-merge owner sync.** Draft 22 closed the R0 loop
+> at 0 Critical / 0 Important (R0-20) and merged as refugium-wallet PR 3 (head
+> 12d81b1, merge a8dd5f2). The owners then folded §10 into the UI spec and the plan on
+> refugium-wallet PR 2 (branch `claude/project-thread-rcj081`) and sent back rulings
+> and defects. Draft 23 recorded those rulings (§8, §10) and fixed the defects. Draft
+> 24 folds review R0-21 of draft 23
+> (`agent-reports/framework-slint/R0-21-owner-sync.md`, 0C/2I/6M/5N, cited
+> [R21-x]) against the owner documents at 6cc002b (UI spec draft 22, plan draft 8),
+> with the UI brainstorm ruling of 2026-10-05 09:20Z and two asks from that thread.
+> Draft 25 folds review R0-22
+> (`agent-reports/framework-slint/R0-22-owner-sync.md`, 0C/3I/5M/2N, cited
+> [R22-x]) and re-syncs to the owner documents at d376ce1 (UI spec draft 22, plan
+> draft 8), with the UI brainstorm rulings of 2026-10-05 09:25Z and 09:30Z [R22-N2].
+> Draft 26 folds review R0-23
+> (`agent-reports/framework-slint/R0-23-owner-sync.md`, 0C/1I/1M/2N, cited
+> [R23-x]) and re-syncs to the owner documents at b115fed, with the UI brainstorm
+> ruling of 2026-10-05 09:45Z [R23-I1]. Its fold rows are §9 "Owner sync 2026-10-05".
+>
+> **Review history.** Drafts 2 to 22 folded review rounds R0-1 to R0-20. The reports
+> are in `agent-reports/framework-slint/`. Citations: [C-x] and [F-x] are
+> R0-1-completeness and R0-1-facts; [C2-x] and [F2-x] are R0-2's consistency and
+> facts reports; [Rn-x] is round R0-n. Draft 1 was a standalone app spec
+> (`/mnt/project-files/desktop-app/SPEC_desktop_app.r1-superseded.md`); R0-1 found it
+> duplicated and contradicted the UI spec and the plan, so draft 2 narrowed it to what
+> the plan's **gate G** needs. The fold table is §9.
 >
 > Written by the framework thread. The UI spec (§4.5) calls it "App framework and
 > reproducible builds"; its session title is "Desktop app framework and reproducible
 > builds". It is one thread [C2-N1].
 >
-> **Precedence.** `SPEC_ui_refugium_wallet.md` (the UI spec, draft 21) and
-> `IMPLEMENTATION_PLAN_mr_gui_v1.md` (the plan, draft 7) govern. This addendum only says
+> **Precedence.** `SPEC_ui_refugium_wallet.md` (the UI spec) and
+> `IMPLEMENTATION_PLAN_mr_gui_v1.md` (the plan) govern. This addendum only says
 > how their requirements are met in Slint, and how the builds are made reproducible.
 > Where this addendum seems to contradict them, they win and this addendum is wrong.
 > Where this addendum needs a change in them, it does not make it: §10 lists each
@@ -77,11 +55,10 @@
     npm tree into a wallet.
   - iced lacks screen-reader support and a mobile path.
   - Slint met the looks bar (Brian: "The images are beautiful", 01:17).
-- **Where the decision is recorded** [C2-I1]. Today it is recorded only here. UI §4.5
-  and §14 item 1, and the plan's gate G and §9 item 1, still say "pending". Under this
-  addendum's own precedence rule, the decision counts as recorded only when those
-  owners fold it in. §10 proposes the exact text (P-1 to P-5). Until then: "Slint is
-  recorded here, to be folded into UI §4.5 and the plan's gate G."
+- **Where the decision is recorded** [C2-I1]. The owners folded it on refugium-wallet
+  PR 2: UI §4.5 and §14 item 1, and the plan's gate G and §9 item 1 (§10 P-1 to P-5).
+  P-1's folded text still says the flake cross-builds all three platforms; the
+  correction is in §10 P-1 (owner sync).
 - **Spike results (2026-10-05):**
   - Linux (Nix-native, and portable glibc 2.28) and Windows (mingw-w64) rebuilt
     **bit-identically**.
@@ -92,7 +69,8 @@
 - **When gate G closes** [C2-I2]. The plan's gate G needs Brian's recorded choice, the
   reproducible build on all three platforms, and the Slint licence choice. This
   addendum therefore proposes that gate G closes when all of these hold:
-  1. the decision is folded into the plan and the UI spec (P-1 to P-5);
+  1. the decision is folded into the plan and the UI spec (P-1 to P-5). Met: folded
+     on refugium-wallet PR 2 [R21-M4];
   2. G-14 passes: two macOS builds match, and the app starts on a real Mac (x86_64,
      on the 2017 Mac);
   3. Brian has decided the licence (O-5).
@@ -137,7 +115,8 @@
     over a libusb file descriptor, but async-hwi's `coldcard` dependency builds hidapi
     with its `linux-static-hidraw` backend. So it would need a libusb hidapi build and
     code changes.
-  - Jade (USB serial) realistically needs `--device=all`.
+  - Jade (USB serial) realistically needs `--device=all`. (Moot for v1, which is
+    Coldcard only, G-6a.)
   - Flathub signs the build, so our attestations wouldn't cover it.
 
   (research/03-linux-packaging.md.) Brian still decides D3.
@@ -282,11 +261,13 @@
       linked. If the read-back is not `NO`, saved state
       stays a residual on that system. This is the macOS counterpart of §3's one
       read-only `GetWindowDisplayAffinity` call. What each platform actually writes is
-      measured in G-17, and P-16's residual list is the measured list [R4-M5].
+      measured in G-17, and P-16's residual list (UI §10.3) is the measured list
+      [R4-M5].
   - A user can force the software renderer with a command-line flag
     (`--software-render`) or the environment variable `REFUGIUM_SOFTWARE_RENDER=1`.
     The launcher reads it; the child never sees it. There is no UI control for it,
-    because UI §6 has no settings screen. §10 P-17 offers one to the UI owner.
+    because UI §6 has no settings screen. The UI owner ruled "none" on §10 P-17: no
+    UI control.
   - **How the launcher shows a message** (a crash, a start failure or a missing
     library) [R4-I1]:
     - **Windows:** the launcher has no console (G-5), so the message is a
@@ -408,22 +389,53 @@
   - **What the message may say** [R3-I3]. The launcher cannot know what the app was
     doing, so the message claims nothing about the state of funds, plates or the
     engraver. It says that Refugium stopped unexpectedly, and gives the version and
-    the file and line. A crash after a broadcast, or during a sitting's payload write
-    or engraving, needs state-specific guidance. **Proposed, not decided** (P-16)
-    [R4-M6]: the app gives that guidance on its **next start**, from the profile's or
-    the sitting drive's state (for example: check the node for the transaction; on the
-    Sitting, follow the resume and wipe rules). The sitting half rides on the existing
-    Resume state. The send half depends on lane A recording a pending broadcast in the
-    profile **before** `sendrawtransaction`, which no plan step holds today; §10 P-21
-    asks for it. The exact wording of both messages, and that next-start guidance, are
-    copy for the UI owner: §10 P-16 proposes them. This addendum fixes only the content
-    rule.
+    the file and line. A crash after a broadcast, or during a sitting's payload write,
+    needs state-specific guidance. The SeedHammer is said to engrave on its own USB-PD
+    supply, disconnected from both computers, so a crash would interrupt a payload
+    write, never an engraving (UI §10.3, R41-M5) [R21-M3]. **That is unverified**
+    until the plan's R2 rehearsal checks the device (UI brainstorm ruling 2026-10-05
+    09:30Z, item 1; RC28-M3) [R22-M2]. Until then, no crash text may claim anything
+    about an engraving either. **Adopted by the UI owner** (P-16, UI
+    §10.3) [R4-M6]: the app gives that guidance on its **next start**, from the
+    profile's or the sitting drive's state (for example: check the node for the
+    transaction; on the Sitting, follow the resume and wipe rules). The sitting half
+    rides on the existing Resume state. The send half depends on lane A recording a
+    pending broadcast in the profile **before** `sendrawtransaction`, which plan A4
+    now holds (§10 P-21, adopted) [R21-M4]. The exact wording of both messages, and
+    that next-start guidance, are the UI owner's copy (UI §10.3, from P-16). This
+    addendum fixes only the content rule.
   - No text the hook or the launcher writes holds a secret, a descriptor, an xpub, an
     address, an amount or a label.
   - **No log file is written.** UI §10.3 allows one encrypted file per profile and
     nothing else, so a log file would be a second store. Diagnostics go to stderr
     only, and only with `--diagnostic`. Values of wallet types are redacted at the
     type level: their `Debug` and `Display` print `[redacted]`.
+  - **`--diagnostic` on Windows** (owner sync, [R21-M1]). `mr-gui` is a
+    `windows_subsystem = "windows"` binary (G-5), so it has no console, and its
+    standard handles are invalid unless its parent passed them down. Diagnostics
+    come mostly from the UI child, whose parent is G-4's launcher, not the shell. So:
+    - **The launcher** checks `GetStdHandle(STD_ERROR_HANDLE)` first. The handle is
+      unusable if the call returns `NULL` or `INVALID_HANDLE_VALUE`, or if
+      `GetFileType` on it returns `FILE_TYPE_UNKNOWN` with `GetLastError()` other
+      than `NO_ERROR` (a GUI process started from a console on Windows 8 or later
+      can hold a non-null handle it cannot write to) [R22-M5]. Then it calls
+      `AttachConsole(ATTACH_PARENT_PROCESS)`; Microsoft's
+      `AttachConsole` documentation names this as the call for `/SUBSYSTEM:WINDOWS`
+      programs, whose handles are valid at start only when inherited. If stderr is
+      already valid (redirected, as in `mr-gui --diagnostic 2> diag.txt`), it does
+      not call it.
+    - **The launcher hands its stderr to the UI child** by handle inheritance, so the
+      child never calls `AttachConsole` itself. The handle must be inheritable, and the
+      child is started by `CreateProcess` with `bInheritHandles` set and the handle in
+      `STARTUPINFO.hStdError` (`STARTF_USESTDHANDLES`). Rust's `Command` with
+      `Stdio::inherit()` does this; a hand-written spawn must too [R22-M5].
+    - Started from a terminal, stderr reaches that console. The shell does not wait
+      for a windowed program, so the output can mix with the prompt;
+      `start /wait mr-gui --diagnostic` in `cmd` avoids that. Started any other way
+      (from Explorer, say), the call fails, no console is created, and **stderr is
+      lost**, unless the parent redirected it.
+    - U1 tests three cases, each for output from the **child**: from a terminal,
+      redirected to a file, and from Explorer (output lost, nothing else changes).
   - **No `unwrap` or `expect` in hand-written code** [R3-M5]. clippy's
     `unwrap_used` and `expect_used` are denied in `mr-gui`'s hand-written modules,
     outside tests. They are not denied crate-wide: the module that
@@ -433,24 +445,26 @@
     to the plan (§10 P-20).
   - Core dumps and crash reporting stay off while a secret is held (UI §10.1, plan
     A5).
-  - The UI spec says nothing on logging or on the crash message. §10 P-16 proposes
-    the text, so the owner holds the rule.
+  - UI §10.3 holds the logging and crash-message rule (P-16, adopted with owner
+    edits).
 - **G-6 UI thread:** lane A's calls that block (RPC, signer I/O, scans, key
   derivation) run off the UI thread. Results come back with
   `slint::invoke_from_event_loop`. Screens hold no rules of their own (plan lane U).
 - **G-6a async-hwi** [C2-I8, C2-N2, F-C1]: `default-features = false`, with only
-  `coldcard` enabled by default. Its defaults pull in Ledger, BitBox and Specter.
-  - Its `jade` feature carries an HTTPS client (reqwest) for Blockstream's PIN
-    server. `mr-gui` exposes its own `jade` cargo feature, **off by default and off
-    in every release invocation**, which enables async-hwi's `jade`. This matches plan
-    A3a ("Jade behind a feature until §14 item 3 is decided") and plan §8 risk 6
-    ("Jade stays off by default").
+  the `coldcard` feature (which also turns on async-hwi's `regex`).
+  - **Why defaults must be off.** async-hwi 0.0.32's `Cargo.toml` (crates.io and the
+    `wizardsardine/async-hwi` repository, checked 2026-10-05) sets
+    `default = ["ledger", "specter", "coldcard", "bitbox", "jade", "service"]`, and
+    `service` itself turns on all five device features. Its `jade` feature carries
+    an HTTPS client (`reqwest`) for Blockstream's PIN server.
+  - **v1 is Coldcard only, and Jade is deferred** (Brian, decision card 2026-10-05
+    03:41Z). **Jade is simply absent from v1, not behind an off-by-default feature**
+    (UI brainstorm ruling 2026-10-05 06:36Z, as plan §9 item 3 states) [R21-M6]. UI
+    §4.3, §14 item 3 and plan §9 item 3 already said so, so no owner text changed
+    (§10 P-13a) [R21-N5]. `mr-gui` has no `jade` feature.
   - A CI check beside plan A0d's feature-graph check fails any release build whose
-    graph contains `reqwest` or async-hwi's `jade`, until plan §9 item 3 is decided.
-  - **Conflict flagged for the owners.** UI §4.3 keeps Jade, and UI §14 item 3 is
-    open. Brian's ruling "skip Jade for now" (02:45, cited in R0-1-completeness I1) is
-    in neither the UI spec nor the plan, both of which still plan Jade in H0, U0 and
-    R2. That is O-9. This addendum does not decide it.
+    graph enables an async-hwi feature other than `coldcard` and `regex`, or
+    contains `reqwest`.
 - **G-7 (note, not a requirement) Mobile:** Slint's iOS backend needs Skia (REVIEW.md
   I4). That is the mobile app's problem and does not affect desktop.
 
@@ -476,21 +490,21 @@ screens known today:
   - **the seed words shown by "Load a seed from its plate" (UI §4.6.6)**, the one
     screen that displays a full cold seed as words, for typing into a signer (plan
     S6);
-  - every other sitting in UI §4.6.6, wherever it takes or shows a secret;
-  - Resume's View Secret (UI §4.6.2).
-- **Proposed, pending the UI owner (O-11, P-12):** the profile passphrase and the RPC
-  password (UI §4.6.1). They are not "secrets" under UI §10.1's definition. But the
-  profile passphrase decrypts the file that holds the hot seed. Until the owner rules,
-  they use the custom widget too. That is stricter than the UI spec, not contrary to
-  it.
+  - every other sitting in UI §4.6.6, wherever it takes or shows a secret.
+- **Not a Sitting screen:** Resume's View Secret (described in UI §4.6.3 "Resume",
+  named by §4.6.2's "Where secrets are shown" rule) is the Coldcard's own screen, on
+  the device [R21-N1]. The app draws nothing for it, so no row below applies.
+- **Adopted by the UI owner (P-12):** the profile passphrase and the RPC password (UI
+  §4.2, §10.3) use the custom widget too, though they are not "secrets" under UI
+  §10.1's definition.
 
 | UI spec rule | Slint mechanism | U1/U4 test |
 |---|---|---|
 | §10.1 **Secret text field**: zeroizing, memory-locked buffer; stock inputs don't wipe | Stock `TextInput` keeps its text in a `SharedString` that is never wiped, so it is **not used** on a secret screen. U1 builds a custom widget: a `FocusScope` that takes key events; a Rust-side zeroizing, `mlock`ed buffer (A5's arena) that holds the **only persistent copy**; and a rendered mask or partial view, drawn from callbacks that return only what is displayed. **Residual** [F2-M6]: each keystroke passes through winit's `KeyEvent.text` (`String`) and Slint's `KeyEvent.text` (`SharedString`), and neither is wiped. Any unmasked partial view (a typed word) is a `SharedString` too. So single keystrokes and single displayed words can survive in freed memory. That is stated to the UI owner as a residual to accept (O-11, P-13), not presented as meeting the rule. | Memory scan after entry and clear. It fails if the full secret, or any run of two or more consecutive words of it, is in the process heap outside the locked arena. A5's arena is excluded while it legitimately holds the secret: the field while it is live, and the hot seed after unlock, for signing (plan A5, UI §4.6.1) [C2-M13]. Single-keystroke and single-word residues are measured and reported, not failed. The scan runs **in-process**, in a test build, reading the process's own memory (`/proc/self/mem` or the allocator's arenas), so A5's `prctl(PR_SET_DUMPABLE, 0)` stays on. A separate test checks that the release build sets the process non-dumpable [R3-M7]. |
-| §10.1 **Secret display** (words or ms1 strings shown, not typed) [C2-C1] | Drawn by a `SecretText` component fed from a Rust callback that reads the locked buffer. The full secret is never assembled into one string outside the arena: each word is its own short-lived `SharedString`. The model is cleared and the component dropped when the screen closes. Every `Text` inside sets `accessible-role: none` explicitly (see the accessibility row). **Residual:** each shown word is an unwiped `SharedString`, and the renderer's text-shaping caches may hold it, until the memory is reused. If the owner does not accept this (O-11), the fallback is to rasterise the words in Rust from the locked buffer into an image. That leaves pixels, not text, in unwiped memory. | The same memory scan, run after each display screen closes. The accessibility-tree test below, on every display screen. |
+| §10.1 **Secret display** (words or ms1 strings shown, not typed) [C2-C1] | Drawn by a `SecretText` component fed from a Rust callback that reads the locked buffer. The full secret is never assembled into one string outside the arena: each word is its own short-lived `SharedString`. The model is cleared and the component dropped when the screen closes. **Accessibility** (UI §10.1 as amended, R41-M1) [R21-I2]: by default the display is in the tree, by its role and a per-word label such as "Word 3, hidden", with no value and no word count; the word count and the words are exposed only after the per-screen opt-in (UI brainstorm ruling 2026-10-05 09:30Z, item 2; RC28-M5) [R22-I2]. So every `Text` that draws a word sets `accessible-role: none`, and a wrapper per word carries the non-secret label (see the accessibility row). **Residual:** each shown word is an unwiped `SharedString`, and the renderer's text-shaping caches may hold it, until the memory is reused. If the owner does not accept this (O-11), the fallback is to rasterise the words in Rust from the locked buffer into an image. That leaves pixels, not text, in unwiped memory. | The same memory scan, run after each display screen closes. The accessibility-tree test below, on every display screen. |
 | §10.1 spellcheck, autocomplete and IME learning off; passphrase masked | The custom widget does no text-shaping input of its own. In Slint 1.18.1 the IME is enabled only when a `TextInput` requests it (`InputMethodRequest::Enable`), so it stays off for the custom widget. U1 also calls winit's `set_ime_allowed(false)` through the `unstable-winit-030` accessor (G-1) while the widget has focus. Masking is in the widget's render. | Per-platform check that the IME candidate window doesn't open in the secret widget. |
 | §10.1 **capture exclusion** (Windows display affinity; macOS sharing type none, which some capture tools ignore; Linux cannot) | `app.window().with_winit_window(\|w\| w.set_content_protected(true))`, through winit 0.30's own call [F2-I1]. On Windows, winit calls `SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)`. On macOS it sets `NSWindowSharingNone`. On X11 and Wayland it does nothing. There is no hand-written FFI to set it. The only direct `objc2` use in product code is G-4's `restorable` setting (three messages). Both renderers' children select the winit backend (G-4). **Order** [R3-M1]: in winit 0.30.13 the call runs synchronously on the UI thread (Windows and Linux always; macOS when already on the main thread, where Slint's callbacks run). So the order is the app's: on the UI thread, `set_content_protected(true)` runs **before** the secret model is filled. **Fail closed:** `with_winit_window` returns `None` when no winit window exists yet; then the secret is not shown. Protection is removed after the screen closes. Slint 1.18.1's popups are child windows, so the window-level setting covers them. **Checking that it holds:** winit discards `SetWindowDisplayAffinity`'s return value. So product code makes exactly one direct `windows-sys` call, `GetWindowDisplayAffinity`, read-only, on the HWND from winit's `HasWindowHandle`. If it returns `WDA_EXCLUDEFROMCAPTURE`, the screen states the exclusion. If it returns `WDA_MONITOR` (Windows before 10 version 2004, where the requested value acts as `WDA_MONITOR`), the screen says the window shows black in captures. Otherwise the screen says that exclusion is not in force, as on Linux. Microsoft documents the pre-2004 behaviour but not what `GetWindowDisplayAffinity` returns there, so the `WDA_MONITOR` branch is a reasonable guess: the pre-2004 test records the value it observes [R5-N2]. This case is moot if O-7 sets Windows 10 22H2 [R4-M8]. **Windows:** `WDA_EXCLUDEFROMCAPTURE` removes the window from captures; it does not blacken it. Before Windows 10 version 2004 it acts as `WDA_MONITOR`, and the window shows black. It works only while DWM composes the desktop, and Microsoft gives "no guarantee". winit ignores the return value, so U1 verifies with `GetWindowDisplayAffinity`. **macOS: best effort.** winit's own docs say `NSWindowSharingNone` does not stop every app (QuickTime is named), and Apple has an open investigation into ScreenCaptureKit (FB21115847). [F2-I2] | **Windows** (10 version 2004 or later): `GetWindowDisplayAffinity` returns `WDA_EXCLUDEFROMCAPTURE`, and the secret window's pixels are absent from a full-desktop capture. On an earlier build the window is black. **macOS:** both `screencapture` and a ScreenCaptureKit-based recorder (QuickTime, or the screenshot toolbar's recording); the result is recorded, not assumed. **Every platform:** the screen's own text says what holds on this system, as UI §10.1 requires. On Linux: no exclusion. On macOS: "the system is asked to exclude this window; some recording tools ignore it". On Windows: the exclusion, with the pre-2004 black window if G-9's minimum allows such builds [C2-M4]. |
-| §10.1 secret widgets **left out of the accessibility tree** unless opted in | Three facts of Slint 1.18.1 shape this [F2-I3]. First, `accessible-role` must be a compile-time constant, so the opt-in **cannot** change the role at run time. It uses two variants, selected with `if opted-in : …`: one variant exposes nothing; the other carries a role and the opted-in value. Second, role `none` does **not** hide an element's children: the bridge walks through it to accessible descendants. Third, every `Text` element automatically gets `accessible-role: text` and `accessible-label: <its text>`, and the bridge puts that label in the node's value. So inside a secret widget or `SecretText`, **every** `Text` sets `accessible-role: none` explicitly, or carries an explicit non-secret label such as "word 3 of 24, hidden". The mask can also be drawn with `Path` or `Rectangle` elements. Exposing the field without its value by default (role `text-input`, label "Passphrase, 14 characters, hidden") would let a screen-reader user find the focused field. That is a UI question (P-14). Stock `TextInput` is never used for secrets. Its text is an unwiped `SharedString`, and its raw value is the Slint `accessible-value` property, which the testing and introspection APIs see. In 1.18.1 the AccessKit node itself is masked for `input-type: password` [F-I8, F2-M4]. | Tree walk on **every secret screen** in the list above, with and without the opt-in, at both layers of G-20. It fails if any node's label, value or description holds a run of two or more consecutive words of the test vector, or a full ms1 string of it; or if any node inside a secret element holds any single test-vector word or the prefix `ms1`. The test vectors use uncommon BIP-39 words (not the `abandon … about` vector), so ordinary labels such as "about" or "Type your ms1 string" do not trip it [R3-M6]. |
+| §10.1 a secret field or secret display is **exposed without its value** by default; its value only after the per-screen opt-in (P-14, adopted; R41-M1 for displays) [R21-I2] | Three facts of Slint 1.18.1 shape this [F2-I3]. First, `accessible-role` must be a compile-time constant, so the opt-in **cannot** change the role at run time. It uses two variants, selected with `if opted-in : …`. The default variant exposes the field by its role (`text-input`) and a non-secret label naming the field, for example "Passphrase, hidden", without its value or its length, so a screen-reader user can find the focused field (P-14, adopted) [R21-N2]. A secret display's default variant exposes each word by its role and a label such as "Word 3, hidden", without the word or the word count (UI §10.1, R41-M1; 09:30Z item 2, RC28-M5) [R21-I2, R22-I2]. The other variant carries the opted-in value (with the length, or the word count and the words). Second, role `none` does **not** hide an element's children: the bridge walks through it to accessible descendants. Third, every `Text` element automatically gets `accessible-role: text` and `accessible-label: <its text>`, and the bridge puts that label in the node's value. So inside a secret widget or `SecretText`, **every** `Text` sets `accessible-role: none` explicitly, or carries an explicit non-secret label such as "Word 3, hidden". The mask can also be drawn with `Path` or `Rectangle` elements. Stock `TextInput` is never used for secrets. Its text is an unwiped `SharedString`, and its raw value is the Slint `accessible-value` property, which the testing and introspection APIs see. In 1.18.1 the AccessKit node itself is masked for `input-type: password` [F-I8, F2-M4]. | Tree walk on **every secret screen** in the list above, with and without the opt-in, at both layers of G-20. It fails if any node's label, value or description holds a run of two or more consecutive words of the test vector, or a full ms1 string of it; or if any node inside a secret element holds any single test-vector word or the prefix `ms1`; or if, without the opt-in, a secret field or a secret display is missing from the tree, a field's label states a length, or a display's label holds a word or states the word count [R21-I2, R22-I2]. The test vectors use uncommon BIP-39 words (not the `abandon … about` vector), so ordinary labels such as "about" or "Type your ms1 string" do not trip it [R3-M6]. |
 | §5.5 keyboard operation, focus ring, real buttons and labels, names for icon-only controls; contrast; target size | Every interactive element: a `FocusScope` (or a std widget that has one), `accessible-role`, `accessible-label`, `accessible-action-default`, and a visible focus ring. **One-of-N choices** (presets, epochs, Guided/Advanced/Manual) use selection semantics (`accessible-item-selectable` / `accessible-item-selected`, or tab and radio roles), never checkboxes [F-I9]. True on/off toggles set `accessible-checkable: true` with `accessible-checked` (REVIEW.md I3: `checked` is dropped without `checkable`). A status shown as a tag is part of the spoken label. Contrast comes from the `Theme` tokens; target size from each control's geometry [C2-M5]. | Per screen (plan lane U's Done-when): keyboard-only traversal test; accessibility-tree dump (G-20); a contrast check over every foreground and background token pair a screen uses (text 4.5:1, controls 3:1); a minimum-target assertion of 44 px on every interactive element's geometry, read from the headless platform's real layout (G-19). |
 | §5.4 every epoch numeral has an accessible name | `accessible-label: "Epoch 3"` / `"Origin epoch"` on the numeral's element | Accessibility-tree dump |
 | §5.1/§5.2 tokens | One `Theme` global holding the tokens (as in the spike's `ui/theme.slint`) | Screenshot goldens (G-18) |
@@ -922,9 +936,11 @@ screens known today:
     not test that path. The archive's size (expected in the gigabytes, larger now
     that every non-Refugium output is in it) is measured at the first release and
     stated in the release notes.
-  - **Before the FOSS release** the archive is mirrored privately by the builders,
-    not published, like the signatures (§6). It is published with the first public
-    release. Whether v1.0.1 is that release is Brian's call (O-12).
+  - **Until the first public release** every builder mirrors the archive privately; it
+    is not published, like the signatures (§6). Plan R4 publishes it with the first
+    public release, and every builder mirrors it from then on (UI brainstorm ruling
+    2026-10-05 09:20Z, item 2, on P-8) [R21-M2]. Whether v1.0.1 is that release is
+    Brian's call (O-12).
   - The Xcode SDK is excluded by licence (O-1). macOS rebuilds therefore depend on
     Apple's download staying available, and release notes say so.
   - **macOS and the static Nix** [R8-M4, R9-M3, R10-I1]. nixpkgs builds a static Nix
@@ -941,7 +957,8 @@ screens known today:
     the tarball's members [R15-I1, R16-M1, R19-I1]. Its rebuild depends on a macOS
     that still runs that dynamically linked Nix, as well as on Apple's SDK download.
     O-1 lists this.
-  - §10 P-8 asks plan R4 to cite this rule.
+  - Plan R4 holds this rule (§10 P-8, folded on PR 2; its mirror wording follows the
+    09:20Z ruling, item 2).
 - **G-11 Build settings:**
   - `SOURCE_DATE_EPOCH` is the commit time of the release tag, read from git
     (`git log -1 --format=%ct <tag>`) [C2-M11]. The spike's value of 1 is for the spike
@@ -986,18 +1003,33 @@ screens known today:
   - **G-13 is a regression gate on one machine.** For the release-candidate builds it
     shares one Nix store and the same toolchain bytes [R11-N3]. It catches
     non-determinism, but it is not a second builder [R12-N4].
-    It complements, and never replaces, the plan's two-builder check (A0, R1, S1, S7).
-    Both are needed [C2-I3].
+    It complements the plan's two-builder check (A0, R1, S1, S7, F9a, F9b) and never
+    replaces it, except under G-13a's interim while O-10 is open, which covers A0,
+    S1's pre-release builds and F9a's pre-release fork builds only. Both are needed
+    for S7's signed image, for R1 and for F9b [C2-I3, R21-M2, R22-M1].
+  - **The fork's flake** (`bg002h/seedhammer`, plans F9a and F9b) [R22-M1]. The plan
+    gates F9a on this one-machine gate and F9b on G-13a's builders (UI brainstorm
+    ruling 2026-10-05 09:30Z, item 3). G-13's rule applies to it as written: two
+    clean stores, a `--rebuild` from a second checkout, and every locally built
+    output's NAR hash compared. The static-Nix parts (G-10a item 4) do not apply,
+    since no G-10a archive is made for the fork (G-15).
 - **G-13a Builder independence** [C2-I3, C-I11]. The builders whose `SHA256SUMS`
-  plans A0, R1, S1 and S7 compare:
+  plans A0, R1, S1 and S7 compare, and those who reproduce the fork's unsigned image
+  for plans F9a and F9b [R22-M1]:
   - do not share a Nix store, an OS install or an admin account;
   - the CI runner is not a builder;
   - before signing, check the named release builder's archive as G-10a sets out
     ("What every other builder checks before signing"). The builders do not each
-    make an archive [R10-I1].
+    make an archive [R10-I1]. This bullet does not apply to F9a and F9b, which have
+    no G-10a archive (G-15).
 
-  Who the second builder is, is Brian's call (O-10). §10 P-7 asks plan R1 to hold
-  this rule.
+  Who the second builder is, is Brian's call (O-10). Plan R1 holds this rule (§10
+  P-7, folded on PR 2). **Interim while O-10 is open** (UI brainstorm ruling
+  2026-10-05 09:20Z, item 1, on P-6, and 09:30Z, item 3) [R21-M2, R22-M1]: plan
+  A0, S1's pre-release builds (the H0 offline computer and the rehearsals) and F9a's
+  pre-release fork builds (the rehearsal images) pass on G-13 alone. Only S7's signed
+  image, R1 and the release-signed fork image (F9b) need the second builder; they
+  cannot pass until it is named.
 - **G-14 macOS (one of gate G's three closing conditions, §1)** [R3-N1]**:**
   - Cross-build `x86_64-apple-darwin` and `aarch64-apple-darwin` with
     `cargo zigbuild`. `SDKROOT` comes from an Xcode SDK added to the store with
@@ -1065,6 +1097,55 @@ screens known today:
     closure. This is the one exception to G-8's "never shipped".
   - It is covered by G-13 and by the plan's two-builder image hash (S1, S7). A0d's
     checks run on its invocation.
+  - **What G-10a's offline source archive covers of S7** (UI brainstorm thread ask,
+    owner sync) [R22-I3]. It covers **the `mr-gui` Sitting OS image derivation, and
+    only when S7 builds it from the release tag that the archive records**. Then the
+    image is a Linux release derivation from the same flake: it is listed in that
+    archive's `release-drvs.txt`, its `.drv` closure is in the export set, and the
+    offline rebuild (G-10a steps 2 and 3) rebuilds it and matches its line in
+    `SHA256SUMS`. S7 has its own two-builder step and a re-sign loop (R4 publishes
+    the last S7 release R2 passed), so this does not hold by itself. **Proposed to the
+    plan owner (§10 P-23):** S7's OS image is built from R1's release tag, and S7's
+    image hash equals its line in R1's `SHA256SUMS`; otherwise each S7 release gets
+    its own G-10a archive from the named release builder, and S7's Done-when says
+    so.
+  - **What the archive does not cover** [R22-I3]. S7's release file (plan S3, S7)
+    also packs the F9b firmware image, a signed trailer and manifest, and H0's
+    reference data. None of these is built by this flake:
+    - the F9b UF2 is built in `bg002h/seedhammer` from the fork's own flake, with
+      TinyGo 0.41.1, and ships signed. Its sources and toolchain are in no G-10a
+      export, so the offline rebuild does not reach the firmware that engraves;
+    - the signed trailer and manifest carry signatures, and H0's reference data is
+      measured on hardware; none is rebuilt from source.
+
+    **Proposed to the owner (§10 P-23):** the fork's release (F9b) gets the same
+    archive treatment in its own repository, or states its own rebuild limits; until
+    one of those is decided, it is a residual for Brian.
+  - **Nothing in the covered image is unexportable**, by rule and by check:
+    - it is built for Linux only, so its `.drv` closure holds no Apple SDK source,
+      and G-10a's Apple SDK rule and content scan run on the export as for every
+      release;
+    - **licences** [R22-M4]: the flake does not set `allowUnfree`. It sets
+      `allowUnfreePredicate` to admit only the package names on a fixed list in the
+      flake, and only when **every** licence in that package's `meta.license` is
+      redistributable. A list licence is read element by element (`lib.toList` with
+      `all`); a compound expression (`AND`, `OR`, `WITH`, where the pinned nixpkgs
+      has them) is read through every licence it names, and all must be
+      redistributable [R23-M1]. nixpkgs' own `check-meta` then refuses, at
+      evaluation, any other unfree package in the release closure. Adding a name is
+      a spec change.
+    - **No `meta.license`**: `check-meta` treats such a package as free. So an
+      evaluation-time walk of the release closure's package `meta` fails on any
+      package with no `meta.license`, unless it is on the same named list with a
+      stated reason. Fetchers and raw `derivation`s, which carry no `meta`, are
+      sources and are covered by the export as sources [R23-M1]. (The export
+      itself holds `.drv` files and sources with no licence metadata, so it is not
+      the place to check.)
+    - the image holds no secret: secrets enter only at a sitting, on the sitting
+      drive.
+
+    This is a rule for S1 and S7 to meet. No image exists yet, so it is not yet
+    checked on a real one.
   - It uses the software-renderer fallback (G-4) for machines without GL. Neither the
     launcher nor the UI child may write outside S2's allowed paths [R3-I4]. The
     launcher disables the Mesa shader cache for the child (G-4). The image ships
@@ -1098,8 +1179,8 @@ screens known today:
     documented fallback.
   - **.deb:** built with `SOURCE_DATE_EPOCH`. Its `Depends:` comes from G-8's
     mechanical list.
-  - **The .deb's udev rules cover signers only** [C2-I9]: Coldcard's HID ids, and
-    Jade's serial ids only if O-9 and plan §9 item 3 enable Jade. They never match
+  - **The .deb's udev rules cover signers only** [C2-I9]: Coldcard's HID ids (v1 is
+    Coldcard only, G-6a). They never match
     USB vendor `2e8a` (the RP2350 and RP2040 BOOTSEL ids). UI §4.4 says the SeedHammer
     never connects to the online computer, and plan A8 needs only enumeration, not
     device access. A CI test greps the packaged rules for `2e8a` and fails on a match.
@@ -1250,15 +1331,15 @@ screens known today:
 | O-1 | macOS: where it builds (Linux cross-build or a Mac, G-14), which Xcode SDK, and which deployment target. The SDK version does not set the minimum: Bitcoin Core builds with the 26.1.1 SDK and targets 14, and Liana builds with 12.2 and targets 11. Also, per option, where the permanent macOS half of G-13 runs, and whether a Linux CI runner may hold the SDK. Plan A0's macOS leg waits for the licence half [C2-I2, F2-I6]. **Hardware and accounts each option implies** [R3-M11]: under "On a Mac", an archived dynamic Darwin Nix for G-10a's macOS rebuild, which then depends on a macOS that runs it [R8-M4]; because the Darwin stdenv pulls nixpkgs' `apple-sdk`, a Darwin half of the archive that holds only `.drv` files and sources, so rebuilding it needs Apple's downloads and a rebuild of the Darwin stdenv chain (G-10a "The Apple SDK rule") [R14-I2]; that the release `.app`, its zip and that Darwin Nix tarball are the Apple SDK rule's allow-list and may ship after the content scan, which the addendum argues is ordinary binary distribution but which is not legal advice and is Brian's to confirm [R15-I1]; and a macOS CI runner for the permanent G-13 half (it is not a builder, G-13a), and a Mac for each builder; under either option, an Apple ID for each builder. | Brian (licence, location, CI host, hardware); this thread (SDK and target) |
 | O-2 | An Apple Silicon Mac for arm64 checks; and whether the arm64 start belongs in gate G (proposed: no, G-17) | Brian |
 | O-3 | mingw CRT: `msvcrt.dll` (now) or UCRT | this thread, before R1 |
-| O-4 | A from-source toolchain rebuild by one builder before v1.0.1 (G-10 trust note). Asked of plan R1 (§10 P-7), pending | plan R1 |
+| O-4 | A from-source toolchain rebuild by one builder before v1.0.1 (G-10 trust note). Folded into plan R1's Done-when (§10 P-7, PR 2) | plan R1 |
 | O-5 | Slint licence: royalty-free (with the badge, §1), GPLv3 or commercial. Also whether the Sitting image is an "embedded system" under the royalty-free licence [F2-M9, F2-N2] | Brian (plan gate G) |
 | O-6 | D3 packaging (§1) | Brian (plan §9 item 11) |
 | O-7 | OS minimums, a decade-long promise: glibc 2.28, the Windows build (proposed Windows 10 22H2, its final version; capture exclusion needs 2004 or later; Windows 10 Home and Pro reached end of support on 14 October 2025, and consumer ESU ends on 13 October 2026, so this minimum outlives the vendor's support [R4-M7]) and the macOS deployment target (with O-1) [C2-M8] | Brian |
-| O-8 | Architectures: x86_64 only on Linux and Windows, universal2 on macOS (no Linux aarch64, no Windows on Arm) [C2-M15] | Brian (UI D1) |
-| O-9 | Is Jade in v1? The 02:45 ruling "skip Jade for now" is not in the UI spec or the plan. Until it is decided, Jade stays behind an off-by-default feature, never in release builds (G-6a, plan A3a) [C2-I8] | Brian, then the UI owner (§4.3, §14 item 3) and plan §9 item 3 |
-| O-10 | Who the second builder is, under G-13a's independence rules [C2-I3]; and who the named release builder is, who makes G-10a's archive [R10-I1]. Until this is decided, plan A0 cannot meet P-6's two-builder Done-when. Proposed interim: A0 passes on G-13 alone, and adds the independent rebuild once O-10 is decided [R3-M10] | Brian |
-| O-11 | Secret scope and residuals: whether the profile passphrase and the RPC password are secrets (P-12); whether the stated residuals of §3's secret field and secret display are accepted (P-13); whether a secret field is exposed without its value (P-14) [C2-C1, C2-I7, F2-I3, F2-M6] | UI spec owner (UI §10.1), with Brian's ruling if needed |
-| O-12 | Is v1.0.1 the FOSS release? It decides when G-10a's archive, the signatures and the attestations become public (§6) [R3-M9] | Brian |
+| O-8 | Architectures: x86_64 only on Linux and Windows, universal2 on macOS (no Linux aarch64, no Windows on Arm) [C2-M15]. UI D1 and the plan's A0 and R1 carry it as the proposed default, pending this item (P-18) | Brian (UI D1) |
+| O-9 | **Closed (decided).** Is Jade in v1? No: v1 is Coldcard only, and Jade is absent from v1, with no off-by-default feature (Coldcard only and Jade deferred: Brian, decision card 2026-10-05 03:41Z; no off-by-default feature: UI brainstorm ruling 2026-10-05 06:36Z). UI §4.3, §14 item 3 and plan §9 item 3 already said so, so no owner text changed. G-6a and G-16 follow it [C2-I8, R21-M6, R21-N5] | Brian (decided) |
+| O-10 | Who the second builder is, under G-13a's independence rules [C2-I3]; and who the named release builder is, who makes G-10a's archive [R10-I1]. Until this is decided, plan A0 cannot meet P-6's two-builder Done-when. Interim (UI brainstorm ruling 2026-10-05 09:20Z, item 1, on P-6): A0, S1's pre-release builds (the H0 offline computer and the rehearsals) and F9a's pre-release fork builds (09:30Z, item 3) pass on G-13 alone, and add the independent rebuild once O-10 is decided; only S7's signed image, R1 and the release-signed fork image (F9b) need the second builder (G-13a) [R3-M10, R21-M2, R22-M1] | Brian |
+| O-11 | Secret scope and residuals. **Decided:** the profile passphrase and the RPC password use the secret widget (P-12, adopted); a secret field is exposed without its value, labelled for example "Passphrase, hidden", its length only after the opt-in (P-14, adopted; 09:20Z item 4); a secret display likewise, labelled for example "Word 3, hidden", its word count and words only after the opt-in (UI §10.1, R41-M1; 09:30Z item 2) [R22-I2]. **Open:** whether the stated residuals of §3's secret field and secret display are accepted (P-13, waits on Brian) [C2-C1, C2-I7, F2-I3, F2-M6] | Brian (P-13); the UI spec owner folds it (UI §10.1) |
+| O-12 | Is v1.0.1 the FOSS release? It decides when G-10a's archive, the signatures and the attestations become public (§6). UI brainstorm ruling 2026-10-05 09:20Z, item 2, on P-8: R4 publishes the archive with the first public release, and every builder mirrors it [R3-M9] | Brian |
 
 ## 9. Fold table
 
@@ -1266,7 +1347,7 @@ screens known today:
 
 | Finding | Where it went |
 |---|---|
-| R0-1-completeness C1–C3, C6 (wrong repo and name, seed model, SeedHammer, Sitting) | Draft 2 narrowed to gate G under the UI spec and plan; G-15 covers the Sitting build. C3's CI gate (no payload-writing code in the online graph) is asked of plan A0d (§10 P-9), pending |
+| R0-1-completeness C1–C3, C6 (wrong repo and name, seed model, SeedHammer, Sitting) | Draft 2 narrowed to gate G under the UI spec and plan; G-15 covers the Sitting build. C3's CI gate (no payload-writing code in the online graph) is asked of plan A0d (§10 P-9), was pending; folded on PR 2 (see owner sync) |
 | R0-1-completeness C4, C5, I2, I3, I5, I10, I12, I15 (threat model, node, signing checks, wallet file, networks, release keys, other I/O) | Owned by the UI spec (§4.2, §4.3, §10) and plan (A, R); not restated here |
 | R0-1-completeness I1 (Jade deferred) | G-6a and O-9: the 02:45 ruling is not in the owning documents, so it is raised, not handed over [C2-I8] |
 | R0-1-completeness I4 (a decade later) | G-9 and O-7 (OS minimums); G-10a (offline rebuild) |
@@ -1295,10 +1376,10 @@ screens known today:
 | R0-1-facts I2, I3, I12 (staple, signapple, signing order) | §6 Signing |
 | R0-1-facts I4 (zig ad-hoc) | G-14 |
 | R0-1-facts I5 (libudev) | G-8 (with the glibc 2.28 re-check added in draft 4) |
-| R0-1-facts I6 (cargo-deny advisories) | Asked of plan A0 (§10 P-9), pending |
+| R0-1-facts I6 (cargo-deny advisories) | Asked of plan A0 (§10 P-9), was pending; folded on PR 2 (see owner sync) |
 | R0-1-facts I7, I10 | G-9, G-17 (Windows minimum added in draft 4) |
 | R0-1-facts I8, I9 | §3 table |
-| R0-1-facts I11 (Core discovery) | Asked of UI §4.2 and plan A1 (§10 P-15), pending |
+| R0-1-facts I11 (Core discovery) | Asked of UI §4.2 and plan A1 (§10 P-15), was pending; folded on PR 2 (see owner sync) |
 | R0-1-facts Minors 2, 3, 4, 5, 6, 7, 8, 9, 11, 13 | 2: G-17. 3: G-9. 4: §1 licence. 5: G-19. 6: G-18. 7: G-16 AppImage. 8: G-16 NSIS. 9: G-16 tarball. 11: §6 certificates. 13: G-9 |
 | R0-1-facts Minors 1, 10, 12 | Moot after the narrowing |
 
@@ -1588,9 +1669,91 @@ R0-20 found 0 Critical and 0 Important findings, so the R0 loop is closed.
 | R20-N1 exemptions inside nested archives | G-10a: the inner path runs through members with `!/` after each archive |
 | R20-N2 G-14's citation | G-14 cites R19-I1 and mentions tar and zip member names |
 
+### Owner sync 2026-10-05 (draft 23)
+
+The UI brainstorm thread, which owns the UI spec and the plan, folded §10 on
+refugium-wallet PR 2 (branch `claude/project-thread-rcj081`) and sent back these
+rulings and defects.
+
+| Ruling or defect | Where it went |
+|---|---|
+| P-12, P-14, P-16 adopted (P-14's label "Passphrase, hidden", length only after the opt-in; P-16 with four owner edits, corrected in draft 24, R21-M3) | §10 rulings; §3's list and accessibility row; G-5a; O-11 |
+| P-13 waits on Brian | §10 P-13; O-11 |
+| P-13a: Jade absent from v1, Coldcard only, no off-by-default feature | §10 P-13a; G-6a, G-16, O-9 (closed), P-7; §1's Flatpak note marked moot |
+| P-17 none | §10 P-17; G-4 |
+| P-18 the proposed default, pending O-8 | §10 P-18; O-8 |
+| P-6's interim covers A0 and the pre-release S1 builds; S7 and R1 depend on O-10 | §10 P-6; G-13a; O-10 |
+| R4 publishes the archive with the first public release (O-12); every builder mirrors it | G-10a; §10 P-8; O-12 |
+| Owner documents folded on PR 2 | Header; §1 "Where the decision is recorded"; §10 intro |
+| 1. stale draft references and "pending" markers | Header compacted (review history in one paragraph; owner draft numbers dropped from Precedence); "pending" removed from P-12, P-14, P-16, P-17, O-4, O-9, O-11 |
+| 2. §3 accessibility row said "exposes nothing" | §3: the default variant exposes role and "Passphrase, hidden", no value or length; the test fails if a field is missing or its label states a length |
+| 3. Jade in G-6a, G-16, O-9, P-7 | Removed. G-6a: `default-features = false`, `coldcard` only; async-hwi 0.0.32's defaults (`ledger`, `specter`, `coldcard`, `bitbox`, `jade`, `service`) cited from its `Cargo.toml`; the CI check fails on any other async-hwi feature or `reqwest` |
+| 4. P-9's `--disable-fetch` | Root `--offline` (`cargo deny --offline check`); 0.20.0 removed `--disable-fetch` (CHANGELOG, PR #881, checked) |
+| 5. P-8 vs G-10a on publication | Both: private mirroring by every builder until the first public release, then published with it (O-12), every builder mirroring |
+| 6. G-13a's interim | G-13a names A0 and the pre-release S1 builds; S7 and R1 depend on O-10 |
+| 7. P-7 and P-8 lacked the archive and `ATTESTATION-1` | P-7: the release builder makes the archive, the others check it, each signs `ATTESTATION-1`, at least two signatures. P-8: published with `ARCHIVE-SHA256SUMS`, `ATTESTATION-1` and its signatures |
+| 8. P-15 custom signets | Checked: `signet_challenge` is in v29.0's `getblockchaininfo`, not in v28.x. Draft 23's "signet needs Core 29.0" choice was withdrawn in draft 24 (R21-I1). Draft 25 (R22-I1): plan A1's block-1 method (09:25Z, item 1) governed; `getblocktemplate`'s `signet_challenge` was an information note (AD7). Draft 26 (R23-I1): the note was adopted at 09:45Z, item 1; A1 and UI §4.2 use `getblocktemplate` on 26.0 to 28.x; only an `rpcwhitelist` line remains |
+| 9. P-1 implied macOS was cross-built | P-1: macOS cross-building was never attempted |
+| 10. Windows `--diagnostic` has no console | G-5a: `AttachConsole(ATTACH_PARENT_PROCESS)` when started from a terminal; otherwise stderr is lost unless redirected (Microsoft's `AttachConsole` docs, checked) |
+| 11. View Secret listed as a Sitting screen | §3: moved out of the list; it is the Coldcard's own screen, on the device |
+
+### R0-21 owner-sync review and the 09:20Z asks (draft 24)
+
+Review `agent-reports/framework-slint/R0-21-owner-sync.md` (0C/2I/6M/5N),
+checked against the owner documents at 6cc002b.
+
+| Finding | Where it went |
+|---|---|
+| R21-I1 "signet needs Core 29.0" against UI §4.2; `testnet4` at 26.0 | §10 P-15: the choice withdrawn; signet keeps the 26.0 floor; `getblocktemplate`'s `signet_challenge` (since before v26.0, checked in v26.0 `mining.cpp`) proposed to A1, `getblockchaininfo`'s from v29.0, a 26.0 fixture, the `rpcwhitelist` refusal case; `testnet4` only from Core 28.0. §10 intro; owner-sync row 8 |
+| R21-I2 secret displays left out of the tree | §3 "Secret display" row and the accessibility row: in the tree by default with labels such as "Word 3 of 24, hidden", the words only after the opt-in (UI §10.1, R41-M1); the test fails if a display is missing or a label holds a word; P-14 ruling; O-11 (label now "Word 3, hidden", draft 25, R22-I2) |
+| R21-M1 `--diagnostic` and the two-process launcher | G-5a: the launcher calls `AttachConsole` only when its stderr is null or invalid, and hands stderr to the child by inheritance; three U1 cases, checked on the child's output |
+| R21-M2 G-13 "never replaces"; ruling ids | G-13 qualified by G-13a's interim; 09:20Z items 1 and 2 cited in G-10a, G-13a, O-10, O-12, P-6 and P-8 |
+| R21-M3 P-16's owner edits | P-16 ruling lists four edits (R41-M5, M6, N1, N6); G-5a and P-16's reason drop "or engraving" |
+| R21-M4 stale "pending" and "asks" | G-5a (P-21 now in plan A4); §1 gate G item 1 marked met; three historical fold rows annotated |
+| R21-M5 cargo-deny history and floor | P-9: the root `--offline` works on 0.19.x and 0.20.x; no version floor; metadata offline holds because A0 vendors |
+| R21-M6 the no-feature ruling's source | G-6a, O-9, P-13a: Coldcard only from Brian's 03:41Z card; "simply absent" from the 06:36Z ruling |
+| R21-N1 View Secret's section | §3: UI §4.6.3 "Resume", named by §4.6.2's rule |
+| R21-N2 "the" label | §3: "a non-secret label naming the field, for example" |
+| R21-N3 P-1 cross-building | P-1: builds Linux natively and cross-builds Windows |
+| R21-N4 O-8 wording | O-8: "UI D1 and the plan's A0 and R1" |
+| R21-N5 "folded on PR 2" for P-13a; `ATTESTATION-1`'s tag | G-6a, O-9: no owner text changed; P-7 names the release tag |
+| 09:20Z ask: interim scope | G-13a, G-13, O-10, P-6: A0 and S1's pre-release builds (the H0 offline computer and the rehearsals) on G-13 alone; only S7's signed image and R1 need the second builder |
+| 09:20Z ask: does G-10a cover S7's image | G-15: yes; a release derivation listed in `release-drvs.txt` and rebuilt offline; no Apple SDK source (Linux only), no unfree non-redistributable licence (new CI check), no secret. A rule for S1 and S7, not yet checked on a real image |
+
+### R0-22 owner-sync review (draft 25)
+
+Review `agent-reports/framework-slint/R0-22-owner-sync.md` (0C/3I/5M/2N),
+checked against the owner documents at d376ce1.
+
+| Finding | Where it went |
+|---|---|
+| R22-I1 P-15 against plan A1's block-1 method | §10 P-15: A1's method (PLAN-R28-M3, 09:25Z item 1) recorded as governing; an information note answering AD7 (v26.0 `mining.cpp` L704 and L943 to L944, `chainparams.h` L101, the same through v28.2; the private-signet and pinned-hash consequences; `rpcwhitelist`); a proposal, not a rule. §10 intro; owner-sync row 8 |
+| R22-I2 "Word 3 of 24, hidden" | "Word 3, hidden", word count and words only after the opt-in (09:30Z item 2, RC28-M5): §3 Secret display row, accessibility row (twice), O-11, P-14; the test also fails on a word count before the opt-in |
+| R22-I3 G-15's archive answer | G-15: covers the `mr-gui` Sitting OS image only when S7 builds it from the archive's release tag; the F9b UF2, the signed trailer and manifest and H0's reference data are outside it; new §10 P-23 to S7 and F9b |
+| R22-M1 F9a and F9b gates | G-13 (the fork's flake under G-13's rule), G-13a (builder list, the interim, the archive bullet not applying), O-10, P-6; 09:30Z item 3 |
+| R22-M2 USB-PD claim | G-5a and P-16: unverified until R2 (09:30Z item 1, RC28-M3); G-5a's content rule keeps engraving out of any claim until then |
+| R22-M3 P-7, P-8, P-9 folded | §10 intro and the three rulings: folded at d376ce1 (PLAN-R28-M10, PLAN-R28-I2, PLAN-R28-N2) |
+| R22-M4 licence check | G-15: `allowUnfreePredicate` over a named list in the flake, `meta.license.redistributable` required, `check-meta` refusing anything else at evaluation |
+| R22-M5 Windows handle test and inheritance | G-5a: `NULL`, `INVALID_HANDLE_VALUE`, or `GetFileType` `FILE_TYPE_UNKNOWN` with an error; `CreateProcess` with `bInheritHandles` and `STARTUPINFO.hStdError`, or Rust's `Stdio::inherit()` |
+| R22-N1 "pending (folded …)" | The three fold rows read "was pending; folded on PR 2" |
+| R22-N2 owner head and rulings | Header names d376ce1 and cites 09:25Z and 09:30Z |
+
+### R0-23 owner-sync review and 09:45Z (draft 26)
+
+Review `agent-reports/framework-slint/R0-23-owner-sync.md` (0C/1I/1M/2N),
+checked against the owner documents at b115fed.
+
+| Finding or ruling | Where it went |
+|---|---|
+| UI brainstorm ruling 2026-10-05 09:45Z, item 1 (A1 tells signets apart by `getblocktemplate` on Core 26.0 to 28.x; the block-1 fallback and pinned hash removed) | §10 P-15 governing text and ruling; §10 intro; owner-sync row 8; header |
+| R23-I1 P-15 stale against b115fed | §10 P-15: the AD7 note marked adopted; the governing text is A1's and UI §4.2's; one-line `rpcwhitelist` proposal; header re-synced to b115fed |
+| R23-M1 list, compound and missing licences | G-15: every licence in a list or compound expression must be redistributable; a package with no `meta.license` fails the evaluation walk unless named on the list with a reason |
+| R23-N1 P-23(a)'s ordering | §10 P-23: under the first option, R1's set includes the Sitting image and S7 follows R1; the second keeps them parallel |
+| R23-N2 P-15's line numbers | Dropped; the plan's citations govern |
+
 Not folded: R0-1-completeness M10 (traceability table) and the SmartScreen note
 (R0-1-completeness M6), both deferred. Every R0-2 to R0-20 finding is folded or sent
-to an owner in §10.
+to an owner in §10, and every owner-sync ruling and defect is folded above.
 
 ## 10. Proposed changes to the owning documents
 
@@ -1598,16 +1761,33 @@ This addendum does not edit the UI spec or the plan. Each item below is a propos
 edit for their owners: the document, the section, the current text, the proposed
 text, and the reason. Items that need Brian's decision say so and cite the O-n.
 
+**Owner rulings (owner sync 2026-10-05).** The owners folded this section into the UI
+spec and the plan on refugium-wallet PR 2 (branch `claude/project-thread-rcj081`).
+P-1 to P-11, P-15 and P-19 to P-22 were adopted as proposed, with the exceptions
+below. Each item below carries its ruling. Where an item's text here differs from
+what the owners folded, the owners' text governs; the corrections sent back with
+draft 23 (P-1, P-7, P-8, P-9, P-15) were proposals again. At d376ce1 the plan has
+folded P-7, P-8 and P-9 (PLAN-R28-M10, PLAN-R28-I2, PLAN-R28-N2) [R22-M3]; P-1's
+correction is still open. P-15's information note was adopted at b115fed (UI
+brainstorm ruling 2026-10-05 09:45Z, item 1); only a one-line `rpcwhitelist` proposal
+remains [R23-I1]. P-23 is new.
+
 **P-1. UI spec §4.5 Framework** [C2-I1]
 - Current: "Its recommendation, *pending* Brian's decision, is Slint (pure Rust)
   confirmed by a spike, with one Nix flake cross-building all three platforms. This
   spec is framework-neutral."
 - Proposed: "Brian adopted Slint (pure Rust) on 2026-10-05 at 03:41 UTC, after the
-  spike, with one Nix flake cross-building all three platforms. How this spec's rules
+  spike, with one Nix flake that builds Linux natively and cross-builds Windows,
+  both reproducibly. macOS
+  cross-building was never attempted; it waits on the Xcode SDK question (addendum
+  G-14, O-1). How this spec's rules
   are met in Slint, and how builds are made reproducible, is in
   `design/SPEC_framework_slint.md`, which this spec governs. The rest of this spec
   stays framework-neutral."
 - Reason: the decision is otherwise recorded only in a subordinate document.
+- Ruling: adopted and folded (UI §4.5), with the earlier wording "cross-building all
+  three platforms". Correction sent back (owner sync): the spike never attempted a
+  macOS build (§1 "Spike results").
 
 **P-2. UI spec §14 item 1** [C2-I1]
 - Current: "GUI framework (framework thread; Slint spike recommended)."
@@ -1651,6 +1831,11 @@ text, and the reason. Items that need Brian's decision say so and cite the O-n.
 - Reason: an A0 implementer would otherwise cross-build with the SDK before the
   licence ruling, and might treat G-13 as A0's two-builder check. The interim keeps
   A0's "Depends: none" true while O-10 is open [R3-M10].
+- Ruling: adopted with its interim (UI brainstorm ruling 2026-10-05 09:20Z, item 1)
+  [R21-M2]. The interim covers A0 and S1's pre-release builds (the H0 offline
+  computer and the rehearsals), and, by the 09:30Z ruling, item 3, F9a's pre-release
+  fork builds. Only S7's signed image, R1 and F9b need the second builder (G-13a)
+  [R22-M1].
 
 **P-7. Plan R1 Done-when** [C2-I3, C2-I11, C2-I9]
 - Current: "Done when: two builders match on every unsigned artifact; signatures
@@ -1660,25 +1845,49 @@ text, and the reason. Items that need Brian's decision say so and cite the O-n.
   install or admin account; the CI runner is not a builder); addendum G-17's
   real-window tests pass on every listed platform; one builder has rebuilt the
   toolchain from source (addendum O-4) before v1.0.1; the .deb's udev rules match no
-  `2e8a` id (addendum G-16); no release invocation enables Jade (addendum G-6a) until
-  §9 item 3 is decided."
+  `2e8a` id (addendum G-16); the named release builder (addendum O-10) has made
+  addendum G-10a's offline archive and its `ARCHIVE-SHA256SUMS`; every other builder
+  has passed G-10a's checks before signing; and each builder has signed
+  `ATTESTATION-1` (which holds the release tag and the sha256 of the first
+  attestation's `SHA256SUMS` and of `ARCHIVE-SHA256SUMS`), with at least two
+  builders' signatures over it." [R21-N5]
 - Reason: these were "handed over" to R1, which does not list them.
+- Ruling: adopted and folded, without the Jade clause, since v1 is Coldcard only
+  (P-13a). The archive and `ATTESTATION-1` clauses were added in draft 23; the plan
+  folded them into R1 at d376ce1 (PLAN-R28-M10) [R22-M3].
 
 **P-8. Plan R4** [C2-I12]
-- Proposed: R4 publishes the offline source archive of addendum G-10a with each
-  release, and every builder mirrors it.
+- Proposed: until the first public release, every builder mirrors addendum G-10a's
+  offline source archive privately. R4 publishes it with the first public release
+  (addendum O-12) and with each public release after it, together with
+  `ARCHIVE-SHA256SUMS`, `ATTESTATION-1` and the builders' signatures over it (made in
+  R1, P-7). Every builder mirrors it.
 - Reason: UI D2's "anyone can rebuild" has nothing behind it once third-party hosts
   drift.
+- Ruling: adopted. R4 publishes the archive with the first public release (O-12),
+  and every builder mirrors it (UI brainstorm ruling 2026-10-05 09:20Z, item 2)
+  [R21-M2]. The `ATTESTATION-1` clause was added in draft 23; the plan folded R4's
+  wording at d376ce1 (PLAN-R28-I2) [R22-M3]
+  (owner sync).
 
 **P-9. Plan A0 and A0d (supply chain and online graph)** [C2-I11]
 - Proposed for A0: "cargo-deny with advisories and `[bans]`, the advisory database
-  pinned (`db-path`, `--disable-fetch`, a `maximum-db-staleness`), run outside the
-  hermetic build." (R0-1-facts I6.)
+  pinned (`db-path`, a `maximum-db-staleness`, and no fetching: cargo-deny's root
+  `--offline` flag, as in `cargo deny --offline check`), run outside the hermetic
+  build." (R0-1-facts I6.) The root `--offline` works on cargo-deny 0.19.x and
+  0.20.x alike; 0.20.0 removed only the `check` subcommand's `--disable-fetch`
+  (CHANGELOG, PR #881; checked 2026-10-05). No version floor is needed: A0 uses the
+  form its pinned cargo-deny takes, as the plan already says. A root `--offline` also
+  makes cargo's metadata step offline, which holds because A0 vendors its
+  dependencies [R21-M5].
 - Proposed for A0d: "the online graph contains no payload-writing code: S5's payload
   writer and the picotool wrappers are behind the `sitting` feature, and the
   feature-graph check fails if they appear in the online build." (R0-1-completeness
   C3.)
 - Reason: neither is in A0 or A0d today, though the earlier fold said they were.
+- Ruling: adopted, and folded with the root `--offline` at d376ce1 (PLAN-R28-N2)
+  [R22-M3]. The owner flagged `--disable-fetch` as removed; this draft uses
+  `--offline` (owner sync).
 
 **P-10. Plan S1** [C2-I4, C2-M10]
 - Current: "a placeholder binary until U4 (built with `mr-codec`'s `sitting` feature
@@ -1696,7 +1905,7 @@ text, and the reason. Items that need Brian's decision say so and cite the O-n.
   mockup, signed off by Brian".
 - Reason: "beautiful" is an owner requirement, and this is its only check.
 
-**P-12. UI spec §10.1, secret fields** [C2-I7] (needs the owner's ruling, O-11)
+**P-12. UI spec §10.1, secret fields** [C2-I7] (adopted, O-11)
 - Current: "Secret text fields are a custom widget that keeps its text in a
   zeroizing, memory-locked buffer, since stock text inputs do not wipe [P-E8]."
 - Proposed: append "The profile passphrase and the RPC password (§4.6.1) use the same
@@ -1704,9 +1913,9 @@ text, and the reason. Items that need Brian's decision say so and cite the O-n.
 - Reason: otherwise they land on stock `TextInput`, whose raw value is an unwiped
   `SharedString` exposed as the Slint `accessible-value`. The alternative is to accept
   stock `TextInput` for them, with that leak stated.
+- Ruling: adopted (UI §10.1, citing §4.2 and §10.3 for the two fields).
 
-**P-13. UI spec §10.1, residuals** [C2-C1, F2-M6] (needs the owner's acceptance,
-O-11)
+**P-13. UI spec §10.1, residuals** [C2-C1, F2-M6] (waits on Brian, O-11)
 - Proposed: a new bullet: "Residual: the framework's key events and the words a
   screen displays pass through strings the app cannot wipe. Single keystrokes and
   single displayed words may survive in freed memory until it is reused. No full
@@ -1715,30 +1924,53 @@ O-11)
 - Reason: "Secrets live in zeroizing, memory-locked buffers" is not literally
   achievable for display and key events in Slint. The alternative for display is
   rasterising words in Rust (addendum §3).
+- Ruling: held. The UI owner asked Brian on a card; no text change until he answers.
 
-**P-13a. UI spec §4.3 and §14 item 3; plan §9 item 3** [C2-I8] (needs Brian, O-9)
-- Proposed: record Brian's answer to "Is Jade in v1?", given his 02:45 "skip Jade for
-  now". Until then, the addendum keeps Jade behind an off-by-default feature, never in
-  a release build, consistent with plan A3a and §8 risk 6.
-- Reason: UI §4.3 keeps Jade and the plan still plans it in H0, U0 and R2, but the
-  ruling is in neither.
+**P-13a. UI spec §4.3 and §14 item 3; plan §9 item 3** [C2-I8] (decided, O-9)
+- Ruling: already settled. v1 is Coldcard only and Jade is deferred (Brian, decision
+  card 2026-10-05 03:41Z). Jade is simply absent from v1, with no off-by-default
+  feature (UI brainstorm ruling 2026-10-05 06:36Z, as plan §9 item 3 states) [R21-M6].
+  The owners' documents already said so, so no text changed there. This draft removes
+  Jade from G-6a, G-16, O-9 and P-7 (owner sync).
 
-**P-14. UI spec §10.1, accessibility of secret fields** [F2-I3] (owner's question,
-O-11)
+**P-14. UI spec §10.1, accessibility of secret fields** [F2-I3] (adopted, O-11)
 - Current: "Secret widgets are left out of the accessibility tree unless the user turns
   that on for the screen, with a warning that other programs can read it."
 - Proposed (optional): "By default a secret field is exposed without its value (its
   role and a label such as 'Passphrase, 14 characters, hidden'), so a screen-reader
   user can find it. Its value is exposed only after the opt-in."
 - Reason: with the field absent from the tree, a screen-reader user cannot find the
-  focused field. The addendum follows the current text until the owner decides.
+  focused field.
+- Ruling: adopted, and amended by UI brainstorm ruling 2026-10-05 09:20Z, item 4
+  (R41-N8): the default label is, for example, "Passphrase, hidden"; the length is
+  shown only after the opt-in. UI §10.1 extends the same rule to secret displays
+  (R41-M1), with the label "Word 3, hidden" by default and the word count and the
+  words only after the opt-in (UI brainstorm ruling 2026-10-05 09:30Z, item 2;
+  RC28-M5). §3's rows follow both [R21-I2, R22-I2].
 
 **P-15. UI spec §4.2 and plan A1, Core discovery** [C2-I11] (R0-1-facts I11)
 - Proposed: the cookie is in the network-specific directory (or `-rpccookiefile`);
   on Windows the datadir moved to `%LOCALAPPDATA%\Bitcoin` in Core 28, so both are
   checked; an unreadable cookie gives a clear error and the `rpcauth` path; the chain
   map keeps `test` and `testnet4` apart, and custom signets are told apart.
+- **The governing text is plan A1's and UI §4.2's, as of b115fed** (UI brainstorm
+  ruling 2026-10-05 09:45Z, item 1, which replaces 09:25Z's block-1 fallback)
+  [R23-I1]. On Core 29.0 and later, A1 reads `signet_challenge` from
+  `getblockchaininfo`. On Core 26.0 to 28.x, it calls `getblocktemplate` with rules
+  `["segwit","signet"]`, which returns `signet_challenge` and on a non-main chain
+  skips the not-connected and initial-download guards. There is no block-1 hash and
+  no pinned default-signet hash. Signet keeps the 26.0 floor.
+- **The AD7 information note of draft 25 was adopted** by that ruling. Its source
+  facts are the plan's now, with the plan's line citations (Core v26.0 to v28.2
+  `src/rpc/mining.cpp`) [R23-N2].
+- **Proposed to plan A1 (one line):** a node whose `rpcwhitelist` omits
+  `getblocktemplate` for Refugium's RPC user cannot be told apart on 26.0 to 28.x,
+  so A1 refuses it and names what it shows then.
+  Separately, `testnet4` exists only from Core 28.0 (UI §4.2, R41-M4): a Core 26.0 or
+  27.x node serves only testnet3.
 - Reason: these were "handed over" to UI §4.2, which does not cover them.
+- Ruling: adopted and folded (UI §4.2, plan A1); the AD7 note adopted at 09:45Z, item
+  1 [R23-I1]. Only the `rpcwhitelist` line above is still a proposal.
 
 **P-16. UI spec §10.1 or §10.3, crashes, logging and caches** [C2-I10, R3-I3, R3-I4,
 R4-M4, R4-M5, R4-M6, R5-M1, R5-N3, R6-M3, R7-N3]
@@ -1772,20 +2004,35 @@ R4-M4, R4-M5, R4-M6, R5-M1, R5-N3, R6-M3, R7-N3]
 - Reason: the framework settings (no console, abort on panic) make a crash silent,
   and no owner text covers it (addendum G-5a). A fixed crash text must not claim
   "nothing was sent" or "plates are unaffected": both are false after a broadcast, or
-  during a payload write or an engraving. The copy is the owner's, so the addendum
-  only proposes it.
+  during a payload write. The SeedHammer is said to engrave on its own USB-PD supply,
+  so a crash would interrupt a payload write, never an engraving (owner edit R41-M5);
+  that claim is unverified until the plan's R2 rehearsal, and if R2 finds otherwise,
+  "or an engraving" goes back in (09:30Z, item 1) [R22-M2]. The copy is the owner's,
+  so the addendum only proposes it.
+- Ruling: adopted as the owner's copy (UI §10.3), with four owner edits under UI
+  brainstorm ruling 2026-10-05 09:20Z [R21-M3]: R41-M5 (item 5: corrected pointers,
+  and a crash interrupts a payload write, never an engraving, so the closing
+  sentence drops "or an engraving"); R41-M6 (item 5: "A sitting writes no file
+  outside the sitting drive", with the writes its steps name excluded); R41-N1 (item
+  5: "nothing else but the documented hints"); and R41-N6 (the "Note for the owner"
+  dropped, and "the addendum's G-4 no-write test" written). UI brainstorm ruling
+  2026-10-05 09:30Z, item 1, confirms the edits beyond R41's proposals as owner edits
+  and marks the USB-PD claim unverified until R2 (RC28-M3) [R22-M2]. The owner's
+  text governs. G-5a follows R41-M5, with that caveat.
 
-**P-17. UI spec §6, software rendering** [C2-I5] (optional)
+**P-17. UI spec §6, software rendering** [C2-I5] (ruled: none)
 - Proposed: none, unless the owner wants a visible control. If so: "The start screen
   offers 'Start with simple graphics' when the last start in this session failed;
   nothing is stored."
 - Reason: the addendum offers the choice only as a command-line flag or environment
   variable (G-4), because UI §6 has no settings screen and UI §10.3 allows no
   unencrypted store.
+- Ruling: none. No visible control; the flag and the environment variable stand.
 
-**P-18. UI spec D1, architectures** [C2-M15] (needs Brian, O-8)
+**P-18. UI spec D1, architectures** [C2-M15] (the proposed default, pending O-8)
 - Proposed: "D1 … Linux and Windows on x86_64; macOS universal (x86_64 and arm64)."
 - Reason: the build ships those only, and D1 does not say so.
+- Ruling: folded as the proposed default, pending Brian (O-8).
 
 **P-19. Plan §8 risk 7** [C2-I1]
 - Current: "Reproducible builds not yet proven for the GUI framework (gate G) or the
@@ -1819,3 +2066,21 @@ R4-M4, R4-M5, R4-M6, R5-M1, R5-N3, R6-M3, R7-N3]
 - Reason: at the spike's pin the static Nix does not build (musl lacks
   `SYS_close_range`), and the offline archive, its checks before signing and the
   decade-later rebuild all depend on that binary.
+
+**P-23. Plan S7 and F9b, what the offline source archive covers** [R22-I3]
+- Proposed for S7: "S7's OS image is built from R1's release tag, and its image hash
+  equals its line in R1's `SHA256SUMS`, so R1's G-10a archive rebuilds it. If an S7
+  release is built from another tag (R2's re-sign loop), the named release builder
+  makes a G-10a archive for that release, and S7's Done-when names it." Under the
+  first option, R1's release set must include the Sitting image, and S7 waits for
+  R1's tag: S7 then follows R1 instead of running beside it as a parallel input to R2
+  (plan §6). The second option keeps them parallel, at the cost of an archive per S7
+  release [R23-N1].
+- Proposed for F9b (or the fork's tracker): the fork's release gets the same offline
+  source archive treatment in `bg002h/seedhammer` (its sources, TinyGo 0.41.1 and
+  the fork flake's inputs), or it states its own rebuild limits. Until one is
+  decided, it is a residual for Brian.
+- Reason: G-10a's archive is per release tag and per flake. S7 has its own step and
+  a re-sign loop, and its release file packs the F9b UF2, a signed trailer and
+  manifest, and H0's reference data, none of which this flake builds (addendum
+  G-15).
