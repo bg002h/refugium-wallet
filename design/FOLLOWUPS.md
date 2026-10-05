@@ -107,3 +107,19 @@ line reads "pending" until the owning thread files the primary entry.
   unsigned build, and a fork `copy-signature`. Signing needs Brian's typed go-ahead.
 - Companion: mnemonic-engrave `design/FOLLOWUPS.md` F-703 (blocked on E4), the fork's tracker (branch `claude/project-thread-59q2a6`; reaches master by PR)
 - Status: open
+
+## mr-gui-f9-no-otp-rollback
+
+- Tier: cross-repo (bg002h/seedhammer)
+- Owner: thread "SeedHammer fork for Refugium"
+- Ask: every v1 fork image (plan phases F9a and F9b) carries no OTP rollback version
+  and no TBYB flag. Under secure boot the RP2350 boot ROM, on first booting a signed
+  image with a rollback version, burns a thermometer bit in `DEFAULT_BOOT_VERSION0/1`
+  (OTP rows 0x04e to 0x053) and sets `BOOT_FLAGS0.ROLLBACK_REQUIRED` (pico-bootrom-rp2350
+  `varm_launch_image.c`; pico-sdk `otp_data.h`). That OTP write would condemn every
+  honestly provisioned board at its closing image check, and a later release would
+  condemn every board. The release check enforces it with the pinned picotool's `info`
+  in both F9a and F9b (no `seal --rollback`). Anti-rollback is on the post-v1 list,
+  next to key rotation (UI brainstorm ruling 2026-10-05 07:40Z; plan R24-I1, spec R37-I4).
+- Companion: pending (the fork's tracker; the UI brainstorm thread files it)
+- Status: open
