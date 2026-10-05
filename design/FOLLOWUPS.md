@@ -65,7 +65,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Ask: plan phase E1. `Class::Mr` with its packed string form, partial-set rule,
   vectors, a spec §3.3 amendment and an R0 loop. The library takes an injected mr1
   validator; me's CLI supplies one from `mr-codec` behind the optional feature `mr1-cli`.
-- Companion: pending
+- Companion: mnemonic-engrave `design/FOLLOWUPS.md` F-699 (branch `claude/project-thread-eda5dt`, 9994c11; reaches master by PR)
 - Status: open
 
 ## mr-gui-e2-library-surface
@@ -75,7 +75,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Ask: plan phase E2. Region padding as a library function, a `[features]` table with a
   lean default, and an md-codec pin equal to mr's. When mr re-pins md-codec, me is
   bumped in the same week.
-- Companion: pending
+- Companion: mnemonic-engrave `design/FOLLOWUPS.md` F-700 (branch `claude/project-thread-eda5dt`, 9994c11; reaches master by PR)
 - Status: open
 
 ## mr-gui-e3-otp-tooling
@@ -86,7 +86,7 @@ line reads "pending" until the owning thread files the primary entry.
   accepted; the precheck rows (`FLASH_DEVINFO`, white label, page locks); raw reads of
   all three copies; explicit-range erase. Pico 2 rehearsal first. E3b runs on one real
   SeedHammer, and only on Brian's typed go-ahead per board and step.
-- Companion: pending
+- Companion: mnemonic-engrave `design/FOLLOWUPS.md` F-701 (branch `claude/project-thread-eda5dt`, 9994c11; reaches master by PR)
 - Status: open
 
 ## mr-gui-f-refugium-features
