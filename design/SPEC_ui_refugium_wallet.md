@@ -311,7 +311,7 @@ starts.
 | `verify_set` with seeds | Sitting only. mr's closing runs (set, per kit with its device records, `--seat-lines` for sealed and executor-mode heirs, per-seed extra-plate rehearsal), plus seat-map letters and Fingerprints TLV against the seeds, the hot seat against the seeds, the hot child's parentage through `hot_child` (§4.6.4), typed seat-key lines against the card, and the child-detection re-check from `seat_records`; per-copy `--digest`; takes passphrases (§14 item 11). Each run returns its result code (§4.6.2) [A6-M16, B6-I3, B6-I4, B6-I8] |
 | `mint_mk1` | Online. The set's mk1 strings, minted by the library (mr prints `mk encode` commands today) [P-E5] |
 | `export_descriptors` | Online. Each member's watch descriptors for the watch wallet, split by chain (§4.2) [P-E5] |
-| `create` from public records | Online. Mint from key records and the hot child's public record, with no seed in the call. Everything but the hot child already mints seed-free today, as prints; the hot child's record (`--hot-record`, `--hot-key`, `--hot-parent-passphrase`) and the sharing form are specified in mr1 §5c (§9 Q43, spec PR 45, af81664; §14 item 7), and wait for the build [A3-I3, A4-I2] |
+| `create` from public records | Online. Mint from key records and the hot child's public record, with no seed in the call. Everything but the hot child already mints seed-free today, as prints; the hot child's record (`--hot-record`, `--hot-key`, `--hot-parent-passphrase`, and `--hot-parent-fp` from mr1 PR 47) and the sharing form are specified in mr1 §5c (§9 Q43, spec PR 45, af81664; §14 item 7), and wait for the build [A3-I3, A4-I2] |
 
 **App crates** (GUI-free crates in this repo, testable without a window): Core RPC and
 the watch wallet; PSBTs; signer transport; `registration_name` and the **load
@@ -1405,7 +1405,8 @@ display and an NFC reader [A5-I1].
   its index i, taken from the named cards' child entry (mr's history floor, never
   `hot_floor`, which is for a new child), its `--hot-key` records from
   `hot_public_record` called again at i on the profile's hot seed (a later card may
-  need a key at a hot seat path the first record lacks), and `--hot-parent-passphrase`.
+  need a key at a hot seat path the first record lacks), `--hot-parent-passphrase`,
+  and `--hot-parent-fp` where the card needs it.
   It gives every card in the bundle as `--sibling` or `--bundle-card` and names with
   `--hot-on` **every given card whose hot seat holds the child**, as mr requires, with
   that card's `--sibling-keys` where it has neither a fingerprint nor a Pubkeys TLV
@@ -1432,11 +1433,19 @@ display and an NFC reader [A5-I1].
   letter. mr now refuses that before engraving (mr1 PR 47, 0cf68d8, §5c *The
   parent's fingerprint*): a record run whose card has a non-hot seat of P's letter
   must be given `--hot-parent-fp`, seed P's master fingerprint with the passphrase the
-  child was made with, which the app reads from seed P's own signer (its export
-  there) or P's own mk1 plate, never copied from a seat's record; each such seat with
-  another known fingerprint is refused, and one whose fingerprint is unknown only
-  warns, for the closing sitting to check by key. The app's own step 2 or 4 check
-  stays as a backup (FOLLOWUPS `mr-gui-q43-parent-letter-clash`, resolved). So the app finds both clashes at step 2 or 4, never at step 7,
+  child was made with. The app takes it from the export made on seed P's own signer
+  when P was made or loaded (§4.6.3; on the first setup, P's seat export at step 3;
+  on a later setup, the profile's record of that export), never a fingerprint looked
+  up by letter, a holder's record or a card's Fingerprints TLV. The first setup
+  always passes it, since P fills a seat there; a later setup passes it whenever P or
+  any seed of P's letter fills a non-hot seat. Each such seat with another known
+  fingerprint is refused; one whose fingerprint is unknown (`00000000`) only warns,
+  and the app shows mr's warning without its last clause (the online app cannot mint
+  with seed P), for the closing sitting to check by key. The app's own step 2 or 4
+  check stays as a backup: it compares the fingerprints of every seat of P's letter,
+  from its exports and holder records, with P's (FOLLOWUPS
+  `mr-gui-q43-parent-letter-clash`, resolved). So the app finds both clashes at step 2
+  or 4, and at step 7 only for a seat of unknown fingerprint,
   and mints that setup without the sharing form (Brian, decision card 2026-10-05
   14:20, "Mint without", for the child's letter; seed P's letter follows the same rule,
   *default*, §14 item 7): the card names no hot child, its closing sitting needs neither seed P nor the
@@ -1951,7 +1960,8 @@ offline QR decoder reads it, never a phone". The mr1 spec thread owns that wordi
     the record from the typed words, a match on any cold seat means those words are
     that seat's seed K: the exposure text, then the field names index i + 1 with mr's
     guardrail note, "if seat @<j>'s seed was made from seed <P>'s BIP-85 menu, the hot
-    child cannot be that seed: use index <i+1>". A holder record's match is the
+    child cannot be that seed: use index <i+1>" (at i = 15, mr's "give another cold
+    seed as parent"). A holder record's match is the
     holder's seed: it goes into the exposure ledger like any K, with the holder's
     text, "These words are <holder>'s seed's: tell them it was typed into this online
     computer and is exposed; their seat needs a new seed, and a setup holding coins
@@ -1965,13 +1975,11 @@ offline QR decoder reads it, never a phone". The mr1 spec thread owns that wordi
     BIP-85 menu showed for child <len>/<i>, or seed <P>'s own words?": "the child's"
     takes mr's letter refusal and the next index (the record kept as a tried child);
     "seed <P>'s own" takes the exposure text with K = P; "not sure" keeps the first
-    words' public record in memory (never the words) and says "On seed <P>'s signer,
-    open its BIP-85 menu at index <i>: the child's words differ from seed <P>'s own
-    from word 1. Type the words it shows." If the words then typed have the same
-    fingerprint, the first words were the child (letter refusal, next index, kept as
-    tried); if another, the first words were not child <len>/<i>, so the exposure text
-    with K = P; if the field is left, seed P goes into the exposure ledger as
-    exposed, as for K = P.
+    words' public record in memory (never the words) and says "Compare words 1 to 3
+    with seed <P>'s plate or its signer's seed view, without typing them: if they
+    match, these were seed <P>'s own words." It then asks again with only the two
+    answers; if the field is left, seed P goes into the exposure ledger as exposed,
+    as for K = P.
   - **The exposure text**: the field clears the words, nothing is stored, seed K
     goes into the exposure ledger (A9's remake-if-unfunded, move-if-funded rule), and
     the app says "These words are seed <K>'s, not a hot child: they were typed into
@@ -1986,11 +1994,13 @@ offline QR decoder reads it, never a phone". The mr1 spec thread owns that wordi
     exports that arrived since (the P-letter question is not asked again); a cold-seat
     match wipes the profile's hot seed and says "These words are seed <K>'s, not a hot
     child: they were typed into and stored on this online computer, so treat seed <K>
-    as exposed: …", the rest as above.
+    as exposed: …", then the next index and the guardrail note as at entry.
   - **On a later setup**, which reuses the profile's hot seed, the hot seed is never
     wiped by a fingerprint match. A new cold seat whose export matches it is the
     shared child loaded on a signer and used as a cold seed: mr's check (f) refuses
-    it with its guardrail text, and that seat gets a new seed. A match at an earlier
+    it, its guardrail text is shown without its remedy ("make a new child above the
+    floor"), and the app says instead "that seat needs a new seed: the spending
+    wallet keeps its child", since every card names that child. A match at an earlier
     card's hot seat naming the same child is the required `--hot-on` case (§4.6.1),
     not a refusal.
   - **At the sitting**, mr's "the record's keys are seed <L>'s own" print cannot be
@@ -2019,8 +2029,21 @@ offline QR decoder reads it, never a phone". The mr1 spec thread owns that wordi
   closed, and mr's text and remedy are shown verbatim: a missing seed P or a
   contradicted passphrase answer, a history-rerun refusal ("mint again … with the
   inputs it names") and an index at or below the floor ("mint again with a child above
-  index <f>") each take mr's own remedy. A mismatch of the derived child (mr's "its
-  <part> differs") depends first on the part. When it is the "key at the hot seat's
+  index <f>") each take mr's own remedy. Step (1)'s seed-P checks (mr1 PR 47) come
+  first on any card with a non-hot seat of P's letter, every first setup included: a
+  seed P whose fingerprint is not that seat's ("seed <L> as given here has master
+  fingerprint …"), or whose key is not a fingerprint-less seat's ("seat @<j> has
+  letter <L>, but seed <L>'s key … is not its key"), is treated as a letter or
+  master-fingerprint mismatch below, mr's "choose a parent whose letter no other
+  seed has, mint again and engrave again" shown only after the user confirms seed P
+  and its passphrase were typed as made (on a later setup it then means "Mint
+  without", §4.6.1; on the first setup, a new parent and a new child). The
+  field-mismatch texts ("`--hot-parent-fp <fp>` was mistyped here" and "… the field
+  was mistyped here or at the mint") are the app's own fault: it writes the plan
+  stick again with P's fingerprint from its export, or reruns without the field, as
+  mr says. "seat @<j> has letter <L> and no fingerprint: give its plate or record in
+  `--keys`" becomes "type seat @<j>'s mk1 plate at the sitting". A mismatch of the
+  derived child (mr's "its <part> differs") depends first on the part. When it is the "key at the hot seat's
   path" or a "BIP <p> account" while the letter and master fingerprint matched, seed P
   and its passphrase are confirmed by the child's fingerprint, so the app says "Seed
   <P> is confirmed by the child's fingerprint: the hot seat's mk1 plate or the card
@@ -2401,7 +2424,7 @@ library (§4.1); the UI never composes them.
 | 4 | Check and mint | Read the tip from the synced node (§4.2). Pre-flight [A2-I2, B2-I3]: the library's per-member signer warnings (`create_plan`), then one draft registration on each chosen device of the member step 9 will hand out, computed now with `current`; that member and its index are fixed in the plan [B5-M5]. Registrations are named by `registration_name`. A refusal returns to step 1 or 2 with the device's reason. The plan is now final, so the user writes its **policy check** on the check sheet [B6-M6]. **Mint** is disabled until every creator-made seed has its plate's result code; the disabled reason names the letters still missing [B3-C2, B6-I3]. The online mint uses the Fingerprints TLV (*default*). The library then mints the card and the set's mk1 strings and shows the set id. mr's guard sweep checks each row's epochs up to two horizons; when the cap stops a row, the step shows mr's line naming the epoch it checked to, and the kit notes carry it ("checked to epoch c"); Advanced offers `--check-all-epochs` for the full sweep (mr1 PR 32) [R18-M3]. A `create` refusal for a lock-up row or its window shows mr's text, with the opening dates and safe gap mr prints per row, and offers that consent in Advanced (UI brainstorm ruling 2026-10-05 03:25Z) [R18-M3, R20-M5]. The hand-out consents chosen at steps 1 and 4 (`--reorder-slot`, `--lockup-slot`, `--lockup-no-window`) are stored in the setup, since the card does not record them [P-E4, R18-M3]. `--open-slot` is never stored: on an unmarked row that the open test finds open, the app passes it only after §10.2's confirmation at that hand-out, and never on a §7a destination run (mr1 §7a step (2)) [R18-M2]. |
 | 5 | Plate plan | The kits from `build_kits` (one kit rule, mr1 §1a; heir card modes, mr1 §5c). The extra mk1 plates (mandatory when the creator lists every seed; none for seats the card keys) appear attached to the ms1 plate the library names, or, on a one-seed card, as a place of their own with mr's label; never as a separate kit [A2-M3]. Each ms1 plate carries its letter label (Q33) and shows "engraved in the seed sitting" or "engraved by <holder>". "Kept at" is optional free text with the hint "use a code only you understand, not a list of ordinary words". A running total. |
 | 6 | Engrave | A queue of the public plates: each kit's copy of the card and the mk1 plates, carried with the payload manifest on a plan stick to the offline Sitting computer, which packs exactly the manifest into systemwide-container payloads (cleartext, checked by digest), writes each to the SeedHammer over USB and, after the last plate, writes a wipe payload over its region (§4.4); the online computer never connects to the SeedHammer. The guide gives each cycle's cable and power moves, and the user compares the SeedHammer's digest with all 8 groups on the check sheet. Each plate is marked "engraving completed"; the typed check happens once, in the closing sitting [B4-I4, A6-M6]. Failure table, each row with a next action: engraver disconnect, jam or power loss (the plate is spoiled, as the resume rule treats an interrupted engraving: destroy it and engrave it again; if custody was broken, run an image check, rows C6 and C7, before the cycle is run again) [R37-M12]; SeedHammer not seen in BOOTSEL (no payload is written: "Check the button route and cable; if it keeps failing, use another provisioned SeedHammer", as at the image check, §4.4 rows C10 and C11) [R24-N6]; `picotool load --verify` mismatch (write again once; if it repeats, run an image check, rows C6 and C7, before any further write) (*default*) [R37-M12]; digest mismatch at load (do not engrave; first compare the check sheet with the online app's screen for that payload; then run an image check and write the payload again; if it mismatches again, the Sitting image or its release is suspect: get the Sitting stick again by another route, §4.6.2, and repeat) [B11-M9]; payload refused (mr1 records before the fork admits them); region overwrite failed (keep the SeedHammer in your custody and try again; if it keeps failing, keep it at least as carefully as an ms1 plate, never where one is kept, as §4.4's custody rule requires of an engraver that has taken seeds; its flash also reveals the set) [B14-M4, R38-M11] [B8-M4, B11-M3]. Step 6 ends with one of two ticks: "wipe payload written; SeedHammer unplugged and in your custody", or "overwrite failed; the SeedHammer is kept at least as carefully as an ms1 plate, never where one is kept" (the kit notes then name it, under §4.4's custody rule) [B11-M3, B12-M2, B12-N3]. Kit sheets: the library's closing checklist and kit notes, with the card digest, printable per kit (§10.4). |
-| 7 | Closing sitting | The closing sitting runs on the offline computer as §4.6.5 says, and the user completes the check sheet. It can run in several sessions (one per kit if wanted). Back online, the user types each run's result code; a failure maps to "re-engrave plate X (destroy the old one)", "type the hot child again", "back to the sitting: type seed P and its passphrase again" (a parentage mismatch after a pass), "back to the sitting: run the minting setup's parentage check" (a later setup with no pass), "re-check the hot seat's mk1 plate" (a key or account mismatch with seed P confirmed), "mint again with the inputs mr names (step 4)" (a history-rerun or floor refusal), "mint again and engrave again every setup that names the spending wallet", "wipe the hot seed: these were a cold seed's words" (with the exposure ledger entry), "rebuild the hot child's record and write the plan stick again" or "back to step 4: the card is wrong" (§4.6.4) [B2-I6]. A sealed kit is sealed only after its runs and the plate spot-check below pass, the holder-made seat-key lines included [A2-M12, B6-I8, B13-M1]. With Seed Vault allowed (Advanced), a "deleted from Seed Vault" tick per seed [B6-I2]. **Checks outside the Sitting image** [B12-I1]: after the closing sitting, the online app asks for a few characters from each public plate, at positions it picks at random and names as they appear on the steel (for example "group 7, characters 1 to 4", in the plate's printed grouping; two groups of 4 from the data part; *default* in Guided) [B13-N2]. It minted those strings, so this reveals nothing new, and it is the one check of a public plate that a bad Sitting image cannot answer. **On a mismatch** [B13-I2]: re-read that group from the steel; if it still differs, the app asks for further groups of that plate. If a mismatch survives the re-read, the user types the whole plate (it is public, and the app minted it), and the app counts the differing characters [B14-M2]. Exactly one differing character, confirmed by re-reading that character on the steel, is treated once as a misengraving: re-engrave plate X (destroy the old one) and run that plate's closing run and its spot-check again, since the closing sitting passed it [R15-M2, R16-M2]. More than one, or a second misengraving on the same engraver, means [R15-N1] the engraver or the Sitting image is bad, and that firmware saw every seed: the engraver is condemned (§4.4), the Sitting image is obtained again by another route (§4.6.2), and every seed of the set is remade, which is not yet funded, including holders' seeds engraved or checked under the same Sitting release [B14-N4]. In Advanced, an ms1 plate's SeedQR may be scanned on a Coldcard Q as a temporary seed and its fingerprint compared with the step-3 export (*inferred*, the plan confirms), under §4.6.2's secret rules. |
+| 7 | Closing sitting | The closing sitting runs on the offline computer as §4.6.5 says, and the user completes the check sheet. It can run in several sessions (one per kit if wanted). Back online, the user types each run's result code; a failure maps to "re-engrave plate X (destroy the old one)", "type the hot child again", "back to the sitting: type seed P and its passphrase again" (a parentage mismatch after a pass), "back to the sitting: run the minting setup's parentage check" (a later setup with no pass), "re-check the hot seat's mk1 plate" (a key or account mismatch with seed P confirmed), "mint again with the inputs mr names (step 4)" (a history-rerun or floor refusal), "back to the sitting: type seat @<j>'s mk1 plate" (a fingerprint-less seat of P's letter), "write the plan stick again" (a `--hot-parent-fp` mismatch, the app's fault), "mint without the sharing form" (another seed of P's letter on a later setup, confirmed), "mint again and engrave again every setup that names the spending wallet", "wipe the hot seed: these were a cold seed's words" (with the exposure ledger entry), "rebuild the hot child's record and write the plan stick again" or "back to step 4: the card is wrong" (§4.6.4) [B2-I6]. A sealed kit is sealed only after its runs and the plate spot-check below pass, the holder-made seat-key lines included [A2-M12, B6-I8, B13-M1]. With Seed Vault allowed (Advanced), a "deleted from Seed Vault" tick per seed [B6-I2]. **Checks outside the Sitting image** [B12-I1]: after the closing sitting, the online app asks for a few characters from each public plate, at positions it picks at random and names as they appear on the steel (for example "group 7, characters 1 to 4", in the plate's printed grouping; two groups of 4 from the data part; *default* in Guided) [B13-N2]. It minted those strings, so this reveals nothing new, and it is the one check of a public plate that a bad Sitting image cannot answer. **On a mismatch** [B13-I2]: re-read that group from the steel; if it still differs, the app asks for further groups of that plate. If a mismatch survives the re-read, the user types the whole plate (it is public, and the app minted it), and the app counts the differing characters [B14-M2]. Exactly one differing character, confirmed by re-reading that character on the steel, is treated once as a misengraving: re-engrave plate X (destroy the old one) and run that plate's closing run and its spot-check again, since the closing sitting passed it [R15-M2, R16-M2]. More than one, or a second misengraving on the same engraver, means [R15-N1] the engraver or the Sitting image is bad, and that firmware saw every seed: the engraver is condemned (§4.4), the Sitting image is obtained again by another route (§4.6.2), and every seed of the set is remade, which is not yet funded, including holders' seeds engraved or checked under the same Sitting release [B14-N4]. In Advanced, an ms1 plate's SeedQR may be scanned on a Coldcard Q as a temporary seed and its fingerprint compared with the step-3 export (*inferred*, the plan confirms), under §4.6.2's secret rules. |
 | 8 | Register signers | A grid of signer × member. Guided registers the member step 9 will hand out (the step 4 draft registration, adopted here); Advanced may add members and slots [A-M5, B2-I3]. Names from `registration_name`. For each registration, adopted ones included, the user has the device show that registered wallet's address at the planned index (§4.3 "Address view") and ticks it against the check sheet's line, never against the online app's screen [B4-C1, B5-C1]; then file deletion (§4.3). A refusal shows the device's text, offers another of the v1 Coldcard models H0 confirmed (§4.3), never the model that refused [R23-N5, R24-N5, R25-N4], and states that no address is offered until a quorum is registered. Step 8 makes the setup **live** (§8.2). |
 | 9 | First address | The member and index fixed at step 4. Step 9 runs `current` at the setup's lead again; if the tip has since moved it to another member, step 9 refuses the fixed one, says why, and routes to registering the new member and an address-check sitting [A6-M13, B6-M7]. Step 9 passes the setup's recorded hand-out consents and handles a refusal as Receive does (§7) [P-E4, R18-M1]. The address is shown on a signer and ticked against the check sheet; the on-screen text and Copy unlock only then [B5-C1, B2-M6]. Both limits in words, every duration from the library: "No non-quorum path can spend before block H (about Mon YYYY); heir 1 can spend this deposit <library duration> after it confirms: write that date on your deadline sheet" [B2-C1]. A copied address is excluded from clipboard history and cleared after 60 seconds. The calendar export (§11). On the setup that carries the hot child [A6-N6]: the kit notes' device line names this computer as the hot child's device (mr1 §7a) [A4-M10], and a spending-wallet tab shows its first BIP 86 address, ticked against the check sheet's spending line (mr's hot device check), which opens the spending wallet's Receive, and the hot-balance ceiling (§7). |
 
@@ -3741,3 +3764,17 @@ Report: `/mnt/project-files/ui-brainstorm/reviews/UI-Q43-fold-review-r5.md`. mr1
 | N-1, N-2, N-4, N-6 | §4.6.4 step-4 text verbatim; the holder branch's next step; "the setup that minted the child (set <id>)"; a restored profile's re-ask shows the card's id and entry |
 | PR 47 | §4.6.1: `--hot-parent-fp` read from seed P's own signer or plate, never a seat; mr refuses before engraving; the app check stays as backup; FOLLOWUPS resolved |
 | M-3, M-4, N-3, N-5 | Plan-side |
+
+### Review UI-Q43-fold-review-r6 (0 C / 2 I / 5 M / 5 N)
+
+Report: `/mnt/project-files/ui-brainstorm/reviews/UI-Q43-fold-review-r6.md`.
+
+| Finding | Fold |
+|---|---|
+| I-1 `--hot-parent-fp` source | §4.6.1: the export made on seed P's own signer (step 3 on the first setup; the profile's record of it later), never a lookup by letter, a holder record or a TLV; the first setup always passes it |
+| I-2 step (1) refusals | §4.6.4: step (1)'s seed-P refusals take the pass-keyed texts; mr's "choose a parent" only after confirmation; field mismatches are the app's fault; the fingerprint-less seat's plate typed at the sitting; step 7 mapping extended |
+| M-2 | §4.6.4: a later setup's guardrail case says the seat needs a new seed, not a new child |
+| M-3 | §4.6.4: "not sure" compares words 1 to 3 with P's plate or signer, untyped, then asks again |
+| M-4 | §4.6.1: the unknown-fingerprint seat reaches step 7; mr's warning shown without its last clause |
+| N-1, N-2, N-4, N-5 | §4.1 row and §4.6.1 list `--hot-parent-fp`; i = 15 takes mr's other-parent text; the step-4 rerun's next index stated; the backup check's compare stated |
+| M-1, M-5, N-3 | Plan-side and FOLLOWUPS |

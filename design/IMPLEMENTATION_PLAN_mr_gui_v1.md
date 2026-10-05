@@ -1031,7 +1031,7 @@ none. Risk set.
 
 **M0d. Sitting calls and the `sitting` feature.** `seat_records` (one composite call),
 `hot_child` (deriving the child and its public record; its parentage check, mr1
-`verify`'s parentage form, needs the build's mirror of mr1 PR 45 and is M0e's),
+`verify`'s parentage form, needs the build's mirror of mr1 PRs 45 and 47 and is M0e's),
 `verify_set` with seeds and passphrases
 (closes FOLLOWUP `mr-m11-passphrase-prompt`; if the spec needs a ruling first,
 `mr-gui-verify-passphrase-ruling` gates this item), plate loading, the child-detection
@@ -1079,7 +1079,7 @@ library: `create` with `--hot-child`, `--hot-record` (tried values included),
 `--hot-key`, `--hot-parent-passphrase` and, where a named card needs it,
 `--sibling-keys`, and the sharing form, `--hot-on` without `--hot`, which
 every later setup uses (Brian, decision card 2026-10-05 13:43, "Every card"; UI
-§4.6.1). Depends: the build's mirror of PR 45, M0b, M0d. Done when: a mint from the
+§4.6.1). Depends: the build's mirror of mr1 PRs 45 and 47, M0b, M0d. Done when: a mint from the
 public record is byte-identical to the parent-seed mint on the M15 vectors where the
 parent run's search takes the same index; mr1 §5c's `--hot-on` record vector (S, then
 V with `--hot-on S`) passes; a sharing-form card, from a record and from seed P,
@@ -1094,11 +1094,15 @@ hot child" kit line and a sharing-form card's "set <id> shares child" line are
 printed. M0e also takes mr1 PR 47's `--hot-parent-fp` (0cf68d8, §5c *The parent's
 fingerprint*): required on a record run whose card has a non-hot seat of P's letter;
 a seat of that letter with another known fingerprint refused, an unknown one only
-warning. A9 supplies it from seed P's own signer (the master fingerprint of its
-export there) or P's own mk1 plate, never from a seat's record; it is not part of
-`hot_public_record`, whose signature is unchanged. Done when: a record mint refuses a
-seat of P's letter with another fingerprint, and the parentage form is given the
-field at the sitting. M0e also
+warning. A9 supplies it from the export made on seed P's own signer when P was made or
+loaded (step 3 on the first setup, which always needs it; the profile's record of
+that export on a later setup), never a fingerprint looked up by letter, a holder's
+record or a card's TLV; it is not part of `hot_public_record`, whose signature is
+unchanged. Done when: a record mint refuses a missing field where needed, a
+`00000000` field, a seat of P's letter with another fingerprint and a field equal to
+another letter's seat, and only warns for a seat of unknown fingerprint; the
+parentage form's step (1) refuses seed P with a mistyped passphrase on a first-setup
+card, and each field-mismatch text appears, each with mr1's text. M0e also
 gives `hot_child` the parentage check: mr1 `verify`'s whole parentage form with seed P
 and its passphrase, the floor and history rerun included, never the child's own words;
 Done when it refuses a wrong child (another index, another passphrase), the child's
@@ -2001,7 +2005,8 @@ predicates:
   stored, with the exposure text and the next index, the P-letter question with its
   "not sure" compare, the step-4 rerun only on the setup whose field took the words,
   K = P re-picking the parent, and a later setup never wiping the hot seed (UI §4.6.4);
-  `--hot-parent-fp` from seed P's own signer or plate; a later setup's closing sitting
+  `--hot-parent-fp` from P's own export (a first-setup mint passing it from P's
+  step-3 export, a later setup with P seated from the profile's record); a later setup's closing sitting
   planned with seed P and its passphrase, counted in the seed list and estimates; a
   parentage refusal shown with mr's remedy per kind (UI §4.6.4); a second child
   refused, the hot seat rules; for a new child the index from M0d's `hot_floor`, any
@@ -2141,7 +2146,8 @@ online without the "later release may know the revision" line (PLAN-R27-M9); tes
   sharing-form card naming the hot-seat card with `--hot-on` and giving the other; a test of a later setup whose card
   takes the child's letter, minted without the sharing form with its kit note; a test
   per parentage refusal kind showing mr's remedy, the record-not-the-entry case as
-  the app's own fault, the "seed <L>'s own" print and check (f) as the exposure text,
+  the app's own fault, the "seed <L>'s own" print as the exposure text, step (1)'s seed-P refusals as
+  the pass-keyed texts and its field-mismatch texts as the app's fault,
   a mismatch after a pass as "type seed P again", a later setup's mismatch with no
   pass as "run the minting setup's check", and a key or account mismatch with seed P
   confirmed as the plate re-check; a test that seed P's own words
@@ -2638,7 +2644,7 @@ record is set during a write, cleared after it, and left set by a write killed m
 codes, holder sittings (`--seat-lines` for sealed or executor-mode heirs; a kit run and
 `sc:` for open heirs and co-signers), other sittings (§4.6.6: load from plate, plate
 re-check, policy, spending line, address check, restore spending wallet), the hot child
-on the fallback. S6 writes a "run in progress" record to the sitting drive when a flow starts, naming the flow and its open step, updates it as steps complete and clears it when the flow ends or is abandoned (the state "a sitting's work in progress" means for U4's next-start text; no earlier phase defined it; 09:45Z item 2; RC2-M4). Depends: S2, M0d, M0e (every closing sitting's parentage run; or §9 item 6's fallback), M0g, F2 to F5, A10. S6 also records each passing parentage run on the sitting drive, keyed by the record (parent letter, length, index, child fingerprint), and picks UI §4.6.4's mismatch text from the plan stick's passes and the drive's, in any session (UI §4.6.4; review UI-Q43-fold-review-r5 M-3). Done when: a flow stopped at an open step leaves the record naming it, and a finished or abandoned flow leaves none; on the M15 set, a later setup passing first and the minting setup then mismatching with seed P mistyped, two setups in one session, and two setups in two sessions each pick the "a pass exists" text; each closing and
+on the fallback. S6 writes a "run in progress" record to the sitting drive when a flow starts, naming the flow and its open step, updates it as steps complete and clears it when the flow ends or is abandoned (the state "a sitting's work in progress" means for U4's next-start text; no earlier phase defined it; 09:45Z item 2; RC2-M4). Depends: S2, M0d, M0e (every closing sitting's parentage run; or §9 item 6's fallback), M0g, F2 to F5, A10. S6 also records each passing parentage run on the sitting drive, keyed by the record (parent letter, length, index, child fingerprint), and picks UI §4.6.4's mismatch text, for step (1)'s seed-P refusals as for step (2)'s, from the plan stick's passes and the drive's, in any session (UI §4.6.4; review UI-Q43-fold-review-r5 M-3). Done when: a flow stopped at an open step leaves the record naming it, and a finished or abandoned flow leaves none; on the M15 set, a later setup passing first and the minting setup then mismatching with seed P mistyped, two setups in one session, and two setups in two sessions each pick the "a pass exists" text; each closing and
 holder run returns the A7 code that the online app's A9 recomputes, on the M15 set; each
 other sitting has a test on the M15 set. Risk set.
 
@@ -2903,7 +2909,7 @@ every phase with a typed go-ahead or bench time (R12-N5):
 | M0b | M0a, A9a |
 | M0c | M0b |
 | M0d | M0c |
-| M0e | the build's mirror of mr1 PR 45, M0b, M0d |
+| M0e | the build's mirror of mr1 PRs 45 and 47, M0b, M0d |
 | M0f | M0b |
 | M0g | M0c |
 | E1 | M-1, E2, A0 |
@@ -2971,7 +2977,7 @@ brainstorm ruling 2026-10-05 09:20Z, item 1, and to F9a's rehearsal fork images 
 Long poles to R2: (1) the fork: E2 → E1 (E1 also behind M-1) → F1 → F9a (also behind E4a
 and F2 to F7; F9b, for S7, also behind E4b) → S3 → S4 → S5 → U4 → S7 → S7b, and R1 in
 parallel → R2; (2) the library: M-1 → M0-pre → M0a → M0b → M0c → M0g → A2 → A9 → S4 and
-U3; (3) the build's mirror of the mr1 spec change behind M0e (spec merged, PR 45), which
+U3; (3) the build's mirror of the mr1 spec changes behind M0e (spec merged, PRs 45 and 47), which
 gates A9 → S4, U3 and U6, and S6 → U4 → S7, as well as R2; (4) Brian's bench time (H0, E3b, S4's real
 board, S7b, R2), which gates (1) and (2) through H0 and E3b. Start at once and in
 parallel: M-1, E2, E3a, A0, then A3a, A7 and F5, F7; E4b and the open §9 items go to
@@ -3047,7 +3053,7 @@ need more than one board; S7 waits for #4's revision id (UI brainstorm rulings
 7. **Reproducible builds** proven for Linux and Windows in the spike; macOS not yet
    (addendum G-14; tier 2, so it delays only a release carrying macOS), nor the
    Sitting image as configured (S1) (addendum P-19).
-8. **The build of the mr1 hot-child change slips** (M0e; the spec is merged, PR 45),
+8. **The build of the mr1 hot-child change slips** (M0e; the spec is merged, PRs 45 and 47),
    and with it the default journey's spending wallet, A9 and S6, and, under §9 item
    6's fallback, the sharing form: later setups' cards name no hot child until it
    lands. §9 item 6 sets the fallback.
@@ -4329,4 +4335,15 @@ Report: `/mnt/project-files/ui-brainstorm/reviews/UI-Q43-fold-review-r1.md`.
 | M-4 | A9's stale tests rewritten |
 | N-3 | A9: the step-4 rerun test; the hot-child bullet names the P-letter question, the rerun and the re-pick |
 | N-5 and PR 47 | M0e takes `--hot-parent-fp` (0cf68d8); A9 supplies it from seed P's own signer or plate; `hot_public_record` unchanged; A10 carries it; FOLLOWUPS resolved |
+| Others | Spec-side |
+
+### Review UI-Q43-fold-review-r6 (0 C / 2 I / 5 M / 5 N)
+
+| Finding | Fold |
+|---|---|
+| I-1 | M0e and A9: `--hot-parent-fp` from P's own export (step 3, or the profile's record); tests |
+| I-2 | A9 and S6: step (1)'s seed-P refusals keyed like step (2)'s; field mismatches as the app's fault; tests |
+| M-1 | M0e's Depends, the dependency table, long pole (3), risk 8: the build's mirror of PRs 45 and 47 |
+| M-5 | A9's stale label fixed; M0e's PR 47 Done-when lists the missing-field, `00000000`, warning and other-letter cases |
+| N-3 | FOLLOWUPS m0e entry notes PR 47 and the unchanged `hot_public_record` |
 | Others | Spec-side |
