@@ -75,7 +75,11 @@
 > and the Minors and Nits of the re-check R20 (`UI-R20-fold-check.md`: 6 M / 3 N),
 > three of them per the UI brainstorm ruling of 2026-10-05 03:25Z (board revisions,
 > the "consents entered" mark, step 4's lock-up consent), which also confirms the
-> release rollback refusal and "nothing past N". The fold table is §15 [R20-M6].
+> release rollback refusal and "nothing past N", and the re-check R21
+> (`UI-R21-fold-check.md`: 1 I / 4 M / 2 N) with the UI brainstorm ruling of
+> 2026-10-05 03:40Z (the engraver's pair on the check sheet and in the image check,
+> the precheck order, and the condemned, not-provisioned and retired outcomes), which
+> replaces the 03:25Z sentence on provisioned boards. The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
 > The format spec is `bg002h/mnemonic-refugium` `design/SPEC_refugium_mr1.md`
@@ -356,13 +360,14 @@ dice, as in mr1 [A3-I6].
   and payload files [A11-N3, B11-N1, B11-N2].
 - **Expected OTP state**, fixed so that any sitting can check it and no record of a
   unit's own values needs keeping (the per-revision retail values below are shared
-  reference data, and the engraver registry records only each engraver's state)
-  [A10-M5, B10-N1, A11-M4, R20-M3]: slot 0 holds SeedHammer's key hash and stays valid,
-  so official releases still boot (the image check refuses them); slot 1 holds the
-  fork's key hash (fingerprint `846aa289…` in mnemonic-engrave's hardware inventory, if
-  the Refugium fork keeps that key); `KEY_VALID` is 0x3; slots 2 and 3 are empty and
-  not valid; secure boot is on; `DISABLE_OTP_BOOT` is set in all three `BOOT_FLAGS0`
-  copies (it takes precedence over `ENABLE_OTP_BOOT`, so OTP-booted code cannot answer
+  reference data, and the engraver registry records only each engraver's CHIPID, its
+  pair and its state) [A10-M5, B10-N1, A11-M4, R20-M3, R21-I1]: slot 0 holds
+  SeedHammer's key hash and stays valid, so official releases still boot (the image
+  check refuses them); slot 1 holds the fork's key hash (fingerprint `846aa289…` in
+  mnemonic-engrave's hardware inventory, if the Refugium fork keeps that key);
+  `KEY_VALID` is 0x3; slots 2 and 3 are empty and not valid; secure boot is on;
+  `DISABLE_OTP_BOOT` is set in all three `BOOT_FLAGS0` copies (it takes precedence over
+  `ENABLE_OTP_BOOT`, so OTP-booted code cannot answer
   in the boot ROM's place); the page-lock rows for OTP pages 1 and 2 hold the values
   the plan fixes from the runbook (retail: `LOCK1` 0x040404, `LOCK0` 0);
   `USB_BOOT_FLAGS`, `USB_WHITE_LABEL_ADDR` and the white-label structure it points to
@@ -372,33 +377,42 @@ dice, as in mr1 [A3-I6].
   since a smaller flash size there puts the payload region out of the boot ROM's reach
   [R18-M8, R19-M6, R19-M7]; and, only with the Advanced hardening below,
   `KEY_INVALID` is 0xC. Retail units write the white-label rows on the device, one
-  string being the board version, so the expected values are recorded per revision by
-  a raw read of a retail unit and added to mnemonic-engrave's hardware inventory
-  before this check ships (*inferred*, the plan records them). A recorded revision is
-  the pair (silicon revision, board version): the silicon revision is read from the
-  chip as `picotool info -a` reports it, never from the white-label structure; the
-  board version is read from the white-label structure. The precheck compares the
-  whole recorded row set for that pair, of which the host-writable values are only
-  part. If the pair has no recorded retail values, the precheck refuses: "cannot
-  check this board revision yet". The board is not condemned; it gets no OTP write,
-  no key burn and no seed. The online app's engraver registry (each engraver's CHIPID
-  and state, plan A9) keeps it unprovisioned and notes the revision; it can be
-  provisioned later, once a raw read of a genuine retail unit of that revision (as the
-  plan's H0) has recorded its values, and if the board's rows then differ from that
-  read, it is condemned. A white label claiming an unrecorded board version is handled
-  the same way. For every revision whose values are recorded, any other value is a
-  mismatch (condemned) (UI brainstorm ruling 2026-10-05 03:07Z) [R18-M8]. A board
-  already provisioned is checked against the revision the registry recorded for its
-  CHIPID at provisioning: a different revision is a mismatch (condemned); a CHIPID
-  missing from the registry is an unknown engraver, as the image check's CHIPID row
-  says (UI brainstorm ruling 2026-10-05 03:25Z) [R20-M2]. Every erase, read and
-  verify of the flash uses the explicit 16 MB range, and a range the boot ROM refuses (a
-  partition table denying BOOTSEL access, or a flash bound below 16 MB) counts as an
-  unknown image: the engraver is condemned [P-R2-A-I1]. This assumes a retail unit's
-  flash reads and erases over that range in BOOTSEL without refusal (*inferred*, the
-  plan confirms on
-  a retail unit) [R19-M7]. Any OTP row the check cannot read
-  counts as a mismatch, since a host can lock page 2 against reading. `DEBUG_DISABLE`
+  string being the board version, so the expected values are recorded per revision by a
+  raw read of a reference retail unit (one whose only OTP writes since retail are
+  recorded in mnemonic-engrave's hardware inventory, none touching a compared row; plan
+  H0) and added to that inventory before this check ships (*inferred*, the plan records
+  them). A recorded revision is the pair (silicon revision, board version): the silicon
+  revision is read from the chip as `picotool info -a` reports it, never from the
+  white-label structure; the board version is read from the white-label structure. The
+  recorded retail row sets ship inside the signed Sitting release; a pair recorded later
+  reaches users only through a later signed release (§4.6.2 "Later releases"), and until
+  then its boards are refused as unrecorded. The precheck compares the whole recorded
+  row set for that pair, of which the host-writable values are only part. If the pair
+  has no recorded retail values, the precheck refuses: "cannot check this board revision
+  yet". The board is not condemned, and not provisioned: it gets no OTP write, no key
+  burn, no fork image and no seed, so it engraves nothing until a record arrives. A
+  white label claiming an unrecorded board version is such a pair [R21-M2]. The online
+  app's engraver registry (each engraver's CHIPID, pair and state, plan A9) keeps it
+  unprovisioned with its pair; it can be provisioned later, once a raw read of a genuine
+  reference unit of that pair has recorded its values, and if the board's rows then
+  differ from that read, it is condemned. For every revision whose values are recorded,
+  any other value is a mismatch (condemned) (UI brainstorm ruling 2026-10-05 03:07Z)
+  [R18-M8]. The image check compares the same way, with no registry lookup on the
+  offline computer: it reads the pair and compares the whole row set with the recorded
+  retail row set for that pair, and a board that carries the fork key with a pair that
+  has no record is condemned, since its pair was recorded when it was provisioned, so an
+  unrecorded pair now means its rows changed. At provisioning the user also writes the
+  pair on the check sheet beside the CHIPID; the image check shows the pair it read
+  beside the CHIPID, and the user compares both: for the same CHIPID, a different pair
+  is a mismatch, and the engraver is condemned. A CHIPID that is not the one on the
+  check sheet follows the image check's CHIPID row below (UI brainstorm ruling
+  2026-10-05 03:40Z) [R21-I1, R21-M1]. Every erase, read and verify of the flash uses
+  the explicit 16 MB range, and a range the boot ROM refuses (a partition table denying
+  BOOTSEL access, or a flash bound below 16 MB) counts as an unknown image: the engraver
+  is condemned [P-R2-A-I1]. This assumes a retail unit's flash reads and erases over
+  that range in BOOTSEL without refusal (*inferred*, the plan confirms on a retail unit)
+  [R19-M7]. Any OTP row the check cannot read counts as a mismatch, since a host can
+  lock page 2 against reading. `DEBUG_DISABLE`
   stays clear by mnemonic-engrave's recorded decision, so SWD can still read SRAM while
   a seed is held: physical custody (§4.6.2's power-off rule) is the control.
 - **Engraver provisioning sitting** (once per engraver, on the offline computer, before
@@ -408,17 +422,23 @@ dice, as in mr1 [A3-I6].
   Provisioning trusts the unit's state as received. It first shows what cannot be
   undone: the burned key and `DISABLE_OTP_BOOT`. Then, with the unit entered into
   BOOTSEL by its button (below), in this order:
-  1. **Precheck, before any write.** Slot 0 holds SeedHammer's hash, slot 1 is empty or
-     holds the fork's, slots 2 and 3 are empty and not valid, `KEY_INVALID` is clear
-     for slots 0 and 1, `ENABLE_OTP_BOOT` is clear, no page lock bars the bootloader or
-     secure access (`LOCK_S`, `LOCK_BL` zero; `KEY_R` and `KEY_W` clear in `LOCK0`, as
-     the runbook disqualifies), secure boot is on [A12-N3], and `USB_BOOT_FLAGS`, the
-     white-label rows, `FLASH_DEVINFO_ENABLE` in all three `BOOT_FLAGS0` copies and the
-     `FLASH_DEVINFO` row hold their retail values (above; a revision with no recorded
-     values is refused as above, not condemned) [R17-M5, R19-M6, R18-M8].
-     Any other state is refused before anything
-     is burned: "Someone has changed this SeedHammer. Never type a seed into it." (It may
-     still engrave public plates, which the closing sitting checks.)
+  1. **Precheck, before any write.** It reads every row first, then evaluates them in
+     this order (UI brainstorm ruling 2026-10-05 03:40Z). First the rows whose expected
+     value does not depend on the revision: slot 0 holds SeedHammer's hash, slot 1 is
+     empty or holds the fork's, slots 2 and 3 are empty and not valid, `KEY_INVALID` is
+     clear for slots 0 and 1, `ENABLE_OTP_BOOT` is clear, no page lock bars the
+     bootloader or secure access (`LOCK_S`, `LOCK_BL` zero; `KEY_R` and `KEY_W` clear in
+     `LOCK0`, as the runbook disqualifies), and secure boot is on [A12-N3]; any fault
+     here condemns the engraver. Only then the pair: an unrecorded pair is refused and
+     the board is not provisioned (above). Then the per-revision rows: `USB_BOOT_FLAGS`,
+     the white-label rows, `FLASH_DEVINFO_ENABLE` in all three `BOOT_FLAGS0` copies and
+     the `FLASH_DEVINFO` row hold their recorded retail values, and any other value
+     condemns the engraver [R17-M5, R19-M6, R18-M8]. So a rogue key on an unrecorded
+     revision is condemned. Nothing is burned on a condemned engraver: "Someone has
+     changed this SeedHammer. Never type a seed into it." The exposure question (image
+     check, below) is asked here only when the registry shows this CHIPID has already
+     taken seeds in a Refugium session; otherwise the engraver is plainly condemned
+     [R21-I1, plan R8-M3, R8-M4, R8-N5].
   2. Erase all of flash (the plan confirms the tool support, and whether the top sector
      stays: plan §3a) [A10-M7, B10-M2, plan R1-B M-11].
   3. Re-read the CHIPID and the OTP state, refusing any change since the precheck. If
@@ -452,7 +472,8 @@ dice, as in mr1 [A3-I6].
   (§14 item 5).
 
   **Failures**, each with a next action that stays inside Refugium [B10-M3, B10-I4]:
-  - precheck refused, or the state changed between reads: as the precheck says;
+  - a precheck fault, or the state changed between reads: condemned; an unrecorded
+    pair: not provisioned (precheck) (UI brainstorm ruling 2026-10-05 03:40Z);
   - BOOTSEL not seen: check the button route (below) and the cable, then try again;
     after repeated failure, "Engrave public plates only; ms1 plates need another
     provisioned SeedHammer, or a helper who can reach the button" [B11-M10];
@@ -470,11 +491,15 @@ dice, as in mr1 [A3-I6].
 
   **Retired** means: "This SeedHammer may still engrave public plates. ms1 plates need
   another provisioned SeedHammer", with where to buy one, and the custody rule above.
-  An engraver retired for a rogue key, an OTP mismatch or a substituted plate (step 7)
-  is **condemned** instead: "Never use this SeedHammer again for any plate; destroy
-  its flash chip when you dispose of it", with where to buy a new one; ms1 plates
-  wait for a newly provisioned SeedHammer [B14-M3, R15-M1]. A key row or flag bit that
-  fails during provisioning, before any seed, only retires the unit.
+  An engraver with a precheck fault, a state change between reads, a rogue key, an OTP
+  mismatch or a substituted plate (step 7) is **condemned** instead (UI brainstorm
+  ruling 2026-10-05 03:40Z): "Never use this SeedHammer again for any plate; destroy its
+  flash chip when you dispose of it", with where to buy a new one; ms1 plates wait for a
+  newly provisioned SeedHammer [B14-M3, R15-M1]. A key row or flag bit that fails during
+  provisioning, before any seed, or an install that keeps failing, only retires the
+  unit; a retired unit may still engrave public plates. An unrecorded pair is neither:
+  the board is not provisioned and engraves nothing (UI brainstorm ruling 2026-10-05
+  03:40Z).
 - **Image check before any session in which the SeedHammer takes a secret** [B8-M7,
   A8-I2, A8-M2, A9-M8, B9-M4, B9-M5, B9-M10, A9-N3]. It is valid for one session in the
   user's custody; a resume, or any time the unit was out of sight or connected to
@@ -494,15 +519,16 @@ dice, as in mr1 [A3-I6].
   - **No plan stick is needed** [B11-M7]. The user types the plan id (4 words from the
     check-sheet list, shown by the online app) and the session number into the check
     (a holder: the holder id and seat number from their printed plan) [B11-N5]. The
-    check shows the CHIPID it read, with its check characters, for comparison with the
-    check sheet. It then verifies flash (`picotool verify`) against the fork image whose
-    hash the Sitting image release **pins**, refusing any image signed by SeedHammer's
-    own key. Its reference is the reproducible fork build plus the fork owner's
-    signature. `picotool verify` covers only the image's ranges, so the check reads the
-    rest of flash against an expected map: erased outside the image and the payload
-    region (the top sector as the plan confirms, plan §3a); no Sealed Payload at
-    `0x10E00000`; and, before a secret session, no `MNEMSYSW` container in the payload
-    region, so a region a wipe payload overwrote passes [A10-M7, B10-M2].
+    check shows the CHIPID it read, with its check characters, and the pair it read, for
+    comparison with the check sheet [R21-I1]. It then verifies flash (`picotool verify`)
+    against the fork image whose hash the Sitting image release **pins**, refusing any
+    image signed by SeedHammer's own key. Its reference is the reproducible fork build
+    plus the fork owner's signature. `picotool verify` covers only the image's ranges,
+    so the check reads the rest of flash against an expected map: erased outside the
+    image and the payload region (the top sector as the plan confirms, plan §3a); no
+    Sealed Payload at `0x10E00000`; and, before a secret session, no `MNEMSYSW`
+    container in the payload region, so a region a wipe payload overwrote passes
+    [A10-M7, B10-M2].
   - It reads the boot-key hashes, the key-valid and key-invalid flags, the OTP-boot
     bits, the page locks, the white-label rows and the `FLASH_DEVINFO` rows against
     the expected state above [R19-M6].
@@ -592,7 +618,8 @@ dice, as in mr1 [A3-I6].
     cannot catch") [B9-M12, B11-I1]. The strings reveal every coin of the set, so they
     sit in the SeedHammer's flash only while it is engraved, in the creator's custody;
     between engraving days the SeedHammer stays unplugged in custody, and if it will
-    leave custody the payload is overwritten first. Brian accepted this (2026-10-05 00:13, "Cleartext, then wipe").
+    leave custody the payload is overwritten first. Brian accepted this (2026-10-05
+    00:13, "Cleartext, then wipe").
   - **Overwriting is a delivered payload** (Brian, 2026-10-05 00:14: "Sh2 is read only;
     the user will have to deliver a payload to over write after engraving"). The
     SeedHammer never writes or erases its own flash. After the last plate, the user
@@ -768,10 +795,10 @@ display and an NFC reader [A5-I1].
     another computer, or get one from a trusted person [B10-M9, A10-N5]. Once written,
     the stick never goes back into the online computer. **Later releases** (fork
     updates, fixes, an heir's recovery decades on) are checked on the offline computer
-    itself: the
-    installed Sitting image verifies the new release's signature against the release
-    key it pins, and the hash of the new stick's first N bytes, mounting the new stick
-    read-only, before it boots; it refuses a release whose version is older than its
+    itself: the installed Sitting image verifies the new release's signature against the
+    release key it pins, and the hash of the new stick's first N bytes, mounting the new
+    stick read-only, before it boots; it refuses a release whose version is older than
+    its
     own [R17-M4]. So a later stick may be written on any computer. This
     guards against a corrupted download only, since a bad installed image would pass
     anything; a release used for the custody rule (§4.4), or after any mismatch, is
@@ -917,8 +944,9 @@ display and an NFC reader [A5-I1].
     own run (§4.6.5) [A6-I3];
   - each creator-made seed's plate code, one row per letter, from the SeedHammer's
     summary screen, crossed out after mint [B9-M2];
-  - the engraver's CHIPID (all 16 characters), written at provisioning and compared
-    with the online app's copy, and all 8 groups of each payload's digest, from the
+  - the engraver's CHIPID (all 16 characters) and its pair (silicon revision, board
+    version), written at provisioning and compared with the online app's copy
+    [R21-I1], and all 8 groups of each payload's digest, from the
     online app (§4.4) [B9-M3, B9-M12, B10-I1, B10-M1, B11-N2].
   An address is written as the 10 characters after its prefix (the human-readable
   part, the `1` and the witness-version character, such as `bc1q`, `tb1p` or
@@ -1735,13 +1763,11 @@ copies.
   move for `--reorder-slot` and `--lockup-slot`; for `--lockup-no-window` the
   short-window handling or the move; for `--open-slot` §10.2's confirmation at each
   hand-out; and in every case the lines may be entered again (UI brainstorm ruling
-  2026-10-05 03:25Z) [R18-I2, R19-M2, R20-M1]. This is how a
-  user returns after losing the computer or the app passphrase. It first asks why: if
-  the old computer was lost, stolen or may be compromised, it opens "This computer was
-  lost or compromised" (§7) and does **not** restore the spending wallet, whose child
-  the
-  thief may hold; otherwise it ends with "Restore your spending wallet" (§4.6.6)
-  [B4-M9, B5-I10].
+  2026-10-05 03:25Z) [R18-I2, R19-M2, R20-M1]. This is how a user returns after losing
+  the computer or the app passphrase. It first asks why: if the old computer was lost,
+  stolen or may be compromised, it opens "This computer was lost or compromised" (§7)
+  and does **not** restore the spending wallet, whose child the thief may hold;
+  otherwise it ends with "Restore your spending wallet" (§4.6.6) [B4-M9, B5-I10].
 - Moving a set to new keys (successor sets) follows mr1's rotation draft and is later.
 
 ## 13. Later (not in this spec)
@@ -1897,7 +1923,7 @@ Re-check R20 (`UI-R20-fold-check.md`: 0 C / 0 I / 6 M / 3 N) on draft 22:
 | Finding | Fold |
 |---|---|
 | R20-M1 "consents entered" gate with lost kit notes | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 03:25Z: §7 Receive and §12: the mark is set at create for setups made in the app; after a restore Receive asks for the lines once, and "lines lost" or "none" sets the mark with no stored consent; at mr's refusal, "consent now" (Advanced) or the move only for `--reorder-slot` and `--lockup-slot`; never for `--lockup-no-window` (window guard CONFIRMED by the 03:25Z ruling: short-window handling or the move, per R18-I1) or `--open-slot` (§10.2 at each hand-out); re-entering the kit-note lines is always a further way back |
-| R20-M2 source of the board revision; image-check case | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 03:25Z: §4.4 expected OTP state: a revision is (silicon revision from `picotool info -a`, board version from the white label); the whole recorded row set is compared; an unrecorded board version is refused, later decided by a genuine retail read; a provisioned board is checked against the revision recorded for its CHIPID (different: condemned; CHIPID not in the registry: unknown engraver). The rehearsal-profile clause is not added, since the spec does not discuss that profile |
+| R20-M2 source of the board revision; image-check case | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 03:25Z: §4.4 expected OTP state: a revision is (silicon revision from `picotool info -a`, board version from the white label); the whole recorded row set is compared; an unrecorded board version is refused, later decided by a genuine retail read; a provisioned board is checked against the revision recorded for its CHIPID (different: condemned; CHIPID not in the registry: unknown engraver); this sentence is replaced by the 03:40Z ruling (R21-I1 row). The rehearsal-profile clause is not added, since the spec does not discuss that profile |
 | R20-M3 "the registry" undefined | §4.4: the online app's engraver registry (CHIPID and state, plan A9); "no record needs keeping" now reads as no record of a unit's own values, the per-revision values being shared reference data. No outcome changed |
 | R20-M4 tunnel modules | §4.6.2 network refusal: no tunnel driver, built in or as a module, with the fallback interfaces each creates (kernel source: `ipip.c`, `sit.c`, `ip6_tunnel.c`, `ip_gre.c`, `ip6_gre.c`, `ip_vti.c`, `ip6_vti.c`). What is refused is unchanged |
 | R20-M5 step 4 lock-up consent offer | Sent to the UI brainstorm thread; confirmed by UI brainstorm ruling 2026-10-05 03:25Z: step 4 keeps the Advanced offer and restores R18-M3(b)'s opening dates and safe gap |
@@ -1905,3 +1931,18 @@ Re-check R20 (`UI-R20-fold-check.md`: 0 C / 0 I / 6 M / 3 N) on draft 22:
 | R20-N1 long lines | Rewrapped in §4.4 (image check, digest) and §14 item 5 |
 | R20-N2 "no signatures" | §15 R17-M6 row: no Secure Boot signatures (shim, GRUB, kernel) |
 | R20-N3 Core 29.0 citation | §4.2 cites bitcoin/bitcoin PR 22838, milestone 29.0 |
+
+Re-check R21 (`UI-R21-fold-check.md`: 0 C / 1 I / 4 M / 2 N) on draft 22, with plan
+review R8 (`PLAN-R8.md`):
+
+| Finding | Fold |
+|---|---|
+| R21-I1 provisioned-board revision has no data path; registry contents | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 03:40Z, replacing the 03:25Z sentence on provisioned boards: §4.4 expected OTP state: the image check compares the whole row set for the pair it reads with the recorded retail row sets shipped in the signed Sitting release (no registry lookup offline), and a fork-keyed board with an unrecorded pair is condemned; the pair goes on the check sheet beside the CHIPID and is shown by the image check (a different pair for the same CHIPID: condemned); the registry holds each engraver's CHIPID, pair and state; reference units and later releases carrying new pairs; precheck order (revision-independent rows, then the pair, then per-revision rows); exposure question at the precheck only for a CHIPID that has taken seeds |
+| R21-M1 "unknown engraver" points at a row that does not say it | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 03:40Z: the term is dropped; a CHIPID that is not the check sheet's follows the image check's CHIPID row |
+| R21-M2 "handled the same way" ambiguous | §4.4 expected OTP state: a white label claiming an unrecorded board version is such a pair, refused at the precheck, not condemned; the ambiguous sentence is removed |
+| R21-M3 plan S1 tunnel modules | Plan-side: plan R8 table |
+| R21-M4 plan half of R20-M5 | Plan-side: plan R8 table |
+| R21-N1 rewrap leftovers | §4.4 expected OTP state, the digest bullet, §4.6.2 "Later releases" and §12 rewrapped |
+| R21-N2 plan erratum 7 "board revision" | Plan-side: plan R8 table |
+| plan R8-M4 provisioning step 1 "may still engrave public plates" | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 03:40Z: the clause is removed; condemned (precheck fault, state change between reads), not provisioned (unrecorded pair, engraves nothing) and retired (key row or flag bit failing, install that keeps failing; may still engrave public plates) in step 1, the failure rows and "Retired" |
+
