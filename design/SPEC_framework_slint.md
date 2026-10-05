@@ -1,6 +1,9 @@
 # SPEC — `mr-gui` framework addendum: Slint and reproducible builds (gate G)
 
-> **Status: DRAFT 26, 2026-10-05, post-merge owner sync.** Draft 22 closed the R0 loop
+> **Status: DRAFT 28, 2026-10-05, post-merge owner sync.** Draft 27 records the
+> UI brainstorm rulings of 09:50Z and 09:55Z on P-23 (option (b), S7 archive contents),
+> and Brian's acceptance of P-13 (10:35Z), which closes O-11. Draft 28 records Brian's
+> 11:00Z answers on O-1, O-2, O-5 and O-6. Draft 22 closed the R0 loop
 > at 0 Critical / 0 Important (R0-20) and merged as refugium-wallet PR 3 (head
 > 12d81b1, merge a8dd5f2). The owners then folded §10 into the UI spec and the plan on
 > refugium-wallet PR 2 (branch `claude/project-thread-rcj081`) and sent back rulings
@@ -73,32 +76,34 @@
      on refugium-wallet PR 2 [R21-M4];
   2. G-14 passes: two macOS builds match, and the app starts on a real Mac (x86_64,
      on the 2017 Mac);
-  3. Brian has decided the licence (O-5).
+  3. Brian has decided the licence (O-5). Met: royalty-free 2.0 (Brian 2026-10-05 11:00Z).
 
   An arm64 start on real Apple hardware is **not** proposed as part of gate G. It
-  moves to G-17, before release, unless Brian puts it in gate G (O-2).
-- **Slint licence: open** (plan gate G; O-5) [C2-I2, C2-N3]. The royalty-free licence
-  2.0 is recommended. It leaves Refugium's own licence free (MIT/Unlicense like the
+  moves to G-17, before release. Brian has an Apple Silicon Mac available occasionally
+  for testing (Brian 2026-10-05 11:00Z; O-2), which serves G-17.
+- **Slint licence: royalty-free 2.0** (plan gate G; O-5; decided, Brian 2026-10-05 11:00Z) [C2-I2, C2-N3]. The royalty-free licence
+  2.0 was recommended. It leaves Refugium's own licence free (MIT/Unlicense like the
   sibling repos, or anything else). Its one condition is attribution, by either:
   - (a) the `AboutSlint` widget in an About screen reachable from the top-level menu;
     or
   - (b) the "Made with Slint" badge on the public download page.
 
-  If the royalty-free licence is chosen, this addendum would use **(b)** [C2-M9, R3-N3]. UI §6 has no About screen, and `AboutSlint`
+  With the royalty-free licence chosen, this addendum uses **(b)** [C2-M9, R3-N3]. UI §6 has no About screen, and `AboutSlint`
   opens `https://slint.dev` in the browser when clicked. That is a second server,
   against UI §4.2, and pointless on the Sitting image. Option (a) needs the UI owner
   to add an About screen and a variant without the link.
 
   The royalty-free licence excludes use "within Embedded Systems". The Sitting image
   (G-15) is a single-purpose OS on an ordinary PC. It is probably not an embedded
-  system, but O-5 asks Brian to decide that too [F2-M9].
+  system, but that question stays open under O-5 [F2-M9].
 
   GPLv3 is the alternative; it makes every shipped binary GPLv3 as a whole. Slint
   also ships a commercial licence (`LicenseRef-Slint-Software-3.0`), listed for
   completeness [F2-N2]. This is the thread's reading of Slint's LICENSE.md and the
   licence texts, not legal advice.
-- **D3 Linux packaging (UI spec D3, plan §9 item 11, O-6)** [C2-N3]. The
-  recommendation stands, as the plan's default until Brian decides D3:
+- **D3 Linux packaging (UI spec D3, plan §9 item 11, O-6)** [C2-N3]. Brian approved the
+  tarball and the AppImage (Brian 2026-10-05 11:00Z). The rest of the recommendation stays the plan's
+  default until he confirms it:
   - a tarball and an AppImage, plus a .deb that installs udev rules for signers only
     (G-16);
   - Flathub as a later, optional channel;
@@ -119,7 +124,7 @@
     Coldcard only, G-6a.)
   - Flathub signs the build, so our attestations wouldn't cover it.
 
-  (research/03-linux-packaging.md.) Brian still decides D3.
+  (research/03-linux-packaging.md.) The .deb is still Brian's to confirm (O-6).
 - **Architectures** [C2-M15]. As proposed, v1 ships x86_64 only on Linux and Windows,
   and universal2 (x86_64 and arm64) on macOS. There is no Linux aarch64 and no Windows
   on Arm. UI D1 says only "Linux, macOS and Windows", so this scope is O-8.
@@ -500,8 +505,8 @@ screens known today:
 
 | UI spec rule | Slint mechanism | U1/U4 test |
 |---|---|---|
-| §10.1 **Secret text field**: zeroizing, memory-locked buffer; stock inputs don't wipe | Stock `TextInput` keeps its text in a `SharedString` that is never wiped, so it is **not used** on a secret screen. U1 builds a custom widget: a `FocusScope` that takes key events; a Rust-side zeroizing, `mlock`ed buffer (A5's arena) that holds the **only persistent copy**; and a rendered mask or partial view, drawn from callbacks that return only what is displayed. **Residual** [F2-M6]: each keystroke passes through winit's `KeyEvent.text` (`String`) and Slint's `KeyEvent.text` (`SharedString`), and neither is wiped. Any unmasked partial view (a typed word) is a `SharedString` too. So single keystrokes and single displayed words can survive in freed memory. That is stated to the UI owner as a residual to accept (O-11, P-13), not presented as meeting the rule. | Memory scan after entry and clear. It fails if the full secret, or any run of two or more consecutive words of it, is in the process heap outside the locked arena. A5's arena is excluded while it legitimately holds the secret: the field while it is live, and the hot seed after unlock, for signing (plan A5, UI §4.6.1) [C2-M13]. Single-keystroke and single-word residues are measured and reported, not failed. The scan runs **in-process**, in a test build, reading the process's own memory (`/proc/self/mem` or the allocator's arenas), so A5's `prctl(PR_SET_DUMPABLE, 0)` stays on. A separate test checks that the release build sets the process non-dumpable [R3-M7]. |
-| §10.1 **Secret display** (words or ms1 strings shown, not typed) [C2-C1] | Drawn by a `SecretText` component fed from a Rust callback that reads the locked buffer. The full secret is never assembled into one string outside the arena: each word is its own short-lived `SharedString`. The model is cleared and the component dropped when the screen closes. **Accessibility** (UI §10.1 as amended, R41-M1) [R21-I2]: by default the display is in the tree, by its role and a per-word label such as "Word 3, hidden", with no value and no word count; the word count and the words are exposed only after the per-screen opt-in (UI brainstorm ruling 2026-10-05 09:30Z, item 2; RC28-M5) [R22-I2]. So every `Text` that draws a word sets `accessible-role: none`, and a wrapper per word carries the non-secret label (see the accessibility row). **Residual:** each shown word is an unwiped `SharedString`, and the renderer's text-shaping caches may hold it, until the memory is reused. If the owner does not accept this (O-11), the fallback is to rasterise the words in Rust from the locked buffer into an image. That leaves pixels, not text, in unwiped memory. | The same memory scan, run after each display screen closes. The accessibility-tree test below, on every display screen. |
+| §10.1 **Secret text field**: zeroizing, memory-locked buffer; stock inputs don't wipe | Stock `TextInput` keeps its text in a `SharedString` that is never wiped, so it is **not used** on a secret screen. U1 builds a custom widget: a `FocusScope` that takes key events; a Rust-side zeroizing, `mlock`ed buffer (A5's arena) that holds the **only persistent copy**; and a rendered mask or partial view, drawn from callbacks that return only what is displayed. **Residual** [F2-M6]: each keystroke passes through winit's `KeyEvent.text` (`String`) and Slint's `KeyEvent.text` (`SharedString`), and neither is wiped. Any unmasked partial view (a typed word) is a `SharedString` too. So single keystrokes and single displayed words can survive in freed memory. Brian accepted this residual (P-13, 10:35Z; O-11 closed). | Memory scan after entry and clear. It fails if the full secret, or any run of two or more consecutive words of it, is in the process heap outside the locked arena. A5's arena is excluded while it legitimately holds the secret: the field while it is live, and the hot seed after unlock, for signing (plan A5, UI §4.6.1) [C2-M13]. Single-keystroke and single-word residues are measured and reported, not failed. The scan runs **in-process**, in a test build, reading the process's own memory (`/proc/self/mem` or the allocator's arenas), so A5's `prctl(PR_SET_DUMPABLE, 0)` stays on. A separate test checks that the release build sets the process non-dumpable [R3-M7]. |
+| §10.1 **Secret display** (words or ms1 strings shown, not typed) [C2-C1] | Drawn by a `SecretText` component fed from a Rust callback that reads the locked buffer. The full secret is never assembled into one string outside the arena: each word is its own short-lived `SharedString`. The model is cleared and the component dropped when the screen closes. **Accessibility** (UI §10.1 as amended, R41-M1) [R21-I2]: by default the display is in the tree, by its role and a per-word label such as "Word 3, hidden", with no value and no word count; the word count and the words are exposed only after the per-screen opt-in (UI brainstorm ruling 2026-10-05 09:30Z, item 2; RC28-M5) [R22-I2]. So every `Text` that draws a word sets `accessible-role: none`, and a wrapper per word carries the non-secret label (see the accessibility row). **Residual:** each shown word is an unwiped `SharedString`, and the renderer's text-shaping caches may hold it, until the memory is reused. Brian accepted this residual (P-13, 10:35Z), so words are not rasterised. | The same memory scan, run after each display screen closes. The accessibility-tree test below, on every display screen. |
 | §10.1 spellcheck, autocomplete and IME learning off; passphrase masked | The custom widget does no text-shaping input of its own. In Slint 1.18.1 the IME is enabled only when a `TextInput` requests it (`InputMethodRequest::Enable`), so it stays off for the custom widget. U1 also calls winit's `set_ime_allowed(false)` through the `unstable-winit-030` accessor (G-1) while the widget has focus. Masking is in the widget's render. | Per-platform check that the IME candidate window doesn't open in the secret widget. |
 | §10.1 **capture exclusion** (Windows display affinity; macOS sharing type none, which some capture tools ignore; Linux cannot) | `app.window().with_winit_window(\|w\| w.set_content_protected(true))`, through winit 0.30's own call [F2-I1]. On Windows, winit calls `SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)`. On macOS it sets `NSWindowSharingNone`. On X11 and Wayland it does nothing. There is no hand-written FFI to set it. The only direct `objc2` use in product code is G-4's `restorable` setting (three messages). Both renderers' children select the winit backend (G-4). **Order** [R3-M1]: in winit 0.30.13 the call runs synchronously on the UI thread (Windows and Linux always; macOS when already on the main thread, where Slint's callbacks run). So the order is the app's: on the UI thread, `set_content_protected(true)` runs **before** the secret model is filled. **Fail closed:** `with_winit_window` returns `None` when no winit window exists yet; then the secret is not shown. Protection is removed after the screen closes. Slint 1.18.1's popups are child windows, so the window-level setting covers them. **Checking that it holds:** winit discards `SetWindowDisplayAffinity`'s return value. So product code makes exactly one direct `windows-sys` call, `GetWindowDisplayAffinity`, read-only, on the HWND from winit's `HasWindowHandle`. If it returns `WDA_EXCLUDEFROMCAPTURE`, the screen states the exclusion. If it returns `WDA_MONITOR` (Windows before 10 version 2004, where the requested value acts as `WDA_MONITOR`), the screen says the window shows black in captures. Otherwise the screen says that exclusion is not in force, as on Linux. Microsoft documents the pre-2004 behaviour but not what `GetWindowDisplayAffinity` returns there, so the `WDA_MONITOR` branch is a reasonable guess: the pre-2004 test records the value it observes [R5-N2]. This case is moot if O-7 sets Windows 10 22H2 [R4-M8]. **Windows:** `WDA_EXCLUDEFROMCAPTURE` removes the window from captures; it does not blacken it. Before Windows 10 version 2004 it acts as `WDA_MONITOR`, and the window shows black. It works only while DWM composes the desktop, and Microsoft gives "no guarantee". winit ignores the return value, so U1 verifies with `GetWindowDisplayAffinity`. **macOS: best effort.** winit's own docs say `NSWindowSharingNone` does not stop every app (QuickTime is named), and Apple has an open investigation into ScreenCaptureKit (FB21115847). [F2-I2] | **Windows** (10 version 2004 or later): `GetWindowDisplayAffinity` returns `WDA_EXCLUDEFROMCAPTURE`, and the secret window's pixels are absent from a full-desktop capture. On an earlier build the window is black. **macOS:** both `screencapture` and a ScreenCaptureKit-based recorder (QuickTime, or the screenshot toolbar's recording); the result is recorded, not assumed. **Every platform:** the screen's own text says what holds on this system, as UI §10.1 requires. On Linux: no exclusion. On macOS: "the system is asked to exclude this window; some recording tools ignore it". On Windows: the exclusion, with the pre-2004 black window if G-9's minimum allows such builds [C2-M4]. |
 | §10.1 a secret field or secret display is **exposed without its value** by default; its value only after the per-screen opt-in (P-14, adopted; R41-M1 for displays) [R21-I2] | Three facts of Slint 1.18.1 shape this [F2-I3]. First, `accessible-role` must be a compile-time constant, so the opt-in **cannot** change the role at run time. It uses two variants, selected with `if opted-in : …`. The default variant exposes the field by its role (`text-input`) and a non-secret label naming the field, for example "Passphrase, hidden", without its value or its length, so a screen-reader user can find the focused field (P-14, adopted) [R21-N2]. A secret display's default variant exposes each word by its role and a label such as "Word 3, hidden", without the word or the word count (UI §10.1, R41-M1; 09:30Z item 2, RC28-M5) [R21-I2, R22-I2]. The other variant carries the opted-in value (with the length, or the word count and the words). Second, role `none` does **not** hide an element's children: the bridge walks through it to accessible descendants. Third, every `Text` element automatically gets `accessible-role: text` and `accessible-label: <its text>`, and the bridge puts that label in the node's value. So inside a secret widget or `SecretText`, **every** `Text` sets `accessible-role: none` explicitly, or carries an explicit non-secret label such as "Word 3, hidden". The mask can also be drawn with `Path` or `Rectangle` elements. Stock `TextInput` is never used for secrets. Its text is an unwiped `SharedString`, and its raw value is the Slint `accessible-value` property, which the testing and introspection APIs see. In 1.18.1 the AccessKit node itself is masked for `input-type: password` [F-I8, F2-M4]. | Tree walk on **every secret screen** in the list above, with and without the opt-in, at both layers of G-20. It fails if any node's label, value or description holds a run of two or more consecutive words of the test vector, or a full ms1 string of it; or if any node inside a secret element holds any single test-vector word or the prefix `ms1`; or if, without the opt-in, a secret field or a secret display is missing from the tree, a field's label states a length, or a display's label holds a word or states the word count [R21-I2, R22-I2]. The test vectors use uncommon BIP-39 words (not the `abandon … about` vector), so ordinary labels such as "about" or "Type your ms1 string" do not trip it [R3-M6]. |
@@ -1104,11 +1109,15 @@ screens known today:
     archive's `release-drvs.txt`, its `.drv` closure is in the export set, and the
     offline rebuild (G-10a steps 2 and 3) rebuilds it and matches its line in
     `SHA256SUMS`. S7 has its own two-builder step and a re-sign loop (R4 publishes
-    the last S7 release R2 passed), so this does not hold by itself. **Proposed to the
-    plan owner (§10 P-23):** S7's OS image is built from R1's release tag, and S7's
-    image hash equals its line in R1's `SHA256SUMS`; otherwise each S7 release gets
-    its own G-10a archive from the named release builder, and S7's Done-when says
-    so.
+    the last S7 release R2 passed), so this does not hold by itself. **Ruled (UI
+    brainstorm 09:50Z, §10 P-23 option (b)):** each S7 release gets its own G-10a
+    archive from the named release builder, and S7's Done-when names it. R1 need not
+    come before S7; the two stay parallel inputs to R2.
+    **Ruled (09:55Z):** S7's archive carries its own `ATTESTATION-1`, as G-10a's
+    does, and holds the Sitting image's full source closure: the nixpkgs pin and
+    derivation sources, `mr-gui` and the Sitting crates at the signed commit, their
+    vendored Rust dependencies, and the static Nix. It does not hold the F9b
+    firmware, which the fork archives. Each re-sign of S7 gets its own archive.
   - **What the archive does not cover** [R22-I3]. S7's release file (plan S3, S7)
     also packs the F9b firmware image, a signed trailer and manifest, and H0's
     reference data. None of these is built by this flake:
@@ -1118,9 +1127,8 @@ screens known today:
     - the signed trailer and manifest carry signatures, and H0's reference data is
       measured on hardware; none is rebuilt from source.
 
-    **Proposed to the owner (§10 P-23):** the fork's release (F9b) gets the same
-    archive treatment in its own repository, or states its own rebuild limits; until
-    one of those is decided, it is a residual for Brian.
+    **Ruled (09:50Z, §10 P-23):** the fork's release (F9b) gets its own offline
+    source archive in `bg002h/seedhammer`, tracked in the fork's F-703.
   - **Nothing in the covered image is unexportable**, by rule and by check:
     - it is built for Linux only, so its `.drv` closure holds no Apple SDK source,
       and G-10a's Apple SDK rule and content scan run on the export as for every
@@ -1168,8 +1176,8 @@ screens known today:
 
 ## 6. Packaging and signing (feeds plan R1)
 
-- **G-16 Packaging inside the flake.** The formats are the plan's §9 item 11 default,
-  pending Brian's decision on D3 (O-6) [C2-M7].
+- **G-16 Packaging inside the flake.** The tarball and the AppImage are approved (Brian 2026-10-05 11:00Z;
+  O-6). The .deb is the plan's §9 item 11 default, pending Brian's word [C2-M7].
   - **Tarball:** `LC_ALL=C tar --sort=name --mtime=@$SOURCE_DATE_EPOCH --owner=0
     --group=0 --numeric-owner` with a pinned GNU tar, then `gzip -n`. If the POSIX
     format is used, add `--pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime`.
@@ -1328,17 +1336,17 @@ screens known today:
 
 | Id | Item | Owner |
 |---|---|---|
-| O-1 | macOS: where it builds (Linux cross-build or a Mac, G-14), which Xcode SDK, and which deployment target. The SDK version does not set the minimum: Bitcoin Core builds with the 26.1.1 SDK and targets 14, and Liana builds with 12.2 and targets 11. Also, per option, where the permanent macOS half of G-13 runs, and whether a Linux CI runner may hold the SDK. Plan A0's macOS leg waits for the licence half [C2-I2, F2-I6]. **Hardware and accounts each option implies** [R3-M11]: under "On a Mac", an archived dynamic Darwin Nix for G-10a's macOS rebuild, which then depends on a macOS that runs it [R8-M4]; because the Darwin stdenv pulls nixpkgs' `apple-sdk`, a Darwin half of the archive that holds only `.drv` files and sources, so rebuilding it needs Apple's downloads and a rebuild of the Darwin stdenv chain (G-10a "The Apple SDK rule") [R14-I2]; that the release `.app`, its zip and that Darwin Nix tarball are the Apple SDK rule's allow-list and may ship after the content scan, which the addendum argues is ordinary binary distribution but which is not legal advice and is Brian's to confirm [R15-I1]; and a macOS CI runner for the permanent G-13 half (it is not a builder, G-13a), and a Mac for each builder; under either option, an Apple ID for each builder. | Brian (licence, location, CI host, hardware); this thread (SDK and target) |
-| O-2 | An Apple Silicon Mac for arm64 checks; and whether the arm64 start belongs in gate G (proposed: no, G-17) | Brian |
+| O-1 | macOS. **Decided (Brian 2026-10-05 11:00Z): cross-build on Linux (G-14).** So the "On a Mac" consequences below do not apply: no archived Darwin Nix, and the static Linux Nix covers the macOS outputs (G-10a). Each builder downloads its own Xcode SDK with its own Apple ID, on non-Apple hardware, which Brian accepts under the Xcode licence. **Still open:** which Xcode SDK, and which deployment target. The SDK version does not set the minimum: Bitcoin Core builds with the 26.1.1 SDK and targets 14, and Liana builds with 12.2 and targets 11. Also, per option, where the permanent macOS half of G-13 runs, and whether a Linux CI runner may hold the SDK. Plan A0's macOS leg waits for the licence half [C2-I2, F2-I6]. **Hardware and accounts each option implies** [R3-M11]: under "On a Mac", an archived dynamic Darwin Nix for G-10a's macOS rebuild, which then depends on a macOS that runs it [R8-M4]; because the Darwin stdenv pulls nixpkgs' `apple-sdk`, a Darwin half of the archive that holds only `.drv` files and sources, so rebuilding it needs Apple's downloads and a rebuild of the Darwin stdenv chain (G-10a "The Apple SDK rule") [R14-I2]; that the release `.app`, its zip and that Darwin Nix tarball are the Apple SDK rule's allow-list and may ship after the content scan, which the addendum argues is ordinary binary distribution but which is not legal advice and is Brian's to confirm [R15-I1]; and a macOS CI runner for the permanent G-13 half (it is not a builder, G-13a), and a Mac for each builder; under either option, an Apple ID for each builder. | Brian (CI host for the permanent macOS half of G-13); this thread (SDK and target) |
+| O-2 | An Apple Silicon Mac for arm64 checks. **Decided (Brian 2026-10-05 11:00Z):** one is available occasionally for testing. The arm64 start stays in G-17, not gate G. **Closed.** | Closed |
 | O-3 | mingw CRT: `msvcrt.dll` (now) or UCRT | this thread, before R1 |
 | O-4 | A from-source toolchain rebuild by one builder before v1.0.1 (G-10 trust note). Folded into plan R1's Done-when (§10 P-7, PR 2) | plan R1 |
-| O-5 | Slint licence: royalty-free (with the badge, §1), GPLv3 or commercial. Also whether the Sitting image is an "embedded system" under the royalty-free licence [F2-M9, F2-N2] | Brian (plan gate G) |
-| O-6 | D3 packaging (§1) | Brian (plan §9 item 11) |
+| O-5 | Slint licence. **Decided (Brian 2026-10-05 11:00Z): royalty-free 2.0**, attribution by the "Made with Slint" badge on the download page (§1). **Still open:** whether the Sitting image is an "embedded system" under that licence (proposed: no) [F2-M9, F2-N2] | Brian (embedded question) |
+| O-6 | D3 packaging (§1). **Decided (Brian 2026-10-05 11:00Z):** tarball and AppImage approved. **Still open:** the .deb with signer udev rules (the plan's default) | Brian (.deb) |
 | O-7 | OS minimums, a decade-long promise: glibc 2.28, the Windows build (proposed Windows 10 22H2, its final version; capture exclusion needs 2004 or later; Windows 10 Home and Pro reached end of support on 14 October 2025, and consumer ESU ends on 13 October 2026, so this minimum outlives the vendor's support [R4-M7]) and the macOS deployment target (with O-1) [C2-M8] | Brian |
 | O-8 | Architectures: x86_64 only on Linux and Windows, universal2 on macOS (no Linux aarch64, no Windows on Arm) [C2-M15]. UI D1 and the plan's A0 and R1 carry it as the proposed default, pending this item (P-18) | Brian (UI D1) |
 | O-9 | **Closed (decided).** Is Jade in v1? No: v1 is Coldcard only, and Jade is absent from v1, with no off-by-default feature (Coldcard only and Jade deferred: Brian, decision card 2026-10-05 03:41Z; no off-by-default feature: UI brainstorm ruling 2026-10-05 06:36Z). UI §4.3, §14 item 3 and plan §9 item 3 already said so, so no owner text changed. G-6a and G-16 follow it [C2-I8, R21-M6, R21-N5] | Brian (decided) |
 | O-10 | Who the second builder is, under G-13a's independence rules [C2-I3]; and who the named release builder is, who makes G-10a's archive [R10-I1]. Until this is decided, plan A0 cannot meet P-6's two-builder Done-when. Interim (UI brainstorm ruling 2026-10-05 09:20Z, item 1, on P-6): A0, S1's pre-release builds (the H0 offline computer and the rehearsals) and F9a's pre-release fork builds (09:30Z, item 3) pass on G-13 alone, and add the independent rebuild once O-10 is decided; only S7's signed image, R1 and the release-signed fork image (F9b) need the second builder (G-13a) [R3-M10, R21-M2, R22-M1] | Brian |
-| O-11 | Secret scope and residuals. **Decided:** the profile passphrase and the RPC password use the secret widget (P-12, adopted); a secret field is exposed without its value, labelled for example "Passphrase, hidden", its length only after the opt-in (P-14, adopted; 09:20Z item 4); a secret display likewise, labelled for example "Word 3, hidden", its word count and words only after the opt-in (UI §10.1, R41-M1; 09:30Z item 2) [R22-I2]. **Open:** whether the stated residuals of §3's secret field and secret display are accepted (P-13, waits on Brian) [C2-C1, C2-I7, F2-I3, F2-M6] | Brian (P-13); the UI spec owner folds it (UI §10.1) |
+| O-11 | Secret scope and residuals. **Decided:** the profile passphrase and the RPC password use the secret widget (P-12, adopted); a secret field is exposed without its value, labelled for example "Passphrase, hidden", its length only after the opt-in (P-14, adopted; 09:20Z item 4); a secret display likewise, labelled for example "Word 3, hidden", its word count and words only after the opt-in (UI §10.1, R41-M1; 09:30Z item 2) [R22-I2]; the stated residuals of §3's secret field and secret display are accepted, and words are not rasterised (P-13, adopted; Brian's card 10:35Z) [C2-C1, C2-I7, F2-I3, F2-M6]. **Closed.** | Closed (Brian 10:35Z) |
 | O-12 | Is v1.0.1 the FOSS release? It decides when G-10a's archive, the signatures and the attestations become public (§6). UI brainstorm ruling 2026-10-05 09:20Z, item 2, on P-8: R4 publishes the archive with the first public release, and every builder mirrors it [R3-M9] | Brian |
 
 ## 9. Fold table
@@ -1678,7 +1686,7 @@ rulings and defects.
 | Ruling or defect | Where it went |
 |---|---|
 | P-12, P-14, P-16 adopted (P-14's label "Passphrase, hidden", length only after the opt-in; P-16 with four owner edits, corrected in draft 24, R21-M3) | §10 rulings; §3's list and accessibility row; G-5a; O-11 |
-| P-13 waits on Brian | §10 P-13; O-11 |
+| P-13 waits on Brian (adopted 10:35Z, draft 27) | §10 P-13; O-11 |
 | P-13a: Jade absent from v1, Coldcard only, no off-by-default feature | §10 P-13a; G-6a, G-16, O-9 (closed), P-7; §1's Flatpak note marked moot |
 | P-17 none | §10 P-17; G-4 |
 | P-18 the proposed default, pending O-8 | §10 P-18; O-8 |
@@ -1737,6 +1745,23 @@ checked against the owner documents at d376ce1.
 | R22-M5 Windows handle test and inheritance | G-5a: `NULL`, `INVALID_HANDLE_VALUE`, or `GetFileType` `FILE_TYPE_UNKNOWN` with an error; `CreateProcess` with `bInheritHandles` and `STARTUPINFO.hStdError`, or Rust's `Stdio::inherit()` |
 | R22-N1 "pending (folded …)" | The three fold rows read "was pending; folded on PR 2" |
 | R22-N2 owner head and rulings | Header names d376ce1 and cites 09:25Z and 09:30Z |
+
+### Brian 11:00Z (draft 28)
+
+| Item | Where folded |
+|---|---|
+| O-1: cross-build macOS on Linux | §8 O-1 (decided; SDK, target and the macOS G-13 CI host still open) |
+| O-2: Apple Silicon Mac available occasionally | §1 gate G note; §8 O-2 closed; arm64 start stays in G-17 |
+| O-5: royalty-free licence | §1 licence bullet and gate G item 3 (met); §8 O-5 (embedded question still open) |
+| O-6: tarball and AppImage approved | §1 D3 bullet; G-16; §8 O-6 (.deb still open) |
+
+### UI brainstorm 09:50Z, 09:55Z and Brian 10:35Z (draft 27)
+
+| Item | Where folded |
+|---|---|
+| P-23 ruled option (b) | G-15 (S7 archive per release, F9b archive in the fork via F-703); §10 P-23 ruling line |
+| P-13 adopted (Brian 10:35Z) | §10 P-13 ruling; O-11 closed; §3 secret field and secret display rows (no rasterising) |
+| P-23 09:55Z: S7 archive contents | G-15 and §10 P-23: own `ATTESTATION-1`, full source closure, no F9b, one archive per re-sign |
 
 ### R0-23 owner-sync review and 09:45Z (draft 26)
 
@@ -1915,7 +1940,7 @@ remains [R23-I1]. P-23 is new.
   stock `TextInput` for them, with that leak stated.
 - Ruling: adopted (UI §10.1, citing §4.2 and §10.3 for the two fields).
 
-**P-13. UI spec §10.1, residuals** [C2-C1, F2-M6] (waits on Brian, O-11)
+**P-13. UI spec §10.1, residuals** [C2-C1, F2-M6] (adopted, O-11)
 - Proposed: a new bullet: "Residual: the framework's key events and the words a
   screen displays pass through strings the app cannot wipe. Single keystrokes and
   single displayed words may survive in freed memory until it is reused. No full
@@ -1924,7 +1949,8 @@ remains [R23-I1]. P-23 is new.
 - Reason: "Secrets live in zeroizing, memory-locked buffers" is not literally
   achievable for display and key events in Slint. The alternative for display is
   rasterising words in Rust (addendum §3).
-- Ruling: held. The UI owner asked Brian on a card; no text change until he answers.
+- Ruling: adopted. Brian accepted it on a decision card (2026-10-05 10:35Z). The
+  keystroke and display residual stands, and words are not rasterised.
 
 **P-13a. UI spec §4.3 and §14 item 3; plan §9 item 3** [C2-I8] (decided, O-9)
 - Ruling: already settled. v1 is Coldcard only and Jade is deferred (Brian, decision
@@ -2080,6 +2106,13 @@ R4-M4, R4-M5, R4-M6, R5-M1, R5-N3, R6-M3, R7-N3]
   source archive treatment in `bg002h/seedhammer` (its sources, TinyGo 0.41.1 and
   the fork flake's inputs), or it states its own rebuild limits. Until one is
   decided, it is a residual for Brian.
+- **Ruling (UI brainstorm 2026-10-05 09:50Z): option (b).** Each S7 release gets its
+  own G-10a archive, and R1 need not come before S7. F9b gets its own offline source
+  archive in the fork, added to the fork's F-703. Option (a) is withdrawn.
+- **Ruling (09:55Z):** S7's archive carries its own `ATTESTATION-1` and holds the
+  Sitting image's full source closure (nixpkgs pin and derivation sources, `mr-gui`
+  and the Sitting crates at the signed commit, vendored Rust dependencies, the static
+  Nix), not the F9b firmware. Each S7 re-sign gets its own archive.
 - Reason: G-10a's archive is per release tag and per flake. S7 has its own step and
   a re-sign loop, and its release file packs the F9b UF2, a signed trailer and
   manifest, and H0's reference data, none of which this flake builds (addendum
