@@ -127,5 +127,5 @@ line reads "pending" until the owning thread files the primary entry.
   (`varm_launch_image.c`, `varm_flash_boot.c`). Whether the current fork image has a
   partition table is UNVERIFIED; the F9a/F9b release check refuses one (UI brainstorm
   ruling 2026-10-05 08:10Z item 4).
-- Companion: mnemonic-engrave `design/FOLLOWUPS.md` F-707 (bg002h/mnemonic-engrave, commit 35daadb, PR 9)
+- Companion: mnemonic-engrave `design/FOLLOWUPS.md` F-707 (bg002h/mnemonic-engrave, commit 35daadb, PR 9; partition-table extension 3098076, PR 10)
 - Status: open
