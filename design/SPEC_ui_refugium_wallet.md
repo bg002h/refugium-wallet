@@ -91,8 +91,11 @@
 > per Coldcard model, append-only pair records), and the re-check R24
 > (`UI-R24-fold-check.md`: 1 I / 4 M / 6 N) with the UI brainstorm ruling of 2026-10-05
 > 04:15Z (the OTP-mismatch row's three sub-ids, the precheck's prefix and resume rule,
-> unclassified bits as revision bits, retired fork keys). The fold table is §15
-> [R20-M6].
+> unclassified bits as revision bits, retired fork keys), and the re-check R25
+> (`UI-R25-fold-check.md`: 1 I / 5 M / 7 N) with the 04:15Z addendum (a retired key at
+> the precheck) and the UI brainstorm ruling of 2026-10-05 04:30Z (retired-key
+> precedence, sub-id (ii) in full, the two retired states, precheck faults by sub-id,
+> revision-bit variants refused at the precheck). The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
 > The format spec is `bg002h/mnemonic-refugium` `design/SPEC_refugium_mr1.md`
@@ -419,10 +422,17 @@ dice, as in mr1 [A3-I6].
   board is not condemned, and not provisioned: it gets no OTP write, no key burn, no
   fork image and no seed, so it engraves nothing until a record arrives. A white label
   claiming an unrecorded board version is such a pair [R21-M2]. The registry keeps it
-  unprovisioned with its pair; it can be provisioned once its pair is recorded, and if
-  its rows then differ from the record, it is condemned. For every recorded pair, any
-  other value is a mismatch (condemned) (UI brainstorm ruling 2026-10-05 03:07Z)
-  [R18-M8].
+  unprovisioned with its pair; it can be provisioned once its pair is recorded. At the
+  precheck, a board of a recorded pair whose fixed bits are clean but whose revision
+  bits differ from the record is refused, not condemned: "This board's revision rows
+  differ from the record; cannot check it yet". The registry notes the variant, which
+  becomes a recorded entry only under the two-read rule, keyed by its full revision-bit
+  set under the same pair. At the image check the revision bits were recorded at
+  provisioning, so any change is sub-id (iii), condemned. So an honest new unit is never
+  condemned, and no seed reaches an unchecked board (UI brainstorm ruling 2026-10-05
+  04:30Z); this replaces the precheck half of the 03:07Z rule, under which any other
+  value for a recorded pair was a mismatch (condemned) (UI brainstorm ruling 2026-10-05
+  03:07Z) [R18-M8].
 
   The image check makes no registry lookup on the offline computer. It first shows the
   CHIPID and the pair it read, and the user compares both with the check sheet before
@@ -453,45 +463,67 @@ dice, as in mr1 [A3-I6].
   BOOTSEL by its button (below), in this order:
   1. **Precheck, before any write.** It shows the CHIPID and the pair (above), then
      reads every row, then evaluates them in this order (UI brainstorm rulings
-     2026-10-05 03:40Z and 03:55Z) [R23-N1]. First the fixed rows at their retail
-     values: slot 0 holds SeedHammer's hash, slot 1 is empty (slot 1 holding the pinned
-     fork release key hash, Brian, decision card 2026-10-05 03:51Z, is a prefix, below)
-     [R24-N3], slots 2 and 3 are empty and not valid, `KEY_INVALID` is clear for slots 0
-     and 1, `ENABLE_OTP_BOOT` is clear, no page lock bars the bootloader or secure
-     access (`LOCK_S`, `LOCK_BL` zero; `KEY_R` and `KEY_W` clear in `LOCK0`, as the
-     runbook disqualifies), and secure boot is on [A12-N3]. The precheck accepts exactly
-     this retail state, or any prefix of provisioning's own writes in their fixed order
-     (an interrupted run); anything else condemns the engraver (UI brainstorm ruling
-     2026-10-05 04:00Z). The fixed order is: slot 1's 16 key rows; slot 1's `KEY_VALID`
-     bit; the image install (no OTP write); `DISABLE_OTP_BOOT` in its three copies; the
-     Advanced `KEY_INVALID` (only if chosen); the page locks (step 5). A prefix is
-     counted per OTP row write, partly written redundant copies included. A step is
-     resumable when every bit already set in the rows it writes is also set in its
-     target value: writing the remaining bits completes it, since OTP bits only go from
-     0 to 1; a set bit outside the target condemns. Key rows other than the pinned hash
-     with slot 1's valid bit set are a rogue key (sub-id (i), image check below). The
-     complete sequence counts as already provisioned and goes to the image check (step
-     6) (UI brainstorm ruling 2026-10-05 04:15Z) [R24-M3]. Only then the pair: an
-     unrecorded pair is refused and the board is not provisioned (above). Then the
-     revision rows, which must equal the record for the pair; any other value condemns
-     the engraver [R17-M5, R19-M6, R18-M8]. So a rogue key on an unrecorded revision is
-     condemned. Nothing is burned on a condemned engraver, and the precheck shows
-     "Someone has changed this SeedHammer" with the condemned text (below): "Never use
-     this SeedHammer again for any plate; destroy its flash chip when you dispose of it"
-     [R22-M7]. Its exposure handling is the online app's, when the user records the
-     outcome (Retired, below) [R21-I1, R22-M1, plan R8-M3, R8-M4, R8-N5].
+     2026-10-05 03:40Z and 03:55Z) [R23-N1]. First the fixed bits at their retail values
+     [R25-M1]: slot 0 holds SeedHammer's hash, slot 1 is empty (slot 1 holding the
+     pinned fork release key hash, Brian, decision card 2026-10-05 03:51Z, is a prefix,
+     below) [R24-N3], slots 2 and 3 are empty and not valid, `KEY_INVALID` is clear for
+     slots 0 and 1, `ENABLE_OTP_BOOT` is clear, no page lock bars the bootloader or
+     secure access (`LOCK_S`, `LOCK_BL` zero; `KEY_R` and `KEY_W` clear in `LOCK0`, as
+     the runbook disqualifies), and secure boot is on [A12-N3]. The precheck accepts
+     exactly this retail state, or any prefix of provisioning's own writes in their
+     fixed order (an interrupted run); anything else condemns the engraver (UI
+     brainstorm ruling 2026-10-05 04:00Z). A precheck fault is shown with the image
+     check's sub-ids, by name in the offline row: a key fault is (i), a refused flash
+     range is (ii), any other fixed-bit fault is (iii); online handling as at the image
+     check (UI brainstorm ruling 2026-10-05 04:30Z) [R25-N5]. The fixed order is: slot
+     1's 16 key rows; slot 1's `KEY_VALID` bit; the image install (no OTP write);
+     `DISABLE_OTP_BOOT` in its three copies; the Advanced `KEY_INVALID` (only if
+     chosen); the page locks (step 5). A prefix is counted per OTP row write, partly
+     written redundant copies included. A step is resumable when every fixed bit already
+     set in the rows it writes is also set in its target value: writing the remaining
+     bits completes it, since OTP bits only go from 0 to 1; a fixed bit set outside the
+     target condemns. Revision bits in those rows are not part of the step's target:
+     they are compared as revision bits, against the pair's record, after the pair check
+     [R25-M1]. The boot-key rows are ECC rows (pico-sdk `otp_data.h`: "Bits 15:0 of
+     SHA-256 hash of boot key 0 (ECC)"), so a partly written key row is compared and
+     completed as the raw row, ECC bits included (*inferred* until plan S4 confirms the
+     tool's raw read and write) [R25-N1]. Key rows that exactly match a hash on the
+     running release's retired list (§4.6.2), with slot 1's valid bit set or clear, are
+     refused: "Provisioned for an earlier fork key"; the precheck writes nothing and the
+     engraver is recorded "Retired (earlier key)", not condemned, with its own pick
+     (image check below) (UI brainstorm ruling 2026-10-05 04:15Z, addendum) [R25-N2].
+     This holds only when every other row is at its expected value (slots 2 and 3 empty,
+     every other fixed bit as expected); anything else takes precedence: a rogue key is
+     (i), any other mismatch is (iii) (UI brainstorm ruling 2026-10-05 04:30Z) [R25-I1].
+     The retired-key test is a fixed-bit (key slot) test, so it comes before the pair
+     (UI brainstorm ruling 2026-10-05 04:30Z). Any other non-empty slot 1 that is not a
+     prefix of the pinned hash, and key rows other than the pinned hash with slot 1's
+     valid bit set, are a rogue key (sub-id (i), image check below). The complete
+     sequence counts as already provisioned and goes to the image check (step 6) (UI
+     brainstorm ruling 2026-10-05 04:15Z) [R24-M3]. Only then the pair: an unrecorded
+     pair is refused and the board is not provisioned (above). Then the revision rows,
+     which must equal the record for the pair [R17-M5, R19-M6, R18-M8]; with the fixed
+     bits clean, a revision-bit variant is refused, not condemned: "This board's
+     revision rows differ from the record; cannot check it yet" (above) (UI brainstorm
+     ruling 2026-10-05 04:30Z). A rogue key on an unrecorded revision is still
+     condemned, since the fixed bits come first. Nothing is burned on a condemned
+     engraver, and the precheck shows "Someone has changed this SeedHammer" with the
+     condemned text (below): "Never use this SeedHammer again for any plate; destroy its
+     flash chip when you dispose of it" [R22-M7]. Its exposure handling is the online
+     app's, when the user records the outcome (Retired, below) [R21-I1, R22-M1, plan
+     R8-M3, R8-M4, R8-N5].
   2. Erase all of flash (the plan confirms the tool support, and whether the top sector
      stays: plan §3a) [A10-M7, B10-M2, plan R1-B M-11].
   3. Re-read the CHIPID and the OTP state, refusing any change since the precheck. If
-     slot 1's key rows are empty or partly written (every set bit also set in the pinned
-     hash): write the remaining bits, read back all 16 rows, and only then set slot 1's
-     `KEY_VALID` bit and read back the three `BOOT_FLAGS1` copies. If slot 1 holds the
-     pinned hash with its valid bit clear (an interrupted earlier run): read back the
-     rows, then set the bit [A12-M2]. If slot 1 holds the pinned hash with its valid bit
-     already set: this step is done; resume at the next. This widens the 03:51Z "valid
-     bit clear" on purpose (UI brainstorm ruling 2026-10-05 04:15Z) [R24-M3].
-     (SeedHammer #1 to #3, keyed earlier, stay development boards; v1 uses new
-     SeedHammers (Brian, decision card 2026-10-05 03:51Z).)
+     slot 1's key rows are empty or partly written (every set bit of each raw row also
+     set in the pinned hash's raw row [R25-N1]): write the remaining bits, read back all
+     16 rows, and only then set slot 1's `KEY_VALID` bit and read back the three
+     `BOOT_FLAGS1` copies. If slot 1 holds the pinned hash with its valid bit clear (an
+     interrupted earlier run): read back the rows, then set the bit [A12-M2]. If slot 1
+     holds the pinned hash with its valid bit already set: this step is done; resume at
+     the next. This widens the 03:51Z "valid bit clear" on purpose (UI brainstorm ruling
+     2026-10-05 04:15Z) [R24-M3]. (SeedHammer #1 to #3, keyed earlier, stay development
+     boards; v1 uses new SeedHammers (Brian, decision card 2026-10-05 03:51Z).)
   4. Install the fork's signed image, carried by the Sitting image, and confirm it
      boots on the PD supply.
   5. Re-read the CHIPID and the OTP state again, refusing any change. Only then set
@@ -531,14 +563,21 @@ dice, as in mr1 [A3-I6].
   - an unintended bit is set in a flag row: retire the engraver;
   - an intended flag bit missing in one copy: write it again and re-read, since OTP
     bits only go from 0 to 1 [A10-M3];
-  - an erase, read or verify the boot ROM refuses (not permitted, or out of bounds):
-    the engraver is condemned (above), before any seed [R19-M5];
+  - an erase, read or verify the boot ROM refuses (not permitted, or out of bounds): the
+    engraver is condemned (above), before any seed, sub-id (ii) [R19-M5] (UI brainstorm
+    ruling 2026-10-05 04:30Z);
   - the image install fails by a mismatch at its verify, or the PD boot fails: install
     again; if it keeps failing, retire the engraver;
   - the closing image check fails: its own rows below.
 
-  **Retired** means: "This SeedHammer may still engrave public plates. ms1 plates need
-  another provisioned SeedHammer", with where to buy one, and the custody rule above. An
+  Two retired states, each a registry state with its own pick (UI brainstorm ruling
+  2026-10-05 04:30Z): **Retired (public plates)**, after provisioning failed or the
+  install kept failing, and **Retired (earlier key)**, which engraves nothing. **Retired
+  (public plates)** means: "This SeedHammer may still engrave public plates. ms1 plates
+  need another provisioned SeedHammer", with where to buy one, and the custody rule
+  above. **Retired (earlier key)** (an earlier fork key in slot 1, at the precheck or
+  the image check) shows its own text instead, "Provisioned for an earlier fork key; it
+  can no longer take seeds", and engraves nothing, public plates included [R25-N6]. An
   engraver with a precheck fault, a state change between reads, a rogue key, an OTP
   mismatch, a pair that differs from the check sheet for the same CHIPID, a flash range
   the boot ROM refuses or a substituted plate (step 7) is **condemned** instead [R23-N2]
@@ -548,17 +587,18 @@ dice, as in mr1 [A3-I6].
   check's row shows the verdict and the custody instruction; the online app records the
   outcome. Whenever the user records a condemned outcome for a CHIPID in the online app,
   and its registry shows the CHIPID has taken seeds in a Refugium session, the app
-  handles exposure by the OTP-mismatch row's sub-id (below): (i) and (ii) by their own
-  rule, (iii) by the exposure question; otherwise it records the engraver condemned
-  without asking (UI brainstorm rulings 2026-10-05 03:55Z and 04:15Z) [R22-M1, R24-I1].
-  For a rogue key the image-suspect follow-up appears in both places, whatever the
-  registry says (below) (UI brainstorm ruling 2026-10-05 04:00Z) [R23-M4]. A key row or
-  flag bit that fails during provisioning, before any seed, or an install that keeps
-  failing, only retires the unit; a retired unit may still engrave public plates. An
-  engraver whose slot 1 holds a fork key the running release retires is retired at its
-  image check, not condemned, and engraves no public plates either (image check below)
-  (UI brainstorm ruling 2026-10-05 04:15Z). An unrecorded pair is neither: the board is
-  not provisioned and engraves nothing (UI brainstorm ruling 2026-10-05 03:40Z).
+  handles exposure by the OTP-mismatch row's sub-id (below): (i) and (ii) decide it by
+  themselves, (iii) by the exposure question; otherwise it records the engraver
+  condemned without asking (UI brainstorm rulings 2026-10-05 03:55Z and 04:15Z) [R22-M1,
+  R24-I1]. For (i) and (ii) the image-suspect follow-up appears in both places, whatever
+  the registry says (below) (UI brainstorm rulings 2026-10-05 04:00Z and 04:30Z)
+  [R23-M4, R25-M2]. A key row or flag bit that fails during provisioning, before any
+  seed, or an install that keeps failing, only retires the unit; a retired unit may
+  still engrave public plates. An engraver whose slot 1 holds a fork key the running
+  release retires, with nothing else wrong, is Retired (earlier key), not condemned, at
+  the precheck or its image check, and engraves no public plates either (UI brainstorm
+  rulings 2026-10-05 04:15Z and 04:30Z). An unrecorded pair is neither: the board is not
+  provisioned and engraves nothing (UI brainstorm ruling 2026-10-05 03:40Z).
 - **Image check before any session in which the SeedHammer takes a secret** [B8-M7,
   A8-I2, A8-M2, A9-M8, B9-M4, B9-M5, B9-M10, A9-N3]. It is valid for one session in the
   user's custody; a resume, or any time the unit was out of sight or connected to
@@ -634,17 +674,23 @@ dice, as in mr1 [A3-I6].
       SeedHammer leave your sight, or was it connected to anything but its own supply
       and this computer?" "Yes" or "I don't know" treats those sessions' seeds as
       exposed, as below; "No" treats them as safe, unless the image found is unknown
-      (none of the benign cases above), which is treated as a rogue key: sub-id (ii) of
-      the OTP-mismatch row below [R24-I1]. Then the user installs the pinned image from
-      the offline computer and checks again [B10-M11, B10-N3, B11-M4, B12-N7].
-    - A flash range the boot ROM refuses (not permitted, or out of bounds): an unknown
-      image, as in the row above, and the engraver is condemned (expected state, above)
-      [R19-M5]: sub-id (ii) of the OTP-mismatch row below [R24-I1].
+      (none of the benign cases above), which is sub-id (ii) of the OTP-mismatch row
+      below [R24-I1, R25-M2]. Then the user installs the pinned image from the offline
+      computer and checks again [B10-M11, B10-N3, B11-M4, B12-N7].
+    - A flash range the boot ROM refuses (not permitted, or out of bounds): the engraver
+      is condemned (expected state, above) [R19-M5]: sub-id (ii) of the OTP-mismatch row
+      below [R24-I1, R25-M2].
     - Slot 1 holds a fork key the running release retires (§4.6.2): retired, not
       condemned: "Provisioned for an earlier fork key; it can no longer take seeds".
       Public plates are not offered either, since engraving runs only the pinned key's
       image. Any other key there is sub-id (i) below (UI brainstorm ruling 2026-10-05
-      04:15Z).
+      04:15Z). This row applies only when every other row is at that earlier release's
+      provisioned value: slots 2 and 3 empty, every fixed and revision bit as expected,
+      and no flash mismatch; anything else takes precedence, a rogue key as (i), any
+      other mismatch as (iii) (UI brainstorm ruling 2026-10-05 04:30Z) [R25-I1]. The
+      outcome has its own pick in the fixed menu, "Retired (earlier key)"; the online
+      app records the engraver Retired (earlier key) and asks no exposure question (UI
+      brainstorm ruling 2026-10-05 04:15Z, addendum).
     - An OTP mismatch, one row with three sub-ids, each its own pick in the fixed menu
       (UI brainstorm ruling 2026-10-05 04:15Z) [R24-I1]. The engraver is condemned
       (above) [R15-M1, R22-M4], and the row shows the custody instruction: never use it
@@ -662,8 +708,15 @@ dice, as in mr1 [A3-I6].
         report the release to the security contact its release notes name" [B13-N3],
         and the online app shows the same follow-up when it records the outcome (UI
         brainstorm ruling 2026-10-05 04:00Z).
-      - (ii) **Unknown image or refused flash range** (the flash rows above): their
-        exposure rule, unchanged.
+      - (ii) **Unknown image or refused flash range**: an unknown image in flash, or a
+        flash range the boot ROM refuses (the flash rows above). **It decides exposure
+        by itself**, with no question: every seed typed into this SeedHammer since the
+        last passing image check of its CHIPID is exposed (if the registry shows none,
+        nothing is exposed). The image-suspect follow-up always appears, offline and
+        online, since a wrong flash state can come from a bad Sitting image as well as
+        the board: "Get the Sitting image again by another route (§4.6.2) and report the
+        release to the security contact its release notes name" (UI brainstorm ruling
+        2026-10-05 04:30Z) [R25-M2].
       - (iii) **Any other OTP difference**: (a) a fixed or revision bit that differs
         from its expected value, (b) a pair that differs from the check sheet for the
         same CHIPID, or an unreadable OTP row. The online app's exposure question
@@ -866,32 +919,33 @@ display and an NFC reader [A5-I1].
     states (a live image is written to the whole device, partition table included). A
     release is one file: the image, then a trailer at byte offset N holding the signed
     manifest (a release version, N, the image hash, the pinned fork image hash, the
-    accepted earlier fork releases) and its minisign signature; the trailer is written
-    to the stick with the image, outside the hashed bytes [P-E12]. A verifier finds the
-    trailer by its fixed magic and refuses it unless it starts at exactly the N its
-    signed manifest names; N, the hashes and the accepted list are read only from the
-    signed manifest. The manifest and its signature are also published as separate files
-    beside the release (*default*), so the guide can give the command per operating
-    system (`minisign -V` on them, then a hash of the first N bytes); the release also
-    ships a small verifier. The booted image reads nothing on its own stick past N: no
-    persistence and no scan of other partitions on it (*default*) [R17-M4]. On a
-    mismatch: do not boot the stick; write it again on another computer, or get one from
-    a trusted person [B10-M9, A10-N5]. Once written, the stick never goes back into the
-    online computer. **Later releases** (fork updates, fixes, recorded retail row sets
-    for new board revisions (§4.4) [R22-N4], an heir's recovery decades on) are checked
-    on the offline computer itself: the installed Sitting image verifies the new
-    release's signature against the release key it pins, and the hash of the new stick's
-    first N bytes, mounting the new stick read-only, before it boots; it refuses a
-    release whose version is older than its own [R17-M4]. Each release carries in its
-    signed data a list of earlier fork key hashes it retires (§4.4) (UI brainstorm
-    ruling 2026-10-05 04:15Z). Pair records are append-only, so each release carries
-    every earlier release's records (UI brainstorm ruling 2026-10-05 04:00Z) [R23-N3,
-    R24-N2]. So a later stick may be written on any computer. This guards against a
-    corrupted download only, since a bad installed image would pass anything; a release
-    used for the custody rule (§4.4), or after any mismatch, is obtained and checked as
-    the first stick was [B11-M8, B12-M3]. The signing key's fingerprint, the image hash
-    and N are shown on step 1's card and confirmed on a second device (a phone, or a
-    previous verified release's printed Recovery manual) [B9-N2, R17-N3].
+    accepted earlier fork releases, the retired fork key hashes) and its minisign
+    signature; the trailer is written to the stick with the image, outside the hashed
+    bytes [P-E12]. A verifier finds the trailer by its fixed magic and refuses it unless
+    it starts at exactly the N its signed manifest names; N, the hashes, the accepted
+    list and the retired-key list are read only from the signed manifest [R25-N3]. The
+    manifest and its signature are also published as separate files beside the release
+    (*default*), so the guide can give the command per operating system (`minisign -V`
+    on them, then a hash of the first N bytes); the release also ships a small verifier.
+    The booted image reads nothing on its own stick past N: no persistence and no scan
+    of other partitions on it (*default*) [R17-M4]. On a mismatch: do not boot the
+    stick; write it again on another computer, or get one from a trusted person [B10-M9,
+    A10-N5]. Once written, the stick never goes back into the online computer. **Later
+    releases** (fork updates, fixes, recorded retail row sets for new board revisions
+    (§4.4) [R22-N4], an heir's recovery decades on) are checked on the offline computer
+    itself: the installed Sitting image verifies the new release's signature against the
+    release key it pins, and the hash of the new stick's first N bytes, mounting the new
+    stick read-only, before it boots; it refuses a release whose version is older than
+    its own [R17-M4]. Each release carries in its signed data a list of earlier fork key
+    hashes it retires (§4.4) (UI brainstorm ruling 2026-10-05 04:15Z). Pair records are
+    append-only, so each release carries every earlier release's records (UI brainstorm
+    ruling 2026-10-05 04:00Z) [R23-N3, R24-N2]. So a later stick may be written on any
+    computer. This guards against a corrupted download only, since a bad installed image
+    would pass anything; a release used for the custody rule (§4.4), or after any
+    mismatch, is obtained and checked as the first stick was [B11-M8, B12-M3]. The
+    signing key's fingerprint, the image hash and N are shown on step 1's card and
+    confirmed on a second device (a phone, or a previous verified release's printed
+    Recovery manual) [B9-N2, R17-N3].
   - **The kit notes name the image's hash and where a copy of the image is kept**, so
     an heir boots the same image or one checked the same way, and say the plates do not
     depend on it: any codex32 decoder and the md and mk tools suffice [B9-N4]. §10.1
@@ -1605,7 +1659,7 @@ library (§4.1); the UI never composes them.
 | 5 | Plate plan | The kits from `build_kits` (one kit rule, mr1 §1a; heir card modes, mr1 §5c). The extra mk1 plates (mandatory when the creator lists every seed; none for seats the card keys) appear attached to the ms1 plate the library names, or, on a one-seed card, as a place of their own with mr's label; never as a separate kit [A2-M3]. Each ms1 plate carries its letter label (Q33) and shows "engraved in the seed sitting" or "engraved by <holder>". "Kept at" is optional free text with the hint "use a code only you understand, not a list of ordinary words". A running total. |
 | 6 | Engrave | A queue of the public plates: each kit's copy of the card and the mk1 plates, carried with the payload manifest on a plan stick to the offline Sitting computer, which packs exactly the manifest into systemwide-container payloads (cleartext, checked by digest), writes each to the SeedHammer over USB and, after the last plate, writes a wipe payload over its region (§4.4); the online computer never connects to the SeedHammer. The guide gives each cycle's cable and power moves, and the user compares the SeedHammer's digest with all 8 groups on the check sheet. Each plate is marked "engraving completed"; the typed check happens once, in the closing sitting [B4-I4, A6-M6]. Failure table, each row with a next action: engraver disconnect, jam or power loss; SeedHammer not seen in BOOTSEL (no payload is written: "Check the button route and cable; if it keeps failing, use another provisioned SeedHammer", as at the image check, §4.4) [R24-N6]; `picotool load --verify` mismatch; digest mismatch at load (do not engrave; first compare the check sheet with the online app's screen for that payload; then run an image check and write the payload again; if it mismatches again, the Sitting image or its release is suspect: get the Sitting stick again by another route, §4.6.2, and repeat) [B11-M9]; payload refused (mr1 records before the fork admits them); region overwrite failed (keep the SeedHammer in your custody and try again; if it keeps failing, keep it with the set's public plates, never where an ms1 plate is kept, since its flash reveals the set) [B14-M4] [B8-M4, B11-M3]. Step 6 ends with one of two ticks: "wipe payload written; SeedHammer unplugged and in your custody", or "overwrite failed; the SeedHammer is kept in custody, away from the ms1 plates" (the kit notes then name it, under §4.4's custody rule) [B11-M3, B12-M2, B12-N3]. Kit sheets: the library's closing checklist and kit notes, with the card digest, printable per kit (§10.4). |
 | 7 | Closing sitting | The closing sitting runs on the offline computer as §4.6.5 says, and the user completes the check sheet. It can run in several sessions (one per kit if wanted). Back online, the user types each run's result code; a failure maps to "re-engrave plate X (destroy the old one)", "type the hot child again" or "back to step 4: the card is wrong" [B2-I6]. A sealed kit is sealed only after its runs and the plate spot-check below pass, the holder-made seat-key lines included [A2-M12, B6-I8, B13-M1]. With Seed Vault allowed (Advanced), a "deleted from Seed Vault" tick per seed [B6-I2]. **Checks outside the Sitting image** [B12-I1]: after the closing sitting, the online app asks for a few characters from each public plate, at positions it picks at random and names as they appear on the steel (for example "group 7, characters 1 to 4", in the plate's printed grouping; two groups of 4 from the data part; *default* in Guided) [B13-N2]. It minted those strings, so this reveals nothing new, and it is the one check of a public plate that a bad Sitting image cannot answer. **On a mismatch** [B13-I2]: re-read that group from the steel; if it still differs, the app asks for further groups of that plate. If a mismatch survives the re-read, the user types the whole plate (it is public, and the app minted it), and the app counts the differing characters [B14-M2]. Exactly one differing character, confirmed by re-reading that character on the steel, is treated once as a misengraving: re-engrave plate X (destroy the old one) and run that plate's closing run and its spot-check again, since the closing sitting passed it [R15-M2, R16-M2]. More than one, or a second misengraving on the same engraver, means [R15-N1] the engraver or the Sitting image is bad, and that firmware saw every seed: the engraver is condemned (§4.4), the Sitting image is obtained again by another route (§4.6.2), and every seed of the set is remade, which is not yet funded, including holders' seeds engraved or checked under the same Sitting release [B14-N4]. In Advanced, an ms1 plate's SeedQR may be scanned on a Coldcard Q as a temporary seed and its fingerprint compared with the step-3 export (*inferred*, the plan confirms), under §4.6.2's secret rules. |
-| 8 | Register signers | A grid of signer × member. Guided registers the member step 9 will hand out (the step 4 draft registration, adopted here); Advanced may add members and slots [A-M5, B2-I3]. Names from `registration_name`. For each registration, adopted ones included, the user has the device show that registered wallet's address at the planned index (§4.3 "Address view") and ticks it against the check sheet's line, never against the online app's screen [B4-C1, B5-C1]; then file deletion (§4.3). A refusal shows the device's text, offers another of the v1 Coldcard models (Mk4, Mk5, Q), never the model that refused [R23-N5, R24-N5], and states that no address is offered until a quorum is registered. Step 8 makes the setup **live** (§8.2). |
+| 8 | Register signers | A grid of signer × member. Guided registers the member step 9 will hand out (the step 4 draft registration, adopted here); Advanced may add members and slots [A-M5, B2-I3]. Names from `registration_name`. For each registration, adopted ones included, the user has the device show that registered wallet's address at the planned index (§4.3 "Address view") and ticks it against the check sheet's line, never against the online app's screen [B4-C1, B5-C1]; then file deletion (§4.3). A refusal shows the device's text, offers another of the v1 Coldcard models H0 confirmed (§4.3), never the model that refused [R23-N5, R24-N5, R25-N4], and states that no address is offered until a quorum is registered. Step 8 makes the setup **live** (§8.2). |
 | 9 | First address | The member and index fixed at step 4. Step 9 runs `current` at the setup's lead again; if the tip has since moved it to another member, step 9 refuses the fixed one, says why, and routes to registering the new member and an address-check sitting [A6-M13, B6-M7]. Step 9 passes the setup's recorded hand-out consents and handles a refusal as Receive does (§7) [P-E4, R18-M1]. The address is shown on a signer and ticked against the check sheet; the on-screen text and Copy unlock only then [B5-C1, B2-M6]. Both limits in words, every duration from the library: "No non-quorum path can spend before block H (about Mon YYYY); heir 1 can spend this deposit <library duration> after it confirms: write that date on your deadline sheet" [B2-C1]. A copied address is excluded from clipboard history and cleared after 60 seconds. The calendar export (§11). On the setup that carries the hot child [A6-N6]: the kit notes' device line names this computer as the hot child's device (mr1 §7a) [A4-M10], and a spending-wallet tab shows its first BIP 86 address, ticked against the check sheet's spending line (mr's hot device check), which opens the spending wallet's Receive, and the hot-balance ceiling (§7). |
 
 ### 8.1 Gating [B-C4, B3-C2]
@@ -1959,10 +2013,10 @@ Draft 22 folds the Minor and Nit findings of fold checks R17 (on draft 18), R18 
 draft 19) and R19 (on draft 20). A finding that a later draft had already settled is
 marked so. R19's ids are cited with an `R19-` prefix. It also carries the UI brainstorm
 ruling of 2026-10-05 03:07Z on R18-M8(b), the plan cross-file edits and the re-checks
-R20 to R24 with the UI brainstorm rulings of 03:25Z, 03:40Z, 03:55Z, 04:00Z and 04:15Z and
-Brian's decisions (sub-tables below). Some folds add rules the plan already holds: the
-later-release check refuses an older release, and the image reads nothing on its own
-stick past N (R17-M4) [R20-M6].
+R20 to R25 with the UI brainstorm rulings of 03:25Z, 03:40Z, 03:55Z, 04:00Z, 04:15Z (and
+its addendum) and 04:30Z and Brian's decisions (sub-tables below). Some folds add rules
+the plan already holds: the later-release check refuses an older release, and the image
+reads nothing on its own stick past N (R17-M4) [R20-M6].
 
 | Finding | Fold |
 |---|---|
@@ -2092,3 +2146,25 @@ review R11 (`PLAN-R11.md`) and the UI brainstorm ruling of 2026-10-05 04:15Z:
 | R24-N6 §8 step 6 "SeedHammer not seen in BOOTSEL" has no next action | §8 step 6: no payload is written; "Check the button route and cable; if it keeps failing, use another provisioned SeedHammer", as at the image check (step 6 runs on a provisioned SeedHammer) |
 | 04:15Z item 4 unclassified bits (plan R11-M6) | §4.4 expected OTP state: an unclassified bit is a revision bit (recorded per pair, never written, not fixed at retail; a new retail revision differing in one is an unrecorded pair, refused); replaces 04:00Z's fail-closed sentence. Reference reads: the two reads define every revision bit; #1 to #3 qualify; on disagreement a third sealed unit, then Brian |
 | 04:15Z item 5 retired fork keys (plan R11-M7) | §4.4 fixed rows: a later release may retire earlier fork keys by listing their hashes in its signed data; image check: a new row, slot 1 holding a retired key is retired, "Provisioned for an earlier fork key; it can no longer take seeds", no public plates; any other slot-1 key is (i); "Retired" carries the exception; §4.6.2 "Later releases" carries the retired-keys list; §13: moving engravers to a new key in slot 2 is a later design item for Brian |
+
+Re-check R25 (`UI-R25-fold-check.md`: 0 C / 1 I / 5 M / 7 N) on draft 22, with plan
+review R12 (`PLAN-R12.md`), the UI brainstorm ruling of 2026-10-05 04:15Z (addendum) and
+the UI brainstorm ruling of 2026-10-05 04:30Z:
+
+| Finding | Fold |
+|---|---|
+| R25-I1 retired-key row has no precedence | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 04:30Z: §4.4 precheck and the image check's retired-key row: Retired (earlier key) applies only when every other row is at its expected (earlier release's provisioned) value, slots 2 and 3 empty and every fixed and revision bit as expected; otherwise a rogue key is (i), any other mismatch (iii); "Retired" paragraph says "with nothing else wrong" |
+| R25-M1 resume rule per row vs revision bits | §4.4 step 1: "every fixed bit already set in the rows it writes"; a fixed bit outside the target condemns; revision bits in those rows compared as revision bits against the pair's record, after the pair check; "fixed bits" for "fixed rows" |
+| R25-M2 sub-id (ii) circular | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 04:30Z: §4.4 (ii) defined in full: an unknown image in flash or a refused flash range; exposure by itself, every seed since the last passing image check of the CHIPID (none if the registry shows none); the image-suspect follow-up always, offline and online; both flash rows say "sub-id (ii)"; "Retired" paragraph: (i) and (ii) decide exposure by themselves, follow-up for both |
+| R25-M3 plan S4 fail-closed sentence | Plan-side: plan R12 table |
+| R25-M4 plan S4/A9 exposure question for every condemned CHIPID | Plan-side: plan R12 table |
+| R25-M5 plan S4 Done-when contradiction on a retired key | Plan-side: plan R12 table |
+| R25-N1 boot-key rows are ECC rows | §4.4 step 1 and step 3: partly written key rows compared and completed as the raw row, ECC bits included (*inferred* until plan S4 confirms the tool); ECC verified, pico-sdk `otp_data.h` (`OTP_DATA_BOOTKEY0_0`: "Bits 15:0 of SHA-256 hash of boot key 0 (ECC)") |
+| R25-N2 retired key with its valid bit clear | Folded per UI brainstorm ruling 2026-10-05 04:15Z, addendum: §4.4 step 1: key rows exactly matching a hash on the release's retired list, valid bit set or clear, are refused, "Provisioned for an earlier fork key", nothing written, recorded retired with its own pick, and the online app asks no exposure question; any other non-empty slot 1 stays (i) |
+| R25-N3 manifest omits the retired-key list | §4.6.2: the manifest list names the retired fork key hashes; "read only from the signed manifest" names the retired-key list |
+| R25-N4 step 8 hard-codes the models | §8 step 8: "another of the v1 Coldcard models H0 confirmed (§4.3), never the model that refused" |
+| R25-N5 precheck faults have no sub-id | Sent to the UI brainstorm thread; folded per UI brainstorm ruling 2026-10-05 04:30Z: §4.4 step 1: precheck faults shown by sub-id in the offline row: key fault (i), refused flash range (ii), any other fixed-bit fault (iii); online handling as at the image check; the provisioning failure row for a refused range names (ii) |
+| R25-N6 generic "Retired" text vs retired-key outcome | §4.4 "Retired": the retired-key outcome shows its own text and engraves nothing, public plates included |
+| R25-N7 plan §9 item 13 lacks S7b | Plan-side: plan R12 table |
+| 04:30Z item 4 two retired states | §4.4 "Retired": "Retired (public plates)" (provisioning failed or install kept failing) and "Retired (earlier key)" (engraves nothing), each a registry state with its own pick; the image check's pick renamed "Retired (earlier key)"; the retired-key test is a fixed-bit test before the pair |
+| 04:30Z item 7 revision-bit variants | §4.4 reference data and step 1: at the precheck, clean fixed bits with revision bits differing from the record are refused, "This board's revision rows differ from the record; cannot check it yet"; the registry notes the variant, recorded only under the two-read rule keyed by its full revision-bit set; at the image check any change is (iii); replaces the precheck half of the 03:07Z rule |
