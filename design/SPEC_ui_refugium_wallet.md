@@ -251,7 +251,7 @@ plates (§12) [B2-I9].
 |---|---|
 | D1 | Desktop first. One codebase for Linux, macOS and Windows. Linux and Windows on x86_64; macOS universal (x86_64 and arm64) (*pending* Brian, framework addendum O-8; the addendum's proposed default, P-18) [C2-M15]. |
 | D2 | Deterministic (reproducible) builds on all three platforms. |
-| D3 | Linux ships distro-independent binaries. Packaging is Brian's (*pending*, framework addendum O-6); the framework thread recommends tarball + AppImage, a .deb for udev rules, Flathub later, no Snap [R41-N7]. |
+| D3 | Linux ships distro-independent binaries. Packaging (framework addendum O-6): tarball and AppImage approved (Brian, 2026-10-05 11:00Z); a .deb for udev rules is not yet confirmed (plan §9 item 11); Flathub later, no Snap, as the framework thread recommends [R41-N7]. |
 | D4 | Mobile later, as a separate app. |
 | D5 | The creator is the first user, and Create is the first journey. No users exist until v1.0.1 is published. |
 | D6 | Every flow has a guided wizard, with Advanced and Manual options. |
@@ -1362,8 +1362,9 @@ dice, as in mr1 [A3-I6].
 The thread "App framework and reproducible builds" owns the framework and the build
 pipeline (`desktop-app/RECOMMENDATION.md`). Brian adopted Slint (pure Rust) on
 2026-10-05 at 03:41 UTC, after the spike. One Nix flake builds it: Linux and Windows
-builds are proven, and macOS has not been attempted yet (addendum G-14, O-1; UI
-brainstorm ruling 2026-10-05 09:50Z, item 1). How this spec's rules are met in Slint,
+builds are proven, and macOS, cross-built on Linux (addendum O-1, decided by Brian
+2026-10-05 11:00Z), has not been attempted yet (addendum G-14; UI brainstorm ruling
+2026-10-05 09:50Z, item 1). How this spec's rules are met in Slint,
 and how builds are made reproducible, is in `design/SPEC_framework_slint.md`, which
 this spec governs. The rest of this spec stays framework-neutral (framework addendum
 P-1, from refugium-wallet PR 3, head commit 12d81b1c183006a83c19c19f074600f7adfe088f) [C2-I1].
@@ -2580,9 +2581,10 @@ writes a legitimate change between reads), beside key rotation (UI brainstorm ru
 ## 14. Open questions and prerequisites
 
 1. (closed by Brian, 2026-10-05 03:41) GUI framework: Slint
-   (`SPEC_framework_slint.md`). Still open under the plan's gate G: macOS builds
-   (addendum G-14, O-1) and the Slint licence (addendum O-5) (framework addendum P-2)
-   [C2-I1].
+   (`SPEC_framework_slint.md`). Gate G's questions decided by Brian, 2026-10-05
+   11:00Z: macOS cross-built on Linux (addendum O-1) and the Slint royalty-free licence
+   2.0 with the badge (addendum O-5); gate G waits only on macOS builds passing
+   (addendum G-14) (framework addendum P-2) [C2-I1].
 2. (closed) Hot seed: one BIP-85 child, shared by every setup (Brian, 22:34 and 22:57).
 3. (settled: Jade deferred past v1) (Brian, decision card 2026-10-05 03:41Z).
 4. (closed by Brian, 23:21 and 23:47) SeedHammer channel: USB, mnemonic-engrave's
@@ -3432,3 +3434,11 @@ item 3: F9a's builders, plan-side). Row ids P1 to P9 and C1 to C12 are unchanged
 | Item | Fold |
 |---|---|
 | P-13 accepted | §10.1: new "Residual" bullet, the addendum's P-13 text verbatim; the P-13 placeholder row above replaced. O-11 closed (P-12, P-13 and P-14 all decided); the Slint addendum table's intro and open-items row now say so; the draft note's "held" and the R41 table's intro ("U1's test pending P-13") stay as history. RECHECK-1035 (Sonnet): 0C/0I/3M/2N, folded; its Nit 2 (the addendum's own O-11, P-13 and §3 rows) is the framework thread's |
+
+### Brian's decisions 2026-10-05 11:00Z (gate G, framework thread)
+
+| Item | Fold |
+|---|---|
+| O-1, O-5 | §14 item 1 and §4.5: macOS cross-built on Linux; Slint royalty-free licence 2.0 with the badge; gate G waits only on G-14. The P-2 row and the 09:50Z §4.5 row above stay as history |
+| O-6 | D3: tarball and AppImage approved; the .deb not yet confirmed (plan §9 item 11) |
+| O-2 | Plan-side (gate G, §9 item 1): the arm64 start stays in R1 (G-17) |
