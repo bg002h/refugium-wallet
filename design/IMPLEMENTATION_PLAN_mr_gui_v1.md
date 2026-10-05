@@ -859,84 +859,88 @@ label claiming an unrecorded board version included) is not provisioned ("cannot
 this board revision yet"): not condemned, no OTP write, no key burn, no fork image, no
 seed, and A9's registry keeps it unprovisioned with its pair until a later signed
 Sitting release carries a record for that pair (S3); then the rows recorded for that
-pair, where any other value is a mismatch (condemned). A state that changes between
-reads condemns. A key row or flag bit that fails during provisioning, or an install that
-keeps failing, retires the board (a retired board may still engrave public plates). In
-the image check of a provisioned board: (a) the check reads the pair and compares the
-whole row set with the recorded retail row set for that pair, the reference data
-shipping inside the signed Sitting release; a pair with no record on a board that
+pair, where any other value is a mismatch (condemned). The outcomes, in the spec's
+terms: condemned is a precheck fault or a state that changes between reads (at a
+provisioning precheck the exposure question is asked only when A9's registry shows the
+CHIPID has already taken seeds in a Refugium session); not provisioned is an unrecorded
+pair (it engraves nothing); retired is a key row or flag bit that fails during
+provisioning, or an install that keeps failing (a retired board may still engrave public
+plates). In the image check of a provisioned board: (a) the check reads the pair and
+compares the whole row set with the recorded retail row set for that pair, the reference
+data shipping inside the signed Sitting release; a pair with no record on a board that
 carries the fork key is condemned, since a provisioned board's pair was recorded when it
 was provisioned; (b) at provisioning the user writes the pair on the check sheet next to
 the CHIPID, the image check shows the pair it read next to the CHIPID, and the user
-compares both as with the CHIPID line: for the same CHIPID, a different pair is a
-mismatch (condemned). A CHIPID that is not the one on the
-check sheet is the image check's existing CHIPID row: no seed, then "connect the
-provisioned one, or provision this one", whose own precheck condemns a non-retail state
-(UI brainstorm rulings 2026-10-05 03:07Z, 03:25Z and 03:40Z); benign images (official by
-signature, listed earlier fork releases, an interrupted install); the outcome of each
-row handed to A9's registry and exposure ledger, as A7's fixed-menu row ids.
-**Retail-mimic preparation** for rehearsal boards: a script, behind the same test-only
-`rehearsal` build and run only on a CHIPID in the recorded rehearsal-board list, that
-first refuses any board whose silicon revision (`picotool info -a`) is not the one H0
-recorded for #1 (A4 expected, *inferred* until H0 reads it), then burns SeedHammer's
-public production key hash into slot 0 with its valid bit, turns secure boot on, and
-writes every other row H0 read from the retail unit, every redundant copy included
-(`BOOT_FLAGS0`, `FLASH_DEVINFO`, `CRIT1`, `USB_BOOT_FLAGS`, the white-label structure,
-#1's recorded board version ("5" expected), so the mimic's pair is #1's recorded pair
-and S4 accepts it, and the page locks of all 64 pages, written last so that no lock
-refuses a later row) with read-back; slot 1 stays empty, as on a retail unit, so S4's
-precheck accepts the board and S4's own key-burn row runs on it. S4 has a **mimic
-profile**: it burns a rehearsal key into slot 1 in place of the fork key and expects
-that key in the post-provisioning OTP check, so a mimic board can never pass for a
-provisioned SeedHammer. Images it installs on a mimic are signed with the rehearsal key;
-S4 states which failure rows need an image that boots under secure boot (the PD boot row
-is SeedHammer #2's only). The mimic profile exists only behind a test-only cargo feature
-`rehearsal` of S4's provisioning crate (`refugium-provision`) that no release build
-enables (A0d's feature-graph check covers it for the online, Sitting and S7 release
-invocations), and even there it runs only on a CHIPID in the recorded rehearsal-board
-list and refuses the fork key. The mimic profile and the preparation script run only on
-16 MB RP2350B boards at #1's recorded silicon revision, A4 expected (the Pimoroni Pico
-Plus 2 W today; plain Pico Plus 2 stock is A2) bought for rehearsal, their CHIPIDs
-recorded. The production profile has two triggers (UI brainstorm rulings 2026-10-05
-03:07Z and 03:25Z). (i) The CHIPID read is S4's first row; a CHIPID on the
-rehearsal-board list refuses the whole run there, before any other row, the read-only
-precheck and image-check rows included: it is a rehearsal board, not an engraver, so it
-gets no registry entry and no exposure question. (ii) The rehearsal key hash in any slot
-of a board whose CHIPID is not listed is found at the precheck's evaluation of the key
-slots: it is an unexpected key, so the engraver is condemned (UI §4.4's unexpected-key
-rule), whatever its pair, and nothing is written; the exposure question is asked only
-when A9's registry shows that CHIPID has already taken seeds in a Refugium session (UI
-brainstorm ruling 2026-10-05 03:40Z). The rehearsal-board list and the rehearsal key
-hash (a public key hash) are one committed, reviewed file built into every Sitting build
-whatever its features, so the production profile's gates never depend on `rehearsal`;
-every rehearsal board is recorded before S7, and a board bought later is not used with a
-release image until a Sitting release lists it. Depends: E3a, E3b, S3, A7, A9, H0 (the
-pair of the real board S4 runs on recorded), A0d, §9 item 5. Done when: rehearsed end to
-end on a retail-mimic board with every failure row provoked, including a payload planted
-at `0x10E00000` that the check finds, an image that copies its boot pages to 8 MiB, and
-an image whose partition table denies BOOTSEL write and read on unpartitioned space and
-on the payload region (each condemned), and, last, a `FLASH_DEVINFO` value other than
-retail (condemned; the burn leaves that board permanently non-retail, so it is done
-after every other row has passed); S4's failure rows and A7's menu ids are the same set;
-the gates provoked: the preparation script refused on a recorded `picotool info -a` of
-another silicon revision than #1's and on an unlisted CHIPID, each before any write, the
-mimic profile refused on a CHIPID not on the rehearsal list and with the fork key, the
-production profile refused on a listed CHIPID at the CHIPID row with no other row run,
-and a rehearsal key hash on an unlisted CHIPID condemned at the key-slot evaluation (on
-the emulator, or on a mimic with its CHIPID spoofed in a `rehearsal` test build, since
-the mimic's real CHIPID is listed), a pair with no recorded row set not provisioned and
-not condemned, a rogue key on a board of an unrecorded pair condemned (the key slots are
-evaluated first), a provisioned board whose pair changed condemned by the row-set
-comparison, and a pair on the check sheet that differs from the one read for the same CHIPID condemned (each
-on a mimic board by spoofing in a `rehearsal` test build, or on the emulator, whichever
-S4 can do), a state changed between reads condemned, a key row that fails during
-provisioning retiring the board, and A0d's check failing on a release invocation with
-`rehearsal` turned on; the RP2350-E10 block location read in the dump after an install
-on a mimic (§3a); the release build's rehearsal-board list is non-empty, carries the
-rehearsal key hash, and equals the committed file; the PD boot row is proved on
-SeedHammer #2 only (a bare board has no PD supply or display); then on SeedHammer #2 per
-§7's board table, under Brian's typed go-ahead naming the CHIPID and each step. Risk set
-(irreversible).
+compares both: for the same CHIPID, a pair that differs from the check sheet is a
+mismatch (condemned). A different CHIPID from the one on the check sheet is not
+condemned: it follows the image check's existing CHIPID row (no seed, then "connect the
+provisioned one, or provision this one"), and provisioning runs its own precheck, which
+condemns a non-retail state (UI brainstorm rulings 2026-10-05 03:07Z, 03:25Z and
+03:40Z); benign images (official by signature, listed earlier fork releases, an
+interrupted install); the outcome of each row handed to A9's registry and exposure
+ledger, as A7's fixed-menu row ids. **Retail-mimic preparation** for rehearsal boards: a
+script, behind the same test-only `rehearsal` build and run only on a CHIPID in the
+recorded rehearsal-board list, that first refuses any board whose silicon revision
+(`picotool info -a`) is not the one H0 recorded for #1 (A4 expected, *inferred* until H0
+reads it), then burns SeedHammer's public production key hash into slot 0 with its valid
+bit, turns secure boot on, and writes every other row H0 read from the retail unit,
+every redundant copy included (`BOOT_FLAGS0`, `FLASH_DEVINFO`, `CRIT1`,
+`USB_BOOT_FLAGS`, the white-label structure, #1's recorded board version ("5" expected),
+so the mimic's pair is #1's recorded pair and S4 accepts it, and the page locks of all
+64 pages, written last so that no lock refuses a later row) with read-back; slot 1 stays
+empty, as on a retail unit, so S4's precheck accepts the board and S4's own key-burn row
+runs on it. S4 has a **mimic profile**: it burns a rehearsal key into slot 1 in place of
+the fork key and expects that key in the post-provisioning OTP check, so a mimic board
+can never pass for a provisioned SeedHammer. Images it installs on a mimic are signed
+with the rehearsal key; S4 states which failure rows need an image that boots under
+secure boot (the PD boot row is SeedHammer #2's only). The mimic profile exists only
+behind a test-only cargo feature `rehearsal` of S4's provisioning crate
+(`refugium-provision`) that no release build enables (A0d's feature-graph check covers
+it for the online, Sitting and S7 release invocations), and even there it runs only on a
+CHIPID in the recorded rehearsal-board list and refuses the fork key. The mimic profile
+and the preparation script run only on 16 MB RP2350B boards at #1's recorded silicon
+revision, A4 expected (the Pimoroni Pico Plus 2 W today; plain Pico Plus 2 stock is A2)
+bought for rehearsal, their CHIPIDs recorded. The production profile has two triggers
+(UI brainstorm rulings 2026-10-05 03:07Z and 03:25Z). (i) The CHIPID read is S4's first
+row; a CHIPID on the rehearsal-board list refuses the whole run there, before any other
+row, the read-only precheck and image-check rows included: it is a rehearsal board, not
+an engraver, so it gets no registry entry and no exposure question. (ii) The rehearsal
+key hash in any slot of a board whose CHIPID is not listed is found at the precheck's
+evaluation of the key slots: it is an unexpected key, so the engraver is condemned (UI
+§4.4's unexpected-key rule), whatever its pair, and nothing is written; the exposure
+question is asked only when A9's registry shows that CHIPID has already taken seeds in a
+Refugium session (UI brainstorm ruling 2026-10-05 03:40Z). The rehearsal-board list and
+the rehearsal key hash (a public key hash) are one committed, reviewed file built into
+every Sitting build whatever its features, so the production profile's gates never
+depend on `rehearsal`; every rehearsal board is recorded before S7, and a board bought
+later is not used with a release image until a Sitting release lists it. Depends: E3a,
+E3b, S3, A7, A9, H0 (the pair of the real board S4 runs on recorded), A0d, §9 item 5.
+Done when: rehearsed end to end on a retail-mimic board with every failure row provoked,
+including a payload planted at `0x10E00000` that the check finds, an image that copies
+its boot pages to 8 MiB, and an image whose partition table denies BOOTSEL write and
+read on unpartitioned space and on the payload region (each condemned), and, last, a
+`FLASH_DEVINFO` value other than retail (condemned; the burn leaves that board
+permanently non-retail, so it is done after every other row has passed); S4's failure
+rows and A7's menu ids are the same set; the gates provoked: the preparation script
+refused on a recorded `picotool info -a` of another silicon revision than #1's and on an
+unlisted CHIPID, each before any write, the mimic profile refused on a CHIPID not on the
+rehearsal list and with the fork key, the production profile refused on a listed CHIPID
+at the CHIPID row with no other row run, and a rehearsal key hash on an unlisted CHIPID
+condemned at the key-slot evaluation (on the emulator, or on a mimic with its CHIPID
+spoofed in a `rehearsal` test build, since the mimic's real CHIPID is listed), a pair
+with no recorded row set not provisioned and not condemned, a rogue key on a board of an
+unrecorded pair condemned (the key slots are evaluated first), a provisioned board whose
+pair changed condemned by the row-set comparison, and a pair on the check sheet that
+differs from the one read for the same CHIPID condemned, a different CHIPID sent to the
+CHIPID row and not condemned, (each on a mimic board by spoofing in a `rehearsal` test
+build, or on the emulator, whichever S4 can do), a state changed between reads
+condemned, a key row that fails during provisioning retiring the board, and A0d's check
+failing on a release invocation with `rehearsal` turned on; the RP2350-E10 block
+location read in the dump after an install on a mimic (§3a); the release build's
+rehearsal-board list is non-empty, carries the rehearsal key hash, and equals the
+committed file; the PD boot row is proved on SeedHammer #2 only (a bare board has no PD
+supply or display); then on SeedHammer #2 per §7's board table, under Brian's typed
+go-ahead naming the CHIPID and each step. Risk set (irreversible).
 
 **S5. Payload writer and wipe.** Packs exactly the manifest (from A10), with the
 custody check that needs no code first; writes in BOOTSEL, `picotool load --verify`,
@@ -1521,7 +1525,7 @@ the 03:25Z sentence on comparing a provisioned board's revision with the registr
 
 | Finding | Fold |
 |---|---|
-| R8-I1 provisioned-board revision check has no data path | UI brainstorm ruling 2026-10-05 03:40Z (replaces the 03:25Z registry sentence): S4 (a) compares the row set for the pair read, reference data inside the signed release, an unrecorded pair on a fork-keyed board condemned; (b) the pair on the check sheet (A11) compared; A9 stores the pair for every engraver; S4 Done-when: a provisioned board whose pair changed, condemned |
+| R8-I1 provisioned-board revision check has no data path | UI brainstorm ruling 2026-10-05 03:40Z (replaces the 03:25Z registry sentence): S4 (a) compares the row set for the pair read, reference data inside the signed release, an unrecorded pair on a fork-keyed board condemned; (b) the pair on the check sheet (A11) compared for the same CHIPID (a different CHIPID follows the existing CHIPID row, not condemned); A9 stores the pair for every engraver; S4 Done-when: a provisioned board whose pair changed, condemned |
 | R8-M1 revision pair against the mimic's literals | UI brainstorm ruling 2026-10-05 03:40Z: the preparation script takes #1's recorded silicon revision (A4 expected, *inferred*) and writes #1's board version, so the mimic's pair is recorded; S4 Done-when wording |
 | R8-M2 #2 self-reference, #3's route, values after v1 | UI brainstorm ruling 2026-10-05 03:40Z: H0's reference-unit rule (only inventory-recorded slot-1 writes, else a sealed retail unit); no board is its own reference; H0 reads #3's full rows; §7 board table and risk 9; new pairs only through a later signed Sitting release (S3) |
 | R8-M3 precheck order: key slots before the revision | UI brainstorm ruling 2026-10-05 03:40Z: S4 reads every row, then evaluates revision-independent rows, the pair, then per-pair rows; Done-when: a rogue key on an unrecorded pair condemned |
