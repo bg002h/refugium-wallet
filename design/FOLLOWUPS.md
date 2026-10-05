@@ -40,6 +40,14 @@ line reads "pending" until the owning thread files the primary entry.
 - Companion: mnemonic-refugium `design/SPEC_refugium_mr1.md` §9 Q43 (on master since PR 45, af81664)
 - Status: resolved. mnemonic-refugium spec PR 45 (merge af81664) added §5c *Minting from the hot child's public record* (`--hot-record`, `--hot-key`, `--hot-parent-passphrase`, tried children), `verify`'s parentage form, and the sharing form, which Brian ruled on a card (2026-10-05 13:43, "Every card": later setups' cards also name the shared hot child). Folded into UI §4.1, §4.6.1 to §4.6.5, §7 (device loss (3)), §12 and §14 items 7 and 11, and plan §1 (cut line), §2, §4's owner table, M0d, M0e, A9, the dependency table, the long poles, risk 8 and §9 item 6. Plan M0e now waits on the build's mirror of PR 45; plan §9 item 6 applies if that slips.
 
+## mr-gui-q43-parent-letter-clash
+
+- Tier: cross-repo (mnemonic-refugium spec)
+- Owner: thread "Reusing seeds across key slots 2"
+- Ask: a later sharing-form card is a record run with `--hot-child <L>:<len>` while seed L may fill no seat; another seed of letter L on that card is not seen online, and the closing sitting then needs two seeds of one letter (UI review UI-Q43-fold-review-r2 I-D, *inferred* from mr1's letter rules). The app checks it at step 2 or 4 (UI §4.6.1); an mr-side refusal before engraving backs it up.
+- Companion: mnemonic-refugium `design/SPEC_refugium_mr1.md` §5c *Minting from the hot child's public record* (the spec thread's default, being folded 2026-10-05: a record field carrying the parent's master fingerprint, required when the card has a seat of letter L)
+- Status: open (spec fold in progress)
+
 ## mr-gui-verify-passphrase-ruling
 
 - Tier: cross-repo (mnemonic-refugium spec), only if needed

@@ -1090,7 +1090,8 @@ tried child above the index, the parent's own keys given as the record (online a
 the sitting) and the fingerprint cross-check's refusals are refused with mr1's texts;
 `--hot-parent-passphrase yes` is accepted, the parentage form passing with P's
 passphrase and refusing without it; the no-hot-seat hint and a record mint's "newest
-hot child" kit line are printed. M0e also
+hot child" kit line and a sharing-form card's "set <id> shares child" line are
+printed. M0e also
 gives `hot_child` the parentage check: mr1 `verify`'s whole parentage form with seed P
 and its passphrase, the floor and history rerun included, never the child's own words;
 Done when it refuses a wrong child (another index, another passphrase), the child's
@@ -2001,8 +2002,9 @@ predicates:
   row or its window shown with mr's text and the opening dates and safe gap mr prints
   per row, offering that consent in Advanced (UI step 4; UI brainstorm ruling 2026-10-05
   03:25Z). Depends: M0c, M0d (`hot_floor`), M0e (the record route, the sharing form and
-  the parentage form its tests use; under §9 item 6's fallback, A9 tests later setups
-  minted with no child instead), M0g, A7, A2. Done when: the per-plate "engraving completed" mark persists across a restart (RC2-M3); one test per §8.1
+  the parentage form its tests use; under §9 item 6's fallback, A9's record-route and
+  sharing-form tests are replaced by the sitting mint from seed P, and later setups
+  are tested minted with no child), M0g, A7, A2. Done when: the per-plate "engraving completed" mark persists across a restart (RC2-M3); one test per §8.1
     bullet and per gate outside it, per step-7 verdict branch, per image-check failure
   row's outcome (each S4 table row's online effect), and per advisory answer; a test
   that "Image check: revision unknown" leaves the registry state unchanged and "Refused:
@@ -2129,7 +2131,12 @@ online without the "later release may know the revision" line (PLAN-R27-M9); tes
   per parentage refusal kind showing mr's remedy, the record-not-the-entry case as
   the app's own fault, the "seed <L>'s own" print and check (f) as the exposure text,
   and a later setup's mismatch as "type seed P again"; a test that seed P's own words
-  typed into the hot-seed field are refused and never stored; a test of a later
+  typed into the hot-seed field are refused and never stored, with and without a
+  passphrase, P filling a seat and filling none (the P-letter question), K into the
+  exposure ledger and, with K = P on a funded earlier setup, a move planned and
+  another parent picked; tests of the pre-check's split: a hot-seat match (mr's (g)
+  text), a cold seat with the child's letter (guardrail then exposure), a holder
+  record; a later setup whose sitting runs before the first setup's pass; a test of a later
   setup where a holder's seed has seed P's letter, found at step 2; a test that a step-4 `create` refusal for a lock-up row
   and one for its window show the per-row opening dates and safe gap and offer the
   consent in Advanced; a property test that no sequence of events opens step 4, 8 or 9
@@ -2138,9 +2145,9 @@ online without the "later release may know the revision" line (PLAN-R27-M9); tes
 
 **A10. Plan-stick format.** A versioned file with a writer (online) and a reader
 (sitting): plan id, draft revision, engraver CHIPID, payload manifest, seats' device
-records, hot child's public record and, on a setup whose card names it, the parentage
-form's inputs (its history values and the setups whose earlier pass proves the child),
-public strings; the holder plan's content. The
+records, hot child's public record and, in a versioned optional section tested once
+M0e lands (not a Depends edge), the parentage form's inputs (its history values and
+the setups whose earlier pass proves the child), public strings; the holder plan's content. The
 result channel back (codes typed) carries nothing else: recomputed pass codes, fixed-menu
 picks, and the spec's four typed returns that are not recomputed (a holder's key record,
 a passphrase seed's plate code, the engraver's CHIPID and revision id, and the
@@ -2941,7 +2948,7 @@ Long poles to R2: (1) the fork: E2 → E1 (E1 also behind M-1) → F1 → F9a (a
 and F2 to F7; F9b, for S7, also behind E4b) → S3 → S4 → S5 → U4 → S7 → S7b, and R1 in
 parallel → R2; (2) the library: M-1 → M0-pre → M0a → M0b → M0c → M0g → A2 → A9 → S4 and
 U3; (3) the build's mirror of the mr1 spec change behind M0e (spec merged, PR 45), which
-gates A9 → S4 and U3, and S6 → U4 → S7, as well as R2; (4) Brian's bench time (H0, E3b, S4's real
+gates A9 → S4, U3 and U6, and S6 → U4 → S7, as well as R2; (4) Brian's bench time (H0, E3b, S4's real
 board, S7b, R2), which gates (1) and (2) through H0 and E3b. Start at once and in
 parallel: M-1, E2, E3a, A0, then A3a, A7 and F5, F7; E4b and the open §9 items go to
 Brian now, except O-8, which is *pending* Brian and not asked now (UI brainstorm ruling
@@ -4267,3 +4274,13 @@ Report: `/mnt/project-files/ui-brainstorm/reviews/UI-Q43-fold-review-r1.md`.
 | N-3 | M0e's argument list and the no-hot-seat hint and "newest hot child" tests |
 | N-5 | The PR 45 fold table's companion rows marked superseded |
 | M-B, M-C, N-2, N-4 | Spec-side |
+
+### Review UI-Q43-fold-review-r3 (0 C / 4 I / 6 M / 5 N)
+
+| Finding | Fold |
+|---|---|
+| I-1 to I-4 | A9 tests: the pre-check's split, the P-letter question, K into the exposure ledger with a move planned and another parent, a later setup's sitting before the first pass (UI §4.6.4) |
+| M-3 | A9's fallback clause covers the record-route tests; A10's parentage section is versioned and optional, tested after M0e, not a Depends edge |
+| N-2 | M0e tests the "set <id> shares child" line |
+| N-3 | Long pole (3) names A9 → U6 |
+| M-1, M-2, M-4 to M-6, N-1, N-4, N-5 | Spec-side and FOLLOWUPS |
