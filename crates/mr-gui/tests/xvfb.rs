@@ -316,12 +316,23 @@ fn expected_message(message: &str, size: (usize, usize)) -> Vec<[u8; 3]> {
 
 /// Wait until the framebuffer shows exactly the expected window: `expected`
 /// gives the image for a window size, or `None` while it cannot tell yet.
-fn wait_for_window(x: &Xvfb, expected: impl Fn((usize, usize)) -> Option<Vec<[u8; 3]>>) {
+/// `context` describes the run (its stderr) for the failure message.
+fn wait_for_window(
+    x: &Xvfb,
+    expected: impl Fn((usize, usize)) -> Option<Vec<[u8; 3]>>,
+    context: impl Fn() -> String,
+) {
     let until = Instant::now() + Duration::from_secs(30);
-    let mut last = String::from("no window drawn");
+    let mut last = String::from("no window was ever drawn");
     while Instant::now() < until {
         let px = x.screen();
-        if let Some((bx, by, bw, bh)) = window_box(&px)
+        let drawn = window_box(&px);
+        if let Some((bw, bh)) = drawn.map(|(_, _, w, h)| (w, h))
+            && last.starts_with("no window")
+        {
+            last = format!("a {bw}x{bh} window was drawn before the message was printed");
+        }
+        if let Some((bx, by, bw, bh)) = drawn
             && let Some(want) = expected((bw, bh))
         {
             let mut diff = 0;
@@ -339,7 +350,10 @@ fn wait_for_window(x: &Xvfb, expected: impl Fn((usize, usize)) -> Option<Vec<[u8
         }
         std::thread::sleep(Duration::from_millis(150));
     }
-    panic!("the message window never showed the expected text: {last}");
+    panic!(
+        "the message window never showed the expected text: {last}; run so far: {}",
+        context()
+    );
 }
 
 /// The message the launcher printed, once it has: rebuilt from its parts and
@@ -376,14 +390,18 @@ fn shows_the_message(name: &str, hooks: &str, args: &[&str], crash: bool) -> Str
     let mut child = s.launch(&x, hooks, args, 6000);
     let err = stderr_of(&mut child);
     let headless = std::cell::RefCell::new(None::<((usize, usize), Vec<[u8; 3]>)>);
-    wait_for_window(&x, |size| {
-        let msg = printed_message(&err.lock().unwrap(), crash)?;
-        let mut h = headless.borrow_mut();
-        if h.as_ref().is_none_or(|(s, _)| *s != size) {
-            *h = Some((size, expected_message(&msg, size)));
-        }
-        h.as_ref().map(|(_, v)| v.clone())
-    });
+    wait_for_window(
+        &x,
+        |size| {
+            let msg = printed_message(&err.lock().unwrap(), crash)?;
+            let mut h = headless.borrow_mut();
+            if h.as_ref().is_none_or(|(s, _)| *s != size) {
+                *h = Some((size, expected_message(&msg, size)));
+            }
+            h.as_ref().map(|(_, v)| v.clone())
+        },
+        || err.lock().unwrap().clone(),
+    );
     let until = Instant::now() + Duration::from_secs(60);
     let status = loop {
         if let Some(st) = child.try_wait().unwrap() {
