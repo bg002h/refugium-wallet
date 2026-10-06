@@ -151,7 +151,7 @@ fn new_setup_opens_the_wizard_and_cancel_returns() {
     by_label(&app, "Open profile Family vault, Mainnet").invoke_accessible_default_action();
     by_label(&app, "New setup").invoke_accessible_default_action();
     assert_eq!(route(&app), Route::CreateWizard);
-    by_label(&app, "Cancel").invoke_accessible_default_action();
+    by_label(&app, "Leave for now").invoke_accessible_default_action();
     assert_eq!(route(&app), Route::Overview);
 }
 

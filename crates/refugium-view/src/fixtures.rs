@@ -88,3 +88,5 @@ pub fn profiles() -> Vec<ProfileView> {
         regtest_profile(),
     ]
 }
+
+pub mod wizard;

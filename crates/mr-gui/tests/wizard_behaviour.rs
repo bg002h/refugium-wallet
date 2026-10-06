@@ -1,0 +1,326 @@
+//! The create wizard on Slint's testing backend (addendum G-19; plan U3 and lane
+//! U's Done-when). The rules live in refugium-view's wizard model; these check
+//! that the screen renders its verdicts and forwards the user's actions.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod common;
+
+use common::{by_label, has_label};
+use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+use mr_gui::ui::{AppWindow, Route, ShellBridge, WizardBridge};
+use mr_gui::{shell, wizard};
+use refugium_view::fixtures::{self, wizard as fx};
+use refugium_view::wizard::texts;
+use slint::{ComponentHandle, Model};
+
+fn app() -> AppWindow {
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(i_slint_backend_testing::init_no_event_loop);
+    let app = AppWindow::new().unwrap();
+    // Tall enough that no control is scrolled out of the testing API's view
+    // (it skips elements a Flickable clips away).
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 4000.0));
+    std::mem::forget(shell::install(&app, fixtures::profiles()));
+    app.show().unwrap();
+    by_label(&app, "Open profile Family vault, Mainnet").invoke_accessible_default_action();
+    by_label(&app, "New setup").invoke_accessible_default_action();
+    assert_eq!(route(&app), Route::CreateWizard);
+    app
+}
+
+fn route(app: &AppWindow) -> Route {
+    app.global::<ShellBridge>().get_route()
+}
+
+fn step(app: &AppWindow) -> i32 {
+    app.global::<WizardBridge>().get_step()
+}
+
+/// The primary action, found by its role and its label.
+fn primary(app: &AppWindow, label: &str) -> ElementHandle {
+    ElementHandle::find_by_accessible_label(app, label)
+        .find(|e| e.accessible_role() == Some(AccessibleRole::Button))
+        .unwrap_or_else(|| panic!("no button {label:?}"))
+}
+
+fn press(app: &AppWindow, label: &str) {
+    primary(app, label).invoke_accessible_default_action();
+}
+
+#[test]
+fn clean_preset_walks_steps_1_to_9() {
+    let app = app();
+    let want = [
+        (1, "Continue to people", "Who can spend, and when?"),
+        (2, "Continue", "Who holds what?"),
+        (3, "Continue", "Make the seeds"),
+        (4, "Mint", "Check and mint"),
+        (5, "Continue", "Plate plan"),
+        (6, "Continue", "Engrave the public plates"),
+        (7, "Continue", "Closing sitting"),
+        (8, "Continue", "Register signers"),
+        (9, "Finish", "First address"),
+    ];
+    for (n, action, heading) in want {
+        assert_eq!(step(&app), n);
+        assert!(has_label(&app, heading), "step {n}: {heading}");
+        let roman = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"][n as usize - 1];
+        assert!(has_label(&app, &format!("STEP {roman} OF IX")));
+        let b = primary(&app, action);
+        assert_eq!(b.accessible_enabled(), Some(true), "step {n}");
+        b.invoke_accessible_default_action();
+    }
+    // Finish leaves for the Overview; opening the wizard again starts afresh.
+    assert_eq!(route(&app), Route::Overview);
+    by_label(&app, "New setup").invoke_accessible_default_action();
+    assert_eq!(step(&app), 1);
+}
+
+#[test]
+fn rail_names_every_step_and_its_state() {
+    let app = app();
+    press(&app, "Continue to people");
+    for label in [
+        "Step 1, Setup, done",
+        "Step 2, People and roles, current step",
+        "Step 3, Seeds and keys, not reached yet",
+        "Step 9, First address, not reached yet",
+    ] {
+        assert!(has_label(&app, label), "{label}");
+    }
+    // A done step is a tab the user can go back to; an unreached one is text.
+    let done = by_label(&app, "Step 1, Setup, done");
+    assert_eq!(done.accessible_role(), Some(AccessibleRole::Tab));
+    assert_eq!(
+        by_label(&app, "Step 3, Seeds and keys, not reached yet").accessible_role(),
+        Some(AccessibleRole::Text)
+    );
+    assert_eq!(
+        by_label(&app, "Step 2, People and roles, current step").accessible_item_selected(),
+        Some(true)
+    );
+    done.invoke_accessible_default_action();
+    assert_eq!(step(&app), 1);
+    assert!(has_label(&app, "Step 2, People and roles, reached"));
+}
+
+#[test]
+fn refusals_block_progress_with_the_reason_in_text() {
+    let app = app();
+    wizard::load(&app, fx::refusals_draft(), &fx::store_clean());
+    press(&app, "Continue to people");
+    assert_eq!(step(&app), 2);
+    let d = fx::refusals_draft();
+    for r in &d.steps[1].refusals {
+        let label = format!("REFUSED BY {}: {}", r.source.label(), r.text);
+        assert!(has_label(&app, &label), "{label}");
+    }
+    let reason = "3 refusals above stand: each needs its own fix before you go on.";
+    let b = primary(&app, "Continue");
+    assert_eq!(b.accessible_enabled(), Some(false));
+    assert_eq!(b.accessible_description().unwrap(), reason);
+    assert!(has_label(&app, &format!("Continue is disabled: {reason}")));
+    b.invoke_accessible_default_action();
+    assert_eq!(step(&app), 2);
+    // No override anywhere (UI §10.2), Advanced included.
+    by_label(&app, "Advanced").invoke_accessible_default_action();
+    assert!(
+        !common::dump(&app)
+            .iter()
+            .any(|n| n.label.starts_with("Consent"))
+    );
+}
+
+#[test]
+fn a_consent_is_offered_in_advanced_only() {
+    let app = app();
+    wizard::load(&app, fx::override_draft(), &fx::store_clean());
+    press(&app, "Continue to people");
+    assert!(has_label(&app, texts::CONSENT_IN_ADVANCED));
+    assert!(!has_label(&app, "Consent: --accept-12-word E"));
+    by_label(&app, "Advanced").invoke_accessible_default_action();
+    assert_eq!(
+        by_label(&app, "Advanced").accessible_item_selected(),
+        Some(true)
+    );
+    press(&app, "Consent: --accept-12-word E");
+    assert_eq!(primary(&app, "Continue").accessible_enabled(), Some(true));
+    press(&app, "Continue");
+    press(&app, "Continue");
+    assert_eq!(step(&app), 4);
+    // Step 4's device refusal goes back to step 2.
+    press(&app, "Back to step II, People and roles");
+    assert_eq!(step(&app), 2);
+}
+
+#[test]
+fn advanced_shows_the_slot_table_and_taproot() {
+    let app = app();
+    let classic = "classic, with `--reorder-slot` where mr requires it, or edited rows";
+    assert!(!has_label(&app, classic));
+    assert!(has_label(
+        &app,
+        "Owner and heir (owner-heir). One seed for you, one for your heir. Simple, and a good first setup."
+    ));
+    by_label(&app, "Advanced").invoke_accessible_default_action();
+    assert!(has_label(&app, classic));
+    press(&app, "Use taproot (-tr)");
+    assert!(
+        common::dump(&app)
+            .iter()
+            .any(|n| n.label.starts_with("Owner and heir (owner-heir-tr)"))
+    );
+    // Manual shows the template, not the presets.
+    by_label(&app, "Manual").invoke_accessible_default_action();
+    assert!(!app.global::<WizardBridge>().get_show_presets());
+    assert!(app.global::<WizardBridge>().get_show_template());
+}
+
+#[test]
+fn picking_a_preset_selects_it() {
+    let app = app();
+    let label = "3-of-5 and two heirs (3of5-2heirs). Five keyholders, two heirs with different waits. For larger, long-held savings.";
+    let card = by_label(&app, label);
+    assert_eq!(card.accessible_role(), Some(AccessibleRole::RadioButton));
+    assert_eq!(card.accessible_checked(), Some(false));
+    card.invoke_accessible_default_action();
+    assert_eq!(by_label(&app, label).accessible_checked(), Some(true));
+    let presets = app.global::<WizardBridge>().get_presets();
+    assert_eq!(presets.iter().filter(|p| p.selected).count(), 1);
+}
+
+#[test]
+fn resume_shows_its_step_and_the_closed_gate() {
+    let app = app();
+    wizard::load(
+        &app,
+        fx::resumed_draft(),
+        &fx::store_with_unfinished_plate(),
+    );
+    assert_eq!(step(&app), 6);
+    assert!(has_label(&app, "RESUMED: Resumed at step VI, Engrave."));
+    let b = primary(&app, "Continue");
+    assert_eq!(b.accessible_enabled(), Some(false));
+    assert_eq!(b.accessible_description().unwrap(), fx::GATE_STEP7);
+}
+
+#[test]
+fn edit_after_engraving_lists_the_plates_to_destroy() {
+    let app = app();
+    wizard::load(&app, fx::resumed_draft(), &fx::store_clean());
+    by_label(&app, "Step 2, People and roles, done").invoke_accessible_default_action();
+    press(&app, "Change this step");
+    assert!(has_label(
+        &app,
+        &format!("{}: {}", texts::EDIT_TITLE, texts::EDIT_NOTE)
+    ));
+    for p in fx::resumed_draft().plates_to_destroy {
+        assert!(has_label(&app, &format!("Needs you: {p}")), "{p}");
+    }
+    // "Keep everything" withdraws it.
+    press(&app, "Keep everything");
+    assert!(!app.global::<WizardBridge>().get_confirming());
+    press(&app, "Change this step");
+    press(&app, texts::EDIT_CONFIRM);
+    assert!(!app.global::<WizardBridge>().get_confirming());
+    assert!(has_label(&app, "Step 3, Seeds and keys, not reached yet"));
+}
+
+#[test]
+fn abandon_lists_every_copy_then_leaves() {
+    let app = app();
+    wizard::load(&app, fx::resumed_draft(), &fx::store_clean());
+    press(&app, "Abandon this draft");
+    assert!(app.global::<WizardBridge>().get_confirming());
+    assert!(has_label(
+        &app,
+        "Needs you: ms1 plate A: keep plate A: it serves FAM-1"
+    ));
+    // The confirm button shares the label; the one in the card is the amber one.
+    let buttons: Vec<_> = ElementHandle::find_by_accessible_label(&app, texts::ABANDON_CONFIRM)
+        .filter(|e| e.accessible_role() == Some(AccessibleRole::Button))
+        .collect();
+    assert_eq!(
+        buttons.len(),
+        1,
+        "the footer's abandon hides while it is asked"
+    );
+    buttons[0].invoke_accessible_default_action();
+    assert_eq!(route(&app), Route::Overview);
+}
+
+#[test]
+fn a_live_setup_is_read_only() {
+    let app = app();
+    for a in [
+        "Continue to people",
+        "Continue",
+        "Continue",
+        "Mint",
+        "Continue",
+        "Continue",
+        "Continue",
+        "Continue",
+    ] {
+        press(&app, a);
+    }
+    assert_eq!(step(&app), 9);
+    assert!(has_label(
+        &app,
+        &format!("READ-ONLY: {}", texts::LIVE_READ_ONLY)
+    ));
+    assert!(has_label(&app, "Step 1, Setup, done"));
+    assert_eq!(
+        by_label(&app, "Step 1, Setup, done").accessible_role(),
+        Some(AccessibleRole::Text)
+    );
+    assert!(!has_label(&app, "Abandon this draft"));
+    assert!(!has_label(&app, "Back"));
+}
+
+#[test]
+fn leave_keeps_the_draft() {
+    let app = app();
+    press(&app, "Continue to people");
+    press(&app, "Leave for now");
+    assert_eq!(route(&app), Route::Overview);
+    by_label(&app, "New setup").invoke_accessible_default_action();
+    assert_eq!(step(&app), 2);
+}
+
+#[test]
+fn secret_entry_is_a_marked_placeholder_never_a_text_field() {
+    let app = app();
+    for a in ["Continue to people", "Continue"] {
+        press(&app, a);
+    }
+    assert_eq!(step(&app), 3);
+    let p = by_label(
+        &app,
+        "Hot-seed field, placeholder: the secret widget (plan U1) is not built yet",
+    );
+    assert_eq!(p.accessible_role(), Some(AccessibleRole::Text));
+    assert!(
+        !common::dump(&app)
+            .iter()
+            .any(|n| n.role == AccessibleRole::TextInput)
+    );
+}
+
+#[test]
+fn next_start_guidance_with_an_unfinished_plate_and_none_without() {
+    // Plan U3 Done-when (RC28-M4): the app restarted with a plate not marked
+    // "engraving completed" shows UI §10.3's guidance; with none, none.
+    let text = "Plate mr1 card, copy 2 of setup FAM-2 is not shown as \"engraving completed\". The plate is spoiled, as the resume rule treats an interrupted engraving: destroy it and engrave it again.";
+    let app = app();
+    wizard::load(&app, fx::clean_draft(), &fx::store_with_unfinished_plate());
+    assert!(has_label(&app, &format!("WORK IN PROGRESS: {text}")));
+    let app2 = self::app();
+    wizard::load(&app2, fx::clean_draft(), &fx::store_clean());
+    assert!(
+        !common::dump(&app2)
+            .iter()
+            .any(|n| n.label.starts_with("WORK IN PROGRESS"))
+    );
+}

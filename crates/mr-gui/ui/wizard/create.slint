@@ -1,51 +1,381 @@
-// Create wizard (UI §8; plan U3). OWNED BY THE CREATE-WIZARD WORK: edit this
-// directory (ui/wizard/), src/wizard.rs and refugium-view's `wizard` module.
+// Create wizard (UI §8; plan U3), steps 1 to 9.
 //
-// Wiring already in place:
-//   - ui/shell.slint shows `CreateWizardScreen` for Route.create-wizard;
-//   - ui/app.slint exports `WizardBridge`, so Rust reaches it with
-//     `app.global::<WizardBridge>()` (src/wizard.rs `install`);
-//   - leaving the wizard goes through `ShellBridge.navigate(Route.overview)`.
-// The wizard's step rail stacks above the content on a narrow window (UI §6).
+// The screen renders refugium-view's wizard model (src/wizard.rs fills
+// WizardBridge) and holds no rule: every verdict, refusal, list and text comes
+// from the model, which until plan A9 and the mr library (M0) exist is fed from
+// stand-in fixtures (refugium_view::fixtures::wizard). Leaving the wizard goes
+// through `ShellBridge.navigate(Route.overview)`. The step rail stacks above the
+// content on a narrow window (UI §6).
 import { Theme } from "../theme.slint";
-import { Heading, Kicker, IceButton, Panel } from "../widgets.slint";
+import { Heading, Kicker, Icon } from "../widgets.slint";
 import { ShellBridge, Route } from "../bridge.slint";
+import {
+    WizTone, WizLine, WizSection, WizRefusal, WizStepState, WizRailItem, WizPreset, WizConfirm,
+    WizButton, ModeTab, RailStep, LineRow, SectionCard, PresetCard, AmberCard, NoteCard,
+    SecretPlaceholder, Tag, WizIcons,
+} from "parts.slint";
+
+export { WizTone, WizLine, WizSection, WizRefusal, WizStepState, WizRailItem, WizPreset, WizConfirm }
 
 export global WizardBridge {
-    // Placeholder until plan U3: the current step, 1 to 9.
+    // --- Set by Rust only (src/wizard.rs), from refugium_view::wizard ---
+    // The header switch: 0 Guided, 1 Advanced, 2 Manual.
+    in property <int> level: 0;
+    in property <[string]> levels: ["Guided", "Advanced", "Manual"];
+    // "NEW SETUP · FAM-1".
+    in property <string> kicker;
+    // The open profile's network (UI §4.2).
+    in property <string> network;
+    in property <[WizRailItem]> rail;
+    // The current step, 1 to 9.
     in property <int> step: 1;
+    in property <string> step-kicker;
+    in property <string> heading;
+    in property <string> intro;
+    // UI §10.3's next-start guidance, one per unfinished plate.
+    in property <[string]> guidance;
+    // UI §8.2 "Resume".
+    in property <string> resume-note;
+    // What on this step is stand-in, naming its plan id.
+    in property <string> stand-in;
+    // Step 1: the preset cards, mr's notes, Manual's template.
+    in property <bool> show-presets;
+    in property <[WizPreset]> presets;
+    in property <[string]> preset-notes;
+    in property <bool> show-taproot;
+    in property <bool> taproot;
+    in property <bool> show-template;
+    in property <string> template;
+    in property <[WizSection]> sections;
+    // A secret entry's label; empty when the step has none.
+    in property <string> secret-placeholder;
+    in property <[WizRefusal]> refusals;
+    // A pending confirmation (UI §8.2: a change after the first plate, abandon).
+    in property <bool> confirming;
+    in property <WizConfirm> confirm;
+    // The revisit note and its "Change this step" (UI §8.2).
+    in property <string> revisit-lead;
+    in property <string> revisit-note;
+    in property <bool> can-edit;
+    in property <bool> can-back;
+    in property <bool> can-abandon;
+    in property <string> action-label: "Continue";
+    in property <bool> can-proceed;
+    // The disabled reason, always in text (UI §8.1).
+    in property <string> blocked-reason;
+
+    // --- Asks Rust; Rust decides ---
+    callback set-level(int);
+    callback pick-preset(int);
+    callback toggle-taproot();
+    callback go-to(int);
+    callback proceed();
+    callback back();
+    callback resolve(int);
+    callback request-edit();
+    callback request-abandon();
+    callback confirm-pending();
+    callback cancel-pending();
+}
+
+component Rail inherits VerticalLayout {
+    spacing: 4px;
+    alignment: start;
+    accessible-role: tab-list;
+    accessible-label: "Steps";
+    for item[i] in WizardBridge.rail: RailStep {
+        item: item;
+        number: i + 1;
+        picked => { WizardBridge.go-to(i + 1); }
+    }
+}
+
+component ModeSwitch inherits Rectangle {
+    border-radius: 12px;
+    background: Theme.panel;
+    border-width: 1px;
+    border-color: Theme.control-edge;
+    horizontal-stretch: 0;
+    accessible-role: tab-list;
+    accessible-label: "Detail level";
+    HorizontalLayout {
+        padding: 4px;
+        spacing: 4px;
+        for m[i] in WizardBridge.levels: ModeTab {
+            label: m;
+            active: i == WizardBridge.level;
+            picked => { WizardBridge.set-level(i); }
+        }
+    }
+}
+
+component StepBody inherits VerticalLayout {
+    in property <bool> narrow;
+    spacing: 18px;
+    alignment: start;
+
+    VerticalLayout {
+        spacing: 8px;
+        Kicker { text: WizardBridge.step-kicker; }
+        Heading { text: WizardBridge.heading; font-size: 30px; wrap: word-wrap; }
+        Text {
+            text: WizardBridge.intro;
+            font-size: 16px;
+            color: Theme.text-muted;
+            wrap: word-wrap;
+        }
+    }
+
+    if WizardBridge.revisit-note != "": HorizontalLayout {
+        spacing: 14px;
+        NoteCard {
+            horizontal-stretch: 1;
+            lead: WizardBridge.revisit-lead;
+            body: WizardBridge.revisit-note;
+        }
+        if WizardBridge.can-edit: VerticalLayout {
+            alignment: center;
+            WizButton {
+                label: "Change this step";
+                clicked => { WizardBridge.request-edit(); }
+            }
+        }
+    }
+
+    for r[i] in WizardBridge.refusals: AmberCard {
+        lead: "REFUSED BY " + r.source;
+        body: r.text;
+        if r.action != "" || r.note != "": HorizontalLayout {
+            padding-left: 30px;
+            spacing: 12px;
+            alignment: start;
+            if r.action != "": WizButton {
+                label: r.action;
+                clicked => { WizardBridge.resolve(i); }
+            }
+            if r.note != "": Text {
+                text: r.note;
+                vertical-alignment: center;
+                font-size: Theme.body-min;
+                color: Theme.amber-pale;
+                wrap: word-wrap;
+            }
+        }
+    }
+
+    if WizardBridge.confirming: AmberCard {
+        lead: WizardBridge.confirm.title;
+        body: WizardBridge.confirm.note;
+        VerticalLayout {
+            padding-left: 30px;
+            spacing: 8px;
+            for l in WizardBridge.confirm.items: LineRow { line: l; }
+        }
+        HorizontalLayout {
+            padding-left: 30px;
+            spacing: 12px;
+            alignment: start;
+            WizButton {
+                label: "Keep everything";
+                clicked => { WizardBridge.cancel-pending(); }
+            }
+            WizButton {
+                label: WizardBridge.confirm.confirm-label;
+                amber: true;
+                clicked => { WizardBridge.confirm-pending(); }
+            }
+        }
+    }
+
+    if WizardBridge.stand-in != "": NoteCard {
+        lead: "STAND-IN";
+        body: WizardBridge.stand-in;
+    }
+
+    // Step 1: the presets (Guided, Advanced) or Manual's template.
+    if WizardBridge.show-presets && !root.narrow: HorizontalLayout {
+        spacing: 14px;
+        for p[i] in WizardBridge.presets: PresetCard {
+            preset: p;
+            preferred-width: 1px;
+            horizontal-stretch: 1;
+            picked => { WizardBridge.pick-preset(i); }
+        }
+    }
+    if WizardBridge.show-presets && root.narrow: VerticalLayout {
+        spacing: 14px;
+        for p[i] in WizardBridge.presets: PresetCard {
+            preset: p;
+            picked => { WizardBridge.pick-preset(i); }
+        }
+    }
+    if WizardBridge.show-taproot: HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        WizButton {
+            label: WizardBridge.taproot ? "Use wsh (the default)" : "Use taproot (-tr)";
+            clicked => { WizardBridge.toggle-taproot(); }
+        }
+        Text {
+            text: WizardBridge.taproot ? "Taproot (-tr) chosen" : "wsh chosen";
+            vertical-alignment: center;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
+        }
+    }
+    if WizardBridge.show-template: Rectangle {
+        border-radius: 14px;
+        background: Theme.panel;
+        border-width: 1px;
+        border-color: Theme.line;
+        VerticalLayout {
+            padding: 18px;
+            spacing: 10px;
+            Text {
+                text: "Your own template (miniscript with @N keys). The library checks that it can become a wallet set before going on.";
+                font-size: Theme.body-min;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+            Rectangle {
+                border-radius: 10px;
+                background: Theme.panel-deep;
+                border-width: 1px;
+                border-color: Theme.control-edge;
+                VerticalLayout {
+                    padding: 14px;
+                    Text {
+                        text: WizardBridge.template;
+                        font-family: Theme.mono;
+                        font-size: Theme.body-min;
+                        color: Theme.ice-light;
+                        wrap: char-wrap;
+                    }
+                }
+            }
+            Text {
+                text: "Template entry and admission are plan A9a's; shown here read-only.";
+                font-size: Theme.body-min;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+        }
+    }
+    if WizardBridge.preset-notes.length > 0: VerticalLayout {
+        spacing: 6px;
+        for n in WizardBridge.preset-notes: LineRow {
+            line: { text: n, tag: "mr", tone: WizTone.muted };
+        }
+    }
+
+    for s in WizardBridge.sections: SectionCard { section: s; }
+
+    if WizardBridge.secret-placeholder != "": SecretPlaceholder {
+        label: WizardBridge.secret-placeholder;
+    }
+
+    // The actions. A disabled primary action always shows its reason in text.
+    if !WizardBridge.can-proceed && WizardBridge.blocked-reason != "": HorizontalLayout {
+        spacing: 10px;
+        Icon { d: WizIcons.warning; stroke: Theme.amber; y: 1px; }
+        Text {
+            horizontal-stretch: 1;
+            text: "Continue is disabled: " + WizardBridge.blocked-reason;
+            font-size: Theme.body-min;
+            color: Theme.amber;
+            wrap: word-wrap;
+        }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        if WizardBridge.can-back: WizButton {
+            label: "Back";
+            clicked => { WizardBridge.back(); }
+        }
+        WizButton {
+            label: WizardBridge.action-label;
+            primary: true;
+            enabled: WizardBridge.can-proceed;
+            reason: WizardBridge.blocked-reason;
+            clicked => { WizardBridge.proceed(); }
+        }
+    }
+}
+
+// Leaving keeps the draft (UI §8.2 "Resume"); abandoning is for drafts only.
+component Exits inherits HorizontalLayout {
+    spacing: 10px;
+    alignment: start;
+    WizButton {
+        label: "Leave for now";
+        clicked => { ShellBridge.navigate(Route.overview); }
+    }
+    if WizardBridge.can-abandon: WizButton {
+        label: "Abandon this draft";
+        clicked => { WizardBridge.request-abandon(); }
+    }
 }
 
 export component CreateWizardScreen inherits Rectangle {
+    property <bool> narrow: root.width < 900px;
     VerticalLayout {
-        padding-top: 32px;
-        padding-left: 48px;
-        padding-right: 48px;
+        padding-top: 28px;
+        padding-left: root.narrow ? 20px : 40px;
+        padding-right: root.narrow ? 20px : 40px;
         padding-bottom: 32px;
         spacing: 20px;
         alignment: start;
-        VerticalLayout {
-            spacing: 6px;
-            Kicker { text: "NEW SETUP · STEP " + WizardBridge.step + " OF 9"; }
-            Heading { text: "Create a setup"; font-size: 34px; wrap: word-wrap; }
-        }
-        Panel {
+
+        // Header: the setup, the network, the detail-level switch (UI §8).
+        if !root.narrow: HorizontalLayout {
+            spacing: 16px;
             VerticalLayout {
-                padding: 22px;
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 6px;
+                Kicker { text: WizardBridge.kicker; }
                 Text {
-                    text: "The create wizard is built in plan U3, on plan A9's wizard and safety model.";
-                    font-size: Theme.body-size;
+                    text: "On " + WizardBridge.network;
+                    font-size: Theme.body-min;
                     color: Theme.text-muted;
-                    wrap: word-wrap;
                 }
             }
+            VerticalLayout { alignment: center; Exits { } }
+            VerticalLayout { alignment: center; ModeSwitch { } }
         }
-        HorizontalLayout {
-            alignment: start;
-            IceButton {
-                label: "Cancel";
-                clicked => { ShellBridge.navigate(Route.overview); }
+        if root.narrow: VerticalLayout {
+            spacing: 10px;
+            Kicker { text: WizardBridge.kicker; }
+            Text {
+                text: "On " + WizardBridge.network;
+                font-size: Theme.body-min;
+                color: Theme.text-muted;
             }
+            HorizontalLayout { alignment: start; ModeSwitch { } }
+            Exits { }
         }
+
+        for g in WizardBridge.guidance: AmberCard {
+            lead: "WORK IN PROGRESS";
+            body: g;
+        }
+        if WizardBridge.resume-note != "": NoteCard {
+            lead: "RESUMED";
+            body: WizardBridge.resume-note;
+        }
+
+        if !root.narrow: HorizontalLayout {
+            spacing: 32px;
+            Rail { width: 230px; }
+            StepBody { horizontal-stretch: 1; narrow: false; }
+        }
+        if root.narrow: VerticalLayout {
+            spacing: 24px;
+            Rail { }
+            Rectangle { height: 1px; background: Theme.line; }
+            StepBody { narrow: true; }
+        }
+
     }
 }
