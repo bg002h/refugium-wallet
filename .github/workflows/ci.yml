@@ -1,0 +1,155 @@
+name: CI
+
+# Modelled on bg002h/mnemonic-refugium's ci.yml (plan A0): every job runs on
+# self-hosted runners (a Linux VM and a Windows VM) that bill no GitHub
+# Actions minutes. A manual run with `runners: github` uses GitHub's hosted
+# runners instead, for when the local machines are off; on a private repo
+# those bill (Windows 2x).
+#
+# mr-codec is a git dependency on the private bg002h/mnemonic-refugium repo.
+# .cargo/config.toml makes cargo fetch through the git CLI, so the runner's
+# own git credentials apply. When the repository secret MR_READ_TOKEN is set
+# (a fine-grained token with read access to mnemonic-refugium), the
+# GIT_CONFIG_* variables below rewrite github.com URLs to carry it; hosted
+# runners need it, self-hosted ones may already hold a credential.
+
+on:
+  push:
+    branches: [main, master, 'ci/**']
+    paths-ignore: ['design/**', '**/*.md']
+  pull_request:
+    paths-ignore: ['design/**', '**/*.md']
+  workflow_dispatch:
+    inputs:
+      runners:
+        description: "self-hosted (free) or github (bills minutes)"
+        type: choice
+        options: [self-hosted, github]
+        default: self-hosted
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  GIT_CONFIG_COUNT: ${{ secrets.MR_READ_TOKEN != '' && '1' || '0' }}
+  GIT_CONFIG_KEY_0: url.https://x-access-token:${{ secrets.MR_READ_TOKEN }}@github.com/.insteadOf
+  GIT_CONFIG_VALUE_0: https://github.com/
+
+jobs:
+  test:
+    name: nextest (${{ matrix.os }})
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && matrix.hosted || matrix.local) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: linux
+            local: '["self-hosted", "Linux"]'
+            hosted: '"ubuntu-latest"'
+          - os: windows
+            local: '["self-hosted", "Windows"]'
+            hosted: '"windows-latest"'
+    steps:
+      - uses: actions/checkout@v4
+      # yeslogic-fontconfig-sys links libfontconfig through pkg-config.
+      - name: Install fontconfig headers (hosted Linux only)
+        if: inputs.runners == 'github' && matrix.os == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev
+      # rust-toolchain.toml pins 1.92.0; this installs it.
+      - uses: dtolnay/rust-toolchain@1.92.0
+      - uses: Swatinem/rust-cache@v2
+        if: inputs.runners == 'github'
+      - name: Install cargo-nextest (pinned, checksum-verified)
+        uses: taiki-e/install-action@9983c65e42da123ff25d1f78505eb6de315aa172 # v2.87.20
+        with:
+          tool: cargo-nextest@0.9.146
+          fallback: none
+      # Debug profile at opt-level 2: debug_assertions (and the test hooks)
+      # stay on. Never --release here.
+      - run: cargo nextest run --locked --workspace --all-targets --no-fail-fast
+      - run: cargo test --locked --workspace --doc
+
+  clippy:
+    name: clippy (${{ matrix.os }})
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && matrix.hosted || matrix.local) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: linux
+            local: '["self-hosted", "Linux"]'
+            hosted: '"ubuntu-latest"'
+          - os: windows
+            local: '["self-hosted", "Windows"]'
+            hosted: '"windows-latest"'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install fontconfig headers (hosted Linux only)
+        if: inputs.runners == 'github' && matrix.os == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev
+      - uses: dtolnay/rust-toolchain@1.92.0
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        if: inputs.runners == 'github'
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+  fmt:
+    name: rustfmt
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.92.0
+        with:
+          components: rustfmt
+      - run: cargo fmt --all --check
+
+  policy:
+    # cargo-deny against the pinned advisory DB, the codec check, and the
+    # unwrap/expect deny check (each with its self-test).
+    name: deny, codec check, unwrap deny
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install fontconfig headers (hosted Linux only)
+        if: inputs.runners == 'github'
+        run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev
+      - uses: dtolnay/rust-toolchain@1.92.0
+        with:
+          components: clippy
+      - name: Install cargo-deny (pinned, checksum-verified)
+        uses: taiki-e/install-action@9983c65e42da123ff25d1f78505eb6de315aa172 # v2.87.20
+        with:
+          tool: cargo-deny@0.20.2
+          fallback: none
+      - run: bash scripts/deny.sh
+      - run: bash scripts/deny.sh --self-test
+      - run: bash scripts/codec-check.sh
+      - run: bash scripts/codec-check.sh --self-test
+      - run: bash scripts/check-unwrap-deny.sh
+
+  g13:
+    # Addendum G-13's one-machine reproducibility gate: two Nix builds per
+    # target from separate clones, compared bit for bit. Needs Nix with
+    # flakes; the self-hosted Linux VM has it, hosted runs install it.
+    name: G-13 reproducibility (linux, windows)
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: cachix/install-nix-action@v31
+        if: inputs.runners == 'github'
+      - run: bash scripts/g13-repro.sh linux windows
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: g13
+          path: target/g13/*.log
+          if-no-files-found: ignore
