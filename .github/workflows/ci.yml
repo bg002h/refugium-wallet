@@ -70,6 +70,16 @@ jobs:
     name: linux (nextest, clippy, clippy windows-gnu, fmt)
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
     steps:
+      # The Linux jobs share this runner's workspace, and a stopped G-13 run
+      # can leave read-only store trees under target/g13 that checkout's
+      # clean cannot remove (see the g13 job).
+      - name: Remove read-only G-13 stores left by a stopped run
+        if: inputs.runners != 'github'
+        run: |
+          if [ -d target/g13 ]; then
+            chmod -R u+w target/g13
+            rm -rf target/g13
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -159,6 +169,16 @@ jobs:
     name: deny, codec check, unwrap deny
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
     steps:
+      # The Linux jobs share this runner's workspace, and a stopped G-13 run
+      # can leave read-only store trees under target/g13 that checkout's
+      # clean cannot remove (see the g13 job).
+      - name: Remove read-only G-13 stores left by a stopped run
+        if: inputs.runners != 'github'
+        run: |
+          if [ -d target/g13 ]; then
+            chmod -R u+w target/g13
+            rm -rf target/g13
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -180,6 +200,16 @@ jobs:
     name: real windows (Xvfb)
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
     steps:
+      # The Linux jobs share this runner's workspace, and a stopped G-13 run
+      # can leave read-only store trees under target/g13 that checkout's
+      # clean cannot remove (see the g13 job).
+      - name: Remove read-only G-13 stores left by a stopped run
+        if: inputs.runners != 'github'
+        run: |
+          if [ -d target/g13 ]; then
+            chmod -R u+w target/g13
+            rm -rf target/g13
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -202,6 +232,16 @@ jobs:
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
     timeout-minutes: 300
     steps:
+      # A G-13 run stopped before its clean-up leaves read-only store trees
+      # under target/g13, and checkout's clean then fails on them. Make that
+      # one directory writable and remove it first (self-hosted only).
+      - name: Remove read-only G-13 stores left by a stopped run
+        if: inputs.runners != 'github'
+        run: |
+          if [ -d target/g13 ]; then
+            chmod -R u+w target/g13
+            rm -rf target/g13
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0

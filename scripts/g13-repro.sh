@@ -114,6 +114,11 @@ done
 
 storeA="$work/store-a"
 rootB="$work/store-b"   # bind-mounted over /nix inside B's namespace
+# Store trees are read-only (0555 dirs): left behind by a failed or stopped
+# run, they make the next checkout's clean fail. Wipe them on any exit; the
+# logs and SHA256SUMS stay for the artifact upload.
+trap '[ "${G13_KEEP:-0}" = 1 ] || { wipe "$storeA"; wipe "$rootB"; }' EXIT
+trap 'exit 130' INT TERM
 mkdir -p "$storeA" "$rootB/nix/store" "$rootB/nix/var/nix"
 # B's store holds this Nix and its closure only, registered from the host store.
 mapfile -t nixclosure < <(nix-store -qR "$nixpkg")
@@ -227,6 +232,4 @@ done
 echo "== HEAD $head: identical in both clean stores"
 echo "== SHA256SUMS ($work/SHA256SUMS)"
 cat "$work/SHA256SUMS"
-if [ "${G13_KEEP:-0}" != 1 ]; then
-  wipe "$storeA"; wipe "$rootB"
-fi
+# The stores are wiped by the EXIT trap (unless G13_KEEP=1).
