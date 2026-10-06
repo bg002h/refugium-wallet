@@ -1,0 +1,33 @@
+// A screen the shell routes to but that is not built yet. Each names the plan
+// phase that builds it.
+import { Theme } from "../theme.slint";
+import { Heading, Kicker, Panel } from "../widgets.slint";
+
+export component PlaceholderScreen inherits Rectangle {
+    in property <string> title;
+    in property <string> note;
+    VerticalLayout {
+        padding-top: 32px;
+        padding-left: 48px;
+        padding-right: 48px;
+        padding-bottom: 32px;
+        spacing: 20px;
+        alignment: start;
+        VerticalLayout {
+            spacing: 6px;
+            Kicker { text: "SAMPLE DATA"; }
+            Heading { text: root.title; font-size: 34px; wrap: word-wrap; }
+        }
+        Panel {
+            VerticalLayout {
+                padding: 22px;
+                Text {
+                    text: root.note;
+                    font-size: Theme.body-size;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}

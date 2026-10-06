@@ -1,0 +1,272 @@
+// Shared widgets of the shell. Every interactive element is a FocusScope with an
+// accessible role, a label, a default action and a visible focus ring
+// (UI §5.5; addendum §3 row "§5.5 keyboard operation").
+import { Theme } from "theme.slint";
+
+// The visible focus ring: a 2 px `ice` ring outside the control; on a `frost`
+// button a 2 px `ground` ring inside it (UI §5.1). Only present while the
+// control has keyboard focus. Tests find it by its type name.
+export component FocusRing inherits Rectangle {
+    in property <length> radius: 12px;
+    in property <bool> inner-ground: false;
+    // Placed by the control: x/y -4px, its own size + 8px.
+    border-radius: root.radius + 4px;
+    border-width: 2px;
+    border-color: Theme.ice;
+    accessible-role: none;
+    if root.inner-ground: Rectangle {
+        x: 2px;
+        y: 2px;
+        width: parent.width - 4px;
+        height: parent.height - 4px;
+        border-radius: root.radius + 2px;
+        border-width: 2px;
+        border-color: Theme.ground;
+    }
+}
+
+// Kicker text: small caps-style label with wide tracking.
+export component Kicker inherits Text {
+    font-family: Theme.body;
+    font-size: Theme.tag-min;
+    letter-spacing: 2px;
+    color: Theme.text-muted;
+}
+
+export component Heading inherits Text {
+    font-family: Theme.display;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+    color: Theme.text;
+}
+
+// Stroke icon drawn from SVG path data in a 24x24 view box. Decorative: its
+// control carries the name.
+export component Icon inherits Path {
+    in property <string> d;
+    commands: d;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    width: 18px;
+    height: 18px;
+    fill: transparent;
+    stroke-width: 1.8px;
+    stroke: Theme.text-muted;
+    accessible-role: none;
+}
+
+export component Dot inherits Rectangle {
+    in property <color> tone: Theme.ice;
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    background: tone;
+}
+
+// A real button: role, label, default action, keyboard focus and focus ring.
+// `icon-only` buttons draw only their icon; `label` is still their accessible name.
+export component IceButton inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    in property <bool> icon-only: false;
+    in property <bool> primary: false;
+    in property <bool> amber: false;
+    callback clicked;
+    min-height: Theme.min-target;
+    min-width: Theme.min-target;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: 10px;
+    background: root.amber ? Theme.amber
+        : root.primary ? (touch.has-hover ? Theme.frost-hover : Theme.frost)
+        : (touch.has-hover ? Theme.button-hover : transparent);
+    border-width: root.primary || root.amber ? 0px : 1px;
+    border-color: Theme.control-edge;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    focus := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        clicked => { focus.focus(); root.clicked(); }
+        mouse-cursor: pointer;
+    }
+    HorizontalLayout {
+        padding-left: root.icon-only ? 13px : 18px;
+        padding-right: root.icon-only ? 13px : 18px;
+        spacing: 8px;
+        alignment: center;
+        if root.icon != "": Icon {
+            d: root.icon;
+            y: (parent.height - self.height) / 2;
+            stroke: root.primary ? Theme.on-frost : Theme.text;
+        }
+        if !root.icon-only: Text {
+            text: root.label;
+            vertical-alignment: center;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            font-weight: root.primary || root.amber ? 600 : 500;
+            color: root.amber ? Theme.on-amber : root.primary ? Theme.on-frost : Theme.text;
+            accessible-role: none;
+        }
+    }
+    if focus.has-focus: FocusRing {
+        x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
+        radius: 10px;
+        inner-ground: root.primary;
+    }
+}
+
+// A sidebar destination: one of N, so it uses selection semantics, never a
+// checkbox (addendum §3).
+export component NavItem inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    in property <bool> active;
+    callback activated;
+    min-height: Theme.min-target;
+    min-width: Theme.min-target;
+    border-radius: 10px;
+    background: root.active ? Theme.nav-active : touch.has-hover ? Theme.nav-hover : transparent;
+    accessible-role: tab;
+    accessible-label: root.label;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.active;
+    accessible-action-default => { root.activated(); }
+    forward-focus: focus;
+    focus := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.activated();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        clicked => { focus.focus(); root.activated(); }
+        mouse-cursor: pointer;
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+        alignment: start;
+        Icon {
+            d: root.icon;
+            y: (parent.height - self.height) / 2;
+            stroke: root.active ? Theme.text : Theme.text-muted;
+        }
+        Text {
+            text: root.label;
+            vertical-alignment: center;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            font-weight: root.active ? 500 : 400;
+            color: root.active ? Theme.text : Theme.text-muted;
+            accessible-role: none;
+        }
+    }
+    if focus.has-focus: FocusRing {
+        x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
+        radius: 10px;
+    }
+}
+
+// The persistent non-mainnet band, in the `network` token (UI §4.2).
+export component NetworkBand inherits Rectangle {
+    in property <string> label;
+    min-height: 28px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: 8px;
+    background: Theme.network-ground;
+    accessible-role: text;
+    accessible-label: "Network: " + root.label;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        Text {
+            text: root.label;
+            vertical-alignment: center;
+            font-family: Theme.body;
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 0.6px;
+            color: Theme.network-text;
+            accessible-role: none;
+        }
+    }
+}
+
+export component Panel inherits Rectangle {
+    border-radius: 16px;
+    background: Theme.panel;
+    border-width: 1px;
+    border-color: Theme.line;
+}
+
+// The background used by every screen: deep night blue with an icy glow.
+export component IceGround inherits Rectangle {
+    in property <length> glow-x: 0.7 * self.width;
+    background: Theme.ground;
+    clip: true;
+    Rectangle {
+        x: root.glow-x - 700px;
+        y: -520px;
+        width: 1400px;
+        height: 1000px;
+        background: @radial-gradient(circle, Theme.glow 0%, Theme.glow-mid 30%, Theme.ground 70%);
+    }
+    @children
+}
+
+// The shield cropped from the logo concept, as in the mockup.
+export component Shield inherits Rectangle {
+    in property <float> scale: 1.0;
+    width: 56px * root.scale;
+    height: 62px * root.scale;
+    clip: true;
+    Image {
+        source: @image-url("img/logo.png");
+        x: -31px * root.scale;
+        y: -15px * root.scale;
+        width: 117px * root.scale;
+        image-rendering: smooth;
+        accessible-role: image;
+        accessible-label: "Refugium shield";
+    }
+}
+
+export component Brand inherits HorizontalLayout {
+    spacing: 12px;
+    alignment: start;
+    Shield { }
+    VerticalLayout {
+        alignment: center;
+        spacing: 2px;
+        Text {
+            text: "REFUGIUM";
+            font-family: Theme.display;
+            font-weight: 700;
+            font-size: 20px;
+            letter-spacing: 2.4px;
+            color: Theme.text;
+        }
+        Text {
+            text: "TIMELOCKED COLD STORAGE";
+            font-size: Theme.tag-min;
+            letter-spacing: 1.8px;
+            color: Theme.text-muted;
+        }
+    }
+}

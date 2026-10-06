@@ -1,0 +1,51 @@
+// Create wizard (UI §8; plan U3). OWNED BY THE CREATE-WIZARD WORK: edit this
+// directory (ui/wizard/), src/wizard.rs and refugium-view's `wizard` module.
+//
+// Wiring already in place:
+//   - ui/shell.slint shows `CreateWizardScreen` for Route.create-wizard;
+//   - ui/app.slint exports `WizardBridge`, so Rust reaches it with
+//     `app.global::<WizardBridge>()` (src/wizard.rs `install`);
+//   - leaving the wizard goes through `ShellBridge.navigate(Route.overview)`.
+// The wizard's step rail stacks above the content on a narrow window (UI §6).
+import { Theme } from "../theme.slint";
+import { Heading, Kicker, IceButton, Panel } from "../widgets.slint";
+import { ShellBridge, Route } from "../bridge.slint";
+
+export global WizardBridge {
+    // Placeholder until plan U3: the current step, 1 to 9.
+    in property <int> step: 1;
+}
+
+export component CreateWizardScreen inherits Rectangle {
+    VerticalLayout {
+        padding-top: 32px;
+        padding-left: 48px;
+        padding-right: 48px;
+        padding-bottom: 32px;
+        spacing: 20px;
+        alignment: start;
+        VerticalLayout {
+            spacing: 6px;
+            Kicker { text: "NEW SETUP · STEP " + WizardBridge.step + " OF 9"; }
+            Heading { text: "Create a setup"; font-size: 34px; wrap: word-wrap; }
+        }
+        Panel {
+            VerticalLayout {
+                padding: 22px;
+                Text {
+                    text: "The create wizard is built in plan U3, on plan A9's wizard and safety model.";
+                    font-size: Theme.body-size;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            IceButton {
+                label: "Cancel";
+                clicked => { ShellBridge.navigate(Route.overview); }
+            }
+        }
+    }
+}

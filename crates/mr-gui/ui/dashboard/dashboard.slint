@@ -1,0 +1,56 @@
+// Dashboard (UI §7; plan U2). OWNED BY THE DASHBOARD WORK: edit this directory
+// (ui/dashboard/), src/dashboard.rs and refugium-view's `dashboard` module.
+//
+// Wiring already in place:
+//   - ui/shell.slint shows `DashboardScreen` for Route.overview;
+//   - ui/app.slint exports `DashboardBridge`, so Rust reaches it with
+//     `app.global::<DashboardBridge>()` (src/dashboard.rs `install`);
+//   - navigation goes through `ShellBridge.navigate(Route.x)`.
+// Add the dashboard's view-model properties and callbacks to DashboardBridge.
+import { Theme } from "../theme.slint";
+import { Heading, Kicker, IceButton, Panel } from "../widgets.slint";
+import { ShellBridge, Route } from "../bridge.slint";
+
+export global DashboardBridge {
+    // Placeholder until plan U2: the network's unit, set from the open profile.
+    in property <string> unit: "BTC";
+}
+
+export component DashboardScreen inherits Rectangle {
+    VerticalLayout {
+        padding-top: 32px;
+        padding-left: 48px;
+        padding-right: 48px;
+        padding-bottom: 32px;
+        spacing: 20px;
+        alignment: start;
+        HorizontalLayout {
+            spacing: 16px;
+            VerticalLayout {
+                spacing: 6px;
+                horizontal-stretch: 1;
+                Kicker { text: "OVERVIEW · SAMPLE DATA"; }
+                Heading { text: "Where your bitcoin rests"; font-size: 34px; wrap: word-wrap; }
+            }
+            VerticalLayout {
+                alignment: end;
+                IceButton {
+                    label: "New setup";
+                    primary: true;
+                    clicked => { ShellBridge.navigate(Route.create-wizard); }
+                }
+            }
+        }
+        Panel {
+            VerticalLayout {
+                padding: 22px;
+                Text {
+                    text: "The dashboard is built in plan U2, on plan A2's setup model. Amounts here will be in " + DashboardBridge.unit + ".";
+                    font-size: Theme.body-size;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}

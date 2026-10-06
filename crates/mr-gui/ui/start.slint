@@ -1,0 +1,135 @@
+// The start screen (UI §6): pick a profile (UI §4.2), open a setup from its
+// plates (UI §12), or report a lost or compromised Refugium computer (UI §7).
+import { Theme } from "theme.slint";
+import { Brand, Heading, Kicker, IceButton, NetworkBand, FocusRing, Dot, Panel } from "widgets.slint";
+import { ProfileItem } from "bridge.slint";
+
+// One profile, as a real button.
+component ProfileCard inherits Rectangle {
+    in property <ProfileItem> profile;
+    callback open;
+    min-height: Theme.min-target;
+    border-radius: 14px;
+    background: touch.has-hover ? Theme.panel-raised : Theme.panel;
+    border-width: 1px;
+    border-color: Theme.control-edge;
+    accessible-role: button;
+    accessible-label: "Open profile " + root.profile.name + ", " + root.profile.network
+        + (root.profile.chain-label != "" ? " (" + root.profile.chain-label + ")" : "");
+    accessible-description: root.profile.notice;
+    accessible-action-default => { root.open(); }
+    forward-focus: focus;
+    focus := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.open();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        clicked => { focus.focus(); root.open(); }
+        mouse-cursor: pointer;
+    }
+    VerticalLayout {
+        padding: 18px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 12px;
+            Text {
+                text: root.profile.name;
+                font-family: Theme.body;
+                font-size: 18px;
+                font-weight: 600;
+                color: Theme.text;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                accessible-role: none;
+            }
+            if root.profile.band != "": NetworkBand { label: root.profile.band; }
+            if root.profile.band == "": Text {
+                text: root.profile.network;
+                font-size: Theme.body-min;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+        Text {
+            text: root.profile.node-label;
+            font-family: Theme.mono;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
+            accessible-role: none;
+        }
+        if root.profile.notice != "": Text {
+            text: root.profile.notice;
+            font-size: Theme.body-min;
+            color: Theme.amber;
+            wrap: word-wrap;
+        }
+    }
+    if focus.has-focus: FocusRing {
+        x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
+        radius: 14px;
+    }
+}
+
+export component StartScreen inherits Rectangle {
+    in property <[ProfileItem]> profiles;
+    callback open-profile(int);
+    callback open-from-plates();
+    callback report-compromise();
+
+    Flickable {
+        content-height: col.preferred-height;
+        col := VerticalLayout {
+            padding-top: 48px;
+            padding-bottom: 48px;
+            padding-left: 32px;
+            padding-right: 32px;
+            spacing: 28px;
+            alignment: start;
+            HorizontalLayout {
+                alignment: center;
+                VerticalLayout {
+                    max-width: 720px;
+                    spacing: 28px;
+                    Brand { }
+                    VerticalLayout {
+                        spacing: 6px;
+                        Kicker { text: "START"; }
+                        Heading { text: "Choose a profile"; font-size: 30px; wrap: word-wrap; }
+                        Text {
+                            text: "Each profile is one Bitcoin network, with its own encrypted file, node and setups.";
+                            font-size: Theme.body-size;
+                            color: Theme.text-muted;
+                            wrap: word-wrap;
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 12px;
+                        for p[i] in root.profiles: ProfileCard {
+                            profile: p;
+                            open => { root.open-profile(i); }
+                        }
+                    }
+                    Rectangle { height: 1px; background: Theme.line; }
+                    VerticalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        HorizontalLayout {
+                            alignment: start;
+                            IceButton { label: "Open a setup from its plates"; clicked => { root.open-from-plates(); } }
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            IceButton { label: "Report a lost or compromised Refugium computer"; clicked => { root.report-compromise(); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

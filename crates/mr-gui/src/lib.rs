@@ -1,0 +1,21 @@
+//! `mr-gui`: the Refugium Wallet desktop app (plan U1 shell).
+//!
+//! The crate root holds module declarations only. Every hand-written module
+//! starts with `#![deny(clippy::unwrap_used, clippy::expect_used)]` (addendum
+//! G-5a); `ui` (the generated Slint module) is the one exception, and
+//! `scripts/check-unwrap-deny.sh` checks both facts.
+
+pub mod args;
+pub mod child;
+pub mod dashboard;
+pub mod diagnostics;
+pub mod launcher;
+pub mod libcheck;
+pub mod message_child;
+pub mod protocol;
+pub mod screenshot;
+pub mod shell;
+pub mod test_hooks;
+pub mod ui;
+pub mod wizard;
+pub mod worker;

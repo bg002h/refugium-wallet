@@ -1,0 +1,259 @@
+// The app shell (plan U1; UI §6): the start screen, then a left sidebar, the
+// routed content and the footer. On a narrow window the sidebar stacks above
+// the content.
+import { Theme } from "theme.slint";
+import { Brand, IceButton, NavItem, NetworkBand, IceGround, Dot } from "widgets.slint";
+import { Route, ProfileItem, ShellBridge } from "bridge.slint";
+import { StartScreen } from "start.slint";
+import { PlaceholderScreen } from "screens/placeholder.slint";
+import { DashboardScreen } from "dashboard/dashboard.slint";
+import { CreateWizardScreen } from "wizard/create.slint";
+
+component Sidebar inherits Rectangle {
+    in property <ProfileItem> profile;
+    in property <Route> route;
+    callback switch-profile();
+
+    VerticalLayout {
+        padding-top: 28px;
+        padding-bottom: 20px;
+        padding-left: 20px;
+        padding-right: 20px;
+        spacing: 22px;
+        alignment: start;
+        Brand { }
+        // The open profile: name, network and chain, and UI §4.2's testnet3 text.
+        HorizontalLayout {
+            spacing: 8px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                alignment: center;
+                Text {
+                    text: root.profile.name;
+                    font-size: Theme.body-size;
+                    font-weight: 600;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: root.profile.network
+                        + (root.profile.chain-label != "" ? " · " + root.profile.chain-label : "");
+                    font-size: Theme.body-min;
+                    color: Theme.text-muted;
+                }
+            }
+            // Icon-only: its accessible name is its label.
+            IceButton {
+                label: "Switch profile";
+                icon-only: true;
+                icon: "M4 7h13l-3-3 M20 17H7l3 3";
+                clicked => { root.switch-profile(); }
+            }
+        }
+        if root.profile.notice != "": Text {
+            text: root.profile.notice;
+            font-size: Theme.body-min;
+            color: Theme.amber;
+            wrap: word-wrap;
+        }
+        VerticalLayout {
+            spacing: 4px;
+            NavItem {
+                label: "Overview";
+                icon: "M3 3h7v9H3z M14 3h7v5h-7z M14 12h7v9h-7z M3 16h7v5H3z";
+                active: root.route == Route.overview;
+                activated => { ShellBridge.navigate(Route.overview); }
+            }
+            NavItem {
+                label: "Receive";
+                icon: "M12 4v12 M6 10l6 6 6-6 M5 20h14";
+                active: root.route == Route.receive;
+                activated => { ShellBridge.navigate(Route.receive); }
+            }
+            NavItem {
+                label: "Epochs";
+                icon: "M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0z M12 7v5l3 2";
+                active: root.route == Route.epochs;
+                activated => { ShellBridge.navigate(Route.epochs); }
+            }
+            NavItem {
+                label: "Setups";
+                icon: "M12 3l8 4v5c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V7z";
+                active: root.route == Route.setups;
+                activated => { ShellBridge.navigate(Route.setups); }
+            }
+            NavItem {
+                label: "Plates & kits";
+                icon: "M4 5h16v14H4z M8 9h8 M8 13h5";
+                active: root.route == Route.plates-kits;
+                activated => { ShellBridge.navigate(Route.plates-kits); }
+            }
+            NavItem {
+                label: "Signers";
+                icon: "M7 3h10v18H7z M10 17h4";
+                active: root.route == Route.signers;
+                activated => { ShellBridge.navigate(Route.signers); }
+            }
+            NavItem {
+                label: "Recovery manual";
+                icon: "M5 4h11l3 3v13H5z M9 10h6 M9 14h6";
+                active: root.route == Route.recovery-manual;
+                activated => { ShellBridge.navigate(Route.recovery-manual); }
+            }
+        }
+    }
+}
+
+// The routed content. Each screen owns its file; this is the only router.
+component Content inherits Rectangle {
+    in property <Route> route;
+    if root.route == Route.overview: DashboardScreen { }
+    if root.route == Route.create-wizard: CreateWizardScreen { }
+    if root.route == Route.receive: PlaceholderScreen {
+        title: "Receive";
+        note: "Receive, with its hand-out refusals and their ways out, is built in plan U2.";
+    }
+    if root.route == Route.epochs: PlaceholderScreen {
+        title: "Epochs";
+        note: "The epoch horizon is built in plan U2, on plan A2's setup model.";
+    }
+    if root.route == Route.setups: PlaceholderScreen {
+        title: "Setups";
+        note: "Several setups, and a new setup from the existing bundle, are built in plan U6.";
+    }
+    if root.route == Route.plates-kits: PlaceholderScreen {
+        title: "Plates & kits";
+        note: "Plates and kit sheets are built in plans U3 and U5.";
+    }
+    if root.route == Route.signers: PlaceholderScreen {
+        title: "Signers";
+        note: "Signers are built on plan A3a and A3b.";
+    }
+    if root.route == Route.recovery-manual: PlaceholderScreen {
+        title: "Recovery manual";
+        note: "The recovery manual pages are built in plan U5.";
+    }
+    if root.route == Route.open-from-plates: PlaceholderScreen {
+        title: "Open a setup from its plates";
+        note: "Opening a setup from its plates is built in plan U6.";
+    }
+    if root.route == Route.report-compromise: PlaceholderScreen {
+        title: "Report a lost or compromised Refugium computer";
+        note: "The compromise flow is built in plan U6.";
+    }
+}
+
+// UI §6: the node state, the network band when not mainnet, and the tagline.
+component Footer inherits Rectangle {
+    in property <string> node-label;
+    in property <string> band;
+    in property <string> tagline;
+    in property <bool> narrow;
+    min-height: 52px;
+    background: Theme.panel-deep;
+    Rectangle { y: 0; height: 1px; background: Theme.line; }
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 16px;
+        HorizontalLayout {
+            spacing: 8px;
+            horizontal-stretch: 0;
+            Dot { y: (parent.height - self.height) / 2; }
+            Text {
+                text: root.node-label;
+                font-family: Theme.mono;
+                font-size: Theme.body-min;
+                color: Theme.text;
+                vertical-alignment: center;
+            }
+        }
+        if root.band != "": NetworkBand { label: root.band; }
+        Rectangle { horizontal-stretch: 1; }
+        if !root.narrow: Text {
+            text: root.tagline;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "Refugium";
+    preferred-width: 1440px;
+    preferred-height: 1080px;
+    min-width: 360px;
+    min-height: 560px;
+    background: Theme.ground;
+    default-font-family: Theme.body;
+    default-font-size: Theme.body-size;
+
+    in property <[ProfileItem]> profiles;
+    in property <ProfileItem> active-profile;
+    in property <string> node-label;
+    in property <string> band;
+    in property <string> tagline;
+    callback open-profile(int);
+    callback switch-profile();
+
+    property <bool> narrow: root.width < Theme.narrow-below;
+
+    IceGround {
+        if ShellBridge.route == Route.start: StartScreen {
+            profiles: root.profiles;
+            open-profile(i) => { root.open-profile(i); }
+            open-from-plates => { ShellBridge.navigate(Route.open-from-plates); }
+            report-compromise => { ShellBridge.navigate(Route.report-compromise); }
+        }
+        if ShellBridge.route != Route.start && !root.narrow: HorizontalLayout {
+            Rectangle {
+                width: 300px;
+                Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
+                Sidebar {
+                    profile: root.active-profile;
+                    route: ShellBridge.route;
+                    switch-profile => { root.switch-profile(); }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                Flickable {
+                    vertical-stretch: 1;
+                    content-height: max(self.height, wide-content.preferred-height);
+                    wide-content := Content { route: ShellBridge.route; }
+                }
+                Footer {
+                    node-label: root.node-label;
+                    band: root.band;
+                    tagline: root.tagline;
+                    narrow: false;
+                }
+            }
+        }
+        if ShellBridge.route != Route.start && root.narrow: VerticalLayout {
+            Flickable {
+                vertical-stretch: 1;
+                content-height: stack.preferred-height;
+                stack := VerticalLayout {
+                    Sidebar {
+                        profile: root.active-profile;
+                        route: ShellBridge.route;
+                        switch-profile => { root.switch-profile(); }
+                    }
+                    Rectangle { height: 1px; background: Theme.line; }
+                    Content { route: ShellBridge.route; min-height: 480px; }
+                }
+            }
+            Footer {
+                node-label: root.node-label;
+                band: root.band;
+                tagline: root.tagline;
+                narrow: true;
+            }
+        }
+    }
+}

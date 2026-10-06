@@ -1,0 +1,67 @@
+//! Where the shell can be (UI §6).
+
+/// A place in the app.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Route {
+    /// The start screen: pick a profile, open a setup from its plates, or report
+    /// a lost or compromised Refugium computer.
+    Start,
+    /// Sidebar: Overview (the dashboard, UI §7; plan U2).
+    Overview,
+    /// Sidebar: Receive.
+    Receive,
+    /// Sidebar: Epochs.
+    Epochs,
+    /// Sidebar: Setups.
+    Setups,
+    /// Sidebar: Plates & kits.
+    PlatesKits,
+    /// Sidebar: Signers.
+    Signers,
+    /// Sidebar: Recovery manual (plan U5).
+    RecoveryManual,
+    /// The create wizard (UI §8; plan U3).
+    CreateWizard,
+    /// Start screen: open a setup from its plates (UI §12; plan U6).
+    OpenFromPlates,
+    /// Start screen: report a lost or compromised Refugium computer (UI §7; plan U6).
+    ReportCompromise,
+}
+
+impl Route {
+    /// The sidebar, in the spec's order (UI §6).
+    pub const SIDEBAR: [Route; 7] = [
+        Route::Overview,
+        Route::Receive,
+        Route::Epochs,
+        Route::Setups,
+        Route::PlatesKits,
+        Route::Signers,
+        Route::RecoveryManual,
+    ];
+
+    /// The route's label.
+    pub fn label(self) -> &'static str {
+        match self {
+            Route::Start => "Start",
+            Route::Overview => "Overview",
+            Route::Receive => "Receive",
+            Route::Epochs => "Epochs",
+            Route::Setups => "Setups",
+            Route::PlatesKits => "Plates & kits",
+            Route::Signers => "Signers",
+            Route::RecoveryManual => "Recovery manual",
+            Route::CreateWizard => "New setup",
+            Route::OpenFromPlates => "Open a setup from its plates",
+            Route::ReportCompromise => "Report a lost or compromised Refugium computer",
+        }
+    }
+
+    /// Whether the route needs an open profile.
+    pub fn needs_profile(self) -> bool {
+        !matches!(
+            self,
+            Route::Start | Route::OpenFromPlates | Route::ReportCompromise
+        )
+    }
+}

@@ -1,0 +1,62 @@
+[workspace]
+resolver = "3"
+members = ["crates/mr-gui", "crates/refugium-view"]
+
+[workspace.package]
+version = "0.1.0-dev"
+edition = "2024"
+rust-version = "1.92"
+license = "MIT OR Unlicense"
+repository = "https://github.com/bg002h/refugium-wallet"
+publish = false
+
+# NOTE (plan A0, addendum G-5a): there is deliberately NO [workspace.lints]
+# table. `mr-gui` includes the module `slint::include_modules!` generates,
+# which emits `.unwrap()`, so clippy's `unwrap_used`/`expect_used` are denied
+# per hand-written module in `mr-gui` and per crate (its own [lints] table) in
+# each GUI-free crate. `scripts/check-unwrap-deny.sh` enforces both.
+
+[workspace.dependencies]
+# Addendum G-1: exactly these features, default features off. No Qt, no Skia.
+slint = { version = "=1.18.1", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "accessibility",
+    "backend-winit",
+    "renderer-femtovg",
+    "renderer-software",
+    "unstable-winit-030",
+] }
+slint-build = "=1.18.1"
+# Addendum G-19: internal crate outside semver, so a dev-dependency pinned exactly.
+i-slint-backend-testing = "=1.18.1"
+refugium-view = { path = "crates/refugium-view" }
+# Plan A0: the online build takes mr-codec WITHOUT the `sitting` feature
+# (plan A0d/D13; the feature itself arrives with plan M0d). Pinned by git rev
+# to mnemonic-refugium master a63892c.
+mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "a63892ccdda56775faaa786bd844821ac9b0a76c", default-features = false }
+
+# Repeated exactly from mnemonic-refugium's workspace (a63892c): md-codec's own
+# `[patch]` does not apply to a dependent workspace, and mr-codec's does not
+# either, so the same rust-miniscript rev is patched here. Upstream master
+# ff4732e carries PR #953 (taptree Display), in no release through 13.1.0.
+[patch.crates-io]
+miniscript = { git = "https://github.com/rust-bitcoin/rust-miniscript", rev = "ff4732e5f75aa555682343cb180fa72ee3e8e9d5" }
+
+# Keep debug assertions and overflow checks; raise the optimisation level
+# instead of reaching for --release (CLAUDE.md; plan §7).
+[profile.test]
+opt-level = 2
+
+[profile.dev]
+opt-level = 2
+
+# Addendum G-11.
+[profile.release]
+codegen-units = 1
+lto = "fat"
+opt-level = 3
+panic = "abort"
+strip = true
+debug = false
+incremental = false

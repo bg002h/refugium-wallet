@@ -1,0 +1,344 @@
+//! The launcher's paths, on the real binary (addendum G-4 "Tests force each
+//! path", G-5a; plan U1 Done-when: "a provoked crash and a provoked start
+//! failure show the spec's texts verbatim, with no log file written").
+//!
+//! Faults are injected through `REFUGIUM_TEST_HOOK` (debug builds only, see
+//! `mr_gui::test_hooks`). Desktop helpers are fakes on a private `PATH` that
+//! record their arguments outside the watched directories.
+#![cfg(target_os = "linux")]
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+const EXE: &str = env!("CARGO_BIN_EXE_mr-gui");
+const SENTINEL: &str = "PLANTED-PAYLOAD";
+
+struct Sandbox {
+    root: PathBuf,
+    /// HOME, XDG dirs, TMPDIR and the cwd live here; it must stay empty.
+    watched: PathBuf,
+    bin: PathBuf,
+    log: PathBuf,
+}
+
+impl Sandbox {
+    fn new(name: &str) -> Self {
+        let root = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join("launcher")
+            .join(name);
+        let _ = std::fs::remove_dir_all(&root);
+        let watched = root.join("watched");
+        for d in [
+            "home", "config", "cache", "data", "state", "runtime", "tmp", "cwd",
+        ] {
+            std::fs::create_dir_all(watched.join(d)).unwrap();
+        }
+        let (bin, log) = (root.join("bin"), root.join("log"));
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::create_dir_all(&log).unwrap();
+        Sandbox {
+            root,
+            watched,
+            bin,
+            log,
+        }
+    }
+
+    /// A fake helper that records its arguments and exits with `status`.
+    fn helper(&self, name: &str, status: i32) {
+        let p = self.bin.join(name);
+        let script = format!(
+            "#!/bin/sh\nfor a in \"$@\"; do printf '%s\\0' \"$a\"; done > '{}/{name}.args'\nexit {status}\n",
+            self.log.display()
+        );
+        std::fs::write(&p, script).unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    fn helper_args(&self, name: &str) -> Option<Vec<String>> {
+        let raw = std::fs::read(self.log.join(format!("{name}.args"))).ok()?;
+        Some(
+            raw.split(|b| *b == 0)
+                .filter(|s| !s.is_empty())
+                .map(|s| String::from_utf8_lossy(s).into_owned())
+                .collect(),
+        )
+    }
+
+    fn run(&self, hooks: &str, args: &[&str], extra: &[(&str, &str)]) -> Output {
+        let w = &self.watched;
+        let mut cmd = Command::new(EXE);
+        cmd.args(args)
+            .current_dir(w.join("cwd"))
+            .env_clear()
+            .env("PATH", &self.bin)
+            .env("HOME", w.join("home"))
+            .env("XDG_CONFIG_HOME", w.join("config"))
+            .env("XDG_CACHE_HOME", w.join("cache"))
+            .env("XDG_DATA_HOME", w.join("data"))
+            .env("XDG_STATE_HOME", w.join("state"))
+            .env("XDG_RUNTIME_DIR", w.join("runtime"))
+            .env("TMPDIR", w.join("tmp"))
+            .env("REFUGIUM_TEST_HOOK", hooks)
+            .env("REFUGIUM_TEST_FIRST_FRAME_TIMEOUT_MS", "3000");
+        for (k, v) in extra {
+            cmd.env(k, v);
+        }
+        cmd.output().unwrap()
+    }
+
+    /// No file anywhere under the watched directories (G-4 no-write test;
+    /// UI §10.3 "No log file is written").
+    fn assert_nothing_written(&self) {
+        let mut files = Vec::new();
+        walk(&self.watched, &mut files);
+        assert!(files.is_empty(), "files written: {files:?}");
+    }
+}
+
+fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+    for e in std::fs::read_dir(dir).unwrap() {
+        let p = e.unwrap().path();
+        if p.is_dir() {
+            walk(&p, out);
+        } else {
+            out.push(p);
+        }
+    }
+}
+
+fn stderr(o: &Output) -> String {
+    String::from_utf8_lossy(&o.stderr).into_owned()
+}
+
+fn version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
+
+#[test]
+fn provoked_crash_shows_the_crash_text_verbatim() {
+    let s = Sandbox::new("crash");
+    s.helper("zenity", 0);
+    let o = s.run(
+        "assume-window-system,ui-crash-after-first-frame,message-child-fail",
+        &[],
+        &[],
+    );
+    assert!(!o.status.success());
+    let err = stderr(&o);
+    let head = format!(
+        "Refugium stopped unexpectedly.\n\nVersion {}, at crates/mr-gui/src/child.rs:",
+        version()
+    );
+    assert!(err.contains(&head), "stderr: {err}");
+    // Hardware graphics were in use and the crash came at once: the hint.
+    assert!(
+        err.contains("\n\nTry starting it with --software-render.\n"),
+        "stderr: {err}"
+    );
+    // The helper got the same text, after the message-only child failed.
+    let args = s.helper_args("zenity").unwrap();
+    let msg = args.last().unwrap();
+    assert!(msg.starts_with(&head), "{msg}");
+    assert!(
+        msg.ends_with("Try starting it with --software-render."),
+        "{msg}"
+    );
+    // Never the panic payload (G-5a), anywhere.
+    assert!(!err.contains(SENTINEL));
+    assert!(!msg.contains(SENTINEL));
+    assert!(!String::from_utf8_lossy(&o.stdout).contains(SENTINEL));
+    s.assert_nothing_written();
+}
+
+#[test]
+fn crash_of_the_software_child_has_no_hint() {
+    // --software-render: the software renderer has already been tried.
+    let s = Sandbox::new("crash-software");
+    let o = s.run(
+        "assume-window-system,ui-crash-after-first-frame,message-child-ok",
+        &["--software-render"],
+        &[],
+    );
+    assert!(!o.status.success());
+    let err = stderr(&o);
+    assert!(err.contains("Refugium stopped unexpectedly."), "{err}");
+    assert!(!err.contains("--software-render"), "{err}");
+    s.assert_nothing_written();
+}
+
+#[test]
+fn software_switch_by_environment() {
+    let s = Sandbox::new("crash-software-env");
+    let o = s.run(
+        "assume-window-system,ui-crash-after-first-frame,message-child-ok",
+        &[],
+        &[("REFUGIUM_SOFTWARE_RENDER", "1")],
+    );
+    let err = stderr(&o);
+    assert!(err.contains("Refugium stopped unexpectedly."), "{err}");
+    assert!(!err.contains("--software-render"), "{err}");
+}
+
+#[test]
+fn provoked_start_failure_shows_the_start_text_verbatim() {
+    let s = Sandbox::new("start-failure");
+    s.helper("zenity", 1); // fails: the next helper is tried
+    s.helper("kdialog", 0);
+    let o = s.run(
+        "assume-window-system,ui-fail-before-first-frame,message-child-fail",
+        &[],
+        &[],
+    );
+    assert!(!o.status.success());
+    let err = stderr(&o);
+    let head = format!(
+        "Refugium could not start on this computer.\n\nVersion {}, at crates/mr-gui/src/child.rs:",
+        version()
+    );
+    assert!(err.contains(&head), "{err}");
+    assert!(
+        err.contains("To see why, run mr-gui --diagnostic from a terminal."),
+        "{err}"
+    );
+    // Never the software hint on a start failure (UI §10.3).
+    assert!(!err.contains("--software-render"), "{err}");
+    assert!(!err.contains(SENTINEL));
+    assert!(s.helper_args("zenity").is_some(), "zenity was tried first");
+    let msg = s.helper_args("kdialog").unwrap().last().unwrap().clone();
+    assert!(msg.starts_with(&head), "{msg}");
+    s.assert_nothing_written();
+}
+
+#[test]
+fn start_failure_with_no_helper_still_reaches_stderr() {
+    let s = Sandbox::new("start-failure-no-helper");
+    let o = s.run(
+        "assume-window-system,ui-fail-before-first-frame,message-child-fail",
+        &[],
+        &[],
+    );
+    assert!(!o.status.success());
+    assert!(stderr(&o).contains("Refugium could not start on this computer."));
+    s.assert_nothing_written();
+}
+
+#[test]
+fn femtovg_failure_falls_back_to_software() {
+    let s = Sandbox::new("fallback");
+    s.helper("zenity", 0);
+    let o = s.run(
+        "assume-window-system,ui-femtovg-fails",
+        &["--diagnostic"],
+        &[],
+    );
+    assert!(o.status.success(), "{}", stderr(&o));
+    let err = stderr(&o);
+    assert!(err.contains("femtovg child ended: BeforeFrame"), "{err}");
+    assert!(err.contains("software child ended: AfterFrame"), "{err}");
+    assert!(s.helper_args("zenity").is_none(), "no message on success");
+    assert!(!err.contains(SENTINEL));
+    s.assert_nothing_written();
+}
+
+#[test]
+fn a_hang_before_the_first_frame_times_out_and_falls_back() {
+    let s = Sandbox::new("hang");
+    let o = s.run(
+        "assume-window-system,ui-hang,message-child-ok",
+        &["--diagnostic"],
+        &[("REFUGIUM_TEST_FIRST_FRAME_TIMEOUT_MS", "800")],
+    );
+    let err = stderr(&o);
+    assert!(
+        err.contains("femtovg child ended: BeforeFrame { timed_out: true"),
+        "{err}"
+    );
+    assert!(
+        err.contains("software child ended: BeforeFrame { timed_out: true"),
+        "{err}"
+    );
+    assert!(
+        err.contains("Refugium could not start on this computer."),
+        "{err}"
+    );
+    assert!(!o.status.success());
+}
+
+#[test]
+fn missing_gl_skips_femtovg() {
+    let s = Sandbox::new("no-gl");
+    let o = s.run(
+        "assume-window-system,assume-no-gl,ui-exit-cleanly",
+        &["--diagnostic"],
+        &[],
+    );
+    assert!(o.status.success());
+    let err = stderr(&o);
+    assert!(!err.contains("femtovg child"), "{err}");
+    assert!(err.contains("software child ended: AfterFrame"), "{err}");
+}
+
+#[test]
+fn missing_xkbcommon_x11_names_it_and_its_package() {
+    // Addendum G-4 tests: a missing xkbcommon-x11, with a fake helper on PATH.
+    let s = Sandbox::new("missing-lib");
+    s.helper("zenity", 0);
+    let o = s.run(
+        "",
+        &[],
+        &[("REFUGIUM_TEST_MISSING_SONAME", "libxkbcommon-x11.so.0")],
+    );
+    assert!(!o.status.success());
+    let err = stderr(&o);
+    assert!(
+        err.starts_with("Refugium could not start on this computer."),
+        "{err}"
+    );
+    assert!(
+        err.contains("libxkbcommon-x11.so.0 (libxkbcommon-x11-0 / libxkbcommon-x11)"),
+        "{err}"
+    );
+    let msg = s.helper_args("zenity").unwrap().last().unwrap().clone();
+    assert!(msg.contains("libxkbcommon-x11.so.0"));
+    s.assert_nothing_written();
+}
+
+#[test]
+fn missing_library_with_no_helper_goes_to_stderr() {
+    let s = Sandbox::new("missing-lib-no-helper");
+    let o = s.run(
+        "",
+        &[],
+        &[("REFUGIUM_TEST_MISSING_SONAME", "libxkbcommon-x11.so.0")],
+    );
+    assert!(!o.status.success());
+    assert!(stderr(&o).contains("libxkbcommon-x11.so.0"));
+}
+
+#[test]
+fn diagnostics_only_on_request() {
+    let s = Sandbox::new("quiet");
+    let o = s.run("assume-window-system,ui-exit-cleanly", &[], &[]);
+    assert!(o.status.success());
+    assert_eq!(stderr(&o), "", "nothing on stderr without --diagnostic");
+    s.assert_nothing_written();
+}
+
+#[test]
+fn check_libs_prints_the_sets() {
+    let s = Sandbox::new("check-libs");
+    let o = s.run("", &["--check-libs"], &[("DISPLAY", ":99")]);
+    assert!(o.status.success());
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert!(out.contains("Session: X11"), "{out}");
+    assert!(out.contains("libxkbcommon-x11.so.0"), "{out}");
+}
+
+#[test]
+fn sandbox_is_inside_the_target_dir() {
+    let s = Sandbox::new("self-check");
+    assert!(s.root.starts_with(env!("CARGO_TARGET_TMPDIR")));
+}

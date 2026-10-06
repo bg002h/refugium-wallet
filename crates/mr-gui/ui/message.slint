@@ -1,0 +1,41 @@
+// The message-only child's window (addendum G-4, G-5a): one message and one
+// button, no secret, no profile. The text is UI §10.3's, composed in Rust.
+import { Theme } from "theme.slint";
+import { IceButton, Shield } from "widgets.slint";
+
+export component MessageWindow inherits Window {
+    title: "Refugium";
+    preferred-width: 560px;
+    min-width: 360px;
+    background: Theme.ground;
+    default-font-family: Theme.body;
+    in property <string> message;
+    callback dismiss();
+    VerticalLayout {
+        padding: 28px;
+        spacing: 22px;
+        alignment: start;
+        HorizontalLayout {
+            spacing: 16px;
+            alignment: start;
+            Shield { scale: 0.8; }
+            Text {
+                text: root.message;
+                font-size: Theme.body-size;
+                color: Theme.text;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+            }
+        }
+        HorizontalLayout {
+            alignment: end;
+            close-button := IceButton {
+                label: "Close";
+                primary: true;
+                clicked => { root.dismiss(); }
+            }
+        }
+    }
+    init => { close-button.focus(); }
+}

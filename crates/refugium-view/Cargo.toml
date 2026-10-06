@@ -1,0 +1,20 @@
+[package]
+name = "refugium-view"
+description = "GUI-free view models for mr-gui: the app shell's profiles, networks and routes, and the screens' models (plan lane U: screens hold no rules)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Plan A0 / addendum P-20: a GUI-free crate denies unwrap and expect itself
+# (clippy.toml allows them in tests).
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+
+[lints.rust]
+missing_docs = "warn"
+
+[dependencies]

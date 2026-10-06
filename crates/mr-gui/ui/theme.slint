@@ -1,0 +1,79 @@
+// Theme tokens: UI spec §5.1 (dark theme, approved by Brian on the first mockup)
+// and §5.2 (type). Addendum §3 row "§5.1/§5.2 tokens": one `Theme` global.
+// Fonts are embedded at build time (addendum G-2, G-3); their OFL licences ship
+// beside them in fonts/.
+import "fonts/Cinzel-600.ttf";
+import "fonts/Cinzel-700.ttf";
+import "fonts/IBMPlexSans-400.ttf";
+import "fonts/IBMPlexSans-500.ttf";
+import "fonts/IBMPlexSans-600.ttf";
+import "fonts/IBMPlexMono-Regular.ttf";
+import "fonts/IBMPlexMono-Medium.ttf";
+
+export global Theme {
+    // --- UI §5.1, by the spec's token names ---
+    // Window background; soft radial glow at the top.
+    out property <color> ground: #050B17;
+    out property <color> glow: #0F2A4D;
+    // Cards and sections.
+    out property <color> panel: #0B1628;
+    // Selected card, current step.
+    out property <color> panel-raised: #12284A;
+    // Decorative dividers only.
+    out property <color> line: #16294A;
+    out property <color> line-soft: #1C3354;
+    // Borders of inputs, toggles and empty cells (controls need 3:1).
+    out property <color> control-edge: #5F80AE;
+    // Body text.
+    out property <color> text: #E8F3FF;
+    // Secondary text.
+    out property <color> text-muted: #B7CBE4;
+    // Only for captions of 12 px or more on `panel`.
+    out property <color> caption: #8FA8C8;
+    // Primary buttons, with dark text.
+    out property <color> frost: #CFE9FF;
+    out property <color> on-frost: #05213F;
+    // Accents, links, focus ring on dark grounds, "funded".
+    out property <color> ice: #7CC4FF;
+    out property <color> ice-light: #9DD3FF;
+    // Only for things that need the user to act.
+    out property <color> amber: #F2B35B;
+    // Heir role tiles and the sealed-card outline (*default*).
+    out property <color> heir: #C9B6F2;
+    // The non-mainnet band (*default*).
+    out property <color> network-text: #9FF0CF;
+    out property <color> network-ground: #0E3A31;
+
+    // --- Decorative shades from the approved mockup (the Slint spike) ---
+    out property <color> glow-mid: #0B1F3C;
+    out property <color> panel-deep: #081121;
+    out property <color> card: #0D1A30;
+    out property <color> nav-active: #102442;
+    out property <color> nav-hover: #0B1A31;
+    out property <color> button-hover: #0E1E36;
+    out property <color> frost-hover: #E2F2FF;
+    out property <color> ice-deep: #3D8BFF;
+    out property <color> empty-bar: #2A3E5E;
+    out property <color> amber-pale: #FFD9A0;
+    out property <color> amber-soft: #E9CFA8;
+    out property <color> amber-ground: #1E1608;
+    out property <color> amber-line: #6B4A1A;
+    out property <color> on-amber: #2A1A04;
+
+    // --- UI §5.2 type ---
+    // Display headings and every epoch numeral (no lowercase: small caps by design).
+    out property <string> display: "Cinzel";
+    // Body.
+    out property <string> body: "IBM Plex Sans";
+    // Amounts, heights, addresses, plate strings.
+    out property <string> mono: "IBM Plex Mono";
+    // Minimum sizes: 14 px body, 12 px tags.
+    out property <length> body-size: 15px;
+    out property <length> body-min: 14px;
+    out property <length> tag-min: 12px;
+
+    // UI §5.5: targets of at least 44 px.
+    out property <length> min-target: 44px;
+    // Addendum §3: the narrow layout stacks the sidebar above the content (UI §6).
+    out property <length> narrow-below: 960px;
+}
