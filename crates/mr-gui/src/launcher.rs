@@ -258,6 +258,7 @@ pub fn supervise(mut cmd: Command, timeout: Duration) -> std::io::Result<ChildEn
         match rx.recv_timeout(Duration::from_millis(50)) {
             Ok(Record::FirstFrame) => {
                 let frame_at = Instant::now();
+                diag!("child {}: first frame", child.id());
                 let status = child.wait()?;
                 drain(&rx, &mut panic_at);
                 return Ok(ChildEnd::AfterFrame {

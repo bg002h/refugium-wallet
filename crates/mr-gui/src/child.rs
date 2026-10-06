@@ -48,7 +48,7 @@ pub fn select_backend(renderer: Renderer) -> Result<(), slint::PlatformError> {
 /// femtovg: from a zero-delay timer started in the first `AfterRendering`
 /// notification (Slint notifies before the buffer swap). software: the renderer
 /// has no notifier (`Unsupported`), so from a zero-delay timer started in the
-/// first winit `Resized` event, seen through the accessor.
+/// first winit `RedrawRequested` event, seen through the accessor.
 ///
 /// Note for later screens: `on_winit_window_event` holds ONE filter per window;
 /// a later registration (for example plan U1's IME switch) must chain this one.
@@ -62,7 +62,11 @@ pub fn arm_first_frame_signal(window: &slint::Window) {
     });
     if notifier.is_err() {
         window.on_winit_window_event(move |_, event| {
-            if matches!(event, WindowEvent::Resized(_)) && !sent.replace(true) {
+            // The software renderer has no rendering notifier (core
+            // `renderer.rs` default returns `Unsupported`). A `Resized` is not
+            // guaranteed (no window manager under Xvfb), but every frame is drawn
+            // while handling `RedrawRequested`; the zero-delay timer runs after it.
+            if matches!(event, WindowEvent::RedrawRequested) && !sent.replace(true) {
                 Timer::single_shot(Duration::ZERO, || protocol::send(&Record::FirstFrame));
             }
             EventResult::Propagate
