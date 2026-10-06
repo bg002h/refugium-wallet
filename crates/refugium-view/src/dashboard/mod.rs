@@ -16,7 +16,7 @@ pub mod fixtures;
 pub mod format;
 pub mod texts;
 
-use format::Tip;
+use format::{Dating, Tip};
 
 /// An amount in satoshis.
 pub type Sats = u64;
@@ -104,6 +104,8 @@ pub enum Opening {
         /// The lock's height.
         height: i64,
     },
+    /// An open row's lock: any time (mr's `tip::height_when` words for it).
+    OpenRow,
     /// A relative lock of `blocks` after each deposit; `earliest` is the
     /// earliest opening over the epoch's coins (none without coins).
     Relative {
@@ -172,6 +174,19 @@ pub enum PlateCheck {
     },
 }
 
+/// How a plate may be re-checked from the dashboard (UI §7 D-4). Plan A2
+/// decides it from where the plate is kept: the view never derives it (review
+/// GUI-M1-R2-B M7; "Nobody is asked to open a sealed bag").
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Recheck {
+    /// No re-check is offered (another kit's plate, a plate in a sealed bag).
+    None,
+    /// Typed here (the card and mk1 plates are public).
+    TypedHere,
+    /// Only in a sitting: an ms1 plate, by its letter.
+    InSitting(char),
+}
+
 /// One plate row of D-4. From plan A2.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlateData {
@@ -183,6 +198,10 @@ pub struct PlateData {
     pub letter: Option<char>,
     /// Its state.
     pub check: PlateCheck,
+    /// The re-check offered, from A2.
+    pub recheck: Recheck,
+    /// Whether it is in a sealed bag (UI §9), from A2's kit records.
+    pub sealed: bool,
 }
 
 /// One signer row of D-5: registrations as recorded by this app. From plan A2
@@ -250,12 +269,44 @@ impl WayOut {
     }
 }
 
-/// Receive's state for a setup (UI §7 Receive, §8.1). From plan A2 through M0c's
-/// `hand_out`; stand-in until then: no address is ever handed out here.
+/// Receive's state for a setup (UI §7 Receive, §8.1, §10.2, §12). From plan A2
+/// through M0c's `hand_out`; stand-in until then: no address is ever handed
+/// out here.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ReceiveData {
-    /// Step 9 has passed and the member is registered: "Show on signer".
-    Ready,
+    /// Step 9 has passed and the member is registered: "Show on signer". Every
+    /// line mr's hand-out prints is shown with the address (UI §7 Receive).
+    Ready {
+        /// mr's hand-out lines, verbatim.
+        handout_lines: Vec<String>,
+    },
+    /// A setup opened from its plates (UI §12) has no "consents entered"
+    /// mark: Receive asks for the creator kit notes' consent lines before the
+    /// first hand-out (UI §7 Receive).
+    ConsentLinesNeeded,
+    /// The member is open (UI §10.2): handing out its address needs an
+    /// explicit confirmation in Advanced, showing which keys can spend and
+    /// when. `--open-slot` is never stored, so this is asked at each hand-out.
+    OpenMemberConfirm {
+        /// Which keys can spend and when, in mr's words.
+        who_and_when: Vec<String>,
+    },
+    /// A short lock-up window was refused at the setup's lead; `current` at
+    /// the longest lead mr allows found an address (UI §7 Receive).
+    LongestLeadOffer {
+        /// mr's refusal at the setup's lead, verbatim.
+        mr_text: String,
+        /// The longer lead, in days.
+        lead_days: u32,
+        /// mr's hand-out lines at that lead, verbatim.
+        handout_lines: Vec<String>,
+    },
+    /// The setup is compromised: step (0) of the compromise flow stopped its
+    /// Receive (UI §7).
+    Stopped,
+    /// The setup is retired: it keeps its plates and its watch, and leaves
+    /// Receive (UI §8.2).
+    Retired,
     /// A holder's sitting is outstanding (step 9 not passed).
     HolderSitting {
         /// The holder's name.
@@ -275,11 +326,24 @@ pub enum ReceiveData {
     },
 }
 
+/// A setup's state (UI §7, §8.2). From plan A2.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SetupState {
+    /// Live: registered, receiving.
+    Live,
+    /// Retired: keeps its plates and watch, leaves Receive.
+    Retired,
+    /// A seat is filled by a lost or compromised hot child (UI §7).
+    Compromised,
+}
+
 /// One setup. From plan A2.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SetupData {
     /// The setup's name (user-given).
     pub name: String,
+    /// Its state.
+    pub state: SetupState,
     /// Its shape, worded by mr ("3 of 5, two heirs").
     pub shape: String,
     /// Members with coins.
@@ -361,6 +425,15 @@ pub enum NextAction {
         /// The amount above the ceiling.
         excess: Sats,
     },
+    /// UI §10.3: at the next start, a plate whose engraving was started and
+    /// never marked "engraving completed", from the profile's stored record
+    /// (A2's store; owner question 4 default: a D-2 item at profile open).
+    UnfinishedPlate {
+        /// The setup code of the draft.
+        setup_code: String,
+        /// The plate's label.
+        plate: String,
+    },
     /// Coins wait on a compromise flow's waypoint.
     Waypoint {
         /// The waypoint's coins.
@@ -417,6 +490,13 @@ pub struct DashboardData {
     pub unit: &'static str,
     /// The node's tip, for dates; `None` without a usable node. From A1.
     pub tip: Option<Tip>,
+    /// The last tip A1 saw, stored with the profile with its height and date
+    /// (A2): without a usable node, every stored deadline height still shows
+    /// its date from it, labelled "estimated, no node" (UI §4.2).
+    pub stored_tip: Option<Tip>,
+    /// Whether the profile is on a test chain, whose dates mr calls rough
+    /// (`tip::TEST_CHAIN_NOTE`). From the profile (U1).
+    pub test_chain: bool,
     /// The node's state, shown in place of amounts without a usable node
     /// (UI §10.2). From A1.
     pub node_label: String,
@@ -434,11 +514,22 @@ pub struct DashboardData {
     pub stand_in: bool,
 }
 
+impl DashboardData {
+    /// Where the dates come from: the node's tip, else the stored one.
+    pub fn dating(&self) -> Dating {
+        match (self.tip, self.stored_tip) {
+            (Some(t), _) => Dating::Live(t),
+            (None, Some(t)) => Dating::Stored(t),
+            (None, None) => Dating::Unknown,
+        }
+    }
+}
+
 // --------------------------------------------------------------- wording --
 
 /// D-2's text for one item (UI §7 D-2). The epoch Refresh item follows the
 /// spec's example verbatim; Move and Open use its pattern (pending U0).
-pub fn banner_text(a: &NextAction, unit: &str, tip: Option<Tip>) -> String {
+pub fn banner_text(a: &NextAction, unit: &str, dating: Dating) -> String {
     match a {
         NextAction::Epoch {
             who,
@@ -453,11 +544,11 @@ pub fn banner_text(a: &NextAction, unit: &str, tip: Option<Tip>) -> String {
             match kind {
                 EpochActionKind::Refresh => format!(
                     "{who} can spend {amt} in {title} from {}: refresh these coins before then.",
-                    format::when(*height, tip)
+                    format::when(*height, dating)
                 ),
                 EpochActionKind::Move => format!(
                     "{who} can spend {amt} in {title} from {}: move these coins before then.",
-                    format::when(*height, tip)
+                    format::when(*height, dating)
                 ),
                 EpochActionKind::OpenNow => {
                     format!("{who} can spend {amt} in {title} now: move these coins.")
@@ -471,6 +562,9 @@ pub fn banner_text(a: &NextAction, unit: &str, tip: Option<Tip>) -> String {
             texts::holder_sitting_outstanding(holder, name)
         }
         NextAction::MoveExcess { .. } => texts::MOVE_EXCESS.to_owned(),
+        NextAction::UnfinishedPlate { setup_code, plate } => {
+            crate::wizard::texts::plate_guidance(setup_code, plate)
+        }
         NextAction::Waypoint {
             sats, new_setup, ..
         } => texts::waypoint_move(&format::amount_with_unit(*sats, unit), new_setup),
@@ -478,18 +572,21 @@ pub fn banner_text(a: &NextAction, unit: &str, tip: Option<Tip>) -> String {
 }
 
 /// A path in words with its own opening (UI §7 D-3).
-pub fn path_line(p: &PathData, tip: Option<Tip>) -> String {
+pub fn path_line(p: &PathData, dating: Dating) -> String {
     match &p.opening {
         // Pending U0: the quorum path's opening.
         Opening::AnyTime => format!("{}: any time", p.who),
-        Opening::Absolute { height } => format!("{}: from {}", p.who, format::when(*height, tip)),
+        Opening::OpenRow => format!("{}: {}", p.who, format::open_row()),
+        Opening::Absolute { height } => {
+            format!("{}: from {}", p.who, format::when(*height, dating))
+        }
         Opening::Relative { blocks, earliest } => {
             let wait = format::wait_text(*blocks);
             match earliest {
                 Some(h) => format!(
                     "{}: {wait} after each deposit, earliest {}",
                     p.who,
-                    format::when(*h, tip)
+                    format::when(*h, dating)
                 ),
                 None => format!("{}: {wait} after each deposit", p.who),
             }
@@ -615,6 +712,9 @@ pub struct ReceiveView {
     pub text: String,
     /// A further line (the holder's way out), empty for none.
     pub note: String,
+    /// mr's lines shown with the address, or which keys can spend and when;
+    /// verbatim from the library.
+    pub lines: Vec<String>,
     /// The buttons, in order.
     pub actions: Vec<String>,
     /// Whether the state needs the user to act (amber).
@@ -677,6 +777,9 @@ pub struct DashboardView {
     pub spending: SpendingView,
     /// Shown when there is no setup; empty otherwise.
     pub empty_text: String,
+    /// mr's note beside dates on a test chain (UI §10.2: every guardrail with
+    /// mr's text; `tip::TEST_CHAIN_NOTE`); empty on mainnet.
+    pub dates_note: String,
 }
 
 impl DashboardView {
@@ -703,8 +806,13 @@ impl DashboardView {
                 caption: s.name.clone(),
                 amount,
                 unit: u,
-                note: texts::setup_note(&s.shape, s.funded_members),
-                tone: Tone::Ice,
+                note: setup_note(s),
+                // UI §5.1: ice is "funded"; the note says it in words.
+                tone: if s.funded_members > 0 {
+                    Tone::Ice
+                } else {
+                    Tone::Neutral
+                },
             });
         }
         let (amount, u) = money(d.spending.sats);
@@ -713,7 +821,9 @@ impl DashboardView {
             amount,
             unit: u,
             note: texts::SPENDING_NOTE.to_owned(),
-            tone: Tone::Amber,
+            // UI §5.1: amber is only for things the user must act on; the
+            // excess above the ceiling is D-2's item.
+            tone: Tone::Neutral,
         });
         if let Some(w) = d.waypoint {
             balances.push(BalanceCard {
@@ -721,7 +831,8 @@ impl DashboardView {
                 amount: format::amount(w),
                 unit: unit.to_owned(),
                 note: String::new(),
-                tone: Tone::Amber,
+                // D-2's waypoint item is the amber one.
+                tone: Tone::Neutral,
             });
         }
 
@@ -781,12 +892,28 @@ impl DashboardView {
             } else {
                 String::new()
             },
+            dates_note: if d.test_chain && d.dating().tip().is_some() {
+                mr_codec::tip::TEST_CHAIN_NOTE.to_owned()
+            } else {
+                String::new()
+            },
         }
     }
 }
 
+/// D-1's and the setup's note: its shape and funded members, and its state
+/// when not live (pending U0).
+fn setup_note(s: &SetupData) -> String {
+    let note = texts::setup_note(&s.shape, s.funded_members);
+    match s.state {
+        SetupState::Live => note,
+        SetupState::Retired => format!("{note} · {}", texts::RETIRED_TAG),
+        SetupState::Compromised => format!("{note} · {}", texts::COMPROMISED_TAG),
+    }
+}
+
 fn banner_item(a: &NextAction, d: &DashboardData) -> BannerItem {
-    let mut text = banner_text(a, d.unit, d.tip);
+    let mut text = banner_text(a, d.unit, d.dating());
     let (action_label, action, icon) = match a {
         NextAction::Epoch { setup, kind, .. } => (
             texts::PLAN_THE_MOVE.to_owned(),
@@ -813,6 +940,8 @@ fn banner_item(a: &NextAction, d: &DashboardData) -> BannerItem {
             (String::new(), BannerAction::None, TagIcon::Arrow)
         }
         NextAction::Waypoint { .. } => (String::new(), BannerAction::None, TagIcon::Arrow),
+        // TODO(plan A9): "mark it" and "it is spoiled" are A9's answers.
+        NextAction::UnfinishedPlate { .. } => (String::new(), BannerAction::None, TagIcon::Warning),
     };
     BannerItem {
         text,
@@ -840,16 +969,19 @@ fn setup_view(index: usize, s: &SetupData, d: &DashboardData) -> SetupView {
         .plates
         .iter()
         .map(|p| {
-            let (status, tone) = match &p.check {
+            let (mut status, tone) = match &p.check {
                 PlateCheck::Verified { on } => (texts::verified(on), Tone::Ice),
                 PlateCheck::HeldBy { kit } => (texts::held_by(kit), Tone::Neutral),
                 PlateCheck::RecheckDue { on } => (texts::verified(on), Tone::Amber),
             };
-            let action = match (&p.check, p.kind, p.letter) {
-                (PlateCheck::HeldBy { .. }, _, _) => String::new(),
-                (_, PlateKind::Ms1, Some(l)) => texts::check_in_sitting(l),
-                (_, PlateKind::Ms1, None) => String::new(),
-                (_, PlateKind::Mr1 | PlateKind::Mk1, _) => texts::recheck_here(&p.name),
+            if p.sealed {
+                status = format!("{status} · {}", texts::IN_SEALED_BAG);
+            }
+            // A2's verdict, never derived here (review GUI-M1-R2-B M7).
+            let action = match p.recheck {
+                Recheck::None => String::new(),
+                Recheck::TypedHere => texts::recheck_here(&p.name),
+                Recheck::InSitting(l) => texts::check_in_sitting(l),
             };
             PlateView {
                 name: p.name.clone(),
@@ -874,42 +1006,11 @@ fn setup_view(index: usize, s: &SetupData, d: &DashboardData) -> SetupView {
         SignersData::Unknown => (Vec::new(), texts::SIGNERS_UNKNOWN.to_owned()),
     };
 
-    let receive = match &s.receive {
-        ReceiveData::Ready => ReceiveView {
-            ready: true,
-            text: String::new(),
-            note: String::new(),
-            actions: vec![texts::SHOW_ON_SIGNER.to_owned()],
-            amber: false,
-        },
-        ReceiveData::HolderSitting { holder } => ReceiveView {
-            ready: false,
-            text: texts::receive_waits_for(holder),
-            note: texts::holder_way_out(holder),
-            actions: Vec::new(),
-            amber: true,
-        },
-        ReceiveData::RegisterFirst => ReceiveView {
-            ready: false,
-            text: String::new(),
-            note: String::new(),
-            actions: vec![texts::REGISTER_MEMBER.to_owned()],
-            amber: true,
-        },
-        ReceiveData::Refused {
-            mr_text, ways_out, ..
-        } => ReceiveView {
-            ready: false,
-            text: mr_text.clone(),
-            note: String::new(),
-            actions: ways_out.iter().map(|w| w.label().to_owned()).collect(),
-            amber: true,
-        },
-    };
+    let receive = receive_view(&s.receive);
 
     SetupView {
         name: s.name.clone(),
-        note: texts::setup_note(&s.shape, s.funded_members),
+        note: setup_note(s),
         lead: texts::lead_line(s.lead_days),
         epochs,
         initial_epoch,
@@ -917,6 +1018,68 @@ fn setup_view(index: usize, s: &SetupData, d: &DashboardData) -> SetupView {
         signers,
         signers_note,
         receive,
+    }
+}
+
+fn receive_view(r: &ReceiveData) -> ReceiveView {
+    let view = |ready: bool, text: String, amber: bool| ReceiveView {
+        ready,
+        text,
+        note: String::new(),
+        lines: Vec::new(),
+        actions: Vec::new(),
+        amber,
+    };
+    match r {
+        ReceiveData::Ready { handout_lines } => ReceiveView {
+            lines: handout_lines.clone(),
+            actions: vec![texts::SHOW_ON_SIGNER.to_owned()],
+            ..view(true, String::new(), false)
+        },
+        ReceiveData::ConsentLinesNeeded => ReceiveView {
+            actions: texts::CONSENT_LINES_ACTIONS
+                .iter()
+                .map(|s| (*s).to_owned())
+                .collect(),
+            ..view(false, texts::CONSENT_LINES_ASK.to_owned(), true)
+        },
+        ReceiveData::OpenMemberConfirm { who_and_when } => ReceiveView {
+            lines: who_and_when.clone(),
+            actions: vec![
+                texts::CONFIRM_OPEN_MEMBER.to_owned(),
+                texts::MOVE_TO_NEW_SETUP.to_owned(),
+            ],
+            ..view(false, texts::OPEN_MEMBER.to_owned(), true)
+        },
+        ReceiveData::LongestLeadOffer {
+            mr_text,
+            lead_days,
+            handout_lines,
+        } => ReceiveView {
+            note: texts::longest_lead_offer(*lead_days),
+            lines: handout_lines.clone(),
+            actions: vec![
+                texts::use_longest_lead(*lead_days),
+                texts::MOVE_TO_NEW_SETUP.to_owned(),
+            ],
+            ..view(false, mr_text.clone(), true)
+        },
+        ReceiveData::Stopped => view(false, texts::SETUP_RECEIVE_STOPPED.to_owned(), true),
+        ReceiveData::Retired => view(false, texts::SETUP_RETIRED.to_owned(), false),
+        ReceiveData::HolderSitting { holder } => ReceiveView {
+            note: texts::holder_way_out(holder),
+            ..view(false, texts::receive_waits_for(holder), true)
+        },
+        ReceiveData::RegisterFirst => ReceiveView {
+            actions: vec![texts::REGISTER_MEMBER.to_owned()],
+            ..view(false, String::new(), true)
+        },
+        ReceiveData::Refused {
+            mr_text, ways_out, ..
+        } => ReceiveView {
+            actions: ways_out.iter().map(|w| w.label().to_owned()).collect(),
+            ..view(false, mr_text.clone(), true)
+        },
     }
 }
 
@@ -928,15 +1091,9 @@ fn epoch_view(e: &EpochData, largest: Sats, d: &DashboardData) -> EpochView {
     };
     let (date, height) = match e.opens {
         None => (String::new(), String::new()),
-        Some(h) => {
-            let date = match d.tip {
-                Some(t) if h > t.height => format::about_date(mr_codec::tip::height_time(h, t)),
-                // Pending U0: mr's word for a height the tip has reached.
-                Some(_) => "reached".to_owned(),
-                None => String::new(),
-            };
-            (date, format::block(h))
-        }
+        // mr's `height_when` (review GUI-M1-R2-B M6); from the stored tip,
+        // labelled "estimated, no node" (UI §4.2).
+        Some(h) => (format::date_line(h, d.dating()), format::block(h)),
     };
     let bar = match (e.sats, largest) {
         (Some(s), l) if l > 0 => (s as f64 / l as f64) as f32,
@@ -972,7 +1129,7 @@ fn epoch_view(e: &EpochData, largest: Sats, d: &DashboardData) -> EpochView {
         date,
         height,
         bar,
-        paths: e.paths.iter().map(|p| path_line(p, d.tip)).collect(),
+        paths: e.paths.iter().map(|p| path_line(p, d.dating())).collect(),
         plan_move: e.status.is_some_and(EpochStatus::is_amber),
     }
 }

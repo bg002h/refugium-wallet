@@ -10,21 +10,27 @@
 //!
 //! The setups, by profile:
 //! - Mainnet "Family vault": a 3-of-5 with two heirs (an epoch Move soon, a
-//!   signer gap, funded) and an owner-and-heir (unfunded, member not yet
-//!   registered); the spending wallet above its ceiling.
-//! - Signet: a 2-of-3 with one heir, an epoch Refresh soon (D-2's example of
-//!   UI §7, verbatim), a reorder refusal at Receive.
-//! - Testnet (testnet4): an owner-and-heir opened from its plates, deadlines
-//!   far, a short-window refusal; a 3-of-5 with two heirs waiting for a
-//!   holder's sitting; a pending broadcast found at start, its lookup waiting.
+//!   signer gap, funded, Receive ready with mr's hand-out line) and an
+//!   owner-and-heir (unfunded, member not yet registered); the spending wallet
+//!   above its ceiling.
+//! - Signet: a Manual 2-of-3 template with one heir, an epoch Refresh soon
+//!   (D-2's example of UI §7, verbatim), a reorder refusal at Receive; a
+//!   second setup with a window refusal and mr's address at the longest lead.
+//! - Testnet (testnet4): an owner-and-heir opened from its plates, asking for
+//!   the consent lines before its first hand-out; a 3-of-5 with two heirs
+//!   waiting for a holder's sitting; a compromised setup whose Receive is
+//!   stopped; a setup whose next member is open (§10.2's confirmation); a
+//!   pending broadcast found at start, its lookup waiting; and the profile's
+//!   stored record holds a plate never marked "engraving completed" (UI §10.3).
 //! - Testnet (testnet3): no setup yet.
-//! - Regtest: no node, so no amounts and no dates (UI §10.2).
+//! - Regtest: no node, so no amounts; dates from the last tip seen, labelled
+//!   "estimated, no node" (UI §4.2); a retired setup.
 
 use super::format::Tip;
 use super::{
     DashboardData, EpochActionKind, EpochData, EpochStatus, Lookup, NextAction, Opening, PathData,
-    PlateCheck, PlateData, PlateKind, ReceiveData, RefusalKind, Sats, SetupData, SignerData,
-    SignersData, SpendingData, SpendingReceive, WayOut,
+    PlateCheck, PlateData, PlateKind, ReceiveData, Recheck, RefusalKind, Sats, SetupData,
+    SetupState, SignerData, SignersData, SpendingData, SpendingReceive, WayOut,
 };
 use crate::network::Network;
 use crate::node::NodeState;
@@ -41,6 +47,23 @@ pub const DEFAULT_LEAD_DAYS: u32 = 180;
 /// A year at 9 minutes per block, the fixtures' epoch spacing.
 const YEAR_BLOCKS: i64 = 58_400;
 
+/// The mainnet fixture's tip: block 912,345 at 2025-08-24T00:00:00Z. The
+/// wizard's sample dates are worded from it too.
+pub const MAINNET_TIP: Tip = Tip {
+    height: 912_345,
+    time: 1_755_993_600,
+};
+
+/// mr's hand-out line for heir 1's `older(65535)` path (mr-codec
+/// `current.rs` `older_lines`, at a63892c), as `current` prints it for a
+/// 3-of-5 with two heirs: a sample of "every line mr's hand-out prints".
+fn heir1_handout_line() -> String {
+    format!(
+        "path @5 opens about {} after each deposit confirms: spend or refresh each UTXO before then (§7a)",
+        super::format::wait_text(65_535)
+    )
+}
+
 fn path(who: &str, opening: Opening) -> PathData {
     PathData {
         who: who.to_owned(),
@@ -48,12 +71,38 @@ fn path(who: &str, opening: Opening) -> PathData {
     }
 }
 
+/// A plate row. Which re-check is offered is A2's verdict, written here by
+/// hand: the card and mk1 plates the user holds are typed here, an ms1 plate
+/// the user holds is checked in a sitting, another kit's plate has none.
 fn plate(name: &str, kind: PlateKind, letter: Option<char>, check: PlateCheck) -> PlateData {
+    let recheck = match (&check, letter) {
+        (PlateCheck::HeldBy { .. }, _) => Recheck::None,
+        (_, Some(l)) => Recheck::InSitting(l),
+        (_, None) => Recheck::TypedHere,
+    };
     PlateData {
         name: name.to_owned(),
         kind,
         letter,
         check,
+        recheck,
+        sealed: false,
+    }
+}
+
+/// A plate in an heir's sealed bag: no re-check (UI §7 D-4, §9).
+fn sealed(name: &str, kind: PlateKind, kit: &str) -> PlateData {
+    PlateData {
+        sealed: true,
+        recheck: Recheck::None,
+        ..plate(
+            name,
+            kind,
+            None,
+            PlateCheck::HeldBy {
+                kit: kit.to_owned(),
+            },
+        )
     }
 }
 
@@ -122,6 +171,7 @@ fn family_vault() -> SetupData {
     };
     SetupData {
         name: "Family vault".to_owned(),
+        state: SetupState::Live,
         shape: "3 of 5, two heirs".to_owned(),
         funded_members: 3,
         sats: Some(297 * BTC / 100),
@@ -167,12 +217,15 @@ fn family_vault() -> SetupData {
                     on: "2024-08-18".to_owned(),
                 },
             ),
+            sealed("mk1 plate, seat @6", PlateKind::Mk1, "Heir 2's kit"),
         ],
         signers: SignersData::Recorded(vec![
             signer("Coldcard Mk4 (owner)", "Epochs I–IV registered", false),
             signer("Coldcard Q (co-signer)", "Epoch IV not registered", true),
         ]),
-        receive: ReceiveData::Ready,
+        receive: ReceiveData::Ready {
+            handout_lines: vec![heir1_handout_line()],
+        },
     }
 }
 
@@ -186,6 +239,7 @@ fn owner_and_heir_mainnet() -> SetupData {
     };
     SetupData {
         name: "Owner and heir".to_owned(),
+        state: SetupState::Live,
         shape: "owner and heir".to_owned(),
         funded_members: 0,
         sats: Some(0),
@@ -219,8 +273,10 @@ fn mainnet(height: i64) -> DashboardData {
         // 2025-08-24T00:00:00Z.
         tip: Some(Tip {
             height,
-            time: 1_755_993_600,
+            time: MAINNET_TIP.time,
         }),
+        stored_tip: None,
+        test_chain: false,
         node_label: String::new(),
         total: Some(297 * BTC / 100 + spending),
         setups,
@@ -269,6 +325,45 @@ fn two_of_three_paths(abs: i64, earliest: Option<i64>) -> Vec<PathData> {
     ]
 }
 
+/// A setup with no coins and every epoch Empty, for the Receive states.
+fn quiet_setup(
+    name: &str,
+    shape: &str,
+    state: SetupState,
+    first: i64,
+    receive: ReceiveData,
+) -> SetupData {
+    let paths = |abs: i64| {
+        vec![
+            path("You alone", Opening::AnyTime),
+            path("Heir alone", Opening::Absolute { height: abs }),
+        ]
+    };
+    SetupData {
+        name: name.to_owned(),
+        state,
+        shape: shape.to_owned(),
+        funded_members: 0,
+        sats: Some(0),
+        lead_days: DEFAULT_LEAD_DAYS,
+        epochs: (0..3)
+            .map(|n| empty_epoch(n, lock(first, n), paths(lock(first, n))))
+            .collect(),
+        plates: vec![plate(
+            "mr1 card",
+            PlateKind::Mr1,
+            None,
+            verified("2025-05-02"),
+        )],
+        signers: SignersData::Recorded(vec![signer(
+            "Coldcard Mk4 (owner)",
+            "Origin registered",
+            false,
+        )]),
+        receive,
+    }
+}
+
 fn signet(height: i64) -> DashboardData {
     let first = 240_000;
     let abs = |n: u64| lock(first, n);
@@ -282,7 +377,10 @@ fn signet(height: i64) -> DashboardData {
     let empty = |n: u64| empty_epoch(n, abs(n), two_of_three_paths(abs(n), None));
     let setup = SetupData {
         name: "Signet rehearsal".to_owned(),
-        shape: "2 of 3, one heir".to_owned(),
+        state: SetupState::Live,
+        // Not mr's `2of3-heir` preset (review GUI-M1-R2-B M11): its heir has a
+        // relative path, so it is a template written in Manual.
+        shape: "Manual template: 2 of 3, one heir".to_owned(),
         funded_members: 2,
         sats: Some(40 * BTC / 100),
         lead_days: DEFAULT_LEAD_DAYS,
@@ -324,6 +422,21 @@ fn signet(height: i64) -> DashboardData {
             ],
         },
     };
+    let window = quiet_setup(
+        "Signet lead test",
+        "owner and heir",
+        SetupState::Live,
+        320_000,
+        ReceiveData::LongestLeadOffer {
+            mr_text:
+                "Stand-in for mr's refusal: the lock-up window at a lead of 180 days is too short."
+                    .to_owned(),
+            lead_days: 240,
+            handout_lines: vec![
+                "Stand-in for mr's hand-out lines at a lead of 240 days.".to_owned(),
+            ],
+        },
+    );
     DashboardData {
         unit: "sBTC",
         // 2025-06-15T13:46:40Z.
@@ -331,9 +444,11 @@ fn signet(height: i64) -> DashboardData {
             height,
             time: 1_750_000_000,
         }),
+        stored_tip: None,
+        test_chain: true,
         node_label: String::new(),
         total: Some(40 * BTC / 100),
-        setups: vec![setup],
+        setups: vec![setup, window],
         spending: SpendingData {
             sats: Some(0),
             ceiling: DEFAULT_CEILING,
@@ -377,6 +492,7 @@ fn testnet4(height: i64) -> DashboardData {
     };
     let practice = SetupData {
         name: "Practice vault".to_owned(),
+        state: SetupState::Live,
         shape: "owner and heir".to_owned(),
         funded_members: 2,
         sats: Some(25 * BTC / 100),
@@ -400,18 +516,16 @@ fn testnet4(height: i64) -> DashboardData {
                 },
             ),
         ],
-        // Opened from its plates (UI §12).
+        // Opened from its plates (UI §12): no "consents entered" mark yet, so
+        // Receive asks for the lines before the first hand-out (review
+        // GUI-M1-R2-B I8).
         signers: SignersData::Unknown,
-        receive: ReceiveData::Refused {
-            kind: RefusalKind::ShortWindow,
-            mr_text: "Stand-in for mr's refusal: the lock-up window at this lead is too short."
-                .to_owned(),
-            ways_out: vec![WayOut::LongestLead, WayOut::MoveToNewSetup],
-        },
+        receive: ReceiveData::ConsentLinesNeeded,
     };
     let first5 = 160_000;
     let new_vault = SetupData {
         name: "Family 3 of 5".to_owned(),
+        state: SetupState::Live,
         shape: "3 of 5, two heirs".to_owned(),
         funded_members: 0,
         sats: Some(0),
@@ -435,6 +549,26 @@ fn testnet4(height: i64) -> DashboardData {
             holder: "Dana".to_owned(),
         },
     };
+    let lost = quiet_setup(
+        "Old laptop setup",
+        "owner and heir",
+        SetupState::Compromised,
+        170_000,
+        ReceiveData::Stopped,
+    );
+    let open_row = quiet_setup(
+        "Open-row trial",
+        "owner and heir",
+        SetupState::Live,
+        180_000,
+        ReceiveData::OpenMemberConfirm {
+            who_and_when: vec![
+                "Stand-in for mr's words: @1 can spend from block 98,200, about Mar 2026"
+                    .to_owned(),
+                "Stand-in for mr's words: @0 can spend any time".to_owned(),
+            ],
+        },
+    );
     DashboardData {
         unit: "tBTC",
         // 2026-03-08T20:00:00Z.
@@ -442,9 +576,11 @@ fn testnet4(height: i64) -> DashboardData {
             height,
             time: 1_773_000_000,
         }),
+        stored_tip: None,
+        test_chain: true,
         node_label: String::new(),
         total: Some(25 * BTC / 100 + 120_000),
-        setups: vec![practice, new_vault],
+        setups: vec![practice, new_vault, lost, open_row],
         spending: SpendingData {
             sats: Some(120_000),
             ceiling: DEFAULT_CEILING,
@@ -455,21 +591,49 @@ fn testnet4(height: i64) -> DashboardData {
             pending_broadcast: Some(Lookup::Waiting),
         },
         waypoint: None,
-        actions: vec![NextAction::HolderSitting {
-            setup: 1,
-            name: "Family 3 of 5".to_owned(),
-            holder: "Dana".to_owned(),
-        }],
+        actions: unfinished_plates(&crate::fixtures::wizard::store_for_testnet4())
+            .into_iter()
+            .chain([NextAction::HolderSitting {
+                setup: 1,
+                name: "Family 3 of 5".to_owned(),
+                holder: "Dana".to_owned(),
+            }])
+            .collect(),
         stand_in: true,
     }
 }
 
 // ------------------------------------------------------------ testnet3 --
 
-fn empty_profile(unit: &'static str, tip: Option<Tip>, node_label: String) -> DashboardData {
+/// UI §10.3: D-2's items for the profile's stored record, at profile open: one
+/// per plate started and never marked "engraving completed" (A2's store).
+pub fn unfinished_plates(store: &crate::wizard::DraftStore) -> Vec<NextAction> {
+    store
+        .setups
+        .iter()
+        .flat_map(|s| {
+            s.plates
+                .iter()
+                .filter(|p| p.unfinished())
+                .map(|p| NextAction::UnfinishedPlate {
+                    setup_code: s.code.clone(),
+                    plate: p.label.clone(),
+                })
+        })
+        .collect()
+}
+
+fn empty_profile(
+    unit: &'static str,
+    tip: Option<Tip>,
+    node_label: String,
+    test_chain: bool,
+) -> DashboardData {
     DashboardData {
         unit,
         tip,
+        stored_tip: None,
+        test_chain,
         node_label,
         total: Some(0),
         setups: Vec::new(),
@@ -488,7 +652,7 @@ fn empty_profile(unit: &'static str, tip: Option<Tip>, node_label: String) -> Da
 
 // ------------------------------------------------------------- regtest --
 
-fn no_node(unit: &'static str, node_label: String) -> DashboardData {
+fn no_node(unit: &'static str, node_label: String, test_chain: bool) -> DashboardData {
     let first = 1_000;
     let paths = |abs: i64| {
         vec![
@@ -503,31 +667,54 @@ fn no_node(unit: &'static str, node_label: String) -> DashboardData {
         opens: Some(first + 1_000 * n as i64),
         paths: paths(first + 1_000 * n as i64),
     };
+    let mut retired = quiet_setup(
+        "Retired lab",
+        "owner and heir",
+        SetupState::Retired,
+        2_000,
+        ReceiveData::Retired,
+    );
+    retired.sats = None;
+    for e in &mut retired.epochs {
+        e.sats = None;
+        e.status = None;
+    }
     DashboardData {
         unit,
         tip: None,
+        // The last tip A1 saw, stored with the profile (UI §4.2): block 1,500
+        // at 2026-09-30T00:00:00Z.
+        stored_tip: Some(Tip {
+            height: 1_500,
+            time: 1_759_190_400,
+        }),
+        test_chain,
         node_label,
         total: None,
-        setups: vec![SetupData {
-            name: "Lab setup".to_owned(),
-            shape: "owner and heir".to_owned(),
-            funded_members: 0,
-            sats: None,
-            lead_days: DEFAULT_LEAD_DAYS,
-            epochs: (0..4).map(epoch).collect(),
-            plates: vec![plate(
-                "mr1 card",
-                PlateKind::Mr1,
-                None,
-                verified("2026-09-30"),
-            )],
-            signers: SignersData::Recorded(vec![signer(
-                "Coldcard Mk4 (owner)",
-                "Origin registered",
-                false,
-            )]),
-            receive: ReceiveData::RegisterFirst,
-        }],
+        setups: vec![
+            SetupData {
+                name: "Lab setup".to_owned(),
+                state: SetupState::Live,
+                shape: "owner and heir".to_owned(),
+                funded_members: 0,
+                sats: None,
+                lead_days: DEFAULT_LEAD_DAYS,
+                epochs: (0..4).map(epoch).collect(),
+                plates: vec![plate(
+                    "mr1 card",
+                    PlateKind::Mr1,
+                    None,
+                    verified("2026-09-30"),
+                )],
+                signers: SignersData::Recorded(vec![signer(
+                    "Coldcard Mk4 (owner)",
+                    "Origin registered",
+                    false,
+                )]),
+                receive: ReceiveData::RegisterFirst,
+            },
+            retired,
+        ],
         spending: SpendingData {
             sats: None,
             ceiling: DEFAULT_CEILING,
@@ -544,12 +731,13 @@ fn no_node(unit: &'static str, node_label: String) -> DashboardData {
 /// The stand-in dashboard for one of the shell's fixture profiles.
 pub fn for_profile(p: &ProfileView) -> DashboardData {
     let unit = p.network().unit();
+    let test_chain = p.network() != Network::Mainnet;
     let height = match p.node().state {
         NodeState::Synced { height } => Some(i64::try_from(height).unwrap_or(i64::MAX)),
         NodeState::NoNode | NodeState::NotReachable => None,
     };
     let Some(height) = height else {
-        return no_node(unit, p.node().footer_label());
+        return no_node(unit, p.node().footer_label(), test_chain);
     };
     match (p.network(), p.chain_label()) {
         (Network::Mainnet, _) => mainnet(height),
@@ -563,6 +751,7 @@ pub fn for_profile(p: &ProfileView) -> DashboardData {
                 time: 1_759_000_000,
             }),
             String::new(),
+            test_chain,
         ),
     }
 }

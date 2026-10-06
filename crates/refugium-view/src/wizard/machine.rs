@@ -1,34 +1,42 @@
 //! The wizard's navigation state machine (UI §8, §8.1, §8.2; shaped after plan
 //! A9's "§8.2 draft/live state machine").
 //!
-//! It decides only where the user may go, given the verdicts it is handed: every
-//! gate's verdict and every refusal comes from the [`DraftView`] (plan A9 and the
-//! library, plan M0b), never from here. What it implements, by spec line:
+//! It decides only where the user may go, given the verdicts it is handed. It
+//! asks plan A9 ([`SafetyModel`]) for every answer that is a rule and reads it
+//! back: every gate's verdict, every refusal, whether a consent clears a
+//! refusal, what a change costs, which steps a change sends back, every plate
+//! mark and whether the setup is live (review GUI-M1-R2-B I4, I6, I7). What it
+//! keeps is the cursor, the rail, the header switch and the pending dialog. By
+//! spec line:
 //!
 //! - UI §8.1 last bullet: "A disabled "Continue" always shows its reason in text.
 //!   There is no "continue without verifying"" ([`WizardModel::continue_verdict`]).
 //! - UI §8.1, each "Step N opens only when …": Continue into step N needs N's
-//!   entry verdict open ([`StepView::entry`](super::view::StepView::entry)).
+//!   entry verdict open, after the step's own action gate.
 //! - UI §10.2: "Refusals with no override in mr have none here"; a consent mr
-//!   offers is given in Advanced only (plan A9a) ([`WizardModel::resolve`]).
-//! - UI §8.2 "Draft setups": every step can be revisited; a change after the
-//!   first plate is engraved shows `plates_to_destroy` and needs a confirmation
+//!   offers is given in Advanced and Manual only (plan A9a), and A9 answers it
+//!   ([`WizardModel::resolve`]); a given consent stays listed and can be
+//!   withdrawn ([`WizardModel::withdraw`]).
+//! - UI §8.2 "Draft setups": every step can be revisited; a change is made
+//!   first, then A9's consequence for it is shown and confirmed
 //!   ([`WizardModel::request_edit`]).
-//! - UI §8.2 "Live setups": live at the first registration in step 8; then
-//!   read-only, no step can be revisited.
+//! - UI §8.2 "Live setups": live at the first registration (A9's
+//!   [`DraftView::live`]); then read-only, no step can be revisited.
 //! - UI §8.2 "Resume": the app resumes at its last step.
 //! - UI §8.2 "Abandon": draft setups only, listing every copy outside the app.
 
+use std::rc::Rc;
+
 use super::step::{DetailLevel, Preset, Step};
 use super::texts;
-use super::view::{DraftView, Resolution, StepView, Verdict};
+use super::view::{Change, DraftView, Edit, Resolution, SafetyModel, StepView, Verdict};
 
 /// Where a draft is in its life (UI §8.2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lifecycle {
-    /// Before step 8: every step can be revisited.
+    /// No registration yet: every step can be revisited.
     Draft,
-    /// From the first registration in step 8: read-only.
+    /// From the first registration (A9's [`DraftView::live`]): read-only.
     Live,
     /// Step 9 finished.
     Finished,
@@ -52,13 +60,16 @@ pub enum StepState {
 /// A confirmation the wizard waits for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Pending {
-    /// A change of an earlier step after plates were engraved (UI §8.2): the
-    /// plates `plates_to_destroy` names.
+    /// A change already made to an earlier step after a plate was engraved (UI
+    /// §8.2): A9's answer, with what it costs. Confirming keeps it; "Keep
+    /// everything" undoes it.
     Edit {
-        /// The step being changed.
+        /// The step changed.
         step: Step,
-        /// The plates to destroy.
-        plates: Vec<String>,
+        /// The preset the change picks, for a change of preset.
+        preset: Option<Preset>,
+        /// A9's answer: the changed draft and its consequence.
+        change: Box<Change>,
     },
     /// Abandoning the draft (UI §8.2): every copy outside the app.
     Abandon,
@@ -91,46 +102,46 @@ pub enum WizardError {
 #[derive(Clone, Debug)]
 pub struct WizardModel {
     draft: DraftView,
+    a9: Rc<dyn SafetyModel>,
     current: Step,
     furthest: Step,
     level: DetailLevel,
     preset: Preset,
     taproot: bool,
-    lifecycle: Lifecycle,
+    /// Finished or abandoned: the user's own acts, not a rule.
+    closed: Option<Lifecycle>,
     pending: Option<Pending>,
-    /// Refusals resolved by a consent, by step and index.
-    consented: Vec<(Step, usize)>,
     /// The draft opened at its resume step (UI §8.2).
     resumed: bool,
 }
 
 impl WizardModel {
-    /// A model over `draft`, at its resume step if it has one, else step 1.
-    pub fn new(draft: DraftView) -> WizardModel {
+    /// A model over `draft`, at its resume step if it has one, else step 1,
+    /// asking `a9` for every rule.
+    pub fn new(draft: DraftView, a9: Rc<dyn SafetyModel>) -> WizardModel {
         let current = draft.resume_at.unwrap_or(Step::Setup);
         let furthest = draft.reached.unwrap_or(current).max(current);
-        let lifecycle = if furthest > Step::RegisterSigners {
-            Lifecycle::Live
-        } else {
-            Lifecycle::Draft
-        };
         WizardModel {
             preset: draft.preset,
             resumed: draft.resume_at.is_some(),
             draft,
+            a9,
             current,
             furthest,
             level: DetailLevel::Guided,
             taproot: false,
-            lifecycle,
+            closed: None,
             pending: None,
-            consented: Vec::new(),
         }
     }
 
-    /// The draft.
+    /// The draft, as A9 last answered it. While a change waits for its
+    /// confirmation, the changed draft (UI §8.2: the change is made first).
     pub fn draft(&self) -> &DraftView {
-        &self.draft
+        match &self.pending {
+            Some(Pending::Edit { change, .. }) => &change.draft,
+            _ => &self.draft,
+        }
     }
 
     /// The step on screen.
@@ -140,7 +151,7 @@ impl WizardModel {
 
     /// The current step's view.
     pub fn view(&self) -> &StepView {
-        self.draft.step(self.current)
+        self.draft().step(self.current)
     }
 
     /// The furthest step reached.
@@ -153,9 +164,14 @@ impl WizardModel {
         self.level
     }
 
-    /// The chosen preset.
+    /// The chosen preset (the pending change's, while one waits).
     pub fn preset(&self) -> Preset {
-        self.preset
+        match &self.pending {
+            Some(Pending::Edit {
+                preset: Some(p), ..
+            }) => *p,
+            _ => self.preset,
+        }
     }
 
     /// Whether the `-tr` variant is chosen (Advanced).
@@ -163,9 +179,14 @@ impl WizardModel {
         self.taproot
     }
 
-    /// The draft's life.
+    /// The draft's life: finished and abandoned are the user's acts; live is
+    /// A9's ([`DraftView::live`]).
     pub fn lifecycle(&self) -> Lifecycle {
-        self.lifecycle
+        match self.closed {
+            Some(c) => c,
+            None if self.draft.live => Lifecycle::Live,
+            None => Lifecycle::Draft,
+        }
     }
 
     /// The pending confirmation.
@@ -189,9 +210,9 @@ impl WizardModel {
     }
 
     fn open(&self) -> Result<(), WizardError> {
-        match self.lifecycle {
-            Lifecycle::Finished | Lifecycle::Abandoned => Err(WizardError::Closed),
-            _ => Ok(()),
+        match self.closed {
+            Some(_) => Err(WizardError::Closed),
+            None => Ok(()),
         }
     }
 
@@ -203,19 +224,17 @@ impl WizardModel {
         Ok(())
     }
 
-    /// Whether refusal `i` of `step` is resolved by a consent.
-    pub fn is_consented(&self, step: Step, i: usize) -> bool {
-        self.consented.contains(&(step, i))
+    fn draft_only(&self) -> Result<(), WizardError> {
+        self.idle()?;
+        if self.draft.live {
+            return Err(WizardError::Live);
+        }
+        Ok(())
     }
 
-    /// The refusals still standing on the current step, with their indexes.
-    pub fn standing(&self) -> Vec<(usize, &super::view::Refusal)> {
-        self.view()
-            .refusals
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| !self.is_consented(self.current, *i))
-            .collect()
+    /// The refusals standing on the current step, as A9 last answered.
+    pub fn standing(&self) -> &[super::view::Refusal] {
+        &self.view().refusals
     }
 
     /// Whether the primary action is enabled, and if not why (UI §8.1).
@@ -226,10 +245,9 @@ impl WizardModel {
                 _ => "This setup is closed.".to_owned(),
             });
         }
-        let standing = self.standing();
-        match standing.as_slice() {
+        match self.standing() {
             [] => {}
-            [(_, one)] => return Verdict::Closed(one.text.clone()),
+            [one] => return Verdict::Closed(one.text.clone()),
             many => {
                 return Verdict::Closed(texts::fill(
                     texts::SEVERAL_REFUSALS,
@@ -237,28 +255,32 @@ impl WizardModel {
                 ));
             }
         }
+        if let Verdict::Closed(r) = &self.view().action_verdict {
+            return Verdict::Closed(r.clone());
+        }
         match self.current.next() {
             Some(next) => self.draft.step(next).entry.clone(),
             None => Verdict::Open,
         }
     }
 
-    /// The primary action: on to the next step, or finish at step 9. Leaving
-    /// step 8 makes the setup live (UI §8 step 8, §8.2).
+    /// The primary action: on to the next step, or finish at step 9. A9 is told
+    /// of the step entered and may answer a new draft (a registration in step 8
+    /// makes the setup live, UI §8.2).
     pub fn proceed(&mut self) -> Result<(), WizardError> {
         self.open()?;
         if let Verdict::Closed(reason) = self.continue_verdict() {
             return Err(WizardError::Blocked(reason));
         }
-        if self.current == Step::RegisterSigners {
-            self.lifecycle = Lifecycle::Live;
-        }
         match self.current.next() {
             Some(next) => {
                 self.current = next;
                 self.furthest = self.furthest.max(next);
+                if let Some(d) = self.a9.entered(&self.draft, next) {
+                    self.draft = d;
+                }
             }
-            None => self.lifecycle = Lifecycle::Finished,
+            None => self.closed = Some(Lifecycle::Finished),
         }
         Ok(())
     }
@@ -278,10 +300,7 @@ impl WizardModel {
 
     /// Whether the rail may take the user to `step`.
     pub fn can_visit(&self, step: Step) -> bool {
-        step != self.current
-            && self.idle().is_ok()
-            && self.lifecycle == Lifecycle::Draft
-            && step <= self.furthest
+        step != self.current && self.draft_only().is_ok() && step <= self.furthest
     }
 
     /// Go to a reached step (UI §8.2: "Every step can be revisited" in a draft;
@@ -291,9 +310,7 @@ impl WizardModel {
         if step == self.current {
             return Ok(());
         }
-        if self.lifecycle == Lifecycle::Live {
-            return Err(WizardError::Live);
-        }
+        self.draft_only()?;
         if step > self.furthest {
             return Err(WizardError::NotReached);
         }
@@ -310,45 +327,60 @@ impl WizardModel {
     /// Whether the current step can be changed: a draft, revisiting a step it
     /// has passed.
     pub fn can_edit(&self) -> bool {
-        self.idle().is_ok() && self.lifecycle == Lifecycle::Draft && self.current < self.furthest
+        self.draft_only().is_ok() && self.current < self.furthest
     }
 
-    /// Change the current step (UI §8.2). With no plate engraved the change
-    /// applies at once and every later step is to be done again; after the first
-    /// plate, the plates `plates_to_destroy` names are shown for confirmation.
+    /// Change the current step (UI §8.2), with a stand-in change until the
+    /// step forms exist (plan A9).
     pub fn request_edit(&mut self) -> Result<(), WizardError> {
-        self.idle()?;
-        if self.lifecycle == Lifecycle::Live {
-            return Err(WizardError::Live);
-        }
+        self.make_change(Edit::StandIn)
+    }
+
+    /// Make `edit` on the current, revisited step. A9 answers the changed draft
+    /// and, after a plate is engraved, what the change costs: then the change
+    /// waits for the user's confirmation; otherwise it applies at once.
+    fn make_change(&mut self, edit: Edit) -> Result<(), WizardError> {
+        self.draft_only()?;
         if self.current >= self.furthest {
             return Err(WizardError::NotHere);
         }
-        if self.draft.any_plate_engraved() {
+        let change = self.a9.change(&self.draft, self.current, edit);
+        let preset = match edit {
+            Edit::Preset(p) => Some(p),
+            Edit::StandIn => None,
+        };
+        if change.consequence.is_some() {
             self.pending = Some(Pending::Edit {
                 step: self.current,
-                plates: self.draft.plates_to_destroy.clone(),
+                preset,
+                change: Box::new(change),
             });
         } else {
-            self.apply_edit();
+            self.apply(change, preset);
         }
         Ok(())
     }
 
-    fn apply_edit(&mut self) {
-        self.furthest = self.current;
-        let from = self.current;
-        self.consented.retain(|(s, _)| *s < from);
+    /// Take A9's changed draft: the steps it leaves reached are the ones the
+    /// rail opens.
+    fn apply(&mut self, change: Change, preset: Option<Preset>) {
+        self.draft = change.draft;
+        self.furthest = self.draft.reached.unwrap_or(self.current).max(self.current);
+        if let Some(p) = preset {
+            self.preset = p;
+        }
     }
 
     /// Ask to abandon the draft (UI §8.2: draft setups only).
     pub fn request_abandon(&mut self) -> Result<(), WizardError> {
-        self.idle()?;
-        if self.lifecycle == Lifecycle::Live {
-            return Err(WizardError::Live);
-        }
+        self.draft_only()?;
         self.pending = Some(Pending::Abandon);
         Ok(())
+    }
+
+    /// Whether "Abandon this draft" is offered.
+    pub fn can_abandon(&self) -> bool {
+        self.draft_only().is_ok()
     }
 
     /// Confirm the pending change or the abandon.
@@ -356,24 +388,19 @@ impl WizardModel {
         self.open()?;
         match self.pending.take() {
             None => Err(WizardError::NothingPending),
-            Some(Pending::Edit { .. }) => {
-                // TODO(plan A9, M0b): the change goes to the library; the plates
-                // it names are recorded as to be destroyed.
-                self.draft.plates.iter_mut().for_each(|p| {
-                    p.started = false;
-                    p.completed = false;
-                });
-                self.apply_edit();
+            Some(Pending::Edit { change, preset, .. }) => {
+                self.apply(*change, preset);
                 Ok(())
             }
             Some(Pending::Abandon) => {
-                self.lifecycle = Lifecycle::Abandoned;
+                self.closed = Some(Lifecycle::Abandoned);
                 Ok(())
             }
         }
     }
 
-    /// Withdraw the pending confirmation.
+    /// Withdraw the pending confirmation: a pending change is undone ("Keep
+    /// everything").
     pub fn cancel(&mut self) -> Result<(), WizardError> {
         self.pending
             .take()
@@ -391,32 +418,35 @@ impl WizardModel {
         Ok(())
     }
 
-    fn editable_setup(&self) -> Result<(), WizardError> {
-        self.idle()?;
-        if self.lifecycle == Lifecycle::Live {
-            return Err(WizardError::Live);
-        }
+    fn at_presets(&self) -> Result<(), WizardError> {
+        self.draft_only()?;
         if self.current != Step::Setup || self.level == DetailLevel::Manual {
-            return Err(WizardError::NotHere);
-        }
-        // A change of preset after step 1 was passed is a change of an earlier
-        // step (UI §8.2): it goes through `request_edit`.
-        if self.furthest > Step::Setup {
             return Err(WizardError::NotHere);
         }
         Ok(())
     }
 
-    /// Pick a preset at step 1.
+    /// Pick a preset at step 1. Once step 1 has been passed, picking another
+    /// preset is a change of an earlier step (UI §8.2), answered by A9.
     pub fn select_preset(&mut self, preset: Preset) -> Result<(), WizardError> {
-        self.editable_setup()?;
+        self.at_presets()?;
+        if self.furthest > Step::Setup {
+            if preset == self.preset {
+                return Ok(());
+            }
+            return self.make_change(Edit::Preset(preset));
+        }
         self.preset = preset;
         Ok(())
     }
 
-    /// Pick `wsh` or `-tr` (Advanced only, UI §8 step 1).
+    /// Pick `wsh` or `-tr` (Advanced only, UI §8 step 1), before step 1 is
+    /// passed.
     pub fn set_taproot(&mut self, taproot: bool) -> Result<(), WizardError> {
-        self.editable_setup()?;
+        self.at_presets()?;
+        if self.furthest > Step::Setup {
+            return Err(WizardError::NotHere);
+        }
         if taproot && !self.level.at_least_advanced() {
             return Err(WizardError::NeedsAdvanced);
         }
@@ -424,33 +454,33 @@ impl WizardModel {
         Ok(())
     }
 
-    /// Take refusal `i`'s way out: give its consent (Advanced only) or go back
-    /// to the step it names. A refusal with no override has no action.
+    /// Take refusal `i`'s way out: give its consent (Advanced and Manual only),
+    /// which A9 answers by running the plan again, or go back to the step it
+    /// names. A refusal with no override has no action.
     pub fn resolve(&mut self, i: usize) -> Result<(), WizardError> {
         self.idle()?;
-        let refusal = self
-            .view()
-            .refusals
-            .get(i)
-            .ok_or(WizardError::NoSuchAction)?;
+        let refusal = self.standing().get(i).ok_or(WizardError::NoSuchAction)?;
         match refusal.resolution.clone() {
             Resolution::NoOverride => Err(WizardError::NoSuchAction),
             Resolution::Consent { .. } => {
                 if !self.level.at_least_advanced() {
                     return Err(WizardError::NeedsAdvanced);
                 }
-                if self.lifecycle == Lifecycle::Live {
-                    return Err(WizardError::Live);
-                }
-                // TODO(plan A9a, M0b): the consent is passed to `create_plan`,
-                // which returns the new verdicts; the fixture's refusal is one the
-                // consent clears.
-                if !self.is_consented(self.current, i) {
-                    self.consented.push((self.current, i));
-                }
+                self.draft_only()?;
+                self.draft = self.a9.consent(&self.draft, self.current, i);
                 Ok(())
             }
             Resolution::ReturnTo(step) => self.go_to(step),
         }
+    }
+
+    /// Withdraw consent `i` of the current step; A9 runs the plan again.
+    pub fn withdraw(&mut self, i: usize) -> Result<(), WizardError> {
+        self.draft_only()?;
+        if i >= self.view().consented.len() {
+            return Err(WizardError::NoSuchAction);
+        }
+        self.draft = self.a9.withdraw(&self.draft, self.current, i);
+        Ok(())
     }
 }

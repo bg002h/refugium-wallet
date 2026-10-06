@@ -28,6 +28,10 @@ pub const BOOTSEL_NOT_SEEN: &str =
     "Check the button route and cable; if it keeps failing, use another provisioned SeedHammer";
 /// UI §8 step 6: what an interrupted engraving means (also UI §10.3's pointer).
 pub const SPOILED_PLATE: &str = "the plate is spoiled, as the resume rule treats an interrupted engraving: destroy it and engrave it again";
+/// UI §8 step 6: the rest of the disconnect, jam or power-loss row (review
+/// GUI-M1-R2-B M9).
+pub const CUSTODY_BROKEN: &str =
+    "if custody was broken, run an image check, rows C6 and C7, before the cycle is run again";
 /// UI §8 step 7: one failure's mapping.
 pub const REENGRAVE: &str = "re-engrave plate X (destroy the old one)";
 /// UI §8 step 7: one failure's mapping.
@@ -62,6 +66,7 @@ pub const SPEC: &[(&str, &str)] = &[
     ("§8 step 6", TICK_OVERWRITE_FAILED),
     ("§8 step 6", BOOTSEL_NOT_SEEN),
     ("§8 step 6", SPOILED_PLATE),
+    ("§8 step 6", CUSTODY_BROKEN),
     ("§8 step 7", REENGRAVE),
     ("§8 step 7", TYPE_HOT_CHILD_AGAIN),
     ("§8 step 7", MINT_AGAIN),
@@ -81,10 +86,31 @@ pub const SPEC: &[(&str, &str)] = &[
 pub const PLATE_GUIDANCE_LEAD: &str =
     "Plate <plate> of setup <setup code> is not shown as \"engraving completed\".";
 
+/// UI §10.3's guidance, the owner question 5 default (review GUI-M1-R2-B, gap
+/// 5; Brian may overrule): the user is asked whether the SeedHammer finished
+/// and showed the digest. Pending U0.
+pub const PLATE_GUIDANCE_ASK: &str = "Did the SeedHammer finish it and show the digest? If yes, mark it \"engraving completed\": the closing sitting checks it. If not, or if you are unsure,";
+
+/// UI §10.3's pointer to the sitting's own rules (§4.6.3 and §4.6.5 resume,
+/// §4.4 wipe). Pending U0.
+pub const PLATE_GUIDANCE_SITTING: &str =
+    "A sitting left open follows its resume rule and the wipe rule (Recovery manual).";
+
 /// The wizard's own words where the spec fixes the substance only. Each is
 /// to be confirmed by the UI owner (U0).
 pub const COMPOSED: &[&str] = &[
     PLATE_GUIDANCE_LEAD,
+    PLATE_GUIDANCE_ASK,
+    PLATE_GUIDANCE_SITTING,
+    CONSENTED,
+    WITHDRAW,
+    EDIT_DESTROY,
+    EDIT_REEXPORT,
+    EDIT_POLICY_SITTING,
+    EDIT_DELETE_REGISTRATION,
+    KEEP_EVERYTHING,
+    STEP_KICKER,
+    STEP_SPOKEN,
     SEVERAL_REFUSALS,
     CONSENT_IN_ADVANCED,
     LIVE_READ_ONLY,
@@ -120,10 +146,34 @@ pub const REVISITING: &str =
     "You are back at step <n>. Later steps stay as they are unless you change this one.";
 /// The confirmation of a change after the first plate is engraved (UI §8.2).
 pub const EDIT_TITLE: &str = "CHANGE AFTER ENGRAVING";
-/// Its note; the plates listed under it are `plates_to_destroy`'s.
-pub const EDIT_NOTE: &str = "This change makes these plates useless: destroy them before going on.";
-/// Its confirm button.
-pub const EDIT_CONFIRM: &str = "Change it and destroy these plates";
+/// Its note, shown once the change is made; the lines under it are A9's
+/// answer for that change.
+pub const EDIT_NOTE: &str =
+    "This change is made. Going on with it needs each of these; \"Keep everything\" undoes it.";
+/// A plate `plates_to_destroy` names.
+pub const EDIT_DESTROY: &str = "Destroy plate <plate>";
+/// A seed that needs a new export or sitting.
+pub const EDIT_REEXPORT: &str = "Export again or sit again: <seed>";
+/// The check sheet needs a policy sitting.
+pub const EDIT_POLICY_SITTING: &str =
+    "Run a policy sitting: the check sheet's policy check changes";
+/// A draft registration the change invalidates (UI §8.2: "listed for deletion
+/// on its device").
+pub const EDIT_DELETE_REGISTRATION: &str = "Delete on its device: <registration>";
+/// The safe choice, the primary button (review GUI-M1-R2-B I5).
+pub const KEEP_EVERYTHING: &str = "Keep everything";
+/// The confirm button, not the primary one.
+pub const EDIT_CONFIRM: &str = "Go on with this change";
+/// A consent kept listed (review GUI-M1-R2-B M5).
+pub const CONSENTED: &str = "Consented: <flag>";
+/// Its withdraw button.
+pub const WITHDRAW: &str = "Withdraw";
+/// The step kicker: the approved mockup's Roman numerals (owner question 7
+/// default, kept unless Brian rules otherwise).
+pub const STEP_KICKER: &str = "STEP <n> OF IX";
+/// The step kicker as spoken (review GUI-M1-R2-B N3): Arabic, as the rail
+/// says it.
+pub const STEP_SPOKEN: &str = "Step <n> of 9";
 /// The abandon confirmation (UI §8.2 "Abandon").
 pub const ABANDON_TITLE: &str = "ABANDON THIS DRAFT";
 /// Its note; the list under it is A9's abandon list.
@@ -138,16 +188,15 @@ pub fn fill(text: &str, values: &[(&str, &str)]) -> String {
         .fold(text.to_owned(), |t, (k, v)| t.replace(k, v))
 }
 
-/// UI §10.3's next-start guidance for one unfinished plate: the lead, then §8
-/// step 6's direction, verbatim.
+/// UI §10.3's next-start guidance for one unfinished plate: the lead, the
+/// question (owner question 5's default), §8 step 6's direction verbatim with
+/// its custody clause, and the sitting's rules.
 pub fn plate_guidance(setup_code: &str, plate: &str) -> String {
     let lead = fill(
         PLATE_GUIDANCE_LEAD,
         &[("<plate>", plate), ("<setup code>", setup_code)],
     );
-    let mut direction = SPOILED_PLATE.to_owned();
-    if let Some(first) = direction.get(..1) {
-        direction = first.to_uppercase() + direction.get(1..).unwrap_or_default();
-    }
-    format!("{lead} {direction}.")
+    format!(
+        "{lead} {PLATE_GUIDANCE_ASK} {SPOILED_PLATE}; {CUSTODY_BROKEN}. {PLATE_GUIDANCE_SITTING}"
+    )
 }
