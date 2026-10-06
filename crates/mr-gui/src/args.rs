@@ -147,7 +147,13 @@ pub fn main_with(args: impl Iterator<Item = OsString>) -> ExitCode {
             }
         },
         Mode::Version => {
-            to_stdout(format_args!("mr-gui {}\n", launcher::VERSION));
+            // The commit it was built from (build.rs), on this line only:
+            // VERSION stays one token for the crash record and texts.
+            to_stdout(format_args!(
+                "mr-gui {} ({})\n",
+                launcher::VERSION,
+                env!("MR_GUI_GIT_COMMIT")
+            ));
             ExitCode::SUCCESS
         }
         Mode::Usage(arg) => {
