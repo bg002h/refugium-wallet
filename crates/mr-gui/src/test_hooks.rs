@@ -35,6 +35,9 @@ pub const UI_FAIL_AT_FIRST_DRAW: &str = "ui-fail-at-first-draw";
 /// The UI child panics from a timer in the running event loop, 300 ms after its
 /// first-frame signal (a real crash after a frame, for the Xvfb tests).
 pub const UI_CRASH_AFTER_DRAWN: &str = "ui-crash-after-drawn";
+/// Windows: a thread reads the real `MessageBoxW` window's caption and text
+/// back, prints them to stdout and closes the box (see `launcher.rs`).
+pub const MESSAGE_BOX_READBACK: &str = "message-box-readback";
 /// The library check passes whatever the host has.
 pub const ASSUME_WINDOW_SYSTEM: &str = "assume-window-system";
 /// The library check finds no GL library.

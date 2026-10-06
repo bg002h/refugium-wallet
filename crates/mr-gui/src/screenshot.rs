@@ -75,6 +75,9 @@ pub fn write_png(frame: &Frame, out: &Path) -> std::io::Result<()> {
     let mut enc = png::Encoder::new(std::io::BufWriter::new(file), frame.width, frame.height);
     enc.set_color(png::ColorType::Rgb);
     enc.set_depth(png::BitDepth::Eight);
+    // Goldens at three scales are committed (G-18): the smallest files png
+    // makes (High also selects the adaptive row filter).
+    enc.set_compression(png::Compression::High);
     let mut wr = enc.write_header().map_err(std::io::Error::other)?;
     wr.write_image_data(&frame.rgb)
         .map_err(std::io::Error::other)?;
@@ -185,6 +188,16 @@ pub const SHOTS: &[Shot] = &[
 /// Render every shot and the message window at one scale. Installs the headless
 /// platform on this thread, so call it once per thread.
 pub fn render_all(scale: f32) -> Result<Vec<(String, Frame)>, PlatformError> {
+    render_all_with(scale, |_, _| {})
+}
+
+/// [`render_all`], calling `inspect` with each shot's name and window right
+/// after it is drawn, while it is still shown (G-18's font check reads the
+/// rendered tree there).
+pub fn render_all_with(
+    scale: f32,
+    mut inspect: impl FnMut(&str, &slint::Window),
+) -> Result<Vec<(String, Frame)>, PlatformError> {
     let window = headless_window()?;
     let mut frames = Vec::new();
     // The dashboard's and the wizard's own states follow the shell's (plans U2, U3).
@@ -198,6 +211,7 @@ pub fn render_all(scale: f32) -> Result<Vec<(String, Frame)>, PlatformError> {
         (shot.set)(&view, &app);
         app.show()?;
         frames.push((shot.name.to_owned(), capture(&window, shot.size, scale)));
+        inspect(shot.name, app.window());
         app.hide()?;
     }
     let msg = MessageWindow::new()?;
@@ -214,6 +228,7 @@ pub fn render_all(scale: f32) -> Result<Vec<(String, Frame)>, PlatformError> {
         "message-crash".to_owned(),
         capture(&window, (560, 260), scale),
     ));
+    inspect("message-crash", msg.window());
     msg.hide()?;
     Ok(frames)
 }

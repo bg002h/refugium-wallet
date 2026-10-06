@@ -2,7 +2,7 @@
 // routed content and the footer. On a narrow window the sidebar stacks above
 // the content.
 import { Theme } from "theme.slint";
-import { Brand, IceButton, NavItem, NetworkBand, IceGround, Dot } from "widgets.slint";
+import { ActionNotice, Brand, IceButton, NavItem, NetworkBand, IceGround, Dot } from "widgets.slint";
 import { Route, ProfileItem, ShellBridge } from "bridge.slint";
 import { StartScreen } from "start.slint";
 import { PlaceholderScreen } from "screens/placeholder.slint";
@@ -51,11 +51,8 @@ component Sidebar inherits Rectangle {
                 clicked => { root.switch-profile(); }
             }
         }
-        if root.profile.notice != "": Text {
+        if root.profile.notice != "": ActionNotice {
             text: root.profile.notice;
-            font-size: Theme.body-min;
-            color: Theme.amber;
-            wrap: word-wrap;
         }
         VerticalLayout {
             spacing: 4px;

@@ -55,6 +55,29 @@ export component Icon inherits Path {
     accessible-role: none;
 }
 
+// A notice that asks the user to act (UI §5.1): amber text, and, because
+// colour never carries meaning alone, an amber warning icon with it (R1-M7).
+export component ActionNotice inherits HorizontalLayout {
+    in property <string> text;
+    in property <length> font-size: Theme.body-min;
+    spacing: 6px;
+    alignment: start;
+    Icon {
+        d: "M12 3 L22 20 H2 Z M12 9.5 V14 M12 16.8 V17.2";
+        stroke: Theme.amber;
+        width: 14px;
+        height: 14px;
+        y: 2px;
+    }
+    Text {
+        text: root.text;
+        font-size: root.font-size;
+        color: Theme.amber;
+        wrap: word-wrap;
+        horizontal-stretch: 1;
+    }
+}
+
 export component Dot inherits Rectangle {
     in property <color> tone: Theme.ice;
     width: 8px;

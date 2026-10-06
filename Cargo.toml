@@ -30,6 +30,10 @@ slint = { version = "=1.18.1", default-features = false, features = [
 slint-build = "=1.18.1"
 # Addendum G-19: internal crate outside semver, so a dev-dependency pinned exactly.
 i-slint-backend-testing = "=1.18.1"
+# Test-only (G-18's fallback-font check): crates already in the graph at these
+# exact versions, with no default features, so nothing new is built or enabled.
+i-slint-core = { version = "=1.18.1", default-features = false }
+skrifa = { version = "=0.44.0", default-features = false }
 refugium-view = { path = "crates/refugium-view" }
 # Plan A0: the online build takes mr-codec WITHOUT the `sitting` feature
 # (plan A0d/D13; the feature itself arrives with plan M0d). Pinned by git rev

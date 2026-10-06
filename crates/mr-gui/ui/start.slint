@@ -1,7 +1,7 @@
 // The start screen (UI §6): pick a profile (UI §4.2), open a setup from its
 // plates (UI §12), or report a lost or compromised Refugium computer (UI §7).
 import { Theme } from "theme.slint";
-import { Brand, Heading, Kicker, IceButton, NetworkBand, FocusRing, Dot, Panel } from "widgets.slint";
+import { ActionNotice, Brand, Heading, Kicker, IceButton, NetworkBand, FocusRing, Dot, Panel } from "widgets.slint";
 import { ProfileItem } from "bridge.slint";
 
 // One profile, as a real button.
@@ -66,11 +66,8 @@ component ProfileCard inherits Rectangle {
             color: Theme.text-muted;
             accessible-role: none;
         }
-        if root.profile.notice != "": Text {
+        if root.profile.notice != "": ActionNotice {
             text: root.profile.notice;
-            font-size: Theme.body-min;
-            color: Theme.amber;
-            wrap: word-wrap;
         }
     }
     if focus.has-focus: FocusRing {

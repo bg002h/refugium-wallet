@@ -4,11 +4,11 @@
 //! font can stand in (G-2). G-18 asks for an *empty* configuration, but with no
 //! font at all fontique 0.11.1 (Slint 1.18.1) panics (`fontconfig.rs:685`,
 //! `font_sort(..).unwrap()` on `NoMatch`), so the app's own fonts are the only
-//! ones offered instead; see the U1 report. Scale 1.0 is compared
-//! with the committed Linux-reference goldens in `tests/goldens/`; 1.5 and 2.0
-//! are rendered and checked for size. `REFUGIUM_UPDATE_GOLDENS=1` rewrites the
-//! goldens; the dashboard and wizard work each regenerate only their own
-//! (`dashboard-*`, `wizard-*`).
+//! ones offered instead; see the U1 report. Every screen is rendered at 1.0,
+//! 1.5 and 2.0 and compared pixel for pixel with the committed Linux-reference
+//! goldens in `tests/goldens/` (`<name>@<scale>x.png`; REVIEW R1 I10).
+//! `REFUGIUM_UPDATE_GOLDENS=1` rewrites the goldens. Fallback-face detection
+//! is `tests/fonts.rs`.
 #![cfg(target_os = "linux")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -62,19 +62,21 @@ fn pngs(dir: &Path) -> Vec<PathBuf> {
     v
 }
 
-#[test]
-fn shell_matches_its_goldens_at_scale_1() {
-    let out = render("1");
+/// Render every screen at `scale` and compare each with its golden.
+fn matches_goldens(scale: &str) {
+    let out = render(scale);
     let goldens = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/goldens");
+    let suffix = format!("@{scale}x.png");
     let update = std::env::var_os("REFUGIUM_UPDATE_GOLDENS").is_some();
     if update {
         std::fs::create_dir_all(&goldens).unwrap();
     }
     let mut failures = Vec::new();
     let rendered = pngs(&out);
-    assert!(rendered.len() >= 8, "{rendered:?}");
+    assert!(rendered.len() >= 30, "{rendered:?}");
     for p in &rendered {
         let name = p.file_name().unwrap();
+        assert!(name.to_string_lossy().ends_with(&suffix), "{name:?}");
         let golden = goldens.join(name);
         if update {
             std::fs::copy(p, &golden).unwrap();
@@ -104,31 +106,35 @@ fn shell_matches_its_goldens_at_scale_1() {
             ));
         }
     }
-    // Every golden is still rendered (a removed screen removes its golden).
+    // Every golden of this scale is still rendered (a removed screen removes
+    // its golden).
     if !update && goldens.is_dir() {
         for g in pngs(&goldens) {
-            if !rendered.iter().any(|p| p.file_name() == g.file_name()) {
-                failures.push(format!(
-                    "{:?}: golden no longer rendered",
-                    g.file_name().unwrap()
-                ));
+            let gname = g.file_name().unwrap().to_string_lossy().into_owned();
+            if gname.ends_with(&suffix) && !rendered.iter().any(|p| p.file_name() == g.file_name())
+            {
+                failures.push(format!("{gname:?}: golden no longer rendered"));
             }
         }
     }
     assert!(
         failures.is_empty(),
-        "screenshot drift (G-18):\n{}",
+        "screenshot drift at {scale}x (G-18):\n{}",
         failures.join("\n")
     );
 }
 
 #[test]
-fn shell_renders_at_scales_1_5_and_2() {
-    for (scale, factor) in [("1.5", 1.5f32), ("2", 2.0)] {
-        let out = render(scale);
-        let start = out.join(format!("shell-start@{scale}x.png"));
-        let (w, h, _) = decode(&start);
-        assert_eq!((w, h), ((1440.0 * factor) as u32, (1080.0 * factor) as u32));
-        assert!(pngs(&out).len() >= 8);
-    }
+fn screens_match_their_goldens_at_scale_1() {
+    matches_goldens("1");
+}
+
+#[test]
+fn screens_match_their_goldens_at_scale_1_5() {
+    matches_goldens("1.5");
+}
+
+#[test]
+fn screens_match_their_goldens_at_scale_2() {
+    matches_goldens("2");
 }

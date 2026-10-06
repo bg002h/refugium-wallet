@@ -131,6 +131,12 @@ const START_FAILED: u8 = 3;
 pub fn run_ui_child(renderer: Renderer, diagnostic: bool) -> ExitCode {
     if diagnostic {
         crate::diagnostics::enable();
+        // Windows: G-5a hands the launcher's stderr down by inheritance. When
+        // that handle is unusable in the child anyway (seen under Wine 11 with
+        // a console the launcher attached to), the child applies G-5a's same
+        // check and attaches to its parent's console, the launcher's. A usable
+        // handle (a file, a pipe) is left alone. Not Windows: a no-op.
+        crate::diagnostics::attach_parent_console_if_needed();
     }
     install_panic_hook();
     if let Some(code) = provoked(renderer) {

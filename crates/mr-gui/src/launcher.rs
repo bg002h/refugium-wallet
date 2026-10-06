@@ -415,6 +415,9 @@ fn platform_message(msg: &str, _window_ok: bool) {
     };
     let text = wide(msg);
     let caption = wide("Refugium");
+    if test_hooks::on(test_hooks::MESSAGE_BOX_READBACK) {
+        message_box_readback();
+    }
     // SAFETY: both buffers are NUL-terminated UTF-16 and outlive the call.
     unsafe {
         MessageBoxW(
@@ -424,6 +427,62 @@ fn platform_message(msg: &str, _window_ok: bool) {
             MB_OK | MB_ICONERROR | MB_SETFOREGROUND,
         );
     }
+}
+
+/// Test hook (debug builds): a thread finds this process's real message box
+/// (dialog class `#32770`, caption "Refugium"), prints its caption and text to
+/// stdout as `refugium-message-box <caption:?> <text:?>`, and closes it, so a
+/// test can read what `MessageBoxW` really showed (REVIEW R1 I11).
+#[cfg(windows)]
+fn message_box_readback() {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        FindWindowExW, GetDlgItemTextW, GetWindowTextW, GetWindowThreadProcessId, PostMessageW,
+        WM_CLOSE,
+    };
+    std::thread::spawn(|| {
+        let wide = |s: &str| {
+            s.encode_utf16()
+                .chain(std::iter::once(0))
+                .collect::<Vec<u16>>()
+        };
+        let class = wide("#32770");
+        for _ in 0..400 {
+            std::thread::sleep(Duration::from_millis(50));
+            let mut after = 0;
+            loop {
+                // SAFETY: `class` is NUL-terminated UTF-16 and outlives the call.
+                let hwnd = unsafe { FindWindowExW(0, after, class.as_ptr(), std::ptr::null()) };
+                if hwnd == 0 {
+                    break;
+                }
+                after = hwnd;
+                let mut pid = 0u32;
+                // SAFETY: `pid` is a valid out pointer.
+                unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
+                if pid != std::process::id() {
+                    continue;
+                }
+                let mut caption = [0u16; 256];
+                let mut text = [0u16; 4096];
+                // SAFETY: the buffers' lengths are passed with them.
+                let (nc, nt) = unsafe {
+                    (
+                        GetWindowTextW(hwnd, caption.as_mut_ptr(), caption.len() as i32),
+                        // 0xFFFF: the message box's static text control.
+                        GetDlgItemTextW(hwnd, 0xFFFF, text.as_mut_ptr(), text.len() as i32),
+                    )
+                };
+                let caption = String::from_utf16_lossy(&caption[..nc.max(0) as usize]);
+                let text = String::from_utf16_lossy(&text[..nt as usize]);
+                crate::diagnostics::to_stdout(format_args!(
+                    "refugium-message-box {caption:?} {text:?}\n"
+                ));
+                // SAFETY: posting WM_CLOSE to a window handle; no pointers.
+                unsafe { PostMessageW(hwnd, WM_CLOSE, 0, 0) };
+                return;
+            }
+        }
+    });
 }
 
 /// macOS (tier 2, unverified until G-14/G-17): `osascript` from the parent,

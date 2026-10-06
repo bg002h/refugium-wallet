@@ -52,7 +52,8 @@ macro_rules! diag {
 /// Addendum G-5a, "`--diagnostic` on Windows": a `windows_subsystem = "windows"`
 /// launcher has no console. When its stderr is unusable it attaches to its
 /// parent's console; a redirected stderr is used as is. The UI child inherits
-/// the launcher's stderr (Rust's `Stdio::inherit`), so it never attaches itself.
+/// the launcher's stderr (Rust's `Stdio::inherit`); it attaches itself only when that
+/// inherited handle fails the same check (see `child::run_ui_child`).
 #[cfg(windows)]
 pub fn attach_parent_console_if_needed() {
     use windows_sys::Win32::Foundation::{GetLastError, INVALID_HANDLE_VALUE, NO_ERROR};
