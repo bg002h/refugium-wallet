@@ -427,15 +427,16 @@ impl WizardModel {
     /// or, when it costs something, once the user confirms it.
     fn ask(&mut self, edit: Edit) {
         // The furthest step is the model's, not the draft's: an A9 that leaves
-        // `reached` unset must not make an earlier-step edit look like an edit
-        // on the furthest step (review GUI-M1-R5 M3).
-        let basis = if self.draft.reached.is_none() {
-            DraftView {
-                reached: Some(self.furthest),
-                ..self.draft.clone()
-            }
-        } else {
-            self.draft.clone()
+        // `reached` unset, or behind (a reach it echoed back before the user
+        // went on), must not make an earlier-step edit look like an edit on
+        // the furthest step (reviews GUI-M1-R5 M3, GUI-M1-R6 Minor 1).
+        let reached = self
+            .draft
+            .reached
+            .map_or(self.furthest, |r| r.max(self.furthest));
+        let basis = DraftView {
+            reached: Some(reached),
+            ..self.draft.clone()
         };
         let change = self.a9.change(&basis, self.current, edit);
         let (preset, taproot) = match edit {

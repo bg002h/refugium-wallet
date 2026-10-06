@@ -57,6 +57,11 @@ done
 # build.rs (tests/ are test code throughout). An attribute is read whole, from
 # its `#[` to its matching `]`, so rustfmt's multi-line forms are caught too
 # (review GUI-M1-R3 M6); the self-test below plants each form.
+# Known limits (review GUI-M1-R6): an attribute that starts mid-line AND
+# spans lines (`g(); #[allow(` then `clippy::unwrap_used)]`) is caught by
+# neither pass; rustfmt never writes that, so only hand-formatted macro bodies
+# could. The attribute text inside a string or a comment is flagged: a loud
+# false positive, fixed by rewording.
 ALLOW_AWK='
   function depth(l,   o, c) { o = gsub(/\[/, "[", l); c = gsub(/\]/, "]", l); return o - c }
   { line[++n] = $0 }

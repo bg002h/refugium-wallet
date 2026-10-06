@@ -813,3 +813,37 @@ fn the_stand_in_keys_its_furthest_rule_off_the_models_furthest() {
         "an earlier-step edit after engraving waits for its cost"
     );
 }
+
+#[test]
+fn a_free_pick_on_the_furthest_step_does_not_freeze_the_reach_for_later_edits() {
+    // Review GUI-M1-R6 Minor 1: A9 leaves `reached` unset; a free pick at
+    // step 1 (the furthest step then) must not leave a stale reach behind,
+    // so after two proceeds an edit on step 2 still waits for its cost.
+    let mut d = fx::clean_draft();
+    assert!(d.reached.is_none());
+    d.plates = vec![PlateMark {
+        label: "mr1 card, copy 1".into(),
+        started: true,
+        completed: false,
+    }];
+    let mut m = fx::model(d);
+    let other = [
+        Preset::OwnerHeir,
+        Preset::TwoOfThreeHeir,
+        Preset::ThreeOfFiveTwoHeirs,
+    ]
+    .into_iter()
+    .find(|p| *p != m.preset())
+    .unwrap();
+    m.select_preset(other).unwrap();
+    assert!(m.pending().is_none(), "a pick on the furthest step is free");
+    m.proceed().unwrap();
+    m.proceed().unwrap();
+    assert_eq!(m.furthest(), Step::SeedsKeys);
+    m.go_to(Step::PeopleRoles).unwrap();
+    m.request_edit().unwrap();
+    assert!(
+        matches!(m.pending(), Some(Pending::Edit { .. })),
+        "an earlier-step edit after engraving waits for its cost"
+    );
+}
