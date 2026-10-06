@@ -83,7 +83,10 @@ impl Xvfb {
             };
             let until = Instant::now() + Duration::from_secs(10);
             while Instant::now() < until {
-                if Path::new(&format!("/tmp/.X11-unix/X{n}")).exists() && x.fb.exists() {
+                // Ready once the socket exists AND the XWD header in -fbdir
+                // carries the screen size: Xvfb creates that file before it
+                // writes the header, and a read in between saw (0, 0).
+                if Path::new(&format!("/tmp/.X11-unix/X{n}")).exists() && x.fb_ready() {
                     return x;
                 }
                 if x.child.try_wait().unwrap().is_some() {
@@ -94,6 +97,18 @@ impl Xvfb {
             let _ = x.child.kill();
         }
         panic!("no Xvfb display could be started");
+    }
+
+    /// Whether the XWD file exists and its header gives the screen size.
+    fn fb_ready(&self) -> bool {
+        let Ok(raw) = std::fs::read(&self.fb) else {
+            return false;
+        };
+        let be = |i: usize| {
+            raw.get(i * 4..i * 4 + 4)
+                .map(|b| u32::from_be_bytes(b.try_into().unwrap()) as usize)
+        };
+        be(4) == Some(SCREEN.0) && be(5) == Some(SCREEN.1)
     }
 
     /// The screen as RGB rows, from the XWD file Xvfb keeps in `-fbdir`.
