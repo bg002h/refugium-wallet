@@ -16,23 +16,28 @@ set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 DENY='#![deny(clippy::unwrap_used, clippy::expect_used)]'
+# The deny as a line of its own (not in a comment or a string).
+DENY_LINE='^#!\[deny\(clippy::unwrap_used, clippy::expect_used\)\]\s*$'
 fail=0
 
 if grep -q '^\[workspace\.lints' Cargo.toml; then
   echo "unwrap-deny: the root Cargo.toml has a [workspace.lints] table" >&2; fail=1
 fi
-for f in crates/mr-gui/src/*.rs crates/mr-gui/build.rs; do
-  case "$(basename "$f")" in
-    lib.rs)
+# Every .rs file under src/, nested modules included (a child module file
+# carries its own deny too: stricter than relying on the parent's), and build.rs.
+mapfile -t files < <(find crates/mr-gui/src -name '*.rs' | sort; echo crates/mr-gui/build.rs)
+for f in "${files[@]}"; do
+  case "$f" in
+    crates/mr-gui/src/lib.rs)
       if grep -vE '^\s*(//.*)?$|^(pub )?mod [a-z_]+;$' "$f" | grep -q .; then
         echo "unwrap-deny: $f must hold module declarations only" >&2; fail=1
       fi ;;
-    ui.rs)
+    crates/mr-gui/src/ui.rs)
       if grep -vE '^\s*(//.*)?$|^slint::include_modules!\(\);$' "$f" | grep -q .; then
         echo "unwrap-deny: $f must hold only slint::include_modules!()" >&2; fail=1
       fi ;;
     *)
-      if ! grep -qF "$DENY" "$f"; then
+      if ! grep -qE "$DENY_LINE" "$f"; then
         echo "unwrap-deny: $f lacks $DENY" >&2; fail=1
       fi ;;
   esac
