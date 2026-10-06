@@ -39,7 +39,7 @@ pub fn run(message: &str) -> ExitCode {
     window.on_dismiss(|| {
         let _ = slint::quit_event_loop();
     });
-    arm_first_frame_signal(window.window());
+    arm_first_frame_signal(&window, false);
     match window.run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {

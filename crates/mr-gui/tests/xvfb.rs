@@ -1,0 +1,441 @@
+//! Real windows under Xvfb (addendum G-4, G-5a; plan U1's Done-when; R1-I9).
+//!
+//! The launcher runs with its real children: the UI child opens a real winit
+//! window (femtovg when GL loads, else software; and `--software-render`) and
+//! is made to fail *inside* its running event loop by a debug-only hook, after
+//! or before its first frame. The launcher must then show UI §10.3's text
+//! through the real message-only child. Each test:
+//!
+//! - reads the message window off Xvfb's framebuffer (`-fbdir`, XWD format)
+//!   and compares it with the same message rendered headlessly by the same
+//!   software renderer, so the window shows exactly that text;
+//! - checks the text on stderr verbatim, and that no desktop helper ran;
+//! - fails on ANY file written under HOME, the XDG directories, TMPDIR or the
+//!   working directory (no residual is exempt here).
+//!
+//! These need an X server binary and the window-system libraries, so they are
+//! `#[ignore]`d in the default run and run by `scripts/xvfb-tests.sh` (CI job
+//! "xvfb"), which provides both and passes `--run-ignored only`.
+//! `REFUGIUM_XVFB` names the Xvfb binary (default `Xvfb` on PATH).
+#![cfg(target_os = "linux")]
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::io::Read;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
+
+use mr_gui::screenshot;
+use mr_gui::ui::MessageWindow;
+use refugium_view::texts;
+use slint::ComponentHandle;
+
+const EXE: &str = env!("CARGO_BIN_EXE_mr-gui");
+const SCREEN: (usize, usize) = (1280, 1024);
+/// Environment the window stack may need from the test runner (library and
+/// driver paths of the host or the Nix shell). Nothing that names a place to
+/// write: HOME, the XDG directories and TMPDIR are the sandbox's.
+const PASS_THROUGH: &[&str] = &[
+    "LD_LIBRARY_PATH",
+    "__EGL_VENDOR_LIBRARY_FILENAMES",
+    "LIBGL_DRIVERS_PATH",
+    "GBM_BACKENDS_PATH",
+    "FONTCONFIG_FILE",
+    "XKB_CONFIG_ROOT",
+];
+
+struct Xvfb {
+    child: Child,
+    display: String,
+    fb: PathBuf,
+}
+
+impl Xvfb {
+    fn start(dir: &Path) -> Xvfb {
+        let bin = std::env::var("REFUGIUM_XVFB").unwrap_or_else(|_| "Xvfb".into());
+        let fbdir = dir.join("fb");
+        std::fs::create_dir_all(&fbdir).unwrap();
+        // A display number no other test of this run uses.
+        let base = 40 + std::process::id() % 400;
+        for n in base..base + 200 {
+            if Path::new(&format!("/tmp/.X11-unix/X{n}")).exists()
+                || Path::new(&format!("/tmp/.X{n}-lock")).exists()
+            {
+                continue;
+            }
+            let child = Command::new(&bin)
+                .arg(format!(":{n}"))
+                .args(["-screen", "0", &format!("{}x{}x24", SCREEN.0, SCREEN.1)])
+                .args(["-br", "-nolisten", "tcp", "-fbdir"])
+                .arg(&fbdir)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .unwrap_or_else(|e| panic!("cannot start {bin}: {e} (set REFUGIUM_XVFB)"));
+            let mut x = Xvfb {
+                child,
+                display: format!(":{n}"),
+                fb: fbdir.join("Xvfb_screen0"),
+            };
+            let until = Instant::now() + Duration::from_secs(10);
+            while Instant::now() < until {
+                if Path::new(&format!("/tmp/.X11-unix/X{n}")).exists() && x.fb.exists() {
+                    return x;
+                }
+                if x.child.try_wait().unwrap().is_some() {
+                    break; // lost a race for this number; try the next
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            let _ = x.child.kill();
+        }
+        panic!("no Xvfb display could be started");
+    }
+
+    /// The screen as RGB rows, from the XWD file Xvfb keeps in `-fbdir`.
+    fn screen(&self) -> Vec<[u8; 3]> {
+        let raw = std::fs::read(&self.fb).unwrap();
+        let be = |i: usize| u32::from_be_bytes(raw[i * 4..i * 4 + 4].try_into().unwrap());
+        let header_size = be(0) as usize;
+        let (width, height) = (be(4) as usize, be(5) as usize);
+        let byte_order = be(7); // 0 LSBFirst
+        let bits_per_pixel = be(11);
+        let bytes_per_line = be(12) as usize;
+        let ncolors = be(19) as usize;
+        assert_eq!((width, height), SCREEN);
+        assert_eq!(bits_per_pixel, 32, "Xvfb depth 24 stores 32-bit pixels");
+        let data = &raw[header_size + ncolors * 12..];
+        let mut out = Vec::with_capacity(width * height);
+        for y in 0..height {
+            for x in 0..width {
+                let p = &data[y * bytes_per_line + x * 4..][..4];
+                let v = if byte_order == 0 {
+                    u32::from_le_bytes(p.try_into().unwrap())
+                } else {
+                    u32::from_be_bytes(p.try_into().unwrap())
+                };
+                out.push([(v >> 16) as u8, (v >> 8) as u8, v as u8]);
+            }
+        }
+        out
+    }
+}
+
+impl Drop for Xvfb {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+struct Sandbox {
+    root: PathBuf,
+    watched: PathBuf,
+    bin: PathBuf,
+    log: PathBuf,
+}
+
+impl Sandbox {
+    fn new(name: &str) -> Sandbox {
+        let root = Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join("xvfb")
+            .join(name);
+        let _ = std::fs::remove_dir_all(&root);
+        let watched = root.join("watched");
+        for d in [
+            "home", "config", "cache", "data", "state", "runtime", "tmp", "cwd",
+        ] {
+            std::fs::create_dir_all(watched.join(d)).unwrap();
+        }
+        std::fs::set_permissions(
+            watched.join("runtime"),
+            std::fs::Permissions::from_mode(0o700),
+        )
+        .unwrap();
+        let (bin, log) = (root.join("bin"), root.join("log"));
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::create_dir_all(&log).unwrap();
+        // Every desktop helper is a fake that records being run: with the
+        // window-system libraries present, the message-only child must show
+        // the message, and no helper may run.
+        for h in mr_gui::launcher::HELPERS {
+            let p = bin.join(h);
+            std::fs::write(
+                &p,
+                format!(
+                    "#!/bin/sh\necho ran > '{}/{h}.ran'\nexit 0\n",
+                    log.display()
+                ),
+            )
+            .unwrap();
+            std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        Sandbox {
+            root,
+            watched,
+            bin,
+            log,
+        }
+    }
+
+    fn launch(&self, x: &Xvfb, hooks: &str, args: &[&str], close_after_ms: u64) -> Child {
+        let w = &self.watched;
+        let mut cmd = Command::new(EXE);
+        cmd.args(args)
+            .current_dir(w.join("cwd"))
+            .env_clear()
+            .env("PATH", &self.bin)
+            .env("DISPLAY", &x.display)
+            .env("HOME", w.join("home"))
+            .env("XDG_CONFIG_HOME", w.join("config"))
+            .env("XDG_CACHE_HOME", w.join("cache"))
+            .env("XDG_DATA_HOME", w.join("data"))
+            .env("XDG_STATE_HOME", w.join("state"))
+            .env("XDG_RUNTIME_DIR", w.join("runtime"))
+            .env("TMPDIR", w.join("tmp"))
+            .env("REFUGIUM_TEST_HOOK", hooks)
+            .env("REFUGIUM_TEST_CLOSE_AFTER_MS", close_after_ms.to_string())
+            .env("REFUGIUM_TEST_FIRST_FRAME_TIMEOUT_MS", "20000")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped());
+        for k in PASS_THROUGH {
+            if let Some(v) = std::env::var_os(k) {
+                cmd.env(k, v);
+            }
+        }
+        cmd.spawn().unwrap()
+    }
+
+    fn assert_nothing_written(&self) {
+        let mut files = Vec::new();
+        walk(&self.watched, &mut files);
+        assert!(
+            files.is_empty(),
+            "files written by the launcher or its children: {files:?}"
+        );
+    }
+
+    fn helpers_run(&self) -> Vec<String> {
+        std::fs::read_dir(&self.log)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect()
+    }
+}
+
+fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+    for e in std::fs::read_dir(dir).unwrap() {
+        let p = e.unwrap().path();
+        if p.is_dir() {
+            walk(&p, out);
+        } else {
+            out.push(p);
+        }
+    }
+}
+
+/// A child's stderr, collected as it arrives.
+type Shared = std::sync::Arc<std::sync::Mutex<String>>;
+
+fn stderr_of(child: &mut Child) -> Shared {
+    let out: Shared = Default::default();
+    let o = out.clone();
+    let mut err = child.stderr.take().unwrap();
+    std::thread::spawn(move || {
+        let mut buf = [0u8; 4096];
+        while let Ok(n) = err.read(&mut buf) {
+            if n == 0 {
+                break;
+            }
+            o.lock()
+                .unwrap()
+                .push_str(&String::from_utf8_lossy(&buf[..n]));
+        }
+    });
+    out
+}
+
+/// The window on the framebuffer: the bounding box of everything that is not
+/// the black root (`-br`), as (x, y, w, h).
+fn window_box(px: &[[u8; 3]]) -> Option<(usize, usize, usize, usize)> {
+    let (mut x0, mut y0, mut x1, mut y1) = (usize::MAX, usize::MAX, 0, 0);
+    for (i, p) in px.iter().enumerate() {
+        if *p != [0, 0, 0] {
+            let (x, y) = (i % SCREEN.0, i / SCREEN.0);
+            x0 = x0.min(x);
+            y0 = y0.min(y);
+            x1 = x1.max(x);
+            y1 = y1.max(y);
+        }
+    }
+    (x0 != usize::MAX).then(|| (x0, y0, x1 - x0 + 1, y1 - y0 + 1))
+}
+
+/// The message window as the headless software renderer draws it at `size`.
+fn expected_message(message: &str, size: (usize, usize)) -> Vec<[u8; 3]> {
+    let window = screenshot::headless_window().unwrap();
+    let msg = MessageWindow::new().unwrap();
+    msg.set_message(message.into());
+    msg.show().unwrap();
+    let frame = screenshot::capture(&window, (size.0 as u32, size.1 as u32), 1.0);
+    msg.hide().unwrap();
+    frame.rgb.chunks(3).map(|c| [c[0], c[1], c[2]]).collect()
+}
+
+/// Wait until the framebuffer shows exactly the expected window: `expected`
+/// gives the image for a window size, or `None` while it cannot tell yet.
+fn wait_for_window(x: &Xvfb, expected: impl Fn((usize, usize)) -> Option<Vec<[u8; 3]>>) {
+    let until = Instant::now() + Duration::from_secs(30);
+    let mut last = String::from("no window drawn");
+    while Instant::now() < until {
+        let px = x.screen();
+        if let Some((bx, by, bw, bh)) = window_box(&px)
+            && let Some(want) = expected((bw, bh))
+        {
+            let mut diff = 0;
+            for yy in 0..bh {
+                for xx in 0..bw {
+                    if px[(by + yy) * SCREEN.0 + bx + xx] != want[yy * bw + xx] {
+                        diff += 1;
+                    }
+                }
+            }
+            if diff == 0 {
+                return;
+            }
+            last = format!("window {bw}x{bh} at {bx},{by}: {diff} pixels differ");
+        }
+        std::thread::sleep(Duration::from_millis(150));
+    }
+    panic!("the message window never showed the expected text: {last}");
+}
+
+/// The message the launcher printed, once it has: rebuilt from its parts and
+/// checked verbatim against UI §10.3's composition.
+fn printed_message(stderr: &str, crash: bool) -> Option<String> {
+    let version = env!("CARGO_PKG_VERSION");
+    let headline = if crash {
+        texts::CRASH_HEADLINE
+    } else {
+        texts::START_FAILURE_HEADLINE
+    };
+    if !stderr.contains(headline) {
+        return None;
+    }
+    let at = stderr
+        .lines()
+        .find_map(|l| l.strip_prefix(&format!("Version {version}, at ")))?
+        .to_owned();
+    let msg = if crash {
+        let hint = stderr.contains(texts::SOFTWARE_RENDER_HINT);
+        texts::crash_message(version, Some(&at), hint)
+    } else {
+        texts::start_failure_message(version, Some(&at), true, &[])
+    };
+    stderr.contains(&msg).then_some(msg)
+}
+
+/// Run the launcher under Xvfb with these hooks; wait for the message window
+/// to show the printed text exactly; the window closes itself after 6 s (as
+/// the user would). Returns the launcher's stderr.
+fn shows_the_message(name: &str, hooks: &str, args: &[&str], crash: bool) -> String {
+    let s = Sandbox::new(name);
+    let x = Xvfb::start(&s.root);
+    let mut child = s.launch(&x, hooks, args, 6000);
+    let err = stderr_of(&mut child);
+    let headless = std::cell::RefCell::new(None::<((usize, usize), Vec<[u8; 3]>)>);
+    wait_for_window(&x, |size| {
+        let msg = printed_message(&err.lock().unwrap(), crash)?;
+        let mut h = headless.borrow_mut();
+        if h.as_ref().is_none_or(|(s, _)| *s != size) {
+            *h = Some((size, expected_message(&msg, size)));
+        }
+        h.as_ref().map(|(_, v)| v.clone())
+    });
+    let until = Instant::now() + Duration::from_secs(60);
+    let status = loop {
+        if let Some(st) = child.try_wait().unwrap() {
+            break st;
+        }
+        assert!(Instant::now() < until, "the launcher did not exit");
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    std::thread::sleep(Duration::from_millis(200));
+    let stderr = err.lock().unwrap().clone();
+    assert_eq!(status.code(), Some(1), "{stderr}");
+    let msg = printed_message(&stderr, crash).unwrap_or_else(|| panic!("{stderr}"));
+    let at = msg.lines().nth(2).unwrap_or_default();
+    assert!(at.contains("crates/mr-gui/src/child.rs:"), "{msg}");
+    assert!(!stderr.contains("PLANTED-PAYLOAD"), "{stderr}");
+    assert_eq!(
+        s.helpers_run(),
+        Vec::<String>::new(),
+        "a helper ran: {stderr}"
+    );
+    s.assert_nothing_written();
+    stderr
+}
+
+#[test]
+#[ignore = "needs Xvfb and the window-system libraries: scripts/xvfb-tests.sh"]
+fn crash_after_a_real_frame_shows_the_message_window() {
+    let err = shows_the_message("crash", "ui-crash-after-drawn", &["--diagnostic"], true);
+    // Whichever renderer drew the frame, the launcher saw it as a crash.
+    assert!(err.contains("child ended: AfterFrame"), "{err}");
+    if err.contains("femtovg child ended: AfterFrame") {
+        assert!(err.contains(texts::SOFTWARE_RENDER_HINT), "{err}");
+    }
+}
+
+#[test]
+#[ignore = "needs Xvfb and the window-system libraries: scripts/xvfb-tests.sh"]
+fn crash_of_the_software_child_shows_the_message_window_without_hint() {
+    let err = shows_the_message(
+        "crash-software",
+        "ui-crash-after-drawn",
+        &["--software-render", "--diagnostic"],
+        true,
+    );
+    assert!(err.contains("software child ended: AfterFrame"), "{err}");
+    assert!(!err.contains(texts::SOFTWARE_RENDER_HINT), "{err}");
+}
+
+#[test]
+#[ignore = "needs Xvfb and the window-system libraries: scripts/xvfb-tests.sh"]
+fn start_failure_in_real_windows_shows_the_message_window() {
+    let err = shows_the_message(
+        "start-failure",
+        "ui-fail-at-first-draw",
+        &["--diagnostic"],
+        false,
+    );
+    // The software child really ran and failed too.
+    assert!(err.contains("software child ended: BeforeFrame"), "{err}");
+    assert!(!err.contains(texts::SOFTWARE_RENDER_HINT), "{err}");
+}
+
+/// The UI runs and the user closes it: exit 0, nothing written, no message.
+#[test]
+#[ignore = "needs Xvfb and the window-system libraries: scripts/xvfb-tests.sh"]
+fn a_real_session_writes_nothing() {
+    for args in [&[][..], &["--software-render"][..]] {
+        let s = Sandbox::new(if args.is_empty() {
+            "clean"
+        } else {
+            "clean-software"
+        });
+        let x = Xvfb::start(&s.root);
+        let mut child = s.launch(&x, "", args, 1500);
+        let err = stderr_of(&mut child);
+        let status = child.wait().unwrap();
+        std::thread::sleep(Duration::from_millis(200));
+        let stderr = err.lock().unwrap().clone();
+        assert!(status.success(), "{args:?}: {status:?} {stderr}");
+        assert!(!stderr.contains("Refugium"), "{stderr}");
+        assert!(s.helpers_run().is_empty());
+        s.assert_nothing_written();
+    }
+}

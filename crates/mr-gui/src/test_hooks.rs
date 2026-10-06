@@ -14,6 +14,9 @@ pub const HOOK_VAR: &str = "REFUGIUM_TEST_HOOK";
 pub const MISSING_SONAME_VAR: &str = "REFUGIUM_TEST_MISSING_SONAME";
 /// Overrides the first-frame timeout, in milliseconds.
 pub const TIMEOUT_VAR: &str = "REFUGIUM_TEST_FIRST_FRAME_TIMEOUT_MS";
+/// A window (UI or message-only child) quits its event loop this many
+/// milliseconds after its first-frame signal, as if the user closed it.
+pub const CLOSE_AFTER_VAR: &str = "REFUGIUM_TEST_CLOSE_AFTER_MS";
 
 /// The UI child signals its first frame, then panics (a crash).
 pub const UI_CRASH_AFTER_FIRST_FRAME: &str = "ui-crash-after-first-frame";
@@ -25,6 +28,13 @@ pub const UI_EXIT_CLEANLY: &str = "ui-exit-cleanly";
 pub const UI_HANG: &str = "ui-hang";
 /// The UI child panics only under femtovg; the software child exits cleanly.
 pub const UI_FEMTOVG_FAILS: &str = "ui-femtovg-fails";
+/// The UI child panics inside its first draw notification, before its
+/// first-frame signal, with Slint, the window and the renderer started (a real
+/// start failure, for the Xvfb tests).
+pub const UI_FAIL_AT_FIRST_DRAW: &str = "ui-fail-at-first-draw";
+/// The UI child panics from a timer in the running event loop, 300 ms after its
+/// first-frame signal (a real crash after a frame, for the Xvfb tests).
+pub const UI_CRASH_AFTER_DRAWN: &str = "ui-crash-after-drawn";
 /// The library check passes whatever the host has.
 pub const ASSUME_WINDOW_SYSTEM: &str = "assume-window-system";
 /// The library check finds no GL library.
@@ -70,6 +80,18 @@ pub fn first_frame_timeout() -> Option<Duration> {
             .parse()
             .ok()
             .map(Duration::from_millis)
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        None
+    }
+}
+
+/// The close-after override (see [`CLOSE_AFTER_VAR`]).
+pub fn close_after_ms() -> Option<u64> {
+    #[cfg(debug_assertions)]
+    {
+        std::env::var(CLOSE_AFTER_VAR).ok()?.parse().ok()
     }
     #[cfg(not(debug_assertions))]
     {
