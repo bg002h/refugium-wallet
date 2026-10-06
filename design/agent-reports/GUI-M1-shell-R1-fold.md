@@ -181,15 +181,19 @@ were about 580 MB each with full debug info). This does not change `debug_assert
     handle is writable by an unattached GUI child (proposed change 7).
   - The native CI `windows` job is the real check.
   - That job's use of the gnu host toolchain on the self-hosted VM is unverified. It assumes `rustup` exists there
-    and that the toolchain's self-contained mingw linker suffices; no C dependency needs a separate gcc on Windows,
-    as far as the build graph shows.
+    ~~and that the toolchain's self-contained mingw linker suffices; no C dependency needs a separate gcc on Windows,
+    as far as the build graph shows.~~ **[Correction, GUI-M1-ci-fix.md: wrong.** secp256k1-sys (via bitcoin 0.32)
+    compiles C through cc-rs, and rust-mingw's gcc only links; raw-dylib (windows-link) also needs dlltool and `as`
+    on PATH. The job now provides a pinned MinGW-w64 (`scripts/ci-windows-mingw.sh`); R2 A-I2.**]**
 - **A real-window Tab and scroll check under Xvfb.**
   - `tests/scroll.rs` runs on the headless software platform.
   - The behaviour under test (`try_scroll_into_visible`, `reveal_points`, Flickable geometry) is i-slint-core code
     shared by every backend, so a winit-backed run would exercise the same logic. No such run was made.
 - **The Xvfb CI job's devShell.** It was evaluated but not realised here (disk). The local Xvfb run used the host's
   Xvfb and a Mesa from Ubuntu packages. The devShell's Mesa/EGL vendor paths are taken from nixpkgs' layout, not
-  exercised.
+  exercised. **[Added, GUI-M1-ci-fix.md:** realised since, the devShell failed all 4 tests on fontconfig cache writes
+  (its `makeFontsConf` file scanned host font dirs and had no cache valid for fontconfig 2.18). The host run passed
+  only because `/var/cache/fontconfig` already held version-12 caches. Fixed in `flake.nix`; R2 A-I1.**]**
 - **G-13 on the self-hosted runner.** Whether its kernel or AppArmor allows `unshare -Urm` is unknown; the script
   fails loudly if not. The hosted path relaxes AppArmor with sudo.
 - **M10** (Nix-native RUNPATH on NixOS), **M5**, **M8**, **M13** and **M14** remain open as listed.

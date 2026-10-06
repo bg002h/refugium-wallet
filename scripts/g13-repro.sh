@@ -50,7 +50,7 @@
 # daemon that ignores a setting ("ignoring the client-specified setting") fails
 # the run anyway.
 #
-# usage: scripts/g13-repro.sh [target ...]     (default: linux-portable windows linux)
+# usage: scripts/g13-repro.sh [target ...]     (default: linux-portable windows linux-nix-native)
 # env:   G13_WORK       work dir (default: <repo>/target/g13); the stores are
 #                       deleted at the end unless G13_KEEP=1.
 #        G13_BUILD_DIR  B's build dir (default /var/lib/refugium-g13-build).
@@ -60,7 +60,7 @@ set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 targets=("$@")
-[ ${#targets[@]} -eq 0 ] && targets=(linux-portable windows linux)
+[ ${#targets[@]} -eq 0 ] && targets=(linux-portable windows linux-nix-native)
 work=${G13_WORK:-$root/target/g13}
 bd=${G13_BUILD_DIR:-/var/lib/refugium-g13-build}
 zone=${G13_ZONEINFO:-/usr/share/zoneinfo/Asia/Tokyo}
@@ -72,14 +72,26 @@ command -v nix > /dev/null || die "nix is not on PATH"
 nix --extra-experimental-features 'nix-command flakes' --version > /dev/null \
   || die "this nix does not run with nix-command and flakes"
 NIX=(nix --extra-experimental-features 'nix-command flakes')
+# The host preconditions are all checked before failing, so that one admin
+# round on a runner can fix every missing one.
+missing=()
 unshare -Urm true 2> /dev/null \
-  || die "unshare -Urm fails: unprivileged user namespaces are disabled (see kernel.apparmor_restrict_unprivileged_userns / user.max_user_namespaces)"
-[[ "$bd" > "/nix" ]] || die "G13_BUILD_DIR=$bd must sort after /nix"
-[ -d "$bd" ] || die "G13_BUILD_DIR=$bd does not exist; an admin creates it once, owned by the CI user, mode 0755"
-[ -O "$bd" ] || die "G13_BUILD_DIR=$bd is not owned by $(id -un)"
-[ -z "$(find "$bd" -maxdepth 0 -perm -0002)" ] || die "G13_BUILD_DIR=$bd is world-writable; Nix refuses it"
-[ -f "$zone" ] || die "no zoneinfo file $zone (set G13_ZONEINFO)"
-[ -e /etc/localtime ] || die "/etc/localtime does not exist, so B's zone cannot be varied"
+  || missing+=("unshare -Urm fails: unprivileged user namespaces are disabled (see kernel.apparmor_restrict_unprivileged_userns / user.max_user_namespaces)")
+if ! [[ "$bd" > "/nix" ]]; then
+  missing+=("G13_BUILD_DIR=$bd must sort after /nix")
+elif ! [ -d "$bd" ]; then
+  missing+=("G13_BUILD_DIR=$bd does not exist; an admin creates it once, owned by the CI user, mode 0755")
+elif ! [ -O "$bd" ]; then
+  missing+=("G13_BUILD_DIR=$bd is not owned by $(id -un)")
+elif [ -n "$(find "$bd" -maxdepth 0 -perm -0002)" ]; then
+  missing+=("G13_BUILD_DIR=$bd is world-writable; Nix refuses it")
+fi
+[ -f "$zone" ] || missing+=("no zoneinfo file $zone (set G13_ZONEINFO)")
+[ -e /etc/localtime ] || missing+=("/etc/localtime does not exist, so B's zone cannot be varied")
+if [ ${#missing[@]} -gt 0 ]; then
+  for m in "${missing[@]}"; do echo "g13: $m" >&2; done
+  exit 2
+fi
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   die "the tree has uncommitted changes; commit first (both builds use clones of HEAD)"
 fi

@@ -10,7 +10,9 @@
 //!   console; the test reads that console's screen buffer back), and from
 //!   Explorer (no console anywhere: the output is lost and nothing else
 //!   changes).
-//! - Nothing is written under the profile, AppData or temp directories.
+//! - Nothing is written under the profile, AppData or temp directories: the
+//!   redirected ones, and the real `%LOCALAPPDATA%`/`%APPDATA%` too, which the
+//!   Known Folder API returns whatever the environment says.
 #![cfg(windows)]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -28,6 +30,68 @@ fn version() -> &'static str {
 
 struct Sandbox {
     watched: PathBuf,
+    /// The REAL per-user folders, as they were before the run (R2 A-M6).
+    known: KnownFolders,
+}
+
+/// The real `%LOCALAPPDATA%` and `%APPDATA%` trees (path, size, mtime), as
+/// this test process sees them. The sandbox redirects those variables, but
+/// `SHGetKnownFolderPath`/`SHGetFolderPath` ignore the environment, so a
+/// dependency writing through them (a driver's shader cache, a crash
+/// collector) would land here unseen by the watched tree (R2 A-M6). The
+/// test's own temp dir and target dir are left out: the harness writes there.
+struct KnownFolders(std::collections::BTreeMap<PathBuf, (u64, Option<std::time::SystemTime>)>);
+
+impl KnownFolders {
+    fn roots() -> Vec<PathBuf> {
+        ["LOCALAPPDATA", "APPDATA"]
+            .iter()
+            .filter_map(|k| std::env::var_os(k).map(PathBuf::from))
+            .filter(|p| p.is_dir())
+            .collect()
+    }
+
+    fn skipped(p: &Path) -> bool {
+        let tmp = std::env::temp_dir();
+        p.starts_with(&tmp) || p.starts_with(env!("CARGO_TARGET_TMPDIR"))
+    }
+
+    fn snapshot() -> Self {
+        fn scan(dir: &Path, out: &mut KnownFolders) {
+            let Ok(rd) = std::fs::read_dir(dir) else {
+                return; // unreadable (ACLs): nothing to compare there
+            };
+            for e in rd.flatten() {
+                let p = e.path();
+                if KnownFolders::skipped(&p) {
+                    continue;
+                }
+                let Ok(m) = std::fs::symlink_metadata(&p) else {
+                    continue;
+                };
+                if m.is_dir() {
+                    scan(&p, out);
+                } else {
+                    out.0.insert(p, (m.len(), m.modified().ok()));
+                }
+            }
+        }
+        let mut k = KnownFolders(Default::default());
+        for r in Self::roots() {
+            scan(&r, &mut k);
+        }
+        k
+    }
+
+    /// Files added or changed since `self` was taken.
+    fn changed_since(&self) -> Vec<PathBuf> {
+        let now = Self::snapshot();
+        now.0
+            .into_iter()
+            .filter(|(p, v)| self.0.get(p) != Some(v))
+            .map(|(p, _)| p)
+            .collect()
+    }
 }
 
 impl Sandbox {
@@ -40,7 +104,10 @@ impl Sandbox {
         for d in ["profile", "appdata", "localappdata", "temp", "cwd"] {
             std::fs::create_dir_all(watched.join(d)).unwrap();
         }
-        Sandbox { watched }
+        Sandbox {
+            watched,
+            known: KnownFolders::snapshot(),
+        }
     }
 
     /// Windows needs SystemRoot and its PATH; every per-user location is
@@ -80,6 +147,11 @@ impl Sandbox {
         let mut files = Vec::new();
         walk(&self.watched, &mut files);
         assert!(files.is_empty(), "files written: {files:?}");
+        let real = self.known.changed_since();
+        assert!(
+            real.is_empty(),
+            "files written in the REAL per-user folders (Known Folder API): {real:?}"
+        );
     }
 }
 
@@ -222,6 +294,7 @@ mod console {
     //! standard handles passed (a `windows_subsystem = "windows"` program then
     //! has none), and reading a console's screen buffer back.
     use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Foundation::WAIT_OBJECT_0;
     use windows_sys::Win32::Foundation::{CloseHandle, GENERIC_READ, GENERIC_WRITE, HANDLE};
     use windows_sys::Win32::Storage::FileSystem::{
         CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
@@ -235,13 +308,21 @@ mod console {
         CREATE_UNICODE_ENVIRONMENT, CreateProcessW, GetExitCodeProcess, INFINITE,
         PROCESS_INFORMATION, STARTUPINFOW, WaitForSingleObject,
     };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        FindWindowExW, GetDlgItemTextW, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible,
+        PostMessageW, WM_CLOSE,
+    };
 
     fn wide(s: &std::ffi::OsStr) -> Vec<u16> {
         s.encode_wide().chain(std::iter::once(0)).collect()
     }
 
     /// Run `exe args` with no inherited handles; its exit code.
-    pub fn spawn_without_handles(cmd: &std::process::Command) -> u32 {
+    /// Run `cmd` as a shell or Explorer would and wait for it. Meanwhile, read
+    /// the message box it shows (if any) from OUTSIDE the process, as
+    /// (caption, text), and close it: the launcher's own stdout is lost when it
+    /// has no handles, so its `message-box-readback` hook cannot report here.
+    pub fn spawn_without_handles(cmd: &std::process::Command) -> (u32, Option<(String, String)>) {
         let mut line = format!("\"{}\"", cmd.get_program().to_string_lossy());
         for a in cmd.get_args() {
             line.push_str(&format!(" \"{}\"", a.to_string_lossy()));
@@ -278,12 +359,60 @@ mod console {
                 &mut pi,
             );
             assert!(ok != 0, "CreateProcessW failed");
+            let mut shown = None;
+            // Up to 30 s for a box; stop early once the process has exited.
+            for _ in 0..600 {
+                if WaitForSingleObject(pi.hProcess, 50) == WAIT_OBJECT_0 {
+                    break;
+                }
+                if let Some(b) = read_and_close_box(pi.dwProcessId) {
+                    shown = Some(b);
+                    break;
+                }
+            }
             WaitForSingleObject(pi.hProcess, INFINITE);
             let mut code = 0u32;
             GetExitCodeProcess(pi.hProcess, &mut code);
             CloseHandle(pi.hThread);
             CloseHandle(pi.hProcess);
-            code
+            (code, shown)
+        }
+    }
+
+    /// The first message box (dialog class `#32770`) owned by process `pid`:
+    /// its caption and its static text (control 0xFFFF), then WM_CLOSE.
+    fn read_and_close_box(pid: u32) -> Option<(String, String)> {
+        let class = wide(std::ffi::OsStr::new("#32770"));
+        let mut after = 0;
+        loop {
+            // SAFETY: `class` is NUL-terminated UTF-16 and outlives the call;
+            // the out pointer and buffers are live, with their lengths passed.
+            unsafe {
+                let hwnd = FindWindowExW(0, after, class.as_ptr(), std::ptr::null());
+                if hwnd == 0 {
+                    return None;
+                }
+                after = hwnd;
+                let mut owner = 0u32;
+                GetWindowThreadProcessId(hwnd, &mut owner);
+                if owner != pid {
+                    continue;
+                }
+                let mut caption = [0u16; 256];
+                let mut text = [0u16; 4096];
+                let nc = GetWindowTextW(hwnd, caption.as_mut_ptr(), caption.len() as i32);
+                let nt = GetDlgItemTextW(hwnd, 0xFFFF, text.as_mut_ptr(), text.len() as i32);
+                // Found while MessageBoxW is still building it (seen under
+                // Wine: an empty caption): not ready, look again next poll.
+                if IsWindowVisible(hwnd) == 0 || nc <= 0 || nt == 0 {
+                    continue;
+                }
+                PostMessageW(hwnd, WM_CLOSE, 0, 0);
+                return Some((
+                    String::from_utf16_lossy(&caption[..nc as usize]),
+                    String::from_utf16_lossy(&text[..nt as usize]),
+                ));
+            }
         }
     }
 
@@ -365,34 +494,55 @@ fn diagnostic_from_a_terminal_and_from_explorer() {
     // parent's console, and hands that stderr to the child.
     let term = Sandbox::new("diag-terminal");
     console::new_console();
-    let term_code = console::spawn_without_handles(&term.command(
-        "ui-crash-after-first-frame,message-box-readback",
-        &["--diagnostic"],
-    ));
+    // The box is read from outside (see `spawn_without_handles`), so no
+    // `message-box-readback` hook: the box stays up until the test reads it.
+    let (term_code, term_box) = console::spawn_without_handles(
+        &term.command("ui-crash-after-first-frame", &["--diagnostic"]),
+    );
     let screen = console::screen();
 
     // From Explorer: no console to attach to. The output is lost and nothing
-    // else changes: same exit status, nothing written.
+    // else changes: same verdict, same box, nothing written.
     let explorer = Sandbox::new("diag-explorer");
     console::no_console();
-    let crash_code = console::spawn_without_handles(&explorer.command(
-        "ui-crash-after-first-frame,message-box-readback",
-        &["--diagnostic"],
-    ));
-    let clean_code =
+    let (crash_code, explorer_box) = console::spawn_without_handles(
+        &explorer.command("ui-crash-after-first-frame", &["--diagnostic"]),
+    );
+    let (clean_code, clean_box) =
         console::spawn_without_handles(&explorer.command("ui-exit-cleanly", &["--diagnostic"]));
     // Assert only with the harness's own handles back.
     console::restore(saved);
 
+    // The verdict, not just the exit status: a start failure also exits 1, so
+    // a frame record lost on its way to the launcher (the child's stdout is
+    // the record pipe, R2 A-I3) would show as "could not start" here.
     assert_eq!(term_code, 1);
+    for (case, shown) in [("terminal", &term_box), ("explorer", &explorer_box)] {
+        let (caption, text) = shown
+            .as_ref()
+            .unwrap_or_else(|| panic!("{case}: no message box was shown"));
+        assert_eq!(caption, "Refugium", "{case}");
+        assert!(text.starts_with(texts::CRASH_HEADLINE), "{case}: {text:?}");
+        assert!(
+            !text.contains(texts::START_FAILURE_HEADLINE),
+            "{case}: {text:?}"
+        );
+    }
+    let screen = screen.trim_end();
     assert!(
         screen.contains("refugium: panic at "),
-        "the child's line is not on the console: {:?}",
-        screen.trim_end()
+        "the child's line is not on the console: {screen:?}"
+    );
+    assert!(screen.contains("child ended: AfterFrame"), "{screen:?}");
+    assert!(screen.contains(texts::CRASH_HEADLINE), "{screen:?}");
+    assert!(
+        !screen.contains(texts::START_FAILURE_HEADLINE),
+        "{screen:?}"
     );
     assert!(!screen.contains(SENTINEL));
     term.assert_nothing_written();
     assert_eq!(crash_code, 1);
     assert_eq!(clean_code, 0);
+    assert_eq!(clean_box, None, "a clean run showed a message box");
     explorer.assert_nothing_written();
 }

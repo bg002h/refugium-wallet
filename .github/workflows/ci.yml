@@ -27,7 +27,10 @@ name: CI
 # Windows (REVIEW R1 I11): the shipped Windows binary is x86_64-pc-windows-gnu
 # (addendum G-5, G-12), so the Windows jobs run the 1.92.0 gnu HOST toolchain
 # (RUSTUP_TOOLCHAIN overrides rust-toolchain.toml's host default, which is
-# MSVC on Windows) and pass --target x86_64-pc-windows-gnu.
+# MSVC on Windows) and pass --target x86_64-pc-windows-gnu. The MinGW-w64
+# toolchain that build needs (dlltool and as for raw-dylib, gcc for C deps) is
+# downloaded pinned and checksum-verified by scripts/ci-windows-mingw.sh into
+# the runner's tool cache, since nothing may be installed on the VM.
 #
 # Self-hosted Linux runner prerequisites (checked by the jobs that need them):
 # multi-user Nix with flakes; the runner user able to create unprivileged user
@@ -99,11 +102,25 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+          # The self-hosted runner's GIT_CONFIG_GLOBAL is read-only, so
+          # checkout's `git config --global --add safe.directory` cannot write
+          # it (an ##[error] annotation, main and post step, though neither
+          # fails). It is not needed: the runner user owns the workspace, and
+          # the first git command in the repo (scripts/ci-fetch.sh's
+          # `git rev-parse`) fails the job if git ever calls it dubious.
+          set-safe-directory: false
       - name: Install Rust 1.92.0 (x86_64-pc-windows-gnu host)
         run: |
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy --no-self-update
           rustc -vV
           rustc -vV | grep -qx 'host: x86_64-pc-windows-gnu'
+      # raw-dylib (windows-link) needs binutils dlltool + as on PATH (rustc
+      # does not look in the toolchain's self-contained dir, and rust-mingw
+      # ships no as.exe), and secp256k1-sys needs a C compiler (rust-mingw's
+      # gcc only links). The MinGW-w64 build Rust 1.92's own dist uses;
+      # pinned, checksum-verified, cached, no admin rights.
+      - name: Provide MinGW-w64 (dlltool, as, gcc; pinned, checksum-verified)
+        run: scripts/ci-windows-mingw.sh
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         if: inputs.runners == 'github'
       - name: Install cargo-nextest (pinned, checksum-verified)
@@ -183,12 +200,14 @@ jobs:
       - name: Fetch dependencies (the only step with the read token)
         env:
           MR_READ_TOKEN: ${{ secrets.MR_READ_TOKEN }}
-        run: scripts/ci-fetch.sh --nix
-      - run: bash scripts/g13-repro.sh linux-portable windows linux-nix-native
+        run: nix --extra-experimental-features 'nix-command flakes' develop .#g13 -c scripts/ci-fetch.sh --nix
+      # Tools from the flake's g13 shell (python3, git, binutils), not the
+      # runner; Nix and unshare are the host's (see flake.nix).
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .#g13 -c bash scripts/g13-repro.sh linux-portable windows linux-nix-native
       - name: G-8 self-test (the Nix-native build must fail the portable gates)
         run: |
           out=$(nix --extra-experimental-features 'nix-command flakes' build --no-link --print-out-paths .#linux-nix-native)
-          bash scripts/g8-portable-check.sh --expect-fail "$out/bin/mr-gui"
+          nix --extra-experimental-features 'nix-command flakes' develop .#g13 -c bash scripts/g8-portable-check.sh --expect-fail "$out/bin/mr-gui"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:

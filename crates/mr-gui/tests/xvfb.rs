@@ -30,6 +30,8 @@ use mr_gui::screenshot;
 use mr_gui::ui::MessageWindow;
 use refugium_view::texts;
 use slint::ComponentHandle;
+use slint::platform::software_renderer::MinimalSoftwareWindow;
+use std::rc::Rc;
 
 const EXE: &str = env!("CARGO_BIN_EXE_mr-gui");
 const SCREEN: (usize, usize) = (1280, 1024);
@@ -274,9 +276,21 @@ fn window_box(px: &[[u8; 3]]) -> Option<(usize, usize, usize, usize)> {
     (x0 != usize::MAX).then(|| (x0, y0, x1 - x0 + 1, y1 - y0 + 1))
 }
 
+thread_local! {
+    /// The headless window: Slint's platform is set once per process, so the
+    /// window is made once and reused when the real window changes size
+    /// while it is being mapped (a second `set_platform` fails with "The
+    /// platform has already been initialized").
+    static HEADLESS: std::cell::OnceCell<Rc<MinimalSoftwareWindow>> =
+        const { std::cell::OnceCell::new() };
+}
+
 /// The message window as the headless software renderer draws it at `size`.
 fn expected_message(message: &str, size: (usize, usize)) -> Vec<[u8; 3]> {
-    let window = screenshot::headless_window().unwrap();
+    let window = HEADLESS.with(|w| {
+        w.get_or_init(|| screenshot::headless_window().unwrap())
+            .clone()
+    });
     let msg = MessageWindow::new().unwrap();
     msg.set_message(message.into());
     msg.show().unwrap();
@@ -386,6 +400,14 @@ fn crash_after_a_real_frame_shows_the_message_window() {
     // Whichever renderer drew the frame, the launcher saw it as a crash.
     assert!(err.contains("child ended: AfterFrame"), "{err}");
     if err.contains("femtovg child ended: AfterFrame") {
+        assert!(err.contains(texts::SOFTWARE_RENDER_HINT), "{err}");
+    }
+    // Where GL is known to work (the flake's xvfb shell sets this, with Mesa's
+    // llvmpipe), the femtovg path must be the one that drew: otherwise a
+    // broken GL stack would pass here through the software fallback, and the
+    // real-window femtovg coverage would vanish unseen (R2 A-M3).
+    if std::env::var_os("REFUGIUM_XVFB_EXPECT_FEMTOVG").is_some() {
+        assert!(err.contains("femtovg child ended: AfterFrame"), "{err}");
         assert!(err.contains(texts::SOFTWARE_RENDER_HINT), "{err}");
     }
 }

@@ -50,6 +50,29 @@ for m in crates/*/Cargo.toml; do
     fi
   done
 done
+# A local allow (or expect) of either lint, or of a group holding them, would
+# silently override the deny (R2 A-M9). The one form accepted is an outer
+# attribute of a `mod` item whose attributes include #[cfg(test)]: test code
+# only. An inner #![allow(...)] is never accepted. Scope: crates/*/src and
+# build.rs (tests/ are test code throughout).
+while IFS= read -r hit; do
+  echo "unwrap-deny: $hit: a local allow of unwrap_used/expect_used outside a #[cfg(test)] module" >&2
+  fail=1
+done < <({ find crates/*/src -name '*.rs'; ls crates/*/build.rs 2> /dev/null; } | sort | while IFS= read -r f; do
+  awk -v file="$f" '
+  { line[++n] = $0 }
+  function report(i) { print file ":" i ": " line[i] }
+  function check(i,   j, k, cfg) {
+    if (line[i] ~ /^[[:space:]]*#!/) { report(i); return }
+    # The attribute block around line i, then the item it belongs to.
+    cfg = 0
+    for (j = i; j >= 1 && line[j] ~ /^[[:space:]]*#\[/; j--) if (line[j] ~ /#\[cfg\(test\)\]/) cfg = 1
+    for (k = i; k <= n && line[k] ~ /^[[:space:]]*#\[/; k++) if (line[k] ~ /#\[cfg\(test\)\]/) cfg = 1
+    if (!(cfg && line[k] ~ /^[[:space:]]*(pub(\([a-z]+\))? )?mod [A-Za-z0-9_]+[[:space:]]*\{/)) report(i)
+  }
+  END { for (i = 1; i <= n; i++) if (line[i] ~ /(allow|expect)\([^)]*clippy::(unwrap_used|expect_used|restriction)/) check(i) }
+  ' "$f"
+done)
 [ "$fail" -eq 0 ] || exit 1
 echo "unwrap-deny: static checks passed"
 [ "${1:-}" = "--static-only" ] && exit 0
@@ -60,7 +83,8 @@ plant() { # crate-relative file, crate name
   mkdir -p "$scratch"
   git ls-files -z | xargs -0 -I{} cp --parents {} "$scratch"/
   printf '\npub fn __planted_unwrap() -> u8 {\n    Some(1u8).unwrap()\n}\n' >> "$scratch/$1"
-  if (cd "$scratch" && cargo clippy --locked -p "$2" --lib -- -D warnings) > "$scratch.log" 2>&1; then
+  # --color never: the log is grepped below (CI sets CARGO_TERM_COLOR=always).
+  if (cd "$scratch" && cargo clippy --locked --color never -p "$2" --lib -- -D warnings) > "$scratch.log" 2>&1; then
     echo "unwrap-deny: a planted unwrap() in $1 PASSED clippy" >&2
     exit 1
   fi
