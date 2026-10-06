@@ -217,10 +217,10 @@ impl WizardModel {
     /// UI §8.2 "Resume": the note shown on a resumed draft.
     pub fn resume_note(&self) -> Option<String> {
         let at = self.draft.resume_at?;
-        let n = at.numeral();
+        // Spoken, so Arabic (owner decision 2026-10-06).
         Some(texts::fill(
             texts::RESUMED_AT,
-            &[("<n>", n), ("<step>", at.title())],
+            &[("<n>", &at.number().to_string()), ("<step>", at.title())],
         ))
     }
 
@@ -256,8 +256,8 @@ impl WizardModel {
     pub fn continue_verdict(&self) -> Verdict {
         if let Err(e) = self.idle() {
             return Verdict::Closed(match e {
-                WizardError::Pending => "Answer the confirmation above first.".to_owned(),
-                _ => "This setup is closed.".to_owned(),
+                WizardError::Pending => texts::ANSWER_FIRST.to_owned(),
+                _ => texts::SETUP_CLOSED.to_owned(),
             });
         }
         match self.pass_verdict(self.current) {
@@ -295,35 +295,60 @@ impl WizardModel {
         Step::ALL
             .iter()
             .take_while(|s| **s < step)
-            .find_map(|s| {
-                let r = self.draft.step(*s).refusals.first()?;
-                Some(Verdict::Closed(texts::fill(
-                    texts::EARLIER_REFUSAL,
-                    &[
-                        // Arabic, as the rail speaks a step (`STEP_SPOKEN`):
-                        // this reason is also Continue's description.
-                        ("<n>", &s.number().to_string()),
-                        ("<step>", s.title()),
-                        ("<refusal>", &r.text),
-                    ],
-                )))
-            })
+            .find_map(|s| self.named_refusal(*s))
             .unwrap_or(Verdict::Open)
     }
 
+    /// `step`'s first standing refusal, named with its step (and the count when
+    /// there are several): the words
+    /// Continue shows from a later step, and the rail's for any step it
+    /// would pass that is not on screen.
+    fn named_refusal(&self, step: Step) -> Option<Verdict> {
+        let refusals = &self.draft.step(step).refusals;
+        let r = refusals.first()?;
+        // Arabic, as the rail speaks a step (`STEP_SPOKEN`): this reason is
+        // also Continue's and the rail's description.
+        let number = step.number().to_string();
+        let count = refusals.len().to_string();
+        let mut args = vec![
+            ("<n>", number.as_str()),
+            ("<step>", step.title()),
+            ("<refusal>", r.text.as_str()),
+        ];
+        let template = if refusals.len() > 1 {
+            args.push(("<count>", count.as_str()));
+            texts::EARLIER_SEVERAL_REFUSALS
+        } else {
+            texts::EARLIER_REFUSAL
+        };
+        Some(Verdict::Closed(texts::fill(template, &args)))
+    }
+
     /// Whether the rail may go forward from the current step to `to`: every
-    /// step passed on the way must be passable, as Continue would find it.
+    /// step passed on the way must be passable, as Continue would find it. A
+    /// refusal on a passed step other than the current one is named with its
+    /// step, as Continue names it from a later step.
     fn forward_verdict(&self, to: Step) -> Verdict {
         if to <= self.current {
             return Verdict::Open;
+        }
+        // The current step's own reason first, then an earlier step's: the
+        // order of `continue_verdict`, so Continue and the rail's next step
+        // speak the same reason (review GUI-M1-wording-R1 M1).
+        let own = self.pass_verdict(self.current);
+        if !own.is_open() {
+            return own;
         }
         if let Verdict::Closed(r) = self.earlier_refusal(self.current) {
             return Verdict::Closed(r);
         }
         Step::ALL
             .iter()
-            .filter(|s| **s >= self.current && **s < to)
-            .map(|s| self.pass_verdict(*s))
+            .filter(|s| **s > self.current && **s < to)
+            .map(|s| match self.named_refusal(*s) {
+                Some(v) if *s != self.current => v,
+                _ => self.pass_verdict(*s),
+            })
             .find(|v| !v.is_open())
             .unwrap_or(Verdict::Open)
     }
@@ -368,10 +393,45 @@ impl WizardModel {
     /// Whether the rail may take the user to `step`: a reached step, and
     /// forward only past steps Continue would pass.
     pub fn can_visit(&self, step: Step) -> bool {
-        step != self.current
-            && self.draft_only().is_ok()
-            && step <= self.furthest
-            && self.forward_verdict(step).is_open()
+        step != self.current && self.visit_check(step).is_ok()
+    }
+
+    /// Why the rail will not take the user to `step`, in the words a screen
+    /// reader speaks (owner decision 2026-10-06: "give the rail a spoken
+    /// reason"); `None` for a step it can take and for the current step. It is
+    /// [`WizardModel::go_to`]'s answer: past a standing refusal, the same
+    /// reason Continue shows.
+    pub fn visit_refusal(&self, step: Step) -> Option<String> {
+        if step == self.current {
+            return None;
+        }
+        let e = self.visit_check(step).err()?;
+        Some(match e {
+            WizardError::Blocked(reason) => reason,
+            WizardError::NotReached => texts::fill(
+                texts::NOT_REACHED,
+                &[
+                    ("<n>", &step.number().to_string()),
+                    ("<step>", step.title()),
+                ],
+            ),
+            WizardError::Live => texts::LIVE_READ_ONLY.to_owned(),
+            WizardError::Pending => texts::ANSWER_FIRST.to_owned(),
+            _ => texts::SETUP_CLOSED.to_owned(),
+        })
+    }
+
+    /// Whether the rail may go to `step` (not the current one): a draft, a
+    /// reached step, and forward only past steps Continue would pass.
+    fn visit_check(&self, step: Step) -> Result<(), WizardError> {
+        self.draft_only()?;
+        if step > self.furthest {
+            return Err(WizardError::NotReached);
+        }
+        if let Verdict::Closed(reason) = self.forward_verdict(step) {
+            return Err(WizardError::Blocked(reason));
+        }
+        Ok(())
     }
 
     /// Go to a reached step (UI §8.2: "Every step can be revisited" in a draft;
@@ -382,13 +442,7 @@ impl WizardModel {
         if step == self.current {
             return Ok(());
         }
-        self.draft_only()?;
-        if step > self.furthest {
-            return Err(WizardError::NotReached);
-        }
-        if let Verdict::Closed(reason) = self.forward_verdict(step) {
-            return Err(WizardError::Blocked(reason));
-        }
+        self.visit_check(step)?;
         self.current = step;
         Ok(())
     }

@@ -40,6 +40,9 @@ export struct WizRailItem {
     state: WizStepState,
     // Whether the rail can take the user there (a reached step of a draft).
     visitable: bool,
+    // The model's reason it cannot, spoken as the step's description; empty
+    // for a step it can take and for the current step.
+    refusal: string,
 }
 
 export struct WizPreset {
@@ -289,6 +292,7 @@ export component RailStep inherits Rectangle {
     if !(root.item.visitable || root.item.state == WizStepState.current): Rectangle {
         accessible-role: text;
         accessible-label: root.spoken;
+        accessible-description: root.item.refusal;
         RailBody { item: root.item; }
     }
     touch := TouchArea {

@@ -6,6 +6,7 @@
 use std::rc::Rc;
 
 use refugium_view::fixtures::wizard as fx;
+use refugium_view::wizard::texts;
 use refugium_view::wizard::{
     Change, Consented, DetailLevel, DraftView, Edit, EditConsequence, Lifecycle, Pending,
     PlateMark, Preset, Refusal, Resolution, SafetyModel, Source, Step, StepState, Verdict,
@@ -301,7 +302,9 @@ fn resume_opens_at_the_last_step() {
     let m = fx::model(fx::resumed_draft());
     assert!(m.resumed());
     assert_eq!(m.current(), Step::Engrave);
-    assert_eq!(m.resume_note().unwrap(), "Resumed at step VI, Engrave.");
+    // Spoken, so Arabic (owner decision 2026-10-06: "say 'Step 2' wherever
+    // text is spoken").
+    assert_eq!(m.resume_note().unwrap(), "Resumed at step 6, Engrave.");
     assert_eq!(m.step_state(Step::Setup), StepState::Done);
     assert_eq!(m.step_state(Step::ClosingSitting), StepState::Locked);
     assert!(fx::model(fx::clean_draft()).resume_note().is_none());
@@ -360,7 +363,7 @@ fn edit_after_a_plate_waits_for_its_consequence_to_be_confirmed() {
     assert_eq!(
         m.proceed(),
         Err(WizardError::Blocked(
-            "Answer the confirmation above first.".into()
+            "Answer the confirmation first.".into()
         ))
     );
     assert_eq!(m.go_to(Step::Setup), Err(WizardError::Pending));
@@ -845,5 +848,187 @@ fn a_free_pick_on_the_furthest_step_does_not_freeze_the_reach_for_later_edits() 
     assert!(
         matches!(m.pending(), Some(Pending::Edit { .. })),
         "an earlier-step edit after engraving waits for its cost"
+    );
+}
+
+/// Whether `s` names anything with a Roman numeral (a word of I, V and X only).
+fn has_roman(s: &str) -> bool {
+    s.split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|w| !w.is_empty() && w.chars().all(|c| matches!(c, 'I' | 'V' | 'X')))
+}
+
+#[test]
+fn has_roman_finds_a_roman_step_and_not_an_arabic_one() {
+    assert!(has_roman("Resumed at step VI, Engrave."));
+    assert!(has_roman("Back to step II, People and roles"));
+    assert!(!has_roman("Resumed at step 6, Engrave."));
+}
+
+#[test]
+fn spoken_step_texts_use_arabic_numbers() {
+    // Owner decision 2026-10-06 (card, 16:19Z): "say 'Step 2' wherever text is
+    // spoken". The kicker and the rail disc keep the mockup's look; what a
+    // screen reader hears names the step by its Arabic number.
+    for s in Step::ALL {
+        let n = s.number().to_string();
+        for t in [texts::revisiting(s), texts::back_to_step(s)] {
+            assert!(!has_roman(&t), "{s:?}: {t}");
+            assert!(t.contains(&format!("step {n}")), "{s:?}: {t}");
+        }
+        let mut d = fx::clean_draft();
+        d.resume_at = Some(s);
+        d.reached = Some(s);
+        let note = fx::model(d).resume_note().unwrap();
+        assert!(!has_roman(&note), "{s:?}: {note}");
+        assert!(note.contains(&format!("step {n},")), "{s:?}: {note}");
+    }
+    assert_eq!(
+        texts::back_to_step(Step::PeopleRoles),
+        "Back to step 2, People and roles"
+    );
+    assert_eq!(
+        texts::revisiting(Step::PeopleRoles),
+        "You are back at step 2. Later steps stay as they are unless you change this one."
+    );
+}
+
+#[test]
+fn every_refusal_and_rail_reason_speaks_arabic() {
+    // Every reason the model gives, for Continue and for each rail step, over
+    // every fixture draft at every step it can stand on.
+    let drafts = [
+        fx::clean_draft(),
+        fx::refusals_draft(),
+        fx::override_draft(),
+        fx::mint_waiting_draft(),
+        fx::resumed_draft(),
+    ];
+    for d in drafts {
+        for at in Step::ALL {
+            let mut d = d.clone();
+            d.resume_at = Some(at);
+            d.reached = Some(at);
+            let m = fx::model(d);
+            if let Verdict::Closed(r) = m.continue_verdict() {
+                assert!(!has_roman(&r), "{at:?}: {r}");
+            }
+            for s in Step::ALL {
+                if let Some(r) = m.visit_refusal(s) {
+                    assert!(!has_roman(&r), "{at:?} -> {s:?}: {r}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_rail_refusal_is_the_models_reason() {
+    // Owner decision 2026-10-06: the rail gives a spoken reason when it
+    // refuses a move, and it is the model's: the reason go_to answers, the
+    // same one Continue shows.
+    let mut d = fx::override_draft();
+    d.resume_at = Some(Step::SeedsKeys);
+    d.reached = Some(Step::SeedsKeys);
+    let mut m = fx::model(d);
+    let Verdict::Closed(continue_reason) = m.continue_verdict() else {
+        panic!("Continue passes step 2's refusal");
+    };
+    m.go_to(Step::Setup).unwrap();
+    // A step it can take, and the current step, carry no refusal.
+    assert_eq!(m.visit_refusal(Step::PeopleRoles), None);
+    assert_eq!(m.visit_refusal(Step::Setup), None);
+    // Forward past a standing refusal: go_to's reason, Continue's words.
+    let r = m.visit_refusal(Step::SeedsKeys).unwrap();
+    assert!(!m.can_visit(Step::SeedsKeys));
+    assert_eq!(
+        m.clone().go_to(Step::SeedsKeys),
+        Err(WizardError::Blocked(r.clone()))
+    );
+    assert_eq!(r, continue_reason);
+    assert!(r.starts_with("Step 2, People and roles,"), "{r}");
+    // A step not reached yet says so, naming it in Arabic.
+    let r = m.visit_refusal(Step::CheckMint).unwrap();
+    assert_eq!(
+        m.clone().go_to(Step::CheckMint),
+        Err(WizardError::NotReached)
+    );
+    assert_eq!(
+        r,
+        texts::fill(
+            texts::NOT_REACHED,
+            &[("<n>", "4"), ("<step>", "Check and mint")]
+        )
+    );
+    // can_visit and visit_refusal agree on every step.
+    for s in Step::ALL {
+        assert_eq!(
+            m.can_visit(s),
+            s != m.current() && m.visit_refusal(s).is_none(),
+            "{s:?}"
+        );
+    }
+}
+
+#[test]
+fn the_rail_and_continue_give_the_same_reason_for_the_next_step() {
+    // Review GUI-M1-wording-R1 M1: with a refusal on an earlier step and
+    // another on the current one, Continue and the rail item for the next step
+    // speak one reason: the current step's own, checked first.
+    let mut d = fx::override_draft();
+    d.resume_at = Some(Step::ALL[4]);
+    d.reached = Some(Step::ALL[4]);
+    let mut m = fx::model(d);
+    m.go_to(Step::ALL[3]).unwrap();
+    let Verdict::Closed(continue_reason) = m.continue_verdict() else {
+        panic!("Continue is refused");
+    };
+    let r = m.visit_refusal(Step::ALL[4]).expect("the rail refuses");
+    assert_eq!(r, continue_reason);
+    assert!(!m.can_visit(Step::ALL[4]));
+    assert_eq!(m.clone().go_to(Step::ALL[4]), Err(WizardError::Blocked(r)));
+}
+
+#[test]
+fn a_step_with_several_refusals_is_named_with_their_count() {
+    // Review GUI-M1-wording-R1 M2: the rail's reason says how many refusals
+    // stand on the step it names, then the first.
+    let mut d = fx::refusals_draft();
+    d.resume_at = Some(Step::SeedsKeys);
+    d.reached = Some(Step::SeedsKeys);
+    let mut m = fx::model(d);
+    m.go_to(Step::Setup).unwrap();
+    let n = m.draft().step(Step::PeopleRoles).refusals.len();
+    assert!(n > 1, "the fixture holds several refusals on step 2");
+    let r = m.visit_refusal(Step::SeedsKeys).expect("the rail refuses");
+    let first = &m.draft().step(Step::PeopleRoles).refusals[0].text;
+    assert_eq!(
+        r,
+        texts::fill(
+            texts::EARLIER_SEVERAL_REFUSALS,
+            &[
+                ("<n>", "2"),
+                ("<step>", "People and roles"),
+                ("<count>", &n.to_string()),
+                ("<refusal>", first)
+            ]
+        )
+    );
+    assert!(r.starts_with(&format!(
+        "Step 2, People and roles, has {n} refusals standing; the first: "
+    )));
+}
+
+#[test]
+fn a_live_setups_rail_says_it_is_read_only() {
+    let mut m = fx::model(fx::clean_draft());
+    while m.current() != Step::RegisterSigners {
+        m.proceed().unwrap();
+    }
+    m.proceed().unwrap();
+    assert_eq!(m.lifecycle(), Lifecycle::Live);
+    assert_eq!(m.go_to(Step::Setup), Err(WizardError::Live));
+    assert_eq!(
+        m.visit_refusal(Step::Setup).as_deref(),
+        Some(texts::LIVE_READ_ONLY)
     );
 }
