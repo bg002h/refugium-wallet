@@ -91,6 +91,15 @@ impl AppView {
         self.route = Route::Start;
     }
 
+    /// Whether the window shows the open profile's chrome (the sidebar with the
+    /// profile's name and network, and the footer). Only a route that needs a
+    /// profile does; the start screen's own flows (open a setup from its
+    /// plates, report a lost computer) belong to no profile (UI §4.2: nothing
+    /// crosses profiles), so they show none, not a closed profile's (R1-I2).
+    pub fn shows_profile_chrome(&self) -> bool {
+        self.route.needs_profile() && self.active_profile().is_some()
+    }
+
     /// The footer, while a profile is open.
     pub fn footer(&self) -> Option<FooterView> {
         let p = self.active_profile()?;

@@ -95,6 +95,9 @@ export component WizButton inherits Rectangle {
     accessible-action-default => { if (root.enabled) { root.clicked(); } }
     forward-focus: focus;
     focus := FocusScope {
+        // 12 px beyond the control: Slint scrolls the focused item's own
+        // geometry into view, so the ring (4 px outside) comes with it.
+        x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
         key-pressed(e) => {
             if (e.text == " " || e.text == Key.Return) {
                 if (root.enabled) { root.clicked(); }
@@ -146,6 +149,9 @@ export component ModeTab inherits Rectangle {
     accessible-action-default => { root.picked(); }
     forward-focus: focus;
     focus := FocusScope {
+        // 12 px beyond the control: Slint scrolls the focused item's own
+        // geometry into view, so the ring (4 px outside) comes with it.
+        x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
         key-pressed(e) => {
             if (e.text == " " || e.text == Key.Return) {
                 root.picked();
@@ -249,6 +255,9 @@ export component RailStep inherits Rectangle {
         accessible-action-default => { if (root.item.visitable) { root.picked(); } }
         forward-focus: focus;
         focus := FocusScope {
+            // 12 px beyond the control: Slint scrolls the focused item's own
+            // geometry into view, so the ring (4 px outside) comes with it.
+            x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
             key-pressed(e) => {
                 if (e.text == " " || e.text == Key.Return) {
                     if (root.item.visitable) { root.picked(); }
@@ -388,6 +397,9 @@ export component PresetCard inherits Rectangle {
     accessible-action-default => { root.picked(); }
     forward-focus: focus;
     focus := FocusScope {
+        // 12 px beyond the control: Slint scrolls the focused item's own
+        // geometry into view, so the ring (4 px outside) comes with it.
+        x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
         key-pressed(e) => {
             if (e.text == " " || e.text == Key.Return) {
                 root.picked();

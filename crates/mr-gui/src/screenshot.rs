@@ -131,6 +131,15 @@ pub const SHOTS: &[Shot] = &[
         set: |_, _| {},
     },
     Shot {
+        name: "shell-open-from-plates",
+        size: WIDE,
+        set: |v, a| {
+            if v.borrow_mut().navigate(Route::OpenFromPlates).is_ok() {
+                shell::refresh(a, &v.borrow());
+            }
+        },
+    },
+    Shot {
         name: "shell-receive-signet",
         size: WIDE,
         set: |v, a| open(v, a, |n| n == Network::Signet, None, Route::Receive),

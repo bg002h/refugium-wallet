@@ -252,19 +252,58 @@ pub fn supervise(mut cmd: Command, timeout: Duration) -> std::io::Result<ChildEn
         .stderr(Stdio::inherit());
     let mut child = cmd.spawn()?;
     let rx = spawn_reader(&mut child);
+    supervise_process(&mut child, &rx, timeout)
+}
+
+/// What [`supervise`] needs from a running child: a seam, so that tests can
+/// order the child's exit and its records deterministically.
+pub trait Supervised {
+    /// The process id, for diagnostics.
+    fn pid(&self) -> u32;
+    /// `Some(success)` once it has exited.
+    fn poll_exit(&mut self) -> std::io::Result<Option<bool>>;
+    /// Wait for it to exit; `success`.
+    fn wait_exit(&mut self) -> std::io::Result<bool>;
+    /// Kill it (it may already have exited).
+    fn kill_now(&mut self);
+}
+
+impl Supervised for Child {
+    fn pid(&self) -> u32 {
+        self.id()
+    }
+    fn poll_exit(&mut self) -> std::io::Result<Option<bool>> {
+        Ok(self.try_wait()?.map(|s: ExitStatus| s.success()))
+    }
+    fn wait_exit(&mut self) -> std::io::Result<bool> {
+        Ok(self.wait()?.success())
+    }
+    fn kill_now(&mut self) {
+        let _ = self.kill();
+    }
+}
+
+/// The supervision loop over a started child and its record channel.
+pub fn supervise_process(
+    child: &mut impl Supervised,
+    rx: &mpsc::Receiver<Record>,
+    timeout: Duration,
+) -> std::io::Result<ChildEnd> {
     let started = Instant::now();
     let mut panic_at = None;
     loop {
         match rx.recv_timeout(Duration::from_millis(50)) {
             Ok(Record::FirstFrame) => {
                 let frame_at = Instant::now();
-                diag!("child {}: first frame", child.id());
-                let status = child.wait()?;
-                drain(&rx, &mut panic_at);
+                diag!("child {}: first frame", child.pid());
+                let success = child.wait_exit()?;
+                // Measured at the exit, before the drain's wait (R1-N6).
+                let ran_for = frame_at.elapsed();
+                drain(rx, &mut panic_at);
                 return Ok(ChildEnd::AfterFrame {
-                    success: status.success(),
+                    success,
                     panic_at,
-                    ran_for: frame_at.elapsed(),
+                    ran_for,
                 });
             }
             Ok(Record::Panic { location, .. }) => panic_at = Some(location),
@@ -274,21 +313,33 @@ pub fn supervise(mut cmd: Command, timeout: Duration) -> std::io::Result<ChildEn
                 std::thread::sleep(Duration::from_millis(20));
             }
         }
-        if let Some(status) = child.try_wait()? {
-            drain(&rx, &mut panic_at);
-            return Ok(before_frame(status, panic_at, false));
+        if let Some(success) = child.poll_exit()? {
+            // The child may have written its first-frame record and exited in
+            // the gap since the receive above timed out (G-4's "signal, then
+            // exit at once"; R1-I1). Its records are still in the channel.
+            if drain(rx, &mut panic_at) {
+                diag!("child {}: first frame, then exit", child.pid());
+                return Ok(ChildEnd::AfterFrame {
+                    success,
+                    panic_at,
+                    ran_for: Duration::ZERO,
+                });
+            }
+            return Ok(before_frame(panic_at, false));
         }
         if started.elapsed() > timeout {
             // Kill it and wait for it to exit before anything else starts.
-            let _ = child.kill();
-            let status = child.wait()?;
-            drain(&rx, &mut panic_at);
-            return Ok(before_frame(status, panic_at, true));
+            child.kill_now();
+            child.wait_exit()?;
+            // A record that raced the kill does not count: the child missed its
+            // timeout, and it is gone before the next one starts.
+            drain(rx, &mut panic_at);
+            return Ok(before_frame(panic_at, true));
         }
     }
 }
 
-fn before_frame(_status: ExitStatus, panic_at: Option<String>, timed_out: bool) -> ChildEnd {
+fn before_frame(panic_at: Option<String>, timed_out: bool) -> ChildEnd {
     // A child that exits before its first frame failed, whatever its status.
     ChildEnd::BeforeFrame {
         timed_out,
@@ -299,37 +350,56 @@ fn before_frame(_status: ExitStatus, panic_at: Option<String>, timed_out: bool) 
 fn spawn_reader(child: &mut Child) -> mpsc::Receiver<Record> {
     let (tx, rx) = mpsc::channel();
     if let Some(out) = child.stdout.take() {
-        std::thread::spawn(move || {
-            for line in BufReader::new(out).lines() {
-                let Ok(line) = line else { break };
-                if let Some(r) = Record::decode(&line)
+        std::thread::spawn(move || read_records(out, &tx));
+    }
+    rx
+}
+
+/// Read records until the pipe closes. A line that is not UTF-8 (anything a
+/// library in the child prints) is decoded lossily and ignored like any other
+/// non-record line; a read error ends the reader only at end of file (R1-M2).
+pub fn read_records(out: impl std::io::Read, tx: &mpsc::Sender<Record>) {
+    let mut reader = BufReader::new(out);
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        match reader.read_until(b'\n', &mut line) {
+            Ok(0) => break,
+            Ok(_) => {
+                if let Some(r) = Record::decode(&String::from_utf8_lossy(&line))
                     && tx.send(r).is_err()
                 {
                     break;
                 }
             }
-        });
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(_) => break,
+        }
     }
-    rx
 }
 
 /// Collect records still in flight after the child exited (its pipe closes).
-fn drain(rx: &mpsc::Receiver<Record>, panic_at: &mut Option<String>) {
+/// True when one of them was the first-frame signal.
+fn drain(rx: &mpsc::Receiver<Record>, panic_at: &mut Option<String>) -> bool {
+    let mut first_frame = false;
     let deadline = Instant::now() + Duration::from_secs(1);
     while let Some(left) = deadline.checked_duration_since(Instant::now()) {
         match rx.recv_timeout(left) {
             Ok(Record::Panic { location, .. }) => *panic_at = Some(location),
-            Ok(Record::FirstFrame) => {}
+            Ok(Record::FirstFrame) => first_frame = true,
             Err(_) => break,
         }
     }
+    first_frame
 }
 
 /// Show a crash or start-failure message (G-4 "How the launcher shows a
 /// message"). It always goes to stderr too. `window_ok`: the window-system
 /// libraries are present, so the message-only child may be tried (Linux).
 pub fn show_message(msg: &str, window_ok: bool) {
-    eprintln!("{msg}");
+    // Never `eprintln!`: with stderr a closed pipe it would panic before the
+    // user saw anything (R1-M3).
+    crate::diagnostics::to_stderr(format_args!("{msg}\n"));
     platform_message(msg, window_ok);
 }
 
@@ -440,6 +510,7 @@ pub fn run_helpers(msg: &str) -> bool {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 
@@ -516,6 +587,102 @@ mod tests {
         let msg = message_for(&v).unwrap_or_default();
         assert!(msg.starts_with("Refugium could not start on this computer."));
         assert!(!msg.contains("--software-render"));
+    }
+
+    /// A fake child for [`supervise_process`]: on its first poll it has
+    /// already exited, and its records arrive only then.
+    struct ExitsWithRecords {
+        tx: mpsc::Sender<Record>,
+        records: Vec<Record>,
+        success: bool,
+    }
+
+    impl Supervised for ExitsWithRecords {
+        fn pid(&self) -> u32 {
+            0
+        }
+        fn poll_exit(&mut self) -> std::io::Result<Option<bool>> {
+            for r in self.records.drain(..) {
+                let _ = self.tx.send(r);
+            }
+            Ok(Some(self.success))
+        }
+        fn wait_exit(&mut self) -> std::io::Result<bool> {
+            Ok(self.success)
+        }
+        fn kill_now(&mut self) {}
+    }
+
+    /// R1-I1: the child writes its first-frame record and exits in the gap
+    /// between the loop's receive timing out and its exit poll. That is G-4's
+    /// "signal, then exit at once" residual, and it is a crash, not a start
+    /// failure.
+    #[test]
+    fn first_frame_then_immediate_exit_is_after_the_frame() {
+        let (tx, rx) = mpsc::channel();
+        let mut child = ExitsWithRecords {
+            tx,
+            records: vec![
+                Record::FirstFrame,
+                Record::Panic {
+                    version: VERSION.into(),
+                    location: "a.rs:1".into(),
+                },
+            ],
+            success: false,
+        };
+        let end = supervise_process(&mut child, &rx, Duration::from_secs(5)).unwrap();
+        match end {
+            ChildEnd::AfterFrame {
+                success: false,
+                panic_at: Some(at),
+                ran_for,
+            } => {
+                assert_eq!(at, "a.rs:1");
+                assert!(ran_for < Duration::from_secs(1), "{ran_for:?}");
+            }
+            other => panic!("expected AfterFrame, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn exit_without_a_first_frame_is_before_the_frame() {
+        let (tx, rx) = mpsc::channel();
+        let mut child = ExitsWithRecords {
+            tx,
+            records: vec![],
+            success: true,
+        };
+        let end = supervise_process(&mut child, &rx, Duration::from_secs(5)).unwrap();
+        assert_eq!(
+            end,
+            ChildEnd::BeforeFrame {
+                timed_out: false,
+                panic_at: None
+            }
+        );
+    }
+
+    /// R1-M2: a byte that is not UTF-8 on the child's stdout must not stop
+    /// the reader before the first-frame record.
+    #[test]
+    fn non_utf8_output_does_not_stop_the_reader() {
+        let (tx, rx) = mpsc::channel();
+        let bytes: &[u8] =
+            b"lib says \xff\xfe hi\nrefugium-first-frame\n\xc3\nrefugium-panic 1 b.rs:2\n";
+        read_records(bytes, &tx);
+        drop(tx);
+        let got: Vec<Record> = rx.iter().collect();
+        assert_eq!(
+            got,
+            [
+                Record::FirstFrame,
+                Record::Panic {
+                    version: "1".into(),
+                    location: "b.rs:2".into()
+                }
+            ]
+        );
     }
 
     #[test]

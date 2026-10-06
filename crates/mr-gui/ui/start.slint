@@ -20,6 +20,9 @@ component ProfileCard inherits Rectangle {
     accessible-action-default => { root.open(); }
     forward-focus: focus;
     focus := FocusScope {
+        // 12 px beyond the control: Slint scrolls the focused item's own
+        // geometry into view, so the ring (4 px outside) comes with it.
+        x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
         key-pressed(e) => {
             if (e.text == " " || e.text == Key.Return) {
                 root.open();

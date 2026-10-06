@@ -64,9 +64,10 @@ fn refresh_weak(w: &slint::Weak<AppWindow>, v: &SharedView) {
 
 /// Push the view's state into the window.
 pub fn refresh(app: &AppWindow, view: &AppView) {
-    if let Some(p) = view.active_profile() {
-        app.set_active_profile(profile_item(p));
-    }
+    // Cleared when no profile is open, so no closed profile's name, network or
+    // notice can show (R1-I2).
+    app.set_active_profile(view.active_profile().map(profile_item).unwrap_or_default());
+    app.set_profile_chrome(view.shows_profile_chrome());
     let footer = view.footer();
     app.set_node_label(
         footer

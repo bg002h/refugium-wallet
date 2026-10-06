@@ -158,6 +158,9 @@ component DashButton inherits Rectangle {
     accessible-action-default => { root.clicked(); }
     forward-focus: focus;
     focus := FocusScope {
+        // 12 px beyond the control: Slint scrolls the focused item's own
+        // geometry into view, so the ring (4 px outside) comes with it.
+        x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
         changed has-focus => {
             if (self.has-focus) {
                 DashFocus.x = root.absolute-position.x;
@@ -284,6 +287,9 @@ component EpochColumn inherits Rectangle {
     accessible-action-default => { root.picked(); }
     forward-focus: focus;
     focus := FocusScope {
+        // 12 px beyond the control: Slint scrolls the focused item's own
+        // geometry into view, so the ring (4 px outside) comes with it.
+        x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
         changed has-focus => {
             if (self.has-focus) {
                 DashFocus.x = root.absolute-position.x;
@@ -410,6 +416,9 @@ component SetupTab inherits Rectangle {
     accessible-action-default => { root.picked(); }
     forward-focus: focus;
     focus := FocusScope {
+        // 12 px beyond the control: Slint scrolls the focused item's own
+        // geometry into view, so the ring (4 px outside) comes with it.
+        x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
         changed has-focus => {
             if (self.has-focus) {
                 DashFocus.x = root.absolute-position.x;
@@ -607,17 +616,19 @@ export component DashboardScreen inherits Rectangle {
         root.reveal();
     }
     function reveal() {
+        // The ring is drawn 4 px outside the control; keep it and a margin in
+        // view. Slint has already scrolled the control itself to the edge.
         let top = DashFocus.y - page.absolute-position.y;
-        if (top < 0) {
+        if (top < 8px) {
             page.content-y = min(0px, page.content-y - top + 16px);
-        } else if (top + DashFocus.h > page.height) {
+        } else if (top + DashFocus.h + 8px > page.height) {
             page.content-y = max(page.height - page.content-height,
                 page.content-y - (top + DashFocus.h - page.height) - 16px);
         }
     }
 
     page := Flickable {
-        content-height: max(self.height, body.preferred-height);
+        content-height: max(self.height, body.min-height, body.preferred-height);
         body := VerticalLayout {
             width: page.width;
             padding-top: 32px;

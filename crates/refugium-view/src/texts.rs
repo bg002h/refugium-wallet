@@ -96,6 +96,7 @@ pub fn packages_for(soname: &str) -> Option<(&'static str, &'static str)> {
         "libxkbcommon-x11.so.0" => ("libxkbcommon-x11-0", "libxkbcommon-x11"),
         "libxcb-xkb.so.1" => ("libxcb-xkb1", "libxcb"),
         "libwayland-client.so.0" => ("libwayland-client0", "libwayland-client"),
+        "libwayland-cursor.so.0" => ("libwayland-cursor0", "libwayland-cursor"),
         "libwayland-egl.so.1" => ("libwayland-egl1", "libwayland-egl"),
         "libEGL.so.1" => ("libegl1", "libglvnd-egl"),
         "libGL.so.1" => ("libgl1", "libglvnd-glx"),

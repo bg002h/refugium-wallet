@@ -16,7 +16,6 @@ const EXE: &str = env!("CARGO_BIN_EXE_mr-gui");
 const SENTINEL: &str = "PLANTED-PAYLOAD";
 
 struct Sandbox {
-    root: PathBuf,
     /// HOME, XDG dirs, TMPDIR and the cwd live here; it must stay empty.
     watched: PathBuf,
     bin: PathBuf,
@@ -38,12 +37,7 @@ impl Sandbox {
         let (bin, log) = (root.join("bin"), root.join("log"));
         std::fs::create_dir_all(&bin).unwrap();
         std::fs::create_dir_all(&log).unwrap();
-        Sandbox {
-            root,
-            watched,
-            bin,
-            log,
-        }
+        Sandbox { watched, bin, log }
     }
 
     /// A fake helper that records its arguments and exits with `status`.
@@ -177,9 +171,11 @@ fn software_switch_by_environment() {
         &[],
         &[("REFUGIUM_SOFTWARE_RENDER", "1")],
     );
+    assert_eq!(o.status.code(), Some(1));
     let err = stderr(&o);
     assert!(err.contains("Refugium stopped unexpectedly."), "{err}");
     assert!(!err.contains("--software-render"), "{err}");
+    s.assert_nothing_written();
 }
 
 #[test]
@@ -330,15 +326,86 @@ fn diagnostics_only_on_request() {
 #[test]
 fn check_libs_prints_the_sets() {
     let s = Sandbox::new("check-libs");
-    let o = s.run("", &["--check-libs"], &[("DISPLAY", ":99")]);
-    assert!(o.status.success());
+    let o = s.run(
+        "",
+        &["--check-libs"],
+        &[
+            ("DISPLAY", ":99"),
+            ("REFUGIUM_TEST_MISSING_SONAME", "libxkbcommon-x11.so.0"),
+        ],
+    );
     let out = String::from_utf8_lossy(&o.stdout);
     assert!(out.contains("Session: X11"), "{out}");
-    assert!(out.contains("libxkbcommon-x11.so.0"), "{out}");
+    assert!(
+        out.contains("MISSING libxkbcommon-x11.so.0 (libxkbcommon-x11-0 / libxkbcommon-x11)"),
+        "{out}"
+    );
+    // R1-M11: an incomplete window-system set is a non-zero exit.
+    assert_eq!(o.status.code(), Some(1), "{out}");
+    let o = s.run("assume-window-system", &["--check-libs"], &[]);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stdout));
+    s.assert_nothing_written();
 }
 
 #[test]
-fn sandbox_is_inside_the_target_dir() {
-    let s = Sandbox::new("self-check");
-    assert!(s.root.starts_with(env!("CARGO_TARGET_TMPDIR")));
+fn check_libs_without_a_display_fails() {
+    let s = Sandbox::new("check-libs-none");
+    let o = s.run("", &["--check-libs"], &[]);
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert!(out.contains("no window can open"), "{out}");
+    assert_eq!(o.status.code(), Some(1));
+}
+
+/// R1-M3: with stderr a closed pipe, writing the text there fails (EPIPE;
+/// Rust ignores SIGPIPE). The launcher must not panic on it: the message still
+/// reaches the user through the helper.
+#[test]
+fn a_closed_stderr_does_not_stop_the_message() {
+    let s = Sandbox::new("closed-stderr");
+    s.helper("zenity", 0);
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+    let w = &s.watched;
+    let status = Command::new(EXE)
+        .current_dir(w.join("cwd"))
+        .env_clear()
+        .env("PATH", &s.bin)
+        .env("HOME", w.join("home"))
+        .env("TMPDIR", w.join("tmp"))
+        .env(
+            "REFUGIUM_TEST_HOOK",
+            "assume-window-system,ui-fail-before-first-frame,message-child-fail",
+        )
+        .env("REFUGIUM_TEST_FIRST_FRAME_TIMEOUT_MS", "3000")
+        .stdout(std::process::Stdio::null())
+        .stderr(writer)
+        .status()
+        .unwrap();
+    // A panic would end with status 101 before any helper ran.
+    assert_eq!(status.code(), Some(1), "{status:?}");
+    let msg = s.helper_args("zenity").expect("the helper was not run");
+    assert!(
+        msg.last()
+            .unwrap()
+            .starts_with("Refugium could not start on this computer."),
+        "{msg:?}"
+    );
+    s.assert_nothing_written();
+}
+
+/// R1-I1 on real processes: a child that writes its first-frame record and
+/// exits at once is always "after the frame", however the launcher's loop
+/// interleaves with it.
+#[test]
+fn signal_then_immediate_exit_is_never_a_start_failure() {
+    use mr_gui::launcher::{ChildEnd, supervise};
+    for i in 0..200 {
+        let mut cmd = Command::new("/bin/sh");
+        cmd.args(["-c", "echo refugium-first-frame; exit 3"]);
+        let end = supervise(cmd, std::time::Duration::from_secs(10)).unwrap();
+        assert!(
+            matches!(end, ChildEnd::AfterFrame { success: false, .. }),
+            "run {i}: {end:?}"
+        );
+    }
 }

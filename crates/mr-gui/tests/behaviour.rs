@@ -162,6 +162,89 @@ fn start_actions_need_no_profile() {
     assert_eq!(route(&app), Route::OpenFromPlates);
 }
 
+/// No profile's chrome on a start-screen flow: no profile name or network,
+/// no band, no sidebar destination, no footer. Asserted on the window's
+/// properties and its tree.
+fn assert_no_profile_chrome(app: &AppWindow, gone: &[&str]) {
+    assert_eq!(app.get_active_profile().name, "");
+    assert_eq!(app.get_active_profile().network, "");
+    assert_eq!(app.get_band(), "");
+    assert_eq!(app.get_node_label(), "");
+    let labels: Vec<String> = common::dump(app).into_iter().map(|n| n.label).collect();
+    for l in gone.iter().chain(&[
+        "Overview",
+        "Receive",
+        "Epochs",
+        "Setups",
+        "Plates & kits",
+        "Signers",
+        "Recovery manual",
+        "Switch profile",
+        "Cold keys stay on your signers and plates",
+    ]) {
+        assert!(
+            !labels.iter().any(|x| x == l || x.starts_with("Network: ")),
+            "{l:?} shown on a start flow: {labels:?}"
+        );
+    }
+    assert!(has_label(app, "Back to start"), "{labels:?}");
+}
+
+/// R1-I2: the start screen's own flows need no profile, so after "Switch
+/// profile" they show none of the closed profile's chrome.
+#[test]
+fn start_flows_show_no_profile_chrome() {
+    let app = app();
+    // First visit: no profile ever opened.
+    by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+    assert_no_profile_chrome(&app, &[]);
+    by_label(&app, "Back to start").invoke_accessible_default_action();
+    assert_eq!(route(&app), Route::Start);
+    // After a testnet profile was open and closed.
+    by_label(&app, "Open profile Old testnet, Testnet (testnet3)")
+        .invoke_accessible_default_action();
+    assert_eq!(app.get_band(), "Testnet · testnet3");
+    by_label(&app, "Switch profile").invoke_accessible_default_action();
+    by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+    assert_eq!(route(&app), Route::OpenFromPlates);
+    assert_no_profile_chrome(&app, &["Old testnet"]);
+    assert!(has_label(&app, "Open a setup from its plates"));
+    by_label(&app, "Back to start").invoke_accessible_default_action();
+    by_label(&app, "Open profile Family vault, Mainnet").invoke_accessible_default_action();
+    by_label(&app, "Switch profile").invoke_accessible_default_action();
+    by_label(&app, "Report a lost or compromised Refugium computer")
+        .invoke_accessible_default_action();
+    assert_eq!(route(&app), Route::ReportCompromise);
+    assert_no_profile_chrome(&app, &["Family vault"]);
+}
+
+/// R1-I3: UI §6's footer keeps its tagline on a narrow window (it wraps
+/// instead).
+#[test]
+fn narrow_footer_keeps_the_tagline() {
+    let app = app();
+    app.window()
+        .set_size(slint::LogicalSize::new(720.0, 1080.0));
+    by_label(&app, "Open profile Signet rehearsal, Signet").invoke_accessible_default_action();
+    let tagline: Vec<common::Node> = common::dump(&app)
+        .into_iter()
+        .filter(|n| n.label == "Cold keys stay on your signers and plates")
+        .collect();
+    assert_eq!(tagline.len(), 1, "{tagline:?}");
+    let t = &tagline[0];
+    // Inside the window, below the content, and not cut off.
+    assert!(t.x >= 0.0 && t.x + t.w <= 720.0 + 0.5, "{t:?}");
+    assert!(t.y + t.h <= 1080.0 + 0.5, "{t:?}");
+    assert!(has_label(&app, "Network: Signet"));
+    app.window()
+        .set_size(slint::LogicalSize::new(360.0, 1080.0));
+    let t = common::dump(&app)
+        .into_iter()
+        .find(|n| n.label == "Cold keys stay on your signers and plates")
+        .expect("tagline at 360 px");
+    assert!(t.x >= 0.0 && t.x + t.w <= 360.0 + 0.5, "{t:?}");
+}
+
 #[test]
 fn navigation_without_a_profile_is_refused_by_the_model() {
     // The screen asks; refugium-view decides (plan lane U).

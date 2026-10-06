@@ -9,7 +9,14 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use crate::diagnostics::{to_stderr, to_stdout};
 use crate::launcher::{self, LaunchOptions, Renderer};
+
+/// The `--screenshot` scale range (R1-N1): outside it, a frame is empty or
+/// its buffer is gigabytes.
+pub const SCALE_MIN: f32 = 0.5;
+/// See [`SCALE_MIN`].
+pub const SCALE_MAX: f32 = 4.0;
 
 /// The UI child's argument; the renderer name follows it.
 pub const UI_CHILD: &str = "--internal-ui-child";
@@ -68,7 +75,13 @@ pub fn parse(args: &[String], software_env: bool) -> Mode {
                 let dir = args
                     .get(i + 1)
                     .map_or_else(|| PathBuf::from("."), PathBuf::from);
-                let scale = args.get(i + 2).and_then(|s| s.parse().ok()).unwrap_or(1.0);
+                let scale = match args.get(i + 2) {
+                    None => 1.0,
+                    Some(s) => match s.parse::<f32>() {
+                        Ok(v) if (SCALE_MIN..=SCALE_MAX).contains(&v) => v,
+                        _ => return Mode::Usage(s.clone()),
+                    },
+                };
                 return Mode::Screenshot { dir, scale };
             }
             UI_CHILD => {
@@ -111,31 +124,38 @@ pub fn main_with(args: impl Iterator<Item = OsString>) -> ExitCode {
         } => crate::child::run_ui_child(renderer, diagnostic),
         Mode::MessageChild { message } => crate::message_child::run(&message),
         Mode::CheckLibs => {
-            print!("{}", crate::libcheck::report(&crate::libcheck::check()));
-            ExitCode::SUCCESS
+            let check = crate::libcheck::check();
+            to_stdout(format_args!("{}", crate::libcheck::report(&check)));
+            // Non-zero when no window can open, so a script or the tarball
+            // README's guidance can test it (R1-M11; addendum G-4 step 1).
+            if check.window_system_ok() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
         }
         Mode::Screenshot { dir, scale } => match crate::screenshot::run(&dir, scale) {
             Ok(files) => {
                 for f in files {
-                    println!("wrote {}", f.display());
+                    to_stdout(format_args!("wrote {}\n", f.display()));
                 }
                 ExitCode::SUCCESS
             }
             Err(e) => {
-                eprintln!("screenshot failed: {e}");
+                to_stderr(format_args!("screenshot failed: {e}\n"));
                 ExitCode::FAILURE
             }
         },
         Mode::Version => {
-            println!("mr-gui {}", launcher::VERSION);
+            to_stdout(format_args!("mr-gui {}\n", launcher::VERSION));
             ExitCode::SUCCESS
         }
         Mode::Usage(arg) => {
-            eprintln!(
-                "mr-gui: unknown argument {arg:?}\n\
+            to_stderr(format_args!(
+                "mr-gui: unknown or invalid argument {arg:?}\n\
                  usage: mr-gui [--software-render] [--diagnostic] | --check-libs | \
-                 --screenshot DIR [SCALE] | --version"
-            );
+                 --screenshot DIR [SCALE {SCALE_MIN} to {SCALE_MAX}] | --version\n"
+            ));
             ExitCode::from(2)
         }
     }
@@ -202,6 +222,20 @@ mod tests {
         assert_eq!(
             parse(&s(&["--bogus"]), false),
             Mode::Usage("--bogus".into())
+        );
+        // R1-N1: NaN, negative, zero and huge scales are refused.
+        for bad in ["NaN", "-1", "0", "100", "inf", "x"] {
+            assert_eq!(
+                parse(&s(&["--screenshot", "out", bad]), false),
+                Mode::Usage(bad.into())
+            );
+        }
+        assert_eq!(
+            parse(&s(&["--screenshot", "out"]), false),
+            Mode::Screenshot {
+                dir: "out".into(),
+                scale: 1.0
+            }
         );
     }
 }

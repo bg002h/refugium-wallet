@@ -74,7 +74,12 @@ fn every_shell_state_names_its_controls_and_meets_44px() {
         screenshot::capture(&window, shot.size, 1.0);
         let nodes = common::dump(&app);
         check(shot.name, &nodes);
-        if shot.name != "shell-start" && shot.name != "shell-start-narrow" {
+        if shot.name == "shell-open-from-plates" {
+            // A start flow: no profile, so only the way back (R1-I2).
+            let back = nodes.iter().find(|n| n.label == "Back to start").unwrap();
+            assert_eq!(back.role, i_slint_backend_testing::AccessibleRole::Button);
+            assert!(!nodes.iter().any(|n| n.label == "Switch profile"));
+        } else if shot.name != "shell-start" && shot.name != "shell-start-narrow" {
             // The icon-only control has its name (UI §5.5).
             let switch = nodes.iter().find(|n| n.label == "Switch profile").unwrap();
             assert_eq!(switch.role, i_slint_backend_testing::AccessibleRole::Button);

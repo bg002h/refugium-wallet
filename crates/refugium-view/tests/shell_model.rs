@@ -261,3 +261,18 @@ fn fixtures_cover_every_network() {
         assert!(ps.iter().any(|p| p.network() == n), "{n:?}");
     }
 }
+
+#[test]
+fn start_flows_carry_no_profile_chrome() {
+    let mut app = AppView::new(fixtures::profiles());
+    assert!(!app.shows_profile_chrome());
+    app.select_profile(0).unwrap();
+    assert!(app.shows_profile_chrome());
+    app.back_to_start();
+    assert!(app.active_profile().is_none());
+    for r in [Route::OpenFromPlates, Route::ReportCompromise] {
+        app.navigate(r).unwrap();
+        assert!(!app.shows_profile_chrome(), "{r:?}");
+        assert!(app.footer().is_none(), "{r:?}");
+    }
+}

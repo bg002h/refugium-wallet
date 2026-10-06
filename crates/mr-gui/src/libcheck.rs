@@ -30,15 +30,25 @@ pub const X11_SET: &[&str] = &[
     "libxcb-xkb.so.1",
 ];
 
-/// Addendum G-8: the Wayland set.
+/// The Wayland set. Addendum G-8 lists libwayland-client, libwayland-egl and
+/// libxkbcommon; this differs on two points, proposed to the addendum's owner
+/// (R1-M9): winit's cursor theme loads libwayland-cursor through wayland-sys,
+/// which `expect`s it (wayland-sys 0.31.11 `src/cursor.rs`), so its absence is
+/// a start failure and it belongs here; and libwayland-egl is needed only by
+/// GL (wayland-sys `src/egl.rs`), so it is in [`WAYLAND_GL`] instead, and its
+/// absence skips femtovg, as "a missing GL library alone does not end the
+/// start" requires.
 pub const WAYLAND_SET: &[&str] = &[
     "libwayland-client.so.0",
-    "libwayland-egl.so.1",
+    "libwayland-cursor.so.0",
     "libxkbcommon.so.0",
 ];
 
 /// Addendum G-8: GL, either one.
 pub const GL_ANY: &[&str] = &["libEGL.so.1", "libGL.so.1"];
+
+/// GL on Wayland: EGL and the Wayland EGL platform library, both.
+pub const WAYLAND_GL: &[&str] = &["libEGL.so.1", "libwayland-egl.so.1"];
 
 /// What the check found.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -106,7 +116,11 @@ fn linux_check() -> LibCheck {
         (Session::None, &[][..])
     };
     let missing = set.iter().copied().filter(|s| !loadable(s)).collect();
-    let gl = GL_ANY.iter().any(|s| loadable(s));
+    let gl = if session == Session::Wayland {
+        WAYLAND_GL.iter().all(|s| loadable(s))
+    } else {
+        GL_ANY.iter().any(|s| loadable(s))
+    };
     LibCheck {
         session,
         missing,
@@ -151,7 +165,12 @@ pub fn report(c: &LibCheck) -> String {
         }
         Session::Native => &[],
     };
-    for s in set.iter().chain(GL_ANY) {
+    let gl_set = if c.session == Session::Wayland {
+        WAYLAND_GL
+    } else {
+        GL_ANY
+    };
+    for s in set.iter().chain(gl_set) {
         let ok = !c.missing.contains(s) && loadable(s);
         let pkgs = refugium_view::texts::packages_for(s)
             .map(|(d, f)| format!(" ({d} / {f})"))

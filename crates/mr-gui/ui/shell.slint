@@ -145,39 +145,77 @@ component Content inherits Rectangle {
 }
 
 // UI §6: the node state, the network band when not mainnet, and the tagline.
+// On a narrow window the tagline wraps onto its own line instead of being
+// dropped (R1-I3).
 component Footer inherits Rectangle {
     in property <string> node-label;
     in property <string> band;
     in property <string> tagline;
     in property <bool> narrow;
+    // The height the footer's content needs at its width.
+    out property <length> needed-height: max(52px, footer-layout.preferred-height);
     min-height: 52px;
     background: Theme.panel-deep;
     Rectangle { y: 0; height: 1px; background: Theme.line; }
-    HorizontalLayout {
+    footer-layout := VerticalLayout {
+        alignment: center;
         padding-left: 20px;
         padding-right: 20px;
         padding-top: 10px;
         padding-bottom: 10px;
-        spacing: 16px;
+        spacing: 6px;
         HorizontalLayout {
-            spacing: 8px;
-            horizontal-stretch: 0;
-            Dot { y: (parent.height - self.height) / 2; }
-            Text {
-                text: root.node-label;
-                font-family: Theme.mono;
+            spacing: 16px;
+            HorizontalLayout {
+                spacing: 8px;
+                horizontal-stretch: 0;
+                Dot { y: (parent.height - self.height) / 2; }
+                Text {
+                    text: root.node-label;
+                    font-family: Theme.mono;
+                    font-size: Theme.body-min;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                }
+            }
+            if root.band != "": NetworkBand { label: root.band; }
+            Rectangle { horizontal-stretch: 1; }
+            if !root.narrow: Text {
+                text: root.tagline;
                 font-size: Theme.body-min;
-                color: Theme.text;
+                color: Theme.text-muted;
                 vertical-alignment: center;
             }
         }
-        if root.band != "": NetworkBand { label: root.band; }
-        Rectangle { horizontal-stretch: 1; }
-        if !root.narrow: Text {
+        if root.narrow: Text {
             text: root.tagline;
             font-size: Theme.body-min;
             color: Theme.text-muted;
-            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// A start-screen flow (open a setup from its plates, report a lost computer):
+// it belongs to no profile, so it has no sidebar and no footer, only the way
+// back (R1-I2).
+component StartFlowHeader inherits Rectangle {
+    callback back();
+    min-height: 72px;
+    background: Theme.panel-deep;
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 16px;
+        Brand { }
+        Rectangle { horizontal-stretch: 1; }
+        IceButton {
+            label: "Back to start";
+            icon: "M15 6l-6 6 6 6";
+            clicked => { root.back(); }
         }
     }
 }
@@ -197,6 +235,8 @@ export component AppWindow inherits Window {
     in property <string> node-label;
     in property <string> band;
     in property <string> tagline;
+    // Set by refugium-view: a route that needs a profile, with one open.
+    in property <bool> profile-chrome;
     callback open-profile(int);
     callback switch-profile();
 
@@ -209,7 +249,11 @@ export component AppWindow inherits Window {
             open-from-plates => { ShellBridge.navigate(Route.open-from-plates); }
             report-compromise => { ShellBridge.navigate(Route.report-compromise); }
         }
-        if ShellBridge.route != Route.start && !root.narrow: HorizontalLayout {
+        if ShellBridge.route != Route.start && !root.profile-chrome: VerticalLayout {
+            StartFlowHeader { back => { root.switch-profile(); } }
+            Content { route: ShellBridge.route; vertical-stretch: 1; }
+        }
+        if root.profile-chrome && !root.narrow: HorizontalLayout {
             Rectangle {
                 width: 300px;
                 Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
@@ -221,11 +265,11 @@ export component AppWindow inherits Window {
             }
             VerticalLayout {
                 horizontal-stretch: 1;
-                Flickable {
-                    vertical-stretch: 1;
-                    content-height: max(self.height, wide-content.preferred-height);
-                    wide-content := Content { route: ShellBridge.route; }
-                }
+                // Each screen scrolls inside itself (the dashboard's and the
+                // wizard's page Flickables): this Content is not a layout, so a
+                // Flickable here could not size itself to the screen, and nested
+                // in it the screen's own scrolling stopped short (tests/scroll.rs).
+                Content { route: ShellBridge.route; vertical-stretch: 1; }
                 Footer {
                     node-label: root.node-label;
                     band: root.band;
@@ -234,7 +278,7 @@ export component AppWindow inherits Window {
                 }
             }
         }
-        if ShellBridge.route != Route.start && root.narrow: VerticalLayout {
+        if root.profile-chrome && root.narrow: VerticalLayout {
             Flickable {
                 vertical-stretch: 1;
                 content-height: stack.preferred-height;
@@ -247,10 +291,10 @@ export component AppWindow inherits Window {
                     Rectangle { height: 1px; background: Theme.line; }
                     // At least the window less the footer, so a screen that scrolls
                     // inside itself (the dashboard, plan U2) gets a full page.
-                    Content { route: ShellBridge.route; min-height: max(480px, root.height - 52px); }
+                    Content { route: ShellBridge.route; min-height: max(480px, root.height - narrow-footer.needed-height); }
                 }
             }
-            Footer {
+            narrow-footer := Footer {
                 node-label: root.node-label;
                 band: root.band;
                 tagline: root.tagline;
