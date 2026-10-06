@@ -48,7 +48,9 @@ declare -A same_as_rust_mingw=(
 )
 
 die() { echo "ci-windows-mingw: $*" >&2; exit 1; }
-sha_of() { sha256sum "$1" | cut -d' ' -f1; }
+# GNU sha256sum escapes the name and prefixes the digest with a backslash.
+# GNU sha256sum escapes the name and prefixes the digest with "\\".
+sha_of() { sha256sum < "$1" | cut -d' ' -f1; }
 verify() { # file sha
   local got
   got=$(sha_of "$1")
