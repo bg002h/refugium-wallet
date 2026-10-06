@@ -115,6 +115,7 @@ pub const COMPOSED: &[&str] = &[
     STEP_SPOKEN,
     SEVERAL_REFUSALS,
     EARLIER_REFUSAL,
+    EARLIER_SEVERAL_REFUSALS,
     NOT_REACHED,
     ANSWER_FIRST,
     SETUP_CLOSED,
@@ -143,6 +144,10 @@ pub const SEVERAL_REFUSALS: &str =
 /// description is this same reason (owner decision 2026-10-06: "give the rail
 /// a spoken reason"; review GUI-M1-R4 N1, N2).
 pub const EARLIER_REFUSAL: &str = "Step <n>, <step>, has a refusal standing: <refusal>";
+/// [`EARLIER_REFUSAL`] when the step holds more than one: it says how many,
+/// then the first (review GUI-M1-wording-R1 M2).
+pub const EARLIER_SEVERAL_REFUSALS: &str =
+    "Step <n>, <step>, has <count> refusals standing; the first: <refusal>";
 /// Beside a consent while the switch is on Guided (plan A9a: consents are offered
 /// in Advanced).
 pub const CONSENT_IN_ADVANCED: &str = "This consent is offered in Advanced.";
@@ -154,7 +159,7 @@ pub const LIVE_READ_ONLY: &str =
 pub const NOT_REACHED: &str =
     "Step <n>, <step>, is not reached yet: Continue opens each step in turn.";
 /// Why nothing moves while a confirmation waits (Continue and the rail).
-pub const ANSWER_FIRST: &str = "Answer the confirmation above first.";
+pub const ANSWER_FIRST: &str = "Answer the confirmation first.";
 /// Why nothing moves once the draft is finished or abandoned.
 pub const SETUP_CLOSED: &str = "This setup is closed.";
 /// The resume note (UI §8.2 "Resume"). The step is named by its Arabic

@@ -363,7 +363,7 @@ fn edit_after_a_plate_waits_for_its_consequence_to_be_confirmed() {
     assert_eq!(
         m.proceed(),
         Err(WizardError::Blocked(
-            "Answer the confirmation above first.".into()
+            "Answer the confirmation first.".into()
         ))
     );
     assert_eq!(m.go_to(Step::Setup), Err(WizardError::Pending));
@@ -967,6 +967,55 @@ fn the_rail_refusal_is_the_models_reason() {
             "{s:?}"
         );
     }
+}
+
+#[test]
+fn the_rail_and_continue_give_the_same_reason_for_the_next_step() {
+    // Review GUI-M1-wording-R1 M1: with a refusal on an earlier step and
+    // another on the current one, Continue and the rail item for the next step
+    // speak one reason: the current step's own, checked first.
+    let mut d = fx::override_draft();
+    d.resume_at = Some(Step::ALL[4]);
+    d.reached = Some(Step::ALL[4]);
+    let mut m = fx::model(d);
+    m.go_to(Step::ALL[3]).unwrap();
+    let Verdict::Closed(continue_reason) = m.continue_verdict() else {
+        panic!("Continue is refused");
+    };
+    let r = m.visit_refusal(Step::ALL[4]).expect("the rail refuses");
+    assert_eq!(r, continue_reason);
+    assert!(!m.can_visit(Step::ALL[4]));
+    assert_eq!(m.clone().go_to(Step::ALL[4]), Err(WizardError::Blocked(r)));
+}
+
+#[test]
+fn a_step_with_several_refusals_is_named_with_their_count() {
+    // Review GUI-M1-wording-R1 M2: the rail's reason says how many refusals
+    // stand on the step it names, then the first.
+    let mut d = fx::refusals_draft();
+    d.resume_at = Some(Step::SeedsKeys);
+    d.reached = Some(Step::SeedsKeys);
+    let mut m = fx::model(d);
+    m.go_to(Step::Setup).unwrap();
+    let n = m.draft().step(Step::PeopleRoles).refusals.len();
+    assert!(n > 1, "the fixture holds several refusals on step 2");
+    let r = m.visit_refusal(Step::SeedsKeys).expect("the rail refuses");
+    let first = &m.draft().step(Step::PeopleRoles).refusals[0].text;
+    assert_eq!(
+        r,
+        texts::fill(
+            texts::EARLIER_SEVERAL_REFUSALS,
+            &[
+                ("<n>", "2"),
+                ("<step>", "People and roles"),
+                ("<count>", &n.to_string()),
+                ("<refusal>", first)
+            ]
+        )
+    );
+    assert!(r.starts_with(&format!(
+        "Step 2, People and roles, has {n} refusals standing; the first: "
+    )));
 }
 
 #[test]

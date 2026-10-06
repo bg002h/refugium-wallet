@@ -299,21 +299,29 @@ impl WizardModel {
             .unwrap_or(Verdict::Open)
     }
 
-    /// `step`'s first standing refusal, named with its step: the words
+    /// `step`'s first standing refusal, named with its step (and the count when
+    /// there are several): the words
     /// Continue shows from a later step, and the rail's for any step it
     /// would pass that is not on screen.
     fn named_refusal(&self, step: Step) -> Option<Verdict> {
-        let r = self.draft.step(step).refusals.first()?;
-        Some(Verdict::Closed(texts::fill(
-            texts::EARLIER_REFUSAL,
-            &[
-                // Arabic, as the rail speaks a step (`STEP_SPOKEN`): this
-                // reason is also Continue's and the rail's description.
-                ("<n>", &step.number().to_string()),
-                ("<step>", step.title()),
-                ("<refusal>", &r.text),
-            ],
-        )))
+        let refusals = &self.draft.step(step).refusals;
+        let r = refusals.first()?;
+        // Arabic, as the rail speaks a step (`STEP_SPOKEN`): this reason is
+        // also Continue's and the rail's description.
+        let number = step.number().to_string();
+        let count = refusals.len().to_string();
+        let mut args = vec![
+            ("<n>", number.as_str()),
+            ("<step>", step.title()),
+            ("<refusal>", r.text.as_str()),
+        ];
+        let template = if refusals.len() > 1 {
+            args.push(("<count>", count.as_str()));
+            texts::EARLIER_SEVERAL_REFUSALS
+        } else {
+            texts::EARLIER_REFUSAL
+        };
+        Some(Verdict::Closed(texts::fill(template, &args)))
     }
 
     /// Whether the rail may go forward from the current step to `to`: every
@@ -324,12 +332,19 @@ impl WizardModel {
         if to <= self.current {
             return Verdict::Open;
         }
+        // The current step's own reason first, then an earlier step's: the
+        // order of `continue_verdict`, so Continue and the rail's next step
+        // speak the same reason (review GUI-M1-wording-R1 M1).
+        let own = self.pass_verdict(self.current);
+        if !own.is_open() {
+            return own;
+        }
         if let Verdict::Closed(r) = self.earlier_refusal(self.current) {
             return Verdict::Closed(r);
         }
         Step::ALL
             .iter()
-            .filter(|s| **s >= self.current && **s < to)
+            .filter(|s| **s > self.current && **s < to)
             .map(|s| match self.named_refusal(*s) {
                 Some(v) if *s != self.current => v,
                 _ => self.pass_verdict(*s),
