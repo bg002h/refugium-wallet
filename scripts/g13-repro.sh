@@ -25,7 +25,10 @@
 # Then every output each store built itself (`ultimate` in `nix path-info`,
 # i.e. not substituted) is compared by NAR hash: the vendor directory, every
 # crate source and the final binary alike. Any difference, or a path built in
-# one store and not the other, fails; diffoscope runs when installed.
+# one store and not the other, fails. Before the stores are wiped, a failure
+# saves what is needed to diagnose it under <work>/diff/ (see save_evidence:
+# per differing output, each store's file list with per-file sha256 and their
+# diff; diffoscope's report too, when installed).
 #
 # Deviations from G-13's text (proposed addendum change in
 # design/agent-reports/GUI-M1-shell-R1-fold.md): B is a fresh build in an empty
@@ -51,8 +54,11 @@
 # the run anyway.
 #
 # usage: scripts/g13-repro.sh [target ...]     (default: linux-portable windows linux-nix-native)
-# env:   G13_WORK       work dir (default: <repo>/target/g13); the stores are
-#                       deleted at the end unless G13_KEEP=1.
+# env:   G13_WORK       work dir (default: <repo>/target/g13). The stores are
+#                       deleted on EVERY exit, a failed or stopped run too,
+#                       unless G13_KEEP=1 (they are read-only trees that break
+#                       the next checkout on a shared runner); the logs,
+#                       SHA256SUMS and diff/ stay for the artifact upload.
 #        G13_BUILD_DIR  B's build dir (default /var/lib/refugium-g13-build).
 #        G13_ZONEINFO   the zone B's /etc/localtime shows (default Asia/Tokyo).
 set -euo pipefail
@@ -101,7 +107,11 @@ nixpkg=${nixbin%/bin/nix}
 [ -x "$nixpkg/bin/nix-store" ] || die "cannot find nix-store next to $nixbin"
 
 # ---- set up ---------------------------------------------------------------------
-wipe() { [ -e "$1" ] && chmod -R u+w "$1" 2> /dev/null; rm -rf "$1"; }
+wipe() {
+  [ -e "$1" ] || return 0
+  chmod -R u+w "$1" 2> /dev/null || true
+  rm -rf "$1"
+}
 wipe "$work"
 mkdir -p "$work"
 head=$(git rev-parse HEAD)
@@ -116,9 +126,21 @@ storeA="$work/store-a"
 rootB="$work/store-b"   # bind-mounted over /nix inside B's namespace
 # Store trees are read-only (0555 dirs): left behind by a failed or stopped
 # run, they make the next checkout's clean fail. Wipe them on any exit; the
-# logs and SHA256SUMS stay for the artifact upload.
-trap '[ "${G13_KEEP:-0}" = 1 ] || { wipe "$storeA"; wipe "$rootB"; }' EXIT
-trap 'exit 130' INT TERM
+# logs, SHA256SUMS and diff/ stay for the artifact upload. errexit applies
+# inside an EXIT trap, so it is switched off here: every wipe is attempted and
+# the script's own exit status is the one it leaves with (review GUI-M1-R4 M4).
+cleanup() {
+  local rc=$?
+  set +e
+  if [ "${G13_KEEP:-0}" != 1 ]; then
+    wipe "$storeA"
+    wipe "$rootB"
+  fi
+  exit "$rc"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 mkdir -p "$storeA" "$rootB/nix/store" "$rootB/nix/var/nix"
 # B's store holds this Nix and its closure only, registered from the host store.
 mapfile -t nixclosure < <(nix-store -qR "$nixpkg")
@@ -166,6 +188,30 @@ for p, e in sorted(items):
         print(p, e["narHash"])'
 }
 
+# What is needed to diagnose a non-reproducible output, saved before the stores
+# are wiped: for each differing path, each store's file list with per-file
+# sha256 (symlinks as their targets) and the diff of the two. Best effort: it
+# never changes the failure's exit status.
+save_evidence() { # built.diff
+  local dir="$work/diff" p n side root
+  mkdir -p "$dir"
+  while read -r p; do
+    n=$(basename "$p")
+    for side in A B; do
+      if [ "$side" = A ]; then root=$storeA; else root=$rootB; fi
+      [ -e "$root$p" ] || { echo "(absent from store $side)" > "$dir/$n.$side.files"; continue; }
+      {
+        (cd "$root$p" 2> /dev/null && find . -type f -print0 | sort -z | xargs -0 -r sha256sum)
+        (cd "$root$p" 2> /dev/null && find . -type l -printf 'symlink %p -> %l\n' | sort)
+        # A path that is itself one file.
+        [ -f "$root$p" ] && sha256sum "$root$p"
+      } > "$dir/$n.$side.files" 2>&1 || true
+    done
+    diff -u "$dir/$n.A.files" "$dir/$n.B.files" > "$dir/$n.files.diff" 2>&1 || true
+    echo "g13: evidence for $n: $dir/$n.files.diff" >&2
+  done < <(grep '^[-+]/nix' "$1" | cut -c2- | awk '{print $1}' | sort -u)
+}
+
 : > "$work/SHA256SUMS"
 for t in "${targets[@]}"; do
   da=$(cd "$ca" && "${NIX[@]}" eval --raw ".#packages.x86_64-linux.$t.drvPath")
@@ -206,6 +252,7 @@ echo "== built locally: A $(wc -l < "$work/built.A") paths, B $(wc -l < "$work/b
 [ -s "$work/built.A" ] || { echo "g13: store A built nothing" >&2; exit 1; }
 if ! diff -u "$work/built.A" "$work/built.B" > "$work/built.diff"; then
   cat "$work/built.diff" >&2
+  save_evidence "$work/built.diff" || true
   if command -v diffoscope > /dev/null; then
     while read -r p; do
       n=$(basename "$p")

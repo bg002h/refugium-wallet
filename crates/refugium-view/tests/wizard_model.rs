@@ -214,7 +214,7 @@ impl SafetyModel for ScriptedA9 {
                     consequence: None,
                 };
             }
-            Edit::Preset(_) | Edit::StandIn => {}
+            Edit::Preset(_) | Edit::Taproot(_) | Edit::StandIn => {}
         }
         d.reached = Some(Step::SeedsKeys.max(step));
         d.plates = vec![
@@ -605,7 +605,11 @@ fn the_rail_and_continue_never_pass_a_standing_refusal() {
     let mut m = fx::model(d);
     assert_eq!(m.current(), Step::SeedsKeys);
     match m.continue_verdict() {
-        Verdict::Closed(r) => assert!(r.contains(&refusal), "{r}"),
+        Verdict::Closed(r) => {
+            assert!(r.contains(&refusal), "{r}");
+            // Spoken as the rail says a step: Arabic, never "Step II".
+            assert!(r.starts_with("Step 2, People and roles,"), "{r}");
+        }
         Verdict::Open => panic!("Continue passes step 2's refusal"),
     }
     assert!(matches!(m.proceed(), Err(WizardError::Blocked(_))));
@@ -651,4 +655,87 @@ fn the_reach_after_entering_a_step_is_a9s() {
     assert_eq!(m.current(), Step::SeedsKeys);
     assert_eq!(m.furthest(), Step::SeedsKeys);
     assert_eq!(m.go_to(Step::CheckMint), Err(WizardError::NotReached));
+}
+
+/// `resumed_draft` (plates engraved, furthest step 6, resumed there) with a
+/// consentable refusal standing on step 6 itself.
+fn engraved_with_a_refusal_on_the_furthest_step() -> DraftView {
+    let mut d = fx::resumed_draft();
+    d.steps[Step::Engrave.index()].refusals = vec![Refusal {
+        text: "a later-step guardrail".into(),
+        source: Source::Mr,
+        resolution: Resolution::Consent {
+            flag: "--accept-later".into(),
+        },
+    }];
+    d
+}
+
+#[test]
+fn a_consent_on_the_furthest_step_after_engraving_is_not_a_change_of_an_earlier_step() {
+    // Review GUI-M1-R4 M1: UI §8.2's cost is for a change of an earlier step;
+    // a consent on the step the user is on destroys nothing and drops nothing.
+    let mut m = fx::model(engraved_with_a_refusal_on_the_furthest_step());
+    m.set_level(DetailLevel::Advanced).unwrap();
+    let plates = m.draft().plates.clone();
+    let note = m.resume_note();
+    assert!(note.is_some());
+    m.resolve(0).unwrap();
+    assert!(m.pending().is_none(), "no plate dialog for this consent");
+    assert!(m.standing().is_empty());
+    assert_eq!(m.view().consented.len(), 1);
+    assert_eq!(m.draft().plates, plates);
+    assert_eq!(m.furthest(), Step::Engrave);
+    assert_eq!(m.resume_note(), note);
+    // Withdrawn on the same step: likewise.
+    m.withdraw(0).unwrap();
+    assert!(m.pending().is_none());
+    assert_eq!(m.standing().len(), 1);
+    assert_eq!(m.draft().plates, plates);
+    assert_eq!(m.furthest(), Step::Engrave);
+    assert_eq!(m.resume_note(), note);
+}
+
+/// An A9 that records every edit it is asked to answer.
+#[derive(Debug, Default)]
+struct RecordingA9(std::cell::RefCell<Vec<(Step, Edit)>>);
+
+impl SafetyModel for RecordingA9 {
+    fn entered(&self, _: &DraftView, _: Step) -> Option<DraftView> {
+        None
+    }
+    fn change(&self, d: &DraftView, step: Step, edit: Edit) -> Change {
+        self.0.borrow_mut().push((step, edit));
+        let mut d = d.clone();
+        if let Edit::Preset(p) = edit {
+            d.preset = p;
+        }
+        Change {
+            draft: d,
+            consequence: None,
+        }
+    }
+}
+
+#[test]
+fn step_1_picks_before_the_step_is_passed_go_through_a9() {
+    // Review GUI-M1-R3 M3: A9 must know the pick to run the plan for it.
+    let a9 = Rc::new(RecordingA9::default());
+    let mut m = WizardModel::new(fx::clean_draft(), a9.clone());
+    m.select_preset(Preset::ThreeOfFiveTwoHeirs).unwrap();
+    m.set_level(DetailLevel::Advanced).unwrap();
+    m.set_taproot(true).unwrap();
+    assert_eq!(m.preset(), Preset::ThreeOfFiveTwoHeirs);
+    assert!(m.taproot());
+    assert_eq!(
+        *a9.0.borrow(),
+        [
+            (Step::Setup, Edit::Preset(Preset::ThreeOfFiveTwoHeirs)),
+            (Step::Setup, Edit::Taproot(true)),
+        ]
+    );
+    // The same pick again asks nothing.
+    m.select_preset(Preset::ThreeOfFiveTwoHeirs).unwrap();
+    m.set_taproot(true).unwrap();
+    assert_eq!(a9.0.borrow().len(), 2);
 }

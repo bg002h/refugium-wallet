@@ -1006,7 +1006,7 @@ fn setup_view(index: usize, s: &SetupData, d: &DashboardData) -> SetupView {
         SignersData::Unknown => (Vec::new(), texts::SIGNERS_UNKNOWN.to_owned()),
     };
 
-    let receive = receive_view(&s.receive);
+    let receive = receive_view(s.state, &s.receive);
 
     SetupView {
         name: s.name.clone(),
@@ -1021,7 +1021,16 @@ fn setup_view(index: usize, s: &SetupData, d: &DashboardData) -> SetupView {
     }
 }
 
-fn receive_view(r: &ReceiveData) -> ReceiveView {
+/// A setup's Receive. The setup's state decides first: a compromised setup
+/// has its Receive stopped and a retired one has left it, whatever `r` says,
+/// so a stale hand-out can never show beside them (UI §7 step (0), §8.2;
+/// review GUI-M1-R3 M2).
+fn receive_view(state: SetupState, r: &ReceiveData) -> ReceiveView {
+    let r = match state {
+        SetupState::Compromised => &ReceiveData::Stopped,
+        SetupState::Retired => &ReceiveData::Retired,
+        SetupState::Live => r,
+    };
     let view = |ready: bool, text: String, amber: bool| ReceiveView {
         ready,
         text,

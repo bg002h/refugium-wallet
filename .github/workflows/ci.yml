@@ -36,6 +36,12 @@ name: CI
 # multi-user Nix with flakes; the runner user able to create unprivileged user
 # namespaces (`unshare -Urm true`); /var/lib/refugium-g13-build created once by
 # an admin, owned by the runner user, mode 0755 (scripts/g13-repro.sh).
+#
+# Self-hosted Windows runner prerequisites: CARGO_TARGET_DIR set in the
+# runner's own `.env` (one per runner, never shared between runners: the
+# "Stop processes left in the target dirs" step stops every process whose image
+# is under it), and RUNNER_TOOL_CACHE, which the runner itself sets, per runner
+# (scripts/ci-windows-mingw.sh keeps its MinGW tree there).
 
 on:
   push:
@@ -109,6 +115,36 @@ jobs:
       run:
         shell: bash
     steps:
+      # A run cancelled mid-test can leave a test's mr-gui.exe running outside
+      # the runner's orphan clean-up, and Windows then refuses to replace the
+      # locked file ("failed to remove file ... mr-gui.exe: Access is denied").
+      # It runs BEFORE checkout, whose clean would hit that file first, and it
+      # needs nothing from checkout. It stops only processes whose image is
+      # under one of two directories: this runner's CARGO_TARGET_DIR, and the
+      # workspace's own target\. CARGO_TARGET_DIR is not set by this workflow:
+      # on the self-hosted runner it comes from the runner's own `.env` file
+      # (one per runner, see the prerequisites above), and the step prints
+      # what it checked, so a runner without it shows only the workspace line.
+      - name: Stop processes left in the target dirs by a cancelled run
+        if: inputs.runners != 'github'
+        shell: pwsh
+        run: |
+          $dirs = @()
+          if ($env:CARGO_TARGET_DIR) { $dirs += $env:CARGO_TARGET_DIR } else { Write-Output "CARGO_TARGET_DIR is not set on this runner (its .env); checking the workspace's target\ only" }
+          $dirs += (Join-Path $env:GITHUB_WORKSPACE 'target')
+          $dirs = $dirs | ForEach-Object { [System.IO.Path]::GetFullPath($_).TrimEnd('\') + '\' } | Select-Object -Unique
+          foreach ($dir in $dirs) {
+            # The listing is never silenced: a failure there must show.
+            $found = @(Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($dir, [System.StringComparison]::OrdinalIgnoreCase) })
+            Write-Output "checked $dir : $($found.Count) process(es) with an image under it"
+            foreach ($p in $found) {
+              Write-Output "stopping $($p.Id) $($p.Path)"
+              # Only this call tolerates failure: a process may exit between
+              # the listing and here.
+              Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+              try { [void]$p.WaitForExit(10000) } catch { Write-Output "could not wait for $($p.Id): $_" }
+            }
+          }
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -119,21 +155,6 @@ jobs:
           # the first git command in the repo (scripts/ci-fetch.sh's
           # `git rev-parse`) fails the job if git ever calls it dubious.
           set-safe-directory: false
-      # A run cancelled mid-test can leave a test's mr-gui.exe running outside
-      # the runner's orphan clean-up, and Windows then refuses to replace the
-      # locked file ("failed to remove file ... mr-gui.exe: Access is denied").
-      # Stop only processes whose image is under this runner's target dir.
-      - name: Stop processes left in the target dir by a cancelled run
-        if: inputs.runners != 'github'
-        shell: pwsh
-        run: |
-          $dir = $env:CARGO_TARGET_DIR
-          if (-not $dir) { Write-Output "CARGO_TARGET_DIR is not set; nothing to stop"; exit 0 }
-          $dir = [System.IO.Path]::GetFullPath($dir).TrimEnd('\') + '\'
-          Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($dir, [System.StringComparison]::OrdinalIgnoreCase) } | ForEach-Object {
-            Write-Output "stopping $($_.Id) $($_.Path)"
-            Stop-Process -Id $_.Id -Force
-          }
       - name: Install Rust 1.92.0 (x86_64-pc-windows-gnu host)
         run: |
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy --no-self-update
@@ -274,4 +295,5 @@ jobs:
             target/g13/*.txt
             target/g13/built.*
             target/g13/SHA256SUMS
+            target/g13/diff/**
           if-no-files-found: ignore

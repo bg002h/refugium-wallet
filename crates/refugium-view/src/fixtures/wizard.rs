@@ -905,19 +905,30 @@ impl SafetyModel for StandInA9 {
     }
 
     fn change(&self, draft: &DraftView, step: Step, edit: Edit) -> Change {
-        let consequence = sample_consequence(draft, step);
+        // An edit on the furthest step reached is not a change of an earlier
+        // step (UI §8.2): nothing after it was done, so it costs nothing and
+        // leaves the reach and the resume note alone (review GUI-M1-R4 M1).
+        let on_furthest = draft.reached.is_none_or(|r| step >= r);
+        let consequence = if on_furthest {
+            None
+        } else {
+            sample_consequence(draft, step)
+        };
         let mut d = draft.clone();
         match edit {
             Edit::Preset(p) => d.preset = p,
+            Edit::Taproot(_) => {}
             Edit::Consent(i) => consent(&mut d.steps[step.index()], i),
             Edit::Withdraw(i) => withdraw(&mut d.steps[step.index()], i),
             Edit::StandIn => {}
         }
-        // Every later step is to be done again in these samples, a consent
-        // given or withdrawn included (the plan runs again); the plates to
-        // destroy lose their marks, the others keep them (A9 reports them).
-        d.reached = Some(step);
-        d.resume_at = None;
+        if !on_furthest {
+            // Every later step is to be done again in these samples, a consent
+            // given or withdrawn included (the plan runs again); the plates to
+            // destroy lose their marks, the others keep them (A9 reports them).
+            d.reached = Some(step);
+            d.resume_at = None;
+        }
         if let Some(c) = &consequence {
             for p in &mut d.plates {
                 if c.plates_to_destroy.contains(&p.label) {

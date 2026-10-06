@@ -129,8 +129,11 @@ pub const COMPOSED: &[&str] = &[
 /// a disabled Continue always shows its reason in text).
 pub const SEVERAL_REFUSALS: &str =
     "<n> refusals above stand: each needs its own fix before you go on.";
-/// The disabled "Continue" reason, and the rail's, when a refusal stands on an
-/// earlier step (UI §8.1; review GUI-M1-R3 I1): going on would pass it.
+/// The disabled "Continue" reason when a refusal stands on an earlier step
+/// (UI §8.1; review GUI-M1-R3 I1): going on would pass it. It is also Continue's
+/// spoken description, so the step is named by its Arabic number, as
+/// [`STEP_SPOKEN`] does. The rail shows no reason of its own: a step it cannot
+/// take is plain text (review GUI-M1-R4 N1, N2).
 pub const EARLIER_REFUSAL: &str = "Step <n>, <step>, has a refusal standing: <refusal>";
 /// Beside a consent while the switch is on Guided (plan A9a: consents are offered
 /// in Advanced).

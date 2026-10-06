@@ -30,9 +30,10 @@
 # project's GitHub releases) are pinned by sha256. The extracted tree is pinned
 # too, by one digest over every file (sha256 of the sorted `sha256sum` list),
 # checked after extraction and again on every cache hit, so a partial or
-# altered cache is rebuilt, never used. The cache lives under RUNNER_TOOL_CACHE
-# (or REFUGIUM_CI_CACHE); its dir goes on PATH for the rest of the job through
-# $GITHUB_PATH.
+# altered cache is rebuilt, never used. The cache lives under the runner's own
+# RUNNER_TOOL_CACHE (per runner; REFUGIUM_CI_CACHE only outside a runner, and
+# never a directory other users or jobs write); its dir goes on PATH for the
+# rest of the job through $GITHUB_PATH.
 set -euo pipefail
 
 rel=14.1.0-rt_v12-rev0
@@ -66,8 +67,12 @@ tree_digest() { # dir
     | sha256sum | cut -d' ' -f1)
 }
 
-base=${REFUGIUM_CI_CACHE:-${RUNNER_TOOL_CACHE:-}}
-[ -n "$base" ] || die "set RUNNER_TOOL_CACHE or REFUGIUM_CI_CACHE to a writable directory"
+# The runner's own tool cache, which the runner sets per runner (review
+# GUI-M1-R3 N2). The tree is verified and then used from a directory only this
+# runner's user writes, so the cache must never be shared with another user or
+# job: it wins over REFUGIUM_CI_CACHE, which is for a run outside a runner.
+base=${RUNNER_TOOL_CACHE:-${REFUGIUM_CI_CACHE:-}}
+[ -n "$base" ] || die "set RUNNER_TOOL_CACHE or REFUGIUM_CI_CACHE to a writable directory (not shared with other users or jobs)"
 cache="$base/refugium-mingw/$rel"
 tree="$cache/mingw64"
 
