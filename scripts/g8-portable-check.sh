@@ -37,7 +37,7 @@ mapfile -t needed < <(readelf -dW "$bin" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p
 for n in "${needed[@]}"; do
   [[ "$n" =~ $ALLOWED ]] || problems+=("DT_NEEDED $n is not in G-8's allow-list")
 done
-if readelf -dW "$bin" | grep -qE '\((RUNPATH|RPATH)\)'; then
+if readelf -dW "$bin" | grep -E '\((RUNPATH|RPATH)\)' > /dev/null; then
   problems+=("has $(readelf -dW "$bin" | grep -oE '\((RUNPATH|RPATH)\).*')")
 fi
 interp=$(readelf -lW "$bin" | sed -n 's/.*\[Requesting program interpreter: \(.*\)\]/\1/p')

@@ -29,11 +29,11 @@ mapfile -t files < <(find crates/mr-gui/src -name '*.rs' | sort; echo crates/mr-
 for f in "${files[@]}"; do
   case "$f" in
     crates/mr-gui/src/lib.rs)
-      if grep -vE '^\s*(//.*)?$|^(pub )?mod [a-z_]+;$' "$f" | grep -q .; then
+      if grep -vE '^\s*(//.*)?$|^(pub )?mod [a-z_]+;$' "$f" | grep . > /dev/null; then
         echo "unwrap-deny: $f must hold module declarations only" >&2; fail=1
       fi ;;
     crates/mr-gui/src/ui.rs)
-      if grep -vE '^\s*(//.*)?$|^slint::include_modules!\(\);$' "$f" | grep -q .; then
+      if grep -vE '^\s*(//.*)?$|^slint::include_modules!\(\);$' "$f" | grep . > /dev/null; then
         echo "unwrap-deny: $f must hold only slint::include_modules!()" >&2; fail=1
       fi ;;
     *)
