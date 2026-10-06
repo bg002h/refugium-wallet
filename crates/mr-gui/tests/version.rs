@@ -1,8 +1,10 @@
 //! `mr-gui --version` names the commit it was built from (process audit
 //! 2026-10-06, Part 2 item A): `mr-gui <version> (<8 hex digits>)`, with
-//! `-dirty` when the tree had uncommitted changes to tracked files, or
-//! `(unknown)` when built with no git checkout (the Nix builds, whose
-//! filtered source has no `.git`, or no `git` on the PATH).
+//! `-dirty` when a tracked file differed from HEAD at the last commit or
+//! checkout (build.rs does not watch the sources: see its comment), or
+//! `(unknown)` when the build could not read a git checkout of this
+//! repository (the Nix builds, whose filtered source has no `.git`; no
+//! `git` on the PATH; or git refused the checkout).
 
 use std::process::Command;
 
@@ -41,14 +43,18 @@ fn audit_a_version_line_names_the_commit() {
 
 #[test]
 fn audit_a_version_line_matches_this_checkout() {
-    // Built from this repo's checkout, the stamp is HEAD's short hash.
+    // Built from this repo's checkout, the stamp is HEAD's first 8 digits.
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
     let Some(head) = Command::new("git")
-        .args(["-C", root, "rev-parse", "--short=8", "HEAD"])
+        .args(["-C", root, "rev-parse", "HEAD"])
         .output()
         .ok()
         .filter(|o| o.status.success())
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+        .and_then(|o| {
+            String::from_utf8_lossy(&o.stdout)
+                .get(..8)
+                .map(str::to_owned)
+        })
     else {
         eprintln!(
             "no git checkout here: the stamp is `unknown` and this row has nothing to compare"
