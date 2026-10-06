@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Addendum G-13, the one-machine reproducibility gate (plan A0; P-6's interim
 # while O-10 is open). For each target:
-#   A. a sandboxed `nix build` from this checkout;
+#   A. a sandboxed `nix build` from a clean clone of HEAD (a clone, because
+#      Nix's libgit2 cannot read a `git worktree` checkout's objects);
 #   B. a `nix build --rebuild` from a second clone at a different, deeper path,
 #      unsandboxed (so as root here, not nixbld), with a build dir that sorts
 #      after /nix and a different TZ. Nix compares B's output with A's NAR and
@@ -33,18 +34,22 @@ fi
 
 rm -rf "$work"
 mkdir -p "$work" "$bd"
+head=$(git rev-parse HEAD)
+ca="$work/checkout-a"
 clone="$work/other/deeper/path/checkout-b"
-git clone --quiet --no-local "$root" "$clone"
-git -C "$clone" checkout --quiet "$(git rev-parse HEAD)"
+for c in "$ca" "$clone"; do
+  git clone --quiet --no-local "$root" "$c"
+  git -C "$c" checkout --quiet "$head"
+done
 
 : > "$work/SHA256SUMS"
 for t in "${targets[@]}"; do
-  echo "== $t: A (sandboxed, $root)"
-  out=$(nix build -L --no-link --print-out-paths ".#$t" 2> "$work/$t.A.log" | tail -n1) || {
+  echo "== $t: A (sandboxed, $ca)"
+  out=$(cd "$ca" && nix build -L --no-link --print-out-paths ".#$t" 2> "$work/$t.A.log" | tail -n1) || {
     tail -n 40 "$work/$t.A.log" >&2; exit 1; }
   echo "   $out"
 
-  da=$(nix eval --raw ".#packages.x86_64-linux.$t.drvPath")
+  da=$(cd "$ca" && nix eval --raw ".#packages.x86_64-linux.$t.drvPath")
   db=$(cd "$clone" && nix eval --raw ".#packages.x86_64-linux.$t.drvPath")
   if [ "$da" != "$db" ]; then
     echo "g13: $t: .drv differs between checkouts: $da vs $db" >&2
@@ -66,5 +71,6 @@ for t in "${targets[@]}"; do
     | sed "s|  \./|  $t/|" >> "$work/SHA256SUMS"
   echo "   $t: identical"
 done
+echo "== HEAD $head"
 echo "== SHA256SUMS ($work/SHA256SUMS)"
 cat "$work/SHA256SUMS"
