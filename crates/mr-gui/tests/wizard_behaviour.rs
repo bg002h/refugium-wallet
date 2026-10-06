@@ -10,7 +10,7 @@ use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use mr_gui::ui::{AppWindow, Route, ShellBridge, WizardBridge};
 use mr_gui::{shell, wizard};
 use refugium_view::fixtures::{self, wizard as fx};
-use refugium_view::wizard::{DraftStore, texts};
+use refugium_view::wizard::{DraftStore, Step, texts};
 use slint::{ComponentHandle, Model};
 
 fn app() -> AppWindow {
@@ -166,8 +166,10 @@ fn a_consent_is_offered_in_advanced_only() {
     press(&app, "Continue");
     press(&app, "Continue");
     assert_eq!(step(&app), 4);
-    // Step 4's device refusal goes back to step 2.
-    press(&app, "Back to step II, People and roles");
+    // Step 4's device refusal goes back to step 2, named as spoken: Arabic
+    // (owner decision 2026-10-06: "say 'Step 2' wherever text is spoken").
+    assert!(!has_label(&app, "Back to step II, People and roles"));
+    press(&app, "Back to step 2, People and roles");
     assert_eq!(step(&app), 2);
 }
 
@@ -205,6 +207,79 @@ fn the_rail_never_passes_a_withdrawn_consents_refusal() {
     assert_eq!(step(&app), 2);
     press(&app, "Continue");
     assert_eq!(step(&app), 2);
+}
+
+#[test]
+fn the_rail_speaks_the_models_reason_when_it_refuses_a_step() {
+    // Owner decision 2026-10-06 (card, 16:19Z): "give the rail a spoken
+    // reason". A rail step it cannot take carries, as its accessible
+    // description, the reason the model answers: for a step past a standing
+    // refusal, the same words as Continue's.
+    let app = app();
+    let mut d = fx::override_draft();
+    d.resume_at = Some(Step::SeedsKeys);
+    d.reached = Some(Step::SeedsKeys);
+    wizard::load(&app, d, &fx::store_clean());
+    assert_eq!(step(&app), 3);
+    let continue_reason = primary(&app, "Continue").accessible_description().unwrap();
+    assert!(
+        continue_reason.starts_with("Step 2, People and roles,"),
+        "{continue_reason}"
+    );
+    rail_item(&app, "Step 1, Setup").invoke_accessible_default_action();
+    assert_eq!(step(&app), 1);
+    // A step it can take, and the current step, carry no reason.
+    for prefix in ["Step 1, Setup", "Step 2, People and roles"] {
+        assert_eq!(
+            rail_item(&app, prefix)
+                .accessible_description()
+                .unwrap_or_default(),
+            "",
+            "{prefix}"
+        );
+    }
+    // Past the standing refusal: the model's reason, Continue's words.
+    let blocked = by_label(&app, "Step 3, Seeds and keys, reached");
+    assert_eq!(blocked.accessible_role(), Some(AccessibleRole::Text));
+    assert_eq!(blocked.accessible_description().unwrap(), continue_reason);
+    blocked.invoke_accessible_default_action();
+    assert_eq!(step(&app), 1);
+    // Not reached yet: says so, in Arabic.
+    assert_eq!(
+        by_label(&app, "Step 4, Check and mint, not reached yet")
+            .accessible_description()
+            .unwrap(),
+        texts::fill(
+            texts::NOT_REACHED,
+            &[("<n>", "4"), ("<step>", "Check and mint")]
+        )
+    );
+    // The revisit announcement names the step in Arabic too.
+    assert!(has_label(
+        &app,
+        &format!("REVISITING: {}", texts::revisiting(Step::Setup))
+    ));
+    assert!(has_label(
+        &app,
+        "REVISITING: You are back at step 1. Later steps stay as they are unless you change this one."
+    ));
+    // No Roman numeral anywhere a screen reader speaks a step.
+    for n in common::dump(&app) {
+        for t in [&n.label, &n.description] {
+            assert!(!names_a_roman_step(t), "{t}");
+        }
+    }
+}
+
+/// Whether `t` says "step" followed by a Roman numeral.
+fn names_a_roman_step(t: &str) -> bool {
+    let words: Vec<&str> = t
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
+    words.windows(2).any(|w| {
+        w[0].eq_ignore_ascii_case("step") && w[1].chars().all(|c| matches!(c, 'I' | 'V' | 'X'))
+    })
 }
 
 #[test]
@@ -272,7 +347,9 @@ fn resume_shows_its_step_and_the_closed_gate() {
         &fx::store_with_unfinished_plate(),
     );
     assert_eq!(step(&app), 6);
-    assert!(has_label(&app, "RESUMED: Resumed at step VI, Engrave."));
+    // Spoken, so Arabic (owner decision 2026-10-06).
+    assert!(has_label(&app, "RESUMED: Resumed at step 6, Engrave."));
+    assert!(!has_label(&app, "RESUMED: Resumed at step VI, Engrave."));
     let b = primary(&app, "Continue");
     assert_eq!(b.accessible_enabled(), Some(false));
     assert_eq!(b.accessible_description().unwrap(), fx::GATE_STEP7);
@@ -389,6 +466,13 @@ fn a_live_setup_is_read_only() {
     assert_eq!(
         by_label(&app, "Step 1, Setup, done").accessible_role(),
         Some(AccessibleRole::Text)
+    );
+    // The rail says why it will not go back (owner decision 2026-10-06).
+    assert_eq!(
+        by_label(&app, "Step 1, Setup, done")
+            .accessible_description()
+            .unwrap(),
+        texts::LIVE_READ_ONLY
     );
     assert!(!has_label(&app, "Abandon this draft"));
     assert!(!has_label(&app, "Back"));

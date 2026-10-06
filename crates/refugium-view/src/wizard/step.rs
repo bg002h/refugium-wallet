@@ -53,7 +53,9 @@ impl Step {
         self as usize
     }
 
-    /// The numeral the step rail draws, as the approved mockup does.
+    /// The numeral the step rail draws, as the approved mockup does. Visual
+    /// only: what is spoken names a step by [`Step::number`] (owner decision
+    /// 2026-10-06: "say 'Step 2' wherever text is spoken").
     pub fn numeral(self) -> &'static str {
         ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"][self.index()]
     }

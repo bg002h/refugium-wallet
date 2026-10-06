@@ -281,10 +281,14 @@ pub fn push(app: &AppWindow, ctl: &Controller, view: &AppView) {
         Step::ALL
             .iter()
             .map(|s| WizRailItem {
+                // The disc keeps the mockup's numeral; it is never spoken.
                 numeral: s.numeral().into(),
                 title: s.title().into(),
                 state: state(m.step_state(*s)),
                 visitable: m.can_visit(*s),
+                // The model's reason the rail cannot go there, spoken as the
+                // step's description (owner decision 2026-10-06).
+                refusal: m.visit_refusal(*s).unwrap_or_default().into(),
             })
             .collect(),
     ));
@@ -371,10 +375,7 @@ pub fn push(app: &AppWindow, ctl: &Controller, view: &AppView) {
                     Resolution::Consent { .. } => {
                         (String::new(), texts::CONSENT_IN_ADVANCED.to_owned())
                     }
-                    Resolution::ReturnTo(s) => (
-                        format!("Back to step {}, {}", s.numeral(), s.title()),
-                        String::new(),
-                    ),
+                    Resolution::ReturnTo(s) => (texts::back_to_step(*s), String::new()),
                 };
                 WizRefusal {
                     source: r.source.label().into(),
@@ -452,7 +453,7 @@ pub fn push(app: &AppWindow, ctl: &Controller, view: &AppView) {
         if m.lifecycle() == Lifecycle::Live {
             texts::LIVE_READ_ONLY.to_owned()
         } else if revisiting {
-            texts::fill(texts::REVISITING, &[("<n>", step.numeral())])
+            texts::revisiting(step)
         } else {
             String::new()
         }

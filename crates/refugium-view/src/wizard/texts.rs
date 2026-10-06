@@ -9,6 +9,8 @@
 //! [`COMPOSED`], marked for the UI owner (plan U0), like the shell's
 //! `LINUX_DIAGNOSTIC_POINTER`.
 
+use super::step::Step;
+
 /// UI §8 step 2: the hot-seat confirmation.
 pub const HOT_SEAT_CONFIRM: &str = "This seat's seed lives in Refugium on this online computer. Whoever steals it can spend these coins by this path from <date>";
 /// UI §8 step 2.
@@ -113,6 +115,10 @@ pub const COMPOSED: &[&str] = &[
     STEP_SPOKEN,
     SEVERAL_REFUSALS,
     EARLIER_REFUSAL,
+    NOT_REACHED,
+    ANSWER_FIRST,
+    SETUP_CLOSED,
+    BACK_TO_STEP,
     CONSENT_IN_ADVANCED,
     LIVE_READ_ONLY,
     RESUMED_AT,
@@ -132,8 +138,10 @@ pub const SEVERAL_REFUSALS: &str =
 /// The disabled "Continue" reason when a refusal stands on an earlier step
 /// (UI §8.1; review GUI-M1-R3 I1): going on would pass it. It is also Continue's
 /// spoken description, so the step is named by its Arabic number, as
-/// [`STEP_SPOKEN`] does. The rail shows no reason of its own: a step it cannot
-/// take is plain text (review GUI-M1-R4 N1, N2).
+/// [`STEP_SPOKEN`] does (owner decision 2026-10-06: "say 'Step 2' wherever
+/// text is spoken"). A rail step past it is plain text whose accessible
+/// description is this same reason (owner decision 2026-10-06: "give the rail
+/// a spoken reason"; review GUI-M1-R4 N1, N2).
 pub const EARLIER_REFUSAL: &str = "Step <n>, <step>, has a refusal standing: <refusal>";
 /// Beside a consent while the switch is on Guided (plan A9a: consents are offered
 /// in Advanced).
@@ -141,7 +149,16 @@ pub const CONSENT_IN_ADVANCED: &str = "This consent is offered in Advanced.";
 /// A live setup's steps (UI §8.2: "A live setup is read-only").
 pub const LIVE_READ_ONLY: &str =
     "This setup is live: its steps are read-only. Changing it means \"Move to a new setup\".";
-/// The resume note (UI §8.2 "Resume").
+/// The rail's spoken reason for a step not reached yet (owner decision
+/// 2026-10-06: "give the rail a spoken reason"). Arabic, as spoken.
+pub const NOT_REACHED: &str =
+    "Step <n>, <step>, is not reached yet: Continue opens each step in turn.";
+/// Why nothing moves while a confirmation waits (Continue and the rail).
+pub const ANSWER_FIRST: &str = "Answer the confirmation above first.";
+/// Why nothing moves once the draft is finished or abandoned.
+pub const SETUP_CLOSED: &str = "This setup is closed.";
+/// The resume note (UI §8.2 "Resume"). The step is named by its Arabic
+/// number: the note is spoken (owner decision 2026-10-06).
 pub const RESUMED_AT: &str = "Resumed at step <n>, <step>.";
 
 /// The lead of the live note.
@@ -149,6 +166,7 @@ pub const LIVE_LEAD: &str = "READ-ONLY";
 /// The lead of the revisit note.
 pub const REVISIT_LEAD: &str = "REVISITING";
 /// Beside a revisited step of a draft (UI §8.2: "Every step can be revisited").
+/// Spoken, so the step is its Arabic number ([`revisiting`]).
 pub const REVISITING: &str =
     "You are back at step <n>. Later steps stay as they are unless you change this one.";
 /// The confirmation of a change after the first plate is engraved (UI §8.2).
@@ -187,6 +205,26 @@ pub const ABANDON_TITLE: &str = "ABANDON THIS DRAFT";
 pub const ABANDON_NOTE: &str = "Every copy outside Refugium, each with what to do:";
 /// Its confirm button.
 pub const ABANDON_CONFIRM: &str = "Abandon this draft";
+
+/// A refusal's way back to an earlier step (its button), Arabic as spoken.
+pub const BACK_TO_STEP: &str = "Back to step <n>, <step>";
+
+/// [`REVISITING`] for `step`, named by its Arabic number (owner decision
+/// 2026-10-06: "say 'Step 2' wherever text is spoken").
+pub fn revisiting(step: Step) -> String {
+    fill(REVISITING, &[("<n>", &step.number().to_string())])
+}
+
+/// [`BACK_TO_STEP`] for `step`: its Arabic number and its title.
+pub fn back_to_step(step: Step) -> String {
+    fill(
+        BACK_TO_STEP,
+        &[
+            ("<n>", &step.number().to_string()),
+            ("<step>", step.title()),
+        ],
+    )
+}
 
 /// Replace each `(placeholder, value)` in `text`.
 pub fn fill(text: &str, values: &[(&str, &str)]) -> String {
