@@ -494,7 +494,11 @@ mod console {
                 let nt = GetDlgItemTextW(hwnd, 0xFFFF, text.as_mut_ptr(), text.len() as i32);
                 // Found while MessageBoxW is still building it (seen under
                 // Wine: an empty caption): not ready, look again next poll.
-                if IsWindowVisible(hwnd) == 0 || nc <= 0 || nt == 0 {
+                // Readiness is the caption and text, not IsWindowVisible: on
+                // the Windows CI runner (a service, session 0) the finished
+                // box reports not visible, as `all_dialogs` showed there, and
+                // the in-process readback hook never checked it either.
+                if nc <= 0 || nt == 0 {
                     continue;
                 }
                 PostMessageW(hwnd, WM_CLOSE, 0, 0);
