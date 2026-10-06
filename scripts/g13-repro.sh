@@ -13,7 +13,9 @@
 #
 # usage: scripts/g13-repro.sh [target ...]     (default: linux windows)
 # env:   G13_WORK       work dir (default: <repo>/target/g13)
-#        G13_BUILD_DIR  B's build dir; must sort after /nix (default /var/tmp/refugium-g13-build)
+#        G13_BUILD_DIR  B's build dir; must sort after /nix (default /var/lib/refugium-g13-build).
+#                       Nix refuses a build dir under a world-writable parent such
+#                       as /var/tmp ("is world-writable or a symlink").
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
@@ -21,7 +23,7 @@ cd "$root"
 targets=("$@")
 [ ${#targets[@]} -eq 0 ] && targets=(linux windows)
 work=${G13_WORK:-$root/target/g13}
-bd=${G13_BUILD_DIR:-/var/tmp/refugium-g13-build}
+bd=${G13_BUILD_DIR:-/var/lib/refugium-g13-build}
 
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   echo "g13: the tree has uncommitted changes; commit first (B builds from a clone of HEAD)" >&2
@@ -34,6 +36,7 @@ fi
 
 rm -rf "$work"
 mkdir -p "$work" "$bd"
+chmod 0755 "$bd"
 head=$(git rev-parse HEAD)
 ca="$work/checkout-a"
 clone="$work/other/deeper/path/checkout-b"
@@ -64,7 +67,11 @@ for t in "${targets[@]}"; do
       diffoscope "$out" "$out.check" > "$work/$t.diffoscope.txt" || true
       echo "g13: diffoscope report: $work/$t.diffoscope.txt" >&2
     fi
-    echo "g13: $t is NOT reproducible" >&2
+    if grep -q 'may not be deterministic' "$work/$t.B.log"; then
+      echo "g13: $t is NOT reproducible" >&2
+    else
+      echo "g13: $t: build B failed before any comparison (see $work/$t.B.log)" >&2
+    fi
     exit 1
   fi
   (cd "$out" && find . -type f -print0 | sort -z | xargs -0 sha256sum) \
