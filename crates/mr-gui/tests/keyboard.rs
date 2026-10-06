@@ -48,7 +48,11 @@ fn interactive_labels(app: &AppWindow) -> BTreeSet<String> {
 /// Tab through the whole screen; every interactive element is reached, each
 /// with its ring, and the traversal wraps.
 fn traverse(app: &AppWindow, window: &MinimalSoftwareWindow) -> Vec<String> {
+    // Every control, including those a scrolling screen (the dashboard, plan
+    // U2) keeps below the fold: list them on a window tall enough to show all.
+    screenshot::capture(window, (WIDE.0, 6000), 1.0);
     let all = interactive_labels(app);
+    screenshot::capture(window, WIDE, 1.0);
     let mut order = Vec::new();
     for _ in 0..all.len() {
         tab(app.window());

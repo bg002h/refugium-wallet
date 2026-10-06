@@ -1,54 +1,878 @@
-// Dashboard (UI §7; plan U2). OWNED BY THE DASHBOARD WORK: edit this directory
+// Dashboard (UI §7; plan U2). OWNED BY THE DASHBOARD WORK: this directory
 // (ui/dashboard/), src/dashboard.rs and refugium-view's `dashboard` module.
 //
-// Wiring already in place:
-//   - ui/shell.slint shows `DashboardScreen` for Route.overview;
-//   - ui/app.slint exports `DashboardBridge`, so Rust reaches it with
-//     `app.global::<DashboardBridge>()` (src/dashboard.rs `install`);
-//   - navigation goes through `ShellBridge.navigate(Route.x)`.
-// Add the dashboard's view-model properties and callbacks to DashboardBridge.
+// The screen renders refugium-view's `DashboardView`, which src/dashboard.rs
+// converts into the structs below. It holds no rule: every string, tag, tone,
+// icon and "is this offered" flag comes from Rust. The only state kept here is
+// which setup and which epoch column are selected, and whether the spending
+// wallet's send sheet is open (plain view state).
+//
+// Stand-in data (plan U2 decided scope): until plan A2 and A4 exist the model is
+// fed from fixtures, and no address is handed out, nothing is signed or sent.
 import { Theme } from "../theme.slint";
-import { Heading, Kicker, IceButton, Panel } from "../widgets.slint";
+import { Heading, Kicker, Icon, Dot, Panel, FocusRing } from "../widgets.slint";
 import { ShellBridge, Route } from "../bridge.slint";
 
-export global DashboardBridge {
-    // Placeholder until plan U2: the network's unit, set from the open profile.
-    in property <string> unit: "BTC";
+// A status tag's look (UI §7 "Epoch status tags"); `unknown` without a node.
+export enum EpochTag { unknown, empty, funded, refresh-soon, move-soon, open }
+
+// A tone the screen maps to tokens. Amber always comes with an icon or text.
+export enum DashTone { neutral, ice, amber, heir }
+
+// The icon beside a tag or a D-2 line (UI §5.1: colour never alone).
+export enum DashIcon { none, check, clock, arrow, warning }
+
+export struct EpochItem {
+    title: string,
+    numeral: string,
+    // The numeral's accessible name: "Epoch 3", "Origin epoch" (UI §5.4).
+    name: string,
+    origin: bool,
+    // The column's accessible label: name, tag, amount, date.
+    a11y: string,
+    tag: EpochTag,
+    tag-label: string,
+    icon: DashIcon,
+    hatched: bool,
+    amount: string,
+    date: string,
+    height: string,
+    bar: float,
+    paths: [string],
+    plan-move: bool,
 }
 
-export component DashboardScreen inherits Rectangle {
-    VerticalLayout {
-        padding-top: 32px;
-        padding-left: 48px;
-        padding-right: 48px;
-        padding-bottom: 32px;
-        spacing: 20px;
-        alignment: start;
-        HorizontalLayout {
-            spacing: 16px;
-            VerticalLayout {
-                spacing: 6px;
-                horizontal-stretch: 1;
-                Kicker { text: "OVERVIEW · SAMPLE DATA"; }
-                Heading { text: "Where your bitcoin rests"; font-size: 34px; wrap: word-wrap; }
+export struct PlateItem { name: string, status: string, tone: DashTone, action: string }
+
+export struct SignerItem { name: string, status: string, gap: bool }
+
+export struct ReceiveItem {
+    ready: bool,
+    text: string,
+    note: string,
+    actions: [string],
+    amber: bool,
+}
+
+export struct SetupItem {
+    name: string,
+    note: string,
+    lead: string,
+    epochs: [EpochItem],
+    initial-epoch: int,
+    plates: [PlateItem],
+    signers: [SignerItem],
+    signers-note: string,
+    receive: ReceiveItem,
+}
+
+export struct BalanceItem { caption: string, amount: string, unit: string, note: string, tone: DashTone }
+
+export struct BannerLine { text: string, action-label: string, icon: DashIcon }
+
+export struct SpendingItem {
+    receive-text: string,
+    receive-open: bool,
+    send-offered: bool,
+    lookup-text: string,
+}
+
+// Verbatim texts the screen shows (UI §7), set from refugium-view's `texts`.
+export struct DashTexts {
+    send-check: string,
+    send-limit: string,
+    lost-or-compromised: string,
+    plan-the-move: string,
+    spending-wallet: string,
+}
+
+export global DashboardBridge {
+    // The open profile's unit.
+    in property <string> unit: "BTC";
+    in property <string> kicker;
+    in property <string> heading;
+    // UI §10.3's next-start text after a send; empty for none.
+    in property <string> next-start;
+    // D-2, earliest first; empty for no banner.
+    in property <[BannerLine]> banner;
+    // D-1.
+    in property <[BalanceItem]> balances;
+    in property <[SetupItem]> setups;
+    in property <SpendingItem> spending;
+    in property <DashTexts> texts;
+    // Shown when the profile has no setup.
+    in property <string> empty-text;
+    // What a stand-in action did; empty for nothing.
+    in property <string> notice;
+    // View state: which setup and epoch column are shown.
+    in-out property <int> selected-setup: 0;
+    in-out property <int> selected-epoch: 0;
+    // The profile the model was last built for (Rust's bookkeeping, so a new
+    // profile starts on its first setup).
+    in-out property <string> profile-key: "none";
+
+    // Actions; Rust decides what each does.
+    callback banner-action(int);
+    callback plan-move(int);
+    callback receive-action(int, int);
+    callback plate-action(int, int);
+    callback spending-receive();
+    callback spending-send();
+}
+
+// Where the focused control is, so the screen can scroll it into view: Slint
+// 1.18.1 moves Tab focus into a Flickable's clipped area but never scrolls to it
+// (i-slint-core window.rs `is_visible_or_clipped_by_flickable`), which would
+// leave the focus ring out of sight (UI §5.5).
+global DashFocus {
+    in-out property <length> x;
+    in-out property <length> y;
+    in-out property <length> w;
+    in-out property <length> h;
+    // The focused control is an epoch column (inside the horizon's Flickable).
+    in-out property <bool> column;
+    in-out property <int> serial;
+}
+
+// A button like the shell's IceButton, with an accessible label that can say
+// more than the visible text (two "Plan the move" buttons must be told apart).
+component DashButton inherits Rectangle {
+    in property <string> label;
+    in property <string> a11y: root.label;
+    in property <bool> primary: false;
+    in property <bool> amber: false;
+    callback clicked;
+    property <bool> is-column: false;
+    min-height: Theme.min-target;
+    min-width: Theme.min-target;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: 10px;
+    background: root.amber ? Theme.amber
+        : root.primary ? (touch.has-hover ? Theme.frost-hover : Theme.frost)
+        : (touch.has-hover ? Theme.button-hover : transparent);
+    border-width: root.primary || root.amber ? 0px : 1px;
+    border-color: Theme.control-edge;
+    accessible-role: button;
+    accessible-label: root.a11y;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    focus := FocusScope {
+        changed has-focus => {
+            if (self.has-focus) {
+                DashFocus.x = root.absolute-position.x;
+                DashFocus.y = root.absolute-position.y;
+                DashFocus.w = root.width;
+                DashFocus.h = root.height;
+                DashFocus.column = root.is-column;
+                DashFocus.serial += 1;
             }
-            VerticalLayout {
-                alignment: end;
-                IceButton {
-                    label: "New setup";
-                    primary: true;
-                    clicked => { ShellBridge.navigate(Route.create-wizard); }
+        }
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        clicked => { focus.focus(); root.clicked(); }
+        mouse-cursor: pointer;
+    }
+    HorizontalLayout {
+        padding-left: 18px;
+        padding-right: 18px;
+        alignment: center;
+        Text {
+            text: root.label;
+            vertical-alignment: center;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            font-weight: root.primary || root.amber ? 600 : 500;
+            color: root.amber ? Theme.on-amber : root.primary ? Theme.on-frost : Theme.text;
+            accessible-role: none;
+        }
+    }
+    if focus.has-focus: FocusRing {
+        x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
+        radius: 10px;
+        inner-ground: root.primary || root.amber;
+    }
+}
+
+// The icon paths, 24x24.
+component DashGlyph inherits Icon {
+    in property <DashIcon> kind;
+    d: root.kind == DashIcon.check ? "M5 12l5 5 9-10"
+        : root.kind == DashIcon.clock ? "M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0z M12 7v5l3 2"
+        : root.kind == DashIcon.arrow ? "M4 12h15 M13 6l6 6-6 6"
+        : root.kind == DashIcon.warning ? "M12 3l10 18H2z M12 10v5 M12 18v0.5"
+        : "";
+}
+
+// A status tag: its icon and its text (UI §7).
+component StatusTag inherits Rectangle {
+    in property <EpochTag> tag;
+    in property <string> label;
+    in property <DashIcon> icon;
+    property <bool> amber: root.tag == EpochTag.refresh-soon || root.tag == EpochTag.move-soon || root.tag == EpochTag.open;
+    height: 24px;
+    border-radius: 12px;
+    background: root.amber ? Theme.amber : root.tag == EpochTag.funded ? Theme.ice-light : transparent;
+    border-width: root.tag == EpochTag.empty ? 1px : 0px;
+    border-color: Theme.control-edge;
+    accessible-role: none;
+    HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 10px;
+        spacing: 4px;
+        if root.icon != DashIcon.none: DashGlyph {
+            kind: root.icon;
+            width: 13px;
+            height: 13px;
+            stroke-width: 2.2px;
+            y: (parent.height - self.height) / 2;
+            stroke: root.amber ? Theme.on-amber : Theme.on-frost;
+        }
+        Text {
+            text: root.label;
+            vertical-alignment: center;
+            font-family: Theme.body;
+            font-size: Theme.tag-min;
+            font-weight: 600;
+            letter-spacing: 0.4px;
+            color: root.amber ? Theme.on-amber : root.tag == EpochTag.funded ? Theme.on-frost : Theme.text-muted;
+            accessible-role: none;
+        }
+    }
+}
+
+// The shield glyph that draws Origin (UI §5.4), cropped like the shell's.
+component OriginGlyph inherits Rectangle {
+    width: 28px;
+    height: 31px;
+    clip: true;
+    accessible-role: none;
+    Image {
+        source: @image-url("../img/logo.png");
+        x: -15.5px;
+        y: -7.5px;
+        width: 58.5px;
+        image-rendering: smooth;
+        accessible-role: none;
+    }
+}
+
+// One epoch column (UI §5.3, §7 D-3): one of N, so selection semantics.
+component EpochColumn inherits Rectangle {
+    in property <EpochItem> epoch;
+    in property <bool> selected;
+    callback picked;
+    property <bool> is-column: true;
+    property <bool> amber: root.epoch.tag == EpochTag.refresh-soon || root.epoch.tag == EpochTag.move-soon || root.epoch.tag == EpochTag.open;
+    min-height: Theme.min-target;
+    min-width: 116px;
+    border-radius: 14px;
+    background: root.selected ? Theme.panel-raised : Theme.card;
+    border-width: 1px;
+    border-color: root.selected ? Theme.ice : Theme.line-soft;
+    accessible-role: list-item;
+    accessible-label: root.epoch.a11y;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.picked(); }
+    forward-focus: focus;
+    focus := FocusScope {
+        changed has-focus => {
+            if (self.has-focus) {
+                DashFocus.x = root.absolute-position.x;
+                DashFocus.y = root.absolute-position.y;
+                DashFocus.w = root.width;
+                DashFocus.h = root.height;
+                DashFocus.column = root.is-column;
+                DashFocus.serial += 1;
+            }
+        }
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.picked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        clicked => { focus.focus(); root.picked(); }
+        mouse-cursor: pointer;
+    }
+    VerticalLayout {
+        padding-top: 14px;
+        padding-bottom: 14px;
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 8px;
+        alignment: start;
+        Rectangle {
+            height: 32px;
+            if root.epoch.origin: OriginGlyph { }
+            if !root.epoch.origin: Text {
+                text: root.epoch.numeral;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                font-family: Theme.display;
+                font-weight: 700;
+                font-size: 24px;
+                letter-spacing: 1.4px;
+                color: Theme.text;
+                accessible-label: root.epoch.name;
+            }
+        }
+        Rectangle {
+            height: 112px;
+            bar := Rectangle {
+                y: parent.height - self.height - 1px;
+                width: 36px;
+                height: root.epoch.bar > 0 ? max(10px, root.epoch.bar * 108px) : 3px;
+                border-top-left-radius: 6px;
+                border-top-right-radius: 6px;
+                clip: true;
+                background: root.amber ? @linear-gradient(180deg, Theme.amber-pale 0%, Theme.amber 100%)
+                    : root.epoch.tag == EpochTag.funded ? @linear-gradient(180deg, Theme.ice-light 0%, Theme.ice-deep 100%)
+                    : Theme.empty-bar;
+                // UI §5.1: on bars, amber states other than Open are hatched.
+                if root.epoch.hatched: Path {
+                    x: 0;
+                    y: parent.height - 240px;
+                    width: 36px;
+                    height: 240px;
+                    viewbox-width: 36;
+                    viewbox-height: 240;
+                    fill: transparent;
+                    stroke: Theme.on-amber;
+                    stroke-width: 2.5px;
+                    accessible-role: none;
+                    commands: "M0 36 L36 0 M0 44 L36 8 M0 52 L36 16 M0 60 L36 24 M0 68 L36 32 M0 76 L36 40 M0 84 L36 48 M0 92 L36 56 M0 100 L36 64 M0 108 L36 72 M0 116 L36 80 M0 124 L36 88 M0 132 L36 96 M0 140 L36 104 M0 148 L36 112 M0 156 L36 120 M0 164 L36 128 M0 172 L36 136 M0 180 L36 144 M0 188 L36 152 M0 196 L36 160 M0 204 L36 168 M0 212 L36 176 M0 220 L36 184 M0 228 L36 192 M0 236 L36 200";
+                }
+            }
+            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line-soft; }
+        }
+        Text {
+            text: root.epoch.amount;
+            horizontal-alignment: center;
+            font-family: Theme.mono;
+            font-size: 13px;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        Text {
+            text: root.epoch.date;
+            horizontal-alignment: center;
+            font-family: Theme.body;
+            font-size: Theme.tag-min;
+            color: Theme.text-muted;
+        }
+        Text {
+            text: root.epoch.height;
+            horizontal-alignment: center;
+            font-family: Theme.mono;
+            font-size: Theme.tag-min;
+            color: Theme.text-muted;
+        }
+        if root.epoch.tag != EpochTag.unknown: HorizontalLayout {
+            alignment: center;
+            StatusTag { tag: root.epoch.tag; label: root.epoch.tag-label; icon: root.epoch.icon; }
+        }
+    }
+    if focus.has-focus: FocusRing {
+        x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
+        radius: 14px;
+    }
+}
+
+// A setup picker entry (several setups, UI §12): one of N.
+component SetupTab inherits Rectangle {
+    in property <string> label;
+    in property <bool> selected;
+    callback picked;
+    property <bool> is-column: false;
+    min-height: Theme.min-target;
+    min-width: Theme.min-target;
+    horizontal-stretch: 0;
+    border-radius: 10px;
+    background: root.selected ? Theme.nav-active : touch.has-hover ? Theme.nav-hover : transparent;
+    border-width: 1px;
+    border-color: root.selected ? Theme.ice : Theme.control-edge;
+    accessible-role: list-item;
+    accessible-label: root.label;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.picked(); }
+    forward-focus: focus;
+    focus := FocusScope {
+        changed has-focus => {
+            if (self.has-focus) {
+                DashFocus.x = root.absolute-position.x;
+                DashFocus.y = root.absolute-position.y;
+                DashFocus.w = root.width;
+                DashFocus.h = root.height;
+                DashFocus.column = root.is-column;
+                DashFocus.serial += 1;
+            }
+        }
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.picked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        clicked => { focus.focus(); root.picked(); }
+        mouse-cursor: pointer;
+    }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        Text {
+            text: root.label;
+            vertical-alignment: center;
+            font-size: Theme.body-size;
+            font-weight: root.selected ? 600 : 400;
+            color: root.selected ? Theme.text : Theme.text-muted;
+            accessible-role: none;
+        }
+    }
+    if focus.has-focus: FocusRing {
+        x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
+        radius: 10px;
+    }
+}
+
+component BalanceCard inherits Panel {
+    in property <BalanceItem> item;
+    VerticalLayout {
+        padding: 20px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            if root.item.tone != DashTone.neutral: Dot {
+                tone: root.item.tone == DashTone.amber ? Theme.amber : Theme.ice;
+                y: (parent.height - self.height) / 2;
+            }
+            Text { text: root.item.caption; font-size: Theme.body-min; color: Theme.text-muted; wrap: word-wrap; }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Text {
+                text: root.item.amount;
+                font-family: Theme.mono;
+                font-weight: 500;
+                font-size: 24px;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            if root.item.unit != "": Text {
+                text: root.item.unit;
+                font-family: Theme.mono;
+                font-size: Theme.body-min;
+                color: Theme.text-muted;
+                vertical-alignment: bottom;
+            }
+        }
+        Text { text: root.item.note; font-size: Theme.body-min; color: Theme.text-muted; wrap: word-wrap; }
+    }
+}
+
+component StatusRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <DashTone> tone;
+    spacing: 12px;
+    if root.tone == DashTone.amber: DashGlyph {
+        kind: DashIcon.warning;
+        stroke: Theme.amber;
+        y: (parent.height - self.height) / 2;
+    }
+    Text { text: root.label; font-size: Theme.body-min; color: Theme.text; horizontal-stretch: 1; wrap: word-wrap; vertical-alignment: center; }
+    Text {
+        text: root.value;
+        font-size: Theme.body-min;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        wrap: word-wrap;
+        horizontal-stretch: 1;
+        color: root.tone == DashTone.amber ? Theme.amber : root.tone == DashTone.ice ? Theme.ice-light : Theme.text-muted;
+    }
+}
+
+// The amber D-2 banner and the next-start notice share this frame.
+component AmberFrame inherits Rectangle {
+    border-radius: 14px;
+    background: Theme.amber-ground;
+    border-width: 1px;
+    border-color: Theme.amber-line;
+}
+
+component SectionTitle inherits Heading {
+    font-size: 20px;
+    wrap: word-wrap;
+}
+
+// D-4 (UI §7): the selected setup's plates.
+component PlatesPanel inherits Panel {
+    in property <SetupItem> setup;
+    VerticalLayout {
+        padding: 22px;
+        spacing: 12px;
+        alignment: start;
+        SectionTitle { text: "Plates"; }
+        for pl[i] in root.setup.plates: VerticalLayout {
+            spacing: 6px;
+            StatusRow { label: pl.name; value: pl.status; tone: pl.tone; }
+            if pl.action != "": HorizontalLayout {
+                alignment: start;
+                DashButton {
+                    label: pl.action;
+                    clicked => { DashboardBridge.plate-action(DashboardBridge.selected-setup, i); }
                 }
             }
         }
-        Panel {
-            VerticalLayout {
-                padding: 22px;
-                Text {
-                    text: "The dashboard is built in plan U2, on plan A2's setup model. Amounts here will be in " + DashboardBridge.unit + ".";
-                    font-size: Theme.body-size;
-                    color: Theme.text-muted;
-                    wrap: word-wrap;
+    }
+}
+
+// D-5 (UI §7): registrations as recorded by this app.
+component SignersPanel inherits Panel {
+    in property <SetupItem> setup;
+    VerticalLayout {
+        padding: 22px;
+        spacing: 12px;
+        alignment: start;
+        SectionTitle { text: "Signers"; }
+        for sg in root.setup.signers: StatusRow { label: sg.name; value: sg.status; tone: sg.gap ? DashTone.amber : DashTone.ice; }
+        if root.setup.signers-note != "": Text { text: root.setup.signers-note; font-size: Theme.body-min; color: Theme.text-muted; wrap: word-wrap; }
+    }
+}
+
+// D-3's columns, scrolled sideways when they do not fit (the narrow window),
+// with the focused column kept in view.
+component HorizonStrip inherits Rectangle {
+    in property <[EpochItem]> epochs;
+    height: 300px;
+    property <int> focus-serial: DashFocus.serial;
+    changed focus-serial => {
+        if (DashFocus.column) {
+            let left = DashFocus.x - horizon.absolute-position.x;
+            if (left < 0) {
+                horizon.content-x = min(0px, horizon.content-x - left + 8px);
+            } else if (left + DashFocus.w > horizon.width) {
+                horizon.content-x = max(horizon.width - horizon.content-width,
+                    horizon.content-x - (left + DashFocus.w - horizon.width) - 8px);
+            }
+        }
+    }
+    horizon := Flickable {
+        content-width: max(self.width, columns.min-width);
+        content-height: self.height;
+        columns := HorizontalLayout {
+            width: horizon.content-width;
+            height: horizon.height;
+            spacing: 10px;
+            padding: 4px;
+            for ep[i] in root.epochs: EpochColumn {
+                epoch: ep;
+                // Equal columns: all start from the same preferred width.
+                preferred-width: 1px;
+                horizontal-stretch: 1;
+                selected: i == DashboardBridge.selected-epoch;
+                picked => { DashboardBridge.selected-epoch = i; }
+            }
+        }
+    }
+}
+
+export component DashboardScreen inherits Rectangle {
+    // Below this the cards stack (UI §6: the narrow window).
+    property <bool> narrow: root.width < 900px;
+    property <SetupItem> setup: DashboardBridge.setups[DashboardBridge.selected-setup];
+    property <EpochItem> epoch: root.setup.epochs[DashboardBridge.selected-epoch];
+    property <bool> send-open: false;
+
+    // Scroll the focused control into view (see DashFocus).
+    property <int> focus-serial: DashFocus.serial;
+    changed focus-serial => {
+        root.reveal();
+    }
+    function reveal() {
+        let top = DashFocus.y - page.absolute-position.y;
+        if (top < 0) {
+            page.content-y = min(0px, page.content-y - top + 16px);
+        } else if (top + DashFocus.h > page.height) {
+            page.content-y = max(page.height - page.content-height,
+                page.content-y - (top + DashFocus.h - page.height) - 16px);
+        }
+    }
+
+    page := Flickable {
+        content-height: max(self.height, body.preferred-height);
+        body := VerticalLayout {
+            width: page.width;
+            padding-top: 32px;
+            padding-left: root.narrow ? 20px : 48px;
+            padding-right: root.narrow ? 20px : 48px;
+            padding-bottom: 40px;
+            spacing: 22px;
+            alignment: start;
+
+            // Header.
+            HorizontalLayout {
+                spacing: 16px;
+                VerticalLayout {
+                    spacing: 6px;
+                    horizontal-stretch: 1;
+                    Kicker { text: DashboardBridge.kicker; }
+                    Heading { text: DashboardBridge.heading; font-size: 34px; wrap: word-wrap; }
+                }
+                VerticalLayout {
+                    alignment: end;
+                    DashButton {
+                        label: "New setup";
+                        primary: true;
+                        clicked => { ShellBridge.navigate(Route.create-wizard); }
+                    }
+                }
+            }
+
+            if DashboardBridge.notice != "": Text {
+                text: DashboardBridge.notice;
+                font-size: Theme.body-min;
+                color: Theme.ice-light;
+                wrap: word-wrap;
+            }
+
+            // UI §10.3: the next start after a send (plan A4's record).
+            if DashboardBridge.next-start != "": AmberFrame {
+                HorizontalLayout {
+                    padding: 18px;
+                    spacing: 14px;
+                    DashGlyph { kind: DashIcon.warning; stroke: Theme.amber; width: 22px; height: 22px; }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 4px;
+                        Text { text: DashboardBridge.next-start; font-size: 16px; font-weight: 600; color: Theme.amber-pale; wrap: word-wrap; }
+                    }
+                }
+            }
+
+            // D-2.
+            if DashboardBridge.banner.length > 0: AmberFrame {
+                VerticalLayout {
+                    padding-top: 14px;
+                    padding-bottom: 14px;
+                    padding-left: 20px;
+                    padding-right: 20px;
+                    spacing: 10px;
+                    for line[i] in DashboardBridge.banner: HorizontalLayout {
+                        spacing: 14px;
+                        DashGlyph {
+                            kind: line.icon;
+                            stroke: Theme.amber;
+                            width: 20px;
+                            height: 20px;
+                            y: (parent.height - self.height) / 2;
+                        }
+                        Text {
+                            text: line.text;
+                            horizontal-stretch: 1;
+                            vertical-alignment: center;
+                            font-size: i == 0 ? 16px : Theme.body-min;
+                            font-weight: i == 0 ? 600 : 400;
+                            color: i == 0 ? Theme.amber-pale : Theme.amber-soft;
+                            wrap: word-wrap;
+                        }
+                        if line.action-label != "": VerticalLayout {
+                            alignment: center;
+                            DashButton {
+                                label: line.action-label;
+                                amber: true;
+                                clicked => { DashboardBridge.banner-action(i); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // D-1.
+            if !root.narrow: HorizontalLayout {
+                spacing: 16px;
+                for b in DashboardBridge.balances: BalanceCard { item: b; horizontal-stretch: 1; preferred-width: 1px; }
+            }
+            if root.narrow: VerticalLayout {
+                spacing: 12px;
+                for b in DashboardBridge.balances: BalanceCard { item: b; }
+            }
+
+            if DashboardBridge.empty-text != "": Panel {
+                VerticalLayout {
+                    padding: 22px;
+                    Text { text: DashboardBridge.empty-text; color: Theme.text-muted; wrap: word-wrap; }
+                }
+            }
+
+            // Several setups: pick one (UI §12).
+            if DashboardBridge.setups.length > 1: HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                for s[i] in DashboardBridge.setups: SetupTab {
+                    label: s.name;
+                    selected: i == DashboardBridge.selected-setup;
+                    picked => {
+                        DashboardBridge.selected-setup = i;
+                        DashboardBridge.selected-epoch = s.initial-epoch;
+                    }
+                }
+            }
+
+            // D-3: the epoch horizon of the selected setup.
+            if DashboardBridge.setups.length > 0: Rectangle {
+                border-radius: 18px;
+                background: Theme.panel;
+                border-width: 1px;
+                border-color: Theme.line;
+                VerticalLayout {
+                    padding: root.narrow ? 16px : 26px;
+                    spacing: 18px;
+                    HorizontalLayout {
+                        spacing: 12px;
+                        SectionTitle { text: "Epoch horizon · " + root.setup.name; horizontal-stretch: 1; }
+                        Text { text: root.setup.lead; font-size: Theme.body-min; color: Theme.text-muted; vertical-alignment: center; }
+                    }
+                    HorizonStrip { epochs: root.setup.epochs; }
+                    // The selected column: each path in words (UI §7 D-3).
+                    Rectangle {
+                        border-radius: 12px;
+                        background: Theme.panel-deep;
+                        border-width: 1px;
+                        border-color: Theme.line;
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 8px;
+                            HorizontalLayout {
+                                spacing: 16px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 4px;
+                                    Kicker { text: root.epoch.title; }
+                                    Text { text: root.epoch.amount; font-family: Theme.mono; font-size: 20px; color: Theme.text; wrap: word-wrap; }
+                                }
+                                if root.epoch.plan-move: VerticalLayout {
+                                    alignment: center;
+                                    DashButton {
+                                        label: DashboardBridge.texts.plan-the-move;
+                                        a11y: DashboardBridge.texts.plan-the-move + ": " + root.epoch.title;
+                                        amber: true;
+                                        clicked => { DashboardBridge.plan-move(DashboardBridge.selected-setup); }
+                                    }
+                                }
+                            }
+                            for p in root.epoch.paths: Text { text: p; font-size: Theme.body-min; color: Theme.text-muted; wrap: word-wrap; }
+                        }
+                    }
+                }
+            }
+
+            // D-4 and D-5.
+            if DashboardBridge.setups.length > 0 && !root.narrow: HorizontalLayout {
+                spacing: 16px;
+                PlatesPanel { setup: root.setup; horizontal-stretch: 1; preferred-width: 1px; }
+                SignersPanel { setup: root.setup; horizontal-stretch: 1; preferred-width: 1px; }
+            }
+            if DashboardBridge.setups.length > 0 && root.narrow: VerticalLayout {
+                spacing: 16px;
+                PlatesPanel { setup: root.setup; }
+                SignersPanel { setup: root.setup; }
+            }
+
+            // Receive for the selected setup (UI §7 Receive; stand-in, no address).
+            if DashboardBridge.setups.length > 0: Panel {
+                VerticalLayout {
+                    padding: 22px;
+                    spacing: 12px;
+                    alignment: start;
+                    SectionTitle { text: "Receive · " + root.setup.name; }
+                    if root.setup.receive.text != "": HorizontalLayout {
+                        spacing: 10px;
+                        if root.setup.receive.amber: DashGlyph { kind: DashIcon.warning; stroke: Theme.amber; }
+                        Text {
+                            text: root.setup.receive.text;
+                            horizontal-stretch: 1;
+                            font-size: Theme.body-min;
+                            color: root.setup.receive.amber ? Theme.amber : Theme.text;
+                            wrap: word-wrap;
+                        }
+                    }
+                    if root.setup.receive.note != "": Text { text: root.setup.receive.note; font-size: Theme.body-min; color: Theme.text-muted; wrap: word-wrap; }
+                    if root.setup.receive.actions.length > 0: HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        for a[i] in root.setup.receive.actions: DashButton {
+                            label: a;
+                            clicked => { DashboardBridge.receive-action(DashboardBridge.selected-setup, i); }
+                        }
+                    }
+                }
+            }
+
+            // The spending wallet: Receive, Send and the compromise flow (UI §7).
+            Panel {
+                VerticalLayout {
+                    padding: 22px;
+                    spacing: 12px;
+                    alignment: start;
+                    SectionTitle { text: DashboardBridge.texts.spending-wallet; }
+                    Text { text: DashboardBridge.spending.receive-text; font-family: Theme.mono; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
+                    if DashboardBridge.spending.lookup-text != "": HorizontalLayout {
+                        spacing: 10px;
+                        DashGlyph { kind: DashIcon.clock; stroke: Theme.amber; }
+                        Text { text: DashboardBridge.spending.lookup-text; horizontal-stretch: 1; font-size: Theme.body-min; color: Theme.amber; wrap: word-wrap; }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        if DashboardBridge.spending.receive-open: DashButton {
+                            label: "Receive to the spending wallet";
+                            clicked => { DashboardBridge.spending-receive(); }
+                        }
+                        if DashboardBridge.spending.send-offered: DashButton {
+                            label: "Send from the spending wallet";
+                            clicked => {
+                                root.send-open = !root.send-open;
+                                DashboardBridge.spending-send();
+                            }
+                        }
+                    }
+                    if DashboardBridge.spending.send-offered && root.send-open: Rectangle {
+                        border-radius: 12px;
+                        background: Theme.panel-deep;
+                        border-width: 1px;
+                        border-color: Theme.line;
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 6px;
+                            Text { text: DashboardBridge.texts.send-check; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
+                            Text { text: DashboardBridge.texts.send-limit; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
+                        }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        DashButton {
+                            label: DashboardBridge.texts.lost-or-compromised;
+                            clicked => { ShellBridge.navigate(Route.report-compromise); }
+                        }
+                    }
                 }
             }
         }
