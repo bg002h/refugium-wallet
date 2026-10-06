@@ -1,0 +1,78 @@
+//! `mr-gui --version` names the commit it was built from (process audit
+//! 2026-10-06, Part 2 item A): `mr-gui <version> (<8 hex digits>)`, with
+//! `-dirty` when the tree had uncommitted changes to tracked files, or
+//! `(unknown)` when built with no git checkout (the Nix builds, whose
+//! filtered source has no `.git`, or no `git` on the PATH).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use std::process::Command;
+
+const EXE: &str = env!("CARGO_BIN_EXE_mr-gui");
+
+/// The stamp inside the brackets, if the line has the expected shape.
+fn stamp(line: &str) -> Option<&str> {
+    let rest = line.strip_prefix(concat!("mr-gui ", env!("CARGO_PKG_VERSION"), " ("))?;
+    let s = rest.strip_suffix(')')?;
+    let hash = s.strip_suffix("-dirty").unwrap_or(s);
+    let ok = s == "unknown"
+        || (hash.len() == 8 && hash.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
+    ok.then_some(s)
+}
+
+fn version_line() -> String {
+    let o = Command::new(EXE)
+        .arg("--version")
+        .output()
+        .expect("run mr-gui");
+    assert!(o.status.success(), "{o:?}");
+    let out = String::from_utf8(o.stdout).expect("utf-8");
+    let line = out.strip_suffix('\n').expect("one line").to_owned();
+    assert!(!line.contains('\n'), "{out}");
+    line
+}
+
+#[test]
+fn audit_a_version_line_names_the_commit() {
+    let line = version_line();
+    assert!(
+        stamp(&line).is_some(),
+        "not `mr-gui <version> (<hash>|unknown)`: {line}"
+    );
+}
+
+#[test]
+fn audit_a_version_line_matches_this_checkout() {
+    // Built from this repo's checkout, the stamp is HEAD's short hash.
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+    let Some(head) = Command::new("git")
+        .args(["-C", root, "rev-parse", "--short=8", "HEAD"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+    else {
+        eprintln!(
+            "no git checkout here: the stamp is `unknown` and this row has nothing to compare"
+        );
+        return;
+    };
+    let line = version_line();
+    let s = stamp(&line).unwrap_or_else(|| panic!("bad version line: {line}"));
+    assert_eq!(s.strip_suffix("-dirty").unwrap_or(s), head, "{line}");
+}
+
+#[test]
+fn audit_a_stamp_shape() {
+    let v = env!("CARGO_PKG_VERSION");
+    for (line, ok) in [
+        (format!("mr-gui {v} (ee692025)"), true),
+        (format!("mr-gui {v} (ee692025-dirty)"), true),
+        (format!("mr-gui {v} (unknown)"), true),
+        (format!("mr-gui {v}"), false),
+        (format!("mr-gui {v} (ee69202)"), false),
+        (format!("mr-gui {v} (EE692025)"), false),
+        (format!("mr-gui {v} (unknown-dirty)"), false),
+    ] {
+        assert_eq!(stamp(&line).is_some(), ok, "{line}");
+    }
+}
