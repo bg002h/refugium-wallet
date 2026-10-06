@@ -48,8 +48,8 @@ declare -A same_as_rust_mingw=(
 )
 
 die() { echo "ci-windows-mingw: $*" >&2; exit 1; }
-# GNU sha256sum escapes the name and prefixes the digest with a backslash.
-# GNU sha256sum escapes the name and prefixes the digest with "\\".
+# Hash on stdin: given a path holding a backslash (a Windows path), GNU
+# sha256sum escapes the name and prefixes the digest with a backslash.
 sha_of() { sha256sum < "$1" | cut -d' ' -f1; }
 verify() { # file sha
   local got
