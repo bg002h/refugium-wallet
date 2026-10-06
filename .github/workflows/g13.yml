@@ -8,8 +8,12 @@ name: G-13
 # offline rules are ci.yml's (see its header).
 
 on:
+  # push only on the default branches: a ci/** branch with a PR is covered by
+  # the pull_request run, so G-13 does not start twice for it (ci.yml still
+  # runs on ci/** pushes; review GUI-M1-R5 N1). Run it by hand with
+  # workflow_dispatch for a branch without a PR.
   push:
-    branches: [main, master, 'ci/**']
+    branches: [main, master]
     paths-ignore: ['design/**', '**/*.md']
   pull_request:
     paths-ignore: ['design/**', '**/*.md']

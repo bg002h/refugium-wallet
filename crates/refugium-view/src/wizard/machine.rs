@@ -426,7 +426,18 @@ impl WizardModel {
     /// Ask A9 for `edit` on the current step and take its answer: at once,
     /// or, when it costs something, once the user confirms it.
     fn ask(&mut self, edit: Edit) {
-        let change = self.a9.change(&self.draft, self.current, edit);
+        // The furthest step is the model's, not the draft's: an A9 that leaves
+        // `reached` unset must not make an earlier-step edit look like an edit
+        // on the furthest step (review GUI-M1-R5 M3).
+        let basis = if self.draft.reached.is_none() {
+            DraftView {
+                reached: Some(self.furthest),
+                ..self.draft.clone()
+            }
+        } else {
+            self.draft.clone()
+        };
+        let change = self.a9.change(&basis, self.current, edit);
         let (preset, taproot) = match edit {
             Edit::Preset(p) => (Some(p), None),
             Edit::Taproot(t) => (None, Some(t)),
@@ -515,8 +526,17 @@ impl WizardModel {
         Ok(())
     }
 
-    fn at_presets(&self) -> Result<(), WizardError> {
-        self.draft_only()?;
+    /// Step 1's pick entry points: open, a draft, at step 1, not Manual. A
+    /// pending step-1 pick of the same kind is allowed through (the caller
+    /// replaces or clears it); any other pending confirmation is refused.
+    fn at_presets(&self, same_kind_pending: fn(&Pending) -> bool) -> Result<(), WizardError> {
+        self.open()?;
+        if self.pending.as_ref().is_some_and(|p| !same_kind_pending(p)) {
+            return Err(WizardError::Pending);
+        }
+        if self.draft.live {
+            return Err(WizardError::Live);
+        }
         if self.current != Step::Setup || self.level == DetailLevel::Manual {
             return Err(WizardError::NotHere);
         }
@@ -526,26 +546,56 @@ impl WizardModel {
     /// Pick a preset at step 1. Before step 1 is passed the pick is still a
     /// change A9 answers (it runs the plan for the pick; review GUI-M1-R3 M3);
     /// once step 1 has been passed, picking another preset is a change of an
-    /// earlier step (UI §8.2), and A9 may price it.
+    /// earlier step (UI §8.2), and A9 may price it. The pick is compared with
+    /// the effective value ([`WizardModel::preset`]): re-picking the pending
+    /// value changes nothing; picking the committed value while another pick
+    /// waits withdraws it; picking a third value replaces it (review
+    /// GUI-M1-R5 M2).
     pub fn select_preset(&mut self, preset: Preset) -> Result<(), WizardError> {
-        self.at_presets()?;
-        if preset == self.preset {
+        self.at_presets(|p| {
+            matches!(
+                p,
+                Pending::Edit {
+                    preset: Some(_),
+                    ..
+                }
+            )
+        })?;
+        if preset == self.preset() {
             return Ok(());
         }
-        self.ask(Edit::Preset(preset));
+        // A pending pick of another value: withdraw it, then judge the pick
+        // against the committed draft.
+        self.pending = None;
+        if preset != self.preset {
+            self.ask(Edit::Preset(preset));
+        }
         Ok(())
     }
 
     /// Pick `wsh` or `-tr` (Advanced only, UI §8 step 1), before step 1 is
-    /// passed. A9 answers the pick like any other edit (review GUI-M1-R3 M3).
+    /// passed. A9 answers the pick like any other edit (review GUI-M1-R3 M3);
+    /// a pending pick is handled as in [`WizardModel::select_preset`].
     pub fn set_taproot(&mut self, taproot: bool) -> Result<(), WizardError> {
-        self.at_presets()?;
+        self.at_presets(|p| {
+            matches!(
+                p,
+                Pending::Edit {
+                    taproot: Some(_),
+                    ..
+                }
+            )
+        })?;
         if self.furthest > Step::Setup {
             return Err(WizardError::NotHere);
         }
         if taproot && !self.level.at_least_advanced() {
             return Err(WizardError::NeedsAdvanced);
         }
+        if taproot == self.taproot() {
+            return Ok(());
+        }
+        self.pending = None;
         if taproot != self.taproot {
             self.ask(Edit::Taproot(taproot));
         }
