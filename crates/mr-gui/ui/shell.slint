@@ -245,7 +245,9 @@ export component AppWindow inherits Window {
                         switch-profile => { root.switch-profile(); }
                     }
                     Rectangle { height: 1px; background: Theme.line; }
-                    Content { route: ShellBridge.route; min-height: 480px; }
+                    // At least the window less the footer, so a screen that scrolls
+                    // inside itself (the dashboard, plan U2) gets a full page.
+                    Content { route: ShellBridge.route; min-height: max(480px, root.height - 52px); }
                 }
             }
             Footer {
