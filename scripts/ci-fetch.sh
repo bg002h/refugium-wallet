@@ -23,10 +23,14 @@ cd "$(git rev-parse --show-toplevel)"
 
 can_read() {
   # Never prompt: a runner may reach the repository over ssh (a deploy key
-  # with url.insteadOf), so ssh runs in batch mode too.
+  # with url.insteadOf), so ssh runs in batch mode too. GIT_SSH_COMMAND takes
+  # precedence over core.sshCommand, so build it from the configured command
+  # (which may name the deploy key) rather than replacing that command.
+  local ssh_cmd
+  ssh_cmd=${GIT_SSH_COMMAND:-$(git config --get core.sshCommand || echo ssh)}
   GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/false SSH_ASKPASS=/bin/false \
-    GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh} -o BatchMode=yes" \
-    git ls-remote "$repo" HEAD > /dev/null 2>&1
+    GIT_SSH_COMMAND="$ssh_cmd -o BatchMode=yes" \
+    git ls-remote "$repo" HEAD > /dev/null
 }
 
 if can_read; then
