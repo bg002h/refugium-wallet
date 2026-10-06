@@ -101,3 +101,97 @@ fn mrs_preset_notes_and_alternative_are_verbatim() {
         "if this is an heir's path: at slot 0, path @5 opens 409 days after each deposit, before your lead of 1y: use a to-deadline row (§10) or refresh each UTXO within 409 days"
     );
 }
+
+// ---- mr's own source (review GUI-M1-R3 M4) --------------------------------
+//
+// The pins above compare a fixture with a literal typed in this repo. These
+// compare the fixtures with mr's source itself: the checkout of the pinned
+// `mr-codec` git dependency (the whole mr repository, `mr-cli` included),
+// found through `cargo metadata`. A bump of the rev that moves mr's words
+// fails here. They fail, never skip, when the checkout cannot be found.
+
+/// The root of the `mnemonic-refugium` checkout cargo built `mr-codec` from.
+fn mr_checkout() -> std::path::PathBuf {
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let out = std::process::Command::new(cargo)
+        .args(["metadata", "--format-version", "1", "--locked", "--offline"])
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "cargo metadata: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    // Windows paths are JSON-escaped (`\\`): fold them to `/`.
+    let json = String::from_utf8(out.stdout).unwrap().replace("\\\\", "/");
+    let tail = "/crates/mr-codec/Cargo.toml\"";
+    let end = json.find(tail).expect("mr-codec in the dependency graph");
+    let key = "\"manifest_path\":\"";
+    let start = json[..end].rfind(key).unwrap() + key.len();
+    let root = std::path::PathBuf::from(&json[start..end]);
+    assert!(
+        root.join("crates/mr-cli/src/create.rs").is_file(),
+        "mr's create.rs is not in {}",
+        root.display()
+    );
+    root
+}
+
+fn mr_file(rel: &str) -> String {
+    std::fs::read_to_string(mr_checkout().join(rel)).unwrap()
+}
+
+/// The text between the first `from` and the next `to` after it.
+fn between<'a>(s: &'a str, from: &str, to: &str) -> &'a str {
+    let a = s.find(from).unwrap_or_else(|| panic!("no `{from}` in mr")) + from.len();
+    let b = s[a..].find(to).unwrap_or_else(|| panic!("no `{to}` in mr")) + a;
+    &s[a..b]
+}
+
+#[test]
+fn preset_descriptions_are_the_pinned_mr_sources() {
+    let src = mr_file("crates/mr-cli/src/create.rs");
+    let table = between(
+        &src,
+        "TEMPLATE_PRESETS: [(&str, &str, &str); 6] = [",
+        "\n];",
+    );
+    let literals: Vec<&str> = table.split('"').skip(1).step_by(2).collect();
+    assert_eq!(literals.len(), 18, "six (name, template, description) rows");
+    let theirs: Vec<(&str, &str)> = literals.chunks(3).map(|r| (r[0], r[2])).collect();
+    let ours: Vec<(&str, &str)> = fx::MR_PRESET_DESCRIPTIONS.to_vec();
+    assert_eq!(ours, theirs);
+}
+
+#[test]
+fn preset_notes_are_the_pinned_mr_sources() {
+    let src = mr_file("crates/mr-cli/src/create.rs");
+    let privacy = between(&src, "const PRESET_PRIVACY: &str = \"", "\";");
+    assert_eq!(fx::MR_PRESET_PRIVACY, privacy);
+    let duty = between(&src, "if name.starts_with(\"3of5-2heirs\") {", "}");
+    let duty = duty.split('"').nth(1).unwrap();
+    assert_eq!(fx::MR_HEIR1_DUTY, duty);
+}
+
+#[test]
+fn the_to_deadline_alternative_is_the_pinned_mr_template_filled() {
+    // mr-codec `current.rs`: the warning's string continuation (`\` at a line
+    // end drops the newline and the next line's indent).
+    let raw = mr_file("crates/mr-codec/src/current.rs");
+    let at = raw.find("\"if this is an heir's path: at slot {}").unwrap() + 1;
+    let literal = between(&raw[at..], "", "\",\n");
+    let template: String = literal
+        .split("\\\n")
+        .enumerate()
+        .map(|(i, p)| if i == 0 { p } else { p.trim_start() })
+        .collect();
+    let n = refugium_view::dashboard::format::wait_text(65_535);
+    let filled = template
+        .replacen("{}", "0", 1)
+        .replace("{keys}", "@5")
+        .replace("{opens}", &n)
+        .replacen("{}", "1y", 1)
+        .replace("{advice}", &format!("within {n}"));
+    assert_eq!(fx::mr_to_deadline_alternative(), filled);
+}

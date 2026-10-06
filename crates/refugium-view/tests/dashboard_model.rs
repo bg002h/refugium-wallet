@@ -346,3 +346,34 @@ fn every_profile_has_stand_in_data() {
     }
     let _: Option<Tip> = None;
 }
+
+#[test]
+fn a_setups_state_drives_its_receive_whatever_receive_says() {
+    // Review GUI-M1-R3 M2: a compromised or retired setup never shows a
+    // hand-out, even when its `receive` is stale ("Ready" with lines).
+    use refugium_view::dashboard::{ReceiveData, SetupState};
+    let ready = ReceiveData::Ready {
+        handout_lines: vec!["bc1q… at lead 180 days".to_owned()],
+    };
+    for (state, text, amber) in [
+        (SetupState::Compromised, texts::SETUP_RECEIVE_STOPPED, true),
+        (SetupState::Retired, texts::SETUP_RETIRED, false),
+    ] {
+        let mut d = data(shell::testnet4_profile());
+        d.setups[0].state = state;
+        d.setups[0].receive = ready.clone();
+        let r = &DashboardView::build(&d).setups[0].receive;
+        assert_eq!(r.text, text, "{state:?}");
+        assert!(
+            !r.ready && r.lines.is_empty() && r.actions.is_empty(),
+            "{state:?}"
+        );
+        assert_eq!(r.amber, amber, "{state:?}");
+    }
+    // A live setup shows what its receive says.
+    let mut d = data(shell::testnet4_profile());
+    d.setups[0].state = SetupState::Live;
+    d.setups[0].receive = ready;
+    let r = &DashboardView::build(&d).setups[0].receive;
+    assert!(r.ready && !r.lines.is_empty());
+}

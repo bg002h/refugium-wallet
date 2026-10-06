@@ -85,4 +85,5 @@ jobs:
             target/g13/*.txt
             target/g13/built.*
             target/g13/SHA256SUMS
+            target/g13/diff/**
           if-no-files-found: ignore

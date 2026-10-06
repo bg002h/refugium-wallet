@@ -10,7 +10,7 @@
 #   2. Planted: in a scratch copy of the tree, an `unwrap()` added to a
 #      hand-written mr-gui module, and one added to refugium-view, each fail
 #      clippy, while the unplanted tree (generated module included) passes.
-# usage: scripts/check-unwrap-deny.sh [--static-only]
+# usage: scripts/check-unwrap-deny.sh [--static-only | --self-test]
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
@@ -54,24 +54,66 @@ done
 # silently override the deny (R2 A-M9). The one form accepted is an outer
 # attribute of a `mod` item whose attributes include #[cfg(test)]: test code
 # only. An inner #![allow(...)] is never accepted. Scope: crates/*/src and
-# build.rs (tests/ are test code throughout).
+# build.rs (tests/ are test code throughout). An attribute is read whole, from
+# its `#[` to its matching `]`, so rustfmt's multi-line forms are caught too
+# (review GUI-M1-R3 M6); the self-test below plants each form.
+ALLOW_AWK='
+  function depth(l,   o, c) { o = gsub(/\[/, "[", l); c = gsub(/\]/, "]", l); return o - c }
+  { line[++n] = $0 }
+  function report(i) { print file ":" as[i] ": " at[i] }
+  function check(a,   j, k, x, cfg) {
+    if (at[a] ~ /^[[:space:]]*#!/) { report(a); return }
+    # The run of adjacent attributes around a, then the item it belongs to.
+    j = a; while (j > 1 && ae[j - 1] + 1 == as[j]) j--
+    k = a; while (k < na && ae[k] + 1 == as[k + 1]) k++
+    cfg = 0
+    for (x = j; x <= k; x++) if (at[x] ~ /^[[:space:]]*#\[cfg\(test\)\]/) cfg = 1
+    if (!(cfg && line[ae[k] + 1] ~ /^[[:space:]]*(pub(\([a-z]+\))? )?mod [A-Za-z0-9_]+[[:space:]]*\{/)) report(a)
+  }
+  END {
+    for (i = 1; i <= n; i++) {
+      if (line[i] !~ /^[[:space:]]*#!?\[/) continue
+      na++; as[na] = i; txt = line[i]; d = depth(line[i])
+      while (d > 0 && i < n) { i++; txt = txt " " line[i]; d += depth(line[i]) }
+      ae[na] = i; at[na] = txt
+    }
+    for (a = 1; a <= na; a++)
+      if (at[a] ~ /(allow|expect)\([^)]*clippy::(unwrap_used|expect_used|restriction)/) check(a)
+  }
+'
+scan_allows() { awk -v file="$1" "$ALLOW_AWK" "$1"; }
+
+self_test() { # each planted form must be flagged, each accepted form not
+  local dir="${CARGO_TARGET_DIR:-$root/target}/unwrap-selftest" name got ok=0
+  rm -rf "$dir"; mkdir -p "$dir"
+  plant_case() { printf '%b' "$2" > "$dir/$1.rs"; }
+  plant_case flag-single '#[allow(clippy::unwrap_used)]\nfn f() {}\n'
+  plant_case flag-multi '#[allow(\n    clippy::unwrap_used,\n)]\nfn f() {}\n'
+  plant_case flag-multi-expect '#[expect(\n    dead_code,\n    clippy::expect_used\n)]\nfn f() {}\n'
+  plant_case flag-cfg-attr '#[cfg_attr(not(test), allow(\n    clippy::expect_used\n))]\nfn f() {}\n'
+  plant_case flag-inner '#![allow(\n    clippy::unwrap_used,\n)]\n'
+  plant_case flag-group '#[allow(clippy::restriction)]\nfn f() {}\n'
+  plant_case flag-cfg-test-fn '#[cfg(test)]\n#[allow(clippy::unwrap_used)]\nfn f() {}\n'
+  plant_case ok-test-mod '#[cfg(test)]\n#[allow(\n    clippy::unwrap_used,\n    clippy::expect_used\n)]\nmod tests {\n}\n'
+  plant_case ok-unrelated '#[allow(\n    dead_code\n)]\nfn f() {}\n'
+  for f in "$dir"/*.rs; do
+    name=$(basename "$f" .rs); got=$(scan_allows "$f")
+    case "$name" in
+      flag-*) [ -n "$got" ] || { echo "unwrap-deny self-test: $name was not flagged" >&2; ok=1; } ;;
+      ok-*) [ -z "$got" ] || { echo "unwrap-deny self-test: $name was flagged: $got" >&2; ok=1; } ;;
+    esac
+  done
+  rm -rf "$dir"
+  return "$ok"
+}
+self_test || fail=1
+[ "${1:-}" = "--self-test" ] && { [ "$fail" -eq 0 ] && echo "unwrap-deny: self-test passed"; exit "$fail"; }
+
 while IFS= read -r hit; do
   echo "unwrap-deny: $hit: a local allow of unwrap_used/expect_used outside a #[cfg(test)] module" >&2
   fail=1
 done < <({ find crates/*/src -name '*.rs'; ls crates/*/build.rs 2> /dev/null; } | sort | while IFS= read -r f; do
-  awk -v file="$f" '
-  { line[++n] = $0 }
-  function report(i) { print file ":" i ": " line[i] }
-  function check(i,   j, k, cfg) {
-    if (line[i] ~ /^[[:space:]]*#!/) { report(i); return }
-    # The attribute block around line i, then the item it belongs to.
-    cfg = 0
-    for (j = i; j >= 1 && line[j] ~ /^[[:space:]]*#\[/; j--) if (line[j] ~ /#\[cfg\(test\)\]/) cfg = 1
-    for (k = i; k <= n && line[k] ~ /^[[:space:]]*#\[/; k++) if (line[k] ~ /#\[cfg\(test\)\]/) cfg = 1
-    if (!(cfg && line[k] ~ /^[[:space:]]*(pub(\([a-z]+\))? )?mod [A-Za-z0-9_]+[[:space:]]*\{/)) report(i)
-  }
-  END { for (i = 1; i <= n; i++) if (line[i] ~ /(allow|expect)\([^)]*clippy::(unwrap_used|expect_used|restriction)/) check(i) }
-  ' "$f"
+  scan_allows "$f"
 done)
 [ "$fail" -eq 0 ] || exit 1
 echo "unwrap-deny: static checks passed"

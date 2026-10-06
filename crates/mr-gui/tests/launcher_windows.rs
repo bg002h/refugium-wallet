@@ -332,9 +332,9 @@ mod console {
         pub note: String,
     }
 
-    /// How long to look for a box, and then how long to wait for the exit.
-    const BOX_WAIT_MS: u32 = 30_000;
-    const EXIT_WAIT_MS: u32 = 30_000;
+    /// One overall deadline for the whole run: the box is looked for, read and
+    /// closed, and the exit awaited, all inside it (review GUI-M1-R4 M3).
+    const TOTAL_WAIT_MS: u128 = 90_000;
     const POLL_MS: u32 = 50;
 
     /// Run `cmd` as a shell or Explorer would and wait for it. Meanwhile, read
@@ -343,9 +343,12 @@ mod console {
     /// has no handles, so its `message-box-readback` hook cannot report here.
     ///
     /// The process and everything it starts run in a kill-on-close job, and
-    /// every wait is bounded: a box nobody closes, or a launcher that never
-    /// exits, ends in a failed test with what was seen, never in a hang that
-    /// leaves `mr-gui.exe` running (and locked) after the job.
+    /// the wait is bounded by one deadline: a box nobody closes, or a launcher
+    /// that never exits, ends in a failed test with what was seen, never in a
+    /// hang that leaves `mr-gui.exe` running (and locked) after the job. One
+    /// polling loop serves both, so a box that appears late (a slow femtovg
+    /// frame budget, a scan at start) is still read and closed, and the
+    /// launcher then exits.
     pub fn spawn_without_handles(cmd: &std::process::Command) -> Spawned {
         let mut line = format!("\"{}\"", cmd.get_program().to_string_lossy());
         for a in cmd.get_args() {
@@ -402,23 +405,23 @@ mod console {
                 TerminateProcess(pi.hProcess, 1);
                 panic!("AssignProcessToJobObject failed");
             }
-            ResumeThread(pi.hThread);
+            // u32::MAX is -1: the thread was not resumed and nothing will run.
+            if ResumeThread(pi.hThread) == u32::MAX {
+                TerminateProcess(pi.hProcess, 1);
+                panic!("ResumeThread failed: {}", std::io::Error::last_os_error());
+            }
 
             let mut shown = None;
             let mut exited = false;
-            // Up to BOX_WAIT_MS for a box; stop early once the process has exited.
-            for _ in 0..BOX_WAIT_MS / POLL_MS {
+            let started = std::time::Instant::now();
+            while started.elapsed().as_millis() < TOTAL_WAIT_MS {
                 if WaitForSingleObject(pi.hProcess, POLL_MS) == WAIT_OBJECT_0 {
                     exited = true;
                     break;
                 }
-                if let Some(b) = read_and_close_box(pi.dwProcessId) {
-                    shown = Some(b);
-                    break;
+                if shown.is_none() {
+                    shown = read_and_close_box(pi.dwProcessId);
                 }
-            }
-            if !exited {
-                exited = WaitForSingleObject(pi.hProcess, EXIT_WAIT_MS) == WAIT_OBJECT_0;
             }
             let mut note = String::new();
             let code = if exited {
@@ -429,7 +432,7 @@ mod console {
                 note = format!(
                     "pid {} did not exit within {} s (box shown: {shown:?}); dialogs on this desktop: {:?}",
                     pi.dwProcessId,
-                    (BOX_WAIT_MS + EXIT_WAIT_MS) / 1000,
+                    TOTAL_WAIT_MS / 1000,
                     all_dialogs()
                 );
                 None

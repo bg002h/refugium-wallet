@@ -74,6 +74,9 @@ pub enum Pending {
         step: Step,
         /// The preset the change picks, for a change of preset.
         preset: Option<Preset>,
+        /// Whether the change picks `-tr` (`true`) or `wsh`, for a step-1
+        /// pick of the variant.
+        taproot: Option<bool>,
         /// A9's answer: the changed draft and its consequence.
         change: Box<Change>,
     },
@@ -180,9 +183,15 @@ impl WizardModel {
         }
     }
 
-    /// Whether the `-tr` variant is chosen (Advanced).
+    /// Whether the `-tr` variant is chosen (Advanced; the pending change's,
+    /// while one waits).
     pub fn taproot(&self) -> bool {
-        self.taproot
+        match &self.pending {
+            Some(Pending::Edit {
+                taproot: Some(t), ..
+            }) => *t,
+            _ => self.taproot,
+        }
     }
 
     /// The draft's life: finished and abandoned are the user's acts; live is
@@ -291,7 +300,9 @@ impl WizardModel {
                 Some(Verdict::Closed(texts::fill(
                     texts::EARLIER_REFUSAL,
                     &[
-                        ("<n>", s.numeral()),
+                        // Arabic, as the rail speaks a step (`STEP_SPOKEN`):
+                        // this reason is also Continue's description.
+                        ("<n>", &s.number().to_string()),
                         ("<step>", s.title()),
                         ("<refusal>", &r.text),
                     ],
@@ -416,28 +427,33 @@ impl WizardModel {
     /// or, when it costs something, once the user confirms it.
     fn ask(&mut self, edit: Edit) {
         let change = self.a9.change(&self.draft, self.current, edit);
-        let preset = match edit {
-            Edit::Preset(p) => Some(p),
-            Edit::Consent(_) | Edit::Withdraw(_) | Edit::StandIn => None,
+        let (preset, taproot) = match edit {
+            Edit::Preset(p) => (Some(p), None),
+            Edit::Taproot(t) => (None, Some(t)),
+            Edit::Consent(_) | Edit::Withdraw(_) | Edit::StandIn => (None, None),
         };
         if change.consequence.is_some() {
             self.pending = Some(Pending::Edit {
                 step: self.current,
                 preset,
+                taproot,
                 change: Box::new(change),
             });
         } else {
-            self.apply(change, preset);
+            self.apply(change, preset, taproot);
         }
     }
 
     /// Take A9's changed draft: the steps it leaves reached are the ones the
     /// rail opens.
-    fn apply(&mut self, change: Change, preset: Option<Preset>) {
+    fn apply(&mut self, change: Change, preset: Option<Preset>, taproot: Option<bool>) {
         self.draft = change.draft;
         self.take_reach();
         if let Some(p) = preset {
             self.preset = p;
+        }
+        if let Some(t) = taproot {
+            self.taproot = t;
         }
     }
 
@@ -464,8 +480,13 @@ impl WizardModel {
         self.open()?;
         match self.pending.take() {
             None => Err(WizardError::NothingPending),
-            Some(Pending::Edit { change, preset, .. }) => {
-                self.apply(*change, preset);
+            Some(Pending::Edit {
+                change,
+                preset,
+                taproot,
+                ..
+            }) => {
+                self.apply(*change, preset, taproot);
                 Ok(())
             }
             Some(Pending::Abandon) => {
@@ -502,22 +523,21 @@ impl WizardModel {
         Ok(())
     }
 
-    /// Pick a preset at step 1. Once step 1 has been passed, picking another
-    /// preset is a change of an earlier step (UI §8.2), answered by A9.
+    /// Pick a preset at step 1. Before step 1 is passed the pick is still a
+    /// change A9 answers (it runs the plan for the pick; review GUI-M1-R3 M3);
+    /// once step 1 has been passed, picking another preset is a change of an
+    /// earlier step (UI §8.2), and A9 may price it.
     pub fn select_preset(&mut self, preset: Preset) -> Result<(), WizardError> {
         self.at_presets()?;
-        if self.furthest > Step::Setup {
-            if preset == self.preset {
-                return Ok(());
-            }
-            return self.make_change(Edit::Preset(preset));
+        if preset == self.preset {
+            return Ok(());
         }
-        self.preset = preset;
+        self.ask(Edit::Preset(preset));
         Ok(())
     }
 
     /// Pick `wsh` or `-tr` (Advanced only, UI §8 step 1), before step 1 is
-    /// passed.
+    /// passed. A9 answers the pick like any other edit (review GUI-M1-R3 M3).
     pub fn set_taproot(&mut self, taproot: bool) -> Result<(), WizardError> {
         self.at_presets()?;
         if self.furthest > Step::Setup {
@@ -526,7 +546,9 @@ impl WizardModel {
         if taproot && !self.level.at_least_advanced() {
             return Err(WizardError::NeedsAdvanced);
         }
-        self.taproot = taproot;
+        if taproot != self.taproot {
+            self.ask(Edit::Taproot(taproot));
+        }
         Ok(())
     }
 

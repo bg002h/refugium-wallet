@@ -251,16 +251,18 @@ pub struct EditConsequence {
 }
 
 /// A change the user makes to a step of a draft (UI §8.2). Until the step
-/// forms exist (plan A9), the concrete ones are a preset picked again at
-/// step 1 and a consent given or withdrawn; "Change this step" stands in for
+/// forms exist (plan A9), the concrete ones are a preset or the `-tr` variant
+/// picked at step 1 (first or again) and a consent given or withdrawn; "Change this step" stands in for
 /// every other. A consent and its withdrawal change the plan like any other
 /// edit (UI §8.2, §10.2), so A9 answers them through the same
 /// [`SafetyModel::change`]: the reach it leaves and, after engraving, what
 /// they cost (review GUI-M1-R3 I1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Edit {
-    /// Another preset at step 1.
+    /// A preset picked at step 1, the first time or again.
     Preset(Preset),
+    /// `-tr` (`true`) or `wsh` (`false`) picked at step 1 (Advanced).
+    Taproot(bool),
     /// The consent of refusal `i` on the step is given (plan A9a); A9 runs
     /// the plan again.
     Consent(usize),
@@ -290,9 +292,12 @@ pub trait SafetyModel: std::fmt::Debug {
     /// steps an answered draft leaves reached ([`DraftView::reached`]) are the
     /// ones the rail opens.
     fn entered(&self, draft: &DraftView, step: Step) -> Option<DraftView>;
-    /// `edit` is made on `step` of a draft: a change of the step's content, or
-    /// a consent given or withdrawn ([`Edit::Consent`], [`Edit::Withdraw`]).
-    /// The answered draft's [`DraftView::reached`] is the reach the rail opens.
+    /// `edit` is made on `step` of a draft: a change of the step's content, a
+    /// consent given or withdrawn ([`Edit::Consent`], [`Edit::Withdraw`]), or a
+    /// step-1 pick ([`Edit::Preset`], [`Edit::Taproot`]). The answered draft's
+    /// [`DraftView::reached`] is the reach the rail opens. An edit on the
+    /// furthest step reached is not a change of an earlier step: it has no
+    /// consequence and leaves the reach and the resume step as they are.
     fn change(&self, draft: &DraftView, step: Step, edit: Edit) -> Change;
 }
 
