@@ -26,7 +26,17 @@
       # Rust 1.92.0 exactly, from rust-toolchain.toml; rust-overlay pins every
       # component by sha256.
       toolchain = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
-      craneLib = (crane.mkLib pkgs).overrideToolchain toolchain;
+      # G-13 (two clean stores, every locally built output compared): crane's
+      # own helper tools (crane-utils) are compiled locally, and their panic
+      # paths embed the build dir ($NIX_BUILD_TOP), which differs between
+      # sandboxed and unsandboxed builds. Remapped here.
+      craneLib = ((crane.mkLib pkgs).overrideToolchain toolchain).overrideScope (final: prev: {
+        craneUtils = prev.craneUtils.overrideAttrs (old: {
+          preBuild = (old.preBuild or "") + ''
+            export RUSTFLAGS="''${RUSTFLAGS:-} --remap-path-prefix=$NIX_BUILD_TOP=/build"
+          '';
+        });
+      });
 
       # G-10a: Refugium sources enter only as filtered store paths, never as
       # "${self}"; `refugiumSources` lists every one.
