@@ -201,15 +201,52 @@
           CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS = "-L ${mingw.windows.pthreads}/lib";
         };
 
+        # The G-13 job (scripts/ci-fetch.sh --nix, scripts/g13-repro.sh and
+        # G-8's scripts/g8-portable-check.sh) takes its tools from here, not
+        # from the runner (R2 A-M2): cargo for the fetch, python3, git, and
+        # binutils' readelf/objdump. Two stay the host's on purpose: Nix (B's
+        # store is seeded with the running Nix's own closure) and unshare
+        # (user namespaces are a host prerequisite, and an AppArmor exception,
+        # if an admin grants one, names the host's /usr/bin/unshare).
+        g13 = pkgs.mkShell {
+          nativeBuildInputs = [ toolchain pkgs.python3 pkgs.git pkgs.binutils-unwrapped pkgs.file ];
+        };
+
         # scripts/xvfb-tests.sh (addendum G-4's real-window tests, REVIEW R1 I9):
         # Xvfb, the X11 set the UI loads at run time (G-8), Mesa's software GL for
-        # the femtovg renderer, and a fontconfig file of its own (no host fonts).
+        # the femtovg renderer, and a fontconfig file of its own.
         xvfb =
           let
             runtimeLibs = with pkgs; [
               xorg.libX11 xorg.libXcursor xorg.libXi xorg.libxcb
               libxkbcommon libglvnd mesa fontconfig freetype
             ];
+            # The tests fail on ANY file written under HOME, XDG or TMPDIR. The
+            # UI's fontique runs FcInitLoadConfig + FcConfigBuildFonts, and
+            # fontconfig writes a cache (plus CACHEDIR.TAG) into the first
+            # writable <cachedir> for every font dir that has no valid cache
+            # (fccache.c FcDirCacheWrite). makeFontsConf's file scanned the
+            # host's /usr/share/fonts etc., included /etc/fonts/conf.d and had
+            # no cache that fontconfig 2.18 (cache version 12) accepts, so a
+            # runner without one got ~50 files in $XDG_CACHE_HOME/fontconfig.
+            # This file names only store font dirs, includes only fontconfig's
+            # own conf.d, and points at caches prebuilt for exactly those dirs
+            # by this fontconfig's fc-cache. The xdg cachedir stays LAST and
+            # writable on purpose: should a cache ever be missing or stale,
+            # fontconfig writes there and the no-write tests fail, rather than
+            # the gap going unseen.
+            xvfbFontDirs = [ pkgs.dejavu_fonts ];
+            xvfbFontsCache = pkgs.makeFontsCache { fontDirectories = xvfbFontDirs; };
+            xvfbFontsConf = pkgs.writeText "refugium-xvfb-fonts.conf" ''
+              <?xml version="1.0"?>
+              <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+              <fontconfig>
+                <include>${pkgs.fontconfig.out}/etc/fonts/conf.d</include>
+                ${lib.concatMapStrings (d: "<dir>${d}</dir>\n") xvfbFontDirs}
+                <cachedir>${xvfbFontsCache}</cachedir>
+                <cachedir prefix="xdg">fontconfig</cachedir>
+              </fontconfig>
+            '';
           in pkgs.mkShell {
             nativeBuildInputs = [ toolchain pkgs.pkg-config pkgs.cargo-nextest pkgs.xorg-server ];
             buildInputs = [ pkgs.fontconfig pkgs.freetype ];
@@ -217,7 +254,10 @@
             __EGL_VENDOR_LIBRARY_FILENAMES = "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
             LIBGL_DRIVERS_PATH = "${pkgs.mesa}/lib/dri";
             GBM_BACKENDS_PATH = "${pkgs.mesa}/lib/gbm";
-            FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; };
+            FONTCONFIG_FILE = xvfbFontsConf;
+            # Mesa's llvmpipe gives GL here, so tests/xvfb.rs requires the
+            # femtovg renderer to have drawn, not just the software fallback.
+            REFUGIUM_XVFB_EXPECT_FEMTOVG = "1";
             XKB_CONFIG_ROOT = "${pkgs.xkeyboard_config}/share/X11/xkb";
           };
       };

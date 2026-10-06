@@ -18,7 +18,9 @@ STRICT=(mr-codec md-codec mk-codec)
 EXCEPTION=ms-codec
 
 packages() {
-  cargo tree --locked --workspace --target all -e normal,build,dev \
+  # --color never: CI sets CARGO_TERM_COLOR=always, and a coloured "(*)" (a
+  # package already printed) escapes the sed below, so one copy showed as two.
+  cargo tree --locked --color never --workspace --target all -e normal,build,dev \
     --prefix none --format '{p}' | sed 's/ (\*)$//' | sort -u
 }
 

@@ -7,7 +7,9 @@
 #
 # Needs Xvfb and G-8's window-system libraries. In CI they come from the
 # flake: `nix develop .#xvfb -c scripts/xvfb-tests.sh` (Xvfb, the X11 set,
-# Mesa's llvmpipe for femtovg, and a fontconfig with prebuilt caches).
+# Mesa's llvmpipe for femtovg, and a fontconfig file naming only store font
+# dirs, with caches prebuilt for exactly those dirs, so a host with no font
+# cache of its own writes none: see flake.nix).
 # Locally, any host with Xvfb and the libraries works.
 set -euo pipefail
 xvfb=${REFUGIUM_XVFB:-Xvfb}
