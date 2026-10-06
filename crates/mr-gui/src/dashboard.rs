@@ -150,6 +150,8 @@ pub fn refresh(app: &AppWindow, view: &AppView) {
         lost_or_compromised: texts::LOST_OR_COMPROMISED.into(),
         plan_the_move: texts::PLAN_THE_MOVE.into(),
         spending_wallet: texts::SPENDING_WALLET.into(),
+        spending_receive: texts::SPENDING_RECEIVE_BUTTON.into(),
+        spending_send: texts::SPENDING_SEND_BUTTON.into(),
     });
 
     // A new profile starts on its first setup and that setup's initial column.
@@ -168,8 +170,15 @@ pub fn refresh(app: &AppWindow, view: &AppView) {
     bridge.set_heading(d.heading.as_str().into());
     bridge.set_next_start(d.next_start.as_str().into());
     bridge.set_empty_text(d.empty_text.as_str().into());
+    bridge.set_dates_note(d.dates_note.as_str().into());
     bridge.set_banner(model(d.banner.iter().map(banner_line)));
     bridge.set_balances(model(d.balances.iter().map(balance_item)));
+    // Four to a row on a wide window (D-1); the narrow layout stacks `balances`.
+    bridge.set_balance_rows(model(d.balances.chunks(4).map(|row| {
+        crate::ui::BalanceRow {
+            items: model(row.iter().map(balance_item)),
+        }
+    })));
     bridge.set_setups(model(d.setups.iter().map(setup_item)));
     bridge.set_spending(SpendingItem {
         receive_text: d.spending.receive_text.as_str().into(),
@@ -292,6 +301,7 @@ fn setup_item(s: &SetupView) -> SetupItem {
             ready: s.receive.ready,
             text: s.receive.text.as_str().into(),
             note: s.receive.note.as_str().into(),
+            lines: strings(s.receive.lines.iter()),
             actions: strings(s.receive.actions.iter()),
             amber: s.receive.amber,
         },

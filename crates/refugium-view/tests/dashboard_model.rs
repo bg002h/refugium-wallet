@@ -4,7 +4,7 @@
 use refugium_view::dashboard::fixtures::{self, DEFAULT_CEILING};
 use refugium_view::dashboard::format::{self, Tip};
 use refugium_view::dashboard::{
-    BannerAction, DashboardData, DashboardView, EpochStatus, Opening, texts,
+    BannerAction, DashboardData, DashboardView, EpochStatus, Opening, Recheck, Tone, texts,
 };
 use refugium_view::fixtures as shell;
 
@@ -116,6 +116,13 @@ fn mainnet_shows_balances_ceiling_and_several_setups() {
     assert_eq!(v.balances[0].amount, "3.00150000");
     assert_eq!(v.balances[0].unit, "BTC");
     assert_eq!(v.balances[1].note, "3 of 5, two heirs · 3 funded members");
+    // UI §5.1 (review GUI-M1-R2-B M3): ice only for a funded setup; the
+    // spending wallet is not amber (its excess is D-2's item).
+    let tones: Vec<Tone> = v.balances.iter().map(|b| b.tone).collect();
+    assert_eq!(
+        tones,
+        [Tone::Neutral, Tone::Ice, Tone::Neutral, Tone::Neutral]
+    );
     assert_eq!(v.balances[3].amount, "0.03150000");
     assert_eq!(v.balances[3].note, texts::SPENDING_NOTE);
     assert_eq!(d.spending.ceiling, DEFAULT_CEILING);
@@ -153,15 +160,32 @@ fn mainnet_shows_balances_ceiling_and_several_setups() {
     assert_eq!(e[4].amount, "—");
     // Origin is reached at the tip.
     assert_eq!(e[0].date, "reached");
-    // D-4 / D-5 wording.
+    // D-4 / D-5 wording (owner question 9 default: the date in words).
     let plates = &v.setups[0].plates;
-    assert_eq!(plates[0].status, "verified 2025-08-20");
+    assert_eq!(plates[0].status, "verified 20 Aug 2025");
     assert_eq!(plates[1].action, "Check plate A in a sitting");
     assert_eq!(
         plates[2].status,
         "verified at creation, held by Heir 1's kit"
     );
     assert_eq!(plates[2].action, "");
+    // A plate in a sealed bag: no re-check, said so (UI §9; review M7).
+    assert_eq!(
+        plates[4].status,
+        "verified at creation, held by Heir 2's kit · in a sealed bag"
+    );
+    assert_eq!(plates[4].action, "");
+    // Receive shows every line mr's hand-out prints (review I8).
+    let r = &v.setups[0].receive;
+    assert!(r.ready);
+    assert_eq!(
+        r.lines,
+        [
+            "path @5 opens about 409 days after each deposit confirms: spend or refresh each UTXO before then (§7a)"
+        ]
+    );
+    // No test-chain note on mainnet.
+    assert!(v.dates_note.is_empty());
     assert!(v.setups[0].signers[1].gap);
     // The unfunded setup's member is not registered yet.
     assert_eq!(v.setups[1].receive.actions, ["Register this member"]);
@@ -190,36 +214,118 @@ fn a_pending_broadcast_shows_the_next_start_text_and_no_send() {
         r.note,
         "If Dana cannot run their sitting: retire this setup and create it again (Recovery manual)"
     );
-    // Opened from its plates: D-5 is unknown.
+    // Opened from its plates: D-5 is unknown, and Receive asks for the
+    // consent lines before the first hand-out (UI §7; review I8).
     assert_eq!(v.setups[0].signers_note, "unknown, re-check your signers");
     assert!(v.setups[0].signers.is_empty());
-    // A window refusal never offers "consent now".
-    assert_eq!(
-        v.setups[0].receive.actions,
-        ["Use the longest lead", "Move to a new setup"]
-    );
+    let r = &v.setups[0].receive;
+    assert_eq!(r.text, texts::CONSENT_LINES_ASK);
+    assert_eq!(r.actions, texts::CONSENT_LINES_ACTIONS);
+    assert!(!r.ready);
 }
 
 #[test]
-fn without_a_node_no_amount_and_no_date_is_invented() {
-    // UI §10.2: "Amounts and dates are never invented: without a usable node the
-    // app shows §4.2's states instead."
+fn receive_has_every_state_plan_a2_delivers() {
+    // Review GUI-M1-R2-B I8: the consent-lines question, the open-member
+    // confirmation, the hand-out lines, a compromised and a retired setup,
+    // the longest-lead offer.
+    let t4 = DashboardView::build(&data(shell::testnet4_profile()));
+    let stopped = &t4.setups[2];
+    assert_eq!(stopped.receive.text, texts::SETUP_RECEIVE_STOPPED);
+    assert!(stopped.receive.actions.is_empty() && !stopped.receive.ready);
+    assert!(stopped.note.ends_with("· COMPROMISED"), "{}", stopped.note);
+    let open = &t4.setups[3].receive;
+    assert_eq!(open.text, texts::OPEN_MEMBER);
+    assert_eq!(open.lines.len(), 2);
+    assert_eq!(
+        open.actions,
+        [texts::CONFIRM_OPEN_MEMBER, texts::MOVE_TO_NEW_SETUP]
+    );
+    let sig = DashboardView::build(&data(shell::signet_profile()));
+    let lead = &sig.setups[1].receive;
+    assert!(lead.text.contains("lock-up window"));
+    assert_eq!(lead.note, texts::longest_lead_offer(240));
+    assert_eq!(lead.actions[0], "Use the address at 240 days");
+    assert!(!lead.lines.is_empty());
+    let reg = DashboardView::build(&data(shell::regtest_profile()));
+    let retired = &reg.setups[1];
+    assert_eq!(retired.receive.text, texts::SETUP_RETIRED);
+    assert!(retired.receive.actions.is_empty() && !retired.receive.amber);
+}
+
+#[test]
+fn an_unfinished_plate_shows_at_profile_open_as_the_first_d2_item() {
+    // UI §10.3 (review GUI-M1-R2-B I9; owner questions 4 and 2 defaults): the
+    // stored record's unfinished plate is D-2's prominent item at profile
+    // open; the others are listed below it.
+    let v = DashboardView::build(&data(shell::testnet4_profile()));
+    let guidance = refugium_view::wizard::texts::plate_guidance("FAM-2", "mr1 card, copy 2");
+    assert_eq!(v.banner[0].text, guidance);
+    assert!(v.banner[1].text.contains("Dana"));
+    // A profile with no such record shows none.
+    for p in [shell::mainnet_profile(), shell::signet_profile()] {
+        let v = DashboardView::build(&data(p));
+        assert!(
+            !v.banner
+                .iter()
+                .any(|b| b.text.contains("engraving completed"))
+        );
+    }
+}
+
+#[test]
+fn rechecks_are_a2s_verdict_never_derived() {
+    // Review GUI-M1-R2-B M7: what is offered follows A2's field alone.
+    let mut d = data(shell::mainnet_profile());
+    d.setups[0].plates[0].recheck = Recheck::None;
+    d.setups[0].plates[1].recheck = Recheck::TypedHere;
+    let v = DashboardView::build(&d);
+    assert_eq!(v.setups[0].plates[0].action, "");
+    assert_eq!(v.setups[0].plates[1].action, "Re-check ms1 plate A");
+}
+
+#[test]
+fn test_chains_carry_mrs_rough_dates_note() {
+    // Review GUI-M1-R2-B M10: mr's `tip::TEST_CHAIN_NOTE` beside the dates.
+    for p in [
+        shell::signet_profile(),
+        shell::testnet4_profile(),
+        shell::regtest_profile(),
+    ] {
+        let v = DashboardView::build(&data(p));
+        assert_eq!(v.dates_note, mr_codec::tip::TEST_CHAIN_NOTE);
+    }
+}
+
+#[test]
+fn without_a_node_no_amount_and_dates_estimated_from_the_stored_tip() {
+    // UI §10.2: amounts are never invented; UI §4.2 "No node at all": "The
+    // dashboard still shows every stored deadline height with its estimated
+    // date, labelled 'estimated, no node', and never an amount" (review
+    // GUI-M1-R2-B I1).
     let d = data(shell::regtest_profile());
     assert!(d.tip.is_none());
+    let stored = d.stored_tip.unwrap();
     let v = DashboardView::build(&d);
     for b in &v.balances {
         assert_eq!(b.amount, "No node set up", "{}", b.caption);
         assert!(b.unit.is_empty());
     }
     for e in &v.setups[0].epochs {
-        assert!(e.date.is_empty(), "{}", e.title);
         assert!(e.status.is_none());
         assert_eq!(e.amount, "No node set up");
         assert!(!e.height.is_empty());
-        for p in &e.paths {
-            assert!(!p.contains("about "), "{p}");
-        }
+        assert!(e.date.ends_with("(estimated, no node)"), "{}", e.date);
+        let heir = &e.paths[1];
+        assert!(heir.ends_with("(estimated, no node)"), "{heir}");
     }
+    // Origin (block 1,000) is reached at the stored tip; epoch I is dated.
+    assert_eq!(v.setups[0].epochs[0].date, "reached (estimated, no node)");
+    let date = format::about_date(mr_codec::tip::height_time(2_000, stored));
+    assert_eq!(
+        v.setups[0].epochs[1].date,
+        format!("{date} (estimated, no node)")
+    );
     assert!(!v.spending.send_offered);
 }
 

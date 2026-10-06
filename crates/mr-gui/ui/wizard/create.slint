@@ -11,11 +11,11 @@ import { Heading, Kicker, Icon } from "../widgets.slint";
 import { ShellBridge, Route } from "../bridge.slint";
 import {
     WizTone, WizLine, WizSection, WizRefusal, WizStepState, WizRailItem, WizPreset, WizConfirm,
-    WizButton, ModeTab, RailStep, LineRow, SectionCard, PresetCard, AmberCard, NoteCard,
-    SecretPlaceholder, Tag, WizIcons,
+    WizConsent, WizButton, ModeTab, RailStep, LineRow, SectionCard, PresetCard, AmberCard,
+    NoteCard, SecretPlaceholder, Tag, WizIcons,
 } from "parts.slint";
 
-export { WizTone, WizLine, WizSection, WizRefusal, WizStepState, WizRailItem, WizPreset, WizConfirm }
+export { WizTone, WizLine, WizSection, WizRefusal, WizStepState, WizRailItem, WizPreset, WizConfirm, WizConsent }
 
 export global WizardBridge {
     // --- Set by Rust only (src/wizard.rs), from refugium_view::wizard ---
@@ -30,6 +30,8 @@ export global WizardBridge {
     // The current step, 1 to 9.
     in property <int> step: 1;
     in property <string> step-kicker;
+    // The kicker as spoken: "Step 6 of 9" (review GUI-M1-R2-B N3).
+    in property <string> step-spoken;
     in property <string> heading;
     in property <string> intro;
     // UI §10.3's next-start guidance, one per unfinished plate.
@@ -41,7 +43,9 @@ export global WizardBridge {
     // Step 1: the preset cards, mr's notes, Manual's template.
     in property <bool> show-presets;
     in property <[WizPreset]> presets;
+    // The selected preset's mr notes, and its to-deadline alternative.
     in property <[string]> preset-notes;
+    in property <string> preset-alternative;
     in property <bool> show-taproot;
     in property <bool> taproot;
     in property <bool> show-template;
@@ -50,6 +54,9 @@ export global WizardBridge {
     // A secret entry's label; empty when the step has none.
     in property <string> secret-placeholder;
     in property <[WizRefusal]> refusals;
+    // Consents given on this step, each with its withdraw.
+    in property <[WizConsent]> consents;
+    in property <string> withdraw-label: "Withdraw";
     // A pending confirmation (UI §8.2: a change after the first plate, abandon).
     in property <bool> confirming;
     in property <WizConfirm> confirm;
@@ -72,6 +79,7 @@ export global WizardBridge {
     callback proceed();
     callback back();
     callback resolve(int);
+    callback withdraw(int);
     callback request-edit();
     callback request-abandon();
     callback confirm-pending();
@@ -130,7 +138,11 @@ component StepBody inherits Rectangle {
 
         VerticalLayout {
             spacing: 8px;
-            Kicker { text: WizardBridge.step-kicker; }
+            Kicker {
+                text: WizardBridge.step-kicker;
+                accessible-role: text;
+                accessible-label: WizardBridge.step-spoken;
+            }
             Heading { text: WizardBridge.heading; font-size: 30px; wrap: word-wrap; }
             Text {
                 text: WizardBridge.intro;
@@ -177,6 +189,19 @@ component StepBody inherits Rectangle {
             }
         }
 
+        for c[i] in WizardBridge.consents: NoteCard {
+            lead: c.text;
+            body: c.refusal;
+            icon: WizIcons.check;
+            if c.can-withdraw: VerticalLayout {
+                alignment: center;
+                WizButton {
+                    label: WizardBridge.withdraw-label;
+                    clicked => { WizardBridge.withdraw(i); }
+                }
+            }
+        }
+
         if WizardBridge.confirming: AmberCard {
             lead: WizardBridge.confirm.title;
             body: WizardBridge.confirm.note;
@@ -190,12 +215,13 @@ component StepBody inherits Rectangle {
                 spacing: 12px;
                 alignment: start;
                 WizButton {
-                    label: "Keep everything";
+                    label: WizardBridge.confirm.cancel-label;
+                    primary: WizardBridge.confirm.safe-primary;
                     clicked => { WizardBridge.cancel-pending(); }
                 }
                 WizButton {
                     label: WizardBridge.confirm.confirm-label;
-                    amber: true;
+                    amber: !WizardBridge.confirm.safe-primary;
                     clicked => { WizardBridge.confirm-pending(); }
                 }
             }
@@ -275,10 +301,13 @@ component StepBody inherits Rectangle {
                 }
             }
         }
-        if WizardBridge.preset-notes.length > 0: VerticalLayout {
+        if WizardBridge.preset-notes.length > 0 || WizardBridge.preset-alternative != "": VerticalLayout {
             spacing: 6px;
             for n in WizardBridge.preset-notes: LineRow {
                 line: { text: n, tag: "mr", tone: WizTone.muted };
+            }
+            if WizardBridge.preset-alternative != "": LineRow {
+                line: { text: WizardBridge.preset-alternative, tag: "mr", tone: WizTone.muted };
             }
         }
 
@@ -294,7 +323,7 @@ component StepBody inherits Rectangle {
             Icon { d: WizIcons.warning; stroke: Theme.amber; y: 1px; }
             Text {
                 horizontal-stretch: 1;
-                text: "Continue is disabled: " + WizardBridge.blocked-reason;
+                text: WizardBridge.action-label + " is disabled: " + WizardBridge.blocked-reason;
                 font-size: Theme.body-min;
                 color: Theme.amber;
                 wrap: word-wrap;

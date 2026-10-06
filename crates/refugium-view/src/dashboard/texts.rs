@@ -66,9 +66,10 @@ pub fn check_in_sitting(letter: char) -> String {
     format!("Check plate {letter} in a sitting")
 }
 
-/// UI §7 D-4: a plate the user holds.
+/// UI §7 D-4: a plate the user holds, its record date in words ("verified 20
+/// Aug 2025": owner question 9 default, UTC calendar date).
 pub fn verified(date: &str) -> String {
-    format!("verified {date}")
+    format!("verified {}", super::format::record_date(date))
 }
 
 /// UI §7 D-4: a plate in another kit, in a neutral style.
@@ -166,6 +167,59 @@ pub const LOOKUP_NOT_FOUND: &str = "Your node does not have this transaction.";
 /// Pending U0: why the spending wallet's Receive is not open yet (UI §8.1:
 /// "opens only after step 9's spending tick").
 pub const SPENDING_RECEIVE_NOT_YET: &str = "Receive opens after step 9's spending tick.";
+
+/// Pending U0: Receive on a setup opened from its plates, before the first
+/// hand-out (UI §7 Receive: "Receive asks for the lines before the first
+/// hand-out after a restore").
+pub const CONSENT_LINES_ASK: &str = "Before the first address after a restore, enter the consent lines from the creator's kit notes.";
+
+/// Pending U0: its three answers (UI §7: the user "confirms the creator kit
+/// notes' consent lines … or answers 'lines lost' or 'none'").
+pub const CONSENT_LINES_ACTIONS: [&str; 3] = [
+    "Enter the consent lines",
+    "The lines are lost",
+    "There are none",
+];
+
+/// Pending U0: an open member's hand-out (UI §10.2: "an explicit confirmation
+/// in Advanced, showing which keys can spend and when").
+pub const OPEN_MEMBER: &str = "This member is open: the keys below can spend it sooner than slot 0's. Its address is handed out only after you confirm, in Advanced.";
+
+/// Pending U0: the confirmation's button.
+pub const CONFIRM_OPEN_MEMBER: &str = "Confirm and show on signer (Advanced)";
+
+/// Pending U0: the longest-lead offer under a window refusal (UI §7 Receive).
+pub fn longest_lead_offer(days: u32) -> String {
+    format!("mr found an address at a lead of {days} days; its lines are below.")
+}
+
+/// Pending U0: taking the longest-lead offer.
+pub fn use_longest_lead(days: u32) -> String {
+    format!("Use the address at {days} days")
+}
+
+/// Pending U0: Receive on a compromised setup after step (0) (UI §7).
+pub const SETUP_RECEIVE_STOPPED: &str =
+    "Receiving stopped: a seat of this setup is held by a lost or compromised hot child.";
+
+/// Pending U0: Receive on a retired setup (UI §8.2: it "leaves Receive").
+pub const SETUP_RETIRED: &str =
+    "Retired: this setup keeps its plates and its watch, and receives nothing.";
+
+/// Pending U0: a retired setup's tag in its note.
+pub const RETIRED_TAG: &str = "retired";
+
+/// Pending U0: a compromised setup's tag in its note.
+pub const COMPROMISED_TAG: &str = "COMPROMISED";
+
+/// Pending U0: a plate in a sealed bag (UI §9).
+pub const IN_SEALED_BAG: &str = "in a sealed bag";
+
+/// Pending U0: the spending wallet's Receive button.
+pub const SPENDING_RECEIVE_BUTTON: &str = "Receive to the spending wallet";
+
+/// Pending U0: the spending wallet's Send button.
+pub const SPENDING_SEND_BUTTON: &str = "Send from the spending wallet";
 
 /// Pending U0: the spending wallet after step (0) of the compromise flow.
 pub const SPENDING_RECEIVE_STOPPED: &str =

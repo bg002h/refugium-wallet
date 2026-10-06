@@ -4,8 +4,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use refugium_view::dashboard::format::{
-    self, Tip, about_date, amount, amount_with_unit, block, epoch_a11y, epoch_command,
-    epoch_numeral, epoch_title, wait_text, when,
+    self, Dating, Tip, about_date, amount, amount_with_unit, block, date_line, epoch_a11y,
+    epoch_command, epoch_numeral, epoch_title, record_date, wait_text, when,
 };
 use refugium_view::dashboard::texts;
 use refugium_view::dashboard::{
@@ -69,11 +69,56 @@ fn every_date_comes_with_its_height_from_the_library() {
     let later = TIP.height + 10_000; // 10,000 blocks at 540 s = 62.5 days.
     let expected = about_date(mr_codec::tip::height_time(later, TIP));
     assert_eq!(expected, "about Oct 2025");
-    assert_eq!(when(later, Some(TIP)), "block 922,345, about Oct 2025");
+    assert_eq!(
+        when(later, Dating::Live(TIP)),
+        "block 922,345, about Oct 2025"
+    );
     // A height the tip has reached gets mr's word for it, not a date.
-    assert_eq!(when(900_000, Some(TIP)), "block 900,000, reached");
-    // Without a usable node, heights only (§10.2: dates are never invented).
-    assert_eq!(when(1_260_000, None), "block 1,260,000");
+    assert_eq!(when(900_000, Dating::Live(TIP)), "block 900,000, reached");
+    // With no tip known at all, heights only.
+    assert_eq!(when(1_260_000, Dating::Unknown), "block 1,260,000");
+}
+
+#[test]
+fn without_a_node_dates_come_from_the_stored_tip_labelled() {
+    // UI §4.2 "No node at all": "The dashboard still shows every stored
+    // deadline height with its estimated date, labelled 'estimated, no node'"
+    // (review GUI-M1-R2-B I1; owner question 10 default: the last tip A1 saw).
+    let later = TIP.height + 10_000;
+    assert_eq!(
+        when(later, Dating::Stored(TIP)),
+        "block 922,345, about Oct 2025 (estimated, no node)"
+    );
+    assert_eq!(
+        date_line(later, Dating::Stored(TIP)),
+        "about Oct 2025 (estimated, no node)"
+    );
+    assert_eq!(date_line(later, Dating::Live(TIP)), "about Oct 2025");
+    assert_eq!(date_line(later, Dating::Unknown), "");
+}
+
+#[test]
+fn dates_follow_mrs_height_when_including_an_open_row() {
+    // Review GUI-M1-R2-B M6: mr's `tip::height_when`, reworded only.
+    assert_eq!(format::height_when(900_000, TIP, false), "reached");
+    assert_eq!(format::height_when(922_345, TIP, false), "about Oct 2025");
+    assert_eq!(format::open_row(), "any time, an open row");
+    let row = PathData {
+        who: "Heir alone".into(),
+        opening: Opening::OpenRow,
+    };
+    assert_eq!(
+        path_line(&row, Dating::Live(TIP)),
+        "Heir alone: any time, an open row"
+    );
+}
+
+#[test]
+fn record_dates_are_utc_calendar_dates_in_words() {
+    // Owner question 9 default: "verified 20 Aug 2025".
+    assert_eq!(record_date("2025-08-20"), "20 Aug 2025");
+    assert_eq!(record_date("2024-01-05"), "5 Jan 2024");
+    assert_eq!(texts::verified("2025-08-20"), "verified 20 Aug 2025");
 }
 
 #[test]
@@ -148,12 +193,12 @@ fn the_d2_example_is_reproduced_verbatim() {
         height: 1_260_000,
         kind: EpochActionKind::Refresh,
     };
-    let text = banner_text(&a, "sBTC", None);
+    let text = banner_text(&a, "sBTC", Dating::Unknown);
     assert_eq!(
         text,
         "Heir 1 can spend 0.30000000 sBTC in Epoch III from block 1,260,000: refresh these coins before then."
     );
-    let dated = banner_text(&a, "sBTC", Some(TIP));
+    let dated = banner_text(&a, "sBTC", Dating::Live(TIP));
     let date = about_date(mr_codec::tip::height_time(1_260_000, TIP));
     assert_eq!(
         dated,
@@ -166,11 +211,19 @@ fn the_d2_example_is_reproduced_verbatim() {
 #[test]
 fn other_d2_items_use_the_specs_words() {
     assert_eq!(
-        banner_text(&NextAction::MoveExcess { excess: 2_150_000 }, "BTC", None),
+        banner_text(
+            &NextAction::MoveExcess { excess: 2_150_000 },
+            "BTC",
+            Dating::Unknown
+        ),
         "Move the excess to cold"
     );
     assert_eq!(
-        banner_text(&NextAction::DepositDeadline { setup: 0 }, "BTC", None),
+        banner_text(
+            &NextAction::DepositDeadline { setup: 0 },
+            "BTC",
+            Dating::Unknown
+        ),
         "Add this deposit's deadline to your calendar"
     );
     assert_eq!(
@@ -181,7 +234,7 @@ fn other_d2_items_use_the_specs_words() {
                 by: "2026-12-01".into(),
             },
             "BTC",
-            None
+            Dating::Unknown
         ),
         "Move 0.50000000 BTC from the waypoint into Family vault 2"
     );
@@ -195,7 +248,10 @@ fn paths_are_listed_in_words_with_their_own_opening() {
         who: "Heir 2 alone".into(),
         opening: Opening::Absolute { height: 1_260_000 },
     };
-    assert_eq!(path_line(&abs, None), "Heir 2 alone: from block 1,260,000");
+    assert_eq!(
+        path_line(&abs, Dating::Unknown),
+        "Heir 2 alone: from block 1,260,000"
+    );
     let rel = PathData {
         who: "Heir 1 alone".into(),
         opening: Opening::Relative {
@@ -204,10 +260,10 @@ fn paths_are_listed_in_words_with_their_own_opening() {
         },
     };
     assert_eq!(
-        path_line(&rel, None),
+        path_line(&rel, Dating::Unknown),
         "Heir 1 alone: 409 days after each deposit, earliest block 1,000,000"
     );
-    let rel_dated = path_line(&rel, Some(TIP));
+    let rel_dated = path_line(&rel, Dating::Live(TIP));
     assert!(
         rel_dated.starts_with(
             "Heir 1 alone: 409 days after each deposit, earliest block 1,000,000, about "
@@ -222,7 +278,7 @@ fn paths_are_listed_in_words_with_their_own_opening() {
         },
     };
     assert_eq!(
-        path_line(&rel_empty, None),
+        path_line(&rel_empty, Dating::Unknown),
         "Heir 1 alone: 409 days after each deposit"
     );
 }
@@ -250,7 +306,7 @@ fn verbatim_texts_are_the_specs() {
         "If Dana cannot run their sitting: retire this setup and create it again (Recovery manual)"
     );
     assert_eq!(texts::check_in_sitting('C'), "Check plate C in a sitting");
-    assert_eq!(texts::verified("2025-08-20"), "verified 2025-08-20");
+    assert_eq!(texts::verified("2025-08-20"), "verified 20 Aug 2025");
     assert_eq!(
         texts::held_by("Heir 1's kit"),
         "verified at creation, held by Heir 1's kit"

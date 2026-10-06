@@ -186,6 +186,13 @@ pub struct StepView {
     pub refusals: Vec<Refusal>,
     /// The §8.1 gate on entering this step (plan A9).
     pub entry: Verdict,
+    /// The gate on this step's own primary action, such as step 4's Mint
+    /// (UI §8 step 4: "the disabled reason names the letters still missing";
+    /// plan A9). Checked before the next step's entry gate.
+    pub action_verdict: Verdict,
+    /// The consents given on this step, each kept listed with the refusal it
+    /// answered so it can be seen and withdrawn (plan A9a; UI §10.2).
+    pub consented: Vec<Consented>,
     /// The primary action's label ("Continue", "Mint", "Finish").
     pub action: String,
     /// What on this screen is stand-in for a deferred phase, naming its plan
@@ -196,6 +203,16 @@ pub struct StepView {
     pub secret_placeholder: Option<String>,
 }
 
+/// A consent given on a step: the flag passed to the library and the refusal
+/// it answered (plan A9a). Supplied by A9 after the plan is run again.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Consented {
+    /// The flag, such as `--accept-12-word E`.
+    pub flag: String,
+    /// The refusal it answered, verbatim.
+    pub refusal: Refusal,
+}
+
 /// One preset card (UI §8 step 1). Supplied by M0b's preset table.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PresetView {
@@ -203,10 +220,71 @@ pub struct PresetView {
     pub preset: Preset,
     /// The card's title.
     pub title: String,
-    /// One sentence.
+    /// mr's own description of the preset, verbatim (mr-cli
+    /// `TEMPLATE_PRESETS`, third field; UI §8: the UI never composes it).
     pub blurb: String,
     /// Who can spend, and when, each duration worded by the library.
     pub paths: Vec<Line>,
+    /// mr's notes for this preset, verbatim (the privacy note and its duties,
+    /// mr-cli `preset_notes`), shown while the preset is selected.
+    pub notes: Vec<String>,
+    /// mr's alternative for this preset, worded by the library (UI §8 step 1:
+    /// `3of5-2heirs` "shows mr's alternative (a to-deadline row)"); none for
+    /// the others.
+    pub alternative: Option<String>,
+}
+
+/// What a change of an earlier step costs (UI §8.2), returned by plan A9 for
+/// that change once it is made (M0b `plates_to_destroy` and the same call's
+/// other results). Never computed by the navigation.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct EditConsequence {
+    /// The plates `plates_to_destroy` names for this change.
+    pub plates_to_destroy: Vec<String>,
+    /// The seeds that need a new export or sitting.
+    pub seeds_to_reexport: Vec<String>,
+    /// Whether the check sheet needs a policy sitting.
+    pub policy_sitting: bool,
+    /// The draft registrations the change invalidates, each to delete on its
+    /// device.
+    pub registrations_to_delete: Vec<String>,
+}
+
+/// A change the user makes to a step of a draft (UI §8.2). Until the step
+/// forms exist (plan A9), the only concrete one is a preset picked again at
+/// step 1; "Change this step" stands in for every other.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Edit {
+    /// Another preset at step 1.
+    Preset(Preset),
+    /// A stand-in change of the step's content.
+    StandIn,
+}
+
+/// Plan A9's answer to a change: the draft with the change made, and, when a
+/// plate has been engraved, what it costs. `None` applies the change at once.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Change {
+    /// The draft after the change.
+    pub draft: DraftView,
+    /// What the change costs, to be confirmed before going on.
+    pub consequence: Option<EditConsequence>,
+}
+
+/// Plan A9, the wizard and safety model, as the navigation asks it. The
+/// machine ([`super::WizardModel`]) only asks and reads the answers: every
+/// verdict, every list and the setup's life come from here. Until A9 exists
+/// [`crate::fixtures::wizard::StandInA9`] answers.
+pub trait SafetyModel: std::fmt::Debug {
+    /// The user entered `step`; A9 records it and may answer a new draft (a
+    /// registration recorded in step 8 makes the setup live, UI §8.2).
+    fn entered(&self, draft: &DraftView, step: Step) -> Option<DraftView>;
+    /// The consent of refusal `i` on `step` is given; the plan runs again.
+    fn consent(&self, draft: &DraftView, step: Step, i: usize) -> DraftView;
+    /// Consent `i` on `step` is withdrawn; the plan runs again.
+    fn withdraw(&self, draft: &DraftView, step: Step, i: usize) -> DraftView;
+    /// `edit` is made on `step` of a draft.
+    fn change(&self, draft: &DraftView, step: Step, edit: Edit) -> Change;
 }
 
 /// The per-plate "engraving completed" mark (plan A9, kept in A2's store; UI §8
@@ -245,12 +323,14 @@ pub struct AbandonItem {
 pub struct DraftView {
     /// The setup code the user chose (UI §11).
     pub code: String,
-    /// The preset cards (M0b's preset table).
+    /// The preset cards (M0b's preset table), each with its own notes.
     pub presets: Vec<PresetView>,
-    /// mr's preset notes, verbatim (the privacy note and per-preset duties).
-    pub preset_notes: Vec<String>,
-    /// The preset this draft started from.
+    /// The draft's preset.
     pub preset: Preset,
+    /// Whether the setup is live: a registration is recorded in step 8 or
+    /// later (UI §8.2; plan A9 over A2's registration records). A live setup is
+    /// read-only and is never abandoned.
+    pub live: bool,
     /// Manual's template text (A9a: Manual's template entry is deferred).
     pub manual_template: String,
     /// One view per step, in [`Step::ALL`]'s order.
@@ -259,10 +339,8 @@ pub struct DraftView {
     pub resume_at: Option<Step>,
     /// The furthest step this draft reached before it was left.
     pub reached: Option<Step>,
-    /// Every plate's mark (A9, A2's store).
+    /// Every plate's mark (A9, A2's store). The navigation never changes it.
     pub plates: Vec<PlateMark>,
-    /// What a change of an earlier step would destroy (M0b `plates_to_destroy`).
-    pub plates_to_destroy: Vec<String>,
     /// What abandoning leaves outside the app (A9).
     pub abandon: Vec<AbandonItem>,
 }
@@ -273,9 +351,8 @@ impl DraftView {
         &self.steps[step.index()]
     }
 
-    /// Whether any plate has been engraved (UI §8.2: a change after the first
-    /// plate is engraved needs a confirmation).
-    pub fn any_plate_engraved(&self) -> bool {
-        self.plates.iter().any(|p| p.started)
+    /// The card of `preset`.
+    pub fn preset_view(&self, preset: Preset) -> Option<&PresetView> {
+        self.presets.iter().find(|p| p.preset == preset)
     }
 }

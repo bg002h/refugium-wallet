@@ -31,8 +31,12 @@ pub fn amount_with_unit(sats: u64, unit: &str) -> String {
 /// library's (`mr_codec::tip::format_date`); a date past the year 9999 is the
 /// library's own words for it.
 pub fn about_date(unix: i64) -> String {
-    let iso = tip::format_date(unix);
-    // `YYYY-MM-DD`, from the library; anything else is passed through.
+    about_iso(&tip::format_date(unix))
+}
+
+/// The library's `YYYY-MM-DD` as "about Mon YYYY"; anything else is passed
+/// through unchanged.
+fn about_iso(iso: &str) -> String {
     let month = iso
         .get(5..7)
         .and_then(|m| m.parse::<usize>().ok())
@@ -40,7 +44,24 @@ pub fn about_date(unix: i64) -> String {
         .and_then(|i| MONTHS.get(i));
     match (iso.get(0..4), month, iso.len() == 10) {
         (Some(year), Some(month), true) => format!("about {month} {year}"),
-        _ => iso,
+        _ => iso.to_owned(),
+    }
+}
+
+/// A record's date (a plate's "verified <date>", UI §7 D-4) as a UTC calendar
+/// date in words: `2025-08-20` is "20 Aug 2025" (owner question 9 default:
+/// a record date, not a block conversion, so not "about"). Anything else is
+/// passed through unchanged.
+pub fn record_date(iso: &str) -> String {
+    let month = iso
+        .get(5..7)
+        .and_then(|m| m.parse::<usize>().ok())
+        .and_then(|m| m.checked_sub(1))
+        .and_then(|i| MONTHS.get(i));
+    let day = iso.get(8..10).and_then(|d| d.parse::<u32>().ok());
+    match (iso.get(0..4), month, day, iso.len() == 10) {
+        (Some(year), Some(month), Some(day), true) => format!("{day} {month} {year}"),
+        _ => iso.to_owned(),
     }
 }
 
@@ -49,20 +70,75 @@ pub fn block(height: i64) -> String {
     format!("block {}", tip::fmt_int(i128::from(height)))
 }
 
+/// The label of every date estimated from a stored tip (UI §4.2 "No node at
+/// all": "labelled 'estimated, no node'").
+pub const ESTIMATED_NO_NODE: &str = "estimated, no node";
+
+/// Where the dashboard's dates come from (UI §4.2, §5.4).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dating {
+    /// A usable node's tip (plan A1).
+    Live(Tip),
+    /// No usable node: the last tip A1 saw, stored with the profile (plan
+    /// A2); every date says "estimated, no node" (UI §4.2; owner question 10
+    /// default).
+    Stored(Tip),
+    /// No tip known at all: heights only.
+    Unknown,
+}
+
+impl Dating {
+    /// The tip dates are estimated from.
+    pub fn tip(self) -> Option<Tip> {
+        match self {
+            Dating::Live(t) | Dating::Stored(t) => Some(t),
+            Dating::Unknown => None,
+        }
+    }
+
+    /// Whether the dates are estimated without a node.
+    pub fn estimated(self) -> bool {
+        matches!(self, Dating::Stored(_))
+    }
+}
+
+/// mr's `tip::height_when` (an open row, "reached", or the estimated date),
+/// with its date worded "about Mon YYYY" (UI §5.4).
+pub fn height_when(height: i64, t: Tip, open: bool) -> String {
+    let w = tip::height_when(height, t, open);
+    match w.strip_prefix("≈ ") {
+        Some(iso) => about_iso(iso),
+        None => w,
+    }
+}
+
+/// mr's words for an open row's lock ("any time, an open row"; the tip plays
+/// no part in them).
+pub fn open_row() -> String {
+    tip::height_when(0, Tip { height: 0, time: 0 }, true)
+}
+
+/// A column's date line: mr's [`height_when`], labelled "estimated, no node"
+/// from a stored tip; empty without any tip.
+pub fn date_line(height: i64, dating: Dating) -> String {
+    match dating.tip() {
+        None => String::new(),
+        Some(t) if dating.estimated() => {
+            format!("{} ({ESTIMATED_NO_NODE})", height_when(height, t, false))
+        }
+        Some(t) => height_when(height, t, false),
+    }
+}
+
 /// A height with its estimated date beside it (UI §5.4): `block 922,345, about
 /// Oct 2025`. A height the tip has reached reads "reached" (mr's word,
 /// `tip::height_when`), since a date extrapolated backward moves with the tip.
-/// Without a tip (no usable node) only the height is shown: dates are never
-/// invented (UI §10.2).
-pub fn when(height: i64, tip_now: Option<Tip>) -> String {
-    match tip_now {
+/// With no node, the date comes from the stored tip, labelled "estimated, no
+/// node" (UI §4.2); with no tip at all, only the height.
+pub fn when(height: i64, dating: Dating) -> String {
+    match dating.tip() {
         None => block(height),
-        Some(t) if height <= t.height => format!("{}, reached", block(height)),
-        Some(t) => format!(
-            "{}, {}",
-            block(height),
-            about_date(tip::height_time(height, t))
-        ),
+        Some(_) => format!("{}, {}", block(height), date_line(height, dating)),
     }
 }
 

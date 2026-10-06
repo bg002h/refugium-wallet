@@ -45,6 +45,8 @@ export struct WizRailItem {
 export struct WizPreset {
     // mr's name, such as "owner-heir".
     name: string,
+    // The card as spoken: title, name, mr's description and its paths.
+    spoken: string,
     title: string,
     blurb: string,
     paths: [WizLine],
@@ -56,6 +58,18 @@ export struct WizConfirm {
     note: string,
     items: [WizLine],
     confirm-label: string,
+    cancel-label: string,
+    // The safe choice (cancel) is the primary button (UI §8.2's change).
+    safe-primary: bool,
+}
+
+// A consent given on a step, kept listed with its withdraw (plan A9a).
+export struct WizConsent {
+    // "Consented: --accept-12-word E".
+    text: string,
+    // The refusal it answered, verbatim.
+    refusal: string,
+    can-withdraw: bool,
 }
 
 // Icons (24x24 stroke paths).
@@ -391,7 +405,7 @@ export component PresetCard inherits Rectangle {
     border-width: 1px;
     border-color: root.preset.selected ? Theme.ice : Theme.control-edge;
     accessible-role: radio-button;
-    accessible-label: root.preset.title + " (" + root.preset.name + "). " + root.preset.blurb;
+    accessible-label: root.preset.spoken;
     accessible-checkable: true;
     accessible-checked: root.preset.selected;
     accessible-action-default => { root.picked(); }
@@ -519,6 +533,7 @@ export component NoteCard inherits Rectangle {
                 accessible-role: none;
             }
         }
+        @children
     }
 }
 

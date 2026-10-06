@@ -6,15 +6,26 @@
 //! TODO(plan A2): the plate marks and drafts come from the profile store.
 //!
 //! mr's texts are copied from mnemonic-refugium at `a63892c` (mr-cli
-//! `create.rs` presets and privacy note; mr-codec `error.rs` refusals), so the
-//! screens show the library's words. Heights, dates and durations are invented
-//! sample values: the app never converts blocks to time (UI §5.4). Never real
-//! data: no key, address or seed appears here.
+//! `create.rs` presets, their descriptions and the privacy note; mr-codec
+//! `error.rs` refusals and `current.rs` warnings), so the screens show the
+//! library's words. Heights are sample values; their dates are worded from
+//! the mainnet fixture's tip by mr's own rule (`tip::height_when`, UI §5.4).
+//! Never real data: no key, address or seed appears here.
+//!
+//! [`StandInA9`] answers the navigation's questions (plan A9's
+//! [`SafetyModel`]) from these drafts: which consent clears which refusal,
+//! what a change costs, when the setup goes live. Its answers are written by
+//! hand for these drafts; nothing in the navigation computes them.
 
+use std::rc::Rc;
+
+use crate::dashboard::fixtures::MAINNET_TIP;
+use crate::dashboard::format::{self, Dating};
 use crate::wizard::texts::{self, fill};
 use crate::wizard::{
-    AbandonItem, DraftStore, DraftView, Line, PlateMark, Preset, PresetView, Refusal, Resolution,
-    Section, Source, Step, StepView, StoredSetup, Tone, Verdict,
+    AbandonItem, Change, Consented, DraftStore, DraftView, Edit, EditConsequence, Line, PlateMark,
+    Preset, PresetView, Refusal, Resolution, SafetyModel, Section, Source, Step, StepView,
+    StoredSetup, Tone, Verdict, WizardModel,
 };
 
 /// mr's preset privacy note (mr-cli `create.rs` `PRESET_PRIVACY`, verbatim).
@@ -23,10 +34,70 @@ pub const MR_PRESET_PRIVACY: &str = "privacy: every preset's lock is `after(1260
 /// mr's note for the `3of5-2heirs` presets (mr-cli `create.rs` `preset_notes`).
 pub const MR_HEIR1_DUTY: &str = "heir 1's `older(65535)` does not move with the epoch: the quorum must spend or refresh each UTXO within about 410 days, or heir 1 can spend it (§7a, per-UTXO deadlines)";
 
-/// A sample heir deadline, as the library would word it (UI §5.4).
-const HEIR_DEADLINE: &str = "from block 1,260,000, about Sep 2032";
-/// Heir 1's relative wait, as the library would word it.
-const HEIR1_WAIT: &str = "409 days after each deposit";
+/// mr's six template presets with their descriptions, verbatim from mr-cli
+/// `create.rs` `TEMPLATE_PRESETS` (name, description) at `a63892c`. The
+/// preset cards' blurbs are these, never the UI's words (UI §8; review
+/// GUI-M1-R2-B I3). `tests/wizard_texts.rs` pins them.
+pub const MR_PRESET_DESCRIPTIONS: [(&str, &str); 6] = [
+    (
+        "owner-heir",
+        "the owner spends any time, the heir after the epoch deadline",
+    ),
+    (
+        "owner-heir-tr",
+        "the owner spends any time, the heir after the epoch deadline",
+    ),
+    ("2of3-heir", "2-of-3, or the heir after the deadline"),
+    ("2of3-heir-tr", "2-of-3, or the heir after the deadline"),
+    (
+        "3of5-2heirs",
+        "3-of-5, or heir 1 after older(65535) (per UTXO: the quorum refreshes each within about 410 days), or heir 2 after the deadline",
+    ),
+    (
+        "3of5-2heirs-tr",
+        "3-of-5, or heir 1 after older(65535) (per UTXO: the quorum refreshes each within about 410 days), or heir 2 after the deadline",
+    ),
+];
+
+/// mr's description of `preset` (its `wsh` name; the `-tr` one is the same).
+pub fn mr_description(preset: Preset) -> &'static str {
+    let name = preset.mr_name(false);
+    MR_PRESET_DESCRIPTIONS
+        .iter()
+        .find(|(n, _)| *n == name)
+        .map_or("", |(_, d)| d)
+}
+
+/// mr's warning that names the to-deadline alternative (mr-codec `current.rs`
+/// `older_lines`, at `a63892c`), the library's only wording of "a
+/// to-deadline row": UI §8 step 1's alternative for `3of5-2heirs`. Filled for
+/// heir 1's path (`@5`) with a sample lead of 1y, as mr's own tests do. Plan
+/// M0b is to word it for the preset itself (spec gap, see the fold report).
+pub fn mr_to_deadline_alternative() -> String {
+    let n = format::wait_text(65_535);
+    format!(
+        "if this is an heir's path: at slot 0, path @5 opens {n} after each deposit, before your lead of 1y: use a to-deadline row (§10) or refresh each UTXO within {n}"
+    )
+}
+
+/// The sample epoch-0 deadline, block 1,260,000, worded from the mainnet
+/// fixture's tip by mr's rule (review GUI-M1-R2-B M1).
+fn heir_deadline() -> String {
+    format!(
+        "from {}",
+        format::when(1_260_000, Dating::Live(MAINNET_TIP))
+    )
+}
+
+/// The same deadline's date alone, "about Mon YYYY".
+fn deadline_date() -> String {
+    format::height_when(1_260_000, MAINNET_TIP, false)
+}
+
+/// Heir 1's relative wait, worded by the library.
+fn heir1_wait() -> String {
+    format!("{} after each deposit", format::wait_text(65_535))
+}
 
 fn quorum(who: &str) -> Line {
     Line::new(format!("{who}: any time")).tone(Tone::Quorum)
@@ -50,36 +121,42 @@ fn muted(text: impl Into<String>) -> Line {
     Line::new(text).tone(Tone::Muted)
 }
 
-/// The three preset cards, with mr's durations worded as the library would.
+/// The three preset cards: mr's descriptions, durations worded by the
+/// library, and each preset's own notes (mr-cli `preset_notes`).
 pub fn presets() -> Vec<PresetView> {
+    let card = |preset: Preset, title: &str, paths: Vec<Line>| PresetView {
+        preset,
+        title: title.into(),
+        blurb: mr_description(preset).into(),
+        paths,
+        notes: notes(preset),
+        alternative: (preset == Preset::ThreeOfFiveTwoHeirs).then(mr_to_deadline_alternative),
+    };
+    let deadline = heir_deadline();
     vec![
-        PresetView {
-            preset: Preset::OwnerHeir,
-            title: "Owner and heir".into(),
-            blurb: "One seed for you, one for your heir. Simple, and a good first setup.".into(),
-            paths: vec![quorum("You"), heir("Your heir", HEIR_DEADLINE)],
-        },
-        PresetView {
-            preset: Preset::TwoOfThreeHeir,
-            title: "2-of-3 and heir".into(),
-            blurb: "Any two of three keys spend. An heir steps in if the keys are lost.".into(),
-            paths: vec![quorum("Any 2 of 3 keys"), heir("Your heir", HEIR_DEADLINE)],
-        },
-        PresetView {
-            preset: Preset::ThreeOfFiveTwoHeirs,
-            title: "3-of-5 and two heirs".into(),
-            blurb:
-                "Five keyholders, two heirs with different waits. For larger, long-held savings."
-                    .into(),
-            paths: vec![
+        card(
+            Preset::OwnerHeir,
+            "Owner and heir",
+            vec![quorum("You"), heir("Your heir", &deadline)],
+        ),
+        card(
+            Preset::TwoOfThreeHeir,
+            "2-of-3 and heir",
+            vec![quorum("Any 2 of 3 keys"), heir("Your heir", &deadline)],
+        ),
+        card(
+            Preset::ThreeOfFiveTwoHeirs,
+            "3-of-5 and two heirs",
+            vec![
                 quorum("Any 3 of 5 keys"),
-                heir("Heir 1 alone", HEIR1_WAIT),
-                heir("Heir 2 alone", HEIR_DEADLINE),
+                heir("Heir 1 alone", &heir1_wait()),
+                heir("Heir 2 alone", &deadline),
             ],
-        },
+        ),
     ]
 }
 
+/// mr-cli `preset_notes` for `preset`, verbatim.
 fn notes(preset: Preset) -> Vec<String> {
     let mut v = vec![MR_PRESET_PRIVACY.to_owned()];
     if preset == Preset::ThreeOfFiveTwoHeirs {
@@ -87,6 +164,9 @@ fn notes(preset: Preset) -> Vec<String> {
     }
     v
 }
+
+/// What marks a step fed from these fixtures (review GUI-M1-R2-B M1).
+const SAMPLE: &str = "Sample data until plan A9 and the mr library (plan M0) exist:";
 
 fn view(step: Step, heading: &str, intro: &str, sections: Vec<Section>) -> StepView {
     StepView {
@@ -96,6 +176,8 @@ fn view(step: Step, heading: &str, intro: &str, sections: Vec<Section>) -> StepV
         sections,
         refusals: Vec::new(),
         entry: Verdict::Open,
+        action_verdict: Verdict::Open,
+        consented: Vec::new(),
         action: "Continue".into(),
         stand_in: String::new(),
         secret_placeholder: None,
@@ -141,11 +223,14 @@ fn step1() -> StepView {
         ],
     );
     v.action = "Continue to people".into();
+    v.stand_in = format!(
+        "{SAMPLE} the presets are M0b's table; the dates are worded from the mainnet sample tip."
+    );
     v
 }
 
 fn step2(people: Vec<Line>, seats: Vec<Line>, free: u8) -> StepView {
-    view(
+    let mut v = view(
         Step::PeopleRoles,
         "Who holds what?",
         "One participant per row. Seats pick seeds; a seed may fill several seats. Names are kept only in this profile's encrypted file.",
@@ -155,15 +240,10 @@ fn step2(people: Vec<Line>, seats: Vec<Line>, free: u8) -> StepView {
                 "Seats and seeds",
                 seats
                     .into_iter()
-                    .chain([
-                        muted(fill(texts::LETTERS_FREE, &[("N", &free.to_string())])),
-                        Line::new(fill(
-                            texts::HOT_SEAT_CONFIRM,
-                            &[("<date>", "block 1,260,000")],
-                        ))
-                        .tone(Tone::Action)
-                        .advanced(),
-                    ])
+                    .chain([muted(fill(
+                        texts::LETTERS_FREE,
+                        &[("N", &free.to_string())],
+                    ))])
                     .collect(),
             ),
             Section::new(
@@ -177,7 +257,24 @@ fn step2(people: Vec<Line>, seats: Vec<Line>, free: u8) -> StepView {
                 ],
             ),
         ],
-    )
+    );
+    v.stand_in = format!("{SAMPLE} the people, seats and refusals are A9's and M0b's.");
+    v
+}
+
+/// UI §8 step 2's hot-seat confirmation, for a draft with a hot seat only
+/// (review GUI-M1-R2-B M4), its date beside the height (UI §5.4).
+/// TODO(plan A9): a confirm control, recorded by A9, in place of this line.
+fn hot_seat_line() -> Line {
+    Line::new(fill(
+        texts::HOT_SEAT_CONFIRM,
+        &[(
+            "<date>",
+            &format::when(1_260_000, Dating::Live(MAINNET_TIP)),
+        )],
+    ))
+    .tone(Tone::Action)
+    .advanced()
 }
 
 fn step3() -> StepView {
@@ -254,8 +351,17 @@ fn step4(codes_in: bool) -> StepView {
     v.stand_in =
         "Nothing is minted here; the mint is plan M0b's `create`, gated by plan A9.".into();
     v.entry = Verdict::Open;
+    if !codes_in {
+        // A9's Mint gate (UI §8 step 4: "the disabled reason names the
+        // letters still missing"); its words pending U0.
+        v.action_verdict = Verdict::Closed(MINT_WAITS.into());
+    }
     v
 }
+
+/// The Mint gate's reason in the fixture with seed B's code missing. Pending
+/// U0 (A9 words it).
+pub const MINT_WAITS: &str = "Mint waits for the plate result code of seed B.";
 
 fn step5() -> StepView {
     let mut v = view(
@@ -322,8 +428,9 @@ fn step6(plates: &[PlateMark], ticked: bool) -> StepView {
                 "If something goes wrong",
                 vec![
                     muted(format!(
-                        "Disconnect, jam or power loss: {}",
-                        texts::SPOILED_PLATE
+                        "Disconnect, jam or power loss: {}; {}",
+                        texts::SPOILED_PLATE,
+                        texts::CUSTODY_BROKEN
                     )),
                     muted(format!(
                         "SeedHammer not seen in BOOTSEL: {}",
@@ -401,7 +508,7 @@ fn step8() -> StepView {
     v
 }
 
-fn step9(limits: String) -> StepView {
+fn step9(limits: String, unit: &str) -> StepView {
     let mut v = view(
         Step::FirstAddress,
         "First address",
@@ -424,7 +531,10 @@ fn step9(limits: String) -> StepView {
                 "Spending wallet",
                 vec![
                     done("First BIP 86 address ticked against the check sheet's spending line"),
-                    Line::new("Hot-balance ceiling: 0.01000000 BTC"),
+                    Line::new(format!(
+                        "Hot-balance ceiling: {}",
+                        format::amount_with_unit(1_000_000, unit)
+                    )),
                 ],
             ),
         ],
@@ -434,16 +544,24 @@ fn step9(limits: String) -> StepView {
     v
 }
 
-fn owner_heir_limits() -> String {
-    // The owner-heir set has no relative path: the library words the first limit only.
-    let full = fill(
+/// UI §8 step 9's limits with the sample deadline filled.
+fn limits_filled() -> String {
+    fill(
         texts::FIRST_ADDRESS_LIMITS,
         &[(
             "block H (about Mon YYYY)",
-            "block 1,260,000 (about Sep 2032)",
+            &format!("block 1,260,000 ({})", deadline_date()),
         )],
-    );
-    full.split(';').next().unwrap_or_default().to_owned()
+    )
+}
+
+fn owner_heir_limits() -> String {
+    // The owner-heir set has no relative path: the library words the first limit only.
+    limits_filled()
+        .split(';')
+        .next()
+        .unwrap_or_default()
+        .to_owned()
 }
 
 fn owner_heir_people() -> (Vec<Line>, Vec<Line>) {
@@ -511,20 +629,26 @@ fn base(code: &str, preset: Preset, steps: [StepView; 9]) -> DraftView {
     DraftView {
         code: code.into(),
         presets: presets(),
-        preset_notes: notes(preset),
         preset,
+        live: false,
         manual_template: "wsh(or_d(pk(@0),and_v(v:pkh(@1),after(1260000))))".into(),
         steps,
         resume_at: None,
         reached: None,
         plates: Vec::new(),
-        plates_to_destroy: Vec::new(),
         abandon: abandon_list(),
     }
 }
 
-/// A clean `owner-heir` draft: every gate open, no refusal. Walks steps 1 to 9.
+/// A clean `owner-heir` draft on mainnet: every gate open, no refusal. Walks
+/// steps 1 to 9.
 pub fn clean_draft() -> DraftView {
+    clean_draft_for("BTC")
+}
+
+/// The clean draft with amounts in the profile's unit (UI §4.2; review
+/// GUI-M1-R2-B M2).
+pub fn clean_draft_for(unit: &str) -> DraftView {
     let (people, seats) = owner_heir_people();
     let plates = all_done_plates();
     base(
@@ -539,7 +663,7 @@ pub fn clean_draft() -> DraftView {
             step6(&plates, true),
             step7(Verdict::Open),
             step8(),
-            step9(owner_heir_limits()),
+            step9(owner_heir_limits(), unit),
         ],
     )
 }
@@ -550,7 +674,6 @@ pub fn refusals_draft() -> DraftView {
     let mut d = clean_draft();
     d.code = "FAM-3".into();
     d.preset = Preset::TwoOfThreeHeir;
-    d.preset_notes = notes(Preset::TwoOfThreeHeir);
     let people = vec![
         Line::new("Alice: creator").tag("You").tone(Tone::Quorum),
         Line::new("Carol: co-signer, makes her seed on her own device").tag("Co-signer"),
@@ -564,6 +687,10 @@ pub fn refusals_draft() -> DraftView {
         Line::new("Seat @3: seed D, made by the creator"),
     ];
     let mut s2 = step2(people, seats, 13);
+    // This draft has a hot seat (@2): UI §8 step 2's confirmation applies.
+    if let Some(sec) = s2.sections.get_mut(1) {
+        sec.lines.push(hot_seat_line());
+    }
     s2.refusals = vec![
         Refusal {
             text: "heir dana's kit spends today: its seeds satisfy a path of slot 0 that is open for a deposit at the tip at epoch 0 (thresh(2,@0,@1,@2)): the heir never holds a path that spends today".into(),
@@ -592,7 +719,6 @@ pub fn override_draft() -> DraftView {
     let mut d = clean_draft();
     d.code = "FAM-5".into();
     d.preset = Preset::ThreeOfFiveTwoHeirs;
-    d.preset_notes = notes(Preset::ThreeOfFiveTwoHeirs);
     let people = vec![
         Line::new("Alice: creator").tag("You").tone(Tone::Quorum),
         Line::new("Carol, Erin, Frank, Grace: co-signers").tag("Co-signer"),
@@ -622,16 +748,23 @@ pub fn override_draft() -> DraftView {
         source: Source::Device,
         resolution: Resolution::ReturnTo(Step::PeopleRoles),
     }];
-    d.steps[Step::FirstAddress.index()] = step9(fill(
-        texts::FIRST_ADDRESS_LIMITS,
-        &[
-            (
-                "block H (about Mon YYYY)",
-                "block 1,260,000 (about Sep 2032)",
-            ),
-            ("<library duration>", "409 days"),
-        ],
-    ));
+    d.steps[Step::FirstAddress.index()] = step9(
+        fill(
+            &limits_filled(),
+            &[("<library duration>", &format::wait_text(65_535))],
+        ),
+        "BTC",
+    );
+    d
+}
+
+/// The clean draft with step 4's result code for seed B missing: Mint is
+/// closed by its own gate, with the letter named (UI §8 step 4; review
+/// GUI-M1-R2-B M8).
+pub fn mint_waiting_draft() -> DraftView {
+    let mut d = clean_draft();
+    d.code = "FAM-4".into();
+    d.steps[Step::CheckMint.index()] = step4(false);
     d
 }
 
@@ -668,12 +801,41 @@ pub fn resumed_draft() -> DraftView {
     d.resume_at = Some(Step::Engrave);
     d.reached = Some(Step::Engrave);
     d.plates = plates;
-    d.plates_to_destroy = vec!["mr1 card, copy 1".into(), "mr1 card, copy 2".into()];
+    d
+}
+
+/// An `owner-heir` draft resumed at step 8 after its first registration (UI
+/// §8.2: live from the first registration in step 8): read-only, never
+/// abandoned (review GUI-M1-R2-B I4).
+pub fn registered_at_8_draft() -> DraftView {
+    let mut d = clean_draft();
+    d.code = "FAM-8".into();
+    d.resume_at = Some(Step::RegisterSigners);
+    d.reached = Some(Step::RegisterSigners);
+    d.plates = all_done_plates();
+    d.live = true;
     d
 }
 
 /// UI §8.1, verbatim: step 7's gate.
 pub const GATE_STEP7: &str = "Step 7 opens when step 6 has engraved every public plate and one of its two ending ticks is in";
+
+/// The stored record of the testnet4 fixture profile ("Testnet practice"):
+/// a draft left with a plate started and never marked "engraving completed"
+/// (UI §10.3). Shown at profile open as a D-2 item and in the wizard (owner
+/// question 4 default).
+pub fn store_for_testnet4() -> DraftStore {
+    store_with_unfinished_plate()
+}
+
+/// The stored record of a fixture profile: only the testnet4 profile holds an
+/// unfinished plate.
+pub fn store_for(profile: &crate::profile::ProfileView) -> DraftStore {
+    match profile.chain_label() {
+        Some("testnet4") => store_for_testnet4(),
+        _ => DraftStore::default(),
+    }
+}
 
 /// A store whose setup has a plate started and not marked "engraving
 /// completed" (UI §10.3; plan U3 Done-when).
@@ -693,5 +855,102 @@ pub fn store_clean() -> DraftStore {
             code: "FAM-1".into(),
             plates: all_done_plates(),
         }],
+    }
+}
+
+/// A model over `draft` answered by [`StandInA9`].
+pub fn model(draft: DraftView) -> WizardModel {
+    WizardModel::new(draft, Rc::new(StandInA9))
+}
+
+/// Plan A9's stand-in: hand-written answers for these drafts. TODO(plan A9,
+/// M0b): `create_plan`, `plates_to_destroy` and A2's records answer instead.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct StandInA9;
+
+/// What a change costs in these drafts once a plate is engraved: the card
+/// depends on everything (UI §8.2), so every started card copy is destroyed;
+/// the rest is sample data.
+fn sample_consequence(d: &DraftView, step: Step) -> Option<EditConsequence> {
+    let destroy: Vec<String> = d
+        .plates
+        .iter()
+        .filter(|p| p.started && p.label.starts_with("mr1 card"))
+        .map(|p| p.label.clone())
+        .collect();
+    if destroy.is_empty() {
+        return None;
+    }
+    Some(EditConsequence {
+        plates_to_destroy: destroy,
+        seeds_to_reexport: if step <= Step::PeopleRoles {
+            vec!["seed B, for seat @1".into()]
+        } else {
+            Vec::new()
+        },
+        policy_sitting: step <= Step::CheckMint,
+        registrations_to_delete: vec!["Coldcard 1: the draft registration of member (0, 0)".into()],
+    })
+}
+
+impl SafetyModel for StandInA9 {
+    fn entered(&self, draft: &DraftView, step: Step) -> Option<DraftView> {
+        // The sample registration of step 8 is recorded as the user leaves it
+        // for step 9: from then on the setup is live (UI §8.2).
+        (step == Step::FirstAddress && !draft.live).then(|| DraftView {
+            live: true,
+            ..draft.clone()
+        })
+    }
+
+    fn consent(&self, draft: &DraftView, step: Step, i: usize) -> DraftView {
+        let mut d = draft.clone();
+        let s = &mut d.steps[step.index()];
+        if i < s.refusals.len() {
+            let refusal = s.refusals.remove(i);
+            if let Resolution::Consent { flag } = &refusal.resolution {
+                s.consented.push(Consented {
+                    flag: flag.clone(),
+                    refusal,
+                });
+            } else {
+                s.refusals.insert(i, refusal);
+            }
+        }
+        d
+    }
+
+    fn withdraw(&self, draft: &DraftView, step: Step, i: usize) -> DraftView {
+        let mut d = draft.clone();
+        let s = &mut d.steps[step.index()];
+        if i < s.consented.len() {
+            let c = s.consented.remove(i);
+            s.refusals.push(c.refusal);
+        }
+        d
+    }
+
+    fn change(&self, draft: &DraftView, step: Step, edit: Edit) -> Change {
+        let consequence = sample_consequence(draft, step);
+        let mut d = draft.clone();
+        if let Edit::Preset(p) = edit {
+            d.preset = p;
+        }
+        // Every later step is to be done again in these samples; the plates
+        // to destroy lose their marks, the others keep them (A9 reports them).
+        d.reached = Some(step);
+        d.resume_at = None;
+        if let Some(c) = &consequence {
+            for p in &mut d.plates {
+                if c.plates_to_destroy.contains(&p.label) {
+                    p.started = false;
+                    p.completed = false;
+                }
+            }
+        }
+        Change {
+            draft: d,
+            consequence,
+        }
     }
 }

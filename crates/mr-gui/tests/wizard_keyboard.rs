@@ -108,8 +108,17 @@ fn keyboard_only_walk_with_space_and_return() {
     let window = screenshot::headless_window().unwrap();
     let app = open(&window);
     // A preset by Space; Advanced by Return; on to step 2 by Return.
-    let card = "3-of-5 and two heirs (3of5-2heirs). Five keyholders, two heirs with different waits. For larger, long-held savings.";
-    tab_to(&app, &window, card);
+    // The card speaks its title, mr's name and description, then its paths.
+    let presets = app.global::<WizardBridge>().get_presets();
+    let card = slint::Model::row_data(&presets, 2)
+        .unwrap()
+        .spoken
+        .to_string();
+    assert!(
+        card.starts_with("3-of-5 and two heirs (3of5-2heirs). "),
+        "{card}"
+    );
+    tab_to(&app, &window, &card);
     common::press(app.window(), " ");
     let presets = app.global::<WizardBridge>().get_presets();
     assert!(slint::Model::row_data(&presets, 2).unwrap().selected);

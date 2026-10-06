@@ -3,9 +3,12 @@
 //! where the machine lets the user go.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+use std::rc::Rc;
+
 use refugium_view::fixtures::wizard as fx;
 use refugium_view::wizard::{
-    DetailLevel, Lifecycle, Pending, Preset, Step, StepState, Verdict, WizardError, WizardModel,
+    Change, DetailLevel, DraftView, Edit, EditConsequence, Lifecycle, Pending, PlateMark, Preset,
+    Refusal, Resolution, SafetyModel, Source, Step, StepState, Verdict, WizardError, WizardModel,
 };
 
 #[test]
@@ -45,7 +48,7 @@ fn preset_names_are_mrs() {
 
 #[test]
 fn clean_draft_walks_steps_1_to_9_and_finishes() {
-    let mut m = WizardModel::new(fx::clean_draft());
+    let mut m = fx::model(fx::clean_draft());
     assert_eq!(m.current(), Step::Setup);
     assert_eq!(m.lifecycle(), Lifecycle::Draft);
     for s in &Step::ALL[1..] {
@@ -53,7 +56,7 @@ fn clean_draft_walks_steps_1_to_9_and_finishes() {
         m.proceed().unwrap();
         assert_eq!(m.current(), *s);
     }
-    // Step 8 made the setup live (UI §8 step 8, §8.2).
+    // A9 (the stand-in) recorded step 8's registration: live (UI §8.2).
     assert_eq!(m.lifecycle(), Lifecycle::Live);
     m.proceed().unwrap();
     assert_eq!(m.lifecycle(), Lifecycle::Finished);
@@ -61,8 +64,8 @@ fn clean_draft_walks_steps_1_to_9_and_finishes() {
 }
 
 #[test]
-fn live_from_leaving_step_8_and_read_only() {
-    let mut m = WizardModel::new(fx::clean_draft());
+fn live_is_a9s_answer_and_read_only() {
+    let mut m = fx::model(fx::clean_draft());
     while m.current() != Step::RegisterSigners {
         m.proceed().unwrap();
     }
@@ -79,8 +82,30 @@ fn live_from_leaving_step_8_and_read_only() {
 }
 
 #[test]
+fn resumed_at_8_after_a_registration_is_live_and_never_abandoned() {
+    // Review GUI-M1-R2-B I4: "live" is A9's field, not the step position. A
+    // draft resumed at step 8 with a registration is live at once.
+    let mut m = fx::model(fx::registered_at_8_draft());
+    assert_eq!(m.current(), Step::RegisterSigners);
+    assert_eq!(m.lifecycle(), Lifecycle::Live);
+    assert!(!m.can_abandon());
+    assert_eq!(m.request_abandon(), Err(WizardError::Live));
+    assert_eq!(m.back(), Err(WizardError::Live));
+    assert_eq!(m.go_to(Step::PeopleRoles), Err(WizardError::Live));
+    assert!(!m.can_edit());
+    assert_eq!(m.request_edit(), Err(WizardError::Live));
+    assert!(m.pending().is_none());
+    // And the same step 8 without a registration is a draft.
+    let mut d = fx::registered_at_8_draft();
+    d.live = false;
+    let m = fx::model(d);
+    assert_eq!(m.lifecycle(), Lifecycle::Draft);
+    assert!(m.can_abandon());
+}
+
+#[test]
 fn several_refusals_block_progress_together() {
-    let mut m = WizardModel::new(fx::refusals_draft());
+    let mut m = fx::model(fx::refusals_draft());
     m.proceed().unwrap();
     assert_eq!(m.current(), Step::PeopleRoles);
     assert_eq!(m.standing().len(), 3);
@@ -106,21 +131,38 @@ fn several_refusals_block_progress_together() {
 
 #[test]
 fn one_refusal_is_its_own_reason() {
-    let mut m = WizardModel::new(fx::override_draft());
+    let mut m = fx::model(fx::override_draft());
     m.proceed().unwrap();
     let text = m.view().refusals[0].text.clone();
     assert_eq!(m.continue_verdict(), Verdict::Closed(text));
 }
 
 #[test]
+fn a_steps_own_action_gate_closes_its_action() {
+    // Review GUI-M1-R2-B M8: Mint has its own gate, naming the missing letter.
+    let mut m = fx::model(fx::mint_waiting_draft());
+    for _ in 0..3 {
+        m.proceed().unwrap();
+    }
+    assert_eq!(m.current(), Step::CheckMint);
+    assert_eq!(
+        m.continue_verdict(),
+        Verdict::Closed(fx::MINT_WAITS.to_owned())
+    );
+    assert!(matches!(m.proceed(), Err(WizardError::Blocked(_))));
+}
+
+#[test]
 fn a_consent_needs_advanced_then_clears_its_refusal() {
-    let mut m = WizardModel::new(fx::override_draft());
+    let mut m = fx::model(fx::override_draft());
     m.proceed().unwrap();
     assert_eq!(m.resolve(0), Err(WizardError::NeedsAdvanced));
     assert!(matches!(m.proceed(), Err(WizardError::Blocked(_))));
     m.set_level(DetailLevel::Advanced).unwrap();
     m.resolve(0).unwrap();
-    assert!(m.is_consented(Step::PeopleRoles, 0));
+    // A9 answered: the refusal is gone and the consent is kept listed.
+    assert!(m.standing().is_empty());
+    assert_eq!(m.view().consented[0].flag, "--accept-12-word E");
     assert_eq!(m.continue_verdict(), Verdict::Open);
     m.proceed().unwrap();
     m.proceed().unwrap();
@@ -130,12 +172,115 @@ fn a_consent_needs_advanced_then_clears_its_refusal() {
     m.resolve(0).unwrap();
     assert_eq!(m.current(), Step::PeopleRoles);
     // The consent given at step 2 still holds after going back.
-    assert!(m.is_consented(Step::PeopleRoles, 0));
+    assert_eq!(m.view().consented.len(), 1);
+    // Withdrawn (review GUI-M1-R2-B M5): the refusal stands again.
+    m.withdraw(0).unwrap();
+    assert!(m.view().consented.is_empty());
+    assert_eq!(m.standing().len(), 1);
+    assert!(matches!(m.continue_verdict(), Verdict::Closed(_)));
+}
+
+/// A9 for one test: a consent exposes a second refusal; a change costs the
+/// first plate and leaves another plate's mark as A9 reports it.
+#[derive(Debug)]
+struct ScriptedA9;
+
+fn refusal(text: &str) -> Refusal {
+    Refusal {
+        text: text.into(),
+        source: Source::Mr,
+        resolution: Resolution::NoOverride,
+    }
+}
+
+impl SafetyModel for ScriptedA9 {
+    fn entered(&self, _: &DraftView, _: Step) -> Option<DraftView> {
+        None
+    }
+    fn consent(&self, d: &DraftView, step: Step, _: usize) -> DraftView {
+        let mut d = d.clone();
+        d.steps[step.index()].refusals = vec![refusal("seeds A and C have 12 words")];
+        d
+    }
+    fn withdraw(&self, d: &DraftView, _: Step, _: usize) -> DraftView {
+        d.clone()
+    }
+    fn change(&self, d: &DraftView, step: Step, _: Edit) -> Change {
+        let mut d = d.clone();
+        d.reached = Some(Step::SeedsKeys.max(step));
+        d.plates = vec![
+            PlateMark {
+                label: "card".into(),
+                started: false,
+                completed: false,
+            },
+            PlateMark {
+                label: "mk1".into(),
+                started: true,
+                completed: true,
+            },
+        ];
+        Change {
+            draft: d,
+            consequence: Some(EditConsequence {
+                plates_to_destroy: vec!["card".into()],
+                seeds_to_reexport: vec!["seed B".into()],
+                policy_sitting: true,
+                registrations_to_delete: vec!["Coldcard 1".into()],
+            }),
+        }
+    }
+}
+
+#[test]
+fn a_consent_is_a9s_answer_and_can_expose_another_refusal() {
+    // Review GUI-M1-R2-B I7: the machine never clears a refusal itself.
+    let mut m = WizardModel::new(fx::override_draft(), Rc::new(ScriptedA9));
+    m.proceed().unwrap();
+    m.set_level(DetailLevel::Manual).unwrap();
+    m.resolve(0).unwrap();
+    assert_eq!(
+        m.continue_verdict(),
+        Verdict::Closed("seeds A and C have 12 words".into())
+    );
+    assert!(matches!(m.proceed(), Err(WizardError::Blocked(_))));
+}
+
+#[test]
+fn a_change_takes_a9s_draft_marks_and_reach_unchanged() {
+    // Review GUI-M1-R2-B I5, I6, I7: the change is made first, its cost is
+    // A9's for that change, the steps left reached are A9's, and the machine
+    // never touches a plate mark.
+    let mut m = WizardModel::new(fx::resumed_draft(), Rc::new(ScriptedA9));
+    let before = m.draft().plates.clone();
+    m.go_to(Step::PeopleRoles).unwrap();
+    m.request_edit().unwrap();
+    match m.pending() {
+        Some(Pending::Edit { step, change, .. }) => {
+            assert_eq!(*step, Step::PeopleRoles);
+            let c = change.consequence.as_ref().unwrap();
+            assert_eq!(c.plates_to_destroy, ["card"]);
+            assert_eq!(c.seeds_to_reexport, ["seed B"]);
+            assert!(c.policy_sitting);
+            assert_eq!(c.registrations_to_delete, ["Coldcard 1"]);
+        }
+        other => panic!("{other:?}"),
+    }
+    // Shown after the change is made: the screen shows the changed draft.
+    assert_eq!(m.draft().plates[1].label, "mk1");
+    // "Keep everything" undoes it.
+    m.cancel().unwrap();
+    assert_eq!(m.draft().plates, before);
+    assert_eq!(m.furthest(), Step::Engrave);
+    m.request_edit().unwrap();
+    m.confirm().unwrap();
+    assert_eq!(m.furthest(), Step::SeedsKeys);
+    assert!(m.draft().plates[1].completed, "a mark A9 kept is kept");
 }
 
 #[test]
 fn closed_entry_gate_is_the_disabled_reason() {
-    let m = WizardModel::new(fx::resumed_draft());
+    let m = fx::model(fx::resumed_draft());
     assert_eq!(
         m.continue_verdict(),
         Verdict::Closed(fx::GATE_STEP7.to_owned())
@@ -144,18 +289,18 @@ fn closed_entry_gate_is_the_disabled_reason() {
 
 #[test]
 fn resume_opens_at_the_last_step() {
-    let m = WizardModel::new(fx::resumed_draft());
+    let m = fx::model(fx::resumed_draft());
     assert!(m.resumed());
     assert_eq!(m.current(), Step::Engrave);
     assert_eq!(m.resume_note().unwrap(), "Resumed at step VI, Engrave.");
     assert_eq!(m.step_state(Step::Setup), StepState::Done);
     assert_eq!(m.step_state(Step::ClosingSitting), StepState::Locked);
-    assert!(WizardModel::new(fx::clean_draft()).resume_note().is_none());
+    assert!(fx::model(fx::clean_draft()).resume_note().is_none());
 }
 
 #[test]
 fn revisiting_is_free_and_forward_only_to_reached_steps() {
-    let mut m = WizardModel::new(fx::clean_draft());
+    let mut m = fx::model(fx::clean_draft());
     for _ in 0..3 {
         m.proceed().unwrap();
     }
@@ -169,28 +314,36 @@ fn revisiting_is_free_and_forward_only_to_reached_steps() {
 }
 
 #[test]
-fn edit_before_any_plate_applies_at_once() {
-    let mut m = WizardModel::new(fx::clean_draft());
+fn edit_with_no_cost_applies_at_once() {
+    let mut m = fx::model(fx::clean_draft());
     for _ in 0..3 {
         m.proceed().unwrap();
     }
     m.go_to(Step::PeopleRoles).unwrap();
     assert!(m.can_edit());
     m.request_edit().unwrap();
+    // The stand-in A9 answers no cost (no plate engraved) and step 2 reached.
     assert!(m.pending().is_none());
     assert_eq!(m.furthest(), Step::PeopleRoles);
     assert_eq!(m.step_state(Step::SeedsKeys), StepState::Locked);
 }
 
 #[test]
-fn edit_after_a_plate_needs_the_destroy_list_confirmed() {
-    let mut m = WizardModel::new(fx::resumed_draft());
+fn edit_after_a_plate_waits_for_its_consequence_to_be_confirmed() {
+    let mut m = fx::model(fx::resumed_draft());
     m.go_to(Step::PeopleRoles).unwrap();
     m.request_edit().unwrap();
     match m.pending() {
-        Some(Pending::Edit { step, plates }) => {
+        Some(Pending::Edit { step, change, .. }) => {
             assert_eq!(*step, Step::PeopleRoles);
-            assert_eq!(plates, &fx::resumed_draft().plates_to_destroy);
+            let c = change.consequence.as_ref().unwrap();
+            assert_eq!(
+                c.plates_to_destroy,
+                ["mr1 card, copy 1", "mr1 card, copy 2"]
+            );
+            assert!(!c.seeds_to_reexport.is_empty());
+            assert!(c.policy_sitting);
+            assert!(!c.registrations_to_delete.is_empty());
         }
         other => panic!("{other:?}"),
     }
@@ -205,16 +358,21 @@ fn edit_after_a_plate_needs_the_destroy_list_confirmed() {
     // Cancel keeps everything.
     m.cancel().unwrap();
     assert_eq!(m.furthest(), Step::Engrave);
+    assert_eq!(m.draft().plates, fx::resumed_plates());
     m.request_edit().unwrap();
     m.confirm().unwrap();
     assert_eq!(m.furthest(), Step::PeopleRoles);
-    assert!(!m.draft().any_plate_engraved());
+    // A9's marks: the destroyed card copies are cleared, the mk1 plate's
+    // mark is as A9 reported it.
+    let mk1 = &m.draft().plates[2];
+    assert_eq!(mk1, &fx::resumed_plates()[2]);
+    assert!(!m.draft().plates[0].started);
     assert_eq!(m.cancel(), Err(WizardError::NothingPending));
 }
 
 #[test]
 fn abandon_is_for_drafts_and_confirmed() {
-    let mut m = WizardModel::new(fx::resumed_draft());
+    let mut m = fx::model(fx::resumed_draft());
     m.request_abandon().unwrap();
     assert_eq!(m.pending(), Some(&Pending::Abandon));
     assert!(!m.draft().abandon.is_empty());
@@ -226,7 +384,7 @@ fn abandon_is_for_drafts_and_confirmed() {
 
 #[test]
 fn preset_and_taproot_at_step_1_only() {
-    let mut m = WizardModel::new(fx::clean_draft());
+    let mut m = fx::model(fx::clean_draft());
     m.select_preset(Preset::ThreeOfFiveTwoHeirs).unwrap();
     assert_eq!(m.preset(), Preset::ThreeOfFiveTwoHeirs);
     assert_eq!(m.set_taproot(true), Err(WizardError::NeedsAdvanced));
@@ -247,14 +405,46 @@ fn preset_and_taproot_at_step_1_only() {
         m.select_preset(Preset::OwnerHeir),
         Err(WizardError::NotHere)
     );
-    // Once step 1 is passed, a preset change is an edit (UI §8.2).
+    // Once step 1 is passed, picking another preset is a change of an earlier
+    // step (UI §8.2), answered by A9: with no plate, at once.
     m.go_to(Step::Setup).unwrap();
-    assert_eq!(
-        m.select_preset(Preset::OwnerHeir),
-        Err(WizardError::NotHere)
-    );
-    m.request_edit().unwrap();
     m.select_preset(Preset::OwnerHeir).unwrap();
+    assert_eq!(m.preset(), Preset::OwnerHeir);
+    assert_eq!(m.furthest(), Step::Setup);
+    assert_eq!(m.set_taproot(true), Err(WizardError::NeedsAdvanced));
+}
+
+#[test]
+fn a_preset_change_after_engraving_shows_its_cost_with_the_new_preset() {
+    let mut m = fx::model(fx::resumed_draft());
+    m.go_to(Step::Setup).unwrap();
+    m.select_preset(Preset::ThreeOfFiveTwoHeirs).unwrap();
+    assert!(matches!(m.pending(), Some(Pending::Edit { .. })));
+    assert_eq!(m.preset(), Preset::ThreeOfFiveTwoHeirs);
+    m.cancel().unwrap();
+    assert_eq!(m.preset(), Preset::OwnerHeir);
+}
+
+#[test]
+fn each_preset_carries_mrs_own_notes_and_alternative() {
+    // Review GUI-M1-R2-B I2: the selected preset's notes, not the draft's.
+    let d = fx::clean_draft();
+    let three = d.preset_view(Preset::ThreeOfFiveTwoHeirs).unwrap();
+    assert_eq!(three.notes, [fx::MR_PRESET_PRIVACY, fx::MR_HEIR1_DUTY]);
+    assert_eq!(
+        three.alternative.as_deref(),
+        Some(fx::mr_to_deadline_alternative().as_str())
+    );
+    assert!(
+        three
+            .alternative
+            .as_ref()
+            .unwrap()
+            .contains("to-deadline row")
+    );
+    let owner = d.preset_view(Preset::OwnerHeir).unwrap();
+    assert_eq!(owner.notes, [fx::MR_PRESET_PRIVACY]);
+    assert!(owner.alternative.is_none());
 }
 
 #[test]
@@ -272,7 +462,7 @@ fn next_start_guidance_only_for_an_unfinished_plate() {
     assert_eq!(
         g,
         [
-            "Plate mr1 card, copy 2 of setup FAM-2 is not shown as \"engraving completed\". The plate is spoiled, as the resume rule treats an interrupted engraving: destroy it and engrave it again."
+            "Plate mr1 card, copy 2 of setup FAM-2 is not shown as \"engraving completed\". Did the SeedHammer finish it and show the digest? If yes, mark it \"engraving completed\": the closing sitting checks it. If not, or if you are unsure, the plate is spoiled, as the resume rule treats an interrupted engraving: destroy it and engrave it again; if custody was broken, run an image check, rows C6 and C7, before the cycle is run again. A sitting left open follows its resume rule and the wipe rule (Recovery manual)."
         ]
     );
     assert!(fx::store_clean().next_start_guidance().is_empty());
@@ -290,6 +480,8 @@ fn every_draft_has_nine_steps_in_order() {
         fx::refusals_draft(),
         fx::override_draft(),
         fx::resumed_draft(),
+        fx::mint_waiting_draft(),
+        fx::registered_at_8_draft(),
     ] {
         for (i, s) in d.steps.iter().enumerate() {
             assert_eq!(s.step, Step::ALL[i], "{}", d.code);
