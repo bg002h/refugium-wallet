@@ -1,0 +1,250 @@
+name: CI
+
+# Modelled on bg002h/mnemonic-refugium's ci.yml (plan A0): every job runs on
+# self-hosted runners (a Linux VM and a Windows VM) that bill no GitHub
+# Actions minutes. A manual run with `runners: github` uses GitHub's hosted
+# runners instead, for when the local machines are off; on a private repo
+# those bill (Windows 2x).
+#
+# Secrets (REVIEW R1 I5). mr-codec is a git dependency on the private
+# bg002h/mnemonic-refugium. Each job's FIRST build-related step,
+# "Fetch dependencies", runs scripts/ci-fetch.sh, which uses the runner's own
+# git credentials or, failing those, the repository secret MR_READ_TOKEN, and
+# fails with a clear message when neither can read the repository. The token is
+# in that step's env ONLY: never in workflow or job env, never given to an
+# action. Every later step runs with CARGO_NET_OFFLINE=true, so no build
+# script, test binary, cargo-deny or Nix build sees it or needs it.
+# actions/checkout keeps no credential on disk (persist-credentials: false).
+# Every third-party action is pinned by commit SHA.
+#
+# Linux jobs take their toolchain AND system libraries (pkg-config,
+# fontconfig, Xvfb, Mesa) from the flake's devShells (`nix develop .#... -c`),
+# never from apt: the self-hosted Ubuntu VM has no fontconfig headers and its
+# runner has no sudo. Hosted runs install Nix first; the same commands follow.
+# The devShell's cargo-deny (0.20.2) and cargo-nextest (0.9.146) are the
+# pinned versions.
+#
+# Windows (REVIEW R1 I11): the shipped Windows binary is x86_64-pc-windows-gnu
+# (addendum G-5, G-12), so the Windows jobs run the 1.92.0 gnu HOST toolchain
+# (RUSTUP_TOOLCHAIN overrides rust-toolchain.toml's host default, which is
+# MSVC on Windows) and pass --target x86_64-pc-windows-gnu. The MinGW-w64
+# toolchain that build needs (dlltool and as for raw-dylib, gcc for C deps) is
+# downloaded pinned and checksum-verified by scripts/ci-windows-mingw.sh into
+# the runner's tool cache, since nothing may be installed on the VM.
+#
+# Self-hosted Linux runner prerequisites (checked by the jobs that need them):
+# multi-user Nix with flakes; the runner user able to create unprivileged user
+# namespaces (`unshare -Urm true`); /var/lib/refugium-g13-build created once by
+# an admin, owned by the runner user, mode 0755 (scripts/g13-repro.sh).
+#
+# G-13 and G-8 run in their own workflow, g13.yml, which a newer push does not
+# cancel.
+#
+# Self-hosted Windows runner prerequisites: CARGO_TARGET_DIR set in the
+# runner's own `.env` (one per runner, never shared between runners: the
+# "Stop processes left in the target dirs" step stops every process whose image
+# is under it), and RUNNER_TOOL_CACHE, which the runner itself sets, per runner
+# (scripts/ci-windows-mingw.sh keeps its MinGW tree there).
+
+on:
+  push:
+    branches: [main, master, 'ci/**']
+    paths-ignore: ['design/**', '**/*.md']
+  pull_request:
+    paths-ignore: ['design/**', '**/*.md']
+  workflow_dispatch:
+    inputs:
+      runners:
+        description: "self-hosted (free) or github (bills minutes)"
+        type: choice
+        options: [self-hosted, github]
+        default: self-hosted
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # Every step after "Fetch dependencies" builds offline.
+  CARGO_NET_OFFLINE: 'true'
+
+jobs:
+  linux:
+    # nextest, doctests and clippy (native, and cross for the shipped
+    # x86_64-pc-windows-gnu target through the devShell's mingw), rustfmt.
+    name: linux (nextest, clippy, clippy windows-gnu, fmt)
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
+    steps:
+      # The Linux jobs share this runner's workspace, and a stopped G-13 run
+      # can leave read-only store trees under target/g13 that checkout's
+      # clean cannot remove (see g13.yml).
+      - name: Remove read-only G-13 stores left by a stopped run
+        if: inputs.runners != 'github'
+        run: |
+          if [ -d target/g13 ]; then
+            chmod -R u+w target/g13
+            rm -rf target/g13
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
+        if: inputs.runners == 'github'
+      - name: Enter the devShell once (realises it; fails early without Nix)
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo --version
+      - name: Fetch dependencies (the only step with the read token)
+        env:
+          MR_READ_TOKEN: ${{ secrets.MR_READ_TOKEN }}
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/ci-fetch.sh
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo fmt --all --check
+      # Debug profile at opt-level 2: debug_assertions (and the test hooks)
+      # stay on. Never --release here.
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo nextest run --locked --workspace --all-targets --no-fail-fast
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo test --locked --workspace --doc
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked --workspace --all-targets --target x86_64-pc-windows-gnu -- -D warnings
+
+  windows:
+    # The shipped target, natively: the 1.92.0 gnu host toolchain.
+    name: windows (nextest, clippy; x86_64-pc-windows-gnu)
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"windows-latest"' || '["self-hosted", "Windows"]') }}
+    env:
+      RUSTUP_TOOLCHAIN: '1.92.0-x86_64-pc-windows-gnu'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # A run cancelled mid-test can leave a test's mr-gui.exe running outside
+      # the runner's orphan clean-up, and Windows then refuses to replace the
+      # locked file ("failed to remove file ... mr-gui.exe: Access is denied").
+      # It runs BEFORE checkout, whose clean would hit that file first, and it
+      # needs nothing from checkout. It stops only processes whose image is
+      # under one of two directories: this runner's CARGO_TARGET_DIR, and the
+      # workspace's own target\. CARGO_TARGET_DIR is not set by this workflow:
+      # on the self-hosted runner it comes from the runner's own `.env` file
+      # (one per runner, see the prerequisites above), and it must be an
+      # absolute path (a relative one would resolve against this step's working
+      # directory, not the build's). The step prints what it checked, so a
+      # runner without it shows only the workspace line.
+      - name: Stop processes left in the target dirs by a cancelled run
+        if: inputs.runners != 'github'
+        shell: pwsh
+        run: |
+          $dirs = @()
+          if ($env:CARGO_TARGET_DIR) { $dirs += $env:CARGO_TARGET_DIR } else { Write-Output "CARGO_TARGET_DIR is not set on this runner (its .env); checking the workspace's target\ only" }
+          $dirs += (Join-Path $env:GITHUB_WORKSPACE 'target')
+          $dirs = $dirs | ForEach-Object { [System.IO.Path]::GetFullPath($_).TrimEnd('\') + '\' } | Select-Object -Unique
+          foreach ($dir in $dirs) {
+            # The listing is never silenced: a failure there must show.
+            $found = @(Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($dir, [System.StringComparison]::OrdinalIgnoreCase) })
+            Write-Output "checked $dir : $($found.Count) process(es) with an image under it"
+            foreach ($p in $found) {
+              Write-Output "stopping $($p.Id) $($p.Path)"
+              # Only this call tolerates failure: a process may exit between
+              # the listing and here.
+              Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+              try { [void]$p.WaitForExit(10000) } catch { Write-Output "could not wait for $($p.Id): $_" }
+            }
+          }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          # The self-hosted runner's GIT_CONFIG_GLOBAL is read-only, so
+          # checkout's `git config --global --add safe.directory` cannot write
+          # it (an ##[error] annotation, main and post step, though neither
+          # fails). It is not needed: the runner user owns the workspace, and
+          # the first git command in the repo (scripts/ci-fetch.sh's
+          # `git rev-parse`) fails the job if git ever calls it dubious.
+          set-safe-directory: false
+      - name: Install Rust 1.92.0 (x86_64-pc-windows-gnu host)
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy --no-self-update
+          rustc -vV
+          # Not grep -q: it exits at the match, and rustc then fails writing to the
+          # closed pipe (os error 232), which pipefail turns into a failed step.
+          rustc -vV | grep -x 'host: x86_64-pc-windows-gnu' > /dev/null
+      # raw-dylib (windows-link) needs binutils dlltool + as on PATH (rustc
+      # does not look in the toolchain's self-contained dir, and rust-mingw
+      # ships no as.exe), and secp256k1-sys needs a C compiler (rust-mingw's
+      # gcc only links). The MinGW-w64 build Rust 1.92's own dist uses;
+      # pinned, checksum-verified, cached, no admin rights.
+      - name: Provide MinGW-w64 (dlltool, as, gcc; pinned, checksum-verified)
+        run: scripts/ci-windows-mingw.sh
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        if: inputs.runners == 'github'
+      - name: Install cargo-nextest (pinned, checksum-verified)
+        uses: taiki-e/install-action@9983c65e42da123ff25d1f78505eb6de315aa172 # v2.87.20
+        with:
+          tool: cargo-nextest@0.9.146
+          fallback: none
+      - name: Fetch dependencies (the only step with the read token)
+        env:
+          MR_READ_TOKEN: ${{ secrets.MR_READ_TOKEN }}
+        run: scripts/ci-fetch.sh
+      - run: cargo nextest run --locked --workspace --all-targets --no-fail-fast --target x86_64-pc-windows-gnu
+      - run: cargo test --locked --workspace --doc --target x86_64-pc-windows-gnu
+      - run: cargo clippy --locked --workspace --all-targets --target x86_64-pc-windows-gnu -- -D warnings
+
+  policy:
+    # cargo-deny against the pinned advisory DB, the codec check, and the
+    # unwrap/expect deny check (each with its self-test).
+    name: deny, codec check, unwrap deny
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
+    steps:
+      # The Linux jobs share this runner's workspace, and a stopped G-13 run
+      # can leave read-only store trees under target/g13 that checkout's
+      # clean cannot remove (see g13.yml).
+      - name: Remove read-only G-13 stores left by a stopped run
+        if: inputs.runners != 'github'
+        run: |
+          if [ -d target/g13 ]; then
+            chmod -R u+w target/g13
+            rm -rf target/g13
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
+        if: inputs.runners == 'github'
+      - name: Fetch dependencies (the only step with the read token)
+        env:
+          MR_READ_TOKEN: ${{ secrets.MR_READ_TOKEN }}
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/ci-fetch.sh
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/deny.sh --self-test
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/codec-check.sh
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/codec-check.sh --self-test
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/check-unwrap-deny.sh
+
+  xvfb:
+    # Addendum G-4's real-window tests and the Linux no-write test (REVIEW R1
+    # I9): the real launcher, UI child and message-only child under Xvfb, from
+    # the flake's xvfb shell. Needs Nix with flakes.
+    name: real windows (Xvfb)
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
+    steps:
+      # The Linux jobs share this runner's workspace, and a stopped G-13 run
+      # can leave read-only store trees under target/g13 that checkout's
+      # clean cannot remove (see g13.yml).
+      - name: Remove read-only G-13 stores left by a stopped run
+        if: inputs.runners != 'github'
+        run: |
+          if [ -d target/g13 ]; then
+            chmod -R u+w target/g13
+            rm -rf target/g13
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
+        if: inputs.runners == 'github'
+      - name: Check Nix
+        run: nix --extra-experimental-features 'nix-command flakes' --version
+      - name: Fetch dependencies (the only step with the read token)
+        env:
+          MR_READ_TOKEN: ${{ secrets.MR_READ_TOKEN }}
+        run: nix --extra-experimental-features 'nix-command flakes' develop .#xvfb -c scripts/ci-fetch.sh
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .#xvfb -c scripts/xvfb-tests.sh

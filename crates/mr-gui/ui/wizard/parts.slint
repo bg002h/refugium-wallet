@@ -1,0 +1,575 @@
+// The create wizard's own widgets (plan U3). Every interactive element is a
+// FocusScope with an accessible role, a label, a default action and the shell's
+// visible focus ring (UI §5.5; addendum §3). One-of-N choices use selection
+// semantics, never checkboxes (addendum §3).
+import { Theme } from "../theme.slint";
+import { FocusRing, Icon, Heading } from "../widgets.slint";
+
+// How a line is drawn (refugium_view::wizard::Tone). Colour never carries
+// meaning alone (UI §5.1): action, done and outstanding lines carry an icon,
+// role lines a text tag.
+export enum WizTone { plain, muted, quorum, heir, action, done, outstanding }
+
+export struct WizLine {
+    text: string,
+    // A short text tag ("Heir", "ms1", "SEALED"); may be empty.
+    tag: string,
+    tone: WizTone,
+}
+
+export struct WizSection {
+    title: string,
+    lines: [WizLine],
+}
+
+export struct WizRefusal {
+    // Who refused: "mr", "Signer" or "Refugium".
+    source: string,
+    text: string,
+    // The way out's button label; empty when there is none (UI §10.2).
+    action: string,
+    // A note in place of, or beside, the action.
+    note: string,
+}
+
+export enum WizStepState { done, current, open, locked }
+
+export struct WizRailItem {
+    numeral: string,
+    title: string,
+    state: WizStepState,
+    // Whether the rail can take the user there (a reached step of a draft).
+    visitable: bool,
+}
+
+export struct WizPreset {
+    // mr's name, such as "owner-heir".
+    name: string,
+    // The card as spoken: title, name, mr's description and its paths.
+    spoken: string,
+    title: string,
+    blurb: string,
+    paths: [WizLine],
+    selected: bool,
+}
+
+export struct WizConfirm {
+    title: string,
+    note: string,
+    items: [WizLine],
+    confirm-label: string,
+    cancel-label: string,
+    // The safe choice (cancel) is the primary button (UI §8.2's change).
+    safe-primary: bool,
+}
+
+// A consent given on a step, kept listed with its withdraw (plan A9a).
+export struct WizConsent {
+    // "Consented: --accept-12-word E".
+    text: string,
+    // The refusal it answered, verbatim.
+    refusal: string,
+    can-withdraw: bool,
+}
+
+// Icons (24x24 stroke paths).
+export global WizIcons {
+    out property <string> warning: "M12 3l10 18H2z M12 10v5 M12 18v.5";
+    out property <string> check: "M5 12l5 5 9-10";
+    out property <string> circle: "M12 5a7 7 0 1 1 0 14a7 7 0 1 1 0-14z";
+    out property <string> lock: "M6 11h12v10H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3";
+    out property <string> info: "M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M12 11v6 M12 7.5v.5";
+}
+
+// A button with a disabled state. A disabled button stays focusable and in the
+// accessibility tree, with its reason as its description (UI §8.1: a disabled
+// "Continue" always shows its reason in text).
+export component WizButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary: false;
+    in property <bool> amber: false;
+    in property <bool> enabled: true;
+    in property <string> reason;
+    callback clicked;
+    min-height: Theme.min-target;
+    min-width: Theme.min-target;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: 10px;
+    background: !root.enabled ? transparent
+        : root.amber ? Theme.amber
+        : root.primary ? (touch.has-hover ? Theme.frost-hover : Theme.frost)
+        : (touch.has-hover ? Theme.button-hover : transparent);
+    border-width: root.enabled && (root.primary || root.amber) ? 0px : 1px;
+    border-color: Theme.control-edge;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-description: root.enabled ? "" : root.reason;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    forward-focus: focus;
+    focus := FocusScope {
+        // 12 px beyond the control: Slint scrolls the focused item's own
+        // geometry into view, so the ring (4 px outside) comes with it.
+        x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                if (root.enabled) { root.clicked(); }
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        clicked => { focus.focus(); if (root.enabled) { root.clicked(); } }
+        mouse-cursor: root.enabled ? pointer : not-allowed;
+    }
+    HorizontalLayout {
+        padding-left: 18px;
+        padding-right: 18px;
+        alignment: center;
+        Text {
+            text: root.label;
+            vertical-alignment: center;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            font-weight: root.enabled && (root.primary || root.amber) ? 600 : 500;
+            color: !root.enabled ? Theme.text-muted
+                : root.amber ? Theme.on-amber
+                : root.primary ? Theme.on-frost : Theme.text;
+            accessible-role: none;
+        }
+    }
+    if focus.has-focus: FocusRing {
+        x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
+        radius: 10px;
+        inner-ground: root.enabled && root.primary;
+    }
+}
+
+// One of the header switch's three levels (UI §8): selection semantics.
+export component ModeTab inherits Rectangle {
+    in property <string> label;
+    in property <bool> active;
+    callback picked;
+    min-height: Theme.min-target;
+    min-width: Theme.min-target;
+    border-radius: 9px;
+    background: root.active ? Theme.frost : touch.has-hover ? Theme.button-hover : transparent;
+    accessible-role: tab;
+    accessible-label: root.label;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.active;
+    accessible-action-default => { root.picked(); }
+    forward-focus: focus;
+    focus := FocusScope {
+        // 12 px beyond the control: Slint scrolls the focused item's own
+        // geometry into view, so the ring (4 px outside) comes with it.
+        x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.picked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        clicked => { focus.focus(); root.picked(); }
+        mouse-cursor: pointer;
+    }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        Text {
+            text: root.label;
+            vertical-alignment: center;
+            font-size: Theme.body-min;
+            font-weight: 500;
+            color: root.active ? Theme.on-frost : Theme.text;
+            accessible-role: none;
+        }
+    }
+    if focus.has-focus: FocusRing {
+        x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
+        radius: 9px;
+        inner-ground: root.active;
+    }
+}
+
+// The numeral disc of a rail step.
+component Disc inherits Rectangle {
+    in property <string> numeral;
+    in property <WizStepState> state;
+    width: 36px;
+    height: 36px;
+    border-radius: 18px;
+    background: root.state == WizStepState.current ? Theme.frost : transparent;
+    border-width: root.state == WizStepState.current ? 0px : 1px;
+    border-color: root.state == WizStepState.locked ? Theme.control-edge : Theme.ice;
+    accessible-role: none;
+    Text {
+        text: root.numeral;
+        font-family: Theme.display;
+        font-weight: 700;
+        font-size: 12px;
+        color: root.state == WizStepState.current ? Theme.on-frost
+            : root.state == WizStepState.locked ? Theme.text-muted : Theme.text;
+        accessible-role: none;
+    }
+}
+
+component RailBody inherits HorizontalLayout {
+    in property <WizRailItem> item;
+    padding-left: 10px;
+    padding-right: 10px;
+    spacing: 12px;
+    alignment: start;
+    Disc {
+        numeral: root.item.numeral;
+        state: root.item.state;
+        y: (parent.height - self.height) / 2;
+    }
+    Text {
+        text: root.item.title;
+        vertical-alignment: center;
+        font-size: Theme.body-min;
+        font-weight: root.item.state == WizStepState.current ? 600 : 400;
+        color: root.item.state == WizStepState.locked ? Theme.text-muted : Theme.text;
+        accessible-role: none;
+    }
+    if root.item.state == WizStepState.done: Icon {
+        d: WizIcons.check;
+        stroke: Theme.ice;
+        width: 16px;
+        height: 16px;
+        y: (parent.height - self.height) / 2;
+    }
+}
+
+// One step on the rail. A step the user can go to is a tab (one of N); a step
+// not reached, or any step of a live setup, is text with its state in words.
+export component RailStep inherits Rectangle {
+    in property <WizRailItem> item;
+    in property <int> number;
+    callback picked;
+    property <string> state-words: root.item.state == WizStepState.done ? "done"
+        : root.item.state == WizStepState.current ? "current step"
+        : root.item.state == WizStepState.open ? "reached" : "not reached yet";
+    property <string> spoken: "Step " + root.number + ", " + root.item.title + ", " + root.state-words;
+    min-height: Theme.min-target;
+    border-radius: 10px;
+    background: root.item.state == WizStepState.current ? Theme.nav-active
+        : root.item.visitable && touch.has-hover ? Theme.nav-hover : transparent;
+    if root.item.visitable || root.item.state == WizStepState.current: Rectangle {
+        accessible-role: tab;
+        accessible-label: root.spoken;
+        accessible-item-selectable: true;
+        accessible-item-selected: root.item.state == WizStepState.current;
+        accessible-action-default => { if (root.item.visitable) { root.picked(); } }
+        forward-focus: focus;
+        focus := FocusScope {
+            // 12 px beyond the control: Slint scrolls the focused item's own
+            // geometry into view, so the ring (4 px outside) comes with it.
+            x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
+            key-pressed(e) => {
+                if (e.text == " " || e.text == Key.Return) {
+                    if (root.item.visitable) { root.picked(); }
+                    return accept;
+                }
+                reject
+            }
+        }
+        RailBody { item: root.item; }
+        if focus.has-focus: FocusRing {
+            x: -4px; y: -4px; width: parent.width + 8px; height: parent.height + 8px;
+            radius: 10px;
+        }
+    }
+    if !(root.item.visitable || root.item.state == WizStepState.current): Rectangle {
+        accessible-role: text;
+        accessible-label: root.spoken;
+        RailBody { item: root.item; }
+    }
+    touch := TouchArea {
+        enabled: root.item.visitable;
+        clicked => { root.picked(); }
+        mouse-cursor: root.item.visitable ? pointer : default;
+    }
+}
+
+// A short text tag beside a line (UI §5.1: every role tile carries a text tag).
+export component Tag inherits Rectangle {
+    in property <string> label;
+    in property <color> tone: Theme.text-muted;
+    height: 22px;
+    border-radius: 11px;
+    border-width: 1px;
+    border-color: root.tone;
+    horizontal-stretch: 0;
+    accessible-role: none;
+    HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 9px;
+        Text {
+            text: root.label;
+            vertical-alignment: center;
+            font-size: Theme.tag-min;
+            font-weight: 600;
+            letter-spacing: 0.6px;
+            color: root.tone;
+            accessible-role: none;
+        }
+    }
+}
+
+// One line of a step's content, with its icon and tag. Spoken as one text:
+// the tag and the state are part of the label (addendum §3).
+export component LineRow inherits Rectangle {
+    in property <WizLine> line;
+    property <color> tone: root.line.tone == WizTone.muted ? Theme.text-muted
+        : root.line.tone == WizTone.quorum ? Theme.ice-light
+        : root.line.tone == WizTone.heir ? Theme.heir
+        : root.line.tone == WizTone.action ? Theme.amber
+        : root.line.tone == WizTone.outstanding ? Theme.text-muted
+        : Theme.text;
+    property <string> state-words: root.line.tone == WizTone.action ? "Needs you: "
+        : root.line.tone == WizTone.done ? "Done: "
+        : root.line.tone == WizTone.outstanding ? "Outstanding: " : "";
+    accessible-role: text;
+    accessible-label: root.state-words + (root.line.tag != "" ? root.line.tag + ": " : "") + root.line.text;
+    HorizontalLayout {
+        spacing: 10px;
+        if root.line.tone == WizTone.action: Icon {
+            d: WizIcons.warning; stroke: Theme.amber; y: 2px;
+        }
+        if root.line.tone == WizTone.done: Icon {
+            d: WizIcons.check; stroke: Theme.ice; y: 2px;
+        }
+        if root.line.tone == WizTone.outstanding: Icon {
+            d: WizIcons.circle; stroke: Theme.control-edge; y: 2px;
+        }
+        if root.line.tone != WizTone.action && root.line.tone != WizTone.done
+            && root.line.tone != WizTone.outstanding: Rectangle {
+            width: 18px;
+            Rectangle {
+                x: 5px; y: 8px; width: 7px; height: 7px; border-radius: 3.5px;
+                background: root.line.tone == WizTone.quorum ? Theme.ice
+                    : root.line.tone == WizTone.heir ? Theme.heir : Theme.control-edge;
+            }
+        }
+        if root.line.tag != "": VerticalLayout {
+            alignment: start;
+            Tag { label: root.line.tag; tone: root.tone; }
+        }
+        Text {
+            text: root.line.text;
+            horizontal-stretch: 1;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: root.tone;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+    }
+}
+
+// A titled group of lines.
+export component SectionCard inherits Rectangle {
+    in property <WizSection> section;
+    border-radius: 14px;
+    background: Theme.panel;
+    border-width: 1px;
+    border-color: Theme.line;
+    VerticalLayout {
+        padding: 18px;
+        spacing: 10px;
+        Text {
+            text: root.section.title;
+            font-size: Theme.body-size;
+            font-weight: 600;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        for l in root.section.lines: LineRow { line: l; }
+    }
+}
+
+// One preset card (UI §8 step 1), as in the approved mockup. One of three:
+// a radio button.
+export component PresetCard inherits Rectangle {
+    in property <WizPreset> preset;
+    callback picked;
+    border-radius: 16px;
+    background: root.preset.selected ? Theme.panel-raised : Theme.panel;
+    border-width: 1px;
+    border-color: root.preset.selected ? Theme.ice : Theme.control-edge;
+    accessible-role: radio-button;
+    accessible-label: root.preset.spoken;
+    accessible-checkable: true;
+    accessible-checked: root.preset.selected;
+    accessible-action-default => { root.picked(); }
+    forward-focus: focus;
+    focus := FocusScope {
+        // 12 px beyond the control: Slint scrolls the focused item's own
+        // geometry into view, so the ring (4 px outside) comes with it.
+        x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.picked();
+                return accept;
+            }
+            reject
+        }
+    }
+    TouchArea {
+        clicked => { focus.focus(); root.picked(); }
+        mouse-cursor: pointer;
+    }
+    VerticalLayout {
+        padding: 20px;
+        spacing: 12px;
+        alignment: start;
+        HorizontalLayout {
+            spacing: 8px;
+            Heading { text: root.preset.title; font-size: 19px; horizontal-stretch: 1; wrap: word-wrap; }
+            if root.preset.selected: VerticalLayout {
+                alignment: start;
+                Tag { label: "Selected"; tone: Theme.ice-light; }
+            }
+        }
+        Text {
+            text: root.preset.name;
+            font-family: Theme.mono;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
+        }
+        Text {
+            text: root.preset.blurb;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
+            wrap: word-wrap;
+        }
+        Rectangle { height: 1px; background: Theme.line-soft; }
+        for p in root.preset.paths: LineRow { line: p; }
+    }
+    if focus.has-focus: FocusRing {
+        x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
+        radius: 16px;
+    }
+}
+
+// An amber card: a refusal or a next-start guidance, with its icon.
+export component AmberCard inherits Rectangle {
+    in property <string> lead;
+    in property <string> body;
+    border-radius: 14px;
+    background: Theme.amber-ground;
+    border-width: 1px;
+    border-color: Theme.amber;
+    accessible-role: text;
+    accessible-label: root.lead + ": " + root.body;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 12px;
+            Icon { d: WizIcons.warning; stroke: Theme.amber; y: 1px; }
+            VerticalLayout {
+                spacing: 4px;
+                horizontal-stretch: 1;
+                Text {
+                    text: root.lead;
+                    font-size: Theme.tag-min;
+                    font-weight: 600;
+                    letter-spacing: 1.2px;
+                    color: Theme.amber;
+                    accessible-role: none;
+                }
+                Text {
+                    text: root.body;
+                    font-size: Theme.body-size;
+                    color: Theme.amber-pale;
+                    wrap: word-wrap;
+                    accessible-role: none;
+                }
+            }
+        }
+        @children
+    }
+}
+
+// A neutral note: the stand-in marker, the resume note.
+export component NoteCard inherits Rectangle {
+    in property <string> lead;
+    in property <string> body;
+    in property <string> icon: WizIcons.info;
+    border-radius: 12px;
+    background: Theme.panel-deep;
+    border-width: 1px;
+    border-color: Theme.control-edge;
+    accessible-role: text;
+    accessible-label: root.lead + ": " + root.body;
+    HorizontalLayout {
+        padding: 14px;
+        spacing: 12px;
+        Icon { d: root.icon; stroke: Theme.ice; y: 1px; }
+        VerticalLayout {
+            spacing: 4px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.lead;
+                font-size: Theme.tag-min;
+                font-weight: 600;
+                letter-spacing: 1.2px;
+                color: Theme.ice-light;
+                accessible-role: none;
+            }
+            Text {
+                text: root.body;
+                font-size: Theme.body-min;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+        }
+        @children
+    }
+}
+
+// Where a secret would be typed. The secret widget (plan U1, on A5's locked
+// arena) is not built yet, so this is a marked placeholder and never a text
+// field: nothing can be typed here (UI §10.1).
+export component SecretPlaceholder inherits Rectangle {
+    in property <string> label;
+    min-height: 64px;
+    border-radius: 12px;
+    background: Theme.panel-deep;
+    border-width: 1px;
+    border-color: Theme.control-edge;
+    accessible-role: text;
+    accessible-label: root.label + ", placeholder: the secret widget (plan U1) is not built yet";
+    HorizontalLayout {
+        padding: 16px;
+        spacing: 12px;
+        Icon { d: WizIcons.lock; stroke: Theme.text-muted; y: (parent.height - self.height) / 2; }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: root.label;
+                font-size: Theme.body-size;
+                font-weight: 600;
+                color: Theme.text;
+                accessible-role: none;
+            }
+            Text {
+                text: "Placeholder: the secret widget (plan U1) is not built yet; nothing can be typed here.";
+                font-size: Theme.body-min;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+        }
+    }
+}

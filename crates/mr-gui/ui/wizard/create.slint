@@ -1,0 +1,439 @@
+// Create wizard (UI §8; plan U3), steps 1 to 9.
+//
+// The screen renders refugium-view's wizard model (src/wizard.rs fills
+// WizardBridge) and holds no rule: every verdict, refusal, list and text comes
+// from the model, which until plan A9 and the mr library (M0) exist is fed from
+// stand-in fixtures (refugium_view::fixtures::wizard). Leaving the wizard goes
+// through `ShellBridge.navigate(Route.overview)`. The step rail stacks above the
+// content on a narrow window (UI §6).
+import { Theme } from "../theme.slint";
+import { Heading, Kicker, Icon } from "../widgets.slint";
+import { ShellBridge, Route } from "../bridge.slint";
+import {
+    WizTone, WizLine, WizSection, WizRefusal, WizStepState, WizRailItem, WizPreset, WizConfirm,
+    WizConsent, WizButton, ModeTab, RailStep, LineRow, SectionCard, PresetCard, AmberCard,
+    NoteCard, SecretPlaceholder, Tag, WizIcons,
+} from "parts.slint";
+
+export { WizTone, WizLine, WizSection, WizRefusal, WizStepState, WizRailItem, WizPreset, WizConfirm, WizConsent }
+
+export global WizardBridge {
+    // --- Set by Rust only (src/wizard.rs), from refugium_view::wizard ---
+    // The header switch: 0 Guided, 1 Advanced, 2 Manual.
+    in property <int> level: 0;
+    in property <[string]> levels: ["Guided", "Advanced", "Manual"];
+    // "NEW SETUP · FAM-1".
+    in property <string> kicker;
+    // The open profile's network (UI §4.2).
+    in property <string> network;
+    in property <[WizRailItem]> rail;
+    // The current step, 1 to 9.
+    in property <int> step: 1;
+    in property <string> step-kicker;
+    // The kicker as spoken: "Step 6 of 9" (review GUI-M1-R2-B N3).
+    in property <string> step-spoken;
+    in property <string> heading;
+    in property <string> intro;
+    // UI §10.3's next-start guidance, one per unfinished plate.
+    in property <[string]> guidance;
+    // UI §8.2 "Resume".
+    in property <string> resume-note;
+    // What on this step is stand-in, naming its plan id.
+    in property <string> stand-in;
+    // Step 1: the preset cards, mr's notes, Manual's template.
+    in property <bool> show-presets;
+    in property <[WizPreset]> presets;
+    // The selected preset's mr notes, and its to-deadline alternative.
+    in property <[string]> preset-notes;
+    in property <string> preset-alternative;
+    in property <bool> show-taproot;
+    in property <bool> taproot;
+    in property <bool> show-template;
+    in property <string> template;
+    in property <[WizSection]> sections;
+    // A secret entry's label; empty when the step has none.
+    in property <string> secret-placeholder;
+    in property <[WizRefusal]> refusals;
+    // Consents given on this step, each with its withdraw.
+    in property <[WizConsent]> consents;
+    in property <string> withdraw-label: "Withdraw";
+    // A pending confirmation (UI §8.2: a change after the first plate, abandon).
+    in property <bool> confirming;
+    in property <WizConfirm> confirm;
+    // The revisit note and its "Change this step" (UI §8.2).
+    in property <string> revisit-lead;
+    in property <string> revisit-note;
+    in property <bool> can-edit;
+    in property <bool> can-back;
+    in property <bool> can-abandon;
+    in property <string> action-label: "Continue";
+    in property <bool> can-proceed;
+    // The disabled reason, always in text (UI §8.1).
+    in property <string> blocked-reason;
+
+    // --- Asks Rust; Rust decides ---
+    callback set-level(int);
+    callback pick-preset(int);
+    callback toggle-taproot();
+    callback go-to(int);
+    callback proceed();
+    callback back();
+    callback resolve(int);
+    callback withdraw(int);
+    callback request-edit();
+    callback request-abandon();
+    callback confirm-pending();
+    callback cancel-pending();
+}
+
+component Rail inherits VerticalLayout {
+    spacing: 4px;
+    alignment: start;
+    accessible-role: tab-list;
+    accessible-label: "Steps";
+    for item[i] in WizardBridge.rail: RailStep {
+        item: item;
+        number: i + 1;
+        picked => { WizardBridge.go-to(i + 1); }
+    }
+}
+
+component ModeSwitch inherits Rectangle {
+    border-radius: 12px;
+    background: Theme.panel;
+    border-width: 1px;
+    border-color: Theme.control-edge;
+    horizontal-stretch: 0;
+    accessible-role: tab-list;
+    accessible-label: "Detail level";
+    HorizontalLayout {
+        padding: 4px;
+        spacing: 4px;
+        for m[i] in WizardBridge.levels: ModeTab {
+            label: m;
+            active: i == WizardBridge.level;
+            picked => { WizardBridge.set-level(i); }
+        }
+    }
+}
+
+// A Rectangle around the layout, not a component that inherits one: as a
+// layout-inheriting component, its conditional rows were laid out but not
+// counted in the size its parent saw (Slint 1.18.1), so the step ran past
+// its own bottom and the page could not scroll to Continue (tests/scroll.rs).
+component StepBody inherits Rectangle {
+    in property <bool> narrow;
+    // The height the rows really take: the layout's own preferred height came
+    // out short (by the conditional "Continue is disabled" row and wrapped
+    // cards, Slint 1.18.1), so the marker after the last row measures it.
+    min-height: step-end.y + step-end.height;
+    preferred-height: self.min-height;
+    VerticalLayout {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: self.preferred-height;
+        spacing: 18px;
+        alignment: start;
+
+        VerticalLayout {
+            spacing: 8px;
+            Kicker {
+                text: WizardBridge.step-kicker;
+                accessible-role: text;
+                accessible-label: WizardBridge.step-spoken;
+            }
+            Heading { text: WizardBridge.heading; font-size: 30px; wrap: word-wrap; }
+            Text {
+                text: WizardBridge.intro;
+                font-size: 16px;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+        }
+
+        if WizardBridge.revisit-note != "": HorizontalLayout {
+            spacing: 14px;
+            NoteCard {
+                horizontal-stretch: 1;
+                lead: WizardBridge.revisit-lead;
+                body: WizardBridge.revisit-note;
+            }
+            if WizardBridge.can-edit: VerticalLayout {
+                alignment: center;
+                WizButton {
+                    label: "Change this step";
+                    clicked => { WizardBridge.request-edit(); }
+                }
+            }
+        }
+
+        for r[i] in WizardBridge.refusals: AmberCard {
+            lead: "REFUSED BY " + r.source;
+            body: r.text;
+            if r.action != "" || r.note != "": HorizontalLayout {
+                padding-left: 30px;
+                spacing: 12px;
+                alignment: start;
+                if r.action != "": WizButton {
+                    label: r.action;
+                    clicked => { WizardBridge.resolve(i); }
+                }
+                if r.note != "": Text {
+                    text: r.note;
+                    vertical-alignment: center;
+                    font-size: Theme.body-min;
+                    color: Theme.amber-pale;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        for c[i] in WizardBridge.consents: NoteCard {
+            lead: c.text;
+            body: c.refusal;
+            icon: WizIcons.check;
+            if c.can-withdraw: VerticalLayout {
+                alignment: center;
+                WizButton {
+                    label: WizardBridge.withdraw-label;
+                    clicked => { WizardBridge.withdraw(i); }
+                }
+            }
+        }
+
+        if WizardBridge.confirming: AmberCard {
+            lead: WizardBridge.confirm.title;
+            body: WizardBridge.confirm.note;
+            VerticalLayout {
+                padding-left: 30px;
+                spacing: 8px;
+                for l in WizardBridge.confirm.items: LineRow { line: l; }
+            }
+            HorizontalLayout {
+                padding-left: 30px;
+                spacing: 12px;
+                alignment: start;
+                WizButton {
+                    label: WizardBridge.confirm.cancel-label;
+                    primary: WizardBridge.confirm.safe-primary;
+                    clicked => { WizardBridge.cancel-pending(); }
+                }
+                WizButton {
+                    label: WizardBridge.confirm.confirm-label;
+                    amber: !WizardBridge.confirm.safe-primary;
+                    clicked => { WizardBridge.confirm-pending(); }
+                }
+            }
+        }
+
+        if WizardBridge.stand-in != "": NoteCard {
+            lead: "STAND-IN";
+            body: WizardBridge.stand-in;
+        }
+
+        // Step 1: the presets (Guided, Advanced) or Manual's template.
+        if WizardBridge.show-presets && !root.narrow: HorizontalLayout {
+            spacing: 14px;
+            for p[i] in WizardBridge.presets: PresetCard {
+                preset: p;
+                preferred-width: 1px;
+                horizontal-stretch: 1;
+                picked => { WizardBridge.pick-preset(i); }
+            }
+        }
+        if WizardBridge.show-presets && root.narrow: VerticalLayout {
+            spacing: 14px;
+            for p[i] in WizardBridge.presets: PresetCard {
+                preset: p;
+                picked => { WizardBridge.pick-preset(i); }
+            }
+        }
+        if WizardBridge.show-taproot: HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            WizButton {
+                label: WizardBridge.taproot ? "Use wsh (the default)" : "Use taproot (-tr)";
+                clicked => { WizardBridge.toggle-taproot(); }
+            }
+            Text {
+                text: WizardBridge.taproot ? "Taproot (-tr) chosen" : "wsh chosen";
+                vertical-alignment: center;
+                font-size: Theme.body-min;
+                color: Theme.text-muted;
+            }
+        }
+        if WizardBridge.show-template: Rectangle {
+            border-radius: 14px;
+            background: Theme.panel;
+            border-width: 1px;
+            border-color: Theme.line;
+            VerticalLayout {
+                padding: 18px;
+                spacing: 10px;
+                Text {
+                    text: "Your own template (miniscript with @N keys). The library checks that it can become a wallet set before going on.";
+                    font-size: Theme.body-min;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
+                Rectangle {
+                    border-radius: 10px;
+                    background: Theme.panel-deep;
+                    border-width: 1px;
+                    border-color: Theme.control-edge;
+                    VerticalLayout {
+                        padding: 14px;
+                        Text {
+                            text: WizardBridge.template;
+                            font-family: Theme.mono;
+                            font-size: Theme.body-min;
+                            color: Theme.ice-light;
+                            wrap: char-wrap;
+                        }
+                    }
+                }
+                Text {
+                    text: "Template entry and admission are plan A9a's; shown here read-only.";
+                    font-size: Theme.body-min;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        if WizardBridge.preset-notes.length > 0 || WizardBridge.preset-alternative != "": VerticalLayout {
+            spacing: 6px;
+            for n in WizardBridge.preset-notes: LineRow {
+                line: { text: n, tag: "mr", tone: WizTone.muted };
+            }
+            if WizardBridge.preset-alternative != "": LineRow {
+                line: { text: WizardBridge.preset-alternative, tag: "mr", tone: WizTone.muted };
+            }
+        }
+
+        for s in WizardBridge.sections: SectionCard { section: s; }
+
+        if WizardBridge.secret-placeholder != "": SecretPlaceholder {
+            label: WizardBridge.secret-placeholder;
+        }
+
+        // The actions. A disabled primary action always shows its reason in text.
+        if !WizardBridge.can-proceed && WizardBridge.blocked-reason != "": HorizontalLayout {
+            spacing: 10px;
+            Icon { d: WizIcons.warning; stroke: Theme.amber; y: 1px; }
+            Text {
+                horizontal-stretch: 1;
+                text: WizardBridge.action-label + " is disabled: " + WizardBridge.blocked-reason;
+                font-size: Theme.body-min;
+                color: Theme.amber;
+                wrap: word-wrap;
+            }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: end;
+            if WizardBridge.can-back: WizButton {
+                label: "Back";
+                clicked => { WizardBridge.back(); }
+            }
+            WizButton {
+                label: WizardBridge.action-label;
+                primary: true;
+                enabled: WizardBridge.can-proceed;
+                reason: WizardBridge.blocked-reason;
+                clicked => { WizardBridge.proceed(); }
+            }
+        }
+        step-end := Rectangle { height: 0px; }
+    }
+}
+
+// Leaving keeps the draft (UI §8.2 "Resume"); abandoning is for drafts only.
+component Exits inherits HorizontalLayout {
+    spacing: 10px;
+    alignment: start;
+    WizButton {
+        label: "Leave for now";
+        clicked => { ShellBridge.navigate(Route.overview); }
+    }
+    if WizardBridge.can-abandon: WizButton {
+        label: "Abandon this draft";
+        clicked => { WizardBridge.request-abandon(); }
+    }
+}
+
+export component CreateWizardScreen inherits Rectangle {
+    property <bool> narrow: root.width < 900px;
+    // The wizard scrolls inside itself, as the dashboard does: the shell's
+    // routed content is not a layout, so it cannot size its Flickable to a
+    // screen (R1 open risk). Slint scrolls this Flickable to a control that
+    // takes the focus (i-slint-core 1.18.1 `publish_focus_item` ->
+    // `try_scroll_into_visible`); tests/scroll.rs checks Tab and the wheel.
+    page := Flickable {
+        content-height: max(self.height, body.preferred-height);
+        body := VerticalLayout {
+            x: 0;
+            y: 0;
+            width: page.width;
+            // Its own size, not the viewport's.
+            height: self.preferred-height;
+            padding-top: 28px;
+            padding-left: root.narrow ? 20px : 40px;
+            padding-right: root.narrow ? 20px : 40px;
+            padding-bottom: 32px;
+            spacing: 20px;
+            alignment: start;
+
+            // Header: the setup, the network, the detail-level switch (UI §8).
+            if !root.narrow: HorizontalLayout {
+                spacing: 16px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 6px;
+                    Kicker { text: WizardBridge.kicker; }
+                    Text {
+                        text: "On " + WizardBridge.network;
+                        font-size: Theme.body-min;
+                        color: Theme.text-muted;
+                    }
+                }
+                VerticalLayout { alignment: center; Exits { } }
+                VerticalLayout { alignment: center; ModeSwitch { } }
+            }
+            if root.narrow: VerticalLayout {
+                spacing: 10px;
+                Kicker { text: WizardBridge.kicker; }
+                Text {
+                    text: "On " + WizardBridge.network;
+                    font-size: Theme.body-min;
+                    color: Theme.text-muted;
+                }
+                HorizontalLayout { alignment: start; ModeSwitch { } }
+                Exits { }
+            }
+
+            for g in WizardBridge.guidance: AmberCard {
+                lead: "WORK IN PROGRESS";
+                body: g;
+            }
+            if WizardBridge.resume-note != "": NoteCard {
+                lead: "RESUMED";
+                body: WizardBridge.resume-note;
+            }
+
+            if !root.narrow: HorizontalLayout {
+                spacing: 32px;
+                Rail { width: 230px; }
+                StepBody { horizontal-stretch: 1; narrow: false; }
+            }
+            if root.narrow: VerticalLayout {
+                spacing: 24px;
+                Rail { }
+                Rectangle { height: 1px; background: Theme.line; }
+                StepBody { narrow: true; }
+            }
+
+        }
+        }
+}

@@ -1,0 +1,4 @@
+# mr-codec comes from a private git repository: let cargo use the git CLI,
+# which honours the user's (or the CI runner's) credential helpers and proxy.
+[net]
+git-fetch-with-cli = true

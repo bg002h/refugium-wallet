@@ -1,0 +1,241 @@
+//! The command line (addendum G-4, G-5a, G-18).
+//!
+//! User flags: `--software-render`, `--diagnostic`, `--check-libs`,
+//! `--screenshot DIR [SCALE]`, `--version`. The two `--internal-*` arguments
+//! are the launcher's, for its children.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
+
+use std::ffi::OsString;
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+use crate::diagnostics::{to_stderr, to_stdout};
+use crate::launcher::{self, LaunchOptions, Renderer};
+
+/// The `--screenshot` scale range (R1-N1): outside it, a frame is empty or
+/// its buffer is gigabytes.
+pub const SCALE_MIN: f32 = 0.5;
+/// See [`SCALE_MIN`].
+pub const SCALE_MAX: f32 = 4.0;
+
+/// The UI child's argument; the renderer name follows it.
+pub const UI_CHILD: &str = "--internal-ui-child";
+/// The message-only child's argument; the message follows it.
+pub const MESSAGE_CHILD: &str = "--internal-message-child";
+/// The environment switch for the software renderer (G-4).
+pub const SOFTWARE_RENDER_VAR: &str = "REFUGIUM_SOFTWARE_RENDER";
+
+/// What to run.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Mode {
+    /// The launcher (the normal start).
+    Launch(LaunchOptions),
+    /// The UI child.
+    UiChild {
+        /// Its renderer.
+        renderer: Renderer,
+        /// `--diagnostic`.
+        diagnostic: bool,
+    },
+    /// The message-only child.
+    MessageChild {
+        /// The message.
+        message: String,
+    },
+    /// Print the library check and exit.
+    CheckLibs,
+    /// Render the shell headlessly to PNGs (G-18).
+    Screenshot {
+        /// Output directory.
+        dir: PathBuf,
+        /// Scale factor.
+        scale: f32,
+    },
+    /// Print the version.
+    Version,
+    /// An unknown argument.
+    Usage(String),
+}
+
+/// Parse the arguments (without the program name) and the environment switch.
+pub fn parse(args: &[String], software_env: bool) -> Mode {
+    let mut opts = LaunchOptions {
+        software_only: software_env,
+        diagnostic: false,
+    };
+    let mut i = 0;
+    let mut child_renderer = None;
+    while let Some(a) = args.get(i) {
+        match a.as_str() {
+            "--software-render" => opts.software_only = true,
+            "--diagnostic" => opts.diagnostic = true,
+            "--check-libs" => return Mode::CheckLibs,
+            "--version" => return Mode::Version,
+            "--screenshot" => {
+                let dir = args
+                    .get(i + 1)
+                    .map_or_else(|| PathBuf::from("."), PathBuf::from);
+                let scale = match args.get(i + 2) {
+                    None => 1.0,
+                    Some(s) => match s.parse::<f32>() {
+                        Ok(v) if (SCALE_MIN..=SCALE_MAX).contains(&v) => v,
+                        _ => return Mode::Usage(s.clone()),
+                    },
+                };
+                return Mode::Screenshot { dir, scale };
+            }
+            UI_CHILD => {
+                let Some(r) = args.get(i + 1).and_then(|s| Renderer::from_name(s)) else {
+                    return Mode::Usage(a.clone());
+                };
+                child_renderer = Some(r);
+                i += 1;
+            }
+            MESSAGE_CHILD => {
+                return Mode::MessageChild {
+                    message: args.get(i + 1).cloned().unwrap_or_default(),
+                };
+            }
+            other => return Mode::Usage(other.to_owned()),
+        }
+        i += 1;
+    }
+    match child_renderer {
+        Some(renderer) => Mode::UiChild {
+            renderer,
+            diagnostic: opts.diagnostic,
+        },
+        None => Mode::Launch(opts),
+    }
+}
+
+/// The binary's entry point.
+pub fn main_with(args: impl Iterator<Item = OsString>) -> ExitCode {
+    let args: Vec<String> = args
+        .skip(1)
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    let software_env = std::env::var_os(SOFTWARE_RENDER_VAR).is_some_and(|v| v == "1");
+    match parse(&args, software_env) {
+        Mode::Launch(opts) => launcher::run(opts),
+        Mode::UiChild {
+            renderer,
+            diagnostic,
+        } => crate::child::run_ui_child(renderer, diagnostic),
+        Mode::MessageChild { message } => crate::message_child::run(&message),
+        Mode::CheckLibs => {
+            let check = crate::libcheck::check();
+            to_stdout(format_args!("{}", crate::libcheck::report(&check)));
+            // Non-zero when no window can open, so a script or the tarball
+            // README's guidance can test it (R1-M11; addendum G-4 step 1).
+            if check.window_system_ok() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
+        Mode::Screenshot { dir, scale } => match crate::screenshot::run(&dir, scale) {
+            Ok(files) => {
+                for f in files {
+                    to_stdout(format_args!("wrote {}\n", f.display()));
+                }
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                to_stderr(format_args!("screenshot failed: {e}\n"));
+                ExitCode::FAILURE
+            }
+        },
+        Mode::Version => {
+            to_stdout(format_args!("mr-gui {}\n", launcher::VERSION));
+            ExitCode::SUCCESS
+        }
+        Mode::Usage(arg) => {
+            to_stderr(format_args!(
+                "mr-gui: unknown or invalid argument {arg:?}\n\
+                 usage: mr-gui [--software-render] [--diagnostic] | --check-libs | \
+                 --screenshot DIR [SCALE {SCALE_MIN} to {SCALE_MAX}] | --version\n"
+            ));
+            ExitCode::from(2)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn s(v: &[&str]) -> Vec<String> {
+        v.iter().map(|x| (*x).to_owned()).collect()
+    }
+
+    #[test]
+    fn launcher_flags() {
+        assert_eq!(parse(&[], false), Mode::Launch(LaunchOptions::default()));
+        assert_eq!(
+            parse(&s(&["--software-render", "--diagnostic"]), false),
+            Mode::Launch(LaunchOptions {
+                software_only: true,
+                diagnostic: true
+            })
+        );
+        assert_eq!(
+            parse(&[], true),
+            Mode::Launch(LaunchOptions {
+                software_only: true,
+                diagnostic: false
+            })
+        );
+    }
+
+    #[test]
+    fn children() {
+        assert_eq!(
+            parse(&s(&[UI_CHILD, "software", "--diagnostic"]), false),
+            Mode::UiChild {
+                renderer: Renderer::Software,
+                diagnostic: true
+            }
+        );
+        assert_eq!(
+            parse(&s(&[UI_CHILD, "skia"]), false),
+            Mode::Usage(UI_CHILD.into())
+        );
+        assert_eq!(
+            parse(&s(&[MESSAGE_CHILD, "hi"]), false),
+            Mode::MessageChild {
+                message: "hi".into()
+            }
+        );
+    }
+
+    #[test]
+    fn tools() {
+        assert_eq!(parse(&s(&["--check-libs"]), false), Mode::CheckLibs);
+        assert_eq!(
+            parse(&s(&["--screenshot", "out", "2"]), false),
+            Mode::Screenshot {
+                dir: "out".into(),
+                scale: 2.0
+            }
+        );
+        assert_eq!(
+            parse(&s(&["--bogus"]), false),
+            Mode::Usage("--bogus".into())
+        );
+        // R1-N1: NaN, negative, zero and huge scales are refused.
+        for bad in ["NaN", "-1", "0", "100", "inf", "x"] {
+            assert_eq!(
+                parse(&s(&["--screenshot", "out", bad]), false),
+                Mode::Usage(bad.into())
+            );
+        }
+        assert_eq!(
+            parse(&s(&["--screenshot", "out"]), false),
+            Mode::Screenshot {
+                dir: "out".into(),
+                scale: 1.0
+            }
+        );
+    }
+}

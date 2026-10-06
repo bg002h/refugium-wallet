@@ -1,0 +1,3 @@
+# Addendum G-5a / plan A0: unwrap and expect are denied outside tests only.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

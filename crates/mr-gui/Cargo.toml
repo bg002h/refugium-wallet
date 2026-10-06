@@ -1,0 +1,66 @@
+[package]
+name = "mr-gui"
+description = "Refugium Wallet desktop app (Slint)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+# No [lints] table here on purpose: the generated Slint module emits
+# `.unwrap()`. Each hand-written module carries
+# `#![deny(clippy::unwrap_used, clippy::expect_used)]` (addendum G-5a).
+
+[lib]
+name = "mr_gui"
+path = "src/lib.rs"
+
+[[bin]]
+name = "mr-gui"
+path = "src/main.rs"
+
+[dependencies]
+slint = { workspace = true }
+refugium-view = { workspace = true }
+mr-codec = { workspace = true }
+# G-18's PNG encoder: the same png 0.18 Slint's image loading already links.
+png = "0.18"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# G-4 step 1's dlopen check; the libc the graph already holds.
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+# G-4/G-5a's MessageBoxW and AttachConsole: the windows-sys 0.52 winit 0.30.13
+# already links, so no second copy (features only).
+windows-sys = { version = "0.52", features = [
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+# tests/launcher_windows.rs: CreateProcessW without handles, console reads
+# (G-5a's three cases), reading a message box from outside the process, and a
+# kill-on-close job so a hung case cannot outlive the test.
+# Same windows-sys 0.52, more features.
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { version = "0.52", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+slint-build = { workspace = true }
+
+[dev-dependencies]
+i-slint-backend-testing = { workspace = true }
+i-slint-core = { workspace = true }
+skrifa = { workspace = true }

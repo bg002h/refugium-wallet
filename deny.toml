@@ -1,0 +1,49 @@
+# cargo-deny (plan A0 "supply chain"; addendum P-9). Run through
+# scripts/deny.sh, which pins the advisory database and runs cargo-deny with the
+# root `--offline` flag, so the database is never fetched by the check itself
+# (cargo-deny 0.20.2 `check.rs`: offline => `Fetch::Disallow(maximum-db-staleness)`).
+# Checked against cargo-deny 0.20.2's source.
+
+[graph]
+targets = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-gnu"]
+all-features = false
+
+[advisories]
+# Relative to the repository root, where scripts/deny.sh runs.
+db-path = "target/advisory-dbs"
+db-urls = ["https://github.com/rustsec/advisory-db"]
+# cargo-deny measures this against the local fetch time (FETCH_HEAD's mtime,
+# 0.20.2 `git.rs` get_fetch_time), not the pinned commit's age, so
+# scripts/deny.sh also refuses a pinned commit older than this.
+maximum-db-staleness = "P30D"
+yanked = "warn"
+ignore = [
+    # ttf-parser is unmaintained; it comes only through winit 0.30.13's Wayland
+    # client-side decorations (sctk-adwaita -> ab_glyph -> owned_ttf_parser),
+    # under the slint =1.18.1 pin (G-1). No upgrade exists inside the pin;
+    # re-checked at every Slint upgrade.
+    { id = "RUSTSEC-2026-0192", reason = "transitive via winit/sctk-adwaita under the slint =1.18.1 pin; re-check on Slint upgrade" },
+]
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+# Path and git dependencies of these unpublished crates carry no version.
+allow-wildcard-paths = true
+deny = [
+    # Addendum G-6a / plan A0d: Jade's HTTPS client; Jade is absent from v1.
+    { name = "reqwest", reason = "Jade is absent from v1 (G-6a, A0d)" },
+    # Addendum G-1: no Skia (its build downloads prebuilt binaries) and no Qt.
+    { name = "skia-bindings", reason = "G-1: Skia downloads at build time" },
+    { name = "i-slint-renderer-skia", reason = "G-1: renderer-skia stays off" },
+    { name = "i-slint-backend-qt", reason = "G-1: the Qt backend stays off" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-git = [
+    "https://github.com/bg002h/mnemonic-refugium",
+    "https://github.com/bg002h/descriptor-mnemonic",
+    "https://github.com/rust-bitcoin/rust-miniscript",
+]

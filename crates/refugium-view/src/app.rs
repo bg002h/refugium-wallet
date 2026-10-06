@@ -1,0 +1,112 @@
+//! The shell's state: the profile list, the open profile and the route (UI §6).
+
+use crate::profile::ProfileView;
+use crate::route::Route;
+use crate::texts;
+
+/// Why a navigation was refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NavError {
+    /// The route needs an open profile and none is open.
+    NoProfile,
+    /// No profile at that index.
+    UnknownProfile,
+}
+
+/// The footer (UI §6): node state, the network band when not mainnet, and the
+/// tagline.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FooterView {
+    /// The node's state.
+    pub node_label: String,
+    /// The network band's text; `None` on mainnet.
+    pub band: Option<String>,
+    /// "Cold keys stay on your signers and plates".
+    pub tagline: &'static str,
+}
+
+/// The shell's whole state. Screens render it; every rule is here, not in them.
+#[derive(Clone, Debug)]
+pub struct AppView {
+    profiles: Vec<ProfileView>,
+    active: Option<usize>,
+    route: Route,
+}
+
+impl AppView {
+    /// The start screen over these profiles.
+    pub fn new(profiles: Vec<ProfileView>) -> Self {
+        AppView {
+            profiles,
+            active: None,
+            route: Route::Start,
+        }
+    }
+
+    /// Every profile, in order.
+    pub fn profiles(&self) -> &[ProfileView] {
+        &self.profiles
+    }
+
+    /// The open profile.
+    pub fn active_profile(&self) -> Option<&ProfileView> {
+        self.active.and_then(|i| self.profiles.get(i))
+    }
+
+    /// The open profile's index.
+    pub fn active_index(&self) -> Option<usize> {
+        self.active
+    }
+
+    /// Where the shell is.
+    pub fn route(&self) -> Route {
+        self.route
+    }
+
+    /// Open a profile, landing on its Overview.
+    ///
+    /// TODO(plan A5): unlocking the profile's encrypted file (its passphrase uses
+    /// the secret widget, plan U1 and addendum P-12) comes before this.
+    pub fn select_profile(&mut self, index: usize) -> Result<(), NavError> {
+        if index >= self.profiles.len() {
+            return Err(NavError::UnknownProfile);
+        }
+        self.active = Some(index);
+        self.route = Route::Overview;
+        Ok(())
+    }
+
+    /// Go to a route.
+    pub fn navigate(&mut self, route: Route) -> Result<(), NavError> {
+        if route.needs_profile() && self.active.is_none() {
+            return Err(NavError::NoProfile);
+        }
+        self.route = route;
+        Ok(())
+    }
+
+    /// Close the profile and go back to the start screen.
+    pub fn back_to_start(&mut self) {
+        self.active = None;
+        self.route = Route::Start;
+    }
+
+    /// Whether the window shows the open profile's chrome (the sidebar with the
+    /// profile's name and network, and the footer). Only a route that needs a
+    /// profile does; the start screen's own flows (open a setup from its
+    /// plates, report a lost computer) belong to no profile (UI §4.2: nothing
+    /// crosses profiles), so they show none, not a closed profile's (R1-I2).
+    pub fn shows_profile_chrome(&self) -> bool {
+        self.route.needs_profile() && self.active_profile().is_some()
+    }
+
+    /// The footer, while a profile is open.
+    pub fn footer(&self) -> Option<FooterView> {
+        let p = self.active_profile()?;
+        Some(FooterView {
+            node_label: p.node().footer_label(),
+            band: p.band_label(),
+            tagline: texts::FOOTER_TAGLINE,
+        })
+    }
+}

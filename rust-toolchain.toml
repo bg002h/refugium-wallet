@@ -1,0 +1,7 @@
+# Plan A0 / addendum G-10: Rust is pinned exactly to 1.92.0 (slint 1.18.1's
+# rust-version is "1.92"). The flake reads this file through rust-overlay.
+[toolchain]
+channel = "1.92.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
+targets = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-gnu"]

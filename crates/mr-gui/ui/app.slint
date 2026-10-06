@@ -1,0 +1,8 @@
+// Everything Rust reaches. Each screen's bridge global is exported here once, so
+// the dashboard (U2) and create-wizard (U3) work never edit this file again.
+export { Theme } from "theme.slint";
+export { Route, ProfileItem, ShellBridge } from "bridge.slint";
+export { AppWindow } from "shell.slint";
+export { MessageWindow } from "message.slint";
+export { DashboardBridge } from "dashboard/dashboard.slint";
+export { WizardBridge } from "wizard/create.slint";

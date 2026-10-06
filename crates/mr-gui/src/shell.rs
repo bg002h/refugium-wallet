@@ -1,0 +1,157 @@
+//! The shell controller (plan U1): binds refugium-view's [`AppView`] to the
+//! Slint [`AppWindow`]. Every rule is in `AppView`; this module only converts
+//! and forwards (plan lane U: screens hold no rules).
+#![deny(clippy::unwrap_used, clippy::expect_used)]
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use refugium_view::app::AppView;
+use refugium_view::profile::ProfileView;
+use refugium_view::route::Route;
+use refugium_view::texts;
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+
+use crate::ui::{self, AppWindow, ProfileItem, ShellBridge};
+use crate::{dashboard, diag, wizard};
+
+/// The shared shell state, held by the callbacks.
+pub type SharedView = Rc<RefCell<AppView>>;
+
+/// Install the shell on a window over these profiles. The returned state stays
+/// alive as long as the window's callbacks hold it.
+pub fn install(app: &AppWindow, profiles: Vec<ProfileView>) -> SharedView {
+    let items: Vec<ProfileItem> = profiles.iter().map(profile_item).collect();
+    let view: SharedView = Rc::new(RefCell::new(AppView::new(profiles)));
+    app.set_profiles(ModelRc::new(VecModel::from(items)));
+    app.set_tagline(texts::FOOTER_TAGLINE.into());
+
+    let (v, w) = (view.clone(), app.as_weak());
+    app.on_open_profile(move |i| {
+        let Ok(i) = usize::try_from(i) else { return };
+        let ok = v.borrow_mut().select_profile(i).is_ok();
+        if ok {
+            refresh_weak(&w, &v);
+        }
+    });
+
+    let (v, w) = (view.clone(), app.as_weak());
+    app.on_switch_profile(move || {
+        v.borrow_mut().back_to_start();
+        refresh_weak(&w, &v);
+    });
+
+    let (v, w) = (view.clone(), app.as_weak());
+    app.global::<ShellBridge>().on_navigate(move |r| {
+        let result = v.borrow_mut().navigate(from_ui(r));
+        match result {
+            Ok(()) => refresh_weak(&w, &v),
+            Err(e) => diag!("navigation refused: {e:?}"),
+        }
+    });
+
+    dashboard::install(app, &view);
+    wizard::install(app, &view);
+    refresh(app, &view.borrow());
+    view
+}
+
+fn refresh_weak(w: &slint::Weak<AppWindow>, v: &SharedView) {
+    if let Some(app) = w.upgrade() {
+        refresh(&app, &v.borrow());
+    }
+}
+
+/// Push the view's state into the window.
+pub fn refresh(app: &AppWindow, view: &AppView) {
+    // Cleared when no profile is open, so no closed profile's name, network or
+    // notice can show (R1-I2).
+    app.set_active_profile(view.active_profile().map(profile_item).unwrap_or_default());
+    app.set_profile_chrome(view.shows_profile_chrome());
+    let footer = view.footer();
+    app.set_node_label(
+        footer
+            .as_ref()
+            .map_or_else(SharedString::new, |f| f.node_label.as_str().into()),
+    );
+    app.set_band(
+        footer
+            .as_ref()
+            .and_then(|f| f.band.as_deref())
+            .unwrap_or_default()
+            .into(),
+    );
+    app.global::<ShellBridge>().set_route(to_ui(view.route()));
+    dashboard::refresh(app, view);
+    wizard::refresh(app, view);
+}
+
+/// A profile as the Slint struct; every string computed in refugium-view.
+pub fn profile_item(p: &ProfileView) -> ProfileItem {
+    ProfileItem {
+        name: p.name().into(),
+        network: p.network().name().into(),
+        band: p.band_label().unwrap_or_default().into(),
+        chain_label: p.chain_label().unwrap_or_default().into(),
+        notice: p.testnet3_notice().unwrap_or_default().into(),
+        node_label: p.node().footer_label().into(),
+    }
+}
+
+/// refugium-view's route to the Slint enum.
+pub fn to_ui(r: Route) -> ui::Route {
+    match r {
+        Route::Start => ui::Route::Start,
+        Route::Overview => ui::Route::Overview,
+        Route::Receive => ui::Route::Receive,
+        Route::Epochs => ui::Route::Epochs,
+        Route::Setups => ui::Route::Setups,
+        Route::PlatesKits => ui::Route::PlatesKits,
+        Route::Signers => ui::Route::Signers,
+        Route::RecoveryManual => ui::Route::RecoveryManual,
+        Route::CreateWizard => ui::Route::CreateWizard,
+        Route::OpenFromPlates => ui::Route::OpenFromPlates,
+        Route::ReportCompromise => ui::Route::ReportCompromise,
+    }
+}
+
+/// The Slint enum to refugium-view's route.
+pub fn from_ui(r: ui::Route) -> Route {
+    match r {
+        ui::Route::Start => Route::Start,
+        ui::Route::Overview => Route::Overview,
+        ui::Route::Receive => Route::Receive,
+        ui::Route::Epochs => Route::Epochs,
+        ui::Route::Setups => Route::Setups,
+        ui::Route::PlatesKits => Route::PlatesKits,
+        ui::Route::Signers => Route::Signers,
+        ui::Route::RecoveryManual => Route::RecoveryManual,
+        ui::Route::CreateWizard => Route::CreateWizard,
+        ui::Route::OpenFromPlates => Route::OpenFromPlates,
+        ui::Route::ReportCompromise => Route::ReportCompromise,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn routes_round_trip() {
+        for r in [
+            Route::Start,
+            Route::Overview,
+            Route::Receive,
+            Route::Epochs,
+            Route::Setups,
+            Route::PlatesKits,
+            Route::Signers,
+            Route::RecoveryManual,
+            Route::CreateWizard,
+            Route::OpenFromPlates,
+            Route::ReportCompromise,
+        ] {
+            assert_eq!(from_ui(to_ui(r)), r);
+        }
+    }
+}

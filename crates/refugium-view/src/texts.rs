@@ -1,0 +1,106 @@
+//! User-facing texts the shell owns, verbatim from the UI spec.
+//!
+//! UI §10.3 "Crashes and logging" is the owner's copy (addendum P-16, with the
+//! owner's edits of the UI brainstorm rulings 2026-10-05 09:20Z item 5 and 09:30Z
+//! item 1). A crash text says that Refugium stopped, with the version and the
+//! source location, "and nothing else but the documented hints: it never says
+//! what did or did not happen". No text here holds a secret, a descriptor, an
+//! xpub, an address, an amount or a label (addendum G-5a).
+//!
+//! TODO(plan U2, U3, U4): the next-start texts of UI §10.3 (after a send, a
+//! sitting's work in progress, a plate not marked "engraving completed") belong
+//! to those screens and their records (A4's pending-broadcast record, A9, S5, S6).
+
+/// UI §6: the footer's tagline.
+pub const FOOTER_TAGLINE: &str = "Cold keys stay on your signers and plates";
+
+/// UI §10.3: a crash's first sentence, verbatim.
+pub const CRASH_HEADLINE: &str = "Refugium stopped unexpectedly.";
+
+/// UI §10.3: a start failure's first sentence, verbatim.
+pub const START_FAILURE_HEADLINE: &str = "Refugium could not start on this computer.";
+
+/// UI §10.3: the hint added to a crash within a few seconds of the first frame
+/// when hardware graphics were in use, on Linux and Windows. Never added to a
+/// start failure.
+pub const SOFTWARE_RENDER_HINT: &str = "Try starting it with --software-render.";
+
+/// UI §10.3: on Linux a start failure "points to running `mr-gui --diagnostic`
+/// from a terminal". The spec fixes the pointer, not its words; these words are
+/// the shell milestone's, to be confirmed by the UI owner (U0).
+pub const LINUX_DIAGNOSTIC_POINTER: &str = "To see why, run mr-gui --diagnostic from a terminal.";
+
+/// Addendum G-4: the missing-library guidance's lead-in. Words to be confirmed
+/// by the UI owner (U0), like [`LINUX_DIAGNOSTIC_POINTER`].
+pub const MISSING_LIBRARIES_LEAD: &str =
+    "These system libraries are missing (Debian or Ubuntu package / Fedora package):";
+
+/// The details line: the version and, when known, the source location.
+fn details(version: &str, location: Option<&str>) -> String {
+    match location {
+        Some(at) => format!("Version {version}, at {at}"),
+        None => format!("Version {version}"),
+    }
+}
+
+/// The crash message (UI §10.3). `software_hint` is the launcher's decision
+/// (addendum G-4: hardware graphics in use, a crash within a few seconds of the
+/// first frame, Linux or Windows).
+pub fn crash_message(version: &str, location: Option<&str>, software_hint: bool) -> String {
+    let mut m = format!("{CRASH_HEADLINE}\n\n{}", details(version, location));
+    if software_hint {
+        m.push_str("\n\n");
+        m.push_str(SOFTWARE_RENDER_HINT);
+    }
+    m
+}
+
+/// The start-failure message (UI §10.3). `missing` lists the sonames the
+/// launcher found missing (addendum G-4 step 1), each named with its packages.
+pub fn start_failure_message(
+    version: &str,
+    location: Option<&str>,
+    linux: bool,
+    missing: &[&str],
+) -> String {
+    let mut m = format!("{START_FAILURE_HEADLINE}\n\n{}", details(version, location));
+    if !missing.is_empty() {
+        m.push_str("\n\n");
+        m.push_str(MISSING_LIBRARIES_LEAD);
+        for soname in missing {
+            m.push_str("\n  ");
+            m.push_str(soname);
+            if let Some((deb, fedora)) = packages_for(soname) {
+                m.push_str(&format!(" ({deb} / {fedora})"));
+            }
+        }
+    }
+    if linux {
+        m.push_str("\n\n");
+        m.push_str(LINUX_DIAGNOSTIC_POINTER);
+    }
+    m
+}
+
+/// The Debian and Fedora packages that ship a runtime soname (addendum G-8).
+///
+/// Debian names checked against Ubuntu 24.04's `dpkg -S` where installed; the
+/// full list is re-derived mechanically in CI on the G-17 distros (addendum G-8).
+pub fn packages_for(soname: &str) -> Option<(&'static str, &'static str)> {
+    Some(match soname {
+        "libX11.so.6" => ("libx11-6", "libX11"),
+        "libX11-xcb.so.1" => ("libx11-xcb1", "libX11-xcb"),
+        "libXcursor.so.1" => ("libxcursor1", "libXcursor"),
+        "libXi.so.6" => ("libxi6", "libXi"),
+        "libxkbcommon.so.0" => ("libxkbcommon0", "libxkbcommon"),
+        "libxkbcommon-x11.so.0" => ("libxkbcommon-x11-0", "libxkbcommon-x11"),
+        "libxcb-xkb.so.1" => ("libxcb-xkb1", "libxcb"),
+        "libwayland-client.so.0" => ("libwayland-client0", "libwayland-client"),
+        "libwayland-cursor.so.0" => ("libwayland-cursor0", "libwayland-cursor"),
+        "libwayland-egl.so.1" => ("libwayland-egl1", "libwayland-egl"),
+        "libEGL.so.1" => ("libegl1", "libglvnd-egl"),
+        "libGL.so.1" => ("libgl1", "libglvnd-glx"),
+        "libfontconfig.so.1" => ("libfontconfig1", "fontconfig"),
+        _ => return None,
+    })
+}

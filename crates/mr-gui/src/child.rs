@@ -1,0 +1,203 @@
+//! The UI child (addendum G-4, G-5a): selects the winit backend with the
+//! renderer the launcher chose, runs the shell, and signals its first frame.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
+
+use std::cell::Cell;
+use std::process::ExitCode;
+use std::rc::Rc;
+use std::time::Duration;
+
+use slint::winit_030::winit::event::WindowEvent;
+use slint::winit_030::{EventResult, WinitWindowAccessor};
+use slint::{ComponentHandle, RenderingState, Timer};
+
+use crate::launcher::{Renderer, VERSION};
+use crate::protocol::{self, Record};
+use crate::ui::AppWindow;
+use crate::{diag, shell, test_hooks};
+
+/// Install the panic hook before anything else (G-5a). It writes a fixed,
+/// short record to the launcher: the version and the source file and line.
+/// It never writes the payload, which could hold data, and it replaces the
+/// default hook, which would print the payload to stderr.
+pub fn install_panic_hook() {
+    std::panic::set_hook(Box::new(|info| {
+        let location = info.location().map_or_else(
+            || "unknown".to_owned(),
+            |l| format!("{}:{}", l.file(), l.line()),
+        );
+        protocol::send(&Record::Panic {
+            version: VERSION.to_owned(),
+            location: location.clone(),
+        });
+        diag!("panic at {location}");
+    }));
+}
+
+/// Select the winit backend with this renderer (G-4: by name, not by
+/// `SLINT_BACKEND`).
+pub fn select_backend(renderer: Renderer) -> Result<(), slint::PlatformError> {
+    slint::BackendSelector::new()
+        .backend_name("winit".into())
+        .renderer_name(renderer.name().into())
+        .select()
+}
+
+/// Arrange the first-frame signal (G-4 "The first-frame signal, per renderer").
+///
+/// femtovg: from a zero-delay timer started in the first `AfterRendering`
+/// notification (Slint notifies before the buffer swap).
+///
+/// software: the renderer has no notifier (core `renderer.rs` returns
+/// `Unsupported`), and no `Resized` arrives under Xvfb without a window
+/// manager, so the timer starts in the first winit `RedrawRequested` seen
+/// through the accessor. Slint runs that filter *before* its draw
+/// (i-slint-backend-winit 1.18.1 `dispatch_winit_window_event`), so the timer
+/// alone would not prove the draw worked (R1-M1). It does by this order, read
+/// from the 1.18.1 sources: a draw's `Err` (softbuffer resize, buffer or
+/// present, `renderer/sw.rs`) makes `window_event` store the error and call
+/// `event_loop.exit()` (`event_loop.rs`); Slint fires timers only in
+/// `new_events`, at the start of the *next* loop iteration, which winit does
+/// not begin after an exit. So the timer runs only if the draw returned `Ok`.
+/// It also checks that the window is still shown with a non-zero size, since
+/// `sw.rs` returns `Ok` without presenting when it has no surface or size.
+///
+/// Note for later screens: `on_winit_window_event` holds ONE filter per window;
+/// a later registration (for example plan U1's IME switch) must chain this one.
+///
+/// `ui_child`: the UI child's debug-only fault hooks apply (never to the
+/// message-only child, which inherits the same environment).
+pub fn arm_first_frame_signal<C: ComponentHandle + 'static>(component: &C, ui_child: bool) {
+    let window = component.window();
+    let fail_at_first_draw = ui_child && test_hooks::on(test_hooks::UI_FAIL_AT_FIRST_DRAW);
+    let crash_after = ui_child && test_hooks::on(test_hooks::UI_CRASH_AFTER_DRAWN);
+    let sent = Rc::new(Cell::new(false));
+    let s = sent.clone();
+    let weak = component.as_weak();
+    let notifier = window.set_rendering_notifier(move |state, _| {
+        if matches!(state, RenderingState::AfterRendering) && !s.replace(true) {
+            if fail_at_first_draw {
+                provoke_panic();
+            }
+            Timer::single_shot(Duration::ZERO, move || signal_first_frame(crash_after));
+        }
+    });
+    if notifier.is_err() {
+        window.on_winit_window_event(move |_, event| {
+            if matches!(event, WindowEvent::RedrawRequested) && !sent.replace(true) {
+                if fail_at_first_draw {
+                    provoke_panic();
+                }
+                let weak = weak.clone();
+                Timer::single_shot(Duration::ZERO, move || {
+                    let shown = weak.upgrade().is_some_and(|c| {
+                        let w = c.window();
+                        let size = w.size();
+                        w.is_visible() && size.width > 0 && size.height > 0
+                    });
+                    if shown {
+                        signal_first_frame(crash_after);
+                    } else {
+                        diag!("first draw left no window; no first-frame signal");
+                    }
+                });
+            }
+            EventResult::Propagate
+        });
+    }
+}
+
+/// Send the first-frame record, then run the debug-only after-frame hooks.
+fn signal_first_frame(crash_after: bool) {
+    protocol::send(&Record::FirstFrame);
+    if crash_after {
+        // A crash inside the running event loop, after a real frame (plan U1,
+        // G-4 "a forced crash after the first frame"): from a timer, so the
+        // event loop, the renderer and the window are all live.
+        Timer::single_shot(Duration::from_millis(300), || provoke_panic());
+    }
+    if let Some(ms) = test_hooks::close_after_ms() {
+        // The user closing the window, for the real-window tests.
+        Timer::single_shot(Duration::from_millis(ms), || {
+            let _ = slint::quit_event_loop();
+        });
+    }
+}
+
+/// Exit status for a child that could not show its window.
+const START_FAILED: u8 = 3;
+
+/// Run the UI child.
+pub fn run_ui_child(renderer: Renderer, diagnostic: bool) -> ExitCode {
+    if diagnostic {
+        crate::diagnostics::enable();
+        // Windows: G-5a hands the launcher's stderr down by inheritance. When
+        // that handle is unusable in the child anyway (seen under Wine 11 with
+        // a console the launcher attached to), the child applies G-5a's same
+        // check and attaches to its parent's console, the launcher's. A usable
+        // handle (a file, a pipe) is left alone. stdin and stdout (the
+        // launcher's record pipe) are kept as they were. Not Windows: a no-op.
+        crate::diagnostics::attach_parent_console_for_stderr_if_needed();
+    }
+    install_panic_hook();
+    if let Some(code) = provoked(renderer) {
+        return code;
+    }
+    // TODO(plan A5): core dumps and crash reporting off while a secret is held
+    // (UI §10.1); the shell holds none.
+    if let Err(e) = select_backend(renderer) {
+        diag!("backend selection failed: {e}");
+        return ExitCode::from(START_FAILED);
+    }
+    let app = match AppWindow::new() {
+        Ok(app) => app,
+        Err(e) => {
+            diag!("window creation failed: {e}");
+            return ExitCode::from(START_FAILED);
+        }
+    };
+    // TODO(plan A1, A5): profiles from the encrypted files and the node; fixtures
+    // until then. TODO(plan A8): the BOOTSEL watcher and its warning.
+    let _view = shell::install(&app, refugium_view::fixtures::profiles());
+    arm_first_frame_signal(&app, true);
+    match app.run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            diag!("event loop failed: {e}");
+            ExitCode::from(START_FAILED)
+        }
+    }
+}
+
+/// The debug-only provoked paths (see [`crate::test_hooks`]).
+fn provoked(renderer: Renderer) -> Option<ExitCode> {
+    if test_hooks::on(test_hooks::UI_CRASH_AFTER_FIRST_FRAME) {
+        protocol::send(&Record::FirstFrame);
+        provoke_panic();
+    }
+    if test_hooks::on(test_hooks::UI_FAIL_BEFORE_FIRST_FRAME) {
+        provoke_panic();
+    }
+    if test_hooks::on(test_hooks::UI_FEMTOVG_FAILS) {
+        if renderer == Renderer::Femtovg {
+            provoke_panic();
+        }
+        protocol::send(&Record::FirstFrame);
+        return Some(ExitCode::SUCCESS);
+    }
+    if test_hooks::on(test_hooks::UI_EXIT_CLEANLY) {
+        protocol::send(&Record::FirstFrame);
+        return Some(ExitCode::SUCCESS);
+    }
+    if test_hooks::on(test_hooks::UI_HANG) {
+        loop {
+            std::thread::sleep(Duration::from_secs(3600));
+        }
+    }
+    None
+}
+
+/// A planted panic whose payload must never leave the process (G-5a).
+fn provoke_panic() -> ! {
+    std::panic::panic_any("PLANTED-PAYLOAD-must-not-leak 9f3c")
+}
