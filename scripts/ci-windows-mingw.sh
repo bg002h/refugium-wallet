@@ -56,10 +56,14 @@ verify() { # file sha
   got=$(sha_of "$1")
   [ "$got" = "$2" ] || die "$1: sha256 $got, expected $2"
 }
-# Git for Windows' find and sort, never C:\Windows\System32's.
+# Git for Windows' find and sort, never C:\Windows\System32's. sha256sum marks
+# binary mode with " *" before the name, and Git for Windows' coreutils hashes
+# in binary mode by default where Linux's does not: force -b and print the
+# list in Linux's default form, so the digest is the same on both.
 tree_digest() { # dir
   (cd "$1" && /usr/bin/find . -type f -print0 | LC_ALL=C /usr/bin/sort -z \
-    | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+    | xargs -0 sha256sum -b | sed 's/^\([0-9a-f]\{64\}\) \*/\1  /' \
+    | sha256sum | cut -d' ' -f1)
 }
 
 base=${REFUGIUM_CI_CACHE:-${RUNNER_TOOL_CACHE:-}}
