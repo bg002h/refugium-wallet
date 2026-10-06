@@ -112,6 +112,7 @@ pub const COMPOSED: &[&str] = &[
     STEP_KICKER,
     STEP_SPOKEN,
     SEVERAL_REFUSALS,
+    EARLIER_REFUSAL,
     CONSENT_IN_ADVANCED,
     LIVE_READ_ONLY,
     RESUMED_AT,
@@ -128,6 +129,9 @@ pub const COMPOSED: &[&str] = &[
 /// a disabled Continue always shows its reason in text).
 pub const SEVERAL_REFUSALS: &str =
     "<n> refusals above stand: each needs its own fix before you go on.";
+/// The disabled "Continue" reason, and the rail's, when a refusal stands on an
+/// earlier step (UI §8.1; review GUI-M1-R3 I1): going on would pass it.
+pub const EARLIER_REFUSAL: &str = "Step <n>, <step>, has a refusal standing: <refusal>";
 /// Beside a consent while the switch is on Guided (plan A9a: consents are offered
 /// in Advanced).
 pub const CONSENT_IN_ADVANCED: &str = "This consent is offered in Advanced.";

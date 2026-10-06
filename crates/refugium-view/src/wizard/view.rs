@@ -251,12 +251,21 @@ pub struct EditConsequence {
 }
 
 /// A change the user makes to a step of a draft (UI §8.2). Until the step
-/// forms exist (plan A9), the only concrete one is a preset picked again at
-/// step 1; "Change this step" stands in for every other.
+/// forms exist (plan A9), the concrete ones are a preset picked again at
+/// step 1 and a consent given or withdrawn; "Change this step" stands in for
+/// every other. A consent and its withdrawal change the plan like any other
+/// edit (UI §8.2, §10.2), so A9 answers them through the same
+/// [`SafetyModel::change`]: the reach it leaves and, after engraving, what
+/// they cost (review GUI-M1-R3 I1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Edit {
     /// Another preset at step 1.
     Preset(Preset),
+    /// The consent of refusal `i` on the step is given (plan A9a); A9 runs
+    /// the plan again.
+    Consent(usize),
+    /// Consent `i` of the step is withdrawn; A9 runs the plan again.
+    Withdraw(usize),
     /// A stand-in change of the step's content.
     StandIn,
 }
@@ -277,13 +286,13 @@ pub struct Change {
 /// [`crate::fixtures::wizard::StandInA9`] answers.
 pub trait SafetyModel: std::fmt::Debug {
     /// The user entered `step`; A9 records it and may answer a new draft (a
-    /// registration recorded in step 8 makes the setup live, UI §8.2).
+    /// registration recorded in step 8 makes the setup live, UI §8.2). The
+    /// steps an answered draft leaves reached ([`DraftView::reached`]) are the
+    /// ones the rail opens.
     fn entered(&self, draft: &DraftView, step: Step) -> Option<DraftView>;
-    /// The consent of refusal `i` on `step` is given; the plan runs again.
-    fn consent(&self, draft: &DraftView, step: Step, i: usize) -> DraftView;
-    /// Consent `i` on `step` is withdrawn; the plan runs again.
-    fn withdraw(&self, draft: &DraftView, step: Step, i: usize) -> DraftView;
-    /// `edit` is made on `step` of a draft.
+    /// `edit` is made on `step` of a draft: a change of the step's content, or
+    /// a consent given or withdrawn ([`Edit::Consent`], [`Edit::Withdraw`]).
+    /// The answered draft's [`DraftView::reached`] is the reach the rail opens.
     fn change(&self, draft: &DraftView, step: Step, edit: Edit) -> Change;
 }
 
