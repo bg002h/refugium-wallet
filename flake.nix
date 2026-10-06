@@ -48,7 +48,14 @@
       # every embedded path. Computed at build time: the build dir is not known
       # at eval time. RUSTFLAGS overrides CARGO_TARGET_<triple>_RUSTFLAGS (they
       # are not merged), so target flags are folded in here.
-      remapHook = extra: ''
+      # G-13: each locally built Refugium derivation prints what its builder
+      # sees, so scripts/g13-repro.sh can assert that build B really ran as a
+      # different user, in a different zone and build dir (REVIEW R1 I6).
+      g13Probe = ''
+        echo "g13-probe: uid=$(id -u) tz=$(date +%Z) dir=$PWD"
+      '';
+
+      remapHook = extra: g13Probe + ''
         export RUSTFLAGS="${extra} --remap-path-prefix=$PWD=/build/src --remap-path-prefix=$CARGO_HOME=/build/cargo-home --remap-path-prefix=${cargoVendorDir}=/build/vendor"
         echo "RUSTFLAGS=$RUSTFLAGS"
       '';
@@ -67,10 +74,11 @@
         cargoArtifacts = null;
       };
 
-      # The Nix-native Linux build. Never shipped to ordinary distros (G-8): its
-      # interpreter and RUNPATH point into /nix/store. Used by the Sitting image
-      # (G-15) and as the G-13 reproducibility subject.
-      linux = craneLib.buildPackage (common // {
+      # The Nix-native Linux build: NOT the shipped Linux binary (that is
+      # linux-portable below). Never shipped to ordinary distros (G-8): its
+      # interpreter and RUNPATH point into /nix/store. Only the Sitting image
+      # (G-15, NixOS) carries it.
+      linux-nix-native = craneLib.buildPackage (common // {
         nativeBuildInputs = [ pkgs.pkg-config ];
         buildInputs = [ pkgs.fontconfig pkgs.freetype ];
         preBuild = remapHook "";
@@ -141,7 +149,7 @@
         '';
       });
 
-      # The portable Linux build (G-8): zig links against a glibc 2.28 symbol
+      # The SHIPPED Linux build (G-8): zig links against a glibc 2.28 symbol
       # baseline with the FHS interpreter and no RUNPATH.
       linux-portable = craneLib.buildPackage (common // {
         pname = "mr-gui-portable";
@@ -162,8 +170,8 @@
       });
     in {
       packages.${system} = {
-        inherit linux windows linux-portable;
-        default = linux;
+        inherit linux-portable windows linux-nix-native;
+        default = linux-portable;
       };
 
       # G-10a: every Refugium source store path the flake creates.
@@ -171,13 +179,37 @@
 
       # A shell with the pinned toolchain and the mingw cross compiler, for
       # `cargo clippy --target x86_64-pc-windows-gnu` (CI) and local work.
-      devShells.${system}.default = pkgs.mkShell {
-        nativeBuildInputs = [ toolchain pkgs.pkg-config pkgs.cargo-nextest pkgs.cargo-deny ];
-        buildInputs = [ pkgs.fontconfig pkgs.freetype ];
-        depsBuildBuild = [ mingw.stdenv.cc ];
-        CC_x86_64_pc_windows_gnu = mingwCC;
-        AR_x86_64_pc_windows_gnu = mingwAR;
-        CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER = mingwCC;
+      devShells.${system} = {
+        default = pkgs.mkShell {
+          nativeBuildInputs = [ toolchain pkgs.pkg-config pkgs.cargo-nextest pkgs.cargo-deny ];
+          buildInputs = [ pkgs.fontconfig pkgs.freetype ];
+          depsBuildBuild = [ mingw.stdenv.cc ];
+          CC_x86_64_pc_windows_gnu = mingwCC;
+          AR_x86_64_pc_windows_gnu = mingwAR;
+          CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER = mingwCC;
+          # Linking (not just clippy): std's `-l:libpthread.a`, as in `windows`.
+          CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS = "-L ${mingw.windows.pthreads}/lib";
+        };
+
+        # scripts/xvfb-tests.sh (addendum G-4's real-window tests, REVIEW R1 I9):
+        # Xvfb, the X11 set the UI loads at run time (G-8), Mesa's software GL for
+        # the femtovg renderer, and a fontconfig file of its own (no host fonts).
+        xvfb =
+          let
+            runtimeLibs = with pkgs; [
+              xorg.libX11 xorg.libXcursor xorg.libXi xorg.libxcb
+              libxkbcommon libglvnd mesa fontconfig freetype
+            ];
+          in pkgs.mkShell {
+            nativeBuildInputs = [ toolchain pkgs.pkg-config pkgs.cargo-nextest pkgs.xorg-server ];
+            buildInputs = [ pkgs.fontconfig pkgs.freetype ];
+            LD_LIBRARY_PATH = lib.makeLibraryPath runtimeLibs;
+            __EGL_VENDOR_LIBRARY_FILENAMES = "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
+            LIBGL_DRIVERS_PATH = "${pkgs.mesa}/lib/dri";
+            GBM_BACKENDS_PATH = "${pkgs.mesa}/lib/gbm";
+            FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; };
+            XKB_CONFIG_ROOT = "${pkgs.xkeyboard_config}/share/X11/xkb";
+          };
       };
     };
 }

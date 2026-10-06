@@ -1,83 +1,220 @@
 #!/usr/bin/env bash
 # Addendum G-13, the one-machine reproducibility gate (plan A0; P-6's interim
-# while O-10 is open). For each target:
-#   A. a sandboxed `nix build` from a clean clone of HEAD (a clone, because
-#      Nix's libgit2 cannot read a `git worktree` checkout's objects);
-#   B. a `nix build --rebuild` from a second clone at a different, deeper path,
-#      unsandboxed (so as root here, not nixbld), with a build dir that sorts
-#      after /nix and a different TZ. Nix compares B's output with A's NAR and
-#      fails on any difference ("may not be deterministic").
-# Then the .drv paths of both checkouts are compared, and SHA256SUMS written.
-# This is a regression gate on one machine (shared store and toolchain bytes);
-# it never stands in for G-13a's two builders.
+# while O-10 is open), as far as Nix 2.34 allows it. For each target, two
+# builds from two clones of HEAD at different paths, each in its OWN CLEAN,
+# EMPTY STORE (cache.nixos.org may substitute; everything else is built in both):
 #
-# usage: scripts/g13-repro.sh [target ...]     (default: linux windows)
-# env:   G13_WORK       work dir (default: <repo>/target/g13)
-#        G13_BUILD_DIR  B's build dir; must sort after /nix (default /var/lib/refugium-g13-build).
-#                       Nix refuses a build dir under a world-writable parent such
-#                       as /var/tmp ("is world-writable or a symlink").
+#   A. sandboxed: a chroot store `--store <dir>`, which Nix always builds in
+#      its sandbox (2.34 `derivation-builder.cc`: a diverted store forces it).
+#      Builder uid 1000 (Nix's sandbox uid), build dir /build, no
+#      /etc/localtime (UTC).
+#   B. unsandboxed: a user + mount namespace (`unshare -Urm`) in which an empty
+#      directory is bind-mounted over /nix, seeded only with this Nix's own
+#      closure, and used as a plain local store with `sandbox = false` and no
+#      build users. The builder therefore runs as the namespace's root (uid 0),
+#      in G13_BUILD_DIR (which sorts after /nix), and sees an /etc/localtime
+#      bind-mounted to a different zone (Asia/Tokyo).
+#
+# Nix gives a builder a cleared environment, so `TZ=... nix build` never reaches
+# it (REVIEW R1 I6); `impure-env` reaches fixed-output derivations only (2.34
+# `derivation-builder.cc`). The zone therefore comes through /etc/localtime,
+# which an unsandboxed builder reads. Each varied setting is ASSERTED from the
+# builds' own logs: the flake's derivations print a `g13-probe:` line (uid,
+# zone, build dir), and A's and B's must differ in all three.
+#
+# Then every output each store built itself (`ultimate` in `nix path-info`,
+# i.e. not substituted) is compared by NAR hash: the vendor directory, every
+# crate source and the final binary alike. Any difference, or a path built in
+# one store and not the other, fails; diffoscope runs when installed.
+#
+# Deviations from G-13's text (proposed addendum change in
+# design/agent-reports/GUI-M1-shell-R1-fold.md): B is a fresh build in an empty
+# store, not `nix build --rebuild` (which needs the outputs already valid in the
+# same store, the opposite of "clean, empty"); and TZ is varied through
+# /etc/localtime, not the TZ variable.
+#
+# Preconditions (checked; the script fails if one is missing):
+#   - Nix with nix-command and flakes; `unshare -Urm` works (unprivileged user
+#     namespaces; on Ubuntu 24.04+ AppArmor's
+#     kernel.apparmor_restrict_unprivileged_userns can forbid them);
+#   - G13_BUILD_DIR exists, is a directory the caller owns, is not
+#     world-writable and sorts after /nix (default /var/lib/refugium-g13-build;
+#     the admin creates it once, see README);
+#   - a zoneinfo file for Asia/Tokyo (G13_ZONEINFO, default
+#     /usr/share/zoneinfo/Asia/Tokyo) and an existing /etc/localtime;
+#   - network access for substitution and for the flake's inputs; the private
+#     mr-codec git dependency must already be in Nix's git cache (CI's
+#     `scripts/ci-fetch.sh --nix` puts it there) or the caller's git
+#     credentials must reach it.
+# Neither store goes through the daemon, so trusted-users plays no part; a
+# daemon that ignores a setting ("ignoring the client-specified setting") fails
+# the run anyway.
+#
+# usage: scripts/g13-repro.sh [target ...]     (default: linux-portable windows linux)
+# env:   G13_WORK       work dir (default: <repo>/target/g13); the stores are
+#                       deleted at the end unless G13_KEEP=1.
+#        G13_BUILD_DIR  B's build dir (default /var/lib/refugium-g13-build).
+#        G13_ZONEINFO   the zone B's /etc/localtime shows (default Asia/Tokyo).
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 targets=("$@")
-[ ${#targets[@]} -eq 0 ] && targets=(linux windows)
+[ ${#targets[@]} -eq 0 ] && targets=(linux-portable windows linux)
 work=${G13_WORK:-$root/target/g13}
 bd=${G13_BUILD_DIR:-/var/lib/refugium-g13-build}
+zone=${G13_ZONEINFO:-/usr/share/zoneinfo/Asia/Tokyo}
 
+die() { echo "g13: $*" >&2; exit 2; }
+
+# ---- preconditions -------------------------------------------------------------
+command -v nix > /dev/null || die "nix is not on PATH"
+nix --extra-experimental-features 'nix-command flakes' --version > /dev/null \
+  || die "this nix does not run with nix-command and flakes"
+NIX=(nix --extra-experimental-features 'nix-command flakes')
+unshare -Urm true 2> /dev/null \
+  || die "unshare -Urm fails: unprivileged user namespaces are disabled (see kernel.apparmor_restrict_unprivileged_userns / user.max_user_namespaces)"
+[[ "$bd" > "/nix" ]] || die "G13_BUILD_DIR=$bd must sort after /nix"
+[ -d "$bd" ] || die "G13_BUILD_DIR=$bd does not exist; an admin creates it once, owned by the CI user, mode 0755"
+[ -O "$bd" ] || die "G13_BUILD_DIR=$bd is not owned by $(id -un)"
+[ -z "$(find "$bd" -maxdepth 0 -perm -0002)" ] || die "G13_BUILD_DIR=$bd is world-writable; Nix refuses it"
+[ -f "$zone" ] || die "no zoneinfo file $zone (set G13_ZONEINFO)"
+[ -e /etc/localtime ] || die "/etc/localtime does not exist, so B's zone cannot be varied"
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
-  echo "g13: the tree has uncommitted changes; commit first (B builds from a clone of HEAD)" >&2
-  exit 2
-fi
-if [[ ! "$bd" > "/nix" ]]; then
-  echo "g13: G13_BUILD_DIR=$bd must sort after /nix" >&2
-  exit 2
+  die "the tree has uncommitted changes; commit first (both builds use clones of HEAD)"
 fi
 
-rm -rf "$work"
-mkdir -p "$work" "$bd"
-chmod 0755 "$bd"
+nixbin=$(readlink -f "$(command -v nix)")
+nixpkg=${nixbin%/bin/nix}
+[ -x "$nixpkg/bin/nix-store" ] || die "cannot find nix-store next to $nixbin"
+
+# ---- set up ---------------------------------------------------------------------
+wipe() { [ -e "$1" ] && chmod -R u+w "$1" 2> /dev/null; rm -rf "$1"; }
+wipe "$work"
+mkdir -p "$work"
 head=$(git rev-parse HEAD)
 ca="$work/checkout-a"
-clone="$work/other/deeper/path/checkout-b"
-for c in "$ca" "$clone"; do
+cb="$work/other/deeper/path/checkout-b"
+for c in "$ca" "$cb"; do
   git clone --quiet --no-local "$root" "$c"
-  git -C "$c" checkout --quiet "$head"
+  git -C "$c" -c advice.detachedHead=false checkout --quiet "$head"
 done
+
+storeA="$work/store-a"
+rootB="$work/store-b"   # bind-mounted over /nix inside B's namespace
+mkdir -p "$storeA" "$rootB/nix/store" "$rootB/nix/var/nix"
+# B's store holds this Nix and its closure only, registered from the host store.
+mapfile -t nixclosure < <(nix-store -qR "$nixpkg")
+cp -a "${nixclosure[@]}" "$rootB/nix/store/"
+nix-store --dump-db "${nixclosure[@]}" > "$work/nix-closure.db"
+
+# Runs "$@" inside B's namespace: /nix is B's store, /etc/localtime is $zone.
+in_b() {
+  unshare -Urm --propagation private bash -c '
+    set -euo pipefail
+    mount --bind "$G13_ROOTB" /nix
+    mount --bind "$G13_ZONE" "$(readlink -f /etc/localtime)"
+    # No build users: only the caller'"'"'s own uid and gid exist in here.
+    export NIX_CONFIG="build-users-group =
+sandbox = false"
+    exec "$@"' g13-b "$@"
+}
+export G13_ROOTB="$rootB/nix" G13_ZONE="$zone"
+in_b "$nixpkg/bin/nix-store" --load-db < "$work/nix-closure.db"
+
+B_OPTS=(--store local --option sandbox false --option build-users-group ''
+        --option build-dir "$bd" --option substituters https://cache.nixos.org/)
+A_OPTS=(--store "$storeA" --option sandbox true --option substituters https://cache.nixos.org/)
+
+# The probe line the flake prints from each locally built Refugium derivation.
+probe_of() { # log -> distinct probe lines
+  grep -o 'g13-probe: .*' "$1" | sort -u
+}
+check_log() { # log name
+  if grep -q 'ignoring the client-specified setting\|ignoring untrusted' "$1"; then
+    grep 'ignoring' "$1" >&2
+    echo "g13: $2: Nix ignored a requested setting; the build did not run as specified" >&2
+    exit 1
+  fi
+}
+
+# Every path a store built itself (not substituted, not a .drv), with its NAR hash.
+built_paths() { # nix args...
+  "$@" path-info --all --json 2> /dev/null | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+items = d.items() if isinstance(d, dict) else ((e["path"], e) for e in d)
+for p, e in sorted(items):
+    if e and e.get("ultimate") and not p.endswith(".drv"):
+        print(p, e["narHash"])'
+}
 
 : > "$work/SHA256SUMS"
 for t in "${targets[@]}"; do
-  echo "== $t: A (sandboxed, $ca)"
-  out=$(cd "$ca" && nix build -L --no-link --print-out-paths ".#$t" 2> "$work/$t.A.log" | tail -n1) || {
-    tail -n 40 "$work/$t.A.log" >&2; exit 1; }
-  echo "   $out"
+  da=$(cd "$ca" && "${NIX[@]}" eval --raw ".#packages.x86_64-linux.$t.drvPath")
+  db=$(cd "$cb" && "${NIX[@]}" eval --raw ".#packages.x86_64-linux.$t.drvPath")
+  [ "$da" = "$db" ] || { echo "g13: $t: .drv differs between checkouts: $da vs $db" >&2; exit 1; }
 
-  da=$(cd "$ca" && nix eval --raw ".#packages.x86_64-linux.$t.drvPath")
-  db=$(cd "$clone" && nix eval --raw ".#packages.x86_64-linux.$t.drvPath")
-  if [ "$da" != "$db" ]; then
-    echo "g13: $t: .drv differs between checkouts: $da vs $db" >&2
-    exit 1
-  fi
+  echo "== $t: A (clean store $storeA, sandboxed, $ca)"
+  outA=$(cd "$ca" && "${NIX[@]}" build -L --no-link --print-out-paths "${A_OPTS[@]}" ".#$t" \
+         2> "$work/$t.A.log" | tail -n1) || { tail -n 40 "$work/$t.A.log" >&2; exit 1; }
+  check_log "$work/$t.A.log" "$t A"
 
-  echo "== $t: B (--rebuild, unsandboxed, $clone, build dir $bd, TZ=Asia/Tokyo)"
-  if ! (cd "$clone" && TZ=Asia/Tokyo nix build -L --rebuild --no-link --keep-failed \
-        --option sandbox false --option build-dir "$bd" ".#$t") 2> "$work/$t.B.log"; then
-    tail -n 40 "$work/$t.B.log" >&2
-    if command -v diffoscope > /dev/null && [ -e "$out.check" ]; then
-      diffoscope "$out" "$out.check" > "$work/$t.diffoscope.txt" || true
-      echo "g13: diffoscope report: $work/$t.diffoscope.txt" >&2
+  echo "== $t: B (clean store, unsandboxed, uid 0, $cb, build dir $bd, zone $(basename "$zone"))"
+  outB=$(cd "$cb" && in_b "$nixpkg/bin/nix" --extra-experimental-features 'nix-command flakes' \
+         build -L --no-link --print-out-paths "${B_OPTS[@]}" ".#$t" \
+         2> "$work/$t.B.log" | tail -n1) || { tail -n 40 "$work/$t.B.log" >&2; exit 1; }
+  check_log "$work/$t.B.log" "$t B"
+  [ "$outA" = "$outB" ] || { echo "g13: $t: output paths differ: $outA vs $outB" >&2; exit 1; }
+
+  # The variations really happened.
+  pa=$(probe_of "$work/$t.A.log"); pb=$(probe_of "$work/$t.B.log")
+  echo "   A: ${pa:-<no probe>}"; echo "   B: ${pb:-<no probe>}"
+  [ -n "$pa" ] && [ -n "$pb" ] || { echo "g13: $t: no g13-probe line in a build log (was the top derivation substituted?)" >&2; exit 1; }
+  for field in uid tz dir; do
+    va=$(sed -n "s/.*\b$field=\([^ ]*\).*/\1/p" <<< "$pa" | sort -u)
+    vb=$(sed -n "s/.*\b$field=\([^ ]*\).*/\1/p" <<< "$pb" | sort -u)
+    if [ -z "$va" ] || [ "$va" = "$vb" ]; then
+      echo "g13: $t: $field did not differ between A ($va) and B ($vb)" >&2; exit 1
     fi
-    if grep -q 'may not be deterministic' "$work/$t.B.log"; then
-      echo "g13: $t is NOT reproducible" >&2
-    else
-      echo "g13: $t: build B failed before any comparison (see $work/$t.B.log)" >&2
-    fi
-    exit 1
-  fi
-  (cd "$out" && find . -type f -print0 | sort -z | xargs -0 sha256sum) \
-    | sed "s|  \./|  $t/|" >> "$work/SHA256SUMS"
-  echo "   $t: identical"
+  done
+  grep -q "dir=$bd/" <<< "$pb" || { echo "g13: $t: B did not build under $bd" >&2; exit 1; }
 done
-echo "== HEAD $head"
+
+# ---- compare every locally built output ----------------------------------------
+built_paths "${NIX[@]}" --store "$storeA" > "$work/built.A"
+(cd "$cb" && built_paths in_b "$nixpkg/bin/nix" --extra-experimental-features 'nix-command flakes' --store local) \
+  > "$work/built.B"
+echo "== built locally: A $(wc -l < "$work/built.A") paths, B $(wc -l < "$work/built.B") paths"
+[ -s "$work/built.A" ] || { echo "g13: store A built nothing" >&2; exit 1; }
+if ! diff -u "$work/built.A" "$work/built.B" > "$work/built.diff"; then
+  cat "$work/built.diff" >&2
+  if command -v diffoscope > /dev/null; then
+    while read -r p; do
+      n=$(basename "$p")
+      diffoscope "$storeA$p" "$rootB$p" > "$work/diffoscope.$n.txt" 2>&1 || true
+      echo "g13: diffoscope report: $work/diffoscope.$n.txt" >&2
+    done < <(grep '^[-+]/nix' "$work/built.diff" | cut -c2- | awk '{print $1}' | sort -u)
+  fi
+  echo "g13: NOT reproducible: the locally built outputs above differ between the two clean stores" >&2
+  exit 1
+fi
+
+for t in "${targets[@]}"; do
+  out=$(cd "$ca" && "${NIX[@]}" eval --raw ".#packages.x86_64-linux.$t.outPath")
+  (cd "$storeA$out" && find . -type f -print0 | sort -z | xargs -0 sha256sum) \
+    | sed "s|  \./|  $t/|" >> "$work/SHA256SUMS"
+done
+# G-8 on the shipped Linux binary.
+for t in "${targets[@]}"; do
+  if [ "$t" = linux-portable ]; then
+    out=$(cd "$ca" && "${NIX[@]}" eval --raw ".#packages.x86_64-linux.$t.outPath")
+    bash "$root/scripts/g8-portable-check.sh" "$storeA$out/bin/mr-gui"
+  fi
+done
+echo "== HEAD $head: identical in both clean stores"
 echo "== SHA256SUMS ($work/SHA256SUMS)"
 cat "$work/SHA256SUMS"
+if [ "${G13_KEEP:-0}" != 1 ]; then
+  wipe "$storeA"; wipe "$rootB"
+fi
