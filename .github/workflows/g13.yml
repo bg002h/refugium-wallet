@@ -1,0 +1,88 @@
+name: G-13
+
+# Addendum G-13's reproducibility gate and G-8's portable-binary gates, split
+# out of ci.yml so a newer push never cancels them part-way: a run takes about
+# 20 minutes on the self-hosted Linux VM and, cancelled, proves nothing.
+# Here a running G-13 always finishes; GitHub keeps only the newest pending
+# run behind it (cancel-in-progress: false). Triggers, runners, secrets and
+# offline rules are ci.yml's (see its header).
+
+on:
+  push:
+    branches: [main, master, 'ci/**']
+    paths-ignore: ['design/**', '**/*.md']
+  pull_request:
+    paths-ignore: ['design/**', '**/*.md']
+  workflow_dispatch:
+    inputs:
+      runners:
+        description: "self-hosted (free) or github (bills minutes)"
+        type: choice
+        options: [self-hosted, github]
+        default: self-hosted
+
+concurrency:
+  group: g13-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # Every step after "Fetch dependencies" builds offline.
+  CARGO_NET_OFFLINE: 'true'
+
+jobs:
+  g13:
+    # Addendum G-13's one-machine reproducibility gate (scripts/g13-repro.sh):
+    # each target built in two clean, empty stores, A sandboxed, B unsandboxed
+    # as another uid, in another zone and build dir, every locally built output
+    # compared by NAR hash; then G-8's gates on the shipped Linux binary.
+    name: G-13 reproducibility + G-8 (linux-portable, windows, linux-nix-native)
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
+    timeout-minutes: 300
+    steps:
+      # A G-13 run stopped before its clean-up leaves read-only store trees
+      # under target/g13, and checkout's clean then fails on them. Make that
+      # one directory writable and remove it first (self-hosted only).
+      - name: Remove read-only G-13 stores left by a stopped run
+        if: inputs.runners != 'github'
+        run: |
+          if [ -d target/g13 ]; then
+            chmod -R u+w target/g13
+            rm -rf target/g13
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
+        if: inputs.runners == 'github'
+      - name: Provision the G-13 build dir (hosted runners only; an admin does it once on the VM)
+        if: inputs.runners == 'github'
+        run: |
+          sudo install -d -m 0755 -o "$(id -u)" -g "$(id -g)" /var/lib/refugium-g13-build
+          # Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: Fetch dependencies (the only step with the read token)
+        env:
+          MR_READ_TOKEN: ${{ secrets.MR_READ_TOKEN }}
+        run: nix --extra-experimental-features 'nix-command flakes' develop .#g13 -c scripts/ci-fetch.sh --nix
+      # Tools from the flake's g13 shell (python3, git, binutils), not the
+      # runner; Nix and unshare are the host's (see flake.nix).
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .#g13 -c bash scripts/g13-repro.sh linux-portable windows linux-nix-native
+      - name: G-8 self-test (the Nix-native build must fail the portable gates)
+        run: |
+          out=$(nix --extra-experimental-features 'nix-command flakes' build --no-link --print-out-paths .#linux-nix-native)
+          nix --extra-experimental-features 'nix-command flakes' develop .#g13 -c bash scripts/g8-portable-check.sh --expect-fail "$out/bin/mr-gui"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: g13
+          path: |
+            target/g13/*.log
+            target/g13/*.txt
+            target/g13/built.*
+            target/g13/SHA256SUMS
+          if-no-files-found: ignore
