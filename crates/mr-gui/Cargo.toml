@@ -43,7 +43,8 @@ windows-sys = { version = "0.52", features = [
 ] }
 
 # tests/launcher_windows.rs: CreateProcessW without handles, console reads
-# (G-5a's three cases) and reading a message box from outside the process.
+# (G-5a's three cases), reading a message box from outside the process, and a
+# kill-on-close job so a hung case cannot outlive the test.
 # Same windows-sys 0.52, more features.
 [target.'cfg(windows)'.dev-dependencies]
 windows-sys = { version = "0.52", features = [
@@ -51,6 +52,7 @@ windows-sys = { version = "0.52", features = [
     "Win32_Security",
     "Win32_Storage_FileSystem",
     "Win32_System_Console",
+    "Win32_System_JobObjects",
     "Win32_System_Threading",
     "Win32_UI_WindowsAndMessaging",
 ] }

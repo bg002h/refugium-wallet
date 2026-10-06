@@ -304,9 +304,14 @@ mod console {
         GetStdHandle, ReadConsoleOutputCharacterW, STD_ERROR_HANDLE, STD_HANDLE, STD_INPUT_HANDLE,
         STD_OUTPUT_HANDLE, SetStdHandle,
     };
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+        SetInformationJobObject, TerminateJobObject,
+    };
     use windows_sys::Win32::System::Threading::{
-        CREATE_UNICODE_ENVIRONMENT, CreateProcessW, GetExitCodeProcess, INFINITE,
-        PROCESS_INFORMATION, STARTUPINFOW, WaitForSingleObject,
+        CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT, CreateProcessW, GetExitCodeProcess,
+        PROCESS_INFORMATION, ResumeThread, STARTUPINFOW, TerminateProcess, WaitForSingleObject,
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         FindWindowExW, GetDlgItemTextW, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible,
@@ -317,12 +322,31 @@ mod console {
         s.encode_wide().chain(std::iter::once(0)).collect()
     }
 
-    /// Run `exe args` with no inherited handles; its exit code.
+    /// What `spawn_without_handles` saw.
+    pub struct Spawned {
+        /// The exit code, or None if the process tree had to be killed.
+        pub code: Option<u32>,
+        /// The message box it showed, as (caption, text).
+        pub shown: Option<(String, String)>,
+        /// On a timeout: every dialog on this desktop, for the failure message.
+        pub note: String,
+    }
+
+    /// How long to look for a box, and then how long to wait for the exit.
+    const BOX_WAIT_MS: u32 = 30_000;
+    const EXIT_WAIT_MS: u32 = 30_000;
+    const POLL_MS: u32 = 50;
+
     /// Run `cmd` as a shell or Explorer would and wait for it. Meanwhile, read
     /// the message box it shows (if any) from OUTSIDE the process, as
     /// (caption, text), and close it: the launcher's own stdout is lost when it
     /// has no handles, so its `message-box-readback` hook cannot report here.
-    pub fn spawn_without_handles(cmd: &std::process::Command) -> (u32, Option<(String, String)>) {
+    ///
+    /// The process and everything it starts run in a kill-on-close job, and
+    /// every wait is bounded: a box nobody closes, or a launcher that never
+    /// exits, ends in a failed test with what was seen, never in a hang that
+    /// leaves `mr-gui.exe` running (and locked) after the job.
+    pub fn spawn_without_handles(cmd: &std::process::Command) -> Spawned {
         let mut line = format!("\"{}\"", cmd.get_program().to_string_lossy());
         for a in cmd.get_args() {
             line.push_str(&format!(" \"{}\"", a.to_string_lossy()));
@@ -341,8 +365,22 @@ mod console {
         env.push(0);
         let cwd = wide(cmd.get_current_dir().unwrap().as_os_str());
         // SAFETY: zeroed POD structs with their size set; every pointer passed
-        // is to a live, NUL-terminated buffer owned by this frame.
+        // is to a live, NUL-terminated buffer owned by this frame; the handles
+        // are the ones these calls returned, closed once.
         unsafe {
+            let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+            assert!(job != 0, "CreateJobObjectW failed");
+            let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+            limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            assert!(
+                SetInformationJobObject(
+                    job,
+                    JobObjectExtendedLimitInformation,
+                    (&limits as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
+                    std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+                ) != 0,
+                "SetInformationJobObject failed"
+            );
             let mut si: STARTUPINFOW = std::mem::zeroed();
             si.cb = std::mem::size_of::<STARTUPINFOW>() as u32;
             let mut pi: PROCESS_INFORMATION = std::mem::zeroed();
@@ -352,17 +390,26 @@ mod console {
                 std::ptr::null(),
                 std::ptr::null(),
                 0, // bInheritHandles: FALSE, as a shell starting a GUI program
-                CREATE_UNICODE_ENVIRONMENT,
+                CREATE_UNICODE_ENVIRONMENT | CREATE_SUSPENDED,
                 env.as_ptr().cast(),
                 cwd.as_ptr(),
                 &si,
                 &mut pi,
             );
             assert!(ok != 0, "CreateProcessW failed");
+            // In the job before it runs, so its child is in it too.
+            if AssignProcessToJobObject(job, pi.hProcess) == 0 {
+                TerminateProcess(pi.hProcess, 1);
+                panic!("AssignProcessToJobObject failed");
+            }
+            ResumeThread(pi.hThread);
+
             let mut shown = None;
-            // Up to 30 s for a box; stop early once the process has exited.
-            for _ in 0..600 {
-                if WaitForSingleObject(pi.hProcess, 50) == WAIT_OBJECT_0 {
+            let mut exited = false;
+            // Up to BOX_WAIT_MS for a box; stop early once the process has exited.
+            for _ in 0..BOX_WAIT_MS / POLL_MS {
+                if WaitForSingleObject(pi.hProcess, POLL_MS) == WAIT_OBJECT_0 {
+                    exited = true;
                     break;
                 }
                 if let Some(b) = read_and_close_box(pi.dwProcessId) {
@@ -370,12 +417,55 @@ mod console {
                     break;
                 }
             }
-            WaitForSingleObject(pi.hProcess, INFINITE);
-            let mut code = 0u32;
-            GetExitCodeProcess(pi.hProcess, &mut code);
+            if !exited {
+                exited = WaitForSingleObject(pi.hProcess, EXIT_WAIT_MS) == WAIT_OBJECT_0;
+            }
+            let mut note = String::new();
+            let code = if exited {
+                let mut code = 0u32;
+                GetExitCodeProcess(pi.hProcess, &mut code);
+                Some(code)
+            } else {
+                note = format!(
+                    "pid {} did not exit within {} s (box shown: {shown:?}); dialogs on this desktop: {:?}",
+                    pi.dwProcessId,
+                    (BOX_WAIT_MS + EXIT_WAIT_MS) / 1000,
+                    all_dialogs()
+                );
+                None
+            };
+            // Kills whatever is left of the tree (the launcher's child too).
+            TerminateJobObject(job, 1);
             CloseHandle(pi.hThread);
             CloseHandle(pi.hProcess);
-            (code, shown)
+            CloseHandle(job);
+            Spawned { code, shown, note }
+        }
+    }
+
+    /// Every dialog (`#32770`) on this desktop: (owner pid, visible, caption).
+    fn all_dialogs() -> Vec<(u32, bool, String)> {
+        let class = wide(std::ffi::OsStr::new("#32770"));
+        let mut out = Vec::new();
+        let mut after = 0;
+        // SAFETY: as in `read_and_close_box`.
+        unsafe {
+            loop {
+                let hwnd = FindWindowExW(0, after, class.as_ptr(), std::ptr::null());
+                if hwnd == 0 {
+                    return out;
+                }
+                after = hwnd;
+                let mut owner = 0u32;
+                GetWindowThreadProcessId(hwnd, &mut owner);
+                let mut caption = [0u16; 256];
+                let nc = GetWindowTextW(hwnd, caption.as_mut_ptr(), caption.len() as i32);
+                out.push((
+                    owner,
+                    IsWindowVisible(hwnd) != 0,
+                    String::from_utf16_lossy(&caption[..nc.max(0) as usize]),
+                ));
+            }
         }
     }
 
@@ -496,7 +586,7 @@ fn diagnostic_from_a_terminal_and_from_explorer() {
     console::new_console();
     // The box is read from outside (see `spawn_without_handles`), so no
     // `message-box-readback` hook: the box stays up until the test reads it.
-    let (term_code, term_box) = console::spawn_without_handles(
+    let term_run = console::spawn_without_handles(
         &term.command("ui-crash-after-first-frame", &["--diagnostic"]),
     );
     let screen = console::screen();
@@ -505,19 +595,34 @@ fn diagnostic_from_a_terminal_and_from_explorer() {
     // else changes: same verdict, same box, nothing written.
     let explorer = Sandbox::new("diag-explorer");
     console::no_console();
-    let (crash_code, explorer_box) = console::spawn_without_handles(
+    let crash_run = console::spawn_without_handles(
         &explorer.command("ui-crash-after-first-frame", &["--diagnostic"]),
     );
-    let (clean_code, clean_box) =
+    let clean_run =
         console::spawn_without_handles(&explorer.command("ui-exit-cleanly", &["--diagnostic"]));
     // Assert only with the harness's own handles back.
     console::restore(saved);
 
+    for (case, run) in [
+        ("terminal", &term_run),
+        ("explorer", &crash_run),
+        ("explorer, clean", &clean_run),
+    ] {
+        assert!(
+            run.code.is_some(),
+            "{case}: {}; console: {:?}",
+            run.note,
+            screen.trim_end()
+        );
+    }
     // The verdict, not just the exit status: a start failure also exits 1, so
     // a frame record lost on its way to the launcher (the child's stdout is
     // the record pipe, R2 A-I3) would show as "could not start" here.
-    assert_eq!(term_code, 1);
-    for (case, shown) in [("terminal", &term_box), ("explorer", &explorer_box)] {
+    assert_eq!(term_run.code, Some(1));
+    for (case, shown) in [
+        ("terminal", &term_run.shown),
+        ("explorer", &crash_run.shown),
+    ] {
         let (caption, text) = shown
             .as_ref()
             .unwrap_or_else(|| panic!("{case}: no message box was shown"));
@@ -541,8 +646,8 @@ fn diagnostic_from_a_terminal_and_from_explorer() {
     );
     assert!(!screen.contains(SENTINEL));
     term.assert_nothing_written();
-    assert_eq!(crash_code, 1);
-    assert_eq!(clean_code, 0);
-    assert_eq!(clean_box, None, "a clean run showed a message box");
+    assert_eq!(crash_run.code, Some(1));
+    assert_eq!(clean_run.code, Some(0));
+    assert_eq!(clean_run.shown, None, "a clean run showed a message box");
     explorer.assert_nothing_written();
 }

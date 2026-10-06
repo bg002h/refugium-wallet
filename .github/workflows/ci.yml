@@ -109,6 +109,21 @@ jobs:
           # the first git command in the repo (scripts/ci-fetch.sh's
           # `git rev-parse`) fails the job if git ever calls it dubious.
           set-safe-directory: false
+      # A run cancelled mid-test can leave a test's mr-gui.exe running outside
+      # the runner's orphan clean-up, and Windows then refuses to replace the
+      # locked file ("failed to remove file ... mr-gui.exe: Access is denied").
+      # Stop only processes whose image is under this runner's target dir.
+      - name: Stop processes left in the target dir by a cancelled run
+        if: inputs.runners != 'github'
+        shell: pwsh
+        run: |
+          $dir = $env:CARGO_TARGET_DIR
+          if (-not $dir) { Write-Output "CARGO_TARGET_DIR is not set; nothing to stop"; exit 0 }
+          $dir = [System.IO.Path]::GetFullPath($dir).TrimEnd('\') + '\'
+          Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($dir, [System.StringComparison]::OrdinalIgnoreCase) } | ForEach-Object {
+            Write-Output "stopping $($_.Id) $($_.Path)"
+            Stop-Process -Id $_.Id -Force
+          }
       - name: Install Rust 1.92.0 (x86_64-pc-windows-gnu host)
         run: |
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy --no-self-update
