@@ -16,7 +16,13 @@
 //! - UI §10.2: "Refusals with no override in mr have none here"; a consent mr
 //!   offers is given in Advanced and Manual only (plan A9a), and A9 answers it
 //!   ([`WizardModel::resolve`]); a given consent stays listed and can be
-//!   withdrawn ([`WizardModel::withdraw`]).
+//!   withdrawn ([`WizardModel::withdraw`]). Both are changes of the plan,
+//!   answered by A9's [`SafetyModel::change`] like any other edit: the reach
+//!   is A9's answer, and after engraving they show their cost (review
+//!   GUI-M1-R3 I1).
+//! - Forward, by Continue or the rail, never passes a step whose refusal
+//!   stands, as A9 last answered it ([`WizardModel::continue_verdict`],
+//!   [`WizardModel::can_visit`]): a defence in depth behind A9's reach.
 //! - UI §8.2 "Draft setups": every step can be revisited; a change is made
 //!   first, then A9's consequence for it is shown and confirmed
 //!   ([`WizardModel::request_edit`]).
@@ -245,7 +251,17 @@ impl WizardModel {
                 _ => "This setup is closed.".to_owned(),
             });
         }
-        match self.standing() {
+        match self.pass_verdict(self.current) {
+            Verdict::Open => self.earlier_refusal(self.current),
+            closed => closed,
+        }
+    }
+
+    /// Whether `step` may be passed forward, as A9 last answered: its standing
+    /// refusals, its own action's gate, then the next step's entry gate.
+    fn pass_verdict(&self, step: Step) -> Verdict {
+        let view = self.draft.step(step);
+        match view.refusals.as_slice() {
             [] => {}
             [one] => return Verdict::Closed(one.text.clone()),
             many => {
@@ -255,13 +271,50 @@ impl WizardModel {
                 ));
             }
         }
-        if let Verdict::Closed(r) = &self.view().action_verdict {
+        if let Verdict::Closed(r) = &view.action_verdict {
             return Verdict::Closed(r.clone());
         }
-        match self.current.next() {
+        match step.next() {
             Some(next) => self.draft.step(next).entry.clone(),
             None => Verdict::Open,
         }
+    }
+
+    /// A refusal still standing on a step before `step` (review GUI-M1-R3
+    /// I1): going forward from `step` would pass it.
+    fn earlier_refusal(&self, step: Step) -> Verdict {
+        Step::ALL
+            .iter()
+            .take_while(|s| **s < step)
+            .find_map(|s| {
+                let r = self.draft.step(*s).refusals.first()?;
+                Some(Verdict::Closed(texts::fill(
+                    texts::EARLIER_REFUSAL,
+                    &[
+                        ("<n>", s.numeral()),
+                        ("<step>", s.title()),
+                        ("<refusal>", &r.text),
+                    ],
+                )))
+            })
+            .unwrap_or(Verdict::Open)
+    }
+
+    /// Whether the rail may go forward from the current step to `to`: every
+    /// step passed on the way must be passable, as Continue would find it.
+    fn forward_verdict(&self, to: Step) -> Verdict {
+        if to <= self.current {
+            return Verdict::Open;
+        }
+        if let Verdict::Closed(r) = self.earlier_refusal(self.current) {
+            return Verdict::Closed(r);
+        }
+        Step::ALL
+            .iter()
+            .filter(|s| **s >= self.current && **s < to)
+            .map(|s| self.pass_verdict(*s))
+            .find(|v| !v.is_open())
+            .unwrap_or(Verdict::Open)
     }
 
     /// The primary action: on to the next step, or finish at step 9. A9 is told
@@ -276,8 +329,11 @@ impl WizardModel {
             Some(next) => {
                 self.current = next;
                 self.furthest = self.furthest.max(next);
+                // A9's answer for the step entered: its reach is the one the
+                // rail opens, as after a change (review GUI-M1-R3 I1).
                 if let Some(d) = self.a9.entered(&self.draft, next) {
                     self.draft = d;
+                    self.take_reach();
                 }
             }
             None => self.closed = Some(Lifecycle::Finished),
@@ -298,13 +354,18 @@ impl WizardModel {
         }
     }
 
-    /// Whether the rail may take the user to `step`.
+    /// Whether the rail may take the user to `step`: a reached step, and
+    /// forward only past steps Continue would pass.
     pub fn can_visit(&self, step: Step) -> bool {
-        step != self.current && self.draft_only().is_ok() && step <= self.furthest
+        step != self.current
+            && self.draft_only().is_ok()
+            && step <= self.furthest
+            && self.forward_verdict(step).is_open()
     }
 
     /// Go to a reached step (UI §8.2: "Every step can be revisited" in a draft;
-    /// a live setup is read-only).
+    /// a live setup is read-only). Forward, it never passes a step whose
+    /// refusal stands (review GUI-M1-R3 I1).
     pub fn go_to(&mut self, step: Step) -> Result<(), WizardError> {
         self.idle()?;
         if step == self.current {
@@ -313,6 +374,9 @@ impl WizardModel {
         self.draft_only()?;
         if step > self.furthest {
             return Err(WizardError::NotReached);
+        }
+        if let Verdict::Closed(reason) = self.forward_verdict(step) {
+            return Err(WizardError::Blocked(reason));
         }
         self.current = step;
         Ok(())
@@ -344,10 +408,17 @@ impl WizardModel {
         if self.current >= self.furthest {
             return Err(WizardError::NotHere);
         }
+        self.ask(edit);
+        Ok(())
+    }
+
+    /// Ask A9 for `edit` on the current step and take its answer: at once,
+    /// or, when it costs something, once the user confirms it.
+    fn ask(&mut self, edit: Edit) {
         let change = self.a9.change(&self.draft, self.current, edit);
         let preset = match edit {
             Edit::Preset(p) => Some(p),
-            Edit::StandIn => None,
+            Edit::Consent(_) | Edit::Withdraw(_) | Edit::StandIn => None,
         };
         if change.consequence.is_some() {
             self.pending = Some(Pending::Edit {
@@ -358,17 +429,22 @@ impl WizardModel {
         } else {
             self.apply(change, preset);
         }
-        Ok(())
     }
 
     /// Take A9's changed draft: the steps it leaves reached are the ones the
     /// rail opens.
     fn apply(&mut self, change: Change, preset: Option<Preset>) {
         self.draft = change.draft;
-        self.furthest = self.draft.reached.unwrap_or(self.current).max(self.current);
+        self.take_reach();
         if let Some(p) = preset {
             self.preset = p;
         }
+    }
+
+    /// The reach is A9's last answer ([`DraftView::reached`]), never less than
+    /// the step on screen.
+    fn take_reach(&mut self) {
+        self.furthest = self.draft.reached.unwrap_or(self.current).max(self.current);
     }
 
     /// Ask to abandon the draft (UI §8.2: draft setups only).
@@ -455,8 +531,9 @@ impl WizardModel {
     }
 
     /// Take refusal `i`'s way out: give its consent (Advanced and Manual only),
-    /// which A9 answers by running the plan again, or go back to the step it
-    /// names. A refusal with no override has no action.
+    /// a change A9 answers by running the plan again (with its cost after
+    /// engraving), or go back to the step it names. A refusal with no override
+    /// has no action.
     pub fn resolve(&mut self, i: usize) -> Result<(), WizardError> {
         self.idle()?;
         let refusal = self.standing().get(i).ok_or(WizardError::NoSuchAction)?;
@@ -467,20 +544,22 @@ impl WizardModel {
                     return Err(WizardError::NeedsAdvanced);
                 }
                 self.draft_only()?;
-                self.draft = self.a9.consent(&self.draft, self.current, i);
+                self.ask(Edit::Consent(i));
                 Ok(())
             }
             Resolution::ReturnTo(step) => self.go_to(step),
         }
     }
 
-    /// Withdraw consent `i` of the current step; A9 runs the plan again.
+    /// Withdraw consent `i` of the current step: a change A9 answers by
+    /// running the plan again, with its cost after engraving (review GUI-M1-R3
+    /// I1).
     pub fn withdraw(&mut self, i: usize) -> Result<(), WizardError> {
         self.draft_only()?;
         if i >= self.view().consented.len() {
             return Err(WizardError::NoSuchAction);
         }
-        self.draft = self.a9.withdraw(&self.draft, self.current, i);
+        self.ask(Edit::Withdraw(i));
         Ok(())
     }
 }

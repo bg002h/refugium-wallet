@@ -171,6 +171,42 @@ fn a_consent_is_offered_in_advanced_only() {
     assert_eq!(step(&app), 2);
 }
 
+/// The rail item whose label starts with `prefix`, whatever its state.
+fn rail_item(app: &AppWindow, prefix: &str) -> ElementHandle {
+    let label = common::dump(app)
+        .into_iter()
+        .map(|n| n.label)
+        .find(|l| l.starts_with(prefix))
+        .unwrap_or_else(|| panic!("no rail item {prefix:?}"));
+    by_label(app, &label)
+}
+
+#[test]
+fn the_rail_never_passes_a_withdrawn_consents_refusal() {
+    // Review GUI-M1-R3 I1: consent at step 2, go on to step 3, come back,
+    // withdraw: the refusal stands again and neither the rail nor Continue
+    // gets past it.
+    let app = app();
+    wizard::load(&app, fx::override_draft(), &fx::store_clean());
+    press(&app, "Continue to people");
+    by_label(&app, "Advanced").invoke_accessible_default_action();
+    press(&app, "Consent: --accept-12-word E");
+    press(&app, "Continue");
+    assert_eq!(step(&app), 3);
+    rail_item(&app, "Step 2, People and roles").invoke_accessible_default_action();
+    assert_eq!(step(&app), 2);
+    press(&app, "Withdraw");
+    assert_eq!(primary(&app, "Continue").accessible_enabled(), Some(false));
+    rail_item(&app, "Step 3, Seeds and keys").invoke_accessible_default_action();
+    assert_eq!(step(&app), 2);
+    assert!(has_label(&app, "Step 3, Seeds and keys, not reached yet"));
+    // Even a forwarded rail pick is refused by the model.
+    app.global::<WizardBridge>().invoke_go_to(3);
+    assert_eq!(step(&app), 2);
+    press(&app, "Continue");
+    assert_eq!(step(&app), 2);
+}
+
 #[test]
 fn advanced_shows_the_slot_table_and_taproot() {
     let app = app();

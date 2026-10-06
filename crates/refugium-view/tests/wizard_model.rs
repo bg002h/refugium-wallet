@@ -7,8 +7,9 @@ use std::rc::Rc;
 
 use refugium_view::fixtures::wizard as fx;
 use refugium_view::wizard::{
-    Change, DetailLevel, DraftView, Edit, EditConsequence, Lifecycle, Pending, PlateMark, Preset,
-    Refusal, Resolution, SafetyModel, Source, Step, StepState, Verdict, WizardError, WizardModel,
+    Change, Consented, DetailLevel, DraftView, Edit, EditConsequence, Lifecycle, Pending,
+    PlateMark, Preset, Refusal, Resolution, SafetyModel, Source, Step, StepState, Verdict,
+    WizardError, WizardModel,
 };
 
 #[test]
@@ -197,16 +198,24 @@ impl SafetyModel for ScriptedA9 {
     fn entered(&self, _: &DraftView, _: Step) -> Option<DraftView> {
         None
     }
-    fn consent(&self, d: &DraftView, step: Step, _: usize) -> DraftView {
+    fn change(&self, d: &DraftView, step: Step, edit: Edit) -> Change {
         let mut d = d.clone();
-        d.steps[step.index()].refusals = vec![refusal("seeds A and C have 12 words")];
-        d
-    }
-    fn withdraw(&self, d: &DraftView, _: Step, _: usize) -> DraftView {
-        d.clone()
-    }
-    fn change(&self, d: &DraftView, step: Step, _: Edit) -> Change {
-        let mut d = d.clone();
+        match edit {
+            Edit::Consent(_) => {
+                d.steps[step.index()].refusals = vec![refusal("seeds A and C have 12 words")];
+                return Change {
+                    draft: d,
+                    consequence: None,
+                };
+            }
+            Edit::Withdraw(_) => {
+                return Change {
+                    draft: d,
+                    consequence: None,
+                };
+            }
+            Edit::Preset(_) | Edit::StandIn => {}
+        }
         d.reached = Some(Step::SeedsKeys.max(step));
         d.plates = vec![
             PlateMark {
@@ -488,4 +497,158 @@ fn every_draft_has_nine_steps_in_order() {
         }
         assert_eq!(d.steps[0].entry, Verdict::Open);
     }
+}
+
+#[test]
+fn withdrawing_a_consent_on_a_revisited_step_closes_the_rail_past_it() {
+    // Review GUI-M1-R3 I1: a withdrawal is a change answered by A9; the reach
+    // is A9's answer, so the rail cannot step around the refusal again.
+    let mut m = fx::model(fx::override_draft());
+    m.proceed().unwrap();
+    m.set_level(DetailLevel::Advanced).unwrap();
+    m.resolve(0).unwrap();
+    m.proceed().unwrap();
+    assert_eq!(m.current(), Step::SeedsKeys);
+    m.go_to(Step::PeopleRoles).unwrap();
+    m.withdraw(0).unwrap();
+    assert!(m.pending().is_none(), "no plate engraved: no cost");
+    assert_eq!(m.standing().len(), 1);
+    assert!(!m.continue_verdict().is_open());
+    assert_eq!(m.furthest(), Step::PeopleRoles);
+    assert_eq!(m.step_state(Step::SeedsKeys), StepState::Locked);
+    assert!(!m.can_visit(Step::SeedsKeys));
+    assert!(m.go_to(Step::SeedsKeys).is_err());
+    assert!(m.go_to(Step::CheckMint).is_err());
+    assert_eq!(m.current(), Step::PeopleRoles);
+    assert!(matches!(m.proceed(), Err(WizardError::Blocked(_))));
+    assert_eq!(m.current(), Step::PeopleRoles);
+}
+
+/// `override_draft` left at step 6 with its step-2 consent given and plates
+/// engraved.
+fn engraved_with_a_consent() -> DraftView {
+    let mut d = fx::override_draft();
+    let s2 = &mut d.steps[Step::PeopleRoles.index()];
+    let refusal = s2.refusals.remove(0);
+    s2.consented.push(Consented {
+        flag: "--accept-12-word E".into(),
+        refusal,
+    });
+    d.steps[Step::CheckMint.index()].refusals.clear();
+    d.plates = fx::resumed_plates();
+    d.resume_at = Some(Step::Engrave);
+    d.reached = Some(Step::Engrave);
+    d
+}
+
+#[test]
+fn a_withdrawal_after_engraving_shows_its_plate_cost() {
+    // Review GUI-M1-R3 I1: a withdrawal after engraving is a change like any
+    // other: A9's consequence is shown and confirmed first.
+    let mut m = fx::model(engraved_with_a_consent());
+    m.go_to(Step::PeopleRoles).unwrap();
+    m.withdraw(0).unwrap();
+    match m.pending() {
+        Some(Pending::Edit { step, change, .. }) => {
+            assert_eq!(*step, Step::PeopleRoles);
+            let c = change.consequence.as_ref().unwrap();
+            assert_eq!(
+                c.plates_to_destroy,
+                ["mr1 card, copy 1", "mr1 card, copy 2"]
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+    // The change is made and shown: the refusal stands in the changed draft.
+    assert_eq!(m.standing().len(), 1);
+    assert!(!m.continue_verdict().is_open());
+    // "Keep everything" keeps the consent and the reach.
+    m.cancel().unwrap();
+    assert_eq!(m.view().consented.len(), 1);
+    assert!(m.standing().is_empty());
+    assert_eq!(m.furthest(), Step::Engrave);
+    // Confirmed: the refusal stands and the rail closes past it.
+    m.withdraw(0).unwrap();
+    m.confirm().unwrap();
+    assert_eq!(m.standing().len(), 1);
+    assert_eq!(m.furthest(), Step::PeopleRoles);
+    assert!(m.go_to(Step::SeedsKeys).is_err());
+    assert!(!m.draft().plates[0].started, "A9's marks for the change");
+}
+
+#[test]
+fn a_consent_on_a_revisited_step_after_engraving_shows_its_cost() {
+    let mut d = fx::override_draft();
+    d.steps[Step::CheckMint.index()].refusals.clear();
+    d.plates = fx::resumed_plates();
+    d.resume_at = Some(Step::Engrave);
+    d.reached = Some(Step::Engrave);
+    let mut m = fx::model(d);
+    m.set_level(DetailLevel::Advanced).unwrap();
+    m.go_to(Step::PeopleRoles).unwrap();
+    m.resolve(0).unwrap();
+    assert!(matches!(m.pending(), Some(Pending::Edit { .. })));
+    m.confirm().unwrap();
+    assert!(m.standing().is_empty());
+    assert_eq!(m.view().consented.len(), 1);
+}
+
+#[test]
+fn the_rail_and_continue_never_pass_a_standing_refusal() {
+    // Review GUI-M1-R3 I1, defence in depth: even with a reach past it (here a
+    // draft resumed past a refusal), navigation forward refuses to pass a
+    // step whose refusal stands, and says why.
+    let mut d = fx::override_draft();
+    d.resume_at = Some(Step::SeedsKeys);
+    d.reached = Some(Step::SeedsKeys);
+    let refusal = d.steps[Step::PeopleRoles.index()].refusals[0].text.clone();
+    let mut m = fx::model(d);
+    assert_eq!(m.current(), Step::SeedsKeys);
+    match m.continue_verdict() {
+        Verdict::Closed(r) => assert!(r.contains(&refusal), "{r}"),
+        Verdict::Open => panic!("Continue passes step 2's refusal"),
+    }
+    assert!(matches!(m.proceed(), Err(WizardError::Blocked(_))));
+    assert_eq!(m.current(), Step::SeedsKeys);
+    // Back is free; forward over step 2 is not.
+    m.go_to(Step::Setup).unwrap();
+    assert!(m.can_visit(Step::PeopleRoles));
+    assert!(!m.can_visit(Step::SeedsKeys));
+    match m.go_to(Step::SeedsKeys) {
+        Err(WizardError::Blocked(r)) => assert!(r.contains(&refusal), "{r}"),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(m.current(), Step::Setup);
+}
+
+/// A9 for one test: entering a step answers that later steps are to be done
+/// again.
+#[derive(Debug)]
+struct ReachOnEntryA9;
+
+impl SafetyModel for ReachOnEntryA9 {
+    fn entered(&self, d: &DraftView, step: Step) -> Option<DraftView> {
+        let mut d = d.clone();
+        d.reached = Some(step);
+        Some(d)
+    }
+    fn change(&self, d: &DraftView, _: Step, _: Edit) -> Change {
+        Change {
+            draft: d.clone(),
+            consequence: None,
+        }
+    }
+}
+
+#[test]
+fn the_reach_after_entering_a_step_is_a9s() {
+    let mut m = WizardModel::new(fx::clean_draft(), Rc::new(ReachOnEntryA9));
+    for _ in 0..3 {
+        m.proceed().unwrap();
+    }
+    m.go_to(Step::PeopleRoles).unwrap();
+    m.proceed().unwrap();
+    assert_eq!(m.current(), Step::SeedsKeys);
+    assert_eq!(m.furthest(), Step::SeedsKeys);
+    assert_eq!(m.go_to(Step::CheckMint), Err(WizardError::NotReached));
 }

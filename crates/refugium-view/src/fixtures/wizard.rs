@@ -899,45 +899,23 @@ impl SafetyModel for StandInA9 {
         // for step 9: from then on the setup is live (UI §8.2).
         (step == Step::FirstAddress && !draft.live).then(|| DraftView {
             live: true,
+            reached: Some(draft.reached.map_or(step, |r| r.max(step))),
             ..draft.clone()
         })
-    }
-
-    fn consent(&self, draft: &DraftView, step: Step, i: usize) -> DraftView {
-        let mut d = draft.clone();
-        let s = &mut d.steps[step.index()];
-        if i < s.refusals.len() {
-            let refusal = s.refusals.remove(i);
-            if let Resolution::Consent { flag } = &refusal.resolution {
-                s.consented.push(Consented {
-                    flag: flag.clone(),
-                    refusal,
-                });
-            } else {
-                s.refusals.insert(i, refusal);
-            }
-        }
-        d
-    }
-
-    fn withdraw(&self, draft: &DraftView, step: Step, i: usize) -> DraftView {
-        let mut d = draft.clone();
-        let s = &mut d.steps[step.index()];
-        if i < s.consented.len() {
-            let c = s.consented.remove(i);
-            s.refusals.push(c.refusal);
-        }
-        d
     }
 
     fn change(&self, draft: &DraftView, step: Step, edit: Edit) -> Change {
         let consequence = sample_consequence(draft, step);
         let mut d = draft.clone();
-        if let Edit::Preset(p) = edit {
-            d.preset = p;
+        match edit {
+            Edit::Preset(p) => d.preset = p,
+            Edit::Consent(i) => consent(&mut d.steps[step.index()], i),
+            Edit::Withdraw(i) => withdraw(&mut d.steps[step.index()], i),
+            Edit::StandIn => {}
         }
-        // Every later step is to be done again in these samples; the plates
-        // to destroy lose their marks, the others keep them (A9 reports them).
+        // Every later step is to be done again in these samples, a consent
+        // given or withdrawn included (the plan runs again); the plates to
+        // destroy lose their marks, the others keep them (A9 reports them).
         d.reached = Some(step);
         d.resume_at = None;
         if let Some(c) = &consequence {
@@ -952,5 +930,30 @@ impl SafetyModel for StandInA9 {
             draft: d,
             consequence,
         }
+    }
+}
+
+/// The stand-in's plan run again with refusal `i`'s consent given: the refusal
+/// moves to the consents, kept with what it answered (plan A9a).
+fn consent(s: &mut StepView, i: usize) {
+    if i < s.refusals.len() {
+        let refusal = s.refusals.remove(i);
+        if let Resolution::Consent { flag } = &refusal.resolution {
+            s.consented.push(Consented {
+                flag: flag.clone(),
+                refusal,
+            });
+        } else {
+            s.refusals.insert(i, refusal);
+        }
+    }
+}
+
+/// The stand-in's plan run again with consent `i` withdrawn: its refusal
+/// stands again.
+fn withdraw(s: &mut StepView, i: usize) {
+    if i < s.consented.len() {
+        let c = s.consented.remove(i);
+        s.refusals.push(c.refusal);
     }
 }
