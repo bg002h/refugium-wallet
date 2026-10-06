@@ -13,7 +13,7 @@ use std::process::Command;
 
 fn main() {
     let manifest = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default());
-    let stamp = stamp(&manifest.join("../..")).unwrap_or_else(|| "unknown".to_owned());
+    let stamp = stamp(&manifest).unwrap_or_else(|| "unknown".to_owned());
     println!("cargo:rustc-env=MR_GUI_GIT_COMMIT={stamp}");
 
     let mut config = slint_build::CompilerConfiguration::new()
@@ -44,19 +44,23 @@ fn git(root: &Path, args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&o.stdout).trim().to_owned())
 }
 
-fn stamp(root: &Path) -> Option<String> {
-    // Only this workspace's own checkout: a copy of the crate inside some
-    // other repository must not take that repository's commit.
-    let top = git(root, &["rev-parse", "--show-toplevel"])?;
-    if Path::new(&top).canonicalize().ok()? != root.canonicalize().ok()? {
+fn stamp(manifest: &Path) -> Option<String> {
+    // Only this workspace's own checkout, with this crate at
+    // `crates/mr-gui` in it: a copy of the crate inside some other repository
+    // (`<repo>/vendor/<crate>`, a tarball unpacked in a checkout) must not
+    // take that repository's commit.
+    // Compared canonical; joined as git prints it (a canonical Windows
+    // path is `\\?\` verbatim, where `/` does not separate).
+    let top = PathBuf::from(git(manifest, &["rev-parse", "--show-toplevel"])?);
+    if top.canonicalize().ok()?.join("crates").join("mr-gui") != manifest.canonicalize().ok()? {
         return None;
     }
-    // Re-run when HEAD moves (a commit, a checkout) or the index changes,
-    // and when the sources the binary is built from change, so `-dirty`
-    // follows an edit to them. A path that does not exist would re-run
-    // this script on every build, so only existing ones are watched. In a
-    // linked worktree HEAD and the index are its own, the refs live in the
-    // common directory.
+    let root = top.as_path();
+    // Re-run when HEAD moves (a commit, a checkout, a reset: HEAD's reflog
+    // and the branch refs record each). A path that does not exist would
+    // re-run this script on every build, so only existing ones are
+    // watched. In a linked worktree HEAD and its reflog are its own, the
+    // refs live in the common directory.
     let git_dir = PathBuf::from(git(root, &["rev-parse", "--absolute-git-dir"])?);
     let common = git(root, &["rev-parse", "--git-common-dir"]).map_or_else(
         || git_dir.clone(),
@@ -65,32 +69,29 @@ fn stamp(root: &Path) -> Option<String> {
             if c.is_absolute() { c } else { root.join(c) }
         },
     );
+    // Not the index: `git status` rewrites it, and a re-run recompiles
+    // every target of this crate.
     let mut watch = vec![
         git_dir.join("HEAD"),
-        git_dir.join("index"),
+        git_dir.join("logs/HEAD"),
         common.join("packed-refs"),
+        common.join("refs/heads"),
     ];
     if let Some(r) = git(root, &["symbolic-ref", "-q", "HEAD"]) {
         watch.push(common.join(r));
     }
-    watch.extend(
-        [
-            "Cargo.toml",
-            "Cargo.lock",
-            "crates/mr-gui/Cargo.toml",
-            "crates/mr-gui/src",
-            "crates/mr-gui/ui",
-            "crates/refugium-view/Cargo.toml",
-            "crates/refugium-view/src",
-        ]
-        .map(|p| root.join(p)),
-    );
+    // The sources are not watched here: a re-run also redoes the Slint
+    // compile, so `-dirty` is as of the last commit, checkout or clean
+    // build (a release build is always from a clean checkout).
     for p in watch.iter().filter(|p| p.exists()) {
         println!("cargo:rerun-if-changed={}", p.display());
     }
 
-    let hash = git(root, &["rev-parse", "--short=8", "HEAD"])?;
-    if hash.len() != 8 || !hash.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
+    // The first 8 digits of the full hash: `--short=8` may give more in a
+    // large repository.
+    let full = git(root, &["rev-parse", "HEAD"])?;
+    let hash = full.get(..8)?.to_owned();
+    if !hash.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
         return None;
     }
     // Tracked files only: an untracked file (cargo's own `.cargo-ok` in a

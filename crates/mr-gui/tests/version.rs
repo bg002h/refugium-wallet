@@ -3,7 +3,6 @@
 //! `-dirty` when the tree had uncommitted changes to tracked files, or
 //! `(unknown)` when built with no git checkout (the Nix builds, whose
 //! filtered source has no `.git`, or no `git` on the PATH).
-#![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::process::Command;
 
