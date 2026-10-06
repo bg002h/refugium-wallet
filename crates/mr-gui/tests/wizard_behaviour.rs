@@ -10,7 +10,7 @@ use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use mr_gui::ui::{AppWindow, Route, ShellBridge, WizardBridge};
 use mr_gui::{shell, wizard};
 use refugium_view::fixtures::{self, wizard as fx};
-use refugium_view::wizard::texts;
+use refugium_view::wizard::{DraftStore, texts};
 use slint::{ComponentHandle, Model};
 
 fn app() -> AppWindow {
@@ -65,8 +65,14 @@ fn clean_preset_walks_steps_1_to_9() {
     for (n, action, heading) in want {
         assert_eq!(step(&app), n);
         assert!(has_label(&app, heading), "step {n}: {heading}");
+        // The kicker shows the mockup's numeral, and is spoken in Arabic as the
+        // rail says it (review GUI-M1-R2-B N3).
         let roman = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"][n as usize - 1];
-        assert!(has_label(&app, &format!("STEP {roman} OF IX")));
+        assert_eq!(
+            app.global::<WizardBridge>().get_step_kicker(),
+            format!("STEP {roman} OF IX")
+        );
+        assert!(has_label(&app, &format!("Step {n} of 9")));
         let b = primary(&app, action);
         assert_eq!(b.accessible_enabled(), Some(true), "step {n}");
         b.invoke_accessible_default_action();
@@ -146,6 +152,17 @@ fn a_consent_is_offered_in_advanced_only() {
     );
     press(&app, "Consent: --accept-12-word E");
     assert_eq!(primary(&app, "Continue").accessible_enabled(), Some(true));
+    // The consent stays listed with what it answered, and can be withdrawn
+    // (review GUI-M1-R2-B M5).
+    let d = fx::override_draft();
+    let text = &d.steps[1].refusals[0].text;
+    assert!(has_label(
+        &app,
+        &format!("Consented: --accept-12-word E: {text}")
+    ));
+    press(&app, "Withdraw");
+    assert_eq!(primary(&app, "Continue").accessible_enabled(), Some(false));
+    press(&app, "Consent: --accept-12-word E");
     press(&app, "Continue");
     press(&app, "Continue");
     assert_eq!(step(&app), 4);
@@ -159,10 +176,14 @@ fn advanced_shows_the_slot_table_and_taproot() {
     let app = app();
     let classic = "classic, with `--reorder-slot` where mr requires it, or edited rows";
     assert!(!has_label(&app, classic));
-    assert!(has_label(
-        &app,
-        "Owner and heir (owner-heir). One seed for you, one for your heir. Simple, and a good first setup."
-    ));
+    // The card is spoken with mr's description and its paths (review I3, N4).
+    assert!(
+        common::dump(&app).iter().any(|n| n.label.starts_with(
+            "Owner and heir (owner-heir). the owner spends any time, the heir after the epoch deadline. You: any time; Your heir: from block 1,260,000, about "
+        )),
+        "{:#?}",
+        common::dump(&app)
+    );
     by_label(&app, "Advanced").invoke_accessible_default_action();
     assert!(has_label(&app, classic));
     press(&app, "Use taproot (-tr)");
@@ -178,16 +199,32 @@ fn advanced_shows_the_slot_table_and_taproot() {
 }
 
 #[test]
-fn picking_a_preset_selects_it() {
+fn picking_a_preset_selects_it_and_shows_its_own_notes() {
     let app = app();
-    let label = "3-of-5 and two heirs (3of5-2heirs). Five keyholders, two heirs with different waits. For larger, long-held savings.";
-    let card = by_label(&app, label);
+    let label = common::dump(&app)
+        .into_iter()
+        .find(|n| {
+            n.label
+                .starts_with("3-of-5 and two heirs (3of5-2heirs). 3-of-5, or heir 1")
+        })
+        .unwrap()
+        .label;
+    let card = by_label(&app, &label);
     assert_eq!(card.accessible_role(), Some(AccessibleRole::RadioButton));
     assert_eq!(card.accessible_checked(), Some(false));
+    // Review GUI-M1-R2-B I2: owner-heir shows only the privacy note.
+    assert!(has_label(&app, &format!("mr: {}", fx::MR_PRESET_PRIVACY)));
+    assert!(!has_label(&app, &format!("mr: {}", fx::MR_HEIR1_DUTY)));
     card.invoke_accessible_default_action();
-    assert_eq!(by_label(&app, label).accessible_checked(), Some(true));
+    assert_eq!(by_label(&app, &label).accessible_checked(), Some(true));
     let presets = app.global::<WizardBridge>().get_presets();
     assert_eq!(presets.iter().filter(|p| p.selected).count(), 1);
+    // The selected 3-of-5's duty and mr's to-deadline alternative (I2).
+    assert!(has_label(&app, &format!("mr: {}", fx::MR_HEIR1_DUTY)));
+    assert!(has_label(
+        &app,
+        &format!("mr: {}", fx::mr_to_deadline_alternative())
+    ));
 }
 
 #[test]
@@ -206,25 +243,67 @@ fn resume_shows_its_step_and_the_closed_gate() {
 }
 
 #[test]
-fn edit_after_engraving_lists_the_plates_to_destroy() {
+fn edit_after_engraving_shows_its_cost_once_made() {
+    // UI §8.2 (review GUI-M1-R2-B I5): the change is made, then A9's answer
+    // for it is listed: plates to destroy, seeds to export again, the policy
+    // sitting and the registrations to delete. The safe choice is primary.
     let app = app();
-    wizard::load(&app, fx::resumed_draft(), &fx::store_clean());
+    wizard::load(&app, fx::resumed_draft(), &DraftStore::default());
     by_label(&app, "Step 2, People and roles, done").invoke_accessible_default_action();
+    assert!(!app.global::<WizardBridge>().get_confirming());
     press(&app, "Change this step");
     assert!(has_label(
         &app,
         &format!("{}: {}", texts::EDIT_TITLE, texts::EDIT_NOTE)
     ));
-    for p in fx::resumed_draft().plates_to_destroy {
-        assert!(has_label(&app, &format!("Needs you: {p}")), "{p}");
+    for l in [
+        "Needs you: Destroy plate mr1 card, copy 1",
+        "Needs you: Destroy plate mr1 card, copy 2",
+        "Needs you: Export again or sit again: seed B, for seat @1",
+        &format!("Needs you: {}", texts::EDIT_POLICY_SITTING),
+        "Needs you: Delete on its device: Coldcard 1: the draft registration of member (0, 0)",
+    ] {
+        assert!(has_label(&app, l), "{l}");
     }
-    // "Keep everything" withdraws it.
-    press(&app, "Keep everything");
+    let confirm = app.global::<WizardBridge>().get_confirm();
+    assert!(confirm.safe_primary);
+    assert_eq!(confirm.cancel_label, texts::KEEP_EVERYTHING);
+    // "Keep everything" undoes it.
+    press(&app, texts::KEEP_EVERYTHING);
     assert!(!app.global::<WizardBridge>().get_confirming());
+    assert!(has_label(&app, "Step 6, Engrave, reached"));
     press(&app, "Change this step");
     press(&app, texts::EDIT_CONFIRM);
     assert!(!app.global::<WizardBridge>().get_confirming());
     assert!(has_label(&app, "Step 3, Seeds and keys, not reached yet"));
+}
+
+#[test]
+fn a_setup_resumed_after_registering_is_read_only() {
+    // Review GUI-M1-R2-B I4: live is A9's field; no abandon, no edit, no back.
+    let app = app();
+    wizard::load(&app, fx::registered_at_8_draft(), &DraftStore::default());
+    assert_eq!(step(&app), 8);
+    assert!(has_label(
+        &app,
+        &format!("READ-ONLY: {}", texts::LIVE_READ_ONLY)
+    ));
+    assert!(!has_label(&app, "Abandon this draft"));
+    assert!(!has_label(&app, "Change this step"));
+    assert!(!has_label(&app, "Back"));
+}
+
+#[test]
+fn mint_has_its_own_gate_with_the_letter_named() {
+    // Review GUI-M1-R2-B M8.
+    let app = app();
+    wizard::load(&app, fx::mint_waiting_draft(), &DraftStore::default());
+    for a in ["Continue to people", "Continue", "Continue"] {
+        press(&app, a);
+    }
+    let b = primary(&app, "Mint");
+    assert_eq!(b.accessible_enabled(), Some(false));
+    assert_eq!(b.accessible_description().unwrap(), fx::MINT_WAITS);
 }
 
 #[test]
@@ -309,10 +388,32 @@ fn secret_entry_is_a_marked_placeholder_never_a_text_field() {
 }
 
 #[test]
+fn next_start_guidance_on_the_profile_that_stores_it() {
+    // UI §10.3 (review GUI-M1-R2-B I9): the profile's stored record, not a
+    // test's injected store: opening "Testnet practice" shows it in the
+    // wizard; the mainnet profile, which stores none, shows none.
+    let text = texts::plate_guidance("FAM-2", "mr1 card, copy 2");
+    let app = app();
+    assert!(
+        !common::dump(&app)
+            .iter()
+            .any(|n| n.label.starts_with("WORK IN PROGRESS"))
+    );
+    by_label(&app, "Switch profile").invoke_accessible_default_action();
+    by_label(&app, "Open profile Testnet practice, Testnet (testnet4)")
+        .invoke_accessible_default_action();
+    by_label(&app, "New setup").invoke_accessible_default_action();
+    assert!(has_label(&app, &format!("WORK IN PROGRESS: {text}")));
+    // The draft follows the profile's unit (review M2).
+    let d = fx::clean_draft_for("tBTC");
+    assert!(d.steps[8].sections[2].lines[1].text.ends_with("tBTC"));
+}
+
+#[test]
 fn next_start_guidance_with_an_unfinished_plate_and_none_without() {
     // Plan U3 Done-when (RC28-M4): the app restarted with a plate not marked
     // "engraving completed" shows UI §10.3's guidance; with none, none.
-    let text = "Plate mr1 card, copy 2 of setup FAM-2 is not shown as \"engraving completed\". The plate is spoiled, as the resume rule treats an interrupted engraving: destroy it and engrave it again.";
+    let text = texts::plate_guidance("FAM-2", "mr1 card, copy 2");
     let app = app();
     wizard::load(&app, fx::clean_draft(), &fx::store_with_unfinished_plate());
     assert!(has_label(&app, &format!("WORK IN PROGRESS: {text}")));

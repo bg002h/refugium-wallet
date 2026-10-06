@@ -19,15 +19,15 @@ use refugium_view::app::AppView;
 use refugium_view::fixtures::wizard as fx;
 use refugium_view::route::Route;
 use refugium_view::wizard::{
-    DetailLevel, DraftStore, DraftView, Lifecycle, Line, Pending, Preset, Resolution, Step,
-    StepState, Tone, Verdict, WizardModel, texts,
+    DetailLevel, DraftStore, DraftView, EditConsequence, Lifecycle, Line, Pending, Preset,
+    Resolution, Step, StepState, Tone, Verdict, WizardModel, texts,
 };
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::shell::{self, SharedView};
 use crate::ui::{
-    AppWindow, WizConfirm, WizLine, WizPreset, WizRailItem, WizRefusal, WizSection, WizStepState,
-    WizTone, WizardBridge,
+    AppWindow, WizConfirm, WizConsent, WizLine, WizPreset, WizRailItem, WizRefusal, WizSection,
+    WizStepState, WizTone, WizardBridge,
 };
 
 /// The wizard's state for one window: the model over the open draft, and the
@@ -37,14 +37,31 @@ pub struct Controller {
     pub model: WizardModel,
     /// UI §10.3's guidance, computed once from the store at open.
     pub guidance: Vec<String>,
+    /// The profile the draft and the guidance belong to.
+    pub profile: Option<usize>,
 }
 
 impl Controller {
     /// A controller over a draft and the profile's store.
     pub fn new(draft: DraftView, store: &DraftStore) -> Controller {
         Controller {
-            model: WizardModel::new(draft),
+            model: fx::model(draft),
             guidance: store.next_start_guidance(),
+            profile: None,
+        }
+    }
+
+    /// The stand-in session of the open profile: a clean draft in its unit
+    /// and its stored record (UI §10.3: the guidance shows at the next start).
+    ///
+    /// TODO(plan A9, A2): the profile's own draft and store.
+    fn for_profile(view: &AppView) -> Controller {
+        let p = view.active_profile();
+        let unit = p.map_or("BTC", |p| p.network().unit());
+        let store = p.map(fx::store_for).unwrap_or_default();
+        Controller {
+            profile: view.active_index(),
+            ..Controller::new(fx::clean_draft_for(unit), &store)
         }
     }
 }
@@ -127,14 +144,17 @@ pub fn install(app: &AppWindow, view: &SharedView) {
         }
         after_action(&w, &c, &v);
     });
-    let (c, v, w) = (ctl, view.clone(), app.as_weak());
+    let (c, v, w) = (ctl.clone(), view.clone(), app.as_weak());
     bridge.on_resolve(move |i| {
-        // The screen lists the standing refusals; map its index to the model's.
-        let index = usize::try_from(i)
-            .ok()
-            .and_then(|i| c.borrow().model.standing().get(i).map(|(j, _)| *j));
-        if let Some(i) = index {
+        if let Ok(i) = usize::try_from(i) {
             let _ = c.borrow_mut().model.resolve(i);
+        }
+        after_action(&w, &c, &v);
+    });
+    let (c, v, w) = (ctl, view.clone(), app.as_weak());
+    bridge.on_withdraw(move |i| {
+        if let Ok(i) = usize::try_from(i) {
+            let _ = c.borrow_mut().model.withdraw(i);
         }
         after_action(&w, &c, &v);
     });
@@ -160,6 +180,10 @@ fn after_action(w: &slint::Weak<AppWindow>, c: &Shared, v: &SharedView) {
 /// draft is replaced by a new one when the wizard is opened again.
 pub fn refresh(app: &AppWindow, view: &AppView) {
     let Some((ctl, _)) = current() else { return };
+    // A draft and its stored record belong to one profile.
+    if ctl.borrow().profile != view.active_index() {
+        *ctl.borrow_mut() = Controller::for_profile(view);
+    }
     if view.route() == Route::CreateWizard {
         let closed = matches!(
             ctl.borrow().model.lifecycle(),
@@ -167,8 +191,10 @@ pub fn refresh(app: &AppWindow, view: &AppView) {
         );
         if closed {
             let guidance = ctl.borrow().guidance.clone();
-            ctl.borrow_mut().model = WizardModel::new(fx::clean_draft());
-            ctl.borrow_mut().guidance = guidance;
+            *ctl.borrow_mut() = Controller {
+                guidance,
+                ..Controller::for_profile(view)
+            };
         }
     }
     push(app, &ctl.borrow(), view);
@@ -178,7 +204,10 @@ pub fn refresh(app: &AppWindow, view: &AppView) {
 /// the profile store, then push it.
 pub fn load(app: &AppWindow, draft: DraftView, store: &DraftStore) {
     let Some((ctl, view)) = current() else { return };
-    *ctl.borrow_mut() = Controller::new(draft, store);
+    *ctl.borrow_mut() = Controller {
+        profile: view.borrow().active_index(),
+        ..Controller::new(draft, store)
+    };
     push(app, &ctl.borrow(), &view.borrow());
 }
 
@@ -260,7 +289,10 @@ pub fn push(app: &AppWindow, ctl: &Controller, view: &AppView) {
             .collect(),
     ));
     b.set_step(i32::from(step.number()));
-    b.set_step_kicker(format!("STEP {} OF IX", step.numeral()).into());
+    b.set_step_kicker(texts::fill(texts::STEP_KICKER, &[("<n>", step.numeral())]).into());
+    b.set_step_spoken(
+        texts::fill(texts::STEP_SPOKEN, &[("<n>", &step.number().to_string())]).into(),
+    );
     b.set_heading(sv.heading.as_str().into());
     b.set_intro(sv.intro.as_str().into());
     b.set_guidance(model(
@@ -283,24 +315,33 @@ pub fn push(app: &AppWindow, ctl: &Controller, view: &AppView) {
         draft
             .presets
             .iter()
-            .map(|p| WizPreset {
-                name: p.preset.mr_name(m.taproot()).into(),
-                title: p.title.as_str().into(),
-                blurb: p.blurb.as_str().into(),
-                paths: model(p.paths.iter().map(line).collect()),
-                selected: p.preset == m.preset(),
+            .map(|p| {
+                let name = p.preset.mr_name(m.taproot());
+                // The card is spoken with its paths (review GUI-M1-R2-B N4).
+                let paths: Vec<&str> = p.paths.iter().map(|l| l.text.as_str()).collect();
+                WizPreset {
+                    spoken: format!("{} ({name}). {}. {}.", p.title, p.blurb, paths.join("; "))
+                        .into(),
+                    name: name.into(),
+                    title: p.title.as_str().into(),
+                    blurb: p.blurb.as_str().into(),
+                    paths: model(p.paths.iter().map(line).collect()),
+                    selected: p.preset == m.preset(),
+                }
             })
             .collect(),
     ));
-    b.set_preset_notes(model(if step1 && !manual {
-        draft
-            .preset_notes
-            .iter()
-            .map(|n| n.as_str().into())
-            .collect()
-    } else {
-        Vec::new()
-    }));
+    // The selected preset's own notes and alternative (review GUI-M1-R2-B I2).
+    let selected = draft.preset_view(m.preset()).filter(|_| step1 && !manual);
+    b.set_preset_notes(model(selected.map_or_else(Vec::new, |p| {
+        p.notes.iter().map(|n| n.as_str().into()).collect()
+    })));
+    b.set_preset_alternative(
+        selected
+            .and_then(|p| p.alternative.as_deref())
+            .unwrap_or_default()
+            .into(),
+    );
     b.set_show_taproot(step1 && level == DetailLevel::Advanced && m.furthest() == Step::Setup);
     b.set_taproot(m.taproot());
     b.set_show_template(step1 && manual);
@@ -320,8 +361,8 @@ pub fn push(app: &AppWindow, ctl: &Controller, view: &AppView) {
 
     b.set_refusals(model(
         m.standing()
-            .into_iter()
-            .map(|(_, r)| {
+            .iter()
+            .map(|r| {
                 let (action, note) = match &r.resolution {
                     Resolution::NoOverride => (String::new(), String::new()),
                     Resolution::Consent { flag } if level.at_least_advanced() => {
@@ -344,20 +385,35 @@ pub fn push(app: &AppWindow, ctl: &Controller, view: &AppView) {
             })
             .collect(),
     ));
+    // Consents given here stay listed, each with its withdraw (review M5).
+    b.set_withdraw_label(texts::WITHDRAW.into());
+    b.set_consents(model(
+        sv.consented
+            .iter()
+            .map(|c| WizConsent {
+                text: texts::fill(texts::CONSENTED, &[("<flag>", &c.flag)]).into(),
+                refusal: c.refusal.text.as_str().into(),
+                can_withdraw: m.lifecycle() == Lifecycle::Draft && m.pending().is_none(),
+            })
+            .collect(),
+    ));
     let (confirming, confirm) = match m.pending() {
         None => (false, WizConfirm::default()),
-        Some(Pending::Edit { plates, .. }) => (
+        Some(Pending::Edit { change, .. }) => (
             true,
             WizConfirm {
                 title: texts::EDIT_TITLE.into(),
                 note: texts::EDIT_NOTE.into(),
-                items: model(
-                    plates
-                        .iter()
-                        .map(|p| line(&Line::new(p.as_str()).tone(Tone::Action)))
-                        .collect(),
-                ),
+                items: model(consequence_lines(
+                    change
+                        .consequence
+                        .as_ref()
+                        .unwrap_or(&EditConsequence::default()),
+                )),
                 confirm_label: texts::EDIT_CONFIRM.into(),
+                cancel_label: texts::KEEP_EVERYTHING.into(),
+                // UI §8.2 and review I5: the safe choice is the primary one.
+                safe_primary: true,
             },
         ),
         Some(Pending::Abandon) => (
@@ -375,6 +431,8 @@ pub fn push(app: &AppWindow, ctl: &Controller, view: &AppView) {
                         .collect(),
                 ),
                 confirm_label: texts::ABANDON_CONFIRM.into(),
+                cancel_label: texts::KEEP_EVERYTHING.into(),
+                safe_primary: false,
             },
         ),
     };
@@ -402,7 +460,7 @@ pub fn push(app: &AppWindow, ctl: &Controller, view: &AppView) {
     );
     b.set_can_edit(m.can_edit());
     b.set_can_back(step.prev().is_some_and(|p| m.can_visit(p)));
-    b.set_can_abandon(m.lifecycle() == Lifecycle::Draft && m.pending().is_none());
+    b.set_can_abandon(m.can_abandon());
     b.set_action_label(sv.action.as_str().into());
     let verdict = m.continue_verdict();
     b.set_can_proceed(verdict.is_open());
@@ -413,6 +471,32 @@ pub fn push(app: &AppWindow, ctl: &Controller, view: &AppView) {
         }
         .into(),
     );
+}
+
+/// A9's consequence of a change, one line each (UI §8.2): the plates to
+/// destroy, the seeds to export again, the policy sitting, the registrations
+/// to delete.
+fn consequence_lines(c: &EditConsequence) -> Vec<WizLine> {
+    let act = |t: String| line(&Line::new(t).tone(Tone::Action));
+    c.plates_to_destroy
+        .iter()
+        .map(|p| act(texts::fill(texts::EDIT_DESTROY, &[("<plate>", p)])))
+        .chain(
+            c.seeds_to_reexport
+                .iter()
+                .map(|s| act(texts::fill(texts::EDIT_REEXPORT, &[("<seed>", s)]))),
+        )
+        .chain(
+            c.policy_sitting
+                .then(|| act(texts::EDIT_POLICY_SITTING.to_owned())),
+        )
+        .chain(c.registrations_to_delete.iter().map(|r| {
+            act(texts::fill(
+                texts::EDIT_DELETE_REGISTRATION,
+                &[("<registration>", r)],
+            ))
+        }))
+        .collect()
 }
 
 /// Open the mainnet fixture profile on the wizard (the screenshot harness).
@@ -545,6 +629,48 @@ pub const SHOTS: &[Shot] = &[
                 let _ = m.go_to(Step::PeopleRoles);
                 let _ = m.request_edit();
             });
+        },
+    },
+    Shot {
+        name: "wizard-step1-3of5",
+        size: WIDE,
+        set: |v, a| {
+            clean_at(v, a, 1);
+            with_model(a, |m| {
+                let _ = m.select_preset(Preset::ThreeOfFiveTwoHeirs);
+            });
+        },
+    },
+    Shot {
+        name: "wizard-step2-consented",
+        size: WIDE,
+        set: |v, a| {
+            open_wizard(v, a);
+            load(a, fx::override_draft(), &DraftStore::default());
+            with_model(a, |m| {
+                let _ = m.proceed();
+                let _ = m.set_level(DetailLevel::Advanced);
+                let _ = m.resolve(0);
+            });
+        },
+    },
+    Shot {
+        name: "wizard-step4-mint-waits",
+        size: WIDE,
+        set: |v, a| {
+            open_wizard(v, a);
+            load(a, fx::mint_waiting_draft(), &DraftStore::default());
+            with_model(a, |m| {
+                while m.current() < Step::CheckMint && m.proceed().is_ok() {}
+            });
+        },
+    },
+    Shot {
+        name: "wizard-step8-registered",
+        size: WIDE,
+        set: |v, a| {
+            open_wizard(v, a);
+            load(a, fx::registered_at_8_draft(), &DraftStore::default());
         },
     },
     Shot {

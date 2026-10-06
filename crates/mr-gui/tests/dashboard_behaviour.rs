@@ -198,11 +198,68 @@ fn a_pending_broadcast_shows_the_next_start_text_and_offers_no_send() {
     // A holder's sitting: the reason and the spec's way out, on the second setup.
     by_role(&app, AccessibleRole::ListItem, "Family 3 of 5").invoke_accessible_default_action();
     assert!(has_label(&app, &texts::holder_way_out("Dana")));
-    // The first setup was opened from its plates: D-5 unknown.
+    // The first setup was opened from its plates: D-5 unknown, and Receive
+    // asks for the consent lines before the first hand-out (review I8).
     by_role(&app, AccessibleRole::ListItem, "Practice vault").invoke_accessible_default_action();
     assert!(has_label(&app, texts::SIGNERS_UNKNOWN));
     assert!(!has_label(&app, "Consent now (Advanced)"));
-    assert!(has_label(&app, "Use the longest lead"));
+    assert!(has_label(&app, texts::CONSENT_LINES_ASK));
+    for a in texts::CONSENT_LINES_ACTIONS {
+        assert!(has_label(&app, a), "{a}");
+    }
+}
+
+#[test]
+fn receive_renders_every_state() {
+    // Review GUI-M1-R2-B I8, on the screen.
+    let app = app();
+    open(&app, TESTNET4);
+    by_role(&app, AccessibleRole::ListItem, "Old laptop setup").invoke_accessible_default_action();
+    assert!(has_label(&app, texts::SETUP_RECEIVE_STOPPED));
+    by_role(&app, AccessibleRole::ListItem, "Open-row trial").invoke_accessible_default_action();
+    assert!(has_label(&app, texts::OPEN_MEMBER));
+    assert!(has_label(&app, texts::CONFIRM_OPEN_MEMBER));
+    assert!(
+        labels(&app)
+            .iter()
+            .any(|l| l.starts_with("Stand-in for mr's words: @1 can spend"))
+    );
+    by_label(&app, "Switch profile").invoke_accessible_default_action();
+    open(&app, SIGNET);
+    by_role(&app, AccessibleRole::ListItem, "Signet lead test").invoke_accessible_default_action();
+    assert!(has_label(&app, &texts::longest_lead_offer(240)));
+    assert!(has_label(&app, "Use the address at 240 days"));
+    by_label(&app, "Switch profile").invoke_accessible_default_action();
+    open(&app, MAINNET);
+    // Every line mr's hand-out prints, shown with the address.
+    assert!(has_label(
+        &app,
+        "path @5 opens about 409 days after each deposit confirms: spend or refresh each UTXO before then (§7a)"
+    ));
+    by_label(&app, "Switch profile").invoke_accessible_default_action();
+    open(&app, REGTEST);
+    by_role(&app, AccessibleRole::ListItem, "Retired lab").invoke_accessible_default_action();
+    assert!(has_label(&app, texts::SETUP_RETIRED));
+}
+
+#[test]
+fn an_unfinished_plate_shows_on_the_overview_at_start() {
+    // UI §10.3, plan U3 Done-when (review GUI-M1-R2-B I9): opening the
+    // profile shows the stored record's guidance on the Overview, as D-2's
+    // first item; a profile with none shows none.
+    let guidance = refugium_view::wizard::texts::plate_guidance("FAM-2", "mr1 card, copy 2");
+    let app = app();
+    open(&app, TESTNET4);
+    assert!(has_label(&app, &guidance));
+    let banner = app.global::<DashboardBridge>().get_banner();
+    assert_eq!(slint::Model::row_data(&banner, 0).unwrap().text, guidance);
+    by_label(&app, "Switch profile").invoke_accessible_default_action();
+    open(&app, MAINNET);
+    assert!(
+        !labels(&app)
+            .iter()
+            .any(|l| l.contains("engraving completed"))
+    );
 }
 
 #[test]
@@ -226,16 +283,26 @@ fn the_compromise_entry_goes_to_its_flow() {
 }
 
 #[test]
-fn without_a_node_no_amount_or_date_is_shown() {
-    // UI §10.2.
+fn without_a_node_no_amount_and_every_date_says_estimated() {
+    // UI §10.2 (no amount) and §4.2 "No node at all" (review GUI-M1-R2-B I1):
+    // every date shown comes from the stored tip, labelled.
     let app = app();
     open(&app, REGTEST);
     let all = labels(&app);
     assert!(has_label(&app, "No node set up"));
     for l in &all {
-        assert!(!l.contains("about "), "a date without a node: {l}");
+        if l.contains("about ") {
+            assert!(
+                l.contains("(estimated, no node)"),
+                "an unlabelled date: {l}"
+            );
+        }
         assert!(!l.contains("0.0000"), "an amount without a node: {l}");
     }
+    assert!(
+        all.iter().any(|l| l.contains("(estimated, no node)")),
+        "{all:#?}"
+    );
     assert!(has_label(&app, "block 1,000"));
 }
 

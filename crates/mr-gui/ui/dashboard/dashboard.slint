@@ -50,6 +50,8 @@ export struct ReceiveItem {
     ready: bool,
     text: string,
     note: string,
+    // mr's hand-out lines, or which keys can spend and when, verbatim.
+    lines: [string],
     actions: [string],
     amber: bool,
 }
@@ -68,6 +70,10 @@ export struct SetupItem {
 
 export struct BalanceItem { caption: string, amount: string, unit: string, note: string, tone: DashTone }
 
+// D-1 on a wide window: up to four cards a row, so many setups never push the
+// page wider than the window.
+export struct BalanceRow { items: [BalanceItem] }
+
 export struct BannerLine { text: string, action-label: string, icon: DashIcon }
 
 export struct SpendingItem {
@@ -84,6 +90,8 @@ export struct DashTexts {
     lost-or-compromised: string,
     plan-the-move: string,
     spending-wallet: string,
+    spending-receive: string,
+    spending-send: string,
 }
 
 export global DashboardBridge {
@@ -97,11 +105,15 @@ export global DashboardBridge {
     in property <[BannerLine]> banner;
     // D-1.
     in property <[BalanceItem]> balances;
+    // The same cards, four to a row (wide windows).
+    in property <[BalanceRow]> balance-rows;
     in property <[SetupItem]> setups;
     in property <SpendingItem> spending;
     in property <DashTexts> texts;
     // Shown when the profile has no setup.
     in property <string> empty-text;
+    // mr's note beside dates on a test chain; empty on mainnet.
+    in property <string> dates-note;
     // What a stand-in action did; empty for nothing.
     in property <string> notice;
     // View state: which setup and epoch column are shown.
@@ -377,6 +389,8 @@ component EpochColumn inherits Rectangle {
             font-family: Theme.body;
             font-size: Theme.tag-min;
             color: Theme.text-muted;
+            // "(estimated, no node)" wraps under the date (UI §4.2).
+            wrap: word-wrap;
         }
         Text {
             text: root.epoch.height;
@@ -717,9 +731,13 @@ export component DashboardScreen inherits Rectangle {
             }
 
             // D-1.
-            if !root.narrow: HorizontalLayout {
+            if !root.narrow: VerticalLayout {
                 spacing: 16px;
-                for b in DashboardBridge.balances: BalanceCard { item: b; horizontal-stretch: 1; preferred-width: 1px; }
+                for r in DashboardBridge.balance-rows: HorizontalLayout {
+                    spacing: 16px;
+                    alignment: start;
+                    for b in r.items: BalanceCard { item: b; width: (body.width - body.padding-left - body.padding-right - 48px) / 4; }
+                }
             }
             if root.narrow: VerticalLayout {
                 spacing: 12px;
@@ -760,6 +778,12 @@ export component DashboardScreen inherits Rectangle {
                         spacing: 12px;
                         SectionTitle { text: "Epoch horizon · " + root.setup.name; horizontal-stretch: 1; }
                         Text { text: root.setup.lead; font-size: Theme.body-min; color: Theme.text-muted; vertical-alignment: center; }
+                    }
+                    if DashboardBridge.dates-note != "": Text {
+                        text: DashboardBridge.dates-note;
+                        font-size: Theme.body-min;
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
                     }
                     HorizonStrip { epochs: root.setup.epochs; }
                     // The selected column: each path in words (UI §7 D-3).
@@ -826,6 +850,12 @@ export component DashboardScreen inherits Rectangle {
                         }
                     }
                     if root.setup.receive.note != "": Text { text: root.setup.receive.note; font-size: Theme.body-min; color: Theme.text-muted; wrap: word-wrap; }
+                    for l in root.setup.receive.lines: HorizontalLayout {
+                        spacing: 10px;
+                        padding-left: 4px;
+                        Text { text: "mr"; font-family: Theme.mono; font-size: Theme.tag-min; color: Theme.text-muted; vertical-alignment: top; accessible-role: none; }
+                        Text { text: l; horizontal-stretch: 1; font-family: Theme.mono; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
+                    }
                     if root.setup.receive.actions.length > 0: HorizontalLayout {
                         spacing: 10px;
                         alignment: start;
@@ -854,11 +884,11 @@ export component DashboardScreen inherits Rectangle {
                         spacing: 10px;
                         alignment: start;
                         if DashboardBridge.spending.receive-open: DashButton {
-                            label: "Receive to the spending wallet";
+                            label: DashboardBridge.texts.spending-receive;
                             clicked => { DashboardBridge.spending-receive(); }
                         }
                         if DashboardBridge.spending.send-offered: DashButton {
-                            label: "Send from the spending wallet";
+                            label: DashboardBridge.texts.spending-send;
                             clicked => {
                                 root.send-open = !root.send-open;
                                 DashboardBridge.spending-send();
