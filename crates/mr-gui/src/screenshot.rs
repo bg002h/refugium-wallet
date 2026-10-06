@@ -178,7 +178,7 @@ pub const SHOTS: &[Shot] = &[
 pub fn render_all(scale: f32) -> Result<Vec<(String, Frame)>, PlatformError> {
     let window = headless_window()?;
     let mut frames = Vec::new();
-    for shot in SHOTS {
+    for shot in SHOTS.iter().chain(crate::wizard::SHOTS) {
         let app = AppWindow::new()?;
         let view = shell::install(&app, fixtures::profiles());
         (shot.set)(&view, &app);
