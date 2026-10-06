@@ -739,3 +739,77 @@ fn step_1_picks_before_the_step_is_passed_go_through_a9() {
     m.set_taproot(true).unwrap();
     assert_eq!(a9.0.borrow().len(), 2);
 }
+
+#[test]
+fn repicking_the_committed_preset_withdraws_a_pending_step_1_pick() {
+    // Review GUI-M1-R5 M2: ScriptedA9 prices every step-1 pick, so the pick
+    // waits. Picking the committed value again must clear it, not leave the
+    // pending change showing; a third value replaces it, never stacks.
+    let mut m = WizardModel::new(fx::clean_draft(), Rc::new(ScriptedA9));
+    let committed = m.preset();
+    let (x, y) = match committed {
+        Preset::OwnerHeir => (Preset::ThreeOfFiveTwoHeirs, Preset::TwoOfThreeHeir),
+        _ => (Preset::OwnerHeir, Preset::ThreeOfFiveTwoHeirs),
+    };
+    assert_ne!(x, y);
+    m.select_preset(x).unwrap();
+    assert!(m.pending().is_some());
+    assert_eq!(m.preset(), x);
+    // The pending value again: nothing changes.
+    m.select_preset(x).unwrap();
+    assert_eq!(m.preset(), x);
+    // A third value replaces the pending pick.
+    m.select_preset(y).unwrap();
+    assert_eq!(m.preset(), y);
+    assert!(matches!(m.pending(), Some(Pending::Edit { preset: Some(p), .. }) if *p == y));
+    // The committed value withdraws it.
+    m.select_preset(committed).unwrap();
+    assert!(m.pending().is_none(), "no stale pending change");
+    assert_eq!(m.preset(), committed);
+}
+
+#[test]
+fn repicking_the_committed_taproot_withdraws_a_pending_step_1_pick() {
+    let mut m = WizardModel::new(fx::clean_draft(), Rc::new(ScriptedA9));
+    m.set_level(DetailLevel::Advanced).unwrap();
+    assert!(!m.taproot());
+    m.set_taproot(true).unwrap();
+    assert!(m.pending().is_some());
+    assert!(m.taproot());
+    m.set_taproot(true).unwrap();
+    assert!(m.pending().is_some());
+    m.set_taproot(false).unwrap();
+    assert!(m.pending().is_none(), "no stale pending change");
+    assert!(!m.taproot());
+    // A pending pick of the other kind is not silently replaced.
+    m.set_taproot(true).unwrap();
+    assert_eq!(
+        m.select_preset(Preset::OwnerHeir),
+        Err(WizardError::Pending)
+    );
+    assert!(m.taproot());
+}
+
+#[test]
+fn the_stand_in_keys_its_furthest_rule_off_the_models_furthest() {
+    // Review GUI-M1-R5 M3: a draft whose `reached` is None (A9 never set it)
+    // while the model has moved on: an edit on an earlier step is a change of
+    // an earlier step, never free.
+    let mut d = fx::clean_draft();
+    assert!(d.reached.is_none());
+    d.plates = vec![PlateMark {
+        label: "mr1 card, copy 1".into(),
+        started: true,
+        completed: false,
+    }];
+    let mut m = fx::model(d);
+    m.proceed().unwrap();
+    m.proceed().unwrap();
+    assert_eq!(m.furthest(), Step::SeedsKeys);
+    m.go_to(Step::PeopleRoles).unwrap();
+    m.request_edit().unwrap();
+    assert!(
+        matches!(m.pending(), Some(Pending::Edit { .. })),
+        "an earlier-step edit after engraving waits for its cost"
+    );
+}

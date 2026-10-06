@@ -81,7 +81,24 @@ ALLOW_AWK='
       if (at[a] ~ /(allow|expect)\([^)]*clippy::(unwrap_used|expect_used|restriction)/) check(a)
   }
 '
-scan_allows() { awk -v file="$1" "$ALLOW_AWK" "$1"; }
+# Second pass, the whole-line form this gate used before it read attributes
+# whole: an allow/expect of either lint anywhere on a line, including after
+# other code (`fn f(){ g(); #[allow(clippy::unwrap_used)] let x = 1; }`) or in
+# an expression attribute. It reports a line the attribute scan did not (review
+# GUI-M1-R5 M1); a line inside a #[cfg(test)] mod is the one thing it cannot
+# tell, so it skips a line that starts the attribute (the first pass judged it).
+# Comment-only lines are skipped: a doc example is not an attribute.
+ALLOW_LINE_AWK='
+  /^[[:space:]]*\/\// { next }
+  /#!?\[[^]]*(allow|expect)\([^)]*clippy::(unwrap_used|expect_used|restriction)/ {
+    if ($0 ~ /^[[:space:]]*#!?\[/) next
+    print file ":" NR ": " $0
+  }
+'
+scan_allows() {
+  awk -v file="$1" "$ALLOW_AWK" "$1"
+  awk -v file="$1" "$ALLOW_LINE_AWK" "$1"
+}
 
 self_test() { # each planted form must be flagged, each accepted form not
   local dir="${CARGO_TARGET_DIR:-$root/target}/unwrap-selftest" name got ok=0
@@ -94,6 +111,8 @@ self_test() { # each planted form must be flagged, each accepted form not
   plant_case flag-inner '#![allow(\n    clippy::unwrap_used,\n)]\n'
   plant_case flag-group '#[allow(clippy::restriction)]\nfn f() {}\n'
   plant_case flag-cfg-test-fn '#[cfg(test)]\n#[allow(clippy::unwrap_used)]\nfn f() {}\n'
+  plant_case flag-mid-line 'fn f() { g(); #[allow(clippy::unwrap_used)] let x = 1; }\n'
+  plant_case flag-expr-attr 'fn f() { foo(#[allow(clippy::expect_used)] x.expect("a")); }\n'
   plant_case ok-test-mod '#[cfg(test)]\n#[allow(\n    clippy::unwrap_used,\n    clippy::expect_used\n)]\nmod tests {\n}\n'
   plant_case ok-unrelated '#[allow(\n    dead_code\n)]\nfn f() {}\n'
   for f in "$dir"/*.rs; do

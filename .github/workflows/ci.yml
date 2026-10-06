@@ -126,8 +126,10 @@ jobs:
       # under one of two directories: this runner's CARGO_TARGET_DIR, and the
       # workspace's own target\. CARGO_TARGET_DIR is not set by this workflow:
       # on the self-hosted runner it comes from the runner's own `.env` file
-      # (one per runner, see the prerequisites above), and the step prints
-      # what it checked, so a runner without it shows only the workspace line.
+      # (one per runner, see the prerequisites above), and it must be an
+      # absolute path (a relative one would resolve against this step's working
+      # directory, not the build's). The step prints what it checked, so a
+      # runner without it shows only the workspace line.
       - name: Stop processes left in the target dirs by a cancelled run
         if: inputs.runners != 'github'
         shell: pwsh
