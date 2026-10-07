@@ -1203,7 +1203,8 @@ before H0's bench rows (owner read M16).
 
 **E3b. First real SeedHammer.** E3a's OTP steps on SeedHammer #1, which already trusts
 `846aa289…` in slot 1: `DISABLE_OTP_BOOT`, and `KEY_INVALID` only if §9 item 14 allows
-it on a test board. Depends: E3a, E4a, H0's button row and OTP rows, Brian.
+it on a test board. Depends: E3a, H0's button row and OTP rows, Brian (no longer E4a: E3b runs on
+today's key, Brian 2026-10-07 01:58Z, keys at shipping).
 **Irreversible**: Brian's typed go-ahead naming the board's CHIPID and each step. Done
 when: the read-back matches the expected OTP state. Risk set.
 
@@ -1227,7 +1228,11 @@ which carry `846aa289…` in slot 1, stay development boards and never run a v1 
 new SeedHammers, #4 first, take the new key (§9 item 10, Brian, decision card 2026-10-05
 03:51Z; §7 board table). Depends: none (the decision is already made). Done when:
 Brian's decision is recorded in this plan and in mnemonic-engrave's FOLLOWUPS, with the
-procedure written. E4a gates E3b and F9a.
+procedure written. **Deferred to the release (Brian 2026-10-07 01:58Z, keys at shipping):** E4a and E4b run with
+Lane R, before F9b and S7; development, rehearsals, E3b and F9a reuse the keys already in use
+(`846aa289…` on SeedHammers #1 to #3, the rehearsal keys on Pico boards) until then. E4a
+gates F9b only. Not deferred: the no-rollback-version, no-TBYB rule (§4, F-707), which F9a's
+and F9b's release checks enforce now, since it guards against OTP writes, not keys.
 
 **E4b. The v1 fork key.** The new key is made offline, its hash is recorded in
 mnemonic-engrave's hardware inventory, and the v1 fork release (F9b) is signed under it.
@@ -1240,7 +1245,7 @@ S7 and S7b wait on E4b. Risk set (keys).
 
 Each feature lands first in Rust with vectors (mr-codec or `refugium-codes`), then is
 ported with a provenance pin and tested in `cmd/emu`. Feature work in the emulator needs
-no release decision; only F9a and F9b wait on E4a (F9b also on E4b). The fork's flake
+no release decision; only F9b waits on E4a and E4b (F9a no longer does, Brian 2026-10-07 01:58Z, keys at shipping). The fork's flake
 adopts E3a's picotool pin, pico-sdk with it (an item of `mr-gui-f-refugium-features`).
 Risk set throughout (seeds).
 
@@ -1274,9 +1279,9 @@ Risk set throughout (seeds).
   entry to power-off.
 - **F8 (after v1).** Loading a seed from its plate, `seat_records` checks, closing runs
   on the SeedHammer (each against mr-codec vectors).
-- **F9a. Rehearsal fork release.** A signed UF2 under E4a's model, signed under
+- **F9a. Rehearsal fork release.** A signed UF2 under today's development key (Brian 2026-10-07 01:58Z, keys at shipping), signed under
   `846aa289…`, its reproducible unsigned build, a fork `copy-signature` proof, and the
-  hash the rehearsal Sitting releases (S3's tests, S4) pin. Depends: F1 to F7, E4a,
+  hash the rehearsal Sitting releases (S3's tests, S4) pin. Depends: F1 to F7,
   E3a (the picotool pin its release check runs; R25-N5), H0 (its `ROLLBACK_REQUIRED`
   reading only, which S4 and F9a wait on; PLAN-R26-M1), Brian. **Irreversible**: signing under the fork key needs Brian's typed go-ahead
   naming the unsigned image hash. Done when: the unsigned image passes addendum G-13's
@@ -2964,14 +2969,14 @@ every phase with a typed go-ahead or bench time (R12-N5):
 | E1 | M-1, E2, A0 |
 | E2 | — |
 | E3a | §9 item 5 (board work only; the picotool pin has no dependency) |
-| E3b | E3a, E4a, H0, Brian |
-| E4a | — |
+| E3b | E3a, H0, Brian |
+| E4a | — (runs with the release, before F9b) |
 | E4b | E4a, Brian |
 | F1 | E1 |
 | F2, F3, F4, F6 | A7 |
 | F5, F7 | — |
-| F9a | F1 to F7, E4a, E3a, H0 (`ROLLBACK_REQUIRED` reading only; PLAN-R26-M1), Brian |
-| F9b | F9a, E4b, O-10 (§9 item 1), Brian |
+| F9a | F1 to F7, E3a, H0 (`ROLLBACK_REQUIRED` reading only; PLAN-R26-M1), Brian |
+| F9b | F9a, E4a, E4b, O-10 (§9 item 1), Brian |
 | A0 | — |
 | A0d | A0, M0d |
 | A1 | M0b |
@@ -3023,14 +3028,14 @@ brainstorm ruling 2026-10-05 09:20Z, item 1, and to F9a's rehearsal fork images 
 09:30Z, item 3; RC28-M8), so H0 and S4 on the critical path do not wait for it
 (PLAN-R28-I1).
 
-Long poles to R2: (1) the fork: E2 → E1 (E1 also behind M-1) → F1 → F9a (also behind E4a
-and F2 to F7; F9b, for S7, also behind E4b) → S3 → S4 → S5 → U4 → S7 → S7b, and R1 in
+Long poles to R2: (1) the fork: E2 → E1 (E1 also behind M-1) → F1 → F9a (also behind
+F2 to F7; F9b, for S7, also behind E4a and E4b) → S3 → S4 → S5 → U4 → S7 → S7b, and R1 in
 parallel → R2; (2) the library: M-1 → M0-pre → M0a → M0b → M0c → M0g → A2 → A9 → S4 and
 U3; (3) the build's mirror of the mr1 spec changes behind M0e (spec merged, PRs 45 and 47), which
 gates A9 → S4, U3 and U6, and S6 → U4 → S7, as well as R2; (4) Brian's bench time (H0, E3b, S4's real
 board, S7b, R2), which gates (1) and (2) through H0 and E3b. Start at once and in
-parallel: M-1, E2, E3a, A0, then A3a, A7 and F5, F7; E4b and the open §9 items go to
-Brian now, except O-8, which is *pending* Brian and not asked now (UI brainstorm ruling
+parallel: M-1, E2, E3a, A0, then A3a, A7 and F5, F7; the open §9 items go to
+Brian now (E4a and E4b wait for the release, Brian 2026-10-07 01:58Z, keys at shipping), except O-8, which is *pending* Brian and not asked now (UI brainstorm ruling
 2026-10-05 06:36Z, on P-18; PLAN-R28-M9).
 
 ## 7. Testing
@@ -4458,3 +4463,13 @@ Report: `/mnt/project-files/ui-brainstorm/reviews/UI-Q43-fold-review-r1.md`.
 |---|---|
 | M-1 | A7: PA14 "type the hot child again"; "re-engrave plate X" stays a plate pick |
 | N-1 | Line wrapping left as is |
+
+### Brian's decision 2026-10-07 01:58Z (keys at shipping)
+
+Verbatim: "Let's develop the software and only worry about keys when it comes to shipping…let's
+reuse keys we already use until we get ready to ship V1". Folded: E4a (Model B, the release
+procedure) and E4b (the v1 key) move to the release, before F9b and S7; E3b and F9a no longer
+depend on E4a and use today's keys (`846aa289…` on SeedHammers #1 to #3, the rehearsal keys on Pico
+boards); F9b now names E4a; §6 rows and the long-pole note follow. The no-rollback-version,
+no-TBYB rule (§4, F-707) stays in force now: it prevents OTP writes by the boot ROM, not a key
+choice. §9 item 14 still governs `KEY_INVALID` at E3b. Companion: mnemonic-engrave F-701.
