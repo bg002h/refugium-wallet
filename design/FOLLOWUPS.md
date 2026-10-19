@@ -296,7 +296,7 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: GUI plan (create/restore)
-- Status: must-decide
+- Status: closed — closed by the r9 fold (Brian ruling: Check is a job under (A))
 - Owning phase: GUI plan update (create/restore); decide before the plan is written
 - Source: review r9 of draft 23 (`design/agent-reports/ui-spec-d23-r9-restore.md`).
   Draft 23 is FROZEN after r9 (Brian 2026-10-19, thrash breaker: r5-r9 each found
