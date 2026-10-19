@@ -98,7 +98,7 @@ All run 2026-10-19.
 
 1. **mr citations** (`design/agent-reports/ui-spec-create-restore-cite-check.py`, run from the repo root): every
    `` `crates/…:L` `` in the spec resolved with `git show 94757414:<file>`:
-   `mr citations: 38, misses: 0` (each cited line printed and read; three were wrong on
+   `mr citations: 39, misses: 0` (38 at the spec commit message, before the `CORE_RANGE` cite at export.rs:31 was made explicit; each cited line printed and read; three were wrong on
    the first run and fixed: export.rs 1182→1181, 1203→1202, 1204→1203).
 2. **Quoted mr texts**: 17 quotes searched in the cited files at 94757414: 15 found
    verbatim; 2 are assembled at run time and were taken from mr's printed output
