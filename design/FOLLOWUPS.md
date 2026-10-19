@@ -330,3 +330,14 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: review r10 of draft 23 (`design/agent-reports/ui-spec-d23-r10-restore.md`); not fixed.
 - restore M1: after row E18 ends a Check whose mr worker still runs, step 5's text is undecided ("mr is working" vs "waits for Check"), and a re-pressed Check overlaps the old worker; decide step 5's text and that only the newer worker's result is used.
 - restore N1: r9 fold record's (D) E5 cell says "step 5 is not Checked until the Check ends"; E4 keeps an earlier Check's results until it ends (record text only).
+
+## ui-spec-d23-r11-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: thread "GUI UI spec (create/restore)"
+- Status: deferred-minor
+- Owning phase: GUI plan update (create/restore)
+- Source: review r11 of draft 23 (`design/agent-reports/ui-spec-d23-r11-restore.md`); not fixed.
+- restore M1: E4's After names only E18 as giving no result, and E24's "its state before Check" is ambiguous; add "or row E24" to E4, and say "step 5's state and results before this Check was pressed" in E24.
+- restore M2: E24's "Check is enabled again once the node is Synced" can read as enabled at once under Node error; say "once R10's Retry has passed checks 1 to 9".
+- restore N1: E24 does not say whether step 5's "Set id" and "Card digest" lines show with verify's panel.
