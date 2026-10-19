@@ -221,6 +221,10 @@
 > (`design/agent-reports/ui-spec-d23-r1-{create,restore,send}.md`; the record is
 > `ui-spec-d23-r1-fold.md`) and Brian's rulings MD23-17 and MD23-18; r1's Minors and
 > Nit are deferred (`design/FOLLOWUPS.md` `ui-spec-d23-r1-deferred-minors`).
+> Draft 23's r2 fold (2026-10-19) folds review r2's 5 Importants
+> (`design/agent-reports/ui-spec-d23-r2-{create,restore,send}.md`; the record is
+> `ui-spec-d23-r2-fold.md`); r2's Minors and Nits are deferred (`design/FOLLOWUPS.md`
+> `ui-spec-d23-r2-deferred-minors`).
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -497,10 +501,17 @@ any screen that needs the node while none is connected. Fields:
 At start, Refugium tries the defaults once without asking; the screen opens only when
 that fails. "Connect" runs the checks below in this order, stopping at the first
 that fails, and shows that state's text; "Synced" means checks 1 to 9 passed.
+Refugium sends JSON-RPC 1.0 requests (no `jsonrpc` member). Core then answers an
+RPC error with HTTP 500, or 404 for -32601 (`src/httprpc.cpp` at v31.1 L41-58; run
+on Core 31.1 regtest: an unknown method gives HTTP 404 and a not-loaded wallet
+HTTP 500, each with the JSON-RPC error in the body). Refugium reads every reply's
+body first: a body that is a JSON-RPC reply with a non-null `error` is classified
+by that error's `code` and `message` (checks 2a and 8, the -18 rule below,
+§12.1's Core errors, §12.3's Not built), whatever the HTTP status.
 Check 10 runs only while a watch wallet is open, each time §12.2's screens open or
 refresh and every 2 seconds while it fails; it stops no step of Create or Restore,
-and while it fails, §12.2's screens show its text in place of every amount and
-address.
+and while it fails, §12.2's and §12.3's screens show its text in place of every
+amount and address (§12.3: Send is disabled).
 
 | # | Check | State | Text |
 |---|---|---|---|
@@ -514,12 +525,22 @@ address.
 | 7 | the tip's `time` is at most 2 hours before this computer's clock | Tip old | "Your node's newest block is more than 2 hours old. Check its connection to peers." |
 | 8 | `listwallets` is not refused as an unknown method (JSON-RPC error -32601) | Wallets disabled | "Your node runs with wallets disabled. Restart it without `-disablewallet`." |
 | 9 | `getblockchaininfo` `pruned` is false | Pruned | mr's line, verbatim: "an unpruned node (a timestamp-0 rescan over pruned blocks fails, \"Rescan failed for descriptor with timestamp 0 … could be caused by pruning\", and a pruned node cannot see funds confirmed before its prune height)" (`crates/mr-codec/src/export.rs:1181`), then "Refugium needs an unpruned node." |
-| 10 | Once a watch wallet is open (§12.1 step 6): `getwalletinfo` on it has `scanning` `false` | Scanning | "Bitcoin Core is scanning the chain: <p> %. Amounts wait." (`p` is `scanning.progress` times 100, rounded down) |
+| 10 | Once a watch wallet is open (§12.1 step 6): `getwalletinfo` on it has `scanning` `false` (error -18: the rule below the table) | Scanning | "Bitcoin Core is scanning the chain: <p> %. Amounts wait." (`p` is `scanning.progress` times 100, rounded down) |
 
-Any other failure of a call in checks 2a to 10 (an HTTP status other than 200 and
-401, a reply that is not JSON-RPC, or an RPC error other than those above) gives
+Any other failure of a call in checks 2a to 10 (HTTP 401 aside, an HTTP reply
+whose body is not a JSON-RPC reply, or an RPC error other than those above) gives
 the state **Node error**: "The node at 127.0.0.1:<port> answered with an error:
 <the HTTP status, or the RPC error's code and message, verbatim>." with "Retry".
+In check 10, and in any call §12.2 or §12.3 makes on wallet N, JSON-RPC error -18
+("Requested wallet does not exist or is not loaded", `RPC_WALLET_NOT_FOUND`,
+`src/rpc/protocol.h` at v31.1 L80: Core restarted, and N is created with
+`load_on_startup` false; run on Core 31.1 regtest: after `stop` and a restart,
+`listwallets` is `[]` and `getwalletinfo` on N gives -18) is not a Node error:
+Refugium re-runs §12.1 step 6 from item 2, which loads N with `loadwallet`, and
+§12.2's and §12.3's screens show step 6's states, in place of every amount and
+address, until it reaches Watching or Watching, earlier scan. Meanwhile Send is
+disabled; its fields keep what was typed, and a PSBT not yet saved is dropped
+(the holder builds it again).
 Every connection to the node has a 10-second connect timeout and **no read
 timeout**: Refugium waits as long as a call runs (an `importdescriptors` with
 timestamp 0 "can take over an hour to complete", Bitcoin Core 31.1's own help
@@ -2779,6 +2800,23 @@ card `mr1q2qyytesqqsgqprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwcfk6qa6dkvly3
 | 4 Check and mint | Nothing new: the tip is read from the node (§4.2.1) | `height`, `time`; consents (below); then the call |
 | 5 Plate plan | Nothing: it shows the minted card's kits | none |
 
+**The seed's letter** (step 2). Each seed's letter field takes one letter A to P
+(either case, stored upper case); anything else is refused with "A seed's letter is
+one letter, A to P." Under it, step 2 shows mr's seed-letter table verbatim, as a
+fixture: the line `seed letters (a seed's letter is its word 1's block of 128 in
+the English list):` (`crates/mr-cli/src/create/seedrun.rs:241`) and its 16 lines
+`  A: abandon … avocado` to `  P: useless … zoo` (`mr_codec::seeds::block_table()`,
+`crates/mr-codec/src/seeds.rs:1426`, each indented two spaces as
+`crates/mr-cli/src/create/seedrun.rs:244` prints them), under the hint "Your seed's
+letter is the block its first word falls in. Refugium cannot check it." On Minted,
+step 4 repeats in amber, above the panel, each stdout line that begins `seat ` and
+contains `typed, not checked against a seed` (`crates/mr-codec/src/seating.rs:5909`;
+run on `mr` f8f8b786 with the example's records and seat map `C,P`: exit 0, a
+different card, digest `5a2cfb48107bda91`, and the lines "seat 0: letter C typed, not
+checked against a seed (block \`cactus\` … \`copper\`): …" and "seat 1: letter P
+typed, …"; mr prints such a line for every seat, so the amber block is always
+there this round).
+
 **The path for each seat** (step 3). When step 3 opens, and again after any change to
 steps 1 or 2, Refugium calls `api::create` with `keys.keys` empty and every other
 field as steps 1 and 2 set it, at the node's tip (§4.2.1). The expected result is
@@ -2883,6 +2921,7 @@ happens):
 | 4 | presses Mint twice | not our concern | the same card again |
 | 4 | closes Refugium after Minted, nothing saved | warning | the close question above |
 | 2 | types a name with a comma, colon, `#`, `=` or space | not our concern | the name never reaches mr (tokens) |
+| 2 | types a letter that is not their seed's block (their initial, or "A") | warning | mr cannot check it and mints a card whose seat map and kit notes name the wrong letter; step 2's letter table and hint, and step 4's amber repeat of mr's "typed, not checked against a seed" lines ("The seed's letter", above) |
 
 ### 8.4 mr's texts and rules the wizard cites, re-baselined to mr master 94757414
 
@@ -3324,9 +3363,10 @@ default scan reaches "e_hi at this tip and horizon", as its `epochs` line says).
 | 5 | runs Check with the node not Synced | refusal | Check is disabled: "Check waits for a synced node (Node: <state>)." |
 | 6 | already restored this setup in an earlier session | default | wallet N is loaded and nothing is imported again (item 5); the state is "Watching, earlier scan" (item 5a) until a Rescan ends |
 | 6 | reopens Refugium while Core still scans from an earlier session | default | the Scanning state (item 5), then "Watching, earlier scan" |
-| 6 | has a wallet N on the node made by something else | refusal | "Wallet unusable" if it can hold keys; if it is watch-only, its extra descriptors are left and ignored by §12.2 |
+| 6 | has a wallet N on the node made by something else | refusal | "Wallet unusable" if it can hold keys; if it is watch-only, its extra descriptors are left and ignored by §12.2 (its amounts count only this export's descriptors; the `getbalances` check line names the rest) |
 | 6 | closes Refugium during the scan | warning | Core finishes or stops the scan; the next session waits while Core still scans (item 5) and then shows item 5a's amber text above every amount and address until a Rescan ends |
 | 6 | presses Retry or Rescan while Core scans | default | Core's -4 "Wallet is currently rescanning" gives the Scanning state, not an error |
+| after 6 | restarts Bitcoin Core while Balance, Receive or Send is open | default | the next call on N gets -18; Refugium re-runs step 6 from item 2 (`loadwallet`), showing its states in place of amounts and addresses (§4.2.1) |
 
 ### 12.2 Balance and addresses (draft 23)
 
@@ -3337,8 +3377,12 @@ state's text replaces every amount. From the watch wallet:
 - **Amounts are whole satoshis.** Every amount Core returns is read from the JSON
   number's decimal text as an integer number of satoshis, never through a
   floating-point number, and shown with 8 decimals and the unit "sBTC" (§5.4).
-- From `listunspent` with `minconf` 0: **Confirmed** is the sum of the outputs with
-  `confirmations` 1 or more, **Unconfirmed** the sum of those with `confirmations` 0.
+- From `listunspent` with `minconf` 0, only the outputs whose `parent_descs` include
+  the `descriptor` (with its checksum) of one of this export's `WatchDescriptor`s
+  count: **Confirmed** is the sum of those with `confirmations` 1 or more,
+  **Unconfirmed** the sum of those with `confirmations` 0. An output of any other
+  descriptor in wallet N is in no amount on this screen; the `getbalances` check
+  below counts it.
   (`getbalances`' `mine.trusted` is not shown as Confirmed: it counts the wallet's
   own unconfirmed change, measured on Core 31.1 in review r1.)
 - One row per member, in the export's order: the member's label (the `label` of its
@@ -3399,6 +3443,11 @@ receiving" are watched and counted, never handed out (they are never slot 0).
 
 "Send" (button on the Balance screen) builds one unsigned PSBT from one member and
 saves it to a file. Signing and broadcasting are not part of this round.
+
+Send is disabled, with check 10's text, while §4.2.1's check 10 fails (and with
+step 6's state text after an error -18, §4.2.1). While §12.1 item 5a's amber text
+holds, Send shows it, in amber, above From, and the "Send everything from this
+member" choice adds: "Only the outputs Bitcoin Core has found so far."
 
 **Fields.**
 
@@ -3475,6 +3524,7 @@ another PSBT may spend the same coins; only one of them can confirm."
 | Amount | asks for more than the member holds | refusal | the Amount text; Core's refusal if fees push it over |
 | Fee rate | types 0.5 or 5000 | refusal | the Fee rate text (Core itself builds a PSBT at 0.05 sat/vB, which nodes would not relay) |
 | From | wants coins of two members in one PSBT | not our concern | one PSBT per member (§4.3) |
+| Send | opens Send while Core scans, or in a session whose state is "Watching, earlier scan" | refusal / warning | disabled with check 10's text while Core scans; otherwise item 5a's amber text above From, and "Only the outputs Bitcoin Core has found so far." beside "Send everything" |
 | Save | saves twice, or builds again before signing | documentation | the "same coins" line |
 | after | expects Refugium to sign or broadcast | documentation | the "Not signed" text |
 

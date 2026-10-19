@@ -170,3 +170,28 @@ line reads "pending" until the owning thread files the primary entry.
 - send M-2: §4.2.1 check 1 text sends the holder to the `rpcauth` hash instead of the password.
 - send M-3: §12.3 does not say `getaddressinfo` runs on wallet N's endpoint.
 - Status: deferred-minor
+
+## ui-spec-d23-r2-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: thread "GUI UI spec (create/restore)"
+- Owning phase: GUI plan update (create/restore)
+- Source: review r2 of draft 23 (`design/agent-reports/ui-spec-d23-r2-create.md`,
+  `ui-spec-d23-r2-restore.md`, `ui-spec-d23-r2-send.md`); not fixed in the r2 fold
+  (record `design/agent-reports/ui-spec-d23-r2-fold.md`).
+- create M-1: §8.3 step 1 offers the `-tr` presets without saying Send refuses taproot members (MD23-17).
+- create M-2: the sibling tick asks only the creator, while mr's question covers every card on these paths for any of the seeds.
+- create M-3: §4.1.1's legend has no line for `--role`, `--seat-map`, `--sibling`, `--no-other-cards-on-these-paths`; §8.3 does not say when step 2 is complete.
+- create N-1: step 3's `--keys` legend names Restore's field; §8.3's per-seat key field has no name.
+- restore M1: `listunspent` omits `lockunspent`-locked outputs that `getbalances` counts; the check line misattributes them.
+- restore M2: §12.1 5b and §12.2 Rescan run item 7's rule, which reads `txcount` "before the import"; say "before the first `rescanblockchain`".
+- restore M3: an import interrupted in this session (lost connection, -1) leads on Retry to 5a's "earlier session" text and no forced rescan; treat it as 5b.
+- restore M4: a blank line in Card strings or an empty "Add another" entry is refused; say they are dropped.
+- restore M5: `loadwallet` of a long-unloaded N runs a catch-up scan with no screen text.
+- restore M6: §4.1.1's legend has no line for `mk repair`.
+- send M-1: §12.3 "Amounts" names only `amount` for decimal parsing; add `fee` and `value`.
+- send M-2: §4.2.1 "for the quorum path only" should read "for a path that spends at any time only".
+- send M-3: a Send call that gets no reply (Core stopped mid-Send) has no state; say Not reachable.
+- send M-4: §4.2.1 Cookie file: the field's value and Cookie unreadable's path when no default exists are not said.
+- send N-1: §12.3 From: a member both `tr(` and with no ` any time` part gets which greyed text is not said.
+- Status: deferred-minor
