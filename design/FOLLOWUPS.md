@@ -291,3 +291,32 @@ line reads "pending" until the owning thread files the primary entry.
 - restore M1: row E15's Before lacked "no Rescan running" (a second Rescan press during a Rescan). Closed by the r8 fold through Brian's ruling (A), not as a Minor fix: E15's Before is now "no run in progress, no Rescan running and not Reconnecting"; the next review confirms.
 - restore M2: §12.2's "this export's `WatchDescriptor`s" is unsaid after row E4 (Check while Watching replaces step 5's results, kept results unchanged); say §12.2, Receive and Send use the kept results' export until row E5 runs again.
 - restore M3: row E4's Before lacked "no Rescan running" while Check stayed enabled at step 5 during a Rescan. Closed by the r8 fold through Brian's ruling (A): E4's Before is now "no run in progress, no Rescan running, not Reconnecting, node Synced", and row E3 disables Check during a run, a Rescan or Reconnecting; the next review confirms.
+
+## ui-spec-d23-r9-must-decide
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: GUI plan (create/restore)
+- Status: must-decide
+- Owning phase: GUI plan update (create/restore); decide before the plan is written
+- Source: review r9 of draft 23 (`design/agent-reports/ui-spec-d23-r9-restore.md`).
+  Draft 23 is FROZEN after r9 (Brian 2026-10-19, thrash breaker: r5-r9 each found
+  Importants in the restore state machine); this Important is not folded into the spec.
+- restore I1 [pre-existing]: a Check still running when steps 2-4 change gives its
+  result afterwards, so step 5 shows, and "Watch this setup" watches, set X while the
+  fields hold set Y (Receive fails closed). Reviewer fix: E1's After and E4 say "a
+  Check still running gives no result (as rows E18 and E25)". Reviewer's design
+  alternative: treat a Check as a job under ruling (A) (inputs and Connect disabled
+  while it runs), which removes the class. Coordinator recommends the ruling-(A)
+  form.
+
+## ui-spec-d23-r9-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: thread "GUI UI spec (create/restore)"
+- Status: deferred-minor
+- Owning phase: GUI plan update (create/restore)
+- Source: review r9 of draft 23 (`design/agent-reports/ui-spec-d23-r9-restore.md`); not fixed.
+- restore M1: §12.2 Receive has no "without kept results" clause; say R comes from the kept results' export.
+- restore M2: Balance's "kept results exist" also holds after a failed run and during a run; show amounts only while N is Watching (or Watching, earlier scan).
+- restore M3: row E26 can show amounts between a Rescan's passes; show none while a Rescan runs.
+- restore M4: R10's Retry has no decided state for checks 5-7 whose content fails; classify checks 1-9 by the checks table, as Connect's Retry does.
