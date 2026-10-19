@@ -359,3 +359,48 @@ line reads "pending" until the owning thread files the primary entry.
   required this round: its install burden, the non-pruned node and index it needs, and
   Send would need Refugium's own coin selection and fees (Brian 2026-10-19).
 - Status: open
+
+## ui-spec-d24-r1-node-restore-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 24)
+- Owner: thread "GUI UI spec (create/restore)"
+- Status: deferred-minor
+- Owning phase: GUI plan re-fold onto draft 24
+- Source: review r1 of draft 24, slice node-restore
+  (`design/agent-reports/ui-spec-d24-r1-node-restore.md`); not fixed in the r1 fold
+  (record `design/agent-reports/ui-spec-d24-r1-fold.md`).
+- M-1 [d24]: U5 + "Press Retry when Bitcoin Core is running": Core is running and refuses the cookie (cookie of another datadir, or a Port that does not match), so Retry cannot help.
+- M-2 [d24]: U1 tells a holder whose cookie exists but cannot be read (permissions: Core runs as another OS user, cookie owner-only) that Core "writes it when it starts".
+- M-3 [pre-existing]: Wallet unusable's "rename or unload it": unloading does not help, because item 3 reloads N from `listwalletdir`; the text also names no next step (press Check, then "Watch this setup").
+- M-4 [pre-existing, now contradicted]: §4.2 "Import and rescan show progress" and "rescan in progress (with progress)" contradict MD24-2's ruling, and "Where this differs from plan A1" does not list it.
+- M-5 [d24]: after E18 or E25 clears the results, E3 has step 6 show "the latest run's state", which can be Watching with Continue, while §12.2 shows the check-again text; say step 6 shows "Watch this setup", disabled, as E1.
+- M-6 [d24]: R3/U6 says "it has restarted" also when another client unloaded N (text only).
+- M-7 [d24]: the journey row "closes Refugium during the import or the rescan" is class "warning", but no warning at close is decided.
+- M-8 [d24]: the elapsed display's "monotonic clock" may stop while the system is suspended (Linux `CLOCK_MONOTONIC`), so it under-reports; name a boot-time clock, or accept this.
+- N-1 [d24]: §4.2.1 cites §4.2 "Amounts and dates are never invented"; that sentence is in §10.2.
+- N-2 [pre-existing]: check 6's `headers` equals `blocks` can fail for a moment while a new block arrives; Retry fixes it (the r1 fold's row R14 applies check 6 at each job too: the job's own button fixes it there).
+- The report's two ungraded design concerns (an idle Connect clears "scanned" and the next run rescans the whole chain without warning; a Core call that never returns holds the only job slot) are recorded there, not graded.
+
+## ui-spec-d24-r1-create-balance-send-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 24)
+- Owner: thread "GUI UI spec (create/restore)"
+- Status: deferred-minor
+- Owning phase: GUI plan re-fold onto draft 24
+- Source: review r1 of draft 24, slice create-balance-send
+  (`design/agent-reports/ui-spec-d24-r1-create-balance-send.md`); not fixed in the r1
+  fold (record `design/agent-reports/ui-spec-d24-r1-fold.md`).
+- M-1 [d24]: §12.3 From shows the confirmed sums of Balance's latest read with no read time; add "Confirmed sums as Bitcoin Core gave them at <hh:mm> (Balance). Build reads them again."
+- M-2 [d24]: §12.2 "Read from Bitcoin Core at <hh:mm>": no date, and under S1 a session can span days; show "<yyyy-mm-dd> <hh:mm>" when the read was not today.
+- M-3 [d24]: §8.3 "The path for each seat": a Retry that gives Synced while step 3 is open leaves "shows once your node is synced (Node: Synced)"; add "and when the node state becomes Synced while step 3 is open".
+- M-4 [pre-existing]: Mint's `getblockchaininfo` reply is not checked against check 6 or 7. Settled by the r1 fold's I-1 fix (§4.2.1 "The node at each job's start", rows R14 and E34: Mint's tip read now passes checks 5 to 7), not as a Minor fix; the next review confirms.
+- M-5 [d24]: §8.3 "Consents at step 4": "the tick re-runs `api::create`" does not say whether the tick is a Mint job or a bare call at the last Mint's tip; say "the tick runs a Mint (§4.2.1) with the field set".
+- M-6 [d24]: §12.3 Build: with "Send everything", the "sum to less than Amount" check cannot fire; with no confirmed output for From, Core gets `inputs` [] and refuses (R9); add "With 'Send everything' and no such output, Build ends with From's text 'No member has confirmed funds yet.'"
+- M-7 [pre-existing]: §12.3 Pay to has no trim rule, so a pasted trailing space or newline gets "Bitcoin Core does not accept this as a signet address."; say "with leading and trailing spaces removed".
+- M-8 [d24]: §12.3/§12.1: only E18 says an unsaved PSBT is dropped; when E1 or E25 stops Balance showing amounts, whether Review and Save stay is undecided; add "rows E1 and E25".
+- M-9 [pre-existing]: §12.3 From: an open-row member's "… any time (open: not for receiving)" is greyed with the false "No path of this member spends at any time" (fails closed).
+- N-1: §12.2 Receive: "under the same conditions as Balance's read (Balance showing amounts)": those two differ; say "only while Balance shows amounts".
+- N-2: §12.2 item 1: name Node error's text (and Not connected) too.
+- N-3: §12.2 `getbalances` check: the difference can be negative; say it is shown with a minus sign.
+- N-4: §12.1 E24 for a Mint when a card is already Minted: "R10's text in place of the job's result" against §8.3's "only a change to steps 1 to 3 clears it"; say the earlier card stays (the r1 fold's row E34 refers to E24, so the same applies to it).
+- The report's ungraded design concern (change from any member goes to member (0, 0)'s change chain, *pending* MD23-15) is recorded there, not graded.
