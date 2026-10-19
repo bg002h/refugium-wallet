@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Plan draft 9, lane D23: the machine checks of the plan's printed commands, run
-# before a review (plan review r1 fold, Brian 2026-10-19). From the repo root:
+# Plan draft 10, lane D23 (re-based on UI spec draft 24): the machine checks of the
+# plan's printed commands, run before a review (plan review r1 fold, Brian 2026-10-19;
+# extended by the re-fold onto draft 24). From the repo root:
 #
 #   scripts/plan-gate-d23.sh            (KEEP_TARGET=1 keeps the build caches)
 #
@@ -17,8 +18,14 @@
 #   3. mr built at mnemonic-refugium 922027fe, and each fixture the plan names run
 #      once with its exact refusal or value (the records derived as m15_offline.rs's
 #      `record` does, by a scratch example in the mr worktree);
-#   4. the cite check (last line), the coverage script's --check and the placement
-#      check (plan review r2 fold: scripts/plan-d23-placement.py);
+#   4. the cite check (last line), the coverage script's --check (the spec's row ids
+#      read from draft 24), the placement check (plan review r2 fold:
+#      scripts/plan-d23-placement.py), the reference check (scripts/plan-d23-refs.py:
+#      no lane text names a rule draft 24 deleted outside a "removed" line, every
+#      U/R/N/E/CHK id the lane cites is a draft 24 row, the journey ids are draft 24's
+#      rows) and the mutant check (scripts/plan-d23-mutants.py: every row new or
+#      changed since draft 9 names a wrong implementation, which fails the row's
+#      values);
 #   5. the inventory of "Existing tests and goldens": its three greps re-run, every
 #      hit listed in the plan's table, each listed test file's #[test] count equal
 #      to the table's;
@@ -27,7 +34,7 @@
 #      on 31.1 and on 26.0, then red on a failing row, a wrong count and a wrong Core;
 #   7. red proofs: each gate or runner script the plan names exits non-zero on one
 #      broken input, with its failure line; and this script itself (its static part
-#      on a plan copy with one inventory row removed).
+#      on a plan copy with a stale id and one inventory row removed).
 # GATE_PARTS=static runs 4 to 6 only (no worktrees, no suite); PLAN=<file> checks
 # another plan file (the self red proof uses both). It prints a NOT COVERED line; a
 # FAIL anywhere exits 1. Removals use rm -r, never -f (Brian 2026-10-19).
@@ -246,6 +253,13 @@ echo "$cov"
 pl=$(python3 scripts/plan-d23-placement.py "$PLAN" 2>&1); rc=$?
 echo "$pl"
 [ $rc = 0 ] && ok "placement check" || bad "placement check"
+rf=$(python3 scripts/plan-d23-refs.py "$PLAN" design/SPEC_ui_refugium_wallet.md 2>&1); rc=$?
+echo "$rf"
+[ $rc = 0 ] && ok "refs: no stale rule, every cited id and journey id is draft 24's" || bad "refs"
+mu=$(python3 scripts/plan-d23-mutants.py "$PLAN" -v 2>&1); rc=$?
+echo "$mu" | tail -n 1; echo "$mu" | grep -c '^  .*: mutant ' | sed 's/^/  mutant lines: /'
+echo "$mu" > "$LOGS/mutants.log"
+[ $rc = 0 ] && ok "mutants: every new or changed row's named mutant fails its values" || bad "mutants" "$(grep FAIL "$LOGS/mutants.log" | head -3)"
 
 # ---- 5. the inventory of existing tests and goldens --------------------------------
 inv=$(python3 scripts/plan-d23-inventory.py "$PLAN" 2>&1); rc=$?
@@ -255,7 +269,7 @@ echo "$inv"
 # ---- 6. scripts/regtest.sh as printed, on stub crates -------------------------------
 # The plan's block, extracted verbatim; the stub workspace has the two packages, the
 # test-regtest features (refugium-view's forwarding), a [[test]] target with
-# required-features, D23-2's four regtest rows (#[ignore]d) and one ordinary test.
+# required-features, D23-2's three regtest rows (#[ignore]d) and one ordinary test.
 mkdir -p "$STUB/refugium-node/src" "$STUB/refugium-node/tests" "$STUB/refugium-view/src" "$STUB/bin31" "$STUB/bin26" "$STUB/bin25"
 python3 - "$PLAN" "$STUB/regtest.sh" << 'EOF'
 import sys
@@ -275,8 +289,7 @@ fn core() -> String { std::env::var("RW_CORE_VERSION").unwrap() }
     assert_eq!(core(), "310100");
 }
 #[test] #[ignore] fn regtest_core26_checks_pass() { assert_eq!(core(), "260000"); }
-#[test] #[ignore] fn regtest_restart_gives_reconnecting() {}
-#[test] #[ignore] fn regtest_no_signet_challenge_on_regtest() {}
+#[test] #[ignore] fn regtest_restart_gives_node_not_reachable() {}
 #[test] fn ordinary_row_not_selected() {}
 EOF
 for v in 31.1.0:31 26.0.0:26 25.2.0:25; do
@@ -292,13 +305,13 @@ rt() { # name, want exit, want last line (prefix), env and args...
   echo "  regtest.sh $name: exit $got: $(grep -v '^$' "$LOGS/rt.out" | sed 's/^/    /')"
   if [ "$got" = "$want" ] && [[ $last == "$line"* ]]; then ok "regtest.sh $name (exit $got)"; else bad "regtest.sh $name" "exit $got, last: $last"; fi
 }
-rt "Core 31.1, rows pass"  0 "regtest: Core 310100: 3 of 3 rows passed" "${NIX[@]}" "$ROOT#" -c ./regtest.sh "$STUB/bin31"
+rt "Core 31.1, rows pass"  0 "regtest: Core 310100: 2 of 2 rows passed" "${NIX[@]}" "$ROOT#" -c ./regtest.sh "$STUB/bin31"
 rt "Core 26.0, rows pass"  0 "regtest: Core 260000: 1 of 1 rows passed" "${NIX[@]}" "$ROOT#" -c ./regtest.sh "$STUB/bin26"
 rt "RED: a failing row"    1 "regtest: Core 310100: nextest exited 100" STUB_FAIL=1 "${NIX[@]}" "$ROOT#" -c ./regtest.sh "$STUB/bin31"
-grep -q 'Starting 3 tests' "$STUB/target/regtest-310100.log" \
-  && ok "RED: that run printed 'Starting 3 tests' (the old Starting-count check would have passed it)" || bad "stub Starting line"
-sed 's/^EXPECT_310100=3$/EXPECT_310100=4/' "$STUB/regtest.sh" > "$STUB/regtest-wrong-count.sh"; chmod +x "$STUB/regtest-wrong-count.sh"
-rt "RED: a wrong count"    1 "regtest: Core 310100: 3 rows run, 3 passed, expected 4" "${NIX[@]}" "$ROOT#" -c ./regtest-wrong-count.sh "$STUB/bin31"
+grep -q 'Starting 2 tests' "$STUB/target/regtest-310100.log" \
+  && ok "RED: that run printed 'Starting 2 tests' (the old Starting-count check would have passed it)" || bad "stub Starting line"
+sed 's/^EXPECT_310100=2$/EXPECT_310100=3/' "$STUB/regtest.sh" > "$STUB/regtest-wrong-count.sh"; chmod +x "$STUB/regtest-wrong-count.sh"
+rt "RED: a wrong count"    1 "regtest: Core 310100: 2 rows run, 2 passed, expected 3" "${NIX[@]}" "$ROOT#" -c ./regtest-wrong-count.sh "$STUB/bin31"
 rt "RED: not Core 31.1 or 26.0" 1 "regtest: $STUB/bin25: not Core 31.1.0 or 26.0.0" "${NIX[@]}" "$ROOT#" -c ./regtest.sh "$STUB/bin25"
 
 # ---- 7. red proofs -------------------------------------------------------------------
@@ -309,6 +322,9 @@ red() { # name, want-nonzero log needle, command...
   local line; line=$(grep -m1 -E -- "$needle" "$S/out")
   if [ "$got" != 0 ] && [ -n "$line" ]; then ok "RED $name: exit $got: $line"; else bad "RED $name" "exit $got, no line matching $needle: $(tail -n 2 "$S/out")"; fi
 }
+# The plan-copy red proofs run in the outer run only: the inner run checks an already
+# broken copy, from which these copies cannot be made.
+if [ -z "${GATE_INNER:-}" ]; then
 python3 - "$PLAN" "$S" << 'EOF'
 import re, sys
 s = open(sys.argv[1]).read(); d = sys.argv[2]
@@ -316,15 +332,43 @@ s = open(sys.argv[1]).read(); d = sys.argv[2]
 a = s.replace('| `receive_shown_only_when` |', '| `receive_shown_only_when_GONE` |', 1)
 open(d + '/plan-cov.md', 'w').write(a)
 # placement: a reconciliation row given the wrong phase
-b = s.replace('| D23-5, D23-6 | `run_e13_end_without_error`, `balance_rescan` |', '| D23-5 | `run_e13_end_without_error`, `balance_rescan` |', 1)
+old = '| D23-6, D23-7 | `receive_descriptor_r`, `send_change_address` |'
+assert old in s
+b = s.replace(old, '| D23-6 | `receive_descriptor_r`, `send_change_address` |', 1)
 open(d + '/plan-place.md', 'w').write(b)
 # inventory: one listed file removed
 c = re.sub(r'\n\| `crates/mr-gui/tests/scroll.rs` \|[^\n]*', '', s, count=1)
 open(d + '/plan-inv.md', 'w').write(c)
+# refs: a stale id (draft 23's E21) in a Pins cell; a deleted rule named; a journey row altered
+old = '| `run_e22_r8_core_refused` | E22; JR-19 |'
+assert old in s
+open(d + '/plan-staleid.md', 'w').write(s.replace(old, '| `run_e22_r8_core_refused` | E21, E22; JR-19 |', 1))
+old = '| `balance_uses_kept_results_export` | BAL-1; FOLLOWUPS r8 restore M2 | after a Check while Watching (E4),'
+assert old in s
+open(d + '/plan-stalename.md', 'w').write(s.replace(old, old + ' and during Reconnecting,', 1))
+old = '| JR-25 | after 6 | stops Bitcoin Core and does not start it again |'
+assert old in s
+open(d + '/plan-journey.md', 'w').write(s.replace(old, '| JR-25 | after 6 | stops Bitcoin Core |', 1))
+# mutants: a new row's Catches cell emptied; a new row's Expected back to draft 9's value
+old = "| a fee rate read through `f64` and truncated to thousandths (`\"1.000\"` and `\"2.009\"`; draft 9's `1.15` case passed it) |"
+assert old in s
+open(d + '/plan-nocatch.md', 'w').write(s.replace(old, '| |', 1))
+old = "typed `1.001` holds 1,001 thousandths and is sent as `\"1.001\"`, and typed `2.01` holds 2,010 and is sent as `\"2.010\"` (an `f64` read truncated gives 1,000 and 2,009)"
+assert old in s
+open(d + '/plan-draft9fee.md', 'w').write(s.replace(old, "typed `1.15` holds 1,150 thousandths of a sat/vB and is sent as `\"1.150\"` (not `\"1.149\"`)", 1))
+# the gate itself: a stale id and an inventory row removed, together
+open(d + '/plan-gate.md', 'w').write(c.replace('| `run_e22_r8_core_refused` | E22; JR-19 |', '| `run_e22_r8_core_refused` | E21, E22; JR-19 |', 1))
 EOF
 red "coverage --check (a row renamed)" "stale|no test" python3 scripts/plan-d23-coverage.py "$S/plan-cov.md" --check
 red "placement (a reconciliation phase wrong)" "MISPLACED" python3 scripts/plan-d23-placement.py "$S/plan-place.md"
 red "inventory (scroll.rs's row removed)" "MISSING crates/mr-gui/tests/scroll.rs" python3 scripts/plan-d23-inventory.py "$S/plan-inv.md"
+red "refs (a stale id: draft 23's E21)" "MISSING E21" python3 scripts/plan-d23-refs.py "$S/plan-staleid.md" design/SPEC_ui_refugium_wallet.md
+red "refs (a deleted rule named: Reconnecting)" 'STALE "Reconnecting"' python3 scripts/plan-d23-refs.py "$S/plan-stalename.md" design/SPEC_ui_refugium_wallet.md
+red "refs (a journey row not the spec's)" "JOURNEY JR-25" python3 scripts/plan-d23-refs.py "$S/plan-journey.md" design/SPEC_ui_refugium_wallet.md
+red "mutants (a new row's Catches emptied)" "send_fee_field: new or changed since draft 9 and has no Catches cell" python3 scripts/plan-d23-mutants.py "$S/plan-nocatch.md"
+red "mutants (send_fee_field's values back to draft 9's 1.15: r3 tests I-1)" 'mutant "f64, truncated" passes every case' python3 scripts/plan-d23-mutants.py design/IMPLEMENTATION_PLAN_mr_gui_v1.md --draft9-fee
+red "mutants (send_fee_field's Expected back to draft 9's text: no longer a changed row)" "send_fee_field: stale entry" python3 scripts/plan-d23-mutants.py "$S/plan-draft9fee.md"
+fi
 if [ "$PARTS" = all ]; then
   cd "$WT"
   export CARGO_TARGET_DIR=$TGT/rw
@@ -344,12 +388,13 @@ if [ "$PARTS" = all ]; then
   cp "$S/spec.md" design/SPEC_ui_refugium_wallet.md
   cd "$ROOT"
   if [ -z "${GATE_INNER:-}" ]; then
-    red "plan-gate-d23.sh itself (static part, scroll.rs's inventory row removed)" "^FAIL inventory" \
-      env PLAN="$S/plan-inv.md" GATE_PARTS=static GATE_INNER=1 KEEP_TARGET=1 bash scripts/plan-gate-d23.sh
+    red "plan-gate-d23.sh itself (static part, a stale id E21 and scroll.rs's inventory row removed)" "^FAIL refs" \
+      env PLAN="$S/plan-gate.md" GATE_PARTS=static GATE_INNER=1 KEEP_TARGET=1 bash scripts/plan-gate-d23.sh
+    grep -q '^FAIL inventory' "$S/out" && ok "RED the same inner run also failed the inventory" || bad "inner run did not fail the inventory"
     grep -E '^(FAIL|plan-gate-d23: [0-9])' "$S/out" | sed 's/^/  inner: /'
   fi
 fi
 
-echo "NOT COVERED: scripts/regtest.sh on a real Core (its block runs here on stub crates and fake bitcoind binaries only), ci/regtest/get-core.sh and the regtest job (written in D23-2); the windows job (needs a Windows host) and g13 (self-hosted: its preflight red proof and syntax only); whether any RED row can fail or its Expected matches the spec, and whether a row asserts only what its phase builds (the placement check reads phase references, not Expected cells); whether each inventory disposition is right; rows the fixtures above do not name (check_plate_of_another_wallet has no fixture, FOLLOWUPS tests M-5); the Slint screens."
+echo "NOT COVERED: scripts/regtest.sh on a real Core (its block runs here on stub crates and fake bitcoind binaries only), ci/regtest/get-core.sh and the regtest job (written in D23-2); the windows job (needs a Windows host) and g13 (self-hosted: its preflight red proof and syntax only); whether a RED row's Expected matches the spec (the mutant check runs a hand-written one-row model of the spec per new or changed row and shows the named mutant failing the row's values, not that the model is the spec or that the implementer's test asserts them; rows unchanged since draft 9 have no mutant), and whether a row asserts only what its phase builds (the placement check reads phase references, not Expected cells); whether a cited id is the right one for its row (the refs check proves only that it exists in draft 24) and stale names outside its pattern list; whether each inventory disposition is right; rows the fixtures above do not name (check_plate_of_another_wallet has no fixture, FOLLOWUPS tests M-5); the Slint screens."
 echo "plan-gate-d23: $pass passed, $fail failed${failed[*]:+ (${failed[*]})}"
 [ $fail = 0 ]

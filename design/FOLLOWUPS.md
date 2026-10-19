@@ -150,23 +150,23 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: thread "GUI UI spec (create/restore)"
-- Owning phase: per item, plan draft 9 lane D23, table "D23 follow-up reconciliation"
-  (Assigned and PMD-7 items: the D23 phase named there, with its test; Deferred:
-  UI spec draft 24; Closed: confirmed by the named test);
-  items marked [d24]: GUI plan re-fold onto draft 24, re-graded first by the draft 24
-  reviewers (Brian 2026-10-19)
+- Owning phase: per item, plan draft 10 lane D23, table "D23 follow-up reconciliation"
+  (Assigned, PMD-7 and Folded items: the D23 phase named there, with its test;
+  Closed: confirmed by the named test). Re-owned by the GUI plan re-fold onto draft 24
+  (2026-10-19): an item tagged `[→ D23-n]` or `[d24 → D23-n]` stays deferred, owned by
+  that D23 phase; one tagged `[settled by draft 24 (...)]` is closed by that rule
 - Source: review r1 of draft 23 (`design/agent-reports/ui-spec-d23-r1-create.md`,
   `ui-spec-d23-r1-restore.md`, `ui-spec-d23-r1-send.md`); not fixed in the r1 fold
   (record `design/agent-reports/ui-spec-d23-r1-fold.md`).
-- create M-1: §8.4 "unchanged" rows for texts the GUI's `fixtures/wizard.rs` does not hold should read "cited". [d24]
+- create M-1: §8.4 "unchanged" rows for texts the GUI's `fixtures/wizard.rs` does not hold should read "cited". [d24 → D23-3]
 - create M-2: §8.3's Guided consent-refusal detection rule is not fixed (the `mr: ` line contains `--same-seed`, `--reorder-slot`, `--lockup-slot` or `--lockup-no-window`).
 - create M-3: the step-2 sibling form's input format for `sibling_keys` is not fixed.
-- create M-4: Mint waits for Synced, which includes states 8 and 9; create needs only the tip. [d24]
-- create M-5: the file-entropy ruling is in the Must-decide header only; §8.3 and MD23-1 (a) still say "from words or dice they type". [d24]
+- create M-4: Mint waits for Synced, which includes states 8 and 9; create needs only the tip. [d24 → D23-3]
+- create M-5: the file-entropy ruling is in the Must-decide header only; §8.3 and MD23-1 (a) still say "from words or dice they type". [d24 → D23-3]
 - create N-1: §8.3's example omits `--template-preset owner-heir`.
 - restore M1: Receive step 1 "the" member (0, 0) descriptor on a multi-shape card: say the first in export order (shape 0).
-- restore M2: §4.1.1's legend has no lines for `--card`, `--try-seatings`, `@i=`, `--history`. [d24]
-- restore M3: mr's "`-keypool` left at 1000 or more" prerequisite (`export.rs:1183`) is not shown. [d24]
+- restore M2: §4.1.1's legend has no lines for `--card`, `--try-seatings`, `@i=`, `--history`. [d24 → D23-4]
+- restore M3: mr's "`-keypool` left at 1000 or more" prerequisite (`export.rs:1183`) is not shown. [d24 → D23-5]
 - restore M4: step 6.7 with several `importdescriptors` calls: read `txcount` before the first and after the last.
 - restore M5: `digest` should be sent with its spaces removed.
 - restore M6: no state when no `WatchDescriptor` matches member (0, 0).
@@ -179,28 +179,28 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: thread "GUI UI spec (create/restore)"
-- Owning phase: per item, plan draft 9 lane D23, table "D23 follow-up reconciliation"
-  (Assigned and PMD-7 items: the D23 phase named there, with its test; Deferred:
-  UI spec draft 24; Closed: confirmed by the named test);
-  items marked [d24]: GUI plan re-fold onto draft 24, re-graded first by the draft 24
-  reviewers (Brian 2026-10-19)
+- Owning phase: per item, plan draft 10 lane D23, table "D23 follow-up reconciliation"
+  (Assigned, PMD-7 and Folded items: the D23 phase named there, with its test;
+  Closed: confirmed by the named test). Re-owned by the GUI plan re-fold onto draft 24
+  (2026-10-19): an item tagged `[→ D23-n]` or `[d24 → D23-n]` stays deferred, owned by
+  that D23 phase; one tagged `[settled by draft 24 (...)]` is closed by that rule
 - Source: review r2 of draft 23 (`design/agent-reports/ui-spec-d23-r2-create.md`,
   `ui-spec-d23-r2-restore.md`, `ui-spec-d23-r2-send.md`); not fixed in the r2 fold
   (record `design/agent-reports/ui-spec-d23-r2-fold.md`).
-- create M-1: §8.3 step 1 offers the `-tr` presets without saying Send refuses taproot members (MD23-17). [d24]
-- create M-2: the sibling tick asks only the creator, while mr's question covers every card on these paths for any of the seeds. [d24]
-- create M-3: §4.1.1's legend has no line for `--role`, `--seat-map`, `--sibling`, `--no-other-cards-on-these-paths`; §8.3 does not say when step 2 is complete. [d24: legend part]
-- create N-1: step 3's `--keys` legend names Restore's field; §8.3's per-seat key field has no name. [d24]
-- restore M1: `listunspent` omits `lockunspent`-locked outputs that `getbalances` counts; the check line misattributes them. [d24]
+- create M-1: §8.3 step 1 offers the `-tr` presets without saying Send refuses taproot members (MD23-17). [d24 → D23-3]
+- create M-2: the sibling tick asks only the creator, while mr's question covers every card on these paths for any of the seeds. [d24 → D23-3]
+- create M-3: §4.1.1's legend has no line for `--role`, `--seat-map`, `--sibling`, `--no-other-cards-on-these-paths`; §8.3 does not say when step 2 is complete. [d24: legend part → D23-3]
+- create N-1: step 3's `--keys` legend names Restore's field; §8.3's per-seat key field has no name. [d24 → D23-3]
+- restore M1: `listunspent` omits `lockunspent`-locked outputs that `getbalances` counts; the check line misattributes them. [d24 → D23-6]
 - restore M2: §12.1 5b and §12.2 Rescan run item 7's rule, which reads `txcount` "before the import"; say "before the first `rescanblockchain`".
-- restore M3: an import interrupted in this session (lost connection, -1) leads on Retry to 5a's "earlier session" text and no forced rescan; treat it as 5b. Closed by the r7 fold (restore I1: "N import unfinished" is set when an import into N starts, so item 5 gives 5b; record `design/agent-reports/ui-spec-d23-r7-fold.md`).
+- restore M3: an import interrupted in this session (lost connection, -1) leads on Retry to 5a's "earlier session" text and no forced rescan; treat it as 5b. Closed by the r7 fold (restore I1: "N import unfinished" is set when an import into N starts, so item 5 gives 5b; record `design/agent-reports/ui-spec-d23-r7-fold.md`). [settled by draft 24 (S3: no "N import unfinished"; "scanned" is cleared when an import starts)]
 - restore M4: a blank line in Card strings or an empty "Add another" entry is refused; say they are dropped.
-- restore M5: `loadwallet` of a long-unloaded N runs a catch-up scan with no screen text. [d24]
-- restore M6: §4.1.1's legend has no line for `mk repair`. [d24]
+- restore M5: `loadwallet` of a long-unloaded N runs a catch-up scan with no screen text. [d24 → D23-5]
+- restore M6: §4.1.1's legend has no line for `mk repair`. [d24 → D23-4]
 - send M-1: §12.3 "Amounts" names only `amount` for decimal parsing; add `fee` and `value`.
-- send M-2: §4.2.1 "for the quorum path only" should read "for a path that spends at any time only". [d24]
+- send M-2: §4.2.1 "for the quorum path only" should read "for a path that spends at any time only". [d24 → D23-7]
 - send M-3: a Send call that gets no reply (Core stopped mid-Send) has no state; say Not reachable.
-- send M-4: §4.2.1 Cookie file: the field's value and Cookie unreadable's path when no default exists are not said.
+- send M-4: §4.2.1 Cookie file: the field's value and Cookie unreadable's path when no default exists are not said. [settled by draft 24 (§4.2.1 Cookie file, review r1 I-5)]
 - send N-1: §12.3 From: a member both `tr(` and with no ` any time` part gets which greyed text is not said.
 - Status: deferred-minor
 
@@ -208,46 +208,46 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: thread "GUI UI spec (create/restore)"
-- Owning phase: per item, plan draft 9 lane D23, table "D23 follow-up reconciliation"
-  (Assigned and PMD-7 items: the D23 phase named there, with its test; Deferred:
-  UI spec draft 24; Closed: confirmed by the named test);
-  items marked [d24]: GUI plan re-fold onto draft 24, re-graded first by the draft 24
-  reviewers (Brian 2026-10-19)
+- Owning phase: per item, plan draft 10 lane D23, table "D23 follow-up reconciliation"
+  (Assigned, PMD-7 and Folded items: the D23 phase named there, with its test;
+  Closed: confirmed by the named test). Re-owned by the GUI plan re-fold onto draft 24
+  (2026-10-19): an item tagged `[→ D23-n]` or `[d24 → D23-n]` stays deferred, owned by
+  that D23 phase; one tagged `[settled by draft 24 (...)]` is closed by that rule
 - Source: review r3 of draft 23 (`design/agent-reports/ui-spec-d23-r3-create.md`,
   `ui-spec-d23-r3-restore.md`, `ui-spec-d23-r3-send.md`); not fixed in the r3 fold
   (record `design/agent-reports/ui-spec-d23-r3-fold.md`).
-- create M-1: a record with fingerprint `00000000` is refused naming `--accept-typed-letter` or a seed; Refugium offers neither and §8.3 gives no text or legend line. [d24]
+- create M-1: a record with fingerprint `00000000` is refused naming `--accept-typed-letter` or a seed; Refugium offers neither and §8.3 gives no text or legend line. [d24 → D23-3]
 - create M-2: a key pasted with its own `@j=` becomes `@j=@j=[…]`; say a leading `@<j>=` equal to the field's seat is dropped, any other refused with a named text.
-- create M-3: step 3/4 refusals name `--network main` and "If a seat's key is in doubt"; §4.1.1's legend has no line for either. [d24]
+- create M-3: step 3/4 refusals name `--network main` and "If a seat's key is in doubt"; §4.1.1's legend has no line for either. [d24 → D23-3]
 - create N-1: "The seed's letter" shows mr's table "as a fixture" while §4.1 says never re-implement; call `block_table()` or pin the fixture to it by a test.
-- restore M1: undecided unbound plates (`--no-fingerprints`, shared paths) give export exit 0 and "Nothing to watch" with no hint that `@i=` binding in step 3 is the remedy. [d24]
-- send M-1: checks 1 to 9 run only at Connect and Retry; while Send is open the node can fall to Syncing or Tip old and Send stays enabled.
-- send M-2: check 10's triggers name only §12.2's screens; add "when Send opens and before its `walletcreatefundedpsbt` call".
-- send M-3: with "Send everything" no change output exists, yet the change address is derived and its refusal stops Send; skip the change step. [d24]
-- send N-1: the change step reuses Receive's "No unused address" text, which names receiving payments; say "change address". [d24]
+- restore M1: undecided unbound plates (`--no-fingerprints`, shared paths) give export exit 0 and "Nothing to watch" with no hint that `@i=` binding in step 3 is the remedy. [d24 → D23-4]
+- send M-1: checks 1 to 9 run only at Connect and Retry; while Send is open the node can fall to Syncing or Tip old and Send stays enabled. [settled by draft 24 (S1: no background watching; R14 checks 5 to 7 at each job's start)]
+- send M-2: check 10's triggers name only §12.2's screens; add "when Send opens and before its `walletcreatefundedpsbt` call". [settled by draft 24 (S1: no check 10; Send follows Balance's read)]
+- send M-3: with "Send everything" no change output exists, yet the change address is derived and its refusal stops Send; skip the change step. [d24 → D23-7]
+- send N-1: the change step reuses Receive's "No unused address" text, which names receiving payments; say "change address". [d24 → D23-7]
 
 ## ui-spec-d23-r4-deferred-minors
 
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: thread "GUI UI spec (create/restore)"
 - Status: deferred-minor
-- Owning phase: per item, plan draft 9 lane D23, table "D23 follow-up reconciliation"
-  (Assigned and PMD-7 items: the D23 phase named there, with its test; Deferred:
-  UI spec draft 24; Closed: confirmed by the named test);
-  items marked [d24]: GUI plan re-fold onto draft 24, re-graded first by the draft 24
-  reviewers (Brian 2026-10-19)
+- Owning phase: per item, plan draft 10 lane D23, table "D23 follow-up reconciliation"
+  (Assigned, PMD-7 and Folded items: the D23 phase named there, with its test;
+  Closed: confirmed by the named test). Re-owned by the GUI plan re-fold onto draft 24
+  (2026-10-19): an item tagged `[→ D23-n]` or `[d24 → D23-n]` stays deferred, owned by
+  that D23 phase; one tagged `[settled by draft 24 (...)]` is closed by that rule
 - Source: review r4 of draft 23 (`design/agent-reports/ui-spec-d23-r4-create.md`,
   `ui-spec-d23-r4-restore.md`, `ui-spec-d23-r4-send.md`); not fixed in the r4 fold
   (record `design/agent-reports/ui-spec-d23-r4-fold.md`).
-- create M-1: on create, the `--keys` legend names a field "Plates and key records" that no create screen has; give create its own line ("the key field of each seat in step 3"). [d24]
-- create M-2: the Minted `--seeds` legend sends holders to mr's `--seeds "THEIR_OWN_SEED"`, argv-only at 94757414 (secret handling; waits on `mr-create-seeds-from-file`). [d24]
+- create M-1: on create, the `--keys` legend names a field "Plates and key records" that no create screen has; give create its own line ("the key field of each seat in step 3"). [d24 → D23-3]
+- create M-2: the Minted `--seeds` legend sends holders to mr's `--seeds "THEIR_OWN_SEED"`, argv-only at 94757414 (secret handling; waits on `mr-create-seeds-from-file`). [d24 → D23-3]
 - create M-3: the SLIP-132 pre-check does not say whether surrounding whitespace or a leading `@<j>=` is stripped first, so such a paste reaches mr's checksum text.
-- restore M1: step 3's record refusal says the kit notes print the `kit mk1 plate for seat @<i>` lines; they are top-level `create` output (`create/kitrun.rs:418-447`); say "the creator's saved Kits output (§8.3 step 5)". [d24]
+- restore M1: step 3's record refusal says the kit notes print the `kit mk1 plate for seat @<i>` lines; they are top-level `create` output (`create/kitrun.rs:418-447`); say "the creator's saved Kits output (§8.3 step 5)". [d24 → D23-4]
 - restore M2: whether the whitespace rule runs per Card-strings line or on the whole field is unsaid; say "each line".
-- restore M3: an import interrupted in this session (now via Reconnecting) shows 5a's text, which says "an earlier session"; fail-safe. Closed by the r7 fold (restore I1: "N import unfinished" is set when an import into N starts, so item 5 gives 5b; record `design/agent-reports/ui-spec-d23-r7-fold.md`).
+- restore M3: an import interrupted in this session (now via Reconnecting) shows 5a's text, which says "an earlier session"; fail-safe. Closed by the r7 fold (restore I1: "N import unfinished" is set when an import into N starts, so item 5 gives 5b; record `design/agent-reports/ui-spec-d23-r7-fold.md`). [settled by draft 24 (S1 and S3: no "N import unfinished"; Node not reachable clears "scanned")]
 - send M-1: a JSON-RPC error from a Send call other than `walletcreatefundedpsbt` had no state; the r4 fold's table ("Replies after Connect", row R10) now gives Node error; the reviewer's Not built wording ("Bitcoin Core refused <method>: <message>") is not adopted.
 - send M-2: the Amount and Fee rate regexes are unbounded; a 20+ digit Amount overflows a u64 parse; refuse a value that does not fit in a u64 with the field's text.
-- send M-3: after the Reconnecting give-up, Retry re-runs with the same credentials and cookie path; add "Change connection…" beside Retry, opening Node with its values kept.
+- send M-3: after the Reconnecting give-up, Retry re-runs with the same credentials and cookie path; add "Change connection…" beside Retry, opening Node with its values kept. [settled by draft 24 (S1: no give-up)]
 - send M-4: Pay to's handling of surrounding spaces or a newline is not said; remove spaces and line breaks at both ends before `validateaddress`.
 - send N-1: "its whole part without leading zeros" gives "" for amounts below 1 sBTC; add "(0 when it is zero)".
 - Status: deferred-minor
@@ -257,20 +257,20 @@ line reads "pending" until the owning thread files the primary entry.
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: thread "GUI UI spec (create/restore)"
 - Status: deferred-minor
-- Owning phase: per item, plan draft 9 lane D23, table "D23 follow-up reconciliation"
-  (Assigned and PMD-7 items: the D23 phase named there, with its test; Deferred:
-  UI spec draft 24; Closed: confirmed by the named test);
-  items marked [d24]: GUI plan re-fold onto draft 24, re-graded first by the draft 24
-  reviewers (Brian 2026-10-19)
+- Owning phase: per item, plan draft 10 lane D23, table "D23 follow-up reconciliation"
+  (Assigned, PMD-7 and Folded items: the D23 phase named there, with its test;
+  Closed: confirmed by the named test). Re-owned by the GUI plan re-fold onto draft 24
+  (2026-10-19): an item tagged `[→ D23-n]` or `[d24 → D23-n]` stays deferred, owned by
+  that D23 phase; one tagged `[settled by draft 24 (...)]` is closed by that rule
 - Source: review r5 of draft 23 (`design/agent-reports/ui-spec-d23-r5-create.md`,
   `ui-spec-d23-r5-restore.md`, `ui-spec-d23-r5-send.md`); not fixed in the r5 fold
   (record `design/agent-reports/ui-spec-d23-r5-fold.md`).
 - create M-1: Advanced -> Guided after choosing a `-tr` preset (or ticking a consent) is undecided; say switching to Guided sets the preset to its `wsh` form and clears (or keeps, stated) ticked consents.
 - create N-1: "Cleared: the setup changed. …" does not say when it goes (on the next paste into that field).
-- restore M1: the 10-minute give-up during Core start-up or catch-up (2a Starting, 6 Syncing, 7 Tip old) says "cannot reach Bitcoin Core. Start it with `-signet`" for a running node, then 2a's "tries again every 5 seconds" after it stopped; word the give-up for 2a/6/7 or exclude them from the timer.
-- restore M2: R8's parenthetical says `importdescriptors` gives -1 after "a node shutdown"; at v31.1 a shutdown ends the scan as `USER_ABORT`, which `RescanFromTime` ignores, so the call returns `success` true; only `abortrescan` gives -1. Fix it, and say a `success` reply does not end the import until item 7 does. [d24]
+- restore M1: the 10-minute give-up during Core start-up or catch-up (2a Starting, 6 Syncing, 7 Tip old) says "cannot reach Bitcoin Core. Start it with `-signet`" for a running node, then 2a's "tries again every 5 seconds" after it stopped; word the give-up for 2a/6/7 or exclude them from the timer. [settled by draft 24 (S1, MD24-1: reason U4 says Core is starting)]
+- restore M2: R8's parenthetical says `importdescriptors` gives -1 after "a node shutdown"; at v31.1 a shutdown ends the scan as `USER_ABORT`, which `RescanFromTime` ignores, so the call returns `success` true; only `abortrescan` gives -1. Fix it, and say a `success` reply does not end the import until item 7 does. [d24 → D23-5]
 - restore M3: during Core's shutdown window new requests get HTTP 503 (`httpserver.cpp` L283, L295), classified R8/R10 instead of R4 Reconnecting; add "HTTP 503" to R4's Reply cell.
-- send M-1: same as restore M1 (give-up during a long start-up or catch-up).
+- send M-1: same as restore M1 (give-up during a long start-up or catch-up). [settled by draft 24 (S1, MD24-1)]
 - send M-2: R10 during Build or while Review is shown does not say whether the fields stay read-only or whether the built PSBT, Review and Save survive Retry; say R10 drops an unsaved PSBT and leaves the fields editable, as Reconnecting does.
 - send M-3: input change while a step 6 run is in progress (Balance after an old run reaches Watching); closed by the r5 fold's restore I1 text (inputs disabled during a run), recorded here for the next review to confirm.
 
@@ -279,17 +279,17 @@ line reads "pending" until the owning thread files the primary entry.
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: thread "GUI UI spec (create/restore)"
 - Status: deferred-minor
-- Owning phase: per item, plan draft 9 lane D23, table "D23 follow-up reconciliation"
-  (Assigned and PMD-7 items: the D23 phase named there, with its test; Deferred:
-  UI spec draft 24; Closed: confirmed by the named test);
-  items marked [d24]: GUI plan re-fold onto draft 24, re-graded first by the draft 24
-  reviewers (Brian 2026-10-19)
+- Owning phase: per item, plan draft 10 lane D23, table "D23 follow-up reconciliation"
+  (Assigned, PMD-7 and Folded items: the D23 phase named there, with its test;
+  Closed: confirmed by the named test). Re-owned by the GUI plan re-fold onto draft 24
+  (2026-10-19): an item tagged `[→ D23-n]` or `[d24 → D23-n]` stays deferred, owned by
+  that D23 phase; one tagged `[settled by draft 24 (...)]` is closed by that rule
 - Source: review r6 of draft 23 (`design/agent-reports/ui-spec-d23-r6-restore.md`,
   `ui-spec-d23-r6-send.md`); not fixed in the r6 fold
   (record `design/agent-reports/ui-spec-d23-r6-fold.md`).
-- restore M1: an R8 reply to step 6's 2-second `getwalletinfo` poll (e.g. HTTP 503 in Core's shutdown window) gives Core refused and ends the run while `importdescriptors` is still in flight, re-enabling the inputs; whether its late reply is used (R11) is unsaid. Say a run ends only when no call of it is in flight, or that the polls' replies other than R1-R4 and R11 are ignored.
-- send M-1: §4.2.1 checks 6 (Syncing) and 7 (Tip old) say Refugium waits but do not re-run by themselves; add "While in this state the checks re-run by themselves every 5 seconds."
-- send M-2: an Amount equal to From's confirmed sum gets Core's "The preselected coins total amount does not cover…" advice, which names controls Refugium lacks; when the message begins so, add "Lower the amount, or choose \"Send everything from this member\"." [d24]
+- restore M1: an R8 reply to step 6's 2-second `getwalletinfo` poll (e.g. HTTP 503 in Core's shutdown window) gives Core refused and ends the run while `importdescriptors` is still in flight, re-enabling the inputs; whether its late reply is used (R11) is unsaid. Say a run ends only when no call of it is in flight, or that the polls' replies other than R1-R4 and R11 are ignored. [settled by draft 24 (S1: no poll)]
+- send M-1: §4.2.1 checks 6 (Syncing) and 7 (Tip old) say Refugium waits but do not re-run by themselves; add "While in this state the checks re-run by themselves every 5 seconds." [settled by draft 24 (S1: Retry only)]
+- send M-2: an Amount equal to From's confirmed sum gets Core's "The preselected coins total amount does not cover…" advice, which names controls Refugium lacks; when the message begins so, add "Lower the amount, or choose \"Send everything from this member\"." [d24 → D23-7]
 - send M-3: r1 send M-3 re-graded, still Minor: §12.3 calls `getaddressinfo` with no wallet endpoint (two wallets loaded gives -19); fix "call `getaddressinfo` on wallet N".
 
 ## ui-spec-d23-r7-deferred-minors
@@ -297,13 +297,15 @@ line reads "pending" until the owning thread files the primary entry.
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: thread "GUI UI spec (create/restore)"
 - Status: deferred-minor
-- Owning phase: per item, plan draft 9 lane D23, table "D23 follow-up reconciliation"
-  (Assigned and PMD-7 items: the D23 phase named there, with its test; Deferred:
-  UI spec draft 24; Closed: confirmed by the named test)
+- Owning phase: per item, plan draft 10 lane D23, table "D23 follow-up reconciliation"
+  (Assigned, PMD-7 and Folded items: the D23 phase named there, with its test;
+  Closed: confirmed by the named test). Re-owned by the GUI plan re-fold onto draft 24
+  (2026-10-19): an item tagged `[→ D23-n]` or `[d24 → D23-n]` stays deferred, owned by
+  that D23 phase; one tagged `[settled by draft 24 (...)]` is closed by that rule
 - Source: review r7 of draft 23 (`design/agent-reports/ui-spec-d23-r7-restore.md`);
   not fixed in the r7 fold (record `design/agent-reports/ui-spec-d23-r7-fold.md`).
-- restore M1: row E13's screen for a Rescan's end is "Watching (item 8)", step 6's state, though the Rescan was started from Balance; say a Rescan's end leaves the open screen as it is (Balance refreshes).
-- restore M2: row E11 (5b) gives "item 7's texts" for 5b's first `rescanblockchain`, which exist only for the extra passes; no progress text or 2-second `getwalletinfo` read is given for it. Say item 6's progress line and poll apply.
+- restore M1: row E13's screen for a Rescan's end is "Watching (item 8)", step 6's state, though the Rescan was started from Balance; say a Rescan's end leaves the open screen as it is (Balance refreshes). [settled by draft 24 (S2: no Rescan button)]
+- restore M2: row E11 (5b) gives "item 7's texts" for 5b's first `rescanblockchain`, which exist only for the extra passes; no progress text or 2-second `getwalletinfo` read is given for it. Say item 6's progress line and poll apply. [settled by draft 24 (S1, MD24-2: no poll; the elapsed-time display)]
 - restore M3: opening step 1 (Node) during a run is in no row (E2 covers steps 2 to 4, E3 needs no run); say step 1's fields and Connect are disabled as in row E2. Closed by the r8 fold (Brian's ruling (A): row E2 now covers step 1, with Port, Sign in with, its fields, Connect and Retry disabled; record `design/agent-reports/ui-spec-d23-r8-fold.md`).
 
 ## ui-spec-d23-r8-deferred-minors
@@ -311,12 +313,14 @@ line reads "pending" until the owning thread files the primary entry.
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: thread "GUI UI spec (create/restore)"
 - Status: deferred-minor
-- Owning phase: per item, plan draft 9 lane D23, table "D23 follow-up reconciliation"
-  (Assigned and PMD-7 items: the D23 phase named there, with its test; Deferred:
-  UI spec draft 24; Closed: confirmed by the named test)
+- Owning phase: per item, plan draft 10 lane D23, table "D23 follow-up reconciliation"
+  (Assigned, PMD-7 and Folded items: the D23 phase named there, with its test;
+  Closed: confirmed by the named test). Re-owned by the GUI plan re-fold onto draft 24
+  (2026-10-19): an item tagged `[→ D23-n]` or `[d24 → D23-n]` stays deferred, owned by
+  that D23 phase; one tagged `[settled by draft 24 (...)]` is closed by that rule
 - Source: review r8 of draft 23 (`design/agent-reports/ui-spec-d23-r8-restore.md`);
   not fixed as Minors in the r8 fold (record `design/agent-reports/ui-spec-d23-r8-fold.md`).
-- restore M1: row E15's Before lacked "no Rescan running" (a second Rescan press during a Rescan). Closed by the r8 fold through Brian's ruling (A), not as a Minor fix: E15's Before is now "no run in progress, no Rescan running and not Reconnecting"; the next review confirms.
+- restore M1: row E15's Before lacked "no Rescan running" (a second Rescan press during a Rescan). Closed by the r8 fold through Brian's ruling (A), not as a Minor fix: E15's Before is now "no run in progress, no Rescan running and not Reconnecting"; the next review confirms. [settled by draft 24 (S2: no Rescan button)]
 - restore M2: §12.2's "this export's `WatchDescriptor`s" is unsaid after row E4 (Check while Watching replaces step 5's results, kept results unchanged); say §12.2, Receive and Send use the kept results' export until row E5 runs again.
 - restore M3: row E4's Before lacked "no Rescan running" while Check stayed enabled at step 5 during a Rescan. Closed by the r8 fold through Brian's ruling (A): E4's Before is now "no run in progress, no Rescan running, not Reconnecting, node Synced", and row E3 disables Check during a run, a Rescan or Reconnecting; the next review confirms.
 
@@ -342,40 +346,44 @@ line reads "pending" until the owning thread files the primary entry.
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: thread "GUI UI spec (create/restore)"
 - Status: deferred-minor
-- Owning phase: per item, plan draft 9 lane D23, table "D23 follow-up reconciliation"
-  (Assigned and PMD-7 items: the D23 phase named there, with its test; Deferred:
-  UI spec draft 24; Closed: confirmed by the named test)
+- Owning phase: per item, plan draft 10 lane D23, table "D23 follow-up reconciliation"
+  (Assigned, PMD-7 and Folded items: the D23 phase named there, with its test;
+  Closed: confirmed by the named test). Re-owned by the GUI plan re-fold onto draft 24
+  (2026-10-19): an item tagged `[→ D23-n]` or `[d24 → D23-n]` stays deferred, owned by
+  that D23 phase; one tagged `[settled by draft 24 (...)]` is closed by that rule
 - Source: review r9 of draft 23 (`design/agent-reports/ui-spec-d23-r9-restore.md`); not fixed.
 - restore M1: §12.2 Receive has no "without kept results" clause; say R comes from the kept results' export.
 - restore M2: Balance's "kept results exist" also holds after a failed run and during a run; show amounts only while N is Watching (or Watching, earlier scan).
 - restore M3: row E26 can show amounts between a Rescan's passes; show none while a Rescan runs.
-- restore M4: R10's Retry has no decided state for checks 5-7 whose content fails; classify checks 1-9 by the checks table, as Connect's Retry does.
+- restore M4: R10's Retry has no decided state for checks 5-7 whose content fails; classify checks 1-9 by the checks table, as Connect's Retry does. [settled by draft 24 (MD24-9: R10 has no Retry)]
 
 ## ui-spec-d23-r10-deferred-minors
 
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: thread "GUI UI spec (create/restore)"
 - Status: deferred-minor
-- Owning phase: per item, plan draft 9 lane D23, table "D23 follow-up reconciliation"
-  (Assigned and PMD-7 items: the D23 phase named there, with its test; Deferred:
-  UI spec draft 24; Closed: confirmed by the named test);
-  items marked [d24]: GUI plan re-fold onto draft 24, re-graded first by the draft 24
-  reviewers (Brian 2026-10-19)
+- Owning phase: per item, plan draft 10 lane D23, table "D23 follow-up reconciliation"
+  (Assigned, PMD-7 and Folded items: the D23 phase named there, with its test;
+  Closed: confirmed by the named test). Re-owned by the GUI plan re-fold onto draft 24
+  (2026-10-19): an item tagged `[→ D23-n]` or `[d24 → D23-n]` stays deferred, owned by
+  that D23 phase; one tagged `[settled by draft 24 (...)]` is closed by that rule
 - Source: review r10 of draft 23 (`design/agent-reports/ui-spec-d23-r10-restore.md`); not fixed.
-- restore M1: after row E18 ends a Check whose mr worker still runs, step 5's text is undecided ("mr is working" vs "waits for Check"), and a re-pressed Check overlaps the old worker; decide step 5's text and that only the newer worker's result is used.
-- restore N1: r9 fold record's (D) E5 cell says "step 5 is not Checked until the Check ends"; E4 keeps an earlier Check's results until it ends (record text only). [d24]
+- restore M1: after row E18 ends a Check whose mr worker still runs, step 5's text is undecided ("mr is working" vs "waits for Check"), and a re-pressed Check overlaps the old worker; decide step 5's text and that only the newer worker's result is used. [settled by draft 24 (ruling (A) and S1)]
+- restore N1: r9 fold record's (D) E5 cell says "step 5 is not Checked until the Check ends"; E4 keeps an earlier Check's results until it ends (record text only). [d24 → D23-5]
 
 ## ui-spec-d23-r11-deferred-minors
 
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: thread "GUI UI spec (create/restore)"
 - Status: deferred-minor
-- Owning phase: per item, plan draft 9 lane D23, table "D23 follow-up reconciliation"
-  (Assigned and PMD-7 items: the D23 phase named there, with its test; Deferred:
-  UI spec draft 24; Closed: confirmed by the named test)
+- Owning phase: per item, plan draft 10 lane D23, table "D23 follow-up reconciliation"
+  (Assigned, PMD-7 and Folded items: the D23 phase named there, with its test;
+  Closed: confirmed by the named test). Re-owned by the GUI plan re-fold onto draft 24
+  (2026-10-19): an item tagged `[→ D23-n]` or `[d24 → D23-n]` stays deferred, owned by
+  that D23 phase; one tagged `[settled by draft 24 (...)]` is closed by that rule
 - Source: review r11 of draft 23 (`design/agent-reports/ui-spec-d23-r11-restore.md`); not fixed.
 - restore M1: E4's After names only E18 as giving no result, and E24's "its state before Check" is ambiguous; add "or row E24" to E4, and say "step 5's state and results before this Check was pressed" in E24.
-- restore M2: E24's "Check is enabled again once the node is Synced" can read as enabled at once under Node error; say "once R10's Retry has passed checks 1 to 9".
+- restore M2: E24's "Check is enabled again once the node is Synced" can read as enabled at once under Node error; say "once R10's Retry has passed checks 1 to 9". [settled by draft 24 (MD24-9: enabled again at once)]
 - restore N1: E24 does not say whether step 5's "Set id" and "Card digest" lines show with verify's panel.
 
 ## mr-gui-api-anytime-input-weight
@@ -411,7 +419,9 @@ line reads "pending" until the owning thread files the primary entry.
 - Ruled (Brian 2026-10-19): PMD-1 to PMD-4, PMD-6 and PMD-7a to 7s as the plan
   recommended; PMD-5 replaced: cookie file sign-in only this round (see
   `gui-rpc-user-password-signin`). The rulings are in the plan's "D23 rulings"; no
-  PMD-7 item changes its D23 phase.
+  PMD-7 item changes its D23 phase. UI spec draft 24 folded PMD-2, 3, 5, 7c, 7e, 7k,
+  7o and 7p into its body and superseded PMD-7f, 7l, 7m and 7n (plan draft 10, "D23
+  rulings").
 - Status: closed
 
 ## gui-rpc-user-password-signin
@@ -449,11 +459,11 @@ line reads "pending" until the owning thread files the primary entry.
 - tests M-8 [D23-5]: race-dependent regtest rows (`regtest_restore_loading_and_loaded`, `regtest_rescan_during_import`, `regtest_restart_during_import`) need a fixture that holds the window open and a retry bound.
 - tests M-9 [D23-0]: `api_runs_on_stack_bytes_worker` tests a helper the crate table puts in `mr-gui`; `mr_call_uses_stack_bytes` asserts a stack size std does not expose; put the spawn helper in `refugium-view` behind a seam the test reads.
 - tests M-10 [D23-3]: Advanced's `preset` `"classic"` mapping is not asserted; `reorder_slot`, `lockup_slot`, `lockup_no_window` have no row.
-- tests M-11 [D23-2]: check 1's advice on a node with `rpcpassword` set (no cookie) cannot resolve it this round; add "Refugium signs in with Core's cookie file only in this version." (spec draft 24).
-- tests M-12 [D23-5]: ruling (B) end to end (Check and "Watch this setup" after Reconnecting or Connect giving "Watching, earlier scan" with the amber text) has no row; extend `regtest_restart_during_import`.
-- tests M-13 [D23-2]: `reply_first_matching_row` covers only R5's error on another call; add R7's message on a call R7 does not list.
+- tests M-11 [D23-2]: check 1's advice on a node with `rpcpassword` set (no cookie) cannot resolve it this round; add "Refugium signs in with Core's cookie file only in this version." (spec draft 24). [settled by draft 24 (reason U1 says "Refugium signs in with the cookie file only in this version")]
+- tests M-12 [D23-5]: ruling (B) end to end (Check and "Watch this setup" after Reconnecting or Connect giving "Watching, earlier scan" with the amber text) has no row; extend `regtest_restart_during_import`. [d24: reshaped: after Retry, Check and "Watch this setup", item 5a rescans by itself; `run_journey_seat_checks_then_restart` and `regtest_restart_during_import` now walk it]
+- tests M-13 [D23-2]: `reply_first_matching_row` covers only R5's error on another call; add R7's message on a call R7 does not list. [d24: R7 is gone (MD24-7); `reply_first_matching_row` was rewritten with R6's -35 and R1's 401 on other calls]
 - tests N-1 [D23-0]: `api_export_restore_set_first_descriptor` "is §8.3's string" means the API spec's §8.3.
-- tests N-2 [D23-6]: the coverage table counts `watch_poll_replies` under R8 though it pins PMD-7l; `receive_open_rows_never` is vacuous while Receive hands out slot 0 only.
+- tests N-2 [D23-6]: the coverage table counts `watch_poll_replies` under R8 though it pins PMD-7l; `receive_open_rows_never` is vacuous while Receive hands out slot 0 only. [d24: the `watch_poll_replies` half settled by draft 24 (S1: no poll); the `receive_open_rows_never` half still applies]
 - Status: deferred-minor
 
 ## gui-plan-d23-r2-deferred-minors
@@ -465,16 +475,16 @@ line reads "pending" until the owning thread files the primary entry.
   `gui-plan-d23-r2-build.md`); not fixed in the r2 fold (record
   `design/agent-reports/gui-plan-d23-r2-fold.md`), except where an item says the fold's
   placement check (brief step 3) moved the assertion it names.
-- tests M-1 [D23-6]: `balance_refresh` should say the refresh does not run during a run or Reconnecting and starts again at the next Watching. Done by the fold's placement move (D23-2's `reconnecting_end_runs_no_step6` clause now in `balance_refresh`).
-- tests M-2 [D23-2]: `one_core_job_at_a_time` does not say how Reconnecting takes the `JobLock` while a run, Rescan or Check holds it (E18); say the lock refuses input-requested jobs and an R1-R4 reply installs Reconnecting at once, a fake Rescan in flight included.
+- tests M-1 [D23-6]: `balance_refresh` should say the refresh does not run during a run or Reconnecting and starts again at the next Watching. Done by the fold's placement move (D23-2's `reconnecting_end_runs_no_step6` clause now in `balance_refresh`). [settled by draft 24 (S1: no refresh timer; `balance_refresh` is now `balance_reads`)]
+- tests M-2 [D23-2]: `one_core_job_at_a_time` does not say how Reconnecting takes the `JobLock` while a run, Rescan or Check holds it (E18); say the lock refuses input-requested jobs and an R1-R4 reply installs Reconnecting at once, a fake Rescan in flight included. [settled by draft 24 (S1: no Reconnecting; a job ends on its own call's reply)]
 - tests M-3 [D23-7]: `receive_descriptor_r` asserted Send's change step (PMD-7b) in D23-6. Done by the fold's placement move (the PMD-7b case is in `send_change_address`).
 - tests M-4 [D23-2]: `reply_r4_no_reply` lacks the 10-second connect timeout as a classification; `reply_r9_not_built` and `reply_r10_node_error` lack the non-JSON-RPC body case.
-- tests M-5 [D23-5]: `watch_poll_replies` names item 6's poll only; add a 5b case (PMD-7n gives 5b item 6's poll).
-- tests M-6 [D23-2]: `regtest_restart_gives_reconnecting` expects "the old cookie 401", which the client never sends (`cookie_read_before_every_request`); send it in a raw request from the test and classify that reply.
+- tests M-5 [D23-5]: `watch_poll_replies` names item 6's poll only; add a 5b case (PMD-7n gives 5b item 6's poll). [settled by draft 24 (S1: no poll)]
+- tests M-6 [D23-2]: `regtest_restart_gives_reconnecting` expects "the old cookie 401", which the client never sends (`cookie_read_before_every_request`); send it in a raw request from the test and classify that reply. [settled by draft 24 (rows R12 and R13: the rewritten `regtest_restart_gives_node_not_reachable` claims no 401)]
 - tests M-7 [D23-6]: `amounts_from_decimal_text` does not say each value goes through each of `amount`, `fee`, `value` and `mine.trusted`.
-- tests M-8 [D23-6]: no row asserts check 10's `getwalletinfo` before each open, Refresh and 60-second refresh (§4.2.1); add it to `balance_refresh`.
+- tests M-8 [D23-6]: no row asserts check 10's `getwalletinfo` before each open, Refresh and 60-second refresh (§4.2.1); add it to `balance_refresh`. [d24: reshaped: no check 10; `balance_reads` asserts each read's `getblockchaininfo` then `getwalletinfo`]
 - tests M-9 [D23-7]: `send_save_binary` omits PMD-4's home directory and "Go back writes nothing".
-- tests M-10 [D23-7]: `send_disabled_states` has no Give-up case.
+- tests M-10 [D23-7]: `send_disabled_states` has no Give-up case. [settled by draft 24 (S1: no give-up)]
 - tests M-11 [D23-3]: PMD-7h's "paste it into that seat's field" has no field when `k` is past the template's last seat (fails closed).
 - tests N-1 [D23-3]: §8.3's negative text rules ("Step 3 names no `mr` command…", step 5's "'Kept at' and the running total … are not shown") have no row.
 - build M-1 [D23-2]: regtest nodes in parallel on PMD-1's port 18443 collide; each node gets its own datadir and a free port (mnemonic-refugium's `m14_common` `free_port`).
@@ -482,8 +492,33 @@ line reads "pending" until the owning thread files the primary entry.
 - build M-3 [D23-2]: say D23-2 adds both crates' `test-regtest` features (the script passes `refugium-view/test-regtest` from D23-2); `refugium-view`'s `[[test]]` lines come with each regtest file.
 - build M-4 [D23-2]: `regtest_no_signet_challenge_on_regtest` (in GUI-free `refugium-node`) asserts "the Node screen shows none"; say the Node model's challenge value is absent.
 - build M-5 [D23-1]: `seed_rule_clears_clipboard_after_paste` needed a round field D23-1 did not build. Done by the fold's placement move (D23-1 builds the guarded field as a shared Slint component; the row tests it alone).
-- build N-1 [D23 close]: "Starts from" pins the UI spec at 54d35b3, but the build follows errata D23-E0 to D23-E13 that exist only on this branch; name the spec at this PR's merge commit.
+- build N-1 [D23 close]: "Starts from" pins the UI spec at 54d35b3, but the build follows errata D23-E0 to D23-E13 that exist only on this branch; name the spec at this PR's merge commit. [d24: "Starts from" now names main b11fae88, the spec at draft 24, with no errata]
 - build N-2 [D23-6]: `receive_copy_clipboard_rule`'s "an OS where `arboard` offers no exclusion is a STOP" cannot fire (arboard 3.6.1 has `exclude_from_history` on all three OSes).
+- Status: deferred-minor
+
+## gui-plan-d23-r3-deferred-minors
+
+- Tier: plan (this repo, `design/IMPLEMENTATION_PLAN_mr_gui_v1.md` lane D23)
+- Owner: GUI plan (create/restore)
+- Owning phase: per item, in brackets (the D23 phase each touches, or settled by draft 24)
+- Source: plan review r3 of draft 9 (`design/agent-reports/gui-plan-d23-r3-build.md`,
+  `gui-plan-d23-r3-tests.md`); not fixed in the re-fold onto draft 24 (record
+  `design/agent-reports/gui-plan-d24-refold.md`).
+- build M-1 [D23-2]: the `regtest` gate's `cargo tree … -e normal,build,features` excludes dev-dependencies; add a `git grep -n 'test-regtest' -- '*Cargo.toml'` check.
+- build M-2 [D23-8]: no commit shape or owner for a signet-walk divergence that earns a change.
+- tests M-1 [D23-2]: Node screen Port: a text that is not a number from 1 to 65535 has no decided text or state.
+- tests M-2 [D23-4]: "Line <n>" and "Entry <n>" after blank lines are dropped: whether `<n>` counts the dropped ones.
+- tests M-3 [D23-3]: §8.3 Tokens after a row is removed: whether later tokens renumber.
+- tests M-4 [settled by draft 24 (MD24-9: row R10 has no Retry)]: R10's Retry and the facts.
+- tests M-5 [D23-3]: PMD-7i covers `-tr` only; Advanced with `classic` to Guided has no case.
+- tests M-6 [D23-3]: `create_keys_kept_on_other_step2_change` has no role or kit-letter case.
+- tests M-7 [D23-5]: Wallet unusable's "rename or unload it": unloading does not help (as `ui-spec-d24-r1-node-restore-deferred-minors` M-3).
+- tests M-8 [D23-2]: `reply_r4_http_503` has no case for a 503 with a JSON-RPC error body.
+- tests M-9 [D23-7]: `send_amount_field` and `send_fee_field` have no case for surrounding spaces.
+- tests M-10 [D23-6]: `receive_api_address_request` and `send_change_address` do not destructure `AddressRequest` exhaustively.
+- tests M-11 [settled by draft 24 (S1: no check 10)]: no row asserts no `getwalletinfo` before step 6.
+- tests M-12 [D23-1]: the seed rule's `ms1` prefix in upper case (`MS1…`) is undecided (secret-handling class).
+- tests N-1 [D23-5]: `watch_each_session_current_tip` and `create_step4_mint_twice` test a model restart and mr's determinism; build two models with different scripted tips.
 - Status: deferred-minor
 
 ## gui-electrum-backend-option
@@ -502,20 +537,22 @@ line reads "pending" until the owning thread files the primary entry.
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 24)
 - Owner: thread "GUI UI spec (create/restore)"
 - Status: deferred-minor
-- Owning phase: GUI plan re-fold onto draft 24
+- Owning phase: per item, the D23 phase tagged `[→ D23-n]` or `[d24 → D23-n]` (re-owned by
+  the GUI plan re-fold onto draft 24, 2026-10-19; plan lane D23, table "D23 follow-up
+  reconciliation"); still deferred
 - Source: review r1 of draft 24, slice node-restore
   (`design/agent-reports/ui-spec-d24-r1-node-restore.md`); not fixed in the r1 fold
   (record `design/agent-reports/ui-spec-d24-r1-fold.md`).
-- M-1 [d24]: U5 + "Press Retry when Bitcoin Core is running": Core is running and refuses the cookie (cookie of another datadir, or a Port that does not match), so Retry cannot help.
-- M-2 [d24]: U1 tells a holder whose cookie exists but cannot be read (permissions: Core runs as another OS user, cookie owner-only) that Core "writes it when it starts".
-- M-3 [pre-existing]: Wallet unusable's "rename or unload it": unloading does not help, because item 3 reloads N from `listwalletdir`; the text also names no next step (press Check, then "Watch this setup").
-- M-4 [pre-existing, now contradicted]: §4.2 "Import and rescan show progress" and "rescan in progress (with progress)" contradict MD24-2's ruling, and "Where this differs from plan A1" does not list it.
-- M-5 [d24]: after E18 or E25 clears the results, E3 has step 6 show "the latest run's state", which can be Watching with Continue, while §12.2 shows the check-again text; say step 6 shows "Watch this setup", disabled, as E1.
-- M-6 [d24]: R3/U6 says "it has restarted" also when another client unloaded N (text only).
-- M-7 [d24]: the journey row "closes Refugium during the import or the rescan" is class "warning", but no warning at close is decided.
-- M-8 [d24]: the elapsed display's "monotonic clock" may stop while the system is suspended (Linux `CLOCK_MONOTONIC`), so it under-reports; name a boot-time clock, or accept this.
-- N-1 [d24]: §4.2.1 cites §4.2 "Amounts and dates are never invented"; that sentence is in §10.2.
-- N-2 [pre-existing]: check 6's `headers` equals `blocks` can fail for a moment while a new block arrives; Retry fixes it (the r1 fold's row R14 applies check 6 at each job too: the job's own button fixes it there).
+- M-1 [d24 → D23-2]: U5 + "Press Retry when Bitcoin Core is running": Core is running and refuses the cookie (cookie of another datadir, or a Port that does not match), so Retry cannot help.
+- M-2 [d24 → D23-2]: U1 tells a holder whose cookie exists but cannot be read (permissions: Core runs as another OS user, cookie owner-only) that Core "writes it when it starts".
+- M-3 [pre-existing]: Wallet unusable's "rename or unload it": unloading does not help, because item 3 reloads N from `listwalletdir`; the text also names no next step (press Check, then "Watch this setup"). [→ D23-5]
+- M-4 [pre-existing, now contradicted]: §4.2 "Import and rescan show progress" and "rescan in progress (with progress)" contradict MD24-2's ruling, and "Where this differs from plan A1" does not list it. [→ D23-5]
+- M-5 [d24 → D23-5]: after E18 or E25 clears the results, E3 has step 6 show "the latest run's state", which can be Watching with Continue, while §12.2 shows the check-again text; say step 6 shows "Watch this setup", disabled, as E1.
+- M-6 [d24 → D23-2]: R3/U6 says "it has restarted" also when another client unloaded N (text only).
+- M-7 [d24 → D23-5]: the journey row "closes Refugium during the import or the rescan" is class "warning", but no warning at close is decided.
+- M-8 [d24 → D23-5]: the elapsed display's "monotonic clock" may stop while the system is suspended (Linux `CLOCK_MONOTONIC`), so it under-reports; name a boot-time clock, or accept this.
+- N-1 [d24 → D23-2]: §4.2.1 cites §4.2 "Amounts and dates are never invented"; that sentence is in §10.2.
+- N-2 [pre-existing]: check 6's `headers` equals `blocks` can fail for a moment while a new block arrives; Retry fixes it (the r1 fold's row R14 applies check 6 at each job too: the job's own button fixes it there). [→ D23-2]
 - The report's two ungraded design concerns (an idle Connect clears "scanned" and the next run rescans the whole chain without warning; a Core call that never returns holds the only job slot) are recorded there, not graded.
 
 ## ui-spec-d24-r1-create-balance-send-deferred-minors
@@ -523,23 +560,25 @@ line reads "pending" until the owning thread files the primary entry.
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 24)
 - Owner: thread "GUI UI spec (create/restore)"
 - Status: deferred-minor
-- Owning phase: GUI plan re-fold onto draft 24
+- Owning phase: per item, the D23 phase tagged `[→ D23-n]` or `[d24 → D23-n]` (re-owned by
+  the GUI plan re-fold onto draft 24, 2026-10-19; plan lane D23, table "D23 follow-up
+  reconciliation"); still deferred
 - Source: review r1 of draft 24, slice create-balance-send
   (`design/agent-reports/ui-spec-d24-r1-create-balance-send.md`); not fixed in the r1
   fold (record `design/agent-reports/ui-spec-d24-r1-fold.md`).
-- M-1 [d24]: §12.3 From shows the confirmed sums of Balance's latest read with no read time; add "Confirmed sums as Bitcoin Core gave them at <hh:mm> (Balance). Build reads them again."
-- M-2 [d24]: §12.2 "Read from Bitcoin Core at <hh:mm>": no date, and under S1 a session can span days; show "<yyyy-mm-dd> <hh:mm>" when the read was not today.
-- M-3 [d24]: §8.3 "The path for each seat": a Retry that gives Synced while step 3 is open leaves "shows once your node is synced (Node: Synced)"; add "and when the node state becomes Synced while step 3 is open".
-- M-4 [pre-existing]: Mint's `getblockchaininfo` reply is not checked against check 6 or 7. Settled by the r1 fold's I-1 fix (§4.2.1 "The node at each job's start", rows R14 and E34: Mint's tip read now passes checks 5 to 7), not as a Minor fix; the next review confirms.
-- M-5 [d24]: §8.3 "Consents at step 4": "the tick re-runs `api::create`" does not say whether the tick is a Mint job or a bare call at the last Mint's tip; say "the tick runs a Mint (§4.2.1) with the field set".
-- M-6 [d24]: §12.3 Build: with "Send everything", the "sum to less than Amount" check cannot fire; with no confirmed output for From, Core gets `inputs` [] and refuses (R9); add "With 'Send everything' and no such output, Build ends with From's text 'No member has confirmed funds yet.'"
-- M-7 [pre-existing]: §12.3 Pay to has no trim rule, so a pasted trailing space or newline gets "Bitcoin Core does not accept this as a signet address."; say "with leading and trailing spaces removed".
-- M-8 [d24]: §12.3/§12.1: only E18 says an unsaved PSBT is dropped; when E1 or E25 stops Balance showing amounts, whether Review and Save stay is undecided; add "rows E1 and E25".
-- M-9 [pre-existing]: §12.3 From: an open-row member's "… any time (open: not for receiving)" is greyed with the false "No path of this member spends at any time" (fails closed).
-- N-1: §12.2 Receive: "under the same conditions as Balance's read (Balance showing amounts)": those two differ; say "only while Balance shows amounts".
-- N-2: §12.2 item 1: name Node error's text (and Not connected) too.
-- N-3: §12.2 `getbalances` check: the difference can be negative; say it is shown with a minus sign.
-- N-4: §12.1 E24 for a Mint when a card is already Minted: "R10's text in place of the job's result" against §8.3's "only a change to steps 1 to 3 clears it"; say the earlier card stays (the r1 fold's row E34 refers to E24, so the same applies to it).
+- M-1 [d24 → D23-7]: §12.3 From shows the confirmed sums of Balance's latest read with no read time; add "Confirmed sums as Bitcoin Core gave them at <hh:mm> (Balance). Build reads them again."
+- M-2 [d24 → D23-6]: §12.2 "Read from Bitcoin Core at <hh:mm>": no date, and under S1 a session can span days; show "<yyyy-mm-dd> <hh:mm>" when the read was not today.
+- M-3 [d24 → D23-3]: §8.3 "The path for each seat": a Retry that gives Synced while step 3 is open leaves "shows once your node is synced (Node: Synced)"; add "and when the node state becomes Synced while step 3 is open".
+- M-4 [pre-existing]: Mint's `getblockchaininfo` reply is not checked against check 6 or 7. Settled by the r1 fold's I-1 fix (§4.2.1 "The node at each job's start", rows R14 and E34: Mint's tip read now passes checks 5 to 7), not as a Minor fix; the next review confirms. [settled by draft 24 (review r1 I-1: rows R14 and E34)]
+- M-5 [d24 → D23-3]: §8.3 "Consents at step 4": "the tick re-runs `api::create`" does not say whether the tick is a Mint job or a bare call at the last Mint's tip; say "the tick runs a Mint (§4.2.1) with the field set".
+- M-6 [d24 → D23-7]: §12.3 Build: with "Send everything", the "sum to less than Amount" check cannot fire; with no confirmed output for From, Core gets `inputs` [] and refuses (R9); add "With 'Send everything' and no such output, Build ends with From's text 'No member has confirmed funds yet.'"
+- M-7 [pre-existing]: §12.3 Pay to has no trim rule, so a pasted trailing space or newline gets "Bitcoin Core does not accept this as a signet address."; say "with leading and trailing spaces removed". [→ D23-7: PMD-7s decides it (`send_payto_trim`)]
+- M-8 [d24 → D23-7]: §12.3/§12.1: only E18 says an unsaved PSBT is dropped; when E1 or E25 stops Balance showing amounts, whether Review and Save stay is undecided; add "rows E1 and E25".
+- M-9 [pre-existing]: §12.3 From: an open-row member's "… any time (open: not for receiving)" is greyed with the false "No path of this member spends at any time" (fails closed). [→ D23-7]
+- N-1: §12.2 Receive: "under the same conditions as Balance's read (Balance showing amounts)": those two differ; say "only while Balance shows amounts". [→ D23-6]
+- N-2: §12.2 item 1: name Node error's text (and Not connected) too. [→ D23-6]
+- N-3: §12.2 `getbalances` check: the difference can be negative; say it is shown with a minus sign. [→ D23-6]
+- N-4: §12.1 E24 for a Mint when a card is already Minted: "R10's text in place of the job's result" against §8.3's "only a change to steps 1 to 3 clears it"; say the earlier card stays (the r1 fold's row E34 refers to E24, so the same applies to it). [→ D23-3]
 - The report's ungraded design concern (change from any member goes to member (0, 0)'s change chain, *pending* MD23-15) is recorded there, not graded.
 
 ## ui-spec-d24-r2-node-restore-deferred-minors
@@ -547,14 +586,16 @@ line reads "pending" until the owning thread files the primary entry.
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 24)
 - Owner: thread "GUI UI spec (create/restore)"
 - Status: deferred-minor
-- Owning phase: GUI plan re-fold onto draft 24
+- Owning phase: per item, the D23 phase tagged `[→ D23-n]` or `[d24 → D23-n]` (re-owned by
+  the GUI plan re-fold onto draft 24, 2026-10-19; plan lane D23, table "D23 follow-up
+  reconciliation"); still deferred
 - Source: review r2 of draft 24, slice node-restore
   (`design/agent-reports/ui-spec-d24-r2-node-restore.md`); not fixed (0C/0I, PR #22 merges).
-- M-1 [pre-existing] At a Connect, a call after check 2 that gets no HTTP reply (Core stops between two of the Connect's calls) is "any other failure" (L612), so the state is Node error. But Node error's text template has a slot only for an HTTP status or an RPC error. Conditions: Core stops within the milliseconds between two calls of one Connect. It fails closed, with Retry.
-- M-2 [pre-existing] HTTP 503 "Work queue depth exceeded" (`src/httpserver.cpp` v31.1 L255-257) is classed as U3, "Bitcoin Core is shutting down". After a Connect it is R4, so E18 clears "scanned" and the next run rescans the whole chain. Conditions: another RPC client queues 100 or more requests, during one of Refugium's calls. It fails closed.
-- M-3 [r1-fold] After R14 the node state stays Synced, so the status bar reads "Synced" beside a job's "Your node is still syncing …" or tip-old text. This is text only.
-- M-4 [r1-fold] "The session tip is the latest tip a job read" (L771) does not say whether a `getblockchaininfo` that failed R14 updates it, or whether a Balance read's does. The read is not listed as "the tip". Only Create step 3's path line uses the session tip, and that line does not depend on the tip (MD24-8), so this fails closed.
-- M-5 [pre-existing; the r1 fold extended it to R14] L662 says that in none of the states of R8 to R10 and R12 to R14 is "any amount shown". But after R9, R10 or R14 on a Receive read or a Build, Balance's earlier read still shows its amounts, and Send's From list still shows its sums (§12.2, §12.3). Say "in place of that job's result" for R9, R10 and R14.
-- M-6 [r1-fold] Balance's line "Read from Bitcoin Core at <hh:mm>, block <blocks>" (L3790) has no date. Conditions: Refugium is left open for more than a day, and the holder reads the time as today's and ignores the block number.
-- M-7 [d24; the r1 fold extended it to R14] Mint pressed again on a Minted card, followed by R10 or R14, puts the error "in place of that job's result" (E24, E34). The spec does not decide whether the earlier, unsaved Minted card stays: §8.3's "stays on screen through every node state change" names neither row. A deterministic re-mint recovers the card. Conditions: re-pressing Mint after Minted, and the node falling behind in between.
-- N-1 [r1-fold] The signet-challenge line comes "from the latest Connect's `getblockchaininfo` reply once that Connect has passed check 5". What the Node screen shows when the latest Connect did not pass check 5 is not stated (blank is implied).
+- M-1 [pre-existing] At a Connect, a call after check 2 that gets no HTTP reply (Core stops between two of the Connect's calls) is "any other failure" (L612), so the state is Node error. But Node error's text template has a slot only for an HTTP status or an RPC error. Conditions: Core stops within the milliseconds between two calls of one Connect. It fails closed, with Retry. [→ D23-2]
+- M-2 [pre-existing] HTTP 503 "Work queue depth exceeded" (`src/httpserver.cpp` v31.1 L255-257) is classed as U3, "Bitcoin Core is shutting down". After a Connect it is R4, so E18 clears "scanned" and the next run rescans the whole chain. Conditions: another RPC client queues 100 or more requests, during one of Refugium's calls. It fails closed. [→ D23-2]
+- M-3 [r1-fold] After R14 the node state stays Synced, so the status bar reads "Synced" beside a job's "Your node is still syncing …" or tip-old text. This is text only. [→ D23-2]
+- M-4 [r1-fold] "The session tip is the latest tip a job read" (L771) does not say whether a `getblockchaininfo` that failed R14 updates it, or whether a Balance read's does. The read is not listed as "the tip". Only Create step 3's path line uses the session tip, and that line does not depend on the tip (MD24-8), so this fails closed. [→ D23-2]
+- M-5 [pre-existing; the r1 fold extended it to R14] L662 says that in none of the states of R8 to R10 and R12 to R14 is "any amount shown". But after R9, R10 or R14 on a Receive read or a Build, Balance's earlier read still shows its amounts, and Send's From list still shows its sums (§12.2, §12.3). Say "in place of that job's result" for R9, R10 and R14. [→ D23-6]
+- M-6 [r1-fold] Balance's line "Read from Bitcoin Core at <hh:mm>, block <blocks>" (L3790) has no date. Conditions: Refugium is left open for more than a day, and the holder reads the time as today's and ignores the block number. [→ D23-6]
+- M-7 [d24; the r1 fold extended it to R14] Mint pressed again on a Minted card, followed by R10 or R14, puts the error "in place of that job's result" (E24, E34). The spec does not decide whether the earlier, unsaved Minted card stays: §8.3's "stays on screen through every node state change" names neither row. A deterministic re-mint recovers the card. Conditions: re-pressing Mint after Minted, and the node falling behind in between. [→ D23-3]
+- N-1 [r1-fold] The signet-challenge line comes "from the latest Connect's `getblockchaininfo` reply once that Connect has passed check 5". What the Node screen shows when the latest Connect did not pass check 5 is not stated (blank is implied). [→ D23-2]

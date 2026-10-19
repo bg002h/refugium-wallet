@@ -1,14 +1,20 @@
 import re,sys,collections
-# Plan draft 9, lane D23: builds the coverage table (spec behaviour row -> test ->
+# Plan draft 10, lane D23: builds the coverage table (spec behaviour row -> test ->
 # phase) from the phase tables, fails if a row has no test, and with --check fails
 # if the table embedded in the plan differs from the generated one.
-# usage: python3 scripts/plan-d23-coverage.py design/IMPLEMENTATION_PLAN_mr_gui_v1.md [--check]
+# usage: python3 scripts/plan-d23-coverage.py design/IMPLEMENTATION_PLAN_mr_gui_v1.md [--check] [--spec <spec>]
 #        python3 scripts/plan-d23-coverage.py design/IMPLEMENTATION_PLAN_mr_gui_v1.md --filters D23-<n>
 # --filters prints a phase's exact-name nextest commands and expected counts (rows
 # not ignored; xvfb rows; regtest rows), each row in the test file its table heading
 # or its own parenthesis names.
+# The spec's own row ids (the checks table, reasons U, replies R, node states N, the
+# run-state table E and the three journey tables) are read from the spec (default
+# design/SPEC_ui_refugium_wallet.md, UI spec draft 24), so a spec row with no test
+# fails; the plan's own ids (NODE, JOB, FACTS, ONE, ELAP, S5, BAL, RCV, SND) are listed
+# here.
 # Not covered: whether a test can fail, or whether its Expected matches the spec;
-# a reviewer reads those.
+# a reader checks those (scripts/plan-d23-mutants.py shows each new row's named mutant
+# failing its values).
 full=open(sys.argv[1]).read()
 start=full.index('### Lane D23:')
 s=full[start:]
@@ -39,26 +45,42 @@ for m in re.finditer(r'#### (D23-\d)\.(.*?)(?=#### )',sec,re.S):
             ps=re.findall(PATH,body[:mm.start()]); files[t]=ps[-1] if ps else None
 def ids(p):
     out=[]
-    for a,b in re.findall(r'\b(R|E)(\d+) to (?:R|E)(\d+)',p) and [] or []: pass
-    for pre,a,b in re.findall(r'\b([RE])(\d+) to [RE](\d+)\b',p):
+    for pre,a,b in re.findall(r'(?<![A-Za-z0-9-])([RENU])(\d+) to [RENU](\d+)\b',p):
         out+= [f'{pre}{i}' for i in range(int(a),int(b)+1)]
-    out+=re.findall(r'\b(?:CHK-(?:\d+a?|NE)|S5-\d|BAL-\d|RCV-\d|SND-\d+|JC-\d+|JR-\d+|JS-\d+|JOB-1|FACTS)\b',p)
-    out+=re.findall(r'(?<![A-Za-z0-9-])([ER]\d{1,2})(?![0-9])',p)
+    out+=re.findall(r'\b(?:CHK-(?:\d+a?|NE)|S5-\d|BAL-\d|RCV-\d|SND-\d+|JC-\d+|JR-\d+|JS-\d+|JOB-\d|NODE-\d|ONE-1|ELAP-1|FACTS)\b',p)
+    # an id right after "ruling " or "plan " is a plan ruling or phase (ruling R2, plan U3), not a spec row
+    out+=re.findall(r'(?<![A-Za-z0-9-])(?<!ruling )(?<!plan )([ERNU]\d{1,2})(?![0-9])',p)
     return out
 cov=collections.defaultdict(list)
 for ph,t,p in rows:
     for i in dict.fromkeys(ids(p)):
         cov[i].append((t,ph))
-groups=[('Checks table (§4.2.1)',['CHK-1','CHK-2','CHK-2a','CHK-3','CHK-4','CHK-5','CHK-6','CHK-7','CHK-8','CHK-9','CHK-10','CHK-NE']),
-('Replies after Connect (§4.2.1)',[f'R{i}' for i in range(12)]),
-('One Core job at a time and N\'s facts (§4.2.1, §12.1)',['JOB-1','FACTS']),
-('Step 6\'s run state, per wallet N (§12.1)',[f'E{i}' for i in range(1,29)]),
+spec_f=sys.argv[sys.argv.index('--spec')+1] if '--spec' in sys.argv else 'design/SPEC_ui_refugium_wallet.md'
+sp=open(spec_f).read()
+def sect(a,b):
+    i=sp.index(a); return sp[i:sp.index(b,i+len(a))]
+s421=sect('#### 4.2.1 ','### 4.3 '); s121=sect('### 12.1 ','### 12.2 ')
+runtab=s121[s121.index("**Step 6's run state.**"):s121.index('**Journey decisions**')]
+chk=s421[s421.index('| # | Check |'):]; chk=chk[:chk.index('\n\n')]
+def rowids(t,pre): return re.findall(r'^\| ('+pre+r'\d+) \|',t,re.M)
+def njour(sec):
+    t=sec[sec.index('**Journey decisions**'):]; t=t[t.index('| At |'):]
+    t=t[:t.index('\n\n')] if '\n\n' in t else t
+    return len([l for l in t.split('\n')[2:] if l.startswith('|')])
+nJC=njour(sect('### 8.3 ','### 8.4 ')); nJR=njour(s121); nJS=njour(sect('### 12.3 ','## 13. '))
+groups=[('Checks table (§4.2.1)',['CHK-'+c for c in re.findall(r'^\| (\d+a?) \|',chk,re.M)]+['CHK-NE']),
+('Node not reachable reasons (§4.2.1)',rowids(s421,'U')),
+('Replies after Connect (§4.2.1)',sorted(rowids(s421,'R'),key=lambda x:int(x[1:]))),
+('Node states (§4.2.1)',rowids(s421,'N')),
+('Node rules and jobs (§4.2.1)',['NODE-1','NODE-2','NODE-3','NODE-4','JOB-1','JOB-2']),
+('Step 6\'s run state (§12.1)',sorted(rowids(runtab,'E'),key=lambda x:int(x[1:]))),
+('Session (§12.1)',['FACTS','ONE-1','ELAP-1']),
 ('Step 5 states (§12.1)',[f'S5-{i}' for i in range(1,6)]),
 ('Balance and Receive (§12.2)',[f'BAL-{i}' for i in range(1,7)]+[f'RCV-{i}' for i in range(0,9)]),
-('Send (§12.3)',[f'SND-{i}' for i in range(1,15)]),
-('Create journeys (§8.3)',[f'JC-{i}' for i in range(1,12)]),
-('Restore journeys (§12.1)',[f'JR-{i}' for i in range(1,23)]),
-('Send journeys (§12.3)',[f'JS-{i}' for i in range(1,15)])]
+('Send (§12.3)',['SND-1']+[f'SND-{i}' for i in range(3,15)]),
+('Create journeys (§8.3)',[f'JC-{i}' for i in range(1,nJC+1)]),
+('Restore journeys (§12.1)',[f'JR-{i}' for i in range(1,nJR+1)]),
+('Send journeys (§12.3)',[f'JS-{i}' for i in range(1,nJS+1)])]
 out=['| Spec table | Row | Tests (phase) |','|---|---|---|']
 tot=[]; missing=[]
 for g,idl in groups:
