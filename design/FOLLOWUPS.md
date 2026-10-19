@@ -213,4 +213,25 @@ line reads "pending" until the owning thread files the primary entry.
 - send M-2: check 10's triggers name only §12.2's screens; add "when Send opens and before its `walletcreatefundedpsbt` call".
 - send M-3: with "Send everything" no change output exists, yet the change address is derived and its refusal stops Send; skip the change step.
 - send N-1: the change step reuses Receive's "No unused address" text, which names receiving payments; say "change address".
+
+## ui-spec-d23-r4-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: thread "GUI UI spec (create/restore)"
+- Status: deferred-minor
+- Owning phase: GUI plan update (create/restore)
+- Source: review r4 of draft 23 (`design/agent-reports/ui-spec-d23-r4-create.md`,
+  `ui-spec-d23-r4-restore.md`, `ui-spec-d23-r4-send.md`); not fixed in the r4 fold
+  (record `design/agent-reports/ui-spec-d23-r4-fold.md`).
+- create M-1: on create, the `--keys` legend names a field "Plates and key records" that no create screen has; give create its own line ("the key field of each seat in step 3").
+- create M-2: the Minted `--seeds` legend sends holders to mr's `--seeds "THEIR_OWN_SEED"`, argv-only at 94757414 (secret handling; waits on `mr-create-seeds-from-file`).
+- create M-3: the SLIP-132 pre-check does not say whether surrounding whitespace or a leading `@<j>=` is stripped first, so such a paste reaches mr's checksum text.
+- restore M1: step 3's record refusal says the kit notes print the `kit mk1 plate for seat @<i>` lines; they are top-level `create` output (`create/kitrun.rs:418-447`); say "the creator's saved Kits output (§8.3 step 5)".
+- restore M2: whether the whitespace rule runs per Card-strings line or on the whole field is unsaid; say "each line".
+- restore M3: an import interrupted in this session (now via Reconnecting) shows 5a's text, which says "an earlier session"; fail-safe.
+- send M-1: a JSON-RPC error from a Send call other than `walletcreatefundedpsbt` had no state; the r4 fold's table ("Replies after Connect", row R10) now gives Node error; the reviewer's Not built wording ("Bitcoin Core refused <method>: <message>") is not adopted.
+- send M-2: the Amount and Fee rate regexes are unbounded; a 20+ digit Amount overflows a u64 parse; refuse a value that does not fit in a u64 with the field's text.
+- send M-3: after the Reconnecting give-up, Retry re-runs with the same credentials and cookie path; add "Change connection…" beside Retry, opening Node with its values kept.
+- send M-4: Pay to's handling of surrounding spaces or a newline is not said; remove spaces and line breaks at both ends before `validateaddress`.
+- send N-1: "its whole part without leading zeros" gives "" for amounts below 1 sBTC; add "(0 when it is zero)".
 - Status: deferred-minor
