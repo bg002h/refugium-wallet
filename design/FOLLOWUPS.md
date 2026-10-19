@@ -150,7 +150,9 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: thread "GUI UI spec (create/restore)"
-- Owning phase: GUI plan update (create/restore)
+- Owning phase: per item, plan draft 9 lane D23, table "D23 follow-up reconciliation"
+  (Assigned and PMD-7 items: the D23 phase named there, with its test; Deferred:
+  UI spec draft 24; Closed: confirmed by the named test)
 - Source: review r1 of draft 23 (`design/agent-reports/ui-spec-d23-r1-create.md`,
   `ui-spec-d23-r1-restore.md`, `ui-spec-d23-r1-send.md`); not fixed in the r1 fold
   (record `design/agent-reports/ui-spec-d23-r1-fold.md`).
@@ -175,7 +177,9 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: thread "GUI UI spec (create/restore)"
-- Owning phase: GUI plan update (create/restore)
+- Owning phase: per item, plan draft 9 lane D23, table "D23 follow-up reconciliation"
+  (Assigned and PMD-7 items: the D23 phase named there, with its test; Deferred:
+  UI spec draft 24; Closed: confirmed by the named test)
 - Source: review r2 of draft 23 (`design/agent-reports/ui-spec-d23-r2-create.md`,
   `ui-spec-d23-r2-restore.md`, `ui-spec-d23-r2-send.md`); not fixed in the r2 fold
   (record `design/agent-reports/ui-spec-d23-r2-fold.md`).
@@ -200,7 +204,9 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: thread "GUI UI spec (create/restore)"
-- Owning phase: GUI plan update (create/restore)
+- Owning phase: per item, plan draft 9 lane D23, table "D23 follow-up reconciliation"
+  (Assigned and PMD-7 items: the D23 phase named there, with its test; Deferred:
+  UI spec draft 24; Closed: confirmed by the named test)
 - Source: review r3 of draft 23 (`design/agent-reports/ui-spec-d23-r3-create.md`,
   `ui-spec-d23-r3-restore.md`, `ui-spec-d23-r3-send.md`); not fixed in the r3 fold
   (record `design/agent-reports/ui-spec-d23-r3-fold.md`).
@@ -219,7 +225,9 @@ line reads "pending" until the owning thread files the primary entry.
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: thread "GUI UI spec (create/restore)"
 - Status: deferred-minor
-- Owning phase: GUI plan update (create/restore)
+- Owning phase: per item, plan draft 9 lane D23, table "D23 follow-up reconciliation"
+  (Assigned and PMD-7 items: the D23 phase named there, with its test; Deferred:
+  UI spec draft 24; Closed: confirmed by the named test)
 - Source: review r4 of draft 23 (`design/agent-reports/ui-spec-d23-r4-create.md`,
   `ui-spec-d23-r4-restore.md`, `ui-spec-d23-r4-send.md`); not fixed in the r4 fold
   (record `design/agent-reports/ui-spec-d23-r4-fold.md`).
@@ -241,7 +249,9 @@ line reads "pending" until the owning thread files the primary entry.
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: thread "GUI UI spec (create/restore)"
 - Status: deferred-minor
-- Owning phase: GUI plan update (create/restore)
+- Owning phase: per item, plan draft 9 lane D23, table "D23 follow-up reconciliation"
+  (Assigned and PMD-7 items: the D23 phase named there, with its test; Deferred:
+  UI spec draft 24; Closed: confirmed by the named test)
 - Source: review r5 of draft 23 (`design/agent-reports/ui-spec-d23-r5-create.md`,
   `ui-spec-d23-r5-restore.md`, `ui-spec-d23-r5-send.md`); not fixed in the r5 fold
   (record `design/agent-reports/ui-spec-d23-r5-fold.md`).
@@ -259,7 +269,9 @@ line reads "pending" until the owning thread files the primary entry.
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: thread "GUI UI spec (create/restore)"
 - Status: deferred-minor
-- Owning phase: GUI plan update (create/restore)
+- Owning phase: per item, plan draft 9 lane D23, table "D23 follow-up reconciliation"
+  (Assigned and PMD-7 items: the D23 phase named there, with its test; Deferred:
+  UI spec draft 24; Closed: confirmed by the named test)
 - Source: review r6 of draft 23 (`design/agent-reports/ui-spec-d23-r6-restore.md`,
   `ui-spec-d23-r6-send.md`); not fixed in the r6 fold
   (record `design/agent-reports/ui-spec-d23-r6-fold.md`).
@@ -273,7 +285,9 @@ line reads "pending" until the owning thread files the primary entry.
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: thread "GUI UI spec (create/restore)"
 - Status: deferred-minor
-- Owning phase: GUI plan update (create/restore)
+- Owning phase: per item, plan draft 9 lane D23, table "D23 follow-up reconciliation"
+  (Assigned and PMD-7 items: the D23 phase named there, with its test; Deferred:
+  UI spec draft 24; Closed: confirmed by the named test)
 - Source: review r7 of draft 23 (`design/agent-reports/ui-spec-d23-r7-restore.md`);
   not fixed in the r7 fold (record `design/agent-reports/ui-spec-d23-r7-fold.md`).
 - restore M1: row E13's screen for a Rescan's end is "Watching (item 8)", step 6's state, though the Rescan was started from Balance; say a Rescan's end leaves the open screen as it is (Balance refreshes).
@@ -285,7 +299,9 @@ line reads "pending" until the owning thread files the primary entry.
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: thread "GUI UI spec (create/restore)"
 - Status: deferred-minor
-- Owning phase: GUI plan update (create/restore)
+- Owning phase: per item, plan draft 9 lane D23, table "D23 follow-up reconciliation"
+  (Assigned and PMD-7 items: the D23 phase named there, with its test; Deferred:
+  UI spec draft 24; Closed: confirmed by the named test)
 - Source: review r8 of draft 23 (`design/agent-reports/ui-spec-d23-r8-restore.md`);
   not fixed as Minors in the r8 fold (record `design/agent-reports/ui-spec-d23-r8-fold.md`).
 - restore M1: row E15's Before lacked "no Rescan running" (a second Rescan press during a Rescan). Closed by the r8 fold through Brian's ruling (A), not as a Minor fix: E15's Before is now "no run in progress, no Rescan running and not Reconnecting"; the next review confirms.
@@ -297,7 +313,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: GUI plan (create/restore)
 - Status: closed — closed by the r9 fold (Brian ruling: Check is a job under (A))
-- Owning phase: GUI plan update (create/restore); decide before the plan is written
+- Owning phase: GUI plan update (create/restore); closed before the plan (draft 9) was written
 - Source: review r9 of draft 23 (`design/agent-reports/ui-spec-d23-r9-restore.md`).
   Draft 23 is FROZEN after r9 (Brian 2026-10-19, thrash breaker: r5-r9 each found
   Importants in the restore state machine); this Important is not folded into the spec.
@@ -314,7 +330,9 @@ line reads "pending" until the owning thread files the primary entry.
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: thread "GUI UI spec (create/restore)"
 - Status: deferred-minor
-- Owning phase: GUI plan update (create/restore)
+- Owning phase: per item, plan draft 9 lane D23, table "D23 follow-up reconciliation"
+  (Assigned and PMD-7 items: the D23 phase named there, with its test; Deferred:
+  UI spec draft 24; Closed: confirmed by the named test)
 - Source: review r9 of draft 23 (`design/agent-reports/ui-spec-d23-r9-restore.md`); not fixed.
 - restore M1: §12.2 Receive has no "without kept results" clause; say R comes from the kept results' export.
 - restore M2: Balance's "kept results exist" also holds after a failed run and during a run; show amounts only while N is Watching (or Watching, earlier scan).
@@ -326,7 +344,9 @@ line reads "pending" until the owning thread files the primary entry.
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: thread "GUI UI spec (create/restore)"
 - Status: deferred-minor
-- Owning phase: GUI plan update (create/restore)
+- Owning phase: per item, plan draft 9 lane D23, table "D23 follow-up reconciliation"
+  (Assigned and PMD-7 items: the D23 phase named there, with its test; Deferred:
+  UI spec draft 24; Closed: confirmed by the named test)
 - Source: review r10 of draft 23 (`design/agent-reports/ui-spec-d23-r10-restore.md`); not fixed.
 - restore M1: after row E18 ends a Check whose mr worker still runs, step 5's text is undecided ("mr is working" vs "waits for Check"), and a re-pressed Check overlaps the old worker; decide step 5's text and that only the newer worker's result is used.
 - restore N1: r9 fold record's (D) E5 cell says "step 5 is not Checked until the Check ends"; E4 keeps an earlier Check's results until it ends (record text only).
@@ -336,8 +356,43 @@ line reads "pending" until the owning thread files the primary entry.
 - Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
 - Owner: thread "GUI UI spec (create/restore)"
 - Status: deferred-minor
-- Owning phase: GUI plan update (create/restore)
+- Owning phase: per item, plan draft 9 lane D23, table "D23 follow-up reconciliation"
+  (Assigned and PMD-7 items: the D23 phase named there, with its test; Deferred:
+  UI spec draft 24; Closed: confirmed by the named test)
 - Source: review r11 of draft 23 (`design/agent-reports/ui-spec-d23-r11-restore.md`); not fixed.
 - restore M1: E4's After names only E18 as giving no result, and E24's "its state before Check" is ambiguous; add "or row E24" to E4, and say "step 5's state and results before this Check was pressed" in E24.
 - restore M2: E24's "Check is enabled again once the node is Synced" can read as enabled at once under Node error; say "once R10's Retry has passed checks 1 to 9".
 - restore N1: E24 does not say whether step 5's "Set id" and "Card digest" lines show with verify's panel.
+
+## mr-gui-api-anytime-input-weight
+
+- Tier: cross-repo (mnemonic-refugium, `design/SPEC_mr_codec_api.md`)
+- Owner: GUI plan (create/restore)
+- Owning phase: the next mr-codec API round (after lane D23)
+- Ask: an API value for the input weight of a member's any-time path (UI spec draft 23
+  MD23-17), so Send can pass each input's `weight` to `walletcreatefundedpsbt` and
+  lift its refusal of taproot (`-tr`) members. Today `WatchDescriptor` has no weight
+  and `address` prints only the largest path's minimum deposit.
+- Companion: pending (mnemonic-refugium `design/FOLLOWUPS.md`)
+- Status: open
+
+## mr-gui-api-current
+
+- Tier: cross-repo (mnemonic-refugium, `design/SPEC_mr_codec_api.md`)
+- Owner: GUI plan (create/restore)
+- Owning phase: the next mr-codec API round (after lane D23)
+- Ask: an `api::current` call (UI spec draft 23 MD23-7 (b)), so Receive can hand out
+  the epoch and slot `mr current` picks instead of member (0, 0) only.
+- Companion: pending (mnemonic-refugium `design/FOLLOWUPS.md`)
+- Status: open
+
+## gui-plan-d23-must-decide
+
+- Tier: plan (this repo, `design/IMPLEMENTATION_PLAN_mr_gui_v1.md` draft 9, lane D23)
+- Owner: GUI plan (create/restore); Brian rules
+- Owning phase: before D23-0 starts (the build waits)
+- Items: PMD-1 (regtest network seam), PMD-2 (sibling list form), PMD-3 ("Print…"),
+  PMD-4 (save dialogs), PMD-5 (Password field), PMD-6 (entry points and the stand-in
+  dashboard), PMD-7a to 7s (Minors whose fix needs a ruling); each with options and a
+  recommendation in the plan's "D23 must-decides".
+- Status: open

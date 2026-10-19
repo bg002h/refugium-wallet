@@ -1,6 +1,13 @@
 # IMPLEMENTATION PLAN — Refugium Wallet desktop app (`mr-gui`) v1
 
-> **Status: DRAFT 8 (2026-10-05).** Draft 1 (117abda) was reviewed in round R0 (lens A,
+> **Status: DRAFT 9 (2026-10-19), not yet reviewed.** Draft 9 adds §5's lane D23, the
+> build of UI spec draft 23 (create steps 1 to 5, restore from plates to a watch-only
+> wallet, Balance, Receive and an unsigned PSBT, on signet; refugium-wallet PR 20, main
+> 54d35b3) as a **slim plan** (Brian, 2026-10-19: the spec holds every decision, the
+> plan only order, tests, gates and commit shapes; Opus implements and stops on
+> anything undecided), with its must-decides PMD-1 to PMD-7 and the dispositions of
+> draft 23's deferred Minors. Everything else below is draft 8's, unchanged.
+> Draft 8 (2026-10-05): Draft 1 (117abda) was reviewed in round R0 (lens A,
 > facts: 0C/6I/14M/5N; lens B, coverage and sequencing: 2C/15I/11M/4N; reports
 > `design/agent-reports/PLAN-R0-A.md`, `PLAN-R0-B.md`). Draft 2 (b0ebc6a) folded every
 > R0 finding. Round R1 on draft 2: lens A 0C/6I/11M/5N, lens B 0C/7I/13M/3N
@@ -123,6 +130,8 @@
 | SeedHammer fork | `bg002h/seedhammer` main | be00ef8 |
 | Framework spike | `/mnt/project-files/desktop-app/` (RECOMMENDATION.md, spike/) | 2026-10-05 |
 | Framework addendum | `bg002h/refugium-wallet` `design/SPEC_framework_slint.md` (cited "addendum G-n", "O-n" and "P-n") | draft 22 (R0 loop closed at 0C/0I, R0-20), the adopted draft: refugium-wallet PR 3, head commit 12d81b1c183006a83c19c19f074600f7adfe088f, merged at a8dd5f2 (addendum P-5; R4-N1) |
+| UI spec, lane D23 | `bg002h/refugium-wallet` `design/SPEC_ui_refugium_wallet.md` | draft 23 at main 54d35b3 (PR 20), frozen after r9, r10 and r11 folded |
+| mr-codec, lane D23 | `bg002h/mnemonic-refugium` master | 922027fe (PR 104, the codec API; `design/SPEC_mr_codec_api.md` identical to 94757414's) |
 | Recon behind this plan | `/mnt/project-files/ui-brainstorm/plan-recon/R-mr-code.md`, `R-engrave-fork.md`, `R-app-infra.md` | 2026-10-05 |
 
 Every phase records the revisions it starts from, so a later staleness check has
@@ -2949,7 +2958,977 @@ only after the opt-in (the spec's §10.1 after its R41-M1; UI brainstorm ruling
   published and F9b's archive in the fork are each mirrored by every builder; published
   with the first public release (O-12) (UI brainstorm ruling 2026-10-05 09:50Z, item 2).
 
+### Lane D23: UI draft 23's round, create, restore and send on signet (draft 9, slim)
+
+**What this lane is.** The build of UI spec draft 23 (refugium-wallet PR 20, main
+54d35b3): Create steps 1 to 5 on `api::create` (UI §8.3, §8.4), the node connection
+(§4.2.1), Restore from plates to a watch-only wallet (§12.1), Balance and Receive
+(§12.2) and an unsigned PSBT (§12.3), on one in-memory Signet profile. It is a
+**slim plan** (Brian, 2026-10-19, the slim-plan trial): the spec holds every
+decision, text, refusal and test case; this lane holds only order, tests, gates and
+commit shapes. Where this lane and the spec disagree, the spec wins and this lane is
+the defect. Drafts 1 to 8's phases above are unchanged; this lane does not build any of
+them, and where it overlaps one (A1, A4, U1, U3, U6) the spec's "Where this differs
+from plan A1/A4" paragraphs (§4.2.1) bind this round.
+
+**Starts from.** refugium-wallet main 54d35b3; UI spec draft 23 at 54d35b3 (frozen
+after r9 by the thrash breaker, then r10 and r11 folded; open Minors in
+`design/FOLLOWUPS.md`, dispositions below); mnemonic-refugium master 922027fe (PR 104,
+the codec API); `design/SPEC_mr_codec_api.md` at 922027fe, identical to 94757414's
+(`git diff 94757414 922027fe -- design/SPEC_mr_codec_api.md` is empty, run by this
+plan's author).
+
+**Who builds it.** One Opus implementer, in a git worktree off `/tmp`, test-first,
+under "Implementer protocol" below. The build does not start until Brian has ruled on
+PMD-1 to PMD-7 (must-decides, below).
+
+#### D23 crates and seams (fixed here, not by the implementer)
+
+| Crate | New? | Holds | Depends on |
+|---|---|---|---|
+| `refugium-node` | new, GUI-free, lane A lint rules (`unwrap_used`, `expect_used` denied outside tests) | the HTTP/1.1 JSON-RPC 1.0 client on `std::net::TcpStream` (no `jsonrpc` or `corepc` crate: the spec needs a 1.0 envelope, body-first classification at any HTTP status, a 10-second connect timeout and no read timeout, §4.2.1), the cookie and default paths, checks 1 to 10 and Node error, the "Replies after Connect" classifier (R0 to R11), Reconnecting and Give-up, the one-Core-job lock, and a `Core` trait (one method per RPC the round calls) with the HTTP client and a scripted fake (`refugium_node::fake::ScriptedCore`) as its two implementations | `serde_json` (already in the graph) |
+| `refugium-view` | existing | the pure models: the "What mr printed" panel and its legends, field acceptance (seed rule, whitespace), Create steps 1 to 5, Restore steps 1 to 6 with the table "Step 6's run state, per wallet N" as a pure state machine fed events, Balance, Receive and Send, each sequence over `&dyn refugium_node::Core` | `mr-codec` (pinned), `refugium-node` |
+| `mr-gui` | existing | the Slint screens, the worker threads (`mr_codec::par::STACK_BYTES` of stack for every `api` call), the clipboard (`arboard` at the version already in `Cargo.lock`), the close question | `refugium-view`, `refugium-node` |
+
+Amounts from Core are read from the JSON number's text (serde_json's `raw_value`
+feature, which is additive and changes nothing mr-codec parses), never through
+`f64` (UI §12.2 "Amounts are whole satoshis"). The PSBT's base64 is decoded with the
+`base64` crate at the version already in `Cargo.lock`. No crate new to the graph is
+added; `scripts/codec-check.sh`, `scripts/deny.sh` and `scripts/check-unwrap-deny.sh`
+must pass unchanged in behaviour (the unwrap script learns `refugium-node`).
+
+Test conventions: one test function per row below, named exactly as listed; GUI-free
+tests in the named crate's `tests/<file>.rs`; screen tests in `crates/mr-gui/tests/`
+on the existing Slint testing backend. Fixtures are the signet test wallets only
+(bacon, flag, gas, slice, summer, they, zebra), with the values of the API spec §8.2
+and §8.3 (`REC0`, `REC1`, `CARD`, `PLATE0`, `PLATE1`, `SC0`, `SC1`, the tip
+324,700 / 1,790,985,704). Regtest rows are `#[ignore]`d and run by
+`scripts/regtest.sh <core-bin-dir>` (it sets `RW_BITCOIN_BIN`, sets
+`RW_REQUIRE_BITCOIND=1` so a missing Core fails rather than skips, and passes
+`--run-ignored all`), on the network seam of PMD-1.
+
+#### D23-0. The mr-codec pin and the API smoke tests
+
+Goal: the GUI links the built API (UI §4.1.1, §14 item 14).
+
+Steps:
+1. Re-check the pin: `git -C <mnemonic-refugium> merge-base --is-ancestor 922027fe
+   origin/master` exits 0 (this plan's author ran it on 2026-10-19: 922027fe is
+   "Merge pull request #104 from bg002h/build/mr-codec-api", on master).
+2. RED: write `crates/refugium-view/tests/mr_api_smoke.rs` (below). It does not
+   compile at f8f8b786 (`mr_codec::api` does not exist there): that is the RED.
+3. GREEN: in `Cargo.toml` set mr-codec's `rev` to
+   `922027feb6136eea04e33c5600e3b2502d63de66` and its comment's revision; run
+   `cargo update -p mr-codec`; the `Cargo.lock` diff must be exactly mr-codec's
+   `source` line. Checked by this plan's author: mnemonic-refugium's `Cargo.toml` and
+   `crates/mr-codec/Cargo.toml` are unchanged from f8f8b786 to 922027fe; md-codec stays
+   at 6cf6599 and the miniscript `[patch]` at ff4732e, so the `[patch.crates-io]`
+   block and its comment need only the new revision named. This repo has no `vendor/`
+   directory: crane vendors from `Cargo.lock` in the Nix builds, so there is nothing
+   to re-vendor; the G-13 job proves the vendored build on the PR. A lock diff wider
+   than the one line is a STOP.
+4. Gate (below), commit, push.
+
+What the author checked at 922027fe (so the reviewer need not): `mr_codec::api`
+exports `create`, `verify`, `export`, `address`, `Outcome` (`code()`, `stdout()`,
+`stderr()`, the last a `Zeroizing<String>` as the API spec §3.2 says), `ScriptedIo`
+(`new`, `stderr()`, `terminal_out` false by default), `MintedCard { strings, set_id,
+digest }`, `WatchDescriptor { label, descriptor, change, discovery }`, and the
+requests; `CreateRequest` has 71 fields with every name UI §8.3 uses;
+`VerifyRequest`, `ExportRequest` and `AddressRequest` carry every field §12.1 and
+§12.2 name; `mr_codec::par::STACK_BYTES`, `mr_codec::seeds::block_table()` and
+`mr_codec::seatcheck::parse` (returning `Result<SeatCheckArg, &'static str>`) are
+public. The files the spec cites inside `crates/mr-codec/src/` other than `app/`
+(`export.rs`, `handout.rs`, `kits.rs`, `plates.rs`, `error.rs`, `seating.rs`,
+`seeds.rs`, `seatcheck.rs`) are unchanged from 94757414. The spec's
+`crates/mr-cli/src/…` citations (create, verify, export, address, common) moved into
+`crates/mr-codec/src/app/…` with the API build; each cited text was found there
+(for example `create needs a key for every seat` at `app/create.rs:954`, `"verify:
+passed"` at `app/verify.rs:848`, `closing checklist:` at `app/create.rs:4654`, `kit mk1
+plate for seat` at `app/create/kitrun.rs:441`, `needs the tip` at `app/create.rs:1794`).
+Line numbers are not part of any test. No API the spec relies on changed, so no STOP
+was raised.
+
+RED tests, `crates/refugium-view/tests/mr_api_smoke.rs`:
+
+| Test | Pins | Expected |
+|---|---|---|
+| `api_create_spec_example_card` | §8.3 example; FOLLOWUPS r1 create N-1 | `template_preset` `owner-heir`, `preset` `none`, roles `creator=creator:B`, `heir1=heir:P`, `seat_map` `B,P`, keys `REC0` `REC1`, `no_other_cards_on_these_paths`, tip 324,700 / 1,790,985,704, `Network::Signet`: code 0, set id `c28a084c0fcb06a1`, digest `7cd98b1f15bf0b1b`, the one card string §8.3 prints. A different value is a STOP (the spec's example is wrong or the build moved) |
+| `api_create_restore_set_card` | API spec §8.2 PAR-1, §8.3 | code 0; `strings` is `[CARD]` |
+| `api_verify_restore_set_passes` | §12.1 step 5 | `CARD`, `PLATE0`, `PLATE1`, `SC0`, `SC1`: code 0, stdout's last line `verify: passed` |
+| `api_export_restore_set_first_descriptor` | §12.1 step 5, API spec §3.4 | code 0; the first `WatchDescriptor`'s `descriptor` is §8.3's string; its `change` false |
+| `api_address_restore_set_index0` | §12.2 Receive item 3 | epoch 0, slot 0, index 0, `change` false: code 0, value `tb1qpa9tgjmjwlauwrnny0c5g5am9xgxmcznk4pgyx5pav2gavml3tlstfsw2n` |
+| `api_scripted_io_empty_never_prompts` | §4.1.1 "The `Io`" | after each call above, `io.stderr()` is empty |
+| `api_runs_on_stack_bytes_worker` | §4.1.1 "Calling convention" | the four calls above, each on a thread built with `STACK_BYTES`, return; the helper the GUI will use is the one under test |
+
+GREEN: the seven pass; nothing else in the tree changes but `Cargo.toml`,
+`Cargo.lock`, the test file and its helper. Commits: `test(D23-0): RED api smoke`;
+`deps(D23-0): mr-codec to 922027fe (mnemonic-refugium master, PR 104)` with the gate
+output in its message.
+
+#### D23-1. Calling mr and showing what it printed
+
+Goal: §4.1.1 "Calling convention", "The `Io`", "Showing an `Outcome`", "Where mr
+names a flag"; §4.6.1 "No other field takes a seed" for every field this round.
+
+Steps: RED tests; the panel model and legend list in `refugium-view` (`mr_panel`
+module); the seed rule and the whitespace rule as one input guard used by every field
+of D23-2 to D23-7; the `mr-gui` worker for `api` calls ("mr is working. This can take
+a minute.", no Cancel); the panel widget (selectable, "Copy all").
+
+RED tests, `crates/refugium-view/tests/mr_panel.rs` unless named:
+
+| Test | Pins | Expected |
+|---|---|---|
+| `panel_lines_in_order` | §4.1.1 Showing | one line per line: `outcome.stdout()`, then `io.stderr()`, then `outcome.stderr()`, verbatim, nothing merged or dropped |
+| `panel_warning_lines_amber` | §4.1.1 Showing | a line beginning `warning: ` carries the amber icon; others do not |
+| `panel_failure_line_also_at_top` | §4.1.1 Showing | a line beginning `mr: ` is shown in amber at the top and in its place |
+| `panel_copy_all_text` | §4.1.1 Showing | "Copy all" copies the panel's lines joined by line breaks |
+| `outcome_code0_success` | §4.1.1 code 0 | the screen's success state |
+| `outcome_code1_refusal` | §4.1.1 code 1 | failure lines first, then the panel; Continue disabled with "mr refused: correct what its text names, then try again." |
+| `outcome_code2_usage` | §4.1.1 code 2 | "Refugium built a request that mr refuses as a usage error. This is a bug in Refugium; nothing was saved." then the panel; inputs kept |
+| `outcome_other_code_as_2` | §4.1.1 other codes | code 3 (a constructed `Outcome`) gives code 2's state |
+| `legend_lines_only_for_flags_present` | §4.1.1 Where mr names a flag | for each of the six flags, its line appears exactly when the panel's text contains the flag, in the fixed list's order |
+| `legend_minted_seeds_variant` | §4.1.1 Minted | on create's Minted state the `--seeds` line is the Minted text |
+| `legend_restore_variants` | §12.1 What each field accepts | on Restore's screens the `--keys` and `--seeds` lines are Restore's texts |
+| `seed_rule_six_words_refused` | §4.6.1 | a run of 6 BIP-39 words (PMD-7r) is refused and cleared with the rule's text verbatim |
+| `seed_rule_ms1_refused` | §4.6.1 | text with the prefix `ms1`, any checksum, refused and cleared |
+| `seed_rule_five_words_allowed` | §4.6.1 | 5 words pass the guard |
+| `whitespace_rule_per_value` | §12.1 What each field accepts; FOLLOWUPS r4 restore M2 | each value (a card line, a plate entry, a seat-check entry) has runs of spaces, tabs and line breaks replaced by one space and is trimmed; card lines are separate values |
+| `mr_gui::worker::mr_call_uses_stack_bytes` (`crates/mr-gui/tests/worker.rs`) | §4.1.1 Calling convention | the worker thread's stack is `STACK_BYTES`; the UI shows "mr is working. This can take a minute." and no Cancel while it runs |
+| `seed_rule_clears_clipboard_after_paste` (`crates/mr-gui/tests/round_fields.rs`) | §4.6.1 | a paste refused by the rule leaves the clipboard empty |
+
+GREEN: the 17 pass. Commits: RED, GREEN, then the review fold if any.
+
+#### D23-2. The node: connection, checks, replies, Reconnecting
+
+Goal: §4.2.1 whole: the Node screen, checks 1 to 10 and Node error, "Replies after
+Connect" R0 to R11, Reconnecting, Give-up, "One Core job at a time", timeouts.
+
+Steps: RED tests; `refugium-node` (transport, checks, classifier, Reconnecting, job
+lock, `Core` trait, fake); the fake HTTP server for tests
+(`crates/refugium-node/tests/support/fake_http.rs`, scripted status and body per
+request); the Node screen in `mr-gui`; the try-once-at-start rule; the regtest
+harness (`scripts/regtest.sh`, `ci/regtest/get-core.sh` copied from
+mnemonic-refugium 922027fe with its pinned Core 31.1 SHA-256, plus Core 26.0 with its
+SHA-256 from bitcoincore.org's `SHA256SUMS`, checked against the signed file) and a
+`regtest` job in `.github/workflows/ci.yml` (a CI change, allowed inside this PR and
+named in its description).
+
+RED tests, `crates/refugium-node/tests/transport.rs`:
+
+| Test | Pins | Expected |
+|---|---|---|
+| `rpc_request_is_jsonrpc_1_0` | §4.2.1 | the request body has `method`, `params`, `id` and no `jsonrpc` member |
+| `rpc_body_read_at_http_500` | §4.2.1 | an HTTP 500 whose body is a JSON-RPC error is classified by that error's code and message |
+| `rpc_body_read_at_http_404` | §4.2.1 | an HTTP 404 with -32601 in the body is classified by the body |
+| `cookie_read_before_every_request` | §4.2.1 Replies after Connect | a cookie file rewritten between two calls: the second call carries the new cookie |
+| `no_read_timeout` | §4.2.1 timeouts | a reply after 12 seconds is used |
+| `connect_timeout_is_10s` | §4.2.1 timeouts | the client's connect timeout is 10 seconds (the configured value is asserted; no wall-clock wait) |
+| `default_cookie_paths` | §4.2.1 Node fields; PMD-7c, PMD-7f | per OS, the default is the first existing path in the spec's order (as PMD-7c rules); with none, as PMD-7f rules |
+| `default_port_38332` | §4.2.1 Node fields | the Port default is 38332 |
+
+RED tests, `crates/refugium-node/tests/checks.rs` (the checks table; `CHK-n` ids are
+the table's # column):
+
+| Test | Pins | Expected |
+|---|---|---|
+| `check_1_cookie_unreadable` | CHK-1 | the Cookie unreadable text with the path |
+| `check_2_not_reachable` | CHK-2 | the Not reachable text with the port |
+| `check_2a_starting` | CHK-2a | -28 to `getnetworkinfo`: the Starting text with Core's message verbatim; checks re-run every 5 seconds (fake clock) |
+| `check_3_wrong_credentials` | CHK-3 | HTTP 401: "The node refused these credentials." |
+| `check_4_node_too_old` | CHK-4 | `version` 250200: "Your node is Core 25.2. Refugium needs Core 26.0 or newer."; 260000 passes |
+| `check_5_wrong_network` | CHK-5 | `chain` `main`: "This node is on main, not signet. Start it with `-signet`." |
+| `check_6_syncing` | CHK-6 | `initialblockdownload` true, and separately `headers` > `blocks`: the Syncing text with both numbers |
+| `check_7_tip_old` | CHK-7 | tip `time` 2 hours and 1 second before the (fake) clock: the Tip old text; exactly 2 hours passes |
+| `check_8_wallets_disabled` | CHK-8 | -32601 to `listwallets`: the Wallets disabled text |
+| `check_9_pruned` | CHK-9 | `pruned` true: mr's line verbatim (`mr_codec::export`'s text, compared with the spec's quote), then "Refugium needs an unpruned node." |
+| `check_10_scanning` | CHK-10 | `scanning.progress` 0.4567: "Bitcoin Core is scanning the chain: 45 %. Amounts wait."; re-read every 2 seconds while it fails |
+| `check_10_not_during_reconnecting_or_run` | CHK-10 | no check 10 call while Reconnecting or a step 6 run is in progress |
+| `checks_stop_at_first_failure` | checks table order | with checks 5 and 7 both failing, only check 5's state is shown and check 7's calls are not made |
+| `check_node_error_at_connect` | CHK-NE | at Connect, a non-JSON-RPC body and an RPC error not named in the table each give the Node error text with "Retry" |
+| `synced_means_checks_1_to_9` | §4.2.1 | Synced only when checks 1 to 9 passed |
+| `signet_challenge_shown_not_compared` | §4.2.1 | the challenge is read from `getblockchaininfo` (version 290000 or more) or `getblocktemplate` with rules `["segwit","signet"]` (below 290000), shown, and never compared |
+| `checks_6_7_rerun` | CHK-6, CHK-7; PMD-7m | as PMD-7m rules |
+
+RED tests, `crates/refugium-node/tests/replies.rs` (`R0` to `R11` are the table's rows):
+
+| Test | Pins | Expected |
+|---|---|---|
+| `reply_r0_in_flight_at_reconnecting` | R0 | a reply to a call in flight when Reconnecting started is dropped, unclassified |
+| `reply_r0_in_flight_at_connect` | R0 | the same for a call in flight when Connect or Retry was pressed |
+| `reply_r1_http_401` | R1 | Reconnecting; R1's text in place of amounts and addresses; status bar names the last failing check |
+| `reply_r2_warmup` | R2 | -28 after Connect: as R1 |
+| `reply_r3_wallet_not_found` | R3 | -18: as R1 |
+| `reply_r4_no_reply` | R4; FOLLOWUPS r2 send M-3 | connection refused, and a connection closed before a reply: as R1, for a Send call too |
+| `reply_r4_http_503` | R4; PMD-7k | as PMD-7k rules |
+| `reply_r5_wallet_already_loading` | R5 | to `loadwallet` only: step 6 again from item 2 after 2 seconds; the loading text; to another call it is R8 or R10 |
+| `reply_r6_already_loaded` | R6 | -35 to `loadwallet`: step 6 goes on at item 4 |
+| `reply_r7_currently_rescanning` | R7 | -4 "Wallet is currently rescanning…" to `importdescriptors`, `rescanblockchain` or Rescan: item 5's Scanning state, then item 2 |
+| `reply_r8_core_refused` | R8 | another RPC error to a step 6 call: "Bitcoin Core refused <method>: <message>" with Retry; a non-JSON-RPC body gives the HTTP status |
+| `reply_r9_not_built` | R9 | an RPC error to `walletcreatefundedpsbt`: Not built, "Bitcoin Core refused: " and the message |
+| `reply_r10_node_error` | R10; FOLLOWUPS r4 send M-1 | an RPC error to any other call (check 10, Check's tip read, Balance, Receive, Send's other calls): Node error with Retry, which runs checks 1 to 10 |
+| `reply_r10_retry_states_by_checks_table` | R10; FOLLOWUPS r9 restore M4 | R10's Retry whose checks 5 to 7 find a failing content gives that check's state from the checks table |
+| `reply_r11_result_used` | R11 | a null `error`: the result is used |
+| `reply_first_matching_row` | Replies table rule | a reply matching R5's error on a call R5 does not list is classified by the next matching row |
+
+RED tests, `crates/refugium-node/tests/reconnect.rs`:
+
+| Test | Pins | Expected |
+|---|---|---|
+| `reconnecting_pauses_everything` | Reconnecting item 1 | polls and refreshes pause; no new call starts; Send disabled with fields kept; an unsaved PSBT dropped; Mint, step 3's path line and Check wait |
+| `reconnecting_reruns_checks_every_5s` | Reconnecting item 2 | checks 1 to 9 every 5 seconds while one fails; check 1 re-reads the cookie |
+| `reconnecting_end_runs_no_step6` | Reconnecting item 3 | when checks pass, Reconnecting ends and no step 6 runs; check 10 and the refresh wait for the next Watching |
+| `giveup_after_10_minutes` | Give-up; JR-22 | at 10 minutes (fake clock) the Give-up text and the failing check's text, with Retry, which starts Reconnecting again |
+| `giveup_userpass_wrong_credentials` | Give-up | with user name and password, a 401 after restart shows Wrong credentials until Give-up |
+| `one_core_job_at_a_time` | JOB-1 (One Core job at a time) | while any job (run, Rescan, Check, Reconnecting, Connect) runs, the lock refuses another and the inputs the spec lists report disabled |
+
+RED tests, `crates/mr-gui/tests/node_screen.rs`:
+
+| Test | Pins | Expected |
+|---|---|---|
+| `node_screen_fields` | §4.2.1 Node fields; PMD-5 | Address `127.0.0.1` shown, not editable; Port; Sign in with (Cookie file default); User name and Password only for that choice, Password as PMD-5 rules |
+| `node_screen_only_when_defaults_fail` | §4.2.1 | start tries the defaults once; the screen opens only on failure, from the start screen's "Connect to your node" and from any screen needing the node |
+| `node_screen_state_text_and_retry` | §4.2.1 | each state's text; the status bar shows the state name; Retry re-runs the checks |
+| `node_states_6_7_9_reach_other_screens` | §4.2.1 States 6, 7 and 9 | every screen needing no node data is reachable; Create's step 4 and Restore's Check wait |
+
+Regtest rows, `crates/refugium-node/tests/regtest_node.rs` (`#[ignore]`; PMD-1):
+
+| Test | Pins | Expected |
+|---|---|---|
+| `regtest_core31_checks_pass` | checks 1 to 9 | on Core 31.1 regtest with one block mined at the current time: Synced |
+| `regtest_core26_checks_pass` | CHK-4 | the same on Core 26.0 |
+| `regtest_restart_gives_reconnecting` | R1 to R4 | `stop`, then restart: no reply (R4), then -28 (R2) or -18 (R3), the old cookie 401 (R1); Reconnecting ends Synced with the new cookie |
+| `regtest_no_signet_challenge_on_regtest` | §4.2.1 challenge shown | on Core 31.1 regtest `getblockchaininfo` has no `signet_challenge` and the Node screen shows none (the `getblocktemplate` path is the fake's, `signet_challenge_shown_not_compared`) |
+
+GREEN: every row passes, the regtest rows through `scripts/regtest.sh` on both Core
+versions. Commits: RED; GREEN in two (the crate; the screen); the CI job in its own
+commit (`ci(D23-2): regtest job, Core 31.1 and 26.0, pinned SHA-256`).
+
+#### D23-3. Create steps 1 to 5 on `api::create`
+
+Goal: §8.3 whole and §8.4 (the texts the wizard cites, re-baselined); the existing
+wizard (plan U3, stand-in fixtures) becomes steps 1 to 5 on the real call, steps 6
+to 9 shown disabled.
+
+Steps: RED tests; the model (request building, tokens, letters, key fields, path
+line, consents, Minted, step 5's slices, gating); the screens; "Save as text file…",
+"Print…" (PMD-3), the save dialog (PMD-4), the close question.
+
+RED tests, `crates/refugium-view/tests/create_round.rs` (real `api::create`, the test
+records) unless named:
+
+| Test | Pins | Expected |
+|---|---|---|
+| `create_step1_guided_presets` | §8.3 step 1 | Guided offers `owner-heir`, `2of3-heir`, `3of5-2heirs`; `preset` `"none"` |
+| `create_step1_advanced_choices` | §8.3 step 1 | Advanced adds the three `-tr` forms and the slot table `none` or `classic` |
+| `create_step1_manual_disabled` | §8.3 step 1, MD23-18 | Manual shown disabled with "Manual (your own template) is not part of this version." |
+| `create_step1_advanced_to_guided` | PMD-7i | as PMD-7i rules |
+| `create_step2_role_values` | §8.3 step 2, Tokens; JC-10 | `role` values in mr's grammar with tokens `creator`, `cosigner1…`, `heir1…`, `helper1…` in row order; the typed name never reaches the request |
+| `create_step2_seat_map` | §8.3 step 2 | `seat_map` is the seats' letters in seat order, comma-separated |
+| `create_step2_heir_card` | §8.3 step 2 | `heir_card` values `<token>=sealed`, `=executor:<helper token>`, `=open` |
+| `create_step2_sibling_tick` | §8.3 step 2 | the tick sets `no_other_cards_on_these_paths` |
+| `create_step2_sibling_list` | §8.3 step 2; PMD-2 | as PMD-2 rules |
+| `create_step2_complete` | PMD-7d | as PMD-7d rules |
+| `create_step2_letter_field` | §8.3 The seed's letter | A to P either case, stored upper; anything else "A seed's letter is one letter, A to P." |
+| `create_step2_letter_table` | §8.3 The seed's letter; JC-11; FOLLOWUPS r3 create N-1 | the header line and 16 lines from `mr_codec::seeds::block_table()`, each indented two spaces, under the hint; equal to the spec's quoted first and last lines |
+| `create_step3_path_line` | §8.3 The path for each seat | at step 3's opening and after a step 1 or 2 change, a call with `keys.keys` empty: code 1, the line beginning `mr: create needs a key for every seat:` shown verbatim under "Export each seat's key at this path" with the `--keys` legend; no refusal state |
+| `create_step3_path_line_other_result` | §8.3 | another result is shown as step 4 shows code 1 or 2, under "Correct what mr names before the paths can be shown." |
+| `create_step3_path_line_waits_for_synced` | §8.3 | not Synced: "The path for each seat's key shows once your node is synced (Node: <state>)." and no call |
+| `create_step3_slip132_refused` | §8.3 A key in another wallet's form; JC-5 | each of the eight prefixes, after an optional `[…]` origin: the refusal text with the four letters; no call; the seat has no record |
+| `create_step3_key_normalisation` | PMD-7h | as PMD-7h rules |
+| `create_step3_seed_refused` | JC-1 | seed words or `ms1` in a key field: refused and cleared, the seed rule's text |
+| `create_step3_mk1_plate_accepted` | JC-2 | an mk1 plate in a key field reaches `keys.keys` as `@<j>=<plate>` |
+| `create_step3_keys_values` | §8.3 step 3 | `keys.keys` is one `@<j>=<record>` per seat, typed numbering |
+| `create_keys_cleared_on_step1_change` | Key fields after a change; JC-4 | every key field cleared, with "Cleared: the setup changed. Paste this seat's key record again, exported at the path shown." |
+| `create_key_cleared_on_letter_change` | Key fields after a change; JC-4 | only that seat's field cleared |
+| `create_keys_cleared_on_participant_change` | Key fields after a change | adding or removing a participant clears every key field |
+| `create_keys_kept_on_other_step2_change` | Key fields after a change | name, heir card mode and sibling answer changes keep them |
+| `create_cleared_text_lifetime` | PMD-7j | as PMD-7j rules |
+| `create_step4_mint_disabled` | §8.3 Gating; JC-7 | without a record for every seat or a Synced node: Mint disabled with "Mint waits for a key record for every seat and a synced node (Node: <state>)." |
+| `create_step4_request_tip` | §8.3 step 4 | `height` and `time` are the node's `blocks` and `mediantime`, read at Mint |
+| `create_step4_minted` | §8.3 What step 4 shows | code 0 with a card: Minted, "Set id", "Card digest", each card string on its own line, then the panel, the "exist only on this screen" text and the two buttons |
+| `create_step4_typed_letter_amber` | §8.3 The seed's letter; JC-11 | on Minted, each stdout line beginning `seat ` and containing `typed, not checked against a seed` repeated in amber above the panel |
+| `create_step4_save_text_file` | §8.3 Minted | "Save as text file…" writes the panel's lines in order as UTF-8 |
+| `create_step4_code0_no_card_as_2` | §8.3 | a constructed code-0 `Outcome` with `None` gives code 2's state |
+| `create_step4_wrong_path_refusal` | §8.3 code 1; JC-3 | `REC1` given for seat @0: code 1, mr's "seat @0: … is at …, not at this seat's path …" line, the `--keys` legend |
+| `create_step4_mint_twice` | §8.3; JC-8 | the same inputs give the same card |
+| `create_step4_consents` | §8.3 Consents; FOLLOWUPS r1 create M-2 | a refusal whose `mr: ` line contains `--same-seed` (seat map `B,B`): Advanced shows the tick for `same_seed`, which re-runs with the field set and mints; only the four consents are ever offered; ticks kept for the session |
+| `create_step4_guided_consent_text` | §8.3 Consents | in Guided, the same refusal shows mr's text and "Switch to Advanced to consent, or change the setup." |
+| `create_step4_minted_seeds_legend` | §4.1.1 Minted; JC-6 | the Minted `--seeds` legend line |
+| `create_change_after_minted` | §8.3 Gating | any change after Minted returns to step 4 and clears the card |
+| `create_step5_kits` | §8.3 What step 5 shows | from the first line beginning `kit ` up to, not including, `closing checklist:`, as printed, under "Kits" |
+| `create_step5_closing_checklist` | §8.3 What step 5 shows | `closing checklist:` and its indented lines under "Closing checklist" |
+| `create_step5_mk_encode_note` | §8.3, MD23-4 | "Make each mk1 plate's strings with the `mk encode` command shown, on the offline computer." |
+| `create_step5_token_names` | §8.3 Tokens | "<token>: <name>" above the kits |
+| `create_gating_order` | §8.3 Gating | step 2 opens after 1, 3 after 2, 5 only when Minted; no CHIPID or revision id asked |
+| `create_steps_6_to_9_disabled` | §8.3 | shown disabled, "Engraving, the closing sitting, signer registration and the first address are not part of this version." |
+| `create_request_fields_exhaustive` | §8.3 Fields left at their default | an exhaustive destructuring of `CreateRequest` (a new field fails to compile): every field the steps do not set equals `CreateRequest::default()`'s |
+| `create_network_signet` | §4.1.1 | every call passes `Network::Signet` |
+
+RED tests, `crates/mr-gui/tests/create_round_behaviour.rs`:
+
+| Test | Pins | Expected |
+|---|---|---|
+| `create_close_question_unsaved` | §8.3 Minted; JC-9 | closing with a Minted card neither saved nor printed asks "Close Refugium? The card is not saved anywhere." with "Close" and "Go back" |
+| `create_print_button` | §8.3 Minted; PMD-3 | as PMD-3 rules |
+| `create_screens_render_model` | lane U rule | each step renders the model's texts verbatim (spot checks per step) |
+
+GREEN: every row passes; `crates/refugium-view/src/fixtures/wizard.rs`'s stand-in
+create texts that §8.4 lists are now asserted equal to mr's at 922027fe or removed.
+Commits: RED; GREEN (model); GREEN (screens); fold.
+
+#### D23-4. Restore steps 1 to 5: inputs and Check
+
+Goal: §12.1's step rail, "What each field accepts", "Step 5, Check" and its state
+table (`S5-1` to `S5-5`, its rows in order).
+
+RED tests, `crates/refugium-view/tests/restore_check.rs`:
+
+| Test | Pins | Expected |
+|---|---|---|
+| `restore_card_line_mr1` | What each field accepts; JR-2 | a line not beginning `mr1` (either case): "Line <n> is not a card string: a card string begins with mr1."; not echoed or kept |
+| `restore_card_capitals_and_spaces` | JR-1 | capitals and group spaces pass to mr; verify passes on `CARD` in capitals |
+| `restore_blank_lines` | PMD-7e | as PMD-7e rules |
+| `restore_digest_field` | What each field accepts | 16 hex digits once spaces are removed, either case; otherwise the digest text |
+| `restore_digest_sent_without_spaces` | FOLLOWUPS r1 restore M5 | `digest` holds the 16 digits with no spaces |
+| `restore_digest_empty_allowed` | JR-3 | empty: `digest` unset |
+| `restore_set_id_in_digest` | JR-4 | mr's set-id refusal and the `--set-id` legend |
+| `restore_plate_entries` | What each field accepts | `mk1…` and `@<i>=mk1…` accepted as typed; `[…]` and `@<i>=[…]` refused with the key-record text; anything else "Entry <n> is not an mk1 plate (it begins mk1)." |
+| `restore_seat_check_entries` | What each field accepts; JR-9 | backticks and a leading `--seat-check ` stripped, then `seatcheck::parse`; `Err` shown verbatim, Continue disabled |
+| `restore_request_fields_exhaustive` | §12.1 defaults | exhaustive destructuring of `VerifyRequest` and `ExportRequest`: only `card`, `digest`, `keys`, `seat_checks` (and export's `height`, `time`) differ from default |
+| `check_s5_1_checked` | S5-1 | the restore set: Checked, its text, "Watch this setup" enabled |
+| `check_s5_2_not_every_seat_tied` | S5-2; JR-8 | no seat checks: verify's last line begins `verify: passed, but `; the amber state and text; enabled |
+| `check_s5_3_nothing_to_watch` | S5-3 | export code 0 with no descriptor (a constructed `Outcome`, and the fixture the implementer finds that gives it, if any): the text; disabled |
+| `check_s5_4_export_refused` | S5-4; JR-5 | one plate missing: export's "seat @<i> (…) is missing…" with the `--keys` and `--seeds` legends; disabled |
+| `check_s5_5_verify_refused` | S5-5 | a mistyped card: the checksum text and the `mr repair` legend; export not run |
+| `check_set_id_and_digest_lines` | Step 5 | "Set id" and "Card digest" from the first `set id: ` and `card digest: ` lines; a typed digest gives `card digest: matches` in the panel |
+| `check_wrong_digest` | Step 5 examples | `0000000000000000`: mr's "this is not that engraving" text |
+| `check_plates_unbound_any_order` | JR-6 | plates in reverse order, unbound: Checked |
+| `check_plate_of_another_wallet` | JR-7 | with a seat check: refused; without: S5-2 |
+| `check_export_after_verify_only` | Step 5 | export runs only when verify's code is 0, with the node's tip |
+| `check_waits_for_synced` | JR-10 | not Synced: Check disabled with "Check waits for a synced node (Node: <state>)." |
+
+RED tests, `crates/mr-gui/tests/restore_behaviour.rs`: `restore_rail_six_steps`
+(§12.1 table: six steps, each revisitable, step 1 skipped when Synced) and
+`restore_screens_render_model` (each step renders the model).
+
+GREEN: every row passes. Commits: RED; GREEN; fold.
+
+#### D23-5. Restore step 6: the watch wallet and its run state
+
+Goal: §12.1 "Step 6, Watch wallet" items 1 to 8, "Core errors in step 6 and Rescan",
+and the table "Step 6's run state, per wallet N" (E1 to E28) as one pure state
+machine in `refugium-view` (`restore::run`), fed the events the table names, with the
+replies already classified by `refugium-node`. No other code decides a run, a
+Rescan, a Check or N's facts.
+
+RED tests, `crates/refugium-view/tests/restore_watch.rs` (items; scripted Core):
+
+| Test | Pins | Expected |
+|---|---|---|
+| `watch_item1_name` | item 1, MD23-6 | N is `watch-` and the set id's first 8 characters |
+| `watch_item2_listed` | item 2 | N in `listwallets`: next call is item 4's |
+| `watch_item3_load_or_create` | item 3 | N in `listwalletdir`: `loadwallet`; otherwise `createwallet` with exactly the five named arguments |
+| `watch_item3_wallet_file_screen_once` | item 3 | the wallet-file text before the session's first creation only |
+| `watch_item4_wallet_unusable` | item 4; JR-13 | `private_keys_enabled` true or `descriptors` false: Wallet unusable, its text; no further call |
+| `watch_item5_scanning` | item 5; JR-12 | `scanning` not false: the item-5 Scanning text with `p`, re-read every 2 seconds; Continue disabled |
+| `watch_item5_missing_by_descriptor` | item 5 | a `WatchDescriptor` whose `descriptor` (with checksum) is not a `desc` of `listdescriptors` is missing; extra wallet descriptors left alone |
+| `watch_item6_import_objects` | item 6 | one object per missing descriptor in export order, exactly `{"desc", "range": [0, 999], "active": false, "timestamp": 0}`; at most 1,000 per call; "N import unfinished" set before the first call; mr's blockfilterindex line shown first |
+| `watch_item6_progress` | item 6 | while a call runs, `getwalletinfo` every 2 seconds on a second connection and the progress text |
+| `watch_item6_import_failed` | item 6 | an entry with `success` false: Import failed, the text and each failed `error.message` verbatim |
+| `watch_item7_rescan_rule` | item 7; FOLLOWUPS r1 restore M4 | `txcount` read before the first `importdescriptors` call and after the last; while the last read exceeds the one before, `rescanblockchain` and "Bitcoin Core is scanning again: it found transactions." |
+| `watch_5b_and_rescan_txcount` | items 5b and 7, §12.2 Rescan; FOLLOWUPS r2 restore M2 | for 5b and Rescan, the "before" read is taken before the first `rescanblockchain` |
+| `watch_5b_progress` | item 5b; PMD-7n | as PMD-7n rules |
+| `watch_poll_replies` | item 6, R8; PMD-7l | as PMD-7l rules |
+| `watch_item8_watching` | item 8 | Watching; Continue opens §12.2 |
+| `watch_each_session_current_tip` | §12.1 after the table | a new session reruns steps 5 and 6 at the current tip |
+
+RED tests, `crates/refugium-view/tests/restore_run.rs` (one per row of "Step 6's run
+state, per wallet N"; each sets the row's Before, applies its Event, and asserts its
+After, Screen and text, N's facts and amber, and Step 5 and 6 results, every column):
+
+| Test | Pins |
+|---|---|
+| `run_e01_input_change_clears_results` | E1 |
+| `run_e02_open_step_during_job_disabled` | E2, JOB-1; JR-15; FOLLOWUPS r5 send M-3, ui-spec-d23-r9-must-decide |
+| `run_e03_open_step_no_job` | E3, JOB-1 |
+| `run_e04_check` | E4; FOLLOWUPS r8 restore M3, r11 restore M1 |
+| `run_e05_watch_this_setup` | E5 |
+| `run_e06_try_again_retry_kept_results` | E6 |
+| `run_e07_create_the_wallet` | E7 |
+| `run_e08_back_at_wallet_file_screen` | E8; JR-16 |
+| `run_e09_wallet_unusable` | E9 |
+| `run_e10_earlier_scan` | E10; JR-11, JR-14 |
+| `run_e11_import_unfinished_5b` | E11 |
+| `run_e12_scanned_5c` | E12 |
+| `run_e13_end_without_error` | E13; FOLLOWUPS r7 restore M1 (Rescan's end sets N Watching and leaves the open screen; Balance refreshes) |
+| `run_e14_import_failed` | E14 |
+| `run_e15_rescan` | E15; FOLLOWUPS r8 restore M1 |
+| `run_e16_reconnecting_ends` | E16; JR-19 |
+| `run_e17_giveup` | E17; JR-22 |
+| `run_e18_reconnecting_starts` | E18; JR-19; FOLLOWUPS r10 restore M1 (a Check's worker still running when E18 ends the Check: its result is discarded, step 5 shows its state before Check, and a later Check's result is the one used) |
+| `run_e19_r5_loading` | E19 |
+| `run_e20_r6_loaded` | E20 |
+| `run_e21_r7_rescanning` | E21; JR-18 |
+| `run_e22_r8_core_refused` | E22 |
+| `run_e23_r11_result_used` | E23 |
+| `run_e24_r9_r10_no_run` | E24; FOLLOWUPS r11 restore M1, M2 (Check enabled again once R10's Retry has passed checks 1 to 9); PMD-7q |
+| `run_e25_connect` | E25; JR-21 |
+| `run_e26_r11_no_run` | E26 |
+| `run_e27_r0_dropped` | E27 |
+| `run_e28_giveup_retry` | E28 |
+| `run_facts_per_wallet` | FACTS (N's session facts: two sets in one session, one wallet's import, failure or Rescan never changes the other's facts); JR-17 |
+| `run_journey_seat_checks_then_restart` | JR-20 (after "Checked, not every seat tied", seat checks added, then Core restarts before Check) |
+
+Regtest rows, `crates/refugium-view/tests/regtest_restore.rs` (`#[ignore]`; PMD-1;
+the restore set on Core 31.1, and the first row also on 26.0):
+
+| Test | Pins | Expected |
+|---|---|---|
+| `regtest_restore_fresh_watching` | items 1 to 8, E5, E13 | a fresh node: createwallet, import, Watching; `listdescriptors` holds every exported descriptor |
+| `regtest_restore_second_session_earlier_scan` | E10, E13; JR-11 | a new session on the same node: Watching, earlier scan with the amber text until a Rescan ends |
+| `regtest_restore_loading_and_loaded` | E19, E20 | an unloaded N: `loadwallet`; a second `loadwallet` while the first runs gives -4 then -35 |
+| `regtest_rescan_during_import` | E21 | a `rescanblockchain` during the import: the Scanning state, then item 2 |
+| `regtest_restart_during_import` | E18, E16 | Core stopped during the import: Reconnecting; restarted: checks pass, no step 6 runs, the check-again text |
+| `regtest_wallet_unusable` | E9; JR-13 | a wallet N with private keys: Wallet unusable |
+
+GREEN: every row passes. Commits: RED; GREEN (machine); GREEN (wiring and screen);
+fold.
+
+#### D23-6. Balance and Receive
+
+Goal: §12.2 whole. Plan ids: `BAL-1` shown only when (the first paragraph and the
+check-again text), `BAL-2` whole satoshis, `BAL-3` the `listunspent` filter and the
+Confirmed/Unconfirmed split, `BAL-4` member rows, `BAL-5` the `getbalances` check
+line, `BAL-6` refresh and Rescan; `RCV-1` to `RCV-4` Receive's items 1 to 4, `RCV-5`
+Address ready, `RCV-6` Copy, `RCV-7` "Shown until a payment", `RCV-8` open rows.
+
+RED tests, `crates/refugium-view/tests/balance.rs` and `receive.rs`:
+
+| Test | Pins | Expected |
+|---|---|---|
+| `balance_shown_only_when` | BAL-1 | amounts only while Synced, check 10 passes and kept results exist; otherwise that state's text; without kept results the check-again text |
+| `balance_amounts_while_watching` | BAL-1; PMD-7o | as PMD-7o rules |
+| `balance_no_amounts_during_rescan` | BAL-1, E26; PMD-7p | as PMD-7p rules |
+| `balance_uses_kept_results_export` | BAL-1; FOLLOWUPS r8 restore M2 | after a Check while Watching (E4), §12.2 still uses the kept results' descriptors until E5 |
+| `amounts_from_decimal_text` | BAL-2; FOLLOWUPS r2 send M-1 | `amount`, `fee`, `value` and the `getbalances` fields read from their JSON text, never an `f64`: `0.00150000` is 150,000 sat and `20999999.97690000` is 2,099,999,997,690,000 sat exactly; shown with 8 decimals and "sBTC" |
+| `balance_filter_and_split` | BAL-3 | only outputs whose `parent_descs` include an exported descriptor count; `confirmations` ≥ 1 Confirmed, 0 Unconfirmed |
+| `balance_member_rows` | BAL-4 | one row per member in export order, its receive label verbatim, change counted with its member; zero members folded under "Show members with no funds (<n>)" |
+| `balance_getbalances_line` | BAL-5 | a difference shows "Bitcoin Core counts <difference> sBTC in this wallet outside these members."; none when 0 |
+| `balance_refresh` | BAL-6 | on open, on Refresh, every 60 seconds while open |
+| `balance_rescan` | BAL-6, E15, E13 | `rescanblockchain`, then item 7's rule; its end clears N's amber text only |
+| `balance_amber_earlier_scan` | BAL-1, item 5a | the 5a amber text above every amount while it holds |
+| `receive_descriptor_r` | RCV-1; FOLLOWUPS r9 restore M1; PMD-7a, PMD-7b | R is the kept results' `WatchDescriptor` whose label begins `member (0, 0) ` and `change` false; several or none as PMD-7a and PMD-7b rule |
+| `receive_smallest_unused_index` | RCV-2, MD23-8 | `deriveaddresses` on R at `[i, i]` and `getreceivedbyaddress` minconf 0: the smallest i with 0 |
+| `receive_no_unused_address` | RCV-2 | 0 to 999 all used: the No unused address text |
+| `receive_api_address_request` | RCV-3 | card, keys and seat checks of §12.1, epoch 0, slot 0, index i, `change` false, the node's tip; other fields default |
+| `receive_address_ready` | RCV-4, RCV-5 | equal addresses: Address ready, the address in IBM Plex Mono, the panel, mr's trailer line verbatim in amber, then "This version cannot show it on a signer. On signet you may use it without that check." |
+| `receive_addresses_disagree` | RCV-4 | a fake Core address that differs: the disagree text, no address |
+| `receive_mr_refusal` | RCV-4 | code 1 or 2: §4.1.1's states, no address |
+| `receive_not_tied_repeats_line` | RCV-5, MD23-10 | after S5-2 the amber block repeats verify's last line |
+| `receive_same_until_payment` | RCV-7 | the same address until a payment shows; the "Shown until…" text |
+| `receive_open_rows_never` | RCV-8 | a `classic` card's open rows are watched and counted, never handed out |
+| `receive_hidden_while_check10_fails` | §12.2 Receive | no address while check 10 fails |
+| `mr_gui::receive_copy_clipboard_rule` (`crates/mr-gui/tests/balance_behaviour.rs`) | RCV-6 | Copy puts the address on the clipboard excluded from history where `arboard` offers it, and clears it after 60 seconds (fake clock); an OS where `arboard` offers no exclusion is a STOP |
+
+Regtest rows, `crates/refugium-view/tests/regtest_balance.rs` (`#[ignore]`; PMD-1):
+`regtest_receive_pay_next_index` (RCV-2, RCV-4, RCV-7: pay Receive's address, the same
+address shown until the payment shows, then the next index; mr's and Core's addresses
+equal) and `regtest_balance_split` (BAL-3, BAL-4: one unconfirmed and one confirmed
+payment counted under their member).
+
+GREEN: every row passes. Commits: RED; GREEN; fold.
+
+#### D23-7. Send: one unsigned PSBT
+
+Goal: §12.3 whole. Plan ids: `SND-1` disabled states, `SND-2` the amber texts, `SND-3`
+From, `SND-4` Pay to, `SND-5` Amount, `SND-6` Fee rate, `SND-7` "Amounts" (the
+strings sent), `SND-8` the own-address warning, `SND-9` Build, `SND-10` change
+address, `SND-11` the call, `SND-12` Not built, `SND-13` Review, `SND-14` Save.
+
+RED tests, `crates/refugium-view/tests/send.rs`:
+
+| Test | Pins | Expected |
+|---|---|---|
+| `send_disabled_states` | SND-1; JS-9 | disabled with check 10's text while it fails; the Reconnecting text during Reconnecting; the check-again text without kept results |
+| `send_amber_earlier_scan` | SND-2; JS-9 | 5a's text above From; "Only the outputs Bitcoin Core has found so far." with "Send everything" |
+| `send_from_list` | SND-3 | members with a 1-confirmation output, `wsh(` receive descriptor and an ` any time` label part, with label and confirmed sum |
+| `send_from_none` | SND-3 | "No member has confirmed funds yet." |
+| `send_from_taproot_greyed` | SND-3, MD23-17; JS-3 | the taproot text, not selectable |
+| `send_from_no_anytime_greyed` | SND-3; JS-4 | the "No path of this member spends at any time…" text |
+| `send_from_both_failing` | SND-3; PMD-7g | as PMD-7g rules |
+| `send_payto_invalid` | SND-4; JS-1 | `validateaddress` `isvalid` false: the refusal text, no `getaddressinfo`, Build disabled |
+| `send_payto_checked_blur_and_build` | SND-4 | `validateaddress` on focus loss and again on Build |
+| `send_payto_trim` | SND-4; PMD-7s | as PMD-7s rules |
+| `send_payto_getaddressinfo_on_n` | SND-8; FOLLOWUPS r1 send M-3, r6 send M-3 | `getaddressinfo` is called on wallet N's endpoint, only after `isvalid` true for the same text |
+| `send_payto_ismine_warning` | SND-8; JS-5 | `ismine` true: "This address belongs to this setup."; Build allowed |
+| `send_payto_testnet_address` | JS-2 | a `tb1q…` address is valid on signet and used as typed |
+| `send_amount_field` | SND-5; JS-6, JS-13; FOLLOWUPS r4 send M-2 | the regex, more than 0, at most the sum; `0,001`, `1,000`, `-1`, `1e3`, `+1`, a 9-decimal value, and a value past `u64` all refused with the Amount text |
+| `send_fee_field` | SND-6; JS-7, JS-13 | the regex and 1 to 1000; `0.5`, `5000`, `1.2345`, `1,5` refused with the Fee rate text |
+| `send_amount_strings` | SND-7; FOLLOWUPS r4 send N-1 | 150,000 sat sent as `"0.00150000"`; 1 BTC as `"1.00000000"`; fee `007` and `7` as `"7.000"`, `1.5` as `"1.500"` |
+| `send_everything` | SND-5, SND-11 | Amount is the inputs' sum; `subtractFeeFromOutputs` `[0]` |
+| `send_build_enabled` | SND-9 | Build enabled only when From is chosen and the other fields accepted |
+| `send_build_order` | SND-9 | change address, `listunspent`, `walletcreatefundedpsbt`, `decodepsbt`, stopping at the first refusal; "Building…"; fields read-only meanwhile |
+| `send_fields_after_error` | SND-9; FOLLOWUPS r5 send M-2 | after a refusal or error (R9, R10) the fields are editable and Build enabled |
+| `send_change_address` | SND-10, MD23-15 | Receive's items 1 to 4 on member (0, 0)'s change descriptor with `change` true; a disagree or refusal stops Send with that state |
+| `send_call_arguments` | SND-11, MD23-11, MD23-14 | named arguments exactly: every 1-confirmation output of From as `{"txid", "vout"}` with no `weight`; one output; `locktime` 0; `add_inputs` false, `changeAddress`, `fee_rate`, `replaceable` true; `bip32derivs` true; on wallet N |
+| `send_not_built` | SND-12, R9 | Core's refusal: "Bitcoin Core refused: " and the message verbatim |
+| `send_review` | SND-13 | outputs, the change marked "Change, back to this setup" (none at `changepos` -1), the fee, the inputs' count and sum; the "Not signed…" text with the any-time parts joined by " or " |
+| `send_review_fee_warning` | SND-13 | fee more than a tenth of the amount: the warning |
+| `send_change_drops_psbt` | SND-9; JS-11 | any field change removes the Review and the PSBT and enables Build; Save never without its Review |
+| `send_save_binary` | SND-14, MD23-13; PMD-4 | the file holds the base64-decoded BIP 174 bytes; default name `unsigned.psbt`; asks before replacing; "Saved to <path>." and the "same coins" line |
+| `send_reconnecting_drops_unsaved` | SND-1, Reconnecting item 1; JS-12 | Send disabled, fields kept, the unsaved PSBT dropped; after Reconnecting the check-again text |
+| `send_one_member_per_psbt` | JS-8 | inputs are never taken from two members |
+| `send_not_signed_documentation` | JS-10, JS-14 | the "same coins" and "Not signed" texts present |
+
+Regtest rows, `crates/refugium-view/tests/regtest_send.rs` (`#[ignore]`; PMD-1):
+`regtest_send_psbt_member_inputs_only` (SND-11, SND-13, SND-14: fund member (0, 0),
+build, save; `decodepsbt` of the saved file shows only that member's inputs, the
+change at member (0, 0)'s change chain, `bip32_derivs` present),
+`regtest_send_everything_no_change` (SND-11: one output, no change) and
+`regtest_amount_strings_accepted` (SND-7: the spec's accepted and refused strings,
+run against Core 31.1 exactly as §12.3 "Amounts" lists them).
+
+GREEN: every row passes. Commits: RED; GREEN; fold.
+
+#### D23-8. Round close: per-screen checks and the signet walk
+
+Goal: lane U's "Done when, per screen" for every screen this round adds (Node, Create
+1 to 5, Restore 1 to 6, Balance, Receive, Send), and the journey walk with Brian.
+
+RED tests, `crates/mr-gui/tests/round_screens.rs` plus the existing harness files:
+
+| Test | Pins | Expected |
+|---|---|---|
+| `round_screens_contrast` | lane U | text 4.5:1, controls 3:1 on every new screen |
+| `round_screens_min_target` | lane U | every control at least 44 px |
+| `round_screens_keyboard` | lane U | keyboard-only traversal with the focus ring visible |
+| `round_screens_accessible_names` | lane U, PMD-5 | every icon-only control named; the Password field as PMD-5 rules |
+| `round_entry_points` | PMD-6 | as PMD-6 rules |
+| `mr_gui::xvfb::xvfb_round_restore_window` (`crates/mr-gui/tests/xvfb.rs`) | lane U | a real window opens Restore, Balance and Send |
+
+There is no mockup for these screens (the mockups predate R1), so no screenshot
+comparison runs; the screens render the model's texts, which the model tests pin.
+
+Then the **signet walk** (Brian's machine, a synced signet Core 31.1): the
+coordinator walks with Brian (user CLAUDE.md, "Walk the journey WITH the user")
+through Create with the bacon and zebra records, Restore of the minted card, Receive,
+a deposit from a signet faucet, Balance, and Send to a saved PSBT, asking at each step
+what Brian holds, what Refugium does, and what else he might do. Findings go to
+`design/agent-reports/gui-d23-signet-walk.md`; each divergence is classified as the
+directive says, and only one worse than telling the user nothing earns a change.
+
+GREEN: the six rows pass and the walk's report is committed. Commits: RED; GREEN;
+the walk report on its own.
+
+#### D23 gates (every phase close, and every fold)
+
+Every CI job of refugium-wallet, from `.github/workflows/ci.yml` and `g13.yml`, run
+locally through the flake devShells where they can be, and otherwise as green CI on
+the phase's head:
+
+| Job | Commands | Where |
+|---|---|---|
+| `linux` | `cargo fmt --all --check`; `cargo nextest run --locked --workspace --all-targets --no-fail-fast`; `cargo test --locked --workspace --doc`; `cargo clippy --locked --workspace --all-targets -- -D warnings`; the same clippy with `--target x86_64-pc-windows-gnu` (each inside `nix develop .#`) | local |
+| `windows` | nextest, doc tests and clippy with `--target x86_64-pc-windows-gnu` on a Windows host | CI on the head |
+| `policy` | `bash scripts/deny.sh --self-test`; `bash scripts/codec-check.sh`; `bash scripts/codec-check.sh --self-test`; `bash scripts/check-unwrap-deny.sh` | local |
+| `xvfb` | `scripts/xvfb-tests.sh` inside `nix develop .#xvfb` | local |
+| `g13` | `bash scripts/g13-repro.sh linux-portable windows linux-nix-native` and its G-8 self-test, inside `nix develop .#g13` | CI on the head (self-hosted) |
+| `regtest` (new in D23-2) | `scripts/regtest.sh <core-31.1-bin>` and `scripts/regtest.sh <core-26.0-bin>` | local and CI |
+
+Never `--release` (the profiles are `opt-level = 2` with debug assertions). Capture
+each run once to a file and grep it. A phase close also runs its own RED rows by exact
+name (`cargo nextest run --locked -E 'test(/^<name>$/)'` per row, or one `-E` joining
+them with `|`), quotes the matched count against this lane's table for that phase,
+and a short or empty count is a FAIL. The signet walk (D23-8) runs on Brian's
+machine only.
+
+#### Implementer protocol (D23)
+
+- **Opus implements**, one implementer per phase, in a git worktree under
+  `/scratch/code/shibboleth/` (never `/tmp`), on a branch `build/d23-<phase>` off the
+  previous phase's merged head.
+- **Test-first.** The RED commit holds the phase's RED rows and nothing else that
+  makes them pass; each fails (or fails to compile) for the reason its row names. Then
+  GREEN. A row that passes at RED is reported, not deleted.
+- **Judgement, within the spec.** The implementer chooses names of private items,
+  module layout inside the crates fixed above, and Slint layout. It never chooses
+  behaviour, text, an order of calls, a state, or a default the spec does not give.
+- **STOP and ask** on any point the spec leaves undecided that the phase needs, and
+  on any row whose expected value the build contradicts (for example the §8.3 example
+  card). A STOP is written to `design/agent-reports/gui-d23-<phase>-stop-<n>.md`
+  with: the question, where the spec is silent or contradicts itself (section and
+  quote), the options, the implementer's recommendation, and what the phase can
+  continue meanwhile. The implementer continues every row the STOP does not touch and
+  never picks an option itself.
+- **No secret** in any test or fixture other than the public signet test wallets.
+- After each phase: a mandatory whole-diff adversarial review on the phase's head
+  (`design/agent-reports/whole-diff-gui-d23-<phase>.md`), Opus, to 0 Critical / 0
+  Important; Minors and Nits to `design/FOLLOWUPS.md` as `deferred-minor`.
+
+#### D23 measurement points (the slim-plan trial)
+
+The coordinator records, per phase, in `design/agent-reports/gui-d23-trial-metrics.md`
+(one row per phase, appended at each close), so this trial can be set beside the
+mr-codec API build (mnemonic-refugium PR 104, a detailed spec and a zero-judgement
+plan):
+
+| Measure | How |
+|---|---|
+| Commits | RED, GREEN and fold commits, counted from `git log` on the phase branch |
+| RED rows | planned (this lane) against written, and rows added by the implementer |
+| STOPs | count; per STOP its id, whether the spec was silent or contradictory, and Brian's ruling |
+| Undecided points found later | review findings that are spec gaps the implementer filled instead of stopping |
+| Review | rounds to 0 C / 0 I; C/I/M/N per round; for each re-review, how many findings came from the previous fold |
+| Gate failures | gate runs that failed before the phase's first green gate, by job |
+| Size | lines added and removed (`git diff --stat`), tests added |
+| Time | wall-clock from branch creation to the phase's merge |
+
+#### D23 coverage of the spec's behaviour tables
+
+Generated from the phase tables above by `python3 scripts/plan-d23-coverage.py design/IMPLEMENTATION_PLAN_mr_gui_v1.md` (row id, test, phase); `--check` fails when this table is stale or a row has no test. Every row of each table
+has at least one test; the totals are under the table.
+
+| Spec table | Row | Tests (phase) |
+|---|---|---|
+| Checks table (§4.2.1) | CHK-1 | `check_1_cookie_unreadable` (D23-2) |
+| Checks table (§4.2.1) | CHK-2 | `check_2_not_reachable` (D23-2) |
+| Checks table (§4.2.1) | CHK-2a | `check_2a_starting` (D23-2) |
+| Checks table (§4.2.1) | CHK-3 | `check_3_wrong_credentials` (D23-2) |
+| Checks table (§4.2.1) | CHK-4 | `check_4_node_too_old` (D23-2); `regtest_core26_checks_pass` (D23-2) |
+| Checks table (§4.2.1) | CHK-5 | `check_5_wrong_network` (D23-2) |
+| Checks table (§4.2.1) | CHK-6 | `check_6_syncing` (D23-2); `checks_6_7_rerun` (D23-2) |
+| Checks table (§4.2.1) | CHK-7 | `check_7_tip_old` (D23-2); `checks_6_7_rerun` (D23-2) |
+| Checks table (§4.2.1) | CHK-8 | `check_8_wallets_disabled` (D23-2) |
+| Checks table (§4.2.1) | CHK-9 | `check_9_pruned` (D23-2) |
+| Checks table (§4.2.1) | CHK-10 | `check_10_scanning` (D23-2); `check_10_not_during_reconnecting_or_run` (D23-2) |
+| Checks table (§4.2.1) | CHK-NE | `check_node_error_at_connect` (D23-2) |
+| Replies after Connect (§4.2.1) | R0 | `reply_r0_in_flight_at_reconnecting` (D23-2); `reply_r0_in_flight_at_connect` (D23-2) |
+| Replies after Connect (§4.2.1) | R1 | `reply_r1_http_401` (D23-2); `regtest_restart_gives_reconnecting` (D23-2) |
+| Replies after Connect (§4.2.1) | R2 | `reply_r2_warmup` (D23-2); `regtest_restart_gives_reconnecting` (D23-2) |
+| Replies after Connect (§4.2.1) | R3 | `reply_r3_wallet_not_found` (D23-2); `regtest_restart_gives_reconnecting` (D23-2) |
+| Replies after Connect (§4.2.1) | R4 | `reply_r4_no_reply` (D23-2); `reply_r4_http_503` (D23-2); `regtest_restart_gives_reconnecting` (D23-2) |
+| Replies after Connect (§4.2.1) | R5 | `reply_r5_wallet_already_loading` (D23-2) |
+| Replies after Connect (§4.2.1) | R6 | `reply_r6_already_loaded` (D23-2) |
+| Replies after Connect (§4.2.1) | R7 | `reply_r7_currently_rescanning` (D23-2) |
+| Replies after Connect (§4.2.1) | R8 | `reply_r8_core_refused` (D23-2); `watch_poll_replies` (D23-5) |
+| Replies after Connect (§4.2.1) | R9 | `reply_r9_not_built` (D23-2); `send_not_built` (D23-7) |
+| Replies after Connect (§4.2.1) | R10 | `reply_r10_node_error` (D23-2); `reply_r10_retry_states_by_checks_table` (D23-2); `run_e24_r9_r10_no_run` (D23-5) |
+| Replies after Connect (§4.2.1) | R11 | `reply_r11_result_used` (D23-2) |
+| One Core job at a time and N's facts (§4.2.1, §12.1) | JOB-1 | `one_core_job_at_a_time` (D23-2); `run_e02_open_step_during_job_disabled` (D23-5); `run_e03_open_step_no_job` (D23-5) |
+| One Core job at a time and N's facts (§4.2.1, §12.1) | FACTS | `run_facts_per_wallet` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E1 | `run_e01_input_change_clears_results` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E2 | `run_e02_open_step_during_job_disabled` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E3 | `run_e03_open_step_no_job` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E4 | `run_e04_check` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E5 | `run_e05_watch_this_setup` (D23-5); `regtest_restore_fresh_watching` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E6 | `run_e06_try_again_retry_kept_results` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E7 | `run_e07_create_the_wallet` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E8 | `run_e08_back_at_wallet_file_screen` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E9 | `run_e09_wallet_unusable` (D23-5); `regtest_wallet_unusable` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E10 | `run_e10_earlier_scan` (D23-5); `regtest_restore_second_session_earlier_scan` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E11 | `run_e11_import_unfinished_5b` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E12 | `run_e12_scanned_5c` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E13 | `run_e13_end_without_error` (D23-5); `regtest_restore_fresh_watching` (D23-5); `regtest_restore_second_session_earlier_scan` (D23-5); `balance_rescan` (D23-6) |
+| Step 6's run state, per wallet N (§12.1) | E14 | `run_e14_import_failed` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E15 | `run_e15_rescan` (D23-5); `balance_rescan` (D23-6) |
+| Step 6's run state, per wallet N (§12.1) | E16 | `run_e16_reconnecting_ends` (D23-5); `regtest_restart_during_import` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E17 | `run_e17_giveup` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E18 | `run_e18_reconnecting_starts` (D23-5); `regtest_restart_during_import` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E19 | `run_e19_r5_loading` (D23-5); `regtest_restore_loading_and_loaded` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E20 | `run_e20_r6_loaded` (D23-5); `regtest_restore_loading_and_loaded` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E21 | `run_e21_r7_rescanning` (D23-5); `regtest_rescan_during_import` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E22 | `run_e22_r8_core_refused` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E23 | `run_e23_r11_result_used` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E24 | `run_e24_r9_r10_no_run` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E25 | `run_e25_connect` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E26 | `run_e26_r11_no_run` (D23-5); `balance_no_amounts_during_rescan` (D23-6) |
+| Step 6's run state, per wallet N (§12.1) | E27 | `run_e27_r0_dropped` (D23-5) |
+| Step 6's run state, per wallet N (§12.1) | E28 | `run_e28_giveup_retry` (D23-5) |
+| Step 5 states (§12.1) | S5-1 | `check_s5_1_checked` (D23-4) |
+| Step 5 states (§12.1) | S5-2 | `check_s5_2_not_every_seat_tied` (D23-4) |
+| Step 5 states (§12.1) | S5-3 | `check_s5_3_nothing_to_watch` (D23-4) |
+| Step 5 states (§12.1) | S5-4 | `check_s5_4_export_refused` (D23-4) |
+| Step 5 states (§12.1) | S5-5 | `check_s5_5_verify_refused` (D23-4) |
+| Balance and Receive (§12.2) | BAL-1 | `balance_shown_only_when` (D23-6); `balance_amounts_while_watching` (D23-6); `balance_no_amounts_during_rescan` (D23-6); `balance_uses_kept_results_export` (D23-6); `balance_amber_earlier_scan` (D23-6) |
+| Balance and Receive (§12.2) | BAL-2 | `amounts_from_decimal_text` (D23-6) |
+| Balance and Receive (§12.2) | BAL-3 | `balance_filter_and_split` (D23-6); `regtest_balance_split` (D23-6) |
+| Balance and Receive (§12.2) | BAL-4 | `balance_member_rows` (D23-6); `regtest_balance_split` (D23-6) |
+| Balance and Receive (§12.2) | BAL-5 | `balance_getbalances_line` (D23-6) |
+| Balance and Receive (§12.2) | BAL-6 | `balance_refresh` (D23-6); `balance_rescan` (D23-6) |
+| Balance and Receive (§12.2) | RCV-1 | `receive_descriptor_r` (D23-6) |
+| Balance and Receive (§12.2) | RCV-2 | `receive_smallest_unused_index` (D23-6); `receive_no_unused_address` (D23-6); `regtest_receive_pay_next_index` (D23-6) |
+| Balance and Receive (§12.2) | RCV-3 | `receive_api_address_request` (D23-6) |
+| Balance and Receive (§12.2) | RCV-4 | `receive_address_ready` (D23-6); `receive_addresses_disagree` (D23-6); `receive_mr_refusal` (D23-6); `regtest_receive_pay_next_index` (D23-6) |
+| Balance and Receive (§12.2) | RCV-5 | `receive_address_ready` (D23-6); `receive_not_tied_repeats_line` (D23-6) |
+| Balance and Receive (§12.2) | RCV-6 | `mr_gui::receive_copy_clipboard_rule` (D23-6) |
+| Balance and Receive (§12.2) | RCV-7 | `receive_same_until_payment` (D23-6); `regtest_receive_pay_next_index` (D23-6) |
+| Balance and Receive (§12.2) | RCV-8 | `receive_open_rows_never` (D23-6) |
+| Send (§12.3) | SND-1 | `send_disabled_states` (D23-7); `send_reconnecting_drops_unsaved` (D23-7) |
+| Send (§12.3) | SND-2 | `send_amber_earlier_scan` (D23-7) |
+| Send (§12.3) | SND-3 | `send_from_list` (D23-7); `send_from_none` (D23-7); `send_from_taproot_greyed` (D23-7); `send_from_no_anytime_greyed` (D23-7); `send_from_both_failing` (D23-7) |
+| Send (§12.3) | SND-4 | `send_payto_invalid` (D23-7); `send_payto_checked_blur_and_build` (D23-7); `send_payto_trim` (D23-7) |
+| Send (§12.3) | SND-5 | `send_amount_field` (D23-7); `send_everything` (D23-7) |
+| Send (§12.3) | SND-6 | `send_fee_field` (D23-7) |
+| Send (§12.3) | SND-7 | `send_amount_strings` (D23-7); `regtest_amount_strings_accepted` (D23-7) |
+| Send (§12.3) | SND-8 | `send_payto_getaddressinfo_on_n` (D23-7); `send_payto_ismine_warning` (D23-7) |
+| Send (§12.3) | SND-9 | `send_build_enabled` (D23-7); `send_build_order` (D23-7); `send_fields_after_error` (D23-7); `send_change_drops_psbt` (D23-7) |
+| Send (§12.3) | SND-10 | `send_change_address` (D23-7) |
+| Send (§12.3) | SND-11 | `send_everything` (D23-7); `send_call_arguments` (D23-7); `regtest_send_psbt_member_inputs_only` (D23-7); `regtest_send_everything_no_change` (D23-7) |
+| Send (§12.3) | SND-12 | `send_not_built` (D23-7) |
+| Send (§12.3) | SND-13 | `send_review` (D23-7); `send_review_fee_warning` (D23-7); `regtest_send_psbt_member_inputs_only` (D23-7) |
+| Send (§12.3) | SND-14 | `send_save_binary` (D23-7); `regtest_send_psbt_member_inputs_only` (D23-7) |
+| Create journeys (§8.3) | JC-1 | `create_step3_seed_refused` (D23-3) |
+| Create journeys (§8.3) | JC-2 | `create_step3_mk1_plate_accepted` (D23-3) |
+| Create journeys (§8.3) | JC-3 | `create_step4_wrong_path_refusal` (D23-3) |
+| Create journeys (§8.3) | JC-4 | `create_keys_cleared_on_step1_change` (D23-3); `create_key_cleared_on_letter_change` (D23-3) |
+| Create journeys (§8.3) | JC-5 | `create_step3_slip132_refused` (D23-3) |
+| Create journeys (§8.3) | JC-6 | `create_step4_minted_seeds_legend` (D23-3) |
+| Create journeys (§8.3) | JC-7 | `create_step4_mint_disabled` (D23-3) |
+| Create journeys (§8.3) | JC-8 | `create_step4_mint_twice` (D23-3) |
+| Create journeys (§8.3) | JC-9 | `create_close_question_unsaved` (D23-3) |
+| Create journeys (§8.3) | JC-10 | `create_step2_role_values` (D23-3) |
+| Create journeys (§8.3) | JC-11 | `create_step2_letter_table` (D23-3); `create_step4_typed_letter_amber` (D23-3) |
+| Restore journeys (§12.1) | JR-1 | `restore_card_capitals_and_spaces` (D23-4) |
+| Restore journeys (§12.1) | JR-2 | `restore_card_line_mr1` (D23-4) |
+| Restore journeys (§12.1) | JR-3 | `restore_digest_empty_allowed` (D23-4) |
+| Restore journeys (§12.1) | JR-4 | `restore_set_id_in_digest` (D23-4) |
+| Restore journeys (§12.1) | JR-5 | `check_s5_4_export_refused` (D23-4) |
+| Restore journeys (§12.1) | JR-6 | `check_plates_unbound_any_order` (D23-4) |
+| Restore journeys (§12.1) | JR-7 | `check_plate_of_another_wallet` (D23-4) |
+| Restore journeys (§12.1) | JR-8 | `check_s5_2_not_every_seat_tied` (D23-4) |
+| Restore journeys (§12.1) | JR-9 | `restore_seat_check_entries` (D23-4) |
+| Restore journeys (§12.1) | JR-10 | `check_waits_for_synced` (D23-4) |
+| Restore journeys (§12.1) | JR-11 | `run_e10_earlier_scan` (D23-5); `regtest_restore_second_session_earlier_scan` (D23-5) |
+| Restore journeys (§12.1) | JR-12 | `watch_item5_scanning` (D23-5) |
+| Restore journeys (§12.1) | JR-13 | `watch_item4_wallet_unusable` (D23-5); `regtest_wallet_unusable` (D23-5) |
+| Restore journeys (§12.1) | JR-14 | `run_e10_earlier_scan` (D23-5) |
+| Restore journeys (§12.1) | JR-15 | `run_e02_open_step_during_job_disabled` (D23-5) |
+| Restore journeys (§12.1) | JR-16 | `run_e08_back_at_wallet_file_screen` (D23-5) |
+| Restore journeys (§12.1) | JR-17 | `run_facts_per_wallet` (D23-5) |
+| Restore journeys (§12.1) | JR-18 | `run_e21_r7_rescanning` (D23-5) |
+| Restore journeys (§12.1) | JR-19 | `run_e16_reconnecting_ends` (D23-5); `run_e18_reconnecting_starts` (D23-5) |
+| Restore journeys (§12.1) | JR-20 | `run_journey_seat_checks_then_restart` (D23-5) |
+| Restore journeys (§12.1) | JR-21 | `run_e25_connect` (D23-5) |
+| Restore journeys (§12.1) | JR-22 | `giveup_after_10_minutes` (D23-2); `run_e17_giveup` (D23-5) |
+| Send journeys (§12.3) | JS-1 | `send_payto_invalid` (D23-7) |
+| Send journeys (§12.3) | JS-2 | `send_payto_testnet_address` (D23-7) |
+| Send journeys (§12.3) | JS-3 | `send_from_taproot_greyed` (D23-7) |
+| Send journeys (§12.3) | JS-4 | `send_from_no_anytime_greyed` (D23-7) |
+| Send journeys (§12.3) | JS-5 | `send_payto_ismine_warning` (D23-7) |
+| Send journeys (§12.3) | JS-6 | `send_amount_field` (D23-7) |
+| Send journeys (§12.3) | JS-7 | `send_fee_field` (D23-7) |
+| Send journeys (§12.3) | JS-8 | `send_one_member_per_psbt` (D23-7) |
+| Send journeys (§12.3) | JS-9 | `send_disabled_states` (D23-7); `send_amber_earlier_scan` (D23-7) |
+| Send journeys (§12.3) | JS-10 | `send_not_signed_documentation` (D23-7) |
+| Send journeys (§12.3) | JS-11 | `send_change_drops_psbt` (D23-7) |
+| Send journeys (§12.3) | JS-12 | `send_reconnecting_drops_unsaved` (D23-7) |
+| Send journeys (§12.3) | JS-13 | `send_amount_field` (D23-7); `send_fee_field` (D23-7) |
+| Send journeys (§12.3) | JS-14 | `send_not_signed_documentation` (D23-7) |
+
+Totals: Checks table (§4.2.1): 12 rows, 16 row-test links; Replies after Connect (§4.2.1): 12 rows, 22 row-test links; One Core job at a time and N's facts (§4.2.1, §12.1): 2 rows, 4 row-test links; Step 6's run state, per wallet N (§12.1): 28 rows, 41 row-test links; Step 5 states (§12.1): 5 rows, 5 row-test links; Balance and Receive (§12.2): 14 rows, 28 row-test links; Send (§12.3): 14 rows, 33 row-test links; Create journeys (§8.3): 11 rows, 13 row-test links; Restore journeys (§12.1): 22 rows, 26 row-test links; Send journeys (§12.3): 14 rows, 16 row-test links.
+
+#### D23 follow-up reconciliation
+
+Every open item of `ui-spec-d23-r1-deferred-minors` to `ui-spec-d23-r11-deferred-minors`
+and `ui-spec-d23-r9-must-decide`, whose owning phase was "GUI plan update
+(create/restore)". **Assigned**: built in that phase, with the named test, as the
+reading the frozen spec already gives. **PMD-7x**: needs Brian's ruling (below); built
+in that phase to the ruling. **Deferred**: spec text with no build effect, or a change
+to decided behaviour that fails closed; owning phase "UI spec draft 24" (the next spec
+round after this build). **Closed**: an earlier fold closed it; the named test
+confirms.
+
+| Item | Disposition | Phase | Test |
+|---|---|---|---|
+| r1 create M-1 (§8.4 "unchanged" vs "cited") | Deferred (spec text) | UI spec draft 24 | none |
+| r1 create M-2 (Guided consent detection) | Assigned: a refusal "names" a consent when its `mr: ` line contains that flag | D23-3 | `create_step4_consents`, `create_step4_guided_consent_text` |
+| r1 create M-3 (sibling form) | PMD-2 | D23-3 | `create_step2_sibling_list` |
+| r1 create M-4 (Mint waits for Synced) | Deferred (decided; fails closed) | UI spec draft 24 | none |
+| r1 create M-5 (file-entropy ruling only in the header) | Deferred (spec text; Refugium takes no entropy) | UI spec draft 24 | none |
+| r1 create N-1 (example omits `--template-preset`) | Assigned: the example test names `owner-heir` | D23-0 | `api_create_spec_example_card` |
+| r1 restore M1 (several member (0, 0) descriptors) | PMD-7a | D23-6 | `receive_descriptor_r` |
+| r1 restore M2 (legend lacks four flags) | Deferred (spec text; the panel shows mr's text) | UI spec draft 24 | none |
+| r1 restore M3 (`-keypool` prerequisite) | Deferred (spec text; export prints it in the panel) | UI spec draft 24 | none |
+| r1 restore M4 (`txcount` over several import calls) | Assigned: before the first call, after the last | D23-5 | `watch_item7_rescan_rule` |
+| r1 restore M5 (digest spaces) | Assigned: sent as its 16 digits | D23-4 | `restore_digest_sent_without_spaces` |
+| r1 restore M6 (no member (0, 0) descriptor) | PMD-7b | D23-6 | `receive_descriptor_r` |
+| r1 send M-1 (Windows cookie order) | PMD-7c | D23-2 | `default_cookie_paths` |
+| r1 send M-2 (check 1's `rpcauth` wording) | Deferred (spec text) | UI spec draft 24 | none |
+| r1 send M-3 (`getaddressinfo` endpoint) | Assigned: on wallet N, as every wallet call of the round | D23-7 | `send_payto_getaddressinfo_on_n` |
+| r2 create M-1 (`-tr` offered, Send refuses it) | Deferred (spec text) | UI spec draft 24 | none |
+| r2 create M-2 (sibling tick wording) | Deferred (spec text) | UI spec draft 24 | none |
+| r2 create M-3 (legend lines; step 2 complete) | Legend part deferred (UI spec draft 24); completeness PMD-7d | D23-3 | `create_step2_complete` |
+| r2 create N-1 (create's `--keys` legend names Restore's field) | Deferred (spec text) | UI spec draft 24 | none |
+| r2 restore M1 (locked outputs) | Deferred (Refugium locks nothing) | UI spec draft 24 | none |
+| r2 restore M2 (`txcount` "before" for 5b and Rescan) | Assigned: before the first `rescanblockchain` | D23-5 | `watch_5b_and_rescan_txcount` |
+| r2 restore M3 | Closed by the r7 fold | D23-5 | `run_e11_import_unfinished_5b` |
+| r2 restore M4 (blank lines refused) | PMD-7e | D23-4 | `restore_blank_lines` |
+| r2 restore M5 (`loadwallet` catch-up has no text) | Deferred (UX text) | UI spec draft 24 | none |
+| r2 restore M6 (no `mk repair` legend) | Deferred (spec text) | UI spec draft 24 | none |
+| r2 send M-1 (`fee`, `value` as decimal text) | Assigned: "every amount Core returns" (§12.2) | D23-6 | `amounts_from_decimal_text` |
+| r2 send M-2 ("quorum path only" wording) | Deferred (spec text) | UI spec draft 24 | none |
+| r2 send M-3 (Send call with no reply) | Closed by row R4 (every call) | D23-2 | `reply_r4_no_reply` |
+| r2 send M-4 (no default cookie) | PMD-7f | D23-2 | `default_cookie_paths` |
+| r2 send N-1 (`tr(` and no any-time part) | PMD-7g | D23-7 | `send_from_both_failing` |
+| r3 create M-1 (fingerprint `00000000` record) | Deferred (mr refuses; fails closed) | UI spec draft 24 | none |
+| r3 create M-2 (`@j=@j=`) | PMD-7h | D23-3 | `create_step3_key_normalisation` |
+| r3 create M-3 (`--network main` legend) | Deferred (spec text) | UI spec draft 24 | none |
+| r3 create N-1 (letter table from `block_table()`) | Assigned: rendered from the call, pinned by a test | D23-3 | `create_step2_letter_table` |
+| r3 restore M1 (unbound plates, no hint) | Deferred (spec text) | UI spec draft 24 | none |
+| r3 send M-1 (checks 1 to 9 only at Connect) | Deferred (decided) | UI spec draft 24 | none |
+| r3 send M-2 (check 10 triggers for Send) | Deferred (decided: Send is disabled while check 10 fails) | UI spec draft 24 | none |
+| r3 send M-3 (change derived with "Send everything") | Deferred (decided order; fails closed) | UI spec draft 24 | none |
+| r3 send N-1 (change step reuses Receive's text) | Deferred (spec text) | UI spec draft 24 | none |
+| r4 create M-1 (create's `--keys` legend) | Deferred (spec text) | UI spec draft 24 | none |
+| r4 create M-2 (Minted `--seeds` legend names argv seeds) | Deferred (secret handling, never gates; waits on `mr-create-seeds-from-file`) | UI spec draft 24 | none |
+| r4 create M-3 (SLIP-132 check after trimming) | PMD-7h | D23-3 | `create_step3_key_normalisation` |
+| r4 restore M1 (record refusal names kit notes) | Deferred (spec text) | UI spec draft 24 | none |
+| r4 restore M2 (whitespace rule per line) | Assigned: per value, each card line a value | D23-1 | `whitespace_rule_per_value` |
+| r4 restore M3 | Closed by the r7 fold | D23-5 | `run_e11_import_unfinished_5b` |
+| r4 send M-1 (Not built wording not adopted) | Closed by row R10 | D23-2 | `reply_r10_node_error` |
+| r4 send M-2 (`u64` overflow) | Assigned: a value past `u64` is more than the maximum: the field's text | D23-7 | `send_amount_field`, `send_fee_field` |
+| r4 send M-3 ("Change connection…" after Give-up) | Deferred (new control) | UI spec draft 24 | none |
+| r4 send M-4 (Pay to spaces) | PMD-7s | D23-7 | `send_payto_trim` |
+| r4 send N-1 (whole part 0) | Assigned: §12.3's own example `"0.00150000"` | D23-7 | `send_amount_strings` |
+| r5 create M-1 (Advanced to Guided) | PMD-7i | D23-3 | `create_step1_advanced_to_guided` |
+| r5 create N-1 ("Cleared" text lifetime) | PMD-7j | D23-3 | `create_cleared_text_lifetime` |
+| r5 restore M1 (Give-up text during start-up) | Deferred (decided text) | UI spec draft 24 | none |
+| r5 restore M2 (R8's shutdown parenthetical) | Deferred (spec text; item 7 always runs after an import) | UI spec draft 24 | none |
+| r5 restore M3 (HTTP 503) | PMD-7k | D23-2 | `reply_r4_http_503` |
+| r5 send M-1 (Give-up text) | Deferred (as r5 restore M1) | UI spec draft 24 | none |
+| r5 send M-2 (R10 during Build) | Assigned: "after a refusal or error the fields are editable again" (§12.3 Build) | D23-7 | `send_fields_after_error` |
+| r5 send M-3 (input change during a run) | Closed by the r5 fold | D23-5 | `run_e02_open_step_during_job_disabled` |
+| r6 restore M1 (poll replies during an import) | PMD-7l | D23-5 | `watch_poll_replies` |
+| r6 send M-1 (states 6 and 7 re-run) | PMD-7m | D23-2 | `checks_6_7_rerun` |
+| r6 send M-2 (Amount equal to the sum) | Deferred (advice text) | UI spec draft 24 | none |
+| r6 send M-3 (`getaddressinfo` on N) | Assigned (as r1 send M-3) | D23-7 | `send_payto_getaddressinfo_on_n` |
+| r7 restore M1 (Rescan's end screen) | Assigned: N becomes Watching; the open screen stays, Balance refreshes | D23-5 | `run_e13_end_without_error` |
+| r7 restore M2 (5b's first rescan has no progress) | PMD-7n | D23-5 | `watch_5b_progress` |
+| r7 restore M3 | Closed by the r8 fold | D23-5 | `run_e02_open_step_during_job_disabled` |
+| r8 restore M1 (second Rescan) | Closed by the r8 fold | D23-5 | `run_e15_rescan` |
+| r8 restore M2 (§12.2 after E4) | Assigned: the kept results' export (§4.2.1 "step 6's kept results") | D23-6 | `balance_uses_kept_results_export` |
+| r8 restore M3 (Check during a Rescan) | Closed by the r8 fold | D23-5 | `run_e04_check` |
+| r9 must-decide (Check as a job) | Closed by the r9 fold | D23-5 | `run_e04_check`, `run_e02_open_step_during_job_disabled` |
+| r9 restore M1 (Receive without kept results) | Assigned: R from the kept results' export | D23-6 | `receive_descriptor_r` |
+| r9 restore M2 (Balance after a failed run) | PMD-7o | D23-6 | `balance_amounts_while_watching` |
+| r9 restore M3 (amounts between Rescan passes) | PMD-7p | D23-6 | `balance_no_amounts_during_rescan` |
+| r9 restore M4 (R10's Retry content failures) | Assigned: the checks table classifies a check's content | D23-2 | `reply_r10_retry_states_by_checks_table` |
+| r10 restore M1 (E18 and a running mr worker) | Assigned: row E1's "state before Check"; only the newest Check's result is used | D23-5 | `run_e18_reconnecting_starts` |
+| r10 restore N1 (fold record text) | Deferred (no build effect) | UI spec draft 24 | none |
+| r11 restore M1 (E4 and E24's "state before Check") | Assigned: step 5's state and results before that Check was pressed | D23-5 | `run_e24_r9_r10_no_run` |
+| r11 restore M2 (when Check is enabled after E24) | Assigned: once R10's Retry has passed checks 1 to 9 (Synced) | D23-5 | `run_e24_r9_r10_no_run` |
+| r11 restore N1 (Set id lines after E24) | PMD-7q | D23-5 | `run_e24_r9_r10_no_run` |
+
+#### D23 must-decides (Brian rules before the build starts)
+
+Each has more than one reasonable answer the spec does not settle and that a phase
+needs; the rows that depend on one say so. Recommendations are the author's.
+
+- **PMD-1 The network seam for regtest rows.** The round is signet only (§4.2.1), but
+  Core regtest is the only node CI can run (a fresh private signet stays in initial
+  block download). (a) `refugium-node` and the mr calls take one network value fixed
+  to Signet in the binary; the regtest rows alone construct it as Regtest (chain
+  `regtest`, port 18443, `Network::Regtest` for mr), through a constructor behind a
+  `test-regtest` cargo feature that no release build enables (the regtest job checks it
+  with `cargo tree -e features`); (b) no
+  regtest rows: fake-Core tests only, plus the D23-8 signet walk; (c) a private signet
+  with a mining script in CI. **Recommend (a)**: the spec's own Core claims were run
+  on regtest; (b) leaves the scan, import and PSBT sequences untested against a real
+  Core. If mr refuses a signet-minted card on `Network::Regtest`, the regtest rows use
+  a card minted on regtest from the same records, and the implementer reports it.
+- **PMD-2 The sibling list's form** (FOLLOWUPS r1 create M-3). §8.3 step 2 says one
+  `sibling` value per card and its plates in `sibling_keys`, with `card_order` and
+  `key_owner` as the API spec §3.6 says, but not the fields. (a) Per listed card, a
+  "Card strings" field and a "Plates" field with Restore's acceptance rules (§12.1),
+  `sibling` the card's lines joined by one space; (b) not offered this round: only the
+  tick, and without it mr's refusal stands; (c) one free-text field per card passed
+  as typed. **Recommend (b)**: every seed this round is new, the tick covers the
+  journey, and (a) needs field texts and an md1 keyless case the spec does not give.
+- **PMD-3 "Print…" this round** (§8.3 Minted; §10.4). Slint has no print API and the
+  plan's A11 print export is not built. (a) "Print…" is shown disabled with "Printing
+  is not part of this version: save the text file and print it." and the close
+  question counts only Save; (b) "Print…" writes a PDF through a new crate; (c) it
+  opens the saved text file with the OS's default program. **Recommend (a)**.
+- **PMD-4 The save dialogs** ("Save as text file…", "Save unsigned PSBT…"). No native
+  file dialog crate is in the graph. (a) An in-app dialog: a path field with the
+  default name in the home directory, "Save", and the replace question; (b) the `rfd`
+  crate (new to the graph, a portal or GTK dependency on Linux, a G-13 and deny
+  change). **Recommend (a)**.
+- **PMD-5 The Password field** (§4.2.1 "Password in the secret widget (§10.1)"). U1's
+  full secret widget (A5's locked arena, the memory scan, capture exclusion) is not
+  built. (a) This round: masked, IME and spellcheck off, kept out of history,
+  accessible as "Password, hidden" with no length, held in a `Zeroizing<String>`
+  outside Slint once read; U1's remaining parts stay U1's (secret handling does not
+  gate, so a gap is a follow-up); (b) build U1's widget first. **Recommend (a)**.
+- **PMD-6 Where the round's screens start, and the stand-in dashboard.** The shipped
+  shell shows plan U2's dashboard on stand-in data, which would show invented amounts
+  beside real ones. (a) The start screen shows one "Signet" profile with "Create a
+  setup", "Open a setup from its plates" and "Connect to your node"; the stand-in
+  dashboard, its sidebar and the stand-in wizard steps are reachable only through the
+  existing test hooks; Balance is reached from Restore step 6; (b) keep the dashboard
+  reachable with a "sample data" band. **Recommend (a)** (§4.2 "Amounts and dates are
+  never invented").
+- **PMD-7 Minors whose fix needs a ruling** (one ruling may take them all as
+  recommended):
+  - **7a** (r1 restore M1) several member (0, 0) receive descriptors (a multi-shape
+    card): **recommend** the first in export order (shape 0).
+  - **7b** (r1 restore M6) no member (0, 0) receive descriptor: **recommend** the
+    state **No member (0, 0)**, "mr listed no receive descriptor for member (0, 0).
+    This version cannot hand out an address for this setup.", Receive and Send's
+    change step stopped with it.
+  - **7c** (r1 send M-1) the Windows cookie order: **recommend** `%APPDATA%` first,
+    then `%LOCALAPPDATA%` (Core 28 keeps the old directory when it exists).
+  - **7d** (r2 create M-3) when step 2 is complete: **recommend** Continue enabled
+    when every row has a role, every seat a letter, and the sibling question is
+    answered; mr judges the rest at step 3's path call.
+  - **7e** (r2 restore M4) a blank Card-strings line or an empty entry: **recommend**
+    dropped, not refused.
+  - **7f** (r2 send M-4) no default cookie exists: **recommend** the field shows the
+    OS's first default path and check 1 names it.
+  - **7g** (r2 send N-1) a `tr(` member with no any-time part: **recommend** the
+    taproot text (From's first test).
+  - **7h** (r3 create M-2, r4 create M-3) a key field's text: **recommend** the §12.1
+    whitespace rule, then a leading `@<j>=` equal to the field's own seat dropped and
+    any other `@<k>=` refused with "This key is labelled for seat @<k>: paste it into
+    that seat's field.", then the SLIP-132 check.
+  - **7i** (r5 create M-1) Advanced to Guided: **recommend** a `-tr` preset becomes its
+    `wsh` form (a step 1 change: every key field cleared) and ticked consents drop.
+  - **7j** (r5 create N-1) the "Cleared…" text: **recommend** it goes when the field is
+    next edited.
+  - **7k** (r5 restore M3) HTTP 503 (Core shutting down): **recommend** row R4
+    (Reconnecting).
+  - **7l** (r6 restore M1) replies to step 6's 2-second `getwalletinfo` poll:
+    **recommend** any reply other than R1 to R4 and R11 is ignored and the poll goes
+    on; a run ends only by its items' own calls.
+  - **7m** (r6 send M-1) states 6 and 7: **recommend** the checks re-run every 5
+    seconds, as in 2a.
+  - **7n** (r7 restore M2) 5b's first `rescanblockchain`: **recommend** item 6's
+    progress text and 2-second poll.
+  - **7o** (r9 restore M2) Balance: **recommend** amounts only while N is Watching or
+    Watching, earlier scan.
+  - **7p** (r9 restore M3) during a Rescan: **recommend** no amounts (check 10's
+    Scanning text), between passes too.
+  - **7q** (r11 restore N1) row E24: **recommend** step 5's "Set id" and "Card digest"
+    lines not shown (the state before Check).
+  - **7r** (none; found writing this plan) the seed rule's word list: **recommend** the
+    BIP-39 English list, case-insensitive, words split on whitespace.
+  - **7s** (r4 send M-4) Pay to: **recommend** spaces and line breaks removed at both
+    ends before `validateaddress`.
+
+#### D23 cross-repo asks filed with this draft
+
+`mr-gui-api-anytime-input-weight` (MD23-17: an API value for the any-time path's input
+weight, which lifts Send's taproot refusal) and `mr-gui-api-current` (MD23-7 (b): an
+`api::current` call, so Receive can hand out the epoch `mr current` picks), both in
+`design/FOLLOWUPS.md` with companions pending in mnemonic-refugium.
+
 ## 6. Order and critical path
+
+Lane D23 (draft 9) runs on its own, in phase order D23-0 to D23-8, each phase after
+the previous one has merged; it waits for no other lane, and no other lane waits for
+it. The rest of this section is draft 8's.
 
 Edges (A → B means B depends on A), taken from each phase's Depends line. "Brian" marks
 every phase with a typed go-ahead or bench time (R12-N5):
