@@ -239,6 +239,11 @@
 > (`design/agent-reports/ui-spec-d23-r5-{create,restore,send}.md`; the record is
 > `ui-spec-d23-r5-fold.md`); r5's Minors and Nits are deferred
 > (`design/FOLLOWUPS.md` `ui-spec-d23-r5-deferred-minors`).
+> Draft 23's r6 fold (2026-10-19) folds review r6's 2 Importants
+> (`design/agent-reports/ui-spec-d23-r6-{restore,send}.md`; the record is
+> `ui-spec-d23-r6-fold.md`), with Brian's ruling that §12.1 step 6's run state is one
+> table, per wallet N ("Step 6's run state, per wallet N"); r6's Minors are deferred
+> (`design/FOLLOWUPS.md` `ui-spec-d23-r6-deferred-minors`).
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -564,13 +569,14 @@ cookie sign-in, Refugium reads the cookie file again before every request: Core
 writes a new random cookie each time it starts (`GenerateAuthCookie`,
 `src/rpc/request.cpp` at v31.1 L104-107) and removes the file when it stops.
 "Step 6's kept results" are step 5's results (the set id that names N and the
-export's `WatchDescriptor`s) that a run of §12.1 step 6 started in this session
+export's `WatchDescriptor`s) that the latest run of §12.1 step 6 started in this session
 used, while no later change to an input of §12.1's steps 2 to 4 has cleared them
-(§12.1: such a change clears steps 5 and 6's results).
+and that run did not end at item 3's "Back" (§12.1 table "Step 6's run state, per
+wallet N", rows E1, E5 and E8).
 
 | Row | Reply | Calls it applies to | Action | Screen and text | Step 5 and 6 results |
 |---|---|---|---|---|---|
-| R1 | HTTP 401 (a request with an old cookie, or with credentials the node no longer takes, is refused before any RPC runs: `src/httprpc.cpp` at v31.1 L115, L131) | every call | **Reconnecting** (below); if it already runs, back to its item 2 | "Reconnecting to Bitcoin Core… Amounts and addresses wait until it answers again." in place of every amount and address; the status bar shows the state name of the check that last failed | When checks 1 to 9 pass: step 6 runs once, from item 2, with step 6's kept results. When there are none (step 6 never ran in this session, or an input change cleared its results), no step 6 runs: Reconnecting ends, and the open Restore step shows its own state (a step 5 whose results were cleared waits for Check) |
+| R1 | HTTP 401 (a request with an old cookie, or with credentials the node no longer takes, is refused before any RPC runs: `src/httprpc.cpp` at v31.1 L115, L131) | every call | **Reconnecting** (below); if it already runs, back to its item 2 | "Reconnecting to Bitcoin Core… Amounts and addresses wait until it answers again." in place of every amount and address; the status bar shows the state name of the check that last failed | When checks 1 to 9 pass: step 6 runs once, from item 2, with step 6's kept results. When there are none (step 6 never ran in this session, an input change cleared its results, or its latest run ended at item 3's "Back"), no step 6 runs: Reconnecting ends, and the open Restore step shows its own state (a step 5 whose results were cleared waits for Check) |
 | R2 | JSON-RPC error -28 (`RPC_IN_WARMUP`: Core restarted and is still starting; it answers every method so until its start ends, `src/rpc/server.cpp` at v31.1 L485-489) | every call | as R1 | as R1 | as R1 |
 | R3 | JSON-RPC error -18 ("Requested wallet does not exist or is not loaded", `RPC_WALLET_NOT_FOUND`, `src/rpc/protocol.h` at v31.1 L80: N is created with `load_on_startup` false, so a restarted Core has not loaded it) | every call | as R1 | as R1 | as R1 |
 | R4 | no HTTP reply (the connection is refused, its 10-second connect timeout passes, or it closes before a reply) | every call | as R1 | as R1 | as R1 |
@@ -599,7 +605,8 @@ In none of the states of rows R1 to R10 is step 6's Watching reached or any amou
    them; while it is at items 2 to 4 the Reconnecting text stays. A call of this run
    whose reply is row R1 to R4 sends Reconnecting back to item 2; it never starts a
    second Reconnecting.
-4. When that run reaches Watching or Watching, earlier scan, or when no run is due,
+4. When that run reaches Watching or Watching, earlier scan, or when no run is due
+   (or its run ended at item 3's "Back", §12.1 row E8),
    Reconnecting ends: the polls and refreshes resume and the open screen's calls run
    again. When the run ends in another state (Wallet unusable, Import failed, Core
    refused), Reconnecting ends in that state, with its Retry or Try again.
@@ -615,8 +622,8 @@ credentials) until the give-up.
 
 **One step 6 run at a time.** While a run of §12.1 step 6 is in progress (from
 Restore, Retry, Try again or Reconnecting), check 10 and §12.2's refresh do not run,
-and Retry, Try again and "Watch this setup" are disabled (and §12.1's inputs, as
-§12.1 says); a reply of row R1 to R4 to a call of that run
+and Retry, Try again and "Watch this setup" are disabled (and §12.1's inputs:
+§12.1 table "Step 6's run state, per wallet N", row E2); a reply of row R1 to R4 to a call of that run
 ends the run and starts Reconnecting, whose run is then the only one.
 
 Run on Core 31.1 regtest (fold r3, and again at fold r4): after `stop`, a request gets
@@ -3324,18 +3331,13 @@ spending wallet, does not ask for the consent lines (no hand-out this round, §1
 and stores nothing (*pending* MD23-5): the next session types the same inputs again
 and reuses the wallet in Core (step 6).
 
-The flow has a step rail of six steps, each a screen; every step can be revisited,
-and changing any input of steps 2 to 4 clears steps 5 and 6's results. Such a
-change also ends their use by §4.2.1's Reconnecting: after it, Reconnecting runs no
-step 6 for the old results ("step 6's kept results", §4.2.1); the holder's next
-Check and "Watch this setup" start steps 5 and 6.
-While a run of step 6 is in progress (§4.2.1 "One step 6 run at a time"; a run
-Reconnecting starts included), the fields of steps 2 to 4, Check and "Watch this
-setup" are disabled, with the line "Bitcoin Core is setting up this setup's wallet.
-The card, plates and seat checks can change when it ends." A run is in progress
-from its first call until it reaches Watching, "Watching, earlier scan", Wallet
-unusable, Import failed or Core refused, or until a reply of row R1 to R4 ends it
-(§4.2.1).
+The flow has a step rail of six steps, each a screen; every step can be revisited.
+What each event does to step 6's run, to steps 5 and 6's results and to item 5a's
+amber text (an input change, Check, "Watch this setup", Back, Rescan, a failed
+import, Reconnecting, Core's replies) is decided by one table, "Step 6's run
+state, per wallet N", after step 6 below (items 5a to 5c are its rows E10 to E12);
+no other text of §12.1 or §12.2 decides
+it.
 
 | Step | Screen | The holder gives | Request fields |
 |---|---|---|---|
@@ -3417,7 +3419,8 @@ and `--seeds` legends; another engraving's digest, "the card digest is <d>, not
    prerequisite line gives them, `crates/mr-codec/src/export.rs:1180`). Before the
    first creation in a session the screen shows once, in words (§4.2): "Bitcoin
    Core's wallet file will hold every public key, address, balance and transaction of
-   this setup, unencrypted." with "Create the wallet" and "Back".
+   this setup, unencrypted." with "Create the wallet" and "Back" (each: the table
+   "Step 6's run state, per wallet N", rows E7 and E8).
 4. `getwalletinfo`: `private_keys_enabled` must be false and `descriptors` true;
    otherwise the state **Wallet unusable**: "Your node has a wallet named <N> that is
    not a watch-only descriptor wallet. Refugium will not use it; rename or unload it
@@ -3431,19 +3434,22 @@ and `--seeds` legends; another engraving's digest, "the card digest is <d>, not
    that is not among the wallet's `desc` values is missing. Descriptors the wallet
    holds beyond these are left as they are. (`importdescriptors` adds the descriptors
    first and scans after, so "present" does not mean "scanned": items 5a and 5b.)
-   - 5a. If nothing is missing, no import failed in this session (5b), and no import
-     (items 6 and 7) or Rescan on N has ended without an error in this session, the
-     state is **Watching, earlier scan**: as Watching (item 8), but §12.2's Balance and
-     Receive show, in amber, above every amount and address, until a Rescan in this
-     session ends without an error: "This setup's wallet was set up in an earlier
-     session. If Bitcoin Core stopped, or its import failed, before that session
-     showed 'Watching', amounts may be short and Receive may hand out a used address.
-     Rescan checks the whole chain (hours without `-blockfilterindex=1`)."
-   - 5b. **Import failed** (item 6) offers "Try again", which re-runs step 6 from
-     item 2. When item 5 then finds nothing missing (the failed import added the
-     descriptors but did not finish their scan), Refugium runs `rescanblockchain`
-     with no arguments and then item 7's rule, instead of 5a; Continue stays
-     disabled until that ends without an error, and the state is then Watching.
+   When nothing is missing, exactly one of 5a, 5b and 5c applies, by N's two
+   session facts (defined with the table "Step 6's run state, per wallet N";
+   another wallet's facts never count):
+   - 5a. Neither "N scanned" nor "N import failed" holds: the state is **Watching,
+     earlier scan**: as Watching (item 8), but §12.2's Balance and Receive for N show,
+     in amber, above every amount and address: "This setup's wallet was set up in an
+     earlier session. If Bitcoin Core stopped, or its import failed, before that
+     session showed 'Watching', amounts may be short and Receive may hand out a used
+     address. Rescan checks the whole chain (hours without `-blockfilterindex=1`)."
+     It is cleared only as the table says (row E13).
+   - 5b. "N import failed" holds (the failed import added the descriptors but did not
+     finish their scan): Refugium runs `rescanblockchain` with no arguments and then
+     item 7's rule; Continue stays disabled until that ends without an error, and
+     the state is then Watching.
+   - 5c. "N scanned" holds and "N import failed" does not: the state is Watching
+     (item 8).
 6. If any is missing: `importdescriptors` with one object per missing descriptor, in
    the export's order, exactly mr's import object
    `{"desc": <descriptor>, "range": [0, 999], "active": false, "timestamp": 0}`
@@ -3472,6 +3478,53 @@ replies, and the states they give (Reconnecting, "Bitcoin Core is loading this
 setup's wallet.", Scanning, Core refused), are §4.2.1's table "Replies after
 Connect", rows R1 to R8 and R11.
 
+**Step 6's run state, per wallet N.** This table is the one place that decides what
+each event does to step 6's run, to steps 5 and 6's results and to item 5a's amber
+text; §4.2.1's table "Replies after Connect" stays the one place that decides each
+Core reply (its action and text), and the rows E18 to E24 below only say what that
+reply does to the run. Terms:
+
+- A **run** is one pass of step 6 from item 2. It is **in progress** from its first
+  call until a row below ends it (rows E8, E9, E10, E12, E13, E14, E18 and E22);
+  waiting at item 3's screen, item 5's Scanning and the waits of rows R5 and R7 are
+  part of it. At most one run is in progress (§4.2.1 "One step 6 run at a time").
+- **N's session facts.** Refugium keeps two facts per wallet name N, in memory for
+  the session, set and cleared only by the rows below; a row changes the facts of
+  the run's N only, and an input change, a Check or another set's run never changes
+  another wallet's facts:
+  - **N scanned**: an import into N (items 6 and 7), item 5b's pass on N or a Rescan
+    on N has ended without an error in this session;
+  - **N import failed**: an import into N gave Import failed in this session, and
+    none of those has ended without an error on N since.
+- **Kept results**: §4.2.1's "step 6's kept results".
+
+| Row | Before | Event | After | Screen and text | N's facts and amber (this N only) | Step 5 and 6 results |
+|---|---|---|---|---|---|---|
+| E1 | no run in progress (a Rescan may be running: it goes on, and its end counts for its own N, row E13) | an input of steps 2 to 4 changes | no run; no step 5 or step 6 results | step 5 shows its state before Check; step 6's "Watch this setup" is disabled | unchanged; item 5 reads them when a run on N reaches it again | steps 5 and 6's results cleared; no kept results, so Reconnecting runs no step 6 for them (row E17) |
+| E2 | run in progress | the holder opens step 2, 3 or 4 (the step rail or the flow's own Back; item 3's screen's "Back" is row E8) | run in progress, unchanged (at item 3's screen it waits for that screen's answer; step 6 shows the screen again when opened) | that step, with its fields, Check and "Watch this setup" disabled and the line "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends." | unchanged | unchanged |
+| E3 | no run in progress | the holder opens any step (the step rail or the flow's own Back) | unchanged | that step, its fields enabled | unchanged | unchanged |
+| E4 | no run in progress, node Synced | Check | no run; step 6's state unchanged | step 5's state (step 5's table) | unchanged | step 5's results replaced by this Check's; kept results unchanged until row E5 |
+| E5 | no run in progress; step 5 Checked or "Checked, not every seat tied" | "Watch this setup" | run in progress at item 2, on the N this step 5's set id names | step 6's item texts; row E2's line on steps 2 to 4 | unchanged; item 5 reads them | step 5's results become the kept results, replacing any earlier ones |
+| E6 | Import failed or Core refused, no run in progress | "Try again" (Import failed) or "Retry" (Core refused) | run in progress at item 2 with the kept results | step 6's item texts | unchanged | unchanged |
+| E7 | run at item 3's screen | "Create the wallet" | run in progress: `createwallet`, then item 4; the screen is not shown again this session | step 6's item texts | unchanged | unchanged |
+| E8 | run at item 3's screen | "Back" | no run: the run ends with no further call and no wallet is created; a Reconnecting that started the run ends as when no run is due (§4.2.1 Reconnecting item 4) | step 6 shows "Watch this setup" again, enabled; step 5's state stays | unchanged | step 5's results stay; they are no longer kept results, so Reconnecting runs no step 6 for them until row E5 starts a run again |
+| E9 | run at item 4 | `getwalletinfo` shows a wallet that can hold keys or is not a descriptor wallet | no run | **Wallet unusable** (item 4) | unchanged | unchanged |
+| E10 | run at item 5, nothing missing | neither "N scanned" nor "N import failed" holds (item 5a) | no run | **Watching, earlier scan** (item 5a) | amber text on for N's Balance, Receive and Send until row E13 | unchanged |
+| E11 | run at item 5, nothing missing | "N import failed" holds (item 5b) | run in progress: `rescanblockchain` with no arguments, then item 7's rule | item 7's texts; Continue disabled | unchanged until row E13 or E18 to E22 | unchanged |
+| E12 | run at item 5, nothing missing | "N scanned" holds and "N import failed" does not (item 5c) | no run | **Watching** (item 8) | no amber text for N | unchanged |
+| E13 | a run's import (items 6 and 7), item 5b's pass, or a Rescan on N (row E15) | it ends without an error | no run; N is Watching | **Watching** (item 8) | "N scanned" set, "N import failed" cleared; N's amber text cleared for the rest of the session; another wallet's facts and amber unchanged | unchanged |
+| E14 | run at item 6 | a result entry has `success` false | no run | **Import failed** (item 6), with "Try again" (row E6) | "N import failed" set; "N scanned" unchanged | unchanged |
+| E15 | N Watching or "Watching, earlier scan", no run in progress | "Rescan" on Balance (§12.2) | no run (a Rescan is not a run): `rescanblockchain`, then item 7's rule | check 10's Scanning text while Core scans | unchanged until row E13 or E18 to E22 | unchanged |
+| E16 | Reconnecting, kept results exist | checks 1 to 9 pass | run in progress at item 2 with the kept results | Reconnecting's text while the run is at items 2 to 4, then step 6's item texts (§4.2.1 Reconnecting item 3) | unchanged; item 5 reads them | unchanged |
+| E17 | Reconnecting, no kept results | checks 1 to 9 pass | no run; Reconnecting ends | the open Restore step's own state (a step 5 whose results were cleared waits for Check) | unchanged | unchanged |
+| E18 | run in progress, or a Rescan running | a reply of row R1, R2, R3 or R4 (§4.2.1) to one of its calls | no run; Reconnecting (as row R1 says) | as row R1 | unchanged | unchanged; Reconnecting uses the kept results (rows E16, E17) |
+| E19 | run at item 3's `loadwallet` | a reply of row R5 | run in progress: item 2 again after 2 seconds | as row R5 | unchanged | unchanged |
+| E20 | run at item 3's `loadwallet` | a reply of row R6 | run in progress at item 4 | step 6's item texts | unchanged | unchanged |
+| E21 | run at items 5b, 6 or 7, or a Rescan running | a reply of row R7 | run in progress: item 5's Scanning, then item 2 (as row R7 says) | item 5's Scanning text | unchanged | unchanged |
+| E22 | run in progress, or a Rescan running | a reply of row R8 | no run | **Core refused**, with "Retry" (row E6) | unchanged | unchanged |
+| E23 | run in progress, or a Rescan running | a reply of row R11 | unchanged: the result is used and the next item runs (row R11's exception: a call in flight when Reconnecting started) | the item's own | unchanged | unchanged |
+| E24 | any | a reply of row R9 or R10 (calls of no run and no Rescan) | unchanged | as row R9 or R10 | unchanged | unchanged |
+
 Each session runs steps 5 and 6 again at the node's current tip, so a member that
 the default scan reaches only at a later tip is imported then (`api::export`'s
 default scan reaches "e_hi at this tip and horizon", as its `epochs` line says).
@@ -3490,14 +3543,16 @@ default scan reaches "e_hi at this tip and horizon", as its `epochs` line says).
 | 4 | gives no seat check | warning | "Checked, not every seat tied" |
 | 4 | copies the seat check with "`--seat-check`" and backticks | default | stripped before parsing |
 | 5 | runs Check with the node not Synced | refusal | Check is disabled: "Check waits for a synced node (Node: <state>)." |
-| 6 | already restored this setup in an earlier session | default | wallet N is loaded and nothing is imported again (item 5); the state is "Watching, earlier scan" (item 5a) until a Rescan ends |
-| 6 | reopens Refugium while Core still scans from an earlier session | default | the Scanning state (item 5), then "Watching, earlier scan" |
+| 6 | already restored this setup in an earlier session | default | wallet N is loaded and nothing is imported again (item 5); the state is "Watching, earlier scan" (item 5a) until a Rescan on N ends (table "Step 6's run state, per wallet N", rows E10 and E13) |
+| 6 | reopens Refugium while Core still scans from an earlier session | default | the Scanning state (item 5), then "Watching, earlier scan" (row E10) |
 | 6 | has a wallet N on the node made by something else | refusal | "Wallet unusable" if it can hold keys; if it is watch-only, its extra descriptors are left and ignored by §12.2 (its amounts count only this export's descriptors; the `getbalances` check line names the rest) |
-| 6 | closes Refugium during the scan | warning | Core finishes or stops the scan; the next session waits while Core still scans (item 5) and then shows item 5a's amber text above every amount and address until a Rescan ends |
-| 6 | goes back to steps 2 to 4 while step 6 runs (for example, to add seat checks after "Checked, not every seat tied") | refusal | the inputs, Check and "Watch this setup" are disabled with the line "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends." until the run ends (§12.1, above the step table) |
-| 6 | presses Retry or Rescan while Core scans | default | Core's -4 "Wallet is currently rescanning" gives the Scanning state, not an error (§4.2.1 "Replies after Connect", row R7) |
+| 6 | closes Refugium during the scan | warning | Core finishes or stops the scan; the next session waits while Core still scans (item 5) and then shows item 5a's amber text above every amount and address until a Rescan on N ends (rows E10 and E13) |
+| 6 | goes back to steps 2 to 4 while step 6 runs (for example, to add seat checks after "Checked, not every seat tied") | refusal | the inputs, Check and "Watch this setup" are disabled with the line "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends." until the run ends (table "Step 6's run state, per wallet N", row E2) |
+| 6 | reads the wallet-file screen (item 3) and presses "Back" | default | the run ends with no call and no wallet; step 6 offers "Watch this setup" again, and Reconnecting runs no step 6 for these results (row E8) |
+| 6 | restores a second set in the same session, after a Rescan or a failed import on the first set's wallet | default | the second set's wallet keeps its own facts: its item 5 gives "Watching, earlier scan" with the amber text unless an import or Rescan on that wallet itself has ended without an error this session (rows E10 to E13) |
+| 6 | presses Retry or Rescan while Core scans | default | Core's -4 "Wallet is currently rescanning" gives the Scanning state, not an error (§4.2.1 "Replies after Connect", row R7; row E21) |
 | after 6 | restarts Bitcoin Core while Balance, Receive or Send is open | default | the next call gets no reply, HTTP 401, -28 (Core still starting) or -18: §4.2.1's table "Replies after Connect", rows R1 to R4 (Reconnecting), and its last column for step 6 |
-| after 6 | after "Checked, not every seat tied", goes back to step 4 and adds seat checks; Bitcoin Core restarts before they press Check | default | the change cleared steps 5 and 6's results, so §4.2.1's Reconnecting runs no step 6 for them (table "Replies after Connect", last column): it ends when checks 1 to 9 pass, and step 5 waits for Check |
+| after 6 | after "Checked, not every seat tied", goes back to step 4 and adds seat checks; Bitcoin Core restarts before they press Check | default | the change cleared steps 5 and 6's results, so §4.2.1's Reconnecting runs no step 6 for them (table "Step 6's run state, per wallet N", rows E1 and E17): it ends when checks 1 to 9 pass, and step 5 waits for Check |
 | after 6 | stops Bitcoin Core and does not start it again | default | §4.2.1's table "Replies after Connect", row R4 (Reconnecting), then its Give-up after 10 minutes |
 
 ### 12.2 Balance and addresses (draft 23)
@@ -3532,8 +3587,10 @@ state's text replaces every amount. From the watch wallet:
   0).
 - Refreshed when the screen opens, on "Refresh", and every 60 seconds while it is
   open. "Rescan" runs `rescanblockchain` and then mr's rescan rule (§12.1 step 6.7);
-  its replies are §4.2.1's table "Replies after Connect" (§12.1's "Core errors"). A Rescan that ends without an error clears
-  §12.1 item 5a's amber text for the rest of the session.
+  its replies are §4.2.1's table "Replies after Connect" (§12.1's "Core errors"). A Rescan
+  on wallet N that ends without an error clears §12.1 item 5a's amber text for N for
+  the rest of the session; another set's wallet keeps its own (§12.1 table "Step 6's
+  run state, per wallet N", row E13).
 
 **Receive** (button on the Balance screen). Like Balance, it shows no address while
 §4.2.1's check 10 fails, and shows §12.1 item 5a's amber text while it holds. This

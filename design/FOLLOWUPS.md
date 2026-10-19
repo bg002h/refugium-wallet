@@ -253,3 +253,17 @@ line reads "pending" until the owning thread files the primary entry.
 - send M-1: same as restore M1 (give-up during a long start-up or catch-up).
 - send M-2: R10 during Build or while Review is shown does not say whether the fields stay read-only or whether the built PSBT, Review and Save survive Retry; say R10 drops an unsaved PSBT and leaves the fields editable, as Reconnecting does.
 - send M-3: input change while a step 6 run is in progress (Balance after an old run reaches Watching); closed by the r5 fold's restore I1 text (inputs disabled during a run), recorded here for the next review to confirm.
+
+## ui-spec-d23-r6-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: thread "GUI UI spec (create/restore)"
+- Status: deferred-minor
+- Owning phase: GUI plan update (create/restore)
+- Source: review r6 of draft 23 (`design/agent-reports/ui-spec-d23-r6-restore.md`,
+  `ui-spec-d23-r6-send.md`); not fixed in the r6 fold
+  (record `design/agent-reports/ui-spec-d23-r6-fold.md`).
+- restore M1: an R8 reply to step 6's 2-second `getwalletinfo` poll (e.g. HTTP 503 in Core's shutdown window) gives Core refused and ends the run while `importdescriptors` is still in flight, re-enabling the inputs; whether its late reply is used (R11) is unsaid. Say a run ends only when no call of it is in flight, or that the polls' replies other than R1-R4 and R11 are ignored.
+- send M-1: §4.2.1 checks 6 (Syncing) and 7 (Tip old) say Refugium waits but do not re-run by themselves; add "While in this state the checks re-run by themselves every 5 seconds."
+- send M-2: an Amount equal to From's confirmed sum gets Core's "The preselected coins total amount does not cover…" advice, which names controls Refugium lacks; when the message begins so, add "Lower the amount, or choose \"Send everything from this member\"."
+- send M-3: r1 send M-3 re-graded, still Minor: §12.3 calls `getaddressinfo` with no wallet endpoint (two wallets loaded gives -19); fix "call `getaddressinfo` on wallet N".
