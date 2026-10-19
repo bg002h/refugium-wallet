@@ -1,7 +1,7 @@
 # SPEC — Refugium Wallet desktop UI (`mr-gui`)
 
-> **Status: DRAFT 23 (2026-10-19).** Draft 23 is described at the end of this
-> block. Draft 1 (9fafadd) came from the UI brainstorm
+> **Status: DRAFT 24 (2026-10-19).** Drafts 23 and 24 are described at the end of
+> this block. Draft 1 (9fafadd) came from the UI brainstorm
 > with Brian. Draft 2 (2cb9d22) folded review round R1 (`design/agent-reports/UI-R1-*`).
 > Draft 3 (921d353) folded round R2 (`UI-R2-A-facts.md`: 0 C / 3 I;
 > `UI-R2-B-ux-safety.md`: 1 C / 12 I) and Brian's epoch-numeral ruling. Draft 4 folds
@@ -255,61 +255,36 @@
 > time (§4.2.1), and any doubt means rescan (a Connect or Reconnecting ends whatever
 > runs and clears every wallet's session facts and steps 5 and 6's results); r8's
 > Minors are deferred (`design/FOLLOWUPS.md` `ui-spec-d23-r8-deferred-minors`).
-> **Draft 23 errata from the build plan's D23 rulings** (Brian 2026-10-19; plan lane
-> D23 "D23 rulings"; Brian: "if we rule against the spec, we need a justification"),
-> and from the plan's review folds (D23-E12, D23-E13).
-> Draft 23 stays frozen; these are the only changes, each marked in the text with its
-> id, each with its justification:
-> D23-E0 (PMD-5, §4.2.1 Node fields, check 1, Give-up): cookie sign-in only. Why:
-> Brian replaced the recommendation, "we probably need to support RPC user and RPC
-> password as well as cookie... eventually"; the password sign-in waits for U1's
-> secret handling (FOLLOWUPS `gui-rpc-user-password-signin`).
-> D23-E1 (PMD-2, §8.3 step 2): no sibling list, only the tick. Why: every seed this
-> round is new, so the tick covers the journey, and a list needs field texts and an
-> md1 keyless case this spec does not give (PMD-2's accepted recommendation).
-> D23-E2 (PMD-3, §8.3 Minted): "Print…" disabled; the close question counts only Save.
-> Why: Slint has no print API and plan A11's print export is not built (PMD-3's
-> accepted recommendation).
-> D23-E3 (PMD-7c, §4.2.1 Cookie file): Windows `%APPDATA%` before `%LOCALAPPDATA%`.
-> Why: Core 28 keeps the old directory when it exists, so the old path is the live
-> one on an upgraded node (§4.2 "Finding the node"; FOLLOWUPS r1 send M-1).
-> D23-E4 (PMD-7e, §12.1 "What each field accepts"): an empty value is dropped, not
-> refused. Why: a blank line or an empty "Add another" entry carries no data, and
-> refusing it blocks a correct card for nothing (FOLLOWUPS r2 restore M4).
-> D23-E5 (PMD-7k, row R4): an HTTP 503 with a non-JSON-RPC body is R4. Why: Core
-> answers 503 during its shutdown window (`httpserver.cpp` L283, L295), a restart in
-> progress, which is Reconnecting's case, not a refusal (FOLLOWUPS r5 restore M3).
-> D23-E6 (PMD-7l, row R8): replies to item 6's 2-second poll are ignored. Why: an R8
-> reply to the poll would end the run while `importdescriptors` is still in flight
-> and re-enable its inputs (FOLLOWUPS r6 restore M1).
-> D23-E7 (PMD-7o, §12.2 Balance): amounts only while N is Watching or Watching,
-> earlier scan. Why: kept results also exist after a failed run and during a run,
-> when the wallet's funds are not yet all found (FOLLOWUPS r9 restore M2).
-> D23-E8 (PMD-7p, §12.2 Balance, row E26): no amounts while a Rescan runs, between
-> its passes too. Why: between passes check 10 passes while the scan is not done, so
-> amounts would show partial funds (FOLLOWUPS r9 restore M3).
-> D23-E9 (ruling R2 on plan review r1, §12.1 step 5 and its journey at step 3): a
-> missing plate is verify's refusal (code 1), not export's. Why: run at
-> mnemonic-refugium 922027fe, verify refuses a missing plate, so export never runs and
-> the text this spec quoted is unreachable (plan review r1 tests I-5).
-> D23-E10 (ruling R3 on plan review r1, §8.3 Minted): "Save as text file…" starts at
-> `kit-notes.txt` in the home directory and asks before replacing a file. Why: the
-> spec gave the PSBT's default name only, and PMD-4's dialog needs one (plan review
-> r1 tests I-9).
-> D23-E11 (PMD-7n, row E11): 5b's first `rescanblockchain` shows item 6's progress
-> text and poll. Why: item 7's text says "it found transactions", which is untrue for
-> the first pass, and it has no progress (FOLLOWUPS r7 restore M2).
-> D23-E12 (plan review r2 fold, §12.2 Balance): a Rescan that ends without an error
-> (row E13) refreshes Balance at once, and no amount read before or during the Rescan
-> is shown after it. Why: the 60-second refresh reads `listunspent` while the scan is
-> part way through; at the end the amber text clears and check 10 passes, so the last
-> read's partial amounts would show with no warning for up to 60 seconds (plan review
-> r2 tests I-1).
-> D23-E13 (plan review r2 fold, §12.2 Receive): Receive shows no address wherever
-> Balance shows no amounts (D23-E7 and D23-E8 included), with Balance's text in its
-> place. Why: on a wallet whose import failed or whose scan is not done,
-> `getreceivedbyaddress` gives 0 for an index already paid, so Receive would hand out
-> a used address with no warning (plan review r2 tests I-2).
+> **Draft 23's errata D23-E0 to D23-E13** (Brian 2026-10-19, from the build plan's
+> D23 rulings and its review folds, each with its justification) were marked in
+> draft 23's text by id. Draft 24 folds each into the body text, with its
+> justification where the text needs one, and keeps no separate errata; their
+> dispositions are in `design/agent-reports/ui-spec-d24-author.md`.
+> **Draft 24** (2026-10-19; Brian's rulings S1 to S3 of 2026-10-19, made before any
+> build; not yet reviewed) simplifies the node and restore state machines, where
+> almost every Important of draft 23's 11 spec rounds and the plan's 3 rounds arose.
+> **S1**, no background connection watching: Refugium calls Bitcoin Core only when the
+> holder acts; no poll, no Reconnecting state and no give-up clock; a reply that says
+> Core is unreachable, restarting or refusing the sign-in, on any call, ends whatever
+> runs and gives one state, **Node not reachable**, with Retry, under ruling (B).
+> **S2**, automatic rescan on doubt: no Rescan button; a run that cannot be sure its
+> wallet was scanned rescans by itself, and an amber text says why while it runs.
+> **S3**, one wallet per session: session facts replace per-wallet facts, and another
+> setup needs Refugium closed and opened again. Ruling (A), one Core job at a time,
+> stays, and every Core call now belongs to a job. Draft 24 rewrites §4.2.1, §12.1 (the
+> run state table), §12.2, §12.3 and the parts of §8.3 they touch; its open points are
+> "Must-decide (draft 24)", after draft 23's (MD24-n). The record is
+> `design/agent-reports/ui-spec-d24-author.md`. Brian ruled MD24-2 to MD24-5 on
+> 2026-10-19 (MD24-2 adds step 6's local elapsed-time display; the rest as
+> recommended); record `design/agent-reports/ui-spec-d24-rulings.md`.
+> Draft 24's r1 fold (2026-10-19) folds review r1's 5 Importants
+> (`design/agent-reports/ui-spec-d24-r1-node-restore.md`; the record is
+> `ui-spec-d24-r1-fold.md`): each job checks sync and tip age at its first call (row
+> R14), a changed cookie shows a Core restart (row R13, reason U7), later jobs use the
+> latest Connect's port and cookie path, the signet challenge needs no extra call, and
+> the cookie default before Core runs is decided; r1's Minors and Nits are deferred
+> (`design/FOLLOWUPS.md` `ui-spec-d24-r1-node-restore-deferred-minors` and
+> `ui-spec-d24-r1-create-balance-send-deferred-minors`).
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -573,140 +548,215 @@ checks the holders run themselves, not the check this screen ran.
 - **No node at all.** The dashboard still shows every stored deadline height with its
   estimated date, labelled "estimated, no node", and never an amount.
 
-#### 4.2.1 Connecting to the node, this round (draft 23)
+#### 4.2.1 Connecting to the node, this round (draft 24)
 
 This round has one profile, **Signet**, and stores nothing (no plan A5 profile file):
-every value below lives in memory until Refugium closes (*pending* MD23-5).
+every value below lives in memory until Refugium closes (MD23-5).
+
+**No background watching** (Brian's ruling S1, 2026-10-19). Refugium calls Bitcoin
+Core only when the holder acts, and each such action is one **job** ("One Core job at
+a time", below): the start-up try of the defaults, the Node screen's Connect and every
+node state's Retry, Restore's Check, "Watch this setup" and step 6's Try again, Retry
+and Check again, Create's Mint, opening Balance or Receive and their Refresh, and
+Send's "Build PSBT". No call is made on a timer: nothing polls, re-reads or retries by
+itself, and an amount or address on screen changes only when the holder opens its
+screen or presses Refresh (§12.2). Step 6's elapsed-time display (§12.1, after item 8)
+is redrawn from this computer's clock and makes no call (Why: Brian's ruling MD24-2,
+2026-10-19, asks for a local display only).
 
 **Screen "Node".** Opened from the start screen's "Connect to your node" and from
-any screen that needs the node while none is connected. Fields:
+any screen that needs the node while it is not Synced. Fields:
 
 | Field | Value |
 |---|---|
 | Address | `127.0.0.1`, shown, not editable |
 | Port | number, default `38332` (Core's signet RPC port, `src/chainparamsbase.cpp` at v31.1 L50) |
-| Sign in with | "Cookie file", shown, not editable: user name and password sign-in is not in this round (Brian 2026-10-19; FOLLOWUPS `gui-rpc-user-password-signin`) [D23-E0] |
-| Cookie file | a path, default the first that exists of: Linux `~/.bitcoin/signet/.cookie`; macOS `~/Library/Application Support/Bitcoin/signet/.cookie`; Windows `%APPDATA%\Bitcoin\signet\.cookie`, then `%LOCALAPPDATA%\Bitcoin\signet\.cookie` [D23-E3] (§4.2 "Finding the node") |
+| Sign in with | "Cookie file", shown, not editable: user name and password sign-in is not in this round (Brian 2026-10-19, replacing PMD-5's recommendation: "we probably need to support RPC user and RPC password as well as cookie... eventually"; it waits for U1's secret handling, FOLLOWUPS `gui-rpc-user-password-signin`) |
+| Cookie file | a path, default the first that exists of: Linux `~/.bitcoin/signet/.cookie`; macOS `~/Library/Application Support/Bitcoin/signet/.cookie`; Windows `%APPDATA%\Bitcoin\signet\.cookie`, then `%LOCALAPPDATA%\Bitcoin\signet\.cookie` (Core 28.0 keeps the old `%APPDATA%` directory when it exists, so on an upgraded node that path is the live one; §4.2 "Finding the node"). When none of this system's paths exists (Bitcoin Core has not started yet), the default is this system's first path, except on Windows, where it is the `%APPDATA%` path when the directory `%APPDATA%\Bitcoin` exists and otherwise the `%LOCALAPPDATA%` path (Core 28.0 and later choose their data directory so: `src/common/args.cpp` at v28.0 L705-712, at v31.1 L764-771; Core 26.0 and 27.x always use `%APPDATA%\Bitcoin`, `src/common/args.cpp` at v26.0 L693, at v27.0 L692, and their cookie is found at the next Connect once they run). Until the holder edits the field, every Connect resolves the default again when it starts, and the field shows the path it resolved |
 
-At start, Refugium tries the defaults once without asking; the screen opens only when
-that fails. "Connect" runs the checks below in this order, stopping at the first
-that fails, and shows that state's text; "Synced" means checks 1 to 9 passed.
-Refugium sends JSON-RPC 1.0 requests (no `jsonrpc` member). Core then answers an
-RPC error with HTTP 500, or 404 for -32601 (`src/httprpc.cpp` at v31.1 L41-58; run
-on Core 31.1 regtest: an unknown method gives HTTP 404 and a not-loaded wallet
-HTTP 500, each with the JSON-RPC error in the body). Refugium reads every reply's
-body first: a body that is a JSON-RPC reply with a non-null `error` is classified
-by that error's `code` and `message` (checks 2a and 8, and "Replies after
+**Which values a job uses** (review r1 I-3). A Connect uses the Node screen's Port and
+Cookie file as they are when it starts. Every other job uses the port and the
+cookie-file path of the latest Connect, which gave Synced (a job other than a Connect
+runs only while the node is Synced: §12.1 rows E4, E5 and E6, §8.3's Mint gating, §12.2's
+reads and §12.3's Send). Editing a field changes nothing until a Connect runs (the Node
+screen's Connect or any Retry, §12.1 row E25). While the node is Synced and Port or
+Cookie file differs from the value the latest Connect used, the Node screen shows under
+that field: "Not used until you press Connect."
+
+**Connect.** A Connect is a job that runs the checks below in this order, stopping at
+the first that fails, and gives that check's state (table "Node states", below);
+"Synced" means checks 1 to 9 passed. At start, Refugium runs one Connect with the
+defaults without asking; the Node screen opens only when it does not give Synced. The
+Node screen's "Connect", and the "Retry" of every node state, run a Connect with the
+Node screen's values. Refugium sends JSON-RPC 1.0 requests (no `jsonrpc` member).
+Core then answers an RPC error with HTTP 500, or 404 for -32601 (`src/httprpc.cpp` at
+v31.1 L41-58; run on Core 31.1 regtest: an unknown method gives HTTP 404 and a
+not-loaded wallet HTTP 500, each with the JSON-RPC error in the body). Refugium reads
+every reply's body first: a body that is a JSON-RPC reply with a non-null `error` is
+classified by that error's `code` and `message` (checks 2a and 8, and "Replies after
 Connect" below), whatever the HTTP status.
-Check 10 runs only while a watch wallet is open, each time §12.2's screens open or
-refresh and every 2 seconds while it fails (not while Reconnecting or a step 6 run is
-in progress, below); it stops no step of Create or Restore,
-and while it fails, §12.2's and §12.3's screens show its text in place of every
-amount and address (§12.3: Send is disabled).
 
-| # | Check | State | Text |
+| # | Check | State when it fails | Text |
 |---|---|---|---|
-| 1 | The cookie file reads (cookie sign-in only) | Cookie unreadable | "Refugium cannot read the cookie file <path>. Start Bitcoin Core with `-signet`." |
-| 2 | An HTTP connection to 127.0.0.1:<port> answers | Not reachable | "No node answers at 127.0.0.1:<port>. Start Bitcoin Core with `-signet` and `-server`, or correct the port." |
-| 2a | `getnetworkinfo` does not return JSON-RPC error -28 (`RPC_IN_WARMUP`, `src/rpc/protocol.h` at v31.1 L50) | Starting | "Bitcoin Core is starting: <its error message, verbatim>. Refugium tries again every 5 seconds." While in this state the checks re-run by themselves every 5 seconds. |
-| 3 | `getnetworkinfo` is not refused for credentials (HTTP 401) | Wrong credentials | "The node refused these credentials." |
+| 1 | The cookie file reads | Node not reachable | reason U1 (below) |
+| 2 | An HTTP connection to 127.0.0.1:<port> answers: not no reply (the connection is refused, its 10-second connect timeout passes, or it closes before a reply), and not an HTTP 503 reply whose body is not a JSON-RPC reply | Node not reachable | reason U2 (no reply) or U3 (HTTP 503) |
+| 2a | `getnetworkinfo` does not return JSON-RPC error -28 (`RPC_IN_WARMUP`, `src/rpc/protocol.h` at v31.1 L50) | Node not reachable | reason U4 |
+| 3 | `getnetworkinfo` is not refused for credentials (HTTP 401) | Node not reachable | reason U5 |
 | 4 | `getnetworkinfo` `version` is 260000 or more | Node too old | "Your node is Core <major>.<minor>. Refugium needs Core 26.0 or newer." |
-| 5 | `getblockchaininfo` `chain` is `signet` | Wrong network | "This node is on <chain>, not signet. Start it with `-signet`." |
-| 6 | `initialblockdownload` is false and `headers` equals `blocks` | Syncing | "Your node is still syncing (block <blocks> of <headers>). Refugium waits." |
-| 7 | the tip's `time` is at most 2 hours before this computer's clock | Tip old | "Your node's newest block is more than 2 hours old. Check its connection to peers." |
-| 8 | `listwallets` is not refused as an unknown method (JSON-RPC error -32601) | Wallets disabled | "Your node runs with wallets disabled. Restart it without `-disablewallet`." |
+| 5 | `getblockchaininfo` `chain` is `signet` | Wrong network | "This node is on <chain>, not signet. Start it with `-signet`, then press Retry." |
+| 6 | `initialblockdownload` is false and `headers` equals `blocks` | Syncing | "Your node is still syncing (block <blocks> of <headers>). Press Retry when it has caught up." |
+| 7 | the tip's `time` is at most 2 hours before this computer's clock | Tip old | "Your node's newest block is more than 2 hours old. Check its connection to peers, then press Retry." |
+| 8 | `listwallets` is not refused as an unknown method (JSON-RPC error -32601) | Wallets disabled | "Your node runs with wallets disabled. Restart it without `-disablewallet`, then press Retry." |
 | 9 | `getblockchaininfo` `pruned` is false | Pruned | mr's line, verbatim: "an unpruned node (a timestamp-0 rescan over pruned blocks fails, \"Rescan failed for descriptor with timestamp 0 … could be caused by pruning\", and a pruned node cannot see funds confirmed before its prune height)" (`crates/mr-codec/src/export.rs:1181`), then "Refugium needs an unpruned node." |
-| 10 | Once a watch wallet is open (§12.1 step 6): `getwalletinfo` on it has `scanning` `false` (its errors: "Replies after Connect", below the table) | Scanning | "Bitcoin Core is scanning the chain: <p> %. Amounts wait." (`p` is `scanning.progress` times 100, rounded down) |
 
 At Connect, any other failure of a call in checks 2a to 9 (an HTTP reply whose body
 is not a JSON-RPC reply, or an RPC error other than those above) gives the state
 **Node error**: "The node at 127.0.0.1:<port> answered with an error: <the HTTP
-status, or the RPC error's code and message, verbatim>." with "Retry". After
-Connect, the table "Replies after Connect" below decides every reply, check 10's
-included.
+status, or the RPC error's code and message, verbatim>." Every state but Synced
+shows "Retry", which runs a Connect; none re-runs by itself.
 
-**Replies after Connect** (one table for a node that restarted, stopped or refused).
-Once Connect has passed checks 1 to 9 in this session, every reply to every call
-Refugium makes to Bitcoin Core, except the checks 1 to 9 that a Connect (the Node
-screen's Connect or Retry) or Reconnecting itself runs (the table above classifies
-those), is classified by this table: the first row
-that matches decides, and no other text of this spec classifies such a reply. With
-cookie sign-in, Refugium reads the cookie file again before every request: Core
-writes a new random cookie each time it starts (`GenerateAuthCookie`,
-`src/rpc/request.cpp` at v31.1 L104-107) and removes the file when it stops.
-"Step 6's kept results" are step 5's results (the set id that names N and the
-export's `WatchDescriptor`s) that the latest run of §12.1 step 6 started in this session
-used, while no later change to an input of §12.1's steps 2 to 4, Connect or
-Reconnecting has cleared them and that run did not end at item 3's "Back" (§12.1
-table "Step 6's run state, per wallet N", rows E1, E5, E8, E18 and E25).
+**Node not reachable** (one state, ruling S1). It is given by checks 1, 2, 2a and 3 at a
+Connect and by rows R1 to R4, R12 and R13 of "Replies after Connect" on any later call.
+On the Node screen, on the status bar's state, and in place of every amount and
+address on every screen that shows node data, its text is "Refugium cannot reach
+Bitcoin Core: <reason>. Press Retry when Bitcoin Core is running.", with "Retry". The
+reason is the one the check or row names:
+
+| Reason | When | Reason text |
+|---|---|---|
+| U1 | the cookie file cannot be read (check 1, or before a later request: row R12) | "it cannot read the cookie file <path>. Bitcoin Core writes it when it starts with `-signet` and removes it when it stops; Refugium signs in with the cookie file only in this version" |
+| U2 | no HTTP reply (check 2, row R4) | "no node answers at 127.0.0.1:<port>. Start Bitcoin Core with `-signet` and `-server`, or correct the port" |
+| U3 | an HTTP 503 reply whose body is not a JSON-RPC reply (check 2, row R4; Core shutting down: `src/httpserver.cpp` at v31.1 L283, L295) | "Bitcoin Core is shutting down" |
+| U4 | JSON-RPC error -28 (check 2a, row R2) | "Bitcoin Core is starting: <its error message, verbatim>" |
+| U5 | HTTP 401 (check 3, row R1) | "Bitcoin Core refused the sign-in from the cookie file <path>" |
+| U6 | JSON-RPC error -18 (row R3; after a Connect only) | "Bitcoin Core has not loaded this setup's wallet: it has restarted" |
+| U7 | before a request, the cookie file holds a cookie other than the one the latest Connect read (row R13; after a Connect only) | "Bitcoin Core has restarted since Refugium connected" |
+
+**Replies after Connect.** Once a Connect has given Synced, every reply to every call
+of every other job is classified by this table: the first row that matches decides,
+and no other text of this spec classifies such a reply. (A Connect's own calls are
+classified by the checks table above.) With cookie sign-in, Refugium reads the cookie
+file again before every request and sends the request only when the file holds the
+cookie the latest Connect read (rows R12 and R13; "The node at each job's start",
+below). "Step 6's kept results" are step 5's results (the set id that names N
+and the export's `WatchDescriptor`s) that the latest run of §12.1 step 6 started in
+this session used, while no later change to an input of §12.1's steps 2 to 4, Connect
+or row R1 to R4, R12 or R13 has cleared them and that run did not end at item 3's "Back"
+(§12.1 table "Step 6's run state", rows E1, E5, E8, E18 and E25).
 
 | Row | Reply | Calls it applies to | Action | Screen and text | Step 5 and 6 results |
 |---|---|---|---|---|---|
-| R0 | any reply, a result or an error, to a call that was still in flight when Reconnecting started (Reconnecting item 1) or when the Node screen's Connect or Retry was pressed (§12.1 row E25), whenever it arrives | every call | dropped: no later row classifies it and nothing uses it | unchanged | unchanged |
-| R1 | HTTP 401 (a request with an old cookie, or with credentials the node no longer takes, is refused before any RPC runs: `src/httprpc.cpp` at v31.1 L115, L131) | every call | **Reconnecting** (below; what it does to a run, a Rescan and the session facts: §12.1 table "Step 6's run state, per wallet N", row E18) | "Reconnecting to Bitcoin Core… Amounts and addresses wait until it answers again." in place of every amount and address; the status bar shows the state name of the check that last failed | Cleared, with every wallet's session facts (§12.1 row E18): no step 6 runs when Reconnecting ends, and the holder presses Check and "Watch this setup" again (Reconnecting item 3) |
-| R2 | JSON-RPC error -28 (`RPC_IN_WARMUP`: Core restarted and is still starting; it answers every method so until its start ends, `src/rpc/server.cpp` at v31.1 L485-489) | every call | as R1 | as R1 | as R1 |
-| R3 | JSON-RPC error -18 ("Requested wallet does not exist or is not loaded", `RPC_WALLET_NOT_FOUND`, `src/rpc/protocol.h` at v31.1 L80: N is created with `load_on_startup` false, so a restarted Core has not loaded it) | every call | as R1 | as R1 | as R1 |
-| R4 | no HTTP reply (the connection is refused, its 10-second connect timeout passes, or it closes before a reply), or an HTTP 503 reply whose body is not a JSON-RPC reply (Core shutting down: `src/httpserver.cpp` at v31.1 L283, L295) [D23-E5] | every call | as R1 | as R1 | as R1 |
-| R5 | JSON-RPC error -4 with the message "Wallet already loading." (another client is loading N: `src/wallet/wallet.cpp` at v31.1 L368, `RPC_WALLET_ERROR`) | `loadwallet` (§12.1 step 6 item 3) | step 6 runs again from item 2 after 2 seconds | "Bitcoin Core is loading this setup's wallet." (during Reconnecting, the Reconnecting text stays) | the run keeps its inputs |
-| R6 | JSON-RPC error -35 (`RPC_WALLET_ALREADY_LOADED`, "Wallet \"<N>\" is already loaded.", `src/wallet/rpc/wallet.cpp` at v31.1 L261) | `loadwallet` (step 6 item 3) | step 6 goes on at item 4 | step 6's own | the run keeps its inputs |
-| R7 | JSON-RPC error -4 whose message begins "Wallet is currently rescanning" ("Wallet is currently rescanning. Abort existing rescan or wait.", `src/wallet/rpc/backup.cpp` at v31.1 L368, `src/wallet/rpc/transactions.cpp` L856) | step 6's `importdescriptors` and `rescanblockchain` (items 6, 7 and 5b), and §12.2's Rescan | §12.1 item 5's Scanning state until `scanning` reads `false`, then step 6 runs again from item 2 | item 5's Scanning text | the run keeps its inputs |
-| R8 | any other JSON-RPC error (among them -1 "Rescan aborted by user." from `importdescriptors`, `src/wallet/rpc/backup.cpp` at v31.1 L413, and -1 "Rescan aborted." from `rescanblockchain`, `src/wallet/rpc/transactions.cpp` L907, after `abortrescan` or a node shutdown; and -4 with any other message), or an HTTP reply whose body is not a JSON-RPC reply | step 6's calls (items 2 to 7) and §12.2's Rescan | the state **Core refused**, with "Retry", which runs step 6 again from item 2; but a reply to item 6's 2-second `getwalletinfo` poll is ignored and the poll goes on: a run ends only by its items' own calls [D23-E6] | "Bitcoin Core refused <method>: <error.message>" verbatim (for a body that is not a JSON-RPC reply: the HTTP status) | kept; Retry uses them |
-| R9 | as R8 | `walletcreatefundedpsbt` (§12.3) | the state **Not built** (§12.3) | "Bitcoin Core refused: " and its error message verbatim (the HTTP status for a body that is not a JSON-RPC reply) | unchanged |
-| R10 | as R8 | every other call (check 10, Restore's Check's tip read, §12.2's Balance and Receive calls, §12.3's calls other than `walletcreatefundedpsbt`) | the state **Node error**, with "Retry", which runs checks 1 to 10 again | the Node error text above, in place of every amount and address | unchanged |
+| R12 | none: the cookie file cannot be read before a request, so no request is sent | every call | the job ends with no result, and the node state is **Node not reachable** (§12.1 row E18) | Node not reachable, reason U1 | cleared, with the session fact "scanned" (ruling (B), §12.1 row E18) |
+| R13 | none: before a request, the cookie file holds a cookie other than the one the latest Connect read, so Bitcoin Core has restarted since that Connect ("The node at each job's start", below), and no request is sent | every call | as R12 | Node not reachable, reason U7 | as R12 |
+| R1 | HTTP 401 (a request with an old cookie, or with credentials the node no longer takes, is refused before any RPC runs: `src/httprpc.cpp` at v31.1 L115, L131) | every call | as R12 | Node not reachable, reason U5 | as R12 |
+| R2 | JSON-RPC error -28 (`RPC_IN_WARMUP`: Core restarted and is still starting; it answers every method so until its start ends, `src/rpc/server.cpp` at v31.1 L485-489) | every call | as R12 | Node not reachable, reason U4 | as R12 |
+| R3 | JSON-RPC error -18 ("Requested wallet does not exist or is not loaded", `RPC_WALLET_NOT_FOUND`, `src/rpc/protocol.h` at v31.1 L80: N is created with `load_on_startup` false, so a restarted Core has not loaded it) | every call | as R12 | Node not reachable, reason U6 | as R12 |
+| R4 | no HTTP reply (the connection is refused, its 10-second connect timeout passes, or it closes before a reply), or an HTTP 503 reply whose body is not a JSON-RPC reply (Core shutting down: `src/httpserver.cpp` at v31.1 L283, L295; a restart in progress, not a refusal) | every call | as R12 | Node not reachable, reason U2 (no reply) or U3 (HTTP 503) | as R12 |
+| R6 | JSON-RPC error -35 (`RPC_WALLET_ALREADY_LOADED`, "Wallet \"<N>\" is already loaded.", `src/wallet/rpc/wallet.cpp` at v31.1 L261) | `loadwallet` (§12.1 step 6 item 3) | the run goes on at item 4 (row E20) | step 6's own | the run keeps its inputs |
+| R8 | any other JSON-RPC error, among them -4 "Wallet already loading." from `loadwallet` (another client is loading N: `src/wallet/wallet.cpp` at v31.1 L368, `RPC_WALLET_ERROR`), -4 "Wallet is currently rescanning. Abort existing rescan or wait." from `importdescriptors` and `rescanblockchain` (`src/wallet/rpc/backup.cpp` at v31.1 L368, `src/wallet/rpc/transactions.cpp` L856), -1 "Rescan aborted by user." from `importdescriptors` (`src/wallet/rpc/backup.cpp` L413) and -1 "Rescan aborted." from `rescanblockchain` (`src/wallet/rpc/transactions.cpp` L907), after `abortrescan` or a node shutdown, and -4 with any other message; or an HTTP reply whose body is not a JSON-RPC reply | a run's calls (§12.1 step 6, items 2 to 7) | the run ends in the state **Core refused**, with "Retry", which runs step 6 again from item 2 (rows E22 and E6) | "Bitcoin Core refused <method>: <error.message>" verbatim (for a body that is not a JSON-RPC reply: the HTTP status) | kept; Retry uses them |
+| R9 | as R8 | `walletcreatefundedpsbt` (§12.3) | Build ends in the state **Not built** (§12.3; §12.1 row E33) | "Bitcoin Core refused: " and its error message verbatim (the HTTP status for a body that is not a JSON-RPC reply) | unchanged |
+| R10 | as R8 | every other call of a job that is not a run (Restore's Check's and Create's Mint's tip reads, the calls of §12.2's Balance and Receive reads, §12.3's calls other than `walletcreatefundedpsbt`) | the job ends with no result (§12.1 row E24); the node state stays Synced | "Bitcoin Core answered <method> with an error: <the RPC error's code and message, verbatim>." (for a body that is not a JSON-RPC reply: the HTTP status) in place of that job's result, with the job's own button (Check, Mint, Refresh, Build PSBT) enabled again | unchanged |
+| R14 | a `getblockchaininfo` result (its `error` null) on which check 5, 6 or 7 of the checks table fails | the first call of a Check, a Mint, a Balance read, a Receive read and a Build ("The node at each job's start", below) | the job ends with no result (§12.1 row E34); the node state stays Synced | that check's text with "press <button>" for "press Retry", `<button>` being the job's own button (Check, Mint, Refresh, Build PSBT): "This node is on <chain>, not signet. Start it with `-signet`, then press <button>.", "Your node is still syncing (block <blocks> of <headers>). Press <button> when it has caught up." or "Your node's newest block is more than 2 hours old. Check its connection to peers, then press <button>.", in place of that job's result, with the job's own button enabled again | unchanged |
 | R11 | a JSON-RPC reply whose `error` is null | every call | its result is used | the call's own | unchanged |
 
-In none of the states of rows R1 to R10 is step 6's Watching reached or any amount shown.
+In none of the states of rows R1 to R4, R8 to R10 and R12 to R14 is step 6's Watching
+reached or any amount shown.
 
-**Reconnecting** (rows R1 to R4), whatever screen is open:
+**One Core job at a time** (Brian's ruling (A), 2026-10-19). Every call Refugium
+makes to Bitcoin Core belongs to exactly one job, and at most one job runs:
 
-1. Every poll and refresh pauses (check 10, step 6's 2-second `getwalletinfo` reads,
-   §12.2's 60-second refresh), no new call starts, and no reply to a call still in
-   flight, a result or an error, is used or classified by any row of "Replies after
-   Connect" but row R0, which drops it. Every screen that shows node data shows
-   R1's text. Send is disabled; its fields keep what was typed, and a PSBT not yet
-   saved is dropped (the holder builds it again). Create's Mint and step 3's path line, and Restore's
-   Check, wait as for a node that is not Synced; a Minted card stays on screen.
-2. Refugium runs checks 1 to 9 (check 1 reads the cookie again); while one fails, it
-   runs them again every 5 seconds.
-3. When they pass, Reconnecting ends and no step 6 runs (row R1's last column;
-   §12.1 row E16). Create's screens and Restore's Check no longer wait; the open
-   Restore step shows its own state (step 5 waits for Check); §12.2's and §12.3's
-   screens show §12.2's check-again text in place of every amount and address, and
-   Send stays disabled. Check 10 and §12.2's refresh start again when a step 6 run
-   next reaches Watching or Watching, earlier scan.
+| Job | Started by | Its Core calls, one after another | Its line |
+|---|---|---|---|
+| Connect | the start-up try; the Node screen's Connect; a node state's Retry | checks 1 to 9 | "Refugium is connecting to Bitcoin Core." |
+| Check | Restore step 5's Check (§12.1) | `getblockchaininfo` (the tip; checks 5 to 7, row R14), between `api::verify` and `api::export` | "mr is checking this setup. The card, plates and seat checks can change when it ends." |
+| Run | "Watch this setup", Try again, Retry and Check again (§12.1 step 6) | step 6's items 2 to 7 | "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends." |
+| Mint | Create step 4's Mint (§8.3) | `getblockchaininfo` (the tip; checks 5 to 7, row R14), then `api::create` | "Refugium is minting the card." |
+| Balance read | opening Balance; its Refresh (§12.2) | `getblockchaininfo` (checks 5 to 7, row R14), `getwalletinfo`, `listunspent`, `getbalances` | "Refugium is reading this setup's amounts from Bitcoin Core." |
+| Receive read | opening Receive; its Refresh (§12.2) | `getblockchaininfo` (the tip; checks 5 to 7, row R14), `deriveaddresses` and `getreceivedbyaddress`, then `api::address` | "Refugium is finding an unused address." |
+| Build | Send's "Build PSBT" (§12.3) | `getblockchaininfo` (the tip; checks 5 to 7, row R14), `validateaddress`, `getaddressinfo`, the change address's calls (as a Receive read's after its tip read, at Build's tip), `listunspent`, `walletcreatefundedpsbt`, `decodepsbt` | "Refugium is building the PSBT." |
 
-**Give-up:** when checks 1 to 9 have not all passed within 10 minutes of
-Reconnecting starting, Refugium stops trying, and every screen that shows node data
-shows, in place of every amount and address, "Refugium cannot reach Bitcoin Core.
-Start it with `-signet`, then press Retry." followed by the failing check's state
-text, with "Retry", which starts Reconnecting again.
+While a job runs, every input that starts a job is disabled, with the running job's
+line beside it: the Node screen's Connect, every Retry, Restore's Check, "Watch this
+setup", Try again and Check again, Create's Mint, Balance's and Receive's Refresh, and
+"Build PSBT"; so are the Node screen's fields and Restore steps 2 to 4's fields (§12.1
+row E2). Opening Balance or Receive while a job runs reads nothing (§12.2). A job
+ends when its last call has returned, or when a row of "Replies after Connect" ends
+it on the reply to one of its calls. So no call is ever in flight outside the job
+that made it, and no reply ever arrives for a job that has ended.
 
-**One Core job at a time** (Brian's rulings, 2026-10-19). A Core job is a run of
-§12.1 step 6, a Rescan (§12.2), a Check (§12.1 step 5: its tip read and its mr
-worker calls `api::verify` and `api::export`), Reconnecting, or a Connect (the Node
-screen's Connect or Retry). While a step 6 run is in progress, a Rescan runs, a Check
-runs or Reconnecting runs, every input that could start another is disabled: Restore's
-Check, "Watch this setup", Try again, step 6's Retry, §12.2's Rescan, and the Node
-screen's (Restore step 1's) Connect, Retry and fields; while a run, a Rescan or a
-Check runs, Restore steps 2 to 4's fields are disabled too (§12.1 row E2). A Check
-still running when Reconnecting starts gives no result (§12.1 row E18); check 10 and
-§12.2's refresh do not run during a run or Reconnecting. Any doubt means rescan: a Connect, and Reconnecting (which a
-reply of row R1 to R4 to any call starts), clear every wallet's session facts and
-steps 5 and 6's results (§12.1 rows E18 and E25). §12.1's table "Step 6's run
-state, per wallet N" is the one place that decides what each event does to a run, a
-Rescan, a Check and those facts (rows E1 to E6, E15, E16 to E18, E25 and E28).
+**The node at each job's start** (review r1 I-1 and I-2). Two rules keep a job from
+acting on a node that has changed since the latest Connect. Both run inside the job the
+holder started, never on a clock:
 
-Run on Core 31.1 regtest (fold r3, and again at fold r4): after `stop`, a request gets
-no reply (connection refused) and the cookie file is gone; right after the restart,
-`getwalletinfo` on N gave -28 "Loading banlist…" (HTTP 500), then -18; the old cookie
-gets HTTP 401 and the new cookie differs; with a 36-descriptor watch wallet created
-with `load_on_startup` false, a second `loadwallet` while the first ran gave -4
-"Wallet already loading." and `getwalletinfo` on it -18, and after the first ended
-(1,376 ms) `loadwallet` gave -35 "Wallet \"w\" is already loaded."; a
+- *A restart.* A Connect reads the cookie file once, at check 1, and signs each of its
+  requests with that cookie. Before every request of every other job, Refugium reads
+  the cookie file again (at the latest Connect's path, "Which values a job uses") and
+  sends the request, signed with that cookie, only when the file holds exactly the
+  cookie the latest Connect read. When the file cannot be read, row R12 decides; when
+  it holds another cookie, Bitcoin Core has restarted since that Connect, and row R13
+  decides. Either way no request is sent. Bitcoin Core writes a new random cookie each
+  time it starts (`GenerateAuthCookie`, `src/rpc/request.cpp` at v26.0 L83-87 and at
+  v31.1 L104-107) and removes the file when it stops (`DeleteAuthCookie` from
+  `StopRPC`, `src/rpc/server.cpp` at v26.0 L316 and at v31.1 L297). Run on regtest with
+  Core 26.0, 28.4, 29.4 and 31.1: after `stop` the cookie file is gone; after the
+  restart it holds another cookie, and the old cookie gets HTTP 401.
+- *Sync and tip age.* The first Core call of a Check, a Mint, a Balance read, a
+  Receive read and a Build is `getblockchaininfo` (jobs table), and checks 5, 6 and 7
+  of the checks table apply to its reply: when one fails, row R14 decides (the job
+  ends with no result, the node state stays Synced, and the check's text shows in
+  place of the job's result). A Connect runs those checks itself. A run (§12.1 step 6)
+  does not: it shows no amount, and every Balance read, Receive read and Build after it
+  applies them.
+
+Why: ruling S1 removed every re-check between jobs, so draft 24 let a job read a tip
+hours old after the computer slept or the node lost its peers and show its amounts as
+current (review r1 I-1), and let a Core restart that no reply showed keep "scanned", so
+a wallet whose scan the shutdown cut short could reach Watching and show amounts (I-2;
+at v31.1 a shutdown ends `importdescriptors`' scan as `USER_ABORT`, which
+`RescanFromTime` ignores, so the call returns `success` true: `src/wallet/wallet.cpp`
+L1823-1824 and L1999-2001, `src/wallet/rpc/backup.cpp` L409-413). Both rules run at the
+start of the holder's own job and add no timer or poll, so S1 and ruling (A) hold; the
+restart rule compares the cookie, which needs no Core call and no clock (Core's
+`uptime` follows the system clock up to Core 30.x, `src/rpc/server.cpp` at v26.0 L205,
+and a steady clock from 31.0, at v31.1 L187 and `src/common/system.cpp` L131-134; run
+on regtest: `setmocktime` one day ahead moves `uptime` by 86,400 seconds on Core 26.0,
+28.4 and 29.4 and leaves it on 31.1).
+
+**Any doubt means rescan** (Brian's ruling (B), 2026-10-19). A Connect (§12.1 row
+E25) and a reply of rows R1 to R4, R12 or R13 (§12.1 row E18) clear the session fact
+"scanned" and steps 5 and 6's results, kept results included; the next run on the
+session's wallet then rescans it by itself (ruling S2, §12.1 item 5a). §12.1's table
+"Step 6's run state" is the one place that decides what each event does to a run, a
+Check and those facts.
+
+**Node states** (one table; each row one outcome):
+
+| Row | Before | Event | After |
+|---|---|---|---|
+| N1 | Refugium starts | none | a Connect with the defaults runs (the start-up try) |
+| N2 | a Connect runs | checks 1 to 9 pass | **Synced**; the session tip is that Connect's tip (below) |
+| N3 | a Connect runs | check 1, 2, 2a or 3 fails | **Node not reachable**, with that check's reason; after the start-up try, the Node screen opens |
+| N4 | a Connect runs | check 4, 5, 6, 7, 8 or 9 fails | that check's state, with its text and "Retry"; after the start-up try, the Node screen opens |
+| N5 | a Connect runs | a call of checks 2a to 9 fails otherwise | **Node error**, with "Retry"; after the start-up try, the Node screen opens |
+| N6 | Synced, a job other than a Connect runs | a reply of row R1 to R4, or row R12 or R13 | **Node not reachable**, with the row's reason (§12.1 row E18) |
+| N7 | any state, no job runs | the Node screen's Connect, or "Retry" | a Connect runs (§12.1 row E25) |
+
+Before the first Connect has ended, the state is **Not connected**. No other event
+changes the node state: a reply of row R6, R8 to R11 or R14 leaves it as it is,
+editing a Node screen field leaves it as it is ("Which values a job uses"), and nothing
+changes it between jobs.
+
+Run on Core 31.1 regtest (draft 23's fold r3, and again at fold r4): after `stop`, a
+request gets no reply (connection refused) and the cookie file is gone; right after
+the restart, `getwalletinfo` on N gave -28 "Loading banlist…" (HTTP 500), then -18;
+the old cookie gets HTTP 401 and the new cookie differs; with a 36-descriptor watch
+wallet created with `load_on_startup` false, a second `loadwallet` while the first ran
+gave -4 "Wallet already loading." (row R8) and `getwalletinfo` on it -18, and after
+the first ended (1,376 ms) `loadwallet` gave -35 "Wallet \"w\" is already loaded."; a
 `rescanblockchain` while `importdescriptors` scanned gave -4 "Wallet is currently
-rescanning. Abort existing rescan or wait."; `getreceivedbyaddress` on a bad address
-gave -5 "Invalid Bitcoin address" (row R10). The -1 abort texts are from the v31.1
-source only (the abort did not land in a regtest scan short enough to run).
+rescanning. Abort existing rescan or wait." (row R8); `getreceivedbyaddress` on a bad
+address gave -5 "Invalid Bitcoin address" (row R10). The -1 abort texts are from the
+v31.1 source only (the abort did not land in a regtest scan short enough to run).
 
 Every connection to the node has a 10-second connect timeout and **no read
 timeout**: Refugium waits as long as a call runs (an `importdescriptors` with
@@ -714,13 +764,25 @@ timestamp 0 "can take over an hour to complete", Bitcoin Core 31.1's own help
 text), so no call is ever abandoned and retried on the client's own clock.
 
 States 6, 7 and 9 let the holder reach every screen that needs no node data; Create's
-step 4, Restore's check and everything after it wait (§4.2 "Amounts and dates are
-never invented"). The status bar shows the state's name; "Retry" re-runs the checks.
-The tip used by every call is `getblockchaininfo`'s `blocks` (height) and
-`mediantime` (time), read when the call starts (§4.2 "The tip"). The node's
-`signet_challenge` (Core 29.0 and later; `getblocktemplate` on 26.0 to 28.x, as
-§4.2 says) is shown on the Node screen, not compared: this round has no stored
-profile to compare it with.
+Mint, Restore's Check and everything after it wait (§4.2 "Amounts and dates are
+never invented"). The status bar shows the node state's name. The tip a Check, a
+Mint, a Receive read or a Build uses is `getblockchaininfo`'s `blocks` (height) and
+`mediantime` (time), read by that job as its first call, which passed checks 5 to 7
+("The node at each job's start"; §4.2 "The tip"). The **session tip** is the
+latest tip a job read; only Create step 3's path line uses it, and makes no call (§8.3, MD24-8).
+The node's signet challenge is shown on the Node screen, not compared (this round has
+no stored profile to compare it with), from the latest Connect's `getblockchaininfo`
+reply once that Connect has passed check 5: on Core 29.0 and later (check 4's
+`version` 290000 or more), "Signet challenge: <its `signet_challenge`, verbatim>"; on
+Core 26.0 to 28.x, whose reply has no `signet_challenge`, "Signet challenge: not shown
+for Core before 29.0". No call is made for it. The field is new in 29.0
+(`src/rpc/blockchain.cpp` at v29.0 L1315, absent at v28.4); run on signet with
+`-connect=0`: Core 26.0 and 28.4 give no `signet_challenge`, Core 29.4 and 31.1 give
+the default signet's `512103ad…52ae`. Why: review r1 I-4: on Core 26.0 to 28.x the
+value needs `getblocktemplate` (§4.2), a call that belongs to no job ("One Core job at
+a time"); this round only shows the value, so it leaves it out there rather than add a
+call, and §4.2's `getblocktemplate` read (UI brainstorm ruling 2026-10-05 09:45Z) stays
+plan A1's, for its per-profile compare.
 
 **Where this differs from plan A1** (`design/IMPLEMENTATION_PLAN_mr_gui_v1.md`
 "A1. Node"): A1 covers every chain; this round, signet only. A1 reaches a remote node
@@ -728,10 +790,12 @@ over a SOCKS5 proxy or an SSH tunnel with the user's acknowledgement; this round
 offers 127.0.0.1 only (a tunnel ending at 127.0.0.1 works but gets no
 acknowledgement text). A1 stores the RPC password in the encrypted profile file;
 this round stores nothing. A1 records the signet challenge per profile and compares
-it on every connection; this round shows it only. A1's tip-anchor state (mr's tip
-check) and its refresh tooling are not this round's: mr's own tip line and warnings
-reach the holder through the "What mr printed" panel. The Core 26.0 floor, the
-cookie locations, the chain names and the node states 3 to 9 are A1's.
+it on every connection; this round shows it only, and only from Core 29.0 on. A1 watches the node, its tip and
+its scans in the background; this round calls Core only when the holder acts
+(ruling S1). A1's tip-anchor state (mr's tip check) and its refresh tooling are not
+this round's: mr's own tip line and warnings reach the holder through the "What mr
+printed" panel. The Core 26.0 floor, the cookie locations, the chain names and the
+node states 4 to 9 are A1's.
 **Where it differs from plan A4** ("A4. PSBTs"): A4 covers the spending wallet, cold
 spends per member and path, fee bumps, `sendall` and the pending-broadcast record;
 this round builds one unsigned PSBT per member for the quorum path only and never
@@ -2936,7 +3000,7 @@ library (§4.1); the UI never composes them.
   seed left in Coldcard Seed Vault. The shared hot seed is kept, and its wallet not
   swept, while any other setup uses it [B4-I12].
 
-### 8.3 Create this round (draft 23, signet)
+### 8.3 Create this round (draft 23, signet; node rules as draft 24)
 
 This round has no SeedHammer fork, Sitting image, signer transport or profile file,
 so the create wizard runs steps 1 to 5 and stops after step 5 with the card minted
@@ -2962,9 +3026,9 @@ card `mr1q2qyytesqqsgqprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwcfk6qa6dkvly3
 | Step | What the holder gives | Request fields it sets |
 |---|---|---|
 | 1 Setup | A preset card (Guided: `owner-heir`, `2of3-heir`, `3of5-2heirs`; Advanced adds the `-tr` forms); Advanced picks the slot table `none` or `classic`. Manual is not offered this round (MD23-18): the header switch shows it disabled, with the reason "Manual (your own template) is not part of this version." | `template_preset` = the preset's mr name; `preset` = `"none"` (Guided) or the Advanced choice. Edited rows (`slots`, a file) are not offered this round |
-| 2 People and roles | One row per participant: role, name, the letters of the seeds their kit holds; per seat, the seed (letter) that fills it; each heir's card mode; the sibling question | `role` = one value per participant: `<token>=creator:<L,…>`, `<token>=cosigner:<L,…>`, `<token>=heir:<L,…>` or `<token>=helper` (mr's grammar, `crates/mr-codec/src/kits.rs:225`); `seat_map` = the seats' letters in seat order, comma-separated (for every preset mr's stored seat order is the typed order: each preset's stored template prints identical to its typed one, r1 create I-1, so the letters bind to the seats the keys of step 3 fill); `heir_card` = `<token>=sealed`, `<token>=executor:<helper token>` or `<token>=open`; `no_other_cards_on_these_paths` = true when the holder ticks "No other card of mine uses these keys"; no sibling list is offered this round, so `sibling`, `sibling_keys`, `card_order` and `key_owner` stay at their defaults and, without the tick, mr's refusal stands [D23-E1] |
+| 2 People and roles | One row per participant: role, name, the letters of the seeds their kit holds; per seat, the seed (letter) that fills it; each heir's card mode; the sibling question | `role` = one value per participant: `<token>=creator:<L,…>`, `<token>=cosigner:<L,…>`, `<token>=heir:<L,…>` or `<token>=helper` (mr's grammar, `crates/mr-codec/src/kits.rs:225`); `seat_map` = the seats' letters in seat order, comma-separated (for every preset mr's stored seat order is the typed order: each preset's stored template prints identical to its typed one, r1 create I-1, so the letters bind to the seats the keys of step 3 fill); `heir_card` = `<token>=sealed`, `<token>=executor:<helper token>` or `<token>=open`; `no_other_cards_on_these_paths` = true when the holder ticks "No other card of mine uses these keys"; no sibling list is offered this round, so `sibling`, `sibling_keys`, `card_order` and `key_owner` stay at their defaults and, without the tick, mr's refusal stands (every seed this round is new, so the tick covers the journey; a list needs field texts and an md1 keyless case this spec does not give: PMD-2) |
 | 3 Seeds and keys | Per seat, the seat's key record `[fingerprint/path]xpub`, typed or pasted from its holder's export at the seat's path, which step 3 shows ("The path for each seat", below) | `keys.keys` = one value per seat, `@<j>=<record>` (`j` the seat in the template's typed numbering) |
-| 4 Check and mint | Nothing new: the tip is read from the node (§4.2.1) | `height`, `time`; consents (below); then the call |
+| 4 Check and mint | Nothing new: Mint is a job (§4.2.1) that reads the tip from the node, then makes the call | `height`, `time`; consents (below); then the call |
 | 5 Plate plan | Nothing: it shows the minted card's kits | none |
 
 **A key in another wallet's form** (step 3). Before any call, step 3 checks each key
@@ -2998,7 +3062,8 @@ there this round).
 
 **The path for each seat** (step 3). When step 3 opens, and again after any change to
 steps 1 or 2, Refugium calls `api::create` with `keys.keys` empty and every other
-field as steps 1 and 2 set it, at the node's tip (§4.2.1). The expected result is
+field as steps 1 and 2 set it, at the session tip (§4.2.1; this makes no Core call,
+MD24-8). The expected result is
 code 1 with the line beginning `mr: create needs a key for every seat:`
 (`crates/mr-cli/src/create.rs:1330`), which names each seat's path, for example
 "… typed @0 at m/270028'/1'/0', typed @1 at m/270028'/1'/1'; `mr` never generates a
@@ -3051,9 +3116,10 @@ kept with the draft for this session (§7's "recorded consents").
   notes exist only on this screen. Save them, print them or write them down before
   you close Refugium." with two buttons: "Save as text file…" (writes the panel's
   lines, in the panel's order, as UTF-8, to a path the holder picks; the save dialog
-  starts at `kit-notes.txt` in the home directory and asks before replacing a file
-  [D23-E10]) and "Print…", shown disabled this round with "Printing is not part of
-  this version: save the text file and print it." [D23-E2]. Closing Refugium with a
+  starts at `kit-notes.txt` in the home directory and asks before replacing a file)
+  and "Print…", shown disabled this round with "Printing is not part of this version:
+  save the text file and print it." (Slint has no print API and plan A11's print
+  export is not built: PMD-3); the close question below counts only a save. Closing Refugium with a
   Minted card not saved asks "Close Refugium? The card is not saved anywhere." with
   "Close" and "Go back" (*default*).
 - Code 0 with no card: cannot happen (`create` returns `None` only when the run fails
@@ -3081,15 +3147,17 @@ regrouped or reworded; "Kept at" and the running total of §8 step 5 are not sho
 this round.
 
 **Gating this round.** Step 2 opens after step 1, step 3 after step 2; step 4's Mint
-is enabled when every seat has a key record and the node is Synced (§4.2.1),
-otherwise disabled with "Mint waits for a key record for every seat and a synced
-node (Node: <state>)."; step 3's path line ("The path for each seat") also waits for
+is enabled when every seat has a key record, the node is Synced and no job runs
+(§4.2.1), otherwise disabled with "Mint waits for a key record for every seat and a
+synced node (Node: <state>)." or, while a job runs, with that job's line; step 3's path line ("The path for each seat") also waits for
 a Synced node; step 5 opens when step 4 is Minted. Step 3 needs no engraver
 CHIPID or revision id and opens no seed sitting, since no seed is made by the creator
 in Refugium (§8.1's step 3 and step 4 gates speak of creator-made seeds, of which
 there are none) (*pending* MD23-3). Any change after Minted returns the wizard to step
 4 and clears the card from the screen (Refugium engraved no plate, so
-`plates_to_destroy` has nothing to list).
+`plates_to_destroy` has nothing to list). A Minted card stays on screen through every
+node state change (a Connect, or Node not reachable, §12.1 row E18): only a change to
+steps 1 to 3 clears it.
 
 **Key fields after a change.** A change to step 1 (preset or slot table) clears every
 key field of step 3. A change to step 2 that changes a seat's letter clears that
@@ -3114,6 +3182,7 @@ happens):
 | 3 | pastes a `Vpub`/`zpub`-form key (a wallet's default multisig export) | refusal | "A key in another wallet's form", above; no call is made |
 | 4 | reads the `--seeds` lines of the Minted kit notes | documentation | the Minted `--seeds` legend (§4.1.1): each holder runs that check with their own seed, offline, before the first deposit; Refugium did not run it |
 | 4 | presses Mint while the node is not Synced | refusal | Mint is disabled with the text above |
+| 4 | presses Mint while a Restore run (hours, §12.1 step 6) is in progress | refusal | Mint is disabled with the run's line (§4.2.1 "One Core job at a time") until it ends |
 | 4 | presses Mint twice | not our concern | the same card again |
 | 4 | closes Refugium after Minted, nothing saved | warning | the close question above |
 | 2 | types a name with a comma, colon, `#`, `=` or space | not our concern | the name never reaches mr (tokens) |
@@ -3393,24 +3462,37 @@ copies.
   otherwise it ends with "Restore your spending wallet" (§4.6.6) [B4-M9, B5-I10].
 - Moving a set to new keys (successor sets) follows mr1's rotation draft and is later.
 
-### 12.1 Restore this round: open a setup from its plates (draft 23, signet)
+### 12.1 Restore this round: open a setup from its plates (draft 24, signet)
 
 This round builds "Open a setup from its plates" for watching: the holder types what
 their kit holds (public data only, no seed), mr checks it, and Bitcoin Core watches
 the setup in a watch-only descriptor wallet, which then gives addresses (§12.2),
 balances (§12.2) and unsigned PSBTs (§12.3). It does not ask why (that question only
-decides the spending wallet, which this round does not have; *pending* MD23-16), does not restore the
+decides the spending wallet, which this round does not have; MD23-16), does not restore the
 spending wallet, does not ask for the consent lines (no hand-out this round, §12.2)
-and stores nothing (*pending* MD23-5): the next session types the same inputs again
+and stores nothing (MD23-5): the next session types the same inputs again
 and reuses the wallet in Core (step 6).
 
+**One setup per session** (Brian's ruling S3, 2026-10-19). A session watches at most
+one setup, in one watch wallet. **The session's setup** is the set id of the first run
+of the session that passes step 6's item 4 (its wallet N is loaded and usable); it does
+not change until Refugium closes, and no Connect or node state clears it. A run that
+ends before that (at item 3's "Back", for example) fixes nothing. The holder may change steps 2 to 4 and Check again at any
+time (to add seat checks, for example); a run starts only for the session's setup.
+When a Check ends with another set id, "Watch this setup" is disabled with: "Refugium
+watches one setup per session, and this session watches setup <the first 8
+characters of the session's setup>. To open another setup, close Refugium and open
+it again." (row E29; MD24-4). S3 binds only the watch wallet: Create may mint, and
+mint again after any change, as often as the holder likes, and a Minted card neither
+sets nor changes the session's setup (MD24-3). Why: Brian 2026-10-19 accepted MD24-3
+(a): minting touches no Core state (Mint reads only the tip, §4.2.1 jobs table, and
+makes no wallet), so it cannot bring back the per-wallet facts S3 removes.
+
 The flow has a step rail of six steps, each a screen; every step can be revisited.
-What each event does to step 6's run, to steps 5 and 6's results and to item 5a's
-amber text (an input change, Check, "Watch this setup", Back, Rescan, a failed
-import, Connect, Reconnecting, Core's replies) is decided by one table, "Step 6's run
-state, per wallet N", after step 6 below (items 5a to 5c are its rows E10 to E12);
-no other text of §12.1 or §12.2 decides
-it.
+What each event does to step 6's run, to steps 5 and 6's results and to the session
+facts (an input change, Check, "Watch this setup", Back, a failed import, Connect,
+Core's replies) is decided by one table, "Step 6's run state", after step 6 below; no
+other text of §12.1, §12.2 or §12.3 decides it.
 
 | Step | Screen | The holder gives | Request fields |
 |---|---|---|---|
@@ -3431,7 +3513,8 @@ run of spaces, tabs and line breaks replaced by one space, and is trimmed at bot
 ends; §4.6.1's "No other field takes a seed" rule then runs on it (it refuses and
 clears seed words or an `ms1` string, with that rule's text). A value left empty (a
 blank Card-strings line, or an empty plate or seat-check entry) is dropped, not
-refused [D23-E4]. Then:
+refused: it carries no data, and refusing it would block a correct card for nothing.
+Then:
 
 - A card line must begin `mr1` in either case; otherwise: "Line <n> is not a card
   string: a card string begins with mr1." The line is not echoed or kept.
@@ -3458,14 +3541,15 @@ refused [D23-E4]. Then:
   (`crates/mr-codec/src/seatcheck.rs:62`); on `Err(text)` the field shows `text`
   verbatim and Continue is disabled; on `Ok(v)`, `v` is the request value.
 
-**Step 5, Check.** Refugium runs `api::verify`; only when its code is 0 does it run
-`api::export` with the same card, keys and seat checks and the node's tip. Each call's
-panel is shown (§4.1.1), verify's first. The step's state:
+**Step 5, Check.** Check is a job (§4.2.1 "One Core job at a time"). Refugium runs
+`api::verify`; only when its code is 0 does it read the tip and run `api::export` with
+the same card, keys and seat checks and that tip. Each call's panel is shown (§4.1.1),
+verify's first. The step's state:
 
 | `api::verify` | `api::export` | State | Text above the panels | Continue |
 |---|---|---|---|---|
-| code 0, stdout's last line is exactly `verify: passed` (`crates/mr-cli/src/verify.rs:985`) | code 0, at least one descriptor | **Checked** | "mr checked the card, the plates and every seat." | enabled: "Watch this setup" |
-| code 0, stdout's last line begins `verify: passed, but ` (`crates/mr-cli/src/verify.rs:982`, `1215`, `1219`) | code 0, at least one descriptor | **Checked, not every seat tied** (amber) | "mr checked the card and the plates, but nothing ties every seat's key to this wallet: its last line above says which and why. You can watch this setup. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again." | enabled: "Watch this setup" (*pending* MD23-10) |
+| code 0, stdout's last line is exactly `verify: passed` (`crates/mr-cli/src/verify.rs:985`) | code 0, at least one descriptor | **Checked** | "mr checked the card, the plates and every seat." | enabled: "Watch this setup" (row E5), unless the set id is not the session's setup (row E29) |
+| code 0, stdout's last line begins `verify: passed, but ` (`crates/mr-cli/src/verify.rs:982`, `1215`, `1219`) | code 0, at least one descriptor | **Checked, not every seat tied** (amber) | "mr checked the card and the plates, but nothing ties every seat's key to this wallet: its last line above says which and why. You can watch this setup. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again." | enabled: "Watch this setup" (MD23-10; row E5), unless the set id is not the session's setup (row E29) |
 | code 0 | code 0 and no descriptor | **Nothing to watch** | "mr found nothing to watch for this card and these keys." | disabled |
 | code 0 | code 1 or 2 | §4.1.1's refusal or usage state, for export | as §4.1.1 | disabled |
 | code 1 or 2 | not run | §4.1.1's refusal or usage state, for verify | as §4.1.1 | disabled |
@@ -3477,16 +3561,17 @@ the first of each), and, for a Card digest the holder typed, mr's own line
 refusals the holder meets (each with its legend lines, §4.1.1): a mistyped card
 string, "the mr1 checksum does not verify (mr repair corrects up to 4 substituted
 characters)" (`crates/mr-codec/src/error.rs:2932`) and the `mr repair` legend; a
-missing plate, at verify (code 1; export does not run), "seat @<i>, letter <L>: no
-seed and no plate given: give seat @<i>'s seed with `--seeds` or its mk1 plate with
-`--keys`; …" (`crates/mr-cli/src/seat.rs:911`; run at mnemonic-refugium 922027fe) and
-the `--keys` and `--seeds` legends [D23-E9]; another engraving's digest, "the card digest is <d>, not
-<given>: this is not that engraving" (`crates/mr-cli/src/verify.rs:707-711`).
+missing plate, refused by verify (code 1), so export does not run: "seat @<i>, letter
+<L>: no seed and no plate given: give seat @<i>'s seed with `--seeds` or its mk1
+plate with `--keys`; …" (`crates/mr-cli/src/seat.rs:911`; run at mnemonic-refugium
+922027fe) and the `--keys` and `--seeds` legends; another engraving's digest, "the
+card digest is <d>, not <given>: this is not that engraving"
+(`crates/mr-cli/src/verify.rs:707-711`).
 
-**Step 6, Watch wallet.** In this order, each Core call on the wallet named N
-(`-rpcwallet` / the wallet endpoint):
+**Step 6, Watch wallet.** A run is a job (§4.2.1). In this order, each Core call on
+the wallet named N (`-rpcwallet` / the wallet endpoint):
 
-1. N is `watch-` followed by the first 8 characters of the set id (*pending* MD23-6).
+1. N is `watch-` followed by the first 8 characters of the set id (MD23-6).
    It never contains "Refugium" or a name (§4.2 "Watch wallet").
 2. `listwallets`: if N is listed, it is loaded: go to 4.
 3. `listwalletdir`: if a wallet N is listed, `loadwallet` N; otherwise `createwallet`
@@ -3495,128 +3580,143 @@ the `--keys` and `--seeds` legends [D23-E9]; another engraving's digest, "the ca
    prerequisite line gives them, `crates/mr-codec/src/export.rs:1180`). Before the
    first creation in a session the screen shows once, in words (§4.2): "Bitcoin
    Core's wallet file will hold every public key, address, balance and transaction of
-   this setup, unencrypted." with "Create the wallet" and "Back" (each: the table
-   "Step 6's run state, per wallet N", rows E7 and E8).
+   this setup, unencrypted." with "Create the wallet" and "Back" (rows E7 and E8).
 4. `getwalletinfo`: `private_keys_enabled` must be false and `descriptors` true;
-   otherwise the state **Wallet unusable**: "Your node has a wallet named <N> that is
-   not a watch-only descriptor wallet. Refugium will not use it; rename or unload it
-   in Bitcoin Core." Nothing more runs.
-5. `getwalletinfo`: while its `scanning` is not `false` (Core 31.1's help: "current
-   scanning details, or false if no scan is in progress"), the state **Scanning**:
-   "Bitcoin Core is scanning the chain for this setup (started earlier): <p> %", `p`
-   its `scanning.progress` times 100, rounded down, re-read every 2 seconds; no amount
-   and no address is shown, and Continue is disabled. When it reads `false`,
-   `listdescriptors`: each `WatchDescriptor`'s `descriptor` (with its `#` checksum)
-   that is not among the wallet's `desc` values is missing. Descriptors the wallet
-   holds beyond these are left as they are. (`importdescriptors` adds the descriptors
-   first and scans after, so "present" does not mean "scanned": items 5a and 5b.)
-   When nothing is missing, exactly one of 5a, 5b and 5c applies, by N's two
-   session facts (defined with the table "Step 6's run state, per wallet N";
-   another wallet's facts never count):
-   - 5a. Neither "N scanned" nor "N import unfinished" holds: the state is **Watching,
-     earlier scan**: as Watching (item 8), but §12.2's Balance and Receive for N show,
-     in amber, above every amount and address: "This setup's wallet was set up
-     before Refugium last connected to Bitcoin Core. If Bitcoin Core stopped, or its
-     import failed, before 'Watching' was shown, amounts may be short and Receive may
-     hand out a used address. Rescan checks the whole chain (hours without
-     `-blockfilterindex=1`)."
-     It is cleared only as the table says (row E13).
-   - 5b. "N import unfinished" holds (an import into N since the latest Connect or
-     Reconnecting added its descriptors but did not finish their scan: an entry
-     failed, or Bitcoin Core refused it or was already scanning, rows E14, E21 and
-     E22; a lost connection clears the fact instead, row E18): Refugium runs `rescanblockchain` with no arguments and then
-     item 7's rule; Continue stays disabled until that ends without an error, and
-     the state is then Watching.
-   - 5c. "N scanned" holds and "N import unfinished" does not: the state is Watching
-     (item 8).
+   otherwise the run ends in the state **Wallet unusable**: "Your node has a wallet
+   named <N> that is not a watch-only descriptor wallet. Refugium will not use it;
+   rename or unload it in Bitcoin Core." (row E9). When it passes and the session has
+   no setup yet, this set id becomes the session's setup ("One setup per session").
+5. `getwalletinfo`: when its `scanning` is not `false` (Core 31.1's help: "current
+   scanning details, or false if no scan is in progress"), the run ends in the state
+   **Scanning**: "Bitcoin Core is already scanning the chain for this setup's wallet
+   (not started by this run): <p> %. Press Check again when it has finished.", `p` its
+   `scanning.progress` times 100, rounded down, with "Check again" (rows E30 and E6;
+   nothing re-reads it by itself). When it reads `false`, `listdescriptors`: each
+   `WatchDescriptor`'s `descriptor` (with its `#` checksum) that is not among the
+   wallet's `desc` values is missing. Descriptors the wallet holds beyond these are
+   left as they are. (`importdescriptors` adds the descriptors first and scans
+   after, so "present" does not mean "scanned".) When nothing is missing, exactly one
+   of 5a and 5b applies, by the session fact "scanned" (defined with the table
+   "Step 6's run state"):
+   - 5a. "Scanned" does not hold: the wallet was set up before the latest Connect (in
+     an earlier session, or before a reply of row R1 to R4, R12 or R13), or the latest
+     import or rescan into it did not end without an error. Refugium rescans by
+     itself (ruling S2): `rescanblockchain` with no arguments (it starts at height 0:
+     Core 31.1's help, "start_height … default=0"), then item 7's rule (row E11).
+     While it runs, step 6 shows, in amber, the **doubt text**: "Refugium cannot be
+     sure Bitcoin Core has found every payment to this setup: its wallet was set up
+     before Refugium last connected to Bitcoin Core, or its last import or scan did
+     not finish. Bitcoin Core is scanning the whole chain for it again (hours without
+     `-blockfilterindex=1`). Amounts and addresses show when it ends." Under it, the
+     elapsed-time display (after item 8). Continue is disabled until it ends; §12.2
+     and §12.3 show the doubt text in place of every amount and address meanwhile.
+   - 5b. "Scanned" holds: the state is Watching (item 8; row E12).
 6. If any is missing: `importdescriptors` with one object per missing descriptor, in
    the export's order, exactly mr's import object
    `{"desc": <descriptor>, "range": [0, 999], "active": false, "timestamp": 0}`
    (`crates/mr-codec/src/export.rs:93-100`, the range `CORE_RANGE`, `crates/mr-codec/src/export.rs:31`), at most 1,000
-   objects per call. Before its first call, Refugium sets "N import unfinished".
-   Before the first call the screen shows mr's line "a node with
-   `-blockfilterindex=1` (Core v25 or later) makes the repeated passes cheap; building
-   that index on an existing node itself takes hours, and each rescan takes hours
-   without it" (`crates/mr-codec/src/export.rs:1203`). While a call runs, Refugium
-   reads `getwalletinfo` every 2 seconds on a second connection and shows "Bitcoin
-   Core is scanning the chain for this setup: <p> %", `p` its `scanning.progress`
-   times 100, rounded down. Any result entry with `success` false gives the state
-   **Import failed**, its text "Bitcoin Core could not import a descriptor:" and each
-   failed entry's `error.message` verbatim.
-7. After an import, mr's rescan rule (`crates/mr-codec/src/export.rs:1202`: rerun
-   `rescanblockchain` "while … `getwalletinfo`'s `txcount` rose during the last pass:
-   any pass that finds something needs another, the first included"): read
-   `txcount` before the import and after it; while the last read is greater than the
-   read before it, run `rescanblockchain` with no arguments and read `txcount` again.
-   The screen shows "Bitcoin Core is scanning again: it found transactions." for each
-   such pass.
+   objects per call. Before its first call, Refugium clears "scanned". Before the
+   first call the screen shows mr's line "a node with `-blockfilterindex=1` (Core v25
+   or later) makes the repeated passes cheap; building that index on an existing node
+   itself takes hours, and each rescan takes hours without it"
+   (`crates/mr-codec/src/export.rs:1203`). While a call runs, the screen shows
+   "Bitcoin Core is importing this setup's descriptors and scanning the chain for
+   them." and under it the elapsed-time display (after item 8), and no percentage (no
+   call is made while another runs). Why: Brian's ruling MD24-2 (2026-10-19) gives
+   the wait its own text and a local elapsed time, in place of draft 24's "This can
+   take hours; Refugium waits until it ends." Any result entry with `success` false ends
+   the run in the state **Import failed**, its text "Bitcoin Core could not import a
+   descriptor:" and each failed entry's `error.message` verbatim, with "Try again"
+   (rows E14 and E6).
+7. After an import, or item 5a's first `rescanblockchain`, mr's rescan rule
+   (`crates/mr-codec/src/export.rs:1202`: rerun `rescanblockchain` "while …
+   `getwalletinfo`'s `txcount` rose during the last pass: any pass that finds
+   something needs another, the first included"): read `txcount` before the import's
+   first call (for 5a: before its first `rescanblockchain`) and after the last; while
+   the last read is greater than the read before it, run `rescanblockchain` with no
+   arguments and read `txcount` again. The screen shows "Bitcoin Core is scanning
+   again: it found transactions." for each such pass (under the doubt text, in 5a).
+   After item 7's last reply, and before row E13 sets "scanned", Refugium reads the
+   cookie file once more, as before a request, and sends nothing: when it cannot be
+   read or holds another cookie than the latest Connect read, row R12 or R13 decides
+   (row E18). Why: review r1 I-2: a shutdown during the scan can let the import return
+   `success` true and item 7's read be served (§4.2.1 "The node at each job's start").
 8. The state **Watching**; step 6's Continue opens §12.2.
 
-**Core errors in step 6 and Rescan.** Every Core call of items 2 to 7 and §12.2's
-Rescan has no read timeout (§4.2.1): Refugium waits as long as the call runs. Its
-replies, and the states they give (Reconnecting, "Bitcoin Core is loading this
-setup's wallet.", Scanning, Core refused), are §4.2.1's table "Replies after
-Connect", rows R1 to R8 and R11.
+**Elapsed-time display** (Brian's ruling MD24-2, 2026-10-19). It starts when the run
+sends its first `importdescriptors` call (item 6) or, in item 5a, its first
+`rescanblockchain` call, and it stops when the run ends, by whichever row of "Step 6's
+run state" ends it (E13, E14, E18 or E22); item 7's passes are inside it. While it
+runs, step 6 shows, under the item's text (item 6's line, or item 5a's doubt text, and
+item 7's line when a pass runs), these two lines:
 
-**Step 6's run state, per wallet N.** This table is the one place that decides what
-each event does to step 6's run, to steps 5 and 6's results and to item 5a's amber
-text; §4.2.1's table "Replies after Connect" stays the one place that decides each
-Core reply (its action and text), and the rows E18 to E24, E26 and E27 below only
-say what that reply does to a run, a Rescan and the facts. Terms:
+- "Core is scanning; this can take hours; keep Refugium open."
+- "Elapsed: <h> h <mm> min", the time since that first call, by this computer's
+  monotonic clock: `h` the whole hours, `mm` the minutes past them with two digits
+  (from "Elapsed: 0 h 00 min"), redrawn once a minute.
 
+§12.2 and §12.3 show the same two lines under their text (§12.2 items 3 and 4) while
+it runs. It is local: it makes no Core call, reads nothing from Bitcoin Core and is not
+a job, so it is not a poll (§4.2.1 "No background watching"). When the run ends both
+lines go, and the run's end state shows (Watching, Import failed, Node not reachable or
+Core refused). Why: Brian's ruling MD24-2 replaces draft 24's recommendation (a), no
+display at all, so an import or rescan that takes hours does not look like a hang.
+
+**Core errors in step 6.** Every Core call of items 2 to 7 has no read timeout
+(§4.2.1): Refugium waits as long as the call runs. Its replies, and the states they
+give (Node not reachable, Core refused), are §4.2.1's table "Replies after Connect",
+rows R1 to R4, R6, R8, R11, R12 and R13.
+
+**Step 6's run state.** This table is the one place that decides what each event
+does to step 6's run, to a Check, to steps 5 and 6's results and to the session
+facts; §4.2.1's table "Replies after Connect" stays the one place that decides each
+Core reply (its action and text), and rows E18, E20, E22 to E26, E33 and E34 below only
+say what that reply does to a run, a Check and the facts. Each row has one outcome.
+Terms:
+
+- A **job** is §4.2.1's (Connect, Check, Run, Mint, Balance read, Receive read,
+  Build). At most one runs; while one runs, every input that starts a job is
+  disabled (§4.2.1 "One Core job at a time").
 - A **run** is one pass of step 6 from item 2. It is **in progress** from its first
-  call until a row below ends it (rows E8, E9, E10, E12, E13, E14, E18 and E22);
-  waiting at item 3's screen, item 5's Scanning and the waits of rows R5 and R7 are
-  part of it. At most one run is in progress (§4.2.1 "One Core job at a time").
-- A **Rescan** is **running** from its "Rescan" press (row E15) until row E13, E18,
-  E21 or E22 ends it; it is not a run.
+  call until a row below ends it (rows E8, E9, E13, E14, E18, E22 and E30); waiting
+  at item 3's screen is part of it.
 - A **Check** is **running** from its press (row E4) until its `api::verify` and,
-  when verify's code is 0, its tip read and its `api::export` have ended; until its
-  tip read gets a reply of row R10 (row E24); or until row E18 ends it. A Check
-  ended by row E24 or E18 gives no result. It is a Core job (§4.2.1 "One Core job
-  at a time"), not a run.
-- **N's session facts.** Refugium keeps two facts per wallet name N, in memory, set
-  and cleared only by the rows below and by item 6, which sets "N import unfinished"
-  before its first call. Rows E18 (Reconnecting) and E25 (Connect) clear both facts
-  of every wallet; every other row changes the facts of the run's N only, and an
-  input change, a Check or another set's run never changes another wallet's facts:
-  - **N scanned**: an import into N (items 6 and 7), item 5b's pass on N or a Rescan
-    on N has ended without an error since the latest Connect or Reconnecting;
-  - **N import unfinished**: an import into N (item 6) has started since the latest
-    Connect or Reconnecting, and no import (items 6 and 7), item 5b pass or Rescan
-    on N has ended without an error since.
+  when verify's code is 0, its tip read and its `api::export` have ended, or until row
+  E18, E24 or E34 ends it at its tip read. A Check ended by row E18, E24 or E34 gives
+  no result.
+- **The session facts** (in memory, one set for the session, ruling S3):
+  - **the session's setup**: set when the session's first run passes item 4 (its N
+    is loaded and usable); never cleared;
+  - **scanned**: set by row E13; cleared when an import starts (item 6), by row E18
+    and by row E25; it does not hold when the session starts.
 - **Kept results**: §4.2.1's "step 6's kept results".
 
-| Row | Before | Event | After | Screen and text | N's facts and amber (this N only) | Step 5 and 6 results |
+| Row | Before | Event | After | Screen and text | Session facts | Step 5 and 6 results |
 |---|---|---|---|---|---|---|
-| E1 | no run in progress, no Rescan running and no Check running | an input of steps 2 to 4 changes | no run; no step 5 or step 6 results | step 5 shows its state before Check; step 6's "Watch this setup" is disabled | unchanged; item 5 reads them when a run on N reaches it again | steps 5 and 6's results cleared; no kept results |
-| E2 | run in progress, a Rescan running, or a Check running | the holder opens step 1, 2, 3 or 4 (the step rail or the flow's own Back; item 3's screen's "Back" is row E8) | run in progress, Rescan running or Check running, unchanged (at item 3's screen the run waits for that screen's answer; step 6 shows the screen again when opened) | that step, with its fields, Check and "Watch this setup" disabled (step 1: Port, Sign in with, its fields, Connect and Retry disabled) and the line "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends." (while a Rescan runs, the line reads "Bitcoin Core is rescanning this setup's wallet. The card, plates and seat checks can change when it ends."; while a Check runs, it reads "mr is checking this setup. The card, plates and seat checks can change when it ends.") | unchanged | unchanged |
-| E3 | no run in progress, no Rescan running and no Check running, unless the step is 5 or 6 (during a run, a Rescan or a Check, steps 1 to 4 are row E2) | the holder opens any step (the step rail or the flow's own Back) | unchanged | that step, its fields enabled; step 5 shows a running Check's "mr is working. This can take a minute." (§4.1.1); step 6 shows the run's or the Rescan's state; while a run, a Rescan, a Check or Reconnecting is in progress, Check, "Watch this setup", Try again, Retry, Rescan and step 1's Connect, Retry and fields are disabled (§4.2.1 "One Core job at a time"; during Reconnecting, Check waits, Reconnecting item 1) | unchanged | unchanged |
-| E4 | no run in progress, no Rescan running, no Check running, not Reconnecting, node Synced | Check | no run; a Check running until its calls end (rows E2 and E3 disable the inputs meanwhile); step 6's state unchanged | step 5's state (step 5's table) when it ends | unchanged | step 5's results replaced by this Check's when it ends; kept results unchanged until row E5. Rows E1 and E25 cannot happen while it runs (their inputs are disabled); if row E18 happens before this Check ends, it gives no result and step 5 keeps the state row E18 leaves |
-| E5 | no run in progress, no Rescan running, no Check running and not Reconnecting; step 5 Checked or "Checked, not every seat tied" | "Watch this setup" | run in progress at item 2, on the N this step 5's set id names | step 6's item texts; row E2's line on steps 2 to 4 | unchanged; item 5 reads them | step 5's results become the kept results, replacing any earlier ones |
-| E6 | Import failed or Core refused, kept results exist, no run in progress, no Rescan running, no Check running and not Reconnecting | "Try again" (Import failed) or "Retry" (Core refused) | run in progress at item 2 with the kept results | step 6's item texts | unchanged | unchanged |
+| E1 | no job runs | an input of steps 2 to 4 changes | no run; no step 5 or step 6 results | step 5 shows its state before Check; step 6's "Watch this setup" is disabled; §12.2 and §12.3 show the check-again text (§12.2) | unchanged | steps 5 and 6's results cleared; no kept results |
+| E2 | a job runs | the holder opens step 1, 2, 3 or 4 (the step rail or the flow's own Back; item 3's screen's "Back" is row E8) | the job runs on, unchanged (at item 3's screen the run waits for that screen's answer; step 6 shows the screen again when opened) | that step, with its fields and every job's input disabled (step 1: Port, Sign in with, Cookie file, Connect and Retry), and the running job's line (§4.2.1 jobs table) | unchanged | unchanged |
+| E3 | no job runs | the holder opens any step (the step rail or the flow's own Back) | unchanged | that step, its fields enabled; step 6 shows the latest run's state, or "Watch this setup" when no run has started since step 5's results | unchanged | unchanged |
+| E4 | no job runs, node Synced | Check | a Check running (row E2 disables the inputs meanwhile) | step 5 shows "mr is working. This can take a minute." (§4.1.1), then step 5's state (step 5's table) when it ends | unchanged | step 5's results replaced by this Check's when it ends; kept results unchanged until row E5 |
+| E5 | no job runs, node Synced, step 5 Checked or "Checked, not every seat tied", and no session's setup yet or step 5's set id is the session's setup | "Watch this setup" | run in progress at item 2, on the N step 5's set id names | step 6's item texts | unchanged (the run sets the session's setup when it passes item 4, if none is set; item 5 reads "scanned") | step 5's results become the kept results, replacing any earlier ones |
+| E29 | a Check running, a session's setup set | the Check ends Checked or "Checked, not every seat tied" with a set id other than the session's setup | no run; "Watch this setup" disabled | step 5's state, and on step 6 the one-setup text ("One setup per session", above) | unchanged | step 5's results are this Check's; they cannot become kept results |
+| E6 | the latest run ended Import failed, Core refused or Scanning; kept results exist; no job runs; node Synced | "Try again" (Import failed), "Retry" (Core refused) or "Check again" (Scanning) | run in progress at item 2 with the kept results | step 6's item texts | unchanged | unchanged |
 | E7 | run at item 3's screen | "Create the wallet" | run in progress: `createwallet`, then item 4; the screen is not shown again this session | step 6's item texts | unchanged | unchanged |
 | E8 | run at item 3's screen | "Back" | no run: the run ends with no further call and no wallet is created | step 6 shows "Watch this setup" again, enabled; step 5's state stays | unchanged | step 5's results stay; they are no longer kept results until row E5 starts a run again |
 | E9 | run at item 4 | `getwalletinfo` shows a wallet that can hold keys or is not a descriptor wallet | no run | **Wallet unusable** (item 4) | unchanged | unchanged |
-| E10 | run at item 5, nothing missing | neither "N scanned" nor "N import unfinished" holds (item 5a) | no run | **Watching, earlier scan** (item 5a) | amber text on for N's Balance, Receive and Send until row E13, E18 or E25 | unchanged |
-| E11 | run at item 5, nothing missing | "N import unfinished" holds (item 5b) | run in progress: `rescanblockchain` with no arguments, then item 7's rule | during the first `rescanblockchain`, item 6's progress text and 2-second `getwalletinfo` poll [D23-E11]; then item 7's texts; Continue disabled | unchanged until row E13 or E18 to E22 | unchanged |
-| E12 | run at item 5, nothing missing | "N scanned" holds and "N import unfinished" does not (item 5c) | no run | **Watching** (item 8) | no amber text for N | unchanged |
-| E13 | a run's import (items 6 and 7), item 5b's pass, or a Rescan on N (row E15) | it ends without an error | no run; N is Watching | **Watching** (item 8) | "N scanned" set, "N import unfinished" cleared; N's amber text cleared until row E18 or E25 clears every wallet's facts; another wallet's facts and amber unchanged | unchanged |
-| E14 | run at item 6 | a result entry has `success` false | no run | **Import failed** (item 6), with "Try again" (row E6) | "N import unfinished" stays set; "N scanned" unchanged | unchanged |
-| E15 | N Watching or "Watching, earlier scan", no run in progress, no Rescan running, no Check running and not Reconnecting | "Rescan" on Balance (§12.2) | no run (a Rescan is not a run): `rescanblockchain`, then item 7's rule | check 10's Scanning text while Core scans | unchanged until row E13 or E18 to E22 | unchanged |
-| E16 | Reconnecting | checks 1 to 9 pass | Reconnecting ends; no run (row E18 cleared the kept results) | §4.2.1 Reconnecting item 3: the open Restore step's own state (step 5 waits for Check; step 6 as row E1 leaves it); §12.2's and §12.3's screens show §12.2's check-again text | unchanged (row E18 cleared them) | unchanged (none) |
-| E17 | Reconnecting | checks 1 to 9 have not all passed 10 minutes after it started | Reconnecting ends in Give-up (§4.2.1); no run | Give-up's text, with "Retry" (row E28) | unchanged (row E18 cleared them) | unchanged (none) |
-| E18 | not Reconnecting: a run in progress, a Rescan running, a Check running, or none of these | a reply of row R1, R2, R3 or R4 (§4.2.1) to any call (a run's or a Rescan's, check 10's, or any other screen's) | no run and no Rescan: a run in progress or a Rescan running ends with no result, and a Check still running gives none; Reconnecting starts (row R1); every reply to a call still in flight is row R0's (dropped, row E27) | as row R1 | every wallet's "N scanned" and "N import unfinished" cleared, and every wallet's amber text off until a run's item 5a turns it on again (row E10) | steps 5 and 6's results cleared, as row E1: no kept results |
-| E19 | run at item 3's `loadwallet` | a reply of row R5 | run in progress: item 2 again after 2 seconds | as row R5 | unchanged | unchanged |
+| E30 | run at item 5 | `getwalletinfo`'s `scanning` is not `false` | no run | **Scanning** (item 5), with "Check again" (row E6) | unchanged | unchanged |
+| E11 | run at item 5, nothing missing | "scanned" does not hold (item 5a) | run in progress: `rescanblockchain` with no arguments, then item 7's rule | the doubt text, in amber, with the elapsed-time display under it (after item 8), on step 6 and in place of every amount and address of §12.2 and §12.3; item 7's texts; Continue disabled | unchanged until row E13, E18 or E22 | unchanged |
+| E12 | run at item 5, nothing missing | "scanned" holds (item 5b) | no run | **Watching** (item 8) | unchanged | unchanged |
+| E13 | a run's import (items 6 and 7), or item 5a's pass (items 5a and 7) | it ends without an error | no run; Watching | **Watching** (item 8) | "scanned" set | unchanged |
+| E14 | run at item 6 | a result entry has `success` false | no run | **Import failed** (item 6), with "Try again" (row E6) | "scanned" stays cleared | unchanged |
+| E18 | a job other than a Connect runs | a reply of row R1, R2, R3 or R4, or row R12 or R13 (§4.2.1), to one of its calls (for R12 and R13, the cookie read before a call, or after item 7) | the job ends with no result (a run in progress ends; a Check gives none); the node state is Node not reachable (§4.2.1 row N6) | Node not reachable's text, in place of every amount and address, on the Node screen and on the status bar; the open Restore step shows its state with no step 5 or 6 results; a Minted card (§8.3) stays on screen; Send's fields stay as typed and a PSBT not yet saved is dropped | "scanned" cleared; the session's setup unchanged | steps 5 and 6's results cleared, as row E1: no kept results |
 | E20 | run at item 3's `loadwallet` | a reply of row R6 | run in progress at item 4 | step 6's item texts | unchanged | unchanged |
-| E21 | run at items 5b, 6 or 7, or a Rescan running | a reply of row R7 to one of its calls | run in progress: item 5's Scanning, then item 2 (as row R7 says); a Rescan running ends | item 5's Scanning text | unchanged | unchanged |
-| E22 | run in progress, or a Rescan running | a reply of row R8 to one of its calls | no run and no Rescan | **Core refused**, with "Retry" (row E6) | unchanged | unchanged |
-| E23 | run in progress, or a Rescan running | a reply of row R11 to one of its calls | unchanged: the result is used and the next item runs (a Rescan: its next pass or its end, row E13) | the item's own | unchanged | unchanged |
-| E24 | any | a reply of row R9 or R10 (calls of no run and no Rescan) | unchanged (row R10's Retry runs checks 1 to 10 again; their replies are rows E18, E24 and E26); a reply of row R10 to a running Check's tip read ends that Check with no result: step 5 shows verify's panel, then row R10's Node error text, and its state before Check (steps 5 and 6's results unchanged); Check is enabled again once the node is Synced | as row R9 or R10 | unchanged | unchanged |
-| E25 | no run in progress, no Rescan running, no Check running and not Reconnecting (otherwise Connect and Retry are disabled, rows E2 and E3) | the holder presses Connect on the Node screen (Restore's step 1, §4.2.1), or the Retry of a state that its checks gave (§4.2.1's checks table; row R10's Retry is row E24, Give-up's is row E28) | no run; checks 1 to 9 run, classified by §4.2.1's checks table; every reply to a call still in flight is row R0's (dropped, row E27); a Check still running gives no result; check 10 and §12.2's refresh stop until a run next reaches Watching or Watching, earlier scan | the Node screen's states (§4.2.1); once Synced, the open Restore step's own state (step 5 waits for Check), and §12.2's and §12.3's screens show §12.2's check-again text | every wallet's two facts cleared and its amber text off, as row E18 | steps 5 and 6's results cleared, as row E1: no kept results |
-| E26 | any | a reply of row R11 to a call of no run and no Rescan (check 10, §12.2's and §12.3's calls, Check's tip read) | unchanged: no run or Rescan starts or ends; the result is used by its screen | the call's own (check 10 with `scanning` false: §12.2's amounts and addresses, N's amber text above them while it is on, when §12.2's first paragraph shows amounts, so none while a Rescan runs, between its passes too [D23-E8]; otherwise check 10's Scanning text) | unchanged | unchanged |
-| E27 | any | a reply of row R0 (to a call in flight when Reconnecting started or Connect was pressed) | unchanged: the reply is dropped | unchanged | unchanged | unchanged |
-| E28 | Give-up (row E17) | Give-up's "Retry", on any screen (the Node screen's included) | Reconnecting starts again (§4.2.1 Give-up); no run | as row R1 | unchanged (row E18 cleared them) | unchanged (none) |
+| E22 | run in progress | a reply of row R8 to one of its calls | no run | **Core refused**, with "Retry" (row E6) | unchanged | unchanged |
+| E23 | run in progress | a reply of row R11 to one of its calls | unchanged: the result is used and the next item runs | the item's own | unchanged | unchanged |
+| E24 | a Check, a Mint, a Balance read, a Receive read or a Build runs | a reply of row R10 to one of its calls | that job ends with no result; the node state stays Synced | row R10's text in place of the job's result, its button enabled again; for a Check, step 5 shows verify's panel, then row R10's text, and step 5's state and results from before this Check was pressed | unchanged | unchanged |
+| E34 | a Check, a Mint, a Balance read, a Receive read or a Build runs | its first call's `getblockchaininfo` reply fails check 5, 6 or 7 (row R14) | that job ends with no result; the node state stays Synced | as row E24, with row R14's text in place of row R10's | unchanged | unchanged |
+| E33 | a Build runs | a reply of row R9 to its `walletcreatefundedpsbt` | the Build ends | **Not built** (§12.3), "Build PSBT" enabled again | unchanged | unchanged |
+| E25 | no job runs | the Node screen's Connect, or the Retry of any node state (§4.2.1 row N7) | a Connect runs; its result is §4.2.1's node states table (rows N2 to N5) | the Node screen's states; once Synced, the open Restore step's own state (step 5 waits for Check), and §12.2's and §12.3's screens show §12.2's check-again text | "scanned" cleared; the session's setup unchanged | steps 5 and 6's results cleared, as row E1: no kept results |
+| E26 | a Check, a Mint, a Balance read, a Receive read or a Build runs | a reply of row R11 to one of its calls | unchanged: the result is used and the job goes on or ends | the job's own (§8.3, §12.2, §12.3) | unchanged | unchanged |
 
 Each session runs steps 5 and 6 again at the node's current tip, so a member that
 the default scan reaches only at a later tip is imported then (`api::export`'s
@@ -3630,43 +3730,73 @@ default scan reaches "e_hi at this tip and horizon", as its `epochs` line says).
 | 2 | pastes an mk1 plate or a seat check into Card strings | refusal | "Line <n> is not a card string …" |
 | 2 | leaves Card digest empty | default | allowed: `digest` unset; mr then does not prove the engraving |
 | 2 | types the set id into Card digest | refusal | mr's "<d> is this card's set id, not its digest: give it with `--set-id`" (`crates/mr-cli/src/verify.rs:705`) and the `--set-id` legend |
-| 3 | has only their own kit, which holds no mk1 plate for their own seat | refusal | verify refuses the missing seat, and export does not run [D23-E9] (mr's text names where that plate is: another kit, or the extra plate); a key record typed instead is refused at entry ("What each field accepts"): the holder makes the plate offline from the kit notes' `mk encode` line, or gets it from the kit that holds it |
+| 3 | has only their own kit, which holds no mk1 plate for their own seat | refusal | verify refuses the missing seat, and export does not run (mr's text names where that plate is: another kit, or the extra plate); a key record typed instead is refused at entry ("What each field accepts"): the holder makes the plate offline from the kit notes' `mk encode` line, or gets it from the kit that holds it |
 | 3 | types the plates in another order, unbound | default | mr seats them by path ("plate 2 → seat @0") |
 | 3 | types a plate of another wallet | refusal | with a seat check, mr refuses the key; without one, mr's verify last line says the seat is only filled (amber state) |
 | 4 | gives no seat check | warning | "Checked, not every seat tied" |
 | 4 | copies the seat check with "`--seat-check`" and backticks | default | stripped before parsing |
 | 5 | runs Check with the node not Synced | refusal | Check is disabled: "Check waits for a synced node (Node: <state>)." |
-| 6 | already restored this setup in an earlier session | default | wallet N is loaded and nothing is imported again (item 5); the state is "Watching, earlier scan" (item 5a) until a Rescan on N ends (table "Step 6's run state, per wallet N", rows E10 and E13) |
-| 6 | reopens Refugium while Core still scans from an earlier session | default | the Scanning state (item 5), then "Watching, earlier scan" (row E10) |
+| 6 | already restored this setup in an earlier session | default | wallet N is loaded and nothing is imported again; "scanned" does not hold, so Refugium rescans by itself with the doubt text (item 5a, rows E11 and E13), then Watching |
+| 6 | reopens Refugium while Core still scans from an earlier session | default | the run ends in Scanning (item 5, row E30); "Check again" after the scan ends gives item 5a's rescan, then Watching |
 | 6 | has a wallet N on the node made by something else | refusal | "Wallet unusable" if it can hold keys; if it is watch-only, its extra descriptors are left and ignored by §12.2 (its amounts count only this export's descriptors; the `getbalances` check line names the rest) |
-| 6 | closes Refugium during the scan | warning | Core finishes or stops the scan; the next session waits while Core still scans (item 5) and then shows item 5a's amber text above every amount and address until a Rescan on N ends (rows E10 and E13) |
-| 6 | goes back to steps 1 to 4 while step 6 runs (for example, to add seat checks after "Checked, not every seat tied") | refusal | the inputs, Check and "Watch this setup" are disabled with the line "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends." until the run ends (table "Step 6's run state, per wallet N", row E2) |
-| 6 | reads the wallet-file screen (item 3) and presses "Back" | default | the run ends with no call and no wallet; step 6 offers "Watch this setup" again, and Reconnecting runs no step 6 for these results (row E8) |
-| 6 | restores a second set in the same session, after a Rescan or a failed import on the first set's wallet | default | the second set's wallet keeps its own facts: its item 5 gives "Watching, earlier scan" with the amber text unless an import or Rescan on that wallet itself has ended without an error since the latest Connect or Reconnecting (rows E10 to E13) |
-| 6 | presses Retry or Rescan while Core scans | default | Core's -4 "Wallet is currently rescanning" gives the Scanning state, not an error (§4.2.1 "Replies after Connect", row R7; row E21) |
-| after 6 | restarts Bitcoin Core while Balance, Receive or Send is open | default | the next call gets no reply, HTTP 401, -28 (Core still starting) or -18: §4.2.1's table "Replies after Connect", rows R1 to R4 (Reconnecting): any run or Rescan ends, and every wallet's facts and steps 5 and 6's results are cleared (table "Step 6's run state, per wallet N", row E18); when Reconnecting ends, the screens show §12.2's check-again text, and after Check and "Watch this setup" item 5 gives "Watching, earlier scan" with its amber text until a Rescan on N ends (rows E16, E10 and E13) |
-| after 6 | after "Checked, not every seat tied", goes back to step 4 and adds seat checks; Bitcoin Core restarts before they press Check | default | the change cleared steps 5 and 6's results, so §4.2.1's Reconnecting runs no step 6 for them (table "Step 6's run state, per wallet N", rows E1, E18 and E16): it ends when checks 1 to 9 pass, and step 5 waits for Check |
-| 1 | opens step 1 mid-session and connects to another node (another port, or a second datadir) | default | disabled while a run, a Rescan, a Check or Reconnecting is in progress (rows E2 and E3); otherwise Connect clears every wallet's facts and steps 5 and 6's results (row E25): the holder presses Check and "Watch this setup" again, and a wallet already present on that node gives "Watching, earlier scan" with its amber text until a Rescan on it ends |
-| after 6 | stops Bitcoin Core and does not start it again | default | §4.2.1's table "Replies after Connect", row R4 (Reconnecting), then its Give-up after 10 minutes |
+| 6 | closes Refugium during the import or the rescan | warning | Core finishes or stops the scan; the next session's run ends in Scanning while Core still scans (row E30), and otherwise rescans by itself (item 5a) before it shows Watching |
+| 6 | goes back to steps 1 to 4 while step 6 runs (for example, to add seat checks after "Checked, not every seat tied") | refusal | the inputs, Check and "Watch this setup" are disabled with the run's line until the run ends (row E2) |
+| 6 | reads the wallet-file screen (item 3) and presses "Back" | default | the run ends with no call and no wallet; step 6 offers "Watch this setup" again (row E8) |
+| 5 | after watching one setup, types another card and presses Check | refusal | the Check runs; "Watch this setup" is disabled with the one-setup text (row E29); the first setup's Balance shows the check-again text (row E1) until its own inputs are typed and checked again |
+| after 6 | adds seat checks to the watched setup, presses Check and "Watch this setup" | default | the same set id: the run finds nothing missing and "scanned" holds, so it gives Watching with no rescan (rows E5 and E12) |
+| 6 | presses Retry or Check again while Core scans | default | item 5 reads `scanning` and the run ends in Scanning, with "Check again" (row E30); a scan that starts after item 5 makes Core answer -4 "Wallet is currently rescanning. Abort existing rescan or wait." to the import or rescan: Core refused, with Retry (rows R8 and E22) |
+| after 6 | restarts Bitcoin Core while Balance, Receive or Send is open | default | nothing happens until the holder acts: Balance keeps its amounts with their read time (§12.2). Before the next job's first request the cookie file holds Core's new cookie (row R13) or cannot be read (R12), or that request gets no reply, HTTP 401, -28 or -18 (rows R1 to R4): Node not reachable, and steps 5 and 6's results and "scanned" are cleared (row E18). After Retry, Check and "Watch this setup", item 5a rescans by itself (hours without `-blockfilterindex=1`), then Watching |
+| after 6 | after "Checked, not every seat tied", goes back to step 4 and adds seat checks; Bitcoin Core restarts before they press Check | default | the change cleared steps 5 and 6's results (row E1); Check's tip read meets row R12 or R13, or gets row R1 to R4 (Node not reachable, row E18); after Retry, Check and "Watch this setup" rescan by itself (item 5a) |
+| 1 | edits Port or Cookie file mid-session and does not press Connect | default | nothing changes: every later job still uses the latest Connect's port and cookie path, and the field shows "Not used until you press Connect." (§4.2.1 "Which values a job uses") |
+| 1 | opens step 1 mid-session and connects to another node (another port, or a second datadir) | default | disabled while a job runs (row E2); otherwise Connect clears "scanned" and steps 5 and 6's results (row E25): the holder presses Check and "Watch this setup" again, for the session's setup only, and a wallet already present on that node is rescanned by itself (item 5a) |
+| after 6 | leaves Refugium open while the computer sleeps, or while the node loses its peers, then presses Refresh (or Check, Mint, Build PSBT) before Core has caught up | refusal | the job's first call, `getblockchaininfo`, fails check 6 or 7 (rows R14 and E34): that check's text in place of the job's result, for example "Your node is still syncing (block <blocks> of <headers>). Press Refresh when it has caught up.", and no amount or address; Refresh again once caught up |
+| after 6 | stops Bitcoin Core and does not start it again | default | the next job gets no reply (row R4) or no cookie (row R12): Node not reachable, reason U2 or U1, with Retry; nothing retries by itself |
+| after 6 | wants to watch a second setup in the same session | documentation | the one-setup text: close Refugium and open it again (MD24-4) |
 
-### 12.2 Balance and addresses (draft 23)
+### 12.2 Balance and addresses (draft 24)
 
-**Balance.** Shown only while the node is Synced, §4.2.1's check 10 passes (Core
-is not scanning, including while this screen's own Rescan runs) and step 6's kept
-results exist, N is Watching or Watching, earlier scan [D23-E7], and no Rescan runs,
-between its passes too (check 10's Scanning text shows in their place) [D23-E8];
-otherwise that state's text replaces every amount. Without kept
-results (after an input change, Back at the wallet-file screen, a Connect or
-Reconnecting, §12.1 rows E1, E8, E16 and E25) the text is the **check-again text**:
-"Refugium needs this setup checked and watched again: press Check (Restore, step 5),
-then 'Watch this setup'." From the
-watch wallet:
+**What Balance shows.** Balance shows amounts only while all of these hold: the node
+is Synced; step 6's kept results exist; the latest run ended at Watching; and
+Balance's latest read was made after that run reached Watching, passed checks 5 to 7
+(§4.2.1 row R14), found `scanning` `false` and ended with no error. Otherwise, in place of every amount, it shows the
+first of these that applies:
+
+1. the node state's text (Node not reachable's, or a check's, §4.2.1);
+2. without kept results (after an input change, Back at the wallet-file screen, a
+   Connect or Node not reachable, §12.1 rows E1, E8, E18 and E25), the
+   **check-again text**: "Refugium needs this setup checked and watched again: press
+   Check (Restore, step 5), then 'Watch this setup'.";
+3. while item 5a's rescan runs (§12.1 row E11), the doubt text (§12.1 item 5a), in
+   amber, with the elapsed-time display under it (§12.1, after item 8);
+4. while any other part of a run is in progress, the run's line (§4.2.1 jobs table)
+   and "Amounts show when it ends.", with the elapsed-time display under them while it
+   runs (an import and item 7's passes after it, §12.1 after item 8);
+5. when the latest run ended in Wallet unusable, Import failed, Core refused or
+   Scanning, that state's text (§12.1 step 6) and "Open step 6 to go on.";
+6. when Balance's latest read found `scanning` not `false`: "Bitcoin Core is
+   scanning this setup's wallet: <p> %. Press Refresh when it has finished." (`p` its
+   `scanning.progress` times 100, rounded down);
+7. when Balance's latest read ended with a reply of row R10 (§12.1 row E24) or row
+   R14 (§12.1 row E34): that row's text;
+8. otherwise (no read since the run reached Watching): "Press Refresh to read this
+   setup's amounts."
+
+**Reads.** A Balance read is a job (§4.2.1): `getblockchaininfo`, whose reply must
+pass checks 5 to 7 (§4.2.1 row R14), then `getwalletinfo` on N (its `scanning`), then,
+only when that is `false`, `listunspent` and `getbalances`. It runs when the
+Balance screen opens and when the holder presses "Refresh", and only while the node is
+Synced, kept results exist and the latest run ended at Watching; otherwise opening
+reads nothing and Refresh is disabled with the text above (MD24-5). While another job
+runs, opening reads nothing and Refresh is disabled with that job's line. Nothing
+reads by itself (ruling S1): under the amounts, "Read from Bitcoin Core at <hh:mm>,
+block <blocks>. Press Refresh to read again.", `<blocks>` the read's `getblockchaininfo`
+`blocks`. From the watch wallet, with the kept results' export:
 
 - **Amounts are whole satoshis.** Every amount Core returns is read from the JSON
   number's decimal text as an integer number of satoshis, never through a
   floating-point number, and shown with 8 decimals and the unit "sBTC" (§5.4).
 - From `listunspent` with `minconf` 0, only the outputs whose `parent_descs` include
-  the `descriptor` (with its checksum) of one of this export's `WatchDescriptor`s
+  the `descriptor` (with its checksum) of one of the export's `WatchDescriptor`s
   count: **Confirmed** is the sum of those with `confirmations` 1 or more,
   **Unconfirmed** the sum of those with `confirmations` 0. An output of any other
   descriptor in wallet N is in no amount on this screen; the `getbalances` check
@@ -3686,29 +3816,27 @@ watch wallet:
   Unconfirmed total, the line "Bitcoin Core counts <difference> sBTC in this wallet
   outside these members." (difference = the first minus the second; never shown when
   0).
-- Refreshed when the screen opens, on "Refresh", every 60 seconds while it is
-  open, and at once when a Rescan ends without an error; no amount read before or
-  during that Rescan is shown after it [D23-E12]. "Rescan" runs `rescanblockchain` and then mr's rescan rule (§12.1 step 6.7);
-  its replies are §4.2.1's table "Replies after Connect" (§12.1's "Core errors"). A Rescan
-  on wallet N that ends without an error clears §12.1 item 5a's amber text for N
-  until the next Connect or Reconnecting; another set's wallet keeps its own (§12.1 table "Step 6's
-  run state, per wallet N", row E13).
 
-**Receive** (button on the Balance screen). Like Balance, it shows no address while
-§4.2.1's check 10 fails, nor in any other state in which Balance shows no amounts,
-showing Balance's text in its place [D23-E13], and shows §12.1 item 5a's amber text while it holds. This
-round hands out member (0, 0) only:
-epoch 0, slot 0 (*pending* MD23-7). Refugium:
+No amount read before the latest run reached Watching is ever shown: a read counts
+only when it was made after it (an import or rescan that ended moments before may
+have found more than an earlier read saw).
 
-1. takes member (0, 0)'s receive descriptor R (the `WatchDescriptor` whose label
-   begins `member (0, 0) ` and whose `change` is false);
+**Receive** (button on the Balance screen). It shows an address only while Balance
+shows amounts, and Balance's text in its place otherwise. A Receive read is a job
+(§4.2.1), run when the Receive screen opens and when the holder presses its
+"Refresh", under the same conditions as Balance's read (Balance showing amounts) and
+never by itself. This round hands out member (0, 0) only: epoch 0, slot 0 (MD23-7).
+Refugium:
+
+1. takes member (0, 0)'s receive descriptor R (the `WatchDescriptor` of the kept
+   results' export whose label begins `member (0, 0) ` and whose `change` is false);
 2. finds the index `i`: the smallest `i` from 0 to 999 for which `getreceivedbyaddress`
    with `minconf` 0, on the address `deriveaddresses` gives for R at `[i, i]`, is 0
-   (*pending* MD23-8); if none, the state **No unused address**: "Every address 0 to
+   (MD23-8); if none, the state **No unused address**: "Every address 0 to
    999 of member (0, 0) has received a payment. This version cannot hand out
    another.";
 3. runs `api::address` with the card, keys and seat checks of §12.1, `epoch` 0,
-   `slot` 0, `index` `i`, `change` false and the node's tip; every other
+   `slot` 0, `index` `i`, `change` false and the tip this read read (§4.2.1); every other
    `AddressRequest` field at its default;
 4. compares the call's value with the address from step 2: equal, the state
    **Address ready**; different, or no value with code 0, the state **Addresses
@@ -3722,32 +3850,32 @@ holds mr's lines, among them the `address (receive, index <i>, …): <address>` 
 "warning: key @0 alone spends now"), then, in amber, mr's trailer line verbatim:
 "before the first deposit to this shape, check this address on a signer's screen"
 (`crates/mr-codec/src/handout.rs:1285-1286`), followed by "This version cannot show
-it on a signer. On signet you may use it without that check." (*pending* MD23-9).
+it on a signer. On signet you may use it without that check." (MD23-9).
 "Copy" copies it with the clipboard rule of §8 step 9 (excluded from clipboard
 history, cleared after 60 seconds). After a step 5 state of "Checked, not every seat
-tied", the amber block also repeats verify's last line. The same address is shown
-again until the node sees a payment to it, unconfirmed included; the screen says
-"Shown until a payment to it arrives. For a second payer, wait until the first
-payment shows here." The open rows a `classic` slot table marks "open: not for
-receiving" are watched and counted, never handed out (they are never slot 0).
+tied", the amber block also repeats verify's last line. The address stays on screen
+until the next Receive read; the screen says "Shown until a payment to it arrives.
+Before you give it to a second payer, press Refresh: once Bitcoin Core sees the first
+payment, Refresh gives a new address." The open rows a `classic` slot table marks
+"open: not for receiving" are watched and counted, never handed out (they are never
+slot 0).
 
-### 12.3 Send: an unsigned PSBT (draft 23)
+### 12.3 Send: an unsigned PSBT (draft 24)
 
 "Send" (button on the Balance screen) builds one unsigned PSBT from one member and
 saves it to a file. Signing and broadcasting are not part of this round.
 
-Send is disabled, with check 10's text, while §4.2.1's check 10 fails (and, while
-§4.2.1's Reconnecting runs, with its text; without step 6's kept results, with
-§12.2's check-again text). While §12.1 item 5a's amber text
-holds, Send shows it, in amber, above From, and the "Send everything from this
-member" choice adds: "Only the outputs Bitcoin Core has found so far."
+Send is enabled only while Balance shows amounts (§12.2 "What Balance shows");
+otherwise it is disabled with Balance's text. From lists the members and their
+confirmed sums from Balance's latest read (Send itself reads nothing until Build,
+MD24-10).
 
 **Fields.**
 
 | Field | Accepts | Refusal text |
 |---|---|---|
 | From | a member with at least one output of 1 or more confirmations, whose receive `WatchDescriptor`'s `descriptor` begins `wsh(` (MD23-17), and whose label has at least one part that ends ` any time` (the label's paths are separated by `; `, `crates/mr-codec/src/export.rs:963-975`), listed with its label and confirmed sum | (none listed) "No member has confirmed funds yet." A member with confirmed funds that fails the other two tests is listed greyed, not selectable, with: for a descriptor that begins `tr(`, "This version cannot build a PSBT for a taproot member: Bitcoin Core would under-count its size and fee, and mr's library gives no input weight to correct it."; for a label with no ` any time` part, "No path of this member spends at any time; this version builds PSBTs for that path only." |
-| Pay to | an address `validateaddress` calls valid | "Bitcoin Core does not accept this as a signet address." |
+| Pay to | an address `validateaddress` calls valid (checked by Build, below) | "Bitcoin Core does not accept this as a signet address." |
 | Amount | sBTC, typed as digits with an optional "." and 1 to 8 digits after it (the text, with leading and trailing spaces removed, matches `^[0-9]+(\.[0-9]{1,8})?$`; no sign, exponent, `,` or other separator), more than 0, at most From's confirmed sum; or "Send everything from this member" | "Amount: digits with "." as the decimal point, more than 0, at most <sum> sBTC, with at most 8 decimals." |
 | Fee rate | sat/vB, the text (spaces removed at both ends) matching `^[0-9]+(\.[0-9]{1,3})?$`, from 1 to 1000 (*pending* MD23-12) | "Fee rate: from 1 to 1000 sat/vB, digits with "." as the decimal point, at most 3 decimals." |
 
@@ -3769,30 +3897,36 @@ sends `"1.500"`). Core 31.1 parses both with
 Every field takes §4.6.1's seed rule. A Pay to address that `getaddressinfo` calls
 `ismine` gets the warning "This address belongs to this setup." and may be used.
 
-**Build.** A button "Build PSBT", enabled when From is chosen and Pay to, Amount (or
-"Send everything") and Fee rate are each accepted. Pay to is checked with
-`validateaddress` when the field loses focus and again when Build is pressed.
-Only when `validateaddress` returns `isvalid` true for the same text does
-Refugium call `getaddressinfo` (for the own-address warning); with `isvalid`
-false, Pay to shows its refusal text, no `getaddressinfo` call is made, and Build
-stays disabled. (`getaddressinfo` answers an address that does not decode on the
-node's chain with error -5, `src/wallet/rpc/addresses.cpp` at v31.1 L430-438,
-which row R10 would show as Node error; run on Core 31.1 regtest and signet: a
-mainnet `bc1q…` address gives `validateaddress` `isvalid` false and
-`getaddressinfo` -5 "Invalid or unsupported Segwit (Bech32) or Base58 encoding.") Build runs, in this order, stopping at
-the first refusal or error: the change address (below), `listunspent`,
-`walletcreatefundedpsbt`, `decodepsbt`; the screen shows "Building…" and the fields
-are read-only meanwhile. On success the Review block and "Save unsigned PSBT…"
-appear under the fields. Any later change to From, Pay to, Amount, "Send everything"
-or Fee rate removes the Review block and the PSBT (a PSBT not yet saved is dropped)
-and enables Build again; Save is never shown without the Review of the PSBT it
-writes. A Core reply to any of these calls is classified by §4.2.1's table "Replies
-after Connect"; after a refusal or error the fields are editable again and Build
-stays enabled.
+**Build.** A button "Build PSBT", enabled when From is chosen, Pay to is not empty,
+Amount (or "Send everything") and Fee rate are each accepted, and no job runs
+(otherwise disabled with the running job's line, §4.2.1). Build is a job (§4.2.1),
+the only time Send calls Bitcoin Core (ruling S1): Pay to is not checked when the
+field loses focus. Build runs, in this order, stopping at the first refusal or error:
+`getblockchaininfo` (the tip; its reply must pass checks 5 to 7, §4.2.1 row R14);
+`validateaddress` on Pay to's text; only when it returns `isvalid` true,
+`getaddressinfo` on wallet N (for the own-address warning); the change address
+(below); `listunspent`; `walletcreatefundedpsbt`; `decodepsbt`. With `isvalid` false,
+Build ends there: Pay to shows its refusal text until it changes, and no
+`getaddressinfo` call is made. (`getaddressinfo` answers an address that does not
+decode on the node's chain with error -5, `src/wallet/rpc/addresses.cpp` at v31.1
+L430-438, which row R10 would show as an error; run on Core 31.1 regtest and signet:
+a mainnet `bc1q…` address gives `validateaddress` `isvalid` false and
+`getaddressinfo` -5 "Invalid or unsupported Segwit (Bech32) or Base58 encoding.")
+When the From member's outputs with 1 or more confirmations in Build's `listunspent`
+sum to less than Amount (the member's funds changed since Balance's latest read),
+Build ends before `walletcreatefundedpsbt` and Amount shows its refusal text with
+that sum. The screen shows "Building…" and the fields are read-only meanwhile. On
+success the Review block and "Save unsigned PSBT…" appear under the fields. Any later
+change to From, Pay to, Amount, "Send everything" or Fee rate removes the Review block
+and the PSBT (a PSBT not yet saved is dropped) and enables Build again; Save is never
+shown without the Review of the PSBT it writes. A Core reply to any of these calls is
+classified by §4.2.1's table "Replies after Connect" (rows R9 to R11 and R14, and R1
+to R4, R12 and R13; §12.1 rows E18, E24, E26, E33 and E34); after a refusal or error the fields are
+editable again and Build stays enabled.
 
 **Change address.** As Receive's steps 1 to 4 on member (0, 0)'s change descriptor
 (the `WatchDescriptor` right after R, `change` true), with `api::address` given
-`change` true; an "Addresses disagree" or a refusal there stops Send with that state
+`change` true and Build's tip (its first call; no second tip read); an "Addresses disagree" or a refusal there stops Send with that state
 (*pending* MD23-15).
 
 **The call** (named arguments, as Bitcoin Core 31.1's `walletcreatefundedpsbt` help
@@ -3834,18 +3968,18 @@ another PSBT may spend the same coins; only one of them can confirm."
 
 | At | The holder… | Class | What happens |
 |---|---|---|---|
-| Pay to | pastes a mainnet address, or mistypes one | refusal | `validateaddress` on the signet node calls it invalid (run: `bc1q…` gives `isvalid` false on a Core 31.1 signet node); Pay to shows its refusal text and no `getaddressinfo` call is made ("Build") |
+| Pay to | pastes a mainnet address, or mistypes one | refusal | at "Build PSBT", `validateaddress` on the signet node calls it invalid (run: `bc1q…` gives `isvalid` false on a Core 31.1 signet node); Pay to shows its refusal text and no `getaddressinfo` call is made ("Build") |
 | Pay to | pastes a testnet address | not our concern | signet and testnet share address prefixes (bech32 `tb`, base58 111 and 196, `src/kernel/chainparams.cpp` at v31.1 L274-280, L387-393, L536-542), so it is a valid signet address and the payment goes to that script on signet (run: `tb1q…`, `n…` and `2…` addresses give `isvalid` true on a Core 31.1 signet node) |
 | From | has funds only on a taproot (`-tr` preset) member | refusal | greyed with the taproot text (MD23-17) |
 | From | has funds only on a member whose every path is locked (a `classic` lockup slot) | refusal | greyed with the "No path of this member spends at any time" text |
 | Pay to | pays to this setup's own address | warning | "This address belongs to this setup." |
-| Amount | asks for more than the member holds | refusal | the Amount text; Core's refusal if fees push it over |
+| Amount | asks for more than the member holds | refusal | the Amount text (against Balance's latest read when typed, and against Build's `listunspent` at Build); Core's refusal if fees push it over |
 | Fee rate | types 0.5 or 5000 | refusal | the Fee rate text (Core itself builds a PSBT at 0.05 sat/vB, which nodes would not relay) |
 | From | wants coins of two members in one PSBT | not our concern | one PSBT per member (§4.3) |
-| Send | opens Send while Core scans, or in a session whose state is "Watching, earlier scan" | refusal / warning | disabled with check 10's text while Core scans; otherwise item 5a's amber text above From, and "Only the outputs Bitcoin Core has found so far." beside "Send everything" |
+| Send | opens Send while Core scans, or while Refugium rescans by itself (§12.1 item 5a) | refusal | disabled with Balance's text (its scanning text, or the doubt text), since Balance shows no amounts then |
 | Save | saves twice, or builds again before signing | documentation | the "same coins" line |
 | Review | sees a typo in Pay to (or a wrong Amount) on Review, corrects the field | default | the change removes the Review block and the built PSBT ("Build"); Save is gone until "Build PSBT" runs again with the corrected fields |
-| Send | restarts Bitcoin Core while Send is open | default | §4.2.1's table "Replies after Connect", rows R1 to R4 (Reconnecting): Send disabled, its fields kept, a PSBT not yet saved dropped; after Reconnecting it shows §12.2's check-again text until Check and "Watch this setup" reach Watching again (§12.1 row E16) |
+| Send | restarts Bitcoin Core while Send is open | default | nothing happens until the holder acts; "Build PSBT" then gets no reply, HTTP 401, -28 or -18, or finds the cookie file gone or holding Core's new cookie (§4.2.1 rows R1 to R4, R12 and R13): Node not reachable, Send disabled, its fields kept, a PSBT not yet saved dropped (§12.1 row E18); after Retry it shows §12.2's check-again text until Check and "Watch this setup" reach Watching again, after Refugium's own rescan (§12.1 item 5a) |
 | Amount, Fee rate | types a decimal comma ("0,001"), a thousands separator ("1,000"), a sign or an exponent | refusal | the field's text (`,` is never read as a decimal point or ignored) |
 | after | expects Refugium to sign or broadcast | documentation | the "Not signed" text |
 
@@ -4083,6 +4217,95 @@ since `mr` reads its secret lines from stdin.**
   later round: a typed template needs `preset` decided, a timelocked one needs Δ and
   the anchor (`--delta-blocks`), and its seat map is in mr's stored order, which can
   differ from the typed one.
+
+## Must-decide (draft 24)
+
+Points Brian's rulings S1 to S3 (2026-10-19) left open. Each has more than one
+reasonable answer; the sections above are written to the recommendation, which is
+the text until Brian rules otherwise, and a ruling other than the recommendation
+changes only the sections that cite the item.
+
+- **MD24-1 Node not reachable at a Connect.** (a) Checks 1, 2, 2a and 3 give the one
+  state Node not reachable, each with its own reason line (U1 to U5), as rows R1 to
+  R4 and R12 do after a Connect [§4.2.1]; (b) a Connect keeps draft 23's separate
+  states (Cookie unreadable, Not reachable, Starting, Wrong credentials), and only
+  replies after a Connect give Node not reachable. **Recommend (a)**: S1 says "on ANY
+  call", a Connect's calls included; one state means one effect and one Retry, while
+  the reason line keeps each check's advice (and replaces draft 23's give-up text,
+  which told a node that was only starting to "Start it").
+- **MD24-2 Progress during a long import or rescan.** (a) None: every 2-second read
+  goes (check 10's poll, item 5's Scanning re-read, item 6's progress poll on a
+  second connection, and the retry after "Wallet already loading."); while an import
+  or Refugium's own rescan runs, step 6 shows a fixed text and waits [§12.1 items 5
+  and 6]; (b) keep item 6's progress poll on a second connection as part of the run.
+  **Recommend (a)**: S1 says "No 2-second poll", and (b) brings back replies that
+  arrive while a run's call is in flight (draft 23's D23-E6 class). Its cost: hours
+  with no percentage. **Ruled (Brian 2026-10-19): (a), with a local elapsed-time
+  display** (no Core call) and the text "Core is scanning; this can take hours; keep
+  Refugium open." [§12.1 "Elapsed-time display", items 5a and 6, row E11; §12.2 items 3
+  and 4; §4.2.1 "No background watching"].
+- **MD24-3 One setup per session, and Create.** (a) S3 binds the watch wallet only:
+  Create mints, and mints again after a change, as often as the holder likes, and a
+  Minted card does not fix the session's setup [§8.3, §12.1]; (b) Create and Restore
+  share the session's setup, so after a Mint Restore watches only that set id, and
+  after a run Create may mint only the same set id; (c) a session does Create or
+  Restore, not both. **Recommend (a)**: Create makes no watch wallet, keeps no
+  session fact and has no side effect (API spec MD-5), so the classes S3 removes
+  (per-wallet facts) never come from it; (b) and (c) would refuse a holder who fixes a
+  typo after minting, or who checks a just-minted card in Restore. **Ruled (Brian
+  2026-10-19): (a)**, with its justification in §12.1 "One setup per session".
+- **MD24-4 Opening another setup.** (a) Close Refugium and open it again; no new
+  control [§12.1 "One setup per session"]; (b) a "Start over" button that clears
+  every value in memory and runs the start-up Connect again. **Recommend (a)**: the
+  smallest that is safe: closing the process is the one reset that cannot leave a
+  value behind, the close question (§8.3) already protects an unsaved Minted card,
+  and the next session's run rescans by itself (ruling (B), S2); (b) needs its own
+  question for an unsaved card and a list of every value it clears, which a later
+  draft would have to keep complete. **Ruled (Brian 2026-10-19): (a)**, as decided.
+- **MD24-5 When Balance and Receive read.** (a) When the screen opens and on
+  Refresh, and never by itself, and only when a read can show something [§12.2];
+  (b) only on Refresh: an opened screen says "Press Refresh". **Recommend (a)**:
+  opening the screen is the holder's act, so it is within S1, and it shows fresh
+  amounts at once; the "Read from Bitcoin Core at <hh:mm>" line says how old they
+  are afterwards. **Ruled (Brian 2026-10-19): (a)**; §12.2 already says so.
+- **MD24-6 When the session's setup is fixed.** (a) When the session's first run
+  passes step 6's item 4 (its wallet is loaded and usable), so the holder may Check
+  other cards before it, may press "Back" at the wallet-file screen without fixing
+  anything, and may later change steps 2 to 4 and Check the same setup again (for
+  example to add seat checks) [§12.1]; (b) at the first Check; (c) as (a), with steps
+  2 to 4 locked from then on. **Recommend (a)**: (b) refuses a holder who checked the
+  wrong card first, and (c) makes adding seat checks after "Checked, not every seat
+  tied" need a new session, whose run then rescans the whole chain.
+- **MD24-7 Core's "busy" replies.** (a) -4 "Wallet already loading." and -4 "Wallet
+  is currently rescanning…" join row R8 (Core refused, with Retry), and item 5's
+  `scanning` ends the run in Scanning, with "Check again"; draft 23's rows R5 and R7
+  and item 5's 2-second wait go [§4.2.1, §12.1]; (b) keep R5's retry after 2 seconds
+  and R7's wait for `scanning` to read false. **Recommend (a)**: (b) is a poll, which
+  S1 removes, and Core's own message tells the holder to wait.
+- **MD24-8 The tip for Create.** (a) Step 3's path line calls `api::create` at the
+  session tip (the latest tip any job read) and makes no Core call; Mint is a job that
+  reads the tip [§4.2.1, §8.3]; (b) the path line reads the tip, a job each time step
+  3 opens and after each change to steps 1 and 2. **Recommend (a)**: every seat's path
+  is `m/270028'/1'/<j>'` whatever the tip, so the path line needs a tip only because
+  mr's create asks for one, and (b) adds a Core job to navigation; Mint keeps a fresh
+  tip ("The tip", §4.2). Mint as a job is disabled while a Restore run is in progress.
+- **MD24-9 Other error replies after a Connect** (row R10). (a) The job that got the
+  reply ends with no result, its screen shows the error in place of its result, and
+  its own button (Check, Mint, Refresh, Build PSBT) is enabled again; the node state
+  stays Synced [§4.2.1, §12.1 row E24]; (b) draft 23's Node error state, whose Retry
+  runs the checks. **Recommend (a)**: S1 keeps these replies to their own single row;
+  draft 23's Retry ran check 10, which S1 removes, and (a) needs no node state of its
+  own.
+- **MD24-10 Send's sums.** (a) From lists the members' confirmed sums from Balance's
+  latest read, Send reads nothing until "Build PSBT", Pay to is checked by Build only,
+  and Build's own `listunspent` re-checks Amount [§12.3]; (b) Send reads `listunspent`
+  when it opens, and checks Pay to when the field loses focus. **Recommend (a)**: S1
+  names "Send's build" as Send's only call, and Send is shown only while Balance
+  shows amounts, so its sums are Balance's.
+
+Brian ruled MD24-2 to MD24-5 on 2026-10-19: MD24-2 as (a) with a local elapsed-time
+display, MD24-3, MD24-4 and MD24-5 as recommended. The others follow from the rulings
+and draft 23's text.
 
 ## 15. Fold table (draft 22)
 
