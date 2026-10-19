@@ -217,6 +217,10 @@
 > (successor sets, rotation, addenda, lost or stolen items, retired cards), signing,
 > encrypted profiles (plan A5), hardware and mainnet are not part of this round: the
 > text about them is unchanged. "This round" below means draft 23's build.
+> Draft 23's r1 fold (2026-10-19) folds review r1's 1 Critical and 9 Importants
+> (`design/agent-reports/ui-spec-d23-r1-{create,restore,send}.md`; the record is
+> `ui-spec-d23-r1-fold.md`) and Brian's rulings MD23-17 and MD23-18; r1's Minors and
+> Nit are deferred (`design/FOLLOWUPS.md` `ui-spec-d23-r1-deferred-minors`).
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -492,12 +496,17 @@ any screen that needs the node while none is connected. Fields:
 
 At start, Refugium tries the defaults once without asking; the screen opens only when
 that fails. "Connect" runs the checks below in this order, stopping at the first
-that fails, and shows that state's text; "Synced" means all passed.
+that fails, and shows that state's text; "Synced" means checks 1 to 9 passed.
+Check 10 runs only while a watch wallet is open, each time §12.2's screens open or
+refresh and every 2 seconds while it fails; it stops no step of Create or Restore,
+and while it fails, §12.2's screens show its text in place of every amount and
+address.
 
 | # | Check | State | Text |
 |---|---|---|---|
 | 1 | The cookie file reads (cookie sign-in only) | Cookie unreadable | "Refugium cannot read the cookie file <path>. Start Bitcoin Core with `-signet`, or sign in with a user name and password from your node's `rpcauth` setting." |
 | 2 | An HTTP connection to 127.0.0.1:<port> answers | Not reachable | "No node answers at 127.0.0.1:<port>. Start Bitcoin Core with `-signet` and `-server`, or correct the port." |
+| 2a | `getnetworkinfo` does not return JSON-RPC error -28 (`RPC_IN_WARMUP`, `src/rpc/protocol.h` at v31.1 L50) | Starting | "Bitcoin Core is starting: <its error message, verbatim>. Refugium tries again every 5 seconds." While in this state the checks re-run by themselves every 5 seconds. |
 | 3 | `getnetworkinfo` is not refused for credentials (HTTP 401) | Wrong credentials | "The node refused these credentials." |
 | 4 | `getnetworkinfo` `version` is 260000 or more | Node too old | "Your node is Core <major>.<minor>. Refugium needs Core 26.0 or newer." |
 | 5 | `getblockchaininfo` `chain` is `signet` | Wrong network | "This node is on <chain>, not signet. Start it with `-signet`." |
@@ -505,6 +514,16 @@ that fails, and shows that state's text; "Synced" means all passed.
 | 7 | the tip's `time` is at most 2 hours before this computer's clock | Tip old | "Your node's newest block is more than 2 hours old. Check its connection to peers." |
 | 8 | `listwallets` is not refused as an unknown method (JSON-RPC error -32601) | Wallets disabled | "Your node runs with wallets disabled. Restart it without `-disablewallet`." |
 | 9 | `getblockchaininfo` `pruned` is false | Pruned | mr's line, verbatim: "an unpruned node (a timestamp-0 rescan over pruned blocks fails, \"Rescan failed for descriptor with timestamp 0 … could be caused by pruning\", and a pruned node cannot see funds confirmed before its prune height)" (`crates/mr-codec/src/export.rs:1181`), then "Refugium needs an unpruned node." |
+| 10 | Once a watch wallet is open (§12.1 step 6): `getwalletinfo` on it has `scanning` `false` | Scanning | "Bitcoin Core is scanning the chain: <p> %. Amounts wait." (`p` is `scanning.progress` times 100, rounded down) |
+
+Any other failure of a call in checks 2a to 10 (an HTTP status other than 200 and
+401, a reply that is not JSON-RPC, or an RPC error other than those above) gives
+the state **Node error**: "The node at 127.0.0.1:<port> answered with an error:
+<the HTTP status, or the RPC error's code and message, verbatim>." with "Retry".
+Every connection to the node has a 10-second connect timeout and **no read
+timeout**: Refugium waits as long as a call runs (an `importdescriptors` with
+timestamp 0 "can take over an hour to complete", Bitcoin Core 31.1's own help
+text), so no call is ever abandoned and retried on the client's own clock.
 
 States 6, 7 and 9 let the holder reach every screen that needs no node data; Create's
 step 4, Restore's check and everything after it wait (§4.2 "Amounts and dates are
@@ -2754,11 +2773,26 @@ card `mr1q2qyytesqqsgqprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwcfk6qa6dkvly3
 
 | Step | What the holder gives | Request fields it sets |
 |---|---|---|
-| 1 Setup | A preset card (Guided: `owner-heir`, `2of3-heir`, `3of5-2heirs`; Advanced adds the `-tr` forms) or, in Manual, a template; Advanced picks the slot table `none` or `classic` | `template_preset` = the preset's mr name, or `template` = the typed template (Manual); `preset` = `"none"` (Guided) or the Advanced choice. Edited rows (`slots`, a file) are not offered this round |
-| 2 People and roles | One row per participant: role, name, the letters of the seeds their kit holds; per seat, the seed (letter) that fills it; each heir's card mode; the sibling question | `role` = one value per participant: `<token>=creator:<L,…>`, `<token>=cosigner:<L,…>`, `<token>=heir:<L,…>` or `<token>=helper` (mr's grammar, `crates/mr-codec/src/kits.rs:225`); `seat_map` = the seats' letters in seat order, comma-separated; `heir_card` = `<token>=sealed`, `<token>=executor:<helper token>` or `<token>=open`; either `no_other_cards_on_these_paths` = true (the holder ticks "No other card of mine uses these keys"), or one `sibling` value per card listed and its plates in `sibling_keys`, with `card_order` and `key_owner` filled as the API spec §3.6 says |
-| 3 Seeds and keys | Per seat, the seat's key record `[fingerprint/path]xpub`, typed or pasted from its holder's export at the seat's path | `keys.keys` = one value per seat, `@<j>=<record>` (`j` the seat in the template's typed numbering) |
+| 1 Setup | A preset card (Guided: `owner-heir`, `2of3-heir`, `3of5-2heirs`; Advanced adds the `-tr` forms); Advanced picks the slot table `none` or `classic`. Manual is not offered this round (MD23-18): the header switch shows it disabled, with the reason "Manual (your own template) is not part of this version." | `template_preset` = the preset's mr name; `preset` = `"none"` (Guided) or the Advanced choice. Edited rows (`slots`, a file) are not offered this round |
+| 2 People and roles | One row per participant: role, name, the letters of the seeds their kit holds; per seat, the seed (letter) that fills it; each heir's card mode; the sibling question | `role` = one value per participant: `<token>=creator:<L,…>`, `<token>=cosigner:<L,…>`, `<token>=heir:<L,…>` or `<token>=helper` (mr's grammar, `crates/mr-codec/src/kits.rs:225`); `seat_map` = the seats' letters in seat order, comma-separated (for every preset mr's stored seat order is the typed order: each preset's stored template prints identical to its typed one, r1 create I-1, so the letters bind to the seats the keys of step 3 fill); `heir_card` = `<token>=sealed`, `<token>=executor:<helper token>` or `<token>=open`; either `no_other_cards_on_these_paths` = true (the holder ticks "No other card of mine uses these keys"), or one `sibling` value per card listed and its plates in `sibling_keys`, with `card_order` and `key_owner` filled as the API spec §3.6 says |
+| 3 Seeds and keys | Per seat, the seat's key record `[fingerprint/path]xpub`, typed or pasted from its holder's export at the seat's path, which step 3 shows ("The path for each seat", below) | `keys.keys` = one value per seat, `@<j>=<record>` (`j` the seat in the template's typed numbering) |
 | 4 Check and mint | Nothing new: the tip is read from the node (§4.2.1) | `height`, `time`; consents (below); then the call |
 | 5 Plate plan | Nothing: it shows the minted card's kits | none |
+
+**The path for each seat** (step 3). When step 3 opens, and again after any change to
+steps 1 or 2, Refugium calls `api::create` with `keys.keys` empty and every other
+field as steps 1 and 2 set it, at the node's tip (§4.2.1). The expected result is
+code 1 with the line beginning `mr: create needs a key for every seat:`
+(`crates/mr-cli/src/create.rs:1330`), which names each seat's path, for example
+"… typed @0 at m/270028'/1'/0', typed @1 at m/270028'/1'/1'; `mr` never generates a
+seed". Step 3 shows that line, verbatim, under the heading "Export each seat's key at
+this path", with the `--keys` legend line (§4.1.1), and shows no refusal state for
+it. Any other result is shown as step 4 shows code 1 or 2 (below), and step 3's
+heading then reads "Correct what mr names before the paths can be shown." While the
+node is not Synced (`api::create` needs the tip: without `height` and `time` mr
+refuses "create needs the tip: --height H --time T …", run at f8f8b786), step 3 shows
+"The path for each seat's key shows once your node is synced (Node: <state>)." Step 3
+names no `mr` command for making a record.
 
 **Tokens, not names.** mr prints each role's name in the kit notes, and printed pages
 carry no names (§10.4), so the name the holder types stays on screen and in memory
@@ -2776,7 +2810,7 @@ only, and mr gets a token: `creator`; `cosigner1`, `cosigner2`, …; `heir1`, `h
 `first_hot_child`, `compromised`, `hot_cold_seed`, `heir_holds_hot_path`,
 `bundle_card`, `bundle_account` (no spending wallet this round: step 2's toggle is not
 shown); `epochs`, `delta_blocks`, `delta_seconds`, `anchor_height`, `anchor_time`,
-`round`, `own_wallet`, `slots`, `horizon`, `min_deposit`, `min_lead`, `no_fingerprints` (the
+`round`, `own_wallet`, `slots`, `template` (Manual is not offered, MD23-18), `horizon`, `min_deposit`, `min_lead`, `no_fingerprints` (the
 Fingerprints TLV stays on, §8 step 4), `accept_typed_letter` (needed only on a card
 without fingerprints), `check_all_epochs`, `accept_deadline`, `small_delta`,
 `accept_stub_mismatch`, `accept_tip`, `far_slot`, `open_slot`, `accept_set_end`,
@@ -2805,9 +2839,11 @@ kept with the draft for this session (§7's "recorded consents").
 - Code 0 with no card: cannot happen (`create` returns `None` only when the run fails
   before the mint, API spec §3.1); if it does, it is shown as code 2.
 - Code 1: the refusal state of §4.1.1. The holder edits any step and mints again.
-  Example: with no key for a seat, mr's line begins "create needs a key for every
-  seat: --keys @j=KEY … (KEY: an mk1 plate or a [fingerprint/path]xpub record)"
-  (`crates/mr-cli/src/create.rs:1330`), and the screen adds the `--keys` legend line.
+  Example: a record exported at another seat's path, mr's line "seat @<i>: <the
+  record> is at <its path>, not at this seat's path <the seat's path>"
+  (`crates/mr-cli/src/create.rs:1567`), with the `--keys` legend line. (The
+  no-key refusal, `crates/mr-cli/src/create.rs:1330`, is step 3's path line, not a
+  Mint error: Mint is disabled until every seat has a record.)
 - Code 2: §4.1.1.
 
 `create` has no side effect (API spec MD-5), so Mint can be pressed again: the same
@@ -2827,7 +2863,8 @@ this round.
 **Gating this round.** Step 2 opens after step 1, step 3 after step 2; step 4's Mint
 is enabled when every seat has a key record and the node is Synced (§4.2.1),
 otherwise disabled with "Mint waits for a key record for every seat and a synced
-node (Node: <state>)."; step 5 opens when step 4 is Minted. Step 3 needs no engraver
+node (Node: <state>)."; step 3's path line ("The path for each seat") also waits for
+a Synced node; step 5 opens when step 4 is Minted. Step 3 needs no engraver
 CHIPID or revision id and opens no seed sitting, since no seed is made by the creator
 in Refugium (§8.1's step 3 and step 4 gates speak of creator-made seeds, of which
 there are none) (*pending* MD23-3). Any change after Minted returns the wizard to step
@@ -3211,9 +3248,28 @@ and `--seeds` legends; another engraving's digest, "the card digest is <d>, not
    otherwise the state **Wallet unusable**: "Your node has a wallet named <N> that is
    not a watch-only descriptor wallet. Refugium will not use it; rename or unload it
    in Bitcoin Core." Nothing more runs.
-5. `listdescriptors`: each `WatchDescriptor`'s `descriptor` (with its `#` checksum)
+5. `getwalletinfo`: while its `scanning` is not `false` (Core 31.1's help: "current
+   scanning details, or false if no scan is in progress"), the state **Scanning**:
+   "Bitcoin Core is scanning the chain for this setup (started earlier): <p> %", `p`
+   its `scanning.progress` times 100, rounded down, re-read every 2 seconds; no amount
+   and no address is shown, and Continue is disabled. When it reads `false`,
+   `listdescriptors`: each `WatchDescriptor`'s `descriptor` (with its `#` checksum)
    that is not among the wallet's `desc` values is missing. Descriptors the wallet
-   holds beyond these are left as they are.
+   holds beyond these are left as they are. (`importdescriptors` adds the descriptors
+   first and scans after, so "present" does not mean "scanned": items 5a and 5b.)
+   - 5a. If nothing is missing, no import failed in this session (5b), and no import
+     (items 6 and 7) or Rescan on N has ended without an error in this session, the
+     state is **Watching, earlier scan**: as Watching (item 8), but §12.2's Balance and
+     Receive show, in amber, above every amount and address, until a Rescan in this
+     session ends without an error: "This setup's wallet was set up in an earlier
+     session. If Bitcoin Core stopped, or its import failed, before that session
+     showed 'Watching', amounts may be short and Receive may hand out a used address.
+     Rescan checks the whole chain (hours without `-blockfilterindex=1`)."
+   - 5b. **Import failed** (item 6) offers "Try again", which re-runs step 6 from
+     item 2. When item 5 then finds nothing missing (the failed import added the
+     descriptors but did not finish their scan), Refugium runs `rescanblockchain`
+     with no arguments and then item 7's rule, instead of 5a; Continue stays
+     disabled until that ends without an error, and the state is then Watching.
 6. If any is missing: `importdescriptors` with one object per missing descriptor, in
    the export's order, exactly mr's import object
    `{"desc": <descriptor>, "range": [0, 999], "active": false, "timestamp": 0}`
@@ -3236,6 +3292,18 @@ and `--seeds` legends; another engraving's digest, "the card digest is <d>, not
    such pass.
 8. The state **Watching**; step 6's Continue opens §12.2.
 
+**Core errors in step 6 and Rescan.** Every Core call of items 2 to 7 and §12.2's
+Rescan has no read timeout (§4.2.1): Refugium waits as long as the call runs. A call
+that returns a JSON-RPC error gives the state **Core refused**: "Bitcoin Core refused
+<method>: <error.message>" verbatim, with "Retry", which re-runs step 6 from item 2;
+for error code -4 whose message begins "Wallet is currently rescanning" (Core's
+"Wallet is currently rescanning. Abort existing rescan or wait.",
+`src/wallet/rpc/backup.cpp` at v31.1 L368), the Scanning state of item 5 instead,
+after which step 6 re-runs from item 2. "Rescan aborted by user." (error -1, the
+same file L413, after `abortrescan` or a node shutdown) is a Core refused state like
+any other. A lost connection gives §4.2.1's "Not reachable" state and the same Retry.
+In none of these states is Watching reached or any amount shown.
+
 Each session runs steps 5 and 6 again at the node's current tip, so a member that
 the default scan reaches only at a later tip is imported then (`api::export`'s
 default scan reaches "e_hi at this tip and horizon", as its `epochs` line says).
@@ -3254,31 +3322,46 @@ default scan reaches "e_hi at this tip and horizon", as its `epochs` line says).
 | 4 | gives no seat check | warning | "Checked, not every seat tied" |
 | 4 | copies the seat check with "`--seat-check`" and backticks | default | stripped before parsing |
 | 5 | runs Check with the node not Synced | refusal | Check is disabled: "Check waits for a synced node (Node: <state>)." |
-| 6 | already restored this setup in an earlier session | default | wallet N is loaded and nothing is imported again (step 5) |
+| 6 | already restored this setup in an earlier session | default | wallet N is loaded and nothing is imported again (item 5); the state is "Watching, earlier scan" (item 5a) until a Rescan ends |
+| 6 | reopens Refugium while Core still scans from an earlier session | default | the Scanning state (item 5), then "Watching, earlier scan" |
 | 6 | has a wallet N on the node made by something else | refusal | "Wallet unusable" if it can hold keys; if it is watch-only, its extra descriptors are left and ignored by §12.2 |
-| 6 | closes Refugium during the scan | not our concern | Core finishes or stops the scan; the next session's step 6 finds the descriptors present and does not import them again; mr's rescan rule then runs only after a new import (documentation: "If Refugium closed during a scan, Bitcoin Core may not have finished it: run Check again and, if the balance looks short, use Rescan on the Balance screen.") |
+| 6 | closes Refugium during the scan | warning | Core finishes or stops the scan; the next session waits while Core still scans (item 5) and then shows item 5a's amber text above every amount and address until a Rescan ends |
+| 6 | presses Retry or Rescan while Core scans | default | Core's -4 "Wallet is currently rescanning" gives the Scanning state, not an error |
 
 ### 12.2 Balance and addresses (draft 23)
 
-**Balance.** Shown only while the node is Synced (§4.2.1; otherwise the state's text
-replaces every amount). From the watch wallet:
+**Balance.** Shown only while the node is Synced and §4.2.1's check 10 passes (Core
+is not scanning, including while this screen's own Rescan runs); otherwise that
+state's text replaces every amount. From the watch wallet:
 
-- "Confirmed" `getbalances`' `mine.trusted`, "Unconfirmed" `mine.untrusted_pending`,
-  each with 8 decimals and the unit "sBTC" (§5.4).
+- **Amounts are whole satoshis.** Every amount Core returns is read from the JSON
+  number's decimal text as an integer number of satoshis, never through a
+  floating-point number, and shown with 8 decimals and the unit "sBTC" (§5.4).
+- From `listunspent` with `minconf` 0: **Confirmed** is the sum of the outputs with
+  `confirmations` 1 or more, **Unconfirmed** the sum of those with `confirmations` 0.
+  (`getbalances`' `mine.trusted` is not shown as Confirmed: it counts the wallet's
+  own unconfirmed change, measured on Core 31.1 in review r1.)
 - One row per member, in the export's order: the member's label (the `label` of its
   receive `WatchDescriptor`, verbatim, e.g. "member (0, 0) [card 7cd98b1f]: chain 0,
   change chain 1; @0 any time; @1 from height 1,260,000 (≈ 2042-10-04); shape 0 (id
-  4452bccb)"), and its confirmed and unconfirmed sums from `listunspent` with
-  `minconf` 0, each output counted for the member whose receive or change
-  descriptor is among its `parent_descs` (a `WatchDescriptor` with an empty label is
-  the change chain of the labelled one before it, API spec §3.4). Members with
-  nothing are folded under "Show members with no funds (<n>)".
-- When the members' sums differ from `getbalances`, a line: "Bitcoin Core counts
-  <difference> sBTC in this wallet outside these members."
+  4452bccb)"), and its Confirmed and Unconfirmed sums by the same split, each output
+  counted for the member whose receive or change descriptor is among its
+  `parent_descs` (a `WatchDescriptor` with an empty label is the change chain of the
+  labelled one before it, API spec §3.4). Members with nothing are folded under
+  "Show members with no funds (<n>)".
+- `getbalances` is read only as a check: when `mine.trusted` plus
+  `mine.untrusted_pending`, in satoshis, differs from the members' Confirmed plus
+  Unconfirmed total, the line "Bitcoin Core counts <difference> sBTC in this wallet
+  outside these members." (difference = the first minus the second; never shown when
+  0).
 - Refreshed when the screen opens, on "Refresh", and every 60 seconds while it is
-  open. "Rescan" runs `rescanblockchain` and then mr's rescan rule (§12.1 step 6.7).
+  open. "Rescan" runs `rescanblockchain` and then mr's rescan rule (§12.1 step 6.7);
+  its errors are §12.1's "Core errors". A Rescan that ends without an error clears
+  §12.1 item 5a's amber text for the rest of the session.
 
-**Receive** (button on the Balance screen). This round hands out member (0, 0) only:
+**Receive** (button on the Balance screen). Like Balance, it shows no address while
+§4.2.1's check 10 fails, and shows §12.1 item 5a's amber text while it holds. This
+round hands out member (0, 0) only:
 epoch 0, slot 0 (*pending* MD23-7). Refugium:
 
 1. takes member (0, 0)'s receive descriptor R (the `WatchDescriptor` whose label
@@ -3321,10 +3404,21 @@ saves it to a file. Signing and broadcasting are not part of this round.
 
 | Field | Accepts | Refusal text |
 |---|---|---|
-| From | a member with at least one output of 1 or more confirmations, listed with its label and confirmed sum | (none listed) "No member has confirmed funds yet." |
+| From | a member with at least one output of 1 or more confirmations, whose receive `WatchDescriptor`'s `descriptor` begins `wsh(` (MD23-17), and whose label has at least one part that ends ` any time` (the label's paths are separated by `; `, `crates/mr-codec/src/export.rs:963-975`), listed with its label and confirmed sum | (none listed) "No member has confirmed funds yet." A member with confirmed funds that fails the other two tests is listed greyed, not selectable, with: for a descriptor that begins `tr(`, "This version cannot build a PSBT for a taproot member: Bitcoin Core would under-count its size and fee, and mr's library gives no input weight to correct it."; for a label with no ` any time` part, "No path of this member spends at any time; this version builds PSBTs for that path only." |
 | Pay to | an address `validateaddress` calls valid | "Bitcoin Core does not accept this as a signet address." |
 | Amount | sBTC, more than 0, at most 8 decimals, at most From's confirmed sum; or "Send everything from this member" | "Amount: more than 0, at most <sum> sBTC, with at most 8 decimals." |
-| Fee rate | sat/vB, a number from 1 to 1,000 (*pending* MD23-12) | "Fee rate: from 1 to 1,000 sat/vB." |
+| Fee rate | sat/vB, a number from 1 to 1,000 with at most 3 decimals (*pending* MD23-12) | "Fee rate: from 1 to 1,000 sat/vB, with at most 3 decimals." |
+
+**Amounts.** Refugium holds every amount as whole satoshis (an unsigned 64-bit
+integer). It parses typed amounts and Core's `amount` fields as decimal text, never
+through a floating-point number, and sends each amount to Core as a JSON string with
+exactly 8 decimals (for example `"0.00150000"`). With "Send everything", Amount is
+the sum in satoshis of the inputs' amounts. The fee rate is sent as a JSON string of
+the decimal text as typed (at most 3 decimals). Core 31.1 parses both with
+`AmountFromValue` (`src/rpc/util.cpp` L98-107; the fee rate with 3 decimals,
+`src/wallet/rpc/spend.cpp` L224) and answers "Invalid amount" to an output amount of
+`0.30000000000000004` or `"0.001500001"` and to a fee rate of `"1.2345"`, while
+`"0.00150000"` with `"1.5"` or `"1.234"` builds (run on Core 31.1 regtest).
 
 Every field takes §4.6.1's seed rule. A Pay to address that `getaddressinfo` calls
 `ismine` gets the warning "This address belongs to this setup." and may be used.
@@ -3339,7 +3433,8 @@ gives them), on wallet N:
 
 - `inputs`: every output of the From member with 1 or more confirmations
   (`listunspent` with `minconf` 1, matched by `parent_descs`), each as `{"txid",
-  "vout"}` (*pending* MD23-11);
+  "vout"}` (*pending* MD23-11), with no `weight`: From lists only `wsh(` members
+  (MD23-17), whose input size Core takes from the descriptor's maximum satisfaction;
 - `outputs`: `[{<Pay to>: <Amount>}]`; with "Send everything", Amount is the inputs'
   sum;
 - `locktime`: 0 (*pending* MD23-14);
@@ -3357,9 +3452,10 @@ include more coins manually").
 change output (at `changepos`; none when it is -1) marked "Change, back to this
 setup", the fee (the result's `fee`) and the inputs' count and sum. When the fee is
 more than a tenth of the amount paid: the warning "The fee is more than a tenth of
-the amount." The screen states: "Not signed. This PSBT can be signed only by the path
-that spends at any time (the member line's first path). Refugium cannot sign or
-broadcast in this version."
+the amount." The screen states: "Not signed. This PSBT can be signed only by a path
+that spends at any time: <each part of the From member's label that ends ` any
+time`, verbatim, joined by " or ">. Refugium cannot sign or broadcast in this
+version."
 
 **Save.** "Save unsigned PSBT…" opens a save dialog, default name `unsigned.psbt`,
 asks before replacing a file, and writes the PSBT's bytes (the result's base64
@@ -3371,7 +3467,10 @@ another PSBT may spend the same coins; only one of them can confirm."
 
 | At | The holder… | Class | What happens |
 |---|---|---|---|
-| Pay to | pastes a mainnet or testnet address | refusal | `validateaddress` on the signet node calls it invalid |
+| Pay to | pastes a mainnet address | refusal | `validateaddress` on the signet node calls it invalid (run: `bc1q…` gives `isvalid` false on a Core 31.1 signet node) |
+| Pay to | pastes a testnet address | not our concern | signet and testnet share address prefixes (bech32 `tb`, base58 111 and 196, `src/kernel/chainparams.cpp` at v31.1 L274-280, L387-393, L536-542), so it is a valid signet address and the payment goes to that script on signet (run: `tb1q…`, `n…` and `2…` addresses give `isvalid` true on a Core 31.1 signet node) |
+| From | has funds only on a taproot (`-tr` preset) member | refusal | greyed with the taproot text (MD23-17) |
+| From | has funds only on a member whose every path is locked (a `classic` lockup slot) | refusal | greyed with the "No path of this member spends at any time" text |
 | Pay to | pays to this setup's own address | warning | "This address belongs to this setup." |
 | Amount | asks for more than the member holds | refusal | the Amount text; Core's refusal if fees push it over |
 | Fee rate | types 0.5 or 5000 | refusal | the Fee rate text (Core itself builds a PSBT at 0.05 sat/vB, which nodes would not relay) |
@@ -3515,8 +3614,8 @@ since `mr` reads its secret lines from stdin.**
   network (D13 reversed). **Recommend (a)**: it needs no exception to D13 or to
   §4.6.1's seed rule, and the entropy rule (typed, never generated) holds outside
   Refugium. Its cost: this round the records come from outside Refugium (a signer's
-  export at the seat's path, or `mr` on the offline computer), since signer transport
-  is not this round's; (b) would let the signet test wallets' words be typed straight
+  export at the seat's path, which step 3 shows), since signer transport is not this
+  round's; (b) would let the signet test wallets' words be typed straight
   in.
 - **MD23-2 How create ends this round.** (a) Steps 1 to 5 only, every seed made by its
   holder, the card minted and shown, steps 6 to 9 disabled [§8.3]; (b) keep every §8.1
@@ -3573,6 +3672,46 @@ since `mr` reads its secret lines from stdin.**
 - **MD23-16 Restore's "why" question.** (a) Not asked this round [§12.1]: it decides
   only the spending wallet, which this round does not have; (b) asked, with only the
   "lost or compromised" path. **Recommend (a)**.
+
+**Ruled 2026-10-19 (Brian), on the two decisions review r1 raised:**
+
+- **MD23-17 Fee sizing for `-tr` members** (r1 send I-1). **Decided:** Send passes each
+  input's real weight to `walletcreatefundedpsbt` (an `inputs` element's `weight`,
+  "The maximum weight for this input, including the weight of the outpoint and
+  sequence number", `src/wallet/rpc/spend.cpp` at v31.1 L1673-1677) where the mr API
+  (`SPEC_mr_codec_api.md`, master 94757414) already gives that weight or the data to
+  compute it exactly; where it does not, Send refuses `-tr` members this round with a
+  named refusal. **Which case holds: the API does not give it, so Send refuses `-tr`
+  members** [§12.3 From]. Citations: the API's four values are the minted card, nothing,
+  `Vec<WatchDescriptor>` and the address (API spec §3.1); `WatchDescriptor` is
+  `{ label, descriptor, change, discovery }` (API spec §3.4), with no weight; the
+  per-path input weights (`mr_codec::cost::tree_costs`, `crates/mr-codec/src/cost.rs:83`)
+  reach printed text only as `create`'s and `member`'s spending-cost lines
+  (`crates/mr-cli/src/create/policy.rs:404-410`, `crates/mr-cli/src/member.rs:303-315`);
+  `member` is not an API call, and `create` is not run by Restore; `address` prints
+  only "minimum sensible deposit ≈ N sat" (`crates/mr-cli/src/address.rs:255-257`),
+  N being 250 times the **largest** path's weight (`crates/mr-codec/src/cost.rs:541-543`),
+  not the weight of the any-time path the PSBT spends (MD23-14), and `export` prints
+  no weight (run at f8f8b786 on the API spec §8.3 restore set: `address` stdout's only
+  weight-derived line is "minimum sensible deposit ≈ 85,500 sat"; `export`'s stdout
+  and stderr have no ` vB` or weight text). Why it matters: Core sizes a
+  preselected input with no weight from the descriptor (`src/wallet/spend.cpp` at
+  v31.1 L130-137), and a `tr()` descriptor's maximum satisfaction assumes a key-path
+  spend, "FIXME: We assume keypath spend, which can lead to very large
+  underestimations" (`src/script/descriptor.cpp` at v31.1 L1522-1525), while every
+  `-tr` preset has an unspendable internal key (`crates/mr-cli/src/create.rs:458-489`),
+  so its PSBT would pay less than the typed rate. `wsh()` members are sized by Core
+  from miniscript's maximum satisfaction and get no `weight`. A later API value for
+  the any-time path's input weight lifts the refusal (a cross-repo ask for
+  mnemonic-refugium, filed when the GUI plan is updated).
+- **MD23-18 Manual mode** (r1 create I-1). **Decided: dropped this round.** Create
+  offers Guided and Advanced only; the header switch shows Manual disabled with the
+  reason "Manual (your own template) is not part of this version." (*default*: shown
+  disabled rather than hidden, so the holder who read §8 learns it is deliberate)
+  [§8.3 step 1]. `template` stays at its default. The review's reasons stand for a
+  later round: a typed template needs `preset` decided, a timelocked one needs Δ and
+  the anchor (`--delta-blocks`), and its seat map is in mr's stored order, which can
+  differ from the typed one.
 
 ## 15. Fold table (draft 22)
 

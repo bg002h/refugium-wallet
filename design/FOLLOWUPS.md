@@ -145,3 +145,28 @@ line reads "pending" until the owning thread files the primary entry.
   release check refuses one (UI brainstorm ruling 2026-10-05 08:10Z item 4).
 - Companion: mnemonic-engrave `design/FOLLOWUPS.md` F-707 (bg002h/mnemonic-engrave, commit 35daadb, PR 9; partition-table extension 3098076, PR 10)
 - Status: open
+
+## ui-spec-d23-r1-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: thread "GUI UI spec (create/restore)"
+- Owning phase: GUI plan update (create/restore)
+- Source: review r1 of draft 23 (`design/agent-reports/ui-spec-d23-r1-create.md`,
+  `ui-spec-d23-r1-restore.md`, `ui-spec-d23-r1-send.md`); not fixed in the r1 fold
+  (record `design/agent-reports/ui-spec-d23-r1-fold.md`).
+- create M-1: §8.4 "unchanged" rows for texts the GUI's `fixtures/wizard.rs` does not hold should read "cited".
+- create M-2: §8.3's Guided consent-refusal detection rule is not fixed (the `mr: ` line contains `--same-seed`, `--reorder-slot`, `--lockup-slot` or `--lockup-no-window`).
+- create M-3: the step-2 sibling form's input format for `sibling_keys` is not fixed.
+- create M-4: Mint waits for Synced, which includes states 8 and 9; create needs only the tip.
+- create M-5: the file-entropy ruling is in the Must-decide header only; §8.3 and MD23-1 (a) still say "from words or dice they type".
+- create N-1: §8.3's example omits `--template-preset owner-heir`.
+- restore M1: Receive step 1 "the" member (0, 0) descriptor on a multi-shape card: say the first in export order (shape 0).
+- restore M2: §4.1.1's legend has no lines for `--card`, `--try-seatings`, `@i=`, `--history`.
+- restore M3: mr's "`-keypool` left at 1000 or more" prerequisite (`export.rs:1183`) is not shown.
+- restore M4: step 6.7 with several `importdescriptors` calls: read `txcount` before the first and after the last.
+- restore M5: `digest` should be sent with its spaces removed.
+- restore M6: no state when no `WatchDescriptor` matches member (0, 0).
+- send M-1: Windows cookie default should check `%APPDATA%` before `%LOCALAPPDATA%`.
+- send M-2: §4.2.1 check 1 text sends the holder to the `rpcauth` hash instead of the password.
+- send M-3: §12.3 does not say `getaddressinfo` runs on wallet N's endpoint.
+- Status: deferred-minor
