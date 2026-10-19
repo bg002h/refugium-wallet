@@ -185,7 +185,7 @@ line reads "pending" until the owning thread files the primary entry.
 - create N-1: step 3's `--keys` legend names Restore's field; §8.3's per-seat key field has no name.
 - restore M1: `listunspent` omits `lockunspent`-locked outputs that `getbalances` counts; the check line misattributes them.
 - restore M2: §12.1 5b and §12.2 Rescan run item 7's rule, which reads `txcount` "before the import"; say "before the first `rescanblockchain`".
-- restore M3: an import interrupted in this session (lost connection, -1) leads on Retry to 5a's "earlier session" text and no forced rescan; treat it as 5b.
+- restore M3: an import interrupted in this session (lost connection, -1) leads on Retry to 5a's "earlier session" text and no forced rescan; treat it as 5b. Closed by the r7 fold (restore I1: "N import unfinished" is set when an import into N starts, so item 5 gives 5b; record `design/agent-reports/ui-spec-d23-r7-fold.md`).
 - restore M4: a blank line in Card strings or an empty "Add another" entry is refused; say they are dropped.
 - restore M5: `loadwallet` of a long-unloaded N runs a catch-up scan with no screen text.
 - restore M6: §4.1.1's legend has no line for `mk repair`.
@@ -228,7 +228,7 @@ line reads "pending" until the owning thread files the primary entry.
 - create M-3: the SLIP-132 pre-check does not say whether surrounding whitespace or a leading `@<j>=` is stripped first, so such a paste reaches mr's checksum text.
 - restore M1: step 3's record refusal says the kit notes print the `kit mk1 plate for seat @<i>` lines; they are top-level `create` output (`create/kitrun.rs:418-447`); say "the creator's saved Kits output (§8.3 step 5)".
 - restore M2: whether the whitespace rule runs per Card-strings line or on the whole field is unsaid; say "each line".
-- restore M3: an import interrupted in this session (now via Reconnecting) shows 5a's text, which says "an earlier session"; fail-safe.
+- restore M3: an import interrupted in this session (now via Reconnecting) shows 5a's text, which says "an earlier session"; fail-safe. Closed by the r7 fold (restore I1: "N import unfinished" is set when an import into N starts, so item 5 gives 5b; record `design/agent-reports/ui-spec-d23-r7-fold.md`).
 - send M-1: a JSON-RPC error from a Send call other than `walletcreatefundedpsbt` had no state; the r4 fold's table ("Replies after Connect", row R10) now gives Node error; the reviewer's Not built wording ("Bitcoin Core refused <method>: <message>") is not adopted.
 - send M-2: the Amount and Fee rate regexes are unbounded; a 20+ digit Amount overflows a u64 parse; refuse a value that does not fit in a u64 with the field's text.
 - send M-3: after the Reconnecting give-up, Retry re-runs with the same credentials and cookie path; add "Change connection…" beside Retry, opening Node with its values kept.
@@ -267,3 +267,15 @@ line reads "pending" until the owning thread files the primary entry.
 - send M-1: §4.2.1 checks 6 (Syncing) and 7 (Tip old) say Refugium waits but do not re-run by themselves; add "While in this state the checks re-run by themselves every 5 seconds."
 - send M-2: an Amount equal to From's confirmed sum gets Core's "The preselected coins total amount does not cover…" advice, which names controls Refugium lacks; when the message begins so, add "Lower the amount, or choose \"Send everything from this member\"."
 - send M-3: r1 send M-3 re-graded, still Minor: §12.3 calls `getaddressinfo` with no wallet endpoint (two wallets loaded gives -19); fix "call `getaddressinfo` on wallet N".
+
+## ui-spec-d23-r7-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: thread "GUI UI spec (create/restore)"
+- Status: deferred-minor
+- Owning phase: GUI plan update (create/restore)
+- Source: review r7 of draft 23 (`design/agent-reports/ui-spec-d23-r7-restore.md`);
+  not fixed in the r7 fold (record `design/agent-reports/ui-spec-d23-r7-fold.md`).
+- restore M1: row E13's screen for a Rescan's end is "Watching (item 8)", step 6's state, though the Rescan was started from Balance; say a Rescan's end leaves the open screen as it is (Balance refreshes).
+- restore M2: row E11 (5b) gives "item 7's texts" for 5b's first `rescanblockchain`, which exist only for the extra passes; no progress text or 2-second `getwalletinfo` read is given for it. Say item 6's progress line and poll apply.
+- restore M3: opening step 1 (Node) during a run is in no row (E2 covers steps 2 to 4, E3 needs no run); say step 1's fields and Connect are disabled as in row E2.
