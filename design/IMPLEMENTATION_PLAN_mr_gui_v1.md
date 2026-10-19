@@ -2968,7 +2968,18 @@ only after the opt-in (the spec's §10.1 after its R41-M1; UI brainstorm ruling
 **slim plan** (Brian, 2026-10-19, the slim-plan trial): the spec holds every
 decision, text, refusal and test case; this lane holds only order, tests, gates and
 commit shapes. Where this lane and the spec disagree, the spec wins and this lane is
-the defect. Drafts 1 to 8's phases above are unchanged; this lane does not build any of
+the defect, except for Brian's D23 rulings (2026-10-19, "D23 rulings" below), which
+bind over spec draft 23's text where they differ: PMD-2 (§8.3 step 2: no sibling
+list), PMD-3 (§8.3 Minted: "Print…" disabled, the close question counts only Save),
+PMD-5 (§4.2.1: cookie sign-in only), PMD-7c (§4.2.1 Cookie file: Windows `%APPDATA%`
+first), PMD-7e (§12.1 "What each field accepts": blank lines and empty entries
+dropped), PMD-7k (row R4: HTTP 503), PMD-7l (row R8: item 6's poll), PMD-7n (row
+E11: 5b's first pass), PMD-7o and PMD-7p (§12.2 Balance's first paragraph and row
+E26), and the review r1 rulings R2 (§12.1 step 5: a missing plate is verify's
+refusal) and R3 (§8.3 Minted: default name `kit-notes.txt`). Each is a spec erratum,
+D23-E0 to D23-E11, in the spec's
+status block with its justification, and the spec text it changes is marked with its
+id; so after this fold the spec and this lane agree on each. Drafts 1 to 8's phases above are unchanged; this lane does not build any of
 them, and where it overlaps one (A1, A4, U1, U3, U6) the spec's "Where this differs
 from plan A1/A4" paragraphs (§4.2.1) bind this round.
 
@@ -2998,15 +3009,54 @@ feature, which is additive and changes nothing mr-codec parses), never through
 added; `scripts/codec-check.sh`, `scripts/deny.sh` and `scripts/check-unwrap-deny.sh`
 must pass unchanged in behaviour (the unwrap script learns `refugium-node`).
 
-Test conventions: one test function per row below, named exactly as listed; GUI-free
-tests in the named crate's `tests/<file>.rs`; screen tests in `crates/mr-gui/tests/`
-on the existing Slint testing backend. Fixtures are the signet test wallets only
-(bacon, flag, gas, slice, summer, they, zebra), with the values of the API spec §8.2
-and §8.3 (`REC0`, `REC1`, `CARD`, `PLATE0`, `PLATE1`, `SC0`, `SC1`, the tip
-324,700 / 1,790,985,704). Regtest rows are `#[ignore]`d and run by
-`scripts/regtest.sh <core-bin-dir>` (it sets `RW_BITCOIN_BIN`, sets
-`RW_REQUIRE_BITCOIND=1` so a missing Core fails rather than skips, and passes
-`--run-ignored all`), on the network seam of PMD-1.
+Test conventions: one test function per row below, named exactly as the row's name
+(a bare function name; this repo has no `tests/all.rs`, so each `tests/<file>.rs` is
+its own nextest binary named `<file>`, and the test's nextest name is the function
+name); GUI-free tests in the named crate's `tests/<file>.rs`; screen tests in
+`crates/mr-gui/tests/` on the existing Slint testing backend. Each table's heading
+names its file; a row naming another file in parentheses is in that file. Fixtures
+are the signet test wallets only (bacon, flag, gas, slice, summer, they, zebra), with
+the values of the API spec §8.2 and §8.3 (`REC0`, `REC1`, `CARD`, `PLATE0`, `PLATE1`,
+`SC0`, `SC1`, the tip 324,700 / 1,790,985,704). A record of a test wallet at another
+path is derived as `m15_offline.rs`'s `record` does (mnemonic-refugium 922027fe,
+`crates/mr-cli/tests/m15_offline.rs`: the word's 24-word seed, no passphrase,
+`xpub_at(m/270028'/1'/<p>')` on Signet, `@<j>=[<fp>/270028h/1h/<p>h]<tpub>`) and
+committed as a constant beside the derivation's description; `scripts/plan-gate-d23.sh`
+derives the ones this lane names and runs mr on them.
+
+Regtest rows are `#[ignore]`d and live in their own test targets, each declared in its
+crate's `Cargo.toml` as `[[test]] name = "<file>"` with `required-features =
+["test-regtest"]` (`refugium-node`: `regtest_node`; `refugium-view`: `regtest_restore`,
+`regtest_balance`, `regtest_send`). `refugium-node`'s feature `test-regtest` holds
+PMD-1's Regtest constructor; `refugium-view`'s feature `test-regtest =
+["refugium-node/test-regtest"]` forwards it. No `Cargo.toml` enables either feature,
+dev-dependencies included: only `scripts/regtest.sh` does, on its command line.
+`scripts/regtest.sh <core-bin-dir>` (written in D23-2):
+
+1. reads the first line of `<core-bin-dir>/bitcoind -version`; `v31.1.0` gives
+   `RW_CORE_VERSION=310100`, `v26.0.0` gives `260000`; any other version, or no
+   `bitcoind`, fails the script with "regtest: <path>: not Core 31.1.0 or 26.0.0";
+2. exports `RW_BITCOIN_BIN=<core-bin-dir>`, `RW_REQUIRE_BITCOIND=1` (a missing Core
+   fails the row rather than skips it) and `RW_CORE_VERSION`;
+3. runs, capturing the output to `target/regtest-<version>.log`:
+   `cargo nextest run --locked -p refugium-node -p refugium-view --features
+   refugium-node/test-regtest,refugium-view/test-regtest --run-ignored only
+   --no-fail-fast --no-tests=fail -E "$FILTER"`, where on 31.1 `FILTER` is
+   `test(/^regtest_/) - test(=regtest_core26_checks_pass)` and on 26.0 it is
+   `test(=regtest_core26_checks_pass) | test(=regtest_restore_fresh_watching)` (only
+   the regtest targets have `#[ignore]`d tests in these two packages, and the xvfb rows
+   are in `mr-gui`, which is not selected);
+4. reads nextest's `Starting <n> tests` line and fails unless `<n>` equals the
+   script's `EXPECT_310100` or `EXPECT_260000`. These two constants are the counts of
+   the regtest rows written so far, set by the GREEN commit of each phase that adds
+   regtest rows: D23-2 3 and 1; D23-5 9 and 2; D23-6 11 and 2; D23-7 14 and 2 (on
+   26.0: `regtest_core26_checks_pass` and `regtest_restore_fresh_watching`; on 31.1,
+   every other regtest row). It prints "regtest: Core <version>: <n> of <expected>
+   rows passed".
+
+`regtest_core31_checks_pass` and `regtest_core26_checks_pass` each assert that
+`getnetworkinfo`'s `version` equals `RW_CORE_VERSION` and the version their name
+gives, so each fails on the other Core.
 
 #### D23-0. The mr-codec pin and the API smoke tests
 
@@ -3027,7 +3077,20 @@ Steps:
    block and its comment need only the new revision named. This repo has no `vendor/`
    directory: crane vendors from `Cargo.lock` in the Nix builds, so there is nothing
    to re-vendor; the G-13 job proves the vendored build on the PR. A lock diff wider
-   than the one line is a STOP.
+   than the one line is a STOP. In the same commit, in
+   `crates/refugium-view/tests/wizard_texts.rs`, both
+   `mr_file("crates/mr-cli/src/create.rs")` calls read
+   `crates/mr-codec/src/app/create.rs` instead (mr-cli's create moved into mr-codec's
+   `app` with the API build; its `TEMPLATE_PRESETS`, `PRESET_PRIVACY` and
+   `3of5-2heirs` texts are there unchanged). Without it the pin bump alone fails
+   `preset_descriptions_are_the_pinned_mr_sources` and
+   `preset_notes_are_the_pinned_mr_sources` ("no `TEMPLATE_PRESETS: [(&str, &str,
+   &str); 6] = [` in mr"). Nothing else in that file changes (`mr_checkout`'s
+   `crates/mr-cli/src/create.rs` existence check still holds at 922027fe). Check:
+   `cargo nextest run --locked -p refugium-view -E 'binary(wizard_texts) &
+   (test(=preset_descriptions_are_the_pinned_mr_sources) |
+   test(=preset_notes_are_the_pinned_mr_sources))'` runs 2 tests, both pass
+   (`scripts/plan-gate-d23.sh` runs it).
 4. Gate (below), commit, push.
 
 What the author checked at 922027fe (so the reviewer need not): `mr_codec::api`
@@ -3063,7 +3126,9 @@ RED tests, `crates/refugium-view/tests/mr_api_smoke.rs`:
 | `api_runs_on_stack_bytes_worker` | §4.1.1 "Calling convention" | the four calls above, each on a thread built with `STACK_BYTES`, return; the helper the GUI will use is the one under test |
 
 GREEN: the seven pass; nothing else in the tree changes but `Cargo.toml`,
-`Cargo.lock`, the test file and its helper. Commits: `test(D23-0): RED api smoke`;
+`Cargo.lock`, the test file and its helper, and
+`crates/refugium-view/tests/wizard_texts.rs` (the two `mr_file` paths of step 3
+only). Commits: `test(D23-0): RED api smoke`;
 `deps(D23-0): mr-codec to 922027fe (mnemonic-refugium master, PR 104)` with the gate
 output in its message.
 
@@ -3096,7 +3161,7 @@ RED tests, `crates/refugium-view/tests/mr_panel.rs` unless named:
 | `seed_rule_ms1_refused` | §4.6.1 | text with the prefix `ms1`, any checksum, refused and cleared |
 | `seed_rule_five_words_allowed` | §4.6.1 | 5 words pass the guard |
 | `whitespace_rule_per_value` | §12.1 What each field accepts; FOLLOWUPS r4 restore M2 | each value (a card line, a plate entry, a seat-check entry) has runs of spaces, tabs and line breaks replaced by one space and is trimmed; card lines are separate values |
-| `mr_gui::worker::mr_call_uses_stack_bytes` (`crates/mr-gui/tests/worker.rs`) | §4.1.1 Calling convention | the worker thread's stack is `STACK_BYTES`; the UI shows "mr is working. This can take a minute." and no Cancel while it runs |
+| `mr_call_uses_stack_bytes` (`crates/mr-gui/tests/worker.rs`) | §4.1.1 Calling convention | the worker thread's stack is `STACK_BYTES`; the UI shows "mr is working. This can take a minute." and no Cancel while it runs |
 | `seed_rule_clears_clipboard_after_paste` (`crates/mr-gui/tests/round_fields.rs`) | §4.6.1 | a paste refused by the rule leaves the clipboard empty |
 
 GREEN: the 17 pass. Commits: RED, GREEN, then the review fold if any.
@@ -3110,11 +3175,32 @@ Steps: RED tests; `refugium-node` (transport, checks, classifier, Reconnecting, 
 lock, `Core` trait, fake); the fake HTTP server for tests
 (`crates/refugium-node/tests/support/fake_http.rs`, scripted status and body per
 request); the Node screen in `mr-gui`; the try-once-at-start rule; the regtest
-harness (`scripts/regtest.sh`, `ci/regtest/get-core.sh` copied from
+harness (`scripts/regtest.sh` as "Test conventions" above decides it, with
+`EXPECT_310100=3` and `EXPECT_260000=1`; the `test-regtest` features and the
+`[[test]]` declarations of `refugium-node`; `ci/regtest/get-core.sh` copied from
 mnemonic-refugium 922027fe with its pinned Core 31.1 SHA-256, plus Core 26.0 with its
 SHA-256 from bitcoincore.org's `SHA256SUMS`, checked against the signed file) and a
 `regtest` job in `.github/workflows/ci.yml` (a CI change, allowed inside this PR and
 named in its description).
+
+**What D23-2's rows assert.** `refugium-node`'s own outputs only: the classifier's
+row and action for a reply, as a value (the variants below are the names the tests
+use: for R1 to R4 `Reconnecting`, R5 `RunAgainFromItem2 { after: 2 s }`, R6
+`GoOnAtItem4`, R7 `ScanningThenItem2`, R8 `CoreRefused { method, message }`, R9
+`NotBuilt { message }`, R10 `NodeError`, R11 `Used`, R0 `Dropped`), each with the text
+the spec gives it; the Reconnecting state, its paused flag (which check 10, the poll
+and the refresh read, and which refuses a new call) and Give-up; and the `JobLock`'s
+refusals, tested with fake jobs. A row's effect on a screen or a machine that a later
+phase builds is a row of that phase: R1's text and Give-up's on amounts and addresses
+in D23-6 (`balance_r1_text`); R5 to R8 on step 6 in D23-5 (`run_e19_r5_loading`,
+`run_e20_r6_loaded`, `run_e21_r7_rescanning`, `run_e22_r8_core_refused`); R9 on Send in
+D23-7 (`send_not_built`); Reconnecting's pause on Mint and the path line in D23-3
+(`create_waits_while_reconnecting`, and `create_minted_kept_while_reconnecting` for
+"a Minted card stays on screen"), on Check in D23-4 (`check_waits_while_reconnecting`),
+on Send in D23-7 (`send_reconnecting_drops_unsaved`); JOB-1's disabled inputs in D23-5
+(`run_inputs_disabled_per_job`) and D23-6 (`balance_rescan`);
+`node_states_6_7_9_reach_other_screens` in D23-4, once Create step 4 and Restore's
+Check exist.
 
 RED tests, `crates/refugium-node/tests/transport.rs`:
 
@@ -3145,7 +3231,7 @@ the table's # column):
 | `check_8_wallets_disabled` | CHK-8 | -32601 to `listwallets`: the Wallets disabled text |
 | `check_9_pruned` | CHK-9 | `pruned` true: mr's line verbatim (`mr_codec::export`'s text, compared with the spec's quote), then "Refugium needs an unpruned node." |
 | `check_10_scanning` | CHK-10 | `scanning.progress` 0.4567: "Bitcoin Core is scanning the chain: 45 %. Amounts wait."; re-read every 2 seconds while it fails |
-| `check_10_not_during_reconnecting_or_run` | CHK-10 | no check 10 call while Reconnecting or a step 6 run is in progress |
+| `check_10_not_during_reconnecting_or_run` | CHK-10 | no check 10 call while the paused flag is set (Reconnecting), or while the `JobLock` holds a job of the kind run (a fake job) |
 | `checks_stop_at_first_failure` | checks table order | with checks 5 and 7 both failing, only check 5's state is shown and check 7's calls are not made |
 | `check_node_error_at_connect` | CHK-NE | at Connect, a non-JSON-RPC body and an RPC error not named in the table each give the Node error text with "Retry" |
 | `synced_means_checks_1_to_9` | §4.2.1 | Synced only when checks 1 to 9 passed |
@@ -3158,16 +3244,16 @@ RED tests, `crates/refugium-node/tests/replies.rs` (`R0` to `R11` are the table'
 |---|---|---|
 | `reply_r0_in_flight_at_reconnecting` | R0 | a reply to a call in flight when Reconnecting started is dropped, unclassified |
 | `reply_r0_in_flight_at_connect` | R0 | the same for a call in flight when Connect or Retry was pressed |
-| `reply_r1_http_401` | R1 | Reconnecting; R1's text in place of amounts and addresses; status bar names the last failing check |
+| `reply_r1_http_401` | R1 | HTTP 401 to any call: `Reconnecting`, with R1's text ("Reconnecting to Bitcoin Core… Amounts and addresses wait until it answers again.") and the state name of the check that last failed, as values |
 | `reply_r2_warmup` | R2 | -28 after Connect: as R1 |
 | `reply_r3_wallet_not_found` | R3 | -18: as R1 |
 | `reply_r4_no_reply` | R4; FOLLOWUPS r2 send M-3 | connection refused, and a connection closed before a reply: as R1, for a Send call too |
 | `reply_r4_http_503` | R4; PMD-7k | HTTP 503 (Core shutting down) is row R4: as R1 |
-| `reply_r5_wallet_already_loading` | R5 | to `loadwallet` only: step 6 again from item 2 after 2 seconds; the loading text; to another call it is R8 or R10 |
-| `reply_r6_already_loaded` | R6 | -35 to `loadwallet`: step 6 goes on at item 4 |
-| `reply_r7_currently_rescanning` | R7 | -4 "Wallet is currently rescanning…" to `importdescriptors`, `rescanblockchain` or Rescan: item 5's Scanning state, then item 2 |
-| `reply_r8_core_refused` | R8 | another RPC error to a step 6 call: "Bitcoin Core refused <method>: <message>" with Retry; a non-JSON-RPC body gives the HTTP status |
-| `reply_r9_not_built` | R9 | an RPC error to `walletcreatefundedpsbt`: Not built, "Bitcoin Core refused: " and the message |
+| `reply_r5_wallet_already_loading` | R5 | -4 "Wallet already loading." to `loadwallet`: `RunAgainFromItem2 { after: 2 s }` with "Bitcoin Core is loading this setup's wallet."; the same error to a step 6 call other than `loadwallet` is `CoreRefused`, to any other call `NodeError` |
+| `reply_r6_already_loaded` | R6 | -35 to `loadwallet`: `GoOnAtItem4` |
+| `reply_r7_currently_rescanning` | R7 | -4 "Wallet is currently rescanning…" to `importdescriptors`, to `rescanblockchain` (as items 7 and 5b call it) and to §12.2's Rescan call: `ScanningThenItem2` |
+| `reply_r8_core_refused` | R8 | another RPC error to a step 6 call or a Rescan call: `CoreRefused { method, message }` with the text "Bitcoin Core refused <method>: <message>"; a body that is not a JSON-RPC reply gives the HTTP status as the message |
+| `reply_r9_not_built` | R9 | an RPC error to `walletcreatefundedpsbt`: `NotBuilt { message }` with "Bitcoin Core refused: " and the message |
 | `reply_r10_node_error` | R10; FOLLOWUPS r4 send M-1 | an RPC error to any other call (check 10, Check's tip read, Balance, Receive, Send's other calls): Node error with Retry, which runs checks 1 to 10 |
 | `reply_r10_retry_states_by_checks_table` | R10; FOLLOWUPS r9 restore M4 | R10's Retry whose checks 5 to 7 find a failing content gives that check's state from the checks table |
 | `reply_r11_result_used` | R11 | a null `error`: the result is used |
@@ -3177,11 +3263,11 @@ RED tests, `crates/refugium-node/tests/reconnect.rs`:
 
 | Test | Pins | Expected |
 |---|---|---|
-| `reconnecting_pauses_everything` | Reconnecting item 1 | polls and refreshes pause; no new call starts; Send disabled with fields kept; an unsaved PSBT dropped; Mint, step 3's path line and Check wait |
+| `reconnecting_pauses_everything` | Reconnecting item 1 | on Reconnecting the paused flag is set, and every new call through the client (check 10's, a poll's and a refresh's included) is refused before it is sent, with the fake HTTP server receiving no request; check 10's own 2-second timer (fake clock) makes no call; a reply to a call in flight is `Dropped` (R0); when Reconnecting ends the flag is clear |
 | `reconnecting_reruns_checks_every_5s` | Reconnecting item 2 | checks 1 to 9 every 5 seconds while one fails; check 1 re-reads the cookie |
 | `reconnecting_end_runs_no_step6` | Reconnecting item 3 | when checks pass, Reconnecting ends and no step 6 runs; check 10 and the refresh wait for the next Watching |
 | `giveup_after_10_minutes` | Give-up; JR-22 | at 10 minutes (fake clock) the Give-up text and the failing check's text, with Retry, which starts Reconnecting again |
-| `one_core_job_at_a_time` | JOB-1 (One Core job at a time) | while any job (run, Rescan, Check, Reconnecting, Connect) runs, the lock refuses another and the inputs the spec lists report disabled |
+| `one_core_job_at_a_time` | JOB-1 (One Core job at a time) | while a fake job of each kind (run, Rescan, Check, Reconnecting, Connect) holds the `JobLock`, the lock refuses a job of every kind, and takes one again once it is released |
 
 RED tests, `crates/mr-gui/tests/node_screen.rs`:
 
@@ -3191,20 +3277,21 @@ RED tests, `crates/mr-gui/tests/node_screen.rs`:
 | `node_screen_cookie_signin_only` | §4.2.1 Node fields; PMD-5 | the Node screen offers cookie sign-in only: no other sign-in choice, and no User name or Password field exists in the screen's element tree |
 | `node_screen_only_when_defaults_fail` | §4.2.1 | start tries the defaults once; the screen opens only on failure, from the start screen's "Connect to your node" and from any screen needing the node |
 | `node_screen_state_text_and_retry` | §4.2.1 | each state's text; the status bar shows the state name; Retry re-runs the checks |
-| `node_states_6_7_9_reach_other_screens` | §4.2.1 States 6, 7 and 9 | every screen needing no node data is reachable; Create's step 4 and Restore's Check wait |
 
 Regtest rows, `crates/refugium-node/tests/regtest_node.rs` (`#[ignore]`; PMD-1):
 
 | Test | Pins | Expected |
 |---|---|---|
-| `regtest_core31_checks_pass` | checks 1 to 9 | on Core 31.1 regtest with one block mined at the current time: Synced |
-| `regtest_core26_checks_pass` | CHK-4 | the same on Core 26.0 |
+| `regtest_core31_checks_pass` | checks 1 to 9 | on Core 31.1 regtest with one block mined at the current time: Synced; `getnetworkinfo`'s `version` is 310100 and equals `RW_CORE_VERSION` |
+| `regtest_core26_checks_pass` | CHK-4 | the same on Core 26.0: Synced; `version` is 260000 and equals `RW_CORE_VERSION` |
 | `regtest_restart_gives_reconnecting` | R1 to R4 | `stop`, then restart: no reply (R4), then -28 (R2) or -18 (R3), the old cookie 401 (R1); Reconnecting ends Synced with the new cookie |
 | `regtest_no_signet_challenge_on_regtest` | §4.2.1 challenge shown | on Core 31.1 regtest `getblockchaininfo` has no `signet_challenge` and the Node screen shows none (the `getblocktemplate` path is the fake's, `signet_challenge_shown_not_compared`) |
 
 GREEN: every row passes, the regtest rows through `scripts/regtest.sh` on both Core
-versions. Commits: RED; GREEN in two (the crate; the screen); the CI job in its own
-commit (`ci(D23-2): regtest job, Core 31.1 and 26.0, pinned SHA-256`).
+versions (3 rows on 31.1, 1 on 26.0). Commits: RED; GREEN in two (the crate, with
+`scripts/regtest.sh`, the fake HTTP server and the `test-regtest` wiring; the screen);
+the CI job and `ci/regtest/get-core.sh` in their own commit (`ci(D23-2): regtest job,
+Core 31.1 and 26.0, pinned SHA-256`).
 
 #### D23-3. Create steps 1 to 5 on `api::create`
 
@@ -3250,14 +3337,16 @@ records) unless named:
 | `create_step4_request_tip` | §8.3 step 4 | `height` and `time` are the node's `blocks` and `mediantime`, read at Mint |
 | `create_step4_minted` | §8.3 What step 4 shows | code 0 with a card: Minted, "Set id", "Card digest", each card string on its own line, then the panel, the "exist only on this screen" text and the two buttons |
 | `create_step4_typed_letter_amber` | §8.3 The seed's letter; JC-11 | on Minted, each stdout line beginning `seat ` and containing `typed, not checked against a seed` repeated in amber above the panel |
-| `create_step4_save_text_file` | §8.3 Minted | "Save as text file…" writes the panel's lines in order as UTF-8 |
+| `create_step4_save_text_file` | §8.3 Minted; PMD-4; D23-E10 | "Save as text file…" opens PMD-4's dialog with the path field holding `kit-notes.txt` in the home directory; "Save" writes the panel's lines in order as UTF-8; an existing file at the path asks before replacing it, and "Go back" writes nothing; after a save the close question counts the card as saved (closing asks nothing) |
 | `create_step4_code0_no_card_as_2` | §8.3 | a constructed code-0 `Outcome` with `None` gives code 2's state |
 | `create_step4_wrong_path_refusal` | §8.3 code 1; JC-3 | `REC1` given for seat @0: code 1, mr's "seat @0: … is at …, not at this seat's path …" line, the `--keys` legend |
 | `create_step4_mint_twice` | §8.3; JC-8 | the same inputs give the same card |
-| `create_step4_consents` | §8.3 Consents; FOLLOWUPS r1 create M-2 | a refusal whose `mr: ` line contains `--same-seed` (seat map `B,B`): Advanced shows the tick for `same_seed`, which re-runs with the field set and mints; only the four consents are ever offered; ticks kept for the session |
-| `create_step4_guided_consent_text` | §8.3 Consents | in Guided, the same refusal shows mr's text and "Switch to Advanced to consent, or change the setup." |
+| `create_step4_consents` | §8.3 Consents; FOLLOWUPS r1 create M-2 | the `--same-seed` fixture below: the `mr: ` line names `--same-seed`; Advanced shows the tick for `same_seed`, which re-runs with the field set and mints (set id `a7ff7335fd5c15ce`, card digest `10f0160bf51b65c7`); only the four consents are ever offered; ticks kept for the session |
+| `create_step4_guided_consent_text` | §8.3 Consents | in Guided, the same fixture's refusal shows mr's text and "Switch to Advanced to consent, or change the setup." |
 | `create_step4_minted_seeds_legend` | §4.1.1 Minted; JC-6 | the Minted `--seeds` legend line |
 | `create_change_after_minted` | §8.3 Gating | any change after Minted returns to step 4 and clears the card |
+| `create_waits_while_reconnecting` | §4.2.1 Reconnecting items 1 and 3 | during Reconnecting (a scripted reply of row R1): Mint disabled with the not-Synced text of `create_step4_mint_disabled` and step 3's path line replaced by the text of `create_step3_path_line_waits_for_synced`, no call made; when Reconnecting ends, both are as for a Synced node again |
+| `create_minted_kept_while_reconnecting` | §4.2.1 Reconnecting item 1 | Minted, then a reply of row R1: the card, "Set id", "Card digest", the panel and "Save as text file…" stay; Mint waits; when Reconnecting ends the same card is still shown |
 | `create_step5_kits` | §8.3 What step 5 shows | from the first line beginning `kit ` up to, not including, `closing checklist:`, as printed, under "Kits" |
 | `create_step5_closing_checklist` | §8.3 What step 5 shows | `closing checklist:` and its indented lines under "Closing checklist" |
 | `create_step5_mk_encode_note` | §8.3, MD23-4 | "Make each mk1 plate's strings with the `mk encode` command shown, on the offline computer." |
@@ -3274,6 +3363,23 @@ RED tests, `crates/mr-gui/tests/create_round_behaviour.rs`:
 | `create_close_question_unsaved` | §8.3 Minted; JC-9 | closing with a Minted card neither saved nor printed asks "Close Refugium? The card is not saved anywhere." with "Close" and "Go back" |
 | `create_print_button` | §8.3 Minted; PMD-3 | "Print…" is shown disabled with "Printing is not part of this version: save the text file and print it."; the close question counts only Save |
 | `create_screens_render_model` | lane U rule | each step renders the model's texts verbatim (spot checks per step) |
+
+The `--same-seed` fixture (checked against mr 922027fe by `scripts/plan-gate-d23.sh`):
+preset `2of3-heir` (`wsh(or_d(thresh(2,pk(@0),s:pk(@1),s:pk(@2)),and_v(v:pkh(@3),after(1260000))))`),
+`preset` `none`, roles `creator=creator:B`, `cosigner1=cosigner:F`, `heir1=heir:P`,
+`seat_map` `B,B,F,P`, `no_other_cards_on_these_paths`, the tip of the API spec, keys:
+bacon at seats @0 and @1 (paths `m/270028'/1'/0'` and `/1'`), flag at @2, zebra at @3:
+
+- `@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ` (`REC0`)
+- `@1=[9a6a2580/270028h/1h/1h]tpubDCCa6we38HRkbQDvVVhC9dmXUnkV1W2NUrLw6otfULi1m1QmtPrrTDQbqUhLXc1DPBWZB8tzUJ6CeSCchtkvMNSnc2RrYBKrXCRmxVSTmkn`
+- `@2=[8c7e2500/270028h/1h/2h]tpubDCMDpeEUw9snGqp9eGbtRkCX88y2TYPJRJsRusqSMPMpA2HBWqZSXL1QUJVi8C5ifeNPTid625WdoHXcUnsfY7P31t8SA7eUkRQydUaNdAG`
+- `@3=[5d388376/270028h/1h/3h]tpubDCNt3mHoq5qgbtSseWrgu9NZQugzxD6ptgjnvxQBhuMuE9RwxYurwnNPVeSKgR7ua28eH1cm2XmcmFff9QCtsKKHwBGJBdzk5zenfY52vaK`
+
+mr exits 1 with the last line "mr: seats @0 and @1 hold one seed (equal master
+fingerprints) inside one `thresh`: one seed then supplies several of the signatures
+the path requires, so the quorum is weaker than it looks; pass `--same-seed` to
+accept", and with `same_seed` set exits 0 with the set id and digest above. A
+different value at RED is a STOP.
 
 GREEN: every row passes; `crates/refugium-view/src/fixtures/wizard.rs`'s stand-in
 create texts that §8.4 lists are now asserted equal to mr's at 922027fe or removed.
@@ -3301,7 +3407,8 @@ RED tests, `crates/refugium-view/tests/restore_check.rs`:
 | `check_s5_1_checked` | S5-1 | the restore set: Checked, its text, "Watch this setup" enabled |
 | `check_s5_2_not_every_seat_tied` | S5-2; JR-8 | no seat checks: verify's last line begins `verify: passed, but `; the amber state and text; enabled |
 | `check_s5_3_nothing_to_watch` | S5-3 | export code 0 with no descriptor (a constructed `Outcome`, and the fixture the implementer finds that gives it, if any): the text; disabled |
-| `check_s5_4_export_refused` | S5-4; JR-5 | one plate missing: export's "seat @<i> (…) is missing…" with the `--keys` and `--seeds` legends; disabled |
+| `check_s5_4_export_refused` | S5-4; D23-E9 | verify code 0 on the restore set, then for export a hand-built `Outcome` (its public `report` and `result`: code 1 with a `mr: ` line in `report`, then code 2): §4.1.1's refusal state, then its usage state, for export; verify's panel first, then export's; Continue disabled (no fixture makes export refuse after verify passes at 922027fe: the reviewer tried the restore set at tips 1, a far-future time and height 99,999,999) |
+| `check_missing_plate_refused_at_verify` | JR-5, S5-5; D23-E9 | `CARD`, `@0=PLATE0` only, `SC0` and `SC1`: verify exits 1 with the last line "mr: seat @1, letter P: no seed and no plate given: give seat @1's seed with `--seeds` or its mk1 plate with `--keys`; …" (run against mr 922027fe by `scripts/plan-gate-d23.sh`); §4.1.1's refusal state for verify with Restore's `--keys` and `--seeds` legend lines; export not run; Continue disabled |
 | `check_s5_5_verify_refused` | S5-5 | a mistyped card: the checksum text and the `mr repair` legend; export not run |
 | `check_set_id_and_digest_lines` | Step 5 | "Set id" and "Card digest" from the first `set id: ` and `card digest: ` lines; a typed digest gives `card digest: matches` in the panel |
 | `check_wrong_digest` | Step 5 examples | `0000000000000000`: mr's "this is not that engraving" text |
@@ -3309,10 +3416,18 @@ RED tests, `crates/refugium-view/tests/restore_check.rs`:
 | `check_plate_of_another_wallet` | JR-7 | with a seat check: refused; without: S5-2 |
 | `check_export_after_verify_only` | Step 5 | export runs only when verify's code is 0, with the node's tip |
 | `check_waits_for_synced` | JR-10 | not Synced: Check disabled with "Check waits for a synced node (Node: <state>)." |
+| `check_waits_while_reconnecting` | §4.2.1 Reconnecting items 1 and 3 | during Reconnecting (a scripted reply of row R1): Check disabled with the text of `check_waits_for_synced`, and no mr call starts; when Reconnecting ends Check is enabled and step 5 shows "waits for Check" as its state |
 
 RED tests, `crates/mr-gui/tests/restore_behaviour.rs`: `restore_rail_six_steps`
 (§12.1 table: six steps, each revisitable, step 1 skipped when Synced) and
 `restore_screens_render_model` (each step renders the model).
+
+RED tests, `crates/mr-gui/tests/node_screen.rs` (moved here from D23-2: it needs
+Create's step 4 and Restore's Check):
+
+| Test | Pins | Expected |
+|---|---|---|
+| `node_states_6_7_9_reach_other_screens` | §4.2.1 States 6, 7 and 9 | in each of states 6, 7 and 9: every screen needing no node data is reachable; Create's step 4 (Mint) and Restore's Check wait with their not-Synced texts |
 
 GREEN: every row passes. Commits: RED; GREEN; fold.
 
@@ -3344,10 +3459,23 @@ RED tests, `crates/refugium-view/tests/restore_watch.rs` (items; scripted Core):
 | `watch_poll_replies` | item 6, R8; PMD-7l | a reply to item 6's 2-second `getwalletinfo` poll other than R1 to R4 and R11 is ignored and the poll goes on; the run ends only by its items' own calls |
 | `watch_item8_watching` | item 8 | Watching; Continue opens §12.2 |
 | `watch_each_session_current_tip` | §12.1 after the table | a new session reruns steps 5 and 6 at the current tip |
+| `run_inputs_disabled_per_job` | JOB-1 | for each job holding the lock (a step 6 run, a Rescan, a Check, Reconnecting, a Connect), the models report disabled: Restore's Check, "Watch this setup", Try again, step 6's Retry, and Restore step 1's (the Node screen's) Connect, Retry and fields; for a run, a Rescan and a Check, steps 2 to 4's fields too; each case named in its assertion message; with no job, each is enabled again as its own state gives |
 
 RED tests, `crates/refugium-view/tests/restore_run.rs` (one per row of "Step 6's run
 state, per wallet N"; each sets the row's Before, applies its Event, and asserts its
-After, Screen and text, N's facts and amber, and Step 5 and 6 results, every column):
+After, Screen and text, N's facts and amber, and Step 5 and 6 results, every column).
+Each test runs one case per alternative of its row's Before and Event (the "or"s and
+the lists in those cells), and names the case in each assertion message: E2 five
+cases (a run, a Rescan, a Check; step 1 opened during each, with its disabled fields;
+a run waiting at item 3's screen); E6 two (Import failed's "Try again", Core
+refused's "Retry"); E13 three (a run's import, item 5b's pass, a Rescan); E18 the
+four Befores (a run, a Rescan, a Check, none) each with a reply to each of the four
+call sources (a run's call, a Rescan's, check 10's, another screen's), a Check's
+case giving no result; E21 four (items 5b, 6 and 7, a Rescan, which ends); E22 and
+E23 two each (a run, a Rescan); E24 three (row R9, row R10, R10 to a running Check's
+tip read); E25 two (Connect, a check state's Retry); E26 four (check 10, §12.2's
+calls, §12.3's calls, Check's tip read); any other row with alternatives in its
+Before or Event cells, one case per alternative as the cell lists them:
 
 | Test | Pins |
 |---|---|
@@ -3402,10 +3530,12 @@ fold.
 Goal: §12.2 whole. Plan ids: `BAL-1` shown only when (the first paragraph and the
 check-again text), `BAL-2` whole satoshis, `BAL-3` the `listunspent` filter and the
 Confirmed/Unconfirmed split, `BAL-4` member rows, `BAL-5` the `getbalances` check
-line, `BAL-6` refresh and Rescan; `RCV-1` to `RCV-4` Receive's items 1 to 4, `RCV-5`
+line, `BAL-6` refresh and Rescan; `RCV-0` Receive's first paragraph (shown only
+while §12.2's amounts would be, and item 5a's amber text while it holds); `RCV-1` to
+`RCV-4` Receive's items 1 to 4, `RCV-5`
 Address ready, `RCV-6` Copy, `RCV-7` "Shown until a payment", `RCV-8` open rows.
 
-RED tests, `crates/refugium-view/tests/balance.rs` and `receive.rs`:
+RED tests, `crates/refugium-view/tests/balance.rs`:
 
 | Test | Pins | Expected |
 |---|---|---|
@@ -3413,13 +3543,19 @@ RED tests, `crates/refugium-view/tests/balance.rs` and `receive.rs`:
 | `balance_amounts_while_watching` | BAL-1; PMD-7o | amounts only while N is Watching or Watching, earlier scan; in every other state of N, none |
 | `balance_no_amounts_during_rescan` | BAL-1, E26; PMD-7p | during a Rescan, between its passes too, no amounts: check 10's Scanning text in their place |
 | `balance_uses_kept_results_export` | BAL-1; FOLLOWUPS r8 restore M2 | after a Check while Watching (E4), §12.2 still uses the kept results' descriptors until E5 |
-| `amounts_from_decimal_text` | BAL-2; FOLLOWUPS r2 send M-1 | `amount`, `fee`, `value` and the `getbalances` fields read from their JSON text, never an `f64`: `0.00150000` is 150,000 sat and `20999999.97690000` is 2,099,999,997,690,000 sat exactly; shown with 8 decimals and "sBTC" |
+| `amounts_from_decimal_text` | BAL-2; FOLLOWUPS r2 send M-1 | `amount`, `fee`, `value` and the `getbalances` fields read from their JSON text, never an `f64`: `0.00150000` is 150,000 sat, `20999999.97690000` is 2,099,999,997,690,000 sat, `0.29000000` is 29,000,000 sat, `1.15000000` is 115,000,000 sat and `0.00000029` is 29 sat, each exactly (an `f64` read truncated gives 28,999,999, 114,999,999 and 28 for the last three); shown with 8 decimals and "sBTC" |
 | `balance_filter_and_split` | BAL-3 | only outputs whose `parent_descs` include an exported descriptor count; `confirmations` ≥ 1 Confirmed, 0 Unconfirmed |
 | `balance_member_rows` | BAL-4 | one row per member in export order, its receive label verbatim, change counted with its member; zero members folded under "Show members with no funds (<n>)" |
 | `balance_getbalances_line` | BAL-5 | a difference shows "Bitcoin Core counts <difference> sBTC in this wallet outside these members."; none when 0 |
 | `balance_refresh` | BAL-6 | on open, on Refresh, every 60 seconds while open |
-| `balance_rescan` | BAL-6, E15, E13 | `rescanblockchain`, then item 7's rule; its end clears N's amber text only |
+| `balance_rescan` | BAL-6, E15, E13, JOB-1 | `rescanblockchain`, then item 7's rule; its end clears N's amber text only; Rescan is disabled while any other job holds the lock (a run, a Check, Reconnecting, a Connect; each case named) |
 | `balance_amber_earlier_scan` | BAL-1, item 5a | the 5a amber text above every amount while it holds |
+| `balance_r1_text` | BAL-1; §4.2.1 Reconnecting item 1, Give-up; rows R1 to R4 and R10 | after a reply of row R1 (and of R2, R3, R4, each a case): Balance and Receive show "Reconnecting to Bitcoin Core… Amounts and addresses wait until it answers again." in place of every amount and address; at Give-up (fake clock, 10 minutes): "Refugium cannot reach Bitcoin Core. Start it with `-signet`, then press Retry." and the failing check's state text in their place, with Retry; after a reply of row R10 to a Balance or Receive call: the Node error text in their place, with Retry |
+
+RED tests, `crates/refugium-view/tests/receive.rs`:
+
+| Test | Pins | Expected |
+|---|---|---|
 | `receive_descriptor_r` | RCV-1; FOLLOWUPS r9 restore M1; PMD-7a, PMD-7b | R is the kept results' `WatchDescriptor` whose label begins `member (0, 0) ` and `change` false; several: the first in export order (shape 0, PMD-7a); none: the state **No member (0, 0)**, "mr listed no receive descriptor for member (0, 0). This version cannot hand out an address for this setup.", Receive and Send's change step stopped with it (PMD-7b) |
 | `receive_smallest_unused_index` | RCV-2, MD23-8 | `deriveaddresses` on R at `[i, i]` and `getreceivedbyaddress` minconf 0: the smallest i with 0 |
 | `receive_no_unused_address` | RCV-2 | 0 to 999 all used: the No unused address text |
@@ -3431,7 +3567,8 @@ RED tests, `crates/refugium-view/tests/balance.rs` and `receive.rs`:
 | `receive_same_until_payment` | RCV-7 | the same address until a payment shows; the "Shown until…" text |
 | `receive_open_rows_never` | RCV-8 | a `classic` card's open rows are watched and counted, never handed out |
 | `receive_hidden_while_check10_fails` | §12.2 Receive | no address while check 10 fails |
-| `mr_gui::receive_copy_clipboard_rule` (`crates/mr-gui/tests/balance_behaviour.rs`) | RCV-6 | Copy puts the address on the clipboard excluded from history where `arboard` offers it, and clears it after 60 seconds (fake clock); an OS where `arboard` offers no exclusion is a STOP |
+| `receive_amber_earlier_scan` | RCV-0, item 5a | while N's 5a amber holds, Receive shows the 5a text, in amber, above the address and the panel; after row E13 on N it is gone; another wallet's amber does not show |
+| `receive_copy_clipboard_rule` (`crates/mr-gui/tests/balance_behaviour.rs`) | RCV-6 | Copy puts the address on the clipboard excluded from history where `arboard` offers it, and clears it after 60 seconds (fake clock); an OS where `arboard` offers no exclusion is a STOP |
 
 Regtest rows, `crates/refugium-view/tests/regtest_balance.rs` (`#[ignore]`; PMD-1):
 `regtest_receive_pay_next_index` (RCV-2, RCV-4, RCV-7: pay Receive's address, the same
@@ -3465,8 +3602,8 @@ RED tests, `crates/refugium-view/tests/send.rs`:
 | `send_payto_getaddressinfo_on_n` | SND-8; FOLLOWUPS r1 send M-3, r6 send M-3 | `getaddressinfo` is called on wallet N's endpoint, only after `isvalid` true for the same text |
 | `send_payto_ismine_warning` | SND-8; JS-5 | `ismine` true: "This address belongs to this setup."; Build allowed |
 | `send_payto_testnet_address` | JS-2 | a `tb1q…` address is valid on signet and used as typed |
-| `send_amount_field` | SND-5; JS-6, JS-13; FOLLOWUPS r4 send M-2 | the regex, more than 0, at most the sum; `0,001`, `1,000`, `-1`, `1e3`, `+1`, a 9-decimal value, and a value past `u64` all refused with the Amount text |
-| `send_fee_field` | SND-6; JS-7, JS-13 | the regex and 1 to 1000; `0.5`, `5000`, `1.2345`, `1,5` refused with the Fee rate text |
+| `send_amount_field` | SND-5; JS-6, JS-13; FOLLOWUPS r4 send M-2 | the regex, more than 0, at most the sum; `0,001`, `1,000`, `-1`, `1e3`, `+1`, a 9-decimal value, and a value past `u64` all refused with the Amount text; typed `0.29` holds 29,000,000 sat and `1.15` holds 115,000,000 sat (an `f64` read truncated gives 28,999,999 and 114,999,999) |
+| `send_fee_field` | SND-6; JS-7, JS-13 | the regex and 1 to 1000; `0.5`, `5000`, `1.2345`, `1,5` refused with the Fee rate text; typed `1.15` holds 1,150 thousandths of a sat/vB and is sent as `"1.150"` (not `"1.149"`) |
 | `send_amount_strings` | SND-7; FOLLOWUPS r4 send N-1 | 150,000 sat sent as `"0.00150000"`; 1 BTC as `"1.00000000"`; fee `007` and `7` as `"7.000"`, `1.5` as `"1.500"` |
 | `send_everything` | SND-5, SND-11 | Amount is the inputs' sum; `subtractFeeFromOutputs` `[0]` |
 | `send_build_enabled` | SND-9 | Build enabled only when From is chosen and the other fields accepted |
@@ -3498,7 +3635,7 @@ GREEN: every row passes. Commits: RED; GREEN; fold.
 Goal: lane U's "Done when, per screen" for every screen this round adds (Node, Create
 1 to 5, Restore 1 to 6, Balance, Receive, Send), and the journey walk with Brian.
 
-RED tests, `crates/mr-gui/tests/round_screens.rs` plus the existing harness files:
+RED tests, `crates/mr-gui/tests/round_screens.rs` unless named:
 
 | Test | Pins | Expected |
 |---|---|---|
@@ -3507,7 +3644,7 @@ RED tests, `crates/mr-gui/tests/round_screens.rs` plus the existing harness file
 | `round_screens_keyboard` | lane U | keyboard-only traversal with the focus ring visible |
 | `round_screens_accessible_names` | lane U | every icon-only control named |
 | `round_entry_points` | PMD-6 | the start screen shows one "Signet" profile with "Create a setup", "Open a setup from its plates" and "Connect to your node"; the stand-in dashboard, its sidebar and the stand-in wizard steps are reachable only through the existing test hooks; Balance is reached from Restore step 6 |
-| `mr_gui::xvfb::xvfb_round_restore_window` (`crates/mr-gui/tests/xvfb.rs`) | lane U | a real window opens Restore, Balance and Send |
+| `xvfb_round_restore_window` (`crates/mr-gui/tests/xvfb.rs`; `#[ignore]`d, run by `scripts/xvfb-tests.sh`) | lane U | a real window opens Restore, Balance and Send |
 
 There is no mockup for these screens (the mockups predate R1), so no screenshot
 comparison runs; the screens render the model's texts, which the model tests pin.
@@ -3536,13 +3673,23 @@ the phase's head:
 | `policy` | `bash scripts/deny.sh --self-test`; `bash scripts/codec-check.sh`; `bash scripts/codec-check.sh --self-test`; `bash scripts/check-unwrap-deny.sh` | local |
 | `xvfb` | `scripts/xvfb-tests.sh` inside `nix develop .#xvfb` | local |
 | `g13` | `bash scripts/g13-repro.sh linux-portable windows linux-nix-native` and its G-8 self-test, inside `nix develop .#g13` | CI on the head (self-hosted) |
-| `regtest` (new in D23-2) | `scripts/regtest.sh <core-31.1-bin>` and `scripts/regtest.sh <core-26.0-bin>` | local and CI |
+| `regtest` (new in D23-2) | `scripts/regtest.sh <core-31.1-bin>` and `scripts/regtest.sh <core-26.0-bin>` (each fails on a count other than its `EXPECT_` constant, "Test conventions"); then `test "$(cargo tree --locked -p mr-gui -e normal,build,features --target all \| grep -c test-regtest)" = 0` (the binary's release graph, dev-dependencies excluded, never enables the feature), inside `nix develop .#` | local and CI |
 
 Never `--release` (the profiles are `opt-level = 2` with debug assertions). Capture
 each run once to a file and grep it. A phase close also runs its own RED rows by exact
-name (`cargo nextest run --locked -E 'test(/^<name>$/)'` per row, or one `-E` joining
-them with `|`), quotes the matched count against this lane's table for that phase,
-and a short or empty count is a FAIL. The signet walk (D23-8) runs on Brian's
+name and quotes each matched count against this lane's table for that phase.
+`python3 scripts/plan-d23-coverage.py design/IMPLEMENTATION_PLAN_mr_gui_v1.md
+--filters D23-<n>` prints, from the phase's tables, the three commands and their
+expected counts: rows not `#[ignore]`d, `cargo nextest run --locked --workspace
+--no-fail-fast -E '<expr>'`, where `<expr>` joins one `(binary(<file>) & (test(=<name>)
+| …))` per test file with `|`; xvfb rows, `nix develop .#xvfb -c scripts/xvfb-tests.sh
+-E 'test(=<name>) | …'`; regtest rows, `scripts/regtest.sh` on each Core (its own
+count check, "Test conventions"). The phase close runs each printed command and
+quotes nextest's `Starting <n> tests` line; a count short of the printed one, or
+empty, in any of the three is a FAIL. nextest refuses a `binary(<file>)` that names
+no test binary ("operator didn't match any binary names"), so a test file missing or
+misnamed fails the command too (`scripts/plan-gate-d23.sh` checks each phase's
+expression parses, and that it fails so before its files exist). The signet walk (D23-8) runs on Brian's
 machine only.
 
 #### Implementer protocol (D23)
@@ -3606,18 +3753,18 @@ has at least one test; the totals are under the table.
 | Checks table (§4.2.1) | CHK-10 | `check_10_scanning` (D23-2); `check_10_not_during_reconnecting_or_run` (D23-2) |
 | Checks table (§4.2.1) | CHK-NE | `check_node_error_at_connect` (D23-2) |
 | Replies after Connect (§4.2.1) | R0 | `reply_r0_in_flight_at_reconnecting` (D23-2); `reply_r0_in_flight_at_connect` (D23-2) |
-| Replies after Connect (§4.2.1) | R1 | `reply_r1_http_401` (D23-2); `regtest_restart_gives_reconnecting` (D23-2) |
-| Replies after Connect (§4.2.1) | R2 | `reply_r2_warmup` (D23-2); `regtest_restart_gives_reconnecting` (D23-2) |
-| Replies after Connect (§4.2.1) | R3 | `reply_r3_wallet_not_found` (D23-2); `regtest_restart_gives_reconnecting` (D23-2) |
-| Replies after Connect (§4.2.1) | R4 | `reply_r4_no_reply` (D23-2); `reply_r4_http_503` (D23-2); `regtest_restart_gives_reconnecting` (D23-2) |
+| Replies after Connect (§4.2.1) | R1 | `reply_r1_http_401` (D23-2); `regtest_restart_gives_reconnecting` (D23-2); `balance_r1_text` (D23-6) |
+| Replies after Connect (§4.2.1) | R2 | `reply_r2_warmup` (D23-2); `regtest_restart_gives_reconnecting` (D23-2); `balance_r1_text` (D23-6) |
+| Replies after Connect (§4.2.1) | R3 | `reply_r3_wallet_not_found` (D23-2); `regtest_restart_gives_reconnecting` (D23-2); `balance_r1_text` (D23-6) |
+| Replies after Connect (§4.2.1) | R4 | `reply_r4_no_reply` (D23-2); `reply_r4_http_503` (D23-2); `regtest_restart_gives_reconnecting` (D23-2); `balance_r1_text` (D23-6) |
 | Replies after Connect (§4.2.1) | R5 | `reply_r5_wallet_already_loading` (D23-2) |
 | Replies after Connect (§4.2.1) | R6 | `reply_r6_already_loaded` (D23-2) |
 | Replies after Connect (§4.2.1) | R7 | `reply_r7_currently_rescanning` (D23-2) |
 | Replies after Connect (§4.2.1) | R8 | `reply_r8_core_refused` (D23-2); `watch_poll_replies` (D23-5) |
 | Replies after Connect (§4.2.1) | R9 | `reply_r9_not_built` (D23-2); `send_not_built` (D23-7) |
-| Replies after Connect (§4.2.1) | R10 | `reply_r10_node_error` (D23-2); `reply_r10_retry_states_by_checks_table` (D23-2); `run_e24_r9_r10_no_run` (D23-5) |
+| Replies after Connect (§4.2.1) | R10 | `reply_r10_node_error` (D23-2); `reply_r10_retry_states_by_checks_table` (D23-2); `run_e24_r9_r10_no_run` (D23-5); `balance_r1_text` (D23-6) |
 | Replies after Connect (§4.2.1) | R11 | `reply_r11_result_used` (D23-2) |
-| One Core job at a time and N's facts (§4.2.1, §12.1) | JOB-1 | `one_core_job_at_a_time` (D23-2); `run_e02_open_step_during_job_disabled` (D23-5); `run_e03_open_step_no_job` (D23-5) |
+| One Core job at a time and N's facts (§4.2.1, §12.1) | JOB-1 | `one_core_job_at_a_time` (D23-2); `run_inputs_disabled_per_job` (D23-5); `run_e02_open_step_during_job_disabled` (D23-5); `run_e03_open_step_no_job` (D23-5); `balance_rescan` (D23-6) |
 | One Core job at a time and N's facts (§4.2.1, §12.1) | FACTS | `run_facts_per_wallet` (D23-5) |
 | Step 6's run state, per wallet N (§12.1) | E1 | `run_e01_input_change_clears_results` (D23-5) |
 | Step 6's run state, per wallet N (§12.1) | E2 | `run_e02_open_step_during_job_disabled` (D23-5) |
@@ -3651,19 +3798,20 @@ has at least one test; the totals are under the table.
 | Step 5 states (§12.1) | S5-2 | `check_s5_2_not_every_seat_tied` (D23-4) |
 | Step 5 states (§12.1) | S5-3 | `check_s5_3_nothing_to_watch` (D23-4) |
 | Step 5 states (§12.1) | S5-4 | `check_s5_4_export_refused` (D23-4) |
-| Step 5 states (§12.1) | S5-5 | `check_s5_5_verify_refused` (D23-4) |
-| Balance and Receive (§12.2) | BAL-1 | `balance_shown_only_when` (D23-6); `balance_amounts_while_watching` (D23-6); `balance_no_amounts_during_rescan` (D23-6); `balance_uses_kept_results_export` (D23-6); `balance_amber_earlier_scan` (D23-6) |
+| Step 5 states (§12.1) | S5-5 | `check_missing_plate_refused_at_verify` (D23-4); `check_s5_5_verify_refused` (D23-4) |
+| Balance and Receive (§12.2) | BAL-1 | `balance_shown_only_when` (D23-6); `balance_amounts_while_watching` (D23-6); `balance_no_amounts_during_rescan` (D23-6); `balance_uses_kept_results_export` (D23-6); `balance_amber_earlier_scan` (D23-6); `balance_r1_text` (D23-6) |
 | Balance and Receive (§12.2) | BAL-2 | `amounts_from_decimal_text` (D23-6) |
 | Balance and Receive (§12.2) | BAL-3 | `balance_filter_and_split` (D23-6); `regtest_balance_split` (D23-6) |
 | Balance and Receive (§12.2) | BAL-4 | `balance_member_rows` (D23-6); `regtest_balance_split` (D23-6) |
 | Balance and Receive (§12.2) | BAL-5 | `balance_getbalances_line` (D23-6) |
 | Balance and Receive (§12.2) | BAL-6 | `balance_refresh` (D23-6); `balance_rescan` (D23-6) |
+| Balance and Receive (§12.2) | RCV-0 | `receive_amber_earlier_scan` (D23-6) |
 | Balance and Receive (§12.2) | RCV-1 | `receive_descriptor_r` (D23-6) |
 | Balance and Receive (§12.2) | RCV-2 | `receive_smallest_unused_index` (D23-6); `receive_no_unused_address` (D23-6); `regtest_receive_pay_next_index` (D23-6) |
 | Balance and Receive (§12.2) | RCV-3 | `receive_api_address_request` (D23-6) |
 | Balance and Receive (§12.2) | RCV-4 | `receive_address_ready` (D23-6); `receive_addresses_disagree` (D23-6); `receive_mr_refusal` (D23-6); `regtest_receive_pay_next_index` (D23-6) |
 | Balance and Receive (§12.2) | RCV-5 | `receive_address_ready` (D23-6); `receive_not_tied_repeats_line` (D23-6) |
-| Balance and Receive (§12.2) | RCV-6 | `mr_gui::receive_copy_clipboard_rule` (D23-6) |
+| Balance and Receive (§12.2) | RCV-6 | `receive_copy_clipboard_rule` (D23-6) |
 | Balance and Receive (§12.2) | RCV-7 | `receive_same_until_payment` (D23-6); `regtest_receive_pay_next_index` (D23-6) |
 | Balance and Receive (§12.2) | RCV-8 | `receive_open_rows_never` (D23-6) |
 | Send (§12.3) | SND-1 | `send_disabled_states` (D23-7); `send_reconnecting_drops_unsaved` (D23-7) |
@@ -3695,7 +3843,7 @@ has at least one test; the totals are under the table.
 | Restore journeys (§12.1) | JR-2 | `restore_card_line_mr1` (D23-4) |
 | Restore journeys (§12.1) | JR-3 | `restore_digest_empty_allowed` (D23-4) |
 | Restore journeys (§12.1) | JR-4 | `restore_set_id_in_digest` (D23-4) |
-| Restore journeys (§12.1) | JR-5 | `check_s5_4_export_refused` (D23-4) |
+| Restore journeys (§12.1) | JR-5 | `check_missing_plate_refused_at_verify` (D23-4) |
 | Restore journeys (§12.1) | JR-6 | `check_plates_unbound_any_order` (D23-4) |
 | Restore journeys (§12.1) | JR-7 | `check_plate_of_another_wallet` (D23-4) |
 | Restore journeys (§12.1) | JR-8 | `check_s5_2_not_every_seat_tied` (D23-4) |
@@ -3728,7 +3876,7 @@ has at least one test; the totals are under the table.
 | Send journeys (§12.3) | JS-13 | `send_amount_field` (D23-7); `send_fee_field` (D23-7) |
 | Send journeys (§12.3) | JS-14 | `send_not_signed_documentation` (D23-7) |
 
-Totals: Checks table (§4.2.1): 12 rows, 16 row-test links; Replies after Connect (§4.2.1): 12 rows, 22 row-test links; One Core job at a time and N's facts (§4.2.1, §12.1): 2 rows, 4 row-test links; Step 6's run state, per wallet N (§12.1): 28 rows, 41 row-test links; Step 5 states (§12.1): 5 rows, 5 row-test links; Balance and Receive (§12.2): 14 rows, 28 row-test links; Send (§12.3): 14 rows, 33 row-test links; Create journeys (§8.3): 11 rows, 13 row-test links; Restore journeys (§12.1): 22 rows, 26 row-test links; Send journeys (§12.3): 14 rows, 16 row-test links.
+Totals: Checks table (§4.2.1): 12 rows, 16 row-test links; Replies after Connect (§4.2.1): 12 rows, 27 row-test links; One Core job at a time and N's facts (§4.2.1, §12.1): 2 rows, 6 row-test links; Step 6's run state, per wallet N (§12.1): 28 rows, 41 row-test links; Step 5 states (§12.1): 5 rows, 6 row-test links; Balance and Receive (§12.2): 15 rows, 30 row-test links; Send (§12.3): 14 rows, 33 row-test links; Create journeys (§8.3): 11 rows, 13 row-test links; Restore journeys (§12.1): 22 rows, 26 row-test links; Send journeys (§12.3): 14 rows, 16 row-test links.
 
 #### D23 follow-up reconciliation
 
@@ -3836,13 +3984,16 @@ and the rows that depend on one name it.
   minted on regtest from the same records, and the implementer reports it.
 - **PMD-2 The sibling list's form** (FOLLOWUPS r1 create M-3). **Ruled (Brian
   2026-10-19):** not offered this round: only the tick
-  (`no_other_cards_on_these_paths`), and without it mr's refusal stands.
+  (`no_other_cards_on_these_paths`), and without it mr's refusal stands. Spec
+  erratum D23-E1.
 - **PMD-3 "Print…" this round** (§8.3 Minted; §10.4). **Ruled (Brian 2026-10-19):**
   "Print…" is shown disabled with "Printing is not part of this version: save the text
-  file and print it.", and the close question counts only Save.
+  file and print it.", and the close question counts only Save. Spec erratum D23-E2.
 - **PMD-4 The save dialogs** ("Save as text file…", "Save unsigned PSBT…"). **Ruled
   (Brian 2026-10-19):** an in-app dialog: a path field with the default name in the
   home directory, "Save", and the replace question. No file-dialog crate is added.
+  The default names: `unsigned.psbt` (§12.3) and, for "Save as text file…",
+  `kit-notes.txt` (ruling R3 below; spec erratum D23-E10).
 - **PMD-5 Sign-in on the Node screen** (§4.2.1). **Ruled (Brian 2026-10-19), replacing
   the plan's recommendation:** this round the Node screen signs in with Core's cookie
   file only. The "User name and password" choice, its User name and Password fields and
@@ -3850,7 +4001,7 @@ and the rows that depend on one name it.
   handling are §4.2.1's, unchanged. Tests: `node_screen_fields`,
   `node_screen_cookie_signin_only`; no test of user name and password sign-in. RPC
   user name and password sign-in comes in a later GUI round, with U1's secret handling
-  (FOLLOWUPS `gui-rpc-user-password-signin`).
+  (FOLLOWUPS `gui-rpc-user-password-signin`). Spec erratum D23-E0.
 - **PMD-6 Where the round's screens start, and the stand-in dashboard. Ruled (Brian
   2026-10-19):** the start screen shows one "Signet" profile with "Create a setup",
   "Open a setup from its plates" and "Connect to your node"; the stand-in dashboard,
@@ -3865,12 +4016,13 @@ and the rows that depend on one name it.
     hand out an address for this setup.", Receive and Send's change step stopped with
     it.
   - **7c** (r1 send M-1) the Windows cookie order: `%APPDATA%` first, then
-    `%LOCALAPPDATA%` (Core 28 keeps the old directory when it exists).
+    `%LOCALAPPDATA%` (Core 28 keeps the old directory when it exists). Spec erratum
+    D23-E3.
   - **7d** (r2 create M-3) step 2 is complete when every row has a role, every seat a
     letter, and the sibling question is answered (Continue enabled); mr judges the rest
     at step 3's path call.
   - **7e** (r2 restore M4) a blank Card-strings line or an empty entry: dropped, not
-    refused.
+    refused. Spec erratum D23-E4.
   - **7f** (r2 send M-4) no default cookie exists: the field shows the OS's first
     default path and check 1 names it.
   - **7g** (r2 send N-1) a `tr(` member with no any-time part: the taproot text (From's
@@ -3882,23 +4034,37 @@ and the rows that depend on one name it.
   - **7i** (r5 create M-1) Advanced to Guided: a `-tr` preset becomes its `wsh` form (a
     step 1 change: every key field cleared) and ticked consents drop.
   - **7j** (r5 create N-1) the "Cleared…" text goes when the field is next edited.
-  - **7k** (r5 restore M3) HTTP 503 (Core shutting down): row R4 (Reconnecting).
+  - **7k** (r5 restore M3) HTTP 503 (Core shutting down): row R4 (Reconnecting). Spec
+    erratum D23-E5.
   - **7l** (r6 restore M1) replies to step 6's 2-second `getwalletinfo` poll: any reply
     other than R1 to R4 and R11 is ignored and the poll goes on; a run ends only by its
-    items' own calls.
+    items' own calls. Spec erratum D23-E6.
   - **7m** (r6 send M-1) states 6 and 7: the checks re-run every 5 seconds, as in 2a.
   - **7n** (r7 restore M2) 5b's first `rescanblockchain`: item 6's progress text and
-    2-second poll.
+    2-second poll. Spec erratum D23-E11.
   - **7o** (r9 restore M2) Balance: amounts only while N is Watching or Watching,
-    earlier scan.
+    earlier scan. Spec erratum D23-E7.
   - **7p** (r9 restore M3) during a Rescan: no amounts (check 10's Scanning text),
-    between passes too.
+    between passes too. Spec erratum D23-E8.
   - **7q** (r11 restore N1) row E24: step 5's "Set id" and "Card digest" lines not shown
     (the state before Check).
   - **7r** (none; found writing this plan) the seed rule's word list: the BIP-39 English
     list, case-insensitive, words split on whitespace.
   - **7s** (r4 send M-4) Pay to: spaces and line breaks removed at both ends before
     `validateaddress`.
+  - The other rulings (PMD-1, PMD-4's dialog, PMD-6, 7a, 7b, 7d, 7f to 7j, 7m, 7q, 7r,
+    7s) decide points the spec leaves open and change no spec text.
+- **Rulings on plan review r1 (Brian 2026-10-19).**
+  - **R1** The rulings above override spec draft 23's text where they differ; the lane
+    intro lists them, and each is a spec erratum with its justification (D23-E0 to
+    D23-E11).
+  - **R2** (tests I-5) A missing plate is verify's refusal at 922027fe (code 1,
+    S5-5): spec erratum D23-E9. S5-4 (export refused after verify passed) is tested
+    with a hand-built `Outcome` (`check_s5_4_export_refused`); the missing plate is its
+    own row, `check_missing_plate_refused_at_verify` (JR-5).
+  - **R3** (tests I-9) "Save as text file…" defaults to `kit-notes.txt` in the home
+    directory, with the replace question tested (`create_step4_save_text_file`): spec
+    erratum D23-E10.
 
 #### D23 cross-repo asks filed with this draft
 

@@ -409,3 +409,35 @@ line reads "pending" until the owning thread files the primary entry.
   (removed from lane D23 by PMD-5's ruling, Brian 2026-10-19). Brian: "we probably
   need to support RPC user and RPC password as well as cookie... eventually".
 - Status: open
+
+## gui-plan-d23-r1-deferred-minors
+
+- Tier: plan (this repo, `design/IMPLEMENTATION_PLAN_mr_gui_v1.md` draft 9, lane D23)
+- Owner: GUI plan (create/restore)
+- Owning phase: per item, in brackets (the D23 phase each touches, or D23 close)
+- Source: plan review r1 (`design/agent-reports/gui-plan-d23-r1-build.md`,
+  `gui-plan-d23-r1-tests.md`); not fixed in the r1 fold (record
+  `design/agent-reports/gui-plan-d23-r1-fold.md`).
+- build M1 [D23-1]: `arboard` with default features adds `fax` and `tiff` to `Cargo.lock` against "No crate new to the graph"; say `default-features = false` and check each phase's lock diff adds no `[[package]]`.
+- build M2 [D23 close]: `scripts/deny.sh`'s advisory pin (ef6173cb, 2026-10-03) turns stale on 2026-11-02, likely mid-lane; name who bumps it and in which commit.
+- build M3 [D23-2]: Core 26.0's pin (`get-core.sh` takes one version; its SHA-256 and signature check unprinted); the regtest job copies `ci.yml`'s `linux` preamble (pinned checkout, Nix, fetch step, `CARGO_NET_OFFLINE`), not mnemonic-refugium's job.
+- build M4 [D23-0]: commit shapes name the gate-output commit only in D23-0; `windows` and `g13` run only on PRs, so each `build/d23-<phase>` branch needs a draft PR.
+- build M5 [D23-1]: the clipboard rows run in the `linux` gate, which has no display; say whether they use a clipboard seam or move to the xvfb job.
+- build N1 [D23 close]: FOLLOWUPS `ui-spec-d23-r3-deferred-minors` has no `Status:` line.
+- build N2 [D23 close]: Closed reconciliation items stay listed under `deferred-minor` entries with no per-item closed mark.
+- tests M-1 [D23-8]: the seed rule's wiring is pinned per field only on Create's key fields; one row per screen (`<screen>_fields_take_seed_rule`). Secret-handling class.
+- tests M-2 [D23-2]: `connect_timeout_is_10s` asserts a constant and `no_read_timeout` passes for any read timeout over 12 s; assert `read_timeout() == Ok(None)` and pass the connect timeout through an observed seam.
+- tests M-3 [D23-7]: `send_fee_field` has no value past `u64`, and the boundaries `1000.001` and `0.999` are absent.
+- tests M-4 [D23-3]: `create_step4_wrong_path_refusal` gives `REC1` (labelled `@1=`) in seat @0's field, which PMD-7h refuses before mr runs; say "`REC1`'s record without its `@1=` label".
+- tests M-5 [D23-4]: `check_plate_of_another_wallet` needs another wallet's plate the corpus lacks; name the fixture and how it is made, or STOP.
+- tests M-6 [D23-6]: Receive item 4's "no value with code 0" case has no row; add a hand-built `Outcome` with code 0 and `None`.
+- tests M-7 [D23-6]: `balance_getbalances_line` with `getbalances` below the members' total gives a negative difference; sign and format undecided.
+- tests M-8 [D23-5]: race-dependent regtest rows (`regtest_restore_loading_and_loaded`, `regtest_rescan_during_import`, `regtest_restart_during_import`) need a fixture that holds the window open and a retry bound.
+- tests M-9 [D23-0]: `api_runs_on_stack_bytes_worker` tests a helper the crate table puts in `mr-gui`; `mr_call_uses_stack_bytes` asserts a stack size std does not expose; put the spawn helper in `refugium-view` behind a seam the test reads.
+- tests M-10 [D23-3]: Advanced's `preset` `"classic"` mapping is not asserted; `reorder_slot`, `lockup_slot`, `lockup_no_window` have no row.
+- tests M-11 [D23-2]: check 1's advice on a node with `rpcpassword` set (no cookie) cannot resolve it this round; add "Refugium signs in with Core's cookie file only in this version." (spec draft 24).
+- tests M-12 [D23-5]: ruling (B) end to end (Check and "Watch this setup" after Reconnecting or Connect giving "Watching, earlier scan" with the amber text) has no row; extend `regtest_restart_during_import`.
+- tests M-13 [D23-2]: `reply_first_matching_row` covers only R5's error on another call; add R7's message on a call R7 does not list.
+- tests N-1 [D23-0]: `api_export_restore_set_first_descriptor` "is §8.3's string" means the API spec's §8.3.
+- tests N-2 [D23-6]: the coverage table counts `watch_poll_replies` under R8 though it pins PMD-7l; `receive_open_rows_never` is vacuous while Receive hands out slot 0 only.
+- Status: deferred-minor
