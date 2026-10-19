@@ -278,4 +278,16 @@ line reads "pending" until the owning thread files the primary entry.
   not fixed in the r7 fold (record `design/agent-reports/ui-spec-d23-r7-fold.md`).
 - restore M1: row E13's screen for a Rescan's end is "Watching (item 8)", step 6's state, though the Rescan was started from Balance; say a Rescan's end leaves the open screen as it is (Balance refreshes).
 - restore M2: row E11 (5b) gives "item 7's texts" for 5b's first `rescanblockchain`, which exist only for the extra passes; no progress text or 2-second `getwalletinfo` read is given for it. Say item 6's progress line and poll apply.
-- restore M3: opening step 1 (Node) during a run is in no row (E2 covers steps 2 to 4, E3 needs no run); say step 1's fields and Connect are disabled as in row E2.
+- restore M3: opening step 1 (Node) during a run is in no row (E2 covers steps 2 to 4, E3 needs no run); say step 1's fields and Connect are disabled as in row E2. Closed by the r8 fold (Brian's ruling (A): row E2 now covers step 1, with Port, Sign in with, its fields, Connect and Retry disabled; record `design/agent-reports/ui-spec-d23-r8-fold.md`).
+
+## ui-spec-d23-r8-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: thread "GUI UI spec (create/restore)"
+- Status: deferred-minor
+- Owning phase: GUI plan update (create/restore)
+- Source: review r8 of draft 23 (`design/agent-reports/ui-spec-d23-r8-restore.md`);
+  not fixed as Minors in the r8 fold (record `design/agent-reports/ui-spec-d23-r8-fold.md`).
+- restore M1: row E15's Before lacked "no Rescan running" (a second Rescan press during a Rescan). Closed by the r8 fold through Brian's ruling (A), not as a Minor fix: E15's Before is now "no run in progress, no Rescan running and not Reconnecting"; the next review confirms.
+- restore M2: §12.2's "this export's `WatchDescriptor`s" is unsaid after row E4 (Check while Watching replaces step 5's results, kept results unchanged); say §12.2, Receive and Send use the kept results' export until row E5 runs again.
+- restore M3: row E4's Before lacked "no Rescan running" while Check stayed enabled at step 5 during a Rescan. Closed by the r8 fold through Brian's ruling (A): E4's Before is now "no run in progress, no Rescan running, not Reconnecting, node Synced", and row E3 disables Check during a run, a Rescan or Reconnecting; the next review confirms.
