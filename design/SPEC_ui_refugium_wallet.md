@@ -225,6 +225,11 @@
 > (`design/agent-reports/ui-spec-d23-r2-{create,restore,send}.md`; the record is
 > `ui-spec-d23-r2-fold.md`); r2's Minors and Nits are deferred (`design/FOLLOWUPS.md`
 > `ui-spec-d23-r2-deferred-minors`).
+> Draft 23's r3 fold (2026-10-19) folds review r3's 6 Importants
+> (`design/agent-reports/ui-spec-d23-r3-{create,restore,send}.md`; the record is
+> `ui-spec-d23-r3-fold.md`), with Brian's reconnect rule (§4.2.1 "Reconnecting");
+> r3's Minors and Nits are deferred (`design/FOLLOWUPS.md`
+> `ui-spec-d23-r3-deferred-minors`).
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -362,7 +367,7 @@ P0 to P6 (§14 item 14). Every mr text this spec quotes is cited at 94757414.
 |---|---|
 | `create_plan` | No separate call (API spec MD-5 (a)): step 4 calls `api::create`, which mints in the same run (§8.3) |
 | `build_kits`, `closing_checklist` | No separate call: step 5 shows the kit and checklist lines `api::create` prints (§8.3) |
-| `verify_set` (online, public inputs) | `api::verify` with the card, plates or key records and seat checks; no seed (§12.1) |
+| `verify_set` (online, public inputs) | `api::verify` with the card, mk1 plates and seat checks; no seed (§12.1) |
 | `export_descriptors` | `api::export`; its value is `Vec<WatchDescriptor>` (API spec §3.4) |
 | `hand_out` | Not this round (API spec §1.2 OUT). Receive uses `api::address` at epoch 0, slot 0 (§12.2, *pending* MD23-7) |
 | `mint_mk1` | Not this round (API spec §1.2 OUT): the `mk encode` lines `api::create` prints are shown as printed (§8.3, *pending* MD23-4) |
@@ -410,7 +415,13 @@ ask for it."; "`--seeds`: Refugium never takes a seed on this computer (D13); gi
 the seat's mk1 plate or key record instead."; "`mr repair`: not part of this version:
 re-read the string from the steel and type it again.". A command mr prints in full
 (for example `mr verify MR1_CARD …`) is shown as printed: it is the command-line form
-of the check this screen runs.
+of the check this screen runs (except on create's Minted state, below).
+
+On create's Minted state (§8.3 step 4) the legend line for `--seeds` reads instead:
+"`--seeds` (in the kit notes): a check each holder runs with `mr` and their own seed
+on their own offline computer. Refugium does not run it and cannot (D13). It must
+pass before the first deposit." There, and only there, the commands mr prints are
+checks the holders run themselves, not the check this screen ran.
 
 ### 4.2 Networks, profiles and the node [B-I7, A-I2, B2-I1, B2-I12]
 
@@ -506,10 +517,11 @@ RPC error with HTTP 500, or 404 for -32601 (`src/httprpc.cpp` at v31.1 L41-58; r
 on Core 31.1 regtest: an unknown method gives HTTP 404 and a not-loaded wallet
 HTTP 500, each with the JSON-RPC error in the body). Refugium reads every reply's
 body first: a body that is a JSON-RPC reply with a non-null `error` is classified
-by that error's `code` and `message` (checks 2a and 8, the -18 rule below,
+by that error's `code` and `message` (checks 2a and 8, Reconnecting below,
 §12.1's Core errors, §12.3's Not built), whatever the HTTP status.
 Check 10 runs only while a watch wallet is open, each time §12.2's screens open or
-refresh and every 2 seconds while it fails; it stops no step of Create or Restore,
+refresh and every 2 seconds while it fails (not while Reconnecting or a step 6 run is
+in progress, below); it stops no step of Create or Restore,
 and while it fails, §12.2's and §12.3's screens show its text in place of every
 amount and address (§12.3: Send is disabled).
 
@@ -525,22 +537,74 @@ amount and address (§12.3: Send is disabled).
 | 7 | the tip's `time` is at most 2 hours before this computer's clock | Tip old | "Your node's newest block is more than 2 hours old. Check its connection to peers." |
 | 8 | `listwallets` is not refused as an unknown method (JSON-RPC error -32601) | Wallets disabled | "Your node runs with wallets disabled. Restart it without `-disablewallet`." |
 | 9 | `getblockchaininfo` `pruned` is false | Pruned | mr's line, verbatim: "an unpruned node (a timestamp-0 rescan over pruned blocks fails, \"Rescan failed for descriptor with timestamp 0 … could be caused by pruning\", and a pruned node cannot see funds confirmed before its prune height)" (`crates/mr-codec/src/export.rs:1181`), then "Refugium needs an unpruned node." |
-| 10 | Once a watch wallet is open (§12.1 step 6): `getwalletinfo` on it has `scanning` `false` (error -18: the rule below the table) | Scanning | "Bitcoin Core is scanning the chain: <p> %. Amounts wait." (`p` is `scanning.progress` times 100, rounded down) |
+| 10 | Once a watch wallet is open (§12.1 step 6): `getwalletinfo` on it has `scanning` `false` (error -18: Reconnecting, below the table) | Scanning | "Bitcoin Core is scanning the chain: <p> %. Amounts wait." (`p` is `scanning.progress` times 100, rounded down) |
 
-Any other failure of a call in checks 2a to 10 (HTTP 401 aside, an HTTP reply
-whose body is not a JSON-RPC reply, or an RPC error other than those above) gives
+Any other failure of a call in checks 2a to 10 (an HTTP reply whose body is not a
+JSON-RPC reply, or an RPC error other than those above; not HTTP 401, -18 or no
+reply, which are checks 2 and 3 at Connect and Reconnecting after it) gives
 the state **Node error**: "The node at 127.0.0.1:<port> answered with an error:
 <the HTTP status, or the RPC error's code and message, verbatim>." with "Retry".
-In check 10, and in any call §12.2 or §12.3 makes on wallet N, JSON-RPC error -18
-("Requested wallet does not exist or is not loaded", `RPC_WALLET_NOT_FOUND`,
-`src/rpc/protocol.h` at v31.1 L80: Core restarted, and N is created with
-`load_on_startup` false; run on Core 31.1 regtest: after `stop` and a restart,
-`listwallets` is `[]` and `getwalletinfo` on N gives -18) is not a Node error:
-Refugium re-runs §12.1 step 6 from item 2, which loads N with `loadwallet`, and
-§12.2's and §12.3's screens show step 6's states, in place of every amount and
-address, until it reaches Watching or Watching, earlier scan. Meanwhile Send is
-disabled; its fields keep what was typed, and a PSBT not yet saved is dropped
-(the holder builds it again).
+
+**Reconnecting** (one rule for a node that restarted or stopped). With cookie
+sign-in, Refugium reads the cookie file again before every request: Core writes a
+new random cookie each time it starts (`GenerateAuthCookie`, `src/rpc/request.cpp`
+at v31.1 L104-107) and removes the file when it stops, and a request with an old
+cookie gets HTTP 401 before any RPC runs (`src/httprpc.cpp` at v31.1 L115, L131).
+Once Connect has passed checks 1 to 9 in this session, any call that gets HTTP 401,
+JSON-RPC error -18 ("Requested wallet does not exist or is not loaded",
+`RPC_WALLET_NOT_FOUND`, `src/rpc/protocol.h` at v31.1 L80: N is created with
+`load_on_startup` false, so a restarted Core has not loaded it) or no HTTP reply (the
+connection is refused, its 10-second connect timeout passes, or it closes before a
+reply) starts **Reconnecting**, whatever screen is open:
+
+1. Every poll and refresh pauses (check 10, step 6's 2-second `getwalletinfo` reads,
+   §12.2's 60-second refresh), no new call starts, and the result of a call still
+   in flight is not used. Every screen that shows node data shows, in place of
+   every amount and address, "Reconnecting to Bitcoin Core… Amounts and addresses
+   wait until it answers again." The status bar shows the state name of the check
+   that last failed. Send is disabled; its fields keep what was typed, and a PSBT
+   not yet saved is dropped (the holder builds it again). Create's Mint and step 3's
+   path line, and Restore's Check, wait as for a node that is not Synced; a Minted
+   card stays on screen.
+2. Refugium runs checks 1 to 9 (check 1 reads the cookie again); while one fails, it
+   runs them again every 5 seconds.
+3. When they pass and §12.1 step 6 has been reached in this session, Refugium runs
+   step 6 once, from item 2 (one run at a time, below). The screens show step 6's
+   states and texts as §12.1 gives them; while it is at items 2 to 4 the
+   Reconnecting text stays.
+4. When step 6 reaches Watching or Watching, earlier scan (or, when step 6 has not
+   been reached, when checks 1 to 9 pass), Reconnecting ends: the polls and
+   refreshes resume and the open screen's calls run again. When step 6 ends in
+   another state (Wallet unusable, Import failed, Core refused), Reconnecting ends
+   in that state, with its Retry or Try again.
+
+A call that gets HTTP 401, -18 or no reply while Reconnecting runs is a failing
+check (item 2), or ends item 3's step 6 run and goes back to item 2; it never starts
+a second Reconnecting. **Give-up:** when checks 1 to 9 have not all passed within 10
+minutes of Reconnecting starting, Refugium stops trying, and every screen that shows
+node data shows, in place of every amount and address, "Refugium cannot reach
+Bitcoin Core. Start it with `-signet`, then press Retry." followed by the failing
+check's state text, with "Retry", which starts Reconnecting again. Item 3's step 6
+run has no time limit (its calls have no read timeout, below). With user name and
+password sign-in, a 401 after a restart means the node's credentials changed: check
+3 fails (Wrong credentials) until the give-up.
+
+**One step 6 run at a time.** While a run of §12.1 step 6 is in progress (from
+Restore, Retry, Try again or Reconnecting), check 10 and §12.2's refresh do not run,
+Retry and Try again are disabled, and a call of that run that gets HTTP 401, -18 or
+no reply ends the run and starts Reconnecting, whose run is then the only one. In
+item 3, `loadwallet` error -4 with the message "Wallet already loading." (another
+client is loading N: `src/wallet/wallet.cpp` at v31.1 L368, `RPC_WALLET_ERROR`)
+shows "Bitcoin Core is loading this setup's wallet." and re-runs step 6 from item 2
+after 2 seconds; error -35 (`RPC_WALLET_ALREADY_LOADED`, "Wallet \"<N>\" is already
+loaded.", `src/wallet/rpc/wallet.cpp` at v31.1 L261) goes on at item 4. Run on Core
+31.1 regtest: after `stop`, a request gets no reply (connection refused) and the
+cookie file is gone; after the restart the old cookie gets HTTP 401 with an empty
+body and the new cookie differs; with a 36-descriptor watch wallet created with
+`load_on_startup` false, a second `loadwallet` while the first ran gave -4 "Wallet
+already loading." and `getwalletinfo` on it -18, and after the first ended (1,385
+ms) `loadwallet` gave -35 "Wallet \"w37\" is already loaded.".
+
 Every connection to the node has a 10-second connect timeout and **no read
 timeout**: Refugium waits as long as a call runs (an `importdescriptors` with
 timestamp 0 "can take over an hour to complete", Bitcoin Core 31.1's own help
@@ -2800,6 +2864,18 @@ card `mr1q2qyytesqqsgqprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwcfk6qa6dkvly3
 | 4 Check and mint | Nothing new: the tip is read from the node (§4.2.1) | `height`, `time`; consents (below); then the call |
 | 5 Plate plan | Nothing: it shows the minted card's kits | none |
 
+**A key in another wallet's form** (step 3). Before any call, step 3 checks each key
+field: when the text after an optional `[…]` origin begins `Vpub`, `Upub`, `vpub`,
+`upub`, `Zpub`, `Ypub`, `zpub` or `ypub`, the field is refused with "This key is in a
+wallet-specific form (<the four letters>…). Export it from your signer as a plain
+tpub key record, `[fingerprint/path]tpub…`, at this seat's path." and no call is
+made; the seat then has no key record (Mint waits). mr itself would refuse such a
+key with a checksum text, "the xpub does not read as an xpub (a character is
+mistyped, so its checksum fails): copy it again from the signer"
+(`crates/mr-codec/src/plates.rs:773`), whose advice gives the same key again; mr
+knows these prefixes only for a bare key (`crates/mr-codec/src/plates.rs:529-530`).
+(Follow-up for mnemonic-refugium: `mr-slip132-key-text`.)
+
 **The seed's letter** (step 2). Each seed's letter field takes one letter A to P
 (either case, stored upper case); anything else is refused with "A seed's letter is
 one letter, A to P." Under it, step 2 shows mr's seed-letter table verbatim, as a
@@ -2917,6 +2993,8 @@ happens):
 | 3 | pastes seed words or an ms1 string into a key field | refusal | §4.6.1 "No other field takes a seed": the field refuses and clears, with that rule's text |
 | 3 | pastes an mk1 plate instead of a record | default | Accepted: `--keys` takes "mk1 plates (in groups or not, as `mk encode` prints them …) or `[fingerprint/path]xpub` records" (`crates/mr-cli/src/seat.rs:77-80`) |
 | 3 | gives a record exported at another seat's path or network | refusal | mr's refusal (code 1) with the `--keys` legend |
+| 3 | pastes a `Vpub`/`zpub`-form key (a wallet's default multisig export) | refusal | "A key in another wallet's form", above; no call is made |
+| 4 | reads the `--seeds` lines of the Minted kit notes | documentation | the Minted `--seeds` legend (§4.1.1): each holder runs that check with their own seed, offline, before the first deposit; Refugium did not run it |
 | 4 | presses Mint while the node is not Synced | refusal | Mint is disabled with the text above |
 | 4 | presses Mint twice | not our concern | the same card again |
 | 4 | closes Refugium after Minted, nothing saved | warning | the close question above |
@@ -3215,7 +3293,7 @@ and changing any input of steps 2 to 4 clears steps 5 and 6's results.
 |---|---|---|---|
 | 1 | Node | §4.2.1 (skipped when the node is Synced) | none |
 | 2 | Card | "Card strings": one line per string (one line for a one-string card, one per chunk for a chunked card). "Card digest (from your kit notes)", optional | `card` = one value per line; `digest` = the digest, if given (`api::verify` only) |
-| 3 | Plates and key records | "Plate or key record": one entry per mk1 plate or `[fingerprint/path]xpub` record, "Add another" for more; a plate's strings may be on one line or several | `keys.keys` = one value per entry |
+| 3 | Plates | "Plate": one entry per mk1 plate, "Add another" for more; a plate's strings may be on one line or several | `keys.keys` = one value per entry |
 | 4 | Seat checks | "Seat check": one entry per value the kit notes give, "Add another"; none is allowed | `seat_checks.seat_check` = one parsed value per entry |
 | 5 | Check | nothing: Refugium runs `api::verify`, then `api::export` | `height`, `time` (`api::export` only, from the node, §4.2.1) |
 | 6 | Watch wallet | nothing: Refugium sets up the wallet in Core | none |
@@ -3236,10 +3314,19 @@ clears seed words or an `ms1` string, with that rule's text). Then:
   card digest is 16 characters, 0 to 9 and a to f, as your kit notes print it after
   'card digest'." (mr's kit-note line, `crates/mr-codec/src/kits.rs:3806`). Either
   case is fine: `api::verify` lower-cases it (API spec MD-13 (a)).
-- A plate or key record must begin `mk1` (either case), `[`, or `@` and a seat
-  number and `=`; otherwise: "Entry <n> is neither an mk1 plate (it begins mk1) nor a
-  key record (it begins [)." It is passed as typed; mr seats unbound plates itself and
-  prints which plate fills which seat ("plate 1 → seat @0").
+- A plate must begin `mk1` (either case), or `@`, a seat number, `=` and `mk1`. An
+  entry that begins `[`, or `@`, a seat number, `=` and `[`, is refused with: "Entry
+  <n> is a key record. Restore needs each seat's mk1 plate: mr's export and address
+  take plates only. Your kit notes print, for each seat, a `kit mk1 plate for seat
+  @<i>` line with the `mk encode` command that makes it offline." (`api::export`
+  refuses every record: "record <n>: `export` takes mk1 plates as keys; a
+  `[fingerprint/path]xpub` record is a key only in `create`, `upgrade` and `verify` …",
+  `crates/mr-codec/src/error.rs:1919`.) Any other entry: "Entry <n> is not an mk1
+  plate (it begins mk1)." A plate is passed as typed; mr seats unbound plates itself
+  and prints which plate fills which seat ("plate 1 → seat @0").
+- On Restore's screens, §4.1.1's legend lines for `--keys` and `--seeds` read
+  instead: "`--keys` is the field Plates." and "`--seeds`: Refugium never takes a
+  seed on this computer (D13); give the seat's mk1 plate instead."
 - A seat check is first stripped of surrounding backticks and of a leading
   `--seat-check ` (the kit notes print it as "`--seat-check <value>`",
   `crates/mr-codec/src/kits.rs:3598`), then given to `mr_codec::seatcheck::parse`
@@ -3340,8 +3427,9 @@ for error code -4 whose message begins "Wallet is currently rescanning" (Core's
 `src/wallet/rpc/backup.cpp` at v31.1 L368), the Scanning state of item 5 instead,
 after which step 6 re-runs from item 2. "Rescan aborted by user." (error -1, the
 same file L413, after `abortrescan` or a node shutdown) is a Core refused state like
-any other. A lost connection gives §4.2.1's "Not reachable" state and the same Retry.
-In none of these states is Watching reached or any amount shown.
+any other. `loadwallet`'s -4 "Wallet already loading." and -35 are §4.2.1's "One
+step 6 run at a time", not Core refused; a call that gets HTTP 401, -18 or no reply
+starts §4.2.1's Reconnecting. In none of these states is Watching reached or any amount shown.
 
 Each session runs steps 5 and 6 again at the node's current tip, so a member that
 the default scan reaches only at a later tip is imported then (`api::export`'s
@@ -3355,7 +3443,7 @@ default scan reaches "e_hi at this tip and horizon", as its `epochs` line says).
 | 2 | pastes an mk1 plate or a seat check into Card strings | refusal | "Line <n> is not a card string …" |
 | 2 | leaves Card digest empty | default | allowed: `digest` unset; mr then does not prove the engraving |
 | 2 | types the set id into Card digest | refusal | mr's "<d> is this card's set id, not its digest: give it with `--set-id`" (`crates/mr-cli/src/verify.rs:705`) and the `--set-id` legend |
-| 3 | has only their own kit, which holds no mk1 plate for their own seat | refusal, then documentation | export refuses the missing seat (mr's text names where that plate is: another kit, or the extra plate); the holder may type that seat's key record from their own signer instead, which mr accepts (`--keys` takes records) and verify then reports as "only filled" unless a seat check ties it |
+| 3 | has only their own kit, which holds no mk1 plate for their own seat | refusal | export refuses the missing seat (mr's text names where that plate is: another kit, or the extra plate); a key record typed instead is refused at entry ("What each field accepts"): the holder makes the plate offline from the kit notes' `mk encode` line, or gets it from the kit that holds it |
 | 3 | types the plates in another order, unbound | default | mr seats them by path ("plate 2 → seat @0") |
 | 3 | types a plate of another wallet | refusal | with a seat check, mr refuses the key; without one, mr's verify last line says the seat is only filled (amber state) |
 | 4 | gives no seat check | warning | "Checked, not every seat tied" |
@@ -3366,7 +3454,8 @@ default scan reaches "e_hi at this tip and horizon", as its `epochs` line says).
 | 6 | has a wallet N on the node made by something else | refusal | "Wallet unusable" if it can hold keys; if it is watch-only, its extra descriptors are left and ignored by §12.2 (its amounts count only this export's descriptors; the `getbalances` check line names the rest) |
 | 6 | closes Refugium during the scan | warning | Core finishes or stops the scan; the next session waits while Core still scans (item 5) and then shows item 5a's amber text above every amount and address until a Rescan ends |
 | 6 | presses Retry or Rescan while Core scans | default | Core's -4 "Wallet is currently rescanning" gives the Scanning state, not an error |
-| after 6 | restarts Bitcoin Core while Balance, Receive or Send is open | default | the next call on N gets -18; Refugium re-runs step 6 from item 2 (`loadwallet`), showing its states in place of amounts and addresses (§4.2.1) |
+| after 6 | restarts Bitcoin Core while Balance, Receive or Send is open | default | the next call gets no reply, HTTP 401 (Core wrote a new cookie) or -18: §4.2.1's Reconnecting: "Reconnecting to Bitcoin Core…" in place of amounts and addresses, checks 1 to 9 every 5 seconds, then step 6 once from item 2 (`loadwallet`), then the screen's calls run again |
+| after 6 | stops Bitcoin Core and does not start it again | default | Reconnecting for 10 minutes, then "Refugium cannot reach Bitcoin Core. Start it with `-signet`, then press Retry." with the failing check's text (§4.2.1) |
 
 ### 12.2 Balance and addresses (draft 23)
 
@@ -3444,8 +3533,8 @@ receiving" are watched and counted, never handed out (they are never slot 0).
 "Send" (button on the Balance screen) builds one unsigned PSBT from one member and
 saves it to a file. Signing and broadcasting are not part of this round.
 
-Send is disabled, with check 10's text, while §4.2.1's check 10 fails (and with
-step 6's state text after an error -18, §4.2.1). While §12.1 item 5a's amber text
+Send is disabled, with check 10's text, while §4.2.1's check 10 fails (and, while
+§4.2.1's Reconnecting runs, with its text or step 6's state text). While §12.1 item 5a's amber text
 holds, Send shows it, in amber, above From, and the "Send everything from this
 member" choice adds: "Only the outputs Bitcoin Core has found so far."
 
@@ -3455,19 +3544,23 @@ member" choice adds: "Only the outputs Bitcoin Core has found so far."
 |---|---|---|
 | From | a member with at least one output of 1 or more confirmations, whose receive `WatchDescriptor`'s `descriptor` begins `wsh(` (MD23-17), and whose label has at least one part that ends ` any time` (the label's paths are separated by `; `, `crates/mr-codec/src/export.rs:963-975`), listed with its label and confirmed sum | (none listed) "No member has confirmed funds yet." A member with confirmed funds that fails the other two tests is listed greyed, not selectable, with: for a descriptor that begins `tr(`, "This version cannot build a PSBT for a taproot member: Bitcoin Core would under-count its size and fee, and mr's library gives no input weight to correct it."; for a label with no ` any time` part, "No path of this member spends at any time; this version builds PSBTs for that path only." |
 | Pay to | an address `validateaddress` calls valid | "Bitcoin Core does not accept this as a signet address." |
-| Amount | sBTC, more than 0, at most 8 decimals, at most From's confirmed sum; or "Send everything from this member" | "Amount: more than 0, at most <sum> sBTC, with at most 8 decimals." |
-| Fee rate | sat/vB, a number from 1 to 1,000 with at most 3 decimals (*pending* MD23-12) | "Fee rate: from 1 to 1,000 sat/vB, with at most 3 decimals." |
+| Amount | sBTC, typed as digits with an optional "." and 1 to 8 digits after it (the text, with leading and trailing spaces removed, matches `^[0-9]+(\.[0-9]{1,8})?$`; no sign, exponent, `,` or other separator), more than 0, at most From's confirmed sum; or "Send everything from this member" | "Amount: digits with "." as the decimal point, more than 0, at most <sum> sBTC, with at most 8 decimals." |
+| Fee rate | sat/vB, the text (spaces removed at both ends) matching `^[0-9]+(\.[0-9]{1,3})?$`, from 1 to 1000 (*pending* MD23-12) | "Fee rate: from 1 to 1000 sat/vB, digits with "." as the decimal point, at most 3 decimals." |
 
 **Amounts.** Refugium holds every amount as whole satoshis (an unsigned 64-bit
 integer). It parses typed amounts and Core's `amount` fields as decimal text, never
 through a floating-point number, and sends each amount to Core as a JSON string with
-exactly 8 decimals (for example `"0.00150000"`). With "Send everything", Amount is
-the sum in satoshis of the inputs' amounts. The fee rate is sent as a JSON string of
-the decimal text as typed (at most 3 decimals). Core 31.1 parses both with
+its whole part without leading zeros and exactly 8 decimals (for example
+`"0.00150000"`). With "Send everything", Amount is the sum in satoshis of the inputs'
+amounts. The fee rate is held as an integer number of thousandths of a sat/vB, read
+from the matched text, and sent as a JSON string: its whole part without leading
+zeros, ".", and exactly 3 decimals (typed "007" or "7" sends `"7.000"`; typed "1.5"
+sends `"1.500"`). Core 31.1 parses both with
 `AmountFromValue` (`src/rpc/util.cpp` L98-107; the fee rate with 3 decimals,
 `src/wallet/rpc/spend.cpp` L224) and answers "Invalid amount" to an output amount of
-`0.30000000000000004` or `"0.001500001"` and to a fee rate of `"1.2345"`, while
-`"0.00150000"` with `"1.5"` or `"1.234"` builds (run on Core 31.1 regtest).
+`0.30000000000000004`, `"0.001500001"` or `"00.00150000"` and to a fee rate of
+`"1.2345"`, `"007"`, `"1,5"` or `" 1.5"`, while `"0.00150000"` with `"1.5"`,
+`"1.234"`, `"1.500"` or `"1000.000"` builds (run on Core 31.1 regtest).
 
 Every field takes §4.6.1's seed rule. A Pay to address that `getaddressinfo` calls
 `ismine` gets the warning "This address belongs to this setup." and may be used.
@@ -3526,6 +3619,8 @@ another PSBT may spend the same coins; only one of them can confirm."
 | From | wants coins of two members in one PSBT | not our concern | one PSBT per member (§4.3) |
 | Send | opens Send while Core scans, or in a session whose state is "Watching, earlier scan" | refusal / warning | disabled with check 10's text while Core scans; otherwise item 5a's amber text above From, and "Only the outputs Bitcoin Core has found so far." beside "Send everything" |
 | Save | saves twice, or builds again before signing | documentation | the "same coins" line |
+| Send | restarts Bitcoin Core while Send is open | default | §4.2.1's Reconnecting: Send disabled, its fields kept, a PSBT not yet saved dropped; enabled again when Reconnecting ends at Watching |
+| Amount, Fee rate | types a decimal comma ("0,001"), a thousands separator ("1,000"), a sign or an exponent | refusal | the field's text (`,` is never read as a decimal point or ignored) |
 | after | expects Refugium to sign or broadcast | documentation | the "Not signed" text |
 
 ## 13. Later (not in this spec)

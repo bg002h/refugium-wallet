@@ -195,3 +195,22 @@ line reads "pending" until the owning thread files the primary entry.
 - send M-4: §4.2.1 Cookie file: the field's value and Cookie unreadable's path when no default exists are not said.
 - send N-1: §12.3 From: a member both `tr(` and with no ` any time` part gets which greyed text is not said.
 - Status: deferred-minor
+
+## ui-spec-d23-r3-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: thread "GUI UI spec (create/restore)"
+- Owning phase: GUI plan update (create/restore)
+- Source: review r3 of draft 23 (`design/agent-reports/ui-spec-d23-r3-create.md`,
+  `ui-spec-d23-r3-restore.md`, `ui-spec-d23-r3-send.md`); not fixed in the r3 fold
+  (record `design/agent-reports/ui-spec-d23-r3-fold.md`).
+- create M-1: a record with fingerprint `00000000` is refused naming `--accept-typed-letter` or a seed; Refugium offers neither and §8.3 gives no text or legend line.
+- create M-2: a key pasted with its own `@j=` becomes `@j=@j=[…]`; say a leading `@<j>=` equal to the field's seat is dropped, any other refused with a named text.
+- create M-3: step 3/4 refusals name `--network main` and "If a seat's key is in doubt"; §4.1.1's legend has no line for either.
+- create N-1: "The seed's letter" shows mr's table "as a fixture" while §4.1 says never re-implement; call `block_table()` or pin the fixture to it by a test.
+- restore M1: undecided unbound plates (`--no-fingerprints`, shared paths) give export exit 0 and "Nothing to watch" with no hint that `@i=` binding in step 3 is the remedy.
+- send M-1: checks 1 to 9 run only at Connect and Retry; while Send is open the node can fall to Syncing or Tip old and Send stays enabled.
+- send M-2: check 10's triggers name only §12.2's screens; add "when Send opens and before its `walletcreatefundedpsbt` call".
+- send M-3: with "Send everything" no change output exists, yet the change address is derived and its refusal stops Send; skip the change step.
+- send N-1: the change step reuses Receive's "No unused address" text, which names receiving payments; say "change address".
+- Status: deferred-minor
