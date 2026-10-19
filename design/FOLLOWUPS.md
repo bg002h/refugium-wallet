@@ -235,3 +235,21 @@ line reads "pending" until the owning thread files the primary entry.
 - send M-4: Pay to's handling of surrounding spaces or a newline is not said; remove spaces and line breaks at both ends before `validateaddress`.
 - send N-1: "its whole part without leading zeros" gives "" for amounts below 1 sBTC; add "(0 when it is zero)".
 - Status: deferred-minor
+
+## ui-spec-d23-r5-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: thread "GUI UI spec (create/restore)"
+- Status: deferred-minor
+- Owning phase: GUI plan update (create/restore)
+- Source: review r5 of draft 23 (`design/agent-reports/ui-spec-d23-r5-create.md`,
+  `ui-spec-d23-r5-restore.md`, `ui-spec-d23-r5-send.md`); not fixed in the r5 fold
+  (record `design/agent-reports/ui-spec-d23-r5-fold.md`).
+- create M-1: Advanced -> Guided after choosing a `-tr` preset (or ticking a consent) is undecided; say switching to Guided sets the preset to its `wsh` form and clears (or keeps, stated) ticked consents.
+- create N-1: "Cleared: the setup changed. …" does not say when it goes (on the next paste into that field).
+- restore M1: the 10-minute give-up during Core start-up or catch-up (2a Starting, 6 Syncing, 7 Tip old) says "cannot reach Bitcoin Core. Start it with `-signet`" for a running node, then 2a's "tries again every 5 seconds" after it stopped; word the give-up for 2a/6/7 or exclude them from the timer.
+- restore M2: R8's parenthetical says `importdescriptors` gives -1 after "a node shutdown"; at v31.1 a shutdown ends the scan as `USER_ABORT`, which `RescanFromTime` ignores, so the call returns `success` true; only `abortrescan` gives -1. Fix it, and say a `success` reply does not end the import until item 7 does.
+- restore M3: during Core's shutdown window new requests get HTTP 503 (`httpserver.cpp` L283, L295), classified R8/R10 instead of R4 Reconnecting; add "HTTP 503" to R4's Reply cell.
+- send M-1: same as restore M1 (give-up during a long start-up or catch-up).
+- send M-2: R10 during Build or while Review is shown does not say whether the fields stay read-only or whether the built PSBT, Review and Save survive Retry; say R10 drops an unsaved PSBT and leaves the fields editable, as Reconnecting does.
+- send M-3: input change while a step 6 run is in progress (Balance after an old run reaches Watching); closed by the r5 fold's restore I1 text (inputs disabled during a run), recorded here for the next review to confirm.

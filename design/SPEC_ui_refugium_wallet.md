@@ -235,6 +235,10 @@
 > `ui-spec-d23-r4-fold.md`), with Brian's ruling that §4.2.1's reconnect text is one
 > table ("Replies after Connect"); r4's Minors and Nits are deferred
 > (`design/FOLLOWUPS.md` `ui-spec-d23-r4-deferred-minors`).
+> Draft 23's r5 fold (2026-10-19) folds review r5's 2 Importants
+> (`design/agent-reports/ui-spec-d23-r5-{create,restore,send}.md`; the record is
+> `ui-spec-d23-r5-fold.md`); r5's Minors and Nits are deferred
+> (`design/FOLLOWUPS.md` `ui-spec-d23-r5-deferred-minors`).
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -611,7 +615,8 @@ credentials) until the give-up.
 
 **One step 6 run at a time.** While a run of §12.1 step 6 is in progress (from
 Restore, Retry, Try again or Reconnecting), check 10 and §12.2's refresh do not run,
-and Retry and Try again are disabled; a reply of row R1 to R4 to a call of that run
+and Retry, Try again and "Watch this setup" are disabled (and §12.1's inputs, as
+§12.1 says); a reply of row R1 to R4 to a call of that run
 ends the run and starts Reconnecting, whose run is then the only one.
 
 Run on Core 31.1 regtest (fold r3, and again at fold r4): after `stop`, a request gets
@@ -3324,6 +3329,13 @@ and changing any input of steps 2 to 4 clears steps 5 and 6's results. Such a
 change also ends their use by §4.2.1's Reconnecting: after it, Reconnecting runs no
 step 6 for the old results ("step 6's kept results", §4.2.1); the holder's next
 Check and "Watch this setup" start steps 5 and 6.
+While a run of step 6 is in progress (§4.2.1 "One step 6 run at a time"; a run
+Reconnecting starts included), the fields of steps 2 to 4, Check and "Watch this
+setup" are disabled, with the line "Bitcoin Core is setting up this setup's wallet.
+The card, plates and seat checks can change when it ends." A run is in progress
+from its first call until it reaches Watching, "Watching, earlier scan", Wallet
+unusable, Import failed or Core refused, or until a reply of row R1 to R4 ends it
+(§4.2.1).
 
 | Step | Screen | The holder gives | Request fields |
 |---|---|---|---|
@@ -3482,6 +3494,7 @@ default scan reaches "e_hi at this tip and horizon", as its `epochs` line says).
 | 6 | reopens Refugium while Core still scans from an earlier session | default | the Scanning state (item 5), then "Watching, earlier scan" |
 | 6 | has a wallet N on the node made by something else | refusal | "Wallet unusable" if it can hold keys; if it is watch-only, its extra descriptors are left and ignored by §12.2 (its amounts count only this export's descriptors; the `getbalances` check line names the rest) |
 | 6 | closes Refugium during the scan | warning | Core finishes or stops the scan; the next session waits while Core still scans (item 5) and then shows item 5a's amber text above every amount and address until a Rescan ends |
+| 6 | goes back to steps 2 to 4 while step 6 runs (for example, to add seat checks after "Checked, not every seat tied") | refusal | the inputs, Check and "Watch this setup" are disabled with the line "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends." until the run ends (§12.1, above the step table) |
 | 6 | presses Retry or Rescan while Core scans | default | Core's -4 "Wallet is currently rescanning" gives the Scanning state, not an error (§4.2.1 "Replies after Connect", row R7) |
 | after 6 | restarts Bitcoin Core while Balance, Receive or Send is open | default | the next call gets no reply, HTTP 401, -28 (Core still starting) or -18: §4.2.1's table "Replies after Connect", rows R1 to R4 (Reconnecting), and its last column for step 6 |
 | after 6 | after "Checked, not every seat tied", goes back to step 4 and adds seat checks; Bitcoin Core restarts before they press Check | default | the change cleared steps 5 and 6's results, so §4.2.1's Reconnecting runs no step 6 for them (table "Replies after Connect", last column): it ends when checks 1 to 9 pass, and step 5 waits for Check |
@@ -3597,8 +3610,15 @@ Every field takes §4.6.1's seed rule. A Pay to address that `getaddressinfo` ca
 
 **Build.** A button "Build PSBT", enabled when From is chosen and Pay to, Amount (or
 "Send everything") and Fee rate are each accepted. Pay to is checked with
-`validateaddress` (and `getaddressinfo` for the own-address warning) when the field
-loses focus and again when Build is pressed. Build runs, in this order, stopping at
+`validateaddress` when the field loses focus and again when Build is pressed.
+Only when `validateaddress` returns `isvalid` true for the same text does
+Refugium call `getaddressinfo` (for the own-address warning); with `isvalid`
+false, Pay to shows its refusal text, no `getaddressinfo` call is made, and Build
+stays disabled. (`getaddressinfo` answers an address that does not decode on the
+node's chain with error -5, `src/wallet/rpc/addresses.cpp` at v31.1 L430-438,
+which row R10 would show as Node error; run on Core 31.1 regtest and signet: a
+mainnet `bc1q…` address gives `validateaddress` `isvalid` false and
+`getaddressinfo` -5 "Invalid or unsupported Segwit (Bech32) or Base58 encoding.") Build runs, in this order, stopping at
 the first refusal or error: the change address (below), `listunspent`,
 `walletcreatefundedpsbt`, `decodepsbt`; the screen shows "Building…" and the fields
 are read-only meanwhile. On success the Review block and "Save unsigned PSBT…"
@@ -3653,7 +3673,7 @@ another PSBT may spend the same coins; only one of them can confirm."
 
 | At | The holder… | Class | What happens |
 |---|---|---|---|
-| Pay to | pastes a mainnet address | refusal | `validateaddress` on the signet node calls it invalid (run: `bc1q…` gives `isvalid` false on a Core 31.1 signet node) |
+| Pay to | pastes a mainnet address, or mistypes one | refusal | `validateaddress` on the signet node calls it invalid (run: `bc1q…` gives `isvalid` false on a Core 31.1 signet node); Pay to shows its refusal text and no `getaddressinfo` call is made ("Build") |
 | Pay to | pastes a testnet address | not our concern | signet and testnet share address prefixes (bech32 `tb`, base58 111 and 196, `src/kernel/chainparams.cpp` at v31.1 L274-280, L387-393, L536-542), so it is a valid signet address and the payment goes to that script on signet (run: `tb1q…`, `n…` and `2…` addresses give `isvalid` true on a Core 31.1 signet node) |
 | From | has funds only on a taproot (`-tr` preset) member | refusal | greyed with the taproot text (MD23-17) |
 | From | has funds only on a member whose every path is locked (a `classic` lockup slot) | refusal | greyed with the "No path of this member spends at any time" text |
