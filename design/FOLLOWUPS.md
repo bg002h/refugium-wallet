@@ -404,3 +404,20 @@ line reads "pending" until the owning thread files the primary entry.
 - N-3: §12.2 `getbalances` check: the difference can be negative; say it is shown with a minus sign.
 - N-4: §12.1 E24 for a Mint when a card is already Minted: "R10's text in place of the job's result" against §8.3's "only a change to steps 1 to 3 clears it"; say the earlier card stays (the r1 fold's row E34 refers to E24, so the same applies to it).
 - The report's ungraded design concern (change from any member goes to member (0, 0)'s change chain, *pending* MD23-15) is recorded there, not graded.
+
+## ui-spec-d24-r2-node-restore-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 24)
+- Owner: thread "GUI UI spec (create/restore)"
+- Status: deferred-minor
+- Owning phase: GUI plan re-fold onto draft 24
+- Source: review r2 of draft 24, slice node-restore
+  (`design/agent-reports/ui-spec-d24-r2-node-restore.md`); not fixed (0C/0I, PR #22 merges).
+- M-1 [pre-existing] At a Connect, a call after check 2 that gets no HTTP reply (Core stops between two of the Connect's calls) is "any other failure" (L612), so the state is Node error. But Node error's text template has a slot only for an HTTP status or an RPC error. Conditions: Core stops within the milliseconds between two calls of one Connect. It fails closed, with Retry.
+- M-2 [pre-existing] HTTP 503 "Work queue depth exceeded" (`src/httpserver.cpp` v31.1 L255-257) is classed as U3, "Bitcoin Core is shutting down". After a Connect it is R4, so E18 clears "scanned" and the next run rescans the whole chain. Conditions: another RPC client queues 100 or more requests, during one of Refugium's calls. It fails closed.
+- M-3 [r1-fold] After R14 the node state stays Synced, so the status bar reads "Synced" beside a job's "Your node is still syncing …" or tip-old text. This is text only.
+- M-4 [r1-fold] "The session tip is the latest tip a job read" (L771) does not say whether a `getblockchaininfo` that failed R14 updates it, or whether a Balance read's does. The read is not listed as "the tip". Only Create step 3's path line uses the session tip, and that line does not depend on the tip (MD24-8), so this fails closed.
+- M-5 [pre-existing; the r1 fold extended it to R14] L662 says that in none of the states of R8 to R10 and R12 to R14 is "any amount shown". But after R9, R10 or R14 on a Receive read or a Build, Balance's earlier read still shows its amounts, and Send's From list still shows its sums (§12.2, §12.3). Say "in place of that job's result" for R9, R10 and R14.
+- M-6 [r1-fold] Balance's line "Read from Bitcoin Core at <hh:mm>, block <blocks>" (L3790) has no date. Conditions: Refugium is left open for more than a day, and the holder reads the time as today's and ignores the block number.
+- M-7 [d24; the r1 fold extended it to R14] Mint pressed again on a Minted card, followed by R10 or R14, puts the error "in place of that job's result" (E24, E34). The spec does not decide whether the earlier, unsaved Minted card stays: §8.3's "stays on screen through every node state change" names neither row. A deterministic re-mint recovers the card. Conditions: re-pressing Mint after Minted, and the node falling behind in between.
+- N-1 [r1-fold] The signet-challenge line comes "from the latest Connect's `getblockchaininfo` reply once that Connect has passed check 5". What the Node screen shows when the latest Connect did not pass check 5 is not stated (blank is implied).
