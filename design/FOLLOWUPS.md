@@ -441,3 +441,33 @@ line reads "pending" until the owning thread files the primary entry.
 - tests N-1 [D23-0]: `api_export_restore_set_first_descriptor` "is §8.3's string" means the API spec's §8.3.
 - tests N-2 [D23-6]: the coverage table counts `watch_poll_replies` under R8 though it pins PMD-7l; `receive_open_rows_never` is vacuous while Receive hands out slot 0 only.
 - Status: deferred-minor
+
+## gui-plan-d23-r2-deferred-minors
+
+- Tier: plan (this repo, `design/IMPLEMENTATION_PLAN_mr_gui_v1.md` draft 9, lane D23)
+- Owner: GUI plan (create/restore)
+- Owning phase: per item, in brackets (the D23 phase each touches, or D23 close)
+- Source: plan review r2 (`design/agent-reports/gui-plan-d23-r2-tests.md`,
+  `gui-plan-d23-r2-build.md`); not fixed in the r2 fold (record
+  `design/agent-reports/gui-plan-d23-r2-fold.md`), except where an item says the fold's
+  placement check (brief step 3) moved the assertion it names.
+- tests M-1 [D23-6]: `balance_refresh` should say the refresh does not run during a run or Reconnecting and starts again at the next Watching. Done by the fold's placement move (D23-2's `reconnecting_end_runs_no_step6` clause now in `balance_refresh`).
+- tests M-2 [D23-2]: `one_core_job_at_a_time` does not say how Reconnecting takes the `JobLock` while a run, Rescan or Check holds it (E18); say the lock refuses input-requested jobs and an R1-R4 reply installs Reconnecting at once, a fake Rescan in flight included.
+- tests M-3 [D23-7]: `receive_descriptor_r` asserted Send's change step (PMD-7b) in D23-6. Done by the fold's placement move (the PMD-7b case is in `send_change_address`).
+- tests M-4 [D23-2]: `reply_r4_no_reply` lacks the 10-second connect timeout as a classification; `reply_r9_not_built` and `reply_r10_node_error` lack the non-JSON-RPC body case.
+- tests M-5 [D23-5]: `watch_poll_replies` names item 6's poll only; add a 5b case (PMD-7n gives 5b item 6's poll).
+- tests M-6 [D23-2]: `regtest_restart_gives_reconnecting` expects "the old cookie 401", which the client never sends (`cookie_read_before_every_request`); send it in a raw request from the test and classify that reply.
+- tests M-7 [D23-6]: `amounts_from_decimal_text` does not say each value goes through each of `amount`, `fee`, `value` and `mine.trusted`.
+- tests M-8 [D23-6]: no row asserts check 10's `getwalletinfo` before each open, Refresh and 60-second refresh (§4.2.1); add it to `balance_refresh`.
+- tests M-9 [D23-7]: `send_save_binary` omits PMD-4's home directory and "Go back writes nothing".
+- tests M-10 [D23-7]: `send_disabled_states` has no Give-up case.
+- tests M-11 [D23-3]: PMD-7h's "paste it into that seat's field" has no field when `k` is past the template's last seat (fails closed).
+- tests N-1 [D23-3]: §8.3's negative text rules ("Step 3 names no `mr` command…", step 5's "'Kept at' and the running total … are not shown") have no row.
+- build M-1 [D23-2]: regtest nodes in parallel on PMD-1's port 18443 collide; each node gets its own datadir and a free port (mnemonic-refugium's `m14_common` `free_port`).
+- build M-2 [D23-2]: feature-gated code reaches no clippy; add `cargo clippy --locked -p refugium-node -p refugium-view --features refugium-node/test-regtest,refugium-view/test-regtest --all-targets -- -D warnings` to the `regtest` gate row.
+- build M-3 [D23-2]: say D23-2 adds both crates' `test-regtest` features (the script passes `refugium-view/test-regtest` from D23-2); `refugium-view`'s `[[test]]` lines come with each regtest file.
+- build M-4 [D23-2]: `regtest_no_signet_challenge_on_regtest` (in GUI-free `refugium-node`) asserts "the Node screen shows none"; say the Node model's challenge value is absent.
+- build M-5 [D23-1]: `seed_rule_clears_clipboard_after_paste` needed a round field D23-1 did not build. Done by the fold's placement move (D23-1 builds the guarded field as a shared Slint component; the row tests it alone).
+- build N-1 [D23 close]: "Starts from" pins the UI spec at 54d35b3, but the build follows errata D23-E0 to D23-E13 that exist only on this branch; name the spec at this PR's merge commit.
+- build N-2 [D23-6]: `receive_copy_clipboard_rule`'s "an OS where `arboard` offers no exclusion is a STOP" cannot fire (arboard 3.6.1 has `exclude_from_history` on all three OSes).
+- Status: deferred-minor

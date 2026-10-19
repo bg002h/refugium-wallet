@@ -256,7 +256,8 @@
 > runs and clears every wallet's session facts and steps 5 and 6's results); r8's
 > Minors are deferred (`design/FOLLOWUPS.md` `ui-spec-d23-r8-deferred-minors`).
 > **Draft 23 errata from the build plan's D23 rulings** (Brian 2026-10-19; plan lane
-> D23 "D23 rulings"; Brian: "if we rule against the spec, we need a justification").
+> D23 "D23 rulings"; Brian: "if we rule against the spec, we need a justification"),
+> and from the plan's review folds (D23-E12, D23-E13).
 > Draft 23 stays frozen; these are the only changes, each marked in the text with its
 > id, each with its justification:
 > D23-E0 (PMD-5, §4.2.1 Node fields, check 1, Give-up): cookie sign-in only. Why:
@@ -298,6 +299,17 @@
 > D23-E11 (PMD-7n, row E11): 5b's first `rescanblockchain` shows item 6's progress
 > text and poll. Why: item 7's text says "it found transactions", which is untrue for
 > the first pass, and it has no progress (FOLLOWUPS r7 restore M2).
+> D23-E12 (plan review r2 fold, §12.2 Balance): a Rescan that ends without an error
+> (row E13) refreshes Balance at once, and no amount read before or during the Rescan
+> is shown after it. Why: the 60-second refresh reads `listunspent` while the scan is
+> part way through; at the end the amber text clears and check 10 passes, so the last
+> read's partial amounts would show with no warning for up to 60 seconds (plan review
+> r2 tests I-1).
+> D23-E13 (plan review r2 fold, §12.2 Receive): Receive shows no address wherever
+> Balance shows no amounts (D23-E7 and D23-E8 included), with Balance's text in its
+> place. Why: on a wallet whose import failed or whose scan is not done,
+> `getreceivedbyaddress` gives 0 for an index already paid, so Receive would hand out
+> a used address with no warning (plan review r2 tests I-2).
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -3674,15 +3686,17 @@ watch wallet:
   Unconfirmed total, the line "Bitcoin Core counts <difference> sBTC in this wallet
   outside these members." (difference = the first minus the second; never shown when
   0).
-- Refreshed when the screen opens, on "Refresh", and every 60 seconds while it is
-  open. "Rescan" runs `rescanblockchain` and then mr's rescan rule (§12.1 step 6.7);
+- Refreshed when the screen opens, on "Refresh", every 60 seconds while it is
+  open, and at once when a Rescan ends without an error; no amount read before or
+  during that Rescan is shown after it [D23-E12]. "Rescan" runs `rescanblockchain` and then mr's rescan rule (§12.1 step 6.7);
   its replies are §4.2.1's table "Replies after Connect" (§12.1's "Core errors"). A Rescan
   on wallet N that ends without an error clears §12.1 item 5a's amber text for N
   until the next Connect or Reconnecting; another set's wallet keeps its own (§12.1 table "Step 6's
   run state, per wallet N", row E13).
 
 **Receive** (button on the Balance screen). Like Balance, it shows no address while
-§4.2.1's check 10 fails, and shows §12.1 item 5a's amber text while it holds. This
+§4.2.1's check 10 fails, nor in any other state in which Balance shows no amounts,
+showing Balance's text in its place [D23-E13], and shows §12.1 item 5a's amber text while it holds. This
 round hands out member (0, 0) only:
 epoch 0, slot 0 (*pending* MD23-7). Refugium:
 

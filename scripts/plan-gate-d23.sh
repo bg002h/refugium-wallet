@@ -6,9 +6,10 @@
 #
 # It works in scratch git worktrees under /scratch/code/shibboleth/ (removed at the
 # end), with CARGO_TARGET_DIR there too, never under /tmp:
-#   1. refugium-wallet HEAD with D23-0 step 3 applied (mr-codec to 922027fe, the
-#      one-line lock diff, wizard_texts.rs's two paths), then the linux, policy and
-#      xvfb jobs' commands, the full suite expecting 0 failures;
+#   1. refugium-wallet HEAD plus the working tree's uncommitted diff, with D23-0
+#      step 3 applied (mr-codec to 922027fe, the one-line lock diff,
+#      wizard_texts.rs's two paths), then the linux, policy and xvfb jobs'
+#      commands, the full suite expecting 0 failures;
 #   2. the exact-name filters: D23-0's wizard_texts filter (2 existing tests), each
 #      phase's `plan-d23-coverage.py --filters` expression parsed by nextest (0 of its
 #      rows exist yet), and the same filter forms on one existing test of
@@ -16,13 +17,26 @@
 #   3. mr built at mnemonic-refugium 922027fe, and each fixture the plan names run
 #      once with its exact refusal or value (the records derived as m15_offline.rs's
 #      `record` does, by a scratch example in the mr worktree);
-#   4. the cite check (last line) and the coverage script's --check.
-# It prints a NOT COVERED line; a FAIL anywhere exits 1.
+#   4. the cite check (last line), the coverage script's --check and the placement
+#      check (plan review r2 fold: scripts/plan-d23-placement.py);
+#   5. the inventory of "Existing tests and goldens": its three greps re-run, every
+#      hit listed in the plan's table, each listed test file's #[test] count equal
+#      to the table's;
+#   6. scripts/regtest.sh as the plan prints it, extracted and run on stub
+#      refugium-node and refugium-view crates with fake bitcoind binaries: a pass
+#      on 31.1 and on 26.0, then red on a failing row, a wrong count and a wrong Core;
+#   7. red proofs: each gate or runner script the plan names exits non-zero on one
+#      broken input, with its failure line; and this script itself (its static part
+#      on a plan copy with one inventory row removed).
+# GATE_PARTS=static runs 4 to 6 only (no worktrees, no suite); PLAN=<file> checks
+# another plan file (the self red proof uses both). It prints a NOT COVERED line; a
+# FAIL anywhere exits 1. Removals use rm -r, never -f (Brian 2026-10-19).
 set -uo pipefail
 
 ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
-PLAN=design/IMPLEMENTATION_PLAN_mr_gui_v1.md
+PLAN=${PLAN:-design/IMPLEMENTATION_PLAN_mr_gui_v1.md}
+PARTS=${GATE_PARTS:-all}
 MR_REPO=${MR_REPO:-$ROOT/../mnemonic-refugium}
 MR_REV=922027feb6136eea04e33c5600e3b2502d63de66
 OLD_REV=f8f8b786cc1936ea6f323f86917987ea2dfffa91
@@ -30,7 +44,8 @@ BASE=/scratch/code/shibboleth
 WT=$BASE/rw-plan-gate-d23-wt
 MRWT=$BASE/rw-plan-gate-d23-mr
 TGT=$BASE/rw-plan-gate-d23-target
-LOGS=$BASE/rw-plan-gate-d23-logs
+LOGS=$BASE/rw-plan-gate-d23-logs${GATE_INNER:+-inner}
+STUB=$BASE/rw-plan-gate-d23-regtest-stub${GATE_INNER:+-inner}
 NIX=(nix --extra-experimental-features 'nix-command flakes' develop)
 pass=0; fail=0; failed=()
 
@@ -39,18 +54,27 @@ bad() { fail=$((fail+1)); failed+=("$1"); echo "FAIL $1${2:+: $2}"; }
 
 cleanup() {
   cd "$ROOT"
-  git worktree remove --force "$WT" 2> /dev/null || true
-  git -C "$MR_REPO" worktree remove --force "$MRWT" 2> /dev/null || true
-  if [ "${KEEP_TARGET:-0}" != 1 ]; then rm -rf "$TGT"; fi
+  if [ "$PARTS" = all ]; then
+    git worktree remove --force "$WT" 2> /dev/null || true
+    git -C "$MR_REPO" worktree remove --force "$MRWT" 2> /dev/null || true
+  fi
+  if [ -d "$STUB" ]; then rm -r "$STUB"; fi
+  if [ "${KEEP_TARGET:-0}" != 1 ] && [ -d "$TGT" ]; then rm -r "$TGT"; fi
 }
 trap cleanup EXIT
 
-rm -rf "$LOGS"; mkdir -p "$LOGS" "$TGT"
+if [ -d "$LOGS" ]; then rm -r "$LOGS"; fi
+mkdir -p "$LOGS" "$TGT"
+if [ "$PARTS" = all ]; then
 git worktree remove --force "$WT" 2> /dev/null || true
 git -C "$MR_REPO" worktree remove --force "$MRWT" 2> /dev/null || true
 git worktree add --detach "$WT" HEAD > /dev/null
+git diff HEAD > "$LOGS/worktree.diff"
+if [ -s "$LOGS/worktree.diff" ]; then
+  git -C "$WT" apply "$LOGS/worktree.diff" && ok "working tree's diff applied to the scratch tree" || bad "apply the working tree's diff"
+fi
 git -C "$MR_REPO" worktree add --detach "$MRWT" "$MR_REV" > /dev/null
-echo "plan-gate-d23: refugium-wallet $(git -C "$WT" rev-parse --short HEAD), mr $(git -C "$MRWT" rev-parse --short HEAD), plan from the working tree"
+echo "plan-gate-d23: refugium-wallet $(git -C "$WT" rev-parse --short HEAD) plus $(git diff HEAD --numstat | wc -l) uncommitted files, mr $(git -C "$MRWT" rev-parse --short HEAD), plan $PLAN"
 
 # ---- 1. D23-0 step 3 on a scratch tree -------------------------------------------
 cd "$WT"
@@ -156,7 +180,11 @@ fn main() {
     println!("@{j}=[{}/270028h/1h/{p}h]{}", s.master_fingerprint(), s.xpub_at(&path, Network::Signet).unwrap());
 }
 EOF
-if cargo build --locked --offline -p mr-cli -p mr-codec --example d23_record > "$LOGS/mrbuild.log" 2>&1; then ok "mr 922027fe builds"; else bad "mr build" "see $LOGS/mrbuild.log"; fi
+# Two builds: with --example, cargo selects only that example, so a combined
+# `-p mr-cli -p mr-codec --example d23_record` builds no mr binary (found in the r2
+# fold, on a cold target dir).
+if cargo build --locked --offline -p mr-cli > "$LOGS/mrbuild.log" 2>&1 \
+  && cargo build --locked --offline -p mr-codec --example d23_record >> "$LOGS/mrbuild.log" 2>&1; then ok "mr 922027fe builds"; else bad "mr build" "see $LOGS/mrbuild.log"; fi
 MR=$CARGO_TARGET_DIR/debug/mr; REC=$CARGO_TARGET_DIR/debug/examples/d23_record
 cd "$LOGS"
 "$MR" --version | grep -q '(922027fe)' && ok "mr --version names 922027fe" || bad "mr --version"
@@ -204,15 +232,124 @@ fx "check_wrong_digest"                    1 "this is not that engraving" "$MR" 
 fx "check_plates_unbound_any_order"        0 "STDLAST:verify: passed" "$MR" --network signet verify "$CARD" --keys "$P1" "$P0" --seat-check "$SC0" --seat-check "$SC1"
 fx "api_address_restore_set_index0"        0 "tb1qpa9tgjmjwlauwrnny0c5g5am9xgxmcznk4pgyx5pav2gavml3tlstfsw2n" "$MR" --network signet address "$CARD" --keys "@0=$P0" "@1=$P1" --seat-check "$SC0" --seat-check "$SC1" --epoch 0 --slot 0 --index 0 "${TIP[@]}"
 cd "$ROOT"
+else
+  echo "plan-gate-d23: static part only (GATE_PARTS=$PARTS), plan $PLAN"
+fi
 
-# ---- 4. cite check and coverage --------------------------------------------------
+# ---- 4. cite check, coverage and placement ----------------------------------------
 cc=$(python3 design/agent-reports/ui-spec-create-restore-cite-check.py 2>&1); rc=$?
 echo "cite-check: $(echo "$cc" | grep 'mr citations:') ; $(echo "$cc" | tail -1)"
 [ $rc = 0 ] && ok "cite check" || bad "cite check" "$(echo "$cc" | grep MISS | head -3)"
 cov=$(python3 scripts/plan-d23-coverage.py "$PLAN" --check 2>&1); rc=$?
 echo "$cov"
 [ $rc = 0 ] && ok "coverage --check" || bad "coverage --check"
+pl=$(python3 scripts/plan-d23-placement.py "$PLAN" 2>&1); rc=$?
+echo "$pl"
+[ $rc = 0 ] && ok "placement check" || bad "placement check"
 
-echo "NOT COVERED: scripts/regtest.sh, ci/regtest/get-core.sh and the regtest job (written in D23-2; only their nextest flags and the cargo tree command are checked); the windows job (needs a Windows host) and g13 (self-hosted, needs /var/lib/refugium-g13-build: syntax only); whether any RED row can fail or its Expected matches the spec; rows the fixtures above do not name (check_plate_of_another_wallet has no fixture, FOLLOWUPS tests M-5); the Slint screens."
+# ---- 5. the inventory of existing tests and goldens --------------------------------
+inv=$(python3 scripts/plan-d23-inventory.py "$PLAN" 2>&1); rc=$?
+echo "$inv"
+[ $rc = 0 ] && ok "inventory: every grep hit listed, counts equal" || bad "inventory"
+
+# ---- 6. scripts/regtest.sh as printed, on stub crates -------------------------------
+# The plan's block, extracted verbatim; the stub workspace has the two packages, the
+# test-regtest features (refugium-view's forwarding), a [[test]] target with
+# required-features, D23-2's four regtest rows (#[ignore]d) and one ordinary test.
+mkdir -p "$STUB/refugium-node/src" "$STUB/refugium-node/tests" "$STUB/refugium-view/src" "$STUB/bin31" "$STUB/bin26" "$STUB/bin25"
+python3 - "$PLAN" "$STUB/regtest.sh" << 'EOF'
+import sys
+s = open(sys.argv[1]).read()
+start = s.index('```bash\n#!/usr/bin/env bash\n# scripts/regtest.sh') + len('```bash\n')
+open(sys.argv[2], 'w').write(s[start:s.index('```', start)])
+EOF
+chmod +x "$STUB/regtest.sh"
+printf '[workspace]\nmembers = ["refugium-node", "refugium-view"]\nresolver = "2"\n' > "$STUB/Cargo.toml"
+printf '[package]\nname = "refugium-node"\nversion = "0.0.0"\nedition = "2021"\n[features]\ntest-regtest = []\n[[test]]\nname = "regtest_node"\nrequired-features = ["test-regtest"]\n' > "$STUB/refugium-node/Cargo.toml"
+printf '[package]\nname = "refugium-view"\nversion = "0.0.0"\nedition = "2021"\n[features]\ntest-regtest = ["refugium-node/test-regtest"]\n[dependencies]\nrefugium-node = { path = "../refugium-node" }\n' > "$STUB/refugium-view/Cargo.toml"
+: > "$STUB/refugium-node/src/lib.rs"; : > "$STUB/refugium-view/src/lib.rs"
+cat > "$STUB/refugium-node/tests/regtest_node.rs" << 'EOF'
+fn core() -> String { std::env::var("RW_CORE_VERSION").unwrap() }
+#[test] #[ignore] fn regtest_core31_checks_pass() {
+    assert!(std::env::var("STUB_FAIL").is_err(), "stub row made to fail");
+    assert_eq!(core(), "310100");
+}
+#[test] #[ignore] fn regtest_core26_checks_pass() { assert_eq!(core(), "260000"); }
+#[test] #[ignore] fn regtest_restart_gives_reconnecting() {}
+#[test] #[ignore] fn regtest_no_signet_challenge_on_regtest() {}
+#[test] fn ordinary_row_not_selected() {}
+EOF
+for v in 31.1.0:31 26.0.0:26 25.2.0:25; do
+  printf '#!/bin/sh\necho "Bitcoin Core daemon version v%s bitcoind"\n' "${v%%:*}" > "$STUB/bin${v##*:}/bitcoind"
+  chmod +x "$STUB/bin${v##*:}/bitcoind"
+done
+export CARGO_TARGET_DIR=$TGT/stub
+(cd "$STUB" && "${NIX[@]}" "$ROOT#" -c cargo generate-lockfile --offline) > "$LOGS/stub-lock.log" 2>&1 || bad "stub lockfile" "$(tail -1 "$LOGS/stub-lock.log")"
+rt() { # name, want exit, want last line (prefix), env and args...
+  local name=$1 want=$2 line=$3; shift 3
+  (cd "$STUB" && env "$@") > "$LOGS/rt.out" 2>&1; local got=$?
+  local last; last=$(tail -n 1 "$LOGS/rt.out")
+  echo "  regtest.sh $name: exit $got: $(grep -v '^$' "$LOGS/rt.out" | sed 's/^/    /')"
+  if [ "$got" = "$want" ] && [[ $last == "$line"* ]]; then ok "regtest.sh $name (exit $got)"; else bad "regtest.sh $name" "exit $got, last: $last"; fi
+}
+rt "Core 31.1, rows pass"  0 "regtest: Core 310100: 3 of 3 rows passed" "${NIX[@]}" "$ROOT#" -c ./regtest.sh "$STUB/bin31"
+rt "Core 26.0, rows pass"  0 "regtest: Core 260000: 1 of 1 rows passed" "${NIX[@]}" "$ROOT#" -c ./regtest.sh "$STUB/bin26"
+rt "RED: a failing row"    1 "regtest: Core 310100: nextest exited 100" STUB_FAIL=1 "${NIX[@]}" "$ROOT#" -c ./regtest.sh "$STUB/bin31"
+grep -q 'Starting 3 tests' "$STUB/target/regtest-310100.log" \
+  && ok "RED: that run printed 'Starting 3 tests' (the old Starting-count check would have passed it)" || bad "stub Starting line"
+sed 's/^EXPECT_310100=3$/EXPECT_310100=4/' "$STUB/regtest.sh" > "$STUB/regtest-wrong-count.sh"; chmod +x "$STUB/regtest-wrong-count.sh"
+rt "RED: a wrong count"    1 "regtest: Core 310100: 3 rows run, 3 passed, expected 4" "${NIX[@]}" "$ROOT#" -c ./regtest-wrong-count.sh "$STUB/bin31"
+rt "RED: not Core 31.1 or 26.0" 1 "regtest: $STUB/bin25: not Core 31.1.0 or 26.0.0" "${NIX[@]}" "$ROOT#" -c ./regtest.sh "$STUB/bin25"
+
+# ---- 7. red proofs -------------------------------------------------------------------
+S=$LOGS/red; mkdir -p "$S"
+red() { # name, want-nonzero log needle, command...
+  local name=$1 needle=$2; shift 2
+  "$@" > "$S/out" 2>&1; local got=$?
+  local line; line=$(grep -m1 -E -- "$needle" "$S/out")
+  if [ "$got" != 0 ] && [ -n "$line" ]; then ok "RED $name: exit $got: $line"; else bad "RED $name" "exit $got, no line matching $needle: $(tail -n 2 "$S/out")"; fi
+}
+python3 - "$PLAN" "$S" << 'EOF'
+import re, sys
+s = open(sys.argv[1]).read(); d = sys.argv[2]
+# coverage: one RED row dropped
+a = s.replace('| `receive_shown_only_when` |', '| `receive_shown_only_when_GONE` |', 1)
+open(d + '/plan-cov.md', 'w').write(a)
+# placement: a reconciliation row given the wrong phase
+b = s.replace('| D23-5, D23-6 | `run_e13_end_without_error`, `balance_rescan` |', '| D23-5 | `run_e13_end_without_error`, `balance_rescan` |', 1)
+open(d + '/plan-place.md', 'w').write(b)
+# inventory: one listed file removed
+c = re.sub(r'\n\| `crates/mr-gui/tests/scroll.rs` \|[^\n]*', '', s, count=1)
+open(d + '/plan-inv.md', 'w').write(c)
+EOF
+red "coverage --check (a row renamed)" "stale|no test" python3 scripts/plan-d23-coverage.py "$S/plan-cov.md" --check
+red "placement (a reconciliation phase wrong)" "MISPLACED" python3 scripts/plan-d23-placement.py "$S/plan-place.md"
+red "inventory (scroll.rs's row removed)" "MISSING crates/mr-gui/tests/scroll.rs" python3 scripts/plan-d23-inventory.py "$S/plan-inv.md"
+if [ "$PARTS" = all ]; then
+  cd "$WT"
+  export CARGO_TARGET_DIR=$TGT/rw
+  printf 'mr-codec v0.1.0 (git+https://example.invalid/a)\nmr-codec v0.2.0 (git+https://example.invalid/b)\n' > "$S/codecs.txt"
+  red "codec-check (two mr-codec copies)" "mr-codec" "${NIX[@]}" .# -c bash scripts/codec-check.sh --list "$S/codecs.txt"
+  sed -i 's/^unwrap_used = "deny"$/unwrap_used = "warn"/' crates/refugium-view/Cargo.toml
+  red "check-unwrap-deny (refugium-view's deny removed)" "does not deny clippy::unwrap_used" "${NIX[@]}" .# -c bash scripts/check-unwrap-deny.sh --static-only
+  git checkout -q crates/refugium-view/Cargo.toml
+  sed -i 's|^deny = \[|deny = [\n    { name = "png", reason = "planted by plan-gate-d23" },|' deny.toml
+  red "deny (png banned)" "png" "${NIX[@]}" .# -c bash scripts/deny.sh
+  git checkout -q deny.toml
+  red "xvfb-tests (a row that does not exist)" "no tests to run|error" "${NIX[@]}" .#xvfb -c scripts/xvfb-tests.sh -E 'test(=no_such_row_d23)'
+  red "g13-repro (no G13_BUILD_DIR)" "^g13: G13_BUILD_DIR=" env G13_BUILD_DIR="$BASE/rw-plan-gate-d23-no-such-dir" bash scripts/g13-repro.sh linux-portable
+  cp design/SPEC_ui_refugium_wallet.md "$S/spec.md"
+  printf '\n`crates/mr-codec/src/export.rs:999999`\n' >> design/SPEC_ui_refugium_wallet.md
+  red "cite check (a citation past the file's end)" "^MISS range" python3 design/agent-reports/ui-spec-create-restore-cite-check.py
+  cp "$S/spec.md" design/SPEC_ui_refugium_wallet.md
+  cd "$ROOT"
+  if [ -z "${GATE_INNER:-}" ]; then
+    red "plan-gate-d23.sh itself (static part, scroll.rs's inventory row removed)" "^FAIL inventory" \
+      env PLAN="$S/plan-inv.md" GATE_PARTS=static GATE_INNER=1 KEEP_TARGET=1 bash scripts/plan-gate-d23.sh
+    grep -E '^(FAIL|plan-gate-d23: [0-9])' "$S/out" | sed 's/^/  inner: /'
+  fi
+fi
+
+echo "NOT COVERED: scripts/regtest.sh on a real Core (its block runs here on stub crates and fake bitcoind binaries only), ci/regtest/get-core.sh and the regtest job (written in D23-2); the windows job (needs a Windows host) and g13 (self-hosted: its preflight red proof and syntax only); whether any RED row can fail or its Expected matches the spec, and whether a row asserts only what its phase builds (the placement check reads phase references, not Expected cells); whether each inventory disposition is right; rows the fixtures above do not name (check_plate_of_another_wallet has no fixture, FOLLOWUPS tests M-5); the Slint screens."
 echo "plan-gate-d23: $pass passed, $fail failed${failed[*]:+ (${failed[*]})}"
 [ $fail = 0 ]
