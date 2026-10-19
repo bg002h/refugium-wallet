@@ -274,7 +274,9 @@
 > stays, and every Core call now belongs to a job. Draft 24 rewrites §4.2.1, §12.1 (the
 > run state table), §12.2, §12.3 and the parts of §8.3 they touch; its open points are
 > "Must-decide (draft 24)", after draft 23's (MD24-n). The record is
-> `design/agent-reports/ui-spec-d24-author.md`.
+> `design/agent-reports/ui-spec-d24-author.md`. Brian ruled MD24-2 to MD24-5 on
+> 2026-10-19 (MD24-2 adds step 6's local elapsed-time display; the rest as
+> recommended); record `design/agent-reports/ui-spec-d24-rulings.md`.
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -550,7 +552,9 @@ node state's Retry, Restore's Check, "Watch this setup" and step 6's Try again, 
 and Check again, Create's Mint, opening Balance or Receive and their Refresh, and
 Send's "Build PSBT". No call is made on a timer: nothing polls, re-reads or retries by
 itself, and an amount or address on screen changes only when the holder opens its
-screen or presses Refresh (§12.2).
+screen or presses Refresh (§12.2). Step 6's elapsed-time display (§12.1, after item 8)
+is redrawn from this computer's clock and makes no call (Why: Brian's ruling MD24-2,
+2026-10-19, asks for a local display only).
 
 **Screen "Node".** Opened from the start screen's "Connect to your node" and from
 any screen that needs the node while it is not Synced. Fields:
@@ -3408,7 +3412,11 @@ time (to add seat checks, for example); a run starts only for the session's setu
 When a Check ends with another set id, "Watch this setup" is disabled with: "Refugium
 watches one setup per session, and this session watches setup <the first 8
 characters of the session's setup>. To open another setup, close Refugium and open
-it again." (row E29; MD24-4). Create is not limited by it (MD24-3).
+it again." (row E29; MD24-4). S3 binds only the watch wallet: Create may mint, and
+mint again after any change, as often as the holder likes, and a Minted card neither
+sets nor changes the session's setup (MD24-3). Why: Brian 2026-10-19 accepted MD24-3
+(a): minting touches no Core state (Mint reads only the tip, §4.2.1 jobs table, and
+makes no wallet), so it cannot bring back the per-wallet facts S3 removes.
 
 The flow has a step rail of six steps, each a screen; every step can be revisited.
 What each event does to step 6's run, to steps 5 and 6's results and to the session
@@ -3529,9 +3537,9 @@ the wallet named N (`-rpcwallet` / the wallet endpoint):
      sure Bitcoin Core has found every payment to this setup: its wallet was set up
      before Refugium last connected to Bitcoin Core, or its last import or scan did
      not finish. Bitcoin Core is scanning the whole chain for it again (hours without
-     `-blockfilterindex=1`). Amounts and addresses show when it ends." Continue is
-     disabled until it ends; §12.2 and §12.3 show the doubt text in place of every
-     amount and address meanwhile.
+     `-blockfilterindex=1`). Amounts and addresses show when it ends." Under it, the
+     elapsed-time display (after item 8). Continue is disabled until it ends; §12.2
+     and §12.3 show the doubt text in place of every amount and address meanwhile.
    - 5b. "Scanned" holds: the state is Watching (item 8; row E12).
 6. If any is missing: `importdescriptors` with one object per missing descriptor, in
    the export's order, exactly mr's import object
@@ -3543,8 +3551,10 @@ the wallet named N (`-rpcwallet` / the wallet endpoint):
    itself takes hours, and each rescan takes hours without it"
    (`crates/mr-codec/src/export.rs:1203`). While a call runs, the screen shows
    "Bitcoin Core is importing this setup's descriptors and scanning the chain for
-   them. This can take hours; Refugium waits until it ends." and no progress (no call
-   is made while another runs, MD24-2). Any result entry with `success` false ends
+   them." and under it the elapsed-time display (after item 8), and no percentage (no
+   call is made while another runs). Why: Brian's ruling MD24-2 (2026-10-19) gives
+   the wait its own text and a local elapsed time, in place of draft 24's "This can
+   take hours; Refugium waits until it ends." Any result entry with `success` false ends
    the run in the state **Import failed**, its text "Bitcoin Core could not import a
    descriptor:" and each failed entry's `error.message` verbatim, with "Try again"
    (rows E14 and E6).
@@ -3557,6 +3567,25 @@ the wallet named N (`-rpcwallet` / the wallet endpoint):
    arguments and read `txcount` again. The screen shows "Bitcoin Core is scanning
    again: it found transactions." for each such pass (under the doubt text, in 5a).
 8. The state **Watching**; step 6's Continue opens §12.2.
+
+**Elapsed-time display** (Brian's ruling MD24-2, 2026-10-19). It starts when the run
+sends its first `importdescriptors` call (item 6) or, in item 5a, its first
+`rescanblockchain` call, and it stops when the run ends, by whichever row of "Step 6's
+run state" ends it (E13, E14, E18 or E22); item 7's passes are inside it. While it
+runs, step 6 shows, under the item's text (item 6's line, or item 5a's doubt text, and
+item 7's line when a pass runs), these two lines:
+
+- "Core is scanning; this can take hours; keep Refugium open."
+- "Elapsed: <h> h <mm> min", the time since that first call, by this computer's
+  monotonic clock: `h` the whole hours, `mm` the minutes past them with two digits
+  (from "Elapsed: 0 h 00 min"), redrawn once a minute.
+
+§12.2 and §12.3 show the same two lines under their text (§12.2 items 3 and 4) while
+it runs. It is local: it makes no Core call, reads nothing from Bitcoin Core and is not
+a job, so it is not a poll (§4.2.1 "No background watching"). When the run ends both
+lines go, and the run's end state shows (Watching, Import failed, Node not reachable or
+Core refused). Why: Brian's ruling MD24-2 replaces draft 24's recommendation (a), no
+display at all, so an import or rescan that takes hours does not look like a hang.
 
 **Core errors in step 6.** Every Core call of items 2 to 7 has no read timeout
 (§4.2.1): Refugium waits as long as the call runs. Its replies, and the states they
@@ -3599,7 +3628,7 @@ Terms:
 | E8 | run at item 3's screen | "Back" | no run: the run ends with no further call and no wallet is created | step 6 shows "Watch this setup" again, enabled; step 5's state stays | unchanged | step 5's results stay; they are no longer kept results until row E5 starts a run again |
 | E9 | run at item 4 | `getwalletinfo` shows a wallet that can hold keys or is not a descriptor wallet | no run | **Wallet unusable** (item 4) | unchanged | unchanged |
 | E30 | run at item 5 | `getwalletinfo`'s `scanning` is not `false` | no run | **Scanning** (item 5), with "Check again" (row E6) | unchanged | unchanged |
-| E11 | run at item 5, nothing missing | "scanned" does not hold (item 5a) | run in progress: `rescanblockchain` with no arguments, then item 7's rule | the doubt text, in amber, on step 6 and in place of every amount and address of §12.2 and §12.3; item 7's texts; Continue disabled | unchanged until row E13, E18 or E22 | unchanged |
+| E11 | run at item 5, nothing missing | "scanned" does not hold (item 5a) | run in progress: `rescanblockchain` with no arguments, then item 7's rule | the doubt text, in amber, with the elapsed-time display under it (after item 8), on step 6 and in place of every amount and address of §12.2 and §12.3; item 7's texts; Continue disabled | unchanged until row E13, E18 or E22 | unchanged |
 | E12 | run at item 5, nothing missing | "scanned" holds (item 5b) | no run | **Watching** (item 8) | unchanged | unchanged |
 | E13 | a run's import (items 6 and 7), or item 5a's pass (items 5a and 7) | it ends without an error | no run; Watching | **Watching** (item 8) | "scanned" set | unchanged |
 | E14 | run at item 6 | a result entry has `success` false | no run | **Import failed** (item 6), with "Try again" (row E6) | "scanned" stays cleared | unchanged |
@@ -3659,9 +3688,10 @@ first of these that applies:
    **check-again text**: "Refugium needs this setup checked and watched again: press
    Check (Restore, step 5), then 'Watch this setup'.";
 3. while item 5a's rescan runs (§12.1 row E11), the doubt text (§12.1 item 5a), in
-   amber;
+   amber, with the elapsed-time display under it (§12.1, after item 8);
 4. while any other part of a run is in progress, the run's line (§4.2.1 jobs table)
-   and "Amounts show when it ends.";
+   and "Amounts show when it ends.", with the elapsed-time display under them while it
+   runs (an import and item 7's passes after it, §12.1 after item 8);
 5. when the latest run ended in Wallet unusable, Import failed, Core refused or
    Scanning, that state's text (§12.1 step 6) and "Open step 6 to go on.";
 6. when Balance's latest read found `scanning` not `false`: "Bitcoin Core is
@@ -4128,7 +4158,10 @@ changes only the sections that cite the item.
   and 6]; (b) keep item 6's progress poll on a second connection as part of the run.
   **Recommend (a)**: S1 says "No 2-second poll", and (b) brings back replies that
   arrive while a run's call is in flight (draft 23's D23-E6 class). Its cost: hours
-  with no percentage.
+  with no percentage. **Ruled (Brian 2026-10-19): (a), with a local elapsed-time
+  display** (no Core call) and the text "Core is scanning; this can take hours; keep
+  Refugium open." [§12.1 "Elapsed-time display", items 5a and 6, row E11; §12.2 items 3
+  and 4; §4.2.1 "No background watching"].
 - **MD24-3 One setup per session, and Create.** (a) S3 binds the watch wallet only:
   Create mints, and mints again after a change, as often as the holder likes, and a
   Minted card does not fix the session's setup [§8.3, §12.1]; (b) Create and Restore
@@ -4137,7 +4170,8 @@ changes only the sections that cite the item.
   Restore, not both. **Recommend (a)**: Create makes no watch wallet, keeps no
   session fact and has no side effect (API spec MD-5), so the classes S3 removes
   (per-wallet facts) never come from it; (b) and (c) would refuse a holder who fixes a
-  typo after minting, or who checks a just-minted card in Restore.
+  typo after minting, or who checks a just-minted card in Restore. **Ruled (Brian
+  2026-10-19): (a)**, with its justification in §12.1 "One setup per session".
 - **MD24-4 Opening another setup.** (a) Close Refugium and open it again; no new
   control [§12.1 "One setup per session"]; (b) a "Start over" button that clears
   every value in memory and runs the start-up Connect again. **Recommend (a)**: the
@@ -4145,13 +4179,13 @@ changes only the sections that cite the item.
   value behind, the close question (§8.3) already protects an unsaved Minted card,
   and the next session's run rescans by itself (ruling (B), S2); (b) needs its own
   question for an unsaved card and a list of every value it clears, which a later
-  draft would have to keep complete.
+  draft would have to keep complete. **Ruled (Brian 2026-10-19): (a)**, as decided.
 - **MD24-5 When Balance and Receive read.** (a) When the screen opens and on
   Refresh, and never by itself, and only when a read can show something [§12.2];
   (b) only on Refresh: an opened screen says "Press Refresh". **Recommend (a)**:
   opening the screen is the holder's act, so it is within S1, and it shows fresh
   amounts at once; the "Read from Bitcoin Core at <hh:mm>" line says how old they
-  are afterwards.
+  are afterwards. **Ruled (Brian 2026-10-19): (a)**; §12.2 already says so.
 - **MD24-6 When the session's setup is fixed.** (a) When the session's first run
   passes step 6's item 4 (its wallet is loaded and usable), so the holder may Check
   other cards before it, may press "Back" at the wallet-file screen without fixing
@@ -4187,9 +4221,9 @@ changes only the sections that cite the item.
   names "Send's build" as Send's only call, and Send is shown only while Balance
   shows amounts, so its sums are Balance's.
 
-Brian's confirmation is asked for MD24-2, MD24-3 and MD24-5, which choose between
-readings of a ruling's own words; the others follow from the rulings and draft 23's
-text.
+Brian ruled MD24-2 to MD24-5 on 2026-10-19: MD24-2 as (a) with a local elapsed-time
+display, MD24-3, MD24-4 and MD24-5 as recommended. The others follow from the rulings
+and draft 23's text.
 
 ## 15. Fold table (draft 22)
 
