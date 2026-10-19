@@ -3500,6 +3500,13 @@ sections above are written to each recommendation and mark the text *pending* wi
 the item's id (MD23-n); Brian rules, and a ruling other than the recommendation
 changes only the sections that cite the item.
 
+**Ruled 2026-10-19 (Brian: "All approved as recommended"): MD23-1 to
+MD23-16 are each decided as (a); the *pending* marks elsewhere in this
+draft now read as decided. Entropy correction (Brian 2026-10-19): the user
+supplies entropy from a FILE, never on the command line; for `mr` that is
+stdin redirected from the file (for example `mr create … < bacon.txt`),
+since `mr` reads its secret lines from stdin.**
+
 - **MD23-1 Where create's entropy enters.** (a) Nowhere in Refugium: each holder makes
   their seed on their own signer from typed words or dice, and Refugium takes only the
   public key record (D13 kept; `seeds`, `root`, `passphrase` empty) [§8.3]; (b) on a
