@@ -1,6 +1,7 @@
 # SPEC — Refugium Wallet desktop UI (`mr-gui`)
 
-> **Status: DRAFT 22 (2026-10-05).** Draft 1 (9fafadd) came from the UI brainstorm
+> **Status: DRAFT 23 (2026-10-19).** Draft 23 is described at the end of this
+> block. Draft 1 (9fafadd) came from the UI brainstorm
 > with Brian. Draft 2 (2cb9d22) folded review round R1 (`design/agent-reports/UI-R1-*`).
 > Draft 3 (921d353) folded round R2 (`UI-R2-A-facts.md`: 0 C / 3 I;
 > `UI-R2-B-ux-safety.md`: 1 C / 12 I) and Brian's epoch-numeral ruling. Draft 4 folds
@@ -204,6 +205,18 @@
 > Core 26.0 to 28.x are told apart by `getblocktemplate`'s `signet_challenge`; the
 > holder's missing line, the check order and the testnet profile with no node are
 > rules, no longer *default*) (§15, Re-check R28/R41).
+> **Draft 23** (2026-10-19, at Brian's direction of 2026-10-18: "create a wallet" and
+> "restore from a backup" made real; not yet reviewed) adds this round's basics on a
+> signet profile: the mr library API (§4.1.1), the minimal node connection (§4.2.1),
+> the create wizard mapped to `api::create` with every mr text it cites re-baselined
+> from the GUI's old pin (mnemonic-refugium a63892c) to mr master 94757414 (§8.3,
+> §8.4), restore from plates to a watch-only wallet in Bitcoin Core with its addresses
+> and balance (§12.1, §12.2), and an unsigned PSBT saved to a file (§12.3). Its open
+> points are in "Must-decide (draft 23)", after §14; each section it adds marks the
+> recommendation it was written to as *pending* with that item's id (MD23-n). Fold J
+> (successor sets, rotation, addenda, lost or stolen items, retired cards), signing,
+> encrypted profiles (plan A5), hardware and mainnet are not part of this round: the
+> text about them is unchanged. "This round" below means draft 23's build.
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -323,6 +336,74 @@ runs only in the offline sitting (§4.4); the used-address-index store; encrypte
 calendar and print export. The app never generates a seed: seeds come from signers or
 dice, as in mr1 [A3-I6].
 
+#### 4.1.1 The mr library API (draft 23)
+
+The source is mnemonic-refugium `design/SPEC_mr_codec_api.md` at master 94757414 ("the
+API spec"). It moves `mr create`, `verify`, `export` and `address` into `mr-codec` and
+puts four calls over them, `mr_codec::api::{create, verify, export, address}` (API
+spec §3.1), each taking a request by value, the network and an `Io`, and returning an
+`Outcome` that holds exactly what `mr` prints (API spec §3.2). The GUI calls these;
+it never shells out to `mr`. At 94757414 the API is specified, not built: the
+crates there are byte-identical to f8f8b786, the GUI's current `mr-codec` pin, and
+`crates/mr-codec/src/api.rs` does not exist yet. Building it is the API spec's
+P0 to P6 (§14 item 14). Every mr text this spec quotes is cited at 94757414.
+
+**How the four calls map onto the table above** (this round):
+
+| Table row (§4.1) | This round |
+|---|---|
+| `create_plan` | No separate call (API spec MD-5 (a)): step 4 calls `api::create`, which mints in the same run (§8.3) |
+| `build_kits`, `closing_checklist` | No separate call: step 5 shows the kit and checklist lines `api::create` prints (§8.3) |
+| `verify_set` (online, public inputs) | `api::verify` with the card, plates or key records and seat checks; no seed (§12.1) |
+| `export_descriptors` | `api::export`; its value is `Vec<WatchDescriptor>` (API spec §3.4) |
+| `hand_out` | Not this round (API spec §1.2 OUT). Receive uses `api::address` at epoch 0, slot 0 (§12.2, *pending* MD23-7) |
+| `mint_mk1` | Not this round (API spec §1.2 OUT): the `mk encode` lines `api::create` prints are shown as printed (§8.3, *pending* MD23-4) |
+| `current`, `index_check`, `plates_to_destroy`, `letter_check`, `seat_records`, `hot_child`, `verify_set` with seeds, `create` from public records with a hot child | Not this round |
+
+**Calling convention.** Every `api` call runs on a worker thread the GUI starts with
+`mr_codec::par::STACK_BYTES` of stack (API spec §2.5), never on the UI thread. While
+it runs, the screen shows "mr is working. This can take a minute." and no Cancel
+(API spec MD-11 (a): a call runs to its end). The network argument is
+`Network::Signet` this round. Every request field holds what `mr`'s parser would hand
+over (API spec §3.6 "What a field holds"); the screens below say, field by field,
+what the GUI puts there. A request the GUI cannot fill that way is not sent.
+
+**The `Io`.** The GUI passes `mr_codec::api::ScriptedIo::new("")` to every call: no
+request this round sets a field that makes mr prompt (`root`, `hot_child`,
+`hot_record`, the parentage form), so no prompt is expected; if one happens, the
+empty input is the end of input, and mr does what it does when its standard input is
+closed. `ScriptedIo`'s `terminal_out` stays `false`, and its heir-file methods refuse
+(no request sets `heir_file`).
+
+**Showing an `Outcome`** (every call, the same way). Below the screen's own result,
+a panel titled "What mr printed" holds, in order and verbatim, one line per line:
+each line of `outcome.stdout()`, then each line of `io.stderr()`, then each line of
+`outcome.stderr()`. A line that begins `warning: ` (mr's prefix, `crates/mr-cli/src/common.rs:954`)
+gets the amber icon; a line that begins `mr: ` (the failure line, API spec §3.2) is
+shown in amber at the top of the panel as well. Nothing in the panel is reworded,
+merged or dropped, and it is selectable text with a "Copy all" button (it holds no
+secret this round: no request carries a seed). By `outcome.code()`:
+
+- **0**: the call's own success state (each screen names it).
+- **1**: the call's refusal state: the screen shows the failure line(s) first, then
+  the panel. Its "Continue" stays disabled with the reason "mr refused: correct what
+  its text names, then try again."
+- **2** (usage): "Refugium built a request that mr refuses as a usage error. This is
+  a bug in Refugium; nothing was saved." Then the panel. The screen's inputs stay as
+  typed.
+- any other code: as 2.
+
+**Where mr names a flag.** mr's texts name its command-line flags. Every screen that
+shows a panel also shows, under it, the legend line for each flag the panel's text
+contains, from this fixed list (only the lines whose flag occurs):
+"`--keys` is the field Plates and key records."; "`--seat-check` is the field Seat
+checks."; "`--digest` is the field Card digest."; "`--set-id`: this version does not
+ask for it."; "`--seeds`: Refugium never takes a seed on this computer (D13); give
+the seat's mk1 plate or key record instead."; "`mr repair`: not part of this version:
+re-read the string from the steel and type it again.". A command mr prints in full
+(for example `mr verify MR1_CARD …`) is shown as printed: it is the command-line form
+of the check this screen runs.
+
 ### 4.2 Networks, profiles and the node [B-I7, A-I2, B2-I1, B2-I12]
 
 - **One network per profile.** A profile is one Bitcoin network with its own encrypted
@@ -392,6 +473,62 @@ dice, as in mr1 [A3-I6].
   mediantime), read once at step 4 from a synced node. Without one, minting waits.
 - **No node at all.** The dashboard still shows every stored deadline height with its
   estimated date, labelled "estimated, no node", and never an amount.
+
+#### 4.2.1 Connecting to the node, this round (draft 23)
+
+This round has one profile, **Signet**, and stores nothing (no plan A5 profile file):
+every value below lives in memory until Refugium closes (*pending* MD23-5).
+
+**Screen "Node".** Opened from the start screen's "Connect to your node" and from
+any screen that needs the node while none is connected. Fields:
+
+| Field | Value |
+|---|---|
+| Address | `127.0.0.1`, shown, not editable |
+| Port | number, default `38332` (Core's signet RPC port, `src/chainparamsbase.cpp` at v31.1 L50) |
+| Sign in with | "Cookie file" (default) or "User name and password" |
+| Cookie file | a path, default the first that exists of: Linux `~/.bitcoin/signet/.cookie`; macOS `~/Library/Application Support/Bitcoin/signet/.cookie`; Windows `%LOCALAPPDATA%\Bitcoin\signet\.cookie`, then `%APPDATA%\Bitcoin\signet\.cookie` (§4.2 "Finding the node") |
+| User name, Password | shown only for "User name and password"; Password in the secret widget (§10.1) |
+
+At start, Refugium tries the defaults once without asking; the screen opens only when
+that fails. "Connect" runs the checks below in this order, stopping at the first
+that fails, and shows that state's text; "Synced" means all passed.
+
+| # | Check | State | Text |
+|---|---|---|---|
+| 1 | The cookie file reads (cookie sign-in only) | Cookie unreadable | "Refugium cannot read the cookie file <path>. Start Bitcoin Core with `-signet`, or sign in with a user name and password from your node's `rpcauth` setting." |
+| 2 | An HTTP connection to 127.0.0.1:<port> answers | Not reachable | "No node answers at 127.0.0.1:<port>. Start Bitcoin Core with `-signet` and `-server`, or correct the port." |
+| 3 | `getnetworkinfo` is not refused for credentials (HTTP 401) | Wrong credentials | "The node refused these credentials." |
+| 4 | `getnetworkinfo` `version` is 260000 or more | Node too old | "Your node is Core <major>.<minor>. Refugium needs Core 26.0 or newer." |
+| 5 | `getblockchaininfo` `chain` is `signet` | Wrong network | "This node is on <chain>, not signet. Start it with `-signet`." |
+| 6 | `initialblockdownload` is false and `headers` equals `blocks` | Syncing | "Your node is still syncing (block <blocks> of <headers>). Refugium waits." |
+| 7 | the tip's `time` is at most 2 hours before this computer's clock | Tip old | "Your node's newest block is more than 2 hours old. Check its connection to peers." |
+| 8 | `listwallets` is not refused as an unknown method (JSON-RPC error -32601) | Wallets disabled | "Your node runs with wallets disabled. Restart it without `-disablewallet`." |
+| 9 | `getblockchaininfo` `pruned` is false | Pruned | mr's line, verbatim: "an unpruned node (a timestamp-0 rescan over pruned blocks fails, \"Rescan failed for descriptor with timestamp 0 … could be caused by pruning\", and a pruned node cannot see funds confirmed before its prune height)" (`crates/mr-codec/src/export.rs:1181`), then "Refugium needs an unpruned node." |
+
+States 6, 7 and 9 let the holder reach every screen that needs no node data; Create's
+step 4, Restore's check and everything after it wait (§4.2 "Amounts and dates are
+never invented"). The status bar shows the state's name; "Retry" re-runs the checks.
+The tip used by every call is `getblockchaininfo`'s `blocks` (height) and
+`mediantime` (time), read when the call starts (§4.2 "The tip"). The node's
+`signet_challenge` (Core 29.0 and later; `getblocktemplate` on 26.0 to 28.x, as
+§4.2 says) is shown on the Node screen, not compared: this round has no stored
+profile to compare it with.
+
+**Where this differs from plan A1** (`design/IMPLEMENTATION_PLAN_mr_gui_v1.md`
+"A1. Node"): A1 covers every chain; this round, signet only. A1 reaches a remote node
+over a SOCKS5 proxy or an SSH tunnel with the user's acknowledgement; this round
+offers 127.0.0.1 only (a tunnel ending at 127.0.0.1 works but gets no
+acknowledgement text). A1 stores the RPC password in the encrypted profile file;
+this round stores nothing. A1 records the signet challenge per profile and compares
+it on every connection; this round shows it only. A1's tip-anchor state (mr's tip
+check) and its refresh tooling are not this round's: mr's own tip line and warnings
+reach the holder through the "What mr printed" panel. The Core 26.0 floor, the
+cookie locations, the chain names and the node states 3 to 9 are A1's.
+**Where it differs from plan A4** ("A4. PSBTs"): A4 covers the spending wallet, cold
+spends per member and path, fee bumps, `sendall` and the pending-broadcast record;
+this round builds one unsigned PSBT per member for the quorum path only and never
+signs or broadcasts, so it writes no pending-broadcast record (§12.3).
 
 ### 4.3 Signers [A-I10, B-I5, A2-M5, A2-M6, A2-M11]
 
@@ -1497,7 +1634,10 @@ display and an NFC reader [A5-I1].
   sitting (§4.6.3), for every cold seed, including seeds that will not stay on a
   signer. Holder seeds come as key records (`[fp/path]xpub`) from the holder's own
   export [A3-I2]. After minting, the library mints the set's mk1 strings
-  (`--from-md1`), which step 6 engraves and the app keeps as the set's public keys.
+  (mr master prints one `mk encode … --policy-id-stub <stub>` line per seat,
+  `crates/mr-cli/src/create/kitrun.rs:441`, the stub on its `(0, 0) stub:` line,
+  `crates/mr-codec/src/plates.rs:1073`; draft 23 re-baseline of "`--from-md1`"),
+  which step 6 engraves and the app keeps as the set's public keys.
 - **Letters.** The user types each seed's letter, as the SeedHammer shows it, against
   the key the app just exported. A seed reused from another setup is not made or typed
   again: the plan lists it as a letter in use, marked "reused", and the online app
@@ -2319,6 +2459,13 @@ The footer shows the node state, the network band when not mainnet, and "Cold ke
 your signers and plates". On a narrow window the sidebar and the wizard's step rail stack above
 the content.
 
+**This round (draft 23).** The start screen offers three buttons: "Create a setup"
+(§8.3), "Open a setup from its plates" (§12.1) and "Connect to your node" (§4.2.1).
+There is no profile picker (one Signet profile) and no lost-computer report (it
+belongs to the spending wallet, which this round does not have). The network band
+reads "Signet" on every screen. The sidebar shows only the screens this round builds;
+the others keep their placeholder text.
+
 ## 7. Dashboard
 
 - **Terms.** A setup's **quorum path** is the path or paths the library marks as the
@@ -2582,6 +2729,145 @@ library (§4.1); the UI never composes them.
   seed left in Coldcard Seed Vault. The shared hot seed is kept, and its wallet not
   swept, while any other setup uses it [B4-I12].
 
+### 8.3 Create this round (draft 23, signet)
+
+This round has no SeedHammer fork, Sitting image, signer transport or profile file,
+so the create wizard runs steps 1 to 5 and stops after step 5 with the card minted
+(*pending* MD23-2). Every seed is **made by its holder**, the creator's own included,
+outside Refugium (step 2's existing "by its holder" route): its holder makes it on
+their own signer from words or dice they type (the entropy rule: Refugium generates
+nothing, has no "generate" or dice button, and asks for no random value), and brings
+its public **key record**. The online app takes no seed (D13), so `api::create`'s
+seed, root and passphrase fields stay empty (*pending* MD23-1). Steps 6 to 9 are shown
+in the rail, disabled, with the reason "Engraving, the closing sitting, signer
+registration and the first address are not part of this version."
+
+The tests and examples use only the signet test wallets bacon, flag, gas, slice,
+summer, they and zebra. Example (the API spec's restore keys, minted with preset
+`none`): seat @0's record from bacon and seat @1's from zebra (the API spec §8.2's
+`REC0` and `REC1`), roles `creator=creator:B` and `heir1=heir:P`, seat map `B,P`, tip
+324,700 / 1,790,985,704: set id `c28a084c0fcb06a1`, card digest `7cd98b1f15bf0b1b`,
+card `mr1q2qyytesqqsgqprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwcfk6qa6dkvly3f`
+(printed by `mr` built from 94757414's crates, 2026-10-19).
+
+**Step by step** (each step's screen is §8's; only what differs this round is here):
+
+| Step | What the holder gives | Request fields it sets |
+|---|---|---|
+| 1 Setup | A preset card (Guided: `owner-heir`, `2of3-heir`, `3of5-2heirs`; Advanced adds the `-tr` forms) or, in Manual, a template; Advanced picks the slot table `none` or `classic` | `template_preset` = the preset's mr name, or `template` = the typed template (Manual); `preset` = `"none"` (Guided) or the Advanced choice. Edited rows (`slots`, a file) are not offered this round |
+| 2 People and roles | One row per participant: role, name, the letters of the seeds their kit holds; per seat, the seed (letter) that fills it; each heir's card mode; the sibling question | `role` = one value per participant: `<token>=creator:<L,…>`, `<token>=cosigner:<L,…>`, `<token>=heir:<L,…>` or `<token>=helper` (mr's grammar, `crates/mr-codec/src/kits.rs:225`); `seat_map` = the seats' letters in seat order, comma-separated; `heir_card` = `<token>=sealed`, `<token>=executor:<helper token>` or `<token>=open`; either `no_other_cards_on_these_paths` = true (the holder ticks "No other card of mine uses these keys"), or one `sibling` value per card listed and its plates in `sibling_keys`, with `card_order` and `key_owner` filled as the API spec §3.6 says |
+| 3 Seeds and keys | Per seat, the seat's key record `[fingerprint/path]xpub`, typed or pasted from its holder's export at the seat's path | `keys.keys` = one value per seat, `@<j>=<record>` (`j` the seat in the template's typed numbering) |
+| 4 Check and mint | Nothing new: the tip is read from the node (§4.2.1) | `height`, `time`; consents (below); then the call |
+| 5 Plate plan | Nothing: it shows the minted card's kits | none |
+
+**Tokens, not names.** mr prints each role's name in the kit notes, and printed pages
+carry no names (§10.4), so the name the holder types stays on screen and in memory
+only, and mr gets a token: `creator`; `cosigner1`, `cosigner2`, …; `heir1`, `heir2`,
+…; `helper1`, … (numbered in the order the rows were added). Step 5 shows
+"<token>: <name>" above the kits (*default*).
+
+**Fields left at their default this round** (the API spec §3.6: `CreateRequest`'s
+`Default` is by hand, `min_lead` 30, every other field its type's default):
+`shapes`, `room`, `addendum_to`, `supersedes`, `replace`, `card`,
+`no_other_addenda`, `no_other_retired_cards`, `shape_flag_order` (fold J); `root`,
+`root_label_set_id`, `root_first_card`, `root_letters`, `seeds`, `passphrase`,
+`accept_12_word`, `word1` (no seed on this computer); `hot_child`, `hot`, `hot_on`,
+`hot_record`, `hot_key`, `hot_parent_passphrase`, `hot_parent_fp`, `retire_child`,
+`first_hot_child`, `compromised`, `hot_cold_seed`, `heir_holds_hot_path`,
+`bundle_card`, `bundle_account` (no spending wallet this round: step 2's toggle is not
+shown); `epochs`, `delta_blocks`, `delta_seconds`, `anchor_height`, `anchor_time`,
+`round`, `own_wallet`, `slots`, `horizon`, `min_deposit`, `min_lead`, `no_fingerprints` (the
+Fingerprints TLV stays on, §8 step 4), `accept_typed_letter` (needed only on a card
+without fingerprints), `check_all_epochs`, `accept_deadline`, `small_delta`,
+`accept_stub_mismatch`, `accept_tip`, `far_slot`, `open_slot`, `accept_set_end`,
+`accept_anchor`. With the fields the steps set and the four consents below, this
+names all 71 of `CreateRequest`'s fields.
+
+**Consents at step 4.** A consent field is set only after mr refuses for want of it
+and the holder, in Advanced, ticks the box that names it; the tick re-runs
+`api::create` with the field set. This round offers exactly four: `same_seed` (one
+seed on two seats, §4.6.3 item 3), `reorder_slot`, `lockup_slot` and
+`lockup_no_window` (§8 step 4). In Guided, a refusal naming one of them shows mr's
+text and "Switch to Advanced to consent, or change the setup." Ticked consents are
+kept with the draft for this session (§7's "recorded consents").
+
+**What step 4 shows from the `Outcome`.**
+
+- Code 0 with a card (`Some(MintedCard)`): the state **Minted**. The screen shows
+  "Set id" `set_id`, "Card digest" `digest`, and "Card" with each of `strings` on its
+  own line in IBM Plex Mono, then the panel (§4.1.1). The kit notes in the panel are
+  the only record of the setup this round, so the screen says "This card and its kit
+  notes exist only on this screen. Save them, print them or write them down before
+  you close Refugium." with two buttons: "Save as text file…" (writes the panel's
+  lines, in the panel's order, as UTF-8, to a path the holder picks) and "Print…"
+  (§10.4). Closing Refugium with a Minted card neither saved nor printed asks "Close
+  Refugium? The card is not saved anywhere." with "Close" and "Go back" (*default*).
+- Code 0 with no card: cannot happen (`create` returns `None` only when the run fails
+  before the mint, API spec §3.1); if it does, it is shown as code 2.
+- Code 1: the refusal state of §4.1.1. The holder edits any step and mints again.
+  Example: with no key for a seat, mr's line begins "create needs a key for every
+  seat: --keys @j=KEY … (KEY: an mk1 plate or a [fingerprint/path]xpub record)"
+  (`crates/mr-cli/src/create.rs:1330`), and the screen adds the `--keys` legend line.
+- Code 2: §4.1.1.
+
+`create` has no side effect (API spec MD-5), so Mint can be pressed again: the same
+inputs give the same card (mr's kit notes say "`mr create` is deterministic").
+
+**What step 5 shows.** The lines of `outcome.stdout()` from the first line that begins
+`kit ` up to, not including, the line `closing checklist:`
+(`crates/mr-cli/src/create.rs:5017`), as printed, under the heading "Kits"; then the
+`closing checklist:` line and the indented lines after it, under "Closing checklist".
+Each `kit mk1 plate for seat @j: …` line carries the `mk encode` command that makes
+that plate (`crates/mr-cli/src/create/kitrun.rs:441`); this round Refugium does not
+make mk1 strings, and the step says "Make each mk1 plate's strings with the `mk
+encode` command shown, on the offline computer." (*pending* MD23-4). No line is
+regrouped or reworded; "Kept at" and the running total of §8 step 5 are not shown
+this round.
+
+**Gating this round.** Step 2 opens after step 1, step 3 after step 2; step 4's Mint
+is enabled when every seat has a key record and the node is Synced (§4.2.1),
+otherwise disabled with "Mint waits for a key record for every seat and a synced
+node (Node: <state>)."; step 5 opens when step 4 is Minted. Step 3 needs no engraver
+CHIPID or revision id and opens no seed sitting, since no seed is made by the creator
+in Refugium (§8.1's step 3 and step 4 gates speak of creator-made seeds, of which
+there are none) (*pending* MD23-3). Any change after Minted returns the wizard to step
+4 and clears the card from the screen (Refugium engraved no plate, so
+`plates_to_destroy` has nothing to list).
+
+**Journey decisions** (a divergence a holder may reasonably take, its class, and what
+happens):
+
+| At | The holder… | Class | What happens |
+|---|---|---|---|
+| 3 | pastes seed words or an ms1 string into a key field | refusal | §4.6.1 "No other field takes a seed": the field refuses and clears, with that rule's text |
+| 3 | pastes an mk1 plate instead of a record | default | Accepted: `--keys` takes "mk1 plates (in groups or not, as `mk encode` prints them …) or `[fingerprint/path]xpub` records" (`crates/mr-cli/src/seat.rs:77-80`) |
+| 3 | gives a record exported at another seat's path or network | refusal | mr's refusal (code 1) with the `--keys` legend |
+| 4 | presses Mint while the node is not Synced | refusal | Mint is disabled with the text above |
+| 4 | presses Mint twice | not our concern | the same card again |
+| 4 | closes Refugium after Minted, nothing saved | warning | the close question above |
+| 2 | types a name with a comma, colon, `#`, `=` or space | not our concern | the name never reaches mr (tokens) |
+
+### 8.4 mr's texts and rules the wizard cites, re-baselined to mr master 94757414
+
+The GUI's fixtures and this spec cited mr at a63892c. At 94757414 (crates identical to
+f8f8b786), each of the following was found again; "unchanged" means the text is
+byte-identical to the one the GUI's fixtures hold (`crates/refugium-view/src/fixtures/wizard.rs`).
+
+| Item | At 94757414 | Result |
+|---|---|---|
+| The six template presets, their templates and descriptions | `crates/mr-cli/src/create.rs:458-489` (`TEMPLATE_PRESETS`) | unchanged |
+| The preset privacy note | `crates/mr-cli/src/create.rs:1663` (`PRESET_PRIVACY`) | unchanged |
+| The `3of5-2heirs` heir-1 note | `crates/mr-cli/src/create.rs:1669` | unchanged |
+| The to-deadline alternative ("use a to-deadline row") | `crates/mr-codec/src/current.rs:536-538` | unchanged |
+| The slot-table presets `none` and `classic` | `crates/mr-cli/src/create.rs:188-190` | unchanged |
+| The 12-word rule (D15's override; mr's flag is `--accept-12-word N`) | `crates/mr-cli/src/create/seedrun.rs:22` | unchanged |
+| The kit notes' consent lines ("slot s: a hand-out needs …") | `crates/mr-codec/src/kits.rs:4519`, `4521`, `4524` | unchanged |
+| The guard sweep's "checked to epoch c" | `crates/mr-codec/src/kits.rs:4548`, `crates/mr-codec/src/guard.rs:1068` | unchanged |
+| The seat-check line of the kit notes | `crates/mr-codec/src/kits.rs:3598` | in use (restore reads it, §12.1) |
+| mk1 plates: `mk encode … --policy-id-stub <stub>` lines, not `--from-md1` | `crates/mr-cli/src/create/kitrun.rs:441`, `crates/mr-codec/src/plates.rs:1073` | **changed**: §4.6.1 updated |
+| The flags §8 names: `--reorder-slot`, `--lockup-slot`, `--lockup-no-window`, `--open-slot`, `--check-all-epochs`, `--same-seed`, `--accept-12-word`, `--min-lead`, `--sibling`, `--sibling-keys`, `--bundle-card`, `--seat-lines`, `--digest` | `CreateArgs`, `VerifyArgs`, `GuardArgs` at 94757414 | each present |
+| The card digest line of the kit notes | `crates/mr-codec/src/kits.rs:3806` | in use (restore reads it, §12.1) |
+
 ## 9. Heir privacy (ruling 2026-10-04) [A2-I1]
 
 Anyone who can recover alone can see every coin, since each address commits to every
@@ -2752,6 +3038,14 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
   added to this list (owner edit of the verbatim copy, UI brainstorm ruling 2026-10-05
   09:20Z) [R41-N6].
 
+- **This round (draft 23).** No profile file exists (plan A5 is not this round's), so
+  Refugium stores nothing between sessions (*pending* MD23-5). It writes exactly two
+  kinds of file, each only to a path the holder picks in a save dialog: a minted
+  card's "Save as text file…" (§8.3) and "Save unsigned PSBT…" (§12.3). Neither holds
+  a secret (no seed reaches this computer this round), and the text file holds role
+  tokens, never names. Bitcoin Core's watch wallet (§12.1 step 6) is written by Core,
+  in Core's data directory.
+
 ### 10.4 Printed and exported pages [B2-M10, B2-I10]
 
 Every printed or exported page (kit sheets, Recovery manual pages, deadline sheets,
@@ -2803,7 +3097,8 @@ copies.
   always needed: it is mr's check of the new card against the seeds. Step 5 shows only
   the new plates needed (the new card and its mk1 plates). The bundle list on the card
   names sibling cards.
-- **Open a setup from its plates** (v1, watch-only): the `mr1` card strings plus the
+- **Open a setup from its plates** (v1, watch-only; this round's build is §12.1 to
+  §12.3, which say where it differs from this bullet): the `mr1` card strings plus the
   seats' keys from mk1 plates or the card (public data only, no seed). It rebuilds the
   deadlines, the watch wallet and the dashboard; D-5 reads "unknown, re-check your
   signers". The card records no hand-out consent, so it then asks for the creator kit
@@ -2825,6 +3120,264 @@ copies.
   and does **not** restore the spending wallet, whose child the thief may hold;
   otherwise it ends with "Restore your spending wallet" (§4.6.6) [B4-M9, B5-I10].
 - Moving a set to new keys (successor sets) follows mr1's rotation draft and is later.
+
+### 12.1 Restore this round: open a setup from its plates (draft 23, signet)
+
+This round builds "Open a setup from its plates" for watching: the holder types what
+their kit holds (public data only, no seed), mr checks it, and Bitcoin Core watches
+the setup in a watch-only descriptor wallet, which then gives addresses (§12.2),
+balances (§12.2) and unsigned PSBTs (§12.3). It does not ask why (that question only
+decides the spending wallet, which this round does not have; *pending* MD23-16), does not restore the
+spending wallet, does not ask for the consent lines (no hand-out this round, §12.2)
+and stores nothing (*pending* MD23-5): the next session types the same inputs again
+and reuses the wallet in Core (step 6).
+
+The flow has a step rail of six steps, each a screen; every step can be revisited,
+and changing any input of steps 2 to 4 clears steps 5 and 6's results.
+
+| Step | Screen | The holder gives | Request fields |
+|---|---|---|---|
+| 1 | Node | §4.2.1 (skipped when the node is Synced) | none |
+| 2 | Card | "Card strings": one line per string (one line for a one-string card, one per chunk for a chunked card). "Card digest (from your kit notes)", optional | `card` = one value per line; `digest` = the digest, if given (`api::verify` only) |
+| 3 | Plates and key records | "Plate or key record": one entry per mk1 plate or `[fingerprint/path]xpub` record, "Add another" for more; a plate's strings may be on one line or several | `keys.keys` = one value per entry |
+| 4 | Seat checks | "Seat check": one entry per value the kit notes give, "Add another"; none is allowed | `seat_checks.seat_check` = one parsed value per entry |
+| 5 | Check | nothing: Refugium runs `api::verify`, then `api::export` | `height`, `time` (`api::export` only, from the node, §4.2.1) |
+| 6 | Watch wallet | nothing: Refugium sets up the wallet in Core | none |
+
+Every other `VerifyRequest` and `ExportRequest` field keeps its default (API spec
+§3.6): `seat_lines`, `set_id`, `against`, the seed fields, the parentage form's
+fields, `chain`, `more`, `horizon`, `epochs`, `exhaustive`, `next`, `history`,
+`child`, `try_seatings`, `heir_file`, `no_child_discovery`.
+
+**What each field accepts.** Before anything reaches mr, each typed value has every
+run of spaces, tabs and line breaks replaced by one space, and is trimmed at both
+ends; §4.6.1's "No other field takes a seed" rule then runs on it (it refuses and
+clears seed words or an `ms1` string, with that rule's text). Then:
+
+- A card line must begin `mr1` in either case; otherwise: "Line <n> is not a card
+  string: a card string begins with mr1." The line is not echoed or kept.
+- A card digest must be 16 hex digits once its spaces are removed; otherwise: "A
+  card digest is 16 characters, 0 to 9 and a to f, as your kit notes print it after
+  'card digest'." (mr's kit-note line, `crates/mr-codec/src/kits.rs:3806`). Either
+  case is fine: `api::verify` lower-cases it (API spec MD-13 (a)).
+- A plate or key record must begin `mk1` (either case), `[`, or `@` and a seat
+  number and `=`; otherwise: "Entry <n> is neither an mk1 plate (it begins mk1) nor a
+  key record (it begins [)." It is passed as typed; mr seats unbound plates itself and
+  prints which plate fills which seat ("plate 1 → seat @0").
+- A seat check is first stripped of surrounding backticks and of a leading
+  `--seat-check ` (the kit notes print it as "`--seat-check <value>`",
+  `crates/mr-codec/src/kits.rs:3598`), then given to `mr_codec::seatcheck::parse`
+  (`crates/mr-codec/src/seatcheck.rs:62`); on `Err(text)` the field shows `text`
+  verbatim and Continue is disabled; on `Ok(v)`, `v` is the request value.
+
+**Step 5, Check.** Refugium runs `api::verify`; only when its code is 0 does it run
+`api::export` with the same card, keys and seat checks and the node's tip. Each call's
+panel is shown (§4.1.1), verify's first. The step's state:
+
+| `api::verify` | `api::export` | State | Text above the panels | Continue |
+|---|---|---|---|---|
+| code 0, stdout's last line is exactly `verify: passed` (`crates/mr-cli/src/verify.rs:985`) | code 0, at least one descriptor | **Checked** | "mr checked the card, the plates and every seat." | enabled: "Watch this setup" |
+| code 0, stdout's last line begins `verify: passed, but ` (`crates/mr-cli/src/verify.rs:982`, `1215`, `1219`) | code 0, at least one descriptor | **Checked, not every seat tied** (amber) | "mr checked the card and the plates, but nothing ties every seat's key to this wallet: its last line above says which and why. You can watch this setup. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again." | enabled: "Watch this setup" (*pending* MD23-10) |
+| code 0 | code 0 and no descriptor | **Nothing to watch** | "mr found nothing to watch for this card and these keys." | disabled |
+| code 0 | code 1 or 2 | §4.1.1's refusal or usage state, for export | as §4.1.1 | disabled |
+| code 1 or 2 | not run | §4.1.1's refusal or usage state, for verify | as §4.1.1 | disabled |
+
+The screen also shows "Set id" and "Card digest", taken from verify's stdout lines
+that begin `set id: ` and `card digest: ` (`crates/mr-cli/src/verify.rs:630-631`;
+the first of each), and, for a Card digest the holder typed, mr's own line
+`card digest: matches` (`crates/mr-cli/src/verify.rs:713`) in the panel. Examples of
+refusals the holder meets (each with its legend lines, §4.1.1): a mistyped card
+string, "the mr1 checksum does not verify (mr repair corrects up to 4 substituted
+characters)" (`crates/mr-codec/src/error.rs:2932`) and the `mr repair` legend; a
+missing plate, at export, "seat @<i> (…) is missing: give its mk1 plate with `--keys`,
+or seed <L> with `--seeds`; …" (`crates/mr-cli/src/export.rs:2090`) and the `--keys`
+and `--seeds` legends; another engraving's digest, "the card digest is <d>, not
+<given>: this is not that engraving" (`crates/mr-cli/src/verify.rs:707-711`).
+
+**Step 6, Watch wallet.** In this order, each Core call on the wallet named N
+(`-rpcwallet` / the wallet endpoint):
+
+1. N is `watch-` followed by the first 8 characters of the set id (*pending* MD23-6).
+   It never contains "Refugium" or a name (§4.2 "Watch wallet").
+2. `listwallets`: if N is listed, it is loaded: go to 4.
+3. `listwalletdir`: if a wallet N is listed, `loadwallet` N; otherwise `createwallet`
+   with the named arguments `wallet_name` N, `disable_private_keys` true, `blank`
+   true, `descriptors` true and `load_on_startup` false (the first three as mr's own
+   prerequisite line gives them, `crates/mr-codec/src/export.rs:1180`). Before the
+   first creation in a session the screen shows once, in words (§4.2): "Bitcoin
+   Core's wallet file will hold every public key, address, balance and transaction of
+   this setup, unencrypted." with "Create the wallet" and "Back".
+4. `getwalletinfo`: `private_keys_enabled` must be false and `descriptors` true;
+   otherwise the state **Wallet unusable**: "Your node has a wallet named <N> that is
+   not a watch-only descriptor wallet. Refugium will not use it; rename or unload it
+   in Bitcoin Core." Nothing more runs.
+5. `listdescriptors`: each `WatchDescriptor`'s `descriptor` (with its `#` checksum)
+   that is not among the wallet's `desc` values is missing. Descriptors the wallet
+   holds beyond these are left as they are.
+6. If any is missing: `importdescriptors` with one object per missing descriptor, in
+   the export's order, exactly mr's import object
+   `{"desc": <descriptor>, "range": [0, 999], "active": false, "timestamp": 0}`
+   (`crates/mr-codec/src/export.rs:93-100`, the range `CORE_RANGE`, `crates/mr-codec/src/export.rs:31`), at most 1,000
+   objects per call. Before the first call the screen shows mr's line "a node with
+   `-blockfilterindex=1` (Core v25 or later) makes the repeated passes cheap; building
+   that index on an existing node itself takes hours, and each rescan takes hours
+   without it" (`crates/mr-codec/src/export.rs:1203`). While a call runs, Refugium
+   reads `getwalletinfo` every 2 seconds on a second connection and shows "Bitcoin
+   Core is scanning the chain for this setup: <p> %", `p` its `scanning.progress`
+   times 100, rounded down. Any result entry with `success` false gives the state
+   **Import failed**, its text "Bitcoin Core could not import a descriptor:" and each
+   failed entry's `error.message` verbatim.
+7. After an import, mr's rescan rule (`crates/mr-codec/src/export.rs:1202`: rerun
+   `rescanblockchain` "while … `getwalletinfo`'s `txcount` rose during the last pass:
+   any pass that finds something needs another, the first included"): read
+   `txcount` before the import and after it; while the last read is greater than the
+   read before it, run `rescanblockchain` with no arguments and read `txcount` again.
+   The screen shows "Bitcoin Core is scanning again: it found transactions." for each
+   such pass.
+8. The state **Watching**; step 6's Continue opens §12.2.
+
+Each session runs steps 5 and 6 again at the node's current tip, so a member that
+the default scan reaches only at a later tip is imported then (`api::export`'s
+default scan reaches "e_hi at this tip and horizon", as its `epochs` line says).
+
+**Journey decisions**:
+
+| At | The holder… | Class | What happens |
+|---|---|---|---|
+| 2 | types the card in capitals, or with the plate's group spaces | default | accepted: mr reads either case (the test set's card in capitals passes `mr verify`), and spaces are passed as typed |
+| 2 | pastes an mk1 plate or a seat check into Card strings | refusal | "Line <n> is not a card string …" |
+| 2 | leaves Card digest empty | default | allowed: `digest` unset; mr then does not prove the engraving |
+| 2 | types the set id into Card digest | refusal | mr's "<d> is this card's set id, not its digest: give it with `--set-id`" (`crates/mr-cli/src/verify.rs:705`) and the `--set-id` legend |
+| 3 | has only their own kit, which holds no mk1 plate for their own seat | refusal, then documentation | export refuses the missing seat (mr's text names where that plate is: another kit, or the extra plate); the holder may type that seat's key record from their own signer instead, which mr accepts (`--keys` takes records) and verify then reports as "only filled" unless a seat check ties it |
+| 3 | types the plates in another order, unbound | default | mr seats them by path ("plate 2 → seat @0") |
+| 3 | types a plate of another wallet | refusal | with a seat check, mr refuses the key; without one, mr's verify last line says the seat is only filled (amber state) |
+| 4 | gives no seat check | warning | "Checked, not every seat tied" |
+| 4 | copies the seat check with "`--seat-check`" and backticks | default | stripped before parsing |
+| 5 | runs Check with the node not Synced | refusal | Check is disabled: "Check waits for a synced node (Node: <state>)." |
+| 6 | already restored this setup in an earlier session | default | wallet N is loaded and nothing is imported again (step 5) |
+| 6 | has a wallet N on the node made by something else | refusal | "Wallet unusable" if it can hold keys; if it is watch-only, its extra descriptors are left and ignored by §12.2 |
+| 6 | closes Refugium during the scan | not our concern | Core finishes or stops the scan; the next session's step 6 finds the descriptors present and does not import them again; mr's rescan rule then runs only after a new import (documentation: "If Refugium closed during a scan, Bitcoin Core may not have finished it: run Check again and, if the balance looks short, use Rescan on the Balance screen.") |
+
+### 12.2 Balance and addresses (draft 23)
+
+**Balance.** Shown only while the node is Synced (§4.2.1; otherwise the state's text
+replaces every amount). From the watch wallet:
+
+- "Confirmed" `getbalances`' `mine.trusted`, "Unconfirmed" `mine.untrusted_pending`,
+  each with 8 decimals and the unit "sBTC" (§5.4).
+- One row per member, in the export's order: the member's label (the `label` of its
+  receive `WatchDescriptor`, verbatim, e.g. "member (0, 0) [card 7cd98b1f]: chain 0,
+  change chain 1; @0 any time; @1 from height 1,260,000 (≈ 2042-10-04); shape 0 (id
+  4452bccb)"), and its confirmed and unconfirmed sums from `listunspent` with
+  `minconf` 0, each output counted for the member whose receive or change
+  descriptor is among its `parent_descs` (a `WatchDescriptor` with an empty label is
+  the change chain of the labelled one before it, API spec §3.4). Members with
+  nothing are folded under "Show members with no funds (<n>)".
+- When the members' sums differ from `getbalances`, a line: "Bitcoin Core counts
+  <difference> sBTC in this wallet outside these members."
+- Refreshed when the screen opens, on "Refresh", and every 60 seconds while it is
+  open. "Rescan" runs `rescanblockchain` and then mr's rescan rule (§12.1 step 6.7).
+
+**Receive** (button on the Balance screen). This round hands out member (0, 0) only:
+epoch 0, slot 0 (*pending* MD23-7). Refugium:
+
+1. takes member (0, 0)'s receive descriptor R (the `WatchDescriptor` whose label
+   begins `member (0, 0) ` and whose `change` is false);
+2. finds the index `i`: the smallest `i` from 0 to 999 for which `getreceivedbyaddress`
+   with `minconf` 0, on the address `deriveaddresses` gives for R at `[i, i]`, is 0
+   (*pending* MD23-8); if none, the state **No unused address**: "Every address 0 to
+   999 of member (0, 0) has received a payment. This version cannot hand out
+   another.";
+3. runs `api::address` with the card, keys and seat checks of §12.1, `epoch` 0,
+   `slot` 0, `index` `i`, `change` false and the node's tip; every other
+   `AddressRequest` field at its default;
+4. compares the call's value with the address from step 2: equal, the state
+   **Address ready**; different, or no value with code 0, the state **Addresses
+   disagree**: "Refugium (mr) and Bitcoin Core derived different addresses for member
+   (0, 0), index <i>. Do not deposit to either. This is a bug in Refugium." and no
+   address is shown; code 1 or 2, §4.1.1's states and no address.
+
+**Address ready** shows the address in full in IBM Plex Mono, then the panel (it
+holds mr's lines, among them the `address (receive, index <i>, …): <address>` line,
+`crates/mr-cli/src/address.rs:324`, the deposit minimum and mr's warnings, such as
+"warning: key @0 alone spends now"), then, in amber, mr's trailer line verbatim:
+"before the first deposit to this shape, check this address on a signer's screen"
+(`crates/mr-codec/src/handout.rs:1285-1286`), followed by "This version cannot show
+it on a signer. On signet you may use it without that check." (*pending* MD23-9).
+"Copy" copies it with the clipboard rule of §8 step 9 (excluded from clipboard
+history, cleared after 60 seconds). After a step 5 state of "Checked, not every seat
+tied", the amber block also repeats verify's last line. The same address is shown
+again until the node sees a payment to it, unconfirmed included; the screen says
+"Shown until a payment to it arrives. For a second payer, wait until the first
+payment shows here." The open rows a `classic` slot table marks "open: not for
+receiving" are watched and counted, never handed out (they are never slot 0).
+
+### 12.3 Send: an unsigned PSBT (draft 23)
+
+"Send" (button on the Balance screen) builds one unsigned PSBT from one member and
+saves it to a file. Signing and broadcasting are not part of this round.
+
+**Fields.**
+
+| Field | Accepts | Refusal text |
+|---|---|---|
+| From | a member with at least one output of 1 or more confirmations, listed with its label and confirmed sum | (none listed) "No member has confirmed funds yet." |
+| Pay to | an address `validateaddress` calls valid | "Bitcoin Core does not accept this as a signet address." |
+| Amount | sBTC, more than 0, at most 8 decimals, at most From's confirmed sum; or "Send everything from this member" | "Amount: more than 0, at most <sum> sBTC, with at most 8 decimals." |
+| Fee rate | sat/vB, a number from 1 to 1,000 (*pending* MD23-12) | "Fee rate: from 1 to 1,000 sat/vB." |
+
+Every field takes §4.6.1's seed rule. A Pay to address that `getaddressinfo` calls
+`ismine` gets the warning "This address belongs to this setup." and may be used.
+
+**Change address.** As Receive's steps 1 to 4 on member (0, 0)'s change descriptor
+(the `WatchDescriptor` right after R, `change` true), with `api::address` given
+`change` true; an "Addresses disagree" or a refusal there stops Send with that state
+(*pending* MD23-15).
+
+**The call** (named arguments, as Bitcoin Core 31.1's `walletcreatefundedpsbt` help
+gives them), on wallet N:
+
+- `inputs`: every output of the From member with 1 or more confirmations
+  (`listunspent` with `minconf` 1, matched by `parent_descs`), each as `{"txid",
+  "vout"}` (*pending* MD23-11);
+- `outputs`: `[{<Pay to>: <Amount>}]`; with "Send everything", Amount is the inputs'
+  sum;
+- `locktime`: 0 (*pending* MD23-14);
+- `options`: `{"add_inputs": false, "changeAddress": <change address>, "fee_rate":
+  <Fee rate>, "replaceable": true}`, plus `"subtractFeeFromOutputs": [0]` with "Send
+  everything";
+- `bip32derivs`: true.
+
+Bitcoin Core refusing gives the state **Not built**: "Bitcoin Core refused: " and its
+error message verbatim (for example "The preselected coins total amount does not cover
+the transaction target. Please allow other inputs to be automatically selected or
+include more coins manually").
+
+**Review.** From the result and `decodepsbt`: each output's address and amount, the
+change output (at `changepos`; none when it is -1) marked "Change, back to this
+setup", the fee (the result's `fee`) and the inputs' count and sum. When the fee is
+more than a tenth of the amount paid: the warning "The fee is more than a tenth of
+the amount." The screen states: "Not signed. This PSBT can be signed only by the path
+that spends at any time (the member line's first path). Refugium cannot sign or
+broadcast in this version."
+
+**Save.** "Save unsigned PSBT…" opens a save dialog, default name `unsigned.psbt`,
+asks before replacing a file, and writes the PSBT's bytes (the result's base64
+`psbt`, decoded: the BIP 174 binary form) (*pending* MD23-13). Then: "Saved to <path>." Refugium keeps no
+copy and locks no coin (`lockUnspents` is not set), so the screen also says "Building
+another PSBT may spend the same coins; only one of them can confirm."
+
+**Journey decisions**:
+
+| At | The holder… | Class | What happens |
+|---|---|---|---|
+| Pay to | pastes a mainnet or testnet address | refusal | `validateaddress` on the signet node calls it invalid |
+| Pay to | pays to this setup's own address | warning | "This address belongs to this setup." |
+| Amount | asks for more than the member holds | refusal | the Amount text; Core's refusal if fees push it over |
+| Fee rate | types 0.5 or 5000 | refusal | the Fee rate text (Core itself builds a PSBT at 0.05 sat/vB, which nodes would not relay) |
+| From | wants coins of two members in one PSBT | not our concern | one PSBT per member (§4.3) |
+| Save | saves twice, or builds again before signing | documentation | the "same coins" line |
+| after | expects Refugium to sign or broadcast | documentation | the "Not signed" text |
 
 ## 13. Later (not in this spec)
 
@@ -2935,6 +3488,84 @@ writes a legitimate change between reads), beside key rotation (UI brainstorm ru
     for other seeds) and on reading its Standard SeedQR (four digits per word, each the
     word's BIP-39 index), §4.6.3; the mr1 thread owns that wording, and mr1 has no QR
     text yet [A7-I4, A10-N3, B10-M10].
+14. **Prerequisite for draft 23's build** (§4.1.1): mnemonic-refugium's API build
+    (`design/SPEC_mr_codec_api.md` §5, P0 to P6), merged to master, and the GUI's
+    `mr-codec` pin moved to that commit. At master 94757414 the API is specified, not
+    built. Until then no draft 23 screen can call mr.
+
+## Must-decide (draft 23)
+
+Each item has more than one reasonable answer that the sources do not settle. The
+sections above are written to each recommendation and mark the text *pending* with
+the item's id (MD23-n); Brian rules, and a ruling other than the recommendation
+changes only the sections that cite the item.
+
+- **MD23-1 Where create's entropy enters.** (a) Nowhere in Refugium: each holder makes
+  their seed on their own signer from typed words or dice, and Refugium takes only the
+  public key record (D13 kept; `seeds`, `root`, `passphrase` empty) [§8.3]; (b) on a
+  signet profile only, a seed field takes typed words (the API's `seeds`, in the secret
+  widget), a D13 exception for signet, mainnet keeping D13; (c) typed seeds on every
+  network (D13 reversed). **Recommend (a)**: it needs no exception to D13 or to
+  §4.6.1's seed rule, and the entropy rule (typed, never generated) holds outside
+  Refugium. Its cost: this round the records come from outside Refugium (a signer's
+  export at the seat's path, or `mr` on the offline computer), since signer transport
+  is not this round's; (b) would let the signet test wallets' words be typed straight
+  in.
+- **MD23-2 How create ends this round.** (a) Steps 1 to 5 only, every seed made by its
+  holder, the card minted and shown, steps 6 to 9 disabled [§8.3]; (b) keep every §8.1
+  gate, so no card can be minted until the SeedHammer fork and the Sitting image exist;
+  (c) a signet-only shortcut that also marks the setup live without steps 6 to 8.
+  **Recommend (a)**.
+- **MD23-3 Step 3's engraver gate with no creator-made seed.** (a) Not asked: no seed
+  sitting opens [§8.3]; (b) asked anyway. **Recommend (a)**: the CHIPID and revision
+  id serve only the seed sitting.
+- **MD23-4 mk1 strings.** (a) Show mr's `mk encode` lines; the holder makes the
+  strings offline [§8.3]; (b) Refugium encodes them with `mk-codec` from those lines.
+  **Recommend (a)**: `mint_mk1` is a library call that is not built (API spec §1.2
+  OUT), and (b) would compose what the library should.
+- **MD23-5 Storage without plan A5.** (a) Nothing stored; each session types its
+  inputs again, and Core keeps the watch wallet [§4.2.1, §10.3, §12.1]; (b) an
+  unencrypted file of the public inputs (card, plates, seat checks), which reveals
+  every address of the setup to whoever reads it; (c) wait for A5. **Recommend (a)**.
+- **MD23-6 The watch wallet's name.** (a) `watch-` and the set id's first 8
+  characters, so a later session finds it [§12.1]; (b) a name the holder types each
+  time; (c) a name derived from the card digest. **Recommend (a)**: neutral (§4.2), and
+  the same for a re-minted card, whose set id is the same.
+- **MD23-7 Which member Receive hands out.** (a) Member (0, 0) only (epoch 0, slot 0),
+  mr's own refusal standing when epoch 0 is not right [§12.2]; (b) the epoch
+  `mr current` would pick, which needs an `api::current` call the API does not have (a
+  cross-repo ask for mnemonic-refugium); (c) the holder picks epoch and slot.
+  **Recommend (a)** this round and (b) as the next library ask: at today's signet tip,
+  every preset's epoch 0 deadline is about 2042.
+- **MD23-8 The receive index.** (a) The smallest index 0 to 999 whose address has
+  received nothing, asked of Core [§12.2]; (b) plan A2's used-index store (not this
+  round's). **Recommend (a)**.
+- **MD23-9 An address with no signer check.** (a) On signet, show it and allow Copy,
+  with mr's "check this address on a signer's screen" line and "This version cannot
+  show it on a signer" in amber [§12.2]; (b) show no address until signer transport
+  exists. **Recommend (a)**: Receive is this round's goal, and the address is derived
+  twice (mr and Core) and compared.
+- **MD23-10 "verify: passed, but" (seats not tied).** (a) Allow watching, amber, and
+  repeat the line beside Receive [§12.1, §12.2]; (b) refuse to continue until every
+  seat is tied. **Recommend (a)**: watching is harmless, and mr itself exits 0 there.
+- **MD23-11 Send's inputs.** (a) Every confirmed output of one member, `add_inputs`
+  false [§12.3]; (b) Core's coin selection over the whole wallet, which can mix members
+  in one PSBT against §4.3. **Recommend (a)**.
+- **MD23-12 The fee rate.** (a) Typed, 1 to 1,000 sat/vB, no default [§12.3]; (b) a
+  default from `estimatesmartfee` (often empty on signet). **Recommend (a)**.
+- **MD23-13 The PSBT file's form.** (a) BIP 174's binary file form, `.psbt` [§12.3];
+  (b) base64 text. **Recommend (a)**.
+- **MD23-14 Which spending path a PSBT is for.** (a) Only the path that spends at any
+  time (`locktime` 0, Core's default sequence) [§12.3]; (b) also `after()` and
+  `older()` paths, which need the locktime or sequence set per path. **Recommend (a)**
+  this round.
+- **MD23-15 Where change goes.** (a) Member (0, 0)'s change chain at its first unused
+  index, checked by mr and Core [§12.3]; (b) the spent member's own change chain.
+  **Recommend (a)**: mr's closing checklist asks that change go to the current epoch
+  ("migrate on spend"), which this round's Receive member is.
+- **MD23-16 Restore's "why" question.** (a) Not asked this round [§12.1]: it decides
+  only the spending wallet, which this round does not have; (b) asked, with only the
+  "lost or compromised" path. **Recommend (a)**.
 
 ## 15. Fold table (draft 22)
 
