@@ -24,7 +24,7 @@ Author: Opus, medium effort (Brian approved, 2026-10-19), from the brief
 | D23-7 | Send: one unsigned PSBT | 33 |
 | D23-8 | per-screen checks; signet walk with Brian | 6 |
 
-Total: 266 named tests, of them 17 regtest rows (`#[ignore]`, `scripts/regtest.sh`;
+Total: 266 named tests, of them 15 regtest rows (`#[ignore]`, `scripts/regtest.sh`;
 Core 31.1 and 26.0, local and a new CI `regtest` job). Counts are the output of
 `python3 scripts/plan-d23-coverage.py design/IMPLEMENTATION_PLAN_mr_gui_v1.md --check`.
 
