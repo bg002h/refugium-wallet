@@ -320,3 +320,13 @@ line reads "pending" until the owning thread files the primary entry.
 - restore M2: Balance's "kept results exist" also holds after a failed run and during a run; show amounts only while N is Watching (or Watching, earlier scan).
 - restore M3: row E26 can show amounts between a Rescan's passes; show none while a Rescan runs.
 - restore M4: R10's Retry has no decided state for checks 5-7 whose content fails; classify checks 1-9 by the checks table, as Connect's Retry does.
+
+## ui-spec-d23-r10-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: thread "GUI UI spec (create/restore)"
+- Status: deferred-minor
+- Owning phase: GUI plan update (create/restore)
+- Source: review r10 of draft 23 (`design/agent-reports/ui-spec-d23-r10-restore.md`); not fixed.
+- restore M1: after row E18 ends a Check whose mr worker still runs, step 5's text is undecided ("mr is working" vs "waits for Check"), and a re-pressed Check overlaps the old worker; decide step 5's text and that only the newer worker's result is used.
+- restore N1: r9 fold record's (D) E5 cell says "step 5 is not Checked until the Check ends"; E4 keeps an earlier Check's results until it ends (record text only).

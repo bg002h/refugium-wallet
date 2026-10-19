@@ -598,7 +598,7 @@ table "Step 6's run state, per wallet N", rows E1, E5, E8, E18 and E25).
 | R7 | JSON-RPC error -4 whose message begins "Wallet is currently rescanning" ("Wallet is currently rescanning. Abort existing rescan or wait.", `src/wallet/rpc/backup.cpp` at v31.1 L368, `src/wallet/rpc/transactions.cpp` L856) | step 6's `importdescriptors` and `rescanblockchain` (items 6, 7 and 5b), and §12.2's Rescan | §12.1 item 5's Scanning state until `scanning` reads `false`, then step 6 runs again from item 2 | item 5's Scanning text | the run keeps its inputs |
 | R8 | any other JSON-RPC error (among them -1 "Rescan aborted by user." from `importdescriptors`, `src/wallet/rpc/backup.cpp` at v31.1 L413, and -1 "Rescan aborted." from `rescanblockchain`, `src/wallet/rpc/transactions.cpp` L907, after `abortrescan` or a node shutdown; and -4 with any other message), or an HTTP reply whose body is not a JSON-RPC reply | step 6's calls (items 2 to 7) and §12.2's Rescan | the state **Core refused**, with "Retry", which runs step 6 again from item 2 | "Bitcoin Core refused <method>: <error.message>" verbatim (for a body that is not a JSON-RPC reply: the HTTP status) | kept; Retry uses them |
 | R9 | as R8 | `walletcreatefundedpsbt` (§12.3) | the state **Not built** (§12.3) | "Bitcoin Core refused: " and its error message verbatim (the HTTP status for a body that is not a JSON-RPC reply) | unchanged |
-| R10 | as R8 | every other call (check 10, §12.2's Balance and Receive calls, §12.3's calls other than `walletcreatefundedpsbt`) | the state **Node error**, with "Retry", which runs checks 1 to 10 again | the Node error text above, in place of every amount and address | unchanged |
+| R10 | as R8 | every other call (check 10, Restore's Check's tip read, §12.2's Balance and Receive calls, §12.3's calls other than `walletcreatefundedpsbt`) | the state **Node error**, with "Retry", which runs checks 1 to 10 again | the Node error text above, in place of every amount and address | unchanged |
 | R11 | a JSON-RPC reply whose `error` is null | every call | its result is used | the call's own | unchanged |
 
 In none of the states of rows R1 to R10 is step 6's Watching reached or any amount shown.
@@ -3513,8 +3513,10 @@ say what that reply does to a run, a Rescan and the facts. Terms:
 - A **Rescan** is **running** from its "Rescan" press (row E15) until row E13, E18,
   E21 or E22 ends it; it is not a run.
 - A **Check** is **running** from its press (row E4) until its `api::verify` and,
-  when verify's code is 0, its `api::export` have ended, or until row E18 ends it
-  with no result; it is a Core job (§4.2.1 "One Core job at a time"), not a run.
+  when verify's code is 0, its tip read and its `api::export` have ended; until its
+  tip read gets a reply of row R10 (row E24); or until row E18 ends it. A Check
+  ended by row E24 or E18 gives no result. It is a Core job (§4.2.1 "One Core job
+  at a time"), not a run.
 - **N's session facts.** Refugium keeps two facts per wallet name N, in memory, set
   and cleared only by the rows below and by item 6, which sets "N import unfinished"
   before its first call. Rows E18 (Reconnecting) and E25 (Connect) clear both facts
@@ -3552,7 +3554,7 @@ say what that reply does to a run, a Rescan and the facts. Terms:
 | E21 | run at items 5b, 6 or 7, or a Rescan running | a reply of row R7 to one of its calls | run in progress: item 5's Scanning, then item 2 (as row R7 says); a Rescan running ends | item 5's Scanning text | unchanged | unchanged |
 | E22 | run in progress, or a Rescan running | a reply of row R8 to one of its calls | no run and no Rescan | **Core refused**, with "Retry" (row E6) | unchanged | unchanged |
 | E23 | run in progress, or a Rescan running | a reply of row R11 to one of its calls | unchanged: the result is used and the next item runs (a Rescan: its next pass or its end, row E13) | the item's own | unchanged | unchanged |
-| E24 | any | a reply of row R9 or R10 (calls of no run and no Rescan) | unchanged (row R10's Retry runs checks 1 to 10 again; their replies are rows E18, E24 and E26) | as row R9 or R10 | unchanged | unchanged |
+| E24 | any | a reply of row R9 or R10 (calls of no run and no Rescan) | unchanged (row R10's Retry runs checks 1 to 10 again; their replies are rows E18, E24 and E26); a reply of row R10 to a running Check's tip read ends that Check with no result: step 5 shows verify's panel, then row R10's Node error text, and its state before Check (steps 5 and 6's results unchanged); Check is enabled again once the node is Synced | as row R9 or R10 | unchanged | unchanged |
 | E25 | no run in progress, no Rescan running, no Check running and not Reconnecting (otherwise Connect and Retry are disabled, rows E2 and E3) | the holder presses Connect on the Node screen (Restore's step 1, §4.2.1), or the Retry of a state that its checks gave (§4.2.1's checks table; row R10's Retry is row E24, Give-up's is row E28) | no run; checks 1 to 9 run, classified by §4.2.1's checks table; every reply to a call still in flight is row R0's (dropped, row E27); a Check still running gives no result; check 10 and §12.2's refresh stop until a run next reaches Watching or Watching, earlier scan | the Node screen's states (§4.2.1); once Synced, the open Restore step's own state (step 5 waits for Check), and §12.2's and §12.3's screens show §12.2's check-again text | every wallet's two facts cleared and its amber text off, as row E18 | steps 5 and 6's results cleared, as row E1: no kept results |
 | E26 | any | a reply of row R11 to a call of no run and no Rescan (check 10, §12.2's and §12.3's calls, Check's tip read) | unchanged: no run or Rescan starts or ends; the result is used by its screen | the call's own (check 10 with `scanning` false: §12.2's amounts and addresses, N's amber text above them while it is on; otherwise check 10's Scanning text) | unchanged | unchanged |
 | E27 | any | a reply of row R0 (to a call in flight when Reconnecting started or Connect was pressed) | unchanged: the reply is dropped | unchanged | unchanged | unchanged |
