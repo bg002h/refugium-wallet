@@ -38,7 +38,7 @@ refugium-view = { path = "crates/refugium-view" }
 # Plan A0: the online build takes mr-codec WITHOUT the `sitting` feature
 # (plan A0d/D13; the feature itself arrives with plan M0d). Pinned by git rev
 # to mnemonic-refugium master a63892c.
-mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "a63892ccdda56775faaa786bd844821ac9b0a76c", default-features = false }
+mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "f8f8b786cc1936ea6f323f86917987ea2dfffa91", default-features = false }
 
 # Repeated exactly from mnemonic-refugium's workspace (a63892c): md-codec's own
 # `[patch]` does not apply to a dependent workspace, and mr-codec's does not
