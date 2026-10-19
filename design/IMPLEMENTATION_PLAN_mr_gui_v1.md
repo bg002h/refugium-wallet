@@ -5,8 +5,9 @@
 > wallet, Balance, Receive and an unsigned PSBT, on signet; refugium-wallet PR 20, main
 > 54d35b3) as a **slim plan** (Brian, 2026-10-19: the spec holds every decision, the
 > plan only order, tests, gates and commit shapes; Opus implements and stops on
-> anything undecided), with its must-decides PMD-1 to PMD-7 and the dispositions of
-> draft 23's deferred Minors. Everything else below is draft 8's, unchanged.
+> anything undecided), with its rulings PMD-1 to PMD-7 (Brian, 2026-10-19; PMD-5:
+> cookie sign-in only this round) and the dispositions of draft 23's deferred Minors.
+> Everything else below is draft 8's, unchanged.
 > Draft 8 (2026-10-05): Draft 1 (117abda) was reviewed in round R0 (lens A,
 > facts: 0C/6I/14M/5N; lens B, coverage and sequencing: 2C/15I/11M/4N; reports
 > `design/agent-reports/PLAN-R0-A.md`, `PLAN-R0-B.md`). Draft 2 (b0ebc6a) folded every
@@ -2979,8 +2980,8 @@ the codec API); `design/SPEC_mr_codec_api.md` at 922027fe, identical to 94757414
 plan's author).
 
 **Who builds it.** One Opus implementer, in a git worktree off `/tmp`, test-first,
-under "Implementer protocol" below. The build does not start until Brian has ruled on
-PMD-1 to PMD-7 (must-decides, below).
+under "Implementer protocol" below. Brian ruled PMD-1 to PMD-7 on 2026-10-19 (rulings,
+below); the build follows them.
 
 #### D23 crates and seams (fixed here, not by the implementer)
 
@@ -3125,7 +3126,7 @@ RED tests, `crates/refugium-node/tests/transport.rs`:
 | `cookie_read_before_every_request` | §4.2.1 Replies after Connect | a cookie file rewritten between two calls: the second call carries the new cookie |
 | `no_read_timeout` | §4.2.1 timeouts | a reply after 12 seconds is used |
 | `connect_timeout_is_10s` | §4.2.1 timeouts | the client's connect timeout is 10 seconds (the configured value is asserted; no wall-clock wait) |
-| `default_cookie_paths` | §4.2.1 Node fields; PMD-7c, PMD-7f | per OS, the default is the first existing path in the spec's order (as PMD-7c rules); with none, as PMD-7f rules |
+| `default_cookie_paths` | §4.2.1 Node fields; PMD-7c, PMD-7f | per OS, the default is the first existing path: Linux and macOS the spec's path; Windows `%APPDATA%\Bitcoin\signet\.cookie` first, then `%LOCALAPPDATA%\Bitcoin\signet\.cookie` (PMD-7c); with none existing, the field shows the OS's first default path and check 1 names it (PMD-7f) |
 | `default_port_38332` | §4.2.1 Node fields | the Port default is 38332 |
 
 RED tests, `crates/refugium-node/tests/checks.rs` (the checks table; `CHK-n` ids are
@@ -3133,7 +3134,7 @@ the table's # column):
 
 | Test | Pins | Expected |
 |---|---|---|
-| `check_1_cookie_unreadable` | CHK-1 | the Cookie unreadable text with the path |
+| `check_1_cookie_unreadable` | CHK-1; PMD-5 | the Cookie unreadable text with the path, verbatim (it names no other sign-in) |
 | `check_2_not_reachable` | CHK-2 | the Not reachable text with the port |
 | `check_2a_starting` | CHK-2a | -28 to `getnetworkinfo`: the Starting text with Core's message verbatim; checks re-run every 5 seconds (fake clock) |
 | `check_3_wrong_credentials` | CHK-3 | HTTP 401: "The node refused these credentials." |
@@ -3149,7 +3150,7 @@ the table's # column):
 | `check_node_error_at_connect` | CHK-NE | at Connect, a non-JSON-RPC body and an RPC error not named in the table each give the Node error text with "Retry" |
 | `synced_means_checks_1_to_9` | §4.2.1 | Synced only when checks 1 to 9 passed |
 | `signet_challenge_shown_not_compared` | §4.2.1 | the challenge is read from `getblockchaininfo` (version 290000 or more) or `getblocktemplate` with rules `["segwit","signet"]` (below 290000), shown, and never compared |
-| `checks_6_7_rerun` | CHK-6, CHK-7; PMD-7m | as PMD-7m rules |
+| `checks_6_7_rerun` | CHK-6, CHK-7; PMD-7m | in states 6 (Syncing) and 7 (Tip old) the checks re-run by themselves every 5 seconds, as in 2a (fake clock) |
 
 RED tests, `crates/refugium-node/tests/replies.rs` (`R0` to `R11` are the table's rows):
 
@@ -3161,7 +3162,7 @@ RED tests, `crates/refugium-node/tests/replies.rs` (`R0` to `R11` are the table'
 | `reply_r2_warmup` | R2 | -28 after Connect: as R1 |
 | `reply_r3_wallet_not_found` | R3 | -18: as R1 |
 | `reply_r4_no_reply` | R4; FOLLOWUPS r2 send M-3 | connection refused, and a connection closed before a reply: as R1, for a Send call too |
-| `reply_r4_http_503` | R4; PMD-7k | as PMD-7k rules |
+| `reply_r4_http_503` | R4; PMD-7k | HTTP 503 (Core shutting down) is row R4: as R1 |
 | `reply_r5_wallet_already_loading` | R5 | to `loadwallet` only: step 6 again from item 2 after 2 seconds; the loading text; to another call it is R8 or R10 |
 | `reply_r6_already_loaded` | R6 | -35 to `loadwallet`: step 6 goes on at item 4 |
 | `reply_r7_currently_rescanning` | R7 | -4 "Wallet is currently rescanning…" to `importdescriptors`, `rescanblockchain` or Rescan: item 5's Scanning state, then item 2 |
@@ -3180,14 +3181,14 @@ RED tests, `crates/refugium-node/tests/reconnect.rs`:
 | `reconnecting_reruns_checks_every_5s` | Reconnecting item 2 | checks 1 to 9 every 5 seconds while one fails; check 1 re-reads the cookie |
 | `reconnecting_end_runs_no_step6` | Reconnecting item 3 | when checks pass, Reconnecting ends and no step 6 runs; check 10 and the refresh wait for the next Watching |
 | `giveup_after_10_minutes` | Give-up; JR-22 | at 10 minutes (fake clock) the Give-up text and the failing check's text, with Retry, which starts Reconnecting again |
-| `giveup_userpass_wrong_credentials` | Give-up | with user name and password, a 401 after restart shows Wrong credentials until Give-up |
 | `one_core_job_at_a_time` | JOB-1 (One Core job at a time) | while any job (run, Rescan, Check, Reconnecting, Connect) runs, the lock refuses another and the inputs the spec lists report disabled |
 
 RED tests, `crates/mr-gui/tests/node_screen.rs`:
 
 | Test | Pins | Expected |
 |---|---|---|
-| `node_screen_fields` | §4.2.1 Node fields; PMD-5 | Address `127.0.0.1` shown, not editable; Port; Sign in with (Cookie file default); User name and Password only for that choice, Password as PMD-5 rules |
+| `node_screen_fields` | §4.2.1 Node fields; PMD-5 | Address `127.0.0.1` shown, not editable; Port; Sign in with "Cookie file" shown, not editable; Cookie file (a path) |
+| `node_screen_cookie_signin_only` | §4.2.1 Node fields; PMD-5 | the Node screen offers cookie sign-in only: no other sign-in choice, and no User name or Password field exists in the screen's element tree |
 | `node_screen_only_when_defaults_fail` | §4.2.1 | start tries the defaults once; the screen opens only on failure, from the start screen's "Connect to your node" and from any screen needing the node |
 | `node_screen_state_text_and_retry` | §4.2.1 | each state's text; the status bar shows the state name; Retry re-runs the checks |
 | `node_states_6_7_9_reach_other_screens` | §4.2.1 States 6, 7 and 9 | every screen needing no node data is reachable; Create's step 4 and Restore's Check wait |
@@ -3223,20 +3224,20 @@ records) unless named:
 | `create_step1_guided_presets` | §8.3 step 1 | Guided offers `owner-heir`, `2of3-heir`, `3of5-2heirs`; `preset` `"none"` |
 | `create_step1_advanced_choices` | §8.3 step 1 | Advanced adds the three `-tr` forms and the slot table `none` or `classic` |
 | `create_step1_manual_disabled` | §8.3 step 1, MD23-18 | Manual shown disabled with "Manual (your own template) is not part of this version." |
-| `create_step1_advanced_to_guided` | PMD-7i | as PMD-7i rules |
+| `create_step1_advanced_to_guided` | PMD-7i | Advanced to Guided: a `-tr` preset becomes its `wsh` form (a step 1 change: every key field cleared) and ticked consents drop |
 | `create_step2_role_values` | §8.3 step 2, Tokens; JC-10 | `role` values in mr's grammar with tokens `creator`, `cosigner1…`, `heir1…`, `helper1…` in row order; the typed name never reaches the request |
 | `create_step2_seat_map` | §8.3 step 2 | `seat_map` is the seats' letters in seat order, comma-separated |
 | `create_step2_heir_card` | §8.3 step 2 | `heir_card` values `<token>=sealed`, `=executor:<helper token>`, `=open` |
 | `create_step2_sibling_tick` | §8.3 step 2 | the tick sets `no_other_cards_on_these_paths` |
-| `create_step2_sibling_list` | §8.3 step 2; PMD-2 | as PMD-2 rules |
-| `create_step2_complete` | PMD-7d | as PMD-7d rules |
+| `create_step2_sibling_list` | §8.3 step 2; PMD-2 | no sibling list is offered (no `sibling` or `sibling_keys` field on the screen; the request leaves them empty): only the tick; without it, mr's refusal stands |
+| `create_step2_complete` | PMD-7d | Continue is enabled only when every row has a role, every seat a letter, and the sibling question is answered; mr judges the rest at step 3's path call |
 | `create_step2_letter_field` | §8.3 The seed's letter | A to P either case, stored upper; anything else "A seed's letter is one letter, A to P." |
 | `create_step2_letter_table` | §8.3 The seed's letter; JC-11; FOLLOWUPS r3 create N-1 | the header line and 16 lines from `mr_codec::seeds::block_table()`, each indented two spaces, under the hint; equal to the spec's quoted first and last lines |
 | `create_step3_path_line` | §8.3 The path for each seat | at step 3's opening and after a step 1 or 2 change, a call with `keys.keys` empty: code 1, the line beginning `mr: create needs a key for every seat:` shown verbatim under "Export each seat's key at this path" with the `--keys` legend; no refusal state |
 | `create_step3_path_line_other_result` | §8.3 | another result is shown as step 4 shows code 1 or 2, under "Correct what mr names before the paths can be shown." |
 | `create_step3_path_line_waits_for_synced` | §8.3 | not Synced: "The path for each seat's key shows once your node is synced (Node: <state>)." and no call |
 | `create_step3_slip132_refused` | §8.3 A key in another wallet's form; JC-5 | each of the eight prefixes, after an optional `[…]` origin: the refusal text with the four letters; no call; the seat has no record |
-| `create_step3_key_normalisation` | PMD-7h | as PMD-7h rules |
+| `create_step3_key_normalisation` | PMD-7h | a key field's text: the §12.1 whitespace rule, then a leading `@<j>=` equal to the field's own seat dropped and any other `@<k>=` refused with "This key is labelled for seat @<k>: paste it into that seat's field.", then the SLIP-132 check |
 | `create_step3_seed_refused` | JC-1 | seed words or `ms1` in a key field: refused and cleared, the seed rule's text |
 | `create_step3_mk1_plate_accepted` | JC-2 | an mk1 plate in a key field reaches `keys.keys` as `@<j>=<plate>` |
 | `create_step3_keys_values` | §8.3 step 3 | `keys.keys` is one `@<j>=<record>` per seat, typed numbering |
@@ -3244,7 +3245,7 @@ records) unless named:
 | `create_key_cleared_on_letter_change` | Key fields after a change; JC-4 | only that seat's field cleared |
 | `create_keys_cleared_on_participant_change` | Key fields after a change | adding or removing a participant clears every key field |
 | `create_keys_kept_on_other_step2_change` | Key fields after a change | name, heir card mode and sibling answer changes keep them |
-| `create_cleared_text_lifetime` | PMD-7j | as PMD-7j rules |
+| `create_cleared_text_lifetime` | PMD-7j | the "Cleared…" text goes when the field is next edited |
 | `create_step4_mint_disabled` | §8.3 Gating; JC-7 | without a record for every seat or a Synced node: Mint disabled with "Mint waits for a key record for every seat and a synced node (Node: <state>)." |
 | `create_step4_request_tip` | §8.3 step 4 | `height` and `time` are the node's `blocks` and `mediantime`, read at Mint |
 | `create_step4_minted` | §8.3 What step 4 shows | code 0 with a card: Minted, "Set id", "Card digest", each card string on its own line, then the panel, the "exist only on this screen" text and the two buttons |
@@ -3271,7 +3272,7 @@ RED tests, `crates/mr-gui/tests/create_round_behaviour.rs`:
 | Test | Pins | Expected |
 |---|---|---|
 | `create_close_question_unsaved` | §8.3 Minted; JC-9 | closing with a Minted card neither saved nor printed asks "Close Refugium? The card is not saved anywhere." with "Close" and "Go back" |
-| `create_print_button` | §8.3 Minted; PMD-3 | as PMD-3 rules |
+| `create_print_button` | §8.3 Minted; PMD-3 | "Print…" is shown disabled with "Printing is not part of this version: save the text file and print it."; the close question counts only Save |
 | `create_screens_render_model` | lane U rule | each step renders the model's texts verbatim (spot checks per step) |
 
 GREEN: every row passes; `crates/refugium-view/src/fixtures/wizard.rs`'s stand-in
@@ -3289,7 +3290,7 @@ RED tests, `crates/refugium-view/tests/restore_check.rs`:
 |---|---|---|
 | `restore_card_line_mr1` | What each field accepts; JR-2 | a line not beginning `mr1` (either case): "Line <n> is not a card string: a card string begins with mr1."; not echoed or kept |
 | `restore_card_capitals_and_spaces` | JR-1 | capitals and group spaces pass to mr; verify passes on `CARD` in capitals |
-| `restore_blank_lines` | PMD-7e | as PMD-7e rules |
+| `restore_blank_lines` | PMD-7e | a blank Card-strings line or an empty entry is dropped, not refused |
 | `restore_digest_field` | What each field accepts | 16 hex digits once spaces are removed, either case; otherwise the digest text |
 | `restore_digest_sent_without_spaces` | FOLLOWUPS r1 restore M5 | `digest` holds the 16 digits with no spaces |
 | `restore_digest_empty_allowed` | JR-3 | empty: `digest` unset |
@@ -3339,8 +3340,8 @@ RED tests, `crates/refugium-view/tests/restore_watch.rs` (items; scripted Core):
 | `watch_item6_import_failed` | item 6 | an entry with `success` false: Import failed, the text and each failed `error.message` verbatim |
 | `watch_item7_rescan_rule` | item 7; FOLLOWUPS r1 restore M4 | `txcount` read before the first `importdescriptors` call and after the last; while the last read exceeds the one before, `rescanblockchain` and "Bitcoin Core is scanning again: it found transactions." |
 | `watch_5b_and_rescan_txcount` | items 5b and 7, §12.2 Rescan; FOLLOWUPS r2 restore M2 | for 5b and Rescan, the "before" read is taken before the first `rescanblockchain` |
-| `watch_5b_progress` | item 5b; PMD-7n | as PMD-7n rules |
-| `watch_poll_replies` | item 6, R8; PMD-7l | as PMD-7l rules |
+| `watch_5b_progress` | item 5b; PMD-7n | 5b's first `rescanblockchain` shows item 6's progress text and polls every 2 seconds |
+| `watch_poll_replies` | item 6, R8; PMD-7l | a reply to item 6's 2-second `getwalletinfo` poll other than R1 to R4 and R11 is ignored and the poll goes on; the run ends only by its items' own calls |
 | `watch_item8_watching` | item 8 | Watching; Continue opens §12.2 |
 | `watch_each_session_current_tip` | §12.1 after the table | a new session reruns steps 5 and 6 at the current tip |
 
@@ -3373,7 +3374,7 @@ After, Screen and text, N's facts and amber, and Step 5 and 6 results, every col
 | `run_e21_r7_rescanning` | E21; JR-18 |
 | `run_e22_r8_core_refused` | E22 |
 | `run_e23_r11_result_used` | E23 |
-| `run_e24_r9_r10_no_run` | E24; FOLLOWUPS r11 restore M1, M2 (Check enabled again once R10's Retry has passed checks 1 to 9); PMD-7q |
+| `run_e24_r9_r10_no_run` | E24; FOLLOWUPS r11 restore M1, M2 (Check enabled again once R10's Retry has passed checks 1 to 9); PMD-7q (step 5's "Set id" and "Card digest" lines not shown) |
 | `run_e25_connect` | E25; JR-21 |
 | `run_e26_r11_no_run` | E26 |
 | `run_e27_r0_dropped` | E27 |
@@ -3409,8 +3410,8 @@ RED tests, `crates/refugium-view/tests/balance.rs` and `receive.rs`:
 | Test | Pins | Expected |
 |---|---|---|
 | `balance_shown_only_when` | BAL-1 | amounts only while Synced, check 10 passes and kept results exist; otherwise that state's text; without kept results the check-again text |
-| `balance_amounts_while_watching` | BAL-1; PMD-7o | as PMD-7o rules |
-| `balance_no_amounts_during_rescan` | BAL-1, E26; PMD-7p | as PMD-7p rules |
+| `balance_amounts_while_watching` | BAL-1; PMD-7o | amounts only while N is Watching or Watching, earlier scan; in every other state of N, none |
+| `balance_no_amounts_during_rescan` | BAL-1, E26; PMD-7p | during a Rescan, between its passes too, no amounts: check 10's Scanning text in their place |
 | `balance_uses_kept_results_export` | BAL-1; FOLLOWUPS r8 restore M2 | after a Check while Watching (E4), §12.2 still uses the kept results' descriptors until E5 |
 | `amounts_from_decimal_text` | BAL-2; FOLLOWUPS r2 send M-1 | `amount`, `fee`, `value` and the `getbalances` fields read from their JSON text, never an `f64`: `0.00150000` is 150,000 sat and `20999999.97690000` is 2,099,999,997,690,000 sat exactly; shown with 8 decimals and "sBTC" |
 | `balance_filter_and_split` | BAL-3 | only outputs whose `parent_descs` include an exported descriptor count; `confirmations` ≥ 1 Confirmed, 0 Unconfirmed |
@@ -3419,7 +3420,7 @@ RED tests, `crates/refugium-view/tests/balance.rs` and `receive.rs`:
 | `balance_refresh` | BAL-6 | on open, on Refresh, every 60 seconds while open |
 | `balance_rescan` | BAL-6, E15, E13 | `rescanblockchain`, then item 7's rule; its end clears N's amber text only |
 | `balance_amber_earlier_scan` | BAL-1, item 5a | the 5a amber text above every amount while it holds |
-| `receive_descriptor_r` | RCV-1; FOLLOWUPS r9 restore M1; PMD-7a, PMD-7b | R is the kept results' `WatchDescriptor` whose label begins `member (0, 0) ` and `change` false; several or none as PMD-7a and PMD-7b rule |
+| `receive_descriptor_r` | RCV-1; FOLLOWUPS r9 restore M1; PMD-7a, PMD-7b | R is the kept results' `WatchDescriptor` whose label begins `member (0, 0) ` and `change` false; several: the first in export order (shape 0, PMD-7a); none: the state **No member (0, 0)**, "mr listed no receive descriptor for member (0, 0). This version cannot hand out an address for this setup.", Receive and Send's change step stopped with it (PMD-7b) |
 | `receive_smallest_unused_index` | RCV-2, MD23-8 | `deriveaddresses` on R at `[i, i]` and `getreceivedbyaddress` minconf 0: the smallest i with 0 |
 | `receive_no_unused_address` | RCV-2 | 0 to 999 all used: the No unused address text |
 | `receive_api_address_request` | RCV-3 | card, keys and seat checks of §12.1, epoch 0, slot 0, index i, `change` false, the node's tip; other fields default |
@@ -3457,10 +3458,10 @@ RED tests, `crates/refugium-view/tests/send.rs`:
 | `send_from_none` | SND-3 | "No member has confirmed funds yet." |
 | `send_from_taproot_greyed` | SND-3, MD23-17; JS-3 | the taproot text, not selectable |
 | `send_from_no_anytime_greyed` | SND-3; JS-4 | the "No path of this member spends at any time…" text |
-| `send_from_both_failing` | SND-3; PMD-7g | as PMD-7g rules |
+| `send_from_both_failing` | SND-3; PMD-7g | a `tr(` member with no any-time part gives the taproot text (From's first test) |
 | `send_payto_invalid` | SND-4; JS-1 | `validateaddress` `isvalid` false: the refusal text, no `getaddressinfo`, Build disabled |
 | `send_payto_checked_blur_and_build` | SND-4 | `validateaddress` on focus loss and again on Build |
-| `send_payto_trim` | SND-4; PMD-7s | as PMD-7s rules |
+| `send_payto_trim` | SND-4; PMD-7s | spaces and line breaks are removed at both ends of Pay to before `validateaddress` |
 | `send_payto_getaddressinfo_on_n` | SND-8; FOLLOWUPS r1 send M-3, r6 send M-3 | `getaddressinfo` is called on wallet N's endpoint, only after `isvalid` true for the same text |
 | `send_payto_ismine_warning` | SND-8; JS-5 | `ismine` true: "This address belongs to this setup."; Build allowed |
 | `send_payto_testnet_address` | JS-2 | a `tb1q…` address is valid on signet and used as typed |
@@ -3504,8 +3505,8 @@ RED tests, `crates/mr-gui/tests/round_screens.rs` plus the existing harness file
 | `round_screens_contrast` | lane U | text 4.5:1, controls 3:1 on every new screen |
 | `round_screens_min_target` | lane U | every control at least 44 px |
 | `round_screens_keyboard` | lane U | keyboard-only traversal with the focus ring visible |
-| `round_screens_accessible_names` | lane U, PMD-5 | every icon-only control named; the Password field as PMD-5 rules |
-| `round_entry_points` | PMD-6 | as PMD-6 rules |
+| `round_screens_accessible_names` | lane U | every icon-only control named |
+| `round_entry_points` | PMD-6 | the start screen shows one "Signet" profile with "Create a setup", "Open a setup from its plates" and "Connect to your node"; the stand-in dashboard, its sidebar and the stand-in wizard steps are reachable only through the existing test hooks; Balance is reached from Restore step 6 |
 | `mr_gui::xvfb::xvfb_round_restore_window` (`crates/mr-gui/tests/xvfb.rs`) | lane U | a real window opens Restore, Balance and Send |
 
 There is no mockup for these screens (the mockups predate R1), so no screenshot
@@ -3734,8 +3735,8 @@ Totals: Checks table (§4.2.1): 12 rows, 16 row-test links; Replies after Connec
 Every open item of `ui-spec-d23-r1-deferred-minors` to `ui-spec-d23-r11-deferred-minors`
 and `ui-spec-d23-r9-must-decide`, whose owning phase was "GUI plan update
 (create/restore)". **Assigned**: built in that phase, with the named test, as the
-reading the frozen spec already gives. **PMD-7x**: needs Brian's ruling (below); built
-in that phase to the ruling. **Deferred**: spec text with no build effect, or a change
+reading the frozen spec already gives. **PMD-7x**: ruled by Brian 2026-10-19 (below);
+built in that phase to the ruling. **Deferred**: spec text with no build effect, or a change
 to decided behaviour that fails closed; owning phase "UI spec draft 24" (the next spec
 round after this build). **Closed**: an earlier fold closed it; the named test
 confirms.
@@ -3755,7 +3756,7 @@ confirms.
 | r1 restore M5 (digest spaces) | Assigned: sent as its 16 digits | D23-4 | `restore_digest_sent_without_spaces` |
 | r1 restore M6 (no member (0, 0) descriptor) | PMD-7b | D23-6 | `receive_descriptor_r` |
 | r1 send M-1 (Windows cookie order) | PMD-7c | D23-2 | `default_cookie_paths` |
-| r1 send M-2 (check 1's `rpcauth` wording) | Deferred (spec text) | UI spec draft 24 | none |
+| r1 send M-2 (check 1's `rpcauth` wording) | Closed: PMD-5's ruling removes the user name and password clause from check 1's text (spec §4.2.1) | D23-2 | `check_1_cookie_unreadable` |
 | r1 send M-3 (`getaddressinfo` endpoint) | Assigned: on wallet N, as every wallet call of the round | D23-7 | `send_payto_getaddressinfo_on_n` |
 | r2 create M-1 (`-tr` offered, Send refuses it) | Deferred (spec text) | UI spec draft 24 | none |
 | r2 create M-2 (sibling tick wording) | Deferred (spec text) | UI spec draft 24 | none |
@@ -3821,101 +3822,83 @@ confirms.
 | r11 restore M2 (when Check is enabled after E24) | Assigned: once R10's Retry has passed checks 1 to 9 (Synced) | D23-5 | `run_e24_r9_r10_no_run` |
 | r11 restore N1 (Set id lines after E24) | PMD-7q | D23-5 | `run_e24_r9_r10_no_run` |
 
-#### D23 must-decides (Brian rules before the build starts)
+#### D23 rulings (Brian 2026-10-19)
 
-Each has more than one reasonable answer the spec does not settle and that a phase
-needs; the rows that depend on one say so. Recommendations are the author's.
+These were the plan's must-decides. Brian ruled them on 2026-10-19; the rulings bind,
+and the rows that depend on one name it.
 
-- **PMD-1 The network seam for regtest rows.** The round is signet only (§4.2.1), but
-  Core regtest is the only node CI can run (a fresh private signet stays in initial
-  block download). (a) `refugium-node` and the mr calls take one network value fixed
-  to Signet in the binary; the regtest rows alone construct it as Regtest (chain
-  `regtest`, port 18443, `Network::Regtest` for mr), through a constructor behind a
-  `test-regtest` cargo feature that no release build enables (the regtest job checks it
-  with `cargo tree -e features`); (b) no
-  regtest rows: fake-Core tests only, plus the D23-8 signet walk; (c) a private signet
-  with a mining script in CI. **Recommend (a)**: the spec's own Core claims were run
-  on regtest; (b) leaves the scan, import and PSBT sequences untested against a real
-  Core. If mr refuses a signet-minted card on `Network::Regtest`, the regtest rows use
-  a card minted on regtest from the same records, and the implementer reports it.
-- **PMD-2 The sibling list's form** (FOLLOWUPS r1 create M-3). §8.3 step 2 says one
-  `sibling` value per card and its plates in `sibling_keys`, with `card_order` and
-  `key_owner` as the API spec §3.6 says, but not the fields. (a) Per listed card, a
-  "Card strings" field and a "Plates" field with Restore's acceptance rules (§12.1),
-  `sibling` the card's lines joined by one space; (b) not offered this round: only the
-  tick, and without it mr's refusal stands; (c) one free-text field per card passed
-  as typed. **Recommend (b)**: every seed this round is new, the tick covers the
-  journey, and (a) needs field texts and an md1 keyless case the spec does not give.
-- **PMD-3 "Print…" this round** (§8.3 Minted; §10.4). Slint has no print API and the
-  plan's A11 print export is not built. (a) "Print…" is shown disabled with "Printing
-  is not part of this version: save the text file and print it." and the close
-  question counts only Save; (b) "Print…" writes a PDF through a new crate; (c) it
-  opens the saved text file with the OS's default program. **Recommend (a)**.
-- **PMD-4 The save dialogs** ("Save as text file…", "Save unsigned PSBT…"). No native
-  file dialog crate is in the graph. (a) An in-app dialog: a path field with the
-  default name in the home directory, "Save", and the replace question; (b) the `rfd`
-  crate (new to the graph, a portal or GTK dependency on Linux, a G-13 and deny
-  change). **Recommend (a)**.
-- **PMD-5 The Password field** (§4.2.1 "Password in the secret widget (§10.1)"). U1's
-  full secret widget (A5's locked arena, the memory scan, capture exclusion) is not
-  built. (a) This round: masked, IME and spellcheck off, kept out of history,
-  accessible as "Password, hidden" with no length, held in a `Zeroizing<String>`
-  outside Slint once read; U1's remaining parts stay U1's (secret handling does not
-  gate, so a gap is a follow-up); (b) build U1's widget first. **Recommend (a)**.
-- **PMD-6 Where the round's screens start, and the stand-in dashboard.** The shipped
-  shell shows plan U2's dashboard on stand-in data, which would show invented amounts
-  beside real ones. (a) The start screen shows one "Signet" profile with "Create a
-  setup", "Open a setup from its plates" and "Connect to your node"; the stand-in
-  dashboard, its sidebar and the stand-in wizard steps are reachable only through the
-  existing test hooks; Balance is reached from Restore step 6; (b) keep the dashboard
-  reachable with a "sample data" band. **Recommend (a)** (§4.2 "Amounts and dates are
-  never invented").
-- **PMD-7 Minors whose fix needs a ruling** (one ruling may take them all as
-  recommended):
+- **PMD-1 The network seam for regtest rows. Ruled (Brian 2026-10-19):** `refugium-node`
+  and the mr calls take one network value fixed to Signet in the binary; the regtest
+  rows alone construct it as Regtest (chain `regtest`, port 18443, `Network::Regtest`
+  for mr), through a constructor behind a `test-regtest` cargo feature that no release
+  build enables (the regtest job checks it with `cargo tree -e features`). If mr
+  refuses a signet-minted card on `Network::Regtest`, the regtest rows use a card
+  minted on regtest from the same records, and the implementer reports it.
+- **PMD-2 The sibling list's form** (FOLLOWUPS r1 create M-3). **Ruled (Brian
+  2026-10-19):** not offered this round: only the tick
+  (`no_other_cards_on_these_paths`), and without it mr's refusal stands.
+- **PMD-3 "Print…" this round** (§8.3 Minted; §10.4). **Ruled (Brian 2026-10-19):**
+  "Print…" is shown disabled with "Printing is not part of this version: save the text
+  file and print it.", and the close question counts only Save.
+- **PMD-4 The save dialogs** ("Save as text file…", "Save unsigned PSBT…"). **Ruled
+  (Brian 2026-10-19):** an in-app dialog: a path field with the default name in the
+  home directory, "Save", and the replace question. No file-dialog crate is added.
+- **PMD-5 Sign-in on the Node screen** (§4.2.1). **Ruled (Brian 2026-10-19), replacing
+  the plan's recommendation:** this round the Node screen signs in with Core's cookie
+  file only. The "User name and password" choice, its User name and Password fields and
+  any secret widget are not in this round; the cookie file's default path and its
+  handling are §4.2.1's, unchanged. Tests: `node_screen_fields`,
+  `node_screen_cookie_signin_only`; no test of user name and password sign-in. RPC
+  user name and password sign-in comes in a later GUI round, with U1's secret handling
+  (FOLLOWUPS `gui-rpc-user-password-signin`).
+- **PMD-6 Where the round's screens start, and the stand-in dashboard. Ruled (Brian
+  2026-10-19):** the start screen shows one "Signet" profile with "Create a setup",
+  "Open a setup from its plates" and "Connect to your node"; the stand-in dashboard,
+  its sidebar and the stand-in wizard steps are reachable only through the existing
+  test hooks; Balance is reached from Restore step 6 (§4.2 "Amounts and dates are never
+  invented").
+- **PMD-7 Minors whose fix needed a ruling. Ruled (Brian 2026-10-19):** each as below.
   - **7a** (r1 restore M1) several member (0, 0) receive descriptors (a multi-shape
-    card): **recommend** the first in export order (shape 0).
-  - **7b** (r1 restore M6) no member (0, 0) receive descriptor: **recommend** the
-    state **No member (0, 0)**, "mr listed no receive descriptor for member (0, 0).
-    This version cannot hand out an address for this setup.", Receive and Send's
-    change step stopped with it.
-  - **7c** (r1 send M-1) the Windows cookie order: **recommend** `%APPDATA%` first,
-    then `%LOCALAPPDATA%` (Core 28 keeps the old directory when it exists).
-  - **7d** (r2 create M-3) when step 2 is complete: **recommend** Continue enabled
-    when every row has a role, every seat a letter, and the sibling question is
-    answered; mr judges the rest at step 3's path call.
-  - **7e** (r2 restore M4) a blank Card-strings line or an empty entry: **recommend**
-    dropped, not refused.
-  - **7f** (r2 send M-4) no default cookie exists: **recommend** the field shows the
-    OS's first default path and check 1 names it.
-  - **7g** (r2 send N-1) a `tr(` member with no any-time part: **recommend** the
-    taproot text (From's first test).
-  - **7h** (r3 create M-2, r4 create M-3) a key field's text: **recommend** the §12.1
-    whitespace rule, then a leading `@<j>=` equal to the field's own seat dropped and
-    any other `@<k>=` refused with "This key is labelled for seat @<k>: paste it into
-    that seat's field.", then the SLIP-132 check.
-  - **7i** (r5 create M-1) Advanced to Guided: **recommend** a `-tr` preset becomes its
-    `wsh` form (a step 1 change: every key field cleared) and ticked consents drop.
-  - **7j** (r5 create N-1) the "Cleared…" text: **recommend** it goes when the field is
-    next edited.
-  - **7k** (r5 restore M3) HTTP 503 (Core shutting down): **recommend** row R4
-    (Reconnecting).
-  - **7l** (r6 restore M1) replies to step 6's 2-second `getwalletinfo` poll:
-    **recommend** any reply other than R1 to R4 and R11 is ignored and the poll goes
-    on; a run ends only by its items' own calls.
-  - **7m** (r6 send M-1) states 6 and 7: **recommend** the checks re-run every 5
-    seconds, as in 2a.
-  - **7n** (r7 restore M2) 5b's first `rescanblockchain`: **recommend** item 6's
-    progress text and 2-second poll.
-  - **7o** (r9 restore M2) Balance: **recommend** amounts only while N is Watching or
-    Watching, earlier scan.
-  - **7p** (r9 restore M3) during a Rescan: **recommend** no amounts (check 10's
-    Scanning text), between passes too.
-  - **7q** (r11 restore N1) row E24: **recommend** step 5's "Set id" and "Card digest"
-    lines not shown (the state before Check).
-  - **7r** (none; found writing this plan) the seed rule's word list: **recommend** the
-    BIP-39 English list, case-insensitive, words split on whitespace.
-  - **7s** (r4 send M-4) Pay to: **recommend** spaces and line breaks removed at both
-    ends before `validateaddress`.
+    card): the first in export order (shape 0).
+  - **7b** (r1 restore M6) no member (0, 0) receive descriptor: the state **No member
+    (0, 0)**, "mr listed no receive descriptor for member (0, 0). This version cannot
+    hand out an address for this setup.", Receive and Send's change step stopped with
+    it.
+  - **7c** (r1 send M-1) the Windows cookie order: `%APPDATA%` first, then
+    `%LOCALAPPDATA%` (Core 28 keeps the old directory when it exists).
+  - **7d** (r2 create M-3) step 2 is complete when every row has a role, every seat a
+    letter, and the sibling question is answered (Continue enabled); mr judges the rest
+    at step 3's path call.
+  - **7e** (r2 restore M4) a blank Card-strings line or an empty entry: dropped, not
+    refused.
+  - **7f** (r2 send M-4) no default cookie exists: the field shows the OS's first
+    default path and check 1 names it.
+  - **7g** (r2 send N-1) a `tr(` member with no any-time part: the taproot text (From's
+    first test).
+  - **7h** (r3 create M-2, r4 create M-3) a key field's text: the §12.1 whitespace
+    rule, then a leading `@<j>=` equal to the field's own seat dropped and any other
+    `@<k>=` refused with "This key is labelled for seat @<k>: paste it into that seat's
+    field.", then the SLIP-132 check.
+  - **7i** (r5 create M-1) Advanced to Guided: a `-tr` preset becomes its `wsh` form (a
+    step 1 change: every key field cleared) and ticked consents drop.
+  - **7j** (r5 create N-1) the "Cleared…" text goes when the field is next edited.
+  - **7k** (r5 restore M3) HTTP 503 (Core shutting down): row R4 (Reconnecting).
+  - **7l** (r6 restore M1) replies to step 6's 2-second `getwalletinfo` poll: any reply
+    other than R1 to R4 and R11 is ignored and the poll goes on; a run ends only by its
+    items' own calls.
+  - **7m** (r6 send M-1) states 6 and 7: the checks re-run every 5 seconds, as in 2a.
+  - **7n** (r7 restore M2) 5b's first `rescanblockchain`: item 6's progress text and
+    2-second poll.
+  - **7o** (r9 restore M2) Balance: amounts only while N is Watching or Watching,
+    earlier scan.
+  - **7p** (r9 restore M3) during a Rescan: no amounts (check 10's Scanning text),
+    between passes too.
+  - **7q** (r11 restore N1) row E24: step 5's "Set id" and "Card digest" lines not shown
+    (the state before Check).
+  - **7r** (none; found writing this plan) the seed rule's word list: the BIP-39 English
+    list, case-insensitive, words split on whitespace.
+  - **7s** (r4 send M-4) Pay to: spaces and line breaks removed at both ends before
+    `validateaddress`.
 
 #### D23 cross-repo asks filed with this draft
 

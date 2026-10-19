@@ -392,7 +392,20 @@ line reads "pending" until the owning thread files the primary entry.
 - Owner: GUI plan (create/restore); Brian rules
 - Owning phase: before D23-0 starts (the build waits)
 - Items: PMD-1 (regtest network seam), PMD-2 (sibling list form), PMD-3 ("Print…"),
-  PMD-4 (save dialogs), PMD-5 (Password field), PMD-6 (entry points and the stand-in
-  dashboard), PMD-7a to 7s (Minors whose fix needs a ruling); each with options and a
-  recommendation in the plan's "D23 must-decides".
+  PMD-4 (save dialogs), PMD-5 (Node screen sign-in), PMD-6 (entry points and the
+  stand-in dashboard), PMD-7a to 7s (Minors whose fix needs a ruling).
+- Ruled (Brian 2026-10-19): PMD-1 to PMD-4, PMD-6 and PMD-7a to 7s as the plan
+  recommended; PMD-5 replaced: cookie file sign-in only this round (see
+  `gui-rpc-user-password-signin`). The rulings are in the plan's "D23 rulings"; no
+  PMD-7 item changes its D23 phase.
+- Status: closed
+
+## gui-rpc-user-password-signin
+
+- Tier: spec and plan (this repo, `design/SPEC_ui_refugium_wallet.md` §4.2.1, plan lane D23)
+- Owner: GUI plan
+- Owning phase: a later GUI round, with U1 secret handling
+- Ask: RPC user name and password sign-in on the Node screen, beside the cookie file
+  (removed from lane D23 by PMD-5's ruling, Brian 2026-10-19). Brian: "we probably
+  need to support RPC user and RPC password as well as cookie... eventually".
 - Status: open

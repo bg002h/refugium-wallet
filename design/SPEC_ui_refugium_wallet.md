@@ -530,9 +530,8 @@ any screen that needs the node while none is connected. Fields:
 |---|---|
 | Address | `127.0.0.1`, shown, not editable |
 | Port | number, default `38332` (Core's signet RPC port, `src/chainparamsbase.cpp` at v31.1 L50) |
-| Sign in with | "Cookie file" (default) or "User name and password" |
+| Sign in with | "Cookie file", shown, not editable: user name and password sign-in is not in this round (Brian 2026-10-19; FOLLOWUPS `gui-rpc-user-password-signin`) |
 | Cookie file | a path, default the first that exists of: Linux `~/.bitcoin/signet/.cookie`; macOS `~/Library/Application Support/Bitcoin/signet/.cookie`; Windows `%LOCALAPPDATA%\Bitcoin\signet\.cookie`, then `%APPDATA%\Bitcoin\signet\.cookie` (§4.2 "Finding the node") |
-| User name, Password | shown only for "User name and password"; Password in the secret widget (§10.1) |
 
 At start, Refugium tries the defaults once without asking; the screen opens only when
 that fails. "Connect" runs the checks below in this order, stopping at the first
@@ -552,7 +551,7 @@ amount and address (§12.3: Send is disabled).
 
 | # | Check | State | Text |
 |---|---|---|---|
-| 1 | The cookie file reads (cookie sign-in only) | Cookie unreadable | "Refugium cannot read the cookie file <path>. Start Bitcoin Core with `-signet`, or sign in with a user name and password from your node's `rpcauth` setting." |
+| 1 | The cookie file reads (cookie sign-in only) | Cookie unreadable | "Refugium cannot read the cookie file <path>. Start Bitcoin Core with `-signet`." |
 | 2 | An HTTP connection to 127.0.0.1:<port> answers | Not reachable | "No node answers at 127.0.0.1:<port>. Start Bitcoin Core with `-signet` and `-server`, or correct the port." |
 | 2a | `getnetworkinfo` does not return JSON-RPC error -28 (`RPC_IN_WARMUP`, `src/rpc/protocol.h` at v31.1 L50) | Starting | "Bitcoin Core is starting: <its error message, verbatim>. Refugium tries again every 5 seconds." While in this state the checks re-run by themselves every 5 seconds. |
 | 3 | `getnetworkinfo` is not refused for credentials (HTTP 401) | Wrong credentials | "The node refused these credentials." |
@@ -625,9 +624,7 @@ In none of the states of rows R1 to R10 is step 6's Watching reached or any amou
 Reconnecting starting, Refugium stops trying, and every screen that shows node data
 shows, in place of every amount and address, "Refugium cannot reach Bitcoin Core.
 Start it with `-signet`, then press Retry." followed by the failing check's state
-text, with "Retry", which starts Reconnecting again. With user name and password sign-in,
-a 401 after a restart means the node's credentials changed: check 3 fails (Wrong
-credentials) until the give-up.
+text, with "Retry", which starts Reconnecting again.
 
 **One Core job at a time** (Brian's rulings, 2026-10-19). A Core job is a run of
 §12.1 step 6, a Rescan (§12.2), a Check (§12.1 step 5: its tip read and its mr
