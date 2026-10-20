@@ -713,3 +713,12 @@ line reads "pending" until the owning thread files the primary entry.
 - M-4 [build] Check 4's text names Core before 22.0 wrongly ("Core 21.1" for 0.21.1).
 - M-5 [build] STOP 2's BOUND reading is weaker for a non-JSON 503 reply; Brian should see it with the provisional stops.
 - N-1 [build, metrics], N-2 [build] (cleared Cookie file field holds ""), N-3 [plan] (`reply_r14_tip_check` wording): see the report.
+
+## fix-http-cap-whole-diff-deferred-minors
+
+- Tier: build (fix PR #27)
+- Status: deferred-minor
+- Owning phase: ownerless (Brian to say whether it joins the approved OOM fix)
+- Source: whole-diff review, `design/agent-reports/whole-diff-fix-http-cap.md`; not fixed.
+- M-1 `http.rs` `read_reply`: status-line, header-line and chunk-size-line `read_line` calls are unbounded; a peer that never sends a newline grows the String to OOM. Fix: `(&mut r).take(LIMIT).read_line` per line.
+- N-1 A non-hex chunk size or a short body stays NoReply (U2) while an overflowing size is Http: classes inconsistent (pre-existing).
