@@ -1,0 +1,295 @@
+// The round's Restore (plan lane D23, D23-4; UI §12.1): the step rail and
+// steps 1 to 5; step 6 (the watch wallet) is D23-5's. Every rule and text is
+// refugium-view's `restore` model (src/restore_round.rs sets RestoreBridge);
+// these components show it and forward the holder's actions. Step 1 is the
+// Node screen itself (§12.1's step table: "§4.2.1").
+import { Theme } from "../theme.slint";
+import { ActionNotice, Heading, IceButton } from "../widgets.slint";
+import { RailStep, WizButton, WizStepState } from "../wizard/parts.slint";
+import { GuardedField, MrPanel, PanelView } from "parts.slint";
+import { NodeScreen } from "node.slint";
+import { CrRail } from "create.slint";
+
+// One plate or seat-check entry.
+export struct RsEntry {
+    text: string,
+    refusal: string,
+}
+
+// One call's panel on step 5 (verify's, then export's).
+export struct RsCall {
+    panel: PanelView,
+}
+
+export global RestoreBridge {
+    in property <[CrRail]> rail;
+    in property <int> step: 1;
+    // Steps 2 to 4's fields: disabled while a job runs, with its line
+    // (§4.2.1; row E2).
+    in property <bool> inputs-enabled: true;
+    in property <string> inputs-reason;
+    // The texts (refugium-view's `restore::texts`).
+    in property <string> card-label;
+    in property <string> digest-label;
+    in property <string> plate-label;
+    in property <string> seat-check-label;
+    in property <string> add-another;
+    in property <string> check-label;
+    in property <string> watch-label;
+    in property <string> set-id-label;
+    in property <string> card-digest-label;
+    // Step 2.
+    in-out property <string> card-text;
+    in property <[string]> card-refusals;
+    in-out property <string> digest-text;
+    in property <string> digest-refusal;
+    // Step 3.
+    in-out property <[RsEntry]> plates;
+    // Step 4.
+    in-out property <[RsEntry]> seat-checks;
+    in property <bool> step4-continue: true;
+    // Step 5.
+    in property <bool> check-enabled;
+    in property <string> check-reason;
+    // 0 waits for Check, 1 working, 2 a state with its text, 3 a refusal
+    // or usage state.
+    in property <int> s5-kind;
+    in property <bool> s5-amber;
+    in property <string> s5-text;
+    in property <[string]> s5-lead;
+    in property <string> set-id;
+    in property <string> card-digest;
+    in property <[RsCall]> panels;
+    in property <bool> has-interrupted;
+    in property <string> interrupted-text;
+    in property <PanelView> interrupted-panel;
+    in property <bool> watch-enabled;
+    in property <string> watch-reason;
+
+    // Restore is opened from the start screen.
+    callback opened();
+    callback open-step(int) -> bool;
+    callback edit-card(string);
+    callback edit-digest(string);
+    callback add-plate() -> int;
+    callback edit-plate(int, string);
+    callback add-seat-check() -> int;
+    callback edit-seat-check(int, string);
+    callback check();
+    callback watch();
+    // Rust-only: a Check job's result arriving.
+    callback job-ended();
+}
+
+component Muted inherits Text {
+    font-family: Theme.body;
+    font-size: Theme.body-min;
+    color: Theme.text-muted;
+    wrap: word-wrap;
+}
+
+component Mono inherits Text {
+    font-family: Theme.mono;
+    font-size: Theme.body-min;
+    color: Theme.text;
+    wrap: word-wrap;
+}
+
+component Section inherits Heading {
+    font-size: 20px;
+}
+
+component Continue inherits HorizontalLayout {
+    in property <int> to;
+    in property <bool> enabled: true;
+    alignment: start;
+    IceButton {
+        label: "Continue";
+        primary: true;
+        enabled: root.enabled;
+        clicked => { let ok = RestoreBridge.open-step(root.to); }
+    }
+}
+
+component Step2 inherits VerticalLayout {
+    spacing: 18px;
+    Section { text: "Card"; }
+    if RestoreBridge.inputs-reason != "": Muted { text: RestoreBridge.inputs-reason; }
+    GuardedField {
+        label: RestoreBridge.card-label;
+        multi-line: true;
+        min-height: 120px;
+        enabled: RestoreBridge.inputs-enabled;
+        text <=> RestoreBridge.card-text;
+        edited(t) => { RestoreBridge.edit-card(t); }
+    }
+    for r in RestoreBridge.card-refusals: ActionNotice { text: r; }
+    GuardedField {
+        label: RestoreBridge.digest-label;
+        enabled: RestoreBridge.inputs-enabled;
+        text <=> RestoreBridge.digest-text;
+        edited(t) => { RestoreBridge.edit-digest(t); }
+    }
+    if RestoreBridge.digest-refusal != "": ActionNotice { text: RestoreBridge.digest-refusal; }
+    Continue { to: 3; }
+}
+
+component Step3 inherits VerticalLayout {
+    spacing: 18px;
+    Section { text: "Plates"; }
+    if RestoreBridge.inputs-reason != "": Muted { text: RestoreBridge.inputs-reason; }
+    for e[i] in RestoreBridge.plates: VerticalLayout {
+        spacing: 4px;
+        GuardedField {
+            label: RestoreBridge.plate-label;
+            multi-line: true;
+            min-height: 96px;
+            enabled: RestoreBridge.inputs-enabled;
+            text <=> e.text;
+            edited(t) => { RestoreBridge.edit-plate(i, t); }
+        }
+        if e.refusal != "": ActionNotice { text: e.refusal; }
+    }
+    HorizontalLayout {
+        alignment: start;
+        IceButton {
+            label: RestoreBridge.add-another;
+            enabled: RestoreBridge.inputs-enabled;
+            clicked => { let i = RestoreBridge.add-plate(); }
+        }
+    }
+    Continue { to: 4; }
+}
+
+component Step4 inherits VerticalLayout {
+    spacing: 18px;
+    Section { text: "Seat checks"; }
+    if RestoreBridge.inputs-reason != "": Muted { text: RestoreBridge.inputs-reason; }
+    for e[i] in RestoreBridge.seat-checks: VerticalLayout {
+        spacing: 4px;
+        GuardedField {
+            label: RestoreBridge.seat-check-label;
+            enabled: RestoreBridge.inputs-enabled;
+            text <=> e.text;
+            edited(t) => { RestoreBridge.edit-seat-check(i, t); }
+        }
+        if e.refusal != "": ActionNotice { text: e.refusal; }
+    }
+    HorizontalLayout {
+        alignment: start;
+        IceButton {
+            label: RestoreBridge.add-another;
+            enabled: RestoreBridge.inputs-enabled;
+            clicked => { let i = RestoreBridge.add-seat-check(); }
+        }
+    }
+    Continue { to: 5; enabled: RestoreBridge.step4-continue; }
+}
+
+component Step5 inherits VerticalLayout {
+    spacing: 18px;
+    Section { text: "Check"; }
+    HorizontalLayout {
+        spacing: 16px;
+        alignment: start;
+        WizButton {
+            label: RestoreBridge.check-label;
+            primary: true;
+            enabled: RestoreBridge.check-enabled;
+            reason: RestoreBridge.check-reason;
+            clicked => { RestoreBridge.check(); }
+        }
+    }
+    if RestoreBridge.check-reason != "": Muted { text: RestoreBridge.check-reason; }
+    if RestoreBridge.s5-kind == 1: Text {
+        text: RestoreBridge.s5-text;
+        font-size: Theme.body-size;
+        color: Theme.text;
+        wrap: word-wrap;
+    }
+    if RestoreBridge.s5-kind == 2 && !RestoreBridge.s5-amber: Text {
+        text: RestoreBridge.s5-text;
+        font-size: Theme.body-size;
+        color: Theme.text;
+        wrap: word-wrap;
+    }
+    if RestoreBridge.s5-kind == 2 && RestoreBridge.s5-amber: ActionNotice {
+        text: RestoreBridge.s5-text;
+        font-size: Theme.body-size;
+    }
+    for l in RestoreBridge.s5-lead: ActionNotice { text: l; }
+    if RestoreBridge.set-id != "": VerticalLayout {
+        spacing: 4px;
+        Muted { text: RestoreBridge.set-id-label; }
+        Mono { text: RestoreBridge.set-id; }
+    }
+    if RestoreBridge.card-digest != "": VerticalLayout {
+        spacing: 4px;
+        Muted { text: RestoreBridge.card-digest-label; }
+        Mono { text: RestoreBridge.card-digest; }
+    }
+    for c in RestoreBridge.panels: MrPanel { view: c.panel; }
+    if RestoreBridge.has-interrupted: VerticalLayout {
+        spacing: 8px;
+        MrPanel { view: RestoreBridge.interrupted-panel; }
+        ActionNotice { text: RestoreBridge.interrupted-text; font-size: Theme.body-size; }
+    }
+    HorizontalLayout {
+        spacing: 16px;
+        alignment: start;
+        WizButton {
+            label: RestoreBridge.watch-label;
+            primary: true;
+            enabled: RestoreBridge.watch-enabled;
+            reason: RestoreBridge.watch-reason;
+            clicked => { RestoreBridge.watch(); }
+        }
+    }
+    if RestoreBridge.watch-reason != "": Muted { text: RestoreBridge.watch-reason; }
+}
+
+export component RestoreScreen inherits Rectangle {
+    HorizontalLayout {
+        Rectangle {
+            width: 280px;
+            Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
+            VerticalLayout {
+                padding: 20px;
+                spacing: 4px;
+                alignment: start;
+                for r in RestoreBridge.rail: RailStep {
+                    number: r.number;
+                    item: {
+                        numeral: r.number,
+                        title: r.title,
+                        state: r.current ? WizStepState.current
+                            : r.open ? WizStepState.open : WizStepState.locked,
+                        visitable: r.open && !r.current,
+                        refusal: r.reason,
+                    };
+                    picked => { let ok = RestoreBridge.open-step(r.number); }
+                }
+            }
+        }
+        if RestoreBridge.step == 1: VerticalLayout {
+            horizontal-stretch: 1;
+            NodeScreen { vertical-stretch: 1; }
+            HorizontalLayout {
+                padding: 32px;
+                Continue { to: 2; }
+            }
+        }
+        if RestoreBridge.step != 1: Flickable {
+            horizontal-stretch: 1;
+            content-height: body.preferred-height;
+            body := VerticalLayout {
+                padding: 32px;
+                alignment: start;
+                if RestoreBridge.step == 2: Step2 { }
+                if RestoreBridge.step == 3: Step3 { }
+                if RestoreBridge.step == 4: Step4 { }
+                if RestoreBridge.step == 5: Step5 { }
+            }
+        }
+    }
+}

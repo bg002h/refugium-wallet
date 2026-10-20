@@ -10,6 +10,7 @@ import { DashboardScreen } from "dashboard/dashboard.slint";
 import { CreateWizardScreen } from "wizard/create.slint";
 import { NodeBridge, NodeScreen } from "round/node.slint";
 import { CloseQuestion, CreateBridge, CreateScreen } from "round/create.slint";
+import { RestoreBridge, RestoreScreen } from "round/restore.slint";
 
 component Sidebar inherits Rectangle {
     in property <ProfileItem> profile;
@@ -249,7 +250,12 @@ export component AppWindow inherits Window {
             StartScreen {
                 vertical-stretch: 1;
                 create-setup => { ShellBridge.navigate(Route.create-setup); }
-                open-from-plates => { ShellBridge.navigate(Route.open-from-plates); }
+                // D23-4: the round's Restore (UI §12.1); the stand-in flow
+                // stays at Route.open-from-plates, reached by the test hooks.
+                open-from-plates => {
+                    RestoreBridge.opened();
+                    ShellBridge.navigate(Route.restore);
+                }
                 connect-node => { ShellBridge.navigate(Route.node); }
             }
             Footer {
@@ -280,8 +286,20 @@ export component AppWindow inherits Window {
                 narrow: root.narrow;
             }
         }
+        // The round's Restore (D23-4), with the same status bar.
+        if ShellBridge.route == Route.restore: VerticalLayout {
+            StartFlowHeader { back => { root.switch-profile(); } }
+            RestoreScreen { vertical-stretch: 1; }
+            Footer {
+                node-label: NodeBridge.state-name;
+                band: NodeBridge.band;
+                tagline: root.tagline;
+                narrow: root.narrow;
+            }
+        }
         if ShellBridge.route != Route.start && ShellBridge.route != Route.node
-            && ShellBridge.route != Route.create-setup && !root.profile-chrome: VerticalLayout {
+            && ShellBridge.route != Route.create-setup && ShellBridge.route != Route.restore
+            && !root.profile-chrome: VerticalLayout {
             StartFlowHeader { back => { root.switch-profile(); } }
             Content { route: ShellBridge.route; vertical-stretch: 1; }
         }

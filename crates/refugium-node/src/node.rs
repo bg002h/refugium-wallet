@@ -277,6 +277,7 @@ pub struct Node {
     latest: Option<Latest>,
     session_tip: Option<Tip>,
     lock: JobLock,
+    results_epoch: u64,
 }
 
 impl Node {
@@ -292,7 +293,17 @@ impl Node {
             latest: None,
             session_tip: None,
             lock: JobLock::default(),
+            results_epoch: 0,
         }
+    }
+
+    /// Moves each time the node's side clears Restore's steps 5 and 6
+    /// results (UI §12.1 table "Step 6's run state"): a Connect starts (row
+    /// E25), or a job other than a Connect ends by a reply of row R1 to R4,
+    /// R12 or R13 (row E18). A result taken at one value is shown only while
+    /// the node still gives that value.
+    pub fn results_epoch(&self) -> u64 {
+        self.results_epoch
     }
 
     /// The node state.
@@ -406,6 +417,8 @@ impl Node {
             self.cookie_text = resolve().display().to_string();
         }
         let token = self.lock.take(JobKind::Connect)?;
+        // Row E25: a Connect clears steps 5 and 6's results.
+        self.results_epoch += 1;
         Ok(Ticket {
             token,
             values: NodeValues {
@@ -481,6 +494,8 @@ impl Node {
     pub fn finish_job(&mut self, ticket: Ticket, end: JobEnd) {
         if let Some(Reply::NotReachable { reason }) = end.reply {
             self.state = NodeState::NotReachable(reason);
+            // Row E18: steps 5 and 6's results are cleared.
+            self.results_epoch += 1;
         }
         if let Some(tip) = end.tip {
             self.session_tip = Some(tip);

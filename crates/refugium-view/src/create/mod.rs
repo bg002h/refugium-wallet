@@ -186,13 +186,13 @@ pub struct Gate {
 }
 
 impl Gate {
-    fn on() -> Gate {
+    pub(crate) fn on() -> Gate {
         Gate {
             enabled: true,
             reason: None,
         }
     }
-    fn off(reason: impl Into<String>) -> Gate {
+    pub(crate) fn off(reason: impl Into<String>) -> Gate {
         Gate {
             enabled: false,
             reason: Some(reason.into()),
