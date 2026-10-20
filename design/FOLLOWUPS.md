@@ -672,3 +672,16 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: whole-diff review, `design/agent-reports/whole-diff-gui-d23-0.md`; not fixed.
 - M-1 [plan] Row `api_runs_on_stack_bytes_worker` says "the helper the GUI will use is the one under test", which D23-0 cannot meet (the GUI worker is D23-1's `mr_call_uses_stack_bytes`). D23-0 tests its own `STACK_BYTES` helper; D23-1 owns the GUI worker. Closed by D23-1's GREEN: `mr_call_uses_stack_bytes` (`crates/mr-gui/tests/worker.rs`) runs on `mr_gui::worker::mr_call`, the one helper every screen's `api` call uses, and checks its thread's stack is `STACK_BYTES` (the OS's report on Linux, and a 48 MiB frame probe on every OS).
 - N-1 [build] `wizard_texts.rs`'s `mr_checkout` still asserts `crates/mr-cli/src/create.rs` exists though no test reads it; its message would mislead if a later pin removes the file.
+
+## gui-d23-1-whole-diff-deferred-minors
+
+- Tier: build (lane D23, phase D23-1)
+- Status: deferred-minor
+- Owning phase: M-1 the phase that first calls `round_fields::install` (D23-2 or D23-3); M-4 D23-8 (per-screen checks); M-2, M-3 (secret-handling class), N-1, N-2 ownerless
+- Source: whole-diff review, `design/agent-reports/whole-diff-gui-d23-1.md` (full text there); not fixed.
+- M-1 [build] `RoundBridge.guard`'s uninstalled default passes seed words through; make it fail closed or install in `shell::install`, with a seed-rule assertion on a real round field.
+- M-2 [build] Seed rule misses numbered-list and comma-separated seed layouts (secret-handling class).
+- M-3 [build] `ms1` matched only at a token's start (`@0=ms1…`, `"ms1…"` pass; secret-handling class).
+- M-4 [plan] No row asserts `MrPanel`'s amber failure lines, warning icon or per-line selectability at the widget.
+- N-1 [build] `RoundPartsWindow` test window ships in the binary.
+- N-2 [build] `legend` uses `contains`, so `--keys-file` would show the `--keys` line (unreachable this round).
