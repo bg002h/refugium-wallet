@@ -3847,6 +3847,7 @@ dependencies = [
 name = "refugium-view"
 version = "0.1.0-dev"
 dependencies = [
+ "base64",
  "mr-codec",
  "refugium-node",
  "serde_json",

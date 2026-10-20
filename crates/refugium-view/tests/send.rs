@@ -1,0 +1,1504 @@
+//! Plan lane D23, D23-7, `send.rs`: Send (UI spec §12.3) on a scripted Core
+//! (plan "Test seams") and `api::address` for the change step (the real
+//! call, a recording stand-in that runs it, or a constructed outcome): the
+//! disabled states (SND-1), From (SND-3), Pay to (SND-4), Amount (SND-5),
+//! Fee rate (SND-6), "Amounts" (SND-7), the own-address warning (SND-8),
+//! Build (SND-9), the change address (SND-10), the call (SND-11), Not built
+//! (SND-12), Review (SND-13) and Save (SND-14). Each row's test is named
+//! exactly as the row.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod balance_support;
+mod send_support;
+mod watch_support;
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use balance_support::*;
+use refugium_node::core::{Failure, Method};
+use refugium_node::fake::ScriptedCore;
+use refugium_node::job::JobKind;
+use refugium_node::node::{Node, NodeState};
+use refugium_node::reply::Reason;
+use refugium_view::balance::BalanceModel;
+use refugium_view::create::SaveResult;
+use refugium_view::restore::{RestoreModel, Step6State};
+use refugium_view::send::{self, SendModel};
+use send_support::*;
+use serde_json::{Value, json};
+use watch_support::*;
+
+/// Send is disabled with Balance's text (and its amber and elapsed-time
+/// lines); nothing of From, Build, Review or Save shows.
+fn assert_disabled(s: &SendModel, b: &BalanceModel, m: &RestoreModel, node: &Node, case: &str) {
+    let now = Duration::from_secs(61);
+    let bv = b.balance(m, node, now);
+    assert!(bv.item.is_some(), "{case}: Balance shows no amounts");
+    let v = s.view(b, m, node, now);
+    assert!(!v.gate.enabled, "{case}: Send disabled");
+    assert_eq!(
+        v.gate.reason.as_deref(),
+        Some(bv.lines.join("\n").as_str()),
+        "{case}: with Balance's text"
+    );
+    assert_eq!(v.lines, bv.lines, "{case}: Balance's text on Send");
+    assert_eq!(v.amber, bv.amber, "{case}: amber as Balance");
+    assert_eq!(v.elapsed, bv.elapsed, "{case}: the elapsed-time lines");
+    assert!(v.from.is_empty(), "{case}: no From list");
+    assert!(!v.build.enabled, "{case}: Build disabled");
+    assert!(v.review.is_none(), "{case}: no Review");
+    assert!(v.save_label.is_none(), "{case}: no Save");
+    assert!(
+        !s.gate(b, m, node).enabled,
+        "{case}: the Send button is disabled"
+    );
+}
+
+/// Send enabled, From member (0, 0) chosen (plan review r3 M-1: each case
+/// starts so).
+fn ready() -> (SendModel, BalanceModel, RestoreModel, Node, ScriptedCore) {
+    let (s, b, m, node, sc) = send_ready();
+    let v = view(&s, &b, &m, &node);
+    assert!(v.gate.enabled, "Send enabled");
+    assert_eq!(v.chosen, Some(0), "From chosen");
+    (s, b, m, node, sc)
+}
+
+fn calls_after(sc: &ScriptedCore, n: usize) -> Vec<Method> {
+    methods_from(sc, n)
+}
+
+fn owned(v: &[&str]) -> Vec<String> {
+    v.iter().map(|s| (*s).to_owned()).collect()
+}
+
+// ---- SND-1 ---------------------------------------------------------------------------
+
+#[test]
+fn send_disabled_states() {
+    // Item 1: Node not reachable's text (a Balance Refresh with no reply).
+    {
+        let (s, mut b, m, mut node, sc) = ready();
+        sc.fail(Method::GetBlockchainInfo, Failure::NoReply);
+        read(&mut b, &m, &mut node, &sc).unwrap();
+        assert_eq!(
+            view(&s, &b, &m, &node).lines,
+            vec![Reason::U2 { port: 38332 }.text()]
+        );
+        assert_disabled(&s, &b, &m, &node, "(1) Node not reachable");
+    }
+    // Item 1: a check's text (a Connect that fails check 6).
+    {
+        let (s, b, m, mut node, _) = ready();
+        let syncing = ScriptedCore::new().synced_but(
+            NOW,
+            Method::GetBlockchainInfo,
+            chain_info("signet", 10, 20, NOW, TIP_TIME),
+        );
+        node.connect_with(&syncing.factory(), &CLOCK, &resolve)
+            .unwrap();
+        assert_disabled(&s, &b, &m, &node, "(1) a check's text");
+    }
+    // Item 2: the check-again text after rows E1, E8, E18 and E25.
+    {
+        let (s, b, mut m, node, _) = ready();
+        m.edit_seat_check(1, "");
+        assert_eq!(view(&s, &b, &m, &node).lines, owned(&[CHECK_AGAIN]));
+        assert_disabled(&s, &b, &m, &node, "(2) after E1");
+    }
+    {
+        let (s, b, mut m, mut node, sc) = ready();
+        check_fast(&mut m, &mut node, &sc);
+        to_screen(&sc);
+        watch(&mut m, &mut node, &sc);
+        sc.clear();
+        assert_eq!(m.step6(&node, Duration::ZERO).state, Step6State::WalletFile);
+        assert!(m.back_at_wallet_file(&mut node));
+        assert_disabled(&s, &b, &m, &node, "(2) after E8");
+    }
+    {
+        let (s, mut b, m, mut node, sc) = ready();
+        sc.reply(Method::GetBlockchainInfo, tip_reply(TIP_HEIGHT, TIP_TIME));
+        sc.fail(Method::GetWalletInfo, Failure::CookieChanged);
+        read(&mut b, &m, &mut node, &sc).unwrap();
+        reconnect(&mut node);
+        assert_eq!(view(&s, &b, &m, &node).lines, owned(&[CHECK_AGAIN]));
+        assert_disabled(&s, &b, &m, &node, "(2) after E18, then Retry");
+    }
+    {
+        let (s, b, m, mut node, _) = ready();
+        reconnect(&mut node);
+        assert_disabled(&s, &b, &m, &node, "(2) after E25");
+    }
+    // Item 3: while item 5a's rescan runs, the doubt text in amber with the
+    // elapsed-time display.
+    {
+        let (s, b, mut m, mut node, sc) = ready();
+        reconnect(&mut node);
+        check_fast(&mut m, &mut node, &sc);
+        listed(&sc);
+        items_4_5(&sc, &desc_texts(&descriptors()));
+        sc.reply(Method::GetWalletInfo, walletinfo(0));
+        let go = sc.hold();
+        sc.reply(Method::RescanBlockchain, rescan_ok());
+        sc.reply(Method::GetWalletInfo, walletinfo(0));
+        let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
+        live.wait_call(&sc, Method::RescanBlockchain, &mut m, Duration::ZERO);
+        let v = s.view(&b, &m, &node, Duration::from_secs(61));
+        assert_eq!(v.lines, owned(&[DOUBT]));
+        assert!(v.amber, "(3) in amber");
+        assert_eq!(v.elapsed, elapsed(0, 1), "(3) the elapsed-time display");
+        assert_disabled(&s, &b, &m, &node, "(3) the doubt text");
+        go.send(()).unwrap();
+        live.finish(&mut m, &mut node, Duration::ZERO);
+    }
+    // Item 4: while another part of a run is in progress (at item 4; and
+    // during an import, with the elapsed-time display).
+    {
+        let (s, b, mut m, mut node, sc) = ready();
+        check_fast(&mut m, &mut node, &sc);
+        listed(&sc);
+        let go = sc.hold();
+        items_4_5(&sc, &desc_texts(&descriptors()));
+        let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
+        live.wait_call(&sc, Method::GetWalletInfo, &mut m, Duration::ZERO);
+        assert_eq!(
+            view(&s, &b, &m, &node).lines,
+            owned(&[RUN_LINE, AMOUNTS_SHOW])
+        );
+        assert_disabled(&s, &b, &m, &node, "(4) at item 4");
+        go.send(()).unwrap();
+        live.finish(&mut m, &mut node, Duration::ZERO);
+    }
+    {
+        let (s, b, mut m, mut node, sc) = ready();
+        let present: Vec<String> = desc_texts(&descriptors()).into_iter().skip(1).collect();
+        check_fast(&mut m, &mut node, &sc);
+        listed(&sc);
+        items_4_5(&sc, &present);
+        sc.reply(Method::GetWalletInfo, walletinfo(0));
+        let go = sc.hold();
+        sc.reply(Method::ImportDescriptors, import_ok(1));
+        sc.reply(Method::GetWalletInfo, walletinfo(0));
+        let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
+        live.wait_call(&sc, Method::ImportDescriptors, &mut m, Duration::ZERO);
+        let v = s.view(&b, &m, &node, Duration::from_secs(61));
+        assert_eq!(v.elapsed, elapsed(0, 1), "(4) the display during an import");
+        assert_disabled(&s, &b, &m, &node, "(4) during an import");
+        go.send(()).unwrap();
+        live.finish(&mut m, &mut node, Duration::ZERO);
+    }
+    // Item 5: after a run ended in Wallet unusable, Import failed, Core
+    // refused or Scanning.
+    for case in [
+        "Wallet unusable",
+        "Import failed",
+        "Core refused",
+        "Scanning",
+    ] {
+        let (s, b, mut m, mut node, sc) = ready();
+        check_fast(&mut m, &mut node, &sc);
+        match case {
+            "Wallet unusable" => {
+                listed(&sc);
+                sc.reply(
+                    Method::GetWalletInfo,
+                    json!({ "walletname": N, "private_keys_enabled": true, "descriptors": true,
+                            "scanning": false, "txcount": 0 }),
+                );
+            }
+            "Import failed" => {
+                listed(&sc);
+                items_4_5(&sc, &[]);
+                sc.reply(Method::GetWalletInfo, walletinfo(0));
+                sc.reply(
+                    Method::ImportDescriptors,
+                    json!([{ "success": false, "error": { "code": -4, "message": "Rescan failed." } }]),
+                );
+            }
+            "Core refused" => {
+                sc.fail(Method::ListWallets, rpc(-4, "Wallet already loading."));
+            }
+            _ => {
+                listed(&sc);
+                sc.reply(Method::GetWalletInfo, walletinfo(0));
+                sc.reply(
+                    Method::GetWalletInfo,
+                    serde_json::from_str(&format!(
+                        "{{\"walletname\": \"{N}\", \"private_keys_enabled\": false, \
+                         \"descriptors\": true, \"txcount\": 0, \
+                         \"scanning\": {{\"duration\": 3, \"progress\": 0.4567}}}}"
+                    ))
+                    .unwrap(),
+                );
+            }
+        }
+        watch(&mut m, &mut node, &sc);
+        sc.clear();
+        assert_eq!(
+            view(&s, &b, &m, &node).lines.last().map(String::as_str),
+            Some(OPEN_STEP6),
+            "(5) {case}"
+        );
+        assert_disabled(&s, &b, &m, &node, &format!("(5) {case}"));
+    }
+    // Item 6: a Balance read that found `scanning`.
+    {
+        let (s, mut b, m, mut node, sc) = ready();
+        script_read_scanning(&sc, "0.4567");
+        read(&mut b, &m, &mut node, &sc).unwrap();
+        assert_eq!(view(&s, &b, &m, &node).lines, vec![read_scanning(45)]);
+        assert_disabled(&s, &b, &m, &node, "(6) scanning");
+    }
+    // Item 7: a Balance read ended by row R10, and by row R14.
+    {
+        let (s, mut b, m, mut node, sc) = ready();
+        sc.reply(Method::GetBlockchainInfo, tip_reply(TIP_HEIGHT, TIP_TIME));
+        sc.reply(Method::GetWalletInfo, walletinfo(0));
+        sc.fail(Method::ListUnspent, rpc(-8, "Invalid parameter"));
+        read(&mut b, &m, &mut node, &sc).unwrap();
+        assert_disabled(&s, &b, &m, &node, "(7) row R10");
+    }
+    {
+        let (s, mut b, m, mut node, sc) = ready();
+        sc.reply(
+            Method::GetBlockchainInfo,
+            chain_info("signet", 10, 20, NOW, TIP_TIME),
+        );
+        read(&mut b, &m, &mut node, &sc).unwrap();
+        assert_disabled(&s, &b, &m, &node, "(7) row R14");
+    }
+    // Item 8: no read since the latest run reached Watching.
+    {
+        let (s, b, mut m, mut node, sc) = ready();
+        check_fast(&mut m, &mut node, &sc);
+        script_watching_run(&sc);
+        watch(&mut m, &mut node, &sc);
+        sc.clear();
+        assert_eq!(view(&s, &b, &m, &node).lines, owned(&[PRESS_REFRESH]));
+        assert_disabled(&s, &b, &m, &node, "(8) no read");
+    }
+}
+
+// ---- SND-3 ---------------------------------------------------------------------------
+
+#[test]
+fn send_from_list() {
+    let (mut s, b, m, node, sc) = amounts_send();
+    let n = sc.events().len();
+    let v = view(&s, &b, &m, &node);
+    assert!(v.gate.enabled, "Send enabled while Balance shows amounts");
+    let from: Vec<(String, u64, bool, Option<&str>)> = v
+        .from
+        .iter()
+        .map(|f| (f.label.clone(), f.confirmed, f.selectable, f.reason))
+        .collect();
+    assert_eq!(
+        from,
+        vec![
+            // 150,000 on the receive chain and 50,000 on the change chain.
+            (label(0), 200_000, true, None),
+            (label(2), 300_000, true, None),
+        ],
+        "members with a 1-confirmation output, label and confirmed sum"
+    );
+    assert_eq!(v.from_none, None);
+    assert!(s.choose_from(&b, &m, &node, 1));
+    assert_eq!(view(&s, &b, &m, &node).chosen, Some(1));
+    assert!(
+        events_from(&sc, n).is_empty(),
+        "opening Send and choosing From make no Core call: {:?}",
+        events_from(&sc, n)
+    );
+}
+
+#[test]
+fn send_from_none() {
+    // Only unconfirmed outputs: no member is listed.
+    let (s, b, m, node, _) = watching_set(
+        descriptors(),
+        &[
+            send_support::out(1, 0, "0.00150000", 0, &[&d(0)]),
+            send_support::out(2, 0, "0.00050000", 0, &[&d(2)]),
+        ],
+    );
+    let v = view(&s, &b, &m, &node);
+    assert!(v.from.is_empty(), "{:?}", v.from);
+    assert_eq!(v.from_none, Some(NO_FUNDS));
+    assert!(!s.build_gate(&b, &m, &node).enabled);
+}
+
+const ANY: &str = "@0 any time; @1 from height 1,260,000 (≈ 2042-10-04)";
+const LOCKED: &str =
+    "@0 from height 1,300,000 (≈ 2043-06-01); @1 from height 1,260,000 (≈ 2042-10-04)";
+
+fn member(i: u32, paths: &str) -> String {
+    format!(
+        "member (0, {i}) [card 688c769b]: chain {}, change chain {}; {paths}; shape 0 (id bba93cf8)",
+        2 * i,
+        2 * i + 1
+    )
+}
+
+/// Member (0, 0) on `wsh(`, any time, empty; member (0, 1) as given, with
+/// 0.00100000 confirmed.
+fn one_member(desc01: &str, paths: &str) -> (SendModel, BalanceModel, RestoreModel, Node) {
+    let descs = vec![
+        wd(&member(0, ANY), "wsh(pk(A00))#aaaaaaaa", false),
+        wd("", "wsh(pk(A00c))#aaaaaaab", true),
+        wd(&member(1, paths), desc01, false),
+        wd("", &desc01.replace(")#", "c)#"), true),
+    ];
+    let (s, b, m, node, _) = watching_set(
+        descs,
+        &[send_support::out(1, 0, "0.00100000", 1, &[desc01])],
+    );
+    (s, b, m, node)
+}
+
+fn assert_greyed(desc01: &str, paths: &str, text: &str, case: &str) {
+    let (mut s, b, m, node) = one_member(desc01, paths);
+    let v = view(&s, &b, &m, &node);
+    assert_eq!(v.from.len(), 1, "{case}: listed");
+    assert_eq!(v.from[0].label, member(1, paths), "{case}");
+    assert_eq!(v.from[0].confirmed, 100_000, "{case}");
+    assert!(!v.from[0].selectable, "{case}: not selectable");
+    assert_eq!(v.from[0].reason, Some(text), "{case}: greyed with");
+    assert!(!s.choose_from(&b, &m, &node, 0), "{case}: cannot be chosen");
+    assert_eq!(view(&s, &b, &m, &node).chosen, None, "{case}");
+}
+
+#[test]
+fn send_from_taproot_greyed() {
+    assert_greyed("tr(K01,pk(B01))#aaaaaaac", ANY, TAPROOT, "taproot");
+}
+
+#[test]
+fn send_from_no_anytime_greyed() {
+    assert_greyed(
+        "wsh(pk(A01))#aaaaaaac",
+        LOCKED,
+        NO_ANYTIME,
+        "every path locked",
+    );
+    // An open row's "any time, an open row" part does not end ` any time`.
+    assert_greyed(
+        "wsh(pk(A01))#aaaaaaac",
+        "@0 from height 1,300,000 (≈ 2043-06-01); @1 from height 1 (any time, an open row)",
+        NO_ANYTIME,
+        "an open row",
+    );
+}
+
+#[test]
+fn send_from_both_failing() {
+    assert_greyed("tr(K01,pk(B01))#aaaaaaac", LOCKED, TAPROOT, "taproot first");
+}
+
+// ---- SND-4 ---------------------------------------------------------------------------
+
+#[test]
+fn send_payto_invalid() {
+    let (mut s, b, m, mut node, sc) = amounts_send();
+    fill(&mut s, &b, &m, &node, MAINNET);
+    let n = sc.events().len();
+    script_tip(&sc);
+    script_validate(&sc, MAINNET, false);
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    assert_eq!(
+        calls_after(&sc, n),
+        vec![Method::GetBlockchainInfo, Method::ValidateAddress],
+        "Build ends at isvalid false: no getaddressinfo, no later call"
+    );
+    let v = view(&s, &b, &m, &node);
+    assert_eq!(v.pay_to.refusal.as_deref(), Some(PAY_TO_REFUSED));
+    assert!(
+        v.result.is_empty(),
+        "Pay to's text, not row R10's: {:?}",
+        v.result
+    );
+    assert!(v.review.is_none());
+    assert!(v.build.enabled, "Build PSBT enabled again");
+    assert!(!v.read_only, "the fields editable");
+    // Until Pay to changes.
+    assert!(!s.edit_amount("0.0014"));
+    assert_eq!(
+        view(&s, &b, &m, &node).pay_to.refusal.as_deref(),
+        Some(PAY_TO_REFUSED),
+        "another field's change keeps it"
+    );
+    assert!(!s.edit_pay_to(PAY));
+    assert_eq!(view(&s, &b, &m, &node).pay_to.refusal, None);
+}
+
+#[test]
+fn send_payto_checked_by_build_only() {
+    let (mut s, b, m, mut node, sc) = amounts_send();
+    let n = sc.events().len();
+    fill(&mut s, &b, &m, &node, MAINNET);
+    // Pay to edited, then left for another field: no call.
+    assert!(!s.edit_pay_to(PAY));
+    assert!(!s.edit_fee("2"));
+    let _ = view(&s, &b, &m, &node);
+    assert!(
+        events_from(&sc, n).is_empty(),
+        "Pay to losing focus makes no call: {:?}",
+        events_from(&sc, n)
+    );
+    script_build(&sc);
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    let calls = calls_after(&sc, n);
+    assert_eq!(
+        &calls[..2],
+        &[Method::GetBlockchainInfo, Method::ValidateAddress],
+        "validateaddress right after Build's getblockchaininfo"
+    );
+    assert_eq!(
+        calls
+            .iter()
+            .filter(|c| **c == Method::ValidateAddress)
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn send_payto_trim() {
+    let (mut s, b, m, mut node, sc) = amounts_send();
+    fill(&mut s, &b, &m, &node, &format!(" \n\t{PAY} \r\n "));
+    let n = sc.events().len();
+    script_build(&sc);
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    let calls = calls_with(&sc, n);
+    let validate = calls
+        .iter()
+        .find(|(_, m, _)| *m == Method::ValidateAddress)
+        .unwrap();
+    assert_eq!(
+        validate.2,
+        vec![json!(PAY)],
+        "spaces and line breaks removed"
+    );
+    let info = calls
+        .iter()
+        .find(|(_, m, _)| *m == Method::GetAddressInfo)
+        .unwrap();
+    assert_eq!(info.2, vec![json!(PAY)]);
+    let (_, p) = funded_call(&sc);
+    assert_eq!(p["outputs"], json!([{ PAY: "0.00150000" }]));
+}
+
+// ---- SND-8 ---------------------------------------------------------------------------
+
+#[test]
+fn send_payto_getaddressinfo_on_n() {
+    let (mut s, b, m, mut node, sc) = send_ready();
+    let n = sc.events().len();
+    script_build(&sc);
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    let calls = calls_with(&sc, n);
+    let at = |method| calls.iter().position(|(_, m, _)| *m == method).unwrap();
+    let (vi, ii) = (at(Method::ValidateAddress), at(Method::GetAddressInfo));
+    assert_eq!(ii, vi + 1, "getaddressinfo right after validateaddress");
+    assert_eq!(calls[vi].0, None, "validateaddress on the node");
+    assert_eq!(
+        calls[ii].0.as_deref(),
+        Some(N),
+        "getaddressinfo on wallet N"
+    );
+    assert_eq!(calls[ii].2, calls[vi].2, "for the same text");
+}
+
+#[test]
+fn send_payto_ismine_warning() {
+    let (mut s, b, m, mut node, sc) = send_ready();
+    script_tip(&sc);
+    script_validate(&sc, PAY, true);
+    script_addressinfo(&sc, PAY, true);
+    script_change(&sc, 0);
+    script_unspent(&sc, &outputs_confirmed());
+    script_funded(&sc, "0.00000141", 1);
+    script_decode(
+        &sc,
+        &[(PAY, "0.00150000"), (&addr(1, 0), "0.00049859")],
+        &["0.00150000", "0.00050000"],
+        "0.00000141",
+    );
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    let v = view(&s, &b, &m, &node);
+    assert_eq!(v.ismine, Some(ISMINE));
+    assert!(v.review.is_some(), "Build allowed: {:?}", v.result);
+    // Until Pay to changes.
+    assert!(!s.edit_pay_to(MAINNET));
+    assert_eq!(view(&s, &b, &m, &node).ismine, None);
+}
+
+#[test]
+fn send_payto_testnet_address() {
+    let (mut s, b, m, mut node, sc) = send_ready();
+    script_build(&sc);
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    let v = view(&s, &b, &m, &node);
+    assert_eq!(v.pay_to.refusal, None);
+    assert!(v.review.is_some(), "{:?}", v.result);
+    let (_, p) = funded_call(&sc);
+    assert_eq!(
+        p["outputs"],
+        json!([{ PAY: "0.00150000" }]),
+        "used as typed"
+    );
+}
+
+// ---- SND-5, SND-6, SND-7 -------------------------------------------------------------
+
+/// The restore set with member (0, 0) holding 2.00000000 sBTC confirmed.
+fn two_coins() -> (SendModel, BalanceModel, RestoreModel, Node) {
+    let (m, mut node, sc) = watching_fast();
+    let mut b = BalanceModel::new();
+    script_read(
+        &sc,
+        TIP_HEIGHT,
+        &unspent(&[send_support::out(1, 0, "2.00000000", 6, &[&d(0)])]),
+        &balances("2.00000000", "0.00000000"),
+    );
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    let mut s = SendModel::new();
+    assert!(s.choose_from(&b, &m, &node, 0));
+    (s, b, m, node)
+}
+
+#[test]
+fn send_amount_field() {
+    let (mut s, b, m, node) = two_coins();
+    let text = amount_refused("2.00000000");
+    for typed in [
+        "0,001",
+        "1,000",
+        "-1",
+        "1e3",
+        "+1",
+        "0.000000001",
+        "0",
+        "0.00000000",
+        "2.00000001",
+        "18446744073709551616",
+        "184467440737.09551616",
+        "1.",
+        ".5",
+    ] {
+        assert!(!s.edit_amount(typed));
+        let v = view(&s, &b, &m, &node);
+        assert_eq!(
+            v.amount.refusal.as_deref(),
+            Some(text.as_str()),
+            "{typed:?}"
+        );
+        assert_eq!(v.amount.value, None, "{typed:?}");
+        assert!(!v.build.enabled, "{typed:?}");
+    }
+    for (typed, sats) in [
+        ("0.29", 29_000_000),
+        ("1.15", 115_000_000),
+        (" 0.29 ", 29_000_000),
+        ("2", 200_000_000),
+        ("0.00000001", 1),
+        ("002.0", 200_000_000),
+    ] {
+        assert!(!s.edit_amount(typed));
+        let v = view(&s, &b, &m, &node);
+        assert_eq!(v.amount.refusal, None, "{typed:?}");
+        assert_eq!(v.amount.value, Some(sats), "{typed:?}");
+    }
+    // Empty: not accepted, no text.
+    assert!(!s.edit_amount(""));
+    let v = view(&s, &b, &m, &node);
+    assert_eq!((v.amount.value, v.amount.refusal), (None, None));
+    assert_eq!(send::parse_amount("0.29"), Some(29_000_000));
+    assert_eq!(send::parse_amount("1.15"), Some(115_000_000));
+}
+
+#[test]
+fn send_fee_field() {
+    let (mut s, b, m, node) = two_coins();
+    for typed in [
+        "0.5",
+        "5000",
+        "1.2345",
+        "1,5",
+        "0.999",
+        "1000.001",
+        "0",
+        "-1",
+        "1e2",
+        "18446744073709551616",
+        "",
+    ] {
+        assert!(!s.edit_fee(typed));
+        let v = view(&s, &b, &m, &node);
+        let want = (!typed.is_empty()).then_some(FEE_REFUSED);
+        assert_eq!(v.fee.refusal.as_deref(), want, "{typed:?}");
+        assert_eq!(v.fee.value, None, "{typed:?}");
+    }
+    for (typed, thousandths, sent) in [
+        ("1.001", 1_001, "1.001"),
+        ("2.01", 2_010, "2.010"),
+        ("1", 1_000, "1.000"),
+        ("1000", 1_000_000, "1000.000"),
+        (" 7 ", 7_000, "7.000"),
+        ("1.15", 1_150, "1.150"),
+    ] {
+        assert!(!s.edit_fee(typed));
+        let v = view(&s, &b, &m, &node);
+        assert_eq!(v.fee.refusal, None, "{typed:?}");
+        assert_eq!(v.fee.value, Some(thousandths), "{typed:?}");
+        assert_eq!(send::fee_string(thousandths), sent, "{typed:?}");
+    }
+    assert_eq!(send::parse_fee("1.001"), Some(1_001));
+    assert_eq!(send::parse_fee("2.01"), Some(2_010));
+}
+
+#[test]
+fn send_amount_strings() {
+    assert_eq!(send::amount_string(150_000), "0.00150000");
+    assert_eq!(send::amount_string(100_000_000), "1.00000000");
+    assert_eq!(send::amount_string(1_234_567_890), "12.34567890");
+    for (typed, sent) in [("007", "7.000"), ("7", "7.000"), ("1.5", "1.500")] {
+        assert_eq!(
+            send::fee_string(send::parse_fee(typed).unwrap()),
+            sent,
+            "{typed}"
+        );
+    }
+    // As sent: JSON strings.
+    let (mut s, b, m, mut node, sc) = send_ready();
+    script_build(&sc);
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    let (_, p) = funded_call(&sc);
+    assert_eq!(p["outputs"], json!([{ PAY: "0.00150000" }]));
+    assert_eq!(p["options"]["fee_rate"], json!("1.500"));
+}
+
+#[test]
+fn send_everything() {
+    let (mut s, b, m, mut node, sc) = send_ready();
+    assert!(!s.edit_amount(""));
+    s.set_everything(true);
+    assert!(s.build_gate(&b, &m, &node).enabled, "Send everything");
+    script_tip(&sc);
+    script_validate(&sc, PAY, true);
+    script_addressinfo(&sc, PAY, false);
+    script_change(&sc, 0);
+    script_unspent(&sc, &outputs_confirmed());
+    script_funded(&sc, "0.00000110", -1);
+    script_decode(
+        &sc,
+        &[(PAY, "0.00199890")],
+        &["0.00150000", "0.00050000"],
+        "0.00000110",
+    );
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    let (_, p) = funded_call(&sc);
+    assert_eq!(
+        p["outputs"],
+        json!([{ PAY: "0.00200000" }]),
+        "Amount is the inputs' sum, the change-chain output included"
+    );
+    assert_eq!(p["options"]["subtractFeeFromOutputs"], json!([0]));
+    assert!(view(&s, &b, &m, &node).review.is_some());
+}
+
+// ---- SND-9 ---------------------------------------------------------------------------
+
+#[test]
+fn send_build_enabled() {
+    let (mut s, b, m, mut node, _) = amounts_send();
+    let gate = |s: &SendModel, node: &Node| s.build_gate(&b, &m, node);
+    assert!(!gate(&s, &node).enabled, "no From");
+    assert!(s.choose_from(&b, &m, &node, 0));
+    assert!(!gate(&s, &node).enabled, "no Pay to");
+    assert!(!s.edit_pay_to("  "));
+    assert!(!gate(&s, &node).enabled, "Pay to only spaces");
+    assert!(!s.edit_pay_to(MAINNET));
+    assert!(!gate(&s, &node).enabled, "no Amount");
+    assert!(!s.edit_amount("0.003"));
+    assert!(!gate(&s, &node).enabled, "Amount past From's sum");
+    assert!(!s.edit_amount("0.0015"));
+    assert!(!gate(&s, &node).enabled, "no Fee rate");
+    assert!(!s.edit_fee("0.5"));
+    assert!(!gate(&s, &node).enabled, "Fee rate refused");
+    assert!(!s.edit_fee("1.5"));
+    let g = gate(&s, &node);
+    assert!(
+        g.enabled,
+        "every field accepted, Pay to never checked: {:?}",
+        g.reason
+    );
+    assert!(!s.edit_amount("x"));
+    s.set_everything(true);
+    assert!(
+        gate(&s, &node).enabled,
+        "Send everything in place of Amount"
+    );
+    s.set_everything(false);
+    assert!(!s.edit_amount("0.0015"));
+
+    // While another job runs: disabled with that job's line.
+    // A Connect last: it clears the kept results (row E25).
+    for kind in [
+        JobKind::Check,
+        JobKind::Run,
+        JobKind::Mint,
+        JobKind::BalanceRead,
+        JobKind::ReceiveRead,
+        JobKind::Connect,
+    ] {
+        let ticket = if kind == JobKind::Connect {
+            node.begin_connect(&resolve).unwrap()
+        } else {
+            node.begin_job(kind).unwrap()
+        };
+        let g = gate(&s, &node);
+        assert!(!g.enabled, "{kind:?}");
+        assert_eq!(g.reason.as_deref(), Some(kind.line()), "{kind:?}");
+        assert!(s.begin_build(&b, &m, &mut node).is_err(), "{kind:?}");
+        node.abandon(ticket);
+    }
+}
+
+#[test]
+fn send_build_order() {
+    // Change index 1 (index 0 used): its calls as a Receive read's.
+    let (mut s, b, m, mut node, sc) = send_ready();
+    let n = sc.events().len();
+    script_tip(&sc);
+    let go = sc.hold();
+    script_validate(&sc, PAY, true);
+    script_addressinfo(&sc, PAY, false);
+    script_change(&sc, 1);
+    script_unspent(&sc, &outputs_confirmed());
+    script_funded(&sc, "0.00000141", 1);
+    script_decode(
+        &sc,
+        &[(PAY, "0.00150000"), (&addr(1, 1), "0.00049859")],
+        &["0.00150000", "0.00050000"],
+        "0.00000141",
+    );
+    let live = LiveBuild::start(
+        &mut s,
+        &b,
+        &m,
+        &mut node,
+        &sc,
+        Constructed::address(&addr(1, 1)),
+    );
+    live.wait_call(&sc, Method::ValidateAddress);
+    let v = view(&s, &b, &m, &node);
+    assert_eq!(v.building, Some(BUILDING));
+    assert!(v.read_only, "fields read-only meanwhile");
+    assert!(!v.build.enabled);
+    assert_eq!(v.build.reason.as_deref(), Some(BUILD_LINE));
+    assert!(!s.edit_amount("0.001"), "an edit meanwhile changes nothing");
+    assert_eq!(view(&s, &b, &m, &node).amount.text, "0.0015");
+    live.finish(go, &mut s, &mut node);
+    assert_eq!(
+        calls_after(&sc, n),
+        vec![
+            Method::GetBlockchainInfo,
+            Method::ValidateAddress,
+            Method::GetAddressInfo,
+            Method::DeriveAddresses,
+            Method::GetReceivedByAddress,
+            Method::DeriveAddresses,
+            Method::GetReceivedByAddress,
+            Method::ListUnspent,
+            Method::WalletCreateFundedPsbt,
+            Method::DecodePsbt,
+        ],
+        "one tip read, then the order of §12.3 Build"
+    );
+    let derive: Vec<Vec<Value>> = calls_with(&sc, n)
+        .into_iter()
+        .filter(|(_, m, _)| *m == Method::DeriveAddresses)
+        .map(|(_, _, p)| p)
+        .collect();
+    assert_eq!(
+        derive,
+        vec![
+            vec![json!(d(1)), json!([0, 0])],
+            vec![json!(d(1)), json!([1, 1])]
+        ],
+        "member (0, 0)'s change descriptor"
+    );
+    let unspent: Vec<(Option<String>, Vec<Value>)> = calls_with(&sc, n)
+        .into_iter()
+        .filter(|(_, m, _)| *m == Method::ListUnspent)
+        .map(|(w, _, p)| (w, p))
+        .collect();
+    assert_eq!(unspent, vec![(Some(N.to_owned()), vec![json!(1)])]);
+    let v = view(&s, &b, &m, &node);
+    assert_eq!(v.building, None);
+    assert!(!v.read_only);
+    assert!(v.review.is_some(), "{:?}", v.result);
+}
+
+#[test]
+fn send_fields_after_error() {
+    let case = |name: &str, script: &dyn Fn(&ScriptedCore), want: Option<&str>| {
+        let (mut s, b, m, mut node, sc) = send_ready();
+        script(&sc);
+        build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+        let v = view(&s, &b, &m, &node);
+        assert!(!v.read_only, "{name}: the fields editable");
+        assert!(
+            v.build.enabled,
+            "{name}: Build PSBT enabled: {:?}",
+            v.build.reason
+        );
+        assert!(v.review.is_none(), "{name}");
+        if let Some(w) = want {
+            assert_eq!(v.result, vec![w.to_owned()], "{name}");
+        }
+        assert_eq!(node.state(), &NodeState::Synced, "{name}");
+        assert!(!s.edit_amount("0.001"), "{name}");
+        assert_eq!(view(&s, &b, &m, &node).amount.text, "0.001", "{name}");
+    };
+    case(
+        "R9",
+        &|sc| {
+            script_tip(sc);
+            script_validate(sc, PAY, true);
+            script_addressinfo(sc, PAY, false);
+            script_change(sc, 0);
+            script_unspent(sc, &outputs_confirmed());
+            sc.fail(
+                Method::WalletCreateFundedPsbt,
+                rpc(-4, "Insufficient funds"),
+            );
+        },
+        Some(&not_built("Insufficient funds")),
+    );
+    case(
+        "R10",
+        &|sc| {
+            script_tip(sc);
+            script_validate(sc, PAY, true);
+            script_addressinfo(sc, PAY, false);
+            script_change(sc, 0);
+            sc.fail(Method::ListUnspent, rpc(-8, "Invalid parameter"));
+        },
+        Some("Bitcoin Core answered listunspent with an error: -8 Invalid parameter."),
+    );
+    case(
+        "R14 (check 7)",
+        &|sc| {
+            sc.reply(
+                Method::GetBlockchainInfo,
+                chain_info("signet", TIP_HEIGHT, TIP_HEIGHT, NOW - 3 * 3600, TIP_TIME),
+            );
+        },
+        Some(
+            "Your node's newest block is more than 2 hours old. Check its connection to peers, \
+             then press Build PSBT.",
+        ),
+    );
+}
+
+#[test]
+fn send_build_sum_changed() {
+    let (mut s, b, m, mut node, sc) = send_ready();
+    let n = sc.events().len();
+    script_tip(&sc);
+    script_validate(&sc, PAY, true);
+    script_addressinfo(&sc, PAY, false);
+    script_change(&sc, 0);
+    // Member (0, 0)'s confirmed outputs now sum to 100,000 sat.
+    script_unspent(
+        &sc,
+        &[
+            send_support::out(5, 0, "0.00100000", 4, &[&d(0)]),
+            send_support::out(4, 2, "0.00300000", 2, &[&d(2)]),
+        ],
+    );
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    assert_eq!(
+        calls_after(&sc, n).last(),
+        Some(&Method::ListUnspent),
+        "Build ends before walletcreatefundedpsbt"
+    );
+    let v = view(&s, &b, &m, &node);
+    assert_eq!(
+        v.amount.refusal.as_deref(),
+        Some(
+            "Amount: digits with \".\" as the decimal point, more than 0, at most 0.00100000 \
+             sBTC, with at most 8 decimals."
+        )
+    );
+    assert!(v.review.is_none());
+    assert!(v.build.enabled);
+}
+
+// ---- SND-10 --------------------------------------------------------------------------
+
+#[test]
+fn send_change_address() {
+    // (a) The real `api::address`, recorded: Receive's item 3 on the change
+    // chain, `change` true, at Build's tip (324,700), not the session tip
+    // (100, the Connect's).
+    {
+        let (mut s, b, m, mut node, sc) = send_ready();
+        assert_eq!(node.session_tip().map(|t| t.blocks), Some(100));
+        let n = sc.events().len();
+        script_build(&sc);
+        let rec = Recording::default();
+        build(&mut s, &b, &m, &mut node, &sc, &rec).unwrap();
+        assert_eq!(rec.count(), 1);
+        let r = &rec.0.lock().unwrap()[0];
+        assert_eq!(r.card, vec![CARD.to_owned()]);
+        assert_eq!((r.epoch, r.slot, r.shape, r.index), (0, 0, None, 0));
+        assert!(r.change, "change true");
+        assert_eq!(
+            (r.height, r.time, r.accept_tip),
+            (TIP_HEIGHT as u32, TIP_TIME as u32, false),
+            "Build's tip"
+        );
+        assert_eq!(r.keys, vec![format!("@0={PLATE0}"), format!("@1={PLATE1}")]);
+        assert_eq!(r.keys_file, None);
+        assert!(r.seeds_empty);
+        assert!(r.guards_default);
+        assert!(!r.accept_stub_mismatch && !r.accept_unconfirmed_seeds);
+        assert_eq!(
+            r.seat_checks,
+            vec![
+                mr_codec::seatcheck::parse(SC0).unwrap(),
+                mr_codec::seatcheck::parse(SC1).unwrap()
+            ]
+        );
+        assert_eq!(r.min_deposit, None);
+        assert!(!r.compromised);
+        assert!(r.chain.is_empty());
+        assert_eq!(r.kits_updated, None);
+        assert_eq!(r.network, mr_codec::api::Network::Signet);
+        assert_eq!(
+            calls_after(&sc, n)
+                .iter()
+                .filter(|c| **c == Method::GetBlockchainInfo)
+                .count(),
+            1,
+            "no second tip read"
+        );
+        let (_, p) = funded_call(&sc);
+        assert_eq!(p["options"]["changeAddress"], json!(addr(1, 0)));
+        assert!(view(&s, &b, &m, &node).review.is_some());
+    }
+    // (b) Addresses disagree: Send stops with that state.
+    {
+        let (mut s, b, m, mut node, sc) = send_ready();
+        let n = sc.events().len();
+        script_tip(&sc);
+        script_validate(&sc, PAY, true);
+        script_addressinfo(&sc, PAY, false);
+        script_change(&sc, 0);
+        build(
+            &mut s,
+            &b,
+            &m,
+            &mut node,
+            &sc,
+            &Constructed::address("tb1qnotcore"),
+        )
+        .unwrap();
+        assert_eq!(
+            calls_after(&sc, n).last(),
+            Some(&Method::GetReceivedByAddress)
+        );
+        let v = view(&s, &b, &m, &node);
+        assert_eq!(v.result, vec![disagree(0)]);
+        assert!(v.review.is_none());
+    }
+    // (c) mr refuses (code 1): §4.1.1's state and its panel.
+    {
+        let (mut s, b, m, mut node, sc) = send_ready();
+        let n = sc.events().len();
+        script_tip(&sc);
+        script_validate(&sc, PAY, true);
+        script_addressinfo(&sc, PAY, false);
+        script_change(&sc, 0);
+        build(
+            &mut s,
+            &b,
+            &m,
+            &mut node,
+            &sc,
+            &Constructed::failing(1, "seat @0: refused"),
+        )
+        .unwrap();
+        assert_eq!(
+            calls_after(&sc, n).last(),
+            Some(&Method::GetReceivedByAddress)
+        );
+        let v = view(&s, &b, &m, &node);
+        let shown = v.shown.expect("mr's panel");
+        assert!(
+            shown
+                .panel()
+                .lines()
+                .iter()
+                .any(|l| l.text == "mr: seat @0: refused"),
+            "{:?}",
+            shown.panel().lines()
+        );
+        assert!(v.review.is_none());
+    }
+    // (d) PMD-7b: no member (0, 0) receive descriptor: No member (0, 0),
+    // and no walletcreatefundedpsbt.
+    {
+        let descs = vec![
+            wd(&member(1, ANY), "wsh(pk(A01))#aaaaaaac", false),
+            wd("", "wsh(pk(A01c))#aaaaaaad", true),
+        ];
+        let (mut s, b, m, mut node, sc) = watching_set(
+            descs,
+            &[send_support::out(
+                1,
+                0,
+                "0.00200000",
+                1,
+                &["wsh(pk(A01))#aaaaaaac"],
+            )],
+        );
+        assert!(s.choose_from(&b, &m, &node, 0));
+        assert!(!s.edit_pay_to(PAY));
+        assert!(!s.edit_amount("0.0015"));
+        assert!(!s.edit_fee("1.5"));
+        let n = sc.events().len();
+        script_tip(&sc);
+        script_validate(&sc, PAY, true);
+        script_addressinfo(&sc, PAY, false);
+        let api = change_api();
+        build(&mut s, &b, &m, &mut node, &sc, &api).unwrap();
+        assert_eq!(
+            calls_after(&sc, n),
+            vec![
+                Method::GetBlockchainInfo,
+                Method::ValidateAddress,
+                Method::GetAddressInfo
+            ],
+            "stopped at the change step"
+        );
+        assert_eq!(*api.calls.lock().unwrap(), 0, "no api::address call");
+        assert_eq!(view(&s, &b, &m, &node).result, vec![NO_MEMBER.to_owned()]);
+    }
+}
+
+// ---- SND-11 --------------------------------------------------------------------------
+
+#[test]
+fn send_call_arguments() {
+    let (mut s, b, m, mut node, sc) = send_ready();
+    script_build(&sc);
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    let (wallet, p) = funded_call(&sc);
+    assert_eq!(wallet.as_deref(), Some(N), "on wallet N");
+    let want = json!({
+        "inputs": [
+            { "txid": send_support::txid(1), "vout": 0 },
+            { "txid": send_support::txid(2), "vout": 1 },
+        ],
+        "outputs": [{ PAY: "0.00150000" }],
+        "locktime": 0,
+        "options": {
+            "add_inputs": false,
+            "changeAddress": addr(1, 0),
+            "fee_rate": "1.500",
+            "replaceable": true,
+        },
+        "bip32derivs": true,
+    });
+    assert_eq!(Value::Object(p), want, "named arguments exactly");
+}
+
+// ---- SND-12 --------------------------------------------------------------------------
+
+#[test]
+fn send_not_built() {
+    let message = "The preselected coins total amount does not cover the transaction target. \
+Please allow other inputs to be automatically selected or include more coins manually";
+    let (mut s, b, m, mut node, sc) = send_ready();
+    let n = sc.events().len();
+    script_tip(&sc);
+    script_validate(&sc, PAY, true);
+    script_addressinfo(&sc, PAY, false);
+    script_change(&sc, 0);
+    script_unspent(&sc, &outputs_confirmed());
+    sc.fail(Method::WalletCreateFundedPsbt, rpc(-4, message));
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    assert_eq!(
+        calls_after(&sc, n).last(),
+        Some(&Method::WalletCreateFundedPsbt)
+    );
+    let v = view(&s, &b, &m, &node);
+    assert_eq!(v.result, vec![format!("Bitcoin Core refused: {message}")]);
+    assert!(v.build.enabled, "Build PSBT enabled again");
+    assert!(v.review.is_none() && v.save_label.is_none());
+}
+
+// ---- SND-13 --------------------------------------------------------------------------
+
+#[test]
+fn send_review() {
+    let (s, b, m, node, _) = built();
+    let v = view(&s, &b, &m, &node);
+    let r = v.review.unwrap();
+    let outs: Vec<(String, u64, bool)> = r
+        .outputs
+        .iter()
+        .map(|o| (o.address.clone(), o.sats, o.change))
+        .collect();
+    assert_eq!(
+        outs,
+        vec![(PAY.to_owned(), 150_000, false), (addr(1, 0), 49_859, true)]
+    );
+    assert_eq!(r.fee, 141, "the result's fee");
+    assert_eq!(
+        (r.inputs, r.inputs_sum),
+        (2, 200_000),
+        "the inputs' count and sum"
+    );
+    assert_eq!(r.fee_warning, None);
+    assert_eq!(r.not_signed, not_signed("@0 any time"));
+    assert!(
+        r.lines
+            .iter()
+            .any(|l| l.contains(CHANGE_MARK) && l.contains(&addr(1, 0))),
+        "{:?}",
+        r.lines
+    );
+    assert!(
+        !r.lines
+            .iter()
+            .any(|l| l.contains(PAY) && l.contains(CHANGE_MARK))
+    );
+    assert_eq!(v.save_label, Some(SAVE_LABEL));
+
+    // No change output (`changepos` -1): nothing marked.
+    let (mut s, b, m, mut node, sc) = send_ready();
+    script_tip(&sc);
+    script_validate(&sc, PAY, true);
+    script_addressinfo(&sc, PAY, false);
+    script_change(&sc, 0);
+    script_unspent(&sc, &outputs_confirmed());
+    script_funded(&sc, "0.00049999", -1);
+    script_decode(
+        &sc,
+        &[(PAY, "0.00150000")],
+        &["0.00150000", "0.00050000"],
+        "0.00049999",
+    );
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    let r = view(&s, &b, &m, &node).review.unwrap();
+    assert_eq!(r.outputs.len(), 1);
+    assert!(!r.outputs[0].change);
+    assert!(!r.lines.iter().any(|l| l.contains(CHANGE_MARK)));
+
+    // Two parts that spend at any time: joined by " or ".
+    let paths = "@0 any time; @1 any time";
+    let descs = vec![
+        wd(&member(0, paths), "wsh(pk(A00))#aaaaaaaa", false),
+        wd("", "wsh(pk(A00c))#aaaaaaab", true),
+    ];
+    let (mut s, b, m, mut node, sc) = watching_set(
+        descs,
+        &[send_support::out(
+            1,
+            0,
+            "0.00200000",
+            1,
+            &["wsh(pk(A00))#aaaaaaaa"],
+        )],
+    );
+    assert!(s.choose_from(&b, &m, &node, 0));
+    assert!(!s.edit_pay_to(PAY));
+    assert!(!s.edit_amount("0.0015"));
+    assert!(!s.edit_fee("1.5"));
+    script_tip(&sc);
+    script_validate(&sc, PAY, true);
+    script_addressinfo(&sc, PAY, false);
+    sc.reply(Method::DeriveAddresses, json!(["tb1qchange0"]));
+    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+    script_unspent(
+        &sc,
+        &[send_support::out(
+            1,
+            0,
+            "0.00200000",
+            1,
+            &["wsh(pk(A00))#aaaaaaaa"],
+        )],
+    );
+    script_funded(&sc, "0.00000141", 1);
+    script_decode(
+        &sc,
+        &[(PAY, "0.00150000"), ("tb1qchange0", "0.00049859")],
+        &["0.00200000"],
+        "0.00000141",
+    );
+    build(
+        &mut s,
+        &b,
+        &m,
+        &mut node,
+        &sc,
+        &Constructed::address("tb1qchange0"),
+    )
+    .unwrap();
+    let v = view(&s, &b, &m, &node);
+    let r = v.review.unwrap_or_else(|| panic!("{:?}", v.result));
+    assert_eq!(r.not_signed, not_signed("@0 any time or @1 any time"));
+}
+
+#[test]
+fn send_review_fee_warning() {
+    let review = |fee: &str| {
+        let (mut s, b, m, mut node, sc) = send_ready();
+        script_tip(&sc);
+        script_validate(&sc, PAY, true);
+        script_addressinfo(&sc, PAY, false);
+        script_change(&sc, 0);
+        script_unspent(&sc, &outputs_confirmed());
+        script_funded(&sc, fee, 1);
+        let change = 50_000 - send::parse_amount(fee).unwrap();
+        script_decode(
+            &sc,
+            &[
+                (PAY, "0.00150000"),
+                (&addr(1, 0), &send::amount_string(change)),
+            ],
+            &["0.00150000", "0.00050000"],
+            fee,
+        );
+        build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+        view(&s, &b, &m, &node).review.unwrap()
+    };
+    // A tenth of 150,000 sat is 15,000.
+    let r = review("0.00015001");
+    assert_eq!(r.fee_warning, Some(FEE_WARNING), "more than a tenth");
+    assert!(r.lines.iter().any(|l| l == FEE_WARNING));
+    let r = review("0.00015000");
+    assert_eq!(r.fee_warning, None, "exactly a tenth");
+}
+
+#[test]
+fn send_change_drops_psbt() {
+    type Change = fn(&mut SendModel, &BalanceModel, &RestoreModel, &Node);
+    let changes: [(&str, Change); 6] = [
+        ("From", |s, b, m, n| assert!(s.choose_from(b, m, n, 1))),
+        ("Pay to", |s, _, _, _| assert!(!s.edit_pay_to(MAINNET))),
+        ("Pay to, back", |s, _, _, _| {
+            assert!(!s.edit_pay_to(&format!("{PAY}x")));
+            assert!(!s.edit_pay_to(PAY));
+        }),
+        ("Amount", |s, _, _, _| assert!(!s.edit_amount("0.0014"))),
+        ("Send everything", |s, _, _, _| s.set_everything(true)),
+        ("Fee rate", |s, _, _, _| assert!(!s.edit_fee("2"))),
+    ];
+    for (name, change) in changes {
+        let (mut s, b, m, node, _) = built();
+        assert!(s.psbt(&b, &m, &node).is_some());
+        change(&mut s, &b, &m, &node);
+        let v = view(&s, &b, &m, &node);
+        assert!(v.review.is_none(), "{name}: the Review removed");
+        assert!(v.save_label.is_none(), "{name}: no Save without its Review");
+        assert!(s.psbt(&b, &m, &node).is_none(), "{name}: the PSBT dropped");
+        assert!(v.build.enabled, "{name}: Build enabled again");
+        let dir = tmp(&format!("drops-{}", name.replace([' ', ','], "-")));
+        let path = dir.join("unsigned.psbt");
+        assert_eq!(
+            s.save(&b, &m, &node, &path, false),
+            SaveResult::NothingToSave,
+            "{name}"
+        );
+        assert!(!path.exists(), "{name}");
+    }
+}
+
+// ---- SND-14 --------------------------------------------------------------------------
+
+fn tmp(name: &str) -> PathBuf {
+    let d = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("refugium-view-send")
+        .join(format!("{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+#[test]
+fn send_save_binary() {
+    let (mut s, b, m, node, _) = built();
+    let home = tmp("home");
+    assert_eq!(
+        s.save_dialog_path(&home),
+        home.join("unsigned.psbt"),
+        "the default name in the home directory"
+    );
+    let path = home.join("unsigned.psbt");
+    assert_eq!(s.save(&b, &m, &node, &path, false), SaveResult::Saved);
+    assert_eq!(std::fs::read(&path).unwrap(), PSBT_BYTES, "BIP 174 bytes");
+    let shown = path.display().to_string();
+    assert_eq!(
+        view(&s, &b, &m, &node).saved,
+        vec![saved_to(&shown), SAME_COINS.to_owned()]
+    );
+
+    // A file there: asked before replacing; nothing written until Replace.
+    let other = home.join("other.psbt");
+    std::fs::write(&other, b"keep").unwrap();
+    assert_eq!(s.save(&b, &m, &node, &other, false), SaveResult::AskReplace);
+    assert_eq!(
+        std::fs::read(&other).unwrap(),
+        b"keep",
+        "Go back writes nothing"
+    );
+    assert_eq!(s.save(&b, &m, &node, &other, true), SaveResult::Saved);
+    assert_eq!(std::fs::read(&other).unwrap(), PSBT_BYTES);
+    assert_eq!(
+        view(&s, &b, &m, &node).saved,
+        vec![
+            saved_to(&other.display().to_string()),
+            SAME_COINS.to_owned()
+        ]
+    );
+}
+
+// ---- JS-12, E18 -----------------------------------------------------------------------
+
+#[test]
+fn send_node_not_reachable_drops_unsaved() {
+    let failures = [
+        ("R1", Failure::Http { status: 401 }),
+        ("R4", Failure::NoReply),
+        ("R12", Failure::CookieUnreadable),
+        ("R13", Failure::CookieChanged),
+    ];
+    for how in ["(a) Build PSBT again", "(b) Balance's Refresh"] {
+        for (row, failure) in &failures {
+            let case = format!("{how}, {row}");
+            let (mut s, mut b, mut m, mut node, sc) = built();
+            assert!(s.psbt(&b, &m, &node).is_some(), "{case}");
+            if how.starts_with("(a)") {
+                assert!(s.build_gate(&b, &m, &node).enabled, "{case}: Build enabled");
+                let go = sc.hold();
+                sc.fail(Method::GetBlockchainInfo, failure.clone());
+                let live = LiveBuild::start(&mut s, &b, &m, &mut node, &sc, change_api());
+                live.wait_call(&sc, Method::GetBlockchainInfo);
+                let v = view(&s, &b, &m, &node);
+                assert!(
+                    v.review.is_some(),
+                    "{case}: the Review stays while that Build runs"
+                );
+                assert_eq!(v.building, Some(BUILDING), "{case}");
+                live.finish(go, &mut s, &mut node);
+            } else {
+                sc.fail(Method::GetBlockchainInfo, failure.clone());
+                read(&mut b, &m, &mut node, &sc).unwrap();
+            }
+            sc.clear();
+            assert_eq!(node.state().name(), "Node not reachable", "{case}");
+            assert_disabled(&s, &b, &m, &node, &case);
+            let v = view(&s, &b, &m, &node);
+            let text = node.state().text().unwrap();
+            assert_eq!(v.lines, vec![text], "{case}: Node not reachable's text");
+            assert_eq!(v.pay_to.text, PAY, "{case}: fields kept");
+            assert_eq!(v.amount.text, "0.0015", "{case}");
+            assert_eq!(v.fee.text, "1.5", "{case}");
+            assert!(s.psbt(&b, &m, &node).is_none(), "{case}: no PSBT held");
+
+            // Retry gives Synced: the check-again text until Check and
+            // "Watch this setup" reach Watching again (item 5a's rescan).
+            reconnect(&mut node);
+            assert_eq!(
+                view(&s, &b, &m, &node).lines,
+                owned(&[CHECK_AGAIN]),
+                "{case}"
+            );
+            check_fast(&mut m, &mut node, &sc);
+            assert_eq!(
+                view(&s, &b, &m, &node).lines,
+                owned(&[CHECK_AGAIN]),
+                "{case}"
+            );
+            script_rescan_run(&sc);
+            watch(&mut m, &mut node, &sc);
+            sc.clear();
+            script_read_send(&sc);
+            read(&mut b, &m, &mut node, &sc).unwrap();
+            sc.clear();
+            let v = view(&s, &b, &m, &node);
+            assert!(v.gate.enabled, "{case}: Send enabled again");
+            assert_eq!(v.chosen, Some(0), "{case}: From kept");
+            assert_eq!(v.pay_to.text, PAY, "{case}");
+            assert!(v.review.is_none(), "{case}: the PSBT was dropped");
+            assert!(v.save_label.is_none(), "{case}");
+            assert!(s.psbt(&b, &m, &node).is_none(), "{case}");
+        }
+    }
+}
+
+// ---- JS-8, JS-10, JS-14 ---------------------------------------------------------------
+
+#[test]
+fn send_one_member_per_psbt() {
+    for (from, want) in [(0, vec![(1, 0), (2, 1)]), (1, vec![(4, 2)])] {
+        let (mut s, b, m, mut node, sc) = amounts_send();
+        assert!(s.choose_from(&b, &m, &node, from));
+        assert!(!s.edit_pay_to(PAY));
+        assert!(!s.edit_amount("0.0015"));
+        assert!(!s.edit_fee("1.5"));
+        script_build(&sc);
+        build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+        let (_, p) = funded_call(&sc);
+        let inputs: Vec<Value> = want
+            .iter()
+            .map(|(t, v)| json!({ "txid": send_support::txid(*t), "vout": v }))
+            .collect();
+        assert_eq!(
+            p["inputs"],
+            Value::Array(inputs),
+            "From {from}'s outputs only"
+        );
+        assert_eq!(
+            p["options"]["changeAddress"],
+            json!(addr(1, 0)),
+            "change on member (0, 0)'s change chain"
+        );
+    }
+}
+
+#[test]
+fn send_not_signed_documentation() {
+    let (mut s, b, m, node, _) = built();
+    let v = view(&s, &b, &m, &node);
+    assert_eq!(
+        v.review.as_ref().map(|r| r.not_signed.clone()),
+        Some(not_signed("@0 any time")),
+        "the Not signed text"
+    );
+    assert!(
+        v.review
+            .unwrap()
+            .lines
+            .last()
+            .is_some_and(|l| *l == not_signed("@0 any time"))
+    );
+    let path = tmp("doc").join("unsigned.psbt");
+    assert_eq!(s.save(&b, &m, &node, &path, false), SaveResult::Saved);
+    assert!(
+        view(&s, &b, &m, &node)
+            .saved
+            .iter()
+            .any(|l| l == SAME_COINS),
+        "the same-coins line"
+    );
+    assert_eq!(send::SAME_COINS_TEXT, SAME_COINS);
+}
