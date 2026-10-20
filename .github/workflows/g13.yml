@@ -6,7 +6,8 @@ name: G-13
 # always finishes; GitHub keeps only the newest pending run behind it. A newer
 # push to a PR cancels that PR's stale run (Brian 2026-10-20: stale PR runs are
 # not worth finishing). Triggers, runners, secrets and offline rules are
-# ci.yml's (see its header).
+# ci.yml's (see its header), and so is the "run decision" job that skips the
+# g13 job on a docs-only PR push or main's merge of an already-run PR head.
 
 on:
   # push only on the default branches: a ci/** branch with a PR is covered by
@@ -39,12 +40,64 @@ env:
   CARGO_NET_OFFLINE: 'true'
 
 jobs:
+  decide:
+    # ci/run-decision.sh decides whether the g13 job below does its work:
+    # run=false only for a docs-only push to a PR (every new commit touches
+    # only design/** or **/*.md) whose previous head's run passed, or for a
+    # push to main or master whose head is a merge with the tree of a PR head
+    # whose run passed. Every other case, a manual run, and any doubt, run.
+    # The g13 job then reports SKIPPED; this job reports SUCCESS and prints
+    # its reason in the step summary. If this job fails, the g13 job still
+    # runs.
+    name: run decision
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
+    permissions:
+      contents: read
+      actions: read # the run lookup: did the relied-on commit's run pass?
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      # The Linux jobs share this runner's workspace, and a stopped G-13 run
+      # can leave read-only store trees under target/g13 that checkout's
+      # clean cannot remove (see the g13 job).
+      - name: Remove read-only G-13 stores left by a stopped run
+        if: inputs.runners != 'github'
+        run: |
+          if [ -d target/g13 ]; then
+            chmod -R u+w target/g13
+            rm -rf target/g13
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # The decision reads the pushed commits and their parents.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Decide
+        id: decide
+        env:
+          RD_EVENT: ${{ github.event_name }}
+          RD_ACTION: ${{ github.event.action }}
+          RD_REF: ${{ github.ref }}
+          RD_BEFORE: ${{ github.event.before }}
+          RD_AFTER: ${{ github.event.after }}
+          RD_API_URL: ${{ github.api_url }}
+          RD_REPO: ${{ github.repository }}
+          RD_WORKFLOW_FILE: g13.yml
+          RD_TOKEN: ${{ github.token }}
+        run: |
+          out=$(bash ci/run-decision.sh)
+          echo "$out"
+          echo "$out" >> "$GITHUB_OUTPUT"
+          { echo '### Run decision'; echo; echo '```'; echo "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
   g13:
     # Addendum G-13's one-machine reproducibility gate (scripts/g13-repro.sh):
     # each target built in two clean, empty stores, A sandboxed, B unsandboxed
     # as another uid, in another zone and build dir, every locally built output
     # compared by NAR hash; then G-8's gates on the shipped Linux binary.
     name: G-13 reproducibility + G-8 (linux-portable, windows, linux-nix-native)
+    needs: decide
+    if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
     timeout-minutes: 300
     steps:

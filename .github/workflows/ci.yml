@@ -40,6 +40,13 @@ name: CI
 # G-13 and G-8 run in their own workflow, g13.yml, with the same cancel rule
 # (a newer push to a PR cancels that PR's stale run; main pushes never cancel).
 #
+# Redundant runs (Brian 2026-10-20): the "run decision" job runs
+# ci/run-decision.sh first, and every other job needs it and is SKIPPED when
+# it says run=false: a docs-only push to a PR whose previous head's run of this
+# workflow passed, or main's merge of a PR head whose run passed on the same
+# tree. paths-ignore alone cannot skip the first, because on pull_request it
+# is matched against the whole PR diff. The policy job runs the script's test.
+#
 # Self-hosted Windows runner prerequisites: CARGO_TARGET_DIR set in the
 # runner's own `.env` (one per runner, never shared between runners: the
 # "Stop processes left in the target dirs" step stops every process whose image
@@ -75,10 +82,61 @@ env:
   CARGO_NET_OFFLINE: 'true'
 
 jobs:
+  decide:
+    # ci/run-decision.sh decides whether the jobs below do their work: run=false
+    # only for a docs-only push to a PR (every new commit touches only
+    # design/** or **/*.md) whose previous head's run passed, or for a push to
+    # main or master whose head is a merge with the tree of a PR head whose
+    # run passed. Every other case, a manual run, and any doubt, run. A job
+    # skipped by it reports SKIPPED; this job reports SUCCESS and prints its
+    # reason in the step summary. If this job fails, the jobs still run.
+    name: run decision
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
+    permissions:
+      contents: read
+      actions: read # the run lookup: did the relied-on commit's run pass?
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      # The Linux jobs share this runner's workspace, and a stopped G-13 run
+      # can leave read-only store trees under target/g13 that checkout's
+      # clean cannot remove (see g13.yml).
+      - name: Remove read-only G-13 stores left by a stopped run
+        if: inputs.runners != 'github'
+        run: |
+          if [ -d target/g13 ]; then
+            chmod -R u+w target/g13
+            rm -rf target/g13
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # The decision reads the pushed commits and their parents.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Decide
+        id: decide
+        env:
+          RD_EVENT: ${{ github.event_name }}
+          RD_ACTION: ${{ github.event.action }}
+          RD_REF: ${{ github.ref }}
+          RD_BEFORE: ${{ github.event.before }}
+          RD_AFTER: ${{ github.event.after }}
+          RD_API_URL: ${{ github.api_url }}
+          RD_REPO: ${{ github.repository }}
+          RD_WORKFLOW_FILE: ci.yml
+          RD_TOKEN: ${{ github.token }}
+        run: |
+          out=$(bash ci/run-decision.sh)
+          echo "$out"
+          echo "$out" >> "$GITHUB_OUTPUT"
+          { echo '### Run decision'; echo; echo '```'; echo "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
   linux:
     # nextest, doctests and clippy (native, and cross for the shipped
     # x86_64-pc-windows-gnu target through the devShell's mingw), rustfmt.
     name: linux (nextest, clippy, clippy windows-gnu, fmt)
+    needs: decide
+    if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
     steps:
       # The Linux jobs share this runner's workspace, and a stopped G-13 run
@@ -113,6 +171,8 @@ jobs:
   windows:
     # The shipped target, natively: the 1.92.0 gnu host toolchain.
     name: windows (nextest, clippy; x86_64-pc-windows-gnu)
+    needs: decide
+    if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"windows-latest"' || '["self-hosted", "Windows"]') }}
     env:
       RUSTUP_TOOLCHAIN: '1.92.0-x86_64-pc-windows-gnu'
@@ -195,6 +255,8 @@ jobs:
     # cargo-deny against the pinned advisory DB, the codec check, and the
     # unwrap/expect deny check (each with its self-test).
     name: deny, codec check, unwrap deny
+    needs: decide
+    if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
     steps:
       # The Linux jobs share this runner's workspace, and a stopped G-13 run
@@ -220,12 +282,16 @@ jobs:
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/codec-check.sh
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/codec-check.sh --self-test
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/check-unwrap-deny.sh
+      - name: Test the run decision (ci/run-decision.sh)
+        run: bash ci/run-decision-test.sh
 
   xvfb:
     # Addendum G-4's real-window tests and the Linux no-write test (REVIEW R1
     # I9): the real launcher, UI child and message-only child under Xvfb, from
     # the flake's xvfb shell. Needs Nix with flakes.
     name: real windows (Xvfb)
+    needs: decide
+    if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
     steps:
       # The Linux jobs share this runner's workspace, and a stopped G-13 run
@@ -259,6 +325,8 @@ jobs:
     # fetched by ci/regtest/get-core.sh, pinned by SHA-256; every build step
     # runs offline. The preamble is the linux job's.
     name: regtest (Core 31.1 and 26.0)
+    needs: decide
+    if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
     env:
       # scripts/regtest.sh reads nextest's `Summary` line from its log; with
