@@ -1561,3 +1561,293 @@ fn send_fields_take_seed_rule() {
         );
     }
 }
+
+// ---- D23-7 STOP 1 ((a) BOUND; (b), (c) PROVISIONAL: `gui-d23-7-provisional-stops`) ----
+
+/// The Review and Save on screen, and the PSBT held.
+fn assert_review_held(s: &SendModel, b: &BalanceModel, m: &RestoreModel, node: &Node, case: &str) {
+    let v = view(s, b, m, node);
+    assert!(v.gate.enabled, "{case}: Send enabled");
+    assert!(v.review.is_some(), "{case}: the Review shown");
+    assert_eq!(v.save_label, Some(SAVE_LABEL), "{case}: Save shown");
+    assert_eq!(
+        s.psbt(b, m, node),
+        Some(PSBT_BYTES),
+        "{case}: the PSBT held"
+    );
+}
+
+/// No Review, no Save and no PSBT held, Send enabled.
+fn assert_no_review(s: &SendModel, b: &BalanceModel, m: &RestoreModel, node: &Node, case: &str) {
+    let v = view(s, b, m, node);
+    assert!(v.gate.enabled, "{case}: Send enabled");
+    assert!(v.review.is_none(), "{case}: no Review");
+    assert!(v.save_label.is_none(), "{case}: no Save");
+    assert!(s.psbt(b, m, node).is_none(), "{case}: no PSBT held");
+}
+
+/// (a) BOUND (§12.2 "Reads": "No amount read before the latest run reached
+/// Watching is ever shown"; §12.3: "Save is never shown without the Review
+/// of the PSBT it writes"): a PSBT built before the latest run reached
+/// Watching is never shown again.
+#[test]
+fn stop_1_new_watching_drops_psbt() {
+    for case in ["E1", "E8", "E25", "a new run"] {
+        let (s, mut b, mut m, mut node, sc) = built();
+        match case {
+            "E1" => {
+                m.edit_seat_check(1, "");
+                m.edit_seat_check(1, SC1);
+                check_fast(&mut m, &mut node, &sc);
+                script_watching_run(&sc);
+            }
+            "E8" => {
+                check_fast(&mut m, &mut node, &sc);
+                to_screen(&sc);
+                watch(&mut m, &mut node, &sc);
+                assert_eq!(m.step6(&node, Duration::ZERO).state, Step6State::WalletFile);
+                assert!(m.back_at_wallet_file(&mut node));
+                script_watching_run(&sc);
+            }
+            "E25" => {
+                reconnect(&mut node);
+                check_fast(&mut m, &mut node, &sc);
+                script_rescan_run(&sc);
+            }
+            _ => {
+                check_fast(&mut m, &mut node, &sc);
+                script_watching_run(&sc);
+            }
+        }
+        watch(&mut m, &mut node, &sc);
+        sc.clear();
+        assert_eq!(
+            m.step6(&node, Duration::ZERO).state,
+            Step6State::Watching,
+            "{case}"
+        );
+        script_read_send(&sc);
+        read(&mut b, &m, &mut node, &sc).unwrap();
+        sc.clear();
+        assert_no_review(&s, &b, &m, &node, case);
+    }
+}
+
+/// (b) PROVISIONAL: a Balance Refresh that ends at item 6 or 7 under the
+/// same Watching hides the Review and Save while Send is disabled; a good
+/// Refresh shows them again.
+#[test]
+fn stop_1_balance_refresh_hides_then_restores() {
+    for case in ["(6) scanning", "(7) row R10", "(7) row R14"] {
+        let (mut s, mut b, m, mut node, sc) = built();
+        let before = view(&s, &b, &m, &node).review;
+        match case {
+            "(6) scanning" => script_read_scanning(&sc, "0.4567"),
+            "(7) row R10" => {
+                sc.reply(Method::GetBlockchainInfo, tip_reply(TIP_HEIGHT, TIP_TIME));
+                sc.reply(Method::GetWalletInfo, walletinfo(0));
+                sc.fail(Method::ListUnspent, rpc(-8, "Invalid parameter"));
+            }
+            _ => {
+                sc.reply(
+                    Method::GetBlockchainInfo,
+                    chain_info("signet", 10, 20, NOW, TIP_TIME),
+                );
+            }
+        }
+        read(&mut b, &m, &mut node, &sc).unwrap();
+        sc.clear();
+        assert_disabled(&s, &b, &m, &node, case);
+        assert!(s.psbt(&b, &m, &node).is_none(), "{case}: nothing to save");
+        let path = tmp("stop1b").join(format!("{}.psbt", case.len()));
+        assert_eq!(
+            s.save(&b, &m, &node, &path, false),
+            SaveResult::NothingToSave,
+            "{case}"
+        );
+        script_read_send(&sc);
+        read(&mut b, &m, &mut node, &sc).unwrap();
+        sc.clear();
+        assert_review_held(&s, &b, &m, &node, case);
+        assert_eq!(
+            view(&s, &b, &m, &node).review,
+            before,
+            "{case}: the same Review"
+        );
+    }
+}
+
+/// (c) PROVISIONAL: "Build PSBT" pressed again (no field change) and ended by
+/// row R10 or R14, or by a result it cannot use (row R10's text): the earlier
+/// Review and Save stay, that row's text beside them, until the next Build
+/// starts (ruling MR-2 and row E24's Check; D23-3 STOP 3).
+#[test]
+fn stop_1_rebuild_reply_keeps_review() {
+    type Case<'a> = (&'a str, &'a dyn Fn(&ScriptedCore), &'a str);
+    let cases: [Case; 3] = [
+        (
+            "R10",
+            &|sc| {
+                script_tip(sc);
+                script_validate(sc, PAY, true);
+                script_addressinfo(sc, PAY, false);
+                script_change(sc, 0);
+                sc.fail(Method::ListUnspent, rpc(-8, "Invalid parameter"));
+            },
+            "Bitcoin Core answered listunspent with an error: -8 Invalid parameter.",
+        ),
+        (
+            "R14 (check 7)",
+            &|sc| {
+                sc.reply(
+                    Method::GetBlockchainInfo,
+                    chain_info("signet", TIP_HEIGHT, TIP_HEIGHT, NOW - 3 * 3600, TIP_TIME),
+                );
+            },
+            "Your node's newest block is more than 2 hours old. Check its connection to peers, \
+             then press Build PSBT.",
+        ),
+        (
+            "unreadable",
+            &|sc| {
+                script_tip(sc);
+                sc.reply(Method::ValidateAddress, json!({ "address": PAY }));
+            },
+            "Bitcoin Core answered validateaddress with an error: HTTP 200.",
+        ),
+    ];
+    for (case, script, text) in cases {
+        let (mut s, b, m, mut node, sc) = built();
+        let before = view(&s, &b, &m, &node).review;
+        script(&sc);
+        build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+        sc.clear();
+        assert_eq!(node.state(), &NodeState::Synced, "{case}");
+        assert_review_held(&s, &b, &m, &node, case);
+        let v = view(&s, &b, &m, &node);
+        assert_eq!(v.review, before, "{case}: the earlier Review");
+        assert_eq!(v.result, vec![text.to_owned()], "{case}: the row's text");
+        assert!(v.build.enabled, "{case}: Build PSBT enabled again");
+        assert!(!v.read_only, "{case}: the fields editable");
+        let path = tmp("stop1c").join(format!("{}.psbt", case.len()));
+        assert_eq!(
+            s.save(&b, &m, &node, &path, false),
+            SaveResult::Saved,
+            "{case}"
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), PSBT_BYTES, "{case}");
+
+        // The next Build's start removes the text; the Review stays.
+        let go = sc.hold();
+        script_build(&sc);
+        let live = LiveBuild::start(&mut s, &b, &m, &mut node, &sc, change_api());
+        live.wait_call(&sc, Method::GetBlockchainInfo);
+        let v = view(&s, &b, &m, &node);
+        assert!(
+            v.result.is_empty(),
+            "{case}: the text goes at the next start"
+        );
+        assert!(v.review.is_some(), "{case}: the Review stays meanwhile");
+        live.finish(go, &mut s, &mut node);
+        assert!(view(&s, &b, &m, &node).review.is_some(), "{case}");
+
+        // A field change still removes the Review and the text.
+        let (mut s, b, m, mut node, sc) = built();
+        script(&sc);
+        build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+        assert!(!s.edit_amount("0.001"));
+        let v = view(&s, &b, &m, &node);
+        assert!(
+            v.review.is_none() && v.result.is_empty(),
+            "{case}: a field change"
+        );
+    }
+}
+
+/// (c) PROVISIONAL: "Build PSBT" pressed again and ended in a Send state
+/// (Not built, a change-step state) or a field's refusal (the sum check):
+/// the later Build's result replaces the Review; no PSBT held.
+#[test]
+fn stop_1_rebuild_state_drops_review() {
+    for case in ["R9 Not built", "the sum check", "Addresses disagree"] {
+        let (mut s, b, m, mut node, sc) = built();
+        script_tip(&sc);
+        script_validate(&sc, PAY, true);
+        script_addressinfo(&sc, PAY, false);
+        script_change(&sc, 0);
+        let api = match case {
+            "R9 Not built" => {
+                script_unspent(&sc, &outputs_confirmed());
+                sc.fail(
+                    Method::WalletCreateFundedPsbt,
+                    rpc(-4, "Insufficient funds"),
+                );
+                change_api()
+            }
+            "the sum check" => {
+                script_unspent(&sc, &[send_support::out(5, 0, "0.00100000", 4, &[&d(0)])]);
+                change_api()
+            }
+            _ => Constructed::address("tb1qnotcore"),
+        };
+        build(&mut s, &b, &m, &mut node, &sc, &api).unwrap();
+        sc.clear();
+        assert_no_review(&s, &b, &m, &node, case);
+        let v = view(&s, &b, &m, &node);
+        match case {
+            "R9 Not built" => assert_eq!(v.result, vec![not_built("Insufficient funds")]),
+            "the sum check" => assert!(v.amount.refusal.is_some(), "{case}"),
+            _ => assert_eq!(v.result, vec![disagree(0)]),
+        }
+        assert!(v.build.enabled, "{case}: Build PSBT enabled again");
+    }
+}
+
+// ---- D23-7 STOP 2 (PROVISIONAL, option A: `gui-d23-7-provisional-stops`) -----------
+
+/// The Review's lines, word for word and in §12.3's order.
+#[test]
+fn stop_2_review_line_forms() {
+    let (s, b, m, node, _) = built();
+    let r = view(&s, &b, &m, &node).review.unwrap();
+    assert_eq!(
+        r.lines,
+        vec![
+            format!("{PAY}: 0.00150000 sBTC"),
+            format!(
+                "{}: 0.00049859 sBTC (Change, back to this setup)",
+                addr(1, 0)
+            ),
+            "Fee: 0.00000141 sBTC".to_owned(),
+            "Inputs: 2, 0.00200000 sBTC".to_owned(),
+            not_signed("@0 any time"),
+        ]
+    );
+
+    // With the fee warning: after the inputs, before the "Not signed" text.
+    let (mut s, b, m, mut node, sc) = send_ready();
+    script_tip(&sc);
+    script_validate(&sc, PAY, true);
+    script_addressinfo(&sc, PAY, false);
+    script_change(&sc, 0);
+    script_unspent(&sc, &outputs_confirmed());
+    script_funded(&sc, "0.00049999", -1);
+    script_decode(
+        &sc,
+        &[(PAY, "0.00150000")],
+        &["0.00150000", "0.00050000"],
+        "0.00049999",
+    );
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    let r = view(&s, &b, &m, &node).review.unwrap();
+    assert_eq!(
+        r.lines,
+        vec![
+            format!("{PAY}: 0.00150000 sBTC"),
+            "Fee: 0.00049999 sBTC".to_owned(),
+            "Inputs: 2, 0.00200000 sBTC".to_owned(),
+            FEE_WARNING.to_owned(),
+            not_signed("@0 any time"),
+        ]
+    );
+}

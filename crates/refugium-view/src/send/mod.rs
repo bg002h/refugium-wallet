@@ -139,6 +139,10 @@ enum Shows {
     Built {
         built: build::Built,
         saved: Option<PathBuf>,
+        /// A later Build's row R10 or R14 text (or an unreadable result's),
+        /// shown beside the kept Review until the next Build starts (D23-7
+        /// STOP 1 (c), provisional).
+        failed: Vec<String>,
     },
     Text(Vec<String>),
     Change {
@@ -416,7 +420,12 @@ impl SendModel {
         }
         if let Some(r) = self.shown_result(restore, node) {
             match &r.shows {
-                Shows::Built { built, saved } => {
+                Shows::Built {
+                    built,
+                    saved,
+                    failed,
+                } => {
+                    v.result = failed.clone();
                     v.review = Some(review_of(built, &r.any_time));
                     v.save_label = Some(SAVE_LABEL);
                     if let Some(p) = saved {
@@ -571,6 +580,13 @@ impl SendModel {
             .map_err(|_| self.build_gate(balance, restore, node))?;
         self.building = true;
         self.sum_short = None;
+        if let Some(Latest {
+            shows: Shows::Built { failed, .. },
+            ..
+        }) = &mut self.result
+        {
+            failed.clear();
+        }
         Ok(BuildCall {
             ticket,
             wallet: kept.wallet,
@@ -615,8 +631,19 @@ impl SendModel {
                 self.result = None;
                 return;
             }
+            (_, Some(r @ (Reply::JobError { .. } | Reply::TipCheckFailed { .. }))) => {
+                let lines: Vec<String> = r.text().into_iter().collect();
+                if self.keep_beside(stamp, &lines) {
+                    return;
+                }
+                Shows::Text(lines)
+            }
             (_, Some(r)) => Shows::Text(r.text().into_iter().collect()),
-            (build::Outcome::Built(built), None) => Shows::Built { built, saved: None },
+            (build::Outcome::Built(built), None) => Shows::Built {
+                built,
+                saved: None,
+                failed: Vec::new(),
+            },
             (build::Outcome::PayToInvalid, None) => {
                 self.pay_to_invalid = true;
                 self.result = None;
@@ -638,7 +665,11 @@ impl SendModel {
                 shown,
             },
             (build::Outcome::Unreadable(m), None) => {
-                Shows::Text(vec![crate::balance::read::unreadable_text(m)])
+                let lines = vec![crate::balance::read::unreadable_text(m)];
+                if self.keep_beside(stamp, &lines) {
+                    return;
+                }
+                Shows::Text(lines)
             }
             (build::Outcome::Ended, None) => {
                 self.result = None;
@@ -650,6 +681,24 @@ impl SendModel {
             shows,
             any_time,
         });
+    }
+
+    /// A Build pressed again ended by row R10 or R14 (§12.1 rows E24, E34)
+    /// or by a result it cannot use: a Review built under the same Watching
+    /// stays, with `lines` beside it, as ruling MR-2 keeps a Minted card
+    /// (D23-7 STOP 1 (c), provisional). Returns whether it was kept.
+    fn keep_beside(&mut self, stamp: WatchStamp, lines: &[String]) -> bool {
+        match &mut self.result {
+            Some(Latest {
+                stamp: kept,
+                shows: Shows::Built { failed, .. },
+                ..
+            }) if *kept == stamp => {
+                *failed = lines.to_vec();
+                true
+            }
+            _ => false,
+        }
     }
 
     /// Press "Build PSBT" and run the Build on this thread (which the
