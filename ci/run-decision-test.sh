@@ -135,6 +135,18 @@ empty=$(git rev-parse HEAD)
 d4=$(commit design/z.md)
 expect false "docs commit after an empty commit" pull_request synchronize "$PR" "$mv_out" "$d4"
 
+# A file name holding a newline must not inject a line into $GITHUB_OUTPUT.
+ran "$d4" success
+git checkout -q -b nl "$d4"
+nl=$(commit $'src/x\nrun=false')
+out=$(RD_EVENT=pull_request RD_ACTION=synchronize RD_REF="$PR" RD_BEFORE="$d4" RD_AFTER="$nl" bash "$decide")
+if [ "$(wc -l <<<"$out")" = 2 ] && [ "$(grep -c '^run=' <<<"$out")" = 1 ] && grep -qx 'run=true' <<<"$out"; then
+  passed=$((passed + 1)); echo "ok   newline in a file name: run=true, two output lines"
+else
+  failed=$((failed + 1)); echo "FAIL newline in a file name injects output:" >&2; echo "$out" >&2
+fi
+git checkout -q pr
+
 expect true "before == after (empty range)" pull_request synchronize "$PR" "$d4" "$d4"
 
 # A merge of main into the PR branch (e.g. "Update branch").

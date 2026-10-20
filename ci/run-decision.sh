@@ -42,8 +42,11 @@ REF=${RD_REF:-}
 BEFORE=${RD_BEFORE:-}
 AFTER=${RD_AFTER:-}
 
-decide_run() { echo "run=true"; echo "reason=$1"; exit 0; }
-decide_skip() { echo "run=false"; echo "reason=$1"; exit 0; }
+# The reason can quote a file name; every non-printable byte (a newline
+# would add a line to $GITHUB_OUTPUT) becomes "?".
+say() { echo "run=$1"; printf 'reason=%s\n' "$(printf '%s' "$2" | LC_ALL=C tr -c '[:print:]' '?')"; exit 0; }
+decide_run() { say true "$1"; }
+decide_skip() { say false "$1"; }
 
 is_sha() { [[ $1 =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; }
 is_zero() { [[ $1 =~ ^0+$ ]]; }
