@@ -28,6 +28,9 @@ pub enum Route {
     ReportCompromise,
     /// Start screen: "Connect to your node", the Node screen (UI §4.2.1; lane D23).
     Node,
+    /// Start screen: "Create a setup", the round's Create (UI §8.3; lane D23,
+    /// D23-3). The stand-in wizard stays at [`Route::CreateWizard`].
+    CreateSetup,
 }
 
 impl Route {
@@ -57,6 +60,7 @@ impl Route {
             Route::OpenFromPlates => "Open a setup from its plates",
             Route::ReportCompromise => "Report a lost or compromised Refugium computer",
             Route::Node => "Node",
+            Route::CreateSetup => "Create a setup",
         }
     }
 
@@ -64,7 +68,11 @@ impl Route {
     pub fn needs_profile(self) -> bool {
         !matches!(
             self,
-            Route::Start | Route::OpenFromPlates | Route::ReportCompromise | Route::Node
+            Route::Start
+                | Route::OpenFromPlates
+                | Route::ReportCompromise
+                | Route::Node
+                | Route::CreateSetup
         )
     }
 }

@@ -1,0 +1,1324 @@
+//! Create this round (plan lane D23, D23-3; UI spec §8.3, §8.4): steps 1 to
+//! 5 on the real `api::create`, steps 6 to 9 shown disabled. A pure model:
+//! the screens show what it gives and forward the holder's edits; it reads
+//! no clock and has no timer. Its two calls ([`run`]) run on a thread the
+//! caller gives `mr_codec::par::STACK_BYTES` of stack, and Mint is a job of
+//! the session's [`Node`] (§4.2.1 "One Core job at a time").
+//!
+//! This phase's STOPs, as decided (`design/agent-reports/
+//! gui-d23-3-stops-decided.md`; the PROVISIONAL ones are FOLLOWUPS
+//! `gui-d23-3-provisional-stops`, owed to Brian): 1 (the consent tick takes
+//! Mint's gate; provisional), 2 (an untick, or Advanced to Guided dropping a
+//! ticked consent, clears a Minted card; provisional), 3 (the refusal panel
+//! goes when a Mint job starts or the card clears; provisional), 4 (the
+//! sibling question is always answered; bound), 6 (tokens renumber;
+//! provisional), 7 (the save dialog's texts; "Go back" bound, the rest
+//! provisional) and 8 (steps 1 to 3's inputs are disabled while a Mint
+//! runs, [`CreateModel::inputs_gate`]; provisional; a Mint whose inputs
+//! changed while it ran still shows no result, as a defence).
+
+mod keys;
+pub mod run;
+pub mod texts;
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+use mr_codec::api::MintedCard;
+use mr_codec::app::create::TEMPLATE_PRESETS;
+use refugium_node::node::{Node, NodeState, Tip};
+
+use crate::mr_panel::{self, LegendContext, Panel, Shown};
+
+pub use keys::KeyField;
+pub use run::{
+    CreateApi, MintCall, MintDone, NETWORK, PathCall, PathDone, RealApi, run_mint, run_path_call,
+};
+pub use texts::*;
+
+/// The header switch (§8): Guided by default; Manual is not offered.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Level {
+    /// The three `wsh` presets, slot table `none`.
+    Guided,
+    /// Adds the `-tr` forms and the slot table `classic`.
+    Advanced,
+}
+
+/// The slot table (`preset`): `none`, or `classic` in Advanced.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SlotTable {
+    /// `none`.
+    None,
+    /// `classic`.
+    Classic,
+}
+
+impl SlotTable {
+    /// mr's name.
+    pub fn name(self) -> &'static str {
+        match self {
+            SlotTable::None => "none",
+            SlotTable::Classic => "classic",
+        }
+    }
+}
+
+/// A participant's role (§8 step 2; the helper is shown as "Executor").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Role {
+    /// The creator.
+    Creator,
+    /// A co-signer.
+    Cosigner,
+    /// An heir.
+    Heir,
+    /// mr's helper, shown as "Executor".
+    Helper,
+}
+
+impl Role {
+    /// Every role, in step 2's order.
+    pub const ALL: [Role; 4] = [Role::Creator, Role::Cosigner, Role::Heir, Role::Helper];
+
+    /// mr's name (`<token>=<name>:<L,…>`).
+    pub fn name(self) -> &'static str {
+        match self {
+            Role::Creator => "creator",
+            Role::Cosigner => "cosigner",
+            Role::Heir => "heir",
+            Role::Helper => "helper",
+        }
+    }
+
+    /// As step 2 shows it (§8).
+    pub fn label(self) -> &'static str {
+        match self {
+            Role::Creator => "Creator",
+            Role::Cosigner => "Co-signer",
+            Role::Heir => "Heir",
+            Role::Helper => "Executor",
+        }
+    }
+
+    /// The role of mr's name.
+    pub fn from_name(name: &str) -> Option<Role> {
+        Role::ALL.into_iter().find(|r| r.name() == name)
+    }
+}
+
+/// A participant row's id (stable across edits).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct RowId(pub u32);
+
+/// An heir's card mode (mr1 §5c; §9: sealed by default).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HeirCard {
+    /// `sealed`.
+    Sealed,
+    /// `executor:<helper token>`: the helper row named.
+    Executor(Option<RowId>),
+    /// `open`.
+    Open,
+}
+
+/// The four consents this round offers (§8.3 "Consents at step 4").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Consent {
+    /// `same_seed`.
+    SameSeed,
+    /// `reorder_slot`.
+    ReorderSlot,
+    /// `lockup_slot`.
+    LockupSlot,
+    /// `lockup_no_window`.
+    LockupNoWindow,
+}
+
+impl Consent {
+    /// The four, in the request's order.
+    pub const ALL: [Consent; 4] = [
+        Consent::SameSeed,
+        Consent::ReorderSlot,
+        Consent::LockupSlot,
+        Consent::LockupNoWindow,
+    ];
+
+    /// mr's flag: a refusal "names" the consent when its `mr: ` line holds it
+    /// (FOLLOWUPS r1 create M-2); the tick's label.
+    pub fn flag(self) -> &'static str {
+        match self {
+            Consent::SameSeed => "--same-seed",
+            Consent::ReorderSlot => "--reorder-slot",
+            Consent::LockupSlot => "--lockup-slot",
+            Consent::LockupNoWindow => "--lockup-no-window",
+        }
+    }
+
+    /// The consent of mr's flag.
+    pub fn from_flag(flag: &str) -> Option<Consent> {
+        Consent::ALL.into_iter().find(|c| c.flag() == flag)
+    }
+
+    fn index(self) -> usize {
+        match self {
+            Consent::SameSeed => 0,
+            Consent::ReorderSlot => 1,
+            Consent::LockupSlot => 2,
+            Consent::LockupNoWindow => 3,
+        }
+    }
+}
+
+/// Whether an input that starts a job may be pressed, and why not.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Gate {
+    /// Enabled.
+    pub enabled: bool,
+    /// The reason shown beside it while disabled.
+    pub reason: Option<String>,
+}
+
+impl Gate {
+    fn on() -> Gate {
+        Gate {
+            enabled: true,
+            reason: None,
+        }
+    }
+    fn off(reason: impl Into<String>) -> Gate {
+        Gate {
+            enabled: false,
+            reason: Some(reason.into()),
+        }
+    }
+}
+
+/// Step 3's path line (§8.3 "The path for each seat").
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PathLine {
+    /// The node is not Synced, or no call has given a result yet.
+    Waiting(String),
+    /// mr's path line, verbatim, under its heading, with its legend.
+    Paths {
+        /// "Export each seat's key at this path".
+        heading: &'static str,
+        /// The line beginning `mr: create needs a key for every seat:`.
+        line: String,
+        /// The legend lines its text names.
+        legend: Vec<&'static str>,
+    },
+    /// Any other result, shown as step 4 shows code 1 or 2.
+    Other {
+        /// "Correct what mr names before the paths can be shown."
+        heading: &'static str,
+        /// The result's state and panel.
+        shown: Shown,
+        /// The legend lines its panel names.
+        legend: Vec<&'static str>,
+    },
+}
+
+/// The Minted state (§8.3 "What step 4 shows from the `Outcome`").
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MintedView {
+    /// "Set id".
+    pub set_id: String,
+    /// "Card digest".
+    pub digest: String,
+    /// "Card": each string on its own line.
+    pub strings: Vec<String>,
+    /// The panel "What mr printed".
+    pub panel: Panel,
+    /// The stdout lines repeated in amber above the panel ("The seed's
+    /// letter").
+    pub amber: Vec<String>,
+    /// The panel's legend lines, the Minted context's.
+    pub legend: Vec<&'static str>,
+}
+
+/// What step 5 shows (§8.3 "What step 5 shows").
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Step5 {
+    /// "<token>: <name>", above the kits.
+    pub tokens: Vec<String>,
+    /// Under "Kits".
+    pub kits: Vec<String>,
+    /// Under "Closing checklist".
+    pub checklist: Vec<String>,
+    /// The `mk encode` note.
+    pub note: &'static str,
+}
+
+/// A consent tick offered at step 4, in Advanced.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConsentOffer {
+    /// The consent.
+    pub consent: Consent,
+    /// Its label: mr's flag.
+    pub label: &'static str,
+    /// Ticked.
+    pub ticked: bool,
+    /// Whether the box may be pressed (Mint's gate: STOP 1, provisional).
+    pub gate: Gate,
+}
+
+/// One step on the rail.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RailItem {
+    /// 1 to 9.
+    pub number: u8,
+    /// Its title.
+    pub title: &'static str,
+    /// Whether it can be opened now.
+    pub open: bool,
+    /// The step shown.
+    pub current: bool,
+    /// Why it cannot be opened, where the spec gives a text.
+    pub reason: Option<&'static str>,
+}
+
+/// What "Save" did.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SaveResult {
+    /// Written; the card counts as saved.
+    Saved,
+    /// A file is there: asked before replacing it; nothing written.
+    AskReplace,
+    /// The write failed (STOP 7's text); the card does not count as saved.
+    Failed(String),
+    /// No Minted card.
+    NothingToSave,
+}
+
+#[derive(Clone, Debug)]
+struct Row {
+    id: RowId,
+    role: Option<Role>,
+    name: String,
+    letters: BTreeSet<char>,
+    heir_card: HeirCard,
+}
+
+#[derive(Clone, Debug, Default)]
+struct SeatLetter {
+    text: String,
+    letter: Option<char>,
+    refused: bool,
+}
+
+#[derive(Clone, Debug)]
+struct Minted {
+    view: MintedView,
+    stdout: Vec<String>,
+    saved: bool,
+}
+
+/// The round's Create, this session (nothing is stored).
+#[derive(Clone, Debug)]
+pub struct CreateModel {
+    level: Level,
+    preset: Option<&'static str>,
+    slot: SlotTable,
+    rows: Vec<Row>,
+    next_id: u32,
+    seats: Vec<SeatLetter>,
+    sibling: bool,
+    keys: Vec<KeyField>,
+    current: u8,
+    path: Option<run::Called>,
+    /// Moves on every change to steps 1 to 3 and on a dropped consent; a
+    /// call made before a change gives no result (STOP 8's defence for a
+    /// Mint).
+    generation: u64,
+    path_generation: u64,
+    consents: [bool; 4],
+    named: [bool; 4],
+    latest_names_consent: bool,
+    minted: Option<Minted>,
+    shown: Option<Shown>,
+    refused: Option<Shown>,
+    job_text: Option<String>,
+}
+
+impl Default for CreateModel {
+    fn default() -> Self {
+        CreateModel::new()
+    }
+}
+
+/// The seat count of a template: one more than its highest `@<j>`.
+fn seat_count_of(template: &str) -> usize {
+    let mut max = None;
+    let mut rest = template;
+    while let Some(at) = rest.find('@') {
+        rest = &rest[at + 1..];
+        let end = rest
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(rest.len());
+        if let Ok(j) = rest[..end].parse::<usize>() {
+            max = Some(max.map_or(j, |m: usize| m.max(j)));
+        }
+    }
+    max.map_or(0, |m| m + 1)
+}
+
+fn preset_entry(name: &str) -> Option<&'static (&'static str, &'static str, &'static str)> {
+    TEMPLATE_PRESETS.iter().find(|(n, _, _)| *n == name)
+}
+
+/// The seed-letter table step 2 shows: mr's header line and its 16 lines
+/// from `mr_codec::seeds::block_table()`, each indented two spaces.
+pub fn letter_table() -> Vec<String> {
+    std::iter::once(LETTER_TABLE_HEADER.to_owned())
+        .chain(
+            mr_codec::seeds::block_table()
+                .into_iter()
+                .map(|l| format!("  {l}")),
+        )
+        .collect()
+}
+
+/// The `wsh` form of a `-tr` preset.
+fn wsh_form(name: &'static str) -> &'static str {
+    let Some(base) = name.strip_suffix("-tr") else {
+        return name;
+    };
+    preset_entry(base).map_or(name, |(n, _, _)| n)
+}
+
+impl CreateModel {
+    /// A new Create: Guided, no preset, slot table `none`, no participant.
+    pub fn new() -> Self {
+        CreateModel {
+            level: Level::Guided,
+            preset: None,
+            slot: SlotTable::None,
+            rows: Vec::new(),
+            next_id: 0,
+            seats: Vec::new(),
+            sibling: false,
+            keys: Vec::new(),
+            current: 1,
+            path: None,
+            generation: 0,
+            path_generation: 0,
+            consents: [false; 4],
+            named: [false; 4],
+            latest_names_consent: false,
+            minted: None,
+            shown: None,
+            refused: None,
+            job_text: None,
+        }
+    }
+
+    // ---- changes --------------------------------------------------------------
+
+    /// A change to steps 1 to 3 (§8.3 Gating: "Any change after Minted
+    /// returns the wizard to step 4 and clears the card"); `paths` for a
+    /// change to steps 1 or 2, after which step 3 calls again.
+    fn changed(&mut self, paths: bool) {
+        self.generation += 1;
+        if paths {
+            self.path_generation += 1;
+            self.path = None;
+        }
+        self.clear_card();
+        self.fall_back();
+    }
+
+    fn clear_card(&mut self) {
+        self.minted = None;
+        self.refused = None;
+    }
+
+    /// The step shown is always an open one.
+    fn fall_back(&mut self) {
+        while self.current > 1 && !self.step_open(self.current) {
+            self.current -= 1;
+        }
+    }
+
+    fn clear_all_keys(&mut self) {
+        for k in &mut self.keys {
+            k.clear();
+        }
+    }
+
+    fn resize_seats(&mut self) {
+        let n = self.seat_count();
+        self.seats.resize_with(n, SeatLetter::default);
+        self.keys.resize_with(n, KeyField::default);
+    }
+
+    /// A step 1 change: every key field cleared.
+    fn step1_changed(&mut self) {
+        self.resize_seats();
+        self.clear_all_keys();
+        self.changed(true);
+    }
+
+    // ---- step 1 ---------------------------------------------------------------
+
+    /// The header switch's level.
+    pub fn level(&self) -> Level {
+        self.level
+    }
+
+    /// Switch the level. Advanced to Guided (PMD-7i): a `-tr` preset becomes
+    /// its `wsh` form and `classic` becomes `none` (each a step 1 change),
+    /// and ticked consents drop.
+    pub fn set_level(&mut self, level: Level) {
+        if level == self.level {
+            return;
+        }
+        self.level = level;
+        if level == Level::Guided {
+            let mut step1 = false;
+            if let Some(p) = self.preset {
+                let w = wsh_form(p);
+                if w != p {
+                    self.preset = Some(w);
+                    step1 = true;
+                }
+            }
+            if self.slot != SlotTable::None {
+                self.slot = SlotTable::None;
+                step1 = true;
+            }
+            // STOP 2, provisional: a dropped tick is a change after Minted.
+            let dropped = self.consents.iter().any(|t| *t);
+            self.consents = [false; 4];
+            if step1 {
+                self.step1_changed();
+            } else if dropped {
+                self.changed(false);
+            }
+        }
+    }
+
+    /// Whether Manual can be picked: never this round.
+    pub fn manual_enabled(&self) -> bool {
+        false
+    }
+
+    /// Why Manual is disabled.
+    pub fn manual_reason(&self) -> &'static str {
+        MANUAL_REASON
+    }
+
+    /// The presets this level offers.
+    pub fn offered_presets(&self) -> Vec<&'static str> {
+        TEMPLATE_PRESETS
+            .iter()
+            .map(|(n, _, _)| *n)
+            .filter(|n| self.level == Level::Advanced || !n.ends_with("-tr"))
+            .collect()
+    }
+
+    /// A preset's description, as mr gives it (`TEMPLATE_PRESETS`).
+    pub fn preset_description(name: &str) -> Option<&'static str> {
+        preset_entry(name).map(|(_, _, d)| *d)
+    }
+
+    /// The preset picked.
+    pub fn preset(&self) -> Option<&'static str> {
+        self.preset
+    }
+
+    /// Pick a preset this level offers.
+    pub fn choose_preset(&mut self, name: &str) -> bool {
+        let Some(&p) = self.offered_presets().iter().find(|p| **p == name) else {
+            return false;
+        };
+        if self.preset != Some(p) {
+            self.preset = Some(p);
+            self.step1_changed();
+        }
+        true
+    }
+
+    /// The slot tables this level offers.
+    pub fn offered_slot_tables(&self) -> Vec<SlotTable> {
+        match self.level {
+            Level::Guided => vec![SlotTable::None],
+            Level::Advanced => vec![SlotTable::None, SlotTable::Classic],
+        }
+    }
+
+    /// The slot table.
+    pub fn slot_table(&self) -> SlotTable {
+        self.slot
+    }
+
+    /// Pick a slot table this level offers.
+    pub fn choose_slot_table(&mut self, t: SlotTable) -> bool {
+        if !self.offered_slot_tables().contains(&t) {
+            return false;
+        }
+        if self.slot != t {
+            self.slot = t;
+            self.step1_changed();
+        }
+        true
+    }
+
+    /// The template's seats.
+    pub fn seat_count(&self) -> usize {
+        self.preset
+            .and_then(preset_entry)
+            .map_or(0, |(_, t, _)| seat_count_of(t))
+    }
+
+    // ---- step 2 ---------------------------------------------------------------
+
+    /// The rows, in the order they were added.
+    pub fn participants(&self) -> Vec<RowId> {
+        self.rows.iter().map(|r| r.id).collect()
+    }
+
+    fn row(&self, id: RowId) -> Option<&Row> {
+        self.rows.iter().find(|r| r.id == id)
+    }
+
+    fn row_mut(&mut self, id: RowId) -> Option<&mut Row> {
+        self.rows.iter_mut().find(|r| r.id == id)
+    }
+
+    /// Add a participant row (no role yet): every key field is cleared.
+    pub fn add_participant(&mut self) -> RowId {
+        let id = RowId(self.next_id);
+        self.next_id += 1;
+        self.rows.push(Row {
+            id,
+            role: None,
+            name: String::new(),
+            letters: BTreeSet::new(),
+            heir_card: HeirCard::Sealed,
+        });
+        self.clear_all_keys();
+        self.changed(true);
+        id
+    }
+
+    /// Remove a participant row: every key field is cleared.
+    pub fn remove_participant(&mut self, id: RowId) {
+        let before = self.rows.len();
+        self.rows.retain(|r| r.id != id);
+        if self.rows.len() != before {
+            self.clear_all_keys();
+            self.changed(true);
+        }
+    }
+
+    /// A row's role.
+    pub fn role(&self, id: RowId) -> Option<Role> {
+        self.row(id).and_then(|r| r.role)
+    }
+
+    /// Set a row's role.
+    pub fn set_role(&mut self, id: RowId, role: Role) {
+        let changed = self
+            .row_mut(id)
+            .is_some_and(|r| r.role.replace(role) != Some(role));
+        if changed {
+            self.changed(true);
+        }
+    }
+
+    /// A row's name.
+    pub fn name(&self, id: RowId) -> &str {
+        self.row(id).map_or("", |r| r.name.as_str())
+    }
+
+    /// Set a row's name (kept on screen and in memory only).
+    pub fn set_name(&mut self, id: RowId, name: &str) {
+        let changed = self.row_mut(id).is_some_and(|r| {
+            if r.name == name {
+                false
+            } else {
+                r.name = name.to_owned();
+                true
+            }
+        });
+        if changed {
+            self.changed(true);
+        }
+    }
+
+    /// The letters of the seeds a row's kit holds.
+    pub fn kit_letters(&self, id: RowId) -> Vec<char> {
+        self.row(id)
+            .map(|r| r.letters.iter().copied().collect())
+            .unwrap_or_default()
+    }
+
+    /// Add or remove one letter (A to P) of a row's kit.
+    pub fn toggle_kit_letter(&mut self, id: RowId, letter: char) {
+        let l = letter.to_ascii_uppercase();
+        if !('A'..='P').contains(&l) {
+            return;
+        }
+        let changed = self.row_mut(id).is_some_and(|r| {
+            if !r.letters.remove(&l) {
+                r.letters.insert(l);
+            }
+            true
+        });
+        if changed {
+            self.changed(true);
+        }
+    }
+
+    /// A row's card mode (heirs only).
+    pub fn heir_card(&self, id: RowId) -> HeirCard {
+        self.row(id).map_or(HeirCard::Sealed, |r| r.heir_card)
+    }
+
+    /// Set an heir's card mode.
+    pub fn set_heir_card(&mut self, id: RowId, mode: HeirCard) {
+        let changed = self.row_mut(id).is_some_and(|r| {
+            let c = r.heir_card != mode;
+            r.heir_card = mode;
+            c
+        });
+        if changed {
+            self.changed(true);
+        }
+    }
+
+    /// A row's token (§8.3 "Tokens, not names"): `creator`; `cosigner<n>`,
+    /// `heir<n>`, `helper<n>` numbered in the order the rows were added
+    /// (STOP 6, provisional: among the rows there now).
+    pub fn token(&self, id: RowId) -> Option<String> {
+        let row = self.row(id)?;
+        let role = row.role?;
+        if role == Role::Creator {
+            return Some("creator".to_owned());
+        }
+        let n = self
+            .rows
+            .iter()
+            .filter(|r| r.role == Some(role))
+            .position(|r| r.id == id)?
+            + 1;
+        Some(format!("{}{n}", role.name()))
+    }
+
+    /// Set seat `seat`'s seed letter: one letter A to P, either case, stored
+    /// upper case; anything else is refused. A changed letter clears that
+    /// seat's key field. Returns the refusal.
+    pub fn set_seat_letter(&mut self, seat: usize, text: &str) -> Option<&'static str> {
+        let Some(s) = self.seats.get_mut(seat) else {
+            return Some(LETTER_REFUSAL);
+        };
+        let mut chars = text.chars();
+        let letter = match (chars.next(), chars.next()) {
+            (Some(c), None) if ('A'..='P').contains(&c.to_ascii_uppercase()) => {
+                Some(c.to_ascii_uppercase())
+            }
+            _ => None,
+        };
+        let before = s.letter;
+        s.text = text.to_owned();
+        s.letter = letter;
+        s.refused = letter.is_none();
+        if before != letter {
+            if let Some(k) = self.keys.get_mut(seat) {
+                k.clear();
+            }
+            self.changed(true);
+        }
+        letter.is_none().then_some(LETTER_REFUSAL)
+    }
+
+    /// Seat `seat`'s letter.
+    pub fn seat_letter(&self, seat: usize) -> Option<char> {
+        self.seats.get(seat).and_then(|s| s.letter)
+    }
+
+    /// The text typed in seat `seat`'s letter field.
+    pub fn seat_letter_text(&self, seat: usize) -> &str {
+        self.seats.get(seat).map_or("", |s| s.text.as_str())
+    }
+
+    /// The refusal under seat `seat`'s letter field.
+    pub fn seat_letter_refusal(&self, seat: usize) -> Option<&'static str> {
+        self.seats
+            .get(seat)
+            .and_then(|s| s.refused.then_some(LETTER_REFUSAL))
+    }
+
+    /// The sibling tick: sets `no_other_cards_on_these_paths`.
+    pub fn set_sibling_tick(&mut self, ticked: bool) {
+        if self.sibling != ticked {
+            self.sibling = ticked;
+            self.changed(true);
+        }
+    }
+
+    /// The sibling tick.
+    pub fn sibling_tick(&self) -> bool {
+        self.sibling
+    }
+
+    /// PMD-7d: every row has a role and every seat a letter (the sibling
+    /// question counts as answered either way: STOP 4, bound by PMD-2).
+    pub fn step2_complete(&self) -> bool {
+        self.rows.iter().all(|r| r.role.is_some())
+            && self.seat_count() > 0
+            && (0..self.seat_count()).all(|s| self.seat_letter(s).is_some())
+    }
+
+    // ---- step 3 ---------------------------------------------------------------
+
+    /// Seat `seat`'s key field.
+    pub fn key_field(&self, seat: usize) -> &KeyField {
+        self.keys.get(seat).unwrap_or(&keys::EMPTY)
+    }
+
+    /// The holder edited seat `seat`'s key field. Returns whether the seed
+    /// rule refused it (§4.6.1).
+    pub fn edit_key(&mut self, seat: usize, raw: &str) -> bool {
+        let Some(k) = self.keys.get_mut(seat) else {
+            return false;
+        };
+        let before = k.record();
+        let refused = k.edit(seat, raw);
+        if k.record() != before {
+            self.changed(false);
+        }
+        refused
+    }
+
+    /// `keys.keys`: one `@<j>=<record>` per seat that has one, in seat order.
+    pub fn keys_values(&self) -> Vec<String> {
+        self.keys.iter().filter_map(KeyField::record).collect()
+    }
+
+    fn all_records(&self) -> bool {
+        self.seat_count() > 0 && self.keys.iter().all(|k| k.record().is_some())
+    }
+
+    // ---- the request -----------------------------------------------------------
+
+    fn inputs(&self) -> run::Inputs {
+        let mut role = Vec::new();
+        let mut heir_card = Vec::new();
+        for r in &self.rows {
+            let (Some(kind), Some(token)) = (r.role, self.token(r.id)) else {
+                continue;
+            };
+            if kind == Role::Helper {
+                role.push(format!("{token}=helper"));
+            } else {
+                let letters: Vec<String> = r.letters.iter().map(char::to_string).collect();
+                role.push(format!("{token}={}:{}", kind.name(), letters.join(",")));
+            }
+            if kind == Role::Heir {
+                let mode = match r.heir_card {
+                    HeirCard::Sealed => "sealed".to_owned(),
+                    HeirCard::Open => "open".to_owned(),
+                    HeirCard::Executor(h) => {
+                        let helper = h
+                            .filter(|h| self.role(*h) == Some(Role::Helper))
+                            .and_then(|h| self.token(h))
+                            .unwrap_or_default();
+                        format!("executor:{helper}")
+                    }
+                };
+                heir_card.push(format!("{token}={mode}"));
+            }
+        }
+        let seat_map = (0..self.seat_count())
+            .map(|s| self.seat_letter(s).map(String::from).unwrap_or_default())
+            .collect::<Vec<_>>()
+            .join(",");
+        run::Inputs {
+            template_preset: self.preset.map(str::to_owned),
+            preset: self.slot.name().to_owned(),
+            role,
+            seat_map,
+            heir_card,
+            sibling: self.sibling,
+            keys: self.keys_values(),
+            consents: self.consents,
+        }
+    }
+
+    /// The request a Mint at `tip` sends.
+    pub fn mint_request(&self, tip: Tip) -> mr_codec::api::CreateRequest {
+        self.inputs().request(Some(tip), true)
+    }
+
+    /// The request step 3's path line sends at `tip` (`keys.keys` empty).
+    pub fn path_request(&self, tip: Tip) -> mr_codec::api::CreateRequest {
+        self.inputs().request(Some(tip), false)
+    }
+
+    // ---- the steps ---------------------------------------------------------------
+
+    /// The step shown.
+    pub fn current_step(&self) -> u8 {
+        self.current
+    }
+
+    /// Whether step `n` can be opened (§8.3 "Gating this round"): 2 after 1
+    /// (a preset picked), 3 after 2 (PMD-7d), 4 after 3, 5 once Minted; 6
+    /// to 9 never.
+    pub fn step_open(&self, n: u8) -> bool {
+        match n {
+            1 => true,
+            2 => self.preset.is_some(),
+            3 | 4 => self.step_open(2) && self.step2_complete(),
+            5 => self.step_open(4) && self.minted.is_some(),
+            _ => false,
+        }
+    }
+
+    /// Open step `n`, when it can be opened.
+    pub fn open_step(&mut self, n: u8) -> bool {
+        if self.step_open(n) {
+            self.current = n;
+            true
+        } else {
+            false
+        }
+    }
+
+    /// The rail: steps 1 to 9.
+    pub fn rail(&self) -> Vec<RailItem> {
+        (1u8..=9)
+            .map(|n| RailItem {
+                number: n,
+                title: STEP_TITLES[usize::from(n - 1)],
+                open: self.step_open(n),
+                current: self.current == n,
+                reason: (n >= 6).then_some(STEPS_6_TO_9_REASON),
+            })
+            .collect()
+    }
+
+    /// Every fixed text the steps show.
+    pub fn texts(&self) -> Vec<String> {
+        let mut v: Vec<String> = STEP_TITLES.iter().map(|s| (*s).to_owned()).collect();
+        v.extend(
+            [
+                MANUAL_REASON,
+                STEPS_6_TO_9_REASON,
+                LETTER_HINT,
+                SIBLING_TICK,
+                PATH_HEADING,
+                PATH_OTHER_HEADING,
+                SET_ID_LABEL,
+                DIGEST_LABEL,
+                CARD_LABEL,
+                MINTED_TEXT,
+                SAVE_LABEL,
+                PRINT_LABEL,
+                PRINT_REASON,
+                REFUSED_HEADING,
+                KITS_HEADING,
+                CHECKLIST_HEADING,
+                MK_ENCODE_NOTE,
+                GUIDED_CONSENT,
+            ]
+            .map(str::to_owned),
+        );
+        v.extend(letter_table());
+        v
+    }
+
+    // ---- step 3's path line -----------------------------------------------------
+
+    /// The path line call step 3 makes when it opens: none while the node is
+    /// not Synced (§8.3); otherwise at the session tip, with no Core call.
+    pub fn path_call(&self, node: &Node) -> Option<PathCall> {
+        if node.state() != &NodeState::Synced {
+            return None;
+        }
+        Some(PathCall {
+            inputs: self.inputs(),
+            tip: node.session_tip()?,
+            generation: self.path_generation,
+        })
+    }
+
+    /// The path line call due without step 3 being opened again (whole-diff
+    /// r1 I-3; §8.3 Gating: "step 3's path line … also waits for a Synced
+    /// node"): step 3 is shown, the node is Synced and there is no result
+    /// for steps 1 and 2 as they are. The screens make it when the node
+    /// changes.
+    pub fn path_call_due(&self, node: &Node) -> Option<PathCall> {
+        if self.current != 3 || self.path.is_some() {
+            return None;
+        }
+        self.path_call(node)
+    }
+
+    /// A path line call's result. One made before a later change to steps
+    /// 1 or 2 is dropped (the next opening calls again).
+    pub fn finish_path_call(&mut self, done: PathDone) {
+        if done.generation == self.path_generation {
+            self.path = Some(done.result);
+        }
+    }
+
+    /// Open step 3 and make its path line call on this thread (which the
+    /// caller gives `STACK_BYTES` of stack).
+    pub fn open_step3(&mut self, node: &Node, api: &dyn CreateApi) -> bool {
+        if !self.open_step(3) {
+            return false;
+        }
+        if let Some(c) = self.path_call(node) {
+            let done = run_path_call(c, api);
+            self.finish_path_call(done);
+        }
+        true
+    }
+
+    /// What step 3 shows for the path line.
+    pub fn path_line(&self, node: &Node) -> PathLine {
+        if node.state() != &NodeState::Synced {
+            return PathLine::Waiting(path_waits(node.state().name()));
+        }
+        let Some(r) = &self.path else {
+            return PathLine::Waiting(path_waits(node.state().name()));
+        };
+        let line = r
+            .panel
+            .top()
+            .into_iter()
+            .find(|l| l.starts_with(PATH_LINE_PREFIX));
+        match (r.code, line) {
+            (1, Some(line)) => PathLine::Paths {
+                heading: PATH_HEADING,
+                line: line.to_owned(),
+                legend: mr_panel::legend(line, LegendContext::Default),
+            },
+            _ => {
+                let code = if r.code == 0 { 2 } else { r.code };
+                let shown = Shown::new(code, r.panel.clone());
+                let legend = shown.panel().legend(LegendContext::Default);
+                PathLine::Other {
+                    heading: PATH_OTHER_HEADING,
+                    shown,
+                    legend,
+                }
+            }
+        }
+    }
+
+    /// Whether steps 1 to 3's inputs may be edited (STOP 8, provisional):
+    /// not while a Mint job runs, with its line; while any other job runs,
+    /// or none, they may.
+    pub fn inputs_gate(&self, node: &Node) -> Gate {
+        match node.running() {
+            Some(refugium_node::job::JobKind::Mint) => {
+                Gate::off(refugium_node::job::JobKind::Mint.line())
+            }
+            _ => Gate::on(),
+        }
+    }
+
+    // ---- step 4 -------------------------------------------------------------------
+
+    /// Mint's gate (§8.3 Gating): while a job runs, that job's line;
+    /// otherwise enabled when every seat has a key record and the node is
+    /// Synced, or "Mint waits for …".
+    pub fn mint_gate(&self, node: &Node) -> Gate {
+        if let Some(line) = node.job_line() {
+            return Gate::off(line);
+        }
+        if !self.all_records() || node.state() != &NodeState::Synced {
+            return Gate::off(mint_waits(node.state().name()));
+        }
+        Gate::on()
+    }
+
+    /// Start a Mint job: it holds the job lock until [`Self::finish_mint`].
+    pub fn begin_mint(&mut self, node: &mut Node) -> Result<MintCall, Gate> {
+        let gate = self.mint_gate(node);
+        if !gate.enabled {
+            return Err(gate);
+        }
+        let ticket = node
+            .begin_job(refugium_node::job::JobKind::Mint)
+            .map_err(|_| self.mint_gate(node))?;
+        // STOP 3, provisional: the refusal panel goes when a Mint starts.
+        self.refused = None;
+        Ok(MintCall {
+            ticket,
+            inputs: self.inputs(),
+            generation: self.generation,
+        })
+    }
+
+    /// A Mint job ended: the node takes its end (row N6 and the session
+    /// tip), and step 4 its result.
+    pub fn finish_mint(&mut self, node: &mut Node, done: MintDone) {
+        let reply = done.end.reply.clone();
+        node.finish_job(done.ticket, done.end);
+        if done.generation != self.generation {
+            // STOP 8, provisional: the inputs changed while it ran.
+            self.job_text = None;
+            return;
+        }
+        match (reply, done.result) {
+            (Some(r), _) => {
+                // In place of that job's result; a Minted card stays (MR-2).
+                self.job_text = r.text();
+                self.shown = None;
+            }
+            (None, Some(result)) => {
+                self.job_text = None;
+                self.take_result(result);
+            }
+            (None, None) => self.job_text = None,
+        }
+    }
+
+    fn take_result(&mut self, r: run::Called) {
+        match (r.code, r.card) {
+            (0, Some(card)) => {
+                let saved = self
+                    .minted
+                    .as_ref()
+                    .is_some_and(|m| m.saved && same_card(&m.view, &card));
+                let amber = r
+                    .stdout
+                    .iter()
+                    .filter(|l| {
+                        l.starts_with("seat ") && l.contains("typed, not checked against a seed")
+                    })
+                    .cloned()
+                    .collect();
+                let legend = r.panel.legend(LegendContext::Minted);
+                self.minted = Some(Minted {
+                    view: MintedView {
+                        set_id: card.set_id,
+                        digest: card.digest,
+                        strings: card.strings,
+                        panel: r.panel,
+                        amber,
+                        legend,
+                    },
+                    stdout: r.stdout,
+                    saved,
+                });
+                self.shown = None;
+                self.refused = None;
+                self.latest_names_consent = false;
+            }
+            (code, _) => {
+                let code = if code == 0 { 2 } else { code };
+                let shown = Shown::new(code, r.panel);
+                let mut names = false;
+                for c in Consent::ALL {
+                    if shown.panel().top().iter().any(|l| l.contains(c.flag())) {
+                        self.named[c.index()] = true;
+                        names = true;
+                    }
+                }
+                self.latest_names_consent = names;
+                if self.minted.is_some() {
+                    self.refused = Some(shown);
+                } else {
+                    self.shown = Some(shown);
+                }
+            }
+        }
+    }
+
+    /// Press Mint and run its job on this thread (which the caller gives
+    /// `STACK_BYTES` of stack).
+    pub fn mint(
+        &mut self,
+        node: &mut Node,
+        core: &mut dyn refugium_node::core::Core,
+        clock: &dyn refugium_node::node::Clock,
+        api: &dyn CreateApi,
+    ) -> Result<(), Gate> {
+        let call = self.begin_mint(node)?;
+        let done = run_mint(call, core, clock, api);
+        self.finish_mint(node, done);
+        Ok(())
+    }
+
+    /// Tick a consent: it runs a Mint job with the field set (§8.3 [D24-E1]),
+    /// gated as Mint is (STOP 1, provisional).
+    pub fn begin_consent(&mut self, c: Consent, node: &mut Node) -> Result<MintCall, Gate> {
+        let gate = self.mint_gate(node);
+        if !gate.enabled {
+            return Err(gate);
+        }
+        self.consents[c.index()] = true;
+        self.begin_mint(node)
+    }
+
+    /// Tick a consent and run its Mint job on this thread.
+    pub fn tick_consent(
+        &mut self,
+        c: Consent,
+        node: &mut Node,
+        core: &mut dyn refugium_node::core::Core,
+        clock: &dyn refugium_node::node::Clock,
+        api: &dyn CreateApi,
+    ) -> Result<(), Gate> {
+        let call = self.begin_consent(c, node)?;
+        let done = run_mint(call, core, clock, api);
+        self.finish_mint(node, done);
+        Ok(())
+    }
+
+    /// Untick a consent: the field is unset for the next Mint, no job runs,
+    /// and it is a change after Minted (STOP 2, provisional): the card
+    /// clears and step 5 closes; the key fields stay.
+    pub fn untick_consent(&mut self, c: Consent) {
+        if self.consents[c.index()] {
+            self.consents[c.index()] = false;
+            self.changed(false);
+        }
+    }
+
+    /// Whether a consent is ticked.
+    pub fn consent_ticked(&self, c: Consent) -> bool {
+        self.consents[c.index()]
+    }
+
+    /// The consent ticks Advanced shows: each consent a refusal named this
+    /// session, or ticked. None in Guided.
+    pub fn consent_offers(&self, node: &Node) -> Vec<ConsentOffer> {
+        if self.level != Level::Advanced {
+            return Vec::new();
+        }
+        let gate = self.mint_gate(node);
+        Consent::ALL
+            .into_iter()
+            .filter(|c| self.named[c.index()] || self.consents[c.index()])
+            .map(|c| ConsentOffer {
+                consent: c,
+                label: c.flag(),
+                ticked: self.consents[c.index()],
+                gate: gate.clone(),
+            })
+            .collect()
+    }
+
+    /// In Guided, after a refusal that names a consent: "Switch to Advanced
+    /// to consent, or change the setup."
+    pub fn guided_consent_text(&self) -> Option<&'static str> {
+        (self.level == Level::Guided
+            && self.latest_names_consent
+            && (self.shown.is_some() || self.refused.is_some()))
+        .then_some(GUIDED_CONSENT)
+    }
+
+    /// The Minted state.
+    pub fn minted(&self) -> Option<&MintedView> {
+        self.minted.as_ref().map(|m| &m.view)
+    }
+
+    /// The latest Mint's refusal or usage state, when no card is Minted.
+    pub fn mint_shown(&self) -> Option<&Shown> {
+        self.shown.as_ref()
+    }
+
+    /// A re-Mint's refusal below a kept card ("This Mint was refused").
+    pub fn refused(&self) -> Option<&Shown> {
+        self.refused.as_ref()
+    }
+
+    /// The text a Mint job's reply gave in place of its result (rows R10,
+    /// R14 and the others).
+    pub fn job_text(&self) -> Option<&str> {
+        self.job_text.as_deref()
+    }
+
+    // ---- saving and closing ---------------------------------------------------------
+
+    /// What "Save as text file…" writes: the kept card's panel lines, in
+    /// order, each ended by a line break, as UTF-8.
+    pub fn save_text(&self) -> Option<String> {
+        let m = self.minted.as_ref()?;
+        Some(
+            m.view
+                .panel
+                .lines()
+                .iter()
+                .map(|l| format!("{}\n", l.text))
+                .collect(),
+        )
+    }
+
+    /// The save dialog's starting path: `kit-notes.txt` in `home`.
+    pub fn save_dialog_path(&self, home: &Path) -> PathBuf {
+        home.join(SAVE_DEFAULT_NAME)
+    }
+
+    /// "Save" (and, with `replace`, the replace question's "Replace").
+    pub fn save(&mut self, path: &Path, replace: bool) -> SaveResult {
+        let Some(text) = self.save_text() else {
+            return SaveResult::NothingToSave;
+        };
+        if !replace && path.exists() {
+            return SaveResult::AskReplace;
+        }
+        match std::fs::write(path, text.as_bytes()) {
+            Ok(()) => {
+                if let Some(m) = &mut self.minted {
+                    m.saved = true;
+                }
+                SaveResult::Saved
+            }
+            Err(e) => SaveResult::Failed(save_failed(&path.display().to_string(), &e.to_string())),
+        }
+    }
+
+    /// Whether closing Refugium asks the close question: a Minted card not
+    /// saved (only a save counts).
+    pub fn needs_close_question(&self) -> bool {
+        self.minted.as_ref().is_some_and(|m| !m.saved)
+    }
+
+    // ---- step 5 ---------------------------------------------------------------------
+
+    /// What step 5 shows, once Minted.
+    pub fn step5(&self) -> Option<Step5> {
+        let m = self.minted.as_ref()?;
+        let out = &m.stdout;
+        let start = out.iter().position(|l| l.starts_with("kit "));
+        let end = out.iter().position(|l| l == CHECKLIST_LINE);
+        let kits = match (start, end) {
+            (Some(s), Some(e)) if s < e => out[s..e].to_vec(),
+            (Some(s), None) => out[s..].to_vec(),
+            _ => Vec::new(),
+        };
+        let checklist = end.map_or_else(Vec::new, |e| {
+            std::iter::once(out[e].clone())
+                .chain(
+                    out[e + 1..]
+                        .iter()
+                        .take_while(|l| l.starts_with(' '))
+                        .cloned(),
+                )
+                .collect()
+        });
+        let tokens = self
+            .rows
+            .iter()
+            .filter_map(|r| self.token(r.id).map(|t| format!("{t}: {}", r.name)))
+            .collect();
+        Some(Step5 {
+            tokens,
+            kits,
+            checklist,
+            note: MK_ENCODE_NOTE,
+        })
+    }
+}
+
+fn same_card(v: &MintedView, c: &MintedCard) -> bool {
+    v.set_id == c.set_id && v.digest == c.digest && v.strings == c.strings
+}

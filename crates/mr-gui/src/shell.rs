@@ -16,7 +16,7 @@ use crate::clipboard::SystemClipboard;
 use crate::clock::MonotonicClock;
 use crate::node_screen::{self, NodeFactory};
 use crate::ui::{self, AppWindow, NodeBridge, ProfileItem, ShellBridge};
-use crate::{dashboard, diag, round_fields, wizard};
+use crate::{create_round, dashboard, diag, round_fields, wizard};
 
 /// The shared shell state, held by the callbacks.
 pub type SharedView = Rc<RefCell<AppView>>;
@@ -68,7 +68,8 @@ pub fn install(
     dashboard::install(app, &view);
     wizard::install(app, &view);
     round_fields::install(app, Rc::new(SystemClipboard::default()));
-    node_screen::install(app, &view, node, clock);
+    let node = node_screen::install(app, &view, node, clock);
+    create_round::install(app, node);
     refresh(app, &view.borrow());
     view
 }
@@ -137,6 +138,7 @@ pub fn to_ui(r: Route) -> ui::Route {
         Route::OpenFromPlates => ui::Route::OpenFromPlates,
         Route::ReportCompromise => ui::Route::ReportCompromise,
         Route::Node => ui::Route::Node,
+        Route::CreateSetup => ui::Route::CreateSetup,
     }
 }
 
@@ -155,6 +157,7 @@ pub fn from_ui(r: ui::Route) -> Route {
         ui::Route::OpenFromPlates => Route::OpenFromPlates,
         ui::Route::ReportCompromise => Route::ReportCompromise,
         ui::Route::Node => Route::Node,
+        ui::Route::CreateSetup => Route::CreateSetup,
     }
 }
 
@@ -177,6 +180,7 @@ mod tests {
             Route::OpenFromPlates,
             Route::ReportCompromise,
             Route::Node,
+            Route::CreateSetup,
         ] {
             assert_eq!(from_ui(to_ui(r)), r);
         }

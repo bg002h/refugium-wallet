@@ -3848,6 +3848,7 @@ version = "0.1.0-dev"
 dependencies = [
  "mr-codec",
  "refugium-node",
+ "serde_json",
 ]
 
 [[package]]

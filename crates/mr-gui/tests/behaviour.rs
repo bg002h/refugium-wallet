@@ -34,9 +34,11 @@ fn route(app: &AppWindow) -> Route {
 fn start_screen_lists_every_profile() {
     // Rewritten in D23-2 (plan lane D23, "Existing tests and goldens"; PMD-6,
     // UI §6 "This round"): no profile picker and no lost-computer report;
-    // "Connect to your node" and "Open a setup from its plates".
+    // "Connect to your node" and "Open a setup from its plates". D23-3 adds
+    // "Create a setup" (UI §6 "This round": the first of the three).
     let app = app();
     assert_eq!(route(&app), Route::Start);
+    assert!(has_label(&app, "Create a setup"));
     assert!(has_label(&app, "Connect to your node"));
     assert!(has_label(&app, "Open a setup from its plates"));
     let nodes = common::dump(&app);
@@ -55,7 +57,11 @@ fn start_screen_lists_every_profile() {
         .collect();
     assert_eq!(
         buttons,
-        ["Open a setup from its plates", "Connect to your node"]
+        [
+            "Create a setup",
+            "Open a setup from its plates",
+            "Connect to your node"
+        ]
     );
 }
 

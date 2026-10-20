@@ -9,6 +9,7 @@ pub mod args;
 pub mod child;
 pub mod clipboard;
 pub mod clock;
+pub mod create_round;
 pub mod dashboard;
 pub mod diagnostics;
 pub mod launcher;

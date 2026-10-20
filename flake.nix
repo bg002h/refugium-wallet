@@ -165,6 +165,14 @@
         pname = "mr-gui-portable";
         nativeBuildInputs = [ pkgs.pkg-config pkgs.zig pkgs.cargo-zigbuild ];
         buildInputs = [ pkgs.fontconfig ];
+        # zig 0.16's `zig cc`, with debug info (its default) and the cc
+        # crate's -ffunction-sections, writes some section symbols of
+        # secp256k1-sys's C object as undefined (st_shndx 0), and ld.lld then
+        # refuses the link ("undefined symbol:" with no name). The binary
+        # first links that object in lane D23's D23-3 (Create calls
+        # api::create). -g0 avoids it; the release binary is stripped, so it
+        # ships no debug info either way.
+        CFLAGS_x86_64_unknown_linux_gnu = "-g0";
         doNotPostBuildInstallCargoBinaries = true;
         preBuild = (remapHook "") + ''
           export HOME=$TMPDIR/home XDG_CACHE_HOME=$TMPDIR/xdg-cache CARGO_ZIGBUILD_CACHE_DIR=$TMPDIR/zigbuild-cache

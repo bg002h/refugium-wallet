@@ -1,11 +1,12 @@
 // The start screen, this round (UI §6 "This round", ruling PMD-6): one
 // Signet profile, so no profile picker and no lost-computer report; "Open a
-// setup from its plates" and "Connect to your node" (D23-3 adds "Create a
-// setup" before them).
+// setup from its plates" and "Connect to your node", after "Create a setup"
+// (D23-3).
 import { Theme } from "theme.slint";
 import { Brand, Kicker, IceButton } from "widgets.slint";
 
 export component StartScreen inherits Rectangle {
+    callback create-setup();
     callback open-from-plates();
     callback connect-node();
 
@@ -28,6 +29,10 @@ export component StartScreen inherits Rectangle {
                     VerticalLayout {
                         spacing: 10px;
                         alignment: start;
+                        HorizontalLayout {
+                            alignment: start;
+                            IceButton { label: "Create a setup"; clicked => { root.create-setup(); } }
+                        }
                         HorizontalLayout {
                             alignment: start;
                             IceButton { label: "Open a setup from its plates"; clicked => { root.open-from-plates(); } }

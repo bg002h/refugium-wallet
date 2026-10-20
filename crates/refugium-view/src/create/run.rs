@@ -1,0 +1,202 @@
+//! The two `api::create` calls of Create (UI §8.3): step 3's path line, at
+//! the session tip with no Core call (MD24-8), and step 4's Mint, a job whose
+//! first call is `getblockchaininfo` (§4.2.1 jobs table; row R14). Each runs
+//! on a thread the caller gives `STACK_BYTES` of stack (§4.1.1 "Calling
+//! convention"); the model takes the result back on its own thread.
+
+use mr_codec::api::{
+    self, CreateRequest, Io, KeyRequest, MintedCard, Network, Outcome, ScriptedIo,
+};
+use refugium_node::core::{Core, Method};
+use refugium_node::job::{JobEnd, JobRun};
+use refugium_node::node::{Clock, Ticket, Tip};
+
+use crate::mr_panel::Panel;
+
+/// The one network of this round's calls (§4.1.1 "Calling convention").
+pub const NETWORK: Network = Network::Signet;
+
+/// `api::create`, as Create calls it: the real call in the app, a recording
+/// or constructing stand-in in tests.
+pub trait CreateApi: Send + Sync {
+    /// One `api::create` call.
+    fn create(
+        &self,
+        req: CreateRequest,
+        network: Network,
+        io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>>;
+}
+
+/// The real `mr_codec::api::create`.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct RealApi;
+
+impl CreateApi for RealApi {
+    fn create(
+        &self,
+        req: CreateRequest,
+        network: Network,
+        io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        api::create(req, network, io)
+    }
+}
+
+/// The request fields steps 1 to 4 set (§8.3 "Step by step"), as plain data
+/// a worker thread can take.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Inputs {
+    pub(crate) template_preset: Option<String>,
+    pub(crate) preset: String,
+    pub(crate) role: Vec<String>,
+    pub(crate) seat_map: String,
+    pub(crate) heir_card: Vec<String>,
+    pub(crate) sibling: bool,
+    pub(crate) keys: Vec<String>,
+    /// `same_seed`, `reorder_slot`, `lockup_slot`, `lockup_no_window`.
+    pub(crate) consents: [bool; 4],
+}
+
+impl Inputs {
+    /// The request at `tip`; with `keys` false, `keys.keys` stays empty
+    /// (step 3's path line). Every other field is `CreateRequest::default()`'s
+    /// (§8.3 "Fields left at their default").
+    pub(crate) fn request(&self, tip: Option<Tip>, keys: bool) -> CreateRequest {
+        let mut r = CreateRequest::default();
+        r.template_preset = self.template_preset.clone();
+        r.preset = Some(self.preset.clone());
+        r.role = self.role.clone();
+        r.seat_map = Some(self.seat_map.clone());
+        r.heir_card = self.heir_card.clone();
+        r.no_other_cards_on_these_paths = self.sibling;
+        if keys {
+            r.keys = KeyRequest {
+                keys: self.keys.clone(),
+                ..KeyRequest::default()
+            };
+        }
+        if let Some(t) = tip {
+            r.height = u32::try_from(t.blocks).ok();
+            r.time = u32::try_from(t.mediantime).ok();
+        }
+        let [same_seed, reorder_slot, lockup_slot, lockup_no_window] = self.consents;
+        r.same_seed = same_seed;
+        r.reorder_slot = reorder_slot;
+        r.lockup_slot = lockup_slot;
+        r.lockup_no_window = lockup_no_window;
+        r
+    }
+}
+
+/// What one `api::create` call gave, as the model keeps it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Called {
+    pub(crate) code: u8,
+    pub(crate) panel: Panel,
+    pub(crate) stdout: Vec<String>,
+    pub(crate) card: Option<MintedCard>,
+}
+
+/// One call, on the calling thread, with `ScriptedIo::new("")` (§4.1.1 "The
+/// `Io`").
+fn call(api: &dyn CreateApi, req: CreateRequest) -> Called {
+    let mut io = ScriptedIo::new("");
+    let o = api.create(req, NETWORK, &mut io);
+    let panel = Panel::of(&o, &io);
+    let stdout = o.stdout().lines().map(str::to_owned).collect();
+    let code = o.code();
+    let card = o.result.ok().and_then(|(_, c)| c);
+    Called {
+        code,
+        panel,
+        stdout,
+        card,
+    }
+}
+
+/// Step 3's path line call: the inputs of steps 1 and 2 at the session tip.
+#[derive(Debug)]
+pub struct PathCall {
+    pub(crate) inputs: Inputs,
+    pub(crate) tip: Tip,
+    pub(crate) generation: u64,
+}
+
+/// A path line call's result, for [`crate::create::CreateModel::finish_path_call`].
+#[derive(Debug)]
+pub struct PathDone {
+    pub(crate) result: Called,
+    pub(crate) generation: u64,
+}
+
+/// Run a path line call (on a `STACK_BYTES` thread). It makes no Core call.
+pub fn run_path_call(c: PathCall, api: &dyn CreateApi) -> PathDone {
+    PathDone {
+        result: call(api, c.inputs.request(Some(c.tip), false)),
+        generation: c.generation,
+    }
+}
+
+/// A Mint job, started: the lock it holds and the inputs it mints.
+#[derive(Debug)]
+pub struct MintCall {
+    pub(crate) ticket: Ticket,
+    pub(crate) inputs: Inputs,
+    pub(crate) generation: u64,
+}
+
+impl MintCall {
+    /// The values the job uses ("Which values a job uses"): the GUI makes
+    /// its Core from them.
+    pub fn values(&self) -> &refugium_node::node::NodeValues {
+        self.ticket.values()
+    }
+
+    /// A Mint that never ran (its thread could not start): the lock is given
+    /// back and nothing else changes.
+    pub fn abandon(self, node: &mut refugium_node::node::Node) {
+        node.abandon(self.ticket);
+    }
+}
+
+/// A Mint job, ended, for [`crate::create::CreateModel::finish_mint`].
+#[derive(Debug)]
+pub struct MintDone {
+    pub(crate) ticket: Ticket,
+    pub(crate) end: JobEnd,
+    pub(crate) result: Option<Called>,
+    pub(crate) generation: u64,
+}
+
+/// Run a Mint job (on a `STACK_BYTES` thread): `getblockchaininfo` first,
+/// classified by "Replies after Connect" (rows R14, R10 and the others end
+/// it with no `api::create` call), then `api::create` at that reply's
+/// `blocks` and `mediantime`, and no other Core call.
+pub fn run_mint(
+    c: MintCall,
+    core: &mut dyn Core,
+    clock: &dyn Clock,
+    api: &dyn CreateApi,
+) -> MintDone {
+    let MintCall {
+        ticket,
+        inputs,
+        generation,
+    } = c;
+    let (end, result) = {
+        let mut run = JobRun::new(&ticket, core, clock);
+        let read = run.call(None, Method::GetBlockchainInfo, vec![]);
+        let result = match (read, run.tip()) {
+            (Ok(_), Some(tip)) => Some(call(api, inputs.request(Some(tip), true))),
+            _ => None,
+        };
+        (run.end(), result)
+    };
+    MintDone {
+        ticket,
+        end,
+        result,
+        generation,
+    }
+}

@@ -1,0 +1,602 @@
+// The round's Create (plan lane D23, D23-3; UI §8.3): steps 1 to 5 on the
+// real `api::create`, steps 6 to 9 shown disabled. Every rule and text is
+// refugium-view's `create` model (src/create_round.rs sets CreateBridge);
+// these components show it and forward the holder's actions.
+import { Theme } from "../theme.slint";
+import { ActionNotice, FocusRing, Heading, IceButton } from "../widgets.slint";
+import { ModeTab, RailStep, WizButton, WizStepState } from "../wizard/parts.slint";
+import { GuardedField, MrPanel, MrWorking, PanelView } from "parts.slint";
+
+export struct CrPreset {
+    name: string,
+    description: string,
+    selected: bool,
+}
+
+export struct CrChoice {
+    label: string,
+    // What the choice sends back to Rust.
+    value: string,
+    selected: bool,
+}
+
+export struct CrLetter {
+    letter: string,
+    on: bool,
+}
+
+// One participant row of step 2.
+export struct CrRow {
+    id: int,
+    token: string,
+    roles: [CrChoice],
+    name: string,
+    letters: [CrLetter],
+    is-heir: bool,
+    modes: [CrChoice],
+}
+
+// One seat: its letter (step 2) and its key field (step 3).
+export struct CrSeat {
+    letter-label: string,
+    letter: string,
+    letter-refusal: string,
+    key-label: string,
+    key: string,
+    key-refusal: string,
+    key-cleared: string,
+}
+
+export struct CrConsent {
+    label: string,
+    ticked: bool,
+    enabled: bool,
+    reason: string,
+}
+
+export struct CrRail {
+    number: int,
+    title: string,
+    open: bool,
+    current: bool,
+    reason: string,
+}
+
+export global CreateBridge {
+    // The rail and the step shown.
+    in property <[CrRail]> rail;
+    in property <int> step: 1;
+    in property <string> steps-reason;
+    // Whether the step after this one can be opened ("Continue" shows).
+    in property <bool> next-open;
+    // Steps 1 to 3's inputs: disabled while a Mint runs, with its line
+    // (D23-3 STOP 8).
+    in property <bool> inputs-enabled: true;
+    in property <string> inputs-reason;
+    // Step 1.
+    in property <bool> advanced;
+    in property <string> manual-reason;
+    in property <[CrPreset]> presets;
+    in property <[CrChoice]> slot-tables;
+    // Step 2.
+    in property <[CrRow]> rows;
+    in-out property <[CrSeat]> seats;
+    in property <bool> sibling;
+    in property <string> sibling-label;
+    in property <string> letter-hint;
+    in property <[string]> letter-table;
+    // Step 3: 0 waiting, 1 the paths, 2 another result.
+    in property <int> path-state;
+    in property <string> path-heading;
+    in property <string> path-text;
+    in property <[string]> path-legend;
+    in property <[string]> path-lead;
+    in property <PanelView> path-panel;
+    // Step 4.
+    in property <bool> mint-enabled;
+    in property <string> mint-reason;
+    in property <string> job-text;
+    in property <[CrConsent]> consents;
+    in property <string> guided-consent;
+    in property <bool> has-shown;
+    in property <[string]> shown-lead;
+    in property <string> shown-reason;
+    in property <PanelView> shown-panel;
+    in property <bool> minted;
+    in property <string> set-id;
+    in property <string> digest;
+    in property <[string]> card;
+    in property <[string]> amber;
+    in property <PanelView> minted-panel;
+    in property <string> minted-text;
+    in property <string> save-label;
+    in property <string> print-label;
+    in property <string> print-reason;
+    in property <bool> has-refused;
+    in property <string> refused-heading;
+    in property <[string]> refused-lead;
+    in property <PanelView> refused-panel;
+    // Step 5.
+    in property <[string]> tokens;
+    in property <string> kits-heading;
+    in property <[string]> kits;
+    in property <string> checklist-heading;
+    in property <[string]> checklist;
+    in property <string> mk-note;
+    // The save dialog (PMD-4) and the close question.
+    in property <bool> save-open;
+    in-out property <string> save-path;
+    in property <string> save-field-label;
+    in property <bool> save-ask-replace;
+    in property <string> save-question;
+    in property <string> save-message;
+    in property <bool> close-asking;
+    in property <string> close-question;
+
+    callback set-advanced(bool);
+    callback choose-preset(string);
+    callback choose-slot(string);
+    callback add-participant() -> int;
+    callback remove-participant(int);
+    callback set-role(int, string);
+    callback set-name(int, string);
+    callback toggle-letter(int, string);
+    callback set-heir-card(int, string);
+    callback set-seat-letter(int, string);
+    callback set-sibling(bool);
+    callback edit-key(int, string);
+    callback open-step(int) -> bool;
+    callback mint();
+    callback toggle-consent(string);
+    callback open-save();
+    callback save();
+    callback replace();
+    callback cancel-save();
+    callback close-now();
+    callback close-back();
+    // Rust-only: a Mint job's or a path line call's result arriving.
+    callback job-ended();
+    callback path-ended();
+}
+
+// A tick box: the checkbox role, its label, a visible focus ring.
+component TickBox inherits Rectangle {
+    in property <string> label;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    in property <string> reason;
+    callback toggled;
+    min-height: Theme.min-target;
+    accessible-role: checkbox;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-enabled: root.enabled;
+    accessible-description: root.enabled ? "" : root.reason;
+    accessible-action-default => { if (root.enabled) { root.toggled(); } }
+    forward-focus: focus;
+    opacity: root.enabled ? 1 : 0.5;
+    focus := FocusScope {
+        x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                if (root.enabled) { root.toggled(); }
+                return accept;
+            }
+            reject
+        }
+    }
+    TouchArea {
+        clicked => { focus.focus(); if (root.enabled) { root.toggled(); } }
+        mouse-cursor: root.enabled ? pointer : not-allowed;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        Rectangle {
+            width: 22px;
+            height: 22px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 5px;
+            border-width: 1px;
+            border-color: Theme.control-edge;
+            background: root.checked ? Theme.ice : transparent;
+            if root.checked: Text {
+                text: "✓";
+                color: Theme.on-frost;
+                font-size: 14px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+        Text {
+            text: root.label;
+            vertical-alignment: center;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+    }
+    if focus.has-focus: FocusRing {
+        x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
+        radius: 6px;
+    }
+}
+
+component Muted inherits Text {
+    font-family: Theme.body;
+    font-size: Theme.body-min;
+    color: Theme.text-muted;
+    wrap: word-wrap;
+}
+
+component Mono inherits Text {
+    font-family: Theme.mono;
+    font-size: Theme.body-min;
+    color: Theme.text;
+    wrap: word-wrap;
+}
+
+component Section inherits Heading {
+    font-size: 20px;
+}
+
+component Continue inherits HorizontalLayout {
+    in property <int> to;
+    alignment: start;
+    if CreateBridge.next-open: IceButton {
+        label: "Continue";
+        primary: true;
+        clicked => { let ok = CreateBridge.open-step(root.to); }
+    }
+}
+
+component Step1 inherits VerticalLayout {
+    spacing: 18px;
+    Section { text: "Setup"; }
+    if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        ModeTab { label: "Guided"; active: !CreateBridge.advanced; enabled: CreateBridge.inputs-enabled; picked => { CreateBridge.set-advanced(false); } }
+        ModeTab { label: "Advanced"; active: CreateBridge.advanced; enabled: CreateBridge.inputs-enabled; picked => { CreateBridge.set-advanced(true); } }
+        Rectangle {
+            min-height: Theme.min-target;
+            opacity: 0.5;
+            accessible-role: text;
+            accessible-label: "Manual";
+            accessible-description: CreateBridge.manual-reason;
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                Text { text: "Manual"; vertical-alignment: center; font-size: Theme.body-min; color: Theme.text-muted; accessible-role: none; }
+            }
+        }
+    }
+    Muted { text: CreateBridge.manual-reason; }
+    for p in CreateBridge.presets: VerticalLayout {
+        spacing: 4px;
+        HorizontalLayout {
+            alignment: start;
+            ModeTab { label: p.name; active: p.selected; enabled: CreateBridge.inputs-enabled; picked => { CreateBridge.choose-preset(p.name); } }
+        }
+        Muted { text: p.description; }
+    }
+    if CreateBridge.advanced: VerticalLayout {
+        spacing: 8px;
+        Muted { text: "Slot table"; }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            for s in CreateBridge.slot-tables: ModeTab {
+                label: s.label;
+                active: s.selected;
+                enabled: CreateBridge.inputs-enabled;
+                picked => { CreateBridge.choose-slot(s.value); }
+            }
+        }
+    }
+    Continue { to: 2; }
+}
+
+component Step2 inherits VerticalLayout {
+    spacing: 18px;
+    Section { text: "People and roles"; }
+    if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
+    for row in CreateBridge.rows: Rectangle {
+        border-radius: 12px;
+        background: Theme.panel;
+        border-width: 1px;
+        border-color: Theme.line;
+        VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Text { text: row.token; font-family: Theme.mono; color: Theme.text-muted; vertical-alignment: center; }
+                for r in row.roles: ModeTab {
+                    label: r.label;
+                    active: r.selected;
+                    enabled: CreateBridge.inputs-enabled;
+                    picked => { CreateBridge.set-role(row.id, r.value); }
+                }
+                IceButton { label: "Remove"; enabled: CreateBridge.inputs-enabled; clicked => { CreateBridge.remove-participant(row.id); } }
+            }
+            GuardedField {
+                label: "Name";
+                enabled: CreateBridge.inputs-enabled;
+                text: row.name;
+                edited(t) => { CreateBridge.set-name(row.id, t); }
+            }
+            Muted { text: "Seeds this kit holds"; }
+            HorizontalLayout {
+                spacing: 16px;
+                alignment: start;
+                for l in row.letters: TickBox {
+                    label: l.letter;
+                    checked: l.on;
+                    enabled: CreateBridge.inputs-enabled;
+                    reason: CreateBridge.inputs-reason;
+                    toggled => { CreateBridge.toggle-letter(row.id, l.letter); }
+                }
+            }
+            if row.is-heir: HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                for m in row.modes: ModeTab {
+                    label: m.label;
+                    active: m.selected;
+                    enabled: CreateBridge.inputs-enabled;
+                    picked => { CreateBridge.set-heir-card(row.id, m.value); }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        IceButton { label: "Add a participant"; enabled: CreateBridge.inputs-enabled; clicked => { let id = CreateBridge.add-participant(); } }
+    }
+    for seat[i] in CreateBridge.seats: VerticalLayout {
+        spacing: 4px;
+        GuardedField {
+            label: seat.letter-label;
+            enabled: CreateBridge.inputs-enabled;
+            text <=> seat.letter;
+            edited(t) => { CreateBridge.set-seat-letter(i, t); }
+        }
+        if seat.letter-refusal != "": ActionNotice { text: seat.letter-refusal; }
+    }
+    Muted { text: CreateBridge.letter-hint; }
+    VerticalLayout {
+        for l in CreateBridge.letter-table: Mono { text: l; }
+    }
+    TickBox {
+        label: CreateBridge.sibling-label;
+        checked: CreateBridge.sibling;
+        enabled: CreateBridge.inputs-enabled;
+        reason: CreateBridge.inputs-reason;
+        toggled => { CreateBridge.set-sibling(!CreateBridge.sibling); }
+    }
+    Continue { to: 3; }
+}
+
+component Step3 inherits VerticalLayout {
+    spacing: 18px;
+    Section { text: "Seeds and keys"; }
+    if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
+    MrWorking { }
+    if CreateBridge.path-state == 0: Muted { text: CreateBridge.path-text; }
+    if CreateBridge.path-state == 1: VerticalLayout {
+        spacing: 8px;
+        Heading { text: CreateBridge.path-heading; font-size: 17px; }
+        Mono { text: CreateBridge.path-text; }
+        for g in CreateBridge.path-legend: Muted { text: g; }
+    }
+    if CreateBridge.path-state == 2: VerticalLayout {
+        spacing: 8px;
+        Heading { text: CreateBridge.path-heading; font-size: 17px; }
+        for l in CreateBridge.path-lead: ActionNotice { text: l; }
+        MrPanel { view: CreateBridge.path-panel; }
+    }
+    for seat[i] in CreateBridge.seats: VerticalLayout {
+        spacing: 4px;
+        GuardedField {
+            label: seat.key-label;
+            enabled: CreateBridge.inputs-enabled;
+            multi-line: true;
+            min-height: 96px;
+            text <=> seat.key;
+            edited(t) => { CreateBridge.edit-key(i, t); }
+        }
+        if seat.key-refusal != "": ActionNotice { text: seat.key-refusal; }
+        if seat.key-cleared != "": ActionNotice { text: seat.key-cleared; }
+    }
+    Continue { to: 4; }
+}
+
+component Step4 inherits VerticalLayout {
+    spacing: 18px;
+    Section { text: "Check and mint"; }
+    HorizontalLayout {
+        spacing: 16px;
+        alignment: start;
+        WizButton {
+            label: "Mint";
+            primary: true;
+            enabled: CreateBridge.mint-enabled;
+            reason: CreateBridge.mint-reason;
+            clicked => { CreateBridge.mint(); }
+        }
+    }
+    if CreateBridge.mint-reason != "": Muted { text: CreateBridge.mint-reason; }
+    MrWorking { }
+    if CreateBridge.job-text != "": ActionNotice { text: CreateBridge.job-text; font-size: Theme.body-size; }
+    for c in CreateBridge.consents: TickBox {
+        label: c.label;
+        checked: c.ticked;
+        enabled: c.enabled;
+        reason: c.reason;
+        toggled => { CreateBridge.toggle-consent(c.label); }
+    }
+    if CreateBridge.guided-consent != "": ActionNotice { text: CreateBridge.guided-consent; }
+    if CreateBridge.has-shown: VerticalLayout {
+        spacing: 8px;
+        for l in CreateBridge.shown-lead: ActionNotice { text: l; }
+        if CreateBridge.shown-reason != "": Muted { text: CreateBridge.shown-reason; }
+        MrPanel { view: CreateBridge.shown-panel; }
+    }
+    if CreateBridge.minted: VerticalLayout {
+        spacing: 10px;
+        Muted { text: "Set id"; }
+        Mono { text: CreateBridge.set-id; }
+        Muted { text: "Card digest"; }
+        Mono { text: CreateBridge.digest; }
+        Muted { text: "Card"; }
+        for s in CreateBridge.card: Mono { text: s; }
+        for a in CreateBridge.amber: ActionNotice { text: a; }
+        MrPanel { view: CreateBridge.minted-panel; }
+        ActionNotice { text: CreateBridge.minted-text; font-size: Theme.body-size; }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            WizButton {
+                label: CreateBridge.save-label;
+                clicked => { CreateBridge.open-save(); }
+            }
+            WizButton {
+                label: CreateBridge.print-label;
+                enabled: false;
+                reason: CreateBridge.print-reason;
+            }
+        }
+        Muted { text: CreateBridge.print-reason; }
+    }
+    if CreateBridge.has-refused: VerticalLayout {
+        spacing: 8px;
+        Heading { text: CreateBridge.refused-heading; font-size: 17px; }
+        for l in CreateBridge.refused-lead: ActionNotice { text: l; }
+        MrPanel { view: CreateBridge.refused-panel; }
+    }
+    Continue { to: 5; }
+}
+
+component Step5 inherits VerticalLayout {
+    spacing: 14px;
+    Section { text: "Plate plan"; }
+    for t in CreateBridge.tokens: Mono { text: t; }
+    Heading { text: CreateBridge.kits-heading; font-size: 17px; }
+    VerticalLayout {
+        for l in CreateBridge.kits: Mono { text: l; }
+    }
+    Muted { text: CreateBridge.mk-note; }
+    Heading { text: CreateBridge.checklist-heading; font-size: 17px; }
+    VerticalLayout {
+        for l in CreateBridge.checklist: Mono { text: l; }
+    }
+}
+
+// A modal over the screen: nothing below it takes a press.
+component Modal inherits Rectangle {
+    background: #050B17E0;
+    TouchArea { }
+    HorizontalLayout {
+        alignment: center;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                max-width: 720px;
+                border-radius: 14px;
+                background: Theme.panel;
+                border-width: 1px;
+                border-color: Theme.control-edge;
+                VerticalLayout {
+                    padding: 24px;
+                    spacing: 14px;
+                    @children
+                }
+            }
+        }
+    }
+}
+
+export component CreateScreen inherits Rectangle {
+    HorizontalLayout {
+        Rectangle {
+            width: 280px;
+            Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
+            VerticalLayout {
+                padding: 20px;
+                spacing: 4px;
+                alignment: start;
+                for r in CreateBridge.rail: RailStep {
+                    number: r.number;
+                    item: {
+                        numeral: r.number,
+                        title: r.title,
+                        state: r.current ? WizStepState.current
+                            : r.open ? WizStepState.open : WizStepState.locked,
+                        visitable: r.open && !r.current,
+                        refusal: r.reason,
+                    };
+                    picked => { let ok = CreateBridge.open-step(r.number); }
+                }
+                Muted { text: CreateBridge.steps-reason; }
+            }
+        }
+        Flickable {
+            horizontal-stretch: 1;
+            content-height: body.preferred-height;
+            body := VerticalLayout {
+                padding: 32px;
+                alignment: start;
+                if CreateBridge.step == 1: Step1 { }
+                if CreateBridge.step == 2: Step2 { }
+                if CreateBridge.step == 3: Step3 { }
+                if CreateBridge.step == 4: Step4 { }
+                if CreateBridge.step == 5: Step5 { }
+            }
+        }
+    }
+    if CreateBridge.save-open: Modal {
+        GuardedField {
+            label: CreateBridge.save-field-label;
+            text <=> CreateBridge.save-path;
+        }
+        if CreateBridge.save-message != "": ActionNotice { text: CreateBridge.save-message; }
+        if CreateBridge.save-ask-replace: Text {
+            text: CreateBridge.save-question;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            if !CreateBridge.save-ask-replace: IceButton { label: "Save"; primary: true; clicked => { CreateBridge.save(); } }
+            if CreateBridge.save-ask-replace: IceButton { label: "Replace"; primary: true; clicked => { CreateBridge.replace(); } }
+            IceButton { label: "Go back"; clicked => { CreateBridge.cancel-save(); } }
+        }
+    }
+}
+
+// The close question (§8.3 Minted: "Closing Refugium with a Minted card not
+// saved asks …"). AppWindow shows it over whichever screen is open when the
+// window is closed, not only over Create (whole-diff r1 I-2).
+export component CloseQuestion inherits Rectangle {
+    Modal {
+        Text {
+            text: CreateBridge.close-question;
+            color: Theme.text;
+            font-size: Theme.body-size;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            IceButton { label: "Close"; amber: true; clicked => { CreateBridge.close-now(); } }
+            IceButton { label: "Go back"; primary: true; clicked => { CreateBridge.close-back(); } }
+        }
+    }
+}

@@ -89,12 +89,17 @@ fn keyboard_only_from_start_to_a_screen() {
         "no ring before the keyboard is used"
     );
 
-    // Start screen (PMD-6, rewritten in D23-2): its two buttons.
+    // Start screen (PMD-6, rewritten in D23-2; D23-3 adds "Create a setup"):
+    // its three buttons.
     let order = traverse(&app, &window);
-    assert_eq!(order.len(), 2);
+    assert_eq!(order.len(), 3);
     assert_eq!(
         order,
-        ["Open a setup from its plates", "Connect to your node"]
+        [
+            "Create a setup",
+            "Open a setup from its plates",
+            "Connect to your node"
+        ]
     );
     // Return on "Connect to your node" opens the Node screen.
     while focused(&app, &window).label != "Connect to your node" {

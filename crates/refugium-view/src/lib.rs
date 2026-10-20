@@ -13,6 +13,7 @@
 //! the round uses.
 
 pub mod app;
+pub mod create;
 pub mod dashboard;
 pub mod field_guard;
 pub mod fixtures;
