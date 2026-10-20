@@ -1,2 +1,24 @@
 //! `refugium-node`: the round's Bitcoin Core client (plan lane D23, D23-2;
-//! UI spec §4.2.1). GUI-free.
+//! UI spec §4.2.1). GUI-free, with no timer of any kind (ruling S1, "No
+//! background watching"): Refugium calls Bitcoin Core only inside a job the
+//! holder started.
+//!
+//! - [`core`]: the `Core` trait, one method per RPC the round calls.
+//! - [`http`]: its HTTP/1.1 JSON-RPC 1.0 client; [`cookie`]: the cookie and
+//!   the Cookie file default.
+//! - [`checks`]: the Connect, checks 1 to 9.
+//! - [`reply`]: Node not reachable's reasons and "Replies after Connect".
+//! - [`job`]: the jobs table and the one-job lock.
+//! - [`node`]: the node states, "Which values a job uses", the session tip
+//!   and the signet challenge line.
+//! - `fake` (debug assertions only): `ScriptedCore`.
+
+pub mod checks;
+pub mod cookie;
+pub mod core;
+#[cfg(debug_assertions)]
+pub mod fake;
+pub mod http;
+pub mod job;
+pub mod node;
+pub mod reply;

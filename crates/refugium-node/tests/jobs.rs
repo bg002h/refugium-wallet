@@ -454,7 +454,7 @@ fn session_tip_latest_job() {
     n.connect_with(&sc.factory(), &clock, &|| PathBuf::from("c"))
         .unwrap();
     assert_eq!(n.session_tip(), Some(tip(100)), "the Connect's");
-    let mut read_tip = |n: &mut Node, kind, blocks: u64| {
+    let read_tip = |n: &mut Node, kind, blocks: u64| {
         let reply = bci_with(json!({"blocks": blocks, "headers": blocks}));
         let sc = ScriptedCore::new();
         sc.reply(Method::GetBlockchainInfo, reply);

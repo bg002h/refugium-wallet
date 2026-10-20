@@ -1,0 +1,242 @@
+//! The Connect (UI §4.2.1 "Connect" and its checks table): checks 1 to 9 in
+//! order, stopping at the first that fails. "Synced" means checks 1 to 9
+//! passed.
+
+use serde_json::Value;
+use serde_json::value::RawValue;
+
+use crate::cookie::Cookie;
+use crate::core::{Core, Failure};
+use crate::node::{Clock, Network, NodeState, NodeValues, Tip};
+use crate::reply::{Reason, TipCheck, error_detail};
+
+/// Check 7's limit: the tip's `time` at most 2 hours before this clock.
+pub const TIP_AGE_LIMIT_SECS: u64 = 2 * 60 * 60;
+
+/// Check 9's text: mr's line, verbatim (`mr_codec::export::rescan_prerequisites`,
+/// `crates/mr-codec/src/export.rs:1181` at 922027fe), then Refugium's.
+pub const PRUNED_TEXT: &str = "an unpruned node (a timestamp-0 rescan over pruned blocks fails, \
+\"Rescan failed for descriptor with timestamp 0 … could be caused by pruning\", and a pruned \
+node cannot see funds confirmed before its prune height)\nRefugium needs an unpruned node.";
+
+/// Check 4's floor.
+pub const MIN_VERSION: u64 = 260_000;
+/// The first Core whose `getblockchaininfo` gives `signet_challenge`.
+pub const CHALLENGE_VERSION: u64 = 290_000;
+/// The challenge line on Core 26.0 to 28.x.
+pub const CHALLENGE_NOT_SHOWN: &str = "Signet challenge: not shown for Core before 29.0";
+
+/// What a Connect gave.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConnectOutcome {
+    /// The state of the first check that failed, or Synced.
+    pub state: NodeState,
+    /// The cookie check 1 read.
+    pub cookie: Option<Cookie>,
+    /// `getnetworkinfo`'s `version`, once read.
+    pub version: Option<u64>,
+    /// The signet challenge line, once check 5 passed.
+    pub challenge: Option<String>,
+    /// The tip, when Synced.
+    pub tip: Option<Tip>,
+}
+
+/// The fields of `getblockchaininfo` the checks read.
+#[derive(Clone, Debug)]
+pub(crate) struct ChainInfo {
+    chain: String,
+    blocks: u64,
+    headers: u64,
+    time: u64,
+    mediantime: u64,
+    initialblockdownload: bool,
+    pruned: bool,
+    signet_challenge: Option<String>,
+}
+
+pub(crate) fn chain_info(raw: &RawValue) -> Option<ChainInfo> {
+    let v: Value = serde_json::from_str(raw.get()).ok()?;
+    Some(ChainInfo {
+        chain: v.get("chain")?.as_str()?.to_owned(),
+        blocks: v.get("blocks")?.as_u64()?,
+        headers: v.get("headers")?.as_u64()?,
+        time: v.get("time")?.as_u64()?,
+        mediantime: v.get("mediantime")?.as_u64()?,
+        initialblockdownload: v.get("initialblockdownload")?.as_bool()?,
+        pruned: v.get("pruned")?.as_bool()?,
+        signet_challenge: v
+            .get("signet_challenge")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+    })
+}
+
+/// A tip read that failed check 5, 6 or 7.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum TipFail {
+    Network { chain: String },
+    Syncing { blocks: u64, headers: u64 },
+    Old,
+}
+
+impl TipFail {
+    pub(crate) fn check(&self) -> TipCheck {
+        match self {
+            TipFail::Network { .. } => TipCheck::Network,
+            TipFail::Syncing { .. } => TipCheck::Syncing,
+            TipFail::Old => TipCheck::TipOld,
+        }
+    }
+
+    /// The check's text with `button` for "Retry" (row R14).
+    pub(crate) fn text(&self, button: &str) -> String {
+        match self {
+            TipFail::Network { chain } => format!(
+                "This node is on {chain}, not signet. Start it with `-signet`, then press {button}."
+            ),
+            TipFail::Syncing { blocks, headers } => format!(
+                "Your node is still syncing (block {blocks} of {headers}). Press {button} when it has caught up."
+            ),
+            TipFail::Old => format!(
+                "Your node's newest block is more than 2 hours old. Check its connection to \
+                 peers, then press {button}."
+            ),
+        }
+    }
+
+    fn state(self) -> NodeState {
+        match self {
+            TipFail::Network { chain } => NodeState::WrongNetwork { chain },
+            TipFail::Syncing { blocks, headers } => NodeState::Syncing { blocks, headers },
+            TipFail::Old => NodeState::TipOld,
+        }
+    }
+}
+
+/// Checks 5, 6 and 7 on one `getblockchaininfo` result; the tip when they pass.
+pub(crate) fn tip_checks(
+    info: &ChainInfo,
+    network: Network,
+    clock: &dyn Clock,
+) -> Result<Tip, TipFail> {
+    if info.chain != network.chain() {
+        return Err(TipFail::Network {
+            chain: info.chain.clone(),
+        });
+    }
+    if info.initialblockdownload || info.headers != info.blocks {
+        return Err(TipFail::Syncing {
+            blocks: info.blocks,
+            headers: info.headers,
+        });
+    }
+    if clock.now().saturating_sub(info.time) > TIP_AGE_LIMIT_SECS {
+        return Err(TipFail::Old);
+    }
+    Ok(Tip {
+        blocks: info.blocks,
+        mediantime: info.mediantime,
+    })
+}
+
+/// A failure of a call in checks 2a to 9 that no check names: Node error.
+/// No reply, and an HTTP 503 whose body is not a JSON-RPC reply, fail check 2
+/// on every call of the Connect (U2, U3; see the D23-2 STOP on this reading).
+fn other_failure(f: Failure, port: u16) -> NodeState {
+    match f {
+        Failure::NoReply => NodeState::NotReachable(Reason::U2 { port }),
+        Failure::Http { status: 503 } => NodeState::NotReachable(Reason::U3),
+        f => NodeState::NodeError {
+            port,
+            detail: error_detail(&f),
+        },
+    }
+}
+
+/// One Connect with these values: checks 1 to 9.
+pub fn connect(
+    core: &mut dyn Core,
+    values: &NodeValues,
+    network: Network,
+    clock: &dyn Clock,
+) -> ConnectOutcome {
+    let port = values.port;
+    let mut out = ConnectOutcome {
+        state: NodeState::NotConnected,
+        cookie: None,
+        version: None,
+        challenge: None,
+        tip: None,
+    };
+    let done = |mut out: ConnectOutcome, state| {
+        out.state = state;
+        out
+    };
+    // Check 1.
+    match core.read_cookie() {
+        Ok(c) => out.cookie = Some(c),
+        Err(_) => {
+            let path = values.cookie_file.clone();
+            return done(out, NodeState::NotReachable(Reason::U1 { path }));
+        }
+    }
+    // Checks 2, 2a, 3 and 4: getnetworkinfo.
+    let version = match core.getnetworkinfo() {
+        Ok(raw) => serde_json::from_str::<Value>(raw.get())
+            .ok()
+            .and_then(|v| v.get("version").and_then(Value::as_u64)),
+        Err(Failure::NoReply) => return done(out, NodeState::NotReachable(Reason::U2 { port })),
+        Err(Failure::Http { status: 503 }) => {
+            return done(out, NodeState::NotReachable(Reason::U3));
+        }
+        Err(Failure::Rpc { code: -28, message }) => {
+            return done(out, NodeState::NotReachable(Reason::U4 { message }));
+        }
+        Err(Failure::Http { status: 401 }) => {
+            let path = values.cookie_file.clone();
+            return done(out, NodeState::NotReachable(Reason::U5 { path }));
+        }
+        Err(f) => return done(out, other_failure(f, port)),
+    };
+    let Some(version) = version else {
+        return done(out, other_failure(Failure::Http { status: 200 }, port));
+    };
+    out.version = Some(version);
+    if version < MIN_VERSION {
+        return done(out, NodeState::TooOld { version });
+    }
+    // Checks 5, 6, 7 and 9: getblockchaininfo.
+    let info = match core.getblockchaininfo() {
+        Ok(raw) => chain_info(&raw),
+        Err(f) => return done(out, other_failure(f, port)),
+    };
+    let Some(info) = info else {
+        return done(out, other_failure(Failure::Http { status: 200 }, port));
+    };
+    if info.chain == network.chain() {
+        // The challenge line, from this reply, once check 5 passed.
+        out.challenge = if version >= CHALLENGE_VERSION {
+            info.signet_challenge
+                .as_ref()
+                .map(|c| format!("Signet challenge: {c}"))
+        } else {
+            Some(CHALLENGE_NOT_SHOWN.to_owned())
+        };
+    }
+    let tip = match tip_checks(&info, network, clock) {
+        Ok(t) => t,
+        Err(fail) => return done(out, fail.state()),
+    };
+    // Check 8: listwallets.
+    match core.listwallets() {
+        Ok(_) => {}
+        Err(Failure::Rpc { code: -32601, .. }) => return done(out, NodeState::WalletsDisabled),
+        Err(f) => return done(out, other_failure(f, port)),
+    }
+    // Check 9.
+    if info.pruned {
+        return done(out, NodeState::Pruned);
+    }
+    out.tip = Some(tip);
+    done(out, NodeState::Synced)
+}

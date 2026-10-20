@@ -22,3 +22,10 @@ missing_docs = "warn"
 # (`tip::height_time`, `tip::format_date`, `hot::days_text`); the same pinned
 # mr-codec mr-gui already links, so no new crate in the graph.
 mr-codec = { workspace = true }
+# Plan lane D23: the node client the round's models run their sequences over.
+refugium-node = { workspace = true }
+
+[features]
+# PMD-1: forwards refugium-node's Regtest network value to the regtest rows
+# (scripts/regtest.sh only; no Cargo.toml enables it).
+test-regtest = ["refugium-node/test-regtest"]

@@ -17,7 +17,21 @@ expect_used = "deny"
 [lints.rust]
 missing_docs = "warn"
 
+[dependencies]
+# The JSON-RPC bodies; `raw_value` keeps a result as the text Core sent, so
+# amounts are read from it, never through f64 (UI §12.2). Already in the
+# graph; the feature is additive.
+serde_json = { version = "1.0.151", features = ["raw_value"] }
+
+[features]
+# PMD-1: the Regtest network value, for the regtest rows only. No Cargo.toml
+# enables it; only scripts/regtest.sh does, on its command line.
+test-regtest = []
+
+[[test]]
+name = "regtest_node"
+required-features = ["test-regtest"]
+
 [dev-dependencies]
 # tests/checks.rs `check_9_pruned`: mr's line, read from mr-codec's export.
 mr-codec = { workspace = true }
-serde_json = "1.0.151"

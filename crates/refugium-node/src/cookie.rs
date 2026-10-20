@@ -1,0 +1,124 @@
+//! Bitcoin Core's cookie and the Cookie file field's default (UI §4.2.1
+//! "Cookie file").
+
+use std::fmt;
+use std::path::{Path, PathBuf};
+
+/// The cookie Core wrote: the first line of its cookie file
+/// (`__cookie__:<hex>`). Its `Debug` shows no part of it.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Cookie(String);
+
+impl Cookie {
+    /// A cookie of this text.
+    pub fn new(text: &str) -> Self {
+        Cookie(text.to_owned())
+    }
+
+    /// Its text, `user:password`.
+    pub fn text(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Debug for Cookie {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Cookie(…)")
+    }
+}
+
+/// Read the cookie file: its first line, as Core's own clients read it.
+pub fn read(path: &Path) -> std::io::Result<Cookie> {
+    let text = std::fs::read_to_string(path)?;
+    let line = text.lines().next().unwrap_or_default();
+    Ok(Cookie::new(line))
+}
+
+/// The OS whose default paths apply.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Os {
+    /// Linux (and every OS that is not macOS or Windows).
+    Linux,
+    /// macOS.
+    MacOs,
+    /// Windows.
+    Windows,
+}
+
+impl Os {
+    /// The OS this build runs on.
+    pub fn this() -> Os {
+        if cfg!(target_os = "windows") {
+            Os::Windows
+        } else if cfg!(target_os = "macos") {
+            Os::MacOs
+        } else {
+            Os::Linux
+        }
+    }
+}
+
+/// The environment's directories the default is built from.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CookieEnv {
+    /// `HOME` (Linux, macOS).
+    pub home: Option<PathBuf>,
+    /// `%APPDATA%` (Windows).
+    pub appdata: Option<PathBuf>,
+    /// `%LOCALAPPDATA%` (Windows).
+    pub local_appdata: Option<PathBuf>,
+}
+
+impl CookieEnv {
+    /// This process's environment.
+    pub fn this() -> CookieEnv {
+        let var = |n: &str| {
+            std::env::var_os(n)
+                .filter(|v| !v.is_empty())
+                .map(PathBuf::from)
+        };
+        CookieEnv {
+            home: var("HOME"),
+            appdata: var("APPDATA"),
+            local_appdata: var("LOCALAPPDATA"),
+        }
+    }
+}
+
+fn signet_cookie(dir: &Path) -> PathBuf {
+    dir.join("Bitcoin").join("signet").join(".cookie")
+}
+
+/// The Cookie file field's default: the first that exists of this OS's paths
+/// (Linux `~/.bitcoin/signet/.cookie`; macOS `~/Library/Application
+/// Support/Bitcoin/signet/.cookie`; Windows `%APPDATA%\Bitcoin\signet\.cookie`,
+/// then `%LOCALAPPDATA%\Bitcoin\signet\.cookie`). When none exists, this OS's
+/// first path, except on Windows, where it is the `%APPDATA%` path when the
+/// directory `%APPDATA%\Bitcoin` exists and otherwise the `%LOCALAPPDATA%`
+/// path. `exists` says whether a file or directory exists.
+pub fn default_cookie_file(os: Os, env: &CookieEnv, exists: &dyn Fn(&Path) -> bool) -> PathBuf {
+    let home = env.home.clone().unwrap_or_default();
+    match os {
+        Os::Linux => home.join(".bitcoin").join("signet").join(".cookie"),
+        Os::MacOs => signet_cookie(&home.join("Library").join("Application Support")),
+        Os::Windows => {
+            let appdata = env.appdata.clone().unwrap_or_default();
+            let local = env.local_appdata.clone().unwrap_or_default();
+            let (a, l) = (signet_cookie(&appdata), signet_cookie(&local));
+            if exists(&a) {
+                a
+            } else if exists(&l) {
+                l
+            } else if exists(&appdata.join("Bitcoin")) {
+                a
+            } else {
+                l
+            }
+        }
+    }
+}
+
+/// [`default_cookie_file`] for this OS and environment.
+pub fn system_default_cookie_file() -> PathBuf {
+    default_cookie_file(Os::this(), &CookieEnv::this(), &|p| p.exists())
+}

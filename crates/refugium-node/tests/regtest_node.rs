@@ -69,7 +69,6 @@ impl Regtest {
             .arg(format!("-rpcport={}", self.rpc_port))
             .arg(format!("-port={}", self.p2p_port))
             .args(["-server", "-listen=0", "-txindex=0", "-fallbackfee=0.0001"])
-            .arg(format!("-bind=127.0.0.1:{}", self.p2p_port))
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
