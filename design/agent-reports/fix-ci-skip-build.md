@@ -33,8 +33,12 @@ PR: https://github.com/bg002h/refugium-wallet/pull/33. This PR changes
    build and test checks only when the same workflow's `run decision` check is
    SUCCESS.
 4. **Base movement.** (A) does not re-test the PR against a base that moved
-   after the covering run. Main is still covered after the merge: the push
-   then has tree != parent 2 and runs fully.
+   after the covering run. Main is still covered after the merge: (B) skips
+   the push only when the merge tree equals parent 2's AND parent 1 is an
+   ancestor of parent 2 (the PR held all of main), and runs fully otherwise.
+   (Corrected in the review r1 fold, I-1: this build's text said tree !=
+   parent 2 always follows base movement, which is false when main adds and
+   then reverts a change during the PR; the ancestor rule was added then.)
 5. **Not exercised on real Actions yet** (CI was not waited on). These are
    unverified: `github.event.before`/`after` in the payload, a full
    `pull_request` checkout holding `before`, and the decide job's runtime.
