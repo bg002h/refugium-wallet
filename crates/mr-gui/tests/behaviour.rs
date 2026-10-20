@@ -176,9 +176,12 @@ fn new_setup_opens_the_wizard_and_cancel_returns() {
 
 #[test]
 fn start_actions_need_no_profile() {
+    // Rewritten in D23-4 (plan lane D23, "Existing tests and goldens"): the
+    // start screen's "Open a setup from its plates" opens the round's
+    // Restore (UI §12.1); the stand-in flow stays at `Route::OpenFromPlates`.
     let app = app();
     by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
-    assert_eq!(route(&app), Route::OpenFromPlates);
+    assert_eq!(route(&app), Route::Restore);
 }
 
 /// No profile's chrome on a start-screen flow: no profile name or network,
@@ -214,8 +217,11 @@ fn assert_no_profile_chrome(app: &AppWindow, gone: &[&str]) {
 #[test]
 fn start_flows_show_no_profile_chrome() {
     let app = app();
-    // First visit: no profile ever opened.
-    by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+    // First visit: no profile ever opened. Re-pointed in D23-4 (plan lane
+    // D23, "Existing tests and goldens"): the stand-in flow is reached by its
+    // route, the start screen's button now opening Restore.
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::OpenFromPlates);
     assert_no_profile_chrome(&app, &[]);
     by_label(&app, "Back to start").invoke_accessible_default_action();
     assert_eq!(route(&app), Route::Start);
@@ -223,7 +229,8 @@ fn start_flows_show_no_profile_chrome() {
     app.invoke_open_profile(3);
     assert_eq!(app.get_band(), "Testnet · testnet3");
     by_label(&app, "Switch profile").invoke_accessible_default_action();
-    by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::OpenFromPlates);
     assert_eq!(route(&app), Route::OpenFromPlates);
     assert_no_profile_chrome(&app, &["Old testnet"]);
     assert!(has_label(&app, "Open a setup from its plates"));

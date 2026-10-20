@@ -1,0 +1,1125 @@
+//! Plan lane D23, D23-4, `restore_check.rs`: Restore steps 1 to 5 (UI spec
+//! §12.1: the step rail, "What each field accepts", "Step 5, Check" and its
+//! state table S5-1 to S5-5) on the real `api::verify` and `api::export`, on
+//! the signet test wallets only, over a scripted Core (plan "Test seams").
+//!
+//! The model is `refugium_view::restore`; each test drives it as the screens
+//! do and reads back what the screens show. Every mr call runs on a thread
+//! with `STACK_BYTES` of stack (UI §4.1.1), as the GUI's worker does.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+#[allow(dead_code)]
+mod support;
+
+use std::collections::VecDeque;
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+use mr_codec::api::{
+    self, ExportRequest, Failure as MrFailure, Io, Network as MrNetwork, Outcome, Report,
+    SeatCheckRequest, VerifyRequest, WatchDescriptor,
+};
+use mr_codec::seatcheck;
+use refugium_node::core::{Failure, Method};
+use refugium_node::fake::ScriptedCore;
+use refugium_node::job::{JobKind, JobRun};
+use refugium_node::node::{Clock, Network, Node, NodeState, Tip};
+use refugium_view::mr_panel::{self, CallState};
+use refugium_view::restore::{self, Call as Which, RestoreApi, RestoreModel, Step5State};
+use serde_json::{Value, json};
+use support::{CARD, PLATE0, PLATE1, SC0, SC1, TIP_HEIGHT, TIP_TIME};
+
+// ---- fixtures ---------------------------------------------------------------
+
+/// This computer's clock in these tests: 296 seconds after the API spec's tip
+/// time, so check 7 passes on a reply whose `time` is `NOW`.
+const NOW: u64 = 1_790_986_000;
+
+/// The API spec's tip (§8.2): 324,700 / 1,790,985,704.
+const TIP: Tip = Tip {
+    blocks: TIP_HEIGHT as u64,
+    mediantime: TIP_TIME as u64,
+};
+
+/// The restore set's set id and card digest (API spec §8.3; `mr verify` at
+/// 922027fe prints them).
+const SET_ID: &str = "2137a84b584e5429";
+const DIGEST: &str = "688c769b7ed82cee";
+
+/// `CARD` with its last character changed (`c` to `d`): the checksum fails.
+const MISTYPED: &str =
+    "mr1q2qgytesqqs2pprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc8kym3hjfgx6ud";
+
+/// Another wallet's key at seat @1's path, as an mk1 plate that carries the
+/// card's declared fingerprint for seat @1 (`5d388376`): bacon's key at
+/// m/270028'/1'/1' (`m15_offline::record("bacon", 1)`, mnemonic-refugium
+/// 922027fe, `crates/mr-cli/tests/m15_offline.rs`: the word's 24-word seed,
+/// no passphrase, `xpub_at(m/270028'/1'/1')` on Signet), made with mk 0.13.0:
+/// `mk encode --xpub tpubDCCa6we38HRkbQDvVVhC9dmXUnkV1W2NUrLw6otfULi1m1QmtPrrTDQbqUhLXc1DPBWZB8tzUJ6CeSCchtkvMNSnc2RrYBKrXCRmxVSTmkn
+/// --origin-fingerprint 5d388376 --origin-path "m/270028'/1'/1'"
+/// --policy-id-stub 0aeaa2ea` (the stub the restore set's kit notes give;
+/// the same command with zebra's key and fingerprint gives `PLATE1`). Its
+/// seat check at seat @1 is sc:2048-1dbe-0492-f27b-c036-e9b7-ae48-1e78, not
+/// `SC1`'s. FOLLOWUPS `gui-plan-d23-r3-deferred-minors` tests M-5; D23-4
+/// STOP 1.
+const OTHER1: &str = "mk1qprfa3pqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eutaeeczv8643wv3ac7hy3jw6n7cn2tjguhkyd0z33446cxucfnk mk1qprfa3pp3x8puyujf5c3cwec6s9kvwgztr42ay2tjwez4y0u3v37q592v906dvfp279karrgsutswce57y7357cjp5lh95ldlsnp50npu";
+
+/// The same key as an mk1 plate with its own fingerprint (`9a6a2580`):
+/// the same command with `--origin-fingerprint 9a6a2580`. The restore set's
+/// card declares fingerprints, so mr refuses it at seat @1 with or without
+/// a seat check (D23-4 STOP 1).
+const FOREIGN1: &str = "mk1qpt3f2pqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygrqyqsqyqgdv8eutaeeczv8643wv3ac7hy3jw6n7cn2tjguhkyutt8feeqj84hfe7 mk1qpt3f2pp3x8puyujf5c3cwec6s9kvwgztr42ay2tjwez4y0u3v37q592v906dvfp279karrgsutswce57y74c548wv2e5q3x8q4hjwa53";
+
+/// Seat @0's key record (API spec §8.2's `REC0` without its `@0=` label).
+const RECORD0: &str = "[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
+
+const CHECK_LINE: &str =
+    "mr is checking this setup. The card, plates and seat checks can change when it ends.";
+const CHECKED: &str = "mr checked the card, the plates and every seat.";
+const NOT_TIED: &str = "mr checked the card and the plates, but nothing ties every seat's key \
+to this wallet: its last line above says which and why. You can watch this setup. Before anyone \
+deposits, add the seat checks from your kit notes (step 4) and check again.";
+const NOTHING: &str = "mr found nothing to watch for this card and these keys.";
+const RESTORE_KEYS_LEGEND: &str = "`--keys` is the field Plates.";
+const RESTORE_SEEDS_LEGEND: &str = "`--seeds`: Refugium never takes a seed on this computer (D13); give the seat's mk1 plate \
+     instead.";
+
+fn waits(state: &str) -> String {
+    format!("Check waits for a synced node (Node: {state}).")
+}
+
+struct FixedClock(u64);
+
+impl Clock for FixedClock {
+    fn now(&self) -> u64 {
+        self.0
+    }
+}
+
+const CLOCK: FixedClock = FixedClock(NOW);
+
+/// A `getblockchaininfo` result.
+fn chain_info(chain: &str, blocks: u64, headers: u64, time: u64, mediantime: u64) -> Value {
+    json!({
+        "chain": chain,
+        "blocks": blocks,
+        "headers": headers,
+        "time": time,
+        "mediantime": mediantime,
+        "initialblockdownload": false,
+        "pruned": false,
+        "signet_challenge": "512103ad",
+    })
+}
+
+/// A tip read that passes checks 5 to 7.
+fn tip_reply(blocks: u64, mediantime: u64) -> Value {
+    chain_info("signet", blocks, blocks, NOW, mediantime)
+}
+
+fn resolve() -> PathBuf {
+    PathBuf::from("/nonexistent/signet/.cookie")
+}
+
+/// Run one Connect on `node` with what `sc`'s script holds.
+fn connect(node: &mut Node, sc: &ScriptedCore) {
+    let f = sc.factory();
+    node.connect_with(&f, &CLOCK, &resolve).unwrap();
+}
+
+/// A node a Connect gave Synced, its tip at `blocks` (the session tip).
+fn connected(blocks: u64) -> (Node, ScriptedCore) {
+    let sc = ScriptedCore::new().synced_but(
+        NOW,
+        Method::GetBlockchainInfo,
+        tip_reply(blocks, TIP_TIME as u64),
+    );
+    let mut node = Node::new(Network::signet(), resolve());
+    connect(&mut node, &sc);
+    assert_eq!(node.state(), &NodeState::Synced);
+    (node, sc)
+}
+
+/// A fresh Connect on the same node that gives Synced (row E25).
+fn reconnect(node: &mut Node) {
+    let sc = ScriptedCore::new().synced_but(
+        NOW,
+        Method::GetBlockchainInfo,
+        tip_reply(100, TIP_TIME as u64),
+    );
+    connect(node, &sc);
+    assert_eq!(node.state(), &NodeState::Synced);
+}
+
+/// The Core calls the script got after its Connect's (getnetworkinfo,
+/// getblockchaininfo, listwallets).
+fn calls_after_connect(sc: &ScriptedCore) -> Vec<Method> {
+    sc.calls().into_iter().skip(3).collect()
+}
+
+/// Runs `f` on a thread with `STACK_BYTES` of stack (UI §4.1.1).
+fn big<T: Send>(f: impl FnOnce() -> T + Send) -> T {
+    std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn_scoped(s, f)
+            .unwrap()
+            .join()
+            .unwrap()
+    })
+}
+
+/// What one `api::verify` call was given.
+#[derive(Clone, Debug)]
+struct VerifyCall {
+    network: MrNetwork,
+    card: Vec<String>,
+    digest: Option<String>,
+    keys: Vec<String>,
+    seat_checks: SeatCheckRequest,
+    /// The Core calls made before this call (the script's count).
+    core_calls_before: usize,
+}
+
+/// What one `api::export` call was given.
+#[derive(Clone, Debug)]
+struct ExportCall {
+    network: MrNetwork,
+    card: Vec<String>,
+    keys: Vec<String>,
+    height: Option<u32>,
+    time: Option<u32>,
+}
+
+/// A constructed `Outcome` the recorder returns instead of calling mr.
+enum Fake {
+    /// Code 0 with no descriptor.
+    Code0Empty,
+    /// Code 1, the failure line `mr: <message>`.
+    Refused(&'static str),
+    /// Code 2, the failure line `mr: <message>`.
+    Usage(&'static str),
+}
+
+/// `api::verify` and `api::export`, recorded; a queued `Fake` answers an
+/// export instead of mr.
+#[derive(Default)]
+struct Recorder {
+    verifies: Mutex<Vec<VerifyCall>>,
+    exports: Mutex<Vec<ExportCall>>,
+    export_fakes: Mutex<VecDeque<Fake>>,
+    /// The scripted Core whose calls `core_calls_before` counts.
+    core: Mutex<Option<ScriptedCore>>,
+}
+
+impl Recorder {
+    fn watching(sc: &ScriptedCore) -> Recorder {
+        let r = Recorder::default();
+        *r.core.lock().unwrap() = Some(sc.clone());
+        r
+    }
+    fn verifies(&self) -> Vec<VerifyCall> {
+        self.verifies.lock().unwrap().clone()
+    }
+    fn exports(&self) -> Vec<ExportCall> {
+        self.exports.lock().unwrap().clone()
+    }
+    fn fake_export(&self, f: Fake) {
+        self.export_fakes.lock().unwrap().push_back(f);
+    }
+}
+
+impl RestoreApi for Recorder {
+    fn verify(&self, req: VerifyRequest, network: MrNetwork, io: &mut dyn Io) -> Outcome<()> {
+        let core_calls_before = self
+            .core
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map_or(0, |c| c.calls().len());
+        self.verifies.lock().unwrap().push(VerifyCall {
+            network,
+            card: req.card.clone(),
+            digest: req.digest.clone(),
+            keys: req.keys.keys.clone(),
+            seat_checks: req.seat_checks.clone(),
+            core_calls_before,
+        });
+        api::verify(req, network, io)
+    }
+
+    fn export(
+        &self,
+        req: ExportRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<Vec<WatchDescriptor>> {
+        self.exports.lock().unwrap().push(ExportCall {
+            network,
+            card: req.card.clone(),
+            keys: req.keys.keys.clone(),
+            height: req.height,
+            time: req.time,
+        });
+        let fake = self.export_fakes.lock().unwrap().pop_front();
+        match fake {
+            None => api::export(req, network, io),
+            Some(Fake::Code0Empty) => Outcome {
+                report: Report::default(),
+                result: Ok((0, Vec::new())),
+            },
+            Some(Fake::Refused(m)) => Outcome {
+                report: Report::default(),
+                result: Err(MrFailure::fail(m)),
+            },
+            Some(Fake::Usage(m)) => Outcome {
+                report: Report::default(),
+                result: Err(MrFailure::usage(m)),
+            },
+        }
+    }
+}
+
+/// A model with these card lines, plate entries and seat-check entries.
+fn model(card: &str, plates: &[&str], seat_checks: &[&str]) -> RestoreModel {
+    let mut m = RestoreModel::new();
+    assert!(!m.edit_card(card));
+    for p in plates {
+        let i = m.add_plate();
+        assert!(!m.edit_plate(i, p));
+    }
+    for s in seat_checks {
+        let i = m.add_seat_check();
+        assert!(!m.edit_seat_check(i, s));
+    }
+    m
+}
+
+/// The restore set of API spec §8.3: `CARD`, `@0=PLATE0`, `@1=PLATE1`,
+/// `SC0`, `SC1`.
+fn restore_set() -> RestoreModel {
+    model(
+        CARD,
+        &[&format!("@0={PLATE0}"), &format!("@1={PLATE1}")],
+        &[SC0, SC1],
+    )
+}
+
+/// Press Check with a tip read that passes at `tip` (it is queued whether or
+/// not the Check reads it; `sc.clear()` drops it after).
+fn check_at(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore, api: &Recorder, tip: Tip) {
+    sc.reply(
+        Method::GetBlockchainInfo,
+        tip_reply(tip.blocks, tip.mediantime),
+    );
+    let mut core = sc.clone();
+    big(|| m.check(node, &mut core, &CLOCK, api)).unwrap();
+    sc.clear();
+}
+
+/// Press Check at the API spec's tip.
+fn check(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore, api: &Recorder) {
+    check_at(m, node, sc, api, TIP);
+}
+
+/// A node `Node not reachable` after a reply of row R12 (or another of R1 to
+/// R4, R13) to a fake Balance read.
+fn balance_read_fails(node: &mut Node, sc: &ScriptedCore, failure: Failure) {
+    let ticket = node.begin_job(JobKind::BalanceRead).unwrap();
+    let mut core = sc.clone();
+    sc.fail(Method::GetBlockchainInfo, failure);
+    let mut run = JobRun::new(&ticket, &mut core, &CLOCK);
+    assert!(run.call(None, Method::GetBlockchainInfo, vec![]).is_err());
+    let end = run.end();
+    node.finish_job(ticket, end);
+    assert_eq!(node.state().name(), "Node not reachable");
+}
+
+/// The last line of verify's stdout, from step 5's verify panel.
+fn verify_last_line(m: &RestoreModel, node: &Node) -> String {
+    let s = m.step5(node);
+    let p = s
+        .panels
+        .iter()
+        .find(|p| p.call == Which::Verify)
+        .expect("verify's panel");
+    p.stdout.last().cloned().unwrap_or_default()
+}
+
+fn panel_text(p: &restore::CallPanel) -> String {
+    p.shown.panel().copy_all()
+}
+
+// ---- What each field accepts --------------------------------------------------
+
+#[test]
+fn restore_card_line_mr1() {
+    // A card line followed by an mk1 plate's string pasted into Card strings.
+    let mut m = RestoreModel::new();
+    assert!(!m.edit_card(&format!("{CARD}\n{}", PLATE0.split(' ').next().unwrap())));
+    let refusals = m.card_refusals();
+    assert_eq!(
+        refusals,
+        ["Line 2 is not a card string: a card string begins with mr1."]
+    );
+    assert_eq!(refusals[0], restore::card_line_refusal(2));
+    // Not echoed: the refusal quotes nothing of the line.
+    assert!(!refusals[0].contains("mk1"));
+    // Not kept: no request value comes from it.
+    assert_eq!(m.card_values(), [CARD]);
+    // A seat check pasted there is refused the same way.
+    assert!(!m.edit_card(SC0));
+    assert_eq!(
+        m.card_refusals(),
+        ["Line 1 is not a card string: a card string begins with mr1."]
+    );
+    assert!(m.card_values().is_empty());
+    // Either case passes.
+    assert!(!m.edit_card(&CARD.to_uppercase()));
+    assert!(m.card_refusals().is_empty());
+    assert_eq!(m.card_values(), [CARD.to_uppercase()]);
+    assert!(!m.edit_card(&format!("Mr1{}", &CARD[3..])));
+    assert!(m.card_refusals().is_empty());
+}
+
+#[test]
+fn restore_card_capitals_and_spaces() {
+    let upper = CARD.to_uppercase();
+    // The card in groups of four, one space between groups.
+    let grouped: String = CARD
+        .as_bytes()
+        .chunks(4)
+        .map(|c| std::str::from_utf8(c).unwrap())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let mut m = RestoreModel::new();
+    m.edit_card(&grouped);
+    assert!(m.card_refusals().is_empty());
+    assert_eq!(m.card_values(), [grouped.clone()], "spaces passed as typed");
+    // Capitals pass to mr, and verify passes on them.
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = model(
+        &upper,
+        &[&format!("@0={PLATE0}"), &format!("@1={PLATE1}")],
+        &[SC0, SC1],
+    );
+    check(&mut m, &mut node, &sc, &api);
+    assert_eq!(api.verifies()[0].card, [upper.clone()]);
+    assert_eq!(m.step5(&node).state, Step5State::Checked);
+    assert_eq!(verify_last_line(&m, &node), "verify: passed");
+    // Grouped capitals too.
+    let mut m = model(
+        &grouped.to_uppercase(),
+        &[&format!("@0={PLATE0}"), &format!("@1={PLATE1}")],
+        &[SC0, SC1],
+    );
+    check(&mut m, &mut node, &sc, &api);
+    assert_eq!(api.verifies()[1].card, [grouped.to_uppercase()]);
+    assert_eq!(m.step5(&node).state, Step5State::Checked);
+}
+
+#[test]
+fn restore_blank_lines() {
+    let m = model(
+        &format!("\n   \n{CARD}\n\t\n"),
+        &["", PLATE0, "   \n "],
+        &["", SC0, " "],
+    );
+    assert!(m.card_refusals().is_empty(), "a blank line is not refused");
+    assert_eq!(m.card_values(), [CARD]);
+    for i in 0..3 {
+        assert_eq!(m.plate_refusal(i), None, "entry {i}");
+    }
+    assert_eq!(m.plate_values(), [PLATE0]);
+    for i in 0..3 {
+        assert_eq!(m.seat_check_refusal(i), None, "entry {i}");
+    }
+    assert_eq!(m.seat_check_values(), [seatcheck::parse(SC0).unwrap()]);
+    assert!(
+        m.continue_enabled(4),
+        "an empty entry does not hold Continue"
+    );
+    let r = m.verify_request().unwrap();
+    assert_eq!(r.card, [CARD]);
+    assert_eq!(r.keys.keys, [PLATE0]);
+    assert_eq!(r.seat_checks.seat_check.len(), 1);
+}
+
+#[test]
+fn restore_digest_field() {
+    const TEXT: &str = "A card digest is 16 characters, 0 to 9 and a to f, as your kit notes \
+                        print it after 'card digest'.";
+    assert_eq!(restore::DIGEST_REFUSAL, TEXT);
+    let mut m = RestoreModel::new();
+    for ok in [
+        DIGEST,
+        "688C769B7ED82CEE",
+        "688c 769b 7ed8 2cee",
+        " 688C 769b\t7ED8 2cee ",
+    ] {
+        assert!(!m.edit_digest(ok));
+        assert_eq!(m.digest_refusal(), None, "{ok:?}");
+        assert!(m.digest_value().is_some(), "{ok:?}");
+    }
+    for bad in [
+        "688c769b7ed82ce",
+        "688c769b7ed82ceee",
+        "688c769b7ed82ceg",
+        "688c-769b-7ed8-2cee",
+        "card digest 688c",
+    ] {
+        assert!(!m.edit_digest(bad));
+        assert_eq!(m.digest_refusal(), Some(TEXT), "{bad:?}");
+        assert_eq!(m.digest_value(), None, "{bad:?}");
+    }
+}
+
+#[test]
+fn restore_digest_sent_without_spaces() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = restore_set();
+    m.edit_digest("688c 769b 7ed8 2cee");
+    assert_eq!(m.digest_value().as_deref(), Some(DIGEST));
+    assert_eq!(m.verify_request().unwrap().digest.as_deref(), Some(DIGEST));
+    check(&mut m, &mut node, &sc, &api);
+    assert_eq!(api.verifies()[0].digest.as_deref(), Some(DIGEST));
+    assert_eq!(m.step5(&node).state, Step5State::Checked);
+}
+
+#[test]
+fn restore_digest_empty_allowed() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = restore_set();
+    for empty in ["", "   "] {
+        m.edit_digest(empty);
+        assert_eq!(m.digest_refusal(), None);
+        assert_eq!(m.digest_value(), None);
+        assert_eq!(m.verify_request().unwrap().digest, None);
+    }
+    check(&mut m, &mut node, &sc, &api);
+    assert_eq!(api.verifies()[0].digest, None);
+    assert_eq!(m.step5(&node).state, Step5State::Checked);
+}
+
+#[test]
+fn restore_set_id_in_digest() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = restore_set();
+    m.edit_digest(SET_ID);
+    assert_eq!(m.digest_refusal(), None, "16 hex digits pass the field");
+    check(&mut m, &mut node, &sc, &api);
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::VerifyRefused(CallState::Refused));
+    let line = format!(
+        "mr: the card digest is {DIGEST}, not {SET_ID}: {SET_ID} is this card's set id, not its \
+         digest: give it with `--set-id`"
+    );
+    assert_eq!(s.lead, [line]);
+    let p = &s.panels[0];
+    assert_eq!(p.call, Which::Verify);
+    assert!(
+        p.legend
+            .contains(&"`--set-id`: this version does not ask for it.")
+    );
+    assert!(api.exports().is_empty(), "export not run");
+}
+
+#[test]
+fn restore_plate_entries() {
+    let m = model(
+        "",
+        &[
+            PLATE0,
+            &format!("@1={PLATE1}"),
+            &PLATE0.to_uppercase(),
+            &PLATE1.replace(' ', "\n"),
+        ],
+        &[],
+    );
+    for i in 0..4 {
+        assert_eq!(m.plate_refusal(i), None, "entry {i}");
+    }
+    assert_eq!(
+        m.plate_values(),
+        [
+            PLATE0.to_owned(),
+            format!("@1={PLATE1}"),
+            PLATE0.to_uppercase(),
+            PLATE1.to_owned(),
+        ]
+    );
+    let record = |n: usize| {
+        format!(
+            "Entry {n} is a key record. Restore needs each seat's mk1 plate: mr's export and \
+             address take plates only. Your kit notes print, for each seat, a `kit mk1 plate for \
+             seat @<i>` line with the `mk encode` command that makes it offline."
+        )
+    };
+    let not_plate = |n: usize| format!("Entry {n} is not an mk1 plate (it begins mk1).");
+    for (entry, want) in [
+        (RECORD0.to_owned(), record(2)),
+        (format!("@0={RECORD0}"), record(2)),
+        (format!("@12={RECORD0}"), record(2)),
+        ("tpubDCCa6we38HRkaGX8Xt358".to_owned(), not_plate(2)),
+        (SC0.to_owned(), not_plate(2)),
+        (CARD.to_owned(), not_plate(2)),
+        ("@=mk1qpe88".to_owned(), not_plate(2)),
+    ] {
+        let m = model("", &[PLATE0, &entry], &[]);
+        assert_eq!(m.plate_refusal(0), None);
+        assert_eq!(m.plate_refusal(1), Some(want.clone()), "{entry:?}");
+        assert_eq!(restore::record_refusal(2), record(2));
+        assert_eq!(restore::plate_refusal(2), not_plate(2));
+        assert_eq!(m.plate_values(), [PLATE0], "{entry:?} is not kept");
+    }
+}
+
+#[test]
+fn restore_seat_check_entries() {
+    let want = seatcheck::parse(SC0).unwrap();
+    for typed in [
+        SC0.to_owned(),
+        format!("`--seat-check {SC0}`"),
+        format!("--seat-check {SC0}"),
+        format!("`{SC0}`"),
+        format!("  `--seat-check   {SC0}`  "),
+    ] {
+        let m = model("", &[], &[&typed]);
+        assert_eq!(m.seat_check_refusal(0), None, "{typed:?}");
+        assert_eq!(m.seat_check_values(), [want.clone()], "{typed:?}");
+        assert!(m.continue_enabled(4), "{typed:?}");
+    }
+    for bad in [
+        "sc:c400",
+        "`--seat-check @0=sc:zz`",
+        "2137a84b:@0=sc:c400-b6d1",
+    ] {
+        let stripped = bad
+            .trim_matches('`')
+            .strip_prefix("--seat-check ")
+            .unwrap_or(bad.trim_matches('`'));
+        let err = seatcheck::parse(stripped).unwrap_err();
+        let mut m = model("", &[], &[SC1]);
+        let i = m.add_seat_check();
+        m.edit_seat_check(i, bad);
+        assert_eq!(m.seat_check_refusal(i).as_deref(), Some(err), "{bad:?}");
+        assert!(!m.continue_enabled(4), "{bad:?}: Continue disabled");
+        assert_eq!(m.seat_check_values(), [seatcheck::parse(SC1).unwrap()]);
+        // Corrected: Continue enabled again.
+        m.edit_seat_check(i, SC0);
+        assert!(m.continue_enabled(4));
+    }
+}
+
+#[test]
+fn restore_request_fields_exhaustive() {
+    let mut m = restore_set();
+    m.edit_digest(DIGEST);
+    let v = m.verify_request().unwrap();
+    let VerifyRequest {
+        card,
+        seat_lines,
+        set_id,
+        digest,
+        against,
+        keys,
+        seeds,
+        seat_checks,
+        chain,
+        hot_record,
+        hot_key,
+        hot_parent_passphrase,
+        passphrase,
+        hot_parent_fp,
+        sibling,
+        sibling_keys,
+        bundle_card,
+        retire_child,
+        compromised,
+        first_hot_child,
+        hot_on,
+        card_order,
+        key_owner,
+    } = &v;
+    assert_eq!(*card, [CARD]);
+    assert_eq!(digest.as_deref(), Some(DIGEST));
+    assert_eq!(keys.keys, [format!("@0={PLATE0}"), format!("@1={PLATE1}")]);
+    assert_eq!(keys.keys_file, None);
+    assert_eq!(
+        seat_checks.seat_check,
+        [
+            seatcheck::parse(SC0).unwrap(),
+            seatcheck::parse(SC1).unwrap()
+        ]
+    );
+    // Every other field keeps its default (API spec §3.6).
+    assert_eq!(*seat_lines, None);
+    assert_eq!(*set_id, None);
+    assert_eq!(*against, None);
+    assert!(seeds.seeds.is_empty());
+    assert!(seeds.seed_language.is_empty());
+    assert!(seeds.accept_seed_language.is_empty());
+    assert!(chain.card.is_empty());
+    assert_eq!(*hot_record, None);
+    assert!(hot_key.is_empty());
+    assert_eq!(*hot_parent_passphrase, None);
+    assert!(passphrase.is_empty());
+    assert_eq!(*hot_parent_fp, None);
+    assert!(sibling.is_empty());
+    assert!(sibling_keys.is_empty());
+    assert!(bundle_card.is_empty());
+    assert!(retire_child.is_empty());
+    assert!(compromised.is_empty());
+    assert!(first_hot_child.is_empty());
+    assert!(hot_on.is_empty());
+    assert!(card_order.is_empty());
+    assert!(key_owner.is_empty());
+
+    let e = m.export_request(TIP).unwrap();
+    let ExportRequest {
+        card,
+        more,
+        keys,
+        seeds,
+        height,
+        time,
+        horizon,
+        epochs,
+        exhaustive,
+        next,
+        history,
+        child,
+        try_seatings,
+        heir_file,
+        no_child_discovery,
+        seat_checks,
+    } = &e;
+    assert_eq!(*card, [CARD]);
+    assert_eq!(keys.keys, [format!("@0={PLATE0}"), format!("@1={PLATE1}")]);
+    assert_eq!(keys.keys_file, None);
+    assert_eq!(seat_checks.seat_check.len(), 2);
+    assert_eq!(*height, Some(TIP_HEIGHT));
+    assert_eq!(*time, Some(TIP_TIME));
+    assert!(more.is_empty());
+    assert!(seeds.seeds.is_empty());
+    assert!(seeds.seed_language.is_empty());
+    assert!(seeds.accept_seed_language.is_empty());
+    assert_eq!(*horizon, None);
+    assert_eq!(*epochs, None);
+    assert!(!*exhaustive);
+    assert!(next.is_empty());
+    assert!(!*history);
+    assert!(child.is_empty());
+    assert_eq!(*try_seatings, None);
+    assert_eq!(*heir_file, None);
+    assert!(!*no_child_discovery);
+}
+
+// ---- Step 5, Check ---------------------------------------------------------------
+
+#[test]
+fn check_s5_1_checked() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = restore_set();
+    check(&mut m, &mut node, &sc, &api);
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::Checked);
+    assert_eq!(s.text, Some(CHECKED));
+    assert_eq!(verify_last_line(&m, &node), "verify: passed");
+    let w = m.watch_gate(&node);
+    assert!(w.enabled, "{:?}", w.reason);
+    assert_eq!(restore::WATCH_LABEL, "Watch this setup");
+}
+
+#[test]
+fn check_s5_2_not_every_seat_tied() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = model(
+        CARD,
+        &[&format!("@0={PLATE0}"), &format!("@1={PLATE1}")],
+        &[],
+    );
+    check(&mut m, &mut node, &sc, &api);
+    let last = verify_last_line(&m, &node);
+    assert!(last.starts_with("verify: passed, but "), "{last}");
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::NotEveryTied);
+    assert!(s.state.amber());
+    assert_eq!(s.text, Some(NOT_TIED));
+    assert!(m.watch_gate(&node).enabled);
+}
+
+#[test]
+fn check_s5_3_nothing_to_watch() {
+    // No fixture at 922027fe gives export code 0 with no descriptor on the
+    // restore set: a constructed `Outcome`.
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    api.fake_export(Fake::Code0Empty);
+    let mut m = restore_set();
+    check(&mut m, &mut node, &sc, &api);
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::NothingToWatch);
+    assert_eq!(s.text, Some(NOTHING));
+    let calls: Vec<Which> = s.panels.iter().map(|p| p.call).collect();
+    assert_eq!(calls, [Which::Verify, Which::Export]);
+    assert!(!m.watch_gate(&node).enabled);
+}
+
+#[test]
+fn check_s5_4_export_refused() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = restore_set();
+    // Code 1: §4.1.1's refusal state, for export.
+    api.fake_export(Fake::Refused("export refuses this run"));
+    check(&mut m, &mut node, &sc, &api);
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::ExportRefused(CallState::Refused));
+    assert_eq!(s.lead, ["mr: export refuses this run"]);
+    assert_eq!(s.text, None);
+    let calls: Vec<Which> = s.panels.iter().map(|p| p.call).collect();
+    assert_eq!(
+        calls,
+        [Which::Verify, Which::Export],
+        "verify's panel first"
+    );
+    assert_eq!(s.panels[0].shown.state(), CallState::Success);
+    assert!(panel_text(&s.panels[0]).ends_with("verify: passed"));
+    assert_eq!(panel_text(&s.panels[1]), "mr: export refuses this run");
+    let w = m.watch_gate(&node);
+    assert!(!w.enabled);
+    assert_eq!(w.reason.as_deref(), Some(mr_panel::REFUSED_REASON));
+    // Code 2: its usage state.
+    api.fake_export(Fake::Usage("export: a usage error"));
+    check(&mut m, &mut node, &sc, &api);
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::ExportRefused(CallState::Usage));
+    assert_eq!(s.lead, [mr_panel::USAGE_TEXT]);
+    let calls: Vec<Which> = s.panels.iter().map(|p| p.call).collect();
+    assert_eq!(calls, [Which::Verify, Which::Export]);
+    assert!(!m.watch_gate(&node).enabled);
+}
+
+#[test]
+fn check_missing_plate_refused_at_verify() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::watching(&sc);
+    let mut m = model(CARD, &[&format!("@0={PLATE0}")], &[SC0, SC1]);
+    check(&mut m, &mut node, &sc, &api);
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::VerifyRefused(CallState::Refused));
+    let line = s.lead.last().unwrap();
+    assert!(
+        line.starts_with(
+            "mr: seat @1, letter P: no seed and no plate given: give seat @1's seed with \
+             `--seeds` or its mk1 plate with `--keys`; "
+        ),
+        "{line}"
+    );
+    let p = &s.panels[0];
+    assert_eq!(p.call, Which::Verify);
+    assert_eq!(p.shown.panel().top(), [line.as_str()]);
+    assert!(p.legend.contains(&RESTORE_KEYS_LEGEND), "{:?}", p.legend);
+    assert!(p.legend.contains(&RESTORE_SEEDS_LEGEND), "{:?}", p.legend);
+    assert_eq!(s.panels.len(), 1, "export not run");
+    assert!(api.exports().is_empty());
+    assert!(calls_after_connect(&sc).is_empty(), "no Core call");
+    assert!(!m.watch_gate(&node).enabled);
+}
+
+#[test]
+fn check_s5_5_verify_refused() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = model(
+        MISTYPED,
+        &[&format!("@0={PLATE0}"), &format!("@1={PLATE1}")],
+        &[SC0, SC1],
+    );
+    check(&mut m, &mut node, &sc, &api);
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::VerifyRefused(CallState::Refused));
+    let line = s.lead.last().unwrap();
+    assert!(
+        line.starts_with(
+            "mr: the mr1 checksum does not verify (mr repair corrects up to 4 substituted \
+             characters)"
+        ),
+        "{line}"
+    );
+    assert!(
+        s.panels[0].legend.contains(
+            &"`mr repair`: not part of this version: re-read the string from the steel and \
+              type it again."
+        ),
+        "{:?}",
+        s.panels[0].legend
+    );
+    assert_eq!(s.panels.len(), 1);
+    assert!(api.exports().is_empty(), "export not run");
+}
+
+#[test]
+fn check_set_id_and_digest_lines() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = restore_set();
+    m.edit_digest(DIGEST);
+    check(&mut m, &mut node, &sc, &api);
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::Checked);
+    assert_eq!(restore::SET_ID_LABEL, "Set id");
+    assert_eq!(restore::CARD_DIGEST_LABEL, "Card digest");
+    assert_eq!(s.set_id.as_deref(), Some(SET_ID));
+    assert_eq!(
+        s.card_digest.as_deref(),
+        Some(DIGEST),
+        "the first such line"
+    );
+    let lines: Vec<String> = s.panels[0]
+        .shown
+        .panel()
+        .lines()
+        .iter()
+        .map(|l| l.text.clone())
+        .collect();
+    assert!(lines.contains(&"card digest: matches".to_owned()));
+    // With no digest typed, the same two lines and no "matches".
+    let mut m = restore_set();
+    check(&mut m, &mut node, &sc, &api);
+    let s = m.step5(&node);
+    assert_eq!(s.set_id.as_deref(), Some(SET_ID));
+    assert_eq!(s.card_digest.as_deref(), Some(DIGEST));
+    assert!(!panel_text(&s.panels[0]).contains("card digest: matches"));
+}
+
+#[test]
+fn check_wrong_digest() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = restore_set();
+    m.edit_digest("0000000000000000");
+    check(&mut m, &mut node, &sc, &api);
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::VerifyRefused(CallState::Refused));
+    assert_eq!(
+        s.lead,
+        [format!(
+            "mr: the card digest is {DIGEST}, not 0000000000000000: this is not that engraving"
+        )]
+    );
+    assert!(api.exports().is_empty(), "export not run");
+}
+
+#[test]
+fn check_plates_unbound_any_order() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = model(CARD, &[PLATE1, PLATE0], &[SC0, SC1]);
+    check(&mut m, &mut node, &sc, &api);
+    assert_eq!(api.verifies()[0].keys, [PLATE1, PLATE0], "passed as typed");
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::Checked);
+    let text = panel_text(&s.panels[0]);
+    assert!(text.contains("plate 1 → seat @1"), "{text}");
+    assert!(text.contains("plate 2 → seat @0"), "{text}");
+}
+
+#[test]
+fn check_plate_of_another_wallet() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    // With a seat check: mr refuses the key.
+    let mut m = model(
+        CARD,
+        &[&format!("@0={PLATE0}"), &format!("@1={OTHER1}")],
+        &[SC0, SC1],
+    );
+    check(&mut m, &mut node, &sc, &api);
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::VerifyRefused(CallState::Refused));
+    assert!(
+        s.lead[0]
+            .starts_with("mr: seat @1: plate 2 has sc:2048-1dbe-0492-f27b-c036-e9b7-ae48-1e78"),
+        "{:?}",
+        s.lead
+    );
+    assert!(api.exports().is_empty());
+    // Without one: verify's last line says the seat is only filled (amber).
+    let mut m = model(
+        CARD,
+        &[&format!("@0={PLATE0}"), &format!("@1={OTHER1}")],
+        &[],
+    );
+    check(&mut m, &mut node, &sc, &api);
+    let last = verify_last_line(&m, &node);
+    assert!(last.starts_with("verify: passed, but "), "{last}");
+    assert!(last.contains("@1"), "{last}");
+    assert_eq!(m.step5(&node).state, Step5State::NotEveryTied);
+    // The same key under its own fingerprint: the card declares 5d388376 for
+    // seat @1, so mr refuses it even without a seat check (STOP 1).
+    let mut m = model(
+        CARD,
+        &[&format!("@0={PLATE0}"), &format!("@1={FOREIGN1}")],
+        &[],
+    );
+    check(&mut m, &mut node, &sc, &api);
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::VerifyRefused(CallState::Refused));
+    assert!(
+        s.lead[0].starts_with("mr: the seating rule fails: plate 2 at seat @1's path"),
+        "{:?}",
+        s.lead
+    );
+}
+
+#[test]
+fn check_export_after_verify_only() {
+    // The session tip is the Connect's: blocks 100.
+    let (mut node, sc) = connected(100);
+    assert_eq!(node.session_tip().unwrap().blocks, 100);
+    let api = Recorder::watching(&sc);
+    let mut m = restore_set();
+    // Check is a job: while it runs, its line, and every input disabled.
+    let call = m.begin_check(&mut node).unwrap();
+    assert_eq!(node.running(), Some(JobKind::Check));
+    assert_eq!(m.check_gate(&node).reason.as_deref(), Some(CHECK_LINE));
+    assert_eq!(m.inputs_gate(&node).reason.as_deref(), Some(CHECK_LINE));
+    assert!(!m.inputs_gate(&node).enabled);
+    assert_eq!(m.step5(&node).state, Step5State::Working);
+    assert_eq!(m.step5(&node).text, Some(mr_panel::WORKING));
+    sc.reply(
+        Method::GetBlockchainInfo,
+        tip_reply(TIP.blocks, TIP.mediantime),
+    );
+    let mut core = sc.clone();
+    let done = big(|| restore::run_check(call, &mut core, &CLOCK, &api));
+    m.finish_check(&mut node, done);
+    assert_eq!(node.running(), None);
+    // api::verify first, with no Core call before it; then the tip read;
+    // then api::export at that read's blocks and mediantime.
+    assert_eq!(api.verifies().len(), 1);
+    assert_eq!(
+        api.verifies()[0].core_calls_before,
+        3,
+        "the Connect's calls only"
+    );
+    assert_eq!(api.verifies()[0].network, MrNetwork::Signet);
+    assert_eq!(calls_after_connect(&sc), [Method::GetBlockchainInfo]);
+    let e = api.exports();
+    assert_eq!(e.len(), 1);
+    assert_eq!(
+        e[0].height,
+        Some(TIP_HEIGHT),
+        "the Check's own read, not 100"
+    );
+    assert_eq!(e[0].time, Some(TIP_TIME));
+    assert_eq!(e[0].network, MrNetwork::Signet);
+    assert_eq!(e[0].card, [CARD]);
+    assert_eq!(e[0].keys, [format!("@0={PLATE0}"), format!("@1={PLATE1}")]);
+    assert_eq!(m.step5(&node).state, Step5State::Checked);
+    assert_eq!(node.session_tip(), Some(TIP), "the Check's tip read");
+    // verify's code 1: no Core call and no export.
+    let (mut node, sc) = connected(100);
+    let api = Recorder::watching(&sc);
+    let mut m = model(
+        MISTYPED,
+        &[&format!("@0={PLATE0}"), &format!("@1={PLATE1}")],
+        &[SC0, SC1],
+    );
+    check(&mut m, &mut node, &sc, &api);
+    assert_eq!(api.verifies().len(), 1);
+    assert!(calls_after_connect(&sc).is_empty(), "no tip read");
+    assert!(api.exports().is_empty(), "no export");
+    assert_eq!(node.running(), None, "the job ended");
+}
+
+#[test]
+fn check_waits_for_synced() {
+    let api = Recorder::default();
+    let mut m = restore_set();
+    // Not connected yet.
+    let mut node = Node::new(Network::signet(), resolve());
+    let g = m.check_gate(&node);
+    assert!(!g.enabled);
+    assert_eq!(g.reason.as_deref(), Some(waits("Not connected").as_str()));
+    // Syncing.
+    let sc = ScriptedCore::new().synced_but(
+        NOW,
+        Method::GetBlockchainInfo,
+        chain_info("signet", 10, 20, NOW, TIP_TIME as u64),
+    );
+    connect(&mut node, &sc);
+    assert_eq!(node.state().name(), "Syncing");
+    let g = m.check_gate(&node);
+    assert!(!g.enabled);
+    assert_eq!(g.reason.as_deref(), Some(waits("Syncing").as_str()));
+    let mut core = sc.clone();
+    assert!(big(|| m.check(&mut node, &mut core, &CLOCK, &api)).is_err());
+    assert!(api.verifies().is_empty(), "no mr call");
+    // Synced: enabled.
+    reconnect(&mut node);
+    assert!(m.check_gate(&node).enabled);
+    // Synced while another job runs, each kind a case: that job's line.
+    for kind in JobKind::ALL {
+        let ticket = if kind == JobKind::Connect {
+            node.begin_connect(&resolve).unwrap()
+        } else {
+            node.begin_job(kind).unwrap()
+        };
+        let g = m.check_gate(&node);
+        assert!(!g.enabled, "{kind:?}");
+        assert_eq!(g.reason.as_deref(), Some(kind.line()), "{kind:?}");
+        assert!(m.begin_check(&mut node).is_err(), "{kind:?}");
+        node.abandon(ticket);
+        assert_eq!(node.state(), &NodeState::Synced);
+        assert!(m.check_gate(&node).enabled, "{kind:?}");
+    }
+}
+
+#[test]
+fn check_waits_when_not_reachable() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = restore_set();
+    check(&mut m, &mut node, &sc, &api);
+    assert_eq!(m.step5(&node).state, Step5State::Checked);
+    let made = api.verifies().len();
+    // Row R12 to a fake Balance read: Node not reachable (rows N6, E18).
+    balance_read_fails(&mut node, &sc, Failure::CookieUnreadable);
+    let g = m.check_gate(&node);
+    assert!(!g.enabled);
+    assert_eq!(
+        g.reason.as_deref(),
+        Some(waits("Node not reachable").as_str())
+    );
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::WaitsForCheck, "no results (row E18)");
+    assert!(s.panels.is_empty());
+    assert_eq!(s.set_id, None);
+    assert_eq!(s.card_digest, None);
+    assert!(!m.watch_gate(&node).enabled);
+    let mut core = sc.clone();
+    assert!(big(|| m.check(&mut node, &mut core, &CLOCK, &api)).is_err());
+    assert_eq!(api.verifies().len(), made, "no mr call starts");
+    // A Connect gives Synced (row E25): Check enabled, step 5 waits for Check.
+    reconnect(&mut node);
+    assert!(m.check_gate(&node).enabled);
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::WaitsForCheck);
+    assert!(s.panels.is_empty());
+    // Row E25 alone: a Connect after a Check clears step 5's results.
+    check(&mut m, &mut node, &sc, &api);
+    assert_eq!(m.step5(&node).state, Step5State::Checked);
+    reconnect(&mut node);
+    assert_eq!(m.step5(&node).state, Step5State::WaitsForCheck);
+    assert!(m.step5(&node).panels.is_empty());
+    assert!(!m.watch_gate(&node).enabled);
+}

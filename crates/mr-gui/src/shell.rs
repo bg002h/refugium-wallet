@@ -181,6 +181,7 @@ mod tests {
             Route::ReportCompromise,
             Route::Node,
             Route::CreateSetup,
+            Route::Restore,
         ] {
             assert_eq!(from_ui(to_ui(r)), r);
         }
