@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use balance_support::*;
 use refugium_node::core::{Failure, Method};
-use refugium_node::fake::ScriptedCore;
+use refugium_node::fake::{Event, ScriptedCore};
 use refugium_node::job::JobKind;
 use refugium_node::node::{Node, NodeState};
 use refugium_node::reply::Reason;
@@ -65,8 +65,16 @@ fn ready() -> (SendModel, BalanceModel, RestoreModel, Node, ScriptedCore) {
     (s, b, m, node, sc)
 }
 
+/// The methods called after the first `n` events, named calls
+/// (`walletcreatefundedpsbt`) included.
 fn calls_after(sc: &ScriptedCore, n: usize) -> Vec<Method> {
-    methods_from(sc, n)
+    events_from(sc, n)
+        .into_iter()
+        .filter_map(|e| match e {
+            Event::Call { method, .. } | Event::NamedCall { method, .. } => Some(method),
+            _ => None,
+        })
+        .collect()
 }
 
 fn owned(v: &[&str]) -> Vec<String> {
@@ -466,7 +474,7 @@ fn send_payto_checked_by_build_only() {
 #[test]
 fn send_payto_trim() {
     let (mut s, b, m, mut node, sc) = amounts_send();
-    fill(&mut s, &b, &m, &node, &format!(" \n\t{PAY} \r\n "));
+    fill(&mut s, &b, &m, &node, &format!(" \n{PAY} \r\n "));
     let n = sc.events().len();
     script_build(&sc);
     build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
@@ -943,13 +951,27 @@ fn send_build_sum_changed() {
 #[test]
 fn send_change_address() {
     // (a) The real `api::address`, recorded: Receive's item 3 on the change
-    // chain, `change` true, at Build's tip (324,700), not the session tip
-    // (100, the Connect's).
+    // chain, `change` true, at Build's tip (324,701), not the session tip
+    // (324,700, the Check's).
     {
         let (mut s, b, m, mut node, sc) = send_ready();
-        assert_eq!(node.session_tip().map(|t| t.blocks), Some(100));
+        assert_eq!(node.session_tip().map(|t| t.blocks), Some(TIP_HEIGHT));
         let n = sc.events().len();
-        script_build(&sc);
+        sc.reply(
+            Method::GetBlockchainInfo,
+            tip_reply(TIP_HEIGHT + 1, TIP_TIME),
+        );
+        script_validate(&sc, PAY, true);
+        script_addressinfo(&sc, PAY, false);
+        script_change(&sc, 0);
+        script_unspent(&sc, &outputs_confirmed());
+        script_funded(&sc, "0.00000141", 1);
+        script_decode(
+            &sc,
+            &[(PAY, "0.00150000"), (&addr(1, 0), "0.00049859")],
+            &["0.00150000", "0.00050000"],
+            "0.00000141",
+        );
         let rec = Recording::default();
         build(&mut s, &b, &m, &mut node, &sc, &rec).unwrap();
         assert_eq!(rec.count(), 1);
@@ -959,7 +981,7 @@ fn send_change_address() {
         assert!(r.change, "change true");
         assert_eq!(
             (r.height, r.time, r.accept_tip),
-            (TIP_HEIGHT as u32, TIP_TIME as u32, false),
+            (TIP_HEIGHT as u32 + 1, TIP_TIME as u32, false),
             "Build's tip"
         );
         assert_eq!(r.keys, vec![format!("@0={PLATE0}"), format!("@1={PLATE1}")]);

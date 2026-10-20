@@ -144,6 +144,7 @@ pub fn to_ui(r: Route) -> ui::Route {
         Route::Restore => ui::Route::Restore,
         Route::Balance => ui::Route::Balance,
         Route::RoundReceive => ui::Route::RoundReceive,
+        Route::Send => ui::Route::RoundSend,
     }
 }
 
@@ -166,6 +167,7 @@ pub fn from_ui(r: ui::Route) -> Route {
         ui::Route::Restore => Route::Restore,
         ui::Route::Balance => Route::Balance,
         ui::Route::RoundReceive => Route::RoundReceive,
+        ui::Route::RoundSend => Route::Send,
     }
 }
 

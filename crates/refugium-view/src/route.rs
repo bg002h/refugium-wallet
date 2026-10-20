@@ -42,6 +42,8 @@ pub enum Route {
     /// D23, D23-6). The stand-in dashboard's sidebar Receive stays at
     /// [`Route::Receive`].
     RoundReceive,
+    /// The round's Send (UI §12.3, the button on Balance; lane D23, D23-7).
+    Send,
 }
 
 impl Route {
@@ -75,6 +77,7 @@ impl Route {
             Route::Restore => "Open a setup from its plates",
             Route::Balance => "Balance",
             Route::RoundReceive => "Receive",
+            Route::Send => "Send",
         }
     }
 
@@ -90,6 +93,7 @@ impl Route {
                 | Route::Restore
                 | Route::Balance
                 | Route::RoundReceive
+                | Route::Send
         )
     }
 }

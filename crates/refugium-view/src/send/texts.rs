@@ -1,0 +1,94 @@
+//! The round's Send texts, verbatim from UI spec §12.3 (and the Review's
+//! line forms of D23-7 STOP 2, provisional; the save dialog's words are
+//! D23-3 STOP 7's, in [`crate::create`]).
+
+use crate::balance::sbtc;
+
+/// The button on the Balance screen and its screen's title.
+pub const SEND_LABEL: &str = "Send";
+/// The fields (§12.3 "Fields").
+pub const FROM_LABEL: &str = "From";
+/// Pay to.
+pub const PAY_TO_LABEL: &str = "Pay to";
+/// Amount.
+pub const AMOUNT_LABEL: &str = "Amount";
+/// Fee rate.
+pub const FEE_LABEL: &str = "Fee rate";
+/// Amount's other choice.
+pub const EVERYTHING_LABEL: &str = "Send everything from this member";
+/// Build's button.
+pub const BUILD_LABEL: &str = "Build PSBT";
+/// While a Build runs.
+pub const BUILDING_TEXT: &str = "Building…";
+/// Save's button.
+pub const SAVE_LABEL: &str = "Save unsigned PSBT…";
+/// The save dialog's default file name (§12.3 Save, PMD-4).
+pub const SAVE_DEFAULT_NAME: &str = "unsigned.psbt";
+
+/// From, when no member is listed.
+pub const FROM_NONE_TEXT: &str = "No member has confirmed funds yet.";
+/// From: a greyed `tr(` member (MD23-17).
+pub const TAPROOT_TEXT: &str = "This version cannot build a PSBT for a taproot member: Bitcoin \
+Core would under-count its size and fee, and mr's library gives no input weight to correct it.";
+/// From: a greyed member whose label has no ` any time` part.
+pub const NO_ANYTIME_TEXT: &str =
+    "No path of this member spends at any time; this version builds PSBTs for that path only.";
+/// Pay to's refusal text.
+pub const PAY_TO_REFUSED_TEXT: &str = "Bitcoin Core does not accept this as a signet address.";
+/// Fee rate's refusal text.
+pub const FEE_REFUSED_TEXT: &str =
+    "Fee rate: from 1 to 1000 sat/vB, digits with \".\" as the decimal point, at most 3 decimals.";
+/// The own-address warning.
+pub const ISMINE_TEXT: &str = "This address belongs to this setup.";
+/// Review: the change output's mark.
+pub const CHANGE_MARK: &str = "Change, back to this setup";
+/// Review: the fee warning.
+pub const FEE_WARNING_TEXT: &str = "The fee is more than a tenth of the amount.";
+/// After Save.
+pub const SAME_COINS_TEXT: &str =
+    "Building another PSBT may spend the same coins; only one of them can confirm.";
+
+/// Amount's refusal text, `sum` in satoshis (From's confirmed sum, or the
+/// sum Build's `listunspent` found).
+pub fn amount_refused(sum: u64) -> String {
+    format!(
+        "Amount: digits with \".\" as the decimal point, more than 0, at most {}, with at most 8 \
+         decimals.",
+        sbtc(sum)
+    )
+}
+
+/// Review's last line: the From member's label parts that end ` any time`,
+/// verbatim, joined by " or ".
+pub fn not_signed(parts: &[String]) -> String {
+    format!(
+        "Not signed. This PSBT can be signed only by a path that spends at any time: {}. \
+         Refugium cannot sign or broadcast in this version.",
+        parts.join(" or ")
+    )
+}
+
+/// After Save.
+pub fn saved_to(path: &str) -> String {
+    format!("Saved to {path}.")
+}
+
+/// Review: one output (D23-7 STOP 2, provisional): its address and amount,
+/// the change marked.
+pub fn output_line(address: &str, sats: u64, change: bool) -> String {
+    if change {
+        format!("{address}: {} ({CHANGE_MARK})", sbtc(sats))
+    } else {
+        format!("{address}: {}", sbtc(sats))
+    }
+}
+
+/// Review: the fee (D23-7 STOP 2, provisional).
+pub fn fee_line(sats: u64) -> String {
+    format!("Fee: {}", sbtc(sats))
+}
+
+/// Review: the inputs' count and sum (D23-7 STOP 2, provisional).
+pub fn inputs_line(count: usize, sats: u64) -> String {
+    format!("Inputs: {count}, {}", sbtc(sats))
+}

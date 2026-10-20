@@ -12,6 +12,7 @@ import { NodeBridge, NodeScreen } from "round/node.slint";
 import { CloseQuestion, CreateBridge, CreateScreen } from "round/create.slint";
 import { RestoreBridge, RestoreScreen } from "round/restore.slint";
 import { BalanceScreen, ReceiveScreen } from "round/balance.slint";
+import { SendScreen } from "round/send.slint";
 
 component Sidebar inherits Rectangle {
     in property <ProfileItem> profile;
@@ -319,9 +320,21 @@ export component AppWindow inherits Window {
                 narrow: root.narrow;
             }
         }
+        // The round's Send (D23-7), with the same status bar.
+        if ShellBridge.route == Route.round-send: VerticalLayout {
+            StartFlowHeader { back => { root.switch-profile(); } }
+            SendScreen { vertical-stretch: 1; }
+            Footer {
+                node-label: NodeBridge.state-name;
+                band: NodeBridge.band;
+                tagline: root.tagline;
+                narrow: root.narrow;
+            }
+        }
         if ShellBridge.route != Route.start && ShellBridge.route != Route.node
             && ShellBridge.route != Route.create-setup && ShellBridge.route != Route.restore
             && ShellBridge.route != Route.balance && ShellBridge.route != Route.round-receive
+            && ShellBridge.route != Route.round-send
             && !root.profile-chrome: VerticalLayout {
             StartFlowHeader { back => { root.switch-profile(); } }
             Content { route: ShellBridge.route; vertical-stretch: 1; }
