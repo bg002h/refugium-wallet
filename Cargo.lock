@@ -2836,7 +2836,9 @@ dependencies = [
  "libc",
  "mr-codec",
  "png",
+ "refugium-node",
  "refugium-view",
+ "serde_json",
  "skrifa",
  "slint",
  "slint-build",
@@ -3830,6 +3832,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "737970939a87c6fa31e7acad13307bccbb017a073b695b6089a2c484f929e20e"
 dependencies = [
  "bitflags 2.13.2",
+]
+
+[[package]]
+name = "refugium-node"
+version = "0.1.0-dev"
+dependencies = [
+ "mr-codec",
+ "serde_json",
 ]
 
 [[package]]

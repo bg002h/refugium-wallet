@@ -1,0 +1,673 @@
+//! Plan lane D23, D23-2, `replies.rs`: "Replies after Connect" (UI §4.2.1,
+//! rows R1 to R4, R6, R8 to R14). Each case is a reply to a call of a fake
+//! job other than a Connect, after a Connect gave Synced.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod support;
+
+use refugium_node::core::Method;
+use refugium_node::job::JobKind;
+use refugium_node::node::NodeState;
+use refugium_node::reply::{Reason, Reply, TipCheck};
+use serde_json::json;
+
+use support::fake_http::Answer;
+use support::{BALANCE, bci, bci_with, job, synced};
+
+fn not_reachable(reason: &str) -> String {
+    format!(
+        "Refugium cannot reach Bitcoin Core: {reason}. Press Retry when Bitcoin Core is running."
+    )
+}
+
+/// The reason of a NotReachable reply.
+fn reason(r: &Reply) -> &Reason {
+    match r {
+        Reply::NotReachable { reason } => reason,
+        other => panic!("not NotReachable: {other:?}"),
+    }
+}
+
+#[test]
+fn reply_r12_cookie_unreadable() {
+    let mut h = synced("r12");
+    std::fs::remove_file(&h.cookie).unwrap();
+    let ran = job(
+        &mut h,
+        JobKind::BalanceRead,
+        &BALANCE,
+        vec![Answer::result(bci())],
+    );
+    assert_eq!(ran.sent, 0, "no request is sent");
+    let r = ran.results[0].as_ref().unwrap_err();
+    assert_eq!(
+        *reason(r),
+        Reason::U1 {
+            path: h.cookie.clone()
+        }
+    );
+    assert_eq!(
+        r.text().unwrap(),
+        not_reachable(&format!(
+            "it cannot read the cookie file {}. Bitcoin Core writes it when it starts with `-signet` \
+             and removes it when it stops; Refugium signs in with the cookie file only in this version",
+            h.cookie.display()
+        ))
+    );
+    assert_eq!(ran.ended(), Some(r), "the job ends");
+    assert!(matches!(
+        h.node.state(),
+        NodeState::NotReachable(Reason::U1 { .. })
+    ));
+}
+
+#[test]
+fn reply_r13_cookie_changed() {
+    let mut h = synced("r13");
+    std::fs::write(&h.cookie, "__cookie__:bbbb").unwrap();
+    let ran = job(
+        &mut h,
+        JobKind::BalanceRead,
+        &BALANCE,
+        vec![Answer::result(bci())],
+    );
+    assert_eq!(ran.sent, 0, "no request is sent");
+    let r = ran.results[0].as_ref().unwrap_err();
+    assert_eq!(*reason(r), Reason::U7);
+    assert_eq!(
+        r.text().unwrap(),
+        "Refugium cannot reach Bitcoin Core: Bitcoin Core has restarted since Refugium connected. \
+         Press Retry when Bitcoin Core is running."
+    );
+    assert_eq!(ran.ended(), Some(r), "the job ends");
+    assert!(
+        ran.results[1..].iter().all(|x| x.is_err()),
+        "it does not go on"
+    );
+    assert_eq!(*h.node.state(), NodeState::NotReachable(Reason::U7));
+}
+
+#[test]
+fn reply_r1_http_401() {
+    let mut h = synced("r1");
+    let ran = job(
+        &mut h,
+        JobKind::BalanceRead,
+        &BALANCE,
+        vec![Answer::result(bci()), Answer::raw(401, "")],
+    );
+    let r = ran.results[1].as_ref().unwrap_err();
+    assert_eq!(
+        *reason(r),
+        Reason::U5 {
+            path: h.cookie.clone()
+        }
+    );
+    assert_eq!(
+        r.text().unwrap(),
+        not_reachable(&format!(
+            "Bitcoin Core refused the sign-in from the cookie file {}",
+            h.cookie.display()
+        ))
+    );
+    assert_eq!(ran.ended(), Some(r));
+    assert_eq!(ran.sent, 2, "the job ends at the 401");
+    assert!(matches!(
+        h.node.state(),
+        NodeState::NotReachable(Reason::U5 { .. })
+    ));
+}
+
+#[test]
+fn reply_r2_warmup() {
+    let mut h = synced("r2");
+    let ran = job(
+        &mut h,
+        JobKind::BalanceRead,
+        &BALANCE,
+        vec![
+            Answer::result(bci()),
+            Answer::rpc_error(500, -28, "Loading wallet…"),
+        ],
+    );
+    let r = ran.results[1].as_ref().unwrap_err();
+    assert_eq!(
+        *reason(r),
+        Reason::U4 {
+            message: "Loading wallet…".into()
+        }
+    );
+    assert_eq!(
+        r.text().unwrap(),
+        not_reachable("Bitcoin Core is starting: Loading wallet…")
+    );
+    assert!(matches!(
+        h.node.state(),
+        NodeState::NotReachable(Reason::U4 { .. })
+    ));
+}
+
+#[test]
+fn reply_r3_wallet_not_found() {
+    let mut h = synced("r3");
+    let ran = job(
+        &mut h,
+        JobKind::BalanceRead,
+        &BALANCE,
+        vec![
+            Answer::result(bci()),
+            Answer::rpc_error(500, -18, "Requested wallet does not exist or is not loaded"),
+        ],
+    );
+    let r = ran.results[1].as_ref().unwrap_err();
+    assert_eq!(*reason(r), Reason::U6);
+    assert_eq!(
+        r.text().unwrap(),
+        not_reachable("Bitcoin Core has not loaded this setup's wallet: it has restarted")
+    );
+    assert_eq!(*h.node.state(), NodeState::NotReachable(Reason::U6));
+}
+
+#[test]
+fn reply_r4_no_reply() {
+    // A connection closed before a reply, on a Balance read and on a Build call.
+    let mut h = synced("r4-closed");
+    let ran = job(
+        &mut h,
+        JobKind::BalanceRead,
+        &BALANCE,
+        vec![Answer::result(bci()), Answer::Close],
+    );
+    let port = h.server.port();
+    assert_eq!(
+        *reason(ran.results[1].as_ref().unwrap_err()),
+        Reason::U2 { port }
+    );
+    assert_eq!(
+        *h.node.state(),
+        NodeState::NotReachable(Reason::U2 { port })
+    );
+    let mut h = synced("r4-build");
+    let ran = job(
+        &mut h,
+        JobKind::Build,
+        &[Method::GetBlockchainInfo, Method::WalletCreateFundedPsbt],
+        vec![Answer::result(bci()), Answer::Close],
+    );
+    let port = h.server.port();
+    assert_eq!(
+        *ran.results[1].as_ref().unwrap_err(),
+        Reply::NotReachable {
+            reason: Reason::U2 { port }
+        },
+        "a Build call with no reply is not NotBuilt"
+    );
+    // The connection refused.
+    let mut h = synced("r4-refused");
+    let port = h.server.port();
+    h.server.stop();
+    let ran = job(&mut h, JobKind::BalanceRead, &BALANCE, vec![]);
+    let r = ran.results[0].as_ref().unwrap_err();
+    assert_eq!(*reason(r), Reason::U2 { port });
+    assert_eq!(
+        r.text().unwrap(),
+        not_reachable(&format!(
+            "no node answers at 127.0.0.1:{port}. Start Bitcoin Core with `-signet` and `-server`, or correct the port"
+        ))
+    );
+}
+
+#[test]
+fn reply_r4_http_503() {
+    let mut h = synced("r4-503");
+    let ran = job(
+        &mut h,
+        JobKind::BalanceRead,
+        &BALANCE,
+        vec![Answer::result(bci()), Answer::raw(503, "")],
+    );
+    let r = ran.results[1].as_ref().unwrap_err();
+    assert_eq!(*reason(r), Reason::U3);
+    assert_eq!(
+        r.text().unwrap(),
+        not_reachable("Bitcoin Core is shutting down")
+    );
+    assert_eq!(*h.node.state(), NodeState::NotReachable(Reason::U3));
+    // A 503 whose body IS a JSON-RPC error is classified by that error
+    // (FOLLOWUPS gui-plan-d23-r3 tests M-8): row R10 on a Balance read.
+    let mut h = synced("r4-503-rpc");
+    let ran = job(
+        &mut h,
+        JobKind::BalanceRead,
+        &BALANCE,
+        vec![Answer::result(bci()), Answer::rpc_error(503, -1, "busy")],
+    );
+    assert!(matches!(
+        ran.results[1].as_ref().unwrap_err(),
+        Reply::JobError {
+            method: Method::GetWalletInfo,
+            ..
+        }
+    ));
+    assert_eq!(*h.node.state(), NodeState::Synced);
+}
+
+#[test]
+fn reply_r6_already_loaded() {
+    let mut h = synced("r6");
+    let ran = job(
+        &mut h,
+        JobKind::Run,
+        &[
+            Method::ListWallets,
+            Method::LoadWallet,
+            Method::GetWalletInfo,
+        ],
+        vec![
+            Answer::result(json!([])),
+            Answer::rpc_error(500, -35, "Wallet \"w\" is already loaded."),
+            Answer::result(json!({"walletname": "w"})),
+        ],
+    );
+    assert_eq!(*ran.results[1].as_ref().unwrap_err(), Reply::GoOnAtItem4);
+    assert!(ran.results[2].is_ok(), "the run goes on");
+    assert_eq!(ran.ended(), None);
+    assert_eq!(*h.node.state(), NodeState::Synced);
+}
+
+#[test]
+fn reply_r8_core_refused() {
+    let cases = [
+        (
+            "loadwallet already loading",
+            Method::LoadWallet,
+            -4,
+            "Wallet already loading.",
+        ),
+        (
+            "importdescriptors rescanning",
+            Method::ImportDescriptors,
+            -4,
+            "Wallet is currently rescanning. Abort existing rescan or wait.",
+        ),
+        (
+            "rescanblockchain rescanning",
+            Method::RescanBlockchain,
+            -4,
+            "Wallet is currently rescanning. Abort existing rescan or wait.",
+        ),
+        (
+            "importdescriptors aborted",
+            Method::ImportDescriptors,
+            -1,
+            "Rescan aborted by user.",
+        ),
+        (
+            "rescanblockchain aborted",
+            Method::RescanBlockchain,
+            -1,
+            "Rescan aborted.",
+        ),
+    ];
+    let mut h = synced("r8");
+    for (case, m, code, msg) in cases {
+        let ran = job(
+            &mut h,
+            JobKind::Run,
+            &[Method::ListWallets, m],
+            vec![Answer::result(json!([])), Answer::rpc_error(500, code, msg)],
+        );
+        let r = ran.results[1].as_ref().unwrap_err();
+        assert_eq!(
+            *r,
+            Reply::CoreRefused {
+                method: m,
+                message: msg.into()
+            },
+            "{case}"
+        );
+        assert_eq!(
+            r.text().unwrap(),
+            format!("Bitcoin Core refused {}: {msg}", m.name()),
+            "{case}"
+        );
+        assert_eq!(ran.ended(), Some(r), "{case}: the run ends");
+        assert_eq!(*h.node.state(), NodeState::Synced, "{case}");
+    }
+    // A body that is not a JSON-RPC reply gives the HTTP status.
+    let ran = job(
+        &mut h,
+        JobKind::Run,
+        &[Method::ListWallets, Method::ImportDescriptors],
+        vec![Answer::result(json!([])), Answer::raw(500, "oops")],
+    );
+    match ran.results[1].as_ref().unwrap_err() {
+        Reply::CoreRefused { method, message } => {
+            assert_eq!(*method, Method::ImportDescriptors);
+            assert!(message.contains("500"), "{message}");
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn reply_r9_not_built() {
+    let mut h = synced("r9");
+    let ran = job(
+        &mut h,
+        JobKind::Build,
+        &[
+            Method::GetBlockchainInfo,
+            Method::WalletCreateFundedPsbt,
+            Method::DecodePsbt,
+        ],
+        vec![
+            Answer::result(bci()),
+            Answer::rpc_error(500, -4, "Insufficient funds"),
+        ],
+    );
+    let r = ran.results[1].as_ref().unwrap_err();
+    assert_eq!(
+        *r,
+        Reply::NotBuilt {
+            message: "Insufficient funds".into()
+        }
+    );
+    assert_eq!(
+        r.text().unwrap(),
+        "Bitcoin Core refused: Insufficient funds"
+    );
+    assert_eq!(ran.ended(), Some(r));
+    assert_eq!(ran.sent, 2, "decodepsbt is not sent");
+    assert_eq!(*h.node.state(), NodeState::Synced);
+    // A body that is not a JSON-RPC reply: the HTTP status.
+    let ran = job(
+        &mut h,
+        JobKind::Build,
+        &[Method::GetBlockchainInfo, Method::WalletCreateFundedPsbt],
+        vec![Answer::result(bci()), Answer::raw(500, "oops")],
+    );
+    match ran.results[1].as_ref().unwrap_err() {
+        Reply::NotBuilt { message } => assert!(message.contains("500"), "{message}"),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn reply_r10_job_error() {
+    // (job, the calls before the failing one, the failing call).
+    let cases: Vec<(&str, JobKind, Vec<Method>)> = vec![
+        (
+            "Check's tip read",
+            JobKind::Check,
+            vec![Method::GetBlockchainInfo],
+        ),
+        (
+            "Mint's tip read",
+            JobKind::Mint,
+            vec![Method::GetBlockchainInfo],
+        ),
+        (
+            "Balance getwalletinfo",
+            JobKind::BalanceRead,
+            BALANCE[..2].to_vec(),
+        ),
+        (
+            "Balance listunspent",
+            JobKind::BalanceRead,
+            BALANCE[..3].to_vec(),
+        ),
+        (
+            "Balance getbalances",
+            JobKind::BalanceRead,
+            BALANCE.to_vec(),
+        ),
+        (
+            "Receive deriveaddresses",
+            JobKind::ReceiveRead,
+            vec![Method::GetBlockchainInfo, Method::DeriveAddresses],
+        ),
+        (
+            "Receive getreceivedbyaddress",
+            JobKind::ReceiveRead,
+            vec![
+                Method::GetBlockchainInfo,
+                Method::DeriveAddresses,
+                Method::GetReceivedByAddress,
+            ],
+        ),
+        (
+            "Build validateaddress",
+            JobKind::Build,
+            vec![Method::GetBlockchainInfo, Method::ValidateAddress],
+        ),
+        (
+            "Build getaddressinfo",
+            JobKind::Build,
+            vec![Method::GetBlockchainInfo, Method::GetAddressInfo],
+        ),
+        (
+            "Build listunspent",
+            JobKind::Build,
+            vec![Method::GetBlockchainInfo, Method::ListUnspent],
+        ),
+        (
+            "Build decodepsbt",
+            JobKind::Build,
+            vec![Method::GetBlockchainInfo, Method::DecodePsbt],
+        ),
+    ];
+    let mut h = synced("r10");
+    for (case, kind, calls) in cases {
+        let failing = *calls.last().unwrap();
+        let mut answers: Vec<Answer> = calls[..calls.len() - 1]
+            .iter()
+            .map(|m| {
+                if *m == Method::GetBlockchainInfo {
+                    Answer::result(bci())
+                } else {
+                    Answer::result(json!([]))
+                }
+            })
+            .collect();
+        let (code, msg) = if failing == Method::GetReceivedByAddress {
+            (-5, "Invalid Bitcoin address")
+        } else {
+            (-1, "something failed")
+        };
+        answers.push(Answer::rpc_error(500, code, msg));
+        let mut all = calls.clone();
+        all.push(Method::GetBalances);
+        let ran = job(&mut h, kind, &all, answers);
+        let r = ran.results[calls.len() - 1].as_ref().unwrap_err();
+        match r {
+            Reply::JobError { method, text } => {
+                assert_eq!(*method, failing, "{case}");
+                let lead = format!("Bitcoin Core answered {} with an error: ", failing.name());
+                assert!(text.starts_with(&lead), "{case}: {text}");
+                assert!(
+                    text.contains(&code.to_string()) && text.contains(msg),
+                    "{case}: {text}"
+                );
+            }
+            other => panic!("{case}: {other:?}"),
+        }
+        assert_eq!(ran.ended(), Some(r), "{case}: the job ends");
+        assert_eq!(ran.sent, calls.len(), "{case}: no call after the error");
+        assert_eq!(*h.node.state(), NodeState::Synced, "{case}: Synced stays");
+    }
+    // A body that is not a JSON-RPC reply gives the HTTP status.
+    let ran = job(
+        &mut h,
+        JobKind::BalanceRead,
+        &BALANCE,
+        vec![Answer::result(bci()), Answer::raw(500, "oops")],
+    );
+    match ran.results[1].as_ref().unwrap_err() {
+        Reply::JobError { text, .. } => assert!(text.contains("500"), "{text}"),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(*h.node.state(), NodeState::Synced);
+}
+
+#[test]
+fn reply_r14_tip_check() {
+    let kinds = [
+        (JobKind::Check, "Check"),
+        (JobKind::Mint, "Mint"),
+        (JobKind::BalanceRead, "Refresh"),
+        (JobKind::ReceiveRead, "Refresh"),
+        (JobKind::Build, "Build PSBT"),
+    ];
+    let mut h = synced("r14");
+    let now = support::NOW;
+    for (kind, button) in kinds {
+        let failing = [
+            (
+                TipCheck::Network,
+                bci_with(json!({"chain": "main"})),
+                format!(
+                    "This node is on main, not signet. Start it with `-signet`, then press {button}."
+                ),
+            ),
+            (
+                TipCheck::Syncing,
+                bci_with(json!({"blocks": 10, "headers": 20})),
+                format!(
+                    "Your node is still syncing (block 10 of 20). Press {button} when it has caught up."
+                ),
+            ),
+            (
+                TipCheck::TipOld,
+                bci_with(json!({"time": now - 7201})),
+                format!(
+                    "Your node's newest block is more than 2 hours old. Check its connection to peers, then press {button}."
+                ),
+            ),
+        ];
+        for (check, reply, text) in failing {
+            let ran = job(
+                &mut h,
+                kind,
+                &[Method::GetBlockchainInfo, Method::GetWalletInfo],
+                vec![Answer::result(reply)],
+            );
+            let r = ran.results[0].as_ref().unwrap_err();
+            assert_eq!(
+                *r,
+                Reply::TipCheckFailed {
+                    check,
+                    text: text.clone()
+                },
+                "{kind:?} {check:?}"
+            );
+            assert_eq!(r.text().unwrap(), text);
+            assert_eq!(ran.sent, 1, "{kind:?} {check:?}: only the tip read");
+            assert_eq!(ran.ended(), Some(r));
+            assert_eq!(*h.node.state(), NodeState::Synced, "{kind:?} {check:?}");
+        }
+        // A tip exactly 2 hours old passes.
+        let ran = job(
+            &mut h,
+            kind,
+            &[Method::GetBlockchainInfo],
+            vec![Answer::result(bci_with(json!({"time": now - 7200})))],
+        );
+        assert!(ran.results[0].is_ok(), "{kind:?}: exactly 2 hours");
+    }
+    // A run's first call is listwallets and gets no tip check.
+    let ran = job(
+        &mut h,
+        JobKind::Run,
+        &[Method::ListWallets, Method::GetBlockchainInfo],
+        vec![
+            Answer::result(json!([])),
+            Answer::result(bci_with(json!({"chain": "main"}))),
+        ],
+    );
+    assert!(ran.results.iter().all(|r| r.is_ok()), "a run: no tip check");
+}
+
+#[test]
+fn reply_r11_result_used() {
+    let mut h = synced("r11");
+    let ran = job(
+        &mut h,
+        JobKind::BalanceRead,
+        &BALANCE,
+        vec![
+            Answer::result(bci()),
+            Answer::result(json!({"walletname": "w", "scanning": false})),
+            Answer::result(json!([])),
+            Answer::result(json!({"mine": {"trusted": 0.00010000}})),
+        ],
+    );
+    assert!(ran.results.iter().all(|r| r.is_ok()));
+    assert!(ran.results[1].as_ref().unwrap().contains("\"walletname\""));
+    assert!(ran.results[3].as_ref().unwrap().contains("0.0001"));
+    assert_eq!(ran.ended(), None);
+    assert_eq!(*h.node.state(), NodeState::Synced);
+}
+
+#[test]
+fn reply_first_matching_row() {
+    let mut h = synced("first-row");
+    // -35 (R6's error) to a run's importdescriptors: R8.
+    let ran = job(
+        &mut h,
+        JobKind::Run,
+        &[Method::ListWallets, Method::ImportDescriptors],
+        vec![
+            Answer::result(json!([])),
+            Answer::rpc_error(500, -35, "Wallet \"w\" is already loaded."),
+        ],
+    );
+    assert!(matches!(
+        ran.results[1].as_ref().unwrap_err(),
+        Reply::CoreRefused {
+            method: Method::ImportDescriptors,
+            ..
+        }
+    ));
+    // ... and to a Balance read's getwalletinfo: R10.
+    let ran = job(
+        &mut h,
+        JobKind::BalanceRead,
+        &BALANCE,
+        vec![
+            Answer::result(bci()),
+            Answer::rpc_error(500, -35, "Wallet \"w\" is already loaded."),
+        ],
+    );
+    assert!(matches!(
+        ran.results[1].as_ref().unwrap_err(),
+        Reply::JobError {
+            method: Method::GetWalletInfo,
+            ..
+        }
+    ));
+    // -18 to walletcreatefundedpsbt: R3, not R9.
+    let ran = job(
+        &mut h,
+        JobKind::Build,
+        &[Method::GetBlockchainInfo, Method::WalletCreateFundedPsbt],
+        vec![
+            Answer::result(bci()),
+            Answer::rpc_error(500, -18, "Requested wallet does not exist or is not loaded"),
+        ],
+    );
+    assert_eq!(*reason(ran.results[1].as_ref().unwrap_err()), Reason::U6);
+    // HTTP 401 to walletcreatefundedpsbt: R1, not R9 (a fresh Connect first:
+    // the -18 above left Node not reachable).
+    let mut h = synced("first-row-401");
+    let ran = job(
+        &mut h,
+        JobKind::Build,
+        &[Method::GetBlockchainInfo, Method::WalletCreateFundedPsbt],
+        vec![Answer::result(bci()), Answer::raw(401, "")],
+    );
+    assert!(matches!(
+        reason(ran.results[1].as_ref().unwrap_err()),
+        Reason::U5 { .. }
+    ));
+}

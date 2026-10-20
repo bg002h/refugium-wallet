@@ -207,7 +207,12 @@ pub fn render_all_with(
         .chain(crate::wizard::SHOTS)
     {
         let app = AppWindow::new()?;
-        let view = shell::install(&app, fixtures::profiles());
+        let view = shell::install(
+            &app,
+            fixtures::profiles(),
+            Box::new(refugium_node::fake::ScriptedCore::new().factory()),
+            std::rc::Rc::new(crate::clock::InstantClock::new()),
+        );
         (shot.set)(&view, &app);
         app.show()?;
         frames.push((shot.name.to_owned(), capture(&window, shot.size, scale)));

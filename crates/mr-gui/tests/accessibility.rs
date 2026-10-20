@@ -68,7 +68,12 @@ fn every_shell_state_names_its_controls_and_meets_44px() {
     let window = screenshot::headless_window().unwrap();
     for shot in SHOTS {
         let app = AppWindow::new().unwrap();
-        let view = shell::install(&app, fixtures::profiles());
+        let view = shell::install(
+            &app,
+            fixtures::profiles(),
+            Box::new(refugium_node::fake::ScriptedCore::new().factory()),
+            std::rc::Rc::new(mr_gui::clock::InstantClock::new()),
+        );
         (shot.set)(&view, &app);
         app.show().unwrap();
         screenshot::capture(&window, shot.size, 1.0);

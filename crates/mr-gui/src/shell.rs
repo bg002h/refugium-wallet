@@ -150,6 +150,7 @@ mod tests {
             Route::CreateWizard,
             Route::OpenFromPlates,
             Route::ReportCompromise,
+            Route::Node,
         ] {
             assert_eq!(from_ui(to_ui(r)), r);
         }

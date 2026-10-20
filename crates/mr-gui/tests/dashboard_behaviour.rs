@@ -19,13 +19,18 @@ fn app() -> AppWindow {
     let app = AppWindow::new().unwrap();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 3200.0));
-    std::mem::forget(shell::install(&app, fixtures::profiles()));
+    std::mem::forget(shell::install(
+        &app,
+        fixtures::profiles(),
+        Box::new(refugium_node::fake::ScriptedCore::new().factory()),
+        std::rc::Rc::new(mr_gui::clock::InstantClock::new()),
+    ));
     app.show().unwrap();
     app
 }
 
-fn open(app: &AppWindow, label: &str) {
-    by_label(app, label).invoke_accessible_default_action();
+fn open(app: &AppWindow, profile: i32) {
+    app.invoke_open_profile(profile);
     assert_eq!(route(app), Route::Overview);
 }
 
@@ -44,11 +49,11 @@ fn labels(app: &AppWindow) -> Vec<String> {
     common::dump(app).into_iter().map(|n| n.label).collect()
 }
 
-const MAINNET: &str = "Open profile Family vault, Mainnet";
-const SIGNET: &str = "Open profile Signet rehearsal, Signet";
-const TESTNET4: &str = "Open profile Testnet practice, Testnet (testnet4)";
-const TESTNET3: &str = "Open profile Old testnet, Testnet (testnet3)";
-const REGTEST: &str = "Open profile Regtest lab, Regtest";
+const MAINNET: i32 = 0;
+const SIGNET: i32 = 1;
+const TESTNET4: i32 = 2;
+const TESTNET3: i32 = 3;
+const REGTEST: i32 = 4;
 
 #[test]
 fn overview_shows_d1_d2_and_the_horizon() {

@@ -1,0 +1,23 @@
+[package]
+name = "refugium-node"
+description = "GUI-free Bitcoin Core client for mr-gui's round (plan lane D23): the JSON-RPC 1.0 client, the Connect and its checks, the replies table, the node states and the one-job lock"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Plan A0 / addendum P-20 (lane A's lint rules): a GUI-free crate denies
+# unwrap and expect itself (clippy.toml allows them in tests).
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+
+[lints.rust]
+missing_docs = "warn"
+
+[dev-dependencies]
+# tests/checks.rs `check_9_pruned`: mr's line, read from mr-codec's export.
+mr-codec = { workspace = true }
+serde_json = "1.0.151"

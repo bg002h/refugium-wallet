@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/mr-gui", "crates/refugium-view"]
+members = ["crates/mr-gui", "crates/refugium-node", "crates/refugium-view"]
 
 [workspace.package]
 version = "0.1.0-dev"
@@ -35,6 +35,8 @@ i-slint-backend-testing = "=1.18.1"
 i-slint-core = { version = "=1.18.1", default-features = false }
 skrifa = { version = "=0.44.0", default-features = false }
 refugium-view = { path = "crates/refugium-view" }
+# Plan lane D23 (D23-2): the node client, GUI-free.
+refugium-node = { path = "crates/refugium-node" }
 # Plan A0: the online build takes mr-codec WITHOUT the `sitting` feature
 # (plan A0d/D13; the feature itself arrives with plan M0d). Pinned by git rev
 # to mnemonic-refugium master 922027fe (PR 104, the codec API).
