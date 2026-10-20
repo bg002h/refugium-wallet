@@ -579,7 +579,13 @@ export component CreateScreen inherits Rectangle {
             IceButton { label: "Go back"; clicked => { CreateBridge.cancel-save(); } }
         }
     }
-    if CreateBridge.close-asking: Modal {
+}
+
+// The close question (§8.3 Minted: "Closing Refugium with a Minted card not
+// saved asks …"). AppWindow shows it over whichever screen is open when the
+// window is closed, not only over Create (whole-diff r1 I-2).
+export component CloseQuestion inherits Rectangle {
+    Modal {
         Text {
             text: CreateBridge.close-question;
             color: Theme.text;

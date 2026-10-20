@@ -9,7 +9,7 @@ import { PlaceholderScreen } from "screens/placeholder.slint";
 import { DashboardScreen } from "dashboard/dashboard.slint";
 import { CreateWizardScreen } from "wizard/create.slint";
 import { NodeBridge, NodeScreen } from "round/node.slint";
-import { CreateScreen } from "round/create.slint";
+import { CloseQuestion, CreateBridge, CreateScreen } from "round/create.slint";
 
 component Sidebar inherits Rectangle {
     in property <ProfileItem> profile;
@@ -334,4 +334,6 @@ export component AppWindow inherits Window {
             }
         }
     }
+    // The close question (§8.3 Minted), over every screen (whole-diff r1 I-2).
+    if CreateBridge.close-asking: CloseQuestion { }
 }

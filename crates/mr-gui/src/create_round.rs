@@ -48,6 +48,8 @@ struct Ctl {
     ask_replace: bool,
     save_message: String,
     close_asking: bool,
+    /// Path line calls started and not yet ended.
+    paths_running: u32,
     mint_tx: Sender<MintDone>,
     mint_rx: Receiver<MintDone>,
     path_tx: Sender<PathDone>,
@@ -80,6 +82,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
         ask_replace: false,
         save_message: String::new(),
         close_asking: false,
+        paths_running: 0,
         mint_tx,
         mint_rx,
         path_tx,
@@ -267,6 +270,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
             let ctl = &mut *guard;
             while let Ok(done) = ctl.path_rx.try_recv() {
                 ctl.model.finish_path_call(done);
+                ctl.paths_running = ctl.paths_running.saturating_sub(1);
             }
         }
         redraw(&w, &c);
@@ -344,9 +348,21 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
         redraw(&w, &c);
     });
 
-    // A change of the node (a Connect or another job) redraws the gates.
+    // A change of the node (a Connect or another job) redraws the gates,
+    // and makes step 3's path line call once the node is Synced while step
+    // 3 is shown with no result (whole-diff r1 I-3; §8.3 Gating).
     let (c, w) = (ctl.clone(), app.as_weak());
-    node.on_change(Rc::new(move || redraw(&w, &c)));
+    node.on_change(Rc::new(move || {
+        let Some(app) = w.upgrade() else { return };
+        let due = {
+            let ctl = c.borrow();
+            ctl.paths_running == 0 && ctl.node.with_ref(|n| ctl.model.path_call_due(n).is_some())
+        };
+        if due {
+            start_path_call(&app, &c);
+        }
+        refresh(&app, &c);
+    }));
     refresh(app, &ctl);
 }
 
@@ -378,7 +394,8 @@ fn redraw(w: &slint::Weak<AppWindow>, c: &Shared) {
     }
 }
 
-/// Step 3's path line call, when step 3 opens (no Core call).
+/// Step 3's path line call, when step 3 opens or the node becomes Synced
+/// while it is shown (no Core call).
 fn start_path_call(app: &AppWindow, c: &Shared) {
     let (call, api, tx) = {
         let ctl = c.borrow();
@@ -386,6 +403,7 @@ fn start_path_call(app: &AppWindow, c: &Shared) {
         (call, ctl.api.clone(), ctl.path_tx.clone())
     };
     let Some(call) = call else { return };
+    c.borrow_mut().paths_running += 1;
     let started = worker::mr_call(
         app,
         move || create::run_path_call(call, api.as_ref()),
@@ -396,6 +414,8 @@ fn start_path_call(app: &AppWindow, c: &Shared) {
     );
     if let Err(e) = started {
         diag!("path line call not started: {e:?}");
+        let mut ctl = c.borrow_mut();
+        ctl.paths_running = ctl.paths_running.saturating_sub(1);
     }
 }
 

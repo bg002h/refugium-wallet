@@ -945,6 +945,18 @@ impl CreateModel {
         })
     }
 
+    /// The path line call due without step 3 being opened again (whole-diff
+    /// r1 I-3; §8.3 Gating: "step 3's path line … also waits for a Synced
+    /// node"): step 3 is shown, the node is Synced and there is no result
+    /// for steps 1 and 2 as they are. The screens make it when the node
+    /// changes.
+    pub fn path_call_due(&self, node: &Node) -> Option<PathCall> {
+        if self.current != 3 || self.path.is_some() {
+            return None;
+        }
+        self.path_call(node)
+    }
+
     /// A path line call's result. One made before a later change to steps
     /// 1 or 2 is dropped (the next opening calls again).
     pub fn finish_path_call(&mut self, done: PathDone) {
