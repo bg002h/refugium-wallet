@@ -34,11 +34,20 @@ PR: https://github.com/bg002h/refugium-wallet/pull/33. This PR changes
    SUCCESS.
 4. **Base movement.** (A) does not re-test the PR against a base that moved
    after the covering run. Main is still covered after the merge: (B) skips
-   the push only when the merge tree equals parent 2's AND parent 1 is an
-   ancestor of parent 2 (the PR held all of main), and runs fully otherwise.
-   (Corrected in the review r1 fold, I-1: this build's text said tree !=
-   parent 2 always follows base movement, which is false when main adds and
-   then reverts a change during the PR; the ancestor rule was added then.)
+   the push only when the merge tree equals parent 2's, parent 1 is an
+   ancestor of parent 2 (the PR held all of main), AND GitHub's repository
+   activity lists no force push or deletion of the pushed branch at or
+   after the earlier of the covering run's `created_at` and the oldest
+   commit time in parent 1..parent 2, less 10 minutes; it runs fully
+   otherwise, and on any lookup doubt. (Corrected twice. The review r1
+   fold, I-1: this build's text said tree != parent 2 always follows base
+   movement, which is false when main adds and then reverts a change
+   during the PR; the ancestor rule was added then. The review r2 fold,
+   I-2: the r1 sentence "Main is still covered" rested on main only moving
+   forward; a force-push that rewinds main during the PR leaves parent 1 an
+   ancestor of parent 2 while the run tested parent 2 merged with a main
+   that held more. Branch protection was declined, so the activity rule
+   was added.)
 5. **Not exercised on real Actions yet** (CI was not waited on). These are
    unverified: `github.event.before`/`after` in the payload, a full
    `pull_request` checkout holding `before`, and the decide job's runtime.
