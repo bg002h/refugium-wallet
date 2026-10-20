@@ -1,11 +1,12 @@
 name: G-13
 
 # Addendum G-13's reproducibility gate and G-8's portable-binary gates, split
-# out of ci.yml so a newer push never cancels them part-way: a run takes about
-# 20 minutes on the self-hosted Linux VM and, cancelled, proves nothing.
-# Here a running G-13 always finishes; GitHub keeps only the newest pending
-# run behind it (cancel-in-progress: false). Triggers, runners, secrets and
-# offline rules are ci.yml's (see its header).
+# out of ci.yml. A run takes about 20 minutes on the self-hosted Linux VM and,
+# cancelled, proves nothing, so a run on a push to main (or a manual run)
+# always finishes; GitHub keeps only the newest pending run behind it. A newer
+# push to a PR cancels that PR's stale run (Brian 2026-10-20: stale PR runs are
+# not worth finishing). Triggers, runners, secrets and offline rules are
+# ci.yml's (see its header).
 
 on:
   # push only on the default branches: a ci/** branch with a PR is covered by
@@ -26,8 +27,8 @@ on:
         default: self-hosted
 
 concurrency:
-  group: g13-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: false
+  group: g13-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

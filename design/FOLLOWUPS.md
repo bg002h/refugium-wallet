@@ -741,6 +741,15 @@ line reads "pending" until the owning thread files the primary entry.
 - M-1 `http.rs` `read_reply`: status-line, header-line and chunk-size-line `read_line` calls are unbounded; a peer that never sends a newline grows the String to OOM. Fix: `(&mut r).take(LIMIT).read_line` per line.
 - N-1 A non-hex chunk size or a short body stays NoReply (U2) while an overflowing size is Http: classes inconsistent (pre-existing).
 
+## ci-trim-review-deferred-minors
+
+- Tier: CI (PR #28)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: `design/agent-reports/review-ci-trim.md`; not fixed.
+- M1 ci.yml's comment "pushes to main (and manual runs) are never cancelled" overstates it: a pending run is still cancelled when a newer one joins the group.
+- M2 Re-running a superseded PR run joins the PR group and cancels the head's in-progress run (fails closed: head shows CANCELLED).
+
 ## gui-d23-3-r2-deferred-minors
 
 - Tier: build (lane D23, phase D23-3)
