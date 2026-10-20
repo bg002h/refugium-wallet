@@ -16,9 +16,50 @@ on:
   # workflow_dispatch for a branch without a PR.
   push:
     branches: [main, master]
-    paths-ignore: ['design/**', '**/*.md']
+    # Every path but docs (design/**, **/*.md), except the docs files that
+    # count as code: ci/run-decision.sh's CODE_DOCS, which the policy job's
+    # ci/code-docs-check.sh keeps equal to the re-included files below. The
+    # dot lines are there in case '**' does not match a dot-segment.
+    paths:
+      - '**'
+      - '.*'
+      - '.*/**'
+      - '**/.*'
+      - '**/.*/**'
+      - '!design/**'
+      - '!**/*.md'
+      - 'design/SPEC_ui_refugium_wallet.md'
+      - 'design/IMPLEMENTATION_PLAN_mr_gui_v1.md'
+      - 'design/agent-reports/ui-spec-create-restore-cite-check.py'
+      - 'design/agent-reports/GUI-M1-ci-fix.md'
+      - 'design/agent-reports/GUI-M1-shell-R1-fold.md'
+      - 'design/agent-reports/gui-d23-2-stops-decided.md'
+      - 'design/agent-reports/gui-d23-3-stop-4.md'
+      - 'design/agent-reports/gui-d23-3-stop-5.md'
+      - 'design/agent-reports/gui-d23-3-stop-7.md'
+      - 'design/agent-reports/gui-d23-3-stops-decided.md'
+      - 'design/agent-reports/gui-d23-4-stops-decided.md'
   pull_request:
-    paths-ignore: ['design/**', '**/*.md']
+    # The same paths as push.
+    paths:
+      - '**'
+      - '.*'
+      - '.*/**'
+      - '**/.*'
+      - '**/.*/**'
+      - '!design/**'
+      - '!**/*.md'
+      - 'design/SPEC_ui_refugium_wallet.md'
+      - 'design/IMPLEMENTATION_PLAN_mr_gui_v1.md'
+      - 'design/agent-reports/ui-spec-create-restore-cite-check.py'
+      - 'design/agent-reports/GUI-M1-ci-fix.md'
+      - 'design/agent-reports/GUI-M1-shell-R1-fold.md'
+      - 'design/agent-reports/gui-d23-2-stops-decided.md'
+      - 'design/agent-reports/gui-d23-3-stop-4.md'
+      - 'design/agent-reports/gui-d23-3-stop-5.md'
+      - 'design/agent-reports/gui-d23-3-stop-7.md'
+      - 'design/agent-reports/gui-d23-3-stops-decided.md'
+      - 'design/agent-reports/gui-d23-4-stops-decided.md'
   workflow_dispatch:
     inputs:
       runners:
@@ -43,9 +84,9 @@ jobs:
   decide:
     # ci/run-decision.sh decides whether the g13 job below does its work:
     # run=false only for a docs-only push to a PR (every new commit touches
-    # only design/** or **/*.md) whose previous head's run passed, or for a
-    # push to main or master whose head is a merge with the tree of a PR head
-    # whose run passed. Every other case, a manual run, and any doubt, run.
+    # only design/** or **/*.md, none on CODE_DOCS) whose previous head's run
+    # passed, or for a push to main or master whose head is a merge with the
+    # tree of a PR head that held all of main and whose run passed. Every other case, a manual run, and any doubt, run.
     # The g13 job then reports SKIPPED; this job reports SUCCESS and prints
     # its reason in the step summary. If this job fails, the g13 job still
     # runs.

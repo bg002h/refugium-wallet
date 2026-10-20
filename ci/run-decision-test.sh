@@ -4,6 +4,7 @@
 # case, on any wrong decision; prints a count of cases passed. The Actions API
 # lookup is answered by a stub curl on PATH, from a table of "<sha>
 # <conclusion>" lines (the last line for a sha wins; "null" = unfinished).
+# The last section tests ci/code-docs-check.sh in a second throwaway repo.
 #
 # usage: bash ci/run-decision-test.sh
 set -euo pipefail
@@ -168,6 +169,19 @@ expect true "docs-only push touching a file a test reads (C-1)" pull_request syn
 ran "$spec" success
 spec_mixed=$(commit design/agent-reports/r2.md design/SPEC_ui_refugium_wallet.md)
 expect true "docs-only push, a report and a file a test reads (C-1)" pull_request synchronize "$PR" "$spec" "$spec_mixed"
+# Every CODE_DOCS file runs, alone.
+mapfile -t code_docs < <(bash -c 'source "$1"; printf "%s\n" "${CODE_DOCS[@]}"' _ "$decide")
+[ "${#code_docs[@]}" -ge 1 ] || { failed=$((failed + 1)); echo "FAIL CODE_DOCS is empty" >&2; }
+prev=$spec_mixed
+for f in "${code_docs[@]}"; do
+  ran "$prev" success
+  cur=$(commit "$f")
+  expect true "docs-only push touching CODE_DOCS $f" pull_request synchronize "$PR" "$prev" "$cur"
+  prev=$cur
+done
+ran "$prev" success
+after_list=$(commit design/agent-reports/not-listed.md)
+expect false "docs-only push after the list's files, unlisted report" pull_request synchronize "$PR" "$prev" "$after_list"
 
 # --- pull_request other actions -----------------------------------------
 expect true "opened" pull_request opened "$PR" "" "$d4"
@@ -290,7 +304,7 @@ cp "$here/../.github/workflows/ci.yml" "$here/../.github/workflows/g13.yml" .git
 echo 'const S: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../design/SPEC_ui_refugium_wallet.md");' > src/lib.rs
 echo spec > design/SPEC_ui_refugium_wallet.md
 echo notes > design/notes/unlisted.md
-echo guide > GUIDE.md
+mkdir -p docs/guide && echo guide > docs/guide/GUIDE.md
 git add -A
 
 check_case() { # check_case NAME WANT_STATUS WANT_TEXT
@@ -306,28 +320,28 @@ check_case() { # check_case NAME WANT_STATUS WANT_TEXT
 check_case "a code file names only a listed docs file" 0 "code-docs check: ok"
 echo 'p = "design/notes/unlisted.md"' > scripts/a.py
 git add -A
-check_case "a .py names an unlisted design/ file by path" 1 "design/notes/unlisted.md"
+check_case "a .py names an unlisted design/ file by path" 1 "design/notes/unlisted.md is named here"
 git rm -q --cached scripts/a.py; rm scripts/a.py
-echo 'let p = root.join("GUIDE.md");' > src/guide.rs
+echo 'let p = root.join("docs").join("guide").join("GUIDE.md");' > src/guide.rs
 git add -A
-check_case "a .rs names an unlisted .md by its basename only" 1 "GUIDE.md"
+check_case "a .rs names an unlisted .md by its basename only" 1 "docs/guide/GUIDE.md is named here"
 git rm -q --cached src/guide.rs; rm src/guide.rs
 echo 'for f in "design/notes"; do cat "$f"/x; done' > scripts/d.sh
 git add -A
-check_case "a .sh names a docs directory" 1 "design/notes"
+check_case "a .sh names a docs directory" 1 "names the docs directory design/notes"
 git rm -q --cached scripts/d.sh; rm scripts/d.sh
-echo 'ls design/notes/*' > scripts/g.sh
+echo 'let g = glob("design/notes/*");' > src/g.rs
 git add -A
-check_case "a .sh globs a docs directory" 1 "scripts/g.sh"
-git rm -q --cached scripts/g.sh; rm scripts/g.sh
+check_case "a .rs globs a docs directory" 1 "src/g.rs globs docs files"
+git rm -q --cached src/g.rs; rm src/g.rs
 echo 'find . -name "*.md"' > scripts/m.sh
 git add -A
-check_case "a .sh globs *.md" 1 "scripts/m.sh"
+check_case "a .sh globs *.md" 1 "scripts/m.sh globs docs files"
 git rm -q --cached scripts/m.sh; rm scripts/m.sh
 # A listed docs file that is code (a .py) is scanned too.
 echo 'open("design/notes/unlisted.md")' > design/agent-reports/ui-spec-create-restore-cite-check.py
 git add -A
-check_case "a listed design/ script names an unlisted docs file" 1 "design/notes/unlisted.md"
+check_case "a listed design/ script names an unlisted docs file" 1 "design/notes/unlisted.md is named here"
 git rm -q --cached design/agent-reports/ui-spec-create-restore-cite-check.py
 rm design/agent-reports/ui-spec-create-restore-cite-check.py
 # An unlisted design/ script is docs: nothing in CI can run it unless a code
@@ -342,13 +356,13 @@ cmp -s "$work/g13.tmp" .github/workflows/g13.yml &&
   { failed=$((failed + 1)); echo "FAIL check setup: g13.yml re-includes no listed file" >&2; }
 mv "$work/g13.tmp" .github/workflows/g13.yml
 git add -A
-check_case "g13.yml's path filter drops a listed file" 1 "g13.yml"
+check_case "g13.yml's path filter drops a listed file" 1 "g13.yml: its path filters"
 cp "$here/../.github/workflows/g13.yml" .github/workflows/
 sed -i "s|^\( *\)- 'design/SPEC_ui_refugium_wallet.md'$|&\n\1- 'design/notes/unlisted.md'|" .github/workflows/ci.yml
 grep -q "design/notes/unlisted.md" .github/workflows/ci.yml ||
   { failed=$((failed + 1)); echo "FAIL check setup: ci.yml re-includes no listed file" >&2; }
 git add -A
-check_case "ci.yml's path filter re-includes an unlisted file" 1 "ci.yml"
+check_case "ci.yml's path filter re-includes an unlisted file" 1 "ci.yml: its path filters"
 cp "$here/../.github/workflows/ci.yml" .github/workflows/
 git add -A
 check_case "the real workflows again" 0 "code-docs check: ok"

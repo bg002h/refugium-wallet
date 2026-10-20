@@ -6,14 +6,18 @@
 # Skip (run=false) in exactly two cases; every other case, and any doubt,
 # runs (fail open):
 #   (A) pull_request "synchronize": every commit in BEFORE..AFTER is a
-#       non-merge commit that touches only design/** or **/*.md (renames
-#       count as a delete plus an add, so moving code into design/ runs).
+#       non-merge commit that touches only docs: design/** or **/*.md, but
+#       not a file on the CODE_DOCS list below (renames count as a delete
+#       plus an add, so moving code into design/ runs).
 #       Runs instead when BEFORE is empty, all zeros or malformed, either
 #       commit is missing from the clone, BEFORE is not an ancestor of AFTER
 #       (a force-push), the range is empty, or any commit is a merge.
 #   (B) push to refs/heads/main or refs/heads/master: AFTER is a merge commit
-#       with exactly two parents and its tree equals its second parent's (main
-#       did not move during the PR, so the PR head already ran on this tree).
+#       with exactly two parents, its tree equals its second parent's, and
+#       its first parent is an ancestor of its second (the PR held all of
+#       main, so the PR head's run already tested this tree; without the
+#       ancestor rule, main adding and reverting a change during the PR
+#       would leave a tree no run tested).
 # Both also require that the commit relied on (BEFORE for A, the second
 # parent for B) has a pull_request run of this same workflow whose newest run
 # concluded "success". A run that skipped concludes success only through this
@@ -76,8 +80,42 @@ require_passed_run() { # $1 sha, $2 what it is
     decide_run "$2 $1 has no successful ${RD_WORKFLOW_FILE:-?} pull_request run (newest: '${c}')"
 }
 
-# design/** or **/*.md (case-sensitive, as GitHub's path filters are).
-docs_path() { [[ $1 == design/* || $1 == *.md ]]; }
+# Docs files that count as code (review r1 C-1): every docs file a tracked
+# code file names, whether it reads it or only cites it. Both workflows' path
+# filters re-include the same files, and the policy job's
+# ci/code-docs-check.sh fails when a code file names a docs file this list
+# does not hold, or when the workflows' lists differ from it. Exact paths.
+CODE_DOCS=(
+  # Read by a test: crates/refugium-view/tests/wizard_texts.rs (and by
+  # scripts/plan-d23-*.py and scripts/plan-gate-d23.sh).
+  design/SPEC_ui_refugium_wallet.md
+  # Read by scripts/plan-d23-*.py and scripts/plan-gate-d23.sh (not run by CI).
+  design/IMPLEMENTATION_PLAN_mr_gui_v1.md
+  # Run by scripts/plan-gate-d23.sh (not run by CI).
+  design/agent-reports/ui-spec-create-restore-cite-check.py
+  # Only cited in comments (crates/**, scripts/g13-repro.sh).
+  design/agent-reports/GUI-M1-ci-fix.md
+  design/agent-reports/GUI-M1-shell-R1-fold.md
+  design/agent-reports/gui-d23-2-stops-decided.md
+  design/agent-reports/gui-d23-3-stop-4.md
+  design/agent-reports/gui-d23-3-stop-5.md
+  design/agent-reports/gui-d23-3-stop-7.md
+  design/agent-reports/gui-d23-3-stops-decided.md
+  design/agent-reports/gui-d23-4-stops-decided.md
+)
+
+is_code_doc() {
+  local f
+  for f in "${CODE_DOCS[@]}"; do [ "$1" = "$f" ] && return 0; done
+  return 1
+}
+
+# design/** or **/*.md (case-sensitive, as GitHub's path filters are), less
+# the CODE_DOCS files.
+docs_path() { ! is_code_doc "$1" && [[ $1 == design/* || $1 == *.md ]]; }
+
+# Sourced (ci/code-docs-check.sh reads CODE_DOCS and docs_path): stop here.
+[ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 
 git rev-parse --git-dir >/dev/null 2>&1 || decide_run "not a git repository"
 
@@ -110,7 +148,7 @@ pr_synchronize() {
     exec 3<&-
   done
   require_passed_run "$BEFORE" "before"
-  decide_skip "all $n commit(s) in $BEFORE..$AFTER touch only design/** or **/*.md, and before's run passed"
+  decide_skip "all $n commit(s) in $BEFORE..$AFTER touch only docs (design/** or **/*.md, none listed as code), and before's run passed"
 }
 
 push_main() {
@@ -127,8 +165,10 @@ push_main() {
   tree=$(git rev-parse "$AFTER^{tree}") || decide_run "cannot read the tree of $AFTER"
   p2tree=$(git rev-parse "$3^{tree}") || decide_run "cannot read the tree of $3"
   [ "$tree" = "$p2tree" ] || decide_run "merge tree differs from its second parent's (main moved)"
+  git merge-base --is-ancestor "$2" "$3" 2>/dev/null ||
+    decide_run "first parent $2 is not an ancestor of second parent $3 (main moved during the PR)"
   require_passed_run "$3" "second parent"
-  decide_skip "merge $AFTER has the tree of its second parent $3, whose run passed"
+  decide_skip "merge $AFTER has the tree of its second parent $3, which holds its first parent, and whose run passed"
 }
 
 case "$EVENT" in
