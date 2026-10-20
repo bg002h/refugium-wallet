@@ -185,6 +185,8 @@ mod tests {
             Route::Node,
             Route::CreateSetup,
             Route::Restore,
+            Route::Balance,
+            Route::RoundReceive,
         ] {
             assert_eq!(from_ui(to_ui(r)), r);
         }

@@ -1,0 +1,651 @@
+//! Plan lane D23, D23-6, `receive.rs`: Receive (UI spec §12.2 "Receive") on
+//! a scripted Core (plan "Test seams") and `api::address` (the real call, a
+//! recording stand-in that runs it, or a constructed outcome): Receive's
+//! first paragraph (RCV-0), items 1 to 4 (RCV-1 to RCV-4), Address ready
+//! (RCV-5), "Shown until a payment" (RCV-7) and the open rows (RCV-8).
+//! Each row's test is named exactly as the row.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod balance_support;
+mod watch_support;
+
+use std::path::PathBuf;
+use std::time::Duration;
+
+use balance_support::*;
+use mr_codec::api::{Network as MrNetwork, WatchDescriptor};
+use refugium_node::core::{Failure, Method};
+use refugium_node::fake::ScriptedCore;
+use refugium_node::job::JobKind;
+use refugium_node::node::{Node, Tip};
+use refugium_view::balance::{BalanceModel, ReceiveState, ReceiveView};
+use refugium_view::mr_panel::{self, CallState, Mark};
+use refugium_view::restore::{RestoreModel, Step6State};
+use serde_json::json;
+use watch_support::*;
+
+fn view(b: &BalanceModel, m: &RestoreModel, node: &Node) -> ReceiveView {
+    b.receive(m, node, Duration::ZERO)
+}
+
+fn wd(label: &str, descriptor: &str, change: bool) -> WatchDescriptor {
+    WatchDescriptor {
+        label: label.to_owned(),
+        descriptor: descriptor.to_owned(),
+        change,
+        discovery: false,
+    }
+}
+
+/// A constructed setup of the restore set's set id with these descriptors,
+/// checked and watched (an import, E13), Balance showing amounts.
+fn watching_set(descs: Vec<WatchDescriptor>) -> (BalanceModel, RestoreModel, Node, ScriptedCore) {
+    let (mut node, sc) = connected();
+    let mut m = restore_set();
+    let n = descs.len();
+    let api = SetApi {
+        set_id: SET_ID.to_owned(),
+        last_line: "verify: passed".to_owned(),
+        descriptors: descs,
+    };
+    check_other(&mut m, &mut node, &sc, &api);
+    listed(&sc);
+    items_4_5(&sc, &[]);
+    import_all(&sc, n);
+    watch(&mut m, &mut node, &sc);
+    sc.clear();
+    assert_eq!(m.step6(&node, Duration::ZERO).state, Step6State::Watching);
+    let mut b = BalanceModel::new();
+    script_empty_read(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    assert!(b.balance(&m, &node, Duration::ZERO).sums.is_some());
+    (b, m, node, sc)
+}
+
+/// The `deriveaddresses` calls after event `skip`: (descriptor, range).
+fn derived(sc: &ScriptedCore, skip: usize) -> Vec<(serde_json::Value, serde_json::Value)> {
+    calls_with(sc, skip)
+        .into_iter()
+        .filter(|(_, m, _)| *m == Method::DeriveAddresses)
+        .map(|(_, _, p)| (p[0].clone(), p[1].clone()))
+        .collect()
+}
+
+// ---- RCV-1 ---------------------------------------------------------------------------
+
+#[test]
+fn receive_descriptor_r() {
+    // R: the first `WatchDescriptor` (export order) whose label begins
+    // `member (0, 0) ` and whose `change` is false (a multi-shape card has
+    // one per shape: shape 0's is first, PMD-7a).
+    let descs = vec![
+        wd(
+            "member (0, 1) [card 7cd98b1f]: chain 2, change chain 3; shape 0 (id 4452bccb)",
+            "addr(tb1qmember01)#aaaaaaaa",
+            false,
+        ),
+        wd("", "addr(tb1qmember01c)#aaaaaaab", true),
+        wd(
+            "member (0, 0) [card 7cd98b1f]: a change-chain entry",
+            "addr(tb1qchange00)#aaaaaaac",
+            true,
+        ),
+        wd(
+            "member (0, 00) [card 7cd98b1f]: not member (0, 0)",
+            "addr(tb1qnot00)#aaaaaaad",
+            false,
+        ),
+        wd(
+            "member (0, 0) [card 7cd98b1f]: chain 0, change chain 1; shape 0 (id 4452bccb)",
+            "addr(tb1qshape0)#aaaaaaae",
+            false,
+        ),
+        wd("", "addr(tb1qshape0c)#aaaaaaaf", true),
+        wd(
+            "member (0, 0) [card 7cd98b1f]: chain 0, change chain 1; shape 1 (id 99aa00bb)",
+            "addr(tb1qshape1)#aaaaaaag",
+            false,
+        ),
+        wd("", "addr(tb1qshape1c)#aaaaaaah", true),
+    ];
+    let (mut b, m, mut node, sc) = watching_set(descs);
+    let n = sc.events().len();
+    script_receive(&sc, TIP_HEIGHT, &["tb1qcore0".to_owned()], &["0.00000000"]);
+    let api = Constructed::address("tb1qcore0");
+    receive_read(&mut b, &m, &mut node, &sc, &api).unwrap();
+    assert_eq!(
+        derived(&sc, n),
+        vec![(json!("addr(tb1qshape0)#aaaaaaae"), json!([0, 0]))],
+        "R is shape 0's member (0, 0) receive descriptor"
+    );
+    assert_eq!(view(&b, &m, &node).state, ReceiveState::AddressReady);
+
+    // No member (0, 0) receive descriptor: the state No member (0, 0), and
+    // Receive stops with it: no Core call, no `api::address` call.
+    let descs = vec![
+        wd(
+            "member (0, 1) [card 7cd98b1f]: chain 2, change chain 3",
+            "addr(tb1qmember01)#aaaaaaaa",
+            false,
+        ),
+        wd("", "addr(tb1qmember01c)#aaaaaaab", true),
+        wd(
+            "member (0, 0) [card 7cd98b1f]: a change-chain entry",
+            "addr(tb1qchange00)#aaaaaaac",
+            true,
+        ),
+    ];
+    let (mut b, m, mut node, sc) = watching_set(descs);
+    let n = sc.events().len();
+    let api = Constructed::address("tb1qcore0");
+    receive_read(&mut b, &m, &mut node, &sc, &api).unwrap();
+    assert_eq!(sc.events().len(), n, "no Core call");
+    assert_eq!(*api.calls.lock().unwrap(), 0, "no api::address call");
+    let r = view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::NoMember00);
+    assert_eq!(r.lines, [NO_MEMBER]);
+    assert_eq!(r.address, None);
+    assert_eq!(node.running(), None, "the job ended");
+}
+
+// ---- RCV-2 ---------------------------------------------------------------------------
+
+#[test]
+fn receive_smallest_unused_index() {
+    let (mut b, m, mut node, sc) = amounts_a();
+    let n = sc.events().len();
+    let addresses: Vec<String> = (0..3).map(|i| addr(0, i)).collect();
+    script_receive(
+        &sc,
+        TIP_HEIGHT,
+        &addresses,
+        &["0.00100000", "0.00050000", "0.00000000"],
+    );
+    receive_read(&mut b, &m, &mut node, &sc, &REAL).unwrap();
+    let c = calls_with(&sc, n);
+    let want: Vec<(Option<String>, Method, Vec<serde_json::Value>)> =
+        std::iter::once((None, Method::GetBlockchainInfo, vec![]))
+            .chain((0..3u32).flat_map(|i| {
+                let a = &addresses[i as usize];
+                [
+                    (
+                        None,
+                        Method::DeriveAddresses,
+                        vec![json!(d(0)), json!([i, i])],
+                    ),
+                    (
+                        Some(N.to_owned()),
+                        Method::GetReceivedByAddress,
+                        vec![json!(a), json!(0)],
+                    ),
+                ]
+            }))
+            .collect();
+    assert_eq!(
+        c, want,
+        "deriveaddresses at [i, i], getreceivedbyaddress minconf 0, until 0"
+    );
+    let r = view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::AddressReady);
+    assert_eq!(r.index, Some(2), "the smallest index with 0 received");
+    assert_eq!(r.address, Some(addr(0, 2)));
+}
+
+#[test]
+fn receive_no_unused_address() {
+    let (mut b, m, mut node, sc) = amounts_a();
+    let addresses: Vec<String> = (0..1000).map(|i| format!("tb1qused{i:04}")).collect();
+    script_receive(&sc, TIP_HEIGHT, &addresses, &["0.00010000"; 1000]);
+    let n = sc.events().len();
+    let rec = Recording::default();
+    receive_read(&mut b, &m, &mut node, &sc, &rec).unwrap();
+    assert_eq!(calls_from(&sc, n).len(), 1 + 2000, "indices 0 to 999");
+    assert_eq!(rec.count(), 0, "no api::address call");
+    let r = view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::NoUnusedAddress);
+    assert_eq!(r.lines, [NO_UNUSED]);
+    assert_eq!(r.address, None);
+}
+
+// ---- RCV-3 ---------------------------------------------------------------------------
+
+#[test]
+fn receive_api_address_request() {
+    let (mut m, mut node, sc) = watching_fast();
+    // A Check at a tip of block 100 (row E4: the kept results stay) makes the
+    // session tip 100.
+    check_at(&mut m, &mut node, &sc, &SetApi::restore(), 100);
+    assert_eq!(node.session_tip().map(|t| t.blocks), Some(100));
+    let mut b = BalanceModel::new();
+    script_read_a(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    let addresses: Vec<String> = (0..2).map(|i| addr(0, i)).collect();
+    script_receive(&sc, TIP_HEIGHT, &addresses, &["0.00100000", "0.00000000"]);
+    let rec = Recording::default();
+    receive_read(&mut b, &m, &mut node, &sc, &rec).unwrap();
+    let v = rec.0.lock().unwrap();
+    assert_eq!(v.len(), 1);
+    let r = &v[0];
+    assert_eq!(r.card, [CARD]);
+    assert_eq!(r.epoch, 0);
+    assert_eq!(r.slot, 0);
+    assert_eq!(r.shape, None);
+    assert_eq!(r.index, 1);
+    assert_eq!(r.keys, [format!("@0={PLATE0}"), format!("@1={PLATE1}")]);
+    assert_eq!(r.keys_file, None);
+    assert!(r.seeds_empty, "no seed");
+    assert_eq!(
+        (r.height, r.time),
+        (324_700, 1_790_985_704),
+        "this read's tip, not the session tip"
+    );
+    assert!(!r.accept_tip);
+    assert!(!r.change);
+    assert!(r.guards_default, "the guards at their default");
+    assert!(!r.accept_stub_mismatch);
+    assert!(!r.accept_unconfirmed_seeds);
+    assert_eq!(
+        r.seat_checks,
+        [
+            mr_codec::seatcheck::parse(SC0).unwrap(),
+            mr_codec::seatcheck::parse(SC1).unwrap()
+        ]
+    );
+    assert_eq!(r.min_deposit, None);
+    assert!(!r.compromised);
+    assert!(r.chain.is_empty());
+    assert_eq!(r.kits_updated, None);
+    assert_eq!(r.network, MrNetwork::Signet);
+    drop(v);
+    assert_eq!(
+        node.session_tip(),
+        Some(Tip {
+            blocks: 324_700,
+            mediantime: TIP_TIME
+        }),
+        "a Receive read's tip is the session tip after it"
+    );
+}
+
+// ---- RCV-4, RCV-5 --------------------------------------------------------------------
+
+#[test]
+fn receive_address_ready() {
+    let (b, m, node, _, a) = address_ready();
+    let r = view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::AddressReady);
+    assert_eq!(r.address.as_deref(), Some(a.as_str()));
+    assert_eq!(r.index, Some(0));
+    let shown = r.shown.as_ref().expect("the panel");
+    assert_eq!(shown.state(), CallState::Success);
+    let lines = shown.panel().lines();
+    let want = format!("address (receive, index 0, shape 0 (id bba93cf8)): {a}");
+    assert!(
+        lines.iter().any(|l| l.text == want),
+        "mr's address line: {lines:?}"
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.text == "warning: key @0 alone spends now" && l.mark == Mark::Warning),
+        "mr's warning"
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.text.starts_with("minimum sensible deposit")),
+        "the deposit minimum"
+    );
+    assert_eq!(
+        r.amber_block,
+        [TRAILER, NO_SIGNER],
+        "mr's trailer line verbatim, then ours"
+    );
+    assert_eq!(r.until, Some(SHOWN_UNTIL));
+    assert!(r.lines.is_empty());
+}
+
+#[test]
+fn receive_addresses_disagree() {
+    // A fake Core address that differs from mr's.
+    let (mut b, m, mut node, sc) = amounts_a();
+    script_receive(&sc, TIP_HEIGHT, &[addr(0, 5)], &["0.00000000"]);
+    receive_read(&mut b, &m, &mut node, &sc, &REAL).unwrap();
+    let r = view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::AddressesDisagree);
+    assert_eq!(r.lines, [disagree(0)]);
+    assert_eq!(r.address, None, "no address");
+    // No value with code 0 (FOLLOWUPS gui-plan-d23-r1 tests M-6, d24 tests M-5).
+    let (mut b, m, mut node, sc) = amounts_a();
+    script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
+    receive_read(&mut b, &m, &mut node, &sc, &Constructed::none()).unwrap();
+    let r = view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::AddressesDisagree, "code 0, no value");
+    assert_eq!(r.lines, [disagree(0)]);
+    assert_eq!(r.address, None);
+}
+
+#[test]
+fn receive_mr_refusal() {
+    for (code, state) in [
+        (1u8, CallState::Refused),
+        (2, CallState::Usage),
+        (3, CallState::Usage),
+    ] {
+        let (mut b, m, mut node, sc) = amounts_a();
+        script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
+        let api = Constructed::failing(code, "the card's slot 0 is closed");
+        receive_read(&mut b, &m, &mut node, &sc, &api).unwrap();
+        let r = view(&b, &m, &node);
+        assert_eq!(r.state, ReceiveState::Refused(state), "code {code}");
+        assert_eq!(r.address, None, "code {code}: no address");
+        let shown = r.shown.as_ref().expect("the panel");
+        let lead = match state {
+            CallState::Refused => vec!["mr: the card's slot 0 is closed".to_owned()],
+            _ => vec![mr_panel::USAGE_TEXT.to_owned()],
+        };
+        assert_eq!(shown.lead(), lead.as_slice(), "code {code}: §4.1.1's lines");
+        assert!(r.amber_block.is_empty(), "code {code}");
+    }
+}
+
+#[test]
+fn receive_not_tied_repeats_line() {
+    // "Checked, not every seat tied" (S5-2) on the real mr: the amber block
+    // also repeats verify's last line.
+    let (mut node, sc) = connected();
+    let mut m = restore_set_untied();
+    check(&mut m, &mut node, &sc);
+    let s5 = m.step5(&node);
+    assert_eq!(s5.state, refugium_view::restore::Step5State::NotEveryTied);
+    let last = s5.panels[0].stdout.last().unwrap().clone();
+    assert!(last.starts_with("verify: passed, but "), "{last}");
+    script_import_run(&sc);
+    watch(&mut m, &mut node, &sc);
+    sc.clear();
+    let mut b = BalanceModel::new();
+    script_read_a(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    script_receive_at(&sc, 0);
+    receive_read(&mut b, &m, &mut node, &sc, &REAL).unwrap();
+    let r = view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::AddressReady, "{:?}", r.shown);
+    assert_eq!(
+        r.amber_block,
+        [TRAILER.to_owned(), NO_SIGNER.to_owned(), last]
+    );
+    // Tied (S5-1): no repeated line.
+    let (b, m, node, _, _) = address_ready();
+    assert_eq!(view(&b, &m, &node).amber_block, [TRAILER, NO_SIGNER]);
+}
+
+// ---- RCV-7 ---------------------------------------------------------------------------
+
+#[test]
+fn receive_same_until_payment() {
+    let (mut b, m, mut node, sc, a0) = address_ready();
+    let r = view(&b, &m, &node);
+    assert_eq!(r.until, Some(SHOWN_UNTIL));
+    // Nothing reads by itself: no call in the next 6 seconds, none 61
+    // minutes later.
+    let n = sc.events().len();
+    std::thread::sleep(Duration::from_secs(6));
+    let later = b.receive(&m, &node, Duration::from_secs(61 * 60));
+    let _ = b.receive_gate(&m, &node);
+    assert_eq!(sc.events().len(), n, "a call with no press");
+    assert_eq!(
+        later.address.as_deref(),
+        Some(a0.as_str()),
+        "the address stays"
+    );
+    // A Balance Refresh is not a Receive read: the address stays.
+    script_read_a(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    assert_eq!(view(&b, &m, &node).address.as_deref(), Some(a0.as_str()));
+    // The next Receive read (its Refresh), once Core sees a payment to
+    // index 0: index 1.
+    script_receive(
+        &sc,
+        TIP_HEIGHT,
+        &[addr(0, 0), addr(0, 1)],
+        &["0.00100000", "0.00000000"],
+    );
+    receive_read(&mut b, &m, &mut node, &sc, &REAL).unwrap();
+    let r = view(&b, &m, &node);
+    assert_eq!(r.address, Some(addr(0, 1)));
+    assert_eq!(r.index, Some(1));
+}
+
+// ---- RCV-8 ---------------------------------------------------------------------------
+
+#[test]
+fn receive_open_rows_never() {
+    // The restore set's open rows: members (0, 15) and (0, 16) (descriptors
+    // 30 and 32), "open: not for receiving".
+    for i in [30, 32] {
+        assert!(label(i).contains("open: not for receiving"), "{}", label(i));
+    }
+    let (m, mut node, sc) = watching_fast();
+    let mut b = BalanceModel::new();
+    script_read(
+        &sc,
+        TIP_HEIGHT,
+        &unspent(&[
+            utxo("0.00300000", 2, &[&d(30)]),
+            utxo("0.00100000", 0, &[&d(33)]),
+        ]),
+        &balances("0.00300000", "0.00100000"),
+    );
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    sc.clear();
+    let s = b.balance(&m, &node, Duration::ZERO).sums.expect("amounts");
+    let rows: Vec<(String, u64, u64)> = s
+        .members
+        .iter()
+        .map(|r| (r.label.clone(), r.confirmed, r.unconfirmed))
+        .collect();
+    assert_eq!(
+        rows,
+        vec![(label(30), 300_000, 0), (label(32), 0, 100_000)],
+        "watched and counted"
+    );
+    assert_eq!(s.core_line, None);
+    // Never handed out: Receive's R is member (0, 0)'s.
+    let n = sc.events().len();
+    script_receive_at(&sc, 0);
+    receive_read(&mut b, &m, &mut node, &sc, &REAL).unwrap();
+    for (desc, _) in derived(&sc, n) {
+        assert_eq!(desc, json!(d(0)));
+    }
+    assert_eq!(view(&b, &m, &node).address, Some(addr(0, 0)));
+}
+
+// ---- RCV-0 ---------------------------------------------------------------------------
+
+#[test]
+fn receive_shown_only_when() {
+    // A Receive read runs on open and on Refresh only, its first call
+    // `getblockchaininfo`.
+    {
+        let (mut b, m, mut node, sc) = amounts_a();
+        let n = sc.events().len();
+        script_receive_at(&sc, 0);
+        let mut core = sc.clone();
+        big(|| b.open_receive(&m, &mut node, &mut core, &CLOCK, &REAL)).unwrap();
+        assert_eq!(
+            calls_from(&sc, n).first(),
+            Some(&Method::GetBlockchainInfo),
+            "opening Receive reads; its first call"
+        );
+        assert_eq!(view(&b, &m, &node).address, Some(addr(0, 0)));
+        let n = sc.events().len();
+        script_receive_at(&sc, 0);
+        receive_read(&mut b, &m, &mut node, &sc, &REAL).unwrap();
+        assert_eq!(
+            calls_from(&sc, n).first(),
+            Some(&Method::GetBlockchainInfo),
+            "Refresh reads; its first call"
+        );
+    }
+    let cases: [&str; 10] = [
+        "item 1: a Connect giving Node not reachable (check 2, row N3)",
+        "item 2: a seat check changed (row E1)",
+        "item 2: a Connect giving Synced (row E25)",
+        "item 3: item 5a's first rescanblockchain held",
+        "item 4: the run's item 4 getwalletinfo held",
+        "item 5: the run ended by row E22",
+        "item 6: Balance's Refresh finding scanning",
+        "item 7: Balance's Refresh ended by row R10",
+        "item 7: Balance's Refresh ended by row R14 (check 6)",
+        "item 8: a run reaching Watching by row E12",
+    ];
+    for case in cases {
+        let (mut b, mut m, mut node, sc, a) = address_ready();
+        let mut held = None;
+        match case {
+            c if c.starts_with("item 1") => {
+                let down = ScriptedCore::new().synced_failing(
+                    NOW,
+                    Method::GetNetworkInfo,
+                    Failure::NoReply,
+                );
+                node.connect_with(&down.factory(), &CLOCK, &resolve)
+                    .unwrap();
+                assert_eq!(node.state().name(), "Node not reachable");
+            }
+            c if c.contains("E1)") => {
+                m.edit_seat_check(1, "");
+            }
+            c if c.contains("E25") => reconnect(&mut node),
+            c if c.starts_with("item 3") => {
+                reconnect(&mut node);
+                check_fast(&mut m, &mut node, &sc);
+                listed(&sc);
+                items_4_5(&sc, &desc_texts(&descriptors()));
+                sc.reply(Method::GetWalletInfo, walletinfo(0));
+                let go = sc.hold();
+                sc.reply(Method::RescanBlockchain, rescan_ok());
+                sc.reply(Method::GetWalletInfo, walletinfo(0));
+                let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
+                live.wait_call(&sc, Method::RescanBlockchain, &mut m, Duration::ZERO);
+                held = Some((go, live));
+            }
+            c if c.starts_with("item 4") => {
+                check_fast(&mut m, &mut node, &sc);
+                listed(&sc);
+                let go = sc.hold();
+                items_4_5(&sc, &desc_texts(&descriptors()));
+                let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
+                live.wait_call(&sc, Method::GetWalletInfo, &mut m, Duration::ZERO);
+                held = Some((go, live));
+            }
+            c if c.starts_with("item 5") => {
+                check_fast(&mut m, &mut node, &sc);
+                sc.fail(Method::ListWallets, rpc(-4, "Wallet already loading."));
+                watch(&mut m, &mut node, &sc);
+            }
+            c if c.starts_with("item 6") => {
+                script_read_scanning(&sc, "0.4567");
+                read(&mut b, &m, &mut node, &sc).unwrap();
+            }
+            c if c.contains("R10") => {
+                sc.reply(Method::GetBlockchainInfo, tip_reply(TIP_HEIGHT, TIP_TIME));
+                sc.reply(Method::GetWalletInfo, walletinfo(0));
+                sc.fail(Method::ListUnspent, rpc(-8, "Invalid parameter"));
+                read(&mut b, &m, &mut node, &sc).unwrap();
+            }
+            c if c.contains("R14") => {
+                sc.reply(
+                    Method::GetBlockchainInfo,
+                    chain_info("signet", 10, 20, NOW, TIP_TIME),
+                );
+                read(&mut b, &m, &mut node, &sc).unwrap();
+            }
+            _ => {
+                check_fast(&mut m, &mut node, &sc);
+                listed(&sc);
+                items_4_5(&sc, &desc_texts(&descriptors()));
+                watch(&mut m, &mut node, &sc);
+                assert_eq!(
+                    m.step6(&node, Duration::ZERO).state,
+                    Step6State::Watching,
+                    "{case}"
+                );
+            }
+        }
+        sc.clear();
+        let item: u8 = case[5..6].parse().unwrap();
+        let bv = b.balance(&m, &node, Duration::ZERO);
+        assert_eq!(bv.item, Some(item), "{case}: Balance shows item {item}");
+        let r = view(&b, &m, &node);
+        assert_eq!(r.state, ReceiveState::BalanceText, "{case}");
+        assert_eq!(
+            r.lines, bv.lines,
+            "{case}: Balance's text in place of the address"
+        );
+        assert_eq!(r.amber, bv.amber, "{case}");
+        assert_eq!(r.address, None, "{case}: no address");
+        assert!(
+            !r.lines.iter().chain(&r.amber_block).any(|l| l.contains(&a)),
+            "{case}: the earlier address is not on screen"
+        );
+        // Opening Receive, or its Refresh, makes no call of a Receive read.
+        let n = sc.events().len();
+        let rec = Recording::default();
+        let mut core = sc.clone();
+        let opened = big(|| b.open_receive(&m, &mut node, &mut core, &CLOCK, &rec));
+        assert!(opened.is_err(), "{case}: Receive read not started");
+        assert!(
+            !b.receive_gate(&m, &node).enabled,
+            "{case}: Refresh disabled"
+        );
+        let after = calls_from(&sc, n);
+        assert!(
+            !after.contains(&Method::DeriveAddresses)
+                && !after.contains(&Method::GetReceivedByAddress),
+            "{case}: {after:?}"
+        );
+        assert!(after.is_empty(), "{case}: no call at all: {after:?}");
+        assert_eq!(rec.count(), 0, "{case}: no api::address call");
+        if let Some((go, live)) = held {
+            go.send(()).unwrap();
+            live.finish(&mut m, &mut node, Duration::ZERO);
+        }
+    }
+
+    // While another job runs: opening makes no call; Refresh disabled with
+    // that job's line.
+    for kind in [
+        JobKind::Connect,
+        JobKind::Check,
+        JobKind::Run,
+        JobKind::Mint,
+        JobKind::BalanceRead,
+        JobKind::Build,
+    ] {
+        let (mut b, m, mut node, sc, _) = address_ready();
+        let t = if kind == JobKind::Connect {
+            node.begin_connect(&|| PathBuf::from("/nonexistent/signet/.cookie"))
+                .unwrap()
+        } else {
+            node.begin_job(kind).unwrap()
+        };
+        let n = sc.events().len();
+        let rec = Recording::default();
+        let mut core = sc.clone();
+        assert!(
+            big(|| b.open_receive(&m, &mut node, &mut core, &CLOCK, &rec)).is_err(),
+            "{kind:?}"
+        );
+        assert_eq!(sc.events().len(), n, "{kind:?}: opening made a call");
+        assert_eq!(rec.count(), 0);
+        let g = b.receive_gate(&m, &node);
+        assert!(!g.enabled, "{kind:?}");
+        assert_eq!(g.reason.as_deref(), Some(kind.line()), "{kind:?}");
+        node.abandon(t);
+    }
+}

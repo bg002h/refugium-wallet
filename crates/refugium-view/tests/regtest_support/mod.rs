@@ -1,0 +1,362 @@
+//! The regtest rows' harness (plan lane D23, PMD-1; moved here from
+//! D23-5's `regtest_restore.rs` in D23-6 so `regtest_balance.rs` shares
+//! it): a regtest node of its own (its own datadir and free ports), a Core
+//! wrapper that records every call and acts between a job's calls, and a
+//! session (its node, its Restore model and the Core factory its jobs use).
+#![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
+
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use refugium_node::cookie::Cookie;
+use refugium_node::core::{CallResult, Core, Failure, Method, Value};
+use refugium_node::http;
+use refugium_node::node::{Network, Node, NodeState, NodeValues, SystemClock};
+use refugium_view::restore::{RealApi, RestoreModel, Step5State, Step6State};
+use serde_json::Map;
+
+use crate::watch_support::{CARD, PLATE0, PLATE1, SC0, SC1, model};
+// ---- a regtest node of its own ---------------------------------------------------
+
+pub struct Regtest {
+    pub bin: PathBuf,
+    pub datadir: PathBuf,
+    pub rpc_port: u16,
+    p2p_port: u16,
+    pub child: Mutex<Option<Child>>,
+}
+
+pub fn free_port() -> u16 {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    l.local_addr().unwrap().port()
+}
+
+/// `RW_BITCOIN_BIN`, or `None` to skip; with `RW_REQUIRE_BITCOIND=1` a
+/// missing Core fails the row instead.
+pub fn core_bin() -> Option<PathBuf> {
+    let required = std::env::var("RW_REQUIRE_BITCOIND").is_ok_and(|v| v == "1");
+    match std::env::var_os("RW_BITCOIN_BIN") {
+        Some(d) if Path::new(&d).join("bitcoind").exists() => Some(PathBuf::from(d)),
+        _ => {
+            assert!(
+                !required,
+                "RW_REQUIRE_BITCOIND=1 and no bitcoind in RW_BITCOIN_BIN"
+            );
+            eprintln!("skipped: no RW_BITCOIN_BIN");
+            None
+        }
+    }
+}
+
+pub fn dir(name: &str) -> PathBuf {
+    let d = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("refugium-view")
+        .join(format!("{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+impl Regtest {
+    pub fn start(name: &str) -> Option<Arc<Regtest>> {
+        let bin = core_bin()?;
+        let r = Arc::new(Regtest {
+            bin,
+            datadir: dir(&format!("regtest-{name}")),
+            rpc_port: free_port(),
+            p2p_port: free_port(),
+            child: Mutex::new(None),
+        });
+        r.launch();
+        // One block at this computer's time: initial block download ends.
+        r.mine(1);
+        Some(r)
+    }
+
+    pub fn launch(&self) {
+        let child = Command::new(self.bin.join("bitcoind"))
+            .arg("-regtest")
+            .arg(format!("-datadir={}", self.datadir.display()))
+            .arg(format!("-rpcport={}", self.rpc_port))
+            .arg(format!("-port={}", self.p2p_port))
+            .args(["-server", "-listen=0", "-txindex=0", "-fallbackfee=0.0001"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        *self.child.lock().unwrap() = Some(child);
+        self.cli(&["-rpcwait", "-rpcwaittimeout=60", "getblockcount"]);
+    }
+
+    pub fn cookie(&self) -> PathBuf {
+        self.datadir.join("regtest").join(".cookie")
+    }
+
+    pub fn try_cli(&self, args: &[&str]) -> Result<String, String> {
+        let o = Command::new(self.bin.join("bitcoin-cli"))
+            .arg("-regtest")
+            .arg(format!("-datadir={}", self.datadir.display()))
+            .arg(format!("-rpcport={}", self.rpc_port))
+            .args(args)
+            .output()
+            .unwrap();
+        if o.status.success() {
+            Ok(String::from_utf8(o.stdout).unwrap().trim().to_owned())
+        } else {
+            Err(String::from_utf8_lossy(&o.stderr).trim().to_owned())
+        }
+    }
+
+    pub fn cli(&self, args: &[&str]) -> String {
+        self.try_cli(args)
+            .unwrap_or_else(|e| panic!("bitcoin-cli {args:?}: {e}"))
+    }
+
+    pub fn mine(&self, n: u32) {
+        let mut left = n;
+        while left > 0 {
+            let k = left.min(1000);
+            self.cli(&[
+                "generatetoaddress",
+                &k.to_string(),
+                "bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080",
+            ]);
+            left -= k;
+        }
+    }
+
+    /// `stop`, then wait until the process has exited and the cookie is gone.
+    pub fn stop(&self) {
+        let _ = self.try_cli(&["stop"]);
+        if let Some(mut c) = self.child.lock().unwrap().take() {
+            c.wait().unwrap();
+        }
+        let until = Instant::now() + Duration::from_secs(30);
+        while self.cookie().exists() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    /// Whether wallet `w` reports a scan in progress.
+    pub fn scanning(&self, w: &str) -> bool {
+        self.try_cli(&[&format!("-rpcwallet={w}"), "getwalletinfo"])
+            .ok()
+            .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+            .is_some_and(|v| v["scanning"].is_object())
+    }
+
+    pub fn descs(&self, w: &str) -> Vec<String> {
+        let v: Value =
+            serde_json::from_str(&self.cli(&[&format!("-rpcwallet={w}"), "listdescriptors"]))
+                .unwrap();
+        v["descriptors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|d| d["desc"].as_str().unwrap().to_owned())
+            .collect()
+    }
+}
+
+impl Drop for Regtest {
+    fn drop(&mut self) {
+        if let Some(mut c) = self.child.lock().unwrap().take() {
+            let _ = c.kill();
+            let _ = c.wait();
+        }
+    }
+}
+
+// ---- a Core wrapper: records, and acts between the run's calls -------------------
+
+pub type Hook = Arc<dyn Fn(Method) + Send + Sync>;
+/// Every call a session's jobs made, with its parameters.
+pub type Log = Arc<Mutex<Vec<(Method, Vec<Value>)>>>;
+
+pub struct Wrap {
+    pub inner: Box<dyn Core + Send>,
+    pub log: Log,
+    pub before: Option<Hook>,
+    pub after: Option<Hook>,
+}
+
+impl Wrap {
+    pub fn around(
+        &mut self,
+        method: Method,
+        f: impl FnOnce(&mut Box<dyn Core + Send>) -> CallResult,
+    ) -> CallResult {
+        if let Some(h) = &self.before {
+            h(method);
+        }
+        let r = f(&mut self.inner);
+        if let Some(h) = &self.after {
+            h(method);
+        }
+        r
+    }
+}
+
+impl Core for Wrap {
+    fn read_cookie(&mut self) -> Result<Cookie, Failure> {
+        self.inner.read_cookie()
+    }
+    fn call(&mut self, wallet: Option<&str>, method: Method, params: Vec<Value>) -> CallResult {
+        self.log.lock().unwrap().push((method, params.clone()));
+        self.around(method, |c| c.call(wallet, method, params))
+    }
+    fn call_named(
+        &mut self,
+        wallet: Option<&str>,
+        method: Method,
+        params: Map<String, Value>,
+    ) -> CallResult {
+        self.log
+            .lock()
+            .unwrap()
+            .push((method, vec![Value::Object(params.clone())]));
+        self.around(method, |c| c.call_named(wallet, method, params))
+    }
+    fn check_cookie(&mut self) -> Result<(), Failure> {
+        self.inner.check_cookie()
+    }
+}
+
+/// A session on `r`: its node (a Connect run), its model and the Core factory
+/// every job uses.
+pub struct Session {
+    pub node: Node,
+    pub m: RestoreModel,
+    pub log: Log,
+    pub before: Arc<Mutex<Option<Hook>>>,
+    pub after: Arc<Mutex<Option<Hook>>>,
+}
+
+impl Session {
+    pub fn new(r: &Regtest) -> Session {
+        let mut node = Node::new(Network::regtest(), r.cookie());
+        node.edit_port(&r.rpc_port.to_string());
+        node.edit_cookie_file(r.cookie().to_str().unwrap());
+        let mut s = Session {
+            node,
+            m: model(
+                CARD,
+                &[&format!("@0={PLATE0}"), &format!("@1={PLATE1}")],
+                &[SC0, SC1],
+            ),
+            log: Arc::default(),
+            before: Arc::default(),
+            after: Arc::default(),
+        };
+        s.connect();
+        s
+    }
+
+    pub fn core(&self, v: &NodeValues) -> Box<dyn Core + Send> {
+        Box::new(Wrap {
+            inner: (http::factory())(v),
+            log: self.log.clone(),
+            before: self.before.lock().unwrap().clone(),
+            after: self.after.lock().unwrap().clone(),
+        })
+    }
+
+    pub fn connect(&mut self) {
+        let f = http::factory();
+        self.node
+            .connect_with(&f, &SystemClock, &|| PathBuf::new())
+            .unwrap();
+        assert_eq!(
+            self.node.state(),
+            &NodeState::Synced,
+            "{:?}",
+            self.node.state().text()
+        );
+    }
+
+    pub fn check(&mut self) {
+        let call = self.m.begin_check(&mut self.node).unwrap();
+        let mut core = self.core(call.values());
+        let done = std::thread::scope(|s| {
+            std::thread::Builder::new()
+                .stack_size(mr_codec::par::STACK_BYTES)
+                .spawn_scoped(s, || {
+                    refugium_view::restore::run_check(call, core.as_mut(), &SystemClock, &RealApi)
+                })
+                .unwrap()
+                .join()
+                .unwrap()
+        });
+        self.m.finish_check(&mut self.node, done);
+        assert_eq!(
+            self.m.step5(&self.node).state,
+            Step5State::Checked,
+            "{:?}",
+            self.m.step5(&self.node).panels
+        );
+    }
+
+    pub fn run(
+        &mut self,
+        begin: fn(
+            &mut RestoreModel,
+            &mut Node,
+        ) -> Result<refugium_view::restore::RunCall, refugium_view::create::Gate>,
+    ) {
+        let call = begin(&mut self.m, &mut self.node).unwrap();
+        let mut core = self.core(call.values());
+        let mut progress = Vec::new();
+        let done = refugium_view::restore::run_watch(call, core.as_mut(), &SystemClock, &mut |p| {
+            progress.push(p)
+        });
+        for p in progress {
+            self.m.run_progress(p, Duration::ZERO);
+        }
+        self.m.finish_run(&mut self.node, done);
+    }
+
+    pub fn watch(&mut self) {
+        self.run(|m, n| m.begin_watch(n));
+    }
+
+    pub fn state(&self) -> Step6State {
+        self.m.step6(&self.node, Duration::ZERO).state
+    }
+
+    pub fn methods(&self) -> Vec<Method> {
+        self.log.lock().unwrap().iter().map(|(m, _)| *m).collect()
+    }
+
+    /// Watch: through the wallet-file screen (row E7) when it shows.
+    pub fn watch_through(&mut self) {
+        self.watch();
+        if self.state() == Step6State::WalletFile {
+            self.run(|m, n| m.begin_create_the_wallet(n));
+        }
+    }
+}
+
+pub fn expected_version() -> u64 {
+    std::env::var("RW_CORE_VERSION").unwrap().parse().unwrap()
+}
+
+/// A first session that creates N and reaches Watching by an import.
+pub fn first_session(r: &Regtest) -> Session {
+    let mut s = Session::new(r);
+    assert_eq!(
+        s.node.version(),
+        Some(expected_version()),
+        "RW_CORE_VERSION"
+    );
+    s.check();
+    s.watch_through();
+    assert_eq!(
+        s.state(),
+        Step6State::Watching,
+        "{:?}",
+        s.m.step6(&s.node, Duration::ZERO).lines
+    );
+    s
+}
