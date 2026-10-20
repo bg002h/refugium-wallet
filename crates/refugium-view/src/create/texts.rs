@@ -81,6 +81,10 @@ pub const PRINT_LABEL: &str = "Print…";
 pub const PRINT_REASON: &str =
     "Printing is not part of this version: save the text file and print it.";
 
+/// STOP 2 (Brian 2026-10-20, A′; spec [D24-E3]): Save's gate text while a
+/// consent the kept card was minted under is unticked.
+pub const SAVE_WAITS_CONSENT: &str = "Tick the consent again to save this card.";
+
 /// §8.3 Minted: the close question and its buttons.
 pub const CLOSE_QUESTION: &str = "Close Refugium? The card is not saved anywhere.";
 /// §8.3 Minted.

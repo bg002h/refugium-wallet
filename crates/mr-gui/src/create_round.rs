@@ -508,6 +508,10 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
                 ctl.ask_replace = false;
                 ctl.save_message = t;
             }
+            SaveResult::Waits => {
+                ctl.ask_replace = false;
+                ctl.save_message = create::SAVE_WAITS_CONSENT.to_owned();
+            }
         }
     }
     refresh(app, c);

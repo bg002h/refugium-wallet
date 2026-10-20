@@ -537,3 +537,89 @@ fn fold_r1_i3_path_line_once_synced() {
         assert!(has_label(&app, KEYS_LEGEND), "{case}");
     }
 }
+
+/// Seats @1 to @3 of the `--same-seed` fixture (`2of3-heir`, seat map
+/// `B,B,F,P`; refugium-view's `create_round.rs` `SS1` to `SS3`).
+const SS1: &str = "@1=[9a6a2580/270028h/1h/1h]tpubDCCa6we38HRkbQDvVVhC9dmXUnkV1W2NUrLw6otfULi1m1QmtPrrTDQbqUhLXc1DPBWZB8tzUJ6CeSCchtkvMNSnc2RrYBKrXCRmxVSTmkn";
+const SS2: &str = "@2=[8c7e2500/270028h/1h/2h]tpubDCMDpeEUw9snGqp9eGbtRkCX88y2TYPJRJsRusqSMPMpA2HBWqZSXL1QUJVi8C5ifeNPTid625WdoHXcUnsfY7P31t8SA7eUkRQydUaNdAG";
+const SS3: &str = "@3=[5d388376/270028h/1h/3h]tpubDCNt3mHoq5qgbtSseWrgu9NZQugzxD6ptgjnvxQBhuMuE9RwxYurwnNPVeSKgR7ua28eH1cm2XmcmFff9QCtsKKHwBGJBdzk5zenfY52vaK";
+
+/// STOP 2 (Brian 2026-10-20, A′) on the screens: unticking `--same-seed` on
+/// a card minted under it keeps the card, and "Save as text file…" is
+/// disabled with "Tick the consent again to save this card." beside and
+/// under it; the re-tick enables it again with no Core call.
+#[test]
+fn stop_2_save_waits_on_screen() {
+    const WAITS: &str = "Tick the consent again to save this card.";
+    let sc = script();
+    // The tick's Mint job reads the tip too.
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let app = open_create(&sc);
+    let b = app.global::<CreateBridge>();
+    b.invoke_set_advanced(true);
+    b.invoke_choose_preset("2of3-heir".into());
+    b.invoke_choose_slot("none".into());
+    assert!(b.invoke_open_step(2));
+    for (role, letter) in [("creator", "B"), ("cosigner", "F"), ("heir", "P")] {
+        let r = b.invoke_add_participant();
+        b.invoke_set_role(r, role.into());
+        b.invoke_toggle_letter(r, letter.into());
+    }
+    for (seat, l) in ["B", "B", "F", "P"].iter().enumerate() {
+        b.invoke_set_seat_letter(seat as i32, (*l).into());
+    }
+    b.invoke_set_sibling(true);
+    assert!(b.invoke_open_step(3));
+    settle(&app);
+    for (seat, k) in [REC0, SS1, SS2, SS3].iter().enumerate() {
+        b.invoke_edit_key(seat as i32, (*k).into());
+    }
+    assert!(b.invoke_open_step(4));
+    press(&app, "Mint");
+    settle(&app);
+    assert!(!b.get_minted(), "minted without the consent");
+    let tick = || {
+        by_role(&app, AccessibleRole::Checkbox, "--same-seed")
+            .expect("the --same-seed tick")
+            .invoke_accessible_default_action();
+    };
+    tick();
+    settle(&app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    let save = || by_role(&app, AccessibleRole::Button, "Save as text file…").expect("Save");
+    assert!(
+        save().accessible_enabled().unwrap_or(false),
+        "Save disabled"
+    );
+    assert!(!has_label(&app, WAITS));
+    // The untick: the card stays, Save waits.
+    let core_calls = sc.calls().len();
+    tick();
+    assert!(b.get_minted(), "the card is cleared");
+    assert!(
+        !save().accessible_enabled().unwrap_or(true),
+        "Save enabled while the consent is unticked"
+    );
+    assert_eq!(save().accessible_description().unwrap(), WAITS);
+    assert!(has_label(&app, WAITS), "no gate text under Save");
+    // The re-tick: Save enabled, no job.
+    tick();
+    assert!(
+        !app.global::<NodeBridge>().get_job_running(),
+        "the re-tick started a job"
+    );
+    settle(&app);
+    assert_eq!(sc.calls().len(), core_calls, "the re-tick called Core");
+    assert!(b.get_minted());
+    assert!(
+        save().accessible_enabled().unwrap_or(false),
+        "Save still disabled"
+    );
+    assert!(!has_label(&app, WAITS));
+}

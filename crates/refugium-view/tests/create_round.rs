@@ -2082,11 +2082,15 @@ fn stop_1_tick_waits_when_not_synced() {
     assert!(m.consent_offers(&node)[0].gate.enabled);
 }
 
-/// STOP 2 (PROVISIONAL, option B): an untick, or Advanced to Guided that
-/// drops a ticked consent, is a change after Minted: the card clears and
-/// step 5 closes; the key fields stay.
+/// STOP 2 (switched by Brian 2026-10-20 to A′; spec [D24-E3]): an untick,
+/// or Advanced to Guided that drops a ticked consent, keeps a Minted card
+/// (step 5 and the key fields too); Save waits, with its text, until every
+/// consent the card was minted under is ticked again, and the re-tick makes
+/// no Mint job (no Core call, no `api::create`).
 #[test]
-fn stop_2_untick_clears_card() {
+fn stop_2_untick_keeps_card_save_waits() {
+    const WAITS: &str = "Tick the consent again to save this card.";
+    assert_eq!(create::SAVE_WAITS_CONSENT, WAITS);
     let (mut node, sc) = connected(100);
     let api = Recorder::default();
     let minted_under_tick = |node: &mut Node| {
@@ -2095,33 +2099,89 @@ fn stop_2_untick_clears_card() {
         tick_at(&mut m, Consent::SameSeed, node, &sc, &api, TIP);
         assert_eq!(m.minted().unwrap().set_id, "a7ff7335fd5c15ce");
         assert!(m.open_step(5));
+        let g = m.save_gate();
+        assert!(g.enabled, "Save enabled once minted: {:?}", g.reason);
+        assert_eq!(g.reason, None);
         m
     };
+    let retick = |m: &mut CreateModel, node: &mut Node| {
+        let mut core = sc.clone();
+        big(|| m.tick_consent(Consent::SameSeed, node, &mut core, &CLOCK, &api)).unwrap();
+    };
+    let dir = scratch("stop_2_untick_keeps_card_save_waits");
     // (a) The untick.
     let mut m = minted_under_tick(&mut node);
     let keys = m.keys_values();
     assert_eq!(keys.len(), 4);
+    let (mr_calls, core_calls) = (api.calls().len(), sc.calls().len());
     m.untick_consent(Consent::SameSeed);
     assert!(!m.consent_ticked(Consent::SameSeed));
-    assert!(m.minted().is_none(), "(a) the card is cleared");
-    assert!(m.save_text().is_none(), "(a) nothing to save");
-    assert!(!m.needs_close_question(), "(a)");
-    assert!(!m.step_open(5), "(a) step 5 closed");
-    assert_eq!(m.current_step(), 4, "(a) back to step 4");
+    assert_eq!(
+        m.minted().map(|v| v.set_id.as_str()),
+        Some("a7ff7335fd5c15ce"),
+        "(a) the card is kept"
+    );
+    assert!(m.step5().is_some(), "(a) step 5 kept");
+    assert!(m.step_open(5), "(a) step 5 open");
+    assert_eq!(m.current_step(), 5, "(a) the step shown is kept");
     assert_eq!(m.keys_values(), keys, "(a) key fields kept");
-    assert!(!m.mint_request(TIP).same_seed);
+    let g = m.save_gate();
+    assert!(!g.enabled, "(a) Save waits");
+    assert_eq!(g.reason.as_deref(), Some(WAITS), "(a)");
+    let path = dir.join("a.txt");
+    assert_eq!(m.save(&path, false), SaveResult::Waits, "(a)");
+    assert!(!path.exists(), "(a) nothing written");
+    assert!(m.needs_close_question(), "(a) the card is not saved");
+    assert!(
+        !m.mint_request(TIP).same_seed,
+        "(a) the next Mint has no consent"
+    );
+    // The re-tick: Save enabled again, and no Mint job.
+    retick(&mut m, &mut node);
+    assert!(m.consent_ticked(Consent::SameSeed), "(a) re-ticked");
+    let g = m.save_gate();
+    assert!(g.enabled, "(a) Save enabled again: {:?}", g.reason);
+    assert_eq!(g.reason, None, "(a)");
+    assert_eq!(api.calls().len(), mr_calls, "(a) no api::create");
+    assert_eq!(sc.calls().len(), core_calls, "(a) no Core call");
+    assert!(node.running().is_none(), "(a) no job");
+    assert_eq!(m.minted().unwrap().set_id, "a7ff7335fd5c15ce", "(a)");
+    assert_eq!(m.save(&path, false), SaveResult::Saved, "(a)");
     // (b) Advanced to Guided on `2of3-heir`, slot table `none`: the tick
-    // drops with no step 1 change.
+    // drops with no step 1 change; returning to Advanced and ticking
+    // restores Save.
     let mut m = minted_under_tick(&mut node);
+    let (mr_calls, core_calls) = (api.calls().len(), sc.calls().len());
     m.set_level(Level::Guided);
     assert_eq!(m.preset(), Some("2of3-heir"));
     assert!(!m.consent_ticked(Consent::SameSeed));
-    assert!(m.minted().is_none(), "(b) the card is cleared");
-    assert!(!m.step_open(5), "(b) step 5 closed");
-    assert_eq!(m.current_step(), 4, "(b) back to step 4");
+    assert_eq!(
+        m.minted().map(|v| v.set_id.as_str()),
+        Some("a7ff7335fd5c15ce"),
+        "(b) the card is kept"
+    );
+    assert!(m.step_open(5), "(b) step 5 open");
+    assert_eq!(m.current_step(), 5, "(b)");
     assert_eq!(m.keys_values(), keys, "(b) key fields kept");
+    let g = m.save_gate();
+    assert!(!g.enabled, "(b) Save waits");
+    assert_eq!(g.reason.as_deref(), Some(WAITS), "(b)");
+    m.set_level(Level::Advanced);
+    let g = m.save_gate();
+    assert!(!g.enabled, "(b) still waits in Advanced before the tick");
+    assert_eq!(g.reason.as_deref(), Some(WAITS), "(b)");
+    let offers = m.consent_offers(&node);
+    assert_eq!(offers.len(), 1, "(b)");
+    assert_eq!(offers[0].consent, Consent::SameSeed, "(b)");
+    assert!(!offers[0].ticked, "(b)");
+    retick(&mut m, &mut node);
+    let g = m.save_gate();
+    assert!(g.enabled, "(b) Save enabled again: {:?}", g.reason);
+    assert_eq!(api.calls().len(), mr_calls, "(b) no api::create");
+    assert_eq!(sc.calls().len(), core_calls, "(b) no Core call");
+    assert_eq!(m.minted().unwrap().set_id, "a7ff7335fd5c15ce", "(b)");
     // (c) Advanced to Guided that drops no tick and changes no step 1 field
-    // changes nothing: the card stays.
+    // changes nothing: the card stays and Save is enabled.
     let mut m = example();
     m.set_level(Level::Advanced);
     mint(&mut m, &mut node, &sc, &api);
@@ -2129,6 +2189,7 @@ fn stop_2_untick_clears_card() {
     m.set_level(Level::Guided);
     assert_eq!(m.minted().unwrap().set_id, "c28a084c0fcb06a1", "(c)");
     assert!(m.step_open(5), "(c)");
+    assert!(m.save_gate().enabled, "(c)");
 }
 
 /// STOP 3 (PROVISIONAL, option A): "This Mint was refused" goes when the next
@@ -2224,27 +2285,64 @@ fn stop_5_wrong_path_refusal_no_keys_legend() {
     );
 }
 
-/// STOP 6 (PROVISIONAL, option A): tokens renumber among the rows there now.
+/// STOP 6 (switched by Brian 2026-10-20 to B, lowest free number reused;
+/// spec [D24-E4]): a row's number is fixed when it takes its role; removing
+/// a row renumbers no other; a newly roled row takes the lowest free number
+/// for its role.
 #[test]
-fn stop_6_tokens_renumber() {
+fn stop_6_tokens_keep_numbers() {
     let mut m = CreateModel::new();
     assert!(m.choose_preset("3of5-2heirs"));
     let c = m.add_participant();
     m.set_role(c, Role::Creator);
-    let h1 = m.add_participant();
-    m.set_role(h1, Role::Heir);
-    let h2 = m.add_participant();
-    m.set_role(h2, Role::Heir);
+    let heir = |m: &mut CreateModel| {
+        let r = m.add_participant();
+        m.set_role(r, Role::Heir);
+        r
+    };
+    let tokens = |m: &CreateModel| -> Vec<String> {
+        m.participants()
+            .into_iter()
+            .filter_map(|r| m.token(r))
+            .collect()
+    };
+    let roles = |m: &CreateModel| -> Vec<String> {
+        m.mint_request(TIP)
+            .role
+            .iter()
+            .map(|v| v.split('=').next().unwrap().to_owned())
+            .collect()
+    };
+    let h1 = heir(&mut m);
+    let h2 = heir(&mut m);
+    let h3 = heir(&mut m);
+    assert_eq!(tokens(&m), ["creator", "heir1", "heir2", "heir3"]);
+    // Removing heir2 renumbers no other row.
+    m.remove_participant(h2);
     assert_eq!(m.token(h1).as_deref(), Some("heir1"));
-    assert_eq!(m.token(h2).as_deref(), Some("heir2"));
-    m.remove_participant(h1);
-    assert_eq!(m.token(h2).as_deref(), Some("heir1"));
-    let role = m.mint_request(TIP).role.clone();
-    assert!(
-        role.iter().any(|v| v.starts_with("heir1=heir:")),
-        "{role:?}"
+    assert_eq!(m.token(h3).as_deref(), Some("heir3"));
+    assert_eq!(tokens(&m), ["creator", "heir1", "heir3"]);
+    assert_eq!(
+        roles(&m),
+        ["creator", "heir1", "heir3"],
+        "in the request too"
     );
-    assert!(!role.iter().any(|v| v.starts_with("heir2=")), "{role:?}");
+    // A new heir takes the lowest free number: heir2.
+    let h4 = heir(&mut m);
+    assert_eq!(m.token(h4).as_deref(), Some("heir2"));
+    assert_eq!(tokens(&m), ["creator", "heir1", "heir3", "heir2"]);
+    // Removing heir1 and adding one: the new row is heir1.
+    m.remove_participant(h1);
+    let h5 = heir(&mut m);
+    assert_eq!(m.token(h5).as_deref(), Some("heir1"));
+    assert_eq!(tokens(&m), ["creator", "heir3", "heir2", "heir1"]);
+    assert_eq!(roles(&m), ["creator", "heir3", "heir2", "heir1"]);
+    // A row that changes role takes its new role's lowest free number and
+    // frees its old one.
+    m.set_role(h3, Role::Cosigner);
+    assert_eq!(m.token(h3).as_deref(), Some("cosigner1"));
+    let h6 = heir(&mut m);
+    assert_eq!(m.token(h6).as_deref(), Some("heir3"));
 }
 
 /// STOP 7 (7a BOUND, 7b-d PROVISIONAL): the save dialog's texts, and a write

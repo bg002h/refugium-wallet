@@ -289,6 +289,9 @@ pub enum SaveResult {
     Failed(String),
     /// No Minted card.
     NothingToSave,
+    /// Save's gate is off ([`CreateModel::save_gate`], STOP 2): nothing
+    /// written.
+    Waits,
 }
 
 #[derive(Clone, Debug)]
@@ -1237,6 +1240,12 @@ impl CreateModel {
     }
 
     // ---- saving and closing ---------------------------------------------------------
+
+    /// Whether "Save as text file…" may be pressed (STOP 2, Brian
+    /// 2026-10-20, A′). RED stand-in: always enabled.
+    pub fn save_gate(&self) -> Gate {
+        Gate::on()
+    }
 
     /// What "Save as text file…" writes: the kept card's panel lines, in
     /// order, each ended by a line break, as UTF-8.
