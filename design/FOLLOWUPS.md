@@ -758,3 +758,12 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: whole-diff r2, `design/agent-reports/whole-diff-gui-d23-3-r2.md` (full text there); not fixed. Both from the r1 fold.
 - M-1 [build] No row reaches `paths_running`'s bookkeeping (removing the result handler's decrement passes every test); add a second-cycle case to `fold_r1_i3_path_line_once_synced`.
 - M-2 [build] The due path call is re-checked only on a node change, not when a stale path result arrives; step 3 can stay "(Node: Synced)" waiting until step 2's Continue. Fix: after the `path_rx` loop, start the call when `path_call_due` and none runs.
+
+## fix-http-line-whole-diff-deferred-nits
+
+- Tier: build (fix PR #29)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff review, `design/agent-reports/whole-diff-fix-http-line.md`; not fixed.
+- N-1 `reply_line_at_cap_minus_one_ok` also covers a line of exactly MAX_LINE; the name says only "minus one".
+- N-2 A 64 KiB cut inside a multi-byte UTF-8 character gives NoReply, not `Http { status }` (fails closed; rides with the fix-http-cap N-1 class item).
