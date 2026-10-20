@@ -452,13 +452,13 @@ line reads "pending" until the owning thread files the primary entry.
 - tests M-1 [D23-8]: the seed rule's wiring is pinned per field only on Create's key fields; one row per screen (`<screen>_fields_take_seed_rule`). Secret-handling class.
 - tests M-2 [D23-2]: `connect_timeout_is_10s` asserts a constant and `no_read_timeout` passes for any read timeout over 12 s; assert `read_timeout() == Ok(None)` and pass the connect timeout through an observed seam.
 - tests M-3 [D23-7]: `send_fee_field` has no value past `u64`, and the boundaries `1000.001` and `0.999` are absent.
-- tests M-4 [D23-3]: `create_step4_wrong_path_refusal` gives `REC1` (labelled `@1=`) in seat @0's field, which PMD-7h refuses before mr runs; say "`REC1`'s record without its `@1=` label".
+- tests M-4 [D23-3]: `create_step4_wrong_path_refusal` gives `REC1` (labelled `@1=`) in seat @0's field, which PMD-7h refuses before mr runs; say "`REC1`'s record without its `@1=` label". [done in D23-3's RED: the row gives `REC1`'s record without its label; its `--keys` legend part is D23-3 STOP 5]
 - tests M-5 [D23-4]: `check_plate_of_another_wallet` needs another wallet's plate the corpus lacks; name the fixture and how it is made, or STOP.
 - tests M-6 [D23-6]: Receive item 4's "no value with code 0" case has no row; add a hand-built `Outcome` with code 0 and `None`.
 - tests M-7 [D23-6]: `balance_getbalances_line` with `getbalances` below the members' total gives a negative difference; sign and format undecided.
 - tests M-8 [D23-5]: race-dependent regtest rows (`regtest_restore_loading_and_loaded`, `regtest_rescan_during_import`, `regtest_restart_during_import`) need a fixture that holds the window open and a retry bound.
 - tests M-9 [D23-0]: `api_runs_on_stack_bytes_worker` tests a helper the crate table puts in `mr-gui`; `mr_call_uses_stack_bytes` asserts a stack size std does not expose; put the spawn helper in `refugium-view` behind a seam the test reads.
-- tests M-10 [D23-3]: Advanced's `preset` `"classic"` mapping is not asserted; `reorder_slot`, `lockup_slot`, `lockup_no_window` have no row.
+- tests M-10 [D23-3]: Advanced's `preset` `"classic"` mapping is not asserted; `reorder_slot`, `lockup_slot`, `lockup_no_window` have no row. [D23-3: `classic`'s mapping asserted in `create_step1_advanced_choices`; the three other consents have no fixture that makes mr name them, so no row; `create_step4_consents` pins the four flags]
 - tests M-11 [D23-2]: check 1's advice on a node with `rpcpassword` set (no cookie) cannot resolve it this round; add "Refugium signs in with Core's cookie file only in this version." (spec draft 24). [settled by draft 24 (reason U1 says "Refugium signs in with the cookie file only in this version")]
 - tests M-12 [D23-5]: ruling (B) end to end (Check and "Watch this setup" after Reconnecting or Connect giving "Watching, earlier scan" with the amber text) has no row; extend `regtest_restart_during_import`. [d24: reshaped: after Retry, Check and "Watch this setup", item 5a rescans by itself; `run_journey_seat_checks_then_restart` and `regtest_restart_during_import` now walk it]
 - tests M-13 [D23-2]: `reply_first_matching_row` covers only R5's error on another call; add R7's message on a call R7 does not list. [d24: R7 is gone (MD24-7); `reply_first_matching_row` was rewritten with R6's -35 and R1's 401 on other calls]
@@ -485,8 +485,8 @@ line reads "pending" until the owning thread files the primary entry.
 - tests M-8 [D23-6]: no row asserts check 10's `getwalletinfo` before each open, Refresh and 60-second refresh (§4.2.1); add it to `balance_refresh`. [d24: reshaped: no check 10; `balance_reads` asserts each read's `getblockchaininfo` then `getwalletinfo`]
 - tests M-9 [D23-7]: `send_save_binary` omits PMD-4's home directory and "Go back writes nothing".
 - tests M-10 [D23-7]: `send_disabled_states` has no Give-up case. [settled by draft 24 (S1: no give-up)]
-- tests M-11 [D23-3]: PMD-7h's "paste it into that seat's field" has no field when `k` is past the template's last seat (fails closed).
-- tests N-1 [D23-3]: §8.3's negative text rules ("Step 3 names no `mr` command…", step 5's "'Kept at' and the running total … are not shown") have no row.
+- tests M-11 [D23-3]: PMD-7h's "paste it into that seat's field" has no field when `k` is past the template's last seat (fails closed). [D23-3: built (the same text, `@7` asserted in `create_step3_key_normalisation`); fails closed]
+- tests N-1 [D23-3]: §8.3's negative text rules ("Step 3 names no `mr` command…", step 5's "'Kept at' and the running total … are not shown") have no row. [D23-3: built (no `mr` command, no "Kept at" or total is shown); no row added, still deferred]
 - build M-1 [D23-2]: regtest nodes in parallel on PMD-1's port 18443 collide; each node gets its own datadir and a free port (mnemonic-refugium's `m14_common` `free_port`).
 - build M-2 [D23-2]: feature-gated code reaches no clippy; add `cargo clippy --locked -p refugium-node -p refugium-view --features refugium-node/test-regtest,refugium-view/test-regtest --all-targets -- -D warnings` to the `regtest` gate row.
 - build M-3 [D23-2]: say D23-2 adds both crates' `test-regtest` features (the script passes `refugium-view/test-regtest` from D23-2); `refugium-view`'s `[[test]]` lines come with each regtest file.
@@ -508,10 +508,10 @@ line reads "pending" until the owning thread files the primary entry.
 - build M-2 [D23-8]: no commit shape or owner for a signet-walk divergence that earns a change.
 - tests M-1 [D23-2]: Node screen Port: a text that is not a number from 1 to 65535 has no decided text or state. [decided by D23-2 STOP 1, PROVISIONAL: `gui-d23-2-provisional-stops`]
 - tests M-2 [D23-4]: "Line <n>" and "Entry <n>" after blank lines are dropped: whether `<n>` counts the dropped ones.
-- tests M-3 [D23-3]: §8.3 Tokens after a row is removed: whether later tokens renumber.
+- tests M-3 [D23-3]: §8.3 Tokens after a row is removed: whether later tokens renumber. [D23-3 STOP 6, provisional: renumber]
 - tests M-4 [settled by draft 24 (MD24-9: row R10 has no Retry)]: R10's Retry and the facts.
-- tests M-5 [D23-3]: PMD-7i covers `-tr` only; Advanced with `classic` to Guided has no case.
-- tests M-6 [D23-3]: `create_keys_kept_on_other_step2_change` has no role or kit-letter case.
+- tests M-5 [D23-3]: PMD-7i covers `-tr` only; Advanced with `classic` to Guided has no case. [done in D23-3: case in `create_step1_advanced_to_guided`]
+- tests M-6 [D23-3]: `create_keys_kept_on_other_step2_change` has no role or kit-letter case. [done in D23-3: role and kit-letter cases added]
 - tests M-7 [D23-5]: Wallet unusable's "rename or unload it": unloading does not help (as `ui-spec-d24-r1-node-restore-deferred-minors` M-3).
 - tests M-8 [D23-2]: `reply_r4_http_503` has no case for a 503 with a JSON-RPC error body.
 - tests M-9 [D23-7]: `send_amount_field` and `send_fee_field` have no case for surrounding spaces.
@@ -529,10 +529,10 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: plan review r1 of draft 10 (`design/agent-reports/gui-plan-d24-r1-tests.md`,
   `gui-plan-d24-r1-build.md`); not fixed in the r1 fold (record
   `design/agent-reports/gui-plan-d24-r1-fold.md`).
-- tests M-1 [D23-3, a STOP before GREEN: "Implementer protocol", *Known open points*]: the consent tick while the node is not Synced (disabled with Mint's "waits" text, or the consent recorded); add case (d) to `create_consent_tick_is_a_mint` once decided.
+- tests M-1 [D23-3, a STOP before GREEN: "Implementer protocol", *Known open points*]: the consent tick while the node is not Synced (disabled with Mint's "waits" text, or the consent recorded); add case (d) to `create_consent_tick_is_a_mint` once decided. [D23-3 STOP 1, provisional: the tick takes Mint's gate]
 - tests M-2 [D23-5]: `run_inputs_disabled_per_job` lists Create's Mint but not step 4's consent ticks (D24-E1's list); add them.
 - tests M-3 [D23-2]: `check_2_not_reachable` has no case for the 10-second connect timeout passing (check 2 lists it beside refused and closed).
-- tests M-4 [D23-3, D23-4]: where both "not Synced" and "a job runs" apply, §8.3 Gating and §12.1's Check text give two disabled texts and no order.
+- tests M-4 [D23-3, D23-4]: where both "not Synced" and "a job runs" apply, §8.3 Gating and §12.1's Check text give two disabled texts and no order. [D23-3 reading: §4.2.1 "While a job runs, every input that starts a job is disabled, with the running job's line beside it" puts the job's line first; built so for Mint and the ticks; D23-4 owns Check's]
 - tests M-5 [D23-6]: `receive_addresses_disagree` has no case for §12.2 item 4's "no value with code 0".
 - tests M-6 [D23-5]: `elapsed_display_text` has no case for a new run after E6 (Try again, Retry, Check again): the start must be the new run's.
 - tests M-7 [D23-7]: `send_disabled_states` does not assert the elapsed-time lines §12.3 shows under Balance's text.
@@ -540,7 +540,7 @@ line reads "pending" until the owning thread files the primary entry.
 - tests M-9 [D23-4, D23-7, D23-2; secret-handling class]: no row asserts that Restore's, Send's and the Node screen's fields use the seed guard.
 - tests N-1 [D23-2]: `no_timer_in_node_or_models`' pattern list misses `Condvar::wait_timeout` and `thread::park_timeout` (so does `round_no_call_on_mock_time`'s scan, D23-8).
 - build M-1 [settled by the r1 fold (tests I-4): *Known open points* now names the open consent-tick point; the R10/R14 re-Mint example is gone].
-- build M-2 [D23-3, the same point as tests M-1].
+- build M-2 [D23-3, the same point as tests M-1]. [D23-3 STOP 1]
 - build M-3 [settled by ruling MR-3 (erratum D24-E2): `create_remint_failure_keeps_card` cases (e) and (f)].
 - build M-4 [D23-2]: "Test seams", *Clocks* fixes `refugium-node`'s wall `Clock` only; say how `mr-gui`'s in-process tests and the xvfb hook get one that agrees with the scripted tip (the fixture tip is 17 days old: check 7 fails under the real clock).
 - build M-5 [D23-6]: no clipboard seam is fixed (`arboard` in the `linux` job has no display); a recording fake in tests, its clear on the Slint testing backend's mock time.
@@ -554,9 +554,9 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: per item, in brackets (the D23 phase each touches)
 - Source: plan review r2 of draft 10, tests slice (`design/agent-reports/gui-plan-d24-r2-tests.md`);
   not fixed in the r2 fold (record `design/agent-reports/gui-plan-d24-r2-fold.md`).
-- tests M-1 [D23-3, a STOP before GREEN if the build needs it]: ruling MR-3 does not say when the "This Mint was refused" panel goes (at the next Mint job's start or result, or at a change to steps 1 to 3 that clears the card, which would leave the panel with no card above it); the reviewer's suggested ruling text for Brian: "the refusal panel goes when the next Mint job starts, and when a change to steps 1 to 3 clears the card"; then add a case (g) to `create_remint_failure_keeps_card`.
+- tests M-1 [D23-3, a STOP before GREEN if the build needs it]: ruling MR-3 does not say when the "This Mint was refused" panel goes (at the next Mint job's start or result, or at a change to steps 1 to 3 that clears the card, which would leave the panel with no card above it); the reviewer's suggested ruling text for Brian: "the refusal panel goes when the next Mint job starts, and when a change to steps 1 to 3 clears the card"; then add a case (g) to `create_remint_failure_keeps_card`. [D23-3 STOP 3, provisional: option A]
 - tests M-2 [D23-3; spec text, frozen at draft 24]: in case (f) of `create_remint_failure_keeps_card`, §4.1.1's code-2 text "… This is a bug in Refugium; nothing was saved." shows under a kept card the holder has saved; read literally it says their kit-notes file was not saved (the wrong action, an extra save, is harmless).
-- tests M-3 [D23-3]: erratum D24-E2 covers "code 1, code 2, or a result shown as code 2", and cases (e) and (f) test codes 1 and 2 only; add a case to `create_remint_failure_keeps_card`: a constructed code-0 `Outcome` with `None`, as (f).
+- tests M-3 [D23-3]: erratum D24-E2 covers "code 1, code 2, or a result shown as code 2", and cases (e) and (f) test codes 1 and 2 only; add a case to `create_remint_failure_keeps_card`: a constructed code-0 `Outcome` with `None`, as (f). [done in D23-3: case (g) in `create_remint_failure_keeps_card`]
 - tests M-4 [D23-8, D23-2]: the source scan's four patterns miss a `Timer` reached without `Timer::` (a `#[derive(Default)]` struct field of type `Timer`, `let t: Timer = Default::default();`, `use std::thread::{self, sleep}` then `sleep(…)`), and a count-preserving edit inside `child.rs`'s existing `Timer::single_shot` closures; scan `\bTimer\b|TimerMode|sleep\(|park_timeout|wait_timeout|recv_deadline` and recount the base with `scripts/plan-d23-timers.py` (widens `gui-plan-d24-r1-deferred-minors` tests N-1).
 - tests M-5 [D23-6]: `receive_shown_only_when` does not say whether Receive's own Refresh is enabled while Receive shows Balance's item 8 text ("Press Refresh to read this setup's amounts."); §12.2's two conditions ("the same conditions as Balance's read (Balance showing amounts)") differ there; add a line naming Refresh's state for each of items 1 to 8, or STOP on it.
 - tests N-1 [D23-5]: `watch_each_session_current_tip` has no value a wrong build fails (empty Catches); give the new session's Check tip read a `height` other than the first session's (for example 324,701 against 324,700) and assert the export's `height`.
@@ -661,7 +661,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: the D23 phase each row belongs to (M-1 D23-7, M-2 D23-3, N-1 D23-8)
 - Source: plan review r3, `design/agent-reports/gui-plan-d24-r3-tests.md`; not fixed.
 - M-1 [refold] `send_disabled_states` has no case that starts with Send enabled (From chosen). A Send whose enabled state is worked out once, when the screen first opens, passes every listed case. `send_node_not_reachable_drops_unsaved` covers item 1 only. Likelihood test: (1) Build's own calls still pass row R14 and, with the kept results gone, Build ends at its reads or Core refuses. That is not quite fail-closed, but it gives no wrong PSBT. (2) No printed command fails. (3) Conditions: a build that does not re-bind Send's enabled state to the model, and the holder going from Send to Restore and back without a re-open re-evaluating it. Fix: give the row the same Before as I-1 ("from Send open and enabled, From chosen") for the events I-1 lists.
-- M-2 [refold] §8.3 consents: unticking a ticked consent on a Minted card is undecided. So is going from Advanced to Guided on a `wsh` preset, where PMD-7i drops the ticks with no step 1 change. Either the card clears (a change, §8.3 Gating "Any change after Minted"), or it stays ("only a change to steps 1 to 3 clears it"), or the untick runs a Mint (D24-E1 names only the tick). No row asserts any of these. No wrong card: the kept card is what mr minted under a consent the holder gave, and its kit notes print mr's same-seed text. Conditions: Advanced; a setup that needs a consent (one seed on two seats); and an untick after Minted followed by a Save. Owner D23-3: a STOP if the build meets it.
+- M-2 [refold] §8.3 consents: unticking a ticked consent on a Minted card is undecided. So is going from Advanced to Guided on a `wsh` preset, where PMD-7i drops the ticks with no step 1 change. Either the card clears (a change, §8.3 Gating "Any change after Minted"), or it stays ("only a change to steps 1 to 3 clears it"), or the untick runs a Mint (D24-E1 names only the tick). No row asserts any of these. No wrong card: the kept card is what mr minted under a consent the holder gave, and its kit notes print mr's same-seed text. Conditions: Advanced; a setup that needs a consent (one seed on two seats); and an untick after Minted followed by a Save. Owner D23-3: a STOP if the build meets it. [D23-3 STOP 2, provisional: the consent changes only]
 - N-1 [fold] `round_no_call_on_mock_time` advances 61 minutes, so a timer with a longer period (a 2-hour re-check, say) fires in no case. Neither does a Slint `changed` callback on an `animate`d property, which is not a `Timer {` element. Neither form is a plausible reading of draft 23 or 24. The FOLLOWUPS M-4 family holds the rest of the scan's blind spots.
 
 ## gui-d23-0-whole-diff-deferred-minors
@@ -709,7 +709,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: whole-diff review, `design/agent-reports/whole-diff-gui-d23-2.md` (full text there); not fixed.
 - M-1 [build] `http.rs` `read_reply` sizes the body from Content-Length / chunk size with no cap; `n + 2` unchecked (security plugin flag, graded Minor).
 - M-2 [plan] `connect_timeout_is_10s` does not pin that the configured timeout is the one used.
-- M-3 [build] The Node screen gates its fields and job line on a Connect only; other jobs (D23-3 on) need the same gate.
+- M-3 [build] The Node screen gates its fields and job line on a Connect only; other jobs (D23-3 on) need the same gate. [closed by D23-3's GREEN screens: `NodeBridge.job-running`; row added `node_screen_gated_during_mint` (crates/mr-gui/tests/create_round_behaviour.rs)]
 - M-4 [build] Check 4's text names Core before 22.0 wrongly ("Core 21.1" for 0.21.1).
 - M-5 [build] STOP 2's BOUND reading is weaker for a non-JSON 503 reply; Brian should see it with the provisional stops.
 - N-1 [build, metrics], N-2 [build] (cleared Cookie file field holds ""), N-3 [plan] (`reply_r14_tip_check` wording): see the report.
