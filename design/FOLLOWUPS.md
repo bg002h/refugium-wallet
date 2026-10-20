@@ -736,9 +736,9 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: build (fix PR #27)
 - Status: deferred-minor
-- Owning phase: ownerless (Brian to say whether it joins the approved OOM fix)
-- Source: whole-diff review, `design/agent-reports/whole-diff-fix-http-cap.md`; not fixed.
-- M-1 `http.rs` `read_reply`: status-line, header-line and chunk-size-line `read_line` calls are unbounded; a peer that never sends a newline grows the String to OOM. Fix: `(&mut r).take(LIMIT).read_line` per line.
+- Owning phase: N-1 ownerless; M-1 closed (Brian 2026-10-20: fix it)
+- Source: whole-diff review, `design/agent-reports/whole-diff-fix-http-cap.md`; N-1 not fixed.
+- M-1 `http.rs` `read_reply`: status-line, header-line and chunk-size-line `read_line` calls are unbounded; a peer that never sends a newline grows the String to OOM. Fix: `(&mut r).take(LIMIT).read_line` per line. **Closed** 2026-10-20 by GREEN a6b0a1b9 on `fix/http-line-cap` ("fix(GREEN): cap Core reply line length"): `http::MAX_LINE` (64 KiB); a line reaching it with no newline is `Failure::NoReply` for the status line, `Failure::Http { status }` for a header or chunk-size line; rows `reply_status_line_over_cap`, `reply_header_line_over_cap`, `reply_chunk_size_line_over_cap`, `reply_line_at_cap_minus_one_ok` in `crates/refugium-node/tests/transport.rs`.
 - N-1 A non-hex chunk size or a short body stays NoReply (U2) while an overflowing size is Http: classes inconsistent (pre-existing).
 
 ## ci-trim-review-deferred-minors
