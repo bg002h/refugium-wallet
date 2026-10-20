@@ -53,7 +53,7 @@ fn app_with(sc: &ScriptedCore) -> AppWindow {
     INIT.call_once(i_slint_backend_testing::init_integration_test_with_system_time);
     let app = AppWindow::new().unwrap();
     app.window()
-        .set_size(slint::LogicalSize::new(1440.0, 2400.0));
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
     std::mem::forget(shell::install(
         &app,
         fixtures::profiles(),
@@ -316,4 +316,52 @@ fn create_screens_render_model() {
     ] {
         assert!(has_label(&app, t), "{t}");
     }
+}
+
+/// Added by the implementer (FOLLOWUPS gui-d23-2-whole-diff-deferred-minors
+/// M-3): the Node screen gates its fields, Connect and its job line on any
+/// job (UI §4.2.1 "One Core job at a time"), here a Mint, not on a Connect
+/// only.
+#[test]
+fn node_screen_gated_during_mint() {
+    let sc = ScriptedCore::new().synced(now());
+    let go = sc.hold();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let app = open_create(&sc);
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(3));
+    settle(&app);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    assert!(b.invoke_open_step(4));
+    press(&app, "Mint");
+    // The Mint's tip read is held: the job runs.
+    let nb = app.global::<NodeBridge>();
+    assert!(nb.get_job_running());
+    assert!(!nb.get_connecting());
+    app.global::<ShellBridge>().invoke_navigate(Route::Node);
+    assert_eq!(route(&app), Route::Node);
+    assert_eq!(nb.get_job_line(), "Refugium is minting the card.");
+    assert!(has_label(&app, "Refugium is minting the card."));
+    for field in ["Port", "Cookie file"] {
+        let f = by_role(&app, AccessibleRole::TextInput, field).unwrap();
+        assert_eq!(f.accessible_enabled(), Some(false), "{field}");
+    }
+    let connect = by_role(&app, AccessibleRole::Button, "Connect").unwrap();
+    assert_eq!(connect.accessible_enabled(), Some(false));
+    // The Mint ends: everything enabled again.
+    go.send(()).unwrap();
+    settle(&app);
+    assert!(!nb.get_job_running());
+    assert!(!has_label(&app, "Refugium is minting the card."));
+    let f = by_role(&app, AccessibleRole::TextInput, "Port").unwrap();
+    assert_eq!(f.accessible_enabled(), Some(true));
+    assert!(b.get_minted());
 }

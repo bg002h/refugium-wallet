@@ -13,8 +13,11 @@ export global NodeBridge {
     in property <string> state-name: "Not connected";
     in property <string> state-text;
     in property <bool> show-retry;
-    // A Connect runs: Connect, Retry and the fields are disabled, with its line.
+    // A Connect runs.
     in property <bool> connecting;
+    // Any job runs: Connect, Retry and the fields are disabled, with its line
+    // (UI §4.2.1 "One Core job at a time").
+    in property <bool> job-running;
     in property <string> job-line;
     in property <bool> can-connect: true;
     in-out property <string> port;
@@ -82,7 +85,7 @@ export component NodeScreen inherits Rectangle {
                         GuardedField {
                             label: "Port";
                             text <=> NodeBridge.port;
-                            enabled: !NodeBridge.connecting;
+                            enabled: !NodeBridge.job-running;
                             edited(t) => { NodeBridge.edit-port(t); }
                         }
                         if NodeBridge.port-refusal != "": Note { text: NodeBridge.port-refusal; }
@@ -94,7 +97,7 @@ export component NodeScreen inherits Rectangle {
                         GuardedField {
                             label: "Cookie file";
                             text <=> NodeBridge.cookie-file;
-                            enabled: !NodeBridge.connecting;
+                            enabled: !NodeBridge.job-running;
                             edited(t) => { NodeBridge.edit-cookie(t); }
                         }
                         if NodeBridge.cookie-note != "": Note { text: NodeBridge.cookie-note; }
@@ -109,7 +112,7 @@ export component NodeScreen inherits Rectangle {
                             enabled: NodeBridge.can-connect;
                             clicked => { NodeBridge.connect(); }
                         }
-                        if NodeBridge.connecting: Text {
+                        if NodeBridge.job-running: Text {
                             text: NodeBridge.job-line;
                             font-family: Theme.body;
                             font-size: Theme.body-size;

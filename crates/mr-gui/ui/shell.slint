@@ -9,6 +9,7 @@ import { PlaceholderScreen } from "screens/placeholder.slint";
 import { DashboardScreen } from "dashboard/dashboard.slint";
 import { CreateWizardScreen } from "wizard/create.slint";
 import { NodeBridge, NodeScreen } from "round/node.slint";
+import { CreateScreen } from "round/create.slint";
 
 component Sidebar inherits Rectangle {
     in property <ProfileItem> profile;
@@ -247,6 +248,7 @@ export component AppWindow inherits Window {
         if ShellBridge.route == Route.start: VerticalLayout {
             StartScreen {
                 vertical-stretch: 1;
+                create-setup => { ShellBridge.navigate(Route.create-setup); }
                 open-from-plates => { ShellBridge.navigate(Route.open-from-plates); }
                 connect-node => { ShellBridge.navigate(Route.node); }
             }
@@ -267,7 +269,19 @@ export component AppWindow inherits Window {
                 narrow: root.narrow;
             }
         }
-        if ShellBridge.route != Route.start && ShellBridge.route != Route.node && !root.profile-chrome: VerticalLayout {
+        // The round's Create (D23-3), with the same status bar.
+        if ShellBridge.route == Route.create-setup: VerticalLayout {
+            StartFlowHeader { back => { root.switch-profile(); } }
+            CreateScreen { vertical-stretch: 1; }
+            Footer {
+                node-label: NodeBridge.state-name;
+                band: NodeBridge.band;
+                tagline: root.tagline;
+                narrow: root.narrow;
+            }
+        }
+        if ShellBridge.route != Route.start && ShellBridge.route != Route.node
+            && ShellBridge.route != Route.create-setup && !root.profile-chrome: VerticalLayout {
             StartFlowHeader { back => { root.switch-profile(); } }
             Content { route: ShellBridge.route; vertical-stretch: 1; }
         }

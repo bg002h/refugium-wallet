@@ -33,6 +33,9 @@ struct NodeCtl {
     node: Node,
     factory: NodeFactory,
     view: SharedView,
+    /// Called after every change of the node (a job begun or ended), on the
+    /// UI thread: the round's other screens refresh their gates (D23-3).
+    listeners: Vec<Rc<dyn Fn()>>,
     /// The Connect running on the worker, until its result arrives.
     pending: Option<Ticket>,
     tx: Sender<ConnectOutcome>,
@@ -44,6 +47,41 @@ struct NodeCtl {
 
 type Shared = Rc<RefCell<NodeCtl>>;
 
+/// The session's node, shared with the round's other screens (D23-3 on):
+/// they start their jobs on it and are told when it changes.
+#[derive(Clone)]
+pub struct NodeHandle {
+    ctl: Shared,
+    app: slint::Weak<AppWindow>,
+}
+
+impl NodeHandle {
+    /// Run `f` on the node and the factory of the Core each job uses.
+    pub fn with<R>(&self, f: impl FnOnce(&mut Node, &NodeFactory) -> R) -> R {
+        let mut guard = self.ctl.borrow_mut();
+        let ctl = &mut *guard;
+        f(&mut ctl.node, &ctl.factory)
+    }
+
+    /// Read the node.
+    pub fn with_ref<R>(&self, f: impl FnOnce(&Node) -> R) -> R {
+        f(&self.ctl.borrow().node)
+    }
+
+    /// Call `f` after every change of the node.
+    pub fn on_change(&self, f: Rc<dyn Fn()>) {
+        self.ctl.borrow_mut().listeners.push(f);
+    }
+
+    /// The node changed (a job begun or ended): the Node screen and every
+    /// listener refresh.
+    pub fn changed(&self) {
+        if let Some(app) = self.app.upgrade() {
+            notify(&self.ctl, &app);
+        }
+    }
+}
+
 fn resolve_default() -> PathBuf {
     cookie::system_default_cookie_file()
 }
@@ -54,12 +92,13 @@ pub fn install(
     view: &SharedView,
     factory: NodeFactory,
     clock: Rc<dyn MonotonicClock>,
-) {
+) -> NodeHandle {
     let (tx, rx) = channel();
     let ctl: Shared = Rc::new(RefCell::new(NodeCtl {
         node: Node::new(Network::signet(), resolve_default()),
         factory,
         view: view.clone(),
+        listeners: Vec::new(),
         pending: None,
         tx,
         rx,
@@ -111,6 +150,19 @@ pub fn install(
         }
     });
     refresh(app, &ctl.borrow());
+    NodeHandle {
+        ctl,
+        app: app.as_weak(),
+    }
+}
+
+/// Refresh the Node screen, then tell every listener.
+fn notify(c: &Shared, app: &AppWindow) {
+    refresh(app, &c.borrow());
+    let listeners = c.borrow().listeners.clone();
+    for l in listeners {
+        l();
+    }
 }
 
 /// Start a Connect: the start-up try, or the Node screen's Connect or Retry.
@@ -137,7 +189,7 @@ fn start(c: &Shared, app: &AppWindow, start_up: bool) {
         ctl.pending = Some(ticket);
         (core, values, network, ctl.tx.clone())
     };
-    refresh(app, &c.borrow());
+    notify(c, app);
     let weak = app.as_weak();
     let spawned = worker::spawn_blocking(
         move || {
@@ -157,7 +209,7 @@ fn start(c: &Shared, app: &AppWindow, start_up: bool) {
             ctl.node.abandon(t);
         }
         drop(ctl);
-        refresh(app, &c.borrow());
+        notify(c, app);
     }
 }
 
@@ -180,7 +232,7 @@ fn connect_ended(c: &Shared, app: &AppWindow) {
             shell::refresh(app, &view.borrow());
         }
     }
-    refresh(app, &c.borrow());
+    notify(c, app);
 }
 
 /// Push the node's state into `NodeBridge`.
@@ -192,6 +244,9 @@ fn refresh(app: &AppWindow, ctl: &NodeCtl) {
     b.set_show_retry(n.state().shows_retry());
     let connecting = n.running() == Some(JobKind::Connect);
     b.set_connecting(connecting);
+    // Any job, not a Connect only (FOLLOWUPS gui-d23-2-whole-diff-deferred-
+    // minors M-3): the fields are disabled and its line shows (§4.2.1).
+    b.set_job_running(n.running().is_some());
     b.set_job_line(n.job_line().unwrap_or_default().into());
     b.set_can_connect(n.can_connect());
     if b.get_port().as_str() != n.port_field() {

@@ -1,0 +1,737 @@
+//! The round's Create controller (plan lane D23, D23-3; UI §8.3): binds
+//! refugium-view's [`CreateModel`] to `CreateBridge`. Every rule and text is
+//! the model's; this module converts and forwards. Step 3's path line call
+//! and every Mint job run on an mr worker thread with `STACK_BYTES` of stack
+//! ([`worker::mr_call`]), their results coming back on the UI thread. Mint is
+//! a job of the session's node ([`NodeHandle`]). It also asks the close
+//! question (§8.3 Minted) and runs PMD-4's save dialog. No timer.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
+
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex};
+
+use refugium_node::node::{Node, SystemClock};
+use refugium_view::create::{
+    self, Consent, CreateApi, CreateModel, HeirCard, Level, MintCall, MintDone, PathDone, PathLine,
+    RealApi, Role, RowId, SaveResult, SlotTable,
+};
+use refugium_view::mr_panel::{LegendContext, Panel, Shown};
+use slint::{CloseRequestResponse, ComponentHandle, Model, ModelRc, SharedString, VecModel};
+
+use crate::node_screen::NodeHandle;
+use crate::round_fields::panel_view;
+use crate::ui::{
+    AppWindow, CrChoice, CrConsent, CrLetter, CrPreset, CrRail, CrRow, CrSeat, CreateBridge,
+    PanelView,
+};
+use crate::{diag, worker};
+
+/// What the bridge last showed of each panel, so a refresh redraws a panel
+/// only when it changed.
+#[derive(Default)]
+struct Shownd {
+    path: Option<Panel>,
+    shown: Option<Panel>,
+    minted: Option<Panel>,
+    refused: Option<Panel>,
+}
+
+struct Ctl {
+    model: CreateModel,
+    node: NodeHandle,
+    api: Arc<dyn CreateApi>,
+    home: PathBuf,
+    save_open: bool,
+    ask_replace: bool,
+    save_message: String,
+    close_asking: bool,
+    mint_tx: Sender<MintDone>,
+    mint_rx: Receiver<MintDone>,
+    path_tx: Sender<PathDone>,
+    path_rx: Receiver<PathDone>,
+    rows: Rc<VecModel<CrRow>>,
+    seats: Rc<VecModel<CrSeat>>,
+    drawn: Shownd,
+}
+
+type Shared = Rc<RefCell<Ctl>>;
+
+/// The home directory the save dialog starts in.
+fn home_dir() -> PathBuf {
+    std::env::home_dir().unwrap_or_default()
+}
+
+/// Install the round's Create on the window, over the session's node.
+/// Makes no call.
+pub fn install(app: &AppWindow, node: NodeHandle) {
+    let (mint_tx, mint_rx) = channel();
+    let (path_tx, path_rx) = channel();
+    let rows = Rc::new(VecModel::default());
+    let seats = Rc::new(VecModel::default());
+    let ctl: Shared = Rc::new(RefCell::new(Ctl {
+        model: CreateModel::new(),
+        node: node.clone(),
+        api: Arc::new(RealApi),
+        home: home_dir(),
+        save_open: false,
+        ask_replace: false,
+        save_message: String::new(),
+        close_asking: false,
+        mint_tx,
+        mint_rx,
+        path_tx,
+        path_rx,
+        rows: rows.clone(),
+        seats: seats.clone(),
+        drawn: Shownd::default(),
+    }));
+    let b = app.global::<CreateBridge>();
+    b.set_rows(ModelRc::from(rows));
+    b.set_seats(ModelRc::from(seats));
+    set_texts(&b);
+
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_advanced(move |a| {
+        let level = if a { Level::Advanced } else { Level::Guided };
+        c.borrow_mut().model.set_level(level);
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_choose_preset(move |p| {
+        c.borrow_mut().model.choose_preset(&p);
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_choose_slot(move |s| {
+        let t = if s == SlotTable::Classic.name() {
+            SlotTable::Classic
+        } else {
+            SlotTable::None
+        };
+        c.borrow_mut().model.choose_slot_table(t);
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_add_participant(move || {
+        let id = c.borrow_mut().model.add_participant();
+        redraw(&w, &c);
+        i32::try_from(id.0).unwrap_or(i32::MAX)
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_remove_participant(move |id| {
+        if let Some(id) = row_id(id) {
+            c.borrow_mut().model.remove_participant(id);
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_role(move |id, role| {
+        if let (Some(id), Some(role)) = (row_id(id), Role::from_name(&role)) {
+            c.borrow_mut().model.set_role(id, role);
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_name(move |id, name| {
+        if let Some(id) = row_id(id) {
+            c.borrow_mut().model.set_name(id, &name);
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_toggle_letter(move |id, l| {
+        if let (Some(id), Some(l)) = (row_id(id), l.chars().next()) {
+            c.borrow_mut().model.toggle_kit_letter(id, l);
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_heir_card(move |id, mode| {
+        if let (Some(id), Some(mode)) = (row_id(id), heir_card(&mode)) {
+            c.borrow_mut().model.set_heir_card(id, mode);
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_seat_letter(move |seat, text| {
+        if let Ok(seat) = usize::try_from(seat) {
+            c.borrow_mut().model.set_seat_letter(seat, &text);
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_sibling(move |t| {
+        c.borrow_mut().model.set_sibling_tick(t);
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_edit_key(move |seat, text| {
+        if let Ok(seat) = usize::try_from(seat) {
+            c.borrow_mut().model.edit_key(seat, &text);
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_open_step(move |n| {
+        let Some(app) = w.upgrade() else {
+            return false;
+        };
+        let n = u8::try_from(n).unwrap_or(0);
+        let ok = c.borrow_mut().model.open_step(n);
+        if ok && n == 3 {
+            start_path_call(&app, &c);
+        }
+        refresh(&app, &c);
+        ok
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_mint(move || {
+        if let Some(app) = w.upgrade() {
+            start_mint(&app, &c, None);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_toggle_consent(move |flag| {
+        let Some(app) = w.upgrade() else { return };
+        let Some(consent) = Consent::from_flag(&flag) else {
+            return;
+        };
+        if c.borrow().model.consent_ticked(consent) {
+            c.borrow_mut().model.untick_consent(consent);
+            refresh(&app, &c);
+        } else {
+            start_mint(&app, &c, Some(consent));
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_job_ended(move || {
+        if let Some(app) = w.upgrade() {
+            mint_ended(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_path_ended(move || {
+        {
+            let mut guard = c.borrow_mut();
+            let ctl = &mut *guard;
+            while let Ok(done) = ctl.path_rx.try_recv() {
+                ctl.model.finish_path_call(done);
+            }
+        }
+        redraw(&w, &c);
+    });
+
+    // The save dialog (PMD-4; STOP 7's texts).
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_open_save(move || {
+        let Some(app) = w.upgrade() else { return };
+        {
+            let mut ctl = c.borrow_mut();
+            if ctl.model.save_text().is_none() {
+                return;
+            }
+            let path = ctl.model.save_dialog_path(&ctl.home);
+            ctl.save_open = true;
+            ctl.ask_replace = false;
+            ctl.save_message.clear();
+            app.global::<CreateBridge>()
+                .set_save_path(path.display().to_string().into());
+        }
+        refresh(&app, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_save(move || {
+        if let Some(app) = w.upgrade() {
+            save(&app, &c, false);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_replace(move || {
+        if let Some(app) = w.upgrade() {
+            save(&app, &c, true);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_cancel_save(move || {
+        {
+            let mut ctl = c.borrow_mut();
+            if ctl.ask_replace {
+                // "Go back" from the replace question writes nothing and
+                // returns to the dialog.
+                ctl.ask_replace = false;
+            } else {
+                ctl.save_open = false;
+            }
+            ctl.save_message.clear();
+        }
+        redraw(&w, &c);
+    });
+
+    // The close question (§8.3 Minted).
+    let (c, w) = (ctl.clone(), app.as_weak());
+    app.window().on_close_requested(move || {
+        let ask = c.borrow().model.needs_close_question();
+        if !ask {
+            return CloseRequestResponse::HideWindow;
+        }
+        c.borrow_mut().close_asking = true;
+        redraw(&w, &c);
+        CloseRequestResponse::KeepWindowShown
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_close_now(move || {
+        c.borrow_mut().close_asking = false;
+        if let Some(app) = w.upgrade()
+            && let Err(e) = app.hide()
+        {
+            diag!("window hide failed: {e}");
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_close_back(move || {
+        c.borrow_mut().close_asking = false;
+        redraw(&w, &c);
+    });
+
+    // A change of the node (a Connect or another job) redraws the gates.
+    let (c, w) = (ctl.clone(), app.as_weak());
+    node.on_change(Rc::new(move || redraw(&w, &c)));
+    refresh(app, &ctl);
+}
+
+fn row_id(id: i32) -> Option<RowId> {
+    u32::try_from(id).ok().map(RowId)
+}
+
+fn heir_card(mode: &str) -> Option<HeirCard> {
+    match mode {
+        "sealed" => Some(HeirCard::Sealed),
+        "open" => Some(HeirCard::Open),
+        m => m
+            .strip_prefix("executor:")
+            .and_then(|id| id.parse::<i32>().ok())
+            .map(|id| HeirCard::Executor(row_id(id))),
+    }
+}
+
+fn redraw(w: &slint::Weak<AppWindow>, c: &Shared) {
+    if let Some(app) = w.upgrade() {
+        refresh(&app, c);
+    }
+}
+
+/// Step 3's path line call, when step 3 opens (no Core call).
+fn start_path_call(app: &AppWindow, c: &Shared) {
+    let (call, api, tx) = {
+        let ctl = c.borrow();
+        let call = ctl.node.with_ref(|n| ctl.model.path_call(n));
+        (call, ctl.api.clone(), ctl.path_tx.clone())
+    };
+    let Some(call) = call else { return };
+    let started = worker::mr_call(
+        app,
+        move || create::run_path_call(call, api.as_ref()),
+        move |app: &AppWindow, done| {
+            let _ = tx.send(done);
+            app.global::<CreateBridge>().invoke_path_ended();
+        },
+    );
+    if let Err(e) = started {
+        diag!("path line call not started: {e:?}");
+    }
+}
+
+/// Start a Mint job: Mint pressed, or a consent ticked (§8.3 [D24-E1]).
+fn start_mint(app: &AppWindow, c: &Shared, consent: Option<Consent>) {
+    let begun = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let model = &mut ctl.model;
+        ctl.node.with(|n, _| match consent {
+            Some(k) => model.begin_consent(k, n),
+            None => model.begin_mint(n),
+        })
+    };
+    let call = match begun {
+        Ok(call) => call,
+        Err(g) => {
+            diag!("Mint not started: {:?}", g.reason);
+            refresh(app, c);
+            return;
+        }
+    };
+    let (node, api, tx) = {
+        let ctl = c.borrow();
+        (ctl.node.clone(), ctl.api.clone(), ctl.mint_tx.clone())
+    };
+    let mut core = node.with(|_, make| make(call.values()));
+    // The worker takes the call out; if its thread cannot start, the call is
+    // still here and gives the lock back.
+    let slot = Arc::new(Mutex::new(Some(call)));
+    let theirs = slot.clone();
+    let started = worker::mr_call(
+        app,
+        move || {
+            let call = theirs.lock().ok()?.take()?;
+            Some(create::run_mint(
+                call,
+                core.as_mut(),
+                &SystemClock,
+                api.as_ref(),
+            ))
+        },
+        move |app: &AppWindow, done: Option<MintDone>| {
+            if let Some(done) = done {
+                let _ = tx.send(done);
+            }
+            app.global::<CreateBridge>().invoke_job_ended();
+        },
+    );
+    if let Err(e) = started {
+        diag!("Mint not started: {e:?}");
+        let left: Option<MintCall> = slot.lock().ok().and_then(|mut s| s.take());
+        if let Some(call) = left {
+            node.with(|n, _| call.abandon(n));
+        }
+    }
+    node.changed();
+}
+
+/// A Mint job's result arrived.
+fn mint_ended(app: &AppWindow, c: &Shared) {
+    let node = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let model = &mut ctl.model;
+        while let Ok(done) = ctl.mint_rx.try_recv() {
+            ctl.node.with(|n, _| model.finish_mint(n, done));
+        }
+        ctl.node.clone()
+    };
+    node.changed();
+    refresh(app, c);
+}
+
+fn save(app: &AppWindow, c: &Shared, replace: bool) {
+    let path = app.global::<CreateBridge>().get_save_path().to_string();
+    {
+        let mut ctl = c.borrow_mut();
+        match ctl.model.save(Path::new(&path), replace) {
+            SaveResult::Saved | SaveResult::NothingToSave => {
+                ctl.save_open = false;
+                ctl.ask_replace = false;
+                ctl.save_message.clear();
+            }
+            SaveResult::AskReplace => {
+                ctl.ask_replace = true;
+                ctl.save_message.clear();
+            }
+            SaveResult::Failed(t) => {
+                ctl.ask_replace = false;
+                ctl.save_message = t;
+            }
+        }
+    }
+    refresh(app, c);
+}
+
+fn strings<S: AsRef<str>>(v: &[S]) -> ModelRc<SharedString> {
+    let v: Vec<SharedString> = v.iter().map(|s| s.as_ref().into()).collect();
+    ModelRc::new(VecModel::from(v))
+}
+
+/// The texts set once.
+fn set_texts(b: &CreateBridge) {
+    b.set_steps_reason(create::STEPS_6_TO_9_REASON.into());
+    b.set_manual_reason(create::MANUAL_REASON.into());
+    b.set_sibling_label(create::SIBLING_TICK.into());
+    b.set_letter_hint(create::LETTER_HINT.into());
+    b.set_letter_table(strings(&create::letter_table()));
+    b.set_minted_text(create::MINTED_TEXT.into());
+    b.set_save_label(create::SAVE_LABEL.into());
+    b.set_print_label(create::PRINT_LABEL.into());
+    b.set_print_reason(create::PRINT_REASON.into());
+    b.set_refused_heading(create::REFUSED_HEADING.into());
+    b.set_kits_heading(create::KITS_HEADING.into());
+    b.set_checklist_heading(create::CHECKLIST_HEADING.into());
+    b.set_mk_note(create::MK_ENCODE_NOTE.into());
+    b.set_save_field_label(create::SAVE_FIELD_LABEL.into());
+    b.set_close_question(create::CLOSE_QUESTION.into());
+}
+
+/// Set a panel property when its panel changed since it was last drawn.
+fn draw_panel(
+    cache: &mut Option<Panel>,
+    panel: Option<&Panel>,
+    ctx: LegendContext,
+    set: impl FnOnce(PanelView),
+) {
+    if cache.as_ref() == panel {
+        return;
+    }
+    *cache = panel.cloned();
+    set(panel.map_or_else(PanelView::default, |p| panel_view(p, ctx)));
+}
+
+fn lead(s: Option<&Shown>) -> ModelRc<SharedString> {
+    strings(s.map_or(&[][..], Shown::lead))
+}
+
+/// Sync a row model with `want`, setting only rows that changed (a field the
+/// holder is typing in keeps its cursor).
+fn sync<T: Clone + PartialEq + 'static>(m: &VecModel<T>, want: Vec<T>) {
+    while m.row_count() > want.len() {
+        m.remove(m.row_count() - 1);
+    }
+    for (i, w) in want.into_iter().enumerate() {
+        if i < m.row_count() {
+            if m.row_data(i).as_ref() != Some(&w) {
+                m.set_row_data(i, w);
+            }
+        } else {
+            m.push(w);
+        }
+    }
+}
+
+fn rows(model: &CreateModel) -> Vec<CrRow> {
+    let helpers: Vec<RowId> = model
+        .participants()
+        .into_iter()
+        .filter(|r| model.role(*r) == Some(Role::Helper))
+        .collect();
+    model
+        .participants()
+        .into_iter()
+        .map(|id| {
+            let role = model.role(id);
+            let roles: Vec<CrChoice> = Role::ALL
+                .iter()
+                .map(|r| CrChoice {
+                    label: r.label().into(),
+                    value: r.name().into(),
+                    selected: role == Some(*r),
+                })
+                .collect();
+            let held = model.kit_letters(id);
+            let letters: Vec<CrLetter> = ('A'..='P')
+                .map(|l| CrLetter {
+                    letter: l.to_string().into(),
+                    on: held.contains(&l),
+                })
+                .collect();
+            let mode = model.heir_card(id);
+            let mut modes = vec![
+                CrChoice {
+                    label: "Sealed".into(),
+                    value: "sealed".into(),
+                    selected: mode == HeirCard::Sealed,
+                },
+                CrChoice {
+                    label: "Open".into(),
+                    value: "open".into(),
+                    selected: mode == HeirCard::Open,
+                },
+            ];
+            for h in &helpers {
+                modes.push(CrChoice {
+                    label: format!("Executor: {}", model.token(*h).unwrap_or_default()).into(),
+                    value: format!("executor:{}", h.0).into(),
+                    selected: mode == HeirCard::Executor(Some(*h)),
+                });
+            }
+            CrRow {
+                id: i32::try_from(id.0).unwrap_or(i32::MAX),
+                token: model.token(id).unwrap_or_default().into(),
+                roles: ModelRc::new(VecModel::from(roles)),
+                name: model.name(id).into(),
+                letters: ModelRc::new(VecModel::from(letters)),
+                is_heir: role == Some(Role::Heir),
+                modes: ModelRc::new(VecModel::from(modes)),
+            }
+        })
+        .collect()
+}
+
+fn seats(model: &CreateModel) -> Vec<CrSeat> {
+    (0..model.seat_count())
+        .map(|s| {
+            let k = model.key_field(s);
+            CrSeat {
+                letter_label: format!("Seat @{s}'s seed letter").into(),
+                letter: model.seat_letter_text(s).into(),
+                letter_refusal: model.seat_letter_refusal(s).unwrap_or_default().into(),
+                key_label: format!("Seat @{s}'s key record").into(),
+                key: k.text().into(),
+                key_refusal: k.refusal().unwrap_or_default().into(),
+                key_cleared: k.cleared_text().unwrap_or_default().into(),
+            }
+        })
+        .collect()
+}
+
+/// Push the model's state into `CreateBridge`.
+fn refresh(app: &AppWindow, c: &Shared) {
+    let mut guard = c.borrow_mut();
+    let ctl = &mut *guard;
+    let b = app.global::<CreateBridge>();
+    let m = &ctl.model;
+    let drawn = &mut ctl.drawn;
+    ctl.node.with_ref(|node: &Node| {
+        let rail: Vec<CrRail> = m
+            .rail()
+            .into_iter()
+            .map(|r| CrRail {
+                number: i32::from(r.number),
+                title: r.title.into(),
+                open: r.open,
+                current: r.current,
+                reason: r.reason.unwrap_or_default().into(),
+            })
+            .collect();
+        b.set_rail(ModelRc::new(VecModel::from(rail)));
+        b.set_step(i32::from(m.current_step()));
+        b.set_next_open(m.current_step() < 5 && m.step_open(m.current_step() + 1));
+        b.set_advanced(m.level() == Level::Advanced);
+        let presets: Vec<CrPreset> = m
+            .offered_presets()
+            .into_iter()
+            .map(|p| CrPreset {
+                name: p.into(),
+                description: CreateModel::preset_description(p)
+                    .unwrap_or_default()
+                    .into(),
+                selected: m.preset() == Some(p),
+            })
+            .collect();
+        b.set_presets(ModelRc::new(VecModel::from(presets)));
+        let slots: Vec<CrChoice> = m
+            .offered_slot_tables()
+            .into_iter()
+            .map(|t| CrChoice {
+                label: t.name().into(),
+                value: t.name().into(),
+                selected: m.slot_table() == t,
+            })
+            .collect();
+        b.set_slot_tables(ModelRc::new(VecModel::from(slots)));
+        sync(&ctl.rows, rows(m));
+        sync(&ctl.seats, seats(m));
+        b.set_sibling(m.sibling_tick());
+
+        // Step 3's path line.
+        match m.path_line(node) {
+            PathLine::Waiting(t) => {
+                b.set_path_state(0);
+                b.set_path_heading(SharedString::new());
+                b.set_path_text(t.into());
+                b.set_path_legend(strings::<&str>(&[]));
+                b.set_path_lead(strings::<&str>(&[]));
+                draw_panel(&mut drawn.path, None, LegendContext::Default, |p| {
+                    b.set_path_panel(p);
+                });
+            }
+            PathLine::Paths {
+                heading,
+                line,
+                legend,
+            } => {
+                b.set_path_state(1);
+                b.set_path_heading(heading.into());
+                b.set_path_text(line.into());
+                b.set_path_legend(strings(&legend));
+                b.set_path_lead(strings::<&str>(&[]));
+                draw_panel(&mut drawn.path, None, LegendContext::Default, |p| {
+                    b.set_path_panel(p);
+                });
+            }
+            PathLine::Other { heading, shown, .. } => {
+                b.set_path_state(2);
+                b.set_path_heading(heading.into());
+                b.set_path_text(SharedString::new());
+                b.set_path_legend(strings::<&str>(&[]));
+                b.set_path_lead(strings(shown.lead()));
+                draw_panel(
+                    &mut drawn.path,
+                    Some(shown.panel()),
+                    LegendContext::Default,
+                    |p| b.set_path_panel(p),
+                );
+            }
+        }
+
+        // Step 4.
+        let gate = m.mint_gate(node);
+        b.set_mint_enabled(gate.enabled);
+        b.set_mint_reason(gate.reason.unwrap_or_default().into());
+        b.set_job_text(m.job_text().unwrap_or_default().into());
+        let consents: Vec<CrConsent> = m
+            .consent_offers(node)
+            .into_iter()
+            .map(|o| CrConsent {
+                label: o.label.into(),
+                ticked: o.ticked,
+                enabled: o.gate.enabled,
+                reason: o.gate.reason.unwrap_or_default().into(),
+            })
+            .collect();
+        b.set_consents(ModelRc::new(VecModel::from(consents)));
+        b.set_guided_consent(m.guided_consent_text().unwrap_or_default().into());
+        let shown = m.mint_shown();
+        b.set_has_shown(shown.is_some());
+        b.set_shown_lead(lead(shown));
+        b.set_shown_reason(
+            shown
+                .and_then(Shown::continue_reason)
+                .unwrap_or_default()
+                .into(),
+        );
+        draw_panel(
+            &mut drawn.shown,
+            shown.map(Shown::panel),
+            LegendContext::Default,
+            |p| b.set_shown_panel(p),
+        );
+        let minted = m.minted();
+        b.set_minted(minted.is_some());
+        b.set_set_id(minted.map_or("", |v| v.set_id.as_str()).into());
+        b.set_digest(minted.map_or("", |v| v.digest.as_str()).into());
+        b.set_card(strings(minted.map_or(&[][..], |v| &v.strings)));
+        b.set_amber(strings(minted.map_or(&[][..], |v| &v.amber)));
+        draw_panel(
+            &mut drawn.minted,
+            minted.map(|v| &v.panel),
+            LegendContext::Minted,
+            |p| b.set_minted_panel(p),
+        );
+        let refused = m.refused();
+        b.set_has_refused(refused.is_some());
+        b.set_refused_lead(lead(refused));
+        draw_panel(
+            &mut drawn.refused,
+            refused.map(Shown::panel),
+            LegendContext::Default,
+            |p| b.set_refused_panel(p),
+        );
+
+        // Step 5.
+        let s5 = m.step5();
+        b.set_tokens(strings(s5.as_ref().map_or(&[][..], |s| &s.tokens)));
+        b.set_kits(strings(s5.as_ref().map_or(&[][..], |s| &s.kits)));
+        b.set_checklist(strings(s5.as_ref().map_or(&[][..], |s| &s.checklist)));
+    });
+
+    // The save dialog and the close question.
+    b.set_save_open(ctl.save_open);
+    b.set_save_ask_replace(ctl.ask_replace);
+    b.set_save_question(
+        create::replace_question(b.get_save_path().as_str())
+            .as_str()
+            .into(),
+    );
+    b.set_save_message(ctl.save_message.as_str().into());
+    b.set_close_asking(ctl.close_asking);
+}
