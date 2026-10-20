@@ -153,7 +153,7 @@ impl Reply {
 }
 
 /// "The HTTP status" of a body that is not a JSON-RPC reply, as shown in a
-/// text (see the D23-2 STOP on its form).
+/// text (D23-2 STOP 3a, PROVISIONAL, `design/agent-reports/gui-d23-2-stops-decided.md`).
 pub fn http_status_text(status: u16) -> String {
     format!("HTTP {status}")
 }

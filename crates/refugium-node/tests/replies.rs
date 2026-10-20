@@ -671,3 +671,78 @@ fn reply_first_matching_row() {
         Reason::U5 { .. }
     ));
 }
+
+/// Added row (STOP 3a and 3c, PROVISIONAL,
+/// `design/agent-reports/gui-d23-2-stops-decided.md`): rows R8, R9 and R10
+/// write the HTTP status as `HTTP <status>` and an RPC error as its code, a
+/// space, its message; a tip read whose result lacks a field is R10 at HTTP 200.
+#[test]
+fn stop_3_reply_detail_forms() {
+    let mut h = synced("stop-3-forms");
+    // R8, a body that is not a JSON-RPC reply.
+    let ran = job(
+        &mut h,
+        JobKind::Run,
+        &[Method::ListWallets, Method::ImportDescriptors],
+        vec![Answer::result(json!([])), Answer::raw(500, "oops")],
+    );
+    assert_eq!(
+        ran.results[1].as_ref().unwrap_err().text().unwrap(),
+        "Bitcoin Core refused importdescriptors: HTTP 500"
+    );
+    // R9, a body that is not a JSON-RPC reply.
+    let ran = job(
+        &mut h,
+        JobKind::Build,
+        &[Method::GetBlockchainInfo, Method::WalletCreateFundedPsbt],
+        vec![Answer::result(bci()), Answer::raw(500, "oops")],
+    );
+    assert_eq!(
+        ran.results[1].as_ref().unwrap_err().text().unwrap(),
+        "Bitcoin Core refused: HTTP 500"
+    );
+    // R10, an RPC error: its code, a space, its message.
+    let ran = job(
+        &mut h,
+        JobKind::ReceiveRead,
+        &[
+            Method::GetBlockchainInfo,
+            Method::DeriveAddresses,
+            Method::GetReceivedByAddress,
+        ],
+        vec![
+            Answer::result(bci()),
+            Answer::result(json!([])),
+            Answer::rpc_error(500, -5, "Invalid Bitcoin address"),
+        ],
+    );
+    assert_eq!(
+        ran.results[2].as_ref().unwrap_err().text().unwrap(),
+        "Bitcoin Core answered getreceivedbyaddress with an error: -5 Invalid Bitcoin address."
+    );
+    // R10, a body that is not a JSON-RPC reply.
+    let ran = job(
+        &mut h,
+        JobKind::BalanceRead,
+        &BALANCE,
+        vec![Answer::result(bci()), Answer::raw(500, "oops")],
+    );
+    assert_eq!(
+        ran.results[1].as_ref().unwrap_err().text().unwrap(),
+        "Bitcoin Core answered getwalletinfo with an error: HTTP 500."
+    );
+    // R10 at HTTP 200: a tip read whose result lacks `headers`.
+    let mut no_headers = bci();
+    no_headers.as_object_mut().unwrap().remove("headers");
+    let ran = job(
+        &mut h,
+        JobKind::Check,
+        &[Method::GetBlockchainInfo],
+        vec![Answer::result(no_headers)],
+    );
+    assert_eq!(
+        ran.results[0].as_ref().unwrap_err().text().unwrap(),
+        "Bitcoin Core answered getblockchaininfo with an error: HTTP 200."
+    );
+    assert_eq!(*h.node.state(), NodeState::Synced);
+}

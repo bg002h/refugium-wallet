@@ -141,7 +141,8 @@ pub(crate) fn tip_checks(
 
 /// A failure of a call in checks 2a to 9 that no check names: Node error.
 /// No reply, and an HTTP 503 whose body is not a JSON-RPC reply, fail check 2
-/// on every call of the Connect (U2, U3; see the D23-2 STOP on this reading).
+/// on every call of the Connect (U2, U3; D23-2 STOP 2, BOUND,
+/// `design/agent-reports/gui-d23-2-stops-decided.md`).
 fn other_failure(f: Failure, port: u16) -> NodeState {
     match f {
         Failure::NoReply => NodeState::NotReachable(Reason::U2 { port }),

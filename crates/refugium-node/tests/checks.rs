@@ -571,3 +571,157 @@ fn checks_no_rerun_by_themselves() {
     );
     assert_eq!(s.count(), 3);
 }
+
+/// Added row (STOP 1, `design/agent-reports/gui-d23-2-stops-decided.md`,
+/// PROVISIONAL): Port is accepted when its text, spaces removed at both ends,
+/// is digits only and from 1 to 65535 (§12.3 Fee rate's form); otherwise
+/// "Port: from 1 to 65535.", Connect refused, no call, the state unchanged.
+#[test]
+fn stop_1_port_accepts_1_to_65535() {
+    use refugium_node::node::{PORT_REFUSAL, Refusal};
+    assert_eq!(PORT_REFUSAL, "Port: from 1 to 65535.");
+    let cookie = support::cookie("stop-1", "__cookie__:aaaa");
+    let mut n = support::node_at(38332, &cookie);
+    for (text, port) in [
+        ("38332", 38332),
+        ("1", 1),
+        ("65535", 65535),
+        ("  18443 ", 18443),
+        ("038332", 38332),
+    ] {
+        n.edit_port(text);
+        assert_eq!(n.port(), Some(port), "{text:?} is accepted");
+        assert_eq!(n.port_refusal(), None, "{text:?}: no text");
+        assert!(n.can_connect(), "{text:?}: Connect enabled");
+    }
+    for text in [
+        "",
+        "   ",
+        "abc",
+        "0",
+        "00",
+        "65536",
+        "70000",
+        " 38332x",
+        "+38332",
+        "-1",
+        "383 32",
+        "38332.0",
+        "٣٨٣٣٢",
+    ] {
+        n.edit_port(text);
+        assert_eq!(n.port(), None, "{text:?} is not accepted");
+        assert_eq!(n.port_refusal(), Some(PORT_REFUSAL), "{text:?}: the text");
+        assert!(!n.can_connect(), "{text:?}: Connect disabled");
+        let before = n.state().clone();
+        let r = n.begin_connect(&|| cookie.clone());
+        assert_eq!(r.err(), Some(Refusal::PortInvalid), "{text:?}: refused");
+        assert_eq!(*n.state(), before, "{text:?}: the state does not change");
+        assert_eq!(n.running(), None, "{text:?}: no job runs");
+    }
+}
+
+/// Added row (STOP 2, BOUND): at a Connect, no reply, or an HTTP 503 whose
+/// body is not a JSON-RPC reply, on a call after `getnetworkinfo` fails check
+/// 2 (U2 or U3), not Node error.
+#[test]
+fn stop_2_later_call_no_reply_is_check_2() {
+    let ok_bci = || Answer::result(bci());
+    let cases: Vec<(&str, Vec<Answer>, bool)> = vec![
+        ("getblockchaininfo closed", vec![Answer::Close], false),
+        ("getblockchaininfo 503", vec![Answer::raw(503, "")], true),
+        ("listwallets closed", vec![ok_bci(), Answer::Close], false),
+        (
+            "listwallets 503",
+            vec![ok_bci(), Answer::raw(503, "")],
+            true,
+        ),
+    ];
+    for (case, rest, is_503) in cases {
+        let mut answers = vec![Answer::result(networkinfo(310_100))];
+        answers.extend(rest);
+        let (s, n, _) =
+            connect_with_answers(&format!("stop-2-{}", case.replace(' ', "-")), answers);
+        let want = if is_503 {
+            NodeState::NotReachable(Reason::U3)
+        } else {
+            NodeState::NotReachable(Reason::U2 { port: s.port() })
+        };
+        assert_eq!(*n.state(), want, "{case}");
+        assert_eq!(n.state().name(), "Node not reachable", "{case}");
+        assert!(n.state().shows_retry(), "{case}");
+    }
+}
+
+/// Added row (STOP 3a, PROVISIONAL): Node error writes the HTTP status as
+/// `HTTP <status>` and an RPC error as its code, a space, its message.
+#[test]
+fn stop_3_node_error_detail_form() {
+    let (s, n, _) = connect_with_answers("stop-3-http", vec![Answer::raw(500, "oops")]);
+    assert_eq!(
+        n.state().text().unwrap(),
+        format!(
+            "The node at 127.0.0.1:{} answered with an error: HTTP 500.",
+            s.port()
+        )
+    );
+    let (s, n, _) = connect_with_answers(
+        "stop-3-rpc",
+        vec![
+            Answer::result(networkinfo(310_100)),
+            Answer::rpc_error(500, -1, "unexpected failure"),
+        ],
+    );
+    assert_eq!(
+        n.state().text().unwrap(),
+        format!(
+            "The node at 127.0.0.1:{} answered with an error: -1 unexpected failure.",
+            s.port()
+        )
+    );
+}
+
+/// Added row (STOP 3c, PROVISIONAL): a JSON-RPC reply with a null `error`
+/// whose result lacks a field a check reads (or has another JSON type) is a
+/// body that is not a JSON-RPC reply at HTTP 200: Node error.
+#[test]
+fn stop_3_result_missing_field_is_http_200() {
+    let cases: Vec<(&str, Vec<Answer>)> = vec![
+        (
+            "no version",
+            vec![Answer::result(json!({"subversion": "/Satoshi/"}))],
+        ),
+        (
+            "version a string",
+            vec![Answer::result(json!({"version": "310100"}))],
+        ),
+        (
+            "no pruned",
+            vec![Answer::result(networkinfo(310_100)), {
+                let mut v = bci();
+                v.as_object_mut().unwrap().remove("pruned");
+                Answer::result(v)
+            }],
+        ),
+        (
+            "blocks a string",
+            vec![
+                Answer::result(networkinfo(310_100)),
+                Answer::result(bci_with(json!({"blocks": "324700"}))),
+            ],
+        ),
+    ];
+    for (case, answers) in cases {
+        let (s, n, _) =
+            connect_with_answers(&format!("stop-3c-{}", case.replace(' ', "-")), answers);
+        assert_eq!(n.state().name(), "Node error", "{case}");
+        assert_eq!(
+            n.state().text().unwrap(),
+            format!(
+                "The node at 127.0.0.1:{} answered with an error: HTTP 200.",
+                s.port()
+            ),
+            "{case}"
+        );
+    }
+}

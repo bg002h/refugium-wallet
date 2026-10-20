@@ -19,6 +19,9 @@ pub const DEFAULT_PORT: u16 = 38332;
 pub const ADDRESS: &str = "127.0.0.1";
 /// Shown under a field that differs from the latest Connect's value.
 pub const NOT_USED: &str = "Not used until you press Connect.";
+/// Shown under Port while it holds no port (D23-2 STOP 1, PROVISIONAL:
+/// §12.3 Fee rate's form; `design/agent-reports/gui-d23-2-stops-decided.md`).
+pub const PORT_REFUSAL: &str = "Port: from 1 to 65535.";
 
 /// The one network value (PMD-1): Signet in the binary; Regtest only behind
 /// the `test-regtest` feature, for the regtest rows.
@@ -206,7 +209,7 @@ pub enum Refusal {
     },
     /// A job other than a Connect runs only while the node is Synced.
     NotSynced,
-    /// The Port field holds no port (see the D23-2 STOP on the Port field).
+    /// The Port field holds no port (D23-2 STOP 1: [`PORT_REFUSAL`]).
     PortInvalid,
 }
 
@@ -318,13 +321,20 @@ impl Node {
         self.cookie_edited = true;
     }
 
-    /// The Port field's port, when it holds one.
+    /// The Port field's port, when it holds one: the text, spaces removed at
+    /// both ends, is digits only and from 1 to 65535 (D23-2 STOP 1, as §12.3's
+    /// Fee rate: leading zeros are read, no sign or other character is).
     pub fn port(&self) -> Option<u16> {
-        self.port_text
-            .trim()
-            .parse::<u16>()
-            .ok()
-            .filter(|p| *p != 0)
+        let t = self.port_text.trim();
+        if t.is_empty() || !t.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        t.parse::<u16>().ok().filter(|p| *p != 0)
+    }
+
+    /// [`PORT_REFUSAL`] under Port while it holds no port.
+    pub fn port_refusal(&self) -> Option<&'static str> {
+        self.port().is_none().then_some(PORT_REFUSAL)
     }
 
     /// Whether Connect can run now (no job runs and Port holds a port).

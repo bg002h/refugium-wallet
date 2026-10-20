@@ -19,6 +19,8 @@ export global NodeBridge {
     in property <bool> can-connect: true;
     in-out property <string> port;
     in-out property <string> cookie-file;
+    // Under Port while it holds no port (D23-2 STOP 1): "Port: from 1 to 65535."
+    in property <string> port-refusal;
     in property <string> port-note;
     in property <string> cookie-note;
     in property <string> challenge;
@@ -83,6 +85,7 @@ export component NodeScreen inherits Rectangle {
                             enabled: !NodeBridge.connecting;
                             edited(t) => { NodeBridge.edit-port(t); }
                         }
+                        if NodeBridge.port-refusal != "": Note { text: NodeBridge.port-refusal; }
                         if NodeBridge.port-note != "": Note { text: NodeBridge.port-note; }
                     }
                     ShownValue { label: "Sign in with"; value: "Cookie file"; }

@@ -200,6 +200,7 @@ fn refresh(app: &AppWindow, ctl: &NodeCtl) {
     if b.get_cookie_file().as_str() != n.cookie_field() {
         b.set_cookie_file(n.cookie_field().into());
     }
+    b.set_port_refusal(n.port_refusal().unwrap_or_default().into());
     b.set_port_note(n.port_note().unwrap_or_default().into());
     b.set_cookie_note(n.cookie_note().unwrap_or_default().into());
     b.set_challenge(n.challenge_line().unwrap_or_default().into());

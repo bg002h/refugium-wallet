@@ -445,3 +445,39 @@ fn node_fields_take_seed_rule() {
     port.set_accessible_value("ms10testsxxxxxxxx");
     assert_eq!(port.accessible_value().unwrap(), "", "ms1 refused");
 }
+
+/// Added row (STOP 1, `design/agent-reports/gui-d23-2-stops-decided.md`,
+/// PROVISIONAL): while Port is not a whole number from 1 to 65535, "Port: from
+/// 1 to 65535." shows under it and Connect and Retry are disabled; no call is
+/// made and the node state does not change.
+#[test]
+fn stop_1_node_screen_port_refusal() {
+    const PORT_TEXT: &str = "Port: from 1 to 65535.";
+    let sc = ScriptedCore::new();
+    sc.cookie("__cookie__:aaaa");
+    sc.fail(Method::GetNetworkInfo, Failure::NoReply);
+    let app = app_with(&sc);
+    open_node_screen(&app);
+    assert!(!has_label(&app, PORT_TEXT), "no text for the default");
+    by_label(&app, "Connect").invoke_accessible_default_action();
+    settle(&app);
+    assert_eq!(status(&app), "Node not reachable");
+    let calls = sc.events().len();
+    let port = by_role(&app, AccessibleRole::TextInput, "Port").unwrap();
+    for bad in ["", "abc", "0", "70000", " 38332x", "+38332"] {
+        port.set_accessible_value(bad);
+        assert!(has_label(&app, PORT_TEXT), "{bad:?}: the text under Port");
+        for label in ["Connect", "Retry"] {
+            let b = by_role(&app, AccessibleRole::Button, label).expect(label);
+            assert_eq!(b.accessible_enabled(), Some(false), "{bad:?}: {label}");
+            b.invoke_accessible_default_action();
+        }
+        assert!(!app.global::<NodeBridge>().get_connecting(), "{bad:?}");
+        assert_eq!(sc.events().len(), calls, "{bad:?}: no call");
+        assert_eq!(status(&app), "Node not reachable", "{bad:?}: state kept");
+    }
+    port.set_accessible_value(" 38332 ");
+    assert!(!has_label(&app, PORT_TEXT), "accepted: the text goes");
+    let connect = by_role(&app, AccessibleRole::Button, "Connect").unwrap();
+    assert_eq!(connect.accessible_enabled(), Some(true));
+}
