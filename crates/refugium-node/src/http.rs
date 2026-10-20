@@ -131,7 +131,8 @@ impl HttpCore {
 fn read_reply(stream: TcpStream) -> Result<(u16, Vec<u8>), Failure> {
     let mut r = BufReader::new(stream);
     let mut line = String::new();
-    if r.read_line(&mut line).map_err(|_| Failure::NoReply)? == 0 {
+    // A status line over MAX_LINE has no status: no reply.
+    if read_line(&mut r, &mut line, Failure::NoReply)? == 0 {
         return Err(Failure::NoReply);
     }
     let status = line
@@ -143,7 +144,7 @@ fn read_reply(stream: TcpStream) -> Result<(u16, Vec<u8>), Failure> {
     let mut chunked = false;
     loop {
         let mut h = String::new();
-        if r.read_line(&mut h).map_err(|_| Failure::NoReply)? == 0 {
+        if read_line(&mut r, &mut h, Failure::Http { status })? == 0 {
             return Err(Failure::NoReply);
         }
         let h = h.trim_end();
@@ -173,7 +174,7 @@ fn read_reply(stream: TcpStream) -> Result<(u16, Vec<u8>), Failure> {
     if chunked {
         loop {
             let mut size = String::new();
-            r.read_line(&mut size).map_err(|_| Failure::NoReply)?;
+            read_line(&mut r, &mut size, over_cap())?;
             let n = match usize::from_str_radix(size.trim().split(';').next().unwrap_or("0"), 16) {
                 Ok(n) => n,
                 Err(e) if *e.kind() == IntErrorKind::PosOverflow => return Err(over_cap()),
@@ -210,6 +211,21 @@ fn read_reply(stream: TcpStream) -> Result<(u16, Vec<u8>), Failure> {
         }
     }
     Ok((status, body))
+}
+
+/// Append one line of at most [`MAX_LINE`] bytes, its newline included, to
+/// `line`, returning how many bytes were read (0 at end of stream). A line
+/// that reaches MAX_LINE bytes with no newline is `over`, and nothing more of
+/// it is read.
+fn read_line<R: BufRead>(r: &mut R, line: &mut String, over: Failure) -> Result<usize, Failure> {
+    let n = r
+        .take(MAX_LINE)
+        .read_line(line)
+        .map_err(|_| Failure::NoReply)?;
+    if !line.ends_with('\n') && u64::try_from(n).is_ok_and(|n| n >= MAX_LINE) {
+        return Err(over);
+    }
+    Ok(n)
 }
 
 /// Append exactly `n` more bytes from `r` to `body`, growing it only as they
