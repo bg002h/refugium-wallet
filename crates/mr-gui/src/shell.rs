@@ -192,6 +192,7 @@ mod tests {
             Route::Restore,
             Route::Balance,
             Route::RoundReceive,
+            Route::Send,
         ] {
             assert_eq!(from_ui(to_ui(r)), r);
         }
