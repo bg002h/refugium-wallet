@@ -668,7 +668,7 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: build (lane D23, phase D23-0)
 - Status: deferred-minor
-- Owning phase: M-1 D23-1, N-1 ownerless (any later pin that removes `crates/mr-cli/src/create.rs`)
+- Owning phase: M-1 D23-1 (closed), N-1 ownerless (any later pin that removes `crates/mr-cli/src/create.rs`)
 - Source: whole-diff review, `design/agent-reports/whole-diff-gui-d23-0.md`; not fixed.
-- M-1 [plan] Row `api_runs_on_stack_bytes_worker` says "the helper the GUI will use is the one under test", which D23-0 cannot meet (the GUI worker is D23-1's `mr_call_uses_stack_bytes`). D23-0 tests its own `STACK_BYTES` helper; D23-1 owns the GUI worker.
+- M-1 [plan] Row `api_runs_on_stack_bytes_worker` says "the helper the GUI will use is the one under test", which D23-0 cannot meet (the GUI worker is D23-1's `mr_call_uses_stack_bytes`). D23-0 tests its own `STACK_BYTES` helper; D23-1 owns the GUI worker. Closed by D23-1's GREEN: `mr_call_uses_stack_bytes` (`crates/mr-gui/tests/worker.rs`) runs on `mr_gui::worker::mr_call`, the one helper every screen's `api` call uses, and checks its thread's stack is `STACK_BYTES` (the OS's report on Linux, and a 48 MiB frame probe on every OS).
 - N-1 [build] `wizard_texts.rs`'s `mr_checkout` still asserts `crates/mr-cli/src/create.rs` exists though no test reads it; its message would mislead if a later pin removes the file.

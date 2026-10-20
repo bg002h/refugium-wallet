@@ -7,10 +7,16 @@
 //! their models are built by the dashboard (U2) and create-wizard (U3) work, each
 //! in its own module, on top of plan A2 and A9 once the mr library API (plan M0)
 //! exists. Until then screens are fed from [`fixtures`].
+//!
+//! Lane D23 (the round on the built mr API): [`mr_panel`] shows what an mr
+//! call printed, and [`field_guard`] is the one input guard every field of
+//! the round uses.
 
 pub mod app;
 pub mod dashboard;
+pub mod field_guard;
 pub mod fixtures;
+pub mod mr_panel;
 pub mod network;
 pub mod node;
 pub mod profile;

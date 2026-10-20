@@ -2830,6 +2830,7 @@ dependencies = [
 name = "mr-gui"
 version = "0.1.0-dev"
 dependencies = [
+ "arboard",
  "i-slint-backend-testing",
  "i-slint-core",
  "libc",
