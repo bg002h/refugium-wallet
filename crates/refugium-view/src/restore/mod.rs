@@ -11,8 +11,9 @@
 //! or a reply of row R1 to R4, R12 or R13 to any job (row E18), which
 //! [`Node::results_epoch`] counts.
 //!
-//! This phase's STOPs (`design/agent-reports/gui-d23-4-stop-<n>.md`, each
-//! built provisionally until ruled): 1 (the fixture of another wallet's
+//! This phase's STOPs (`design/agent-reports/gui-d23-4-stop-<n>.md`,
+//! decided in `gui-d23-4-stops-decided.md`: 1 BOUND, 2 and 3 PROVISIONAL,
+//! FOLLOWUPS `gui-d23-4-provisional-stops`): 1 (the fixture of another wallet's
 //! plate; no product code), 2 (`<n>` in "Line <n>" and "Entry <n>" counts
 //! every line and entry shown, empty ones included) and 3 (a refused value
 //! stays in its field as typed and is not sent; Check is disabled while one

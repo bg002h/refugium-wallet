@@ -1167,3 +1167,138 @@ fn restore_fields_take_seed_rule() {
         assert_eq!(m.seat_check_values(), [seatcheck::parse(SC1).unwrap()]);
     }
 }
+
+// ---- D23-4 STOP decisions (`design/agent-reports/gui-d23-4-stops-decided.md`) --
+
+/// STOP 1 (BOUND, step 5's table): another wallet's plate under its own
+/// fingerprint is refused at verify with seat checks and without; the card
+/// declares fingerprints (FOLLOWUPS `gui-d23-4-stop-1-spec-text`).
+#[test]
+fn stop_1_foreign_plate_refused_either_way() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    for seat_checks in [&[][..], &[SC0, SC1][..]] {
+        let mut m = model(
+            CARD,
+            &[&format!("@0={PLATE0}"), &format!("@1={FOREIGN1}")],
+            seat_checks,
+        );
+        check(&mut m, &mut node, &sc, &api);
+        let s = m.step5(&node);
+        assert_eq!(
+            s.state,
+            Step5State::VerifyRefused(CallState::Refused),
+            "seat checks: {}",
+            seat_checks.len()
+        );
+        assert!(
+            s.lead[0].starts_with(
+                "mr: the seating rule fails: plate 2 at seat @1's path m/270028'/1'/1' carries \
+                 fingerprint 9a6a2580, but the card declares 5d388376 for seat @1: most likely \
+                 another wallet's plate"
+            ),
+            "{:?}",
+            s.lead
+        );
+        assert!(!m.watch_gate(&node).enabled);
+    }
+    assert_eq!(api.verifies().len(), 2);
+    assert!(api.exports().is_empty(), "export not run");
+}
+
+/// STOP 2 (PROVISIONAL A): `<n>` in "Line <n>" and "Entry <n>" counts every
+/// line and entry shown, blank lines and empty entries included.
+#[test]
+fn stop_2_numbers_count_empty_values() {
+    let m = model(&format!("\n{CARD}\n\nmk1qq"), &["", "   ", "xyz"], &[]);
+    assert_eq!(
+        m.card_refusals(),
+        ["Line 4 is not a card string: a card string begins with mr1."]
+    );
+    assert_eq!(m.plate_refusal(0), None);
+    assert_eq!(m.plate_refusal(1), None);
+    assert_eq!(
+        m.plate_refusal(2).as_deref(),
+        Some("Entry 3 is not an mk1 plate (it begins mk1).")
+    );
+    let m = model(CARD, &["", "[9a6a2580/270028h/1h/0h]tpub"], &[]);
+    assert_eq!(m.plate_refusal(1), Some(restore::record_refusal(2)));
+}
+
+/// STOP 3(i) (PROVISIONAL A): a refused card line stays in the field as
+/// typed (not cleared at an edit, a Check press or a step change) and gives
+/// no request value.
+#[test]
+fn stop_3_refused_line_stays_typed() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let typed = format!("{CARD}\n{SC0}");
+    let mut m = model(&typed, &[&format!("@0={PLATE0}")], &[]);
+    assert_eq!(m.card_field().text(), typed);
+    assert_eq!(m.card_values(), [CARD]);
+    let mut core = sc.clone();
+    assert!(big(|| m.check(&mut node, &mut core, &CLOCK, &api)).is_err());
+    assert!(m.open_step(3));
+    assert!(m.open_step(2));
+    assert_eq!(m.card_field().text(), typed, "kept as typed");
+    assert_eq!(m.card_refusals(), [restore::card_line_refusal(2)]);
+    assert!(api.verifies().is_empty(), "not sent");
+}
+
+/// STOP 3(ii) (PROVISIONAL A): Check is disabled while a value of steps 2
+/// to 4 is refused, with the first refusal's text in the steps' order, and
+/// with no text while no card line is given; nothing is sent.
+#[test]
+fn stop_3_check_disabled_while_refused() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let p0 = format!("@0={PLATE0}");
+    let p1 = format!("@1={PLATE1}");
+    type Case<'a> = (String, Vec<&'a str>, Vec<&'a str>, Option<String>);
+    let cases: [Case; 5] = [
+        // A refused card line, then a refused digest, plate and seat check.
+        (
+            format!("{CARD}\nmk1qq"),
+            vec![&p0, "xyz"],
+            vec!["nonsense"],
+            Some(restore::card_line_refusal(2)),
+        ),
+        (
+            CARD.to_owned(),
+            vec![&p0, "xyz"],
+            vec!["nonsense"],
+            Some(restore::DIGEST_REFUSAL.to_owned()),
+        ),
+        (
+            CARD.to_owned(),
+            vec![&p0, "xyz"],
+            vec!["nonsense"],
+            Some(restore::plate_refusal(2)),
+        ),
+        (
+            CARD.to_owned(),
+            vec![&p0, &p1],
+            vec![SC0, "nonsense"],
+            seatcheck::parse("nonsense").err().map(str::to_owned),
+        ),
+        // No card line: disabled with no text.
+        (" \n".to_owned(), vec![&p0, &p1], vec![SC0, SC1], None),
+    ];
+    for (i, (card, plates, seat_checks, reason)) in cases.into_iter().enumerate() {
+        let mut m = model(&card, &plates, &seat_checks);
+        if i == 1 {
+            m.edit_digest("12345");
+        }
+        let g = m.check_gate(&node);
+        assert!(!g.enabled, "case {i}");
+        assert_eq!(g.reason, reason, "case {i}");
+        assert!(m.verify_request().is_none(), "case {i}");
+        let mut core = sc.clone();
+        assert!(
+            big(|| m.check(&mut node, &mut core, &CLOCK, &api)).is_err(),
+            "case {i}"
+        );
+    }
+    assert!(api.verifies().is_empty(), "no mr call");
+    assert!(calls_after_connect(&sc).is_empty(), "no Core call");
+}
