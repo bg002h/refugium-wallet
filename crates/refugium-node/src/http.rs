@@ -26,6 +26,13 @@ pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// that is not a JSON-RPC reply: `Failure::Http` with the reply's status.
 pub const MAX_BODY: usize = 64 * 1024 * 1024;
 
+/// The longest reply line read (the status line, a header line, a chunk-size
+/// line), in bytes with its newline: 64 KiB (FOLLOWUPS
+/// `fix-http-cap-whole-diff-deferred-minors` M-1). A line that reaches it
+/// with no newline is refused: a status line is no reply, any later line a
+/// body that is not a JSON-RPC reply (`Failure::Http` with the status).
+pub const MAX_LINE: u64 = 64 * 1024;
+
 /// How a value signs its requests.
 #[derive(Clone, Debug)]
 enum Signing {
