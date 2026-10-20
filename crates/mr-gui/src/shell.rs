@@ -68,9 +68,9 @@ pub fn install(
     dashboard::install(app, &view);
     wizard::install(app, &view);
     round_fields::install(app, Rc::new(SystemClipboard::default()));
-    let node = node_screen::install(app, &view, node, clock);
+    let node = node_screen::install(app, &view, node, clock.clone());
     create_round::install(app, node.clone());
-    restore_round::install(app, node);
+    restore_round::install(app, node, clock);
     refresh(app, &view.borrow());
     view
 }

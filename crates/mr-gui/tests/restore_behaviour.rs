@@ -73,9 +73,16 @@ fn route(app: &AppWindow) -> Route {
 /// Run the event loop until no job and no mr call runs. The timer asks to
 /// quit at most once (FOLLOWUPS `gui-settle-early-quit-flake`).
 fn settle(app: &AppWindow) {
-    let busy = |a: &AppWindow| {
-        a.global::<NodeBridge>().get_job_running() || a.global::<RoundBridge>().get_mr_running() > 0
-    };
+    settle_until(app, |a| {
+        !a.global::<NodeBridge>().get_job_running()
+            && a.global::<RoundBridge>().get_mr_running() == 0
+    });
+}
+
+/// Run the event loop until `done` holds (a run waiting at item 3's screen
+/// still holds the job lock, so `settle` would wait for ever).
+fn settle_until(app: &AppWindow, done: fn(&AppWindow) -> bool) {
+    let busy = move |a: &AppWindow| !done(a);
     let weak = app.as_weak();
     let deadline = Instant::now() + Duration::from_secs(60);
     let t = Timer::default();
@@ -92,7 +99,7 @@ fn settle(app: &AppWindow) {
     });
     slint::run_event_loop_until_quit().unwrap();
     t.stop();
-    assert!(!busy(app), "a job or an mr call did not end");
+    assert!(!busy(app), "the wait did not end");
 }
 
 fn by_role(app: &AppWindow, role: AccessibleRole, label: &str) -> Option<ElementHandle> {
@@ -318,7 +325,7 @@ fn restore_rail_six_steps() {
     settle(&app);
     assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
     press(&app, "Watch this setup");
-    settle(&app);
+    settle_until(&app, |a| a.global::<RestoreBridge>().get_s6_kind() == 2);
     assert_eq!(b.get_step(), 6, "Watch this setup opens step 6");
     assert!(has_label(&app, WALLET_FILE), "the wallet-file screen");
     assert!(by_role(&app, AccessibleRole::Button, "Create the wallet").is_some());
