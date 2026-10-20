@@ -5,7 +5,11 @@
 > background watching, an automatic rescan on doubt and one setup per session): the
 > rows draft 24 removed are listed in the lane, its new rules have rows, and plan
 > review r3's Importants are folded or settled (record
-> `design/agent-reports/gui-plan-d24-refold.md`). Draft 9 added §5's lane D23, the
+> `design/agent-reports/gui-plan-d24-refold.md`). Draft 10's Mint rulings fold adds
+> Brian's rulings MR-1 (a consent tick at step 4 runs a Mint job) and MR-2 (a failed
+> re-Mint keeps the earlier card) of 2026-10-19, D23-3's rows
+> `create_consent_tick_is_a_mint` and `create_remint_failure_keeps_card`, and the UI
+> spec's erratum D24-E1 (record `design/agent-reports/gui-plan-d24-mint-rulings.md`). Draft 9 added §5's lane D23, the
 > build of UI spec draft 23 (create steps 1 to 5, restore from plates to a watch-only
 > wallet, Balance, Receive and an unsigned PSBT, on signet; refugium-wallet PR 20, main
 > 54d35b3) as a **slim plan** (Brian, 2026-10-19: the spec holds every decision, the
@@ -136,7 +140,7 @@
 | SeedHammer fork | `bg002h/seedhammer` main | be00ef8 |
 | Framework spike | `/mnt/project-files/desktop-app/` (RECOMMENDATION.md, spike/) | 2026-10-05 |
 | Framework addendum | `bg002h/refugium-wallet` `design/SPEC_framework_slint.md` (cited "addendum G-n", "O-n" and "P-n") | draft 22 (R0 loop closed at 0C/0I, R0-20), the adopted draft: refugium-wallet PR 3, head commit 12d81b1c183006a83c19c19f074600f7adfe088f, merged at a8dd5f2 (addendum P-5; R4-N1) |
-| UI spec, lane D23 | `bg002h/refugium-wallet` `design/SPEC_ui_refugium_wallet.md` | draft 24 at main b11fae88 (PR 22), frozen at draft 24 |
+| UI spec, lane D23 | `bg002h/refugium-wallet` `design/SPEC_ui_refugium_wallet.md` | draft 24 at main b11fae88 (PR 22), frozen at draft 24 with one erratum, D24-E1 (ruling MR-1) |
 | mr-codec, lane D23 | `bg002h/mnemonic-refugium` master | 922027fe (PR 104, the codec API; `design/SPEC_mr_codec_api.md` identical to 94757414's) |
 | Recon behind this plan | `/mnt/project-files/ui-brainstorm/plan-recon/R-mr-code.md`, `R-engrave-fork.md`, `R-app-infra.md` | 2026-10-05 |
 
@@ -2980,7 +2984,8 @@ rulings that changed spec text) into its body text and keeps no errata, so no ru
 of this lane binds over the spec any more; the rulings that decide points draft 24
 leaves open are in "D23 rulings", each marked whether it stands or draft 24
 superseded it. The spec is frozen at draft 24: a plan need against its text is a STOP,
-not an erratum. Draft 10 of this plan is the re-fold onto draft 24 (record
+not an erratum. The one exception is erratum D24-E1 (Brian's ruling MR-1, "D23
+rulings"), marked in the spec's text by its id; the spec, with it, binds. Draft 10 of this plan is the re-fold onto draft 24 (record
 `design/agent-reports/gui-plan-d24-refold.md`); the rows draft 24 removed are listed
 in "D23 rows removed by draft 24". Drafts 1 to 8's phases above are unchanged; this
 lane does not build any of them, and where it overlaps one (plan A1, plan A4, plan U1,
@@ -2988,8 +2993,9 @@ plan U3, plan U6) the spec's "Where this differs from plan A1/A4" paragraphs (§
 bind this round.
 
 **Starts from.** refugium-wallet main b11fae88 (UI spec draft 24 merged, PR 22; the
-plan branch's spec equals it: `git diff b11fae88 -- design/SPEC_ui_refugium_wallet.md`
-is empty after this plan's merge of main); UI spec draft 24 at b11fae88 (reviewed r1
+plan branch's spec equals it but for erratum D24-E1: `git diff b11fae88 --
+design/SPEC_ui_refugium_wallet.md` shows only D24-E1's lines after this plan's merge of
+main); UI spec draft 24 at b11fae88 (reviewed r1
 and r2, 0 C / 0 I at r2; open Minors in `design/FOLLOWUPS.md`, dispositions below);
 mnemonic-refugium master 922027fe (PR 104, the codec API);
 `design/SPEC_mr_codec_api.md` at 922027fe, identical to 94757414's (`git diff 94757414
@@ -3489,7 +3495,7 @@ records) unless named:
 | `create_cleared_text_lifetime` | PMD-7j | the "Cleared…" text goes when the field is next edited | |
 | `create_step4_mint_disabled` | §8.3 Gating; JC-7, JC-8; JOB-1 | without a record for every seat or a Synced node: Mint disabled with "Mint waits for a key record for every seat and a synced node (Node: <state>)."; with both, while a job runs (a fake job of each other kind holding the lock, each case named, a Run among them): disabled with that job's line, for a Run "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends."; enabled when none runs | a Mint gated on the records and Synced only (enabled during a Restore run: two jobs at once) |
 | `create_step4_request_tip` | §8.3 step 4; JOB-2; jobs table (Mint) | Mint is a job: its first call is `getblockchaininfo`, then `api::create` with `height` and `time` that reply's `blocks` and `mediantime` (324,700 and 1,790,985,704, while the session tip is a Connect's, blocks 100); while it runs, Mint's line "Refugium is minting the card."; no other Core call | a Mint that uses the session tip without its own read (`height` 100) |
-| `create_mint_tip_read_fails` | R14, R10, E34, E24 | with no card on screen: a Mint whose `getblockchaininfo` fails check 6 (block 10 of 20): no `api::create` call, "Your node is still syncing (block 10 of 20). Press Mint when it has caught up." in place of the result, Mint enabled again, the node state Synced; an RPC error to it (row R10): the text beginning "Bitcoin Core answered getblockchaininfo with an error: ", Mint enabled again (Mint pressed again on a Minted card, then row R10 or R14, is undecided in draft 24, FOLLOWUPS `ui-spec-d24-r2-node-restore-deferred-minors` M-7: no case here) | a Mint that calls `api::create` at the session tip when its own read fails, and a failure that leaves Mint disabled |
+| `create_mint_tip_read_fails` | R14, R10, E34, E24 | with no card on screen: a Mint whose `getblockchaininfo` fails check 6 (block 10 of 20): no `api::create` call, "Your node is still syncing (block 10 of 20). Press Mint when it has caught up." in place of the result, Mint enabled again, the node state Synced; an RPC error to it (row R10): the text beginning "Bitcoin Core answered getblockchaininfo with an error: ", Mint enabled again (on a Minted card: `create_remint_failure_keeps_card` (D23-3), ruling MR-2) | a Mint that calls `api::create` at the session tip when its own read fails, and a failure that leaves Mint disabled |
 | `create_step4_minted` | §8.3 What step 4 shows | code 0 with a card: Minted, "Set id", "Card digest", each card string on its own line, then the panel, the "exist only on this screen" text and the two buttons | |
 | `create_step4_typed_letter_amber` | §8.3 The seed's letter; JC-12 | on Minted, each stdout line beginning `seat ` and containing `typed, not checked against a seed` repeated in amber above the panel | |
 | `create_step4_save_text_file` | §8.3 Minted; PMD-4; ruling R3 | "Save as text file…" opens PMD-4's dialog with the path field holding `kit-notes.txt` in the home directory; "Save" writes the panel's lines in order as UTF-8; an existing file at the path asks before replacing it, and "Go back" writes nothing; after a save the close question counts the card as saved (closing asks nothing); after a save, a change (`create_change_after_minted`) and a new Mint, closing asks the close question again, and saving that card ends it; a Mint again with no change (`create_step4_mint_twice`, the same card) keeps it saved | |
@@ -3497,9 +3503,11 @@ records) unless named:
 | `create_step4_wrong_path_refusal` | §8.3 code 1; JC-3 | `REC1` given for seat @0: code 1, mr's "seat @0: … is at …, not at this seat's path …" line, the `--keys` legend | |
 | `create_step4_mint_twice` | §8.3; JC-9 | the same inputs give the same card | |
 | `create_step4_consents` | §8.3 Consents; FOLLOWUPS r1 create M-2 | the `--same-seed` fixture below: the `mr: ` line names `--same-seed`; Advanced shows the tick for `same_seed`, which re-runs with the field set and mints (set id `a7ff7335fd5c15ce`, card digest `10f0160bf51b65c7`); only the four consents are ever offered; ticks kept for the session | |
+| `create_consent_tick_is_a_mint` | §8.3 Consents at step 4 (erratum D24-E1); ruling MR-1; jobs table (Mint); JOB-1, JOB-2; R14, E34 | the `--same-seed` fixture below, in Advanced: a Mint whose `getblockchaininfo` reply gives blocks 324,699 and mediantime 1,790,985,104 ends in mr's `--same-seed` refusal, with the tick for `same_seed`. (a) The tick runs a Mint job: its first Core call is a second `getblockchaininfo`, whose reply gives blocks 324,700 and mediantime 1,790,985,704; then `api::create` with `same_seed` set, `height` 324,700 and `time` 1,790,985,704, which mints (set id `a7ff7335fd5c15ce`); while it runs, Mint and the tick are disabled with "Refugium is minting the card.". (b) The tick's `getblockchaininfo` reply fails check 5, 6 or 7 (chain `main`; block 10 of 20; a tip 7,201 seconds old), each case named: no `api::create` call after the refusal's, row R14's text with "press Mint" in place of the result (for check 6 "Your node is still syncing (block 10 of 20). Press Mint when it has caught up."), Mint enabled again, the node state Synced, the tick still ticked; Mint pressed then, with a passing reply, calls `api::create` with `same_seed` set. (c) While a fake Run holds the job lock, the tick is disabled with the Run's line "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends." and ticking it makes no call | a tick that makes a bare `api::create` call at the last Mint's tip (`height` 324,699, no `getblockchaininfo` of its own, and a card minted in case (b)); a tick left enabled while another job runs (two jobs at once) |
 | `create_step4_guided_consent_text` | §8.3 Consents | in Guided, the same fixture's refusal shows mr's text and "Switch to Advanced to consent, or change the setup." | |
 | `create_step4_minted_seeds_legend` | §4.1.1 Minted; JC-6 | the Minted `--seeds` legend line | |
 | `create_change_after_minted` | §8.3 Gating | any change after Minted returns to step 4 and clears the card | |
+| `create_remint_failure_keeps_card` | §8.3 Gating (only a change to steps 1 to 3 clears a Minted card); ruling MR-2; R10, R14, E24, E34 | Minted with the API spec's example (`api_create_spec_example_card`: set id `c28a084c0fcb06a1`, card digest `7cd98b1f15bf0b1b`), not saved; Mint pressed again, and its `getblockchaininfo` gets (a) the RPC error -1 "x" (row R10) or (b) a reply failing check 6, block 10 of 20 (row R14), each case named: no `api::create` call for that Mint; the text beginning "Bitcoin Core answered getblockchaininfo with an error: ", or "Your node is still syncing (block 10 of 20). Press Mint when it has caught up."; Mint enabled again; and the earlier card stays: "Set id" `c28a084c0fcb06a1`, "Card digest" `7cd98b1f15bf0b1b`, the card string and the panel shown, step 5 still open, "Save as text file…" enabled and writing the earlier card's panel lines, and closing asks the close question. (c) Case (b) after that card was saved: closing asks nothing. (d) Then a step 1 change (the preset to `2of3-heir`): the wizard is at step 4 with no card, and step 5 is closed (`create_change_after_minted`) | a failed re-Mint that clears the earlier card or puts its error in the card's place (no card, "Save as text file…" gone, step 5 closed); a kept card that a later change to steps 1 to 3 does not clear |
 | `create_waits_when_not_synced` | N6, E18 (Create's side); §8.3 Gating | after a reply of row R1 to a fake Balance read (Node not reachable): Mint disabled with "Mint waits for a key record for every seat and a synced node (Node: Node not reachable)." and step 3's path line replaced by "The path for each seat's key shows once your node is synced (Node: Node not reachable).", no call made; after a Connect gives Synced, both are as for a Synced node again | a Create gated on draft 23's Reconnecting flag, which Node not reachable never sets (Mint stays enabled) |
 | `create_minted_kept_on_node_change` | E18, E25; §8.3 Gating (a Minted card stays) | Minted, then a reply of row R13 to a fake Balance read (Node not reachable), then a Connect (row E25) giving Synced: through both, the card, "Set id", "Card digest", the panel and "Save as text file…" stay; Mint waits while the node is not Synced; after the Connect the same card is shown | a card cleared with steps 5 and 6's results by row E18 or E25 |
 | `create_step5_kits` | §8.3 What step 5 shows | from the first line beginning `kit ` up to, not including, `closing checklist:`, as printed, under "Kits" | |
@@ -3533,8 +3541,9 @@ bacon at seats @0 and @1 (paths `m/270028'/1'/0'` and `/1'`), flag at @2, zebra 
 mr exits 1 with the last line "mr: seats @0 and @1 hold one seed (equal master
 fingerprints) inside one `thresh`: one seed then supplies several of the signatures
 the path requires, so the quorum is weaker than it looks; pass `--same-seed` to
-accept", and with `same_seed` set exits 0 with the set id and digest above. A
-different value at RED is a STOP.
+accept", and with `same_seed` set exits 0 with the set id and digest above. At the
+tip 324,699 / 1,790,985,104 (`create_consent_tick_is_a_mint`'s first Mint) it exits 1
+with the same last line. A different value at RED is a STOP.
 
 GREEN: every row passes; `crates/refugium-view/src/fixtures/wizard.rs`'s stand-in
 create texts that §8.4 lists are now asserted equal to mr's at 922027fe (the stand-in
@@ -4006,11 +4015,11 @@ has at least one test; the totals are under the table.
 | Replies after Connect (§4.2.1) | R6 | `reply_r6_already_loaded` (D23-2) |
 | Replies after Connect (§4.2.1) | R8 | `reply_r8_core_refused` (D23-2) |
 | Replies after Connect (§4.2.1) | R9 | `reply_r9_not_built` (D23-2); `send_fields_after_error` (D23-7); `send_not_built` (D23-7) |
-| Replies after Connect (§4.2.1) | R10 | `reply_r10_job_error` (D23-2); `create_mint_tip_read_fails` (D23-3); `balance_node_not_reachable` (D23-6); `send_fields_after_error` (D23-7) |
+| Replies after Connect (§4.2.1) | R10 | `reply_r10_job_error` (D23-2); `create_mint_tip_read_fails` (D23-3); `create_remint_failure_keeps_card` (D23-3); `balance_node_not_reachable` (D23-6); `send_fields_after_error` (D23-7) |
 | Replies after Connect (§4.2.1) | R11 | `reply_r11_result_used` (D23-2) |
 | Replies after Connect (§4.2.1) | R12 | `cookie_read_before_every_request` (D23-2); `reply_r12_cookie_unreadable` (D23-2); `regtest_restart_gives_node_not_reachable` (D23-2); `watch_item7_cookie_after_last_reply` (D23-5); `balance_node_not_reachable` (D23-6) |
 | Replies after Connect (§4.2.1) | R13 | `cookie_read_before_every_request` (D23-2); `reply_r13_cookie_changed` (D23-2); `regtest_restart_gives_node_not_reachable` (D23-2); `watch_item7_cookie_after_last_reply` (D23-5); `balance_node_not_reachable` (D23-6) |
-| Replies after Connect (§4.2.1) | R14 | `reply_r14_tip_check` (D23-2); `create_mint_tip_read_fails` (D23-3); `run_e34_r14_tip_check` (D23-5); `balance_node_not_reachable` (D23-6); `send_fields_after_error` (D23-7) |
+| Replies after Connect (§4.2.1) | R14 | `reply_r14_tip_check` (D23-2); `create_mint_tip_read_fails` (D23-3); `create_consent_tick_is_a_mint` (D23-3); `create_remint_failure_keeps_card` (D23-3); `run_e34_r14_tip_check` (D23-5); `balance_node_not_reachable` (D23-6); `send_fields_after_error` (D23-7) |
 | Node states (§4.2.1) | N1 | `node_states_table` (D23-2); `node_screen_only_when_defaults_fail` (D23-2) |
 | Node states (§4.2.1) | N2 | `synced_means_checks_1_to_9` (D23-2); `node_states_table` (D23-2) |
 | Node states (§4.2.1) | N3 | `check_1_cookie_unreadable` (D23-2); `check_2_not_reachable` (D23-2); `check_2_http_503_shutting_down` (D23-2); `check_2a_starting` (D23-2); `check_3_wrong_credentials` (D23-2); `checks_no_rerun_by_themselves` (D23-2); `node_states_table` (D23-2); `node_screen_only_when_defaults_fail` (D23-2); `node_screen_state_text_and_retry` (D23-2) |
@@ -4022,8 +4031,8 @@ has at least one test; the totals are under the table.
 | Node rules and jobs (§4.2.1) | NODE-2 | `default_cookie_paths` (D23-2) |
 | Node rules and jobs (§4.2.1) | NODE-3 | `job_values_latest_connect` (D23-2); `node_screen_state_text_and_retry` (D23-2) |
 | Node rules and jobs (§4.2.1) | NODE-4 | `signet_challenge_shown_not_compared` (D23-2); `session_tip_latest_job` (D23-2); `node_screen_state_text_and_retry` (D23-2); `regtest_core26_checks_pass` (D23-2); `create_step3_path_line` (D23-3) |
-| Node rules and jobs (§4.2.1) | JOB-1 | `one_core_job_at_a_time` (D23-2); `job_ends_at_its_last_call_or_its_row` (D23-2); `node_screen_state_text_and_retry` (D23-2); `create_step4_mint_disabled` (D23-3); `check_export_after_verify_only` (D23-4); `check_waits_for_synced` (D23-4); `run_inputs_disabled_per_job` (D23-5); `run_e02_open_step_during_job_disabled` (D23-5); `run_e03_open_step_no_job` (D23-5); `balance_reads` (D23-6); `receive_shown_only_when` (D23-6); `send_build_enabled` (D23-7) |
-| Node rules and jobs (§4.2.1) | JOB-2 | `cookie_read_before_every_request` (D23-2); `reply_r14_tip_check` (D23-2); `create_step4_request_tip` (D23-3); `check_export_after_verify_only` (D23-4); `watch_item7_cookie_after_last_reply` (D23-5); `balance_reads` (D23-6); `receive_api_address_request` (D23-6); `send_build_order` (D23-7) |
+| Node rules and jobs (§4.2.1) | JOB-1 | `one_core_job_at_a_time` (D23-2); `job_ends_at_its_last_call_or_its_row` (D23-2); `node_screen_state_text_and_retry` (D23-2); `create_step4_mint_disabled` (D23-3); `create_consent_tick_is_a_mint` (D23-3); `check_export_after_verify_only` (D23-4); `check_waits_for_synced` (D23-4); `run_inputs_disabled_per_job` (D23-5); `run_e02_open_step_during_job_disabled` (D23-5); `run_e03_open_step_no_job` (D23-5); `balance_reads` (D23-6); `receive_shown_only_when` (D23-6); `send_build_enabled` (D23-7) |
+| Node rules and jobs (§4.2.1) | JOB-2 | `cookie_read_before_every_request` (D23-2); `reply_r14_tip_check` (D23-2); `create_step4_request_tip` (D23-3); `create_consent_tick_is_a_mint` (D23-3); `check_export_after_verify_only` (D23-4); `watch_item7_cookie_after_last_reply` (D23-5); `balance_reads` (D23-6); `receive_api_address_request` (D23-6); `send_build_order` (D23-7) |
 | Step 6's run state (§12.1) | E1 | `run_e01_input_change_clears_results` (D23-5); `balance_shown_only_when` (D23-6) |
 | Step 6's run state (§12.1) | E2 | `run_inputs_disabled_per_job` (D23-5); `run_e02_open_step_during_job_disabled` (D23-5) |
 | Step 6's run state (§12.1) | E3 | `run_e03_open_step_no_job` (D23-5) |
@@ -4041,13 +4050,13 @@ has at least one test; the totals are under the table.
 | Step 6's run state (§12.1) | E20 | `run_e20_r6_loaded` (D23-5); `regtest_restore_loading_and_loaded` (D23-5) |
 | Step 6's run state (§12.1) | E22 | `run_e22_r8_core_refused` (D23-5); `regtest_restore_loading_and_loaded` (D23-5) |
 | Step 6's run state (§12.1) | E23 | `run_e23_r11_result_used` (D23-5) |
-| Step 6's run state (§12.1) | E24 | `create_mint_tip_read_fails` (D23-3); `run_e24_r10_job_error` (D23-5); `balance_shown_only_when` (D23-6); `balance_node_not_reachable` (D23-6); `send_fields_after_error` (D23-7) |
+| Step 6's run state (§12.1) | E24 | `create_mint_tip_read_fails` (D23-3); `create_remint_failure_keeps_card` (D23-3); `run_e24_r10_job_error` (D23-5); `balance_shown_only_when` (D23-6); `balance_node_not_reachable` (D23-6); `send_fields_after_error` (D23-7) |
 | Step 6's run state (§12.1) | E25 | `create_minted_kept_on_node_change` (D23-3); `check_waits_when_not_reachable` (D23-4); `run_e25_connect` (D23-5); `regtest_restart_during_import` (D23-5); `balance_shown_only_when` (D23-6) |
 | Step 6's run state (§12.1) | E26 | `run_e26_r11_no_run` (D23-5) |
 | Step 6's run state (§12.1) | E29 | `run_e29_other_setup` (D23-5) |
 | Step 6's run state (§12.1) | E30 | `watch_item5_scanning` (D23-5); `run_e30_scanning` (D23-5); `regtest_scanning_ends_run` (D23-5) |
 | Step 6's run state (§12.1) | E33 | `run_e33_r9_not_built` (D23-5); `send_fields_after_error` (D23-7); `send_not_built` (D23-7) |
-| Step 6's run state (§12.1) | E34 | `create_mint_tip_read_fails` (D23-3); `run_e34_r14_tip_check` (D23-5); `balance_shown_only_when` (D23-6); `balance_node_not_reachable` (D23-6); `send_fields_after_error` (D23-7) |
+| Step 6's run state (§12.1) | E34 | `create_mint_tip_read_fails` (D23-3); `create_consent_tick_is_a_mint` (D23-3); `create_remint_failure_keeps_card` (D23-3); `run_e34_r14_tip_check` (D23-5); `balance_shown_only_when` (D23-6); `balance_node_not_reachable` (D23-6); `send_fields_after_error` (D23-7) |
 | Session (§12.1) | FACTS | `watch_item4_sets_session_setup` (D23-5); `run_facts_session` (D23-5) |
 | Session (§12.1) | ONE-1 | `watch_item4_sets_session_setup` (D23-5); `run_e05_watch_this_setup` (D23-5); `run_e29_other_setup` (D23-5); `run_one_setup_mint_free` (D23-5) |
 | Session (§12.1) | ELAP-1 | `elapsed_display_text` (D23-5); `elapsed_display_redraw_no_call` (D23-5) |
@@ -4137,7 +4146,7 @@ has at least one test; the totals are under the table.
 | Send journeys (§12.3) | JS-13 | `send_amount_field` (D23-7); `send_fee_field` (D23-7) |
 | Send journeys (§12.3) | JS-14 | `send_not_signed_documentation` (D23-7) |
 
-Totals: Checks table (§4.2.1): 11 rows, 13 row-test links; Node not reachable reasons (§4.2.1): 7 rows, 14 row-test links; Replies after Connect (§4.2.1): 12 rows, 35 row-test links; Node states (§4.2.1): 7 rows, 33 row-test links; Node rules and jobs (§4.2.1): 6 rows, 37 row-test links; Step 6's run state (§12.1): 24 rows, 65 row-test links; Session (§12.1): 3 rows, 8 row-test links; Step 5 states (§12.1): 5 rows, 6 row-test links; Balance and Receive (§12.2): 15 rows, 30 row-test links; Send (§12.3): 13 rows, 35 row-test links; Create journeys (§8.3): 12 rows, 14 row-test links; Restore journeys (§12.1): 26 rows, 38 row-test links; Send journeys (§12.3): 14 rows, 15 row-test links.
+Totals: Checks table (§4.2.1): 11 rows, 13 row-test links; Node not reachable reasons (§4.2.1): 7 rows, 14 row-test links; Replies after Connect (§4.2.1): 12 rows, 38 row-test links; Node states (§4.2.1): 7 rows, 33 row-test links; Node rules and jobs (§4.2.1): 6 rows, 39 row-test links; Step 6's run state (§12.1): 24 rows, 68 row-test links; Session (§12.1): 3 rows, 8 row-test links; Step 5 states (§12.1): 5 rows, 6 row-test links; Balance and Receive (§12.2): 15 rows, 30 row-test links; Send (§12.3): 13 rows, 35 row-test links; Create journeys (§8.3): 12 rows, 14 row-test links; Restore journeys (§12.1): 26 rows, 38 row-test links; Send journeys (§12.3): 14 rows, 15 row-test links.
 
 #### D23 rows removed by draft 24
 
@@ -4304,7 +4313,7 @@ the rule named. **Closed**: an earlier fold closed it; the named test confirms.
 | d24 r1 create-balance-send M-2 (the read line has no date) | Deferred-minor (text) | D23-6 | none |
 | d24 r1 create-balance-send M-3 (step 3's path line after a Retry gives Synced) | Deferred-minor (text; the next step 3 opening redraws it) | D23-3 | none |
 | d24 r1 create-balance-send M-4 (Mint's tip not age-checked) | Settled by draft 24 (review r1 I-1: rows R14 and E34) | D23-3 | `create_step4_request_tip`, `create_mint_tip_read_fails` |
-| d24 r1 create-balance-send M-5 (the consent tick: a Mint job or a bare call) | Deferred-minor (undecided; `create_step4_consents` passes either way; the D23-3 implementer STOPs if the build needs it) | D23-3 | none |
+| d24 r1 create-balance-send M-5 (the consent tick: a Mint job or a bare call) | Settled by ruling MR-1 (a Mint job; erratum D24-E1) | D23-3 | `create_consent_tick_is_a_mint` |
 | d24 r1 create-balance-send M-6 ("Send everything" with no confirmed output) | Deferred-minor (fails closed: Not built) | D23-7 | none |
 | d24 r1 create-balance-send M-7 (Pay to has no trim rule) | PMD-7s already decides it | D23-7 | `send_payto_trim` |
 | d24 r1 create-balance-send M-8 (Review and Save after rows E1 and E25) | Deferred-minor (undecided text; fails closed: Send is disabled) | D23-7 | none |
@@ -4312,14 +4321,14 @@ the rule named. **Closed**: an earlier fold closed it; the named test confirms.
 | d24 r1 create-balance-send N-1 (Receive's "same conditions") | Deferred-minor (text) | D23-6 | none |
 | d24 r1 create-balance-send N-2 (item 1 names no Node error or Not connected text) | Deferred-minor (text) | D23-6 | none |
 | d24 r1 create-balance-send N-3 (a negative `getbalances` difference) | Deferred-minor (text) | D23-6 | none |
-| d24 r1 create-balance-send N-4 (row E24 for a Mint with a Minted card) | Deferred-minor (undecided; no row asserts it; the D23-3 implementer STOPs if the build needs it) | D23-3 | none |
+| d24 r1 create-balance-send N-4 (row E24 for a Mint with a Minted card) | Settled by ruling MR-2 (the earlier card stays; no spec text affected) | D23-3 | `create_remint_failure_keeps_card` |
 | d24 r2 node-restore M-1 (no reply between two calls of one Connect) | Deferred-minor (fails closed: Node error, Retry) | D23-2 | none |
 | d24 r2 node-restore M-2 (HTTP 503 "Work queue depth exceeded") | Deferred-minor (fails closed: a rescan) | D23-2 | none |
 | d24 r2 node-restore M-3 (status bar "Synced" beside row R14's text) | Deferred-minor (text only) | D23-2 | none |
 | d24 r2 node-restore M-4 (does a failed R14 read set the session tip) | Deferred-minor (fails closed; `session_tip_latest_job` asserts only reads that passed) | D23-2 | none |
 | d24 r2 node-restore M-5 ("any amount shown" against Balance's kept amounts) | Deferred-minor (text) | D23-6 | none |
 | d24 r2 node-restore M-6 (the read line has no date) | Deferred-minor (text; as create-balance-send M-2) | D23-6 | none |
-| d24 r2 node-restore M-7 (a re-pressed Mint ended by row R10 or R14) | Deferred-minor (undecided; no row asserts it; the D23-3 implementer STOPs if the build needs it) | D23-3 | none |
+| d24 r2 node-restore M-7 (a re-pressed Mint ended by row R10 or R14) | Settled by ruling MR-2 (the earlier card stays; no spec text affected) | D23-3 | `create_remint_failure_keeps_card` |
 | d24 r2 node-restore N-1 (the challenge line when check 5 failed) | Deferred-minor (text; no row asserts it) | D23-2 | none |
 
 #### D23 rulings (Brian 2026-10-19)
@@ -4421,6 +4430,23 @@ binds; **Superseded**: draft 24 removed or replaced what it ruled).
     inventory and the start screen's phase (D23-2) are in "Existing tests and
     goldens". No spec text affected.
   - The r2 fold's errata: D23-E12 (Balance refreshed when a Rescan ends) superseded by draft 24 (S1 and S2: no Rescan, no timer; generalised as §12.2 "No amount read before the latest run reached Watching is ever shown", `balance_no_amount_read_before_watching`); D23-E13 (Receive follows Balance) folded (§12.2 Receive).
+
+- **Rulings on the Mint (Brian 2026-10-19; record
+  `design/agent-reports/gui-plan-d24-mint-rulings.md`).**
+  - **Ruling MR-1** (FOLLOWUPS d24 r1 create-balance-send M-5); folded (erratum
+    D24-E1: §8.3 "Consents at step 4", §4.2.1 "No background watching" and the jobs
+    table): the step 4 consent tick that leads to `api::create` runs as a Mint job,
+    with its own `getblockchaininfo` tip read and checks 5 to 7 (row R14), under "One
+    Core job at a time"; never a bare `api::create` call
+    (`create_consent_tick_is_a_mint` (D23-3)).
+  - **Ruling MR-2** (FOLLOWUPS d24 r1 create-balance-send N-4, d24 r2 node-restore
+    M-7); stands, no spec text affected (§8.3 Gating: "only a change to steps 1 to 3
+    clears" a Minted card; the ruling decides that rows E24 and E34's "in place of
+    that job's result" do not replace it): Mint pressed again on a Minted card that
+    then ends by row R10 or R14, or by any other failure, keeps the earlier card; a
+    failed job changes nothing. A change to steps 1 to 3 still clears the card, so the
+    kept card always matches the current inputs (`create_remint_failure_keeps_card`
+    (D23-3)).
 
 #### D23 cross-repo asks filed with this draft
 

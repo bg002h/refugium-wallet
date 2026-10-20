@@ -227,6 +227,8 @@ fx "create_step4_wrong_path_refusal (REC1's record at @0)" 1 "is at m/270028'/1'
 SS=(--template-preset 2of3-heir --preset none --role creator=creator:B --role cosigner1=cosigner:F --role heir1=heir:P --seat-map B,B,F,P --no-other-cards-on-these-paths)
 fx "create_step4_consents: --same-seed refusal" 1 'LAST:mr: seats @0 and @1 hold one seed (equal master fingerprints) inside one `thresh`: one seed then supplies several of the signatures the path requires, so the quorum is weaker than it looks; pass `--same-seed` to accept' \
   "$MR" --network signet create "${SS[@]}" "${TIP[@]}" --keys "$REC0" "$B1" "$F2" "$Z3"
+fx "create_consent_tick_is_a_mint: --same-seed refusal at 324,699" 1 'LAST:mr: seats @0 and @1 hold one seed (equal master fingerprints) inside one `thresh`: one seed then supplies several of the signatures the path requires, so the quorum is weaker than it looks; pass `--same-seed` to accept' \
+  "$MR" --network signet create "${SS[@]}" --height 324699 --time 1790985104 --keys "$REC0" "$B1" "$F2" "$Z3"
 fx "create_step4_consents: mints with same_seed (set id)" 0 "set id: a7ff7335fd5c15ce" "$MR" --network signet create "${SS[@]}" "${TIP[@]}" --keys "$REC0" "$B1" "$F2" "$Z3" --same-seed
 fx "create_step4_consents: mints with same_seed (digest)" 0 "card digest: 10f0160bf51b65c7" "$MR" --network signet create "${SS[@]}" "${TIP[@]}" --keys "$REC0" "$B1" "$F2" "$Z3" --same-seed
 fx "check_s5_1_checked"                    0 "STDLAST:verify: passed" "$MR" --network signet verify "$CARD" --keys "@0=$P0" "@1=$P1" --seat-check "$SC0" --seat-check "$SC1"

@@ -484,6 +484,46 @@ m('create_waits_when_not_synced', ['"Mint waits for a key record for every seat 
 m('create_minted_kept_on_node_change', ['through both, the card, "Set id", "Card digest", the panel and "Save as text file…" stay'],
   [('E18', 'card kept'), ('E25', 'card kept')], lambda e: 'card kept', [('cleared with steps 5 and 6\'s results', lambda e: 'card cleared')])
 
+# Mint rulings fold (Brian's MR-1 and MR-2, 2026-10-19)
+TIPS = {'check5': {'chain': 'main'}, 'check6': {'blocks': 10, 'headers': 20}, 'check7': {'age': 7201}}
+def tick(case, m=None):
+    """MR-1: the consent tick after a refusal at tip 324,699 runs a Mint job."""
+    if case == 'run':  # a fake Run holds the job lock
+        return ('enabled', None, 1) if m == 'no-lock' else ('disabled', LINES['Run'], 0)
+    own_read = m != 'bare'
+    if case == 'pass':
+        h, t = (324700, 1790985704) if own_read else (324699, 1790985104)
+        return (own_read, h, t, 'a7ff7335fd5c15ce', LINES['Mint'])
+    if not own_read: return (1, 'a7ff7335fd5c15ce', 'enabled', 'Synced', 'ticked')
+    return (0, tipfail(TIPS[case], 'Mint'), 'enabled', 'Synced', 'ticked')
+m('create_consent_tick_is_a_mint', ['`height` 324,700 and `time` 1,790,985,704', 'blocks 324,699 and mediantime 1,790,985,104',
+                                    '(chain `main`; block 10 of 20; a tip 7,201 seconds old)', '"Refugium is minting the card."',
+                                    '"Bitcoin Core is setting up this setup\'s wallet. The card, plates and seat checks can change when it ends."'],
+  [('pass', (True, 324700, 1790985704, 'a7ff7335fd5c15ce', LINES['Mint']))]
+  + [(f, (0, tipfail(TIPS[f], 'Mint'), 'enabled', 'Synced', 'ticked')) for f in ('check5', 'check6', 'check7')]
+  + [('run', ('disabled', LINES['Run'], 0))],
+  lambda c: tick(c), [("a bare api::create at the last Mint's tip", lambda c: tick(c, 'bare')),
+                      ('the tick left enabled while another job runs', lambda c: tick(c, 'no-lock'))])
+def remint(case, m=None):
+    """MR-2: Mint pressed again on the example's Minted card (c28a084c0fcb06a1)."""
+    card = 'c28a084c0fcb06a1'
+    if case == 'change':  # a step 1 change after the kept card
+        return ('step 4', card if m == 'sticky' else None, 'closed')
+    text = 'Bitcoin Core answered getblockchaininfo with an error: ' if case == 'R10' else T_SYNC.format(blocks=10, headers=20, b='Mint')
+    close = 'asks nothing' if case == 'R14-saved' else 'asks'
+    if m == 'clears': return (0, text, 'enabled', None, 'no save', 'closed', 'asks nothing')
+    return (0, text, 'enabled', card, 'save writes the earlier panel', 'open', close)
+RM_SYNC = T_SYNC.format(blocks=10, headers=20, b='Mint')
+m('create_remint_failure_keeps_card', ['"Set id" `c28a084c0fcb06a1`', '"Bitcoin Core answered getblockchaininfo with an error: "',
+                                       '"Your node is still syncing (block 10 of 20). Press Mint when it has caught up."', 'closing asks nothing',
+                                       'the wizard is at step 4 with no card, and step 5 is closed'],
+  [('R10', (0, 'Bitcoin Core answered getblockchaininfo with an error: ', 'enabled', 'c28a084c0fcb06a1', 'save writes the earlier panel', 'open', 'asks')),
+   ('R14', (0, RM_SYNC, 'enabled', 'c28a084c0fcb06a1', 'save writes the earlier panel', 'open', 'asks')),
+   ('R14-saved', (0, RM_SYNC, 'enabled', 'c28a084c0fcb06a1', 'save writes the earlier panel', 'open', 'asks nothing')),
+   ('change', ('step 4', None, 'closed'))],
+  lambda c: remint(c), [("the failure's text in the card's place (card cleared)", lambda c: remint(c, 'clears')),
+                        ('a kept card a later step 1 change does not clear', lambda c: remint(c, 'sticky'))])
+
 # D23-4 Check
 def check_job(verify_code, m=None):
     calls = []
