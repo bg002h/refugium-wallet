@@ -554,3 +554,142 @@ fn reply_small_bodies_unchanged() {
         Err(Failure::Http { status: 200 })
     );
 }
+
+// FOLLOWUPS `fix-http-cap-whole-diff-deferred-minors` M-1: every reply line
+// is capped at `http::MAX_LINE` bytes, its newline included. A line that
+// reaches the cap with no newline is refused at once: the status line as no
+// reply (no status exists yet), a header or chunk-size line as a body that is
+// not a JSON-RPC reply (`Failure::Http` with the status).
+
+/// How long a refused line may take: far longer than reading 64 KiB from
+/// 127.0.0.1, far shorter than forever.
+const LINE_DEADLINE: Duration = Duration::from_secs(10);
+
+/// A server that answers one request with `wire`, then holds the connection
+/// open until the client closes it: a client that waits for a newline that
+/// never comes never returns.
+fn held_wire_server(wire: Vec<u8>) -> u16 {
+    use std::io::{BufRead, BufReader, Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        let mut r = BufReader::new(stream.try_clone().unwrap());
+        let mut length = 0usize;
+        loop {
+            let mut h = String::new();
+            if r.read_line(&mut h).unwrap_or(0) == 0 {
+                return;
+            }
+            let h = h.trim_end();
+            if h.is_empty() {
+                break;
+            }
+            if let Some((name, value)) = h.split_once(':')
+                && name.eq_ignore_ascii_case("content-length")
+            {
+                length = value.trim().parse().unwrap();
+            }
+        }
+        let mut body = vec![0; length];
+        let _ = r.read_exact(&mut body);
+        let mut stream = stream;
+        // The client may refuse and close before it reads everything.
+        let _ = stream.write_all(&wire);
+        let _ = stream.flush();
+        // Held until the client closes (EOF or a reset).
+        let mut rest = Vec::new();
+        let _ = r.read_to_end(&mut rest);
+    });
+    port
+}
+
+/// One `getnetworkinfo` call answered by `wire` on a held connection, which
+/// must return within `LINE_DEADLINE`.
+fn call_held_wire(name: &str, wire: Vec<u8>) -> Result<String, Failure> {
+    let port = held_wire_server(wire);
+    let path = support::cookie(name, "__cookie__:aaaa");
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut c = HttpCore::new(&connect_values(port, &path));
+        c.read_cookie().unwrap();
+        let _ = tx.send(c.getnetworkinfo().map(|r| r.get().to_owned()));
+    });
+    rx.recv_timeout(LINE_DEADLINE).unwrap_or_else(|_| {
+        panic!("{name}: no result within {LINE_DEADLINE:?}: the read did not stop at MAX_LINE")
+    })
+}
+
+/// `head` padded with `a` to `len` bytes, no newline.
+fn line_of(head: &str, len: u64) -> Vec<u8> {
+    let len = usize::try_from(len).unwrap();
+    let mut b = head.as_bytes().to_vec();
+    assert!(len >= b.len());
+    b.resize(len, b'a');
+    b
+}
+
+#[test]
+fn reply_status_line_over_cap() {
+    // A status that would parse from the line's first bytes: still no reply.
+    let wire = line_of("HTTP/1.1 200 OK ", http::MAX_LINE + 1);
+    assert_eq!(
+        call_held_wire("line-status-over", wire),
+        Err(Failure::NoReply)
+    );
+}
+
+#[test]
+fn reply_header_line_over_cap() {
+    for status in [200, 503] {
+        let mut wire = format!("HTTP/1.1 {status} X\r\n").into_bytes();
+        wire.extend(line_of("X-Pad: ", http::MAX_LINE + 1));
+        assert_eq!(
+            call_held_wire("line-header-over", wire),
+            Err(Failure::Http { status }),
+            "header line MAX_LINE + 1 at HTTP {status}"
+        );
+        // MAX_LINE + 1 bytes whose last is the newline: one byte over.
+        let mut wire = format!("HTTP/1.1 {status} X\r\n").into_bytes();
+        wire.extend(line_of("X-Pad: ", http::MAX_LINE - 1));
+        wire.extend_from_slice(b"\r\n");
+        assert_eq!(
+            call_held_wire("line-header-over-crlf", wire),
+            Err(Failure::Http { status }),
+            "header line MAX_LINE + 1 with its CRLF at HTTP {status}"
+        );
+    }
+}
+
+#[test]
+fn reply_chunk_size_line_over_cap() {
+    for status in [200, 503] {
+        let mut wire =
+            format!("HTTP/1.1 {status} X\r\nTransfer-Encoding: chunked\r\n\r\n").into_bytes();
+        // A chunk size with an extension that never ends.
+        wire.extend(line_of("0;", http::MAX_LINE + 1));
+        assert_eq!(
+            call_held_wire("line-chunk-over", wire),
+            Err(Failure::Http { status }),
+            "chunk-size line MAX_LINE + 1 at HTTP {status}"
+        );
+    }
+}
+
+#[test]
+fn reply_line_at_cap_minus_one_ok() {
+    // A header line of MAX_LINE - 1 bytes, and one of MAX_LINE bytes, each
+    // with its CRLF, then a reply read as before.
+    for len in [http::MAX_LINE - 1, http::MAX_LINE] {
+        let reply = padded_reply(40);
+        let mut wire = b"HTTP/1.1 200 OK\r\nContent-Length: 40\r\n".to_vec();
+        wire.extend(line_of("X-Pad: ", len - 2));
+        wire.extend_from_slice(b"\r\n\r\n");
+        wire.extend_from_slice(&reply);
+        assert_eq!(
+            call_held_wire("line-at-cap", wire),
+            Ok("7".to_owned()),
+            "header line of {len} bytes"
+        );
+    }
+}
