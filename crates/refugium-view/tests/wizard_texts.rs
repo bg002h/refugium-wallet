@@ -151,7 +151,7 @@ fn between<'a>(s: &'a str, from: &str, to: &str) -> &'a str {
 
 #[test]
 fn preset_descriptions_are_the_pinned_mr_sources() {
-    let src = mr_file("crates/mr-cli/src/create.rs");
+    let src = mr_file("crates/mr-codec/src/app/create.rs");
     let table = between(
         &src,
         "TEMPLATE_PRESETS: [(&str, &str, &str); 6] = [",
@@ -166,7 +166,7 @@ fn preset_descriptions_are_the_pinned_mr_sources() {
 
 #[test]
 fn preset_notes_are_the_pinned_mr_sources() {
-    let src = mr_file("crates/mr-cli/src/create.rs");
+    let src = mr_file("crates/mr-codec/src/app/create.rs");
     let privacy = between(&src, "const PRESET_PRIVACY: &str = \"", "\";");
     assert_eq!(fx::MR_PRESET_PRIVACY, privacy);
     let duty = between(&src, "if name.starts_with(\"3of5-2heirs\") {", "}");
