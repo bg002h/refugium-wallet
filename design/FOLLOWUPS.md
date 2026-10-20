@@ -705,9 +705,9 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: build (lane D23, phase D23-2)
 - Status: deferred-minor
-- Owning phase: M-3 D23-3; M-5 rides with `gui-d23-2-provisional-stops` (owed to Brian); M-1, M-2, M-4, N-1..N-3 ownerless
+- Owning phase: M-3 D23-3; M-5 rides with `gui-d23-2-provisional-stops` (owed to Brian); M-2, M-4, N-1..N-3 ownerless; M-1 closed
 - Source: whole-diff review, `design/agent-reports/whole-diff-gui-d23-2.md` (full text there); not fixed.
-- M-1 [build] `http.rs` `read_reply` sizes the body from Content-Length / chunk size with no cap; `n + 2` unchecked (security plugin flag, graded Minor).
+- M-1 [build] `http.rs` `read_reply` sizes the body from Content-Length / chunk size with no cap; `n + 2` unchecked (security plugin flag, graded Minor). **Closed** 2026-10-20 by the GREEN commit on `fix/http-body-cap` ("fix(GREEN): cap Core reply body size"): `http::MAX_BODY` (64 MiB), over-cap or overflowing lengths give `Failure::Http { status }`; rows `reply_*` in `crates/refugium-node/tests/transport.rs`.
 - M-2 [plan] `connect_timeout_is_10s` does not pin that the configured timeout is the one used.
 - M-3 [build] The Node screen gates its fields and job line on a Connect only; other jobs (D23-3 on) need the same gate.
 - M-4 [build] Check 4's text names Core before 22.0 wrongly ("Core 21.1" for 0.21.1).

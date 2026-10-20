@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
+use std::num::IntErrorKind;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -145,7 +146,12 @@ fn read_reply(stream: TcpStream) -> Result<(u16, Vec<u8>), Failure> {
         if let Some((name, value)) = h.split_once(':') {
             let value = value.trim();
             if name.eq_ignore_ascii_case("content-length") {
-                length = value.parse().ok();
+                // A length too large for usize is over the cap.
+                length = match value.parse::<usize>() {
+                    Ok(n) => Some(n),
+                    Err(e) if *e.kind() == IntErrorKind::PosOverflow => Some(usize::MAX),
+                    Err(_) => None,
+                };
             } else if name.eq_ignore_ascii_case("transfer-encoding")
                 && value.eq_ignore_ascii_case("chunked")
             {
@@ -153,28 +159,65 @@ fn read_reply(stream: TcpStream) -> Result<(u16, Vec<u8>), Failure> {
             }
         }
     }
+    // Never sized from a header: memory follows the bytes received, and a
+    // body over MAX_BODY is refused before it is read.
+    let over_cap = || Failure::Http { status };
     let mut body = Vec::new();
     if chunked {
         loop {
             let mut size = String::new();
             r.read_line(&mut size).map_err(|_| Failure::NoReply)?;
-            let n = usize::from_str_radix(size.trim().split(';').next().unwrap_or("0"), 16)
-                .map_err(|_| Failure::NoReply)?;
-            let mut chunk = vec![0; n + 2];
-            r.read_exact(&mut chunk).map_err(|_| Failure::NoReply)?;
+            let n = match usize::from_str_radix(size.trim().split(';').next().unwrap_or("0"), 16) {
+                Ok(n) => n,
+                Err(e) if *e.kind() == IntErrorKind::PosOverflow => return Err(over_cap()),
+                Err(_) => return Err(Failure::NoReply),
+            };
+            match body.len().checked_add(n) {
+                Some(total) if total <= MAX_BODY => {}
+                _ => return Err(over_cap()),
+            }
+            read_exactly(&mut r, &mut body, n)?;
+            // The chunk's CRLF (n + 2 bytes in all, never allocated as one).
+            let mut crlf = [0; 2];
+            r.read_exact(&mut crlf).map_err(|_| Failure::NoReply)?;
             if n == 0 {
                 break;
             }
-            chunk.truncate(n);
-            body.extend_from_slice(&chunk);
         }
     } else if let Some(n) = length {
-        body.resize(n, 0);
-        r.read_exact(&mut body).map_err(|_| Failure::NoReply)?;
+        if n > MAX_BODY {
+            return Err(over_cap());
+        }
+        read_exactly(&mut r, &mut body, n)?;
     } else {
-        r.read_to_end(&mut body).map_err(|_| Failure::NoReply)?;
+        let limit = u64::try_from(MAX_BODY)
+            .ok()
+            .and_then(|m| m.checked_add(1))
+            .ok_or_else(over_cap)?;
+        (&mut r)
+            .take(limit)
+            .read_to_end(&mut body)
+            .map_err(|_| Failure::NoReply)?;
+        if body.len() > MAX_BODY {
+            return Err(over_cap());
+        }
     }
     Ok((status, body))
+}
+
+/// Append exactly `n` more bytes from `r` to `body`, growing it only as they
+/// arrive; fewer than `n` before the connection closes is no reply.
+fn read_exactly<R: Read>(r: &mut R, body: &mut Vec<u8>, n: usize) -> Result<(), Failure> {
+    let want = u64::try_from(n).map_err(|_| Failure::NoReply)?;
+    let got = r
+        .take(want)
+        .read_to_end(body)
+        .map_err(|_| Failure::NoReply)?;
+    if got == n {
+        Ok(())
+    } else {
+        Err(Failure::NoReply)
+    }
 }
 
 /// Classify a reply by its body first: a JSON-RPC reply with a non-null
