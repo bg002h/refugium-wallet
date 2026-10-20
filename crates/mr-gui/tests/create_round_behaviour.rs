@@ -442,3 +442,98 @@ fn stop_8_inputs_disabled_during_mint() {
     let guided = by_role(&app, AccessibleRole::Tab, "Guided").unwrap();
     assert_eq!(guided.accessible_enabled(), Some(true));
 }
+
+/// Whole-diff r1 I-2 (UI §8.3 Minted: "Closing Refugium with a Minted card not
+/// saved asks …"): the close question shows whatever screen is open when the
+/// window is closed, over that screen, which stays as it was.
+#[test]
+fn fold_r1_i2_close_question_on_every_route() {
+    let sc = script();
+    let app = minted(&sc);
+    let shell = app.global::<ShellBridge>();
+    for (case, to) in [("start screen", Route::Start), ("Node screen", Route::Node)] {
+        shell.invoke_navigate(to);
+        assert_eq!(route(&app), to, "{case}");
+        request_close(&app);
+        assert!(app.window().is_visible(), "{case}: closed without asking");
+        assert!(has_label(&app, CLOSE_QUESTION), "{case}: no close question");
+        assert!(
+            by_role(&app, AccessibleRole::Button, "Close").is_some(),
+            "{case}"
+        );
+        assert!(
+            by_role(&app, AccessibleRole::Button, "Go back").is_some(),
+            "{case}"
+        );
+        // "Go back": the question goes, the screen and the card stay.
+        press(&app, "Go back");
+        assert!(!has_label(&app, CLOSE_QUESTION), "{case}");
+        assert!(app.window().is_visible(), "{case}");
+        assert_eq!(route(&app), to, "{case}: the screen changed");
+        assert!(app.global::<CreateBridge>().get_minted(), "{case}");
+    }
+    // "Close", from the Node screen: Refugium closes.
+    request_close(&app);
+    assert!(has_label(&app, CLOSE_QUESTION));
+    press(&app, "Close");
+    assert!(!app.window().is_visible(), "Close did not close");
+}
+
+/// Whole-diff r1 I-3 (UI §8.3 Gating: "step 3's path line … also waits for
+/// a Synced node"; "The path for each seat's key shows once your node is
+/// synced"): step 3 open while Not connected, then a Connect that gives
+/// Synced, made from the Node screen (cases: back on Create afterwards) or
+/// while Create is shown: the path line call is made and step 3 shows the
+/// paths with the `--keys` legend.
+#[test]
+fn fold_r1_i3_path_line_once_synced() {
+    const KEYS_LEGEND: &str = "`--keys` is the field Plates and key records.";
+    for case in [
+        "Connect from the Node screen",
+        "Connect while Create is shown",
+    ] {
+        let sc = ScriptedCore::new().synced(now());
+        let app = app_with(&sc);
+        let nb = app.global::<NodeBridge>();
+        assert_eq!(nb.get_state_name(), "Not connected", "{case}");
+        by_label(&app, "Create a setup").invoke_accessible_default_action();
+        assert_eq!(route(&app), Route::CreateSetup, "{case}");
+        fill_steps_1_and_2(&app);
+        let b = app.global::<CreateBridge>();
+        assert!(b.invoke_open_step(3), "{case}");
+        settle(&app);
+        assert_eq!(b.get_path_state(), 0, "{case}");
+        assert_eq!(
+            b.get_path_text(),
+            "The path for each seat's key shows once your node is synced (Node: Not connected).",
+            "{case}"
+        );
+        if case == "Connect from the Node screen" {
+            app.global::<ShellBridge>().invoke_navigate(Route::Node);
+            by_label(&app, "Connect").invoke_accessible_default_action();
+            settle(&app);
+            assert_eq!(nb.get_state_name(), "Synced", "{case}");
+            app.global::<ShellBridge>()
+                .invoke_navigate(Route::CreateSetup);
+        } else {
+            shell::start_up_connect(&app);
+            settle(&app);
+            assert_eq!(nb.get_state_name(), "Synced", "{case}");
+        }
+        settle(&app);
+        assert_eq!(b.get_step(), 3, "{case}");
+        assert_eq!(b.get_path_state(), 1, "{case}: {}", b.get_path_text());
+        let line = b.get_path_text().to_string();
+        assert!(
+            line.starts_with("mr: create needs a key for every seat:"),
+            "{case}: {line}"
+        );
+        assert!(has_label(&app, &line), "{case}");
+        let legend: Vec<String> = (0..slint::Model::row_count(&b.get_path_legend()))
+            .filter_map(|i| slint::Model::row_data(&b.get_path_legend(), i))
+            .map(|s| s.to_string())
+            .collect();
+        assert_eq!(legend, [KEYS_LEGEND], "{case}");
+        assert!(has_label(&app, KEYS_LEGEND), "{case}");
+    }
+}

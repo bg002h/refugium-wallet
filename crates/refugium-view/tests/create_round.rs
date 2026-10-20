@@ -787,6 +787,23 @@ fn create_step3_path_line_waits_for_synced() {
         m.path_line(&node),
         PathLine::Waiting(path_waits("Node not reachable"))
     );
+    // Node not reachable reached from a Synced node, which has a session tip
+    // (whole-diff r1 I-1): a Synced Connect, then a row R1 reply to a fake
+    // Balance read. A path line drawn at the session tip whatever the node
+    // state would call here and show the paths.
+    let (mut synced, sc) = connected(100);
+    balance_read_fails(&mut synced, &sc, Failure::Http { status: 401 });
+    assert!(synced.session_tip().is_some(), "the session tip is kept");
+    let mut fresh = owner_heir();
+    open_step3(&mut fresh, &synced, &api);
+    assert_eq!(
+        fresh.path_line(&synced),
+        PathLine::Waiting(path_waits("Node not reachable"))
+    );
+    assert!(
+        api.calls().is_empty(),
+        "a path line call while Node not reachable"
+    );
     // Syncing.
     let sc = ScriptedCore::new().synced_but(
         NOW,
