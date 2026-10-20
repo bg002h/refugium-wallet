@@ -9,7 +9,12 @@
 > Brian's rulings MR-1 (a consent tick at step 4 runs a Mint job) and MR-2 (a failed
 > re-Mint keeps the earlier card) of 2026-10-19, D23-3's rows
 > `create_consent_tick_is_a_mint` and `create_remint_failure_keeps_card`, and the UI
-> spec's erratum D24-E1 (record `design/agent-reports/gui-plan-d24-mint-rulings.md`). Draft 9 added §5's lane D23, the
+> spec's erratum D24-E1 (record `design/agent-reports/gui-plan-d24-mint-rulings.md`).
+> Draft 10's r1 fold folds review r1's four Importants (tests I-1 to I-4:
+> `mr-gui`'s monotonic clock seam, the new D23-8 row `round_no_call_on_mock_time`,
+> `no_read_timeout`'s configured value, and Brian's ruling MR-3 on a refused re-Mint,
+> with the UI spec's erratum D24-E2) and defers its Minors and Nits (record
+> `design/agent-reports/gui-plan-d24-r1-fold.md`). Draft 9 added §5's lane D23, the
 > build of UI spec draft 23 (create steps 1 to 5, restore from plates to a watch-only
 > wallet, Balance, Receive and an unsigned PSBT, on signet; refugium-wallet PR 20, main
 > 54d35b3) as a **slim plan** (Brian, 2026-10-19: the spec holds every decision, the
@@ -140,7 +145,7 @@
 | SeedHammer fork | `bg002h/seedhammer` main | be00ef8 |
 | Framework spike | `/mnt/project-files/desktop-app/` (RECOMMENDATION.md, spike/) | 2026-10-05 |
 | Framework addendum | `bg002h/refugium-wallet` `design/SPEC_framework_slint.md` (cited "addendum G-n", "O-n" and "P-n") | draft 22 (R0 loop closed at 0C/0I, R0-20), the adopted draft: refugium-wallet PR 3, head commit 12d81b1c183006a83c19c19f074600f7adfe088f, merged at a8dd5f2 (addendum P-5; R4-N1) |
-| UI spec, lane D23 | `bg002h/refugium-wallet` `design/SPEC_ui_refugium_wallet.md` | draft 24 at main b11fae88 (PR 22), frozen at draft 24 with one erratum, D24-E1 (ruling MR-1) |
+| UI spec, lane D23 | `bg002h/refugium-wallet` `design/SPEC_ui_refugium_wallet.md` | draft 24 at main b11fae88 (PR 22), frozen at draft 24 with two errata, D24-E1 (ruling MR-1) and D24-E2 (ruling MR-3) |
 | mr-codec, lane D23 | `bg002h/mnemonic-refugium` master | 922027fe (PR 104, the codec API; `design/SPEC_mr_codec_api.md` identical to 94757414's) |
 | Recon behind this plan | `/mnt/project-files/ui-brainstorm/plan-recon/R-mr-code.md`, `R-engrave-fork.md`, `R-app-infra.md` | 2026-10-05 |
 
@@ -2984,8 +2989,9 @@ rulings that changed spec text) into its body text and keeps no errata, so no ru
 of this lane binds over the spec any more; the rulings that decide points draft 24
 leaves open are in "D23 rulings", each marked whether it stands or draft 24
 superseded it. The spec is frozen at draft 24: a plan need against its text is a STOP,
-not an erratum. The one exception is erratum D24-E1 (Brian's ruling MR-1, "D23
-rulings"), marked in the spec's text by its id; the spec, with it, binds. Draft 10 of this plan is the re-fold onto draft 24 (record
+not an erratum. The two exceptions are errata D24-E1 (Brian's ruling MR-1) and D24-E2
+(his ruling MR-3), "D23 rulings", each marked in the spec's text by its id; the spec,
+with them, binds. Draft 10 of this plan is the re-fold onto draft 24 (record
 `design/agent-reports/gui-plan-d24-refold.md`); the rows draft 24 removed are listed
 in "D23 rows removed by draft 24". Drafts 1 to 8's phases above are unchanged; this
 lane does not build any of them, and where it overlaps one (plan A1, plan A4, plan U1,
@@ -2993,8 +2999,8 @@ plan U3, plan U6) the spec's "Where this differs from plan A1/A4" paragraphs (§
 bind this round.
 
 **Starts from.** refugium-wallet main b11fae88 (UI spec draft 24 merged, PR 22; the
-plan branch's spec equals it but for erratum D24-E1: `git diff b11fae88 --
-design/SPEC_ui_refugium_wallet.md` shows only D24-E1's lines after this plan's merge of
+plan branch's spec equals it but for errata D24-E1 and D24-E2: `git diff b11fae88 --
+design/SPEC_ui_refugium_wallet.md` shows only their lines after this plan's merge of
 main); UI spec draft 24 at b11fae88 (reviewed r1
 and r2, 0 C / 0 I at r2; open Minors in `design/FOLLOWUPS.md`, dispositions below);
 mnemonic-refugium master 922027fe (PR 104, the codec API);
@@ -3011,7 +3017,7 @@ below); the build follows those that stand.
 |---|---|---|---|
 | `refugium-node` | new, GUI-free, lane A lint rules (`unwrap_used`, `expect_used` denied outside tests) | the HTTP/1.1 JSON-RPC 1.0 client on `std::net::TcpStream` (no `jsonrpc` or `corepc` crate: the spec needs a 1.0 envelope, body-first classification at any HTTP status, a 10-second connect timeout and no read timeout, §4.2.1), the cookie (read once by a Connect at check 1; read again and compared before every request of every other job, rows R12 and R13) and its default paths, the Connect (checks 1 to 9, Node not reachable with reasons U1 to U7, Node error), the "Replies after Connect" classifier (rows R1 to R4, R6, R8 to R14), the node states (rows N1 to N7 and Not connected), the job lock (one Core job at a time, the seven jobs of the jobs table and their lines), "Which values a job uses", the session tip and the signet challenge line, and a `Core` trait (one method per RPC the round calls) with the HTTP client and a scripted fake (`refugium_node::fake::ScriptedCore`, compiled only with `debug_assertions`) as its two implementations. It has no timer of any kind (ruling S1) | `serde_json` (already in the graph) |
 | `refugium-view` | existing | the pure models: the "What mr printed" panel and its legends, field acceptance (seed rule, whitespace), Create steps 1 to 5, Restore steps 1 to 6 with the table "Step 6's run state" as a pure state machine fed events, with the session facts ("the session's setup", "scanned"), the elapsed-time display's lines from two clock values it is given, Balance, Receive and Send, each sequence over `&dyn refugium_node::Core`. It has no timer and reads no clock itself | `mr-codec` (pinned), `refugium-node` |
-| `mr-gui` | existing | the Slint screens, the worker threads (`mr_codec::par::STACK_BYTES` of stack for every `api` call), the clipboard (`arboard` at the version already in `Cargo.lock`), the close question, and the two local timers the spec gives: the elapsed-time display's once-a-minute redraw (§12.1, ruling MD24-2) and the clipboard's 60-second clear (§12.2 Copy); neither makes a Core call | `refugium-view`, `refugium-node` |
+| `mr-gui` | existing | the Slint screens, the worker threads (`mr_codec::par::STACK_BYTES` of stack for every `api` call), the clipboard (`arboard` at the version already in `Cargo.lock`), the close question, and the two local timers the spec gives: the elapsed-time display's once-a-minute redraw (§12.1, ruling MD24-2) and the clipboard's 60-second clear (§12.2 Copy), both `slint::Timer`s in `crates/mr-gui/src/round_timers.rs` (D23-5 and D23-6 write them there; D23-8's `round_no_call_on_mock_time` scans for timers anywhere else); neither makes a Core call; and the monotonic clock seam ("Test seams", *Clocks*) | `refugium-view`, `refugium-node` |
 
 Amounts from Core are read from the JSON number's text (serde_json's `raw_value`
 feature, which is additive and changes nothing mr-codec parses), never through
@@ -3025,7 +3031,8 @@ node, a real cookie file or the network by accident:
 
 - *The node.* `mr-gui` takes its node as a factory, a `Box<dyn Fn(&NodeValues) ->
   Box<dyn refugium_node::Core + Send>>` (`NodeValues`: the port and cookie path a job
-  uses, "Which values a job uses"), passed to `shell::install` as a new parameter.
+  uses, "Which values a job uses"), passed to `shell::install` as a new parameter,
+  with the monotonic clock (*Clocks*, below) as a second new parameter beside it.
   The real child (`child.rs`) passes the HTTP client's factory and makes the start-up
   try (§4.2.1 row N1, "At start, Refugium runs one Connect with the defaults") right
   after install, in a function `start_up_connect` the tests call. `shell::install`
@@ -3044,10 +3051,19 @@ node, a real cookie file or the network by accident:
   request, recording each request it receives) and a temporary cookie file.
 - *Clocks.* Check 7 and row R14 compare the tip's `time` with this computer's clock:
   `refugium-node` takes a wall-clock value (seconds since 1970) from a `Clock` it is
-  given; tests pass a fake. The elapsed-time display's model takes the monotonic
-  clock's value at the run's first long call and now (`std::time::Instant` in
-  `mr-gui`); `mr-gui`'s tests drive its redraw with the Slint testing backend's mock
-  time. The clipboard's 60-second clear uses the same mock time.
+  given; tests pass a fake. The elapsed-time display's model takes two monotonic
+  clock values, the run's first long call's and now's (plan review r1 tests I-1: the
+  Slint testing backend's mock time does not move `std::time::Instant`, so a redraw
+  that reads `Instant` cannot be tested). `mr-gui` reads both from a `MonotonicClock`
+  it is given (a trait in `mr-gui`, one method giving the time since a fixed start
+  as a `std::time::Duration`), passed to `shell::install` from D23-2 with the node
+  factory (D23-2's RED commit passes the production clock, which reads
+  `std::time::Instant`, in every existing call); its tests pass a test clock they
+  advance by hand. `elapsed_display_redraw_no_call` (D23-5) advances that test clock
+  by 61 seconds first and then the Slint testing backend's mock time
+  (`i_slint_backend_testing::mock_elapsed_time`) by the same 61 seconds, the mock time
+  firing the once-a-minute redraw timer. The clipboard's 60-second clear uses the same
+  mock time.
 - *Default paths.* The cookie default's resolver takes the OS, the environment's
   directories and a file-or-directory-exists check as arguments, so all three OSes'
   cases run on Linux.
@@ -3151,10 +3167,10 @@ order: 0 Family vault, 1 Signet rehearsal, 2 Testnet practice, 3 Old testnet, 4
 Regtest lab), `ShellBridge`'s `invoke_navigate(<route>)`, `wizard::load` and
 `wizard::with_model`, and the screenshot harness's shots (`screenshot.rs`,
 `dashboard.rs`'s `states()`, `wizard::SHOTS`). The round's screens are new routes
-beside them. From **D23-2**, `shell::install` takes the node factory ("Test seams");
-every existing call of it (the tests' and the screenshot harness's) passes a
-ScriptedCore that answers no call, in D23-2's RED commit, with no other change to the
-test. The start screen changes in **D23-2**: from then on it shows PMD-6's
+beside them. From **D23-2**, `shell::install` takes the node factory and the
+monotonic clock ("Test seams"); every existing call of it (the tests' and the
+screenshot harness's) passes a ScriptedCore that answers no call and the production
+clock, in D23-2's RED commit, with no other change to the test. The start screen changes in **D23-2**: from then on it shows PMD-6's
 form whatever profiles `shell::install` is given (§6 "This round": no profile picker
 and no lost-computer report), with "Connect to your node" (opens the Node screen) and
 "Open a setup from its plates" (the stand-in flow until D23-4, where it opens
@@ -3362,7 +3378,7 @@ RED tests, `crates/refugium-node/tests/transport.rs`:
 | `rpc_body_read_at_http_500` | §4.2.1 | an HTTP 500 whose body is a JSON-RPC error is classified by that error's code and message | |
 | `rpc_body_read_at_http_404` | §4.2.1 | an HTTP 404 with -32601 in the body is classified by the body | |
 | `cookie_read_before_every_request` | JOB-2 (a restart); R12, R13 | a Connect reads the cookie file once, at check 1, and signs each of its requests with it (the file rewritten between two of the Connect's calls: the second still carries the first cookie); before every request of every other job (a fake Balance read of two calls) the file at the latest Connect's path is read again and the request is sent, signed with it, only when it holds exactly the cookie that Connect read; cases, each named: the file unchanged (both calls sent); the file rewritten with another cookie before the second call (the fake HTTP server receives one request; row R13); the file removed before the second call (one request; row R12) | a client that reads the file again and sends whatever it holds (the server receives the second request with the new cookie, and no R13), and one that signs every request with the Connect's cookie without reading the file (the server receives the second request) |
-| `no_read_timeout` | §4.2.1 timeouts | a reply after 12 seconds is used | |
+| `no_read_timeout` | §4.2.1 timeouts | the client's configured read timeout is none (the configured value is asserted, as `connect_timeout_is_10s` asserts its own: on the `std::net::TcpStream` it sends on, `read_timeout()` is `Ok(None)`), and a reply after 12 seconds is used | a read timeout of any length (30 seconds and 1 hour both pass a 12-second reply alone) |
 | `connect_timeout_is_10s` | §4.2.1 timeouts | the client's connect timeout is 10 seconds (the configured value is asserted; no wall-clock wait) | |
 | `default_cookie_paths` | NODE-2 (§4.2.1 Cookie file) | per OS, the default is the first existing path: Linux `~/.bitcoin/signet/.cookie`; macOS `~/Library/Application Support/Bitcoin/signet/.cookie`; Windows `%APPDATA%\Bitcoin\signet\.cookie`, then `%LOCALAPPDATA%\Bitcoin\signet\.cookie`; with none existing: Linux and macOS their path; Windows the `%APPDATA%` path when the directory `%APPDATA%\Bitcoin` exists, otherwise the `%LOCALAPPDATA%` path (cases: Windows with neither file nor `%APPDATA%\Bitcoin` gives `%LOCALAPPDATA%\Bitcoin\signet\.cookie`; Windows with `%APPDATA%\Bitcoin` and no file gives `%APPDATA%\Bitcoin\signet\.cookie`); until the field is edited, every Connect resolves the default again when it starts and the field shows the path it resolved (case: no file and no `%APPDATA%\Bitcoin` at the first Connect, which resolves the `%LOCALAPPDATA%` path; then Core 26.0, which always uses `%APPDATA%`, writes `%APPDATA%\Bitcoin\signet\.cookie`: the second Connect reads that file); once the holder edits the field, no Connect re-resolves it | draft 9's PMD-7f rule (with no file, always the OS's first path: `%APPDATA%\Bitcoin\signet\.cookie` on a fresh Windows node of Core 28 or later), and a default resolved once at start-up (the second Connect still reads the first path) |
 | `default_port_38332` | §4.2.1 Node fields | the Port default is 38332 | |
@@ -3507,7 +3523,7 @@ records) unless named:
 | `create_step4_guided_consent_text` | §8.3 Consents | in Guided, the same fixture's refusal shows mr's text and "Switch to Advanced to consent, or change the setup." | |
 | `create_step4_minted_seeds_legend` | §4.1.1 Minted; JC-6 | the Minted `--seeds` legend line | |
 | `create_change_after_minted` | §8.3 Gating | any change after Minted returns to step 4 and clears the card | |
-| `create_remint_failure_keeps_card` | §8.3 Gating (only a change to steps 1 to 3 clears a Minted card); ruling MR-2; R10, R14, E24, E34 | Minted with the API spec's example (`api_create_spec_example_card`: set id `c28a084c0fcb06a1`, card digest `7cd98b1f15bf0b1b`), not saved; Mint pressed again, and its `getblockchaininfo` gets (a) the RPC error -1 "x" (row R10) or (b) a reply failing check 6, block 10 of 20 (row R14), each case named: no `api::create` call for that Mint; the text beginning "Bitcoin Core answered getblockchaininfo with an error: ", or "Your node is still syncing (block 10 of 20). Press Mint when it has caught up."; Mint enabled again; and the earlier card stays: "Set id" `c28a084c0fcb06a1`, "Card digest" `7cd98b1f15bf0b1b`, the card string and the panel shown, step 5 still open, "Save as text file…" enabled and writing the earlier card's panel lines, and closing asks the close question. (c) Case (b) after that card was saved: closing asks nothing. (d) Then a step 1 change (the preset to `2of3-heir`): the wizard is at step 4 with no card, and step 5 is closed (`create_change_after_minted`) | a failed re-Mint that clears the earlier card or puts its error in the card's place (no card, "Save as text file…" gone, step 5 closed); a kept card that a later change to steps 1 to 3 does not clear |
+| `create_remint_failure_keeps_card` | §8.3 Gating (only a change to steps 1 to 3 clears a Minted card); ruling MR-2; ruling MR-3 (erratum D24-E2, §8.3 What step 4 shows); R10, R14, E24, E34 | Minted with the API spec's example (`api_create_spec_example_card`: set id `c28a084c0fcb06a1`, card digest `7cd98b1f15bf0b1b`), not saved; Mint pressed again, and its `getblockchaininfo` gets (a) the RPC error -1 "x" (row R10) or (b) a reply failing check 6, block 10 of 20 (row R14), each case named: no `api::create` call for that Mint; the text beginning "Bitcoin Core answered getblockchaininfo with an error: ", or "Your node is still syncing (block 10 of 20). Press Mint when it has caught up."; Mint enabled again; and the earlier card stays: "Set id" `c28a084c0fcb06a1`, "Card digest" `7cd98b1f15bf0b1b`, the card string and the panel shown, step 5 still open, "Save as text file…" enabled and writing the earlier card's panel lines, and closing asks the close question. (c) Case (b) after that card was saved: closing asks nothing. (d) Then a step 1 change (the preset to `2of3-heir`): the wizard is at step 4 with no card, and step 5 is closed (`create_change_after_minted`). The same Minted card, Mint pressed again, its `getblockchaininfo` reply passing checks 5 to 7, and its `api::create` returning a constructed `Outcome` (as `create_step4_code0_no_card_as_2`'s): (e) code 1, its failure line `mr: create refused (constructed)`, the card not saved; (f) code 2, its failure line `mr: usage (constructed)`, after the card was saved; each case named: the earlier card stays as in (a) ("Set id" `c28a084c0fcb06a1`, "Card digest" `7cd98b1f15bf0b1b`, the card string, its panel, step 5 still open, "Save as text file…" enabled) and Mint is enabled again; below the kept card's panel a second panel headed "This Mint was refused" shows (e) the line `mr: create refused (constructed)`, or (f) "Refugium built a request that mr refuses as a usage error. This is a bug in Refugium; nothing was saved." and the line `mr: usage (constructed)`; "Save as text file…" then writes exactly the kept card's panel lines (the same bytes as a save before the re-Mint), with no line of the refusal's panel; closing asks the close question in (e) and asks nothing in (f) | a failed re-Mint that clears the earlier card or puts its error in the card's place (no card, "Save as text file…" gone, step 5 closed); a kept card that a later change to steps 1 to 3 does not clear; a refusal whose lines "Save as text file…" writes (the latest panel's: the file holds `mr: create refused (constructed)`); and a refusal that drops the kept card's saved mark (closing asks after the save in (f)) |
 | `create_waits_when_not_synced` | N6, E18 (Create's side); §8.3 Gating | after a reply of row R1 to a fake Balance read (Node not reachable): Mint disabled with "Mint waits for a key record for every seat and a synced node (Node: Node not reachable)." and step 3's path line replaced by "The path for each seat's key shows once your node is synced (Node: Node not reachable).", no call made; after a Connect gives Synced, both are as for a Synced node again | a Create gated on draft 23's Reconnecting flag, which Node not reachable never sets (Mint stays enabled) |
 | `create_minted_kept_on_node_change` | E18, E25; §8.3 Gating (a Minted card stays) | Minted, then a reply of row R13 to a fake Balance read (Node not reachable), then a Connect (row E25) giving Synced: through both, the card, "Set id", "Card digest", the panel and "Save as text file…" stay; Mint waits while the node is not Synced; after the Connect the same card is shown | a card cleared with steps 5 and 6's results by row E18 or E25 |
 | `create_step5_kits` | §8.3 What step 5 shows | from the first line beginning `kit ` up to, not including, `closing checklist:`, as printed, under "Kits" | |
@@ -3699,7 +3715,7 @@ rail's step 6 is this phase's):
 | Test | Pins | Expected | Catches |
 |---|---|---|---|
 | `restore_rail_six_steps` | §12.1 table | six steps, each revisitable, step 1 skipped when Synced; step 6 renders the model's texts verbatim, spot checks || a rail that shows step 1 while the node is Synced |
-| `elapsed_display_redraw_no_call` | ELAP-1; NODE-1; MD24-2 | during a run's import (a ScriptedCore holding `importdescriptors` open), the Slint testing backend's mock time advanced by 61 seconds: step 6's line changes from "Elapsed: 0 h 00 min" to "Elapsed: 0 h 01 min", and the ScriptedCore received no call meanwhile | a redraw that reads progress from Core (a `getwalletinfo` call), and a display never redrawn (still "0 h 00 min") |
+| `elapsed_display_redraw_no_call` | ELAP-1; NODE-1; MD24-2 | during a run's import (a ScriptedCore holding `importdescriptors` open), with the test clock `shell::install` was given ("Test seams", *Clocks*): the test clock advanced by 61 seconds and then the Slint testing backend's mock time (`i_slint_backend_testing::mock_elapsed_time`) by 61 seconds: step 6's line changes from "Elapsed: 0 h 00 min" to "Elapsed: 0 h 01 min", and the ScriptedCore received no call meanwhile | a redraw that reads progress from Core (a `getwalletinfo` call), a display never redrawn (still "0 h 00 min"), and a redraw that reads the time from somewhere other than the clock it is given (`std::time::Instant`, which the mock time does not move: the test clock's 61 seconds not shown) |
 
 GREEN: every row passes. Commits: RED; GREEN (machine); GREEN (wiring and screen);
 fold.
@@ -3825,6 +3841,7 @@ RED tests, `crates/mr-gui/tests/round_screens.rs` unless named:
 | `round_screens_keyboard` | lane U | keyboard-only traversal with the focus ring visible | |
 | `round_screens_accessible_names` | lane U | every icon-only control named | |
 | `round_entry_points` | PMD-6; §4.2.1 Node screen | the start screen shows one "Signet" profile with "Create a setup", "Open a setup from its plates" and "Connect to your node"; the stand-in dashboard, its sidebar and the stand-in wizard steps are reachable only through the existing test hooks; Balance is reached from Restore step 6 (Continue at Watching, moved here from D23-5's `watch_item8_watching`); the Node screen opens from each screen that needs the node while it is not Synced (Create steps 3 and 4, Restore's Check, Balance, Receive, Send; each case named, the node in Not connected and in Node not reachable; moved here from D23-2's `node_screen_only_when_defaults_fail`) | a Node screen opened only before the first Connect (not after Node not reachable, which draft 24 makes the state of a lost node) |
+| `round_no_call_on_mock_time` | NODE-1; S1; RCV-7; plan review r1 tests I-2 | with a ScriptedCore that records every call, each round screen in each state it can rest in, each case named: the Node screen Synced, Not connected, Node not reachable (row N3 and row N6), Node error (N5), and in the state of each of checks 4 to 9 failing (N4); Create step 3 with its path line, and step 4 Minted; Restore step 5 Checked, and step 6 at Watching, Scanning, Core refused and Import failed; Balance with amounts, and with the check-again text (§12.2 item 2); Receive at Address ready; Send with a Review (§12.3 Review): the test clock ("Test seams", *Clocks*) and then the Slint testing backend's mock time each advanced by 61 minutes make no call, and change no amount, address or state on screen. And a source scan, the test reading the files, with `no_timer_in_node_or_models`' four patterns (`thread::sleep`, `recv_timeout`, `slint::Timer`, `Timer::`): under `crates/mr-gui/src/` they occur only in `round_timers.rs` (the elapsed-time redraw and the clipboard clear) and in the base's two files at the base's counts of matching lines, `child.rs` 5 and `launcher.rs` 4 (plan lane A's launch, first-frame and crash-hook timers, which make no Core call; counted at b11fae88 by `scripts/plan-d23-timers.py`); and no file under `crates/mr-gui/ui/` holds a Slint `Timer` element (`Timer {`) | a `slint::Timer` in `mr-gui` that refreshes Balance or Receive, or re-runs a Connect (draft 23's 60-second refresh and 5-second re-runs, or a Connect re-run only while Syncing: a call on mock time), written in `round_timers.rs` (the mock time catches it), in another file under `crates/mr-gui/src/` or added to `child.rs` (the scan catches it), or as a Slint `Timer` element in a `.slint` file (both catch it) |
 | `xvfb_round_restore_window` (`crates/mr-gui/tests/xvfb.rs`; `#[ignore]`d, run by `scripts/xvfb-tests.sh`) | lane U; plan review r3 build I-1 | a real window, launched with `REFUGIUM_TEST_HOOK=scripted-core-restore-set` ("Test seams"), walks Restore to Watching, opens Balance, which shows the restore set's amounts, and opens Send, enabled | a hook whose ScriptedCore serves no Balance read (Balance shows no amounts and Send stays disabled) |
 
 There is no mockup for these screens (the mockups predate R1), so no screenshot
@@ -3838,7 +3855,7 @@ what Brian holds, what Refugium does, and what else he might do. Findings go to
 `design/agent-reports/gui-d23-signet-walk.md`; each divergence is classified as the
 directive says, and only one worse than telling the user nothing earns a change.
 
-GREEN: the six rows pass and the walk's report is committed. Commits: RED; GREEN;
+GREEN: the seven rows pass and the walk's report is committed. Commits: RED; GREEN;
 the walk report on its own.
 
 #### D23 gates (every phase close, and every fold)
@@ -3894,8 +3911,13 @@ machine only.
 - **Known open points.** Draft 24's open Minors are assigned to the phase whose
   screen or machine meets them ("D23 follow-up reconciliation"): on entering a phase
   the implementer reads that phase's items; an item the phase cannot build without a
-  decision is a STOP, as above (for example, a Mint pressed again on a Minted card
-  and then ended by row R10 or R14, D23-3).
+  decision is a STOP, as above. One such point is known (D23-3, a STOP before its
+  GREEN; plan review r1 tests M-1, build M-2): the consent tick at step 4 while the
+  node is not Synced (disabled with Mint's "Mint waits for …" text, or the consent
+  recorded with no job run); neither the spec nor a ruling decides it, and no row
+  asserts it. (A re-Mint on a Minted card that ends by row R10 or R14, or that mr
+  refuses with code 1 or 2, is decided: rulings MR-2 and MR-3,
+  `create_remint_failure_keeps_card`.)
 - **No secret** in any test or fixture other than the public signet test wallets.
 - After each phase: a mandatory whole-diff adversarial review on the phase's head
   (`design/agent-reports/whole-diff-gui-d23-<phase>.md`), Opus, to 0 Critical / 0
@@ -4027,7 +4049,7 @@ has at least one test; the totals are under the table.
 | Node states (§4.2.1) | N5 | `check_node_error_at_connect` (D23-2); `checks_no_rerun_by_themselves` (D23-2); `node_states_table` (D23-2); `node_screen_state_text_and_retry` (D23-2) |
 | Node states (§4.2.1) | N6 | `reply_r12_cookie_unreadable` (D23-2); `reply_r13_cookie_changed` (D23-2); `reply_r1_http_401` (D23-2); `node_states_table` (D23-2); `create_waits_when_not_synced` (D23-3); `check_waits_when_not_reachable` (D23-4) |
 | Node states (§4.2.1) | N7 | `checks_no_rerun_by_themselves` (D23-2); `node_states_table` (D23-2); `node_screen_state_text_and_retry` (D23-2) |
-| Node rules and jobs (§4.2.1) | NODE-1 | `check_2a_starting` (D23-2); `checks_no_rerun_by_themselves` (D23-2); `no_call_without_a_job` (D23-2); `no_timer_in_node_or_models` (D23-2); `watch_item6_no_percentage` (D23-5); `elapsed_display_redraw_no_call` (D23-5); `balance_reads` (D23-6); `receive_same_until_payment` (D23-6); `send_payto_checked_by_build_only` (D23-7) |
+| Node rules and jobs (§4.2.1) | NODE-1 | `check_2a_starting` (D23-2); `checks_no_rerun_by_themselves` (D23-2); `no_call_without_a_job` (D23-2); `no_timer_in_node_or_models` (D23-2); `watch_item6_no_percentage` (D23-5); `elapsed_display_redraw_no_call` (D23-5); `balance_reads` (D23-6); `receive_same_until_payment` (D23-6); `send_payto_checked_by_build_only` (D23-7); `round_no_call_on_mock_time` (D23-8) |
 | Node rules and jobs (§4.2.1) | NODE-2 | `default_cookie_paths` (D23-2) |
 | Node rules and jobs (§4.2.1) | NODE-3 | `job_values_latest_connect` (D23-2); `node_screen_state_text_and_retry` (D23-2) |
 | Node rules and jobs (§4.2.1) | NODE-4 | `signet_challenge_shown_not_compared` (D23-2); `session_tip_latest_job` (D23-2); `node_screen_state_text_and_retry` (D23-2); `regtest_core26_checks_pass` (D23-2); `create_step3_path_line` (D23-3) |
@@ -4078,7 +4100,7 @@ has at least one test; the totals are under the table.
 | Balance and Receive (§12.2) | RCV-4 | `receive_address_ready` (D23-6); `receive_addresses_disagree` (D23-6); `receive_mr_refusal` (D23-6); `regtest_receive_pay_next_index` (D23-6) |
 | Balance and Receive (§12.2) | RCV-5 | `receive_address_ready` (D23-6); `receive_not_tied_repeats_line` (D23-6) |
 | Balance and Receive (§12.2) | RCV-6 | `receive_copy_clipboard_rule` (D23-6) |
-| Balance and Receive (§12.2) | RCV-7 | `receive_same_until_payment` (D23-6); `regtest_receive_pay_next_index` (D23-6) |
+| Balance and Receive (§12.2) | RCV-7 | `receive_same_until_payment` (D23-6); `regtest_receive_pay_next_index` (D23-6); `round_no_call_on_mock_time` (D23-8) |
 | Balance and Receive (§12.2) | RCV-8 | `receive_open_rows_never` (D23-6) |
 | Send (§12.3) | SND-1 | `send_disabled_states` (D23-7); `send_node_not_reachable_drops_unsaved` (D23-7) |
 | Send (§12.3) | SND-3 | `send_from_list` (D23-7); `send_from_none` (D23-7); `send_from_taproot_greyed` (D23-7); `send_from_no_anytime_greyed` (D23-7); `send_from_both_failing` (D23-7) |
@@ -4146,7 +4168,7 @@ has at least one test; the totals are under the table.
 | Send journeys (§12.3) | JS-13 | `send_amount_field` (D23-7); `send_fee_field` (D23-7) |
 | Send journeys (§12.3) | JS-14 | `send_not_signed_documentation` (D23-7) |
 
-Totals: Checks table (§4.2.1): 11 rows, 13 row-test links; Node not reachable reasons (§4.2.1): 7 rows, 14 row-test links; Replies after Connect (§4.2.1): 12 rows, 38 row-test links; Node states (§4.2.1): 7 rows, 33 row-test links; Node rules and jobs (§4.2.1): 6 rows, 39 row-test links; Step 6's run state (§12.1): 24 rows, 68 row-test links; Session (§12.1): 3 rows, 8 row-test links; Step 5 states (§12.1): 5 rows, 6 row-test links; Balance and Receive (§12.2): 15 rows, 30 row-test links; Send (§12.3): 13 rows, 35 row-test links; Create journeys (§8.3): 12 rows, 14 row-test links; Restore journeys (§12.1): 26 rows, 38 row-test links; Send journeys (§12.3): 14 rows, 15 row-test links.
+Totals: Checks table (§4.2.1): 11 rows, 13 row-test links; Node not reachable reasons (§4.2.1): 7 rows, 14 row-test links; Replies after Connect (§4.2.1): 12 rows, 38 row-test links; Node states (§4.2.1): 7 rows, 33 row-test links; Node rules and jobs (§4.2.1): 6 rows, 40 row-test links; Step 6's run state (§12.1): 24 rows, 68 row-test links; Session (§12.1): 3 rows, 8 row-test links; Step 5 states (§12.1): 5 rows, 6 row-test links; Balance and Receive (§12.2): 15 rows, 31 row-test links; Send (§12.3): 13 rows, 35 row-test links; Create journeys (§8.3): 12 rows, 14 row-test links; Restore journeys (§12.1): 26 rows, 38 row-test links; Send journeys (§12.3): 14 rows, 15 row-test links.
 
 #### D23 rows removed by draft 24
 
@@ -4447,6 +4469,14 @@ binds; **Superseded**: draft 24 removed or replaced what it ruled).
     failed job changes nothing. A change to steps 1 to 3 still clears the card, so the
     kept card always matches the current inputs (`create_remint_failure_keeps_card`
     (D23-3)).
+  - **Ruling MR-3** (Brian 2026-10-19; plan review r1 tests I-4, build M-3); folded
+    (erratum D24-E2: §8.3 "What step 4 shows from the `Outcome`"): a re-Mint on a
+    Minted card that mr refuses (code 1 or 2) keeps the earlier card (MR-2); the
+    refusal shows as its own panel below the kept card, headed "This Mint was
+    refused", with mr's failure lines; "Save as text file…" always writes the kept
+    card's panel lines, never the refusal's; closing asks the close question unless
+    the kept card was saved (`create_remint_failure_keeps_card` (D23-3), cases (e)
+    and (f)).
 
 #### D23 cross-repo asks filed with this draft
 

@@ -287,12 +287,20 @@
 > `ui-spec-d24-r1-create-balance-send-deferred-minors`).
 > **Draft 24 erratum D24-E1** (Brian's ruling MR-1, 2026-10-19, from the GUI plan's
 > Mint rulings fold; record `design/agent-reports/gui-plan-d24-mint-rulings.md`).
-> Draft 24 stays frozen; this is its only change, marked in the text with its id:
+> Draft 24 stays frozen; D24-E1 and D24-E2 are its only changes, each marked in the
+> text with its id:
 > D24-E1 (MR-1; §8.3 "Consents at step 4", §4.2.1 "No background watching" and "One
 > Core job at a time"): a consent tick at step 4 runs a Mint job, never a bare
 > `api::create` call. Why: Brian ruled that the tick that leads to `api::create` runs
 > as a Mint job, with its own `getblockchaininfo` tip read and checks 5 to 7, under
 > "one Core job at a time".
+> **Draft 24 erratum D24-E2** (Brian's ruling MR-3, 2026-10-19, from the GUI plan's
+> r1 fold; record `design/agent-reports/gui-plan-d24-r1-fold.md`; §8.3 "What step 4
+> shows from the `Outcome`"): a re-Mint on a Minted card that mr refuses keeps the
+> earlier card, and §4.1.1's refusal state shows below it as its own panel, not in
+> its place. Why: Brian ruled that a refused re-Mint keeps the earlier card, shows the
+> refusal below it headed "This Mint was refused", and that "Save as text file…"
+> always writes the kept card's panel lines, never the refusal's.
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -3140,6 +3148,14 @@ kept with the draft for this session (§7's "recorded consents").
   no-key refusal, `crates/mr-cli/src/create.rs:1330`, is step 3's path line, not a
   Mint error: Mint is disabled until every seat has a record.)
 - Code 2: §4.1.1.
+- On a Minted card, a Mint pressed again that mr refuses (code 1, code 2, or a
+  result shown as code 2) keeps the earlier card: its "Set id", "Card digest",
+  "Card", panel, step 5 and "Save as text file…" stay as they were, and §4.1.1's
+  refusal state shows below the kept card's panel as its own panel, headed "This
+  Mint was refused" (its failure lines first, then that `Outcome`'s lines, §4.1.1),
+  not in the card's place. "Save as text file…" writes the kept card's panel lines,
+  never the refusal's, and closing asks the close question unless the kept card was
+  saved [D24-E2].
 
 `create` has no side effect (API spec MD-5), so Mint can be pressed again: the same
 inputs give the same card (mr's kit notes say "`mr create` is deterministic").

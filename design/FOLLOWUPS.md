@@ -521,6 +521,32 @@ line reads "pending" until the owning thread files the primary entry.
 - tests N-1 [D23-5]: `watch_each_session_current_tip` and `create_step4_mint_twice` test a model restart and mr's determinism; build two models with different scripted tips.
 - Status: deferred-minor
 
+## gui-plan-d24-r1-deferred-minors
+
+- Tier: plan (this repo, `design/IMPLEMENTATION_PLAN_mr_gui_v1.md` lane D23)
+- Owner: GUI plan (create/restore)
+- Owning phase: per item, in brackets (the D23 phase each touches, or settled by the r1 fold)
+- Source: plan review r1 of draft 10 (`design/agent-reports/gui-plan-d24-r1-tests.md`,
+  `gui-plan-d24-r1-build.md`); not fixed in the r1 fold (record
+  `design/agent-reports/gui-plan-d24-r1-fold.md`).
+- tests M-1 [D23-3, a STOP before GREEN: "Implementer protocol", *Known open points*]: the consent tick while the node is not Synced (disabled with Mint's "waits" text, or the consent recorded); add case (d) to `create_consent_tick_is_a_mint` once decided.
+- tests M-2 [D23-5]: `run_inputs_disabled_per_job` lists Create's Mint but not step 4's consent ticks (D24-E1's list); add them.
+- tests M-3 [D23-2]: `check_2_not_reachable` has no case for the 10-second connect timeout passing (check 2 lists it beside refused and closed).
+- tests M-4 [D23-3, D23-4]: where both "not Synced" and "a job runs" apply, §8.3 Gating and §12.1's Check text give two disabled texts and no order.
+- tests M-5 [D23-6]: `receive_addresses_disagree` has no case for §12.2 item 4's "no value with code 0".
+- tests M-6 [D23-5]: `elapsed_display_text` has no case for a new run after E6 (Try again, Retry, Check again): the start must be the new run's.
+- tests M-7 [D23-7]: `send_disabled_states` does not assert the elapsed-time lines §12.3 shows under Balance's text.
+- tests M-8 [D23-5]: `run_e02_open_step_during_job_disabled` opens steps 1 and 3 only; E2 lists steps 1 to 4 and two ways (the rail, the flow's Back).
+- tests M-9 [D23-4, D23-7, D23-2; secret-handling class]: no row asserts that Restore's, Send's and the Node screen's fields use the seed guard.
+- tests N-1 [D23-2]: `no_timer_in_node_or_models`' pattern list misses `Condvar::wait_timeout` and `thread::park_timeout` (so does `round_no_call_on_mock_time`'s scan, D23-8).
+- build M-1 [settled by the r1 fold (tests I-4): *Known open points* now names the open consent-tick point; the R10/R14 re-Mint example is gone].
+- build M-2 [D23-3, the same point as tests M-1].
+- build M-3 [settled by ruling MR-3 (erratum D24-E2): `create_remint_failure_keeps_card` cases (e) and (f)].
+- build M-4 [D23-2]: "Test seams", *Clocks* fixes `refugium-node`'s wall `Clock` only; say how `mr-gui`'s in-process tests and the xvfb hook get one that agrees with the scripted tip (the fixture tip is 17 days old: check 7 fails under the real clock).
+- build M-5 [D23-6]: no clipboard seam is fixed (`arboard` in the `linux` job has no display); a recording fake in tests, its clear on the Slint testing backend's mock time.
+- build N-1 [D23-2]: "Test seams" says the existing tests "run no start-up try"; the binary-launch tests do, and get U1 with no request (harmless; say so).
+- Status: deferred-minor
+
 ## gui-electrum-backend-option
 
 - Tier: spec and plan (this repo, `design/SPEC_ui_refugium_wallet.md`, a later round)

@@ -85,6 +85,8 @@ T_MINTW = "Mint waits for a key record for every seat and a synced node (Node: {
 T_PATHW = "The path for each seat's key shows once your node is synced (Node: {state})."
 T_CHECKW = "Check waits for a synced node (Node: {state})."
 T_IMPORT = "Bitcoin Core is importing this setup's descriptors and scanning the chain for them."
+T_CODE2 = "Refugium built a request that mr refuses as a usage error. This is a bug in Refugium; nothing was saved."
+T_REFUSED = "This Mint was refused"
 LINES = {'Connect': "Refugium is connecting to Bitcoin Core.",
          'Check': "mr is checking this setup. The card, plates and seat checks can change when it ends.",
          'Run': "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends.",
@@ -95,7 +97,7 @@ LINES = {'Connect': "Refugium is connecting to Bitcoin Core.",
 JOBS = list(LINES)
 TEXTS = [NR, T_OLD, T_NET, T_SYNC, T_TIP, T_WAL, T_NE, T_R10, T_R8, T_R9, T_CHAL, T_CHAL_OLD,
          T_NOTUSED, T_SCAN5, T_BSCAN, T_AGAIN, T_ONE, T_ELAP1, T_ELAP2, T_PRESS, T_READ, T_AMOUNT,
-         T_MINTW, T_PATHW, T_CHECKW, T_IMPORT] + list(U.values()) + list(LINES.values())
+         T_MINTW, T_PATHW, T_CHECKW, T_IMPORT, T_CODE2, T_REFUSED] + list(U.values()) + list(LINES.values())
 
 def nr(u, **k): return NR.format(U[u].format(**k))
 PATH = '/home/h/.bitcoin/signet/.cookie'
@@ -423,6 +425,14 @@ m('node_states_table', ['replies of rows R6, R8, R9, R10, R11 and R14 and a fiel
                             ('a state other than Not connected first', lambda e: node_state(e, 'not-connected-wrong'))])
 m('session_tip_latest_job', ['a Connect\'s (blocks 100), then a Mint\'s (blocks 101), then a Check\'s (blocks 102)'],
   [((100,), 100), ((100, 101), 101), ((100, 101, 102), 102)], lambda t: t[-1], [('fixed at the Connect', lambda t: t[0])])
+def read_timeout(case, m=None):
+    """r1 fold (tests I-3): the client's configured read timeout, and a reply after 12 s."""
+    configured = {None: None, '30s': 30, '1h': 3600}[m]
+    if case == 'configured': return configured
+    return 'used' if configured is None or configured > 12 else 'aborted'
+m('no_read_timeout', ['`read_timeout()` is `Ok(None)`', 'a reply after 12 seconds is used'],
+  [('configured', None), ('a reply after 12 s', 'used')], lambda c: read_timeout(c),
+  [('a 30-second read timeout', lambda c: read_timeout(c, '30s')), ('a 1-hour read timeout', lambda c: read_timeout(c, '1h'))])
 m('no_call_without_a_job', ['no request in the next 6 seconds', 'advancing the fake clock by 11 minutes makes none'],
   [((6, 660), (0, 0))], lambda a: (calls_in(a[0], None), calls_in(a[1], None)),
   [("draft 23's 2-second check 10 poll", lambda a: (calls_in(a[0], 2), calls_in(a[1], 2))), ("draft 23's 5-second re-runs", lambda a: (calls_in(a[0], 5), calls_in(a[1], 5)))])
@@ -509,6 +519,13 @@ def remint(case, m=None):
     card = 'c28a084c0fcb06a1'
     if case == 'change':  # a step 1 change after the kept card
         return ('step 4', card if m == 'sticky' else None, 'closed')
+    if case in ('e', 'f'):  # r1 fold, ruling MR-3: mr refuses the re-Mint (a constructed Outcome)
+        line = 'mr: create refused (constructed)' if case == 'e' else 'mr: usage (constructed)'
+        panel = (T_REFUSED, line) if case == 'e' else (T_REFUSED, T_CODE2, line)
+        if m == 'clears': return (1, panel, 'enabled', None, 'no save', 'closed', 'asks nothing')
+        save = line if m == 'save-latest' else 'the kept panel only'
+        close = 'asks nothing' if case == 'f' and m != 'drops-saved' else 'asks'
+        return (1, panel, 'enabled', card, save, 'open', close)
     text = 'Bitcoin Core answered getblockchaininfo with an error: ' if case == 'R10' else T_SYNC.format(blocks=10, headers=20, b='Mint')
     close = 'asks nothing' if case == 'R14-saved' else 'asks'
     if m == 'clears': return (0, text, 'enabled', None, 'no save', 'closed', 'asks nothing')
@@ -516,13 +533,19 @@ def remint(case, m=None):
 RM_SYNC = T_SYNC.format(blocks=10, headers=20, b='Mint')
 m('create_remint_failure_keeps_card', ['"Set id" `c28a084c0fcb06a1`', '"Bitcoin Core answered getblockchaininfo with an error: "',
                                        '"Your node is still syncing (block 10 of 20). Press Mint when it has caught up."', 'closing asks nothing',
-                                       'the wizard is at step 4 with no card, and step 5 is closed'],
+                                       'the wizard is at step 4 with no card, and step 5 is closed',
+                                       '`mr: create refused (constructed)`', 'headed "This Mint was refused"',
+                                       'closing asks the close question in (e) and asks nothing in (f)'],
   [('R10', (0, 'Bitcoin Core answered getblockchaininfo with an error: ', 'enabled', 'c28a084c0fcb06a1', 'save writes the earlier panel', 'open', 'asks')),
    ('R14', (0, RM_SYNC, 'enabled', 'c28a084c0fcb06a1', 'save writes the earlier panel', 'open', 'asks')),
    ('R14-saved', (0, RM_SYNC, 'enabled', 'c28a084c0fcb06a1', 'save writes the earlier panel', 'open', 'asks nothing')),
-   ('change', ('step 4', None, 'closed'))],
+   ('change', ('step 4', None, 'closed')),
+   ('e', (1, (T_REFUSED, 'mr: create refused (constructed)'), 'enabled', 'c28a084c0fcb06a1', 'the kept panel only', 'open', 'asks')),
+   ('f', (1, (T_REFUSED, T_CODE2, 'mr: usage (constructed)'), 'enabled', 'c28a084c0fcb06a1', 'the kept panel only', 'open', 'asks nothing'))],
   lambda c: remint(c), [("the failure's text in the card's place (card cleared)", lambda c: remint(c, 'clears')),
-                        ('a kept card a later step 1 change does not clear', lambda c: remint(c, 'sticky'))])
+                        ('a kept card a later step 1 change does not clear', lambda c: remint(c, 'sticky')),
+                        ("a refusal whose lines Save writes (the latest panel's)", lambda c: remint(c, 'save-latest')),
+                        ("a refusal that drops the kept card's saved mark", lambda c: remint(c, 'drops-saved'))])
 
 # D23-4 Check
 def check_job(verify_code, m=None):
@@ -721,11 +744,18 @@ simple('regtest_restart_during_import', ['item 5a rescans by itself, then Watchi
 simple('restore_rail_six_steps', ['step 1 skipped when Synced'], [('Synced', [2, 3, 4, 5, 6]), ('Not connected', [1, 2, 3, 4, 5, 6])],
        lambda s: [2, 3, 4, 5, 6] if s == 'Synced' else [1, 2, 3, 4, 5, 6], 'shows step 1 while Synced', lambda s: [1, 2, 3, 4, 5, 6])
 def redraw(after_s, m=None):
-    line = elapsed(0 if m == 'never' else after_s)
-    return (line, 1 if m == 'reads-core' else 0)
-simple('elapsed_display_redraw_no_call', ['from "Elapsed: 0 h 00 min" to "Elapsed: 0 h 01 min"'], [(61, ('Elapsed: 0 h 01 min', 0))], lambda s: redraw(s),
-       'a redraw that reads Core', lambda s: redraw(s, 'reads-core'))
+    """r1 fold (tests I-1), a mutant in mr-gui: the test clock advanced by after_s, then
+    the mock time by after_s; the once-a-minute timer fires on the mock time and reads
+    "now" from the clock it is given (std::time::Instant does not move on mock time)."""
+    test_clock, mock = after_s, after_s
+    fired = mock >= 60 and m != 'never'
+    now = 0 if m == 'instant' else test_clock
+    return (elapsed(now if fired else 0), 1 if m == 'reads-core' else 0)
+simple('elapsed_display_redraw_no_call', ['from "Elapsed: 0 h 00 min" to "Elapsed: 0 h 01 min"',
+                                          'the test clock advanced by 61 seconds and then the Slint testing backend\'s mock time'],
+       [(61, ('Elapsed: 0 h 01 min', 0))], lambda s: redraw(s), 'a redraw that reads Core', lambda s: redraw(s, 'reads-core'))
 E['elapsed_display_redraw_no_call'][3].append(('a display never redrawn', lambda s: redraw(s, 'never')))
+E['elapsed_display_redraw_no_call'][3].append(('a redraw that reads std::time::Instant, not the clock it is given', lambda s: redraw(s, 'instant')))
 
 # D23-6 Balance and Receive
 BAL = [({'synced': False}, 'item1'), ({'kept': False}, 'item2'), ({'run': '5a'}, 'item3'), ({'run': 'other'}, 'item4'),
@@ -843,6 +873,32 @@ def node_screen_opens(state, m=None):
     return 'opens' if state != 'Synced' else 'no'
 m('round_entry_points', ['the node in Not connected and in Node not reachable'], [('Not connected', 'opens'), ('Node not reachable', 'opens'), ('Synced', 'no')],
   lambda s: node_screen_opens(s), [('only before the first Connect', lambda s: node_screen_opens(s, 'only-first'))])
+BASE_TIMERS = {'child.rs': 5, 'launcher.rs': 4}  # matching lines at b11fae88; scripts/plan-d23-timers.py recounts them
+ROUND_STATES = ['Node Synced', 'Node Not connected', 'Node Node not reachable (N3)', 'Node Node not reachable (N6)', 'Node Node error (N5)'] + [f'Node check {c} failing (N4)' for c in (4, 5, 6, 7, 8, 9)] + ['Create step 3 path line', 'Create step 4 Minted',
+                'Restore step 5 Checked', 'step 6 Watching', 'step 6 Scanning', 'step 6 Core refused', 'step 6 Import failed',
+                'Balance amounts', 'Balance check-again text', 'Receive Address ready', 'Send Review']
+def mrgui(case, m=None):
+    """r1 fold (tests I-2), mutants in mr-gui: each timer line is (file, makes a Core call);
+    in-process tests run the screens' code, not child.rs or launcher.rs (the real binary's)."""
+    src = {'child.rs': [False] * 5, 'launcher.rs': [False] * 4, 'round_timers.rs': [False, False]}
+    ui = []
+    if m == 'in-round-timers': src['round_timers.rs'].append(True)
+    if m == 'other-file': src['balance.rs'] = [True]
+    if m == 'child': src['child.rs'].append(True)
+    if m == 'slint-element': ui.append(True)
+    if m == 'syncing-retry' and case == 'Node check 6 failing (N4)': src['round_timers.rs'].append(True)
+    if case == 'scan':
+        ok = not ui and all(f == 'round_timers.rs' or len(v) == BASE_TIMERS.get(f, 0) for f, v in src.items())
+        return 'pass' if ok else 'fail'
+    calls = sum(t for f, v in src.items() if f not in BASE_TIMERS for t in v) + sum(ui)
+    return (calls, 'unchanged' if calls == 0 else 'changed')
+m('round_no_call_on_mock_time', ['each advanced by 61 minutes make no call', '`child.rs` 5 and `launcher.rs` 4', '(`Timer {`)'],
+  [(st, (0, 'unchanged')) for st in ROUND_STATES] + [('scan', 'pass')], lambda c: mrgui(c),
+  [("a Balance refresh timer in round_timers.rs", lambda c: mrgui(c, 'in-round-timers')),
+   ('a refresh timer in another file under crates/mr-gui/src/', lambda c: mrgui(c, 'other-file')),
+   ('a Connect re-run timer added to child.rs', lambda c: mrgui(c, 'child')),
+   ('a Slint Timer element in a .slint file', lambda c: mrgui(c, 'slint-element')),
+   ('a Connect re-run timer started only while Syncing', lambda c: mrgui(c, 'syncing-retry'))])
 simple('xvfb_round_restore_window', ['opens Balance, which shows the restore set\'s amounts, and opens Send, enabled'], [((), ('amounts', 'enabled'))],
        lambda a: ('amounts', 'enabled'), 'a hook with no Balance read', lambda a: (T_PRESS, 'disabled'))
 

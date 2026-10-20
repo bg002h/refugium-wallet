@@ -25,7 +25,8 @@
 #      U/R/N/E/CHK id the lane cites is a draft 24 row, the journey ids are draft 24's
 #      rows) and the mutant check (scripts/plan-d23-mutants.py: every row new or
 #      changed since draft 9 names a wrong implementation, which fails the row's
-#      values);
+#      values) and the timer baseline (scripts/plan-d23-timers.py, r1 fold: the base's
+#      timer lines in crates/mr-gui/src/ that `round_no_call_on_mock_time` prints);
 #   5. the inventory of "Existing tests and goldens": its three greps re-run, every
 #      hit listed in the plan's table, each listed test file's #[test] count equal
 #      to the table's;
@@ -262,6 +263,9 @@ mu=$(python3 scripts/plan-d23-mutants.py "$PLAN" -v 2>&1); rc=$?
 echo "$mu" | tail -n 1; echo "$mu" | grep -c '^  .*: mutant ' | sed 's/^/  mutant lines: /'
 echo "$mu" > "$LOGS/mutants.log"
 [ $rc = 0 ] && ok "mutants: every new or changed row's named mutant fails its values" || bad "mutants" "$(grep FAIL "$LOGS/mutants.log" | head -3)"
+tm=$(python3 scripts/plan-d23-timers.py "$PLAN" 2>&1); rc=$?
+echo "$tm"
+[ $rc = 0 ] && ok "timers: the base's mr-gui timer lines are the ones round_no_call_on_mock_time prints" || bad "timers" "$(echo "$tm" | grep FAIL | head -2)"
 
 # ---- 5. the inventory of existing tests and goldens --------------------------------
 inv=$(python3 scripts/plan-d23-inventory.py "$PLAN" 2>&1); rc=$?
@@ -358,6 +362,10 @@ open(d + '/plan-nocatch.md', 'w').write(s.replace(old, '| |', 1))
 old = "typed `1.001` holds 1,001 thousandths and is sent as `\"1.001\"`, and typed `2.01` holds 2,010 and is sent as `\"2.010\"` (an `f64` read truncated gives 1,000 and 2,009)"
 assert old in s
 open(d + '/plan-draft9fee.md', 'w').write(s.replace(old, "typed `1.15` holds 1,150 thousandths of a sat/vB and is sent as `\"1.150\"` (not `\"1.149\"`)", 1))
+# timers: round_no_call_on_mock_time's base count wrong
+old = '`child.rs` 5 and `launcher.rs` 4'
+assert old in s
+open(d + '/plan-timers.md', 'w').write(s.replace(old, '`child.rs` 4 and `launcher.rs` 4', 1))
 # the gate itself: a stale id and an inventory row removed, together
 open(d + '/plan-gate.md', 'w').write(c.replace('| `run_e22_r8_core_refused` | E22; JR-19 |', '| `run_e22_r8_core_refused` | E21, E22; JR-19 |', 1))
 EOF
@@ -370,6 +378,7 @@ red "refs (a journey row not the spec's)" "JOURNEY JR-25" python3 scripts/plan-d
 red "mutants (a new row's Catches emptied)" "send_fee_field: new or changed since draft 9 and has no Catches cell" python3 scripts/plan-d23-mutants.py "$S/plan-nocatch.md"
 red "mutants (send_fee_field's values back to draft 9's 1.15: r3 tests I-1)" 'mutant "f64, truncated" passes every case' python3 scripts/plan-d23-mutants.py design/IMPLEMENTATION_PLAN_mr_gui_v1.md --draft9-fee
 red "mutants (send_fee_field's Expected back to draft 9's text: no longer a changed row)" "send_fee_field: stale entry" python3 scripts/plan-d23-mutants.py "$S/plan-draft9fee.md"
+red "timers (round_no_call_on_mock_time's child.rs count 4, the base has 5)" "does not print the base's counts" python3 scripts/plan-d23-timers.py "$S/plan-timers.md"
 fi
 if [ "$PARTS" = all ]; then
   cd "$WT"
@@ -397,6 +406,6 @@ if [ "$PARTS" = all ]; then
   fi
 fi
 
-echo "NOT COVERED: scripts/regtest.sh on a real Core (its block runs here on stub crates and fake bitcoind binaries only), ci/regtest/get-core.sh and the regtest job (written in D23-2); the windows job (needs a Windows host) and g13 (self-hosted: its preflight red proof and syntax only); whether a RED row's Expected matches the spec (the mutant check runs a hand-written one-row model of the spec per new or changed row and shows the named mutant failing the row's values, not that the model is the spec or that the implementer's test asserts them; rows unchanged since draft 9 have no mutant), and whether a row asserts only what its phase builds (the placement check reads phase references, not Expected cells); whether a cited id is the right one for its row (the refs check proves only that it exists in draft 24) and stale names outside its pattern list; whether each inventory disposition is right; rows the fixtures above do not name (check_plate_of_another_wallet has no fixture, FOLLOWUPS tests M-5); the Slint screens."
+echo "NOT COVERED: scripts/regtest.sh on a real Core (its block runs here on stub crates and fake bitcoind binaries only), ci/regtest/get-core.sh and the regtest job (written in D23-2); the windows job (needs a Windows host) and g13 (self-hosted: its preflight red proof and syntax only); whether a RED row's Expected matches the spec (the mutant check runs a hand-written one-row model of the spec per new or changed row and shows the named mutant failing the row's values, not that the model is the spec or that the implementer's test asserts them; rows unchanged since draft 9 have no mutant), and whether a row asserts only what its phase builds (the placement check reads phase references, not Expected cells); whether a cited id is the right one for its row (the refs check proves only that it exists in draft 24) and stale names outside its pattern list; whether each inventory disposition is right; rows the fixtures above do not name (check_plate_of_another_wallet has no fixture, FOLLOWUPS tests M-5); timers written outside the four scanned patterns (the timer baseline counts only those); the Slint screens."
 echo "plan-gate-d23: $pass passed, $fail failed${failed[*]:+ (${failed[*]})}"
 [ $fail = 0 ]
