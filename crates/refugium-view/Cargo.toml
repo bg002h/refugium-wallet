@@ -30,6 +30,10 @@ refugium-node = { workspace = true }
 # (scripts/regtest.sh only; no Cargo.toml enables it).
 test-regtest = ["refugium-node/test-regtest"]
 
+[[test]]
+name = "regtest_restore"
+required-features = ["test-regtest"]
+
 [dev-dependencies]
 # tests/create_round.rs: the scripted Core's replies (serde_json, already in
 # the graph).

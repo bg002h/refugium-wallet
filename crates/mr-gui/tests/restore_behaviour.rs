@@ -228,3 +228,309 @@ fn restore_screens_render_model() {
     assert!(has_label(&app, "Port"));
     assert!(has_label(&app, "Cookie file"));
 }
+
+// ---- D23-5: step 6 --------------------------------------------------------------
+
+const N: &str = "watch-2137a84b";
+const WALLET_FILE: &str = "Bitcoin Core's wallet file will hold every public key, address, \
+balance and transaction of this setup, unencrypted.";
+
+/// The restore set typed into steps 2 to 4.
+fn fill_restore_set(b: &RestoreBridge) {
+    b.invoke_edit_card(CARD.into());
+    let i = b.invoke_add_plate();
+    b.invoke_edit_plate(i, format!("@0={PLATE0}").into());
+    let j = b.invoke_add_plate();
+    b.invoke_edit_plate(j, format!("@1={PLATE1}").into());
+    let k = b.invoke_add_seat_check();
+    b.invoke_edit_seat_check(k, SC0.into());
+    let l = b.invoke_add_seat_check();
+    b.invoke_edit_seat_check(l, SC1.into());
+}
+
+fn usable(txcount: u64) -> serde_json::Value {
+    json!({ "walletname": N, "private_keys_enabled": false, "descriptors": true,
+            "scanning": false, "txcount": txcount })
+}
+
+/// The restore set's export at the scripted tip: mr 922027fe gives 34.
+const DESCRIPTORS: usize = 34;
+
+#[test]
+fn restore_rail_six_steps() {
+    let sc = script();
+    // Step 6's run: N nowhere, the wallet-file screen, then an import.
+    sc.reply(Method::ListWallets, json!([]));
+    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
+    sc.reply(Method::CreateWallet, json!({ "name": N, "warning": "" }));
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": N, "descriptors": [] }),
+    );
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(
+        Method::ImportDescriptors,
+        serde_json::Value::Array(
+            (0..DESCRIPTORS)
+                .map(|_| json!({ "success": true }))
+                .collect(),
+        ),
+    );
+    sc.reply(Method::GetWalletInfo, usable(0));
+    let app = open_restore(&sc);
+    let b = app.global::<RestoreBridge>();
+    // Synced: step 1 is skipped; the rail shows six steps, each revisitable.
+    assert_eq!(b.get_step(), 2, "step 1 skipped while Synced");
+    let titles = [
+        "Node",
+        "Card",
+        "Plates",
+        "Seat checks",
+        "Check",
+        "Watch wallet",
+    ];
+    for (i, t) in titles.iter().enumerate() {
+        let n = i + 1;
+        let want = if n == 2 {
+            format!("Step {n}, {t}, current step")
+        } else {
+            format!("Step {n}, {t}, reached")
+        };
+        let tab = by_role(&app, AccessibleRole::Tab, &want)
+            .unwrap_or_else(|| panic!("no rail tab {want:?}"));
+        if n != 2 {
+            tab.invoke_accessible_default_action();
+            assert_eq!(b.get_step(), n as i32, "the rail opens step {n}");
+            assert!(b.invoke_open_step(2));
+        }
+    }
+    // Step 6 before any Check: "Watch this setup", disabled.
+    assert!(b.invoke_open_step(6));
+    let w = by_role(&app, AccessibleRole::Button, "Watch this setup").unwrap();
+    assert!(!w.accessible_enabled().unwrap_or(true));
+
+    // Check, then "Watch this setup": step 6 renders the model's texts.
+    fill_restore_set(&b);
+    assert!(b.invoke_open_step(5));
+    press(&app, "Check");
+    settle(&app);
+    assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
+    press(&app, "Watch this setup");
+    settle(&app);
+    assert_eq!(b.get_step(), 6, "Watch this setup opens step 6");
+    assert!(has_label(&app, WALLET_FILE), "the wallet-file screen");
+    assert!(by_role(&app, AccessibleRole::Button, "Create the wallet").is_some());
+    assert!(by_role(&app, AccessibleRole::Button, "Back").is_some());
+    press(&app, "Create the wallet");
+    settle(&app);
+    assert!(!has_label(&app, WALLET_FILE));
+    assert!(has_label(&app, "Watching"), "the state Watching");
+    let c = by_role(&app, AccessibleRole::Button, "Continue").unwrap();
+    assert!(
+        c.accessible_enabled().unwrap_or(false),
+        "Continue enabled at Watching"
+    );
+    assert_eq!(sc.calls().last(), Some(&Method::GetWalletInfo));
+}
+
+/// A monotonic clock the test moves by hand ("Test seams", *Clocks*).
+#[derive(Clone, Default)]
+struct TestClock(Rc<std::cell::Cell<Duration>>);
+
+impl mr_gui::clock::MonotonicClock for TestClock {
+    fn since_start(&self) -> Duration {
+        self.0.get()
+    }
+}
+
+/// Process the window's queued events until `cond` holds (the testing
+/// backend's mock time runs no timer by itself).
+fn pump_until(app: &AppWindow, what: &str, cond: impl Fn(&AppWindow) -> bool) {
+    let until = Instant::now() + Duration::from_secs(60);
+    loop {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        if cond(app) {
+            return;
+        }
+        assert!(Instant::now() < until, "timed out: {what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn idle(a: &AppWindow) -> bool {
+    !a.global::<NodeBridge>().get_job_running() && a.global::<RoundBridge>().get_mr_running() == 0
+}
+
+#[test]
+fn elapsed_display_redraw_no_call() {
+    i_slint_backend_testing::init_integration_test_with_mock_time();
+    for case in [
+        "during a run's import",
+        "during item 5a's rescan",
+        "during an item 7 pass after an import",
+    ] {
+        let sc = script();
+        sc.reply(Method::ListWallets, json!([N]));
+        sc.reply(Method::GetWalletInfo, usable(0));
+        sc.reply(Method::GetWalletInfo, usable(0));
+        let go;
+        let held;
+        match case {
+            "during a run's import" => {
+                sc.reply(
+                    Method::ListDescriptors,
+                    json!({ "wallet_name": N, "descriptors": [] }),
+                );
+                sc.reply(Method::GetWalletInfo, usable(0));
+                go = sc.hold();
+                held = Method::ImportDescriptors;
+            }
+            "during item 5a's rescan" => {
+                // Every exported descriptor present: the export's own text.
+                let descs = restore_set_descriptors();
+                sc.reply(
+                    Method::ListDescriptors,
+                    json!({ "wallet_name": N, "descriptors": descs }),
+                );
+                sc.reply(Method::GetWalletInfo, usable(0));
+                go = sc.hold();
+                held = Method::RescanBlockchain;
+            }
+            _ => {
+                sc.reply(
+                    Method::ListDescriptors,
+                    json!({ "wallet_name": N, "descriptors": [] }),
+                );
+                sc.reply(Method::GetWalletInfo, usable(0));
+                sc.reply(
+                    Method::ImportDescriptors,
+                    serde_json::Value::Array(
+                        (0..DESCRIPTORS)
+                            .map(|_| json!({ "success": true }))
+                            .collect(),
+                    ),
+                );
+                sc.reply(Method::GetWalletInfo, usable(2));
+                go = sc.hold();
+                held = Method::RescanBlockchain;
+            }
+        }
+        match held {
+            Method::ImportDescriptors => sc.reply(
+                Method::ImportDescriptors,
+                serde_json::Value::Array(
+                    (0..DESCRIPTORS)
+                        .map(|_| json!({ "success": true }))
+                        .collect(),
+                ),
+            ),
+            _ => sc.reply(
+                Method::RescanBlockchain,
+                json!({ "start_height": 0, "stop_height": 324_700 }),
+            ),
+        };
+        sc.reply(
+            Method::GetWalletInfo,
+            usable(if case.contains("item 7") { 2 } else { 0 }),
+        );
+
+        let clock = TestClock::default();
+        let app = AppWindow::new().unwrap();
+        app.window()
+            .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+        std::mem::forget(shell::install(
+            &app,
+            fixtures::profiles(),
+            Box::new(sc.factory()),
+            Rc::new(clock.clone()),
+        ));
+        app.show().unwrap();
+        shell::start_up_connect(&app);
+        pump_until(&app, "the start-up Connect", |a| idle(a));
+        by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+        let b = app.global::<RestoreBridge>();
+        fill_restore_set(&b);
+        assert!(b.invoke_open_step(5));
+        press(&app, "Check");
+        pump_until(&app, "the Check", |a| {
+            idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
+        });
+        press(&app, "Watch this setup");
+        assert!(b.invoke_open_step(6));
+        let sc2 = sc.clone();
+        pump_until(&app, &format!("{case}: the held call"), move |a| {
+            sc2.calls().last() == Some(&held) && has_label(a, "Elapsed: 0 h 00 min")
+        });
+        assert!(
+            has_label(
+                &app,
+                "Core is scanning; this can take hours; keep Refugium open."
+            ),
+            "{case}"
+        );
+        let n = sc.events().len();
+        // The test clock first: nothing redraws by itself.
+        clock.0.set(Duration::from_secs(61));
+        assert!(
+            has_label(&app, "Elapsed: 0 h 00 min"),
+            "{case}: no redraw before the timer"
+        );
+        // Then the mock time fires the once-a-minute redraw.
+        i_slint_backend_testing::mock_elapsed_time(Duration::from_secs(61));
+        assert!(
+            has_label(&app, "Elapsed: 0 h 01 min"),
+            "{case}: step 6's line after the redraw"
+        );
+        assert!(!has_label(&app, "Elapsed: 0 h 00 min"), "{case}");
+        assert_eq!(
+            sc.events().len(),
+            n,
+            "{case}: the ScriptedCore received a call meanwhile"
+        );
+        go.send(()).unwrap();
+        pump_until(&app, &format!("{case}: the run's end"), |a| idle(a));
+        assert!(has_label(&app, "Watching"), "{case}");
+        assert!(
+            !has_label(&app, "Elapsed: 0 h 01 min"),
+            "{case}: the lines go"
+        );
+    }
+}
+
+/// The restore set's 34 exported descriptors, as `listdescriptors` entries.
+fn restore_set_descriptors() -> Vec<serde_json::Value> {
+    use mr_codec::api::{ExportRequest, KeyRequest, Network, ScriptedIo, SeatCheckRequest};
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(|| {
+            let req = ExportRequest {
+                card: vec![CARD.to_owned()],
+                keys: KeyRequest {
+                    keys: vec![format!("@0={PLATE0}"), format!("@1={PLATE1}")],
+                    ..Default::default()
+                },
+                seat_checks: SeatCheckRequest {
+                    seat_check: vec![
+                        mr_codec::seatcheck::parse(SC0).unwrap(),
+                        mr_codec::seatcheck::parse(SC1).unwrap(),
+                    ],
+                },
+                height: Some(324_700),
+                time: Some(TIP_TIME as u32),
+                ..Default::default()
+            };
+            let mut io = ScriptedIo::new("");
+            let o = mr_codec::api::export(req, Network::Signet, &mut io);
+            let d = o.result.unwrap().1;
+            assert_eq!(d.len(), DESCRIPTORS);
+            d.into_iter()
+                .map(|w| json!({ "desc": w.descriptor }))
+                .collect()
+        })
+        .unwrap()
+        .join()
+        .unwrap()
+}
