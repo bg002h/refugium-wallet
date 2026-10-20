@@ -723,11 +723,20 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: build (lane D23, phase D23-2)
 - Status: deferred-minor
-- Owning phase: M-3 D23-3; M-5 rides with `gui-d23-2-provisional-stops` (owed to Brian); M-1, M-2, M-4, N-1..N-3 ownerless
+- Owning phase: M-3 D23-3; M-5 rides with `gui-d23-2-provisional-stops` (owed to Brian); M-2, M-4, N-1..N-3 ownerless; M-1 closed
 - Source: whole-diff review, `design/agent-reports/whole-diff-gui-d23-2.md` (full text there); not fixed.
-- M-1 [build] `http.rs` `read_reply` sizes the body from Content-Length / chunk size with no cap; `n + 2` unchecked (security plugin flag, graded Minor).
+- M-1 [build] `http.rs` `read_reply` sizes the body from Content-Length / chunk size with no cap; `n + 2` unchecked (security plugin flag, graded Minor). **Closed** 2026-10-20 by the GREEN commit on `fix/http-body-cap` ("fix(GREEN): cap Core reply body size"): `http::MAX_BODY` (64 MiB), over-cap or overflowing lengths give `Failure::Http { status }`; rows `reply_*` in `crates/refugium-node/tests/transport.rs`.
 - M-2 [plan] `connect_timeout_is_10s` does not pin that the configured timeout is the one used.
 - M-3 [build] The Node screen gates its fields and job line on a Connect only; other jobs (D23-3 on) need the same gate. [closed by D23-3's GREEN screens: `NodeBridge.job-running`; row added `node_screen_gated_during_mint` (crates/mr-gui/tests/create_round_behaviour.rs)]
 - M-4 [build] Check 4's text names Core before 22.0 wrongly ("Core 21.1" for 0.21.1).
 - M-5 [build] STOP 2's BOUND reading is weaker for a non-JSON 503 reply; Brian should see it with the provisional stops.
 - N-1 [build, metrics], N-2 [build] (cleared Cookie file field holds ""), N-3 [plan] (`reply_r14_tip_check` wording): see the report.
+
+## fix-http-cap-whole-diff-deferred-minors
+
+- Tier: build (fix PR #27)
+- Status: deferred-minor
+- Owning phase: ownerless (Brian to say whether it joins the approved OOM fix)
+- Source: whole-diff review, `design/agent-reports/whole-diff-fix-http-cap.md`; not fixed.
+- M-1 `http.rs` `read_reply`: status-line, header-line and chunk-size-line `read_line` calls are unbounded; a peer that never sends a newline grows the String to OOM. Fix: `(&mut r).take(LIMIT).read_line` per line.
+- N-1 A non-hex chunk size or a short body stays NoReply (U2) while an overflowing size is Http: classes inconsistent (pre-existing).
