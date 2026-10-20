@@ -9,6 +9,8 @@ import { RailStep, WizButton, WizStepState } from "../wizard/parts.slint";
 import { GuardedField, MrPanel, PanelView } from "parts.slint";
 import { NodeScreen } from "node.slint";
 import { CrRail } from "create.slint";
+import { BalanceBridge } from "balance.slint";
+import { Route, ShellBridge } from "../bridge.slint";
 
 // One plate or seat-check entry.
 export struct RsEntry {
@@ -96,8 +98,6 @@ export global RestoreBridge {
     callback watch();
     // Step 6's button `i` (its meaning follows `s6-kind`).
     callback s6-action(int);
-    // Step 6's Continue (Watching: §12.2, built in D23-6).
-    callback s6-continue-pressed();
     // The flow's own Back (rows E2 and E3).
     callback back();
     // Rust-only: a Check job's result arriving.
@@ -335,7 +335,11 @@ component Step6 inherits VerticalLayout {
             label: "Continue";
             primary: true;
             enabled: RestoreBridge.s6-continue;
-            clicked => { RestoreBridge.s6-continue-pressed(); }
+            // Watching: Balance (§12.1 item 8, §12.2).
+            clicked => {
+                BalanceBridge.opened();
+                ShellBridge.navigate(Route.balance);
+            }
         }
     }
 }

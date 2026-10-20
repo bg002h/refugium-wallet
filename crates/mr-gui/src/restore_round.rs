@@ -57,13 +57,39 @@ struct Ctl {
     run_tx: Sender<RunMsg>,
     run_rx: Receiver<RunMsg>,
     elapsed: ElapsedRedraw,
+    /// Told after every redraw (Balance and Receive, D23-6).
+    listeners: Listeners,
 }
 
 type Shared = Rc<RefCell<Ctl>>;
 
+/// Who is told after every redraw of Restore.
+type Listeners = Rc<RefCell<Vec<Rc<dyn Fn()>>>>;
+
+/// The round's Restore, shared with Balance and Receive (D23-6): they read
+/// its kept results and run state, and redraw when it changes.
+#[derive(Clone)]
+pub struct RestoreHandle {
+    ctl: Shared,
+    listeners: Listeners,
+}
+
+impl RestoreHandle {
+    /// Read the Restore model.
+    pub fn with_model<R>(&self, f: impl FnOnce(&RestoreModel) -> R) -> R {
+        f(&self.ctl.borrow().model)
+    }
+
+    /// Call `f` after every redraw of Restore (a run's progress and end, a
+    /// Check's end, an input change).
+    pub fn on_change(&self, f: Rc<dyn Fn()>) {
+        self.listeners.borrow_mut().push(f);
+    }
+}
+
 /// Install the round's Restore on the window, over the session's node; the
 /// elapsed-time display reads `clock`. Makes no call.
-pub fn install(app: &AppWindow, node: NodeHandle, clock: Rc<dyn MonotonicClock>) {
+pub fn install(app: &AppWindow, node: NodeHandle, clock: Rc<dyn MonotonicClock>) -> RestoreHandle {
     let (tx, rx) = channel();
     let (run_tx, run_rx) = channel();
     let plates = Rc::new(VecModel::default());
@@ -82,6 +108,7 @@ pub fn install(app: &AppWindow, node: NodeHandle, clock: Rc<dyn MonotonicClock>)
         run_tx,
         run_rx,
         elapsed: ElapsedRedraw::default(),
+        listeners: Rc::default(),
     }));
     let b = app.global::<RestoreBridge>();
     b.set_plates(ModelRc::from(plates));
@@ -178,10 +205,6 @@ pub fn install(app: &AppWindow, node: NodeHandle, clock: Rc<dyn MonotonicClock>)
             step6_action(&app, &c, i);
         }
     });
-    b.on_s6_continue_pressed(|| {
-        // §12.2's Balance is built in D23-6 (plan lane D23).
-        diag!("Continue: Balance is built in D23-6");
-    });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_back(move || {
         c.borrow_mut().model.back();
@@ -211,6 +234,8 @@ pub fn install(app: &AppWindow, node: NodeHandle, clock: Rc<dyn MonotonicClock>)
     let (c, w) = (ctl.clone(), app.as_weak());
     node.on_change(Rc::new(move || redraw(&w, &c)));
     refresh(app, &ctl);
+    let listeners = ctl.borrow().listeners.clone();
+    RestoreHandle { ctl, listeners }
 }
 
 /// Whether steps 2 to 4's fields may be edited now (row E2: not while a job
@@ -450,8 +475,17 @@ fn sync<T: Clone + PartialEq + 'static>(m: &VecModel<T>, want: Vec<T>) {
     }
 }
 
-/// Push the model's state into `RestoreBridge`.
+/// Push the model's state into `RestoreBridge`, then tell Balance and
+/// Receive.
 fn refresh(app: &AppWindow, c: &Shared) {
+    draw(app, c);
+    let listeners: Vec<Rc<dyn Fn()>> = c.borrow().listeners.borrow().clone();
+    for l in listeners {
+        l();
+    }
+}
+
+fn draw(app: &AppWindow, c: &Shared) {
     let (weak, again) = (app.as_weak(), c.clone());
     let mut guard = c.borrow_mut();
     let ctl = &mut *guard;

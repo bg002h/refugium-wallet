@@ -73,14 +73,14 @@ pub(crate) struct Inputs {
 }
 
 impl Inputs {
-    fn keys(&self) -> KeyRequest {
+    pub(crate) fn keys(&self) -> KeyRequest {
         KeyRequest {
             keys: self.keys.clone(),
             ..KeyRequest::default()
         }
     }
 
-    fn seat_checks(&self) -> SeatCheckRequest {
+    pub(crate) fn seat_checks(&self) -> SeatCheckRequest {
         SeatCheckRequest {
             seat_check: self.seat_checks.clone(),
         }

@@ -45,6 +45,10 @@ export global RoundBridge {
     callback guard(string) -> FieldEdit;
     // "Copy all": put this text on the clipboard.
     callback copy(string);
+    // Receive's "Copy" (§8 step 9's clipboard rule): put this text on the
+    // clipboard excluded from clipboard history, and clear it after 60
+    // seconds.
+    callback copy-excluded(string);
     // How many mr calls are running (src/worker.rs `mr_call`).
     in property <int> mr-running: 0;
     in property <string> working-text;

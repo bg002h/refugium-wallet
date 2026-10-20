@@ -39,7 +39,7 @@ use crate::mr_panel::{self, CallState, LegendContext, Shown};
 pub use check::{CheckCall, CheckDone, NETWORK, RealApi, RestoreApi, mr_network, run_check};
 pub use run::{IMPORT_BATCH, Progress, RunCall, RunDone, run_watch, wallet_name};
 pub use texts::*;
-pub use watch::{Action, Amounts, Kept, Step6, Step6State};
+pub use watch::{Action, Amounts, Kept, Step6, Step6State, WatchStamp};
 
 /// Which mr call a panel is from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

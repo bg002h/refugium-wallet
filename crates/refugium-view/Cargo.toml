@@ -37,3 +37,7 @@ test-regtest = ["refugium-node/test-regtest"]
 [[test]]
 name = "regtest_restore"
 required-features = ["test-regtest"]
+
+[[test]]
+name = "regtest_balance"
+required-features = ["test-regtest"]

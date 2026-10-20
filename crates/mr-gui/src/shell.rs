@@ -16,7 +16,7 @@ use crate::clipboard::SystemClipboard;
 use crate::clock::MonotonicClock;
 use crate::node_screen::{self, NodeFactory};
 use crate::ui::{self, AppWindow, NodeBridge, ProfileItem, ShellBridge};
-use crate::{create_round, dashboard, diag, restore_round, round_fields, wizard};
+use crate::{balance_round, create_round, dashboard, diag, restore_round, round_fields, wizard};
 
 /// The shared shell state, held by the callbacks.
 pub type SharedView = Rc<RefCell<AppView>>;
@@ -70,7 +70,8 @@ pub fn install(
     round_fields::install(app, Rc::new(SystemClipboard::default()));
     let node = node_screen::install(app, &view, node, clock.clone());
     create_round::install(app, node.clone());
-    restore_round::install(app, node, clock);
+    let restore = restore_round::install(app, node.clone(), clock.clone());
+    balance_round::install(app, node, restore, clock);
     refresh(app, &view.borrow());
     view
 }
@@ -141,6 +142,8 @@ pub fn to_ui(r: Route) -> ui::Route {
         Route::Node => ui::Route::Node,
         Route::CreateSetup => ui::Route::CreateSetup,
         Route::Restore => ui::Route::Restore,
+        Route::Balance => ui::Route::Balance,
+        Route::RoundReceive => ui::Route::RoundReceive,
     }
 }
 
@@ -161,6 +164,8 @@ pub fn from_ui(r: ui::Route) -> Route {
         ui::Route::Node => Route::Node,
         ui::Route::CreateSetup => Route::CreateSetup,
         ui::Route::Restore => Route::Restore,
+        ui::Route::Balance => Route::Balance,
+        ui::Route::RoundReceive => Route::RoundReceive,
     }
 }
 
@@ -185,6 +190,8 @@ mod tests {
             Route::Node,
             Route::CreateSetup,
             Route::Restore,
+            Route::Balance,
+            Route::RoundReceive,
         ] {
             assert_eq!(from_ui(to_ui(r)), r);
         }

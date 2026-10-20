@@ -2831,6 +2831,7 @@ name = "mr-gui"
 version = "0.1.0-dev"
 dependencies = [
  "arboard",
+ "chrono",
  "i-slint-backend-testing",
  "i-slint-core",
  "libc",
