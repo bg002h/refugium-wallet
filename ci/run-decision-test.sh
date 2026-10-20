@@ -45,8 +45,10 @@ sha=$(sed -n 's/.*head_sha=\([0-9a-f]*\).*/\1/p' <<<"$url")
 c=$(awk -v s="$sha" '$1 == s { c = $2 } END { print c }' "$RD_TEST_RUNS")
 if [ -z "$c" ]; then echo '{"total_count":0,"workflow_runs":[]}'; exit 0; fi
 if [ "$c" = null ]; then cv=null; else cv="\"$c\""; fi
+# RD_TEST_OTHER_SHA=1 answers as if GitHub ignored the head_sha filter.
+[ "${RD_TEST_OTHER_SHA:-}" = 1 ] && sha=ffffffffffffffffffffffffffffffffffffffff
 # The commit message quotes a success conclusion; it must never count.
-printf '{"total_count":1,"workflow_runs":[{"id":7,"status":"x","conclusion":%s,"head_commit":{"message":"m \\"conclusion\\": \\"success\\""}}]}\n' "$cv"
+printf '{"total_count":1,"workflow_runs":[{"id":7,"head_sha":"%s","status":"x","conclusion":%s,"head_commit":{"message":"m \\"conclusion\\": \\"success\\""}}]}\n' "$sha" "$cv"
 STUB
 chmod +x "$work/stub/curl"
 export PATH="$work/stub:$PATH"
@@ -109,6 +111,7 @@ expect false "docs-only, before's newest run passed" pull_request synchronize "$
 RD_TEST_CURL_FAIL=1 expect true "docs-only, lookup fails" pull_request synchronize "$PR" "$design_nonmd" "$nr"
 RD_TOKEN= expect true "docs-only, no token" pull_request synchronize "$PR" "$design_nonmd" "$nr"
 RD_WORKFLOW_FILE= expect true "docs-only, no workflow file" pull_request synchronize "$PR" "$design_nonmd" "$nr"
+RD_TEST_OTHER_SHA=1 expect true "docs-only, lookup answers for another commit" pull_request synchronize "$PR" "$design_nonmd" "$nr"
 
 code=$(commit src/main.rs)
 expect true "one code file" pull_request synchronize "$PR" "$nr" "$code"

@@ -53,16 +53,19 @@ is_zero() { [[ $1 =~ ^0+$ ]]; }
 have_commit() { git cat-file -e "$1^{commit}" 2>/dev/null; }
 
 # The conclusion of this workflow's newest pull_request run on commit $1, or
-# nothing. A run object has no nested "conclusion" key, and a quote inside a
-# string value is escaped, so the first match is the run's own.
+# nothing. A run object has no nested "conclusion" or "head_sha" key, and a
+# quote inside a string value is escaped, so the first match of each is the
+# run's own. The run must be for commit $1 (the head_sha filter honoured).
 run_conclusion() {
   [ -n "${RD_API_URL:-}" ] && [ -n "${RD_REPO:-}" ] && [ -n "${RD_WORKFLOW_FILE:-}" ] &&
     [ -n "${RD_TOKEN:-}" ] || return 0
-  local json
+  local json head
   json=$(curl -fsS --max-time 30 --retry 2 \
     -H "Authorization: Bearer $RD_TOKEN" -H "Accept: application/vnd.github+json" \
     "$RD_API_URL/repos/$RD_REPO/actions/workflows/$RD_WORKFLOW_FILE/runs?head_sha=$1&event=pull_request&per_page=1") ||
     return 0
+  head=$(grep -o '"head_sha": *"[0-9a-f]*"' <<<"$json" | head -n 1 | sed 's/.*"\([0-9a-f]*\)"$/\1/')
+  [ "$head" = "$1" ] || return 0
   grep -o '"conclusion": *"[a-z_]*"' <<<"$json" | head -n 1 | sed 's/.*"\([a-z_]*\)"$/\1/'
 }
 
