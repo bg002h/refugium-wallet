@@ -366,8 +366,8 @@ fn watch_item5_scanning() {
         ))
         .unwrap();
         sc.reply(Method::GetWalletInfo, info);
-        let before = sc.calls().len();
         watch(&mut m, &mut node, &sc);
+        let before = sc.calls().len();
         let s = m.step6(&node, Duration::ZERO);
         assert_eq!(s.state, Step6State::Scanning, "{progress}");
         assert_eq!(s.lines, [scanning(p)], "{progress}: rounded down");

@@ -449,7 +449,7 @@ fn elapsed_display_redraw_no_call() {
         ));
         app.show().unwrap();
         shell::start_up_connect(&app);
-        pump_until(&app, "the start-up Connect", |a| idle(a));
+        pump_until(&app, "the start-up Connect", idle);
         by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
         let b = app.global::<RestoreBridge>();
         fill_restore_set(&b);
@@ -491,7 +491,7 @@ fn elapsed_display_redraw_no_call() {
             "{case}: the ScriptedCore received a call meanwhile"
         );
         go.send(()).unwrap();
-        pump_until(&app, &format!("{case}: the run's end"), |a| idle(a));
+        pump_until(&app, &format!("{case}: the run's end"), idle);
         assert!(has_label(&app, "Watching"), "{case}");
         assert!(
             !has_label(&app, "Elapsed: 0 h 01 min"),

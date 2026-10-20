@@ -20,9 +20,7 @@ use refugium_node::fake::{Event, ScriptedCore};
 use refugium_node::job::{JobKind, JobRun};
 use refugium_node::node::{Clock, Network, Node, NodeState};
 use refugium_view::create::{CreateModel, Gate, Role};
-use refugium_view::restore::{
-    self, Progress, RealApi, RestoreApi, RestoreModel, RunCall, RunDone, Step5State,
-};
+use refugium_view::restore::{self, Progress, RealApi, RestoreApi, RestoreModel, RunCall, RunDone};
 use serde_json::{Value, json};
 
 // ---- the restore set (mnemonic-refugium `design/SPEC_mr_codec_api.md` §8.2, §8.3)
@@ -587,7 +585,7 @@ pub fn mint(m: &mut CreateModel, node: &mut Node, sc: &ScriptedCore, set_id: &'s
 
 enum Msg {
     P(Progress),
-    Done(RunDone),
+    Done(Box<RunDone>),
 }
 
 /// A run on its own thread; the test feeds its progress to the model.
@@ -595,6 +593,9 @@ pub struct Live {
     rx: Receiver<Msg>,
     handle: Option<JoinHandle<()>>,
     done: Option<RunDone>,
+    /// The script's call count when the run started, then at the latest
+    /// `wait_call`: a wait is for a call after it.
+    seen: usize,
 }
 
 impl Live {
@@ -606,6 +607,7 @@ impl Live {
         begin: impl FnOnce(&mut RestoreModel, &mut Node) -> Result<RunCall, Gate>,
     ) -> Live {
         let call = begin(m, node).unwrap();
+        let seen = sc.calls().len();
         let (tx, rx) = channel();
         let mut core = sc.clone();
         let handle = std::thread::spawn(move || {
@@ -613,12 +615,13 @@ impl Live {
             let done = restore::run_watch(call, &mut core, &CLOCK, &mut |p| {
                 let _ = ptx.send(Msg::P(p));
             });
-            let _ = tx.send(Msg::Done(done));
+            let _ = tx.send(Msg::Done(Box::new(done)));
         });
         Live {
             rx,
             handle: Some(handle),
             done: None,
+            seen,
         }
     }
 
@@ -627,7 +630,7 @@ impl Live {
         while let Ok(msg) = self.rx.try_recv() {
             match msg {
                 Msg::P(p) => m.run_progress(p, now),
-                Msg::Done(d) => self.done = Some(d),
+                Msg::Done(d) => self.done = Some(*d),
             }
         }
     }
@@ -654,7 +657,8 @@ impl Live {
         self.pump(m, now);
     }
 
-    /// Wait until the script's last call is `method`, feeding progress.
+    /// Wait until the script's last call is `method`, a call this run made
+    /// after the latest wait, feeding progress.
     pub fn wait_call(
         &mut self,
         sc: &ScriptedCore,
@@ -663,7 +667,7 @@ impl Live {
         now: Duration,
     ) {
         let until = Instant::now() + Duration::from_secs(20);
-        while sc.calls().last() != Some(&method) {
+        while sc.calls().len() <= self.seen || sc.calls().last() != Some(&method) {
             assert!(
                 Instant::now() < until,
                 "the run did not reach {method:?}: {:?}",
@@ -671,6 +675,7 @@ impl Live {
             );
             std::thread::sleep(Duration::from_millis(2));
         }
+        self.seen = sc.calls().len();
         self.pump(m, now);
     }
 

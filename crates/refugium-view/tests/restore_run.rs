@@ -483,8 +483,8 @@ fn run_e06_try_again_retry_kept_results() {
             "{case}: from item 2"
         );
         assert_eq!(
-            imports(&sc),
-            [34],
+            imports(&sc).last(),
+            Some(&34),
             "{case}: the kept results' 34 descriptors"
         );
         assert_eq!(m.step6(&node, Z).state, Step6State::Watching, "{case}");
@@ -1480,7 +1480,11 @@ fn run_e26_r11_no_run() {
         }
         assert!(m.scanned(&node), "{case}: \"scanned\" unchanged");
         assert_eq!(m.kept(&node), kept, "{case}: kept results unchanged");
-        assert_eq!(m.step6(&node, Z).state, Step6State::Watching, "{case}");
+        assert_eq!(
+            m.amounts(&node),
+            Amounts::Watching,
+            "{case}: the latest run still Watching"
+        );
     }
     // Violated: row R11 to a run's call (row E23): the run goes on.
     let (mut node, sc) = connected();

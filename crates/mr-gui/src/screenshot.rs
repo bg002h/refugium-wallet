@@ -219,6 +219,17 @@ impl refugium_node::core::Core for NoCalls {
     ) -> refugium_node::core::CallResult {
         Err(refugium_node::core::Failure::NoReply)
     }
+    fn call_named(
+        &mut self,
+        _: Option<&str>,
+        _: refugium_node::core::Method,
+        _: refugium_node::core::Map<String, refugium_node::core::Value>,
+    ) -> refugium_node::core::CallResult {
+        Err(refugium_node::core::Failure::NoReply)
+    }
+    fn check_cookie(&mut self) -> Result<(), refugium_node::core::Failure> {
+        Err(refugium_node::core::Failure::CookieUnreadable)
+    }
 }
 
 /// Render every shot and the message window at one scale. Installs the headless

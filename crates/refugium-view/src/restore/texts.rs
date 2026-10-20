@@ -79,3 +79,76 @@ pub const VERIFY_PASSED: &str = "verify: passed";
 /// The start of verify's last stdout line when a seat is only filled
 /// (`crates/mr-cli/src/verify.rs:982`, `1215`, `1219`).
 pub const VERIFY_PASSED_BUT: &str = "verify: passed, but ";
+
+// ---- step 6 (§12.1 "Step 6, Watch wallet", the elapsed-time display) ----------
+
+/// §12.1 item 3: the wallet-file screen, before the session's first creation.
+pub const WALLET_FILE_TEXT: &str = "Bitcoin Core's wallet file will hold every public key, \
+address, balance and transaction of this setup, unencrypted.";
+/// §12.1 item 3 (row E7).
+pub const CREATE_WALLET_LABEL: &str = "Create the wallet";
+/// §12.1 item 3 (row E8).
+pub const WALLET_FILE_BACK_LABEL: &str = "Back";
+/// §12.1 rows E2 and E3: the flow's own Back.
+pub const BACK_LABEL: &str = "Back";
+
+/// §12.1 item 4: the state Wallet unusable.
+pub fn wallet_unusable_text(n: &str) -> String {
+    format!(
+        "Your node has a wallet named {n} that is not a watch-only descriptor wallet. Refugium \
+         will not use it; rename or unload it in Bitcoin Core."
+    )
+}
+
+/// §12.1 item 5: the state Scanning, `p` the progress times 100, rounded down.
+pub fn scanning_text(p: u32) -> String {
+    format!(
+        "Bitcoin Core is already scanning the chain for this setup's wallet (not started by this \
+         run): {p} %. Press Check again when it has finished."
+    )
+}
+
+/// §12.1 item 5a: the doubt text (amber).
+pub const DOUBT_TEXT: &str = "Refugium cannot be sure Bitcoin Core has found every payment to \
+this setup: its wallet was set up before Refugium last connected to Bitcoin Core, or its last \
+import or scan did not finish. Bitcoin Core is scanning the whole chain for it again (hours \
+without `-blockfilterindex=1`). Amounts and addresses show when it ends.";
+
+/// §12.1 item 6: while an import call runs.
+pub const IMPORTING_TEXT: &str =
+    "Bitcoin Core is importing this setup's descriptors and scanning the chain for them.";
+
+/// §12.1 item 6: shown before the first import call, Import failed's lead.
+pub const IMPORT_FAILED_TEXT: &str = "Bitcoin Core could not import a descriptor:";
+
+/// §12.1 item 7: each rescan pass.
+pub const SCANNING_AGAIN_TEXT: &str = "Bitcoin Core is scanning again: it found transactions.";
+
+/// The elapsed-time display's first line (MD24-2).
+pub const ELAPSED_LEAD: &str = "Core is scanning; this can take hours; keep Refugium open.";
+
+/// The elapsed-time display's second line: whole hours, then the minutes
+/// past them with two digits, both rounded down.
+pub fn elapsed_line(d: std::time::Duration) -> String {
+    let s = d.as_secs();
+    format!("Elapsed: {} h {:02} min", s / 3600, (s % 3600) / 60)
+}
+
+/// §12.1 row E6's buttons.
+pub const TRY_AGAIN_LABEL: &str = "Try again";
+/// §12.1 row E6 (Core refused).
+pub const RETRY_LABEL: &str = "Retry";
+/// §12.1 row E6 (Scanning).
+pub const CHECK_AGAIN_LABEL: &str = "Check again";
+
+/// §12.1 item 8: the state's name.
+pub const WATCHING: &str = "Watching";
+
+/// §12.1 "One setup per session" (row E29), `first8` the session's setup's
+/// first 8 characters.
+pub fn one_setup_text(first8: &str) -> String {
+    format!(
+        "Refugium watches one setup per session, and this session watches setup {first8}. To \
+         open another setup, close Refugium and open it again."
+    )
+}

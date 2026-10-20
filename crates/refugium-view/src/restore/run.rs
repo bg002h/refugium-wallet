@@ -1,202 +1,401 @@
-//! Restore's Check (UI §12.1 "Step 5, Check"; §4.2.1 jobs table): a job
-//! whose calls are `api::verify`, then, only when verify's code is 0,
-//! `getblockchaininfo` (the tip; checks 5 to 7, row R14) and `api::export`
-//! at that reply's `blocks` and `mediantime`. It runs on a thread the caller
-//! gives `STACK_BYTES` of stack (§4.1.1 "Calling convention"); the model
-//! takes the result back on its own thread.
+//! Restore step 6's run (UI §12.1 "Step 6, Watch wallet", items 2 to 7; the
+//! Run job of §4.2.1's jobs table): one pass from item 2 on the wallet N,
+//! each Core call through "Replies after Connect" ([`JobRun`]). It runs on a
+//! worker thread; it reports what the screen shows next ([`Progress`]) before
+//! the call that starts it, and ends with a [`RunDone`] the model takes back
+//! ([`crate::restore::RestoreModel::finish_run`]). At item 3's wallet-file
+//! screen it stops with the job lock still held: the run waits there for the
+//! holder's answer (rows E7 and E8). No timer, no clock, no poll (ruling S1):
+//! every call waits as long as Core takes.
 
-use mr_codec::api::{
-    self, ExportRequest, Io, KeyRequest, Network, Outcome, ScriptedIo, SeatCheckRequest,
-    VerifyRequest, WatchDescriptor,
-};
-use mr_codec::seatcheck::SeatCheckArg;
+use std::collections::HashMap;
+
+use mr_codec::api::WatchDescriptor;
 use refugium_node::core::{Core, Method};
 use refugium_node::job::{JobEnd, JobRun};
-use refugium_node::node::{Clock, NodeValues, Ticket, Tip};
+use refugium_node::node::{Clock, Node, NodeValues, Ticket};
+use refugium_node::reply::{self, Reply};
+use serde_json::value::RawValue;
+use serde_json::{Map, Value, json};
 
-use crate::mr_panel::Panel;
+/// At most this many objects per `importdescriptors` call (§12.1 item 6).
+pub const IMPORT_BATCH: usize = 1_000;
 
-/// The one network of this round's calls (§4.1.1 "Calling convention").
-pub const NETWORK: Network = Network::Signet;
-
-/// `api::verify` and `api::export`, as Restore calls them: the real calls in
-/// the app, a recording or constructing stand-in in tests.
-pub trait RestoreApi: Send + Sync {
-    /// One `api::verify` call.
-    fn verify(&self, req: VerifyRequest, network: Network, io: &mut dyn Io) -> Outcome<()>;
-    /// One `api::export` call.
-    fn export(
-        &self,
-        req: ExportRequest,
-        network: Network,
-        io: &mut dyn Io,
-    ) -> Outcome<Vec<WatchDescriptor>>;
+/// §12.1 item 1: `watch-` followed by the set id's first 8 characters.
+pub fn wallet_name(set_id: &str) -> String {
+    let first8: String = set_id.chars().take(8).collect();
+    format!("watch-{first8}")
 }
 
-/// The real `mr_codec::api::verify` and `mr_codec::api::export`.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct RealApi;
-
-impl RestoreApi for RealApi {
-    fn verify(&self, req: VerifyRequest, network: Network, io: &mut dyn Io) -> Outcome<()> {
-        api::verify(req, network, io)
-    }
-    fn export(
-        &self,
-        req: ExportRequest,
-        network: Network,
-        io: &mut dyn Io,
-    ) -> Outcome<Vec<WatchDescriptor>> {
-        api::export(req, network, io)
-    }
+/// What the run reports to the model while it runs, each before the call it
+/// names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Progress {
+    /// Item 4 passed: N is loaded and usable (the session's setup, if none).
+    Usable,
+    /// Item 6, before its first `importdescriptors` call: "scanned" is
+    /// cleared, mr's line and the import text show, the elapsed-time display
+    /// starts.
+    Importing,
+    /// Item 5a, before its first `rescanblockchain` call: the doubt text,
+    /// the elapsed-time display starts.
+    Rescan5a,
+    /// Item 7, before each further `rescanblockchain` pass.
+    ScanningAgain,
 }
 
-/// The request fields steps 2 to 4 set (§12.1's step table), as plain data
-/// a worker thread can take.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Inputs {
-    pub(crate) card: Vec<String>,
-    pub(crate) digest: Option<String>,
-    pub(crate) keys: Vec<String>,
-    pub(crate) seat_checks: Vec<SeatCheckArg>,
+/// Where a run starts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Resume {
+    /// Row E5 or E6: item 2.
+    FromItem2,
+    /// Row E7: "Create the wallet" at item 3's screen.
+    CreateWallet,
 }
 
-impl Inputs {
-    fn keys(&self) -> KeyRequest {
-        KeyRequest {
-            keys: self.keys.clone(),
-            ..KeyRequest::default()
-        }
-    }
-
-    fn seat_checks(&self) -> SeatCheckRequest {
-        SeatCheckRequest {
-            seat_check: self.seat_checks.clone(),
-        }
-    }
-
-    /// `api::verify`'s request: `card`, `digest`, `keys` and `seat_checks`;
-    /// every other field `VerifyRequest::default()`'s (§12.1).
-    pub(crate) fn verify_request(&self) -> VerifyRequest {
-        let mut r = VerifyRequest::default();
-        r.card = self.card.clone();
-        r.digest = self.digest.clone();
-        r.keys = self.keys();
-        r.seat_checks = self.seat_checks();
-        r
-    }
-
-    /// `api::export`'s request at `tip`: the same card, keys and seat
-    /// checks, `height` and `time` from the tip; every other field
-    /// `ExportRequest::default()`'s (§12.1).
-    pub(crate) fn export_request(&self, tip: Tip) -> ExportRequest {
-        ExportRequest {
-            card: self.card.clone(),
-            keys: self.keys(),
-            seat_checks: self.seat_checks(),
-            height: u32::try_from(tip.blocks).ok(),
-            time: u32::try_from(tip.mediantime).ok(),
-            ..ExportRequest::default()
-        }
-    }
-}
-
-/// What one mr call gave, as the model keeps it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Called {
-    pub(crate) code: u8,
-    pub(crate) panel: Panel,
-    pub(crate) stdout: Vec<String>,
-    /// Export's descriptors; empty for verify.
-    pub(crate) descriptors: Vec<WatchDescriptor>,
-}
-
-fn called<T>(o: &Outcome<T>, io: &ScriptedIo, descriptors: Vec<WatchDescriptor>) -> Called {
-    Called {
-        code: o.code(),
-        panel: Panel::of(o, io),
-        stdout: o.stdout().lines().map(str::to_owned).collect(),
-        descriptors,
-    }
-}
-
-/// A Check job, started: the lock it holds and the inputs it checks.
+/// A run, started: the lock it holds and the kept results it uses.
 #[derive(Debug)]
-pub struct CheckCall {
+pub struct RunCall {
     pub(crate) ticket: Ticket,
-    pub(crate) inputs: Inputs,
-    pub(crate) generation: u64,
+    pub(crate) wallet: String,
+    pub(crate) descriptors: Vec<WatchDescriptor>,
+    /// The session fact "scanned", read for item 5.
+    pub(crate) scanned: bool,
+    /// Whether item 3 shows the wallet-file screen before a creation.
+    pub(crate) screen: bool,
+    pub(crate) resume: Resume,
 }
 
-impl CheckCall {
-    /// The values the job uses ("Which values a job uses"): the GUI makes
-    /// its Core from them.
+impl RunCall {
+    /// The values the job uses ("Which values a job uses").
     pub fn values(&self) -> &NodeValues {
         self.ticket.values()
     }
+}
 
-    /// A Check that never ran (its thread could not start): the lock is
-    /// given back and nothing else changes.
-    pub fn abandon(self, node: &mut refugium_node::node::Node) {
-        node.abandon(self.ticket);
+/// How a run ended, or where it waits.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Outcome {
+    /// At item 3's wallet-file screen, the lock still held.
+    WalletFile,
+    /// Item 4 (row E9).
+    WalletUnusable,
+    /// Item 5 (row E30): `scanning`'s progress times 100, rounded down.
+    Scanning(u32),
+    /// Item 6 (row E14): each failed entry's `error.message`.
+    ImportFailed(Vec<String>),
+    /// Item 8: rows E12 (`scanned` false) and E13 (`scanned` true: it sets
+    /// "scanned").
+    Watching { scanned: bool },
+    /// A reply ended it (rows E18, E22): the reply is in the job's end.
+    Ended,
+    /// A result the run cannot read: Core refused, as for a body that is not
+    /// a JSON-RPC reply (row R8's "the HTTP status").
+    Unreadable(Method),
+}
+
+/// A run, ended (or waiting at item 3's screen), for the model.
+#[derive(Debug)]
+pub struct RunDone {
+    pub(crate) call: RunCall,
+    pub(crate) end: JobEnd,
+    pub(crate) outcome: Outcome,
+}
+
+impl RunDone {
+    /// The run's ticket back to the node (a run that waits keeps it).
+    pub(crate) fn finish(self, node: &mut Node) -> (Outcome, Option<Reply>, Option<RunCall>) {
+        let RunDone { call, end, outcome } = self;
+        if outcome == Outcome::WalletFile {
+            return (outcome, None, Some(call));
+        }
+        let reply = end.reply.clone();
+        node.finish_job(call.ticket, end);
+        (outcome, reply, None)
     }
 }
 
-/// A Check job, ended, for [`crate::restore::RestoreModel::finish_check`].
-#[derive(Debug)]
-pub struct CheckDone {
-    pub(crate) ticket: Ticket,
-    pub(crate) end: JobEnd,
-    pub(crate) verify: Called,
-    pub(crate) export: Option<Called>,
-    pub(crate) generation: u64,
+/// The text Core refused shows for a result the run cannot read.
+pub(crate) fn unreadable_text(method: Method) -> String {
+    Reply::CoreRefused {
+        method,
+        message: reply::http_status_text(200),
+    }
+    .text()
+    .unwrap_or_default()
 }
 
-/// Run a Check job (on a `STACK_BYTES` thread): `api::verify`; only when
-/// its code is 0, `getblockchaininfo`, classified by "Replies after Connect"
-/// (rows R14, R10 and the others end it with no `api::export` call), then
-/// `api::export` at that reply's `blocks` and `mediantime`. Each mr call gets
-/// `ScriptedIo::new("")` (§4.1.1 "The `Io`").
-pub fn run_check(
-    c: CheckCall,
+fn members(raw: &RawValue) -> Option<HashMap<String, Box<RawValue>>> {
+    serde_json::from_str(raw.get()).ok()
+}
+
+fn value(raw: &RawValue) -> Option<Value> {
+    serde_json::from_str(raw.get()).ok()
+}
+
+/// `floor(x × 100)` of a JSON number's decimal text, never through `f64`.
+pub(crate) fn percent_floor(text: &str) -> Option<u32> {
+    let t = text.trim();
+    let (mantissa, exp) = match t.find(['e', 'E']) {
+        Some(i) => (&t[..i], t[i + 1..].parse::<i32>().ok()?),
+        None => (t, 0),
+    };
+    if mantissa.starts_with('-') {
+        return Some(0);
+    }
+    let mantissa = mantissa.strip_prefix('+').unwrap_or(mantissa);
+    let (int, frac) = match mantissa.split_once('.') {
+        Some((i, f)) => (i, f),
+        None => (mantissa, ""),
+    };
+    if !(int.bytes().all(|b| b.is_ascii_digit()) && frac.bytes().all(|b| b.is_ascii_digit())) {
+        return None;
+    }
+    let digits = format!("{int}{frac}");
+    // The decimal point sits after `point` digits of `digits` in x × 100.
+    let point = i64::try_from(int.len()).ok()? + i64::from(exp) + 2;
+    if point <= 0 {
+        return Some(0);
+    }
+    let point = usize::try_from(point).ok()?;
+    let whole: String = if point >= digits.len() {
+        let pad = point - digits.len();
+        if pad > 12 {
+            return Some(u32::MAX);
+        }
+        format!("{digits}{}", "0".repeat(pad))
+    } else {
+        digits[..point].to_owned()
+    };
+    let whole = whole.trim_start_matches('0');
+    if whole.is_empty() {
+        return Some(0);
+    }
+    Some(whole.parse::<u32>().unwrap_or(u32::MAX))
+}
+
+/// One run's calls, on one job.
+struct Steps<'a, 'r> {
+    job: JobRun<'a>,
+    call: &'r RunCall,
+    report: &'r mut dyn FnMut(Progress),
+}
+
+/// Why the steps stopped early.
+enum Stop {
+    /// An outcome other than an ended reply.
+    Outcome(Outcome),
+    /// A reply ended the job.
+    Reply,
+}
+
+type Step<T> = Result<T, Stop>;
+
+impl Steps<'_, '_> {
+    fn n(&self) -> &str {
+        &self.call.wallet
+    }
+
+    fn call(&mut self, wallet: bool, method: Method, params: Vec<Value>) -> Step<Box<RawValue>> {
+        let w = wallet.then(|| self.call.wallet.clone());
+        match self.job.call(w.as_deref(), method, params) {
+            Ok(raw) => Ok(raw),
+            Err(Reply::GoOnAtItem4) => Err(Stop::Outcome(Outcome::Ended)),
+            Err(_) => Err(Stop::Reply),
+        }
+    }
+
+    /// `getwalletinfo` on N, its members.
+    fn walletinfo(&mut self) -> Step<HashMap<String, Box<RawValue>>> {
+        let raw = self.call(true, Method::GetWalletInfo, vec![])?;
+        members(&raw).ok_or(Stop::Outcome(Outcome::Unreadable(Method::GetWalletInfo)))
+    }
+
+    /// `getwalletinfo`'s `txcount` (item 7's reads).
+    fn txcount(&mut self) -> Step<u64> {
+        let info = self.walletinfo()?;
+        info.get("txcount")
+            .and_then(|r| value(r))
+            .and_then(|v| v.as_u64())
+            .ok_or(Stop::Outcome(Outcome::Unreadable(Method::GetWalletInfo)))
+    }
+
+    /// Items 2 and 3: N loaded, or `Outcome::WalletFile` at the screen.
+    fn items_2_3(&mut self) -> Step<()> {
+        if self.call.resume == Resume::CreateWallet {
+            return self.create();
+        }
+        let raw = self.call(false, Method::ListWallets, vec![])?;
+        let listed = value(&raw)
+            .and_then(|v| v.as_array().cloned())
+            .ok_or(Stop::Outcome(Outcome::Unreadable(Method::ListWallets)))?;
+        if listed.iter().any(|w| w.as_str() == Some(self.n())) {
+            return Ok(());
+        }
+        let raw = self.call(false, Method::ListWalletDir, vec![])?;
+        let dir = value(&raw)
+            .and_then(|v| v.get("wallets").and_then(Value::as_array).cloned())
+            .ok_or(Stop::Outcome(Outcome::Unreadable(Method::ListWalletDir)))?;
+        let in_dir = dir
+            .iter()
+            .any(|w| w.get("name").and_then(Value::as_str) == Some(self.n()));
+        if in_dir {
+            let n = self.call.wallet.clone();
+            return match self.job.call(None, Method::LoadWallet, vec![json!(n)]) {
+                // Row R6 (-35, already loaded): item 4 (row E20).
+                Ok(_) | Err(Reply::GoOnAtItem4) => Ok(()),
+                Err(_) => Err(Stop::Reply),
+            };
+        }
+        if self.call.screen {
+            return Err(Stop::Outcome(Outcome::WalletFile));
+        }
+        self.create()
+    }
+
+    /// Item 3's `createwallet`, with exactly the five named arguments.
+    fn create(&mut self) -> Step<()> {
+        let mut p = Map::new();
+        p.insert("wallet_name".into(), json!(self.call.wallet));
+        p.insert("disable_private_keys".into(), json!(true));
+        p.insert("blank".into(), json!(true));
+        p.insert("descriptors".into(), json!(true));
+        p.insert("load_on_startup".into(), json!(false));
+        match self.job.call_named(None, Method::CreateWallet, p) {
+            Ok(_) => Ok(()),
+            Err(_) => Err(Stop::Reply),
+        }
+    }
+
+    /// Item 4.
+    fn item_4(&mut self) -> Step<()> {
+        let info = self.walletinfo()?;
+        let flag = |k: &str| info.get(k).and_then(|r| value(r)).and_then(|v| v.as_bool());
+        if flag("private_keys_enabled") != Some(false) || flag("descriptors") != Some(true) {
+            return Err(Stop::Outcome(Outcome::WalletUnusable));
+        }
+        (self.report)(Progress::Usable);
+        Ok(())
+    }
+
+    /// Item 5: the missing descriptors, in the export's order.
+    fn item_5(&mut self) -> Step<Vec<WatchDescriptor>> {
+        let info = self.walletinfo()?;
+        let scanning = info.get("scanning").map(|r| r.get().trim().to_owned());
+        if scanning.as_deref() != Some("false") {
+            let p = info
+                .get("scanning")
+                .and_then(|r| members(r))
+                .and_then(|m| m.get("progress").and_then(|p| percent_floor(p.get())))
+                .unwrap_or(0);
+            return Err(Stop::Outcome(Outcome::Scanning(p)));
+        }
+        let raw = self.call(true, Method::ListDescriptors, vec![])?;
+        let held: Vec<String> = value(&raw)
+            .and_then(|v| v.get("descriptors").and_then(Value::as_array).cloned())
+            .ok_or(Stop::Outcome(Outcome::Unreadable(Method::ListDescriptors)))?
+            .iter()
+            .filter_map(|d| d.get("desc").and_then(Value::as_str).map(str::to_owned))
+            .collect();
+        Ok(self
+            .call
+            .descriptors
+            .iter()
+            .filter(|w| !held.contains(&w.descriptor))
+            .cloned()
+            .collect())
+    }
+
+    /// Item 6: the import, in calls of at most [`IMPORT_BATCH`] objects.
+    fn item_6(&mut self, missing: &[WatchDescriptor]) -> Step<()> {
+        for batch in missing.chunks(IMPORT_BATCH) {
+            let objects: Vec<Value> = batch
+                .iter()
+                .map(|w| {
+                    serde_json::from_str(&mr_codec::export::import_object(&w.descriptor))
+                        .unwrap_or(Value::Null)
+                })
+                .collect();
+            let raw = self.call(true, Method::ImportDescriptors, vec![Value::Array(objects)])?;
+            let entries = value(&raw)
+                .and_then(|v| v.as_array().cloned())
+                .ok_or(Stop::Outcome(Outcome::Unreadable(
+                    Method::ImportDescriptors,
+                )))?;
+            let failed: Vec<String> = entries
+                .iter()
+                .filter(|e| e.get("success").and_then(Value::as_bool) != Some(true))
+                .map(|e| {
+                    e.get("error")
+                        .and_then(|x| x.get("message"))
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_owned()
+                })
+                .collect();
+            if !failed.is_empty() {
+                return Err(Stop::Outcome(Outcome::ImportFailed(failed)));
+            }
+        }
+        Ok(())
+    }
+
+    /// Item 7's passes, then the cookie read after its last reply.
+    fn item_7(&mut self, before: u64) -> Step<()> {
+        let mut before = before;
+        let mut last = self.txcount()?;
+        while last > before {
+            (self.report)(Progress::ScanningAgain);
+            self.call(true, Method::RescanBlockchain, vec![])?;
+            before = last;
+            last = self.txcount()?;
+        }
+        self.job.check_cookie().map_err(|_| Stop::Reply)
+    }
+
+    fn all(&mut self) -> Step<Outcome> {
+        self.items_2_3()?;
+        self.item_4()?;
+        let missing = self.item_5()?;
+        if missing.is_empty() {
+            if self.call.scanned {
+                // 5b (row E12).
+                return Ok(Outcome::Watching { scanned: false });
+            }
+            // 5a (row E11).
+            let before = self.txcount()?;
+            (self.report)(Progress::Rescan5a);
+            self.call(true, Method::RescanBlockchain, vec![])?;
+            self.item_7(before)?;
+            return Ok(Outcome::Watching { scanned: true });
+        }
+        let before = self.txcount()?;
+        (self.report)(Progress::Importing);
+        self.item_6(&missing)?;
+        self.item_7(before)?;
+        Ok(Outcome::Watching { scanned: true })
+    }
+}
+
+/// Run step 6 (on a worker thread): items 2 to 7 on N, each call through
+/// "Replies after Connect"; `report` is told what the screen shows next.
+pub fn run_watch(
+    call: RunCall,
     core: &mut dyn Core,
     clock: &dyn Clock,
-    api: &dyn RestoreApi,
-) -> CheckDone {
-    let CheckCall {
-        ticket,
-        inputs,
-        generation,
-    } = c;
-    let mut io = ScriptedIo::new("");
-    let o = api.verify(inputs.verify_request(), NETWORK, &mut io);
-    let verify = called(&o, &io, Vec::new());
-    drop(o);
-    let (end, export) = if verify.code == 0 {
-        let mut run = JobRun::new(&ticket, core, clock);
-        let read = run.call(None, Method::GetBlockchainInfo, vec![]);
-        let export = match (read, run.tip()) {
-            (Ok(_), Some(tip)) => {
-                let mut io = ScriptedIo::new("");
-                let o = api.export(inputs.export_request(tip), NETWORK, &mut io);
-                let descriptors = o
-                    .result
-                    .as_ref()
-                    .map(|(_, d)| d.clone())
-                    .unwrap_or_default();
-                Some(called(&o, &io, descriptors))
-            }
-            _ => None,
+    report: &mut dyn FnMut(Progress),
+) -> RunDone {
+    let (outcome, end) = {
+        let mut steps = Steps {
+            job: JobRun::new(&call.ticket, core, clock),
+            call: &call,
+            report,
         };
-        (run.end(), export)
-    } else {
-        (JobEnd::default(), None)
+        let outcome = match steps.all() {
+            Ok(o) | Err(Stop::Outcome(o)) => o,
+            Err(Stop::Reply) => Outcome::Ended,
+        };
+        (outcome, steps.job.end())
     };
-    CheckDone {
-        ticket,
-        end,
-        verify,
-        export,
-        generation,
-    }
+    RunDone { call, end, outcome }
 }

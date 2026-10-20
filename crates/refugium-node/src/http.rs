@@ -322,6 +322,26 @@ impl Core for HttpCore {
     }
 
     fn call(&mut self, wallet: Option<&str>, method: Method, params: Vec<Value>) -> CallResult {
+        self.send(wallet, method, Value::Array(params))
+    }
+
+    fn call_named(
+        &mut self,
+        wallet: Option<&str>,
+        method: Method,
+        params: serde_json::Map<String, Value>,
+    ) -> CallResult {
+        self.send(wallet, method, Value::Object(params))
+    }
+
+    fn check_cookie(&mut self) -> Result<(), Failure> {
+        self.cookie_for_request().map(|_| ())
+    }
+}
+
+impl HttpCore {
+    /// One JSON-RPC 1.0 request, its `params` an array or an object.
+    fn send(&mut self, wallet: Option<&str>, method: Method, params: Value) -> CallResult {
         let cookie = self.cookie_for_request()?;
         let id = self.next_id;
         self.next_id += 1;

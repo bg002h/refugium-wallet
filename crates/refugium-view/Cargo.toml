@@ -24,6 +24,10 @@ missing_docs = "warn"
 mr-codec = { workspace = true }
 # Plan lane D23: the node client the round's models run their sequences over.
 refugium-node = { workspace = true }
+# D23-5: step 6 reads Core's results as JSON text (`raw_value`, as
+# refugium-node: `scanning.progress` is read from its decimal text, never
+# through f64). Already in the graph, the same version.
+serde_json = { version = "1.0.151", features = ["raw_value"] }
 
 [features]
 # PMD-1: forwards refugium-node's Regtest network value to the regtest rows
@@ -33,8 +37,3 @@ test-regtest = ["refugium-node/test-regtest"]
 [[test]]
 name = "regtest_restore"
 required-features = ["test-regtest"]
-
-[dev-dependencies]
-# tests/create_round.rs: the scripted Core's replies (serde_json, already in
-# the graph).
-serde_json = "1.0.151"

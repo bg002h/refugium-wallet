@@ -8,8 +8,8 @@ use std::collections::VecDeque;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use serde_json::Value;
 use serde_json::value::RawValue;
+use serde_json::{Map, Value};
 
 use crate::cookie::Cookie;
 use crate::core::{CallResult, Core, Failure, Method};
@@ -29,11 +29,23 @@ pub enum Event {
         /// Its parameters.
         params: Vec<Value>,
     },
+    /// A call with named parameters (`createwallet`).
+    NamedCall {
+        /// The wallet, for a wallet call.
+        wallet: Option<String>,
+        /// The method.
+        method: Method,
+        /// Its parameters, by name.
+        params: Map<String, Value>,
+    },
+    /// The cookie file read once more with nothing sent (UI §12.1 item 7).
+    CookieCheck,
 }
 
 enum Step {
     Answer(Method, Result<String, Failure>),
     Hold(Receiver<()>),
+    Cookie(Result<(), Failure>),
 }
 
 #[derive(Default)]
@@ -93,6 +105,14 @@ impl ScriptedCore {
         self.script()
             .steps
             .push_back(Step::Answer(method, Err(failure)));
+        self
+    }
+
+    /// The next cookie check (UI §12.1 item 7) gives this. With no such
+    /// step at the front of the script, a cookie check passes: the fake's
+    /// cookie file is unchanged unless the script says otherwise.
+    pub fn cookie_check(&self, result: Result<(), Failure>) -> &Self {
+        self.script().steps.push_back(Step::Cookie(result));
         self
     }
 
@@ -160,8 +180,8 @@ impl ScriptedCore {
             .events
             .iter()
             .filter_map(|e| match e {
-                Event::Call { method, .. } => Some(*method),
-                Event::ReadCookie => None,
+                Event::Call { method, .. } | Event::NamedCall { method, .. } => Some(*method),
+                Event::ReadCookie | Event::CookieCheck => None,
             })
             .collect()
     }
@@ -189,13 +209,51 @@ impl Core for ScriptedCore {
     }
 
     fn call(&mut self, wallet: Option<&str>, method: Method, params: Vec<Value>) -> CallResult {
-        let hold = {
-            let mut s = self.script();
-            s.events.push(Event::Call {
+        self.answer(
+            Event::Call {
                 wallet: wallet.map(str::to_owned),
                 method,
                 params,
-            });
+            },
+            method,
+        )
+    }
+
+    fn call_named(
+        &mut self,
+        wallet: Option<&str>,
+        method: Method,
+        params: Map<String, Value>,
+    ) -> CallResult {
+        self.answer(
+            Event::NamedCall {
+                wallet: wallet.map(str::to_owned),
+                method,
+                params,
+            },
+            method,
+        )
+    }
+
+    fn check_cookie(&mut self) -> Result<(), Failure> {
+        let mut s = self.script();
+        s.events.push(Event::CookieCheck);
+        match s.steps.front() {
+            Some(Step::Cookie(_)) => match s.steps.pop_front() {
+                Some(Step::Cookie(r)) => r,
+                _ => Ok(()),
+            },
+            _ => Ok(()),
+        }
+    }
+}
+
+impl ScriptedCore {
+    /// Record `event`, wait at a hold, then answer `method` from the script.
+    fn answer(&mut self, event: Event, method: Method) -> CallResult {
+        let hold = {
+            let mut s = self.script();
+            s.events.push(event);
             match s.steps.front() {
                 Some(Step::Hold(_)) => match s.steps.pop_front() {
                     Some(Step::Hold(rx)) => Some(rx),

@@ -179,10 +179,12 @@ impl Drop for Regtest {
 // ---- a Core wrapper: records, and acts between the run's calls -------------------
 
 type Hook = Arc<dyn Fn(Method) + Send + Sync>;
+/// Every call a session's jobs made, with its parameters.
+type Log = Arc<Mutex<Vec<(Method, Vec<Value>)>>>;
 
 struct Wrap {
     inner: Box<dyn Core + Send>,
-    log: Arc<Mutex<Vec<(Method, Vec<Value>)>>>,
+    log: Log,
     before: Option<Hook>,
     after: Option<Hook>,
 }
@@ -234,7 +236,7 @@ impl Core for Wrap {
 struct Session {
     node: Node,
     m: RestoreModel,
-    log: Arc<Mutex<Vec<(Method, Vec<Value>)>>>,
+    log: Log,
     before: Arc<Mutex<Option<Hook>>>,
     after: Arc<Mutex<Option<Hook>>>,
 }

@@ -1,9 +1,11 @@
-//! Restore this round (plan lane D23, D23-4; UI spec §12.1): steps 1 to 5,
-//! the step rail, "What each field accepts" and "Step 5, Check" with its
-//! state table. Step 6 (the watch wallet and its run) is D23-5's. A pure
-//! model: the screens show what it gives and forward the holder's edits; it
-//! reads no clock and has no timer. Check ([`run`]) runs on a thread the
-//! caller gives `mr_codec::par::STACK_BYTES` of stack, and is a job of the
+//! Restore this round (plan lane D23, D23-4 and D23-5; UI spec §12.1): the
+//! step rail, "What each field accepts", "Step 5, Check" with its state
+//! table, and step 6's watch wallet with the table "Step 6's run state" and
+//! the session facts ([`watch`]). A pure model: the screens show what it
+//! gives and forward the holder's edits; it reads no clock and has no timer
+//! (the elapsed-time display takes the clock values it is given). Check
+//! ([`check`]) runs on a thread the caller gives `mr_codec::par::STACK_BYTES`
+//! of stack; step 6's run ([`run`]) on a worker thread. Each is a job of the
 //! session's [`Node`] (§4.2.1 "One Core job at a time").
 //!
 //! What clears step 5's results (table "Step 6's run state"): an input change
@@ -19,8 +21,10 @@
 //! stays in its field as typed and is not sent; Check is disabled while one
 //! is refused, or no card line is given, with the first refusal's text).
 
+pub mod check;
 pub mod run;
 pub mod texts;
+mod watch;
 
 use mr_codec::seatcheck::{self, SeatCheckArg};
 use refugium_node::core::Core;
@@ -32,8 +36,10 @@ pub use crate::create::{Gate, RailItem};
 use crate::field_guard::{self, GuardedText};
 use crate::mr_panel::{self, CallState, LegendContext, Shown};
 
-pub use run::{CheckCall, CheckDone, NETWORK, RealApi, RestoreApi, run_check};
+pub use check::{CheckCall, CheckDone, NETWORK, RealApi, RestoreApi, mr_network, run_check};
+pub use run::{IMPORT_BATCH, Progress, RunCall, RunDone, run_watch, wallet_name};
 pub use texts::*;
+pub use watch::{Action, Amounts, Kept, Step6, Step6State};
 
 /// Which mr call a panel is from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -121,8 +127,8 @@ pub struct Step5 {
 /// A Check's result, as step 5 keeps it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Results {
-    verify: run::Called,
-    export: Option<run::Called>,
+    verify: check::Called,
+    export: Option<check::Called>,
     /// The node's [`Node::results_epoch`] when they were taken.
     epoch: u64,
 }
@@ -134,7 +140,7 @@ struct Entry {
 }
 
 /// The round's Restore, this session (nothing is stored).
-#[derive(Clone, Debug, Default)]
+#[derive(Debug, Default)]
 pub struct RestoreModel {
     current: u8,
     card: GuardedText,
@@ -144,11 +150,15 @@ pub struct RestoreModel {
     /// Moves on every input change of steps 2 to 4 (row E1).
     generation: u64,
     results: Option<Results>,
-    interrupted: Option<(run::Called, String, u64)>,
+    interrupted: Option<(check::Called, String, u64)>,
     checking: bool,
+    /// Moves each time step 5's results are replaced (row E4's end).
+    serial: u64,
+    /// Step 6 and the session facts (`watch`).
+    watch: watch::Watch,
 }
 
-fn call_panel(call: Call, c: &run::Called) -> CallPanel {
+fn call_panel(call: Call, c: &check::Called) -> CallPanel {
     let shown = Shown::new(c.code, c.panel.clone());
     let legend = c.panel.legend(LegendContext::Restore);
     CallPanel {
@@ -251,10 +261,14 @@ impl RestoreModel {
         self.current
     }
 
-    /// Whether step `n` can be opened: every step 1 to 5 can be revisited
-    /// (§12.1); step 6 is built in D23-5.
+    /// Whether step `n` can be opened: every step can be revisited (§12.1).
     pub fn step_open(&self, n: u8) -> bool {
-        (1..=5).contains(&n)
+        (1..=6).contains(&n)
+    }
+
+    /// The flow's own Back (rows E2 and E3): the step before this one.
+    pub fn back(&mut self) -> bool {
+        self.current > 1 && self.open_step(self.current - 1)
     }
 
     /// Open step `n`, when it can be opened (row E2 or E3).
@@ -300,7 +314,7 @@ impl RestoreModel {
         }
     }
 
-    fn changed(&mut self, before: &Option<run::Inputs>, refusals_before: bool) {
+    fn changed(&mut self, before: &Option<check::Inputs>, refusals_before: bool) {
         let after = self.inputs();
         let refusals_after = self.first_refusal().is_some();
         if *before != after || refusals_before != refusals_after {
@@ -494,12 +508,12 @@ impl RestoreModel {
     /// Steps 2 to 4's request values, when they fill a request: at least one
     /// card line and no refused value (§4.1.1 "A request the GUI cannot fill
     /// that way is not sent"; STOP 3).
-    fn inputs(&self) -> Option<run::Inputs> {
+    fn inputs(&self) -> Option<check::Inputs> {
         let card = self.card_values();
         if card.is_empty() || self.first_refusal().is_some() {
             return None;
         }
-        Some(run::Inputs {
+        Some(check::Inputs {
             card,
             digest: self.digest_value(),
             keys: self.plate_values(),
@@ -591,6 +605,7 @@ impl RestoreModel {
             }
             None => {
                 self.interrupted = None;
+                self.serial += 1;
                 self.results = Some(Results {
                     verify: done.verify,
                     export: done.export,
@@ -701,16 +716,27 @@ impl RestoreModel {
         s
     }
 
-    /// "Watch this setup" (step 5's Continue, row E5): enabled on Checked and
-    /// "Checked, not every seat tied" while no job runs; after a refusal,
-    /// disabled with §4.1.1's reason. Its run is D23-5's.
+    /// "Watch this setup" (step 5's Continue and step 6's button, row E5):
+    /// while a job runs, that job's line; enabled on Checked and "Checked,
+    /// not every seat tied" while the node is Synced, unless the session
+    /// watches another setup (row E29, the one-setup text); after a refusal,
+    /// disabled with §4.1.1's reason.
     pub fn watch_gate(&self, node: &Node) -> Gate {
         let s = self.step5(node);
         if let Some(line) = node.job_line() {
             return Gate::off(line);
         }
-        if s.state.watchable() {
-            return Gate::on();
+        if s.state.watchable() && node.state() == &NodeState::Synced {
+            return match (self.watch.session_setup(), s.set_id.as_deref()) {
+                (_, None) => Gate {
+                    enabled: false,
+                    reason: None,
+                },
+                (Some(setup), Some(id)) if setup != id => {
+                    Gate::off(one_setup_text(&setup.chars().take(8).collect::<String>()))
+                }
+                _ => Gate::on(),
+            };
         }
         match s.state {
             Step5State::VerifyRefused(CallState::Refused)
