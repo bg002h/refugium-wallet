@@ -674,3 +674,52 @@ fn receive_shown_only_when() {
         node.abandon(t);
     }
 }
+
+// ---- D23-6 STOP 2 (provisional option A) ----------------------------------------------
+
+/// An address read before the latest run reached Watching is not shown when
+/// Balance shows amounts again: Receive shows no address until its next
+/// read (`design/agent-reports/gui-d23-6-stop-2.md`, option A).
+#[test]
+fn stop_2_address_not_kept_across_runs() {
+    for case in [
+        "a new run by row E12",
+        "a Connect (E25), then a run by item 5a (E13)",
+    ] {
+        let (mut b, mut m, mut node, sc, a) = address_ready();
+        if case.contains("E25") {
+            reconnect(&mut node);
+            check_fast(&mut m, &mut node, &sc);
+            script_rescan_run(&sc);
+        } else {
+            check_fast(&mut m, &mut node, &sc);
+            script_watching_run(&sc);
+        }
+        watch(&mut m, &mut node, &sc);
+        sc.clear();
+        assert_eq!(
+            m.step6(&node, Duration::ZERO).state,
+            Step6State::Watching,
+            "{case}"
+        );
+        script_read_a(&sc);
+        read(&mut b, &m, &mut node, &sc).unwrap();
+        sc.clear();
+        assert!(
+            b.balance(&m, &node, Duration::ZERO).sums.is_some(),
+            "{case}: amounts again"
+        );
+        let r = view(&b, &m, &node);
+        assert_eq!(r.state, ReceiveState::Waiting, "{case}");
+        assert_eq!(r.address, None, "{case}: the earlier address is not shown");
+        assert!(r.refresh.enabled, "{case}: Refresh reads");
+        // Opening Receive reads again.
+        script_receive_at(&sc, 0);
+        receive_read(&mut b, &m, &mut node, &sc, &REAL).unwrap();
+        assert_eq!(
+            view(&b, &m, &node).address.as_deref(),
+            Some(a.as_str()),
+            "{case}"
+        );
+    }
+}
