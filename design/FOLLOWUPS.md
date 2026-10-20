@@ -165,10 +165,10 @@ line reads "pending" until the owning thread files the primary entry.
 - create M-5: the file-entropy ruling is in the Must-decide header only; §8.3 and MD23-1 (a) still say "from words or dice they type". [d24 → D23-3]
 - create N-1: §8.3's example omits `--template-preset owner-heir`.
 - restore M1: Receive step 1 "the" member (0, 0) descriptor on a multi-shape card: say the first in export order (shape 0).
-- restore M2: §4.1.1's legend has no lines for `--card`, `--try-seatings`, `@i=`, `--history`. [d24 → D23-4]
+- restore M2: §4.1.1's legend has no lines for `--card`, `--try-seatings`, `@i=`, `--history`. [d24 → D23-4] [D23-4: still deferred (spec text; the panel shows mr's text and the spec's texts are built verbatim)]
 - restore M3: mr's "`-keypool` left at 1000 or more" prerequisite (`export.rs:1183`) is not shown. [d24 → D23-5]
 - restore M4: step 6.7 with several `importdescriptors` calls: read `txcount` before the first and after the last.
-- restore M5: `digest` should be sent with its spaces removed.
+- restore M5: `digest` should be sent with its spaces removed. [D23-4: built, row `restore_digest_sent_without_spaces`]
 - restore M6: no state when no `WatchDescriptor` matches member (0, 0).
 - send M-1: Windows cookie default should check `%APPDATA%` before `%LOCALAPPDATA%`.
 - send M-2: §4.2.1 check 1 text sends the holder to the `rpcauth` hash instead of the password.
@@ -194,9 +194,9 @@ line reads "pending" until the owning thread files the primary entry.
 - restore M1: `listunspent` omits `lockunspent`-locked outputs that `getbalances` counts; the check line misattributes them. [d24 → D23-6]
 - restore M2: §12.1 5b and §12.2 Rescan run item 7's rule, which reads `txcount` "before the import"; say "before the first `rescanblockchain`".
 - restore M3: an import interrupted in this session (lost connection, -1) leads on Retry to 5a's "earlier session" text and no forced rescan; treat it as 5b. Closed by the r7 fold (restore I1: "N import unfinished" is set when an import into N starts, so item 5 gives 5b; record `design/agent-reports/ui-spec-d23-r7-fold.md`). [settled by draft 24 (S3: no "N import unfinished"; "scanned" is cleared when an import starts)]
-- restore M4: a blank line in Card strings or an empty "Add another" entry is refused; say they are dropped.
+- restore M4: a blank line in Card strings or an empty "Add another" entry is refused; say they are dropped. [D23-4: built (PMD-7e), row `restore_blank_lines`]
 - restore M5: `loadwallet` of a long-unloaded N runs a catch-up scan with no screen text. [d24 → D23-5]
-- restore M6: §4.1.1's legend has no line for `mk repair`. [d24 → D23-4]
+- restore M6: §4.1.1's legend has no line for `mk repair`. [d24 → D23-4] [D23-4: still deferred (spec text; the panel shows mr's text and the spec's texts are built verbatim)]
 - send M-1: §12.3 "Amounts" names only `amount` for decimal parsing; add `fee` and `value`.
 - send M-2: §4.2.1 "for the quorum path only" should read "for a path that spends at any time only". [d24 → D23-7]
 - send M-3: a Send call that gets no reply (Core stopped mid-Send) has no state; say Not reachable.
@@ -220,7 +220,7 @@ line reads "pending" until the owning thread files the primary entry.
 - create M-2: a key pasted with its own `@j=` becomes `@j=@j=[…]`; say a leading `@<j>=` equal to the field's seat is dropped, any other refused with a named text.
 - create M-3: step 3/4 refusals name `--network main` and "If a seat's key is in doubt"; §4.1.1's legend has no line for either. [d24 → D23-3]
 - create N-1: "The seed's letter" shows mr's table "as a fixture" while §4.1 says never re-implement; call `block_table()` or pin the fixture to it by a test.
-- restore M1: undecided unbound plates (`--no-fingerprints`, shared paths) give export exit 0 and "Nothing to watch" with no hint that `@i=` binding in step 3 is the remedy. [d24 → D23-4]
+- restore M1: undecided unbound plates (`--no-fingerprints`, shared paths) give export exit 0 and "Nothing to watch" with no hint that `@i=` binding in step 3 is the remedy. [d24 → D23-4] [D23-4: still deferred (spec text; the panel shows mr's text and the spec's texts are built verbatim)]
 - send M-1: checks 1 to 9 run only at Connect and Retry; while Send is open the node can fall to Syncing or Tip old and Send stays enabled. [settled by draft 24 (S1: no background watching; R14 checks 5 to 7 at each job's start)]
 - send M-2: check 10's triggers name only §12.2's screens; add "when Send opens and before its `walletcreatefundedpsbt` call". [settled by draft 24 (S1: no check 10; Send follows Balance's read)]
 - send M-3: with "Send everything" no change output exists, yet the change address is derived and its refusal stops Send; skip the change step. [d24 → D23-7]
@@ -242,7 +242,7 @@ line reads "pending" until the owning thread files the primary entry.
 - create M-1: on create, the `--keys` legend names a field "Plates and key records" that no create screen has; give create its own line ("the key field of each seat in step 3"). [d24 → D23-3]
 - create M-2: the Minted `--seeds` legend sends holders to mr's `--seeds "THEIR_OWN_SEED"`, argv-only at 94757414 (secret handling; waits on `mr-create-seeds-from-file`). [d24 → D23-3]
 - create M-3: the SLIP-132 pre-check does not say whether surrounding whitespace or a leading `@<j>=` is stripped first, so such a paste reaches mr's checksum text.
-- restore M1: step 3's record refusal says the kit notes print the `kit mk1 plate for seat @<i>` lines; they are top-level `create` output (`create/kitrun.rs:418-447`); say "the creator's saved Kits output (§8.3 step 5)". [d24 → D23-4]
+- restore M1: step 3's record refusal says the kit notes print the `kit mk1 plate for seat @<i>` lines; they are top-level `create` output (`create/kitrun.rs:418-447`); say "the creator's saved Kits output (§8.3 step 5)". [d24 → D23-4] [D23-4: still deferred (spec text; the panel shows mr's text and the spec's texts are built verbatim)]
 - restore M2: whether the whitespace rule runs per Card-strings line or on the whole field is unsaid; say "each line".
 - restore M3: an import interrupted in this session (now via Reconnecting) shows 5a's text, which says "an earlier session"; fail-safe. Closed by the r7 fold (restore I1: "N import unfinished" is set when an import into N starts, so item 5 gives 5b; record `design/agent-reports/ui-spec-d23-r7-fold.md`). [settled by draft 24 (S1 and S3: no "N import unfinished"; Node not reachable clears "scanned")]
 - send M-1: a JSON-RPC error from a Send call other than `walletcreatefundedpsbt` had no state; the r4 fold's table ("Replies after Connect", row R10) now gives Node error; the reviewer's Not built wording ("Bitcoin Core refused <method>: <message>") is not adopted.
@@ -453,7 +453,7 @@ line reads "pending" until the owning thread files the primary entry.
 - tests M-2 [D23-2]: `connect_timeout_is_10s` asserts a constant and `no_read_timeout` passes for any read timeout over 12 s; assert `read_timeout() == Ok(None)` and pass the connect timeout through an observed seam.
 - tests M-3 [D23-7]: `send_fee_field` has no value past `u64`, and the boundaries `1000.001` and `0.999` are absent.
 - tests M-4 [D23-3]: `create_step4_wrong_path_refusal` gives `REC1` (labelled `@1=`) in seat @0's field, which PMD-7h refuses before mr runs; say "`REC1`'s record without its `@1=` label". [done in D23-3's RED: the row gives `REC1`'s record without its label; its `--keys` legend part is D23-3 STOP 5]
-- tests M-5 [D23-4]: `check_plate_of_another_wallet` needs another wallet's plate the corpus lacks; name the fixture and how it is made, or STOP.
+- tests M-5 [D23-4]: `check_plate_of_another_wallet` needs another wallet's plate the corpus lacks; name the fixture and how it is made, or STOP. [D23-4: fixture named and made, `OTHER1` (another wallet's key under the card's declared fingerprint) and `FOREIGN1` (its own fingerprint) in `crates/refugium-view/tests/restore_check.rs`; that mr 922027fe refuses `FOREIGN1` without a seat check too, against §12.1's JR-7 text, is D23-4 STOP 1, provisional]
 - tests M-6 [D23-6]: Receive item 4's "no value with code 0" case has no row; add a hand-built `Outcome` with code 0 and `None`.
 - tests M-7 [D23-6]: `balance_getbalances_line` with `getbalances` below the members' total gives a negative difference; sign and format undecided.
 - tests M-8 [D23-5]: race-dependent regtest rows (`regtest_restore_loading_and_loaded`, `regtest_rescan_during_import`, `regtest_restart_during_import`) need a fixture that holds the window open and a retry bound.
@@ -507,7 +507,7 @@ line reads "pending" until the owning thread files the primary entry.
 - build M-1 [D23-2]: the `regtest` gate's `cargo tree … -e normal,build,features` excludes dev-dependencies; add a `git grep -n 'test-regtest' -- '*Cargo.toml'` check.
 - build M-2 [D23-8]: no commit shape or owner for a signet-walk divergence that earns a change.
 - tests M-1 [D23-2]: Node screen Port: a text that is not a number from 1 to 65535 has no decided text or state. [decided by D23-2 STOP 1, PROVISIONAL: `gui-d23-2-provisional-stops`]
-- tests M-2 [D23-4]: "Line <n>" and "Entry <n>" after blank lines are dropped: whether `<n>` counts the dropped ones.
+- tests M-2 [D23-4]: "Line <n>" and "Entry <n>" after blank lines are dropped: whether `<n>` counts the dropped ones. [D23-4 STOP 2, provisional: `<n>` counts every line and entry shown, empty ones included; no row asserts it]
 - tests M-3 [D23-3]: §8.3 Tokens after a row is removed: whether later tokens renumber. [decided by D23-3 STOP 6, PROVISIONAL (renumber): `gui-d23-3-provisional-stops`]
 - tests M-4 [settled by draft 24 (MD24-9: row R10 has no Retry)]: R10's Retry and the facts.
 - tests M-5 [D23-3]: PMD-7i covers `-tr` only; Advanced with `classic` to Guided has no case. [done in D23-3: case in `create_step1_advanced_to_guided`]
@@ -532,12 +532,12 @@ line reads "pending" until the owning thread files the primary entry.
 - tests M-1 [D23-3, a STOP before GREEN: "Implementer protocol", *Known open points*]: the consent tick while the node is not Synced (disabled with Mint's "waits" text, or the consent recorded); add case (d) to `create_consent_tick_is_a_mint` once decided. [decided by D23-3 STOP 1, PROVISIONAL (the tick takes Mint's gate): `gui-d23-3-provisional-stops`; case (d) is row `stop_1_tick_waits_when_not_synced`]
 - tests M-2 [D23-5]: `run_inputs_disabled_per_job` lists Create's Mint but not step 4's consent ticks (D24-E1's list); add them.
 - tests M-3 [D23-2]: `check_2_not_reachable` has no case for the 10-second connect timeout passing (check 2 lists it beside refused and closed).
-- tests M-4 [D23-3, D23-4]: where both "not Synced" and "a job runs" apply, §8.3 Gating and §12.1's Check text give two disabled texts and no order. [D23-3 reading: §4.2.1 "While a job runs, every input that starts a job is disabled, with the running job's line beside it" puts the job's line first; built so for Mint and the ticks; D23-4 owns Check's]
+- tests M-4 [D23-3, D23-4]: where both "not Synced" and "a job runs" apply, §8.3 Gating and §12.1's Check text give two disabled texts and no order. [D23-3 reading: §4.2.1 "While a job runs, every input that starts a job is disabled, with the running job's line beside it" puts the job's line first; built so for Mint and the ticks; D23-4 owns Check's] [D23-4: Check's built the same way, `RestoreModel::check_gate` (the running job's line first, then the not-Synced text); `check_waits_for_synced` asserts the job's line for each kind]
 - tests M-5 [D23-6]: `receive_addresses_disagree` has no case for §12.2 item 4's "no value with code 0".
 - tests M-6 [D23-5]: `elapsed_display_text` has no case for a new run after E6 (Try again, Retry, Check again): the start must be the new run's.
 - tests M-7 [D23-7]: `send_disabled_states` does not assert the elapsed-time lines §12.3 shows under Balance's text.
 - tests M-8 [D23-5]: `run_e02_open_step_during_job_disabled` opens steps 1 and 3 only; E2 lists steps 1 to 4 and two ways (the rail, the flow's Back).
-- tests M-9 [D23-4, D23-7, D23-2; secret-handling class]: no row asserts that Restore's, Send's and the Node screen's fields use the seed guard.
+- tests M-9 [D23-4, D23-7, D23-2; secret-handling class]: no row asserts that Restore's, Send's and the Node screen's fields use the seed guard. [D23-4 part done: row `restore_fields_take_seed_rule` added (Card strings, Card digest, a plate and a seat-check entry)]
 - tests N-1 [D23-2]: `no_timer_in_node_or_models`' pattern list misses `Condvar::wait_timeout` and `thread::park_timeout` (so does `round_no_call_on_mock_time`'s scan, D23-8).
 - build M-1 [settled by the r1 fold (tests I-4): *Known open points* now names the open consent-tick point; the R10/R14 re-Mint example is gone].
 - build M-2 [D23-3, the same point as tests M-1]. [decided by D23-3 STOP 1, PROVISIONAL: `gui-d23-3-provisional-stops`]
