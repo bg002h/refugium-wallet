@@ -1,0 +1,238 @@
+//! A Receive read (UI §12.2 "Receive"; §4.2.1 jobs table): a job whose
+//! calls are `getblockchaininfo` (the tip; checks 5 to 7, row R14), then
+//! `deriveaddresses` and `getreceivedbyaddress` for each index from 0, then
+//! `api::address` at that tip. This round hands out member (0, 0) only:
+//! epoch 0, slot 0 (MD23-7). It runs on a thread the caller gives
+//! `mr_codec::par::STACK_BYTES` of stack (§4.1.1 "Calling convention"); the
+//! model takes the result back ([`super::BalanceModel::finish_receive`]).
+
+use mr_codec::api::{
+    self, AddressRequest, Io, Network, Outcome as MrOutcome, ScriptedIo, TipRequest,
+    WatchDescriptor,
+};
+use refugium_node::core::{Core, Method};
+use refugium_node::job::{JobEnd, JobRun};
+use refugium_node::node::{Clock, Node, NodeValues, Ticket, Tip};
+use serde_json::{Value, json};
+
+use super::amount::sats;
+use crate::mr_panel::Shown;
+use crate::restore::WatchStamp;
+use crate::restore::check::{Inputs, mr_network};
+
+/// Item 2: the indices searched, 0 to 999 (MD23-8).
+pub const LAST_INDEX: u32 = 999;
+
+/// R's label begins so (item 1).
+pub const MEMBER_00_PREFIX: &str = "member (0, 0) ";
+
+/// `api::address`, as Receive calls it: the real call in the app, a
+/// recording or constructing stand-in in tests.
+pub trait AddressApi: Send + Sync {
+    /// One `api::address` call.
+    fn address(
+        &self,
+        req: AddressRequest,
+        network: Network,
+        io: &mut dyn Io,
+    ) -> MrOutcome<Option<String>>;
+}
+
+/// The real `mr_codec::api::address`.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct RealAddressApi;
+
+impl AddressApi for RealAddressApi {
+    fn address(
+        &self,
+        req: AddressRequest,
+        network: Network,
+        io: &mut dyn Io,
+    ) -> MrOutcome<Option<String>> {
+        api::address(req, network, io)
+    }
+}
+
+/// Item 1: R, the first `WatchDescriptor` (export order) whose label begins
+/// `member (0, 0) ` and whose `change` is false (PMD-7a: shape 0's on a
+/// card with several shapes).
+pub fn receive_descriptor(descs: &[WatchDescriptor]) -> Option<&WatchDescriptor> {
+    descs
+        .iter()
+        .find(|w| !w.change && w.label.starts_with(MEMBER_00_PREFIX))
+}
+
+/// A Receive read, started.
+#[derive(Debug)]
+pub struct ReceiveCall {
+    pub(crate) ticket: Ticket,
+    pub(crate) wallet: String,
+    pub(crate) r: Option<WatchDescriptor>,
+    pub(crate) inputs: Inputs,
+    pub(crate) stamp: WatchStamp,
+}
+
+impl ReceiveCall {
+    /// The values the job uses ("Which values a job uses").
+    pub fn values(&self) -> &NodeValues {
+        self.ticket.values()
+    }
+
+    /// A read that never ran (its thread could not start): the lock is
+    /// given back and nothing else changes.
+    pub fn abandon(self, node: &mut Node) {
+        node.abandon(self.ticket);
+    }
+}
+
+/// How a Receive read ended.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Outcome {
+    /// PMD-7b: no R; no call was made.
+    NoMember,
+    /// Item 2: every index 0 to 999 has received a payment.
+    NoUnused,
+    /// Item 4: mr's value equals Core's address.
+    Ready {
+        address: String,
+        index: u32,
+        shown: Shown,
+    },
+    /// Item 4: different, or no value with code 0.
+    Disagree { index: u32, shown: Shown },
+    /// Item 4: code 1 or 2 (or any other code, as 2).
+    Refused { shown: Shown },
+    /// A reply ended it: the reply is in the job's end.
+    Ended,
+    /// A result the read cannot use (as [`super::read`]'s).
+    Unreadable(Method),
+}
+
+/// A Receive read, ended, for [`super::BalanceModel::finish_receive`].
+#[derive(Debug)]
+pub struct ReceiveDone {
+    pub(crate) ticket: Ticket,
+    pub(crate) end: JobEnd,
+    pub(crate) outcome: Outcome,
+    pub(crate) stamp: WatchStamp,
+}
+
+/// Item 3's request: the card, keys and seat checks of §12.1, `epoch` 0,
+/// `slot` 0, `index` `i`, `change` false and this read's tip; every other
+/// field at its default.
+fn request(inputs: &Inputs, index: u32, tip: Tip) -> Option<AddressRequest> {
+    Some(AddressRequest {
+        card: inputs.card.clone(),
+        epoch: 0,
+        slot: 0,
+        index,
+        keys: inputs.keys(),
+        seat_checks: inputs.seat_checks(),
+        tip: TipRequest {
+            height: u32::try_from(tip.blocks).ok()?,
+            time: u32::try_from(tip.mediantime).ok()?,
+            accept_tip: false,
+        },
+        change: false,
+        ..AddressRequest::default()
+    })
+}
+
+enum Stop {
+    Outcome(Outcome),
+    Reply,
+}
+
+/// Item 2: the smallest unused index and Core's address of it.
+fn unused(
+    call: &ReceiveCall,
+    r: &WatchDescriptor,
+    job: &mut JobRun<'_>,
+) -> Result<(u32, String), Stop> {
+    for i in 0..=LAST_INDEX {
+        let raw = job
+            .call(
+                None,
+                Method::DeriveAddresses,
+                vec![json!(r.descriptor), json!([i, i])],
+            )
+            .map_err(|_| Stop::Reply)?;
+        let address = serde_json::from_str::<Value>(raw.get())
+            .ok()
+            .and_then(|v| v.get(0).and_then(Value::as_str).map(str::to_owned))
+            .ok_or(Stop::Outcome(Outcome::Unreadable(Method::DeriveAddresses)))?;
+        let raw = job
+            .call(
+                Some(&call.wallet),
+                Method::GetReceivedByAddress,
+                vec![json!(address), json!(0)],
+            )
+            .map_err(|_| Stop::Reply)?;
+        let received = sats(raw.get()).ok_or(Stop::Outcome(Outcome::Unreadable(
+            Method::GetReceivedByAddress,
+        )))?;
+        if received == 0 {
+            return Ok((i, address));
+        }
+    }
+    Err(Stop::Outcome(Outcome::NoUnused))
+}
+
+fn calls(
+    call: &ReceiveCall,
+    r: &WatchDescriptor,
+    job: &mut JobRun<'_>,
+    api: &dyn AddressApi,
+) -> Result<Outcome, Stop> {
+    job.call(None, Method::GetBlockchainInfo, vec![])
+        .map_err(|_| Stop::Reply)?;
+    let tip = job.tip().ok_or(Stop::Outcome(Outcome::Unreadable(
+        Method::GetBlockchainInfo,
+    )))?;
+    let (index, core_address) = unused(call, r, job)?;
+    let req = request(&call.inputs, index, tip).ok_or(Stop::Outcome(Outcome::Unreadable(
+        Method::GetBlockchainInfo,
+    )))?;
+    let mut io = ScriptedIo::new("");
+    let o = api.address(req, mr_network(call.ticket.network()), &mut io);
+    let shown = Shown::of(&o, &io);
+    let code = o.code();
+    let value = o.result.ok().and_then(|(_, a)| a);
+    Ok(match (code, value) {
+        (0, Some(a)) if a == core_address => Outcome::Ready {
+            address: a,
+            index,
+            shown,
+        },
+        (0, _) => Outcome::Disagree { index, shown },
+        _ => Outcome::Refused { shown },
+    })
+}
+
+/// Run a Receive read (on a `STACK_BYTES` thread): with no R, no call
+/// (PMD-7b); otherwise each Core call through "Replies after Connect", then
+/// `api::address` with `ScriptedIo::new("")` (§4.1.1 "The `Io`").
+pub fn run_receive(
+    call: ReceiveCall,
+    core: &mut dyn Core,
+    clock: &dyn Clock,
+    api: &dyn AddressApi,
+) -> ReceiveDone {
+    let (outcome, end) = match call.r.clone() {
+        None => (Outcome::NoMember, JobEnd::default()),
+        Some(r) => {
+            let mut job = JobRun::new(&call.ticket, core, clock);
+            let outcome = match calls(&call, &r, &mut job, api) {
+                Ok(o) | Err(Stop::Outcome(o)) => o,
+                Err(Stop::Reply) => Outcome::Ended,
+            };
+            (outcome, job.end())
+        }
+    };
+    ReceiveDone {
+        stamp: call.stamp,
+        ticket: call.ticket,
+        end,
+        outcome,
+    }
+}

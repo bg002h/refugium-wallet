@@ -200,7 +200,7 @@ fn receive_no_unused_address() {
     let n = sc.events().len();
     let rec = Recording::default();
     receive_read(&mut b, &m, &mut node, &sc, &rec).unwrap();
-    assert_eq!(calls_from(&sc, n).len(), 1 + 2000, "indices 0 to 999");
+    assert_eq!(methods_from(&sc, n).len(), 1 + 2000, "indices 0 to 999");
     assert_eq!(rec.count(), 0, "no api::address call");
     let r = view(&b, &m, &node);
     assert_eq!(r.state, ReceiveState::NoUnusedAddress);
@@ -353,8 +353,7 @@ fn receive_mr_refusal() {
 
 #[test]
 fn receive_not_tied_repeats_line() {
-    // "Checked, not every seat tied" (S5-2) on the real mr: the amber block
-    // also repeats verify's last line.
+    // "Checked, not every seat tied" (S5-2) on the real mr.
     let (mut node, sc) = connected();
     let mut m = restore_set_untied();
     check(&mut m, &mut node, &sc);
@@ -369,17 +368,43 @@ fn receive_not_tied_repeats_line() {
     script_read_a(&sc);
     read(&mut b, &m, &mut node, &sc).unwrap();
     sc.clear();
+
+    // (a) D23-6 STOP 1, provisional option A: the real mr 922027fe refuses
+    // the address of a seat it calls only filled (code 1): §4.1.1's refusal
+    // state, mr's failure line first, no address.
     script_receive_at(&sc, 0);
     receive_read(&mut b, &m, &mut node, &sc, &REAL).unwrap();
     let r = view(&b, &m, &node);
-    assert_eq!(r.state, ReceiveState::AddressReady, "{:?}", r.shown);
+    assert_eq!(r.state, ReceiveState::Refused(CallState::Refused), "(a)");
+    assert_eq!(r.address, None, "(a)");
+    let lead = r.shown.as_ref().unwrap().lead().to_vec();
+    assert!(
+        lead.len() == 1 && lead[0].starts_with("mr: seat @0: filled by plate 1, but nothing"),
+        "(a) {lead:?}"
+    );
+
+    // (b) The spec's rule (MD23-10) on a constructed code-0 outcome after
+    // the same S5-2 Check: the amber block also repeats verify's last line.
+    script_receive_at(&sc, 0);
+    receive_read(
+        &mut b,
+        &m,
+        &mut node,
+        &sc,
+        &Constructed::address(&addr(0, 0)),
+    )
+    .unwrap();
+    let r = view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::AddressReady, "(b) {:?}", r.shown);
     assert_eq!(
         r.amber_block,
-        [TRAILER.to_owned(), NO_SIGNER.to_owned(), last]
+        [TRAILER.to_owned(), NO_SIGNER.to_owned(), last],
+        "(b)"
     );
-    // Tied (S5-1): no repeated line.
+
+    // (c) Tied (S5-1): no repeated line.
     let (b, m, node, _, _) = address_ready();
-    assert_eq!(view(&b, &m, &node).amber_block, [TRAILER, NO_SIGNER]);
+    assert_eq!(view(&b, &m, &node).amber_block, [TRAILER, NO_SIGNER], "(c)");
 }
 
 // ---- RCV-7 ---------------------------------------------------------------------------
@@ -477,7 +502,7 @@ fn receive_shown_only_when() {
         let mut core = sc.clone();
         big(|| b.open_receive(&m, &mut node, &mut core, &CLOCK, &REAL)).unwrap();
         assert_eq!(
-            calls_from(&sc, n).first(),
+            methods_from(&sc, n).first(),
             Some(&Method::GetBlockchainInfo),
             "opening Receive reads; its first call"
         );
@@ -486,7 +511,7 @@ fn receive_shown_only_when() {
         script_receive_at(&sc, 0);
         receive_read(&mut b, &m, &mut node, &sc, &REAL).unwrap();
         assert_eq!(
-            calls_from(&sc, n).first(),
+            methods_from(&sc, n).first(),
             Some(&Method::GetBlockchainInfo),
             "Refresh reads; its first call"
         );
@@ -603,7 +628,7 @@ fn receive_shown_only_when() {
             !b.receive_gate(&m, &node).enabled,
             "{case}: Refresh disabled"
         );
-        let after = calls_from(&sc, n);
+        let after = methods_from(&sc, n);
         assert!(
             !after.contains(&Method::DeriveAddresses)
                 && !after.contains(&Method::GetReceivedByAddress),

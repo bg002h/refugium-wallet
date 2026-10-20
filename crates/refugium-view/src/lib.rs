@@ -11,9 +11,10 @@
 //! Lane D23 (the round on the built mr API): [`mr_panel`] shows what an mr
 //! call printed, and [`field_guard`] is the one input guard every field of
 //! the round uses; [`create`] and [`restore`] are the round's Create and
-//! Restore.
+//! Restore, and [`balance`] the round's Balance and Receive.
 
 pub mod app;
+pub mod balance;
 pub mod create;
 pub mod dashboard;
 pub mod field_guard;

@@ -100,6 +100,16 @@ impl ScriptedCore {
         self
     }
 
+    /// The next expected call is `method`; it returns this JSON text as
+    /// Core sent it (an amount's decimal text, `0.29000000`, kept as is:
+    /// UI §12.2 "Amounts are whole satoshis").
+    pub fn reply_text(&self, method: Method, text: &str) -> &Self {
+        self.script()
+            .steps
+            .push_back(Step::Answer(method, Ok(text.to_owned())));
+        self
+    }
+
     /// The next expected call is `method`; it fails so.
     pub fn fail(&self, method: Method, failure: Failure) -> &Self {
         self.script()

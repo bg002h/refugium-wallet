@@ -1,0 +1,538 @@
+//! Balance and Receive this round (plan lane D23, D23-6; UI spec §12.2): a
+//! pure model over the session's [`Node`] and the round's
+//! [`RestoreModel`]. "What Balance shows" (its conditions, then items 1 to
+//! 8, the first that applies), the Balance read and the Receive read (each a
+//! job, run only when the holder opens the screen or presses Refresh:
+//! ruling S1), whole satoshis ([`amount`]) and Receive's items 1 to 4. It
+//! reads no clock and has no timer: the read line's time and the
+//! elapsed-time display's clock value are given to it.
+
+pub mod amount;
+mod read;
+mod receive;
+pub mod texts;
+
+use std::fmt;
+use std::time::Duration;
+
+use refugium_node::core::Core;
+use refugium_node::job::JobKind;
+use refugium_node::node::{Clock, Node};
+use refugium_node::reply::Reply;
+
+pub use amount::{UNIT, sats, sbtc};
+pub use read::{MemberRow, ReadCall, ReadDone, run_read};
+pub use receive::{
+    AddressApi, LAST_INDEX, MEMBER_00_PREFIX, RealAddressApi, ReceiveCall, ReceiveDone,
+    receive_descriptor, run_receive,
+};
+pub use texts::*;
+
+use crate::create::Gate;
+use crate::mr_panel::{CallState, Shown};
+use crate::restore::{Amounts, RestoreModel, WatchStamp};
+
+/// This computer's local time, hours and minutes, when a read ended (the
+/// screen gives it; the model reads no clock).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ClockTime {
+    /// 0 to 23.
+    pub hour: u8,
+    /// 0 to 59.
+    pub minute: u8,
+}
+
+impl fmt::Display for ClockTime {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:02}:{:02}", self.hour, self.minute)
+    }
+}
+
+/// The amounts Balance shows from its latest read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sums {
+    /// Confirmed: the counted outputs with 1 confirmation or more.
+    pub confirmed: u64,
+    /// Unconfirmed: the counted outputs with 0 confirmations.
+    pub unconfirmed: u64,
+    /// The members with funds, in the export's order.
+    pub members: Vec<MemberRow>,
+    /// The members with nothing, in the export's order (folded).
+    pub empty: Vec<MemberRow>,
+    /// "Show members with no funds (<n>)", when there are any.
+    pub fold: Option<String>,
+    /// The `getbalances` check line, when the difference is not 0.
+    pub core_line: Option<String>,
+    /// "Read from Bitcoin Core at <hh:mm>, block <blocks>. …".
+    pub read_line: String,
+}
+
+/// What Balance shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BalanceView {
+    /// The item of "What Balance shows" in place of every amount (1 to 8),
+    /// or `None` when it shows amounts.
+    pub item: Option<u8>,
+    /// That item's text, in order.
+    pub lines: Vec<String>,
+    /// The first line (the doubt text, item 3) is shown in amber.
+    pub amber: bool,
+    /// The elapsed-time display's two lines, under the text (items 3, 4).
+    pub elapsed: Vec<String>,
+    /// The amounts, when it shows them.
+    pub sums: Option<Sums>,
+    /// Refresh.
+    pub refresh: Gate,
+}
+
+/// Receive's state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReceiveState {
+    /// Balance shows no amounts: its text in place of the address.
+    BalanceText,
+    /// No Receive read since Balance began showing these amounts.
+    Waiting,
+    /// Item 4: equal addresses.
+    AddressReady,
+    /// Item 2: no index 0 to 999 unused.
+    NoUnusedAddress,
+    /// Item 4: different addresses, or no value with code 0.
+    AddressesDisagree,
+    /// Item 4: §4.1.1's refusal or usage state.
+    Refused(CallState),
+    /// PMD-7b: no member (0, 0) receive descriptor.
+    NoMember00,
+    /// The read ended by row R10 or R14: that row's text.
+    ReadFailed,
+}
+
+/// What Receive shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReceiveView {
+    /// The state.
+    pub state: ReceiveState,
+    /// Its text, in place of the address.
+    pub lines: Vec<String>,
+    /// The first line is shown in amber (Balance's doubt text).
+    pub amber: bool,
+    /// The elapsed-time display's lines, under Balance's text.
+    pub elapsed: Vec<String>,
+    /// The address, in full (Address ready only).
+    pub address: Option<String>,
+    /// The address's index.
+    pub index: Option<u32>,
+    /// `api::address`'s panel and §4.1.1's lead lines.
+    pub shown: Option<Shown>,
+    /// Address ready's amber block: mr's trailer line, the no-signer line,
+    /// and after "Checked, not every seat tied" verify's last line.
+    pub amber_block: Vec<String>,
+    /// "Shown until a payment to it arrives. …" (Address ready).
+    pub until: Option<&'static str>,
+    /// Refresh.
+    pub refresh: Gate,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Read {
+    Counted(Sums),
+    Scanning(u32),
+    Failed(String),
+}
+
+#[derive(Clone, Debug)]
+struct ReadAt {
+    stamp: WatchStamp,
+    read: Read,
+}
+
+#[derive(Clone, Debug)]
+enum Recv {
+    Outcome(receive::Outcome),
+    Failed(String),
+}
+
+#[derive(Clone, Debug)]
+struct RecvAt {
+    stamp: WatchStamp,
+    recv: Recv,
+}
+
+/// Balance and Receive, this session (nothing is stored).
+#[derive(Debug, Default)]
+pub struct BalanceModel {
+    read: Option<ReadAt>,
+    recv: Option<RecvAt>,
+}
+
+fn sums_of(c: read::Counted, at: ClockTime) -> Sums {
+    let confirmed = c.members.iter().map(|m| m.confirmed).sum();
+    let unconfirmed = c.members.iter().map(|m| m.unconfirmed).sum();
+    let (members, empty): (Vec<MemberRow>, Vec<MemberRow>) = c
+        .members
+        .into_iter()
+        .partition(|m| m.confirmed > 0 || m.unconfirmed > 0);
+    Sums {
+        confirmed,
+        unconfirmed,
+        fold: (!empty.is_empty()).then(|| fold_label(empty.len())),
+        members,
+        empty,
+        core_line: (c.difference != 0).then(|| core_line(&amount::signed(c.difference))),
+        read_line: read_line(at, c.blocks),
+    }
+}
+
+/// The text a reply that ended a read shows in place of its result (rows
+/// R10 and R14); `None` for a reply of rows R1 to R4, R12 and R13, which
+/// make the node Node not reachable (item 1).
+fn reply_text(reply: &Reply) -> Option<String> {
+    match reply {
+        Reply::JobError { .. } | Reply::TipCheckFailed { .. } => reply.text(),
+        _ => None,
+    }
+}
+
+impl BalanceModel {
+    /// Balance and Receive with no read.
+    pub fn new() -> Self {
+        BalanceModel::default()
+    }
+
+    fn read_now(&self, stamp: Option<WatchStamp>) -> Option<&Read> {
+        self.read
+            .as_ref()
+            .filter(|r| Some(r.stamp) == stamp)
+            .map(|r| &r.read)
+    }
+
+    /// What Balance shows: amounts only while the node is Synced, the kept
+    /// results exist, the latest run ended at Watching, and Balance's latest
+    /// read was made after that run reached Watching, passed checks 5 to 7,
+    /// found `scanning` false and ended with no error; otherwise the first
+    /// of items 1 to 8 that applies. `now` is the monotonic clock value the
+    /// elapsed-time display is drawn at.
+    pub fn balance(&self, restore: &RestoreModel, node: &Node, now: Duration) -> BalanceView {
+        let mut v = self.shown(restore, node, now);
+        v.refresh = self.refresh_gate(restore, node);
+        v
+    }
+
+    /// [`Self::balance`] with no Refresh gate.
+    fn shown(&self, restore: &RestoreModel, node: &Node, now: Duration) -> BalanceView {
+        let mut v = BalanceView {
+            item: None,
+            lines: Vec::new(),
+            amber: false,
+            elapsed: Vec::new(),
+            sums: None,
+            refresh: Gate::on(),
+        };
+        let (item, lines) = match restore.amounts(node) {
+            Amounts::NodeText(t) => (1, vec![t]),
+            Amounts::CheckAgain => (2, vec![CHECK_AGAIN_TEXT.to_owned()]),
+            Amounts::Doubt => {
+                v.amber = true;
+                v.elapsed = restore.step6(node, now).elapsed;
+                (3, vec![crate::restore::DOUBT_TEXT.to_owned()])
+            }
+            Amounts::RunInProgress => {
+                v.elapsed = restore.step6(node, now).elapsed;
+                (
+                    4,
+                    vec![JobKind::Run.line().to_owned(), AMOUNTS_SHOW_TEXT.to_owned()],
+                )
+            }
+            Amounts::RunEnded(_) => {
+                let mut l = restore.latest_run_lines(node);
+                l.push(OPEN_STEP6_TEXT.to_owned());
+                (5, l)
+            }
+            Amounts::Watching => match self.read_now(restore.watch_stamp(node)) {
+                Some(Read::Counted(s)) => {
+                    v.sums = Some(s.clone());
+                    return v;
+                }
+                Some(Read::Scanning(p)) => (6, vec![read_scanning_text(*p)]),
+                Some(Read::Failed(t)) => (7, vec![t.clone()]),
+                None => (8, vec![PRESS_REFRESH_TEXT.to_owned()]),
+            },
+        };
+        v.item = Some(item);
+        v.lines = lines;
+        v
+    }
+
+    /// Balance's Refresh (and whether opening Balance reads): while a job
+    /// runs, disabled with its line; enabled while the node is Synced, the
+    /// kept results exist and the latest run ended at Watching; otherwise
+    /// disabled with the text Balance shows (MD24-5).
+    pub fn refresh_gate(&self, restore: &RestoreModel, node: &Node) -> Gate {
+        if let Some(line) = node.job_line() {
+            return Gate::off(line);
+        }
+        if restore.watch_stamp(node).is_some() {
+            return Gate::on();
+        }
+        let v = self.shown(restore, node, Duration::ZERO);
+        Gate::off(v.lines.join("\n"))
+    }
+
+    /// Start a Balance read (opening Balance, or its Refresh).
+    pub fn begin_read(
+        &mut self,
+        restore: &RestoreModel,
+        node: &mut Node,
+    ) -> Result<ReadCall, Gate> {
+        let gate = self.refresh_gate(restore, node);
+        if !gate.enabled {
+            return Err(gate);
+        }
+        let (Some(stamp), Some(kept)) = (restore.watch_stamp(node), restore.kept(node)) else {
+            return Err(gate);
+        };
+        let ticket = node
+            .begin_job(JobKind::BalanceRead)
+            .map_err(|_| self.refresh_gate(restore, node))?;
+        Ok(ReadCall {
+            ticket,
+            wallet: kept.wallet,
+            descriptors: kept.descriptors,
+            stamp,
+        })
+    }
+
+    /// A Balance read ended at local time `at`: the node takes its end (row
+    /// N6), and Balance its result.
+    pub fn finish_read(&mut self, node: &mut Node, done: ReadDone, at: ClockTime) {
+        let ReadDone {
+            ticket,
+            end,
+            outcome,
+            stamp,
+        } = done;
+        let reply = end.reply.clone();
+        node.finish_job(ticket, end);
+        let read = match (outcome, reply) {
+            (_, Some(r)) => match reply_text(&r) {
+                Some(t) => Read::Failed(t),
+                None => {
+                    // Rows R1 to R4, R12, R13: no result (item 1, then 2).
+                    self.read = None;
+                    return;
+                }
+            },
+            (read::Outcome::Counted(c), None) => Read::Counted(sums_of(c, at)),
+            (read::Outcome::Scanning(p), None) => Read::Scanning(p),
+            (read::Outcome::Unreadable(m), None) => Read::Failed(read::unreadable_text(m)),
+            (read::Outcome::Ended, None) => return,
+        };
+        self.read = Some(ReadAt { stamp, read });
+    }
+
+    /// Open Balance, or press its Refresh, and run the read on this thread.
+    pub fn read(
+        &mut self,
+        restore: &RestoreModel,
+        node: &mut Node,
+        core: &mut dyn Core,
+        clock: &dyn Clock,
+        at: ClockTime,
+    ) -> Result<(), Gate> {
+        let call = self.begin_read(restore, node)?;
+        let done = run_read(call, core, clock);
+        self.finish_read(node, done, at);
+        Ok(())
+    }
+
+    /// Open Balance: a read when Refresh is enabled; otherwise no call.
+    pub fn open(
+        &mut self,
+        restore: &RestoreModel,
+        node: &mut Node,
+        core: &mut dyn Core,
+        clock: &dyn Clock,
+        at: ClockTime,
+    ) -> Result<(), Gate> {
+        self.read(restore, node, core, clock, at)
+    }
+
+    // ---- Receive ----------------------------------------------------------------------
+
+    /// Receive's Refresh (and whether opening Receive reads): while a job
+    /// runs, disabled with its line; enabled only while Balance shows
+    /// amounts; otherwise disabled with Balance's text.
+    pub fn receive_gate(&self, restore: &RestoreModel, node: &Node) -> Gate {
+        if let Some(line) = node.job_line() {
+            return Gate::off(line);
+        }
+        let v = self.shown(restore, node, Duration::ZERO);
+        if v.item.is_none() {
+            Gate::on()
+        } else {
+            Gate::off(v.lines.join("\n"))
+        }
+    }
+
+    /// Start a Receive read (opening Receive, or its Refresh).
+    pub fn begin_receive(
+        &mut self,
+        restore: &RestoreModel,
+        node: &mut Node,
+    ) -> Result<ReceiveCall, Gate> {
+        let gate = self.receive_gate(restore, node);
+        if !gate.enabled {
+            return Err(gate);
+        }
+        let (Some(stamp), Some(kept), Some((inputs, _))) = (
+            restore.watch_stamp(node),
+            restore.kept(node),
+            restore.kept_inputs(node),
+        ) else {
+            return Err(gate);
+        };
+        let inputs = inputs.clone();
+        let r = receive_descriptor(&kept.descriptors).cloned();
+        let ticket = node
+            .begin_job(JobKind::ReceiveRead)
+            .map_err(|_| self.receive_gate(restore, node))?;
+        Ok(ReceiveCall {
+            ticket,
+            wallet: kept.wallet,
+            r,
+            inputs,
+            stamp,
+        })
+    }
+
+    /// A Receive read ended: the node takes its end (row N6 and the session
+    /// tip), and Receive its result.
+    pub fn finish_receive(&mut self, node: &mut Node, done: ReceiveDone) {
+        let ReceiveDone {
+            ticket,
+            end,
+            outcome,
+            stamp,
+        } = done;
+        let reply = end.reply.clone();
+        node.finish_job(ticket, end);
+        let recv = match (outcome, reply) {
+            (_, Some(r)) => match reply_text(&r) {
+                Some(t) => Recv::Failed(t),
+                None => {
+                    self.recv = None;
+                    return;
+                }
+            },
+            (receive::Outcome::Unreadable(m), None) => Recv::Failed(read::unreadable_text(m)),
+            (receive::Outcome::Ended, None) => return,
+            (o, None) => Recv::Outcome(o),
+        };
+        self.recv = Some(RecvAt { stamp, recv });
+    }
+
+    /// Open Receive, or press its Refresh, and run the read on this thread
+    /// (which the caller gives `STACK_BYTES` of stack).
+    pub fn receive_read(
+        &mut self,
+        restore: &RestoreModel,
+        node: &mut Node,
+        core: &mut dyn Core,
+        clock: &dyn Clock,
+        api: &dyn AddressApi,
+    ) -> Result<(), Gate> {
+        let call = self.begin_receive(restore, node)?;
+        let done = run_receive(call, core, clock, api);
+        self.finish_receive(node, done);
+        Ok(())
+    }
+
+    /// Open Receive: a read when its Refresh is enabled; otherwise no call.
+    pub fn open_receive(
+        &mut self,
+        restore: &RestoreModel,
+        node: &mut Node,
+        core: &mut dyn Core,
+        clock: &dyn Clock,
+        api: &dyn AddressApi,
+    ) -> Result<(), Gate> {
+        self.receive_read(restore, node, core, clock, api)
+    }
+
+    /// What Receive shows: an address only while Balance shows amounts (and
+    /// only one read since Balance's latest run reached Watching), Balance's
+    /// text in its place otherwise.
+    pub fn receive(&self, restore: &RestoreModel, node: &Node, now: Duration) -> ReceiveView {
+        let b = self.balance(restore, node, now);
+        let mut v = ReceiveView {
+            state: ReceiveState::Waiting,
+            lines: Vec::new(),
+            amber: false,
+            elapsed: Vec::new(),
+            address: None,
+            index: None,
+            shown: None,
+            amber_block: Vec::new(),
+            until: None,
+            refresh: self.receive_gate(restore, node),
+        };
+        if b.item.is_some() {
+            v.state = ReceiveState::BalanceText;
+            v.lines = b.lines;
+            v.amber = b.amber;
+            v.elapsed = b.elapsed;
+            return v;
+        }
+        let stamp = restore.watch_stamp(node);
+        let Some(recv) = self
+            .recv
+            .as_ref()
+            .filter(|r| Some(r.stamp) == stamp)
+            .map(|r| &r.recv)
+        else {
+            return v;
+        };
+        match recv {
+            Recv::Failed(t) => {
+                v.state = ReceiveState::ReadFailed;
+                v.lines = vec![t.clone()];
+            }
+            Recv::Outcome(o) => match o {
+                receive::Outcome::NoMember => {
+                    v.state = ReceiveState::NoMember00;
+                    v.lines = vec![NO_MEMBER_TEXT.to_owned()];
+                }
+                receive::Outcome::NoUnused => {
+                    v.state = ReceiveState::NoUnusedAddress;
+                    v.lines = vec![NO_UNUSED_TEXT.to_owned()];
+                }
+                receive::Outcome::Ready {
+                    address,
+                    index,
+                    shown,
+                } => {
+                    v.state = ReceiveState::AddressReady;
+                    v.address = Some(address.clone());
+                    v.index = Some(*index);
+                    v.shown = Some(shown.clone());
+                    v.amber_block = vec![SIGNER_TRAILER.to_owned(), NO_SIGNER_TEXT.to_owned()];
+                    if let Some((_, Some(last))) = restore.kept_inputs(node) {
+                        v.amber_block.push(last.to_owned());
+                    }
+                    v.until = Some(SHOWN_UNTIL_TEXT);
+                }
+                receive::Outcome::Disagree { index, shown } => {
+                    v.state = ReceiveState::AddressesDisagree;
+                    v.lines = vec![disagree_text(*index)];
+                    v.index = Some(*index);
+                    v.shown = Some(shown.clone());
+                }
+                receive::Outcome::Refused { shown } => {
+                    v.state = ReceiveState::Refused(shown.state());
+                    v.shown = Some(shown.clone());
+                }
+                receive::Outcome::Ended | receive::Outcome::Unreadable(_) => {}
+            },
+        }
+        v
+    }
+}

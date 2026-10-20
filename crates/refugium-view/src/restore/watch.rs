@@ -18,9 +18,10 @@ use refugium_node::job::JobKind;
 use refugium_node::node::{Clock, Node, NodeState};
 use refugium_node::reply::Reply;
 
+use super::check::Inputs;
 use super::run::{self, Outcome, Progress, Resume, RunCall, RunDone};
 use super::texts::*;
-use super::{Gate, RestoreModel, SET_ID_PREFIX};
+use super::{Gate, RestoreModel, SET_ID_PREFIX, Step5State};
 
 /// Step 6's kept results (§4.2.1): the set id that names N and the export's
 /// `WatchDescriptor`s the latest run used.
@@ -142,6 +143,24 @@ struct Latest {
 #[derive(Clone, Debug)]
 struct KeptAt {
     kept: Kept,
+    /// Steps 2 to 4's values the kept results were checked with (§12.2
+    /// Receive item 3: "the card, keys and seat checks of §12.1").
+    inputs: Inputs,
+    /// Verify's last line when the kept results' Check was "Checked, not
+    /// every seat tied" (§12.2 Address ready repeats it).
+    untied: Option<String>,
+    epoch: u64,
+    generation: u64,
+}
+
+/// Which run's Watching a §12.2 read was made after (§12.2 "No amount read
+/// before the latest run reached Watching is ever shown"): the run, the
+/// node's results epoch and the inputs' generation. Two stamps are equal
+/// only while no run has started, no row has cleared the kept results and
+/// no input has changed since.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WatchStamp {
+    run: u64,
     epoch: u64,
     generation: u64,
 }
@@ -160,6 +179,8 @@ pub(crate) struct Watch {
     kept: Option<KeptAt>,
     latest: Option<Latest>,
     running: Option<Running>,
+    /// Counts every run started this session (rows E5 and E6).
+    runs: u64,
 }
 
 impl Watch {
@@ -248,13 +269,26 @@ impl RestoreModel {
             .map_err(|_| self.watch_gate(node))?;
         let scanned = self.scanned(node);
         if !again {
-            // Row E5: step 5's results become the kept results.
+            // Row E5: step 5's results become the kept results, with the
+            // inputs they were checked with.
+            let Some(inputs) = self.inputs() else {
+                node.abandon(ticket);
+                return Err(self.watch_gate(node));
+            };
+            let untied = self.results(node).and_then(|r| {
+                (Self::state_of(r) == Step5State::NotEveryTied)
+                    .then(|| r.verify.stdout.last().cloned())
+                    .flatten()
+            });
             self.watch.kept = Some(KeptAt {
                 kept: kept.clone(),
+                inputs,
+                untied,
                 epoch: node.results_epoch(),
                 generation: self.generation,
             });
         }
+        self.watch.runs += 1;
         self.watch.latest = None;
         self.watch.running = Some(Running {
             phase: Phase::Started,
@@ -522,26 +556,21 @@ impl RestoreModel {
                 label,
                 gate: self.again_gate(node),
             };
+            s.lines = ended_lines(&l.ended);
             match &l.ended {
-                Ended::WalletUnusable(n) => {
+                Ended::WalletUnusable(_) => {
                     s.state = Step6State::WalletUnusable;
-                    s.lines = vec![wallet_unusable_text(n)];
                 }
-                Ended::Scanning(p) => {
+                Ended::Scanning(_) => {
                     s.state = Step6State::Scanning;
-                    s.lines = vec![scanning_text(*p)];
                     s.actions = vec![again(CHECK_AGAIN_LABEL)];
                 }
-                Ended::ImportFailed(m) => {
+                Ended::ImportFailed(_) => {
                     s.state = Step6State::ImportFailed;
-                    s.lines = std::iter::once(IMPORT_FAILED_TEXT.to_owned())
-                        .chain(m.iter().cloned())
-                        .collect();
                     s.actions = vec![again(TRY_AGAIN_LABEL)];
                 }
-                Ended::CoreRefused(t) => {
+                Ended::CoreRefused(_) => {
                     s.state = Step6State::CoreRefused;
-                    s.lines = vec![t.clone()];
                     s.actions = vec![again(RETRY_LABEL)];
                 }
                 Ended::Watching => {
@@ -561,6 +590,31 @@ impl RestoreModel {
             gate: self.watch_gate(node),
         }];
         s
+    }
+
+    /// While §12.2's screens may read (the latest run ended at Watching,
+    /// the kept results stand, the node is Synced): which run's Watching.
+    pub fn watch_stamp(&self, node: &Node) -> Option<WatchStamp> {
+        (self.amounts(node) == Amounts::Watching).then(|| WatchStamp {
+            run: self.watch.runs,
+            epoch: node.results_epoch(),
+            generation: self.generation,
+        })
+    }
+
+    /// §12.2 item 5: the text of the state the latest run ended in, as step
+    /// 6 shows it (none while no run has ended since the kept results).
+    pub fn latest_run_lines(&self, node: &Node) -> Vec<String> {
+        self.latest(node)
+            .map(|l| ended_lines(&l.ended))
+            .unwrap_or_default()
+    }
+
+    /// The kept results' inputs (steps 2 to 4's values they were checked
+    /// with), and verify's last line when that Check was "Checked, not
+    /// every seat tied".
+    pub(crate) fn kept_inputs(&self, node: &Node) -> Option<(&Inputs, Option<&str>)> {
+        self.kept_at(node).map(|k| (&k.inputs, k.untied.as_deref()))
     }
 
     /// What §12.2's and §12.3's screens may show (the machine's output
@@ -589,5 +643,18 @@ impl RestoreModel {
             Some(Ended::CoreRefused(_)) => Amounts::RunEnded(Step6State::CoreRefused),
             None => Amounts::CheckAgain,
         }
+    }
+}
+
+/// The texts of the state a run ended in, as step 6 shows them.
+fn ended_lines(ended: &Ended) -> Vec<String> {
+    match ended {
+        Ended::WalletUnusable(n) => vec![wallet_unusable_text(n)],
+        Ended::Scanning(p) => vec![scanning_text(*p)],
+        Ended::ImportFailed(m) => std::iter::once(IMPORT_FAILED_TEXT.to_owned())
+            .chain(m.iter().cloned())
+            .collect(),
+        Ended::CoreRefused(t) => vec![t.clone()],
+        Ended::Watching => Vec::new(),
     }
 }

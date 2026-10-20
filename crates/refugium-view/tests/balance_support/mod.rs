@@ -166,9 +166,13 @@ pub fn read(
     b.read(m, node, &mut core, &CLOCK, AT)
 }
 
-/// The methods of the events after the first `skip`.
+/// The methods called after the first `skip` events (not calls: a count
+/// taken with `sc.events().len()`).
 pub fn methods_from(sc: &ScriptedCore, skip: usize) -> Vec<Method> {
-    calls_from(sc, skip)
+    calls_with(sc, skip)
+        .into_iter()
+        .map(|(_, m, _)| m)
+        .collect()
 }
 
 /// The calls after the first `skip` events, with their wallet and params.

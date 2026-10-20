@@ -1,0 +1,269 @@
+//! A Balance read (UI §12.2 "Reads"; §4.2.1 jobs table): a job whose calls
+//! are `getblockchaininfo` (checks 5 to 7, row R14), `getwalletinfo` on N
+//! (its `scanning`), then, only when that is `false`, `listunspent` with
+//! `minconf` 0 and `getbalances`, each through "Replies after Connect"
+//! ([`JobRun`]). It runs on a worker thread; the model takes the result
+//! back ([`super::BalanceModel::finish_read`]). No timer, no clock of its
+//! own (ruling S1): it runs only when the holder opens Balance or presses
+//! Refresh.
+
+use std::collections::HashMap;
+
+use mr_codec::api::WatchDescriptor;
+use refugium_node::core::{Core, Method};
+use refugium_node::job::{JobEnd, JobRun};
+use refugium_node::node::{Clock, Node, NodeValues, Ticket};
+use refugium_node::reply::http_status_text;
+use serde_json::value::RawValue;
+use serde_json::{Value, json};
+
+use super::amount::sats;
+use crate::restore::WatchStamp;
+
+/// A Balance read, started: the lock it holds, N, the kept results' export
+/// it counts with, and the run's Watching it reads after.
+#[derive(Debug)]
+pub struct ReadCall {
+    pub(crate) ticket: Ticket,
+    pub(crate) wallet: String,
+    pub(crate) descriptors: Vec<WatchDescriptor>,
+    pub(crate) stamp: WatchStamp,
+}
+
+impl ReadCall {
+    /// The values the job uses ("Which values a job uses").
+    pub fn values(&self) -> &NodeValues {
+        self.ticket.values()
+    }
+
+    /// A read that never ran (its thread could not start): the lock is
+    /// given back and nothing else changes.
+    pub fn abandon(self, node: &mut Node) {
+        node.abandon(self.ticket);
+    }
+}
+
+/// One member's sums: the label of its receive `WatchDescriptor`, and its
+/// counted outputs by the Confirmed/Unconfirmed split.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MemberRow {
+    /// The member's label, verbatim.
+    pub label: String,
+    /// Its outputs with 1 confirmation or more, in satoshis.
+    pub confirmed: u64,
+    /// Its outputs with 0 confirmations, in satoshis.
+    pub unconfirmed: u64,
+}
+
+impl MemberRow {
+    /// [`Self::confirmed`] with 8 decimals and "sBTC".
+    pub fn confirmed_text(&self) -> String {
+        super::amount::sbtc(self.confirmed)
+    }
+
+    /// [`Self::unconfirmed`] with 8 decimals and "sBTC".
+    pub fn unconfirmed_text(&self) -> String {
+        super::amount::sbtc(self.unconfirmed)
+    }
+}
+
+/// What a read that ended with no error counted.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Counted {
+    /// The tip read's `blocks`.
+    pub(crate) blocks: u64,
+    /// Every member, in the export's order.
+    pub(crate) members: Vec<MemberRow>,
+    /// `mine.trusted` plus `mine.untrusted_pending` less the members' total.
+    pub(crate) difference: i128,
+}
+
+/// How a read ended.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Outcome {
+    /// `scanning` false: the sums.
+    Counted(Counted),
+    /// `scanning` not false: its progress times 100, rounded down.
+    Scanning(u32),
+    /// A reply ended it: the reply is in the job's end.
+    Ended,
+    /// A result the read cannot use: shown as row R10's text with "the HTTP
+    /// status" of a body that is not a JSON-RPC reply (D23-2 STOP 3 (c)).
+    Unreadable(Method),
+}
+
+/// A Balance read, ended, for [`super::BalanceModel::finish_read`].
+#[derive(Debug)]
+pub struct ReadDone {
+    pub(crate) ticket: Ticket,
+    pub(crate) end: JobEnd,
+    pub(crate) outcome: Outcome,
+    pub(crate) stamp: WatchStamp,
+}
+
+/// Row R10's text for a result a job cannot use.
+pub(crate) fn unreadable_text(method: Method) -> String {
+    format!(
+        "Bitcoin Core answered {} with an error: {}.",
+        method.name(),
+        http_status_text(200)
+    )
+}
+
+/// The members of an export: each labelled `WatchDescriptor` starts one;
+/// one with an empty label is the change chain of the labelled one before
+/// it (API spec §3.4). Returns each member's label and, for each
+/// descriptor text, its member's index.
+pub(crate) fn members(descs: &[WatchDescriptor]) -> (Vec<String>, HashMap<String, usize>) {
+    let mut labels: Vec<String> = Vec::new();
+    let mut of: HashMap<String, usize> = HashMap::new();
+    for w in descs {
+        if !w.label.is_empty() || labels.is_empty() {
+            labels.push(w.label.clone());
+        }
+        of.entry(w.descriptor.clone()).or_insert(labels.len() - 1);
+    }
+    (labels, of)
+}
+
+fn object(raw: &RawValue) -> Option<HashMap<String, Box<RawValue>>> {
+    serde_json::from_str(raw.get()).ok()
+}
+
+/// One `listunspent` entry, as the split needs it.
+struct Output {
+    sats: u64,
+    confirmations: u64,
+    parents: Vec<String>,
+}
+
+fn outputs(raw: &RawValue) -> Option<Vec<Output>> {
+    let entries: Vec<HashMap<String, Box<RawValue>>> = serde_json::from_str(raw.get()).ok()?;
+    entries
+        .iter()
+        .map(|e| {
+            let sats = sats(e.get("amount")?.get())?;
+            let confirmations = serde_json::from_str::<Value>(e.get("confirmations")?.get())
+                .ok()?
+                .as_u64()?;
+            let parents = match e.get("parent_descs") {
+                Some(p) => serde_json::from_str::<Vec<String>>(p.get()).ok()?,
+                None => Vec::new(),
+            };
+            Some(Output {
+                sats,
+                confirmations,
+                parents,
+            })
+        })
+        .collect()
+}
+
+/// `mine.trusted` plus `mine.untrusted_pending`, in satoshis.
+fn core_total(raw: &RawValue) -> Option<u64> {
+    let top = object(raw)?;
+    let mine = object(top.get("mine")?)?;
+    let trusted = sats(mine.get("trusted")?.get())?;
+    let pending = sats(mine.get("untrusted_pending")?.get())?;
+    trusted.checked_add(pending)
+}
+
+/// The split (§12.2): an output counts when its `parent_descs` include the
+/// `descriptor` (with its checksum) of one of the export's
+/// `WatchDescriptor`s, for that descriptor's member.
+fn count(descs: &[WatchDescriptor], outs: &[Output]) -> Vec<MemberRow> {
+    let (labels, of) = members(descs);
+    let mut rows: Vec<MemberRow> = labels
+        .into_iter()
+        .map(|label| MemberRow {
+            label,
+            confirmed: 0,
+            unconfirmed: 0,
+        })
+        .collect();
+    for o in outs {
+        let Some(i) = o.parents.iter().find_map(|p| of.get(p).copied()) else {
+            continue;
+        };
+        let Some(row) = rows.get_mut(i) else {
+            continue;
+        };
+        if o.confirmations >= 1 {
+            row.confirmed = row.confirmed.saturating_add(o.sats);
+        } else {
+            row.unconfirmed = row.unconfirmed.saturating_add(o.sats);
+        }
+    }
+    rows
+}
+
+fn tip_blocks(raw: &RawValue) -> Option<u64> {
+    serde_json::from_str::<Value>(raw.get())
+        .ok()?
+        .get("blocks")?
+        .as_u64()
+}
+
+enum Stop {
+    Outcome(Outcome),
+    Reply,
+}
+
+fn calls(call: &ReadCall, job: &mut JobRun<'_>) -> Result<Outcome, Stop> {
+    let n = Some(call.wallet.as_str());
+    let mut send = |wallet: Option<&str>, method: Method, params: Vec<Value>| {
+        job.call(wallet, method, params).map_err(|_| Stop::Reply)
+    };
+    let raw = send(None, Method::GetBlockchainInfo, vec![])?;
+    let blocks = tip_blocks(&raw).ok_or(Stop::Outcome(Outcome::Unreadable(
+        Method::GetBlockchainInfo,
+    )))?;
+    let raw = send(n, Method::GetWalletInfo, vec![])?;
+    let info = object(&raw).ok_or(Stop::Outcome(Outcome::Unreadable(Method::GetWalletInfo)))?;
+    let scanning = info.get("scanning").map(|r| r.get().trim().to_owned());
+    if scanning.as_deref() != Some("false") {
+        let p = info
+            .get("scanning")
+            .and_then(|r| object(r))
+            .and_then(|m| {
+                m.get("progress")
+                    .and_then(|p| crate::restore::run::percent_floor(p.get()))
+            })
+            .unwrap_or(0);
+        return Ok(Outcome::Scanning(p));
+    }
+    let raw = send(n, Method::ListUnspent, vec![json!(0)])?;
+    let outs = outputs(&raw).ok_or(Stop::Outcome(Outcome::Unreadable(Method::ListUnspent)))?;
+    let raw = send(n, Method::GetBalances, vec![])?;
+    let core = core_total(&raw).ok_or(Stop::Outcome(Outcome::Unreadable(Method::GetBalances)))?;
+    let members = count(&call.descriptors, &outs);
+    let total: u128 = members
+        .iter()
+        .map(|m| u128::from(m.confirmed) + u128::from(m.unconfirmed))
+        .sum();
+    let difference = i128::from(core) - i128::try_from(total).unwrap_or(i128::MAX);
+    Ok(Outcome::Counted(Counted {
+        blocks,
+        members,
+        difference,
+    }))
+}
+
+/// Run a Balance read (on a worker thread): each call through "Replies
+/// after Connect"; it stops at the first reply that ends it.
+pub fn run_read(call: ReadCall, core: &mut dyn Core, clock: &dyn Clock) -> ReadDone {
+    let (outcome, end) = {
+        let mut job = JobRun::new(&call.ticket, core, clock);
+        let outcome = match calls(&call, &mut job) {
+            Ok(o) | Err(Stop::Outcome(o)) => o,
+            Err(Stop::Reply) => Outcome::Ended,
+        };
+        (outcome, job.end())
+    };
+    ReadDone {
+        stamp: call.stamp,
+        ticket: call.ticket,
+        end,
+        outcome,
+    }
+}

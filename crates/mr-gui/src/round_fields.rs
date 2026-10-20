@@ -12,11 +12,13 @@ use refugium_view::mr_panel::{self, LegendContext, Mark, Panel};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::clipboard::Clipboard;
+use crate::round_timers::ClipboardClear;
 use crate::ui::{FieldEdit, PanelLine, PanelView, RoundBridge};
 
-/// Install the guard and "Copy all" on a window's `RoundBridge`, with this
-/// clipboard. Installing again replaces both (a test installs its own
-/// clipboard after the shell's). `shell::install` installs it on the app's
+/// Install the guard, "Copy all" and Receive's "Copy" (excluded from
+/// clipboard history, cleared after 60 seconds: §12.2, §8 step 9) on a
+/// window's `RoundBridge`, with this clipboard. Installing again replaces
+/// all three (a test installs its own clipboard after the shell's). `shell::install` installs it on the app's
 /// window; with no guard installed a field refuses every edit (`FieldEdit`'s
 /// default fails closed).
 pub fn install<C>(window: &C, clipboard: Rc<dyn Clipboard>)
@@ -27,7 +29,13 @@ where
     let bridge = window.global::<RoundBridge>();
     let c = clipboard.clone();
     bridge.on_guard(move |text| guard(&text, c.as_ref()));
-    bridge.on_copy(move |text| clipboard.set_text(&text));
+    let c = clipboard.clone();
+    bridge.on_copy(move |text| c.set_text(&text));
+    let clear = ClipboardClear::default();
+    bridge.on_copy_excluded(move |text| {
+        clipboard.set_text_excluded(&text);
+        clear.start(clipboard.clone(), text.to_string());
+    });
 }
 
 /// The seed rule on one edit. A refused text is cleared; when the clipboard

@@ -882,10 +882,10 @@ fn balance_node_not_reachable() {
         sc.clear();
         let text = reason.text();
         let v = view(&b, &m, &node);
-        assert_eq!(v.lines, [text.clone()], "{row}: Balance");
+        assert_eq!(v.lines, std::slice::from_ref(&text), "{row}: Balance");
         assert!(v.sums.is_none(), "{row}: no amount");
         let r = b.receive(&m, &node, Duration::ZERO);
-        assert_eq!(r.lines, [text.clone()], "{row}: Receive");
+        assert_eq!(r.lines, std::slice::from_ref(&text), "{row}: Receive");
         assert_eq!(r.address, None, "{row}: no address");
         assert!(
             !r.lines.iter().any(|l| l.contains(&a)),

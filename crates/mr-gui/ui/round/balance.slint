@@ -1,0 +1,250 @@
+// The round's Balance and Receive (plan lane D23, D23-6; UI §12.2). Every
+// rule and text is refugium-view's `balance` model (src/balance_round.rs
+// sets BalanceBridge); these components show it and forward the holder's
+// actions. Neither screen reads by itself: a read runs when the screen opens
+// and when the holder presses Refresh (ruling S1).
+import { Theme } from "../theme.slint";
+import { ActionNotice, Heading, IceButton } from "../widgets.slint";
+import { WizButton } from "../wizard/parts.slint";
+import { MrPanel, PanelView, RoundBridge } from "parts.slint";
+import { Route, ShellBridge } from "../bridge.slint";
+
+// One member's row: its label, verbatim, and its two sums.
+export struct BlMember {
+    label: string,
+    confirmed: string,
+    unconfirmed: string,
+}
+
+export global BalanceBridge {
+    // The texts (refugium-view's `balance::texts`).
+    in property <string> balance-title;
+    in property <string> receive-label;
+    in property <string> refresh-label;
+    in property <string> copy-label;
+    in property <string> confirmed-label;
+    in property <string> unconfirmed-label;
+
+    // Balance: its text in place of every amount (the first line in amber
+    // when `amber`), the elapsed-time display, or the amounts.
+    in property <bool> refresh-enabled;
+    in property <string> refresh-reason;
+    in property <bool> has-sums;
+    in property <[string]> lines;
+    in property <bool> amber;
+    in property <[string]> elapsed;
+    in property <string> confirmed;
+    in property <string> unconfirmed;
+    in property <[BlMember]> members;
+    in property <[BlMember]> empty-members;
+    in property <string> fold-label;
+    in property <string> core-line;
+    in property <string> read-line;
+
+    // Receive.
+    in property <bool> recv-refresh-enabled;
+    in property <string> recv-refresh-reason;
+    in property <[string]> recv-lines;
+    in property <bool> recv-amber;
+    in property <[string]> recv-elapsed;
+    in property <string> address;
+    in property <[string]> recv-lead;
+    in property <bool> has-panel;
+    in property <PanelView> panel;
+    in property <[string]> amber-block;
+    in property <string> until;
+
+    // Balance is opened (Restore step 6's Continue, or back from Receive):
+    // a read when its Refresh is enabled.
+    callback opened();
+    callback refresh();
+    // Receive is opened from Balance: a read when its Refresh is enabled.
+    callback receive-opened();
+    callback receive-refresh();
+    // Copy the address (§8 step 9's clipboard rule).
+    callback copy();
+    // Rust-only: a read's result arriving.
+    callback read-ended();
+    callback receive-ended();
+}
+
+component Muted inherits Text {
+    font-family: Theme.body;
+    font-size: Theme.body-min;
+    color: Theme.text-muted;
+    wrap: word-wrap;
+}
+
+component Body inherits Text {
+    font-size: Theme.body-size;
+    color: Theme.text;
+    wrap: word-wrap;
+}
+
+component Section inherits Heading {
+    font-size: 20px;
+}
+
+// A screen's text in place of its amounts or address.
+component TextLines inherits VerticalLayout {
+    in property <[string]> lines;
+    in property <bool> amber;
+    in property <[string]> elapsed;
+    spacing: 12px;
+    for l[i] in root.lines: VerticalLayout {
+        if root.amber && i == 0: ActionNotice { text: l; font-size: Theme.body-size; }
+        if !(root.amber && i == 0): Body { text: l; }
+    }
+    for e in root.elapsed: Muted { text: e; }
+}
+
+component RefreshRow inherits VerticalLayout {
+    in property <bool> enabled;
+    in property <string> reason;
+    callback pressed();
+    spacing: 8px;
+    HorizontalLayout {
+        alignment: start;
+        WizButton {
+            label: BalanceBridge.refresh-label;
+            enabled: root.enabled;
+            reason: root.reason;
+            clicked => { root.pressed(); }
+        }
+    }
+    if root.reason != "": Muted { text: root.reason; }
+}
+
+component MemberRow inherits VerticalLayout {
+    in property <BlMember> m;
+    spacing: 4px;
+    Body { text: root.m.label; }
+    HorizontalLayout {
+        spacing: 24px;
+        alignment: start;
+        Muted { text: BalanceBridge.confirmed-label + ": " + root.m.confirmed; wrap: no-wrap; }
+        Muted { text: BalanceBridge.unconfirmed-label + ": " + root.m.unconfirmed; wrap: no-wrap; }
+    }
+}
+
+export component BalanceScreen inherits Flickable {
+    property <bool> show-empty: false;
+    content-height: body.preferred-height;
+    body := VerticalLayout {
+        padding: 32px;
+        spacing: 18px;
+        alignment: start;
+        Section { text: BalanceBridge.balance-title; }
+        RefreshRow {
+            enabled: BalanceBridge.refresh-enabled;
+            reason: BalanceBridge.refresh-reason;
+            pressed => { BalanceBridge.refresh(); }
+        }
+        if !BalanceBridge.has-sums: TextLines {
+            lines: BalanceBridge.lines;
+            amber: BalanceBridge.amber;
+            elapsed: BalanceBridge.elapsed;
+        }
+        if BalanceBridge.has-sums: VerticalLayout {
+            spacing: 14px;
+            HorizontalLayout {
+                spacing: 32px;
+                alignment: start;
+                VerticalLayout {
+                    Muted { text: BalanceBridge.confirmed-label; }
+                    Text {
+                        text: BalanceBridge.confirmed;
+                        font-family: Theme.mono;
+                        font-size: Theme.body-size;
+                        color: Theme.text;
+                    }
+                }
+                VerticalLayout {
+                    Muted { text: BalanceBridge.unconfirmed-label; }
+                    Text {
+                        text: BalanceBridge.unconfirmed;
+                        font-family: Theme.mono;
+                        font-size: Theme.body-size;
+                        color: Theme.text;
+                    }
+                }
+            }
+            for m in BalanceBridge.members: MemberRow { m: m; }
+            if BalanceBridge.fold-label != "": HorizontalLayout {
+                alignment: start;
+                IceButton {
+                    label: BalanceBridge.fold-label;
+                    clicked => { root.show-empty = !root.show-empty; }
+                }
+            }
+            if root.show-empty: VerticalLayout {
+                spacing: 14px;
+                for m in BalanceBridge.empty-members: MemberRow { m: m; }
+            }
+            if BalanceBridge.core-line != "": Body { text: BalanceBridge.core-line; }
+            Muted { text: BalanceBridge.read-line; }
+        }
+        HorizontalLayout {
+            alignment: start;
+            IceButton {
+                label: BalanceBridge.receive-label;
+                primary: true;
+                clicked => {
+                    BalanceBridge.receive-opened();
+                    ShellBridge.navigate(Route.round-receive);
+                }
+            }
+        }
+    }
+}
+
+export component ReceiveScreen inherits Flickable {
+    content-height: body.preferred-height;
+    body := VerticalLayout {
+        padding: 32px;
+        spacing: 18px;
+        alignment: start;
+        Section { text: BalanceBridge.receive-label; }
+        RefreshRow {
+            enabled: BalanceBridge.recv-refresh-enabled;
+            reason: BalanceBridge.recv-refresh-reason;
+            pressed => { BalanceBridge.receive-refresh(); }
+        }
+        TextLines {
+            lines: BalanceBridge.recv-lines;
+            amber: BalanceBridge.recv-amber;
+            elapsed: BalanceBridge.recv-elapsed;
+        }
+        if BalanceBridge.address != "": VerticalLayout {
+            spacing: 12px;
+            Text {
+                text: BalanceBridge.address;
+                font-family: Theme.mono;
+                font-size: Theme.body-size;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                alignment: start;
+                IceButton {
+                    label: BalanceBridge.copy-label;
+                    clicked => { BalanceBridge.copy(); }
+                }
+            }
+        }
+        for l in BalanceBridge.recv-lead: ActionNotice { text: l; }
+        if BalanceBridge.has-panel: MrPanel { view: BalanceBridge.panel; }
+        for l in BalanceBridge.amber-block: ActionNotice { text: l; font-size: Theme.body-size; }
+        if BalanceBridge.until != "": Body { text: BalanceBridge.until; }
+        HorizontalLayout {
+            alignment: start;
+            IceButton {
+                label: "Back";
+                clicked => {
+                    BalanceBridge.opened();
+                    ShellBridge.navigate(Route.balance);
+                }
+            }
+        }
+    }
+}
