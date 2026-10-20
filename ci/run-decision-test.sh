@@ -3,7 +3,9 @@
 # decision (run=true or run=false) for each case. Exits non-zero, naming the
 # case, on any wrong decision; prints a count of cases passed. The Actions API
 # lookup is answered by a stub curl on PATH, from a table of "<sha>
-# <conclusion>" lines (the last line for a sha wins; "null" = unfinished).
+# <conclusion> [<created_at>]" lines (the last line for a sha wins; "null" =
+# unfinished), and the repository activity lookup (review r2 I-2) from a
+# table of "<activity_type> <timestamp> <ref>" lines.
 # The last section tests ci/code-docs-check.sh in a second throwaway repo.
 #
 # usage: bash ci/run-decision-test.sh
@@ -42,36 +44,70 @@ cat > "$work/stub/curl" <<'STUB'
 url=${!#}
 echo "$*" >> "$RD_TEST_CURL_LOG"
 [ "${RD_TEST_CURL_FAIL:-}" = 1 ] && exit 22
+# -D FILE: write the response headers there.
+hdr= prev=
+for a in "$@"; do [ "$prev" = -D ] && hdr=$a; prev=$a; done
+[ -n "$hdr" ] && printf 'HTTP/2 200\r\ncontent-type: application/json\r\n\r\n' > "$hdr"
+case "$url" in
+  */activity\?*)
+    [ "${RD_TEST_ACT_FAIL:-}" = 1 ] && exit 22
+    # RD_TEST_ACT_NEXT=1 says a further page exists.
+    [ "${RD_TEST_ACT_NEXT:-}" = 1 ] && [ -n "$hdr" ] &&
+      printf 'HTTP/2 200\r\nlink: <https://api.example.invalid/n?after=c>; rel="next", <https://api.example.invalid/n?before=c>; rel="prev"\r\n\r\n' > "$hdr"
+    # RD_TEST_ACT_BODY answers that text as it is.
+    [ -n "${RD_TEST_ACT_BODY:-}" ] && { printf '%s\n' "$RD_TEST_ACT_BODY"; exit 0; }
+    type=$(sed -n 's/.*[?&]activity_type=\([a-z_]*\).*/\1/p' <<<"$url")
+    ref=$(sed -n 's/.*[?&]ref=\([^&]*\).*/\1/p' <<<"$url")
+    out=
+    while read -r t ts r; do
+      [ -n "$t" ] || continue
+      # RD_TEST_ACT_IGNORE_FILTER=1 answers as if GitHub ignored the filters.
+      if [ "${RD_TEST_ACT_IGNORE_FILTER:-}" != 1 ]; then
+        [ "$t" = "$type" ] && [ "$r" = "$ref" ] || continue
+      fi
+      out="$out${out:+,}{\"id\":1,\"node_id\":\"PSH_x\",\"before\":\"aaaa\",\"after\":\"bbbb\",\"ref\":\"$r\",\"timestamp\":\"$ts\",\"activity_type\":\"$t\",\"actor\":{\"login\":\"u\",\"id\":2,\"type\":\"User\"}}"
+    done < "$RD_TEST_ACTS"
+    echo "[$out]"
+    exit 0
+    ;;
+esac
 sha=$(sed -n 's/.*head_sha=\([0-9a-f]*\).*/\1/p' <<<"$url")
-c=$(awk -v s="$sha" '$1 == s { c = $2 } END { print c }' "$RD_TEST_RUNS")
+read -r c created < <(awk -v s="$sha" '$1 == s { c = $2; t = $3 } END { print c, t }' "$RD_TEST_RUNS")
 if [ -z "$c" ]; then echo '{"total_count":0,"workflow_runs":[]}'; exit 0; fi
 if [ "$c" = null ]; then cv=null; else cv="\"$c\""; fi
 # RD_TEST_OTHER_SHA=1 answers as if GitHub ignored the head_sha filter.
 [ "${RD_TEST_OTHER_SHA:-}" = 1 ] && sha=ffffffffffffffffffffffffffffffffffffffff
+# RD_TEST_NO_CREATED=1 leaves created_at out.
+ca=",\"created_at\":\"${created:-2026-01-01T00:00:00Z}\""
+[ "${RD_TEST_NO_CREATED:-}" = 1 ] && ca=
 # The commit message quotes a success conclusion; it must never count.
-printf '{"total_count":1,"workflow_runs":[{"id":7,"head_sha":"%s","status":"x","conclusion":%s,"head_commit":{"message":"m \\"conclusion\\": \\"success\\""}}]}\n' "$sha" "$cv"
+printf '{"total_count":1,"workflow_runs":[{"id":7,"head_sha":"%s","status":"x","conclusion":%s,"pull_requests":[]%s,"head_commit":{"timestamp":"2000-01-01T00:00:00Z","message":"m \\"conclusion\\": \\"success\\""}}]}\n' "$sha" "$cv" "$ca"
 STUB
 chmod +x "$work/stub/curl"
 export PATH="$work/stub:$PATH"
-export RD_TEST_RUNS="$work/runs" RD_TEST_CURL_LOG="$work/curl.log"
+export RD_TEST_RUNS="$work/runs" RD_TEST_CURL_LOG="$work/curl.log" RD_TEST_ACTS="$work/acts"
 : > "$RD_TEST_RUNS"
+: > "$RD_TEST_ACTS"
 export RD_API_URL=https://api.example.invalid RD_REPO=o/r RD_WORKFLOW_FILE=ci.yml RD_TOKEN=t
-ran() { echo "$1 $2" >> "$RD_TEST_RUNS"; } # ran SHA CONCLUSION
+ran() { echo "$*" >> "$RD_TEST_RUNS"; } # ran SHA CONCLUSION [CREATED_AT]
+acts() { printf '%s\n' "$@" > "$RD_TEST_ACTS"; } # acts "TYPE TIMESTAMP REF"... (none: empty)
 
 ZERO=0000000000000000000000000000000000000000
 passed=0
 failed=0
 
-expect() { # expect WANT NAME EVENT ACTION REF BEFORE AFTER
+expect() { # expect WANT NAME EVENT ACTION REF BEFORE AFTER [REASON_TEXT]
   local want=$1 name=$2 out got
   out=$(RD_EVENT=$3 RD_ACTION=$4 RD_REF=$5 RD_BEFORE=$6 RD_AFTER=$7 bash "$decide")
   got=$(sed -n 's/^run=//p' <<<"$out")
-  if [ "$got" = "$want" ]; then
+  # With REASON_TEXT the reason must hold it too, so a row decided by another
+  # rule (e.g. the run lookup) fails.
+  if [ "$got" = "$want" ] && { [ $# -lt 8 ] || grep -qF -- "$8" <<<"$(sed -n 's/^reason=//p' <<<"$out")"; }; then
     passed=$((passed + 1))
     echo "ok   $name: run=$got ($(sed -n 's/^reason=//p' <<<"$out"))"
   else
     failed=$((failed + 1))
-    echo "FAIL $name: want run=$want, got:" >&2
+    echo "FAIL $name: want run=$want${8:+ and a reason holding '$8'}, got:" >&2
     echo "$out" >&2
   fi
 }
@@ -114,25 +150,34 @@ RD_TOKEN= expect true "docs-only, no token" pull_request synchronize "$PR" "$des
 RD_WORKFLOW_FILE= expect true "docs-only, no workflow file" pull_request synchronize "$PR" "$design_nonmd" "$nr"
 RD_TEST_OTHER_SHA=1 expect true "docs-only, lookup answers for another commit" pull_request synchronize "$PR" "$design_nonmd" "$nr"
 
+# Path classification (review r2 I-1): each row's before has a passing run,
+# so only a path can decide run, and the reason must name that path.
 code=$(commit src/main.rs)
-expect true "one code file" pull_request synchronize "$PR" "$nr" "$code"
+ran "$nr" success
+expect true "one code file" pull_request synchronize "$PR" "$nr" "$code" "touches src/main.rs"
 mixed=$(commit design/x.md Cargo.toml)
-expect true "mixed (one commit, docs and code)" pull_request synchronize "$PR" "$code" "$mixed"
+ran "$code" success
+expect true "mixed (one commit, docs and code)" pull_request synchronize "$PR" "$code" "$mixed" "touches Cargo.toml"
 d3=$(commit design/y.md)
 c3=$(commit build.rs)
-expect true "mixed (docs commit then code commit)" pull_request synchronize "$PR" "$mixed" "$c3"
+ran "$mixed" success
+expect true "mixed (docs commit then code commit)" pull_request synchronize "$PR" "$mixed" "$c3" "touches build.rs"
 c4=$(commit .github/workflows/ci.yml)
-expect true "workflow file" pull_request synchronize "$PR" "$c3" "$c4"
+ran "$c3" success
+expect true "workflow file" pull_request synchronize "$PR" "$c3" "$c4" "touches .github/workflows/ci.yml"
 up=$(commit README.MD)
-expect true "upper-case .MD is not *.md" pull_request synchronize "$PR" "$c4" "$up"
+ran "$c4" success
+expect true "upper-case .MD is not *.md" pull_request synchronize "$PR" "$c4" "$up" "touches README.MD"
 nested=$(commit crates/x/design/a.rs)
-expect true "design/ not at the root" pull_request synchronize "$PR" "$up" "$nested"
+ran "$up" success
+expect true "design/ not at the root" pull_request synchronize "$PR" "$up" "$nested" "touches crates/x/design/a.rs"
 
 git mv src/main.rs design/main.rs
 git commit -q -m "move code into design"
 mv_out=$(git rev-parse HEAD)
 ran "$mv_out" success
-expect true "rename out of code into design/" pull_request synchronize "$PR" "$nested" "$mv_out"
+ran "$nested" success
+expect true "rename out of code into design/" pull_request synchronize "$PR" "$nested" "$mv_out" "touches src/main.rs"
 
 git commit -q --allow-empty -m empty
 empty=$(git rev-parse HEAD)
@@ -277,6 +322,52 @@ git merge -q --no-ff --no-edit feat4
 m_up=$(git rev-parse HEAD)
 [ "$(git rev-parse "$m_up^{tree}")" = "$(git rev-parse "$f4^{tree}")" ] || { echo "update setup: tree != parent 2" >&2; exit 1; }
 expect false "push: merge, PR brought main in (parent 1 an ancestor of parent 2)" push "" "$MAIN" "$moved4" "$m_up"
+
+# Main force-pushed during the PR (review r2 I-2). The PR's commit is dated
+# 12:00 and its run was created at 14:00. A skip needs no force push or
+# deletion of the pushed branch at or after the earlier of the two, less 10
+# minutes.
+git checkout -q main
+git checkout -q -b feat5
+f5=$(GIT_AUTHOR_DATE=2026-06-01T12:00:00Z GIT_COMMITTER_DATE=2026-06-01T12:00:00Z commit src/feat5.rs)
+git checkout -q main
+before5=$(git rev-parse HEAD)
+git merge -q --no-ff --no-edit feat5
+m_fp=$(git rev-parse HEAD)
+ran "$f5" success 2026-06-01T14:00:00Z
+acts
+expect false "push: merge, no force push on main (empty list)" push "" "$MAIN" "$before5" "$m_fp"
+acts "force_push 2026-06-01T14:30:00Z refs/heads/main"
+expect true "push: merge, main force-pushed after the run (I-2)" push "" "$MAIN" "$before5" "$m_fp" "force_push"
+acts "force_push 2026-06-01T11:00:00Z refs/heads/main"
+expect false "push: merge, main force-pushed only before the PR's commits" push "" "$MAIN" "$before5" "$m_fp"
+acts "force_push 2026-06-01T13:00:00Z refs/heads/main"
+expect true "push: merge, force push after the PR's commit, before its run" push "" "$MAIN" "$before5" "$m_fp" "force_push"
+acts "force_push 2026-06-01T11:55:00Z refs/heads/main"
+expect true "push: merge, force push 5 minutes before the PR's commit (margin)" push "" "$MAIN" "$before5" "$m_fp" "force_push"
+acts "force_push 2026-06-01T14:00:00Z refs/heads/main"
+expect true "push: merge, force push at the run's created_at" push "" "$MAIN" "$before5" "$m_fp" "force_push"
+acts "force_push 2026-06-01T14:30:00Z refs/heads/master"
+expect false "push: merge, force push on another branch only" push "" "$MAIN" "$before5" "$m_fp"
+expect true "push to master: merge, master force-pushed after the run" push "" refs/heads/master "$before5" "$m_fp" "force_push"
+acts "branch_deletion 2026-06-01T14:30:00Z refs/heads/main"
+expect true "push: merge, the branch deleted after the run" push "" "$MAIN" "$before5" "$m_fp" "branch_deletion"
+acts "force_push 2026-06-01T11:00:00Z refs/heads/main" "force_push 2026-06-01T15:00:00Z refs/heads/main"
+expect true "push: merge, two force pushes, the newer after the run" push "" "$MAIN" "$before5" "$m_fp" "force_push"
+acts
+RD_TEST_ACT_FAIL=1 expect true "push: merge, the activity lookup fails" push "" "$MAIN" "$before5" "$m_fp" "lookup"
+RD_TEST_ACT_NEXT=1 expect true "push: merge, the activity answer has a next page" push "" "$MAIN" "$before5" "$m_fp" "page"
+RD_TEST_ACT_BODY='{"message":"Not Found"}' expect true "push: merge, the activity answer is not a list" push "" "$MAIN" "$before5" "$m_fp" "not a list"
+RD_TEST_ACT_BODY='[{"id":1,"ref":"refs/heads/main","timestamp":"yesterday","activity_type":"force_push"}]' \
+  expect true "push: merge, an unparseable timestamp" push "" "$MAIN" "$before5" "$m_fp" "timestamp"
+RD_TEST_ACT_BODY='[{"id":1}]' expect true "push: merge, an entry without the expected fields" push "" "$MAIN" "$before5" "$m_fp" "cannot read"
+acts "push 2026-06-01T14:30:00Z refs/heads/main"
+RD_TEST_ACT_IGNORE_FILTER=1 expect true "push: merge, the activity_type filter ignored" push "" "$MAIN" "$before5" "$m_fp" "cannot read"
+acts
+RD_TEST_NO_CREATED=1 expect true "push: merge, the run has no created_at" push "" "$MAIN" "$before5" "$m_fp" "created_at"
+grep -qF "https://api.example.invalid/repos/o/r/activity?ref=refs/heads/main&activity_type=force_push&direction=desc&per_page=100" "$RD_TEST_CURL_LOG" &&
+  { passed=$((passed + 1)); echo "ok   activity lookup URL names the pushed ref and force_push"; } ||
+  { failed=$((failed + 1)); echo "FAIL activity lookup URL: $(grep activity "$RD_TEST_CURL_LOG")" >&2; }
 
 # --- workflow_dispatch and unknown events ------------------------------
 expect true "workflow_dispatch" workflow_dispatch "" "$MAIN" "" "$m_same"
