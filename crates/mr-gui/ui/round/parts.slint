@@ -1,0 +1,179 @@
+// The round's shared parts (plan lane D23, D23-1): the guarded text field
+// every field of D23-2 to D23-7 uses (UI §4.6.1 "No other field takes a
+// seed"), the panel "What mr printed" with its legend (UI §4.1.1), and the
+// line shown while an mr call runs. Every rule and text is computed in Rust
+// (refugium-view's `field_guard` and `mr_panel`; src/round_fields.rs and
+// src/worker.rs): these components only show it and forward the user's
+// actions through `RoundBridge`.
+import { Theme } from "../theme.slint";
+import { ActionNotice, FocusRing, Heading, IceButton, Icon, Panel } from "../widgets.slint";
+
+// What Rust's guard decided for one edit.
+export struct FieldEdit {
+    // Whether the seed rule refused it: the field then holds `text` ("").
+    refused: bool,
+    text: string,
+    // The rule's text after a refusal, else empty.
+    message: string,
+}
+
+// One panel line, as refugium-view's `mr_panel::PanelLine`.
+export struct PanelLine {
+    text: string,
+    // Begins `warning: `: the amber icon.
+    warning: bool,
+    // Begins `mr: `: also shown in amber at the panel's top.
+    failure: bool,
+}
+
+// The panel as Rust built it (src/round_fields.rs `panel_view`).
+export struct PanelView {
+    title: string,
+    lines: [PanelLine],
+    top: [string],
+    legend: [string],
+    copy-label: string,
+    copy-text: string,
+}
+
+export global RoundBridge {
+    // The seed rule on a field's whole text (Rust also clears the clipboard
+    // after a refused paste).
+    callback guard(string) -> FieldEdit;
+    // "Copy all": put this text on the clipboard.
+    callback copy(string);
+    // How many mr calls are running (src/worker.rs `mr_call`).
+    in property <int> mr-running: 0;
+    in property <string> working-text;
+}
+
+// The guarded text field: one line, or several (`multi-line`).
+export component GuardedField inherits VerticalLayout {
+    in property <string> label;
+    in property <bool> multi-line: false;
+    in property <bool> enabled: true;
+    in-out property <string> text;
+    out property <string> message;
+    // After every edit the rule let through.
+    callback edited(string);
+    forward-focus: input;
+    spacing: 6px;
+    Text {
+        text: root.label;
+        font-family: Theme.body;
+        font-size: Theme.body-min;
+        color: Theme.text-muted;
+        accessible-role: none;
+    }
+    frame := Rectangle {
+        min-height: Theme.min-target;
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.control-edge;
+        background: Theme.panel-deep;
+        input := TextInput {
+            x: 12px;
+            y: root.multi-line ? 10px : (parent.height - self.height) / 2;
+            width: parent.width - 24px;
+            height: root.multi-line ? parent.height - 20px : self.preferred-height;
+            text <=> root.text;
+            single-line: !root.multi-line;
+            wrap: root.multi-line ? word-wrap : no-wrap;
+            enabled: root.enabled;
+            font-family: Theme.mono;
+            font-size: Theme.body-min;
+            color: Theme.text;
+            accessible-label: root.label;
+            edited => {
+                // Rust decides what the field holds after this edit.
+                let r = RoundBridge.guard(self.text);
+                root.message = r.message;
+                if (r.refused) {
+                    self.text = r.text;
+                } else {
+                    root.edited(self.text);
+                }
+            }
+        }
+        if input.has-focus: FocusRing {
+            x: -4px; y: -4px; width: frame.width + 8px; height: frame.height + 8px;
+            radius: 10px;
+        }
+    }
+    if root.message != "": ActionNotice { text: root.message; }
+}
+
+// The line shown while an mr call runs; there is no Cancel (UI §4.1.1).
+export component MrWorking inherits HorizontalLayout {
+    alignment: start;
+    if RoundBridge.mr-running > 0: Text {
+        text: RoundBridge.working-text;
+        font-family: Theme.body;
+        font-size: Theme.body-size;
+        color: Theme.text;
+        wrap: word-wrap;
+    }
+}
+
+// One panel line: selectable text, the amber icon on a warning.
+component PanelRow inherits HorizontalLayout {
+    in property <PanelLine> line;
+    spacing: 6px;
+    alignment: start;
+    Rectangle {
+        width: 14px;
+        if root.line.warning: Icon {
+            d: "M12 3 L22 20 H2 Z M12 9.5 V14 M12 16.8 V17.2";
+            stroke: Theme.amber;
+            width: 14px;
+            height: 14px;
+            y: 2px;
+        }
+    }
+    TextInput {
+        text: root.line.text;
+        read-only: true;
+        single-line: false;
+        wrap: word-wrap;
+        horizontal-stretch: 1;
+        font-family: Theme.mono;
+        font-size: Theme.body-min;
+        color: Theme.text;
+        accessible-role: text;
+        accessible-label: root.line.text;
+    }
+}
+
+// The panel "What mr printed" and, under it, its legend lines.
+export component MrPanel inherits VerticalLayout {
+    in property <PanelView> view;
+    spacing: 10px;
+    Panel {
+        VerticalLayout {
+            padding: 16px;
+            spacing: 6px;
+            HorizontalLayout {
+                spacing: 12px;
+                Heading {
+                    text: root.view.title;
+                    font-size: 18px;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                IceButton {
+                    label: root.view.copy-label;
+                    clicked => { RoundBridge.copy(root.view.copy-text); }
+                }
+            }
+            for t in root.view.top: ActionNotice { text: t; }
+            for l in root.view.lines: PanelRow { line: l; }
+        }
+    }
+    for g in root.view.legend: Text {
+        text: g;
+        font-family: Theme.body;
+        font-size: Theme.body-min;
+        color: Theme.text-muted;
+        wrap: word-wrap;
+    }
+}

@@ -1,0 +1,87 @@
+//! The round's shared field and panel (plan lane D23, D23-1): binds
+//! refugium-view's input guard ([`field_guard`]) and panel model
+//! ([`mr_panel`]) to the Slint parts in `ui/round/parts.slint`. Every rule
+//! is in refugium-view; this module converts and forwards, and clears the
+//! clipboard after a refused paste (UI §4.6.1).
+#![deny(clippy::unwrap_used, clippy::expect_used)]
+
+use std::rc::Rc;
+
+use refugium_view::field_guard;
+use refugium_view::mr_panel::{self, LegendContext, Mark, Panel};
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+
+use crate::clipboard::Clipboard;
+use crate::ui::{FieldEdit, PanelLine, PanelView, RoundBridge};
+
+/// Install the guard and "Copy all" on a window's `RoundBridge`, with this
+/// clipboard. Installing again replaces both (a test installs its own
+/// clipboard after the shell's).
+pub fn install<C>(window: &C, clipboard: Rc<dyn Clipboard>)
+where
+    C: ComponentHandle,
+    for<'a> RoundBridge<'a>: slint::Global<'a, C>,
+{
+    let bridge = window.global::<RoundBridge>();
+    let c = clipboard.clone();
+    bridge.on_guard(move |text| guard(&text, c.as_ref()));
+    bridge.on_copy(move |text| clipboard.set_text(&text));
+}
+
+/// The seed rule on one edit. A refused text is cleared; when the clipboard
+/// holds text the edit put into the field (a paste), it is left empty.
+pub fn guard(text: &str, clipboard: &dyn Clipboard) -> FieldEdit {
+    match field_guard::check(text) {
+        Ok(()) => FieldEdit {
+            refused: false,
+            text: text.into(),
+            message: SharedString::new(),
+        },
+        Err(r) => {
+            if pasted_from(text, clipboard) {
+                clipboard.clear();
+            }
+            FieldEdit {
+                refused: true,
+                text: SharedString::new(),
+                message: r.text().into(),
+            }
+        }
+    }
+}
+
+/// Whether the field's text holds the clipboard's text, compared under the
+/// whitespace rule (a single-line field drops a pasted line break).
+fn pasted_from(text: &str, clipboard: &dyn Clipboard) -> bool {
+    let Some(clip) = clipboard.text() else {
+        return false;
+    };
+    let clip = field_guard::value(&clip);
+    !clip.is_empty() && field_guard::value(text).contains(&clip)
+}
+
+/// The panel as the Slint parts show it, with its legend for `context`.
+pub fn panel_view(panel: &Panel, context: LegendContext) -> PanelView {
+    let lines: Vec<PanelLine> = panel
+        .lines()
+        .iter()
+        .map(|l| PanelLine {
+            text: l.text.as_str().into(),
+            warning: l.mark == Mark::Warning,
+            failure: l.mark == Mark::Failure,
+        })
+        .collect();
+    PanelView {
+        title: mr_panel::TITLE.into(),
+        lines: ModelRc::new(VecModel::from(lines)),
+        top: strings(panel.top()),
+        legend: strings(panel.legend(context)),
+        copy_label: mr_panel::COPY_ALL.into(),
+        copy_text: panel.copy_all().into(),
+    }
+}
+
+fn strings<S: AsRef<str>>(v: Vec<S>) -> ModelRc<SharedString> {
+    let v: Vec<SharedString> = v.iter().map(|s| s.as_ref().into()).collect();
+    ModelRc::new(VecModel::from(v))
+}

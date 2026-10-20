@@ -1,0 +1,29 @@
+// The round's shared parts on a window of their own (plan lane D23, D23-1):
+// no round screen exists yet, so the parts' tests run here. Reached only by
+// tests; the app never opens it.
+import { Theme } from "../theme.slint";
+import { IceGround } from "../widgets.slint";
+import { GuardedField, MrPanel, MrWorking, PanelView, RoundBridge } from "parts.slint";
+
+export component RoundPartsWindow inherits Window {
+    in-out property <string> field-text <=> field.text;
+    in property <PanelView> panel;
+    title: "Refugium";
+    background: Theme.ground;
+    preferred-width: 900px;
+    preferred-height: 700px;
+    forward-focus: field;
+    IceGround {
+        Flickable {
+            content-height: col.preferred-height;
+            col := VerticalLayout {
+                padding: 32px;
+                spacing: 20px;
+                alignment: start;
+                field := GuardedField { label: "Test field"; }
+                MrWorking { }
+                MrPanel { view: root.panel; }
+            }
+        }
+    }
+}

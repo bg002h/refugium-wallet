@@ -1,10 +1,15 @@
 //! Addendum G-6, the UI-thread rule: lane A's blocking calls (RPC, signer I/O,
 //! scans, key derivation) run off the UI thread, and their results come back
 //! with `slint::invoke_from_event_loop`. Nothing in the shell blocks yet; this
-//! is the one pattern the screens use when something does.
+//! is the one pattern the screens use when something does. An mr `api`
+//! call uses [`mr_call`], which also gives the thread mr's stack.
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
+use refugium_view::mr_panel;
+use slint::ComponentHandle;
+
 use crate::diag;
+use crate::ui::RoundBridge;
 
 /// Why blocking work could not be started.
 #[derive(Debug)]
@@ -33,4 +38,56 @@ where
         })
         .map(|_| ())
         .map_err(WorkerError::Spawn)
+}
+
+/// Run one mr `api` call (UI §4.1.1 "Calling convention"): `work` runs on a
+/// new thread with `mr_codec::par::STACK_BYTES` of stack (API spec §2.5),
+/// never on the UI thread; while it runs, `window`'s `RoundBridge` shows
+/// "mr is working. This can take a minute." (no Cancel: a call runs to its
+/// end, API spec MD-11 (a)). Then, on the UI thread, the line goes and
+/// `done(window, result)` runs. If the window has gone by then, the result
+/// is dropped. This is the one helper every screen's `api` call uses.
+pub fn mr_call<C, T, W, D>(window: &C, work: W, done: D) -> Result<(), WorkerError>
+where
+    C: ComponentHandle + 'static,
+    for<'a> RoundBridge<'a>: slint::Global<'a, C>,
+    T: Send + 'static,
+    W: FnOnce() -> T + Send + 'static,
+    D: FnOnce(&C, T) + Send + 'static,
+{
+    let bridge = window.global::<RoundBridge>();
+    bridge.set_working_text(mr_panel::WORKING.into());
+    bridge.set_mr_running(bridge.get_mr_running().saturating_add(1));
+    let weak = window.as_weak();
+    let spawned = std::thread::Builder::new()
+        .name("refugium-mr-call".into())
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(move || {
+            let result = work();
+            let back = slint::invoke_from_event_loop(move || {
+                if let Some(w) = weak.upgrade() {
+                    call_ended(&w);
+                    done(&w, result);
+                }
+            });
+            if back.is_err() {
+                diag!("mr call result dropped: the event loop has ended");
+            }
+        });
+    match spawned {
+        Ok(_) => Ok(()),
+        Err(e) => {
+            call_ended(window);
+            Err(WorkerError::Spawn(e))
+        }
+    }
+}
+
+fn call_ended<C>(window: &C)
+where
+    C: ComponentHandle,
+    for<'a> RoundBridge<'a>: slint::Global<'a, C>,
+{
+    let bridge = window.global::<RoundBridge>();
+    bridge.set_mr_running(bridge.get_mr_running().saturating_sub(1).max(0));
 }

@@ -1,0 +1,124 @@
+//! The round's shared field and panel widgets (plan lane D23, phase D23-1;
+//! UI spec §4.6.1 "No other field takes a seed", §4.1.1 "Showing an
+//! `Outcome`"), on Slint's testing backend. No round screen exists yet, so
+//! these run on the parts' own window, `RoundPartsWindow`.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod common;
+
+use std::rc::Rc;
+
+use common::has_label;
+use i_slint_core::platform::Clipboard as Which;
+use mr_gui::clipboard::Clipboard;
+use mr_gui::ui::RoundPartsWindow;
+use refugium_view::mr_panel::{LegendContext, Panel};
+use slint::ComponentHandle;
+use slint::platform::{Key, WindowEvent};
+
+/// §4.6.1's text, verbatim.
+const SEED_RULE: &str = "This looks like seed words. Refugium never takes cold seeds here. \
+If these are the words of one of your cold seeds, treat that seed as exposed: before any \
+deposit, make a new seed for its seat; if the setup holds coins, plan a move (Recovery manual).";
+
+/// The testing backend's own clipboard, the one a TextInput's paste reads.
+struct PlatformClipboard;
+
+fn with_platform<R>(f: impl FnOnce(&dyn slint::platform::Platform) -> R) -> R {
+    i_slint_core::context::with_global_context(
+        || Err(slint::PlatformError::NoPlatform),
+        |ctx| f(ctx.platform()),
+    )
+    .unwrap()
+}
+
+impl Clipboard for PlatformClipboard {
+    fn text(&self) -> Option<String> {
+        with_platform(|p| p.clipboard_text(Which::DefaultClipboard))
+    }
+    fn set_text(&self, text: &str) {
+        with_platform(|p| p.set_clipboard_text(text, Which::DefaultClipboard));
+    }
+    fn clear(&self) {
+        with_platform(|p| p.set_clipboard_text("", Which::DefaultClipboard));
+    }
+}
+
+fn window() -> RoundPartsWindow {
+    i_slint_backend_testing::init_no_event_loop();
+    let w = RoundPartsWindow::new().unwrap();
+    w.window().set_size(slint::LogicalSize::new(900.0, 700.0));
+    mr_gui::round_fields::install(&w, Rc::new(PlatformClipboard));
+    w.show().unwrap();
+    w
+}
+
+/// Ctrl+V, as a user pastes.
+fn paste(w: &slint::Window) {
+    w.dispatch_event(WindowEvent::KeyPressed {
+        text: Key::Control.into(),
+    });
+    w.dispatch_event(WindowEvent::KeyPressed { text: "v".into() });
+    w.dispatch_event(WindowEvent::KeyReleased { text: "v".into() });
+    w.dispatch_event(WindowEvent::KeyReleased {
+        text: Key::Control.into(),
+    });
+}
+
+fn clipboard_empty() -> bool {
+    PlatformClipboard.text().is_none_or(|t| t.is_empty())
+}
+
+#[test]
+fn seed_rule_clears_clipboard_after_paste() {
+    let w = window();
+    // A paste the rule allows: kept in the field, the clipboard untouched.
+    PlatformClipboard.set_text("bacon flag gas slice summer");
+    paste(w.window());
+    assert_eq!(w.get_field_text(), "bacon flag gas slice summer");
+    assert!(!has_label(&w, SEED_RULE));
+    assert_eq!(
+        PlatformClipboard.text().as_deref(),
+        Some("bacon flag gas slice summer")
+    );
+
+    // A paste that makes a run of six: refused, cleared, the rule's text
+    // shown, and the clipboard left empty.
+    PlatformClipboard.set_text(" they\n");
+    paste(w.window());
+    assert_eq!(w.get_field_text(), "", "the field is cleared");
+    assert!(has_label(&w, SEED_RULE), "the rule's text is shown");
+    assert!(clipboard_empty(), "the clipboard is left empty");
+
+    // A whole phrase pasted into the empty field: the same.
+    PlatformClipboard.set_text("bacon bacon bacon bacon bacon bacon bacon bacon");
+    paste(w.window());
+    assert_eq!(w.get_field_text(), "");
+    assert!(clipboard_empty());
+}
+
+/// Added by the implementer (not a planned row): the panel widget's "Copy
+/// all" puts the model's `copy_all` text on the clipboard.
+#[test]
+fn panel_widget_copy_all_to_clipboard() {
+    let w = window();
+    let panel = Panel::new(
+        "set id: c28a084c0fcb06a1\n",
+        "",
+        "warning: w\nmr: no --keys\n",
+    );
+    w.set_panel(mr_gui::round_fields::panel_view(
+        &panel,
+        LegendContext::Default,
+    ));
+    assert!(has_label(&w, "What mr printed"));
+    assert!(has_label(
+        &w,
+        "`--keys` is the field Plates and key records."
+    ));
+    common::by_label(&w, "Copy all").invoke_accessible_default_action();
+    assert_eq!(
+        PlatformClipboard.text().as_deref(),
+        Some("set id: c28a084c0fcb06a1\nwarning: w\nmr: no --keys")
+    );
+}
