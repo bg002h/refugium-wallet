@@ -8,11 +8,13 @@
 pub mod args;
 pub mod child;
 pub mod clipboard;
+pub mod clock;
 pub mod dashboard;
 pub mod diagnostics;
 pub mod launcher;
 pub mod libcheck;
 pub mod message_child;
+pub mod node_screen;
 pub mod protocol;
 pub mod round_fields;
 pub mod screenshot;

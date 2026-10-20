@@ -29,7 +29,8 @@ fn now() -> u64 {
 }
 
 fn app_with(sc: &ScriptedCore) -> AppWindow {
-    i_slint_backend_testing::init_integration_test_with_system_time();
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(i_slint_backend_testing::init_integration_test_with_system_time);
     let app = AppWindow::new().unwrap();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 1400.0));

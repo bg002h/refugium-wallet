@@ -12,15 +12,30 @@ use refugium_view::route::Route;
 use refugium_view::texts;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
-use crate::ui::{self, AppWindow, ProfileItem, ShellBridge};
-use crate::{dashboard, diag, wizard};
+use crate::clipboard::SystemClipboard;
+use crate::clock::MonotonicClock;
+use crate::node_screen::{self, NodeFactory};
+use crate::ui::{self, AppWindow, NodeBridge, ProfileItem, ShellBridge};
+use crate::{dashboard, diag, round_fields, wizard};
 
 /// The shared shell state, held by the callbacks.
 pub type SharedView = Rc<RefCell<AppView>>;
 
 /// Install the shell on a window over these profiles. The returned state stays
 /// alive as long as the window's callbacks hold it.
-pub fn install(app: &AppWindow, profiles: Vec<ProfileView>) -> SharedView {
+///
+/// Plan lane D23 ("Test seams"): `node` makes the Core each node job uses
+/// (the HTTP client in the app; a scripted fake in tests and the screenshot
+/// harness), and `clock` is the monotonic clock the round's local timers read.
+/// `install` itself makes no Core call: the start-up try is
+/// [`start_up_connect`]. It installs the round fields' guard (UI §4.6.1) with
+/// the system clipboard.
+pub fn install(
+    app: &AppWindow,
+    profiles: Vec<ProfileView>,
+    node: NodeFactory,
+    clock: Rc<dyn MonotonicClock>,
+) -> SharedView {
     let items: Vec<ProfileItem> = profiles.iter().map(profile_item).collect();
     let view: SharedView = Rc::new(RefCell::new(AppView::new(profiles)));
     app.set_profiles(ModelRc::new(VecModel::from(items)));
@@ -52,8 +67,17 @@ pub fn install(app: &AppWindow, profiles: Vec<ProfileView>) -> SharedView {
 
     dashboard::install(app, &view);
     wizard::install(app, &view);
+    round_fields::install(app, Rc::new(SystemClipboard::default()));
+    node_screen::install(app, &view, node, clock);
     refresh(app, &view.borrow());
     view
+}
+
+/// The start-up try (UI §4.2.1 row N1, "At start, Refugium runs one Connect
+/// with the defaults"): call once, right after [`install`]. When it does not
+/// give Synced, the Node screen opens.
+pub fn start_up_connect(app: &AppWindow) {
+    app.global::<NodeBridge>().invoke_start_up();
 }
 
 fn refresh_weak(w: &slint::Weak<AppWindow>, v: &SharedView) {
@@ -112,6 +136,7 @@ pub fn to_ui(r: Route) -> ui::Route {
         Route::CreateWizard => ui::Route::CreateWizard,
         Route::OpenFromPlates => ui::Route::OpenFromPlates,
         Route::ReportCompromise => ui::Route::ReportCompromise,
+        Route::Node => ui::Route::Node,
     }
 }
 
@@ -129,6 +154,7 @@ pub fn from_ui(r: ui::Route) -> Route {
         ui::Route::CreateWizard => Route::CreateWizard,
         ui::Route::OpenFromPlates => Route::OpenFromPlates,
         ui::Route::ReportCompromise => Route::ReportCompromise,
+        ui::Route::Node => Route::Node,
     }
 }
 

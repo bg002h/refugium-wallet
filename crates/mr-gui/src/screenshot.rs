@@ -185,6 +185,42 @@ pub const SHOTS: &[Shot] = &[
     },
 ];
 
+/// The harness's node: a ScriptedCore that answers no call (plan lane D23,
+/// "Test seams"). A release build has no ScriptedCore (it is compiled only
+/// with debug assertions), so there the harness gets a Core that answers no
+/// call either; the harness runs no job, so neither is ever asked.
+fn no_node() -> crate::node_screen::NodeFactory {
+    #[cfg(debug_assertions)]
+    {
+        Box::new(refugium_node::fake::ScriptedCore::new().factory())
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        Box::new(|_| Box::new(NoCalls))
+    }
+}
+
+/// A Core that sends nothing: no cookie, and no reply to any call.
+#[cfg(not(debug_assertions))]
+struct NoCalls;
+
+#[cfg(not(debug_assertions))]
+impl refugium_node::core::Core for NoCalls {
+    fn read_cookie(
+        &mut self,
+    ) -> Result<refugium_node::cookie::Cookie, refugium_node::core::Failure> {
+        Err(refugium_node::core::Failure::CookieUnreadable)
+    }
+    fn call(
+        &mut self,
+        _: Option<&str>,
+        _: refugium_node::core::Method,
+        _: Vec<refugium_node::core::Value>,
+    ) -> refugium_node::core::CallResult {
+        Err(refugium_node::core::Failure::NoReply)
+    }
+}
+
 /// Render every shot and the message window at one scale. Installs the headless
 /// platform on this thread, so call it once per thread.
 pub fn render_all(scale: f32) -> Result<Vec<(String, Frame)>, PlatformError> {
@@ -210,7 +246,7 @@ pub fn render_all_with(
         let view = shell::install(
             &app,
             fixtures::profiles(),
-            Box::new(refugium_node::fake::ScriptedCore::new().factory()),
+            no_node(),
             std::rc::Rc::new(crate::clock::InstantClock::new()),
         );
         (shot.set)(&view, &app);
