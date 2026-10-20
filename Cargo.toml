@@ -37,10 +37,10 @@ skrifa = { version = "=0.44.0", default-features = false }
 refugium-view = { path = "crates/refugium-view" }
 # Plan A0: the online build takes mr-codec WITHOUT the `sitting` feature
 # (plan A0d/D13; the feature itself arrives with plan M0d). Pinned by git rev
-# to mnemonic-refugium master a63892c.
-mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "f8f8b786cc1936ea6f323f86917987ea2dfffa91", default-features = false }
+# to mnemonic-refugium master 922027fe (PR 104, the codec API).
+mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "922027feb6136eea04e33c5600e3b2502d63de66", default-features = false }
 
-# Repeated exactly from mnemonic-refugium's workspace (a63892c): md-codec's own
+# Repeated exactly from mnemonic-refugium's workspace (922027fe): md-codec's own
 # `[patch]` does not apply to a dependent workspace, and mr-codec's does not
 # either, so the same rust-miniscript rev is patched here. Upstream master
 # ff4732e carries PR #953 (taptree Display), in no release through 13.1.0.
