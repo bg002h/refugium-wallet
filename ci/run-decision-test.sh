@@ -160,6 +160,15 @@ git merge -q --no-edit main
 prmerge=$(git rev-parse HEAD)
 expect true "merge commit in the range" pull_request synchronize "$PR" "$d4" "$prmerge"
 
+# A docs path that a test reads is code (review r1 C-1): wizard_texts.rs
+# reads design/SPEC_ui_refugium_wallet.md.
+ran "$prmerge" success
+spec=$(commit design/SPEC_ui_refugium_wallet.md)
+expect true "docs-only push touching a file a test reads (C-1)" pull_request synchronize "$PR" "$prmerge" "$spec"
+ran "$spec" success
+spec_mixed=$(commit design/agent-reports/r2.md design/SPEC_ui_refugium_wallet.md)
+expect true "docs-only push, a report and a file a test reads (C-1)" pull_request synchronize "$PR" "$spec" "$spec_mixed"
+
 # --- pull_request other actions -----------------------------------------
 expect true "opened" pull_request opened "$PR" "" "$d4"
 expect true "reopened" pull_request reopened "$PR" "" "$d4"
@@ -223,6 +232,38 @@ octo=$(git commit-tree -m octopus -p main -p "$ob" -p "$oa" "$ob^{tree}")
 [ "$(git rev-parse "$octo^{tree}")" = "$(git rev-parse "$octo^2^{tree}")" ] || { echo "octopus setup: tree != parent 2" >&2; exit 1; }
 expect true "push: octopus merge (tree == parent 2)" push "" "$MAIN" "$nonmerge" "$octo"
 
+# Main added a change and reverted it during the PR (review r1 I-1): the
+# merge's tree equals parent 2's, but the PR's run merged parent 2 with a
+# main that held the change, so parent 2's tree itself never ran.
+git checkout -q main
+git checkout -q -b feat3
+f3=$(commit src/feat3.rs)
+ran "$f3" success
+git checkout -q main
+commit src/added-then-reverted.rs >/dev/null
+git revert --no-edit HEAD >/dev/null
+reverted=$(git rev-parse HEAD)
+git merge -q --no-ff --no-edit feat3
+m_rev=$(git rev-parse HEAD)
+[ "$(git rev-parse "$m_rev^{tree}")" = "$(git rev-parse "$f3^{tree}")" ] || { echo "revert setup: tree != parent 2" >&2; exit 1; }
+expect true "push: merge, tree == parent 2, main added and reverted a change (I-1)" push "" "$MAIN" "$reverted" "$m_rev"
+
+# Main moved, and the PR merged main back in before its last run: parent 1
+# is an ancestor of parent 2, so the PR's run tested this tree.
+git checkout -q -b feat4
+commit src/feat4.rs >/dev/null
+git checkout -q main
+moved4=$(commit src/hotfix4.rs)
+git checkout -q feat4
+git merge -q --no-edit main
+f4=$(git rev-parse HEAD)
+ran "$f4" success
+git checkout -q main
+git merge -q --no-ff --no-edit feat4
+m_up=$(git rev-parse HEAD)
+[ "$(git rev-parse "$m_up^{tree}")" = "$(git rev-parse "$f4^{tree}")" ] || { echo "update setup: tree != parent 2" >&2; exit 1; }
+expect false "push: merge, PR brought main in (parent 1 an ancestor of parent 2)" push "" "$MAIN" "$moved4" "$m_up"
+
 # --- workflow_dispatch and unknown events ------------------------------
 expect true "workflow_dispatch" workflow_dispatch "" "$MAIN" "" "$m_same"
 expect true "unknown event" schedule "" "$MAIN" "" "$m_same"
@@ -235,6 +276,83 @@ if grep -qx 'run=true' <<<"$out"; then
 else
   failed=$((failed + 1)); echo "FAIL no git repo: $out" >&2
 fi
+
+# --- ci/code-docs-check.sh (review r1 C-1, the policy job's check) -------
+# A throwaway repo holding the real workflows, a code file that names a
+# listed docs file, and one case per rule. Each case asserts the exit status
+# AND a text in the output, so a missing script fails every case.
+check="$here/code-docs-check.sh"
+mkdir "$work/chk"
+cd "$work/chk"
+git init -q -b main .
+mkdir -p .github/workflows src scripts design/agent-reports design/notes
+cp "$here/../.github/workflows/ci.yml" "$here/../.github/workflows/g13.yml" .github/workflows/
+echo 'const S: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../design/SPEC_ui_refugium_wallet.md");' > src/lib.rs
+echo spec > design/SPEC_ui_refugium_wallet.md
+echo notes > design/notes/unlisted.md
+echo guide > GUIDE.md
+git add -A
+
+check_case() { # check_case NAME WANT_STATUS WANT_TEXT
+  local name=$1 want=$2 text=$3 out st=0
+  out=$(bash "$check" 2>&1) || st=$?
+  if [ "$st" = "$want" ] && grep -qF -- "$text" <<<"$out"; then
+    passed=$((passed + 1)); echo "ok   check: $name: exit $st"
+  else
+    failed=$((failed + 1)); echo "FAIL check: $name: want exit $want and '$text', got exit $st:" >&2; echo "$out" >&2
+  fi
+}
+
+check_case "a code file names only a listed docs file" 0 "code-docs check: ok"
+echo 'p = "design/notes/unlisted.md"' > scripts/a.py
+git add -A
+check_case "a .py names an unlisted design/ file by path" 1 "design/notes/unlisted.md"
+git rm -q --cached scripts/a.py; rm scripts/a.py
+echo 'let p = root.join("GUIDE.md");' > src/guide.rs
+git add -A
+check_case "a .rs names an unlisted .md by its basename only" 1 "GUIDE.md"
+git rm -q --cached src/guide.rs; rm src/guide.rs
+echo 'for f in "design/notes"; do cat "$f"/x; done' > scripts/d.sh
+git add -A
+check_case "a .sh names a docs directory" 1 "design/notes"
+git rm -q --cached scripts/d.sh; rm scripts/d.sh
+echo 'ls design/notes/*' > scripts/g.sh
+git add -A
+check_case "a .sh globs a docs directory" 1 "scripts/g.sh"
+git rm -q --cached scripts/g.sh; rm scripts/g.sh
+echo 'find . -name "*.md"' > scripts/m.sh
+git add -A
+check_case "a .sh globs *.md" 1 "scripts/m.sh"
+git rm -q --cached scripts/m.sh; rm scripts/m.sh
+# A listed docs file that is code (a .py) is scanned too.
+echo 'open("design/notes/unlisted.md")' > design/agent-reports/ui-spec-create-restore-cite-check.py
+git add -A
+check_case "a listed design/ script names an unlisted docs file" 1 "design/notes/unlisted.md"
+git rm -q --cached design/agent-reports/ui-spec-create-restore-cite-check.py
+rm design/agent-reports/ui-spec-create-restore-cite-check.py
+# An unlisted design/ script is docs: nothing in CI can run it unless a code
+# file names it (and then that name fails the check).
+echo 'open("design/notes/unlisted.md")' > design/agent-reports/tool.py
+git add -A
+check_case "an unlisted design/ script is not scanned" 0 "code-docs check: ok"
+git rm -q --cached design/agent-reports/tool.py; rm design/agent-reports/tool.py
+# The workflows' path filters re-include exactly the listed files.
+grep -v "^ *- 'design/SPEC_ui_refugium_wallet.md'$" .github/workflows/g13.yml > "$work/g13.tmp" || true
+cmp -s "$work/g13.tmp" .github/workflows/g13.yml &&
+  { failed=$((failed + 1)); echo "FAIL check setup: g13.yml re-includes no listed file" >&2; }
+mv "$work/g13.tmp" .github/workflows/g13.yml
+git add -A
+check_case "g13.yml's path filter drops a listed file" 1 "g13.yml"
+cp "$here/../.github/workflows/g13.yml" .github/workflows/
+sed -i "s|^\( *\)- 'design/SPEC_ui_refugium_wallet.md'$|&\n\1- 'design/notes/unlisted.md'|" .github/workflows/ci.yml
+grep -q "design/notes/unlisted.md" .github/workflows/ci.yml ||
+  { failed=$((failed + 1)); echo "FAIL check setup: ci.yml re-includes no listed file" >&2; }
+git add -A
+check_case "ci.yml's path filter re-includes an unlisted file" 1 "ci.yml"
+cp "$here/../.github/workflows/ci.yml" .github/workflows/
+git add -A
+check_case "the real workflows again" 0 "code-docs check: ok"
+cd "$work/repo"
 
 echo "run-decision tests: $passed passed, $failed failed"
 [ "$failed" = 0 ]
