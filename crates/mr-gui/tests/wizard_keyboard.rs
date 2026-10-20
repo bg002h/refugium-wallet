@@ -63,11 +63,15 @@ fn tab_to(app: &AppWindow, window: &MinimalSoftwareWindow, label: &str) {
 
 fn open(window: &MinimalSoftwareWindow) -> AppWindow {
     let app = AppWindow::new().unwrap();
-    std::mem::forget(shell::install(&app, fixtures::profiles()));
+    std::mem::forget(shell::install(
+        &app,
+        fixtures::profiles(),
+        Box::new(refugium_node::fake::ScriptedCore::new().factory()),
+        std::rc::Rc::new(mr_gui::clock::InstantClock::new()),
+    ));
     app.show().unwrap();
     screenshot::capture(window, WIDE, 1.0);
-    tab_to(&app, window, "Open profile Family vault, Mainnet");
-    enter(app.window());
+    app.invoke_open_profile(0);
     screenshot::capture(window, WIDE, 1.0);
     tab_to(&app, window, "New setup");
     enter(app.window());

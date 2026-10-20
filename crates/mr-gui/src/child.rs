@@ -11,6 +11,7 @@ use slint::winit_030::winit::event::WindowEvent;
 use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{ComponentHandle, RenderingState, Timer};
 
+use crate::clock::InstantClock;
 use crate::launcher::{Renderer, VERSION};
 use crate::protocol::{self, Record};
 use crate::ui::AppWindow;
@@ -158,7 +159,15 @@ pub fn run_ui_child(renderer: Renderer, diagnostic: bool) -> ExitCode {
     };
     // TODO(plan A1, A5): profiles from the encrypted files and the node; fixtures
     // until then. TODO(plan A8): the BOOTSEL watcher and its warning.
-    let _view = shell::install(&app, refugium_view::fixtures::profiles());
+    // Plan lane D23 ("Test seams"): the HTTP client's factory, then the
+    // start-up try right after install (UI §4.2.1 row N1).
+    let _view = shell::install(
+        &app,
+        refugium_view::fixtures::profiles(),
+        Box::new(refugium_node::http::factory()),
+        Rc::new(InstantClock::new()),
+    );
+    shell::start_up_connect(&app);
     arm_first_frame_signal(&app, true);
     match app.run() {
         Ok(()) => ExitCode::SUCCESS,

@@ -8,8 +8,9 @@
 #      include; each other crate's Cargo.toml denies both lints; the root has no
 #      [workspace.lints].
 #   2. Planted: in a scratch copy of the tree, an `unwrap()` added to a
-#      hand-written mr-gui module, and one added to refugium-view, each fail
-#      clippy, while the unplanted tree (generated module included) passes.
+#      hand-written mr-gui module, one added to refugium-view and one added to
+#      refugium-node (plan lane D23), each fail clippy, while the unplanted
+#      tree (generated module included) passes.
 # usage: scripts/check-unwrap-deny.sh [--static-only | --self-test]
 set -euo pipefail
 
@@ -163,6 +164,7 @@ plant() { # crate-relative file, crate name
 }
 plant crates/mr-gui/src/shell.rs mr-gui
 plant crates/refugium-view/src/app.rs refugium-view
+plant crates/refugium-node/src/node.rs refugium-node
 rm -rf "$scratch" "$scratch.log"
 cargo clippy --locked -p mr-gui --lib -- -D warnings > /dev/null 2>&1 \
   || { echo "unwrap-deny: the unplanted tree fails clippy" >&2; exit 1; }

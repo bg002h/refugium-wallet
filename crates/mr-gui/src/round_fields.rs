@@ -16,7 +16,9 @@ use crate::ui::{FieldEdit, PanelLine, PanelView, RoundBridge};
 
 /// Install the guard and "Copy all" on a window's `RoundBridge`, with this
 /// clipboard. Installing again replaces both (a test installs its own
-/// clipboard after the shell's).
+/// clipboard after the shell's). `shell::install` installs it on the app's
+/// window; with no guard installed a field refuses every edit (`FieldEdit`'s
+/// default fails closed).
 pub fn install<C>(window: &C, clipboard: Rc<dyn Clipboard>)
 where
     C: ComponentHandle,
@@ -33,7 +35,7 @@ where
 pub fn guard(text: &str, clipboard: &dyn Clipboard) -> FieldEdit {
     match field_guard::check(text) {
         Ok(()) => FieldEdit {
-            refused: false,
+            accepted: true,
             text: text.into(),
             message: SharedString::new(),
         },
@@ -42,7 +44,7 @@ pub fn guard(text: &str, clipboard: &dyn Clipboard) -> FieldEdit {
                 clipboard.clear();
             }
             FieldEdit {
-                refused: true,
+                accepted: false,
                 text: SharedString::new(),
                 message: r.text().into(),
             }

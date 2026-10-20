@@ -120,10 +120,15 @@ fn wheel_reaches(app: &AppWindow, window: &MinimalSoftwareWindow, size: (u32, u3
 
 fn app_on(window: &MinimalSoftwareWindow, size: (u32, u32)) -> AppWindow {
     let app = AppWindow::new().unwrap();
-    std::mem::forget(shell::install(&app, fixtures::profiles()));
+    std::mem::forget(shell::install(
+        &app,
+        fixtures::profiles(),
+        Box::new(refugium_node::fake::ScriptedCore::new().factory()),
+        std::rc::Rc::new(mr_gui::clock::InstantClock::new()),
+    ));
     app.show().unwrap();
     screenshot::capture(window, size, 1.0);
-    common::by_label(&app, "Open profile Family vault, Mainnet").invoke_accessible_default_action();
+    app.invoke_open_profile(0);
     app
 }
 

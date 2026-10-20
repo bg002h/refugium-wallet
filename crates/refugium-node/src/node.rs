@@ -1,0 +1,509 @@
+//! The node, this round (UI §4.2.1): the Node screen's fields, "Which values
+//! a job uses", the node states (rows N1 to N7 and Not connected), the job
+//! lock, the session tip and the signet challenge line. It has no timer of
+//! any kind (ruling S1): the state changes only when a job the holder started
+//! ends, and nothing runs between jobs.
+
+use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use crate::checks::{self, ConnectOutcome, PRUNED_TEXT};
+use crate::cookie::Cookie;
+use crate::core::{Core, CoreFactory};
+use crate::job::{Busy, JobEnd, JobKind, JobLock, JobToken};
+use crate::reply::{Reason, Reply};
+
+/// The Port default: Core's signet RPC port.
+pub const DEFAULT_PORT: u16 = 38332;
+/// The Address, shown, not editable.
+pub const ADDRESS: &str = "127.0.0.1";
+/// Shown under a field that differs from the latest Connect's value.
+pub const NOT_USED: &str = "Not used until you press Connect.";
+/// Shown under Port while it holds no port (D23-2 STOP 1, PROVISIONAL:
+/// §12.3 Fee rate's form; `design/agent-reports/gui-d23-2-stops-decided.md`).
+pub const PORT_REFUSAL: &str = "Port: from 1 to 65535.";
+
+/// The one network value (PMD-1): Signet in the binary; Regtest only behind
+/// the `test-regtest` feature, for the regtest rows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Network {
+    chain: &'static str,
+    default_port: u16,
+}
+
+impl Network {
+    /// Signet.
+    pub const fn signet() -> Self {
+        Network {
+            chain: "signet",
+            default_port: DEFAULT_PORT,
+        }
+    }
+
+    /// Regtest (chain `regtest`, port 18443), for the regtest rows only.
+    #[cfg(feature = "test-regtest")]
+    pub const fn regtest() -> Self {
+        Network {
+            chain: "regtest",
+            default_port: 18443,
+        }
+    }
+
+    /// Check 5's chain.
+    pub fn chain(self) -> &'static str {
+        self.chain
+    }
+
+    /// The Port field's default.
+    pub fn default_port(self) -> u16 {
+        self.default_port
+    }
+}
+
+/// This computer's wall clock, in seconds since 1970 (check 7, row R14).
+pub trait Clock: Send + Sync {
+    /// Now.
+    fn now(&self) -> u64;
+}
+
+/// The system's wall clock.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SystemClock;
+
+impl Clock for SystemClock {
+    fn now(&self) -> u64 {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs())
+    }
+}
+
+/// The port and cookie-file path a job uses, and, for every job but a
+/// Connect, the cookie the latest Connect read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NodeValues {
+    /// The port at 127.0.0.1.
+    pub port: u16,
+    /// The cookie file.
+    pub cookie_file: PathBuf,
+    /// `None` for a Connect (it reads the cookie at check 1); the latest
+    /// Connect's cookie for every other job (rows R12 and R13).
+    pub connect_cookie: Option<Cookie>,
+}
+
+/// A tip a job read: `getblockchaininfo`'s `blocks` and `mediantime`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tip {
+    /// The height.
+    pub blocks: u64,
+    /// The median time.
+    pub mediantime: u64,
+}
+
+/// The node state (UI §4.2.1 "Node states").
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NodeState {
+    /// Before the first Connect has ended.
+    NotConnected,
+    /// Checks 1 to 9 passed.
+    Synced,
+    /// Checks 1, 2, 2a, 3, or rows R1 to R4, R12, R13.
+    NotReachable(Reason),
+    /// Check 4.
+    TooOld {
+        /// `getnetworkinfo`'s `version`.
+        version: u64,
+    },
+    /// Check 5.
+    WrongNetwork {
+        /// `getblockchaininfo`'s `chain`.
+        chain: String,
+    },
+    /// Check 6.
+    Syncing {
+        /// `blocks`.
+        blocks: u64,
+        /// `headers`.
+        headers: u64,
+    },
+    /// Check 7.
+    TipOld,
+    /// Check 8.
+    WalletsDisabled,
+    /// Check 9.
+    Pruned,
+    /// Any other failure of a call in checks 2a to 9.
+    NodeError {
+        /// The port the Connect used.
+        port: u16,
+        /// The HTTP status, or the RPC error's code and message.
+        detail: String,
+    },
+}
+
+impl NodeState {
+    /// The state's name (the status bar shows it).
+    pub fn name(&self) -> &'static str {
+        match self {
+            NodeState::NotConnected => "Not connected",
+            NodeState::Synced => "Synced",
+            NodeState::NotReachable(_) => "Node not reachable",
+            NodeState::TooOld { .. } => "Node too old",
+            NodeState::WrongNetwork { .. } => "Wrong network",
+            NodeState::Syncing { .. } => "Syncing",
+            NodeState::TipOld => "Tip old",
+            NodeState::WalletsDisabled => "Wallets disabled",
+            NodeState::Pruned => "Pruned",
+            NodeState::NodeError { .. } => "Node error",
+        }
+    }
+
+    /// The state's text; none for Synced and Not connected.
+    pub fn text(&self) -> Option<String> {
+        match self {
+            NodeState::NotConnected | NodeState::Synced => None,
+            NodeState::NotReachable(r) => Some(r.text()),
+            NodeState::TooOld { version } => Some(format!(
+                "Your node is Core {}.{}. Refugium needs Core 26.0 or newer.",
+                version / 10_000,
+                (version / 100) % 100
+            )),
+            NodeState::WrongNetwork { chain } => Some(format!(
+                "This node is on {chain}, not signet. Start it with `-signet`, then press Retry."
+            )),
+            NodeState::Syncing { blocks, headers } => Some(format!(
+                "Your node is still syncing (block {blocks} of {headers}). Press Retry when it has caught up."
+            )),
+            NodeState::TipOld => Some(
+                "Your node's newest block is more than 2 hours old. Check its connection to peers, \
+                 then press Retry."
+                    .to_owned(),
+            ),
+            NodeState::WalletsDisabled => Some(
+                "Your node runs with wallets disabled. Restart it without `-disablewallet`, then \
+                 press Retry."
+                    .to_owned(),
+            ),
+            NodeState::Pruned => Some(PRUNED_TEXT.to_owned()),
+            NodeState::NodeError { port, detail } => Some(format!(
+                "The node at 127.0.0.1:{port} answered with an error: {detail}."
+            )),
+        }
+    }
+
+    /// Every state but Synced shows "Retry" (the states a Connect gives).
+    pub fn shows_retry(&self) -> bool {
+        !matches!(self, NodeState::Synced | NodeState::NotConnected)
+    }
+}
+
+/// Why a job could not start.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refusal {
+    /// A job runs: its line.
+    Busy {
+        /// The running job.
+        running: JobKind,
+        /// Its line, verbatim.
+        line: &'static str,
+    },
+    /// A job other than a Connect runs only while the node is Synced.
+    NotSynced,
+    /// The Port field holds no port (D23-2 STOP 1: [`PORT_REFUSAL`]).
+    PortInvalid,
+}
+
+impl From<Busy> for Refusal {
+    fn from(b: Busy) -> Self {
+        Refusal::Busy {
+            running: b.running,
+            line: b.line,
+        }
+    }
+}
+
+/// A started job: its kind, the values it uses and the lock it holds.
+#[derive(Debug)]
+pub struct Ticket {
+    token: JobToken,
+    values: NodeValues,
+    network: Network,
+    start_up: bool,
+}
+
+impl Ticket {
+    /// The job.
+    pub fn kind(&self) -> JobKind {
+        self.token.kind()
+    }
+
+    /// The values it uses.
+    pub fn values(&self) -> &NodeValues {
+        &self.values
+    }
+
+    /// The network its checks hold the node to.
+    pub fn network(&self) -> Network {
+        self.network
+    }
+}
+
+/// What the shell does after a Connect ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AfterConnect {
+    /// The start-up try did not give Synced: the Node screen opens (rows N3
+    /// to N5).
+    pub open_node_screen: bool,
+}
+
+/// The latest Connect's values and what it read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Latest {
+    port: u16,
+    cookie_file: PathBuf,
+    cookie: Option<Cookie>,
+    version: Option<u64>,
+    challenge: Option<String>,
+}
+
+/// The node of this session: one in-memory Signet profile, nothing stored.
+#[derive(Clone, Debug)]
+pub struct Node {
+    network: Network,
+    port_text: String,
+    cookie_text: String,
+    cookie_edited: bool,
+    state: NodeState,
+    latest: Option<Latest>,
+    session_tip: Option<Tip>,
+    lock: JobLock,
+}
+
+impl Node {
+    /// A node no Connect has reached yet, the Cookie file field showing
+    /// `default_cookie`.
+    pub fn new(network: Network, default_cookie: PathBuf) -> Self {
+        Node {
+            network,
+            port_text: network.default_port().to_string(),
+            cookie_text: default_cookie.display().to_string(),
+            cookie_edited: false,
+            state: NodeState::NotConnected,
+            latest: None,
+            session_tip: None,
+            lock: JobLock::default(),
+        }
+    }
+
+    /// The node state.
+    pub fn state(&self) -> &NodeState {
+        &self.state
+    }
+
+    /// The Port field's text.
+    pub fn port_field(&self) -> &str {
+        &self.port_text
+    }
+
+    /// The Cookie file field's text.
+    pub fn cookie_field(&self) -> &str {
+        &self.cookie_text
+    }
+
+    /// The holder edited Port. Nothing else changes until a Connect runs.
+    pub fn edit_port(&mut self, text: &str) {
+        self.port_text = text.to_owned();
+    }
+
+    /// The holder edited Cookie file: from now on no Connect re-resolves it.
+    pub fn edit_cookie_file(&mut self, text: &str) {
+        self.cookie_text = text.to_owned();
+        self.cookie_edited = true;
+    }
+
+    /// The Port field's port, when it holds one: the text, spaces removed at
+    /// both ends, is digits only and from 1 to 65535 (D23-2 STOP 1, as §12.3's
+    /// Fee rate: leading zeros are read, no sign or other character is).
+    pub fn port(&self) -> Option<u16> {
+        let t = self.port_text.trim();
+        if t.is_empty() || !t.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        t.parse::<u16>().ok().filter(|p| *p != 0)
+    }
+
+    /// [`PORT_REFUSAL`] under Port while it holds no port.
+    pub fn port_refusal(&self) -> Option<&'static str> {
+        self.port().is_none().then_some(PORT_REFUSAL)
+    }
+
+    /// Whether Connect can run now (no job runs and Port holds a port).
+    pub fn can_connect(&self) -> bool {
+        self.lock.running().is_none() && self.port().is_some()
+    }
+
+    fn differs_note(&self, differs: impl Fn(&Latest) -> bool) -> Option<&'static str> {
+        match (&self.state, &self.latest) {
+            (NodeState::Synced, Some(l)) if differs(l) => Some(NOT_USED),
+            _ => None,
+        }
+    }
+
+    /// "Not used until you press Connect." under Port, while Synced and Port
+    /// differs from the latest Connect's.
+    pub fn port_note(&self) -> Option<&'static str> {
+        let port = self.port();
+        self.differs_note(|l| port != Some(l.port))
+    }
+
+    /// The same under Cookie file.
+    pub fn cookie_note(&self) -> Option<&'static str> {
+        let text = PathBuf::from(&self.cookie_text);
+        self.differs_note(|l| text != l.cookie_file)
+    }
+
+    /// The signet challenge line of the latest Connect, once it passed check 5.
+    pub fn challenge_line(&self) -> Option<&str> {
+        self.latest.as_ref()?.challenge.as_deref()
+    }
+
+    /// The latest Connect's `getnetworkinfo` `version`.
+    pub fn version(&self) -> Option<u64> {
+        self.latest.as_ref()?.version
+    }
+
+    /// The cookie the latest Connect read.
+    pub fn latest_cookie(&self) -> Option<&Cookie> {
+        self.latest.as_ref()?.cookie.as_ref()
+    }
+
+    /// The session tip: the latest tip a job read.
+    pub fn session_tip(&self) -> Option<Tip> {
+        self.session_tip
+    }
+
+    /// The job that runs.
+    pub fn running(&self) -> Option<JobKind> {
+        self.lock.running()
+    }
+
+    /// The running job's line.
+    pub fn job_line(&self) -> Option<&'static str> {
+        self.lock.running().map(JobKind::line)
+    }
+
+    fn begin(&mut self, resolve: &dyn Fn() -> PathBuf, start_up: bool) -> Result<Ticket, Refusal> {
+        if let Some(running) = self.lock.running() {
+            return Err(Refusal::Busy {
+                running,
+                line: running.line(),
+            });
+        }
+        let port = self.port().ok_or(Refusal::PortInvalid)?;
+        // Until the holder edits the field, every Connect resolves the
+        // default again when it starts, and the field shows that path.
+        if !self.cookie_edited {
+            self.cookie_text = resolve().display().to_string();
+        }
+        let token = self.lock.take(JobKind::Connect)?;
+        Ok(Ticket {
+            token,
+            values: NodeValues {
+                port,
+                cookie_file: PathBuf::from(&self.cookie_text),
+                connect_cookie: None,
+            },
+            network: self.network,
+            start_up,
+        })
+    }
+
+    /// The Node screen's Connect, or a node state's Retry (row N7): a Connect
+    /// with the Node screen's values as they are now.
+    pub fn begin_connect(&mut self, resolve: &dyn Fn() -> PathBuf) -> Result<Ticket, Refusal> {
+        self.begin(resolve, false)
+    }
+
+    /// The start-up try (row N1): one Connect with the defaults.
+    pub fn begin_start_up(&mut self, resolve: &dyn Fn() -> PathBuf) -> Result<Ticket, Refusal> {
+        self.begin(resolve, true)
+    }
+
+    /// A Connect ended (rows N2 to N5).
+    pub fn finish_connect(&mut self, ticket: Ticket, out: ConnectOutcome) -> AfterConnect {
+        let synced = out.state == NodeState::Synced;
+        if synced {
+            self.session_tip = out.tip;
+        }
+        self.latest = Some(Latest {
+            port: ticket.values.port,
+            cookie_file: ticket.values.cookie_file.clone(),
+            cookie: out.cookie,
+            version: out.version,
+            challenge: out.challenge,
+        });
+        self.state = out.state;
+        let start_up = ticket.start_up;
+        self.lock.release(ticket.token);
+        AfterConnect {
+            open_node_screen: start_up && !synced,
+        }
+    }
+
+    /// Start a job other than a Connect: it uses the latest Connect's port,
+    /// cookie-file path and cookie ("Which values a job uses").
+    pub fn begin_job(&mut self, kind: JobKind) -> Result<Ticket, Refusal> {
+        if let Some(running) = self.lock.running() {
+            return Err(Refusal::Busy {
+                running,
+                line: running.line(),
+            });
+        }
+        let (NodeState::Synced, Some(latest)) = (&self.state, &self.latest) else {
+            return Err(Refusal::NotSynced);
+        };
+        let values = NodeValues {
+            port: latest.port,
+            cookie_file: latest.cookie_file.clone(),
+            connect_cookie: latest.cookie.clone(),
+        };
+        let token = self.lock.take(kind)?;
+        Ok(Ticket {
+            token,
+            values,
+            network: self.network,
+            start_up: false,
+        })
+    }
+
+    /// A job other than a Connect ended. A reply of row R1 to R4, R12 or R13
+    /// makes the state Node not reachable (row N6); no other reply changes it.
+    pub fn finish_job(&mut self, ticket: Ticket, end: JobEnd) {
+        if let Some(Reply::NotReachable { reason }) = end.reply {
+            self.state = NodeState::NotReachable(reason);
+        }
+        if let Some(tip) = end.tip {
+            self.session_tip = Some(tip);
+        }
+        self.lock.release(ticket.token);
+    }
+
+    /// A started job that never ran (its thread could not start): the lock is
+    /// given back and nothing else changes.
+    pub fn abandon(&mut self, ticket: Ticket) {
+        self.lock.release(ticket.token);
+    }
+
+    /// One whole Connect, on the calling thread (`make` gives its Core).
+    pub fn connect_with(
+        &mut self,
+        make: &CoreFactory,
+        clock: &dyn Clock,
+        resolve: &dyn Fn() -> PathBuf,
+    ) -> Result<AfterConnect, Refusal> {
+        let ticket = self.begin_connect(resolve)?;
+        let mut core: Box<dyn Core + Send> = make(ticket.values());
+        let out = checks::connect(core.as_mut(), ticket.values(), self.network, clock);
+        Ok(self.finish_connect(ticket, out))
+    }
+}

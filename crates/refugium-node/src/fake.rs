@@ -1,0 +1,223 @@
+//! `ScriptedCore`: a scripted [`Core`] for tests and the screenshot harness
+//! (plan lane D23, "Test seams"). Compiled only with debug assertions, so no
+//! release build holds it. It answers each call from its script, in order,
+//! and records every call it receives and the values of every job made from
+//! it. A call the script does not expect is recorded and gets no reply.
+
+use std::collections::VecDeque;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use serde_json::Value;
+use serde_json::value::RawValue;
+
+use crate::cookie::Cookie;
+use crate::core::{CallResult, Core, Failure, Method};
+use crate::node::NodeValues;
+
+/// What the fake received.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Event {
+    /// Check 1 read the cookie.
+    ReadCookie,
+    /// A call.
+    Call {
+        /// The wallet, for a wallet call.
+        wallet: Option<String>,
+        /// The method.
+        method: Method,
+        /// Its parameters.
+        params: Vec<Value>,
+    },
+}
+
+enum Step {
+    Answer(Method, Result<String, Failure>),
+    Hold(Receiver<()>),
+}
+
+#[derive(Default)]
+struct Script {
+    cookie: Option<Cookie>,
+    steps: VecDeque<Step>,
+    events: Vec<Event>,
+    jobs: Vec<NodeValues>,
+}
+
+/// A scripted Core. Clones share one script and one record.
+#[derive(Clone, Default)]
+pub struct ScriptedCore {
+    inner: Arc<Mutex<Script>>,
+}
+
+/// `getblockchaininfo` of a synced signet node whose tip's `time` is `now`.
+pub fn synced_chain_info(now: u64) -> Value {
+    serde_json::json!({
+        "chain": "signet",
+        "blocks": 324_700,
+        "headers": 324_700,
+        "time": now,
+        "mediantime": now.saturating_sub(660),
+        "initialblockdownload": false,
+        "pruned": false,
+        "signet_challenge": "512103ad",
+    })
+}
+
+impl ScriptedCore {
+    /// A Core that answers no call: it has no cookie and no script.
+    pub fn new() -> Self {
+        ScriptedCore::default()
+    }
+
+    fn script(&self) -> MutexGuard<'_, Script> {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Check 1 reads this cookie.
+    pub fn cookie(&self, text: &str) -> &Self {
+        self.script().cookie = Some(Cookie::new(text));
+        self
+    }
+
+    /// The next expected call is `method`; it returns `result`.
+    pub fn reply(&self, method: Method, result: Value) -> &Self {
+        self.script()
+            .steps
+            .push_back(Step::Answer(method, Ok(result.to_string())));
+        self
+    }
+
+    /// The next expected call is `method`; it fails so.
+    pub fn fail(&self, method: Method, failure: Failure) -> &Self {
+        self.script()
+            .steps
+            .push_back(Step::Answer(method, Err(failure)));
+        self
+    }
+
+    /// The next call waits until the returned sender sends (or is dropped).
+    pub fn hold(&self) -> Sender<()> {
+        let (tx, rx) = channel();
+        self.script().steps.push_back(Step::Hold(rx));
+        tx
+    }
+
+    /// Drop what is left of the script.
+    pub fn clear(&self) {
+        self.script().steps.clear();
+    }
+
+    /// A Connect that passes checks 1 to 9 on Core 31.1, its tip at `now`.
+    pub fn synced(self, now: u64) -> Self {
+        self.synced_but(now, Method::GetBlockchainInfo, synced_chain_info(now))
+    }
+
+    /// [`Self::synced`], but `method` returns `result`.
+    pub fn synced_but(self, now: u64, method: Method, result: Value) -> Self {
+        self.connect_script(now, method, Ok(result))
+    }
+
+    /// [`Self::synced`], but `method` fails so.
+    pub fn synced_failing(self, now: u64, method: Method, failure: Failure) -> Self {
+        self.connect_script(now, method, Err(failure))
+    }
+
+    fn connect_script(self, now: u64, method: Method, swap: Result<Value, Failure>) -> Self {
+        if self.script().cookie.is_none() {
+            self.cookie("__cookie__:aaaa");
+        }
+        let mut swap = Some(swap);
+        for (m, v) in [
+            (
+                Method::GetNetworkInfo,
+                serde_json::json!({ "version": 310_100, "subversion": "/Satoshi:31.1.0/" }),
+            ),
+            (Method::GetBlockchainInfo, synced_chain_info(now)),
+            (Method::ListWallets, serde_json::json!([])),
+        ] {
+            let r = if m == method {
+                swap.take().unwrap_or(Ok(v))
+            } else {
+                Ok(v)
+            };
+            match r {
+                Ok(v) => self.reply(m, v),
+                Err(f) => self.fail(m, f),
+            };
+        }
+        self
+    }
+
+    /// Everything it received, in order.
+    pub fn events(&self) -> Vec<Event> {
+        self.script().events.clone()
+    }
+
+    /// The methods it was called with, in order.
+    pub fn calls(&self) -> Vec<Method> {
+        self.script()
+            .events
+            .iter()
+            .filter_map(|e| match e {
+                Event::Call { method, .. } => Some(*method),
+                Event::ReadCookie => None,
+            })
+            .collect()
+    }
+
+    /// The values of every job made from it, in order.
+    pub fn made_jobs(&self) -> Vec<NodeValues> {
+        self.script().jobs.clone()
+    }
+
+    /// A node factory: each job gets this script (and is recorded).
+    pub fn factory(&self) -> impl Fn(&NodeValues) -> Box<dyn Core + Send> + 'static {
+        let me = self.clone();
+        move |v: &NodeValues| -> Box<dyn Core + Send> {
+            me.script().jobs.push(v.clone());
+            Box::new(me.clone())
+        }
+    }
+}
+
+impl Core for ScriptedCore {
+    fn read_cookie(&mut self) -> Result<Cookie, Failure> {
+        let mut s = self.script();
+        s.events.push(Event::ReadCookie);
+        s.cookie.clone().ok_or(Failure::CookieUnreadable)
+    }
+
+    fn call(&mut self, wallet: Option<&str>, method: Method, params: Vec<Value>) -> CallResult {
+        let hold = {
+            let mut s = self.script();
+            s.events.push(Event::Call {
+                wallet: wallet.map(str::to_owned),
+                method,
+                params,
+            });
+            match s.steps.front() {
+                Some(Step::Hold(_)) => match s.steps.pop_front() {
+                    Some(Step::Hold(rx)) => Some(rx),
+                    _ => None,
+                },
+                _ => None,
+            }
+        };
+        if let Some(rx) = hold {
+            // Waits for the test's go (a plain receive, no timeout).
+            let _ = rx.recv();
+        }
+        let mut s = self.script();
+        match s.steps.front() {
+            Some(Step::Answer(m, _)) if *m == method => match s.steps.pop_front() {
+                Some(Step::Answer(_, Ok(text))) => {
+                    RawValue::from_string(text).map_err(|_| Failure::Http { status: 200 })
+                }
+                Some(Step::Answer(_, Err(f))) => Err(f),
+                _ => Err(Failure::NoReply),
+            },
+            _ => Err(Failure::NoReply),
+        }
+    }
+}

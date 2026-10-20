@@ -22,7 +22,12 @@ fn every_wizard_state_names_its_controls_and_meets_44px() {
     let mut failures = Vec::new();
     for shot in wizard::SHOTS {
         let app = AppWindow::new().unwrap();
-        let view = shell::install(&app, fixtures::profiles());
+        let view = shell::install(
+            &app,
+            fixtures::profiles(),
+            Box::new(refugium_node::fake::ScriptedCore::new().factory()),
+            std::rc::Rc::new(mr_gui::clock::InstantClock::new()),
+        );
         (shot.set)(&view, &app);
         app.show().unwrap();
         // Tall enough that the testing API sees every control (it skips

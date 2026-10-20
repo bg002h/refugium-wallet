@@ -94,6 +94,8 @@ export component IceButton inherits Rectangle {
     in property <bool> icon-only: false;
     in property <bool> primary: false;
     in property <bool> amber: false;
+    // Plan lane D23 (D23-2): a disabled button draws dimmed and does nothing.
+    in property <bool> enabled: true;
     callback clicked;
     min-height: Theme.min-target;
     min-width: Theme.min-target;
@@ -105,9 +107,11 @@ export component IceButton inherits Rectangle {
         : (touch.has-hover ? Theme.button-hover : transparent);
     border-width: root.primary || root.amber ? 0px : 1px;
     border-color: Theme.control-edge;
+    opacity: root.enabled ? 1 : 0.5;
     accessible-role: button;
     accessible-label: root.label;
-    accessible-action-default => { root.clicked(); }
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
     forward-focus: focus;
     focus := FocusScope {
         // 12 px beyond the control: Slint scrolls the focused item's own
@@ -115,15 +119,16 @@ export component IceButton inherits Rectangle {
         x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
         key-pressed(e) => {
             if (e.text == " " || e.text == Key.Return) {
-                root.clicked();
+                if (root.enabled) { root.clicked(); }
                 return accept;
             }
             reject
         }
     }
     touch := TouchArea {
+        enabled: root.enabled;
         clicked => { focus.focus(); root.clicked(); }
-        mouse-cursor: pointer;
+        mouse-cursor: root.enabled ? pointer : default;
     }
     HorizontalLayout {
         padding-left: root.icon-only ? 13px : 18px;

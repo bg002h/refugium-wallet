@@ -506,7 +506,7 @@ line reads "pending" until the owning thread files the primary entry.
   `design/agent-reports/gui-plan-d24-refold.md`).
 - build M-1 [D23-2]: the `regtest` gate's `cargo tree … -e normal,build,features` excludes dev-dependencies; add a `git grep -n 'test-regtest' -- '*Cargo.toml'` check.
 - build M-2 [D23-8]: no commit shape or owner for a signet-walk divergence that earns a change.
-- tests M-1 [D23-2]: Node screen Port: a text that is not a number from 1 to 65535 has no decided text or state.
+- tests M-1 [D23-2]: Node screen Port: a text that is not a number from 1 to 65535 has no decided text or state. [decided by D23-2 STOP 1, PROVISIONAL: `gui-d23-2-provisional-stops`]
 - tests M-2 [D23-4]: "Line <n>" and "Entry <n>" after blank lines are dropped: whether `<n>` counts the dropped ones.
 - tests M-3 [D23-3]: §8.3 Tokens after a row is removed: whether later tokens renumber.
 - tests M-4 [settled by draft 24 (MD24-9: row R10 has no Retry)]: R10's Retry and the facts.
@@ -632,7 +632,7 @@ line reads "pending" until the owning thread files the primary entry.
   reconciliation"); still deferred
 - Source: review r2 of draft 24, slice node-restore
   (`design/agent-reports/ui-spec-d24-r2-node-restore.md`); not fixed (0C/0I, PR #22 merges).
-- M-1 [pre-existing] At a Connect, a call after check 2 that gets no HTTP reply (Core stops between two of the Connect's calls) is "any other failure" (L612), so the state is Node error. But Node error's text template has a slot only for an HTTP status or an RPC error. Conditions: Core stops within the milliseconds between two calls of one Connect. It fails closed, with Retry. [→ D23-2]
+- M-1 [pre-existing] At a Connect, a call after check 2 that gets no HTTP reply (Core stops between two of the Connect's calls) is "any other failure" (L612), so the state is Node error. But Node error's text template has a slot only for an HTTP status or an RPC error. Conditions: Core stops within the milliseconds between two calls of one Connect. It fails closed, with Retry. [→ D23-2] [decided by D23-2 STOP 2, BOUND: U2 or U3 on any call of the Connect, `design/agent-reports/gui-d23-2-stops-decided.md`; `stop_2_later_call_no_reply_is_check_2`]
 - M-2 [pre-existing] HTTP 503 "Work queue depth exceeded" (`src/httpserver.cpp` v31.1 L255-257) is classed as U3, "Bitcoin Core is shutting down". After a Connect it is R4, so E18 clears "scanned" and the next run rescans the whole chain. Conditions: another RPC client queues 100 or more requests, during one of Refugium's calls. It fails closed. [→ D23-2]
 - M-3 [r1-fold] After R14 the node state stays Synced, so the status bar reads "Synced" beside a job's "Your node is still syncing …" or tip-old text. This is text only. [→ D23-2]
 - M-4 [r1-fold] "The session tip is the latest tip a job read" (L771) does not say whether a `getblockchaininfo` that failed R14 updates it, or whether a Balance read's does. The read is not listed as "the tip". Only Create step 3's path line uses the session tip, and that line does not depend on the tip (MD24-8), so this fails closed. [→ D23-2]
@@ -679,9 +679,37 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: deferred-minor
 - Owning phase: M-1 the phase that first calls `round_fields::install` (D23-2 or D23-3); M-4 D23-8 (per-screen checks); M-2, M-3 (secret-handling class), N-1, N-2 ownerless
 - Source: whole-diff review, `design/agent-reports/whole-diff-gui-d23-1.md` (full text there); not fixed.
-- M-1 [build] `RoundBridge.guard`'s uninstalled default passes seed words through; make it fail closed or install in `shell::install`, with a seed-rule assertion on a real round field.
+- M-1 [build] `RoundBridge.guard`'s uninstalled default passes seed words through; make it fail closed or install in `shell::install`, with a seed-rule assertion on a real round field. Closed by D23-2's GREEN 2 (8c98f08): both. `FieldEdit` is `accepted` (default false: with no guard a field refuses and clears), `shell::install` installs the guard with the system clipboard, and the added row `node_fields_take_seed_rule` (`crates/mr-gui/tests/node_screen.rs`) asserts the rule on the Node screen's Cookie file and Port fields.
 - M-2 [build] Seed rule misses numbered-list and comma-separated seed layouts (secret-handling class).
 - M-3 [build] `ms1` matched only at a token's start (`@0=ms1…`, `"ms1…"` pass; secret-handling class).
 - M-4 [plan] No row asserts `MrPanel`'s amber failure lines, warning icon or per-line selectability at the widget.
 - N-1 [build] `RoundPartsWindow` test window ships in the binary.
 - N-2 [build] `legend` uses `contains`, so `--keys-file` would show the `--keys` line (unreachable this round).
+
+## gui-d23-2-provisional-stops
+
+- Tier: build (lane D23, phase D23-2)
+- Owner: Brian (ratify or switch)
+- Status: owed-to-brian
+- Owning phase: D23-2 (decided and built there; a switch is a later build commit)
+- Source: `design/agent-reports/gui-d23-2-stops-decided.md`, deciding
+  `gui-d23-2-stop-1.md` and `gui-d23-2-stop-3.md` (STOP 2 was BOUND by the spec
+  and is not listed). Decided by the coordinator's decision agent under the D23
+  autonomy, not by Brian.
+- STOP 1 (Port): accepted when the text, spaces removed at both ends, is digits only and from 1 to 65535; otherwise "Port: from 1 to 65535." under the field (§12.3 Fee rate's form), Connect and every Retry disabled, no call, state unchanged. Alternative: no text, or other words. Switch: `refugium_node::node::PORT_REFUSAL` (the words) or `Node::port_refusal` returning `None` (no text); rows `stop_1_port_accepts_1_to_65535`, `stop_1_node_screen_port_refusal`.
+- STOP 3a (text forms): the HTTP status as `HTTP 500`; an RPC error as its code, a space, its message (`-5 Invalid Bitcoin address`). Alternative: A2 `HTTP 500 Internal Server Error` and `error -5: …`, or A3 `500` and `-5: …`. Switch: `refugium_node::reply::http_status_text` and `error_detail`; rows `stop_3_node_error_detail_form`, `stop_3_reply_detail_forms`.
+- STOP 3b (check 9's join): a line break between mr's line and "Refugium needs an unpruned node.". Alternative: one space. Switch: `refugium_node::checks::PRUNED_TEXT`'s `\n`; rows `check_9_pruned`, `node_screen_state_text_and_retry` (the check 9 case).
+- STOP 3c (a null-`error` result missing a field a check reads, or of another type): as a body that is not a JSON-RPC reply at HTTP 200 (Node error at a Connect, R10 on a job's tip read). Alternative: a state or text of its own. Switch: the two `let … else` arms in `refugium_node::checks::connect` and the `chain_info` `None` arm in `reply::classify`; rows `stop_3_result_missing_field_is_http_200`, `stop_3_reply_detail_forms`.
+
+## gui-d23-2-whole-diff-deferred-minors
+
+- Tier: build (lane D23, phase D23-2)
+- Status: deferred-minor
+- Owning phase: M-3 D23-3; M-5 rides with `gui-d23-2-provisional-stops` (owed to Brian); M-1, M-2, M-4, N-1..N-3 ownerless
+- Source: whole-diff review, `design/agent-reports/whole-diff-gui-d23-2.md` (full text there); not fixed.
+- M-1 [build] `http.rs` `read_reply` sizes the body from Content-Length / chunk size with no cap; `n + 2` unchecked (security plugin flag, graded Minor).
+- M-2 [plan] `connect_timeout_is_10s` does not pin that the configured timeout is the one used.
+- M-3 [build] The Node screen gates its fields and job line on a Connect only; other jobs (D23-3 on) need the same gate.
+- M-4 [build] Check 4's text names Core before 22.0 wrongly ("Core 21.1" for 0.21.1).
+- M-5 [build] STOP 2's BOUND reading is weaker for a non-JSON 503 reply; Brian should see it with the provisional stops.
+- N-1 [build, metrics], N-2 [build] (cleared Cookie file field holds ""), N-3 [plan] (`reply_r14_tip_check` wording): see the report.

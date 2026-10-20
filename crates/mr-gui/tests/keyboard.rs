@@ -76,7 +76,12 @@ fn traverse(app: &AppWindow, window: &MinimalSoftwareWindow) -> Vec<String> {
 fn keyboard_only_from_start_to_a_screen() {
     let window = screenshot::headless_window().unwrap();
     let app = AppWindow::new().unwrap();
-    std::mem::forget(shell::install(&app, fixtures::profiles()));
+    std::mem::forget(shell::install(
+        &app,
+        fixtures::profiles(),
+        Box::new(refugium_node::fake::ScriptedCore::new().factory()),
+        std::rc::Rc::new(mr_gui::clock::InstantClock::new()),
+    ));
     app.show().unwrap();
     screenshot::capture(&window, WIDE, 1.0);
     assert!(
@@ -84,12 +89,21 @@ fn keyboard_only_from_start_to_a_screen() {
         "no ring before the keyboard is used"
     );
 
-    // Start screen: five profiles and two actions.
+    // Start screen (PMD-6, rewritten in D23-2): its two buttons.
     let order = traverse(&app, &window);
-    assert_eq!(order.len(), 7);
-    assert_eq!(order[0], "Open profile Family vault, Mainnet");
-    // The traversal left focus on the first profile; Return opens it.
+    assert_eq!(order.len(), 2);
+    assert_eq!(
+        order,
+        ["Open a setup from its plates", "Connect to your node"]
+    );
+    // Return on "Connect to your node" opens the Node screen.
+    while focused(&app, &window).label != "Connect to your node" {
+        tab(app.window());
+    }
     enter(app.window());
+    assert_eq!(app.global::<ShellBridge>().get_route(), Route::Node);
+    // The stand-in shell, through its hook.
+    app.invoke_open_profile(0);
     assert_eq!(app.global::<ShellBridge>().get_route(), Route::Overview);
 
     // Shell: the icon-only switch, the seven destinations and the dashboard's

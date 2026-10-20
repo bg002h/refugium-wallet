@@ -26,6 +26,8 @@ pub enum Route {
     OpenFromPlates,
     /// Start screen: report a lost or compromised Refugium computer (UI §7; plan U6).
     ReportCompromise,
+    /// Start screen: "Connect to your node", the Node screen (UI §4.2.1; lane D23).
+    Node,
 }
 
 impl Route {
@@ -54,6 +56,7 @@ impl Route {
             Route::CreateWizard => "New setup",
             Route::OpenFromPlates => "Open a setup from its plates",
             Route::ReportCompromise => "Report a lost or compromised Refugium computer",
+            Route::Node => "Node",
         }
     }
 
@@ -61,7 +64,7 @@ impl Route {
     pub fn needs_profile(self) -> bool {
         !matches!(
             self,
-            Route::Start | Route::OpenFromPlates | Route::ReportCompromise
+            Route::Start | Route::OpenFromPlates | Route::ReportCompromise | Route::Node
         )
     }
 }

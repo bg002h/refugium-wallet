@@ -1,0 +1,243 @@
+//! "One Core job at a time" (UI §4.2.1, Brian's ruling (A)): every call
+//! belongs to exactly one job, and at most one job runs. A job ends when its
+//! last call has returned, or when a row of "Replies after Connect" ends it;
+//! after that it sends nothing.
+
+use serde_json::Value;
+use serde_json::value::RawValue;
+
+use crate::checks;
+use crate::core::{Core, Method};
+use crate::node::{Clock, Ticket, Tip};
+use crate::reply::{self, CallContext, Reply};
+
+/// The seven jobs of the jobs table.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum JobKind {
+    /// The start-up try, the Node screen's Connect, a node state's Retry.
+    Connect,
+    /// Restore step 5's Check.
+    Check,
+    /// §12.1 step 6's items 2 to 7.
+    Run,
+    /// Create step 4's Mint, and a consent tick at step 4.
+    Mint,
+    /// Opening Balance; its Refresh.
+    BalanceRead,
+    /// Opening Receive; its Refresh.
+    ReceiveRead,
+    /// Send's "Build PSBT".
+    Build,
+}
+
+impl JobKind {
+    /// Every job, in the jobs table's order.
+    pub const ALL: [JobKind; 7] = [
+        JobKind::Connect,
+        JobKind::Check,
+        JobKind::Run,
+        JobKind::Mint,
+        JobKind::BalanceRead,
+        JobKind::ReceiveRead,
+        JobKind::Build,
+    ];
+
+    /// The job's line, shown beside every input that starts a job while it runs.
+    pub fn line(self) -> &'static str {
+        match self {
+            JobKind::Connect => "Refugium is connecting to Bitcoin Core.",
+            JobKind::Check => {
+                "mr is checking this setup. The card, plates and seat checks can change when it ends."
+            }
+            JobKind::Run => {
+                "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks \
+                 can change when it ends."
+            }
+            JobKind::Mint => "Refugium is minting the card.",
+            JobKind::BalanceRead => "Refugium is reading this setup's amounts from Bitcoin Core.",
+            JobKind::ReceiveRead => "Refugium is finding an unused address.",
+            JobKind::Build => "Refugium is building the PSBT.",
+        }
+    }
+
+    /// Whether its first call is `getblockchaininfo`, held to checks 5 to 7
+    /// (row R14; "The node at each job's start").
+    pub fn reads_tip(self) -> bool {
+        matches!(
+            self,
+            JobKind::Check
+                | JobKind::Mint
+                | JobKind::BalanceRead
+                | JobKind::ReceiveRead
+                | JobKind::Build
+        )
+    }
+
+    /// Whether that read is "the tip" the session tip follows (UI §4.2.1:
+    /// "The tip a Check, a Mint, a Receive read or a Build uses").
+    pub fn sets_session_tip(self) -> bool {
+        matches!(
+            self,
+            JobKind::Check | JobKind::Mint | JobKind::ReceiveRead | JobKind::Build
+        )
+    }
+
+    /// The job's own button, for row R14's text.
+    pub fn button(self) -> Option<&'static str> {
+        match self {
+            JobKind::Check => Some("Check"),
+            JobKind::Mint => Some("Mint"),
+            JobKind::BalanceRead | JobKind::ReceiveRead => Some("Refresh"),
+            JobKind::Build => Some("Build PSBT"),
+            JobKind::Connect | JobKind::Run => None,
+        }
+    }
+}
+
+/// The lock was held: the running job and its line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Busy {
+    /// The job that holds the lock.
+    pub running: JobKind,
+    /// Its line, verbatim.
+    pub line: &'static str,
+}
+
+/// Proof of holding the lock; given back to release it.
+#[derive(Debug)]
+pub struct JobToken {
+    kind: JobKind,
+}
+
+impl JobToken {
+    /// The job that holds it.
+    pub fn kind(&self) -> JobKind {
+        self.kind
+    }
+}
+
+/// At most one job at a time, of any kind.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct JobLock {
+    running: Option<JobKind>,
+}
+
+impl JobLock {
+    /// Take the lock for a job of `kind`, or say which job holds it.
+    pub fn take(&mut self, kind: JobKind) -> Result<JobToken, Busy> {
+        match self.running {
+            Some(running) => Err(Busy {
+                running,
+                line: running.line(),
+            }),
+            None => {
+                self.running = Some(kind);
+                Ok(JobToken { kind })
+            }
+        }
+    }
+
+    /// Give the lock back.
+    pub fn release(&mut self, token: JobToken) {
+        if self.running == Some(token.kind) {
+            self.running = None;
+        }
+    }
+
+    /// The job that holds it.
+    pub fn running(&self) -> Option<JobKind> {
+        self.running
+    }
+}
+
+/// How a job other than a Connect ended.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct JobEnd {
+    /// The reply whose row ended it; `None` when its last call returned.
+    pub reply: Option<Reply>,
+    /// The tip its first call read, when that read is the tip and passed
+    /// checks 5 to 7.
+    pub tip: Option<Tip>,
+}
+
+/// A job other than a Connect, running: each call goes through the replies
+/// table, and once a row has ended the job no call of it is sent.
+pub struct JobRun<'a> {
+    ticket: &'a Ticket,
+    core: &'a mut dyn Core,
+    clock: &'a dyn Clock,
+    calls: usize,
+    ended: Option<Reply>,
+    tip: Option<Tip>,
+}
+
+impl<'a> JobRun<'a> {
+    /// The job the ticket names, on this Core.
+    pub fn new(ticket: &'a Ticket, core: &'a mut dyn Core, clock: &'a dyn Clock) -> Self {
+        JobRun {
+            ticket,
+            core,
+            clock,
+            calls: 0,
+            ended: None,
+            tip: None,
+        }
+    }
+
+    /// One call. `Ok` is row R11's result; `Err` is any other row's reply
+    /// (R6's `GoOnAtItem4` does not end the job). After the job has ended,
+    /// every call returns the reply that ended it and sends nothing.
+    pub fn call(
+        &mut self,
+        wallet: Option<&str>,
+        method: Method,
+        params: Vec<Value>,
+    ) -> Result<Box<RawValue>, Reply> {
+        if let Some(r) = &self.ended {
+            return Err(r.clone());
+        }
+        let kind = self.ticket.kind();
+        let first = self.calls == 0;
+        self.calls += 1;
+        let result = self.core.call(wallet, method, params);
+        let values = self.ticket.values();
+        let ctx = CallContext {
+            kind,
+            method,
+            first,
+            port: values.port,
+            cookie_file: &values.cookie_file,
+            network: self.ticket.network(),
+        };
+        let r = reply::classify(&ctx, &result, self.clock);
+        match (r, result) {
+            (Reply::Used, Ok(raw)) => {
+                if first && method == Method::GetBlockchainInfo && kind.sets_session_tip() {
+                    self.tip = checks::chain_info(&raw).and_then(|i| {
+                        checks::tip_checks(&i, self.ticket.network(), self.clock).ok()
+                    });
+                }
+                Ok(raw)
+            }
+            (r, _) => {
+                if r.ends_job() {
+                    self.ended = Some(r.clone());
+                }
+                Err(r)
+            }
+        }
+    }
+
+    /// Whether a row has ended it.
+    pub fn has_ended(&self) -> bool {
+        self.ended.is_some()
+    }
+
+    /// How it ended, for [`crate::node::Node::finish_job`].
+    pub fn end(self) -> JobEnd {
+        JobEnd {
+            reply: self.ended,
+            tip: self.tip,
+        }
+    }
+}

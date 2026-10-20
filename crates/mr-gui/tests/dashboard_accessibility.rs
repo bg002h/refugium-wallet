@@ -66,7 +66,12 @@ fn every_dashboard_state_is_named_and_meets_44px() {
     let window = screenshot::headless_window().unwrap();
     for shot in states() {
         let app = AppWindow::new().unwrap();
-        let view = shell::install(&app, fixtures::profiles());
+        let view = shell::install(
+            &app,
+            fixtures::profiles(),
+            Box::new(refugium_node::fake::ScriptedCore::new().factory()),
+            std::rc::Rc::new(mr_gui::clock::InstantClock::new()),
+        );
         (shot.set)(&view, &app);
         app.show().unwrap();
         screenshot::capture(&window, shot.size, 1.0);
@@ -150,7 +155,12 @@ fn keyboard_only_reaches_every_dashboard_control() {
     let window = screenshot::headless_window().unwrap();
     for shot in states() {
         let app = AppWindow::new().unwrap();
-        let view = shell::install(&app, fixtures::profiles());
+        let view = shell::install(
+            &app,
+            fixtures::profiles(),
+            Box::new(refugium_node::fake::ScriptedCore::new().factory()),
+            std::rc::Rc::new(mr_gui::clock::InstantClock::new()),
+        );
         (shot.set)(&view, &app);
         app.show().unwrap();
         // List every control on a window tall enough to show the whole page,

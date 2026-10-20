@@ -21,9 +21,14 @@ fn app() -> AppWindow {
     // (it skips elements a Flickable clips away).
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 4000.0));
-    std::mem::forget(shell::install(&app, fixtures::profiles()));
+    std::mem::forget(shell::install(
+        &app,
+        fixtures::profiles(),
+        Box::new(refugium_node::fake::ScriptedCore::new().factory()),
+        std::rc::Rc::new(mr_gui::clock::InstantClock::new()),
+    ));
     app.show().unwrap();
-    by_label(&app, "Open profile Family vault, Mainnet").invoke_accessible_default_action();
+    app.invoke_open_profile(0);
     by_label(&app, "New setup").invoke_accessible_default_action();
     assert_eq!(route(&app), Route::CreateWizard);
     app
@@ -520,8 +525,7 @@ fn next_start_guidance_on_the_profile_that_stores_it() {
             .any(|n| n.label.starts_with("WORK IN PROGRESS"))
     );
     by_label(&app, "Switch profile").invoke_accessible_default_action();
-    by_label(&app, "Open profile Testnet practice, Testnet (testnet4)")
-        .invoke_accessible_default_action();
+    app.invoke_open_profile(2);
     by_label(&app, "New setup").invoke_accessible_default_action();
     assert!(has_label(&app, &format!("WORK IN PROGRESS: {text}")));
     // The draft follows the profile's unit (review M2).

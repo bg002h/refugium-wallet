@@ -16,7 +16,12 @@ fn app() -> AppWindow {
     let app = AppWindow::new().unwrap();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 1080.0));
-    std::mem::forget(shell::install(&app, fixtures::profiles()));
+    std::mem::forget(shell::install(
+        &app,
+        fixtures::profiles(),
+        Box::new(refugium_node::fake::ScriptedCore::new().factory()),
+        std::rc::Rc::new(mr_gui::clock::InstantClock::new()),
+    ));
     app.show().unwrap();
     app
 }
@@ -27,28 +32,37 @@ fn route(app: &AppWindow) -> Route {
 
 #[test]
 fn start_screen_lists_every_profile() {
+    // Rewritten in D23-2 (plan lane D23, "Existing tests and goldens"; PMD-6,
+    // UI §6 "This round"): no profile picker and no lost-computer report;
+    // "Connect to your node" and "Open a setup from its plates".
     let app = app();
     assert_eq!(route(&app), Route::Start);
-    for label in [
-        "Open profile Family vault, Mainnet",
-        "Open profile Signet rehearsal, Signet",
-        "Open profile Testnet practice, Testnet (testnet4)",
-        "Open profile Old testnet, Testnet (testnet3)",
-        "Open profile Regtest lab, Regtest",
-    ] {
-        assert!(has_label(&app, label), "{label}");
-    }
+    assert!(has_label(&app, "Connect to your node"));
     assert!(has_label(&app, "Open a setup from its plates"));
-    assert!(has_label(
+    let nodes = common::dump(&app);
+    assert!(
+        !nodes.iter().any(|n| n.label.starts_with("Open profile ")),
+        "no profile picker"
+    );
+    assert!(!has_label(
         &app,
         "Report a lost or compromised Refugium computer"
     ));
+    let buttons: Vec<&str> = nodes
+        .iter()
+        .filter(|n| n.role == i_slint_backend_testing::AccessibleRole::Button)
+        .map(|n| n.label.as_str())
+        .collect();
+    assert_eq!(
+        buttons,
+        ["Open a setup from its plates", "Connect to your node"]
+    );
 }
 
 #[test]
 fn opening_a_profile_lands_on_overview_and_back() {
     let app = app();
-    by_label(&app, "Open profile Family vault, Mainnet").invoke_accessible_default_action();
+    app.invoke_open_profile(0);
     assert_eq!(route(&app), Route::Overview);
     assert_eq!(app.get_active_profile().name, "Family vault");
     // Mainnet: no network band (UI §4.2).
@@ -71,7 +85,7 @@ fn opening_a_profile_lands_on_overview_and_back() {
 #[test]
 fn sidebar_navigates_in_the_specs_order() {
     let app = app();
-    by_label(&app, "Open profile Family vault, Mainnet").invoke_accessible_default_action();
+    app.invoke_open_profile(0);
     let tabs: Vec<String> = common::dump(&app)
         .into_iter()
         .filter(|n| n.role == i_slint_backend_testing::AccessibleRole::Tab)
@@ -109,7 +123,7 @@ fn sidebar_navigates_in_the_specs_order() {
 #[test]
 fn signet_profile_shows_the_band_naming_the_network() {
     let app = app();
-    by_label(&app, "Open profile Signet rehearsal, Signet").invoke_accessible_default_action();
+    app.invoke_open_profile(1);
     assert_eq!(app.get_band(), "Signet");
     assert!(has_label(&app, "Network: Signet"));
 }
@@ -118,8 +132,7 @@ fn signet_profile_shows_the_band_naming_the_network() {
 fn testnet4_profile_shows_its_chain_label() {
     // Plan U1 Done-when: a testnet profile bound to `testnet4` shows that label.
     let app = app();
-    by_label(&app, "Open profile Testnet practice, Testnet (testnet4)")
-        .invoke_accessible_default_action();
+    app.invoke_open_profile(2);
     assert!(has_label(&app, "Network: Testnet · testnet4"));
     assert!(has_label(&app, "Testnet · testnet4"));
     assert!(
@@ -136,10 +149,10 @@ fn testnet3_profile_on_core_27_shows_the_spec_text_verbatim() {
     let text = "Your node is Core 27.2: this profile uses testnet3, which Bitcoin Core 28.0 \
                 deprecated; testnet4 needs Core 28.0 or newer.";
     let app = app();
-    // On the start screen, with the profile.
-    assert!(has_label(&app, text));
-    by_label(&app, "Open profile Old testnet, Testnet (testnet3)")
-        .invoke_accessible_default_action();
+    // Rewritten in D23-2 (PMD-6): the start screen shows no profile, so not
+    // its text either (it was "On the start screen, with the profile").
+    assert!(!has_label(&app, text));
+    app.invoke_open_profile(3);
     // And with the open profile, beside the chain label.
     assert!(has_label(&app, text));
     assert!(has_label(&app, "Network: Testnet · testnet3"));
@@ -148,7 +161,7 @@ fn testnet3_profile_on_core_27_shows_the_spec_text_verbatim() {
 #[test]
 fn new_setup_opens_the_wizard_and_cancel_returns() {
     let app = app();
-    by_label(&app, "Open profile Family vault, Mainnet").invoke_accessible_default_action();
+    app.invoke_open_profile(0);
     by_label(&app, "New setup").invoke_accessible_default_action();
     assert_eq!(route(&app), Route::CreateWizard);
     by_label(&app, "Leave for now").invoke_accessible_default_action();
@@ -201,8 +214,7 @@ fn start_flows_show_no_profile_chrome() {
     by_label(&app, "Back to start").invoke_accessible_default_action();
     assert_eq!(route(&app), Route::Start);
     // After a testnet profile was open and closed.
-    by_label(&app, "Open profile Old testnet, Testnet (testnet3)")
-        .invoke_accessible_default_action();
+    app.invoke_open_profile(3);
     assert_eq!(app.get_band(), "Testnet · testnet3");
     by_label(&app, "Switch profile").invoke_accessible_default_action();
     by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
@@ -210,10 +222,10 @@ fn start_flows_show_no_profile_chrome() {
     assert_no_profile_chrome(&app, &["Old testnet"]);
     assert!(has_label(&app, "Open a setup from its plates"));
     by_label(&app, "Back to start").invoke_accessible_default_action();
-    by_label(&app, "Open profile Family vault, Mainnet").invoke_accessible_default_action();
+    app.invoke_open_profile(0);
     by_label(&app, "Switch profile").invoke_accessible_default_action();
-    by_label(&app, "Report a lost or compromised Refugium computer")
-        .invoke_accessible_default_action();
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::ReportCompromise);
     assert_eq!(route(&app), Route::ReportCompromise);
     assert_no_profile_chrome(&app, &["Family vault"]);
 }
@@ -225,7 +237,7 @@ fn narrow_footer_keeps_the_tagline() {
     let app = app();
     app.window()
         .set_size(slint::LogicalSize::new(720.0, 1080.0));
-    by_label(&app, "Open profile Signet rehearsal, Signet").invoke_accessible_default_action();
+    app.invoke_open_profile(1);
     let tagline: Vec<common::Node> = common::dump(&app)
         .into_iter()
         .filter(|n| n.label == "Cold keys stay on your signers and plates")

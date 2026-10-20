@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# scripts/regtest.sh <core-bin-dir>: the regtest rows on one Bitcoin Core (plan lane D23).
+set -uo pipefail
+EXPECT_310100=2
+EXPECT_260000=1
+dir=${1:?usage: scripts/regtest.sh <core-bin-dir>}
+first=$("$dir/bitcoind" -version 2> /dev/null | head -n 1)
+case $first in
+  *v31.1.0*) v=310100; expect=$EXPECT_310100
+             FILTER='test(/^regtest_/) - test(=regtest_core26_checks_pass)' ;;
+  *v26.0.0*) v=260000; expect=$EXPECT_260000
+             FILTER='test(=regtest_core26_checks_pass) | test(=regtest_restore_fresh_watching)' ;;
+  *) echo "regtest: $dir: not Core 31.1.0 or 26.0.0"; exit 1 ;;
+esac
+export RW_BITCOIN_BIN=$dir RW_REQUIRE_BITCOIND=1 RW_CORE_VERSION=$v
+mkdir -p target
+log=target/regtest-$v.log
+cargo nextest run --locked -p refugium-node -p refugium-view \
+  --features refugium-node/test-regtest,refugium-view/test-regtest \
+  --run-ignored only --no-fail-fast --no-tests=fail -E "$FILTER" > "$log" 2>&1
+status=$?
+if [ "$status" != 0 ]; then
+  grep -E '^ +FAIL ' "$log" | sed 's/^ */regtest: /' | sort -u
+  echo "regtest: Core $v: nextest exited $status (log: $log)"
+  exit 1
+fi
+summary=$(grep -E '^ +Summary \[' "$log" | tail -n 1)
+n=; p=
+if [[ $summary =~ \]\ +([0-9]+)\ tests?\ run:\ ([0-9]+)\ passed ]]; then
+  n=${BASH_REMATCH[1]}; p=${BASH_REMATCH[2]}
+fi
+if [ "$n" != "$expect" ] || [ "$p" != "$expect" ]; then
+  echo "regtest: Core $v: ${n:-no} rows run, ${p:-no} passed, expected $expect (log: $log)"
+  exit 1
+fi
+echo "regtest: Core $v: $p of $expect rows passed"

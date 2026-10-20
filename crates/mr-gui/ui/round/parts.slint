@@ -8,10 +8,13 @@
 import { Theme } from "../theme.slint";
 import { ActionNotice, FocusRing, Heading, IceButton, Icon, Panel } from "../widgets.slint";
 
-// What Rust's guard decided for one edit.
+// What Rust's guard decided for one edit. Fails closed: the default (no
+// guard installed) refuses and clears (FOLLOWUPS
+// gui-d23-1-whole-diff-deferred-minors M-1).
 export struct FieldEdit {
-    // Whether the seed rule refused it: the field then holds `text` ("").
-    refused: bool,
+    // Whether the seed rule let it through; otherwise the field then holds
+    // `text` ("").
+    accepted: bool,
     text: string,
     // The rule's text after a refusal, else empty.
     message: string,
@@ -54,7 +57,8 @@ export component GuardedField inherits VerticalLayout {
     in property <bool> enabled: true;
     in-out property <string> text;
     out property <string> message;
-    // After every edit the rule let through.
+    // After every edit, with the text the field then holds (empty after a
+    // refusal).
     callback edited(string);
     forward-focus: input;
     spacing: 6px;
@@ -80,6 +84,7 @@ export component GuardedField inherits VerticalLayout {
             single-line: !root.multi-line;
             wrap: root.multi-line ? word-wrap : no-wrap;
             enabled: root.enabled;
+            accessible-enabled: root.enabled;
             font-family: Theme.mono;
             font-size: Theme.body-min;
             color: Theme.text;
@@ -88,11 +93,10 @@ export component GuardedField inherits VerticalLayout {
                 // Rust decides what the field holds after this edit.
                 let r = RoundBridge.guard(self.text);
                 root.message = r.message;
-                if (r.refused) {
+                if (!r.accepted) {
                     self.text = r.text;
-                } else {
-                    root.edited(self.text);
                 }
+                root.edited(self.text);
             }
         }
         if input.has-focus: FocusRing {

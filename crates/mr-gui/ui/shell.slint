@@ -8,6 +8,7 @@ import { StartScreen } from "start.slint";
 import { PlaceholderScreen } from "screens/placeholder.slint";
 import { DashboardScreen } from "dashboard/dashboard.slint";
 import { CreateWizardScreen } from "wizard/create.slint";
+import { NodeBridge, NodeScreen } from "round/node.slint";
 
 component Sidebar inherits Rectangle {
     in property <ProfileItem> profile;
@@ -240,13 +241,33 @@ export component AppWindow inherits Window {
     property <bool> narrow: root.width < Theme.narrow-below;
 
     IceGround {
-        if ShellBridge.route == Route.start: StartScreen {
-            profiles: root.profiles;
-            open-profile(i) => { root.open-profile(i); }
-            open-from-plates => { ShellBridge.navigate(Route.open-from-plates); }
-            report-compromise => { ShellBridge.navigate(Route.report-compromise); }
+        // This round's start screen and Node screen, each with the status bar:
+        // the node state's name, the "Signet" band and the tagline (UI §6
+        // "This round", §4.2.1).
+        if ShellBridge.route == Route.start: VerticalLayout {
+            StartScreen {
+                vertical-stretch: 1;
+                open-from-plates => { ShellBridge.navigate(Route.open-from-plates); }
+                connect-node => { ShellBridge.navigate(Route.node); }
+            }
+            Footer {
+                node-label: NodeBridge.state-name;
+                band: NodeBridge.band;
+                tagline: root.tagline;
+                narrow: root.narrow;
+            }
         }
-        if ShellBridge.route != Route.start && !root.profile-chrome: VerticalLayout {
+        if ShellBridge.route == Route.node: VerticalLayout {
+            StartFlowHeader { back => { root.switch-profile(); } }
+            NodeScreen { vertical-stretch: 1; }
+            Footer {
+                node-label: NodeBridge.state-name;
+                band: NodeBridge.band;
+                tagline: root.tagline;
+                narrow: root.narrow;
+            }
+        }
+        if ShellBridge.route != Route.start && ShellBridge.route != Route.node && !root.profile-chrome: VerticalLayout {
             StartFlowHeader { back => { root.switch-profile(); } }
             Content { route: ShellBridge.route; vertical-stretch: 1; }
         }

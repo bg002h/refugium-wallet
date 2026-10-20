@@ -2836,7 +2836,9 @@ dependencies = [
  "libc",
  "mr-codec",
  "png",
+ "refugium-node",
  "refugium-view",
+ "serde_json",
  "skrifa",
  "slint",
  "slint-build",
@@ -3833,10 +3835,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "refugium-node"
+version = "0.1.0-dev"
+dependencies = [
+ "mr-codec",
+ "serde_json",
+]
+
+[[package]]
 name = "refugium-view"
 version = "0.1.0-dev"
 dependencies = [
  "mr-codec",
+ "refugium-node",
 ]
 
 [[package]]
