@@ -737,6 +737,19 @@ line reads "pending" until the owning thread files the primary entry.
 - STOP 3(i) (what "not kept" keeps): a refused card line stays in the field as typed, its refusal under it, and gives no request value. Alternative: B, remove the refused lines when Check or step 2's Continue is pressed. Switch: clear them in `RestoreModel::begin_check` (and the step 2 Continue handler in `ui/round/restore.slint` / `RestoreBridge`); row `stop_3_refused_line_stays_typed`.
 - STOP 3(ii) (Check while a value is refused or no card line is given): Check disabled, beside it the first refusal's text (card lines, digest, plate entries, seat checks), and no text when only the card is missing; nothing sent. Alternative: B, a text of the spec thread's for both cases (e.g. for the missing card); or C, run with the refused values left out. Switch: B, give `RestoreModel::check_gate`'s `None` arm a reason; C, drop the `first_refusal` test in `RestoreModel::inputs`; row `stop_3_check_disabled_while_refused`.
 
+## gui-d23-6-provisional-stops
+
+- Tier: build (lane D23, phase D23-6)
+- Owner: Brian (ratify or switch)
+- Status: owed-to-brian
+- Owning phase: D23-6 (decided and built there; a switch is a later build commit)
+- Source: `design/agent-reports/gui-d23-6-stops-decided.md`, deciding
+  `gui-d23-6-stop-1.md` and `gui-d23-6-stop-2.md` (STOP 1 is BOUND by §12.2
+  item 4 and Address ready and is not listed; its spec text is
+  `gui-d23-6-stop-1-spec-text`). Decided by the coordinator's decision agent
+  under the D23 autonomy, not by Brian.
+- STOP 2 (Receive's earlier address once Balance shows amounts again after a new run reached Watching): an address is shown only when its Receive read was made after the latest run reached Watching (the read's watch stamp equals the current one); until then Receive shows no address, and opening Receive or its Refresh reads again. Alternative: B, the earlier address comes back as soon as Balance shows amounts again, until the next Receive read. Switch: drop the `.filter(|r| Some(r.stamp) == stamp)` on `self.recv` in `refugium_view::balance::BalanceModel::receive`; row `stop_2_address_not_kept_across_runs` (crates/refugium-view/tests/receive.rs) then expects Address ready with the earlier address before the new read.
+
 ## gui-d23-2-whole-diff-deferred-minors
 
 - Tier: build (lane D23, phase D23-2)
@@ -812,6 +825,15 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: the next UI spec erratum or draft
 - Source: `design/agent-reports/gui-d23-4-stops-decided.md` STOP 1 (BOUND) and `gui-d23-4-stop-1.md`; rows `check_plate_of_another_wallet` and `stop_1_foreign_plate_refused_either_way` (crates/refugium-view/tests/restore_check.rs).
 - §12.1 "Journey decisions", step 3, "types a plate of another wallet": "with a seat check, mr refuses the key; without one, mr's verify last line says the seat is only filled (amber state)". At mr 922027fe a card that declares fingerprints (the restore set's: `mr create` prints "this card declares fingerprints") refuses another wallet's plate made the ordinary way at verify with or without seat checks, before any seat check is compared: "mr: the seating rule fails: plate 2 at seat @1's path m/270028'/1'/1' carries fingerprint 9a6a2580, but the card declares 5d388376 for seat @1: most likely another wallet's plate, …" (exit 1, both ways, re-run by the decision agent). The amber outcome needs a `--no-fingerprints` card, or a plate minted under the declared fingerprint over a foreign key. The GUI shows mr's state either way (step 5's table), so only the row's text needs correcting.
+
+## gui-d23-6-stop-1-spec-text
+
+- Tier: spec (UI spec draft 24, §12.2 and MD23-10)
+- Owner: spec thread
+- Status: open
+- Owning phase: the next UI spec erratum or draft
+- Source: `design/agent-reports/gui-d23-6-stops-decided.md` STOP 1 (BOUND) and `gui-d23-6-stop-1.md`; row `receive_not_tied_repeats_line` (crates/refugium-view/tests/receive.rs).
+- §12.2 Address ready: "After a step 5 state of "Checked, not every seat tied", the amber block also repeats verify's last line", and MD23-10 (a) "repeat the line beside Receive". At mr 922027fe `api::address` refuses every seat verify calls only filled (code 1, "mr: seat @0: filled by plate 1, but nothing on this card ties this key to this wallet: …"), so after S5-2 a Receive read ends in item 4's refusal state and the repeated line never shows. Suggested note (the STOP's): at 922027fe an untied seat makes `api::address` refuse, so the repeated line shows only with a future mr that hands out an address for a filled seat. Spec text only; the build follows both rules as written.
 
 ## fix-d23-rulings-whole-diff-deferred-minors
 
