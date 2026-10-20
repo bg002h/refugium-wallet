@@ -821,3 +821,14 @@ line reads "pending" until the owning thread files the primary entry.
 - M-3 `gui-settle-early-quit-flake` closure should cite f46ba30.
 - M-4 No row for `set_role` re-picking the held role (keeps its number) or for the `on_open_save` Rust guard.
 - N-1..N-3: see the report.
+
+## gui-d23-4-whole-diff-deferred-minors
+
+- Tier: build (lane D23, phase D23-4)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-gui-d23-4.md` (full text there); not fixed.
+- M-1 [build] Step 3 opens with no Plate entry (`RestoreModel::new` has `plates: []`); §12.1 reads "'Plate': one entry per mk1 plate, 'Add another' for more". Fails closed.
+- M-2 [build] `restore_round::start_check`: on a worker spawn failure `RestoreModel::checking` stays `true` (stale "mr is working" line).
+- M-3 [build] No mr-gui screen test reads `s5-lead`, `watch-reason` or the interrupted block; the model side is pinned in `restore_check.rs`.
+- N-1 [build], N-2 [plan], N-3 [build]: see the report.
