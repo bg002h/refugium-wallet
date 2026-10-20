@@ -758,3 +758,12 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: whole-diff r2, `design/agent-reports/whole-diff-gui-d23-3-r2.md` (full text there); not fixed. Both from the r1 fold.
 - M-1 [build] No row reaches `paths_running`'s bookkeeping (removing the result handler's decrement passes every test); add a second-cycle case to `fold_r1_i3_path_line_once_synced`.
 - M-2 [build] The due path call is re-checked only on a node change, not when a stale path result arrives; step 3 can stay "(Node: Synced)" waiting until step 2's Continue. Fix: after the `path_rx` loop, start the call when `path_call_due` and none runs.
+
+## gui-settle-early-quit-flake
+
+- Tier: build (tests; lane D23)
+- Status: closed
+- Owning phase: fix PR `fix/d23-rulings`
+- Source: CI run on main after PR #26: `crates/mr-gui/tests/create_round_behaviour.rs` `settle()` failed once, "a job or an mr call did not end" after 0.276s (deadline 60s); 200/200 locally.
+- Cause: the testing backend (`i-slint-backend-testing` 1.18.1, `testing_backend.rs` `run_event_loop`) queues each `quit_event_loop()` as an `Event::Quit` and stops at the first one it pops. `settle`'s `TimerMode::Repeated` timer could ask to quit again before the queued quit was reached (other queued events first), and the second quit, left in the queue, ended the next `settle`'s loop at once while a job still ran.
+- Fix: `settle` in `create_round_behaviour.rs` and its copy in `crates/mr-gui/tests/node_screen.rs` ask to quit at most once (a flag in the timer's closure) and stop the timer after the loop. `crates/mr-gui/tests/worker.rs` quits once from a one-shot callback and is unchanged. **Closed** by the commit "test: settle quits the event loop at most once" on `fix/d23-rulings`.

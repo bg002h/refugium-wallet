@@ -68,7 +68,10 @@ fn route(app: &AppWindow) -> Route {
     app.global::<ShellBridge>().get_route()
 }
 
-/// Run the event loop until no job and no mr call runs.
+/// Run the event loop until no job and no mr call runs. The timer asks to
+/// quit at most once: the testing backend queues each quit, and a second one
+/// left in the queue would end the next `settle`'s loop at once (FOLLOWUPS
+/// `gui-settle-early-quit-flake`).
 fn settle(app: &AppWindow) {
     let busy = |a: &AppWindow| {
         a.global::<NodeBridge>().get_job_running() || a.global::<RoundBridge>().get_mr_running() > 0
@@ -76,13 +79,19 @@ fn settle(app: &AppWindow) {
     let weak = app.as_weak();
     let deadline = Instant::now() + Duration::from_secs(60);
     let t = Timer::default();
+    let mut quit = false;
     t.start(TimerMode::Repeated, Duration::from_millis(5), move || {
+        if quit {
+            return;
+        }
         let still = weak.upgrade().is_some_and(|a| busy(&a));
         if !still || Instant::now() > deadline {
+            quit = true;
             slint::quit_event_loop().unwrap();
         }
     });
     slint::run_event_loop_until_quit().unwrap();
+    t.stop();
     assert!(!busy(app), "a job or an mr call did not end");
 }
 
