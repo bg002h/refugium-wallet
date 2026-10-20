@@ -195,3 +195,18 @@ fn the_to_deadline_alternative_is_the_pinned_mr_template_filled() {
         .replace("{advice}", &format!("within {n}"));
     assert_eq!(fx::mr_to_deadline_alternative(), filled);
 }
+
+#[test]
+fn twelve_word_refusal_is_the_pinned_mr_template_filled() {
+    // UI §8.4 "The 12-word rule" (plan lane D23, D23-3 GREEN): the stand-in
+    // wizard's refusal is mr-codec's `error.rs` template at the pin, filled
+    // for seed E. The other §8.4 rows the fixtures hold (the presets, the
+    // privacy note, heir 1's note, the to-deadline alternative) are pinned
+    // above.
+    let src = mr_file("crates/mr-codec/src/error.rs");
+    let rest = between(&src, "\"seed {0} has 12 words: ", "\"");
+    let theirs = format!("seed E has 12 words: {}", rest.replace("{0}", "E"));
+    let d = fx::override_draft();
+    let ours = &d.steps[refugium_view::wizard::Step::PeopleRoles.index()].refusals[0].text;
+    assert_eq!(*ours, theirs);
+}

@@ -1819,7 +1819,7 @@ fn create_steps_6_to_9_disabled() {
     for item in &rail[5..] {
         assert!(!item.open, "step {}", item.number);
         assert_eq!(
-            item.reason.as_deref(),
+            item.reason,
             Some(
                 "Engraving, the closing sitting, signer registration and the first address are \
                  not part of this version."
@@ -1911,79 +1911,79 @@ fn create_request_fields_exhaustive() {
             heir_holds_hot_path,
             card_order,
             key_owner,
-        } = r;
-        assert_eq!(template, d.template, "{case}");
-        assert_eq!(shapes, d.shapes, "{case}");
-        assert_eq!(room, d.room, "{case}");
-        assert_eq!(addendum_to, d.addendum_to, "{case}");
-        assert_eq!(supersedes, d.supersedes, "{case}");
-        assert_eq!(replace, d.replace, "{case}");
-        assert_eq!(card, d.card, "{case}");
-        assert_eq!(no_other_addenda, d.no_other_addenda, "{case}");
-        assert_eq!(no_other_retired_cards, d.no_other_retired_cards, "{case}");
-        assert_eq!(shape_flag_order, d.shape_flag_order, "{case}");
-        assert_eq!(root, d.root, "{case}");
-        assert_eq!(root_label_set_id, d.root_label_set_id, "{case}");
-        assert_eq!(root_first_card, d.root_first_card, "{case}");
-        assert_eq!(root_letters, d.root_letters, "{case}");
-        assert_eq!(epochs, d.epochs, "{case}");
-        assert_eq!(delta_blocks, d.delta_blocks, "{case}");
-        assert_eq!(delta_seconds, d.delta_seconds, "{case}");
-        assert_eq!(height, Some(TIP_HEIGHT), "{case}: the tip is set");
-        assert_eq!(time, Some(TIP_TIME), "{case}: the tip is set");
+        } = &r;
+        assert_eq!(*template, d.template, "{case}");
+        assert_eq!(*shapes, d.shapes, "{case}");
+        assert_eq!(*room, d.room, "{case}");
+        assert_eq!(*addendum_to, d.addendum_to, "{case}");
+        assert_eq!(*supersedes, d.supersedes, "{case}");
+        assert_eq!(*replace, d.replace, "{case}");
+        assert_eq!(*card, d.card, "{case}");
+        assert_eq!(*no_other_addenda, d.no_other_addenda, "{case}");
+        assert_eq!(*no_other_retired_cards, d.no_other_retired_cards, "{case}");
+        assert_eq!(*shape_flag_order, d.shape_flag_order, "{case}");
+        assert_eq!(*root, d.root, "{case}");
+        assert_eq!(*root_label_set_id, d.root_label_set_id, "{case}");
+        assert_eq!(*root_first_card, d.root_first_card, "{case}");
+        assert_eq!(*root_letters, d.root_letters, "{case}");
+        assert_eq!(*epochs, d.epochs, "{case}");
+        assert_eq!(*delta_blocks, d.delta_blocks, "{case}");
+        assert_eq!(*delta_seconds, d.delta_seconds, "{case}");
+        assert_eq!(*height, Some(TIP_HEIGHT), "{case}: the tip is set");
+        assert_eq!(*time, Some(TIP_TIME), "{case}: the tip is set");
         assert_eq!(keys.keys_file, d.keys.keys_file, "{case}");
-        assert_eq!(round, d.round, "{case}");
-        assert_eq!(sibling, d.sibling, "{case}");
-        assert_eq!(sibling_keys, d.sibling_keys, "{case}");
-        assert_eq!(min_lead, d.min_lead, "{case}");
-        assert_eq!(min_lead, 30, "{case}");
-        assert_eq!(accept_deadline, d.accept_deadline, "{case}");
-        assert_eq!(small_delta, d.small_delta, "{case}");
-        assert_eq!(accept_stub_mismatch, d.accept_stub_mismatch, "{case}");
-        assert_eq!(accept_tip, d.accept_tip, "{case}");
-        assert_eq!(slots, d.slots, "{case}");
-        assert_eq!(anchor_height, d.anchor_height, "{case}");
-        assert_eq!(anchor_time, d.anchor_time, "{case}");
-        assert_eq!(word1, d.word1, "{case}");
-        assert_eq!(accept_typed_letter, d.accept_typed_letter, "{case}");
+        assert_eq!(*round, d.round, "{case}");
+        assert_eq!(*sibling, d.sibling, "{case}");
+        assert_eq!(*sibling_keys, d.sibling_keys, "{case}");
+        assert_eq!(*min_lead, d.min_lead, "{case}");
+        assert_eq!(*min_lead, 30, "{case}");
+        assert_eq!(*accept_deadline, d.accept_deadline, "{case}");
+        assert_eq!(*small_delta, d.small_delta, "{case}");
+        assert_eq!(*accept_stub_mismatch, d.accept_stub_mismatch, "{case}");
+        assert_eq!(*accept_tip, d.accept_tip, "{case}");
+        assert_eq!(*slots, d.slots, "{case}");
+        assert_eq!(*anchor_height, d.anchor_height, "{case}");
+        assert_eq!(*anchor_time, d.anchor_time, "{case}");
+        assert_eq!(*word1, d.word1, "{case}");
+        assert_eq!(*accept_typed_letter, d.accept_typed_letter, "{case}");
         // The four consents: unset until ticked.
-        assert_eq!(same_seed, d.same_seed, "{case}");
-        assert_eq!(lockup_slot, d.lockup_slot, "{case}");
-        assert_eq!(lockup_no_window, d.lockup_no_window, "{case}");
-        assert_eq!(reorder_slot, d.reorder_slot, "{case}");
-        assert_eq!(far_slot, d.far_slot, "{case}");
-        assert_eq!(open_slot, d.open_slot, "{case}");
-        assert_eq!(accept_set_end, d.accept_set_end, "{case}");
-        assert_eq!(accept_anchor, d.accept_anchor, "{case}");
-        assert_eq!(own_wallet, d.own_wallet, "{case}");
-        assert_eq!(check_all_epochs, d.check_all_epochs, "{case}");
+        assert_eq!(*same_seed, d.same_seed, "{case}");
+        assert_eq!(*lockup_slot, d.lockup_slot, "{case}");
+        assert_eq!(*lockup_no_window, d.lockup_no_window, "{case}");
+        assert_eq!(*reorder_slot, d.reorder_slot, "{case}");
+        assert_eq!(*far_slot, d.far_slot, "{case}");
+        assert_eq!(*open_slot, d.open_slot, "{case}");
+        assert_eq!(*accept_set_end, d.accept_set_end, "{case}");
+        assert_eq!(*accept_anchor, d.accept_anchor, "{case}");
+        assert_eq!(*own_wallet, d.own_wallet, "{case}");
+        assert_eq!(*check_all_epochs, d.check_all_epochs, "{case}");
         assert_eq!(seeds.seeds, d.seeds.seeds, "{case}");
         assert_eq!(seeds.seed_language, d.seeds.seed_language, "{case}");
         assert_eq!(
             seeds.accept_seed_language, d.seeds.accept_seed_language,
             "{case}"
         );
-        assert_eq!(passphrase, d.passphrase, "{case}");
-        assert_eq!(accept_12_word, d.accept_12_word, "{case}");
-        assert_eq!(no_fingerprints, d.no_fingerprints, "{case}");
-        assert_eq!(horizon, d.horizon, "{case}");
-        assert_eq!(min_deposit, d.min_deposit, "{case}");
-        assert_eq!(bundle_card, d.bundle_card, "{case}");
-        assert_eq!(bundle_account, d.bundle_account, "{case}");
-        assert_eq!(hot_child, d.hot_child, "{case}");
-        assert_eq!(hot, d.hot, "{case}");
-        assert_eq!(hot_on, d.hot_on, "{case}");
-        assert_eq!(hot_record, d.hot_record, "{case}");
-        assert_eq!(hot_key, d.hot_key, "{case}");
-        assert_eq!(hot_parent_passphrase, d.hot_parent_passphrase, "{case}");
-        assert_eq!(hot_parent_fp, d.hot_parent_fp, "{case}");
-        assert_eq!(retire_child, d.retire_child, "{case}");
-        assert_eq!(first_hot_child, d.first_hot_child, "{case}");
-        assert_eq!(compromised, d.compromised, "{case}");
-        assert_eq!(hot_cold_seed, d.hot_cold_seed, "{case}");
-        assert_eq!(heir_holds_hot_path, d.heir_holds_hot_path, "{case}");
-        assert_eq!(card_order, d.card_order, "{case}");
-        assert_eq!(key_owner, d.key_owner, "{case}");
+        assert_eq!(*passphrase, d.passphrase, "{case}");
+        assert_eq!(*accept_12_word, d.accept_12_word, "{case}");
+        assert_eq!(*no_fingerprints, d.no_fingerprints, "{case}");
+        assert_eq!(*horizon, d.horizon, "{case}");
+        assert_eq!(*min_deposit, d.min_deposit, "{case}");
+        assert_eq!(*bundle_card, d.bundle_card, "{case}");
+        assert_eq!(*bundle_account, d.bundle_account, "{case}");
+        assert_eq!(*hot_child, d.hot_child, "{case}");
+        assert_eq!(*hot, d.hot, "{case}");
+        assert_eq!(*hot_on, d.hot_on, "{case}");
+        assert_eq!(*hot_record, d.hot_record, "{case}");
+        assert_eq!(*hot_key, d.hot_key, "{case}");
+        assert_eq!(*hot_parent_passphrase, d.hot_parent_passphrase, "{case}");
+        assert_eq!(*hot_parent_fp, d.hot_parent_fp, "{case}");
+        assert_eq!(*retire_child, d.retire_child, "{case}");
+        assert_eq!(*first_hot_child, d.first_hot_child, "{case}");
+        assert_eq!(*compromised, d.compromised, "{case}");
+        assert_eq!(*hot_cold_seed, d.hot_cold_seed, "{case}");
+        assert_eq!(*heir_holds_hot_path, d.heir_holds_hot_path, "{case}");
+        assert_eq!(*card_order, d.card_order, "{case}");
+        assert_eq!(*key_owner, d.key_owner, "{case}");
     }
 }
 

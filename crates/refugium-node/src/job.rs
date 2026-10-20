@@ -228,6 +228,13 @@ impl<'a> JobRun<'a> {
         }
     }
 
+    /// The tip its first call read, once that read is the tip and passed
+    /// checks 5 to 7 (the tip a Check, a Mint, a Receive read or a Build
+    /// uses, UI §4.2.1).
+    pub fn tip(&self) -> Option<Tip> {
+        self.tip
+    }
+
     /// Whether a row has ended it.
     pub fn has_ended(&self) -> bool {
         self.ended.is_some()
