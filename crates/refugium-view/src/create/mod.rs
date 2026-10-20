@@ -5,13 +5,17 @@
 //! caller gives `mr_codec::par::STACK_BYTES` of stack, and Mint is a job of
 //! the session's [`Node`] (§4.2.1 "One Core job at a time").
 //!
-//! Provisional builds of this phase's STOPs (`design/agent-reports/
-//! gui-d23-3-stop-<n>.md`), each replaced by its ruling: 1 (the consent tick
-//! takes Mint's gate), 2 (an untick or Advanced to Guided changes the
-//! consent only), 3 (the refusal panel goes when a Mint job starts or the
-//! card clears), 4 (the sibling question is always answered), 6 (tokens
-//! renumber), 7 (the save dialog's texts) and 8 (a Mint whose inputs
-//! changed while it ran shows no result).
+//! This phase's STOPs, as decided (`design/agent-reports/
+//! gui-d23-3-stops-decided.md`; the PROVISIONAL ones are FOLLOWUPS
+//! `gui-d23-3-provisional-stops`, owed to Brian): 1 (the consent tick takes
+//! Mint's gate; provisional), 2 (an untick, or Advanced to Guided dropping a
+//! ticked consent, clears a Minted card; provisional), 3 (the refusal panel
+//! goes when a Mint job starts or the card clears; provisional), 4 (the
+//! sibling question is always answered; bound), 6 (tokens renumber;
+//! provisional), 7 (the save dialog's texts; "Go back" bound, the rest
+//! provisional) and 8 (steps 1 to 3's inputs are disabled while a Mint
+//! runs, [`CreateModel::inputs_gate`]; provisional; a Mint whose inputs
+//! changed while it ran still shows no result, as a defence).
 
 mod keys;
 pub mod run;
@@ -323,8 +327,9 @@ pub struct CreateModel {
     keys: Vec<KeyField>,
     current: u8,
     path: Option<run::Called>,
-    /// Moves on every change to steps 1 to 3; a call made before a change
-    /// gives no result (STOP 8 for a Mint).
+    /// Moves on every change to steps 1 to 3 and on a dropped consent; a
+    /// call made before a change gives no result (STOP 8's defence for a
+    /// Mint).
     generation: u64,
     path_generation: u64,
     consents: [bool; 4],
@@ -482,10 +487,13 @@ impl CreateModel {
                 self.slot = SlotTable::None;
                 step1 = true;
             }
-            // STOP 2, provisional: the drop changes the consents only.
+            // STOP 2, provisional: a dropped tick is a change after Minted.
+            let dropped = self.consents.iter().any(|t| *t);
             self.consents = [false; 4];
             if step1 {
                 self.step1_changed();
+            } else if dropped {
+                self.changed(false);
             }
         }
     }
@@ -756,7 +764,7 @@ impl CreateModel {
     }
 
     /// PMD-7d: every row has a role and every seat a letter (the sibling
-    /// question counts as answered either way: STOP 4, provisional).
+    /// question counts as answered either way: STOP 4, bound by PMD-2).
     pub fn step2_complete(&self) -> bool {
         self.rows.iter().all(|r| r.role.is_some())
             && self.seat_count() > 0
@@ -990,6 +998,18 @@ impl CreateModel {
         }
     }
 
+    /// Whether steps 1 to 3's inputs may be edited (STOP 8, provisional):
+    /// not while a Mint job runs, with its line; while any other job runs,
+    /// or none, they may.
+    pub fn inputs_gate(&self, node: &Node) -> Gate {
+        match node.running() {
+            Some(refugium_node::job::JobKind::Mint) => {
+                Gate::off(refugium_node::job::JobKind::Mint.line())
+            }
+            _ => Gate::on(),
+        }
+    }
+
     // ---- step 4 -------------------------------------------------------------------
 
     /// Mint's gate (§8.3 Gating): while a job runs, that job's line;
@@ -1140,10 +1160,14 @@ impl CreateModel {
         Ok(())
     }
 
-    /// Untick a consent: the field is unset for the next Mint (STOP 2,
-    /// provisional: no job, the card stays).
+    /// Untick a consent: the field is unset for the next Mint, no job runs,
+    /// and it is a change after Minted (STOP 2, provisional): the card
+    /// clears and step 5 closes; the key fields stay.
     pub fn untick_consent(&mut self, c: Consent) {
-        self.consents[c.index()] = false;
+        if self.consents[c.index()] {
+            self.consents[c.index()] = false;
+            self.changed(false);
+        }
     }
 
     /// Whether a consent is ticked.

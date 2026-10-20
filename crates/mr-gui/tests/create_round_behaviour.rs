@@ -365,3 +365,80 @@ fn node_screen_gated_during_mint() {
     assert_eq!(f.accessible_enabled(), Some(true));
     assert!(b.get_minted());
 }
+
+/// D23-3 STOP 8 (PROVISIONAL, option C; `design/agent-reports/
+/// gui-d23-3-stops-decided.md`): while a Mint job runs, steps 1 to 3's
+/// inputs are disabled with Mint's line and a change is refused; the Mint's
+/// card is shown when it ends.
+#[test]
+fn stop_8_inputs_disabled_during_mint() {
+    const MINT_LINE: &str = "Refugium is minting the card.";
+    let sc = ScriptedCore::new().synced(now());
+    let go = sc.hold();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let app = open_create(&sc);
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(3));
+    settle(&app);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    assert!(b.get_inputs_enabled());
+    assert!(b.invoke_open_step(4));
+    press(&app, "Mint");
+    assert!(app.global::<NodeBridge>().get_job_running());
+    assert!(!b.get_inputs_enabled());
+    assert_eq!(b.get_inputs_reason(), MINT_LINE);
+    let disabled = |role: AccessibleRole, label: &str| {
+        let e = by_role(&app, role, label).unwrap_or_else(|| panic!("no {label:?}"));
+        assert_eq!(e.accessible_enabled(), Some(false), "{label} enabled");
+    };
+    // Step 1: the switch and the presets.
+    assert!(b.invoke_open_step(1));
+    assert!(has_label(&app, MINT_LINE), "step 1 shows Mint's line");
+    disabled(AccessibleRole::Tab, "Guided");
+    disabled(AccessibleRole::Tab, "Advanced");
+    disabled(AccessibleRole::Tab, "2of3-heir");
+    // Step 2: rows, names, letters, the sibling tick.
+    assert!(b.invoke_open_step(2));
+    assert!(has_label(&app, MINT_LINE), "step 2 shows Mint's line");
+    disabled(AccessibleRole::Button, "Add a participant");
+    disabled(AccessibleRole::Button, "Remove");
+    disabled(AccessibleRole::Tab, "Heir");
+    disabled(AccessibleRole::TextInput, "Name");
+    disabled(AccessibleRole::TextInput, "Seat @0's seed letter");
+    disabled(
+        AccessibleRole::Checkbox,
+        "No other card of mine uses these keys",
+    );
+    // Step 3: the key fields.
+    assert!(b.invoke_open_step(3));
+    assert!(has_label(&app, MINT_LINE), "step 3 shows Mint's line");
+    disabled(AccessibleRole::TextInput, "Seat @0's key record");
+    // A change pressed anyway is refused.
+    b.invoke_choose_preset("2of3-heir".into());
+    b.invoke_set_name(0, "Anne".into());
+    // The Mint ends: its card, for the inputs it was pressed with.
+    go.send(()).unwrap();
+    settle(&app);
+    assert!(b.get_inputs_enabled());
+    assert_eq!(b.get_inputs_reason(), "");
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    assert_eq!(b.get_set_id(), "c28a084c0fcb06a1");
+    let presets = b.get_presets();
+    let picked: Vec<String> = (0..slint::Model::row_count(&presets))
+        .filter_map(|i| slint::Model::row_data(&presets, i))
+        .filter(|p| p.selected)
+        .map(|p| p.name.to_string())
+        .collect();
+    assert_eq!(picked, ["owner-heir"]);
+    assert!(b.invoke_open_step(1));
+    let guided = by_role(&app, AccessibleRole::Tab, "Guided").unwrap();
+    assert_eq!(guided.accessible_enabled(), Some(true));
+}

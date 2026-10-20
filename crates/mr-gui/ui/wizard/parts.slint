@@ -154,6 +154,8 @@ export component WizButton inherits Rectangle {
 export component ModeTab inherits Rectangle {
     in property <string> label;
     in property <bool> active;
+    // Disabled: shown at half opacity, takes no press.
+    in property <bool> enabled: true;
     callback picked;
     min-height: Theme.min-target;
     min-width: Theme.min-target;
@@ -163,7 +165,9 @@ export component ModeTab inherits Rectangle {
     accessible-label: root.label;
     accessible-item-selectable: true;
     accessible-item-selected: root.active;
-    accessible-action-default => { root.picked(); }
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.picked(); } }
+    opacity: root.enabled ? 1 : 0.5;
     forward-focus: focus;
     focus := FocusScope {
         // 12 px beyond the control: Slint scrolls the focused item's own
@@ -171,15 +175,15 @@ export component ModeTab inherits Rectangle {
         x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
         key-pressed(e) => {
             if (e.text == " " || e.text == Key.Return) {
-                root.picked();
+                if (root.enabled) { root.picked(); }
                 return accept;
             }
             reject
         }
     }
     touch := TouchArea {
-        clicked => { focus.focus(); root.picked(); }
-        mouse-cursor: pointer;
+        clicked => { focus.focus(); if (root.enabled) { root.picked(); } }
+        mouse-cursor: root.enabled ? pointer : not-allowed;
     }
     HorizontalLayout {
         padding-left: 16px;

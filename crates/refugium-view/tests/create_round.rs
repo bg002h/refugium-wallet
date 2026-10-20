@@ -25,7 +25,7 @@ use refugium_node::node::{Clock, Network, Node, NodeState, Tip};
 use refugium_view::create::{
     self, Consent, CreateApi, CreateModel, HeirCard, Level, PathLine, Role, SaveResult, SlotTable,
 };
-use refugium_view::mr_panel::CallState;
+use refugium_view::mr_panel::{CallState, LegendContext};
 use serde_json::{Value, json};
 use support::{PLATE0, REC0, REC1, TIP_HEIGHT, TIP_TIME};
 
@@ -2019,4 +2019,273 @@ fn create_network_signet() {
         })
         .count();
     assert_eq!(reads, 3);
+}
+
+// ---- D23-3 STOPs, decided (`design/agent-reports/gui-d23-3-stops-decided.md`) ----
+
+const KEYS_LEGEND: &str = "`--keys` is the field Plates and key records.";
+
+/// STOP 1 (PROVISIONAL, option A): while the node is not Synced, a consent
+/// tick takes Mint's gate: disabled with Mint's waits text, and pressing it
+/// records no consent and makes no call (FOLLOWUPS gui-plan-d24-r1 tests M-1,
+/// case (d)).
+#[test]
+fn stop_1_tick_waits_when_not_synced() {
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = same_seed_fixture("2of3-heir");
+    mint(&mut m, &mut node, &sc, &api);
+    assert_eq!(m.mint_shown().unwrap().lead(), [SAME_SEED_LINE]);
+    // Row R1 to a fake Balance read: Node not reachable.
+    balance_read_fails(&mut node, &sc, Failure::Http { status: 401 });
+    let made = api.calls().len();
+    let core_calls = sc.calls().len();
+    let want = waits("Node not reachable");
+    let offers = m.consent_offers(&node);
+    assert_eq!(offers.len(), 1);
+    assert_eq!(offers[0].consent, Consent::SameSeed);
+    assert!(!offers[0].ticked);
+    assert!(!offers[0].gate.enabled);
+    assert_eq!(offers[0].gate.reason.as_deref(), Some(want.as_str()));
+    match m.begin_consent(Consent::SameSeed, &mut node) {
+        Ok(_) => panic!("the tick ran while the node is not Synced"),
+        Err(g) => assert_eq!(g.reason.as_deref(), Some(want.as_str())),
+    }
+    assert!(!m.consent_ticked(Consent::SameSeed), "no consent recorded");
+    assert!(!m.mint_request(TIP).same_seed);
+    assert_eq!(api.calls().len(), made, "no api::create");
+    assert_eq!(sc.calls().len(), core_calls, "no Core call");
+    // A Connect gives Synced: the tick is enabled again.
+    let sc2 = ScriptedCore::new().synced_but(
+        NOW,
+        Method::GetBlockchainInfo,
+        tip_reply(100, TIP_TIME as u64),
+    );
+    connect(&mut node, &sc2);
+    assert!(m.consent_offers(&node)[0].gate.enabled);
+}
+
+/// STOP 2 (PROVISIONAL, option B): an untick, or Advanced to Guided that
+/// drops a ticked consent, is a change after Minted: the card clears and
+/// step 5 closes; the key fields stay.
+#[test]
+fn stop_2_untick_clears_card() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let minted_under_tick = |node: &mut Node| {
+        let mut m = same_seed_fixture("2of3-heir");
+        mint(&mut m, node, &sc, &api);
+        tick_at(&mut m, Consent::SameSeed, node, &sc, &api, TIP);
+        assert_eq!(m.minted().unwrap().set_id, "a7ff7335fd5c15ce");
+        assert!(m.open_step(5));
+        m
+    };
+    // (a) The untick.
+    let mut m = minted_under_tick(&mut node);
+    let keys = m.keys_values();
+    assert_eq!(keys.len(), 4);
+    m.untick_consent(Consent::SameSeed);
+    assert!(!m.consent_ticked(Consent::SameSeed));
+    assert!(m.minted().is_none(), "(a) the card is cleared");
+    assert!(m.save_text().is_none(), "(a) nothing to save");
+    assert!(!m.needs_close_question(), "(a)");
+    assert!(!m.step_open(5), "(a) step 5 closed");
+    assert_eq!(m.current_step(), 4, "(a) back to step 4");
+    assert_eq!(m.keys_values(), keys, "(a) key fields kept");
+    assert!(!m.mint_request(TIP).same_seed);
+    // (b) Advanced to Guided on `2of3-heir`, slot table `none`: the tick
+    // drops with no step 1 change.
+    let mut m = minted_under_tick(&mut node);
+    m.set_level(Level::Guided);
+    assert_eq!(m.preset(), Some("2of3-heir"));
+    assert!(!m.consent_ticked(Consent::SameSeed));
+    assert!(m.minted().is_none(), "(b) the card is cleared");
+    assert!(!m.step_open(5), "(b) step 5 closed");
+    assert_eq!(m.current_step(), 4, "(b) back to step 4");
+    assert_eq!(m.keys_values(), keys, "(b) key fields kept");
+    // (c) Advanced to Guided that drops no tick and changes no step 1 field
+    // changes nothing: the card stays.
+    let mut m = example();
+    m.set_level(Level::Advanced);
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.open_step(5));
+    m.set_level(Level::Guided);
+    assert_eq!(m.minted().unwrap().set_id, "c28a084c0fcb06a1", "(c)");
+    assert!(m.step_open(5), "(c)");
+}
+
+/// STOP 3 (PROVISIONAL, option A): "This Mint was refused" goes when the next
+/// Mint job starts, and when the card clears.
+#[test]
+fn stop_3_refused_panel_goes() {
+    let api = Recorder::default();
+    let refused = || {
+        let (mut node, sc) = connected(100);
+        let mut m = example();
+        mint(&mut m, &mut node, &sc, &api);
+        api.fake(Fake::Refused("create refused (constructed)"));
+        mint(&mut m, &mut node, &sc, &api);
+        assert!(m.refused().is_some());
+        assert!(m.minted().is_some());
+        (m, node, sc)
+    };
+    // (a) Gone once the next Mint job has started, before it ends.
+    let (mut m, mut node, sc) = refused();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        tip_reply(TIP.blocks, TIP.mediantime),
+    );
+    let call = m.begin_mint(&mut node).unwrap();
+    assert!(m.refused().is_none(), "(a) gone at the job's start");
+    assert!(m.minted().is_some(), "(a) the card stays");
+    let mut core = sc.clone();
+    let done = big(|| create::run_mint(call, &mut core, &CLOCK, &api));
+    m.finish_mint(&mut node, done);
+    assert!(m.refused().is_none(), "(a)");
+    assert_eq!(m.minted().unwrap().set_id, "c28a084c0fcb06a1", "(a)");
+    // (b) A next Mint that ends by row R14: its text only, the card kept.
+    let (mut m, mut node, sc) = refused();
+    mint_failing(
+        &mut m,
+        &mut node,
+        &sc,
+        &api,
+        Ok(chain_info("signet", 10, 20, NOW, TIP_TIME as u64)),
+    );
+    assert_eq!(m.job_text(), Some(SYNCING_10_OF_20), "(b)");
+    assert!(m.refused().is_none(), "(b)");
+    assert!(m.minted().is_some(), "(b) the card stays");
+    // (c) A change to steps 1 to 3 clears the card and the panel.
+    let (mut m, _node, _sc) = refused();
+    m.edit_key(1, REC0);
+    assert!(m.minted().is_none(), "(c)");
+    assert!(m.refused().is_none(), "(c)");
+}
+
+/// STOP 4 (BOUND, option A): the unticked sibling box is an answer: step 2
+/// is complete without the tick (mr's refusal then stands:
+/// `create_step2_sibling_list`).
+#[test]
+fn stop_4_unticked_sibling_is_an_answer() {
+    let mut m = owner_heir();
+    m.set_sibling_tick(false);
+    assert!(m.step2_complete());
+    assert!(m.open_step(3));
+    m.set_sibling_tick(true);
+    assert!(m.step2_complete());
+}
+
+/// STOP 5 (BOUND, option A): §4.1.1's legend rule; the wrong-path refusal's
+/// panel names no `--keys` (mr at the pin), so no `--keys` line; step 3's
+/// path line names it and has it.
+#[test]
+fn stop_5_wrong_path_refusal_no_keys_legend() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = owner_heir();
+    open_step3(&mut m, &node, &api);
+    match m.path_line(&node) {
+        PathLine::Paths { legend, .. } => assert_eq!(legend, [KEYS_LEGEND]),
+        other => panic!("{other:?}"),
+    }
+    m.edit_key(0, REC1.trim_start_matches("@1="));
+    m.edit_key(1, REC1);
+    mint(&mut m, &mut node, &sc, &api);
+    let s = m.mint_shown().unwrap();
+    assert_eq!(s.state(), CallState::Refused);
+    assert!(s.lead()[0].starts_with("mr: seat @0: "), "{:?}", s.lead());
+    let lines: Vec<&str> = s.panel().lines().iter().map(|l| l.text.as_str()).collect();
+    assert!(
+        lines.iter().all(|l| !l.contains("--keys")),
+        "mr's panel names --keys: {lines:?}"
+    );
+    assert!(
+        !s.panel()
+            .legend(LegendContext::Default)
+            .contains(&KEYS_LEGEND),
+        "a --keys legend line for a panel that names no --keys"
+    );
+}
+
+/// STOP 6 (PROVISIONAL, option A): tokens renumber among the rows there now.
+#[test]
+fn stop_6_tokens_renumber() {
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("3of5-2heirs"));
+    let c = m.add_participant();
+    m.set_role(c, Role::Creator);
+    let h1 = m.add_participant();
+    m.set_role(h1, Role::Heir);
+    let h2 = m.add_participant();
+    m.set_role(h2, Role::Heir);
+    assert_eq!(m.token(h1).as_deref(), Some("heir1"));
+    assert_eq!(m.token(h2).as_deref(), Some("heir2"));
+    m.remove_participant(h1);
+    assert_eq!(m.token(h2).as_deref(), Some("heir1"));
+    let role = m.mint_request(TIP).role.clone();
+    assert!(
+        role.iter().any(|v| v.starts_with("heir1=heir:")),
+        "{role:?}"
+    );
+    assert!(!role.iter().any(|v| v.starts_with("heir2=")), "{role:?}");
+}
+
+/// STOP 7 (7a BOUND, 7b-d PROVISIONAL): the save dialog's texts, and a write
+/// that fails: its text, nothing counted as saved.
+#[test]
+fn stop_7_save_dialog_texts() {
+    assert_eq!(create::SAVE_FIELD_LABEL, "Save to");
+    assert_eq!(create::SAVE_BUTTON, "Save");
+    assert_eq!(create::GO_BACK, "Go back");
+    assert_eq!(create::REPLACE_LABEL, "Replace");
+    assert_eq!(
+        create::replace_question("/home/h/kit-notes.txt"),
+        "A file already exists at /home/h/kit-notes.txt. Replace it?"
+    );
+    let home = scratch("stop7");
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    mint(&mut m, &mut node, &sc, &api);
+    let path = home.join("missing").join("kit-notes.txt");
+    let os = std::fs::write(&path, b"").unwrap_err().to_string();
+    assert_eq!(
+        m.save(&path, false),
+        SaveResult::Failed(format!(
+            "Refugium could not write {}: {os}.",
+            path.display()
+        ))
+    );
+    assert!(!path.exists());
+    assert!(m.needs_close_question(), "a failed write is not a save");
+}
+
+/// STOP 8 (PROVISIONAL, option C): while a Mint job runs, steps 1 to 3's
+/// inputs are disabled with Mint's line; while another job runs they are
+/// not.
+#[test]
+fn stop_8_inputs_gate_during_mint() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    assert!(m.inputs_gate(&node).enabled);
+    sc.reply(
+        Method::GetBlockchainInfo,
+        tip_reply(TIP.blocks, TIP.mediantime),
+    );
+    let call = m.begin_mint(&mut node).unwrap();
+    let g = m.inputs_gate(&node);
+    assert!(!g.enabled, "inputs enabled during a Mint");
+    assert_eq!(g.reason.as_deref(), Some(MINT_LINE));
+    let mut core = sc.clone();
+    let done = big(|| create::run_mint(call, &mut core, &CLOCK, &api));
+    m.finish_mint(&mut node, done);
+    assert!(m.inputs_gate(&node).enabled, "after the Mint");
+    assert_eq!(m.minted().unwrap().set_id, "c28a084c0fcb06a1");
+    // Another job: Create's inputs stay enabled.
+    let run = node.begin_job(JobKind::Run).unwrap();
+    let g = m.inputs_gate(&node);
+    assert!(g.enabled, "inputs disabled during a Run");
+    assert_eq!(g.reason, None);
+    node.abandon(run);
 }

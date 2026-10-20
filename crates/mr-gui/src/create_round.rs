@@ -95,17 +95,29 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
 
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_set_advanced(move |a| {
+        if !editable(&c) {
+            redraw(&w, &c);
+            return;
+        }
         let level = if a { Level::Advanced } else { Level::Guided };
         c.borrow_mut().model.set_level(level);
         redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_choose_preset(move |p| {
+        if !editable(&c) {
+            redraw(&w, &c);
+            return;
+        }
         c.borrow_mut().model.choose_preset(&p);
         redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_choose_slot(move |s| {
+        if !editable(&c) {
+            redraw(&w, &c);
+            return;
+        }
         let t = if s == SlotTable::Classic.name() {
             SlotTable::Classic
         } else {
@@ -116,12 +128,20 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_add_participant(move || {
+        if !editable(&c) {
+            redraw(&w, &c);
+            return -1;
+        }
         let id = c.borrow_mut().model.add_participant();
         redraw(&w, &c);
         i32::try_from(id.0).unwrap_or(i32::MAX)
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_remove_participant(move |id| {
+        if !editable(&c) {
+            redraw(&w, &c);
+            return;
+        }
         if let Some(id) = row_id(id) {
             c.borrow_mut().model.remove_participant(id);
         }
@@ -129,6 +149,10 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_set_role(move |id, role| {
+        if !editable(&c) {
+            redraw(&w, &c);
+            return;
+        }
         if let (Some(id), Some(role)) = (row_id(id), Role::from_name(&role)) {
             c.borrow_mut().model.set_role(id, role);
         }
@@ -136,6 +160,10 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_set_name(move |id, name| {
+        if !editable(&c) {
+            redraw(&w, &c);
+            return;
+        }
         if let Some(id) = row_id(id) {
             c.borrow_mut().model.set_name(id, &name);
         }
@@ -143,6 +171,10 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_toggle_letter(move |id, l| {
+        if !editable(&c) {
+            redraw(&w, &c);
+            return;
+        }
         if let (Some(id), Some(l)) = (row_id(id), l.chars().next()) {
             c.borrow_mut().model.toggle_kit_letter(id, l);
         }
@@ -150,6 +182,10 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_set_heir_card(move |id, mode| {
+        if !editable(&c) {
+            redraw(&w, &c);
+            return;
+        }
         if let (Some(id), Some(mode)) = (row_id(id), heir_card(&mode)) {
             c.borrow_mut().model.set_heir_card(id, mode);
         }
@@ -157,6 +193,10 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_set_seat_letter(move |seat, text| {
+        if !editable(&c) {
+            redraw(&w, &c);
+            return;
+        }
         if let Ok(seat) = usize::try_from(seat) {
             c.borrow_mut().model.set_seat_letter(seat, &text);
         }
@@ -164,11 +204,19 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_set_sibling(move |t| {
+        if !editable(&c) {
+            redraw(&w, &c);
+            return;
+        }
         c.borrow_mut().model.set_sibling_tick(t);
         redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_edit_key(move |seat, text| {
+        if !editable(&c) {
+            redraw(&w, &c);
+            return;
+        }
         if let Ok(seat) = usize::try_from(seat) {
             c.borrow_mut().model.edit_key(seat, &text);
         }
@@ -300,6 +348,13 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
     let (c, w) = (ctl.clone(), app.as_weak());
     node.on_change(Rc::new(move || redraw(&w, &c)));
     refresh(app, &ctl);
+}
+
+/// Whether steps 1 to 3's inputs may be edited now (D23-3 STOP 8: not
+/// while a Mint runs).
+fn editable(c: &Shared) -> bool {
+    let ctl = c.borrow();
+    ctl.node.with_ref(|n| ctl.model.inputs_gate(n).enabled)
 }
 
 fn row_id(id: i32) -> Option<RowId> {
@@ -596,6 +651,9 @@ fn refresh(app: &AppWindow, c: &Shared) {
         b.set_step(i32::from(m.current_step()));
         b.set_next_open(m.current_step() < 5 && m.step_open(m.current_step() + 1));
         b.set_advanced(m.level() == Level::Advanced);
+        let inputs = m.inputs_gate(node);
+        b.set_inputs_enabled(inputs.enabled);
+        b.set_inputs_reason(inputs.reason.unwrap_or_default().into());
         let presets: Vec<CrPreset> = m
             .offered_presets()
             .into_iter()

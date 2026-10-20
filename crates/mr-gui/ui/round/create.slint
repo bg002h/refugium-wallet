@@ -69,6 +69,10 @@ export global CreateBridge {
     in property <string> steps-reason;
     // Whether the step after this one can be opened ("Continue" shows).
     in property <bool> next-open;
+    // Steps 1 to 3's inputs: disabled while a Mint runs, with its line
+    // (D23-3 STOP 8).
+    in property <bool> inputs-enabled: true;
+    in property <string> inputs-reason;
     // Step 1.
     in property <bool> advanced;
     in property <string> manual-reason;
@@ -252,11 +256,12 @@ component Continue inherits HorizontalLayout {
 component Step1 inherits VerticalLayout {
     spacing: 18px;
     Section { text: "Setup"; }
+    if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
     HorizontalLayout {
         spacing: 8px;
         alignment: start;
-        ModeTab { label: "Guided"; active: !CreateBridge.advanced; picked => { CreateBridge.set-advanced(false); } }
-        ModeTab { label: "Advanced"; active: CreateBridge.advanced; picked => { CreateBridge.set-advanced(true); } }
+        ModeTab { label: "Guided"; active: !CreateBridge.advanced; enabled: CreateBridge.inputs-enabled; picked => { CreateBridge.set-advanced(false); } }
+        ModeTab { label: "Advanced"; active: CreateBridge.advanced; enabled: CreateBridge.inputs-enabled; picked => { CreateBridge.set-advanced(true); } }
         Rectangle {
             min-height: Theme.min-target;
             opacity: 0.5;
@@ -275,7 +280,7 @@ component Step1 inherits VerticalLayout {
         spacing: 4px;
         HorizontalLayout {
             alignment: start;
-            ModeTab { label: p.name; active: p.selected; picked => { CreateBridge.choose-preset(p.name); } }
+            ModeTab { label: p.name; active: p.selected; enabled: CreateBridge.inputs-enabled; picked => { CreateBridge.choose-preset(p.name); } }
         }
         Muted { text: p.description; }
     }
@@ -288,6 +293,7 @@ component Step1 inherits VerticalLayout {
             for s in CreateBridge.slot-tables: ModeTab {
                 label: s.label;
                 active: s.selected;
+                enabled: CreateBridge.inputs-enabled;
                 picked => { CreateBridge.choose-slot(s.value); }
             }
         }
@@ -298,6 +304,7 @@ component Step1 inherits VerticalLayout {
 component Step2 inherits VerticalLayout {
     spacing: 18px;
     Section { text: "People and roles"; }
+    if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
     for row in CreateBridge.rows: Rectangle {
         border-radius: 12px;
         background: Theme.panel;
@@ -313,12 +320,14 @@ component Step2 inherits VerticalLayout {
                 for r in row.roles: ModeTab {
                     label: r.label;
                     active: r.selected;
+                    enabled: CreateBridge.inputs-enabled;
                     picked => { CreateBridge.set-role(row.id, r.value); }
                 }
-                IceButton { label: "Remove"; clicked => { CreateBridge.remove-participant(row.id); } }
+                IceButton { label: "Remove"; enabled: CreateBridge.inputs-enabled; clicked => { CreateBridge.remove-participant(row.id); } }
             }
             GuardedField {
                 label: "Name";
+                enabled: CreateBridge.inputs-enabled;
                 text: row.name;
                 edited(t) => { CreateBridge.set-name(row.id, t); }
             }
@@ -329,6 +338,8 @@ component Step2 inherits VerticalLayout {
                 for l in row.letters: TickBox {
                     label: l.letter;
                     checked: l.on;
+                    enabled: CreateBridge.inputs-enabled;
+                    reason: CreateBridge.inputs-reason;
                     toggled => { CreateBridge.toggle-letter(row.id, l.letter); }
                 }
             }
@@ -338,6 +349,7 @@ component Step2 inherits VerticalLayout {
                 for m in row.modes: ModeTab {
                     label: m.label;
                     active: m.selected;
+                    enabled: CreateBridge.inputs-enabled;
                     picked => { CreateBridge.set-heir-card(row.id, m.value); }
                 }
             }
@@ -345,12 +357,13 @@ component Step2 inherits VerticalLayout {
     }
     HorizontalLayout {
         alignment: start;
-        IceButton { label: "Add a participant"; clicked => { let id = CreateBridge.add-participant(); } }
+        IceButton { label: "Add a participant"; enabled: CreateBridge.inputs-enabled; clicked => { let id = CreateBridge.add-participant(); } }
     }
     for seat[i] in CreateBridge.seats: VerticalLayout {
         spacing: 4px;
         GuardedField {
             label: seat.letter-label;
+            enabled: CreateBridge.inputs-enabled;
             text <=> seat.letter;
             edited(t) => { CreateBridge.set-seat-letter(i, t); }
         }
@@ -363,6 +376,8 @@ component Step2 inherits VerticalLayout {
     TickBox {
         label: CreateBridge.sibling-label;
         checked: CreateBridge.sibling;
+        enabled: CreateBridge.inputs-enabled;
+        reason: CreateBridge.inputs-reason;
         toggled => { CreateBridge.set-sibling(!CreateBridge.sibling); }
     }
     Continue { to: 3; }
@@ -371,6 +386,7 @@ component Step2 inherits VerticalLayout {
 component Step3 inherits VerticalLayout {
     spacing: 18px;
     Section { text: "Seeds and keys"; }
+    if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
     MrWorking { }
     if CreateBridge.path-state == 0: Muted { text: CreateBridge.path-text; }
     if CreateBridge.path-state == 1: VerticalLayout {
@@ -389,6 +405,7 @@ component Step3 inherits VerticalLayout {
         spacing: 4px;
         GuardedField {
             label: seat.key-label;
+            enabled: CreateBridge.inputs-enabled;
             multi-line: true;
             min-height: 96px;
             text <=> seat.key;
