@@ -248,3 +248,52 @@ jobs:
           MR_READ_TOKEN: ${{ secrets.MR_READ_TOKEN }}
         run: nix --extra-experimental-features 'nix-command flakes' develop .#xvfb -c scripts/ci-fetch.sh
       - run: nix --extra-experimental-features 'nix-command flakes' develop .#xvfb -c scripts/xvfb-tests.sh
+
+  regtest:
+    # Plan lane D23 (D23-2): the regtest rows on Bitcoin Core 31.1 and 26.0
+    # (scripts/regtest.sh; each fails on a short or failing count), clippy on
+    # the feature-gated code, and checks that neither the release graph nor
+    # any Cargo.toml dependency enables `test-regtest` (PMD-1). Core is
+    # fetched by ci/regtest/get-core.sh, pinned by SHA-256; every build step
+    # runs offline. The preamble is the linux job's.
+    name: regtest (Core 31.1 and 26.0)
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
+    steps:
+      # The Linux jobs share this runner's workspace, and a stopped G-13 run
+      # can leave read-only store trees under target/g13 that checkout's
+      # clean cannot remove (see g13.yml).
+      - name: Remove read-only G-13 stores left by a stopped run
+        if: inputs.runners != 'github'
+        run: |
+          if [ -d target/g13 ]; then
+            chmod -R u+w target/g13
+            rm -rf target/g13
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
+        if: inputs.runners == 'github'
+      - name: Enter the devShell once (realises it; fails early without Nix)
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo --version
+      - name: Fetch dependencies (the only step with the read token)
+        env:
+          MR_READ_TOKEN: ${{ secrets.MR_READ_TOKEN }}
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/ci-fetch.sh
+      - name: Fetch Bitcoin Core 31.1 and 26.0 (pinned SHA-256)
+        run: |
+          core31=$(ci/regtest/get-core.sh 31.1)
+          core26=$(ci/regtest/get-core.sh 26.0)
+          echo "CORE31=$core31" >> "$GITHUB_ENV"
+          echo "CORE26=$core26" >> "$GITHUB_ENV"
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/regtest.sh "$CORE31"
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/regtest.sh "$CORE26"
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked -p refugium-node -p refugium-view --features refugium-node/test-regtest,refugium-view/test-regtest --all-targets -- -D warnings
+      - name: No release graph enables test-regtest
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash -c 'test "$(cargo tree --locked -p mr-gui -e normal,build,features --target all | grep -c test-regtest)" = 0'
+      - name: No Cargo.toml dependency enables test-regtest (dev-dependencies included)
+        run: |
+          if git grep -nE '(^|[{,[:space:]])features *= *\[[^]]*test-regtest' -- '*Cargo.toml'; then
+            echo "a Cargo.toml dependency enables test-regtest" >&2
+            exit 1
+          fi
