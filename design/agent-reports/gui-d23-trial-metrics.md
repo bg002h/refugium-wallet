@@ -1,0 +1,10 @@
+# GUI lane D23: slim-plan trial metrics
+
+One row per phase, appended at each phase close (plan
+`design/IMPLEMENTATION_PLAN_mr_gui_v1.md`, "D23 measurement points"), to set
+this trial beside the mr-codec API build (mnemonic-refugium PR 104). Review
+columns are filled when the phase's whole-diff review closes.
+
+| Phase | Commits (RED / GREEN / fold) | RED rows (planned / written / added) | STOPs (id, silent or contradictory, ruling) | Undecided points found later | Review (rounds to 0 C / 0 I; C/I/M/N per round; from previous fold) | Gate failures before first green, by job | Size (`git diff --stat`) | Tests added | Time (branch to merge) |
+|---|---|---|---|---|---|---|---|---|---|
+| D23-0 | 1 / 1 / 0 | 7 / 7 / 0 | 0 | pending review | pending | none (one fmt miss fixed before the RED commit) | 5 files, +319 / -6 | 7 | branch 2026-10-19 20:37 -0700; GREEN 20:47; merge pending |
