@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Tests for ci/run-decision.sh: builds a throwaway git repo and asserts the
 # decision (run=true or run=false) for each case. Exits non-zero, naming the
-# case, on any wrong decision; prints a count of cases passed.
+# case, on any wrong decision; prints a count of cases passed. The Actions API
+# lookup is answered by a stub curl on PATH, from a table of "<sha>
+# <conclusion>" lines (the last line for a sha wins; "null" = unfinished).
 #
 # usage: bash ci/run-decision-test.sh
 set -euo pipefail
@@ -11,7 +13,8 @@ decide="$here/run-decision.sh"
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cd "$work"
+mkdir "$work/repo"
+cd "$work/repo"
 
 # A repo that ignores the caller's git config (signing, hooks, identity).
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
@@ -29,6 +32,28 @@ commit() { # commit FILE... : write each file, commit, print the new sha
   git commit -q -m "touch $*"
   git rev-parse HEAD
 }
+
+# The stub curl: logs the URL it was asked for, fails when told to, and
+# answers like the Actions "list workflow runs" endpoint.
+mkdir "$work/stub"
+cat > "$work/stub/curl" <<'STUB'
+#!/usr/bin/env bash
+url=${!#}
+echo "$*" >> "$RD_TEST_CURL_LOG"
+[ "${RD_TEST_CURL_FAIL:-}" = 1 ] && exit 22
+sha=$(sed -n 's/.*head_sha=\([0-9a-f]*\).*/\1/p' <<<"$url")
+c=$(awk -v s="$sha" '$1 == s { c = $2 } END { print c }' "$RD_TEST_RUNS")
+if [ -z "$c" ]; then echo '{"total_count":0,"workflow_runs":[]}'; exit 0; fi
+if [ "$c" = null ]; then cv=null; else cv="\"$c\""; fi
+# The commit message quotes a success conclusion; it must never count.
+printf '{"total_count":1,"workflow_runs":[{"id":7,"status":"x","conclusion":%s,"head_commit":{"message":"m \\"conclusion\\": \\"success\\""}}]}\n' "$cv"
+STUB
+chmod +x "$work/stub/curl"
+export PATH="$work/stub:$PATH"
+export RD_TEST_RUNS="$work/runs" RD_TEST_CURL_LOG="$work/curl.log"
+: > "$RD_TEST_RUNS"
+export RD_API_URL=https://api.example.invalid RD_REPO=o/r RD_WORKFLOW_FILE=ci.yml RD_TOKEN=t
+ran() { echo "$1 $2" >> "$RD_TEST_RUNS"; } # ran SHA CONCLUSION
 
 ZERO=0000000000000000000000000000000000000000
 passed=0
@@ -58,13 +83,35 @@ git checkout -q -b pr "$base"
 c1=$(commit src/lib.rs)
 docs=$(commit design/agent-reports/r.md design/FOLLOWUPS.md)
 docs2=$(commit docs/notes.md)
+ran "$c1" success
+ran "$docs2" success
 expect false "docs-only synchronize" pull_request synchronize "$PR" "$c1" "$docs2"
 expect false "docs-only synchronize, one commit" pull_request synchronize "$PR" "$c1" "$docs"
 design_nonmd=$(commit design/data.json)
 expect false "design/** non-md file" pull_request synchronize "$PR" "$docs2" "$design_nonmd"
+grep -qF -- "-H Authorization: Bearer t" "$RD_TEST_CURL_LOG" ||
+  { failed=$((failed + 1)); echo "FAIL lookup sends no token" >&2; }
+grep -qF "https://api.example.invalid/repos/o/r/actions/workflows/ci.yml/runs?head_sha=$docs2&event=pull_request&per_page=1" "$RD_TEST_CURL_LOG" &&
+  { passed=$((passed + 1)); echo "ok   lookup URL names the workflow, before and the pull_request event"; } ||
+  { failed=$((failed + 1)); echo "FAIL lookup URL: $(cat "$RD_TEST_CURL_LOG")" >&2; }
+
+# --- docs-only synchronize, but before's run did not pass ---------------
+nr=$(commit design/no-run.md)
+expect true "docs-only, before has no run" pull_request synchronize "$PR" "$design_nonmd" "$nr"
+ran "$design_nonmd" null
+expect true "docs-only, before's run unfinished" pull_request synchronize "$PR" "$design_nonmd" "$nr"
+ran "$design_nonmd" cancelled
+expect true "docs-only, before's run cancelled" pull_request synchronize "$PR" "$design_nonmd" "$nr"
+ran "$design_nonmd" failure
+expect true "docs-only, before's run failed" pull_request synchronize "$PR" "$design_nonmd" "$nr"
+ran "$design_nonmd" success
+expect false "docs-only, before's newest run passed" pull_request synchronize "$PR" "$design_nonmd" "$nr"
+RD_TEST_CURL_FAIL=1 expect true "docs-only, lookup fails" pull_request synchronize "$PR" "$design_nonmd" "$nr"
+RD_TOKEN= expect true "docs-only, no token" pull_request synchronize "$PR" "$design_nonmd" "$nr"
+RD_WORKFLOW_FILE= expect true "docs-only, no workflow file" pull_request synchronize "$PR" "$design_nonmd" "$nr"
 
 code=$(commit src/main.rs)
-expect true "one code file" pull_request synchronize "$PR" "$design_nonmd" "$code"
+expect true "one code file" pull_request synchronize "$PR" "$nr" "$code"
 mixed=$(commit design/x.md Cargo.toml)
 expect true "mixed (one commit, docs and code)" pull_request synchronize "$PR" "$code" "$mixed"
 d3=$(commit design/y.md)
@@ -77,9 +124,10 @@ expect true "upper-case .MD is not *.md" pull_request synchronize "$PR" "$c4" "$
 nested=$(commit crates/x/design/a.rs)
 expect true "design/ not at the root" pull_request synchronize "$PR" "$up" "$nested"
 
-git mv -q src/main.rs design/main.rs
+git mv src/main.rs design/main.rs
 git commit -q -m "move code into design"
 mv_out=$(git rev-parse HEAD)
+ran "$mv_out" success
 expect true "rename out of code into design/" pull_request synchronize "$PR" "$nested" "$mv_out"
 
 git commit -q --allow-empty -m empty
@@ -121,16 +169,22 @@ expect false "same docs commit, honest before" pull_request synchronize "$PR" "$
 git checkout -q main
 git checkout -q -b feat
 f1=$(commit src/feat.rs)
+ran "$f1" success
 git checkout -q main
 git merge -q --no-ff --no-edit feat
 m_same=$(git rev-parse HEAD)
 expect false "push: merge, tree == parent 2" push "$MAIN" "$MAIN" "$base" "$m_same"
 expect false "push to master: merge, tree == parent 2" push "" refs/heads/master "$base" "$m_same"
 expect true "push to a ci/** branch: merge, tree == parent 2" push "" refs/heads/ci/x "$base" "$m_same"
+ran "$f1" failure
+expect true "push: merge, tree == parent 2, parent 2's run failed" push "" "$MAIN" "$base" "$m_same"
+ran "$f1" success
+RD_TEST_CURL_FAIL=1 expect true "push: merge, tree == parent 2, lookup fails" push "" "$MAIN" "$base" "$m_same"
 
 # main moved during the PR: the merge tree differs from the PR head's.
 git checkout -q -b feat2
 f2=$(commit src/feat2.rs)
+ran "$f2" success
 git checkout -q main
 moved=$(commit src/hotfix.rs)
 git merge -q --no-ff --no-edit feat2
@@ -142,14 +196,17 @@ expect true "push: non-merge commit" push "" "$MAIN" "$m_moved" "$nonmerge"
 expect true "push: head not fetchable" push "" "$MAIN" "$m_moved" "$missing"
 
 # Octopus merge whose tree equals parent 2: three parents, so run.
+# Built with commit-tree: parents main, ob, oa, where ob contains oa and main.
 git checkout -q -b oa main
 oa=$(commit src/oa.rs)
-git checkout -q -b ob main
 ob=$(commit src/ob.rs)
+ran "$oa" success
+ran "$ob" success
 git checkout -q main
-git merge -q --no-edit oa ob
-octo=$(git rev-parse HEAD)
-expect true "push: octopus merge" push "" "$MAIN" "$nonmerge" "$octo"
+octo=$(git commit-tree -m octopus -p main -p "$ob" -p "$oa" "$ob^{tree}")
+[ "$(git rev-list --parents -n 1 "$octo" | wc -w)" = 4 ] || { echo "octopus setup is not a three-parent merge" >&2; exit 1; }
+[ "$(git rev-parse "$octo^{tree}")" = "$(git rev-parse "$octo^2^{tree}")" ] || { echo "octopus setup: tree != parent 2" >&2; exit 1; }
+expect true "push: octopus merge (tree == parent 2)" push "" "$MAIN" "$nonmerge" "$octo"
 
 # --- workflow_dispatch and unknown events ------------------------------
 expect true "workflow_dispatch" workflow_dispatch "" "$MAIN" "" "$m_same"
