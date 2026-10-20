@@ -1138,3 +1138,32 @@ fn check_waits_when_not_reachable() {
     assert!(m.step5(&node).panels.is_empty());
     assert!(!m.watch_gate(&node).enabled);
 }
+
+/// Added row (FOLLOWUPS `gui-plan-d24-r1-deferred-minors` tests M-9, its
+/// D23-4 part; secret-handling class): every Restore field runs §4.6.1's
+/// seed rule first (§12.1 "What each field accepts"): seed words or an ms1
+/// string are refused and cleared, with the rule's text, and give no value.
+#[test]
+fn restore_fields_take_seed_rule() {
+    use refugium_view::field_guard::SEED_RULE_TEXT;
+    let words = "bacon bacon bacon bacon bacon bacon";
+    let ms1 = "ms10testsxxxxxxxxxxxxxxxxxxxxxxxxxx";
+    for seed in [words, ms1] {
+        let mut m = restore_set();
+        assert!(m.edit_card(&format!("{CARD}\n{seed}")), "card: {seed}");
+        assert_eq!(m.card_field().text(), "");
+        assert_eq!(m.card_field().refusal(), Some(SEED_RULE_TEXT));
+        assert!(m.card_values().is_empty());
+        assert!(m.edit_digest(seed), "digest: {seed}");
+        assert_eq!(m.digest_field().text(), "");
+        assert_eq!(m.digest_field().refusal(), Some(SEED_RULE_TEXT));
+        assert!(m.edit_plate(0, seed), "plate: {seed}");
+        assert_eq!(m.plates()[0].text(), "");
+        assert_eq!(m.plates()[0].refusal(), Some(SEED_RULE_TEXT));
+        assert_eq!(m.plate_values(), [format!("@1={PLATE1}")]);
+        assert!(m.edit_seat_check(0, seed), "seat check: {seed}");
+        assert_eq!(m.seat_checks()[0].text(), "");
+        assert_eq!(m.seat_checks()[0].refusal(), Some(SEED_RULE_TEXT));
+        assert_eq!(m.seat_check_values(), [seatcheck::parse(SC1).unwrap()]);
+    }
+}
