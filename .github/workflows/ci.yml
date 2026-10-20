@@ -258,6 +258,11 @@ jobs:
     # runs offline. The preamble is the linux job's.
     name: regtest (Core 31.1 and 26.0)
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
+    env:
+      # scripts/regtest.sh reads nextest's `Summary` line from its log; with
+      # the workflow's CARGO_TERM_COLOR=always that line carries colour codes
+      # and the script finds no count ("no rows run").
+      CARGO_TERM_COLOR: never
     steps:
       # The Linux jobs share this runner's workspace, and a stopped G-13 run
       # can leave read-only store trees under target/g13 that checkout's
