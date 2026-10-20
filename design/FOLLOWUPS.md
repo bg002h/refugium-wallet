@@ -700,3 +700,16 @@ line reads "pending" until the owning thread files the primary entry.
 - STOP 3a (text forms): the HTTP status as `HTTP 500`; an RPC error as its code, a space, its message (`-5 Invalid Bitcoin address`). Alternative: A2 `HTTP 500 Internal Server Error` and `error -5: …`, or A3 `500` and `-5: …`. Switch: `refugium_node::reply::http_status_text` and `error_detail`; rows `stop_3_node_error_detail_form`, `stop_3_reply_detail_forms`.
 - STOP 3b (check 9's join): a line break between mr's line and "Refugium needs an unpruned node.". Alternative: one space. Switch: `refugium_node::checks::PRUNED_TEXT`'s `\n`; rows `check_9_pruned`, `node_screen_state_text_and_retry` (the check 9 case).
 - STOP 3c (a null-`error` result missing a field a check reads, or of another type): as a body that is not a JSON-RPC reply at HTTP 200 (Node error at a Connect, R10 on a job's tip read). Alternative: a state or text of its own. Switch: the two `let … else` arms in `refugium_node::checks::connect` and the `chain_info` `None` arm in `reply::classify`; rows `stop_3_result_missing_field_is_http_200`, `stop_3_reply_detail_forms`.
+
+## gui-d23-2-whole-diff-deferred-minors
+
+- Tier: build (lane D23, phase D23-2)
+- Status: deferred-minor
+- Owning phase: M-3 D23-3; M-5 rides with `gui-d23-2-provisional-stops` (owed to Brian); M-1, M-2, M-4, N-1..N-3 ownerless
+- Source: whole-diff review, `design/agent-reports/whole-diff-gui-d23-2.md` (full text there); not fixed.
+- M-1 [build] `http.rs` `read_reply` sizes the body from Content-Length / chunk size with no cap; `n + 2` unchecked (security plugin flag, graded Minor).
+- M-2 [plan] `connect_timeout_is_10s` does not pin that the configured timeout is the one used.
+- M-3 [build] The Node screen gates its fields and job line on a Connect only; other jobs (D23-3 on) need the same gate.
+- M-4 [build] Check 4's text names Core before 22.0 wrongly ("Core 21.1" for 0.21.1).
+- M-5 [build] STOP 2's BOUND reading is weaker for a non-JSON 503 reply; Brian should see it with the provisional stops.
+- N-1 [build, metrics], N-2 [build] (cleared Cookie file field holds ""), N-3 [plan] (`reply_r14_tip_check` wording): see the report.
