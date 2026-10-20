@@ -48,20 +48,29 @@ fn route(app: &AppWindow) -> Route {
     app.global::<ShellBridge>().get_route()
 }
 
-/// Run the event loop until no Connect runs.
+/// Run the event loop until no Connect runs. The timer asks to quit at most
+/// once: the testing backend queues each quit, and a second one left in the
+/// queue would end the next `settle`'s loop at once (FOLLOWUPS
+/// `gui-settle-early-quit-flake`).
 fn settle(app: &AppWindow) {
     let weak = app.as_weak();
     let deadline = Instant::now() + Duration::from_secs(20);
     let t = Timer::default();
+    let mut quit = false;
     t.start(TimerMode::Repeated, Duration::from_millis(5), move || {
+        if quit {
+            return;
+        }
         let busy = weak
             .upgrade()
             .is_some_and(|a| a.global::<NodeBridge>().get_connecting());
         if !busy || Instant::now() > deadline {
+            quit = true;
             slint::quit_event_loop().unwrap();
         }
     });
     slint::run_event_loop_until_quit().unwrap();
+    t.stop();
     assert!(
         !app.global::<NodeBridge>().get_connecting(),
         "the Connect did not end"

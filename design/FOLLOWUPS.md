@@ -690,34 +690,34 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: build (lane D23, phase D23-2)
 - Owner: Brian (ratify or switch)
-- Status: owed-to-brian
+- Status: closed (Brian 2026-10-20: STOP 1, 3a, 3b and 3c ratified as built; no code change)
 - Owning phase: D23-2 (decided and built there; a switch is a later build commit)
 - Source: `design/agent-reports/gui-d23-2-stops-decided.md`, deciding
   `gui-d23-2-stop-1.md` and `gui-d23-2-stop-3.md` (STOP 2 was BOUND by the spec
   and is not listed). Decided by the coordinator's decision agent under the D23
   autonomy, not by Brian.
-- STOP 1 (Port): accepted when the text, spaces removed at both ends, is digits only and from 1 to 65535; otherwise "Port: from 1 to 65535." under the field (§12.3 Fee rate's form), Connect and every Retry disabled, no call, state unchanged. Alternative: no text, or other words. Switch: `refugium_node::node::PORT_REFUSAL` (the words) or `Node::port_refusal` returning `None` (no text); rows `stop_1_port_accepts_1_to_65535`, `stop_1_node_screen_port_refusal`.
-- STOP 3a (text forms): the HTTP status as `HTTP 500`; an RPC error as its code, a space, its message (`-5 Invalid Bitcoin address`). Alternative: A2 `HTTP 500 Internal Server Error` and `error -5: …`, or A3 `500` and `-5: …`. Switch: `refugium_node::reply::http_status_text` and `error_detail`; rows `stop_3_node_error_detail_form`, `stop_3_reply_detail_forms`.
-- STOP 3b (check 9's join): a line break between mr's line and "Refugium needs an unpruned node.". Alternative: one space. Switch: `refugium_node::checks::PRUNED_TEXT`'s `\n`; rows `check_9_pruned`, `node_screen_state_text_and_retry` (the check 9 case).
-- STOP 3c (a null-`error` result missing a field a check reads, or of another type): as a body that is not a JSON-RPC reply at HTTP 200 (Node error at a Connect, R10 on a job's tip read). Alternative: a state or text of its own. Switch: the two `let … else` arms in `refugium_node::checks::connect` and the `chain_info` `None` arm in `reply::classify`; rows `stop_3_result_missing_field_is_http_200`, `stop_3_reply_detail_forms`.
+- STOP 1 (Port): accepted when the text, spaces removed at both ends, is digits only and from 1 to 65535; otherwise "Port: from 1 to 65535." under the field (§12.3 Fee rate's form), Connect and every Retry disabled, no call, state unchanged. Alternative: no text, or other words. Switch: `refugium_node::node::PORT_REFUSAL` (the words) or `Node::port_refusal` returning `None` (no text); rows `stop_1_port_accepts_1_to_65535`, `stop_1_node_screen_port_refusal`. **ratified by Brian 2026-10-20**.
+- STOP 3a (text forms): the HTTP status as `HTTP 500`; an RPC error as its code, a space, its message (`-5 Invalid Bitcoin address`). Alternative: A2 `HTTP 500 Internal Server Error` and `error -5: …`, or A3 `500` and `-5: …`. Switch: `refugium_node::reply::http_status_text` and `error_detail`; rows `stop_3_node_error_detail_form`, `stop_3_reply_detail_forms`. **ratified by Brian 2026-10-20**.
+- STOP 3b (check 9's join): a line break between mr's line and "Refugium needs an unpruned node.". Alternative: one space. Switch: `refugium_node::checks::PRUNED_TEXT`'s `\n`; rows `check_9_pruned`, `node_screen_state_text_and_retry` (the check 9 case). **ratified by Brian 2026-10-20**.
+- STOP 3c (a null-`error` result missing a field a check reads, or of another type): as a body that is not a JSON-RPC reply at HTTP 200 (Node error at a Connect, R10 on a job's tip read). Alternative: a state or text of its own. Switch: the two `let … else` arms in `refugium_node::checks::connect` and the `chain_info` `None` arm in `reply::classify`; rows `stop_3_result_missing_field_is_http_200`, `stop_3_reply_detail_forms`. **ratified by Brian 2026-10-20**.
 
 ## gui-d23-3-provisional-stops
 
 - Tier: build (lane D23, phase D23-3)
 - Owner: Brian (ratify or switch)
-- Status: owed-to-brian
+- Status: closed (Brian 2026-10-20: STOP 1, 3, 7b-d and 8 ratified as built; STOP 2 and STOP 6 switched by fix PR `fix/d23-rulings`, GREEN 50fec84079f613460126af44545ba365262ea97e, spec errata D24-E3 and D24-E4)
 - Owning phase: D23-3 (decided and built there; a switch is a later build commit)
 - Source: `design/agent-reports/gui-d23-3-stops-decided.md`, deciding
   `gui-d23-3-stop-1.md` to `-stop-8.md` (STOP 4, STOP 5 and STOP 7a were
   BOUND by the spec and the plan's rows and are not listed). Decided by the
   coordinator's decision agent under the D23 autonomy, not by Brian.
-- STOP 1 (consent tick while the node is not Synced): the tick takes Mint's gate, disabled with "Mint waits for a key record for every seat and a synced node (Node: <state>)."; no consent recorded, no call. Alternative: B, record the consent with no job. Switch: `CreateModel::begin_consent` (tick before the gate; no job when only the node state refuses) and `consent_offers`' gate; row `stop_1_tick_waits_when_not_synced`.
-- STOP 2 (untick, or Advanced to Guided dropping a ticked consent, on a Minted card): a change after Minted: the card and any refusal panel clear, step 5 closes, key fields kept. Alternative: A, the card stays (the consent changes only); or C, the untick runs a Mint job. Switch: the `changed(false)` calls in `CreateModel::untick_consent` and `set_level`; row `stop_2_untick_clears_card`.
-- STOP 3 ("This Mint was refused" panel): goes when the next Mint job starts, and when the card clears. Alternative: B, at the next Mint's end; or C, only when the card clears. Switch: the `self.refused = None` in `CreateModel::begin_mint` (B: move it to `finish_mint`; C: drop it); row `stop_3_refused_panel_goes`.
-- STOP 6 (tokens after a row is removed): renumber among the rows there now (heir2 becomes heir1). Alternative: B, keep each row's number (gaps). Switch: `CreateModel::token` (store the number on the row when `set_role` first gives the role); row `stop_6_tokens_renumber`.
-- STOP 7b-d (save dialog texts): field label "Save to"; replace question "A file already exists at <path>. Replace it?" with "Replace"; failed write "Refugium could not write <path>: <the OS error>." under the field, dialog kept open, not counted as saved. Alternative: other words. Switch: `SAVE_FIELD_LABEL`, `REPLACE_LABEL`, `replace_question`, `save_failed` in `refugium_view::create::texts` and the literal "Replace" in `create.slint`; row `stop_7_save_dialog_texts`.
-- STOP 8 (a change to steps 1 to 3 while a Mint runs): every step 1 to 3 input disabled while a Mint job runs, with "Refugium is minting the card."; enabled during any other job. A Mint whose inputs changed while it ran still shows no result (defence). Alternative: A, inputs stay enabled and such a Mint's result is dropped; B (shows a card that does not match the inputs) is excluded. Switch: `CreateModel::inputs_gate` (always on for A) and `CreateBridge.inputs-enabled`; rows `stop_8_inputs_gate_during_mint`, `stop_8_inputs_disabled_during_mint`.
-- Not provisional, for the spec thread: STOP 5 is BOUND by §4.1.1's legend rule, but §8.3's code 1 example and its journey row still say the wrong-path refusal shows "with the `--keys` legend", which mr's text at 94757414 and 922027fe does not produce.
+- STOP 1 (consent tick while the node is not Synced): the tick takes Mint's gate, disabled with "Mint waits for a key record for every seat and a synced node (Node: <state>)."; no consent recorded, no call. Alternative: B, record the consent with no job. Switch: `CreateModel::begin_consent` (tick before the gate; no job when only the node state refuses) and `consent_offers`' gate; row `stop_1_tick_waits_when_not_synced`. **ratified by Brian 2026-10-20**.
+- STOP 2 (untick, or Advanced to Guided dropping a ticked consent, on a Minted card): a change after Minted: the card and any refusal panel clear, step 5 closes, key fields kept. Alternative: A, the card stays (the consent changes only); or C, the untick runs a Mint job. Switch: the `changed(false)` calls in `CreateModel::untick_consent` and `set_level`; row `stop_2_untick_clears_card`. **Switched by Brian 2026-10-20** to A′ (reason: minimise user effort; stray clicks happen): the untick, or Advanced to Guided dropping a ticked consent, keeps the card, step 5 and the key fields; Save is disabled with "Tick the consent again to save this card." while any consent the card was minted under is unticked; the re-tick restores Save with no Mint job. GREEN 50fec84079f613460126af44545ba365262ea97e; row `stop_2_untick_keeps_card_save_waits` (replaces `stop_2_untick_clears_card`) and `stop_2_save_waits_on_screen`; spec erratum D24-E3.
+- STOP 3 ("This Mint was refused" panel): goes when the next Mint job starts, and when the card clears. Alternative: B, at the next Mint's end; or C, only when the card clears. Switch: the `self.refused = None` in `CreateModel::begin_mint` (B: move it to `finish_mint`; C: drop it); row `stop_3_refused_panel_goes`. **ratified by Brian 2026-10-20**.
+- STOP 6 (tokens after a row is removed): renumber among the rows there now (heir2 becomes heir1). Alternative: B, keep each row's number (gaps). Switch: `CreateModel::token` (store the number on the row when `set_role` first gives the role); row `stop_6_tokens_renumber`. **Switched by Brian 2026-10-20** to B with the lowest free number reused: a row's number is fixed when `set_role` gives it the role, removing a row renumbers no other, a newly roled row takes the lowest free number for that role. GREEN 50fec84079f613460126af44545ba365262ea97e; row `stop_6_tokens_keep_numbers` (replaces `stop_6_tokens_renumber`); spec erratum D24-E4.
+- STOP 7b-d (save dialog texts): field label "Save to"; replace question "A file already exists at <path>. Replace it?" with "Replace"; failed write "Refugium could not write <path>: <the OS error>." under the field, dialog kept open, not counted as saved. Alternative: other words. Switch: `SAVE_FIELD_LABEL`, `REPLACE_LABEL`, `replace_question`, `save_failed` in `refugium_view::create::texts` and the literal "Replace" in `create.slint`; row `stop_7_save_dialog_texts`. **ratified by Brian 2026-10-20**.
+- STOP 8 (a change to steps 1 to 3 while a Mint runs): every step 1 to 3 input disabled while a Mint job runs, with "Refugium is minting the card."; enabled during any other job. A Mint whose inputs changed while it ran still shows no result (defence). Alternative: A, inputs stay enabled and such a Mint's result is dropped; B (shows a card that does not match the inputs) is excluded. Switch: `CreateModel::inputs_gate` (always on for A) and `CreateBridge.inputs-enabled`; rows `stop_8_inputs_gate_during_mint`, `stop_8_inputs_disabled_during_mint`. **ratified by Brian 2026-10-20**.
+- Not provisional, for the spec thread: STOP 5 is BOUND by §4.1.1's legend rule, but §8.3's code 1 example and its journey row still say the wrong-path refusal shows "with the `--keys` legend", which mr's text at 94757414 and 922027fe does not produce. Filed as `gui-d23-3-stop-5-spec-text`.
 
 ## gui-d23-2-whole-diff-deferred-minors
 
@@ -767,3 +767,33 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: whole-diff review, `design/agent-reports/whole-diff-fix-http-line.md`; not fixed.
 - N-1 `reply_line_at_cap_minus_one_ok` also covers a line of exactly MAX_LINE; the name says only "minus one".
 - N-2 A 64 KiB cut inside a multi-byte UTF-8 character gives NoReply, not `Http { status }` (fails closed; rides with the fix-http-cap N-1 class item).
+
+## gui-settle-early-quit-flake
+
+- Tier: build (tests; lane D23)
+- Status: closed
+- Owning phase: fix PR `fix/d23-rulings`
+- Source: CI run on main after PR #26: `crates/mr-gui/tests/create_round_behaviour.rs` `settle()` failed once, "a job or an mr call did not end" after 0.276s (deadline 60s); 200/200 locally.
+- Cause: the testing backend (`i-slint-backend-testing` 1.18.1, `testing_backend.rs` `run_event_loop`) queues each `quit_event_loop()` as an `Event::Quit` and stops at the first one it pops. `settle`'s `TimerMode::Repeated` timer could ask to quit again before the queued quit was reached (other queued events first), and the second quit, left in the queue, ended the next `settle`'s loop at once while a job still ran.
+- Fix: `settle` in `create_round_behaviour.rs` and its copy in `crates/mr-gui/tests/node_screen.rs` ask to quit at most once (a flag in the timer's closure) and stop the timer after the loop. `crates/mr-gui/tests/worker.rs` quits once from a one-shot callback and is unchanged. **Closed** by the commit "test: settle quits the event loop at most once" on `fix/d23-rulings`.
+
+## gui-d23-3-stop-5-spec-text
+
+- Tier: spec (UI spec draft 24, §8.3)
+- Owner: spec thread
+- Status: open
+- Owning phase: the next UI spec erratum or draft
+- Source: `design/agent-reports/gui-d23-3-stops-decided.md` STOP 5 (BOUND) and `gui-d23-3-stop-5.md`; row `stop_5_wrong_path_refusal_no_keys_legend` (crates/refugium-view/tests/create_round.rs).
+- §8.3 "What step 4 shows from the `Outcome`", code 1's example ("… with the `--keys` legend line"), and the journey row "gives a record exported at another seat's path or network" ("mr's refusal (code 1) with the `--keys` legend") say the wrong-path refusal shows the `--keys` legend line. mr's text for it (`crates/mr-cli/src/create.rs:1567` at 94757414, and at the pin 922027fe) names no `--keys`, so §4.1.1's legend rule ("only the lines whose flag occurs"), which binds, gives no such line. The two clauses need correcting to match.
+
+## fix-d23-rulings-whole-diff-deferred-minors
+
+- Tier: build (fix PR #30)
+- Status: deferred-minor
+- Owning phase: M-1 owed-to-brian (wording); M-2..M-4, N-1..N-3 ownerless
+- Source: whole-diff review, `design/agent-reports/whole-diff-fix-d23-rulings.md` (full text there); not fixed.
+- M-1 [advice lens] After Advanced→Guided drops a consent, Guided shows no tick, so "Tick the consent again to save this card." cannot be followed where it is shown; fails closed (Save disabled). Fix at Brian's word: a "Switch to Advanced…" line in Guided.
+- M-2 D24-E3 / §8.3 Gating text omits the ratified re-tick-through-Mint-gate and refused-panel-stays choices.
+- M-3 `gui-settle-early-quit-flake` closure should cite f46ba30.
+- M-4 No row for `set_role` re-picking the held role (keeps its number) or for the `on_open_save` Rust guard.
+- N-1..N-3: see the report.

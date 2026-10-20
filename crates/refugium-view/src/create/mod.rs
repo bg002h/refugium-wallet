@@ -8,14 +8,20 @@
 //! This phase's STOPs, as decided (`design/agent-reports/
 //! gui-d23-3-stops-decided.md`; the PROVISIONAL ones are FOLLOWUPS
 //! `gui-d23-3-provisional-stops`, owed to Brian): 1 (the consent tick takes
-//! Mint's gate; provisional), 2 (an untick, or Advanced to Guided dropping a
-//! ticked consent, clears a Minted card; provisional), 3 (the refusal panel
-//! goes when a Mint job starts or the card clears; provisional), 4 (the
-//! sibling question is always answered; bound), 6 (tokens renumber;
-//! provisional), 7 (the save dialog's texts; "Go back" bound, the rest
-//! provisional) and 8 (steps 1 to 3's inputs are disabled while a Mint
-//! runs, [`CreateModel::inputs_gate`]; provisional; a Mint whose inputs
-//! changed while it ran still shows no result, as a defence).
+//! Mint's gate; ratified), 2 (switched by Brian 2026-10-20 to A′, spec
+//! [D24-E3]: an untick, or Advanced to Guided dropping a ticked consent,
+//! keeps a Minted card, and Save waits, [`CreateModel::save_gate`], until
+//! every consent the card was minted under is ticked again; that re-tick
+//! runs no job), 3 (the refusal panel goes when a Mint job starts or the
+//! card clears; ratified), 4 (the sibling question is always answered;
+//! bound), 6 (switched by Brian 2026-10-20 to B, spec [D24-E4]: a row keeps
+//! the number it took with its role, and a newly roled row takes the lowest
+//! free one), 7 (the save dialog's texts; "Go back" bound, the rest
+//! ratified) and 8 (steps 1 to 3's inputs are disabled while a Mint runs,
+//! [`CreateModel::inputs_gate`]; ratified; a Mint whose inputs changed while
+//! it ran still shows no result, as a defence). The FOLLOWUPS sections
+//! `gui-d23-3-provisional-stops` and `gui-d23-2-provisional-stops` record
+//! Brian's rulings.
 
 mod keys;
 pub mod run;
@@ -289,12 +295,18 @@ pub enum SaveResult {
     Failed(String),
     /// No Minted card.
     NothingToSave,
+    /// Save's gate is off ([`CreateModel::save_gate`], STOP 2): nothing
+    /// written.
+    Waits,
 }
 
 #[derive(Clone, Debug)]
 struct Row {
     id: RowId,
     role: Option<Role>,
+    /// The token's number, fixed when the row took its role (STOP 6); 0
+    /// while it has none, and unused for the creator.
+    number: u32,
     name: String,
     letters: BTreeSet<char>,
     heir_card: HeirCard,
@@ -312,6 +324,9 @@ struct Minted {
     view: MintedView,
     stdout: Vec<String>,
     saved: bool,
+    /// The consents the card was minted under (STOP 2: Save waits while
+    /// any of them is unticked).
+    consents: [bool; 4],
 }
 
 /// The round's Create, this session (nothing is stored).
@@ -487,13 +502,11 @@ impl CreateModel {
                 self.slot = SlotTable::None;
                 step1 = true;
             }
-            // STOP 2, provisional: a dropped tick is a change after Minted.
-            let dropped = self.consents.iter().any(|t| *t);
+            // STOP 2 (Brian 2026-10-20, A′): a dropped tick is not a change
+            // after Minted; a kept card's Save waits ([`Self::save_gate`]).
             self.consents = [false; 4];
             if step1 {
                 self.step1_changed();
-            } else if dropped {
-                self.changed(false);
             }
         }
     }
@@ -593,6 +606,7 @@ impl CreateModel {
         self.rows.push(Row {
             id,
             role: None,
+            number: 0,
             name: String::new(),
             letters: BTreeSet::new(),
             heir_card: HeirCard::Sealed,
@@ -617,14 +631,32 @@ impl CreateModel {
         self.row(id).and_then(|r| r.role)
     }
 
-    /// Set a row's role.
+    /// Set a row's role. A row that takes a role it does not hold takes
+    /// that role's lowest number no other row holds (STOP 6, Brian
+    /// 2026-10-20: B with the lowest free number reused).
     pub fn set_role(&mut self, id: RowId, role: Role) {
-        let changed = self
-            .row_mut(id)
-            .is_some_and(|r| r.role.replace(role) != Some(role));
-        if changed {
-            self.changed(true);
+        if self.row(id).is_none_or(|r| r.role == Some(role)) {
+            return;
         }
+        let number = self.lowest_free_number(role, id);
+        if let Some(r) = self.row_mut(id) {
+            r.role = Some(role);
+            r.number = number;
+        }
+        self.changed(true);
+    }
+
+    /// The lowest number from 1 that no row but `except` holds for `role`.
+    fn lowest_free_number(&self, role: Role, except: RowId) -> u32 {
+        let mut n = 1;
+        while self
+            .rows
+            .iter()
+            .any(|r| r.id != except && r.role == Some(role) && r.number == n)
+        {
+            n += 1;
+        }
+        n
     }
 
     /// A row's name.
@@ -688,22 +720,17 @@ impl CreateModel {
         }
     }
 
-    /// A row's token (§8.3 "Tokens, not names"): `creator`; `cosigner<n>`,
-    /// `heir<n>`, `helper<n>` numbered in the order the rows were added
-    /// (STOP 6, provisional: among the rows there now).
+    /// A row's token (§8.3 "Tokens, not names" [D24-E4]): `creator`;
+    /// `cosigner<n>`, `heir<n>`, `helper<n>` with the number the row took
+    /// with its role (STOP 6, Brian 2026-10-20: removing a row renumbers no
+    /// other).
     pub fn token(&self, id: RowId) -> Option<String> {
         let row = self.row(id)?;
         let role = row.role?;
         if role == Role::Creator {
             return Some("creator".to_owned());
         }
-        let n = self
-            .rows
-            .iter()
-            .filter(|r| r.role == Some(role))
-            .position(|r| r.id == id)?
-            + 1;
-        Some(format!("{}{n}", role.name()))
+        Some(format!("{}{}", role.name(), row.number))
     }
 
     /// Set seat `seat`'s seed letter: one letter A to P, either case, stored
@@ -916,6 +943,7 @@ impl CreateModel {
                 CARD_LABEL,
                 MINTED_TEXT,
                 SAVE_LABEL,
+                SAVE_WAITS_CONSENT,
                 PRINT_LABEL,
                 PRINT_REASON,
                 REFUSED_HEADING,
@@ -1073,13 +1101,13 @@ impl CreateModel {
             }
             (None, Some(result)) => {
                 self.job_text = None;
-                self.take_result(result);
+                self.take_result(result, done.consents);
             }
             (None, None) => self.job_text = None,
         }
     }
 
-    fn take_result(&mut self, r: run::Called) {
+    fn take_result(&mut self, r: run::Called, consents: [bool; 4]) {
         match (r.code, r.card) {
             (0, Some(card)) => {
                 let saved = self
@@ -1106,6 +1134,7 @@ impl CreateModel {
                     },
                     stdout: r.stdout,
                     saved,
+                    consents,
                 });
                 self.shown = None;
                 self.refused = None;
@@ -1147,14 +1176,21 @@ impl CreateModel {
     }
 
     /// Tick a consent: it runs a Mint job with the field set (§8.3 [D24-E1]),
-    /// gated as Mint is (STOP 1, provisional).
-    pub fn begin_consent(&mut self, c: Consent, node: &mut Node) -> Result<MintCall, Gate> {
+    /// gated as Mint is (STOP 1). Re-ticking a consent the kept card was
+    /// minted under runs no job and gives `None` (STOP 2, Brian 2026-10-20,
+    /// A′ [D24-E3]): the inputs are then the card's again.
+    pub fn begin_consent(&mut self, c: Consent, node: &mut Node) -> Result<Option<MintCall>, Gate> {
         let gate = self.mint_gate(node);
         if !gate.enabled {
             return Err(gate);
         }
-        self.consents[c.index()] = true;
-        self.begin_mint(node)
+        let i = c.index();
+        let retick = !self.consents[i] && self.minted.as_ref().is_some_and(|m| m.consents[i]);
+        self.consents[i] = true;
+        if retick {
+            return Ok(None);
+        }
+        self.begin_mint(node).map(Some)
     }
 
     /// Tick a consent and run its Mint job on this thread.
@@ -1166,20 +1202,19 @@ impl CreateModel {
         clock: &dyn refugium_node::node::Clock,
         api: &dyn CreateApi,
     ) -> Result<(), Gate> {
-        let call = self.begin_consent(c, node)?;
-        let done = run_mint(call, core, clock, api);
-        self.finish_mint(node, done);
+        if let Some(call) = self.begin_consent(c, node)? {
+            let done = run_mint(call, core, clock, api);
+            self.finish_mint(node, done);
+        }
         Ok(())
     }
 
-    /// Untick a consent: the field is unset for the next Mint, no job runs,
-    /// and it is a change after Minted (STOP 2, provisional): the card
-    /// clears and step 5 closes; the key fields stay.
+    /// Untick a consent: the field is unset for the next Mint and no job
+    /// runs. It is not a change after Minted (STOP 2, Brian 2026-10-20, A′
+    /// [D24-E3]): a kept card, step 5 and the key fields stay, and Save
+    /// waits while the card was minted under it ([`Self::save_gate`]).
     pub fn untick_consent(&mut self, c: Consent) {
-        if self.consents[c.index()] {
-            self.consents[c.index()] = false;
-            self.changed(false);
-        }
+        self.consents[c.index()] = false;
     }
 
     /// Whether a consent is ticked.
@@ -1238,6 +1273,24 @@ impl CreateModel {
 
     // ---- saving and closing ---------------------------------------------------------
 
+    /// Whether "Save as text file…" may be pressed (STOP 2, Brian
+    /// 2026-10-20, A′ [D24-E3]): not while a consent the kept card was
+    /// minted under is unticked, with "Tick the consent again to save this
+    /// card."; otherwise enabled (with no card there is nothing to save, and
+    /// [`Self::save`] says so).
+    pub fn save_gate(&self) -> Gate {
+        let waits = self.minted.as_ref().is_some_and(|m| {
+            Consent::ALL
+                .into_iter()
+                .any(|c| m.consents[c.index()] && !self.consents[c.index()])
+        });
+        if waits {
+            Gate::off(SAVE_WAITS_CONSENT)
+        } else {
+            Gate::on()
+        }
+    }
+
     /// What "Save as text file…" writes: the kept card's panel lines, in
     /// order, each ended by a line break, as UTF-8.
     pub fn save_text(&self) -> Option<String> {
@@ -1262,6 +1315,9 @@ impl CreateModel {
         let Some(text) = self.save_text() else {
             return SaveResult::NothingToSave;
         };
+        if !self.save_gate().enabled {
+            return SaveResult::Waits;
+        }
         if !replace && path.exists() {
             return SaveResult::AskReplace;
         }

@@ -287,7 +287,7 @@
 > `ui-spec-d24-r1-create-balance-send-deferred-minors`).
 > **Draft 24 erratum D24-E1** (Brian's ruling MR-1, 2026-10-19, from the GUI plan's
 > Mint rulings fold; record `design/agent-reports/gui-plan-d24-mint-rulings.md`).
-> Draft 24 stays frozen; D24-E1 and D24-E2 are its only changes, each marked in the
+> Draft 24 stays frozen; D24-E1 to D24-E4 are its only changes, each marked in the
 > text with its id:
 > D24-E1 (MR-1; §8.3 "Consents at step 4", §4.2.1 "No background watching" and "One
 > Core job at a time"): a consent tick at step 4 runs a Mint job, never a bare
@@ -301,6 +301,22 @@
 > its place. Why: Brian ruled that a refused re-Mint keeps the earlier card, shows the
 > refusal below it headed "This Mint was refused", and that "Save as text file…"
 > always writes the kept card's panel lines, never the refusal's.
+> **Draft 24 erratum D24-E3** (Brian 2026-10-20, ruling on the GUI build's D23-3
+> STOP 2; records `design/agent-reports/gui-d23-3-stops-decided.md` and FOLLOWUPS
+> `gui-d23-3-provisional-stops`; §8.3 "Gating this round" and "Consents at step 4"):
+> unticking a ticked consent on a Minted card, or Advanced to Guided dropping one, is
+> not a change after Minted: the card, step 5 and the key fields stay, and "Save as
+> text file…" is disabled with "Tick the consent again to save this card." while any
+> consent the card was minted under is unticked; ticking it again enables Save and
+> runs no Mint job. Why: Brian 2026-10-20 (A′): minimise the holder's effort, since
+> stray clicks happen; Save's gate keeps the saved kit notes matching the inputs.
+> **Draft 24 erratum D24-E4** (Brian 2026-10-20, ruling on the GUI build's D23-3
+> STOP 6; same records; §8.3 "Tokens, not names"): a row's token number is fixed when
+> the row takes its role; removing a row renumbers no other (gaps are allowed), and a
+> row that takes a role gets the lowest number no other row of that role holds (so
+> removing `heir2` and adding an heir gives `heir2` again). Why: Brian 2026-10-20 (B,
+> lowest free number reused); "numbered in the order the rows were added" no longer
+> holds once a number is reused.
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -3095,7 +3111,9 @@ names no `mr` command for making a record.
 **Tokens, not names.** mr prints each role's name in the kit notes, and printed pages
 carry no names (§10.4), so the name the holder types stays on screen and in memory
 only, and mr gets a token: `creator`; `cosigner1`, `cosigner2`, …; `heir1`, `heir2`,
-…; `helper1`, … (numbered in the order the rows were added). Step 5 shows
+…; `helper1`, … (a row's number is fixed when it takes its role; removing a row
+renumbers no other, and a row that takes a role gets the lowest number no other row
+of that role holds [D24-E4]). Step 5 shows
 "<token>: <name>" above the kits (*default*).
 
 **Fields left at their default this round** (the API spec §3.6: `CreateRequest`'s
@@ -3118,7 +3136,9 @@ names all 71 of `CreateRequest`'s fields.
 **Consents at step 4.** A consent field is set only after mr refuses for want of it
 and the holder, in Advanced, ticks the box that names it; the tick runs a Mint
 (§4.2.1 jobs table: its own `getblockchaininfo` tip read and checks 5 to 7, row R14,
-then `api::create`) with the field set, never a bare `api::create` call [D24-E1]. This round offers exactly four: `same_seed` (one
+then `api::create`) with the field set, never a bare `api::create` call [D24-E1]; on a
+Minted card, re-ticking a consent the card was minted under runs no job (Gating
+below) [D24-E3]. This round offers exactly four: `same_seed` (one
 seed on two seats, §4.6.3 item 3), `reorder_slot`, `lockup_slot` and
 `lockup_no_window` (§8 step 4). In Guided, a refusal naming one of them shows mr's
 text and "Switch to Advanced to consent, or change the setup." Ticked consents are
@@ -3180,7 +3200,11 @@ CHIPID or revision id and opens no seed sitting, since no seed is made by the cr
 in Refugium (§8.1's step 3 and step 4 gates speak of creator-made seeds, of which
 there are none) (*pending* MD23-3). Any change after Minted returns the wizard to step
 4 and clears the card from the screen (Refugium engraved no plate, so
-`plates_to_destroy` has nothing to list). A Minted card stays on screen through every
+`plates_to_destroy` has nothing to list). Unticking a consent, or Advanced to Guided
+dropping a ticked one, is not such a change: the card, step 5 and the key fields
+stay, and "Save as text file…" is disabled with "Tick the consent again to save this
+card." while any consent the card was minted under is unticked; ticking it again
+enables Save and runs no Mint job [D24-E3]. A Minted card stays on screen through every
 node state change (a Connect, or Node not reachable, §12.1 row E18): only a change to
 steps 1 to 3 clears it.
 
