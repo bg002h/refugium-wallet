@@ -895,3 +895,14 @@ line reads "pending" until the owning thread files the primary entry.
 - M4 [build] Receive's Waiting state (STOP 2) draws a blank screen with no text.
 - M5 [plan] Holder work after S5-2 (STOP 1): the holder watches, then gets no address; goes in the D23-7 ratification batch to Brian. [D23-7: not a build item (the coordinator's ratification batch); nothing built]
 - N1 [build], N2 [build]: see the report.
+
+## gui-d23-7-whole-diff-deferred-minors
+
+- Tier: build (lane D23, phase D23-7)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-gui-d23-7.md` (full text there); not fixed.
+- M-1 [build] `send_build_sum_changed` boundary untested: mutant `sum < a` -> `sum <= a` survives.
+- M-2 [build] STOP 1 (b): a good Balance read under the same Watching shows the Review and Save again whatever the new amounts are (stale, not wrong); goes with the (b) item in the D23-7 ratification batch to Brian.
+- M-3 [build/decision] STOP 1 (a) cites a Balance/Receive read rule for a Build; the outcome (drop) is fail-closed.
+- N-1 [build], N-2 [build], N-3 [build]: see the report.
