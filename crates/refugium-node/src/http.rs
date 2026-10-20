@@ -19,6 +19,12 @@ use crate::node::NodeValues;
 /// Every connection's connect timeout (UI §4.2.1).
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// The longest reply body read, in bytes: 64 MiB, far above any reply the
+/// round reads (FOLLOWUPS `gui-d23-2-whole-diff-deferred-minors` M-1). A
+/// longer body, by its Content-Length, its chunks or its bytes, is a body
+/// that is not a JSON-RPC reply: `Failure::Http` with the reply's status.
+pub const MAX_BODY: usize = 64 * 1024 * 1024;
+
 /// How a value signs its requests.
 #[derive(Clone, Debug)]
 enum Signing {

@@ -346,3 +346,211 @@ fn default_port_38332() {
     .unwrap();
     assert_eq!(sc.made_jobs()[0].port, 38332);
 }
+
+// FOLLOWUPS `gui-d23-2-whole-diff-deferred-minors` M-1: the reply body is
+// capped at `http::MAX_BODY`. A body over the cap is a body that is not a
+// JSON-RPC reply (`Failure::Http` with the reply's status); one at the cap
+// is read as before.
+
+/// A server that answers one request with these bytes, head included, as
+/// given, then closes.
+fn wire_server(wire: Vec<u8>) -> u16 {
+    use std::io::{BufRead, BufReader, Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        let mut r = BufReader::new(stream.try_clone().unwrap());
+        let mut length = 0usize;
+        loop {
+            let mut h = String::new();
+            if r.read_line(&mut h).unwrap_or(0) == 0 {
+                return;
+            }
+            let h = h.trim_end();
+            if h.is_empty() {
+                break;
+            }
+            if let Some((name, value)) = h.split_once(':') {
+                if name.eq_ignore_ascii_case("content-length") {
+                    length = value.trim().parse().unwrap();
+                }
+            }
+        }
+        let mut body = vec![0; length];
+        let _ = r.read_exact(&mut body);
+        let mut stream = stream;
+        // The client may refuse and close before it reads everything.
+        let _ = stream.write_all(&wire);
+        let _ = stream.flush();
+    });
+    port
+}
+
+/// One `getnetworkinfo` call answered by `wire`.
+fn call_wire(name: &str, wire: Vec<u8>) -> Result<String, Failure> {
+    let port = wire_server(wire);
+    let path = support::cookie(name, "__cookie__:aaaa");
+    let mut c = HttpCore::new(&connect_values(port, &path));
+    c.read_cookie().unwrap();
+    c.getnetworkinfo().map(|r| r.get().to_owned())
+}
+
+/// A JSON-RPC reply padded with trailing spaces (still JSON) to `len` bytes.
+fn padded_reply(len: usize) -> Vec<u8> {
+    let mut b = br#"{"result":7,"error":null,"id":1}"#.to_vec();
+    assert!(len >= b.len());
+    b.resize(len, b' ');
+    b
+}
+
+fn with_length(status: u16, length: &str, body: &[u8]) -> Vec<u8> {
+    let mut w = format!("HTTP/1.1 {status} X\r\nContent-Length: {length}\r\n\r\n").into_bytes();
+    w.extend_from_slice(body);
+    w
+}
+
+fn to_close(body: &[u8]) -> Vec<u8> {
+    let mut w = b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n".to_vec();
+    w.extend_from_slice(body);
+    w
+}
+
+fn chunked(status: u16, chunks: &[&[u8]]) -> Vec<u8> {
+    let mut w = format!("HTTP/1.1 {status} X\r\nTransfer-Encoding: chunked\r\n\r\n").into_bytes();
+    for c in chunks {
+        w.extend_from_slice(format!("{:x}\r\n", c.len()).as_bytes());
+        w.extend_from_slice(c);
+        w.extend_from_slice(b"\r\n");
+    }
+    w.extend_from_slice(b"0\r\n\r\n");
+    w
+}
+
+/// `MAX_BODY + extra` bytes as chunks: the reply, then spaces.
+fn chunked_to(status: u16, extra: usize) -> Vec<u8> {
+    let head = br#"{"result":7,"error":null,"id":1}"#;
+    let rest = vec![b' '; http::MAX_BODY / 2 - head.len()];
+    let tail = vec![b' '; http::MAX_BODY / 2 + extra];
+    chunked(status, &[head, &rest, &tail])
+}
+
+#[test]
+fn reply_body_cap_is_64_mib() {
+    assert_eq!(http::MAX_BODY, 64 * 1024 * 1024);
+}
+
+#[test]
+fn reply_content_length_over_cap_refused() {
+    let over = http::MAX_BODY + 1;
+    for status in [200, 503] {
+        let wire = with_length(status, &over.to_string(), &padded_reply(over));
+        assert_eq!(
+            call_wire("cap-cl-over", wire),
+            Err(Failure::Http { status }),
+            "Content-Length {over} at HTTP {status}"
+        );
+    }
+}
+
+#[test]
+fn reply_content_length_huge_refused() {
+    // u64::MAX, and a length past u64: refused before anything is read.
+    for length in ["18446744073709551615", "99999999999999999999999"] {
+        let wire = with_length(200, length, &padded_reply(64));
+        assert_eq!(
+            call_wire("cap-cl-huge", wire),
+            Err(Failure::Http { status: 200 }),
+            "Content-Length {length}"
+        );
+    }
+}
+
+#[test]
+fn reply_chunked_total_over_cap_refused() {
+    for status in [200, 503] {
+        assert_eq!(
+            call_wire("cap-chunked-over", chunked_to(status, 1)),
+            Err(Failure::Http { status }),
+            "chunked total MAX_BODY + 1 at HTTP {status}"
+        );
+    }
+}
+
+#[test]
+fn reply_chunk_size_near_usize_max_refused() {
+    for size in [
+        "ffffffffffffffff",
+        "fffffffffffffffe",
+        "fffffffffffffffd",
+        "ffffffffffffffffff",
+    ] {
+        let wire = format!("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n{size}\r\nab")
+            .into_bytes();
+        assert_eq!(
+            call_wire("cap-chunk-max", wire),
+            Err(Failure::Http { status: 200 }),
+            "chunk size {size}"
+        );
+    }
+}
+
+#[test]
+fn reply_body_without_length_over_cap_refused() {
+    assert_eq!(
+        call_wire(
+            "cap-close-over",
+            to_close(&padded_reply(http::MAX_BODY + 1))
+        ),
+        Err(Failure::Http { status: 200 })
+    );
+}
+
+#[test]
+fn reply_at_cap_accepted() {
+    let n = http::MAX_BODY;
+    let by_length = with_length(200, &n.to_string(), &padded_reply(n));
+    assert_eq!(call_wire("cap-at-cl", by_length), Ok("7".to_owned()));
+    assert_eq!(
+        call_wire("cap-at-chunked", chunked_to(200, 0)),
+        Ok("7".to_owned())
+    );
+    assert_eq!(
+        call_wire("cap-at-close", to_close(&padded_reply(n))),
+        Ok("7".to_owned())
+    );
+}
+
+#[test]
+fn reply_small_bodies_unchanged() {
+    let reply = padded_reply(40);
+    assert_eq!(
+        call_wire("cap-small-cl", with_length(200, "40", &reply)),
+        Ok("7".to_owned())
+    );
+    assert_eq!(
+        call_wire(
+            "cap-small-chunked",
+            chunked(200, &[&reply[..10], &reply[10..]])
+        ),
+        Ok("7".to_owned())
+    );
+    assert_eq!(
+        call_wire("cap-small-close", to_close(&reply)),
+        Ok("7".to_owned())
+    );
+    // A short body is still no reply; a non-JSON body still the status.
+    assert_eq!(
+        call_wire("cap-small-short", with_length(200, "41", &reply)),
+        Err(Failure::NoReply)
+    );
+    assert_eq!(
+        call_wire("cap-small-text", with_length(503, "4", b"oops")),
+        Err(Failure::Http { status: 503 })
+    );
+    // An empty chunked body is not a JSON-RPC reply.
+    assert_eq!(
+        call_wire("cap-small-empty", chunked(200, &[])),
+        Err(Failure::Http { status: 200 })
+    );
+}
