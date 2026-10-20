@@ -1,0 +1,202 @@
+//! Restore's Check (UI §12.1 "Step 5, Check"; §4.2.1 jobs table): a job
+//! whose calls are `api::verify`, then, only when verify's code is 0,
+//! `getblockchaininfo` (the tip; checks 5 to 7, row R14) and `api::export`
+//! at that reply's `blocks` and `mediantime`. It runs on a thread the caller
+//! gives `STACK_BYTES` of stack (§4.1.1 "Calling convention"); the model
+//! takes the result back on its own thread.
+
+use mr_codec::api::{
+    self, ExportRequest, Io, KeyRequest, Network, Outcome, ScriptedIo, SeatCheckRequest,
+    VerifyRequest, WatchDescriptor,
+};
+use mr_codec::seatcheck::SeatCheckArg;
+use refugium_node::core::{Core, Method};
+use refugium_node::job::{JobEnd, JobRun};
+use refugium_node::node::{Clock, NodeValues, Ticket, Tip};
+
+use crate::mr_panel::Panel;
+
+/// The one network of this round's calls (§4.1.1 "Calling convention").
+pub const NETWORK: Network = Network::Signet;
+
+/// `api::verify` and `api::export`, as Restore calls them: the real calls in
+/// the app, a recording or constructing stand-in in tests.
+pub trait RestoreApi: Send + Sync {
+    /// One `api::verify` call.
+    fn verify(&self, req: VerifyRequest, network: Network, io: &mut dyn Io) -> Outcome<()>;
+    /// One `api::export` call.
+    fn export(
+        &self,
+        req: ExportRequest,
+        network: Network,
+        io: &mut dyn Io,
+    ) -> Outcome<Vec<WatchDescriptor>>;
+}
+
+/// The real `mr_codec::api::verify` and `mr_codec::api::export`.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct RealApi;
+
+impl RestoreApi for RealApi {
+    fn verify(&self, req: VerifyRequest, network: Network, io: &mut dyn Io) -> Outcome<()> {
+        api::verify(req, network, io)
+    }
+    fn export(
+        &self,
+        req: ExportRequest,
+        network: Network,
+        io: &mut dyn Io,
+    ) -> Outcome<Vec<WatchDescriptor>> {
+        api::export(req, network, io)
+    }
+}
+
+/// The request fields steps 2 to 4 set (§12.1's step table), as plain data
+/// a worker thread can take.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Inputs {
+    pub(crate) card: Vec<String>,
+    pub(crate) digest: Option<String>,
+    pub(crate) keys: Vec<String>,
+    pub(crate) seat_checks: Vec<SeatCheckArg>,
+}
+
+impl Inputs {
+    fn keys(&self) -> KeyRequest {
+        KeyRequest {
+            keys: self.keys.clone(),
+            ..KeyRequest::default()
+        }
+    }
+
+    fn seat_checks(&self) -> SeatCheckRequest {
+        SeatCheckRequest {
+            seat_check: self.seat_checks.clone(),
+        }
+    }
+
+    /// `api::verify`'s request: `card`, `digest`, `keys` and `seat_checks`;
+    /// every other field `VerifyRequest::default()`'s (§12.1).
+    pub(crate) fn verify_request(&self) -> VerifyRequest {
+        let mut r = VerifyRequest::default();
+        r.card = self.card.clone();
+        r.digest = self.digest.clone();
+        r.keys = self.keys();
+        r.seat_checks = self.seat_checks();
+        r
+    }
+
+    /// `api::export`'s request at `tip`: the same card, keys and seat
+    /// checks, `height` and `time` from the tip; every other field
+    /// `ExportRequest::default()`'s (§12.1).
+    pub(crate) fn export_request(&self, tip: Tip) -> ExportRequest {
+        ExportRequest {
+            card: self.card.clone(),
+            keys: self.keys(),
+            seat_checks: self.seat_checks(),
+            height: u32::try_from(tip.blocks).ok(),
+            time: u32::try_from(tip.mediantime).ok(),
+            ..ExportRequest::default()
+        }
+    }
+}
+
+/// What one mr call gave, as the model keeps it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Called {
+    pub(crate) code: u8,
+    pub(crate) panel: Panel,
+    pub(crate) stdout: Vec<String>,
+    /// Export's descriptors; empty for verify.
+    pub(crate) descriptors: Vec<WatchDescriptor>,
+}
+
+fn called<T>(o: &Outcome<T>, io: &ScriptedIo, descriptors: Vec<WatchDescriptor>) -> Called {
+    Called {
+        code: o.code(),
+        panel: Panel::of(o, io),
+        stdout: o.stdout().lines().map(str::to_owned).collect(),
+        descriptors,
+    }
+}
+
+/// A Check job, started: the lock it holds and the inputs it checks.
+#[derive(Debug)]
+pub struct CheckCall {
+    pub(crate) ticket: Ticket,
+    pub(crate) inputs: Inputs,
+    pub(crate) generation: u64,
+}
+
+impl CheckCall {
+    /// The values the job uses ("Which values a job uses"): the GUI makes
+    /// its Core from them.
+    pub fn values(&self) -> &NodeValues {
+        self.ticket.values()
+    }
+
+    /// A Check that never ran (its thread could not start): the lock is
+    /// given back and nothing else changes.
+    pub fn abandon(self, node: &mut refugium_node::node::Node) {
+        node.abandon(self.ticket);
+    }
+}
+
+/// A Check job, ended, for [`crate::restore::RestoreModel::finish_check`].
+#[derive(Debug)]
+pub struct CheckDone {
+    pub(crate) ticket: Ticket,
+    pub(crate) end: JobEnd,
+    pub(crate) verify: Called,
+    pub(crate) export: Option<Called>,
+    pub(crate) generation: u64,
+}
+
+/// Run a Check job (on a `STACK_BYTES` thread): `api::verify`; only when
+/// its code is 0, `getblockchaininfo`, classified by "Replies after Connect"
+/// (rows R14, R10 and the others end it with no `api::export` call), then
+/// `api::export` at that reply's `blocks` and `mediantime`. Each mr call gets
+/// `ScriptedIo::new("")` (§4.1.1 "The `Io`").
+pub fn run_check(
+    c: CheckCall,
+    core: &mut dyn Core,
+    clock: &dyn Clock,
+    api: &dyn RestoreApi,
+) -> CheckDone {
+    let CheckCall {
+        ticket,
+        inputs,
+        generation,
+    } = c;
+    let mut io = ScriptedIo::new("");
+    let o = api.verify(inputs.verify_request(), NETWORK, &mut io);
+    let verify = called(&o, &io, Vec::new());
+    drop(o);
+    let (end, export) = if verify.code == 0 {
+        let mut run = JobRun::new(&ticket, core, clock);
+        let read = run.call(None, Method::GetBlockchainInfo, vec![]);
+        let export = match (read, run.tip()) {
+            (Ok(_), Some(tip)) => {
+                let mut io = ScriptedIo::new("");
+                let o = api.export(inputs.export_request(tip), NETWORK, &mut io);
+                let descriptors = o
+                    .result
+                    .as_ref()
+                    .map(|(_, d)| d.clone())
+                    .unwrap_or_default();
+                Some(called(&o, &io, descriptors))
+            }
+            _ => None,
+        };
+        (run.end(), export)
+    } else {
+        (JobEnd::default(), None)
+    };
+    CheckDone {
+        ticket,
+        end,
+        verify,
+        export,
+        generation,
+    }
+}

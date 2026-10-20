@@ -124,16 +124,24 @@ fn restore_screens_render_model() {
     let b = app.global::<RestoreBridge>();
     // Synced: step 1 is skipped (§12.1's table).
     assert_eq!(b.get_step(), 2);
-    // The rail's steps.
-    for t in [
+    // The rail's six steps, each spoken "Step <n>, <title>, <state>".
+    let labels: Vec<String> = common::dump(&app).into_iter().map(|n| n.label).collect();
+    for (n, t) in [
         "Node",
         "Card",
         "Plates",
         "Seat checks",
         "Check",
         "Watch wallet",
-    ] {
-        assert!(has_label(&app, t), "{t}");
+    ]
+    .iter()
+    .enumerate()
+    {
+        let want = format!("Step {}, {t}, ", n + 1);
+        assert!(
+            labels.iter().any(|l| l.starts_with(&want)),
+            "{want}: {labels:?}"
+        );
     }
 
     // Step 2: the two fields, a card line refusal and the digest's.

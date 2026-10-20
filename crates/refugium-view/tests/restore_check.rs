@@ -60,7 +60,7 @@ const MISTYPED: &str =
 /// --policy-id-stub 0aeaa2ea` (the stub the restore set's kit notes give;
 /// the same command with zebra's key and fingerprint gives `PLATE1`). Its
 /// seat check at seat @1 is sc:2048-1dbe-0492-f27b-c036-e9b7-ae48-1e78, not
-/// `SC1`'s. FOLLOWUPS `gui-plan-d23-r3-deferred-minors` tests M-5; D23-4
+/// `SC1`'s. FOLLOWUPS `gui-plan-d23-r1-deferred-minors` tests M-5; D23-4
 /// STOP 1.
 const OTHER1: &str = "mk1qprfa3pqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eutaeeczv8643wv3ac7hy3jw6n7cn2tjguhkyd0z33446cxucfnk mk1qprfa3pp3x8puyujf5c3cwec6s9kvwgztr42ay2tjwez4y0u3v37q592v906dvfp279karrgsutswce57y7357cjp5lh95ldlsnp50npu";
 
@@ -395,7 +395,11 @@ fn restore_card_capitals_and_spaces() {
     let mut m = RestoreModel::new();
     m.edit_card(&grouped);
     assert!(m.card_refusals().is_empty());
-    assert_eq!(m.card_values(), [grouped.clone()], "spaces passed as typed");
+    assert_eq!(
+        m.card_values(),
+        [grouped.as_str()],
+        "spaces passed as typed"
+    );
     // Capitals pass to mr, and verify passes on them.
     let (mut node, sc) = connected(100);
     let api = Recorder::default();
@@ -405,7 +409,7 @@ fn restore_card_capitals_and_spaces() {
         &[SC0, SC1],
     );
     check(&mut m, &mut node, &sc, &api);
-    assert_eq!(api.verifies()[0].card, [upper.clone()]);
+    assert_eq!(api.verifies()[0].card, [upper.as_str()]);
     assert_eq!(m.step5(&node).state, Step5State::Checked);
     assert_eq!(verify_last_line(&m, &node), "verify: passed");
     // Grouped capitals too.
@@ -590,7 +594,11 @@ fn restore_seat_check_entries() {
     ] {
         let m = model("", &[], &[&typed]);
         assert_eq!(m.seat_check_refusal(0), None, "{typed:?}");
-        assert_eq!(m.seat_check_values(), [want.clone()], "{typed:?}");
+        assert_eq!(
+            m.seat_check_values(),
+            std::slice::from_ref(&want),
+            "{typed:?}"
+        );
         assert!(m.continue_enabled(4), "{typed:?}");
     }
     for bad in [
@@ -1012,6 +1020,13 @@ fn check_export_after_verify_only() {
         "the Connect's calls only"
     );
     assert_eq!(api.verifies()[0].network, MrNetwork::Signet);
+    assert_eq!(
+        api.verifies()[0].seat_checks.seat_check,
+        [
+            seatcheck::parse(SC0).unwrap(),
+            seatcheck::parse(SC1).unwrap()
+        ]
+    );
     assert_eq!(calls_after_connect(&sc), [Method::GetBlockchainInfo]);
     let e = api.exports();
     assert_eq!(e.len(), 1);

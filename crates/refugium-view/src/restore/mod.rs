@@ -1,0 +1,723 @@
+//! Restore this round (plan lane D23, D23-4; UI spec §12.1): steps 1 to 5,
+//! the step rail, "What each field accepts" and "Step 5, Check" with its
+//! state table. Step 6 (the watch wallet and its run) is D23-5's. A pure
+//! model: the screens show what it gives and forward the holder's edits; it
+//! reads no clock and has no timer. Check ([`run`]) runs on a thread the
+//! caller gives `mr_codec::par::STACK_BYTES` of stack, and is a job of the
+//! session's [`Node`] (§4.2.1 "One Core job at a time").
+//!
+//! What clears step 5's results (table "Step 6's run state"): an input change
+//! of steps 2 to 4 (row E1), and, from the node's side, a Connect (row E25)
+//! or a reply of row R1 to R4, R12 or R13 to any job (row E18), which
+//! [`Node::results_epoch`] counts.
+//!
+//! This phase's STOPs (`design/agent-reports/gui-d23-4-stop-<n>.md`, each
+//! built provisionally until ruled): 1 (the fixture of another wallet's
+//! plate; no product code), 2 (`<n>` in "Line <n>" and "Entry <n>" counts
+//! every line and entry shown, empty ones included) and 3 (a refused value
+//! stays in its field as typed and is not sent; Check is disabled while one
+//! is refused, or no card line is given, with the first refusal's text).
+
+pub mod run;
+pub mod texts;
+
+use mr_codec::seatcheck::{self, SeatCheckArg};
+use refugium_node::core::Core;
+use refugium_node::job::JobKind;
+use refugium_node::node::{Clock, Node, NodeState, Tip};
+use refugium_node::reply::Reply;
+
+pub use crate::create::{Gate, RailItem};
+use crate::field_guard::{self, GuardedText};
+use crate::mr_panel::{self, CallState, LegendContext, Shown};
+
+pub use run::{CheckCall, CheckDone, NETWORK, RealApi, RestoreApi, run_check};
+pub use texts::*;
+
+/// Which mr call a panel is from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Call {
+    /// `api::verify`.
+    Verify,
+    /// `api::export`.
+    Export,
+}
+
+/// One call's panel as step 5 shows it (§4.1.1 "Showing an `Outcome`").
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CallPanel {
+    /// The call.
+    pub call: Call,
+    /// Its state, lead lines and panel.
+    pub shown: Shown,
+    /// The legend lines its panel names, Restore's (§12.1).
+    pub legend: Vec<&'static str>,
+    /// Its stdout lines, in order.
+    pub stdout: Vec<String>,
+}
+
+/// Step 5's state (§12.1 "Step 5, Check").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step5State {
+    /// No result: step 5 waits for Check (rows E1, E18, E25).
+    WaitsForCheck,
+    /// A Check runs (row E4): "mr is working. This can take a minute."
+    Working,
+    /// S5-1.
+    Checked,
+    /// S5-2 (amber).
+    NotEveryTied,
+    /// S5-3.
+    NothingToWatch,
+    /// S5-4: §4.1.1's refusal or usage state, for export.
+    ExportRefused(CallState),
+    /// S5-5: §4.1.1's refusal or usage state, for verify; export not run.
+    VerifyRefused(CallState),
+}
+
+impl Step5State {
+    /// Whether the state is shown in amber.
+    pub fn amber(self) -> bool {
+        self == Step5State::NotEveryTied
+    }
+
+    /// Whether "Watch this setup" may follow it (row E5).
+    pub fn watchable(self) -> bool {
+        matches!(self, Step5State::Checked | Step5State::NotEveryTied)
+    }
+}
+
+/// A Check that ended by row R10 or R14 (rows E24 and E34): its verify
+/// panel, then the row's text; step 5 otherwise shows what it showed before
+/// that Check was pressed (ruling PMD-7q).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Interrupted {
+    /// This Check's verify panel.
+    pub verify: CallPanel,
+    /// Row R10's or R14's text.
+    pub text: String,
+}
+
+/// What step 5 shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Step5 {
+    /// The state.
+    pub state: Step5State,
+    /// The text above the panels, for a state that has one of its own.
+    pub text: Option<&'static str>,
+    /// §4.1.1's lines before the panels of a refusal or usage state.
+    pub lead: Vec<String>,
+    /// "Set id": the first verify stdout line beginning `set id: `.
+    pub set_id: Option<String>,
+    /// "Card digest": the first verify stdout line beginning `card digest: `.
+    pub card_digest: Option<String>,
+    /// Each call's panel, verify's first.
+    pub panels: Vec<CallPanel>,
+    /// A Check ended by row R10 or R14 (rows E24, E34).
+    pub interrupted: Option<Interrupted>,
+}
+
+/// A Check's result, as step 5 keeps it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Results {
+    verify: run::Called,
+    export: Option<run::Called>,
+    /// The node's [`Node::results_epoch`] when they were taken.
+    epoch: u64,
+}
+
+/// One plate or seat-check entry.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct Entry {
+    text: GuardedText,
+}
+
+/// The round's Restore, this session (nothing is stored).
+#[derive(Clone, Debug, Default)]
+pub struct RestoreModel {
+    current: u8,
+    card: GuardedText,
+    digest: GuardedText,
+    plates: Vec<Entry>,
+    seat_checks: Vec<Entry>,
+    /// Moves on every input change of steps 2 to 4 (row E1).
+    generation: u64,
+    results: Option<Results>,
+    interrupted: Option<(run::Called, String, u64)>,
+    checking: bool,
+}
+
+fn call_panel(call: Call, c: &run::Called) -> CallPanel {
+    let shown = Shown::new(c.code, c.panel.clone());
+    let legend = c.panel.legend(LegendContext::Restore);
+    CallPanel {
+        call,
+        shown,
+        legend,
+        stdout: c.stdout.clone(),
+    }
+}
+
+fn first_with(lines: &[String], prefix: &str) -> Option<String> {
+    lines
+        .iter()
+        .find_map(|l| l.strip_prefix(prefix))
+        .map(str::to_owned)
+}
+
+/// Whether `v` begins `mk1` in either case.
+fn begins_mk1(v: &str) -> bool {
+    v.get(..3).is_some_and(|p| p.eq_ignore_ascii_case("mk1"))
+}
+
+/// A leading `@`, a seat number and `=`: the text after the `=`.
+fn after_seat_label(v: &str) -> Option<&str> {
+    let rest = v.strip_prefix('@')?;
+    let end = rest.find(|c: char| !c.is_ascii_digit())?;
+    if end == 0 {
+        return None;
+    }
+    rest[end..].strip_prefix('=')
+}
+
+enum PlateCheck {
+    Empty,
+    Plate(String),
+    Refused(String),
+}
+
+/// §12.1 "What each field accepts" on plate entry `n` (1 first).
+fn plate_check(n: usize, raw: &str) -> PlateCheck {
+    let v = field_guard::value(raw);
+    if v.is_empty() {
+        return PlateCheck::Empty;
+    }
+    let body = after_seat_label(&v).unwrap_or(&v);
+    if begins_mk1(body) {
+        PlateCheck::Plate(v)
+    } else if body.starts_with('[') {
+        PlateCheck::Refused(record_refusal(n))
+    } else {
+        PlateCheck::Refused(plate_refusal(n))
+    }
+}
+
+enum SeatCheckCheck {
+    Empty,
+    Value(SeatCheckArg),
+    Refused(&'static str),
+}
+
+/// §12.1 "What each field accepts" on a seat-check entry: surrounding
+/// backticks and a leading `--seat-check ` stripped, then
+/// `seatcheck::parse`.
+fn seat_check_check(raw: &str) -> SeatCheckCheck {
+    let v = field_guard::value(raw);
+    if v.is_empty() {
+        return SeatCheckCheck::Empty;
+    }
+    let unquoted = v.trim_matches('`');
+    let bare = unquoted.strip_prefix("--seat-check ").unwrap_or(unquoted);
+    match seatcheck::parse(bare) {
+        Ok(a) => SeatCheckCheck::Value(a),
+        Err(t) => SeatCheckCheck::Refused(t),
+    }
+}
+
+impl RestoreModel {
+    /// A new Restore: step 1, no input, no result.
+    pub fn new() -> Self {
+        RestoreModel {
+            current: 1,
+            ..RestoreModel::default()
+        }
+    }
+
+    // ---- the steps --------------------------------------------------------------
+
+    /// Restore is opened: at step 1 (Node), skipped when the node is Synced
+    /// (§12.1's step table).
+    pub fn open(&mut self, node: &Node) {
+        self.current = if node.state() == &NodeState::Synced {
+            2
+        } else {
+            1
+        };
+    }
+
+    /// The step shown.
+    pub fn current_step(&self) -> u8 {
+        self.current
+    }
+
+    /// Whether step `n` can be opened: every step 1 to 5 can be revisited
+    /// (§12.1); step 6 is built in D23-5.
+    pub fn step_open(&self, n: u8) -> bool {
+        (1..=5).contains(&n)
+    }
+
+    /// Open step `n`, when it can be opened (row E2 or E3).
+    pub fn open_step(&mut self, n: u8) -> bool {
+        if self.step_open(n) {
+            self.current = n;
+            true
+        } else {
+            false
+        }
+    }
+
+    /// The rail: steps 1 to 6.
+    pub fn rail(&self) -> Vec<RailItem> {
+        (1u8..=6)
+            .map(|n| RailItem {
+                number: n,
+                title: STEP_TITLES[usize::from(n - 1)],
+                open: self.step_open(n),
+                current: self.current == n,
+                reason: None,
+            })
+            .collect()
+    }
+
+    /// Whether step `n`'s Continue is enabled: step 4's is disabled while a
+    /// seat check is refused (§12.1 "What each field accepts"); the others
+    /// always are.
+    pub fn continue_enabled(&self, n: u8) -> bool {
+        match n {
+            4 => (0..self.seat_checks.len()).all(|i| self.seat_check_refusal(i).is_none()),
+            1..=3 => true,
+            _ => false,
+        }
+    }
+
+    /// Whether steps 2 to 4's fields may be edited: not while a job runs,
+    /// with that job's line (§4.2.1 "One Core job at a time"; row E2).
+    pub fn inputs_gate(&self, node: &Node) -> Gate {
+        match node.job_line() {
+            Some(line) => Gate::off(line),
+            None => Gate::on(),
+        }
+    }
+
+    fn changed(&mut self, before: &Option<run::Inputs>, refusals_before: bool) {
+        let after = self.inputs();
+        let refusals_after = self.first_refusal().is_some();
+        if *before != after || refusals_before != refusals_after {
+            // Row E1: steps 5 and 6's results cleared.
+            self.generation += 1;
+            self.results = None;
+            self.interrupted = None;
+        }
+    }
+
+    fn edit_with(&mut self, f: impl FnOnce(&mut RestoreModel) -> bool) -> bool {
+        let before = self.inputs();
+        let refusals = self.first_refusal().is_some();
+        let refused = f(self);
+        self.changed(&before, refusals);
+        refused
+    }
+
+    // ---- step 2 -------------------------------------------------------------------
+
+    /// The holder edited Card strings. Returns whether the seed rule refused
+    /// it (§4.6.1: the field is then empty).
+    pub fn edit_card(&mut self, raw: &str) -> bool {
+        self.edit_with(|m| m.card.edit(raw))
+    }
+
+    /// Card strings as the field holds it.
+    pub fn card_field(&self) -> &GuardedText {
+        &self.card
+    }
+
+    fn card_lines(&self) -> Vec<(usize, String)> {
+        field_guard::line_values(self.card.text())
+            .into_iter()
+            .enumerate()
+            .filter(|(_, v)| !v.is_empty())
+            .map(|(i, v)| (i + 1, v))
+            .collect()
+    }
+
+    fn card_line_ok(v: &str) -> bool {
+        v.get(..3).is_some_and(|p| p.eq_ignore_ascii_case("mr1"))
+    }
+
+    /// `card`: one value per line that begins `mr1`; a blank line is dropped
+    /// and a refused line is not kept.
+    pub fn card_values(&self) -> Vec<String> {
+        self.card_lines()
+            .into_iter()
+            .filter(|(_, v)| Self::card_line_ok(v))
+            .map(|(_, v)| v)
+            .collect()
+    }
+
+    /// "Line <n> is not a card string …" for each line that does not begin
+    /// `mr1` (STOP 2: `<n>` counts every line of the field).
+    pub fn card_refusals(&self) -> Vec<String> {
+        self.card_lines()
+            .into_iter()
+            .filter(|(_, v)| !Self::card_line_ok(v))
+            .map(|(n, _)| card_line_refusal(n))
+            .collect()
+    }
+
+    /// The holder edited Card digest. Returns whether the seed rule refused it.
+    pub fn edit_digest(&mut self, raw: &str) -> bool {
+        self.edit_with(|m| m.digest.edit(raw))
+    }
+
+    /// Card digest as the field holds it.
+    pub fn digest_field(&self) -> &GuardedText {
+        &self.digest
+    }
+
+    fn digest_digits(&self) -> String {
+        field_guard::value(self.digest.text()).replace(' ', "")
+    }
+
+    /// `digest`: the 16 digits with no spaces, as typed in either case
+    /// (`api::verify` lower-cases it); `None` when empty or refused.
+    pub fn digest_value(&self) -> Option<String> {
+        let d = self.digest_digits();
+        (d.len() == 16 && d.bytes().all(|b| b.is_ascii_hexdigit())).then_some(d)
+    }
+
+    /// The digest's refusal text, when it is given and not 16 hex digits.
+    pub fn digest_refusal(&self) -> Option<&'static str> {
+        (!self.digest_digits().is_empty() && self.digest_value().is_none())
+            .then_some(DIGEST_REFUSAL)
+    }
+
+    // ---- step 3 -------------------------------------------------------------------
+
+    /// The plate entries, as their fields hold them.
+    pub fn plates(&self) -> Vec<&GuardedText> {
+        self.plates.iter().map(|e| &e.text).collect()
+    }
+
+    /// "Add another": a new empty plate entry; its index.
+    pub fn add_plate(&mut self) -> usize {
+        self.plates.push(Entry::default());
+        self.plates.len() - 1
+    }
+
+    /// The holder edited plate entry `i`. Returns whether the seed rule
+    /// refused it.
+    pub fn edit_plate(&mut self, i: usize, raw: &str) -> bool {
+        if i >= self.plates.len() {
+            return false;
+        }
+        self.edit_with(|m| m.plates[i].text.edit(raw))
+    }
+
+    /// Plate entry `i`'s refusal (STOP 2: entry `i + 1`, every entry counted).
+    pub fn plate_refusal(&self, i: usize) -> Option<String> {
+        match plate_check(i + 1, self.plates.get(i)?.text.text()) {
+            PlateCheck::Refused(t) => Some(t),
+            PlateCheck::Empty | PlateCheck::Plate(_) => None,
+        }
+    }
+
+    /// `keys.keys`: one value per accepted entry, as typed.
+    pub fn plate_values(&self) -> Vec<String> {
+        self.plates
+            .iter()
+            .enumerate()
+            .filter_map(|(i, e)| match plate_check(i + 1, e.text.text()) {
+                PlateCheck::Plate(v) => Some(v),
+                PlateCheck::Empty | PlateCheck::Refused(_) => None,
+            })
+            .collect()
+    }
+
+    // ---- step 4 -------------------------------------------------------------------
+
+    /// The seat-check entries, as their fields hold them.
+    pub fn seat_checks(&self) -> Vec<&GuardedText> {
+        self.seat_checks.iter().map(|e| &e.text).collect()
+    }
+
+    /// "Add another": a new empty seat-check entry; its index.
+    pub fn add_seat_check(&mut self) -> usize {
+        self.seat_checks.push(Entry::default());
+        self.seat_checks.len() - 1
+    }
+
+    /// The holder edited seat-check entry `i`. Returns whether the seed rule
+    /// refused it.
+    pub fn edit_seat_check(&mut self, i: usize, raw: &str) -> bool {
+        if i >= self.seat_checks.len() {
+            return false;
+        }
+        self.edit_with(|m| m.seat_checks[i].text.edit(raw))
+    }
+
+    /// Seat-check entry `i`'s refusal: `seatcheck::parse`'s text, verbatim.
+    pub fn seat_check_refusal(&self, i: usize) -> Option<String> {
+        match seat_check_check(self.seat_checks.get(i)?.text.text()) {
+            SeatCheckCheck::Refused(t) => Some(t.to_owned()),
+            SeatCheckCheck::Empty | SeatCheckCheck::Value(_) => None,
+        }
+    }
+
+    /// `seat_checks.seat_check`: one parsed value per accepted entry.
+    pub fn seat_check_values(&self) -> Vec<SeatCheckArg> {
+        self.seat_checks
+            .iter()
+            .filter_map(|e| match seat_check_check(e.text.text()) {
+                SeatCheckCheck::Value(v) => Some(v),
+                SeatCheckCheck::Empty | SeatCheckCheck::Refused(_) => None,
+            })
+            .collect()
+    }
+
+    // ---- the request --------------------------------------------------------------
+
+    /// The first refusal of steps 2 to 4, in their order (STOP 3's reason).
+    pub fn first_refusal(&self) -> Option<String> {
+        if let Some(r) = self.card_refusals().into_iter().next() {
+            return Some(r);
+        }
+        if let Some(r) = self.digest_refusal() {
+            return Some(r.to_owned());
+        }
+        if let Some(r) = (0..self.plates.len()).find_map(|i| self.plate_refusal(i)) {
+            return Some(r);
+        }
+        (0..self.seat_checks.len()).find_map(|i| self.seat_check_refusal(i))
+    }
+
+    /// Steps 2 to 4's request values, when they fill a request: at least one
+    /// card line and no refused value (§4.1.1 "A request the GUI cannot fill
+    /// that way is not sent"; STOP 3).
+    fn inputs(&self) -> Option<run::Inputs> {
+        let card = self.card_values();
+        if card.is_empty() || self.first_refusal().is_some() {
+            return None;
+        }
+        Some(run::Inputs {
+            card,
+            digest: self.digest_value(),
+            keys: self.plate_values(),
+            seat_checks: self.seat_check_values(),
+        })
+    }
+
+    /// The request `api::verify` gets, when the inputs fill one.
+    pub fn verify_request(&self) -> Option<mr_codec::api::VerifyRequest> {
+        self.inputs().map(|i| i.verify_request())
+    }
+
+    /// The request `api::export` gets at `tip`, when the inputs fill one.
+    pub fn export_request(&self, tip: Tip) -> Option<mr_codec::api::ExportRequest> {
+        self.inputs().map(|i| i.export_request(tip))
+    }
+
+    // ---- step 5 -------------------------------------------------------------------
+
+    /// Check's gate: while a job runs, that job's line; otherwise disabled
+    /// with "Check waits for a synced node (Node: <state>)." while the node is
+    /// not Synced; otherwise disabled while the inputs fill no request
+    /// (STOP 3, with the first refusal's text).
+    pub fn check_gate(&self, node: &Node) -> Gate {
+        if let Some(line) = node.job_line() {
+            return Gate::off(line);
+        }
+        if node.state() != &NodeState::Synced {
+            return Gate::off(check_waits(node.state().name()));
+        }
+        if self.inputs().is_none() {
+            return match self.first_refusal() {
+                Some(r) => Gate::off(r),
+                None => Gate {
+                    enabled: false,
+                    reason: None,
+                },
+            };
+        }
+        Gate::on()
+    }
+
+    /// Start a Check job (row E4): it holds the job lock until
+    /// [`Self::finish_check`].
+    pub fn begin_check(&mut self, node: &mut Node) -> Result<CheckCall, Gate> {
+        let gate = self.check_gate(node);
+        if !gate.enabled {
+            return Err(gate);
+        }
+        let Some(inputs) = self.inputs() else {
+            return Err(gate);
+        };
+        let ticket = node
+            .begin_job(JobKind::Check)
+            .map_err(|_| self.check_gate(node))?;
+        self.checking = true;
+        Ok(CheckCall {
+            ticket,
+            inputs,
+            generation: self.generation,
+        })
+    }
+
+    /// A Check job ended: the node takes its end (row N6 and the session
+    /// tip), and step 5 its result (rows E4, E18, E24, E34).
+    pub fn finish_check(&mut self, node: &mut Node, done: CheckDone) {
+        let reply = done.end.reply.clone();
+        node.finish_job(done.ticket, done.end);
+        self.checking = false;
+        if done.generation != self.generation {
+            // The inputs changed while it ran: no result (a defence; the
+            // inputs are disabled while a job runs).
+            return;
+        }
+        match reply {
+            // Row E18: no result; the node's results epoch has moved.
+            Some(Reply::NotReachable { .. }) => {
+                self.results = None;
+                self.interrupted = None;
+            }
+            // Rows E24 and E34: verify's panel, then the row's text; step 5
+            // keeps its state and results from before this Check.
+            Some(r) => {
+                self.interrupted = Some((
+                    done.verify,
+                    r.text().unwrap_or_default(),
+                    node.results_epoch(),
+                ));
+            }
+            None => {
+                self.interrupted = None;
+                self.results = Some(Results {
+                    verify: done.verify,
+                    export: done.export,
+                    epoch: node.results_epoch(),
+                });
+            }
+        }
+    }
+
+    /// Press Check and run its job on this thread (which the caller gives
+    /// `STACK_BYTES` of stack).
+    pub fn check(
+        &mut self,
+        node: &mut Node,
+        core: &mut dyn Core,
+        clock: &dyn Clock,
+        api: &dyn RestoreApi,
+    ) -> Result<(), Gate> {
+        let call = self.begin_check(node)?;
+        let done = run_check(call, core, clock, api);
+        self.finish_check(node, done);
+        Ok(())
+    }
+
+    fn results(&self, node: &Node) -> Option<&Results> {
+        self.results
+            .as_ref()
+            .filter(|r| r.epoch == node.results_epoch())
+    }
+
+    fn state_of(r: &Results) -> Step5State {
+        if r.verify.code != 0 {
+            return Step5State::VerifyRefused(CallState::of_code(r.verify.code));
+        }
+        let last = r.verify.stdout.last().map(String::as_str).unwrap_or("");
+        let tied = if last == VERIFY_PASSED {
+            Step5State::Checked
+        } else if last.starts_with(VERIFY_PASSED_BUT) {
+            Step5State::NotEveryTied
+        } else {
+            // Unreachable at 922027fe (verify's code 0 ends with one of the
+            // two lines): fails closed, as a code other than 0 and 1.
+            return Step5State::VerifyRefused(CallState::Usage);
+        };
+        match &r.export {
+            None => Step5State::WaitsForCheck,
+            Some(e) if e.code != 0 => Step5State::ExportRefused(CallState::of_code(e.code)),
+            Some(e) if e.descriptors.is_empty() => Step5State::NothingToWatch,
+            Some(_) => tied,
+        }
+    }
+
+    /// What step 5 shows.
+    pub fn step5(&self, node: &Node) -> Step5 {
+        let interrupted = self
+            .interrupted
+            .as_ref()
+            .filter(|(_, _, epoch)| *epoch == node.results_epoch())
+            .map(|(v, text, _)| Interrupted {
+                verify: call_panel(Call::Verify, v),
+                text: text.clone(),
+            });
+        let mut s = Step5 {
+            state: Step5State::WaitsForCheck,
+            text: None,
+            lead: Vec::new(),
+            set_id: None,
+            card_digest: None,
+            panels: Vec::new(),
+            interrupted: if self.checking { None } else { interrupted },
+        };
+        if self.checking {
+            s.state = Step5State::Working;
+            s.text = Some(mr_panel::WORKING);
+            return s;
+        }
+        let Some(r) = self.results(node) else {
+            return s;
+        };
+        s.state = Self::state_of(r);
+        s.set_id = first_with(&r.verify.stdout, SET_ID_PREFIX);
+        s.card_digest = first_with(&r.verify.stdout, CARD_DIGEST_PREFIX);
+        s.panels.push(call_panel(Call::Verify, &r.verify));
+        if let Some(e) = &r.export {
+            s.panels.push(call_panel(Call::Export, e));
+        }
+        s.text = match s.state {
+            Step5State::Checked => Some(CHECKED_TEXT),
+            Step5State::NotEveryTied => Some(NOT_TIED_TEXT),
+            Step5State::NothingToWatch => Some(NOTHING_TEXT),
+            _ => None,
+        };
+        let failing = match s.state {
+            Step5State::VerifyRefused(_) => s.panels.first(),
+            Step5State::ExportRefused(_) => s.panels.get(1),
+            _ => None,
+        };
+        if let Some(p) = failing {
+            // A code-0 verify held as usage (above) shows the usage text.
+            s.lead = match s.state {
+                Step5State::VerifyRefused(CallState::Usage)
+                | Step5State::ExportRefused(CallState::Usage) => {
+                    vec![mr_panel::USAGE_TEXT.to_owned()]
+                }
+                _ => p.shown.lead().to_vec(),
+            };
+        }
+        s
+    }
+
+    /// "Watch this setup" (step 5's Continue, row E5): enabled on Checked and
+    /// "Checked, not every seat tied" while no job runs; after a refusal,
+    /// disabled with §4.1.1's reason. Its run is D23-5's.
+    pub fn watch_gate(&self, node: &Node) -> Gate {
+        let s = self.step5(node);
+        if let Some(line) = node.job_line() {
+            return Gate::off(line);
+        }
+        if s.state.watchable() {
+            return Gate::on();
+        }
+        match s.state {
+            Step5State::VerifyRefused(CallState::Refused)
+            | Step5State::ExportRefused(CallState::Refused) => Gate::off(mr_panel::REFUSED_REASON),
+            _ => Gate {
+                enabled: false,
+                reason: None,
+            },
+        }
+    }
+}

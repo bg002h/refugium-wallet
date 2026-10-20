@@ -31,6 +31,10 @@ pub enum Route {
     /// Start screen: "Create a setup", the round's Create (UI §8.3; lane D23,
     /// D23-3). The stand-in wizard stays at [`Route::CreateWizard`].
     CreateSetup,
+    /// Start screen: "Open a setup from its plates", the round's Restore (UI
+    /// §12.1; lane D23, D23-4). The stand-in flow stays at
+    /// [`Route::OpenFromPlates`].
+    Restore,
 }
 
 impl Route {
@@ -61,6 +65,7 @@ impl Route {
             Route::ReportCompromise => "Report a lost or compromised Refugium computer",
             Route::Node => "Node",
             Route::CreateSetup => "Create a setup",
+            Route::Restore => "Open a setup from its plates",
         }
     }
 
@@ -73,6 +78,7 @@ impl Route {
                 | Route::ReportCompromise
                 | Route::Node
                 | Route::CreateSetup
+                | Route::Restore
         )
     }
 }
