@@ -740,3 +740,12 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: whole-diff review, `design/agent-reports/whole-diff-fix-http-cap.md`; not fixed.
 - M-1 `http.rs` `read_reply`: status-line, header-line and chunk-size-line `read_line` calls are unbounded; a peer that never sends a newline grows the String to OOM. Fix: `(&mut r).take(LIMIT).read_line` per line.
 - N-1 A non-hex chunk size or a short body stays NoReply (U2) while an overflowing size is Http: classes inconsistent (pre-existing).
+
+## gui-d23-3-r2-deferred-minors
+
+- Tier: build (lane D23, phase D23-3)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r2, `design/agent-reports/whole-diff-gui-d23-3-r2.md` (full text there); not fixed. Both from the r1 fold.
+- M-1 [build] No row reaches `paths_running`'s bookkeeping (removing the result handler's decrement passes every test); add a second-cycle case to `fold_r1_i3_path_line_once_synced`.
+- M-2 [build] The due path call is re-checked only on a node change, not when a stale path result arrives; step 3 can stay "(Node: Synced)" waiting until step 2's Continue. Fix: after the `path_rx` loop, start the call when `path_call_due` and none runs.
