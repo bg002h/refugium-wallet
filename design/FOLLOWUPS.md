@@ -547,6 +547,21 @@ line reads "pending" until the owning thread files the primary entry.
 - build N-1 [D23-2]: "Test seams" says the existing tests "run no start-up try"; the binary-launch tests do, and get U1 with no request (harmless; say so).
 - Status: deferred-minor
 
+## gui-plan-d24-r2-deferred-minors
+
+- Tier: plan (this repo, `design/IMPLEMENTATION_PLAN_mr_gui_v1.md` lane D23)
+- Owner: GUI plan (create/restore)
+- Owning phase: per item, in brackets (the D23 phase each touches)
+- Source: plan review r2 of draft 10, tests slice (`design/agent-reports/gui-plan-d24-r2-tests.md`);
+  not fixed in the r2 fold (record `design/agent-reports/gui-plan-d24-r2-fold.md`).
+- tests M-1 [D23-3, a STOP before GREEN if the build needs it]: ruling MR-3 does not say when the "This Mint was refused" panel goes (at the next Mint job's start or result, or at a change to steps 1 to 3 that clears the card, which would leave the panel with no card above it); the reviewer's suggested ruling text for Brian: "the refusal panel goes when the next Mint job starts, and when a change to steps 1 to 3 clears the card"; then add a case (g) to `create_remint_failure_keeps_card`.
+- tests M-2 [D23-3; spec text, frozen at draft 24]: in case (f) of `create_remint_failure_keeps_card`, §4.1.1's code-2 text "… This is a bug in Refugium; nothing was saved." shows under a kept card the holder has saved; read literally it says their kit-notes file was not saved (the wrong action, an extra save, is harmless).
+- tests M-3 [D23-3]: erratum D24-E2 covers "code 1, code 2, or a result shown as code 2", and cases (e) and (f) test codes 1 and 2 only; add a case to `create_remint_failure_keeps_card`: a constructed code-0 `Outcome` with `None`, as (f).
+- tests M-4 [D23-8, D23-2]: the source scan's four patterns miss a `Timer` reached without `Timer::` (a `#[derive(Default)]` struct field of type `Timer`, `let t: Timer = Default::default();`, `use std::thread::{self, sleep}` then `sleep(…)`), and a count-preserving edit inside `child.rs`'s existing `Timer::single_shot` closures; scan `\bTimer\b|TimerMode|sleep\(|park_timeout|wait_timeout|recv_deadline` and recount the base with `scripts/plan-d23-timers.py` (widens `gui-plan-d24-r1-deferred-minors` tests N-1).
+- tests M-5 [D23-6]: `receive_shown_only_when` does not say whether Receive's own Refresh is enabled while Receive shows Balance's item 8 text ("Press Refresh to read this setup's amounts."); §12.2's two conditions ("the same conditions as Balance's read (Balance showing amounts)") differ there; add a line naming Refresh's state for each of items 1 to 8, or STOP on it.
+- tests N-1 [D23-5]: `watch_each_session_current_tip` has no value a wrong build fails (empty Catches); give the new session's Check tip read a `height` other than the first session's (for example 324,701 against 324,700) and assert the export's `height`.
+- Status: deferred-minor
+
 ## gui-electrum-backend-option
 
 - Tier: spec and plan (this repo, `design/SPEC_ui_refugium_wallet.md`, a later round)

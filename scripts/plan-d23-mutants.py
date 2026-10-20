@@ -87,6 +87,8 @@ T_CHECKW = "Check waits for a synced node (Node: {state})."
 T_IMPORT = "Bitcoin Core is importing this setup's descriptors and scanning the chain for them."
 T_CODE2 = "Refugium built a request that mr refuses as a usage error. This is a bug in Refugium; nothing was saved."
 T_REFUSED = "This Mint was refused"
+T_DOUBT = "Refugium cannot be sure Bitcoin Core has found every payment to this setup:"
+T_PASS7 = "Bitcoin Core is scanning again: it found transactions."
 LINES = {'Connect': "Refugium is connecting to Bitcoin Core.",
          'Check': "mr is checking this setup. The card, plates and seat checks can change when it ends.",
          'Run': "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends.",
@@ -97,7 +99,7 @@ LINES = {'Connect': "Refugium is connecting to Bitcoin Core.",
 JOBS = list(LINES)
 TEXTS = [NR, T_OLD, T_NET, T_SYNC, T_TIP, T_WAL, T_NE, T_R10, T_R8, T_R9, T_CHAL, T_CHAL_OLD,
          T_NOTUSED, T_SCAN5, T_BSCAN, T_AGAIN, T_ONE, T_ELAP1, T_ELAP2, T_PRESS, T_READ, T_AMOUNT,
-         T_MINTW, T_PATHW, T_CHECKW, T_IMPORT, T_CODE2, T_REFUSED] + list(U.values()) + list(LINES.values())
+         T_MINTW, T_PATHW, T_CHECKW, T_IMPORT, T_CODE2, T_REFUSED, T_DOUBT, T_PASS7] + list(U.values()) + list(LINES.values())
 
 def nr(u, **k): return NR.format(U[u].format(**k))
 PATH = '/home/h/.bitcoin/signet/.cookie'
@@ -433,9 +435,22 @@ def read_timeout(case, m=None):
 m('no_read_timeout', ['`read_timeout()` is `Ok(None)`', 'a reply after 12 seconds is used'],
   [('configured', None), ('a reply after 12 s', 'used')], lambda c: read_timeout(c),
   [('a 30-second read timeout', lambda c: read_timeout(c, '30s')), ('a 1-hour read timeout', lambda c: read_timeout(c, '1h'))])
-m('no_call_without_a_job', ['no request in the next 6 seconds', 'advancing the fake clock by 11 minutes makes none'],
-  [((6, 660), (0, 0))], lambda a: (calls_in(a[0], None), calls_in(a[1], None)),
-  [("draft 23's 2-second check 10 poll", lambda a: (calls_in(a[0], 2), calls_in(a[1], 2))), ("draft 23's 5-second re-runs", lambda a: (calls_in(a[0], 5), calls_in(a[1], 5)))])
+NOJOB = ['after Connect Synced', 'after a Balance read'] + [f'after {r}' for r in ('R1', 'R2', 'R3', 'R4', 'R12', 'R13', 'R10', 'R14')]
+def no_job(state, m=None):
+    """(requests in the 6 s after the state, requests when the fake clock moves 11 min).
+    r2 fold (sweep): draft 23's Reconnecting re-ran a Connect after row N6 (at once: one
+    request in the window), and a job re-tried after R10 or R14 is the same kind."""
+    period = {'d23-check10': 2, 'd23-reruns': 5}.get(m)
+    a, b = calls_in(6, period), calls_in(660, period)
+    if m == 'reconnecting' and state in [f'after {r}' for r in ('R1', 'R2', 'R3', 'R4', 'R12', 'R13')]: a, b = 1, 1
+    if m == 'retry' and state in ('after R10', 'after R14'): a, b = 1, 1
+    return (a, b)
+m('no_call_without_a_job', ['no request in the next 6 seconds', 'advancing the fake clock by 11 minutes makes none',
+                            'is ended by a reply of row R1, R2, R3, R4, R12 or R13 (Node not reachable, row N6)', 'by a reply of row R10 or R14'],
+  [(st, (0, 0)) for st in NOJOB], lambda st: no_job(st),
+  [("draft 23's 2-second check 10 poll", lambda st: no_job(st, 'd23-check10')), ("draft 23's 5-second re-runs", lambda st: no_job(st, 'd23-reruns')),
+   ("draft 23's Reconnecting (a Connect by itself after row N6)", lambda st: no_job(st, 'reconnecting')),
+   ('a job re-tried by itself after row R10 or R14', lambda st: no_job(st, 'retry'))])
 SCAN = re.compile(r'thread::sleep|recv_timeout|slint::Timer|Timer::')
 CLEAN = 'pub fn read(core: &dyn Core) -> Result<Read, JobError> { core.getblockchaininfo()?; Ok(r) }'
 MUT60 = 'let t = slint::Timer::default(); t.start(TimerMode::Repeated, Duration::from_secs(60), move || refresh());'
@@ -486,10 +501,15 @@ def mint_fail(reply, m=None):
 m('create_mint_tip_read_fails', ['"Your node is still syncing (block 10 of 20). Press Mint when it has caught up."', '"Bitcoin Core answered getblockchaininfo with an error: "'],
   [('check6', (T_SYNC.format(blocks=10, headers=20, b='Mint'), 'enabled')), ('R10', ('Bitcoin Core answered getblockchaininfo with an error: ', 'enabled'))],
   lambda r: mint_fail(r), [('api::create at the session tip', lambda r: mint_fail(r, 'create-at-session-tip')), ('leaves Mint disabled', lambda r: mint_fail(r, 'stays-disabled'))])
-def gate_flag(state, m=None):
+def gate_flag(state, m=None, records=True):
+    """Mint's (or Check's) gate. r2 fold (sweep): records is the row's Before; with a seat's
+    record missing (r2's unstated Before) Mint is disabled by the records alone, so the
+    Reconnecting mutant gives 'disabled' too."""
+    if not records: return 'disabled'
     if m == 'reconnecting-flag': return 'enabled'  # Node not reachable never sets draft 23's flag
     return 'enabled' if state == 'Synced' else 'disabled'
-m('create_waits_when_not_synced', ['"Mint waits for a key record for every seat and a synced node (Node: Node not reachable)."'],
+m('create_waits_when_not_synced', ['"Mint waits for a key record for every seat and a synced node (Node: Node not reachable)."',
+                                   'with a key record for every seat', 'Mint is enabled and step 3\'s path line is shown again'],
   [('Node not reachable', 'disabled'), ('Synced', 'enabled')], lambda s: gate_flag(s), [("draft 23's Reconnecting flag", lambda s: gate_flag(s, 'reconnecting-flag'))])
 m('create_minted_kept_on_node_change', ['through both, the card, "Set id", "Card digest", the panel and "Save as text file…" stay'],
   [('E18', 'card kept'), ('E25', 'card kept')], lambda e: 'card kept', [('cleared with steps 5 and 6\'s results', lambda e: 'card cleared')])
@@ -564,8 +584,15 @@ def check_gate(state, job, m=None):
 m('check_waits_for_synced', ['"Check waits for a synced node (Node: <state>)."'],
   [(('Syncing', None), T_CHECKW.format(state='Syncing'))] + [(('Synced', j), LINES[j]) for j in JOBS if j != 'Check'],
   lambda a: check_gate(*a), [('gated on Synced only', lambda a: check_gate(*a, m='no-job-gate'))])
-m('check_waits_when_not_reachable', ['"Check waits for a synced node (Node: Node not reachable)."'],
-  [('Node not reachable', 'disabled'), ('Synced', 'enabled')], lambda s: gate_flag(s), [("draft 23's Reconnecting flag", lambda s: gate_flag(s, 'reconnecting-flag'))])
+def step5_after(checked_before=True, m=None):
+    """r2 fold (sweep): step 5's state after E18 and then E25 (a Connect giving Synced)."""
+    return 'Checked' if (m == 'keeps-results' and checked_before) else 'waits for Check'
+m('check_waits_when_not_reachable', ['"Check waits for a synced node (Node: Node not reachable)."', 'with the restore set\'s inputs and step 5 Checked',
+                                     'step 5 shows "waits for Check" as its state'],
+  [('Node not reachable', 'disabled'), ('Synced', 'enabled'), ('step 5 after the Connect', 'waits for Check')],
+  lambda s: step5_after() if s.startswith('step 5') else gate_flag(s),
+  [("draft 23's Reconnecting flag", lambda s: step5_after() if s.startswith('step 5') else gate_flag(s, 'reconnecting-flag')),
+   ('a row E18 or E25 that keeps step 5\'s results', lambda s: step5_after(m='keeps-results') if s.startswith('step 5') else gate_flag(s))])
 
 # D23-5 step 6 and the run state
 def setup_fix(events, m=None):
@@ -590,14 +617,30 @@ def item5a(missing, scanned, m=None):
     return ('rescanblockchain', {'start_height': 0} if m == 'start-height' else {})
 m('watch_item5a_rescan_by_itself', ['`rescanblockchain` with no arguments'], [((False, False), ('rescanblockchain', {})), ((False, True), 'Watching')],
   lambda a: item5a(*a), [("draft 23's Watching, earlier scan", lambda a: item5a(*a, 'd23-earlier-scan')), ('a start_height', lambda a: item5a(*a, 'start-height'))])
-def import_calls(n, m=None):
+def import_calls(n, held_before=True, m=None):
+    """r2 fold (sweep): "scanned" read after a failed import; held_before is the row's
+    Before ("scanned" held by an earlier run's E13). With it False (r2's setup) the
+    mutant gives False too: the row could not fail."""
     sizes = [min(1000, n - i) for i in range(0, n, 1000)]
-    scanned_after_failed = True if m == 'import-unfinished' else False
+    scanned_after_failed = held_before if m == 'import-unfinished' else False
     return (sizes, scanned_after_failed)
-m('watch_item6_import_objects', ['1,001 missing: two calls, of 1,000 and 1', '"scanned" cleared before the first call'],
-  [(1001, ([1000, 1], False)), (3, ([3], False))], lambda n: import_calls(n), [('"N import unfinished" in place of "scanned"', lambda n: import_calls(n, 'import-unfinished'))])
-m('watch_item6_no_percentage', ['holds its reply open for 6 seconds', '"Bitcoin Core is importing this setup\'s descriptors and scanning the chain for them."'],
-  [(6, (T_IMPORT, 0))], lambda w: (T_IMPORT, calls_in(w, None)), [("draft 23's 2-second progress poll", lambda w: (T_IMPORT, calls_in(w, 2)))])
+m('watch_item6_import_objects', ['1,001 missing: two calls, of 1,000 and 1', '"scanned" cleared before the first call',
+                                 'from "scanned" held: an earlier run in the session reached Watching by row E13'],
+  [(1001, ([1000, 1], False)), (3, ([3], False))], lambda n: import_calls(n), [('"N import unfinished" in place of "scanned"', lambda n: import_calls(n, m='import-unfinished'))])
+def long_call(case, m=None):
+    """r2 fold (tests I-1): the screen text and the calls the scripted Core receives while
+    it holds one long call open 6 seconds: item 6's import, item 5a's first rescan, or an
+    item 7 pass after an import. A mutant polls `getwalletinfo` every 2 s in some of them."""
+    text = {'import': T_IMPORT, '5a': T_DOUBT, 'pass': T_PASS7}[case]
+    polls = {'d23-import-poll': ('import',), 'd23-5b-progress': ('5a',), 'pass-only': ('pass',)}.get(m, ())
+    return (text, 'elapsed shown', calls_in(6, 2 if case in polls else None))
+m('watch_item6_no_percentage', ['the scripted Core holds the call\'s reply open for 6 seconds and receives no other call meanwhile',
+                                '"Bitcoin Core is importing this setup\'s descriptors and scanning the chain for them."',
+                                'while item 5a\'s first `rescanblockchain` runs, the screen shows the doubt text', '"Bitcoin Core is scanning again: it found transactions."'],
+  [(c, (t, 'elapsed shown', 0)) for c, t in (('import', T_IMPORT), ('5a', T_DOUBT), ('pass', T_PASS7))], lambda c: long_call(c),
+  [("draft 23's 2-second progress poll during the import", lambda c: long_call(c, 'd23-import-poll')),
+   ("draft 23's progress poll during 5b's rescan (PMD-7n), now item 5a", lambda c: long_call(c, 'd23-5b-progress')),
+   ("a poll made only during item 7's passes", lambda c: long_call(c, 'pass-only'))])
 def passes(seq, m=None):
     """seq: txcount before the first rescan, then after each rescan. Returns rescans run."""
     it = iter(seq); n = 0
@@ -633,9 +676,11 @@ m('elapsed_display_text', ['"Elapsed: 0 h 00 min"', '59 s "Elapsed: 0 h 00 min"'
                             ('start reset at each item 7 pass', lambda a: elapsed(a[0], 3000 if a[1] == 'pass at 3000' else 0))])
 
 # run-state rows: one small model of the facts each row decides
-def facts(row, case, m=None):
-    """Returns (job ended, node state, scanned, session's setup, kept results) after the row."""
-    st = {'scanned': True, 'setup': 'S', 'kept': 'K', 'node': 'Synced', 'ended': False}
+def facts(row, case, m=None, scanned_before=True):
+    """Returns (job ended, node state, scanned, session's setup, kept results) after the row.
+    The Before is Watching: kept results and "scanned" held (r2 fold: the rows now say so);
+    scanned_before False is a run whose item 6 has already cleared "scanned"."""
+    st = {'scanned': scanned_before, 'setup': 'S', 'kept': 'K', 'node': 'Synced', 'ended': False}
     if row in ('E18',):
         st.update(ended=True, node='Node not reachable', kept=None)
         if m != 'keeps-scanned': st['scanned'] = False
@@ -646,15 +691,22 @@ def facts(row, case, m=None):
         else: st.update(scanned=False, kept='K')
     return tuple(st[k] for k in ('ended', 'node', 'scanned', 'setup', 'kept'))
 E18C = [((j, r), (True, 'Node not reachable', False, 'S', None)) for j in ('Check', 'Run', 'Mint', 'Balance', 'Receive', 'Build') for r in ('R1', 'R2', 'R3', 'R4', 'R12', 'R13')]
-m('run_e18_node_not_reachable', ['36 cases', 'a Minted card kept (a value)'], E18C, lambda a: facts('E18', a),
-  [('keeps "scanned"', lambda a: facts('E18', a, 'keeps-scanned')), ('clears the session\'s setup', lambda a: facts('E18', a, 'clears-setup'))])
+E18C7 = [(('Run', r + ' after item 7'), (True, 'Node not reachable', False, 'S', None)) for r in ('R12', 'R13')]
+def e18(a, m=None): return facts('E18', a, m, scanned_before='after item 7' not in a[1])
+m('run_e18_node_not_reachable', ['36 cases', 'a Minted card kept (a value)', 'a run\'s reply being to its item 2 call `listwallets` (before item 6 would clear "scanned")',
+                                 'each from Watching (kept results, and "scanned" held by an earlier run\'s E13)'], E18C + E18C7, lambda a: e18(a),
+  [('keeps "scanned"', lambda a: e18(a, 'keeps-scanned')), ('clears the session\'s setup', lambda a: e18(a, 'clears-setup'))])
 m('run_e25_connect', ['the Node screen\'s Connect, and a node state\'s Retry (2), each giving Synced and Node not reachable (4)'],
   [((ev, n), (False, n, False, 'S', None)) for ev in ('Connect', 'Retry') for n in ('Synced', 'Node not reachable')],
   lambda a: facts('E25', a[1]), [('keeps the kept results', lambda a: facts('E25', a[1], 'keeps-kept'))])
 def simple(name, quotes, cases, right, mutant_label, mutant):
     m(name, quotes, cases, right, [(mutant_label, mutant)])
-simple('run_e01_input_change_clears_results', ['a card line, a plate entry, a seat check changed (3)'],
-       [(f, None) for f in ('card', 'plate', 'seatcheck')], lambda f: None, 'keeps the kept results', lambda f: 'K')
+def e1(field, kept_before='K', m=None):
+    """r2 fold (sweep): kept results after an input change; with none before (r2's
+    unstated Before) the mutant gives None too."""
+    return kept_before if m == 'keeps' else None
+simple('run_e01_input_change_clears_results', ['a card line, a plate entry, a seat check changed (3), each from kept results (a run that reached Watching)'],
+       [(f, None) for f in ('card', 'plate', 'seatcheck')], lambda f: e1(f), 'keeps the kept results', lambda f: e1(f, m='keeps'))
 simple('run_e02_open_step_during_job_disabled', ['each job kind running (7), each opening step 1 and step 3'],
        [((j, s), 'disabled') for j in JOBS for s in (1, 3)], lambda a: 'disabled', 'step 1\'s Connect enabled during a run',
        lambda a: 'enabled' if a == ('Run', 1) else 'disabled')
@@ -692,7 +744,12 @@ simple('run_e11_rescan_by_itself', ['"scanned" not held at session start (a wall
 simple('run_e12_watching_scanned', ['Watching, no `rescanblockchain`'], [('scanned', 'Watching')], lambda c: 'Watching', 'rescans when "scanned" holds', lambda c: 'rescan')
 simple('run_e13_end_without_error', ['a run\'s import (items 6 and 7) and item 5a\'s pass (items 5a and 7) (2)'], [('import', True), ('5a', True)],
        lambda c: True, 'sets "scanned" on 5a\'s pass only', lambda c: c == '5a')
-simple('run_e14_import_failed', ['"scanned" stays cleared'], [('success false', False)], lambda c: False, 'leaves "scanned" as before the import', lambda c: True)
+def e14(held_before=True, m=None):
+    """r2 fold (sweep): "scanned" after Import failed. Item 6 clears it; the mutant leaves it
+    as before the import, which shows only when it was held."""
+    return held_before if m == 'as-before' else False
+simple('run_e14_import_failed', ['"scanned" stays cleared', 'from "scanned" held before the run (an earlier run\'s E13'], [('success false', False)],
+       lambda c: e14(), 'leaves "scanned" as before the import', lambda c: e14(m='as-before'))
 simple('run_e20_r6_loaded', ['-35 to item 3\'s `loadwallet`: item 4 next'], [(('Run', 'loadwallet', ('rpc', -35, 'x')), 'R6'), (('Run', 'importdescriptors', ('rpc', -35, 'x')), 'R8')],
        lambda a: classify(*a)[0], '-35 to loadwallet as Core refused', lambda a: 'R8')
 simple('run_e22_r8_core_refused', ['to `loadwallet` (-4 "Wallet already loading.")', 'the elapsed-time display stops'],
@@ -730,8 +787,18 @@ def mint_free(m=None):
     return (b, 'B' if b == 'allowed' else setup)
 simple('run_one_setup_mint_free', ['a Mint (set id A) before any run, then a Check and "Watch this setup" of set id B: allowed'], [((), ('allowed', 'B'))],
        lambda a: mint_free(), 'a Mint sets the session\'s setup', lambda a: mint_free('mint-sets'))
-simple('run_journey_seat_checks_then_restart', ['Check\'s tip read meets row R13 (E18)'], [((), ('rescan', 'Watching'))], lambda a: ('rescan', 'Watching'),
-       'a restart keeps "scanned"', lambda a: ('no rescan', 'Watching'))
+def journey(events, m=None):
+    """r2 fold (sweep): "scanned" through the journey's rows; the next run rescans (5a) when
+    it does not hold. Without Watching first (r2's setup) "scanned" never holds, so a
+    restart that keeps it rescans anyway and the row cannot fail."""
+    scanned = False
+    for ev in events:
+        if ev == 'E13': scanned = True
+        if ev in ('E18', 'E25') and m != 'restart-keeps': scanned = False
+    return ('no rescan' if scanned else 'rescan', 'Watching')
+simple('run_journey_seat_checks_then_restart', ['Check\'s tip read meets row R13 (E18)', '"Watch this setup" and Watching (E13: "scanned" set; JR-21 is "after 6")'],
+       [(('E13', 'E1', 'E18', 'E25'), ('rescan', 'Watching'))], lambda e: journey(e),
+       'a restart that keeps "scanned"', lambda e: journey(e, 'restart-keeps'))
 simple('run_journey_seat_checks_same_setup', ['Watching with no `rescanblockchain` (rows E5, E12)'], [((), 'no rescan')], lambda a: 'no rescan',
        'a Check clears "scanned"', lambda a: 'rescan')
 simple('regtest_restore_second_session_rescans', ['`rescanblockchain` with no arguments, then Watching'], [((False, False), ('rescanblockchain', {}))],
@@ -739,23 +806,38 @@ simple('regtest_restore_second_session_rescans', ['`rescanblockchain` with no ar
 simple('regtest_restore_loading_and_loaded', ['-4 "Wallet already loading." (row R8: Core refused)'], [(('Run', 'loadwallet', ('rpc', -4, 'Wallet already loading.')), 'R8'), (('Run', 'loadwallet', ('rpc', -35, 'x')), 'R6')],
        lambda a: classify(*a)[0], "draft 23's R5 retry", lambda a: classify(*a, m='d23-r5r7')[0])
 simple('regtest_scanning_ends_run', ['the run ends in Scanning'], [({'progress': 0.1}, 'Scanning')], lambda s: 'Scanning', 'waits for the scan to end', lambda s: 'waiting')
-simple('regtest_restart_during_import', ['item 5a rescans by itself, then Watching'], [(('Run', 'importdescriptors'), (True, 'Node not reachable', False, 'S', None))],
-       lambda a: facts('E18', a), 'a restart keeps "scanned"', lambda a: facts('E18', a, 'keeps-scanned'))
+STOP = {'import closed': ('R4', 'U2'), 'item 7 read: no cookie': ('R12', 'U1'), 'item 7 read: HTTP 503': ('R4', 'U3'),
+        'item 7 read: refused': ('R4', 'U2')}
+def restart_import(case, m=None):
+    """r2 fold (tests I-3): Core 31.1 stopped during the import. Either the import call gets
+    no reply, or it returns `success` true (USER_ABORT ignored) and item 7's next request
+    meets the stop: the cookie gone (R12), HTTP 503 from Interrupt to StopRPC (R4, U3), or
+    no server (R4, U2). Returns (row, reason, state, "scanned", next run)."""
+    row, reason = STOP[case]
+    if m == 'ends-on-success' and case != 'import closed': return (None, None, 'Watching', True, 'no rescan')
+    return (row, reason, 'Node not reachable', False, '5a rescan, then Watching')
+m('regtest_restart_during_import', ['item 5a rescans by itself, then Watching', 'the run ends by row R4 (reason U2, or U3', 'R12 (U1) or R13 (U7)', 'never Watching'],
+  [(c, STOP[c] + ('Node not reachable', False, '5a rescan, then Watching')) for c in STOP], lambda c: restart_import(c),
+  [('Watching on the import\'s success true, without item 7\'s read and the cookie read', lambda c: restart_import(c, 'ends-on-success'))])
 simple('restore_rail_six_steps', ['step 1 skipped when Synced'], [('Synced', [2, 3, 4, 5, 6]), ('Not connected', [1, 2, 3, 4, 5, 6])],
        lambda s: [2, 3, 4, 5, 6] if s == 'Synced' else [1, 2, 3, 4, 5, 6], 'shows step 1 while Synced', lambda s: [1, 2, 3, 4, 5, 6])
-def redraw(after_s, m=None):
+def redraw(case, m=None, after_s=61):
     """r1 fold (tests I-1), a mutant in mr-gui: the test clock advanced by after_s, then
     the mock time by after_s; the once-a-minute timer fires on the mock time and reads
-    "now" from the clock it is given (std::time::Instant does not move on mock time)."""
+    "now" from the clock it is given (std::time::Instant does not move on mock time).
+    r2 fold (tests I-1): the three long calls the display runs over, each a case."""
     test_clock, mock = after_s, after_s
     fired = mock >= 60 and m != 'never'
     now = 0 if m == 'instant' else test_clock
-    return (elapsed(now if fired else 0), 1 if m == 'reads-core' else 0)
+    core = 1 if m == 'reads-core' or (m == 'reads-core-in-5a' and case == '5a') else 0
+    return (elapsed(now if fired else 0), core)
 simple('elapsed_display_redraw_no_call', ['from "Elapsed: 0 h 00 min" to "Elapsed: 0 h 01 min"',
-                                          'the test clock advanced by 61 seconds and then the Slint testing backend\'s mock time'],
-       [(61, ('Elapsed: 0 h 01 min', 0))], lambda s: redraw(s), 'a redraw that reads Core', lambda s: redraw(s, 'reads-core'))
-E['elapsed_display_redraw_no_call'][3].append(('a display never redrawn', lambda s: redraw(s, 'never')))
-E['elapsed_display_redraw_no_call'][3].append(('a redraw that reads std::time::Instant, not the clock it is given', lambda s: redraw(s, 'instant')))
+                                          'the test clock advanced by 61 seconds and then the Slint testing backend\'s mock time',
+                                          'during a run\'s import, during item 5a\'s rescan, and during an item 7 pass after an import'],
+       [(c, ('Elapsed: 0 h 01 min', 0)) for c in ('import', '5a', 'pass')], lambda c: redraw(c), 'a redraw that reads Core', lambda c: redraw(c, 'reads-core'))
+E['elapsed_display_redraw_no_call'][3].append(("a redraw that reads progress only while item 5a's rescan runs (watch_5b_progress, PMD-7n)", lambda c: redraw(c, 'reads-core-in-5a')))
+E['elapsed_display_redraw_no_call'][3].append(('a display never redrawn', lambda c: redraw(c, 'never')))
+E['elapsed_display_redraw_no_call'][3].append(('a redraw that reads std::time::Instant, not the clock it is given', lambda c: redraw(c, 'instant')))
 
 # D23-6 Balance and Receive
 BAL = [({'synced': False}, 'item1'), ({'kept': False}, 'item2'), ({'run': '5a'}, 'item3'), ({'run': 'other'}, 'item4'),
@@ -778,13 +860,16 @@ m('balance_reads', ['`scanning` `{"progress": 0.4567}`: no `listunspent` call', 
                           ('Refresh enabled while a Mint runs', lambda c: bal_read(c, 'refresh-during-job'))])
 simple('balance_no_amount_read_before_watching', ['Balance shows "Press Refresh to read this setup\'s amounts." and not A'],
        [('E13', 'item8'), ('E12', 'item8')], lambda e: balance_text({'read': 'before'}), 'keeps the latest read\'s amounts', lambda e: 'amounts A')
-def bal_nr(row, m=None):
+def bal_nr(row, m=None, before='amounts'):
+    """r2 fold (sweep): before is the row's Before (amounts from an earlier read, Receive at
+    Address ready); with nothing on screen (r2's first read) there is nothing to keep."""
     if row in ('R1', 'R2', 'R3', 'R4', 'R12', 'R13'):
         if m == 'd23-reconnecting': return 'Reconnecting to Bitcoin Core… Amounts and addresses wait until it answers again.'
-        if m == 'keeps-amounts': return 'amounts'
+        if m == 'keeps-amounts' and before == 'amounts': return 'amounts'
         return 'Node not reachable text'
     return {'R10': 'R10 text', 'R14': T_SYNC.format(blocks=10, headers=20, b='Refresh')}[row]
-m('balance_node_not_reachable', ['"Your node is still syncing (block 10 of 20). Press Refresh when it has caught up."'],
+m('balance_node_not_reachable', ['"Your node is still syncing (block 10 of 20). Press Refresh when it has caught up."',
+                                  'Balance showing amounts from an earlier read and Receive at Address ready, then Balance\'s Refresh'],
   [(r, 'Node not reachable text') for r in ('R1', 'R2', 'R3', 'R4', 'R12', 'R13')] + [('R10', 'R10 text'), ('R14', T_SYNC.format(blocks=10, headers=20, b='Refresh'))],
   lambda r: bal_nr(r), [("draft 23's Reconnecting text", lambda r: bal_nr(r, 'd23-reconnecting')), ('amounts kept after E18', lambda r: bal_nr(r, 'keeps-amounts'))])
 simple('receive_api_address_request', ['(blocks 324,700, while the session tip is a Connect\'s, blocks 100)'], [((), 324700)], lambda a: 324700, 'at the session tip', lambda a: 100)
@@ -855,8 +940,18 @@ def inputs(outs, m=None): return sorted(d for d, s in outs if m != 'receive-only
 simple('send_call_arguments', ['the change-chain output of `send_from_list` among them'], [(tuple(OUTS), ['change', 'recv'])], lambda o: inputs(o),
        'the receive descriptor alone', lambda o: inputs(o, 'receive-only'))
 simple('send_not_built', ['"Build PSBT" enabled again'], [('R9', 'enabled')], lambda r: 'enabled', 'Build PSBT left disabled', lambda r: 'disabled')
-simple('send_node_not_reachable_drops_unsaved', ['the unsaved PSBT dropped'], [(r, ('disabled', 'fields kept', 'no PSBT')) for r in ('R1', 'R4', 'R12', 'R13')],
-       lambda r: ('disabled', 'fields kept', 'no PSBT'), 'keeps the unsaved PSBT', lambda r: ('disabled', 'fields kept', 'PSBT'))
+def send_nr(job, row, setup='no change', m=None):
+    """r2 fold (tests I-2): Send's state after a reply of row R1, R4, R12 or R13 to the
+    first call of a Build pressed again or of a Balance read. §12.3: a field change removes
+    the Review and the PSBT; pressing Build is not one. r2's setup ('changed back': two
+    field changes before Build) removed the PSBT before the reply, so the mutant passed."""
+    psbt = setup == 'no change'
+    if m != 'keeps': psbt = False          # row E18 drops a PSBT not yet saved
+    return ('disabled', 'fields kept', 'Review and Save shown' if psbt else 'Review and Save gone', 'PSBT held' if psbt else 'no PSBT')
+m('send_node_not_reachable_drops_unsaved', ['its Review and "Save unsigned PSBT…" on screen; then, with no field change',
+                                            '(b) Balance\'s Refresh pressed (a Balance read)', 'the Review and "Save unsigned PSBT…" gone and no PSBT held'],
+  [((j, r), ('disabled', 'fields kept', 'Review and Save gone', 'no PSBT')) for j in ('Build', 'Balance') for r in ('R1', 'R4', 'R12', 'R13')],
+  lambda a: send_nr(*a), [('keeps the unsaved PSBT (row E18\'s drop missing)', lambda a: send_nr(*a, m='keeps'))])
 simple('regtest_send_psbt_member_inputs_only', ['its change address of index 0', 'the change-chain output among them'], [(tuple(OUTS), ['change', 'recv'])],
        lambda o: inputs(o), 'the receive descriptor alone', lambda o: inputs(o, 'receive-only'))
 def everything(sub, fee=141):
@@ -874,9 +969,27 @@ def node_screen_opens(state, m=None):
 m('round_entry_points', ['the node in Not connected and in Node not reachable'], [('Not connected', 'opens'), ('Node not reachable', 'opens'), ('Synced', 'no')],
   lambda s: node_screen_opens(s), [('only before the first Connect', lambda s: node_screen_opens(s, 'only-first'))])
 BASE_TIMERS = {'child.rs': 5, 'launcher.rs': 4}  # matching lines at b11fae88; scripts/plan-d23-timers.py recounts them
-ROUND_STATES = ['Node Synced', 'Node Not connected', 'Node Node not reachable (N3)', 'Node Node not reachable (N6)', 'Node Node error (N5)'] + [f'Node check {c} failing (N4)' for c in (4, 5, 6, 7, 8, 9)] + ['Create step 3 path line', 'Create step 4 Minted',
-                'Restore step 5 Checked', 'step 6 Watching', 'step 6 Scanning', 'step 6 Core refused', 'step 6 Import failed',
-                'Balance amounts', 'Balance check-again text', 'Receive Address ready', 'Send Review']
+# r2 fold (tests I-1 and the sweep): r1's list held 23 resting states and no job in progress,
+# so a timer active only while item 5a rescans (or only in another unlisted state) passed it.
+ROUND_REST = (['Node Synced', 'Node Not connected'] + [f'Node Node not reachable (N3, U{u})' for u in range(1, 6)]
+              + [f'Node Node not reachable (N6, U{u})' for u in range(1, 8)] + ['Node Node error (N5)']
+              + [f'Node check {c} failing (N4)' for c in (4, 5, 6, 7, 8, 9)]
+              + ['Create step 3 path line', 'Create step 3 not-Synced text', 'Create step 4 Minted', 'Create step 4 after R14',
+                 'Restore step 5 Checked', 'Restore step 5 after R14', 'step 6 Watching', 'step 6 Scanning', 'step 6 Core refused',
+                 'step 6 Import failed', 'step 6 Wallet unusable', 'Balance amounts'] + [f'Balance item {i}' for i in (1, 2, 5, 6, 7, 8)]
+              + ['Receive Address ready', 'Receive after R14', 'Send Review', 'Send after R14'])
+ROUND_PROG = (['Connect open', 'Check tip read open', 'Mint tip read open', 'Balance read open', 'Receive read open', 'Build open',
+               'run at item 3 screen', 'step 6 item 5a rescan', 'step 6 import', 'step 6 item 7 pass']
+              + [f'{s} item {i}' for i in (3, 4) for s in ('Balance', 'Receive', 'Send')])
+ROUND_ELAPSED = {'step 6 item 5a rescan', 'step 6 import', 'step 6 item 7 pass'} | {f'{s} item {i}' for i in (3, 4) for s in ('Balance', 'Receive', 'Send')}
+ROUND_STATES = ROUND_REST + ROUND_PROG
+IN_5A = {'step 6 item 5a rescan', 'Balance item 3', 'Receive item 3', 'Send item 3'}
+IN_IMPORT = {'step 6 import', 'Balance item 4', 'Receive item 4', 'Send item 4'}
+ONE_STATE = {'5a-poll': IN_5A, 'import-poll': IN_IMPORT,
+             'starting-rerun': {'Node Node not reachable (N3, U4)', 'Node Node not reachable (N6, U4)'},
+             'scanning-reread': {'Balance item 6'},
+             'r14-retry': {'Create step 4 after R14', 'Restore step 5 after R14', 'Balance item 7', 'Receive after R14', 'Send after R14'}}
+def round_expect(st): return (0, 'elapsed line only' if st in ROUND_ELAPSED else 'unchanged')
 def mrgui(case, m=None):
     """r1 fold (tests I-2), mutants in mr-gui: each timer line is (file, makes a Core call);
     in-process tests run the screens' code, not child.rs or launcher.rs (the real binary's)."""
@@ -887,18 +1000,27 @@ def mrgui(case, m=None):
     if m == 'child': src['child.rs'].append(True)
     if m == 'slint-element': ui.append(True)
     if m == 'syncing-retry' and case == 'Node check 6 failing (N4)': src['round_timers.rs'].append(True)
+    if case in ONE_STATE.get(m, ()): src['round_timers.rs'].append(True)
     if case == 'scan':
         ok = not ui and all(f == 'round_timers.rs' or len(v) == BASE_TIMERS.get(f, 0) for f, v in src.items())
         return 'pass' if ok else 'fail'
     calls = sum(t for f, v in src.items() if f not in BASE_TIMERS for t in v) + sum(ui)
-    return (calls, 'unchanged' if calls == 0 else 'changed')
-m('round_no_call_on_mock_time', ['each advanced by 61 minutes make no call', '`child.rs` 5 and `launcher.rs` 4', '(`Timer {`)'],
-  [(st, (0, 'unchanged')) for st in ROUND_STATES] + [('scan', 'pass')], lambda c: mrgui(c),
+    return (calls, round_expect(case)[1] if calls == 0 else 'changed')
+m('round_no_call_on_mock_time', ['each advanced by 61 minutes make no call', '`child.rs` 5 and `launcher.rs` 4', '(`Timer {`)',
+                                 'Restore step 6 while item 5a\'s rescan runs, while an import runs, and during an item 7 pass after an import',
+                                 'with each of reasons U1 to U5 and after a job\'s reply (row N6) with each of reasons U1 to U7',
+                                 'its "Elapsed:" line alone changes, from "Elapsed: 0 h 00 min" to "Elapsed: 1 h 01 min"'],
+  [(st, round_expect(st)) for st in ROUND_STATES] + [('scan', 'pass')], lambda c: mrgui(c),
   [("a Balance refresh timer in round_timers.rs", lambda c: mrgui(c, 'in-round-timers')),
    ('a refresh timer in another file under crates/mr-gui/src/', lambda c: mrgui(c, 'other-file')),
    ('a Connect re-run timer added to child.rs', lambda c: mrgui(c, 'child')),
    ('a Slint Timer element in a .slint file', lambda c: mrgui(c, 'slint-element')),
-   ('a Connect re-run timer started only while Syncing', lambda c: mrgui(c, 'syncing-retry'))])
+   ('a Connect re-run timer started only while Syncing', lambda c: mrgui(c, 'syncing-retry')),
+   ("a progress poll in round_timers.rs while item 5a's rescan runs (watch_5b_progress, PMD-7n)", lambda c: mrgui(c, '5a-poll')),
+   ("draft 23's progress poll while an import runs", lambda c: mrgui(c, 'import-poll')),
+   ("state 2a's 5-second re-run (Node not reachable, U4)", lambda c: mrgui(c, 'starting-rerun')),
+   ('a Balance re-read while its read found scanning', lambda c: mrgui(c, 'scanning-reread')),
+   ('a job re-tried after row R14', lambda c: mrgui(c, 'r14-retry'))])
 simple('xvfb_round_restore_window', ['opens Balance, which shows the restore set\'s amounts, and opens Send, enabled'], [((), ('amounts', 'enabled'))],
        lambda a: ('amounts', 'enabled'), 'a hook with no Balance read', lambda a: (T_PRESS, 'disabled'))
 
