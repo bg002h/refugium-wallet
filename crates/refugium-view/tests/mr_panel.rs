@@ -1,0 +1,378 @@
+//! Calling mr and showing what it printed (plan lane D23, phase D23-1; UI
+//! spec §4.1.1 "Showing an `Outcome`", "Where mr names a flag"; §4.6.1 "No
+//! other field takes a seed"; §12.1 "What each field accepts"). Every
+//! expected text is the spec's, typed here, never the module's constant.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use mr_codec::api::{Failure, Io, Outcome, Report, ScriptedIo};
+use refugium_view::field_guard::{self, GuardedText};
+use refugium_view::mr_panel::{CallScreen, CallState, LegendContext, Mark, Panel, Shown};
+
+/// §4.6.1's text, verbatim.
+const SEED_RULE: &str = "This looks like seed words. Refugium never takes cold seeds here. \
+If these are the words of one of your cold seeds, treat that seed as exposed: before any \
+deposit, make a new seed for its seat; if the setup holds coins, plan a move (Recovery manual).";
+/// §4.1.1 code 1's reason, verbatim.
+const REFUSED: &str = "mr refused: correct what its text names, then try again.";
+/// §4.1.1 code 2's text, verbatim.
+const USAGE: &str = "Refugium built a request that mr refuses as a usage error. This is a bug \
+in Refugium; nothing was saved.";
+
+/// §4.1.1's six legend lines, in the fixed list's order, with the flag each
+/// one is for.
+const LEGEND: [(&str, &str); 6] = [
+    ("--keys", "`--keys` is the field Plates and key records."),
+    ("--seat-check", "`--seat-check` is the field Seat checks."),
+    ("--digest", "`--digest` is the field Card digest."),
+    ("--set-id", "`--set-id`: this version does not ask for it."),
+    (
+        "--seeds",
+        "`--seeds`: Refugium never takes a seed on this computer (D13); give the seat's mk1 \
+         plate or key record instead.",
+    ),
+    (
+        "mr repair",
+        "`mr repair`: not part of this version: re-read the string from the steel and type it \
+         again.",
+    ),
+];
+
+/// A constructed `Outcome` (API spec §3.2: `report` and `result` are public).
+fn outcome(
+    out: &[&str],
+    warnings: &[&str],
+    notes: &[&str],
+    result: Result<u8, Failure>,
+) -> Outcome<()> {
+    let mut report = Report::default();
+    for l in out {
+        report.line(*l);
+    }
+    for w in warnings {
+        report.warn(*w);
+    }
+    for n in notes {
+        report.note(*n);
+    }
+    Outcome {
+        report,
+        result: result.map(|c| (c, ())),
+    }
+}
+
+fn texts(panel: &Panel) -> Vec<&str> {
+    panel.lines().iter().map(|l| l.text.as_str()).collect()
+}
+
+#[test]
+fn panel_lines_in_order() {
+    let o = outcome(
+        &["set id: c28a084c0fcb06a1", "", "two\nlines"],
+        &["a warning"],
+        &["a note"],
+        Err(Failure::fail("a refusal")),
+    );
+    let mut io = ScriptedIo::new("");
+    io.stderr_line("io line 1");
+    io.stderr_line("io line 2");
+    let panel = Panel::of(&o, &io);
+    // stdout, then the Io's stderr, then the outcome's stderr (its notes,
+    // warnings and failure line, in mr's own order), one line per line,
+    // the blank line kept.
+    assert_eq!(
+        texts(&panel),
+        [
+            "set id: c28a084c0fcb06a1",
+            "",
+            "two",
+            "lines",
+            "io line 1",
+            "io line 2",
+            "a note",
+            "warning: a warning",
+            "mr: a refusal",
+        ]
+    );
+    // The same from the three texts directly.
+    let direct = Panel::new(&o.stdout(), io.stderr(), &o.stderr());
+    assert_eq!(texts(&direct), texts(&panel));
+    // Nothing merged: a stream's lines are never joined to the next one's.
+    let p = Panel::new("a", "b", "c");
+    assert_eq!(texts(&p), ["a", "b", "c"]);
+    // Empty streams give no line.
+    assert!(Panel::new("", "", "").lines().is_empty());
+}
+
+#[test]
+fn panel_warning_lines_amber() {
+    let p = Panel::new(
+        "warning: on stdout\nnot a warning: here\n",
+        "warning: from io\n",
+        "warning:no space\nWarning: capital\n",
+    );
+    let marks: Vec<Mark> = p.lines().iter().map(|l| l.mark).collect();
+    assert_eq!(
+        marks,
+        [
+            Mark::Warning,
+            Mark::Plain,
+            Mark::Warning,
+            Mark::Plain,
+            Mark::Plain
+        ]
+    );
+}
+
+#[test]
+fn panel_failure_line_also_at_top() {
+    let p = Panel::new(
+        "first\nmr: on stdout\n",
+        "",
+        "warning: w\nmr: the refusal\n",
+    );
+    // At the top, in their order...
+    assert_eq!(p.top(), ["mr: on stdout", "mr: the refusal"]);
+    // ...and in their place, nothing removed.
+    assert_eq!(
+        texts(&p),
+        ["first", "mr: on stdout", "warning: w", "mr: the refusal"]
+    );
+    assert_eq!(p.lines()[1].mark, Mark::Failure);
+    assert_eq!(p.lines()[3].mark, Mark::Failure);
+    // A line that only contains it is not a failure line.
+    let q = Panel::new("see mr: here\n", "", "");
+    assert!(q.top().is_empty());
+    assert_eq!(q.lines()[0].mark, Mark::Plain);
+}
+
+#[test]
+fn panel_copy_all_text() {
+    let p = Panel::new("a\n\nb\n", "c\n", "warning: d\nmr: e\n");
+    assert_eq!(p.copy_all(), "a\n\nb\nc\nwarning: d\nmr: e");
+    assert_eq!(Panel::new("", "", "").copy_all(), "");
+}
+
+#[test]
+fn outcome_code0_success() {
+    let o = outcome(&["verify: passed"], &[], &[], Ok(0));
+    let io = ScriptedIo::new("");
+    let shown = Shown::of(&o, &io);
+    assert_eq!(shown.state(), CallState::Success);
+    assert!(shown.lead().is_empty());
+    assert!(shown.continue_enabled());
+    assert_eq!(shown.continue_reason(), None);
+    assert_eq!(texts(shown.panel()), ["verify: passed"]);
+}
+
+#[test]
+fn outcome_code1_refusal() {
+    let o = outcome(
+        &["set id: c28a084c0fcb06a1"],
+        &["a warning"],
+        &[],
+        Err(Failure::fail(
+            "seat @1, letter P: no seed and no plate given",
+        )),
+    );
+    let io = ScriptedIo::new("");
+    let shown = Shown::of(&o, &io);
+    assert_eq!(shown.state(), CallState::Refused);
+    // The failure line(s) first, then the panel.
+    assert_eq!(
+        shown.lead(),
+        ["mr: seat @1, letter P: no seed and no plate given"]
+    );
+    assert_eq!(
+        texts(shown.panel()),
+        [
+            "set id: c28a084c0fcb06a1",
+            "warning: a warning",
+            "mr: seat @1, letter P: no seed and no plate given",
+        ]
+    );
+    assert!(!shown.continue_enabled());
+    assert_eq!(shown.continue_reason(), Some(REFUSED));
+    // Code 1 with no failure line (a refusal mr prints on stdout).
+    let o = outcome(&["verify: failed"], &[], &[], Ok(1));
+    let shown = Shown::of(&o, &io);
+    assert_eq!(shown.state(), CallState::Refused);
+    assert_eq!(shown.continue_reason(), Some(REFUSED));
+}
+
+#[test]
+fn outcome_code2_usage() {
+    let o = outcome(&[], &[], &[], Err(Failure::usage("unknown --chain value")));
+    let io = ScriptedIo::new("");
+    let mut screen = CallScreen::new(vec!["mr1 as typed".to_owned(), "mk1 as typed".to_owned()]);
+    screen.show(Shown::of(&o, &io));
+    let shown = screen.shown().unwrap();
+    assert_eq!(shown.state(), CallState::Usage);
+    assert_eq!(shown.lead(), [USAGE]);
+    assert_eq!(texts(shown.panel()), ["mr: unknown --chain value"]);
+    assert!(!shown.continue_enabled());
+    // The inputs stay as typed.
+    assert_eq!(screen.inputs(), &["mr1 as typed", "mk1 as typed"]);
+}
+
+#[test]
+fn outcome_other_code_as_2() {
+    let io = ScriptedIo::new("");
+    let three = Shown::of(&outcome(&["x"], &[], &[], Ok(3)), &io);
+    assert_eq!(three.state(), CallState::Usage);
+    assert_eq!(three.lead(), [USAGE]);
+    assert!(!three.continue_enabled());
+    assert_eq!(three.continue_reason(), None);
+    let other = Failure {
+        code: 101,
+        message: "m".into(),
+        keep: None,
+    };
+    let s = Shown::of(&outcome(&[], &[], &[], Err(other)), &io);
+    assert_eq!(s.state(), CallState::Usage);
+    assert_eq!(s.lead(), [USAGE]);
+    assert_eq!(CallState::of_code(255), CallState::Usage);
+    assert_eq!(CallState::of_code(0), CallState::Success);
+    assert_eq!(CallState::of_code(1), CallState::Refused);
+    assert_eq!(CallState::of_code(2), CallState::Usage);
+}
+
+#[test]
+fn legend_lines_only_for_flags_present() {
+    // None present: no legend.
+    let p = Panel::new("verify: passed\n", "", "");
+    assert!(p.legend(LegendContext::Default).is_empty());
+    // Each flag alone gives exactly its own line.
+    for (flag, line) in LEGEND {
+        let p = Panel::new(&format!("x {flag} y\n"), "", "");
+        assert_eq!(p.legend(LegendContext::Default), [line], "{flag}");
+    }
+    // Present anywhere in the panel's text (here: the failure line), in the
+    // fixed list's order whatever order the text names them.
+    let p = Panel::new(
+        "use mr repair\n",
+        "",
+        "mr: give `--seeds` or `--keys`; or --set-id, --digest, --seat-check\n",
+    );
+    let all: Vec<&str> = LEGEND.iter().map(|(_, l)| *l).collect();
+    assert_eq!(p.legend(LegendContext::Default), all);
+    // A flag named twice gives its line once.
+    let p = Panel::new("--keys --keys\n", "--keys\n", "");
+    assert_eq!(p.legend(LegendContext::Default), [LEGEND[0].1]);
+}
+
+#[test]
+fn legend_minted_seeds_variant() {
+    let minted = "`--seeds` (in the kit notes): a check each holder runs with `mr` and their own \
+seed on their own offline computer. Refugium does not run it and cannot (D13). It must pass \
+before the first deposit.";
+    let p = Panel::new("mr verify MR1 --seeds 0=... --keys @1=mk1...\n", "", "");
+    assert_eq!(
+        p.legend(LegendContext::Minted),
+        [LEGEND[0].1, minted],
+        "only the --seeds line changes on Minted"
+    );
+    assert_eq!(p.legend(LegendContext::Default), [LEGEND[0].1, LEGEND[4].1]);
+}
+
+#[test]
+fn legend_restore_variants() {
+    let keys = "`--keys` is the field Plates.";
+    let seeds = "`--seeds`: Refugium never takes a seed on this computer (D13); give the seat's \
+mk1 plate instead.";
+    let p = Panel::new(
+        "",
+        "",
+        "mr: seat @1, letter P: no seed and no plate given: give seat @1's seed with `--seeds` \
+or its mk1 plate with `--keys`; --digest\n",
+    );
+    assert_eq!(
+        p.legend(LegendContext::Restore),
+        [keys, LEGEND[2].1, seeds],
+        "the --keys and --seeds lines read Restore's texts; the others are unchanged"
+    );
+}
+
+fn refused(raw: &str) -> bool {
+    let mut f = GuardedText::default();
+    f.edit(raw);
+    match f.refusal() {
+        Some(text) => {
+            assert_eq!(text, SEED_RULE, "the rule's text, verbatim");
+            assert_eq!(f.text(), "", "a refused text is cleared");
+            true
+        }
+        None => {
+            assert_eq!(f.text(), raw, "an accepted text stays as typed");
+            false
+        }
+    }
+}
+
+#[test]
+fn seed_rule_six_words_refused() {
+    // The BIP-39 English list, any case, split on any whitespace (PMD-7r).
+    assert!(refused("bacon bacon bacon bacon bacon bacon"));
+    assert!(refused("Zebra FLAG gas Slice summer THEY"));
+    assert!(refused("bacon\tflag\ngas\r\nslice  summer they"));
+    // A run of 6 inside other text, and a longer run.
+    assert!(refused(
+        "@0=[deadbeef/270028h] bacon flag gas slice summer they zebra"
+    ));
+    // Across a multi-line field's lines: the field's text holds the run.
+    assert!(refused("mr1qq bacon flag gas\nslice summer they"));
+    // After a refusal, the next accepted edit clears the text of the rule.
+    let mut f = GuardedText::default();
+    f.edit("bacon flag gas slice summer they");
+    assert_eq!(f.refusal(), Some(SEED_RULE));
+    f.edit("mr1qq");
+    assert_eq!(f.refusal(), None);
+    assert_eq!(f.text(), "mr1qq");
+}
+
+#[test]
+fn seed_rule_ms1_refused() {
+    // Whatever the checksum (these have none that verifies), either case.
+    assert!(refused("ms10qqqqqqqqqqqqqq"));
+    assert!(refused("MS10QQQQQQQQQQQQQQ"));
+    assert!(refused("  ms1"));
+    // A token of the text that begins ms1.
+    assert!(refused("mr1qq\nms12nameaxxxxxxxx"));
+    // Not a prefix: not refused.
+    assert!(!refused("mr1qqms1qq"));
+    assert!(!refused("tb1qms1"));
+}
+
+#[test]
+fn seed_rule_five_words_allowed() {
+    assert!(!refused("bacon flag gas slice summer"));
+    // Two runs of 5, split by a word not on the list.
+    assert!(!refused(
+        "bacon flag gas slice summer refugium they zebra bacon flag gas"
+    ));
+    // Six tokens, one of them not a list word.
+    assert!(!refused("bacon flag gas slice summer theyy"));
+    assert!(!refused(""));
+    assert!(field_guard::check("bacon flag gas slice summer").is_ok());
+    assert!(field_guard::check("bacon flag gas slice summer they").is_err());
+}
+
+#[test]
+fn whitespace_rule_per_value() {
+    // One value: runs of spaces, tabs and line breaks become one space; the
+    // ends are trimmed.
+    assert_eq!(
+        field_guard::value("  mk1qq  qqqq\t\tqqqq\r\n  qqqq \n"),
+        "mk1qq qqqq qqqq qqqq"
+    );
+    assert_eq!(
+        field_guard::value("\t`--seat-check  @0=x`\r\n"),
+        "`--seat-check @0=x`"
+    );
+    assert_eq!(field_guard::value(" \t\r\n "), "");
+    // Card lines: each line is a value of its own.
+    assert_eq!(
+        field_guard::line_values("mr1aa  bb \n\t mr1cc\r\nmr1dd\t\rmr1ee"),
+        ["mr1aa bb", "mr1cc", "mr1dd", "mr1ee"]
+    );
+    assert_eq!(field_guard::line_values("mr1aa"), ["mr1aa"]);
+}
