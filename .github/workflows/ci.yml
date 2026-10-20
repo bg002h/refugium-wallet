@@ -44,7 +44,7 @@ name: CI
 # ci/run-decision.sh first, and every other job needs it and is SKIPPED when
 # it says run=false: a docs-only push to a PR whose previous head's run of this
 # workflow passed, or main's merge of a PR head that held all of main and whose
-# run passed on the same tree. A path filter alone cannot skip the first,
+# run passed on the same tree, when main was not force-pushed since. A path filter alone cannot skip the first,
 # because on pull_request it is matched against the whole PR diff. Docs files
 # that a test or script reads count as code (ci/run-decision.sh's CODE_DOCS,
 # re-included in the path filters above). The policy job runs the script's
@@ -138,6 +138,9 @@ jobs:
     name: run decision
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
     permissions:
+      # contents: read also answers the push skip's repository activity
+      # lookup (was the pushed branch force-pushed or deleted since the
+      # covering run?); GitHub lists that endpoint under Contents: read.
       contents: read
       actions: read # the run lookup: did the relied-on commit's run pass?
     outputs:

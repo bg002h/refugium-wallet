@@ -93,6 +93,9 @@ jobs:
     name: run decision
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
     permissions:
+      # contents: read also answers the push skip's repository activity
+      # lookup (was the pushed branch force-pushed or deleted since the
+      # covering run?); GitHub lists that endpoint under Contents: read.
       contents: read
       actions: read # the run lookup: did the relied-on commit's run pass?
     outputs:

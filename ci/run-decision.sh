@@ -17,7 +17,12 @@
 #       its first parent is an ancestor of its second (the PR held all of
 #       main, so the PR head's run already tested this tree; without the
 #       ancestor rule, main adding and reverting a change during the PR
-#       would leave a tree no run tested).
+#       would leave a tree no run tested), and the pushed branch was not
+#       force-pushed or deleted at or after the earlier of the covering run's
+#       created_at and the oldest commit time in parent 1..parent 2, less 10
+#       minutes (review r2 I-2: a rewound main can leave parent 1 an
+#       ancestor of parent 2 while the run tested parent 2 merged with a main
+#       that held more).
 # Both also require that the commit relied on (BEFORE for A, the second
 # parent for B) has a pull_request run of this same workflow whose newest run
 # concluded "success". A run that skipped concludes success only through this
@@ -32,8 +37,9 @@
 # in the current directory, which must hold both commits (a full clone).
 # The run lookup calls curl on the Actions API with RD_API_URL
 # (github.api_url), RD_REPO (github.repository), RD_WORKFLOW_FILE (ci.yml or
-# g13.yml) and RD_TOKEN (a token with actions: read); without all four it
-# finds no run, so the decision is run.
+# g13.yml) and RD_TOKEN (a token with actions: read, and contents: read for
+# (B)'s repository activity lookup); without all four it finds no run, so
+# the decision is run. (B) needs GNU date.
 #
 # Output (stdout, for $GITHUB_OUTPUT): two lines, "run=true|false" and
 # "reason=<text>". It always exits 0: a failure inside it decides run=true.
@@ -56,28 +62,96 @@ is_sha() { [[ $1 =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; }
 is_zero() { [[ $1 =~ ^0+$ ]]; }
 have_commit() { git cat-file -e "$1^{commit}" 2>/dev/null; }
 
-# The conclusion of this workflow's newest pull_request run on commit $1, or
-# nothing. A run object has no nested "conclusion" or "head_sha" key, and a
-# quote inside a string value is escaped, so the first match of each is the
-# run's own. The run must be for commit $1 (the head_sha filter honoured).
-run_conclusion() {
+have_api() {
   [ -n "${RD_API_URL:-}" ] && [ -n "${RD_REPO:-}" ] && [ -n "${RD_WORKFLOW_FILE:-}" ] &&
-    [ -n "${RD_TOKEN:-}" ] || return 0
+    [ -n "${RD_TOKEN:-}" ]
+}
+
+api_get() { # api_get URL [HEADER_FILE]: the body on stdout; non-zero on failure
+  curl -fsS --max-time 30 --retry 2 ${2:+-D "$2"} \
+    -H "Authorization: Bearer $RD_TOKEN" -H "Accept: application/vnd.github+json" "$1"
+}
+
+# Sets RUN_CONCLUSION and RUN_CREATED from this workflow's newest
+# pull_request run on commit $1, or leaves them empty. A run object has no
+# nested "conclusion", "head_sha" or "created_at" key before its own (its
+# pull_requests entries hold none; head_commit comes after), and a quote
+# inside a string value is escaped, so the first match of each is the run's
+# own. The run must be for commit $1 (the head_sha filter honoured).
+RUN_CONCLUSION= RUN_CREATED=
+run_lookup() {
+  RUN_CONCLUSION= RUN_CREATED=
+  have_api || return 0
   local json head
-  json=$(curl -fsS --max-time 30 --retry 2 \
-    -H "Authorization: Bearer $RD_TOKEN" -H "Accept: application/vnd.github+json" \
-    "$RD_API_URL/repos/$RD_REPO/actions/workflows/$RD_WORKFLOW_FILE/runs?head_sha=$1&event=pull_request&per_page=1") ||
+  json=$(api_get "$RD_API_URL/repos/$RD_REPO/actions/workflows/$RD_WORKFLOW_FILE/runs?head_sha=$1&event=pull_request&per_page=1") ||
     return 0
   head=$(grep -o '"head_sha": *"[0-9a-f]*"' <<<"$json" | head -n 1 | sed 's/.*"\([0-9a-f]*\)"$/\1/')
   [ "$head" = "$1" ] || return 0
-  grep -o '"conclusion": *"[a-z_]*"' <<<"$json" | head -n 1 | sed 's/.*"\([a-z_]*\)"$/\1/'
+  RUN_CONCLUSION=$(grep -o '"conclusion": *"[a-z_]*"' <<<"$json" | head -n 1 | sed 's/.*"\([a-z_]*\)"$/\1/')
+  RUN_CREATED=$(grep -o '"created_at": *"[^"]*"' <<<"$json" | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/')
 }
 
 require_passed_run() { # $1 sha, $2 what it is
-  local c
-  c=$(run_conclusion "$1")
-  [ "$c" = success ] ||
-    decide_run "$2 $1 has no successful ${RD_WORKFLOW_FILE:-?} pull_request run (newest: '${c}')"
+  run_lookup "$1"
+  [ "$RUN_CONCLUSION" = success ] ||
+    decide_run "$2 $1 has no successful ${RD_WORKFLOW_FILE:-?} pull_request run (newest: '${RUN_CONCLUSION}')"
+}
+
+# An API time stamp (UTC, "Z") in seconds since the epoch, or non-zero.
+to_epoch() {
+  [[ $1 =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$ ]] &&
+    date -u -d "$1" +%s 2>/dev/null
+}
+
+# Review r2 I-2. The covering run tested parent 2 merged with the main of
+# that moment. That main is an ancestor of parent 1 unless the branch was
+# rewound (a force push, or a deletion and re-creation) after that moment,
+# which is no earlier than the oldest commit in the PR and no later than the
+# run's created_at. So both bound it; the margin covers a clock skew in a
+# commit time and the seconds between the PR's merge ref and its run.
+REWIND_MARGIN=600
+not_rewound() { # $1 parent 1, $2 parent 2 (after require_passed_run "$2")
+  local since oldest type
+  since=$(to_epoch "$RUN_CREATED") ||
+    decide_run "the run of second parent $2 has no usable created_at ('${RUN_CREATED}')"
+  oldest=$(git log --format=%ct "$1..$2" 2>/dev/null | sort -n | head -n 1)
+  [[ $oldest =~ ^[0-9]+$ ]] || decide_run "cannot read the commit times in $1..$2"
+  [ "$oldest" -lt "$since" ] && since=$oldest
+  since=$((since - REWIND_MARGIN))
+  for type in force_push branch_deletion; do
+    no_activity_since "$type" "$since"
+  done
+}
+
+# Runs unless GitHub's repository activity for the pushed branch lists no
+# $1 at or after epoch $2. One page of 100 is read; a further page, a failed
+# lookup, or an answer it cannot read in full means run.
+no_activity_since() { # $1 activity type, $2 epoch
+  local hdr json next stamps n_type n_ref n_ts ts e
+  have_api || decide_run "no API settings for the $1 lookup on $REF"
+  hdr=$(mktemp) || decide_run "cannot create a temporary file"
+  json=$(api_get "$RD_API_URL/repos/$RD_REPO/activity?ref=$REF&activity_type=$1&direction=desc&per_page=100" "$hdr") ||
+    { rm -f "$hdr"; decide_run "the $1 lookup on $REF failed"; }
+  next=$(grep -ic '^link:.*rel="next"' "$hdr")
+  rm -f "$hdr"
+  [ "$next" = 0 ] || decide_run "the $1 lookup on $REF has more than one page"
+  json=$(tr -d '\r\n' <<<"$json")
+  [[ $json =~ ^[[:space:]]*\[.*\][[:space:]]*$ ]] ||
+    decide_run "the $1 lookup on $REF did not answer a list"
+  [[ $json =~ ^[[:space:]]*\[[[:space:]]*\][[:space:]]*$ ]] && return 0
+  # Every entry must carry this type, this ref and a time stamp.
+  n_type=$(grep -o "\"activity_type\": *\"[a-z_]*\"" <<<"$json" | grep -c "\"$1\"$")
+  n_ref=$(grep -o '"ref": *"[^"]*"' <<<"$json" | grep -cF "\"$REF\"")
+  stamps=$(grep -o '"timestamp": *"[^"]*"' <<<"$json" | sed 's/.*"\([^"]*\)"$/\1/')
+  n_ts=$(grep -c . <<<"$stamps")
+  [ "$n_ts" -ge 1 ] && [ "$(grep -o '"activity_type":' <<<"$json" | wc -l)" = "$n_ts" ] &&
+    [ "$n_type" = "$n_ts" ] && [ "$n_ref" = "$n_ts" ] ||
+    decide_run "cannot read the $1 lookup on $REF in full"
+  for ts in $stamps; do
+    e=$(to_epoch "$ts") || decide_run "the $1 lookup on $REF gave an unreadable timestamp"
+    [ "$e" -lt "$2" ] ||
+      decide_run "$REF had a $1 at $ts, at or after $(date -u -d "@$2" +%FT%TZ) (the covering run's base may not be in it)"
+  done
 }
 
 # Docs files that count as code (review r1 C-1): every docs file a tracked
@@ -168,7 +242,8 @@ push_main() {
   git merge-base --is-ancestor "$2" "$3" 2>/dev/null ||
     decide_run "first parent $2 is not an ancestor of second parent $3 (main moved during the PR)"
   require_passed_run "$3" "second parent"
-  decide_skip "merge $AFTER has the tree of its second parent $3, which holds its first parent, and whose run passed"
+  not_rewound "$2" "$3"
+  decide_skip "merge $AFTER has the tree of its second parent $3, which holds its first parent, and whose run passed; $REF was not rewound since"
 }
 
 case "$EVENT" in
