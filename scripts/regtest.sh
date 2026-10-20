@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # scripts/regtest.sh <core-bin-dir>: the regtest rows on one Bitcoin Core (plan lane D23).
 set -uo pipefail
-EXPECT_310100=2
-EXPECT_260000=1
+EXPECT_310100=8
+EXPECT_260000=2
 dir=${1:?usage: scripts/regtest.sh <core-bin-dir>}
 first=$("$dir/bitcoind" -version 2> /dev/null | head -n 1)
 case $first in

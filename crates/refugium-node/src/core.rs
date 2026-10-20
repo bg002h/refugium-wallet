@@ -3,8 +3,8 @@
 //! with debug assertions, a scripted fake ([`crate::fake::ScriptedCore`]) as
 //! its two implementations.
 
-pub use serde_json::Value;
 use serde_json::value::RawValue;
+pub use serde_json::{Map, Value};
 
 use crate::cookie::Cookie;
 
@@ -99,8 +99,24 @@ pub trait Core {
     /// Check 1 of a Connect: read the cookie file once.
     fn read_cookie(&mut self) -> Result<Cookie, Failure>;
 
-    /// One call, on the node (`wallet` `None`) or on a loaded wallet.
+    /// One call, on the node (`wallet` `None`) or on a loaded wallet, with
+    /// positional parameters.
     fn call(&mut self, wallet: Option<&str>, method: Method, params: Vec<Value>) -> CallResult;
+
+    /// One call with named parameters (a JSON-RPC `params` object), as
+    /// `createwallet` takes them (UI §12.1 step 6 item 3).
+    fn call_named(
+        &mut self,
+        wallet: Option<&str>,
+        method: Method,
+        params: Map<String, Value>,
+    ) -> CallResult;
+
+    /// Read the cookie file once more, as before a request, and send nothing
+    /// (UI §12.1 item 7, after its last reply): `Err(CookieUnreadable)` when
+    /// it cannot be read (row R12), `Err(CookieChanged)` when it holds another
+    /// cookie than the latest Connect's (row R13).
+    fn check_cookie(&mut self) -> Result<(), Failure>;
 
     /// `getnetworkinfo` (checks 2 to 4).
     fn getnetworkinfo(&mut self) -> CallResult {
@@ -122,9 +138,9 @@ pub trait Core {
     fn loadwallet(&mut self, params: Vec<Value>) -> CallResult {
         self.call(None, Method::LoadWallet, params)
     }
-    /// `createwallet`.
-    fn createwallet(&mut self, params: Vec<Value>) -> CallResult {
-        self.call(None, Method::CreateWallet, params)
+    /// `createwallet`, with named parameters.
+    fn createwallet(&mut self, params: Map<String, Value>) -> CallResult {
+        self.call_named(None, Method::CreateWallet, params)
     }
     /// `importdescriptors`.
     fn importdescriptors(&mut self, wallet: &str, params: Vec<Value>) -> CallResult {

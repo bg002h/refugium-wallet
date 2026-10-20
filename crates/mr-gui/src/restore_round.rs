@@ -1,10 +1,13 @@
-//! The round's Restore controller (plan lane D23, D23-4; UI §12.1 steps 1
-//! to 5): binds refugium-view's [`RestoreModel`] to `RestoreBridge`. Every
-//! rule and text is the model's; this module converts and forwards. Every
-//! Check job runs on an mr worker thread with `STACK_BYTES` of stack
-//! ([`worker::mr_call`]), its result coming back on the UI thread. Check is a
-//! job of the session's node ([`NodeHandle`]). Step 6 ("Watch this setup"'s
-//! run) is D23-5's. No timer.
+//! The round's Restore controller (plan lane D23, D23-4 and D23-5; UI §12.1
+//! steps 1 to 6): binds refugium-view's [`RestoreModel`] to `RestoreBridge`.
+//! Every rule and text is the model's; this module converts and forwards.
+//! Every Check job runs on an mr worker thread with `STACK_BYTES` of stack
+//! ([`worker::mr_call`]), and every step 6 run on a worker thread
+//! ([`worker::spawn_blocking`]), their progress and results coming back on
+//! the UI thread, where the run's progress is stamped with the monotonic
+//! clock given to `shell::install`. Both are jobs of the session's node
+//! ([`NodeHandle`]). Its one timer is the elapsed-time display's redraw
+//! ([`round_timers::ElapsedRedraw`]), which makes no call.
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
 use std::cell::RefCell;
@@ -13,16 +16,30 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
 use refugium_node::node::{Node, SystemClock};
+use refugium_view::create::Gate;
 use refugium_view::mr_panel::{LegendContext, Panel};
 use refugium_view::restore::{
-    self, CheckCall, CheckDone, RealApi, RestoreApi, RestoreModel, Step5State,
+    self, CheckCall, CheckDone, Progress, RealApi, RestoreApi, RestoreModel, RunCall, RunDone,
+    Step5State, Step6State,
 };
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
+use crate::clock::MonotonicClock;
 use crate::node_screen::NodeHandle;
 use crate::round_fields::panel_view;
-use crate::ui::{AppWindow, CrRail, PanelView, RestoreBridge, RsCall, RsEntry};
+use crate::round_timers::ElapsedRedraw;
+use crate::ui::{AppWindow, CrRail, PanelView, RestoreBridge, RsAction, RsCall, RsEntry};
 use crate::{diag, worker};
+
+/// What a step 6 run sends back to the UI thread, in order.
+enum RunMsg {
+    Progress(Progress),
+    Done(Box<RunDone>),
+}
+
+/// How a run starts: "Watch this setup", Try again / Retry / Check again,
+/// or "Create the wallet".
+type Begin = fn(&mut RestoreModel, &mut Node) -> Result<RunCall, Gate>;
 
 struct Ctl {
     model: RestoreModel,
@@ -36,14 +53,19 @@ struct Ctl {
     /// changed.
     drawn: Option<Vec<Panel>>,
     drawn_interrupted: Option<Panel>,
+    clock: Rc<dyn MonotonicClock>,
+    run_tx: Sender<RunMsg>,
+    run_rx: Receiver<RunMsg>,
+    elapsed: ElapsedRedraw,
 }
 
 type Shared = Rc<RefCell<Ctl>>;
 
-/// Install the round's Restore on the window, over the session's node.
-/// Makes no call.
-pub fn install(app: &AppWindow, node: NodeHandle) {
+/// Install the round's Restore on the window, over the session's node; the
+/// elapsed-time display reads `clock`. Makes no call.
+pub fn install(app: &AppWindow, node: NodeHandle, clock: Rc<dyn MonotonicClock>) {
     let (tx, rx) = channel();
+    let (run_tx, run_rx) = channel();
     let plates = Rc::new(VecModel::default());
     let seat_checks = Rc::new(VecModel::default());
     let ctl: Shared = Rc::new(RefCell::new(Ctl {
@@ -56,6 +78,10 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
         seat_checks: seat_checks.clone(),
         drawn: None,
         drawn_interrupted: None,
+        clock,
+        run_tx,
+        run_rx,
+        elapsed: ElapsedRedraw::default(),
     }));
     let b = app.global::<RestoreBridge>();
     b.set_plates(ModelRc::from(plates));
@@ -137,9 +163,41 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
             start_check(&app, &c);
         }
     });
-    b.on_watch(|| {
-        // Step 6's run is built in D23-5 (plan lane D23).
-        diag!("Watch this setup: step 6 is not built in this phase");
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_watch(move || {
+        if let Some(app) = w.upgrade() {
+            if start_run(&app, &c, RestoreModel::begin_watch) {
+                c.borrow_mut().model.open_step(6);
+            }
+            refresh(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_s6_action(move |i| {
+        if let Some(app) = w.upgrade() {
+            step6_action(&app, &c, i);
+        }
+    });
+    b.on_s6_continue_pressed(|| {
+        // §12.2's Balance is built in D23-6 (plan lane D23).
+        diag!("Continue: Balance is built in D23-6");
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_back(move || {
+        c.borrow_mut().model.back();
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_run_progress(move || {
+        if let Some(app) = w.upgrade() {
+            run_messages(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_run_ended(move || {
+        if let Some(app) = w.upgrade() {
+            run_messages(&app, &c);
+        }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_job_ended(move || {
@@ -221,6 +279,127 @@ fn start_check(app: &AppWindow, c: &Shared) {
     node.changed();
 }
 
+/// Step 6's button `i`, by the state step 6 shows.
+fn step6_action(app: &AppWindow, c: &Shared, i: i32) {
+    let state = {
+        let ctl = c.borrow();
+        let now = ctl.clock.since_start();
+        ctl.node.with_ref(|n| ctl.model.step6(n, now).state)
+    };
+    match (state, i) {
+        (Step6State::Ready, 0) => {
+            start_run(app, c, RestoreModel::begin_watch);
+        }
+        (Step6State::WalletFile, 0) => {
+            start_run(app, c, RestoreModel::begin_create_the_wallet);
+        }
+        (Step6State::WalletFile, 1) => {
+            let node = {
+                let mut guard = c.borrow_mut();
+                let ctl = &mut *guard;
+                let model = &mut ctl.model;
+                ctl.node.with(|n, _| model.back_at_wallet_file(n));
+                ctl.node.clone()
+            };
+            node.changed();
+        }
+        (Step6State::Scanning | Step6State::ImportFailed | Step6State::CoreRefused, 0) => {
+            start_run(app, c, RestoreModel::begin_again);
+        }
+        _ => {}
+    }
+    refresh(app, c);
+}
+
+/// Start (or go on with) a step 6 run on a worker thread. Returns whether
+/// it started.
+fn start_run(app: &AppWindow, c: &Shared, begin: Begin) -> bool {
+    let begun = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let model = &mut ctl.model;
+        ctl.node.with(|n, _| begin(model, n))
+    };
+    let call = match begun {
+        Ok(call) => call,
+        Err(g) => {
+            diag!("step 6 not started: {:?}", g.reason);
+            return false;
+        }
+    };
+    let (node, tx) = {
+        let ctl = c.borrow();
+        (ctl.node.clone(), ctl.run_tx.clone())
+    };
+    let mut core = node.with(|_, make| make(call.values()));
+    let slot = Arc::new(Mutex::new(Some(call)));
+    let theirs = slot.clone();
+    let (weak, weak_done) = (app.as_weak(), app.as_weak());
+    let done_tx = tx.clone();
+    let started = worker::spawn_blocking(
+        move || {
+            let call = theirs.lock().ok()?.take()?;
+            let done = restore::run_watch(call, core.as_mut(), &SystemClock, &mut |p| {
+                let _ = tx.send(RunMsg::Progress(p));
+                let w = weak.clone();
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(app) = w.upgrade() {
+                        app.global::<RestoreBridge>().invoke_run_progress();
+                    }
+                });
+            });
+            Some(done)
+        },
+        move |done: Option<RunDone>| {
+            if let Some(done) = done {
+                let _ = done_tx.send(RunMsg::Done(Box::new(done)));
+            }
+            if let Some(app) = weak_done.upgrade() {
+                app.global::<RestoreBridge>().invoke_run_ended();
+            }
+        },
+    );
+    if let Err(e) = started {
+        diag!("step 6 not started: {e:?}");
+        let left: Option<RunCall> = slot.lock().ok().and_then(|mut s| s.take());
+        if let Some(call) = left {
+            let mut guard = c.borrow_mut();
+            let ctl = &mut *guard;
+            let model = &mut ctl.model;
+            ctl.node.with(|n, _| model.abandon_run(n, call));
+        }
+        node.changed();
+        return false;
+    }
+    node.changed();
+    true
+}
+
+/// A run's progress or its end arrived: each, in order, to the model, the
+/// progress stamped with the monotonic clock.
+fn run_messages(app: &AppWindow, c: &Shared) {
+    let (node, ended) = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let model = &mut ctl.model;
+        let mut ended = false;
+        while let Ok(msg) = ctl.run_rx.try_recv() {
+            match msg {
+                RunMsg::Progress(p) => model.run_progress(p, ctl.clock.since_start()),
+                RunMsg::Done(done) => {
+                    ctl.node.with(|n, _| model.finish_run(n, *done));
+                    ended = true;
+                }
+            }
+        }
+        (ctl.node.clone(), ended)
+    };
+    if ended {
+        node.changed();
+    }
+    refresh(app, c);
+}
+
 /// A Check job's result arrived.
 fn check_ended(app: &AppWindow, c: &Shared) {
     let node = {
@@ -273,6 +452,7 @@ fn sync<T: Clone + PartialEq + 'static>(m: &VecModel<T>, want: Vec<T>) {
 
 /// Push the model's state into `RestoreBridge`.
 fn refresh(app: &AppWindow, c: &Shared) {
+    let (weak, again) = (app.as_weak(), c.clone());
     let mut guard = c.borrow_mut();
     let ctl = &mut *guard;
     let b = app.global::<RestoreBridge>();
@@ -377,5 +557,43 @@ fn refresh(app: &AppWindow, c: &Shared) {
         let watch = m.watch_gate(node);
         b.set_watch_enabled(watch.enabled);
         b.set_watch_reason(watch.reason.unwrap_or_default().into());
+
+        // Step 6.
+        let s6 = m.step6(node, ctl.clock.since_start());
+        b.set_s6_kind(match s6.state {
+            Step6State::Ready => 0,
+            Step6State::InProgress => 1,
+            Step6State::WalletFile => 2,
+            Step6State::Watching => 4,
+            Step6State::WalletUnusable
+            | Step6State::Scanning
+            | Step6State::ImportFailed
+            | Step6State::CoreRefused => 3,
+        });
+        b.set_s6_state_name(
+            if s6.state == Step6State::Watching {
+                restore::WATCHING
+            } else {
+                ""
+            }
+            .into(),
+        );
+        b.set_s6_lines(strings(&s6.lines));
+        b.set_s6_amber(s6.amber);
+        b.set_s6_elapsed(strings(&s6.elapsed));
+        let actions: Vec<RsAction> = s6
+            .actions
+            .iter()
+            .map(|a| RsAction {
+                label: a.label.into(),
+                enabled: a.gate.enabled,
+                reason: a.gate.reason.clone().unwrap_or_default().into(),
+            })
+            .collect();
+        b.set_s6_actions(ModelRc::new(VecModel::from(actions)));
+        b.set_s6_continue(s6.continue_enabled);
+        // The elapsed-time display's once-a-minute redraw, while it runs.
+        ctl.elapsed
+            .keep(m.elapsed_runs(), move || redraw(&weak, &again));
     });
 }

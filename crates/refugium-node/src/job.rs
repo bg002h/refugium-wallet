@@ -3,13 +3,19 @@
 //! last call has returned, or when a row of "Replies after Connect" ends it;
 //! after that it sends nothing.
 
-use serde_json::Value;
 use serde_json::value::RawValue;
+use serde_json::{Map, Value};
 
 use crate::checks;
-use crate::core::{Core, Method};
+use crate::core::{Core, Failure, Method};
 use crate::node::{Clock, Ticket, Tip};
-use crate::reply::{self, CallContext, Reply};
+use crate::reply::{self, CallContext, Reason, Reply};
+
+/// A call's parameters: positional, or by name.
+enum Params {
+    List(Vec<Value>),
+    Named(Map<String, Value>),
+}
 
 /// The seven jobs of the jobs table.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -193,13 +199,59 @@ impl<'a> JobRun<'a> {
         method: Method,
         params: Vec<Value>,
     ) -> Result<Box<RawValue>, Reply> {
+        self.send(wallet, method, Params::List(params))
+    }
+
+    /// One call with named parameters (`createwallet`), as [`Self::call`].
+    pub fn call_named(
+        &mut self,
+        wallet: Option<&str>,
+        method: Method,
+        params: Map<String, Value>,
+    ) -> Result<Box<RawValue>, Reply> {
+        self.send(wallet, method, Params::Named(params))
+    }
+
+    /// Read the cookie file once more and send nothing (UI §12.1 item 7,
+    /// after its last reply). A file that cannot be read (row R12) or holds
+    /// another cookie (row R13) ends the job, as before a request.
+    pub fn check_cookie(&mut self) -> Result<(), Reply> {
+        if let Some(r) = &self.ended {
+            return Err(r.clone());
+        }
+        match self.core.check_cookie() {
+            Ok(()) => Ok(()),
+            Err(f) => {
+                let values = self.ticket.values();
+                let reason = match f {
+                    Failure::CookieChanged => Reason::U7,
+                    _ => Reason::U1 {
+                        path: values.cookie_file.clone(),
+                    },
+                };
+                let r = Reply::NotReachable { reason };
+                self.ended = Some(r.clone());
+                Err(r)
+            }
+        }
+    }
+
+    fn send(
+        &mut self,
+        wallet: Option<&str>,
+        method: Method,
+        params: Params,
+    ) -> Result<Box<RawValue>, Reply> {
         if let Some(r) = &self.ended {
             return Err(r.clone());
         }
         let kind = self.ticket.kind();
         let first = self.calls == 0;
         self.calls += 1;
-        let result = self.core.call(wallet, method, params);
+        let result = match params {
+            Params::List(p) => self.core.call(wallet, method, p),
+            Params::Named(p) => self.core.call_named(wallet, method, p),
+        };
         let values = self.ticket.values();
         let ctx = CallContext {
             kind,

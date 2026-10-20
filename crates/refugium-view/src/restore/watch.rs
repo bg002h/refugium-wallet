@@ -1,0 +1,593 @@
+//! Restore step 6 (UI §12.1 "Step 6, Watch wallet", "One setup per session",
+//! the elapsed-time display) and the table "Step 6's run state" as one pure
+//! state machine, fed the events the table names: "Watch this setup" (row
+//! E5), Try again / Retry / Check again (E6), the wallet-file screen's
+//! answers (E7, E8), the run's progress and its end (E9 to E14, E20, E22,
+//! E23, E30, E18 for its own calls), and, from the node's side, a Connect
+//! (E25) or a reply of row R1 to R4, R12 or R13 to any job (E18), which
+//! [`Node::results_epoch`] counts. It holds the session facts ("the session's
+//! setup", "scanned"; ruling S3) and step 6's kept results. No other code
+//! decides a run or the session facts. It reads no clock: the elapsed-time
+//! display's lines come from the clock values it is given.
+
+use std::time::Duration;
+
+use mr_codec::api::WatchDescriptor;
+use refugium_node::core::Core;
+use refugium_node::job::JobKind;
+use refugium_node::node::{Clock, Node, NodeState};
+use refugium_node::reply::Reply;
+
+use super::run::{self, Outcome, Progress, Resume, RunCall, RunDone};
+use super::texts::*;
+use super::{Gate, RestoreModel, SET_ID_PREFIX};
+
+/// Step 6's kept results (§4.2.1): the set id that names N and the export's
+/// `WatchDescriptor`s the latest run used.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Kept {
+    /// The set id.
+    pub set_id: String,
+    /// Its watch wallet N (§12.1 item 1).
+    pub wallet: String,
+    /// The export's descriptors, in its order.
+    pub descriptors: Vec<WatchDescriptor>,
+}
+
+/// What step 6 shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step6State {
+    /// No run since step 5's results: "Watch this setup".
+    Ready,
+    /// A run in progress (its item texts).
+    InProgress,
+    /// The run waits at item 3's wallet-file screen.
+    WalletFile,
+    /// Item 4 (row E9).
+    WalletUnusable,
+    /// Item 5 (row E30).
+    Scanning,
+    /// Item 6 (row E14).
+    ImportFailed,
+    /// Row E22.
+    CoreRefused,
+    /// Item 8.
+    Watching,
+}
+
+/// A button step 6 shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Action {
+    /// Its label.
+    pub label: &'static str,
+    /// Whether it may be pressed, and why not.
+    pub gate: Gate,
+}
+
+/// Step 6, as the screen shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Step6 {
+    /// The state.
+    pub state: Step6State,
+    /// Its texts, in order.
+    pub lines: Vec<String>,
+    /// The first line (the doubt text) is shown in amber.
+    pub amber: bool,
+    /// The elapsed-time display's two lines, while it runs.
+    pub elapsed: Vec<String>,
+    /// Its buttons.
+    pub actions: Vec<Action>,
+    /// Step 6's Continue (Watching: it opens §12.2).
+    pub continue_enabled: bool,
+}
+
+/// What §12.2's and §12.3's screens may show in place of amounts and
+/// addresses (§12.2 "What Balance shows", items 1 to 5; the machine's output
+/// value, which D23-6's and D23-7's screens show).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Amounts {
+    /// Item 1: the node state's text.
+    NodeText(String),
+    /// Item 2: no kept results: the check-again text.
+    CheckAgain,
+    /// Item 3: item 5a's rescan runs: the doubt text.
+    Doubt,
+    /// Item 4: another part of a run is in progress.
+    RunInProgress,
+    /// Item 5: the latest run ended in this state.
+    RunEnded(Step6State),
+    /// The latest run ended at Watching: amounts may be read.
+    Watching,
+}
+
+/// Where a run in progress is, for its texts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Phase {
+    Started,
+    Importing,
+    AgainAfterImport,
+    Rescan5a,
+    AgainAfter5a,
+}
+
+#[derive(Debug)]
+struct Running {
+    phase: Phase,
+    /// The run's first long call (item 6's first import, or item 5a's first
+    /// rescan), by the clock value given with its progress.
+    long_start: Option<Duration>,
+    /// Waiting at item 3's screen: the lock is still held.
+    paused: Option<RunCall>,
+    set_id: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Ended {
+    WalletUnusable(String),
+    Scanning(u32),
+    ImportFailed(Vec<String>),
+    CoreRefused(String),
+    Watching,
+}
+
+#[derive(Clone, Debug)]
+struct Latest {
+    ended: Ended,
+    /// Step 5's results serial when its run started.
+    serial: u64,
+    epoch: u64,
+    generation: u64,
+}
+
+#[derive(Clone, Debug)]
+struct KeptAt {
+    kept: Kept,
+    epoch: u64,
+    generation: u64,
+}
+
+/// Step 6's state and the session facts.
+#[derive(Debug, Default)]
+pub(crate) struct Watch {
+    /// The session's setup: set by the session's first run past item 4;
+    /// never cleared.
+    session_setup: Option<String>,
+    /// "scanned": the node's results epoch when row E13 set it; it holds only
+    /// while that epoch stands (rows E18 and E25 move it).
+    scanned: Option<u64>,
+    /// The wallet-file screen was answered "Create the wallet" (row E7).
+    wallet_file_shown: bool,
+    kept: Option<KeptAt>,
+    latest: Option<Latest>,
+    running: Option<Running>,
+}
+
+impl Watch {
+    pub(crate) fn session_setup(&self) -> Option<&str> {
+        self.session_setup.as_deref()
+    }
+}
+
+impl RestoreModel {
+    /// The session's setup (ruling S3), once set.
+    pub fn session_setup(&self) -> Option<&str> {
+        self.watch.session_setup()
+    }
+
+    /// Whether the session fact "scanned" holds.
+    pub fn scanned(&self, node: &Node) -> bool {
+        self.watch.scanned == Some(node.results_epoch())
+    }
+
+    /// Step 6's kept results, while no row has cleared them.
+    pub fn kept(&self, node: &Node) -> Option<Kept> {
+        self.kept_at(node).map(|k| k.kept.clone())
+    }
+
+    fn kept_at(&self, node: &Node) -> Option<&KeptAt> {
+        self.watch
+            .kept
+            .as_ref()
+            .filter(|k| k.epoch == node.results_epoch() && k.generation == self.generation)
+    }
+
+    fn latest(&self, node: &Node) -> Option<&Latest> {
+        self.watch
+            .latest
+            .as_ref()
+            .filter(|l| l.epoch == node.results_epoch() && l.generation == self.generation)
+    }
+
+    /// Step 5's results as kept results: Checked or "Checked, not every seat
+    /// tied", with a set id and the export's descriptors.
+    fn step5_kept(&self, node: &Node) -> Option<Kept> {
+        let r = self.results(node)?;
+        if !Self::state_of(r).watchable() {
+            return None;
+        }
+        let set_id = r
+            .verify
+            .stdout
+            .iter()
+            .find_map(|l| l.strip_prefix(SET_ID_PREFIX))?
+            .to_owned();
+        let descriptors = r.export.as_ref()?.descriptors.clone();
+        Some(Kept {
+            wallet: run::wallet_name(&set_id),
+            set_id,
+            descriptors,
+        })
+    }
+
+    /// Try again (Import failed), Retry (Core refused) and Check again
+    /// (Scanning), row E6: while a job runs, that job's line; enabled when
+    /// the latest run ended so, kept results exist and the node is Synced.
+    pub fn again_gate(&self, node: &Node) -> Gate {
+        if let Some(line) = node.job_line() {
+            return Gate::off(line);
+        }
+        let ended = self.latest(node).is_some_and(|l| {
+            matches!(
+                l.ended,
+                Ended::ImportFailed(_) | Ended::CoreRefused(_) | Ended::Scanning(_)
+            )
+        });
+        if ended && self.kept_at(node).is_some() && node.state() == &NodeState::Synced {
+            Gate::on()
+        } else {
+            Gate {
+                enabled: false,
+                reason: None,
+            }
+        }
+    }
+
+    fn start(&mut self, node: &mut Node, kept: Kept, again: bool) -> Result<RunCall, Gate> {
+        let ticket = node
+            .begin_job(JobKind::Run)
+            .map_err(|_| self.watch_gate(node))?;
+        let scanned = self.scanned(node);
+        if !again {
+            // Row E5: step 5's results become the kept results.
+            self.watch.kept = Some(KeptAt {
+                kept: kept.clone(),
+                epoch: node.results_epoch(),
+                generation: self.generation,
+            });
+        }
+        self.watch.latest = None;
+        self.watch.running = Some(Running {
+            phase: Phase::Started,
+            long_start: None,
+            paused: None,
+            set_id: kept.set_id.clone(),
+        });
+        Ok(RunCall {
+            ticket,
+            wallet: kept.wallet,
+            descriptors: kept.descriptors,
+            scanned,
+            screen: !self.watch.wallet_file_shown,
+            resume: Resume::FromItem2,
+        })
+    }
+
+    /// "Watch this setup" (row E5): a run at item 2 on the N step 5's set id
+    /// names; step 5's results become the kept results.
+    pub fn begin_watch(&mut self, node: &mut Node) -> Result<RunCall, Gate> {
+        let gate = self.watch_gate(node);
+        if !gate.enabled {
+            return Err(gate);
+        }
+        let kept = self.step5_kept(node).ok_or_else(|| gate.clone())?;
+        self.start(node, kept, false)
+    }
+
+    /// Try again, Retry or Check again (row E6): a run at item 2 with the
+    /// kept results.
+    pub fn begin_again(&mut self, node: &mut Node) -> Result<RunCall, Gate> {
+        let gate = self.again_gate(node);
+        if !gate.enabled {
+            return Err(gate);
+        }
+        let kept = self
+            .kept_at(node)
+            .map(|k| k.kept.clone())
+            .ok_or_else(|| gate.clone())?;
+        self.start(node, kept, true)
+    }
+
+    /// "Create the wallet" at item 3's screen (row E7): the run goes on with
+    /// `createwallet`; the screen is not shown again this session.
+    pub fn begin_create_the_wallet(&mut self, _node: &mut Node) -> Result<RunCall, Gate> {
+        let Some(mut call) = self.watch.running.as_mut().and_then(|r| r.paused.take()) else {
+            return Err(Gate {
+                enabled: false,
+                reason: None,
+            });
+        };
+        self.watch.wallet_file_shown = true;
+        call.resume = Resume::CreateWallet;
+        call.screen = false;
+        Ok(call)
+    }
+
+    /// "Back" at item 3's screen (row E8): the run ends with no further call
+    /// and no wallet; step 5's results stay, no longer kept results. Returns
+    /// whether the run was at that screen.
+    pub fn back_at_wallet_file(&mut self, node: &mut Node) -> bool {
+        let Some(call) = self.watch.running.as_mut().and_then(|r| r.paused.take()) else {
+            return false;
+        };
+        self.watch.running = None;
+        self.watch.kept = None;
+        self.watch.latest = None;
+        node.finish_job(call.ticket, refugium_node::job::JobEnd::default());
+        true
+    }
+
+    /// A run that never ran (its thread could not start): the lock is given
+    /// back and the run ends with no call (as row E8).
+    pub fn abandon_run(&mut self, node: &mut Node, call: RunCall) {
+        self.watch.running = None;
+        self.watch.kept = None;
+        node.abandon(call.ticket);
+    }
+
+    /// The run reported its next item, at clock value `now`.
+    pub fn run_progress(&mut self, p: Progress, now: Duration) {
+        let Some(r) = self.watch.running.as_mut() else {
+            return;
+        };
+        match p {
+            Progress::Usable => {
+                if self.watch.session_setup.is_none() {
+                    self.watch.session_setup = Some(r.set_id.clone());
+                }
+            }
+            Progress::Importing => {
+                // Item 6: "Before its first call, Refugium clears 'scanned'."
+                self.watch.scanned = None;
+                r.phase = Phase::Importing;
+                r.long_start.get_or_insert(now);
+            }
+            Progress::Rescan5a => {
+                r.phase = Phase::Rescan5a;
+                r.long_start.get_or_insert(now);
+            }
+            Progress::ScanningAgain => {
+                r.phase = match r.phase {
+                    Phase::Rescan5a | Phase::AgainAfter5a => Phase::AgainAfter5a,
+                    _ => Phase::AgainAfterImport,
+                };
+            }
+        }
+    }
+
+    /// A run ended, or waits at item 3's screen: the node takes its end (row
+    /// N6), and step 6 and the session facts its outcome.
+    pub fn finish_run(&mut self, node: &mut Node, done: RunDone) {
+        let wallet = done.call.wallet.clone();
+        let (outcome, reply, paused) = done.finish(node);
+        if let Some(call) = paused {
+            if let Some(r) = self.watch.running.as_mut() {
+                r.paused = Some(call);
+            } else {
+                // A defence: no run is recorded; give the lock back.
+                node.abandon(call.ticket);
+            }
+            return;
+        }
+        self.watch.running = None;
+        let ended = match (outcome, reply) {
+            // Row E18: no result; the node's results epoch has moved.
+            (_, Some(Reply::NotReachable { .. })) => None,
+            (Outcome::Ended, Some(r)) => Some(Ended::CoreRefused(r.text().unwrap_or_default())),
+            (Outcome::Unreadable(m), _) => Some(Ended::CoreRefused(run::unreadable_text(m))),
+            (Outcome::WalletUnusable, _) => Some(Ended::WalletUnusable(wallet)),
+            (Outcome::Scanning(p), _) => Some(Ended::Scanning(p)),
+            (Outcome::ImportFailed(m), _) => Some(Ended::ImportFailed(m)),
+            (Outcome::Watching { scanned }, _) => {
+                if scanned {
+                    // Row E13.
+                    self.watch.scanned = Some(node.results_epoch());
+                }
+                Some(Ended::Watching)
+            }
+            (Outcome::Ended | Outcome::WalletFile, _) => None,
+        };
+        self.watch.latest = ended.map(|ended| Latest {
+            ended,
+            serial: self.serial,
+            epoch: node.results_epoch(),
+            generation: self.generation,
+        });
+    }
+
+    fn drive(
+        &mut self,
+        node: &mut Node,
+        call: RunCall,
+        core: &mut dyn Core,
+        clock: &dyn Clock,
+        now: Duration,
+    ) {
+        let mut progress = Vec::new();
+        let done = run::run_watch(call, core, clock, &mut |p| progress.push(p));
+        for p in progress {
+            self.run_progress(p, now);
+        }
+        self.finish_run(node, done);
+    }
+
+    /// Press "Watch this setup" and run step 6 on this thread.
+    pub fn watch(
+        &mut self,
+        node: &mut Node,
+        core: &mut dyn Core,
+        clock: &dyn Clock,
+        now: Duration,
+    ) -> Result<(), Gate> {
+        let call = self.begin_watch(node)?;
+        self.drive(node, call, core, clock, now);
+        Ok(())
+    }
+
+    /// Press Try again, Retry or Check again and run step 6 on this thread.
+    pub fn again(
+        &mut self,
+        node: &mut Node,
+        core: &mut dyn Core,
+        clock: &dyn Clock,
+        now: Duration,
+    ) -> Result<(), Gate> {
+        let call = self.begin_again(node)?;
+        self.drive(node, call, core, clock, now);
+        Ok(())
+    }
+
+    /// Press "Create the wallet" and run the rest of step 6 on this thread.
+    pub fn create_the_wallet(
+        &mut self,
+        node: &mut Node,
+        core: &mut dyn Core,
+        clock: &dyn Clock,
+        now: Duration,
+    ) -> Result<(), Gate> {
+        let call = self.begin_create_the_wallet(node)?;
+        self.drive(node, call, core, clock, now);
+        Ok(())
+    }
+
+    /// Whether a run is in progress (waiting at item 3's screen included).
+    pub fn run_in_progress(&self) -> bool {
+        self.watch.running.is_some()
+    }
+
+    /// Whether the elapsed-time display runs (the screen redraws it once a
+    /// minute while it does).
+    pub fn elapsed_runs(&self) -> bool {
+        self.watch
+            .running
+            .as_ref()
+            .is_some_and(|r| r.long_start.is_some() && r.paused.is_none())
+    }
+
+    /// What step 6 shows, the elapsed-time display at clock value `now`.
+    pub fn step6(&self, node: &Node, now: Duration) -> Step6 {
+        let mut s = Step6 {
+            state: Step6State::Ready,
+            lines: Vec::new(),
+            amber: false,
+            elapsed: Vec::new(),
+            actions: Vec::new(),
+            continue_enabled: false,
+        };
+        if let Some(r) = &self.watch.running {
+            if r.paused.is_some() {
+                s.state = Step6State::WalletFile;
+                s.lines = vec![WALLET_FILE_TEXT.to_owned()];
+                s.actions = vec![
+                    Action {
+                        label: CREATE_WALLET_LABEL,
+                        gate: Gate::on(),
+                    },
+                    Action {
+                        label: WALLET_FILE_BACK_LABEL,
+                        gate: Gate::on(),
+                    },
+                ];
+                return s;
+            }
+            s.state = Step6State::InProgress;
+            let blockfilter = || mr_codec::export::rescan_rule(super::NETWORK)[1].clone();
+            s.lines = match r.phase {
+                Phase::Started => vec![JobKind::Run.line().to_owned()],
+                Phase::Importing => vec![blockfilter(), IMPORTING_TEXT.to_owned()],
+                Phase::AgainAfterImport => vec![blockfilter(), SCANNING_AGAIN_TEXT.to_owned()],
+                Phase::Rescan5a => vec![DOUBT_TEXT.to_owned()],
+                Phase::AgainAfter5a => vec![DOUBT_TEXT.to_owned(), SCANNING_AGAIN_TEXT.to_owned()],
+            };
+            s.amber = matches!(r.phase, Phase::Rescan5a | Phase::AgainAfter5a);
+            if let Some(start) = r.long_start {
+                s.elapsed = vec![
+                    ELAPSED_LEAD.to_owned(),
+                    elapsed_line(now.saturating_sub(start)),
+                ];
+            }
+            return s;
+        }
+        if let Some(l) = self.latest(node).filter(|l| l.serial == self.serial) {
+            let again = |label| Action {
+                label,
+                gate: self.again_gate(node),
+            };
+            match &l.ended {
+                Ended::WalletUnusable(n) => {
+                    s.state = Step6State::WalletUnusable;
+                    s.lines = vec![wallet_unusable_text(n)];
+                }
+                Ended::Scanning(p) => {
+                    s.state = Step6State::Scanning;
+                    s.lines = vec![scanning_text(*p)];
+                    s.actions = vec![again(CHECK_AGAIN_LABEL)];
+                }
+                Ended::ImportFailed(m) => {
+                    s.state = Step6State::ImportFailed;
+                    s.lines = std::iter::once(IMPORT_FAILED_TEXT.to_owned())
+                        .chain(m.iter().cloned())
+                        .collect();
+                    s.actions = vec![again(TRY_AGAIN_LABEL)];
+                }
+                Ended::CoreRefused(t) => {
+                    s.state = Step6State::CoreRefused;
+                    s.lines = vec![t.clone()];
+                    s.actions = vec![again(RETRY_LABEL)];
+                }
+                Ended::Watching => {
+                    s.state = Step6State::Watching;
+                    s.continue_enabled = self.kept_at(node).is_some();
+                }
+            }
+            return s;
+        }
+        // No run since step 5's results (or none kept): "Watch this setup",
+        // with the node state's text while it is not Synced.
+        if let Some(t) = node.state().text() {
+            s.lines = vec![t];
+        }
+        s.actions = vec![Action {
+            label: WATCH_LABEL,
+            gate: self.watch_gate(node),
+        }];
+        s
+    }
+
+    /// What §12.2's and §12.3's screens may show (the machine's output
+    /// value): the first of §12.2 items 1 to 5 that applies, or Watching.
+    pub fn amounts(&self, node: &Node) -> Amounts {
+        if node.state() != &NodeState::Synced
+            && let Some(t) = node.state().text()
+        {
+            return Amounts::NodeText(t);
+        }
+        if self.kept_at(node).is_none() {
+            return Amounts::CheckAgain;
+        }
+        if let Some(r) = &self.watch.running {
+            return if matches!(r.phase, Phase::Rescan5a | Phase::AgainAfter5a) {
+                Amounts::Doubt
+            } else {
+                Amounts::RunInProgress
+            };
+        }
+        match self.latest(node).map(|l| &l.ended) {
+            Some(Ended::Watching) => Amounts::Watching,
+            Some(Ended::WalletUnusable(_)) => Amounts::RunEnded(Step6State::WalletUnusable),
+            Some(Ended::Scanning(_)) => Amounts::RunEnded(Step6State::Scanning),
+            Some(Ended::ImportFailed(_)) => Amounts::RunEnded(Step6State::ImportFailed),
+            Some(Ended::CoreRefused(_)) => Amounts::RunEnded(Step6State::CoreRefused),
+            None => Amounts::CheckAgain,
+        }
+    }
+}

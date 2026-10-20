@@ -19,6 +19,7 @@ pub mod node_screen;
 pub mod protocol;
 pub mod restore_round;
 pub mod round_fields;
+pub mod round_timers;
 pub mod screenshot;
 pub mod shell;
 pub mod test_hooks;

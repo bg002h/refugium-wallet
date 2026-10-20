@@ -1,5 +1,5 @@
-// The round's Restore (plan lane D23, D23-4; UI §12.1): the step rail and
-// steps 1 to 5; step 6 (the watch wallet) is D23-5's. Every rule and text is
+// The round's Restore (plan lane D23, D23-4 and D23-5; UI §12.1): the step
+// rail and steps 1 to 6. Every rule and text is
 // refugium-view's `restore` model (src/restore_round.rs sets RestoreBridge);
 // these components show it and forward the holder's actions. Step 1 is the
 // Node screen itself (§12.1's step table: "§4.2.1").
@@ -19,6 +19,13 @@ export struct RsEntry {
 // One call's panel on step 5 (verify's, then export's).
 export struct RsCall {
     panel: PanelView,
+}
+
+// One of step 6's buttons.
+export struct RsAction {
+    label: string,
+    enabled: bool,
+    reason: string,
 }
 
 export global RestoreBridge {
@@ -65,6 +72,16 @@ export global RestoreBridge {
     in property <PanelView> interrupted-panel;
     in property <bool> watch-enabled;
     in property <string> watch-reason;
+    // Step 6 (refugium-view's `restore::Step6`): 0 "Watch this setup", 1 a
+    // run in progress, 2 the wallet-file screen, 3 a run's end state with
+    // its text, 4 Watching.
+    in property <int> s6-kind;
+    in property <string> s6-state-name;
+    in property <[string]> s6-lines;
+    in property <bool> s6-amber;
+    in property <[string]> s6-elapsed;
+    in property <[RsAction]> s6-actions;
+    in property <bool> s6-continue;
 
     // Restore is opened from the start screen.
     callback opened();
@@ -77,8 +94,17 @@ export global RestoreBridge {
     callback edit-seat-check(int, string);
     callback check();
     callback watch();
+    // Step 6's button `i` (its meaning follows `s6-kind`).
+    callback s6-action(int);
+    // Step 6's Continue (Watching: §12.2, built in D23-6).
+    callback s6-continue-pressed();
+    // The flow's own Back (rows E2 and E3).
+    callback back();
     // Rust-only: a Check job's result arriving.
     callback job-ended();
+    // Rust-only: a run's progress and its end arriving.
+    callback run-progress();
+    callback run-ended();
 }
 
 component Muted inherits Text {
@@ -102,7 +128,13 @@ component Section inherits Heading {
 component Continue inherits HorizontalLayout {
     in property <int> to;
     in property <bool> enabled: true;
+    in property <bool> back: true;
     alignment: start;
+    spacing: 16px;
+    if root.back: IceButton {
+        label: "Back";
+        clicked => { RestoreBridge.back(); }
+    }
     IceButton {
         label: "Continue";
         primary: true;
@@ -246,6 +278,66 @@ component Step5 inherits VerticalLayout {
         }
     }
     if RestoreBridge.watch-reason != "": Muted { text: RestoreBridge.watch-reason; }
+    HorizontalLayout {
+        alignment: start;
+        IceButton {
+            label: "Back";
+            clicked => { RestoreBridge.back(); }
+        }
+    }
+}
+
+component Step6 inherits VerticalLayout {
+    spacing: 18px;
+    Section { text: "Watch wallet"; }
+    if RestoreBridge.s6-state-name != "": Text {
+        text: RestoreBridge.s6-state-name;
+        font-size: Theme.body-size;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    for l[i] in RestoreBridge.s6-lines: VerticalLayout {
+        if RestoreBridge.s6-amber && i == 0: ActionNotice {
+            text: l;
+            font-size: Theme.body-size;
+        }
+        if !(RestoreBridge.s6-amber && i == 0): Text {
+            text: l;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+    }
+    for e in RestoreBridge.s6-elapsed: Muted { text: e; }
+    HorizontalLayout {
+        spacing: 16px;
+        alignment: start;
+        for a[i] in RestoreBridge.s6-actions: WizButton {
+            label: a.label;
+            primary: i == 0;
+            enabled: a.enabled;
+            reason: a.reason;
+            clicked => { RestoreBridge.s6-action(i); }
+        }
+    }
+    for a in RestoreBridge.s6-actions: VerticalLayout {
+        if a.reason != "": Muted { text: a.reason; }
+    }
+    HorizontalLayout {
+        spacing: 16px;
+        alignment: start;
+        // The wallet-file screen's own "Back" is its answer (row E8).
+        if RestoreBridge.s6-kind != 2: IceButton {
+            label: "Back";
+            clicked => { RestoreBridge.back(); }
+        }
+        IceButton {
+            label: "Continue";
+            primary: true;
+            enabled: RestoreBridge.s6-continue;
+            clicked => { RestoreBridge.s6-continue-pressed(); }
+        }
+    }
 }
 
 export component RestoreScreen inherits Rectangle {
@@ -276,7 +368,7 @@ export component RestoreScreen inherits Rectangle {
             NodeScreen { vertical-stretch: 1; }
             HorizontalLayout {
                 padding: 32px;
-                Continue { to: 2; }
+                Continue { to: 2; back: false; }
             }
         }
         if RestoreBridge.step != 1: Flickable {
@@ -289,6 +381,7 @@ export component RestoreScreen inherits Rectangle {
                 if RestoreBridge.step == 3: Step3 { }
                 if RestoreBridge.step == 4: Step4 { }
                 if RestoreBridge.step == 5: Step5 { }
+                if RestoreBridge.step == 6: Step6 { }
             }
         }
     }
