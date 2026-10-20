@@ -776,3 +776,15 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: the next UI spec erratum or draft
 - Source: `design/agent-reports/gui-d23-3-stops-decided.md` STOP 5 (BOUND) and `gui-d23-3-stop-5.md`; row `stop_5_wrong_path_refusal_no_keys_legend` (crates/refugium-view/tests/create_round.rs).
 - §8.3 "What step 4 shows from the `Outcome`", code 1's example ("… with the `--keys` legend line"), and the journey row "gives a record exported at another seat's path or network" ("mr's refusal (code 1) with the `--keys` legend") say the wrong-path refusal shows the `--keys` legend line. mr's text for it (`crates/mr-cli/src/create.rs:1567` at 94757414, and at the pin 922027fe) names no `--keys`, so §4.1.1's legend rule ("only the lines whose flag occurs"), which binds, gives no such line. The two clauses need correcting to match.
+
+## fix-d23-rulings-whole-diff-deferred-minors
+
+- Tier: build (fix PR #30)
+- Status: deferred-minor
+- Owning phase: M-1 owed-to-brian (wording); M-2..M-4, N-1..N-3 ownerless
+- Source: whole-diff review, `design/agent-reports/whole-diff-fix-d23-rulings.md` (full text there); not fixed.
+- M-1 [advice lens] After Advanced→Guided drops a consent, Guided shows no tick, so "Tick the consent again to save this card." cannot be followed where it is shown; fails closed (Save disabled). Fix at Brian's word: a "Switch to Advanced…" line in Guided.
+- M-2 D24-E3 / §8.3 Gating text omits the ratified re-tick-through-Mint-gate and refused-panel-stays choices.
+- M-3 `gui-settle-early-quit-flake` closure should cite f46ba30.
+- M-4 No row for `set_role` re-picking the held role (keeps its number) or for the `on_open_save` Rust guard.
+- N-1..N-3: see the report.
