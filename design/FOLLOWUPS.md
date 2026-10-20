@@ -640,3 +640,26 @@ line reads "pending" until the owning thread files the primary entry.
 - M-6 [r1-fold] Balance's line "Read from Bitcoin Core at <hh:mm>, block <blocks>" (L3790) has no date. Conditions: Refugium is left open for more than a day, and the holder reads the time as today's and ignores the block number. [→ D23-6]
 - M-7 [d24; the r1 fold extended it to R14] Mint pressed again on a Minted card, followed by R10 or R14, puts the error "in place of that job's result" (E24, E34). The spec does not decide whether the earlier, unsaved Minted card stays: §8.3's "stays on screen through every node state change" names neither row. A deterministic re-mint recovers the card. Conditions: re-pressing Mint after Minted, and the node falling behind in between. [→ D23-3] [settled by MR-2 (plan fold of the Mint rulings; its sha is in `design/agent-reports/gui-plan-d24-mint-rulings.md`): no spec text affected; `create_remint_failure_keeps_card`]
 - N-1 [r1-fold] The signet-challenge line comes "from the latest Connect's `getblockchaininfo` reply once that Connect has passed check 5". What the Node screen shows when the latest Connect did not pass check 5 is not stated (blank is implied). [→ D23-2]
+
+## gui-plan-d24-r3-tests-i1-owed-to-build
+
+- Tier: plan (this repo, `design/IMPLEMENTATION_PLAN_mr_gui_v1.md` lane D23, draft 10)
+- Owner: GUI build implementer
+- Status: owed-to-build
+- Owning phase: D23-6 (its RED commit)
+- Source: plan review r3 (LAST round), `design/agent-reports/gui-plan-d24-r3-tests.md` I-1.
+  Per Brian 2026-10-19, an r3 Important is fixed by the build implementer in that phase's
+  RED commit, not by another plan round.
+- I-1 [refold]: `receive_shown_only_when` (D23-6) never starts with an address on screen;
+  apply the report's fix text exactly (start each of items 1 to 8 from Address ready by the
+  events the report lists; give `recv_gate` a held-address input). Closed by the D23-6 GREEN commit.
+
+## gui-plan-d24-r3-deferred-minors
+
+- Tier: plan (lane D23, draft 10)
+- Status: deferred-minor
+- Owning phase: the D23 phase each row belongs to (M-1 D23-7, M-2 D23-3, N-1 D23-8)
+- Source: plan review r3, `design/agent-reports/gui-plan-d24-r3-tests.md`; not fixed.
+- M-1 [refold] `send_disabled_states` has no case that starts with Send enabled (From chosen). A Send whose enabled state is worked out once, when the screen first opens, passes every listed case. `send_node_not_reachable_drops_unsaved` covers item 1 only. Likelihood test: (1) Build's own calls still pass row R14 and, with the kept results gone, Build ends at its reads or Core refuses. That is not quite fail-closed, but it gives no wrong PSBT. (2) No printed command fails. (3) Conditions: a build that does not re-bind Send's enabled state to the model, and the holder going from Send to Restore and back without a re-open re-evaluating it. Fix: give the row the same Before as I-1 ("from Send open and enabled, From chosen") for the events I-1 lists.
+- M-2 [refold] §8.3 consents: unticking a ticked consent on a Minted card is undecided. So is going from Advanced to Guided on a `wsh` preset, where PMD-7i drops the ticks with no step 1 change. Either the card clears (a change, §8.3 Gating "Any change after Minted"), or it stays ("only a change to steps 1 to 3 clears it"), or the untick runs a Mint (D24-E1 names only the tick). No row asserts any of these. No wrong card: the kept card is what mr minted under a consent the holder gave, and its kit notes print mr's same-seed text. Conditions: Advanced; a setup that needs a consent (one seed on two seats); and an untick after Minted followed by a Save. Owner D23-3: a STOP if the build meets it.
+- N-1 [fold] `round_no_call_on_mock_time` advances 61 minutes, so a timer with a longer period (a 2-hour re-check, say) fires in no case. Neither does a Slint `changed` callback on an `animate`d property, which is not a `Timer {` element. Neither form is a plausible reading of draft 23 or 24. The FOLLOWUPS M-4 family holds the rest of the scan's blind spots.
