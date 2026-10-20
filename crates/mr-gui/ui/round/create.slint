@@ -111,7 +111,7 @@ export global CreateBridge {
     in property <string> minted-text;
     in property <string> save-label;
     // STOP 2 (A′): Save's gate and its text.
-    in property <bool> save-enabled: true;
+    in property <bool> save-enabled;
     in property <string> save-reason;
     in property <string> print-label;
     in property <string> print-reason;
@@ -467,6 +467,8 @@ component Step4 inherits VerticalLayout {
             alignment: start;
             WizButton {
                 label: CreateBridge.save-label;
+                enabled: CreateBridge.save-enabled;
+                reason: CreateBridge.save-reason;
                 clicked => { CreateBridge.open-save(); }
             }
             WizButton {
@@ -475,6 +477,7 @@ component Step4 inherits VerticalLayout {
                 reason: CreateBridge.print-reason;
             }
         }
+        if CreateBridge.save-reason != "": Muted { text: CreateBridge.save-reason; }
         Muted { text: CreateBridge.print-reason; }
     }
     if CreateBridge.has-refused: VerticalLayout {

@@ -167,6 +167,9 @@ pub struct MintDone {
     pub(crate) end: JobEnd,
     pub(crate) result: Option<Called>,
     pub(crate) generation: u64,
+    /// The consents the call was made with (STOP 2: a card minted under
+    /// them keeps them).
+    pub(crate) consents: [bool; 4],
 }
 
 /// Run a Mint job (on a `STACK_BYTES` thread): `getblockchaininfo` first,
@@ -184,6 +187,7 @@ pub fn run_mint(
         inputs,
         generation,
     } = c;
+    let consents = inputs.consents;
     let (end, result) = {
         let mut run = JobRun::new(&ticket, core, clock);
         let read = run.call(None, Method::GetBlockchainInfo, vec![]);
@@ -198,5 +202,6 @@ pub fn run_mint(
         end,
         result,
         generation,
+        consents,
     }
 }

@@ -282,7 +282,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
         let Some(app) = w.upgrade() else { return };
         {
             let mut ctl = c.borrow_mut();
-            if ctl.model.save_text().is_none() {
+            if ctl.model.save_text().is_none() || !ctl.model.save_gate().enabled {
                 return;
             }
             let path = ctl.model.save_dialog_path(&ctl.home);
@@ -427,11 +427,16 @@ fn start_mint(app: &AppWindow, c: &Shared, consent: Option<Consent>) {
         let model = &mut ctl.model;
         ctl.node.with(|n, _| match consent {
             Some(k) => model.begin_consent(k, n),
-            None => model.begin_mint(n),
+            None => model.begin_mint(n).map(Some),
         })
     };
     let call = match begun {
-        Ok(call) => call,
+        Ok(Some(call)) => call,
+        // STOP 2 (A′): a re-tick of the kept card's consent runs no job.
+        Ok(None) => {
+            refresh(app, c);
+            return;
+        }
         Err(g) => {
             diag!("Mint not started: {:?}", g.reason);
             refresh(app, c);
@@ -779,6 +784,9 @@ fn refresh(app: &AppWindow, c: &Shared) {
         );
         let minted = m.minted();
         b.set_minted(minted.is_some());
+        let save_gate = m.save_gate();
+        b.set_save_enabled(save_gate.enabled);
+        b.set_save_reason(save_gate.reason.unwrap_or_default().into());
         b.set_set_id(minted.map_or("", |v| v.set_id.as_str()).into());
         b.set_digest(minted.map_or("", |v| v.digest.as_str()).into());
         b.set_card(strings(minted.map_or(&[][..], |v| &v.strings)));

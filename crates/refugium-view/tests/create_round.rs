@@ -1371,7 +1371,10 @@ fn create_consent_tick_is_a_mint() {
         Method::GetBlockchainInfo,
         tip_reply(TIP.blocks, TIP.mediantime),
     );
-    let call = m.begin_consent(Consent::SameSeed, &mut node).unwrap();
+    let call = m
+        .begin_consent(Consent::SameSeed, &mut node)
+        .unwrap()
+        .expect("a Mint job");
     for o in m.consent_offers(&node) {
         assert!(!o.gate.enabled);
         assert_eq!(o.gate.reason.as_deref(), Some(MINT_LINE));
