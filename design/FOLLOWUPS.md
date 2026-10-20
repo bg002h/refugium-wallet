@@ -679,7 +679,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: deferred-minor
 - Owning phase: M-1 the phase that first calls `round_fields::install` (D23-2 or D23-3); M-4 D23-8 (per-screen checks); M-2, M-3 (secret-handling class), N-1, N-2 ownerless
 - Source: whole-diff review, `design/agent-reports/whole-diff-gui-d23-1.md` (full text there); not fixed.
-- M-1 [build] `RoundBridge.guard`'s uninstalled default passes seed words through; make it fail closed or install in `shell::install`, with a seed-rule assertion on a real round field.
+- M-1 [build] `RoundBridge.guard`'s uninstalled default passes seed words through; make it fail closed or install in `shell::install`, with a seed-rule assertion on a real round field. Closed by D23-2's GREEN 2 (8c98f08): both. `FieldEdit` is `accepted` (default false: with no guard a field refuses and clears), `shell::install` installs the guard with the system clipboard, and the added row `node_fields_take_seed_rule` (`crates/mr-gui/tests/node_screen.rs`) asserts the rule on the Node screen's Cookie file and Port fields.
 - M-2 [build] Seed rule misses numbered-list and comma-separated seed layouts (secret-handling class).
 - M-3 [build] `ms1` matched only at a token's start (`@0=ms1…`, `"ms1…"` pass; secret-handling class).
 - M-4 [plan] No row asserts `MrPanel`'s amber failure lines, warning icon or per-line selectability at the widget.
