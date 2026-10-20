@@ -285,6 +285,22 @@
 > the cookie default before Core runs is decided; r1's Minors and Nits are deferred
 > (`design/FOLLOWUPS.md` `ui-spec-d24-r1-node-restore-deferred-minors` and
 > `ui-spec-d24-r1-create-balance-send-deferred-minors`).
+> **Draft 24 erratum D24-E1** (Brian's ruling MR-1, 2026-10-19, from the GUI plan's
+> Mint rulings fold; record `design/agent-reports/gui-plan-d24-mint-rulings.md`).
+> Draft 24 stays frozen; D24-E1 and D24-E2 are its only changes, each marked in the
+> text with its id:
+> D24-E1 (MR-1; §8.3 "Consents at step 4", §4.2.1 "No background watching" and "One
+> Core job at a time"): a consent tick at step 4 runs a Mint job, never a bare
+> `api::create` call. Why: Brian ruled that the tick that leads to `api::create` runs
+> as a Mint job, with its own `getblockchaininfo` tip read and checks 5 to 7, under
+> "one Core job at a time".
+> **Draft 24 erratum D24-E2** (Brian's ruling MR-3, 2026-10-19, from the GUI plan's
+> r1 fold; record `design/agent-reports/gui-plan-d24-r1-fold.md`; §8.3 "What step 4
+> shows from the `Outcome`"): a re-Mint on a Minted card that mr refuses keeps the
+> earlier card, and §4.1.1's refusal state shows below it as its own panel, not in
+> its place. Why: Brian ruled that a refused re-Mint keeps the earlier card, shows the
+> refusal below it headed "This Mint was refused", and that "Save as text file…"
+> always writes the kept card's panel lines, never the refusal's.
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -557,7 +573,7 @@ every value below lives in memory until Refugium closes (MD23-5).
 Core only when the holder acts, and each such action is one **job** ("One Core job at
 a time", below): the start-up try of the defaults, the Node screen's Connect and every
 node state's Retry, Restore's Check, "Watch this setup" and step 6's Try again, Retry
-and Check again, Create's Mint, opening Balance or Receive and their Refresh, and
+and Check again, Create's Mint and its consent ticks [D24-E1], opening Balance or Receive and their Refresh, and
 Send's "Build PSBT". No call is made on a timer: nothing polls, re-reads or retries by
 itself, and an amount or address on screen changes only when the holder opens its
 screen or presses Refresh (§12.2). Step 6's elapsed-time display (§12.1, after item 8)
@@ -670,14 +686,14 @@ makes to Bitcoin Core belongs to exactly one job, and at most one job runs:
 | Connect | the start-up try; the Node screen's Connect; a node state's Retry | checks 1 to 9 | "Refugium is connecting to Bitcoin Core." |
 | Check | Restore step 5's Check (§12.1) | `getblockchaininfo` (the tip; checks 5 to 7, row R14), between `api::verify` and `api::export` | "mr is checking this setup. The card, plates and seat checks can change when it ends." |
 | Run | "Watch this setup", Try again, Retry and Check again (§12.1 step 6) | step 6's items 2 to 7 | "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends." |
-| Mint | Create step 4's Mint (§8.3) | `getblockchaininfo` (the tip; checks 5 to 7, row R14), then `api::create` | "Refugium is minting the card." |
+| Mint | Create step 4's Mint, and a consent tick at step 4 (§8.3 "Consents at step 4") [D24-E1] | `getblockchaininfo` (the tip; checks 5 to 7, row R14), then `api::create` | "Refugium is minting the card." |
 | Balance read | opening Balance; its Refresh (§12.2) | `getblockchaininfo` (checks 5 to 7, row R14), `getwalletinfo`, `listunspent`, `getbalances` | "Refugium is reading this setup's amounts from Bitcoin Core." |
 | Receive read | opening Receive; its Refresh (§12.2) | `getblockchaininfo` (the tip; checks 5 to 7, row R14), `deriveaddresses` and `getreceivedbyaddress`, then `api::address` | "Refugium is finding an unused address." |
 | Build | Send's "Build PSBT" (§12.3) | `getblockchaininfo` (the tip; checks 5 to 7, row R14), `validateaddress`, `getaddressinfo`, the change address's calls (as a Receive read's after its tip read, at Build's tip), `listunspent`, `walletcreatefundedpsbt`, `decodepsbt` | "Refugium is building the PSBT." |
 
 While a job runs, every input that starts a job is disabled, with the running job's
 line beside it: the Node screen's Connect, every Retry, Restore's Check, "Watch this
-setup", Try again and Check again, Create's Mint, Balance's and Receive's Refresh, and
+setup", Try again and Check again, Create's Mint and step 4's consent ticks [D24-E1], Balance's and Receive's Refresh, and
 "Build PSBT"; so are the Node screen's fields and Restore steps 2 to 4's fields (§12.1
 row E2). Opening Balance or Receive while a job runs reads nothing (§12.2). A job
 ends when its last call has returned, or when a row of "Replies after Connect" ends
@@ -3100,8 +3116,9 @@ without fingerprints), `check_all_epochs`, `accept_deadline`, `small_delta`,
 names all 71 of `CreateRequest`'s fields.
 
 **Consents at step 4.** A consent field is set only after mr refuses for want of it
-and the holder, in Advanced, ticks the box that names it; the tick re-runs
-`api::create` with the field set. This round offers exactly four: `same_seed` (one
+and the holder, in Advanced, ticks the box that names it; the tick runs a Mint
+(§4.2.1 jobs table: its own `getblockchaininfo` tip read and checks 5 to 7, row R14,
+then `api::create`) with the field set, never a bare `api::create` call [D24-E1]. This round offers exactly four: `same_seed` (one
 seed on two seats, §4.6.3 item 3), `reorder_slot`, `lockup_slot` and
 `lockup_no_window` (§8 step 4). In Guided, a refusal naming one of them shows mr's
 text and "Switch to Advanced to consent, or change the setup." Ticked consents are
@@ -3131,6 +3148,14 @@ kept with the draft for this session (§7's "recorded consents").
   no-key refusal, `crates/mr-cli/src/create.rs:1330`, is step 3's path line, not a
   Mint error: Mint is disabled until every seat has a record.)
 - Code 2: §4.1.1.
+- On a Minted card, a Mint pressed again that mr refuses (code 1, code 2, or a
+  result shown as code 2) keeps the earlier card: its "Set id", "Card digest",
+  "Card", panel, step 5 and "Save as text file…" stay as they were, and §4.1.1's
+  refusal state shows below the kept card's panel as its own panel, headed "This
+  Mint was refused" (its failure lines first, then that `Outcome`'s lines, §4.1.1),
+  not in the card's place. "Save as text file…" writes the kept card's panel lines,
+  never the refusal's, and closing asks the close question unless the kept card was
+  saved [D24-E2].
 
 `create` has no side effect (API spec MD-5), so Mint can be pressed again: the same
 inputs give the same card (mr's kit notes say "`mr create` is deterministic").
