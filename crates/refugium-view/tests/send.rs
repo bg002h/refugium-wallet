@@ -1162,6 +1162,9 @@ Please allow other inputs to be automatically selected or include more coins man
     let v = view(&s, &b, &m, &node);
     assert_eq!(v.result, vec![format!("Bitcoin Core refused: {message}")]);
     assert!(v.build.enabled, "Build PSBT enabled again");
+    // §12.3 Build: "after a refusal or error the fields are editable again".
+    assert!(!v.read_only, "the fields editable again");
+    assert_eq!(v.building, None);
     assert!(v.review.is_none() && v.save_label.is_none());
 }
 
@@ -1523,4 +1526,38 @@ fn send_not_signed_documentation() {
         "the same-coins line"
     );
     assert_eq!(send::SAME_COINS_TEXT, SAME_COINS);
+}
+
+// ---- §4.6.1, an added row (FOLLOWUPS gui-plan-d24-r1 tests M-9) -----------------------
+
+#[test]
+fn send_fields_take_seed_rule() {
+    let words = "abandon ability able about above absent absorb abstract";
+    let ms1 = "ms10testsxxxxxxxxxxxxxxxxxxxxxxxxxx4nzvca9cmczlw";
+    for (field, text) in [
+        ("Pay to", words),
+        ("Pay to", ms1),
+        ("Amount", words),
+        ("Fee rate", words),
+    ] {
+        let (mut s, b, m, node, _) = amounts_send();
+        let refused = match field {
+            "Pay to" => s.edit_pay_to(text),
+            "Amount" => s.edit_amount(text),
+            _ => s.edit_fee(text),
+        };
+        assert!(refused, "{field}: refused");
+        let v = view(&s, &b, &m, &node);
+        let f = match field {
+            "Pay to" => v.pay_to,
+            "Amount" => v.amount,
+            _ => v.fee,
+        };
+        assert_eq!(f.text, "", "{field}: cleared");
+        assert_eq!(
+            f.refusal.as_deref(),
+            Some(refugium_view::field_guard::SEED_RULE_TEXT),
+            "{field}: the seed rule's text"
+        );
+    }
 }

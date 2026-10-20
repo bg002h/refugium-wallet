@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use base64::Engine;
 use mr_codec::api::Network as MrNetwork;
-use refugium_node::core::{Core, Failure, Method};
+use refugium_node::core::{Failure, Method};
 use refugium_node::job::JobKind;
 use refugium_node::node::SystemClock;
 use refugium_view::balance::{BalanceModel, ClockTime, RealAddressApi};
