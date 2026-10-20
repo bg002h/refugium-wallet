@@ -832,3 +832,13 @@ line reads "pending" until the owning thread files the primary entry.
 - M-2 [build] `restore_round::start_check`: on a worker spawn failure `RestoreModel::checking` stays `true` (stale "mr is working" line).
 - M-3 [build] No mr-gui screen test reads `s5-lead`, `watch-reason` or the interrupted block; the model side is pinned in `restore_check.rs`.
 - N-1 [build], N-2 [plan], N-3 [build]: see the report.
+
+## gui-d23-5-whole-diff-deferred-minors
+
+- Tier: build (lane D23, phase D23-5)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-gui-d23-5.md` (full text there); not fixed.
+- M1 [build] `restore/run.rs` `item_6`: an import entry with no `success` field counts as failed with an empty message line; Core always sends `success`.
+- M2 [build] `watch_item5_scanning`'s 6-second no-call check runs on the synchronous pure model; D23-8's `round_no_call_on_mock_time` is the backstop.
+- N1 [build], N2 [build]: see the report.
