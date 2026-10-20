@@ -369,14 +369,16 @@ fn receive_not_tied_repeats_line() {
     read(&mut b, &m, &mut node, &sc).unwrap();
     sc.clear();
 
-    // (a) D23-6 STOP 1, provisional option A: the real mr 922027fe refuses
-    // the address of a seat it calls only filled (code 1): §4.1.1's refusal
-    // state, mr's failure line first, no address.
+    // (a) D23-6 STOP 1, BOUND (option A, `gui-d23-6-stops-decided.md`): the
+    // real mr 922027fe refuses the address of a seat it calls only filled
+    // (code 1): item 4's §4.1.1 refusal state, mr's failure line first, no
+    // address, and no repeated line (that belongs to Address ready alone).
     script_receive_at(&sc, 0);
     receive_read(&mut b, &m, &mut node, &sc, &REAL).unwrap();
     let r = view(&b, &m, &node);
     assert_eq!(r.state, ReceiveState::Refused(CallState::Refused), "(a)");
     assert_eq!(r.address, None, "(a)");
+    assert!(r.amber_block.is_empty(), "(a) {:?}", r.amber_block);
     let lead = r.shown.as_ref().unwrap().lead().to_vec();
     assert!(
         lead.len() == 1 && lead[0].starts_with("mr: seat @0: filled by plate 1, but nothing"),
@@ -675,7 +677,7 @@ fn receive_shown_only_when() {
     }
 }
 
-// ---- D23-6 STOP 2 (provisional option A) ----------------------------------------------
+// ---- D23-6 STOP 2 (PROVISIONAL, option A: `gui-d23-6-provisional-stops`) -------------
 
 /// An address read before the latest run reached Watching is not shown when
 /// Balance shows amounts again: Receive shows no address until its next
