@@ -29,3 +29,8 @@ refugium-node = { workspace = true }
 # PMD-1: forwards refugium-node's Regtest network value to the regtest rows
 # (scripts/regtest.sh only; no Cargo.toml enables it).
 test-regtest = ["refugium-node/test-regtest"]
+
+[dev-dependencies]
+# tests/create_round.rs: the scripted Core's replies (serde_json, already in
+# the graph).
+serde_json = "1.0.151"

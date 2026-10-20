@@ -177,6 +177,7 @@ mod tests {
             Route::OpenFromPlates,
             Route::ReportCompromise,
             Route::Node,
+            Route::CreateSetup,
         ] {
             assert_eq!(from_ui(to_ui(r)), r);
         }

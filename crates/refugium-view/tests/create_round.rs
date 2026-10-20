@@ -1,0 +1,2022 @@
+//! Plan lane D23, D23-3, `create_round.rs`: Create steps 1 to 5 on the real
+//! `api::create` (UI spec §8.3, §8.4; §4.1.1; §4.2.1's Mint job), on the
+//! signet test wallets only, over a scripted Core (plan "Test seams").
+//!
+//! The model is `refugium_view::create`; each test drives it as the screens
+//! do and reads back what the screens show. Every mr call runs on a thread
+//! with `STACK_BYTES` of stack (UI §4.1.1), as the GUI's worker does.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+#[allow(dead_code)]
+mod support;
+
+use std::collections::VecDeque;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use mr_codec::api::{
+    self, CreateRequest, Failure as MrFailure, Io, MintedCard, Network as MrNetwork, Outcome,
+    Report,
+};
+use refugium_node::core::{Failure, Method};
+use refugium_node::fake::{Event, ScriptedCore};
+use refugium_node::job::{JobKind, JobRun};
+use refugium_node::node::{Clock, Network, Node, NodeState, Tip};
+use refugium_view::create::{
+    self, Consent, CreateApi, CreateModel, HeirCard, Level, PathLine, Role, SaveResult, SlotTable,
+};
+use refugium_view::mr_panel::CallState;
+use serde_json::{Value, json};
+use support::{PLATE0, REC0, REC1, TIP_HEIGHT, TIP_TIME};
+
+// ---- fixtures ---------------------------------------------------------------
+
+/// This computer's clock in these tests: 296 seconds after the API spec's tip
+/// time, so check 7 passes on a reply whose `time` is `NOW`.
+const NOW: u64 = 1_790_986_000;
+
+/// The API spec's tip (§8.2): 324,700 / 1,790,985,704.
+const TIP: Tip = Tip {
+    blocks: TIP_HEIGHT as u64,
+    mediantime: TIP_TIME as u64,
+};
+
+/// The `--same-seed` fixture's keys (plan D23-3): bacon at seats @0 and @1,
+/// flag at @2, zebra at @3. Each derived as mnemonic-refugium 922027fe's
+/// `crates/mr-cli/tests/m15_offline.rs` `record` does: the word's 24-word
+/// seed, no passphrase, `xpub_at(m/270028'/1'/<p>')` on Signet,
+/// `@<j>=[<fp>/270028h/1h/<p>h]<tpub>`.
+const SS1: &str = "@1=[9a6a2580/270028h/1h/1h]tpubDCCa6we38HRkbQDvVVhC9dmXUnkV1W2NUrLw6otfULi1m1QmtPrrTDQbqUhLXc1DPBWZB8tzUJ6CeSCchtkvMNSnc2RrYBKrXCRmxVSTmkn";
+const SS2: &str = "@2=[8c7e2500/270028h/1h/2h]tpubDCMDpeEUw9snGqp9eGbtRkCX88y2TYPJRJsRusqSMPMpA2HBWqZSXL1QUJVi8C5ifeNPTid625WdoHXcUnsfY7P31t8SA7eUkRQydUaNdAG";
+const SS3: &str = "@3=[5d388376/270028h/1h/3h]tpubDCNt3mHoq5qgbtSseWrgu9NZQugzxD6ptgjnvxQBhuMuE9RwxYurwnNPVeSKgR7ua28eH1cm2XmcmFff9QCtsKKHwBGJBdzk5zenfY52vaK";
+
+/// UI §8.3's example card.
+const EXAMPLE_CARD: &str =
+    "mr1q2qyytesqqsgqprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwcfk6qa6dkvly3f";
+
+const SAME_SEED_LINE: &str = "mr: seats @0 and @1 hold one seed (equal master fingerprints) \
+inside one `thresh`: one seed then supplies several of the signatures the path requires, so the \
+quorum is weaker than it looks; pass `--same-seed` to accept";
+
+const MINT_LINE: &str = "Refugium is minting the card.";
+const RUN_LINE: &str = "Bitcoin Core is setting up this setup's wallet. The card, plates and seat \
+checks can change when it ends.";
+const SYNCING_10_OF_20: &str =
+    "Your node is still syncing (block 10 of 20). Press Mint when it has caught up.";
+const CLEARED: &str = "Cleared: the setup changed. Paste this seat's key record again, exported \
+at the path shown.";
+
+fn waits(state: &str) -> String {
+    format!("Mint waits for a key record for every seat and a synced node (Node: {state}).")
+}
+
+fn path_waits(state: &str) -> String {
+    format!("The path for each seat's key shows once your node is synced (Node: {state}).")
+}
+
+struct FixedClock(u64);
+
+impl Clock for FixedClock {
+    fn now(&self) -> u64 {
+        self.0
+    }
+}
+
+const CLOCK: FixedClock = FixedClock(NOW);
+
+/// A `getblockchaininfo` result.
+fn chain_info(chain: &str, blocks: u64, headers: u64, time: u64, mediantime: u64) -> Value {
+    json!({
+        "chain": chain,
+        "blocks": blocks,
+        "headers": headers,
+        "time": time,
+        "mediantime": mediantime,
+        "initialblockdownload": false,
+        "pruned": false,
+        "signet_challenge": "512103ad",
+    })
+}
+
+/// A tip read that passes checks 5 to 7.
+fn tip_reply(blocks: u64, mediantime: u64) -> Value {
+    chain_info("signet", blocks, blocks, NOW, mediantime)
+}
+
+fn resolve() -> PathBuf {
+    PathBuf::from("/nonexistent/signet/.cookie")
+}
+
+/// Run one Connect on `node` with what `sc`'s script holds.
+fn connect(node: &mut Node, sc: &ScriptedCore) {
+    let f = sc.factory();
+    node.connect_with(&f, &CLOCK, &resolve).unwrap();
+}
+
+/// A node a Connect gave Synced, its tip at `blocks` (the session tip:
+/// `blocks`, the API spec's time).
+fn connected(blocks: u64) -> (Node, ScriptedCore) {
+    let sc = ScriptedCore::new().synced_but(
+        NOW,
+        Method::GetBlockchainInfo,
+        tip_reply(blocks, TIP_TIME as u64),
+    );
+    let mut node = Node::new(Network::signet(), resolve());
+    connect(&mut node, &sc);
+    assert_eq!(node.state(), &NodeState::Synced);
+    (node, sc)
+}
+
+/// The Core calls the script got after its Connect's (getnetworkinfo,
+/// getblockchaininfo, listwallets).
+fn calls_after_connect(sc: &ScriptedCore) -> Vec<Method> {
+    sc.calls().into_iter().skip(3).collect()
+}
+
+/// Runs `f` on a thread with `STACK_BYTES` of stack (UI §4.1.1).
+fn big<T: Send>(f: impl FnOnce() -> T + Send) -> T {
+    std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn_scoped(s, f)
+            .unwrap()
+            .join()
+            .unwrap()
+    })
+}
+
+/// What one `api::create` call was given.
+#[derive(Clone, Debug)]
+struct Call {
+    network: MrNetwork,
+    template_preset: Option<String>,
+    height: Option<u32>,
+    time: Option<u32>,
+    keys: Vec<String>,
+    same_seed: bool,
+}
+
+/// A constructed `Outcome` the recorder returns instead of calling mr.
+enum Fake {
+    /// Code 0 with no card.
+    Code0None,
+    /// Code 1, the failure line `mr: <message>`.
+    Refused(&'static str),
+    /// Code 2, the failure line `mr: <message>`.
+    Usage(&'static str),
+}
+
+/// `api::create`, recorded; a queued `Fake` answers instead of mr.
+#[derive(Default)]
+struct Recorder {
+    calls: Mutex<Vec<Call>>,
+    fakes: Mutex<VecDeque<Fake>>,
+}
+
+impl Recorder {
+    fn calls(&self) -> Vec<Call> {
+        self.calls.lock().unwrap().clone()
+    }
+    fn fake(&self, f: Fake) {
+        self.fakes.lock().unwrap().push_back(f);
+    }
+}
+
+impl CreateApi for Recorder {
+    fn create(
+        &self,
+        req: CreateRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        self.calls.lock().unwrap().push(Call {
+            network,
+            template_preset: req.template_preset.clone(),
+            height: req.height,
+            time: req.time,
+            keys: req.keys.keys.clone(),
+            same_seed: req.same_seed,
+        });
+        let fake = self.fakes.lock().unwrap().pop_front();
+        match fake {
+            None => api::create(req, network, io),
+            Some(Fake::Code0None) => Outcome {
+                report: Report::default(),
+                result: Ok((0, None)),
+            },
+            Some(Fake::Refused(m)) => Outcome {
+                report: Report::default(),
+                result: Err(MrFailure::fail(m)),
+            },
+            Some(Fake::Usage(m)) => Outcome {
+                report: Report::default(),
+                result: Err(MrFailure::usage(m)),
+            },
+        }
+    }
+}
+
+/// UI §8.3's example, steps 1 and 2: `owner-heir`, Guided (`preset` none),
+/// a creator (B) and an heir (P), seat map `B,P`, the sibling tick.
+fn owner_heir() -> CreateModel {
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("owner-heir"));
+    let a = m.add_participant();
+    m.set_role(a, Role::Creator);
+    m.set_name(a, "Ann");
+    m.toggle_kit_letter(a, 'B');
+    let b = m.add_participant();
+    m.set_role(b, Role::Heir);
+    m.set_name(b, "Ben");
+    m.toggle_kit_letter(b, 'P');
+    assert_eq!(m.set_seat_letter(0, "B"), None);
+    assert_eq!(m.set_seat_letter(1, "P"), None);
+    m.set_sibling_tick(true);
+    m
+}
+
+/// The example with its two key records.
+fn example() -> CreateModel {
+    let mut m = owner_heir();
+    m.edit_key(0, REC0);
+    m.edit_key(1, REC1);
+    m
+}
+
+/// The `--same-seed` fixture: `2of3-heir`, Advanced (`preset` none), a
+/// creator (B), a co-signer (F) and an heir (P), seat map `B,B,F,P`, the
+/// tick, bacon at @0 and @1, flag at @2, zebra at @3.
+fn same_seed_fixture(preset: &str) -> CreateModel {
+    let mut m = CreateModel::new();
+    m.set_level(Level::Advanced);
+    assert!(m.choose_preset(preset));
+    assert!(m.choose_slot_table(SlotTable::None));
+    for (role, letter) in [
+        (Role::Creator, 'B'),
+        (Role::Cosigner, 'F'),
+        (Role::Heir, 'P'),
+    ] {
+        let r = m.add_participant();
+        m.set_role(r, role);
+        m.toggle_kit_letter(r, letter);
+    }
+    for (seat, l) in ["B", "B", "F", "P"].iter().enumerate() {
+        assert_eq!(m.set_seat_letter(seat, l), None);
+    }
+    m.set_sibling_tick(true);
+    for (seat, k) in [REC0, SS1, SS2, SS3].iter().enumerate() {
+        m.edit_key(seat, k);
+    }
+    m
+}
+
+/// Press Mint with a tip read that passes, at `blocks` / `mediantime`.
+fn mint_at(m: &mut CreateModel, node: &mut Node, sc: &ScriptedCore, api: &Recorder, tip: Tip) {
+    sc.reply(
+        Method::GetBlockchainInfo,
+        tip_reply(tip.blocks, tip.mediantime),
+    );
+    let mut core = sc.clone();
+    big(|| m.mint(node, &mut core, &CLOCK, api)).unwrap();
+}
+
+/// Press Mint with a tip read that passes, at the API spec's tip.
+fn mint(m: &mut CreateModel, node: &mut Node, sc: &ScriptedCore, api: &Recorder) {
+    mint_at(m, node, sc, api, TIP);
+}
+
+/// Press Mint; its tip read fails so.
+fn mint_failing(
+    m: &mut CreateModel,
+    node: &mut Node,
+    sc: &ScriptedCore,
+    api: &Recorder,
+    reply: Result<Value, Failure>,
+) {
+    match reply {
+        Ok(v) => sc.reply(Method::GetBlockchainInfo, v),
+        Err(f) => sc.fail(Method::GetBlockchainInfo, f),
+    };
+    let mut core = sc.clone();
+    big(|| m.mint(node, &mut core, &CLOCK, api)).unwrap();
+}
+
+/// Tick a consent (a Mint job) with a tip read that passes at `tip`.
+fn tick_at(
+    m: &mut CreateModel,
+    c: Consent,
+    node: &mut Node,
+    sc: &ScriptedCore,
+    api: &Recorder,
+    tip: Tip,
+) {
+    sc.reply(
+        Method::GetBlockchainInfo,
+        tip_reply(tip.blocks, tip.mediantime),
+    );
+    let mut core = sc.clone();
+    big(|| m.tick_consent(c, node, &mut core, &CLOCK, api)).unwrap();
+}
+
+/// Open step 3 (its path line call, when the node is Synced).
+fn open_step3(m: &mut CreateModel, node: &Node, api: &Recorder) {
+    big(|| m.open_step3(node, api));
+}
+
+/// A node `Node not reachable` after a row R1 (or R13) reply to a fake
+/// Balance read.
+fn balance_read_fails(node: &mut Node, sc: &ScriptedCore, failure: Failure) {
+    let ticket = node.begin_job(JobKind::BalanceRead).unwrap();
+    let mut core = sc.clone();
+    sc.fail(Method::GetBlockchainInfo, failure);
+    let mut run = JobRun::new(&ticket, &mut core, &CLOCK);
+    assert!(run.call(None, Method::GetBlockchainInfo, vec![]).is_err());
+    let end = run.end();
+    node.finish_job(ticket, end);
+    assert_eq!(node.state().name(), "Node not reachable");
+}
+
+/// A scratch directory for one test's files.
+fn scratch(name: &str) -> PathBuf {
+    let d = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("create_round")
+        .join(name);
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn read(p: &Path) -> String {
+    std::fs::read_to_string(p).unwrap()
+}
+
+// ---- step 1 -----------------------------------------------------------------
+
+#[test]
+fn create_step1_guided_presets() {
+    let m = CreateModel::new();
+    assert_eq!(m.level(), Level::Guided);
+    assert_eq!(
+        m.offered_presets(),
+        ["owner-heir", "2of3-heir", "3of5-2heirs"]
+    );
+    assert_eq!(m.offered_slot_tables(), [SlotTable::None]);
+    let m = example();
+    let r = m.mint_request(TIP);
+    assert_eq!(r.template_preset.as_deref(), Some("owner-heir"));
+    assert_eq!(r.preset.as_deref(), Some("none"));
+}
+
+#[test]
+fn create_step1_advanced_choices() {
+    let mut m = CreateModel::new();
+    m.set_level(Level::Advanced);
+    let mut offered = m.offered_presets();
+    offered.sort_unstable();
+    let mut want = vec![
+        "owner-heir",
+        "2of3-heir",
+        "3of5-2heirs",
+        "owner-heir-tr",
+        "2of3-heir-tr",
+        "3of5-2heirs-tr",
+    ];
+    want.sort_unstable();
+    assert_eq!(offered, want);
+    assert_eq!(
+        m.offered_slot_tables(),
+        [SlotTable::None, SlotTable::Classic]
+    );
+    // Each -tr form is a preset of its own, and `classic` reaches the request.
+    for p in ["owner-heir-tr", "2of3-heir-tr", "3of5-2heirs-tr"] {
+        assert!(m.choose_preset(p), "{p}");
+        assert_eq!(m.preset(), Some(p));
+    }
+    let mut m = example();
+    m.set_level(Level::Advanced);
+    assert!(m.choose_slot_table(SlotTable::Classic));
+    assert_eq!(m.mint_request(TIP).preset.as_deref(), Some("classic"));
+    assert!(m.choose_slot_table(SlotTable::None));
+    assert_eq!(m.mint_request(TIP).preset.as_deref(), Some("none"));
+}
+
+#[test]
+fn create_step1_manual_disabled() {
+    let m = CreateModel::new();
+    assert!(!m.manual_enabled());
+    assert_eq!(
+        m.manual_reason(),
+        "Manual (your own template) is not part of this version."
+    );
+    // Neither level offers a template of the holder's own.
+    let mut m = CreateModel::new();
+    m.set_level(Level::Advanced);
+    assert!(m.offered_presets().iter().all(|p| !p.is_empty()));
+    assert!(m.mint_request(TIP).template.is_none());
+}
+
+#[test]
+fn create_step1_advanced_to_guided() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = same_seed_fixture("2of3-heir-tr");
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.minted().is_none());
+    tick_at(&mut m, Consent::SameSeed, &mut node, &sc, &api, TIP);
+    assert!(m.consent_ticked(Consent::SameSeed));
+    assert!(m.minted().is_some(), "the tick minted");
+    m.set_level(Level::Guided);
+    // The -tr preset becomes its wsh form: a step 1 change.
+    assert_eq!(m.preset(), Some("2of3-heir"));
+    for seat in 0..4 {
+        let f = m.key_field(seat);
+        assert_eq!(f.text(), "", "seat @{seat}");
+        assert_eq!(f.cleared_text(), Some(CLEARED), "seat @{seat}");
+        assert!(f.record().is_none());
+    }
+    assert!(m.minted().is_none(), "a step 1 change clears the card");
+    // Ticked consents drop.
+    assert!(!m.consent_ticked(Consent::SameSeed));
+    assert!(!m.mint_request(TIP).same_seed);
+    // Advanced with `classic` to Guided: `preset` becomes none, a step 1
+    // change (FOLLOWUPS gui-plan-d23-r3 tests M-5).
+    let mut m = example();
+    m.set_level(Level::Advanced);
+    assert!(m.choose_slot_table(SlotTable::Classic));
+    m.edit_key(0, REC0);
+    m.edit_key(1, REC1);
+    m.set_level(Level::Guided);
+    assert_eq!(m.slot_table(), SlotTable::None);
+    assert_eq!(m.mint_request(TIP).preset.as_deref(), Some("none"));
+    assert_eq!(m.key_field(0).cleared_text(), Some(CLEARED));
+    assert_eq!(m.key_field(1).cleared_text(), Some(CLEARED));
+}
+
+// ---- step 2 -----------------------------------------------------------------
+
+#[test]
+fn create_step2_role_values() {
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("3of5-2heirs"));
+    let rows: Vec<_> = [
+        (Role::Heir, "Hal, Jr.", &['P'][..]),
+        (Role::Creator, "Ann = me: #1", &['B', 'C'][..]),
+        (Role::Cosigner, "Cy", &['D'][..]),
+        (Role::Helper, "Eve", &[][..]),
+        (Role::Cosigner, "Dee", &['F'][..]),
+        (Role::Heir, "Ivy", &['O'][..]),
+    ]
+    .into_iter()
+    .map(|(role, name, letters)| {
+        let r = m.add_participant();
+        m.set_role(r, role);
+        m.set_name(r, name);
+        for l in letters {
+            m.toggle_kit_letter(r, *l);
+        }
+        r
+    })
+    .collect();
+    let r = m.mint_request(TIP);
+    assert_eq!(
+        r.role,
+        [
+            "heir1=heir:P",
+            "creator=creator:B,C",
+            "cosigner1=cosigner:D",
+            "helper1=helper",
+            "cosigner2=cosigner:F",
+            "heir2=heir:O",
+        ]
+    );
+    assert_eq!(m.token(rows[0]).as_deref(), Some("heir1"));
+    assert_eq!(m.token(rows[3]).as_deref(), Some("helper1"));
+    // The typed name never reaches the request.
+    let all = format!("{:?}{:?}{:?}", r.role, r.heir_card, r.seat_map);
+    for name in ["Hal", "Ann", "Cy", "Eve", "Dee", "Ivy"] {
+        assert!(!all.contains(name), "{name} reached the request");
+    }
+}
+
+#[test]
+fn create_step2_seat_map() {
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("2of3-heir"));
+    assert_eq!(m.seat_count(), 4);
+    for (seat, l) in ["b", "B", "F", "p"].iter().enumerate() {
+        assert_eq!(m.set_seat_letter(seat, l), None);
+    }
+    assert_eq!(m.mint_request(TIP).seat_map.as_deref(), Some("B,B,F,P"));
+    let m = example();
+    assert_eq!(m.mint_request(TIP).seat_map.as_deref(), Some("B,P"));
+}
+
+#[test]
+fn create_step2_heir_card() {
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("3of5-2heirs"));
+    let h1 = m.add_participant();
+    m.set_role(h1, Role::Heir);
+    let h2 = m.add_participant();
+    m.set_role(h2, Role::Heir);
+    let h3 = m.add_participant();
+    m.set_role(h3, Role::Heir);
+    let e = m.add_participant();
+    m.set_role(e, Role::Helper);
+    // Sealed by default (§9).
+    assert_eq!(
+        m.mint_request(TIP).heir_card,
+        ["heir1=sealed", "heir2=sealed", "heir3=sealed"]
+    );
+    m.set_heir_card(h2, HeirCard::Executor(Some(e)));
+    m.set_heir_card(h3, HeirCard::Open);
+    assert_eq!(
+        m.mint_request(TIP).heir_card,
+        ["heir1=sealed", "heir2=executor:helper1", "heir3=open"]
+    );
+}
+
+#[test]
+fn create_step2_sibling_tick() {
+    let mut m = example();
+    assert!(m.sibling_tick());
+    assert!(m.mint_request(TIP).no_other_cards_on_these_paths);
+    m.set_sibling_tick(false);
+    assert!(!m.mint_request(TIP).no_other_cards_on_these_paths);
+    assert_eq!(
+        create::SIBLING_TICK,
+        "No other card of mine uses these keys"
+    );
+}
+
+#[test]
+fn create_step2_sibling_list() {
+    // No sibling list is offered: the request leaves `sibling`,
+    // `sibling_keys`, `card_order` and `key_owner` empty, whatever the tick.
+    for tick in [true, false] {
+        let mut m = example();
+        m.set_sibling_tick(tick);
+        let r = m.mint_request(TIP);
+        assert!(r.sibling.is_empty());
+        assert!(r.sibling_keys.is_empty());
+        assert!(r.card_order.is_empty());
+        assert!(r.key_owner.is_empty());
+    }
+    // Without the tick, mr's refusal stands (it is step 3's path line's
+    // "Correct what mr names" state, and Mint's refusal).
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    m.set_sibling_tick(false);
+    open_step3(&mut m, &node, &api);
+    match m.path_line(&node) {
+        PathLine::Other { heading, shown, .. } => {
+            assert_eq!(
+                heading,
+                "Correct what mr names before the paths can be shown."
+            );
+            assert!(
+                shown.lead()[0].starts_with("mr: the sibling question is mandatory"),
+                "{:?}",
+                shown.lead()
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+    mint(&mut m, &mut node, &sc, &api);
+    let shown = m.mint_shown().expect("the refusal");
+    assert_eq!(shown.state(), CallState::Refused);
+    assert!(shown.lead()[0].starts_with("mr: the sibling question is mandatory"));
+}
+
+#[test]
+fn create_step2_complete() {
+    // PMD-7d: Continue on step 2 is enabled only when every row has a role
+    // and every seat a letter (the sibling part waits on
+    // `design/agent-reports/gui-d23-3-stop-4.md`); mr judges the rest at
+    // step 3's path call.
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("owner-heir"));
+    m.set_sibling_tick(true);
+    let a = m.add_participant();
+    m.set_role(a, Role::Creator);
+    m.toggle_kit_letter(a, 'B');
+    let b = m.add_participant();
+    assert_eq!(m.set_seat_letter(0, "B"), None);
+    assert_eq!(m.set_seat_letter(1, "P"), None);
+    assert!(!m.step2_complete(), "a row without a role");
+    assert!(!m.open_step(3));
+    m.set_role(b, Role::Heir);
+    assert!(m.step2_complete());
+    // A seat without a letter.
+    assert_eq!(
+        m.set_seat_letter(1, ""),
+        Some("A seed's letter is one letter, A to P.")
+    );
+    assert!(!m.step2_complete());
+    assert_eq!(m.set_seat_letter(1, "P"), None);
+    assert!(m.step2_complete());
+    // The heir's kit letters are not checked here: mr judges them.
+    assert!(m.open_step(3));
+}
+
+#[test]
+fn create_step2_letter_field() {
+    let mut m = owner_heir();
+    for (typed, stored) in [("a", 'A'), ("P", 'P'), ("j", 'J')] {
+        assert_eq!(m.set_seat_letter(0, typed), None, "{typed:?}");
+        assert_eq!(m.seat_letter(0), Some(stored));
+        assert_eq!(m.seat_letter_refusal(0), None);
+    }
+    for bad in ["Q", "z", "AB", "1", "", "é", "B,", " k "] {
+        assert_eq!(
+            m.set_seat_letter(0, bad),
+            Some("A seed's letter is one letter, A to P."),
+            "{bad:?}"
+        );
+        assert_eq!(m.seat_letter(0), None, "{bad:?}");
+        assert_eq!(
+            m.seat_letter_refusal(0),
+            Some("A seed's letter is one letter, A to P.")
+        );
+    }
+}
+
+#[test]
+fn create_step2_letter_table() {
+    let t = create::letter_table();
+    assert_eq!(t.len(), 17);
+    assert_eq!(
+        t[0],
+        "seed letters (a seed's letter is its word 1's block of 128 in the English list):"
+    );
+    assert_eq!(t[1], "  A: abandon … avocado");
+    assert_eq!(t[16], "  P: useless … zoo");
+    let from_mr: Vec<String> = mr_codec::seeds::block_table()
+        .iter()
+        .map(|l| format!("  {l}"))
+        .collect();
+    assert_eq!(&t[1..], &from_mr[..]);
+    assert_eq!(
+        create::LETTER_HINT,
+        "Your seed's letter is the block its first word falls in. Refugium cannot check it."
+    );
+}
+
+// ---- step 3 -----------------------------------------------------------------
+
+#[test]
+fn create_step3_path_line() {
+    let (node, sc) = connected(100);
+    assert_eq!(
+        node.session_tip(),
+        Some(Tip {
+            blocks: 100,
+            mediantime: TIP_TIME as u64
+        })
+    );
+    let api = Recorder::default();
+    let mut m = owner_heir();
+    open_step3(&mut m, &node, &api);
+    let calls = api.calls();
+    assert_eq!(calls.len(), 1, "one call at step 3's opening");
+    assert!(calls[0].keys.is_empty());
+    assert_eq!(calls[0].height, Some(100));
+    assert_eq!(calls[0].time, Some(TIP_TIME));
+    match m.path_line(&node) {
+        PathLine::Paths {
+            heading,
+            line,
+            legend,
+        } => {
+            assert_eq!(heading, "Export each seat's key at this path");
+            assert!(
+                line.starts_with("mr: create needs a key for every seat:"),
+                "{line}"
+            );
+            assert!(line.contains("typed @0 at m/270028'/1'/0', typed @1 at m/270028'/1'/1'"));
+            assert_eq!(legend, ["`--keys` is the field Plates and key records."]);
+        }
+        other => panic!("{other:?}"),
+    }
+    // A step 1 change, then step 3 again: another call, at the session tip.
+    assert!(m.open_step(1));
+    assert!(m.choose_preset("2of3-heir"));
+    for (seat, l) in ["B", "B", "F", "P"].iter().enumerate() {
+        m.set_seat_letter(seat, l);
+    }
+    let c = m.add_participant();
+    m.set_role(c, Role::Cosigner);
+    m.toggle_kit_letter(c, 'F');
+    open_step3(&mut m, &node, &api);
+    let calls = api.calls();
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[1].template_preset.as_deref(), Some("2of3-heir"));
+    assert_eq!(calls[1].height, Some(100));
+    match m.path_line(&node) {
+        PathLine::Paths { line, .. } => {
+            assert!(line.contains("typed @3 at m/270028'/1'/3'"), "{line}");
+        }
+        other => panic!("{other:?}"),
+    }
+    // A step 2 change, then step 3 again.
+    m.set_name(c, "Cy");
+    open_step3(&mut m, &node, &api);
+    assert_eq!(api.calls().len(), 3);
+    // The path line makes no Core call.
+    assert_eq!(calls_after_connect(&sc), []);
+}
+
+#[test]
+fn create_step3_path_line_other_result() {
+    let (node, _sc) = connected(100);
+    let api = Recorder::default();
+    for (fake, state, lead) in [
+        (
+            Fake::Refused("create refused (constructed)"),
+            CallState::Refused,
+            "mr: create refused (constructed)",
+        ),
+        (
+            Fake::Usage("usage (constructed)"),
+            CallState::Usage,
+            "Refugium built a request that mr refuses as a usage error. This is a bug in \
+             Refugium; nothing was saved.",
+        ),
+        (
+            Fake::Code0None,
+            CallState::Usage,
+            "Refugium built a request that mr refuses as a usage error. This is a bug in \
+             Refugium; nothing was saved.",
+        ),
+    ] {
+        let mut m = owner_heir();
+        api.fake(fake);
+        open_step3(&mut m, &node, &api);
+        match m.path_line(&node) {
+            PathLine::Other { heading, shown, .. } => {
+                assert_eq!(
+                    heading,
+                    "Correct what mr names before the paths can be shown."
+                );
+                assert_eq!(shown.state(), state);
+                assert_eq!(shown.lead()[0], lead);
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+}
+
+#[test]
+fn create_step3_path_line_waits_for_synced() {
+    let api = Recorder::default();
+    // Not connected.
+    let node = Node::new(Network::signet(), resolve());
+    let mut m = owner_heir();
+    open_step3(&mut m, &node, &api);
+    assert_eq!(
+        m.path_line(&node),
+        PathLine::Waiting(path_waits("Not connected"))
+    );
+    // Node not reachable (check 1: no cookie).
+    let mut node = Node::new(Network::signet(), resolve());
+    connect(&mut node, &ScriptedCore::new());
+    assert_eq!(node.state().name(), "Node not reachable");
+    open_step3(&mut m, &node, &api);
+    assert_eq!(
+        m.path_line(&node),
+        PathLine::Waiting(path_waits("Node not reachable"))
+    );
+    // Syncing.
+    let sc = ScriptedCore::new().synced_but(
+        NOW,
+        Method::GetBlockchainInfo,
+        chain_info("signet", 10, 20, NOW, TIP_TIME as u64),
+    );
+    let mut node = Node::new(Network::signet(), resolve());
+    connect(&mut node, &sc);
+    assert_eq!(node.state().name(), "Syncing");
+    open_step3(&mut m, &node, &api);
+    assert_eq!(m.path_line(&node), PathLine::Waiting(path_waits("Syncing")));
+    // No call in any of them.
+    assert!(api.calls().is_empty());
+}
+
+#[test]
+fn create_step3_slip132_refused() {
+    let tail = "DCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
+    let (node, _sc) = connected(100);
+    for prefix in [
+        "Vpub", "Upub", "vpub", "upub", "Zpub", "Ypub", "zpub", "ypub",
+    ] {
+        for origin in ["", "[9a6a2580/270028h/1h/0h]"] {
+            let api = Recorder::default();
+            let mut m = owner_heir();
+            m.edit_key(0, &format!("{origin}{prefix}{tail}"));
+            m.edit_key(1, REC1);
+            let f = m.key_field(0);
+            assert_eq!(
+                f.refusal().as_deref(),
+                Some(
+                    format!(
+                        "This key is in a wallet-specific form ({prefix}…). Export it from your \
+                         signer as a plain tpub key record, `[fingerprint/path]tpub…`, at this \
+                         seat's path."
+                    )
+                    .as_str()
+                ),
+                "{origin}{prefix}"
+            );
+            assert!(f.record().is_none(), "the seat has no record");
+            assert_eq!(m.keys_values(), [REC1]);
+            // Mint waits, and no call is made.
+            assert_eq!(
+                m.mint_gate(&node).reason.as_deref(),
+                Some(waits("Synced").as_str())
+            );
+            assert!(!m.mint_gate(&node).enabled);
+            assert!(api.calls().is_empty());
+        }
+    }
+}
+
+#[test]
+fn create_step3_key_normalisation() {
+    let rec0 = REC0.trim_start_matches("@0=");
+    let mut m = owner_heir();
+    // The whitespace rule first.
+    m.edit_key(0, &format!("  {REC0}\n"));
+    assert_eq!(m.key_field(0).record().as_deref(), Some(REC0));
+    // A leading `@<j>=` equal to the field's own seat is dropped.
+    m.edit_key(0, rec0);
+    assert_eq!(m.key_field(0).record().as_deref(), Some(REC0));
+    m.edit_key(0, &format!("\t@0={rec0} "));
+    assert_eq!(m.key_field(0).record().as_deref(), Some(REC0));
+    assert_eq!(m.key_field(0).refusal(), None);
+    // Any other `@<k>=` is refused, even past the template's last seat.
+    for k in [1, 7] {
+        m.edit_key(0, &format!("@{k}={rec0}"));
+        assert_eq!(
+            m.key_field(0).refusal().as_deref(),
+            Some(
+                format!("This key is labelled for seat @{k}: paste it into that seat's field.")
+                    .as_str()
+            )
+        );
+        assert!(m.key_field(0).record().is_none());
+    }
+    // Then the SLIP-132 check, on the text left after the label and trimming.
+    m.edit_key(0, " @0=[9a6a2580/270028h/1h/0h]vpubXYZ ");
+    assert!(
+        m.key_field(0)
+            .refusal()
+            .unwrap()
+            .starts_with("This key is in a wallet-specific form (vpub…).")
+    );
+}
+
+#[test]
+fn create_step3_seed_refused() {
+    let mut m = example();
+    let words = "abandon ability able about above absent absorb abstract";
+    for text in [words, "ms10testsxxxxxxxxxxxxxxxxxxxxxxxxxx"] {
+        assert!(m.edit_key(0, text), "{text:?} refused");
+        let f = m.key_field(0);
+        assert_eq!(f.text(), "");
+        assert_eq!(
+            f.refusal().as_deref(),
+            Some(refugium_view::field_guard::SEED_RULE_TEXT)
+        );
+        assert!(f.record().is_none());
+    }
+}
+
+#[test]
+fn create_step3_mk1_plate_accepted() {
+    let mut m = owner_heir();
+    // PLATE0's two strings, as `mk encode` prints them, on two lines.
+    let pasted = PLATE0.replacen(' ', "\n", 1);
+    assert!(!m.edit_key(0, &pasted));
+    assert_eq!(m.key_field(0).refusal(), None);
+    assert_eq!(
+        m.key_field(0).record().as_deref(),
+        Some(format!("@0={PLATE0}").as_str())
+    );
+    m.edit_key(1, REC1);
+    assert_eq!(m.keys_values(), [format!("@0={PLATE0}"), REC1.to_owned()]);
+}
+
+#[test]
+fn create_step3_keys_values() {
+    let m = example();
+    assert_eq!(m.keys_values(), [REC0, REC1]);
+    assert_eq!(m.mint_request(TIP).keys.keys, [REC0, REC1]);
+    assert!(m.mint_request(TIP).keys.keys_file.is_none());
+    let m = same_seed_fixture("2of3-heir");
+    assert_eq!(m.mint_request(TIP).keys.keys, [REC0, SS1, SS2, SS3]);
+    // The path line's request has none.
+    assert!(m.path_request(TIP).keys.keys.is_empty());
+}
+
+#[test]
+fn create_keys_cleared_on_step1_change() {
+    for change in ["preset", "slot table"] {
+        let mut m = example();
+        m.set_level(Level::Advanced);
+        match change {
+            "preset" => assert!(m.choose_preset("owner-heir-tr")),
+            _ => assert!(m.choose_slot_table(SlotTable::Classic)),
+        }
+        for seat in 0..2 {
+            let f = m.key_field(seat);
+            assert_eq!(f.text(), "", "{change}");
+            assert_eq!(f.cleared_text(), Some(CLEARED), "{change}");
+            assert!(f.record().is_none());
+        }
+        assert!(m.keys_values().is_empty());
+    }
+}
+
+#[test]
+fn create_key_cleared_on_letter_change() {
+    let mut m = example();
+    assert_eq!(m.set_seat_letter(1, "O"), None);
+    assert_eq!(m.key_field(1).text(), "");
+    assert_eq!(m.key_field(1).cleared_text(), Some(CLEARED));
+    assert_eq!(m.key_field(0).record().as_deref(), Some(REC0));
+    assert_eq!(m.key_field(0).cleared_text(), None);
+    // Typing the same letter again is no change.
+    m.edit_key(1, REC1);
+    assert_eq!(m.set_seat_letter(1, "o"), None);
+    assert_eq!(m.key_field(1).record().as_deref(), Some(REC1));
+}
+
+#[test]
+fn create_keys_cleared_on_participant_change() {
+    let mut m = example();
+    let extra = m.add_participant();
+    for seat in 0..2 {
+        assert_eq!(m.key_field(seat).cleared_text(), Some(CLEARED), "add");
+        assert!(m.key_field(seat).record().is_none());
+    }
+    m.edit_key(0, REC0);
+    m.edit_key(1, REC1);
+    m.remove_participant(extra);
+    for seat in 0..2 {
+        assert_eq!(m.key_field(seat).cleared_text(), Some(CLEARED), "remove");
+        assert!(m.key_field(seat).record().is_none());
+    }
+}
+
+#[test]
+fn create_keys_kept_on_other_step2_change() {
+    let mut m = example();
+    let rows = m.participants();
+    let (creator, heir) = (rows[0], rows[1]);
+    m.set_name(creator, "Anne");
+    m.set_heir_card(heir, HeirCard::Open);
+    m.set_sibling_tick(false);
+    m.set_sibling_tick(true);
+    // A role or a kit's letters (FOLLOWUPS gui-plan-d23-r3 tests M-6): any
+    // other step 2 change.
+    m.set_role(heir, Role::Cosigner);
+    m.set_role(heir, Role::Heir);
+    m.toggle_kit_letter(creator, 'C');
+    m.toggle_kit_letter(creator, 'C');
+    assert_eq!(m.keys_values(), [REC0, REC1]);
+    for seat in 0..2 {
+        assert_eq!(m.key_field(seat).cleared_text(), None);
+    }
+}
+
+#[test]
+fn create_cleared_text_lifetime() {
+    let mut m = example();
+    assert_eq!(m.set_seat_letter(0, "C"), None);
+    assert_eq!(m.key_field(0).cleared_text(), Some(CLEARED));
+    // Other edits elsewhere keep it.
+    m.edit_key(1, REC1);
+    assert_eq!(m.key_field(0).cleared_text(), Some(CLEARED));
+    // The field's next edit removes it.
+    m.edit_key(0, "x");
+    assert_eq!(m.key_field(0).cleared_text(), None);
+}
+
+// ---- step 4 -----------------------------------------------------------------
+
+#[test]
+fn create_step4_mint_disabled() {
+    let api = Recorder::default();
+    // Without a record for every seat.
+    let (mut node, _sc) = connected(100);
+    let mut m = owner_heir();
+    m.edit_key(0, REC0);
+    let g = m.mint_gate(&node);
+    assert!(!g.enabled);
+    assert_eq!(g.reason.as_deref(), Some(waits("Synced").as_str()));
+    // Without a Synced node.
+    let m2 = example();
+    let fresh = Node::new(Network::signet(), resolve());
+    let g = m2.mint_gate(&fresh);
+    assert!(!g.enabled);
+    assert_eq!(g.reason.as_deref(), Some(waits("Not connected").as_str()));
+    // With both, while another job holds the lock: that job's line.
+    m.edit_key(1, REC1);
+    assert!(m.mint_gate(&node).enabled);
+    for kind in [
+        JobKind::Connect,
+        JobKind::Check,
+        JobKind::Run,
+        JobKind::BalanceRead,
+        JobKind::ReceiveRead,
+        JobKind::Build,
+    ] {
+        let ticket = if kind == JobKind::Connect {
+            node.begin_connect(&resolve).unwrap()
+        } else {
+            node.begin_job(kind).unwrap()
+        };
+        let g = m.mint_gate(&node);
+        assert!(!g.enabled, "{kind:?}");
+        assert_eq!(g.reason.as_deref(), Some(kind.line()), "{kind:?}");
+        if kind == JobKind::Run {
+            assert_eq!(g.reason.as_deref(), Some(RUN_LINE));
+        }
+        assert!(
+            m.begin_mint(&mut node).is_err(),
+            "{kind:?}: two jobs at once"
+        );
+        node.abandon(ticket);
+    }
+    // Enabled when none runs.
+    assert!(m.mint_gate(&node).enabled);
+    assert_eq!(m.mint_gate(&node).reason, None);
+    assert!(api.calls().is_empty());
+}
+
+#[test]
+fn create_step4_request_tip() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        tip_reply(TIP.blocks, TIP.mediantime),
+    );
+    let call = m.begin_mint(&mut node).unwrap();
+    // While it runs: Mint's line.
+    let g = m.mint_gate(&node);
+    assert!(!g.enabled);
+    assert_eq!(g.reason.as_deref(), Some(MINT_LINE));
+    assert_eq!(node.job_line(), Some(MINT_LINE));
+    let mut core = sc.clone();
+    let done = big(|| create::run_mint(call, &mut core, &CLOCK, &api));
+    m.finish_mint(&mut node, done);
+    // Its first call is getblockchaininfo, and no other Core call.
+    assert_eq!(calls_after_connect(&sc), [Method::GetBlockchainInfo]);
+    // Then api::create at that reply's blocks and mediantime, not at the
+    // session tip (blocks 100).
+    let calls = api.calls();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].height, Some(TIP_HEIGHT));
+    assert_eq!(calls[0].time, Some(TIP_TIME));
+    assert_eq!(calls[0].keys, [REC0, REC1]);
+    assert!(m.minted().is_some());
+    assert!(m.mint_gate(&node).enabled);
+}
+
+#[test]
+fn create_mint_tip_read_fails() {
+    // Check 6 fails: no api::create, R14's text in place of the result.
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    mint_failing(
+        &mut m,
+        &mut node,
+        &sc,
+        &api,
+        Ok(chain_info("signet", 10, 20, NOW, TIP_TIME as u64)),
+    );
+    assert!(api.calls().is_empty());
+    assert_eq!(m.job_text(), Some(SYNCING_10_OF_20));
+    assert!(m.minted().is_none());
+    assert!(m.mint_shown().is_none());
+    assert!(m.mint_gate(&node).enabled, "Mint enabled again");
+    assert_eq!(node.state(), &NodeState::Synced);
+    // An RPC error (row R10).
+    let (mut node, sc) = connected(100);
+    let mut m = example();
+    mint_failing(
+        &mut m,
+        &mut node,
+        &sc,
+        &api,
+        Err(Failure::Rpc {
+            code: -1,
+            message: "x".into(),
+        }),
+    );
+    assert!(api.calls().is_empty());
+    assert!(
+        m.job_text()
+            .unwrap()
+            .starts_with("Bitcoin Core answered getblockchaininfo with an error: "),
+        "{:?}",
+        m.job_text()
+    );
+    assert!(m.mint_gate(&node).enabled, "Mint enabled again");
+    assert_eq!(node.state(), &NodeState::Synced);
+    // A later Mint that passes replaces the text with its result.
+    mint(&mut m, &mut node, &sc, &api);
+    assert_eq!(m.job_text(), None);
+    assert!(m.minted().is_some());
+}
+
+#[test]
+fn create_step4_minted() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    mint(&mut m, &mut node, &sc, &api);
+    let v = m.minted().expect("Minted");
+    assert_eq!(v.set_id, "c28a084c0fcb06a1");
+    assert_eq!(v.digest, "7cd98b1f15bf0b1b");
+    assert_eq!(v.strings, [EXAMPLE_CARD]);
+    assert_eq!(create::SET_ID_LABEL, "Set id");
+    assert_eq!(create::DIGEST_LABEL, "Card digest");
+    assert_eq!(create::CARD_LABEL, "Card");
+    // Then the panel: what mr printed, verbatim.
+    let texts: Vec<&str> = v.panel.lines().iter().map(|l| l.text.as_str()).collect();
+    assert!(texts.contains(&"set id: c28a084c0fcb06a1"));
+    assert!(texts.contains(&"closing checklist:"));
+    assert!(texts.contains(&"card:"));
+    assert_eq!(
+        create::MINTED_TEXT,
+        "This card and its kit notes exist only on this screen. Save them, print them or write \
+         them down before you close Refugium."
+    );
+    assert_eq!(create::SAVE_LABEL, "Save as text file…");
+    assert_eq!(create::PRINT_LABEL, "Print…");
+    assert!(m.mint_shown().is_none(), "no refusal state");
+    assert!(m.step_open(5));
+}
+
+#[test]
+fn create_step4_typed_letter_amber() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    mint(&mut m, &mut node, &sc, &api);
+    let v = m.minted().unwrap();
+    assert_eq!(v.amber.len(), 2, "{:?}", v.amber);
+    assert!(v.amber[0].starts_with("seat 0: letter B typed, not checked against a seed"));
+    assert!(v.amber[1].starts_with("seat 1: letter P typed, not checked against a seed"));
+    // Each is a stdout line, repeated: it is in the panel too.
+    for a in &v.amber {
+        assert!(v.panel.lines().iter().any(|l| &l.text == a));
+    }
+}
+
+#[test]
+fn create_step4_save_text_file() {
+    let home = scratch("save");
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    assert_eq!(m.save_text(), None, "nothing to save before Minted");
+    mint(&mut m, &mut node, &sc, &api);
+    // The dialog starts at kit-notes.txt in the home directory.
+    let path = m.save_dialog_path(&home);
+    assert_eq!(path, home.join("kit-notes.txt"));
+    // Save writes the panel's lines, in order, as UTF-8.
+    let want: String = m
+        .minted()
+        .unwrap()
+        .panel
+        .lines()
+        .iter()
+        .map(|l| format!("{}\n", l.text))
+        .collect();
+    assert!(m.needs_close_question());
+    assert_eq!(m.save(&path, false), SaveResult::Saved);
+    assert_eq!(read(&path), want);
+    assert!(
+        !m.needs_close_question(),
+        "a saved card: closing asks nothing"
+    );
+    // An existing file: asked before replacing; "Go back" writes nothing.
+    std::fs::write(&path, "older").unwrap();
+    assert_eq!(m.save(&path, false), SaveResult::AskReplace);
+    assert_eq!(read(&path), "older");
+    assert_eq!(m.save(&path, true), SaveResult::Saved);
+    assert_eq!(read(&path), want);
+    // Mint again with no change: the same card, still saved.
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(!m.needs_close_question());
+    // A change and a new Mint: asked again, until that card is saved.
+    let creator = m.participants()[0];
+    m.set_name(creator, "Anne");
+    assert!(m.minted().is_none());
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.needs_close_question());
+    assert_eq!(m.save(&path, true), SaveResult::Saved);
+    assert!(!m.needs_close_question());
+}
+
+#[test]
+fn create_step4_code0_no_card_as_2() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    api.fake(Fake::Code0None);
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.minted().is_none());
+    let s = m.mint_shown().unwrap();
+    assert_eq!(s.state(), CallState::Usage);
+    assert_eq!(
+        s.lead(),
+        [
+            "Refugium built a request that mr refuses as a usage error. This is a bug in \
+          Refugium; nothing was saved."
+        ]
+    );
+    assert!(!m.step_open(5));
+}
+
+#[test]
+fn create_step4_wrong_path_refusal() {
+    // REC1's record without its `@1=` label in seat @0's field (FOLLOWUPS
+    // gui-plan-d23-r3 tests M-4: with the label, PMD-7h refuses it first).
+    // The `--keys` legend part waits on
+    // `design/agent-reports/gui-d23-3-stop-5.md`.
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = owner_heir();
+    m.edit_key(0, REC1.trim_start_matches("@1="));
+    m.edit_key(1, REC1);
+    assert!(m.mint_gate(&node).enabled);
+    mint(&mut m, &mut node, &sc, &api);
+    let s = m.mint_shown().unwrap();
+    assert_eq!(s.state(), CallState::Refused);
+    assert!(s.lead()[0].starts_with("mr: seat @0: "), "{:?}", s.lead());
+    assert!(
+        s.lead()[0].contains(" is at m/270028'/1'/1', not at this seat's path m/270028'/1'/0'"),
+        "{:?}",
+        s.lead()
+    );
+    assert_eq!(
+        s.continue_reason(),
+        Some("mr refused: correct what its text names, then try again.")
+    );
+    assert!(m.minted().is_none());
+}
+
+#[test]
+fn create_step4_mint_twice() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    mint(&mut m, &mut node, &sc, &api);
+    let first = m.minted().unwrap().clone();
+    mint(&mut m, &mut node, &sc, &api);
+    let second = m.minted().unwrap();
+    assert_eq!(second.set_id, first.set_id);
+    assert_eq!(second.digest, first.digest);
+    assert_eq!(second.strings, first.strings);
+}
+
+#[test]
+fn create_step4_consents() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = same_seed_fixture("2of3-heir");
+    // The sibling refusal names no consent: nothing is offered.
+    m.set_sibling_tick(false);
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.mint_shown().unwrap().lead()[0].contains("--no-other-cards-on-these-paths"));
+    assert!(m.consent_offers(&node).is_empty());
+    m.set_sibling_tick(true);
+    // The same-seed refusal names `--same-seed`.
+    mint(&mut m, &mut node, &sc, &api);
+    let s = m.mint_shown().unwrap();
+    assert_eq!(s.lead(), [SAME_SEED_LINE]);
+    assert!(!api.calls().last().unwrap().same_seed);
+    let offers = m.consent_offers(&node);
+    assert_eq!(offers.len(), 1);
+    assert_eq!(offers[0].consent, Consent::SameSeed);
+    assert!(!offers[0].ticked);
+    assert!(offers[0].gate.enabled);
+    // The tick re-runs with the field set, and mints.
+    tick_at(&mut m, Consent::SameSeed, &mut node, &sc, &api, TIP);
+    assert!(api.calls().last().unwrap().same_seed);
+    let v = m.minted().expect("minted with --same-seed");
+    assert_eq!(v.set_id, "a7ff7335fd5c15ce");
+    assert_eq!(v.digest, "10f0160bf51b65c7");
+    // Only the four consents exist.
+    assert_eq!(
+        Consent::ALL.map(Consent::flag),
+        [
+            "--same-seed",
+            "--reorder-slot",
+            "--lockup-slot",
+            "--lockup-no-window"
+        ]
+    );
+    // Ticks are kept for the session: through a change, and its Mint.
+    let creator = m.participants()[0];
+    m.set_name(creator, "Ann");
+    assert!(m.consent_ticked(Consent::SameSeed));
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(api.calls().last().unwrap().same_seed);
+    assert_eq!(m.minted().unwrap().set_id, "a7ff7335fd5c15ce");
+}
+
+#[test]
+fn create_consent_tick_is_a_mint() {
+    let api = Recorder::default();
+    let first_tip = Tip {
+        blocks: 324_699,
+        mediantime: 1_790_985_104,
+    };
+    let refused_first = |m: &mut CreateModel, node: &mut Node, sc: &ScriptedCore| {
+        mint_at(m, node, sc, &api, first_tip);
+        assert_eq!(m.mint_shown().unwrap().lead(), [SAME_SEED_LINE]);
+        assert_eq!(api.calls().last().unwrap().height, Some(324_699));
+    };
+
+    // (a) The tick runs a Mint job: its own tip read, then api::create.
+    let (mut node, sc) = connected(100);
+    let mut m = same_seed_fixture("2of3-heir");
+    refused_first(&mut m, &mut node, &sc);
+    let before = calls_after_connect(&sc).len();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        tip_reply(TIP.blocks, TIP.mediantime),
+    );
+    let call = m.begin_consent(Consent::SameSeed, &mut node).unwrap();
+    for o in m.consent_offers(&node) {
+        assert!(!o.gate.enabled);
+        assert_eq!(o.gate.reason.as_deref(), Some(MINT_LINE));
+    }
+    assert_eq!(m.mint_gate(&node).reason.as_deref(), Some(MINT_LINE));
+    let mut core = sc.clone();
+    let done = big(|| create::run_mint(call, &mut core, &CLOCK, &api));
+    m.finish_mint(&mut node, done);
+    assert_eq!(
+        &calls_after_connect(&sc)[before..],
+        [Method::GetBlockchainInfo]
+    );
+    let last = api.calls().last().unwrap().clone();
+    assert!(last.same_seed);
+    assert_eq!(last.height, Some(324_700));
+    assert_eq!(last.time, Some(1_790_985_704));
+    assert_eq!(m.minted().unwrap().set_id, "a7ff7335fd5c15ce");
+
+    // (b) The tick's tip read fails check 5, 6 or 7.
+    for (case, reply, text) in [
+        (
+            "check 5",
+            chain_info("main", 324_700, 324_700, NOW, TIP_TIME as u64),
+            "This node is on main, not signet. Start it with `-signet`, then press Mint.",
+        ),
+        (
+            "check 6",
+            chain_info("signet", 10, 20, NOW, TIP_TIME as u64),
+            SYNCING_10_OF_20,
+        ),
+        (
+            "check 7",
+            chain_info("signet", 324_700, 324_700, NOW - 7_201, TIP_TIME as u64),
+            "Your node's newest block is more than 2 hours old. Check its connection to peers, \
+             then press Mint.",
+        ),
+    ] {
+        let (mut node, sc) = connected(100);
+        let mut m = same_seed_fixture("2of3-heir");
+        refused_first(&mut m, &mut node, &sc);
+        let made = api.calls().len();
+        sc.reply(Method::GetBlockchainInfo, reply);
+        let mut core = sc.clone();
+        big(|| m.tick_consent(Consent::SameSeed, &mut node, &mut core, &CLOCK, &api)).unwrap();
+        assert_eq!(api.calls().len(), made, "{case}: no api::create");
+        assert_eq!(m.job_text(), Some(text), "{case}");
+        assert!(m.minted().is_none(), "{case}: no card");
+        assert!(m.mint_gate(&node).enabled, "{case}: Mint enabled again");
+        assert_eq!(node.state(), &NodeState::Synced, "{case}");
+        assert!(m.consent_ticked(Consent::SameSeed), "{case}: still ticked");
+        // Mint then, with a passing reply: api::create with same_seed set.
+        mint(&mut m, &mut node, &sc, &api);
+        assert!(api.calls().last().unwrap().same_seed, "{case}");
+        assert_eq!(m.minted().unwrap().set_id, "a7ff7335fd5c15ce", "{case}");
+    }
+
+    // (c) While a fake Run holds the lock: the tick is disabled with the
+    // Run's line, and ticking it makes no call.
+    let (mut node, sc) = connected(100);
+    let mut m = same_seed_fixture("2of3-heir");
+    refused_first(&mut m, &mut node, &sc);
+    let made = api.calls().len();
+    let core_calls = sc.calls().len();
+    let run = node.begin_job(JobKind::Run).unwrap();
+    let offers = m.consent_offers(&node);
+    assert_eq!(offers.len(), 1);
+    assert!(!offers[0].gate.enabled);
+    assert_eq!(offers[0].gate.reason.as_deref(), Some(RUN_LINE));
+    assert!(m.begin_consent(Consent::SameSeed, &mut node).is_err());
+    assert!(!m.consent_ticked(Consent::SameSeed));
+    assert_eq!(api.calls().len(), made);
+    assert_eq!(sc.calls().len(), core_calls);
+    node.abandon(run);
+}
+
+#[test]
+fn create_step4_guided_consent_text() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = same_seed_fixture("2of3-heir");
+    m.set_level(Level::Guided);
+    m.edit_key(0, REC0);
+    m.edit_key(1, SS1);
+    m.edit_key(2, SS2);
+    m.edit_key(3, SS3);
+    mint(&mut m, &mut node, &sc, &api);
+    let s = m.mint_shown().unwrap();
+    assert_eq!(s.lead(), [SAME_SEED_LINE]);
+    assert_eq!(
+        m.guided_consent_text(),
+        Some("Switch to Advanced to consent, or change the setup.")
+    );
+    assert!(m.consent_offers(&node).is_empty(), "no tick in Guided");
+    // A refusal naming no consent shows no such text.
+    m.set_sibling_tick(false);
+    mint(&mut m, &mut node, &sc, &api);
+    assert_eq!(m.guided_consent_text(), None);
+}
+
+#[test]
+fn create_step4_minted_seeds_legend() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    mint(&mut m, &mut node, &sc, &api);
+    let v = m.minted().unwrap();
+    assert!(
+        v.legend.contains(
+            &"`--seeds` (in the kit notes): a check each holder runs with `mr` and their own \
+              seed on their own offline computer. Refugium does not run it and cannot (D13). It \
+              must pass before the first deposit."
+        ),
+        "{:?}",
+        v.legend
+    );
+    assert!(
+        !v.legend
+            .iter()
+            .any(|l| l.starts_with("`--seeds`: Refugium never takes a seed"))
+    );
+}
+
+#[test]
+fn create_change_after_minted() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    type Change = fn(&mut CreateModel);
+    let changes: [(&str, Change); 5] = [
+        ("step 1 preset", |m| {
+            m.set_level(Level::Advanced);
+            assert!(m.choose_preset("owner-heir-tr"));
+        }),
+        ("step 2 name", |m| {
+            let r = m.participants()[0];
+            m.set_name(r, "Anne");
+        }),
+        ("step 2 letter", |m| {
+            m.set_seat_letter(1, "O");
+        }),
+        ("step 2 sibling", |m| m.set_sibling_tick(false)),
+        ("step 3 key", |m| {
+            m.edit_key(1, REC0);
+        }),
+    ];
+    for (case, change) in changes {
+        let mut m = example();
+        mint(&mut m, &mut node, &sc, &api);
+        assert!(m.open_step(5), "{case}");
+        change(&mut m);
+        assert!(m.minted().is_none(), "{case}: the card is cleared");
+        assert!(!m.step_open(5), "{case}: step 5 closed");
+        assert!(m.current_step() <= 4, "{case}");
+    }
+}
+
+#[test]
+fn create_remint_failure_keeps_card() {
+    let home = scratch("remint");
+    let api = Recorder::default();
+    let kept = |m: &CreateModel, case: &str| {
+        let v = m
+            .minted()
+            .unwrap_or_else(|| panic!("{case}: the card is gone"));
+        assert_eq!(v.set_id, "c28a084c0fcb06a1", "{case}");
+        assert_eq!(v.digest, "7cd98b1f15bf0b1b", "{case}");
+        assert_eq!(v.strings, [EXAMPLE_CARD], "{case}");
+        assert!(!v.panel.lines().is_empty(), "{case}");
+        assert!(m.step_open(5), "{case}: step 5 still open");
+        assert!(m.save_text().is_some(), "{case}: Save enabled");
+    };
+    let minted = || {
+        let (mut node, sc) = connected(100);
+        let mut m = example();
+        mint(&mut m, &mut node, &sc, &api);
+        let saved_bytes = m.save_text().unwrap();
+        (m, node, sc, saved_bytes)
+    };
+    // (a) R10 and (b) R14 on the re-Mint's tip read; (c) (b) after a save.
+    for (case, reply, text, save_first) in [
+        (
+            "(a) R10",
+            Err(Failure::Rpc {
+                code: -1,
+                message: "x".into(),
+            }),
+            "Bitcoin Core answered getblockchaininfo with an error: ",
+            false,
+        ),
+        (
+            "(b) R14",
+            Ok(chain_info("signet", 10, 20, NOW, TIP_TIME as u64)),
+            SYNCING_10_OF_20,
+            false,
+        ),
+        (
+            "(c) R14 after a save",
+            Ok(chain_info("signet", 10, 20, NOW, TIP_TIME as u64)),
+            SYNCING_10_OF_20,
+            true,
+        ),
+    ] {
+        let (mut m, mut node, sc, bytes) = minted();
+        if save_first {
+            assert_eq!(m.save(&home.join("c.txt"), true), SaveResult::Saved);
+        }
+        let made = api.calls().len();
+        mint_failing(&mut m, &mut node, &sc, &api, reply);
+        assert_eq!(api.calls().len(), made, "{case}: no api::create");
+        assert!(m.job_text().unwrap().starts_with(text), "{case}");
+        assert!(m.mint_gate(&node).enabled, "{case}: Mint enabled again");
+        kept(&m, case);
+        assert_eq!(
+            m.save_text().unwrap(),
+            bytes,
+            "{case}: the earlier card's lines"
+        );
+        assert_eq!(m.needs_close_question(), !save_first, "{case}");
+        // (d) Then a step 1 change clears it.
+        if case.starts_with("(b)") {
+            assert!(m.choose_preset("2of3-heir"));
+            assert!(m.minted().is_none(), "(d)");
+            assert!(!m.step_open(5), "(d)");
+            assert!(m.current_step() <= 4, "(d)");
+        }
+    }
+    // (e) code 1, not saved; (f) code 2, after a save; (g) a constructed
+    // code-0 `None`, as (f) (FOLLOWUPS gui-plan-d24-r2 tests M-3).
+    for (case, fake, lead, line, save_first) in [
+        (
+            "(e) code 1",
+            Fake::Refused("create refused (constructed)"),
+            "mr: create refused (constructed)",
+            Some("mr: create refused (constructed)"),
+            false,
+        ),
+        (
+            "(f) code 2",
+            Fake::Usage("usage (constructed)"),
+            "Refugium built a request that mr refuses as a usage error. This is a bug in \
+             Refugium; nothing was saved.",
+            Some("mr: usage (constructed)"),
+            true,
+        ),
+        (
+            "(g) code 0 None",
+            Fake::Code0None,
+            "Refugium built a request that mr refuses as a usage error. This is a bug in \
+             Refugium; nothing was saved.",
+            None,
+            true,
+        ),
+    ] {
+        let (mut m, mut node, sc, bytes) = minted();
+        let path = home.join("f.txt");
+        if save_first {
+            assert_eq!(m.save(&path, true), SaveResult::Saved);
+        }
+        api.fake(fake);
+        mint(&mut m, &mut node, &sc, &api);
+        kept(&m, case);
+        assert!(m.mint_gate(&node).enabled, "{case}: Mint enabled again");
+        assert_eq!(create::REFUSED_HEADING, "This Mint was refused");
+        let r = m
+            .refused()
+            .unwrap_or_else(|| panic!("{case}: no refusal panel"));
+        assert_eq!(r.lead()[0], lead, "{case}");
+        let r_lines: Vec<&str> = r.panel().lines().iter().map(|l| l.text.as_str()).collect();
+        if let Some(line) = line {
+            assert!(r_lines.contains(&line), "{case}: {r_lines:?}");
+        }
+        assert!(m.mint_shown().is_none(), "{case}: not in the card's place");
+        // Save writes exactly the kept card's panel lines.
+        assert_eq!(m.save_text().unwrap(), bytes, "{case}");
+        assert_eq!(m.save(&path, true), SaveResult::Saved);
+        assert_eq!(read(&path), bytes, "{case}");
+        assert!(!read(&path).contains("(constructed)"), "{case}");
+        // After this save, closing asks nothing in every case; before it,
+        // (e) asked and (f) did not.
+        assert!(!m.needs_close_question(), "{case}");
+    }
+    // (e)'s close question before any save.
+    let (mut m, mut node, sc, _) = minted();
+    api.fake(Fake::Refused("create refused (constructed)"));
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.needs_close_question(), "(e) asks");
+    // (f)'s: saved before the refusal, it asks nothing.
+    let (mut m, mut node, sc, _) = minted();
+    assert_eq!(m.save(&home.join("f2.txt"), true), SaveResult::Saved);
+    api.fake(Fake::Usage("usage (constructed)"));
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(!m.needs_close_question(), "(f) asks nothing");
+}
+
+#[test]
+fn create_waits_when_not_synced() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    open_step3(&mut m, &node, &api);
+    assert!(matches!(m.path_line(&node), PathLine::Paths { .. }));
+    assert!(m.mint_gate(&node).enabled);
+    let made = api.calls().len();
+    // Row R1 to a fake Balance read: Node not reachable.
+    balance_read_fails(&mut node, &sc, Failure::Http { status: 401 });
+    let g = m.mint_gate(&node);
+    assert!(!g.enabled);
+    assert_eq!(
+        g.reason.as_deref(),
+        Some(waits("Node not reachable").as_str())
+    );
+    assert_eq!(
+        m.path_line(&node),
+        PathLine::Waiting(path_waits("Node not reachable"))
+    );
+    assert_eq!(api.calls().len(), made, "no call");
+    // A Connect gives Synced: Mint enabled, step 3's path line shown again.
+    let sc2 = ScriptedCore::new().synced_but(
+        NOW,
+        Method::GetBlockchainInfo,
+        tip_reply(100, TIP_TIME as u64),
+    );
+    connect(&mut node, &sc2);
+    assert_eq!(node.state(), &NodeState::Synced);
+    assert!(m.mint_gate(&node).enabled);
+    assert!(matches!(m.path_line(&node), PathLine::Paths { .. }));
+}
+
+#[test]
+fn create_minted_kept_on_node_change() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    mint(&mut m, &mut node, &sc, &api);
+    let card = m.minted().unwrap().clone();
+    let bytes = m.save_text().unwrap();
+    // Row R13 to a fake Balance read.
+    balance_read_fails(&mut node, &sc, Failure::CookieChanged);
+    assert_eq!(m.minted(), Some(&card));
+    assert_eq!(m.save_text().unwrap(), bytes);
+    assert!(!m.mint_gate(&node).enabled, "Mint waits");
+    assert_eq!(
+        m.mint_gate(&node).reason.as_deref(),
+        Some(waits("Node not reachable").as_str())
+    );
+    // A Connect (row E25) giving Synced: the same card.
+    let sc2 = ScriptedCore::new().synced_but(
+        NOW,
+        Method::GetBlockchainInfo,
+        tip_reply(100, TIP_TIME as u64),
+    );
+    connect(&mut node, &sc2);
+    assert_eq!(m.minted(), Some(&card));
+    assert_eq!(m.save_text().unwrap(), bytes);
+    assert!(m.step_open(5));
+    assert!(m.mint_gate(&node).enabled);
+}
+
+// ---- step 5 -----------------------------------------------------------------
+
+/// The example minted, with its stdout.
+fn minted_example() -> (CreateModel, Vec<String>) {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    mint(&mut m, &mut node, &sc, &api);
+    let stdout: Vec<String> = m
+        .minted()
+        .unwrap()
+        .panel
+        .lines()
+        .iter()
+        .map(|l| l.text.clone())
+        .collect();
+    (m, stdout)
+}
+
+#[test]
+fn create_step5_kits() {
+    let (m, out) = minted_example();
+    let first = out.iter().position(|l| l.starts_with("kit ")).unwrap();
+    let end = out.iter().position(|l| l == "closing checklist:").unwrap();
+    let s = m.step5().unwrap();
+    assert_eq!(create::KITS_HEADING, "Kits");
+    assert_eq!(s.kits, out[first..end]);
+    assert_eq!(s.kits[0], "kit creator (creator):");
+}
+
+#[test]
+fn create_step5_closing_checklist() {
+    let (m, out) = minted_example();
+    let at = out.iter().position(|l| l == "closing checklist:").unwrap();
+    let s = m.step5().unwrap();
+    assert_eq!(create::CHECKLIST_HEADING, "Closing checklist");
+    assert_eq!(s.checklist[0], "closing checklist:");
+    assert!(s.checklist.len() > 1);
+    assert!(s.checklist[1..].iter().all(|l| l.starts_with("  ")));
+    assert_eq!(s.checklist, out[at..at + s.checklist.len()]);
+    // It ends at the first line that is not indented.
+    if let Some(next) = out.get(at + s.checklist.len()) {
+        assert!(!next.starts_with(' '), "{next}");
+    }
+}
+
+#[test]
+fn create_step5_mk_encode_note() {
+    let (m, _) = minted_example();
+    let s = m.step5().unwrap();
+    assert_eq!(
+        s.note,
+        "Make each mk1 plate's strings with the `mk encode` command shown, on the offline \
+         computer."
+    );
+    assert!(
+        s.kits
+            .iter()
+            .any(|l| l.starts_with("kit mk1 plate for seat @0: `mk encode "))
+    );
+}
+
+#[test]
+fn create_step5_token_names() {
+    let (m, _) = minted_example();
+    let s = m.step5().unwrap();
+    assert_eq!(s.tokens, ["creator: Ann", "heir1: Ben"]);
+}
+
+// ---- gating -------------------------------------------------------------------
+
+#[test]
+fn create_gating_order() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = CreateModel::new();
+    assert_eq!(m.current_step(), 1);
+    assert!(!m.step_open(2), "step 2 opens after step 1");
+    assert!(!m.open_step(2));
+    assert!(m.choose_preset("owner-heir"));
+    assert!(m.step_open(2));
+    assert!(!m.step_open(3), "step 3 opens after step 2");
+    let mut m = owner_heir();
+    assert!(m.step_open(3));
+    assert!(m.open_step(3));
+    assert!(m.open_step(4));
+    assert!(!m.step_open(5), "step 5 only when Minted");
+    m.edit_key(0, REC0);
+    m.edit_key(1, REC1);
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.step_open(5));
+    assert!(m.open_step(5));
+    // No CHIPID or revision id is asked anywhere.
+    for t in m.texts() {
+        assert!(!t.contains("CHIPID"), "{t}");
+        assert!(!t.to_lowercase().contains("revision id"), "{t}");
+    }
+}
+
+#[test]
+fn create_steps_6_to_9_disabled() {
+    let (m, _) = minted_example();
+    let rail = m.rail();
+    assert_eq!(rail.len(), 9);
+    for item in &rail[5..] {
+        assert!(!item.open, "step {}", item.number);
+        assert_eq!(
+            item.reason.as_deref(),
+            Some(
+                "Engraving, the closing sitting, signer registration and the first address are \
+                 not part of this version."
+            )
+        );
+    }
+    let mut m = m;
+    for n in 6..=9 {
+        assert!(!m.open_step(n));
+    }
+}
+
+#[test]
+fn create_request_fields_exhaustive() {
+    // Every field the steps do not set equals `CreateRequest::default()`'s
+    // (UI §8.3 "Fields left at their default"). A new field fails to compile.
+    let m = same_seed_fixture("2of3-heir");
+    let d = CreateRequest::default();
+    for (case, r) in [("Mint", m.mint_request(TIP)), ("path", m.path_request(TIP))] {
+        let CreateRequest {
+            template,
+            template_preset: _,
+            shapes,
+            room,
+            addendum_to,
+            supersedes,
+            replace,
+            card,
+            no_other_addenda,
+            no_other_retired_cards,
+            shape_flag_order,
+            root,
+            root_label_set_id,
+            root_first_card,
+            root_letters,
+            epochs,
+            delta_blocks,
+            delta_seconds,
+            height,
+            time,
+            keys,
+            round,
+            sibling,
+            sibling_keys,
+            no_other_cards_on_these_paths: _,
+            min_lead,
+            accept_deadline,
+            small_delta,
+            accept_stub_mismatch,
+            accept_tip,
+            slots,
+            preset: _,
+            anchor_height,
+            anchor_time,
+            seat_map: _,
+            word1,
+            accept_typed_letter,
+            same_seed,
+            lockup_slot,
+            lockup_no_window,
+            reorder_slot,
+            far_slot,
+            open_slot,
+            accept_set_end,
+            accept_anchor,
+            own_wallet,
+            check_all_epochs,
+            role: _,
+            heir_card: _,
+            seeds,
+            passphrase,
+            accept_12_word,
+            no_fingerprints,
+            horizon,
+            min_deposit,
+            bundle_card,
+            bundle_account,
+            hot_child,
+            hot,
+            hot_on,
+            hot_record,
+            hot_key,
+            hot_parent_passphrase,
+            hot_parent_fp,
+            retire_child,
+            first_hot_child,
+            compromised,
+            hot_cold_seed,
+            heir_holds_hot_path,
+            card_order,
+            key_owner,
+        } = r;
+        assert_eq!(template, d.template, "{case}");
+        assert_eq!(shapes, d.shapes, "{case}");
+        assert_eq!(room, d.room, "{case}");
+        assert_eq!(addendum_to, d.addendum_to, "{case}");
+        assert_eq!(supersedes, d.supersedes, "{case}");
+        assert_eq!(replace, d.replace, "{case}");
+        assert_eq!(card, d.card, "{case}");
+        assert_eq!(no_other_addenda, d.no_other_addenda, "{case}");
+        assert_eq!(no_other_retired_cards, d.no_other_retired_cards, "{case}");
+        assert_eq!(shape_flag_order, d.shape_flag_order, "{case}");
+        assert_eq!(root, d.root, "{case}");
+        assert_eq!(root_label_set_id, d.root_label_set_id, "{case}");
+        assert_eq!(root_first_card, d.root_first_card, "{case}");
+        assert_eq!(root_letters, d.root_letters, "{case}");
+        assert_eq!(epochs, d.epochs, "{case}");
+        assert_eq!(delta_blocks, d.delta_blocks, "{case}");
+        assert_eq!(delta_seconds, d.delta_seconds, "{case}");
+        assert_eq!(height, Some(TIP_HEIGHT), "{case}: the tip is set");
+        assert_eq!(time, Some(TIP_TIME), "{case}: the tip is set");
+        assert_eq!(keys.keys_file, d.keys.keys_file, "{case}");
+        assert_eq!(round, d.round, "{case}");
+        assert_eq!(sibling, d.sibling, "{case}");
+        assert_eq!(sibling_keys, d.sibling_keys, "{case}");
+        assert_eq!(min_lead, d.min_lead, "{case}");
+        assert_eq!(min_lead, 30, "{case}");
+        assert_eq!(accept_deadline, d.accept_deadline, "{case}");
+        assert_eq!(small_delta, d.small_delta, "{case}");
+        assert_eq!(accept_stub_mismatch, d.accept_stub_mismatch, "{case}");
+        assert_eq!(accept_tip, d.accept_tip, "{case}");
+        assert_eq!(slots, d.slots, "{case}");
+        assert_eq!(anchor_height, d.anchor_height, "{case}");
+        assert_eq!(anchor_time, d.anchor_time, "{case}");
+        assert_eq!(word1, d.word1, "{case}");
+        assert_eq!(accept_typed_letter, d.accept_typed_letter, "{case}");
+        // The four consents: unset until ticked.
+        assert_eq!(same_seed, d.same_seed, "{case}");
+        assert_eq!(lockup_slot, d.lockup_slot, "{case}");
+        assert_eq!(lockup_no_window, d.lockup_no_window, "{case}");
+        assert_eq!(reorder_slot, d.reorder_slot, "{case}");
+        assert_eq!(far_slot, d.far_slot, "{case}");
+        assert_eq!(open_slot, d.open_slot, "{case}");
+        assert_eq!(accept_set_end, d.accept_set_end, "{case}");
+        assert_eq!(accept_anchor, d.accept_anchor, "{case}");
+        assert_eq!(own_wallet, d.own_wallet, "{case}");
+        assert_eq!(check_all_epochs, d.check_all_epochs, "{case}");
+        assert_eq!(seeds.seeds, d.seeds.seeds, "{case}");
+        assert_eq!(seeds.seed_language, d.seeds.seed_language, "{case}");
+        assert_eq!(
+            seeds.accept_seed_language, d.seeds.accept_seed_language,
+            "{case}"
+        );
+        assert_eq!(passphrase, d.passphrase, "{case}");
+        assert_eq!(accept_12_word, d.accept_12_word, "{case}");
+        assert_eq!(no_fingerprints, d.no_fingerprints, "{case}");
+        assert_eq!(horizon, d.horizon, "{case}");
+        assert_eq!(min_deposit, d.min_deposit, "{case}");
+        assert_eq!(bundle_card, d.bundle_card, "{case}");
+        assert_eq!(bundle_account, d.bundle_account, "{case}");
+        assert_eq!(hot_child, d.hot_child, "{case}");
+        assert_eq!(hot, d.hot, "{case}");
+        assert_eq!(hot_on, d.hot_on, "{case}");
+        assert_eq!(hot_record, d.hot_record, "{case}");
+        assert_eq!(hot_key, d.hot_key, "{case}");
+        assert_eq!(hot_parent_passphrase, d.hot_parent_passphrase, "{case}");
+        assert_eq!(hot_parent_fp, d.hot_parent_fp, "{case}");
+        assert_eq!(retire_child, d.retire_child, "{case}");
+        assert_eq!(first_hot_child, d.first_hot_child, "{case}");
+        assert_eq!(compromised, d.compromised, "{case}");
+        assert_eq!(hot_cold_seed, d.hot_cold_seed, "{case}");
+        assert_eq!(heir_holds_hot_path, d.heir_holds_hot_path, "{case}");
+        assert_eq!(card_order, d.card_order, "{case}");
+        assert_eq!(key_owner, d.key_owner, "{case}");
+    }
+}
+
+#[test]
+fn create_network_signet() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    open_step3(&mut m, &node, &api);
+    mint(&mut m, &mut node, &sc, &api);
+    let mut m2 = same_seed_fixture("2of3-heir");
+    mint(&mut m2, &mut node, &sc, &api);
+    tick_at(&mut m2, Consent::SameSeed, &mut node, &sc, &api, TIP);
+    let calls = api.calls();
+    assert_eq!(calls.len(), 4);
+    assert!(
+        calls.iter().all(|c| c.network == MrNetwork::Signet),
+        "{calls:?}"
+    );
+    // The events the scripted Core saw: one tip read per Mint, nothing else.
+    let reads = sc
+        .events()
+        .iter()
+        .skip(4)
+        .filter(|e| {
+            matches!(
+                e,
+                Event::Call {
+                    method: Method::GetBlockchainInfo,
+                    ..
+                }
+            )
+        })
+        .count();
+    assert_eq!(reads, 3);
+}
