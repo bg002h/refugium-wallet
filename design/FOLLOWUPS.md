@@ -867,3 +867,16 @@ line reads "pending" until the owning thread files the primary entry.
 - M1 [build] `restore/run.rs` `item_6`: an import entry with no `success` field counts as failed with an empty message line; Core always sends `success`.
 - M2 [build] `watch_item5_scanning`'s 6-second no-call check runs on the synchronous pure model; D23-8's `round_no_call_on_mock_time` is the backstop.
 - N1 [build], N2 [build]: see the report.
+
+## gui-d23-6-whole-diff-deferred-minors
+
+- Tier: build/plan (lane D23, phase D23-6)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-gui-d23-6.md` (full text there); not fixed.
+- M1 [plan] `regtest_balance_split`'s values cannot catch the mutant its own row names.
+- M2 [plan] The no-call clauses (6 seconds, +61 minutes) are not exercised on the GUI timer.
+- M3 [plan] What Balance and Receive show in place of amounts and address: see the report.
+- M4 [build] Receive's Waiting state (STOP 2) draws a blank screen with no text.
+- M5 [plan] Holder work after S5-2 (STOP 1): the holder watches, then gets no address; goes in the D23-7 ratification batch to Brian.
+- N1 [build], N2 [build]: see the report.
