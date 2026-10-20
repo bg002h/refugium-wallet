@@ -453,7 +453,7 @@ line reads "pending" until the owning thread files the primary entry.
 - tests M-2 [D23-2]: `connect_timeout_is_10s` asserts a constant and `no_read_timeout` passes for any read timeout over 12 s; assert `read_timeout() == Ok(None)` and pass the connect timeout through an observed seam.
 - tests M-3 [D23-7]: `send_fee_field` has no value past `u64`, and the boundaries `1000.001` and `0.999` are absent.
 - tests M-4 [D23-3]: `create_step4_wrong_path_refusal` gives `REC1` (labelled `@1=`) in seat @0's field, which PMD-7h refuses before mr runs; say "`REC1`'s record without its `@1=` label". [done in D23-3's RED: the row gives `REC1`'s record without its label; its `--keys` legend part is D23-3 STOP 5]
-- tests M-5 [D23-4]: `check_plate_of_another_wallet` needs another wallet's plate the corpus lacks; name the fixture and how it is made, or STOP. [D23-4: fixture named and made, `OTHER1` (another wallet's key under the card's declared fingerprint) and `FOREIGN1` (its own fingerprint) in `crates/refugium-view/tests/restore_check.rs`; that mr 922027fe refuses `FOREIGN1` without a seat check too, against §12.1's JR-7 text, is D23-4 STOP 1, provisional]
+- tests M-5 [D23-4]: `check_plate_of_another_wallet` needs another wallet's plate the corpus lacks; name the fixture and how it is made, or STOP. [D23-4: fixture named and made, `OTHER1` (another wallet's key under the card's declared fingerprint) and `FOREIGN1` (its own fingerprint) in `crates/refugium-view/tests/restore_check.rs`; that mr 922027fe refuses `FOREIGN1` without a seat check too, against §12.1's JR-7 text, is D23-4 STOP 1, provisional] [decided by D23-4 STOP 1, BOUND (step 5's table; fixture option A, row `stop_1_foreign_plate_refused_either_way` added); JR-7's text: `gui-d23-4-stop-1-spec-text`]
 - tests M-6 [D23-6]: Receive item 4's "no value with code 0" case has no row; add a hand-built `Outcome` with code 0 and `None`.
 - tests M-7 [D23-6]: `balance_getbalances_line` with `getbalances` below the members' total gives a negative difference; sign and format undecided.
 - tests M-8 [D23-5]: race-dependent regtest rows (`regtest_restore_loading_and_loaded`, `regtest_rescan_during_import`, `regtest_restart_during_import`) need a fixture that holds the window open and a retry bound.
@@ -507,7 +507,7 @@ line reads "pending" until the owning thread files the primary entry.
 - build M-1 [D23-2]: the `regtest` gate's `cargo tree … -e normal,build,features` excludes dev-dependencies; add a `git grep -n 'test-regtest' -- '*Cargo.toml'` check.
 - build M-2 [D23-8]: no commit shape or owner for a signet-walk divergence that earns a change.
 - tests M-1 [D23-2]: Node screen Port: a text that is not a number from 1 to 65535 has no decided text or state. [decided by D23-2 STOP 1, PROVISIONAL: `gui-d23-2-provisional-stops`]
-- tests M-2 [D23-4]: "Line <n>" and "Entry <n>" after blank lines are dropped: whether `<n>` counts the dropped ones. [D23-4 STOP 2, provisional: `<n>` counts every line and entry shown, empty ones included; no row asserts it]
+- tests M-2 [D23-4]: "Line <n>" and "Entry <n>" after blank lines are dropped: whether `<n>` counts the dropped ones. [D23-4 STOP 2, provisional: `<n>` counts every line and entry shown, empty ones included; no row asserts it] [decided by D23-4 STOP 2, PROVISIONAL (A): `gui-d23-4-provisional-stops`; row `stop_2_numbers_count_empty_values`]
 - tests M-3 [D23-3]: §8.3 Tokens after a row is removed: whether later tokens renumber. [decided by D23-3 STOP 6, PROVISIONAL (renumber): `gui-d23-3-provisional-stops`]
 - tests M-4 [settled by draft 24 (MD24-9: row R10 has no Retry)]: R10's Retry and the facts.
 - tests M-5 [D23-3]: PMD-7i covers `-tr` only; Advanced with `classic` to Guided has no case. [done in D23-3: case in `create_step1_advanced_to_guided`]
@@ -719,6 +719,21 @@ line reads "pending" until the owning thread files the primary entry.
 - STOP 8 (a change to steps 1 to 3 while a Mint runs): every step 1 to 3 input disabled while a Mint job runs, with "Refugium is minting the card."; enabled during any other job. A Mint whose inputs changed while it ran still shows no result (defence). Alternative: A, inputs stay enabled and such a Mint's result is dropped; B (shows a card that does not match the inputs) is excluded. Switch: `CreateModel::inputs_gate` (always on for A) and `CreateBridge.inputs-enabled`; rows `stop_8_inputs_gate_during_mint`, `stop_8_inputs_disabled_during_mint`. **ratified by Brian 2026-10-20**.
 - Not provisional, for the spec thread: STOP 5 is BOUND by §4.1.1's legend rule, but §8.3's code 1 example and its journey row still say the wrong-path refusal shows "with the `--keys` legend", which mr's text at 94757414 and 922027fe does not produce. Filed as `gui-d23-3-stop-5-spec-text`.
 
+## gui-d23-4-provisional-stops
+
+- Tier: build (lane D23, phase D23-4)
+- Owner: Brian (ratify or switch)
+- Status: owed-to-brian
+- Owning phase: D23-4 (decided and built there; a switch is a later build commit)
+- Source: `design/agent-reports/gui-d23-4-stops-decided.md`, deciding
+  `gui-d23-4-stop-1.md` to `-stop-3.md` (STOP 1 is BOUND by §12.1's step 5
+  table and is not listed; its spec text is `gui-d23-4-stop-1-spec-text`).
+  Decided by the coordinator's decision agent under the D23 autonomy, not by
+  Brian.
+- STOP 2 (`<n>` in "Line <n>" / "Entry <n>" after a dropped empty value): `<n>` counts every line of Card strings and every Plate entry shown, blank lines and empty entries included (1 first). Alternative: B, count only the non-empty values. Switch: number the filtered values in `RestoreModel::card_lines` and in `RestoreModel::plate_refusal` / `plate_values`' `plate_check` calls; row `stop_2_numbers_count_empty_values`.
+- STOP 3(i) (what "not kept" keeps): a refused card line stays in the field as typed, its refusal under it, and gives no request value. Alternative: B, remove the refused lines when Check or step 2's Continue is pressed. Switch: clear them in `RestoreModel::begin_check` (and the step 2 Continue handler in `ui/round/restore.slint` / `RestoreBridge`); row `stop_3_refused_line_stays_typed`.
+- STOP 3(ii) (Check while a value is refused or no card line is given): Check disabled, beside it the first refusal's text (card lines, digest, plate entries, seat checks), and no text when only the card is missing; nothing sent. Alternative: B, a text of the spec thread's for both cases (e.g. for the missing card); or C, run with the refused values left out. Switch: B, give `RestoreModel::check_gate`'s `None` arm a reason; C, drop the `first_refusal` test in `RestoreModel::inputs`; row `stop_3_check_disabled_while_refused`.
+
 ## gui-d23-2-whole-diff-deferred-minors
 
 - Tier: build (lane D23, phase D23-2)
@@ -785,6 +800,15 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: the next UI spec erratum or draft
 - Source: `design/agent-reports/gui-d23-3-stops-decided.md` STOP 5 (BOUND) and `gui-d23-3-stop-5.md`; row `stop_5_wrong_path_refusal_no_keys_legend` (crates/refugium-view/tests/create_round.rs).
 - §8.3 "What step 4 shows from the `Outcome`", code 1's example ("… with the `--keys` legend line"), and the journey row "gives a record exported at another seat's path or network" ("mr's refusal (code 1) with the `--keys` legend") say the wrong-path refusal shows the `--keys` legend line. mr's text for it (`crates/mr-cli/src/create.rs:1567` at 94757414, and at the pin 922027fe) names no `--keys`, so §4.1.1's legend rule ("only the lines whose flag occurs"), which binds, gives no such line. The two clauses need correcting to match.
+
+## gui-d23-4-stop-1-spec-text
+
+- Tier: spec (UI spec draft 24, §12.1)
+- Owner: spec thread
+- Status: open
+- Owning phase: the next UI spec erratum or draft
+- Source: `design/agent-reports/gui-d23-4-stops-decided.md` STOP 1 (BOUND) and `gui-d23-4-stop-1.md`; rows `check_plate_of_another_wallet` and `stop_1_foreign_plate_refused_either_way` (crates/refugium-view/tests/restore_check.rs).
+- §12.1 "Journey decisions", step 3, "types a plate of another wallet": "with a seat check, mr refuses the key; without one, mr's verify last line says the seat is only filled (amber state)". At mr 922027fe a card that declares fingerprints (the restore set's: `mr create` prints "this card declares fingerprints") refuses another wallet's plate made the ordinary way at verify with or without seat checks, before any seat check is compared: "mr: the seating rule fails: plate 2 at seat @1's path m/270028'/1'/1' carries fingerprint 9a6a2580, but the card declares 5d388376 for seat @1: most likely another wallet's plate, …" (exit 1, both ways, re-run by the decision agent). The amber outcome needs a `--no-fingerprints` card, or a plate minted under the declared fingerprint over a foreign key. The GUI shows mr's state either way (step 5's table), so only the row's text needs correcting.
 
 ## fix-d23-rulings-whole-diff-deferred-minors
 
