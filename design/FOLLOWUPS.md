@@ -906,3 +906,11 @@ line reads "pending" until the owning thread files the primary entry.
 - M-2 [build] STOP 1 (b): a good Balance read under the same Watching shows the Review and Save again whatever the new amounts are (stale, not wrong); goes with the (b) item in the D23-7 ratification batch to Brian.
 - M-3 [build/decision] STOP 1 (a) cites a Balance/Receive read rule for a Build; the outcome (drop) is fail-closed.
 - N-1 [build], N-2 [build], N-3 [build]: see the report.
+
+## fix-deny-pin-whole-diff-deferred-minors
+
+- Tier: build (CI policy)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-fix-deny-pin.md` (full text there); not fixed.
+- M-1 [report] `fix-deny-pin-build.md` keeps its STOP-stage lines ("NOT committed", "PR number: none"), stale after ruling A was applied.
