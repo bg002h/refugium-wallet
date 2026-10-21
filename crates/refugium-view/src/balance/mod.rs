@@ -75,7 +75,7 @@ pub struct BalanceView {
     pub item: Option<u8>,
     /// That item's text, in order.
     pub lines: Vec<String>,
-    /// The first line (the doubt text, item 3) is shown in amber.
+    /// The first line (the rescan text, item 3) is shown in amber.
     pub amber: bool,
     /// The elapsed-time display's two lines, under the text (items 3, 4).
     pub elapsed: Vec<String>,
@@ -113,7 +113,7 @@ pub struct ReceiveView {
     pub state: ReceiveState,
     /// Its text, in place of the address.
     pub lines: Vec<String>,
-    /// The first line is shown in amber (Balance's doubt text).
+    /// The first line is shown in amber (Balance's rescan text).
     pub amber: bool,
     /// The elapsed-time display's lines, under Balance's text.
     pub elapsed: Vec<String>,
@@ -232,10 +232,10 @@ impl BalanceModel {
         let (item, lines) = match restore.amounts(node) {
             Amounts::NodeText(t) => (1, vec![t]),
             Amounts::CheckAgain => (2, vec![CHECK_AGAIN_TEXT.to_owned()]),
-            Amounts::Doubt => {
+            Amounts::Rescanning => {
                 v.amber = true;
                 v.elapsed = restore.step6(node, now).elapsed;
-                (3, vec![crate::restore::DOUBT_TEXT.to_owned()])
+                (3, vec![crate::restore::RESCAN_TEXT.to_owned()])
             }
             Amounts::RunInProgress => {
                 v.elapsed = restore.step6(node, now).elapsed;

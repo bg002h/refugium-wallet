@@ -9,6 +9,7 @@
 //! every call waits as long as Core takes.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use mr_codec::api::WatchDescriptor;
 use refugium_node::core::{Core, Method};
@@ -17,6 +18,8 @@ use refugium_node::node::{Clock, Node, NodeValues, Ticket};
 use refugium_node::reply::{self, Reply};
 use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
+
+use super::scan_record::{self, RecordKey, ScanRecords, Unwritable};
 
 /// At most this many objects per `importdescriptors` call (§12.1 item 6).
 pub const IMPORT_BATCH: usize = 1_000;
@@ -37,9 +40,10 @@ pub enum Progress {
     /// cleared, mr's line and the import text show, the elapsed-time display
     /// starts.
     Importing,
-    /// Item 5a, before its first `rescanblockchain` call: the doubt text,
-    /// the elapsed-time display starts.
-    Rescan5a,
+    /// Item 5c, before its first `rescanblockchain` call: "scanned" is
+    /// cleared, the rescan text shows, the elapsed-time display starts
+    /// (rescan ruling 2026-10-21).
+    Rescan,
     /// Item 7, before each further `rescanblockchain` pass.
     ScanningAgain,
 }
@@ -59,8 +63,15 @@ pub struct RunCall {
     pub(crate) ticket: Ticket,
     pub(crate) wallet: String,
     pub(crate) descriptors: Vec<WatchDescriptor>,
-    /// The session fact "scanned", read for item 5.
+    /// Started from "Rescan the chain" (row E35): item 5c rescans when
+    /// nothing is missing (rescan ruling 2026-10-21).
+    pub(crate) rescan: bool,
+    /// The session fact "scanned" when the run started: when it does not
+    /// hold, item 5 looks for an earlier session's scan end (erratum D24-E6).
     pub(crate) scanned: bool,
+    /// The scan record (STOP 1 ruled): read at item 5; a pending line when
+    /// an import or rescan starts, the end at row E13 (whole-diff r1 C1).
+    pub(crate) records: Arc<dyn ScanRecords>,
     /// Whether item 3 shows the wallet-file screen before a creation.
     pub(crate) screen: bool,
     pub(crate) resume: Resume,
@@ -70,6 +81,15 @@ impl RunCall {
     /// The values the job uses ("Which values a job uses").
     pub fn values(&self) -> &NodeValues {
         self.ticket.values()
+    }
+
+    /// The scan record's key: this Connect's port and cookie file, and N.
+    fn record_key(&self) -> RecordKey {
+        RecordKey {
+            port: self.values().port,
+            cookie_file: self.values().cookie_file.clone(),
+            wallet: self.wallet.clone(),
+        }
     }
 }
 
@@ -84,9 +104,19 @@ pub(crate) enum Outcome {
     Scanning(u32),
     /// Item 6 (row E14): each failed entry's `error.message`.
     ImportFailed(Vec<String>),
-    /// Item 8: rows E12 (`scanned` false) and E13 (`scanned` true: it sets
-    /// "scanned").
-    Watching { scanned: bool },
+    /// Item 8: rows E11 and E12 (`completed` false: no scan ran) and E13
+    /// (`completed` true: an import or item 5c's rescan ended without an
+    /// error, with Core's RPC evidence of its end, so it sets "scanned").
+    /// An import or rescan that returned without an error but without that
+    /// evidence gives `completed` false: Watching with the offer, the
+    /// pending line kept (whole-diff r1 C1). `recent`: item 5 found an earlier
+    /// session's scan end within 24 hours (erratum D24-E6), which also sets
+    /// "scanned".
+    Watching { completed: bool, recent: bool },
+    /// Rows E38 (`rescan`: item 5c) and E39 (item 6): N's pending line
+    /// could not be written or read back, so no scan started and nothing
+    /// changed (whole-diff r2 I1).
+    RecordUnwritable { refusal: Unwritable, rescan: bool },
     /// A reply ended it (rows E18, E22): the reply is in the job's end.
     Ended,
     /// A result the run cannot read: Core refused, as for a body that is not
@@ -131,6 +161,13 @@ fn members(raw: &RawValue) -> Option<HashMap<String, Box<RawValue>>> {
 
 fn value(raw: &RawValue) -> Option<Value> {
     serde_json::from_str(raw.get()).ok()
+}
+
+/// `getwalletinfo`'s `lastprocessedblock.height` (Core 26.0 and 31.1).
+fn last_processed(info: &HashMap<String, Box<RawValue>>) -> Option<u64> {
+    info.get("lastprocessedblock")
+        .and_then(|r| value(r))
+        .and_then(|v| v.get("height").and_then(Value::as_u64))
 }
 
 /// `floor(x × 100)` of a JSON number's decimal text, never through `f64`.
@@ -179,6 +216,7 @@ struct Steps<'a, 'r> {
     job: JobRun<'a>,
     call: &'r RunCall,
     report: &'r mut dyn FnMut(Progress),
+    clock: &'a dyn Clock,
 }
 
 /// Why the steps stopped early.
@@ -213,11 +251,26 @@ impl Steps<'_, '_> {
 
     /// `getwalletinfo`'s `txcount` (item 7's reads).
     fn txcount(&mut self) -> Step<u64> {
+        Ok(self.txcount_info()?.0)
+    }
+
+    /// `getwalletinfo`'s `txcount`, and its members.
+    fn txcount_info(&mut self) -> Step<(u64, HashMap<String, Box<RawValue>>)> {
         let info = self.walletinfo()?;
-        info.get("txcount")
+        let n = info
+            .get("txcount")
             .and_then(|r| value(r))
             .and_then(|v| v.as_u64())
-            .ok_or(Stop::Outcome(Outcome::Unreadable(Method::GetWalletInfo)))
+            .ok_or(Stop::Outcome(Outcome::Unreadable(Method::GetWalletInfo)))?;
+        Ok((n, info))
+    }
+
+    /// `rescanblockchain` with no arguments: its `stop_height`, `None` when
+    /// null or absent ("May be null in rare cases if there was a reorg",
+    /// Core 26.0 and 31.1 help).
+    fn rescan_pass(&mut self) -> Step<Option<u64>> {
+        let raw = self.call(true, Method::RescanBlockchain, vec![])?;
+        Ok(value(&raw).and_then(|v| v.get("stop_height").and_then(Value::as_u64)))
     }
 
     /// Items 2 and 3: N loaded, or `Outcome::WalletFile` at the screen.
@@ -340,17 +393,77 @@ impl Steps<'_, '_> {
         Ok(())
     }
 
-    /// Item 7's passes, then the cookie read after its last reply.
-    fn item_7(&mut self, before: u64) -> Step<()> {
+    /// Item 7's passes, then the cookie read after its last reply. `stop`:
+    /// item 5c's pass's `stop_height` (none for an import). Gives whether
+    /// Core's RPC evidence of the scan's end holds (whole-diff r1 C1, rule
+    /// 1): each `rescanblockchain` pass's `stop_height` is at or past the
+    /// `lastprocessedblock` height of the `getwalletinfo` after it, and the
+    /// last `getwalletinfo` shows `scanning` false.
+    fn item_7(&mut self, before: u64, stop: Option<Option<u64>>) -> Step<bool> {
         let mut before = before;
-        let mut last = self.txcount()?;
-        while last > before {
+        let mut stop = stop;
+        let mut evidence = true;
+        let (mut last, mut info) = self.txcount_info()?;
+        loop {
+            if let Some(s) = stop {
+                evidence &= matches!((s, last_processed(&info)), (Some(s), Some(h)) if s >= h);
+            }
+            if last <= before {
+                break;
+            }
             (self.report)(Progress::ScanningAgain);
-            self.call(true, Method::RescanBlockchain, vec![])?;
+            stop = Some(self.rescan_pass()?);
             before = last;
-            last = self.txcount()?;
+            (last, info) = self.txcount_info()?;
         }
-        self.job.check_cookie().map_err(|_| Stop::Reply)
+        evidence &= info.get("scanning").map(|r| r.get().trim()) == Some("false");
+        self.job.check_cookie().map_err(|_| Stop::Reply)?;
+        Ok(evidence)
+    }
+
+    /// Whether the scan record shows a scan of N that ended within 24 hours
+    /// (UI §12.1 "The scan's end from earlier sessions"; never while N's line
+    /// is pending; Core's debug.log is never read). No Core call.
+    fn recent_end(&self) -> bool {
+        scan_record::recent_scan_end(
+            self.call.records.as_ref(),
+            &self.call.record_key(),
+            self.clock.now(),
+        )
+    }
+
+    /// A scan is about to start (item 6's import, item 5c's rescan): N's
+    /// line becomes pending, before "scanned" is cleared, until row E13
+    /// (whole-diff r1 C1: a scan cut off, or one whose item 7 never ran, does
+    /// not count). When the line cannot be written or read back, the run
+    /// ends here with no scan and nothing changed (rows E38 and E39,
+    /// whole-diff r2 I1).
+    fn pending_start(&self, rescan: bool) -> Step<()> {
+        self.call
+            .records
+            .pending(&self.call.record_key())
+            .map_err(|refusal| Stop::Outcome(Outcome::RecordUnwritable { refusal, rescan }))
+    }
+
+    /// Row E13: the scan and item 7 ended without an error (its cookie read
+    /// included); record its end, replacing the pending line.
+    fn record_end(&self) {
+        self.call
+            .records
+            .record(&self.call.record_key(), self.clock.now());
+    }
+
+    /// Item 8 after an import or item 5c's rescan: row E13 (the end
+    /// recorded, "scanned" set) only with Core's RPC evidence (rule 1);
+    /// otherwise Watching with the offer and the pending line kept.
+    fn scan_ended(&self, evidence: bool) -> Outcome {
+        if evidence {
+            self.record_end();
+        }
+        Outcome::Watching {
+            completed: evidence,
+            recent: false,
+        }
     }
 
     fn all(&mut self) -> Step<Outcome> {
@@ -358,22 +471,30 @@ impl Steps<'_, '_> {
         self.item_4()?;
         let missing = self.item_5()?;
         if missing.is_empty() {
-            if self.call.scanned {
-                // 5b (row E12).
-                return Ok(Outcome::Watching { scanned: false });
+            if !self.call.rescan {
+                // 5a or 5b (rows E11, E12): no rescan by itself (rescan
+                // ruling 2026-10-21); an earlier session's recent end gives
+                // 5b (STOP 1 ruled); the model decides the offer.
+                let recent = !self.call.scanned && self.recent_end();
+                return Ok(Outcome::Watching {
+                    completed: false,
+                    recent,
+                });
             }
-            // 5a (row E11).
+            // 5c (row E36): "Rescan the chain" was pressed.
             let before = self.txcount()?;
-            (self.report)(Progress::Rescan5a);
-            self.call(true, Method::RescanBlockchain, vec![])?;
-            self.item_7(before)?;
-            return Ok(Outcome::Watching { scanned: true });
+            self.pending_start(true)?;
+            (self.report)(Progress::Rescan);
+            let stop = self.rescan_pass()?;
+            let evidence = self.item_7(before, Some(stop))?;
+            return Ok(self.scan_ended(evidence));
         }
         let before = self.txcount()?;
+        self.pending_start(false)?;
         (self.report)(Progress::Importing);
         self.item_6(&missing)?;
-        self.item_7(before)?;
-        Ok(Outcome::Watching { scanned: true })
+        let evidence = self.item_7(before, None)?;
+        Ok(self.scan_ended(evidence))
     }
 }
 
@@ -390,6 +511,7 @@ pub fn run_watch(
             job: JobRun::new(&call.ticket, core, clock),
             call: &call,
             report,
+            clock,
         };
         let outcome = match steps.all() {
             Ok(o) | Err(Stop::Outcome(o)) => o,

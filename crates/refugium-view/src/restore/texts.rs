@@ -108,11 +108,39 @@ pub fn scanning_text(p: u32) -> String {
     )
 }
 
-/// §12.1 item 5a: the doubt text (amber).
-pub const DOUBT_TEXT: &str = "Refugium cannot be sure Bitcoin Core has found every payment to \
-this setup: its wallet was set up before Refugium last connected to Bitcoin Core, or its last \
-import or scan did not finish. Bitcoin Core is scanning the whole chain for it again (hours \
-without `-blockfilterindex=1`). Amounts and addresses show when it ends.";
+/// §12.1 item 5a: the rescan offer (amber; rescan ruling 2026-10-21,
+/// PROVISIONAL wording).
+pub const OFFER_TEXT: &str = "Refugium has no record that Bitcoin Core finished a scan of the \
+chain for this setup's wallet in this session or the last 24 hours. If a scan was cut short, \
+amounts and addresses can miss payments. A rescan scans the whole chain again: hours without \
+`-blockfilterindex=1`, and amounts and addresses wait until it ends. You can go on watching \
+without one.";
+
+/// §12.1 item 5a, row E35: the offer's button.
+pub const RESCAN_LABEL: &str = "Rescan the chain";
+
+/// §12.2 "The offer note": Balance, Receive and Send while the offer stands
+/// (amber; rescan ruling 2026-10-21, PROVISIONAL wording).
+pub const OFFER_NOTE: &str = "Refugium has no record that Bitcoin Core finished a scan of the \
+chain for this setup's wallet in this session or the last 24 hours, so these amounts and \
+addresses can miss payments. Restore, step 6, offers a rescan.";
+
+/// §12.1 item 5c: while the rescan the holder asked for runs (amber).
+pub const RESCAN_TEXT: &str = "Bitcoin Core is scanning the whole chain for this setup's wallet \
+again, as you asked (hours without `-blockfilterindex=1`). Amounts and addresses show when it \
+ends.";
+
+/// §12.1 rows E38 and E39 ("The scan record", whole-diff r2 I1): the scan
+/// record's pending line could not be written or read back, so no scan
+/// started (PROVISIONAL wording). `path` is the record file's, `reason` the
+/// OS error's text or the read-back's.
+pub fn record_unwritable_text(path: &str, reason: &str) -> String {
+    format!(
+        "Refugium could not write its scan record, {path}: {reason}. It did not start the scan: \
+         without that record, a scan cut short could later count as finished. Free space on that \
+         disk, or make that folder writable for your user account, then try again."
+    )
+}
 
 /// §12.1 item 6: while an import call runs.
 pub const IMPORTING_TEXT: &str =

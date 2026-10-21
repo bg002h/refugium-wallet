@@ -61,6 +61,19 @@ fn run_watch_with(
     sc.clear();
 }
 
+/// A new session's wallet at Watching with the rescan offer ("scanned" not
+/// held, nothing missing; rescan ruling 2026-10-21), Balance not read.
+fn offered_b() -> (BalanceModel, RestoreModel, Node, ScriptedCore) {
+    let (mut node, sc) = connected();
+    let mut m = restore_set();
+    check_fast(&mut m, &mut node, &sc);
+    script_watching_run(&sc);
+    watch(&mut m, &mut node, &sc);
+    sc.clear();
+    assert_eq!(m.step6(&node, Duration::ZERO).lines, [OFFER]);
+    (BalanceModel::new(), m, node, sc)
+}
+
 // ---- BAL-1 ---------------------------------------------------------------------------
 
 #[test]
@@ -145,22 +158,21 @@ fn balance_shown_only_when() {
         );
     }
 
-    // (3) While item 5a's rescan runs: the doubt text, in amber, with the
-    // elapsed-time display under it.
+    // (3) While item 5c's rescan runs ("Rescan the chain", rescan ruling
+    // 2026-10-21): the rescan text, in amber, with the elapsed-time display
+    // under it.
     {
-        let (b, mut m, mut node, sc) = amounts_a();
-        reconnect(&mut node);
-        check_fast(&mut m, &mut node, &sc);
+        let (b, mut m, mut node, sc) = offered_b();
         listed(&sc);
         items_4_5(&sc, &desc_texts(&descriptors()));
         sc.reply(Method::GetWalletInfo, walletinfo(0));
         let go = sc.hold();
         sc.reply(Method::RescanBlockchain, rescan_ok());
         sc.reply(Method::GetWalletInfo, walletinfo(0));
-        let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
+        let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_rescan(n));
         live.wait_call(&sc, Method::RescanBlockchain, &mut m, Duration::ZERO);
         let v = view(&b, &m, &node);
-        assert_item(&v, 3, &owned(&[DOUBT]), "(3) the doubt text");
+        assert_item(&v, 3, &owned(&[RESCAN]), "(3) the rescan text");
         assert!(v.amber, "(3) in amber");
         assert_eq!(v.elapsed, elapsed(0, 0), "(3) the elapsed-time display");
         go.send(()).unwrap();
@@ -771,25 +783,27 @@ fn balance_no_amount_read_before_watching() {
             "E12: B"
         );
     }
-    // Case E13 after item 5a's rescan: a Connect, then Check and "Watch this
-    // setup": "scanned" not held, nothing missing.
+    // Case E13 after item 5c's rescan: the offer (a new session's wallet,
+    // "scanned" not held), amounts A read, then "Rescan the chain" (rescan
+    // ruling 2026-10-21).
     {
-        let (mut b, mut m, mut node, sc) = amounts_a();
+        let (mut b, mut m, mut node, sc) = offered_b();
+        script_read_a(&sc);
+        read(&mut b, &m, &mut node, &sc).unwrap();
+        sc.clear();
         let a = view(&b, &m, &node).sums.unwrap();
-        reconnect(&mut node);
-        check_fast(&mut m, &mut node, &sc);
         listed(&sc);
         items_4_5(&sc, &desc_texts(&descriptors()));
         sc.reply(Method::GetWalletInfo, walletinfo(0));
         let go = sc.hold();
         sc.reply(Method::RescanBlockchain, rescan_ok());
         sc.reply(Method::GetWalletInfo, walletinfo(0));
-        let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
+        let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_rescan(n));
         live.wait_call(&sc, Method::RescanBlockchain, &mut m, Duration::ZERO);
         assert_eq!(
             view(&b, &m, &node).item,
             Some(3),
-            "E13: while 5a rescans, item 3"
+            "E13: while 5c rescans, item 3"
         );
         go.send(()).unwrap();
         live.finish(&mut m, &mut node, Duration::ZERO);

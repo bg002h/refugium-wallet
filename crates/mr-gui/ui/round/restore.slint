@@ -314,7 +314,9 @@ component Step6 inherits VerticalLayout {
         alignment: start;
         for a[i] in RestoreBridge.s6-actions: WizButton {
             label: a.label;
-            primary: i == 0;
+            // At Watching the one button is the rescan offer's: Continue
+            // stays the primary (rescan ruling 2026-10-21).
+            primary: i == 0 && RestoreBridge.s6-kind != 4;
             enabled: a.enabled;
             reason: a.reason;
             clicked => { RestoreBridge.s6-action(i); }

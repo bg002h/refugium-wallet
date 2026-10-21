@@ -56,10 +56,16 @@ pub const RUN_LINE: &str = "Bitcoin Core is setting up this setup's wallet. Rest
 seat checks can change when it ends.";
 pub const WALLET_FILE: &str = "Bitcoin Core's wallet file will hold every public key, address, \
 balance and transaction of this setup, unencrypted.";
-pub const DOUBT: &str = "Refugium cannot be sure Bitcoin Core has found every payment to this \
-setup: its wallet was set up before Refugium last connected to Bitcoin Core, or its last import \
-or scan did not finish. Bitcoin Core is scanning the whole chain for it again (hours without \
-`-blockfilterindex=1`). Amounts and addresses show when it ends.";
+/// §12.1 item 5c: the rescan text (rescan ruling 2026-10-21).
+pub const RESCAN: &str = "Bitcoin Core is scanning the whole chain for this setup's wallet \
+again, as you asked (hours without `-blockfilterindex=1`). Amounts and addresses show when it \
+ends.";
+/// §12.1 item 5a: the rescan offer (rescan ruling 2026-10-21).
+pub const OFFER: &str = "Refugium has no record that Bitcoin Core finished a scan of the chain \
+for this setup's wallet in this session or the last 24 hours. If a scan was cut short, amounts \
+and addresses can miss payments. A rescan scans the whole chain again: hours without \
+`-blockfilterindex=1`, and amounts and addresses wait until it ends. You can go on watching \
+without one.";
 pub const IMPORTING: &str =
     "Bitcoin Core is importing this setup's descriptors and scanning the chain for them.";
 pub const BLOCKFILTER: &str = "a node with `-blockfilterindex=1` (Core v25 or later) makes the \
@@ -385,13 +391,19 @@ pub fn check_fast(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
 
 // ---- step 6's replies -------------------------------------------------------------
 
-/// `getwalletinfo` on a usable watch wallet, `scanning` false.
+/// `getwalletinfo` on a usable watch wallet, `scanning` false, its
+/// `lastprocessedblock` at the tip Check reads ([`TIP_HEIGHT`]).
 pub fn walletinfo(txcount: u64) -> Value {
     json!({
         "walletname": N, "private_keys_enabled": false, "descriptors": true,
         "scanning": false, "txcount": txcount,
+        "lastprocessedblock": { "hash": TIP_HASH, "height": TIP_HEIGHT },
     })
 }
+
+/// A block hash for [`walletinfo`]'s `lastprocessedblock` (its value is not
+/// read).
+pub const TIP_HASH: &str = "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514";
 
 pub fn listdescriptors(d: &[String]) -> Value {
     let v: Vec<Value> = d.iter().map(|x| json!({ "desc": x })).collect();
@@ -457,8 +469,8 @@ pub fn script_import_run(sc: &ScriptedCore) {
     import_all(sc, descriptors().len());
 }
 
-/// A whole run on a loaded N holding every descriptor, "scanned" not held:
-/// item 5a's rescan, Watching (E13).
+/// A whole run from "Rescan the chain" (row E35) on a loaded N holding
+/// every descriptor: item 5c's rescan, Watching (E36, E13).
 pub fn script_rescan_run(sc: &ScriptedCore) {
     listed(sc);
     items_4_5(sc, &desc_texts(&descriptors()));
@@ -470,6 +482,12 @@ pub fn script_rescan_run(sc: &ScriptedCore) {
 pub fn script_watching_run(sc: &ScriptedCore) {
     listed(sc);
     items_4_5(sc, &desc_texts(&descriptors()));
+}
+
+/// "Rescan the chain" (row E35), run on this thread.
+pub fn rescan_now(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
+    let mut core = sc.clone();
+    m.rescan(node, &mut core, &CLOCK, Duration::ZERO).unwrap();
 }
 
 /// "Watch this setup" (row E5), run on this thread.
