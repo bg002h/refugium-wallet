@@ -205,3 +205,146 @@ Notes on the gate:
  scripts/regtest.sh                              |   2 +-
  26 files changed, 1232 insertions(+), 280 deletions(-)
 ```
+
+## Fold: STOP 1 ruling
+
+**Ruling.** Brian, 2026-10-21, verbatim: "Look in debug.log; time is usually recorded there. But also
+store time manually as in A". Binding. "As in A" was relayed by the coordinator as: Refugium stores,
+in its config folder, the wallet name and the time its last scan finished. Commits:
+- 1a021e3: merge of origin/main (PR 40 took D24-E5);
+- the renumbering commit before it: this erratum D24-E5 -> **D24-E6** everywhere, including this report;
+- 1d16d58: spec fold;
+- c591ea9: RED;
+- 6cee103: GREEN.
+
+### What it does
+- **When.** At item 5, the run looks for an earlier session's scan end. This happens when nothing
+  is missing, the run did not start from "Rescan the chain", and "scanned" does not hold. It reads
+  two sources, and the newest end wins:
+  - Refugium's **scan record**;
+  - Core's `debug.log`.
+- **Recent.** An end is recent when it is not after now and at most 86,400 s before now, by this
+  computer's clock. A recent end gives item 5b (no offer) and sets "scanned".
+- **Writing the record.** Row E13 writes it: an import or a rescan ended without an error, after
+  item 7's cookie read.
+- **A scan's start cancels earlier ends.**
+  - When an import or a rescan starts, N's record line is removed (as "scanned" is cleared).
+  - In `debug.log`, only N's latest whole-chain scan counts.
+  - So a scan that was cut off cancels an earlier end. That scan may have added descriptors the
+    earlier scan did not cover.
+  - The first GREEN attempt lacked this rule, and two existing rows caught it:
+    `run_e11_offer_no_rescan` and `receive_shown_only_when`, each in its E14 case. The spec and
+    FOLLOWUPS were updated in the GREEN commit.
+- **No Core call.** `debug.log` is a file read.
+- **Who writes the file.**
+  - Only the production child (`child.rs`) writes the record to disk, and only with a real node.
+  - `RestoreModel::new()`, `shell::install` and the scripted-Core test hook keep an in-memory
+    store. So the xvfb no-write test and the other tests write nothing.
+
+### Core facts (debug.log), checked against source and real logs
+- **Source.** `src/wallet/wallet.cpp`: v31.1 L1871 `Rescan started from block %s... (%s)`;
+  L1997 `Rescan aborted at block %d. Progress=%f`; L2000 `Rescan interrupted by shutdown request
+  at block %d. Progress=%f`; L2003 `Rescan completed in %15dms`. v26.0 has the same lines at
+  L1840, L1958, L1961 and L1964.
+- **Prefix.** Each line is prefixed `[<wallet LogName>]`: `WalletLogPrintf` is
+  `LogInfo("[%s] %s", LogName(), …)`, at v31.1 wallet.h L938-940.
+- **Log location.** `-debuglogfile` defaults to `debug.log` in the net-specific datadir
+  (init/common.cpp L29, L49).
+- **Real logs.**
+  - On the signet walk's log (31.1): `2026-10-21T06:27:26Z [watch-c28a084c] Rescan completed in
+    74033ms`, preceded by `Rescan started from block
+    00000008819873e925422c1ff0f99f7cc9bbb232af63a077a480a3633bee1ef6... (slow variant inspecting all
+    blocks)`, which is the signet genesis block.
+  - On regtest, Core 26.0 and 31.1 logged the identical pair for both `importdescriptors`
+    (timestamp 0) and `rescanblockchain`, starting at the regtest genesis block
+    `0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206`.
+
+### PROVISIONAL choices (FOLLOWUPS `rescan-offer-provisional`)
+- **Config folder.**
+  - Linux and other Unix: `$XDG_CONFIG_HOME/refugium/scan-records`, else `~/.config/refugium/scan-records`.
+  - macOS: `~/Library/Application Support/Refugium/scan-records`.
+  - Windows: `%APPDATA%\Refugium\scan-records`.
+- **Record form.**
+  - First line `refugium scan records 1`, then one line per (port, cookie file, wallet):
+    `<unix>\t<port>\t<wallet>\t<cookie file>`.
+  - The file is replaced through a temporary file and a rename.
+  - Failures are silent. The file holds no secret.
+- **Where debug.log is.** `debug.log` in the folder of the latest Connect's cookie file.
+  `-debuglogfile` and `-rpccookiefile` are not followed.
+- **debug.log unreadable** (remote node, permissions, a folder, missing): the scan record decides
+  alone, silently.
+- **What counts in debug.log.**
+  - Only N's latest whole-chain scan: its start line names the genesis block.
+  - It ends with N's next `Rescan completed` line, with no `Bitcoin Core version v`, abort or
+    interrupt line first.
+  - A whole-chain scan that was cut off cancels earlier ends.
+  - Catch-up scans neither count nor cancel.
+  - Lines without a timestamp do not count.
+- **When "recent" is judged.** Once, at item 5. A found end sets "scanned" for the rest of the
+  session.
+- **STOP 2** stays provisional. The record is keyed by the same port and cookie file.
+
+### Rows (rescan ruling 2026-10-21, STOP 1 ruled)
+
+| Row | RED (c591ea9) | GREEN (6cee103) |
+|---|---|---|
+| `rescan_ruling_record_within_24h_no_offer` | fails | passes |
+| `rescan_ruling_log_within_24h_no_offer` | fails | passes |
+| `rescan_ruling_both_older_offers` | fails | passes |
+| `rescan_ruling_log_unreadable_record_decides` | fails | passes |
+| `rescan_ruling_record_written_on_success_only` | fails | passes |
+| `rescan_ruling_record_path` | passes (pure path rule) | passes |
+| `regtest_rescan_ruling_earlier_session_sources` (Core 31.1 and 26.0) | fails on 31.1 | passes on both |
+
+Mutants run against the rescan_offer rows; all four were killed:
+- any start counts as whole-chain: killed by `_log_within_24h_`;
+- 24 h off by one: killed by `_record_within_24h_` and `_log_within_24h_`;
+- no record drop at a scan's start: killed by `_record_written_on_success_only`;
+- a cut scan not cancelling: killed by `_log_within_24h_`.
+
+**Regtest rows rewritten** because a new session now finds Core's own log line:
+- `regtest_restore_second_session_offers` and `regtest_rescan_ruling_offer_then_one_rescan` move
+  `debug.log` away first. Core keeps writing to the moved file.
+- `regtest_scanning_ends_run`: Check again now gives no offer, because the external whole-chain
+  scan's end is in `debug.log`.
+
+`scripts/regtest.sh` now expects:
+- 16 rows on Core 31.1;
+- 3 rows on Core 26.0, which adds `regtest_rescan_ruling_earlier_session_sources` to its filter.
+
+### Gate (on 6cee103; logs `/scratch/code/shibboleth/rw-fix-rescan-offer-logs/gate/`)
+
+```
+fmt exit=0 (2s)
+nextest exit=0 (94s)
+doc exit=0 (3s)
+clippy exit=0 (36s)
+clippy-win exit=0 (35s)
+deny exit=0 (1s)
+codec exit=0 (1s)
+codec-self exit=0 (0s)
+unwrap exit=0 (70s)
+xvfb exit=0 (36s)
+regtest31 exit=1 (13s)
+regtest26 exit=0 (4s)
+regtest-clippy exit=0 (1s)
+tree exit=0 (0s)
+toml exit=0 (0s)
+rows exit=0 (40s)
+regtest-rows exit=0 (6s)
+done
+regtest31-rerun exit=0
+nextest:      523 tests run: 523 passed, 5 skipped
+xvfb:         5 tests run: 5 passed
+regtest:      Core 310100: first run 15/16 (regtest_amount_strings_accepted: bitcoind never
+              started, "Could not locate RPC credentials"; untouched by this PR), re-run of
+              the job alone: 16 of 16 rows passed; Core 260000: 3 of 3 rows passed
+rows:         13 tests run: 13 passed (12 rescan_offer + rescan_ruling_offer_on_step6)
+regtest-rows: 3 tests run: 3 passed (Core 31.1)
+```
+
+The flake is logged in `/scratch/code/papercuts.md`.
+
+### diff
+- Fold, 9a0850d..6cee103, excluding main's merge:  51 files changed, 7088 insertions(+), 153 deletions(-).
+- Whole PR against origin/main:  30 files changed, 2551 insertions(+), 291 deletions(-).
