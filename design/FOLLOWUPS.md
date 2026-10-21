@@ -1100,3 +1100,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: ownerless
 - Source: whole-diff r1, `design/agent-reports/whole-diff-ci-g13-pre-merge.md` (full text there); not fixed. I-1 and I-2 are folded in the coordinator's scripts (refugium-coordinator a48c3872).
 - M-1 (G-13 dispatched even when CI failed), M-2 (dispatched run can be missed; refusal names the wrong cause), M-3 (merged tree never G-13'd when main has moved), M-4 (docs-only PR spends a G-13 run and is refused), N-1 (cancelled G-13 run reported as FAILED): see the report.
+
+## ci-g13-dedicated-runner-r1-deferred-minors
+
+- Tier: CI (PR 46)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-ci-g13-dedicated-runner.md` (full text there); not fixed.
+- M1 (ci.yml comments say a stopped G-13 run "no longer touches this workspace"; false for branches without #46), M2 (three heavy jobs on a 16 GB VM until the 24 GB cold start), N1 (g13.yml line 11 still says its runners are ci.yml's): see the report.
