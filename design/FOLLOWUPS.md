@@ -971,6 +971,36 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: whole-diff r1, `design/agent-reports/whole-diff-fix-deny-pin.md` (full text there); not fixed.
 - M-1 [report] `fix-deny-pin-build.md` keeps its STOP-stage lines ("NOT committed", "PR number: none"), stale after ruling A was applied.
 
+## walk1-provisional-wordings
+
+- Tier: spec text (UI draft 24 erratum D24-E5), built in the walk1 fixes PR
+- Owner: Brian (ratify or reword)
+- Status: owed-to-brian
+- Owning phase: walk1 fixes (written and built there; a rewording is a later build commit with its erratum)
+- Source: the signet walk's M-2; `design/agent-reports/walk1-im-build.md`.
+- D24-E5 (§4.2.1 jobs table, row Run; §12.1 row E2): while a run waits at item 3's screen (the wallet file) for the holder's answer, the Run's line, shown beside every disabled job input and on Restore steps 1 to 4, Create's Mint and §12.2 item 4.
+  - Old: "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends."
+  - New: "Refugium is waiting for your answer about Bitcoin Core's wallet file: open Restore, step 6, and press 'Create the wallet' or 'Back'. The card, plates and seat checks can change after that."
+  - State unchanged (the run is in progress, row E2: fields and job inputs stay disabled). Alternatives: other words; or the new line on Restore steps 1 to 4 only, keeping the old line elsewhere. Switch: `refugium_node::job::RUN_WAITS_LINE`; `Node::set_run_waits` / `job_line` for the scope; rows `walk1_m2_wallet_file_wait_line` (crates/mr-gui/tests/round_screens.rs), `run_e02_open_step_during_job_disabled` and `run_e07_create_the_wallet` (crates/refugium-view/tests/restore_run.rs).
+
+## walk1-provisional-stops
+
+- Tier: build (walk1 fixes)
+- Owner: Brian (ratify or switch)
+- Status: owed-to-brian
+- Owning phase: walk1 fixes (decided and built there; a switch is a later build commit)
+- Source: `design/agent-reports/walk1-im-stop-1.md` and `walk1-im-stop-2.md`, decided by the implementer as recommended under the brief's STOP rule, not by Brian.
+- STOP 1 (M-3: disabled buttons report enabled over AT-SPI; cause `accesskit_atspi_common` 0.19.1 under the Slint pin, fixed upstream by 0.21.0): option A, a workspace patch, `third_party/accesskit_atspi_common` (crates.io 0.19.1 plus upstream's `state()` hunk) through `[patch.crates-io]`. Alternative: B, no patch, a FOLLOWUPS item closed by the Slint upgrade. Switch: delete `third_party/accesskit_atspi_common`, its `[patch.crates-io]` and `exclude` lines in the root `Cargo.toml`, run `cargo update -w --offline`; row `walk1_m3_atspi_disabled_button_state` (crates/mr-gui/tests/atspi_state.rs) then fails. Drop the patch at any Slint upgrade that brings 0.21 or later.
+- STOP 2 (I-1: "the spec's minimum window", which the spec does not name): option B, Save and "Watch this setup" reached by Tab at 1512 x 1230 and 720 x 1080 (`NARROW`). At the AppWindow minimum, 360 x 560, the fixed 280 px step rail leaves the page 80 px and Create's rail pushes the status bar off the window (walk N-8): the N-8 fix re-runs `walk1_i1_save_by_tab_from_copy_all` and `walk1_i1_watch_by_tab_from_copy_all` at 360 x 560 (add it to `WALK1_SIZES`).
+
+## walk1-im-whole-diff-deferred-minors
+
+- Tier: build (signet walk 1 fixes, PR 40)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-walk1-im.md` (full text there); not fixed.
+- M-1, M-2, M-3, M-4, N-1, N-2: see the report.
+
 ## rescan-offer-provisional
 
 - Tier: spec + build (spec erratum D24-E6; branch `fix/rescan-offer`)

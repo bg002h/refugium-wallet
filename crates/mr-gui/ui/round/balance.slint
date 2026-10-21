@@ -6,7 +6,7 @@
 import { Theme } from "../theme.slint";
 import { ActionNotice, Heading, IceButton } from "../widgets.slint";
 import { WizButton } from "../wizard/parts.slint";
-import { MrPanel, PanelView, RoundBridge } from "parts.slint";
+import { MrPanel, PanelView, RoundBridge, RoundPage } from "parts.slint";
 import { Route, ShellBridge } from "../bridge.slint";
 import { NodeActions, NodeBridge } from "node.slint";
 
@@ -139,7 +139,7 @@ component MemberRow inherits VerticalLayout {
     }
 }
 
-export component BalanceScreen inherits Flickable {
+export component BalanceScreen inherits RoundPage {
     property <bool> show-empty: false;
     content-height: body.preferred-height;
     body := VerticalLayout {
@@ -222,7 +222,7 @@ export component BalanceScreen inherits Flickable {
     }
 }
 
-export component ReceiveScreen inherits Flickable {
+export component ReceiveScreen inherits RoundPage {
     content-height: body.preferred-height;
     body := VerticalLayout {
         padding: 32px;

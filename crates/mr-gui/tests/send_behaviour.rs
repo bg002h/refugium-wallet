@@ -292,7 +292,7 @@ fn send_screen_builds_and_saves() {
             .any(|l| l == &format!("{change}: 0.00049859 sBTC (Change, back to this setup)")),
         "{review:?}"
     );
-    assert!(has_label(&app, &format!("{PAY}: 0.00150000 sBTC")));
+    assert!(common::shows_line(&app, &format!("{PAY}: 0.00150000 sBTC")));
 
     // Save unsigned PSBT…: the in-app dialog, the PSBT's bytes.
     press(&app, "Save unsigned PSBT…");

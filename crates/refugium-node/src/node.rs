@@ -278,6 +278,8 @@ pub struct Node {
     session_tip: Option<Tip>,
     lock: JobLock,
     results_epoch: u64,
+    /// The Run holds the lock while it waits at §12.1 item 3's screen.
+    run_waits: bool,
 }
 
 impl Node {
@@ -294,6 +296,7 @@ impl Node {
             session_tip: None,
             lock: JobLock::default(),
             results_epoch: 0,
+            run_waits: false,
         }
     }
 
@@ -407,16 +410,32 @@ impl Node {
         self.lock.running()
     }
 
-    /// The running job's line.
+    /// The running job's line: the jobs table's, except the Run's while it
+    /// waits at §12.1 item 3's screen (D24-E5).
     pub fn job_line(&self) -> Option<&'static str> {
-        self.lock.running().map(JobKind::line)
+        self.lock.running().map(|r| self.line_of(r))
+    }
+
+    fn line_of(&self, running: JobKind) -> &'static str {
+        if running == JobKind::Run && self.run_waits {
+            crate::job::RUN_WAITS_LINE
+        } else {
+            running.line()
+        }
+    }
+
+    /// The run holding the lock waits at §12.1 item 3's screen for the
+    /// holder's answer (`true`), or goes on (`false`). Ending or abandoning
+    /// the job clears it.
+    pub fn set_run_waits(&mut self, waits: bool) {
+        self.run_waits = waits && self.lock.running() == Some(JobKind::Run);
     }
 
     fn begin(&mut self, resolve: &dyn Fn() -> PathBuf, start_up: bool) -> Result<Ticket, Refusal> {
         if let Some(running) = self.lock.running() {
             return Err(Refusal::Busy {
                 running,
-                line: running.line(),
+                line: self.line_of(running),
             });
         }
         let port = self.port().ok_or(Refusal::PortInvalid)?;
@@ -478,7 +497,7 @@ impl Node {
         if let Some(running) = self.lock.running() {
             return Err(Refusal::Busy {
                 running,
-                line: running.line(),
+                line: self.line_of(running),
             });
         }
         let (NodeState::Synced, Some(latest)) = (&self.state, &self.latest) else {
@@ -509,12 +528,14 @@ impl Node {
         if let Some(tip) = end.tip {
             self.session_tip = Some(tip);
         }
+        self.run_waits = false;
         self.lock.release(ticket.token);
     }
 
     /// A started job that never ran (its thread could not start): the lock is
     /// given back and nothing else changes.
     pub fn abandon(&mut self, ticket: Ticket) {
+        self.run_waits = false;
         self.lock.release(ticket.token);
     }
 

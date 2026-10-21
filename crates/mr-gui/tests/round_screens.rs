@@ -955,9 +955,10 @@ fn round_screens_accessible_names() {
     );
 }
 
-/// What Tab stops at: every control, and every line of selectable text (a
-/// read-only text input: the panel "What mr printed", Send's Review), which
-/// takes keyboard focus so its text can be selected and copied.
+/// What Tab stops at: every control, and every selectable text (a read-only
+/// text input: the panel "What mr printed", Send's Review, each one text
+/// holding all its lines, walk1 I-1), which takes keyboard focus so its text
+/// can be selected and copied.
 fn stops(app: &AppWindow) -> Vec<Node> {
     common::dump(app)
         .into_iter()
@@ -3089,8 +3090,8 @@ fn round_fields_take_seed_rule() {
 /// names D23-8 its backstop): the panel "What mr printed" at the widget
 /// (UI §4.1.1): a `mr: ` line also shows at the panel's top as an amber
 /// notice with its warning icon, a `warning: ` line has the amber icon, a
-/// plain line has none, and every line is selectable text (a read-only
-/// text input, not a label).
+/// plain line has none, and the lines are selectable text (one read-only
+/// text input holding them all, not labels: walk1 I-1).
 #[test]
 fn mr_panel_widget_lines() {
     use mr_gui::ui::RoundPartsWindow;
@@ -3130,34 +3131,37 @@ fn mr_panel_widget_lines() {
         let s = e.size();
         (p.x, p.y, s.width, s.height)
     };
-    // Each line: selectable text.
-    let mut line_boxes = Vec::new();
-    for line in [
+    // The lines: one selectable text, in order, verbatim.
+    let lines = [
         "set id: c28a084c0fcb06a1",
         "warning: key @0 alone spends now",
         "mr: no --keys",
-    ] {
-        let e = ElementHandle::find_by_accessible_label(&w, line)
-            .find(|e| e.type_name().as_deref() == Some("TextInput"))
-            .unwrap_or_else(|| panic!("{line:?} is not a selectable text line"));
-        assert_eq!(e.accessible_read_only(), Some(true), "{line:?}: read-only");
-        assert_eq!(e.accessible_value().as_deref(), Some(line), "{line:?}");
-        line_boxes.push((line, bx(&e)));
-    }
-    // The warning icon on the `warning: ` line's row only.
+    ];
+    let text = lines.join("\n");
+    let e = ElementHandle::find_by_accessible_label(&w, &text)
+        .find(|e| e.type_name().as_deref() == Some("TextInput"))
+        .expect("the lines are one selectable text");
+    assert_eq!(e.accessible_read_only(), Some(true), "read-only");
+    assert_eq!(e.accessible_value().as_deref(), Some(text.as_str()));
+    let text_box = bx(&e);
+    // The warning icon on the `warning: ` line's band only: a band per
+    // line, top to bottom.
     let rows = boxes("PanelRow");
-    for (line, b) in &line_boxes {
-        let row = rows
-            .iter()
-            .find(|r| inside(**r, *b))
-            .unwrap_or_else(|| panic!("{line:?} is in no panel row"));
+    assert_eq!(rows.len(), lines.len(), "a band per line");
+    let mut line_boxes = Vec::new();
+    for (line, row) in lines.iter().zip(&rows) {
         let has_icon = icons.iter().any(|i| inside(*row, *i));
         assert_eq!(
             has_icon,
             line.starts_with("warning: "),
             "{line:?}: the amber warning icon"
         );
+        line_boxes.push((line, *row));
     }
+    assert!(
+        (rows[0].1 - text_box.1).abs() < 0.5,
+        "the bands start at the text's top"
+    );
     // The `mr: ` line at the panel's top: an amber notice with its icon,
     // above the panel's lines.
     let notices = boxes("ActionNotice");
@@ -3205,4 +3209,482 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
             out.push(p);
         }
     }
+}
+
+// ---- walk1 I-1, M-1 to M-3: the signet walk's fixes --------------------------
+
+/// The window sizes the walk's keyboard reach is checked at: the walk's
+/// 1512 x 1230, and the narrow window the keyboard-reach tests use
+/// (`mr_gui::screenshot::NARROW`, tests/scroll.rs). The spec names no minimum
+/// window. At the AppWindow's own minimum (360 x 560) the round screens'
+/// fixed 280 px step rail leaves the page 80 px, and Create's rail is taller
+/// than the window and pushes the status bar off it (walk1 N-8, a later PR):
+/// walk1-im STOP 2.
+const WALK1_SIZES: [(f32, f32); 2] = [(1512.0, 1230.0), (720.0, 1080.0)];
+
+/// The scrolled content's area: below the flow's header, above the footer.
+fn content_area(app: &AppWindow) -> Result<(f32, f32), String> {
+    let edge = |name: &str| {
+        ElementHandle::find_by_element_type_name(app, name)
+            .next()
+            .ok_or_else(|| format!("no {name} on {:?}", route(app)))
+    };
+    let h = edge("StartFlowHeader")?;
+    let top = h.absolute_position().y + h.size().height;
+    let bottom = edge("Footer")?.absolute_position().y;
+    Ok((top, bottom))
+}
+
+/// Run the window's queued work once (a `changed` handler included).
+fn pump_once() {
+    slint::quit_event_loop().unwrap();
+    slint::run_event_loop_until_quit().unwrap();
+}
+
+/// Tab from the window's start until the ring is on `target`. Returns the
+/// labels focused, in order, ending with `target`, and each Tab whose ring
+/// was not in view (inside the content area; for a stop taller than that
+/// area, its top inside it).
+fn tab_until(
+    app: &AppWindow,
+    target: &str,
+    max: usize,
+) -> Result<(Vec<String>, Vec<String>), String> {
+    let mut seen = Vec::new();
+    let mut out_of_view = Vec::new();
+    for _ in 0..max {
+        common::tab(app.window());
+        pump_once();
+        pump_once();
+        let n = focused(app)
+            .map_err(|e| format!("after Tab {}: {e}; seen {seen:?}", seen.len() + 1))?;
+        let (top, bottom) = content_area(app)?;
+        let ring = common::focus_rings(app)[0];
+        let off = if ring.3 > bottom - top {
+            ring.1 < top - 0.5 || ring.1 > bottom - 40.0
+        } else {
+            ring.1 < top - 0.5 || ring.1 + ring.3 > bottom + 0.5
+        };
+        if n.label != "Back to start" && off {
+            out_of_view.push(format!(
+                "Tab {}: the ring on {:?} at {ring:?} is outside the content area {top}..{bottom}",
+                seen.len() + 1,
+                n.label
+            ));
+        }
+        seen.push(n.label.clone());
+        if n.label == target {
+            return Ok((seen, out_of_view));
+        }
+    }
+    Err(format!(
+        "{target:?} not reached in {max} Tabs; seen {seen:?}"
+    ))
+}
+
+/// The Tabs from the first "Copy all" to `target`, against the bound: each
+/// panel costs two stops, its "Copy all" and its one text, so `target` is
+/// reached within two Tabs per "Copy all" passed. Then every ring on the way
+/// must have been in view.
+fn copy_all_reach(app: &AppWindow, target: &str) -> Result<(), String> {
+    let (seen, out_of_view) = tab_until(app, target, 400)?;
+    let first = seen
+        .iter()
+        .position(|l| l == "Copy all")
+        .ok_or_else(|| format!("no \"Copy all\" before {target:?}: {seen:?}"))?;
+    let presses = seen.len() - 1 - first;
+    let panels = seen[first..].iter().filter(|l| *l == "Copy all").count();
+    if presses > 2 * panels {
+        return Err(format!(
+            "{target:?} took {presses} Tabs from the first \"Copy all\" past {panels} panel(s) \
+             (bound {})",
+            2 * panels
+        ));
+    }
+    if !out_of_view.is_empty() {
+        return Err(format!("rings out of view: {out_of_view:?}"));
+    }
+    Ok(())
+}
+
+/// Create step 4 Minted with UI §8.3's example card, on a fresh window.
+fn minted_example() -> AppWindow {
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    create_step4(&app);
+    sc.reply(Method::GetBlockchainInfo, tip());
+    press(&app, "Mint");
+    pump_until(&app, "the Mint", idle);
+    let c = app.global::<CreateBridge>();
+    assert!(c.get_minted(), "not Minted: {}", c.get_job_text());
+    assert_eq!(c.get_set_id(), "c28a084c0fcb06a1", "the §8.3 example card");
+    app
+}
+
+/// Restore step 5 Checked with the restore set, on a fresh window.
+fn checked_restore_set() -> AppWindow {
+    let sc = ScriptedCore::new().synced(now());
+    add_check(&sc);
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    checked(&app);
+    app
+}
+
+#[test]
+fn walk1_i1_save_by_tab_from_copy_all() {
+    let mut failures = Vec::new();
+    for (w, h) in WALK1_SIZES {
+        let app = minted_example();
+        app.window().set_size(slint::LogicalSize::new(w, h));
+        match copy_all_reach(&app, "Save as text file…") {
+            Ok(()) => {}
+            Err(e) => failures.push(format!("Create step 4 at {w}x{h}: {e}")),
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "\"Save as text file…\" by Tab from \"Copy all\" (UI §5.5, §8.3):\n{}",
+        failures.join("\n")
+    );
+}
+
+#[test]
+fn walk1_i1_watch_by_tab_from_copy_all() {
+    let mut failures = Vec::new();
+    for (w, h) in WALK1_SIZES {
+        let app = checked_restore_set();
+        app.window().set_size(slint::LogicalSize::new(w, h));
+        match copy_all_reach(&app, "Watch this setup") {
+            Ok(()) => {}
+            Err(e) => failures.push(format!("Restore step 5 at {w}x{h}: {e}")),
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "\"Watch this setup\" by Tab from \"Copy all\" (UI §5.5, §12.1):\n{}",
+        failures.join("\n")
+    );
+}
+
+#[test]
+fn walk1_i1_one_stop_per_panel() {
+    // Every screen of the tour: the selectable texts that take Tab focus are
+    // at most one per panel (its "Copy all") and one for Send's Review.
+    let mut failures = Vec::new();
+    tour(|name, app| {
+        let nodes = common::dump(app);
+        let texts = nodes
+            .iter()
+            .filter(|n| n.role == AccessibleRole::Text && n.type_name == "TextInput")
+            .count();
+        let panels = nodes
+            .iter()
+            .filter(|n| n.role == AccessibleRole::Button && n.label == "Copy all")
+            .count();
+        let review = usize::from(
+            route(app) == Route::RoundSend && app.global::<SendBridge>().get_has_review(),
+        );
+        if texts > panels + review {
+            failures.push(format!(
+                "{name}: {texts} selectable text stops for {panels} panel(s) and {review} Review"
+            ));
+        }
+    });
+    assert!(
+        failures.is_empty(),
+        "one Tab stop per panel (walk1 I-1):\n{}",
+        failures.join("\n")
+    );
+}
+
+/// The panel's lines in one read-only text input, the warning icon on the
+/// `warning: ` line's band, at that line's height (walk1 I-1).
+#[test]
+fn walk1_i1_panel_text_and_icons() {
+    use mr_gui::ui::RoundPartsWindow;
+    use refugium_view::mr_panel::{LegendContext, Panel};
+    init();
+    let w = RoundPartsWindow::new().unwrap();
+    w.window().set_size(slint::LogicalSize::new(420.0, 900.0));
+    mr_gui::round_fields::install(&w, Rc::new(mr_gui::clipboard::SystemClipboard::default()));
+    // A token with no space in it, longer than the panel is wide (mr's
+    // `printf` lines carry one), and a long warning line.
+    let token = format!(
+        "printf '%s\\n' '[{}]'",
+        "{\"desc\":\"wsh(pk(tpubD6NzVbkrYhZ4X))\"},".repeat(12)
+    );
+    let long = "warning: key @0 alone spends now; the heir's key spends from height 1,260,000 \
+                (about 2042-10-04) and every later epoch of this card";
+    let panel = Panel::new(
+        &format!("set id: c28a084c0fcb06a1\ncard digest: 7cd98b1f15bf0b1b\n{token}\n"),
+        "",
+        &format!("{long}\nmr: no --keys\n"),
+    );
+    w.set_panel(mr_gui::round_fields::panel_view(
+        &panel,
+        LegendContext::Default,
+    ));
+    w.show().unwrap();
+    let all = panel.copy_all();
+    let inputs: Vec<ElementHandle> = ElementHandle::find_by_element_type_name(&w, "TextInput")
+        .filter(|e| e.accessible_read_only() == Some(true))
+        .collect();
+    assert_eq!(inputs.len(), 1, "one read-only text input for the panel");
+    let input = &inputs[0];
+    assert_eq!(input.accessible_value().as_deref(), Some(all.as_str()));
+    // Inside the window: nothing pushes the panel wider than it.
+    let right = input.absolute_position().x + input.size().width;
+    assert!(
+        right <= 420.5,
+        "the panel's text reaches x = {right}, past the window"
+    );
+    let bands: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(&w, "PanelRow").collect();
+    assert_eq!(bands.len(), 5, "a band per line");
+    // The bands stack over the text input, line by line: together exactly
+    // its height, so each band's top is its line's top.
+    let ip = input.absolute_position();
+    let total: f32 = bands.iter().map(|b| b.size().height).sum();
+    assert!(
+        (total - input.size().height).abs() < 0.5,
+        "the bands' heights {total} vs the text's {}",
+        input.size().height
+    );
+    assert!((bands[0].absolute_position().y - ip.y).abs() < 0.5);
+    // The token and the long warning line wrap at this width: their bands
+    // are taller.
+    assert!(
+        bands[2].size().height > bands[0].size().height * 3.0,
+        "the token wraps"
+    );
+    assert!(
+        bands[3].size().height > bands[0].size().height * 1.5,
+        "the long line wraps"
+    );
+    let icons: Vec<(f32, f32)> = ElementHandle::find_by_element_type_name(&w, "Icon")
+        .map(|e| (e.absolute_position().y, e.size().height))
+        .collect();
+    for (i, b) in bands.iter().enumerate() {
+        let (y, h) = (b.absolute_position().y, b.size().height);
+        let has = icons
+            .iter()
+            .any(|(iy, ih)| *iy >= y - 0.5 && iy + ih <= y + h + 0.5);
+        assert_eq!(has, i == 3, "band {i}: the amber warning icon");
+    }
+}
+
+/// The stop after `n` in tree order (the Tab order on these screens).
+fn stop_after(app: &AppWindow, n: &Node) -> Node {
+    let all = stops(app);
+    let i = all
+        .iter()
+        .position(|s| key_of(s) == key_of(n))
+        .unwrap_or_else(|| panic!("{n:?} is not a stop"));
+    all[(i + 1) % all.len()].clone()
+}
+
+#[test]
+fn walk1_m1_pick_keeps_focus() {
+    // Create step 2, one row: pick a role, tick a seed letter and pick the
+    // heir's card, each with Space; the focus stays on that control, and
+    // Tab goes on to the same row's next stop.
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    to_start(&app);
+    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    let b = app.global::<CreateBridge>();
+    b.invoke_choose_preset("owner-heir".into());
+    assert!(b.invoke_open_step(2));
+    b.invoke_add_participant();
+    let mut failures = Vec::new();
+    for (label, role) in [
+        ("Heir", AccessibleRole::Tab),
+        ("B", AccessibleRole::Checkbox),
+        ("Open", AccessibleRole::Tab),
+    ] {
+        let mut before = None;
+        for _ in 0..200 {
+            common::tab(app.window());
+            match focused(&app) {
+                Ok(n) if n.label == label && n.role == role => {
+                    before = Some(n);
+                    break;
+                }
+                Ok(_) => {}
+                Err(e) => panic!("Tab to {label:?}: {e}"),
+            }
+        }
+        let before = before.unwrap_or_else(|| panic!("Tab never reached {label:?}"));
+        common::press(app.window(), " ");
+        pump_for(Duration::from_millis(20));
+        // The row's controls may move (its token appears with its role), so
+        // the control is told by its label and role.
+        let now = match focused(&app) {
+            Ok(n) if n.label == before.label && n.role == before.role => n,
+            other => {
+                failures.push(format!("Space on {label:?}: the focus is now {other:?}"));
+                continue;
+            }
+        };
+        let next = stop_after(&app, &now);
+        common::tab(app.window());
+        match focused(&app) {
+            Ok(n) if key_of(&n) == key_of(&next) => {}
+            other => failures.push(format!(
+                "Tab after Space on {label:?}: {other:?}, not the row's next stop {:?}",
+                next.label
+            )),
+        }
+    }
+    let row = slint::Model::row_data(&b.get_rows(), 0).unwrap();
+    assert!(row.is_heir, "the row took the role Heir");
+    assert!(
+        failures.is_empty(),
+        "keyboard focus after a pick (UI §5.5, walk1 M-1):\n{}",
+        failures.join("\n")
+    );
+}
+
+const RUN_LINE: &str = "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends.";
+const RUN_WAITS_LINE: &str = "Refugium is waiting for your answer about Bitcoin Core's wallet file: open Restore, step 6, and press 'Create the wallet' or 'Back'. The card, plates and seat checks can change after that.";
+
+/// Restore at item 3's screen (the wallet file), the run waiting for the
+/// holder's answer.
+fn at_wallet_file(sc: &ScriptedCore) -> AppWindow {
+    add_check(sc);
+    sc.reply(Method::ListWallets, json!([]));
+    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
+    let app = app_with(sc, &TestClock::default());
+    start_up(&app);
+    checked(&app);
+    press(&app, "Watch this setup");
+    pump_until(&app, "the wallet-file screen", |a| {
+        a.global::<RestoreBridge>().get_s6_kind() == 2
+    });
+    app
+}
+
+#[test]
+fn walk1_m2_wallet_file_wait_line() {
+    let sc = ScriptedCore::new().synced(now());
+    let app = at_wallet_file(&sc);
+    let r = app.global::<RestoreBridge>();
+    let mut failures = Vec::new();
+    // Steps 2 to 4 (row E2): their fields disabled, with the run's waiting
+    // line (D24-E5), never "Bitcoin Core is setting up …".
+    for step in [2, 3, 4] {
+        assert!(r.invoke_open_step(step));
+        if r.get_inputs_enabled() {
+            failures.push(format!("step {step}: the fields are enabled"));
+        }
+        if r.get_inputs_reason() != RUN_WAITS_LINE || !has_label(&app, RUN_WAITS_LINE) {
+            failures.push(format!(
+                "step {step}: the line is {:?}",
+                r.get_inputs_reason()
+            ));
+        }
+        if has_label(&app, RUN_LINE) {
+            failures.push(format!(
+                "step {step}: shows \"Bitcoin Core is setting up …\""
+            ));
+        }
+    }
+    // Step 5's Check and the Node screen's Connect: the same line.
+    assert!(r.invoke_open_step(5));
+    if r.get_check_reason() != RUN_WAITS_LINE {
+        failures.push(format!("Check: {:?}", r.get_check_reason()));
+    }
+    if app.global::<NodeBridge>().get_job_line() != RUN_WAITS_LINE {
+        failures.push(format!(
+            "the Node screen: {:?}",
+            app.global::<NodeBridge>().get_job_line()
+        ));
+    }
+    // "Back" at the wallet-file screen (row E8): the run ends, the line goes.
+    assert!(r.invoke_open_step(6));
+    press(&app, "Back");
+    assert_eq!(r.get_s6_kind(), 0, "Watch this setup again");
+    assert!(r.invoke_open_step(2));
+    if !r.get_inputs_enabled() || !r.get_inputs_reason().is_empty() {
+        failures.push(format!(
+            "after Back: enabled {}, line {:?}",
+            r.get_inputs_enabled(),
+            r.get_inputs_reason()
+        ));
+    }
+    assert!(
+        failures.is_empty(),
+        "a run waiting at the wallet-file screen (walk1 M-2, D24-E5):\n{}",
+        failures.join("\n")
+    );
+}
+
+#[test]
+fn walk1_m3_disabled_buttons_accessible_state() {
+    // Each button the walk found, disabled and then enabled; the testing
+    // backend reads what Slint puts in its AccessKit tree
+    // (tests/atspi_state.rs checks the AT-SPI side).
+    let sc = ScriptedCore::new().synced(now());
+    add_check(&sc);
+    sc.reply(Method::ListWallets, json!([]));
+    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    let mut failures = Vec::new();
+    let mut want = |app: &AppWindow, label: &str, enabled: bool, when: &str| match by_role(
+        app,
+        AccessibleRole::Button,
+        label,
+    ) {
+        Some(e) if e.accessible_enabled() == Some(enabled) => {}
+        Some(e) => failures.push(format!(
+            "{label:?} {when}: accessible enabled {:?}, want {enabled}",
+            e.accessible_enabled()
+        )),
+        None => failures.push(format!("{label:?} {when}: no such button")),
+    };
+    create_step4(&app);
+    want(&app, "Mint", true, "with the keys given");
+    restore_step5(&app);
+    want(&app, "Watch this setup", false, "before a Check");
+    want(&app, "Check", true, "before a Check");
+    press(&app, "Check");
+    pump_until(&app, "the Check", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
+    });
+    want(&app, "Watch this setup", true, "after a Check");
+    press(&app, "Watch this setup");
+    pump_until(&app, "the wallet-file screen", |a| {
+        a.global::<RestoreBridge>().get_s6_kind() == 2
+    });
+    let r = app.global::<RestoreBridge>();
+    assert!(r.invoke_open_step(5));
+    want(&app, "Check", false, "while the run waits");
+    to_start(&app);
+    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    let c = app.global::<CreateBridge>();
+    assert!(c.invoke_open_step(4));
+    want(&app, "Mint", false, "while a Restore run waits");
+    to_start(&app);
+    by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+    assert!(r.invoke_open_step(6));
+    press(&app, "Back");
+    to_start(&app);
+    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    assert!(c.invoke_open_step(4));
+    want(&app, "Mint", true, "after the run ended");
+    sc.reply(Method::GetBlockchainInfo, tip());
+    press(&app, "Mint");
+    pump_until(&app, "the Mint", idle);
+    assert!(c.get_minted(), "not Minted: {}", c.get_job_text());
+    want(&app, "Print…", false, "on a Minted card");
+    want(&app, "Save as text file…", true, "on a Minted card");
+    assert!(
+        failures.is_empty(),
+        "disabled buttons report disabled (UI §5.5, walk1 M-3):\n{}",
+        failures.join("\n")
+    );
 }

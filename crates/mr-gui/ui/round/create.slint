@@ -5,7 +5,7 @@
 import { Theme } from "../theme.slint";
 import { ActionNotice, FocusRing, Heading, IceButton } from "../widgets.slint";
 import { ModeTab, RailStep, WizButton, WizStepState } from "../wizard/parts.slint";
-import { GuardedField, MrPanel, MrWorking, PanelView } from "parts.slint";
+import { GuardedField, MrPanel, MrWorking, PanelView, RoundPage } from "parts.slint";
 import { NodeBridge, NodeOpener } from "node.slint";
 
 export struct CrPreset {
@@ -556,7 +556,7 @@ export component CreateScreen inherits Rectangle {
                 Muted { text: CreateBridge.steps-reason; }
             }
         }
-        Flickable {
+        RoundPage {
             horizontal-stretch: 1;
             content-height: body.preferred-height;
             body := VerticalLayout {

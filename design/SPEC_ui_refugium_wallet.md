@@ -317,6 +317,25 @@
 > removing `heir2` and adding an heir gives `heir2` again). Why: Brian 2026-10-20 (B,
 > lowest free number reused); "numbered in the order the rows were added" no longer
 > holds once a number is reused.
+> **Draft 24 erratum D24-E5** (PROVISIONAL: written by the GUI build that fixes the
+> signet walk's M-2, not yet ruled by Brian; record
+> `design/agent-reports/walk1-im-build.md`, FOLLOWUPS `walk1-provisional-wordings`;
+> §4.2.1 "One Core job at a time", jobs table, row Run, and §12.1 row E2): while a run
+> waits at §12.1 step 6 item 3's screen for the holder's answer (rows E7 and E8), the
+> Run's line is "Refugium is waiting for your answer about Bitcoin Core's wallet
+> file: open Restore, step 6, and press 'Create the wallet' or 'Back'. The card,
+> plates and seat checks can change after that." in place of "Bitcoin Core is
+> setting up this setup's wallet. The card, plates and seat checks can change when it
+> ends." The state is unchanged: the run is still in progress (§12.1 "waiting at item
+> 3's screen is part of it"), so every input that starts a job and Restore steps 2 to
+> 4's fields stay disabled (row E2). Why: nothing runs while the run waits, so the
+> Run's line told a holder who left step 6 that Bitcoin Core was at work, and did not
+> say that their answer on step 6 was what the screen waited for (the signet walk of
+> 2026-10-21, M-2); every place that shows the running job's line (row E2's steps 1 to
+> 4, Check, Create's Mint and consent ticks, Balance's and Receive's Refresh, Build
+> PSBT, §12.2 item 4) now says what the holder does next. It names Restore and its
+> step, as the check-again text names "(Restore, step 5)", because Create, which shows
+> it beside Mint, has a step 6 of its own.
 > **Draft 24 erratum D24-E6** (Brian 2026-10-21, the rescan ruling, from the signet
 > walk after D23-8; FOLLOWUPS `rescan-offer-provisional`; STOPs
 > `design/agent-reports/rescan-offer-stop-1.md` and `-stop-2.md`; §4.2.1 "Any doubt
@@ -730,7 +749,7 @@ makes to Bitcoin Core belongs to exactly one job, and at most one job runs:
 |---|---|---|---|
 | Connect | the start-up try; the Node screen's Connect; a node state's Retry | checks 1 to 9 | "Refugium is connecting to Bitcoin Core." |
 | Check | Restore step 5's Check (§12.1) | `getblockchaininfo` (the tip; checks 5 to 7, row R14), between `api::verify` and `api::export` | "mr is checking this setup. The card, plates and seat checks can change when it ends." |
-| Run | "Watch this setup", Try again, Retry and Check again (§12.1 step 6) | step 6's items 2 to 7 | "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends." |
+| Run | "Watch this setup", Try again, Retry and Check again (§12.1 step 6) | step 6's items 2 to 7 | "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends." While the run waits at item 3's screen for the holder's answer (§12.1 rows E7 and E8): "Refugium is waiting for your answer about Bitcoin Core's wallet file: open Restore, step 6, and press 'Create the wallet' or 'Back'. The card, plates and seat checks can change after that." [D24-E5] |
 | Mint | Create step 4's Mint, and a consent tick at step 4 (§8.3 "Consents at step 4") [D24-E1] | `getblockchaininfo` (the tip; checks 5 to 7, row R14), then `api::create` | "Refugium is minting the card." |
 | Balance read | opening Balance; its Refresh (§12.2) | `getblockchaininfo` (checks 5 to 7, row R14), `getwalletinfo`, `listunspent`, `getbalances` | "Refugium is reading this setup's amounts from Bitcoin Core." |
 | Receive read | opening Receive; its Refresh (§12.2) | `getblockchaininfo` (the tip; checks 5 to 7, row R14), `deriveaddresses` and `getreceivedbyaddress`, then `api::address` | "Refugium is finding an unused address." |
@@ -3793,7 +3812,7 @@ Terms:
 | Row | Before | Event | After | Screen and text | Session facts | Step 5 and 6 results |
 |---|---|---|---|---|---|---|
 | E1 | no job runs | an input of steps 2 to 4 changes | no run; no step 5 or step 6 results | step 5 shows its state before Check; step 6's "Watch this setup" is disabled; §12.2 and §12.3 show the check-again text (§12.2) | unchanged | steps 5 and 6's results cleared; no kept results |
-| E2 | a job runs | the holder opens step 1, 2, 3 or 4 (the step rail or the flow's own Back; item 3's screen's "Back" is row E8) | the job runs on, unchanged (at item 3's screen the run waits for that screen's answer; step 6 shows the screen again when opened) | that step, with its fields and every job's input disabled (step 1: Port, Sign in with, Cookie file, Connect and Retry), and the running job's line (§4.2.1 jobs table) | unchanged | unchanged |
+| E2 | a job runs | the holder opens step 1, 2, 3 or 4 (the step rail or the flow's own Back; item 3's screen's "Back" is row E8) | the job runs on, unchanged (at item 3's screen the run waits for that screen's answer; step 6 shows the screen again when opened) | that step, with its fields and every job's input disabled (step 1: Port, Sign in with, Cookie file, Connect and Retry), and the running job's line (§4.2.1 jobs table; at item 3's screen, the Run's waiting line [D24-E5]) | unchanged | unchanged |
 | E3 | no job runs | the holder opens any step (the step rail or the flow's own Back) | unchanged | that step, its fields enabled; step 6 shows the latest run's state, or "Watch this setup" when no run has started since step 5's results | unchanged | unchanged |
 | E4 | no job runs, node Synced | Check | a Check running (row E2 disables the inputs meanwhile) | step 5 shows "mr is working. This can take a minute." (§4.1.1), then step 5's state (step 5's table) when it ends | unchanged | step 5's results replaced by this Check's when it ends; kept results unchanged until row E5 |
 | E5 | no job runs, node Synced, step 5 Checked or "Checked, not every seat tied", and no session's setup yet or step 5's set id is the session's setup | "Watch this setup" | run in progress at item 2, on the N step 5's set id names | step 6's item texts | unchanged (the run sets the session's setup when it passes item 4, if none is set; item 5 reads "scanned") | step 5's results become the kept results, replacing any earlier ones |
