@@ -973,7 +973,7 @@ line reads "pending" until the owning thread files the primary entry.
 
 ## rescan-offer-provisional
 
-- Tier: spec + build (spec erratum D24-E5; branch `fix/rescan-offer`)
+- Tier: spec + build (spec erratum D24-E6; branch `fix/rescan-offer`)
 - Owner: Brian (ratify or switch)
 - Status: owed-to-brian
 - Owning phase: fix/rescan-offer (decided and built there; a switch is a later build commit)

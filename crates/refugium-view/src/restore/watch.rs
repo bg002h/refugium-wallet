@@ -7,7 +7,7 @@
 //! (E25) or a reply of row R1 to R4, R12 or R13 to any job (E18), which
 //! [`Node::results_epoch`] counts. It holds the session facts ("the session's
 //! setup", "scanned"; ruling S3) and step 6's kept results. Rescan ruling
-//! 2026-10-21 (erratum D24-E5): rows E18 and E25 leave "scanned", no run
+//! 2026-10-21 (erratum D24-E6): rows E18 and E25 leave "scanned", no run
 //! rescans by itself, and "Rescan the chain" (rows E35, E36) is the only
 //! rescan. No other code
 //! decides a run or the session facts. It reads no clock: the elapsed-time

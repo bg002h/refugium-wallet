@@ -319,7 +319,7 @@ fn regtest_wallet_unusable() {
     assert_eq!(s6.lines, [watch_support::unusable(N)]);
 }
 
-// ---- rescan ruling 2026-10-21 (UI erratum D24-E5) ------------------------------------
+// ---- rescan ruling 2026-10-21 (UI erratum D24-E6) ------------------------------------
 
 /// Step 6 at Watching with no offer: no text, no button.
 fn assert_watching_no_offer(case: &str, s: &Session) {

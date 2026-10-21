@@ -9,7 +9,7 @@ GREEN clippy fix 9a0850d.
 
 Brian 2026-10-21, verbatim: "Reconnecting should not force a rescan but if scan not completed
 recently it should offer one." and (binding) "Recently means during that session or within 24 hours".
-Spec erratum D24-E5 quotes both and marks every body change `[D24-E5]`.
+Spec erratum D24-E6 quotes both and marks every body change `[D24-E6]`.
 
 ## Definition, and why
 
@@ -168,11 +168,11 @@ Notes on the gate:
 
 ## Notes for the coordinator
 
-- **Possible conflict.** The erratum id is D24-E5, and the header now says "D24-E1 to D24-E5". If
+- **Possible conflict.** The erratum id is D24-E6, and the header now says "D24-E1 to D24-E6". If
   `fix/walk1-im` also takes E5, the later merge renumbers it.
 - **Not touched:**
   - the frozen plan's coverage tables, which still name the four old test names above;
-  - the spec header's historical S2 and (B) text: D24-E5 says what it replaces.
+  - the spec header's historical S2 and (B) text: D24-E6 says what it replaces.
 
 ## `git diff --stat 926db85..9a0850d`
 

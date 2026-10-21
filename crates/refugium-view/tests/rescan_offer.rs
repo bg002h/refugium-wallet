@@ -1,4 +1,4 @@
-//! The rescan ruling 2026-10-21 (UI spec erratum D24-E5): a Connect, a Core
+//! The rescan ruling 2026-10-21 (UI spec erratum D24-E6): a Connect, a Core
 //! restart and a reply of row R1 to R4, R12 or R13 leave the session fact
 //! "scanned"; a run on a wallet holding every descriptor never rescans by
 //! itself: with "scanned" held it gives Watching (item 5b), without it

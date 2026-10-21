@@ -557,7 +557,7 @@ fn restore_set_descriptors() -> Vec<serde_json::Value> {
         .unwrap()
 }
 
-// ---- rescan ruling 2026-10-21 (UI erratum D24-E5) ------------------------------------
+// ---- rescan ruling 2026-10-21 (UI erratum D24-E6) ------------------------------------
 
 /// UI §12.1 item 5a: the rescan offer (PROVISIONAL wording).
 const OFFER: &str = "Refugium has no record that Bitcoin Core finished a scan of the chain for \
