@@ -1,7 +1,16 @@
 # Rescan offer STOP 1: how Refugium knows a scan ended in an earlier session
 
-Opus build agent, branch `fix/rescan-offer`, 2026-10-21. Built PROVISIONAL as
-option A; listed in FOLLOWUPS `rescan-offer-provisional`.
+Opus build agent, branch `fix/rescan-offer`, 2026-10-21. First built PROVISIONAL
+as option A (no record across sessions); listed in FOLLOWUPS `rescan-offer-provisional`.
+
+**Status: RULED** by Brian, 2026-10-21, verbatim: "Look in debug.log; time is usually
+recorded there. But also store time manually as in A". Here, the coordinator's
+relay defines "as in A" as Refugium storing the wallet name and the time its last scan
+finished in its config folder. That differs from option A as written below, which
+stored nothing. Both sources are built: Refugium's scan record (option B's file, in
+the config folder) and Core's debug.log (option D). The newest end wins. See spec
+erratum D24-E6, §12.1 "The scan's end from earlier sessions", and the build report's
+"Fold: STOP 1 ruling".
 
 ## Question
 
