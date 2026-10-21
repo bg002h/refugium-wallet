@@ -928,7 +928,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Tier: CI (PR #33, fix/ci-skip-redundant-runs)
 - Status: deferred-minor
 - Owning phase: ownerless
-- Source: `design/agent-reports/whole-diff-fix-ci-skip.md` (r1: M-1..M-5, N-1, N-2), `whole-diff-fix-ci-skip-r2.md` (r2: M-1, N-1, N-2), `whole-diff-fix-ci-skip-r4.md` (r4: M-1); full text there; not fixed. r1 M-3 was re-graded in r3 and closed by removing skip (B).
+- Source: `design/agent-reports/whole-diff-fix-ci-skip.md` (r1: M-1..M-5, N-1, N-2), `whole-diff-fix-ci-skip-r2.md` (r2: M-1, N-1, N-2), `whole-diff-fix-ci-skip-r4.md` (r4: M-1), `whole-diff-fix-ci-skip-r5.md` (r5, after merging main: M1 stale G-13 store step in ci.yml decide job, M2 run-decision.sh header still names g13.yml, M3 readme-skip tests do not pin the *.toml condition, N1); full text there; not fixed. r1 M-3 was re-graded in r3 and closed by removing skip (B).
 - r1 N-1 (token in curl argv) is secret-handling: logged, never C/I.
 
 ## gui-d23-6-whole-diff-deferred-minors
