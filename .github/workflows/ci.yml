@@ -37,8 +37,8 @@ name: CI
 # namespaces (`unshare -Urm true`); /var/lib/refugium-g13-build created once by
 # an admin, owned by the runner user, mode 0755 (scripts/g13-repro.sh).
 #
-# G-13 and G-8 run in their own workflow, g13.yml, with the same cancel rule
-# (a newer push to a PR cancels that PR's stale run; main pushes never cancel).
+# G-13 and G-8 run in their own workflow, g13.yml, only when it is dispatched
+# before a merge (not on push or pull_request; see its header).
 #
 # Self-hosted Windows runner prerequisites: CARGO_TARGET_DIR set in the
 # runner's own `.env` (one per runner, never shared between runners: the
