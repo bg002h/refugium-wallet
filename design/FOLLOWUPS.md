@@ -842,3 +842,11 @@ line reads "pending" until the owning thread files the primary entry.
 - M1 [build] `restore/run.rs` `item_6`: an import entry with no `success` field counts as failed with an empty message line; Core always sends `success`.
 - M2 [build] `watch_item5_scanning`'s 6-second no-call check runs on the synchronous pure model; D23-8's `round_no_call_on_mock_time` is the backstop.
 - N1 [build], N2 [build]: see the report.
+
+## fix-ci-skip-deferred-minors
+
+- Tier: CI (PR #33, fix/ci-skip-redundant-runs)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: `design/agent-reports/whole-diff-fix-ci-skip.md` (r1: M-1..M-5, N-1, N-2), `whole-diff-fix-ci-skip-r2.md` (r2: M-1, N-1, N-2), `whole-diff-fix-ci-skip-r4.md` (r4: M-1); full text there; not fixed. r1 M-3 was re-graded in r3 and closed by removing skip (B).
+- r1 N-1 (token in curl argv) is secret-handling: logged, never C/I.
