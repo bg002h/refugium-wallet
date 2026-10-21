@@ -1059,3 +1059,11 @@ line reads "pending" until the owning thread files the primary entry.
   - Note, network file system: "Note: that folder is on a network file system (<fs>), and network-mounted folders often do not support file locks." (`<fs>` is nfs, smb, cifs, smb2, afs, coda, ncp, ceph, smbfs, afpfs, webdav, or "Windows network drive")
   - Note, no lock: "Note: the file system that folder is on could not provide a file lock, which is common for network-mounted folders."
   - Internal reason (not shown; Cancel shows its own text): "the wait for its lock file was cancelled" (`CANCELLED_REASON`)
+
+## pr-d-lock-diag-r1-deferred-minors
+
+- Tier: build (PR D lock diagnostics, PR 42)
+- Status: deferred-minor
+- Owning phase: ownerless (M1 rides with the pr-d-lock-diag-provisional wording ratification)
+- Source: whole-diff r1, `design/agent-reports/whole-diff-pr-d-lock-diag.md` (full text there); not fixed.
+- M1 [build/wording] (a stable "no longer running" while the lock is still held is false; say the process the lock file names is gone and another process holds the lock), M2 [build] (Cancel racing take_lock leaves the flag set; E13's record wait then gives up silently; fails safe), M3 [build] (holder read can race set_len(0)+write; corrected on the next 100 ms read), N1 [build] (macOS host-name change shows "another computer"), N2 [build] (macOS proc_pidinfo partial size reads stale errno; treat as CannotTell): see the report.
