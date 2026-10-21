@@ -766,6 +766,20 @@ line reads "pending" until the owning thread files the primary entry.
 - STOP 1 (c) ("Build PSBT" pressed again, no field change, ending without a PSBT): rows R10 and R14 (§12.1 E24, E34) and a result the Build cannot use keep the earlier Review and Save under the same Watching, with that row's text beside them until the next Build starts (ruling MR-2's reading; D23-3 STOP 3); R9 (Not built), a change-step state, `isvalid` false and the sum check replace the Review (each says the PSBT's basis changed); E18 drops it (bound). Alternative: A (the implementer's stand-in), every ending replaces the Review; or C, every ending but E18 keeps it. Switch: A, remove the two `keep_beside` calls in `SendModel::finish_build` and invert `stop_1_rebuild_reply_keeps_review`; C, route every non-E18 arm through `keep_beside` and invert `stop_1_rebuild_state_drops_review`.
 - STOP 2 (the Review's line forms): in §12.3's order, `<address>: <amount> sBTC` per output in the PSBT's order, the change as `<address>: <amount> sBTC (Change, back to this setup)`, then `Fee: <amount> sBTC`, `Inputs: <count>, <sum> sBTC`, the fee warning when it applies, and the "Not signed. …" text last. Alternative: B, a two-column table; or other words from the spec thread. Switch: `output_line`, `fee_line`, `inputs_line` in `refugium_view::send::texts` (and `review_of`'s order); row `stop_2_review_line_forms`.
 
+## gui-d23-8-provisional-stops
+
+- Tier: build (lane D23, phase D23-8)
+- Owner: Brian (ratify or switch)
+- Status: owed-to-brian
+- Owning phase: D23-8 (decided and built there; a switch is a later build commit)
+- Source: `design/agent-reports/gui-d23-8-stops-decided.md`, deciding
+  `gui-d23-8-stop-1.md` (STOP 1 (b), Retry on Balance, Receive and Send in
+  Node not reachable, is BOUND by §4.2.1 "with 'Retry'" and is not listed).
+  Decided by the coordinator's decision agent under the D23 autonomy, not by
+  Brian. Rows in `crates/mr-gui/tests/round_screens.rs`.
+- STOP 1 (a) (what opens the Node screen from a screen that needs the node): a "Connect to your node" button (the start screen's label) on Create step 3 (under the path line's waiting text), Create step 4 (under Mint's text), Balance, Receive and Send (under the text in place of the amounts, address or fields), shown in every state but Synced (Not connected included), hidden while Synced; it opens the Node screen, makes no call and discards nothing (Create keeps its step and key fields). Alternative: B, the status bar's node state as a button on every round screen in every state. Switch: drop `NodeOpener` / `NodeActions`' opener from `ui/round/create.slint`, `balance.slint`, `send.slint` and make the `Footer`'s state a button in `ui/shell.slint`; rows `round_entry_points` (finds the opener whatever its name), `stop_1_node_opener_only_while_not_synced`.
+- STOP 1 (c) (Retry beside the other node states' texts on Balance, Receive and Send): shown in every state that shows Retry on the Node screen (`NodeState::shows_retry`: all but Synced and Not connected), with (b)'s behaviour (a Connect; disabled with `NodeBridge.can-connect`). Alternative: Retry only in Node not reachable, the other states' "press Retry" reached through the Node screen. Switch: `if NodeBridge.state-name == "Node not reachable"` on `NodeActions`' Retry in `ui/round/node.slint`; row `stop_1_retry_beside_check_state_text` then expects no Retry.
+
 ## gui-d23-2-whole-diff-deferred-minors
 
 - Tier: build (lane D23, phase D23-2)
@@ -907,7 +921,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: whole-diff r1, `design/agent-reports/whole-diff-gui-d23-6.md` (full text there); not fixed.
 - M1 [plan] `regtest_balance_split`'s values cannot catch the mutant its own row names.
 - M2 [plan] The no-call clauses (6 seconds, +61 minutes) are not exercised on the GUI timer. [D23-8: backstop built: `round_no_call_on_mock_time` runs Balance with amounts, Receive at Address ready and Send with a Review on the window, test clock and mock time]
-- M3 [plan] What Balance and Receive show in place of amounts and address: see the report. [D23-8: the Node screen from Balance, Receive and Send is STOP 1 (`design/agent-reports/gui-d23-8-stop-1.md`, option C adds their Retry); `round_entry_points` asserts it once decided]
+- M3 [plan] What Balance and Receive show in place of amounts and address: see the report. [D23-8: the Node screen from Balance, Receive and Send is STOP 1 (`design/agent-reports/gui-d23-8-stop-1.md`, option C adds their Retry); `round_entry_points` asserts it once decided] [decided by D23-8 STOP 1: (a) PROVISIONAL opener, (b) BOUND Retry in Node not reachable, (c) PROVISIONAL Retry in the other states: `gui-d23-8-provisional-stops`; rows `round_entry_points`, `stop_1_*`]
 - M4 [build] Receive's Waiting state (STOP 2) draws a blank screen with no text.
 - M5 [plan] Holder work after S5-2 (STOP 1): the holder watches, then gets no address; goes in the D23-7 ratification batch to Brian. [D23-7: not a build item (the coordinator's ratification batch); nothing built]
 - N1 [build], N2 [build]: see the report.
