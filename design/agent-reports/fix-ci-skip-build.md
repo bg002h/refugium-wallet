@@ -5,6 +5,13 @@ both"). Branch `fix/ci-skip-redundant-runs` off `origin/main` babe4de. Draft
 PR: https://github.com/bg002h/refugium-wallet/pull/33. This PR changes
 `.github/` (stated in the PR description). CI was not waited on.
 
+> **Note (review r3 fold, 2026-10-20): (B) was removed by Brian's ruling.**
+> Every push, main and master included, now runs. (B)'s text below (STOP 1's
+> parent 2 rule, STOP 4, the push rows of the decision table, and the live
+> `push main` row) is kept as history and no longer describes the script.
+> (A) and the CODE_DOCS list and check are unchanged. See
+> `fix-ci-skip-r3-fold.md`.
+
 ## STOPs (undecided points; each is implemented fail-open, as briefed)
 
 1. **The skip needs the covering run to have passed (added beyond the
@@ -32,7 +39,8 @@ PR: https://github.com/bg002h/refugium-wallet/pull/33. This PR changes
 3. **Merge-script contract (see "Skip reporting").** It must accept SKIPPED
    build and test checks only when the same workflow's `run decision` check is
    SUCCESS.
-4. **Base movement.** (A) does not re-test the PR against a base that moved
+4. **Base movement.** (Its (B) half was removed by Brian's ruling; see the
+   note at the top.) (A) does not re-test the PR against a base that moved
    after the covering run. Main is still covered after the merge: (B) skips
    the push only when the merge tree equals parent 2's, parent 1 is an
    ancestor of parent 2 (the PR held all of main), AND GitHub's repository
@@ -71,7 +79,9 @@ newline injected `run=false` into `$GITHUB_OUTPUT`, RED case first),
 
 ## Decision table
 
-Rows are checked top to bottom; the first match decides.
+Rows are checked top to bottom; the first match decides. (The push rows
+below `ci/**` are (B), removed by Brian's ruling; see the note at the top.
+Every push now runs.)
 
 | event / case | decision |
 | --- | --- |
