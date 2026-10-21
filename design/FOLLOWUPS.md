@@ -975,7 +975,7 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: spec text (UI draft 24 erratum D24-E5), built in the walk1 fixes PR
 - Owner: Brian (ratify or reword)
-- Status: owed-to-brian
+- Status: ratified (Brian 2026-10-21: "I agree with your recommendations"). The walk1 nits PR changes the new line's last sentence to "Restore's card, plates and seat checks can change after that." (erratum D24-E9, PROVISIONAL, FOLLOWUPS `walk1-nits-provisional`).
 - Owning phase: walk1 fixes (written and built there; a rewording is a later build commit with its erratum)
 - Source: the signet walk's M-2; `design/agent-reports/walk1-im-build.md`.
 - D24-E5 (§4.2.1 jobs table, row Run; §12.1 row E2): while a run waits at item 3's screen (the wallet file) for the holder's answer, the Run's line, shown beside every disabled job input and on Restore steps 1 to 4, Create's Mint and §12.2 item 4.
@@ -987,11 +987,20 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: build (walk1 fixes)
 - Owner: Brian (ratify or switch)
-- Status: owed-to-brian
+- Status: ratified (Brian 2026-10-21: "I agree with your recommendations"): STOP 1 option A and STOP 2 option B. STOP 2's 360 x 560 re-test is done in the walk1 nits PR (N-8). The patch's removal stays open as `walk1-accesskit-patch-drop`.
 - Owning phase: walk1 fixes (decided and built there; a switch is a later build commit)
 - Source: `design/agent-reports/walk1-im-stop-1.md` and `walk1-im-stop-2.md`, decided by the implementer as recommended under the brief's STOP rule, not by Brian.
 - STOP 1 (M-3: disabled buttons report enabled over AT-SPI; cause `accesskit_atspi_common` 0.19.1 under the Slint pin, fixed upstream by 0.21.0): option A, a workspace patch, `third_party/accesskit_atspi_common` (crates.io 0.19.1 plus upstream's `state()` hunk) through `[patch.crates-io]`. Alternative: B, no patch, a FOLLOWUPS item closed by the Slint upgrade. Switch: delete `third_party/accesskit_atspi_common`, its `[patch.crates-io]` and `exclude` lines in the root `Cargo.toml`, run `cargo update -w --offline`; row `walk1_m3_atspi_disabled_button_state` (crates/mr-gui/tests/atspi_state.rs) then fails. Drop the patch at any Slint upgrade that brings 0.21 or later.
 - STOP 2 (I-1: "the spec's minimum window", which the spec does not name): option B, Save and "Watch this setup" reached by Tab at 1512 x 1230 and 720 x 1080 (`NARROW`). At the AppWindow minimum, 360 x 560, the fixed 280 px step rail leaves the page 80 px and Create's rail pushes the status bar off the window (walk N-8): the N-8 fix re-runs `walk1_i1_save_by_tab_from_copy_all` and `walk1_i1_watch_by_tab_from_copy_all` at 360 x 560 (add it to `WALK1_SIZES`).
+
+## walk1-accesskit-patch-drop
+
+- Tier: build (dependency)
+- Owner: the GUI build lane, in the PR that upgrades Slint
+- Status: open
+- Owning phase: the Slint upgrade (any upgrade whose accessibility stack resolves `accesskit_atspi_common` 0.21 or later)
+- Source: `walk1-provisional-stops` STOP 1, option A, ratified by Brian 2026-10-21 with the patch to be dropped at the Slint upgrade.
+- Do: delete `third_party/accesskit_atspi_common`, its `[patch.crates-io]` and `exclude` lines in the root `Cargo.toml`, run `cargo update -w --offline`, drop the gate's `patch-diff` step; row `walk1_m3_atspi_disabled_button_state` (crates/mr-gui/tests/atspi_state.rs) must still pass on the upgraded stack.
 
 ## walk1-im-whole-diff-deferred-minors
 
@@ -1000,3 +1009,20 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: ownerless
 - Source: whole-diff r1, `design/agent-reports/whole-diff-walk1-im.md` (full text there); not fixed.
 - M-1, M-2, M-3, M-4, N-1, N-2: see the report.
+
+## walk1-nits-provisional
+
+- Tier: spec text (UI draft 24 errata D24-E8 and D24-E9) and build (STOP 1), in the walk1 nits PR
+- Owner: Brian (ratify, reword or switch)
+- Status: owed-to-brian
+- Owning phase: walk1 nits (written and built there; a rewording or switch is a later build commit with its erratum)
+- Source: the signet walk's N-6, N-7 and N-8; `design/agent-reports/walk1-nits-build.md` and `walk1-nits-stop-1.md`.
+- D24-E8 (N-6; §12.1 "Step 5, Check", state "Checked, not every seat tied"; `refugium_view::restore::texts::NOT_TIED_TEXT`):
+  - Old: "mr checked the card and the plates, but nothing ties every seat's key to this wallet: its last line above says which and why. You can watch this setup. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again."
+  - New: "mr checked the card and the plates, but nothing ties every seat's key to this wallet: the last line of the first panel below says which and why. You can watch this setup. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again."
+- D24-E9 (N-7; §4.2.1 jobs table, rows Check and Run; `refugium_node::job::JobKind::line`, `RUN_WAITS_LINE`): "The card, plates and seat checks" becomes "Restore's card, plates and seat checks" in three lines.
+  - Check, old: "mr is checking this setup. The card, plates and seat checks can change when it ends." New: "mr is checking this setup. Restore's card, plates and seat checks can change when it ends."
+  - Run, old: "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends." New: "Bitcoin Core is setting up this setup's wallet. Restore's card, plates and seat checks can change when it ends."
+  - Run waiting (D24-E5, ratified), old: "… press 'Create the wallet' or 'Back'. The card, plates and seat checks can change after that." New: "… press 'Create the wallet' or 'Back'. Restore's card, plates and seat checks can change after that."
+  - Alternative: change the Run's line only (the walk saw it), or only where Create shows it. Rows `walk1_n7_mint_reason_names_restores_card` (crates/mr-gui/tests/round_screens.rs), `one_core_job_at_a_time` (crates/refugium-node/tests/jobs.rs).
+- STOP 1 (N-8 and N-1, the narrow layout; `walk1-nits-stop-1.md`): option A. Below 960 px wide (`Theme.narrow-below`) Create's and Restore's step rails stack above the step inside the page's scroll, and a step opens with its own first line at the page's top (the rail just above it, reached by scrolling up or Shift+Tab); at 960 px and wider the rail sits beside the page in its own scroller. Below 480 px the flow header's brand shows its shield only. Alternatives: B, a compact rail (numbered tabs in one row) above the page; C, a rail folded behind a "Steps" button. Switch: `CreateScreen` and `RestoreScreen` (ui/round/create.slint, restore.slint), `StartFlowHeader` (ui/shell.slint); rows `walk1_n8_every_screen_fits_minimum_window`, `walk1_n1_steps_open_at_top`.
