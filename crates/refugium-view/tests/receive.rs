@@ -369,7 +369,7 @@ fn receive_not_tied_repeats_line() {
     read(&mut b, &m, &mut node, &sc).unwrap();
     sc.clear();
 
-    // (a) D23-6 STOP 1, BOUND (option A, `gui-d23-6-stops-decided.md`): the
+    // (a) D23-6 STOP 1, BOUND (option A, the D23-6 STOPs decision): the
     // real mr 922027fe refuses the address of a seat it calls only filled
     // (code 1): item 4's §4.1.1 refusal state, mr's failure line first, no
     // address, and no repeated line (that belongs to Address ready alone).
@@ -695,7 +695,7 @@ fn receive_shown_only_when() {
 
 /// An address read before the latest run reached Watching is not shown when
 /// Balance shows amounts again: Receive shows no address until its next
-/// read (`design/agent-reports/gui-d23-6-stop-2.md`, option A).
+/// read (D23-6 STOP 2, option A).
 #[test]
 fn stop_2_address_not_kept_across_runs() {
     for case in [

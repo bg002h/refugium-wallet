@@ -1053,8 +1053,7 @@ const STAND_IN: &[&str] = &[
 
 /// Every control of the screen `build` draws that opens the Node screen:
 /// each control is pressed in a window `build` draws afresh, so the screen's
-/// own control that does it is found whatever its name (STOP 1,
-/// `design/agent-reports/gui-d23-8-stop-1.md`).
+/// own control that does it is found whatever its name (D23-8 STOP 1).
 fn node_screen_openers(build: &dyn Fn() -> AppWindow) -> Vec<String> {
     let app = build();
     assert!(!node_screen_shown(&app), "the Node screen is already open");
@@ -1297,7 +1296,7 @@ fn round_entry_points() {
     );
 }
 
-// ---- STOP 1 (design/agent-reports/gui-d23-8-stops-decided.md) ----------------
+// ---- STOP 1 (the D23-8 STOPs decision) ----------------
 
 /// The Node screen's opener on the screens that need the node (STOP 1 (a),
 /// PROVISIONAL): the start screen's label.
