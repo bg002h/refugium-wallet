@@ -253,3 +253,118 @@ regtest-rows: 4 tests run: 4 passed (Core 31.1)
   run above is that second one.
 - The gate ran on the working tree, which was then committed unchanged.
 - I did not wait for PR CI.
+
+## Fold 2: debug.log never counts
+
+**Ruling.** Brian, 2026-10-21, on the provisional rule 2 above, verbatim: "Never counts".
+It is binding and supersedes the debug.log half of his STOP 1 ruling. Fold commit
+**f761d43**: 8 files, +160 / -917.
+
+**Final rule.**
+- Only Refugium's own scan record decides, together with the pending line.
+- The end is written only at row E13, on Core's RPC evidence (rule 1 above, unchanged). Row
+  E37 also stays.
+- No line, or a pending line, gives the offer. An end within 24 h gives no offer.
+- Bitcoin Core's `debug.log` is never read.
+
+**Removed entirely** (no dead code reads a file):
+- In `scan_record.rs`: `debug_log_path`, `log_time`, `days_from_civil`, `log_scan_end` and its
+  helpers (`log_lines_dropped`, `adds_transaction`, `widens_range`), and `debug_log_scan_end`.
+- `recent_scan_end(records, key, now)` now reads only the record.
+- In `run.rs` / `watch.rs`: `RunCall::tip` and item 5's `lastprocessedblock` read, which
+  existed only for rule 2. `last_processed` stays, for rule 1.
+- Rows removed: `rescan_ruling_log_within_24h_no_offer`, `rescan_ruling_log_pass_rule`,
+  `rescan_ruling_log_needs_rpc_now`, `rescan_ruling_log_unreadable_record_decides`,
+  `rescan_ruling_both_older_offers`, `regtest_rescan_ruling_log_pass_rule`. Their test helpers
+  `add_to_wallet`, `scan_with` and `script_item5_info` went with them.
+- `scripts/regtest.sh` is back to 16 rows on 31.1 and 3 on 26.0.
+
+**Kept:** every pending-line, RPC-evidence and I1 row. These are
+`rescan_ruling_record_written_on_success_only` (the I1 R4/R13 import cases),
+`rescan_ruling_pending_app_closed_mid_import_offers`,
+`rescan_ruling_pending_core_stopped_before_item7_offers` and
+`rescan_ruling_rpc_evidence_rule`.
+
+**New row: `rescan_ruling_debug_log_never_counts`.** A clean whole-chain pair for N, completed
+1 h ago, sits in `debug.log` beside the cookie file.
+- No record: offer.
+- An end older than 24 h: offer.
+- A pending line: offer.
+- An end 2 h old: no offer, because the record decides.
+
+**Rewritten rows:**
+- **`regtest_rescan_ruling_earlier_session_sources`** (31.1 and 26.0).
+  - Session 1, with the file store, ends with the end in the record, and Core logs `[N]
+    Rescan completed in`.
+  - Session 2, with the record: no offer.
+  - Session 3, with no record: the offer, although Core's own log beside the cookie shows the
+    scan.
+- **`regtest_scanning_ends_run`.** The holder's own hand scan is not on record, so Check again
+  gives the offer.
+- **`regtest_restore_second_session_offers` and `regtest_rescan_ruling_offer_then_one_rescan`.**
+  These no longer move `debug.log` away.
+- **`rescan_ruling_record_written_on_success_only`.** The "found end" case is now a recent
+  record end, which stays unchanged.
+- **`rescan_ruling_pending_app_closed_mid_import_offers`.** The log control case is gone; the
+  log is still written, and is never read.
+
+**Mutants** (`rescan_ruling_` filter, 13 rows; all 11 killed; summary in
+`rw-fix-rescan-offer-logs/f2-mutants.txt`):
+
+| Mutant | Killed by |
+|---|---|
+| M6 | `record_written_on_success_only`, `pending_core_stopped_…`, `rpc_evidence_rule` |
+| M7 | `cut_scan_not_completed`, `record_written_…`, `rpc_evidence_rule` |
+| P2f | `pending_app_closed_…`, `pending_core_stopped_…` |
+| P2m | `record_written_…`, `rpc_evidence_rule` |
+| P3 | `pending_app_closed_…`, `record_written_…`, `rpc_evidence_rule` |
+| R1, R2, R3, R3b | `rpc_evidence_rule` |
+| F1: a pending line counts as recent | `debug_log_never_counts`, both `pending_…` rows, `cut_scan_not_completed` |
+| F2: no record counts as recent | 9 rows, `debug_log_never_counts` among them |
+
+The per-mutant `r1-mut-*.log` files of the kept mutants were overwritten by this run. The r1
+summaries are in `r1-mutants.txt`.
+
+**Spec and FOLLOWUPS.**
+- Erratum D24-E6 states the final rule, quotes "Never counts" and why, and marks the STOP 1
+  debug.log half as superseded.
+- §12.1 drops the `debug.log` bullet and every "or `debug.log`" from items 5a and 5b, "The
+  session facts" and the journey rows. "Which counts" now reads only the record.
+- FOLLOWUPS `rescan-offer-provisional`: the debug.log items are closed as ruled "never counts".
+- **Whole-diff r1 Minors now moot:**
+  - M2 (a stale debug.log);
+  - M3 (debug.log read whole);
+  - M5 ("Rescan completed" after a failed scan; ends now rest on RPC);
+  - N1 (the parser's abort branch, now gone).
+- N2's reasoning is restored: an empty or unwritable record gives the offer.
+- M1, M4 and N2 stay open, to be deferred.
+
+**Gate** (on the tree of f761d43; logs `/scratch/code/shibboleth/rw-fix-rescan-offer-logs/gate-f2/`)
+
+```
+fmt exit=0 (1s)
+nextest exit=0 (118s)
+doc exit=0 (3s)
+clippy exit=0 (22s)
+clippy-win exit=0 (23s)
+deny exit=0 (3s)
+codec exit=0 (1s)
+codec-self exit=0 (0s)
+unwrap exit=0 (58s)
+xvfb exit=0 (38s)
+regtest31 exit=0 (17s)
+regtest26 exit=0 (4s)
+regtest-clippy exit=0 (1s)
+tree exit=0 (0s)
+toml exit=0 (0s)
+rows exit=0 (48s)
+regtest-rows exit=0 (6s)
+done
+nextest:      524 tests run: 524 passed, 5 skipped
+xvfb:         5 tests run: 5 passed
+regtest:      Core 310100: 16 of 16 rows passed; Core 260000: 3 of 3 rows passed
+rows:         14 tests run: 14 passed (13 rescan_offer + rescan_ruling_offer_on_step6)
+regtest-rows: 3 tests run: 3 passed (Core 31.1)
+```
+
+I did not wait for PR CI.
