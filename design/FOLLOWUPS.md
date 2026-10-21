@@ -770,15 +770,15 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: build (lane D23, phase D23-8)
 - Owner: Brian (ratify or switch)
-- Status: owed-to-brian
+- Status: closed (Brian 2026-10-21: STOP 1 (a) and (c) ratified as built; no code change)
 - Owning phase: D23-8 (decided and built there; a switch is a later build commit)
 - Source: `design/agent-reports/gui-d23-8-stops-decided.md`, deciding
   `gui-d23-8-stop-1.md` (STOP 1 (b), Retry on Balance, Receive and Send in
   Node not reachable, is BOUND by §4.2.1 "with 'Retry'" and is not listed).
   Decided by the coordinator's decision agent under the D23 autonomy, not by
   Brian. Rows in `crates/mr-gui/tests/round_screens.rs`.
-- STOP 1 (a) (what opens the Node screen from a screen that needs the node): a "Connect to your node" button (the start screen's label) on Create step 3 (under the path line's waiting text), Create step 4 (under Mint's text), Balance, Receive and Send (under the text in place of the amounts, address or fields), shown in every state but Synced (Not connected included), hidden while Synced; it opens the Node screen, makes no call and discards nothing (Create keeps its step and key fields). Alternative: B, the status bar's node state as a button on every round screen in every state. Switch: drop `NodeOpener` / `NodeActions`' opener from `ui/round/create.slint`, `balance.slint`, `send.slint` and make the `Footer`'s state a button in `ui/shell.slint`; rows `round_entry_points` (finds the opener whatever its name), `stop_1_node_opener_only_while_not_synced`.
-- STOP 1 (c) (Retry beside the other node states' texts on Balance, Receive and Send): shown in every state that shows Retry on the Node screen (`NodeState::shows_retry`: all but Synced and Not connected), with (b)'s behaviour (a Connect; disabled with `NodeBridge.can-connect`). Alternative: Retry only in Node not reachable, the other states' "press Retry" reached through the Node screen. Switch: `if NodeBridge.state-name == "Node not reachable"` on `NodeActions`' Retry in `ui/round/node.slint`; row `stop_1_retry_beside_check_state_text` then expects no Retry.
+- STOP 1 (a) (what opens the Node screen from a screen that needs the node): a "Connect to your node" button (the start screen's label) on Create step 3 (under the path line's waiting text), Create step 4 (under Mint's text), Balance, Receive and Send (under the text in place of the amounts, address or fields), shown in every state but Synced (Not connected included), hidden while Synced; it opens the Node screen, makes no call and discards nothing (Create keeps its step and key fields). Alternative: B, the status bar's node state as a button on every round screen in every state. Switch: drop `NodeOpener` / `NodeActions`' opener from `ui/round/create.slint`, `balance.slint`, `send.slint` and make the `Footer`'s state a button in `ui/shell.slint`; rows `round_entry_points` (finds the opener whatever its name), `stop_1_node_opener_only_while_not_synced`. **ratified by Brian 2026-10-21**.
+- STOP 1 (c) (Retry beside the other node states' texts on Balance, Receive and Send): shown in every state that shows Retry on the Node screen (`NodeState::shows_retry`: all but Synced and Not connected), with (b)'s behaviour (a Connect; disabled with `NodeBridge.can-connect`). Alternative: Retry only in Node not reachable, the other states' "press Retry" reached through the Node screen. Switch: `if NodeBridge.state-name == "Node not reachable"` on `NodeActions`' Retry in `ui/round/node.slint`; row `stop_1_retry_beside_check_state_text` then expects no Retry. **ratified by Brian 2026-10-21**.
 
 ## gui-d23-2-whole-diff-deferred-minors
 
@@ -936,3 +936,11 @@ line reads "pending" until the owning thread files the primary entry.
 - M-2 [build] STOP 1 (b): a good Balance read under the same Watching shows the Review and Save again whatever the new amounts are (stale, not wrong); goes with the (b) item in the D23-7 ratification batch to Brian.
 - M-3 [build/decision] STOP 1 (a) cites a Balance/Receive read rule for a Build; the outcome (drop) is fail-closed.
 - N-1 [build], N-2 [build], N-3 [build]: see the report.
+
+## gui-d23-8-whole-diff-deferred-minors
+
+- Tier: build (lane D23, phase D23-8)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-gui-d23-8.md` (full text there); not fixed. Its I-1 (status bar text and Retry) is folded in D23-8 at Brian's word (2026-10-21).
+- M-1 [build], M-2 [build], M-3 [build], M-4 [build], N-1 [plan]: see the report.
