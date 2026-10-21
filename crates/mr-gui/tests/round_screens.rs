@@ -32,6 +32,7 @@ use mr_gui::ui::{
 };
 use refugium_node::core::{Failure, Method};
 use refugium_node::fake::{Event, ScriptedCore};
+use refugium_node::job::JobKind;
 use refugium_node::node::{Clock, SystemClock};
 use refugium_view::fixtures;
 use serde_json::{Value, json};
@@ -3794,11 +3795,133 @@ fn walk1_n1_steps_open_at_top() {
             failures.push(format!("Restore at {at}: {e}"));
         }
     }
+
+    // First open (whole-diff r1 I-1): a screen is created with its step
+    // already set (Create at 1; Restore at 2 when Synced), so no step change
+    // runs. The window is sized first, then the screen opened from the start
+    // screen. Tab then reaches the step's first control with every ring in
+    // view, clear of the status bar.
+    for (w, h) in NARROW_SIZES {
+        let at = format!("{w}x{h}");
+        let sc = ScriptedCore::new().synced(now());
+        let app = app_with(&sc, &TestClock::default());
+        start_up(&app);
+        app.window().set_size(slint::LogicalSize::new(w, h));
+        to_start(&app);
+        by_label(&app, "Create a setup").invoke_accessible_default_action();
+        assert_eq!(app.global::<CreateBridge>().get_step(), 1, "Create at {at}");
+        let r = opens_at_top(&app, "Setup")
+            .map_err(|e| format!("first open: {e}"))
+            .and_then(|()| tab_in_view(&app, "Guided"));
+        if let Err(e) = r {
+            failures.push(format!("Create at {at}: {e}"));
+        }
+        to_start(&app);
+        by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+        assert_eq!(
+            app.global::<RestoreBridge>().get_step(),
+            2,
+            "Restore at {at}"
+        );
+        let r = opens_at_top(&app, "Card")
+            .map_err(|e| format!("first open: {e}"))
+            .and_then(|()| tab_in_view(&app, refugium_view::restore::texts::CARD_LABEL));
+        if let Err(e) = r {
+            failures.push(format!("Restore at {at}: {e}"));
+        }
+    }
+
+    // Crossing the narrow threshold on an open, scrolled step (whole-diff r1
+    // I-1): from 1512 x 700 to each narrow size, and back.
+    for (w, h) in NARROW_SIZES {
+        let at = format!("{w}x{h}");
+        let app = minted_example();
+        if let Err(e) = crossings(&app, (w, h), "Check and mint") {
+            failures.push(format!("Create, 1512x700 and {at}: {e}"));
+        }
+        let app = checked_restore_set();
+        if let Err(e) = crossings(&app, (w, h), "Check") {
+            failures.push(format!("Restore, 1512x700 and {at}: {e}"));
+        }
+    }
+    // A step the holder has scrolled stays scrolled when the window resizes
+    // without crossing the threshold, though the stacked rail rewraps and
+    // the step's top moves.
+    let app = minted_example();
+    app.window().set_size(slint::LogicalSize::new(959.0, 625.0));
+    let r = opens_at_top(&app, "Check and mint")
+        .and_then(|()| scroll_down(&app, (959.0, 625.0), "Check and mint"))
+        .and_then(|()| {
+            app.window().set_size(slint::LogicalSize::new(MIN_W, MIN_H));
+            match opens_at_top(&app, "Check and mint") {
+                Ok(()) => Err("the scrolled step jumped back to its top".to_owned()),
+                Err(_) => Ok(()),
+            }
+        });
+    if let Err(e) = r {
+        failures.push(format!("Create, scrolled at 959x625, then 360x560: {e}"));
+    }
     assert!(
         failures.is_empty(),
         "each step opens at its top (walk1 N-1):\n{}",
         failures.join("\n")
     );
+}
+
+/// Narrow windows (under `Theme.narrow-below`, 960 px, where the step rail
+/// stacks above the step): the AppWindow's minimum, and the widest narrow
+/// width at a short height.
+const NARROW_SIZES: [(f32, f32); 2] = [(MIN_W, MIN_H), (959.0, 625.0)];
+
+/// The wide window the threshold crossings start from.
+const WIDE: (f32, f32) = (1512.0, 700.0);
+
+/// Tab to `label` with every ring on the way in view (inside the content
+/// area, clear of the status bar).
+fn tab_in_view(app: &AppWindow, label: &str) -> Result<(), String> {
+    let (_, out_of_view) = tab_until(app, label, 400)?;
+    if out_of_view.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "Tab to {label:?}: rings out of view: {out_of_view:?}"
+        ))
+    }
+}
+
+/// Scroll the page down with the wheel at a window of `size`, so the open
+/// step's heading leaves the page's top.
+fn scroll_down(app: &AppWindow, size: (f32, f32), title: &str) -> Result<(), String> {
+    let at = slint::LogicalPosition::new(size.0 - 40.0, size.1 / 2.0);
+    for _ in 0..10 {
+        app.window().dispatch_event(WindowEvent::PointerScrolled {
+            position: at,
+            delta_x: 0.0,
+            delta_y: -600.0,
+        });
+    }
+    match opens_at_top(app, title) {
+        Ok(()) => Err(format!(
+            "{title:?} still at the page's top after scrolling down"
+        )),
+        Err(_) => Ok(()),
+    }
+}
+
+/// The open step, scrolled down at 1512 x 700, opens at its top when the
+/// window narrows to `narrow`; scrolled down again, it opens at its top when
+/// the window widens back.
+fn crossings(app: &AppWindow, narrow: (f32, f32), title: &str) -> Result<(), String> {
+    app.window()
+        .set_size(slint::LogicalSize::new(WIDE.0, WIDE.1));
+    scroll_down(app, WIDE, title)?;
+    app.window()
+        .set_size(slint::LogicalSize::new(narrow.0, narrow.1));
+    opens_at_top(app, title).map_err(|e| format!("narrowed: {e}"))?;
+    scroll_down(app, narrow, title)?;
+    app.window()
+        .set_size(slint::LogicalSize::new(WIDE.0, WIDE.1));
+    opens_at_top(app, title).map_err(|e| format!("widened: {e}"))
 }
 
 /// The page's nodes: every accessible node between the flow's header and
@@ -3860,6 +3983,78 @@ fn walk1_n2_not_reachable_text_once_on_the_page() {
                 usize::from(bar_retry(&app).is_some())
             ));
         }
+    }
+
+    // A held job (whole-diff r1 I-2): §12.2 "While another job runs, opening
+    // reads nothing and Refresh is disabled with that job's line". That line
+    // is not the text in place of the amounts or the address, so Refresh's
+    // reason line stays on the page, once, beside Refresh's description.
+    for (case, job) in [
+        ("Balance", JobKind::BalanceRead),
+        ("Receive", JobKind::ReceiveRead),
+    ] {
+        let go_slot: Rc<std::cell::RefCell<Option<Go>>> = Rc::default();
+        let g = go_slot.clone();
+        let sc = to_watching_script(move |sc| {
+            add_balance_read(sc);
+            if job == JobKind::ReceiveRead {
+                add_receive_read(sc);
+            }
+            *g.borrow_mut() = Some(sc.hold());
+            add_balance_read(sc);
+            add_receive_read(sc);
+        });
+        let go = go_slot.borrow_mut().take().unwrap();
+        let app = app_with(&sc, &TestClock::default());
+        start_up(&app);
+        watching(&app);
+        balance(&app);
+        let nth = if job == JobKind::ReceiveRead {
+            press(&app, "Receive");
+            pump_until(&app, "Receive's read", idle);
+            5
+        } else {
+            4
+        };
+        press(&app, "Refresh");
+        let s2 = sc.clone();
+        pump_until(&app, &format!("{case}: the held Refresh"), move |a| {
+            s2.calls()
+                .iter()
+                .filter(|m| **m == Method::GetBlockchainInfo)
+                .count()
+                == nth
+                && a.global::<NodeBridge>().get_job_running()
+        });
+        let line = job.line();
+        let b = app.global::<BalanceBridge>();
+        let in_place: Vec<String> = if job == JobKind::ReceiveRead {
+            strings(b.get_recv_lines())
+        } else {
+            strings(b.get_lines())
+        };
+        assert_ne!(in_place.join("\n"), line, "{case}: the in-place text");
+        let page = page_nodes(&app);
+        match page
+            .iter()
+            .find(|n| n.role == AccessibleRole::Button && n.label == "Refresh")
+        {
+            Some(n) if n.description == line => {}
+            other => failures.push(format!(
+                "{case}, a held job: Refresh is not disabled with the job's line: {other:?}"
+            )),
+        }
+        let shown = page
+            .iter()
+            .filter(|n| n.role == AccessibleRole::Text && n.label == line)
+            .count();
+        if shown != 1 {
+            failures.push(format!(
+                "{case}, a held job: Refresh's reason line {line:?} {shown} times on the page"
+            ));
+        }
+        drop(go);
+        drop(app);
     }
     assert!(
         failures.is_empty(),

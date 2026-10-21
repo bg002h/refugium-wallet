@@ -1014,15 +1014,23 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: spec text (UI draft 24 errata D24-E8 and D24-E9) and build (STOP 1), in the walk1 nits PR
 - Owner: Brian (ratify, reword or switch)
-- Status: owed-to-brian
+- Status: D24-E8 (N-6) and D24-E9 (N-7) RATIFIED (Brian 2026-10-21: "N6,7 ratified"); STOP 1 option A owed-to-brian (still provisional).
 - Owning phase: walk1 nits (written and built there; a rewording or switch is a later build commit with its erratum)
 - Source: the signet walk's N-6, N-7 and N-8; `design/agent-reports/walk1-nits-build.md` and `walk1-nits-stop-1.md`.
-- D24-E8 (N-6; §12.1 "Step 5, Check", state "Checked, not every seat tied"; `refugium_view::restore::texts::NOT_TIED_TEXT`):
+- D24-E8 (RATIFIED; N-6; §12.1 "Step 5, Check", state "Checked, not every seat tied"; `refugium_view::restore::texts::NOT_TIED_TEXT`):
   - Old: "mr checked the card and the plates, but nothing ties every seat's key to this wallet: its last line above says which and why. You can watch this setup. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again."
   - New: "mr checked the card and the plates, but nothing ties every seat's key to this wallet: the last line of the first panel below says which and why. You can watch this setup. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again."
-- D24-E9 (N-7; §4.2.1 jobs table, rows Check and Run; `refugium_node::job::JobKind::line`, `RUN_WAITS_LINE`): "The card, plates and seat checks" becomes "Restore's card, plates and seat checks" in three lines.
+- D24-E9 (RATIFIED; N-7; §4.2.1 jobs table, rows Check and Run; `refugium_node::job::JobKind::line`, `RUN_WAITS_LINE`): "The card, plates and seat checks" becomes "Restore's card, plates and seat checks" in three lines.
   - Check, old: "mr is checking this setup. The card, plates and seat checks can change when it ends." New: "mr is checking this setup. Restore's card, plates and seat checks can change when it ends."
   - Run, old: "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends." New: "Bitcoin Core is setting up this setup's wallet. Restore's card, plates and seat checks can change when it ends."
   - Run waiting (D24-E5, ratified), old: "… press 'Create the wallet' or 'Back'. The card, plates and seat checks can change after that." New: "… press 'Create the wallet' or 'Back'. Restore's card, plates and seat checks can change after that."
   - Alternative: change the Run's line only (the walk saw it), or only where Create shows it. Rows `walk1_n7_mint_reason_names_restores_card` (crates/mr-gui/tests/round_screens.rs), `one_core_job_at_a_time` (crates/refugium-node/tests/jobs.rs).
-- STOP 1 (N-8 and N-1, the narrow layout; `walk1-nits-stop-1.md`): option A. Below 960 px wide (`Theme.narrow-below`) Create's and Restore's step rails stack above the step inside the page's scroll, and a step opens with its own first line at the page's top (the rail just above it, reached by scrolling up or Shift+Tab); at 960 px and wider the rail sits beside the page in its own scroller. Below 480 px the flow header's brand shows its shield only. Alternatives: B, a compact rail (numbered tabs in one row) above the page; C, a rail folded behind a "Steps" button. Switch: `CreateScreen` and `RestoreScreen` (ui/round/create.slint, restore.slint), `StartFlowHeader` (ui/shell.slint); rows `walk1_n8_every_screen_fits_minimum_window`, `walk1_n1_steps_open_at_top`.
+- STOP 1 (PROVISIONAL; N-8 and N-1, the narrow layout; `walk1-nits-stop-1.md`): option A. Below 960 px wide (`Theme.narrow-below`) Create's and Restore's step rails stack above the step inside the page's scroll, and a step opens with its own first line at the page's top (the rail just above it, reached by scrolling up or Shift+Tab); at 960 px and wider the rail sits beside the page in its own scroller. Below 480 px the flow header's brand shows its shield only. Alternatives: B, a compact rail (numbered tabs in one row) above the page; C, a rail folded behind a "Steps" button. Switch: `CreateScreen` and `RestoreScreen` (ui/round/create.slint, restore.slint), `StartFlowHeader` (ui/shell.slint); rows `walk1_n8_every_screen_fits_minimum_window`, `walk1_n1_steps_open_at_top`.
+
+## walk1-nits-whole-diff-deferred-minors
+
+- Tier: build (signet walk 1 nits, PR 41)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-walk1-nits.md` (full text there); not fixed. Its I-1 and I-2 are folded in PR 41 (`design/agent-reports/walk1-nits-r1-fold.md`).
+- M-1 [spec] (D24-E8's "the last line of the first panel below" is a `warning:` line, not verify's `verify: passed, but …` line, when verify also writes to stderr), M-2 [spec] (D24-E5 still marked PROVISIONAL in SPEC_ui_refugium_wallet.md though ratified), M-3 [build] (N-2 drops the repeat on exact equality only; §12.2 item 4 still repeats the Run's line), N-1 [build] (the narrow layout's content height leaves up to a window's height of blank page under a short step, by design): see the report.

@@ -59,6 +59,8 @@ export component GuardedField inherits VerticalLayout {
     in property <string> label;
     in property <bool> multi-line: false;
     in property <bool> enabled: true;
+    // False in a dialog: the page under it is not scrolled to its field.
+    in property <bool> in-page: true;
     in-out property <string> text;
     out property <string> message;
     // After every edit, with the text the field then holds (empty after a
@@ -96,6 +98,17 @@ export component GuardedField inherits VerticalLayout {
             font-size: Theme.body-min;
             color: Theme.text;
             accessible-label: root.label;
+            // Slint scrolls the page only until the text input is flush with
+            // its edge; the frame and its ring reach 14 px further on a
+            // multi-line field, under the status bar (whole-diff r1 I-1). The
+            // round page keeps the whole frame in view.
+            changed has-focus => {
+                if (self.has-focus && root.in-page) {
+                    PanelFocus.y = frame.absolute-position.y;
+                    PanelFocus.h = frame.height;
+                    PanelFocus.serial += 1;
+                }
+            }
             edited => {
                 // Rust decides what the field holds after this edit.
                 let r = RoundBridge.guard(self.text);

@@ -588,7 +588,27 @@ component CreateRail inherits VerticalLayout {
 export component CreateScreen inherits Rectangle {
     property <bool> narrow: root.width < Theme.narrow-below;
     property <int> step: CreateBridge.step;
-    changed step => { page.content-y = root.narrow ? -steps.y : 0px; }
+    // The step's first line at the page's top: on a step change, on first
+    // open (the screen is created with its step already set), and when the
+    // window crosses the narrow width (whole-diff r1 I-1).
+    property <length> step-top: root.narrow ? steps.y : 0px;
+    // Where `to-step-top` last put the page's top.
+    property <length> placed-top: 0px;
+    function to-step-top() {
+        page.content-y = -root.step-top;
+        root.placed-top = root.step-top;
+    }
+    init => { root.to-step-top(); }
+    changed step => { root.to-step-top(); }
+    changed narrow => { root.to-step-top(); }
+    // The stacked rail is laid out a pass after those handlers run, so
+    // `steps.y` settles later: a page still where `to-step-top` put it
+    // follows; one the holder has scrolled stays.
+    changed step-top => {
+        if (abs(page.content-y + root.placed-top) < 0.5px) {
+            root.to-step-top();
+        }
+    }
     HorizontalLayout {
         if !root.narrow: Rectangle {
             width: 280px;
@@ -633,6 +653,7 @@ export component CreateScreen inherits Rectangle {
     if CreateBridge.save-open: Modal {
         GuardedField {
             label: CreateBridge.save-field-label;
+            in-page: false;
             text <=> CreateBridge.save-path;
         }
         if CreateBridge.save-message != "": ActionNotice { text: CreateBridge.save-message; }
