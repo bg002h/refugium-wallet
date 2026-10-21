@@ -287,7 +287,7 @@
 > `ui-spec-d24-r1-create-balance-send-deferred-minors`).
 > **Draft 24 erratum D24-E1** (Brian's ruling MR-1, 2026-10-19, from the GUI plan's
 > Mint rulings fold; record `design/agent-reports/gui-plan-d24-mint-rulings.md`).
-> Draft 24 stays frozen; D24-E1 to D24-E6 are its only changes, each marked in the
+> Draft 24 stays frozen; D24-E1 to D24-E9 are its only changes, each marked in the
 > text with its id:
 > D24-E1 (MR-1; §8.3 "Consents at step 4", §4.2.1 "No background watching" and "One
 > Core job at a time"): a consent tick at step 4 runs a Mint job, never a bare
@@ -411,6 +411,34 @@
 > (*PROVISIONAL*). Why: a pending line that was never written left an earlier end
 > live, so a scan cut off within 24 hours of that end read as recent, and amounts that
 > can miss payments showed as complete (ruling 1 unmet).
+> **Draft 24 erratum D24-E7** (written by the GUI build that fixes the signet walk's
+> Nits; record `design/agent-reports/walk1-nits-build.md`; D24-E6 is the reconnect
+> rescan erratum of the parallel branch `fix/rescan-offer`, PR 39; §6 "This round"): this
+> round has no sidebar. Balance opens from Restore step 6's "Continue" at Watching,
+> and Receive and Send open from Balance. Why: the plan's row `round_entry_points`
+> built the round's screens with no sidebar (the stand-in sidebar is reached only by
+> the test hooks), and the signet walk of 2026-10-21 (N-5) found §6's "The sidebar
+> shows only the screens this round builds" describing a sidebar that does not exist.
+> No behaviour changes.
+> **Draft 24 erratum D24-E8** (ratified, Brian 2026-10-21: "N6,7 ratified"; written by the
+> same build; FOLLOWUPS `walk1-nits-provisional`; §12.1 "Step 5, Check", the state
+> "Checked, not every seat tied"): its text says "the last line of the first panel
+> below says which and why" in place of "its last line above says which and why".
+> Why: the state's text sits above the panels "What mr printed", and verify's panel,
+> whose last line is the `verify: passed, but …` line meant, is the first of them; so
+> "above" pointed the holder away from the line (the signet walk of 2026-10-21, N-6),
+> and "its" named nothing on screen.
+> **Draft 24 erratum D24-E9** (ratified, Brian 2026-10-21: "N6,7 ratified"; written by the
+> same build; FOLLOWUPS `walk1-nits-provisional`; §4.2.1 jobs table, rows Check and Run):
+> the Check's and the Run's lines, and the Run's waiting line of D24-E5, say
+> "Restore's card, plates and seat checks" in place of "The card, plates and seat
+> checks"; nothing else in them changes. Why: these lines are also shown beside
+> Create's Mint and its consent ticks while the job runs (§8.3 journey row "presses
+> Mint while a Restore run … is in progress"), where "the card" read as the card the
+> holder is minting or has minted on that screen (the signet walk of 2026-10-21, N-7).
+> Naming Restore is the style of the check-again text's "(Restore, step 5)" and of
+> D24-E5's "open Restore, step 6". The Check's line is changed with the Run's because
+> it holds the same words and is shown in the same places.
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -795,8 +823,8 @@ makes to Bitcoin Core belongs to exactly one job, and at most one job runs:
 | Job | Started by | Its Core calls, one after another | Its line |
 |---|---|---|---|
 | Connect | the start-up try; the Node screen's Connect; a node state's Retry | checks 1 to 9 | "Refugium is connecting to Bitcoin Core." |
-| Check | Restore step 5's Check (§12.1) | `getblockchaininfo` (the tip; checks 5 to 7, row R14), between `api::verify` and `api::export` | "mr is checking this setup. The card, plates and seat checks can change when it ends." |
-| Run | "Watch this setup", Try again, Retry and Check again (§12.1 step 6) | step 6's items 2 to 7 | "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends." While the run waits at item 3's screen for the holder's answer (§12.1 rows E7 and E8): "Refugium is waiting for your answer about Bitcoin Core's wallet file: open Restore, step 6, and press 'Create the wallet' or 'Back'. The card, plates and seat checks can change after that." [D24-E5] |
+| Check | Restore step 5's Check (§12.1) | `getblockchaininfo` (the tip; checks 5 to 7, row R14), between `api::verify` and `api::export` | "mr is checking this setup. Restore's card, plates and seat checks can change when it ends." [D24-E9] |
+| Run | "Watch this setup", Try again, Retry and Check again (§12.1 step 6) | step 6's items 2 to 7 | "Bitcoin Core is setting up this setup's wallet. Restore's card, plates and seat checks can change when it ends." [D24-E9] While the run waits at item 3's screen for the holder's answer (§12.1 rows E7 and E8): "Refugium is waiting for your answer about Bitcoin Core's wallet file: open Restore, step 6, and press 'Create the wallet' or 'Back'. Restore's card, plates and seat checks can change after that." [D24-E5, D24-E9] |
 | Mint | Create step 4's Mint, and a consent tick at step 4 (§8.3 "Consents at step 4") [D24-E1] | `getblockchaininfo` (the tip; checks 5 to 7, row R14), then `api::create` | "Refugium is minting the card." |
 | Balance read | opening Balance; its Refresh (§12.2) | `getblockchaininfo` (checks 5 to 7, row R14), `getwalletinfo`, `listunspent`, `getbalances` | "Refugium is reading this setup's amounts from Bitcoin Core." |
 | Receive read | opening Receive; its Refresh (§12.2) | `getblockchaininfo` (the tip; checks 5 to 7, row R14), `deriveaddresses` and `getreceivedbyaddress`, then `api::address` | "Refugium is finding an unused address." |
@@ -2864,8 +2892,8 @@ the content.
 (§8.3), "Open a setup from its plates" (§12.1) and "Connect to your node" (§4.2.1).
 There is no profile picker (one Signet profile) and no lost-computer report (it
 belongs to the spending wallet, which this round does not have). The network band
-reads "Signet" on every screen. The sidebar shows only the screens this round builds;
-the others keep their placeholder text.
+reads "Signet" on every screen. This round has no sidebar: Balance opens from Restore
+step 6's "Continue" at Watching, and Receive and Send open from Balance [D24-E7].
 
 ## 7. Dashboard
 
@@ -3701,7 +3729,7 @@ verify's first. The step's state:
 | `api::verify` | `api::export` | State | Text above the panels | Continue |
 |---|---|---|---|---|
 | code 0, stdout's last line is exactly `verify: passed` (`crates/mr-cli/src/verify.rs:985`) | code 0, at least one descriptor | **Checked** | "mr checked the card, the plates and every seat." | enabled: "Watch this setup" (row E5), unless the set id is not the session's setup (row E29) |
-| code 0, stdout's last line begins `verify: passed, but ` (`crates/mr-cli/src/verify.rs:982`, `1215`, `1219`) | code 0, at least one descriptor | **Checked, not every seat tied** (amber) | "mr checked the card and the plates, but nothing ties every seat's key to this wallet: its last line above says which and why. You can watch this setup. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again." | enabled: "Watch this setup" (MD23-10; row E5), unless the set id is not the session's setup (row E29) |
+| code 0, stdout's last line begins `verify: passed, but ` (`crates/mr-cli/src/verify.rs:982`, `1215`, `1219`) | code 0, at least one descriptor | **Checked, not every seat tied** (amber) | "mr checked the card and the plates, but nothing ties every seat's key to this wallet: the last line of the first panel below says which and why. You can watch this setup. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again." [D24-E8] | enabled: "Watch this setup" (MD23-10; row E5), unless the set id is not the session's setup (row E29) |
 | code 0 | code 0 and no descriptor | **Nothing to watch** | "mr found nothing to watch for this card and these keys." | disabled |
 | code 0 | code 1 or 2 | §4.1.1's refusal or usage state, for export | as §4.1.1 | disabled |
 | code 1 or 2 | not run | §4.1.1's refusal or usage state, for verify | as §4.1.1 | disabled |

@@ -57,24 +57,33 @@ export component Icon inherits Path {
 
 // A notice that asks the user to act (UI §5.1): amber text, and, because
 // colour never carries meaning alone, an amber warning icon with it (R1-M7).
-export component ActionNotice inherits HorizontalLayout {
+// The icon, then the text at the width left beside it. Not a
+// HorizontalLayout: a layout measured the wrapping text's height at the whole
+// row's width, one line short when the last 20 px made it wrap again, and a
+// page that sums such heights stopped short of its end (walk1 N-8: Create
+// step 4 Minted at 1000 px wide could not scroll to "Continue").
+export component ActionNotice inherits Rectangle {
     in property <string> text;
     in property <length> font-size: Theme.body-min;
-    spacing: 6px;
-    alignment: start;
+    min-height: max(16px, label.preferred-height);
+    preferred-height: max(16px, label.preferred-height);
+    min-width: 20px + label.min-width;
     Icon {
         d: "M12 3 L22 20 H2 Z M12 9.5 V14 M12 16.8 V17.2";
         stroke: Theme.amber;
+        x: 0px;
         width: 14px;
         height: 14px;
         y: 2px;
     }
-    Text {
+    label := Text {
+        x: 20px;
+        y: 0px;
+        width: parent.width - 20px;
         text: root.text;
         font-size: root.font-size;
         color: Theme.amber;
         wrap: word-wrap;
-        horizontal-stretch: 1;
     }
 }
 
@@ -282,10 +291,12 @@ export component Shield inherits Rectangle {
 }
 
 export component Brand inherits HorizontalLayout {
+    // The shield alone, for a header too narrow for the words (walk1 N-8).
+    in property <bool> compact: false;
     spacing: 12px;
     alignment: start;
     Shield { }
-    VerticalLayout {
+    if !root.compact: VerticalLayout {
         alignment: center;
         spacing: 2px;
         Text {

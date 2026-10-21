@@ -32,6 +32,7 @@ use mr_gui::ui::{
 };
 use refugium_node::core::{Failure, Method};
 use refugium_node::fake::{Event, ScriptedCore};
+use refugium_node::job::JobKind;
 use refugium_node::node::{Clock, SystemClock};
 use refugium_view::fixtures;
 use serde_json::{Value, json};
@@ -1579,6 +1580,26 @@ fn bar_clipped(app: &AppWindow) -> Vec<String> {
     out
 }
 
+/// The status bar when any part of it lies outside the window (walk1 N-8:
+/// a screen taller than the window pushed it off).
+fn bar_outside_window(app: &AppWindow) -> Option<String> {
+    let Some(bar) = ElementHandle::find_by_element_type_name(app, "Footer").next() else {
+        return Some("no status bar in the window".into());
+    };
+    let (p, s) = (bar.absolute_position(), bar.size());
+    let win = app.window().size().to_logical(app.window().scale_factor());
+    (p.y < -0.5
+        || p.y + s.height > win.height + 0.5
+        || p.x < -0.5
+        || p.x + s.width > win.width + 0.5)
+        .then(|| {
+            format!(
+                "the status bar at ({}, {}) {}x{} is outside the {}x{} window",
+                p.x, p.y, s.width, s.height, win.width, win.height
+            )
+        })
+}
+
 #[test]
 fn fold_i1_status_bar_not_reachable_text_and_retry() {
     // §4.2.1 Node not reachable: "On the Node screen, on the status bar's
@@ -1658,14 +1679,17 @@ fn fold_i1_status_bar_not_reachable_text_and_retry() {
             Vec::<String>::new(),
             "{case}: the bar clips"
         );
-        // The narrowest window (UI §6): the text wraps onto more lines.
-        app.window()
-            .set_size(slint::LogicalSize::new(360.0, 40000.0));
+        // The narrowest window (UI §6): the text wraps onto more lines. At
+        // the AppWindow's minimum size the whole bar is in the window (walk1
+        // N-8).
+        app.window().set_size(slint::LogicalSize::new(MIN_W, MIN_H));
+        pump_once();
         assert_eq!(
             bar_clipped(&app),
             Vec::<String>::new(),
             "{case}: the narrow bar clips"
         );
+        assert_eq!(bar_outside_window(&app), None, "{case}: at {MIN_W}x{MIN_H}");
         app.window()
             .set_size(slint::LogicalSize::new(1440.0, 40000.0));
         // Port holds no port: disabled, as Connect and every Retry (D23-2
@@ -1914,9 +1938,13 @@ fn fold_i1_status_bar_every_retry_state_text_and_retry() {
         assert_eq!(state_name(&app), name);
         let text = app.global::<NodeBridge>().get_state_text().to_string();
         assert!(!text.is_empty(), "{name}: no text");
-        for width in [1440.0, 360.0] {
+        // The widest window, and the AppWindow's minimum size, where the
+        // whole bar must be in the window (walk1 N-8).
+        for (width, height) in [(1440.0, 40000.0), (MIN_W, MIN_H)] {
             app.window()
-                .set_size(slint::LogicalSize::new(width, 40000.0));
+                .set_size(slint::LogicalSize::new(width, height));
+            pump_once();
+            assert_eq!(bar_outside_window(&app), None, "{name} at {width}x{height}");
             let texts = bar_texts(&app);
             assert!(
                 texts.iter().any(|t| t == name),
@@ -3214,13 +3242,15 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
 // ---- walk1 I-1, M-1 to M-3: the signet walk's fixes --------------------------
 
 /// The window sizes the walk's keyboard reach is checked at: the walk's
-/// 1512 x 1230, and the narrow window the keyboard-reach tests use
-/// (`mr_gui::screenshot::NARROW`, tests/scroll.rs). The spec names no minimum
-/// window. At the AppWindow's own minimum (360 x 560) the round screens'
-/// fixed 280 px step rail leaves the page 80 px, and Create's rail is taller
-/// than the window and pushes the status bar off it (walk1 N-8, a later PR):
-/// walk1-im STOP 2.
-const WALK1_SIZES: [(f32, f32); 2] = [(1512.0, 1230.0), (720.0, 1080.0)];
+/// 1512 x 1230, the narrow window the keyboard-reach tests use
+/// (`mr_gui::screenshot::NARROW`, tests/scroll.rs), and the AppWindow's own
+/// minimum, 360 x 560 (walk1-im STOP 2; added with walk1 N-8, which stacks
+/// the step rail above the page on a narrow window).
+const WALK1_SIZES: [(f32, f32); 3] = [(1512.0, 1230.0), (720.0, 1080.0), (MIN_W, MIN_H)];
+
+/// The AppWindow's minimum size (`min-width`, `min-height`, ui/shell.slint).
+const MIN_W: f32 = 360.0;
+const MIN_H: f32 = 560.0;
 
 /// The scrolled content's area: below the flow's header, above the footer.
 fn content_area(app: &AppWindow) -> Result<(f32, f32), String> {
@@ -3548,8 +3578,8 @@ fn walk1_m1_pick_keeps_focus() {
     );
 }
 
-const RUN_LINE: &str = "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends.";
-const RUN_WAITS_LINE: &str = "Refugium is waiting for your answer about Bitcoin Core's wallet file: open Restore, step 6, and press 'Create the wallet' or 'Back'. The card, plates and seat checks can change after that.";
+const RUN_LINE: &str = "Bitcoin Core is setting up this setup's wallet. Restore's card, plates and seat checks can change when it ends.";
+const RUN_WAITS_LINE: &str = "Refugium is waiting for your answer about Bitcoin Core's wallet file: open Restore, step 6, and press 'Create the wallet' or 'Back'. Restore's card, plates and seat checks can change after that.";
 
 /// Restore at item 3's screen (the wallet file), the run waiting for the
 /// holder's answer.
@@ -3685,6 +3715,591 @@ fn walk1_m3_disabled_buttons_accessible_state() {
     assert!(
         failures.is_empty(),
         "disabled buttons report disabled (UI §5.5, walk1 M-3):\n{}",
+        failures.join("\n")
+    );
+}
+
+// ---- walk1 N-1 to N-8: the signet walk's Nits ----------------------------------
+
+/// The open step's heading (`Section`): exactly one on screen.
+fn step_heading(app: &AppWindow) -> Result<ElementHandle, String> {
+    let mut found: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(app, "Section").collect();
+    if found.len() != 1 {
+        return Err(format!(
+            "{} step headings in view (none: the page is scrolled past it)",
+            found.len()
+        ));
+    }
+    Ok(found.remove(0))
+}
+
+/// The open step's heading is `title`, at the top of the page: inside the
+/// content area, within 40 px of its top (the page's padding).
+fn opens_at_top(app: &AppWindow, title: &str) -> Result<(), String> {
+    // The window runs its change handlers (a step's `changed`) once per
+    // event loop turn; the testing backend's mock time runs them here.
+    i_slint_backend_testing::mock_elapsed_time(Duration::ZERO);
+    pump_once();
+    let h = step_heading(app)?;
+    let label = h.accessible_label().unwrap_or_default().to_string();
+    if label != title {
+        return Err(format!("the step heading is {label:?}, not {title:?}"));
+    }
+    let (top, _) = content_area(app)?;
+    let y = h.absolute_position().y;
+    if y < top - 0.5 || y > top + 40.0 {
+        return Err(format!(
+            "{title:?} opens with its heading at y {y}, the page's top at {top}"
+        ));
+    }
+    Ok(())
+}
+
+/// Tab to `label`, scrolling the page to it (the walk's way to the bottom
+/// of a long step).
+fn tab_to(app: &AppWindow, label: &str) -> Result<(), String> {
+    tab_until(app, label, 400).map(|_| ())
+}
+
+/// The window sizes the walk's Nits are checked at: a short window, so a
+/// long step scrolls; a mid width, where amber notices measured a line short
+/// left Create step 4 Minted's "Continue" out of reach (walk1 N-8); and the
+/// AppWindow's minimum size.
+const N_SIZES: [(f32, f32); 3] = [(1512.0, 700.0), (1000.0, 700.0), (MIN_W, MIN_H)];
+
+#[test]
+fn walk1_n1_steps_open_at_top() {
+    // walk1 N-1: Create step 5 opened at step 4's scroll position. Every
+    // step of Create and Restore opens with its first line at the page's
+    // top, whether opened by Continue (pressed with Space after Tab, as in
+    // the walk) or by the step rail (`open-step`, which the rail calls).
+    let mut failures = Vec::new();
+    for (w, h) in N_SIZES {
+        let at = format!("{w}x{h}");
+        let app = minted_example();
+        app.window().set_size(slint::LogicalSize::new(w, h));
+        let c = app.global::<CreateBridge>();
+        let r = (|| {
+            tab_to(&app, "Continue")?;
+            common::press(app.window(), " ");
+            opens_at_top(&app, "Plate plan").map_err(|e| format!("Continue to step 5: {e}"))?;
+            assert!(c.invoke_open_step(4));
+            tab_to(&app, "Continue")?;
+            assert!(c.invoke_open_step(2));
+            opens_at_top(&app, "People and roles").map_err(|e| format!("rail to step 2: {e}"))
+        })();
+        if let Err(e) = r {
+            failures.push(format!("Create at {at}: {e}"));
+        }
+
+        let app = checked_restore_set();
+        app.window().set_size(slint::LogicalSize::new(w, h));
+        let rb = app.global::<RestoreBridge>();
+        let r = (|| {
+            tab_to(&app, "Back")?;
+            assert!(rb.invoke_open_step(3));
+            opens_at_top(&app, "Plates").map_err(|e| format!("rail to step 3: {e}"))?;
+            assert!(rb.invoke_open_step(4));
+            tab_to(&app, "Continue")?;
+            common::press(app.window(), " ");
+            opens_at_top(&app, "Check").map_err(|e| format!("Continue to step 5: {e}"))
+        })();
+        if let Err(e) = r {
+            failures.push(format!("Restore at {at}: {e}"));
+        }
+    }
+
+    // First open (whole-diff r1 I-1): a screen is created with its step
+    // already set (Create at 1; Restore at 2 when Synced), so no step change
+    // runs. The window is sized first, then the screen opened from the start
+    // screen. Tab then reaches the step's first control with every ring in
+    // view, clear of the status bar.
+    for (w, h) in NARROW_SIZES {
+        let at = format!("{w}x{h}");
+        let sc = ScriptedCore::new().synced(now());
+        let app = app_with(&sc, &TestClock::default());
+        start_up(&app);
+        app.window().set_size(slint::LogicalSize::new(w, h));
+        to_start(&app);
+        by_label(&app, "Create a setup").invoke_accessible_default_action();
+        assert_eq!(app.global::<CreateBridge>().get_step(), 1, "Create at {at}");
+        let r = opens_at_top(&app, "Setup")
+            .map_err(|e| format!("first open: {e}"))
+            .and_then(|()| tab_in_view(&app, "Guided"));
+        if let Err(e) = r {
+            failures.push(format!("Create at {at}: {e}"));
+        }
+        to_start(&app);
+        by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+        assert_eq!(
+            app.global::<RestoreBridge>().get_step(),
+            2,
+            "Restore at {at}"
+        );
+        let r = opens_at_top(&app, "Card")
+            .map_err(|e| format!("first open: {e}"))
+            .and_then(|()| tab_in_view(&app, refugium_view::restore::texts::CARD_LABEL));
+        if let Err(e) = r {
+            failures.push(format!("Restore at {at}: {e}"));
+        }
+    }
+
+    // Crossing the narrow threshold on an open, scrolled step (whole-diff r1
+    // I-1): from 1512 x 700 to each narrow size, and back.
+    for (w, h) in NARROW_SIZES {
+        let at = format!("{w}x{h}");
+        let app = minted_example();
+        if let Err(e) = crossings(&app, (w, h), "Check and mint") {
+            failures.push(format!("Create, 1512x700 and {at}: {e}"));
+        }
+        let app = checked_restore_set();
+        if let Err(e) = crossings(&app, (w, h), "Check") {
+            failures.push(format!("Restore, 1512x700 and {at}: {e}"));
+        }
+    }
+    // A step the holder has scrolled stays scrolled when the window resizes
+    // without crossing the threshold, though the stacked rail rewraps and
+    // the step's top moves.
+    let app = minted_example();
+    app.window().set_size(slint::LogicalSize::new(959.0, 625.0));
+    let r = opens_at_top(&app, "Check and mint")
+        .and_then(|()| scroll_down(&app, (959.0, 625.0), "Check and mint"))
+        .and_then(|()| {
+            app.window().set_size(slint::LogicalSize::new(MIN_W, MIN_H));
+            match opens_at_top(&app, "Check and mint") {
+                Ok(()) => Err("the scrolled step jumped back to its top".to_owned()),
+                Err(_) => Ok(()),
+            }
+        });
+    if let Err(e) = r {
+        failures.push(format!("Create, scrolled at 959x625, then 360x560: {e}"));
+    }
+    assert!(
+        failures.is_empty(),
+        "each step opens at its top (walk1 N-1):\n{}",
+        failures.join("\n")
+    );
+}
+
+/// Narrow windows (under `Theme.narrow-below`, 960 px, where the step rail
+/// stacks above the step): the AppWindow's minimum, and the widest narrow
+/// width at a short height.
+const NARROW_SIZES: [(f32, f32); 2] = [(MIN_W, MIN_H), (959.0, 625.0)];
+
+/// The wide window the threshold crossings start from.
+const WIDE: (f32, f32) = (1512.0, 700.0);
+
+/// Tab to `label` with every ring on the way in view (inside the content
+/// area, clear of the status bar).
+fn tab_in_view(app: &AppWindow, label: &str) -> Result<(), String> {
+    let (_, out_of_view) = tab_until(app, label, 400)?;
+    if out_of_view.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "Tab to {label:?}: rings out of view: {out_of_view:?}"
+        ))
+    }
+}
+
+/// Scroll the page down with the wheel at a window of `size`, so the open
+/// step's heading leaves the page's top.
+fn scroll_down(app: &AppWindow, size: (f32, f32), title: &str) -> Result<(), String> {
+    let at = slint::LogicalPosition::new(size.0 - 40.0, size.1 / 2.0);
+    for _ in 0..10 {
+        app.window().dispatch_event(WindowEvent::PointerScrolled {
+            position: at,
+            delta_x: 0.0,
+            delta_y: -600.0,
+        });
+    }
+    match opens_at_top(app, title) {
+        Ok(()) => Err(format!(
+            "{title:?} still at the page's top after scrolling down"
+        )),
+        Err(_) => Ok(()),
+    }
+}
+
+/// The open step, scrolled down at 1512 x 700, opens at its top when the
+/// window narrows to `narrow`; scrolled down again, it opens at its top when
+/// the window widens back.
+fn crossings(app: &AppWindow, narrow: (f32, f32), title: &str) -> Result<(), String> {
+    app.window()
+        .set_size(slint::LogicalSize::new(WIDE.0, WIDE.1));
+    scroll_down(app, WIDE, title)?;
+    app.window()
+        .set_size(slint::LogicalSize::new(narrow.0, narrow.1));
+    opens_at_top(app, title).map_err(|e| format!("narrowed: {e}"))?;
+    scroll_down(app, narrow, title)?;
+    app.window()
+        .set_size(slint::LogicalSize::new(WIDE.0, WIDE.1));
+    opens_at_top(app, title).map_err(|e| format!("widened: {e}"))
+}
+
+/// The page's nodes: every accessible node between the flow's header and
+/// the status bar.
+fn page_nodes(app: &AppWindow) -> Vec<Node> {
+    let edge = |name: &str| ElementHandle::find_by_element_type_name(app, name).next();
+    let top = edge("StartFlowHeader").map_or(0.0, |h| h.absolute_position().y + h.size().height);
+    let bottom = edge("Footer").map_or(f32::MAX, |f| f.absolute_position().y);
+    common::dump(app)
+        .into_iter()
+        .filter(|n| n.y >= top - 0.5 && n.y + n.h <= bottom + 0.5)
+        .collect()
+}
+
+#[test]
+fn walk1_n2_not_reachable_text_once_on_the_page() {
+    // walk1 N-2: Node not reachable's text showed three times on Balance and
+    // Receive. §4.2.1 puts it in place of every amount and address, and on
+    // the status bar (ruling B), each with "Retry"; §12.2 has Refresh
+    // "disabled with the text above", which is that same text, shown just
+    // under it. So the page shows it once (in place of the amounts or the
+    // address), Refresh carries it as its reason, and the status bar shows
+    // it once; one Retry on the page and one on the status bar (both
+    // required).
+    let mut failures = Vec::new();
+    let cases: [(&str, Then); 2] = [("Balance", lost_on_balance), ("Receive", lost_on_receive)];
+    for (case, then) in cases {
+        let (_sc, app) = watching_then(then);
+        assert_eq!(state_name(&app), "Node not reachable", "{case}");
+        let text = app.global::<NodeBridge>().get_state_text().to_string();
+        let page = page_nodes(&app);
+        let on_page = page
+            .iter()
+            .filter(|n| n.role == AccessibleRole::Text && n.label == text)
+            .count();
+        if on_page != 1 {
+            failures.push(format!("{case}: the text {on_page} times on the page"));
+        }
+        let on_bar = bar_texts(&app).iter().filter(|t| **t == text).count();
+        if on_bar != 1 {
+            failures.push(format!("{case}: the text {on_bar} times on the status bar"));
+        }
+        match page
+            .iter()
+            .find(|n| n.role == AccessibleRole::Button && n.label == "Refresh")
+        {
+            Some(n) if n.description == text => {}
+            other => failures.push(format!(
+                "{case}: Refresh is not disabled with the text: {other:?}"
+            )),
+        }
+        let retries = page
+            .iter()
+            .filter(|n| n.role == AccessibleRole::Button && n.label == "Retry")
+            .count();
+        if retries != 1 || bar_retry(&app).is_none() {
+            failures.push(format!(
+                "{case}: {retries} Retry on the page, {} on the status bar",
+                usize::from(bar_retry(&app).is_some())
+            ));
+        }
+    }
+
+    // A held job (whole-diff r1 I-2): §12.2 "While another job runs, opening
+    // reads nothing and Refresh is disabled with that job's line". That line
+    // is not the text in place of the amounts or the address, so Refresh's
+    // reason line stays on the page, once, beside Refresh's description.
+    for (case, job) in [
+        ("Balance", JobKind::BalanceRead),
+        ("Receive", JobKind::ReceiveRead),
+    ] {
+        let go_slot: Rc<std::cell::RefCell<Option<Go>>> = Rc::default();
+        let g = go_slot.clone();
+        let sc = to_watching_script(move |sc| {
+            add_balance_read(sc);
+            if job == JobKind::ReceiveRead {
+                add_receive_read(sc);
+            }
+            *g.borrow_mut() = Some(sc.hold());
+            add_balance_read(sc);
+            add_receive_read(sc);
+        });
+        let go = go_slot.borrow_mut().take().unwrap();
+        let app = app_with(&sc, &TestClock::default());
+        start_up(&app);
+        watching(&app);
+        balance(&app);
+        let nth = if job == JobKind::ReceiveRead {
+            press(&app, "Receive");
+            pump_until(&app, "Receive's read", idle);
+            5
+        } else {
+            4
+        };
+        press(&app, "Refresh");
+        let s2 = sc.clone();
+        pump_until(&app, &format!("{case}: the held Refresh"), move |a| {
+            s2.calls()
+                .iter()
+                .filter(|m| **m == Method::GetBlockchainInfo)
+                .count()
+                == nth
+                && a.global::<NodeBridge>().get_job_running()
+        });
+        let line = job.line();
+        let b = app.global::<BalanceBridge>();
+        let in_place: Vec<String> = if job == JobKind::ReceiveRead {
+            strings(b.get_recv_lines())
+        } else {
+            strings(b.get_lines())
+        };
+        assert_ne!(in_place.join("\n"), line, "{case}: the in-place text");
+        let page = page_nodes(&app);
+        match page
+            .iter()
+            .find(|n| n.role == AccessibleRole::Button && n.label == "Refresh")
+        {
+            Some(n) if n.description == line => {}
+            other => failures.push(format!(
+                "{case}, a held job: Refresh is not disabled with the job's line: {other:?}"
+            )),
+        }
+        let shown = page
+            .iter()
+            .filter(|n| n.role == AccessibleRole::Text && n.label == line)
+            .count();
+        if shown != 1 {
+            failures.push(format!(
+                "{case}, a held job: Refresh's reason line {line:?} {shown} times on the page"
+            ));
+        }
+        drop(go);
+        drop(app);
+    }
+    assert!(
+        failures.is_empty(),
+        "Node not reachable's text once on the page (walk1 N-2):\n{}",
+        failures.join("\n")
+    );
+}
+
+/// Pairs of the page's texts and controls that overlap (a wrapping text
+/// measured short draws over what follows it). Nodes nested in one another
+/// are not a pair.
+fn page_overlaps(app: &AppWindow) -> Vec<String> {
+    let nodes: Vec<Node> = page_nodes(app)
+        .into_iter()
+        .filter(|n| {
+            (n.role == AccessibleRole::Text || INTERACTIVE.contains(&n.role))
+                && n.w > 0.5
+                && n.h > 0.5
+        })
+        .collect();
+    let inside = |a: &Node, b: &Node| {
+        a.x >= b.x - 0.5
+            && a.y >= b.y - 0.5
+            && a.x + a.w <= b.x + b.w + 0.5
+            && a.y + a.h <= b.y + b.h + 0.5
+    };
+    let mut out = Vec::new();
+    for (i, a) in nodes.iter().enumerate() {
+        for b in &nodes[i + 1..] {
+            if inside(a, b) || inside(b, a) {
+                continue;
+            }
+            let dx = (a.x + a.w).min(b.x + b.w) - a.x.max(b.x);
+            let dy = (a.y + a.h).min(b.y + b.h) - a.y.max(b.y);
+            if dx > 0.5 && dy > 0.5 {
+                out.push(format!(
+                    "{:?} {:?} at ({}, {}) {}x{} overlaps {:?} {:?} at ({}, {}) {}x{}",
+                    a.role,
+                    a.label.chars().take(40).collect::<String>(),
+                    a.x,
+                    a.y,
+                    a.w,
+                    a.h,
+                    b.role,
+                    b.label.chars().take(40).collect::<String>(),
+                    b.x,
+                    b.y,
+                    b.w,
+                    b.h
+                ));
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn walk1_n3_text_clear_of_buttons() {
+    // walk1 N-3: on Receive in U1, the text in place of the address drew over
+    // its Retry and "Connect to your node". Balance, Receive and Send with
+    // the node lost, at a wide and a narrow window, then every screen of the
+    // tour (but its dialogs, which lie over the page): no text or control
+    // overlaps another.
+    let mut failures = Vec::new();
+    let cases: [(&str, Then); 3] = [
+        ("Balance", lost_on_balance),
+        ("Receive", lost_on_receive),
+        ("Send", lost_on_send),
+    ];
+    for (case, then) in cases {
+        let (_sc, app) = watching_then(then);
+        for (w, h) in [(1512.0, 1230.0), (600.0, 1230.0)] {
+            app.window().set_size(slint::LogicalSize::new(w, h));
+            pump_once();
+            for o in page_overlaps(&app) {
+                failures.push(format!("{case}, node lost, at {w}x{h}: {o}"));
+            }
+        }
+    }
+    tour(|name, app| {
+        if name.contains("dialog") || name.contains("close question") {
+            return;
+        }
+        for (w, h) in [(1512.0, 1230.0), (720.0, 1080.0)] {
+            app.window().set_size(slint::LogicalSize::new(w, h));
+            pump_once();
+            for o in page_overlaps(app) {
+                failures.push(format!("{name} at {w}x{h}: {o}"));
+            }
+        }
+        app.window()
+            .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    });
+    assert!(
+        failures.is_empty(),
+        "texts and controls clear of each other (walk1 N-3):\n{}",
+        failures.join("\n")
+    );
+}
+
+/// The save dialog's path field fills the dialog: the dialog is 720 px wide,
+/// or the window less 16 px each side when narrower, and the field is its
+/// width less the dialog's padding (24 px each side) and the field's inset
+/// (12 px each side). The field lies inside the window.
+fn path_field_fills(app: &AppWindow, label: &str) -> Result<(), String> {
+    pump_once();
+    let win = app.window().size().to_logical(app.window().scale_factor());
+    let f = by_role(app, AccessibleRole::TextInput, label)
+        .ok_or_else(|| format!("no field {label:?}"))?;
+    let (p, s) = (f.absolute_position(), f.size());
+    let want = 720f32.min(win.width - 32.0) - 48.0 - 24.0;
+    if s.width < want - 1.0 {
+        return Err(format!(
+            "the path field is {} px wide in a {}x{} window, not {want}",
+            s.width, win.width, win.height
+        ));
+    }
+    if p.x < -0.5 || p.x + s.width > win.width + 0.5 {
+        return Err(format!(
+            "the path field at x {}..{} leaves the window",
+            p.x,
+            p.x + s.width
+        ));
+    }
+    Ok(())
+}
+
+#[test]
+fn walk1_n4_save_dialog_path_field_fills() {
+    // walk1 N-4: the save dialog's path field was about 200 px wide and cut
+    // the default path off. Create's and Send's save dialogs (one Modal).
+    let mut failures = Vec::new();
+    for (w, h) in [(1512.0, 1230.0), (MIN_W, MIN_H)] {
+        let app = minted_example();
+        press(&app, "Save as text file…");
+        let c = app.global::<CreateBridge>();
+        assert!(c.get_save_open());
+        app.window().set_size(slint::LogicalSize::new(w, h));
+        if let Err(e) = path_field_fills(&app, c.get_save_field_label().as_str()) {
+            failures.push(format!("Create at {w}x{h}: {e}"));
+        }
+
+        let (_sc, app) = watching_then(|sc, a| {
+            add_balance_read(sc);
+            balance(a);
+            add_build(sc);
+            send_filled(a);
+            press(a, "Build PSBT");
+            pump_until(a, "the Build", |a| {
+                idle(a) && a.global::<SendBridge>().get_has_review()
+            });
+            press(a, "Save unsigned PSBT…");
+        });
+        let s = app.global::<SendBridge>();
+        assert!(s.get_save_open());
+        app.window().set_size(slint::LogicalSize::new(w, h));
+        if let Err(e) = path_field_fills(&app, s.get_save_field_label().as_str()) {
+            failures.push(format!("Send at {w}x{h}: {e}"));
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "the save dialog's path field fills the dialog (walk1 N-4):\n{}",
+        failures.join("\n")
+    );
+}
+
+#[test]
+fn walk1_n7_mint_reason_names_restores_card() {
+    // walk1 N-7: during a Restore run, Create step 4's Mint is disabled with
+    // the Run's line, whose "The card, plates and seat checks" read as the
+    // card being minted. Erratum D24-E9: it names Restore's card.
+    let (app, _sc, _clock, go) = held_run(Held::Import);
+    create_steps_1_and_2(&app);
+    let c = app.global::<CreateBridge>();
+    assert!(c.invoke_open_step(3));
+    c.invoke_edit_key(0, REC0.into());
+    c.invoke_edit_key(1, REC1.into());
+    assert!(c.invoke_open_step(4));
+    pump_once();
+    assert!(!c.get_mint_enabled(), "Mint during a run");
+    assert_eq!(c.get_mint_reason().as_str(), RUN_LINE, "Mint's reason");
+    let mint = by_role(&app, AccessibleRole::Button, "Mint").expect("Mint");
+    assert_eq!(
+        mint.accessible_description().unwrap_or_default().as_str(),
+        RUN_LINE
+    );
+    assert!(RUN_LINE.contains("Restore's card, plates and seat checks"));
+    drop(go);
+}
+
+#[test]
+fn walk1_n8_every_screen_fits_minimum_window() {
+    // walk1 N-8: at a tiled 1176 x 625 window Create step 1 pushed the status
+    // bar off the window, and at the AppWindow's minimum (360 x 560) the
+    // 280 px step rail left the page 80 px. Every screen of the tour, at both
+    // sizes: the whole status bar in the window, nothing clipped in it; and,
+    // at the same width in a window tall enough to show the whole page,
+    // every control inside the window's width.
+    let mut failures = Vec::new();
+    tour(|name, app| {
+        for (w, h) in [(MIN_W, MIN_H), (1176.0, 625.0)] {
+            app.window().set_size(slint::LogicalSize::new(w, h));
+            pump_once();
+            if let Some(e) = bar_outside_window(app) {
+                failures.push(format!("{name} at {w}x{h}: {e}"));
+            } else {
+                for c in bar_clipped(app) {
+                    failures.push(format!("{name} at {w}x{h}: the bar clips {c}"));
+                }
+            }
+            app.window().set_size(slint::LogicalSize::new(w, 40000.0));
+            pump_once();
+            for n in interactive(app) {
+                if n.x < -0.5 || n.x + n.w > w + 0.5 {
+                    failures.push(format!(
+                        "{name} at width {w}: {:?} {:?} at x {}..{} leaves the window",
+                        n.role,
+                        n.label,
+                        n.x,
+                        n.x + n.w
+                    ));
+                }
+            }
+        }
+        app.window()
+            .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    });
+    assert!(
+        failures.is_empty(),
+        "every screen fits the minimum window (walk1 N-8):\n{}",
         failures.join("\n")
     );
 }
