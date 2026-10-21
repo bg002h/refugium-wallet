@@ -1041,7 +1041,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: the whole-diff reviews of the rescan offer; full text in each report (not fixed, no re-review round):
   - r1, `design/agent-reports/whole-diff-rescan-offer.md`: M1 (an earlier session's end sets "scanned" for the rest of the session, even past 24 h; the PROVISIONAL "when recent is judged" item), M4 (a clock set back makes an old end look recent), N2 (fixed `scan-records.tmp` name; the lock covers two Refugium processes, the fsync was added by the r2 fold). Moot after fold 2: M2, M3, M5, N1. r1's M1 test case was added in the r2 fold.
   - r2, `design/agent-reports/whole-diff-rescan-offer-r2.md`: M2 (an import with no item-7 pass has no `stop_height` evidence; practically unreachable false E13 on a Core shutdown), N1 (`Network::genesis()` unused public API with a stale doc comment), N2 (row E37 repeats the pre-scan offer's wording). M1 was folded (r2 fold).
-  - r3, `design/agent-reports/whole-diff-rescan-offer-r3.md`: M1 (config folder on a file system that refuses `flock`/`LockFileEx` refuses every import and rescan, with advice that cannot fix it), M2 (a cookie path or wallet name ending in `\r` never reads back, so E38/E39 refuse every time; fix: treat `\r` like `\n` in `set`'s unholdable-key test), M3 (advice for the ENOTDIR/183 and read-back reasons does not describe the fix), M4 (`lock()` blocks with no timeout), N1 (`rescan_ruling_record_two_writers_no_lost_update` costs about 3 s per run). I1 was folded (platform error text, `rescan-offer-r3-fold.md`).
+  - r3, `design/agent-reports/whole-diff-rescan-offer-r3.md`: M1 (config folder on a file system that refuses `flock`/`LockFileEx` refuses every import and rescan, with advice that cannot fix it), M2 (a cookie path or wallet name ending in `\r` never reads back, so E38/E39 refuse every time; fix: treat `\r` like `\n` in `set`'s unholdable-key test), M3 (advice for the ENOTDIR/183 and read-back reasons does not describe the fix), M4 (`lock()` blocks with no timeout), N1 (`rescan_ruling_record_two_writers_no_lost_update` costs about 3 s per run). I1 was folded (platform error text, `rescan-offer-r3-fold.md`). [M1 and M4: built by PR D, branch `fix/lock-diagnostics` (UI erratum D24-E10, PROVISIONAL), at Brian's word of 2026-10-21; see `pr-d-lock-diag-provisional`.]
   - The r2 fold's over-long doc-comment line on `again_gate` in `crates/refugium-view/src/restore/watch.rs` (cosmetic; fmt and clippy do not check comment width).
 
 ## walk1-nits-provisional
@@ -1092,6 +1092,39 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: ownerless
 - Source: reviews r2 and r3, `design/agent-reports/whole-diff-fix-xvfb-stale-locks-r2.md` and `-r3.md` (full text there); not fixed. r2's I1 is folded (fold2, `fix-xvfb-stale-locks-fold2.md`).
 - r2 M1 (pre-existing `Planted::drop` read/unlink window; fold1 widens exposure), r3 M1 (race-only vacuous window in the reclaim test's precondition; pre-existing, fold2 widens slightly): see the reports.
+
+## pr-d-lock-diag-provisional
+
+- Tier: spec + build (UI spec erratum D24-E10; branch `fix/lock-diagnostics`, PR D)
+- Owner: Brian (ratify or reword, in one batch)
+- Status: owed-to-brian
+- Owning phase: PR D, lock diagnostics (decided and built there; a rewording or a switch is a later build commit with its erratum)
+- Source: Brian 2026-10-21 on PR 39's review Minors (`design/agent-reports/whole-diff-rescan-offer-r3.md` M1 and M4), verbatim: M1 "make error also state something like: note, network mounted folder doesn't support file lock (if we can tell that statement is true)"; M4 "display lock status with the id of what instance owns the lock? can we tell if that instance is running?". Design decided by the coordinator from those words; build report `design/agent-reports/pr-d-lock-diag-build.md`. Rows: `crates/refugium-view/tests/lock_diag.rs` (`lock_diag_*`), `crates/refugium-view/tests/rescan_offer.rs` (`lock_diag_run_*`), `crates/mr-gui/tests/restore_behaviour.rs` (`lock_diag_wait_and_cancel_on_step6`).
+- Built (M4): a write that takes the scan record's lock writes its holder into `scan-records.lock` and empties it before letting go; a write that cannot take the lock tries again every 100 ms (`LOCK_POLL`) and, after 3 s (`LOCK_WAIT_SHOW`), step 6 shows who holds it with a Cancel button. Same computer: running or not by process id AND start time (Linux `/proc/<pid>/stat` field 22, macOS `proc_pidinfo` start time, Windows `GetProcessTimes` creation time while `GetExitCodeProcess` is `STILL_ACTIVE`); another computer: the name only. Malformed or empty: "unknown holder". Cancel before a scan: rows E38/E39 with the cancelled text; Cancel at row E13's end write: the end is not written, silently (the pending line stays, so the next session offers). Switch: `crates/refugium-view/src/restore/lock_diag.rs`, `FileRecords::take_lock` in `scan_record.rs`, `RestoreModel::cancel_lock_wait` in `watch.rs`. The pause between tries is mr-gui's `round_timers::LockPause`, given to the app's `FileRecords` in `child.rs` (`with_pacer`): refugium-view holds no timer (ruling S1, row `no_timer_in_node_or_models`); a `FileRecords` without a pacer waits on the OS's blocking lock with nothing shown, as before PR D.
+- Built (M1): when taking the lock fails with an error, the E38/E39 refusal ends with a note only when the folder's file system is a known network one (Linux `statfs` `f_type`: nfs, smb, cifs, smb2, afs, coda, ncp, ceph; macOS `f_fstypename`: nfs, smbfs, afpfs, webdav; Windows `GetDriveTypeW` `DRIVE_REMOTE`) or the error says no lock (Unix ENOLCK, EOPNOTSUPP, ENOTSUP; Windows ERROR_INVALID_FUNCTION, ERROR_NOT_SUPPORTED; kind Unsupported). FUSE and 9p are never claimed. The note is added after the existing advice, which is unchanged. Switch: `lock_note`, `fs_kind_from_*` in `lock_diag.rs`; `refusal_text` in `texts.rs`.
+- PROVISIONAL (lock file form): `refugium lock holder 1`, then `<pid>\t<start>\t<host>` (`-` for an unknown start time). Before PR D the lock file was always empty.
+- PROVISIONAL (Windows lock range): `LockFileEx` on one byte at offset 2^62 instead of std's whole-file lock, so a waiter can read the holder line (a whole-file `LockFileEx` lock makes the locked bytes unreadable to every other handle). The `flock` lock on Unix is unchanged (std's `try_lock`).
+- PROVISIONAL wording, every new string verbatim (`<…>` filled in at run time):
+  - Step 6 button: "Cancel"
+  - Wait lead: "Another Refugium is writing its scan record, so this one is waiting for its lock file, <lock file path>."
+  - Holder, running: "The lock is held by Refugium process <pid> on this computer (<host>), which is still running."
+  - Holder, not running: "The lock is held by Refugium process <pid> on this computer (<host>), which is no longer running."
+  - Holder, cannot tell: "The lock is held by Refugium process <pid> on this computer (<host>); Refugium cannot tell whether it is still running."
+  - Holder, another computer: "The lock is held by Refugium process <pid> on another computer, <host>; Refugium cannot check from here whether it is still running."
+  - Holder unknown: "The lock file does not say which process holds it (unknown holder)."
+  - What Cancel does: "Cancel stops waiting and leaves the scan record as it is."
+  - Rows E38/E39 after Cancel: "Refugium did not write its scan record, <path>: you cancelled the wait for its lock file. It did not start the scan: without that record, a scan cut short could later count as finished. Try again when the other Refugium has let go of the lock."
+  - Note, network file system: "Note: that folder is on a network file system (<fs>), and network-mounted folders often do not support file locks." (`<fs>` is nfs, smb, cifs, smb2, afs, coda, ncp, ceph, smbfs, afpfs, webdav, or "Windows network drive")
+  - Note, no lock: "Note: the file system that folder is on could not provide a file lock, which is common for network-mounted folders."
+  - Internal reason (not shown; Cancel shows its own text): "the wait for its lock file was cancelled" (`CANCELLED_REASON`)
+
+## pr-d-lock-diag-r1-deferred-minors
+
+- Tier: build (PR D lock diagnostics, PR 42)
+- Status: deferred-minor
+- Owning phase: ownerless (M1 rides with the pr-d-lock-diag-provisional wording ratification)
+- Source: whole-diff r1, `design/agent-reports/whole-diff-pr-d-lock-diag.md` (full text there); not fixed.
+- M1 [build/wording] (a stable "no longer running" while the lock is still held is false; say the process the lock file names is gone and another process holds the lock), M2 [build] (Cancel racing take_lock leaves the flag set; E13's record wait then gives up silently; fails safe), M3 [build] (holder read can race set_len(0)+write; corrected on the next 100 ms read), N1 [build] (macOS host-name change shows "another computer"), N2 [build] (macOS proc_pidinfo partial size reads stale errno; treat as CannotTell): see the report.
 
 ## ci-g13-pre-merge-r1-deferred-minors
 

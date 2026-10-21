@@ -24,9 +24,10 @@ use refugium_node::fake::{Event, ScriptedCore};
 use refugium_node::job::JobKind;
 use refugium_node::node::{Network, Node, NodeState};
 use refugium_view::balance::BalanceModel;
+use refugium_view::restore::lock_diag::{FsKind, Holder, this_host, try_lock};
 use refugium_view::restore::scan_record::{
-    ConfigEnv, ConfigOs, FileRecords, Mark, MemoryRecords, RecordKey, ScanRecords, StepHook,
-    WriteStep, record_path,
+    ConfigEnv, ConfigOs, FileRecords, LockFault, LockPacer, Mark, MemoryRecords, RecordKey,
+    ScanRecords, StepHook, WriteStep, record_path,
 };
 use refugium_view::restore::{self, Amounts, RestoreModel, Step6State};
 use watch_support::*;
@@ -1440,5 +1441,353 @@ fn rescan_ruling_record_two_writers_no_lost_update() {
             offers_with(case, &dir.join(".cookie"), Arc::new(FileRecords::at(file))),
             "{case}: N1 offered"
         );
+    }
+}
+
+// ---- PR D, lock diagnostics (UI erratum D24-E10, PROVISIONAL) -------------------------
+
+/// The app's pause (mr-gui's `round_timers::LockPause` sleeps the same way).
+struct Sleep;
+
+impl LockPacer for Sleep {
+    fn pause(&self, d: Duration) {
+        std::thread::sleep(d);
+    }
+}
+
+/// The record file at `file`, waiting for a held lock by tries, shown
+/// after 50 ms.
+fn paced(file: &Path) -> FileRecords {
+    FileRecords::at(file.to_path_buf())
+        .with_pacer(Arc::new(Sleep))
+        .with_show_after(Duration::from_millis(50))
+}
+
+/// Take the scan record's lock as another Refugium would: this process's
+/// holder line in it (so "on this computer, still running").
+fn hold_lock(file: &Path) -> fs::File {
+    use std::io::Write;
+    let lock = file.with_file_name("scan-records.lock");
+    fs::create_dir_all(lock.parent().unwrap()).unwrap();
+    let mut f = fs::OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .truncate(false)
+        .open(&lock)
+        .unwrap();
+    try_lock(&f).unwrap();
+    f.set_len(0).unwrap();
+    f.write_all(Holder::this_process().text().as_bytes())
+        .unwrap();
+    f
+}
+
+/// Erratum D24-E10: what step 6 adds while a write waits for the lock on
+/// `file`'s lock file, held by this process (PROVISIONAL wording).
+fn wait_lines(file: &Path) -> Vec<String> {
+    let lock = file.with_file_name("scan-records.lock");
+    let me = Holder::this_process();
+    let held = if cfg!(any(target_os = "linux", windows)) {
+        format!(
+            "The lock is held by Refugium process {} on this computer ({}), which is still \
+             running.",
+            me.pid,
+            this_host()
+        )
+    } else {
+        format!(
+            "The lock is held by Refugium process {} on this computer ({}); Refugium cannot \
+             tell whether it is still running.",
+            me.pid,
+            this_host()
+        )
+    };
+    vec![
+        format!(
+            "Another Refugium is writing its scan record, so this one is waiting for its lock \
+             file, {}.",
+            lock.display()
+        ),
+        held,
+        "Cancel stops waiting and leaves the scan record as it is.".to_owned(),
+    ]
+}
+
+/// Erratum D24-E10: rows E38 and E39 after Cancel (PROVISIONAL wording).
+fn cancelled(file: &Path) -> String {
+    format!(
+        "Refugium did not write its scan record, {}: you cancelled the wait for its lock file. \
+         It did not start the scan: without that record, a scan cut short could later count as \
+         finished. Try again when the other Refugium has let go of the lock.",
+        file.display()
+    )
+}
+
+/// Run `call` on a worker thread as the app does, giving each progress to
+/// the model on this thread. At the first lock wait, step 6 must show
+/// `lines_then` followed by [`wait_lines`] and one button, Cancel, which is
+/// pressed. `at_progress` runs on the run's own thread before each progress
+/// is reported. Returns whether a wait was shown.
+#[allow(clippy::too_many_arguments)]
+fn run_with_cancel(
+    case: &str,
+    m: &mut RestoreModel,
+    node: &mut Node,
+    sc: &ScriptedCore,
+    call: restore::RunCall,
+    file: &Path,
+    lines_then: &[&str],
+    at_progress: impl FnMut(&restore::Progress) + Send + 'static,
+) -> bool {
+    let (tx, rx) = mpsc::channel();
+    let mut core = sc.clone();
+    let mut at_progress = at_progress;
+    let run = std::thread::spawn(move || {
+        restore::run_watch(call, &mut core, &CLOCK, &mut |p| {
+            at_progress(&p);
+            let _ = tx.send(p);
+        })
+    });
+    let mut shown = false;
+    loop {
+        let p = match rx.recv_timeout(Duration::from_secs(20)) {
+            Ok(p) => p,
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            // A run blocked on the lock, never shown: fail rather than
+            // join it for ever.
+            Err(mpsc::RecvTimeoutError::Timeout) => panic!("{case}: the run told nothing for 20 s"),
+        };
+        let wait = matches!(p, restore::Progress::LockWait(Some(_)));
+        m.run_progress(p, Z);
+        if wait && !shown {
+            shown = true;
+            let s = m.step6(node, Z);
+            assert_eq!(s.state, Step6State::InProgress, "{case}: still in progress");
+            let want: Vec<String> = lines_then
+                .iter()
+                .map(|l| (*l).to_owned())
+                .chain(wait_lines(file))
+                .collect();
+            assert_eq!(s.lines, want, "{case}: who holds the lock");
+            assert_eq!(labels(&s), ["Cancel"], "{case}: Cancel");
+            assert!(s.actions[0].gate.enabled, "{case}: Cancel enabled");
+            assert!(m.cancel_lock_wait(), "{case}: Cancel pressed");
+            let s = m.step6(node, Z);
+            assert!(labels(&s).is_empty(), "{case}: Cancel gone once pressed");
+            assert_eq!(
+                s.lines,
+                lines_then.to_vec(),
+                "{case}: the wait's lines gone once pressed"
+            );
+        }
+    }
+    let done = run.join().unwrap();
+    m.finish_run(node, done);
+    shown
+}
+
+/// Erratum D24-E10: a write that waits for the lock shows who holds it with
+/// Cancel; Cancel before a scan refuses it (row E38 after "Rescan the
+/// chain", row E39 before an import) with the cancelled text, the record
+/// unchanged; once the lock is free, the same button scans.
+#[test]
+fn lock_diag_run_cancel_refuses_scan() {
+    // Row E39: an import.
+    let case = "import";
+    let dir = scratch("lock-cancel-import");
+    let cookie = dir.join(".cookie");
+    let key = key_at(&cookie);
+    let file = dir.join("config").join("refugium").join("scan-records");
+    FileRecords::at(file.clone()).record(&key, NOW - HOUR);
+    let was = fs::read(&file).unwrap();
+    let records = Arc::new(paced(&file));
+    let (mut node, sc) = node_at(&cookie);
+    let mut m = restore_set();
+    m.set_scan_records(records);
+    check_fast(&mut m, &mut node, &sc);
+    let before = sc.events().len();
+    listed(&sc);
+    items_4_5(&sc, &[]);
+    sc.reply(Method::GetWalletInfo, walletinfo(0));
+    let held = hold_lock(&file);
+    let call = m.begin_watch(&mut node).unwrap();
+    let shown = run_with_cancel(
+        case,
+        &mut m,
+        &mut node,
+        &sc,
+        call,
+        &file,
+        &[RUN_LINE],
+        |_| {},
+    );
+    assert!(shown, "{case}: the wait was shown");
+    assert_e39(case, &m, &node, &sc, before, &cancelled(&file));
+    assert_eq!(
+        fs::read(&file).unwrap(),
+        was,
+        "{case}: the record unchanged"
+    );
+    drop(held);
+    script_import_run(&sc);
+    again(&mut m, &mut node, &sc);
+    assert!(
+        m.scanned(&node),
+        "{case}: once free, Retry imports (row E13)"
+    );
+    assert_eq!(
+        FileRecords::at(file).last(&key),
+        Some(NOW),
+        "{case}: the end"
+    );
+
+    // Row E38: "Rescan the chain" on an offer.
+    let case = "rescan";
+    let dir = scratch("lock-cancel-rescan");
+    let cookie = dir.join(".cookie");
+    let key = key_at(&cookie);
+    let file = dir.join("config").join("refugium").join("scan-records");
+    FileRecords::at(file.clone()).record(&key, NOW - DAY - HOUR);
+    let was = fs::read(&file).unwrap();
+    let records = Arc::new(paced(&file));
+    let (mut m, mut node, sc) = offered_with(&cookie, records);
+    let before = sc.events().len();
+    script_watching_run(&sc);
+    sc.reply(Method::GetWalletInfo, walletinfo(0));
+    let held = hold_lock(&file);
+    let call = m.begin_rescan(&mut node).unwrap();
+    let shown = run_with_cancel(
+        case,
+        &mut m,
+        &mut node,
+        &sc,
+        call,
+        &file,
+        &[RUN_LINE],
+        |_| {},
+    );
+    assert!(shown, "{case}: the wait was shown");
+    assert_e38(case, &m, &node, &sc, before, &cancelled(&file));
+    assert_eq!(
+        fs::read(&file).unwrap(),
+        was,
+        "{case}: the record unchanged"
+    );
+    drop(held);
+    let before = sc.events().len();
+    script_rescan_run(&sc);
+    rescan(&mut m, &mut node, &sc);
+    assert_eq!(
+        rescans_from(&sc, before).len(),
+        1,
+        "{case}: once free, one rescan"
+    );
+    assert_eq!(
+        FileRecords::at(file).last(&key),
+        Some(NOW),
+        "{case}: the end"
+    );
+}
+
+/// Erratum D24-E10: Cancel at row E13's end write is silent, as any end
+/// that cannot be written: the run reaches Watching and sets "scanned" for
+/// this session, and the file keeps the pending line (the next session
+/// offers).
+#[test]
+fn lock_diag_run_end_write_cancel_silent() {
+    let case = "end write";
+    let dir = scratch("lock-cancel-end");
+    let cookie = dir.join(".cookie");
+    let key = key_at(&cookie);
+    let file = dir.join("config").join("refugium").join("scan-records");
+    let records = Arc::new(paced(&file));
+    let (mut node, sc) = node_at(&cookie);
+    let mut m = restore_set();
+    m.set_scan_records(records);
+    check_fast(&mut m, &mut node, &sc);
+    script_import_run(&sc);
+    let call = m.begin_watch(&mut node).unwrap();
+    // Another Refugium takes the lock once the pending line is written
+    // (Importing is reported after it), before row E13's write.
+    let held = Arc::new(std::sync::Mutex::new(None));
+    let take = {
+        let (held, file) = (held.clone(), file.clone());
+        move |p: &restore::Progress| {
+            if *p == restore::Progress::Importing {
+                *held.lock().unwrap() = Some(hold_lock(&file));
+            }
+        }
+    };
+    let blockfilter = mr_codec::export::rescan_rule(restore::NETWORK)[1].clone();
+    let shown = run_with_cancel(
+        case,
+        &mut m,
+        &mut node,
+        &sc,
+        call,
+        &file,
+        &[blockfilter.as_str(), IMPORTING],
+        take,
+    );
+    assert!(shown, "{case}: the wait was shown");
+    let s = m.step6(&node, Z);
+    assert_eq!(s.state, Step6State::Watching, "{case}: Watching");
+    assert!(
+        m.scanned(&node),
+        "{case}: \"scanned\" for this session (row E13)"
+    );
+    held.lock().unwrap().take();
+    assert_eq!(
+        FileRecords::at(file.clone()).mark(&key),
+        Some(Mark::Pending),
+        "{case}: no end written; the pending line stays"
+    );
+    assert!(
+        offers_with(case, &cookie, Arc::new(FileRecords::at(file))),
+        "{case}: the next session offers"
+    );
+}
+
+/// Erratum D24-E10 (M1): a lock error adds the network-folder note only when
+/// the error says the file system gives no lock, or the folder is on a
+/// network file system; otherwise the refusal is row E39's as before.
+#[test]
+fn lock_diag_run_lock_error_note() {
+    fn unsupported() -> std::io::Error {
+        std::io::Error::from(std::io::ErrorKind::Unsupported)
+    }
+    fn denied() -> std::io::Error {
+        std::io::Error::from(std::io::ErrorKind::PermissionDenied)
+    }
+    let nfs = FsKind::Network("nfs".to_owned());
+    let no_locks = " Note: the file system that folder is on could not provide a file lock, \
+                    which is common for network-mounted folders.";
+    let network = " Note: that folder is on a network file system (nfs), and network-mounted \
+                   folders often do not support file locks.";
+    type Case<'a> = (&'a str, fn() -> std::io::Error, FsKind, &'a str);
+    let cases: [Case; 5] = [
+        ("unsupported, local", unsupported, FsKind::Local, no_locks),
+        ("unsupported, nfs", unsupported, nfs.clone(), network),
+        ("denied, nfs", denied, nfs, network),
+        ("denied, local", denied, FsKind::Local, ""),
+        ("denied, fs unknown", denied, FsKind::Unknown, ""),
+    ];
+    for (i, (case, error, fs, note)) in cases.into_iter().enumerate() {
+        let dir = scratch(&format!("lock-note-{i}"));
+        let cookie = dir.join(".cookie");
+        let file = dir.join("config").join("refugium").join("scan-records");
+        let records = FileRecords::at(file.clone()).with_lock_fault(LockFault { error, fs });
+        let (mut node, sc) = node_at(&cookie);
+        let mut m = restore_set();
+        m.set_scan_records(Arc::new(records));
+        check_fast(&mut m, &mut node, &sc);
+        let before = import_refused(&mut m, &mut node, &sc);
+        let reason = format!(
+            "its lock file scan-records.lock could not be locked: {}",
+            error()
+        );
+        let text = format!("{}{note}", refusal(&file, &reason));
+        assert_e39(case, &m, &node, &sc, before, &text);
     }
 }

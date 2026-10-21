@@ -1,6 +1,9 @@
 //! The round's Restore texts, verbatim from UI spec §12.1 (and §4.2.1's
 //! jobs table for Check's line).
 
+use super::lock_diag::{HolderView, Liveness, LockNote, LockWaiting};
+use super::scan_record::Unwritable;
+
 /// §12.1's step table: each step's screen, in the rail's order.
 pub const STEP_TITLES: [&str; 6] = [
     "Node",
@@ -140,6 +143,94 @@ pub fn record_unwritable_text(path: &str, reason: &str) -> String {
          without that record, a scan cut short could later count as finished. Free space on that \
          disk, or make that folder writable for your user account, then try again."
     )
+}
+
+/// Erratum D24-E10 (PROVISIONAL wording): step 6's button while a scan
+/// record write waits for the lock.
+pub const CANCEL_LABEL: &str = "Cancel";
+
+/// Erratum D24-E10 (PROVISIONAL wording): step 6's lines while a scan record
+/// write waits for the lock, after the run's own: who holds the lock, and
+/// what Cancel does.
+pub fn lock_wait_lines(w: &LockWaiting) -> Vec<String> {
+    let held = match &w.holder {
+        HolderView::Unknown => {
+            "The lock file does not say which process holds it (unknown holder).".to_owned()
+        }
+        HolderView::Known {
+            holder: h,
+            liveness,
+        } => match liveness {
+            Liveness::Running => format!(
+                "The lock is held by Refugium process {} on this computer ({}), which is still \
+                 running.",
+                h.pid, h.host
+            ),
+            Liveness::NotRunning => format!(
+                "The lock is held by Refugium process {} on this computer ({}), which is no \
+                 longer running.",
+                h.pid, h.host
+            ),
+            Liveness::CannotTell => format!(
+                "The lock is held by Refugium process {} on this computer ({}); Refugium cannot \
+                 tell whether it is still running.",
+                h.pid, h.host
+            ),
+            Liveness::OtherHost => format!(
+                "The lock is held by Refugium process {} on another computer, {}; Refugium \
+                 cannot check from here whether it is still running.",
+                h.pid, h.host
+            ),
+        },
+    };
+    vec![
+        format!(
+            "Another Refugium is writing its scan record, so this one is waiting for its lock \
+             file, {}.",
+            w.lock_file.display()
+        ),
+        held,
+        "Cancel stops waiting and leaves the scan record as it is.".to_owned(),
+    ]
+}
+
+/// Erratum D24-E10 (PROVISIONAL wording): the note a lock refusal adds, only
+/// when Refugium can tell it is true.
+pub fn lock_note_text(n: &LockNote) -> String {
+    match n {
+        LockNote::Network(fs) => format!(
+            "Note: that folder is on a network file system ({fs}), and network-mounted folders \
+             often do not support file locks."
+        ),
+        LockNote::NoLocks => "Note: the file system that folder is on could not provide a file \
+                              lock, which is common for network-mounted folders."
+            .to_owned(),
+    }
+}
+
+/// Erratum D24-E10 (PROVISIONAL wording): rows E38 and E39 after Cancel,
+/// `path` the record file's.
+pub fn record_cancelled_text(path: &str) -> String {
+    format!(
+        "Refugium did not write its scan record, {path}: you cancelled the wait for its lock \
+         file. It did not start the scan: without that record, a scan cut short could later \
+         count as finished. Try again when the other Refugium has let go of the lock."
+    )
+}
+
+/// Rows E38 and E39: the refusal for `u`: Cancel's text, or
+/// [`record_unwritable_text`] followed by the network-folder note when it
+/// has one (erratum D24-E10).
+pub fn refusal_text(u: &Unwritable) -> String {
+    let path = u.path.display().to_string();
+    if u.cancelled {
+        return record_cancelled_text(&path);
+    }
+    let text = record_unwritable_text(&path, &u.reason);
+    match &u.note {
+        Some(n) => format!("{text} {}", lock_note_text(n)),
+        None => text,
+    }
 }
 
 /// §12.1 item 6: while an import call runs.

@@ -14,13 +14,19 @@
 //! end leaves the pending line, which gives the offer.
 //!
 //! PROVISIONAL (FOLLOWUPS `rescan-offer-provisional`): the config folder, the
-//! record's form and the lock file.
+//! record's form and the lock file. The lock file's holder, the wait shown
+//! with Cancel and the network-folder note are erratum D24-E10's
+//! ([`super::lock_diag`]; FOLLOWUPS `pr-d-lock-diag-provisional`).
 
 use std::fmt;
+use std::fs::TryLockError;
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use super::lock_diag::{self, FsKind, LockNote, LockWaiting};
 
 /// "Within 24 hours" (Brian's ruling, binding), in seconds.
 pub const RECENT_SECS: u64 = 86_400;
@@ -45,10 +51,62 @@ pub struct Unwritable {
     /// What failed: the OS error's text, or that the file read back did
     /// not hold the pending line.
     pub reason: String,
+    /// When the lock could not be taken: the network-folder note, when
+    /// Refugium can tell it is true (erratum D24-E10, PROVISIONAL).
+    pub note: Option<LockNote>,
+    /// The holder pressed Cancel while the write waited for the lock
+    /// (erratum D24-E10, PROVISIONAL).
+    pub cancelled: bool,
+}
+
+/// What a write tells step 6 while it waits for the lock, and how it learns
+/// that the holder pressed Cancel (erratum D24-E10, PROVISIONAL).
+pub trait LockWait {
+    /// Who holds the lock, once the write has waited
+    /// [`super::lock_diag::LOCK_WAIT_SHOW`] and again whenever it changes;
+    /// `None` when the wait ends.
+    fn holder(&mut self, waiting: Option<&LockWaiting>);
+    /// Whether the holder pressed Cancel.
+    fn cancelled(&self) -> bool;
+}
+
+/// A wait that shows nothing and is never cancelled.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NoWait;
+
+impl LockWait for NoWait {
+    fn holder(&mut self, _: Option<&LockWaiting>) {}
+    fn cancelled(&self) -> bool {
+        false
+    }
+}
+
+/// What a waiting write pauses with between tries of the lock (erratum
+/// D24-E10). This crate holds no timer (ruling S1, plan row
+/// `no_timer_in_node_or_models`): the app gives mr-gui's
+/// `round_timers::LockPause`. A [`FileRecords`] without one waits on the
+/// OS's blocking lock, with nothing shown and no Cancel.
+pub trait LockPacer: Send + Sync {
+    /// Pause for `d`.
+    fn pause(&self, d: Duration);
+}
+
+/// For tests: taking the lock fails with this error, on a folder of this
+/// kind (erratum D24-E10's note without a network file system).
+#[derive(Clone, Debug)]
+pub struct LockFault {
+    /// The lock's error.
+    pub error: fn() -> std::io::Error,
+    /// The folder's file system.
+    pub fs: FsKind,
 }
 
 /// The reason when the file read back does not hold N's pending line alone.
 pub const READ_BACK_REASON: &str = "reading it back did not show the new pending line";
+
+/// The reason when the holder pressed Cancel while the write waited for the
+/// lock (erratum D24-E10; step 6 shows its own text for it).
+pub const CANCELLED_REASON: &str = "the wait for its lock file was cancelled";
 
 /// Which wallet on which node a record is for: the Connect's port and cookie
 /// file (STOP 2) and the watch wallet's name.
@@ -80,13 +138,29 @@ pub trait ScanRecords: Send + Sync {
     /// What is recorded for `key`, if anything.
     fn mark(&self, key: &RecordKey) -> Option<Mark>;
     /// Row E13: `key`'s scan ended at `at` (replaces a pending line).
-    /// Failures are silent.
-    fn record(&self, key: &RecordKey, at: u64);
+    /// Failures are silent, a Cancel of the wait for the lock included
+    /// (erratum D24-E10). `wait` is told who holds the lock while the write
+    /// waits for it.
+    fn record_waiting(&self, key: &RecordKey, at: u64, wait: &mut dyn LockWait);
     /// A run's import or rescan of `key` starts: its line becomes a pending
     /// line, so no earlier end counts until row E13 (a cut-off scan, or one
     /// whose item 7 never ran, does not count). An error means the line may
-    /// not be there, so the scan must not start (whole-diff r2 I1).
-    fn pending(&self, key: &RecordKey) -> Result<(), Unwritable>;
+    /// not be there, so the scan must not start (whole-diff r2 I1); a Cancel
+    /// of the wait for the lock is one (erratum D24-E10). `wait` is told who
+    /// holds the lock while the write waits for it.
+    fn pending_waiting(&self, key: &RecordKey, wait: &mut dyn LockWait) -> Result<(), Unwritable>;
+
+    /// [`ScanRecords::record_waiting`], waiting for the lock as long as it
+    /// takes, with nothing shown.
+    fn record(&self, key: &RecordKey, at: u64) {
+        self.record_waiting(key, at, &mut NoWait);
+    }
+
+    /// [`ScanRecords::pending_waiting`], waiting for the lock as long as it
+    /// takes, with nothing shown.
+    fn pending(&self, key: &RecordKey) -> Result<(), Unwritable> {
+        self.pending_waiting(key, &mut NoWait)
+    }
 
     /// The time `key`'s last scan ended, when its line is an end.
     fn last(&self, key: &RecordKey) -> Option<u64> {
@@ -122,11 +196,11 @@ impl ScanRecords for MemoryRecords {
         v.iter().find(|(k, _)| k == key).map(|(_, m)| *m)
     }
 
-    fn record(&self, key: &RecordKey, at: u64) {
+    fn record_waiting(&self, key: &RecordKey, at: u64, _: &mut dyn LockWait) {
         self.set(key, Mark::Ended(at));
     }
 
-    fn pending(&self, key: &RecordKey) -> Result<(), Unwritable> {
+    fn pending_waiting(&self, key: &RecordKey, _: &mut dyn LockWait) -> Result<(), Unwritable> {
         self.set(key, Mark::Pending);
         Ok(())
     }
@@ -155,6 +229,9 @@ pub type StepHook = Arc<dyn Fn(WriteStep) + Send + Sync>;
 pub struct FileRecords {
     path: PathBuf,
     hook: Option<StepHook>,
+    show_after: Duration,
+    fault: Option<LockFault>,
+    pacer: Option<Arc<dyn LockPacer>>,
 }
 
 impl fmt::Debug for FileRecords {
@@ -168,7 +245,34 @@ impl fmt::Debug for FileRecords {
 impl FileRecords {
     /// Records in the file at `path` (it need not exist yet).
     pub fn at(path: PathBuf) -> Self {
-        FileRecords { path, hook: None }
+        FileRecords {
+            path,
+            hook: None,
+            show_after: super::lock_diag::LOCK_WAIT_SHOW,
+            fault: None,
+            pacer: None,
+        }
+    }
+
+    /// Wait for a held lock by trying it every [`lock_diag::LOCK_POLL`],
+    /// pausing with `pacer`, so a waiting write can show who holds the lock
+    /// and be cancelled (erratum D24-E10).
+    pub fn with_pacer(mut self, pacer: Arc<dyn LockPacer>) -> Self {
+        self.pacer = Some(pacer);
+        self
+    }
+
+    /// For tests: show the holder after `d` instead of
+    /// [`super::lock_diag::LOCK_WAIT_SHOW`].
+    pub fn with_show_after(mut self, d: Duration) -> Self {
+        self.show_after = d;
+        self
+    }
+
+    /// For tests: taking the lock fails with `fault`.
+    pub fn with_lock_fault(mut self, fault: LockFault) -> Self {
+        self.fault = Some(fault);
+        self
     }
 
     /// For tests: run `hook` at each step of every write.
@@ -246,16 +350,45 @@ impl ScanRecords for FileRecords {
             .map(|(_, m)| m)
     }
 
-    fn record(&self, key: &RecordKey, at: u64) {
+    fn record_waiting(&self, key: &RecordKey, at: u64, wait: &mut dyn LockWait) {
         // Silent: an end not written leaves the pending line (the offer).
-        let _ = self.set(key, Mark::Ended(at));
+        let _ = self.set(key, Mark::Ended(at), wait);
     }
 
-    fn pending(&self, key: &RecordKey) -> Result<(), Unwritable> {
-        self.set(key, Mark::Pending).map_err(|reason| Unwritable {
-            path: self.path.clone(),
-            reason,
+    fn pending_waiting(&self, key: &RecordKey, wait: &mut dyn LockWait) -> Result<(), Unwritable> {
+        self.set(key, Mark::Pending, wait).map_err(|r| {
+            let (reason, note, cancelled) = match r {
+                Refused::Io(reason) => (reason, None, false),
+                Refused::Lock { reason, note } => (reason, note, false),
+                Refused::Cancelled => (CANCELLED_REASON.to_owned(), None, true),
+            };
+            Unwritable {
+                path: self.path.clone(),
+                reason,
+                note,
+                cancelled,
+            }
         })
+    }
+}
+
+/// Why a write did not happen.
+enum Refused {
+    /// The folder, the lock file's opening, the write or the read-back.
+    Io(String),
+    /// The lock could not be taken: an error, with its note (erratum
+    /// D24-E10).
+    Lock {
+        reason: String,
+        note: Option<LockNote>,
+    },
+    /// The holder pressed Cancel while the write waited (erratum D24-E10).
+    Cancelled,
+}
+
+impl From<String> for Refused {
+    fn from(reason: String) -> Self {
+        Refused::Io(reason)
     }
 }
 
@@ -266,7 +399,7 @@ impl FileRecords {
     /// UTF-8 or has a line break) writes nothing and is `Ok`: no line of the
     /// file can match it, so no end of it can ever count (it always gets the
     /// offer) and no pending line is needed to cover its scan.
-    fn set(&self, key: &RecordKey, mark: Mark) -> Result<(), String> {
+    fn set(&self, key: &RecordKey, mark: Mark, wait: &mut dyn LockWait) -> Result<(), Refused> {
         let Some(cookie) = key.cookie_file.to_str() else {
             return Ok(());
         };
@@ -284,8 +417,82 @@ impl FileRecords {
             .truncate(false)
             .open(dir.join(LOCK_FILE))
             .map_err(|e| format!("its lock file {LOCK_FILE} could not be opened: {e}"))?;
-        lock.lock()
-            .map_err(|e| format!("its lock file {LOCK_FILE} could not be locked: {e}"))?;
+        self.take_lock(&lock, dir, wait)?;
+        // Erratum D24-E10: who holds the lock, for a write that waits for it.
+        lock_diag::write_holder(&lock);
+        let written = self.set_locked(key, mark, dir);
+        lock_diag::clear_holder(&lock);
+        // The lock goes after the read-back.
+        lock_diag::unlock(&lock);
+        drop(lock);
+        written.map_err(Refused::Io)
+    }
+
+    /// Take the lock on `lock` in `dir`. With a pacer: try again every
+    /// [`lock_diag::LOCK_POLL`]; once the write has paused for `show_after`
+    /// in all, tell `wait` who holds it (again whenever that changes), and
+    /// give up when `wait` is cancelled (erratum D24-E10). Without one: the
+    /// OS's blocking lock. A lock error refuses, with the network-folder
+    /// note when Refugium can tell it is true.
+    fn take_lock(&self, lock: &File, dir: &Path, wait: &mut dyn LockWait) -> Result<(), Refused> {
+        let lock_file = dir.join(LOCK_FILE);
+        let poll_ms = lock_diag::LOCK_POLL.as_millis().max(1);
+        let show_at = self.show_after.as_millis().div_ceil(poll_ms);
+        let mut pauses: u128 = 0;
+        let mut shown: Option<LockWaiting> = None;
+        let end = |wait: &mut dyn LockWait, shown: &Option<LockWaiting>| {
+            if shown.is_some() {
+                wait.holder(None);
+            }
+        };
+        loop {
+            let tried = match (&self.fault, &self.pacer) {
+                (Some(f), _) => Err(TryLockError::Error((f.error)())),
+                (None, Some(_)) => lock_diag::try_lock(lock),
+                (None, None) => lock_diag::lock(lock).map_err(TryLockError::Error),
+            };
+            match tried {
+                Ok(()) => {
+                    end(wait, &shown);
+                    return Ok(());
+                }
+                Err(TryLockError::WouldBlock) => {}
+                Err(TryLockError::Error(e)) => {
+                    end(wait, &shown);
+                    let fs = match &self.fault {
+                        Some(f) => f.fs.clone(),
+                        None => lock_diag::fs_kind(dir),
+                    };
+                    return Err(Refused::Lock {
+                        reason: format!("its lock file {LOCK_FILE} could not be locked: {e}"),
+                        note: lock_diag::lock_note(lock_diag::lock_unsupported(&e), &fs),
+                    });
+                }
+            }
+            if wait.cancelled() {
+                end(wait, &shown);
+                return Err(Refused::Cancelled);
+            }
+            if pauses >= show_at {
+                let now = LockWaiting {
+                    lock_file: lock_file.clone(),
+                    holder: lock_diag::read_holder(&lock_file),
+                };
+                if shown.as_ref() != Some(&now) {
+                    wait.holder(Some(&now));
+                    shown = Some(now);
+                }
+            }
+            if let Some(p) = &self.pacer {
+                p.pause(lock_diag::LOCK_POLL);
+            }
+            pauses += 1;
+        }
+    }
+
+    /// Under the lock: read, replace `key`'s line, write, and read a
+    /// pending line back.
+    fn set_locked(&self, key: &RecordKey, mark: Mark, dir: &Path) -> Result<(), String> {
         let mut all = self.read_all();
         self.step(WriteStep::Read);
         all.retain(|(k, _)| k != key);
@@ -298,8 +505,6 @@ impl FileRecords {
                 return Err(READ_BACK_REASON.to_owned());
             }
         }
-        // The lock goes with `lock`, after the read-back.
-        drop(lock);
         Ok(())
     }
 

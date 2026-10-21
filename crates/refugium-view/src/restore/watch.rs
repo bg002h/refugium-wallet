@@ -14,6 +14,8 @@
 //! display's lines come from the clock values it is given.
 
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use mr_codec::api::WatchDescriptor;
@@ -23,6 +25,7 @@ use refugium_node::node::{Clock, Node, NodeState};
 use refugium_node::reply::Reply;
 
 use super::check::Inputs;
+use super::lock_diag::LockWaiting;
 use super::run::{self, Outcome, Progress, Resume, RunCall, RunDone};
 use super::texts::*;
 use super::{Gate, RestoreModel, SET_ID_PREFIX, Step5State};
@@ -129,6 +132,11 @@ struct Running {
     /// Waiting at item 3's screen: the lock is still held.
     paused: Option<RunCall>,
     set_id: String,
+    /// A scan record write waits for its lock: who holds it, shown with
+    /// Cancel (erratum D24-E10).
+    lock_wait: Option<LockWaiting>,
+    /// The run's Cancel flag (erratum D24-E10).
+    cancel: Arc<AtomicBool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -388,11 +396,14 @@ impl RestoreModel {
         }
         self.watch.runs += 1;
         self.watch.latest = None;
+        let cancel = Arc::new(AtomicBool::new(false));
         self.watch.running = Some(Running {
             phase: Phase::Started,
             long_start: None,
             paused: None,
             set_id: kept.set_id.clone(),
+            lock_wait: None,
+            cancel: cancel.clone(),
         });
         Ok(RunCall {
             ticket,
@@ -403,6 +414,7 @@ impl RestoreModel {
             records: self.watch.records.0.clone(),
             screen: !self.watch.wallet_file_shown,
             resume: Resume::FromItem2,
+            cancel,
         })
     }
 
@@ -498,7 +510,27 @@ impl RestoreModel {
                     _ => Phase::AgainAfterImport,
                 };
             }
+            // Erratum D24-E10: who holds the lock, or the wait ended. Once
+            // Cancel is pressed, a late report shows nothing.
+            Progress::LockWait(w) => {
+                r.lock_wait = w.filter(|_| !r.cancel.load(Ordering::SeqCst));
+            }
         }
+    }
+
+    /// Cancel, while a scan record write waits for the lock (erratum
+    /// D24-E10): the run's write stops waiting (before a scan: no scan, row
+    /// E38 or E39; at row E13's end: the end is not written), and the wait's
+    /// lines and Cancel go at once. Returns whether a wait was shown.
+    pub fn cancel_lock_wait(&mut self) -> bool {
+        let Some(r) = self.watch.running.as_mut() else {
+            return false;
+        };
+        if r.lock_wait.take().is_none() {
+            return false;
+        }
+        r.cancel.store(true, Ordering::SeqCst);
+        true
     }
 
     /// A run ended, or waits at item 3's screen: the node takes its end (row
@@ -532,7 +564,9 @@ impl RestoreModel {
             (Outcome::Scanning(p), _) => Some(Ended::Scanning(p)),
             (Outcome::ImportFailed(m), _) => Some(Ended::ImportFailed(m)),
             (Outcome::RecordUnwritable { refusal: r, rescan }, _) => {
-                let text = record_unwritable_text(&r.path.display().to_string(), &r.reason);
+                // With the network-folder note, or Cancel's text (erratum
+                // D24-E10).
+                let text = refusal_text(&r);
                 if rescan {
                     // Row E38: item 5c found what row E11 finds; no scan
                     // started, "scanned" was not cleared: Watching with the
@@ -670,6 +704,14 @@ impl RestoreModel {
                 }
             };
             s.amber = matches!(r.phase, Phase::Rescan | Phase::AgainAfterRescan);
+            // Erratum D24-E10: a scan record write waits for its lock.
+            if let Some(w) = &r.lock_wait {
+                s.lines.extend(lock_wait_lines(w));
+                s.actions = vec![Action {
+                    label: CANCEL_LABEL,
+                    gate: Gate::on(),
+                }];
+            }
             if let Some(start) = r.long_start {
                 s.elapsed = vec![
                     ELAPSED_LEAD.to_owned(),
