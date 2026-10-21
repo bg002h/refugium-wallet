@@ -59,7 +59,7 @@ inside one `thresh`: one seed then supplies several of the signatures the path r
 quorum is weaker than it looks; pass `--same-seed` to accept";
 
 const MINT_LINE: &str = "Refugium is minting the card.";
-const RUN_LINE: &str = "Bitcoin Core is setting up this setup's wallet. The card, plates and seat \
+const RUN_LINE: &str = "Bitcoin Core is setting up this setup's wallet. Restore's card, plates and seat \
 checks can change when it ends.";
 const SYNCING_10_OF_20: &str =
     "Your node is still syncing (block 10 of 20). Press Mint when it has caught up.";

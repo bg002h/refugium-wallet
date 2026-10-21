@@ -48,7 +48,7 @@ pub enum Progress {
     Rescan,
     /// Item 7, before each further `rescanblockchain` pass.
     ScanningAgain,
-    /// A scan record write waits for the lock (erratum D24-E7,
+    /// A scan record write waits for the lock (erratum D24-E10,
     /// PROVISIONAL): who holds it, shown with Cancel; `None` when the wait
     /// ends.
     LockWait(Option<super::lock_diag::LockWaiting>),
@@ -82,7 +82,7 @@ pub struct RunCall {
     pub(crate) screen: bool,
     pub(crate) resume: Resume,
     /// Set by Cancel while a scan record write waits for the lock (erratum
-    /// D24-E7).
+    /// D24-E10).
     pub(crate) cancel: Arc<AtomicBool>,
 }
 
@@ -229,7 +229,7 @@ struct Steps<'a, 'r> {
 }
 
 /// A scan record write's wait for the lock, told to the model as
-/// [`Progress::LockWait`] and cancelled by its Cancel (erratum D24-E7).
+/// [`Progress::LockWait`] and cancelled by its Cancel (erratum D24-E10).
 struct RunWait<'w> {
     report: &'w mut dyn FnMut(Progress),
     cancel: &'w AtomicBool,
@@ -465,7 +465,7 @@ impl Steps<'_, '_> {
     /// ends here with no scan and nothing changed (rows E38 and E39,
     /// whole-diff r2 I1).
     /// While the write waits for the lock, the model is told who holds it
-    /// and its Cancel refuses the scan the same way (erratum D24-E7).
+    /// and its Cancel refuses the scan the same way (erratum D24-E10).
     fn pending_start(&mut self, rescan: bool) -> Step<()> {
         let mut wait = RunWait {
             report: &mut *self.report,
@@ -480,7 +480,7 @@ impl Steps<'_, '_> {
     /// Row E13: the scan and item 7 ended without an error (its cookie read
     /// included); record its end, replacing the pending line. While the
     /// write waits for the lock, the model is told who holds it; its Cancel
-    /// leaves the end unwritten, silently (erratum D24-E7).
+    /// leaves the end unwritten, silently (erratum D24-E10).
     fn record_end(&mut self) {
         let mut wait = RunWait {
             report: &mut *self.report,

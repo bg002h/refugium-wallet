@@ -67,7 +67,7 @@ pub fn plate_refusal(n: usize) -> String {
 pub const CHECKED_TEXT: &str = "mr checked the card, the plates and every seat.";
 /// §12.1 "Step 5, Check": the state "Checked, not every seat tied" (amber).
 pub const NOT_TIED_TEXT: &str = "mr checked the card and the plates, but nothing ties every \
-seat's key to this wallet: its last line above says which and why. You can watch this setup. \
+seat's key to this wallet: the last line of the first panel below says which and why. You can watch this setup. \
 Before anyone deposits, add the seat checks from your kit notes (step 4) and check again.";
 /// §12.1 "Step 5, Check": the state Nothing to watch.
 pub const NOTHING_TEXT: &str = "mr found nothing to watch for this card and these keys.";
@@ -145,11 +145,11 @@ pub fn record_unwritable_text(path: &str, reason: &str) -> String {
     )
 }
 
-/// Erratum D24-E7 (PROVISIONAL wording): step 6's button while a scan
+/// Erratum D24-E10 (PROVISIONAL wording): step 6's button while a scan
 /// record write waits for the lock.
 pub const CANCEL_LABEL: &str = "Cancel";
 
-/// Erratum D24-E7 (PROVISIONAL wording): step 6's lines while a scan record
+/// Erratum D24-E10 (PROVISIONAL wording): step 6's lines while a scan record
 /// write waits for the lock, after the run's own: who holds the lock, and
 /// what Cancel does.
 pub fn lock_wait_lines(w: &LockWaiting) -> Vec<String> {
@@ -194,7 +194,7 @@ pub fn lock_wait_lines(w: &LockWaiting) -> Vec<String> {
     ]
 }
 
-/// Erratum D24-E7 (PROVISIONAL wording): the note a lock refusal adds, only
+/// Erratum D24-E10 (PROVISIONAL wording): the note a lock refusal adds, only
 /// when Refugium can tell it is true.
 pub fn lock_note_text(n: &LockNote) -> String {
     match n {
@@ -208,7 +208,7 @@ pub fn lock_note_text(n: &LockNote) -> String {
     }
 }
 
-/// Erratum D24-E7 (PROVISIONAL wording): rows E38 and E39 after Cancel,
+/// Erratum D24-E10 (PROVISIONAL wording): rows E38 and E39 after Cancel,
 /// `path` the record file's.
 pub fn record_cancelled_text(path: &str) -> String {
     format!(
@@ -220,7 +220,7 @@ pub fn record_cancelled_text(path: &str) -> String {
 
 /// Rows E38 and E39: the refusal for `u`: Cancel's text, or
 /// [`record_unwritable_text`] followed by the network-folder note when it
-/// has one (erratum D24-E7).
+/// has one (erratum D24-E10).
 pub fn refusal_text(u: &Unwritable) -> String {
     let path = u.path.display().to_string();
     if u.cancelled {

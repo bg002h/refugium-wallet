@@ -662,9 +662,9 @@ fn rescan_ruling_offer_on_step6() {
     assert_eq!(rescan_calls(&sc), 0, "declined: nothing rescans");
 }
 
-// ---- PR D, lock diagnostics (UI erratum D24-E7, PROVISIONAL) -------------------------
+// ---- PR D, lock diagnostics (UI erratum D24-E10, PROVISIONAL) -------------------------
 
-/// Erratum D24-E7 on the window: "Watch this setup" while another Refugium
+/// Erratum D24-E10 on the window: "Watch this setup" while another Refugium
 /// holds the scan record's lock shows, after the wait, who holds it and a
 /// Cancel button; Cancel refuses the import (row E39) with the cancelled
 /// text and Retry, and nothing is imported.

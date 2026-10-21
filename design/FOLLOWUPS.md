@@ -975,7 +975,7 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: spec text (UI draft 24 erratum D24-E5), built in the walk1 fixes PR
 - Owner: Brian (ratify or reword)
-- Status: owed-to-brian
+- Status: ratified (Brian 2026-10-21: "I agree with your recommendations"). The walk1 nits PR changes the new line's last sentence to "Restore's card, plates and seat checks can change after that." (erratum D24-E9, PROVISIONAL, FOLLOWUPS `walk1-nits-provisional`).
 - Owning phase: walk1 fixes (written and built there; a rewording is a later build commit with its erratum)
 - Source: the signet walk's M-2; `design/agent-reports/walk1-im-build.md`.
 - D24-E5 (§4.2.1 jobs table, row Run; §12.1 row E2): while a run waits at item 3's screen (the wallet file) for the holder's answer, the Run's line, shown beside every disabled job input and on Restore steps 1 to 4, Create's Mint and §12.2 item 4.
@@ -987,11 +987,20 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: build (walk1 fixes)
 - Owner: Brian (ratify or switch)
-- Status: owed-to-brian
+- Status: ratified (Brian 2026-10-21: "I agree with your recommendations"): STOP 1 option A and STOP 2 option B. STOP 2's 360 x 560 re-test is done in the walk1 nits PR (N-8). The patch's removal stays open as `walk1-accesskit-patch-drop`.
 - Owning phase: walk1 fixes (decided and built there; a switch is a later build commit)
 - Source: `design/agent-reports/walk1-im-stop-1.md` and `walk1-im-stop-2.md`, decided by the implementer as recommended under the brief's STOP rule, not by Brian.
 - STOP 1 (M-3: disabled buttons report enabled over AT-SPI; cause `accesskit_atspi_common` 0.19.1 under the Slint pin, fixed upstream by 0.21.0): option A, a workspace patch, `third_party/accesskit_atspi_common` (crates.io 0.19.1 plus upstream's `state()` hunk) through `[patch.crates-io]`. Alternative: B, no patch, a FOLLOWUPS item closed by the Slint upgrade. Switch: delete `third_party/accesskit_atspi_common`, its `[patch.crates-io]` and `exclude` lines in the root `Cargo.toml`, run `cargo update -w --offline`; row `walk1_m3_atspi_disabled_button_state` (crates/mr-gui/tests/atspi_state.rs) then fails. Drop the patch at any Slint upgrade that brings 0.21 or later.
 - STOP 2 (I-1: "the spec's minimum window", which the spec does not name): option B, Save and "Watch this setup" reached by Tab at 1512 x 1230 and 720 x 1080 (`NARROW`). At the AppWindow minimum, 360 x 560, the fixed 280 px step rail leaves the page 80 px and Create's rail pushes the status bar off the window (walk N-8): the N-8 fix re-runs `walk1_i1_save_by_tab_from_copy_all` and `walk1_i1_watch_by_tab_from_copy_all` at 360 x 560 (add it to `WALK1_SIZES`).
+
+## walk1-accesskit-patch-drop
+
+- Tier: build (dependency)
+- Owner: the GUI build lane, in the PR that upgrades Slint
+- Status: open
+- Owning phase: the Slint upgrade (any upgrade whose accessibility stack resolves `accesskit_atspi_common` 0.21 or later)
+- Source: `walk1-provisional-stops` STOP 1, option A, ratified by Brian 2026-10-21 with the patch to be dropped at the Slint upgrade.
+- Do: delete `third_party/accesskit_atspi_common`, its `[patch.crates-io]` and `exclude` lines in the root `Cargo.toml`, run `cargo update -w --offline`, drop the gate's `patch-diff` step; row `walk1_m3_atspi_disabled_button_state` (crates/mr-gui/tests/atspi_state.rs) must still pass on the upgraded stack.
 
 ## walk1-im-whole-diff-deferred-minors
 
@@ -1032,12 +1041,61 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: the whole-diff reviews of the rescan offer; full text in each report (not fixed, no re-review round):
   - r1, `design/agent-reports/whole-diff-rescan-offer.md`: M1 (an earlier session's end sets "scanned" for the rest of the session, even past 24 h; the PROVISIONAL "when recent is judged" item), M4 (a clock set back makes an old end look recent), N2 (fixed `scan-records.tmp` name; the lock covers two Refugium processes, the fsync was added by the r2 fold). Moot after fold 2: M2, M3, M5, N1. r1's M1 test case was added in the r2 fold.
   - r2, `design/agent-reports/whole-diff-rescan-offer-r2.md`: M2 (an import with no item-7 pass has no `stop_height` evidence; practically unreachable false E13 on a Core shutdown), N1 (`Network::genesis()` unused public API with a stale doc comment), N2 (row E37 repeats the pre-scan offer's wording). M1 was folded (r2 fold).
-  - r3, `design/agent-reports/whole-diff-rescan-offer-r3.md`: M1 (config folder on a file system that refuses `flock`/`LockFileEx` refuses every import and rescan, with advice that cannot fix it), M2 (a cookie path or wallet name ending in `\r` never reads back, so E38/E39 refuse every time; fix: treat `\r` like `\n` in `set`'s unholdable-key test), M3 (advice for the ENOTDIR/183 and read-back reasons does not describe the fix), M4 (`lock()` blocks with no timeout), N1 (`rescan_ruling_record_two_writers_no_lost_update` costs about 3 s per run). I1 was folded (platform error text, `rescan-offer-r3-fold.md`). [M1 and M4: built by PR D, branch `fix/lock-diagnostics` (UI erratum D24-E7, PROVISIONAL), at Brian's word of 2026-10-21; see `pr-d-lock-diag-provisional`.]
+  - r3, `design/agent-reports/whole-diff-rescan-offer-r3.md`: M1 (config folder on a file system that refuses `flock`/`LockFileEx` refuses every import and rescan, with advice that cannot fix it), M2 (a cookie path or wallet name ending in `\r` never reads back, so E38/E39 refuse every time; fix: treat `\r` like `\n` in `set`'s unholdable-key test), M3 (advice for the ENOTDIR/183 and read-back reasons does not describe the fix), M4 (`lock()` blocks with no timeout), N1 (`rescan_ruling_record_two_writers_no_lost_update` costs about 3 s per run). I1 was folded (platform error text, `rescan-offer-r3-fold.md`). [M1 and M4: built by PR D, branch `fix/lock-diagnostics` (UI erratum D24-E10, PROVISIONAL), at Brian's word of 2026-10-21; see `pr-d-lock-diag-provisional`.]
   - The r2 fold's over-long doc-comment line on `again_gate` in `crates/refugium-view/src/restore/watch.rs` (cosmetic; fmt and clippy do not check comment width).
+
+## walk1-nits-provisional
+
+- Tier: spec text (UI draft 24 errata D24-E8 and D24-E9) and build (STOP 1), in the walk1 nits PR
+- Owner: Brian (ratify, reword or switch)
+- Status: D24-E8 (N-6) and D24-E9 (N-7) RATIFIED (Brian 2026-10-21: "N6,7 ratified"); STOP 1 option A owed-to-brian (still provisional).
+- Owning phase: walk1 nits (written and built there; a rewording or switch is a later build commit with its erratum)
+- Source: the signet walk's N-6, N-7 and N-8; `design/agent-reports/walk1-nits-build.md` and `walk1-nits-stop-1.md`.
+- D24-E8 (RATIFIED; N-6; §12.1 "Step 5, Check", state "Checked, not every seat tied"; `refugium_view::restore::texts::NOT_TIED_TEXT`):
+  - Old: "mr checked the card and the plates, but nothing ties every seat's key to this wallet: its last line above says which and why. You can watch this setup. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again."
+  - New: "mr checked the card and the plates, but nothing ties every seat's key to this wallet: the last line of the first panel below says which and why. You can watch this setup. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again."
+- D24-E9 (RATIFIED; N-7; §4.2.1 jobs table, rows Check and Run; `refugium_node::job::JobKind::line`, `RUN_WAITS_LINE`): "The card, plates and seat checks" becomes "Restore's card, plates and seat checks" in three lines.
+  - Check, old: "mr is checking this setup. The card, plates and seat checks can change when it ends." New: "mr is checking this setup. Restore's card, plates and seat checks can change when it ends."
+  - Run, old: "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends." New: "Bitcoin Core is setting up this setup's wallet. Restore's card, plates and seat checks can change when it ends."
+  - Run waiting (D24-E5, ratified), old: "… press 'Create the wallet' or 'Back'. The card, plates and seat checks can change after that." New: "… press 'Create the wallet' or 'Back'. Restore's card, plates and seat checks can change after that."
+  - Alternative: change the Run's line only (the walk saw it), or only where Create shows it. Rows `walk1_n7_mint_reason_names_restores_card` (crates/mr-gui/tests/round_screens.rs), `one_core_job_at_a_time` (crates/refugium-node/tests/jobs.rs).
+- STOP 1 (PROVISIONAL; N-8 and N-1, the narrow layout; `walk1-nits-stop-1.md`): option A. Below 960 px wide (`Theme.narrow-below`) Create's and Restore's step rails stack above the step inside the page's scroll, and a step opens with its own first line at the page's top (the rail just above it, reached by scrolling up or Shift+Tab); at 960 px and wider the rail sits beside the page in its own scroller. Below 480 px the flow header's brand shows its shield only. Alternatives: B, a compact rail (numbered tabs in one row) above the page; C, a rail folded behind a "Steps" button. Switch: `CreateScreen` and `RestoreScreen` (ui/round/create.slint, restore.slint), `StartFlowHeader` (ui/shell.slint); rows `walk1_n8_every_screen_fits_minimum_window`, `walk1_n1_steps_open_at_top`.
+
+## walk1-nits-whole-diff-deferred-minors
+
+- Tier: build (signet walk 1 nits, PR 41)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-walk1-nits.md` (full text there); not fixed. Its I-1 and I-2 are folded in PR 41 (`design/agent-reports/walk1-nits-r1-fold.md`).
+- M-1 [spec] (D24-E8's "the last line of the first panel below" is a `warning:` line, not verify's `verify: passed, but …` line, when verify also writes to stderr), M-2 [spec] (D24-E5 still marked PROVISIONAL in SPEC_ui_refugium_wallet.md though ratified), M-3 [build] (N-2 drops the repeat on exact equality only; §12.2 item 4 still repeats the Run's line), N-1 [build] (the narrow layout's content height leaves up to a window's height of blank page under a short step, by design): see the report.
+
+## walk1-nits-r2-deferred-minors
+
+- Tier: build (signet walk 1 nits, PR 41)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: review r2, `design/agent-reports/whole-diff-walk1-nits-r2.md` (full text there); not fixed.
+- M-1 [build, fold] (the "stays scrolled when resizing within narrow" case covers Create only; a mutant removing Restore's scrolled guard survives; add the Restore case), M-2 [process] (the r2 brief's I-2 check was worded backwards; code and fold follow §12.2, no build effect): see the report.
+
+## fix-xvfb-stale-locks-r1-deferred-minors
+
+- Tier: build (test harness, PR 44)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-fix-xvfb-stale-locks.md` (full text there); not fixed.
+- M1 (claim() removing the files is redundant and the only source of new races), M2 (EPERM skip rule untested; add a pid-1 lock case), M3 (test (a) does not assert it reclaimed a stale number), M4 (a SIGKILLed test process orphans its Xvfb, which holds its number for good), M5 (pid_is_gone ignores pid namespaces: a container X server sharing /tmp can have its lock reclaimed), N1-N5 (stop() on try_wait Err; leftover .reclaim-<pid> file; pid<=0 guard untested; shared fbdir readiness; Planted::drop read/unlink window): see the report.
+
+## fix-xvfb-stale-locks-r2-r3-deferred-minors
+
+- Tier: build (test harness, PR 44)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: reviews r2 and r3, `design/agent-reports/whole-diff-fix-xvfb-stale-locks-r2.md` and `-r3.md` (full text there); not fixed. r2's I1 is folded (fold2, `fix-xvfb-stale-locks-fold2.md`).
+- r2 M1 (pre-existing `Planted::drop` read/unlink window; fold1 widens exposure), r3 M1 (race-only vacuous window in the reclaim test's precondition; pre-existing, fold2 widens slightly): see the reports.
 
 ## pr-d-lock-diag-provisional
 
-- Tier: spec + build (UI spec erratum D24-E7; branch `fix/lock-diagnostics`, PR D)
+- Tier: spec + build (UI spec erratum D24-E10; branch `fix/lock-diagnostics`, PR D)
 - Owner: Brian (ratify or reword, in one batch)
 - Status: owed-to-brian
 - Owning phase: PR D, lock diagnostics (decided and built there; a rewording or a switch is a later build commit with its erratum)

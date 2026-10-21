@@ -1444,7 +1444,7 @@ fn rescan_ruling_record_two_writers_no_lost_update() {
     }
 }
 
-// ---- PR D, lock diagnostics (UI erratum D24-E7, PROVISIONAL) -------------------------
+// ---- PR D, lock diagnostics (UI erratum D24-E10, PROVISIONAL) -------------------------
 
 /// The app's pause (mr-gui's `round_timers::LockPause` sleeps the same way).
 struct Sleep;
@@ -1483,7 +1483,7 @@ fn hold_lock(file: &Path) -> fs::File {
     f
 }
 
-/// Erratum D24-E7: what step 6 adds while a write waits for the lock on
+/// Erratum D24-E10: what step 6 adds while a write waits for the lock on
 /// `file`'s lock file, held by this process (PROVISIONAL wording).
 fn wait_lines(file: &Path) -> Vec<String> {
     let lock = file.with_file_name("scan-records.lock");
@@ -1514,7 +1514,7 @@ fn wait_lines(file: &Path) -> Vec<String> {
     ]
 }
 
-/// Erratum D24-E7: rows E38 and E39 after Cancel (PROVISIONAL wording).
+/// Erratum D24-E10: rows E38 and E39 after Cancel (PROVISIONAL wording).
 fn cancelled(file: &Path) -> String {
     format!(
         "Refugium did not write its scan record, {}: you cancelled the wait for its lock file. \
@@ -1587,7 +1587,7 @@ fn run_with_cancel(
     shown
 }
 
-/// Erratum D24-E7: a write that waits for the lock shows who holds it with
+/// Erratum D24-E10: a write that waits for the lock shows who holds it with
 /// Cancel; Cancel before a scan refuses it (row E38 after "Rescan the
 /// chain", row E39 before an import) with the cancelled text, the record
 /// unchanged; once the lock is free, the same button scans.
@@ -1690,7 +1690,7 @@ fn lock_diag_run_cancel_refuses_scan() {
     );
 }
 
-/// Erratum D24-E7: Cancel at row E13's end write is silent, as any end
+/// Erratum D24-E10: Cancel at row E13's end write is silent, as any end
 /// that cannot be written: the run reaches Watching and sets "scanned" for
 /// this session, and the file keeps the pending line (the next session
 /// offers).
@@ -1749,7 +1749,7 @@ fn lock_diag_run_end_write_cancel_silent() {
     );
 }
 
-/// Erratum D24-E7 (M1): a lock error adds the network-folder note only when
+/// Erratum D24-E10 (M1): a lock error adds the network-folder note only when
 /// the error says the file system gives no lock, or the folder is on a
 /// network file system; otherwise the refusal is row E39's as before.
 #[test]

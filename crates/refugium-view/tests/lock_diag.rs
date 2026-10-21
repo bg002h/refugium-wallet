@@ -1,4 +1,4 @@
-//! PR D, lock diagnostics (UI erratum D24-E7, PROVISIONAL; Brian 2026-10-21
+//! PR D, lock diagnostics (UI erratum D24-E10, PROVISIONAL; Brian 2026-10-21
 //! on PR 39's review Minors M1 and M4): the scan record's lock file names
 //! its holder, a waiting write shows who holds it after
 //! [`LOCK_WAIT_SHOW`] and whether that process still runs, and a lock error

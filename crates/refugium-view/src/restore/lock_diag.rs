@@ -1,4 +1,4 @@
-//! The scan record's lock file, diagnosed (UI erratum D24-E7, PROVISIONAL;
+//! The scan record's lock file, diagnosed (UI erratum D24-E10, PROVISIONAL;
 //! Brian 2026-10-21 on PR 39's review Minors M1, "make error also state
 //! something like: note, network mounted folder doesn't support file lock (if
 //! we can tell that statement is true)", and M4, "display lock status with

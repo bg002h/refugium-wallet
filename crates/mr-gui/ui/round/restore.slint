@@ -7,7 +7,7 @@ import { Theme } from "../theme.slint";
 import { ActionNotice, Heading, IceButton } from "../widgets.slint";
 import { RailStep, WizButton, WizStepState } from "../wizard/parts.slint";
 import { GuardedField, MrPanel, PanelView, RoundPage } from "parts.slint";
-import { NodeScreen } from "node.slint";
+import { NodeForm } from "node.slint";
 import { CrRail } from "create.slint";
 import { BalanceBridge } from "balance.slint";
 import { Route, ShellBridge } from "../bridge.slint";
@@ -346,48 +346,97 @@ component Step6 inherits VerticalLayout {
     }
 }
 
+// The step rail: a tab per step.
+component RestoreRail inherits VerticalLayout {
+    padding: 20px;
+    spacing: 4px;
+    alignment: start;
+    for r in RestoreBridge.rail: RailStep {
+        number: r.number;
+        item: {
+            numeral: r.number,
+            title: r.title,
+            state: r.current ? WizStepState.current
+                : r.open ? WizStepState.open : WizStepState.locked,
+            visitable: r.open && !r.current,
+            refusal: r.reason,
+        };
+        picked => { let ok = RestoreBridge.open-step(r.number); }
+    }
+}
+
+// UI §6: on a narrow window the step rail stacks above the step, in the
+// page's scroll; otherwise it sits beside the page and scrolls by itself
+// (walk1 N-8). Step 1 is the Node screen's form in the same page. Each step
+// opens with its first line at the page's top, the stacked rail just above
+// it (walk1 N-1).
 export component RestoreScreen inherits Rectangle {
+    property <bool> narrow: root.width < Theme.narrow-below;
+    property <int> step: RestoreBridge.step;
+    // The step's first line at the page's top: on a step change, on first
+    // open (the screen is created with its step already set), and when the
+    // window crosses the narrow width (whole-diff r1 I-1).
+    property <length> step-top: root.narrow ? steps.y : 0px;
+    // Where `to-step-top` last put the page's top.
+    property <length> placed-top: 0px;
+    function to-step-top() {
+        page.content-y = -root.step-top;
+        root.placed-top = root.step-top;
+    }
+    init => { root.to-step-top(); }
+    changed step => { root.to-step-top(); }
+    changed narrow => { root.to-step-top(); }
+    // The stacked rail is laid out a pass after those handlers run, so
+    // `steps.y` settles later: a page still where `to-step-top` put it
+    // follows; one the holder has scrolled stays.
+    changed step-top => {
+        if (abs(page.content-y + root.placed-top) < 0.5px) {
+            root.to-step-top();
+        }
+    }
     HorizontalLayout {
-        Rectangle {
+        if !root.narrow: Rectangle {
             width: 280px;
             Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
-            VerticalLayout {
-                padding: 20px;
-                spacing: 4px;
-                alignment: start;
-                for r in RestoreBridge.rail: RailStep {
-                    number: r.number;
-                    item: {
-                        numeral: r.number,
-                        title: r.title,
-                        state: r.current ? WizStepState.current
-                            : r.open ? WizStepState.open : WizStepState.locked,
-                        visitable: r.open && !r.current,
-                        refusal: r.reason,
-                    };
-                    picked => { let ok = RestoreBridge.open-step(r.number); }
-                }
+            Flickable {
+                width: parent.width - 1px;
+                content-height: rail.preferred-height;
+                rail := RestoreRail { }
             }
         }
-        if RestoreBridge.step == 1: VerticalLayout {
+        page := RoundPage {
             horizontal-stretch: 1;
-            NodeScreen { vertical-stretch: 1; }
-            HorizontalLayout {
-                padding: 32px;
-                Continue { to: 2; back: false; }
-            }
-        }
-        if RestoreBridge.step != 1: RoundPage {
-            horizontal-stretch: 1;
-            content-height: body.preferred-height;
+            // Narrow: room to scroll a short step's first line to the top.
+            content-height: root.narrow ? max(body.height, steps.y + self.height) : body.height;
+            // Its own size, not the viewport's (as the stand-in wizard's
+            // page), so the content height can read where the step starts.
             body := VerticalLayout {
-                padding: 32px;
+                x: 0;
+                y: 0;
+                width: page.width;
+                // The larger of its minimum and preferred heights: a long
+                // panel's wrapped lines can need more than the preferred
+                // height says, and the page then stopped short of its end
+                // (measured on Create step 4 Minted at 1000 px wide: no way
+                // to "Continue"; walk1 N-8).
+                height: max(self.min-height, self.preferred-height);
                 alignment: start;
-                if RestoreBridge.step == 2: Step2 { }
-                if RestoreBridge.step == 3: Step3 { }
-                if RestoreBridge.step == 4: Step4 { }
-                if RestoreBridge.step == 5: Step5 { }
-                if RestoreBridge.step == 6: Step6 { }
+                if root.narrow: RestoreRail { }
+                if root.narrow: Rectangle { height: 1px; background: Theme.line; }
+                steps := VerticalLayout {
+                    padding: root.narrow ? 20px : 32px;
+                    alignment: start;
+                    if RestoreBridge.step == 1: VerticalLayout {
+                        spacing: 32px;
+                        NodeForm { }
+                        Continue { to: 2; back: false; }
+                    }
+                    if RestoreBridge.step == 2: Step2 { }
+                    if RestoreBridge.step == 3: Step3 { }
+                    if RestoreBridge.step == 4: Step4 { }
+                    if RestoreBridge.step == 5: Step5 { }
+                    if RestoreBridge.step == 6: Step6 { }
+                }
             }
         }
     }

@@ -219,6 +219,7 @@ export component SendScreen inherits Rectangle {
     if SendBridge.save-open: Modal {
         GuardedField {
             label: SendBridge.save-field-label;
+            in-page: false;
             text <=> SendBridge.save-path;
         }
         if SendBridge.save-message != "": ActionNotice { text: SendBridge.save-message; }

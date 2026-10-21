@@ -634,6 +634,9 @@ fn refresh(app: &AppWindow, c: &Shared) {
             // §12.2 "The offer note" (rescan ruling 2026-10-21).
             b.set_offer_note(r.offer_note(n).unwrap_or_default().into());
             b.set_refresh_enabled(v.refresh.enabled);
+            // Not shown twice when it is the text in place of the amounts
+            // (walk1 N-2).
+            b.set_refresh_reason_shown(v.refresh.reason.as_deref() != Some(&v.lines.join("\n")));
             b.set_refresh_reason(v.refresh.reason.unwrap_or_default().into());
             b.set_lines(strings(&v.lines));
             b.set_amber(v.amber);
@@ -651,6 +654,9 @@ fn refresh(app: &AppWindow, c: &Shared) {
 
             let r = model.receive(r, n, now);
             b.set_recv_refresh_enabled(r.refresh.enabled);
+            b.set_recv_refresh_reason_shown(
+                r.refresh.reason.as_deref() != Some(&r.lines.join("\n")),
+            );
             b.set_recv_refresh_reason(r.refresh.reason.unwrap_or_default().into());
             b.set_recv_lines(strings(&r.lines));
             b.set_recv_amber(r.amber);

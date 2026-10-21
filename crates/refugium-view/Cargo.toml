@@ -31,19 +31,19 @@ serde_json = { version = "1.0.151", features = ["raw_value"] }
 # D23-7 (plan lane D23, "D23 crates and seams"): the PSBT's base64 is
 # decoded with the base64 crate at the version already in Cargo.lock.
 base64 = "0.23.1"
-# Erratum D24-E7 (PR D, lock diagnostics): the scan record's lock holder
+# Erratum D24-E10 (PR D, lock diagnostics): the scan record's lock holder
 # names this computer. gethostname 1.1.0 is already in Cargo.lock (x11rb's),
 # so no crate new to the graph.
 gethostname = "1.1.0"
 
 [target.'cfg(unix)'.dependencies]
-# Erratum D24-E7: `statfs` (is the config folder on a network file system?)
+# Erratum D24-E10: `statfs` (is the config folder on a network file system?)
 # and, on macOS, `proc_pidinfo` (a lock holder's start time). The libc
 # already in Cargo.lock (mr-gui's), so no crate new to the graph.
 libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
-# Erratum D24-E7: the lock on one byte past the holder line (LockFileEx),
+# Erratum D24-E10: the lock on one byte past the holder line (LockFileEx),
 # GetDriveTypeW, and a holder's start time (OpenProcess, GetProcessTimes).
 # The windows-sys 0.52 mr-gui and winit already link, so no second copy
 # (features only).
