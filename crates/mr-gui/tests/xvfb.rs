@@ -494,3 +494,57 @@ fn a_real_session_writes_nothing() {
         s.assert_nothing_written();
     }
 }
+
+/// Plan lane D23, D23-8 (lane U; plan review r3 build I-1): a real window,
+/// launched with the debug-only hook `scripted-core-restore-set` (plan "Test
+/// seams"), whose scripted Core serves checks 1 to 9, a Check, step 6 and a
+/// Balance read for the restore set: the window walks Restore to Watching,
+/// opens Balance, which shows the restore set's amounts, and opens Send,
+/// enabled. The hook reports each stage on stderr, read from the window's
+/// own state, then closes the window; the window is drawn on Xvfb's
+/// framebuffer meanwhile.
+#[test]
+#[ignore = "needs Xvfb and the window-system libraries: scripts/xvfb-tests.sh"]
+fn xvfb_round_restore_window() {
+    let s = Sandbox::new("round-restore");
+    let x = Xvfb::start(&s.root);
+    let mut child = s.launch(
+        &x,
+        "scripted-core-restore-set",
+        &["--software-render"],
+        60_000,
+    );
+    let err = stderr_of(&mut child);
+    let until = Instant::now() + Duration::from_secs(30);
+    let mut drawn = None;
+    while drawn.is_none() && Instant::now() < until {
+        drawn = window_box(&x.screen());
+        if drawn.is_none() {
+            std::thread::sleep(Duration::from_millis(150));
+        }
+    }
+    let until = Instant::now() + Duration::from_secs(90);
+    let status = loop {
+        if let Some(st) = child.try_wait().unwrap() {
+            break st;
+        }
+        if Instant::now() > until {
+            let _ = child.kill();
+            panic!("the window did not end its walk: {}", err.lock().unwrap());
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    std::thread::sleep(Duration::from_millis(200));
+    let stderr = err.lock().unwrap().clone();
+    assert!(drawn.is_some(), "no window was drawn: {stderr}");
+    for line in [
+        "scripted-core-restore-set: Restore: Watching",
+        "scripted-core-restore-set: Balance: Confirmed 0.00200000 sBTC, Unconfirmed 0.00000000 sBTC",
+        "scripted-core-restore-set: Send: enabled",
+    ] {
+        assert!(stderr.contains(line), "{line:?} not reported: {stderr}");
+    }
+    assert!(status.success(), "{status:?} {stderr}");
+    assert!(s.helpers_run().is_empty(), "a helper ran: {stderr}");
+    s.assert_nothing_written();
+}
