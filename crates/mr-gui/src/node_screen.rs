@@ -15,7 +15,7 @@ use refugium_node::checks::{self, ConnectOutcome};
 use refugium_node::cookie;
 use refugium_node::core::Core;
 use refugium_node::job::JobKind;
-use refugium_node::node::{Network, Node, NodeValues, SystemClock, Ticket};
+use refugium_node::node::{Network, Node, NodeState, NodeValues, SystemClock, Ticket};
 use refugium_view::network::Network as ViewNetwork;
 use refugium_view::route::Route;
 use slint::ComponentHandle;
@@ -242,6 +242,7 @@ fn refresh(app: &AppWindow, ctl: &NodeCtl) {
     b.set_state_name(n.state().name().into());
     b.set_state_text(n.state().text().unwrap_or_default().into());
     b.set_show_retry(n.state().shows_retry());
+    b.set_synced(n.state() == &NodeState::Synced);
     let connecting = n.running() == Some(JobKind::Connect);
     b.set_connecting(connecting);
     // Any job, not a Connect only (FOLLOWUPS gui-d23-2-whole-diff-deferred-

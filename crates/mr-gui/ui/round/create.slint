@@ -6,6 +6,7 @@ import { Theme } from "../theme.slint";
 import { ActionNotice, FocusRing, Heading, IceButton } from "../widgets.slint";
 import { ModeTab, RailStep, WizButton, WizStepState } from "../wizard/parts.slint";
 import { GuardedField, MrPanel, MrWorking, PanelView } from "parts.slint";
+import { NodeBridge, NodeOpener } from "node.slint";
 
 export struct CrPreset {
     name: string,
@@ -405,6 +406,7 @@ component Step3 inherits VerticalLayout {
         for l in CreateBridge.path-lead: ActionNotice { text: l; }
         MrPanel { view: CreateBridge.path-panel; }
     }
+    if !NodeBridge.synced: NodeOpener { }
     for seat[i] in CreateBridge.seats: VerticalLayout {
         spacing: 4px;
         GuardedField {
@@ -436,6 +438,7 @@ component Step4 inherits VerticalLayout {
         }
     }
     if CreateBridge.mint-reason != "": Muted { text: CreateBridge.mint-reason; }
+    if !NodeBridge.synced: NodeOpener { }
     MrWorking { }
     if CreateBridge.job-text != "": ActionNotice { text: CreateBridge.job-text; font-size: Theme.body-size; }
     for c in CreateBridge.consents: TickBox {

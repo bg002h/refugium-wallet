@@ -1295,6 +1295,215 @@ fn round_entry_points() {
     );
 }
 
+// ---- STOP 1 (design/agent-reports/gui-d23-8-stops-decided.md) ----------------
+
+/// The Node screen's opener on the screens that need the node (STOP 1 (a),
+/// PROVISIONAL): the start screen's label.
+const OPENER: &str = "Connect to your node";
+const CHECK_AGAIN_TEXT: &str = "Refugium needs this setup checked and watched again: press Check (Restore, step 5), then 'Watch this setup'.";
+
+fn has_button(app: &AppWindow, label: &str) -> bool {
+    by_role(app, AccessibleRole::Button, label).is_some()
+}
+
+fn strings(m: slint::ModelRc<slint::SharedString>) -> Vec<String> {
+    use slint::Model;
+    m.iter().map(|s| s.to_string()).collect()
+}
+
+/// The text the screen shows in place of its amounts, address or fields.
+fn node_data_text(app: &AppWindow) -> Vec<String> {
+    match route(app) {
+        Route::Balance => strings(app.global::<BalanceBridge>().get_lines()),
+        Route::RoundReceive => strings(app.global::<BalanceBridge>().get_recv_lines()),
+        Route::RoundSend => strings(app.global::<SendBridge>().get_lines()),
+        r => panic!("not a screen that shows node data: {r:?}"),
+    }
+}
+
+/// A step on a window over a scripted Core.
+type Then = fn(&ScriptedCore, &AppWindow);
+
+/// A window at Watching over a synced scripted Core, then `then`.
+fn watching_then(then: Then) -> (ScriptedCore, AppWindow) {
+    let sc = ScriptedCore::new().synced(now());
+    add_check(&sc);
+    add_run_import(&sc);
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    watching(&app);
+    then(&sc, &app);
+    (sc, app)
+}
+
+fn lost_on_balance(sc: &ScriptedCore, a: &AppWindow) {
+    sc.fail(Method::GetBlockchainInfo, Failure::NoReply);
+    balance(a);
+}
+
+fn lost_on_receive(sc: &ScriptedCore, a: &AppWindow) {
+    add_balance_read(sc);
+    balance(a);
+    sc.fail(Method::GetBlockchainInfo, Failure::NoReply);
+    press(a, "Receive");
+    pump_until(a, "Receive's read", idle);
+}
+
+fn lost_on_send(sc: &ScriptedCore, a: &AppWindow) {
+    add_balance_read(sc);
+    balance(a);
+    send_filled(a);
+    sc.fail(Method::GetBlockchainInfo, Failure::NoReply);
+    press(a, "Build PSBT");
+    pump_until(a, "the Build", idle);
+}
+
+#[test]
+fn stop_1_node_opener_only_while_not_synced() {
+    // Synced: no opener on any screen that needs the node (§4.2.1 "while it
+    // is not Synced").
+    let mut shown = Vec::new();
+    for (case, then) in [
+        ("Create step 3", create_step3 as fn(&AppWindow)),
+        ("Create step 4", create_step4),
+    ] {
+        let sc = ScriptedCore::new().synced(now());
+        let app = app_with(&sc, &TestClock::default());
+        start_up(&app);
+        then(&app);
+        assert_eq!(state_name(&app), "Synced", "{case}");
+        if has_button(&app, OPENER) {
+            shown.push(case);
+        }
+    }
+    let synced_round: [(&str, Then); 3] = [
+        ("Balance with amounts", |sc, a| {
+            add_balance_read(sc);
+            balance(a);
+            assert!(a.global::<BalanceBridge>().get_has_sums());
+        }),
+        ("Receive at Address ready", |sc, a| {
+            add_balance_read(sc);
+            balance(a);
+            add_receive_read(sc);
+            press(a, "Receive");
+            pump_until(a, "Receive's read", idle);
+            assert!(!a.global::<BalanceBridge>().get_address().is_empty());
+        }),
+        ("Send with its fields", |sc, a| {
+            add_balance_read(sc);
+            balance(a);
+            send_filled(a);
+        }),
+    ];
+    for (case, then) in synced_round {
+        let (_sc, app) = watching_then(then);
+        assert_eq!(state_name(&app), "Synced", "{case}");
+        if has_button(&app, OPENER) {
+            shown.push(case);
+        }
+    }
+    assert!(
+        shown.is_empty(),
+        "the Node screen's opener shows while Synced: {shown:?}"
+    );
+
+    // Not connected, Create step 4: the opener opens the Node screen with no
+    // call, and Create keeps the holder's work.
+    let sc = ScriptedCore::new();
+    let app = app_with(&sc, &TestClock::default());
+    create_step4(&app);
+    assert_eq!(state_name(&app), "Not connected");
+    let opener = by_role(&app, AccessibleRole::Button, OPENER).expect("the opener at step 4");
+    assert_eq!(opener.accessible_enabled(), Some(true), "the opener");
+    opener.invoke_accessible_default_action();
+    assert_eq!(route(&app), Route::Node);
+    assert!(node_screen_shown(&app));
+    pump_for(Duration::from_millis(20));
+    assert!(sc.events().is_empty(), "the opener calls Core");
+    to_start(&app);
+    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    assert_eq!(route(&app), Route::CreateSetup);
+    let b = app.global::<CreateBridge>();
+    assert_eq!(b.get_step(), 4, "Create's step");
+    let keys: Vec<String> = {
+        use slint::Model;
+        b.get_seats().iter().map(|s| s.key.to_string()).collect()
+    };
+    assert_eq!(keys, [REC0, REC1], "Create's key fields");
+}
+
+#[test]
+fn stop_1_retry_beside_node_text() {
+    // §4.2.1 Node not reachable: "in place of every amount and address on
+    // every screen that shows node data, its text is …, with 'Retry'" (BOUND).
+    for (case, then, at) in [
+        ("Balance", lost_on_balance as Then, Route::Balance),
+        ("Receive", lost_on_receive, Route::RoundReceive),
+        ("Send", lost_on_send, Route::RoundSend),
+    ] {
+        let (sc, app) = watching_then(then);
+        assert_eq!(route(&app), at, "{case}");
+        assert_eq!(state_name(&app), "Node not reachable", "{case}");
+        let text = app.global::<NodeBridge>().get_state_text().to_string();
+        assert_eq!(node_data_text(&app), [text.as_str()], "{case}: the text");
+        let retry = by_role(&app, AccessibleRole::Button, "Retry")
+            .unwrap_or_else(|| panic!("{case}: no Retry beside {text:?}"));
+        assert_eq!(retry.accessible_enabled(), Some(true), "{case}: Retry");
+        // Retry runs a Connect with the Node screen's values (row N7) and the
+        // screen stays; once Synced it shows the check-again text (row E25).
+        let _ = sc.clone().synced(now());
+        let before = sc.calls().len();
+        retry.invoke_accessible_default_action();
+        // "every Retry" is disabled while a job runs (§4.2.1 "One Core job
+        // at a time"); the Connect's result arrives through the event loop.
+        assert_eq!(
+            retry.accessible_enabled(),
+            Some(false),
+            "{case}: Retry while its Connect runs"
+        );
+        pump_until(&app, "the Connect", idle);
+        assert_eq!(
+            sc.calls()[before..],
+            [
+                Method::GetNetworkInfo,
+                Method::GetBlockchainInfo,
+                Method::ListWallets
+            ],
+            "{case}: Retry runs a Connect"
+        );
+        assert_eq!(route(&app), at, "{case}: the screen stays");
+        assert_eq!(state_name(&app), "Synced", "{case}");
+        assert_eq!(
+            node_data_text(&app),
+            [CHECK_AGAIN_TEXT],
+            "{case}: after Retry"
+        );
+        assert!(!has_button(&app, "Retry"), "{case}: Retry while Synced");
+    }
+}
+
+#[test]
+fn stop_1_retry_beside_check_state_text() {
+    // STOP 1 (c), PROVISIONAL: a check state's text there has its Retry too.
+    let (sc, app) = watching_then(lost_on_balance);
+    sc.reply(
+        Method::GetNetworkInfo,
+        json!({ "version": 310_100, "subversion": "/Satoshi:31.1.0/" }),
+    );
+    sc.reply(Method::GetBlockchainInfo, bci(json!({ "chain": "test" })));
+    press(&app, "Retry");
+    pump_until(&app, "the Connect", idle);
+    assert_eq!(state_name(&app), "Wrong network");
+    assert_eq!(
+        node_data_text(&app),
+        ["This node is on test, not signet. Start it with `-signet`, then press Retry."]
+    );
+    let retry = by_role(&app, AccessibleRole::Button, "Retry").expect("Retry beside the text");
+    assert_eq!(retry.accessible_enabled(), Some(true));
+    assert!(has_button(&app, OPENER), "the opener beside it");
+}
+
 // ---- No Core call on mock time -----------------------------------------------
 
 /// A held call: the scripted Core waits until this is sent or dropped.
