@@ -93,6 +93,9 @@ pub enum Amounts {
     CheckAgain,
     /// Item 3: item 5a's rescan runs: the doubt text.
     Doubt,
+    /// Item 3: item 5c's rescan runs: the rescan text (rescan ruling
+    /// 2026-10-21).
+    Rescanning,
     /// Item 4: another part of a run is in progress.
     RunInProgress,
     /// Item 5: the latest run ended in this state.
@@ -193,6 +196,32 @@ impl RestoreModel {
     /// The session's setup (ruling S3), once set.
     pub fn session_setup(&self) -> Option<&str> {
         self.watch.session_setup()
+    }
+
+    /// "Rescan the chain" (row E35; rescan ruling 2026-10-21). RED stub.
+    pub fn begin_rescan(&mut self, _node: &mut Node) -> Result<RunCall, Gate> {
+        Err(Gate {
+            enabled: false,
+            reason: None,
+        })
+    }
+
+    /// Press "Rescan the chain" and run step 6 on this thread.
+    pub fn rescan(
+        &mut self,
+        node: &mut Node,
+        core: &mut dyn Core,
+        clock: &dyn Clock,
+        now: Duration,
+    ) -> Result<(), Gate> {
+        let call = self.begin_rescan(node)?;
+        self.drive(node, call, core, clock, now);
+        Ok(())
+    }
+
+    /// §12.2 "The offer note", while the offer stands. RED stub.
+    pub fn offer_note(&self, _node: &Node) -> Option<&'static str> {
+        None
     }
 
     /// Whether the session fact "scanned" holds.

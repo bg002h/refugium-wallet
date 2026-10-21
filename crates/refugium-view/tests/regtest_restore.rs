@@ -303,3 +303,89 @@ fn regtest_wallet_unusable() {
     assert_eq!(s6.state, Step6State::WalletUnusable);
     assert_eq!(s6.lines, [watch_support::unusable(N)]);
 }
+
+// ---- rescan ruling 2026-10-21 (UI erratum D24-E5) ------------------------------------
+
+/// Step 6 at Watching with no offer: no text, no button.
+fn assert_watching_no_offer(case: &str, s: &Session) {
+    let s6 = s.m.step6(&s.node, Duration::ZERO);
+    assert_eq!(s6.state, Step6State::Watching, "{case}: {:?}", s6.lines);
+    assert!(s6.lines.is_empty(), "{case}: no offer: {:?}", s6.lines);
+    assert!(s6.actions.is_empty(), "{case}: no button");
+    assert!(s.m.scanned(&s.node), "{case}");
+}
+
+#[test]
+#[ignore = "needs Bitcoin Core: scripts/regtest.sh"]
+fn regtest_rescan_ruling_reconnect_no_rescan() {
+    let Some(r) = Regtest::start("rescan-reconnect") else {
+        return;
+    };
+    // This session's import ended (row E13).
+    let mut s = first_session(&r);
+    assert!(s.m.scanned(&s.node));
+    // A Connect on the same node, then Check and "Watch this setup".
+    s.connect();
+    s.check();
+    s.log.lock().unwrap().clear();
+    s.watch();
+    let methods = s.methods();
+    assert!(
+        !methods.contains(&Method::RescanBlockchain),
+        "a Connect: no rescan: {methods:?}"
+    );
+    assert!(!methods.contains(&Method::ImportDescriptors), "{methods:?}");
+    assert_watching_no_offer("a Connect", &s);
+    // Bitcoin Core restarted (its cookie changes; N is unloaded), then
+    // Connect, Check and "Watch this setup": loadwallet, no rescan.
+    r.stop();
+    r.launch();
+    s.connect();
+    s.check();
+    s.log.lock().unwrap().clear();
+    s.watch();
+    let methods = s.methods();
+    assert!(methods.contains(&Method::LoadWallet), "{methods:?}");
+    assert!(
+        !methods.contains(&Method::RescanBlockchain),
+        "a Core restart: no rescan: {methods:?}"
+    );
+    assert_watching_no_offer("a Core restart", &s);
+}
+
+#[test]
+#[ignore = "needs Bitcoin Core: scripts/regtest.sh"]
+fn regtest_rescan_ruling_offer_then_one_rescan() {
+    let Some(r) = Regtest::start("rescan-offer") else {
+        return;
+    };
+    drop(first_session(&r));
+    // A new session: "scanned" does not hold, so Watching with the offer.
+    let mut s = Session::new(&r);
+    s.check();
+    s.watch();
+    let methods = s.methods();
+    assert!(
+        !methods.contains(&Method::RescanBlockchain),
+        "no rescan until pressed: {methods:?}"
+    );
+    let s6 = s.m.step6(&s.node, Duration::ZERO);
+    assert_eq!(s6.state, Step6State::Watching, "{:?}", s6.lines);
+    assert_eq!(s6.lines, [refugium_view::restore::OFFER_TEXT], "the offer");
+    assert_eq!(
+        s6.actions.iter().map(|a| a.label).collect::<Vec<_>>(),
+        ["Rescan the chain"]
+    );
+    // "Rescan the chain": exactly one rescanblockchain (nothing new to
+    // find, so item 7 makes no further pass), then Watching, no offer.
+    s.log.lock().unwrap().clear();
+    s.run(|m, n| m.begin_rescan(n));
+    let log = s.log.lock().unwrap().clone();
+    let rescans: Vec<_> = log
+        .iter()
+        .filter(|(m, _)| *m == Method::RescanBlockchain)
+        .collect();
+    assert_eq!(rescans.len(), 1, "exactly one rescan: {log:?}");
+    assert_eq!(rescans[0].1, Vec::<Value>::new(), "no arguments");
+    assert_watching_no_offer("after the rescan", &s);
+}

@@ -232,7 +232,7 @@ impl BalanceModel {
         let (item, lines) = match restore.amounts(node) {
             Amounts::NodeText(t) => (1, vec![t]),
             Amounts::CheckAgain => (2, vec![CHECK_AGAIN_TEXT.to_owned()]),
-            Amounts::Doubt => {
+            Amounts::Doubt | Amounts::Rescanning => {
                 v.amber = true;
                 v.elapsed = restore.step6(node, now).elapsed;
                 (3, vec![crate::restore::DOUBT_TEXT.to_owned()])
