@@ -102,3 +102,24 @@ pub fn has_label(root: &impl i_slint_backend_testing::ElementRoot, label: &str) 
         .next()
         .is_some()
 }
+
+/// Whether `line` is shown: an element labelled with it, or a line of a
+/// selectable text (a panel "What mr printed" or Send's Review is one
+/// selectable text holding every line, walk1 I-1).
+pub fn shows_line(root: &impl i_slint_backend_testing::ElementRoot, line: &str) -> bool {
+    if has_label(root, line) {
+        return true;
+    }
+    let mut found = false;
+    root.root_element().visit_descendants(|e| {
+        if e.accessible_read_only() == Some(true)
+            && e.accessible_label()
+                .is_some_and(|l| l.split('\n').any(|x| x == line))
+        {
+            found = true;
+            return std::ops::ControlFlow::Break(());
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    });
+    found
+}

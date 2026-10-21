@@ -3,7 +3,7 @@
 // tests; the app never opens it.
 import { Theme } from "../theme.slint";
 import { IceGround } from "../widgets.slint";
-import { GuardedField, MrPanel, MrWorking, PanelView, RoundBridge } from "parts.slint";
+import { GuardedField, MrPanel, MrWorking, PanelView, RoundBridge, RoundPage } from "parts.slint";
 
 export component RoundPartsWindow inherits Window {
     in-out property <string> field-text <=> field.text;
@@ -14,7 +14,7 @@ export component RoundPartsWindow inherits Window {
     preferred-height: 700px;
     forward-focus: field;
     IceGround {
-        Flickable {
+        RoundPage {
             content-height: col.preferred-height;
             col := VerticalLayout {
                 padding: 32px;

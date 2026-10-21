@@ -241,7 +241,10 @@ impl BalanceModel {
                 v.elapsed = restore.step6(node, now).elapsed;
                 (
                     4,
-                    vec![JobKind::Run.line().to_owned(), AMOUNTS_SHOW_TEXT.to_owned()],
+                    vec![
+                        node.job_line().unwrap_or(JobKind::Run.line()).to_owned(),
+                        AMOUNTS_SHOW_TEXT.to_owned(),
+                    ],
                 )
             }
             Amounts::RunEnded(_) => {

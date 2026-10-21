@@ -6,7 +6,7 @@
 import { Theme } from "../theme.slint";
 import { ActionNotice, Heading, IceButton } from "../widgets.slint";
 import { RailStep, WizButton, WizStepState } from "../wizard/parts.slint";
-import { GuardedField, MrPanel, PanelView } from "parts.slint";
+import { GuardedField, MrPanel, PanelView, RoundPage } from "parts.slint";
 import { NodeScreen } from "node.slint";
 import { CrRail } from "create.slint";
 import { BalanceBridge } from "balance.slint";
@@ -375,7 +375,7 @@ export component RestoreScreen inherits Rectangle {
                 Continue { to: 2; back: false; }
             }
         }
-        if RestoreBridge.step != 1: Flickable {
+        if RestoreBridge.step != 1: RoundPage {
             horizontal-stretch: 1;
             content-height: body.preferred-height;
             body := VerticalLayout {

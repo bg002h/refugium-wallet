@@ -955,9 +955,10 @@ fn round_screens_accessible_names() {
     );
 }
 
-/// What Tab stops at: every control, and every line of selectable text (a
-/// read-only text input: the panel "What mr printed", Send's Review), which
-/// takes keyboard focus so its text can be selected and copied.
+/// What Tab stops at: every control, and every selectable text (a read-only
+/// text input: the panel "What mr printed", Send's Review, each one text
+/// holding all its lines, walk1 I-1), which takes keyboard focus so its text
+/// can be selected and copied.
 fn stops(app: &AppWindow) -> Vec<Node> {
     common::dump(app)
         .into_iter()
@@ -3075,8 +3076,8 @@ fn round_fields_take_seed_rule() {
 /// names D23-8 its backstop): the panel "What mr printed" at the widget
 /// (UI §4.1.1): a `mr: ` line also shows at the panel's top as an amber
 /// notice with its warning icon, a `warning: ` line has the amber icon, a
-/// plain line has none, and every line is selectable text (a read-only
-/// text input, not a label).
+/// plain line has none, and the lines are selectable text (one read-only
+/// text input holding them all, not labels: walk1 I-1).
 #[test]
 fn mr_panel_widget_lines() {
     use mr_gui::ui::RoundPartsWindow;
@@ -3116,34 +3117,37 @@ fn mr_panel_widget_lines() {
         let s = e.size();
         (p.x, p.y, s.width, s.height)
     };
-    // Each line: selectable text.
-    let mut line_boxes = Vec::new();
-    for line in [
+    // The lines: one selectable text, in order, verbatim.
+    let lines = [
         "set id: c28a084c0fcb06a1",
         "warning: key @0 alone spends now",
         "mr: no --keys",
-    ] {
-        let e = ElementHandle::find_by_accessible_label(&w, line)
-            .find(|e| e.type_name().as_deref() == Some("TextInput"))
-            .unwrap_or_else(|| panic!("{line:?} is not a selectable text line"));
-        assert_eq!(e.accessible_read_only(), Some(true), "{line:?}: read-only");
-        assert_eq!(e.accessible_value().as_deref(), Some(line), "{line:?}");
-        line_boxes.push((line, bx(&e)));
-    }
-    // The warning icon on the `warning: ` line's row only.
+    ];
+    let text = lines.join("\n");
+    let e = ElementHandle::find_by_accessible_label(&w, &text)
+        .find(|e| e.type_name().as_deref() == Some("TextInput"))
+        .expect("the lines are one selectable text");
+    assert_eq!(e.accessible_read_only(), Some(true), "read-only");
+    assert_eq!(e.accessible_value().as_deref(), Some(text.as_str()));
+    let text_box = bx(&e);
+    // The warning icon on the `warning: ` line's band only: a band per
+    // line, top to bottom.
     let rows = boxes("PanelRow");
-    for (line, b) in &line_boxes {
-        let row = rows
-            .iter()
-            .find(|r| inside(**r, *b))
-            .unwrap_or_else(|| panic!("{line:?} is in no panel row"));
+    assert_eq!(rows.len(), lines.len(), "a band per line");
+    let mut line_boxes = Vec::new();
+    for (line, row) in lines.iter().zip(&rows) {
         let has_icon = icons.iter().any(|i| inside(*row, *i));
         assert_eq!(
             has_icon,
             line.starts_with("warning: "),
             "{line:?}: the amber warning icon"
         );
+        line_boxes.push((line, *row));
     }
+    assert!(
+        (rows[0].1 - text_box.1).abs() < 0.5,
+        "the bands start at the text's top"
+    );
     // The `mr: ` line at the panel's top: an amber notice with its icon,
     // above the panel's lines.
     let notices = boxes("ActionNotice");
@@ -3198,11 +3202,11 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
 /// The window sizes the walk's keyboard reach is checked at: the walk's
 /// 1512 x 1230, and the narrow window the keyboard-reach tests use
 /// (`mr_gui::screenshot::NARROW`, tests/scroll.rs). The spec names no minimum
-/// window; at the AppWindow's own minimum (360 x 560) Create's step rail is
-/// taller than the window and pushes the status bar off it (walk1 N-8, a
-/// later PR), so only Restore is checked there (walk1-im STOP 2).
+/// window. At the AppWindow's own minimum (360 x 560) the round screens'
+/// fixed 280 px step rail leaves the page 80 px, and Create's rail is taller
+/// than the window and pushes the status bar off it (walk1 N-8, a later PR):
+/// walk1-im STOP 2.
 const WALK1_SIZES: [(f32, f32); 2] = [(1512.0, 1230.0), (720.0, 1080.0)];
-const APP_MINIMUM: (f32, f32) = (360.0, 560.0);
 
 /// The scrolled content's area: below the flow's header, above the footer.
 fn content_area(app: &AppWindow) -> Result<(f32, f32), String> {
@@ -3335,7 +3339,7 @@ fn walk1_i1_save_by_tab_from_copy_all() {
 #[test]
 fn walk1_i1_watch_by_tab_from_copy_all() {
     let mut failures = Vec::new();
-    for (w, h) in [WALK1_SIZES[0], WALK1_SIZES[1], APP_MINIMUM] {
+    for (w, h) in WALK1_SIZES {
         let app = checked_restore_set();
         app.window().set_size(slint::LogicalSize::new(w, h));
         match copy_all_reach(&app, "Watch this setup") {
@@ -3391,10 +3395,16 @@ fn walk1_i1_panel_text_and_icons() {
     let w = RoundPartsWindow::new().unwrap();
     w.window().set_size(slint::LogicalSize::new(420.0, 900.0));
     mr_gui::round_fields::install(&w, Rc::new(mr_gui::clipboard::SystemClipboard::default()));
+    // A token with no space in it, longer than the panel is wide (mr's
+    // `printf` lines carry one), and a long warning line.
+    let token = format!(
+        "printf '%s\\n' '[{}]'",
+        "{\"desc\":\"wsh(pk(tpubD6NzVbkrYhZ4X))\"},".repeat(12)
+    );
     let long = "warning: key @0 alone spends now; the heir's key spends from height 1,260,000 \
                 (about 2042-10-04) and every later epoch of this card";
     let panel = Panel::new(
-        "set id: c28a084c0fcb06a1\ncard digest: 7cd98b1f15bf0b1b\n",
+        &format!("set id: c28a084c0fcb06a1\ncard digest: 7cd98b1f15bf0b1b\n{token}\n"),
         "",
         &format!("{long}\nmr: no --keys\n"),
     );
@@ -3410,9 +3420,15 @@ fn walk1_i1_panel_text_and_icons() {
     assert_eq!(inputs.len(), 1, "one read-only text input for the panel");
     let input = &inputs[0];
     assert_eq!(input.accessible_value().as_deref(), Some(all.as_str()));
+    // Inside the window: nothing pushes the panel wider than it.
+    let right = input.absolute_position().x + input.size().width;
+    assert!(
+        right <= 420.5,
+        "the panel's text reaches x = {right}, past the window"
+    );
     let bands: Vec<ElementHandle> =
         ElementHandle::find_by_element_type_name(&w, "PanelRow").collect();
-    assert_eq!(bands.len(), 4, "a band per line");
+    assert_eq!(bands.len(), 5, "a band per line");
     // The bands stack over the text input, line by line: together exactly
     // its height, so each band's top is its line's top.
     let ip = input.absolute_position();
@@ -3423,9 +3439,14 @@ fn walk1_i1_panel_text_and_icons() {
         input.size().height
     );
     assert!((bands[0].absolute_position().y - ip.y).abs() < 0.5);
-    // The long warning line wraps at this width: its band is taller.
+    // The token and the long warning line wrap at this width: their bands
+    // are taller.
     assert!(
-        bands[2].size().height > bands[0].size().height * 1.5,
+        bands[2].size().height > bands[0].size().height * 3.0,
+        "the token wraps"
+    );
+    assert!(
+        bands[3].size().height > bands[0].size().height * 1.5,
         "the long line wraps"
     );
     let icons: Vec<(f32, f32)> = ElementHandle::find_by_element_type_name(&w, "Icon")
@@ -3436,7 +3457,7 @@ fn walk1_i1_panel_text_and_icons() {
         let has = icons
             .iter()
             .any(|(iy, ih)| *iy >= y - 0.5 && iy + ih <= y + h + 0.5);
-        assert_eq!(has, i == 2, "band {i}: the amber warning icon");
+        assert_eq!(has, i == 3, "band {i}: the amber warning icon");
     }
 }
 
@@ -3483,16 +3504,18 @@ fn walk1_m1_pick_keeps_focus() {
             }
         }
         let before = before.unwrap_or_else(|| panic!("Tab never reached {label:?}"));
-        let next = stop_after(&app, &before);
         common::press(app.window(), " ");
         pump_for(Duration::from_millis(20));
-        match focused(&app) {
-            Ok(n) if key_of(&n) == key_of(&before) => {}
+        // The row's controls may move (its token appears with its role), so
+        // the control is told by its label and role.
+        let now = match focused(&app) {
+            Ok(n) if n.label == before.label && n.role == before.role => n,
             other => {
                 failures.push(format!("Space on {label:?}: the focus is now {other:?}"));
                 continue;
             }
-        }
+        };
+        let next = stop_after(&app, &now);
         common::tab(app.window());
         match focused(&app) {
             Ok(n) if key_of(&n) == key_of(&next) => {}

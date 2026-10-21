@@ -448,12 +448,13 @@ fn refresh_send(app: &AppWindow, v: &SendView, drawn: &mut Option<Panel>) {
         *drawn = panel;
     }
     s.set_has_review(v.review.is_some());
-    s.set_review(strings(
-        v.review
-            .as_ref()
-            .map(|r| r.lines.as_slice())
-            .unwrap_or_default(),
-    ));
+    let review = v
+        .review
+        .as_ref()
+        .map(|r| r.lines.as_slice())
+        .unwrap_or_default();
+    s.set_review(strings(review));
+    s.set_review_text(review.join("\n").into());
     s.set_saved(strings(&v.saved));
 }
 

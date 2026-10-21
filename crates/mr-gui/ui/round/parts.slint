@@ -126,9 +126,43 @@ export component MrWorking inherits HorizontalLayout {
     }
 }
 
-// Selectable text: a read-only text input. It takes keyboard focus, so its
-// text can be selected and copied from the keyboard, and shows the focus
-// ring while it has it (UI §5.5).
+// Where the selectable text that took the focus is (walk1 I-1). Slint 1.18.1
+// scrolls a Flickable to a focused item only when the whole item fits in it
+// (i-slint-core `Flickable::choose_min_move` returns no move otherwise), and
+// then flush with the edge, so the ring 4 px outside the item is cut. A
+// round page keeps the text, and its ring, in view.
+export global PanelFocus {
+    in-out property <length> y;
+    in-out property <length> h;
+    in-out property <int> serial;
+}
+
+// A round screen's scrolling page: a focused selectable text that fits is
+// kept 8 px inside the page; a taller one has its top 8 px below the page's
+// top unless its top is already in view.
+export component RoundPage inherits Flickable {
+    property <int> panel-focus: PanelFocus.serial;
+    changed panel-focus => {
+        let top = PanelFocus.y - self.absolute-position.y;
+        let lowest = min(0px, self.height - self.content-height);
+        if (PanelFocus.h + 16px <= self.height) {
+            if (top < 8px) {
+                self.content-y = min(0px, self.content-y - top + 8px);
+            } else if (top + PanelFocus.h > self.height - 8px) {
+                self.content-y = max(lowest, self.content-y - (top + PanelFocus.h - self.height + 8px));
+            }
+        } else if (top < 8px || top > self.height - 48px) {
+            self.content-y = max(lowest, min(0px, self.content-y - top + 8px));
+        }
+    }
+}
+
+// Selectable text: a read-only text input holding a whole block of lines
+// (they are joined with line breaks). It takes keyboard focus, so its text
+// can be selected and copied from the keyboard, and shows the focus ring
+// while it has it (UI §5.5). One block is one Tab stop however many lines it
+// holds: one stop per line put about 168 stops between Create step 4's
+// "Copy all" and "Save as text file…" (walk1 I-1).
 export component SelectableText inherits Rectangle {
     in property <string> text;
     in property <length> font-size: Theme.body-min;
@@ -143,6 +177,13 @@ export component SelectableText inherits Rectangle {
             color: Theme.text;
             accessible-role: AccessibleRole.text;
             accessible-label: root.text;
+            changed has-focus => {
+                if (self.has-focus) {
+                    PanelFocus.y = self.absolute-position.y;
+                    PanelFocus.h = self.height;
+                    PanelFocus.serial += 1;
+                }
+            }
         }
     }
     if input.has-focus: FocusRing {
@@ -151,7 +192,11 @@ export component SelectableText inherits Rectangle {
     }
 }
 
-// One panel line: selectable text, the amber icon on a warning.
+// One panel line's band: the amber icon on a warning, beside an unseen copy
+// of the line that takes the line's height as the panel's text input wraps
+// it (a text input too, with the same font, size and width, so a long
+// unbroken token wraps the same way), so the icon sits at its line. The copy
+// is disabled and unnamed: no Tab stop, nothing for a screen reader.
 component PanelRow inherits HorizontalLayout {
     in property <PanelLine> line;
     spacing: 6px;
@@ -166,9 +211,55 @@ component PanelRow inherits HorizontalLayout {
             y: 2px;
         }
     }
-    SelectableText {
+    TextInput {
         text: root.line.text;
         horizontal-stretch: 1;
+        read-only: true;
+        enabled: false;
+        single-line: false;
+        wrap: word-wrap;
+        font-family: Theme.mono;
+        font-size: Theme.body-min;
+        color: transparent;
+        accessible-role: none;
+    }
+}
+
+// The panel's lines: one selectable text (one Tab stop, walk1 I-1) over the
+// lines' bands, which carry the warning icons.
+component PanelLines inherits Rectangle {
+    in property <[PanelLine]> lines;
+    in property <string> text;
+    min-height: input.preferred-height;
+    VerticalLayout {
+        alignment: start;
+        for l in root.lines: PanelRow { line: l; }
+    }
+    input := TextInput {
+        x: 20px;
+        y: 0px;
+        width: parent.width - 20px;
+        height: parent.height;
+        text: root.text;
+        read-only: true;
+        single-line: false;
+        wrap: word-wrap;
+        font-family: Theme.mono;
+        font-size: Theme.body-min;
+        color: Theme.text;
+        accessible-role: AccessibleRole.text;
+        accessible-label: root.text;
+        changed has-focus => {
+            if (self.has-focus) {
+                PanelFocus.y = self.absolute-position.y;
+                PanelFocus.h = self.height;
+                PanelFocus.serial += 1;
+            }
+        }
+    }
+    if input.has-focus: FocusRing {
+        x: input.x - 4px; y: -4px; width: input.width + 8px; height: root.height + 8px;
+        radius: 4px;
     }
 }
 
@@ -194,7 +285,10 @@ export component MrPanel inherits VerticalLayout {
                 }
             }
             for t in root.view.top: ActionNotice { text: t; }
-            for l in root.view.lines: PanelRow { line: l; }
+            if root.view.lines.length > 0: PanelLines {
+                lines: root.view.lines;
+                text: root.view.copy-text;
+            }
         }
     }
     for g in root.view.legend: Text {

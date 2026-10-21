@@ -17,6 +17,14 @@ enum Params {
     Named(Map<String, Value>),
 }
 
+/// The Run's line while the run waits at §12.1 item 3's screen (the wallet
+/// file) for the holder's answer: nothing runs then, so "Bitcoin Core is
+/// setting up …" would be untrue (walk1 M-2; spec erratum D24-E5,
+/// PROVISIONAL: FOLLOWUPS `walk1-provisional-wordings`).
+pub const RUN_WAITS_LINE: &str = "Refugium is waiting for your answer about Bitcoin Core's wallet \
+     file: open Restore, step 6, and press 'Create the wallet' or 'Back'. The card, plates and \
+     seat checks can change after that.";
+
 /// The seven jobs of the jobs table.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum JobKind {

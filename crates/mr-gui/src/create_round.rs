@@ -581,6 +581,38 @@ fn sync<T: Clone + PartialEq + 'static>(m: &VecModel<T>, want: Vec<T>) {
     }
 }
 
+/// Step 2's rows, synced in place: a row that keeps its id keeps its role,
+/// letter and heir-card models, updated row by row, so the controls they
+/// draw stay the same elements and keyboard focus stays on the one the
+/// holder pressed (walk1 M-1). A fresh model in their place made Slint draw
+/// the row's controls again and drop the focus to the window's start.
+fn sync_rows(m: &VecModel<CrRow>, want: Vec<CrRow>) {
+    let want = want
+        .into_iter()
+        .enumerate()
+        .map(|(i, mut w)| {
+            if let Some(old) = m.row_data(i).filter(|o| o.id == w.id) {
+                w.roles = keep(&old.roles, &w.roles);
+                w.letters = keep(&old.letters, &w.letters);
+                w.modes = keep(&old.modes, &w.modes);
+            }
+            w
+        })
+        .collect();
+    sync(m, want);
+}
+
+/// `old`, synced to `new`'s rows, when it is a `VecModel`; else `new`.
+fn keep<T: Clone + PartialEq + 'static>(old: &ModelRc<T>, new: &ModelRc<T>) -> ModelRc<T> {
+    match old.as_any().downcast_ref::<VecModel<T>>() {
+        Some(v) => {
+            sync(v, new.iter().collect());
+            old.clone()
+        }
+        None => new.clone(),
+    }
+}
+
 fn rows(model: &CreateModel) -> Vec<CrRow> {
     let helpers: Vec<RowId> = model
         .participants()
@@ -705,7 +737,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
             })
             .collect();
         b.set_slot_tables(ModelRc::new(VecModel::from(slots)));
-        sync(&ctl.rows, rows(m));
+        sync_rows(&ctl.rows, rows(m));
         sync(&ctl.seats, seats(m));
         b.set_sibling(m.sibling_tick());
 

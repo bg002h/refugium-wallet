@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use refugium_node::core::{Failure, Method};
 use refugium_node::fake::{Event, ScriptedCore};
-use refugium_node::job::{JobKind, JobRun};
+use refugium_node::job::{JobKind, JobRun, RUN_WAITS_LINE};
 use refugium_node::node::{Node, NodeState};
 use refugium_node::reply::{Reason, Reply};
 use refugium_view::create::CreateModel;
@@ -124,19 +124,16 @@ fn run_e01_input_change_clears_results() {
 
 // ---- E2, E3 -----------------------------------------------------------------------
 
-fn assert_open_disabled(case: &str, m: &mut RestoreModel, node: &Node, kind: JobKind) {
+/// Steps 1 to 4 while `kind` runs: fields disabled, with `line`.
+fn assert_open_disabled(case: &str, m: &mut RestoreModel, node: &Node, kind: JobKind, line: &str) {
     for n in 1..=4u8 {
         assert!(m.open_step(n), "{case}: the rail opens step {n}");
         assert_eq!(m.current_step(), n);
         let g = m.inputs_gate(node);
         assert!(!g.enabled, "{case}: step {n}'s fields");
-        assert_eq!(g.reason.as_deref(), Some(kind.line()), "{case}: step {n}");
+        assert_eq!(g.reason.as_deref(), Some(line), "{case}: step {n}");
         assert!(!node.can_connect(), "{case}: step 1's Connect and Retry");
-        assert_eq!(
-            node.job_line(),
-            Some(kind.line()),
-            "{case}: step 1's fields"
-        );
+        assert_eq!(node.job_line(), Some(line), "{case}: step 1's fields");
         assert_eq!(node.running(), Some(kind), "{case}: the job runs on");
         // The flow's own Back to the same step.
         assert!(m.open_step(n + 1));
@@ -164,7 +161,7 @@ fn run_e02_open_step_during_job_disabled() {
         match kind {
             JobKind::Check => {
                 let call = m.begin_check(&mut node).unwrap();
-                assert_open_disabled(&case, &mut m, &node, kind);
+                assert_open_disabled(&case, &mut m, &node, kind, kind.line());
                 sc.reply(Method::GetBlockchainInfo, tip_reply(TIP_HEIGHT, TIP_TIME));
                 let mut core = sc.clone();
                 let done = big(|| restore::run_check(call, &mut core, &CLOCK, &SetApi::restore()));
@@ -177,7 +174,7 @@ fn run_e02_open_step_during_job_disabled() {
                 items_4_5(&sc, &desc_texts(&descriptors()));
                 let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
                 live.wait_call(&sc, Method::GetWalletInfo, &mut m, Z);
-                assert_open_disabled(&case, &mut m, &node, kind);
+                assert_open_disabled(&case, &mut m, &node, kind, kind.line());
                 go.send(()).unwrap();
                 live.finish(&mut m, &mut node, Z);
                 assert_eq!(
@@ -188,17 +185,17 @@ fn run_e02_open_step_during_job_disabled() {
             }
             JobKind::Mint => {
                 let call = c.begin_mint(&mut node).unwrap();
-                assert_open_disabled(&case, &mut m, &node, kind);
+                assert_open_disabled(&case, &mut m, &node, kind, kind.line());
                 call.abandon(&mut node);
             }
             JobKind::Connect => {
                 let t = node.begin_connect(&resolve).unwrap();
-                assert_open_disabled(&case, &mut m, &node, kind);
+                assert_open_disabled(&case, &mut m, &node, kind, kind.line());
                 node.abandon(t);
             }
             _ => {
                 let t = node.begin_job(kind).unwrap();
-                assert_open_disabled(&case, &mut m, &node, kind);
+                assert_open_disabled(&case, &mut m, &node, kind, kind.line());
                 node.abandon(t);
             }
         }
@@ -212,7 +209,15 @@ fn run_e02_open_step_during_job_disabled() {
     watch(&mut m, &mut node, &sc);
     assert_eq!(m.step6(&node, Z).state, Step6State::WalletFile);
     let calls = sc.calls().len();
-    assert_open_disabled("a run at item 3's screen", &mut m, &node, JobKind::Run);
+    // Nothing runs while it waits, so the Run's line says what the holder
+    // does next (D24-E5, walk1 M-2).
+    assert_open_disabled(
+        "a run at item 3's screen",
+        &mut m,
+        &node,
+        JobKind::Run,
+        RUN_WAITS_LINE,
+    );
     assert!(m.open_step(6));
     let s = m.step6(&node, Z);
     assert_eq!(s.state, Step6State::WalletFile, "the screen again");
@@ -220,6 +225,7 @@ fn run_e02_open_step_during_job_disabled() {
     assert_eq!(sc.calls().len(), calls, "no call while it waits");
     // Violated: no job runs (row E3): the fields are enabled.
     assert!(m.back_at_wallet_file(&mut node));
+    assert_eq!(node.job_line(), None, "the run ended: no line");
     assert!(m.open_step(3));
     assert!(m.inputs_gate(&node).enabled, "violated: no job");
 }
@@ -514,11 +520,15 @@ fn run_e07_create_the_wallet() {
     to_screen(&sc);
     watch(&mut m, &mut node, &sc);
     assert_eq!(m.step6(&node, Z).state, Step6State::WalletFile);
+    assert_eq!(node.job_line(), Some(RUN_WAITS_LINE), "waiting (D24-E5)");
     let before = sc.calls().len();
     create(&sc);
     items_4_5(&sc, &[]);
     import_all(&sc, 34);
-    create_the_wallet(&mut m, &mut node, &sc);
+    // "Create the wallet": the run goes on, with the Run's own line.
+    let live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_create_the_wallet(n));
+    assert_eq!(node.job_line(), Some(JobKind::Run.line()), "going on");
+    live.finish(&mut m, &mut node, Z);
     let calls = calls_from(&sc, before);
     assert_eq!(
         calls[..2],
