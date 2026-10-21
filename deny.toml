@@ -23,6 +23,14 @@ ignore = [
     # under the slint =1.18.1 pin (G-1). No upgrade exists inside the pin;
     # re-checked at every Slint upgrade.
     { id = "RUSTSEC-2026-0192", reason = "transitive via winit/sctk-adwaita under the slint =1.18.1 pin; re-check on Slint upgrade" },
+    # zvariant, zbus_names and zvariant_derive are unmaintained (announcement:
+    # https://github.com/z-galaxy/zbus/issues/2043). They are transitive via
+    # slint's accessibility stack (accesskit_unix / atspi-common / zbus 5.19.0)
+    # under the slint =1.18.1 pin (G-1). No upgrade exists inside the pin;
+    # re-checked at every Slint upgrade.
+    { id = "RUSTSEC-2026-0370", reason = "zvariant unmaintained; transitive via accesskit_unix/zbus under the slint =1.18.1 pin; re-check on Slint upgrade" },
+    { id = "RUSTSEC-2026-0371", reason = "zbus_names unmaintained; transitive via accesskit_unix/zbus under the slint =1.18.1 pin; re-check on Slint upgrade" },
+    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive unmaintained; transitive via accesskit_unix/zbus under the slint =1.18.1 pin; re-check on Slint upgrade" },
 ]
 
 [bans]

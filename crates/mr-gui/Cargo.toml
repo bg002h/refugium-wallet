@@ -32,6 +32,10 @@ mr-codec = { workspace = true }
 # Slint's winit backend already links (3.6.1 in Cargo.lock), no default
 # features, so nothing new is built or enabled.
 arboard = { version = "3.6.1", default-features = false }
+# Plan lane D23 (D23-6, UI §12.2): the read line's local <hh:mm>, through the
+# chrono 0.4.45 Slint's core already links with its `clock` feature (in
+# Cargo.lock), so nothing new is built or enabled.
+chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 # G-18's PNG encoder: the same png 0.18 Slint's image loading already links.
 png = "0.18"
 
@@ -73,3 +77,10 @@ i-slint-backend-testing = { workspace = true }
 serde_json = "1.0.151"
 i-slint-core = { workspace = true }
 skrifa = { workspace = true }
+
+# tests/atspi_state.rs (walk1 M-3): the AT-SPI states the patched
+# accesskit_atspi_common gives a disabled button. Both crates are already in the
+# graph at these exact versions through Slint's accessibility stack.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+accesskit = "=0.24.1"
+accesskit_atspi_common = "=0.19.1"

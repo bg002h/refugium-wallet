@@ -1,0 +1,239 @@
+// The round's Send (plan lane D23, D23-7; UI §12.3). Every rule and text is
+// refugium-view's `send` model (src/balance_round.rs sets SendBridge); this
+// component shows it and forwards the holder's actions. Send reads nothing
+// until "Build PSBT" (MD24-10), and nothing runs by itself (ruling S1).
+import { Theme } from "../theme.slint";
+import { ActionNotice, Heading, IceButton } from "../widgets.slint";
+import { WizButton } from "../wizard/parts.slint";
+import { GuardedField, MrPanel, PanelView, RoundPage, SelectableText } from "parts.slint";
+import { Modal, TickBox } from "create.slint";
+import { BalanceBridge } from "balance.slint";
+import { Route, ShellBridge } from "../bridge.slint";
+import { NodeActions, NodeBridge } from "node.slint";
+
+// One member From lists: its label and confirmed sum; greyed with its text.
+export struct SdFrom {
+    label: string,
+    sum: string,
+    selectable: bool,
+    reason: string,
+    chosen: bool,
+}
+
+export global SendBridge {
+    // The texts (refugium-view's `send::texts`).
+    in property <string> title;
+    in property <string> from-label;
+    in property <string> pay-to-label;
+    in property <string> amount-label;
+    in property <string> everything-label;
+    in property <string> fee-label;
+    in property <string> build-label;
+    in property <string> save-label;
+
+    // The Send button on Balance: enabled only while Balance shows amounts.
+    in property <bool> send-enabled;
+    in property <string> send-reason;
+
+    // Send disabled: Balance's text (its first line in amber when `amber`)
+    // and the elapsed-time display, in place of the fields.
+    in property <bool> enabled;
+    in property <[string]> lines;
+    in property <bool> amber;
+    in property <[string]> elapsed;
+
+    // The fields.
+    in property <[SdFrom]> from;
+    in property <string> from-none;
+    in-out property <string> pay-to;
+    in property <string> pay-to-refusal;
+    in property <string> ismine;
+    in-out property <string> amount;
+    in property <string> amount-refusal;
+    in property <bool> everything;
+    in-out property <string> fee;
+    in property <string> fee-refusal;
+    in property <bool> read-only;
+
+    // Build.
+    in property <string> building;
+    in property <bool> build-enabled;
+    in property <string> build-reason;
+    in property <[string]> result;
+    in property <[string]> lead;
+    in property <bool> has-panel;
+    in property <PanelView> panel;
+
+    // Review and Save.
+    in property <[string]> review;
+    // The Review's lines joined with line breaks: one selectable text.
+    in property <string> review-text;
+    in property <bool> has-review;
+    in property <[string]> saved;
+
+    // The save dialog (PMD-4; D23-3 STOP 7's words).
+    in property <bool> save-open;
+    in-out property <string> save-path;
+    in property <string> save-field-label;
+    in property <bool> save-ask-replace;
+    in property <string> save-question;
+    in property <string> save-message;
+
+    // Send is opened from Balance: no call.
+    callback opened();
+    callback choose(int);
+    callback pay-to-edited(string);
+    callback amount-edited(string);
+    callback everything-toggled();
+    callback fee-edited(string);
+    callback build();
+    callback open-save();
+    callback save();
+    callback replace();
+    callback cancel-save();
+    // Rust-only: a Build's result arriving.
+    callback build-ended();
+}
+
+component Muted inherits Text {
+    font-family: Theme.body;
+    font-size: Theme.body-min;
+    color: Theme.text-muted;
+    wrap: word-wrap;
+}
+
+component Body inherits Text {
+    font-size: Theme.body-size;
+    color: Theme.text;
+    wrap: word-wrap;
+}
+
+component Section inherits Heading {
+    font-size: 20px;
+}
+
+component Fields inherits VerticalLayout {
+    spacing: 14px;
+    Muted { text: SendBridge.from-label; }
+    if SendBridge.from-none != "": Body { text: SendBridge.from-none; }
+    for f[i] in SendBridge.from: VerticalLayout {
+        spacing: 4px;
+        TickBox {
+            label: f.label + ": " + f.sum;
+            checked: f.chosen;
+            enabled: f.selectable && !SendBridge.read-only;
+            reason: f.reason;
+            toggled => { SendBridge.choose(i); }
+        }
+        if f.reason != "": Muted { text: f.reason; }
+    }
+    GuardedField {
+        label: SendBridge.pay-to-label;
+        enabled: !SendBridge.read-only;
+        text <=> SendBridge.pay-to;
+        edited(t) => { SendBridge.pay-to-edited(t); }
+    }
+    if SendBridge.pay-to-refusal != "": ActionNotice { text: SendBridge.pay-to-refusal; }
+    if SendBridge.ismine != "": ActionNotice { text: SendBridge.ismine; }
+    GuardedField {
+        label: SendBridge.amount-label;
+        enabled: !SendBridge.read-only && !SendBridge.everything;
+        text <=> SendBridge.amount;
+        edited(t) => { SendBridge.amount-edited(t); }
+    }
+    if SendBridge.amount-refusal != "": ActionNotice { text: SendBridge.amount-refusal; }
+    TickBox {
+        label: SendBridge.everything-label;
+        checked: SendBridge.everything;
+        enabled: !SendBridge.read-only;
+        toggled => { SendBridge.everything-toggled(); }
+    }
+    GuardedField {
+        label: SendBridge.fee-label;
+        enabled: !SendBridge.read-only;
+        text <=> SendBridge.fee;
+        edited(t) => { SendBridge.fee-edited(t); }
+    }
+    if SendBridge.fee-refusal != "": ActionNotice { text: SendBridge.fee-refusal; }
+    HorizontalLayout {
+        alignment: start;
+        WizButton {
+            label: SendBridge.build-label;
+            primary: true;
+            enabled: SendBridge.build-enabled;
+            reason: SendBridge.build-reason;
+            clicked => { SendBridge.build(); }
+        }
+    }
+    if SendBridge.build-reason != "": Muted { text: SendBridge.build-reason; }
+    if SendBridge.building != "": Body { text: SendBridge.building; }
+    for l in SendBridge.result: ActionNotice { text: l; font-size: Theme.body-size; }
+    for l in SendBridge.lead: ActionNotice { text: l; }
+    if SendBridge.has-panel: MrPanel { view: SendBridge.panel; }
+    if SendBridge.has-review: VerticalLayout {
+        spacing: 8px;
+        // One selectable text, one Tab stop (walk1 I-1).
+        SelectableText { text: SendBridge.review-text; }
+        HorizontalLayout {
+            alignment: start;
+            IceButton {
+                label: SendBridge.save-label;
+                clicked => { SendBridge.open-save(); }
+            }
+        }
+        for l in SendBridge.saved: Body { text: l; }
+    }
+}
+
+export component SendScreen inherits Rectangle {
+    RoundPage {
+        content-height: body.preferred-height;
+        body := VerticalLayout {
+            padding: 32px;
+            spacing: 18px;
+            alignment: start;
+            Section { text: SendBridge.title; }
+            if BalanceBridge.offer-note != "": ActionNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
+            if !SendBridge.enabled: VerticalLayout {
+                spacing: 12px;
+                for l[i] in SendBridge.lines: VerticalLayout {
+                    if SendBridge.amber && i == 0: ActionNotice { text: l; font-size: Theme.body-size; }
+                    if !(SendBridge.amber && i == 0): Body { text: l; }
+                }
+                for e in SendBridge.elapsed: Muted { text: e; }
+                if !NodeBridge.synced: NodeActions { }
+            }
+            if SendBridge.enabled: Fields { }
+            HorizontalLayout {
+                alignment: start;
+                IceButton {
+                    label: "Back";
+                    clicked => {
+                        BalanceBridge.opened();
+                        ShellBridge.navigate(Route.balance);
+                    }
+                }
+            }
+        }
+    }
+    if SendBridge.save-open: Modal {
+        GuardedField {
+            label: SendBridge.save-field-label;
+            in-page: false;
+            text <=> SendBridge.save-path;
+        }
+        if SendBridge.save-message != "": ActionNotice { text: SendBridge.save-message; }
+        if SendBridge.save-ask-replace: Text {
+            text: SendBridge.save-question;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            if !SendBridge.save-ask-replace: IceButton { label: "Save"; primary: true; clicked => { SendBridge.save(); } }
+            if SendBridge.save-ask-replace: IceButton { label: "Replace"; primary: true; clicked => { SendBridge.replace(); } }
+            IceButton { label: "Go back"; clicked => { SendBridge.cancel-save(); } }
+        }
+    }
+}

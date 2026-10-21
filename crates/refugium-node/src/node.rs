@@ -4,7 +4,7 @@
 //! any kind (ruling S1): the state changes only when a job the holder started
 //! ends, and nothing runs between jobs.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::checks::{self, ConnectOutcome, PRUNED_TEXT};
@@ -29,6 +29,7 @@ pub const PORT_REFUSAL: &str = "Port: from 1 to 65535.";
 pub struct Network {
     chain: &'static str,
     default_port: u16,
+    genesis: &'static str,
 }
 
 impl Network {
@@ -37,6 +38,7 @@ impl Network {
         Network {
             chain: "signet",
             default_port: DEFAULT_PORT,
+            genesis: "00000008819873e925422c1ff0f99f7cc9bbb232af63a077a480a3633bee1ef6",
         }
     }
 
@@ -46,6 +48,7 @@ impl Network {
         Network {
             chain: "regtest",
             default_port: 18443,
+            genesis: "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206",
         }
     }
 
@@ -57,6 +60,13 @@ impl Network {
     /// The Port field's default.
     pub fn default_port(self) -> u16 {
         self.default_port
+    }
+
+    /// The genesis block's hash (`getblockhash 0`): a scan that starts there
+    /// covers the whole chain (UI §12.1 "The scan's end from earlier
+    /// sessions", erratum D24-E6).
+    pub fn genesis(self) -> &'static str {
+        self.genesis
     }
 }
 
@@ -278,6 +288,8 @@ pub struct Node {
     session_tip: Option<Tip>,
     lock: JobLock,
     results_epoch: u64,
+    /// The Run holds the lock while it waits at §12.1 item 3's screen.
+    run_waits: bool,
 }
 
 impl Node {
@@ -294,6 +306,7 @@ impl Node {
             session_tip: None,
             lock: JobLock::default(),
             results_epoch: 0,
+            run_waits: false,
         }
     }
 
@@ -383,6 +396,15 @@ impl Node {
         self.latest.as_ref()?.version
     }
 
+    /// The port and cookie-file path the latest Connect used (UI §12.1
+    /// "The session facts": "scanned" holds only under the same two; rescan
+    /// ruling 2026-10-21, STOP 2).
+    pub fn connected_to(&self) -> Option<(u16, &Path)> {
+        self.latest
+            .as_ref()
+            .map(|l| (l.port, l.cookie_file.as_path()))
+    }
+
     /// The cookie the latest Connect read.
     pub fn latest_cookie(&self) -> Option<&Cookie> {
         self.latest.as_ref()?.cookie.as_ref()
@@ -398,16 +420,32 @@ impl Node {
         self.lock.running()
     }
 
-    /// The running job's line.
+    /// The running job's line: the jobs table's, except the Run's while it
+    /// waits at §12.1 item 3's screen (D24-E5).
     pub fn job_line(&self) -> Option<&'static str> {
-        self.lock.running().map(JobKind::line)
+        self.lock.running().map(|r| self.line_of(r))
+    }
+
+    fn line_of(&self, running: JobKind) -> &'static str {
+        if running == JobKind::Run && self.run_waits {
+            crate::job::RUN_WAITS_LINE
+        } else {
+            running.line()
+        }
+    }
+
+    /// The run holding the lock waits at §12.1 item 3's screen for the
+    /// holder's answer (`true`), or goes on (`false`). Ending or abandoning
+    /// the job clears it.
+    pub fn set_run_waits(&mut self, waits: bool) {
+        self.run_waits = waits && self.lock.running() == Some(JobKind::Run);
     }
 
     fn begin(&mut self, resolve: &dyn Fn() -> PathBuf, start_up: bool) -> Result<Ticket, Refusal> {
         if let Some(running) = self.lock.running() {
             return Err(Refusal::Busy {
                 running,
-                line: running.line(),
+                line: self.line_of(running),
             });
         }
         let port = self.port().ok_or(Refusal::PortInvalid)?;
@@ -469,7 +507,7 @@ impl Node {
         if let Some(running) = self.lock.running() {
             return Err(Refusal::Busy {
                 running,
-                line: running.line(),
+                line: self.line_of(running),
             });
         }
         let (NodeState::Synced, Some(latest)) = (&self.state, &self.latest) else {
@@ -500,12 +538,14 @@ impl Node {
         if let Some(tip) = end.tip {
             self.session_tip = Some(tip);
         }
+        self.run_waits = false;
         self.lock.release(ticket.token);
     }
 
     /// A started job that never ran (its thread could not start): the lock is
     /// given back and nothing else changes.
     pub fn abandon(&mut self, ticket: Ticket) {
+        self.run_waits = false;
         self.lock.release(ticket.token);
     }
 

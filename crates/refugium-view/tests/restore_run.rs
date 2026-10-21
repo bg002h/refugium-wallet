@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use refugium_node::core::{Failure, Method};
 use refugium_node::fake::{Event, ScriptedCore};
-use refugium_node::job::{JobKind, JobRun};
+use refugium_node::job::{JobKind, JobRun, RUN_WAITS_LINE};
 use refugium_node::node::{Node, NodeState};
 use refugium_node::reply::{Reason, Reply};
 use refugium_view::create::CreateModel;
@@ -124,19 +124,16 @@ fn run_e01_input_change_clears_results() {
 
 // ---- E2, E3 -----------------------------------------------------------------------
 
-fn assert_open_disabled(case: &str, m: &mut RestoreModel, node: &Node, kind: JobKind) {
+/// Steps 1 to 4 while `kind` runs: fields disabled, with `line`.
+fn assert_open_disabled(case: &str, m: &mut RestoreModel, node: &Node, kind: JobKind, line: &str) {
     for n in 1..=4u8 {
         assert!(m.open_step(n), "{case}: the rail opens step {n}");
         assert_eq!(m.current_step(), n);
         let g = m.inputs_gate(node);
         assert!(!g.enabled, "{case}: step {n}'s fields");
-        assert_eq!(g.reason.as_deref(), Some(kind.line()), "{case}: step {n}");
+        assert_eq!(g.reason.as_deref(), Some(line), "{case}: step {n}");
         assert!(!node.can_connect(), "{case}: step 1's Connect and Retry");
-        assert_eq!(
-            node.job_line(),
-            Some(kind.line()),
-            "{case}: step 1's fields"
-        );
+        assert_eq!(node.job_line(), Some(line), "{case}: step 1's fields");
         assert_eq!(node.running(), Some(kind), "{case}: the job runs on");
         // The flow's own Back to the same step.
         assert!(m.open_step(n + 1));
@@ -164,7 +161,7 @@ fn run_e02_open_step_during_job_disabled() {
         match kind {
             JobKind::Check => {
                 let call = m.begin_check(&mut node).unwrap();
-                assert_open_disabled(&case, &mut m, &node, kind);
+                assert_open_disabled(&case, &mut m, &node, kind, kind.line());
                 sc.reply(Method::GetBlockchainInfo, tip_reply(TIP_HEIGHT, TIP_TIME));
                 let mut core = sc.clone();
                 let done = big(|| restore::run_check(call, &mut core, &CLOCK, &SetApi::restore()));
@@ -177,7 +174,7 @@ fn run_e02_open_step_during_job_disabled() {
                 items_4_5(&sc, &desc_texts(&descriptors()));
                 let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
                 live.wait_call(&sc, Method::GetWalletInfo, &mut m, Z);
-                assert_open_disabled(&case, &mut m, &node, kind);
+                assert_open_disabled(&case, &mut m, &node, kind, kind.line());
                 go.send(()).unwrap();
                 live.finish(&mut m, &mut node, Z);
                 assert_eq!(
@@ -188,17 +185,17 @@ fn run_e02_open_step_during_job_disabled() {
             }
             JobKind::Mint => {
                 let call = c.begin_mint(&mut node).unwrap();
-                assert_open_disabled(&case, &mut m, &node, kind);
+                assert_open_disabled(&case, &mut m, &node, kind, kind.line());
                 call.abandon(&mut node);
             }
             JobKind::Connect => {
                 let t = node.begin_connect(&resolve).unwrap();
-                assert_open_disabled(&case, &mut m, &node, kind);
+                assert_open_disabled(&case, &mut m, &node, kind, kind.line());
                 node.abandon(t);
             }
             _ => {
                 let t = node.begin_job(kind).unwrap();
-                assert_open_disabled(&case, &mut m, &node, kind);
+                assert_open_disabled(&case, &mut m, &node, kind, kind.line());
                 node.abandon(t);
             }
         }
@@ -212,7 +209,15 @@ fn run_e02_open_step_during_job_disabled() {
     watch(&mut m, &mut node, &sc);
     assert_eq!(m.step6(&node, Z).state, Step6State::WalletFile);
     let calls = sc.calls().len();
-    assert_open_disabled("a run at item 3's screen", &mut m, &node, JobKind::Run);
+    // Nothing runs while it waits, so the Run's line says what the holder
+    // does next (D24-E5, walk1 M-2).
+    assert_open_disabled(
+        "a run at item 3's screen",
+        &mut m,
+        &node,
+        JobKind::Run,
+        RUN_WAITS_LINE,
+    );
     assert!(m.open_step(6));
     let s = m.step6(&node, Z);
     assert_eq!(s.state, Step6State::WalletFile, "the screen again");
@@ -220,6 +225,7 @@ fn run_e02_open_step_during_job_disabled() {
     assert_eq!(sc.calls().len(), calls, "no call while it waits");
     // Violated: no job runs (row E3): the fields are enabled.
     assert!(m.back_at_wallet_file(&mut node));
+    assert_eq!(node.job_line(), None, "the run ended: no line");
     assert!(m.open_step(3));
     assert!(m.inputs_gate(&node).enabled, "violated: no job");
 }
@@ -514,11 +520,15 @@ fn run_e07_create_the_wallet() {
     to_screen(&sc);
     watch(&mut m, &mut node, &sc);
     assert_eq!(m.step6(&node, Z).state, Step6State::WalletFile);
+    assert_eq!(node.job_line(), Some(RUN_WAITS_LINE), "waiting (D24-E5)");
     let before = sc.calls().len();
     create(&sc);
     items_4_5(&sc, &[]);
     import_all(&sc, 34);
-    create_the_wallet(&mut m, &mut node, &sc);
+    // "Create the wallet": the run goes on, with the Run's own line.
+    let live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_create_the_wallet(n));
+    assert_eq!(node.job_line(), Some(JobKind::Run.line()), "going on");
+    live.finish(&mut m, &mut node, Z);
     let calls = calls_from(&sc, before);
     assert_eq!(
         calls[..2],
@@ -649,88 +659,37 @@ fn run_e30_scanning() {
 
 // ---- E11 to E14 --------------------------------------------------------------------------
 
-/// A run on N holding every descriptor, its 5a rescan held: the doubt text,
-/// then Watching.
-fn assert_rescans_by_itself(case: &str, m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
+/// A run on N holding every descriptor, "scanned" not held: Watching with the
+/// rescan offer and no `rescanblockchain` (item 5a, row E11; rescan ruling
+/// 2026-10-21).
+fn assert_offers(case: &str, m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
     assert!(!m.scanned(node), "{case}: \"scanned\" does not hold");
     assert!(m.watch_gate(node).enabled, "{case}");
-    listed(sc);
-    items_4_5(sc, &desc_texts(&descriptors()));
-    sc.reply(Method::GetWalletInfo, walletinfo(0));
-    let go = sc.hold();
-    sc.reply(Method::RescanBlockchain, rescan_ok());
-    sc.reply(Method::GetWalletInfo, walletinfo(0));
-    let mut live = Live::start(m, node, sc, |m, n| m.begin_watch(n));
-    live.wait_call(sc, Method::RescanBlockchain, m, Z);
-    let s = m.step6(node, secs(60));
-    assert_eq!(s.state, Step6State::InProgress, "{case}");
-    assert_eq!(
-        s.lines.first().map(String::as_str),
-        Some(DOUBT),
-        "{case}: the doubt text"
+    let before = sc.calls().len();
+    script_watching_run(sc);
+    watch(m, node, sc);
+    assert!(
+        !calls_from(sc, before).contains(&Method::RescanBlockchain),
+        "{case}: no rescan by itself"
     );
+    let s = m.step6(node, Z);
+    assert_eq!(s.state, Step6State::Watching, "{case}");
+    assert_eq!(s.lines, [OFFER], "{case}: the offer");
     assert!(s.amber, "{case}: in amber");
-    assert_eq!(
-        s.elapsed,
-        elapsed(0, 1),
-        "{case}: the elapsed-time display under it"
-    );
-    assert!(!s.continue_enabled, "{case}: Continue disabled");
-    assert_eq!(
-        m.amounts(node),
-        Amounts::Doubt,
-        "{case}: in place of every amount"
-    );
+    assert_eq!(labels(&s), ["Rescan the chain"], "{case}");
+    assert!(s.continue_enabled, "{case}: Continue enabled");
+    assert_eq!(m.amounts(node), Amounts::Watching, "{case}");
     assert_eq!(m.session_setup(), Some(SET_ID), "{case}");
-    go.send(()).unwrap();
-    live.finish(m, node, secs(70));
-    let last: Vec<Event> = sc
-        .events()
-        .into_iter()
-        .filter(|e| {
-            matches!(
-                e,
-                Event::Call {
-                    method: Method::RescanBlockchain,
-                    ..
-                }
-            )
-        })
-        .collect();
-    assert_eq!(
-        last.last(),
-        Some(&Event::Call {
-            wallet: Some(N.to_owned()),
-            method: Method::RescanBlockchain,
-            params: vec![]
-        }),
-        "{case}: rescanblockchain with no arguments"
-    );
-    assert_eq!(m.step6(node, Z).state, Step6State::Watching, "{case}");
-    assert!(m.scanned(node), "{case}: row E13");
+    assert!(!m.scanned(node), "{case}: unchanged");
 }
 
 #[test]
-fn run_e11_rescan_by_itself() {
+fn run_e11_offer_no_rescan() {
     // "scanned" not held at session start (a wallet from an earlier session).
     let (mut node, sc) = connected();
     let mut m = restore_set();
     check_fast(&mut m, &mut node, &sc);
-    assert_rescans_by_itself("session start", &mut m, &mut node, &sc);
-
-    // After row E18 cleared it (Node not reachable, then Retry, Check).
-    let (mut m, mut node, sc) = watching_fast();
-    fake_job(
-        &mut node,
-        &sc,
-        JobKind::BalanceRead,
-        Method::GetBlockchainInfo,
-        Err(Failure::NoReply),
-    )
-    .unwrap_err();
-    reconnect(&mut node);
-    check_fast(&mut m, &mut node, &sc);
-    assert_rescans_by_itself("after row E18", &mut m, &mut node, &sc);
+    assert_offers("session start", &mut m, &mut node, &sc);
 
     // After row E14 cleared it (an import that failed; its descriptors were added).
     let (mut m, mut node, sc) = watching_fast();
@@ -745,14 +704,35 @@ fn run_e11_rescan_by_itself() {
     watch(&mut m, &mut node, &sc);
     assert_eq!(m.step6(&node, Z).state, Step6State::ImportFailed);
     check_fast(&mut m, &mut node, &sc);
-    assert_rescans_by_itself("after row E14", &mut m, &mut node, &sc);
+    assert_offers("after row E14", &mut m, &mut node, &sc);
 
-    // Violated: "scanned" held (row E12).
-    let (mut m, mut node, sc) = watching_fast();
-    check_fast(&mut m, &mut node, &sc);
-    script_watching_run(&sc);
-    watch(&mut m, &mut node, &sc);
-    assert!(!sc.calls().contains(&Method::RescanBlockchain), "violated");
+    // Violated: "scanned" held (row E12), also after row E18 then Retry
+    // (rescan ruling 2026-10-21: row E18 leaves it).
+    for case in ["held", "after row E18"] {
+        let (mut m, mut node, sc) = watching_fast();
+        if case == "after row E18" {
+            fake_job(
+                &mut node,
+                &sc,
+                JobKind::BalanceRead,
+                Method::GetBlockchainInfo,
+                Err(Failure::NoReply),
+            )
+            .unwrap_err();
+            reconnect(&mut node);
+        }
+        check_fast(&mut m, &mut node, &sc);
+        script_watching_run(&sc);
+        watch(&mut m, &mut node, &sc);
+        assert!(
+            !sc.calls().contains(&Method::RescanBlockchain),
+            "violated, {case}"
+        );
+        assert!(
+            m.step6(&node, Z).lines.is_empty(),
+            "violated, {case}: no offer"
+        );
+    }
 }
 
 #[test]
@@ -776,30 +756,37 @@ fn run_e12_watching_scanned() {
     assert_eq!(s.state, Step6State::Watching);
     assert!(s.continue_enabled);
     assert!(m.scanned(&node));
-    // Violated: not held (a new session): row E11 rescans.
+    assert!(s.lines.is_empty(), "no offer");
+    assert!(s.actions.is_empty(), "no button");
+    // Violated: not held (a new session): row E11 offers; still no rescan.
     let (mut node, sc) = connected();
     let mut m = restore_set();
     check_fast(&mut m, &mut node, &sc);
-    script_rescan_run(&sc);
+    script_watching_run(&sc);
     watch(&mut m, &mut node, &sc);
-    assert!(sc.calls().contains(&Method::RescanBlockchain), "violated");
+    assert!(!sc.calls().contains(&Method::RescanBlockchain), "violated");
+    assert_eq!(m.step6(&node, Z).lines, [OFFER], "violated: the offer");
 }
 
 #[test]
 fn run_e13_end_without_error() {
     for case in [
         "an import (items 6 and 7)",
-        "item 5a's pass (items 5a and 7)",
+        "item 5c's pass (items 5c and 7)",
     ] {
         let (mut node, sc) = connected();
         let mut m = restore_set();
         check_fast(&mut m, &mut node, &sc);
         if case.starts_with("an import") {
             script_import_run(&sc);
+            watch(&mut m, &mut node, &sc);
         } else {
+            // The offer (row E11), then "Rescan the chain" (rows E35, E36).
+            script_watching_run(&sc);
+            watch(&mut m, &mut node, &sc);
             script_rescan_run(&sc);
+            rescan_now(&mut m, &mut node, &sc);
         }
-        watch(&mut m, &mut node, &sc);
         let s = m.step6(&node, Z);
         assert_eq!(s.state, Step6State::Watching, "{case}");
         assert!(m.scanned(&node), "{case}: \"scanned\" set");
@@ -816,11 +803,13 @@ fn run_e13_end_without_error() {
     let (mut node, sc) = connected();
     let mut m = restore_set();
     check_fast(&mut m, &mut node, &sc);
+    script_watching_run(&sc);
+    watch(&mut m, &mut node, &sc);
     listed(&sc);
     items_4_5(&sc, &desc_texts(&descriptors()));
     sc.reply(Method::GetWalletInfo, walletinfo(0));
     sc.fail(Method::RescanBlockchain, refuse(-1, "Rescan aborted."));
-    watch(&mut m, &mut node, &sc);
+    rescan_now(&mut m, &mut node, &sc);
     assert_eq!(m.step6(&node, Z).state, Step6State::CoreRefused, "violated");
     assert!(!m.scanned(&node), "violated");
 }
@@ -889,14 +878,23 @@ fn reply_rows() -> [(&'static str, Failure, Reason); 6] {
     ]
 }
 
-fn assert_e18(case: &str, m: &RestoreModel, c: &CreateModel, node: &Node, reason: &Reason) {
+fn assert_e18(
+    case: &str,
+    m: &RestoreModel,
+    c: &CreateModel,
+    node: &Node,
+    reason: &Reason,
+    scanned: bool,
+) {
     assert_eq!(
         node.state(),
         &NodeState::NotReachable(reason.clone()),
         "{case}"
     );
     assert_eq!(node.running(), None, "{case}: the job has ended");
-    assert!(!m.scanned(node), "{case}: \"scanned\" cleared");
+    // Rescan ruling 2026-10-21: row E18 leaves "scanned"; a run's import
+    // has cleared it when it started.
+    assert_eq!(m.scanned(node), scanned, "{case}: \"scanned\"");
     assert_eq!(
         m.session_setup(),
         Some(SET_ID),
@@ -957,7 +955,7 @@ fn run_e18_node_not_reachable() {
                 }
             }
             sc.clear();
-            assert_e18(&case, &m, &c, &node, &reason);
+            assert_e18(&case, &m, &c, &node, &reason, true);
         }
     }
     // A run's cookie read after item 7 (rows R12 and R13): item 6 has
@@ -980,7 +978,7 @@ fn run_e18_node_not_reachable() {
         import_all(&sc, 1);
         sc.cookie_check(Err(failure));
         watch(&mut m, &mut node, &sc);
-        assert_e18(&case, &m, &c, &node, &reason);
+        assert_e18(&case, &m, &c, &node, &reason, false);
     }
     // Violated: a Connect's check 2 gets no reply: the checks table (row N3)
     // gives Node not reachable, and row E25 clears.
@@ -993,7 +991,7 @@ fn run_e18_node_not_reachable() {
         &NodeState::NotReachable(Reason::U2 { port: 38332 }),
         "violated"
     );
-    assert!(!m.scanned(&node), "violated: row E25");
+    assert!(m.scanned(&node), "violated: row E25 leaves \"scanned\"");
     assert!(m.kept(&node).is_none(), "violated: row E25");
     assert!(m.open_step(5));
 }
@@ -1013,7 +1011,6 @@ fn run_e20_r6_loaded() {
         refuse(-35, &format!("Wallet \"{N}\" is already loaded.")),
     );
     items_4_5(&sc, &desc_texts(&descriptors()));
-    rescan_5a(&sc);
     watch(&mut m, &mut node, &sc);
     assert_eq!(
         calls_from(&sc, before)[2..4],
@@ -1069,13 +1066,21 @@ fn run_e22_r8_core_refused() {
                 sc.fail(Method::ImportDescriptors, failure)
             }
             _ => {
+                // Item 5c's rescan: the offer first, then "Rescan the
+                // chain" (rescan ruling 2026-10-21).
+                script_watching_run(&sc);
+                watch(&mut m, &mut node, &sc);
                 listed(&sc);
                 items_4_5(&sc, &desc_texts(&descriptors()));
                 sc.reply(Method::GetWalletInfo, walletinfo(0));
                 sc.fail(Method::RescanBlockchain, failure)
             }
         };
-        watch(&mut m, &mut node, &sc);
+        if method == Method::RescanBlockchain {
+            rescan_now(&mut m, &mut node, &sc);
+        } else {
+            watch(&mut m, &mut node, &sc);
+        }
         let s = m.step6(&node, secs(600));
         assert_eq!(s.state, Step6State::CoreRefused, "{case}");
         assert_eq!(
@@ -1418,7 +1423,10 @@ fn run_e25_connect() {
             } else {
                 connect_not_reachable(&mut node);
             }
-            assert!(!m.scanned(&node), "{case}: \"scanned\" cleared");
+            assert!(
+                m.scanned(&node),
+                "{case}: \"scanned\" stays (rescan ruling 2026-10-21)"
+            );
             assert_eq!(m.session_setup(), Some(SET_ID), "{case}: unchanged");
             assert_cleared(&case, &m, &node);
             if gives == "Synced" {
@@ -1490,7 +1498,7 @@ fn run_e26_r11_no_run() {
     let (mut node, sc) = connected();
     let mut m = restore_set();
     check_fast(&mut m, &mut node, &sc);
-    script_rescan_run(&sc);
+    script_watching_run(&sc);
     watch(&mut m, &mut node, &sc);
     assert_eq!(m.step6(&node, Z).state, Step6State::Watching, "violated");
 }
@@ -1538,8 +1546,8 @@ fn run_facts_session() {
         assert_eq!(m.session_setup(), Some(SET_ID), "row {case}");
     }
 
-    // "scanned" cleared at item 6's first call, by row E18 and by row E25,
-    // each from "scanned" held.
+    // "scanned" cleared at item 6's first call, from "scanned" held; rows
+    // E18 and E25 leave it (rescan ruling 2026-10-21).
     let (mut m, mut node, sc) = watching_fast();
     check_fast(&mut m, &mut node, &sc);
     listed(&sc);
@@ -1563,10 +1571,10 @@ fn run_facts_session() {
         Err(Failure::CookieChanged),
     )
     .unwrap_err();
-    assert!(!m.scanned(&node), "row E18");
+    assert!(m.scanned(&node), "row E18 leaves it");
     let (m, mut node, _sc) = watching_fast();
     reconnect(&mut node);
-    assert!(!m.scanned(&node), "row E25");
+    assert!(m.scanned(&node), "row E25 leaves it");
     // One set of facts for the session: a Check of another setup changes neither.
     let (mut m, mut node, sc) = watching_fast();
     check_other(&mut m, &mut node, &sc, &SetApi::other(2));
@@ -1618,12 +1626,22 @@ fn run_journey_seat_checks_then_restart() {
     big(|| m.check(&mut node, &mut core, &CLOCK, &SetApi::restore())).unwrap();
     sc.clear();
     assert_eq!(node.state(), &NodeState::NotReachable(Reason::U7));
-    assert!(!m.scanned(&node), "E18");
-    // Retry, Check and "Watch this setup": item 5a rescans by itself (E11).
+    assert!(m.scanned(&node), "E18 leaves it (rescan ruling 2026-10-21)");
+    // Retry, Check and "Watch this setup": Watching, no rescan, no offer
+    // (item 5b, row E12).
     reconnect(&mut node);
     check_fast(&mut m, &mut node, &sc);
     assert_eq!(m.step5(&node).state, Step5State::Checked);
-    assert_rescans_by_itself("JR-21", &mut m, &mut node, &sc);
+    let before = sc.calls().len();
+    script_watching_run(&sc);
+    watch(&mut m, &mut node, &sc);
+    assert!(
+        !calls_from(&sc, before).contains(&Method::RescanBlockchain),
+        "JR-21: no rescan"
+    );
+    let s = m.step6(&node, Z);
+    assert_eq!(s.state, Step6State::Watching, "JR-21");
+    assert!(s.lines.is_empty(), "JR-21: no offer");
 }
 
 #[test]

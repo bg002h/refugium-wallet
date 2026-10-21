@@ -14,9 +14,10 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::clipboard::SystemClipboard;
 use crate::clock::MonotonicClock;
-use crate::node_screen::{self, NodeFactory};
+use crate::node_screen::{self, NodeFactory, NodeHandle};
+use crate::restore_round::RestoreHandle;
 use crate::ui::{self, AppWindow, NodeBridge, ProfileItem, ShellBridge};
-use crate::{create_round, dashboard, diag, restore_round, round_fields, wizard};
+use crate::{balance_round, create_round, dashboard, diag, restore_round, round_fields, wizard};
 
 /// The shared shell state, held by the callbacks.
 pub type SharedView = Rc<RefCell<AppView>>;
@@ -36,6 +37,28 @@ pub fn install(
     node: NodeFactory,
     clock: Rc<dyn MonotonicClock>,
 ) -> SharedView {
+    install_round(app, profiles, node, clock).view
+}
+
+/// What [`install_round`] installed: the shell's state, and the session's
+/// node and Restore, which the debug-only test hook
+/// `scripted-core-restore-set` follows ([`crate::test_hooks`]).
+pub struct Installed {
+    /// The shell's state, as [`install`] returns it.
+    pub view: SharedView,
+    /// The session's node.
+    pub node: NodeHandle,
+    /// The round's Restore.
+    pub restore: RestoreHandle,
+}
+
+/// [`install`], also giving the session's node and Restore.
+pub fn install_round(
+    app: &AppWindow,
+    profiles: Vec<ProfileView>,
+    node: NodeFactory,
+    clock: Rc<dyn MonotonicClock>,
+) -> Installed {
     let items: Vec<ProfileItem> = profiles.iter().map(profile_item).collect();
     let view: SharedView = Rc::new(RefCell::new(AppView::new(profiles)));
     app.set_profiles(ModelRc::new(VecModel::from(items)));
@@ -70,9 +93,14 @@ pub fn install(
     round_fields::install(app, Rc::new(SystemClipboard::default()));
     let node = node_screen::install(app, &view, node, clock.clone());
     create_round::install(app, node.clone());
-    restore_round::install(app, node, clock);
+    let restore = restore_round::install(app, node.clone(), clock.clone());
+    balance_round::install(app, node.clone(), restore.clone(), clock);
     refresh(app, &view.borrow());
-    view
+    Installed {
+        view,
+        node,
+        restore,
+    }
 }
 
 /// The start-up try (UI §4.2.1 row N1, "At start, Refugium runs one Connect
@@ -141,6 +169,9 @@ pub fn to_ui(r: Route) -> ui::Route {
         Route::Node => ui::Route::Node,
         Route::CreateSetup => ui::Route::CreateSetup,
         Route::Restore => ui::Route::Restore,
+        Route::Balance => ui::Route::Balance,
+        Route::RoundReceive => ui::Route::RoundReceive,
+        Route::Send => ui::Route::RoundSend,
     }
 }
 
@@ -161,6 +192,9 @@ pub fn from_ui(r: ui::Route) -> Route {
         ui::Route::Node => Route::Node,
         ui::Route::CreateSetup => Route::CreateSetup,
         ui::Route::Restore => Route::Restore,
+        ui::Route::Balance => Route::Balance,
+        ui::Route::RoundReceive => Route::RoundReceive,
+        ui::Route::RoundSend => Route::Send,
     }
 }
 
@@ -185,6 +219,9 @@ mod tests {
             Route::Node,
             Route::CreateSetup,
             Route::Restore,
+            Route::Balance,
+            Route::RoundReceive,
+            Route::Send,
         ] {
             assert_eq!(from_ui(to_ui(r)), r);
         }

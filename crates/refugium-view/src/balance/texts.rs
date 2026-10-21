@@ -1,0 +1,76 @@
+//! The round's Balance and Receive texts, verbatim from UI spec §12.2.
+
+use super::ClockTime;
+
+/// The screens' titles.
+pub const BALANCE_TITLE: &str = "Balance";
+/// Receive: the button on the Balance screen and its screen's title.
+pub const RECEIVE_LABEL: &str = "Receive";
+/// Balance's and Receive's read button.
+pub const REFRESH_LABEL: &str = "Refresh";
+/// Address ready's button.
+pub const COPY_LABEL: &str = "Copy";
+/// The sum of the counted outputs with 1 confirmation or more.
+pub const CONFIRMED_LABEL: &str = "Confirmed";
+/// The sum of the counted outputs with 0 confirmations.
+pub const UNCONFIRMED_LABEL: &str = "Unconfirmed";
+
+/// Item 2: the check-again text.
+pub const CHECK_AGAIN_TEXT: &str = "Refugium needs this setup checked and watched again: press \
+Check (Restore, step 5), then 'Watch this setup'.";
+/// Item 4, after the run's line.
+pub const AMOUNTS_SHOW_TEXT: &str = "Amounts show when it ends.";
+/// Item 5, after the state's text.
+pub const OPEN_STEP6_TEXT: &str = "Open step 6 to go on.";
+/// Item 8.
+pub const PRESS_REFRESH_TEXT: &str = "Press Refresh to read this setup's amounts.";
+
+/// Item 6: `p` is `scanning.progress` times 100, rounded down.
+pub fn read_scanning_text(p: u32) -> String {
+    format!(
+        "Bitcoin Core is scanning this setup's wallet: {p} %. Press Refresh when it has finished."
+    )
+}
+
+/// Under the amounts: when the read ended, and its tip read's `blocks`.
+pub fn read_line(at: ClockTime, blocks: u64) -> String {
+    format!("Read from Bitcoin Core at {at}, block {blocks}. Press Refresh to read again.")
+}
+
+/// The `getbalances` check line, `difference` with 8 decimals.
+pub fn core_line(difference: &str) -> String {
+    format!("Bitcoin Core counts {difference} sBTC in this wallet outside these members.")
+}
+
+/// The fold of the members with nothing.
+pub fn fold_label(n: usize) -> String {
+    format!("Show members with no funds ({n})")
+}
+
+/// Item 2's state No unused address.
+pub const NO_UNUSED_TEXT: &str = "Every address 0 to 999 of member (0, 0) has received a \
+payment. This version cannot hand out another.";
+
+/// Item 4's state Addresses disagree.
+pub fn disagree_text(i: u32) -> String {
+    format!(
+        "Refugium (mr) and Bitcoin Core derived different addresses for member (0, 0), index \
+         {i}. Do not deposit to either. This is a bug in Refugium."
+    )
+}
+
+/// PMD-7b: the state No member (0, 0).
+pub const NO_MEMBER_TEXT: &str = "mr listed no receive descriptor for member (0, 0). This \
+version cannot hand out an address for this setup.";
+
+/// Address ready, in amber: mr's trailer line, verbatim
+/// (`crates/mr-codec/src/handout.rs:1285-1286`).
+pub const SIGNER_TRAILER: &str =
+    "before the first deposit to this shape, check this address on a signer's screen";
+/// Address ready, in amber, after mr's trailer line (MD23-9).
+pub const NO_SIGNER_TEXT: &str =
+    "This version cannot show it on a signer. On signet you may use it without that check.";
+/// Address ready, under the address (RCV-7).
+pub const SHOWN_UNTIL_TEXT: &str = "Shown until a payment to it arrives. Before you give it to \
+a second payer, press Refresh: once Bitcoin Core sees the first payment, Refresh gives a new \
+address.";

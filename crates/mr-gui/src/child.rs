@@ -159,14 +159,30 @@ pub fn run_ui_child(renderer: Renderer, diagnostic: bool) -> ExitCode {
     };
     // TODO(plan A1, A5): profiles from the encrypted files and the node; fixtures
     // until then. TODO(plan A8): the BOOTSEL watcher and its warning.
-    // Plan lane D23 ("Test seams"): the HTTP client's factory, then the
+    // Plan lane D23 ("Test seams"): the HTTP client's factory (a scripted
+    // Core under the debug-only hook `scripted-core-restore-set`), then the
     // start-up try right after install (UI §4.2.1 row N1).
-    let _view = shell::install(
+    let scripted = test_hooks::scripted_node();
+    let real_node = scripted.is_none();
+    let node = scripted.unwrap_or_else(|| Box::new(refugium_node::http::factory()));
+    let installed = shell::install_round(
         &app,
         refugium_view::fixtures::profiles(),
-        Box::new(refugium_node::http::factory()),
+        node,
         Rc::new(InstantClock::new()),
     );
+    // The scan record in Refugium's config folder (UI §12.1, erratum
+    // D24-E6; STOP 1 ruled): only for a real node, so the scripted-Core
+    // test hook writes no file.
+    if real_node {
+        use refugium_view::restore::scan_record::{ConfigEnv, ConfigOs, FileRecords, record_path};
+        if let Some(path) = record_path(ConfigOs::this(), &ConfigEnv::from_process()) {
+            installed
+                .restore
+                .set_scan_records(std::sync::Arc::new(FileRecords::at(path)));
+        }
+    }
+    test_hooks::walk_restore_set(&app, &installed);
     shell::start_up_connect(&app);
     arm_first_frame_signal(&app, true);
     match app.run() {

@@ -39,6 +39,9 @@ impl Clipboard for PlatformClipboard {
     fn set_text(&self, text: &str) {
         with_platform(|p| p.set_clipboard_text(text, Which::DefaultClipboard));
     }
+    fn set_text_excluded(&self, text: &str) {
+        self.set_text(text);
+    }
     fn clear(&self) {
         with_platform(|p| p.set_clipboard_text("", Which::DefaultClipboard));
     }

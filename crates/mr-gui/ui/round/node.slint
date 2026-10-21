@@ -6,6 +6,7 @@
 import { Theme } from "../theme.slint";
 import { ActionNotice, Heading, IceButton } from "../widgets.slint";
 import { GuardedField } from "parts.slint";
+import { Route, ShellBridge } from "../bridge.slint";
 
 export global NodeBridge {
     // The node state's name (the status bar) and its text ("" for Synced and
@@ -13,6 +14,9 @@ export global NodeBridge {
     in property <string> state-name: "Not connected";
     in property <string> state-text;
     in property <bool> show-retry;
+    // The node state is Synced (the Node screen's opener shows only while it
+    // is not: §4.2.1 "Screen 'Node'", D23-8 STOP 1 (a)).
+    in property <bool> synced;
     // A Connect runs.
     in property <bool> connecting;
     // Any job runs: Connect, Retry and the fields are disabled, with its line
@@ -64,6 +68,102 @@ component Note inherits Text {
     wrap: word-wrap;
 }
 
+// The Node screen's opener on a screen that needs the node, shown while the
+// node is not Synced (UI §4.2.1 "Screen 'Node'"; D23-8 STOP 1 (a),
+// PROVISIONAL): the start screen's label; it opens the Node screen and makes
+// no call.
+export component NodeOpener inherits HorizontalLayout {
+    alignment: start;
+    IceButton {
+        label: "Connect to your node";
+        clicked => { ShellBridge.navigate(Route.node); }
+    }
+}
+
+// Beside the node state's text in place of amounts, an address or Send's
+// fields: the state's "Retry" (§4.2.1 Node not reachable, "with 'Retry'";
+// D23-8 STOP 1 (b), and (c) for the other states, PROVISIONAL), which runs a
+// Connect like the Node screen's own, and the Node screen's opener.
+export component NodeActions inherits HorizontalLayout {
+    alignment: start;
+    spacing: 12px;
+    if NodeBridge.show-retry: IceButton {
+        label: "Retry";
+        enabled: NodeBridge.can-connect;
+        clicked => { NodeBridge.connect(); }
+    }
+    if !NodeBridge.synced: NodeOpener { }
+}
+
+// The Node screen's form, without its scrolling: Restore's step 1 shows it
+// in Restore's page, under the stacked step rail on a narrow window (walk1
+// N-8).
+export component NodeForm inherits VerticalLayout {
+    alignment: start;
+    HorizontalLayout {
+        alignment: center;
+        VerticalLayout {
+            max-width: 720px;
+            spacing: 20px;
+            Heading { text: "Node"; font-size: 30px; }
+            ShownValue { label: "Address"; value: "127.0.0.1"; }
+            VerticalLayout {
+                spacing: 6px;
+                GuardedField {
+                    label: "Port";
+                    text <=> NodeBridge.port;
+                    enabled: !NodeBridge.job-running;
+                    edited(t) => { NodeBridge.edit-port(t); }
+                }
+                if NodeBridge.port-refusal != "": Note { text: NodeBridge.port-refusal; }
+                if NodeBridge.port-note != "": Note { text: NodeBridge.port-note; }
+            }
+            ShownValue { label: "Sign in with"; value: "Cookie file"; }
+            VerticalLayout {
+                spacing: 6px;
+                GuardedField {
+                    label: "Cookie file";
+                    text <=> NodeBridge.cookie-file;
+                    enabled: !NodeBridge.job-running;
+                    edited(t) => { NodeBridge.edit-cookie(t); }
+                }
+                if NodeBridge.cookie-note != "": Note { text: NodeBridge.cookie-note; }
+            }
+            if NodeBridge.challenge != "": Note { text: NodeBridge.challenge; }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 16px;
+                IceButton {
+                    label: "Connect";
+                    primary: true;
+                    enabled: NodeBridge.can-connect;
+                    clicked => { NodeBridge.connect(); }
+                }
+                if NodeBridge.job-running: Text {
+                    text: NodeBridge.job-line;
+                    font-family: Theme.body;
+                    font-size: Theme.body-size;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                }
+            }
+            if NodeBridge.state-text != "": ActionNotice {
+                text: NodeBridge.state-text;
+                font-size: Theme.body-size;
+            }
+            if NodeBridge.show-retry: HorizontalLayout {
+                alignment: start;
+                IceButton {
+                    label: "Retry";
+                    enabled: NodeBridge.can-connect;
+                    clicked => { NodeBridge.connect(); }
+                }
+            }
+        }
+    }
+}
+
 export component NodeScreen inherits Rectangle {
     Flickable {
         content-height: col.preferred-height;
@@ -72,69 +172,7 @@ export component NodeScreen inherits Rectangle {
             padding-bottom: 40px;
             padding-left: 32px;
             padding-right: 32px;
-            alignment: start;
-            HorizontalLayout {
-                alignment: center;
-                VerticalLayout {
-                    max-width: 720px;
-                    spacing: 20px;
-                    Heading { text: "Node"; font-size: 30px; }
-                    ShownValue { label: "Address"; value: "127.0.0.1"; }
-                    VerticalLayout {
-                        spacing: 6px;
-                        GuardedField {
-                            label: "Port";
-                            text <=> NodeBridge.port;
-                            enabled: !NodeBridge.job-running;
-                            edited(t) => { NodeBridge.edit-port(t); }
-                        }
-                        if NodeBridge.port-refusal != "": Note { text: NodeBridge.port-refusal; }
-                        if NodeBridge.port-note != "": Note { text: NodeBridge.port-note; }
-                    }
-                    ShownValue { label: "Sign in with"; value: "Cookie file"; }
-                    VerticalLayout {
-                        spacing: 6px;
-                        GuardedField {
-                            label: "Cookie file";
-                            text <=> NodeBridge.cookie-file;
-                            enabled: !NodeBridge.job-running;
-                            edited(t) => { NodeBridge.edit-cookie(t); }
-                        }
-                        if NodeBridge.cookie-note != "": Note { text: NodeBridge.cookie-note; }
-                    }
-                    if NodeBridge.challenge != "": Note { text: NodeBridge.challenge; }
-                    HorizontalLayout {
-                        alignment: start;
-                        spacing: 16px;
-                        IceButton {
-                            label: "Connect";
-                            primary: true;
-                            enabled: NodeBridge.can-connect;
-                            clicked => { NodeBridge.connect(); }
-                        }
-                        if NodeBridge.job-running: Text {
-                            text: NodeBridge.job-line;
-                            font-family: Theme.body;
-                            font-size: Theme.body-size;
-                            color: Theme.text;
-                            vertical-alignment: center;
-                            wrap: word-wrap;
-                        }
-                    }
-                    if NodeBridge.state-text != "": ActionNotice {
-                        text: NodeBridge.state-text;
-                        font-size: Theme.body-size;
-                    }
-                    if NodeBridge.show-retry: HorizontalLayout {
-                        alignment: start;
-                        IceButton {
-                            label: "Retry";
-                            enabled: NodeBridge.can-connect;
-                            clicked => { NodeBridge.connect(); }
-                        }
-                    }
-                }
-            }
+            NodeForm { }
         }
     }
 }

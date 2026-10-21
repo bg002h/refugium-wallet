@@ -74,10 +74,10 @@ const FOREIGN1: &str = "mk1qpt3f2pqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygrqyqsqyqg
 const RECORD0: &str = "[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
 
 const CHECK_LINE: &str =
-    "mr is checking this setup. The card, plates and seat checks can change when it ends.";
+    "mr is checking this setup. Restore's card, plates and seat checks can change when it ends.";
 const CHECKED: &str = "mr checked the card, the plates and every seat.";
 const NOT_TIED: &str = "mr checked the card and the plates, but nothing ties every seat's key \
-to this wallet: its last line above says which and why. You can watch this setup. Before anyone \
+to this wallet: the last line of the first panel below says which and why. You can watch this setup. Before anyone \
 deposits, add the seat checks from your kit notes (step 4) and check again.";
 const NOTHING: &str = "mr found nothing to watch for this card and these keys.";
 const RESTORE_KEYS_LEGEND: &str = "`--keys` is the field Plates.";

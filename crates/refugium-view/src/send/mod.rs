@@ -1,0 +1,772 @@
+//! Send this round (plan lane D23, D23-7; UI spec §12.3): one unsigned PSBT
+//! from one member, saved to a file. A pure model over Balance's latest
+//! read ([`BalanceModel`]), the round's Restore ([`RestoreModel`]) and the
+//! session's [`Node`]: Send is enabled only while Balance shows amounts;
+//! From lists the members of Balance's latest read (Send itself reads
+//! nothing until Build, MD24-10); Build is a job, the only time Send calls
+//! Bitcoin Core (ruling S1). It reads no clock and has no timer.
+//!
+//! Which events drop a PSBT not yet saved, besides a field change and row
+//! E18, is D23-7 STOP 1 (provisional): a Build's result is shown only while
+//! the latest run's Watching it was built under stands (rows E1, E8, E18,
+//! E25 and a new run drop it), and a later Build's own result replaces it.
+
+mod amounts;
+mod build;
+pub mod texts;
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use refugium_node::core::Core;
+use refugium_node::job::JobKind;
+use refugium_node::node::{Clock, Node};
+use refugium_node::reply::Reply;
+
+pub use amounts::{FEE_MAX, FEE_MIN, amount_string, fee_string, parse_amount, parse_fee};
+pub use build::{BuildCall, BuildDone, ReviewOutput, run_build};
+pub use texts::*;
+
+use crate::balance::read::members;
+use crate::balance::receive::receive_descriptor;
+use crate::balance::{AddressApi, BalanceModel, NO_MEMBER_TEXT, NO_UNUSED_TEXT, disagree_text};
+use crate::create::{Gate, SaveResult, save_failed};
+use crate::field_guard::GuardedText;
+use crate::mr_panel::Shown;
+use crate::restore::{RestoreModel, WatchStamp};
+
+/// One member From lists.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FromItem {
+    /// The label of its receive `WatchDescriptor`, verbatim.
+    pub label: String,
+    /// Its confirmed sum from Balance's latest read, in satoshis.
+    pub confirmed: u64,
+    /// Whether it may be chosen.
+    pub selectable: bool,
+    /// Why it is greyed.
+    pub reason: Option<&'static str>,
+}
+
+impl FromItem {
+    /// [`Self::confirmed`] with 8 decimals and "sBTC".
+    pub fn confirmed_text(&self) -> String {
+        crate::balance::sbtc(self.confirmed)
+    }
+}
+
+/// A text field as Send shows it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FieldView {
+    /// What it holds.
+    pub text: String,
+    /// Its refusal text (the seed rule's, or the field's own).
+    pub refusal: Option<String>,
+    /// The accepted value: Amount in satoshis, Fee rate in thousandths of a
+    /// sat/vB (unused for Pay to).
+    pub value: Option<u64>,
+}
+
+/// The Review block (§12.3 "Review").
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Review {
+    /// Each output, in the PSBT's order, the change marked.
+    pub outputs: Vec<ReviewOutput>,
+    /// The result's `fee`, in satoshis.
+    pub fee: u64,
+    /// The inputs' count.
+    pub inputs: usize,
+    /// The inputs' sum, in satoshis.
+    pub inputs_sum: u64,
+    /// The fee warning, when the fee is more than a tenth of the amount paid.
+    pub fee_warning: Option<&'static str>,
+    /// "Not signed. …".
+    pub not_signed: String,
+    /// The block's lines, in order (D23-7 STOP 2's forms): the outputs,
+    /// the fee, the inputs, the warning, the "Not signed" text.
+    pub lines: Vec<String>,
+}
+
+/// What Send shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SendView {
+    /// Send: enabled only while Balance shows amounts; otherwise disabled
+    /// with Balance's text.
+    pub gate: Gate,
+    /// Balance's text, while Send is disabled.
+    pub lines: Vec<String>,
+    /// Its first line in amber (Balance's rescan text).
+    pub amber: bool,
+    /// The elapsed-time display's lines under Balance's text.
+    pub elapsed: Vec<String>,
+    /// From's members, in the export's order.
+    pub from: Vec<FromItem>,
+    /// "No member has confirmed funds yet." when none is listed.
+    pub from_none: Option<&'static str>,
+    /// The chosen member's place in [`Self::from`].
+    pub chosen: Option<usize>,
+    /// Pay to.
+    pub pay_to: FieldView,
+    /// Amount.
+    pub amount: FieldView,
+    /// "Send everything from this member".
+    pub everything: bool,
+    /// Fee rate.
+    pub fee: FieldView,
+    /// The own-address warning.
+    pub ismine: Option<&'static str>,
+    /// The fields are read-only (a Build runs).
+    pub read_only: bool,
+    /// "Building…" while a Build runs.
+    pub building: Option<&'static str>,
+    /// "Build PSBT".
+    pub build: Gate,
+    /// The latest Build's text in place of its result (rows R9, R10, R14;
+    /// the change step's states).
+    pub result: Vec<String>,
+    /// The change step's `api::address` panel and §4.1.1's lead lines.
+    pub shown: Option<Shown>,
+    /// The Review block.
+    pub review: Option<Review>,
+    /// "Save unsigned PSBT…", shown only with its Review.
+    pub save_label: Option<&'static str>,
+    /// After Save: "Saved to <path>." and the same-coins line.
+    pub saved: Vec<String>,
+}
+
+#[derive(Clone, Debug)]
+enum Shows {
+    Built {
+        built: build::Built,
+        saved: Option<PathBuf>,
+        /// A later Build's row R10 or R14 text (or an unreadable result's),
+        /// shown beside the kept Review until the next Build starts (D23-7
+        /// STOP 1 (c), provisional).
+        failed: Vec<String>,
+    },
+    Text(Vec<String>),
+    Change {
+        lines: Vec<String>,
+        shown: Shown,
+    },
+}
+
+#[derive(Clone, Debug)]
+struct Latest {
+    stamp: WatchStamp,
+    shows: Shows,
+    /// The From member's label parts that end ` any time`.
+    any_time: Vec<String>,
+}
+
+/// Send, this session (nothing is stored).
+#[derive(Debug, Default)]
+pub struct SendModel {
+    from: Option<String>,
+    pay_to: GuardedText,
+    amount: GuardedText,
+    everything: bool,
+    fee: GuardedText,
+    /// `validateaddress` called Pay to invalid, until Pay to changes.
+    pay_to_invalid: bool,
+    /// `getaddressinfo` called Pay to `ismine`, until Pay to changes.
+    ismine: bool,
+    /// Build's `listunspent` sum, below Amount (Amount's text with it).
+    sum_short: Option<u64>,
+    building: bool,
+    result: Option<Latest>,
+}
+
+/// The label's parts that end ` any time` (parts are separated by `; `).
+fn any_time_parts(label: &str) -> Vec<String> {
+    label
+        .split("; ")
+        .filter(|p| p.ends_with(" any time"))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Pay to's text, spaces and line breaks removed at both ends (PMD-7s).
+fn pay_to_trimmed(text: &str) -> &str {
+    text.trim_matches([' ', '\n', '\r'])
+}
+
+fn review_of(built: &build::Built, any_time: &[String]) -> Review {
+    let paid: u64 = built
+        .outputs
+        .iter()
+        .filter(|o| !o.change)
+        .fold(0u64, |s, o| s.saturating_add(o.sats));
+    let fee_warning = (u128::from(built.fee) * 10 > u128::from(paid)).then_some(FEE_WARNING_TEXT);
+    let not_signed = not_signed(any_time);
+    let mut lines: Vec<String> = built
+        .outputs
+        .iter()
+        .map(|o| output_line(&o.address, o.sats, o.change))
+        .collect();
+    lines.push(fee_line(built.fee));
+    lines.push(inputs_line(built.inputs, built.inputs_sum));
+    if let Some(w) = fee_warning {
+        lines.push(w.to_owned());
+    }
+    lines.push(not_signed.clone());
+    Review {
+        outputs: built.outputs.clone(),
+        fee: built.fee,
+        inputs: built.inputs,
+        inputs_sum: built.inputs_sum,
+        fee_warning,
+        not_signed,
+        lines,
+    }
+}
+
+impl SendModel {
+    /// Send with nothing chosen or typed.
+    pub fn new() -> Self {
+        SendModel::default()
+    }
+
+    /// The Send button (and the Send screen): enabled only while Balance
+    /// shows amounts; otherwise disabled with Balance's text.
+    pub fn gate(&self, balance: &BalanceModel, restore: &RestoreModel, node: &Node) -> Gate {
+        let v = balance.balance(restore, node, Duration::ZERO);
+        if v.item.is_none() {
+            Gate::on()
+        } else {
+            Gate::off(v.lines.join("\n"))
+        }
+    }
+
+    /// From's members, from Balance's latest read: each member with at
+    /// least one output of 1 or more confirmations, selectable when its
+    /// receive descriptor begins `wsh(` and its label has a part that ends
+    /// ` any time`; otherwise greyed with the taproot text (a `tr(`
+    /// descriptor, PMD-7g: first) or the any-time text.
+    fn listed(&self, balance: &BalanceModel, restore: &RestoreModel, node: &Node) -> Vec<FromItem> {
+        let (Some(counted), Some(kept)) =
+            (balance.latest_counted(restore, node), restore.kept(node))
+        else {
+            return Vec::new();
+        };
+        let (_, of) = members(&kept.descriptors);
+        let mut out = Vec::new();
+        for (i, row) in counted.members.iter().enumerate() {
+            if counted.confirmed_outputs.get(i).copied().unwrap_or(0) == 0 {
+                continue;
+            }
+            let receive = kept
+                .descriptors
+                .iter()
+                .find(|w| of.get(&w.descriptor) == Some(&i))
+                .map_or("", |w| w.descriptor.as_str());
+            let any_time = !any_time_parts(&row.label).is_empty();
+            let (selectable, reason) = if receive.starts_with("tr(") {
+                (false, Some(TAPROOT_TEXT))
+            } else if !any_time {
+                (false, Some(NO_ANYTIME_TEXT))
+            } else {
+                // A descriptor that begins neither `wsh(` nor `tr(` fails
+                // From's first test with no text of its own (mr makes none).
+                (receive.starts_with("wsh("), None)
+            };
+            out.push(FromItem {
+                label: row.label.clone(),
+                confirmed: row.confirmed,
+                selectable,
+                reason,
+            });
+        }
+        out
+    }
+
+    /// The chosen member, while it is listed and selectable.
+    fn chosen<'a>(&self, items: &'a [FromItem]) -> Option<(usize, &'a FromItem)> {
+        let label = self.from.as_deref()?;
+        items
+            .iter()
+            .enumerate()
+            .find(|(_, f)| f.label == label && f.selectable)
+    }
+
+    fn amount_value(&self, sum: Option<u64>) -> Option<u64> {
+        let v = parse_amount(self.amount.text())?;
+        (v > 0 && v <= sum?).then_some(v)
+    }
+
+    fn fee_value(&self) -> Option<u64> {
+        parse_fee(self.fee.text()).filter(|v| (FEE_MIN..=FEE_MAX).contains(v))
+    }
+
+    fn shown_result(&self, restore: &RestoreModel, node: &Node) -> Option<&Latest> {
+        let stamp = restore.watch_stamp(node);
+        self.result.as_ref().filter(|r| Some(r.stamp) == stamp)
+    }
+
+    /// "Build PSBT": while a job runs, disabled with its line; while Send is
+    /// disabled, with Balance's text; enabled when From is chosen, Pay to is
+    /// not empty, and Amount (or "Send everything") and Fee rate are each
+    /// accepted (Pay to is checked by Build only).
+    pub fn build_gate(&self, balance: &BalanceModel, restore: &RestoreModel, node: &Node) -> Gate {
+        if let Some(line) = node.job_line() {
+            return Gate::off(line);
+        }
+        let send = self.gate(balance, restore, node);
+        if !send.enabled {
+            return send;
+        }
+        let items = self.listed(balance, restore, node);
+        let sum = self.chosen(&items).map(|(_, f)| f.confirmed);
+        let ready = sum.is_some()
+            && !pay_to_trimmed(self.pay_to.text()).is_empty()
+            && (self.everything || self.amount_value(sum).is_some())
+            && self.fee_value().is_some();
+        if ready {
+            Gate::on()
+        } else {
+            Gate {
+                enabled: false,
+                reason: None,
+            }
+        }
+    }
+
+    /// What Send shows; `now` is the monotonic clock value the elapsed-time
+    /// display under Balance's text is drawn at.
+    pub fn view(
+        &self,
+        balance: &BalanceModel,
+        restore: &RestoreModel,
+        node: &Node,
+        now: Duration,
+    ) -> SendView {
+        let bv = balance.balance(restore, node, now);
+        let enabled = bv.item.is_none();
+        let from = if enabled {
+            self.listed(balance, restore, node)
+        } else {
+            Vec::new()
+        };
+        let chosen = self.chosen(&from);
+        let sum = chosen.map(|(_, f)| f.confirmed);
+        let amount_value = self.amount_value(sum);
+        let amount_refusal = if let Some(r) = self.amount.refusal() {
+            Some(r.to_owned())
+        } else if self.everything {
+            None
+        } else if let Some(s) = self.sum_short {
+            Some(amount_refused(s))
+        } else if let Some(s) = sum
+            && !self.amount.text().is_empty()
+            && amount_value.is_none()
+        {
+            Some(amount_refused(s))
+        } else {
+            None
+        };
+        let fee_value = self.fee_value();
+        let fee_refusal = match self.fee.refusal() {
+            Some(r) => Some(r.to_owned()),
+            None => (!self.fee.text().is_empty() && fee_value.is_none())
+                .then(|| FEE_REFUSED_TEXT.to_owned()),
+        };
+        let pay_refusal = match self.pay_to.refusal() {
+            Some(r) => Some(r.to_owned()),
+            None => self.pay_to_invalid.then(|| PAY_TO_REFUSED_TEXT.to_owned()),
+        };
+        let mut v = SendView {
+            gate: if enabled {
+                Gate::on()
+            } else {
+                Gate::off(bv.lines.join("\n"))
+            },
+            lines: Vec::new(),
+            amber: false,
+            elapsed: Vec::new(),
+            from_none: (enabled && from.is_empty()).then_some(FROM_NONE_TEXT),
+            chosen: chosen.map(|(i, _)| i),
+            from: from.clone(),
+            pay_to: FieldView {
+                text: self.pay_to.text().to_owned(),
+                refusal: pay_refusal,
+                value: None,
+            },
+            amount: FieldView {
+                text: self.amount.text().to_owned(),
+                refusal: amount_refusal,
+                value: amount_value,
+            },
+            everything: self.everything,
+            fee: FieldView {
+                text: self.fee.text().to_owned(),
+                refusal: fee_refusal,
+                value: fee_value,
+            },
+            ismine: self.ismine.then_some(ISMINE_TEXT),
+            read_only: self.building,
+            building: self.building.then_some(BUILDING_TEXT),
+            build: self.build_gate(balance, restore, node),
+            result: Vec::new(),
+            shown: None,
+            review: None,
+            save_label: None,
+            saved: Vec::new(),
+        };
+        if !enabled {
+            v.lines = bv.lines;
+            v.amber = bv.amber;
+            v.elapsed = bv.elapsed;
+            return v;
+        }
+        if let Some(r) = self.shown_result(restore, node) {
+            match &r.shows {
+                Shows::Built {
+                    built,
+                    saved,
+                    failed,
+                } => {
+                    v.result = failed.clone();
+                    v.review = Some(review_of(built, &r.any_time));
+                    v.save_label = Some(SAVE_LABEL);
+                    if let Some(p) = saved {
+                        v.saved = vec![
+                            saved_to(&p.display().to_string()),
+                            SAME_COINS_TEXT.to_owned(),
+                        ];
+                    }
+                }
+                Shows::Text(lines) => v.result = lines.clone(),
+                Shows::Change { lines, shown } => {
+                    v.result = lines.clone();
+                    v.shown = Some(shown.clone());
+                }
+            }
+        }
+        v
+    }
+
+    /// Any change to From, Pay to, Amount, "Send everything" or Fee rate
+    /// removes the Review and the PSBT (a PSBT not yet saved is dropped),
+    /// and the latest Build's text with them.
+    fn changed(&mut self) {
+        self.result = None;
+    }
+
+    /// Choose From's member at `i` (its place in [`SendView::from`]).
+    /// Returns whether it is chosen; a greyed member is not.
+    pub fn choose_from(
+        &mut self,
+        balance: &BalanceModel,
+        restore: &RestoreModel,
+        node: &Node,
+        i: usize,
+    ) -> bool {
+        if self.building {
+            return false;
+        }
+        let items = self.listed(balance, restore, node);
+        let Some(item) = items.get(i).filter(|f| f.selectable) else {
+            return false;
+        };
+        if self.from.as_deref() != Some(item.label.as_str()) {
+            self.from = Some(item.label.clone());
+            self.sum_short = None;
+            self.changed();
+        }
+        true
+    }
+
+    /// The holder edited Pay to; returns whether the seed rule refused it.
+    /// Pay to is not checked here (no call: ruling S1, MD24-10).
+    pub fn edit_pay_to(&mut self, raw: &str) -> bool {
+        if self.building {
+            return false;
+        }
+        let before = self.pay_to.text().to_owned();
+        let refused = self.pay_to.edit(raw);
+        if self.pay_to.text() != before {
+            self.pay_to_invalid = false;
+            self.ismine = false;
+            self.changed();
+        }
+        refused
+    }
+
+    /// The holder edited Amount; returns whether the seed rule refused it.
+    pub fn edit_amount(&mut self, raw: &str) -> bool {
+        if self.building {
+            return false;
+        }
+        let before = self.amount.text().to_owned();
+        let refused = self.amount.edit(raw);
+        if self.amount.text() != before {
+            self.sum_short = None;
+            self.changed();
+        }
+        refused
+    }
+
+    /// "Send everything from this member".
+    pub fn set_everything(&mut self, on: bool) {
+        if self.building || self.everything == on {
+            return;
+        }
+        self.everything = on;
+        self.sum_short = None;
+        self.changed();
+    }
+
+    /// The holder edited Fee rate; returns whether the seed rule refused it.
+    pub fn edit_fee(&mut self, raw: &str) -> bool {
+        if self.building {
+            return false;
+        }
+        let before = self.fee.text().to_owned();
+        let refused = self.fee.edit(raw);
+        if self.fee.text() != before {
+            self.changed();
+        }
+        refused
+    }
+
+    /// Press "Build PSBT": the values it uses, and the job lock.
+    pub fn begin_build(
+        &mut self,
+        balance: &BalanceModel,
+        restore: &RestoreModel,
+        node: &mut Node,
+    ) -> std::result::Result<BuildCall, Gate> {
+        let gate = self.build_gate(balance, restore, node);
+        if !gate.enabled {
+            return Err(gate);
+        }
+        let items = self.listed(balance, restore, node);
+        let (Some(stamp), Some(kept), Some((inputs, _)), Some((_, item)), Some(fee)) = (
+            restore.watch_stamp(node),
+            restore.kept(node),
+            restore.kept_inputs(node),
+            self.chosen(&items),
+            self.fee_value(),
+        ) else {
+            return Err(gate);
+        };
+        let amount = if self.everything {
+            None
+        } else {
+            Some(
+                self.amount_value(Some(item.confirmed))
+                    .ok_or(gate.clone())?,
+            )
+        };
+        let (labels, of) = members(&kept.descriptors);
+        let Some(mi) = labels.iter().position(|l| *l == item.label) else {
+            return Err(gate);
+        };
+        let from: Vec<String> = kept
+            .descriptors
+            .iter()
+            .filter(|w| of.get(&w.descriptor) == Some(&mi))
+            .map(|w| w.descriptor.clone())
+            .collect();
+        let r = receive_descriptor(&kept.descriptors);
+        let change = r.and_then(|r| {
+            let at = kept.descriptors.iter().position(|w| std::ptr::eq(w, r))?;
+            kept.descriptors.get(at + 1).filter(|w| w.change).cloned()
+        });
+        let inputs = inputs.clone();
+        let pay_to = pay_to_trimmed(self.pay_to.text()).to_owned();
+        let ticket = node
+            .begin_job(JobKind::Build)
+            .map_err(|_| self.build_gate(balance, restore, node))?;
+        self.building = true;
+        self.sum_short = None;
+        if let Some(Latest {
+            shows: Shows::Built { failed, .. },
+            ..
+        }) = &mut self.result
+        {
+            failed.clear();
+        }
+        Ok(BuildCall {
+            ticket,
+            wallet: kept.wallet,
+            from,
+            has_r: r.is_some(),
+            change,
+            inputs,
+            pay_to,
+            amount,
+            fee,
+            stamp,
+        })
+    }
+
+    /// A Build that never ran (its thread could not start): the lock is
+    /// given back and nothing else changes.
+    pub fn abandon_build(&mut self, node: &mut Node, call: BuildCall) {
+        call.abandon(node);
+        self.building = false;
+    }
+
+    /// A Build ended: the node takes its end (row N6 and the session tip),
+    /// and Send its result.
+    pub fn finish_build(&mut self, node: &mut Node, done: BuildDone) {
+        let BuildDone {
+            ticket,
+            end,
+            outcome,
+            ismine,
+            stamp,
+        } = done;
+        let reply = end.reply.clone();
+        node.finish_job(ticket, end);
+        self.building = false;
+        if let Some(m) = ismine {
+            self.ismine = m;
+        }
+        let any_time = self.from.as_deref().map(any_time_parts).unwrap_or_default();
+        let shows = match (outcome, reply) {
+            (_, Some(Reply::NotReachable { .. })) => {
+                // Row E18: a PSBT not yet saved is dropped.
+                self.result = None;
+                return;
+            }
+            (_, Some(r @ (Reply::JobError { .. } | Reply::TipCheckFailed { .. }))) => {
+                let lines: Vec<String> = r.text().into_iter().collect();
+                if self.keep_beside(stamp, &lines) {
+                    return;
+                }
+                Shows::Text(lines)
+            }
+            (_, Some(r)) => Shows::Text(r.text().into_iter().collect()),
+            (build::Outcome::Built(built), None) => Shows::Built {
+                built,
+                saved: None,
+                failed: Vec::new(),
+            },
+            (build::Outcome::PayToInvalid, None) => {
+                self.pay_to_invalid = true;
+                self.result = None;
+                return;
+            }
+            (build::Outcome::SumShort(s), None) => {
+                self.sum_short = Some(s);
+                self.result = None;
+                return;
+            }
+            (build::Outcome::NoMember, None) => Shows::Text(vec![NO_MEMBER_TEXT.to_owned()]),
+            (build::Outcome::NoUnused, None) => Shows::Text(vec![NO_UNUSED_TEXT.to_owned()]),
+            (build::Outcome::Disagree { index, shown }, None) => Shows::Change {
+                lines: vec![disagree_text(index)],
+                shown,
+            },
+            (build::Outcome::Refused { shown }, None) => Shows::Change {
+                lines: Vec::new(),
+                shown,
+            },
+            (build::Outcome::Unreadable(m), None) => {
+                let lines = vec![crate::balance::read::unreadable_text(m)];
+                if self.keep_beside(stamp, &lines) {
+                    return;
+                }
+                Shows::Text(lines)
+            }
+            (build::Outcome::Ended, None) => {
+                self.result = None;
+                return;
+            }
+        };
+        self.result = Some(Latest {
+            stamp,
+            shows,
+            any_time,
+        });
+    }
+
+    /// A Build pressed again ended by row R10 or R14 (§12.1 rows E24, E34)
+    /// or by a result it cannot use: a Review built under the same Watching
+    /// stays, with `lines` beside it, as ruling MR-2 keeps a Minted card
+    /// (D23-7 STOP 1 (c), provisional). Returns whether it was kept.
+    fn keep_beside(&mut self, stamp: WatchStamp, lines: &[String]) -> bool {
+        match &mut self.result {
+            Some(Latest {
+                stamp: kept,
+                shows: Shows::Built { failed, .. },
+                ..
+            }) if *kept == stamp => {
+                *failed = lines.to_vec();
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Press "Build PSBT" and run the Build on this thread (which the
+    /// caller gives `STACK_BYTES` of stack).
+    pub fn build(
+        &mut self,
+        balance: &BalanceModel,
+        restore: &RestoreModel,
+        node: &mut Node,
+        core: &mut dyn Core,
+        clock: &dyn Clock,
+        api: &dyn AddressApi,
+    ) -> std::result::Result<(), Gate> {
+        let call = self.begin_build(balance, restore, node)?;
+        let done = run_build(call, core, clock, api);
+        self.finish_build(node, done);
+        Ok(())
+    }
+
+    /// The PSBT held, while its Review is shown.
+    pub fn psbt(
+        &self,
+        balance: &BalanceModel,
+        restore: &RestoreModel,
+        node: &Node,
+    ) -> Option<&[u8]> {
+        if !self.gate(balance, restore, node).enabled {
+            return None;
+        }
+        match &self.shown_result(restore, node)?.shows {
+            Shows::Built { built, .. } => Some(&built.psbt),
+            _ => None,
+        }
+    }
+
+    /// The save dialog's starting path: `unsigned.psbt` in `home` (PMD-4).
+    pub fn save_dialog_path(&self, home: &Path) -> PathBuf {
+        home.join(SAVE_DEFAULT_NAME)
+    }
+
+    /// "Save" in the save dialog (and, with `replace`, the replace
+    /// question's "Replace"): the PSBT's bytes, the BIP 174 binary form.
+    pub fn save(
+        &mut self,
+        balance: &BalanceModel,
+        restore: &RestoreModel,
+        node: &Node,
+        path: &Path,
+        replace: bool,
+    ) -> SaveResult {
+        let Some(bytes) = self.psbt(balance, restore, node).map(<[u8]>::to_vec) else {
+            return SaveResult::NothingToSave;
+        };
+        if !replace && path.exists() {
+            return SaveResult::AskReplace;
+        }
+        match std::fs::write(path, &bytes) {
+            Ok(()) => {
+                if let Some(Latest {
+                    shows: Shows::Built { saved, .. },
+                    ..
+                }) = &mut self.result
+                {
+                    *saved = Some(path.to_path_buf());
+                }
+                SaveResult::Saved
+            }
+            Err(e) => SaveResult::Failed(save_failed(&path.display().to_string(), &e.to_string())),
+        }
+    }
+}

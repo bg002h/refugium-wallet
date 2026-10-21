@@ -6,368 +6,22 @@
 //! datadir and free ports (FOLLOWUPS gui-plan-d23-r2 build M-1). The rows
 //! whose outcome depends on a race hold the window open with a Core wrapper
 //! that acts between the run's calls, with a bounded number of attempts
-//! (FOLLOWUPS gui-plan-d23-r1 tests M-8).
+//! (FOLLOWUPS gui-plan-d23-r1 tests M-8). The harness is in
+//! `regtest_support` (shared with D23-6's `regtest_balance.rs`).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+mod regtest_support;
 mod watch_support;
 
-use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use refugium_node::cookie::Cookie;
-use refugium_node::core::{CallResult, Core, Failure, Method, Value};
-use refugium_node::http;
-use refugium_node::node::{Network, Node, NodeState, NodeValues, SystemClock};
+use refugium_node::core::{Method, Value};
+use refugium_node::node::NodeState;
 use refugium_node::reply::Reason;
-use refugium_view::restore::{RealApi, RestoreModel, Step5State, Step6State};
-use serde_json::Map;
-use watch_support::{CARD, N, PLATE0, PLATE1, SC0, SC1, model};
-
-// ---- a regtest node of its own ---------------------------------------------------
-
-struct Regtest {
-    bin: PathBuf,
-    datadir: PathBuf,
-    rpc_port: u16,
-    p2p_port: u16,
-    child: Mutex<Option<Child>>,
-}
-
-fn free_port() -> u16 {
-    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    l.local_addr().unwrap().port()
-}
-
-/// `RW_BITCOIN_BIN`, or `None` to skip; with `RW_REQUIRE_BITCOIND=1` a
-/// missing Core fails the row instead.
-fn core_bin() -> Option<PathBuf> {
-    let required = std::env::var("RW_REQUIRE_BITCOIND").is_ok_and(|v| v == "1");
-    match std::env::var_os("RW_BITCOIN_BIN") {
-        Some(d) if Path::new(&d).join("bitcoind").exists() => Some(PathBuf::from(d)),
-        _ => {
-            assert!(
-                !required,
-                "RW_REQUIRE_BITCOIND=1 and no bitcoind in RW_BITCOIN_BIN"
-            );
-            eprintln!("skipped: no RW_BITCOIN_BIN");
-            None
-        }
-    }
-}
-
-fn dir(name: &str) -> PathBuf {
-    let d = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join("refugium-view")
-        .join(format!("{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(&d).unwrap();
-    d
-}
-
-impl Regtest {
-    fn start(name: &str) -> Option<Arc<Regtest>> {
-        let bin = core_bin()?;
-        let r = Arc::new(Regtest {
-            bin,
-            datadir: dir(&format!("regtest-{name}")),
-            rpc_port: free_port(),
-            p2p_port: free_port(),
-            child: Mutex::new(None),
-        });
-        r.launch();
-        // One block at this computer's time: initial block download ends.
-        r.mine(1);
-        Some(r)
-    }
-
-    fn launch(&self) {
-        let child = Command::new(self.bin.join("bitcoind"))
-            .arg("-regtest")
-            .arg(format!("-datadir={}", self.datadir.display()))
-            .arg(format!("-rpcport={}", self.rpc_port))
-            .arg(format!("-port={}", self.p2p_port))
-            .args(["-server", "-listen=0", "-txindex=0", "-fallbackfee=0.0001"])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .unwrap();
-        *self.child.lock().unwrap() = Some(child);
-        self.cli(&["-rpcwait", "-rpcwaittimeout=60", "getblockcount"]);
-    }
-
-    fn cookie(&self) -> PathBuf {
-        self.datadir.join("regtest").join(".cookie")
-    }
-
-    fn try_cli(&self, args: &[&str]) -> Result<String, String> {
-        let o = Command::new(self.bin.join("bitcoin-cli"))
-            .arg("-regtest")
-            .arg(format!("-datadir={}", self.datadir.display()))
-            .arg(format!("-rpcport={}", self.rpc_port))
-            .args(args)
-            .output()
-            .unwrap();
-        if o.status.success() {
-            Ok(String::from_utf8(o.stdout).unwrap().trim().to_owned())
-        } else {
-            Err(String::from_utf8_lossy(&o.stderr).trim().to_owned())
-        }
-    }
-
-    fn cli(&self, args: &[&str]) -> String {
-        self.try_cli(args)
-            .unwrap_or_else(|e| panic!("bitcoin-cli {args:?}: {e}"))
-    }
-
-    fn mine(&self, n: u32) {
-        let mut left = n;
-        while left > 0 {
-            let k = left.min(1000);
-            self.cli(&[
-                "generatetoaddress",
-                &k.to_string(),
-                "bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080",
-            ]);
-            left -= k;
-        }
-    }
-
-    /// `stop`, then wait until the process has exited and the cookie is gone.
-    fn stop(&self) {
-        let _ = self.try_cli(&["stop"]);
-        if let Some(mut c) = self.child.lock().unwrap().take() {
-            c.wait().unwrap();
-        }
-        let until = Instant::now() + Duration::from_secs(30);
-        while self.cookie().exists() && Instant::now() < until {
-            std::thread::sleep(Duration::from_millis(50));
-        }
-    }
-
-    /// Whether wallet `w` reports a scan in progress.
-    fn scanning(&self, w: &str) -> bool {
-        self.try_cli(&[&format!("-rpcwallet={w}"), "getwalletinfo"])
-            .ok()
-            .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-            .is_some_and(|v| v["scanning"].is_object())
-    }
-
-    fn descs(&self, w: &str) -> Vec<String> {
-        let v: Value =
-            serde_json::from_str(&self.cli(&[&format!("-rpcwallet={w}"), "listdescriptors"]))
-                .unwrap();
-        v["descriptors"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|d| d["desc"].as_str().unwrap().to_owned())
-            .collect()
-    }
-}
-
-impl Drop for Regtest {
-    fn drop(&mut self) {
-        if let Some(mut c) = self.child.lock().unwrap().take() {
-            let _ = c.kill();
-            let _ = c.wait();
-        }
-    }
-}
-
-// ---- a Core wrapper: records, and acts between the run's calls -------------------
-
-type Hook = Arc<dyn Fn(Method) + Send + Sync>;
-/// Every call a session's jobs made, with its parameters.
-type Log = Arc<Mutex<Vec<(Method, Vec<Value>)>>>;
-
-struct Wrap {
-    inner: Box<dyn Core + Send>,
-    log: Log,
-    before: Option<Hook>,
-    after: Option<Hook>,
-}
-
-impl Wrap {
-    fn around(
-        &mut self,
-        method: Method,
-        f: impl FnOnce(&mut Box<dyn Core + Send>) -> CallResult,
-    ) -> CallResult {
-        if let Some(h) = &self.before {
-            h(method);
-        }
-        let r = f(&mut self.inner);
-        if let Some(h) = &self.after {
-            h(method);
-        }
-        r
-    }
-}
-
-impl Core for Wrap {
-    fn read_cookie(&mut self) -> Result<Cookie, Failure> {
-        self.inner.read_cookie()
-    }
-    fn call(&mut self, wallet: Option<&str>, method: Method, params: Vec<Value>) -> CallResult {
-        self.log.lock().unwrap().push((method, params.clone()));
-        self.around(method, |c| c.call(wallet, method, params))
-    }
-    fn call_named(
-        &mut self,
-        wallet: Option<&str>,
-        method: Method,
-        params: Map<String, Value>,
-    ) -> CallResult {
-        self.log
-            .lock()
-            .unwrap()
-            .push((method, vec![Value::Object(params.clone())]));
-        self.around(method, |c| c.call_named(wallet, method, params))
-    }
-    fn check_cookie(&mut self) -> Result<(), Failure> {
-        self.inner.check_cookie()
-    }
-}
-
-/// A session on `r`: its node (a Connect run), its model and the Core factory
-/// every job uses.
-struct Session {
-    node: Node,
-    m: RestoreModel,
-    log: Log,
-    before: Arc<Mutex<Option<Hook>>>,
-    after: Arc<Mutex<Option<Hook>>>,
-}
-
-impl Session {
-    fn new(r: &Regtest) -> Session {
-        let mut node = Node::new(Network::regtest(), r.cookie());
-        node.edit_port(&r.rpc_port.to_string());
-        node.edit_cookie_file(r.cookie().to_str().unwrap());
-        let mut s = Session {
-            node,
-            m: model(
-                CARD,
-                &[&format!("@0={PLATE0}"), &format!("@1={PLATE1}")],
-                &[SC0, SC1],
-            ),
-            log: Arc::default(),
-            before: Arc::default(),
-            after: Arc::default(),
-        };
-        s.connect();
-        s
-    }
-
-    fn core(&self, v: &NodeValues) -> Box<dyn Core + Send> {
-        Box::new(Wrap {
-            inner: (http::factory())(v),
-            log: self.log.clone(),
-            before: self.before.lock().unwrap().clone(),
-            after: self.after.lock().unwrap().clone(),
-        })
-    }
-
-    fn connect(&mut self) {
-        let f = http::factory();
-        self.node
-            .connect_with(&f, &SystemClock, &|| PathBuf::new())
-            .unwrap();
-        assert_eq!(
-            self.node.state(),
-            &NodeState::Synced,
-            "{:?}",
-            self.node.state().text()
-        );
-    }
-
-    fn check(&mut self) {
-        let call = self.m.begin_check(&mut self.node).unwrap();
-        let mut core = self.core(call.values());
-        let done = std::thread::scope(|s| {
-            std::thread::Builder::new()
-                .stack_size(mr_codec::par::STACK_BYTES)
-                .spawn_scoped(s, || {
-                    refugium_view::restore::run_check(call, core.as_mut(), &SystemClock, &RealApi)
-                })
-                .unwrap()
-                .join()
-                .unwrap()
-        });
-        self.m.finish_check(&mut self.node, done);
-        assert_eq!(
-            self.m.step5(&self.node).state,
-            Step5State::Checked,
-            "{:?}",
-            self.m.step5(&self.node).panels
-        );
-    }
-
-    fn run(
-        &mut self,
-        begin: fn(
-            &mut RestoreModel,
-            &mut Node,
-        ) -> Result<refugium_view::restore::RunCall, refugium_view::create::Gate>,
-    ) {
-        let call = begin(&mut self.m, &mut self.node).unwrap();
-        let mut core = self.core(call.values());
-        let mut progress = Vec::new();
-        let done = refugium_view::restore::run_watch(call, core.as_mut(), &SystemClock, &mut |p| {
-            progress.push(p)
-        });
-        for p in progress {
-            self.m.run_progress(p, Duration::ZERO);
-        }
-        self.m.finish_run(&mut self.node, done);
-    }
-
-    fn watch(&mut self) {
-        self.run(|m, n| m.begin_watch(n));
-    }
-
-    fn state(&self) -> Step6State {
-        self.m.step6(&self.node, Duration::ZERO).state
-    }
-
-    fn methods(&self) -> Vec<Method> {
-        self.log.lock().unwrap().iter().map(|(m, _)| *m).collect()
-    }
-
-    /// Watch: through the wallet-file screen (row E7) when it shows.
-    fn watch_through(&mut self) {
-        self.watch();
-        if self.state() == Step6State::WalletFile {
-            self.run(|m, n| m.begin_create_the_wallet(n));
-        }
-    }
-}
-
-fn expected_version() -> u64 {
-    std::env::var("RW_CORE_VERSION").unwrap().parse().unwrap()
-}
-
-/// A first session that creates N and reaches Watching by an import.
-fn first_session(r: &Regtest) -> Session {
-    let mut s = Session::new(r);
-    assert_eq!(
-        s.node.version(),
-        Some(expected_version()),
-        "RW_CORE_VERSION"
-    );
-    s.check();
-    s.watch_through();
-    assert_eq!(
-        s.state(),
-        Step6State::Watching,
-        "{:?}",
-        s.m.step6(&s.node, Duration::ZERO).lines
-    );
-    s
-}
-
+use refugium_view::restore::{Step5State, Step6State};
+use regtest_support::*;
+use watch_support::N;
 // ---- the rows ----------------------------------------------------------------------
 
 #[test]
@@ -408,11 +62,14 @@ fn regtest_restore_fresh_watching() {
 
 #[test]
 #[ignore = "needs Bitcoin Core: scripts/regtest.sh"]
-fn regtest_restore_second_session_rescans() {
+fn regtest_restore_second_session_offers() {
     let Some(r) = Regtest::start("second") else {
         return;
     };
     let _first = first_session(&r);
+    // No earlier end to find: the new session's scan record is empty, and
+    // Core's debug.log, which shows session 1's scan, never counts (Brian
+    // 2026-10-21; regtest_rescan_ruling_earlier_session_sources has the rest).
     let mut s = Session::new(&r);
     s.check();
     s.watch();
@@ -422,12 +79,16 @@ fn regtest_restore_second_session_rescans() {
         !log.iter().any(|(m, _)| *m == Method::ImportDescriptors),
         "nothing missing: {log:?}"
     );
-    let rescans: Vec<_> = log
-        .iter()
-        .filter(|(m, _)| *m == Method::RescanBlockchain)
-        .collect();
-    assert!(!rescans.is_empty(), "item 5a rescans by itself");
-    assert_eq!(rescans[0].1, Vec::<Value>::new(), "no arguments");
+    // Rescan ruling 2026-10-21: item 5a offers; nothing rescans by itself.
+    assert!(
+        !log.iter().any(|(m, _)| *m == Method::RescanBlockchain),
+        "no rescan by itself: {log:?}"
+    );
+    assert_eq!(
+        s.m.step6(&s.node, Duration::ZERO).lines,
+        [refugium_view::restore::OFFER_TEXT],
+        "the offer"
+    );
 }
 
 #[test]
@@ -540,11 +201,21 @@ fn regtest_scanning_ends_run() {
         assert!(s6.lines[0].starts_with(
             "Bitcoin Core is already scanning the chain for this setup's wallet (not started by this run): "
         ));
-        // After the scan ends, "Check again": item 5a's rescan, then Watching.
+        // After the scan ends, "Check again": Watching with no rescan by
+        // itself; Refugium did not run that scan, so it is not on record,
+        // and debug.log never counts: the offer (item 5a).
         s.log.lock().unwrap().clear();
         s.run(|m, n| m.begin_again(n));
-        assert!(s.methods().contains(&Method::RescanBlockchain), "item 5a");
+        assert!(
+            !s.methods().contains(&Method::RescanBlockchain),
+            "no rescan"
+        );
         assert_eq!(s.state(), Step6State::Watching);
+        assert_eq!(
+            s.m.step6(&s.node, Duration::ZERO).lines,
+            [refugium_view::restore::OFFER_TEXT],
+            "the offer: a scan not on record"
+        );
         return;
     }
     panic!("no attempt held the scan past item 5");
@@ -615,8 +286,9 @@ fn regtest_restart_during_import() {
         "{seen}: cleared"
     );
     assert!(s.m.kept(&s.node).is_none(), "{seen}: cleared");
-    // Restarted, Retry, Check and "Watch this setup": item 5a rescans by
-    // itself, then Watching.
+    // Restarted, Retry, Check and "Watch this setup": the cut import never
+    // set "scanned", so Watching with the offer and no rescan by itself
+    // (item 5a; rescan ruling 2026-10-21).
     r.launch();
     s.connect();
     s.check();
@@ -624,8 +296,13 @@ fn regtest_restart_during_import() {
     s.watch();
     let methods = s.methods();
     assert!(
-        methods.contains(&Method::RescanBlockchain),
+        !methods.contains(&Method::RescanBlockchain),
         "{seen}: item 5a: {methods:?}"
+    );
+    assert_eq!(
+        s.m.step6(&s.node, Duration::ZERO).lines,
+        [refugium_view::restore::OFFER_TEXT],
+        "{seen}: the offer"
     );
     assert!(
         !methods.contains(&Method::ImportDescriptors),
@@ -648,4 +325,150 @@ fn regtest_wallet_unusable() {
     let s6 = s.m.step6(&s.node, Duration::ZERO);
     assert_eq!(s6.state, Step6State::WalletUnusable);
     assert_eq!(s6.lines, [watch_support::unusable(N)]);
+}
+
+// ---- rescan ruling 2026-10-21 (UI erratum D24-E6) ------------------------------------
+
+/// Step 6 at Watching with no offer: no text, no button.
+fn assert_watching_no_offer(case: &str, s: &Session) {
+    let s6 = s.m.step6(&s.node, Duration::ZERO);
+    assert_eq!(s6.state, Step6State::Watching, "{case}: {:?}", s6.lines);
+    assert!(s6.lines.is_empty(), "{case}: no offer: {:?}", s6.lines);
+    assert!(s6.actions.is_empty(), "{case}: no button");
+    assert!(s.m.scanned(&s.node), "{case}");
+}
+
+#[test]
+#[ignore = "needs Bitcoin Core: scripts/regtest.sh"]
+fn regtest_rescan_ruling_reconnect_no_rescan() {
+    let Some(r) = Regtest::start("rescan-reconnect") else {
+        return;
+    };
+    // This session's import ended (row E13).
+    let mut s = first_session(&r);
+    assert!(s.m.scanned(&s.node));
+    // A Connect on the same node, then Check and "Watch this setup".
+    s.connect();
+    s.check();
+    s.log.lock().unwrap().clear();
+    s.watch();
+    let methods = s.methods();
+    assert!(
+        !methods.contains(&Method::RescanBlockchain),
+        "a Connect: no rescan: {methods:?}"
+    );
+    assert!(!methods.contains(&Method::ImportDescriptors), "{methods:?}");
+    assert_watching_no_offer("a Connect", &s);
+    // Bitcoin Core restarted (its cookie changes; N is unloaded), then
+    // Connect, Check and "Watch this setup": loadwallet, no rescan.
+    r.stop();
+    r.launch();
+    s.connect();
+    s.check();
+    s.log.lock().unwrap().clear();
+    s.watch();
+    let methods = s.methods();
+    assert!(methods.contains(&Method::LoadWallet), "{methods:?}");
+    assert!(
+        !methods.contains(&Method::RescanBlockchain),
+        "a Core restart: no rescan: {methods:?}"
+    );
+    assert_watching_no_offer("a Core restart", &s);
+}
+
+#[test]
+#[ignore = "needs Bitcoin Core: scripts/regtest.sh"]
+fn regtest_rescan_ruling_offer_then_one_rescan() {
+    let Some(r) = Regtest::start("rescan-offer") else {
+        return;
+    };
+    drop(first_session(&r));
+    // A new session with no earlier end to find (an empty scan record):
+    // Watching with the offer.
+    let mut s = Session::new(&r);
+    s.check();
+    s.watch();
+    let methods = s.methods();
+    assert!(
+        !methods.contains(&Method::RescanBlockchain),
+        "no rescan until pressed: {methods:?}"
+    );
+    let s6 = s.m.step6(&s.node, Duration::ZERO);
+    assert_eq!(s6.state, Step6State::Watching, "{:?}", s6.lines);
+    assert_eq!(s6.lines, [refugium_view::restore::OFFER_TEXT], "the offer");
+    assert_eq!(
+        s6.actions.iter().map(|a| a.label).collect::<Vec<_>>(),
+        ["Rescan the chain"]
+    );
+    // "Rescan the chain": exactly one rescanblockchain (nothing new to
+    // find, so item 7 makes no further pass), then Watching, no offer.
+    s.log.lock().unwrap().clear();
+    s.run(|m, n| m.begin_rescan(n));
+    let log = s.log.lock().unwrap().clone();
+    let rescans: Vec<_> = log
+        .iter()
+        .filter(|(m, _)| *m == Method::RescanBlockchain)
+        .collect();
+    assert_eq!(rescans.len(), 1, "exactly one rescan: {log:?}");
+    assert_eq!(rescans[0].1, Vec::<Value>::new(), "no arguments");
+    assert_watching_no_offer("after the rescan", &s);
+}
+
+/// STOP 1 ruled (rescan ruling 2026-10-21): an earlier session's scan end
+/// from Refugium's scan record gives no offer; with no record the offer
+/// shows although Core's own debug.log shows the scan completed (Brian
+/// 2026-10-21: debug.log "Never counts").
+#[test]
+#[ignore = "needs Bitcoin Core: scripts/regtest.sh"]
+fn regtest_rescan_ruling_earlier_session_sources() {
+    use refugium_view::restore::scan_record::{FileRecords, RecordKey, ScanRecords};
+    let Some(r) = Regtest::start("rescan-sources") else {
+        return;
+    };
+    let file = dir("rescan-sources-records").join("scan-records");
+    let key = RecordKey {
+        port: r.rpc_port,
+        cookie_file: r.cookie(),
+        wallet: N.to_owned(),
+    };
+    // Session 1, with the file store: the import ends (row E13).
+    let mut s = Session::new(&r);
+    s.m.set_scan_records(std::sync::Arc::new(FileRecords::at(file.clone())));
+    s.check();
+    s.watch_through();
+    assert_watching_no_offer("session 1", &s);
+    assert!(
+        FileRecords::at(file.clone()).last(&key).is_some(),
+        "the scan record holds the import's end"
+    );
+    let text = std::fs::read_to_string(r.datadir.join("regtest").join("debug.log")).unwrap();
+    assert!(
+        text.contains(&format!("[{N}] Rescan completed in")),
+        "Core logged the scan's end beside the cookie file"
+    );
+    drop(s);
+    let session = |records: Option<&std::path::Path>| {
+        let mut t = Session::new(&r);
+        if let Some(f) = records {
+            t.m.set_scan_records(std::sync::Arc::new(FileRecords::at(f.to_path_buf())));
+        }
+        t.check();
+        t.watch();
+        assert!(
+            !t.methods().contains(&Method::RescanBlockchain),
+            "no rescan by itself"
+        );
+        t
+    };
+    // Session 2: the scan record.
+    let t = session(Some(&file));
+    assert_watching_no_offer("session 2, the scan record", &t);
+    drop(t);
+    // Session 3: no record, debug.log beside the cookie file: the offer.
+    let t = session(None);
+    assert_eq!(
+        t.m.step6(&t.node, Duration::ZERO).lines,
+        [refugium_view::restore::OFFER_TEXT],
+        "session 3: the offer; debug.log never counts"
+    );
 }

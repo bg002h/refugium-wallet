@@ -35,6 +35,15 @@ pub enum Route {
     /// §12.1; lane D23, D23-4). The stand-in flow stays at
     /// [`Route::OpenFromPlates`].
     Restore,
+    /// Balance (UI §12.2; lane D23, D23-6), opened from Restore step 6's
+    /// Continue at Watching.
+    Balance,
+    /// The round's Receive (UI §12.2 "Receive", the button on Balance; lane
+    /// D23, D23-6). The stand-in dashboard's sidebar Receive stays at
+    /// [`Route::Receive`].
+    RoundReceive,
+    /// The round's Send (UI §12.3, the button on Balance; lane D23, D23-7).
+    Send,
 }
 
 impl Route {
@@ -66,6 +75,9 @@ impl Route {
             Route::Node => "Node",
             Route::CreateSetup => "Create a setup",
             Route::Restore => "Open a setup from its plates",
+            Route::Balance => "Balance",
+            Route::RoundReceive => "Receive",
+            Route::Send => "Send",
         }
     }
 
@@ -79,6 +91,9 @@ impl Route {
                 | Route::Node
                 | Route::CreateSetup
                 | Route::Restore
+                | Route::Balance
+                | Route::RoundReceive
+                | Route::Send
         )
     }
 }

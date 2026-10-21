@@ -6,6 +6,7 @@
 //! `scripts/check-unwrap-deny.sh` checks both facts.
 
 pub mod args;
+pub mod balance_round;
 pub mod child;
 pub mod clipboard;
 pub mod clock;

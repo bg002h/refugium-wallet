@@ -1,0 +1,4305 @@
+//! Plan lane D23, D23-8, `round_screens.rs`: the round's close. Lane U's
+//! "Done when, per screen" for every screen this round adds (Node, Create
+//! steps 1 to 5, Restore steps 1 to 6, Balance, Receive, Send): contrast, a
+//! 44 px minimum target, a keyboard-only traversal with the focus ring
+//! visible, and every control named; the round's entry points (ruling PMD-6;
+//! UI §4.2.1 "Screen 'Node'"); and no Core call on mock time (§4.2.1 "No
+//! background watching", ruling S1; §12.2 Receive).
+//!
+//! Every screen runs on Slint's testing backend with mock time, over a
+//! scripted Core (plan "Test seams") and the real `api` calls; the
+//! monotonic clock is a test clock moved by hand ("Test seams", *Clocks*).
+//! The scripted tips are at this computer's clock, which check 7 reads.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod common;
+
+use std::cell::Cell;
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::OnceLock;
+use std::time::{Duration, Instant};
+
+use common::{INTERACTIVE, Node, by_label, has_label};
+use i_slint_backend_testing::ElementRoot;
+use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+use mr_codec::api::{ExportRequest, KeyRequest, Network, ScriptedIo, SeatCheckRequest};
+use mr_gui::shell;
+use mr_gui::ui::{
+    AppWindow, BalanceBridge, CreateBridge, NodeBridge, RestoreBridge, RoundBridge, Route,
+    SendBridge, ShellBridge, Theme,
+};
+use refugium_node::core::{Failure, Method};
+use refugium_node::fake::{Event, ScriptedCore};
+use refugium_node::job::JobKind;
+use refugium_node::node::{Clock, SystemClock};
+use refugium_view::fixtures;
+use serde_json::{Value, json};
+use slint::platform::WindowEvent;
+use slint::{Color, ComponentHandle};
+
+// ---- Fixtures: the signet test wallets only ---------------------------------
+
+/// The restore set (mnemonic-refugium `design/SPEC_mr_codec_api.md` §8.3).
+const CARD: &str = "mr1q2qgytesqqs2pprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc8kym3hjfgx6uc";
+const PLATE0: &str = "mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmzh2ys08lyfdq";
+const PLATE1: &str = "mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rgyrxvqy6c75 mk1qplq0wpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv3ls8h9u5futln6j2m7t8pfq";
+const SC0: &str = "2137a84b584e5429:@0=sc:c400-b6d1-75c8-f0f0-9bec-abd1-8fe8-c6f5";
+const SC1: &str = "2137a84b584e5429:@1=sc:14cb-7623-adb1-8ddd-d0b4-4567-a689-5f7a";
+/// Seat @0's and @1's key records (the API spec §8.2's `REC0`, `REC1`).
+const REC0: &str = "@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
+const REC1: &str = "@1=[5d388376/270028h/1h/1h]tpubDCNt3mHoq5qgWM9DZioZUvebRTzW5HAC1fuYdGa81eKEkJvKjgcJqyY4SuxpQKE2SZ3LeUCLPvC5euRZLT8vzhLSHNLRQthM3h8gUvAJthn";
+const TIP_TIME: u64 = 1_790_985_704;
+const N: &str = "watch-2137a84b";
+/// The restore set's export at the scripted tip: mr 922027fe gives 34.
+const DESCRIPTORS: usize = 34;
+/// BIP 173's testnet example (a signet address).
+const PAY: &str = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";
+/// BIP 174's magic and two more bytes, as `walletcreatefundedpsbt` gives
+/// them in base64.
+const PSBT_B64: &str = "cHNidP8BAA==";
+/// Seed words, refused by every round field (UI §4.6.1).
+const SEED_WORDS: &str = "bacon bacon bacon bacon bacon bacon";
+const SEED_TEXT: &str = "This looks like seed words. Refugium never takes cold seeds here. If \
+these are the words of one of your cold seeds, treat that seed as exposed: before any deposit, \
+make a new seed for its seat; if the setup holds coins, plan a move (Recovery manual).";
+const MINUTES_61: Duration = Duration::from_secs(61 * 60);
+
+fn now() -> u64 {
+    SystemClock.now()
+}
+
+/// A tip that passes checks 5 to 7.
+fn tip() -> Value {
+    json!({
+        "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+        "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+    })
+}
+
+/// A tip on which check 6 fails (row R14: "still syncing").
+fn tip_syncing() -> Value {
+    json!({
+        "chain": "signet", "blocks": 10, "headers": 20, "time": now(),
+        "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+    })
+}
+
+fn usable(txcount: u64) -> Value {
+    json!({ "walletname": N, "private_keys_enabled": false, "descriptors": true,
+            "scanning": false, "txcount": txcount })
+}
+
+fn imported() -> Value {
+    Value::Array(
+        (0..DESCRIPTORS)
+            .map(|_| json!({ "success": true }))
+            .collect(),
+    )
+}
+
+/// The restore set's export, read once from mr: every descriptor (with its
+/// checksum), member (0, 0)'s receive and change descriptors, mr's receive
+/// address at index 0 and change address at index 0.
+struct Set {
+    descriptors: Vec<String>,
+    receive: String,
+    change: String,
+    a0: String,
+    change0: String,
+}
+
+fn set() -> &'static Set {
+    static SET: OnceLock<Set> = OnceLock::new();
+    SET.get_or_init(|| {
+        std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn(|| {
+                let req = ExportRequest {
+                    card: vec![CARD.to_owned()],
+                    keys: KeyRequest {
+                        keys: vec![format!("@0={PLATE0}"), format!("@1={PLATE1}")],
+                        ..Default::default()
+                    },
+                    seat_checks: SeatCheckRequest {
+                        seat_check: vec![
+                            mr_codec::seatcheck::parse(SC0).unwrap(),
+                            mr_codec::seatcheck::parse(SC1).unwrap(),
+                        ],
+                    },
+                    height: Some(324_700),
+                    time: Some(TIP_TIME as u32),
+                    ..Default::default()
+                };
+                let mut io = ScriptedIo::new("");
+                let d = mr_codec::api::export(req, Network::Signet, &mut io)
+                    .result
+                    .unwrap()
+                    .1;
+                assert_eq!(d.len(), DESCRIPTORS);
+                let first = |desc: &str| {
+                    mr_codec::export::addresses(desc, [0, 0], Network::Signet).unwrap()[0].clone()
+                };
+                Set {
+                    a0: first(&d[0].descriptor),
+                    change0: first(&d[1].descriptor),
+                    receive: d[0].descriptor.clone(),
+                    change: d[1].descriptor.clone(),
+                    descriptors: d.into_iter().map(|w| w.descriptor).collect(),
+                }
+            })
+            .unwrap()
+            .join()
+            .unwrap()
+    })
+}
+
+fn utxo(n: u64, amount: &str, parent: &str) -> String {
+    format!(
+        "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
+         \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
+         \"parent_descs\": [{}], \"safe\": true}}",
+        json!(parent)
+    )
+}
+
+/// Member (0, 0) holds 0.00150000 sBTC on its receive chain and 0.00050000
+/// on its change chain.
+fn unspent() -> String {
+    let s = set();
+    format!(
+        "[{}, {}]",
+        utxo(1, "0.00150000", &s.receive),
+        utxo(2, "0.00050000", &s.change)
+    )
+}
+
+// ---- Scripts: one job's calls each ------------------------------------------
+
+/// A Check's tip read.
+fn add_check(sc: &ScriptedCore) {
+    sc.reply(Method::GetBlockchainInfo, tip());
+}
+
+/// A run on a loaded N that imports every descriptor and reaches Watching.
+fn add_run_import(sc: &ScriptedCore) {
+    sc.reply(Method::ListWallets, json!([N]));
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": N, "descriptors": [] }),
+    );
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(Method::ImportDescriptors, imported());
+    sc.reply(Method::GetWalletInfo, usable(0));
+}
+
+/// A Balance read that finds member (0, 0)'s two outputs.
+fn add_balance_read(sc: &ScriptedCore) {
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply_text(Method::ListUnspent, &unspent());
+    sc.reply_text(
+        Method::GetBalances,
+        "{\"mine\": {\"trusted\": 0.00200000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
+    );
+}
+
+/// A Receive read that finds index 0 unused.
+fn add_receive_read(sc: &ScriptedCore) {
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::DeriveAddresses, json!([set().a0]));
+    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+}
+
+/// A Build that pays 0.0015 sBTC to `PAY` from member (0, 0).
+fn add_build(sc: &ScriptedCore) {
+    let s = set();
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(
+        Method::ValidateAddress,
+        json!({ "isvalid": true, "address": PAY }),
+    );
+    sc.reply(
+        Method::GetAddressInfo,
+        json!({ "address": PAY, "ismine": false }),
+    );
+    sc.reply(Method::DeriveAddresses, json!([s.change0]));
+    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+    sc.reply_text(Method::ListUnspent, &unspent());
+    sc.reply_text(
+        Method::WalletCreateFundedPsbt,
+        &format!("{{\"psbt\": \"{PSBT_B64}\", \"fee\": 0.00000141, \"changepos\": 1}}"),
+    );
+    sc.reply_text(
+        Method::DecodePsbt,
+        &format!(
+            "{{\"tx\": {{\"vin\": [], \"vout\": [\
+             {{\"value\": 0.00150000, \"n\": 0, \"scriptPubKey\": {{\"address\": \"{PAY}\"}}}}, \
+             {{\"value\": 0.00049859, \"n\": 1, \"scriptPubKey\": {{\"address\": \"{}\"}}}}]}}, \
+             \"inputs\": [{{\"witness_utxo\": {{\"amount\": 0.00150000}}}}, \
+             {{\"witness_utxo\": {{\"amount\": 0.00050000}}}}], \"fee\": 0.00000141}}",
+            s.change0
+        ),
+    );
+}
+
+// ---- The window --------------------------------------------------------------
+
+/// A monotonic clock the test moves by hand ("Test seams", *Clocks*).
+#[derive(Clone, Default)]
+struct TestClock(Rc<Cell<Duration>>);
+
+impl TestClock {
+    fn advance(&self, by: Duration) {
+        self.0.set(self.0.get() + by);
+    }
+}
+
+impl mr_gui::clock::MonotonicClock for TestClock {
+    fn since_start(&self) -> Duration {
+        self.0.get()
+    }
+}
+
+fn init() {
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(i_slint_backend_testing::init_integration_test_with_mock_time);
+}
+
+/// A window over `sc` and `clock`; no start-up try yet.
+fn app_with(sc: &ScriptedCore, clock: &TestClock) -> AppWindow {
+    init();
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    std::mem::forget(shell::install(
+        &app,
+        fixtures::profiles(),
+        Box::new(sc.factory()),
+        Rc::new(clock.clone()),
+    ));
+    app.show().unwrap();
+    app
+}
+
+/// Process the window's queued events until `cond` holds (the testing
+/// backend's mock time runs no timer by itself).
+fn pump_until(app: &AppWindow, what: &str, cond: impl Fn(&AppWindow) -> bool) {
+    let until = Instant::now() + Duration::from_secs(60);
+    loop {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        if cond(app) {
+            return;
+        }
+        assert!(Instant::now() < until, "timed out: {what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// Process queued events for `real` of this computer's time: long enough for
+/// a worker thread started meanwhile to reach the scripted Core.
+fn pump_for(real: Duration) {
+    let until = Instant::now() + real;
+    while Instant::now() < until {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn idle(a: &AppWindow) -> bool {
+    !a.global::<NodeBridge>().get_job_running() && a.global::<RoundBridge>().get_mr_running() == 0
+}
+
+fn route(app: &AppWindow) -> Route {
+    app.global::<ShellBridge>().get_route()
+}
+
+fn by_role(app: &AppWindow, role: AccessibleRole, label: &str) -> Option<ElementHandle> {
+    ElementHandle::find_by_accessible_label(app, label).find(|e| e.accessible_role() == Some(role))
+}
+
+fn press(app: &AppWindow, label: &str) {
+    by_role(app, AccessibleRole::Button, label)
+        .unwrap_or_else(|| panic!("no button {label:?}"))
+        .invoke_accessible_default_action();
+}
+
+fn state_name(app: &AppWindow) -> String {
+    app.global::<NodeBridge>().get_state_name().to_string()
+}
+
+/// The start-up try (UI §4.2.1 row N1), run to its end.
+fn start_up(app: &AppWindow) {
+    shell::start_up_connect(app);
+    pump_until(app, "the start-up Connect", idle);
+}
+
+/// Back to the start screen, from wherever the window is.
+fn to_start(app: &AppWindow) {
+    if route(app) != Route::Start {
+        by_label(app, "Back to start").invoke_accessible_default_action();
+    }
+    assert_eq!(route(app), Route::Start);
+}
+
+/// The Node screen's own fields and Connect are on screen (the Node screen,
+/// or Restore's step 1, which is the Node screen: §12.1's step table).
+fn node_screen_shown(app: &AppWindow) -> bool {
+    by_role(app, AccessibleRole::TextInput, "Port").is_some()
+        && by_role(app, AccessibleRole::TextInput, "Cookie file").is_some()
+        && by_role(app, AccessibleRole::Button, "Connect").is_some()
+}
+
+fn open_node_screen(app: &AppWindow) {
+    to_start(app);
+    by_label(app, "Connect to your node").invoke_accessible_default_action();
+    assert_eq!(route(app), Route::Node);
+}
+
+/// Create steps 1 and 2 of UI §8.3's example, through the screen's
+/// callbacks, from the start screen.
+fn create_steps_1_and_2(app: &AppWindow) {
+    to_start(app);
+    by_label(app, "Create a setup").invoke_accessible_default_action();
+    assert_eq!(route(app), Route::CreateSetup);
+    let b = app.global::<CreateBridge>();
+    b.invoke_choose_preset("owner-heir".into());
+    assert!(b.invoke_open_step(2));
+    let a = b.invoke_add_participant();
+    b.invoke_set_role(a, "creator".into());
+    b.invoke_set_name(a, "Ann".into());
+    b.invoke_toggle_letter(a, "B".into());
+    let h = b.invoke_add_participant();
+    b.invoke_set_role(h, "heir".into());
+    b.invoke_set_name(h, "Ben".into());
+    b.invoke_toggle_letter(h, "P".into());
+    b.invoke_set_seat_letter(0, "B".into());
+    b.invoke_set_seat_letter(1, "P".into());
+    b.invoke_set_sibling(true);
+}
+
+/// Create step 3, its path line drawn (or its not-Synced text).
+fn create_step3(app: &AppWindow) {
+    create_steps_1_and_2(app);
+    assert!(app.global::<CreateBridge>().invoke_open_step(3));
+    pump_until(app, "step 3's path call", idle);
+}
+
+/// Create step 4, the keys given.
+fn create_step4(app: &AppWindow) {
+    create_step3(app);
+    let b = app.global::<CreateBridge>();
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    assert!(b.invoke_open_step(4));
+}
+
+/// The restore set typed into Restore steps 2 to 4.
+fn fill_restore_set(b: &RestoreBridge) {
+    b.invoke_edit_card(CARD.into());
+    let i = b.invoke_add_plate();
+    b.invoke_edit_plate(i, format!("@0={PLATE0}").into());
+    let j = b.invoke_add_plate();
+    b.invoke_edit_plate(j, format!("@1={PLATE1}").into());
+    let k = b.invoke_add_seat_check();
+    b.invoke_edit_seat_check(k, SC0.into());
+    let l = b.invoke_add_seat_check();
+    b.invoke_edit_seat_check(l, SC1.into());
+}
+
+/// Restore steps 2 to 4 filled, step 5 open, from the start screen.
+fn restore_step5(app: &AppWindow) {
+    to_start(app);
+    by_label(app, "Open a setup from its plates").invoke_accessible_default_action();
+    assert_eq!(route(app), Route::Restore);
+    let b = app.global::<RestoreBridge>();
+    fill_restore_set(&b);
+    assert!(b.invoke_open_step(5));
+}
+
+/// Step 5 Checked (the script holds the Check's tip read).
+fn checked(app: &AppWindow) {
+    restore_step5(app);
+    press(app, "Check");
+    pump_until(app, "the Check", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
+    });
+}
+
+/// Step 6 at Watching (the script holds a Check and a run).
+fn watching(app: &AppWindow) {
+    checked(app);
+    press(app, "Watch this setup");
+    pump_until(app, "Watching", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 4
+    });
+}
+
+/// Balance from step 6's Continue, its read ended.
+fn balance(app: &AppWindow) {
+    press(app, "Continue");
+    assert_eq!(route(app), Route::Balance);
+    pump_until(app, "Balance's read", idle);
+}
+
+/// Send open, From chosen, the fields typed.
+fn send_filled(app: &AppWindow) {
+    press(app, "Send");
+    assert_eq!(route(app), Route::RoundSend);
+    let s = app.global::<SendBridge>();
+    s.invoke_choose(0);
+    s.invoke_pay_to_edited(PAY.into());
+    s.invoke_amount_edited("0.0015".into());
+    s.invoke_fee_edited("1.5".into());
+    pump_until(app, "Build enabled", |a| {
+        a.global::<SendBridge>().get_build_enabled()
+    });
+}
+
+/// Every accessible element on screen, in tree order, as text: its role,
+/// label, value and whether it is enabled.
+fn screen(app: &AppWindow) -> Vec<String> {
+    let mut out = Vec::new();
+    app.root_element().visit_descendants(|e| {
+        if let Some(role) = e.accessible_role()
+            && role != AccessibleRole::None
+        {
+            out.push(format!(
+                "{role:?} {:?} value={:?} enabled={:?}",
+                e.accessible_label().unwrap_or_default(),
+                e.accessible_value().unwrap_or_default(),
+                e.accessible_enabled(),
+            ));
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    });
+    out
+}
+
+// ---- The tour: every screen this round adds ---------------------------------
+
+/// Walk every screen this round adds, in one window, calling `visit` with
+/// each screen's name once it is drawn: the Node screen (Node not reachable
+/// and Synced), the start screen, Create steps 1 to 5 (with the save dialog
+/// and the close question), Restore steps 1 to 6 (with the wallet-file
+/// screen), Balance, Receive and Send (with a Review and the save dialog).
+fn tour(mut visit: impl FnMut(&str, &AppWindow)) {
+    let sc = ScriptedCore::new();
+    sc.cookie("__cookie__:aaaa");
+    sc.fail(Method::GetNetworkInfo, Failure::NoReply);
+    let clock = TestClock::default();
+    let app = app_with(&sc, &clock);
+    start_up(&app);
+    assert_eq!(route(&app), Route::Node);
+    visit("Node screen, Node not reachable", &app);
+    let sc = sc.clone().synced(now());
+    press(&app, "Retry");
+    pump_until(&app, "the Retry", idle);
+    assert_eq!(state_name(&app), "Synced");
+    visit("Node screen, Synced", &app);
+    to_start(&app);
+    visit("start screen", &app);
+
+    // Create.
+    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    let c = app.global::<CreateBridge>();
+    visit("Create step 1, Guided", &app);
+    c.invoke_set_advanced(true);
+    visit("Create step 1, Advanced", &app);
+    c.invoke_set_advanced(false);
+    create_steps_1_and_2(&app);
+    visit("Create step 2", &app);
+    assert!(c.invoke_open_step(3));
+    pump_until(&app, "step 3's path call", idle);
+    visit("Create step 3", &app);
+    c.invoke_edit_key(0, REC0.into());
+    c.invoke_edit_key(1, REC1.into());
+    assert!(c.invoke_open_step(4));
+    visit("Create step 4", &app);
+    sc.reply(Method::GetBlockchainInfo, tip());
+    press(&app, "Mint");
+    pump_until(&app, "the Mint", idle);
+    assert!(c.get_minted(), "not Minted: {}", c.get_job_text());
+    visit("Create step 4, Minted", &app);
+    press(&app, "Save as text file…");
+    assert!(c.get_save_open());
+    visit("Create, the save dialog", &app);
+    press(&app, "Go back");
+    assert!(c.invoke_open_step(5));
+    visit("Create step 5", &app);
+    app.window().dispatch_event(WindowEvent::CloseRequested);
+    assert!(c.get_close_asking());
+    visit("Create, the close question", &app);
+    press(&app, "Go back");
+
+    // Restore.
+    to_start(&app);
+    by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+    let r = app.global::<RestoreBridge>();
+    assert_eq!(r.get_step(), 2, "Synced: step 1 is skipped");
+    visit("Restore step 2", &app);
+    r.invoke_edit_card(CARD.into());
+    assert!(r.invoke_open_step(3));
+    let i = r.invoke_add_plate();
+    r.invoke_edit_plate(i, format!("@0={PLATE0}").into());
+    let j = r.invoke_add_plate();
+    r.invoke_edit_plate(j, format!("@1={PLATE1}").into());
+    visit("Restore step 3", &app);
+    assert!(r.invoke_open_step(4));
+    let k = r.invoke_add_seat_check();
+    r.invoke_edit_seat_check(k, SC0.into());
+    let l = r.invoke_add_seat_check();
+    r.invoke_edit_seat_check(l, SC1.into());
+    visit("Restore step 4", &app);
+    assert!(r.invoke_open_step(1));
+    visit("Restore step 1", &app);
+    assert!(r.invoke_open_step(5));
+    visit("Restore step 5", &app);
+    add_check(&sc);
+    press(&app, "Check");
+    pump_until(&app, "the Check", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
+    });
+    visit("Restore step 5, Checked", &app);
+    sc.reply(Method::ListWallets, json!([]));
+    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
+    press(&app, "Watch this setup");
+    pump_until(&app, "the wallet-file screen", |a| {
+        a.global::<RestoreBridge>().get_s6_kind() == 2
+    });
+    visit("Restore step 6, the wallet-file screen", &app);
+    sc.reply(Method::CreateWallet, json!({ "name": N, "warning": "" }));
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": N, "descriptors": [] }),
+    );
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(Method::ImportDescriptors, imported());
+    sc.reply(Method::GetWalletInfo, usable(0));
+    press(&app, "Create the wallet");
+    pump_until(&app, "Watching", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 4
+    });
+    visit("Restore step 6, Watching", &app);
+
+    // Balance, Receive and Send.
+    add_balance_read(&sc);
+    balance(&app);
+    assert!(app.global::<BalanceBridge>().get_has_sums());
+    visit("Balance", &app);
+    add_receive_read(&sc);
+    press(&app, "Receive");
+    pump_until(&app, "Receive's read", |a| {
+        idle(a) && a.global::<BalanceBridge>().get_address() == set().a0.as_str()
+    });
+    visit("Receive", &app);
+    add_balance_read(&sc);
+    press(&app, "Back");
+    pump_until(&app, "Balance's read", idle);
+    press(&app, "Send");
+    visit("Send", &app);
+    let s = app.global::<SendBridge>();
+    s.invoke_choose(0);
+    s.invoke_pay_to_edited(PAY.into());
+    s.invoke_amount_edited("0.0015".into());
+    s.invoke_fee_edited("1.5".into());
+    add_build(&sc);
+    pump_until(&app, "Build enabled", |a| {
+        a.global::<SendBridge>().get_build_enabled()
+    });
+    press(&app, "Build PSBT");
+    pump_until(&app, "the Build", |a| {
+        idle(a) && a.global::<SendBridge>().get_has_review()
+    });
+    visit("Send, a Review", &app);
+    press(&app, "Save unsigned PSBT…");
+    assert!(s.get_save_open());
+    visit("Send, the save dialog", &app);
+    press(&app, "Go back");
+}
+
+// ---- Lane U: contrast ----------------------------------------------------------
+
+fn luminance(c: Color) -> f64 {
+    let lin = |v: u8| {
+        let s = f64::from(v) / 255.0;
+        if s <= 0.04045 {
+            s / 12.92
+        } else {
+            ((s + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * lin(c.red()) + 0.7152 * lin(c.green()) + 0.0722 * lin(c.blue())
+}
+
+fn ratio(a: Color, b: Color) -> f64 {
+    let (la, lb) = (luminance(a), luminance(b));
+    let (hi, lo) = if la > lb { (la, lb) } else { (lb, la) };
+    (hi + 0.05) / (lo + 0.05)
+}
+
+/// The body of the component `name` in `text`: from its `component <name>
+/// inherits` line to the next top-level item.
+fn component_body(text: &str, name: &str) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    let head = format!("component {name} inherits");
+    let start = lines
+        .iter()
+        .position(|l| l.starts_with(&head) || l.starts_with(&format!("export {head}")))
+        .unwrap_or_else(|| panic!("no component {name}"));
+    let top = |l: &str| {
+        [
+            "component ",
+            "export component ",
+            "export global ",
+            "export struct ",
+            "export enum ",
+        ]
+        .iter()
+        .any(|p| l.starts_with(p))
+    };
+    let end = lines[start + 1..]
+        .iter()
+        .position(|l| top(l))
+        .map_or(lines.len(), |i| start + 1 + i);
+    lines[start..end].join("\n")
+}
+
+/// The round's screens' sources: each round screen's file and the start
+/// screen's, whole, and the shared components they draw with (the shell's
+/// status bar and header, the widgets and wizard parts their `import` lines
+/// name), each body alone.
+fn round_sources() -> Vec<(String, String)> {
+    let ui = Path::new(env!("CARGO_MANIFEST_DIR")).join("ui");
+    let read = |p: &Path| std::fs::read_to_string(p).unwrap();
+    let mut out = Vec::new();
+    let mut round: Vec<PathBuf> = std::fs::read_dir(ui.join("round"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|x| x == "slint"))
+        .filter(|p| !p.ends_with("harness.slint"))
+        .collect();
+    round.sort();
+    round.push(ui.join("start.slint"));
+    for p in round {
+        out.push((p.display().to_string(), read(&p)));
+    }
+    for (file, names) in [
+        ("shell.slint", &["Footer", "StartFlowHeader"][..]),
+        (
+            "widgets.slint",
+            &[
+                "FocusRing",
+                "Kicker",
+                "Heading",
+                "Icon",
+                "ActionNotice",
+                "Dot",
+                "IceButton",
+                "NetworkBand",
+                "Panel",
+                "IceGround",
+                "Shield",
+                "Brand",
+            ][..],
+        ),
+        (
+            "wizard/parts.slint",
+            &["WizButton", "ModeTab", "Disc", "RailBody", "RailStep"][..],
+        ),
+    ] {
+        let text = read(&ui.join(file));
+        for name in names {
+            out.push((format!("{file} {name}"), component_body(&text, name)));
+        }
+    }
+    out
+}
+
+/// `Theme.<token>` names in the values of the property `prop` in `text`
+/// (a value runs from its `prop:` to the `;` that ends it, over lines).
+fn tokens_of(text: &str, prop: &str) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    let lines: Vec<&str> = text.lines().collect();
+    for (i, line) in lines.iter().enumerate() {
+        let l = line.trim();
+        let Some(rest) = l.strip_prefix(prop) else {
+            continue;
+        };
+        let Some(value) = rest.trim_start().strip_prefix(':') else {
+            continue;
+        };
+        let mut v = value.to_owned();
+        let mut j = i + 1;
+        while !v.contains(';') && j < lines.len() {
+            v.push(' ');
+            v.push_str(lines[j]);
+            j += 1;
+        }
+        let v = v.split(';').next().unwrap_or("");
+        let mut rest = v;
+        while let Some(at) = rest.find("Theme.") {
+            let tail = &rest[at + "Theme.".len()..];
+            let name: String = tail
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '-')
+                .collect();
+            rest = &tail[name.len()..];
+            out.insert(name);
+        }
+    }
+    out
+}
+
+#[test]
+fn round_screens_contrast() {
+    init();
+    let app = AppWindow::new().unwrap();
+    let t = app.global::<Theme>();
+    let colour = |name: &str| -> Option<Color> {
+        Some(match name {
+            "ground" => t.get_ground(),
+            "glow" => t.get_glow(),
+            "glow-mid" => t.get_glow_mid(),
+            "panel" => t.get_panel(),
+            "panel-raised" => t.get_panel_raised(),
+            "panel-deep" => t.get_panel_deep(),
+            "card" => t.get_card(),
+            "nav-active" => t.get_nav_active(),
+            "nav-hover" => t.get_nav_hover(),
+            "button-hover" => t.get_button_hover(),
+            "line" => t.get_line(),
+            "line-soft" => t.get_line_soft(),
+            "control-edge" => t.get_control_edge(),
+            "text" => t.get_text(),
+            "text-muted" => t.get_text_muted(),
+            "caption" => t.get_caption(),
+            "frost" => t.get_frost(),
+            "frost-hover" => t.get_frost_hover(),
+            "on-frost" => t.get_on_frost(),
+            "ice" => t.get_ice(),
+            "ice-light" => t.get_ice_light(),
+            "ice-deep" => t.get_ice_deep(),
+            "amber" => t.get_amber(),
+            "on-amber" => t.get_on_amber(),
+            "amber-ground" => t.get_amber_ground(),
+            "amber-pale" => t.get_amber_pale(),
+            "heir" => t.get_heir(),
+            "network-text" => t.get_network_text(),
+            "network-ground" => t.get_network_ground(),
+            _ => return None,
+        })
+    };
+    // Fills a control draws its own text or mark on (UI §5.1): the pair
+    // each needs, checked below; nothing else is drawn on them.
+    let fills: &[(&str, &[&str])] = &[
+        ("frost", &["on-frost"]),
+        ("frost-hover", &["on-frost"]),
+        ("amber", &["on-amber"]),
+        // TickBox's checked box: its tick.
+        ("ice", &["on-frost"]),
+        ("network-ground", &["network-text"]),
+    ];
+    // The focus ring's inner ring, drawn only on a frost button (checked
+    // below, "focus ring").
+    let on_frost_only = ["ground"];
+    // Fills that are controls (3:1 against the grounds they sit on); the
+    // network band is a label, its text checked above.
+    let control_fills = ["frost", "frost-hover", "amber", "ice"];
+    // Lines that only separate (UI §5.1: not a control and not text).
+    let separators = ["line", "line-soft"];
+    let mut grounds = BTreeSet::new();
+    let mut texts = BTreeSet::new();
+    let mut controls = BTreeSet::new();
+    let mut unknown = Vec::new();
+    for (file, text) in round_sources() {
+        for tok in tokens_of(&text, "background") {
+            grounds.insert(tok);
+        }
+        for tok in tokens_of(&text, "color") {
+            texts.insert(tok);
+        }
+        for prop in ["border-color", "stroke", "fill", "tone"] {
+            for tok in tokens_of(&text, prop) {
+                controls.insert(tok);
+            }
+        }
+        for tok in tokens_of(&text, "background")
+            .iter()
+            .chain(&tokens_of(&text, "color"))
+        {
+            if colour(tok).is_none() {
+                unknown.push(format!("{file}: Theme.{tok}"));
+            }
+        }
+    }
+    assert!(
+        unknown.is_empty(),
+        "tokens this test cannot read: {unknown:?}"
+    );
+    let fill_names: BTreeSet<&str> = fills.iter().map(|(f, _)| *f).collect();
+    let on_fill: BTreeSet<&str> = fills.iter().flat_map(|(_, t)| t.iter().copied()).collect();
+    let mut failures = Vec::new();
+    let mut check = |what: &str, fg: &str, bg: &str, min: f64| {
+        let (Some(f), Some(b)) = (colour(fg), colour(bg)) else {
+            failures.push(format!("{what}: {fg} on {bg}: unknown token"));
+            return;
+        };
+        let r = ratio(f, b);
+        if r < min {
+            failures.push(format!("{what}: {fg} on {bg} is {r:.2}:1, needs {min}:1"));
+        }
+    };
+    // Text, 4.5:1, on every ground the round's screens draw text on.
+    for bg in grounds
+        .iter()
+        .filter(|g| !fill_names.contains(g.as_str()) && !separators.contains(&g.as_str()))
+    {
+        for fg in texts.iter().filter(|f| !on_fill.contains(f.as_str())) {
+            check("text", fg, bg, 4.5);
+        }
+        // Controls and graphics, 3:1: edges, icons, the focus ring.
+        for fg in controls.iter().filter(|c| {
+            !separators.contains(&c.as_str())
+                && !on_fill.contains(c.as_str())
+                && !on_frost_only.contains(&c.as_str())
+        }) {
+            check("control", fg, bg, 3.0);
+        }
+    }
+    for (fill, on) in fills {
+        for fg in *on {
+            check("text on a fill", fg, fill, 4.5);
+        }
+        // A filled control against the grounds it sits on.
+        if grounds.contains(*fill) && control_fills.contains(fill) {
+            for bg in ["ground", "panel", "panel-deep"] {
+                check("filled control", fill, bg, 3.0);
+            }
+        }
+    }
+    // The focus ring on a frost button: a ground ring inside the ice ring.
+    check("focus ring", "ground", "frost", 3.0);
+    for text in &texts {
+        assert!(
+            colour(text).is_some(),
+            "a text colour this test cannot read: {text}"
+        );
+    }
+    assert!(
+        failures.is_empty(),
+        "contrast failures on the round's screens:\n{}",
+        failures.join("\n")
+    );
+}
+
+// ---- Lane U: 44 px, names, keyboard ------------------------------------------
+
+fn interactive(app: &AppWindow) -> Vec<Node> {
+    common::dump(app)
+        .into_iter()
+        .filter(|n| INTERACTIVE.contains(&n.role))
+        .collect()
+}
+
+#[test]
+fn round_screens_min_target() {
+    let mut failures = Vec::new();
+    let mut seen = 0;
+    tour(|name, app| {
+        for n in interactive(app) {
+            seen += 1;
+            if n.w < 44.0 || n.h < 44.0 {
+                failures.push(format!(
+                    "{name}: {:?} {:?} ({}) is {}x{}, under 44 px",
+                    n.role, n.label, n.type_name, n.w, n.h
+                ));
+            }
+        }
+    });
+    assert!(seen > 0, "no control on any screen?");
+    assert!(
+        failures.is_empty(),
+        "controls under 44 px (UI §5.5):\n{}",
+        failures.join("\n")
+    );
+}
+
+#[test]
+fn round_screens_accessible_names() {
+    let mut failures = Vec::new();
+    tour(|name, app| {
+        let nodes = common::dump(app);
+        assert!(
+            nodes.iter().any(|n| INTERACTIVE.contains(&n.role)),
+            "{name}: no control at all?"
+        );
+        for n in &nodes {
+            if (INTERACTIVE.contains(&n.role) || n.role == AccessibleRole::Image)
+                && n.label.trim().is_empty()
+            {
+                failures.push(format!("{name}: an unnamed {:?} ({})", n.role, n.type_name));
+            }
+        }
+    });
+    assert!(
+        failures.is_empty(),
+        "controls with no name (UI §5.5):\n{}",
+        failures.join("\n")
+    );
+}
+
+/// What Tab stops at: every control, and every selectable text (a read-only
+/// text input: the panel "What mr printed", Send's Review, each one text
+/// holding all its lines, walk1 I-1), which takes keyboard focus so its text
+/// can be selected and copied.
+fn stops(app: &AppWindow) -> Vec<Node> {
+    common::dump(app)
+        .into_iter()
+        .filter(|n| {
+            INTERACTIVE.contains(&n.role)
+                || (n.role == AccessibleRole::Text && n.type_name == "TextInput")
+        })
+        .collect()
+}
+
+/// The stop inside the one visible focus ring.
+fn focused(app: &AppWindow) -> Result<Node, String> {
+    let rings = common::focus_rings(app);
+    if rings.len() != 1 {
+        return Err(format!("{} visible focus rings: {rings:?}", rings.len()));
+    }
+    let (x, y, w, h) = rings[0];
+    let inside: Vec<Node> = stops(app)
+        .into_iter()
+        .filter(|n| {
+            n.x >= x - 0.5 && n.y >= y - 0.5 && n.x + n.w <= x + w + 0.5 && n.y + n.h <= y + h + 0.5
+        })
+        .collect();
+    match inside.as_slice() {
+        [one] => Ok(one.clone()),
+        _ => Err(format!(
+            "the ring {:?} surrounds {} stops: {:?}",
+            rings[0],
+            inside.len(),
+            inside.iter().map(|n| &n.label).collect::<Vec<_>>()
+        )),
+    }
+}
+
+fn key_of(n: &Node) -> String {
+    format!("{:?} {:?} at ({}, {})", n.role, n.label, n.x, n.y)
+}
+
+#[test]
+fn round_screens_keyboard() {
+    let mut failures = Vec::new();
+    tour(|name, app| {
+        let all: BTreeSet<String> = stops(app).iter().map(key_of).collect();
+        let mut order = Vec::new();
+        for _ in 0..all.len() {
+            common::tab(app.window());
+            match focused(app) {
+                Ok(n) => order.push(key_of(&n)),
+                Err(e) => {
+                    failures.push(format!("{name}: after Tab {}: {e}", order.len() + 1));
+                    return;
+                }
+            }
+        }
+        let reached: BTreeSet<String> = order.iter().cloned().collect();
+        if reached != all {
+            failures.push(format!(
+                "{name}: Tab did not reach every control once; missed {:?}, order {order:?}",
+                all.difference(&reached).collect::<Vec<_>>()
+            ));
+            return;
+        }
+        common::tab(app.window());
+        match focused(app) {
+            Ok(n) if key_of(&n) == order[0] => {}
+            other => failures.push(format!("{name}: the traversal does not wrap: {other:?}")),
+        }
+    });
+    assert!(
+        failures.is_empty(),
+        "keyboard-only traversal with the focus ring visible (UI §5.5):\n{}",
+        failures.join("\n")
+    );
+}
+
+// ---- The round's entry points ------------------------------------------------
+
+/// Labels of the stand-in shell (its sidebar and dashboard) and the stand-in
+/// wizard, none of which a round screen shows (ruling PMD-6).
+const STAND_IN: &[&str] = &[
+    "Switch profile",
+    "Overview",
+    "Epochs",
+    "Setups",
+    "Plates & kits",
+    "Signers",
+    "Recovery manual",
+    "New setup",
+    "Report a lost or compromised Refugium computer",
+];
+
+/// Every control of the screen `build` draws that opens the Node screen:
+/// each control is pressed in a window `build` draws afresh, so the screen's
+/// own control that does it is found whatever its name (STOP 1,
+/// `design/agent-reports/gui-d23-8-stop-1.md`).
+fn node_screen_openers(build: &dyn Fn() -> AppWindow) -> Vec<String> {
+    let app = build();
+    assert!(!node_screen_shown(&app), "the Node screen is already open");
+    let controls: Vec<Node> = interactive(&app)
+        .into_iter()
+        .filter(|n| n.role != AccessibleRole::TextInput)
+        .collect();
+    drop(app);
+    let mut found = Vec::new();
+    for (i, c) in controls.iter().enumerate() {
+        let app = build();
+        let e = ElementHandle::find_by_accessible_label(&app, &c.label)
+            .filter(|e| e.accessible_role() == Some(c.role))
+            .nth(
+                controls[..i]
+                    .iter()
+                    .filter(|d| d.label == c.label && d.role == c.role)
+                    .count(),
+            );
+        let Some(e) = e else { continue };
+        e.invoke_accessible_default_action();
+        pump_for(Duration::from_millis(20));
+        if node_screen_shown(&app) {
+            found.push(c.label.clone());
+        }
+    }
+    found
+}
+
+#[test]
+fn round_entry_points() {
+    // The start screen (PMD-6): the Signet band and three buttons, nothing
+    // else to press.
+    let sc = ScriptedCore::new();
+    let app = app_with(&sc, &TestClock::default());
+    assert!(
+        has_label(&app, "Network: Signet"),
+        "the Signet profile's band"
+    );
+    let labels: Vec<String> = interactive(&app).into_iter().map(|n| n.label).collect();
+    assert_eq!(
+        labels,
+        [
+            "Create a setup",
+            "Open a setup from its plates",
+            "Connect to your node"
+        ],
+        "the start screen's controls"
+    );
+    for (button, want) in [
+        ("Create a setup", Route::CreateSetup),
+        ("Open a setup from its plates", Route::Restore),
+        ("Connect to your node", Route::Node),
+    ] {
+        to_start(&app);
+        by_label(&app, button).invoke_accessible_default_action();
+        assert_eq!(route(&app), want, "{button}");
+    }
+    assert!(
+        sc.events().is_empty(),
+        "the start screen's buttons call Core"
+    );
+
+    // The stand-ins: no round screen shows them...
+    let mut shown = Vec::new();
+    tour(|name, app| {
+        for n in interactive(app) {
+            if STAND_IN.contains(&n.label.as_str()) {
+                shown.push(format!("{name}: {:?}", n.label));
+            }
+        }
+    });
+    assert!(
+        shown.is_empty(),
+        "stand-in controls on round screens: {shown:?}"
+    );
+    // ...and the existing test hooks reach them.
+    to_start(&app);
+    app.invoke_open_profile(0);
+    assert_eq!(route(&app), Route::Overview);
+    assert!(by_role(&app, AccessibleRole::Button, "Switch profile").is_some());
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::CreateWizard);
+    assert_eq!(route(&app), Route::CreateWizard, "the stand-in wizard");
+    drop(app);
+
+    // Balance is reached from Restore step 6: Continue at Watching opens it,
+    // and it reads (moved here from D23-5's `watch_item8_watching`).
+    let sc = ScriptedCore::new().synced(now());
+    add_check(&sc);
+    add_run_import(&sc);
+    add_balance_read(&sc);
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    watching(&app);
+    let before = sc.calls().len();
+    let cont = by_role(&app, AccessibleRole::Button, "Continue").unwrap();
+    assert_eq!(
+        cont.accessible_enabled(),
+        Some(true),
+        "Continue at Watching"
+    );
+    balance(&app);
+    assert_eq!(route(&app), Route::Balance);
+    assert_eq!(
+        sc.calls()[before..],
+        [
+            Method::GetBlockchainInfo,
+            Method::GetWalletInfo,
+            Method::ListUnspent,
+            Method::GetBalances
+        ],
+        "opening Balance runs its read"
+    );
+    assert!(app.global::<BalanceBridge>().get_has_sums());
+    drop(app);
+
+    // The Node screen opens from each screen that needs the node while it is
+    // not Synced (moved here from D23-2's `node_screen_only_when_defaults_fail`):
+    // Create steps 3 and 4, Restore's Check, Balance, Receive and Send, the
+    // node Not connected and Node not reachable.
+    type Build = Box<dyn Fn() -> AppWindow>;
+    let not_connected = |then: fn(&AppWindow)| -> Build {
+        Box::new(move || {
+            let app = app_with(&ScriptedCore::new(), &TestClock::default());
+            then(&app);
+            assert_eq!(state_name(&app), "Not connected");
+            app
+        })
+    };
+    let unreachable = |then: fn(&AppWindow)| -> Build {
+        Box::new(move || {
+            let sc = ScriptedCore::new();
+            sc.cookie("__cookie__:aaaa");
+            sc.fail(Method::GetNetworkInfo, Failure::NoReply);
+            let app = app_with(&sc, &TestClock::default());
+            start_up(&app);
+            then(&app);
+            assert_eq!(state_name(&app), "Node not reachable");
+            app
+        })
+    };
+    // Balance, Receive and Send lose the node there (row N6), after Watching.
+    let lost = |then: fn(&ScriptedCore, &AppWindow)| -> Build {
+        Box::new(move || {
+            let sc = ScriptedCore::new().synced(now());
+            add_check(&sc);
+            add_run_import(&sc);
+            let app = app_with(&sc, &TestClock::default());
+            start_up(&app);
+            watching(&app);
+            then(&sc, &app);
+            assert_eq!(state_name(&app), "Node not reachable");
+            app
+        })
+    };
+    fn create3(app: &AppWindow) {
+        create_step3(app);
+    }
+    fn create4(app: &AppWindow) {
+        create_step4(app);
+    }
+    fn restore_check(app: &AppWindow) {
+        restore_step5(app);
+    }
+    fn hook(app: &AppWindow, r: Route) {
+        let b = app.global::<BalanceBridge>();
+        match r {
+            Route::Balance => b.invoke_opened(),
+            Route::RoundReceive => b.invoke_receive_opened(),
+            _ => b.invoke_send_opened(),
+        }
+        app.global::<ShellBridge>().invoke_navigate(r);
+        pump_until(app, "the screen", idle);
+    }
+    let cases: Vec<(&str, Build)> = vec![
+        ("Create step 3, Not connected", not_connected(create3)),
+        ("Create step 4, Not connected", not_connected(create4)),
+        (
+            "Restore's Check, Not connected",
+            not_connected(restore_check),
+        ),
+        (
+            "Balance, Not connected (the navigate hook)",
+            not_connected(|a| hook(a, Route::Balance)),
+        ),
+        (
+            "Receive, Not connected (the navigate hook)",
+            not_connected(|a| hook(a, Route::RoundReceive)),
+        ),
+        (
+            "Send, Not connected (the navigate hook)",
+            not_connected(|a| hook(a, Route::RoundSend)),
+        ),
+        ("Create step 3, Node not reachable", unreachable(create3)),
+        ("Create step 4, Node not reachable", unreachable(create4)),
+        (
+            "Restore's Check, Node not reachable",
+            unreachable(restore_check),
+        ),
+        (
+            "Balance, Node not reachable (its read gets no reply)",
+            lost(|sc, a| {
+                sc.fail(Method::GetBlockchainInfo, Failure::NoReply);
+                balance(a);
+            }),
+        ),
+        (
+            "Receive, Node not reachable (its read gets no reply)",
+            lost(|sc, a| {
+                add_balance_read(sc);
+                balance(a);
+                sc.fail(Method::GetBlockchainInfo, Failure::NoReply);
+                press(a, "Receive");
+                pump_until(a, "Receive's read", idle);
+            }),
+        ),
+        (
+            "Send, Node not reachable (its Build gets no reply)",
+            lost(|sc, a| {
+                add_balance_read(sc);
+                balance(a);
+                send_filled(a);
+                sc.fail(Method::GetBlockchainInfo, Failure::NoReply);
+                press(a, "Build PSBT");
+                pump_until(a, "the Build", idle);
+                assert_eq!(route(a), Route::RoundSend);
+            }),
+        ),
+    ];
+    let mut missing = Vec::new();
+    for (case, build) in &cases {
+        if node_screen_openers(build.as_ref()).is_empty() {
+            missing.push(*case);
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "no control opens the Node screen from: {missing:#?}"
+    );
+}
+
+// ---- STOP 1 (design/agent-reports/gui-d23-8-stops-decided.md) ----------------
+
+/// The Node screen's opener on the screens that need the node (STOP 1 (a),
+/// PROVISIONAL): the start screen's label.
+const OPENER: &str = "Connect to your node";
+const CHECK_AGAIN_TEXT: &str = "Refugium needs this setup checked and watched again: press Check (Restore, step 5), then 'Watch this setup'.";
+
+fn has_button(app: &AppWindow, label: &str) -> bool {
+    by_role(app, AccessibleRole::Button, label).is_some()
+}
+
+fn strings(m: slint::ModelRc<slint::SharedString>) -> Vec<String> {
+    use slint::Model;
+    m.iter().map(|s| s.to_string()).collect()
+}
+
+/// The text the screen shows in place of its amounts, address or fields.
+fn node_data_text(app: &AppWindow) -> Vec<String> {
+    match route(app) {
+        Route::Balance => strings(app.global::<BalanceBridge>().get_lines()),
+        Route::RoundReceive => strings(app.global::<BalanceBridge>().get_recv_lines()),
+        Route::RoundSend => strings(app.global::<SendBridge>().get_lines()),
+        r => panic!("not a screen that shows node data: {r:?}"),
+    }
+}
+
+/// A step on a window over a scripted Core.
+type Then = fn(&ScriptedCore, &AppWindow);
+
+/// A window at Watching over a synced scripted Core, then `then`.
+fn watching_then(then: Then) -> (ScriptedCore, AppWindow) {
+    let sc = ScriptedCore::new().synced(now());
+    add_check(&sc);
+    add_run_import(&sc);
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    watching(&app);
+    then(&sc, &app);
+    (sc, app)
+}
+
+fn lost_on_balance(sc: &ScriptedCore, a: &AppWindow) {
+    sc.fail(Method::GetBlockchainInfo, Failure::NoReply);
+    balance(a);
+}
+
+fn lost_on_receive(sc: &ScriptedCore, a: &AppWindow) {
+    add_balance_read(sc);
+    balance(a);
+    sc.fail(Method::GetBlockchainInfo, Failure::NoReply);
+    press(a, "Receive");
+    pump_until(a, "Receive's read", idle);
+}
+
+fn lost_on_send(sc: &ScriptedCore, a: &AppWindow) {
+    add_balance_read(sc);
+    balance(a);
+    send_filled(a);
+    sc.fail(Method::GetBlockchainInfo, Failure::NoReply);
+    press(a, "Build PSBT");
+    pump_until(a, "the Build", idle);
+}
+
+#[test]
+fn stop_1_node_opener_only_while_not_synced() {
+    // Synced: no opener on any screen that needs the node (§4.2.1 "while it
+    // is not Synced").
+    let mut shown = Vec::new();
+    for (case, then) in [
+        ("Create step 3", create_step3 as fn(&AppWindow)),
+        ("Create step 4", create_step4),
+    ] {
+        let sc = ScriptedCore::new().synced(now());
+        let app = app_with(&sc, &TestClock::default());
+        start_up(&app);
+        then(&app);
+        assert_eq!(state_name(&app), "Synced", "{case}");
+        if has_button(&app, OPENER) {
+            shown.push(case);
+        }
+    }
+    let synced_round: [(&str, Then); 3] = [
+        ("Balance with amounts", |sc, a| {
+            add_balance_read(sc);
+            balance(a);
+            assert!(a.global::<BalanceBridge>().get_has_sums());
+        }),
+        ("Receive at Address ready", |sc, a| {
+            add_balance_read(sc);
+            balance(a);
+            add_receive_read(sc);
+            press(a, "Receive");
+            pump_until(a, "Receive's read", idle);
+            assert!(!a.global::<BalanceBridge>().get_address().is_empty());
+        }),
+        ("Send with its fields", |sc, a| {
+            add_balance_read(sc);
+            balance(a);
+            send_filled(a);
+        }),
+    ];
+    for (case, then) in synced_round {
+        let (_sc, app) = watching_then(then);
+        assert_eq!(state_name(&app), "Synced", "{case}");
+        if has_button(&app, OPENER) {
+            shown.push(case);
+        }
+    }
+    assert!(
+        shown.is_empty(),
+        "the Node screen's opener shows while Synced: {shown:?}"
+    );
+
+    // Not connected, Create step 4: the opener opens the Node screen with no
+    // call, and Create keeps the holder's work.
+    let sc = ScriptedCore::new();
+    let app = app_with(&sc, &TestClock::default());
+    create_step4(&app);
+    assert_eq!(state_name(&app), "Not connected");
+    let opener = by_role(&app, AccessibleRole::Button, OPENER).expect("the opener at step 4");
+    assert_eq!(opener.accessible_enabled(), Some(true), "the opener");
+    opener.invoke_accessible_default_action();
+    assert_eq!(route(&app), Route::Node);
+    assert!(node_screen_shown(&app));
+    pump_for(Duration::from_millis(20));
+    assert!(sc.events().is_empty(), "the opener calls Core");
+    to_start(&app);
+    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    assert_eq!(route(&app), Route::CreateSetup);
+    let b = app.global::<CreateBridge>();
+    assert_eq!(b.get_step(), 4, "Create's step");
+    let keys: Vec<String> = {
+        use slint::Model;
+        b.get_seats().iter().map(|s| s.key.to_string()).collect()
+    };
+    assert_eq!(keys, [REC0, REC1], "Create's key fields");
+}
+
+#[test]
+fn stop_1_retry_beside_node_text() {
+    // §4.2.1 Node not reachable: "in place of every amount and address on
+    // every screen that shows node data, its text is …, with 'Retry'" (BOUND).
+    for (case, then, at) in [
+        ("Balance", lost_on_balance as Then, Route::Balance),
+        ("Receive", lost_on_receive, Route::RoundReceive),
+        ("Send", lost_on_send, Route::RoundSend),
+    ] {
+        let (sc, app) = watching_then(then);
+        assert_eq!(route(&app), at, "{case}");
+        assert_eq!(state_name(&app), "Node not reachable", "{case}");
+        let text = app.global::<NodeBridge>().get_state_text().to_string();
+        assert_eq!(node_data_text(&app), [text.as_str()], "{case}: the text");
+        let retry = by_role(&app, AccessibleRole::Button, "Retry")
+            .unwrap_or_else(|| panic!("{case}: no Retry beside {text:?}"));
+        assert_eq!(retry.accessible_enabled(), Some(true), "{case}: Retry");
+        // Retry runs a Connect with the Node screen's values (row N7) and the
+        // screen stays; once Synced it shows the check-again text (row E25).
+        let _ = sc.clone().synced(now());
+        let before = sc.calls().len();
+        retry.invoke_accessible_default_action();
+        // "every Retry" is disabled while a job runs (§4.2.1 "One Core job
+        // at a time"); the Connect's result arrives through the event loop.
+        assert_eq!(
+            retry.accessible_enabled(),
+            Some(false),
+            "{case}: Retry while its Connect runs"
+        );
+        pump_until(&app, "the Connect", idle);
+        assert_eq!(
+            sc.calls()[before..],
+            [
+                Method::GetNetworkInfo,
+                Method::GetBlockchainInfo,
+                Method::ListWallets
+            ],
+            "{case}: Retry runs a Connect"
+        );
+        assert_eq!(route(&app), at, "{case}: the screen stays");
+        assert_eq!(state_name(&app), "Synced", "{case}");
+        assert_eq!(
+            node_data_text(&app),
+            [CHECK_AGAIN_TEXT],
+            "{case}: after Retry"
+        );
+        assert!(!has_button(&app, "Retry"), "{case}: Retry while Synced");
+    }
+}
+
+#[test]
+fn stop_1_retry_beside_check_state_text() {
+    // STOP 1 (c), PROVISIONAL: a check state's text there has its Retry too.
+    let (sc, app) = watching_then(lost_on_balance);
+    sc.reply(
+        Method::GetNetworkInfo,
+        json!({ "version": 310_100, "subversion": "/Satoshi:31.1.0/" }),
+    );
+    sc.reply(Method::GetBlockchainInfo, bci(json!({ "chain": "test" })));
+    press(&app, "Retry");
+    pump_until(&app, "the Connect", idle);
+    assert_eq!(state_name(&app), "Wrong network");
+    assert_eq!(
+        node_data_text(&app),
+        ["This node is on test, not signet. Start it with `-signet`, then press Retry."]
+    );
+    let retry = by_role(&app, AccessibleRole::Button, "Retry").expect("Retry beside the text");
+    assert_eq!(retry.accessible_enabled(), Some(true));
+    assert!(has_button(&app, OPENER), "the opener beside it");
+}
+
+// ---- D23-8 whole-diff r1 I-1 -------------------------------------------------
+
+/// Node not reachable's text with reason U2 at the default port (§4.2.1).
+const NOT_REACHABLE_U2: &str = "Refugium cannot reach Bitcoin Core: no node answers at 127.0.0.1:38332. Start Bitcoin Core with `-signet` and `-server`, or correct the port. Press Retry when Bitcoin Core is running.";
+/// A Connect's line (§4.2.1 "One Core job at a time").
+const CONNECT_LINE: &str = "Refugium is connecting to Bitcoin Core.";
+
+/// A step that opens a screen.
+type Open = fn(&AppWindow);
+
+/// The status bar on screen (`Footer`, ui/shell.slint): exactly one.
+fn status_bar(app: &AppWindow) -> ElementHandle {
+    let mut bars: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(app, "Footer").collect();
+    assert_eq!(bars.len(), 1, "status bars on screen");
+    bars.remove(0)
+}
+
+/// The status bar's texts, in tree order.
+fn bar_texts(app: &AppWindow) -> Vec<String> {
+    status_bar(app)
+        .query_descendants()
+        .match_accessible_role(AccessibleRole::Text)
+        .find_all()
+        .iter()
+        .map(|e| e.accessible_label().unwrap_or_default().to_string())
+        .collect()
+}
+
+/// The status bar's "Retry", if it shows one.
+fn bar_retry(app: &AppWindow) -> Option<ElementHandle> {
+    let mut found: Vec<ElementHandle> = status_bar(app)
+        .query_descendants()
+        .match_accessible_role(AccessibleRole::Button)
+        .find_all()
+        .into_iter()
+        .filter(|e| e.accessible_label().as_deref() == Some("Retry"))
+        .collect();
+    assert!(
+        found.len() <= 1,
+        "{} Retry buttons on the status bar",
+        found.len()
+    );
+    found.pop()
+}
+
+/// The status bar's texts and buttons that reach outside it (a wrapping text
+/// measured short makes the bar clip its text or Retry).
+fn bar_clipped(app: &AppWindow) -> Vec<String> {
+    let bar = status_bar(app);
+    let (p, s) = (bar.absolute_position(), bar.size());
+    let mut out = Vec::new();
+    for role in [AccessibleRole::Text, AccessibleRole::Button] {
+        for e in bar
+            .query_descendants()
+            .match_accessible_role(role)
+            .find_all()
+        {
+            let (q, t) = (e.absolute_position(), e.size());
+            if q.y < p.y - 0.5 || q.y + t.height > p.y + s.height + 0.5 {
+                out.push(format!(
+                    "{:?} at y {}..{}, the bar {}..{}",
+                    e.accessible_label().unwrap_or_default(),
+                    q.y,
+                    q.y + t.height,
+                    p.y,
+                    p.y + s.height
+                ));
+            }
+        }
+    }
+    out
+}
+
+/// The status bar when any part of it lies outside the window (walk1 N-8:
+/// a screen taller than the window pushed it off).
+fn bar_outside_window(app: &AppWindow) -> Option<String> {
+    let Some(bar) = ElementHandle::find_by_element_type_name(app, "Footer").next() else {
+        return Some("no status bar in the window".into());
+    };
+    let (p, s) = (bar.absolute_position(), bar.size());
+    let win = app.window().size().to_logical(app.window().scale_factor());
+    (p.y < -0.5
+        || p.y + s.height > win.height + 0.5
+        || p.x < -0.5
+        || p.x + s.width > win.width + 0.5)
+        .then(|| {
+            format!(
+                "the status bar at ({}, {}) {}x{} is outside the {}x{} window",
+                p.x, p.y, s.width, s.height, win.width, win.height
+            )
+        })
+}
+
+#[test]
+fn fold_i1_status_bar_not_reachable_text_and_retry() {
+    // §4.2.1 Node not reachable: "On the Node screen, on the status bar's
+    // state, and in place of every amount and address on every screen that
+    // shows node data, its text is …, with 'Retry'"; §12.1 row E18 "… on the
+    // Node screen and on the status bar". Built in D23-8 at Brian's word
+    // (2026-10-21, whole-diff r1 I-1). The other states that show Retry are
+    // row fold_i1_status_bar_every_retry_state_text_and_retry (D23-8 fold
+    // STOP 1, ruled B).
+
+    // Not connected and Synced: the state's name only, no text and no Retry.
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    for (case, name) in [
+        ("before the start-up try", "Not connected"),
+        ("Synced", "Synced"),
+    ] {
+        if name == "Synced" {
+            start_up(&app);
+        }
+        assert_eq!(state_name(&app), name, "{case}");
+        let texts = bar_texts(&app);
+        assert!(
+            texts.iter().any(|t| t == name),
+            "{case}: the name in {texts:?}"
+        );
+        assert!(
+            !texts.iter().any(|t| t.starts_with("Refugium cannot reach")),
+            "{case}: Node not reachable's text in {texts:?}"
+        );
+        assert!(bar_retry(&app).is_none(), "{case}: Retry on the status bar");
+    }
+
+    // Node not reachable (check 2, reason U2) at the start-up try: the Node
+    // screen opens.
+    let sc = failing(Method::GetNetworkInfo, Failure::NoReply);
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    assert_eq!(route(&app), Route::Node);
+    assert_eq!(state_name(&app), "Node not reachable");
+    let nb = app.global::<NodeBridge>();
+    assert_eq!(nb.get_state_text().as_str(), NOT_REACHABLE_U2);
+
+    // Every screen with the status bar, the start screen and Create and
+    // Restore's steps among them (no node data there): the name, the text
+    // once, and one Retry, enabled exactly as the Node screen's Connect.
+    let screens: [(&str, Open, Route); 4] = [
+        ("Node", |_| {}, Route::Node),
+        ("the start screen", to_start, Route::Start),
+        (
+            "Restore",
+            |a| {
+                to_start(a);
+                by_label(a, "Open a setup from its plates").invoke_accessible_default_action();
+            },
+            Route::Restore,
+        ),
+        ("Create step 4", create_step4, Route::CreateSetup),
+    ];
+    for (case, open, at) in screens {
+        open(&app);
+        assert_eq!(route(&app), at, "{case}");
+        let texts = bar_texts(&app);
+        assert!(
+            texts.iter().any(|t| t == "Node not reachable"),
+            "{case}: the name in {texts:?}"
+        );
+        assert_eq!(
+            texts.iter().filter(|t| *t == NOT_REACHABLE_U2).count(),
+            1,
+            "{case}: the text in {texts:?}"
+        );
+        let retry = bar_retry(&app).unwrap_or_else(|| panic!("{case}: no Retry on the status bar"));
+        assert_eq!(retry.accessible_enabled(), Some(true), "{case}: Retry");
+        assert_eq!(
+            bar_clipped(&app),
+            Vec::<String>::new(),
+            "{case}: the bar clips"
+        );
+        // The narrowest window (UI §6): the text wraps onto more lines. At
+        // the AppWindow's minimum size the whole bar is in the window (walk1
+        // N-8).
+        app.window().set_size(slint::LogicalSize::new(MIN_W, MIN_H));
+        pump_once();
+        assert_eq!(
+            bar_clipped(&app),
+            Vec::<String>::new(),
+            "{case}: the narrow bar clips"
+        );
+        assert_eq!(bar_outside_window(&app), None, "{case}: at {MIN_W}x{MIN_H}");
+        app.window()
+            .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+        // Port holds no port: disabled, as Connect and every Retry (D23-2
+        // STOP 1, `NodeBridge.can-connect`).
+        nb.invoke_edit_port("".into());
+        assert!(!nb.get_can_connect(), "{case}");
+        assert_eq!(
+            bar_retry(&app).map(|r| r.accessible_enabled()),
+            Some(Some(false)),
+            "{case}: Retry with no port"
+        );
+        nb.invoke_edit_port("38332".into());
+        assert!(nb.get_can_connect(), "{case}");
+        assert_eq!(
+            bar_retry(&app).map(|r| r.accessible_enabled()),
+            Some(Some(true)),
+            "{case}: Retry with the port back"
+        );
+    }
+
+    // Retry from Create step 4: a Connect with the Node screen's values (row
+    // N7), disabled with its line while it runs; Create stays open with
+    // every input kept.
+    let _ = sc.clone().synced(now());
+    let before = sc.calls().len();
+    let retry = bar_retry(&app).expect("Retry on Create step 4's status bar");
+    retry.invoke_accessible_default_action();
+    assert_eq!(
+        bar_retry(&app).map(|r| r.accessible_enabled()),
+        Some(Some(false)),
+        "Retry while its Connect runs"
+    );
+    assert!(
+        bar_texts(&app).iter().any(|t| t == CONNECT_LINE),
+        "the running job's line beside Retry: {:?}",
+        bar_texts(&app)
+    );
+    assert_eq!(bar_clipped(&app), Vec::<String>::new(), "the bar clips");
+    pump_until(&app, "the Connect", idle);
+    assert_eq!(
+        sc.calls()[before..],
+        [
+            Method::GetNetworkInfo,
+            Method::GetBlockchainInfo,
+            Method::ListWallets
+        ],
+        "the status bar's Retry runs a Connect"
+    );
+    assert_eq!(route(&app), Route::CreateSetup, "the open screen");
+    let b = app.global::<CreateBridge>();
+    assert_eq!(b.get_step(), 4, "Create's step");
+    let keys: Vec<String> = {
+        use slint::Model;
+        b.get_seats().iter().map(|s| s.key.to_string()).collect()
+    };
+    assert_eq!(keys, [REC0, REC1], "Create's key fields");
+    let names: Vec<String> = {
+        use slint::Model;
+        b.get_rows().iter().map(|r| r.name.to_string()).collect()
+    };
+    assert_eq!(names, ["Ann", "Ben"], "Create's names");
+    assert_eq!(state_name(&app), "Synced");
+    assert!(
+        bar_retry(&app).is_none(),
+        "Retry on the status bar while Synced"
+    );
+    assert!(
+        !bar_texts(&app).iter().any(|t| t == NOT_REACHABLE_U2),
+        "Node not reachable's text while Synced"
+    );
+
+    // Balance, a screen that shows node data: the status bar's Retry beside
+    // the screen's own; it keeps Balance open.
+    let (sc, app) = watching_then(lost_on_balance);
+    assert_eq!(route(&app), Route::Balance);
+    assert_eq!(state_name(&app), "Node not reachable");
+    assert_eq!(
+        bar_texts(&app)
+            .iter()
+            .filter(|t| *t == NOT_REACHABLE_U2)
+            .count(),
+        1,
+        "Balance: the text on the status bar"
+    );
+    let _ = sc.clone().synced(now());
+    let before = sc.calls().len();
+    bar_retry(&app)
+        .expect("Balance: Retry on the status bar")
+        .invoke_accessible_default_action();
+    pump_until(&app, "the Connect", idle);
+    assert_eq!(
+        sc.calls()[before..],
+        [
+            Method::GetNetworkInfo,
+            Method::GetBlockchainInfo,
+            Method::ListWallets
+        ],
+        "Balance: the status bar's Retry runs a Connect"
+    );
+    assert_eq!(route(&app), Route::Balance, "Balance: the open screen");
+    assert_eq!(
+        node_data_text(&app),
+        [CHECK_AGAIN_TEXT],
+        "Balance: after Retry"
+    );
+}
+
+#[test]
+fn fold_i1_status_bar_every_retry_state_text_and_retry() {
+    // D23-8 fold STOP 1, ruled B by Brian (2026-10-21): the status bar shows
+    // the state's text and "Retry" in every state that shows Retry
+    // (`NodeState::shows_retry`: every state but Synced and Not connected),
+    // as §4.2.1 binds for Node not reachable. Node not reachable is row
+    // fold_i1_status_bar_not_reachable_text_and_retry.
+
+    // Wrong network (check 5): on the Node screen and on the start screen,
+    // the name, the text once and one Retry; Retry runs a Connect and keeps
+    // the open screen.
+    let sc = ScriptedCore::new().synced_but(
+        now(),
+        Method::GetBlockchainInfo,
+        bci(json!({ "chain": "test" })),
+    );
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    assert_eq!(route(&app), Route::Node);
+    assert_eq!(state_name(&app), "Wrong network");
+    const WRONG_NETWORK: &str =
+        "This node is on test, not signet. Start it with `-signet`, then press Retry.";
+    assert_eq!(
+        app.global::<NodeBridge>().get_state_text().as_str(),
+        WRONG_NETWORK
+    );
+    let screens: [(&str, Open, Route); 2] = [
+        ("Node", |_| {}, Route::Node),
+        ("the start screen", to_start, Route::Start),
+    ];
+    for (case, open, at) in screens {
+        open(&app);
+        assert_eq!(route(&app), at, "{case}");
+        let texts = bar_texts(&app);
+        assert!(
+            texts.iter().any(|t| t == "Wrong network"),
+            "{case}: the name in {texts:?}"
+        );
+        assert_eq!(
+            texts.iter().filter(|t| *t == WRONG_NETWORK).count(),
+            1,
+            "{case}: the text in {texts:?}"
+        );
+        let retry = bar_retry(&app).unwrap_or_else(|| panic!("{case}: no Retry on the status bar"));
+        assert_eq!(retry.accessible_enabled(), Some(true), "{case}: Retry");
+        assert_eq!(
+            bar_clipped(&app),
+            Vec::<String>::new(),
+            "{case}: the bar clips"
+        );
+    }
+    sc.clear();
+    let _ = sc.clone().synced(now());
+    let before = sc.calls().len();
+    bar_retry(&app)
+        .expect("Retry on the start screen's status bar")
+        .invoke_accessible_default_action();
+    pump_until(&app, "the Connect", idle);
+    assert_eq!(
+        sc.calls()[before..],
+        [
+            Method::GetNetworkInfo,
+            Method::GetBlockchainInfo,
+            Method::ListWallets
+        ],
+        "the status bar's Retry runs a Connect"
+    );
+    assert_eq!(route(&app), Route::Start, "the open screen");
+    assert_eq!(state_name(&app), "Synced");
+    assert!(
+        bar_retry(&app).is_none(),
+        "Retry on the status bar while Synced"
+    );
+    assert!(
+        !bar_texts(&app).iter().any(|t| t == WRONG_NETWORK),
+        "Wrong network's text while Synced"
+    );
+
+    // Every other state that shows Retry: the name, the text once and one
+    // Retry, unclipped at the widest and the narrowest window (UI §6).
+    // Pruned's text is longer than Node not reachable's U2 and holds a line
+    // break; Node error's detail is Core's message, of any length.
+    let long = "x ".repeat(200);
+    let old = ScriptedCore::new();
+    old.cookie("__cookie__:aaaa");
+    old.reply(Method::GetNetworkInfo, json!({ "version": 250_200 }));
+    let states: Vec<(&str, ScriptedCore)> = vec![
+        ("Node too old", old),
+        (
+            "Syncing",
+            ScriptedCore::new().synced_but(
+                now(),
+                Method::GetBlockchainInfo,
+                bci(json!({ "blocks": 10, "headers": 20 })),
+            ),
+        ),
+        (
+            "Tip old",
+            ScriptedCore::new().synced_but(
+                now(),
+                Method::GetBlockchainInfo,
+                bci(json!({ "time": now() - 7201 })),
+            ),
+        ),
+        (
+            "Wallets disabled",
+            ScriptedCore::new().synced_failing(
+                now(),
+                Method::ListWallets,
+                Failure::Rpc {
+                    code: -32601,
+                    message: "Method not found".into(),
+                },
+            ),
+        ),
+        (
+            "Pruned",
+            ScriptedCore::new().synced_but(
+                now(),
+                Method::GetBlockchainInfo,
+                bci(json!({ "pruned": true })),
+            ),
+        ),
+        (
+            "Node error",
+            ScriptedCore::new().synced_failing(
+                now(),
+                Method::ListWallets,
+                Failure::Rpc {
+                    code: -1,
+                    message: long.trim_end().into(),
+                },
+            ),
+        ),
+    ];
+    for (name, sc) in states {
+        let app = app_with(&sc, &TestClock::default());
+        start_up(&app);
+        assert_eq!(state_name(&app), name);
+        let text = app.global::<NodeBridge>().get_state_text().to_string();
+        assert!(!text.is_empty(), "{name}: no text");
+        // The widest window, and the AppWindow's minimum size, where the
+        // whole bar must be in the window (walk1 N-8).
+        for (width, height) in [(1440.0, 40000.0), (MIN_W, MIN_H)] {
+            app.window()
+                .set_size(slint::LogicalSize::new(width, height));
+            pump_once();
+            assert_eq!(bar_outside_window(&app), None, "{name} at {width}x{height}");
+            let texts = bar_texts(&app);
+            assert!(
+                texts.iter().any(|t| t == name),
+                "{name} at {width}: the name in {texts:?}"
+            );
+            assert_eq!(
+                texts.iter().filter(|t| **t == text).count(),
+                1,
+                "{name} at {width}: the text in {texts:?}"
+            );
+            let retry = bar_retry(&app)
+                .unwrap_or_else(|| panic!("{name} at {width}: no Retry on the status bar"));
+            assert_eq!(
+                retry.accessible_enabled(),
+                Some(true),
+                "{name} at {width}: Retry"
+            );
+            assert_eq!(
+                bar_clipped(&app),
+                Vec::<String>::new(),
+                "{name} at {width}: the bar clips"
+            );
+        }
+    }
+}
+
+// ---- No Core call on mock time -----------------------------------------------
+
+/// A held call: the scripted Core waits until this is sent or dropped.
+type Go = std::sync::mpsc::Sender<()>;
+
+/// One case of `round_no_call_on_mock_time`: the window in its state, its
+/// scripted Core, its test clock, whether the elapsed-time display shows,
+/// and the held call to release at its end.
+struct Case {
+    app: AppWindow,
+    sc: ScriptedCore,
+    clock: TestClock,
+    elapsed: bool,
+    go: Option<Go>,
+}
+
+const ELAPSED_0: &str = "Elapsed: 0 h 00 min";
+const ELAPSED_61: &str = "Elapsed: 1 h 01 min";
+
+/// Advance the test clock, then the mock time, by 61 minutes each; push a
+/// failure when a call is made or the screen changes (beyond the elapsed
+/// line, where it shows).
+fn no_call(name: &str, case: Case, failures: &mut Vec<String>) {
+    let Case {
+        app,
+        sc,
+        clock,
+        elapsed,
+        go,
+    } = case;
+    pump_for(Duration::from_millis(30));
+    let before = screen(&app);
+    let calls = sc.events();
+    let shows = before.iter().any(|l| l.contains(ELAPSED_0));
+    if shows != elapsed {
+        failures.push(format!(
+            "{name}: the elapsed-time display {} ({ELAPSED_0:?}): {before:#?}",
+            if elapsed { "does not show" } else { "shows" }
+        ));
+    }
+    clock.advance(MINUTES_61);
+    pump_for(Duration::from_millis(150));
+    if sc.events() != calls {
+        failures.push(format!(
+            "{name}: a call after the test clock moved 61 minutes: {:?}",
+            &sc.events()[calls.len().min(sc.events().len())..]
+        ));
+    }
+    i_slint_backend_testing::mock_elapsed_time(MINUTES_61);
+    pump_for(Duration::from_millis(300));
+    let after_calls: Vec<Event> = sc.events();
+    if after_calls != calls {
+        failures.push(format!(
+            "{name}: a call on mock time: {:?}",
+            &after_calls[calls.len().min(after_calls.len())..]
+        ));
+    }
+    let want: Vec<String> = before
+        .iter()
+        .map(|l| l.replace(ELAPSED_0, ELAPSED_61))
+        .collect();
+    let after = screen(&app);
+    if after != want {
+        let gone: Vec<&String> = want.iter().filter(|l| !after.contains(l)).collect();
+        let new: Vec<&String> = after.iter().filter(|l| !want.contains(l)).collect();
+        failures.push(format!(
+            "{name}: the screen changed on mock time: expected {gone:#?}, got {new:#?}"
+        ));
+    }
+    drop(go);
+    drop(app);
+}
+
+/// A case at rest: `then` brings the window over `sc` to its state.
+fn at_rest(sc: ScriptedCore, then: impl FnOnce(&AppWindow)) -> Case {
+    let clock = TestClock::default();
+    let app = app_with(&sc, &clock);
+    then(&app);
+    pump_until(&app, "no job", idle);
+    Case {
+        app,
+        sc,
+        clock,
+        elapsed: false,
+        go: None,
+    }
+}
+
+/// A Connect at start-up that fails at `method` so.
+fn failing(method: Method, f: Failure) -> ScriptedCore {
+    let sc = ScriptedCore::new();
+    sc.cookie("__cookie__:aaaa");
+    if method != Method::GetNetworkInfo {
+        sc.reply(
+            Method::GetNetworkInfo,
+            json!({ "version": 310_100, "subversion": "/Satoshi:31.1.0/" }),
+        );
+    }
+    sc.fail(method, f);
+    sc
+}
+
+fn bci(fields: Value) -> Value {
+    let mut v = json!({
+        "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+        "mediantime": now() - 660, "initialblockdownload": false, "pruned": false,
+    });
+    for (k, x) in fields.as_object().unwrap() {
+        v[k] = x.clone();
+    }
+    v
+}
+
+/// The run's start: N loaded and usable, `scanning` false.
+fn add_run_start(sc: &ScriptedCore) {
+    sc.reply(Method::ListWallets, json!([N]));
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(Method::GetWalletInfo, usable(0));
+}
+
+/// How the run of an in-progress case is held.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Held {
+    /// Item 5c's first `rescanblockchain` (every descriptor present):
+    /// "Watch this setup" gives the offer, then "Rescan the chain" (rescan
+    /// ruling 2026-10-21).
+    Rescan,
+    /// Item 6's `importdescriptors`.
+    Import,
+    /// Item 7's `rescanblockchain` after an import (`txcount` rose).
+    Item7,
+}
+
+/// A window whose run is held at `held`, on step 6.
+fn held_run(held: Held) -> (AppWindow, ScriptedCore, TestClock, Go) {
+    let sc = ScriptedCore::new().synced(now());
+    add_check(&sc);
+    add_run_start(&sc);
+    let present: Vec<Value> = set()
+        .descriptors
+        .iter()
+        .map(|d| json!({ "desc": d }))
+        .collect();
+    let go = match held {
+        Held::Rescan => {
+            // The first run ends at Watching with the offer (item 5a).
+            sc.reply(
+                Method::ListDescriptors,
+                json!({ "wallet_name": N, "descriptors": present.clone() }),
+            );
+            // "Rescan the chain": a run from item 2 (item 5c).
+            add_run_start(&sc);
+            sc.reply(
+                Method::ListDescriptors,
+                json!({ "wallet_name": N, "descriptors": present }),
+            );
+            sc.reply(Method::GetWalletInfo, usable(0));
+            let go = sc.hold();
+            sc.reply(
+                Method::RescanBlockchain,
+                json!({ "start_height": 0, "stop_height": 324_700 }),
+            );
+            go
+        }
+        Held::Import => {
+            sc.reply(
+                Method::ListDescriptors,
+                json!({ "wallet_name": N, "descriptors": [] }),
+            );
+            sc.reply(Method::GetWalletInfo, usable(0));
+            let go = sc.hold();
+            sc.reply(Method::ImportDescriptors, imported());
+            go
+        }
+        Held::Item7 => {
+            sc.reply(
+                Method::ListDescriptors,
+                json!({ "wallet_name": N, "descriptors": [] }),
+            );
+            sc.reply(Method::GetWalletInfo, usable(0));
+            sc.reply(Method::ImportDescriptors, imported());
+            sc.reply(Method::GetWalletInfo, usable(2));
+            let go = sc.hold();
+            sc.reply(
+                Method::RescanBlockchain,
+                json!({ "start_height": 0, "stop_height": 324_700 }),
+            );
+            go
+        }
+    };
+    sc.reply(Method::GetWalletInfo, usable(2));
+    let clock = TestClock::default();
+    let app = app_with(&sc, &clock);
+    start_up(&app);
+    checked(&app);
+    press(&app, "Watch this setup");
+    if held == Held::Rescan {
+        pump_until(&app, "the rescan offer", |a| {
+            has_label(a, "Rescan the chain") && !a.global::<NodeBridge>().get_job_running()
+        });
+        press(&app, "Rescan the chain");
+    }
+    let want = match held {
+        Held::Import => Method::ImportDescriptors,
+        _ => Method::RescanBlockchain,
+    };
+    let s2 = sc.clone();
+    pump_until(&app, &format!("the held call ({held:?})"), move |a| {
+        s2.calls().last() == Some(&want) && has_label(a, ELAPSED_0)
+    });
+    (app, sc, clock, go)
+}
+
+/// A job held at its first call (`getblockchaininfo`, or a Connect's
+/// `getnetworkinfo`): `then` presses its button.
+/// `nth` counts the held call among every call of its method the window
+/// makes (the start-up try's own `getblockchaininfo` is the first).
+fn held_job(
+    sc: ScriptedCore,
+    go: Go,
+    first: Method,
+    nth: usize,
+    then: impl FnOnce(&AppWindow),
+) -> Case {
+    let clock = TestClock::default();
+    let app = app_with(&sc, &clock);
+    then(&app);
+    let s2 = sc.clone();
+    pump_until(&app, &format!("the held {first:?}"), move |a| {
+        s2.calls().iter().filter(|m| **m == first).count() == nth
+            && s2.calls().last() == Some(&first)
+            && a.global::<NodeBridge>().get_job_running()
+    });
+    Case {
+        app,
+        sc,
+        clock,
+        elapsed: false,
+        go: Some(go),
+    }
+}
+
+/// The ScriptedCore with a Connect that gives Synced, a Check and a run to
+/// Watching scripted, then `more`.
+fn to_watching_script(more: impl FnOnce(&ScriptedCore)) -> ScriptedCore {
+    let sc = ScriptedCore::new().synced(now());
+    add_check(&sc);
+    add_run_import(&sc);
+    more(&sc);
+    sc
+}
+
+fn at_watching(more: impl FnOnce(&ScriptedCore), then: impl FnOnce(&AppWindow)) -> Case {
+    at_rest(to_watching_script(more), |a| {
+        start_up(a);
+        watching(a);
+        then(a);
+    })
+}
+
+/// A case at rest whose run ended in a state with its own button (§12.1
+/// step 6): `script` scripts the run after the Check.
+fn run_ended(script: fn(&ScriptedCore)) -> Case {
+    let sc = ScriptedCore::new().synced(now());
+    add_check(&sc);
+    script(&sc);
+    at_rest(sc, |a| {
+        start_up(a);
+        checked(a);
+        press(a, "Watch this setup");
+        pump_until(a, "the run's end", |a| {
+            idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 3
+        });
+    })
+}
+
+#[test]
+fn round_no_call_on_mock_time() {
+    let mut failures: Vec<String> = Vec::new();
+    let mut ran: Vec<String> = Vec::new();
+    let mut run = |name: String, case: Case, failures: &mut Vec<String>| {
+        no_call(&name, case, failures);
+        ran.push(name);
+    };
+
+    // ---- At rest: the Node screen.
+    run(
+        "Node screen, Synced".into(),
+        at_rest(ScriptedCore::new().synced(now()), |a| {
+            start_up(a);
+            open_node_screen(a);
+            assert_eq!(state_name(a), "Synced");
+        }),
+        &mut failures,
+    );
+    run(
+        "Node screen, Not connected".into(),
+        at_rest(ScriptedCore::new(), |a| {
+            open_node_screen(a);
+            assert_eq!(state_name(a), "Not connected");
+        }),
+        &mut failures,
+    );
+    // Node not reachable after a Connect (row N3), reasons U1 to U5.
+    let connect_nr: Vec<(&str, ScriptedCore, &str)> = vec![
+        ("U1", ScriptedCore::new(), "cannot read the cookie file"),
+        (
+            "U2",
+            failing(Method::GetNetworkInfo, Failure::NoReply),
+            "no node answers",
+        ),
+        (
+            "U3",
+            failing(Method::GetNetworkInfo, Failure::Http { status: 503 }),
+            "shutting down",
+        ),
+        (
+            "U4",
+            failing(
+                Method::GetNetworkInfo,
+                Failure::Rpc {
+                    code: -28,
+                    message: "Loading block index…".into(),
+                },
+            ),
+            "is starting",
+        ),
+        (
+            "U5",
+            failing(Method::GetNetworkInfo, Failure::Http { status: 401 }),
+            "refused the sign-in",
+        ),
+    ];
+    for (reason, sc, text) in connect_nr {
+        run(
+            format!("Node screen, Node not reachable after a Connect, reason {reason}"),
+            at_rest(sc, |a| {
+                start_up(a);
+                assert_eq!(route(a), Route::Node);
+                assert_eq!(state_name(a), "Node not reachable");
+                let t = a.global::<NodeBridge>().get_state_text();
+                assert!(t.contains(text), "{reason}: {t}");
+            }),
+            &mut failures,
+        );
+    }
+    // Node not reachable after a job's reply (row N6), reasons U1 to U7: the
+    // Check's tip read.
+    let job_nr: Vec<(&str, Failure, &str)> = vec![
+        (
+            "U1",
+            Failure::CookieUnreadable,
+            "cannot read the cookie file",
+        ),
+        ("U2", Failure::NoReply, "no node answers"),
+        ("U3", Failure::Http { status: 503 }, "shutting down"),
+        (
+            "U4",
+            Failure::Rpc {
+                code: -28,
+                message: "Loading banlist…".into(),
+            },
+            "is starting",
+        ),
+        ("U5", Failure::Http { status: 401 }, "refused the sign-in"),
+        (
+            "U6",
+            Failure::Rpc {
+                code: -18,
+                message: "Requested wallet does not exist or is not loaded".into(),
+            },
+            "has not loaded",
+        ),
+        ("U7", Failure::CookieChanged, "has restarted since"),
+    ];
+    for (reason, f, text) in job_nr {
+        let sc = ScriptedCore::new().synced(now());
+        sc.fail(Method::GetBlockchainInfo, f);
+        run(
+            format!("Node screen, Node not reachable after a job's reply, reason {reason}"),
+            at_rest(sc, |a| {
+                start_up(a);
+                restore_step5(a);
+                press(a, "Check");
+                pump_until(a, "the Check", idle);
+                open_node_screen(a);
+                assert_eq!(state_name(a), "Node not reachable");
+                let t = a.global::<NodeBridge>().get_state_text();
+                assert!(t.contains(text), "{reason}: {t}");
+            }),
+            &mut failures,
+        );
+    }
+    run(
+        "Node screen, Node error".into(),
+        at_rest(
+            failing(Method::GetNetworkInfo, Failure::Http { status: 500 }),
+            |a| {
+                start_up(a);
+                assert_eq!(state_name(a), "Node error");
+            },
+        ),
+        &mut failures,
+    );
+    // Checks 4 to 9 failing (row N4).
+    let old = ScriptedCore::new();
+    old.cookie("__cookie__:aaaa");
+    old.reply(Method::GetNetworkInfo, json!({ "version": 250_200 }));
+    let checks: Vec<(&str, ScriptedCore, &str)> = vec![
+        ("check 4", old, "Node too old"),
+        (
+            "check 5",
+            ScriptedCore::new().synced_but(
+                now(),
+                Method::GetBlockchainInfo,
+                bci(json!({ "chain": "main" })),
+            ),
+            "Wrong network",
+        ),
+        (
+            "check 6",
+            ScriptedCore::new().synced_but(
+                now(),
+                Method::GetBlockchainInfo,
+                bci(json!({ "blocks": 10, "headers": 20 })),
+            ),
+            "Syncing",
+        ),
+        (
+            "check 7",
+            ScriptedCore::new().synced_but(
+                now(),
+                Method::GetBlockchainInfo,
+                bci(json!({ "time": now() - 7201 })),
+            ),
+            "Tip old",
+        ),
+        (
+            "check 8",
+            ScriptedCore::new().synced_failing(
+                now(),
+                Method::ListWallets,
+                Failure::Rpc {
+                    code: -32601,
+                    message: "Method not found".into(),
+                },
+            ),
+            "Wallets disabled",
+        ),
+        (
+            "check 9",
+            ScriptedCore::new().synced_but(
+                now(),
+                Method::GetBlockchainInfo,
+                bci(json!({ "pruned": true })),
+            ),
+            "Pruned",
+        ),
+    ];
+    for (check, sc, state) in checks {
+        run(
+            format!("Node screen, {check} failing ({state})"),
+            at_rest(sc, |a| {
+                start_up(a);
+                assert_eq!(route(a), Route::Node);
+                assert_eq!(state_name(a), state);
+            }),
+            &mut failures,
+        );
+    }
+
+    // ---- At rest: Create.
+    run(
+        "Create step 3, its path line".into(),
+        at_rest(ScriptedCore::new().synced(now()), |a| {
+            start_up(a);
+            create_step3(a);
+            assert_eq!(a.global::<CreateBridge>().get_path_state(), 1);
+        }),
+        &mut failures,
+    );
+    run(
+        "Create step 3, its not-Synced text".into(),
+        at_rest(failing(Method::GetNetworkInfo, Failure::NoReply), |a| {
+            start_up(a);
+            create_step3(a);
+            assert!(has_label(
+                a,
+                "The path for each seat's key shows once your node is synced (Node: Node not reachable)."
+            ));
+        }),
+        &mut failures,
+    );
+    let mint = |tip: Value| {
+        let sc = ScriptedCore::new().synced(now());
+        sc.reply(Method::GetBlockchainInfo, tip);
+        sc
+    };
+    run(
+        "Create step 4, Minted".into(),
+        at_rest(mint(tip()), |a| {
+            start_up(a);
+            create_step4(a);
+            press(a, "Mint");
+            pump_until(a, "the Mint", idle);
+            assert!(a.global::<CreateBridge>().get_minted());
+        }),
+        &mut failures,
+    );
+    run(
+        "Create step 4, a Mint ended by row R14 (check 6)".into(),
+        at_rest(mint(tip_syncing()), |a| {
+            start_up(a);
+            create_step4(a);
+            press(a, "Mint");
+            pump_until(a, "the Mint", idle);
+            let t = a.global::<CreateBridge>().get_job_text();
+            assert!(t.contains("Press Mint when it has caught up."), "{t}");
+        }),
+        &mut failures,
+    );
+
+    // ---- At rest: Restore.
+    run(
+        "Restore step 5, Checked".into(),
+        at_rest(to_watching_script(|_| {}), |a| {
+            start_up(a);
+            checked(a);
+        }),
+        &mut failures,
+    );
+    let r14 = ScriptedCore::new().synced(now());
+    r14.reply(Method::GetBlockchainInfo, tip_syncing());
+    run(
+        "Restore step 5, a Check ended by row R14 (check 6)".into(),
+        at_rest(r14, |a| {
+            start_up(a);
+            restore_step5(a);
+            press(a, "Check");
+            pump_until(a, "the Check", idle);
+            assert!(has_label(
+                a,
+                "Your node is still syncing (block 10 of 20). Press Check when it has caught up."
+            ));
+        }),
+        &mut failures,
+    );
+    run(
+        "Restore step 6, Watching".into(),
+        at_watching(|_| {}, |_| {}),
+        &mut failures,
+    );
+    run(
+        "Restore step 6, Scanning".into(),
+        run_ended(|sc| {
+            sc.reply(Method::ListWallets, json!([N]));
+            sc.reply(Method::GetWalletInfo, usable(0));
+            sc.reply(
+                Method::GetWalletInfo,
+                json!({ "walletname": N, "private_keys_enabled": false, "descriptors": true,
+                        "scanning": { "duration": 60, "progress": 0.4271 }, "txcount": 0 }),
+            );
+        }),
+        &mut failures,
+    );
+    run(
+        "Restore step 6, Core refused".into(),
+        run_ended(|sc| {
+            add_run_start(sc);
+            sc.fail(
+                Method::ListDescriptors,
+                Failure::Rpc {
+                    code: -4,
+                    message: "Wallet is currently rescanning. Abort existing rescan or wait."
+                        .into(),
+                },
+            );
+        }),
+        &mut failures,
+    );
+    run(
+        "Restore step 6, Import failed".into(),
+        run_ended(|sc| {
+            add_run_start(sc);
+            sc.reply(
+                Method::ListDescriptors,
+                json!({ "wallet_name": N, "descriptors": [] }),
+            );
+            sc.reply(Method::GetWalletInfo, usable(0));
+            let mut r: Vec<Value> = (0..DESCRIPTORS)
+                .map(|_| json!({ "success": true }))
+                .collect();
+            r[3] = json!({ "success": false, "error": { "code": -5, "message": "Invalid descriptor" } });
+            sc.reply(Method::ImportDescriptors, Value::Array(r));
+        }),
+        &mut failures,
+    );
+    run(
+        "Restore step 6, Wallet unusable".into(),
+        run_ended(|sc| {
+            sc.reply(Method::ListWallets, json!([N]));
+            sc.reply(
+                Method::GetWalletInfo,
+                json!({ "walletname": N, "private_keys_enabled": true, "descriptors": true,
+                        "scanning": false, "txcount": 0 }),
+            );
+        }),
+        &mut failures,
+    );
+
+    // ---- At rest: Balance (each of §12.2's items but 3 and 4, and amounts).
+    run(
+        "Balance, with amounts".into(),
+        at_watching(add_balance_read, |a| {
+            balance(a);
+            assert!(a.global::<BalanceBridge>().get_has_sums());
+        }),
+        &mut failures,
+    );
+    run(
+        "Balance, item 1 (Node not reachable, row N6)".into(),
+        at_watching(
+            |sc| {
+                sc.fail(Method::GetBlockchainInfo, Failure::NoReply);
+            },
+            |a| {
+                balance(a);
+                assert_eq!(state_name(a), "Node not reachable");
+            },
+        ),
+        &mut failures,
+    );
+    run(
+        "Balance, item 2 (the check-again text)".into(),
+        at_rest(ScriptedCore::new().synced(now()), |a| {
+            start_up(a);
+            a.global::<BalanceBridge>().invoke_opened();
+            a.global::<ShellBridge>().invoke_navigate(Route::Balance);
+            assert!(has_label(
+                a,
+                "Refugium needs this setup checked and watched again: press Check (Restore, step 5), then 'Watch this setup'."
+            ));
+        }),
+        &mut failures,
+    );
+    run(
+        "Balance, item 5 (the latest run ended Import failed)".into(),
+        {
+            let sc = ScriptedCore::new().synced(now());
+            add_check(&sc);
+            add_run_start(&sc);
+            sc.reply(
+                Method::ListDescriptors,
+                json!({ "wallet_name": N, "descriptors": [] }),
+            );
+            sc.reply(Method::GetWalletInfo, usable(0));
+            let mut r: Vec<Value> = (0..DESCRIPTORS)
+                .map(|_| json!({ "success": true }))
+                .collect();
+            r[3] = json!({ "success": false, "error": { "code": -5, "message": "Invalid descriptor" } });
+            sc.reply(Method::ImportDescriptors, Value::Array(r));
+            at_rest(sc, |a| {
+                start_up(a);
+                checked(a);
+                press(a, "Watch this setup");
+                pump_until(a, "Import failed", |a| {
+                    idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 3
+                });
+                a.global::<BalanceBridge>().invoke_opened();
+                a.global::<ShellBridge>().invoke_navigate(Route::Balance);
+                assert!(has_label(a, "Open step 6 to go on."));
+            })
+        },
+        &mut failures,
+    );
+    run(
+        "Balance, item 6 (a read that found scanning)".into(),
+        at_watching(
+            |sc| {
+                sc.reply(Method::GetBlockchainInfo, tip());
+                sc.reply(
+                    Method::GetWalletInfo,
+                    json!({ "walletname": N, "private_keys_enabled": false, "descriptors": true,
+                            "scanning": { "duration": 60, "progress": 0.4271 }, "txcount": 0 }),
+                );
+            },
+            |a| {
+                balance(a);
+                assert!(has_label(
+                    a,
+                    "Bitcoin Core is scanning this setup's wallet: 42 %. Press Refresh when it has finished."
+                ));
+            },
+        ),
+        &mut failures,
+    );
+    run(
+        "Balance, item 7 (a read ended by row R14, check 6)".into(),
+        at_watching(
+            |sc| {
+                sc.reply(Method::GetBlockchainInfo, tip_syncing());
+            },
+            |a| {
+                balance(a);
+                assert!(has_label(
+                    a,
+                    "Your node is still syncing (block 10 of 20). Press Refresh when it has caught up."
+                ));
+            },
+        ),
+        &mut failures,
+    );
+    run(
+        "Balance, item 8 (no read since the run reached Watching)".into(),
+        at_watching(
+            |_| {},
+            |a| {
+                a.global::<ShellBridge>().invoke_navigate(Route::Balance);
+                assert!(has_label(a, "Press Refresh to read this setup's amounts."));
+            },
+        ),
+        &mut failures,
+    );
+
+    // ---- At rest: Receive and Send.
+    run(
+        "Receive, Address ready".into(),
+        at_watching(
+            |sc| {
+                add_balance_read(sc);
+                add_receive_read(sc);
+            },
+            |a| {
+                balance(a);
+                press(a, "Receive");
+                pump_until(a, "Receive's read", idle);
+                assert_eq!(a.global::<BalanceBridge>().get_address(), set().a0.as_str());
+            },
+        ),
+        &mut failures,
+    );
+    run(
+        "Receive, a read ended by row R14 (check 6)".into(),
+        at_watching(
+            |sc| {
+                add_balance_read(sc);
+                sc.reply(Method::GetBlockchainInfo, tip_syncing());
+            },
+            |a| {
+                balance(a);
+                press(a, "Receive");
+                pump_until(a, "Receive's read", idle);
+                assert!(has_label(
+                    a,
+                    "Your node is still syncing (block 10 of 20). Press Refresh when it has caught up."
+                ));
+            },
+        ),
+        &mut failures,
+    );
+    run(
+        "Send, with a Review".into(),
+        at_watching(
+            |sc| {
+                add_balance_read(sc);
+                add_build(sc);
+            },
+            |a| {
+                balance(a);
+                send_filled(a);
+                press(a, "Build PSBT");
+                pump_until(a, "the Build", idle);
+                assert!(a.global::<SendBridge>().get_has_review());
+            },
+        ),
+        &mut failures,
+    );
+    run(
+        "Send, a Build ended by row R14 (check 6)".into(),
+        at_watching(
+            |sc| {
+                add_balance_read(sc);
+                sc.reply(Method::GetBlockchainInfo, tip_syncing());
+            },
+            |a| {
+                balance(a);
+                send_filled(a);
+                press(a, "Build PSBT");
+                pump_until(a, "the Build", idle);
+                assert!(has_label(
+                    a,
+                    "Your node is still syncing (block 10 of 20). Press Build PSBT when it has caught up."
+                ));
+            },
+        ),
+        &mut failures,
+    );
+
+    // ---- In progress: a job held at its first call.
+    {
+        let sc = ScriptedCore::new();
+        sc.cookie("__cookie__:aaaa");
+        let go = sc.hold();
+        let sc = sc.synced(now());
+        run(
+            "in progress: a Connect from the Node screen (its getnetworkinfo)".into(),
+            held_job(sc, go, Method::GetNetworkInfo, 1, |a| {
+                open_node_screen(a);
+                press(a, "Connect");
+            }),
+            &mut failures,
+        );
+    }
+    {
+        let sc = ScriptedCore::new().synced(now());
+        let go = sc.hold();
+        add_check(&sc);
+        run(
+            "in progress: a Check's getblockchaininfo".into(),
+            held_job(sc, go, Method::GetBlockchainInfo, 2, |a| {
+                start_up(a);
+                restore_step5(a);
+                press(a, "Check");
+            }),
+            &mut failures,
+        );
+    }
+    {
+        let sc = ScriptedCore::new().synced(now());
+        let go = sc.hold();
+        sc.reply(Method::GetBlockchainInfo, tip());
+        run(
+            "in progress: a Mint's getblockchaininfo".into(),
+            held_job(sc, go, Method::GetBlockchainInfo, 2, |a| {
+                start_up(a);
+                create_step4(a);
+                press(a, "Mint");
+            }),
+            &mut failures,
+        );
+    }
+    {
+        let go_slot: Rc<std::cell::RefCell<Option<Go>>> = Rc::default();
+        let g = go_slot.clone();
+        let sc = to_watching_script(move |sc| {
+            *g.borrow_mut() = Some(sc.hold());
+            add_balance_read(sc);
+        });
+        let go = go_slot.borrow_mut().take().unwrap();
+        run(
+            "in progress: a Balance read's getblockchaininfo".into(),
+            held_job(sc, go, Method::GetBlockchainInfo, 3, |a| {
+                start_up(a);
+                watching(a);
+                press(a, "Continue");
+            }),
+            &mut failures,
+        );
+    }
+    {
+        let go_slot: Rc<std::cell::RefCell<Option<Go>>> = Rc::default();
+        let g = go_slot.clone();
+        let sc = to_watching_script(move |sc| {
+            add_balance_read(sc);
+            *g.borrow_mut() = Some(sc.hold());
+            add_receive_read(sc);
+        });
+        let go = go_slot.borrow_mut().take().unwrap();
+        run(
+            "in progress: a Receive read's getblockchaininfo".into(),
+            held_job(sc, go, Method::GetBlockchainInfo, 4, |a| {
+                start_up(a);
+                watching(a);
+                balance(a);
+                press(a, "Receive");
+            }),
+            &mut failures,
+        );
+    }
+    {
+        let go_slot: Rc<std::cell::RefCell<Option<Go>>> = Rc::default();
+        let g = go_slot.clone();
+        let sc = to_watching_script(move |sc| {
+            add_balance_read(sc);
+            *g.borrow_mut() = Some(sc.hold());
+            add_build(sc);
+        });
+        let go = go_slot.borrow_mut().take().unwrap();
+        run(
+            "in progress: a Build's getblockchaininfo".into(),
+            held_job(sc, go, Method::GetBlockchainInfo, 4, |a| {
+                start_up(a);
+                watching(a);
+                balance(a);
+                send_filled(a);
+                press(a, "Build PSBT");
+            }),
+            &mut failures,
+        );
+    }
+
+    // ---- In progress: a run.
+    {
+        let sc = ScriptedCore::new().synced(now());
+        add_check(&sc);
+        sc.reply(Method::ListWallets, json!([]));
+        sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
+        let clock = TestClock::default();
+        let app = app_with(&sc, &clock);
+        start_up(&app);
+        checked(&app);
+        press(&app, "Watch this setup");
+        pump_until(&app, "the wallet-file screen", |a| {
+            a.global::<RestoreBridge>().get_s6_kind() == 2
+        });
+        run(
+            "in progress: a run waiting at item 3's wallet-file screen".into(),
+            Case {
+                app,
+                sc,
+                clock,
+                elapsed: false,
+                go: None,
+            },
+            &mut failures,
+        );
+    }
+    for (held, what) in [
+        (Held::Rescan, "while item 5c's rescan runs"),
+        (Held::Import, "while an import runs"),
+        (Held::Item7, "during an item 7 pass after an import"),
+    ] {
+        let (app, sc, clock, go) = held_run(held);
+        run(
+            format!("in progress: Restore step 6 {what}"),
+            Case {
+                app,
+                sc,
+                clock,
+                elapsed: true,
+                go: Some(go),
+            },
+            &mut failures,
+        );
+    }
+    // Balance, Receive and Send showing item 3's rescan text and item 4's
+    // run line (the navigate hook: their screens are not reachable from step
+    // 6 while a run is in progress).
+    for (held, item) in [
+        (Held::Rescan, "item 3's rescan text"),
+        (Held::Import, "item 4's run line"),
+    ] {
+        for (screen_name, r) in [
+            ("Balance", Route::Balance),
+            ("Receive", Route::RoundReceive),
+            ("Send", Route::RoundSend),
+        ] {
+            let (app, sc, clock, go) = held_run(held);
+            let b = app.global::<BalanceBridge>();
+            match r {
+                Route::Balance => b.invoke_opened(),
+                Route::RoundReceive => b.invoke_receive_opened(),
+                _ => b.invoke_send_opened(),
+            }
+            app.global::<ShellBridge>().invoke_navigate(r);
+            let rescan = held == Held::Rescan;
+            assert_eq!(
+                has_label(
+                    &app,
+                    "Bitcoin Core is scanning the whole chain for this setup's wallet again, as you \
+                     asked (hours without `-blockfilterindex=1`). Amounts and addresses show when it \
+                     ends."
+                ),
+                rescan,
+                "{screen_name}, {item}"
+            );
+            if !rescan {
+                assert!(
+                    has_label(&app, "Amounts show when it ends."),
+                    "{screen_name}, {item}"
+                );
+            }
+            run(
+                format!("in progress: {screen_name} showing {item}"),
+                Case {
+                    app,
+                    sc,
+                    clock,
+                    elapsed: true,
+                    go: Some(go),
+                },
+                &mut failures,
+            );
+        }
+    }
+
+    // ---- The source scan: no timer but the round's two, and the base's.
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let four = ["thread::sleep", "recv_timeout", "slint::Timer", "Timer::"];
+    // FOLLOWUPS gui-plan-d24-r2-deferred-minors tests M-4 and
+    // gui-plan-d24-r1 tests N-1: a timer reached without `Timer::`, and
+    // `park_timeout`, `wait_timeout` (`Condvar`), `recv_deadline`.
+    let wider = |l: &str| {
+        four.iter().any(|p| l.contains(p))
+            || word(l, "Timer")
+            || [
+                "TimerMode",
+                "sleep(",
+                "park_timeout",
+                "wait_timeout",
+                "recv_deadline",
+            ]
+            .iter()
+            .any(|p| l.contains(p))
+    };
+    let mut entries: Vec<PathBuf> = Vec::new();
+    walk(&src, &mut entries);
+    entries.sort();
+    let mut found_four = Vec::new();
+    let mut found_wide = Vec::new();
+    for p in &entries {
+        let name = p.strip_prefix(&src).unwrap().display().to_string();
+        let text = std::fs::read_to_string(p).unwrap();
+        let n4 = text
+            .lines()
+            .filter(|l| four.iter().any(|f| l.contains(f)))
+            .count();
+        let nw = text.lines().filter(|l| wider(l)).count();
+        if n4 > 0 {
+            found_four.push((name.clone(), n4));
+        }
+        if nw > 0 {
+            found_wide.push((name, nw));
+        }
+    }
+    let base = |found: &[(String, usize)], child: usize, launcher: usize| -> Vec<String> {
+        found
+            .iter()
+            .filter(|(f, _)| f != "round_timers.rs")
+            .filter(|(f, n)| {
+                !((f == "child.rs" && *n == child) || (f == "launcher.rs" && *n == launcher))
+            })
+            .map(|(f, n)| format!("{f}: {n} timer lines"))
+            .collect()
+    };
+    // `child.rs` 5 and `launcher.rs` 4 at b11fae88 (`scripts/plan-d23-timers.py`).
+    let extra = base(&found_four, 5, 4);
+    if !extra.is_empty() {
+        failures.push(format!(
+            "timers under crates/mr-gui/src/ outside round_timers.rs and the base's (the four patterns): {extra:?}"
+        ));
+    }
+    // The wider patterns at b11fae88: `child.rs` 6 and `launcher.rs` 4.
+    let extra = base(&found_wide, 6, 4);
+    if !extra.is_empty() {
+        failures.push(format!(
+            "timers under crates/mr-gui/src/ outside round_timers.rs and the base's (the wider patterns): {extra:?}"
+        ));
+    }
+    let ui = Path::new(env!("CARGO_MANIFEST_DIR")).join("ui");
+    let mut slints = Vec::new();
+    walk(&ui, &mut slints);
+    for p in slints {
+        let text = std::fs::read_to_string(&p).unwrap_or_default();
+        for (i, l) in text.lines().enumerate() {
+            let code = l.split("//").next().unwrap_or("");
+            if let Some(at) = code.find("Timer")
+                && word(code, "Timer")
+                && code[at + "Timer".len()..].trim_start().starts_with('{')
+            {
+                failures.push(format!("{}:{}: a Slint Timer element", p.display(), i + 1));
+            }
+        }
+    }
+
+    assert_eq!(ran.len(), 59, "the cases that ran: {ran:#?}");
+    assert!(
+        failures.is_empty(),
+        "{} of {} cases failed:\n{}",
+        failures.len(),
+        ran.len(),
+        failures.join("\n")
+    );
+}
+
+// ---- Rows added by the implementer ---------------------------------------------
+
+/// Added row (FOLLOWUPS `gui-plan-d23-r1-deferred-minors` tests M-1): the
+/// seed rule on every field of every round screen (UI §4.6.1 "No other
+/// field takes a seed"), each refused and cleared with the rule's text.
+/// Secret-handling class: it never gates (operator ruling 2026-08-27).
+#[test]
+fn round_fields_take_seed_rule() {
+    let mut failures = Vec::new();
+    let mut fields: Vec<String> = Vec::new();
+    tour(|name, app| {
+        // Send's fields are tried at "Send"; an edit on the Review would
+        // drop the PSBT the tour saves next (§12.3 Build).
+        if name == "Send, a Review" {
+            return;
+        }
+        let inputs: Vec<ElementHandle> = ElementHandle::find_by_element_type_name(app, "TextInput")
+            .filter(|e| e.accessible_role() == Some(AccessibleRole::TextInput))
+            .filter(|e| e.accessible_enabled() != Some(false))
+            .collect();
+        for e in inputs {
+            let label = e.accessible_label().unwrap_or_default().to_string();
+            let old = e.accessible_value().unwrap_or_default();
+            e.set_accessible_value(SEED_WORDS);
+            let now = e.accessible_value().unwrap_or_default();
+            if !now.is_empty() {
+                failures.push(format!("{name}: {label:?} kept {now:?}"));
+            }
+            if !has_label(app, SEED_TEXT) {
+                failures.push(format!("{name}: {label:?} shows no seed-rule text"));
+            }
+            e.set_accessible_value(old);
+            fields.push(format!("{name}: {label}"));
+        }
+    });
+    for want in [
+        "Node screen, Synced: Port",
+        "Node screen, Synced: Cookie file",
+        "Create step 2: Name",
+        "Create, the save dialog: ",
+        "Restore step 2: Card strings",
+        "Restore step 3: Plate",
+        "Restore step 4: Seat check",
+        "Send: ",
+        "Send, the save dialog: ",
+    ] {
+        assert!(
+            fields.iter().any(|f| f.starts_with(want)),
+            "no field tried on {want:?}: {fields:#?}"
+        );
+    }
+    assert!(
+        failures.is_empty(),
+        "fields that take seed words:\n{}",
+        failures.join("\n")
+    );
+}
+
+/// Added row (FOLLOWUPS `gui-d23-1-whole-diff-deferred-minors` M-4, which
+/// names D23-8 its backstop): the panel "What mr printed" at the widget
+/// (UI §4.1.1): a `mr: ` line also shows at the panel's top as an amber
+/// notice with its warning icon, a `warning: ` line has the amber icon, a
+/// plain line has none, and the lines are selectable text (one read-only
+/// text input holding them all, not labels: walk1 I-1).
+#[test]
+fn mr_panel_widget_lines() {
+    use mr_gui::ui::RoundPartsWindow;
+    use refugium_view::mr_panel::{LegendContext, Panel};
+    init();
+    let w = RoundPartsWindow::new().unwrap();
+    w.window().set_size(slint::LogicalSize::new(900.0, 900.0));
+    mr_gui::round_fields::install(&w, Rc::new(mr_gui::clipboard::SystemClipboard::default()));
+    let panel = Panel::new(
+        "set id: c28a084c0fcb06a1\n",
+        "",
+        "warning: key @0 alone spends now\nmr: no --keys\n",
+    );
+    w.set_panel(mr_gui::round_fields::panel_view(
+        &panel,
+        LegendContext::Default,
+    ));
+    w.show().unwrap();
+    let boxes = |type_name: &str| -> Vec<(f32, f32, f32, f32)> {
+        ElementHandle::find_by_element_type_name(&w, type_name)
+            .map(|e| {
+                let p = e.absolute_position();
+                let s = e.size();
+                (p.x, p.y, s.width, s.height)
+            })
+            .collect()
+    };
+    let inside = |outer: (f32, f32, f32, f32), inner: (f32, f32, f32, f32)| {
+        inner.0 >= outer.0 - 0.5
+            && inner.1 >= outer.1 - 0.5
+            && inner.0 + inner.2 <= outer.0 + outer.2 + 0.5
+            && inner.1 + inner.3 <= outer.1 + outer.3 + 0.5
+    };
+    let icons = boxes("Icon");
+    let bx = |e: &ElementHandle| {
+        let p = e.absolute_position();
+        let s = e.size();
+        (p.x, p.y, s.width, s.height)
+    };
+    // The lines: one selectable text, in order, verbatim.
+    let lines = [
+        "set id: c28a084c0fcb06a1",
+        "warning: key @0 alone spends now",
+        "mr: no --keys",
+    ];
+    let text = lines.join("\n");
+    let e = ElementHandle::find_by_accessible_label(&w, &text)
+        .find(|e| e.type_name().as_deref() == Some("TextInput"))
+        .expect("the lines are one selectable text");
+    assert_eq!(e.accessible_read_only(), Some(true), "read-only");
+    assert_eq!(e.accessible_value().as_deref(), Some(text.as_str()));
+    let text_box = bx(&e);
+    // The warning icon on the `warning: ` line's band only: a band per
+    // line, top to bottom.
+    let rows = boxes("PanelRow");
+    assert_eq!(rows.len(), lines.len(), "a band per line");
+    let mut line_boxes = Vec::new();
+    for (line, row) in lines.iter().zip(&rows) {
+        let has_icon = icons.iter().any(|i| inside(*row, *i));
+        assert_eq!(
+            has_icon,
+            line.starts_with("warning: "),
+            "{line:?}: the amber warning icon"
+        );
+        line_boxes.push((line, *row));
+    }
+    assert!(
+        (rows[0].1 - text_box.1).abs() < 0.5,
+        "the bands start at the text's top"
+    );
+    // The `mr: ` line at the panel's top: an amber notice with its icon,
+    // above the panel's lines.
+    let notices = boxes("ActionNotice");
+    let top = ElementHandle::find_by_accessible_label(&w, "mr: no --keys")
+        .find(|e| e.type_name().as_deref() == Some("Text"))
+        .expect("the failure line at the panel's top");
+    let tb = bx(&top);
+    let notice = notices
+        .iter()
+        .find(|n| inside(**n, tb))
+        .expect("the failure line is an amber notice (ActionNotice)");
+    assert!(
+        icons.iter().any(|i| inside(*notice, *i)),
+        "the notice's warning icon"
+    );
+    let first_line = line_boxes.iter().map(|(_, b)| b.1).fold(f32::MAX, f32::min);
+    assert!(tb.1 < first_line, "the notice is above the panel's lines");
+}
+
+/// Whether `word` occurs in `line` as a whole word (`\bword\b`).
+fn word(line: &str, word: &str) -> bool {
+    let b = line.as_bytes();
+    let is_w = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
+    let mut from = 0;
+    while let Some(at) = line[from..].find(word) {
+        let s = from + at;
+        let e = s + word.len();
+        let before = s == 0 || !is_w(b[s - 1]);
+        let after = e >= b.len() || !is_w(b[e]);
+        if before && after {
+            return true;
+        }
+        from = e;
+    }
+    false
+}
+
+/// Every file under `dir`.
+fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+    for e in std::fs::read_dir(dir).unwrap() {
+        let p = e.unwrap().path();
+        if p.is_dir() {
+            walk(&p, out);
+        } else {
+            out.push(p);
+        }
+    }
+}
+
+// ---- walk1 I-1, M-1 to M-3: the signet walk's fixes --------------------------
+
+/// The window sizes the walk's keyboard reach is checked at: the walk's
+/// 1512 x 1230, the narrow window the keyboard-reach tests use
+/// (`mr_gui::screenshot::NARROW`, tests/scroll.rs), and the AppWindow's own
+/// minimum, 360 x 560 (walk1-im STOP 2; added with walk1 N-8, which stacks
+/// the step rail above the page on a narrow window).
+const WALK1_SIZES: [(f32, f32); 3] = [(1512.0, 1230.0), (720.0, 1080.0), (MIN_W, MIN_H)];
+
+/// The AppWindow's minimum size (`min-width`, `min-height`, ui/shell.slint).
+const MIN_W: f32 = 360.0;
+const MIN_H: f32 = 560.0;
+
+/// The scrolled content's area: below the flow's header, above the footer.
+fn content_area(app: &AppWindow) -> Result<(f32, f32), String> {
+    let edge = |name: &str| {
+        ElementHandle::find_by_element_type_name(app, name)
+            .next()
+            .ok_or_else(|| format!("no {name} on {:?}", route(app)))
+    };
+    let h = edge("StartFlowHeader")?;
+    let top = h.absolute_position().y + h.size().height;
+    let bottom = edge("Footer")?.absolute_position().y;
+    Ok((top, bottom))
+}
+
+/// Run the window's queued work once (a `changed` handler included).
+fn pump_once() {
+    slint::quit_event_loop().unwrap();
+    slint::run_event_loop_until_quit().unwrap();
+}
+
+/// Tab from the window's start until the ring is on `target`. Returns the
+/// labels focused, in order, ending with `target`, and each Tab whose ring
+/// was not in view (inside the content area; for a stop taller than that
+/// area, its top inside it).
+fn tab_until(
+    app: &AppWindow,
+    target: &str,
+    max: usize,
+) -> Result<(Vec<String>, Vec<String>), String> {
+    let mut seen = Vec::new();
+    let mut out_of_view = Vec::new();
+    for _ in 0..max {
+        common::tab(app.window());
+        pump_once();
+        pump_once();
+        let n = focused(app)
+            .map_err(|e| format!("after Tab {}: {e}; seen {seen:?}", seen.len() + 1))?;
+        let (top, bottom) = content_area(app)?;
+        let ring = common::focus_rings(app)[0];
+        let off = if ring.3 > bottom - top {
+            ring.1 < top - 0.5 || ring.1 > bottom - 40.0
+        } else {
+            ring.1 < top - 0.5 || ring.1 + ring.3 > bottom + 0.5
+        };
+        if n.label != "Back to start" && off {
+            out_of_view.push(format!(
+                "Tab {}: the ring on {:?} at {ring:?} is outside the content area {top}..{bottom}",
+                seen.len() + 1,
+                n.label
+            ));
+        }
+        seen.push(n.label.clone());
+        if n.label == target {
+            return Ok((seen, out_of_view));
+        }
+    }
+    Err(format!(
+        "{target:?} not reached in {max} Tabs; seen {seen:?}"
+    ))
+}
+
+/// The Tabs from the first "Copy all" to `target`, against the bound: each
+/// panel costs two stops, its "Copy all" and its one text, so `target` is
+/// reached within two Tabs per "Copy all" passed. Then every ring on the way
+/// must have been in view.
+fn copy_all_reach(app: &AppWindow, target: &str) -> Result<(), String> {
+    let (seen, out_of_view) = tab_until(app, target, 400)?;
+    let first = seen
+        .iter()
+        .position(|l| l == "Copy all")
+        .ok_or_else(|| format!("no \"Copy all\" before {target:?}: {seen:?}"))?;
+    let presses = seen.len() - 1 - first;
+    let panels = seen[first..].iter().filter(|l| *l == "Copy all").count();
+    if presses > 2 * panels {
+        return Err(format!(
+            "{target:?} took {presses} Tabs from the first \"Copy all\" past {panels} panel(s) \
+             (bound {})",
+            2 * panels
+        ));
+    }
+    if !out_of_view.is_empty() {
+        return Err(format!("rings out of view: {out_of_view:?}"));
+    }
+    Ok(())
+}
+
+/// Create step 4 Minted with UI §8.3's example card, on a fresh window.
+fn minted_example() -> AppWindow {
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    create_step4(&app);
+    sc.reply(Method::GetBlockchainInfo, tip());
+    press(&app, "Mint");
+    pump_until(&app, "the Mint", idle);
+    let c = app.global::<CreateBridge>();
+    assert!(c.get_minted(), "not Minted: {}", c.get_job_text());
+    assert_eq!(c.get_set_id(), "c28a084c0fcb06a1", "the §8.3 example card");
+    app
+}
+
+/// Restore step 5 Checked with the restore set, on a fresh window.
+fn checked_restore_set() -> AppWindow {
+    let sc = ScriptedCore::new().synced(now());
+    add_check(&sc);
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    checked(&app);
+    app
+}
+
+#[test]
+fn walk1_i1_save_by_tab_from_copy_all() {
+    let mut failures = Vec::new();
+    for (w, h) in WALK1_SIZES {
+        let app = minted_example();
+        app.window().set_size(slint::LogicalSize::new(w, h));
+        match copy_all_reach(&app, "Save as text file…") {
+            Ok(()) => {}
+            Err(e) => failures.push(format!("Create step 4 at {w}x{h}: {e}")),
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "\"Save as text file…\" by Tab from \"Copy all\" (UI §5.5, §8.3):\n{}",
+        failures.join("\n")
+    );
+}
+
+#[test]
+fn walk1_i1_watch_by_tab_from_copy_all() {
+    let mut failures = Vec::new();
+    for (w, h) in WALK1_SIZES {
+        let app = checked_restore_set();
+        app.window().set_size(slint::LogicalSize::new(w, h));
+        match copy_all_reach(&app, "Watch this setup") {
+            Ok(()) => {}
+            Err(e) => failures.push(format!("Restore step 5 at {w}x{h}: {e}")),
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "\"Watch this setup\" by Tab from \"Copy all\" (UI §5.5, §12.1):\n{}",
+        failures.join("\n")
+    );
+}
+
+#[test]
+fn walk1_i1_one_stop_per_panel() {
+    // Every screen of the tour: the selectable texts that take Tab focus are
+    // at most one per panel (its "Copy all") and one for Send's Review.
+    let mut failures = Vec::new();
+    tour(|name, app| {
+        let nodes = common::dump(app);
+        let texts = nodes
+            .iter()
+            .filter(|n| n.role == AccessibleRole::Text && n.type_name == "TextInput")
+            .count();
+        let panels = nodes
+            .iter()
+            .filter(|n| n.role == AccessibleRole::Button && n.label == "Copy all")
+            .count();
+        let review = usize::from(
+            route(app) == Route::RoundSend && app.global::<SendBridge>().get_has_review(),
+        );
+        if texts > panels + review {
+            failures.push(format!(
+                "{name}: {texts} selectable text stops for {panels} panel(s) and {review} Review"
+            ));
+        }
+    });
+    assert!(
+        failures.is_empty(),
+        "one Tab stop per panel (walk1 I-1):\n{}",
+        failures.join("\n")
+    );
+}
+
+/// The panel's lines in one read-only text input, the warning icon on the
+/// `warning: ` line's band, at that line's height (walk1 I-1).
+#[test]
+fn walk1_i1_panel_text_and_icons() {
+    use mr_gui::ui::RoundPartsWindow;
+    use refugium_view::mr_panel::{LegendContext, Panel};
+    init();
+    let w = RoundPartsWindow::new().unwrap();
+    w.window().set_size(slint::LogicalSize::new(420.0, 900.0));
+    mr_gui::round_fields::install(&w, Rc::new(mr_gui::clipboard::SystemClipboard::default()));
+    // A token with no space in it, longer than the panel is wide (mr's
+    // `printf` lines carry one), and a long warning line.
+    let token = format!(
+        "printf '%s\\n' '[{}]'",
+        "{\"desc\":\"wsh(pk(tpubD6NzVbkrYhZ4X))\"},".repeat(12)
+    );
+    let long = "warning: key @0 alone spends now; the heir's key spends from height 1,260,000 \
+                (about 2042-10-04) and every later epoch of this card";
+    let panel = Panel::new(
+        &format!("set id: c28a084c0fcb06a1\ncard digest: 7cd98b1f15bf0b1b\n{token}\n"),
+        "",
+        &format!("{long}\nmr: no --keys\n"),
+    );
+    w.set_panel(mr_gui::round_fields::panel_view(
+        &panel,
+        LegendContext::Default,
+    ));
+    w.show().unwrap();
+    let all = panel.copy_all();
+    let inputs: Vec<ElementHandle> = ElementHandle::find_by_element_type_name(&w, "TextInput")
+        .filter(|e| e.accessible_read_only() == Some(true))
+        .collect();
+    assert_eq!(inputs.len(), 1, "one read-only text input for the panel");
+    let input = &inputs[0];
+    assert_eq!(input.accessible_value().as_deref(), Some(all.as_str()));
+    // Inside the window: nothing pushes the panel wider than it.
+    let right = input.absolute_position().x + input.size().width;
+    assert!(
+        right <= 420.5,
+        "the panel's text reaches x = {right}, past the window"
+    );
+    let bands: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(&w, "PanelRow").collect();
+    assert_eq!(bands.len(), 5, "a band per line");
+    // The bands stack over the text input, line by line: together exactly
+    // its height, so each band's top is its line's top.
+    let ip = input.absolute_position();
+    let total: f32 = bands.iter().map(|b| b.size().height).sum();
+    assert!(
+        (total - input.size().height).abs() < 0.5,
+        "the bands' heights {total} vs the text's {}",
+        input.size().height
+    );
+    assert!((bands[0].absolute_position().y - ip.y).abs() < 0.5);
+    // The token and the long warning line wrap at this width: their bands
+    // are taller.
+    assert!(
+        bands[2].size().height > bands[0].size().height * 3.0,
+        "the token wraps"
+    );
+    assert!(
+        bands[3].size().height > bands[0].size().height * 1.5,
+        "the long line wraps"
+    );
+    let icons: Vec<(f32, f32)> = ElementHandle::find_by_element_type_name(&w, "Icon")
+        .map(|e| (e.absolute_position().y, e.size().height))
+        .collect();
+    for (i, b) in bands.iter().enumerate() {
+        let (y, h) = (b.absolute_position().y, b.size().height);
+        let has = icons
+            .iter()
+            .any(|(iy, ih)| *iy >= y - 0.5 && iy + ih <= y + h + 0.5);
+        assert_eq!(has, i == 3, "band {i}: the amber warning icon");
+    }
+}
+
+/// The stop after `n` in tree order (the Tab order on these screens).
+fn stop_after(app: &AppWindow, n: &Node) -> Node {
+    let all = stops(app);
+    let i = all
+        .iter()
+        .position(|s| key_of(s) == key_of(n))
+        .unwrap_or_else(|| panic!("{n:?} is not a stop"));
+    all[(i + 1) % all.len()].clone()
+}
+
+#[test]
+fn walk1_m1_pick_keeps_focus() {
+    // Create step 2, one row: pick a role, tick a seed letter and pick the
+    // heir's card, each with Space; the focus stays on that control, and
+    // Tab goes on to the same row's next stop.
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    to_start(&app);
+    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    let b = app.global::<CreateBridge>();
+    b.invoke_choose_preset("owner-heir".into());
+    assert!(b.invoke_open_step(2));
+    b.invoke_add_participant();
+    let mut failures = Vec::new();
+    for (label, role) in [
+        ("Heir", AccessibleRole::Tab),
+        ("B", AccessibleRole::Checkbox),
+        ("Open", AccessibleRole::Tab),
+    ] {
+        let mut before = None;
+        for _ in 0..200 {
+            common::tab(app.window());
+            match focused(&app) {
+                Ok(n) if n.label == label && n.role == role => {
+                    before = Some(n);
+                    break;
+                }
+                Ok(_) => {}
+                Err(e) => panic!("Tab to {label:?}: {e}"),
+            }
+        }
+        let before = before.unwrap_or_else(|| panic!("Tab never reached {label:?}"));
+        common::press(app.window(), " ");
+        pump_for(Duration::from_millis(20));
+        // The row's controls may move (its token appears with its role), so
+        // the control is told by its label and role.
+        let now = match focused(&app) {
+            Ok(n) if n.label == before.label && n.role == before.role => n,
+            other => {
+                failures.push(format!("Space on {label:?}: the focus is now {other:?}"));
+                continue;
+            }
+        };
+        let next = stop_after(&app, &now);
+        common::tab(app.window());
+        match focused(&app) {
+            Ok(n) if key_of(&n) == key_of(&next) => {}
+            other => failures.push(format!(
+                "Tab after Space on {label:?}: {other:?}, not the row's next stop {:?}",
+                next.label
+            )),
+        }
+    }
+    let row = slint::Model::row_data(&b.get_rows(), 0).unwrap();
+    assert!(row.is_heir, "the row took the role Heir");
+    assert!(
+        failures.is_empty(),
+        "keyboard focus after a pick (UI §5.5, walk1 M-1):\n{}",
+        failures.join("\n")
+    );
+}
+
+const RUN_LINE: &str = "Bitcoin Core is setting up this setup's wallet. Restore's card, plates and seat checks can change when it ends.";
+const RUN_WAITS_LINE: &str = "Refugium is waiting for your answer about Bitcoin Core's wallet file: open Restore, step 6, and press 'Create the wallet' or 'Back'. Restore's card, plates and seat checks can change after that.";
+
+/// Restore at item 3's screen (the wallet file), the run waiting for the
+/// holder's answer.
+fn at_wallet_file(sc: &ScriptedCore) -> AppWindow {
+    add_check(sc);
+    sc.reply(Method::ListWallets, json!([]));
+    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
+    let app = app_with(sc, &TestClock::default());
+    start_up(&app);
+    checked(&app);
+    press(&app, "Watch this setup");
+    pump_until(&app, "the wallet-file screen", |a| {
+        a.global::<RestoreBridge>().get_s6_kind() == 2
+    });
+    app
+}
+
+#[test]
+fn walk1_m2_wallet_file_wait_line() {
+    let sc = ScriptedCore::new().synced(now());
+    let app = at_wallet_file(&sc);
+    let r = app.global::<RestoreBridge>();
+    let mut failures = Vec::new();
+    // Steps 2 to 4 (row E2): their fields disabled, with the run's waiting
+    // line (D24-E5), never "Bitcoin Core is setting up …".
+    for step in [2, 3, 4] {
+        assert!(r.invoke_open_step(step));
+        if r.get_inputs_enabled() {
+            failures.push(format!("step {step}: the fields are enabled"));
+        }
+        if r.get_inputs_reason() != RUN_WAITS_LINE || !has_label(&app, RUN_WAITS_LINE) {
+            failures.push(format!(
+                "step {step}: the line is {:?}",
+                r.get_inputs_reason()
+            ));
+        }
+        if has_label(&app, RUN_LINE) {
+            failures.push(format!(
+                "step {step}: shows \"Bitcoin Core is setting up …\""
+            ));
+        }
+    }
+    // Step 5's Check and the Node screen's Connect: the same line.
+    assert!(r.invoke_open_step(5));
+    if r.get_check_reason() != RUN_WAITS_LINE {
+        failures.push(format!("Check: {:?}", r.get_check_reason()));
+    }
+    if app.global::<NodeBridge>().get_job_line() != RUN_WAITS_LINE {
+        failures.push(format!(
+            "the Node screen: {:?}",
+            app.global::<NodeBridge>().get_job_line()
+        ));
+    }
+    // "Back" at the wallet-file screen (row E8): the run ends, the line goes.
+    assert!(r.invoke_open_step(6));
+    press(&app, "Back");
+    assert_eq!(r.get_s6_kind(), 0, "Watch this setup again");
+    assert!(r.invoke_open_step(2));
+    if !r.get_inputs_enabled() || !r.get_inputs_reason().is_empty() {
+        failures.push(format!(
+            "after Back: enabled {}, line {:?}",
+            r.get_inputs_enabled(),
+            r.get_inputs_reason()
+        ));
+    }
+    assert!(
+        failures.is_empty(),
+        "a run waiting at the wallet-file screen (walk1 M-2, D24-E5):\n{}",
+        failures.join("\n")
+    );
+}
+
+#[test]
+fn walk1_m3_disabled_buttons_accessible_state() {
+    // Each button the walk found, disabled and then enabled; the testing
+    // backend reads what Slint puts in its AccessKit tree
+    // (tests/atspi_state.rs checks the AT-SPI side).
+    let sc = ScriptedCore::new().synced(now());
+    add_check(&sc);
+    sc.reply(Method::ListWallets, json!([]));
+    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    let mut failures = Vec::new();
+    let mut want = |app: &AppWindow, label: &str, enabled: bool, when: &str| match by_role(
+        app,
+        AccessibleRole::Button,
+        label,
+    ) {
+        Some(e) if e.accessible_enabled() == Some(enabled) => {}
+        Some(e) => failures.push(format!(
+            "{label:?} {when}: accessible enabled {:?}, want {enabled}",
+            e.accessible_enabled()
+        )),
+        None => failures.push(format!("{label:?} {when}: no such button")),
+    };
+    create_step4(&app);
+    want(&app, "Mint", true, "with the keys given");
+    restore_step5(&app);
+    want(&app, "Watch this setup", false, "before a Check");
+    want(&app, "Check", true, "before a Check");
+    press(&app, "Check");
+    pump_until(&app, "the Check", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
+    });
+    want(&app, "Watch this setup", true, "after a Check");
+    press(&app, "Watch this setup");
+    pump_until(&app, "the wallet-file screen", |a| {
+        a.global::<RestoreBridge>().get_s6_kind() == 2
+    });
+    let r = app.global::<RestoreBridge>();
+    assert!(r.invoke_open_step(5));
+    want(&app, "Check", false, "while the run waits");
+    to_start(&app);
+    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    let c = app.global::<CreateBridge>();
+    assert!(c.invoke_open_step(4));
+    want(&app, "Mint", false, "while a Restore run waits");
+    to_start(&app);
+    by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+    assert!(r.invoke_open_step(6));
+    press(&app, "Back");
+    to_start(&app);
+    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    assert!(c.invoke_open_step(4));
+    want(&app, "Mint", true, "after the run ended");
+    sc.reply(Method::GetBlockchainInfo, tip());
+    press(&app, "Mint");
+    pump_until(&app, "the Mint", idle);
+    assert!(c.get_minted(), "not Minted: {}", c.get_job_text());
+    want(&app, "Print…", false, "on a Minted card");
+    want(&app, "Save as text file…", true, "on a Minted card");
+    assert!(
+        failures.is_empty(),
+        "disabled buttons report disabled (UI §5.5, walk1 M-3):\n{}",
+        failures.join("\n")
+    );
+}
+
+// ---- walk1 N-1 to N-8: the signet walk's Nits ----------------------------------
+
+/// The open step's heading (`Section`): exactly one on screen.
+fn step_heading(app: &AppWindow) -> Result<ElementHandle, String> {
+    let mut found: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(app, "Section").collect();
+    if found.len() != 1 {
+        return Err(format!(
+            "{} step headings in view (none: the page is scrolled past it)",
+            found.len()
+        ));
+    }
+    Ok(found.remove(0))
+}
+
+/// The open step's heading is `title`, at the top of the page: inside the
+/// content area, within 40 px of its top (the page's padding).
+fn opens_at_top(app: &AppWindow, title: &str) -> Result<(), String> {
+    // The window runs its change handlers (a step's `changed`) once per
+    // event loop turn; the testing backend's mock time runs them here.
+    i_slint_backend_testing::mock_elapsed_time(Duration::ZERO);
+    pump_once();
+    let h = step_heading(app)?;
+    let label = h.accessible_label().unwrap_or_default().to_string();
+    if label != title {
+        return Err(format!("the step heading is {label:?}, not {title:?}"));
+    }
+    let (top, _) = content_area(app)?;
+    let y = h.absolute_position().y;
+    if y < top - 0.5 || y > top + 40.0 {
+        return Err(format!(
+            "{title:?} opens with its heading at y {y}, the page's top at {top}"
+        ));
+    }
+    Ok(())
+}
+
+/// Tab to `label`, scrolling the page to it (the walk's way to the bottom
+/// of a long step).
+fn tab_to(app: &AppWindow, label: &str) -> Result<(), String> {
+    tab_until(app, label, 400).map(|_| ())
+}
+
+/// The window sizes the walk's Nits are checked at: a short window, so a
+/// long step scrolls; a mid width, where amber notices measured a line short
+/// left Create step 4 Minted's "Continue" out of reach (walk1 N-8); and the
+/// AppWindow's minimum size.
+const N_SIZES: [(f32, f32); 3] = [(1512.0, 700.0), (1000.0, 700.0), (MIN_W, MIN_H)];
+
+#[test]
+fn walk1_n1_steps_open_at_top() {
+    // walk1 N-1: Create step 5 opened at step 4's scroll position. Every
+    // step of Create and Restore opens with its first line at the page's
+    // top, whether opened by Continue (pressed with Space after Tab, as in
+    // the walk) or by the step rail (`open-step`, which the rail calls).
+    let mut failures = Vec::new();
+    for (w, h) in N_SIZES {
+        let at = format!("{w}x{h}");
+        let app = minted_example();
+        app.window().set_size(slint::LogicalSize::new(w, h));
+        let c = app.global::<CreateBridge>();
+        let r = (|| {
+            tab_to(&app, "Continue")?;
+            common::press(app.window(), " ");
+            opens_at_top(&app, "Plate plan").map_err(|e| format!("Continue to step 5: {e}"))?;
+            assert!(c.invoke_open_step(4));
+            tab_to(&app, "Continue")?;
+            assert!(c.invoke_open_step(2));
+            opens_at_top(&app, "People and roles").map_err(|e| format!("rail to step 2: {e}"))
+        })();
+        if let Err(e) = r {
+            failures.push(format!("Create at {at}: {e}"));
+        }
+
+        let app = checked_restore_set();
+        app.window().set_size(slint::LogicalSize::new(w, h));
+        let rb = app.global::<RestoreBridge>();
+        let r = (|| {
+            tab_to(&app, "Back")?;
+            assert!(rb.invoke_open_step(3));
+            opens_at_top(&app, "Plates").map_err(|e| format!("rail to step 3: {e}"))?;
+            assert!(rb.invoke_open_step(4));
+            tab_to(&app, "Continue")?;
+            common::press(app.window(), " ");
+            opens_at_top(&app, "Check").map_err(|e| format!("Continue to step 5: {e}"))
+        })();
+        if let Err(e) = r {
+            failures.push(format!("Restore at {at}: {e}"));
+        }
+    }
+
+    // First open (whole-diff r1 I-1): a screen is created with its step
+    // already set (Create at 1; Restore at 2 when Synced), so no step change
+    // runs. The window is sized first, then the screen opened from the start
+    // screen. Tab then reaches the step's first control with every ring in
+    // view, clear of the status bar.
+    for (w, h) in NARROW_SIZES {
+        let at = format!("{w}x{h}");
+        let sc = ScriptedCore::new().synced(now());
+        let app = app_with(&sc, &TestClock::default());
+        start_up(&app);
+        app.window().set_size(slint::LogicalSize::new(w, h));
+        to_start(&app);
+        by_label(&app, "Create a setup").invoke_accessible_default_action();
+        assert_eq!(app.global::<CreateBridge>().get_step(), 1, "Create at {at}");
+        let r = opens_at_top(&app, "Setup")
+            .map_err(|e| format!("first open: {e}"))
+            .and_then(|()| tab_in_view(&app, "Guided"));
+        if let Err(e) = r {
+            failures.push(format!("Create at {at}: {e}"));
+        }
+        to_start(&app);
+        by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+        assert_eq!(
+            app.global::<RestoreBridge>().get_step(),
+            2,
+            "Restore at {at}"
+        );
+        let r = opens_at_top(&app, "Card")
+            .map_err(|e| format!("first open: {e}"))
+            .and_then(|()| tab_in_view(&app, refugium_view::restore::texts::CARD_LABEL));
+        if let Err(e) = r {
+            failures.push(format!("Restore at {at}: {e}"));
+        }
+    }
+
+    // Crossing the narrow threshold on an open, scrolled step (whole-diff r1
+    // I-1): from 1512 x 700 to each narrow size, and back.
+    for (w, h) in NARROW_SIZES {
+        let at = format!("{w}x{h}");
+        let app = minted_example();
+        if let Err(e) = crossings(&app, (w, h), "Check and mint") {
+            failures.push(format!("Create, 1512x700 and {at}: {e}"));
+        }
+        let app = checked_restore_set();
+        if let Err(e) = crossings(&app, (w, h), "Check") {
+            failures.push(format!("Restore, 1512x700 and {at}: {e}"));
+        }
+    }
+    // A step the holder has scrolled stays scrolled when the window resizes
+    // without crossing the threshold, though the stacked rail rewraps and
+    // the step's top moves.
+    let app = minted_example();
+    app.window().set_size(slint::LogicalSize::new(959.0, 625.0));
+    let r = opens_at_top(&app, "Check and mint")
+        .and_then(|()| scroll_down(&app, (959.0, 625.0), "Check and mint"))
+        .and_then(|()| {
+            app.window().set_size(slint::LogicalSize::new(MIN_W, MIN_H));
+            match opens_at_top(&app, "Check and mint") {
+                Ok(()) => Err("the scrolled step jumped back to its top".to_owned()),
+                Err(_) => Ok(()),
+            }
+        });
+    if let Err(e) = r {
+        failures.push(format!("Create, scrolled at 959x625, then 360x560: {e}"));
+    }
+    assert!(
+        failures.is_empty(),
+        "each step opens at its top (walk1 N-1):\n{}",
+        failures.join("\n")
+    );
+}
+
+/// Narrow windows (under `Theme.narrow-below`, 960 px, where the step rail
+/// stacks above the step): the AppWindow's minimum, and the widest narrow
+/// width at a short height.
+const NARROW_SIZES: [(f32, f32); 2] = [(MIN_W, MIN_H), (959.0, 625.0)];
+
+/// The wide window the threshold crossings start from.
+const WIDE: (f32, f32) = (1512.0, 700.0);
+
+/// Tab to `label` with every ring on the way in view (inside the content
+/// area, clear of the status bar).
+fn tab_in_view(app: &AppWindow, label: &str) -> Result<(), String> {
+    let (_, out_of_view) = tab_until(app, label, 400)?;
+    if out_of_view.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "Tab to {label:?}: rings out of view: {out_of_view:?}"
+        ))
+    }
+}
+
+/// Scroll the page down with the wheel at a window of `size`, so the open
+/// step's heading leaves the page's top.
+fn scroll_down(app: &AppWindow, size: (f32, f32), title: &str) -> Result<(), String> {
+    let at = slint::LogicalPosition::new(size.0 - 40.0, size.1 / 2.0);
+    for _ in 0..10 {
+        app.window().dispatch_event(WindowEvent::PointerScrolled {
+            position: at,
+            delta_x: 0.0,
+            delta_y: -600.0,
+        });
+    }
+    match opens_at_top(app, title) {
+        Ok(()) => Err(format!(
+            "{title:?} still at the page's top after scrolling down"
+        )),
+        Err(_) => Ok(()),
+    }
+}
+
+/// The open step, scrolled down at 1512 x 700, opens at its top when the
+/// window narrows to `narrow`; scrolled down again, it opens at its top when
+/// the window widens back.
+fn crossings(app: &AppWindow, narrow: (f32, f32), title: &str) -> Result<(), String> {
+    app.window()
+        .set_size(slint::LogicalSize::new(WIDE.0, WIDE.1));
+    scroll_down(app, WIDE, title)?;
+    app.window()
+        .set_size(slint::LogicalSize::new(narrow.0, narrow.1));
+    opens_at_top(app, title).map_err(|e| format!("narrowed: {e}"))?;
+    scroll_down(app, narrow, title)?;
+    app.window()
+        .set_size(slint::LogicalSize::new(WIDE.0, WIDE.1));
+    opens_at_top(app, title).map_err(|e| format!("widened: {e}"))
+}
+
+/// The page's nodes: every accessible node between the flow's header and
+/// the status bar.
+fn page_nodes(app: &AppWindow) -> Vec<Node> {
+    let edge = |name: &str| ElementHandle::find_by_element_type_name(app, name).next();
+    let top = edge("StartFlowHeader").map_or(0.0, |h| h.absolute_position().y + h.size().height);
+    let bottom = edge("Footer").map_or(f32::MAX, |f| f.absolute_position().y);
+    common::dump(app)
+        .into_iter()
+        .filter(|n| n.y >= top - 0.5 && n.y + n.h <= bottom + 0.5)
+        .collect()
+}
+
+#[test]
+fn walk1_n2_not_reachable_text_once_on_the_page() {
+    // walk1 N-2: Node not reachable's text showed three times on Balance and
+    // Receive. §4.2.1 puts it in place of every amount and address, and on
+    // the status bar (ruling B), each with "Retry"; §12.2 has Refresh
+    // "disabled with the text above", which is that same text, shown just
+    // under it. So the page shows it once (in place of the amounts or the
+    // address), Refresh carries it as its reason, and the status bar shows
+    // it once; one Retry on the page and one on the status bar (both
+    // required).
+    let mut failures = Vec::new();
+    let cases: [(&str, Then); 2] = [("Balance", lost_on_balance), ("Receive", lost_on_receive)];
+    for (case, then) in cases {
+        let (_sc, app) = watching_then(then);
+        assert_eq!(state_name(&app), "Node not reachable", "{case}");
+        let text = app.global::<NodeBridge>().get_state_text().to_string();
+        let page = page_nodes(&app);
+        let on_page = page
+            .iter()
+            .filter(|n| n.role == AccessibleRole::Text && n.label == text)
+            .count();
+        if on_page != 1 {
+            failures.push(format!("{case}: the text {on_page} times on the page"));
+        }
+        let on_bar = bar_texts(&app).iter().filter(|t| **t == text).count();
+        if on_bar != 1 {
+            failures.push(format!("{case}: the text {on_bar} times on the status bar"));
+        }
+        match page
+            .iter()
+            .find(|n| n.role == AccessibleRole::Button && n.label == "Refresh")
+        {
+            Some(n) if n.description == text => {}
+            other => failures.push(format!(
+                "{case}: Refresh is not disabled with the text: {other:?}"
+            )),
+        }
+        let retries = page
+            .iter()
+            .filter(|n| n.role == AccessibleRole::Button && n.label == "Retry")
+            .count();
+        if retries != 1 || bar_retry(&app).is_none() {
+            failures.push(format!(
+                "{case}: {retries} Retry on the page, {} on the status bar",
+                usize::from(bar_retry(&app).is_some())
+            ));
+        }
+    }
+
+    // A held job (whole-diff r1 I-2): §12.2 "While another job runs, opening
+    // reads nothing and Refresh is disabled with that job's line". That line
+    // is not the text in place of the amounts or the address, so Refresh's
+    // reason line stays on the page, once, beside Refresh's description.
+    for (case, job) in [
+        ("Balance", JobKind::BalanceRead),
+        ("Receive", JobKind::ReceiveRead),
+    ] {
+        let go_slot: Rc<std::cell::RefCell<Option<Go>>> = Rc::default();
+        let g = go_slot.clone();
+        let sc = to_watching_script(move |sc| {
+            add_balance_read(sc);
+            if job == JobKind::ReceiveRead {
+                add_receive_read(sc);
+            }
+            *g.borrow_mut() = Some(sc.hold());
+            add_balance_read(sc);
+            add_receive_read(sc);
+        });
+        let go = go_slot.borrow_mut().take().unwrap();
+        let app = app_with(&sc, &TestClock::default());
+        start_up(&app);
+        watching(&app);
+        balance(&app);
+        let nth = if job == JobKind::ReceiveRead {
+            press(&app, "Receive");
+            pump_until(&app, "Receive's read", idle);
+            5
+        } else {
+            4
+        };
+        press(&app, "Refresh");
+        let s2 = sc.clone();
+        pump_until(&app, &format!("{case}: the held Refresh"), move |a| {
+            s2.calls()
+                .iter()
+                .filter(|m| **m == Method::GetBlockchainInfo)
+                .count()
+                == nth
+                && a.global::<NodeBridge>().get_job_running()
+        });
+        let line = job.line();
+        let b = app.global::<BalanceBridge>();
+        let in_place: Vec<String> = if job == JobKind::ReceiveRead {
+            strings(b.get_recv_lines())
+        } else {
+            strings(b.get_lines())
+        };
+        assert_ne!(in_place.join("\n"), line, "{case}: the in-place text");
+        let page = page_nodes(&app);
+        match page
+            .iter()
+            .find(|n| n.role == AccessibleRole::Button && n.label == "Refresh")
+        {
+            Some(n) if n.description == line => {}
+            other => failures.push(format!(
+                "{case}, a held job: Refresh is not disabled with the job's line: {other:?}"
+            )),
+        }
+        let shown = page
+            .iter()
+            .filter(|n| n.role == AccessibleRole::Text && n.label == line)
+            .count();
+        if shown != 1 {
+            failures.push(format!(
+                "{case}, a held job: Refresh's reason line {line:?} {shown} times on the page"
+            ));
+        }
+        drop(go);
+        drop(app);
+    }
+    assert!(
+        failures.is_empty(),
+        "Node not reachable's text once on the page (walk1 N-2):\n{}",
+        failures.join("\n")
+    );
+}
+
+/// Pairs of the page's texts and controls that overlap (a wrapping text
+/// measured short draws over what follows it). Nodes nested in one another
+/// are not a pair.
+fn page_overlaps(app: &AppWindow) -> Vec<String> {
+    let nodes: Vec<Node> = page_nodes(app)
+        .into_iter()
+        .filter(|n| {
+            (n.role == AccessibleRole::Text || INTERACTIVE.contains(&n.role))
+                && n.w > 0.5
+                && n.h > 0.5
+        })
+        .collect();
+    let inside = |a: &Node, b: &Node| {
+        a.x >= b.x - 0.5
+            && a.y >= b.y - 0.5
+            && a.x + a.w <= b.x + b.w + 0.5
+            && a.y + a.h <= b.y + b.h + 0.5
+    };
+    let mut out = Vec::new();
+    for (i, a) in nodes.iter().enumerate() {
+        for b in &nodes[i + 1..] {
+            if inside(a, b) || inside(b, a) {
+                continue;
+            }
+            let dx = (a.x + a.w).min(b.x + b.w) - a.x.max(b.x);
+            let dy = (a.y + a.h).min(b.y + b.h) - a.y.max(b.y);
+            if dx > 0.5 && dy > 0.5 {
+                out.push(format!(
+                    "{:?} {:?} at ({}, {}) {}x{} overlaps {:?} {:?} at ({}, {}) {}x{}",
+                    a.role,
+                    a.label.chars().take(40).collect::<String>(),
+                    a.x,
+                    a.y,
+                    a.w,
+                    a.h,
+                    b.role,
+                    b.label.chars().take(40).collect::<String>(),
+                    b.x,
+                    b.y,
+                    b.w,
+                    b.h
+                ));
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn walk1_n3_text_clear_of_buttons() {
+    // walk1 N-3: on Receive in U1, the text in place of the address drew over
+    // its Retry and "Connect to your node". Balance, Receive and Send with
+    // the node lost, at a wide and a narrow window, then every screen of the
+    // tour (but its dialogs, which lie over the page): no text or control
+    // overlaps another.
+    let mut failures = Vec::new();
+    let cases: [(&str, Then); 3] = [
+        ("Balance", lost_on_balance),
+        ("Receive", lost_on_receive),
+        ("Send", lost_on_send),
+    ];
+    for (case, then) in cases {
+        let (_sc, app) = watching_then(then);
+        for (w, h) in [(1512.0, 1230.0), (600.0, 1230.0)] {
+            app.window().set_size(slint::LogicalSize::new(w, h));
+            pump_once();
+            for o in page_overlaps(&app) {
+                failures.push(format!("{case}, node lost, at {w}x{h}: {o}"));
+            }
+        }
+    }
+    tour(|name, app| {
+        if name.contains("dialog") || name.contains("close question") {
+            return;
+        }
+        for (w, h) in [(1512.0, 1230.0), (720.0, 1080.0)] {
+            app.window().set_size(slint::LogicalSize::new(w, h));
+            pump_once();
+            for o in page_overlaps(app) {
+                failures.push(format!("{name} at {w}x{h}: {o}"));
+            }
+        }
+        app.window()
+            .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    });
+    assert!(
+        failures.is_empty(),
+        "texts and controls clear of each other (walk1 N-3):\n{}",
+        failures.join("\n")
+    );
+}
+
+/// The save dialog's path field fills the dialog: the dialog is 720 px wide,
+/// or the window less 16 px each side when narrower, and the field is its
+/// width less the dialog's padding (24 px each side) and the field's inset
+/// (12 px each side). The field lies inside the window.
+fn path_field_fills(app: &AppWindow, label: &str) -> Result<(), String> {
+    pump_once();
+    let win = app.window().size().to_logical(app.window().scale_factor());
+    let f = by_role(app, AccessibleRole::TextInput, label)
+        .ok_or_else(|| format!("no field {label:?}"))?;
+    let (p, s) = (f.absolute_position(), f.size());
+    let want = 720f32.min(win.width - 32.0) - 48.0 - 24.0;
+    if s.width < want - 1.0 {
+        return Err(format!(
+            "the path field is {} px wide in a {}x{} window, not {want}",
+            s.width, win.width, win.height
+        ));
+    }
+    if p.x < -0.5 || p.x + s.width > win.width + 0.5 {
+        return Err(format!(
+            "the path field at x {}..{} leaves the window",
+            p.x,
+            p.x + s.width
+        ));
+    }
+    Ok(())
+}
+
+#[test]
+fn walk1_n4_save_dialog_path_field_fills() {
+    // walk1 N-4: the save dialog's path field was about 200 px wide and cut
+    // the default path off. Create's and Send's save dialogs (one Modal).
+    let mut failures = Vec::new();
+    for (w, h) in [(1512.0, 1230.0), (MIN_W, MIN_H)] {
+        let app = minted_example();
+        press(&app, "Save as text file…");
+        let c = app.global::<CreateBridge>();
+        assert!(c.get_save_open());
+        app.window().set_size(slint::LogicalSize::new(w, h));
+        if let Err(e) = path_field_fills(&app, c.get_save_field_label().as_str()) {
+            failures.push(format!("Create at {w}x{h}: {e}"));
+        }
+
+        let (_sc, app) = watching_then(|sc, a| {
+            add_balance_read(sc);
+            balance(a);
+            add_build(sc);
+            send_filled(a);
+            press(a, "Build PSBT");
+            pump_until(a, "the Build", |a| {
+                idle(a) && a.global::<SendBridge>().get_has_review()
+            });
+            press(a, "Save unsigned PSBT…");
+        });
+        let s = app.global::<SendBridge>();
+        assert!(s.get_save_open());
+        app.window().set_size(slint::LogicalSize::new(w, h));
+        if let Err(e) = path_field_fills(&app, s.get_save_field_label().as_str()) {
+            failures.push(format!("Send at {w}x{h}: {e}"));
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "the save dialog's path field fills the dialog (walk1 N-4):\n{}",
+        failures.join("\n")
+    );
+}
+
+#[test]
+fn walk1_n7_mint_reason_names_restores_card() {
+    // walk1 N-7: during a Restore run, Create step 4's Mint is disabled with
+    // the Run's line, whose "The card, plates and seat checks" read as the
+    // card being minted. Erratum D24-E9: it names Restore's card.
+    let (app, _sc, _clock, go) = held_run(Held::Import);
+    create_steps_1_and_2(&app);
+    let c = app.global::<CreateBridge>();
+    assert!(c.invoke_open_step(3));
+    c.invoke_edit_key(0, REC0.into());
+    c.invoke_edit_key(1, REC1.into());
+    assert!(c.invoke_open_step(4));
+    pump_once();
+    assert!(!c.get_mint_enabled(), "Mint during a run");
+    assert_eq!(c.get_mint_reason().as_str(), RUN_LINE, "Mint's reason");
+    let mint = by_role(&app, AccessibleRole::Button, "Mint").expect("Mint");
+    assert_eq!(
+        mint.accessible_description().unwrap_or_default().as_str(),
+        RUN_LINE
+    );
+    assert!(RUN_LINE.contains("Restore's card, plates and seat checks"));
+    drop(go);
+}
+
+#[test]
+fn walk1_n8_every_screen_fits_minimum_window() {
+    // walk1 N-8: at a tiled 1176 x 625 window Create step 1 pushed the status
+    // bar off the window, and at the AppWindow's minimum (360 x 560) the
+    // 280 px step rail left the page 80 px. Every screen of the tour, at both
+    // sizes: the whole status bar in the window, nothing clipped in it; and,
+    // at the same width in a window tall enough to show the whole page,
+    // every control inside the window's width.
+    let mut failures = Vec::new();
+    tour(|name, app| {
+        for (w, h) in [(MIN_W, MIN_H), (1176.0, 625.0)] {
+            app.window().set_size(slint::LogicalSize::new(w, h));
+            pump_once();
+            if let Some(e) = bar_outside_window(app) {
+                failures.push(format!("{name} at {w}x{h}: {e}"));
+            } else {
+                for c in bar_clipped(app) {
+                    failures.push(format!("{name} at {w}x{h}: the bar clips {c}"));
+                }
+            }
+            app.window().set_size(slint::LogicalSize::new(w, 40000.0));
+            pump_once();
+            for n in interactive(app) {
+                if n.x < -0.5 || n.x + n.w > w + 0.5 {
+                    failures.push(format!(
+                        "{name} at width {w}: {:?} {:?} at x {}..{} leaves the window",
+                        n.role,
+                        n.label,
+                        n.x,
+                        n.x + n.w
+                    ));
+                }
+            }
+        }
+        app.window()
+            .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    });
+    assert!(
+        failures.is_empty(),
+        "every screen fits the minimum window (walk1 N-8):\n{}",
+        failures.join("\n")
+    );
+}
