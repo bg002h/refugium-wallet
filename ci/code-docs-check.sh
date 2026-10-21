@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The policy job's check that no code reads a docs file the run decision
 # would skip (review r1 C-1). Docs files (design/** and **/*.md) are skipped
-# by ci/run-decision.sh and by both workflows' path filters, except the files
+# by ci/run-decision.sh and by ci.yml's path filters, except the files
 # on run-decision.sh's CODE_DOCS list, which count as code. This fails when:
 #
 #   1. a scanned file names an unlisted docs file: by its full path, or by
@@ -10,7 +10,7 @@
 #      'design/notes/'), or, in a .sh or .py file, unquoted;
 #   3. a scanned file outside .github/ globs docs: `*.md`, or a design/
 #      path followed by `*`;
-#   4. ci.yml's or g13.yml's path filters do not re-include exactly the
+#   4. ci.yml's path filters do not re-include exactly the
 #      listed files, once for push and once for pull_request.
 #
 # Scanned: every tracked *.rs, *.sh, *.py, *.nix, *.slint, *.toml, *.yml and
@@ -84,9 +84,9 @@ if [ ${#code[@]} -gt 0 ]; then
   done
 fi
 
-# 4. The workflows' path filters re-include exactly the listed files.
+# 4. ci.yml's path filters re-include exactly the listed files.
 want=$(for d in "${CODE_DOCS[@]}"; do echo "$d"; echo "$d"; done | sort)
-for w in .github/workflows/ci.yml .github/workflows/g13.yml; do
+for w in .github/workflows/ci.yml; do
   if [ ! -f "$w" ]; then
     fail "$w is missing"
     continue

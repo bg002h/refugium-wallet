@@ -251,7 +251,7 @@ mkdir "$work/chk"
 cd "$work/chk"
 git init -q -b main .
 mkdir -p .github/workflows src scripts design/agent-reports design/notes
-cp "$here/../.github/workflows/ci.yml" "$here/../.github/workflows/g13.yml" .github/workflows/
+cp "$here/../.github/workflows/ci.yml" .github/workflows/
 echo 'const S: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../design/SPEC_ui_refugium_wallet.md");' > src/lib.rs
 echo spec > design/SPEC_ui_refugium_wallet.md
 echo notes > design/notes/unlisted.md
@@ -301,14 +301,7 @@ echo 'open("design/notes/unlisted.md")' > design/agent-reports/tool.py
 git add -A
 check_case "an unlisted design/ script is not scanned" 0 "code-docs check: ok"
 git rm -q --cached design/agent-reports/tool.py; rm design/agent-reports/tool.py
-# The workflows' path filters re-include exactly the listed files.
-grep -v "^ *- 'design/SPEC_ui_refugium_wallet.md'$" .github/workflows/g13.yml > "$work/g13.tmp" || true
-cmp -s "$work/g13.tmp" .github/workflows/g13.yml &&
-  { failed=$((failed + 1)); echo "FAIL check setup: g13.yml re-includes no listed file" >&2; }
-mv "$work/g13.tmp" .github/workflows/g13.yml
-git add -A
-check_case "g13.yml's path filter drops a listed file" 1 "g13.yml: its path filters"
-cp "$here/../.github/workflows/g13.yml" .github/workflows/
+# ci.yml's path filters re-include exactly the listed files.
 sed -i "s|^\( *\)- 'design/SPEC_ui_refugium_wallet.md'$|&\n\1- 'design/notes/unlisted.md'|" .github/workflows/ci.yml
 grep -q "design/notes/unlisted.md" .github/workflows/ci.yml ||
   { failed=$((failed + 1)); echo "FAIL check setup: ci.yml re-includes no listed file" >&2; }
