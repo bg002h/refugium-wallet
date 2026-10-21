@@ -776,13 +776,54 @@ fn one_at_a_time() -> std::fs::File {
 }
 
 /// The last number of this process's scan that `planted` can make with this
-/// lock text (and a socket): the far end, away from where scans start.
+/// lock text (and a socket): the far end, away from where scans start. A
+/// number is first put through the harness's own `claim`, so a stale pair (a
+/// lock naming a dead pid, as a runner's earlier SIGKILLed servers leave) is
+/// reclaimed and planted on; a live or unknown lock or a lone socket is left
+/// untouched and skipped.
 fn plant_last(planted: &mut Planted, lock: Option<&str>) -> u32 {
     let base = default_base();
     (base..base + SCAN)
         .rev()
-        .find(|&n| planted.plant(n, lock, true))
+        .find(|&n| claim(n) && planted.plant(n, lock, true))
         .expect("no free display number to plant on")
+}
+
+/// A runner whose `/tmp` holds a dead-pid lock and socket on EVERY number of
+/// this process's scan (the CI run that panicked here had 424 such pairs) must
+/// still let the planting helper find a number: it reclaims a stale pair with
+/// the harness's own `claim`, then plants. A number a live or unknown process
+/// holds stays untouched.
+#[test]
+#[ignore = "needs Xvfb and the window-system libraries: scripts/xvfb-tests.sh"]
+fn plant_last_reclaims_a_stale_number_when_every_number_is_taken() {
+    let _one = one_at_a_time();
+    let base = default_base();
+    // Declared first, so dropped last: removes what it made on every path.
+    let mut stale = Planted::default();
+    let dead = lock_text(dead_pid());
+    for n in base..base + SCAN {
+        let _ = stale.plant(n, Some(&dead), true);
+    }
+    for n in base..base + SCAN {
+        assert!(
+            Path::new(&lock_path(n)).exists(),
+            "number {n} has no lock: the scan is not full"
+        );
+    }
+    let me = lock_text(std::process::id() as i32);
+    let mut live = Planted::default();
+    let n = plant_last(&mut live, Some(&me));
+    assert_eq!(std::fs::read_to_string(lock_path(n)).unwrap(), me);
+    assert!(Path::new(&socket_path(n)).exists(), "no socket planted");
+    // A lone socket needs a number with no lock: the next stale number.
+    let mut lone = Planted::default();
+    let m = plant_last(&mut lone, None);
+    assert_ne!(m, n, "the held number was reused");
+    assert!(!Path::new(&lock_path(m)).exists(), "a lock appeared");
+    assert!(Path::new(&socket_path(m)).exists(), "no socket planted");
+    // The number held by a live pid is still ours, untouched.
+    assert_eq!(std::fs::read_to_string(lock_path(n)).unwrap(), me);
 }
 
 /// A lock naming a live process is never removed and its number is skipped:
