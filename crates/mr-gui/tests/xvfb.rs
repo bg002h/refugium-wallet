@@ -512,7 +512,7 @@ fn xvfb_round_restore_window() {
         &x,
         "scripted-core-restore-set",
         &["--software-render"],
-        60_000,
+        15_000,
     );
     let err = stderr_of(&mut child);
     let until = Instant::now() + Duration::from_secs(30);

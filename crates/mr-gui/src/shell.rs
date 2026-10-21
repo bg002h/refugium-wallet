@@ -14,7 +14,8 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::clipboard::SystemClipboard;
 use crate::clock::MonotonicClock;
-use crate::node_screen::{self, NodeFactory};
+use crate::node_screen::{self, NodeFactory, NodeHandle};
+use crate::restore_round::RestoreHandle;
 use crate::ui::{self, AppWindow, NodeBridge, ProfileItem, ShellBridge};
 use crate::{balance_round, create_round, dashboard, diag, restore_round, round_fields, wizard};
 
@@ -36,6 +37,28 @@ pub fn install(
     node: NodeFactory,
     clock: Rc<dyn MonotonicClock>,
 ) -> SharedView {
+    install_round(app, profiles, node, clock).view
+}
+
+/// What [`install_round`] installed: the shell's state, and the session's
+/// node and Restore, which the debug-only test hook
+/// `scripted-core-restore-set` follows ([`crate::test_hooks`]).
+pub struct Installed {
+    /// The shell's state, as [`install`] returns it.
+    pub view: SharedView,
+    /// The session's node.
+    pub node: NodeHandle,
+    /// The round's Restore.
+    pub restore: RestoreHandle,
+}
+
+/// [`install`], also giving the session's node and Restore.
+pub fn install_round(
+    app: &AppWindow,
+    profiles: Vec<ProfileView>,
+    node: NodeFactory,
+    clock: Rc<dyn MonotonicClock>,
+) -> Installed {
     let items: Vec<ProfileItem> = profiles.iter().map(profile_item).collect();
     let view: SharedView = Rc::new(RefCell::new(AppView::new(profiles)));
     app.set_profiles(ModelRc::new(VecModel::from(items)));
@@ -71,9 +94,13 @@ pub fn install(
     let node = node_screen::install(app, &view, node, clock.clone());
     create_round::install(app, node.clone());
     let restore = restore_round::install(app, node.clone(), clock.clone());
-    balance_round::install(app, node, restore, clock);
+    balance_round::install(app, node.clone(), restore.clone(), clock);
     refresh(app, &view.borrow());
-    view
+    Installed {
+        view,
+        node,
+        restore,
+    }
 }
 
 /// The start-up try (UI §4.2.1 row N1, "At start, Refugium runs one Connect
