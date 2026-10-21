@@ -77,3 +77,10 @@ i-slint-backend-testing = { workspace = true }
 serde_json = "1.0.151"
 i-slint-core = { workspace = true }
 skrifa = { workspace = true }
+
+# tests/atspi_state.rs (walk1 M-3): the AT-SPI states the patched
+# accesskit_atspi_common gives a disabled button. Both crates are already in the
+# graph at these exact versions through Slint's accessibility stack.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+accesskit = "=0.24.1"
+accesskit_atspi_common = "=0.19.1"

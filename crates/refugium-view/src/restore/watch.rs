@@ -333,13 +333,14 @@ impl RestoreModel {
 
     /// "Create the wallet" at item 3's screen (row E7): the run goes on with
     /// `createwallet`; the screen is not shown again this session.
-    pub fn begin_create_the_wallet(&mut self, _node: &mut Node) -> Result<RunCall, Gate> {
+    pub fn begin_create_the_wallet(&mut self, node: &mut Node) -> Result<RunCall, Gate> {
         let Some(mut call) = self.watch.running.as_mut().and_then(|r| r.paused.take()) else {
             return Err(Gate {
                 enabled: false,
                 reason: None,
             });
         };
+        node.set_run_waits(false);
         self.watch.wallet_file_shown = true;
         call.resume = Resume::CreateWallet;
         call.screen = false;
@@ -406,6 +407,8 @@ impl RestoreModel {
         if let Some(call) = paused {
             if let Some(r) = self.watch.running.as_mut() {
                 r.paused = Some(call);
+                // D24-E5: the Run's line now says it waits for the holder.
+                node.set_run_waits(true);
             } else {
                 // A defence: no run is recorded; give the lock back.
                 node.abandon(call.ticket);

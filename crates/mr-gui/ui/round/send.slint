@@ -5,7 +5,7 @@
 import { Theme } from "../theme.slint";
 import { ActionNotice, Heading, IceButton } from "../widgets.slint";
 import { WizButton } from "../wizard/parts.slint";
-import { GuardedField, MrPanel, PanelView, SelectableText } from "parts.slint";
+import { GuardedField, MrPanel, PanelView, RoundPage, SelectableText } from "parts.slint";
 import { Modal, TickBox } from "create.slint";
 import { BalanceBridge } from "balance.slint";
 import { Route, ShellBridge } from "../bridge.slint";
@@ -66,6 +66,8 @@ export global SendBridge {
 
     // Review and Save.
     in property <[string]> review;
+    // The Review's lines joined with line breaks: one selectable text.
+    in property <string> review-text;
     in property <bool> has-review;
     in property <[string]> saved;
 
@@ -109,8 +111,6 @@ component Body inherits Text {
 component Section inherits Heading {
     font-size: 20px;
 }
-
-component Mono inherits SelectableText { }
 
 component Fields inherits VerticalLayout {
     spacing: 14px;
@@ -172,7 +172,8 @@ component Fields inherits VerticalLayout {
     if SendBridge.has-panel: MrPanel { view: SendBridge.panel; }
     if SendBridge.has-review: VerticalLayout {
         spacing: 8px;
-        for l in SendBridge.review: Mono { text: l; }
+        // One selectable text, one Tab stop (walk1 I-1).
+        SelectableText { text: SendBridge.review-text; }
         HorizontalLayout {
             alignment: start;
             IceButton {
@@ -185,7 +186,7 @@ component Fields inherits VerticalLayout {
 }
 
 export component SendScreen inherits Rectangle {
-    Flickable {
+    RoundPage {
         content-height: body.preferred-height;
         body := VerticalLayout {
             padding: 32px;

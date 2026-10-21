@@ -219,7 +219,7 @@ fn restore_screens_render_model() {
         "card digest: matches",
         "verify: passed",
     ] {
-        assert!(has_label(&app, t), "{t}");
+        assert!(common::shows_line(&app, t), "{t}");
     }
     assert_eq!(
         slint::Model::row_count(&b.get_panels()),
