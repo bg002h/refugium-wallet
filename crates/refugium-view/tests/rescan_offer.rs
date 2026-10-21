@@ -1079,7 +1079,10 @@ fn block(b: Block, file: &Path) -> Option<String> {
             let cfg = folder.parent().unwrap();
             fs::create_dir_all(cfg.parent().unwrap()).unwrap();
             fs::write(cfg, "not a folder").unwrap();
-            Some("Not a directory (os error 20)".to_owned())
+            // The reason comes from the OS, by the same operation the record
+            // makes first (`create_dir_all` of its folder): the text differs
+            // on Linux, macOS and Windows.
+            Some(fs::create_dir_all(folder).unwrap_err().to_string())
         }
         Block::ReadOnly | Block::ReadOnlyNoLock => read_only(b, folder),
     }
