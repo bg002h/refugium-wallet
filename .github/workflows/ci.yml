@@ -81,9 +81,10 @@ jobs:
     name: linux (nextest, clippy, clippy windows-gnu, fmt)
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
     steps:
-      # The Linux jobs share this runner's workspace, and a stopped G-13 run
-      # can leave read-only store trees under target/g13 that checkout's
-      # clean cannot remove (see g13.yml).
+      # G-13 now runs on its own runner (see g13.yml), so a stopped G-13 run no
+      # longer touches this workspace. This clears read-only store trees under
+      # target/g13 that G-13 runs from before that runner left here, which
+      # checkout's clean cannot remove.
       - name: Remove read-only G-13 stores left by a stopped run
         if: inputs.runners != 'github'
         run: |
@@ -197,9 +198,10 @@ jobs:
     name: deny, codec check, unwrap deny
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
     steps:
-      # The Linux jobs share this runner's workspace, and a stopped G-13 run
-      # can leave read-only store trees under target/g13 that checkout's
-      # clean cannot remove (see g13.yml).
+      # G-13 now runs on its own runner (see g13.yml), so a stopped G-13 run no
+      # longer touches this workspace. This clears read-only store trees under
+      # target/g13 that G-13 runs from before that runner left here, which
+      # checkout's clean cannot remove.
       - name: Remove read-only G-13 stores left by a stopped run
         if: inputs.runners != 'github'
         run: |
@@ -228,9 +230,10 @@ jobs:
     name: real windows (Xvfb)
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
     steps:
-      # The Linux jobs share this runner's workspace, and a stopped G-13 run
-      # can leave read-only store trees under target/g13 that checkout's
-      # clean cannot remove (see g13.yml).
+      # G-13 now runs on its own runner (see g13.yml), so a stopped G-13 run no
+      # longer touches this workspace. This clears read-only store trees under
+      # target/g13 that G-13 runs from before that runner left here, which
+      # checkout's clean cannot remove.
       - name: Remove read-only G-13 stores left by a stopped run
         if: inputs.runners != 'github'
         run: |
@@ -266,9 +269,10 @@ jobs:
       # and the script finds no count ("no rows run").
       CARGO_TERM_COLOR: never
     steps:
-      # The Linux jobs share this runner's workspace, and a stopped G-13 run
-      # can leave read-only store trees under target/g13 that checkout's
-      # clean cannot remove (see g13.yml).
+      # G-13 now runs on its own runner (see g13.yml), so a stopped G-13 run no
+      # longer touches this workspace. This clears read-only store trees under
+      # target/g13 that G-13 runs from before that runner left here, which
+      # checkout's clean cannot remove.
       - name: Remove read-only G-13 stores left by a stopped run
         if: inputs.runners != 'github'
         run: |

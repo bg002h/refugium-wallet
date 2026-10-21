@@ -41,7 +41,11 @@ jobs:
     # as another uid, in another zone and build dir, every locally built output
     # compared by NAR hash; then G-8's gates on the shipped Linux binary.
     name: G-13 reproducibility + G-8 (linux-portable, windows, linux-nix-native)
-    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
+    # Self-hosted runs go to the dedicated runner labelled `g13`
+    # (refugium-wallet-ci-linux-g13, Brian 2026-10-21), which carries no default
+    # labels, so ci.yml's [self-hosted, Linux] jobs never wait behind G-13 and
+    # G-13 never waits behind them.
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["g13"]') }}
     timeout-minutes: 300
     steps:
       # A G-13 run stopped before its clean-up leaves read-only store trees
