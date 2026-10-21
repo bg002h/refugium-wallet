@@ -346,5 +346,5 @@ regtest-rows: 3 tests run: 3 passed (Core 31.1)
 The flake is logged in `/scratch/code/papercuts.md`.
 
 ### diff
-- Fold, 9a0850d..6cee103, excluding main's merge:  51 files changed, 7088 insertions(+), 153 deletions(-).
+- Fold, 1a021e3 (merge of main, renumbered) to 6cee103: 13 files changed, 1151 insertions(+), 50 deletions(-).
 - Whole PR against origin/main:  30 files changed, 2551 insertions(+), 291 deletions(-).
