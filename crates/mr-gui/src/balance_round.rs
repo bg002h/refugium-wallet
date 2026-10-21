@@ -1,17 +1,21 @@
-//! The round's Balance and Receive controller (plan lane D23, D23-6; UI
-//! §12.2): binds refugium-view's [`BalanceModel`] to `BalanceBridge`. Every
-//! rule and text is the model's; this module converts and forwards. A
-//! Balance read runs on a worker thread ([`worker::spawn_blocking`]) and a
-//! Receive read on an mr worker thread with `STACK_BYTES` of stack
-//! ([`worker::mr_call`]: it ends with `api::address`), each a job of the
+//! The round's Balance, Receive and Send controller (plan lane D23, D23-6
+//! and D23-7; UI §12.2, §12.3): binds refugium-view's [`BalanceModel`] to
+//! `BalanceBridge` and its [`SendModel`] to `SendBridge`. Every rule and
+//! text is the models'; this module converts and forwards. A Balance read
+//! runs on a worker thread ([`worker::spawn_blocking`]); a Receive read and
+//! a Build each on an mr worker thread with `STACK_BYTES` of stack
+//! ([`worker::mr_call`]: each calls `api::address`), each a job of the
 //! session's node, its result coming back on the UI thread. A read runs only
-//! when its screen opens or the holder presses Refresh (ruling S1): this
-//! module has no timer. "Copy" goes through the round fields' clipboard
+//! when its screen opens or the holder presses Refresh, and a Build only
+//! when the holder presses "Build PSBT" (ruling S1): this module has no
+//! timer. "Copy" goes through the round fields' clipboard
 //! (`RoundBridge.copy-excluded`), whose 60-second clear is in
-//! [`crate::round_timers`].
+//! [`crate::round_timers`]. Send's save dialog is PMD-4's in-app dialog, with
+//! D23-3 STOP 7's words.
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
 use std::cell::RefCell;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
@@ -22,14 +26,16 @@ use refugium_view::balance::{
     self, AddressApi, BalanceModel, ClockTime, MemberRow, ReadCall, ReadDone, RealAddressApi,
     ReceiveCall, ReceiveDone,
 };
+use refugium_view::create::{self, SaveResult};
 use refugium_view::mr_panel::{LegendContext, Panel};
+use refugium_view::send::{self as send_model, BuildCall, BuildDone, SendModel, SendView};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::clock::MonotonicClock;
 use crate::node_screen::NodeHandle;
 use crate::restore_round::RestoreHandle;
 use crate::round_fields::panel_view;
-use crate::ui::{AppWindow, BalanceBridge, BlMember, PanelView, RoundBridge};
+use crate::ui::{AppWindow, BalanceBridge, BlMember, PanelView, RoundBridge, SdFrom, SendBridge};
 use crate::{diag, worker};
 
 struct Ctl {
@@ -44,6 +50,16 @@ struct Ctl {
     recv_rx: Receiver<ReceiveDone>,
     /// The panel last drawn, so a refresh redraws it only when it changed.
     drawn: Option<Panel>,
+    send: SendModel,
+    build_tx: Sender<BuildDone>,
+    build_rx: Receiver<BuildDone>,
+    /// The home directory Send's save dialog starts in (PMD-4).
+    home: PathBuf,
+    save_open: bool,
+    ask_replace: bool,
+    save_message: String,
+    /// Send's change-step panel last drawn.
+    send_drawn: Option<Panel>,
 }
 
 type Shared = Rc<RefCell<Ctl>>;
@@ -69,6 +85,7 @@ pub fn install(
 ) {
     let (read_tx, read_rx) = channel();
     let (recv_tx, recv_rx) = channel();
+    let (build_tx, build_rx) = channel();
     let ctl: Shared = Rc::new(RefCell::new(Ctl {
         model: BalanceModel::new(),
         node: node.clone(),
@@ -80,6 +97,14 @@ pub fn install(
         recv_tx,
         recv_rx,
         drawn: None,
+        send: SendModel::new(),
+        build_tx,
+        build_rx,
+        home: std::env::home_dir().unwrap_or_default(),
+        save_open: false,
+        ask_replace: false,
+        save_message: String::new(),
+        send_drawn: None,
     }));
     let b = app.global::<BalanceBridge>();
     b.set_balance_title(balance::BALANCE_TITLE.into());
@@ -88,6 +113,8 @@ pub fn install(
     b.set_copy_label(balance::COPY_LABEL.into());
     b.set_confirmed_label(balance::CONFIRMED_LABEL.into());
     b.set_unconfirmed_label(balance::UNCONFIRMED_LABEL.into());
+    b.set_send_label(send_model::SEND_LABEL.into());
+    install_send(app, &ctl);
 
     let read = |c: Shared, w: slint::Weak<AppWindow>| {
         move || {
@@ -140,6 +167,294 @@ pub fn install(
     let (c, w) = (ctl.clone(), app.as_weak());
     restore.on_change(Rc::new(move || redraw(&w, &c)));
     refresh(app, &ctl);
+}
+
+/// Send's texts and actions (D23-7, §12.3).
+fn install_send(app: &AppWindow, ctl: &Shared) {
+    let s = app.global::<SendBridge>();
+    s.set_title(send_model::SEND_LABEL.into());
+    s.set_from_label(send_model::FROM_LABEL.into());
+    s.set_pay_to_label(send_model::PAY_TO_LABEL.into());
+    s.set_amount_label(send_model::AMOUNT_LABEL.into());
+    s.set_everything_label(send_model::EVERYTHING_LABEL.into());
+    s.set_fee_label(send_model::FEE_LABEL.into());
+    s.set_build_label(send_model::BUILD_LABEL.into());
+    s.set_save_label(send_model::SAVE_LABEL.into());
+    s.set_save_field_label(create::SAVE_FIELD_LABEL.into());
+
+    // Opening Send makes no call (MD24-10): it only redraws.
+    let (c, w) = (ctl.clone(), app.as_weak());
+    app.global::<BalanceBridge>()
+        .on_send_opened(move || redraw(&w, &c));
+    let (c, w) = (ctl.clone(), app.as_weak());
+    s.on_opened(move || redraw(&w, &c));
+
+    let (c, w) = (ctl.clone(), app.as_weak());
+    s.on_choose(move |i| {
+        if let Ok(i) = usize::try_from(i) {
+            let mut guard = c.borrow_mut();
+            let ctl = &mut *guard;
+            let (model, send, node) = (&ctl.model, &mut ctl.send, &ctl.node);
+            ctl.restore
+                .with_model(|r| node.with_ref(|n| send.choose_from(model, r, n, i)));
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    s.on_pay_to_edited(move |t| {
+        c.borrow_mut().send.edit_pay_to(&t);
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    s.on_amount_edited(move |t| {
+        c.borrow_mut().send.edit_amount(&t);
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    s.on_fee_edited(move |t| {
+        c.borrow_mut().send.edit_fee(&t);
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    s.on_everything_toggled(move || {
+        let Some(app) = w.upgrade() else { return };
+        let on = !app.global::<SendBridge>().get_everything();
+        c.borrow_mut().send.set_everything(on);
+        refresh(&app, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    s.on_build(move || {
+        if let Some(app) = w.upgrade() {
+            start_build(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    s.on_build_ended(move || {
+        if let Some(app) = w.upgrade() {
+            build_ended(&app, &c);
+        }
+    });
+
+    // The save dialog (PMD-4; D23-3 STOP 7's words).
+    let (c, w) = (ctl.clone(), app.as_weak());
+    s.on_open_save(move || {
+        let Some(app) = w.upgrade() else { return };
+        {
+            let mut guard = c.borrow_mut();
+            let ctl = &mut *guard;
+            let (model, send, node) = (&ctl.model, &ctl.send, &ctl.node);
+            let held = ctl
+                .restore
+                .with_model(|r| node.with_ref(|n| send.psbt(model, r, n).is_some()));
+            if !held {
+                return;
+            }
+            let path = ctl.send.save_dialog_path(&ctl.home);
+            ctl.save_open = true;
+            ctl.ask_replace = false;
+            ctl.save_message.clear();
+            app.global::<SendBridge>()
+                .set_save_path(path.display().to_string().into());
+        }
+        refresh(&app, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    s.on_save(move || {
+        if let Some(app) = w.upgrade() {
+            save(&app, &c, false);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    s.on_replace(move || {
+        if let Some(app) = w.upgrade() {
+            save(&app, &c, true);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    s.on_cancel_save(move || {
+        {
+            let mut ctl = c.borrow_mut();
+            if ctl.ask_replace {
+                // "Go back" from the replace question writes nothing and
+                // returns to the dialog.
+                ctl.ask_replace = false;
+            } else {
+                ctl.save_open = false;
+            }
+            ctl.save_message.clear();
+        }
+        redraw(&w, &c);
+    });
+}
+
+/// "Build PSBT": a Build when its gate is enabled.
+fn start_build(app: &AppWindow, c: &Shared) {
+    let begun = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let (model, send, node) = (&ctl.model, &mut ctl.send, &ctl.node);
+        ctl.restore
+            .with_model(|r| node.with(|n, _| send.begin_build(model, r, n)))
+    };
+    let call = match begun {
+        Ok(call) => call,
+        Err(g) => {
+            diag!("Build not started: {:?}", g.reason);
+            refresh(app, c);
+            return;
+        }
+    };
+    let (node, tx, api) = {
+        let ctl = c.borrow();
+        (ctl.node.clone(), ctl.build_tx.clone(), ctl.api.clone())
+    };
+    let mut core = node.with(|_, make| make(call.values()));
+    let slot = Arc::new(Mutex::new(Some(call)));
+    let theirs = slot.clone();
+    let started = worker::mr_call(
+        app,
+        move || {
+            let call = theirs.lock().ok()?.take()?;
+            Some(send_model::run_build(
+                call,
+                core.as_mut(),
+                &SystemClock,
+                api.as_ref(),
+            ))
+        },
+        move |app: &AppWindow, done: Option<BuildDone>| {
+            if let Some(done) = done {
+                let _ = tx.send(done);
+            }
+            app.global::<SendBridge>().invoke_build_ended();
+        },
+    );
+    if let Err(e) = started {
+        diag!("Build not started: {e:?}");
+        let left: Option<BuildCall> = slot.lock().ok().and_then(|mut s| s.take());
+        if let Some(call) = left {
+            let mut guard = c.borrow_mut();
+            let ctl = &mut *guard;
+            let send = &mut ctl.send;
+            node.with(|n, _| send.abandon_build(n, call));
+        }
+    }
+    node.changed();
+}
+
+/// A Build's result arrived.
+fn build_ended(app: &AppWindow, c: &Shared) {
+    let node = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        while let Ok(done) = ctl.build_rx.try_recv() {
+            let send = &mut ctl.send;
+            ctl.node.with(|n, _| send.finish_build(n, done));
+        }
+        ctl.node.clone()
+    };
+    node.changed();
+    refresh(app, c);
+}
+
+/// The save dialog's "Save", or the replace question's "Replace".
+fn save(app: &AppWindow, c: &Shared, replace: bool) {
+    let path = app.global::<SendBridge>().get_save_path().to_string();
+    {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let (model, send, node) = (&ctl.model, &mut ctl.send, &ctl.node);
+        let result = ctl
+            .restore
+            .with_model(|r| node.with_ref(|n| send.save(model, r, n, Path::new(&path), replace)));
+        match result {
+            SaveResult::Saved | SaveResult::NothingToSave | SaveResult::Waits => {
+                ctl.save_open = false;
+                ctl.ask_replace = false;
+                ctl.save_message.clear();
+            }
+            SaveResult::AskReplace => {
+                ctl.ask_replace = true;
+                ctl.save_message.clear();
+            }
+            SaveResult::Failed(t) => {
+                ctl.ask_replace = false;
+                ctl.save_message = t;
+            }
+        }
+    }
+    refresh(app, c);
+}
+
+fn froms(v: &SendView) -> ModelRc<SdFrom> {
+    let rows: Vec<SdFrom> = v
+        .from
+        .iter()
+        .enumerate()
+        .map(|(i, f)| SdFrom {
+            label: f.label.as_str().into(),
+            sum: f.confirmed_text().into(),
+            selectable: f.selectable,
+            reason: f.reason.unwrap_or_default().into(),
+            chosen: v.chosen == Some(i),
+        })
+        .collect();
+    ModelRc::new(VecModel::from(rows))
+}
+
+/// Push Send's view into `SendBridge` (and the Send button into
+/// `BalanceBridge`).
+fn refresh_send(app: &AppWindow, v: &SendView, drawn: &mut Option<Panel>) {
+    let b = app.global::<BalanceBridge>();
+    b.set_send_enabled(v.gate.enabled);
+    b.set_send_reason(v.gate.reason.clone().unwrap_or_default().into());
+    let s = app.global::<SendBridge>();
+    s.set_enabled(v.gate.enabled);
+    s.set_lines(strings(&v.lines));
+    s.set_amber(v.amber);
+    s.set_elapsed(strings(&v.elapsed));
+    s.set_from(froms(v));
+    s.set_from_none(v.from_none.unwrap_or_default().into());
+    // A field is set only when the model holds other text, so typing keeps
+    // its cursor.
+    if s.get_pay_to().as_str() != v.pay_to.text {
+        s.set_pay_to(v.pay_to.text.as_str().into());
+    }
+    if s.get_amount().as_str() != v.amount.text {
+        s.set_amount(v.amount.text.as_str().into());
+    }
+    if s.get_fee().as_str() != v.fee.text {
+        s.set_fee(v.fee.text.as_str().into());
+    }
+    s.set_pay_to_refusal(v.pay_to.refusal.clone().unwrap_or_default().into());
+    s.set_amount_refusal(v.amount.refusal.clone().unwrap_or_default().into());
+    s.set_fee_refusal(v.fee.refusal.clone().unwrap_or_default().into());
+    s.set_ismine(v.ismine.unwrap_or_default().into());
+    s.set_everything(v.everything);
+    s.set_read_only(v.read_only);
+    s.set_building(v.building.unwrap_or_default().into());
+    s.set_build_enabled(v.build.enabled);
+    s.set_build_reason(v.build.reason.clone().unwrap_or_default().into());
+    s.set_result(strings(&v.result));
+    s.set_lead(strings(
+        v.shown.as_ref().map(|x| x.lead()).unwrap_or_default(),
+    ));
+    s.set_has_panel(v.shown.is_some());
+    let panel = v.shown.as_ref().map(|x| x.panel().clone());
+    if *drawn != panel {
+        s.set_panel(panel.as_ref().map_or_else(PanelView::default, |p| {
+            panel_view(p, LegendContext::Restore)
+        }));
+        *drawn = panel;
+    }
+    s.set_has_review(v.review.is_some());
+    s.set_review(strings(
+        v.review
+            .as_ref()
+            .map(|r| r.lines.as_slice())
+            .unwrap_or_default(),
+    ));
+    s.set_saved(strings(&v.saved));
 }
 
 fn redraw(w: &slint::Weak<AppWindow>, c: &Shared) {
@@ -304,10 +619,17 @@ fn refresh(app: &AppWindow, c: &Shared) {
     let ctl = &mut *guard;
     let now = ctl.clock.since_start();
     let (model, node, drawn) = (&ctl.model, &ctl.node, &mut ctl.drawn);
+    let (send, send_drawn) = (&ctl.send, &mut ctl.send_drawn);
+    let s = app.global::<SendBridge>();
+    s.set_save_open(ctl.save_open);
+    s.set_save_ask_replace(ctl.ask_replace);
+    s.set_save_question(create::replace_question(s.get_save_path().as_str()).into());
+    s.set_save_message(ctl.save_message.as_str().into());
     let b = app.global::<BalanceBridge>();
     ctl.restore.with_model(|r| {
         node.with_ref(|n: &Node| {
             let v = model.balance(r, n, now);
+            let sv = send.view(model, r, n, now);
             b.set_refresh_enabled(v.refresh.enabled);
             b.set_refresh_reason(v.refresh.reason.unwrap_or_default().into());
             b.set_lines(strings(&v.lines));
@@ -344,6 +666,8 @@ fn refresh(app: &AppWindow, c: &Shared) {
             }
             b.set_amber_block(strings(&r.amber_block));
             b.set_until(r.until.unwrap_or_default().into());
+
+            refresh_send(app, &sv, send_drawn);
         })
     });
 }

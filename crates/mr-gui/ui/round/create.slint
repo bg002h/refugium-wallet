@@ -163,7 +163,7 @@ export global CreateBridge {
 }
 
 // A tick box: the checkbox role, its label, a visible focus ring.
-component TickBox inherits Rectangle {
+export component TickBox inherits Rectangle {
     in property <string> label;
     in property <bool> checked;
     in property <bool> enabled: true;
@@ -505,7 +505,7 @@ component Step5 inherits VerticalLayout {
 }
 
 // A modal over the screen: nothing below it takes a press.
-component Modal inherits Rectangle {
+export component Modal inherits Rectangle {
     background: #050B17E0;
     TouchArea { }
     HorizontalLayout {

@@ -74,6 +74,9 @@ pub(crate) struct Counted {
     pub(crate) blocks: u64,
     /// Every member, in the export's order.
     pub(crate) members: Vec<MemberRow>,
+    /// Each member's count of outputs with 1 confirmation or more (§12.3
+    /// From), in the same order.
+    pub(crate) confirmed_outputs: Vec<usize>,
     /// `mine.trusted` plus `mine.untrusted_pending` less the members' total.
     pub(crate) difference: i128,
 }
@@ -171,8 +174,9 @@ fn core_total(raw: &RawValue) -> Option<u64> {
 /// The split (§12.2): an output counts when its `parent_descs` include the
 /// `descriptor` (with its checksum) of one of the export's
 /// `WatchDescriptor`s, for that descriptor's member.
-fn count(descs: &[WatchDescriptor], outs: &[Output]) -> Vec<MemberRow> {
+fn count(descs: &[WatchDescriptor], outs: &[Output]) -> (Vec<MemberRow>, Vec<usize>) {
     let (labels, of) = members(descs);
+    let mut confirmed_outputs = vec![0; labels.len()];
     let mut rows: Vec<MemberRow> = labels
         .into_iter()
         .map(|label| MemberRow {
@@ -190,11 +194,14 @@ fn count(descs: &[WatchDescriptor], outs: &[Output]) -> Vec<MemberRow> {
         };
         if o.confirmations >= 1 {
             row.confirmed = row.confirmed.saturating_add(o.sats);
+            if let Some(n) = confirmed_outputs.get_mut(i) {
+                *n += 1;
+            }
         } else {
             row.unconfirmed = row.unconfirmed.saturating_add(o.sats);
         }
     }
-    rows
+    (rows, confirmed_outputs)
 }
 
 fn tip_blocks(raw: &RawValue) -> Option<u64> {
@@ -236,7 +243,7 @@ fn calls(call: &ReadCall, job: &mut JobRun<'_>) -> Result<Outcome, Stop> {
     let outs = outputs(&raw).ok_or(Stop::Outcome(Outcome::Unreadable(Method::ListUnspent)))?;
     let raw = send(n, Method::GetBalances, vec![])?;
     let core = core_total(&raw).ok_or(Stop::Outcome(Outcome::Unreadable(Method::GetBalances)))?;
-    let members = count(&call.descriptors, &outs);
+    let (members, confirmed_outputs) = count(&call.descriptors, &outs);
     let total: u128 = members
         .iter()
         .map(|m| u128::from(m.confirmed) + u128::from(m.unconfirmed))
@@ -245,6 +252,7 @@ fn calls(call: &ReadCall, job: &mut JobRun<'_>) -> Result<Outcome, Stop> {
     Ok(Outcome::Counted(Counted {
         blocks,
         members,
+        confirmed_outputs,
         difference,
     }))
 }

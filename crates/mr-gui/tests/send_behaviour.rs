@@ -1,0 +1,318 @@
+//! Plan lane D23, D23-7, `send_behaviour.rs` (a row the implementer added;
+//! the plan's D23-7 rows are refugium-view's): the round's Send screen (UI
+//! §12.3) on Slint's testing backend, over a scripted Core (plan "Test
+//! seams") and the real `api::address`: Balance's Send opens Send with no
+//! Core call (MD24-10), From, Pay to, Amount and Fee rate reach the model,
+//! "Build PSBT" runs one Build, its Review shows, and "Save unsigned PSBT…"
+//! writes the PSBT's bytes through the in-app save dialog (PMD-4).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod common;
+
+use std::path::Path;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+use common::{by_label, has_label};
+use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+use mr_codec::api::{ExportRequest, KeyRequest, Network, ScriptedIo, SeatCheckRequest};
+use mr_gui::shell;
+use mr_gui::ui::{AppWindow, NodeBridge, RestoreBridge, RoundBridge, SendBridge};
+use refugium_node::core::Method;
+use refugium_node::fake::ScriptedCore;
+use refugium_node::node::{Clock, SystemClock};
+use refugium_view::fixtures;
+use serde_json::json;
+use slint::{ComponentHandle, Model};
+
+/// The restore set (mnemonic-refugium `design/SPEC_mr_codec_api.md` §8.3).
+const CARD: &str = "mr1q2qgytesqqs2pprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc8kym3hjfgx6uc";
+const PLATE0: &str = "mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmzh2ys08lyfdq";
+const PLATE1: &str = "mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rgyrxvqy6c75 mk1qplq0wpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv3ls8h9u5futln6j2m7t8pfq";
+const SC0: &str = "2137a84b584e5429:@0=sc:c400-b6d1-75c8-f0f0-9bec-abd1-8fe8-c6f5";
+const SC1: &str = "2137a84b584e5429:@1=sc:14cb-7623-adb1-8ddd-d0b4-4567-a689-5f7a";
+const TIP_TIME: u64 = 1_790_985_704;
+const N: &str = "watch-2137a84b";
+/// The restore set's export at the scripted tip: mr 922027fe gives 34.
+const DESCRIPTORS: usize = 34;
+/// BIP 173's testnet example (a signet address).
+const PAY: &str = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";
+/// BIP 174's magic and two more bytes, as `walletcreatefundedpsbt` gives
+/// them in base64.
+const PSBT_B64: &str = "cHNidP8BAA==";
+const PSBT_BYTES: &[u8] = &[0x70, 0x73, 0x62, 0x74, 0xff, 0x01, 0x00];
+
+fn now() -> u64 {
+    SystemClock.now()
+}
+
+fn tip() -> serde_json::Value {
+    json!({
+        "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+        "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+    })
+}
+
+fn usable(txcount: u64) -> serde_json::Value {
+    json!({ "walletname": N, "private_keys_enabled": false, "descriptors": true,
+            "scanning": false, "txcount": txcount })
+}
+
+/// The restore set's export: (member (0, 0)'s receive descriptor, its
+/// change descriptor, mr's change address at index 0, member (0, 0)'s
+/// label).
+fn export() -> (String, String, String, String) {
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(|| {
+            let req = ExportRequest {
+                card: vec![CARD.to_owned()],
+                keys: KeyRequest {
+                    keys: vec![format!("@0={PLATE0}"), format!("@1={PLATE1}")],
+                    ..Default::default()
+                },
+                seat_checks: SeatCheckRequest {
+                    seat_check: vec![
+                        mr_codec::seatcheck::parse(SC0).unwrap(),
+                        mr_codec::seatcheck::parse(SC1).unwrap(),
+                    ],
+                },
+                height: Some(324_700),
+                time: Some(TIP_TIME as u32),
+                ..Default::default()
+            };
+            let mut io = ScriptedIo::new("");
+            let d = mr_codec::api::export(req, Network::Signet, &mut io)
+                .result
+                .unwrap()
+                .1;
+            let change = mr_codec::export::addresses(&d[1].descriptor, [0, 0], Network::Signet)
+                .unwrap()[0]
+                .clone();
+            (
+                d[0].descriptor.clone(),
+                d[1].descriptor.clone(),
+                change,
+                d[0].label.clone(),
+            )
+        })
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+fn utxo(n: u64, amount: &str, parent: &str) -> String {
+    format!(
+        "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
+         \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
+         \"parent_descs\": [{}], \"safe\": true}}",
+        json!(parent)
+    )
+}
+
+/// A Connect that gives Synced; a Check; a run that imports to Watching; a
+/// Balance read finding 0.00200000 sBTC on member (0, 0); then a Build.
+fn script(r: &str, c: &str, change: &str) -> ScriptedCore {
+    let sc = ScriptedCore::new().synced(now());
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::ListWallets, json!([N]));
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": N, "descriptors": [] }),
+    );
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(
+        Method::ImportDescriptors,
+        serde_json::Value::Array(
+            (0..DESCRIPTORS)
+                .map(|_| json!({ "success": true }))
+                .collect(),
+        ),
+    );
+    sc.reply(Method::GetWalletInfo, usable(0));
+    // Balance read.
+    let unspent = format!(
+        "[{}, {}]",
+        utxo(1, "0.00150000", r),
+        utxo(2, "0.00050000", c)
+    );
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply_text(Method::ListUnspent, &unspent);
+    sc.reply_text(
+        Method::GetBalances,
+        "{\"mine\": {\"trusted\": 0.00200000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
+    );
+    // The Build.
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(
+        Method::ValidateAddress,
+        json!({ "isvalid": true, "address": PAY }),
+    );
+    sc.reply(
+        Method::GetAddressInfo,
+        json!({ "address": PAY, "ismine": false }),
+    );
+    sc.reply(Method::DeriveAddresses, json!([change]));
+    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+    sc.reply_text(Method::ListUnspent, &unspent);
+    sc.reply_text(
+        Method::WalletCreateFundedPsbt,
+        &format!("{{\"psbt\": \"{PSBT_B64}\", \"fee\": 0.00000141, \"changepos\": 1}}"),
+    );
+    sc.reply_text(
+        Method::DecodePsbt,
+        &format!(
+            "{{\"tx\": {{\"vin\": [], \"vout\": [\
+             {{\"value\": 0.00150000, \"n\": 0, \"scriptPubKey\": {{\"address\": \"{PAY}\"}}}}, \
+             {{\"value\": 0.00049859, \"n\": 1, \"scriptPubKey\": {{\"address\": \"{change}\"}}}}]}}, \
+             \"inputs\": [{{\"witness_utxo\": {{\"amount\": 0.00150000}}}}, \
+             {{\"witness_utxo\": {{\"amount\": 0.00050000}}}}], \"fee\": 0.00000141}}"
+        ),
+    );
+    sc
+}
+
+/// A monotonic clock the test moves by hand ("Test seams", *Clocks*).
+#[derive(Clone, Default)]
+struct TestClock(Rc<std::cell::Cell<Duration>>);
+
+impl mr_gui::clock::MonotonicClock for TestClock {
+    fn since_start(&self) -> Duration {
+        self.0.get()
+    }
+}
+
+fn pump_until(app: &AppWindow, what: &str, cond: impl Fn(&AppWindow) -> bool) {
+    let until = Instant::now() + Duration::from_secs(60);
+    loop {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        if cond(app) {
+            return;
+        }
+        assert!(Instant::now() < until, "timed out: {what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn idle(a: &AppWindow) -> bool {
+    !a.global::<NodeBridge>().get_job_running() && a.global::<RoundBridge>().get_mr_running() == 0
+}
+
+fn by_role(app: &AppWindow, role: AccessibleRole, label: &str) -> Option<ElementHandle> {
+    ElementHandle::find_by_accessible_label(app, label).find(|e| e.accessible_role() == Some(role))
+}
+
+fn press(app: &AppWindow, label: &str) {
+    by_role(app, AccessibleRole::Button, label)
+        .unwrap_or_else(|| panic!("no button {label:?}"))
+        .invoke_accessible_default_action();
+}
+
+fn fill_restore_set(b: &RestoreBridge) {
+    b.invoke_edit_card(CARD.into());
+    let i = b.invoke_add_plate();
+    b.invoke_edit_plate(i, format!("@0={PLATE0}").into());
+    let j = b.invoke_add_plate();
+    b.invoke_edit_plate(j, format!("@1={PLATE1}").into());
+    let k = b.invoke_add_seat_check();
+    b.invoke_edit_seat_check(k, SC0.into());
+    let l = b.invoke_add_seat_check();
+    b.invoke_edit_seat_check(l, SC1.into());
+}
+
+#[test]
+fn send_screen_builds_and_saves() {
+    i_slint_backend_testing::init_integration_test_with_mock_time();
+    let (r, c, change, label) = export();
+    let sc = script(&r, &c, &change);
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    std::mem::forget(shell::install(
+        &app,
+        fixtures::profiles(),
+        Box::new(sc.factory()),
+        Rc::new(TestClock::default()),
+    ));
+    app.show().unwrap();
+
+    // Restore to Watching, then Balance's read.
+    shell::start_up_connect(&app);
+    pump_until(&app, "the start-up Connect", idle);
+    by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+    let b = app.global::<RestoreBridge>();
+    fill_restore_set(&b);
+    assert!(b.invoke_open_step(5));
+    press(&app, "Check");
+    pump_until(&app, "the Check", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
+    });
+    press(&app, "Watch this setup");
+    pump_until(&app, "Watching", |a| idle(a) && has_label(a, "Watching"));
+    press(&app, "Continue");
+    pump_until(&app, "Balance's read", |a| {
+        idle(a) && has_label(a, "Confirmed")
+    });
+
+    // Send: enabled while Balance shows amounts; opening it makes no call.
+    let calls = sc.calls().len();
+    press(&app, "Send");
+    pump_until(&app, "Send open", |a| has_label(a, "Pay to"));
+    assert_eq!(sc.calls().len(), calls, "opening Send makes no Core call");
+    let s = app.global::<SendBridge>();
+    assert!(s.get_enabled());
+    by_role(
+        &app,
+        AccessibleRole::Checkbox,
+        &format!("{label}: 0.00200000 sBTC"),
+    )
+    .expect("From lists member (0, 0) with its confirmed sum")
+    .invoke_accessible_default_action();
+    s.invoke_pay_to_edited(PAY.into());
+    s.invoke_amount_edited("0.0015".into());
+    s.invoke_fee_edited("1.5".into());
+    pump_until(&app, "Build enabled", |a| {
+        a.global::<SendBridge>().get_build_enabled()
+    });
+    assert_eq!(sc.calls().len(), calls, "the fields make no Core call");
+
+    // Build: one job; the Review shows.
+    press(&app, "Build PSBT");
+    pump_until(&app, "the Build", |a| {
+        idle(a) && a.global::<SendBridge>().get_has_review()
+    });
+    let review: Vec<String> = s.get_review().iter().map(|l| l.to_string()).collect();
+    assert!(
+        review
+            .iter()
+            .any(|l| l == &format!("{change}: 0.00049859 sBTC (Change, back to this setup)")),
+        "{review:?}"
+    );
+    assert!(has_label(&app, &format!("{PAY}: 0.00150000 sBTC")));
+
+    // Save unsigned PSBT…: the in-app dialog, the PSBT's bytes.
+    press(&app, "Save unsigned PSBT…");
+    pump_until(&app, "the save dialog", |a| {
+        a.global::<SendBridge>().get_save_open()
+    });
+    assert!(
+        s.get_save_path().ends_with("unsigned.psbt"),
+        "{}",
+        s.get_save_path()
+    );
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("mr-gui-send")
+        .join(std::process::id().to_string());
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("unsigned.psbt");
+    s.set_save_path(path.display().to_string().into());
+    press(&app, "Save");
+    pump_until(&app, "saved", |a| !a.global::<SendBridge>().get_save_open());
+    assert_eq!(std::fs::read(&path).unwrap(), PSBT_BYTES);
+    assert!(has_label(&app, &format!("Saved to {}.", path.display())));
+}

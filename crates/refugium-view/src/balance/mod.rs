@@ -8,8 +8,8 @@
 //! elapsed-time display's clock value are given to it.
 
 pub mod amount;
-mod read;
-mod receive;
+pub(crate) mod read;
+pub(crate) mod receive;
 pub mod texts;
 
 use std::fmt;
@@ -134,7 +134,8 @@ pub struct ReceiveView {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Read {
-    Counted(Sums),
+    /// The sums shown, and the read they came from (Send's From, MD24-10).
+    Counted(Sums, read::Counted),
     Scanning(u32),
     Failed(String),
 }
@@ -164,12 +165,13 @@ pub struct BalanceModel {
     recv: Option<RecvAt>,
 }
 
-fn sums_of(c: read::Counted, at: ClockTime) -> Sums {
+fn sums_of(c: &read::Counted, at: ClockTime) -> Sums {
     let confirmed = c.members.iter().map(|m| m.confirmed).sum();
     let unconfirmed = c.members.iter().map(|m| m.unconfirmed).sum();
     let (members, empty): (Vec<MemberRow>, Vec<MemberRow>) = c
         .members
-        .into_iter()
+        .iter()
+        .cloned()
         .partition(|m| m.confirmed > 0 || m.unconfirmed > 0);
     Sums {
         confirmed,
@@ -248,7 +250,7 @@ impl BalanceModel {
                 (5, l)
             }
             Amounts::Watching => match self.read_now(restore.watch_stamp(node)) {
-                Some(Read::Counted(s)) => {
+                Some(Read::Counted(s, _)) => {
                     v.sums = Some(s.clone());
                     return v;
                 }
@@ -321,7 +323,7 @@ impl BalanceModel {
                     return;
                 }
             },
-            (read::Outcome::Counted(c), None) => Read::Counted(sums_of(c, at)),
+            (read::Outcome::Counted(c), None) => Read::Counted(sums_of(&c, at), c),
             (read::Outcome::Scanning(p), None) => Read::Scanning(p),
             (read::Outcome::Unreadable(m), None) => Read::Failed(read::unreadable_text(m)),
             (read::Outcome::Ended, None) => return,
@@ -342,6 +344,23 @@ impl BalanceModel {
         let done = run_read(call, core, clock);
         self.finish_read(node, done, at);
         Ok(())
+    }
+
+    /// Balance's latest read, while Balance shows its amounts: each member's
+    /// row and its count of outputs with 1 confirmation or more, in the
+    /// export's order (§12.3 From: "from Balance's latest read").
+    pub(crate) fn latest_counted(
+        &self,
+        restore: &RestoreModel,
+        node: &Node,
+    ) -> Option<&read::Counted> {
+        if restore.amounts(node) != Amounts::Watching {
+            return None;
+        }
+        match self.read_now(restore.watch_stamp(node)) {
+            Some(Read::Counted(_, c)) => Some(c),
+            _ => None,
+        }
     }
 
     /// Open Balance: a read when Refresh is enabled; otherwise no call.

@@ -58,8 +58,16 @@ export global BalanceBridge {
     // a read when its Refresh is enabled.
     callback opened();
     callback refresh();
+    // Send (D23-7, §12.3): the button on Balance, enabled only while Balance
+    // shows amounts, otherwise disabled with Balance's text.
+    in property <string> send-label;
+    in property <bool> send-enabled;
+    in property <string> send-reason;
+
     // Receive is opened from Balance: a read when its Refresh is enabled.
     callback receive-opened();
+    // Send is opened from Balance: no call (MD24-10).
+    callback send-opened();
     callback receive-refresh();
     // Copy the address (§8 step 9's clipboard rule).
     callback copy();
@@ -186,12 +194,22 @@ export component BalanceScreen inherits Flickable {
         }
         HorizontalLayout {
             alignment: start;
+            spacing: 12px;
             IceButton {
                 label: BalanceBridge.receive-label;
                 primary: true;
                 clicked => {
                     BalanceBridge.receive-opened();
                     ShellBridge.navigate(Route.round-receive);
+                }
+            }
+            WizButton {
+                label: BalanceBridge.send-label;
+                enabled: BalanceBridge.send-enabled;
+                reason: BalanceBridge.send-reason;
+                clicked => {
+                    BalanceBridge.send-opened();
+                    ShellBridge.navigate(Route.round-send);
                 }
             }
         }

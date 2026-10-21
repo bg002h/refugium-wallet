@@ -28,6 +28,9 @@ refugium-node = { workspace = true }
 # refugium-node: `scanning.progress` is read from its decimal text, never
 # through f64). Already in the graph, the same version.
 serde_json = { version = "1.0.151", features = ["raw_value"] }
+# D23-7 (plan lane D23, "D23 crates and seams"): the PSBT's base64 is
+# decoded with the base64 crate at the version already in Cargo.lock.
+base64 = "0.23.1"
 
 [features]
 # PMD-1: forwards refugium-node's Regtest network value to the regtest rows
@@ -40,4 +43,8 @@ required-features = ["test-regtest"]
 
 [[test]]
 name = "regtest_balance"
+required-features = ["test-regtest"]
+
+[[test]]
+name = "regtest_send"
 required-features = ["test-regtest"]
