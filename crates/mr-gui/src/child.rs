@@ -177,9 +177,12 @@ pub fn run_ui_child(renderer: Renderer, diagnostic: bool) -> ExitCode {
     if real_node {
         use refugium_view::restore::scan_record::{ConfigEnv, ConfigOs, FileRecords, record_path};
         if let Some(path) = record_path(ConfigOs::this(), &ConfigEnv::from_process()) {
+            // Erratum D24-E7: a write waiting for the lock tries it again
+            // at round_timers' pause, so step 6 shows who holds it.
+            let pause = std::sync::Arc::new(crate::round_timers::LockPause);
             installed
                 .restore
-                .set_scan_records(std::sync::Arc::new(FileRecords::at(path)));
+                .set_scan_records(std::sync::Arc::new(FileRecords::at(path).with_pacer(pause)));
         }
     }
     test_hooks::walk_restore_set(&app, &installed);

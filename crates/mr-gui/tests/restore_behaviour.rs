@@ -706,7 +706,9 @@ fn lock_diag_wait_and_cancel_on_step6() {
 
     let (app, installed) = app_installed(&sc);
     installed.restore.set_scan_records(std::sync::Arc::new(
-        FileRecords::at(file.clone()).with_show_after(Duration::from_millis(50)),
+        FileRecords::at(file.clone())
+            .with_pacer(std::sync::Arc::new(mr_gui::round_timers::LockPause))
+            .with_show_after(Duration::from_millis(50)),
     ));
     app.show().unwrap();
     shell::start_up_connect(&app);

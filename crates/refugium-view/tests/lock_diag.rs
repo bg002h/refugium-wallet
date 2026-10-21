@@ -21,7 +21,8 @@ use refugium_view::restore::lock_diag::{
     try_lock,
 };
 use refugium_view::restore::scan_record::{
-    FileRecords, LOCK_FILE, LockWait, Mark, RecordKey, ScanRecords, StepHook, Unwritable, WriteStep,
+    FileRecords, LOCK_FILE, LockPacer, LockWait, Mark, RecordKey, ScanRecords, StepHook,
+    Unwritable, WriteStep,
 };
 use refugium_view::restore::texts::{
     CANCEL_LABEL, lock_note_text, lock_wait_lines, record_cancelled_text, refusal_text,
@@ -66,6 +67,20 @@ fn hold(lock: &Path, content: &str) -> File {
     f.write_all(content.as_bytes()).unwrap();
     f.flush().unwrap();
     f
+}
+
+/// The app's pause (mr-gui's `round_timers::LockPause` sleeps the same way).
+struct Sleep;
+
+impl LockPacer for Sleep {
+    fn pause(&self, d: Duration) {
+        std::thread::sleep(d);
+    }
+}
+
+/// The record file at `file`, waiting for a held lock by tries.
+fn paced(file: PathBuf) -> FileRecords {
+    FileRecords::at(file).with_pacer(Arc::new(Sleep))
 }
 
 fn this_start() -> u64 {
@@ -586,7 +601,7 @@ fn lock_diag_wait_shows_holder_after_3s_then_cancel() {
     let (mut rec, rx, cancel) = recorder();
     let writer = {
         let file = file.clone();
-        std::thread::spawn(move || FileRecords::at(file).pending_waiting(&key(), &mut rec))
+        std::thread::spawn(move || paced(file).pending_waiting(&key(), &mut rec))
     };
     let (w, at) = first(&rx, 20);
     assert!(at >= LOCK_WAIT_SHOW, "shown only after 3 s: {at:?}");
@@ -623,7 +638,7 @@ fn lock_diag_wait_ends_when_lock_free() {
     let writer = {
         let file = file.clone();
         std::thread::spawn(move || {
-            FileRecords::at(file)
+            paced(file)
                 .with_show_after(Duration::from_millis(50))
                 .pending_waiting(&key(), &mut rec)
         })
@@ -666,7 +681,7 @@ fn lock_diag_wait_holder_changes_and_end_write_cancel() {
         std::thread::spawn(move || {
             // Row E13's end write: silent, so a cancelled one is just not
             // written.
-            FileRecords::at(file)
+            paced(file)
                 .with_show_after(Duration::from_millis(50))
                 .record_waiting(&key(), 2_000, &mut rec)
         })

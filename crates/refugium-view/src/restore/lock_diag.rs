@@ -309,6 +309,12 @@ pub fn try_lock(f: &File) -> Result<(), TryLockError> {
     os::try_lock(f)
 }
 
+/// Take the exclusive lock on the lock file `f`, waiting as long as it
+/// takes (the OS's blocking lock, on the same range as [`try_lock`]).
+pub fn lock(f: &File) -> io::Result<()> {
+    os::lock(f)
+}
+
 /// Let the lock on `f` go (best effort: closing `f` lets it go too).
 pub(crate) fn unlock(f: &File) {
     os::unlock(f);
@@ -390,6 +396,10 @@ mod os {
         f.try_lock()
     }
 
+    pub(super) fn lock(f: &File) -> std::io::Result<()> {
+        f.lock()
+    }
+
     pub(super) fn unlock(f: &File) {
         let _ = f.unlock();
     }
@@ -461,6 +471,10 @@ mod os {
 
     pub(super) fn try_lock(f: &File) -> Result<(), TryLockError> {
         f.try_lock()
+    }
+
+    pub(super) fn lock(f: &File) -> std::io::Result<()> {
+        f.lock()
     }
 
     pub(super) fn unlock(f: &File) {
@@ -582,6 +596,27 @@ mod os {
         }
     }
 
+    pub(super) fn lock(f: &File) -> io::Result<()> {
+        let mut ov = range();
+        // SAFETY: as in `try_lock`; without LOCKFILE_FAIL_IMMEDIATELY the
+        // call returns once the range is locked (a synchronous handle).
+        let ok = unsafe {
+            LockFileEx(
+                f.as_raw_handle() as HANDLE,
+                LOCKFILE_EXCLUSIVE_LOCK,
+                0,
+                1,
+                0,
+                &mut ov,
+            )
+        };
+        if ok != 0 {
+            Ok(())
+        } else {
+            Err(io::Error::last_os_error())
+        }
+    }
+
     pub(super) fn unlock(f: &File) {
         let mut ov = range();
         // SAFETY: as in `try_lock`; the same one-byte range.
@@ -609,6 +644,10 @@ mod os {
 
     pub(super) fn try_lock(f: &File) -> Result<(), TryLockError> {
         f.try_lock()
+    }
+
+    pub(super) fn lock(f: &File) -> std::io::Result<()> {
+        f.lock()
     }
 
     pub(super) fn unlock(f: &File) {

@@ -24,7 +24,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use super::lock_diag::{self, FsKind, LockNote, LockWaiting};
 
@@ -79,6 +79,16 @@ impl LockWait for NoWait {
     fn cancelled(&self) -> bool {
         false
     }
+}
+
+/// What a waiting write pauses with between tries of the lock (erratum
+/// D24-E7). This crate holds no timer (ruling S1, plan row
+/// `no_timer_in_node_or_models`): the app gives mr-gui's
+/// `round_timers::LockPause`. A [`FileRecords`] without one waits on the
+/// OS's blocking lock, with nothing shown and no Cancel.
+pub trait LockPacer: Send + Sync {
+    /// Pause for `d`.
+    fn pause(&self, d: Duration);
 }
 
 /// For tests: taking the lock fails with this error, on a folder of this
@@ -221,6 +231,7 @@ pub struct FileRecords {
     hook: Option<StepHook>,
     show_after: Duration,
     fault: Option<LockFault>,
+    pacer: Option<Arc<dyn LockPacer>>,
 }
 
 impl fmt::Debug for FileRecords {
@@ -239,7 +250,16 @@ impl FileRecords {
             hook: None,
             show_after: super::lock_diag::LOCK_WAIT_SHOW,
             fault: None,
+            pacer: None,
         }
+    }
+
+    /// Wait for a held lock by trying it every [`lock_diag::LOCK_POLL`],
+    /// pausing with `pacer`, so a waiting write can show who holds the lock
+    /// and be cancelled (erratum D24-E7).
+    pub fn with_pacer(mut self, pacer: Arc<dyn LockPacer>) -> Self {
+        self.pacer = Some(pacer);
+        self
     }
 
     /// For tests: show the holder after `d` instead of
@@ -408,14 +428,17 @@ impl FileRecords {
         written.map_err(Refused::Io)
     }
 
-    /// Take the lock on `lock` in `dir`, trying again every
-    /// [`lock_diag::LOCK_POLL`]; once the write has waited `show_after`,
-    /// tell `wait` who holds it (again whenever that changes), and give up
-    /// when `wait` is cancelled (erratum D24-E7). A lock error refuses, with
-    /// the network-folder note when Refugium can tell it is true.
+    /// Take the lock on `lock` in `dir`. With a pacer: try again every
+    /// [`lock_diag::LOCK_POLL`]; once the write has paused for `show_after`
+    /// in all, tell `wait` who holds it (again whenever that changes), and
+    /// give up when `wait` is cancelled (erratum D24-E7). Without one: the
+    /// OS's blocking lock. A lock error refuses, with the network-folder
+    /// note when Refugium can tell it is true.
     fn take_lock(&self, lock: &File, dir: &Path, wait: &mut dyn LockWait) -> Result<(), Refused> {
         let lock_file = dir.join(LOCK_FILE);
-        let started = Instant::now();
+        let poll_ms = lock_diag::LOCK_POLL.as_millis().max(1);
+        let show_at = self.show_after.as_millis().div_ceil(poll_ms);
+        let mut pauses: u128 = 0;
         let mut shown: Option<LockWaiting> = None;
         let end = |wait: &mut dyn LockWait, shown: &Option<LockWaiting>| {
             if shown.is_some() {
@@ -423,9 +446,10 @@ impl FileRecords {
             }
         };
         loop {
-            let tried = match &self.fault {
-                Some(f) => Err(TryLockError::Error((f.error)())),
-                None => lock_diag::try_lock(lock),
+            let tried = match (&self.fault, &self.pacer) {
+                (Some(f), _) => Err(TryLockError::Error((f.error)())),
+                (None, Some(_)) => lock_diag::try_lock(lock),
+                (None, None) => lock_diag::lock(lock).map_err(TryLockError::Error),
             };
             match tried {
                 Ok(()) => {
@@ -449,7 +473,7 @@ impl FileRecords {
                 end(wait, &shown);
                 return Err(Refused::Cancelled);
             }
-            if started.elapsed() >= self.show_after {
+            if pauses >= show_at {
                 let now = LockWaiting {
                     lock_file: lock_file.clone(),
                     holder: lock_diag::read_holder(&lock_file),
@@ -459,7 +483,10 @@ impl FileRecords {
                     shown = Some(now);
                 }
             }
-            std::thread::sleep(lock_diag::LOCK_POLL);
+            if let Some(p) = &self.pacer {
+                p.pause(lock_diag::LOCK_POLL);
+            }
+            pauses += 1;
         }
     }
 

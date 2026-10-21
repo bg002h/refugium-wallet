@@ -26,8 +26,8 @@ use refugium_node::node::{Network, Node, NodeState};
 use refugium_view::balance::BalanceModel;
 use refugium_view::restore::lock_diag::{FsKind, Holder, this_host, try_lock};
 use refugium_view::restore::scan_record::{
-    ConfigEnv, ConfigOs, FileRecords, LockFault, Mark, MemoryRecords, RecordKey, ScanRecords,
-    StepHook, WriteStep, record_path,
+    ConfigEnv, ConfigOs, FileRecords, LockFault, LockPacer, Mark, MemoryRecords, RecordKey,
+    ScanRecords, StepHook, WriteStep, record_path,
 };
 use refugium_view::restore::{self, Amounts, RestoreModel, Step6State};
 use watch_support::*;
@@ -1446,6 +1446,23 @@ fn rescan_ruling_record_two_writers_no_lost_update() {
 
 // ---- PR D, lock diagnostics (UI erratum D24-E7, PROVISIONAL) -------------------------
 
+/// The app's pause (mr-gui's `round_timers::LockPause` sleeps the same way).
+struct Sleep;
+
+impl LockPacer for Sleep {
+    fn pause(&self, d: Duration) {
+        std::thread::sleep(d);
+    }
+}
+
+/// The record file at `file`, waiting for a held lock by tries, shown
+/// after 50 ms.
+fn paced(file: &Path) -> FileRecords {
+    FileRecords::at(file.to_path_buf())
+        .with_pacer(Arc::new(Sleep))
+        .with_show_after(Duration::from_millis(50))
+}
+
 /// Take the scan record's lock as another Refugium would: this process's
 /// holder line in it (so "on this computer, still running").
 fn hold_lock(file: &Path) -> fs::File {
@@ -1512,6 +1529,7 @@ fn cancelled(file: &Path) -> String {
 /// `lines_then` followed by [`wait_lines`] and one button, Cancel, which is
 /// pressed. `at_progress` runs on the run's own thread before each progress
 /// is reported. Returns whether a wait was shown.
+#[allow(clippy::too_many_arguments)]
 fn run_with_cancel(
     case: &str,
     m: &mut RestoreModel,
@@ -1583,8 +1601,7 @@ fn lock_diag_run_cancel_refuses_scan() {
     let file = dir.join("config").join("refugium").join("scan-records");
     FileRecords::at(file.clone()).record(&key, NOW - HOUR);
     let was = fs::read(&file).unwrap();
-    let records =
-        Arc::new(FileRecords::at(file.clone()).with_show_after(Duration::from_millis(50)));
+    let records = Arc::new(paced(&file));
     let (mut node, sc) = node_at(&cookie);
     let mut m = restore_set();
     m.set_scan_records(records);
@@ -1633,8 +1650,7 @@ fn lock_diag_run_cancel_refuses_scan() {
     let file = dir.join("config").join("refugium").join("scan-records");
     FileRecords::at(file.clone()).record(&key, NOW - DAY - HOUR);
     let was = fs::read(&file).unwrap();
-    let records =
-        Arc::new(FileRecords::at(file.clone()).with_show_after(Duration::from_millis(50)));
+    let records = Arc::new(paced(&file));
     let (mut m, mut node, sc) = offered_with(&cookie, records);
     let before = sc.events().len();
     script_watching_run(&sc);
@@ -1685,8 +1701,7 @@ fn lock_diag_run_end_write_cancel_silent() {
     let cookie = dir.join(".cookie");
     let key = key_at(&cookie);
     let file = dir.join("config").join("refugium").join("scan-records");
-    let records =
-        Arc::new(FileRecords::at(file.clone()).with_show_after(Duration::from_millis(50)));
+    let records = Arc::new(paced(&file));
     let (mut node, sc) = node_at(&cookie);
     let mut m = restore_set();
     m.set_scan_records(records);
@@ -1750,7 +1765,8 @@ fn lock_diag_run_lock_error_note() {
                     which is common for network-mounted folders.";
     let network = " Note: that folder is on a network file system (nfs), and network-mounted \
                    folders often do not support file locks.";
-    let cases: [(&str, fn() -> std::io::Error, FsKind, &str); 5] = [
+    type Case<'a> = (&'a str, fn() -> std::io::Error, FsKind, &'a str);
+    let cases: [Case; 5] = [
         ("unsupported, local", unsupported, FsKind::Local, no_locks),
         ("unsupported, nfs", unsupported, nfs.clone(), network),
         ("denied, nfs", denied, nfs, network),
