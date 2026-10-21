@@ -280,7 +280,7 @@ fn rescan_ruling_offer_press_rescans_once() {
 
 #[test]
 fn rescan_ruling_decline_keeps_watching() {
-    let (mut m, mut node, sc) = offered();
+    let (m, mut node, sc) = offered();
     // Declined: Continue, then Balance reads and shows amounts, with the note.
     let mut b = BalanceModel::new();
     script_read_a(&sc);
