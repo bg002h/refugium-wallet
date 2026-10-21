@@ -3748,8 +3748,10 @@ fn tab_to(app: &AppWindow, label: &str) -> Result<(), String> {
 }
 
 /// The window sizes the walk's Nits are checked at: a short window, so a
-/// long step scrolls, and the AppWindow's minimum size.
-const N_SIZES: [(f32, f32); 2] = [(1512.0, 700.0), (MIN_W, MIN_H)];
+/// long step scrolls; a mid width, where amber notices measured a line short
+/// left Create step 4 Minted's "Continue" out of reach (walk1 N-8); and the
+/// AppWindow's minimum size.
+const N_SIZES: [(f32, f32); 3] = [(1512.0, 700.0), (1000.0, 700.0), (MIN_W, MIN_H)];
 
 #[test]
 fn walk1_n1_steps_open_at_top() {
