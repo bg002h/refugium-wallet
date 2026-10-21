@@ -14,7 +14,8 @@ mod watch_support;
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use balance_support::{read, script_read_a};
@@ -24,7 +25,8 @@ use refugium_node::job::JobKind;
 use refugium_node::node::{Network, Node, NodeState};
 use refugium_view::balance::BalanceModel;
 use refugium_view::restore::scan_record::{
-    ConfigEnv, ConfigOs, FileRecords, Mark, MemoryRecords, RecordKey, ScanRecords, record_path,
+    ConfigEnv, ConfigOs, FileRecords, Mark, MemoryRecords, RecordKey, ScanRecords, StepHook,
+    WriteStep, record_path,
 };
 use refugium_view::restore::{self, Amounts, RestoreModel, Step6State};
 use watch_support::*;
@@ -793,10 +795,16 @@ fn rescan_ruling_rpc_evidence_rule() {
     scanning["scanning"] = serde_json::json!({ "duration": 3, "progress": 0.01 });
     let mut behind = walletinfo(0);
     behind["lastprocessedblock"]["height"] = serde_json::json!(TIP_HEIGHT + 1);
+    let mut no_last = walletinfo(0);
+    no_last
+        .as_object_mut()
+        .unwrap()
+        .remove("lastprocessedblock");
     for case in [
         "rescan: all evidence holds",
         "rescan: stop_height null (a reorg)",
         "rescan: stop_height short of lastprocessedblock",
+        "rescan: lastprocessedblock absent",
         "rescan: scanning true at the last getwalletinfo",
         "rescan: Core refuses, another scan of N runs (-4)",
         "import: all evidence holds",
@@ -828,6 +836,8 @@ fn rescan_ruling_rpc_evidence_rule() {
                     );
                     let after = if c.contains("short") {
                         behind.clone()
+                    } else if c.contains("absent") {
+                        no_last.clone()
                     } else if c.contains("scanning true") {
                         scanning.clone()
                     } else {
@@ -922,13 +932,510 @@ fn rescan_ruling_debug_log_never_counts() {
         let records = MemoryRecords::default();
         match mark {
             Some(Mark::Ended(t)) => records.record(&key, t),
-            Some(Mark::Pending) => records.pending(&key),
+            Some(Mark::Pending) => records.pending(&key).unwrap(),
             None => {}
         }
         assert_eq!(
             offers_with(case, &cookie, Arc::new(records)),
             offer,
             "{case}"
+        );
+    }
+}
+
+// ---- whole-diff r2 I1: the pending line fails closed ----------------------------
+
+/// UI §12.1 rows E38 and E39: the refusal, verbatim (PROVISIONAL wording).
+fn refusal(file: &Path, reason: &str) -> String {
+    format!(
+        "Refugium could not write its scan record, {}: {reason}. It did not start the scan: \
+         without that record, a scan cut short could later count as finished. Free space on that \
+         disk, or make that folder writable for your user account, then try again.",
+        file.display()
+    )
+}
+
+/// The read-back's reason (whole-diff r2 I1).
+const READ_BACK: &str = "reading it back did not show the new pending line";
+
+/// No `rescanblockchain` and no `importdescriptors` since event `before`.
+fn assert_no_scan(case: &str, sc: &ScriptedCore, before: usize) {
+    let calls = calls_from(sc, before);
+    assert!(
+        !calls.contains(&Method::RescanBlockchain) && !calls.contains(&Method::ImportDescriptors),
+        "{case}: no scan started: {calls:?}"
+    );
+}
+
+/// A new session on the node whose cookie file is `cookie`, its records
+/// `records`, at Watching with the offer.
+fn offered_with(
+    cookie: &Path,
+    records: Arc<dyn ScanRecords>,
+) -> (RestoreModel, Node, ScriptedCore) {
+    let (mut node, sc) = node_at(cookie);
+    let mut m = restore_set();
+    m.set_scan_records(records);
+    let before = check_and_watch(&mut m, &mut node, &sc);
+    assert_offer("offered", &m, &node, &sc, before);
+    (m, node, sc)
+}
+
+/// Press "Rescan the chain", scripted up to item 5c's `txcount` read (the
+/// refusal comes before the scan); returns the event count before it.
+fn press_refused(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) -> usize {
+    let before = sc.events().len();
+    script_watching_run(sc);
+    sc.reply(Method::GetWalletInfo, walletinfo(0));
+    rescan(m, node, sc);
+    before
+}
+
+/// "Watch this setup" with every descriptor missing, scripted up to item
+/// 6's `txcount` read; returns the event count before it.
+fn import_refused(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) -> usize {
+    let before = sc.events().len();
+    listed(sc);
+    items_4_5(sc, &[]);
+    sc.reply(Method::GetWalletInfo, walletinfo(0));
+    watch(m, node, sc);
+    before
+}
+
+/// Row E38: the rescan was refused; Watching with the offer stays, the
+/// refusal under it.
+fn assert_e38(
+    case: &str,
+    m: &RestoreModel,
+    node: &Node,
+    sc: &ScriptedCore,
+    before: usize,
+    text: &str,
+) {
+    assert_no_scan(case, sc, before);
+    let s = m.step6(node, Z);
+    assert_eq!(s.state, Step6State::Watching, "{case}");
+    assert_eq!(
+        s.lines,
+        [OFFER, text],
+        "{case}: the offer, then the refusal"
+    );
+    assert!(s.amber, "{case}: the offer in amber");
+    assert_eq!(labels(&s), [RESCAN_LABEL], "{case}: the offer's button");
+    assert!(s.actions[0].gate.enabled, "{case}: the button enabled");
+    assert!(s.continue_enabled, "{case}: Continue enabled");
+    assert!(!m.scanned(node), "{case}: \"scanned\" not set");
+    assert_eq!(
+        m.amounts(node),
+        Amounts::Watching,
+        "{case}: amounts may show"
+    );
+    assert_eq!(m.offer_note(node), Some(NOTE), "{case}: the note");
+}
+
+/// Row E39: the import was refused: Scan record unwritable, with Retry.
+fn assert_e39(
+    case: &str,
+    m: &RestoreModel,
+    node: &Node,
+    sc: &ScriptedCore,
+    before: usize,
+    text: &str,
+) {
+    assert_no_scan(case, sc, before);
+    let s = m.step6(node, Z);
+    assert_eq!(s.state, Step6State::RecordUnwritable, "{case}");
+    assert_eq!(s.lines, [text], "{case}: the refusal");
+    assert_eq!(labels(&s), ["Retry"], "{case}: Retry (row E6)");
+    assert!(s.actions[0].gate.enabled, "{case}: Retry enabled");
+    assert!(!s.continue_enabled, "{case}: Continue disabled");
+    assert!(!m.scanned(node), "{case}: \"scanned\" not set");
+    assert_eq!(
+        m.amounts(node),
+        Amounts::RunEnded(Step6State::RecordUnwritable),
+        "{case}: no amounts"
+    );
+    assert_eq!(m.latest_run_lines(node), [text], "{case}: §12.2 item 5");
+}
+
+/// How a case makes the record unwritable.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Block {
+    /// The record's folder is read-only; its lock file is there and
+    /// writable: the temporary file cannot be made.
+    ReadOnly,
+    /// The record's folder is read-only, with no lock file yet.
+    ReadOnlyNoLock,
+    /// A file stands where the config folder should be.
+    FolderIsFile,
+}
+
+/// Makes `file` unwritable by `b`; its reason, or `None` when this user
+/// writes there anyway (root), so the case cannot run.
+fn block(b: Block, file: &Path) -> Option<String> {
+    let folder = file.parent().unwrap();
+    match b {
+        Block::FolderIsFile => {
+            let cfg = folder.parent().unwrap();
+            fs::create_dir_all(cfg.parent().unwrap()).unwrap();
+            fs::write(cfg, "not a folder").unwrap();
+            Some("Not a directory (os error 20)".to_owned())
+        }
+        Block::ReadOnly | Block::ReadOnlyNoLock => read_only(b, folder),
+    }
+}
+
+#[cfg(unix)]
+fn read_only(b: Block, folder: &Path) -> Option<String> {
+    use std::os::unix::fs::PermissionsExt;
+    fs::create_dir_all(folder).unwrap();
+    let lock = folder.join("scan-records.lock");
+    if b == Block::ReadOnlyNoLock {
+        let _ = fs::remove_file(&lock);
+    } else {
+        fs::write(&lock, "").unwrap();
+    }
+    fs::set_permissions(folder, fs::Permissions::from_mode(0o555)).unwrap();
+    if fs::write(folder.join("probe"), "").is_ok() {
+        let _ = fs::remove_file(folder.join("probe"));
+        fs::set_permissions(folder, fs::Permissions::from_mode(0o755)).unwrap();
+        eprintln!("{b:?}: this user writes to a read-only folder (root): case not run");
+        return None;
+    }
+    Some(if b == Block::ReadOnlyNoLock {
+        "its lock file scan-records.lock could not be opened: Permission denied (os error 13)"
+            .to_owned()
+    } else {
+        "Permission denied (os error 13)".to_owned()
+    })
+}
+
+#[cfg(not(unix))]
+fn read_only(_: Block, _: &Path) -> Option<String> {
+    None
+}
+
+/// [`scratch`], after making a folder a failed run left read-only writable
+/// again (so it can be removed).
+fn scratch_rw(name: &str) -> PathBuf {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+            .join("rescan-offer")
+            .join(name)
+            .join("config")
+            .join("refugium");
+        let _ = fs::set_permissions(folder, fs::Permissions::from_mode(0o755));
+    }
+    scratch(name)
+}
+
+/// Undoes [`block`]: the holder follows the refusal's advice.
+fn unblock(b: Block, file: &Path) {
+    let folder = file.parent().unwrap();
+    match b {
+        Block::FolderIsFile => fs::remove_file(folder.parent().unwrap()).unwrap(),
+        Block::ReadOnly | Block::ReadOnlyNoLock => {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(folder, fs::Permissions::from_mode(0o755)).unwrap();
+            }
+        }
+    }
+}
+
+/// Whole-diff r2 I1: when N's pending line cannot be written, no scan
+/// starts (row E38 for "Rescan the chain", row E39 for an import), the
+/// record and the session facts are unchanged, the offer stays, and the
+/// refusal names the record file and what to fix. After the fix, the same
+/// button scans. A key the file cannot hold needs no pending line.
+#[test]
+fn rescan_ruling_record_unwritable_refuses_scan() {
+    let blocks = [Block::ReadOnly, Block::ReadOnlyNoLock, Block::FolderIsFile];
+    for (i, b) in blocks.into_iter().enumerate() {
+        // Row E38: "Rescan the chain" on an offer (an end older than 24 h on
+        // file; none for FolderIsFile).
+        let case = format!("rescan, {b:?}");
+        let dir = scratch_rw(&format!("unwritable-rescan-{i}"));
+        let cookie = dir.join(".cookie");
+        let key = key_at(&cookie);
+        let file = dir.join("config").join("refugium").join("scan-records");
+        if b != Block::FolderIsFile {
+            FileRecords::at(file.clone()).record(&key, NOW - DAY - HOUR);
+        }
+        let Some(reason) = block(b, &file) else {
+            continue;
+        };
+        let was = fs::read(&file).ok();
+        let (mut m, mut node, sc) = offered_with(&cookie, Arc::new(FileRecords::at(file.clone())));
+        let before = press_refused(&mut m, &mut node, &sc);
+        assert_e38(&case, &m, &node, &sc, before, &refusal(&file, &reason));
+        assert_eq!(fs::read(&file).ok(), was, "{case}: the record unchanged");
+        assert!(
+            !file.with_extension("tmp").exists(),
+            "{case}: no temporary file left"
+        );
+        // The advice: fix the folder, then the same button scans (E13).
+        unblock(b, &file);
+        let before = sc.events().len();
+        script_rescan_run(&sc);
+        rescan(&mut m, &mut node, &sc);
+        assert_eq!(
+            rescans_from(&sc, before).len(),
+            1,
+            "{case}: after the fix, one rescan"
+        );
+        assert_no_offer(&case, &m, &node, &sc, sc.events().len());
+        assert_eq!(
+            FileRecords::at(file.clone()).last(&key),
+            Some(NOW),
+            "{case}: the end"
+        );
+
+        // Row E39: an import (every descriptor missing), an end 1 h ago on
+        // file (the reviewer's case: it must not survive a cut import).
+        let case = format!("import, {b:?}");
+        let dir = scratch_rw(&format!("unwritable-import-{i}"));
+        let cookie = dir.join(".cookie");
+        let key = key_at(&cookie);
+        let file = dir.join("config").join("refugium").join("scan-records");
+        if b != Block::FolderIsFile {
+            FileRecords::at(file.clone()).record(&key, NOW - HOUR);
+        }
+        let Some(reason) = block(b, &file) else {
+            continue;
+        };
+        let was = fs::read(&file).ok();
+        let (mut node, sc) = node_at(&cookie);
+        let mut m = restore_set();
+        m.set_scan_records(Arc::new(FileRecords::at(file.clone())));
+        check_fast(&mut m, &mut node, &sc);
+        let before = import_refused(&mut m, &mut node, &sc);
+        assert_e39(&case, &m, &node, &sc, before, &refusal(&file, &reason));
+        assert_eq!(fs::read(&file).ok(), was, "{case}: the record unchanged");
+        // The advice: fix the folder, then Retry imports (E13).
+        unblock(b, &file);
+        script_import_run(&sc);
+        again(&mut m, &mut node, &sc);
+        assert!(
+            sc.calls().contains(&Method::ImportDescriptors),
+            "{case}: after the fix, the import"
+        );
+        assert!(m.scanned(&node), "{case}: row E13");
+        assert_eq!(
+            FileRecords::at(file.clone()).last(&key),
+            Some(NOW),
+            "{case}: the end"
+        );
+    }
+
+    // "Scanned" held (row E13 in this session), then the wallet lost its
+    // descriptors: the refused import leaves "scanned" as it was (the
+    // pending line is written before "scanned" is cleared).
+    let case = "import after row E13, ReadOnly";
+    let dir = scratch_rw("unwritable-scanned");
+    let cookie = dir.join(".cookie");
+    let file = dir.join("config").join("refugium").join("scan-records");
+    let (mut node, sc) = node_at(&cookie);
+    let mut m = restore_set();
+    m.set_scan_records(Arc::new(FileRecords::at(file.clone())));
+    check_fast(&mut m, &mut node, &sc);
+    script_import_run(&sc);
+    watch(&mut m, &mut node, &sc);
+    assert!(m.scanned(&node), "{case}: row E13");
+    if let Some(reason) = block(Block::ReadOnly, &file) {
+        reconnect(&mut node);
+        check_fast(&mut m, &mut node, &sc);
+        let before = import_refused(&mut m, &mut node, &sc);
+        assert_no_scan(case, &sc, before);
+        assert_eq!(
+            m.step6(&node, Z).lines,
+            [refusal(&file, &reason)],
+            "{case}: row E39"
+        );
+        assert!(m.scanned(&node), "{case}: \"scanned\" unchanged");
+        unblock(Block::ReadOnly, &file);
+    }
+
+    // A key the file cannot hold (a cookie path that is not UTF-8): no line
+    // can match it, so no end of it can count; its pending line is not
+    // needed, and nothing is written.
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        let dir = scratch("unwritable-unholdable");
+        let file = dir.join("config").join("refugium").join("scan-records");
+        let key = RecordKey {
+            port: 38332,
+            cookie_file: PathBuf::from(std::ffi::OsStr::from_bytes(b"/x/\xff/.cookie")),
+            wallet: N.to_owned(),
+        };
+        let r = FileRecords::at(file.clone());
+        assert_eq!(r.pending(&key), Ok(()), "an unholdable key: Ok");
+        r.record(&key, NOW);
+        assert_eq!(r.mark(&key), None, "an unholdable key: never a line");
+        assert!(!file.exists(), "an unholdable key: nothing written");
+    }
+}
+
+/// Whole-diff r2 I1: the pending line is read back before the scan starts;
+/// when the file read back does not hold N's pending line alone (another
+/// writer, or a file system that lost the write, between the rename and
+/// the read-back), no scan starts (rows E38, E39).
+#[test]
+fn rescan_ruling_record_read_back_mismatch_refuses() {
+    for (i, case) in [
+        "rescan: an earlier end of N is back",
+        "rescan: N's line is gone",
+        "rescan: an end of N beside the pending line",
+        "import: an earlier end of N is back",
+        "control: nothing between the rename and the read-back",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let dir = scratch(&format!("read-back-{i}"));
+        let cookie = dir.join(".cookie");
+        let key = key_at(&cookie);
+        let file = dir.join("config").join("refugium").join("scan-records");
+        let old = if case.starts_with("import") {
+            NOW - HOUR
+        } else {
+            NOW - DAY - HOUR
+        };
+        FileRecords::at(file.clone()).record(&key, old);
+        let end_line = format!("{old}\t38332\t{N}\t{}\n", cookie.display());
+        let armed = Arc::new(AtomicBool::new(false));
+        let hook: StepHook = {
+            let (armed, file) = (armed.clone(), file.clone());
+            Arc::new(move |step| {
+                if step != WriteStep::Renamed || !armed.swap(false, Ordering::SeqCst) {
+                    return;
+                }
+                let header = "refugium scan records 1\n";
+                let text = match case {
+                    c if c.contains("is back") => format!("{header}{end_line}"),
+                    c if c.contains("gone") => header.to_owned(),
+                    c if c.contains("beside") => {
+                        format!("{}{end_line}", fs::read_to_string(&file).unwrap())
+                    }
+                    _ => return,
+                };
+                fs::write(&file, text).unwrap();
+            })
+        };
+        let records = Arc::new(FileRecords::at(file.clone()).with_step_hook(hook));
+        let text = refusal(&file, READ_BACK);
+        if case.starts_with("import") {
+            let (mut node, sc) = node_at(&cookie);
+            let mut m = restore_set();
+            m.set_scan_records(records);
+            check_fast(&mut m, &mut node, &sc);
+            armed.store(true, Ordering::SeqCst);
+            let before = import_refused(&mut m, &mut node, &sc);
+            assert_e39(case, &m, &node, &sc, before, &text);
+            continue;
+        }
+        let (mut m, mut node, sc) = offered_with(&cookie, records);
+        armed.store(true, Ordering::SeqCst);
+        if case.starts_with("control") {
+            let before = sc.events().len();
+            script_rescan_run(&sc);
+            rescan(&mut m, &mut node, &sc);
+            assert_eq!(rescans_from(&sc, before).len(), 1, "{case}: the rescan");
+            assert_no_offer(case, &m, &node, &sc, sc.events().len());
+            assert_eq!(FileRecords::at(file).last(&key), Some(NOW), "{case}");
+            continue;
+        }
+        let before = press_refused(&mut m, &mut node, &sc);
+        assert_e38(case, &m, &node, &sc, before, &text);
+    }
+}
+
+/// Whole-diff r2 I1, second trigger: two Refugium processes share the
+/// record. B reads the file (N1's old end), A then writes N1's pending
+/// line, and B writes its own line for N2: B's write must not bring N1's
+/// old end back over A's pending line. Every write holds the lock file
+/// from its read to its read-back, so A waits for B and then reads B's
+/// file.
+#[test]
+fn rescan_ruling_record_two_writers_no_lost_update() {
+    for (i, case) in ["B records an end of N2", "B writes a pending line for N2"]
+        .into_iter()
+        .enumerate()
+    {
+        let dir = scratch(&format!("two-writers-{i}"));
+        let file = dir.join("config").join("refugium").join("scan-records");
+        let n1 = key_at(&dir.join(".cookie"));
+        let n2 = RecordKey {
+            wallet: OTHER_N.to_owned(),
+            ..n1.clone()
+        };
+        FileRecords::at(file.clone()).record(&n1, NOW - HOUR);
+        let (tx, rx) = mpsc::channel();
+        let rx = std::sync::Mutex::new(rx);
+        let a_done_early = Arc::new(AtomicBool::new(false));
+        let a_thread = Arc::new(std::sync::Mutex::new(None));
+        let hook: StepHook = {
+            let (file, n1) = (file.clone(), n1.clone());
+            let (a_done_early, a_thread) = (a_done_early.clone(), a_thread.clone());
+            let once = AtomicBool::new(true);
+            Arc::new(move |step| {
+                if step != WriteStep::Read || !once.swap(false, Ordering::SeqCst) {
+                    return;
+                }
+                // B has read the file. Process A writes N1's pending line.
+                let (file, n1, tx) = (file.clone(), n1.clone(), tx.clone());
+                let a = std::thread::spawn(move || {
+                    let r = FileRecords::at(file).pending(&n1);
+                    tx.send(()).unwrap();
+                    r
+                });
+                *a_thread.lock().unwrap() = Some(a);
+                // Without the lock A finishes now, before B writes.
+                let waited = rx
+                    .lock()
+                    .unwrap()
+                    .recv_timeout(Duration::from_millis(1_500));
+                if waited.is_ok() {
+                    a_done_early.store(true, Ordering::SeqCst);
+                }
+            })
+        };
+        let b = FileRecords::at(file.clone()).with_step_hook(hook);
+        if case.contains("an end") {
+            b.record(&n2, NOW);
+        } else {
+            b.pending(&n2).unwrap();
+        }
+        let a = a_thread.lock().unwrap().take().expect("A started");
+        assert_eq!(
+            a.join().unwrap(),
+            Ok(()),
+            "{case}: A's pending line written"
+        );
+        assert!(
+            !a_done_early.load(Ordering::SeqCst),
+            "{case}: A waited for B's lock"
+        );
+        let r = FileRecords::at(file.clone());
+        assert_eq!(
+            r.mark(&n1),
+            Some(Mark::Pending),
+            "{case}: N1's pending line stands"
+        );
+        let n2_mark = if case.contains("an end") {
+            Mark::Ended(NOW)
+        } else {
+            Mark::Pending
+        };
+        assert_eq!(r.mark(&n2), Some(n2_mark), "{case}: B's line kept");
+        // And through the run: N1's next session offers.
+        assert!(
+            offers_with(case, &dir.join(".cookie"), Arc::new(FileRecords::at(file))),
+            "{case}: N1 offered"
         );
     }
 }

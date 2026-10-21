@@ -56,6 +56,9 @@ pub enum Step6State {
     ImportFailed,
     /// Row E22.
     CoreRefused,
+    /// Row E39: the scan record's pending line could not be written before
+    /// an import (whole-diff r2 I1).
+    RecordUnwritable,
     /// Item 8.
     Watching,
 }
@@ -134,12 +137,16 @@ enum Ended {
     Scanning(u32),
     ImportFailed(Vec<String>),
     CoreRefused(String),
+    RecordUnwritable(String),
     Watching,
 }
 
 #[derive(Clone, Debug)]
 struct Latest {
     ended: Ended,
+    /// Row E38: at Watching, the refusal of the rescan the holder pressed
+    /// (whole-diff r2 I1), shown under the offer.
+    refusal: Option<String>,
     /// Step 5's results serial when its run started.
     serial: u64,
     epoch: u64,
@@ -323,8 +330,8 @@ impl RestoreModel {
         })
     }
 
-    /// Try again (Import failed), Retry (Core refused) and Check again
-    /// (Scanning), row E6: while a job runs, that job's line; enabled when
+    /// Try again (Import failed), Retry (Core refused, Scan record
+    /// unwritable) and Check again (Scanning), row E6: while a job runs, that job's line; enabled when
     /// the latest run ended so, kept results exist and the node is Synced.
     pub fn again_gate(&self, node: &Node) -> Gate {
         if let Some(line) = node.job_line() {
@@ -333,7 +340,10 @@ impl RestoreModel {
         let ended = self.latest(node).is_some_and(|l| {
             matches!(
                 l.ended,
-                Ended::ImportFailed(_) | Ended::CoreRefused(_) | Ended::Scanning(_)
+                Ended::ImportFailed(_)
+                    | Ended::CoreRefused(_)
+                    | Ended::Scanning(_)
+                    | Ended::RecordUnwritable(_)
             )
         });
         if ended && self.kept_at(node).is_some() && node.state() == &NodeState::Synced {
@@ -512,6 +522,7 @@ impl RestoreModel {
             return;
         }
         self.watch.running = None;
+        let mut refusal = None;
         let ended = match (outcome, reply) {
             // Row E18: no result; the node's results epoch has moved.
             (_, Some(Reply::NotReachable { .. })) => None,
@@ -520,6 +531,19 @@ impl RestoreModel {
             (Outcome::WalletUnusable, _) => Some(Ended::WalletUnusable(wallet)),
             (Outcome::Scanning(p), _) => Some(Ended::Scanning(p)),
             (Outcome::ImportFailed(m), _) => Some(Ended::ImportFailed(m)),
+            (Outcome::RecordUnwritable { refusal: r, rescan }, _) => {
+                let text = record_unwritable_text(&r.path.display().to_string(), &r.reason);
+                if rescan {
+                    // Row E38: item 5c found what row E11 finds; no scan
+                    // started, "scanned" was not cleared: Watching with the
+                    // offer, and the refusal under it.
+                    refusal = Some(text);
+                    Some(Ended::Watching)
+                } else {
+                    // Row E39: a descriptor is missing and was not imported.
+                    Some(Ended::RecordUnwritable(text))
+                }
+            }
             (Outcome::Watching { completed, recent }, _) => {
                 if completed || recent {
                     // Row E13, or an earlier session's recent end (erratum
@@ -532,6 +556,7 @@ impl RestoreModel {
         };
         self.watch.latest = ended.map(|ended| Latest {
             ended,
+            refusal,
             serial: self.serial,
             epoch: node.results_epoch(),
             generation: self.generation,
@@ -675,12 +700,19 @@ impl RestoreModel {
                     s.state = Step6State::CoreRefused;
                     s.actions = vec![again(RETRY_LABEL)];
                 }
+                Ended::RecordUnwritable(_) => {
+                    s.state = Step6State::RecordUnwritable;
+                    s.actions = vec![again(RETRY_LABEL)];
+                }
                 Ended::Watching => {
                     s.state = Step6State::Watching;
                     s.continue_enabled = self.kept_at(node).is_some();
-                    // Item 5a: the rescan offer (rescan ruling 2026-10-21).
+                    // Item 5a: the rescan offer (rescan ruling 2026-10-21),
+                    // with row E38's refusal under it.
                     if self.offered(node) {
-                        s.lines = vec![OFFER_TEXT.to_owned()];
+                        s.lines = std::iter::once(OFFER_TEXT.to_owned())
+                            .chain(l.refusal.clone())
+                            .collect();
                         s.amber = true;
                         s.actions = vec![Action {
                             label: RESCAN_LABEL,
@@ -752,6 +784,7 @@ impl RestoreModel {
             Some(Ended::Scanning(_)) => Amounts::RunEnded(Step6State::Scanning),
             Some(Ended::ImportFailed(_)) => Amounts::RunEnded(Step6State::ImportFailed),
             Some(Ended::CoreRefused(_)) => Amounts::RunEnded(Step6State::CoreRefused),
+            Some(Ended::RecordUnwritable(_)) => Amounts::RunEnded(Step6State::RecordUnwritable),
             None => Amounts::CheckAgain,
         }
     }
@@ -765,7 +798,7 @@ fn ended_lines(ended: &Ended) -> Vec<String> {
         Ended::ImportFailed(m) => std::iter::once(IMPORT_FAILED_TEXT.to_owned())
             .chain(m.iter().cloned())
             .collect(),
-        Ended::CoreRefused(t) => vec![t.clone()],
+        Ended::CoreRefused(t) | Ended::RecordUnwritable(t) => vec![t.clone()],
         Ended::Watching => Vec::new(),
     }
 }

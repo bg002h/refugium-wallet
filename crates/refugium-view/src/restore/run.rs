@@ -19,7 +19,7 @@ use refugium_node::reply::{self, Reply};
 use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
 
-use super::scan_record::{self, RecordKey, ScanRecords};
+use super::scan_record::{self, RecordKey, ScanRecords, Unwritable};
 
 /// At most this many objects per `importdescriptors` call (§12.1 item 6).
 pub const IMPORT_BATCH: usize = 1_000;
@@ -113,6 +113,10 @@ pub(crate) enum Outcome {
     /// session's scan end within 24 hours (erratum D24-E6), which also sets
     /// "scanned".
     Watching { completed: bool, recent: bool },
+    /// Rows E38 (`rescan`: item 5c) and E39 (item 6): N's pending line
+    /// could not be written or read back, so no scan started and nothing
+    /// changed (whole-diff r2 I1).
+    RecordUnwritable { refusal: Unwritable, rescan: bool },
     /// A reply ended it (rows E18, E22): the reply is in the job's end.
     Ended,
     /// A result the run cannot read: Core refused, as for a body that is not
@@ -428,11 +432,17 @@ impl Steps<'_, '_> {
         )
     }
 
-    /// A scan starts (item 6's import, item 5c's rescan): N's line becomes
-    /// pending, as "scanned" is cleared, until row E13 (whole-diff r1 C1: a
-    /// scan cut off, or one whose item 7 never ran, does not count).
-    fn pending_start(&self) {
-        self.call.records.pending(&self.call.record_key());
+    /// A scan is about to start (item 6's import, item 5c's rescan): N's
+    /// line becomes pending, before "scanned" is cleared, until row E13
+    /// (whole-diff r1 C1: a scan cut off, or one whose item 7 never ran, does
+    /// not count). When the line cannot be written or read back, the run
+    /// ends here with no scan and nothing changed (rows E38 and E39,
+    /// whole-diff r2 I1).
+    fn pending_start(&self, rescan: bool) -> Step<()> {
+        self.call
+            .records
+            .pending(&self.call.record_key())
+            .map_err(|refusal| Stop::Outcome(Outcome::RecordUnwritable { refusal, rescan }))
     }
 
     /// Row E13: the scan and item 7 ended without an error (its cookie read
@@ -473,15 +483,15 @@ impl Steps<'_, '_> {
             }
             // 5c (row E36): "Rescan the chain" was pressed.
             let before = self.txcount()?;
+            self.pending_start(true)?;
             (self.report)(Progress::Rescan);
-            self.pending_start();
             let stop = self.rescan_pass()?;
             let evidence = self.item_7(before, Some(stop))?;
             return Ok(self.scan_ended(evidence));
         }
         let before = self.txcount()?;
+        self.pending_start(false)?;
         (self.report)(Progress::Importing);
-        self.pending_start();
         self.item_6(&missing)?;
         let evidence = self.item_7(before, None)?;
         Ok(self.scan_ended(evidence))

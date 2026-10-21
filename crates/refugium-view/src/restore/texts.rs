@@ -130,6 +130,18 @@ pub const RESCAN_TEXT: &str = "Bitcoin Core is scanning the whole chain for this
 again, as you asked (hours without `-blockfilterindex=1`). Amounts and addresses show when it \
 ends.";
 
+/// §12.1 rows E38 and E39 ("The scan record", whole-diff r2 I1): the scan
+/// record's pending line could not be written or read back, so no scan
+/// started (PROVISIONAL wording). `path` is the record file's, `reason` the
+/// OS error's text or the read-back's.
+pub fn record_unwritable_text(path: &str, reason: &str) -> String {
+    format!(
+        "Refugium could not write its scan record, {path}: {reason}. It did not start the scan: \
+         without that record, a scan cut short could later count as finished. Free space on that \
+         disk, or make that folder writable for your user account, then try again."
+    )
+}
+
 /// §12.1 item 6: while an import call runs.
 pub const IMPORTING_TEXT: &str =
     "Bitcoin Core is importing this setup's descriptors and scanning the chain for them.";

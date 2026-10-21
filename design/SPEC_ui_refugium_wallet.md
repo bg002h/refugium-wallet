@@ -340,8 +340,8 @@
 > walk after D23-8; FOLLOWUPS `rescan-offer-provisional`; STOPs
 > `design/agent-reports/rescan-offer-stop-1.md` and `-stop-2.md`; §4.2.1 "Any doubt
 > means rescan" and rows R1 to R4, R12 and R13; §12.1 item 5, items 7 and the
-> elapsed-time display, "The session facts", rows E11 to E13, E18, E25, E35 and E36
-> and the journey rows; §12.2 item 3 and "The offer note"; §12.3's journey rows). Brian's rulings,
+> elapsed-time display, "The session facts", rows E6, E11 to E13, E18, E25 and E35 to
+> E39 and the journey rows; §12.2 item 3 and "The offer note"; §12.3's journey rows). Brian's rulings,
 > verbatim: "Reconnecting should not force a rescan but if scan not completed
 > recently it should offer one." and "Recently means during that session or within
 > 24 hours". The second is binding. A Connect, a Core restart and a reply of row R1
@@ -398,6 +398,19 @@
 > `TopUp`, v26.0 and v31.1, which is mr's reason for item 7), and a rule that infers
 > "found nothing" from log lines Core does not promise could fail open. The cost is
 > an extra offer after a scan Refugium did not run, which is the safe direction.
+> Whole-diff r2 fold (I1, `design/agent-reports/whole-diff-rescan-offer-r2.md`): N's
+> pending line fails closed. Before an import or item 5c's rescan starts, and before
+> "scanned" is cleared, Refugium writes the pending line and reads the file back. When
+> the write fails, or the file read back does not hold N's pending line with no end of
+> N, no scan starts and nothing changes: after "Rescan the chain", Watching with the
+> offer and the refusal under it (row E38); before an import, **Scan record
+> unwritable** with "Retry" (row E39). The refusal names the record file, the error
+> and what to fix (*PROVISIONAL* wording). Every write of the record holds an
+> exclusive lock on `scan-records.lock` beside it, from its read to its read-back, so
+> two Refugium processes cannot bring an old end back over a pending line
+> (*PROVISIONAL*). Why: a pending line that was never written left an earlier end
+> live, so a scan cut off within 24 hours of that end read as recent, and amounts that
+> can miss payments showed as complete (ruling 1 unmet).
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -3519,7 +3532,9 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
   picks in a save dialog, a minted card's "Save as text file…" (§8.3) and "Save
   unsigned PSBT…" (§12.3); and the scan record, `scan-records` in Refugium's config
   folder (§12.1 "The scan's end from earlier sessions"), which holds, per watch
-  wallet, the time its last scan ended, the port and the cookie file's path. None
+  wallet, the time its last scan ended, the port and the cookie file's path, with
+  its empty lock file `scan-records.lock` and, while it is replaced,
+  `scan-records.tmp` beside it [D24-E6, whole-diff r2 I1]. None
   holds a secret (no seed reaches this computer this round), and the text file holds
   role tokens, never names. Bitcoin Core's watch wallet (§12.1 step 6) is written by Core,
   in Core's data directory.
@@ -3755,7 +3770,8 @@ the wallet named N (`-rpcwallet` / the wallet endpoint):
      scan record shows an end of N's scan in the last 24 hours, which sets
      "scanned": the state is Watching (item 8; row E12), with no
      offer.
-   - 5c. The run started from "Rescan the chain" (row E35): Refugium clears
+   - 5c. The run started from "Rescan the chain" (row E35): Refugium writes N's
+     pending line ("The scan record", below; row E38 when it cannot), clears
      "scanned", then `rescanblockchain` with no arguments (it starts at height 0:
      Core 31.1's help, "start_height … default=0"), then item 7's rule (row E36).
      While it runs, step 6 shows, in amber, the **rescan text**: "Bitcoin Core is
@@ -3768,7 +3784,8 @@ the wallet named N (`-rpcwallet` / the wallet endpoint):
    the export's order, exactly mr's import object
    `{"desc": <descriptor>, "range": [0, 999], "active": false, "timestamp": 0}`
    (`crates/mr-codec/src/export.rs:93-100`, the range `CORE_RANGE`, `crates/mr-codec/src/export.rs:31`), at most 1,000
-   objects per call. Before its first call, Refugium clears "scanned". Before the
+   objects per call. Before its first call, Refugium writes N's pending line ("The
+   scan record", below; row E39 when it cannot), then clears "scanned". Before the
    first call the screen shows mr's line "a node with `-blockfilterindex=1` (Core v25
    or later) makes the repeated passes cheap; building that index on an existing node
    itself takes hours, and each rescan takes hours without it"
@@ -3835,15 +3852,37 @@ it picks 5a or 5b. It is not a Core call. Bitcoin Core's `debug.log` is never re
   `refugium scan records 1`; then one line per wallet N, port and cookie file: the
   time in seconds since 1970 by this computer's clock, the port, N and the cookie
   file's path, separated by tabs (*PROVISIONAL* form); a **pending** line has the
-  word `pending` in place of the time. When an import or item 5c's rescan starts (as
-  "scanned" is cleared then), Refugium writes N's line as a pending line, replacing
-  any end; only row E13 (Core's RPC evidence, item 7) replaces it with the end, and
+  word `pending` in place of the time. When an import or item 5c's rescan is about
+  to start (before "scanned" is cleared), Refugium writes N's line as a pending line,
+  replacing any end; only row E13 (Core's RPC evidence, item 7) replaces it with the end, and
   nothing else writes the file [D24-E6, whole-diff r1 C1]. A scan that a restart, an
   abort, a closed or crashed Refugium or a Core refusal cut off, or one without that
   evidence (row E37), leaves the pending line, so no earlier end counts for N until
   a later run of Refugium's reaches row E13. It holds no secret and no name (N is
-  `watch-` and 8 characters of the set id, item 1). When it cannot be read or
-  written, Refugium goes on without it and says nothing.
+  `watch-` and 8 characters of the set id, item 1). When it cannot be read, Refugium
+  goes on as if it held no line for N (item 5a). When row E13's end cannot be
+  written, Refugium says nothing: the pending line stays, which gives the offer.
+- **The pending line fails closed** [D24-E6, whole-diff r2 I1]. Refugium writes it,
+  then reads the file back, and starts the scan only when the file holds N's pending
+  line and no end of N. When the folder cannot be made, the lock file cannot be opened
+  or locked, the new file cannot be written, flushed to disk or renamed into place,
+  or the file read back does not hold that line, no scan starts and nothing changes
+  (no Core call, "scanned" and the record as they were): row E38 after "Rescan the
+  chain", row E39 before an import. Its text (*PROVISIONAL* wording, FOLLOWUPS
+  `rescan-offer-provisional`), with `<path>` the record file's path and `<reason>` the
+  OS error's text or "reading it back did not show the new pending line": "Refugium
+  could not write its scan record, <path>: <reason>. It did not start the scan:
+  without that record, a scan cut short could later count as finished. Free space on
+  that disk, or make that folder writable for your user account, then try again." A
+  key the file cannot hold (a cookie file path that is not UTF-8 or has a line break)
+  needs no pending line and is not refused: no line can match it, so no end of it
+  ever counts and it always gets the offer.
+- **Two Refugium processes** [D24-E6, whole-diff r2 I1] (*PROVISIONAL*). Every write
+  takes an exclusive lock on `scan-records.lock` in the same folder, reads the file,
+  writes `scan-records.tmp`, flushes it to disk, renames it over `scan-records`, reads
+  a pending line back, and only then lets the lock go. A second process's write waits
+  for the lock and then reads the first one's file, so it cannot write back an end
+  the first one replaced by a pending line.
 - **Which counts** [whole-diff r1 C1]. A pending line for N, or no line: no end
   (item 5a). An end: it is the scan's end. The end is **recent** when it is not after
   now and at most 24 hours (86,400 seconds) before now, by this computer's clock when
@@ -3867,7 +3906,7 @@ Terms:
   Build). At most one runs; while one runs, every input that starts a job is
   disabled (§4.2.1 "One Core job at a time").
 - A **run** is one pass of step 6 from item 2. It is **in progress** from its first
-  call until a row below ends it (rows E8, E9, E11, E12, E13, E14, E18, E22, E30 and E37); waiting
+  call until a row below ends it (rows E8, E9, E11, E12, E13, E14, E18, E22, E30 and E37 to E39); waiting
   at item 3's screen is part of it.
 - A **Check** is **running** from its press (row E4) until its `api::verify` and,
   when verify's code is 0, its tip read and its `api::export` have ended, or until row
@@ -3893,7 +3932,7 @@ Terms:
 | E4 | no job runs, node Synced | Check | a Check running (row E2 disables the inputs meanwhile) | step 5 shows "mr is working. This can take a minute." (§4.1.1), then step 5's state (step 5's table) when it ends | unchanged | step 5's results replaced by this Check's when it ends; kept results unchanged until row E5 |
 | E5 | no job runs, node Synced, step 5 Checked or "Checked, not every seat tied", and no session's setup yet or step 5's set id is the session's setup | "Watch this setup" | run in progress at item 2, on the N step 5's set id names | step 6's item texts | unchanged (the run sets the session's setup when it passes item 4, if none is set; item 5 reads "scanned") | step 5's results become the kept results, replacing any earlier ones |
 | E29 | a Check running, a session's setup set | the Check ends Checked or "Checked, not every seat tied" with a set id other than the session's setup | no run; "Watch this setup" disabled | step 5's state, and on step 6 the one-setup text ("One setup per session", above) | unchanged | step 5's results are this Check's; they cannot become kept results |
-| E6 | the latest run ended Import failed, Core refused or Scanning; kept results exist; no job runs; node Synced | "Try again" (Import failed), "Retry" (Core refused) or "Check again" (Scanning) | run in progress at item 2 with the kept results | step 6's item texts | unchanged | unchanged |
+| E6 | the latest run ended Import failed, Core refused, Scan record unwritable or Scanning; kept results exist; no job runs; node Synced | "Try again" (Import failed), "Retry" (Core refused, Scan record unwritable [D24-E6]) or "Check again" (Scanning) | run in progress at item 2 with the kept results | step 6's item texts | unchanged | unchanged |
 | E7 | run at item 3's screen | "Create the wallet" | run in progress: `createwallet`, then item 4; the screen is not shown again this session | step 6's item texts | unchanged | unchanged |
 | E8 | run at item 3's screen | "Back" | no run: the run ends with no further call and no wallet is created | step 6 shows "Watch this setup" again, enabled; step 5's state stays | unchanged | step 5's results stay; they are no longer kept results until row E5 starts a run again |
 | E9 | run at item 4 | `getwalletinfo` shows a wallet that can hold keys or is not a descriptor wallet | no run | **Wallet unusable** (item 4) | unchanged | unchanged |
@@ -3903,6 +3942,8 @@ Terms:
 | E36 | run at item 5, nothing missing, started from "Rescan the chain" | item 5c [D24-E6] | run in progress: `rescanblockchain` with no arguments, then item 7's rule | the rescan text, in amber, with the elapsed-time display under it (after item 8), on step 6 and in place of every amount and address of §12.2 and §12.3; item 7's texts; Continue disabled | "scanned" cleared before the first `rescanblockchain` | unchanged |
 | E13 | a run's import (items 6 and 7), or item 5c's pass (items 5c and 7) | it ends without an error, with Core's RPC evidence (item 7) [D24-E6] | no run; Watching | **Watching** (item 8), no offer | "scanned" set, with the run's port and cookie file; the scan record's line for N holds the end [D24-E6] | unchanged |
 | E37 | a run's import (items 6 and 7), or item 5c's pass (items 5c and 7) | it ends without an error, without Core's RPC evidence (item 7) [D24-E6, whole-diff r1 C1] | no run; Watching | **Watching** (item 8) with the rescan offer and "Rescan the chain" (as row E11) | "scanned" not set (cleared when the scan started); the scan record's pending line for N stays | unchanged |
+| E38 | run at item 5, nothing missing, started from "Rescan the chain" | N's pending line cannot be written, or the file read back does not hold it alone (item 5c; "The pending line fails closed") [D24-E6, whole-diff r2 I1] | no run; no `rescanblockchain` | **Watching** (item 8) with the rescan offer and "Rescan the chain" (as row E11), and under the offer the refusal ("The pending line fails closed"); Continue enabled; §12.2 and §12.3 show amounts and addresses with the offer note | unchanged ("scanned" was not cleared) | unchanged; the scan record unchanged |
+| E39 | run at item 5, a descriptor missing | N's pending line cannot be written, or the file read back does not hold it alone (item 6; "The pending line fails closed") [D24-E6, whole-diff r2 I1] | no run; no `importdescriptors` | **Scan record unwritable**: the refusal ("The pending line fails closed"), with "Retry" (row E6); Continue disabled | unchanged ("scanned" was not cleared) | unchanged; the scan record unchanged |
 | E14 | run at item 6 | a result entry has `success` false | no run | **Import failed** (item 6), with "Try again" (row E6) | "scanned" stays cleared | unchanged |
 | E18 | a job other than a Connect runs | a reply of row R1, R2, R3 or R4, or row R12 or R13 (§4.2.1), to one of its calls (for R12 and R13, the cookie read before a call, or after item 7) | the job ends with no result (a run in progress ends; a Check gives none); the node state is Node not reachable (§4.2.1 row N6) | Node not reachable's text, in place of every amount and address, on the Node screen and on the status bar; the open Restore step shows its state with no step 5 or 6 results; a Minted card (§8.3) stays on screen; Send's fields stay as typed and a PSBT not yet saved is dropped | unchanged [D24-E6] (a run's import or rescan had already cleared "scanned" when it started) | steps 5 and 6's results cleared, as row E1: no kept results |
 | E20 | run at item 3's `loadwallet` | a reply of row R6 | run in progress at item 4 | step 6's item texts | unchanged | unchanged |
@@ -3939,6 +3980,7 @@ default scan reaches "e_hi at this tip and horizon", as its `epochs` line says).
 | 6 | reopens Refugium while Core still scans from an earlier session | default | the run ends in Scanning (item 5, row E30); "Check again" after the scan ends gives Watching with the rescan offer (item 5a) [D24-E6] |
 | 6 | has a wallet N on the node made by something else | refusal | "Wallet unusable" if it can hold keys; if it is watch-only, its extra descriptors are left and ignored by §12.2 (its amounts count only this export's descriptors; the `getbalances` check line names the rest) |
 | 6 | closes Refugium during the import or the rescan | warning | Core finishes or stops the scan; the next session's run ends in Scanning while Core still scans (row E30), and otherwise gives Watching with the rescan offer (item 5a), even when Core finished the scan (its `debug.log` is never read): the scan record's pending line stands until a run of Refugium's reaches row E13 (whole-diff r1 C1); the offer's text says a cut-short scan can miss payments [D24-E6] |
+| 6 | the config folder is read-only, or its disk is full, when an import or "Rescan the chain" would start | refusal | no scan starts and nothing changes; the refusal names the scan record's file and the error and says to free space or make the folder writable, then try again: after "Rescan the chain" the offer stays with the refusal under it (row E38), before an import "Scan record unwritable" with "Retry" (row E39) [D24-E6, whole-diff r2 I1] |
 | 6 | goes back to steps 1 to 4 while step 6 runs (for example, to add seat checks after "Checked, not every seat tied") | refusal | the inputs, Check and "Watch this setup" are disabled with the run's line until the run ends (row E2) |
 | 6 | reads the wallet-file screen (item 3) and presses "Back" | default | the run ends with no call and no wallet; step 6 offers "Watch this setup" again (row E8) |
 | 5 | after watching one setup, types another card and presses Check | refusal | the Check runs; "Watch this setup" is disabled with the one-setup text (row E29); the first setup's Balance shows the check-again text (row E1) until its own inputs are typed and checked again |
@@ -3971,8 +4013,8 @@ first of these that applies:
 4. while any other part of a run is in progress, the run's line (§4.2.1 jobs table)
    and "Amounts show when it ends.", with the elapsed-time display under them while it
    runs (an import and item 7's passes after it, §12.1 after item 8);
-5. when the latest run ended in Wallet unusable, Import failed, Core refused or
-   Scanning, that state's text (§12.1 step 6) and "Open step 6 to go on.";
+5. when the latest run ended in Wallet unusable, Import failed, Core refused, Scan
+   record unwritable [D24-E6] or Scanning, that state's text (§12.1 step 6) and "Open step 6 to go on.";
 6. when Balance's latest read found `scanning` not `false`: "Bitcoin Core is
    scanning this setup's wallet: <p> %. Press Refresh when it has finished." (`p` its
    `scanning.progress` times 100, rounded down);

@@ -8,11 +8,17 @@
 //! whole-diff r1 fold's provisional rule: "Never counts"): a wallet with no
 //! line gets the offer.
 //!
-//! PROVISIONAL (FOLLOWUPS `rescan-offer-provisional`): the config folder and
-//! the record's form.
+//! The pending line fails closed (whole-diff r2 I1): it is written under a
+//! lock, read back, and a scan starts only when the file holds it; otherwise
+//! the run refuses (rows E38 and E39). The end's write stays silent: a lost
+//! end leaves the pending line, which gives the offer.
+//!
+//! PROVISIONAL (FOLLOWUPS `rescan-offer-provisional`): the config folder, the
+//! record's form and the lock file.
 
 use std::fmt;
-use std::fs;
+use std::fs::{self, File, OpenOptions};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -24,6 +30,25 @@ pub const RECORD_FILE: &str = "scan-records";
 
 /// The record file's first line.
 pub const RECORD_HEADER: &str = "refugium scan records 1";
+
+/// The lock file beside the record (whole-diff r2 I1, PROVISIONAL): every
+/// write holds an exclusive lock on it from its read to its read-back, so
+/// two Refugium processes never lose each other's lines.
+pub const LOCK_FILE: &str = "scan-records.lock";
+
+/// Why N's pending line could not be written, so the scan must not start
+/// (whole-diff r2 I1, rows E38 and E39).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unwritable {
+    /// The record file's path.
+    pub path: PathBuf,
+    /// What failed: the OS error's text, or that the file read back did
+    /// not hold the pending line.
+    pub reason: String,
+}
+
+/// The reason when the file read back does not hold N's pending line alone.
+pub const READ_BACK_REASON: &str = "reading it back did not show the new pending line";
 
 /// Which wallet on which node a record is for: the Connect's port and cookie
 /// file (STOP 2) and the watch wallet's name.
@@ -59,8 +84,9 @@ pub trait ScanRecords: Send + Sync {
     fn record(&self, key: &RecordKey, at: u64);
     /// A run's import or rescan of `key` starts: its line becomes a pending
     /// line, so no earlier end counts until row E13 (a cut-off scan, or one
-    /// whose item 7 never ran, does not count). Failures are silent.
-    fn pending(&self, key: &RecordKey);
+    /// whose item 7 never ran, does not count). An error means the line may
+    /// not be there, so the scan must not start (whole-diff r2 I1).
+    fn pending(&self, key: &RecordKey) -> Result<(), Unwritable>;
 
     /// The time `key`'s last scan ended, when its line is an end.
     fn last(&self, key: &RecordKey) -> Option<u64> {
@@ -84,16 +110,15 @@ pub struct MemoryRecords(Mutex<Vec<(RecordKey, Mark)>>);
 
 impl MemoryRecords {
     fn set(&self, key: &RecordKey, mark: Mark) {
-        if let Ok(mut v) = self.0.lock() {
-            v.retain(|(k, _)| k != key);
-            v.push((key.clone(), mark));
-        }
+        let mut v = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        v.retain(|(k, _)| k != key);
+        v.push((key.clone(), mark));
     }
 }
 
 impl ScanRecords for MemoryRecords {
     fn mark(&self, key: &RecordKey) -> Option<Mark> {
-        let v = self.0.lock().ok()?;
+        let v = self.0.lock().unwrap_or_else(|e| e.into_inner());
         v.iter().find(|(k, _)| k == key).map(|(_, m)| *m)
     }
 
@@ -101,24 +126,55 @@ impl ScanRecords for MemoryRecords {
         self.set(key, Mark::Ended(at));
     }
 
-    fn pending(&self, key: &RecordKey) {
+    fn pending(&self, key: &RecordKey) -> Result<(), Unwritable> {
         self.set(key, Mark::Pending);
+        Ok(())
     }
 }
 
+/// Where a [`FileRecords`] write stands, for a test that puts another
+/// writer between its steps (whole-diff r2 I1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WriteStep {
+    /// The file was read, under the lock; nothing written yet.
+    Read,
+    /// The new file was renamed into place; not read back yet.
+    Renamed,
+}
+
+/// A test's code run at each [`WriteStep`].
+pub type StepHook = Arc<dyn Fn(WriteStep) + Send + Sync>;
+
 /// Records in a file: [`RECORD_HEADER`], then one line per key, `<time>\t
 /// <port>\t<wallet>\t<cookie file>`, where `<time>` is [`PENDING_WORD`] for
-/// a pending line. Read on each look-up; replaced whole (a temporary file,
-/// then a rename) on each write.
-#[derive(Debug, Clone)]
+/// a pending line. Read on each look-up; replaced whole on each write: under
+/// an exclusive lock on [`LOCK_FILE`] beside it, read, write a temporary
+/// file, flush it to disk, rename it over the file, and (for a pending line)
+/// read it back (whole-diff r2 I1).
+#[derive(Clone)]
 pub struct FileRecords {
     path: PathBuf,
+    hook: Option<StepHook>,
+}
+
+impl fmt::Debug for FileRecords {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("FileRecords")
+            .field("path", &self.path)
+            .finish_non_exhaustive()
+    }
 }
 
 impl FileRecords {
     /// Records in the file at `path` (it need not exist yet).
     pub fn at(path: PathBuf) -> Self {
-        FileRecords { path }
+        FileRecords { path, hook: None }
+    }
+
+    /// For tests: run `hook` at each step of every write.
+    pub fn with_step_hook(mut self, hook: StepHook) -> Self {
+        self.hook = Some(hook);
+        self
     }
 
     /// The file's path.
@@ -130,12 +186,34 @@ impl FileRecords {
         let Ok(text) = fs::read_to_string(&self.path) else {
             return Vec::new();
         };
-        let mut lines = text.lines();
-        if lines.next() != Some(RECORD_HEADER) {
-            return Vec::new();
-        }
-        lines.filter_map(parse_record).collect()
+        parse_all(&text)
     }
+
+    fn step(&self, s: WriteStep) {
+        if let Some(h) = &self.hook {
+            h(s);
+        }
+    }
+}
+
+/// The lines of a record file's text (none when its header is wrong).
+fn parse_all(text: &str) -> Vec<(RecordKey, Mark)> {
+    let mut lines = text.lines();
+    if lines.next() != Some(RECORD_HEADER) {
+        return Vec::new();
+    }
+    lines.filter_map(parse_record).collect()
+}
+
+/// Whether a record file's text holds a pending line for `key` and no end
+/// for it (whole-diff r2 I1: the read-back).
+pub fn holds_pending(text: &str, key: &RecordKey) -> bool {
+    let marks: Vec<Mark> = parse_all(text)
+        .into_iter()
+        .filter(|(k, _)| k == key)
+        .map(|(_, m)| m)
+        .collect();
+    !marks.is_empty() && marks.iter().all(|m| *m == Mark::Pending)
 }
 
 fn parse_record(line: &str) -> Option<(RecordKey, Mark)> {
@@ -169,32 +247,63 @@ impl ScanRecords for FileRecords {
     }
 
     fn record(&self, key: &RecordKey, at: u64) {
-        self.set(key, Mark::Ended(at));
+        // Silent: an end not written leaves the pending line (the offer).
+        let _ = self.set(key, Mark::Ended(at));
     }
 
-    fn pending(&self, key: &RecordKey) {
-        self.set(key, Mark::Pending);
+    fn pending(&self, key: &RecordKey) -> Result<(), Unwritable> {
+        self.set(key, Mark::Pending).map_err(|reason| Unwritable {
+            path: self.path.clone(),
+            reason,
+        })
     }
 }
 
 impl FileRecords {
-    /// Replace `key`'s line by `mark`'s (a key the file cannot hold, a
-    /// wallet name with a tab or a line break or a cookie path that is not
-    /// UTF-8 or has a line break, writes nothing).
-    fn set(&self, key: &RecordKey, mark: Mark) {
+    /// Replace `key`'s line by `mark`'s, under the lock; a pending line is
+    /// read back before the lock is let go. A key the file cannot hold (a
+    /// wallet name with a tab or a line break, or a cookie path that is not
+    /// UTF-8 or has a line break) writes nothing and is `Ok`: no line of the
+    /// file can match it, so no end of it can ever count (it always gets the
+    /// offer) and no pending line is needed to cover its scan.
+    fn set(&self, key: &RecordKey, mark: Mark) -> Result<(), String> {
         let Some(cookie) = key.cookie_file.to_str() else {
-            return;
+            return Ok(());
         };
         if key.wallet.contains(['\t', '\n']) || cookie.contains('\n') {
-            return;
+            return Ok(());
         }
+        let dir = self
+            .path
+            .parent()
+            .ok_or_else(|| "it has no folder".to_owned())?;
+        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        let lock = OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(false)
+            .open(dir.join(LOCK_FILE))
+            .map_err(|e| format!("its lock file {LOCK_FILE} could not be opened: {e}"))?;
+        lock.lock()
+            .map_err(|e| format!("its lock file {LOCK_FILE} could not be locked: {e}"))?;
         let mut all = self.read_all();
+        self.step(WriteStep::Read);
         all.retain(|(k, _)| k != key);
         all.push((key.clone(), mark));
-        self.write_all(&all);
+        self.write_all(dir, &all)?;
+        self.step(WriteStep::Renamed);
+        if mark == Mark::Pending {
+            let text = fs::read_to_string(&self.path).map_err(|e| e.to_string())?;
+            if !holds_pending(&text, key) {
+                return Err(READ_BACK_REASON.to_owned());
+            }
+        }
+        // The lock goes with `lock`, after the read-back.
+        drop(lock);
+        Ok(())
     }
 
-    fn write_all(&self, all: &[(RecordKey, Mark)]) {
+    fn write_all(&self, dir: &Path, all: &[(RecordKey, Mark)]) -> Result<(), String> {
         let mut text = format!("{RECORD_HEADER}\n");
         for (k, m) in all {
             if let Some(c) = k.cookie_file.to_str() {
@@ -205,16 +314,27 @@ impl FileRecords {
                 text.push_str(&format!("{t}\t{}\t{}\t{c}\n", k.port, k.wallet));
             }
         }
-        let Some(dir) = self.path.parent() else {
-            return;
-        };
-        if fs::create_dir_all(dir).is_err() {
-            return;
-        }
         let tmp = self.path.with_extension("tmp");
-        if fs::write(&tmp, text).is_ok() && fs::rename(&tmp, &self.path).is_err() {
+        let written = File::create(&tmp)
+            .and_then(|mut f| {
+                f.write_all(text.as_bytes())?;
+                f.sync_all()
+            })
+            .and_then(|()| fs::rename(&tmp, &self.path));
+        if let Err(e) = written {
             let _ = fs::remove_file(&tmp);
+            return Err(e.to_string());
         }
+        // The rename reaches the disk with the folder's own flush (Unix; a
+        // folder cannot be opened as a file on Windows). Best effort: some
+        // file systems refuse it.
+        #[cfg(unix)]
+        if let Ok(d) = File::open(dir) {
+            let _ = d.sync_all();
+        }
+        #[cfg(not(unix))]
+        let _ = dir;
+        Ok(())
     }
 }
 

@@ -338,7 +338,13 @@ fn step6_action(app: &AppWindow, c: &Shared, i: i32) {
             };
             node.changed();
         }
-        (Step6State::Scanning | Step6State::ImportFailed | Step6State::CoreRefused, 0) => {
+        (
+            Step6State::Scanning
+            | Step6State::ImportFailed
+            | Step6State::CoreRefused
+            | Step6State::RecordUnwritable,
+            0,
+        ) => {
             start_run(app, c, RestoreModel::begin_again);
         }
         // "Rescan the chain", the offer at Watching (row E35; rescan ruling
@@ -617,7 +623,8 @@ fn draw(app: &AppWindow, c: &Shared) {
             Step6State::WalletUnusable
             | Step6State::Scanning
             | Step6State::ImportFailed
-            | Step6State::CoreRefused => 3,
+            | Step6State::CoreRefused
+            | Step6State::RecordUnwritable => 3,
         });
         b.set_s6_state_name(
             if s6.state == Step6State::Watching {
