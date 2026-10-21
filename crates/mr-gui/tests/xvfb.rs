@@ -17,10 +17,17 @@
 //! `#[ignore]`d in the default run and run by `scripts/xvfb-tests.sh` (CI job
 //! "xvfb"), which provides both and passes `--run-ignored only`.
 //! `REFUGIUM_XVFB` names the Xvfb binary (default `Xvfb` on PATH).
+//!
+//! Display numbers: each test scans 200 numbers from `40 + pid % 400` (never a
+//! desktop's :0 to :39), skips any with a live or unknown lock or a lone
+//! socket, and reclaims a number whose lock names a dead pid (a runner's
+//! earlier SIGKILLed servers leave lock and socket files behind). Xvfb is
+//! stopped with SIGTERM (SIGKILL after 5 s) so it removes its own files.
 #![cfg(target_os = "linux")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::io::Read;
+use std::os::fd::AsRawFd;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -53,17 +60,91 @@ struct Xvfb {
     fb: PathBuf,
 }
 
+/// How many display numbers one harness start scans.
+const SCAN: u32 = 200;
+
+/// The first display number this process tries: `40 + pid % 400`, so the scan
+/// never reaches a desktop's own displays (:0 to :39).
+fn default_base() -> u32 {
+    40 + std::process::id() % 400
+}
+
+fn lock_path(n: u32) -> String {
+    format!("/tmp/.X{n}-lock")
+}
+
+fn socket_path(n: u32) -> String {
+    format!("/tmp/.X11-unix/X{n}")
+}
+
+/// An X lock file's text: the pid in ten columns, then a newline.
+fn lock_text(pid: i32) -> String {
+    format!("{pid:>10}\n")
+}
+
+/// Whether no process has this pid: signal 0 to it fails with ESRCH. (Any
+/// other result, EPERM included, means the pid may be live.)
+fn pid_is_gone(pid: i32) -> bool {
+    // SAFETY: signal 0 only checks that the pid exists; `pid` is positive.
+    let r = unsafe { libc::kill(pid, 0) };
+    r == -1 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH)
+}
+
+/// Whether display number `n` may be tried. A free number (no lock, no
+/// socket) may. A lock whose pid parses, is positive and names no process is
+/// stale (a harness killed Xvfb with SIGKILL, which leaks both files): it and
+/// the socket are removed and the number may be tried. EVERY other case
+/// skips the number and removes nothing: a live pid (EPERM included), a lock
+/// that is empty, unparsable or unreadable, a socket with no lock.
+///
+/// The lock is first moved aside (rename is atomic, so one of two processes
+/// reclaiming the same number wins) and removed only if it still holds the
+/// text judged stale; anything else is put back. Xvfb then refuses a display
+/// whose lock it cannot create, which the caller treats as a lost race.
+fn claim(n: u32) -> bool {
+    let (lock, socket) = (lock_path(n), socket_path(n));
+    let text = match std::fs::read_to_string(&lock) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return !Path::new(&socket).exists();
+        }
+        Err(_) => return false,
+    };
+    let Ok(pid) = text.trim().parse::<i32>() else {
+        return false;
+    };
+    if pid <= 0 || !pid_is_gone(pid) {
+        return false;
+    }
+    let aside = format!("{lock}.reclaim-{}", std::process::id());
+    if std::fs::rename(&lock, &aside).is_err() {
+        return false; // another process took it, or it is gone
+    }
+    if std::fs::read_to_string(&aside).ok().as_deref() != Some(text.as_str()) {
+        // Not the stale lock any more (a live server made its own): put it back.
+        let _ = std::fs::hard_link(&aside, &lock);
+        let _ = std::fs::remove_file(&aside);
+        return false;
+    }
+    let _ = std::fs::remove_file(&aside);
+    let _ = std::fs::remove_file(&socket);
+    true
+}
+
 impl Xvfb {
     fn start(dir: &Path) -> Xvfb {
+        // A display number no other test of this run uses.
+        Xvfb::start_scan(dir, default_base(), SCAN)
+    }
+
+    /// Start on the first of `base..base + count` that `claim` allows and
+    /// that Xvfb then accepts.
+    fn start_scan(dir: &Path, base: u32, count: u32) -> Xvfb {
         let bin = std::env::var("REFUGIUM_XVFB").unwrap_or_else(|_| "Xvfb".into());
         let fbdir = dir.join("fb");
         std::fs::create_dir_all(&fbdir).unwrap();
-        // A display number no other test of this run uses.
-        let base = 40 + std::process::id() % 400;
-        for n in base..base + 200 {
-            if Path::new(&format!("/tmp/.X11-unix/X{n}")).exists()
-                || Path::new(&format!("/tmp/.X{n}-lock")).exists()
-            {
+        for n in base..base + count {
+            if !claim(n) {
                 continue;
             }
             let child = Command::new(&bin)
@@ -76,6 +157,7 @@ impl Xvfb {
                 .stderr(Stdio::null())
                 .spawn()
                 .unwrap_or_else(|e| panic!("cannot start {bin}: {e} (set REFUGIUM_XVFB)"));
+            // Dropped (so stopped with SIGTERM) on every path but the return.
             let mut x = Xvfb {
                 child,
                 display: format!(":{n}"),
@@ -86,7 +168,7 @@ impl Xvfb {
                 // Ready once the socket exists AND the XWD header in -fbdir
                 // carries the screen size: Xvfb creates that file before it
                 // writes the header, and a read in between saw (0, 0).
-                if Path::new(&format!("/tmp/.X11-unix/X{n}")).exists() && x.fb_ready() {
+                if Path::new(&socket_path(n)).exists() && x.fb_ready() {
                     return x;
                 }
                 if x.child.try_wait().unwrap().is_some() {
@@ -94,9 +176,27 @@ impl Xvfb {
                 }
                 std::thread::sleep(Duration::from_millis(50));
             }
-            let _ = x.child.kill();
         }
         panic!("no Xvfb display could be started");
+    }
+
+    /// SIGTERM, up to 5 s for the server to exit (it then removes its own
+    /// lock and socket), then SIGKILL.
+    fn stop(&mut self) {
+        if !matches!(self.child.try_wait(), Ok(None)) {
+            return; // already exited and reaped: its pid is not ours to signal
+        }
+        // SAFETY: SIGTERM to the pid of our own, still unreaped, child.
+        unsafe { libc::kill(self.child.id() as libc::pid_t, libc::SIGTERM) };
+        let until = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < until {
+            if !matches!(self.child.try_wait(), Ok(None)) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let _ = self.child.kill();
+        let _ = self.child.wait();
     }
 
     /// Whether the XWD file exists and its header gives the screen size.
@@ -142,8 +242,7 @@ impl Xvfb {
 
 impl Drop for Xvfb {
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        self.stop();
     }
 }
 
@@ -547,4 +646,203 @@ fn xvfb_round_restore_window() {
     assert!(status.success(), "{status:?} {stderr}");
     assert!(s.helpers_run().is_empty(), "a helper ran: {stderr}");
     s.assert_nothing_written();
+}
+
+// ---- Display numbers: stale lock files (a runner's SIGKILLed earlier runs) ----
+
+/// A pid that names no process: a child that has been waited for.
+fn dead_pid() -> i32 {
+    let mut c = Command::new("true").spawn().unwrap();
+    let pid = c.id() as i32;
+    c.wait().unwrap();
+    assert!(pid_is_gone(pid), "pid {pid} still names a process");
+    pid
+}
+
+/// Files made under /tmp for one test, removed on drop even when it fails. A
+/// number whose lock now holds somebody else's text (another test process
+/// started a server there) is left alone.
+#[derive(Default)]
+struct Planted {
+    /// (display number, the lock text written, whether a socket was made)
+    made: Vec<(u32, Option<String>, bool)>,
+}
+
+impl Planted {
+    /// Make the lock (when `lock` is given) and socket files for `n`, only if
+    /// neither exists (with no `lock`, only if there is no lock either); false, with nothing made, otherwise.
+    fn plant(&mut self, n: u32, lock: Option<&str>, socket: bool) -> bool {
+        let create = |p: String| {
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(p)
+        };
+        if lock.is_none() && Path::new(&lock_path(n)).exists() {
+            return false; // a lone socket needs a number with no lock
+        }
+        if let Some(text) = lock {
+            let Ok(mut f) = create(lock_path(n)) else {
+                return false;
+            };
+            std::io::Write::write_all(&mut f, text.as_bytes()).unwrap();
+        }
+        if socket && create(socket_path(n)).is_err() {
+            if lock.is_some() {
+                let _ = std::fs::remove_file(lock_path(n));
+            }
+            return false;
+        }
+        self.made.push((n, lock.map(str::to_owned), socket));
+        true
+    }
+}
+
+impl Drop for Planted {
+    fn drop(&mut self) {
+        for (n, lock, socket) in &self.made {
+            let now = std::fs::read_to_string(lock_path(*n)).ok();
+            if now.is_some() && now != *lock {
+                continue; // somebody else's lock now: not ours to remove
+            }
+            if lock.is_some() {
+                let _ = std::fs::remove_file(lock_path(*n));
+            }
+            if *socket {
+                let _ = std::fs::remove_file(socket_path(*n));
+            }
+        }
+    }
+}
+
+/// A runner whose earlier runs left lock and socket files for dead pids must
+/// still get a display, and the server the harness stops must remove its own
+/// lock and socket. Every number this process's scan uses gets a stale lock
+/// and socket (a number a live process holds, in a parallel test process, is
+/// left alone and skipped by the harness too).
+#[test]
+#[ignore = "needs Xvfb and the window-system libraries: scripts/xvfb-tests.sh"]
+fn starts_past_stale_locks_and_leaves_no_lock_or_socket_of_its_own() {
+    let _one = one_at_a_time();
+    let dead = lock_text(dead_pid());
+    let base = default_base();
+    let mut planted = Planted::default();
+    let mut covered = 0;
+    for n in base..base + SCAN {
+        let already_stale = std::fs::read_to_string(lock_path(n))
+            .ok()
+            .and_then(|t| t.trim().parse::<i32>().ok())
+            .is_some_and(|p| p > 0 && pid_is_gone(p));
+        if planted.plant(n, Some(&dead), true) || already_stale {
+            covered += 1;
+        }
+    }
+    assert!(
+        covered >= SCAN - 20,
+        "only {covered} of {SCAN} numbers are stale"
+    );
+    let s = Sandbox::new("stale-locks");
+    let x = Xvfb::start(&s.root);
+    let n: u32 = x.display[1..].parse().unwrap();
+    assert!(Path::new(&lock_path(n)).exists(), "the server made no lock");
+    drop(x);
+    assert!(
+        !Path::new(&lock_path(n)).exists(),
+        "the stopped server left its lock {}",
+        lock_path(n)
+    );
+    assert!(
+        !Path::new(&socket_path(n)).exists(),
+        "the stopped server left its socket {}",
+        socket_path(n)
+    );
+}
+
+/// Held for a whole stale-lock test: these tests plant files on numbers that
+/// another test's server may be about to take (Xvfb itself replaces an
+/// unparsable lock it finds), so they run one at a time, whatever the runner.
+fn one_at_a_time() -> std::fs::File {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    std::fs::create_dir_all(dir).unwrap();
+    let f = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(dir.join("xvfb-stale-locks.lock"))
+        .unwrap();
+    // SAFETY: flock on a descriptor this function owns; released on close.
+    assert_eq!(unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX) }, 0);
+    f
+}
+
+/// The last number of this process's scan that `planted` can make with this
+/// lock text (and a socket): the far end, away from where scans start.
+fn plant_last(planted: &mut Planted, lock: Option<&str>) -> u32 {
+    let base = default_base();
+    (base..base + SCAN)
+        .rev()
+        .find(|&n| planted.plant(n, lock, true))
+        .expect("no free display number to plant on")
+}
+
+/// A lock naming a live process is never removed and its number is skipped:
+/// here the test's own pid, with a socket beside it.
+#[test]
+#[ignore = "needs Xvfb and the window-system libraries: scripts/xvfb-tests.sh"]
+fn a_lock_naming_a_live_process_is_kept_and_its_number_skipped() {
+    let _one = one_at_a_time();
+    let me = lock_text(std::process::id() as i32);
+    let mut planted = Planted::default();
+    let n = plant_last(&mut planted, Some(&me));
+    let s = Sandbox::new("stale-live");
+    let x = Xvfb::start_scan(&s.root, n, 50);
+    assert_ne!(x.display, format!(":{n}"), "the harness used a held number");
+    assert_eq!(std::fs::read_to_string(lock_path(n)).unwrap(), me);
+    assert!(
+        Path::new(&socket_path(n)).exists(),
+        "its socket was removed"
+    );
+}
+
+/// A lock that is empty, unparsable or names no real pid (0 and -1 would
+/// signal a process group or every process), and a socket with no lock, are
+/// all skipped and kept.
+#[test]
+#[ignore = "needs Xvfb and the window-system libraries: scripts/xvfb-tests.sh"]
+fn an_unparsable_lock_or_a_lone_socket_is_kept_and_its_number_skipped() {
+    let _one = one_at_a_time();
+    let cases: [(&str, Option<&str>); 5] = [
+        ("garbage", Some("not-a-pid\n")),
+        ("empty", Some("")),
+        ("zero", Some("0\n")),
+        ("minus-one", Some("-1\n")),
+        ("lone socket", None),
+    ];
+    let s = Sandbox::new("stale-unparsable");
+    for (what, lock) in cases {
+        let mut planted = Planted::default();
+        let n = plant_last(&mut planted, lock);
+        let x = Xvfb::start_scan(&s.root, n, 50);
+        assert_ne!(
+            x.display,
+            format!(":{n}"),
+            "{what}: the harness used a held number"
+        );
+        match lock {
+            Some(text) => assert_eq!(
+                std::fs::read_to_string(lock_path(n)).unwrap(),
+                text,
+                "{what}: lock changed"
+            ),
+            None => assert!(
+                !Path::new(&lock_path(n)).exists(),
+                "{what}: a lock appeared"
+            ),
+        }
+        assert!(
+            Path::new(&socket_path(n)).exists(),
+            "{what}: socket removed"
+        );
+        drop(x);
+    }
 }
