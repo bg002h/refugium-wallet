@@ -7,7 +7,7 @@ name: G-13
 # push to a PR cancels that PR's stale run (Brian 2026-10-20: stale PR runs are
 # not worth finishing). Triggers, runners, secrets and offline rules are
 # ci.yml's (see its header), and so is the "run decision" job that skips the
-# g13 job on a docs-only PR push or main's merge of an already-run PR head.
+# g13 job on a docs-only PR push. Pushes to main always run.
 
 on:
   # push only on the default branches: a ci/** branch with a PR is covered by
@@ -85,18 +85,15 @@ jobs:
     # ci/run-decision.sh decides whether the g13 job below does its work:
     # run=false only for a docs-only push to a PR (every new commit touches
     # only design/** or **/*.md, none on CODE_DOCS) whose previous head's run
-    # passed, or for a push to main or master whose head is a merge with the
-    # tree of a PR head that held all of main and whose run passed. Every other case, a manual run, and any doubt, run.
+    # passed. Every other case, every push (main included), a manual run,
+    # and any doubt, run.
     # The g13 job then reports SKIPPED; this job reports SUCCESS and prints
     # its reason in the step summary. If this job fails, the g13 job still
     # runs.
     name: run decision
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
     permissions:
-      # contents: read also answers the push skip's repository activity
-      # lookup (was the pushed branch force-pushed or deleted since the
-      # covering run?); GitHub lists that endpoint under Contents: read.
-      contents: read
+      contents: read # checkout
       actions: read # the run lookup: did the relied-on commit's run pass?
     outputs:
       run: ${{ steps.decide.outputs.run }}
@@ -113,7 +110,7 @@ jobs:
           fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          # The decision reads the pushed commits and their parents.
+          # The decision reads every commit in the pushed range.
           fetch-depth: 0
           persist-credentials: false
       - name: Decide

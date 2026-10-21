@@ -43,10 +43,9 @@ name: CI
 # Redundant runs (Brian 2026-10-20): the "run decision" job runs
 # ci/run-decision.sh first, and every other job needs it and is SKIPPED when
 # it says run=false: a docs-only push to a PR whose previous head's run of this
-# workflow passed, or main's merge of a PR head that held all of main and whose
-# run passed on the same tree, when main was not force-pushed since. A path filter alone cannot skip the first,
-# because on pull_request it is matched against the whole PR diff. Docs files
-# that a test or script reads count as code (ci/run-decision.sh's CODE_DOCS,
+# workflow passed. Every push (main, master and ci/** alike) runs. A path
+# filter alone cannot make that skip, because on pull_request it is matched
+# against the whole PR diff. Docs files that a test or script reads count as code (ci/run-decision.sh's CODE_DOCS,
 # re-included in the path filters above). The policy job runs the script's
 # test and ci/code-docs-check.sh, which fails when code names an unlisted
 # docs file or the path filters differ from the list.
@@ -131,17 +130,14 @@ jobs:
     # ci/run-decision.sh decides whether the jobs below do their work: run=false
     # only for a docs-only push to a PR (every new commit touches only
     # design/** or **/*.md, none on CODE_DOCS) whose previous head's run
-    # passed, or for a push to main or master whose head is a merge with the
-    # tree of a PR head that held all of main and whose run passed. Every other case, a manual run, and any doubt, run. A job
-    # skipped by it reports SKIPPED; this job reports SUCCESS and prints its
-    # reason in the step summary. If this job fails, the jobs still run.
+    # passed. Every other case, every push (main included), a manual run,
+    # and any doubt, run. A job skipped by it reports SKIPPED; this job
+    # reports SUCCESS and prints its reason in the step summary. If this job
+    # fails, the jobs still run.
     name: run decision
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || '["self-hosted", "Linux"]') }}
     permissions:
-      # contents: read also answers the push skip's repository activity
-      # lookup (was the pushed branch force-pushed or deleted since the
-      # covering run?); GitHub lists that endpoint under Contents: read.
-      contents: read
+      contents: read # checkout
       actions: read # the run lookup: did the relied-on commit's run pass?
     outputs:
       run: ${{ steps.decide.outputs.run }}
@@ -158,7 +154,7 @@ jobs:
           fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          # The decision reads the pushed commits and their parents.
+          # The decision reads every commit in the pushed range.
           fetch-depth: 0
           persist-credentials: false
       - name: Decide
