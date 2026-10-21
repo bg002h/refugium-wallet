@@ -23,11 +23,11 @@ const LINES: [(JobKind, &str); 7] = [
     (JobKind::Connect, "Refugium is connecting to Bitcoin Core."),
     (
         JobKind::Check,
-        "mr is checking this setup. The card, plates and seat checks can change when it ends.",
+        "mr is checking this setup. Restore's card, plates and seat checks can change when it ends.",
     ),
     (
         JobKind::Run,
-        "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends.",
+        "Bitcoin Core is setting up this setup's wallet. Restore's card, plates and seat checks can change when it ends.",
     ),
     (JobKind::Mint, "Refugium is minting the card."),
     (

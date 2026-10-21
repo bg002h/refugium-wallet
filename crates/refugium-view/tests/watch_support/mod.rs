@@ -52,7 +52,7 @@ pub const TIP_TIME: u64 = 1_790_985_704;
 
 // ---- texts, verbatim from UI spec §12.1 and §4.2.1 ------------------------------
 
-pub const RUN_LINE: &str = "Bitcoin Core is setting up this setup's wallet. The card, plates and \
+pub const RUN_LINE: &str = "Bitcoin Core is setting up this setup's wallet. Restore's card, plates and \
 seat checks can change when it ends.";
 pub const WALLET_FILE: &str = "Bitcoin Core's wallet file will hold every public key, address, \
 balance and transaction of this setup, unencrypted.";
