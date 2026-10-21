@@ -287,7 +287,7 @@
 > `ui-spec-d24-r1-create-balance-send-deferred-minors`).
 > **Draft 24 erratum D24-E1** (Brian's ruling MR-1, 2026-10-19, from the GUI plan's
 > Mint rulings fold; record `design/agent-reports/gui-plan-d24-mint-rulings.md`).
-> Draft 24 stays frozen; D24-E1 to D24-E6 are its only changes, each marked in the
+> Draft 24 stays frozen; D24-E1 to D24-E7 are its only changes, each marked in the
 > text with its id:
 > D24-E1 (MR-1; §8.3 "Consents at step 4", §4.2.1 "No background watching" and "One
 > Core job at a time"): a consent tick at step 4 runs a Mint job, never a bare
@@ -411,6 +411,40 @@
 > (*PROVISIONAL*). Why: a pending line that was never written left an earlier end
 > live, so a scan cut off within 24 hours of that end read as recent, and amounts that
 > can miss payments showed as complete (ruling 1 unmet).
+> **Draft 24 erratum D24-E7** (PROVISIONAL: written by the GUI build "PR D: lock
+> diagnostics" from Brian's words on PR 39's review Minors M1 and M4, not yet ruled
+> on as built; FOLLOWUPS `pr-d-lock-diag-provisional`; record
+> `design/agent-reports/pr-d-lock-diag-build.md`; §10.3 "This round", §12.1 "The
+> pending line fails closed", "Two Refugium processes" and rows E38 and E39). Brian
+> 2026-10-21, verbatim: "make error also state something like: note, network mounted
+> folder doesn't support file lock (if we can tell that statement is true)" (M1) and
+> "display lock status with the id of what instance owns the lock? can we tell if
+> that instance is running?" (M4). (1) The lock file is no longer empty while a
+> process holds the lock: that process writes `refugium lock holder 1` and the line
+> `<pid>\t<start>\t<host>` (its process id, its start time as the OS gives it, or `-`
+> when unknown, and this computer's name) and empties the file before it lets the
+> lock go. On Windows the lock covers one byte at offset 2^62, past that text, not
+> the whole file, so another process can read it. (2) A write that cannot take the
+> lock tries again every 100 ms; once it has waited 3 seconds, step 6 shows under the
+> run's own line who holds the lock and a **Cancel** button. On this computer it says
+> whether that process still runs, by its process id and its start time together, so
+> a process that reused the id does not count; on another computer it shows the name
+> only and says Refugium cannot check; an empty or malformed lock file shows "unknown
+> holder". Cancel ends the wait: before an import or item 5c's rescan, no scan starts
+> and nothing changes, as rows E38 and E39 with their own text (below); at row E13's
+> end, the end is not written, silently, as any end that cannot be written. (3) When
+> taking the lock fails with an error, the refusal of rows E38 and E39 ends with a
+> note, only when Refugium can tell it is true: the folder is on a network file
+> system (Linux `statfs` NFS, SMB, CIFS, SMB2, AFS, Coda, NCP or Ceph; macOS `nfs`,
+> `smbfs`, `afpfs` or `webdav`; Windows a network drive), or the lock error says the
+> file system gives no lock (Unix `ENOLCK`, `EOPNOTSUPP` or `ENOTSUP`, Windows
+> `ERROR_INVALID_FUNCTION` or `ERROR_NOT_SUPPORTED`, or any error of kind
+> Unsupported). FUSE and 9p are never claimed. Every new text is *PROVISIONAL*
+> (FOLLOWUPS `pr-d-lock-diag-provisional`). Why: PR 39's whole-diff r3 review found
+> that a config folder on a file system that refuses the lock refuses every import
+> and rescan with advice that cannot fix it (M1), and that a write waited for the
+> lock with no limit, so a hung second Refugium hung this one's run with nothing on
+> screen (M4); Brian asked for the note and the holder's identity and liveness.
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -3533,8 +3567,9 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
   unsigned PSBT…" (§12.3); and the scan record, `scan-records` in Refugium's config
   folder (§12.1 "The scan's end from earlier sessions"), which holds, per watch
   wallet, the time its last scan ended, the port and the cookie file's path, with
-  its empty lock file `scan-records.lock` and, while it is replaced,
-  `scan-records.tmp` beside it [D24-E6, whole-diff r2 I1]. None
+  its lock file `scan-records.lock` (empty, except that while a process holds the
+  lock it names that process: its id, start time and computer [D24-E7]) and, while
+  it is replaced, `scan-records.tmp` beside it [D24-E6, whole-diff r2 I1]. None
   holds a secret (no seed reaches this computer this round), and the text file holds
   role tokens, never names. Bitcoin Core's watch wallet (§12.1 step 6) is written by Core,
   in Core's data directory.
@@ -3873,7 +3908,18 @@ it picks 5a or 5b. It is not a Core call. Bitcoin Core's `debug.log` is never re
   OS error's text or "reading it back did not show the new pending line": "Refugium
   could not write its scan record, <path>: <reason>. It did not start the scan:
   without that record, a scan cut short could later count as finished. Free space on
-  that disk, or make that folder writable for your user account, then try again." A
+  that disk, or make that folder writable for your user account, then try again."
+  When the lock could not be taken because of an error, the text ends with a note
+  only when Refugium can tell it is true [D24-E7] (*PROVISIONAL* wording): "Note: that
+  folder is on a network file system (<fs>), and network-mounted folders often do not
+  support file locks." when the folder is on one, otherwise "Note: the file system
+  that folder is on could not provide a file lock, which is common for
+  network-mounted folders." when the lock error says the file system gives no lock.
+  After Cancel ("Two Refugium processes") the text is instead [D24-E7]
+  (*PROVISIONAL* wording): "Refugium did not write its scan record, <path>: you
+  cancelled the wait for its lock file. It did not start the scan: without that
+  record, a scan cut short could later count as finished. Try again when the other
+  Refugium has let go of the lock." A
   key the file cannot hold (a cookie file path that is not UTF-8 or has a line break)
   needs no pending line and is not refused: no line can match it, so no end of it
   ever counts and it always gets the offer.
@@ -3882,7 +3928,21 @@ it picks 5a or 5b. It is not a Core call. Bitcoin Core's `debug.log` is never re
   writes `scan-records.tmp`, flushes it to disk, renames it over `scan-records`, reads
   a pending line back, and only then lets the lock go. A second process's write waits
   for the lock and then reads the first one's file, so it cannot write back an end
-  the first one replaced by a pending line.
+  the first one replaced by a pending line. While it waits [D24-E7] (*PROVISIONAL*):
+  after 3 seconds step 6 adds, under the run's line, "Another Refugium is writing its
+  scan record, so this one is waiting for its lock file, <lock file>.", then who holds
+  it, then "Cancel stops waiting and leaves the scan record as it is.", with a button
+  "Cancel". Who holds it, from the lock file: "The lock is held by Refugium process
+  <pid> on this computer (<host>), which is still running." or "…, which is no longer
+  running." (by its process id and start time together), "The lock is held by
+  Refugium process <pid> on this computer (<host>); Refugium cannot tell whether it is
+  still running." (no start time, or the OS does not say), "The lock is held by
+  Refugium process <pid> on another computer, <host>; Refugium cannot check from here
+  whether it is still running.", or "The lock file does not say which process holds
+  it (unknown holder)." (empty or malformed). The lines follow the lock file while
+  the wait lasts and go when it ends. Cancel ends the wait: before a scan, the
+  refusal of row E38 or E39 with Cancel's text ("The pending line fails closed"); at
+  row E13's end, the end is not written and nothing is said.
 - **Which counts** [whole-diff r1 C1]. A pending line for N, or no line: no end
   (item 5a). An end: it is the scan's end. The end is **recent** when it is not after
   now and at most 24 hours (86,400 seconds) before now, by this computer's clock when
