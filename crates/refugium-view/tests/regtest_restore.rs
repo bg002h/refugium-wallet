@@ -404,3 +404,69 @@ fn regtest_rescan_ruling_offer_then_one_rescan() {
     assert_eq!(rescans[0].1, Vec::<Value>::new(), "no arguments");
     assert_watching_no_offer("after the rescan", &s);
 }
+
+/// STOP 1 ruled (rescan ruling 2026-10-21): an earlier session's scan end,
+/// from Refugium's scan record and from Core's own debug.log; each alone
+/// gives no offer, and neither gives the offer.
+#[test]
+#[ignore = "needs Bitcoin Core: scripts/regtest.sh"]
+fn regtest_rescan_ruling_earlier_session_sources() {
+    use refugium_view::restore::scan_record::{self, FileRecords, RecordKey, ScanRecords};
+    let Some(r) = Regtest::start("rescan-sources") else {
+        return;
+    };
+    let file = dir("rescan-sources-records").join("scan-records");
+    let key = RecordKey {
+        port: r.rpc_port,
+        cookie_file: r.cookie(),
+        wallet: N.to_owned(),
+    };
+    let log = r.datadir.join("regtest").join("debug.log");
+    let genesis = r.cli(&["getblockhash", "0"]);
+    // Session 1, with the file store: the import ends (row E13).
+    let mut s = Session::new(&r);
+    s.m.set_scan_records(std::sync::Arc::new(FileRecords::at(file.clone())));
+    s.check();
+    s.watch_through();
+    assert_watching_no_offer("session 1", &s);
+    assert!(
+        FileRecords::at(file.clone()).last(&key).is_some(),
+        "the scan record holds the import's end"
+    );
+    let text = std::fs::read_to_string(&log).unwrap();
+    assert!(
+        scan_record::log_scan_end(&text, N, &genesis).is_some(),
+        "Core logged a whole-chain scan of {N}"
+    );
+    drop(s);
+    let session = |records: Option<&std::path::Path>| {
+        let mut t = Session::new(&r);
+        if let Some(f) = records {
+            t.m.set_scan_records(std::sync::Arc::new(FileRecords::at(f.to_path_buf())));
+        }
+        t.check();
+        t.watch();
+        assert!(
+            !t.methods().contains(&Method::RescanBlockchain),
+            "no rescan by itself"
+        );
+        t
+    };
+    // Session 2, no record: debug.log alone.
+    let t = session(None);
+    assert_watching_no_offer("session 2, debug.log", &t);
+    drop(t);
+    // debug.log moved away (Core keeps writing to the moved file).
+    std::fs::rename(&log, log.with_extension("moved")).unwrap();
+    // Session 3: the scan record alone.
+    let t = session(Some(&file));
+    assert_watching_no_offer("session 3, the scan record", &t);
+    drop(t);
+    // Session 4: neither: the offer.
+    let t = session(None);
+    assert_eq!(
+        t.m.step6(&t.node, Duration::ZERO).lines,
+        [refugium_view::restore::OFFER_TEXT],
+        "session 4: the offer"
+    );
+}

@@ -189,6 +189,9 @@ pub(crate) struct Watch {
     running: Option<Running>,
     /// Counts every run started this session (rows E5 and E6).
     runs: u64,
+    /// Where the scan's end is recorded across sessions (erratum D24-E6):
+    /// in memory unless the app installs the file store.
+    records: super::scan_record::SharedRecords,
 }
 
 impl Watch {
@@ -198,6 +201,16 @@ impl Watch {
 }
 
 impl RestoreModel {
+    /// Use `records` for the scan's end across sessions (UI §12.1 "The
+    /// scan's end from earlier sessions"; the app installs the file store,
+    /// tests keep the in-memory default).
+    pub fn set_scan_records(
+        &mut self,
+        records: std::sync::Arc<dyn super::scan_record::ScanRecords>,
+    ) {
+        self.watch.records = super::scan_record::SharedRecords(records);
+    }
+
     /// The session's setup (ruling S3), once set.
     pub fn session_setup(&self) -> Option<&str> {
         self.watch.session_setup()

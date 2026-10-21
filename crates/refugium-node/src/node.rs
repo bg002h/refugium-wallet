@@ -29,6 +29,7 @@ pub const PORT_REFUSAL: &str = "Port: from 1 to 65535.";
 pub struct Network {
     chain: &'static str,
     default_port: u16,
+    genesis: &'static str,
 }
 
 impl Network {
@@ -37,6 +38,7 @@ impl Network {
         Network {
             chain: "signet",
             default_port: DEFAULT_PORT,
+            genesis: "00000008819873e925422c1ff0f99f7cc9bbb232af63a077a480a3633bee1ef6",
         }
     }
 
@@ -46,6 +48,7 @@ impl Network {
         Network {
             chain: "regtest",
             default_port: 18443,
+            genesis: "0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206",
         }
     }
 
@@ -57,6 +60,13 @@ impl Network {
     /// The Port field's default.
     pub fn default_port(self) -> u16 {
         self.default_port
+    }
+
+    /// The genesis block's hash (`getblockhash 0`): a scan that starts there
+    /// covers the whole chain (UI §12.1 "The scan's end from earlier
+    /// sessions", erratum D24-E6).
+    pub fn genesis(self) -> &'static str {
+        self.genesis
     }
 }
 

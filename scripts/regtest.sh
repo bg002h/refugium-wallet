@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # scripts/regtest.sh <core-bin-dir>: the regtest rows on one Bitcoin Core (plan lane D23).
 set -uo pipefail
-EXPECT_310100=15
-EXPECT_260000=2
+EXPECT_310100=16
+EXPECT_260000=3
 dir=${1:?usage: scripts/regtest.sh <core-bin-dir>}
 first=$("$dir/bitcoind" -version 2> /dev/null | head -n 1)
 case $first in
   *v31.1.0*) v=310100; expect=$EXPECT_310100
              FILTER='test(/^regtest_/) - test(=regtest_core26_checks_pass)' ;;
   *v26.0.0*) v=260000; expect=$EXPECT_260000
-             FILTER='test(=regtest_core26_checks_pass) | test(=regtest_restore_fresh_watching)' ;;
+             FILTER='test(=regtest_core26_checks_pass) | test(=regtest_restore_fresh_watching) | test(=regtest_rescan_ruling_earlier_session_sources)' ;;
   *) echo "regtest: $dir: not Core 31.1.0 or 26.0.0"; exit 1 ;;
 esac
 export RW_BITCOIN_BIN=$dir RW_REQUIRE_BITCOIND=1 RW_CORE_VERSION=$v
