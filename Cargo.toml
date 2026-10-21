@@ -50,7 +50,7 @@ mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "922027f
 # ff4732e carries PR #953 (taptree Display), in no release through 13.1.0.
 [patch.crates-io]
 miniscript = { git = "https://github.com/rust-bitcoin/rust-miniscript", rev = "ff4732e5f75aa555682343cb180fa72ee3e8e9d5" }
-# walk1 M-3 (PROVISIONAL, design/agent-reports/walk1-im-stop-1.md): Slint
+# walk1 M-3 (PROVISIONAL, walk1 IM STOP 1): Slint
 # 1.18.1's accessibility stack resolves accesskit_atspi_common 0.19.1, which
 # reports AT-SPI "enabled" and "sensitive" for a disabled button (it drops them
 # only for roles with a read-only state). This is the crates.io 0.19.1 source
