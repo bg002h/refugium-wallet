@@ -79,11 +79,14 @@ export component GuardedField inherits VerticalLayout {
         border-width: 1px;
         border-color: Theme.control-edge;
         background: Theme.panel-deep;
+        // The whole frame, at least 44 px high, is the field's target
+        // (UI §5.5): a one-line field's text sits at the frame's middle.
         input := TextInput {
             x: 12px;
-            y: root.multi-line ? 10px : (parent.height - self.height) / 2;
+            y: root.multi-line ? 10px : 0px;
             width: parent.width - 24px;
-            height: root.multi-line ? parent.height - 20px : self.preferred-height;
+            height: root.multi-line ? parent.height - 20px : parent.height;
+            vertical-alignment: root.multi-line ? top : center;
             text <=> root.text;
             single-line: !root.multi-line;
             wrap: root.multi-line ? word-wrap : no-wrap;
@@ -123,6 +126,31 @@ export component MrWorking inherits HorizontalLayout {
     }
 }
 
+// Selectable text: a read-only text input. It takes keyboard focus, so its
+// text can be selected and copied from the keyboard, and shows the focus
+// ring while it has it (UI §5.5).
+export component SelectableText inherits Rectangle {
+    in property <string> text;
+    in property <length> font-size: Theme.body-min;
+    VerticalLayout {
+        input := TextInput {
+            text: root.text;
+            read-only: true;
+            single-line: false;
+            wrap: word-wrap;
+            font-family: Theme.mono;
+            font-size: root.font-size;
+            color: Theme.text;
+            accessible-role: AccessibleRole.text;
+            accessible-label: root.text;
+        }
+    }
+    if input.has-focus: FocusRing {
+        x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
+        radius: 4px;
+    }
+}
+
 // One panel line: selectable text, the amber icon on a warning.
 component PanelRow inherits HorizontalLayout {
     in property <PanelLine> line;
@@ -138,17 +166,9 @@ component PanelRow inherits HorizontalLayout {
             y: 2px;
         }
     }
-    TextInput {
+    SelectableText {
         text: root.line.text;
-        read-only: true;
-        single-line: false;
-        wrap: word-wrap;
         horizontal-stretch: 1;
-        font-family: Theme.mono;
-        font-size: Theme.body-min;
-        color: Theme.text;
-        accessible-role: text;
-        accessible-label: root.line.text;
     }
 }
 

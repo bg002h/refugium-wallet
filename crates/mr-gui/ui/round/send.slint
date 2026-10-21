@@ -5,10 +5,11 @@
 import { Theme } from "../theme.slint";
 import { ActionNotice, Heading, IceButton } from "../widgets.slint";
 import { WizButton } from "../wizard/parts.slint";
-import { GuardedField, MrPanel, PanelView } from "parts.slint";
+import { GuardedField, MrPanel, PanelView, SelectableText } from "parts.slint";
 import { Modal, TickBox } from "create.slint";
 import { BalanceBridge } from "balance.slint";
 import { Route, ShellBridge } from "../bridge.slint";
+import { NodeActions, NodeBridge } from "node.slint";
 
 // One member From lists: its label and confirmed sum; greyed with its text.
 export struct SdFrom {
@@ -109,16 +110,7 @@ component Section inherits Heading {
     font-size: 20px;
 }
 
-component Mono inherits TextInput {
-    read-only: true;
-    single-line: false;
-    wrap: word-wrap;
-    font-family: Theme.mono;
-    font-size: Theme.body-min;
-    color: Theme.text;
-    accessible-role: text;
-    accessible-label: self.text;
-}
+component Mono inherits SelectableText { }
 
 component Fields inherits VerticalLayout {
     spacing: 14px;
@@ -207,6 +199,7 @@ export component SendScreen inherits Rectangle {
                     if !(SendBridge.amber && i == 0): Body { text: l; }
                 }
                 for e in SendBridge.elapsed: Muted { text: e; }
+                if !NodeBridge.synced: NodeActions { }
             }
             if SendBridge.enabled: Fields { }
             HorizontalLayout {

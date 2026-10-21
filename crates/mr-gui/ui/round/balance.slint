@@ -8,6 +8,7 @@ import { ActionNotice, Heading, IceButton } from "../widgets.slint";
 import { WizButton } from "../wizard/parts.slint";
 import { MrPanel, PanelView, RoundBridge } from "parts.slint";
 import { Route, ShellBridge } from "../bridge.slint";
+import { NodeActions, NodeBridge } from "node.slint";
 
 // One member's row: its label, verbatim, and its two sums.
 export struct BlMember {
@@ -153,6 +154,7 @@ export component BalanceScreen inherits Flickable {
             amber: BalanceBridge.amber;
             elapsed: BalanceBridge.elapsed;
         }
+        if !NodeBridge.synced: NodeActions { }
         if BalanceBridge.has-sums: VerticalLayout {
             spacing: 14px;
             HorizontalLayout {
@@ -233,6 +235,7 @@ export component ReceiveScreen inherits Flickable {
             amber: BalanceBridge.recv-amber;
             elapsed: BalanceBridge.recv-elapsed;
         }
+        if !NodeBridge.synced: NodeActions { }
         if BalanceBridge.address != "": VerticalLayout {
             spacing: 12px;
             Text {

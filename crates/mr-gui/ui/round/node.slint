@@ -6,6 +6,7 @@
 import { Theme } from "../theme.slint";
 import { ActionNotice, Heading, IceButton } from "../widgets.slint";
 import { GuardedField } from "parts.slint";
+import { Route, ShellBridge } from "../bridge.slint";
 
 export global NodeBridge {
     // The node state's name (the status bar) and its text ("" for Synced and
@@ -13,6 +14,9 @@ export global NodeBridge {
     in property <string> state-name: "Not connected";
     in property <string> state-text;
     in property <bool> show-retry;
+    // The node state is Synced (the Node screen's opener shows only while it
+    // is not: §4.2.1 "Screen 'Node'", D23-8 STOP 1 (a)).
+    in property <bool> synced;
     // A Connect runs.
     in property <bool> connecting;
     // Any job runs: Connect, Retry and the fields are disabled, with its line
@@ -62,6 +66,33 @@ component Note inherits Text {
     font-size: Theme.body-min;
     color: Theme.text-muted;
     wrap: word-wrap;
+}
+
+// The Node screen's opener on a screen that needs the node, shown while the
+// node is not Synced (UI §4.2.1 "Screen 'Node'"; D23-8 STOP 1 (a),
+// PROVISIONAL): the start screen's label; it opens the Node screen and makes
+// no call.
+export component NodeOpener inherits HorizontalLayout {
+    alignment: start;
+    IceButton {
+        label: "Connect to your node";
+        clicked => { ShellBridge.navigate(Route.node); }
+    }
+}
+
+// Beside the node state's text in place of amounts, an address or Send's
+// fields: the state's "Retry" (§4.2.1 Node not reachable, "with 'Retry'";
+// D23-8 STOP 1 (b), and (c) for the other states, PROVISIONAL), which runs a
+// Connect like the Node screen's own, and the Node screen's opener.
+export component NodeActions inherits HorizontalLayout {
+    alignment: start;
+    spacing: 12px;
+    if NodeBridge.show-retry: IceButton {
+        label: "Retry";
+        enabled: NodeBridge.can-connect;
+        clicked => { NodeBridge.connect(); }
+    }
+    if !NodeBridge.synced: NodeOpener { }
 }
 
 export component NodeScreen inherits Rectangle {
