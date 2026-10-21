@@ -85,6 +85,16 @@ impl RestoreHandle {
     pub fn on_change(&self, f: Rc<dyn Fn()>) {
         self.listeners.borrow_mut().push(f);
     }
+
+    /// Use `records` for the scan's end across sessions (UI §12.1 "The
+    /// scan's end from earlier sessions", erratum D24-E6): the app installs
+    /// the file store for a real node; tests keep the in-memory default.
+    pub fn set_scan_records(
+        &self,
+        records: std::sync::Arc<dyn refugium_view::restore::scan_record::ScanRecords>,
+    ) {
+        self.ctl.borrow_mut().model.set_scan_records(records);
+    }
 }
 
 /// Install the round's Restore on the window, over the session's node; the

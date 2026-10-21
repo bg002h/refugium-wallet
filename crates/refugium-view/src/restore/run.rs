@@ -9,6 +9,7 @@
 //! every call waits as long as Core takes.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use mr_codec::api::WatchDescriptor;
 use refugium_node::core::{Core, Method};
@@ -17,6 +18,8 @@ use refugium_node::node::{Clock, Node, NodeValues, Ticket};
 use refugium_node::reply::{self, Reply};
 use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
+
+use super::scan_record::{self, RecordKey, ScanRecords};
 
 /// At most this many objects per `importdescriptors` call (§12.1 item 6).
 pub const IMPORT_BATCH: usize = 1_000;
@@ -63,6 +66,11 @@ pub struct RunCall {
     /// Started from "Rescan the chain" (row E35): item 5c rescans when
     /// nothing is missing (rescan ruling 2026-10-21).
     pub(crate) rescan: bool,
+    /// The session fact "scanned" when the run started: when it does not
+    /// hold, item 5 looks for an earlier session's scan end (erratum D24-E6).
+    pub(crate) scanned: bool,
+    /// The scan record (STOP 1 ruled): read at item 5, written at row E13.
+    pub(crate) records: Arc<dyn ScanRecords>,
     /// Whether item 3 shows the wallet-file screen before a creation.
     pub(crate) screen: bool,
     pub(crate) resume: Resume,
@@ -72,6 +80,15 @@ impl RunCall {
     /// The values the job uses ("Which values a job uses").
     pub fn values(&self) -> &NodeValues {
         self.ticket.values()
+    }
+
+    /// The scan record's key: this Connect's port and cookie file, and N.
+    fn record_key(&self) -> RecordKey {
+        RecordKey {
+            port: self.values().port,
+            cookie_file: self.values().cookie_file.clone(),
+            wallet: self.wallet.clone(),
+        }
     }
 }
 
@@ -88,8 +105,10 @@ pub(crate) enum Outcome {
     ImportFailed(Vec<String>),
     /// Item 8: rows E11 and E12 (`completed` false: no scan ran) and E13
     /// (`completed` true: an import or item 5c's rescan ended without an
-    /// error, so it sets "scanned").
-    Watching { completed: bool },
+    /// error, so it sets "scanned"). `recent`: item 5 found an earlier
+    /// session's scan end within 24 hours (erratum D24-E6), which also sets
+    /// "scanned".
+    Watching { completed: bool, recent: bool },
     /// A reply ended it (rows E18, E22): the reply is in the job's end.
     Ended,
     /// A result the run cannot read: Core refused, as for a body that is not
@@ -182,6 +201,7 @@ struct Steps<'a, 'r> {
     job: JobRun<'a>,
     call: &'r RunCall,
     report: &'r mut dyn FnMut(Progress),
+    clock: &'a dyn Clock,
 }
 
 /// Why the steps stopped early.
@@ -356,6 +376,28 @@ impl Steps<'_, '_> {
         self.job.check_cookie().map_err(|_| Stop::Reply)
     }
 
+    /// Whether the scan record or Core's debug.log shows a whole-chain scan
+    /// of N that ended within 24 hours (UI §12.1 "The scan's end from
+    /// earlier sessions"; the newest wins). No Core call.
+    fn recent_end(&self) -> bool {
+        let genesis = self.call.ticket.network().genesis();
+        scan_record::newest_scan_end(self.call.records.as_ref(), &self.call.record_key(), genesis)
+            .is_some_and(|end| scan_record::is_recent(end, self.clock.now()))
+    }
+
+    /// A scan starts (item 6's import, item 5c's rescan): drop N's record,
+    /// as "scanned" is cleared (a cut-off scan does not count).
+    fn forget_end(&self) {
+        self.call.records.forget(&self.call.record_key());
+    }
+
+    /// Row E13: the scan ended without an error; record its end.
+    fn record_end(&self) {
+        self.call
+            .records
+            .record(&self.call.record_key(), self.clock.now());
+    }
+
     fn all(&mut self) -> Step<Outcome> {
         self.items_2_3()?;
         self.item_4()?;
@@ -363,21 +405,36 @@ impl Steps<'_, '_> {
         if missing.is_empty() {
             if !self.call.rescan {
                 // 5a or 5b (rows E11, E12): no rescan by itself (rescan
-                // ruling 2026-10-21); the model decides the offer.
-                return Ok(Outcome::Watching { completed: false });
+                // ruling 2026-10-21); an earlier session's recent end gives
+                // 5b (STOP 1 ruled); the model decides the offer.
+                let recent = !self.call.scanned && self.recent_end();
+                return Ok(Outcome::Watching {
+                    completed: false,
+                    recent,
+                });
             }
             // 5c (row E36): "Rescan the chain" was pressed.
             let before = self.txcount()?;
             (self.report)(Progress::Rescan);
+            self.forget_end();
             self.call(true, Method::RescanBlockchain, vec![])?;
             self.item_7(before)?;
-            return Ok(Outcome::Watching { completed: true });
+            self.record_end();
+            return Ok(Outcome::Watching {
+                completed: true,
+                recent: false,
+            });
         }
         let before = self.txcount()?;
         (self.report)(Progress::Importing);
+        self.forget_end();
         self.item_6(&missing)?;
         self.item_7(before)?;
-        Ok(Outcome::Watching { completed: true })
+        self.record_end();
+        Ok(Outcome::Watching {
+            completed: true,
+            recent: false,
+        })
     }
 }
 
@@ -394,6 +451,7 @@ pub fn run_watch(
             job: JobRun::new(&call.ticket, core, clock),
             call: &call,
             report,
+            clock,
         };
         let outcome = match steps.all() {
             Ok(o) | Err(Stop::Outcome(o)) => o,

@@ -601,12 +601,21 @@ fn rescan_ruling_log_within_24h_no_offer() {
             true,
         ),
         (
-            "an old whole-chain scan, then a cut one: the old end counts if recent",
+            "an old whole-chain scan, then a cut one: the cut scan cancels the old end",
             format!(
                 "{}{}{} [{N}] Rescan started from block {GENESIS}... (slow variant inspecting all blocks)\n",
                 full_scan(N, NOW - 2 * HOUR),
                 version(NOW - HOUR),
                 iso(NOW - HOUR + 5)
+            ),
+            true,
+        ),
+        (
+            "a whole-chain scan, then a load-time catch-up: the whole-chain end counts",
+            format!(
+                "{}{} [{N}] Rescan started from block 000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514... (slow variant inspecting all blocks)\n",
+                full_scan(N, NOW - 2 * HOUR),
+                iso(NOW - HOUR)
             ),
             false,
         ),
@@ -749,6 +758,7 @@ fn rescan_ruling_record_written_on_success_only() {
         let mut m = restore_set();
         m.set_scan_records(records.clone());
         if case.contains("E14") {
+            records.record(&key, NOW - HOUR);
             check_fast(&mut m, &mut node, &sc);
             listed(&sc);
             items_4_5(&sc, &[]);
@@ -760,6 +770,8 @@ fn rescan_ruling_record_written_on_success_only() {
             watch(&mut m, &mut node, &sc);
         } else {
             check_and_watch(&mut m, &mut node, &sc);
+            // An earlier end on record: the cut scan's start drops it.
+            records.record(&key, NOW - HOUR);
             script_watching_run(&sc);
             sc.reply(Method::GetWalletInfo, walletinfo(0));
             match case {

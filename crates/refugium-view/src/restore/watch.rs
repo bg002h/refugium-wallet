@@ -389,6 +389,8 @@ impl RestoreModel {
             wallet: kept.wallet,
             descriptors: kept.descriptors,
             rescan,
+            scanned: self.scanned(node),
+            records: self.watch.records.0.clone(),
             screen: !self.watch.wallet_file_shown,
             resume: Resume::FromItem2,
         })
@@ -518,9 +520,10 @@ impl RestoreModel {
             (Outcome::WalletUnusable, _) => Some(Ended::WalletUnusable(wallet)),
             (Outcome::Scanning(p), _) => Some(Ended::Scanning(p)),
             (Outcome::ImportFailed(m), _) => Some(Ended::ImportFailed(m)),
-            (Outcome::Watching { completed }, _) => {
-                if completed {
-                    // Row E13: with the run's port and cookie file.
+            (Outcome::Watching { completed, recent }, _) => {
+                if completed || recent {
+                    // Row E13, or an earlier session's recent end (erratum
+                    // D24-E6): with the run's port and cookie file.
                     self.watch.scanned = Some(place);
                 }
                 Some(Ended::Watching)

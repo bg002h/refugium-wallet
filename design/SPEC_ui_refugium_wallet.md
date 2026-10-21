@@ -3803,8 +3803,10 @@ picks 5a or 5b. Neither is a Core call.
   time in seconds since 1970 by this computer's clock, the port, N and the cookie
   file's path, separated by tabs (*PROVISIONAL* form). Refugium writes or replaces
   N's line when row E13 sets "scanned" (an import, or item 5c's rescan, that ended
-  without an error, after item 7's cookie read), and at no other time: a scan that a
-  restart or an abort cut off writes nothing. It holds no secret and no name (N is
+  without an error, after item 7's cookie read), and removes it when an import or
+  item 5c's rescan starts (as "scanned" is cleared then), and at no other time: a
+  scan that a restart or an abort cut off leaves no line, so an earlier end does not
+  outlive it. It holds no secret and no name (N is
   `watch-` and 8 characters of the set id, item 1). When it cannot be read or
   written, Refugium goes on without it and says nothing.
 - **Bitcoin Core's `debug.log`.** *PROVISIONAL*: the file `debug.log` in the folder
@@ -3817,13 +3819,15 @@ picks 5a or 5b. Neither is a Core call.
   of `Rescan completed in <n>ms`, `Rescan aborted at block …` or `Rescan interrupted
   by shutdown request at block …`; each Core start writes a line with `Bitcoin Core
   version v`. For example: `2026-10-21T06:27:26Z [watch-c28a084c] Rescan completed in
-  74033ms`. A `Rescan completed` line of N counts only when N's latest `Rescan
-  started from block` line before it names the network's genesis block (signet
+  74033ms`. Only N's latest whole-chain scan counts: its `Rescan started from block`
+  line names the network's genesis block (signet
   `00000008819873e925422c1ff0f99f7cc9bbb232af63a077a480a3633bee1ef6`; an import with
-  timestamp 0 and `rescanblockchain` with no arguments both start there) and no Core
-  start line lies between them; its time is the line's time (UTC). A scan a restart
-  or a crash cut off has no completion line of its own, and a load-time catch-up
-  scan starts at a later block, so neither counts. When the file cannot be read (a
+  timestamp 0 and `rescanblockchain` with no arguments both start there), and its
+  end is N's next `Rescan completed` line when no Core start, abort or interruption
+  line comes first; the end's time is that line's time (UTC). A whole-chain scan a
+  restart, a crash or an abort cut off therefore has no end, and it cancels any
+  earlier end (it may have added descriptors the earlier scan did not cover). A
+  load-time catch-up scan starts at a later block and neither counts nor cancels. When the file cannot be read (a
   node on another computer, its permissions, no such file), the scan record decides
   alone, and Refugium says nothing.
 - **Newest wins.** The later of the two times is the scan's end. It is **recent**

@@ -67,6 +67,10 @@ fn regtest_restore_second_session_offers() {
         return;
     };
     let _first = first_session(&r);
+    // No earlier end to find: debug.log moved away (Core keeps writing to
+    // the moved file) and the new session's scan record is empty (STOP 1
+    // ruled; regtest_rescan_ruling_earlier_session_sources has the rest).
+    move_debug_log(&r);
     let mut s = Session::new(&r);
     s.check();
     s.watch();
@@ -198,15 +202,19 @@ fn regtest_scanning_ends_run() {
         assert!(s6.lines[0].starts_with(
             "Bitcoin Core is already scanning the chain for this setup's wallet (not started by this run): "
         ));
-        // After the scan ends, "Check again": Watching with the offer, no
-        // rescan by itself (item 5a; rescan ruling 2026-10-21).
+        // After the scan ends, "Check again": Watching with no rescan by
+        // itself; that whole-chain scan ended moments ago and debug.log
+        // shows it, so no offer either (item 5b; STOP 1 ruled).
         s.log.lock().unwrap().clear();
         s.run(|m, n| m.begin_again(n));
-        assert!(!s.methods().contains(&Method::RescanBlockchain), "item 5a");
+        assert!(
+            !s.methods().contains(&Method::RescanBlockchain),
+            "no rescan"
+        );
         assert_eq!(s.state(), Step6State::Watching);
-        assert_eq!(
-            s.m.step6(&s.node, Duration::ZERO).lines,
-            [refugium_view::restore::OFFER_TEXT]
+        assert!(
+            s.m.step6(&s.node, Duration::ZERO).lines.is_empty(),
+            "no offer: debug.log shows the scan's end"
         );
         return;
     }
@@ -321,6 +329,13 @@ fn regtest_wallet_unusable() {
 
 // ---- rescan ruling 2026-10-21 (UI erratum D24-E6) ------------------------------------
 
+/// Move Core's debug.log away; Core keeps writing to the moved file, so
+/// Refugium finds no debug.log beside the cookie file.
+fn move_debug_log(r: &Regtest) {
+    let log = r.datadir.join("regtest").join("debug.log");
+    std::fs::rename(&log, log.with_extension("moved")).unwrap();
+}
+
 /// Step 6 at Watching with no offer: no text, no button.
 fn assert_watching_no_offer(case: &str, s: &Session) {
     let s6 = s.m.step6(&s.node, Duration::ZERO);
@@ -375,7 +390,9 @@ fn regtest_rescan_ruling_offer_then_one_rescan() {
         return;
     };
     drop(first_session(&r));
-    // A new session: "scanned" does not hold, so Watching with the offer.
+    // A new session with no earlier end to find (debug.log moved away, an
+    // empty scan record): Watching with the offer.
+    move_debug_log(&r);
     let mut s = Session::new(&r);
     s.check();
     s.watch();

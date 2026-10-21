@@ -42,6 +42,15 @@ pub trait ScanRecords: Send + Sync {
     fn last(&self, key: &RecordKey) -> Option<u64>;
     /// Record that `key`'s scan ended at `at`. Failures are silent.
     fn record(&self, key: &RecordKey, at: u64);
+    /// Drop `key`'s record: a scan of it starts, so an earlier end no longer
+    /// covers it (a cut-off scan does not count). Failures are silent.
+    fn forget(&self, key: &RecordKey);
+}
+
+impl fmt::Debug for dyn ScanRecords {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ScanRecords")
+    }
 }
 
 /// Records kept in memory only (the default: tests and the scripted-Core
@@ -59,6 +68,12 @@ impl ScanRecords for MemoryRecords {
         if let Ok(mut v) = self.0.lock() {
             v.retain(|(k, _)| k != key);
             v.push((key.clone(), at));
+        }
+    }
+
+    fn forget(&self, key: &RecordKey) {
+        if let Ok(mut v) = self.0.lock() {
+            v.retain(|(k, _)| k != key);
         }
     }
 }
@@ -131,8 +146,23 @@ impl ScanRecords for FileRecords {
         let mut all = self.read_all();
         all.retain(|(k, _)| k != key);
         all.push((key.clone(), at));
+        self.write_all(&all);
+    }
+
+    fn forget(&self, key: &RecordKey) {
+        let mut all = self.read_all();
+        let before = all.len();
+        all.retain(|(k, _)| k != key);
+        if all.len() != before {
+            self.write_all(&all);
+        }
+    }
+}
+
+impl FileRecords {
+    fn write_all(&self, all: &[(RecordKey, u64)]) {
         let mut text = format!("{RECORD_HEADER}\n");
-        for (k, t) in &all {
+        for (k, t) in all {
             if let Some(c) = k.cookie_file.to_str() {
                 text.push_str(&format!("{t}\t{}\t{}\t{c}\n", k.port, k.wallet));
             }
@@ -290,10 +320,14 @@ fn days_from_civil(y: u64, m: u64, d: u64) -> Option<u64> {
     u64::try_from(era * 146_097 + doe - 719_468).ok()
 }
 
-/// The time of the latest whole-chain scan of `wallet` that `log` (Core's
-/// `debug.log` text) shows ending: a `[wallet] Rescan completed in` line
-/// whose latest `[wallet] Rescan started from block` line before it names
-/// `genesis`, with no Core start (`Bitcoin Core version v`) between them.
+/// The end of the latest whole-chain scan of `wallet` that `log` (Core's
+/// `debug.log` text) shows, if that scan ended: N's latest `[wallet] Rescan
+/// started from block <genesis>` line must be followed by N's `Rescan
+/// completed in` line, with no Core start (`Bitcoin Core version v`), abort
+/// or interruption between. A later whole-chain scan that was cut off
+/// cancels an earlier end (it may have added descriptors the earlier scan
+/// did not cover); load-time catch-up scans (another start block) neither
+/// count nor cancel.
 pub fn log_scan_end(log: &str, wallet: &str, genesis: &str) -> Option<u64> {
     let tag = format!("[{wallet}] ");
     // The latest start of a scan of `wallet` since Core's latest start:
@@ -304,12 +338,14 @@ pub fn log_scan_end(log: &str, wallet: &str, genesis: &str) -> Option<u64> {
         if let Some(i) = line.find(&tag) {
             let msg = &line[i + tag.len()..];
             if let Some(rest) = msg.strip_prefix("Rescan started from block ") {
-                started = Some(rest.starts_with(genesis));
+                let whole = rest.starts_with(genesis);
+                if whole {
+                    best = None;
+                }
+                started = Some(whole);
             } else if msg.starts_with("Rescan completed in") {
-                if started == Some(true)
-                    && let Some(t) = log_time(line)
-                {
-                    best = Some(best.map_or(t, |b| b.max(t)));
+                if started == Some(true) {
+                    best = log_time(line);
                 }
                 started = None;
             } else if msg.starts_with("Rescan aborted") || msg.starts_with("Rescan interrupted") {
