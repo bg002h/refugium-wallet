@@ -54,49 +54,157 @@ struct Xvfb {
 }
 
 impl Xvfb {
+    /// Starts Xvfb and lets the X server choose the display: `-displayfd`
+    /// makes it skip numbers that are taken (a lock file whose pid is dead is
+    /// removed by the server itself) and write the number it took, as a
+    /// decimal line, to a pipe. The pipe's write end is inherited by the
+    /// child only (CLOEXEC is cleared after the fork, in the child).
     fn start(dir: &Path) -> Xvfb {
+        use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+        use std::os::unix::process::CommandExt;
+
         let bin = std::env::var("REFUGIUM_XVFB").unwrap_or_else(|_| "Xvfb".into());
         let fbdir = dir.join("fb");
         std::fs::create_dir_all(&fbdir).unwrap();
-        // A display number no other test of this run uses.
-        let base = 40 + std::process::id() % 400;
-        for n in base..base + 200 {
-            if Path::new(&format!("/tmp/.X11-unix/X{n}")).exists()
-                || Path::new(&format!("/tmp/.X{n}-lock")).exists()
-            {
-                continue;
-            }
-            let child = Command::new(&bin)
-                .arg(format!(":{n}"))
-                .args(["-screen", "0", &format!("{}x{}x24", SCREEN.0, SCREEN.1)])
-                .args(["-br", "-nolisten", "tcp", "-fbdir"])
-                .arg(&fbdir)
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn()
-                .unwrap_or_else(|e| panic!("cannot start {bin}: {e} (set REFUGIUM_XVFB)"));
-            let mut x = Xvfb {
-                child,
-                display: format!(":{n}"),
-                fb: fbdir.join("Xvfb_screen0"),
-            };
-            let until = Instant::now() + Duration::from_secs(10);
-            while Instant::now() < until {
-                // Ready once the socket exists AND the XWD header in -fbdir
-                // carries the screen size: Xvfb creates that file before it
-                // writes the header, and a read in between saw (0, 0).
-                if Path::new(&format!("/tmp/.X11-unix/X{n}")).exists() && x.fb_ready() {
-                    return x;
+        let mut fds = [0 as libc::c_int; 2];
+        // SAFETY: `fds` has room for the two descriptors pipe2 fills in.
+        assert_eq!(unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_CLOEXEC) }, 0);
+        // SAFETY: both descriptors are fresh and owned by nothing else.
+        let (rd, wr) = unsafe { (OwnedFd::from_raw_fd(fds[0]), OwnedFd::from_raw_fd(fds[1])) };
+        let wfd = wr.as_raw_fd();
+        let mut cmd = Command::new(&bin);
+        cmd.args(["-displayfd", &wfd.to_string()])
+            .args(["-screen", "0", &format!("{}x{}x24", SCREEN.0, SCREEN.1)])
+            .args(["-br", "-nolisten", "tcp", "-fbdir"])
+            .arg(&fbdir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        // SAFETY: only fcntl runs between fork and exec (async-signal-safe).
+        unsafe {
+            cmd.pre_exec(move || {
+                if libc::fcntl(wfd, libc::F_SETFD, 0) == -1 {
+                    return Err(std::io::Error::last_os_error());
                 }
-                if x.child.try_wait().unwrap().is_some() {
-                    break; // lost a race for this number; try the next
-                }
-                std::thread::sleep(Duration::from_millis(50));
-            }
-            let _ = x.child.kill();
+                Ok(())
+            });
         }
-        panic!("no Xvfb display could be started");
+        let child = cmd
+            .spawn()
+            .unwrap_or_else(|e| panic!("cannot start {bin}: {e} (set REFUGIUM_XVFB)"));
+        // Dropped on every path out: the pipe then reads EOF if Xvfb exits.
+        drop(cmd);
+        drop(wr);
+        let mut x = Xvfb {
+            child,
+            display: String::new(),
+            fb: fbdir.join("Xvfb_screen0"),
+        };
+        let n = x.read_display_number(&rd);
+        x.display = format!(":{n}");
+        let until = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < until {
+            // Ready once the socket exists AND the XWD header in -fbdir
+            // carries the screen size: Xvfb creates that file before it
+            // writes the header, and a read in between saw (0, 0).
+            if Path::new(&format!("/tmp/.X11-unix/X{n}")).exists() && x.fb_ready() {
+                return x;
+            }
+            if let Some(st) = x.child.try_wait().unwrap() {
+                panic!(
+                    "no Xvfb display could be started: Xvfb exited with {st} after writing :{n}"
+                );
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        panic!("Xvfb :{n} did not become ready within 10 s");
+    }
+
+    /// The display number Xvfb writes to `-displayfd`: a decimal line, read
+    /// within 10 s. Panics (the child is stopped by `Drop`) when Xvfb exits or
+    /// writes nothing in time.
+    fn read_display_number(&mut self, rd: &std::os::fd::OwnedFd) -> u32 {
+        use std::os::fd::AsRawFd;
+
+        let until = Instant::now() + Duration::from_secs(10);
+        let mut line = Vec::new();
+        loop {
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                panic!(
+                    "no Xvfb display could be started: no display number within 10 s \
+                     (got {:?})",
+                    String::from_utf8_lossy(&line)
+                );
+            }
+            let mut p = libc::pollfd {
+                fd: rd.as_raw_fd(),
+                events: libc::POLLIN,
+                revents: 0,
+            };
+            // SAFETY: one valid pollfd.
+            let ready = unsafe { libc::poll(&mut p, 1, left.as_millis().min(1000) as _) };
+            if ready < 0
+                && std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted
+            {
+                panic!("poll: {}", std::io::Error::last_os_error());
+            }
+            if ready > 0 {
+                let mut buf = [0u8; 32];
+                // SAFETY: `buf` is valid for 32 bytes.
+                let got = unsafe { libc::read(rd.as_raw_fd(), buf.as_mut_ptr().cast(), 32) };
+                if got > 0 {
+                    line.extend_from_slice(&buf[..got as usize]);
+                    if line.contains(&b'\n') {
+                        let text = String::from_utf8_lossy(&line).into_owned();
+                        return text.trim().parse().unwrap_or_else(|_| {
+                            panic!("no Xvfb display could be started: bad display number {text:?}")
+                        });
+                    }
+                    continue;
+                } else if got == 0 {
+                    // EOF without a number: Xvfb exited (or closed the pipe).
+                    let status = self.wait_status(Duration::from_secs(2));
+                    panic!(
+                        "no Xvfb display could be started: Xvfb wrote no display number \
+                         (exit status: {status})"
+                    );
+                }
+            }
+            if let Some(st) = self.child.try_wait().unwrap() {
+                panic!("no Xvfb display could be started: Xvfb exited with {st}");
+            }
+        }
+    }
+
+    /// The child's exit status, waiting up to `within`, as text.
+    fn wait_status(&mut self, within: Duration) -> String {
+        let until = Instant::now() + within;
+        loop {
+            if let Some(st) = self.child.try_wait().unwrap() {
+                return st.to_string();
+            }
+            if Instant::now() >= until {
+                return "still running".into();
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    /// Stops the server with SIGTERM so that it removes its own lock file and
+    /// socket, waits up to 5 s, then falls back to SIGKILL.
+    fn stop(&mut self) {
+        // SAFETY: SIGTERM to the pid of our own child.
+        unsafe { libc::kill(self.child.id() as libc::pid_t, libc::SIGTERM) };
+        let until = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < until {
+            if let Ok(Some(_)) | Err(_) = self.child.try_wait() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let _ = self.child.kill();
+        let _ = self.child.wait();
     }
 
     /// Whether the XWD file exists and its header gives the screen size.
@@ -142,8 +250,7 @@ impl Xvfb {
 
 impl Drop for Xvfb {
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        self.stop();
     }
 }
 
@@ -547,4 +654,95 @@ fn xvfb_round_restore_window() {
     assert!(status.success(), "{status:?} {stderr}");
     assert!(s.helpers_run().is_empty(), "a helper ran: {stderr}");
     s.assert_nothing_written();
+}
+
+/// Lock files for displays that no server holds, as a runner leaves them when
+/// a harness kills Xvfb with SIGKILL. Removes (on drop, even when the test
+/// fails) exactly the files it created; a number that already has a lock file
+/// is left alone, never overwritten or removed.
+struct StaleLocks {
+    pid: i32,
+    made: Vec<PathBuf>,
+}
+
+impl StaleLocks {
+    /// A pid that names no process: signal 0 to it gives ESRCH.
+    fn dead_pid() -> i32 {
+        (4_000_000..4_000_100)
+            .find(|&p| {
+                // SAFETY: signal 0 only checks that the pid exists.
+                let gone = unsafe { libc::kill(p, 0) } == -1;
+                gone && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH)
+            })
+            .expect("a pid that names no process")
+    }
+
+    /// The server's own lock file format: the pid in ten columns, newline.
+    fn content(&self) -> String {
+        format!("{:>10}\n", self.pid)
+    }
+
+    fn create(numbers: impl IntoIterator<Item = u32>) -> StaleLocks {
+        let mut me = StaleLocks {
+            pid: Self::dead_pid(),
+            made: Vec::new(),
+        };
+        for n in numbers {
+            let p = PathBuf::from(format!("/tmp/.X{n}-lock"));
+            let created = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&p);
+            if let Ok(mut f) = created {
+                std::io::Write::write_all(&mut f, me.content().as_bytes()).unwrap();
+                me.made.push(p);
+            }
+        }
+        me
+    }
+}
+
+impl Drop for StaleLocks {
+    fn drop(&mut self) {
+        for p in &self.made {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+}
+
+/// A runner whose earlier runs left lock files behind (dead pids) must still
+/// get a display, and a stopped harness server must leave nothing of its own:
+/// no socket, and no lock file other than the stale one made here. Stale locks
+/// are made for displays 0..=9 and for every number the old harness scanned
+/// for this process (`40 + pid % 400`, 200 numbers).
+///
+/// The Xvfb the flake pins (xorg-server 21.1.24) ignores lock files under
+/// `-displayfd`: it neither checks, removes nor writes one, and picks the
+/// first display whose sockets it can bind. So the stale locks are left as
+/// they are, and a lock that is not exactly the stale one would be the
+/// server's own.
+#[test]
+#[ignore = "needs Xvfb and the window-system libraries: scripts/xvfb-tests.sh"]
+fn starts_past_stale_locks_and_leaves_no_lock_or_socket_of_its_own() {
+    let base = 40 + std::process::id() % 400;
+    let stale = StaleLocks::create((0..=9).chain(base..base + 200));
+    let s = Sandbox::new("stale-locks");
+    let x = Xvfb::start(&s.root);
+    let n: u32 = x.display.trim_start_matches(':').parse().unwrap();
+    let (lock, socket) = (
+        PathBuf::from(format!("/tmp/.X{n}-lock")),
+        PathBuf::from(format!("/tmp/.X11-unix/X{n}")),
+    );
+    assert!(socket.exists(), "{socket:?}");
+    drop(x);
+    assert!(
+        !socket.exists(),
+        "{socket:?} left behind by the stopped server"
+    );
+    if let Ok(left) = std::fs::read_to_string(&lock) {
+        assert!(
+            stale.made.contains(&lock) && left == stale.content(),
+            "{lock:?} left behind by the stopped server: {left:?}"
+        );
+    }
 }
