@@ -59,3 +59,25 @@ needs the ci.yml path-filter entries). Nothing done on any of these.
 Head before this report: 3e0ba20 (merge 084b485, ci edits 86bd574, comments
 3e0ba20). The report commit is the branch tip; read it with `git rev-parse`.
 PR not merged, not marked ready.
+
+## STOP decision (a)
+
+Coordinator chose option (a): `ci/code-docs-check.sh` rule 1 skips a hit only
+when the file is `*.toml` and the line matches
+`^[[:space:]]*readme[[:space:]]*=[[:space:]]*"[^"]*"[[:space:]]*$`; every other
+.toml line is still checked. Commit d6ffd80. The vendored Cargo.toml and CODE_DOCS
+are untouched. The test harness for the script is the code-docs section of
+`ci/run-decision-test.sh`; two cases added (a .toml readme key is not flagged,
+exit 0; a .toml comment naming the same unlisted .md is flagged, exit 1).
+
+Gate (logs in /scratch/code/shibboleth/rw-fix-ci-skip-logs/):
+
+- `bash ci/run-decision-test.sh`: "run-decision tests: 65 passed, 0 failed"
+  (run-decision-test-2.log).
+- `bash ci/code-docs-check.sh`: "code-docs check: ok (193 code files, 294 docs
+  files, 11 listed as code)" (code-docs-3.log).
+- `actionlint .github/workflows/*.yml`: exit 0, no output.
+- `cargo check --locked -p refugium-view --tests`: exit 0.
+- `git diff --check`: clean. (shellcheck is not installed; `bash -n` passes.)
+
+Check-change commit: d6ffd80. The report commit that follows is the branch tip.
