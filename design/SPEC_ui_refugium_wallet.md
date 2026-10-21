@@ -420,16 +420,16 @@
 > the test hooks), and the signet walk of 2026-10-21 (N-5) found §6's "The sidebar
 > shows only the screens this round builds" describing a sidebar that does not exist.
 > No behaviour changes.
-> **Draft 24 erratum D24-E8** (PROVISIONAL: written by the same build, not yet ruled
-> by Brian; FOLLOWUPS `walk1-nits-provisional`; §12.1 "Step 5, Check", the state
+> **Draft 24 erratum D24-E8** (ratified, Brian 2026-10-21: "N6,7 ratified"; written by the
+> same build; FOLLOWUPS `walk1-nits-provisional`; §12.1 "Step 5, Check", the state
 > "Checked, not every seat tied"): its text says "the last line of the first panel
 > below says which and why" in place of "its last line above says which and why".
 > Why: the state's text sits above the panels "What mr printed", and verify's panel,
 > whose last line is the `verify: passed, but …` line meant, is the first of them; so
 > "above" pointed the holder away from the line (the signet walk of 2026-10-21, N-6),
 > and "its" named nothing on screen.
-> **Draft 24 erratum D24-E9** (PROVISIONAL: written by the same build, not yet ruled
-> by Brian; FOLLOWUPS `walk1-nits-provisional`; §4.2.1 jobs table, rows Check and Run):
+> **Draft 24 erratum D24-E9** (ratified, Brian 2026-10-21: "N6,7 ratified"; written by the
+> same build; FOLLOWUPS `walk1-nits-provisional`; §4.2.1 jobs table, rows Check and Run):
 > the Check's and the Run's lines, and the Run's waiting line of D24-E5, say
 > "Restore's card, plates and seat checks" in place of "The card, plates and seat
 > checks"; nothing else in them changes. Why: these lines are also shown beside

@@ -20,9 +20,9 @@ enum Params {
 /// The Run's line while the run waits at §12.1 item 3's screen (the wallet
 /// file) for the holder's answer: nothing runs then, so "Bitcoin Core is
 /// setting up …" would be untrue (walk1 M-2; spec erratum D24-E5, ratified
-/// by Brian 2026-10-21). "Restore's card" (erratum D24-E9, PROVISIONAL:
-/// FOLLOWUPS `walk1-nits-provisional`), as in the Check's and the Run's
-/// lines: on Create, "the card" read as the minted card (walk1 N-7).
+/// by Brian 2026-10-21). "Restore's card" (erratum D24-E9, ratified by
+/// Brian 2026-10-21: FOLLOWUPS `walk1-nits-provisional`), as in the Check's
+/// and the Run's lines: on Create, "the card" read as the minted card (walk1 N-7).
 pub const RUN_WAITS_LINE: &str = "Refugium is waiting for your answer about Bitcoin Core's wallet \
      file: open Restore, step 6, and press 'Create the wallet' or 'Back'. Restore's card, plates \
      and seat checks can change after that.";
@@ -64,7 +64,7 @@ impl JobKind {
             JobKind::Connect => "Refugium is connecting to Bitcoin Core.",
             // "Restore's card": these two lines also show beside Create's
             // Mint, where "the card" read as the minted card (walk1 N-7;
-            // erratum D24-E9, PROVISIONAL).
+            // erratum D24-E9, ratified 2026-10-21).
             JobKind::Check => {
                 "mr is checking this setup. Restore's card, plates and seat checks can change when it ends."
             }
