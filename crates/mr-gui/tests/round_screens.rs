@@ -2065,8 +2065,10 @@ fn add_run_start(sc: &ScriptedCore) {
 /// How the run of an in-progress case is held.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Held {
-    /// Item 5a's first `rescanblockchain` (every descriptor present).
-    Rescan5a,
+    /// Item 5c's first `rescanblockchain` (every descriptor present):
+    /// "Watch this setup" gives the offer, then "Rescan the chain" (rescan
+    /// ruling 2026-10-21).
+    Rescan,
     /// Item 6's `importdescriptors`.
     Import,
     /// Item 7's `rescanblockchain` after an import (`txcount` rose).
@@ -2084,7 +2086,14 @@ fn held_run(held: Held) -> (AppWindow, ScriptedCore, TestClock, Go) {
         .map(|d| json!({ "desc": d }))
         .collect();
     let go = match held {
-        Held::Rescan5a => {
+        Held::Rescan => {
+            // The first run ends at Watching with the offer (item 5a).
+            sc.reply(
+                Method::ListDescriptors,
+                json!({ "wallet_name": N, "descriptors": present.clone() }),
+            );
+            // "Rescan the chain": a run from item 2 (item 5c).
+            add_run_start(&sc);
             sc.reply(
                 Method::ListDescriptors,
                 json!({ "wallet_name": N, "descriptors": present }),
@@ -2129,6 +2138,12 @@ fn held_run(held: Held) -> (AppWindow, ScriptedCore, TestClock, Go) {
     start_up(&app);
     checked(&app);
     press(&app, "Watch this setup");
+    if held == Held::Rescan {
+        pump_until(&app, "the rescan offer", |a| {
+            has_label(a, "Rescan the chain") && !a.global::<NodeBridge>().get_job_running()
+        });
+        press(&app, "Rescan the chain");
+    }
     let want = match held {
         Held::Import => Method::ImportDescriptors,
         _ => Method::RescanBlockchain,
@@ -2855,7 +2870,7 @@ fn round_no_call_on_mock_time() {
         );
     }
     for (held, what) in [
-        (Held::Rescan5a, "while item 5a's rescan runs"),
+        (Held::Rescan, "while item 5c's rescan runs"),
         (Held::Import, "while an import runs"),
         (Held::Item7, "during an item 7 pass after an import"),
     ] {
@@ -2872,11 +2887,11 @@ fn round_no_call_on_mock_time() {
             &mut failures,
         );
     }
-    // Balance, Receive and Send showing item 3's doubt text and item 4's run
-    // line (the navigate hook: their screens are not reachable from step 6
-    // while a run is in progress).
+    // Balance, Receive and Send showing item 3's rescan text and item 4's
+    // run line (the navigate hook: their screens are not reachable from step
+    // 6 while a run is in progress).
     for (held, item) in [
-        (Held::Rescan5a, "item 3's doubt text"),
+        (Held::Rescan, "item 3's rescan text"),
         (Held::Import, "item 4's run line"),
     ] {
         for (screen_name, r) in [
@@ -2892,19 +2907,18 @@ fn round_no_call_on_mock_time() {
                 _ => b.invoke_send_opened(),
             }
             app.global::<ShellBridge>().invoke_navigate(r);
-            let doubt = held == Held::Rescan5a;
+            let rescan = held == Held::Rescan;
             assert_eq!(
                 has_label(
                     &app,
-                    "Refugium cannot be sure Bitcoin Core has found every payment to this setup: its \
-                     wallet was set up before Refugium last connected to Bitcoin Core, or its last \
-                     import or scan did not finish. Bitcoin Core is scanning the whole chain for it \
-                     again (hours without `-blockfilterindex=1`). Amounts and addresses show when it ends."
+                    "Bitcoin Core is scanning the whole chain for this setup's wallet again, as you \
+                     asked (hours without `-blockfilterindex=1`). Amounts and addresses show when it \
+                     ends."
                 ),
-                doubt,
+                rescan,
                 "{screen_name}, {item}"
             );
-            if !doubt {
+            if !rescan {
                 assert!(
                     has_label(&app, "Amounts show when it ends."),
                     "{screen_name}, {item}"

@@ -522,7 +522,7 @@ fn receive_shown_only_when() {
         "item 1: a Connect giving Node not reachable (check 2, row N3)",
         "item 2: a seat check changed (row E1)",
         "item 2: a Connect giving Synced (row E25)",
-        "item 3: item 5a's first rescanblockchain held",
+        "item 3: item 5c's first rescanblockchain held",
         "item 4: the run's item 4 getwalletinfo held",
         "item 5: the run ended by row E22",
         "item 6: Balance's Refresh finding scanning",
@@ -549,15 +549,29 @@ fn receive_shown_only_when() {
             }
             c if c.contains("E25") => reconnect(&mut node),
             c if c.starts_with("item 3") => {
-                reconnect(&mut node);
+                // A failed import clears "scanned" (row E14); the next run
+                // gives the offer (item 5a), and "Rescan the chain" runs
+                // item 5c (rescan ruling 2026-10-21).
                 check_fast(&mut m, &mut node, &sc);
+                listed(&sc);
+                items_4_5(&sc, &desc_texts(&descriptors())[1..]);
+                sc.reply(Method::GetWalletInfo, walletinfo(0));
+                sc.reply(
+                    Method::ImportDescriptors,
+                    json!([{ "success": false, "error": { "code": -5, "message": "no" } }]),
+                );
+                watch(&mut m, &mut node, &sc);
+                check_fast(&mut m, &mut node, &sc);
+                script_watching_run(&sc);
+                watch(&mut m, &mut node, &sc);
+                assert_eq!(m.step6(&node, Duration::ZERO).lines, [OFFER], "{case}");
                 listed(&sc);
                 items_4_5(&sc, &desc_texts(&descriptors()));
                 sc.reply(Method::GetWalletInfo, walletinfo(0));
                 let go = sc.hold();
                 sc.reply(Method::RescanBlockchain, rescan_ok());
                 sc.reply(Method::GetWalletInfo, walletinfo(0));
-                let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
+                let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_rescan(n));
                 live.wait_call(&sc, Method::RescanBlockchain, &mut m, Duration::ZERO);
                 held = Some((go, live));
             }
@@ -686,13 +700,13 @@ fn receive_shown_only_when() {
 fn stop_2_address_not_kept_across_runs() {
     for case in [
         "a new run by row E12",
-        "a Connect (E25), then a run by item 5a (E13)",
+        "a Connect (E25), then a run by item 5b (E12; rescan ruling 2026-10-21)",
     ] {
         let (mut b, mut m, mut node, sc, a) = address_ready();
         if case.contains("E25") {
             reconnect(&mut node);
             check_fast(&mut m, &mut node, &sc);
-            script_rescan_run(&sc);
+            script_watching_run(&sc);
         } else {
             check_fast(&mut m, &mut node, &sc);
             script_watching_run(&sc);

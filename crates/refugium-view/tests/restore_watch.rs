@@ -229,7 +229,6 @@ fn watch_item3_wallet_file_screen_once() {
     check(&mut m, &mut node, &sc);
     load(&sc);
     items_4_5(&sc, &desc_texts(&descriptors()));
-    rescan_5a(&sc);
     watch(&mut m, &mut node, &sc);
     assert_eq!(m.step6(&node, Duration::ZERO).state, Step6State::Watching);
     check(&mut m, &mut node, &sc);
@@ -411,12 +410,22 @@ fn watch_item5_missing_by_descriptor() {
     );
 }
 
+/// Rescan ruling 2026-10-21: nothing missing and "scanned" not held gives
+/// the offer (item 5a); "Rescan the chain" runs item 5c's rescan.
 #[test]
-fn watch_item5a_rescan_by_itself() {
+fn watch_item5c_rescan_on_press() {
     let (mut node, sc) = connected();
     let mut m = restore_set();
     check(&mut m, &mut node, &sc);
     assert!(!m.scanned(&node), "not held at session start");
+    let first = sc.calls().len();
+    script_watching_run(&sc);
+    watch(&mut m, &mut node, &sc);
+    assert!(
+        !calls_from(&sc, first).contains(&Method::RescanBlockchain),
+        "item 5a: no rescan by itself"
+    );
+    assert_eq!(m.step6(&node, Duration::ZERO).lines, [OFFER], "the offer");
     let before = sc.calls().len();
     listed(&sc);
     items_4_5(&sc, &desc_texts(&descriptors()));
@@ -424,18 +433,18 @@ fn watch_item5a_rescan_by_itself() {
     let go = sc.hold();
     sc.reply(Method::RescanBlockchain, rescan_ok());
     sc.reply(Method::GetWalletInfo, walletinfo(0));
-    let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
+    let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_rescan(n));
     live.wait_call(&sc, Method::RescanBlockchain, &mut m, Duration::ZERO);
     let s = m.step6(&node, Duration::ZERO);
     assert_eq!(s.state, Step6State::InProgress);
     assert_eq!(
         s.lines.first().map(String::as_str),
-        Some(DOUBT),
-        "the doubt text, verbatim"
+        Some(RESCAN),
+        "the rescan text, verbatim"
     );
     assert!(s.amber, "in amber");
     assert!(!s.continue_enabled, "Continue disabled until the run ends");
-    assert_eq!(m.amounts(&node), Amounts::Doubt);
+    assert_eq!(m.amounts(&node), Amounts::Rescanning);
     go.send(()).unwrap();
     live.finish(&mut m, &mut node, Duration::ZERO);
     assert_eq!(
@@ -596,25 +605,27 @@ fn watch_item6_no_percentage() {
     live.finish(&mut m, &mut node, Duration::ZERO);
     assert_eq!(m.step6(&node, Duration::ZERO).state, Step6State::Watching);
 
-    // (2) While item 5a's first rescanblockchain runs.
+    // (2) While item 5c's first rescanblockchain runs (after the offer).
     let (mut node, sc) = connected();
     let mut m = restore_set();
     check(&mut m, &mut node, &sc);
+    script_watching_run(&sc);
+    watch(&mut m, &mut node, &sc);
     listed(&sc);
     items_4_5(&sc, &desc_texts(&descriptors()));
     sc.reply(Method::GetWalletInfo, walletinfo(0));
     let go = sc.hold();
     sc.reply(Method::RescanBlockchain, rescan_ok());
     sc.reply(Method::GetWalletInfo, walletinfo(0));
-    let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
+    let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_rescan(n));
     held_six_seconds(
-        "(2) item 5a",
+        "(2) item 5c",
         &mut m,
         &mut node,
         &sc,
         &mut live,
         Method::RescanBlockchain,
-        DOUBT,
+        RESCAN,
     );
     go.send(()).unwrap();
     live.finish(&mut m, &mut node, Duration::ZERO);
@@ -754,11 +765,15 @@ fn watch_item7_rescan_rule() {
     assert_eq!(m.step6(&node, Duration::ZERO).state, Step6State::Watching);
 }
 
+/// Item 7's rule after item 5c's rescan ("Rescan the chain", rescan ruling
+/// 2026-10-21).
 #[test]
-fn watch_5a_txcount() {
+fn watch_5c_txcount() {
     let (mut node, sc) = connected();
     let mut m = restore_set();
     check(&mut m, &mut node, &sc);
+    script_watching_run(&sc);
+    watch(&mut m, &mut node, &sc);
     let before = sc.calls().len();
     listed(&sc);
     items_4_5(&sc, &desc_texts(&descriptors()));
@@ -767,7 +782,7 @@ fn watch_5a_txcount() {
     sc.reply(Method::GetWalletInfo, walletinfo(9));
     sc.reply(Method::RescanBlockchain, rescan_ok());
     sc.reply(Method::GetWalletInfo, walletinfo(9));
-    watch(&mut m, &mut node, &sc);
+    rescan_now(&mut m, &mut node, &sc);
     assert_eq!(
         calls_from(&sc, before)[4..],
         [
@@ -886,7 +901,8 @@ fn watch_each_session_current_tip() {
     watch(&mut m, &mut node, &sc);
     assert_eq!(m.step6(&node, Duration::ZERO).state, Step6State::Watching);
     // Session 2 (a new model and a new Connect) at 324,701: steps 5 and 6 run
-    // again at that tip, and the wallet already set up is rescanned (5a).
+    // again at that tip, and the wallet already set up gets the rescan offer
+    // (5a), with no rescan by itself (rescan ruling 2026-10-21).
     let (mut node2, sc2) = connected();
     let mut m2 = restore_set();
     check_at(&mut m2, &mut node2, &sc2, &api, TIP_HEIGHT + 1);
@@ -898,14 +914,15 @@ fn watch_each_session_current_tip() {
         ]
     );
     let before = sc2.calls().len();
-    script_rescan_run(&sc2);
+    script_watching_run(&sc2);
     watch(&mut m2, &mut node2, &sc2);
     assert_eq!(
         calls_from(&sc2, before)[0],
         Method::ListWallets,
         "step 6 runs again"
     );
-    assert!(sc2.calls().contains(&Method::RescanBlockchain));
+    assert!(!sc2.calls().contains(&Method::RescanBlockchain));
+    assert_eq!(m2.step6(&node2, Duration::ZERO).lines, [OFFER]);
     assert_eq!(m2.step6(&node2, Duration::ZERO).state, Step6State::Watching);
 }
 
@@ -1103,23 +1120,25 @@ fn elapsed_display_text() {
         "gone at row E13"
     );
 
-    // From item 5a's first rescanblockchain.
+    // From item 5c's first rescanblockchain (after the offer).
     let (mut node, sc) = connected();
     let mut m = restore_set();
     check(&mut m, &mut node, &sc);
+    script_watching_run(&sc);
+    watch(&mut m, &mut node, &sc);
     listed(&sc);
     items_4_5(&sc, &desc_texts(&descriptors()));
     sc.reply(Method::GetWalletInfo, walletinfo(0));
     let go = sc.hold();
     sc.reply(Method::RescanBlockchain, rescan_ok());
     sc.reply(Method::GetWalletInfo, walletinfo(0));
-    let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
+    let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_rescan(n));
     live.wait_call(&sc, Method::RescanBlockchain, &mut m, secs(200));
-    assert_eq!(m.step6(&node, secs(200 + 61)).elapsed, elapsed(0, 1), "5a");
+    assert_eq!(m.step6(&node, secs(200 + 61)).elapsed, elapsed(0, 1), "5c");
     assert_eq!(
         m.step6(&node, secs(200 + 59)).elapsed,
         elapsed(0, 0),
-        "5a, rounded down"
+        "5c, rounded down"
     );
     go.send(()).unwrap();
     live.finish(&mut m, &mut node, secs(300));

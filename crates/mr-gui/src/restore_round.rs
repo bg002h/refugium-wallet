@@ -331,6 +331,11 @@ fn step6_action(app: &AppWindow, c: &Shared, i: i32) {
         (Step6State::Scanning | Step6State::ImportFailed | Step6State::CoreRefused, 0) => {
             start_run(app, c, RestoreModel::begin_again);
         }
+        // "Rescan the chain", the offer at Watching (row E35; rescan ruling
+        // 2026-10-21).
+        (Step6State::Watching, 0) => {
+            start_run(app, c, RestoreModel::begin_rescan);
+        }
         _ => {}
     }
     refresh(app, c);

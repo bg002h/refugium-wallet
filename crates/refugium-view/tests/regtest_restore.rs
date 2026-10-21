@@ -62,7 +62,7 @@ fn regtest_restore_fresh_watching() {
 
 #[test]
 #[ignore = "needs Bitcoin Core: scripts/regtest.sh"]
-fn regtest_restore_second_session_rescans() {
+fn regtest_restore_second_session_offers() {
     let Some(r) = Regtest::start("second") else {
         return;
     };
@@ -76,12 +76,16 @@ fn regtest_restore_second_session_rescans() {
         !log.iter().any(|(m, _)| *m == Method::ImportDescriptors),
         "nothing missing: {log:?}"
     );
-    let rescans: Vec<_> = log
-        .iter()
-        .filter(|(m, _)| *m == Method::RescanBlockchain)
-        .collect();
-    assert!(!rescans.is_empty(), "item 5a rescans by itself");
-    assert_eq!(rescans[0].1, Vec::<Value>::new(), "no arguments");
+    // Rescan ruling 2026-10-21: item 5a offers; nothing rescans by itself.
+    assert!(
+        !log.iter().any(|(m, _)| *m == Method::RescanBlockchain),
+        "no rescan by itself: {log:?}"
+    );
+    assert_eq!(
+        s.m.step6(&s.node, Duration::ZERO).lines,
+        [refugium_view::restore::OFFER_TEXT],
+        "the offer"
+    );
 }
 
 #[test]
@@ -194,11 +198,16 @@ fn regtest_scanning_ends_run() {
         assert!(s6.lines[0].starts_with(
             "Bitcoin Core is already scanning the chain for this setup's wallet (not started by this run): "
         ));
-        // After the scan ends, "Check again": item 5a's rescan, then Watching.
+        // After the scan ends, "Check again": Watching with the offer, no
+        // rescan by itself (item 5a; rescan ruling 2026-10-21).
         s.log.lock().unwrap().clear();
         s.run(|m, n| m.begin_again(n));
-        assert!(s.methods().contains(&Method::RescanBlockchain), "item 5a");
+        assert!(!s.methods().contains(&Method::RescanBlockchain), "item 5a");
         assert_eq!(s.state(), Step6State::Watching);
+        assert_eq!(
+            s.m.step6(&s.node, Duration::ZERO).lines,
+            [refugium_view::restore::OFFER_TEXT]
+        );
         return;
     }
     panic!("no attempt held the scan past item 5");
@@ -269,8 +278,9 @@ fn regtest_restart_during_import() {
         "{seen}: cleared"
     );
     assert!(s.m.kept(&s.node).is_none(), "{seen}: cleared");
-    // Restarted, Retry, Check and "Watch this setup": item 5a rescans by
-    // itself, then Watching.
+    // Restarted, Retry, Check and "Watch this setup": the cut import never
+    // set "scanned", so Watching with the offer and no rescan by itself
+    // (item 5a; rescan ruling 2026-10-21).
     r.launch();
     s.connect();
     s.check();
@@ -278,8 +288,13 @@ fn regtest_restart_during_import() {
     s.watch();
     let methods = s.methods();
     assert!(
-        methods.contains(&Method::RescanBlockchain),
+        !methods.contains(&Method::RescanBlockchain),
         "{seen}: item 5a: {methods:?}"
+    );
+    assert_eq!(
+        s.m.step6(&s.node, Duration::ZERO).lines,
+        [refugium_view::restore::OFFER_TEXT],
+        "{seen}: the offer"
     );
     assert!(
         !methods.contains(&Method::ImportDescriptors),

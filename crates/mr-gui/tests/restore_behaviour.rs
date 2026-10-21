@@ -376,7 +376,7 @@ fn elapsed_display_redraw_no_call() {
     i_slint_backend_testing::init_integration_test_with_mock_time();
     for case in [
         "during a run's import",
-        "during item 5a's rescan",
+        "during item 5c's rescan",
         "during an item 7 pass after an import",
     ] {
         let sc = script();
@@ -395,9 +395,18 @@ fn elapsed_display_redraw_no_call() {
                 go = sc.hold();
                 held = Method::ImportDescriptors;
             }
-            "during item 5a's rescan" => {
+            "during item 5c's rescan" => {
                 // Every exported descriptor present: the export's own text.
+                // The first run gives the offer (item 5a); "Rescan the
+                // chain" runs from item 2 (rescan ruling 2026-10-21).
                 let descs = restore_set_descriptors();
+                sc.reply(
+                    Method::ListDescriptors,
+                    json!({ "wallet_name": N, "descriptors": descs.clone() }),
+                );
+                sc.reply(Method::ListWallets, json!([N]));
+                sc.reply(Method::GetWalletInfo, usable(0));
+                sc.reply(Method::GetWalletInfo, usable(0));
                 sc.reply(
                     Method::ListDescriptors,
                     json!({ "wallet_name": N, "descriptors": descs }),
@@ -467,6 +476,12 @@ fn elapsed_display_redraw_no_call() {
         });
         press(&app, "Watch this setup");
         assert!(b.invoke_open_step(6));
+        if case.contains("5c") {
+            pump_until(&app, &format!("{case}: the offer"), |a| {
+                idle(a) && has_label(a, "Rescan the chain")
+            });
+            press(&app, "Rescan the chain");
+        }
         let sc2 = sc.clone();
         pump_until(&app, &format!("{case}: the held call"), move |a| {
             sc2.calls().last() == Some(&held) && has_label(a, "Elapsed: 0 h 00 min")

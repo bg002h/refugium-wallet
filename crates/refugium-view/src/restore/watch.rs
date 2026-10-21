@@ -6,10 +6,14 @@
 //! E23, E30, E18 for its own calls), and, from the node's side, a Connect
 //! (E25) or a reply of row R1 to R4, R12 or R13 to any job (E18), which
 //! [`Node::results_epoch`] counts. It holds the session facts ("the session's
-//! setup", "scanned"; ruling S3) and step 6's kept results. No other code
+//! setup", "scanned"; ruling S3) and step 6's kept results. Rescan ruling
+//! 2026-10-21 (erratum D24-E5): rows E18 and E25 leave "scanned", no run
+//! rescans by itself, and "Rescan the chain" (rows E35, E36) is the only
+//! rescan. No other code
 //! decides a run or the session facts. It reads no clock: the elapsed-time
 //! display's lines come from the clock values it is given.
 
+use std::path::PathBuf;
 use std::time::Duration;
 
 use mr_codec::api::WatchDescriptor;
@@ -72,7 +76,8 @@ pub struct Step6 {
     pub state: Step6State,
     /// Its texts, in order.
     pub lines: Vec<String>,
-    /// The first line (the doubt text) is shown in amber.
+    /// The first line (the rescan text, or the rescan offer) is shown in
+    /// amber.
     pub amber: bool,
     /// The elapsed-time display's two lines, while it runs.
     pub elapsed: Vec<String>,
@@ -91,8 +96,6 @@ pub enum Amounts {
     NodeText(String),
     /// Item 2: no kept results: the check-again text.
     CheckAgain,
-    /// Item 3: item 5a's rescan runs: the doubt text.
-    Doubt,
     /// Item 3: item 5c's rescan runs: the rescan text (rescan ruling
     /// 2026-10-21).
     Rescanning,
@@ -110,14 +113,14 @@ enum Phase {
     Started,
     Importing,
     AgainAfterImport,
-    Rescan5a,
-    AgainAfter5a,
+    Rescan,
+    AgainAfterRescan,
 }
 
 #[derive(Debug)]
 struct Running {
     phase: Phase,
-    /// The run's first long call (item 6's first import, or item 5a's first
+    /// The run's first long call (item 6's first import, or item 5c's first
     /// rescan), by the clock value given with its progress.
     long_start: Option<Duration>,
     /// Waiting at item 3's screen: the lock is still held.
@@ -174,9 +177,11 @@ pub(crate) struct Watch {
     /// The session's setup: set by the session's first run past item 4;
     /// never cleared.
     session_setup: Option<String>,
-    /// "scanned": the node's results epoch when row E13 set it; it holds only
-    /// while that epoch stands (rows E18 and E25 move it).
-    scanned: Option<u64>,
+    /// "scanned": the port and cookie file of the Connect whose run set it
+    /// (row E13); it holds only while the latest Connect used the same two
+    /// (STOP 2). Rows E18 and E25 leave it (rescan ruling 2026-10-21); an
+    /// import or a rescan clears it when it starts.
+    scanned: Option<(u16, PathBuf)>,
     /// The wallet-file screen was answered "Create the wallet" (row E7).
     wallet_file_shown: bool,
     kept: Option<KeptAt>,
@@ -198,12 +203,43 @@ impl RestoreModel {
         self.watch.session_setup()
     }
 
-    /// "Rescan the chain" (row E35; rescan ruling 2026-10-21). RED stub.
-    pub fn begin_rescan(&mut self, _node: &mut Node) -> Result<RunCall, Gate> {
-        Err(Gate {
-            enabled: false,
-            reason: None,
-        })
+    /// "Rescan the chain" (row E35; rescan ruling 2026-10-21): a run at item
+    /// 2 with the kept results, which rescans at item 5c.
+    pub fn begin_rescan(&mut self, node: &mut Node) -> Result<RunCall, Gate> {
+        let gate = self.rescan_gate(node);
+        if !gate.enabled {
+            return Err(gate);
+        }
+        let kept = self
+            .kept_at(node)
+            .map(|k| k.kept.clone())
+            .ok_or_else(|| gate.clone())?;
+        self.start(node, kept, true, true)
+    }
+
+    /// Whether step 6 offers a rescan (item 5a): the latest run ended at
+    /// Watching, the kept results stand, and "scanned" does not hold.
+    fn offered(&self, node: &Node) -> bool {
+        self.latest(node)
+            .is_some_and(|l| l.ended == Ended::Watching)
+            && self.kept_at(node).is_some()
+            && !self.scanned(node)
+    }
+
+    /// "Rescan the chain" (row E35): while a job runs, that job's line;
+    /// enabled while the offer stands and the node is Synced.
+    pub fn rescan_gate(&self, node: &Node) -> Gate {
+        if let Some(line) = node.job_line() {
+            return Gate::off(line);
+        }
+        if self.offered(node) && node.state() == &NodeState::Synced {
+            Gate::on()
+        } else {
+            Gate {
+                enabled: false,
+                reason: None,
+            }
+        }
     }
 
     /// Press "Rescan the chain" and run step 6 on this thread.
@@ -219,14 +255,19 @@ impl RestoreModel {
         Ok(())
     }
 
-    /// §12.2 "The offer note", while the offer stands. RED stub.
-    pub fn offer_note(&self, _node: &Node) -> Option<&'static str> {
-        None
+    /// §12.2 "The offer note": shown on Balance, Receive and Send while the
+    /// offer stands and they may show amounts (rescan ruling 2026-10-21).
+    pub fn offer_note(&self, node: &Node) -> Option<&'static str> {
+        (self.amounts(node) == Amounts::Watching && self.offered(node)).then_some(OFFER_NOTE)
     }
 
-    /// Whether the session fact "scanned" holds.
+    /// Whether the session fact "scanned" holds: set by row E13 under a
+    /// Connect with the latest Connect's port and cookie file.
     pub fn scanned(&self, node: &Node) -> bool {
-        self.watch.scanned == Some(node.results_epoch())
+        match (&self.watch.scanned, node.connected_to()) {
+            (Some((port, cookie)), Some((p, c))) => *port == p && cookie.as_path() == c,
+            _ => false,
+        }
     }
 
     /// Step 6's kept results, while no row has cleared them.
@@ -292,11 +333,16 @@ impl RestoreModel {
         }
     }
 
-    fn start(&mut self, node: &mut Node, kept: Kept, again: bool) -> Result<RunCall, Gate> {
+    fn start(
+        &mut self,
+        node: &mut Node,
+        kept: Kept,
+        again: bool,
+        rescan: bool,
+    ) -> Result<RunCall, Gate> {
         let ticket = node
             .begin_job(JobKind::Run)
             .map_err(|_| self.watch_gate(node))?;
-        let scanned = self.scanned(node);
         if !again {
             // Row E5: step 5's results become the kept results, with the
             // inputs they were checked with.
@@ -329,7 +375,7 @@ impl RestoreModel {
             ticket,
             wallet: kept.wallet,
             descriptors: kept.descriptors,
-            scanned,
+            rescan,
             screen: !self.watch.wallet_file_shown,
             resume: Resume::FromItem2,
         })
@@ -343,7 +389,7 @@ impl RestoreModel {
             return Err(gate);
         }
         let kept = self.step5_kept(node).ok_or_else(|| gate.clone())?;
-        self.start(node, kept, false)
+        self.start(node, kept, false, false)
     }
 
     /// Try again, Retry or Check again (row E6): a run at item 2 with the
@@ -357,7 +403,7 @@ impl RestoreModel {
             .kept_at(node)
             .map(|k| k.kept.clone())
             .ok_or_else(|| gate.clone())?;
-        self.start(node, kept, true)
+        self.start(node, kept, true, false)
     }
 
     /// "Create the wallet" at item 3's screen (row E7): the run goes on with
@@ -414,13 +460,15 @@ impl RestoreModel {
                 r.phase = Phase::Importing;
                 r.long_start.get_or_insert(now);
             }
-            Progress::Rescan5a => {
-                r.phase = Phase::Rescan5a;
+            Progress::Rescan => {
+                // Item 5c: Refugium clears "scanned" before the rescan.
+                self.watch.scanned = None;
+                r.phase = Phase::Rescan;
                 r.long_start.get_or_insert(now);
             }
             Progress::ScanningAgain => {
                 r.phase = match r.phase {
-                    Phase::Rescan5a | Phase::AgainAfter5a => Phase::AgainAfter5a,
+                    Phase::Rescan | Phase::AgainAfterRescan => Phase::AgainAfterRescan,
                     _ => Phase::AgainAfterImport,
                 };
             }
@@ -431,6 +479,10 @@ impl RestoreModel {
     /// N6), and step 6 and the session facts its outcome.
     pub fn finish_run(&mut self, node: &mut Node, done: RunDone) {
         let wallet = done.call.wallet.clone();
+        let place = (
+            done.call.values().port,
+            done.call.values().cookie_file.clone(),
+        );
         let (outcome, reply, paused) = done.finish(node);
         if let Some(call) = paused {
             if let Some(r) = self.watch.running.as_mut() {
@@ -450,10 +502,10 @@ impl RestoreModel {
             (Outcome::WalletUnusable, _) => Some(Ended::WalletUnusable(wallet)),
             (Outcome::Scanning(p), _) => Some(Ended::Scanning(p)),
             (Outcome::ImportFailed(m), _) => Some(Ended::ImportFailed(m)),
-            (Outcome::Watching { scanned }, _) => {
-                if scanned {
-                    // Row E13.
-                    self.watch.scanned = Some(node.results_epoch());
+            (Outcome::Watching { completed }, _) => {
+                if completed {
+                    // Row E13: with the run's port and cookie file.
+                    self.watch.scanned = Some(place);
                 }
                 Some(Ended::Watching)
             }
@@ -568,10 +620,12 @@ impl RestoreModel {
                 Phase::Started => vec![JobKind::Run.line().to_owned()],
                 Phase::Importing => vec![blockfilter(), IMPORTING_TEXT.to_owned()],
                 Phase::AgainAfterImport => vec![blockfilter(), SCANNING_AGAIN_TEXT.to_owned()],
-                Phase::Rescan5a => vec![DOUBT_TEXT.to_owned()],
-                Phase::AgainAfter5a => vec![DOUBT_TEXT.to_owned(), SCANNING_AGAIN_TEXT.to_owned()],
+                Phase::Rescan => vec![RESCAN_TEXT.to_owned()],
+                Phase::AgainAfterRescan => {
+                    vec![RESCAN_TEXT.to_owned(), SCANNING_AGAIN_TEXT.to_owned()]
+                }
             };
-            s.amber = matches!(r.phase, Phase::Rescan5a | Phase::AgainAfter5a);
+            s.amber = matches!(r.phase, Phase::Rescan | Phase::AgainAfterRescan);
             if let Some(start) = r.long_start {
                 s.elapsed = vec![
                     ELAPSED_LEAD.to_owned(),
@@ -605,6 +659,15 @@ impl RestoreModel {
                 Ended::Watching => {
                     s.state = Step6State::Watching;
                     s.continue_enabled = self.kept_at(node).is_some();
+                    // Item 5a: the rescan offer (rescan ruling 2026-10-21).
+                    if self.offered(node) {
+                        s.lines = vec![OFFER_TEXT.to_owned()];
+                        s.amber = true;
+                        s.actions = vec![Action {
+                            label: RESCAN_LABEL,
+                            gate: self.rescan_gate(node),
+                        }];
+                    }
                 }
             }
             return s;
@@ -658,8 +721,8 @@ impl RestoreModel {
             return Amounts::CheckAgain;
         }
         if let Some(r) = &self.watch.running {
-            return if matches!(r.phase, Phase::Rescan5a | Phase::AgainAfter5a) {
-                Amounts::Doubt
+            return if matches!(r.phase, Phase::Rescan | Phase::AgainAfterRescan) {
+                Amounts::Rescanning
             } else {
                 Amounts::RunInProgress
             };

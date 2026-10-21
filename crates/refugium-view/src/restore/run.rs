@@ -37,9 +37,10 @@ pub enum Progress {
     /// cleared, mr's line and the import text show, the elapsed-time display
     /// starts.
     Importing,
-    /// Item 5a, before its first `rescanblockchain` call: the doubt text,
-    /// the elapsed-time display starts.
-    Rescan5a,
+    /// Item 5c, before its first `rescanblockchain` call: "scanned" is
+    /// cleared, the rescan text shows, the elapsed-time display starts
+    /// (rescan ruling 2026-10-21).
+    Rescan,
     /// Item 7, before each further `rescanblockchain` pass.
     ScanningAgain,
 }
@@ -59,8 +60,9 @@ pub struct RunCall {
     pub(crate) ticket: Ticket,
     pub(crate) wallet: String,
     pub(crate) descriptors: Vec<WatchDescriptor>,
-    /// The session fact "scanned", read for item 5.
-    pub(crate) scanned: bool,
+    /// Started from "Rescan the chain" (row E35): item 5c rescans when
+    /// nothing is missing (rescan ruling 2026-10-21).
+    pub(crate) rescan: bool,
     /// Whether item 3 shows the wallet-file screen before a creation.
     pub(crate) screen: bool,
     pub(crate) resume: Resume,
@@ -84,9 +86,10 @@ pub(crate) enum Outcome {
     Scanning(u32),
     /// Item 6 (row E14): each failed entry's `error.message`.
     ImportFailed(Vec<String>),
-    /// Item 8: rows E12 (`scanned` false) and E13 (`scanned` true: it sets
-    /// "scanned").
-    Watching { scanned: bool },
+    /// Item 8: rows E11 and E12 (`completed` false: no scan ran) and E13
+    /// (`completed` true: an import or item 5c's rescan ended without an
+    /// error, so it sets "scanned").
+    Watching { completed: bool },
     /// A reply ended it (rows E18, E22): the reply is in the job's end.
     Ended,
     /// A result the run cannot read: Core refused, as for a body that is not
@@ -358,22 +361,23 @@ impl Steps<'_, '_> {
         self.item_4()?;
         let missing = self.item_5()?;
         if missing.is_empty() {
-            if self.call.scanned {
-                // 5b (row E12).
-                return Ok(Outcome::Watching { scanned: false });
+            if !self.call.rescan {
+                // 5a or 5b (rows E11, E12): no rescan by itself (rescan
+                // ruling 2026-10-21); the model decides the offer.
+                return Ok(Outcome::Watching { completed: false });
             }
-            // 5a (row E11).
+            // 5c (row E36): "Rescan the chain" was pressed.
             let before = self.txcount()?;
-            (self.report)(Progress::Rescan5a);
+            (self.report)(Progress::Rescan);
             self.call(true, Method::RescanBlockchain, vec![])?;
             self.item_7(before)?;
-            return Ok(Outcome::Watching { scanned: true });
+            return Ok(Outcome::Watching { completed: true });
         }
         let before = self.txcount()?;
         (self.report)(Progress::Importing);
         self.item_6(&missing)?;
         self.item_7(before)?;
-        Ok(Outcome::Watching { scanned: true })
+        Ok(Outcome::Watching { completed: true })
     }
 }
 

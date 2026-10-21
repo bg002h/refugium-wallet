@@ -4,7 +4,7 @@
 //! any kind (ruling S1): the state changes only when a job the holder started
 //! ends, and nothing runs between jobs.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::checks::{self, ConnectOutcome, PRUNED_TEXT};
@@ -381,6 +381,15 @@ impl Node {
     /// The latest Connect's `getnetworkinfo` `version`.
     pub fn version(&self) -> Option<u64> {
         self.latest.as_ref()?.version
+    }
+
+    /// The port and cookie-file path the latest Connect used (UI §12.1
+    /// "The session facts": "scanned" holds only under the same two; rescan
+    /// ruling 2026-10-21, STOP 2).
+    pub fn connected_to(&self) -> Option<(u16, &Path)> {
+        self.latest
+            .as_ref()
+            .map(|l| (l.port, l.cookie_file.as_path()))
     }
 
     /// The cookie the latest Connect read.

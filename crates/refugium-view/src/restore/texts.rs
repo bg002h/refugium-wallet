@@ -108,12 +108,6 @@ pub fn scanning_text(p: u32) -> String {
     )
 }
 
-/// §12.1 item 5a: the doubt text (amber).
-pub const DOUBT_TEXT: &str = "Refugium cannot be sure Bitcoin Core has found every payment to \
-this setup: its wallet was set up before Refugium last connected to Bitcoin Core, or its last \
-import or scan did not finish. Bitcoin Core is scanning the whole chain for it again (hours \
-without `-blockfilterindex=1`). Amounts and addresses show when it ends.";
-
 /// §12.1 item 5a: the rescan offer (amber; rescan ruling 2026-10-21,
 /// PROVISIONAL wording).
 pub const OFFER_TEXT: &str = "Refugium has no record that Bitcoin Core finished a scan of the \

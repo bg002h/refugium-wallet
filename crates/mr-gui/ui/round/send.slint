@@ -192,6 +192,7 @@ export component SendScreen inherits Rectangle {
             spacing: 18px;
             alignment: start;
             Section { text: SendBridge.title; }
+            if BalanceBridge.offer-note != "": ActionNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
             if !SendBridge.enabled: VerticalLayout {
                 spacing: 12px;
                 for l[i] in SendBridge.lines: VerticalLayout {

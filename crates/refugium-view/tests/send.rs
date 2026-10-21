@@ -139,25 +139,29 @@ fn send_disabled_states() {
         reconnect(&mut node);
         assert_disabled(&s, &b, &m, &node, "(2) after E25");
     }
-    // Item 3: while item 5a's rescan runs, the doubt text in amber with the
+    // Item 3: while item 5c's rescan runs ("Rescan the chain" after the
+    // offer, rescan ruling 2026-10-21), the rescan text in amber with the
     // elapsed-time display.
     {
-        let (s, b, mut m, mut node, sc) = ready();
-        reconnect(&mut node);
+        let (s, b, _, _, _) = ready();
+        let (mut node, sc) = connected();
+        let mut m = restore_set();
         check_fast(&mut m, &mut node, &sc);
+        script_watching_run(&sc);
+        watch(&mut m, &mut node, &sc);
         listed(&sc);
         items_4_5(&sc, &desc_texts(&descriptors()));
         sc.reply(Method::GetWalletInfo, walletinfo(0));
         let go = sc.hold();
         sc.reply(Method::RescanBlockchain, rescan_ok());
         sc.reply(Method::GetWalletInfo, walletinfo(0));
-        let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
+        let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_rescan(n));
         live.wait_call(&sc, Method::RescanBlockchain, &mut m, Duration::ZERO);
         let v = s.view(&b, &m, &node, Duration::from_secs(61));
-        assert_eq!(v.lines, owned(&[DOUBT]));
+        assert_eq!(v.lines, owned(&[RESCAN]));
         assert!(v.amber, "(3) in amber");
         assert_eq!(v.elapsed, elapsed(0, 1), "(3) the elapsed-time display");
-        assert_disabled(&s, &b, &m, &node, "(3) the doubt text");
+        assert_disabled(&s, &b, &m, &node, "(3) the rescan text");
         go.send(()).unwrap();
         live.finish(&mut m, &mut node, Duration::ZERO);
     }
@@ -1440,7 +1444,8 @@ fn send_node_not_reachable_drops_unsaved() {
             assert!(s.psbt(&b, &m, &node).is_none(), "{case}: no PSBT held");
 
             // Retry gives Synced: the check-again text until Check and
-            // "Watch this setup" reach Watching again (item 5a's rescan).
+            // "Watch this setup" reach Watching again, with no rescan: row
+            // E18 left "scanned" (rescan ruling 2026-10-21, item 5b).
             reconnect(&mut node);
             assert_eq!(
                 view(&s, &b, &m, &node).lines,
@@ -1453,8 +1458,12 @@ fn send_node_not_reachable_drops_unsaved() {
                 owned(&[CHECK_AGAIN]),
                 "{case}"
             );
-            script_rescan_run(&sc);
+            script_watching_run(&sc);
             watch(&mut m, &mut node, &sc);
+            assert!(
+                !sc.calls().contains(&Method::RescanBlockchain),
+                "{case}: no rescan"
+            );
             sc.clear();
             script_read_send(&sc);
             read(&mut b, &m, &mut node, &sc).unwrap();

@@ -630,6 +630,8 @@ fn refresh(app: &AppWindow, c: &Shared) {
         node.with_ref(|n: &Node| {
             let v = model.balance(r, n, now);
             let sv = send.view(model, r, n, now);
+            // §12.2 "The offer note" (rescan ruling 2026-10-21).
+            b.set_offer_note(r.offer_note(n).unwrap_or_default().into());
             b.set_refresh_enabled(v.refresh.enabled);
             b.set_refresh_reason(v.refresh.reason.unwrap_or_default().into());
             b.set_lines(strings(&v.lines));
