@@ -301,6 +301,15 @@ echo 'open("design/notes/unlisted.md")' > design/agent-reports/tool.py
 git add -A
 check_case "an unlisted design/ script is not scanned" 0 "code-docs check: ok"
 git rm -q --cached design/agent-reports/tool.py; rm design/agent-reports/tool.py
+# A .toml `readme = "..."` key is not a read; a .toml comment naming the file is.
+mkdir -p third_party/x
+echo 'readme = "GUIDE.md"' > third_party/x/Cargo.toml
+git add -A
+check_case "a .toml readme key naming an unlisted .md is not flagged" 0 "code-docs check: ok"
+printf '# see GUIDE.md\nreadme = "GUIDE.md"\n' > third_party/x/Cargo.toml
+git add -A
+check_case "a .toml comment naming an unlisted .md is flagged" 1 "third_party/x/Cargo.toml:1:# see GUIDE.md"
+git rm -q --cached third_party/x/Cargo.toml; rm -r third_party
 # ci.yml's path filters re-include exactly the listed files.
 sed -i "s|^\( *\)- 'design/SPEC_ui_refugium_wallet.md'$|&\n\1- 'design/notes/unlisted.md'|" .github/workflows/ci.yml
 grep -q "design/notes/unlisted.md" .github/workflows/ci.yml ||

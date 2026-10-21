@@ -50,6 +50,22 @@ if [ ${#code[@]} -gt 0 ]; then
   # 1. Unlisted docs files, by full path or file name.
   for d in "${docs[@]}"; do
     hits=$(grep -nF -- "${d##*/}" "${code[@]}" /dev/null || true)
+    # A bare `readme = "..."` key in a .toml is not a read: cargo reads the
+    # readme only for package/publish, which CI never runs. Any other .toml
+    # line (a comment naming the file, say) is still checked.
+    if [ -n "$hits" ]; then
+      kept=""
+      while IFS= read -r hit; do
+        file=${hit%%:*}
+        rest=${hit#*:}
+        text=${rest#*:}
+        if [[ $file == *.toml && $text =~ ^[[:space:]]*readme[[:space:]]*=[[:space:]]*\"[^\"]*\"[[:space:]]*$ ]]; then
+          continue
+        fi
+        kept+="${kept:+$'\n'}$hit"
+      done <<<"$hits"
+      hits=$kept
+    fi
     [ -z "$hits" ] || fail "$d is named here, but ci/run-decision.sh's CODE_DOCS does not list it:"$'\n'"$hits"
   done
 
