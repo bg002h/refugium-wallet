@@ -1034,3 +1034,11 @@ line reads "pending" until the owning thread files the primary entry.
   - r2, `design/agent-reports/whole-diff-rescan-offer-r2.md`: M2 (an import with no item-7 pass has no `stop_height` evidence; practically unreachable false E13 on a Core shutdown), N1 (`Network::genesis()` unused public API with a stale doc comment), N2 (row E37 repeats the pre-scan offer's wording). M1 was folded (r2 fold).
   - r3, `design/agent-reports/whole-diff-rescan-offer-r3.md`: M1 (config folder on a file system that refuses `flock`/`LockFileEx` refuses every import and rescan, with advice that cannot fix it), M2 (a cookie path or wallet name ending in `\r` never reads back, so E38/E39 refuse every time; fix: treat `\r` like `\n` in `set`'s unholdable-key test), M3 (advice for the ENOTDIR/183 and read-back reasons does not describe the fix), M4 (`lock()` blocks with no timeout), N1 (`rescan_ruling_record_two_writers_no_lost_update` costs about 3 s per run). I1 was folded (platform error text, `rescan-offer-r3-fold.md`).
   - The r2 fold's over-long doc-comment line on `again_gate` in `crates/refugium-view/src/restore/watch.rs` (cosmetic; fmt and clippy do not check comment width).
+
+## fix-xvfb-stale-locks-r1-deferred-minors
+
+- Tier: build (test harness, PR 44)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-fix-xvfb-stale-locks.md` (full text there); not fixed.
+- M1 (claim() removing the files is redundant and the only source of new races), M2 (EPERM skip rule untested; add a pid-1 lock case), M3 (test (a) does not assert it reclaimed a stale number), M4 (a SIGKILLed test process orphans its Xvfb, which holds its number for good), M5 (pid_is_gone ignores pid namespaces: a container X server sharing /tmp can have its lock reclaimed), N1-N5 (stop() on try_wait Err; leftover .reclaim-<pid> file; pid<=0 guard untested; shared fbdir readiness; Planted::drop read/unlink window): see the report.
