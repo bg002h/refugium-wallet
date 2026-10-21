@@ -41,6 +41,9 @@ export global BalanceBridge {
     in property <string> fold-label;
     in property <string> core-line;
     in property <string> read-line;
+    // §12.2 "The offer note" (rescan ruling 2026-10-21): on Balance,
+    // Receive and Send while step 6 offers a rescan; empty otherwise.
+    in property <string> offer-note;
 
     // Receive.
     in property <bool> recv-refresh-enabled;
@@ -144,6 +147,7 @@ export component BalanceScreen inherits RoundPage {
         spacing: 18px;
         alignment: start;
         Section { text: BalanceBridge.balance-title; }
+        if BalanceBridge.offer-note != "": ActionNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
         RefreshRow {
             enabled: BalanceBridge.refresh-enabled;
             reason: BalanceBridge.refresh-reason;
@@ -225,6 +229,7 @@ export component ReceiveScreen inherits RoundPage {
         spacing: 18px;
         alignment: start;
         Section { text: BalanceBridge.receive-label; }
+        if BalanceBridge.offer-note != "": ActionNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
         RefreshRow {
             enabled: BalanceBridge.recv-refresh-enabled;
             reason: BalanceBridge.recv-refresh-reason;

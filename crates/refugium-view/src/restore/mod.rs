@@ -23,6 +23,7 @@
 
 pub mod check;
 pub mod run;
+pub mod scan_record;
 pub mod texts;
 mod watch;
 

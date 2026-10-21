@@ -85,6 +85,16 @@ impl RestoreHandle {
     pub fn on_change(&self, f: Rc<dyn Fn()>) {
         self.listeners.borrow_mut().push(f);
     }
+
+    /// Use `records` for the scan's end across sessions (UI §12.1 "The
+    /// scan's end from earlier sessions", erratum D24-E6): the app installs
+    /// the file store for a real node; tests keep the in-memory default.
+    pub fn set_scan_records(
+        &self,
+        records: std::sync::Arc<dyn refugium_view::restore::scan_record::ScanRecords>,
+    ) {
+        self.ctl.borrow_mut().model.set_scan_records(records);
+    }
 }
 
 /// Install the round's Restore on the window, over the session's node; the
@@ -328,8 +338,19 @@ fn step6_action(app: &AppWindow, c: &Shared, i: i32) {
             };
             node.changed();
         }
-        (Step6State::Scanning | Step6State::ImportFailed | Step6State::CoreRefused, 0) => {
+        (
+            Step6State::Scanning
+            | Step6State::ImportFailed
+            | Step6State::CoreRefused
+            | Step6State::RecordUnwritable,
+            0,
+        ) => {
             start_run(app, c, RestoreModel::begin_again);
+        }
+        // "Rescan the chain", the offer at Watching (row E35; rescan ruling
+        // 2026-10-21).
+        (Step6State::Watching, 0) => {
+            start_run(app, c, RestoreModel::begin_rescan);
         }
         _ => {}
     }
@@ -602,7 +623,8 @@ fn draw(app: &AppWindow, c: &Shared) {
             Step6State::WalletUnusable
             | Step6State::Scanning
             | Step6State::ImportFailed
-            | Step6State::CoreRefused => 3,
+            | Step6State::CoreRefused
+            | Step6State::RecordUnwritable => 3,
         });
         b.set_s6_state_name(
             if s6.state == Step6State::Watching {

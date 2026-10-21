@@ -257,7 +257,8 @@ fn fill_restore_set(b: &RestoreBridge) {
 
 fn usable(txcount: u64) -> serde_json::Value {
     json!({ "walletname": N, "private_keys_enabled": false, "descriptors": true,
-            "scanning": false, "txcount": txcount })
+            "scanning": false, "txcount": txcount,
+            "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } })
 }
 
 /// The restore set's export at the scripted tip: mr 922027fe gives 34.
@@ -376,7 +377,7 @@ fn elapsed_display_redraw_no_call() {
     i_slint_backend_testing::init_integration_test_with_mock_time();
     for case in [
         "during a run's import",
-        "during item 5a's rescan",
+        "during item 5c's rescan",
         "during an item 7 pass after an import",
     ] {
         let sc = script();
@@ -395,9 +396,18 @@ fn elapsed_display_redraw_no_call() {
                 go = sc.hold();
                 held = Method::ImportDescriptors;
             }
-            "during item 5a's rescan" => {
+            "during item 5c's rescan" => {
                 // Every exported descriptor present: the export's own text.
+                // The first run gives the offer (item 5a); "Rescan the
+                // chain" runs from item 2 (rescan ruling 2026-10-21).
                 let descs = restore_set_descriptors();
+                sc.reply(
+                    Method::ListDescriptors,
+                    json!({ "wallet_name": N, "descriptors": descs.clone() }),
+                );
+                sc.reply(Method::ListWallets, json!([N]));
+                sc.reply(Method::GetWalletInfo, usable(0));
+                sc.reply(Method::GetWalletInfo, usable(0));
                 sc.reply(
                     Method::ListDescriptors,
                     json!({ "wallet_name": N, "descriptors": descs }),
@@ -467,6 +477,12 @@ fn elapsed_display_redraw_no_call() {
         });
         press(&app, "Watch this setup");
         assert!(b.invoke_open_step(6));
+        if case.contains("5c") {
+            pump_until(&app, &format!("{case}: the offer"), |a| {
+                idle(a) && has_label(a, "Rescan the chain")
+            });
+            press(&app, "Rescan the chain");
+        }
         let sc2 = sc.clone();
         pump_until(&app, &format!("{case}: the held call"), move |a| {
             sc2.calls().last() == Some(&held) && has_label(a, "Elapsed: 0 h 00 min")
@@ -540,4 +556,101 @@ fn restore_set_descriptors() -> Vec<serde_json::Value> {
         .unwrap()
         .join()
         .unwrap()
+}
+
+// ---- rescan ruling 2026-10-21 (UI erratum D24-E6) ------------------------------------
+
+/// UI §12.1 item 5a: the rescan offer (PROVISIONAL wording).
+const OFFER: &str = "Refugium has no record that Bitcoin Core finished a scan of the chain for \
+this setup's wallet in this session or the last 24 hours. If a scan was cut short, amounts and \
+addresses can miss payments. A rescan scans the whole chain again: hours without \
+`-blockfilterindex=1`, and amounts and addresses wait until it ends. You can go on watching \
+without one.";
+/// UI §12.2 "The offer note" (PROVISIONAL wording).
+const NOTE: &str = "Refugium has no record that Bitcoin Core finished a scan of the chain for \
+this setup's wallet in this session or the last 24 hours, so these amounts and addresses can \
+miss payments. Restore, step 6, offers a rescan.";
+
+/// Items 2 to 5 on a loaded N holding every exported descriptor.
+fn script_all_present(sc: &ScriptedCore) {
+    sc.reply(Method::ListWallets, json!([N]));
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": N, "descriptors": restore_set_descriptors() }),
+    );
+}
+
+fn rescan_calls(sc: &ScriptedCore) -> usize {
+    sc.calls()
+        .iter()
+        .filter(|m| **m == Method::RescanBlockchain)
+        .count()
+}
+
+/// A new session on a wallet N from an earlier one: Check, then "Watch this
+/// setup", which gives Watching with the offer.
+fn offered_window(sc: &ScriptedCore) -> AppWindow {
+    let app = open_restore(sc);
+    let b = app.global::<RestoreBridge>();
+    fill_restore_set(&b);
+    assert!(b.invoke_open_step(5));
+    press(&app, "Check");
+    settle(&app);
+    assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
+    press(&app, "Watch this setup");
+    settle(&app);
+    assert_eq!(b.get_step(), 6);
+    assert!(has_label(&app, "Watching"), "the state Watching");
+    assert!(has_label(&app, OFFER), "the offer on step 6");
+    assert_eq!(rescan_calls(sc), 0, "no rescan until pressed");
+    app
+}
+
+#[test]
+fn rescan_ruling_offer_on_step6() {
+    // The offer, its button, Continue; pressing runs exactly one rescan.
+    let sc = script();
+    script_all_present(&sc);
+    let app = offered_window(&sc);
+    let r = by_role(&app, AccessibleRole::Button, "Rescan the chain").expect("the offer's button");
+    assert!(r.accessible_enabled().unwrap_or(false), "enabled");
+    let c = by_role(&app, AccessibleRole::Button, "Continue").unwrap();
+    assert!(c.accessible_enabled().unwrap_or(false), "Continue enabled");
+    script_all_present(&sc);
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(
+        Method::RescanBlockchain,
+        json!({ "start_height": 0, "stop_height": 324_700 }),
+    );
+    sc.reply(Method::GetWalletInfo, usable(0));
+    press(&app, "Rescan the chain");
+    settle(&app);
+    assert_eq!(rescan_calls(&sc), 1, "exactly one rescan: {:?}", sc.calls());
+    assert!(has_label(&app, "Watching"));
+    assert!(!has_label(&app, OFFER), "no offer once the rescan ended");
+    assert!(by_role(&app, AccessibleRole::Button, "Rescan the chain").is_none());
+
+    // Declined: Continue opens Balance, which reads and shows the note.
+    let sc = script();
+    script_all_present(&sc);
+    let tip = json!({
+        "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+        "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+    });
+    sc.reply(Method::GetBlockchainInfo, tip);
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply_text(Method::ListUnspent, "[]");
+    sc.reply_text(
+        Method::GetBalances,
+        "{\"mine\": {\"trusted\": 0.00000000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
+    );
+    let app = offered_window(&sc);
+    press(&app, "Continue");
+    settle(&app);
+    assert_eq!(route(&app), Route::Balance);
+    assert!(has_label(&app, NOTE), "the offer note on Balance");
+    assert!(has_label(&app, "Confirmed"), "Balance shows amounts");
+    assert_eq!(rescan_calls(&sc), 0, "declined: nothing rescans");
 }

@@ -95,7 +95,7 @@ pub struct SendView {
     pub gate: Gate,
     /// Balance's text, while Send is disabled.
     pub lines: Vec<String>,
-    /// Its first line in amber (Balance's doubt text).
+    /// Its first line in amber (Balance's rescan text).
     pub amber: bool,
     /// The elapsed-time display's lines under Balance's text.
     pub elapsed: Vec<String>,
