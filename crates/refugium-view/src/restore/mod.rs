@@ -22,6 +22,7 @@
 //! is refused, or no card line is given, with the first refusal's text).
 
 pub mod check;
+pub mod lock_diag;
 pub mod run;
 pub mod scan_record;
 pub mod texts;

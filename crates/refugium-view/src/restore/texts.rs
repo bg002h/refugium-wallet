@@ -142,6 +142,34 @@ pub fn record_unwritable_text(path: &str, reason: &str) -> String {
     )
 }
 
+/// Erratum D24-E7 (PROVISIONAL wording): step 6's button while a scan
+/// record write waits for the lock. RED stub.
+pub const CANCEL_LABEL: &str = "";
+
+/// Erratum D24-E7 (PROVISIONAL wording): step 6's lines while a scan record
+/// write waits for the lock. RED stub.
+pub fn lock_wait_lines(_w: &super::lock_diag::LockWaiting) -> Vec<String> {
+    Vec::new()
+}
+
+/// Erratum D24-E7 (PROVISIONAL wording): the note a lock refusal adds. RED
+/// stub.
+pub fn lock_note_text(_n: &super::lock_diag::LockNote) -> String {
+    String::new()
+}
+
+/// Erratum D24-E7 (PROVISIONAL wording): rows E38 and E39 after Cancel.
+/// RED stub.
+pub fn record_cancelled_text(_path: &str) -> String {
+    String::new()
+}
+
+/// Rows E38 and E39: the refusal for `u` (its note or Cancel, erratum
+/// D24-E7). RED stub.
+pub fn refusal_text(u: &super::scan_record::Unwritable) -> String {
+    record_unwritable_text(&u.path.display().to_string(), &u.reason)
+}
+
 /// §12.1 item 6: while an import call runs.
 pub const IMPORTING_TEXT: &str =
     "Bitcoin Core is importing this setup's descriptors and scanning the chain for them.";

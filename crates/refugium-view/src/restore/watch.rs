@@ -403,6 +403,7 @@ impl RestoreModel {
             records: self.watch.records.0.clone(),
             screen: !self.watch.wallet_file_shown,
             resume: Resume::FromItem2,
+            cancel: Default::default(),
         })
     }
 
@@ -498,7 +499,15 @@ impl RestoreModel {
                     _ => Phase::AgainAfterImport,
                 };
             }
+            // RED stub.
+            Progress::LockWait(_) => {}
         }
+    }
+
+    /// Cancel, while a scan record write waits for the lock (erratum
+    /// D24-E7): the wait ends. Returns whether a wait was shown. RED stub.
+    pub fn cancel_lock_wait(&mut self) -> bool {
+        false
     }
 
     /// A run ended, or waits at item 3's screen: the node takes its end (row

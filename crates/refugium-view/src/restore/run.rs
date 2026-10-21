@@ -32,7 +32,7 @@ pub fn wallet_name(set_id: &str) -> String {
 
 /// What the run reports to the model while it runs, each before the call it
 /// names.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Progress {
     /// Item 4 passed: N is loaded and usable (the session's setup, if none).
     Usable,
@@ -46,6 +46,10 @@ pub enum Progress {
     Rescan,
     /// Item 7, before each further `rescanblockchain` pass.
     ScanningAgain,
+    /// A scan record write waits for the lock (erratum D24-E7,
+    /// PROVISIONAL): who holds it, shown with Cancel; `None` when the wait
+    /// ends.
+    LockWait(Option<super::lock_diag::LockWaiting>),
 }
 
 /// Where a run starts.
@@ -75,6 +79,9 @@ pub struct RunCall {
     /// Whether item 3 shows the wallet-file screen before a creation.
     pub(crate) screen: bool,
     pub(crate) resume: Resume,
+    /// Set by Cancel while a scan record write waits for the lock (erratum
+    /// D24-E7).
+    pub(crate) cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl RunCall {

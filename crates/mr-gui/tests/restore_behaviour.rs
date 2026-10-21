@@ -51,19 +51,26 @@ fn script() -> ScriptedCore {
 }
 
 fn app_with(sc: &ScriptedCore) -> AppWindow {
+    let (app, installed) = app_installed(sc);
+    std::mem::forget(installed);
+    app.show().unwrap();
+    app
+}
+
+/// The window and the round [`shell::install_round`] gave it (not shown).
+fn app_installed(sc: &ScriptedCore) -> (AppWindow, shell::Installed) {
     static INIT: std::sync::Once = std::sync::Once::new();
     INIT.call_once(i_slint_backend_testing::init_integration_test_with_system_time);
     let app = AppWindow::new().unwrap();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
-    std::mem::forget(shell::install(
+    let installed = shell::install_round(
         &app,
         fixtures::profiles(),
         Box::new(sc.factory()),
         Rc::new(InstantClock::new()),
-    ));
-    app.show().unwrap();
-    app
+    );
+    (app, installed)
 }
 
 fn route(app: &AppWindow) -> Route {
@@ -653,4 +660,108 @@ fn rescan_ruling_offer_on_step6() {
     assert!(has_label(&app, NOTE), "the offer note on Balance");
     assert!(has_label(&app, "Confirmed"), "Balance shows amounts");
     assert_eq!(rescan_calls(&sc), 0, "declined: nothing rescans");
+}
+
+// ---- PR D, lock diagnostics (UI erratum D24-E7, PROVISIONAL) -------------------------
+
+/// Erratum D24-E7 on the window: "Watch this setup" while another Refugium
+/// holds the scan record's lock shows, after the wait, who holds it and a
+/// Cancel button; Cancel refuses the import (row E39) with the cancelled
+/// text and Retry, and nothing is imported.
+#[test]
+fn lock_diag_wait_and_cancel_on_step6() {
+    use std::io::Write;
+
+    use refugium_view::restore::lock_diag::{Holder, this_host, try_lock};
+    use refugium_view::restore::scan_record::FileRecords;
+
+    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("lock-diag-gui");
+    let _ = std::fs::remove_dir_all(&dir);
+    let folder = dir.join("config").join("refugium");
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("scan-records");
+    let lock = folder.join("scan-records.lock");
+    // Another Refugium (this process, by its holder line) holds the lock.
+    let mut held = std::fs::OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .truncate(false)
+        .open(&lock)
+        .unwrap();
+    try_lock(&held).unwrap();
+    held.write_all(Holder::this_process().text().as_bytes())
+        .unwrap();
+
+    let sc = script();
+    // Items 2 to 5 on a loaded N holding nothing, then item 6's txcount read.
+    sc.reply(Method::ListWallets, json!([N]));
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": N, "descriptors": [] }),
+    );
+    sc.reply(Method::GetWalletInfo, usable(0));
+
+    let (app, installed) = app_installed(&sc);
+    installed.restore.set_scan_records(std::sync::Arc::new(
+        FileRecords::at(file.clone()).with_show_after(Duration::from_millis(50)),
+    ));
+    app.show().unwrap();
+    shell::start_up_connect(&app);
+    settle(&app);
+    by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+    let b = app.global::<RestoreBridge>();
+    fill_restore_set(&b);
+    assert!(b.invoke_open_step(5));
+    press(&app, "Check");
+    settle(&app);
+    assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
+    press(&app, "Watch this setup");
+    settle_until(&app, |a| {
+        by_role(a, AccessibleRole::Button, "Cancel").is_some()
+    });
+    let me = Holder::this_process();
+    let lead = format!(
+        "Another Refugium is writing its scan record, so this one is waiting for its lock file, \
+         {}.",
+        lock.display()
+    );
+    assert!(has_label(&app, &lead), "the wait's lead");
+    let holder = format!(
+        "The lock is held by Refugium process {} on this computer ({}), which is still running.",
+        me.pid,
+        this_host()
+    );
+    assert!(has_label(&app, &holder), "who holds it, still running");
+    assert!(
+        has_label(
+            &app,
+            "Cancel stops waiting and leaves the scan record as it is."
+        ),
+        "what Cancel does"
+    );
+    let c = by_role(&app, AccessibleRole::Button, "Cancel").unwrap();
+    assert!(c.accessible_enabled().unwrap_or(false), "Cancel enabled");
+    press(&app, "Cancel");
+    settle(&app);
+    let text = format!(
+        "Refugium did not write its scan record, {}: you cancelled the wait for its lock file. \
+         It did not start the scan: without that record, a scan cut short could later count as \
+         finished. Try again when the other Refugium has let go of the lock.",
+        file.display()
+    );
+    assert!(has_label(&app, &text), "row E39's cancelled text");
+    assert!(
+        by_role(&app, AccessibleRole::Button, "Retry").is_some(),
+        "Retry (row E6)"
+    );
+    assert!(by_role(&app, AccessibleRole::Button, "Cancel").is_none());
+    assert!(
+        !sc.calls().contains(&Method::ImportDescriptors),
+        "nothing imported: {:?}",
+        sc.calls()
+    );
+    drop(held);
 }

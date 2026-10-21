@@ -21,6 +21,9 @@ use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use super::lock_diag::{FsKind, LockNote, LockWaiting};
 
 /// "Within 24 hours" (Brian's ruling, binding), in seconds.
 pub const RECENT_SECS: u64 = 86_400;
@@ -45,6 +48,44 @@ pub struct Unwritable {
     /// What failed: the OS error's text, or that the file read back did
     /// not hold the pending line.
     pub reason: String,
+    /// When the lock could not be taken: the network-folder note, when
+    /// Refugium can tell it is true (erratum D24-E7, PROVISIONAL).
+    pub note: Option<LockNote>,
+    /// The holder pressed Cancel while the write waited for the lock
+    /// (erratum D24-E7, PROVISIONAL).
+    pub cancelled: bool,
+}
+
+/// What a write tells step 6 while it waits for the lock, and how it learns
+/// that the holder pressed Cancel (erratum D24-E7, PROVISIONAL).
+pub trait LockWait {
+    /// Who holds the lock, once the write has waited
+    /// [`super::lock_diag::LOCK_WAIT_SHOW`] and again whenever it changes;
+    /// `None` when the wait ends.
+    fn holder(&mut self, waiting: Option<&LockWaiting>);
+    /// Whether the holder pressed Cancel.
+    fn cancelled(&self) -> bool;
+}
+
+/// A wait that shows nothing and is never cancelled.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NoWait;
+
+impl LockWait for NoWait {
+    fn holder(&mut self, _: Option<&LockWaiting>) {}
+    fn cancelled(&self) -> bool {
+        false
+    }
+}
+
+/// For tests: taking the lock fails with this error, on a folder of this
+/// kind (erratum D24-E7's note without a network file system).
+#[derive(Clone, Debug)]
+pub struct LockFault {
+    /// The lock's error.
+    pub error: fn() -> std::io::Error,
+    /// The folder's file system.
+    pub fs: FsKind,
 }
 
 /// The reason when the file read back does not hold N's pending line alone.
@@ -87,6 +128,20 @@ pub trait ScanRecords: Send + Sync {
     /// whose item 7 never ran, does not count). An error means the line may
     /// not be there, so the scan must not start (whole-diff r2 I1).
     fn pending(&self, key: &RecordKey) -> Result<(), Unwritable>;
+
+    /// [`ScanRecords::record`], telling `wait` while it waits for the lock.
+    /// RED stub.
+    fn record_waiting(&self, key: &RecordKey, at: u64, wait: &mut dyn LockWait) {
+        let _ = wait;
+        self.record(key, at);
+    }
+
+    /// [`ScanRecords::pending`], telling `wait` while it waits for the lock.
+    /// RED stub.
+    fn pending_waiting(&self, key: &RecordKey, wait: &mut dyn LockWait) -> Result<(), Unwritable> {
+        let _ = wait;
+        self.pending(key)
+    }
 
     /// The time `key`'s last scan ended, when its line is an end.
     fn last(&self, key: &RecordKey) -> Option<u64> {
@@ -155,6 +210,8 @@ pub type StepHook = Arc<dyn Fn(WriteStep) + Send + Sync>;
 pub struct FileRecords {
     path: PathBuf,
     hook: Option<StepHook>,
+    show_after: Duration,
+    fault: Option<LockFault>,
 }
 
 impl fmt::Debug for FileRecords {
@@ -168,7 +225,25 @@ impl fmt::Debug for FileRecords {
 impl FileRecords {
     /// Records in the file at `path` (it need not exist yet).
     pub fn at(path: PathBuf) -> Self {
-        FileRecords { path, hook: None }
+        FileRecords {
+            path,
+            hook: None,
+            show_after: super::lock_diag::LOCK_WAIT_SHOW,
+            fault: None,
+        }
+    }
+
+    /// For tests: show the holder after `d` instead of
+    /// [`super::lock_diag::LOCK_WAIT_SHOW`].
+    pub fn with_show_after(mut self, d: Duration) -> Self {
+        self.show_after = d;
+        self
+    }
+
+    /// For tests: taking the lock fails with `fault`.
+    pub fn with_lock_fault(mut self, fault: LockFault) -> Self {
+        self.fault = Some(fault);
+        self
     }
 
     /// For tests: run `hook` at each step of every write.
@@ -255,6 +330,8 @@ impl ScanRecords for FileRecords {
         self.set(key, Mark::Pending).map_err(|reason| Unwritable {
             path: self.path.clone(),
             reason,
+            note: None,
+            cancelled: false,
         })
     }
 }
