@@ -962,3 +962,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: ownerless
 - Source: whole-diff r2, `design/agent-reports/whole-diff-gui-d23-8-r2.md` (full text there); not fixed. Both caused by the r1 fold.
 - M-1 [build] (status bar has no height bound; a Core error over ~1,400 chars in a near-minimum window hides the screen), N-1 [plan] (port remedy on Create 1-2 / Restore 2-4 has no opener on screen): see the report.
+
+## fix-deny-pin-whole-diff-deferred-minors
+
+- Tier: build (CI policy)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-fix-deny-pin.md` (full text there); not fixed.
+- M-1 [report] `fix-deny-pin-build.md` keeps its STOP-stage lines ("NOT committed", "PR number: none"), stale after ruling A was applied.
