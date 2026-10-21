@@ -64,7 +64,7 @@ pub fn plate_refusal(n: usize) -> String {
 pub const CHECKED_TEXT: &str = "mr checked the card, the plates and every seat.";
 /// §12.1 "Step 5, Check": the state "Checked, not every seat tied" (amber).
 pub const NOT_TIED_TEXT: &str = "mr checked the card and the plates, but nothing ties every \
-seat's key to this wallet: its last line above says which and why. You can watch this setup. \
+seat's key to this wallet: the last line of the first panel below says which and why. You can watch this setup. \
 Before anyone deposits, add the seat checks from your kit notes (step 4) and check again.";
 /// §12.1 "Step 5, Check": the state Nothing to watch.
 pub const NOTHING_TEXT: &str = "mr found nothing to watch for this card and these keys.";

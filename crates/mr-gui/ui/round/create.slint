@@ -337,15 +337,38 @@ component Step2 inherits VerticalLayout {
                 edited(t) => { CreateBridge.set-name(row.id, t); }
             }
             Muted { text: "Seeds this kit holds"; }
-            HorizontalLayout {
-                spacing: 16px;
-                alignment: start;
-                for l in row.letters: TickBox {
-                    label: l.letter;
-                    checked: l.on;
-                    enabled: CreateBridge.inputs-enabled;
-                    reason: CreateBridge.inputs-reason;
-                    toggled => { CreateBridge.toggle-letter(row.id, l.letter); }
+            // The seed letters in as many rows as the width needs, 60 px a
+            // letter (its 44 px target and the 16 px gap): one row ran past
+            // a 1176 px window's edge (walk1 N-8). The rows sit in a plain
+            // rectangle with its own minimum width, so they follow the width
+            // they are given instead of setting it.
+            Rectangle {
+                min-width: 44px;
+                min-height: letter-rows.preferred-height;
+                letter-rows := VerticalLayout {
+                    property <int> per-row: max(1, floor((self.width + 16px) / 60px));
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: self.preferred-height;
+                    spacing: 8px;
+                    for c in ceil(row.letters.length / letter-rows.per-row): HorizontalLayout {
+                        alignment: start;
+                        for l[i] in row.letters: HorizontalLayout {
+                            // Only this row's letters take room, each with
+                            // its gap.
+                            property <bool> here: i >= c * letter-rows.per-row
+                                && i < (c + 1) * letter-rows.per-row;
+                            padding-right: here && i + 1 < (c + 1) * letter-rows.per-row ? 16px : 0px;
+                            if here: TickBox {
+                                label: l.letter;
+                                checked: l.on;
+                                enabled: CreateBridge.inputs-enabled;
+                                reason: CreateBridge.inputs-reason;
+                                toggled => { CreateBridge.toggle-letter(row.id, l.letter); }
+                            }
+                        }
+                    }
                 }
             }
             if row.is-heir: HorizontalLayout {
@@ -512,11 +535,16 @@ component Step5 inherits VerticalLayout {
 export component Modal inherits Rectangle {
     background: #050B17E0;
     TouchArea { }
+    // The dialog is 720 px wide, or the window less 16 px each side, so its
+    // fields fill it (walk1 N-4: the path field was 150 px wide).
     HorizontalLayout {
         alignment: center;
+        padding-left: 16px;
+        padding-right: 16px;
         VerticalLayout {
             alignment: center;
             Rectangle {
+                preferred-width: 720px;
                 max-width: 720px;
                 border-radius: 14px;
                 background: Theme.panel;
@@ -532,41 +560,73 @@ export component Modal inherits Rectangle {
     }
 }
 
+// The step rail: a tab per step, then why the later steps are locked.
+component CreateRail inherits VerticalLayout {
+    padding: 20px;
+    spacing: 4px;
+    alignment: start;
+    for r in CreateBridge.rail: RailStep {
+        number: r.number;
+        item: {
+            numeral: r.number,
+            title: r.title,
+            state: r.current ? WizStepState.current
+                : r.open ? WizStepState.open : WizStepState.locked,
+            visitable: r.open && !r.current,
+            refusal: r.reason,
+        };
+        picked => { let ok = CreateBridge.open-step(r.number); }
+    }
+    Muted { text: CreateBridge.steps-reason; }
+}
+
+// UI §6: on a narrow window the step rail stacks above the step, in the
+// page's scroll; otherwise it sits beside the page and scrolls by itself
+// when taller than the window, so it never pushes the status bar off the
+// window (walk1 N-8). Each step opens with its first line at the page's
+// top, the stacked rail just above it (walk1 N-1).
 export component CreateScreen inherits Rectangle {
+    property <bool> narrow: root.width < Theme.narrow-below;
+    property <int> step: CreateBridge.step;
+    changed step => { page.content-y = root.narrow ? -steps.y : 0px; }
     HorizontalLayout {
-        Rectangle {
+        if !root.narrow: Rectangle {
             width: 280px;
             Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
-            VerticalLayout {
-                padding: 20px;
-                spacing: 4px;
-                alignment: start;
-                for r in CreateBridge.rail: RailStep {
-                    number: r.number;
-                    item: {
-                        numeral: r.number,
-                        title: r.title,
-                        state: r.current ? WizStepState.current
-                            : r.open ? WizStepState.open : WizStepState.locked,
-                        visitable: r.open && !r.current,
-                        refusal: r.reason,
-                    };
-                    picked => { let ok = CreateBridge.open-step(r.number); }
-                }
-                Muted { text: CreateBridge.steps-reason; }
+            Flickable {
+                width: parent.width - 1px;
+                content-height: rail.preferred-height;
+                rail := CreateRail { }
             }
         }
-        RoundPage {
+        page := RoundPage {
             horizontal-stretch: 1;
-            content-height: body.preferred-height;
+            // Narrow: room to scroll a short step's first line to the top.
+            content-height: root.narrow ? max(body.height, steps.y + self.height) : body.height;
+            // Its own size, not the viewport's (as the stand-in wizard's
+            // page), so the content height can read where the step starts.
             body := VerticalLayout {
-                padding: 32px;
+                x: 0;
+                y: 0;
+                width: page.width;
+                // The larger of its minimum and preferred heights: a long
+                // panel's wrapped lines can need more than the preferred
+                // height says, and the page then stopped short of its end
+                // (measured on Create step 4 Minted at 1000 px wide: no way
+                // to "Continue"; walk1 N-8).
+                height: max(self.min-height, self.preferred-height);
                 alignment: start;
-                if CreateBridge.step == 1: Step1 { }
-                if CreateBridge.step == 2: Step2 { }
-                if CreateBridge.step == 3: Step3 { }
-                if CreateBridge.step == 4: Step4 { }
-                if CreateBridge.step == 5: Step5 { }
+                if root.narrow: CreateRail { }
+                if root.narrow: Rectangle { height: 1px; background: Theme.line; }
+                steps := VerticalLayout {
+                    padding: root.narrow ? 20px : 32px;
+                    alignment: start;
+                    if CreateBridge.step == 1: Step1 { }
+                    if CreateBridge.step == 2: Step2 { }
+                    if CreateBridge.step == 3: Step3 { }
+                    if CreateBridge.step == 4: Step4 { }
+                    if CreateBridge.step == 5: Step5 { }
+                }
             }
         }
     }

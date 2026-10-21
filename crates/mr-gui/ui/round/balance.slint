@@ -30,6 +30,8 @@ export global BalanceBridge {
     // when `amber`), the elapsed-time display, or the amounts.
     in property <bool> refresh-enabled;
     in property <string> refresh-reason;
+    // Whether Refresh's reason shows as its own line (walk1 N-2).
+    in property <bool> refresh-reason-shown: true;
     in property <bool> has-sums;
     in property <[string]> lines;
     in property <bool> amber;
@@ -45,6 +47,7 @@ export global BalanceBridge {
     // Receive.
     in property <bool> recv-refresh-enabled;
     in property <string> recv-refresh-reason;
+    in property <bool> recv-refresh-reason-shown: true;
     in property <[string]> recv-lines;
     in property <bool> recv-amber;
     in property <[string]> recv-elapsed;
@@ -110,6 +113,11 @@ component TextLines inherits VerticalLayout {
 component RefreshRow inherits VerticalLayout {
     in property <bool> enabled;
     in property <string> reason;
+    // False when the reason is the screen's text in place of its amounts
+    // or address, shown just under Refresh: §12.2's "disabled with the text
+    // above" is that one text, so it is not shown twice (walk1 N-2). The
+    // button still carries it as its reason.
+    in property <bool> show-reason: true;
     callback pressed();
     spacing: 8px;
     HorizontalLayout {
@@ -121,7 +129,7 @@ component RefreshRow inherits VerticalLayout {
             clicked => { root.pressed(); }
         }
     }
-    if root.reason != "": Muted { text: root.reason; }
+    if root.show-reason && root.reason != "": Muted { text: root.reason; }
 }
 
 component MemberRow inherits VerticalLayout {
@@ -147,6 +155,7 @@ export component BalanceScreen inherits RoundPage {
         RefreshRow {
             enabled: BalanceBridge.refresh-enabled;
             reason: BalanceBridge.refresh-reason;
+            show-reason: BalanceBridge.refresh-reason-shown;
             pressed => { BalanceBridge.refresh(); }
         }
         if !BalanceBridge.has-sums: TextLines {
@@ -228,9 +237,13 @@ export component ReceiveScreen inherits RoundPage {
         RefreshRow {
             enabled: BalanceBridge.recv-refresh-enabled;
             reason: BalanceBridge.recv-refresh-reason;
+            show-reason: BalanceBridge.recv-refresh-reason-shown;
             pressed => { BalanceBridge.receive-refresh(); }
         }
-        TextLines {
+        // Under `if`, as on Balance: placed straight in the page's layout,
+        // its wrapped lines were measured as one line and drew over Retry
+        // and "Connect to your node" (walk1 N-3).
+        if BalanceBridge.recv-lines.length > 0: TextLines {
             lines: BalanceBridge.recv-lines;
             amber: BalanceBridge.recv-amber;
             elapsed: BalanceBridge.recv-elapsed;

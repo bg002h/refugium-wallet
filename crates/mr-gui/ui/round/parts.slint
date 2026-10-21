@@ -231,7 +231,13 @@ component PanelLines inherits Rectangle {
     in property <[PanelLine]> lines;
     in property <string> text;
     min-height: input.preferred-height;
-    VerticalLayout {
+    // The taller of the text and the bands. Left to the bands alone, the
+    // preferred height came out under the minimum when the bands wrapped
+    // shorter than the text, and a page that sums its parts' preferred
+    // heights stopped short of its end (walk1 N-8: Create step 4 Minted at
+    // 360 px wide could not scroll to "Continue").
+    preferred-height: max(input.preferred-height, bands.preferred-height);
+    bands := VerticalLayout {
         alignment: start;
         for l in root.lines: PanelRow { line: l; }
     }
