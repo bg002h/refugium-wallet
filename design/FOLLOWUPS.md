@@ -1092,3 +1092,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: ownerless
 - Source: reviews r2 and r3, `design/agent-reports/whole-diff-fix-xvfb-stale-locks-r2.md` and `-r3.md` (full text there); not fixed. r2's I1 is folded (fold2, `fix-xvfb-stale-locks-fold2.md`).
 - r2 M1 (pre-existing `Planted::drop` read/unlink window; fold1 widens exposure), r3 M1 (race-only vacuous window in the reclaim test's precondition; pre-existing, fold2 widens slightly): see the reports.
+
+## ci-g13-pre-merge-r1-deferred-minors
+
+- Tier: CI / coordinator merge scripts (PR 45)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-ci-g13-pre-merge.md` (full text there); not fixed. I-1 and I-2 are folded in the coordinator's scripts (refugium-coordinator a48c3872).
+- M-1 (G-13 dispatched even when CI failed), M-2 (dispatched run can be missed; refusal names the wrong cause), M-3 (merged tree never G-13'd when main has moved), M-4 (docs-only PR spends a G-13 run and is refused), N-1 (cancelled G-13 run reported as FAILED): see the report.
