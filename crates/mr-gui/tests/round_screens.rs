@@ -1504,6 +1504,444 @@ fn stop_1_retry_beside_check_state_text() {
     assert!(has_button(&app, OPENER), "the opener beside it");
 }
 
+// ---- D23-8 whole-diff r1 I-1 -------------------------------------------------
+
+/// Node not reachable's text with reason U2 at the default port (§4.2.1).
+const NOT_REACHABLE_U2: &str = "Refugium cannot reach Bitcoin Core: no node answers at 127.0.0.1:38332. Start Bitcoin Core with `-signet` and `-server`, or correct the port. Press Retry when Bitcoin Core is running.";
+/// A Connect's line (§4.2.1 "One Core job at a time").
+const CONNECT_LINE: &str = "Refugium is connecting to Bitcoin Core.";
+
+/// A step that opens a screen.
+type Open = fn(&AppWindow);
+
+/// The status bar on screen (`Footer`, ui/shell.slint): exactly one.
+fn status_bar(app: &AppWindow) -> ElementHandle {
+    let mut bars: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(app, "Footer").collect();
+    assert_eq!(bars.len(), 1, "status bars on screen");
+    bars.remove(0)
+}
+
+/// The status bar's texts, in tree order.
+fn bar_texts(app: &AppWindow) -> Vec<String> {
+    status_bar(app)
+        .query_descendants()
+        .match_accessible_role(AccessibleRole::Text)
+        .find_all()
+        .iter()
+        .map(|e| e.accessible_label().unwrap_or_default().to_string())
+        .collect()
+}
+
+/// The status bar's "Retry", if it shows one.
+fn bar_retry(app: &AppWindow) -> Option<ElementHandle> {
+    let mut found: Vec<ElementHandle> = status_bar(app)
+        .query_descendants()
+        .match_accessible_role(AccessibleRole::Button)
+        .find_all()
+        .into_iter()
+        .filter(|e| e.accessible_label().as_deref() == Some("Retry"))
+        .collect();
+    assert!(
+        found.len() <= 1,
+        "{} Retry buttons on the status bar",
+        found.len()
+    );
+    found.pop()
+}
+
+/// The status bar's texts and buttons that reach outside it (a wrapping text
+/// measured short makes the bar clip its text or Retry).
+fn bar_clipped(app: &AppWindow) -> Vec<String> {
+    let bar = status_bar(app);
+    let (p, s) = (bar.absolute_position(), bar.size());
+    let mut out = Vec::new();
+    for role in [AccessibleRole::Text, AccessibleRole::Button] {
+        for e in bar
+            .query_descendants()
+            .match_accessible_role(role)
+            .find_all()
+        {
+            let (q, t) = (e.absolute_position(), e.size());
+            if q.y < p.y - 0.5 || q.y + t.height > p.y + s.height + 0.5 {
+                out.push(format!(
+                    "{:?} at y {}..{}, the bar {}..{}",
+                    e.accessible_label().unwrap_or_default(),
+                    q.y,
+                    q.y + t.height,
+                    p.y,
+                    p.y + s.height
+                ));
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn fold_i1_status_bar_not_reachable_text_and_retry() {
+    // §4.2.1 Node not reachable: "On the Node screen, on the status bar's
+    // state, and in place of every amount and address on every screen that
+    // shows node data, its text is …, with 'Retry'"; §12.1 row E18 "… on the
+    // Node screen and on the status bar". Built in D23-8 at Brian's word
+    // (2026-10-21, whole-diff r1 I-1). The other states that show Retry are
+    // row fold_i1_status_bar_every_retry_state_text_and_retry (D23-8 fold
+    // STOP 1, ruled B).
+
+    // Not connected and Synced: the state's name only, no text and no Retry.
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    for (case, name) in [
+        ("before the start-up try", "Not connected"),
+        ("Synced", "Synced"),
+    ] {
+        if name == "Synced" {
+            start_up(&app);
+        }
+        assert_eq!(state_name(&app), name, "{case}");
+        let texts = bar_texts(&app);
+        assert!(
+            texts.iter().any(|t| t == name),
+            "{case}: the name in {texts:?}"
+        );
+        assert!(
+            !texts.iter().any(|t| t.starts_with("Refugium cannot reach")),
+            "{case}: Node not reachable's text in {texts:?}"
+        );
+        assert!(bar_retry(&app).is_none(), "{case}: Retry on the status bar");
+    }
+
+    // Node not reachable (check 2, reason U2) at the start-up try: the Node
+    // screen opens.
+    let sc = failing(Method::GetNetworkInfo, Failure::NoReply);
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    assert_eq!(route(&app), Route::Node);
+    assert_eq!(state_name(&app), "Node not reachable");
+    let nb = app.global::<NodeBridge>();
+    assert_eq!(nb.get_state_text().as_str(), NOT_REACHABLE_U2);
+
+    // Every screen with the status bar, the start screen and Create and
+    // Restore's steps among them (no node data there): the name, the text
+    // once, and one Retry, enabled exactly as the Node screen's Connect.
+    let screens: [(&str, Open, Route); 4] = [
+        ("Node", |_| {}, Route::Node),
+        ("the start screen", to_start, Route::Start),
+        (
+            "Restore",
+            |a| {
+                to_start(a);
+                by_label(a, "Open a setup from its plates").invoke_accessible_default_action();
+            },
+            Route::Restore,
+        ),
+        ("Create step 4", create_step4, Route::CreateSetup),
+    ];
+    for (case, open, at) in screens {
+        open(&app);
+        assert_eq!(route(&app), at, "{case}");
+        let texts = bar_texts(&app);
+        assert!(
+            texts.iter().any(|t| t == "Node not reachable"),
+            "{case}: the name in {texts:?}"
+        );
+        assert_eq!(
+            texts.iter().filter(|t| *t == NOT_REACHABLE_U2).count(),
+            1,
+            "{case}: the text in {texts:?}"
+        );
+        let retry = bar_retry(&app).unwrap_or_else(|| panic!("{case}: no Retry on the status bar"));
+        assert_eq!(retry.accessible_enabled(), Some(true), "{case}: Retry");
+        assert_eq!(
+            bar_clipped(&app),
+            Vec::<String>::new(),
+            "{case}: the bar clips"
+        );
+        // The narrowest window (UI §6): the text wraps onto more lines.
+        app.window()
+            .set_size(slint::LogicalSize::new(360.0, 40000.0));
+        assert_eq!(
+            bar_clipped(&app),
+            Vec::<String>::new(),
+            "{case}: the narrow bar clips"
+        );
+        app.window()
+            .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+        // Port holds no port: disabled, as Connect and every Retry (D23-2
+        // STOP 1, `NodeBridge.can-connect`).
+        nb.invoke_edit_port("".into());
+        assert!(!nb.get_can_connect(), "{case}");
+        assert_eq!(
+            bar_retry(&app).map(|r| r.accessible_enabled()),
+            Some(Some(false)),
+            "{case}: Retry with no port"
+        );
+        nb.invoke_edit_port("38332".into());
+        assert!(nb.get_can_connect(), "{case}");
+        assert_eq!(
+            bar_retry(&app).map(|r| r.accessible_enabled()),
+            Some(Some(true)),
+            "{case}: Retry with the port back"
+        );
+    }
+
+    // Retry from Create step 4: a Connect with the Node screen's values (row
+    // N7), disabled with its line while it runs; Create stays open with
+    // every input kept.
+    let _ = sc.clone().synced(now());
+    let before = sc.calls().len();
+    let retry = bar_retry(&app).expect("Retry on Create step 4's status bar");
+    retry.invoke_accessible_default_action();
+    assert_eq!(
+        bar_retry(&app).map(|r| r.accessible_enabled()),
+        Some(Some(false)),
+        "Retry while its Connect runs"
+    );
+    assert!(
+        bar_texts(&app).iter().any(|t| t == CONNECT_LINE),
+        "the running job's line beside Retry: {:?}",
+        bar_texts(&app)
+    );
+    assert_eq!(bar_clipped(&app), Vec::<String>::new(), "the bar clips");
+    pump_until(&app, "the Connect", idle);
+    assert_eq!(
+        sc.calls()[before..],
+        [
+            Method::GetNetworkInfo,
+            Method::GetBlockchainInfo,
+            Method::ListWallets
+        ],
+        "the status bar's Retry runs a Connect"
+    );
+    assert_eq!(route(&app), Route::CreateSetup, "the open screen");
+    let b = app.global::<CreateBridge>();
+    assert_eq!(b.get_step(), 4, "Create's step");
+    let keys: Vec<String> = {
+        use slint::Model;
+        b.get_seats().iter().map(|s| s.key.to_string()).collect()
+    };
+    assert_eq!(keys, [REC0, REC1], "Create's key fields");
+    let names: Vec<String> = {
+        use slint::Model;
+        b.get_rows().iter().map(|r| r.name.to_string()).collect()
+    };
+    assert_eq!(names, ["Ann", "Ben"], "Create's names");
+    assert_eq!(state_name(&app), "Synced");
+    assert!(
+        bar_retry(&app).is_none(),
+        "Retry on the status bar while Synced"
+    );
+    assert!(
+        !bar_texts(&app).iter().any(|t| t == NOT_REACHABLE_U2),
+        "Node not reachable's text while Synced"
+    );
+
+    // Balance, a screen that shows node data: the status bar's Retry beside
+    // the screen's own; it keeps Balance open.
+    let (sc, app) = watching_then(lost_on_balance);
+    assert_eq!(route(&app), Route::Balance);
+    assert_eq!(state_name(&app), "Node not reachable");
+    assert_eq!(
+        bar_texts(&app)
+            .iter()
+            .filter(|t| *t == NOT_REACHABLE_U2)
+            .count(),
+        1,
+        "Balance: the text on the status bar"
+    );
+    let _ = sc.clone().synced(now());
+    let before = sc.calls().len();
+    bar_retry(&app)
+        .expect("Balance: Retry on the status bar")
+        .invoke_accessible_default_action();
+    pump_until(&app, "the Connect", idle);
+    assert_eq!(
+        sc.calls()[before..],
+        [
+            Method::GetNetworkInfo,
+            Method::GetBlockchainInfo,
+            Method::ListWallets
+        ],
+        "Balance: the status bar's Retry runs a Connect"
+    );
+    assert_eq!(route(&app), Route::Balance, "Balance: the open screen");
+    assert_eq!(
+        node_data_text(&app),
+        [CHECK_AGAIN_TEXT],
+        "Balance: after Retry"
+    );
+}
+
+#[test]
+fn fold_i1_status_bar_every_retry_state_text_and_retry() {
+    // D23-8 fold STOP 1, ruled B by Brian (2026-10-21): the status bar shows
+    // the state's text and "Retry" in every state that shows Retry
+    // (`NodeState::shows_retry`: every state but Synced and Not connected),
+    // as §4.2.1 binds for Node not reachable. Node not reachable is row
+    // fold_i1_status_bar_not_reachable_text_and_retry.
+
+    // Wrong network (check 5): on the Node screen and on the start screen,
+    // the name, the text once and one Retry; Retry runs a Connect and keeps
+    // the open screen.
+    let sc = ScriptedCore::new().synced_but(
+        now(),
+        Method::GetBlockchainInfo,
+        bci(json!({ "chain": "test" })),
+    );
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    assert_eq!(route(&app), Route::Node);
+    assert_eq!(state_name(&app), "Wrong network");
+    const WRONG_NETWORK: &str =
+        "This node is on test, not signet. Start it with `-signet`, then press Retry.";
+    assert_eq!(
+        app.global::<NodeBridge>().get_state_text().as_str(),
+        WRONG_NETWORK
+    );
+    let screens: [(&str, Open, Route); 2] = [
+        ("Node", |_| {}, Route::Node),
+        ("the start screen", to_start, Route::Start),
+    ];
+    for (case, open, at) in screens {
+        open(&app);
+        assert_eq!(route(&app), at, "{case}");
+        let texts = bar_texts(&app);
+        assert!(
+            texts.iter().any(|t| t == "Wrong network"),
+            "{case}: the name in {texts:?}"
+        );
+        assert_eq!(
+            texts.iter().filter(|t| *t == WRONG_NETWORK).count(),
+            1,
+            "{case}: the text in {texts:?}"
+        );
+        let retry = bar_retry(&app).unwrap_or_else(|| panic!("{case}: no Retry on the status bar"));
+        assert_eq!(retry.accessible_enabled(), Some(true), "{case}: Retry");
+        assert_eq!(
+            bar_clipped(&app),
+            Vec::<String>::new(),
+            "{case}: the bar clips"
+        );
+    }
+    sc.clear();
+    let _ = sc.clone().synced(now());
+    let before = sc.calls().len();
+    bar_retry(&app)
+        .expect("Retry on the start screen's status bar")
+        .invoke_accessible_default_action();
+    pump_until(&app, "the Connect", idle);
+    assert_eq!(
+        sc.calls()[before..],
+        [
+            Method::GetNetworkInfo,
+            Method::GetBlockchainInfo,
+            Method::ListWallets
+        ],
+        "the status bar's Retry runs a Connect"
+    );
+    assert_eq!(route(&app), Route::Start, "the open screen");
+    assert_eq!(state_name(&app), "Synced");
+    assert!(
+        bar_retry(&app).is_none(),
+        "Retry on the status bar while Synced"
+    );
+    assert!(
+        !bar_texts(&app).iter().any(|t| t == WRONG_NETWORK),
+        "Wrong network's text while Synced"
+    );
+
+    // Every other state that shows Retry: the name, the text once and one
+    // Retry, unclipped at the widest and the narrowest window (UI §6).
+    // Pruned's text is longer than Node not reachable's U2 and holds a line
+    // break; Node error's detail is Core's message, of any length.
+    let long = "x ".repeat(200);
+    let old = ScriptedCore::new();
+    old.cookie("__cookie__:aaaa");
+    old.reply(Method::GetNetworkInfo, json!({ "version": 250_200 }));
+    let states: Vec<(&str, ScriptedCore)> = vec![
+        ("Node too old", old),
+        (
+            "Syncing",
+            ScriptedCore::new().synced_but(
+                now(),
+                Method::GetBlockchainInfo,
+                bci(json!({ "blocks": 10, "headers": 20 })),
+            ),
+        ),
+        (
+            "Tip old",
+            ScriptedCore::new().synced_but(
+                now(),
+                Method::GetBlockchainInfo,
+                bci(json!({ "time": now() - 7201 })),
+            ),
+        ),
+        (
+            "Wallets disabled",
+            ScriptedCore::new().synced_failing(
+                now(),
+                Method::ListWallets,
+                Failure::Rpc {
+                    code: -32601,
+                    message: "Method not found".into(),
+                },
+            ),
+        ),
+        (
+            "Pruned",
+            ScriptedCore::new().synced_but(
+                now(),
+                Method::GetBlockchainInfo,
+                bci(json!({ "pruned": true })),
+            ),
+        ),
+        (
+            "Node error",
+            ScriptedCore::new().synced_failing(
+                now(),
+                Method::ListWallets,
+                Failure::Rpc {
+                    code: -1,
+                    message: long.trim_end().into(),
+                },
+            ),
+        ),
+    ];
+    for (name, sc) in states {
+        let app = app_with(&sc, &TestClock::default());
+        start_up(&app);
+        assert_eq!(state_name(&app), name);
+        let text = app.global::<NodeBridge>().get_state_text().to_string();
+        assert!(!text.is_empty(), "{name}: no text");
+        for width in [1440.0, 360.0] {
+            app.window()
+                .set_size(slint::LogicalSize::new(width, 40000.0));
+            let texts = bar_texts(&app);
+            assert!(
+                texts.iter().any(|t| t == name),
+                "{name} at {width}: the name in {texts:?}"
+            );
+            assert_eq!(
+                texts.iter().filter(|t| **t == text).count(),
+                1,
+                "{name} at {width}: the text in {texts:?}"
+            );
+            let retry = bar_retry(&app)
+                .unwrap_or_else(|| panic!("{name} at {width}: no Retry on the status bar"));
+            assert_eq!(
+                retry.accessible_enabled(),
+                Some(true),
+                "{name} at {width}: Retry"
+            );
+            assert_eq!(
+                bar_clipped(&app),
+                Vec::<String>::new(),
+                "{name} at {width}: the bar clips"
+            );
+        }
+    }
+}
+
 // ---- No Core call on mock time -----------------------------------------------
 
 /// A held call: the scripted Core waits until this is sent or dropped.

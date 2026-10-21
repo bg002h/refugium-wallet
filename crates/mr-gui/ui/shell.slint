@@ -148,8 +148,10 @@ component Content inherits Rectangle {
 
 // UI §6: the node state, the network band when not mainnet, and the tagline.
 // On a narrow window the tagline wraps onto its own line instead of being
-// dropped (R1-I3).
+// dropped (R1-I3). On this round's screens (`round`) the state is NodeBridge's,
+// and in every state that shows "Retry" the bar also shows its text and Retry.
 component Footer inherits Rectangle {
+    in property <bool> round;
     in property <string> node-label;
     in property <string> band;
     in property <string> tagline;
@@ -187,6 +189,43 @@ component Footer inherits Rectangle {
                 font-size: Theme.body-min;
                 color: Theme.text-muted;
                 vertical-alignment: center;
+            }
+        }
+        // §4.2.1 Node not reachable: "on the status bar's state, … its text
+        // is …, with 'Retry'" (§12.1 row E18; whole-diff r1 I-1, Brian
+        // 2026-10-21); every other state that shows "Retry" alike (D23-8
+        // fold STOP 1, ruled B). The Node screen's Retry: it runs a Connect,
+        // disabled exactly when Connect is, with the running job's line
+        // beside it; the screen stays open. The text wraps, and the bar grows
+        // to show all of it.
+        // Retry sits under the text, not beside it: a layout measures a
+        // wrapping text at the whole row's width, so beside a button its
+        // height would come out short and the bar would clip it.
+        if root.round && NodeBridge.show-retry: VerticalLayout {
+            spacing: 6px;
+            // The text at its own width, then Retry's row.
+            min-height: state-text.preferred-height + 6px + Theme.min-target;
+            state-text := Text {
+                text: NodeBridge.state-text;
+                font-size: Theme.body-min;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 16px;
+                IceButton {
+                    label: "Retry";
+                    enabled: NodeBridge.can-connect;
+                    clicked => { NodeBridge.connect(); }
+                }
+                if NodeBridge.job-running: Text {
+                    text: NodeBridge.job-line;
+                    font-size: Theme.body-min;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                }
             }
         }
         if root.narrow: Text {
@@ -261,6 +300,7 @@ export component AppWindow inherits Window {
                 connect-node => { ShellBridge.navigate(Route.node); }
             }
             Footer {
+                round: true;
                 node-label: NodeBridge.state-name;
                 band: NodeBridge.band;
                 tagline: root.tagline;
@@ -271,6 +311,7 @@ export component AppWindow inherits Window {
             StartFlowHeader { back => { root.switch-profile(); } }
             NodeScreen { vertical-stretch: 1; }
             Footer {
+                round: true;
                 node-label: NodeBridge.state-name;
                 band: NodeBridge.band;
                 tagline: root.tagline;
@@ -282,6 +323,7 @@ export component AppWindow inherits Window {
             StartFlowHeader { back => { root.switch-profile(); } }
             CreateScreen { vertical-stretch: 1; }
             Footer {
+                round: true;
                 node-label: NodeBridge.state-name;
                 band: NodeBridge.band;
                 tagline: root.tagline;
@@ -293,6 +335,7 @@ export component AppWindow inherits Window {
             StartFlowHeader { back => { root.switch-profile(); } }
             RestoreScreen { vertical-stretch: 1; }
             Footer {
+                round: true;
                 node-label: NodeBridge.state-name;
                 band: NodeBridge.band;
                 tagline: root.tagline;
@@ -304,6 +347,7 @@ export component AppWindow inherits Window {
             StartFlowHeader { back => { root.switch-profile(); } }
             BalanceScreen { vertical-stretch: 1; }
             Footer {
+                round: true;
                 node-label: NodeBridge.state-name;
                 band: NodeBridge.band;
                 tagline: root.tagline;
@@ -314,6 +358,7 @@ export component AppWindow inherits Window {
             StartFlowHeader { back => { root.switch-profile(); } }
             ReceiveScreen { vertical-stretch: 1; }
             Footer {
+                round: true;
                 node-label: NodeBridge.state-name;
                 band: NodeBridge.band;
                 tagline: root.tagline;
@@ -325,6 +370,7 @@ export component AppWindow inherits Window {
             StartFlowHeader { back => { root.switch-profile(); } }
             SendScreen { vertical-stretch: 1; }
             Footer {
+                round: true;
                 node-label: NodeBridge.state-name;
                 band: NodeBridge.band;
                 tagline: root.tagline;
