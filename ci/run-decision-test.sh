@@ -3,9 +3,7 @@
 # decision (run=true or run=false) for each case. Exits non-zero, naming the
 # case, on any wrong decision; prints a count of cases passed. The Actions API
 # lookup is answered by a stub curl on PATH, from a table of "<sha>
-# <conclusion> [<created_at>]" lines (the last line for a sha wins; "null" =
-# unfinished), and the repository activity lookup (review r2 I-2) from a
-# table of "<activity_type> <timestamp> <ref>" lines.
+# <conclusion>" lines (the last line for a sha wins; "null" = unfinished).
 # The last section tests ci/code-docs-check.sh in a second throwaway repo.
 #
 # usage: bash ci/run-decision-test.sh
@@ -44,53 +42,21 @@ cat > "$work/stub/curl" <<'STUB'
 url=${!#}
 echo "$*" >> "$RD_TEST_CURL_LOG"
 [ "${RD_TEST_CURL_FAIL:-}" = 1 ] && exit 22
-# -D FILE: write the response headers there.
-hdr= prev=
-for a in "$@"; do [ "$prev" = -D ] && hdr=$a; prev=$a; done
-[ -n "$hdr" ] && printf 'HTTP/2 200\r\ncontent-type: application/json\r\n\r\n' > "$hdr"
-case "$url" in
-  */activity\?*)
-    [ "${RD_TEST_ACT_FAIL:-}" = 1 ] && exit 22
-    # RD_TEST_ACT_NEXT=1 says a further page exists.
-    [ "${RD_TEST_ACT_NEXT:-}" = 1 ] && [ -n "$hdr" ] &&
-      printf 'HTTP/2 200\r\nlink: <https://api.example.invalid/n?after=c>; rel="next", <https://api.example.invalid/n?before=c>; rel="prev"\r\n\r\n' > "$hdr"
-    # RD_TEST_ACT_BODY answers that text as it is.
-    [ -n "${RD_TEST_ACT_BODY:-}" ] && { printf '%s\n' "$RD_TEST_ACT_BODY"; exit 0; }
-    type=$(sed -n 's/.*[?&]activity_type=\([a-z_]*\).*/\1/p' <<<"$url")
-    ref=$(sed -n 's/.*[?&]ref=\([^&]*\).*/\1/p' <<<"$url")
-    out=
-    while read -r t ts r; do
-      [ -n "$t" ] || continue
-      # RD_TEST_ACT_IGNORE_FILTER=1 answers as if GitHub ignored the filters.
-      if [ "${RD_TEST_ACT_IGNORE_FILTER:-}" != 1 ]; then
-        [ "$t" = "$type" ] && [ "$r" = "$ref" ] || continue
-      fi
-      out="$out${out:+,}{\"id\":1,\"node_id\":\"PSH_x\",\"before\":\"aaaa\",\"after\":\"bbbb\",\"ref\":\"$r\",\"timestamp\":\"$ts\",\"activity_type\":\"$t\",\"actor\":{\"login\":\"u\",\"id\":2,\"type\":\"User\"}}"
-    done < "$RD_TEST_ACTS"
-    echo "[$out]"
-    exit 0
-    ;;
-esac
 sha=$(sed -n 's/.*head_sha=\([0-9a-f]*\).*/\1/p' <<<"$url")
-read -r c created < <(awk -v s="$sha" '$1 == s { c = $2; t = $3 } END { print c, t }' "$RD_TEST_RUNS")
+c=$(awk -v s="$sha" '$1 == s { c = $2 } END { print c }' "$RD_TEST_RUNS")
 if [ -z "$c" ]; then echo '{"total_count":0,"workflow_runs":[]}'; exit 0; fi
 if [ "$c" = null ]; then cv=null; else cv="\"$c\""; fi
 # RD_TEST_OTHER_SHA=1 answers as if GitHub ignored the head_sha filter.
 [ "${RD_TEST_OTHER_SHA:-}" = 1 ] && sha=ffffffffffffffffffffffffffffffffffffffff
-# RD_TEST_NO_CREATED=1 leaves created_at out.
-ca=",\"created_at\":\"${created:-2026-01-01T00:00:00Z}\""
-[ "${RD_TEST_NO_CREATED:-}" = 1 ] && ca=
 # The commit message quotes a success conclusion; it must never count.
-printf '{"total_count":1,"workflow_runs":[{"id":7,"head_sha":"%s","status":"x","conclusion":%s,"pull_requests":[]%s,"head_commit":{"timestamp":"2000-01-01T00:00:00Z","message":"m \\"conclusion\\": \\"success\\""}}]}\n' "$sha" "$cv" "$ca"
+printf '{"total_count":1,"workflow_runs":[{"id":7,"head_sha":"%s","status":"x","conclusion":%s,"pull_requests":[],"created_at":"2026-01-01T00:00:00Z","head_commit":{"timestamp":"2000-01-01T00:00:00Z","message":"m \\"conclusion\\": \\"success\\""}}]}\n' "$sha" "$cv"
 STUB
 chmod +x "$work/stub/curl"
 export PATH="$work/stub:$PATH"
-export RD_TEST_RUNS="$work/runs" RD_TEST_CURL_LOG="$work/curl.log" RD_TEST_ACTS="$work/acts"
+export RD_TEST_RUNS="$work/runs" RD_TEST_CURL_LOG="$work/curl.log"
 : > "$RD_TEST_RUNS"
-: > "$RD_TEST_ACTS"
 export RD_API_URL=https://api.example.invalid RD_REPO=o/r RD_WORKFLOW_FILE=ci.yml RD_TOKEN=t
-ran() { echo "$*" >> "$RD_TEST_RUNS"; } # ran SHA CONCLUSION [CREATED_AT]
-acts() { printf '%s\n' "$@" > "$RD_TEST_ACTS"; } # acts "TYPE TIMESTAMP REF"... (none: empty)
+ran() { echo "$*" >> "$RD_TEST_RUNS"; } # ran SHA CONCLUSION
 
 ZERO=0000000000000000000000000000000000000000
 passed=0
@@ -247,8 +213,10 @@ fp=$(commit design/after-force.md)
 expect true "force-push (before not an ancestor of after)" pull_request synchronize "$PR" "$d4" "$fp"
 expect false "same docs commit, honest before" pull_request synchronize "$PR" "$c1" "$fp"
 
-# --- push to main --------------------------------------------------------
-# main did not move during the PR: the PR head already contains main.
+# --- push ----------------------------------------------------------------
+# Every push runs (Brian 2026-10-20, review r3: the push-to-main skip was
+# removed), even main's merge of a PR head whose tree it has and whose run
+# passed.
 git checkout -q main
 git checkout -q -b feat
 f1=$(commit src/feat.rs)
@@ -256,122 +224,10 @@ ran "$f1" success
 git checkout -q main
 git merge -q --no-ff --no-edit feat
 m_same=$(git rev-parse HEAD)
-expect false "push: merge, tree == parent 2" push "$MAIN" "$MAIN" "$base" "$m_same"
-expect false "push to master: merge, tree == parent 2" push "" refs/heads/master "$base" "$m_same"
-expect true "push to a ci/** branch: merge, tree == parent 2" push "" refs/heads/ci/x "$base" "$m_same"
-ran "$f1" failure
-expect true "push: merge, tree == parent 2, parent 2's run failed" push "" "$MAIN" "$base" "$m_same"
-ran "$f1" success
-RD_TEST_CURL_FAIL=1 expect true "push: merge, tree == parent 2, lookup fails" push "" "$MAIN" "$base" "$m_same"
-
-# main moved during the PR: the merge tree differs from the PR head's.
-git checkout -q -b feat2
-f2=$(commit src/feat2.rs)
-ran "$f2" success
-git checkout -q main
-moved=$(commit src/hotfix.rs)
-git merge -q --no-ff --no-edit feat2
-m_moved=$(git rev-parse HEAD)
-expect true "push: merge, main moved (tree != parent 2)" push "" "$MAIN" "$moved" "$m_moved"
-
+[ "$(git rev-parse "$m_same^{tree}")" = "$(git rev-parse "$m_same^2^{tree}")" ] || { echo "push setup: tree != parent 2" >&2; exit 1; }
+expect true "push to main: merge, tree == parent 2, parent 2's run passed" push "" "$MAIN" "$base" "$m_same" "push to refs/heads/main always runs"
 nonmerge=$(commit src/direct.rs)
-expect true "push: non-merge commit" push "" "$MAIN" "$m_moved" "$nonmerge"
-expect true "push: head not fetchable" push "" "$MAIN" "$m_moved" "$missing"
-
-# Octopus merge whose tree equals parent 2: three parents, so run.
-# Built with commit-tree: parents main, ob, oa, where ob contains oa and main.
-git checkout -q -b oa main
-oa=$(commit src/oa.rs)
-ob=$(commit src/ob.rs)
-ran "$oa" success
-ran "$ob" success
-git checkout -q main
-octo=$(git commit-tree -m octopus -p main -p "$ob" -p "$oa" "$ob^{tree}")
-[ "$(git rev-list --parents -n 1 "$octo" | wc -w)" = 4 ] || { echo "octopus setup is not a three-parent merge" >&2; exit 1; }
-[ "$(git rev-parse "$octo^{tree}")" = "$(git rev-parse "$octo^2^{tree}")" ] || { echo "octopus setup: tree != parent 2" >&2; exit 1; }
-expect true "push: octopus merge (tree == parent 2)" push "" "$MAIN" "$nonmerge" "$octo"
-
-# Main added a change and reverted it during the PR (review r1 I-1): the
-# merge's tree equals parent 2's, but the PR's run merged parent 2 with a
-# main that held the change, so parent 2's tree itself never ran.
-git checkout -q main
-git checkout -q -b feat3
-f3=$(commit src/feat3.rs)
-ran "$f3" success
-git checkout -q main
-commit src/added-then-reverted.rs >/dev/null
-git revert --no-edit HEAD >/dev/null
-reverted=$(git rev-parse HEAD)
-git merge -q --no-ff --no-edit feat3
-m_rev=$(git rev-parse HEAD)
-[ "$(git rev-parse "$m_rev^{tree}")" = "$(git rev-parse "$f3^{tree}")" ] || { echo "revert setup: tree != parent 2" >&2; exit 1; }
-expect true "push: merge, tree == parent 2, main added and reverted a change (I-1)" push "" "$MAIN" "$reverted" "$m_rev"
-
-# Main moved, and the PR merged main back in before its last run: parent 1
-# is an ancestor of parent 2, so the PR's run tested this tree.
-git checkout -q -b feat4
-commit src/feat4.rs >/dev/null
-git checkout -q main
-moved4=$(commit src/hotfix4.rs)
-git checkout -q feat4
-git merge -q --no-edit main
-f4=$(git rev-parse HEAD)
-ran "$f4" success
-git checkout -q main
-git merge -q --no-ff --no-edit feat4
-m_up=$(git rev-parse HEAD)
-[ "$(git rev-parse "$m_up^{tree}")" = "$(git rev-parse "$f4^{tree}")" ] || { echo "update setup: tree != parent 2" >&2; exit 1; }
-expect false "push: merge, PR brought main in (parent 1 an ancestor of parent 2)" push "" "$MAIN" "$moved4" "$m_up"
-
-# Main force-pushed during the PR (review r2 I-2). The PR's commit is dated
-# 12:00 and its run was created at 14:00. A skip needs no force push or
-# deletion of the pushed branch at or after the earlier of the two, less 10
-# minutes.
-git checkout -q main
-git checkout -q -b feat5
-f5=$(GIT_AUTHOR_DATE=2026-06-01T12:00:00Z GIT_COMMITTER_DATE=2026-06-01T12:00:00Z commit src/feat5.rs)
-git checkout -q main
-before5=$(git rev-parse HEAD)
-git merge -q --no-ff --no-edit feat5
-m_fp=$(git rev-parse HEAD)
-ran "$f5" success 2026-06-01T14:00:00Z
-acts
-expect false "push: merge, no force push on main (empty list)" push "" "$MAIN" "$before5" "$m_fp"
-acts "force_push 2026-06-01T14:30:00Z refs/heads/main"
-expect true "push: merge, main force-pushed after the run (I-2)" push "" "$MAIN" "$before5" "$m_fp" "force_push"
-acts "force_push 2026-06-01T11:00:00Z refs/heads/main"
-expect false "push: merge, main force-pushed only before the PR's commits" push "" "$MAIN" "$before5" "$m_fp"
-acts "force_push 2026-06-01T13:00:00Z refs/heads/main"
-expect true "push: merge, force push after the PR's commit, before its run" push "" "$MAIN" "$before5" "$m_fp" "force_push"
-acts "force_push 2026-06-01T11:55:00Z refs/heads/main"
-expect true "push: merge, force push 5 minutes before the PR's commit (margin)" push "" "$MAIN" "$before5" "$m_fp" "force_push"
-acts "force_push 2026-06-01T11:50:00Z refs/heads/main"
-expect true "push: merge, force push exactly 10 minutes before the PR's commit (at the bound)" push "" "$MAIN" "$before5" "$m_fp" "force_push"
-acts "force_push 2026-06-01T11:49:59Z refs/heads/main"
-expect false "push: merge, force push just before the bound" push "" "$MAIN" "$before5" "$m_fp"
-acts "force_push 2026-06-01T14:00:00Z refs/heads/main"
-expect true "push: merge, force push at the run's created_at" push "" "$MAIN" "$before5" "$m_fp" "force_push"
-acts "force_push 2026-06-01T14:30:00Z refs/heads/master"
-expect false "push: merge, force push on another branch only" push "" "$MAIN" "$before5" "$m_fp"
-expect true "push to master: merge, master force-pushed after the run" push "" refs/heads/master "$before5" "$m_fp" "force_push"
-acts "branch_deletion 2026-06-01T14:30:00Z refs/heads/main"
-expect true "push: merge, the branch deleted after the run" push "" "$MAIN" "$before5" "$m_fp" "branch_deletion"
-acts "force_push 2026-06-01T11:00:00Z refs/heads/main" "force_push 2026-06-01T15:00:00Z refs/heads/main"
-expect true "push: merge, two force pushes, the newer after the run" push "" "$MAIN" "$before5" "$m_fp" "force_push"
-acts
-RD_TEST_ACT_FAIL=1 expect true "push: merge, the activity lookup fails" push "" "$MAIN" "$before5" "$m_fp" "lookup"
-RD_TEST_ACT_NEXT=1 expect true "push: merge, the activity answer has a next page" push "" "$MAIN" "$before5" "$m_fp" "page"
-RD_TEST_ACT_BODY='{"message":"Not Found"}' expect true "push: merge, the activity answer is not a list" push "" "$MAIN" "$before5" "$m_fp" "did not answer a list"
-RD_TEST_ACT_BODY='[{"id":1,"ref":"refs/heads/main","timestamp":"yesterday","activity_type":"force_push"}]' \
-  expect true "push: merge, an unparseable timestamp" push "" "$MAIN" "$before5" "$m_fp" "timestamp"
-RD_TEST_ACT_BODY='[{"id":1}]' expect true "push: merge, an entry without the expected fields" push "" "$MAIN" "$before5" "$m_fp" "cannot read"
-acts "push 2026-06-01T14:30:00Z refs/heads/main"
-RD_TEST_ACT_IGNORE_FILTER=1 expect true "push: merge, the activity_type filter ignored" push "" "$MAIN" "$before5" "$m_fp" "cannot read"
-acts
-RD_TEST_NO_CREATED=1 expect true "push: merge, the run has no created_at" push "" "$MAIN" "$before5" "$m_fp" "created_at"
-grep -qF "https://api.example.invalid/repos/o/r/activity?ref=refs/heads/main&activity_type=force_push&direction=desc&per_page=100" "$RD_TEST_CURL_LOG" &&
-  { passed=$((passed + 1)); echo "ok   activity lookup URL names the pushed ref and force_push"; } ||
-  { failed=$((failed + 1)); echo "FAIL activity lookup URL: $(grep activity "$RD_TEST_CURL_LOG")" >&2; }
+expect true "push to main: non-merge commit" push "" "$MAIN" "$m_same" "$nonmerge" "push to refs/heads/main always runs"
 
 # --- workflow_dispatch and unknown events ------------------------------
 expect true "workflow_dispatch" workflow_dispatch "" "$MAIN" "" "$m_same"
@@ -379,8 +235,8 @@ expect true "unknown event" schedule "" "$MAIN" "" "$m_same"
 
 # --- not a git repo -----------------------------------------------------
 mkdir "$work/nogit"
-out=$(cd "$work/nogit" && GIT_CEILING_DIRECTORIES="$work" RD_EVENT=push RD_ACTION= RD_REF="$MAIN" RD_BEFORE="$base" RD_AFTER="$m_same" bash "$decide")
-if grep -qx 'run=true' <<<"$out"; then
+out=$(cd "$work/nogit" && GIT_CEILING_DIRECTORIES="$work" RD_EVENT=pull_request RD_ACTION=synchronize RD_REF="$PR" RD_BEFORE="$c1" RD_AFTER="$docs2" bash "$decide")
+if grep -qx 'run=true' <<<"$out" && grep -qx 'reason=not a git repository' <<<"$out"; then
   passed=$((passed + 1)); echo "ok   no git repo: run=true"
 else
   failed=$((failed + 1)); echo "FAIL no git repo: $out" >&2
