@@ -1125,3 +1125,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: ownerless (M1 rides with the pr-d-lock-diag-provisional wording ratification)
 - Source: whole-diff r1, `design/agent-reports/whole-diff-pr-d-lock-diag.md` (full text there); not fixed.
 - M1 [build/wording] (a stable "no longer running" while the lock is still held is false; say the process the lock file names is gone and another process holds the lock), M2 [build] (Cancel racing take_lock leaves the flag set; E13's record wait then gives up silently; fails safe), M3 [build] (holder read can race set_len(0)+write; corrected on the next 100 ms read), N1 [build] (macOS host-name change shows "another computer"), N2 [build] (macOS proc_pidinfo partial size reads stale errno; treat as CannotTell): see the report.
+
+## ci-g13-pre-merge-r1-deferred-minors
+
+- Tier: CI / coordinator merge scripts (PR 45)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-ci-g13-pre-merge.md` (full text there); not fixed. I-1 and I-2 are folded in the coordinator's scripts (refugium-coordinator a48c3872).
+- M-1 (G-13 dispatched even when CI failed), M-2 (dispatched run can be missed; refusal names the wrong cause), M-3 (merged tree never G-13'd when main has moved), M-4 (docs-only PR spends a G-13 run and is refused), N-1 (cancelled G-13 run reported as FAILED): see the report.
