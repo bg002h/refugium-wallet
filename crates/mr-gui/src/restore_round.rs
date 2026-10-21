@@ -352,6 +352,11 @@ fn step6_action(app: &AppWindow, c: &Shared, i: i32) {
         (Step6State::Watching, 0) => {
             start_run(app, c, RestoreModel::begin_rescan);
         }
+        // Cancel, while a scan record write waits for its lock (erratum
+        // D24-E7): the only button a run in progress shows.
+        (Step6State::InProgress, 0) => {
+            c.borrow_mut().model.cancel_lock_wait();
+        }
         _ => {}
     }
     refresh(app, c);

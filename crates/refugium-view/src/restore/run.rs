@@ -10,6 +10,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use mr_codec::api::WatchDescriptor;
 use refugium_node::core::{Core, Method};
@@ -19,7 +20,8 @@ use refugium_node::reply::{self, Reply};
 use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
 
-use super::scan_record::{self, RecordKey, ScanRecords, Unwritable};
+use super::lock_diag::LockWaiting;
+use super::scan_record::{self, LockWait, RecordKey, ScanRecords, Unwritable};
 
 /// At most this many objects per `importdescriptors` call (§12.1 item 6).
 pub const IMPORT_BATCH: usize = 1_000;
@@ -81,7 +83,7 @@ pub struct RunCall {
     pub(crate) resume: Resume,
     /// Set by Cancel while a scan record write waits for the lock (erratum
     /// D24-E7).
-    pub(crate) cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    pub(crate) cancel: Arc<AtomicBool>,
 }
 
 impl RunCall {
@@ -224,6 +226,23 @@ struct Steps<'a, 'r> {
     call: &'r RunCall,
     report: &'r mut dyn FnMut(Progress),
     clock: &'a dyn Clock,
+}
+
+/// A scan record write's wait for the lock, told to the model as
+/// [`Progress::LockWait`] and cancelled by its Cancel (erratum D24-E7).
+struct RunWait<'w> {
+    report: &'w mut dyn FnMut(Progress),
+    cancel: &'w AtomicBool,
+}
+
+impl LockWait for RunWait<'_> {
+    fn holder(&mut self, waiting: Option<&LockWaiting>) {
+        (self.report)(Progress::LockWait(waiting.cloned()));
+    }
+
+    fn cancelled(&self) -> bool {
+        self.cancel.load(Ordering::SeqCst)
+    }
 }
 
 /// Why the steps stopped early.
@@ -445,25 +464,37 @@ impl Steps<'_, '_> {
     /// not count). When the line cannot be written or read back, the run
     /// ends here with no scan and nothing changed (rows E38 and E39,
     /// whole-diff r2 I1).
-    fn pending_start(&self, rescan: bool) -> Step<()> {
+    /// While the write waits for the lock, the model is told who holds it
+    /// and its Cancel refuses the scan the same way (erratum D24-E7).
+    fn pending_start(&mut self, rescan: bool) -> Step<()> {
+        let mut wait = RunWait {
+            report: &mut *self.report,
+            cancel: &self.call.cancel,
+        };
         self.call
             .records
-            .pending(&self.call.record_key())
+            .pending_waiting(&self.call.record_key(), &mut wait)
             .map_err(|refusal| Stop::Outcome(Outcome::RecordUnwritable { refusal, rescan }))
     }
 
     /// Row E13: the scan and item 7 ended without an error (its cookie read
-    /// included); record its end, replacing the pending line.
-    fn record_end(&self) {
+    /// included); record its end, replacing the pending line. While the
+    /// write waits for the lock, the model is told who holds it; its Cancel
+    /// leaves the end unwritten, silently (erratum D24-E7).
+    fn record_end(&mut self) {
+        let mut wait = RunWait {
+            report: &mut *self.report,
+            cancel: &self.call.cancel,
+        };
         self.call
             .records
-            .record(&self.call.record_key(), self.clock.now());
+            .record_waiting(&self.call.record_key(), self.clock.now(), &mut wait);
     }
 
     /// Item 8 after an import or item 5c's rescan: row E13 (the end
     /// recorded, "scanned" set) only with Core's RPC evidence (rule 1);
     /// otherwise Watching with the offer and the pending line kept.
-    fn scan_ended(&self, evidence: bool) -> Outcome {
+    fn scan_ended(&mut self, evidence: bool) -> Outcome {
         if evidence {
             self.record_end();
         }
