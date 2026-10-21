@@ -349,7 +349,7 @@ fn rescan_ruling_cut_scan_not_completed() {
     }
 }
 
-// ---- STOP 1 ruled (rescan ruling 2026-10-21): the scan record and debug.log ----
+// ---- STOP 1 ruled (rescan ruling 2026-10-21): the scan record; debug.log never counts ----
 
 const GENESIS: &str = "00000008819873e925422c1ff0f99f7cc9bbb232af63a077a480a3633bee1ef6";
 const HOUR: u64 = 3_600;
@@ -423,27 +423,6 @@ fn full_scan(wallet: &str, end: u64) -> String {
 
 fn write_log(dir: &Path, text: &str) {
     fs::write(dir.join("debug.log"), text).unwrap();
-}
-
-/// Core's `AddToWallet` line for `wallet` at `t`, `new` when the transaction
-/// was not in the wallet before (the signet walk's log, verbatim but for the
-/// time and the wallet: `"AddToWallet %s  %s%s %s"`, Core 31.1 `wallet.cpp`
-/// L1109).
-fn add_to_wallet(wallet: &str, t: u64, new: bool) -> String {
-    format!(
-        "{} [{wallet}] AddToWallet cd10db7177f018053ebd79d18c003efbf6b8234c502a43f36b92062f4e3ef499  {} \
-         Confirmed (block=000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514, \
-         height=325135, index=8)\n",
-        iso(t),
-        if new { "new" } else { "" }
-    )
-}
-
-/// [`full_scan`] with `extra` (whole lines) just before its end's mempool
-/// line, inside the pass.
-fn scan_with(wallet: &str, end: u64, extra: &str) -> String {
-    let mempool = format!("{} [{wallet}] Scanning current mempool", iso(end));
-    full_scan(wallet, end).replacen(&mempool, &format!("{extra}{mempool}"), 1)
 }
 
 /// Whole-diff r1 C1: the record's lines for `key` after the run's import
@@ -579,181 +558,6 @@ fn rescan_ruling_record_path() {
 }
 
 #[test]
-fn rescan_ruling_log_within_24h_no_offer() {
-    let none = || memory_with(&key_at(Path::new("/unused")), None);
-    let version = |t: u64| format!("{} Bitcoin Core version v31.1.0 (release build)\n", iso(t));
-    let cases: Vec<(&str, String, bool)> = vec![
-        (
-            "a whole-chain scan ended 1 h ago",
-            full_scan(N, NOW - HOUR),
-            false,
-        ),
-        ("ended exactly 24 h ago", full_scan(N, NOW - DAY), false),
-        ("ended 24 h and 1 s ago", full_scan(N, NOW - DAY - 1), true),
-        (
-            "another wallet's scan",
-            full_scan(OTHER_N, NOW - HOUR),
-            true,
-        ),
-        (
-            "a load-time catch-up scan (not from genesis)",
-            full_scan(N, NOW - HOUR).replace(
-                GENESIS,
-                "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514",
-            ),
-            true,
-        ),
-        (
-            "aborted",
-            full_scan(N, NOW - HOUR).replace(
-                "Rescan completed in           74033ms",
-                "Rescan aborted at block 298800. Progress=0.962000",
-            ),
-            true,
-        ),
-        (
-            "interrupted by shutdown",
-            full_scan(N, NOW - HOUR).replace(
-                "Rescan completed in           74033ms",
-                "Rescan interrupted by shutdown request at block 298800. Progress=0.962000",
-            ),
-            true,
-        ),
-        (
-            "cut off by a restart: a start, Core starts again, then a completion with no start of its own",
-            {
-                let full = full_scan(N, NOW - HOUR);
-                let start: String = full.lines().take(3).map(|l| format!("{l}\n")).collect();
-                format!(
-                    "{start}{}{} [{N}] Rescan completed in           12ms\n",
-                    version(NOW - HOUR + 10),
-                    iso(NOW - HOUR + 20)
-                )
-            },
-            true,
-        ),
-        (
-            "an old whole-chain scan, then a cut one: the cut scan cancels the old end",
-            format!(
-                "{}{}{} [{N}] Rescan started from block {GENESIS}... (slow variant inspecting all blocks)\n",
-                full_scan(N, NOW - 2 * HOUR),
-                version(NOW - HOUR),
-                iso(NOW - HOUR + 5)
-            ),
-            true,
-        ),
-        (
-            "a whole-chain scan, then a load-time catch-up: the whole-chain end counts",
-            format!(
-                "{}{} [{N}] Rescan started from block 000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514... (slow variant inspecting all blocks)\n",
-                full_scan(N, NOW - 2 * HOUR),
-                iso(NOW - HOUR)
-            ),
-            false,
-        ),
-        (
-            "fractional seconds (-logtimemicros)",
-            full_scan(N, NOW - HOUR).replace("Z [", ".123456Z ["),
-            false,
-        ),
-        (
-            "no timestamps (-nologtimestamps)",
-            full_scan(N, NOW - HOUR)
-                .lines()
-                .map(|l| format!("{}\n", &l[21..]))
-                .collect(),
-            true,
-        ),
-    ];
-    for (i, (case, log, offer)) in cases.iter().enumerate() {
-        let dir = scratch(&format!("log-{i}"));
-        write_log(&dir, log);
-        assert_eq!(
-            offers_with(case, &dir.join(".cookie"), none()),
-            *offer,
-            "{case}"
-        );
-    }
-}
-
-#[test]
-fn rescan_ruling_both_older_offers() {
-    for (i, (case, record, log, offer)) in [
-        (
-            "both older than 24 h",
-            NOW - DAY - HOUR,
-            NOW - DAY - 2 * HOUR,
-            true,
-        ),
-        (
-            "record older, log 1 h: the record decides alone (whole-diff r1 C1)",
-            NOW - DAY - HOUR,
-            NOW - HOUR,
-            true,
-        ),
-        (
-            "log older, record 1 h: the record decides",
-            NOW - HOUR,
-            NOW - DAY - HOUR,
-            false,
-        ),
-        (
-            "record older, log 1 h and that pass added a transaction: the record decides",
-            NOW - DAY - HOUR,
-            NOW - HOUR,
-            true,
-        ),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let dir = scratch(&format!("both-{i}"));
-        let cookie = dir.join(".cookie");
-        let text = if case.contains("added a transaction") {
-            scan_with(N, log, &add_to_wallet(N, log - 1, true))
-        } else {
-            full_scan(N, log)
-        };
-        write_log(&dir, &text);
-        assert_eq!(
-            offers_with(case, &cookie, memory_with(&key_at(&cookie), Some(record))),
-            offer,
-            "{case}"
-        );
-    }
-}
-
-#[test]
-fn rescan_ruling_log_unreadable_record_decides() {
-    for (i, (case, unreadable)) in [
-        ("no debug.log", false),
-        ("debug.log cannot be read (a folder)", true),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let dir = scratch(&format!("unreadable-{i}"));
-        if unreadable {
-            fs::create_dir_all(dir.join("debug.log")).unwrap();
-        }
-        let cookie = dir.join(".cookie");
-        let key = key_at(&cookie);
-        assert!(
-            !offers_with(case, &cookie, memory_with(&key, Some(NOW - HOUR))),
-            "{case}: a record 1 h old decides"
-        );
-        assert!(
-            offers_with(case, &cookie, memory_with(&key, Some(NOW - DAY - 1))),
-            "{case}: an old record decides"
-        );
-        assert!(
-            offers_with(case, &cookie, memory_with(&key, None)),
-            "{case}: none"
-        );
-    }
-}
-
-#[test]
 fn rescan_ruling_record_written_on_success_only() {
     let key = key_at(&resolve());
     // Written: an import that ends without an error (row E13).
@@ -777,15 +581,19 @@ fn rescan_ruling_record_written_on_success_only() {
     rescan(&mut m, &mut node, &sc);
     assert_eq!(records.last(&key), Some(NOW), "a rescan's end is recorded");
 
-    // Not written: a recent end found at item 5 (no scan ran).
-    let records = Arc::new(MemoryRecords::default());
+    // Not written: a recent end found at item 5 (no scan ran) stays as it
+    // was.
     let dir = scratch("written-found");
     let cookie = dir.join(".cookie");
-    write_log(&dir, &full_scan(N, NOW - HOUR));
-    assert!(!offers_with("found in debug.log", &cookie, records.clone()));
+    let records = memory_with(&key_at(&cookie), Some(NOW - HOUR));
+    assert!(!offers_with(
+        "found in the record",
+        &cookie,
+        records.clone()
+    ));
     assert_eq!(
         records.last(&key_at(&cookie)),
-        None,
+        Some(NOW - HOUR),
         "a found end writes nothing"
     );
 
@@ -875,9 +683,9 @@ fn rescan_ruling_record_written_on_success_only() {
 }
 
 /// Whole-diff r1 C1, scenario 1: Refugium is closed (or crashes) during the
-/// import, Core finishes it and debug.log shows a whole-chain scan of N that
-/// ended within 24 hours, but item 7 never ran in Refugium. The import's
-/// start left a pending line, so the next session offers.
+/// import and Core finishes it (its debug.log shows the scan completed), but
+/// item 7 never ran in Refugium. The import's start left a pending line, so
+/// the next session offers.
 #[test]
 fn rescan_ruling_pending_app_closed_mid_import_offers() {
     let dir = scratch("pending-closed");
@@ -909,27 +717,9 @@ fn rescan_ruling_pending_app_closed_mid_import_offers() {
     drop(live);
     drop(m);
     drop(node);
-    // Core's log: the import's pass and, to be sure the pending line alone
-    // decides, a later whole-chain pass that added nothing (it would count
-    // without the pending line: the control case).
-    let log = format!(
-        "{}{}",
-        scan_with(
-            N,
-            NOW - 2 * HOUR + 100,
-            &add_to_wallet(N, NOW - 2 * HOUR + 90, true)
-        ),
-        full_scan(N, NOW - HOUR)
-    );
-    write_log(&dir, &log);
-    assert!(
-        !offers_with(
-            "control: the same log, no record",
-            &cookie,
-            Arc::new(MemoryRecords::default())
-        ),
-        "control"
-    );
+    // Core finished the import: its log shows a whole-chain scan of N that
+    // ended 1 h ago (never read: debug.log never counts).
+    write_log(&dir, &full_scan(N, NOW - HOUR));
     // Session 2, within 24 h: the pending line stands, so the offer shows.
     assert!(
         offers_with(
@@ -985,254 +775,12 @@ fn rescan_ruling_pending_core_stopped_before_item7_offers() {
     );
 }
 
-/// Whole-diff r1 C1, the open point decided (PROVISIONAL): a debug.log end
-/// with no scan record line for N (for example the holder's own
-/// `rescanblockchain`) counts only when that whole-chain pass added no
-/// transaction to N and Core dropped no log line while it ran: item 7's own
-/// stopping pass. The latest whole-chain pass decides.
-#[test]
-fn rescan_ruling_log_pass_rule() {
-    let none = || Arc::new(MemoryRecords::default()) as Arc<dyn ScanRecords>;
-    let e = NOW - HOUR;
-    let new = add_to_wallet(N, e - 1, true);
-    let cases: Vec<(&str, String, bool)> = vec![
-        (
-            "a hand rescan (one pass) that added nothing",
-            full_scan(N, e),
-            false,
-        ),
-        (
-            "a hand rescan that added a transaction",
-            scan_with(N, e, &new),
-            true,
-        ),
-        (
-            "the import's pass added transactions, item 7 never ran",
-            scan_with(N, e, &format!("{new}{}", add_to_wallet(N, e - 1, true))),
-            true,
-        ),
-        (
-            "the import's pass added, then item 7's pass added nothing",
-            format!(
-                "{}{}",
-                scan_with(N, e - 200, &add_to_wallet(N, e - 201, true)),
-                full_scan(N, e)
-            ),
-            false,
-        ),
-        (
-            "a pass that added nothing, then one that added a transaction",
-            format!("{}{}", full_scan(N, e - 200), scan_with(N, e, &new)),
-            true,
-        ),
-        (
-            "a pass that only saw transactions already in the wallet",
-            scan_with(N, e, &add_to_wallet(N, e - 1, false)),
-            false,
-        ),
-        (
-            "a transaction updated, not new (`update`)",
-            scan_with(
-                N,
-                e,
-                &add_to_wallet(N, e - 1, false).replace("  ", "  update"),
-            ),
-            false,
-        ),
-        (
-            "new and updated at once (`newupdate`)",
-            scan_with(N, e, &new.replace("  new", "  newupdate")),
-            true,
-        ),
-        (
-            "another wallet's new transaction during N's pass",
-            scan_with(N, e, &add_to_wallet(OTHER_N, e - 1, true)),
-            false,
-        ),
-        (
-            "a new transaction after the pass ended (a payment seen live)",
-            format!("{}{}", full_scan(N, e), add_to_wallet(N, e + 5, true)),
-            false,
-        ),
-        (
-            "with -logthreadnames, a new transaction inside the pass",
-            scan_with(N, e, &new.replace("Z [", "Z [scheduler] [")),
-            true,
-        ),
-        (
-            "Core's rate limit dropped lines during the pass ([*] prefix)",
-            scan_with(
-                N,
-                e,
-                &format!(
-                    "[*] {} [Warning] Excessive logging detected from wallet/wallet.cpp:1109 (AddToWallet): >1048576 bytes logged during the last time window of 3600s. Suppressing logging to disk from this source location until time window resets. Console logging unaffected. Last log entry.\n",
-                    iso(e - 2)
-                ),
-            ),
-            true,
-        ),
-        (
-            "Core's rate limit restarted logging during the pass",
-            scan_with(
-                N,
-                e,
-                &format!(
-                    "{} [Warning] Restarting logging from wallet/wallet.cpp:1109 (AddToWallet): 2000 bytes were dropped during the last 3600s.\n",
-                    iso(e - 2)
-                ),
-            ),
-            true,
-        ),
-        (
-            "interleaved: another wallet's pass completes while N's is cut off by a restart",
-            {
-                let other = full_scan(OTHER_N, e);
-                let ours = full_scan(N, e - 30);
-                let start: String = ours.lines().take(3).map(|l| format!("{l}\n")).collect();
-                format!(
-                    "{start}{}{} Bitcoin Core version v31.1.0 (release build)\n{} [{N}] Rescan completed in           12ms\n",
-                    other
-                        .lines()
-                        .take(3)
-                        .map(|l| format!("{l}\n"))
-                        .collect::<String>(),
-                    iso(e - 10),
-                    iso(e)
-                ) + &other
-                    .lines()
-                    .skip(3)
-                    .map(|l| format!("{l}\n"))
-                    .collect::<String>()
-            },
-            true,
-        ),
-        (
-            "interleaved: both wallets' passes complete, lines mixed",
-            {
-                let ours: Vec<String> = full_scan(N, e).lines().map(str::to_owned).collect();
-                let other: Vec<String> = full_scan(OTHER_N, e).lines().map(str::to_owned).collect();
-                ours.iter()
-                    .zip(other.iter())
-                    .map(|(a, b)| format!("{b}\n{a}\n"))
-                    .collect()
-            },
-            false,
-        ),
-        (
-            "a pass that widened a range (MarkUnusedAddresses), no new transaction",
-            scan_with(
-                N,
-                e,
-                &format!(
-                    "{} [{N}] MarkUnusedAddresses: Detected a used keypool item at index 0, mark all keypool items up to this item as used\n",
-                    iso(e - 1)
-                ),
-            ),
-            true,
-        ),
-        (
-            "the rate limit's lines before the pass started",
-            format!(
-                "[*] {} [Warning] Excessive logging detected from net.cpp:1 (X): >1048576 bytes logged during the last time window of 3600s.\n{} [Warning] Restarting logging from net.cpp:1 (X): 2000 bytes were dropped during the last 3600s.\n{}",
-                iso(e - 300),
-                iso(e - 200),
-                full_scan(N, e)
-            ),
-            false,
-        ),
-    ];
-    for (i, (case, log, offer)) in cases.iter().enumerate() {
-        let dir = scratch(&format!("pass-rule-{i}"));
-        write_log(&dir, log);
-        assert_eq!(
-            offers_with(case, &dir.join(".cookie"), none()),
-            *offer,
-            "{case}"
-        );
-    }
-}
-
-/// Item 5's `getwalletinfo` on N holding every descriptor, from `info`
-/// (items 2 to 5 scripted: loaded, usable, then `info`, then
-/// `listdescriptors`).
-fn script_item5_info(sc: &ScriptedCore, info: serde_json::Value) {
-    listed(sc);
-    sc.reply(Method::GetWalletInfo, walletinfo(0));
-    sc.reply(Method::GetWalletInfo, info);
-    sc.reply(
-        Method::ListDescriptors,
-        listdescriptors(&desc_texts(&descriptors())),
-    );
-}
-
-/// Whole-diff r1 C1, rule 2 (PROVISIONAL): with no record line, a valid
-/// debug.log pair counts only with RPC now: item 5's `getwalletinfo` shows
-/// `scanning` false (else the run ends in Scanning, row E30) and its
-/// `lastprocessedblock` at or past the tip the Check read.
-#[test]
-fn rescan_ruling_log_needs_rpc_now() {
-    let mut info = walletinfo(0);
-    let behind = {
-        info["lastprocessedblock"]["height"] = serde_json::json!(TIP_HEIGHT - 1);
-        info.clone()
-    };
-    let missing = {
-        info.as_object_mut().unwrap().remove("lastprocessedblock");
-        info.clone()
-    };
-    let scanning = {
-        let mut i = walletinfo(0);
-        i["scanning"] = serde_json::json!({ "duration": 60, "progress": 0.4271 });
-        i
-    };
-    for (i, (case, info, offer)) in [
-        (
-            "lastprocessedblock at the tip, scanning false",
-            walletinfo(0),
-            Some(false),
-        ),
-        (
-            "lastprocessedblock one block behind the tip",
-            behind,
-            Some(true),
-        ),
-        ("no lastprocessedblock", missing, Some(true)),
-        ("scanning true", scanning, None),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let dir = scratch(&format!("rpc-now-{i}"));
-        let cookie = dir.join(".cookie");
-        write_log(&dir, &full_scan(N, NOW - HOUR));
-        let (mut node, sc) = node_at(&cookie);
-        let mut m = restore_set();
-        check_fast(&mut m, &mut node, &sc);
-        let before = sc.events().len();
-        script_item5_info(&sc, info);
-        watch(&mut m, &mut node, &sc);
-        match offer {
-            Some(true) => assert_offer(case, &m, &node, &sc, before),
-            Some(false) => assert_no_offer(case, &m, &node, &sc, before),
-            None => {
-                assert_eq!(
-                    m.step6(&node, Z).state,
-                    Step6State::Scanning,
-                    "{case}: row E30"
-                );
-                assert!(!m.scanned(&node), "{case}: \"scanned\" not set");
-            }
-        }
-    }
-}
-
 /// Whole-diff r1 C1, rule 1: Refugium's own import or rescan is complete
 /// only on Core's RPC evidence: the calls returned without an error, each
 /// `rescanblockchain` pass's `stop_height` reached the `lastprocessedblock`
 /// of the `getwalletinfo` after it, item 7's rule finished with its cookie
 /// read, and the last `getwalletinfo` shows `scanning` false. Without it:
-/// Watching with the offer, nothing recorded, the pending line kept; never
-/// cleared by debug.log. A second scan of the same wallet that Core refuses
+/// Watching with the offer, nothing recorded, the pending line kept. A second scan of the same wallet that Core refuses
 /// ("Wallet is currently rescanning", RPC_WALLET_ERROR -4) is not finished.
 #[test]
 fn rescan_ruling_rpc_evidence_rule() {
@@ -1341,5 +889,46 @@ fn rescan_ruling_rpc_evidence_rule() {
             assert_eq!(s.state, Step6State::Watching, "{case}");
             assert_eq!(s.lines, [OFFER], "{case}: the offer");
         }
+    }
+}
+
+/// Brian 2026-10-21, ruling on the r1 fold's provisional rule: "Never
+/// counts". Core's debug.log is never read: beside the cookie file it shows
+/// a whole-chain scan of N that completed 1 h ago, cleanly, and only the
+/// scan record decides.
+#[test]
+fn rescan_ruling_debug_log_never_counts() {
+    for (i, (case, mark, offer)) in [
+        ("no record", None, true),
+        (
+            "an end older than 24 h",
+            Some(Mark::Ended(NOW - DAY - 1)),
+            true,
+        ),
+        ("a pending line", Some(Mark::Pending), true),
+        (
+            "an end 2 h ago (the record decides)",
+            Some(Mark::Ended(NOW - 2 * HOUR)),
+            false,
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let dir = scratch(&format!("never-counts-{i}"));
+        let cookie = dir.join(".cookie");
+        let key = key_at(&cookie);
+        write_log(&dir, &full_scan(N, NOW - HOUR));
+        let records = MemoryRecords::default();
+        match mark {
+            Some(Mark::Ended(t)) => records.record(&key, t),
+            Some(Mark::Pending) => records.pending(&key),
+            None => {}
+        }
+        assert_eq!(
+            offers_with(case, &cookie, Arc::new(records)),
+            offer,
+            "{case}"
+        );
     }
 }

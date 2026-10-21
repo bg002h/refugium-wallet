@@ -72,10 +72,6 @@ pub struct RunCall {
     /// The scan record (STOP 1 ruled): read at item 5; a pending line when
     /// an import or rescan starts, the end at row E13 (whole-diff r1 C1).
     pub(crate) records: Arc<dyn ScanRecords>,
-    /// The height of the tip the session read last (the Check's tip read):
-    /// `debug.log`'s end counts only when item 5's `lastprocessedblock` is at
-    /// or past it (whole-diff r1 C1, PROVISIONAL rule 2).
-    pub(crate) tip: Option<u64>,
     /// Whether item 3 shows the wallet-file screen before a creation.
     pub(crate) screen: bool,
     pub(crate) resume: Resume,
@@ -331,12 +327,9 @@ impl Steps<'_, '_> {
         Ok(())
     }
 
-    /// Item 5: the missing descriptors, in the export's order, and the
-    /// wallet's `lastprocessedblock` height from the same `getwalletinfo`
-    /// (the read that found `scanning` false).
-    fn item_5(&mut self) -> Step<(Vec<WatchDescriptor>, Option<u64>)> {
+    /// Item 5: the missing descriptors, in the export's order.
+    fn item_5(&mut self) -> Step<Vec<WatchDescriptor>> {
         let info = self.walletinfo()?;
-        let processed = last_processed(&info);
         let scanning = info.get("scanning").map(|r| r.get().trim().to_owned());
         if scanning.as_deref() != Some("false") {
             let p = info
@@ -353,14 +346,13 @@ impl Steps<'_, '_> {
             .iter()
             .filter_map(|d| d.get("desc").and_then(Value::as_str).map(str::to_owned))
             .collect();
-        let missing = self
+        Ok(self
             .call
             .descriptors
             .iter()
             .filter(|w| !held.contains(&w.descriptor))
             .cloned()
-            .collect();
-        Ok((missing, processed))
+            .collect())
     }
 
     /// Item 6: the import, in calls of at most [`IMPORT_BATCH`] objects.
@@ -425,27 +417,20 @@ impl Steps<'_, '_> {
         Ok(evidence)
     }
 
-    /// Whether the scan record, or for a wallet with no line in it Core's
-    /// debug.log, shows a whole-chain scan of N that ended within 24 hours
-    /// (UI §12.1 "The scan's end from earlier sessions"; whole-diff r1 C1's
-    /// hierarchy, [`scan_record::recent_scan_end`]). `processed`: item 5's
-    /// `lastprocessedblock` height. No Core call.
-    fn recent_end(&self, processed: Option<u64>) -> bool {
-        let genesis = self.call.ticket.network().genesis();
-        let synced = matches!((processed, self.call.tip), (Some(h), Some(t)) if h >= t);
+    /// Whether the scan record shows a scan of N that ended within 24 hours
+    /// (UI §12.1 "The scan's end from earlier sessions"; never while N's line
+    /// is pending; Core's debug.log is never read). No Core call.
+    fn recent_end(&self) -> bool {
         scan_record::recent_scan_end(
             self.call.records.as_ref(),
             &self.call.record_key(),
-            genesis,
             self.clock.now(),
-            synced,
         )
     }
 
     /// A scan starts (item 6's import, item 5c's rescan): N's line becomes
     /// pending, as "scanned" is cleared, until row E13 (whole-diff r1 C1: a
-    /// scan cut off, or one whose item 7 never ran, does not count, and
-    /// neither does `debug.log` meanwhile).
+    /// scan cut off, or one whose item 7 never ran, does not count).
     fn pending_start(&self) {
         self.call.records.pending(&self.call.record_key());
     }
@@ -474,13 +459,13 @@ impl Steps<'_, '_> {
     fn all(&mut self) -> Step<Outcome> {
         self.items_2_3()?;
         self.item_4()?;
-        let (missing, processed) = self.item_5()?;
+        let missing = self.item_5()?;
         if missing.is_empty() {
             if !self.call.rescan {
                 // 5a or 5b (rows E11, E12): no rescan by itself (rescan
                 // ruling 2026-10-21); an earlier session's recent end gives
                 // 5b (STOP 1 ruled); the model decides the offer.
-                let recent = !self.call.scanned && self.recent_end(processed);
+                let recent = !self.call.scanned && self.recent_end();
                 return Ok(Outcome::Watching {
                     completed: false,
                     recent,

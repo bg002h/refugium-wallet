@@ -357,13 +357,14 @@
 > is in progress", `lastprocessedblock` and, on Core 31.1 but not 26.0, `birthtime`,
 > "The start time for blocks scanning"). Brian ruled STOP 1 (2026-10-21, verbatim):
 > "Look in debug.log; time is usually recorded there. But also store time manually as
-> in A". So at item 5 the run also takes the newest end of a whole-chain scan of the
-> wallet from two sources, Refugium's **scan record** (a file in Refugium's config
-> folder, written at row E13: the time, the port, the wallet's name and the cookie
-> file; no secret) and Bitcoin Core's `debug.log`; an end within the last 24 hours
-> sets "scanned" (§12.1 "The scan's end from earlier sessions"). MD23-5's "stores
-> nothing" (§4.2.1, §10.3, §12.1) now excepts the scan record. The config folder,
-> where `debug.log` is looked for and the record's form are PROVISIONAL. A Connect to another port or cookie
+> in A". So at item 5 the run also takes the end of the wallet's last scan from
+> Refugium's **scan record** (a file in Refugium's config folder, written at row E13:
+> the time, the port, the wallet's name and the cookie file; no secret); an end
+> within the last 24 hours sets "scanned" (§12.1 "The scan's end from earlier
+> sessions"). The ruling's `debug.log` half was built and then ruled out (Brian
+> 2026-10-21, "Never counts", below). MD23-5's "stores nothing" (§4.2.1, §10.3,
+> §12.1) now excepts the scan record. The config folder and the record's form are
+> PROVISIONAL. A Connect to another port or cookie
 > file does not keep "scanned" (STOP 2, PROVISIONAL). The offer's and the note's
 > wording are PROVISIONAL. Why: the forced rescan after every Connect took 74 to 76 s
 > on signet in the walk and takes hours on mainnet, for a wallet whose scan had
@@ -383,25 +384,20 @@
 > the `lastprocessedblock` height of the `getwalletinfo` after it, item 7's rule
 > finished with its cookie read, and item 7's last `getwalletinfo` shows `scanning`
 > false. Without that evidence the run gives Watching with the offer (row E37) and the
-> pending line stays. While a pending line stands no end counts and `debug.log` is not
-> read. Core refuses a second scan of one wallet ("Wallet is currently rescanning.
-> Abort existing rescan or wait.", RPC_WALLET_ERROR, from `rescanblockchain` and
-> `importdescriptors`, v26.0 and v31.1): row R8, never a finished scan. (2) A recorded
-> end decides alone. (3) *PROVISIONAL* rule: for N with no line in the scan record, a
-> `debug.log` end counts only as a matched pair of N's own lines (N's opening `Rescan
-> started from block <genesis>`, then N's closing `Rescan completed in`, with no Core
-> start, abort, interruption or other opening of N between; other wallets' lines
-> never open, close or cancel N's pair) when that pass added no transaction (no
-> `AddToWallet <txid>  new` line of N), widened no range (no `MarkUnusedAddresses:
-> Detected a used keypool item` line of N) and shows no sign that Core dropped log
-> lines, it ended within 24 hours, and item 5's `getwalletinfo` (the read that found
-> `scanning` false) has `lastprocessedblock` at or past the tip the session read. Why
-> this rule: Core widens a descriptor's range during a scan and does not scan again
-> the blocks behind it (`MarkUnusedAddresses`, then `TopUp`, v26.0 and v31.1), which is
-> mr's reason for item 7; so one completed pass is Core's statement that the pass
-> ended, not that the wallet is complete, and a pass that found nothing and widened
-> nothing is item 7's own last pass. The alternative is "`debug.log` never counts"
-> (FOLLOWUPS `rescan-offer-provisional`).
+> pending line stays. While a pending line stands no end counts. Core refuses a second
+> scan of one wallet ("Wallet is currently rescanning. Abort existing rescan or
+> wait.", RPC_WALLET_ERROR, from `rescanblockchain` and `importdescriptors`, v26.0 and
+> v31.1): row R8, never a finished scan. (2) A recorded end decides alone. (3) A
+> wallet with no line in the scan record gets the offer. **Bitcoin Core's `debug.log`
+> is never read.** Brian ruled the fold's provisional `debug.log` rule (2026-10-21,
+> verbatim): "Never counts". It supersedes the `debug.log` half of his STOP 1 ruling
+> ("Look in debug.log; time is usually recorded there. But also store time manually
+> as in A"). Why: one completed pass in `debug.log` is Core's statement that the pass
+> ended, not that the wallet is complete (Core widens a descriptor's range during a
+> scan and does not scan again the blocks behind it: `MarkUnusedAddresses`, then
+> `TopUp`, v26.0 and v31.1, which is mr's reason for item 7), and a rule that infers
+> "found nothing" from log lines Core does not promise could fail open. The cost is
+> an extra offer after a scan Refugium did not run, which is the safe direction.
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -3743,9 +3739,8 @@ the wallet named N (`-rpcwallet` / the wallet endpoint):
      (Refugium has no record that this wallet's import or rescan ended in this
      session under a Connect to this node: the wallet was set up in an earlier
      session or through another port or cookie file, or its latest import or rescan
-     did not end without an error), and neither the scan record nor `debug.log`
-     shows a whole-chain scan of it that ended in the last 24 hours ("The scan's end
-     from earlier sessions", below). No further call: the state is Watching (item 8;
+     did not end without an error), and the scan record shows no end of its scan in
+     the last 24 hours ("The scan's end from earlier sessions", below). No further call: the state is Watching (item 8;
      row E11) with the **rescan offer**: under "Watching", in amber, "Refugium has no
      record that Bitcoin Core finished a scan of the chain for this setup's wallet in
      this session or the last 24 hours. If a scan was cut short, amounts and
@@ -3757,8 +3752,8 @@ the wallet named N (`-rpcwallet` / the wallet endpoint):
      Balance's reads and the kept results go on as after row E12. *PROVISIONAL*
      wording (FOLLOWUPS `rescan-offer-provisional`).
    - 5b. The run did not start from "Rescan the chain", and "scanned" holds, or the
-     scan record or `debug.log` shows a whole-chain scan of N that ended in the last
-     24 hours, which sets "scanned": the state is Watching (item 8; row E12), with no
+     scan record shows an end of N's scan in the last 24 hours, which sets
+     "scanned": the state is Watching (item 8; row E12), with no
      offer.
    - 5c. The run started from "Rescan the chain" (row E35): Refugium clears
      "scanned", then `rescanblockchain` with no arguments (it starts at height 0:
@@ -3828,9 +3823,10 @@ display at all, so an import or rescan that takes hours does not look like a han
 
 **The scan's end from earlier sessions** [D24-E6] (Brian's ruling of STOP 1, 2026-10-21,
 verbatim: "Look in debug.log; time is usually recorded there. But also store time
-manually as in A"). At item 5, when nothing is missing, the run did not start from
-"Rescan the chain" and "scanned" does not hold, the run reads two sources before it
-picks 5a or 5b. Neither is a Core call.
+manually as in A"; its `debug.log` half superseded by his ruling of the same day,
+"Never counts"). At item 5, when nothing is missing, the run did not start from
+"Rescan the chain" and "scanned" does not hold, the run reads the scan record before
+it picks 5a or 5b. It is not a Core call. Bitcoin Core's `debug.log` is never read.
 
 - **The scan record.** The file `scan-records` in Refugium's config folder
   (*PROVISIONAL*: Linux and other Unix `$XDG_CONFIG_HOME/refugium/`, or
@@ -3844,49 +3840,16 @@ picks 5a or 5b. Neither is a Core call.
   any end; only row E13 (Core's RPC evidence, item 7) replaces it with the end, and
   nothing else writes the file [D24-E6, whole-diff r1 C1]. A scan that a restart, an
   abort, a closed or crashed Refugium or a Core refusal cut off, or one without that
-  evidence (row E37), leaves the pending line, so neither an earlier end nor
-  `debug.log` counts for N until a later run of Refugium's reaches row E13. It holds no secret and no name (N is
+  evidence (row E37), leaves the pending line, so no earlier end counts for N until
+  a later run of Refugium's reaches row E13. It holds no secret and no name (N is
   `watch-` and 8 characters of the set id, item 1). When it cannot be read or
   written, Refugium goes on without it and says nothing.
-- **Bitcoin Core's `debug.log`.** *PROVISIONAL*: the file `debug.log` in the folder
-  of the latest Connect's cookie file (Core puts both in the network's data
-  directory by default; a `-debuglogfile` or `-rpccookiefile` setting elsewhere is
-  not followed). Core 26.0 and 31.1 write, for each scan of a wallet, prefixed with
-  the time and `[<N>]` (`src/wallet/wallet.cpp` at v31.1 L1871, L1997, L2000 and
-  L2003; at v26.0 L1840, L1958, L1961 and L1964; run on regtest on both, and seen in
-  the signet walk's log): `Rescan started from block <hash>... (<variant>)`, then one
-  of `Rescan completed in <n>ms`, `Rescan aborted at block …` or `Rescan interrupted
-  by shutdown request at block …`; each Core start writes a line with `Bitcoin Core
-  version v`. For example: `2026-10-21T06:27:26Z [watch-c28a084c] Rescan completed in
-  74033ms`. Only N's latest whole-chain scan counts: its `Rescan started from block`
-  line names the network's genesis block (signet
-  `00000008819873e925422c1ff0f99f7cc9bbb232af63a077a480a3633bee1ef6`; an import with
-  timestamp 0 and `rescanblockchain` with no arguments both start there), and its
-  end is N's next `Rescan completed` line when no Core start, abort or interruption
-  line comes first, and no other opening of N; the end's time is that line's time
-  (UTC). Lines of other wallets never open, close or cancel N's pair. A whole-chain
-  scan a restart, a crash or an abort cut off therefore has no end, and it cancels any
-  earlier end (it may have added descriptors the earlier scan did not cover). A
-  load-time catch-up scan starts at a later block and neither counts nor cancels.
-  *PROVISIONAL* [whole-diff r1 C1]: the pass counts only when no line of N between its
-  opening and its closing is `AddToWallet <txid>  new…` (Core 26.0 `wallet.cpp`
-  L1133, 31.1 L1109: it added a transaction, which is what raises `txcount`) or
-  `MarkUnusedAddresses: Detected a used keypool item …` (`scriptpubkeyman.cpp` v26.0
-  L2207, v31.1 L1073: it widened a descriptor's range), and no line between them
-  starts with `[*]` or says `Excessive logging detected from` or `Restarting logging
-  from` (Core 31.1 drops lines of a source over 1 MiB an hour and marks the log so,
-  `src/logging.cpp`). A pass that fails this is not an end and cancels earlier ends
-  like a cut one. When the file cannot be read (a node on another computer, its
-  permissions, no such file), it gives no end, and Refugium says nothing.
-- **Which counts** [whole-diff r1 C1]. A pending line for N: no end counts (item 5a).
-  An end on record for N: it alone is the scan's end, and `debug.log` is not read.
-  No line for N (*PROVISIONAL*): `debug.log`'s end, and only when item 5's
-  `getwalletinfo` (the read that found `scanning` false) has a `lastprocessedblock`
-  `height` at or past the tip the session read last (the Check's tip read); else
-  none. The end is **recent** when it is not after now and at most 24 hours (86,400
-  seconds) before now, by this computer's clock when item 5 runs (Brian's "within 24
-  hours", binding). A recent end gives item 5b and sets "scanned" with the run's port
-  and cookie file (no record is written); otherwise item 5a.
+- **Which counts** [whole-diff r1 C1]. A pending line for N, or no line: no end
+  (item 5a). An end: it is the scan's end. The end is **recent** when it is not after
+  now and at most 24 hours (86,400 seconds) before now, by this computer's clock when
+  item 5 runs (Brian's "within 24 hours", binding). A recent end gives item 5b and
+  sets "scanned" with the run's port and cookie file (no record is written);
+  otherwise item 5a.
 
 **Core errors in step 6.** Every Core call of items 2 to 7 has no read timeout
 (§4.2.1): Refugium waits as long as the call runs. Its replies, and the states they
@@ -3918,8 +3881,8 @@ Terms:
     file (STOP 2, *PROVISIONAL*); cleared when an import starts (item 6) or a rescan
     starts (item 5c); rows E18 and E25 leave it. It does not hold when the session
     starts; item 5 also sets it, with the run's port and cookie file, when the scan
-    record or `debug.log` shows a whole-chain scan of N that ended in the last 24
-    hours (STOP 1, ruled; "The scan's end from earlier sessions").
+    record shows an end of N's scan in the last 24 hours (STOP 1, ruled; "The scan's
+    end from earlier sessions").
 - **Kept results**: §4.2.1's "step 6's kept results".
 
 | Row | Before | Event | After | Screen and text | Session facts | Step 5 and 6 results |
@@ -3970,12 +3933,12 @@ default scan reaches "e_hi at this tip and horizon", as its `epochs` line says).
 | 4 | gives no seat check | warning | "Checked, not every seat tied" |
 | 4 | copies the seat check with "`--seat-check`" and backticks | default | stripped before parsing |
 | 5 | runs Check with the node not Synced | refusal | Check is disabled: "Check waits for a synced node (Node: <state>)." |
-| 6 | already restored this setup in an earlier session | default | wallet N is loaded and nothing is imported again; when the scan record or `debug.log` shows a whole-chain scan of N that ended in the last 24 hours, Watching with no offer (item 5b); otherwise Watching with the rescan offer (item 5a, row E11), and nothing rescans unless the holder presses "Rescan the chain" (rows E35, E36 and E13) [D24-E6] |
+| 6 | already restored this setup in an earlier session | default | wallet N is loaded and nothing is imported again; when the scan record shows an end of N's scan in the last 24 hours, Watching with no offer (item 5b); otherwise Watching with the rescan offer (item 5a, row E11), and nothing rescans unless the holder presses "Rescan the chain" (rows E35, E36 and E13) [D24-E6] |
 | 6 | declines the offer: presses Continue, or leaves it | default | Watching goes on; Balance reads and shows amounts with the offer note (§12.2 "The offer note"); the offer stays on step 6 until a scan ends in this session [D24-E6] |
 | 6 | presses "Rescan the chain" | default | one run: items 2 to 5, then exactly one `rescanblockchain` with no arguments and item 7's passes, with the rescan text and the elapsed-time display (rows E35, E36); Watching with no offer when it ends without an error (row E13) [D24-E6] |
 | 6 | reopens Refugium while Core still scans from an earlier session | default | the run ends in Scanning (item 5, row E30); "Check again" after the scan ends gives Watching with the rescan offer (item 5a) [D24-E6] |
 | 6 | has a wallet N on the node made by something else | refusal | "Wallet unusable" if it can hold keys; if it is watch-only, its extra descriptors are left and ignored by §12.2 (its amounts count only this export's descriptors; the `getbalances` check line names the rest) |
-| 6 | closes Refugium during the import or the rescan | warning | Core finishes or stops the scan; the next session's run ends in Scanning while Core still scans (row E30), and otherwise gives Watching with the rescan offer (item 5a), even when `debug.log` shows the scan completed: the scan record's pending line stands until a run of Refugium's reaches row E13 (whole-diff r1 C1); the offer's text says a cut-short scan can miss payments [D24-E6] |
+| 6 | closes Refugium during the import or the rescan | warning | Core finishes or stops the scan; the next session's run ends in Scanning while Core still scans (row E30), and otherwise gives Watching with the rescan offer (item 5a), even when Core finished the scan (its `debug.log` is never read): the scan record's pending line stands until a run of Refugium's reaches row E13 (whole-diff r1 C1); the offer's text says a cut-short scan can miss payments [D24-E6] |
 | 6 | goes back to steps 1 to 4 while step 6 runs (for example, to add seat checks after "Checked, not every seat tied") | refusal | the inputs, Check and "Watch this setup" are disabled with the run's line until the run ends (row E2) |
 | 6 | reads the wallet-file screen (item 3) and presses "Back" | default | the run ends with no call and no wallet; step 6 offers "Watch this setup" again (row E8) |
 | 5 | after watching one setup, types another card and presses Check | refusal | the Check runs; "Watch this setup" is disabled with the one-setup text (row E29); the first setup's Balance shows the check-again text (row E1) until its own inputs are typed and checked again |

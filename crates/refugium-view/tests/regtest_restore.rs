@@ -67,10 +67,9 @@ fn regtest_restore_second_session_offers() {
         return;
     };
     let _first = first_session(&r);
-    // No earlier end to find: debug.log moved away (Core keeps writing to
-    // the moved file) and the new session's scan record is empty (STOP 1
-    // ruled; regtest_rescan_ruling_earlier_session_sources has the rest).
-    move_debug_log(&r);
+    // No earlier end to find: the new session's scan record is empty, and
+    // Core's debug.log, which shows session 1's scan, never counts (Brian
+    // 2026-10-21; regtest_rescan_ruling_earlier_session_sources has the rest).
     let mut s = Session::new(&r);
     s.check();
     s.watch();
@@ -203,8 +202,8 @@ fn regtest_scanning_ends_run() {
             "Bitcoin Core is already scanning the chain for this setup's wallet (not started by this run): "
         ));
         // After the scan ends, "Check again": Watching with no rescan by
-        // itself; that whole-chain scan ended moments ago and debug.log
-        // shows it, so no offer either (item 5b; STOP 1 ruled).
+        // itself; Refugium did not run that scan, so it is not on record,
+        // and debug.log never counts: the offer (item 5a).
         s.log.lock().unwrap().clear();
         s.run(|m, n| m.begin_again(n));
         assert!(
@@ -212,9 +211,10 @@ fn regtest_scanning_ends_run() {
             "no rescan"
         );
         assert_eq!(s.state(), Step6State::Watching);
-        assert!(
-            s.m.step6(&s.node, Duration::ZERO).lines.is_empty(),
-            "no offer: debug.log shows the scan's end"
+        assert_eq!(
+            s.m.step6(&s.node, Duration::ZERO).lines,
+            [refugium_view::restore::OFFER_TEXT],
+            "the offer: a scan not on record"
         );
         return;
     }
@@ -329,13 +329,6 @@ fn regtest_wallet_unusable() {
 
 // ---- rescan ruling 2026-10-21 (UI erratum D24-E6) ------------------------------------
 
-/// Move Core's debug.log away; Core keeps writing to the moved file, so
-/// Refugium finds no debug.log beside the cookie file.
-fn move_debug_log(r: &Regtest) {
-    let log = r.datadir.join("regtest").join("debug.log");
-    std::fs::rename(&log, log.with_extension("moved")).unwrap();
-}
-
 /// Step 6 at Watching with no offer: no text, no button.
 fn assert_watching_no_offer(case: &str, s: &Session) {
     let s6 = s.m.step6(&s.node, Duration::ZERO);
@@ -390,9 +383,8 @@ fn regtest_rescan_ruling_offer_then_one_rescan() {
         return;
     };
     drop(first_session(&r));
-    // A new session with no earlier end to find (debug.log moved away, an
-    // empty scan record): Watching with the offer.
-    move_debug_log(&r);
+    // A new session with no earlier end to find (an empty scan record):
+    // Watching with the offer.
     let mut s = Session::new(&r);
     s.check();
     s.watch();
@@ -422,13 +414,14 @@ fn regtest_rescan_ruling_offer_then_one_rescan() {
     assert_watching_no_offer("after the rescan", &s);
 }
 
-/// STOP 1 ruled (rescan ruling 2026-10-21): an earlier session's scan end,
-/// from Refugium's scan record and from Core's own debug.log; each alone
-/// gives no offer, and neither gives the offer.
+/// STOP 1 ruled (rescan ruling 2026-10-21): an earlier session's scan end
+/// from Refugium's scan record gives no offer; with no record the offer
+/// shows although Core's own debug.log shows the scan completed (Brian
+/// 2026-10-21: debug.log "Never counts").
 #[test]
 #[ignore = "needs Bitcoin Core: scripts/regtest.sh"]
 fn regtest_rescan_ruling_earlier_session_sources() {
-    use refugium_view::restore::scan_record::{self, FileRecords, RecordKey, ScanRecords};
+    use refugium_view::restore::scan_record::{FileRecords, RecordKey, ScanRecords};
     let Some(r) = Regtest::start("rescan-sources") else {
         return;
     };
@@ -438,8 +431,6 @@ fn regtest_rescan_ruling_earlier_session_sources() {
         cookie_file: r.cookie(),
         wallet: N.to_owned(),
     };
-    let log = r.datadir.join("regtest").join("debug.log");
-    let genesis = r.cli(&["getblockhash", "0"]);
     // Session 1, with the file store: the import ends (row E13).
     let mut s = Session::new(&r);
     s.m.set_scan_records(std::sync::Arc::new(FileRecords::at(file.clone())));
@@ -450,10 +441,10 @@ fn regtest_rescan_ruling_earlier_session_sources() {
         FileRecords::at(file.clone()).last(&key).is_some(),
         "the scan record holds the import's end"
     );
-    let text = std::fs::read_to_string(&log).unwrap();
+    let text = std::fs::read_to_string(r.datadir.join("regtest").join("debug.log")).unwrap();
     assert!(
-        scan_record::log_scan_end(&text, N, &genesis).is_some(),
-        "Core logged a whole-chain scan of {N}"
+        text.contains(&format!("[{N}] Rescan completed in")),
+        "Core logged the scan's end beside the cookie file"
     );
     drop(s);
     let session = |records: Option<&std::path::Path>| {
@@ -469,112 +460,15 @@ fn regtest_rescan_ruling_earlier_session_sources() {
         );
         t
     };
-    // Session 2, no record: debug.log alone.
-    let t = session(None);
-    assert_watching_no_offer("session 2, debug.log", &t);
-    drop(t);
-    // debug.log moved away (Core keeps writing to the moved file).
-    std::fs::rename(&log, log.with_extension("moved")).unwrap();
-    // Session 3: the scan record alone.
+    // Session 2: the scan record.
     let t = session(Some(&file));
-    assert_watching_no_offer("session 3, the scan record", &t);
+    assert_watching_no_offer("session 2, the scan record", &t);
     drop(t);
-    // Session 4: neither: the offer.
+    // Session 3: no record, debug.log beside the cookie file: the offer.
     let t = session(None);
     assert_eq!(
         t.m.step6(&t.node, Duration::ZERO).lines,
         [refugium_view::restore::OFFER_TEXT],
-        "session 4: the offer"
+        "session 3: the offer; debug.log never counts"
     );
-}
-
-/// Whole-diff r1 C1 (PROVISIONAL rule): with no scan record line for N, a
-/// debug.log end counts only when that whole-chain pass added no
-/// transaction to N. On a real Core: an import whose own pass finds a
-/// payment (Core's `[N] AddToWallet <txid>  new` line) does not count, and
-/// item 7's further pass, which adds nothing, does.
-#[test]
-#[ignore = "needs Bitcoin Core: scripts/regtest.sh"]
-fn regtest_rescan_ruling_log_pass_rule() {
-    use refugium_view::restore::scan_record;
-    let Some(r) = Regtest::start("rescan-pass-rule") else {
-        return;
-    };
-    let log = r.datadir.join("regtest").join("debug.log");
-    let genesis = r.cli(&["getblockhash", "0"]);
-    // Session 1 creates N; take its first descriptor's address at index 0,
-    // then remove N so that the next import meets a payment it never saw.
-    drop(first_session(&r));
-    let listed: Value =
-        serde_json::from_str(&r.cli(&[&format!("-rpcwallet={N}"), "listdescriptors"])).unwrap();
-    let desc = listed["descriptors"][0]["desc"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    let addrs: Value = serde_json::from_str(&r.cli(&["deriveaddresses", &desc, "[0,0]"])).unwrap();
-    let addr = addrs[0].as_str().unwrap().to_owned();
-    r.cli(&["unloadwallet", N]);
-    std::fs::remove_dir_all(r.datadir.join("regtest").join("wallets").join(N)).unwrap();
-    r.cli(&["createwallet", "funder"]);
-    let f = r.cli(&["-rpcwallet=funder", "getnewaddress"]);
-    r.cli(&["generatetoaddress", "101", &f]);
-    r.cli(&["-rpcwallet=funder", "sendtoaddress", &addr, "1.0"]);
-    r.mine(1);
-    // Session 2: N created again; the import's pass finds the payment, so
-    // item 7 makes exactly one further pass, which finds nothing new.
-    let mut s = Session::new(&r);
-    s.check();
-    s.watch_through();
-    assert_watching_no_offer("session 2", &s);
-    let passes = s
-        .methods()
-        .iter()
-        .filter(|m| **m == Method::RescanBlockchain)
-        .count();
-    assert_eq!(passes, 1, "item 7's one further pass: {:?}", s.methods());
-    drop(s);
-    let text = std::fs::read_to_string(&log).unwrap();
-    let ends: Vec<usize> = text
-        .match_indices(&format!("[{N}] Rescan completed in"))
-        .map(|(i, _)| i)
-        .collect();
-    assert!(
-        ends.len() >= 3,
-        "session 1's import, session 2's import and item 7's pass"
-    );
-    let import_end = ends[ends.len() - 2];
-    let upto = import_end + text[import_end..].find('\n').unwrap() + 1;
-    let import_part = &text[..upto];
-    let pass_start = import_part
-        .rfind(&format!("[{N}] Rescan started from block {genesis}"))
-        .unwrap();
-    assert!(
-        import_part[pass_start..].contains(&format!("[{N}] AddToWallet "))
-            && import_part[pass_start..].contains("  new "),
-        "Core logged the payment as new inside the import's pass"
-    );
-    assert!(
-        import_part[pass_start..].contains(&format!(
-            "[{N}] MarkUnusedAddresses: Detected a used keypool item"
-        )),
-        "Core logged the range widening inside the import's pass"
-    );
-    assert_eq!(
-        scan_record::log_scan_end(import_part, N, &genesis),
-        None,
-        "the import's pass added a transaction: it does not count"
-    );
-    assert!(
-        scan_record::log_scan_end(&text, N, &genesis).is_some(),
-        "item 7's pass added nothing: it counts"
-    );
-    // Session 3, no record: debug.log's item 7 pass gives no offer.
-    let mut t = Session::new(&r);
-    t.check();
-    t.watch();
-    assert!(
-        !t.methods().contains(&Method::RescanBlockchain),
-        "no rescan by itself"
-    );
-    assert_watching_no_offer("session 3, debug.log", &t);
 }
