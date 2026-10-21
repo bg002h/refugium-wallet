@@ -1068,3 +1068,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: ownerless
 - Source: whole-diff r1, `design/agent-reports/whole-diff-walk1-nits.md` (full text there); not fixed. Its I-1 and I-2 are folded in PR 41 (`design/agent-reports/walk1-nits-r1-fold.md`).
 - M-1 [spec] (D24-E8's "the last line of the first panel below" is a `warning:` line, not verify's `verify: passed, but …` line, when verify also writes to stderr), M-2 [spec] (D24-E5 still marked PROVISIONAL in SPEC_ui_refugium_wallet.md though ratified), M-3 [build] (N-2 drops the repeat on exact equality only; §12.2 item 4 still repeats the Run's line), N-1 [build] (the narrow layout's content height leaves up to a window's height of blank page under a short step, by design): see the report.
+
+## walk1-nits-r2-deferred-minors
+
+- Tier: build (signet walk 1 nits, PR 41)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: review r2, `design/agent-reports/whole-diff-walk1-nits-r2.md` (full text there); not fixed.
+- M-1 [build, fold] (the "stays scrolled when resizing within narrow" case covers Create only; a mutant removing Restore's scrolled guard survives; add the Restore case), M-2 [process] (the r2 brief's I-2 check was worded backwards; code and fold follow §12.2, no build effect): see the report.
