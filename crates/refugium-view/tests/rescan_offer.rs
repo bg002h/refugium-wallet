@@ -24,7 +24,7 @@ use refugium_node::job::JobKind;
 use refugium_node::node::{Network, Node, NodeState};
 use refugium_view::balance::BalanceModel;
 use refugium_view::restore::scan_record::{
-    ConfigEnv, ConfigOs, FileRecords, MemoryRecords, RecordKey, ScanRecords, record_path,
+    ConfigEnv, ConfigOs, FileRecords, Mark, MemoryRecords, RecordKey, ScanRecords, record_path,
 };
 use refugium_view::restore::{self, Amounts, RestoreModel, Step6State};
 use watch_support::*;
@@ -425,6 +425,38 @@ fn write_log(dir: &Path, text: &str) {
     fs::write(dir.join("debug.log"), text).unwrap();
 }
 
+/// Core's `AddToWallet` line for `wallet` at `t`, `new` when the transaction
+/// was not in the wallet before (the signet walk's log, verbatim but for the
+/// time and the wallet: `"AddToWallet %s  %s%s %s"`, Core 31.1 `wallet.cpp`
+/// L1109).
+fn add_to_wallet(wallet: &str, t: u64, new: bool) -> String {
+    format!(
+        "{} [{wallet}] AddToWallet cd10db7177f018053ebd79d18c003efbf6b8234c502a43f36b92062f4e3ef499  {} \
+         Confirmed (block=000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514, \
+         height=325135, index=8)\n",
+        iso(t),
+        if new { "new" } else { "" }
+    )
+}
+
+/// [`full_scan`] with `extra` (whole lines) just before its end's mempool
+/// line, inside the pass.
+fn scan_with(wallet: &str, end: u64, extra: &str) -> String {
+    let mempool = format!("{} [{wallet}] Scanning current mempool", iso(end));
+    full_scan(wallet, end).replacen(&mempool, &format!("{extra}{mempool}"), 1)
+}
+
+/// Whole-diff r1 C1: the record's lines for `key` after the run's import
+/// started (the file store's text).
+fn pending_line(key: &RecordKey) -> String {
+    format!(
+        "pending\t{}\t{}\t{}\n",
+        key.port,
+        key.wallet,
+        key.cookie_file.display()
+    )
+}
+
 /// A new session's model with `records`, Checked and watched on the node
 /// whose cookie file is `cookie`: whether step 6 offers a rescan (and no
 /// rescanblockchain either way).
@@ -654,16 +686,22 @@ fn rescan_ruling_both_older_offers() {
             true,
         ),
         (
-            "record older, log 1 h: the newest wins",
+            "record older, log 1 h: the record decides alone (whole-diff r1 C1)",
             NOW - DAY - HOUR,
             NOW - HOUR,
+            true,
+        ),
+        (
+            "log older, record 1 h: the record decides",
+            NOW - HOUR,
+            NOW - DAY - HOUR,
             false,
         ),
         (
-            "log older, record 1 h: the newest wins",
-            NOW - HOUR,
+            "record older, log 1 h and that pass added a transaction: the record decides",
             NOW - DAY - HOUR,
-            false,
+            NOW - HOUR,
+            true,
         ),
     ]
     .into_iter()
@@ -671,7 +709,12 @@ fn rescan_ruling_both_older_offers() {
     {
         let dir = scratch(&format!("both-{i}"));
         let cookie = dir.join(".cookie");
-        write_log(&dir, &full_scan(N, log));
+        let text = if case.contains("added a transaction") {
+            scan_with(N, log, &add_to_wallet(N, log - 1, true))
+        } else {
+            full_scan(N, log)
+        };
+        write_log(&dir, &text);
         assert_eq!(
             offers_with(case, &cookie, memory_with(&key_at(&cookie), Some(record))),
             offer,
@@ -746,18 +789,44 @@ fn rescan_ruling_record_written_on_success_only() {
         "a found end writes nothing"
     );
 
-    // Not written: a cut-off scan.
+    // Not written: a cut-off scan, or one whose item 7 did not end without
+    // an error; its pending line stays (whole-diff r1 C1 and I1).
     for case in [
         "Core stops during the rescan (R4)",
         "Core restarts before item 7's cookie read (R13)",
         "abortrescan (R8)",
         "an import that fails (E14)",
+        "an import, then Core stops during item 7's rescanblockchain (R4)",
+        "an import, then Core restarts before item 7's cookie read (R13)",
     ] {
         let records = Arc::new(MemoryRecords::default());
         let (mut node, sc) = connected();
         let mut m = restore_set();
         m.set_scan_records(records.clone());
-        if case.contains("E14") {
+        if case.starts_with("an import, then") {
+            // An earlier end on record: the import's start makes it pending.
+            records.record(&key, NOW - HOUR);
+            check_fast(&mut m, &mut node, &sc);
+            listed(&sc);
+            items_4_5(&sc, &[]);
+            sc.reply(Method::GetWalletInfo, walletinfo(0));
+            sc.reply(Method::ImportDescriptors, import_ok(descriptors().len()));
+            // The import found transactions: item 7 makes a further pass.
+            sc.reply(Method::GetWalletInfo, walletinfo(2));
+            if case.contains("R4") {
+                sc.fail(Method::RescanBlockchain, Failure::NoReply);
+            } else {
+                sc.reply(Method::RescanBlockchain, rescan_ok());
+                sc.reply(Method::GetWalletInfo, walletinfo(2));
+                sc.cookie_check(Err(Failure::CookieChanged));
+            }
+            watch(&mut m, &mut node, &sc);
+            assert!(
+                sc.calls().contains(&Method::RescanBlockchain),
+                "{case}: item 7's pass reached: {:?}",
+                sc.calls()
+            );
+        } else if case.contains("E14") {
             records.record(&key, NOW - HOUR);
             check_fast(&mut m, &mut node, &sc);
             listed(&sc);
@@ -797,5 +866,480 @@ fn rescan_ruling_record_written_on_success_only() {
         }
         assert_ne!(m.step6(&node, Z).state, Step6State::Watching, "{case}");
         assert_eq!(records.last(&key), None, "{case}: nothing recorded");
+        assert_eq!(
+            records.mark(&key),
+            Some(Mark::Pending),
+            "{case}: the pending line stays"
+        );
+    }
+}
+
+/// Whole-diff r1 C1, scenario 1: Refugium is closed (or crashes) during the
+/// import, Core finishes it and debug.log shows a whole-chain scan of N that
+/// ended within 24 hours, but item 7 never ran in Refugium. The import's
+/// start left a pending line, so the next session offers.
+#[test]
+fn rescan_ruling_pending_app_closed_mid_import_offers() {
+    let dir = scratch("pending-closed");
+    let cookie = dir.join(".cookie");
+    let key = key_at(&cookie);
+    let file = dir.join("config").join("refugium").join("scan-records");
+    // An earlier session's end on record, 2 h ago.
+    FileRecords::at(file.clone()).record(&key, NOW - 2 * HOUR);
+    // Session 1: the import's call is in flight (held) when Refugium closes:
+    // the file is as it was when the call went out.
+    let (mut node, sc) = node_at(&cookie);
+    let mut m = restore_set();
+    m.set_scan_records(Arc::new(FileRecords::at(file.clone())));
+    check_fast(&mut m, &mut node, &sc);
+    listed(&sc);
+    items_4_5(&sc, &[]);
+    sc.reply(Method::GetWalletInfo, walletinfo(0));
+    let go = sc.hold();
+    sc.fail(Method::ImportDescriptors, Failure::NoReply);
+    let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
+    live.wait_call(&sc, Method::ImportDescriptors, &mut m, Z);
+    assert_eq!(
+        fs::read_to_string(&file).unwrap(),
+        format!("refugium scan records 1\n{}", pending_line(&key)),
+        "the import's start replaced the end by a pending line"
+    );
+    // Refugium is gone; the worker thread is let go and never finished.
+    drop(go);
+    drop(live);
+    drop(m);
+    drop(node);
+    // Core's log: the import's pass and, to be sure the pending line alone
+    // decides, a later whole-chain pass that added nothing (it would count
+    // without the pending line: the control case).
+    let log = format!(
+        "{}{}",
+        scan_with(
+            N,
+            NOW - 2 * HOUR + 100,
+            &add_to_wallet(N, NOW - 2 * HOUR + 90, true)
+        ),
+        full_scan(N, NOW - HOUR)
+    );
+    write_log(&dir, &log);
+    assert!(
+        !offers_with(
+            "control: the same log, no record",
+            &cookie,
+            Arc::new(MemoryRecords::default())
+        ),
+        "control"
+    );
+    // Session 2, within 24 h: the pending line stands, so the offer shows.
+    assert!(
+        offers_with(
+            "the next session, the pending line left",
+            &cookie,
+            Arc::new(FileRecords::at(file.clone()))
+        ),
+        "the offer"
+    );
+    assert_eq!(
+        FileRecords::at(file).mark(&key),
+        Some(Mark::Pending),
+        "the offer writes nothing"
+    );
+}
+
+/// Whole-diff r1 C1, scenario 2: Core stops after the import returns and
+/// before item 7's first call (row E18 on its `getwalletinfo`); debug.log
+/// shows the import's whole-chain scan completed. Reconnect, Check and
+/// "Watch this setup" in the same session offer, and so does the next
+/// session.
+#[test]
+fn rescan_ruling_pending_core_stopped_before_item7_offers() {
+    let dir = scratch("pending-core-stopped");
+    let cookie = dir.join(".cookie");
+    let key = key_at(&cookie);
+    let file = dir.join("config").join("refugium").join("scan-records");
+    write_log(&dir, &full_scan(N, NOW - HOUR));
+    let (mut node, sc) = node_at(&cookie);
+    let mut m = restore_set();
+    m.set_scan_records(Arc::new(FileRecords::at(file.clone())));
+    check_fast(&mut m, &mut node, &sc);
+    listed(&sc);
+    items_4_5(&sc, &[]);
+    sc.reply(Method::GetWalletInfo, walletinfo(0));
+    sc.reply(Method::ImportDescriptors, import_ok(descriptors().len()));
+    sc.fail(Method::GetWalletInfo, Failure::NoReply);
+    watch(&mut m, &mut node, &sc);
+    assert_eq!(node.state().name(), "Node not reachable", "row E18");
+    assert_eq!(
+        FileRecords::at(file.clone()).mark(&key),
+        Some(Mark::Pending),
+        "the pending line stays"
+    );
+    // Same session: Core back, Reconnect, Check, "Watch this setup".
+    reconnect(&mut node);
+    let before = check_and_watch(&mut m, &mut node, &sc);
+    assert_offer("same session, after Reconnect", &m, &node, &sc, before);
+    // Next session, within 24 h.
+    assert!(
+        offers_with("the next session", &cookie, Arc::new(FileRecords::at(file))),
+        "the offer"
+    );
+}
+
+/// Whole-diff r1 C1, the open point decided (PROVISIONAL): a debug.log end
+/// with no scan record line for N (for example the holder's own
+/// `rescanblockchain`) counts only when that whole-chain pass added no
+/// transaction to N and Core dropped no log line while it ran: item 7's own
+/// stopping pass. The latest whole-chain pass decides.
+#[test]
+fn rescan_ruling_log_pass_rule() {
+    let none = || Arc::new(MemoryRecords::default()) as Arc<dyn ScanRecords>;
+    let e = NOW - HOUR;
+    let new = add_to_wallet(N, e - 1, true);
+    let cases: Vec<(&str, String, bool)> = vec![
+        (
+            "a hand rescan (one pass) that added nothing",
+            full_scan(N, e),
+            false,
+        ),
+        (
+            "a hand rescan that added a transaction",
+            scan_with(N, e, &new),
+            true,
+        ),
+        (
+            "the import's pass added transactions, item 7 never ran",
+            scan_with(N, e, &format!("{new}{}", add_to_wallet(N, e - 1, true))),
+            true,
+        ),
+        (
+            "the import's pass added, then item 7's pass added nothing",
+            format!(
+                "{}{}",
+                scan_with(N, e - 200, &add_to_wallet(N, e - 201, true)),
+                full_scan(N, e)
+            ),
+            false,
+        ),
+        (
+            "a pass that added nothing, then one that added a transaction",
+            format!("{}{}", full_scan(N, e - 200), scan_with(N, e, &new)),
+            true,
+        ),
+        (
+            "a pass that only saw transactions already in the wallet",
+            scan_with(N, e, &add_to_wallet(N, e - 1, false)),
+            false,
+        ),
+        (
+            "a transaction updated, not new (`update`)",
+            scan_with(
+                N,
+                e,
+                &add_to_wallet(N, e - 1, false).replace("  ", "  update"),
+            ),
+            false,
+        ),
+        (
+            "new and updated at once (`newupdate`)",
+            scan_with(N, e, &new.replace("  new", "  newupdate")),
+            true,
+        ),
+        (
+            "another wallet's new transaction during N's pass",
+            scan_with(N, e, &add_to_wallet(OTHER_N, e - 1, true)),
+            false,
+        ),
+        (
+            "a new transaction after the pass ended (a payment seen live)",
+            format!("{}{}", full_scan(N, e), add_to_wallet(N, e + 5, true)),
+            false,
+        ),
+        (
+            "with -logthreadnames, a new transaction inside the pass",
+            scan_with(N, e, &new.replace("Z [", "Z [scheduler] [")),
+            true,
+        ),
+        (
+            "Core's rate limit dropped lines during the pass ([*] prefix)",
+            scan_with(
+                N,
+                e,
+                &format!(
+                    "[*] {} [Warning] Excessive logging detected from wallet/wallet.cpp:1109 (AddToWallet): >1048576 bytes logged during the last time window of 3600s. Suppressing logging to disk from this source location until time window resets. Console logging unaffected. Last log entry.\n",
+                    iso(e - 2)
+                ),
+            ),
+            true,
+        ),
+        (
+            "Core's rate limit restarted logging during the pass",
+            scan_with(
+                N,
+                e,
+                &format!(
+                    "{} [Warning] Restarting logging from wallet/wallet.cpp:1109 (AddToWallet): 2000 bytes were dropped during the last 3600s.\n",
+                    iso(e - 2)
+                ),
+            ),
+            true,
+        ),
+        (
+            "interleaved: another wallet's pass completes while N's is cut off by a restart",
+            {
+                let other = full_scan(OTHER_N, e);
+                let ours = full_scan(N, e - 30);
+                let start: String = ours.lines().take(3).map(|l| format!("{l}\n")).collect();
+                format!(
+                    "{start}{}{} Bitcoin Core version v31.1.0 (release build)\n{} [{N}] Rescan completed in           12ms\n",
+                    other
+                        .lines()
+                        .take(3)
+                        .map(|l| format!("{l}\n"))
+                        .collect::<String>(),
+                    iso(e - 10),
+                    iso(e)
+                ) + &other
+                    .lines()
+                    .skip(3)
+                    .map(|l| format!("{l}\n"))
+                    .collect::<String>()
+            },
+            true,
+        ),
+        (
+            "interleaved: both wallets' passes complete, lines mixed",
+            {
+                let ours: Vec<String> = full_scan(N, e).lines().map(str::to_owned).collect();
+                let other: Vec<String> = full_scan(OTHER_N, e).lines().map(str::to_owned).collect();
+                ours.iter()
+                    .zip(other.iter())
+                    .map(|(a, b)| format!("{b}\n{a}\n"))
+                    .collect()
+            },
+            false,
+        ),
+        (
+            "a pass that widened a range (MarkUnusedAddresses), no new transaction",
+            scan_with(
+                N,
+                e,
+                &format!(
+                    "{} [{N}] MarkUnusedAddresses: Detected a used keypool item at index 0, mark all keypool items up to this item as used\n",
+                    iso(e - 1)
+                ),
+            ),
+            true,
+        ),
+        (
+            "the rate limit's lines before the pass started",
+            format!(
+                "[*] {} [Warning] Excessive logging detected from net.cpp:1 (X): >1048576 bytes logged during the last time window of 3600s.\n{} [Warning] Restarting logging from net.cpp:1 (X): 2000 bytes were dropped during the last 3600s.\n{}",
+                iso(e - 300),
+                iso(e - 200),
+                full_scan(N, e)
+            ),
+            false,
+        ),
+    ];
+    for (i, (case, log, offer)) in cases.iter().enumerate() {
+        let dir = scratch(&format!("pass-rule-{i}"));
+        write_log(&dir, log);
+        assert_eq!(
+            offers_with(case, &dir.join(".cookie"), none()),
+            *offer,
+            "{case}"
+        );
+    }
+}
+
+/// Item 5's `getwalletinfo` on N holding every descriptor, from `info`
+/// (items 2 to 5 scripted: loaded, usable, then `info`, then
+/// `listdescriptors`).
+fn script_item5_info(sc: &ScriptedCore, info: serde_json::Value) {
+    listed(sc);
+    sc.reply(Method::GetWalletInfo, walletinfo(0));
+    sc.reply(Method::GetWalletInfo, info);
+    sc.reply(
+        Method::ListDescriptors,
+        listdescriptors(&desc_texts(&descriptors())),
+    );
+}
+
+/// Whole-diff r1 C1, rule 2 (PROVISIONAL): with no record line, a valid
+/// debug.log pair counts only with RPC now: item 5's `getwalletinfo` shows
+/// `scanning` false (else the run ends in Scanning, row E30) and its
+/// `lastprocessedblock` at or past the tip the Check read.
+#[test]
+fn rescan_ruling_log_needs_rpc_now() {
+    let mut info = walletinfo(0);
+    let behind = {
+        info["lastprocessedblock"]["height"] = serde_json::json!(TIP_HEIGHT - 1);
+        info.clone()
+    };
+    let missing = {
+        info.as_object_mut().unwrap().remove("lastprocessedblock");
+        info.clone()
+    };
+    let scanning = {
+        let mut i = walletinfo(0);
+        i["scanning"] = serde_json::json!({ "duration": 60, "progress": 0.4271 });
+        i
+    };
+    for (i, (case, info, offer)) in [
+        (
+            "lastprocessedblock at the tip, scanning false",
+            walletinfo(0),
+            Some(false),
+        ),
+        (
+            "lastprocessedblock one block behind the tip",
+            behind,
+            Some(true),
+        ),
+        ("no lastprocessedblock", missing, Some(true)),
+        ("scanning true", scanning, None),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let dir = scratch(&format!("rpc-now-{i}"));
+        let cookie = dir.join(".cookie");
+        write_log(&dir, &full_scan(N, NOW - HOUR));
+        let (mut node, sc) = node_at(&cookie);
+        let mut m = restore_set();
+        check_fast(&mut m, &mut node, &sc);
+        let before = sc.events().len();
+        script_item5_info(&sc, info);
+        watch(&mut m, &mut node, &sc);
+        match offer {
+            Some(true) => assert_offer(case, &m, &node, &sc, before),
+            Some(false) => assert_no_offer(case, &m, &node, &sc, before),
+            None => {
+                assert_eq!(
+                    m.step6(&node, Z).state,
+                    Step6State::Scanning,
+                    "{case}: row E30"
+                );
+                assert!(!m.scanned(&node), "{case}: \"scanned\" not set");
+            }
+        }
+    }
+}
+
+/// Whole-diff r1 C1, rule 1: Refugium's own import or rescan is complete
+/// only on Core's RPC evidence: the calls returned without an error, each
+/// `rescanblockchain` pass's `stop_height` reached the `lastprocessedblock`
+/// of the `getwalletinfo` after it, item 7's rule finished with its cookie
+/// read, and the last `getwalletinfo` shows `scanning` false. Without it:
+/// Watching with the offer, nothing recorded, the pending line kept; never
+/// cleared by debug.log. A second scan of the same wallet that Core refuses
+/// ("Wallet is currently rescanning", RPC_WALLET_ERROR -4) is not finished.
+#[test]
+fn rescan_ruling_rpc_evidence_rule() {
+    let key = key_at(&resolve());
+    let busy = || Failure::Rpc {
+        code: -4,
+        message: "Wallet is currently rescanning. Abort existing rescan or wait.".to_owned(),
+    };
+    let mut scanning = walletinfo(0);
+    scanning["scanning"] = serde_json::json!({ "duration": 3, "progress": 0.01 });
+    let mut behind = walletinfo(0);
+    behind["lastprocessedblock"]["height"] = serde_json::json!(TIP_HEIGHT + 1);
+    for case in [
+        "rescan: all evidence holds",
+        "rescan: stop_height null (a reorg)",
+        "rescan: stop_height short of lastprocessedblock",
+        "rescan: scanning true at the last getwalletinfo",
+        "rescan: Core refuses, another scan of N runs (-4)",
+        "import: all evidence holds",
+        "import: scanning true at item 7's last getwalletinfo",
+        "import: Core refuses, another scan of N runs (-4)",
+        "import, item 7's pass: stop_height short of lastprocessedblock",
+    ] {
+        let records = Arc::new(MemoryRecords::default());
+        let (mut node, sc) = connected();
+        let mut m = restore_set();
+        m.set_scan_records(records.clone());
+        if case.starts_with("rescan") {
+            check_and_watch(&mut m, &mut node, &sc);
+            script_watching_run(&sc);
+            sc.reply(Method::GetWalletInfo, walletinfo(0));
+            match case {
+                c if c.contains("-4") => {
+                    sc.fail(Method::RescanBlockchain, busy());
+                }
+                c => {
+                    let stop = if c.contains("null") {
+                        serde_json::Value::Null
+                    } else {
+                        serde_json::json!(TIP_HEIGHT)
+                    };
+                    sc.reply(
+                        Method::RescanBlockchain,
+                        serde_json::json!({ "start_height": 0, "stop_height": stop }),
+                    );
+                    let after = if c.contains("short") {
+                        behind.clone()
+                    } else if c.contains("scanning true") {
+                        scanning.clone()
+                    } else {
+                        walletinfo(0)
+                    };
+                    sc.reply(Method::GetWalletInfo, after);
+                }
+            }
+            rescan(&mut m, &mut node, &sc);
+        } else {
+            check_fast(&mut m, &mut node, &sc);
+            listed(&sc);
+            items_4_5(&sc, &[]);
+            sc.reply(Method::GetWalletInfo, walletinfo(0));
+            match case {
+                c if c.contains("-4") => {
+                    sc.fail(Method::ImportDescriptors, busy());
+                }
+                c => {
+                    sc.reply(Method::ImportDescriptors, import_ok(descriptors().len()));
+                    if c.contains("item 7's pass") {
+                        sc.reply(Method::GetWalletInfo, walletinfo(2));
+                        sc.reply(Method::RescanBlockchain, rescan_ok());
+                        sc.reply(Method::GetWalletInfo, {
+                            let mut b = walletinfo(2);
+                            b["lastprocessedblock"]["height"] = serde_json::json!(TIP_HEIGHT + 1);
+                            b
+                        });
+                    } else if c.contains("scanning true") {
+                        sc.reply(Method::GetWalletInfo, scanning.clone());
+                    } else {
+                        sc.reply(Method::GetWalletInfo, walletinfo(0));
+                    }
+                }
+            }
+            watch(&mut m, &mut node, &sc);
+        }
+        if case.contains("all evidence holds") {
+            assert_eq!(records.last(&key), Some(NOW), "{case}: the end recorded");
+            assert!(m.scanned(&node), "{case}: row E13");
+            assert!(m.step6(&node, Z).lines.is_empty(), "{case}: no offer");
+            continue;
+        }
+        assert_eq!(records.last(&key), None, "{case}: nothing recorded");
+        assert_eq!(
+            records.mark(&key),
+            Some(Mark::Pending),
+            "{case}: pending kept"
+        );
+        assert!(!m.scanned(&node), "{case}: \"scanned\" not set");
+        if case.contains("-4") {
+            assert_ne!(
+                m.step6(&node, Z).state,
+                Step6State::Watching,
+                "{case}: Core refused"
+            );
+        } else {
+            let s = m.step6(&node, Z);
+            assert_eq!(s.state, Step6State::Watching, "{case}");
+            assert_eq!(s.lines, [OFFER], "{case}: the offer");
+        }
     }
 }

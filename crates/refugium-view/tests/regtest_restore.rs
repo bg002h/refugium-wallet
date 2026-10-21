@@ -487,3 +487,94 @@ fn regtest_rescan_ruling_earlier_session_sources() {
         "session 4: the offer"
     );
 }
+
+/// Whole-diff r1 C1 (PROVISIONAL rule): with no scan record line for N, a
+/// debug.log end counts only when that whole-chain pass added no
+/// transaction to N. On a real Core: an import whose own pass finds a
+/// payment (Core's `[N] AddToWallet <txid>  new` line) does not count, and
+/// item 7's further pass, which adds nothing, does.
+#[test]
+#[ignore = "needs Bitcoin Core: scripts/regtest.sh"]
+fn regtest_rescan_ruling_log_pass_rule() {
+    use refugium_view::restore::scan_record;
+    let Some(r) = Regtest::start("rescan-pass-rule") else {
+        return;
+    };
+    let log = r.datadir.join("regtest").join("debug.log");
+    let genesis = r.cli(&["getblockhash", "0"]);
+    // Session 1 creates N; take its first descriptor's address at index 0,
+    // then remove N so that the next import meets a payment it never saw.
+    drop(first_session(&r));
+    let listed: Value =
+        serde_json::from_str(&r.cli(&[&format!("-rpcwallet={N}"), "listdescriptors"])).unwrap();
+    let desc = listed["descriptors"][0]["desc"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let addrs: Value = serde_json::from_str(&r.cli(&["deriveaddresses", &desc, "[0,0]"])).unwrap();
+    let addr = addrs[0].as_str().unwrap().to_owned();
+    r.cli(&["unloadwallet", N]);
+    std::fs::remove_dir_all(r.datadir.join("regtest").join("wallets").join(N)).unwrap();
+    r.cli(&["createwallet", "funder"]);
+    let f = r.cli(&["-rpcwallet=funder", "getnewaddress"]);
+    r.cli(&["generatetoaddress", "101", &f]);
+    r.cli(&["-rpcwallet=funder", "sendtoaddress", &addr, "1.0"]);
+    r.mine(1);
+    // Session 2: N created again; the import's pass finds the payment, so
+    // item 7 makes exactly one further pass, which finds nothing new.
+    let mut s = Session::new(&r);
+    s.check();
+    s.watch_through();
+    assert_watching_no_offer("session 2", &s);
+    let passes = s
+        .methods()
+        .iter()
+        .filter(|m| **m == Method::RescanBlockchain)
+        .count();
+    assert_eq!(passes, 1, "item 7's one further pass: {:?}", s.methods());
+    drop(s);
+    let text = std::fs::read_to_string(&log).unwrap();
+    let ends: Vec<usize> = text
+        .match_indices(&format!("[{N}] Rescan completed in"))
+        .map(|(i, _)| i)
+        .collect();
+    assert!(
+        ends.len() >= 3,
+        "session 1's import, session 2's import and item 7's pass"
+    );
+    let import_end = ends[ends.len() - 2];
+    let upto = import_end + text[import_end..].find('\n').unwrap() + 1;
+    let import_part = &text[..upto];
+    let pass_start = import_part
+        .rfind(&format!("[{N}] Rescan started from block {genesis}"))
+        .unwrap();
+    assert!(
+        import_part[pass_start..].contains(&format!("[{N}] AddToWallet "))
+            && import_part[pass_start..].contains("  new "),
+        "Core logged the payment as new inside the import's pass"
+    );
+    assert!(
+        import_part[pass_start..].contains(&format!(
+            "[{N}] MarkUnusedAddresses: Detected a used keypool item"
+        )),
+        "Core logged the range widening inside the import's pass"
+    );
+    assert_eq!(
+        scan_record::log_scan_end(import_part, N, &genesis),
+        None,
+        "the import's pass added a transaction: it does not count"
+    );
+    assert!(
+        scan_record::log_scan_end(&text, N, &genesis).is_some(),
+        "item 7's pass added nothing: it counts"
+    );
+    // Session 3, no record: debug.log's item 7 pass gives no offer.
+    let mut t = Session::new(&r);
+    t.check();
+    t.watch();
+    assert!(
+        !t.methods().contains(&Method::RescanBlockchain),
+        "no rescan by itself"
+    );
+    assert_watching_no_offer("session 3, debug.log", &t);
+}

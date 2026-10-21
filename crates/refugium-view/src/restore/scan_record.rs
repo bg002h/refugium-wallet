@@ -7,6 +7,20 @@
 //! (found beside the cookie file). Neither is a Core call. The newest end
 //! wins; it is recent when it lies within the last 24 hours.
 //!
+//! Whole-diff r1 C1 fold (Brian 2026-10-21: "Debug log may not be enough";
+//! "Multiple users may scan simultaneously, so knowing when your scan starts
+//! and ended matters"), a hierarchy:
+//! 1. Refugium's own scan: when a run's import or rescan starts, the record
+//!    holds a *pending* line for the wallet. Only Core's RPC evidence clears
+//!    it (row E13, built in `run.rs`): the calls returned without an error,
+//!    each `rescanblockchain` pass's `stop_height` reached the wallet's
+//!    `lastprocessedblock`, item 7's rule finished with its cookie read, and
+//!    the last `getwalletinfo` shows `scanning` false. Never `debug.log`.
+//! 2. `debug.log` (PROVISIONAL) counts only for a wallet with no line at all
+//!    in the record ([`recent_scan_end`]), as a matched same-wallet
+//!    whole-chain pair that added no transaction and widened no range, with
+//!    the wallet at the tip by RPC now.
+//!
 //! PROVISIONAL (FOLLOWUPS `rescan-offer-provisional`): the config folder,
 //! the record's form, where `debug.log` is looked for and the line rules.
 
@@ -36,15 +50,39 @@ pub struct RecordKey {
     pub wallet: String,
 }
 
+/// What the scan record holds for one key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mark {
+    /// The key's last scan ended (row E13) at this time, seconds since 1970.
+    Ended(u64),
+    /// A run's import or rescan of the key started and has not reached row
+    /// E13: no end counts, `debug.log`'s included (whole-diff r1 C1).
+    Pending,
+}
+
+/// The record file's word, in place of a time, for a pending line.
+pub const PENDING_WORD: &str = "pending";
+
 /// Where Refugium keeps the time each wallet's last scan ended.
 pub trait ScanRecords: Send + Sync {
-    /// The time (seconds since 1970) `key`'s last scan ended, if recorded.
-    fn last(&self, key: &RecordKey) -> Option<u64>;
-    /// Record that `key`'s scan ended at `at`. Failures are silent.
+    /// What is recorded for `key`, if anything.
+    fn mark(&self, key: &RecordKey) -> Option<Mark>;
+    /// Row E13: `key`'s scan ended at `at` (replaces a pending line).
+    /// Failures are silent.
     fn record(&self, key: &RecordKey, at: u64);
-    /// Drop `key`'s record: a scan of it starts, so an earlier end no longer
-    /// covers it (a cut-off scan does not count). Failures are silent.
-    fn forget(&self, key: &RecordKey);
+    /// A run's import or rescan of `key` starts: its line becomes a pending
+    /// line, so neither an earlier end nor a `debug.log` end counts until
+    /// row E13 (a cut-off scan, or one whose item 7 never ran, does not
+    /// count). Failures are silent.
+    fn pending(&self, key: &RecordKey);
+
+    /// The time `key`'s last scan ended, when its line is an end.
+    fn last(&self, key: &RecordKey) -> Option<u64> {
+        match self.mark(key) {
+            Some(Mark::Ended(t)) => Some(t),
+            _ => None,
+        }
+    }
 }
 
 impl fmt::Debug for dyn ScanRecords {
@@ -56,31 +94,36 @@ impl fmt::Debug for dyn ScanRecords {
 /// Records kept in memory only (the default: tests and the scripted-Core
 /// test hook write no file).
 #[derive(Debug, Default)]
-pub struct MemoryRecords(Mutex<Vec<(RecordKey, u64)>>);
+pub struct MemoryRecords(Mutex<Vec<(RecordKey, Mark)>>);
 
-impl ScanRecords for MemoryRecords {
-    fn last(&self, key: &RecordKey) -> Option<u64> {
-        let v = self.0.lock().ok()?;
-        v.iter().find(|(k, _)| k == key).map(|(_, t)| *t)
-    }
-
-    fn record(&self, key: &RecordKey, at: u64) {
+impl MemoryRecords {
+    fn set(&self, key: &RecordKey, mark: Mark) {
         if let Ok(mut v) = self.0.lock() {
             v.retain(|(k, _)| k != key);
-            v.push((key.clone(), at));
-        }
-    }
-
-    fn forget(&self, key: &RecordKey) {
-        if let Ok(mut v) = self.0.lock() {
-            v.retain(|(k, _)| k != key);
+            v.push((key.clone(), mark));
         }
     }
 }
 
+impl ScanRecords for MemoryRecords {
+    fn mark(&self, key: &RecordKey) -> Option<Mark> {
+        let v = self.0.lock().ok()?;
+        v.iter().find(|(k, _)| k == key).map(|(_, m)| *m)
+    }
+
+    fn record(&self, key: &RecordKey, at: u64) {
+        self.set(key, Mark::Ended(at));
+    }
+
+    fn pending(&self, key: &RecordKey) {
+        self.set(key, Mark::Pending);
+    }
+}
+
 /// Records in a file: [`RECORD_HEADER`], then one line per key, `<time>\t
-/// <port>\t<wallet>\t<cookie file>`. Read on each look-up; replaced whole
-/// (a temporary file, then a rename) on each write.
+/// <port>\t<wallet>\t<cookie file>`, where `<time>` is [`PENDING_WORD`] for
+/// a pending line. Read on each look-up; replaced whole (a temporary file,
+/// then a rename) on each write.
 #[derive(Debug, Clone)]
 pub struct FileRecords {
     path: PathBuf,
@@ -97,7 +140,7 @@ impl FileRecords {
         &self.path
     }
 
-    fn read_all(&self) -> Vec<(RecordKey, u64)> {
+    fn read_all(&self) -> Vec<(RecordKey, Mark)> {
         let Ok(text) = fs::read_to_string(&self.path) else {
             return Vec::new();
         };
@@ -109,9 +152,12 @@ impl FileRecords {
     }
 }
 
-fn parse_record(line: &str) -> Option<(RecordKey, u64)> {
+fn parse_record(line: &str) -> Option<(RecordKey, Mark)> {
     let mut f = line.splitn(4, '\t');
-    let at = f.next()?.parse().ok()?;
+    let at = match f.next()? {
+        PENDING_WORD => Mark::Pending,
+        t => Mark::Ended(t.parse().ok()?),
+    };
     let port = f.next()?.parse().ok()?;
     let wallet = f.next()?.to_owned();
     let cookie_file = PathBuf::from(f.next()?);
@@ -129,14 +175,27 @@ fn parse_record(line: &str) -> Option<(RecordKey, u64)> {
 }
 
 impl ScanRecords for FileRecords {
-    fn last(&self, key: &RecordKey) -> Option<u64> {
+    fn mark(&self, key: &RecordKey) -> Option<Mark> {
         self.read_all()
             .into_iter()
             .find(|(k, _)| k == key)
-            .map(|(_, t)| t)
+            .map(|(_, m)| m)
     }
 
     fn record(&self, key: &RecordKey, at: u64) {
+        self.set(key, Mark::Ended(at));
+    }
+
+    fn pending(&self, key: &RecordKey) {
+        self.set(key, Mark::Pending);
+    }
+}
+
+impl FileRecords {
+    /// Replace `key`'s line by `mark`'s (a key the file cannot hold, a
+    /// wallet name with a tab or a line break or a cookie path that is not
+    /// UTF-8 or has a line break, writes nothing).
+    fn set(&self, key: &RecordKey, mark: Mark) {
         let Some(cookie) = key.cookie_file.to_str() else {
             return;
         };
@@ -145,25 +204,18 @@ impl ScanRecords for FileRecords {
         }
         let mut all = self.read_all();
         all.retain(|(k, _)| k != key);
-        all.push((key.clone(), at));
+        all.push((key.clone(), mark));
         self.write_all(&all);
     }
 
-    fn forget(&self, key: &RecordKey) {
-        let mut all = self.read_all();
-        let before = all.len();
-        all.retain(|(k, _)| k != key);
-        if all.len() != before {
-            self.write_all(&all);
-        }
-    }
-}
-
-impl FileRecords {
-    fn write_all(&self, all: &[(RecordKey, u64)]) {
+    fn write_all(&self, all: &[(RecordKey, Mark)]) {
         let mut text = format!("{RECORD_HEADER}\n");
-        for (k, t) in all {
+        for (k, m) in all {
             if let Some(c) = k.cookie_file.to_str() {
+                let t = match m {
+                    Mark::Ended(t) => t.to_string(),
+                    Mark::Pending => PENDING_WORD.to_owned(),
+                };
                 text.push_str(&format!("{t}\t{}\t{}\t{c}\n", k.port, k.wallet));
             }
         }
@@ -320,36 +372,88 @@ fn days_from_civil(y: u64, m: u64, d: u64) -> Option<u64> {
     u64::try_from(era * 146_097 + doe - 719_468).ok()
 }
 
+/// Whether a line shows that Core's log rate limit (Core 30 and later:
+/// 1 MiB per source location per hour) dropped or may have dropped lines:
+/// while it drops any, Core prefixes every line with `[*] ` (Core 31.1
+/// `src/logging.cpp`), its "Excessive logging detected from" line included,
+/// and its "Restarting logging from" line says how much it dropped.
+fn log_lines_dropped(line: &str) -> bool {
+    line.starts_with("[*]")
+        || line.contains("Excessive logging detected from")
+        || line.contains("Restarting logging from")
+}
+
+/// Whether N's message is Core's `MarkUnusedAddresses: Detected a used
+/// keypool item at index …` line (Core 26.0 `scriptpubkeyman.cpp` L2207,
+/// 31.1 L1073): a descriptor's index at or past its next index was used, so
+/// Core widens its range (`TopUp`) in the middle of the scan. Blocks the
+/// pass had already scanned are not scanned again for the new scripts: this
+/// is the reason for mr's item 7.
+fn widens_range(msg: &str) -> bool {
+    msg.starts_with("MarkUnusedAddresses: Detected a used keypool item")
+}
+
+/// Whether N's message is Core's `AddToWallet <txid>  new…` line: the
+/// transaction was not in the wallet before (Core 26.0 `wallet.cpp` L1133,
+/// 31.1 L1109: `"AddToWallet %s  %s%s %s"` with `new`, then `update`, each
+/// or nothing). Only this adds to `getwalletinfo`'s `txcount` while Core
+/// runs (the other insertion is loading the wallet).
+fn adds_transaction(msg: &str) -> bool {
+    msg.strip_prefix("AddToWallet ")
+        .and_then(|rest| rest.split_once("  "))
+        .is_some_and(|(_, flags)| flags.starts_with("new"))
+}
+
 /// The end of the latest whole-chain scan of `wallet` that `log` (Core's
-/// `debug.log` text) shows, if that scan ended: N's latest `[wallet] Rescan
-/// started from block <genesis>` line must be followed by N's `Rescan
-/// completed in` line, with no Core start (`Bitcoin Core version v`), abort
-/// or interruption between. A later whole-chain scan that was cut off
-/// cancels an earlier end (it may have added descriptors the earlier scan
-/// did not cover); load-time catch-up scans (another start block) neither
-/// count nor cancel.
+/// `debug.log` text) shows, if that scan ended and counts: N's latest
+/// `[wallet] Rescan started from block <genesis>` line must be followed by
+/// N's `Rescan completed in` line, with no Core start (`Bitcoin Core version
+/// v`), abort or interruption between. A later whole-chain scan that was cut
+/// off cancels an earlier end (it may have added descriptors the earlier
+/// scan did not cover); load-time catch-up scans (another start block)
+/// neither count nor cancel.
+///
+/// Item 7's rule (whole-diff r1 C1, PROVISIONAL): that scan counts only when
+/// it added no transaction to N (no `[wallet] AddToWallet <txid>  new` line
+/// between its start and its end), widened no descriptor's range (no
+/// `[wallet] MarkUnusedAddresses: Detected a used keypool item` line), and
+/// no line between them shows that Core dropped log lines. Such a pass is
+/// the pass on which mr's rule stops ("any pass that finds something needs
+/// another"): a further pass would scan the same scripts and find nothing
+/// more. A pass that found something (an import's own pass on a wallet with
+/// history) cancels earlier ends like a cut-off one. Lines of other wallets
+/// never open, close or cancel N's pair.
 pub fn log_scan_end(log: &str, wallet: &str, genesis: &str) -> Option<u64> {
     let tag = format!("[{wallet}] ");
     // The latest start of a scan of `wallet` since Core's latest start:
     // Some(true) when it started at the genesis block.
     let mut started: Option<bool> = None;
+    // The current whole-chain scan added a transaction, or Core dropped log
+    // lines while it ran.
+    let mut found = false;
     let mut best: Option<u64> = None;
     for line in log.lines() {
+        if started == Some(true) && log_lines_dropped(line) {
+            found = true;
+        }
         if let Some(i) = line.find(&tag) {
             let msg = &line[i + tag.len()..];
             if let Some(rest) = msg.strip_prefix("Rescan started from block ") {
                 let whole = rest.starts_with(genesis);
                 if whole {
                     best = None;
+                    found = log_lines_dropped(line);
                 }
                 started = Some(whole);
             } else if msg.starts_with("Rescan completed in") {
-                if started == Some(true) {
+                if started == Some(true) && !found {
                     best = log_time(line);
                 }
                 started = None;
             } else if msg.starts_with("Rescan aborted") || msg.starts_with("Rescan interrupted") {
                 started = None;
+            } else if started == Some(true) && (adds_transaction(msg) || widens_range(msg)) {
+                found = true;
             }
         } else if line.contains("Bitcoin Core version v") {
             started = None;
@@ -371,9 +475,30 @@ pub fn is_recent(end: u64, now: u64) -> bool {
     end <= now && now - end <= RECENT_SECS
 }
 
-/// The newest scan end of `key` from both sources (the newest wins).
-pub fn newest_scan_end(records: &dyn ScanRecords, key: &RecordKey, genesis: &str) -> Option<u64> {
-    let a = records.last(key);
-    let b = debug_log_scan_end(&key.cookie_file, &key.wallet, genesis);
-    a.max(b)
+/// Whether an earlier scan of `key` ended recently, at `now` (whole-diff r1
+/// C1's hierarchy):
+/// - a pending line: no (Refugium's own scan has no RPC evidence of its
+///   end; `debug.log` is not read);
+/// - an end: that end decides alone (`debug.log` is not read);
+/// - no line (PROVISIONAL rule 2): `debug.log`'s end ([`log_scan_end`]),
+///   and only when `synced`: the wallet's `lastprocessedblock` (item 5's
+///   `getwalletinfo`, the read that found `scanning` false) is at or past
+///   the tip the session read. To switch to "debug.log never counts", make
+///   this arm `false`.
+pub fn recent_scan_end(
+    records: &dyn ScanRecords,
+    key: &RecordKey,
+    genesis: &str,
+    now: u64,
+    synced: bool,
+) -> bool {
+    match records.mark(key) {
+        Some(Mark::Pending) => false,
+        Some(Mark::Ended(t)) => is_recent(t, now),
+        None => {
+            synced
+                && debug_log_scan_end(&key.cookie_file, &key.wallet, genesis)
+                    .is_some_and(|end| is_recent(end, now))
+        }
+    }
 }

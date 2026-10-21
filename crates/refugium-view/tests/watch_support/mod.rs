@@ -391,13 +391,19 @@ pub fn check_fast(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
 
 // ---- step 6's replies -------------------------------------------------------------
 
-/// `getwalletinfo` on a usable watch wallet, `scanning` false.
+/// `getwalletinfo` on a usable watch wallet, `scanning` false, its
+/// `lastprocessedblock` at the tip Check reads ([`TIP_HEIGHT`]).
 pub fn walletinfo(txcount: u64) -> Value {
     json!({
         "walletname": N, "private_keys_enabled": false, "descriptors": true,
         "scanning": false, "txcount": txcount,
+        "lastprocessedblock": { "hash": TIP_HASH, "height": TIP_HEIGHT },
     })
 }
+
+/// A block hash for [`walletinfo`]'s `lastprocessedblock` (its value is not
+/// read).
+pub const TIP_HASH: &str = "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514";
 
 pub fn listdescriptors(d: &[String]) -> Value {
     let v: Vec<Value> = d.iter().map(|x| json!({ "desc": x })).collect();

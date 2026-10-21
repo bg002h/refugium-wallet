@@ -391,6 +391,7 @@ impl RestoreModel {
             rescan,
             scanned: self.scanned(node),
             records: self.watch.records.0.clone(),
+            tip: node.session_tip().map(|t| t.blocks),
             screen: !self.watch.wallet_file_shown,
             resume: Resume::FromItem2,
         })

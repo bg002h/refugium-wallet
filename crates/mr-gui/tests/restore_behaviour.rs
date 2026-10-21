@@ -257,7 +257,8 @@ fn fill_restore_set(b: &RestoreBridge) {
 
 fn usable(txcount: u64) -> serde_json::Value {
     json!({ "walletname": N, "private_keys_enabled": false, "descriptors": true,
-            "scanning": false, "txcount": txcount })
+            "scanning": false, "txcount": txcount,
+            "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } })
 }
 
 /// The restore set's export at the scripted tip: mr 922027fe gives 34.
