@@ -586,8 +586,8 @@
 >    the look rule adds, such as the amber notice). For each one, it middle-clicks an
 >    instance showing `bc1qREALADDRESS` and expects `bc1qREALADDRESS`. It then sets the
 >    value to `bc1qNEWVALUE` and expects `bc1qNEWVALUE`. The test lists those
->    components by name. A second assertion fails when a `.slint` file under `ui/round/`
->    or `ui/shell.slint` holds a `read-only: true` `TextInput` outside the listed
+>    components by name. A second assertion fails when any `.slint` file under `ui/` (`widgets.slint`,
+>    `shell.slint`, `round/`, `wizard/`, `dashboard/` and the rest) holds a `read-only: true` `TextInput` outside the listed
 >    components, other than `PanelRow`'s disabled band.
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
