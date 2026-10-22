@@ -61,8 +61,21 @@ pub struct CookieReadError {
 /// [`Failure::CookieMissing`] (U1); any other error is
 /// [`Failure::CookieUnreadable`] (U1a), of kind `Folder` when `is_dir`, else
 /// `PermissionDenied` for a permission refusal, else `Other`.
-pub fn read_failure(_path: &Path, _err: &std::io::Error, _is_dir: bool) -> Failure {
-    Failure::CookieMissing
+pub fn read_failure(_path: &Path, err: &std::io::Error, is_dir: bool) -> Failure {
+    if err.kind() == std::io::ErrorKind::NotFound {
+        return Failure::CookieMissing;
+    }
+    let kind = if is_dir {
+        ReadKind::Folder
+    } else if err.kind() == std::io::ErrorKind::PermissionDenied {
+        ReadKind::PermissionDenied
+    } else {
+        ReadKind::Other
+    };
+    Failure::CookieUnreadable(CookieReadError {
+        kind,
+        text: err.to_string(),
+    })
 }
 
 /// [`read`], its error given by [`read_failure`].

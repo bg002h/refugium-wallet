@@ -50,7 +50,7 @@ enum Step {
 
 #[derive(Default)]
 struct Script {
-    cookie: Option<Cookie>,
+    cookie: Option<Result<Cookie, CookieReadError>>,
     steps: VecDeque<Step>,
     events: Vec<Event>,
     jobs: Vec<NodeValues>,
@@ -88,13 +88,14 @@ impl ScriptedCore {
 
     /// Check 1 reads this cookie.
     pub fn cookie(&self, text: &str) -> &Self {
-        self.script().cookie = Some(Cookie::new(text));
+        self.script().cookie = Some(Ok(Cookie::new(text)));
         self
     }
 
     /// Check 1 fails with this read error (reason U1a). Without `cookie` or
     /// `cookie_error`, check 1 finds no cookie file (reason U1).
-    pub fn cookie_error(&self, _e: CookieReadError) -> &Self {
+    pub fn cookie_error(&self, e: CookieReadError) -> &Self {
+        self.script().cookie = Some(Err(e));
         self
     }
 
@@ -160,7 +161,7 @@ impl ScriptedCore {
     }
 
     fn connect_script(self, now: u64, method: Method, swap: Result<Value, Failure>) -> Self {
-        if self.script().cookie.is_none() {
+        if !matches!(self.script().cookie, Some(Ok(_))) {
             self.cookie("__cookie__:aaaa");
         }
         let mut swap = Some(swap);
@@ -221,7 +222,11 @@ impl Core for ScriptedCore {
     fn read_cookie(&mut self) -> Result<Cookie, Failure> {
         let mut s = self.script();
         s.events.push(Event::ReadCookie);
-        s.cookie.clone().ok_or(Failure::CookieMissing)
+        match s.cookie.clone() {
+            Some(Ok(c)) => Ok(c),
+            Some(Err(e)) => Err(Failure::CookieUnreadable(e)),
+            None => Err(Failure::CookieMissing),
+        }
     }
 
     fn call(&mut self, wallet: Option<&str>, method: Method, params: Vec<Value>) -> CallResult {

@@ -176,6 +176,10 @@ pub fn connect(
     // Check 1.
     match core.read_cookie() {
         Ok(c) => out.cookie = Some(c),
+        Err(Failure::CookieUnreadable(error)) => {
+            let path = values.cookie_file.clone();
+            return done(out, NodeState::NotReachable(Reason::U1a { path, error }));
+        }
         Err(_) => {
             let path = values.cookie_file.clone();
             return done(out, NodeState::NotReachable(Reason::U1 { path }));
