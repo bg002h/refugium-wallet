@@ -10,105 +10,11 @@
 //! another face, so each fails.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+mod common;
+
 use std::collections::BTreeSet;
-use std::path::Path;
 
-use i_slint_core::item_rendering::HasFont;
-use i_slint_core::items::{ComplexText, ItemRc, SimpleText, TextInput};
-use i_slint_core::window::WindowInner;
-use skrifa::raw::TableProvider;
-use skrifa::{FontRef, MetadataProvider, string::StringId};
-
-struct Face {
-    file: String,
-    family: String,
-    weight: i32,
-    chars: BTreeSet<char>,
-}
-
-fn faces() -> Vec<Face> {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/fonts");
-    let mut v = Vec::new();
-    for e in std::fs::read_dir(&dir).unwrap() {
-        let p = e.unwrap().path();
-        if p.extension().is_none_or(|x| x != "ttf") {
-            continue;
-        }
-        let data = std::fs::read(&p).unwrap();
-        let font = FontRef::new(&data).unwrap();
-        let name = |id| {
-            font.localized_strings(id)
-                .english_or_first()
-                .map(|s| s.chars().collect::<String>())
-        };
-        let family = name(StringId::TYPOGRAPHIC_FAMILY_NAME)
-            .or_else(|| name(StringId::FAMILY_NAME))
-            .unwrap();
-        let weight = i32::from(font.os2().unwrap().us_weight_class());
-        let chars = font
-            .charmap()
-            .mappings()
-            .filter_map(|(c, _)| char::from_u32(c))
-            .collect();
-        v.push(Face {
-            file: p.file_name().unwrap().to_string_lossy().into_owned(),
-            family,
-            weight,
-            chars,
-        });
-    }
-    assert!(
-        v.len() >= 7,
-        "the app's faces: {:?}",
-        v.iter().map(|f| &f.file).collect::<Vec<_>>()
-    );
-    v
-}
-
-/// The face the request gets among the app's own: the family's nearest weight.
-fn face_for<'a>(faces: &'a [Face], family: &str, weight: i32) -> Option<&'a Face> {
-    faces
-        .iter()
-        .filter(|f| f.family.eq_ignore_ascii_case(family))
-        .min_by_key(|f| (f.weight - weight).abs())
-}
-
-/// (text, family, weight) of every text item in the window's tree.
-fn texts(window: &slint::Window) -> Vec<(String, Option<String>, Option<i32>)> {
-    let root = ItemRc::new_root(WindowInner::from_pub(window).component());
-    let mut out = Vec::new();
-    let mut visit = |item: &ItemRc| {
-        let found = if let Some(t) = item.downcast::<SimpleText>() {
-            let t = t.as_pin_ref();
-            Some((t.text(), t.font_request(item)))
-        } else if let Some(t) = item.downcast::<ComplexText>() {
-            let t = t.as_pin_ref();
-            Some((t.text(), t.font_request(item)))
-        } else if let Some(t) = item.downcast::<TextInput>() {
-            let t = t.as_pin_ref();
-            Some((t.text(), t.font_request(item)))
-        } else {
-            None
-        };
-        if let Some((text, req)) = found
-            && !text.is_empty()
-        {
-            out.push((
-                text.to_string(),
-                req.family.map(|f| f.to_string()),
-                req.weight,
-            ));
-        }
-        std::ops::ControlFlow::<()>::Continue(())
-    };
-    root.visit_descendants(&mut visit);
-    out
-}
-
-/// Characters that never need a glyph of their own.
-fn needs_glyph(c: char) -> bool {
-    !c.is_control() && !matches!(c, '\u{200B}' | '\u{200C}' | '\u{200D}' | '\u{FEFF}')
-}
+use common::{face_for, faces, needs_glyph, texts};
 
 #[test]
 fn every_text_is_drawn_from_its_own_face() {

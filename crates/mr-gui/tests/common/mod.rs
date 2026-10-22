@@ -123,3 +123,171 @@ pub fn shows_line(root: &impl i_slint_backend_testing::ElementRoot, line: &str) 
     });
     found
 }
+
+// ---- Fonts and looks (moved from tests/fonts.rs, walk-2 PR 2 S4) ------------
+
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use i_slint_core::item_rendering::HasFont;
+use i_slint_core::item_tree::ParentItemTraversalMode;
+use i_slint_core::items::{ComplexText, ItemRc, SimpleText, TextInput};
+use i_slint_core::window::WindowInner;
+use skrifa::raw::TableProvider;
+use skrifa::{FontRef, MetadataProvider, string::StringId};
+
+/// One of the app's own faces (`ui/fonts`).
+pub struct Face {
+    pub file: String,
+    pub family: String,
+    pub weight: i32,
+    pub chars: BTreeSet<char>,
+}
+
+/// The app's own faces.
+pub fn faces() -> Vec<Face> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/fonts");
+    let mut v = Vec::new();
+    for e in std::fs::read_dir(&dir).unwrap() {
+        let p = e.unwrap().path();
+        if p.extension().is_none_or(|x| x != "ttf") {
+            continue;
+        }
+        let data = std::fs::read(&p).unwrap();
+        let font = FontRef::new(&data).unwrap();
+        let name = |id| {
+            font.localized_strings(id)
+                .english_or_first()
+                .map(|s| s.chars().collect::<String>())
+        };
+        let family = name(StringId::TYPOGRAPHIC_FAMILY_NAME)
+            .or_else(|| name(StringId::FAMILY_NAME))
+            .unwrap();
+        let weight = i32::from(font.os2().unwrap().us_weight_class());
+        let chars = font
+            .charmap()
+            .mappings()
+            .filter_map(|(c, _)| char::from_u32(c))
+            .collect();
+        v.push(Face {
+            file: p.file_name().unwrap().to_string_lossy().into_owned(),
+            family,
+            weight,
+            chars,
+        });
+    }
+    assert!(
+        v.len() >= 7,
+        "the app's faces: {:?}",
+        v.iter().map(|f| &f.file).collect::<Vec<_>>()
+    );
+    v
+}
+
+/// The face the request gets among the app's own: the family's nearest weight.
+pub fn face_for<'a>(faces: &'a [Face], family: &str, weight: i32) -> Option<&'a Face> {
+    faces
+        .iter()
+        .filter(|f| f.family.eq_ignore_ascii_case(family))
+        .min_by_key(|f| (f.weight - weight).abs())
+}
+
+/// (text, family, weight) of every text item in the window's tree.
+pub fn texts(window: &slint::Window) -> Vec<(String, Option<String>, Option<i32>)> {
+    text_items(window)
+        .into_iter()
+        .map(|t| (t.text, t.family, t.weight))
+        .collect()
+}
+
+/// Characters that never need a glyph of their own.
+pub fn needs_glyph(c: char) -> bool {
+    !c.is_control() && !matches!(c, '\u{200B}' | '\u{200C}' | '\u{200D}' | '\u{FEFF}')
+}
+
+/// One text item as drawn: its text, its resolved font request
+/// (`HasFont::font_request`), its colour, its place in the window, its own
+/// element types and those of its ancestors, and its ancestors' roles.
+#[derive(Clone, Debug)]
+pub struct TextItem {
+    pub text: String,
+    pub family: Option<String>,
+    pub weight: Option<i32>,
+    pub size: Option<f32>,
+    pub letter_spacing: Option<f32>,
+    pub line_height_factor: Option<f32>,
+    pub color: slint::Color,
+    /// x, y, width, height in the window.
+    pub rect: (f32, f32, f32, f32),
+    pub types: Vec<String>,
+    pub ancestors: Vec<String>,
+    pub ancestor_roles: Vec<i_slint_core::items::AccessibleRole>,
+    /// Whether the item is a text input (a field or a selectable block).
+    pub input: bool,
+}
+
+impl TextItem {
+    /// Whether this item or an ancestor is an element of type `t`.
+    pub fn within(&self, t: &str) -> bool {
+        self.types.iter().chain(&self.ancestors).any(|n| n == t)
+    }
+}
+
+fn element_types(item: &ItemRc) -> Vec<String> {
+    let n = item.element_count().unwrap_or(0);
+    (0..n)
+        .flat_map(|i| item.element_type_names_and_ids(i).unwrap_or_default())
+        .map(|(t, _)| t.to_string())
+        .collect()
+}
+
+/// Every text item with text in the window's tree, in tree order.
+pub fn text_items(window: &slint::Window) -> Vec<TextItem> {
+    let root = ItemRc::new_root(WindowInner::from_pub(window).component());
+    let mut out = Vec::new();
+    let mut visit = |item: &ItemRc| {
+        let found = if let Some(t) = item.downcast::<SimpleText>() {
+            let t = t.as_pin_ref();
+            Some((t.text(), t.font_request(item), t.color().color(), false))
+        } else if let Some(t) = item.downcast::<ComplexText>() {
+            let t = t.as_pin_ref();
+            Some((t.text(), t.font_request(item), t.color().color(), false))
+        } else if let Some(t) = item.downcast::<TextInput>() {
+            let t = t.as_pin_ref();
+            Some((t.text(), t.font_request(item), t.color().color(), true))
+        } else {
+            None
+        };
+        if let Some((text, req, color, input)) = found
+            && !text.is_empty()
+        {
+            let g = item.geometry();
+            let o = item.map_to_window(Default::default());
+            let mut ancestors = Vec::new();
+            let mut roles = Vec::new();
+            let mut p = item.parent_item(ParentItemTraversalMode::FindAllParents);
+            while let Some(a) = p {
+                ancestors.extend(element_types(&a));
+                roles.push(a.accessible_role());
+                p = a.parent_item(ParentItemTraversalMode::FindAllParents);
+            }
+            out.push(TextItem {
+                text: text.to_string(),
+                family: req.family.map(|f| f.to_string()),
+                weight: req.weight,
+                size: req.pixel_size.map(|s| s.get()),
+                letter_spacing: req.letter_spacing.map(|s| s.get()),
+                line_height_factor: req.line_height_factor,
+                color,
+                rect: (o.x, o.y, g.width(), g.height()),
+                types: element_types(item),
+                ancestors,
+                ancestor_roles: roles,
+                input,
+            });
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    };
+    root.visit_descendants(&mut visit);
+    out
+}

@@ -2520,9 +2520,9 @@ const LOOKS_S5A: &[Look] = &[
     (
         "node-signin",
         "round/node.slint",
-        "value-block",
+        "signin-value",
         "SelectableText",
-        "Theme.mono",
+        "Theme.body",
         "Theme.body-size",
         "Theme.text",
         "",
@@ -3159,7 +3159,7 @@ const LOOKS_S5B: &[Look] = &[
         "create-card",
         "SelectableText",
         "Theme.mono",
-        "Theme.body-min",
+        "Theme.body-size",
         "Theme.text",
         "",
         "",
@@ -3202,7 +3202,7 @@ const LOOKS_S5B: &[Look] = &[
         "round/create.slint",
         "create-plate-plan",
         "SelectableText",
-        "Theme.mono",
+        "Theme.body",
         "Theme.body-min",
         "Theme.text",
         "",
@@ -5370,7 +5370,7 @@ fn walk1_m3_disabled_buttons_accessible_state() {
 /// The open step's heading (`Section`): exactly one on screen.
 fn step_heading(app: &AppWindow) -> Result<ElementHandle, String> {
     let mut found: Vec<ElementHandle> =
-        ElementHandle::find_by_element_type_name(app, "Section").collect();
+        ElementHandle::find_by_element_type_name(app, "PageTitle").collect();
     if found.len() != 1 {
         return Err(format!(
             "{} step headings in view (none: the page is scrolled past it)",
@@ -5392,11 +5392,16 @@ fn opens_at_top(app: &AppWindow, title: &str) -> Result<(), String> {
     if label != title {
         return Err(format!("the step heading is {label:?}, not {title:?}"));
     }
+    let kickers: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(app, "StepKicker").collect();
+    if kickers.len() != 1 {
+        return Err(format!("{} step kickers in view", kickers.len()));
+    }
     let (top, _) = content_area(app)?;
-    let y = h.absolute_position().y;
+    let y = kickers[0].absolute_position().y;
     if y < top - 0.5 || y > top + 40.0 {
         return Err(format!(
-            "{title:?} opens with its heading at y {y}, the page's top at {top}"
+            "{title:?} opens with its kicker at y {y}, the page's top at {top}"
         ));
     }
     Ok(())
@@ -5429,11 +5434,12 @@ fn walk1_n1_steps_open_at_top() {
         let r = (|| {
             tab_to(&app, "Continue")?;
             common::press(app.window(), " ");
-            opens_at_top(&app, "Plate plan").map_err(|e| format!("Continue to step 5: {e}"))?;
+            opens_at_top(&app, "What each kit gets")
+                .map_err(|e| format!("Continue to step 5: {e}"))?;
             assert!(c.invoke_open_step(4));
             tab_to(&app, "Continue")?;
             assert!(c.invoke_open_step(2));
-            opens_at_top(&app, "People and roles").map_err(|e| format!("rail to step 2: {e}"))
+            opens_at_top(&app, "Who holds each seat?").map_err(|e| format!("rail to step 2: {e}"))
         })();
         if let Err(e) = r {
             failures.push(format!("Create at {at}: {e}"));
@@ -5470,7 +5476,7 @@ fn walk1_n1_steps_open_at_top() {
         to_start(&app);
         by_label(&app, "Create a setup").invoke_accessible_default_action();
         assert_eq!(app.global::<CreateBridge>().get_step(), 1, "Create at {at}");
-        let r = opens_at_top(&app, "Setup")
+        let r = opens_at_top(&app, "Who can spend, and when?")
             .map_err(|e| format!("first open: {e}"))
             .and_then(|()| tab_in_view(&app, "Guided"));
         if let Err(e) = r {
@@ -5496,7 +5502,7 @@ fn walk1_n1_steps_open_at_top() {
     for (w, h) in NARROW_SIZES {
         let at = format!("{w}x{h}");
         let app = minted_example();
-        if let Err(e) = crossings(&app, (w, h), "Check and mint") {
+        if let Err(e) = crossings(&app, (w, h), "Check, then mint the card") {
             failures.push(format!("Create, 1512x700 and {at}: {e}"));
         }
         let app = checked_restore_set();
@@ -5509,11 +5515,11 @@ fn walk1_n1_steps_open_at_top() {
     // the step's top moves.
     let app = minted_example();
     app.window().set_size(slint::LogicalSize::new(959.0, 625.0));
-    let r = opens_at_top(&app, "Check and mint")
-        .and_then(|()| scroll_down(&app, (959.0, 625.0), "Check and mint"))
+    let r = opens_at_top(&app, "Check, then mint the card")
+        .and_then(|()| scroll_down(&app, (959.0, 625.0), "Check, then mint the card"))
         .and_then(|()| {
             app.window().set_size(slint::LogicalSize::new(MIN_W, MIN_H));
-            match opens_at_top(&app, "Check and mint") {
+            match opens_at_top(&app, "Check, then mint the card") {
                 Ok(()) => Err("the scrolled step jumped back to its top".to_owned()),
                 Err(_) => Ok(()),
             }
@@ -5947,5 +5953,648 @@ fn walk1_n8_every_screen_fits_minimum_window() {
         failures.is_empty(),
         "every screen fits the minimum window (walk1 N-8):\n{}",
         failures.join("\n")
+    );
+}
+
+// ---- Walk-2 PR 2, S4: numerals, kickers, heads, type roles (D24-E18, D24-E19) ---
+
+const C_TEXT: Color = Color::from_rgb_u8(0xE8, 0xF3, 0xFF);
+const C_MUTED: Color = Color::from_rgb_u8(0xB7, 0xCB, 0xE4);
+const C_CAPTION: Color = Color::from_rgb_u8(0x8F, 0xA8, 0xC8);
+const C_AMBER: Color = Color::from_rgb_u8(0xF2, 0xB3, 0x5B);
+const C_ON_FROST: Color = Color::from_rgb_u8(0x05, 0x21, 0x3F);
+const SANS: &str = "IBM Plex Sans";
+const MONO: &str = "IBM Plex Mono";
+const CINZEL: &str = "Cinzel";
+const ROMAN: [&str; 9] = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
+
+/// The flow and step of a tour window named "Create step N…" or "Restore
+/// step N…".
+fn step_of(name: &str) -> Option<(&'static str, u8)> {
+    for flow in ["Create", "Restore"] {
+        if let Some(rest) = name
+            .strip_prefix(flow)
+            .and_then(|r| r.strip_prefix(" step "))
+        {
+            let n = rest.chars().next()?.to_digit(10)?;
+            return Some((flow, u8::try_from(n).ok()?));
+        }
+    }
+    None
+}
+
+/// A text item's look: family, weight, pixel size, letter spacing, colour.
+fn look_is(
+    t: &common::TextItem,
+    family: &str,
+    weight: i32,
+    size: f32,
+    spacing: f32,
+    color: Option<Color>,
+) -> bool {
+    t.family.as_deref() == Some(family)
+        && t.weight.unwrap_or(400) == weight
+        && (t.size.unwrap_or(0.0) - size).abs() < 0.01
+        && (t.letter_spacing.unwrap_or(0.0) - spacing).abs() < 0.01
+        && color.is_none_or(|c| c == t.color)
+}
+
+fn describe(t: &common::TextItem) -> String {
+    format!(
+        "{:?}: {:?} {:?} {:?} ls {:?} {:?} in {:?}",
+        t.text, t.family, t.weight, t.size, t.letter_spacing, t.color, t.types
+    )
+}
+
+/// The texts of the elements of type `ty` (own or inherited).
+fn texts_of(items: &[common::TextItem], ty: &str) -> Vec<common::TextItem> {
+    items.iter().filter(|t| t.within(ty)).cloned().collect()
+}
+
+#[test]
+fn round_rail_roman_discs() {
+    let mut failures = Vec::new();
+    tour(|name, app| {
+        let (titles, n): (&[&str], usize) = match name {
+            "Create step 2" => (&refugium_view::create::STEP_TITLES, 9),
+            "Restore step 2" => (&refugium_view::restore::texts::STEP_TITLES, 6),
+            _ => return,
+        };
+        let mut discs = texts_of(&common::text_items(app.window()), "Disc");
+        discs.sort_by(|a, b| a.rect.1.total_cmp(&b.rect.1));
+        let got: Vec<&str> = discs.iter().map(|t| t.text.as_str()).collect();
+        if got != ROMAN[..n] {
+            failures.push(format!("{name}: the discs read {got:?}"));
+        }
+        let mut labels = Vec::new();
+        app.root_element().visit_descendants(|e| {
+            if let Some(l) = e.accessible_label()
+                && l.starts_with("Step ")
+                && l.contains(", ")
+            {
+                labels.push(l.to_string());
+            }
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+        for (i, title) in titles.iter().enumerate().take(n) {
+            let head = format!("Step {}, {title}, ", i + 1);
+            if !labels.iter().any(|l| l.starts_with(&head)) {
+                failures.push(format!(
+                    "{name}: no rail step spoken {head:?}… in {labels:?}"
+                ));
+            }
+        }
+        let current = format!("Step 2, {}, current step", titles[1]);
+        if !labels.iter().any(|l| l.starts_with(&current)) {
+            failures.push(format!("{name}: no {current:?} in {labels:?}"));
+        }
+    });
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn round_step_kickers() {
+    use refugium_view::create;
+    use refugium_view::restore::texts as rtexts;
+    let mut failures = Vec::new();
+    let mut seen = 0;
+    tour(|name, app| {
+        let kickers: Vec<ElementHandle> =
+            ElementHandle::find_by_element_type_name(app, "StepKicker").collect();
+        let Some((flow, n)) = step_of(name) else {
+            if (name.starts_with("Node screen")
+                || name.starts_with("Balance")
+                || name.starts_with("Receive")
+                || name.starts_with("Send"))
+                && !kickers.is_empty()
+            {
+                failures.push(format!("{name}: a step kicker"));
+            }
+            return;
+        };
+        seen += 1;
+        if kickers.len() != 1 {
+            failures.push(format!("{name}: {} step kickers", kickers.len()));
+            return;
+        }
+        let (text, spoken) = if flow == "Create" {
+            (create::kicker(n), create::kicker_spoken(n))
+        } else {
+            (rtexts::kicker(n), rtexts::kicker_spoken(n))
+        };
+        let items = common::text_items(app.window());
+        let k = texts_of(&items, "StepKicker");
+        if k.len() != 1 || k[0].text != text {
+            failures.push(format!("{name}: the kicker reads {k:?}, not {text:?}"));
+            return;
+        }
+        let label = kickers[0].accessible_label().unwrap_or_default();
+        if label != spoken.as_str() {
+            failures.push(format!(
+                "{name}: the kicker spoken {label:?}, not {spoken:?}"
+            ));
+        }
+        let titles = texts_of(&items, "PageTitle");
+        if titles.len() != 1 || titles[0].rect.1 <= k[0].rect.1 {
+            failures.push(format!(
+                "{name}: the page title {titles:?} not under the kicker"
+            ));
+        }
+        if name == "Restore step 1" && titles.first().is_none_or(|t| t.text != "Node") {
+            failures.push(format!("{name}: the title {titles:?}, not \"Node\""));
+        }
+        for t in items
+            .iter()
+            .filter(|t| t.within("RoundPage") && !t.within("StepKicker"))
+        {
+            if t.rect.1 < k[0].rect.1 - 0.5 && t.color.alpha() > 0 {
+                failures.push(format!("{name}: {:?} above the kicker", t.text));
+            }
+        }
+    });
+    assert!(seen >= 11, "only {seen} step windows");
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// The top of the first element in `page` below `y` that a reader sees: a
+/// text, a text input, or an element with an accessible role.
+fn next_top(page: &ElementHandle, y: f32) -> Option<f32> {
+    let mut best: Option<f32> = None;
+    page.visit_descendants(|e| {
+        let ty = e.type_name().unwrap_or_default();
+        let texty = ["Text", "TextInput"].contains(&ty.as_str())
+            || e.bases()
+                .is_some_and(|mut b| b.any(|n| n == "Text" || n == "TextInput"));
+        let role = e
+            .accessible_role()
+            .is_some_and(|r| r != AccessibleRole::None);
+        let top = e.absolute_position().y;
+        if (texty || role) && e.size().height > 0.0 && top > y + 0.25 {
+            best = Some(best.map_or(top, |b: f32| b.min(top)));
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    });
+    best
+}
+
+fn one(app: &AppWindow, ty: &str) -> Result<ElementHandle, String> {
+    let v: Vec<ElementHandle> = ElementHandle::find_by_element_type_name(app, ty).collect();
+    match v.len() {
+        1 => Ok(v.into_iter().next().unwrap()),
+        n => Err(format!("{n} {ty}")),
+    }
+}
+
+fn bottom(e: &ElementHandle) -> f32 {
+    e.absolute_position().y + e.size().height
+}
+
+#[test]
+fn create_page_heads_on_screen() {
+    use refugium_view::create::{CreateModel, texts::STEP_TITLES};
+    let m = CreateModel::new();
+    let mut failures = Vec::new();
+    let mut seen = 0;
+    tour(|name, app| {
+        app.window()
+            .set_size(slint::LogicalSize::new(1890.0, 1400.0));
+        pump_once();
+        let r = (|| -> Result<(), String> {
+            let near = |got: f32, want: f32, what: &str| {
+                if (got - want).abs() > 0.5 {
+                    Err(format!("{what}: {got}, not {want}"))
+                } else {
+                    Ok(())
+                }
+            };
+            let items = common::text_items(app.window());
+            let text = |ty: &str| texts_of(&items, ty).first().map(|t| t.text.clone());
+            if name.starts_with("Node screen") {
+                let title = one(app, "PageTitle")?;
+                let page = one(app, "NodeScreen")?;
+                let next = next_top(&page, bottom(&title)).ok_or("nothing under the title")?;
+                return near(next - bottom(&title), 20.0, "under the Node screen's title");
+            }
+            let Some((flow, n)) = step_of(name) else {
+                return Ok(());
+            };
+            seen += 1;
+            let kicker = one(app, "StepKicker")?;
+            let title = one(app, "PageTitle")?;
+            let page = ElementHandle::find_by_element_type_name(app, "RoundPage")
+                .find(|p| {
+                    let (y, h) = (p.absolute_position().y, p.size().height);
+                    title.absolute_position().y >= y && title.absolute_position().y < y + h
+                })
+                .ok_or("no page")?;
+            near(
+                title.absolute_position().y - bottom(&kicker),
+                8.0,
+                "kicker to title",
+            )?;
+            if flow == "Create" {
+                let want_title = m.page_title(n);
+                if text("PageTitle").as_deref() != Some(want_title) {
+                    return Err(format!("the title {:?}", text("PageTitle")));
+                }
+                if text("PageIntro").as_deref() != Some(m.page_intro(n)) {
+                    return Err(format!("the intro {:?}", text("PageIntro")));
+                }
+                let intro = one(app, "PageIntro")?;
+                near(
+                    intro.absolute_position().y - bottom(&title),
+                    8.0,
+                    "title to intro",
+                )?;
+                let next = next_top(&page, bottom(&intro)).ok_or("nothing under the intro")?;
+                near(next - bottom(&intro), 26.0, "under the intro")?;
+                if intro.size().width > 680.5 {
+                    return Err(format!("the intro {} px wide", intro.size().width));
+                }
+                let f = texts_of(&items, "PageIntro")[0]
+                    .line_height_factor
+                    .unwrap_or(1.0);
+                if (f - 1.55 / 1.3).abs() > 0.001 {
+                    return Err(format!("the intro's line-height-factor {f}"));
+                }
+            } else {
+                let want = if n == 1 {
+                    "Node"
+                } else {
+                    refugium_view::restore::texts::STEP_TITLES[usize::from(n - 1)]
+                };
+                if text("PageTitle").as_deref() != Some(want) {
+                    return Err(format!("the title {:?}, not {want:?}", text("PageTitle")));
+                }
+                if ElementHandle::find_by_element_type_name(app, "PageIntro")
+                    .next()
+                    .is_some()
+                {
+                    return Err("an intro".to_owned());
+                }
+                let next = next_top(&page, bottom(&title)).ok_or("nothing under the title")?;
+                near(next - bottom(&title), 26.0, "under the title")?;
+            }
+            let _ = STEP_TITLES;
+            Ok(())
+        })();
+        if let Err(e) = r {
+            failures.push(format!("{name}: {e}"));
+        }
+        // Back to the tour's own size (every control in view).
+        app.window()
+            .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+        pump_once();
+    });
+    assert!(seen >= 11, "only {seen} step windows");
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// A Create step 4 with a card kept and a re-Mint refused below it ("This
+/// Mint was refused"): the `--same-seed` fixture minted under its consent,
+/// the consent unticked (the card stays, STOP 2), Mint pressed again.
+fn refused_remint() -> AppWindow {
+    const SS1: &str = "@1=[9a6a2580/270028h/1h/1h]tpubDCCa6we38HRkbQDvVVhC9dmXUnkV1W2NUrLw6otfULi1m1QmtPrrTDQbqUhLXc1DPBWZB8tzUJ6CeSCchtkvMNSnc2RrYBKrXCRmxVSTmkn";
+    const SS2: &str = "@2=[8c7e2500/270028h/1h/2h]tpubDCMDpeEUw9snGqp9eGbtRkCX88y2TYPJRJsRusqSMPMpA2HBWqZSXL1QUJVi8C5ifeNPTid625WdoHXcUnsfY7P31t8SA7eUkRQydUaNdAG";
+    const SS3: &str = "@3=[5d388376/270028h/1h/3h]tpubDCNt3mHoq5qgbtSseWrgu9NZQugzxD6ptgjnvxQBhuMuE9RwxYurwnNPVeSKgR7ua28eH1cm2XmcmFff9QCtsKKHwBGJBdzk5zenfY52vaK";
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    to_start(&app);
+    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    let b = app.global::<CreateBridge>();
+    b.invoke_set_advanced(true);
+    b.invoke_choose_preset("2of3-heir".into());
+    b.invoke_choose_slot("none".into());
+    assert!(b.invoke_open_step(2));
+    for (i, (role, letter)) in [("creator", "B"), ("cosigner", "F"), ("heir", "P")]
+        .into_iter()
+        .enumerate()
+    {
+        let r = if i == 0 {
+            slint::Model::row_data(&b.get_rows(), 0).unwrap().id
+        } else {
+            b.invoke_add_participant()
+        };
+        b.invoke_set_role(r, role.into());
+        b.invoke_toggle_letter(r, letter.into());
+    }
+    for (seat, l) in ["B", "B", "F", "P"].iter().enumerate() {
+        b.invoke_set_seat_letter(seat as i32, (*l).into());
+    }
+    b.invoke_set_sibling(true);
+    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
+    for w in words {
+        b.invoke_toggle_first_word(w.letter);
+    }
+    assert!(b.invoke_open_step(3));
+    pump_until(&app, "step 3's path call", idle);
+    for (seat, k) in [REC0, SS1, SS2, SS3].iter().enumerate() {
+        b.invoke_edit_key(seat as i32, (*k).into());
+    }
+    assert!(b.invoke_open_step(4));
+    let tick = || {
+        by_role(&app, AccessibleRole::Checkbox, "--same-seed")
+            .expect("the --same-seed tick")
+            .invoke_accessible_default_action();
+    };
+    sc.reply(Method::GetBlockchainInfo, tip());
+    press(&app, "Mint");
+    pump_until(&app, "the Mint", idle);
+    sc.reply(Method::GetBlockchainInfo, tip());
+    tick();
+    pump_until(&app, "the consent's Mint", idle);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    tick();
+    sc.reply(Method::GetBlockchainInfo, tip());
+    press(&app, "Mint");
+    pump_until(&app, "the re-Mint", idle);
+    assert!(b.get_minted() && b.get_has_refused(), "no refused re-Mint");
+    app
+}
+
+#[test]
+fn round_type_roles() {
+    let mut failures = Vec::new();
+    let mut sections: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut found = BTreeSet::new();
+    let section_texts = [
+        "What mr printed",
+        "Export each seat's key at this path",
+        "This Mint was refused",
+        "Kits",
+        "Closing checklist",
+    ];
+    let mut check = |name: &str, app: &AppWindow| {
+        let items = common::text_items(app.window());
+        let fail = |failures: &mut Vec<String>, what: &str, t: &common::TextItem| {
+            failures.push(format!("{name}: {what}: {}", describe(t)));
+        };
+        for t in texts_of(&items, "StepKicker") {
+            if !look_is(&t, SANS, 400, 12.0, 2.16, Some(C_CAPTION)) {
+                fail(&mut failures, "the kicker", &t);
+            }
+        }
+        for t in texts_of(&items, "PageTitle") {
+            if !look_is(&t, CINZEL, 600, 34.0, 1.36, Some(C_TEXT)) {
+                fail(&mut failures, "a page title", &t);
+            }
+        }
+        for t in texts_of(&items, "PageIntro") {
+            if !look_is(&t, SANS, 400, 15.0, 0.0, Some(C_MUTED)) {
+                fail(&mut failures, "a page intro", &t);
+            }
+        }
+        if step_of(name).is_some() && texts_of(&items, "PageTitle").len() != 1 {
+            failures.push(format!("{name}: not one page title"));
+        }
+        for t in items
+            .iter()
+            .filter(|t| !t.input && section_texts.contains(&t.text.as_str()))
+        {
+            sections.insert((
+                name.split([' ', ',']).next().unwrap_or_default().to_owned(),
+                t.text.clone(),
+            ));
+            if !look_is(t, CINZEL, 600, 19.0, 0.57, Some(C_TEXT)) {
+                fail(&mut failures, "a section title", t);
+            }
+        }
+        // The status bar's state name.
+        let state = state_name(app);
+        for t in items
+            .iter()
+            .filter(|t| t.within("Footer") && !t.input && t.text == state)
+        {
+            found.insert("state name");
+            if !look_is(t, SANS, 500, 14.0, 0.0, Some(C_TEXT)) {
+                fail(&mut failures, "the status bar's state name", t);
+            }
+        }
+        let c = app.global::<CreateBridge>();
+        if name == "Create step 4, Minted" {
+            let card = c.get_card_text().to_string();
+            for t in items.iter().filter(|t| t.input && t.text == card) {
+                found.insert("card strings");
+                if !look_is(t, MONO, 400, 15.0, 0.0, Some(C_TEXT)) {
+                    fail(&mut failures, "the card strings", t);
+                }
+            }
+        }
+        if name == "Create step 5" {
+            let tokens = c.get_tokens_text().to_string();
+            for t in items.iter().filter(|t| t.input && t.text == tokens) {
+                found.insert("plate plan");
+                if !look_is(t, SANS, 400, 14.0, 0.0, Some(C_TEXT)) {
+                    fail(&mut failures, "the <token>: <name> block", t);
+                }
+            }
+        }
+        if name == "Create step 2" {
+            for t in items.iter().filter(|t| t.input && t.text == "Ann") {
+                found.insert("name field");
+                if t.family.as_deref() != Some(SANS) {
+                    fail(&mut failures, "the Name field", t);
+                }
+            }
+        }
+        if name == "Restore step 2" {
+            app.global::<RestoreBridge>().invoke_edit_card(CARD.into());
+            pump_once();
+            for t in common::text_items(app.window())
+                .iter()
+                .filter(|t| t.input && t.text == CARD && t.within("GuardedField"))
+            {
+                found.insert("card strings field");
+                if !look_is(t, MONO, 400, 14.0, 0.0, Some(C_TEXT)) {
+                    fail(&mut failures, "Restore's Card strings field", t);
+                }
+            }
+        }
+        if name.starts_with("Node screen") {
+            for t in items.iter().filter(|t| t.input && t.text == "Cookie file") {
+                found.insert("sign in with");
+                if !look_is(t, SANS, 400, 15.0, 0.0, Some(C_TEXT)) {
+                    fail(&mut failures, "Sign in with's value", t);
+                }
+            }
+        }
+        // Every text of Create and Restore (but the Node form on Restore
+        // step 1, R-4): a look of §5.2's table or §8.3, or one of the parts
+        // that keep theirs. At S4 "Create step 2" waits for S7.
+        let listed =
+            (name.starts_with("Create") || name.starts_with("Restore")) && name != "Create step 2";
+        if !listed {
+            return;
+        }
+        let current_title: Option<String> = {
+            let r = if name.starts_with("Create") {
+                c.get_rail()
+            } else {
+                app.global::<RestoreBridge>().get_rail()
+            };
+            slint::Model::iter(&r)
+                .find(|x| x.current)
+                .map(|x| x.title.to_string())
+        };
+        for t in &items {
+            if t.color.alpha() == 0
+                || t.within("StartFlowHeader")
+                || t.within("Footer")
+                || (name == "Restore step 1" && t.within("NodeForm"))
+                || t.ancestor_roles
+                    .contains(&i_slint_core::items::AccessibleRole::Button)
+            {
+                continue;
+            }
+            if t.within("RailStep") {
+                let ok = if t.within("Disc") {
+                    look_is(t, CINZEL, 700, 12.0, 0.0, None)
+                } else if current_title.as_deref() == Some(t.text.as_str()) {
+                    look_is(t, SANS, 600, 14.0, 0.0, Some(C_TEXT))
+                } else {
+                    look_is(t, SANS, 400, 14.0, 0.0, Some(C_TEXT))
+                        || look_is(t, SANS, 400, 14.0, 0.0, Some(C_MUTED))
+                };
+                if !ok {
+                    fail(&mut failures, "a rail step", t);
+                }
+                continue;
+            }
+            if t.within("TickBox") && t.text == "✓" {
+                if !look_is(t, SANS, 400, 14.0, 0.0, Some(C_ON_FROST)) {
+                    fail(&mut failures, "a tick's check mark", t);
+                }
+                continue;
+            }
+            let any = |c: Color| Some(c);
+            let ok = look_is(t, SANS, 400, 12.0, 2.16, any(C_CAPTION))
+                || look_is(t, CINZEL, 600, 34.0, 1.36, any(C_TEXT))
+                || look_is(t, SANS, 400, 15.0, 0.0, any(C_MUTED))
+                || look_is(t, CINZEL, 600, 19.0, 0.57, any(C_TEXT))
+                || look_is(t, SANS, 400, 15.0, 0.0, any(C_TEXT))
+                || look_is(t, SANS, 600, 15.0, 0.0, any(C_TEXT))
+                || look_is(t, SANS, 400, 14.0, 0.0, any(C_MUTED))
+                || look_is(t, SANS, 500, 14.0, 0.0, None)
+                || look_is(t, SANS, 600, 15.0, 0.0, None)
+                || look_is(t, SANS, 500, 15.0, 0.0, None)
+                || look_is(t, MONO, 400, 14.0, 0.0, any(C_TEXT))
+                || look_is(t, MONO, 400, 15.0, 0.0, any(C_TEXT))
+                || look_is(t, SANS, 600, 12.0, 0.72, any(C_ON_FROST))
+                || (look_is(t, SANS, 400, 12.0, 1.44, any(C_CAPTION))
+                    || look_is(t, SANS, 600, 12.0, 1.44, any(C_CAPTION)))
+                || look_is(t, SANS, 400, 14.0, 0.0, any(C_TEXT))
+                || look_is(t, SANS, 400, 14.0, 0.0, any(C_AMBER))
+                || look_is(t, SANS, 400, 15.0, 0.0, any(C_AMBER));
+            if !ok {
+                fail(&mut failures, "not a type role", t);
+            }
+        }
+    };
+    tour(&mut check);
+    let refused = refused_remint();
+    check("Create step 4, a re-Mint refused", &refused);
+    // The stand-in shell keeps its status bar (D24-E33 (1)): the shot
+    // `dashboard-overview-signet`, set up as `screenshot::render_all_with`
+    // sets it up (that function installs its own platform, which this
+    // process, on the testing backend, cannot).
+    let shot = mr_gui::dashboard::SHOTS
+        .iter()
+        .find(|s| s.name == "dashboard-overview-signet")
+        .expect("the shot");
+    let app = AppWindow::new().unwrap();
+    let view = shell::install(
+        &app,
+        fixtures::profiles(),
+        Box::new(ScriptedCore::new().factory()),
+        Rc::new(mr_gui::clock::InstantClock::new()),
+    );
+    (shot.set)(&view, &app);
+    app.window().set_size(slint::LogicalSize::new(
+        shot.size.0 as f32,
+        shot.size.1 as f32,
+    ));
+    app.show().unwrap();
+    pump_once();
+    let tagline = refugium_view::texts::FOOTER_TAGLINE;
+    for t in common::text_items(app.window())
+        .iter()
+        .filter(|t| t.within("Footer") && !t.within("NetworkBand") && t.text != tagline)
+    {
+        found.insert("stand-in footer");
+        if !look_is(t, MONO, 400, 14.0, 0.0, None) {
+            failures.push(format!(
+                "{}: the footer's label: {}",
+                shot.name,
+                describe(t)
+            ));
+        }
+    }
+    for want in [
+        "state name",
+        "card strings",
+        "plate plan",
+        "name field",
+        "card strings field",
+        "sign in with",
+        "stand-in footer",
+    ] {
+        assert!(found.contains(want), "no {want} found");
+    }
+    // "What mr printed" is one component's title (`MrPanel`) on every
+    // screen; the tour shows it on Create, Restore and Receive (Balance has
+    // no panel; Send shows one only after a refused Build).
+    for (flow, t) in [
+        ("Create", "What mr printed"),
+        ("Restore", "What mr printed"),
+        ("Receive", "What mr printed"),
+        ("Create", "Export each seat's key at this path"),
+        ("Create", "This Mint was refused"),
+        ("Create", "Kits"),
+        ("Create", "Closing checklist"),
+    ] {
+        assert!(
+            sections.contains(&(flow.to_owned(), t.to_owned())),
+            "{t:?} not seen on {flow}: {sections:?}"
+        );
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn round_screens_fonts() {
+    let faces = common::faces();
+    let mut failures = BTreeSet::new();
+    let mut checked = 0usize;
+    tour(|name, app| {
+        for (text, family, weight) in common::texts(app.window()) {
+            checked += 1;
+            let Some(family) = family else {
+                failures.insert(format!("{name}: {text:?} has no font family"));
+                continue;
+            };
+            let Some(face) = common::face_for(&faces, &family, weight.unwrap_or(400)) else {
+                failures.insert(format!(
+                    "{name}: {text:?} asks for {family:?}, which the app does not ship"
+                ));
+                continue;
+            };
+            let missing: BTreeSet<char> = text
+                .chars()
+                .filter(|c| common::needs_glyph(*c) && !face.chars.contains(c))
+                .collect();
+            if !missing.is_empty() {
+                failures.insert(format!(
+                    "{name}: {text:?} in {} lacks {missing:?}",
+                    face.file
+                ));
+            }
+        }
+    });
+    assert!(checked > 500, "only {checked} text items walked");
+    assert!(
+        failures.is_empty(),
+        "fallback faces would be used (G-18):\n{}",
+        failures.into_iter().collect::<Vec<_>>().join("\n")
     );
 }
