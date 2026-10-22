@@ -863,14 +863,46 @@ component Step2 inherits VerticalLayout {
             wrap: word-wrap;
         }
         for seat[i] in CreateBridge.seats: SeatPicker { seat: seat; index: i; }
-        // The other-cards tick, at step 2 until S8 moves it to step 3.
-        TickBox {
-            label: CreateBridge.sibling-label;
-            checked: CreateBridge.sibling;
-            enabled: CreateBridge.inputs-enabled;
-            reason: CreateBridge.inputs-reason;
-            toggled => { CreateBridge.set-sibling(!CreateBridge.sibling); }
+    }
+}
+
+// One seat's block of step 3 (§8.3 "The path for each seat" [D24-E24]):
+// "<seat name> · seed <L> · <holders>", then, when mr's line gives the
+// seat's path, "Path:" (a field label, not a block) and, 8 px to its right
+// on its line, the path alone as the block [D24-E33 (12)]; the key field and
+// its notices follow (the children).
+component KeySeatBlock inherits VerticalLayout {
+    in property <string> line;
+    in property <string> path;
+    spacing: 6px;
+    RowTitle { text: root.line; }
+    if root.path != "": HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        Text {
+            text: "Path:";
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
         }
+        create-seat-path := SelectableText { text: root.path; }
+    }
+    @children
+}
+
+// "Other Refugium cards" (§8.3 [D24-E24], P-11): its title, its text and the
+// tick; last on step 3 whatever the path line shows [D24-E33 (11)]; none is
+// a selectable block.
+component OtherCards inherits VerticalLayout {
+    spacing: 10px;
+    SectionTitle { text: CreateBridge.other-cards-title; }
+    Muted { text: CreateBridge.other-cards-text; }
+    TickBox {
+        label: CreateBridge.sibling-label;
+        checked: CreateBridge.sibling;
+        enabled: CreateBridge.inputs-enabled;
+        reason: CreateBridge.inputs-reason;
+        toggled => { CreateBridge.set-sibling(!CreateBridge.sibling); }
     }
 }
 
@@ -884,6 +916,23 @@ component Step3 inherits VerticalLayout {
     VerticalLayout {
         spacing: 18px;
         if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
+        // The key-record text (hint role; P-12).
+        Muted { text: CreateBridge.key-record-text; }
+        for seat[i] in CreateBridge.seats: KeySeatBlock {
+            line: seat.block-line;
+            path: seat.path;
+            GuardedField {
+                label: seat.key-label;
+                spoken: seat.key-spoken;
+                enabled: CreateBridge.inputs-enabled;
+                multi-line: true;
+                min-height: 96px;
+                text <=> seat.key;
+                edited(t) => { CreateBridge.edit-key(i, t); }
+            }
+            if seat.key-refusal != "": create-key-refusal := SelectableNotice { text: seat.key-refusal; }
+            if seat.key-cleared != "": create-key-cleared := SelectableNotice { text: seat.key-cleared; }
+        }
         if RoundBridge.mr-running > 0: MrWorking { }
         if CreateBridge.path-state == 0: Muted { text: CreateBridge.path-text; }
         if CreateBridge.path-state == 1: VerticalLayout {
@@ -899,19 +948,20 @@ component Step3 inherits VerticalLayout {
             MrPanel { view: CreateBridge.path-panel; }
         }
         if !NodeBridge.synced: NodeOpener { }
-        for seat[i] in CreateBridge.seats: VerticalLayout {
-            spacing: 4px;
-            GuardedField {
-                label: seat.key-label;
-                enabled: CreateBridge.inputs-enabled;
-                multi-line: true;
-                min-height: 96px;
-                text <=> seat.key;
-                edited(t) => { CreateBridge.edit-key(i, t); }
-            }
-            if seat.key-refusal != "": create-key-refusal := SelectableNotice { text: seat.key-refusal; }
-            if seat.key-cleared != "": create-key-cleared := SelectableNotice { text: seat.key-cleared; }
-        }
+        OtherCards { }
+    }
+}
+
+// Step 4's first-word checks (§8.3 "First-word checks" [D24-E25], P-13):
+// the text, then one tick per distinct seat letter; a tick runs no call
+// and is no change after Minted. Not one of steps 1 to 3's inputs (R-7).
+component FirstWordChecks inherits VerticalLayout {
+    spacing: 10px;
+    Muted { text: CreateBridge.first-word-text; }
+    for w in CreateBridge.first-words: TickBox {
+        label: w.label;
+        checked: w.ticked;
+        toggled => { CreateBridge.toggle-first-word(w.letter); }
     }
 }
 
@@ -924,6 +974,7 @@ component Step4 inherits VerticalLayout {
     }
     VerticalLayout {
         spacing: 18px;
+        FirstWordChecks { }
         if !NodeBridge.synced: NodeOpener { }
         if RoundBridge.mr-running > 0: MrWorking { }
         if CreateBridge.job-text != "": create-job-text := SelectableNotice { text: CreateBridge.job-text; font-size: Theme.body-size; }

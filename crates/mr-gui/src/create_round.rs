@@ -573,6 +573,10 @@ fn strings<S: AsRef<str>>(v: &[S]) -> ModelRc<SharedString> {
 fn set_texts(b: &CreateBridge) {
     b.set_steps_reason(create::STEPS_6_TO_9_REASON.into());
     b.set_rail_note(create::RAIL_NOTE.into());
+    b.set_key_record_text(create::KEY_RECORD_TEXT.into());
+    b.set_other_cards_title(create::OTHER_CARDS_TITLE.into());
+    b.set_other_cards_text(create::OTHER_CARDS_TEXT.into());
+    b.set_first_word_text(create::FIRST_WORD_TEXT.into());
     b.set_manual_reason(create::MANUAL_REASON.into());
     b.set_sibling_label(create::SIBLING_TICK.into());
     b.set_letter_help(create::LETTER_HELP.into());
@@ -783,7 +787,7 @@ fn seats(model: &CreateModel, node: &Node) -> Vec<CrSeat> {
                     .unwrap_or_default()
                     .into(),
                 key_spoken: block.map_or(String::new(), |b| b.key_spoken.clone()).into(),
-                key_label: format!("Seat @{s}'s key record").into(),
+                key_label: create::KEY_RECORD_LABEL.into(),
                 key: k.text().into(),
                 key_refusal: k.refusal().unwrap_or_default().into(),
                 key_cleared: k.cleared_text().unwrap_or_default().into(),
