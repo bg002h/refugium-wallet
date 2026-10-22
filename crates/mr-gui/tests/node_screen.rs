@@ -594,6 +594,10 @@ fn node_states_6_7_9_reach_other_screens() {
         c.invoke_set_seat_letter(0, "B".into());
         c.invoke_set_seat_letter(1, "P".into());
         c.invoke_set_sibling(true);
+        let words: Vec<_> = slint::Model::iter(&c.get_first_words()).collect();
+        for w in words {
+            c.invoke_toggle_first_word(w.letter);
+        }
         assert!(c.invoke_open_step(3), "{name}");
         assert!(c.invoke_open_step(4), "{name}");
         assert!(!c.get_mint_enabled(), "{name}");

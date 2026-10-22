@@ -55,6 +55,13 @@ export struct CrConsent {
     reason: string,
 }
 
+// One first-word check of step 4 (D24-E25).
+export struct CrFirstWord {
+    letter: string,
+    label: string,
+    ticked: bool,
+}
+
 export struct CrRail {
     number: int,
     title: string,
@@ -111,6 +118,8 @@ export global CreateBridge {
     in property <string> card-text;
     in property <[string]> amber;
     in property <PanelView> minted-panel;
+    // Step 4's first-word checks (D24-E25).
+    in property <[CrFirstWord]> first-words;
     in property <string> minted-text;
     in property <string> save-label;
     // STOP 2 (A′): Save's gate and its text.
@@ -160,6 +169,7 @@ export global CreateBridge {
     callback open-step(int) -> bool;
     callback mint();
     callback toggle-consent(string);
+    callback toggle-first-word(string);
     callback open-save();
     callback save();
     callback replace();

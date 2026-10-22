@@ -340,6 +340,28 @@ pub struct Glance {
     pub copy_text: String,
 }
 
+/// One seat block of step 3 (§8.3 "The path for each seat" [D24-E24]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SeatBlock {
+    /// "<seat name> · seed <L> · <row titles>".
+    pub line: String,
+    /// The seat's path, when mr's line gives it.
+    pub path: Option<String>,
+    /// The key field's spoken label, "Key record for <seat name>".
+    pub key_spoken: String,
+}
+
+/// One first-word check of step 4 (§8.3 "First-word checks" [D24-E25]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FirstWordCheck {
+    /// The seed's letter.
+    pub letter: char,
+    /// "Seed <L> (<row titles>): its first word is between … and …".
+    pub label: String,
+    /// Ticked.
+    pub ticked: bool,
+}
+
 #[derive(Clone, Debug)]
 struct Row {
     id: RowId,
@@ -1446,6 +1468,11 @@ impl CreateModel {
         }
     }
 
+    /// Step 3's seat blocks.
+    pub fn seat_blocks(&self, _node: &Node) -> Vec<SeatBlock> {
+        Vec::new()
+    }
+
     // ---- step 4 -------------------------------------------------------------------
 
     /// Mint's gate (§8.3 Gating): while a job runs, that job's line;
@@ -1645,6 +1672,14 @@ impl CreateModel {
             && (self.shown.is_some() || self.refused.is_some()))
         .then_some(GUIDED_CONSENT)
     }
+
+    /// Step 4's first-word checks.
+    pub fn first_word_checks(&self) -> Vec<FirstWordCheck> {
+        Vec::new()
+    }
+
+    /// Tick or untick seed `letter`'s first-word check.
+    pub fn set_first_word_tick(&mut self, _letter: char, _ticked: bool) {}
 
     /// The Minted state.
     pub fn minted(&self) -> Option<&MintedView> {

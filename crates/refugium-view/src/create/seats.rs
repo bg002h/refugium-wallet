@@ -85,3 +85,9 @@ pub fn heir_any_time_seats(preset: &str, filled: &[usize]) -> Vec<usize> {
         Vec::new()
     }
 }
+
+/// Seat `seat`'s path in mr's path line: the text after "typed @<j> at " up
+/// to, not including, the next ", " or ";" (§8.3 "The path for each seat").
+pub fn seat_path(_line: &str, _seat: usize) -> Option<String> {
+    None
+}

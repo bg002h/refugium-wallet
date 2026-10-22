@@ -123,6 +123,10 @@ fn fill_steps_1_and_2(app: &AppWindow) {
     b.invoke_set_seat_letter(0, "B".into());
     b.invoke_set_seat_letter(1, "P".into());
     b.invoke_set_sibling(true);
+    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
+    for w in words {
+        b.invoke_toggle_first_word(w.letter);
+    }
 }
 
 /// The example, minted.
@@ -261,7 +265,7 @@ fn create_screens_render_model() {
     assert!(common::shows_line(&app, create::LETTER_HELP));
     assert!(common::shows_line(
         &app,
-        "No other card of mine uses these keys"
+        "No other mr1 or md1 card of mine is on these paths"
     ));
     // Step 3: the path line under its heading, with the --keys legend.
     assert!(b.invoke_open_step(3));
@@ -428,7 +432,7 @@ fn stop_8_inputs_disabled_during_mint() {
     disabled(AccessibleRole::TextInput, "Seat @0's seed letter");
     disabled(
         AccessibleRole::Checkbox,
-        "No other card of mine uses these keys",
+        "No other mr1 or md1 card of mine is on these paths",
     );
     // Step 3: the key fields.
     assert!(b.invoke_open_step(3));
@@ -595,6 +599,10 @@ fn stop_2_save_waits_on_screen() {
         b.invoke_set_seat_letter(seat as i32, (*l).into());
     }
     b.invoke_set_sibling(true);
+    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
+    for w in words {
+        b.invoke_toggle_first_word(w.letter);
+    }
     assert!(b.invoke_open_step(3));
     settle(&app);
     for (seat, k) in [REC0, SS1, SS2, SS3].iter().enumerate() {
@@ -684,6 +692,10 @@ fn ratify_item_34_guided_consent_text() {
         b.invoke_set_seat_letter(seat as i32, (*l).into());
     }
     b.invoke_set_sibling(true);
+    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
+    for w in words {
+        b.invoke_toggle_first_word(w.letter);
+    }
     assert!(b.invoke_open_step(3));
     settle(&app);
     for (seat, k) in [REC0, SS1, SS2, SS3].iter().enumerate() {
@@ -770,6 +782,10 @@ fn ratify_item_34_save_dialog_waits_guided_text() {
         b.invoke_set_seat_letter(seat as i32, (*l).into());
     }
     b.invoke_set_sibling(true);
+    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
+    for w in words {
+        b.invoke_toggle_first_word(w.letter);
+    }
     assert!(b.invoke_open_step(3));
     settle(&app);
     for (seat, k) in [REC0, SS1, SS2, SS3].iter().enumerate() {

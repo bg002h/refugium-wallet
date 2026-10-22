@@ -381,6 +381,10 @@ fn create_steps_1_and_2(app: &AppWindow) {
     b.invoke_set_seat_letter(0, "B".into());
     b.invoke_set_seat_letter(1, "P".into());
     b.invoke_set_sibling(true);
+    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
+    for w in words {
+        b.invoke_toggle_first_word(w.letter);
+    }
 }
 
 /// Create step 3, its path line drawn (or its not-Synced text).

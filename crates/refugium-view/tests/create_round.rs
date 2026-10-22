@@ -234,6 +234,9 @@ fn owner_heir() -> CreateModel {
     assert!(m.choose_seat_seed(0, 'B'));
     assert!(m.choose_seat_seed(1, 'P'));
     m.set_sibling_tick(true);
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true)
+    }
     m
 }
 
@@ -273,6 +276,9 @@ fn same_seed_fixture(preset: &str) -> CreateModel {
         assert!(m.choose_seat_seed(seat, l));
     }
     m.set_sibling_tick(true);
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true)
+    }
     for (seat, k) in [REC0, SS1, SS2, SS3].iter().enumerate() {
         m.edit_key(seat, k);
     }
@@ -563,10 +569,10 @@ fn create_step2_sibling_tick() {
     assert!(m.sibling_tick());
     assert!(m.mint_request(TIP).no_other_cards_on_these_paths);
     m.set_sibling_tick(false);
-    assert!(!m.mint_request(TIP).no_other_cards_on_these_paths);
+    assert!(m.mint_request(TIP).no_other_cards_on_these_paths);
     assert_eq!(
         create::SIBLING_TICK,
-        "No other card of mine uses these keys"
+        "No other mr1 or md1 card of mine is on these paths"
     );
 }
 
@@ -583,31 +589,6 @@ fn create_step2_sibling_list() {
         assert!(r.card_order.is_empty());
         assert!(r.key_owner.is_empty());
     }
-    // Without the tick, mr's refusal stands (it is step 3's path line's
-    // "Correct what mr names" state, and Mint's refusal).
-    let (mut node, sc) = connected(100);
-    let api = Recorder::default();
-    let mut m = example();
-    m.set_sibling_tick(false);
-    open_step3(&mut m, &node, &api);
-    match m.path_line(&node) {
-        PathLine::Other { heading, shown, .. } => {
-            assert_eq!(
-                heading,
-                "Correct what mr names before the paths can be shown."
-            );
-            assert!(
-                shown.lead()[0].starts_with("mr: the sibling question is mandatory"),
-                "{:?}",
-                shown.lead()
-            );
-        }
-        other => panic!("{other:?}"),
-    }
-    mint(&mut m, &mut node, &sc, &api);
-    let shown = m.mint_shown().expect("the refusal");
-    assert_eq!(shown.state(), CallState::Refused);
-    assert!(shown.lead()[0].starts_with("mr: the sibling question is mandatory"));
 }
 
 #[test]
@@ -1310,6 +1291,231 @@ fn step2_glance() {
     );
 }
 
+// ---- walk-2 PR 2, S2: steps 3 and 4's model, Mint's gate (D24-E24, D24-E25) ---
+
+const OTHER_CARDS_WAIT: &str = "Mint waits for your answer about other cards (step 3).";
+const FIRST_WORDS_WAIT: &str = "Mint waits until you tick each seed's first-word check.";
+
+#[test]
+fn step3_seat_path_parse() {
+    use create::seats::seat_path;
+    let l1 = "mr: create needs a key for every seat: typed @0 at m/270028'/1'/0', typed @1 at \
+              m/270028'/1'/1'; `mr` never generates a seed";
+    let l2 = "mr: create needs a key for every seat: typed @10 at m/270028'/1'/10', typed @1 at \
+              m/270028'/1'/1'; `mr` never generates a seed";
+    assert_eq!(seat_path(l1, 0).as_deref(), Some("m/270028'/1'/0'"));
+    assert_eq!(seat_path(l1, 1).as_deref(), Some("m/270028'/1'/1'"));
+    assert_eq!(seat_path(l1, 2), None);
+    assert_eq!(seat_path(l2, 1).as_deref(), Some("m/270028'/1'/1'"));
+}
+
+#[test]
+fn step3_seat_blocks() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    open_step3(&mut m, &node, &api);
+    let b = m.seat_blocks(&node);
+    let lines: Vec<&str> = b.iter().map(|b| b.line.as_str()).collect();
+    assert_eq!(lines, ["Owner · seed B · Ann", "Heir · seed P · Ben"]);
+    let paths: Vec<Option<&str>> = b.iter().map(|b| b.path.as_deref()).collect();
+    assert_eq!(paths, [Some("m/270028'/1'/0'"), Some("m/270028'/1'/1'")]);
+    let spoken: Vec<&str> = b.iter().map(|b| b.key_spoken.as_str()).collect();
+    assert_eq!(spoken, ["Key record for Owner", "Key record for Heir"]);
+    // The node then Node not reachable: no path is kept from the result.
+    balance_read_fails(&mut node, &sc, Failure::Http { status: 401 });
+    assert!(m.seat_blocks(&node).iter().all(|b| b.path.is_none()));
+    // Another result ("Correct what mr names"): no path.
+    let (node, _sc) = connected(100);
+    let mut m = example();
+    api.fake(Fake::Refused("x"));
+    open_step3(&mut m, &node, &api);
+    assert!(matches!(m.path_line(&node), PathLine::Other { .. }));
+    let b = m.seat_blocks(&node);
+    assert_eq!(b.len(), 2);
+    assert!(b.iter().all(|b| b.path.is_none()));
+}
+
+#[test]
+fn step3_path_call_attests() {
+    for tick in [true, false] {
+        let mut m = example();
+        m.set_sibling_tick(tick);
+        assert!(m.path_request(TIP).no_other_cards_on_these_paths, "{tick}");
+        assert!(m.mint_request(TIP).no_other_cards_on_these_paths, "{tick}");
+    }
+    let (node, _sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    m.set_sibling_tick(false);
+    open_step3(&mut m, &node, &api);
+    match m.path_line(&node) {
+        PathLine::Paths { line, .. } => {
+            assert!(
+                line.starts_with("mr: create needs a key for every seat:"),
+                "{line}"
+            )
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn step3_other_cards_tick_no_change() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.open_step(5));
+    let calls = api.calls().len();
+    for tick in [false, true] {
+        m.set_sibling_tick(tick);
+        assert!(m.minted().is_some(), "{tick}: the card kept");
+        assert!(m.step_open(5), "{tick}");
+        assert_eq!(m.keys_values(), [REC0, REC1], "{tick}");
+        assert!(m.save_gate().enabled, "{tick}");
+        assert_eq!(api.calls().len(), calls, "{tick}: no call");
+    }
+    // A Mint begun, the tick toggled twice while it runs: its result stands.
+    let mut m = example();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        tip_reply(TIP.blocks, TIP.mediantime),
+    );
+    let call = m.begin_mint(&mut node).unwrap();
+    m.set_sibling_tick(false);
+    m.set_sibling_tick(true);
+    let mut core = sc.clone();
+    let done = big(|| create::run_mint(call, &mut core, &CLOCK, &api));
+    m.finish_mint(&mut node, done);
+    assert_eq!(m.minted().unwrap().set_id, "c28a084c0fcb06a1");
+}
+
+#[test]
+fn mint_gate_order() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let reason = |m: &CreateModel, node: &Node| m.mint_gate(node).reason;
+    let mut m = example();
+    // A Mint job running: its line.
+    sc.reply(
+        Method::GetBlockchainInfo,
+        tip_reply(TIP.blocks, TIP.mediantime),
+    );
+    let call = m.begin_mint(&mut node).unwrap();
+    m.set_sibling_tick(false);
+    assert_eq!(reason(&m, &node).as_deref(), Some(MINT_LINE));
+    call.abandon(&mut node);
+    sc.clear();
+    // No job, the tick unticked.
+    assert_eq!(reason(&m, &node).as_deref(), Some(OTHER_CARDS_WAIT));
+    // Ticked, one first-word check unticked.
+    m.set_sibling_tick(true);
+    m.set_first_word_tick('P', false);
+    assert_eq!(reason(&m, &node).as_deref(), Some(FIRST_WORDS_WAIT));
+    // Both ticked, seat 1's key field empty.
+    m.set_first_word_tick('P', true);
+    m.edit_key(1, "");
+    assert_eq!(reason(&m, &node), Some(waits("Synced")));
+    // All given.
+    m.edit_key(1, REC1);
+    assert!(m.mint_gate(&node).enabled);
+    assert_eq!(reason(&m, &node), None);
+    // The tick unticked and a key missing: the other-cards text.
+    m.set_sibling_tick(false);
+    m.edit_key(1, "");
+    assert_eq!(reason(&m, &node).as_deref(), Some(OTHER_CARDS_WAIT));
+    // A consent offer's gate is Mint's.
+    let mut m = same_seed_fixture("2of3-heir");
+    mint(&mut m, &mut node, &sc, &api);
+    assert_eq!(m.mint_shown().unwrap().lead(), [SAME_SEED_LINE]);
+    m.set_sibling_tick(false);
+    let offers = m.consent_offers(&node);
+    assert_eq!(offers.len(), 1);
+    assert_eq!(offers[0].gate, m.mint_gate(&node));
+    assert_eq!(offers[0].gate.reason.as_deref(), Some(OTHER_CARDS_WAIT));
+}
+
+#[test]
+fn first_word_checks_rule() {
+    let (mut m, ids) = build(
+        "2of3-heir",
+        Level::Advanced,
+        &[
+            (Some(Role::Creator), "Ann", "BC"),
+            (Some(Role::Cosigner), "Cy", "D"),
+            (Some(Role::Heir), "Ben", "OP"),
+        ],
+        &[Some('C'), Some('B'), Some('C'), Some('P')],
+    );
+    let view = |m: &CreateModel| -> Vec<(char, String, bool)> {
+        m.first_word_checks()
+            .into_iter()
+            .map(|c| (c.letter, c.label, c.ticked))
+            .collect()
+    };
+    let c_ann = "Seed C (Ann): its first word is between cactus and copper";
+    let b_ann = "Seed B (Ann): its first word is between avoid and cable";
+    let p_ben = "Seed P (Ben): its first word is between useless and zoo";
+    assert_eq!(
+        view(&m),
+        [
+            ('C', c_ann.to_owned(), false),
+            ('B', b_ann.to_owned(), false),
+            ('P', p_ben.to_owned(), false)
+        ]
+    );
+    m.set_first_word_tick('C', true);
+    m.set_first_word_tick('P', true);
+    assert!(m.choose_seat_seed(3, 'O'));
+    let o = m.first_word_checks()[2].clone();
+    assert_eq!(o.letter, 'O');
+    assert!(
+        o.label
+            .starts_with("Seed O (Ben): its first word is between ")
+    );
+    let ticks: Vec<(char, bool)> = view(&m).into_iter().map(|(l, _, t)| (l, t)).collect();
+    assert_eq!(ticks, [('C', true), ('B', false), ('O', false)]);
+    assert!(m.choose_seat_seed(3, 'P'));
+    let p = m
+        .first_word_checks()
+        .into_iter()
+        .find(|c| c.letter == 'P')
+        .unwrap();
+    assert!(!p.ticked, "P comes back unticked");
+    m.set_name(ids[0], "Anne");
+    let c = m.first_word_checks()[0].clone();
+    assert!(c.ticked);
+    assert_eq!(
+        c.label,
+        "Seed C (Anne): its first word is between cactus and copper"
+    );
+    m.toggle_kit_letter(ids[1], 'C');
+    let c = m.first_word_checks()[0].clone();
+    assert!(c.ticked);
+    assert_eq!(
+        c.label,
+        "Seed C (Anne, Cy): its first word is between cactus and copper"
+    );
+}
+
+#[test]
+fn first_word_ticks_no_change() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.open_step(5));
+    let calls = api.calls().len();
+    m.set_first_word_tick('B', false);
+    assert!(m.minted().is_some(), "the card kept");
+    assert!(m.step_open(5));
+    assert!(m.save_gate().enabled);
+    assert_eq!(api.calls().len(), calls, "no call");
+    assert_eq!(m.mint_gate(&node).reason.as_deref(), Some(FIRST_WORDS_WAIT));
+    assert!(!m.mint_gate(&node).enabled);
+}
+
 // ---- step 3 -----------------------------------------------------------------
 
 #[test]
@@ -1961,11 +2167,10 @@ fn create_step4_consents() {
     let api = Recorder::default();
     let mut m = same_seed_fixture("2of3-heir");
     // The sibling refusal names no consent: nothing is offered.
-    m.set_sibling_tick(false);
+    api.fake(Fake::Refused("the sibling question is mandatory: pass every existing mr1 or md1 card of yours on these origin paths with --sibling CARD, or attest there is none with --no-other-cards-on-these-paths"));
     mint(&mut m, &mut node, &sc, &api);
     assert!(m.mint_shown().unwrap().lead()[0].contains("--no-other-cards-on-these-paths"));
     assert!(m.consent_offers(&node).is_empty());
-    m.set_sibling_tick(true);
     // The same-seed refusal names `--same-seed`.
     mint(&mut m, &mut node, &sc, &api);
     let s = m.mint_shown().unwrap();
@@ -2121,7 +2326,7 @@ fn create_step4_guided_consent_text() {
     );
     assert!(m.consent_offers(&node).is_empty(), "no tick in Guided");
     // A refusal naming no consent shows no such text.
-    m.set_sibling_tick(false);
+    api.fake(Fake::Refused("the sibling question is mandatory: pass every existing mr1 or md1 card of yours on these origin paths with --sibling CARD, or attest there is none with --no-other-cards-on-these-paths"));
     mint(&mut m, &mut node, &sc, &api);
     assert_eq!(m.guided_consent_text(), None);
 }
@@ -2154,7 +2359,7 @@ fn create_change_after_minted() {
     let (mut node, sc) = connected(100);
     let api = Recorder::default();
     type Change = fn(&mut CreateModel);
-    let changes: [(&str, Change); 5] = [
+    let changes: [(&str, Change); 4] = [
         ("step 1 preset", |m| {
             m.set_level(Level::Advanced);
             assert!(m.choose_preset("owner-heir-tr"));
@@ -2168,7 +2373,6 @@ fn create_change_after_minted() {
             m.toggle_kit_letter(ben, 'O');
             assert!(m.choose_seat_seed(1, 'O'));
         }),
-        ("step 2 sibling", |m| m.set_sibling_tick(false)),
         ("step 3 key", |m| {
             m.edit_key(1, REC0);
         }),
