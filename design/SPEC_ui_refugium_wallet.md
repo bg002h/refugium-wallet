@@ -722,7 +722,9 @@
 > 2026-10-21, and not yet ruled by Brian; FOLLOWUPS `walk2-fix-provisional`, PR 2's
 > OP-1 to OP-17; record `design/agent-reports/walk2-pr2-plan-decide.md`; the points are
 > the plan's, `design/PLAN_walk2_pr2.md` "Open points"; item (18) is the plan review r1
-> fold's, FOLLOWUPS line R1-1 [PR 2], record `design/agent-reports/walk2-pr2-plan-r1-fold.md`). Each item takes, in this order,
+> fold's, FOLLOWUPS line R1-1 [PR 2], record `design/agent-reports/walk2-pr2-plan-r1-fold.md`;
+> item (19) is build STOP 2's, FOLLOWUPS line STOP2-1 [PR 2], record
+> `design/agent-reports/walk2-pr2-stop-2-ruling.md`). Each item takes, in this order,
 > what the approved concept canvas or the app's screens already do, what fails closed,
 > and the smaller build. §5.2, §8.3 and §12.1 carry each item where it applies, marked
 > [D24-E33 (n)].
@@ -809,6 +811,16 @@
 > (18) (R1-1): a tick's check mark (the "✓" a ticked box draws) keeps its look, Plex Sans
 > 14 px, 400, `on-frost` on the `ice` box. Why: it is the box's mark, not a text of §5.2's
 > table, and the smaller build keeps it.
+> (19) (STOP2-1): in mr's text shown in Plex Mono (the panel "What mr printed", its
+> selectable block and its "Copy all", §4.1.1), "Δ" (U+0394) is shown, and copied, as
+> "∆" (U+2206), which IBM Plex Mono draws with the same glyph; no other character
+> changes. mr 922027fe prints it in Create's preset line "Δ = 65,536 blocks ≈ 409.6 days
+> at 9 minutes per block, from the preset". Why: no IBM Plex Mono release maps U+0394
+> (the shipped 2.3, and 2.005 of `@ibm/plex-mono` 2.5.0, checked 2026-10-22), so the
+> line needs a face the app does not ship, which G-18 forbids and a host without one
+> draws as a missing glyph; a Plex Mono with U+0394 added is a modified font, which
+> the OFL's reserved name "Plex" makes rename (a G-3 change); drawing mr's text in
+> Plex Sans breaks §5.2's Plex Mono for it.
 > **Build impact (walk-2 PR 2)**, one FOLLOWUPS line each (`walk2-pr2-build-impact`,
 > status `owed-to-build`):
 > 1. D24-E18: Roman numerals in Create's and Restore's rail discs, and each step page's
@@ -991,7 +1003,8 @@ each line of `outcome.stdout()`, then each line of `io.stderr()`, then each line
 `outcome.stderr()`. A line that begins `warning: ` (mr's prefix, `crates/mr-cli/src/common.rs:954`)
 gets the amber icon; a line that begins `mr: ` (the failure line, API spec §3.2) is
 shown in amber at the top of the panel as well. Nothing in the panel is reworded,
-merged or dropped, and it is selectable text with a "Copy all" button (it holds no
+merged or dropped (one character is drawn under another code point: §5.2's "Δ"
+[D24-E33 (19)]), and it is selectable text with a "Copy all" button (it holds no
 secret this round: no request carries a seed). By `outcome.code()`:
 
 - **0**: the call's own success state (each screen names it).
@@ -3387,7 +3400,9 @@ Plex Sans's natural line height is 1.3 em [D24-E33 (5)]. On a step page with no 
 section title on every screen that shows the panel, Balance, Receive and Send included
 [D24-E33 (15)]. Create step 5's "<token>: <name>" lines (§8.3 "Tokens, not names") are
 Plex Sans 14 px `text` [D24-E33 (17)]. A tick's check mark keeps its look (Plex Sans
-14 px, 400, `on-frost`) [D24-E33 (18)]. No
+14 px, 400, `on-frost`) [D24-E33 (18)]. In mr's text shown in Plex Mono, "Δ" (U+0394),
+which Plex Mono does not map, is shown and copied as "∆" (U+2206), Plex Mono's same
+glyph [D24-E33 (19)]. No
 text of this table is a selectable block by its role (§5.5's rule decides that by what a
 text holds).
 

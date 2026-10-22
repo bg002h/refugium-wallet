@@ -1224,6 +1224,15 @@ line reads "pending" until the owning thread files the primary entry.
 - OP-16 [PR 2, D24-E33 (16)] (owed-to-brian): pressing a seat's chosen seed pill again does nothing and is no change. Alternative: it unchooses the seed (and clears the seat's key field). Switch: `CreateModel::choose_seat_seed`.
 - OP-17 [PR 2, D24-E33 (17)] (owed-to-brian): Create step 5's "<token>: <name>" block Plex Sans 14 px `text`. Alternative: Plex Mono as before (the token is mr's). Switch: `create-plate-plan` in `ui/round/create.slint`.
 - R1-1 [PR 2, D24-E33 (18)] (owed-to-brian): a tick's check mark (the "✓" a ticked box draws) keeps its look, Plex Sans 14 px 400 `on-frost`; `round_type_roles` lists it among the looks it accepts. Why: it is the box's mark, not a text of §5.2's table (plan review r1 I-4 found it in no listed look). Alternative: the body role (Plex Sans 15 px), or an icon in place of the glyph. Switch: `TickBox`'s check mark `Text` in `ui/round/create.slint`.
+- STOP2-1 [PR 2, D24-E33 (19)] (owed-to-brian): in mr's text shown in Plex Mono (the "What mr printed" panel, its block and its "Copy all"), "Δ" (U+0394) is shown and copied as "∆" (U+2206), Plex Mono's same glyph; nothing else changes. Why: no IBM Plex Mono release maps U+0394 (2.3 shipped; 2.005, `@ibm/plex-mono` 2.5.0, checked 2026-10-22), and G-18 forbids a fallback face (record `design/agent-reports/walk2-pr2-stop-2-ruling.md`). Alternatives: a renamed Plex Mono with U+0394 added (the OFL's reserved name "Plex"; a G-3 change), or mr printing "delta" in place of "Δ" (a mnemonic-refugium change, after which the substitute goes). Switch: `refugium_view::mr_panel::MONO_SUBSTITUTES`.
+
+## walk2-pr2-build-stop-2-deferred-minors
+
+- Tier: mr's printed text (cross-repo: mnemonic-refugium) and the app's fonts (framework G-3)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: `design/agent-reports/walk2-pr2-stop-2-ruling.md` (STOP 2 ruling, item 1).
+- M (STOP 2 ruling): mr 922027fe's printed text holds two more characters IBM Plex Mono does not map and has no same-glyph code point for: "σ" (U+03C3) in the refusals `malformed: σ_base is 0 on an addendum card` (`crates/mr-codec/src/error.rs:3362`) and `σ_base <x> of card <card> is not the chain's next slot …` (`crates/mr-codec/src/chain_text.rs:29`, `:38`), and "⁺" (U+207A, which Plex Sans lacks too) in `P⁺ is <n> bits long; total_bits is at most 20,480 (spec §3)` (`error.rs:3699`). Each is a refusal (fails closed) that a holder reaches only with a crafted card or an addendum set; its panel line would take a host fallback face or show a missing glyph. Fix when one becomes reachable: mr's text in ASCII ("sigma_base", "P+"; companion in mnemonic-refugium), or a face that maps them (G-3).
 
 ## walk2-key-record-how-to
 
