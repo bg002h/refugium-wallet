@@ -711,3 +711,69 @@ fn ratify_item_34_guided_consent_text() {
     );
     assert!(!has_label(&app, GUIDED));
 }
+
+/// Ratification batch item 34, STOP 2 ruling (Brian 2026-10-21): the save
+/// dialog's own wait text (`SaveResult::Waits`), when "Save" is pressed in
+/// the dialog after the consent dropped, is the Guided text in Guided and
+/// "Tick the consent again to save this card." in Advanced; nothing is
+/// written.
+#[test]
+fn ratify_item_34_save_dialog_waits_guided_text() {
+    const GUIDED: &str = "Switch to Advanced and tick the consent again to save this card.";
+    const ADVANCED: &str = "Tick the consent again to save this card.";
+    let sc = script();
+    // The tick's Mint job reads the tip too.
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let app = open_create(&sc);
+    let b = app.global::<CreateBridge>();
+    b.invoke_set_advanced(true);
+    b.invoke_choose_preset("2of3-heir".into());
+    b.invoke_choose_slot("none".into());
+    assert!(b.invoke_open_step(2));
+    for (role, letter) in [("creator", "B"), ("cosigner", "F"), ("heir", "P")] {
+        let r = b.invoke_add_participant();
+        b.invoke_set_role(r, role.into());
+        b.invoke_toggle_letter(r, letter.into());
+    }
+    for (seat, l) in ["B", "B", "F", "P"].iter().enumerate() {
+        b.invoke_set_seat_letter(seat as i32, (*l).into());
+    }
+    b.invoke_set_sibling(true);
+    assert!(b.invoke_open_step(3));
+    settle(&app);
+    for (seat, k) in [REC0, SS1, SS2, SS3].iter().enumerate() {
+        b.invoke_edit_key(seat as i32, (*k).into());
+    }
+    assert!(b.invoke_open_step(4));
+    press(&app, "Mint");
+    settle(&app);
+    by_role(&app, AccessibleRole::Checkbox, "--same-seed")
+        .expect("the --same-seed tick")
+        .invoke_accessible_default_action();
+    settle(&app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    // The dialog opens while Save is enabled.
+    press(&app, "Save as text file…");
+    assert!(b.get_save_open(), "the dialog did not open");
+    let path = scratch("ratify-34-dialog").join("kit-notes.txt");
+    let _ = std::fs::remove_file(&path);
+    b.set_save_path(path.display().to_string().into());
+    // Advanced to Guided drops the tick; "Save" in the dialog waits.
+    b.invoke_set_advanced(false);
+    b.invoke_save();
+    assert_eq!(b.get_save_message(), GUIDED);
+    assert!(has_label(&app, GUIDED), "the dialog's Guided wait text");
+    assert!(!path.exists(), "written while the consent is unticked");
+    // In Advanced (tick shown, unticked): the Advanced text.
+    b.invoke_set_advanced(true);
+    b.invoke_save();
+    assert_eq!(b.get_save_message(), ADVANCED);
+    assert!(has_label(&app, ADVANCED), "the dialog's Advanced wait text");
+    assert!(!path.exists(), "written while the consent is unticked");
+}
