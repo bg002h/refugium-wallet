@@ -2111,10 +2111,11 @@ fn status_bar_name_only_on_node_form() {
     assert_eq!(state_name(&app), "Wrong network");
     assert_eq!(route(&app), Route::Balance);
     with_text(&app, "Wrong network", "Wrong network, Balance");
-    // Synced and Not connected: the name only everywhere.
-    let sc = ScriptedCore::new().synced(now());
-    let app = app_with(&sc, &TestClock::default());
+    // Synced and Not connected: the name only everywhere, each on a new
+    // window (Create keeps its entries through Back to start).
     for name in ["Not connected", "Synced"] {
+        let sc = ScriptedCore::new().synced(now());
+        let app = app_with(&sc, &TestClock::default());
         if name == "Synced" {
             start_up(&app);
         }

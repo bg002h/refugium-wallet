@@ -380,8 +380,11 @@ build that is not here is a STOP.
   rail's `RailBody` and `Disc` keep their looks (D24-E33 (3), (4)).
 - `create_round.rs`: S1's GREEN maps `set-seat-letter(i, t)` to `choose_seat_seed(i,
   c)` for the first character of `t`, upper-cased, fills `CrSeat.letter` from
-  `seat_letter` and leaves `letter-refusal` empty, so the build keeps compiling until
-  S7 replaces them; S2's GREEN wires `toggle-first-word` and `first-words` (no
+  `seat_letter` (but "" for a seat in `Ctl`'s new `seat_text_empty: BTreeSet<usize>`:
+  an empty `t` inserts the seat and chooses nothing, a non-empty `t` removes it, then
+  chooses; nothing else touches the set; STOP 1 ruling, §4.6.1 "refuses and clears")
+  and leaves `letter-refusal` empty, so the build keeps compiling until S7 replaces
+  them (S7's GREEN deletes `seat_text_empty` with the field); S2's GREEN wires `toggle-first-word` and `first-words` (no
   element shows them until S8), so the fixtures can tick them; `copy-glance` runs
   `RoundBridge.copy(glance-copy)` (R-8).
 
@@ -507,6 +510,19 @@ message):
 - **S1 RED**: `create_round_behaviour.rs`'s `create_screens_render_model` looks for
   `create::LETTER_HELP` (the whole help: `shows_line` matches a whole label) in place of
   the old hint text, which S1's GREEN replaces on screen.
+- **STOP 1, `status_bar_name_only_on_node_form`** (`round_screens.rs`; its own commit
+  `RED(S1): status_bar_name_only_on_node_form on a window per state (STOP 1)`, after
+  `RED(S1): step 2's model` and before `GREEN(S1)`). Its last part ("Synced and Not
+  connected") makes `let sc = ScriptedCore::new().synced(now());` and `let app =
+  app_with(&sc, &TestClock::default());` inside the `for name in ["Not connected",
+  "Synced"]` loop, one new window per state, in place of one window before the loop
+  (Create keeps its entries through Back to start, so a second `create_steps_1_and_2`
+  on one window unticks Ann's B and step 2's gate keeps step 3 shut); every assertion
+  and its order unchanged. It fails at that commit on F-1's start row, as the other
+  F-1 tests at RED, and passes at `GREEN(S1)`.
+- **STOP 1, `round_fields_take_seed_rule`** (`round_screens.rs`): unchanged, and passes
+  at every GREEN: the seed rule's `edited("")` leaves a seat's letter field empty (the
+  `seat_text_empty` interim in "Names", `create_round.rs`); from S7 the field is gone.
 - **F-5** (the step's head; S4 RED). `round_screens.rs`'s `step_heading` finds
   `PageTitle` (one on screen); `opens_at_top` checks that the one `StepKicker` is inside
   the content area within 40 px of its top and that the `PageTitle`'s label is the
