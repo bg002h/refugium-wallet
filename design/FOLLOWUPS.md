@@ -852,7 +852,7 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: spec (UI spec draft 24, §4.2.1)
 - Owner: spec thread
-- Status: open
+- Status: closed (spec text written by erratum D24-E14, signet walk 2 PR 1: §4.2.1 "Node not reachable" and the status bar's sentences in the paragraph "States 6, 7 and 9 let the holder reach every screen"; the build is unchanged by it except that the Node screen's and Restore step 1's status bar shows the name only, `walk2-pr1-build-impact` item 3; Restore step 1 added by walk-2 PR 1 spec r1 I-2)
 - Owning phase: the next UI spec erratum or draft
 - Source: `design/agent-reports/gui-d23-8-fold-stop-1.md` (ruled B by Brian 2026-10-21; `gui-d23-8-provisional-stops`); rows `fold_i1_status_bar_not_reachable_text_and_retry`, `fold_i1_status_bar_every_retry_state_text_and_retry` (crates/mr-gui/tests/round_screens.rs).
 - §4.2.1 binds the text and "Retry" on the status bar's state for Node not reachable only ("On the Node screen, on the status bar's state, and in place of every amount and address …"; §12.1 row E18), says "Every state but Synced shows 'Retry'" without saying where, and says "The status bar shows the node state's name". The build, at Brian's ruling, shows the state's text and Retry on the status bar in every state that shows Retry (all but Synced and Not connected). §4.2.1 should say so: every state that shows "Retry" shows its text and "Retry" on the status bar, beside the state's name.
@@ -1158,3 +1158,68 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: ownerless
 - Source: whole-diff r1, `design/agent-reports/whole-diff-fix-ratification-batch.md` (full text there); not fixed.
 - N1 (STOP 1's flipped doc comments run past the wrapping width; e.g. restore/run.rs:51-52, tests restore_check.rs, send.rs): see the report.
+
+## walk2-fix-provisional
+
+- Tier: spec text (UI draft 24 errata from D24-E13), built in the signet walk 2 fix PRs
+- Owner: Brian (ratify, reword or switch)
+- Status: owed-to-brian (each item below)
+- Owning phase: the walk-2 fix PR that writes the item (written and built there; a rewording or switch is a later build commit with its erratum)
+- Source: signet walk 2 (`rw-d23-8-logs/signet-walk-live/findings.md`); `design/agent-reports/walk2-fix-spec-brief.md` (P-1 to P-21); PR 1's items written by `design/agent-reports/walk2-pr1-spec-author.md`. PRs 2 and 3 add their own items here (P-6 to P-17 and P-19 to P-21, and P-18's "Copy" buttons on summaries).
+- P-1 [PR 1, D24-E15, W-1] (owed-to-brian): the whole state texts of reasons U1 (no cookie file: start Core with `-signet` and `-server`; or, when it runs on signet without `-server`, restart it with `-server`; or put the network folder's `.cookie` of its `-datadir`, or its `-rpccookiefile`, in Cookie file; `-rpcpassword` writes none) and U1a (unreadable: the error's text, then one of three endings: a folder, a permission refusal, anything else). Recommendation: as written in §4.2.1. Known limits kept on purpose: the file name is spelled `signet/.cookie` with `/` on Windows too; a relative `-rpccookiefile` (under the network folder) is not spelled out; the text says "on the Node screen" also where Restore step 1 shows the same form; `-rpccookieperms` (Core 28.0 and later) is not named, so the advice works on Core 26.0 to 31.1. Switch: the texts in `refugium-node` `Reason::text()`.
+- P-2 [PR 1, D24-E16, W-3] (owed-to-brian): the Connected line "Connected to Bitcoin Core <major>.<minor> on signet, synced to block <blocks>." and the labels "Continue to the start screen", "Continue to Create a setup", "Continue to Open a setup from its plates", "Continue to Balance", "Continue to Receive", "Continue to Send", focused after a Synced Connect on the Node screen. Recommendation: as written. Alternative: the line only, no button. Switch: the Connected line's and labels' constants in the build.
+- P-3 [PR 1, D24-E17, W-34] (owed-to-brian): the Node form's list "Cookie files that worked before:" with "Use this file" and "Forget" per remembered path other than the field's. Recommendation: as written. Alternatives: remember silently with no list, or show the most recent only. Switch: the list's component in `ui/round/node.slint`.
+- P-4 [PR 1, D24-E13, W-2/W-33] (owed-to-brian): the line "Network: signet" above the fields, and the signet challenge moved under "Show details" (closed at start). Recommendation: as written. Alternatives: no network line (the status bar's band already says Signet); the challenge shown as before, wrapped. Switch: `NodeForm` in `ui/round/node.slint`.
+- P-5 [PR 1, D24-E17, W-34] (owed-to-brian): the first-run line "Refugium needs your Bitcoin Core node, running on signet on this computer. It did not find the node's cookie file where Bitcoin Core keeps it by default.", shown when nothing was remembered at start and the start-up try gave reason U1, until the next Connect starts. Recommendation: as written. Alternative: no line (U1's text alone). Switch: the line's constant and its flag in the build.
+- P-18 [PR 1, D24-E30, W-42] (owed-to-brian): the scope of selectable text: values, state texts and notices, refusals and mr's panel text, each one block; titles, intros, labels, hints and button texts not selectable; secret fields and displays never. Recommendation: as written. Alternatives: every text on screen, titles and labels included (more Tab stops); values only. The "Copy" buttons on row-laid summaries are PRs 2 and 3's half of P-18. Switch: which components use `SelectableText` in `ui/round/`. On the Node form the blocks are named exactly (UI §5.5, review r1 I-3): Address's value, Sign in with's value, "Network: signet", the first-run line, Port's refusal, each remembered path, the state's text, the Connected line and the signet challenge line; the field notes and the running job's line are hints. Any other borderline text on a round screen is a stop to Brian.
+- P-18b [PR 1, D24-E30, W-42; walk-2 PR 1 spec r1 I-1] (owed-to-brian): mouse selection on a page that scrolls. Pages keep `mouse-drag-pan-enabled` at its default, so a quick press-and-drag over a block pans the page and selects nothing; a press held still for half a second then dragged selects; double- and triple-click select a word and a paragraph; Tab then the select-all key selects a whole block; on a page that cannot scroll a drag selects at once. Why: Brian scrolls by dragging (walk 2: pages have no scroll bars, W-12, W-32), and the other choice takes that away. Recommendation: as written. Alternative: every round page sets `mouse-drag-pan-enabled: false`, so a drag always selects at once and the page scrolls only with the wheel and by Tab keeping a focused block in view. Switch: one property on each round page's `Flickable` (`RoundPage` in `ui/round/parts.slint`, `NodeScreen` in `node.slint`, Restore's in `restore.slint`).
+
+## walk2-pr1-build-impact
+
+- Tier: build (signet walk 2 fix PR 1, from the UI spec's "Build impact (walk-2 PR 1)" list)
+- Owner: the walk-2 PR 1 build implementer
+- Status: owed-to-build (each item below; each closes with its GREEN commit)
+- Owning phase: walk-2 PR 1's build
+- Source: `design/SPEC_ui_refugium_wallet.md` header, "Build impact (walk-2 PR 1)"; `design/agent-reports/walk2-pr1-spec-author.md`.
+- 1 [D24-E13] (owed-to-build): the Node form's set column width (720 px, or the given width when less), centred, wrapping with long words broken anywhere, and the order of §4.2.1 "Layout"; Restore step 1's form alike.
+- 2 [D24-E13] (owed-to-build): the "Network: signet" line and the signet challenge under the Node form's "Show details" (expandable, closed at start, kept for the session).
+- 3 [D24-E14] (owed-to-build): the status bar shows only the state's name while the Node screen or Restore step 1 is shown (review r1 I-2); elsewhere every Retry state's text and Retry, as now.
+- 4 [D24-E15] (owed-to-build): reasons U1 (not found) and U1a (any other read error; folder, permission and other endings) at check 1 and row R12, with their whole texts; the existing U1 text pins updated in the same commits.
+- 5 [D24-E16] (owed-to-build): the Connected line, "Continue to <place>" with the place the Node screen opened from, its focus after a Synced Connect on the Node screen, Connect drawn secondary while Synced; Restore step 1 shows the line without the button.
+- 6 [D24-E17] (owed-to-build): `cookie-paths` in the config folder (read once at start, remember on Synced with `.tmp` and rename, forget), the Cookie file default's order, the Node form's list and the first-run line; tests point the config folder away from the real one.
+- 7 [D24-E30] (owed-to-build): selectable values, state texts, notices and refusals on the round's screens, one Tab stop per block, a focused block kept in view, Tab and the mouse wheel unchanged over a block; never on a secret field or display. Each block keeps its text's font, size, colour and icon; a table in the build's test names every round screen's selectable blocks, and the keyboard-traversal test counts them as Tab stops (review r1 I-3). Pages keep `mouse-drag-pan-enabled` at its default, with rows `selectable_text_quick_drag_pans` and `selectable_text_held_drag_selects` (review r1 I-1, P-18b).
+- 8 [D24-E30] (owed-to-build): every selectable block, `SelectableText` and `PanelLines` included, keeps its value through a middle-click and shows each new value (review r1 C-1: `edited` restores the text, a `changed` callback on the value sets it again); test row `selectable_text_middle_click_keeps_value`: the testing backend ignores the selection clipboard (`i-slint-backend-testing` `testing_backend.rs` L238-250), so the test installs its own platform, whose selection clipboard holds `EVIL`, in its own binary. It runs once for each component in `ui/` that holds a selectable block's read-only `TextInput` (`SelectableText`, `PanelLines`, and each component the look rule adds, such as the amber notice). For each one, it middle-clicks an instance showing `bc1qREALADDRESS` and expects `bc1qREALADDRESS`. It then sets the value to `bc1qNEWVALUE` and expects `bc1qNEWVALUE`. The test lists those components by name. A second assertion fails when any `.slint` file under `ui/` (`widgets.slint`, `shell.slint`, `round/`, `wizard/`, `dashboard/` and the rest) holds a `read-only: true` `TextInput` outside the listed components, other than `PanelRow`'s disabled band (UI spec header, build impact item 8).
+
+## walk2-pr1-spec-r1-deferred-minors
+
+- Tier: spec text (UI draft 24 errata D24-E13 to D24-E17 and D24-E30, signet walk 2 PR 1)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: review r1, `design/agent-reports/walk2-pr1-spec-r1.md` (full text there); not folded (RULES: Minors and Nits are not fixed in the same PR). C-1 and I-1 to I-3 are folded, `design/agent-reports/walk2-pr1-spec-r1-fold.md`.
+- M-1 (U1a's folder and "else" endings omit "on the Node screen", so shown by row R12 on Balance, Receive, Send or Create they name a field and a button that screen lacks; fails closed), M-2 (the start-up try ending while the Node screen is already open: whether the second `navigate(Route::Node)` resets "Continue to <place>" is undecided; fails closed), M-3 (`cookie-paths` with blank, duplicate or CRLF lines under a good first line is undecided), M-4 ("Forget" is not offered for the remembered path that is the field's current default), M-5 (a relative path in Cookie file is remembered as typed and resolved against the next session's working directory): see the report.
+- N-1 (the Connected line's thousands separator named only by example; check 6's text has none), N-2 (FOLLOWUPS entries answered by this PR not marked: `ui-spec-d24-r1-node-restore-deferred-minors` M-2 by U1a, `ui-spec-d24-r2-node-restore-deferred-minors` N-1 by E13), N-3 (a focused read-only `TextInput` also shows a blinking cursor, `items/text.rs` L1230; §5.5 names only the focus ring), N-4 (a remembered path's row does not say whether its buttons sit beside or under the path): see the report.
+- Design concern (ungraded, r1): one Tab stop per value puts a stop per amount and per address on Balance and on Send's From list, which can grow large with many members (P-18 is Brian's taste).
+
+## walk2-pr1-spec-r3-deferred-minors
+
+- Tier: spec text (UI draft 24 errata D24-E15, signet walk 2 PR 1)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: review r3, `design/agent-reports/walk2-pr1-spec-r3.md` (full text there); I-1 folded by the coordinator (fix text verbatim).
+- M-1: U1's "`server=1` in its `bitcoin.conf`" route loops for an app user whose `settings.json` holds `server` false (settings.json wins; `optionsmodel.cpp` L216-217, L679-683); fails closed; if reworded, put the checkbox route first.
+- N-1 (review r4, `design/agent-reports/walk2-pr1-spec-r4.md`): the two header lines the r3 fold changed are not rewrapped (102 and 124 chars).
+
+## walk2-pr1-spec-r2-deferred-minors
+
+- Tier: spec text (UI draft 24 errata D24-E13 to D24-E17 and D24-E30, signet walk 2 PR 1)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: review r2, `design/agent-reports/walk2-pr1-spec-r2.md` (full text there); I-1 and I-2 are folded, `design/agent-reports/walk2-pr1-spec-r2-fold.md`.
+- M-1: the status bar's state text is a block; focusing it (Tab) can make `RoundPage` scroll the page down, since the footer lies below the page; fix text: "The status bar's block is outside the page: focusing it does not scroll the page."; fails closed.
+- M-2: E17's default (the most recent remembered cookie file that exists) can pick a stale cookie left by a killed Core now run with another data directory; every Connect gets HTTP 401 (U5) and Retry re-resolves the same file; fails closed; re-grades `ui-spec-d24-r1-node-restore-deferred-minors` M-1, still Minor.
+- M-3: D24-E16 moves the focus to "Continue to <place>" on Synced but does not say what happens when the holder left the Node screen ("Back to start") before the Connect ended; fails closed.
+- M-4: the Connected line's check-mark icon names no path and no size; fix text: "the path `M5 12.5 L10 17.5 L19 7`, 14 px, stroke `ice`, as the amber warning icon is drawn (`parts.slint` L219-225)."
+- N-1: "P-18" has two meanings (the walk-2 item in §5.5, and the framework addendum's §10 P-18 on architectures, also in the UI spec's §15); write "walk-2 P-18" and "walk-2 P-18b" in the UI spec.
+- N-2: P-18b's switch names "Restore's in `restore.slint`", but `restore.slint` L401's own `Flickable` (like `create.slint` L616's) is the step rail; "No page sets `mouse-drag-pan-enabled`" should say whether the rails count as pages.
+- N-3: "Show details" "keeps its state for the session" does not say whether the Node screen and Restore step 1 share that state; both `NodeForm` instances die with their route, so it lives in a global either way.
+- Design concern (ungraded, r2): the status bar's state text as a Tab stop adds one stop at the end of every round screen's order while the node is not Synced; the build's keyboard-traversal counts change on every screen.

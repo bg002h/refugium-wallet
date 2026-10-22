@@ -287,8 +287,9 @@
 > `ui-spec-d24-r1-create-balance-send-deferred-minors`).
 > **Draft 24 erratum D24-E1** (Brian's ruling MR-1, 2026-10-19, from the GUI plan's
 > Mint rulings fold; record `design/agent-reports/gui-plan-d24-mint-rulings.md`).
-> Draft 24 stays frozen; D24-E1 to D24-E12 are its only changes, each marked in the
-> text with its id:
+> Draft 24 stays frozen; D24-E1 to D24-E17 and D24-E30 are its only changes, each
+> marked in the text with its id (D24-E18 to D24-E29 and D24-E31 are reserved for the
+> later signet walk 2 fix PRs and are not written yet):
 > D24-E1 (MR-1; §8.3 "Consents at step 4", §4.2.1 "No background watching" and "One
 > Core job at a time"): a consent tick at step 4 runs a Mint job, never a bare
 > `api::create` call. Why: Brian ruled that the tick that leads to `api::create` runs
@@ -506,6 +507,88 @@
 > save this card.", which Advanced keeps. Why: Guided shows no consent tick, so after
 > Advanced to Guided dropped a consent the card was minted under, D24-E3's text gave
 > advice that could not be followed where it was shown (PR 30's whole-diff M-1).
+> **Signet walk 2, PR 1 (Node, selectable text): errata D24-E13 to D24-E17 and
+> D24-E30** (Brian 2026-10-21: the walk's 42 findings are all Important, fixed in three
+> PRs in series; this is the first; record
+> `design/agent-reports/walk2-pr1-spec-author.md`, brief
+> `design/agent-reports/walk2-fix-spec-brief.md`; findings W-1, W-2, W-3, W-33, W-34
+> and W-42 of `rw-d23-8-logs/signet-walk-live/findings.md`). Texts marked
+> PROVISIONAL owed-to-brian are the author's recommendation, not yet ruled (FOLLOWUPS
+> `walk2-fix-provisional`, items P-1 to P-5, P-18 and P-18b). W-12 (its overflow part) and
+> W-32 were found fixed on bb763198 and need no erratum.
+> D24-E13 (W-2, W-33; §4.2.1 "Screen 'Node'", its "Layout" and the signet challenge's
+> paragraph): the Node screen's column has a set width, the same before and after a
+> Connect, and every text wraps inside it; the signet challenge moves under "Show
+> details". Why: the column took its width from its content, about 190 px in a
+> 1890 px window before a Connect and the whole width after it (W-2, W-33).
+> D24-E14 (W-33; §4.2.1 "Node not reachable" and the status bar's sentences after the
+> node states table; §12.1 row E18): while the Node
+> screen or Restore step 1 is shown the status bar shows the state's name only (both
+> show the Node form; walk2 r1 I-2); on every other screen,
+> every state that shows "Retry" shows its text and "Retry" there (Brian's ruling B of
+> 2026-10-21 on the D23-8 fold's STOP 1, FOLLOWUPS `gui-d23-8-fold-stop-1-spec-text`,
+> now written). Why: the Node screen (and Restore step 1, with the same form) shows the
+> text and Retry itself, and the status bar repeated it at full width (W-33).
+> D24-E15 (W-1; §4.2.1 checks table row 1, "Node not reachable" and its reasons, row
+> R12): reason U1 splits into U1 (no cookie file) and U1a (a cookie file that cannot
+> be read), each with its whole text and its own actions. Why: U1 named one cause,
+> Bitcoin Core not running, and one action, Retry, which can never succeed while Core
+> runs with another data directory (W-1).
+> D24-E16 (W-3; §4.2.1 "Screen 'Node'", "Connected"): a Synced Connect on the Node
+> screen says so and offers "Continue to <place>", focused. Why: a Connect that
+> succeeded showed nothing new but the status bar's "Synced", and kept the focus on
+> Connect (W-3).
+> D24-E17 (W-34; §4.2.1 first paragraph, the Cookie file row, "Remembered cookie
+> files", "Where this differs from plan A1"; §10.3 "This round"; §12.1 first paragraph): Refugium remembers every
+> cookie-file path that gave Synced and tries them first. Why: Brian 2026-10-21, "We
+> should remember all previously successful cookie paths"; each session began with a
+> failed Connect at the default path (W-34).
+> D24-E30 (W-42; §5.5 "Selectable text"; framework addendum §3, row "§5.5 keyboard
+> operation"): values, state texts, notices, refusals and mr's panel text are
+> selectable, one Tab stop per block, each keeping its value through a middle-click
+> (walk2 r1 C-1), with pages still panning on a drag (walk2 r1 I-1, PROVISIONAL P-18b). Why: Brian 2026-10-21, "text on screen must be
+> selectable for copy and paste" (W-42), with walk 1 I-1's limit of one Tab stop per
+> block.
+> **Build impact (walk-2 PR 1)**, one FOLLOWUPS line each (`walk2-pr1-build-impact`,
+> status `owed-to-build`):
+> 1. D24-E13: the Node form's column width, wrapping and order (`ui/round/node.slint`
+>    `NodeForm`, `NodeScreen`; Restore step 1 embeds the same form).
+> 2. D24-E13: the "Network: signet" line and the signet challenge under the Node
+>    screen's "Show details".
+> 3. D24-E14: the status bar shows only the state's name while the Node screen or
+>    Restore step 1 is shown (`ui/shell.slint` `Footer`) [walk2 r1 I-2].
+> 4. D24-E15: reasons U1 and U1a, their whole texts, at check 1 and row R12
+>    (`refugium-node`: `Failure::CookieUnreadable`, `Reason`, `checks.rs`, `http.rs`,
+>    `job.rs`, `fake.rs`), with the existing U1 text pins updated.
+> 5. D24-E16: the Connected line, "Continue to <place>" and its focus, and Restore
+>    step 1's Connected line without the button.
+> 6. D24-E17: the `cookie-paths` file (read, remember on Synced, forget), the Cookie
+>    file default's new order, the Node screen's list and the first-run line; tests
+>    point the config folder away from the real one, as the scan record's tests do.
+> 7. D24-E30: selectable values, state texts, notices and refusals on every round
+>    screen, one Tab stop per block, the page keeping a focused block in view, and the
+>    wheel and Tab unchanged over a block (framework addendum §3 row "§5.5 keyboard
+>    operation"); each block keeping its text's font, size, colour and icon; a table in
+>    the build's test of every round screen's selectable blocks by name, with the
+>    keyboard-traversal test counting them as Tab stops [walk2 r1 I-3]; pages keep
+>    `mouse-drag-pan-enabled` at its default, with test rows
+>    `selectable_text_quick_drag_pans` (on a page that scrolls, a quick press-and-drag
+>    over a block moves `content-y` and leaves anchor equal to cursor) and
+>    `selectable_text_held_drag_selects` (a press held 600 ms, then dragged, leaves
+>    `content-y` unchanged and anchor different from cursor) [walk2 r1 I-1].
+> 8. D24-E30: every selectable block, `SelectableText` and `PanelLines` included, keeps
+>    its value through a middle-click and shows each new value [walk2 r1 C-1].
+>    Test row `selectable_text_middle_click_keeps_value`: the testing backend ignores
+>    the selection clipboard (`i-slint-backend-testing` `testing_backend.rs` L238-250),
+>    so the test installs its own platform, whose selection clipboard holds `EVIL`, in
+>    its own binary. It runs once for each component in `ui/` that holds a selectable
+>    block's read-only `TextInput` (`SelectableText`, `PanelLines`, and each component
+>    the look rule adds, such as the amber notice). For each one, it middle-clicks an
+>    instance showing `bc1qREALADDRESS` and expects `bc1qREALADDRESS`. It then sets the
+>    value to `bc1qNEWVALUE` and expects `bc1qNEWVALUE`. The test lists those
+>    components by name. A second assertion fails when any `.slint` file under `ui/` (`widgets.slint`,
+>    `shell.slint`, `round/`, `wizard/`, `dashboard/` and the rest) holds a `read-only: true` `TextInput` outside the listed
+>    components, other than `PanelRow`'s disabled band.
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -772,8 +855,9 @@ checks the holders run themselves, not the check this screen ran.
 #### 4.2.1 Connecting to the node, this round (draft 24)
 
 This round has one profile, **Signet**, and stores nothing (no plan A5 profile file):
-every value below lives in memory until Refugium closes (MD23-5). The one exception
-is §12.1's scan record (the time a wallet's scan ended, no secret) [D24-E6].
+every value below lives in memory until Refugium closes (MD23-5). The exceptions are
+§12.1's scan record (the time a wallet's scan ended, no secret) [D24-E6] and the
+remembered cookie files ("Remembered cookie files", below) [D24-E17].
 
 **No background watching** (Brian's ruling S1, 2026-10-19). Refugium calls Bitcoin
 Core only when the holder acts, and each such action is one **job** ("One Core job at
@@ -794,7 +878,79 @@ any screen that needs the node while it is not Synced. Fields:
 | Address | `127.0.0.1`, shown, not editable |
 | Port | number, default `38332` (Core's signet RPC port, `src/chainparamsbase.cpp` at v31.1 L50) |
 | Sign in with | "Cookie file", shown, not editable: user name and password sign-in is not in this round (Brian 2026-10-19, replacing PMD-5's recommendation: "we probably need to support RPC user and RPC password as well as cookie... eventually"; it waits for U1's secret handling, FOLLOWUPS `gui-rpc-user-password-signin`) |
-| Cookie file | a path, default the first that exists of: Linux `~/.bitcoin/signet/.cookie`; macOS `~/Library/Application Support/Bitcoin/signet/.cookie`; Windows `%APPDATA%\Bitcoin\signet\.cookie`, then `%LOCALAPPDATA%\Bitcoin\signet\.cookie` (Core 28.0 keeps the old `%APPDATA%` directory when it exists, so on an upgraded node that path is the live one; §4.2 "Finding the node"). When none of this system's paths exists (Bitcoin Core has not started yet), the default is this system's first path, except on Windows, where it is the `%APPDATA%` path when the directory `%APPDATA%\Bitcoin` exists and otherwise the `%LOCALAPPDATA%` path (Core 28.0 and later choose their data directory so: `src/common/args.cpp` at v28.0 L705-712, at v31.1 L764-771; Core 26.0 and 27.x always use `%APPDATA%\Bitcoin`, `src/common/args.cpp` at v26.0 L693, at v27.0 L692, and their cookie is found at the next Connect once they run). Until the holder edits the field, every Connect resolves the default again when it starts, and the field shows the path it resolved |
+| Cookie file | a path, default the most recent remembered cookie file ("Remembered cookie files", below) whose file exists now [D24-E17]; else the first that exists of: Linux `~/.bitcoin/signet/.cookie`; macOS `~/Library/Application Support/Bitcoin/signet/.cookie`; Windows `%APPDATA%\Bitcoin\signet\.cookie`, then `%LOCALAPPDATA%\Bitcoin\signet\.cookie` (Core 28.0 keeps the old `%APPDATA%` directory when it exists, so on an upgraded node that path is the live one; §4.2 "Finding the node"). When none of this system's paths exists (Bitcoin Core has not started yet), the default is this system's first path, except on Windows, where it is the `%APPDATA%` path when the directory `%APPDATA%\Bitcoin` exists and otherwise the `%LOCALAPPDATA%` path (Core 28.0 and later choose their data directory so: `src/common/args.cpp` at v28.0 L705-712, at v31.1 L764-771; Core 26.0 and 27.x always use `%APPDATA%\Bitcoin`, `src/common/args.cpp` at v26.0 L693, at v27.0 L692, and their cookie is found at the next Connect once they run); except that when none of this system's paths exists and a cookie file is remembered, the default is the most recent remembered cookie file [D24-E17]. Until the holder edits the field, every Connect resolves the default again when it starts, and the field shows the path it resolved |
+
+**Layout** [D24-E13]. The form is one column, centred in the width it is given: on the
+Node screen the window's width less 32 px on each side; on Restore step 1, which shows
+the same form (§12.1), the step's own width. The column is 720 px wide, or that whole
+width when it is less than 720 px. Its width is set, never taken from its content, so it
+is the same before and after a Connect, whatever text the state shows. Each field, text
+and button row fills the column's width; every text wraps inside it, and a long word (a
+path, a hex string) breaks anywhere rather than widen the column. Top to bottom: the
+page title "Node"; the first-run line, when it shows ("Remembered cookie files", below);
+the line "Network: signet"; the fields of the table above, each with its notes under it
+("Which values a job uses", below); the list "Cookie files that worked before:", when it
+shows (below); Connect, with the running job's line beside it; while the node is Synced,
+the Connected line and, on the Node screen, "Continue to <place>" ("Connected", below),
+and in every other state the state's text and "Retry" (Not connected has neither);
+last, "Show details", while the latest Connect has given a signet challenge line (the paragraph "The node's signet
+challenge", below). "Show details" is a button, spoken as a button that can expand and
+is collapsed, which becomes "Hide details" (expanded) when pressed and shows the signet
+challenge line under it; pressed again, it hides the line and reads "Show details". It is
+closed when Refugium starts, keeps its state for the session and makes no call. ("Network:
+signet" and the challenge under "Show details" are PROVISIONAL owed-to-brian, P-4.)
+
+**Connected** [D24-E16]. While the node state is Synced, the form shows under Connect,
+after a check-mark icon in `ice`: "Connected to Bitcoin Core <major>.<minor> on signet,
+synced to block <blocks>.", where `<major>.<minor>` is the latest Connect's
+`getnetworkinfo` `version` as check 4's text writes it (310100 is 31.1) and `<blocks>`
+the latest Connect's tip height (`getblockchaininfo` `blocks`) with thousands separators
+(327,410). On the Node screen, but not on Restore step 1 (Restore's own Continue goes on
+from there), a primary button follows it: "Continue to <place>", which opens the screen
+that was shown when the Node screen opened. It makes no call itself; the screen it opens
+does what opening it does (opening Balance or Receive reads, §12.2). The Node screen opens
+from the start screen ("Connect to your node"), from the "Connect to your node" of Create
+steps 3 and 4, Balance, Receive and Send, and after the start-up try (rows N3 to N5) from
+whichever screen is shown when that try ends. The labels: the start screen, "Continue to
+the start screen"; Create (§8.3), "Continue to Create a setup"; Restore (§12.1), "Continue
+to Open a setup from its plates"; Balance, "Continue to Balance"; Receive, "Continue to
+Receive"; Send, "Continue to Send"; any other screen, "Continue to the start screen", and
+the button opens the start screen. Create and Restore keep their step and every entry
+through the round trip. When a Connect started on the Node screen (its Connect or its
+Retry) gives Synced, the keyboard focus moves to "Continue to <place>"; while the node is
+Synced, Connect is drawn as a secondary button. (The Connected line and the labels are
+PROVISIONAL owed-to-brian, P-2.)
+
+**Remembered cookie files** [D24-E17] (Brian 2026-10-21: "We should remember all
+previously successful cookie paths"). The file `cookie-paths` in Refugium's config folder
+(the scan record's folder, §12.1 "The scan record") holds every cookie-file path a
+Connect used when it gave Synced, most recent first. Its first line is `refugium cookie
+paths 1`; then one path per line, as the Connect used it, no two equal. When a Connect
+gives Synced (row N2; the start-up try too), its path moves to the top of the list,
+added if absent; Refugium creates the config folder when it is missing, writes
+`cookie-paths.tmp` beside the file, then renames it over `cookie-paths`. It takes no lock:
+two Refugium processes can only lose a remembered path, and the file decides no scan and
+no amount. A path that is not valid UTF-8, or that holds a line break, is not remembered.
+Refugium reads the file once, when it starts, before the start-up try; after that the list
+is the one Refugium last wrote. A file that cannot be read, or whose first line is not
+`refugium cookie paths 1`, counts as holding no path, and the next write replaces it with
+the first line and that one path. When the file cannot be written Refugium says nothing
+and keeps the list in memory for the session. It holds no secret. Nothing else writes it,
+but "Forget".
+Under Cookie file, while the list holds a path other than the field's text, the form shows
+"Cookie files that worked before:", then one row per such path, most recent first: the
+path (selectable, §5.5 [D24-E30]; Plex Mono, breaking anywhere), a button "Use this file"
+(spoken "Use <path>") and a button "Forget" (spoken "Forget <path>"). "Use this file" puts
+the path in Cookie file as an edit, as if the holder had typed it: it makes no call (the
+holder presses Connect; while Synced, the field's note "Not used until you press
+Connect." shows when the path differs from the latest Connect's). "Forget" removes the path from the list and the file, and makes no call. Both are
+disabled while a job runs, as the fields are ("One Core job at a time", below). (The list,
+"Use this file" and "Forget" are PROVISIONAL owed-to-brian, P-3.)
+**The first-run line.** When no cookie file was remembered when Refugium started and the
+start-up try gave Node not reachable with reason U1, the form shows above "Network:
+signet": "Refugium needs your Bitcoin Core node, running on signet on this computer. It did
+not find the node's cookie file where Bitcoin Core keeps it by default." It goes when the
+next Connect starts. (PROVISIONAL owed-to-brian, P-5.)
 
 **Which values a job uses** (review r1 I-3). A Connect uses the Node screen's Port and
 Cookie file as they are when it starts. Every other job uses the port and the
@@ -820,7 +976,7 @@ Connect" below), whatever the HTTP status.
 
 | # | Check | State when it fails | Text |
 |---|---|---|---|
-| 1 | The cookie file reads | Node not reachable | reason U1 (below) |
+| 1 | The cookie file reads | Node not reachable | reason U1 or U1a (below) [D24-E15] |
 | 2 | An HTTP connection to 127.0.0.1:<port> answers: not no reply (the connection is refused, its 10-second connect timeout passes, or it closes before a reply), and not an HTTP 503 reply whose body is not a JSON-RPC reply | Node not reachable | reason U2 (no reply) or U3 (HTTP 503) |
 | 2a | `getnetworkinfo` does not return JSON-RPC error -28 (`RPC_IN_WARMUP`, `src/rpc/protocol.h` at v31.1 L50) | Node not reachable | reason U4 |
 | 3 | `getnetworkinfo` is not refused for credentials (HTTP 401) | Node not reachable | reason U5 |
@@ -839,20 +995,38 @@ shows "Retry", which runs a Connect; none re-runs by itself.
 
 **Node not reachable** (one state, ruling S1). It is given by checks 1, 2, 2a and 3 at a
 Connect and by rows R1 to R4, R12 and R13 of "Replies after Connect" on any later call.
-On the Node screen, on the status bar's state, and in place of every amount and
-address on every screen that shows node data, its text is "Refugium cannot reach
-Bitcoin Core: <reason>. Press Retry when Bitcoin Core is running.", with "Retry". The
-reason is the one the check or row names:
+On the Node screen, on the status bar's state (on every screen but the Node screen and
+Restore step 1, which show the text and Retry themselves: there the status bar shows the
+state's name only) [D24-E14, walk2 r1 I-2], and in place of every amount and address on every screen that shows
+node data, its text is "Refugium cannot reach Bitcoin Core: <reason>. Press Retry when
+Bitcoin Core is running.", with "Retry"; reasons U1 and U1a give the whole text instead,
+which carries its own actions [D24-E15]. The reason is the one the check or row names:
 
 | Reason | When | Reason text |
 |---|---|---|
-| U1 | the cookie file cannot be read (check 1, or before a later request: row R12) | "it cannot read the cookie file <path>. Bitcoin Core writes it when it starts with `-signet` and removes it when it stops; Refugium signs in with the cookie file only in this version" |
+| U1 | the cookie file does not exist (check 1, or before a later request: row R12): reading it fails with error kind `NotFound` [D24-E15] | the whole state text is: "Refugium cannot reach Bitcoin Core: there is no cookie file at <path>. If Bitcoin Core is not running on signet, start it with `-signet` and `-server`, then press Retry. If it is running on signet but was started without `-server` (the Bitcoin Core app needs `-server`, `server=1` in its `bitcoin.conf`, or its option "Enable RPC server"), restart it with that, then press Retry. If it is running on signet with `-server`, it keeps its files in another folder: on the Node screen, put in Cookie file the file `signet/.cookie` inside the folder it was started with (its `-datadir`), or the file its `-rpccookiefile` names, then press Connect. A Bitcoin Core started with `-rpcpassword` writes no cookie file, and Refugium signs in with the cookie file only in this version." |
+| U1a | the cookie file exists but cannot be read (check 1, or row R12): reading it fails with any other error [D24-E15] | the whole state text is "Refugium cannot reach Bitcoin Core: it cannot read the cookie file <path> (<the error's text, as the system gives it>)." and then, when <path> is a folder (whatever the error): " This is a folder: Cookie file needs the file `.cookie` in the `signet` folder inside the folder Bitcoin Core was started with (its `-datadir`). Put that file in Cookie file, then press Connect."; else, when the error is a permission refusal (error kind `PermissionDenied`): " Run Refugium as the user that runs Bitcoin Core, then press Retry."; else: " Put in Cookie file the cookie file Bitcoin Core wrote, then press Connect." |
 | U2 | no HTTP reply (check 2, row R4) | "no node answers at 127.0.0.1:<port>. Start Bitcoin Core with `-signet` and `-server`, or correct the port" |
 | U3 | an HTTP 503 reply whose body is not a JSON-RPC reply (check 2, row R4; Core shutting down: `src/httpserver.cpp` at v31.1 L283, L295) | "Bitcoin Core is shutting down" |
 | U4 | JSON-RPC error -28 (check 2a, row R2) | "Bitcoin Core is starting: <its error message, verbatim>" |
 | U5 | HTTP 401 (check 3, row R1) | "Bitcoin Core refused the sign-in from the cookie file <path>" |
 | U6 | JSON-RPC error -18 (row R3; after a Connect only) | "Bitcoin Core has not loaded this setup's wallet: it has restarted" |
 | U7 | before a request, the cookie file holds a cookie other than the one the latest Connect read (row R13; after a Connect only) | "Bitcoin Core has restarted since Refugium connected" |
+
+Why U1 and U1a [D24-E15]: draft 24's one U1 text named one cause, Bitcoin Core not
+running, and one action, Retry, which can never succeed while Core runs with another
+data directory (signet walk 2, W-1). Bitcoin Core writes `.cookie` in the network folder
+of its data directory (`signet` on signet), or where `-rpccookiefile` says, a relative
+name joining that network folder (`src/rpc/request.cpp` at v31.1 L83-96,
+`src/common/config.cpp` L226-232, `src/chainparamsbase.cpp` L50); it writes none under
+`-rpcpassword` (`src/httprpc.cpp` L245-269), and only with `-server`, which `bitcoind`
+sets by itself and the `bitcoin-qt` app does not (`src/bitcoind.cpp` L184, `src/init.cpp`
+L1558); the app's option "Enable RPC server" sets `server`
+(`src/qt/forms/optionsdialog.ui` at v31.1 L190-195, `src/qt/optionsmodel.cpp` L45).
+So with `-datadir=X -signet` the cookie is `X/signet/.cookie`. A folder in
+Cookie file is told apart from a permission refusal by the path, since on Windows
+opening a folder can fail as "access denied" too. (The texts of U1 and U1a are PROVISIONAL
+owed-to-brian, P-1.)
 
 **Replies after Connect.** Once a Connect has given Synced, every reply to every call
 of every other job is classified by this table: the first row that matches decides,
@@ -868,7 +1042,7 @@ or row R1 to R4, R12 or R13 has cleared them and that run did not end at item 3'
 
 | Row | Reply | Calls it applies to | Action | Screen and text | Step 5 and 6 results |
 |---|---|---|---|---|---|
-| R12 | none: the cookie file cannot be read before a request, so no request is sent | every call | the job ends with no result, and the node state is **Node not reachable** (§12.1 row E18) | Node not reachable, reason U1 | cleared (ruling (B), §12.1 row E18); the session fact "scanned" stays [D24-E6] |
+| R12 | none: the cookie file cannot be read before a request, so no request is sent | every call | the job ends with no result, and the node state is **Node not reachable** (§12.1 row E18) | Node not reachable, reason U1 or U1a [D24-E15] | cleared (ruling (B), §12.1 row E18); the session fact "scanned" stays [D24-E6] |
 | R13 | none: before a request, the cookie file holds a cookie other than the one the latest Connect read, so Bitcoin Core has restarted since that Connect ("The node at each job's start", below), and no request is sent | every call | as R12 | Node not reachable, reason U7 | as R12 |
 | R1 | HTTP 401 (a request with an old cookie, or with credentials the node no longer takes, is refused before any RPC runs: `src/httprpc.cpp` at v31.1 L115, L131) | every call | as R12 | Node not reachable, reason U5 | as R12 |
 | R2 | JSON-RPC error -28 (`RPC_IN_WARMUP`: Core restarted and is still starting; it answers every method so until its start ends, `src/rpc/server.cpp` at v31.1 L485-489) | every call | as R12 | Node not reachable, reason U4 | as R12 |
@@ -990,12 +1164,19 @@ text), so no call is ever abandoned and retried on the client's own clock.
 
 States 6, 7 and 9 let the holder reach every screen that needs no node data; Create's
 Mint, Restore's Check and everything after it wait (§4.2 "Amounts and dates are
-never invented"). The status bar shows the node state's name. The tip a Check, a
+never invented"). The status bar shows the node state's name. On every screen but the
+Node screen and Restore step 1, a state that shows "Retry" (every state but Synced and Not
+connected) also shows its text and "Retry" on the status bar, under the name (Brian's
+ruling B of 2026-10-21 on the D23-8 fold's STOP 1); while the Node screen or Restore step 1
+is shown, the status bar shows the name only, since the screen shows the text and "Retry"
+itself (both show the Node form, §4.2.1 "Layout", with the state's text and "Retry")
+[D24-E14, walk2 r1 I-2]. The
+tip a Check, a
 Mint, a Receive read or a Build uses is `getblockchaininfo`'s `blocks` (height) and
 `mediantime` (time), read by that job as its first call, which passed checks 5 to 7
 ("The node at each job's start"; §4.2 "The tip"). The **session tip** is the
 latest tip a job read; only Create step 3's path line uses it, and makes no call (§8.3, MD24-8).
-The node's signet challenge is shown on the Node screen, not compared (this round has
+The node's signet challenge is shown under the Node screen's "Show details" [D24-E13], not compared (this round has
 no stored profile to compare it with), from the latest Connect's `getblockchaininfo`
 reply once that Connect has passed check 5: on Core 29.0 and later (check 4's
 `version` 290000 or more), "Signet challenge: <its `signet_challenge`, verbatim>"; on
@@ -1014,7 +1195,8 @@ plan A1's, for its per-profile compare.
 over a SOCKS5 proxy or an SSH tunnel with the user's acknowledgement; this round
 offers 127.0.0.1 only (a tunnel ending at 127.0.0.1 works but gets no
 acknowledgement text). A1 stores the RPC password in the encrypted profile file;
-this round stores nothing. A1 records the signet challenge per profile and compares
+this round stores no password and no profile (it remembers cookie-file paths only,
+"Remembered cookie files" [D24-E17]). A1 records the signet challenge per profile and compares
 it on every connection; this round shows it only, and only from Core 29.0 on. A1 watches the node, its tip and
 its scans in the background; this round calls Core only when the holder acts
 (ruling S1). A1's tip-anchor state (mr's tip check) and its refresh tooling are not
@@ -2941,7 +3123,56 @@ as small caps by design. Minimum sizes: 14 px body, 12 px tags.
 Text at 4.5:1 or better and controls at 3:1; targets of at least 44 px; full keyboard
 operation with a visible focus ring; real buttons, inputs and labels; screen-reader
 names for every icon-only control. The values of secret fields and secret displays are
-the one exception (§10.1) [R41-M1]. The
+the one exception (§10.1) [R41-M1].
+
+**Selectable text** [D24-E30] (Brian 2026-10-21: "text on screen must be selectable for
+copy and paste"; signet walk 2, W-42). On this round's screens (§4.2.1, §8.3, §12), every
+value (a set id, a card digest, card strings, key records, paths, heights, amounts,
+addresses, the signet challenge, the Node screen's Address), every state text and notice,
+amber or done (a node state's text, a step's state, the Connected line of §4.2.1, a job's
+text in place of its result), every refusal, and mr's panel text ("What mr printed",
+§4.1.1) can be selected and copied, with the mouse (see "Mouse selection on a page that
+scrolls", below) and with the keyboard
+(Tab to the block, then the system's select-all and copy keys: Ctrl+A and Ctrl+C on Linux
+and Windows, Cmd+A and Cmd+C on macOS). Titles, intros, field labels, hints and button
+texts are not selectable. On the Node form (§4.2.1) the selectable blocks are exactly:
+Address's value, Sign in with's value, the line "Network: signet", the first-run line,
+Port's refusal, each remembered cookie-file path, the state's text, the Connected line and
+the signet challenge line; the field notes "Not used until you press Connect." and the
+running job's line are hints, not selectable. The status bar's state text is one
+selectable block; its state name is not. On every other round screen, a text that is not
+plainly one of the kinds above is a stop to Brian, not the implementer's choice [walk2 r1 I-3].
+A block keeps the font, size, colour and icon the text has today (an amber notice stays
+amber, with its icon; a body-font text stays body font); only the element under it
+changes [walk2 r1 I-3]. A field the holder types in is selectable already and stays as
+it is. Secret fields and secret displays (§10.1) are never selectable. A selectable block
+is one read-only text input holding all its lines: one Tab stop per block, never one per
+line (walk 1 I-1), with the focus ring while it is focused. A block always shows its
+value: nothing the holder does changes its text [walk2 r1 C-1]. Slint 1.18.1's read-only
+`TextInput` still pastes on a middle-button click (Linux's primary selection:
+`i-slint-core` `items/text.rs` L954-968, `paste_clipboard` then `insert`, L1943-1987, with
+no read-only check), and that paste also cuts the text's binding, so a later value would
+never show. So every selectable block, the panel's text included, sets its text back to
+its value in its `edited` callback, and sets it again in a `changed` callback on its
+value; a plain `text:` binding alone is not enough. The page scrolls to keep a
+focused block in view, as the panel does; Tab and Shift+Tab leave a focused block like any
+control; the mouse wheel over a block scrolls the page as it does anywhere else.
+**Mouse selection on a page that scrolls** [walk2 r1 I-1]. Pages keep panning on a mouse drag
+(they have no scroll bars, and the holder scrolls by dragging: walk 2 W-12, W-32): on a
+page that can scroll, a press on a block that moves more than 8 px, in a direction the
+page scrolls, within half a second of the press pans the page and selects nothing, as on
+any other part of the page (Slint 1.18.1 `Flickable`, `i-slint-core` `items/flickable.rs`
+L382-386, L739-750, L797-816). A press held still for half a second and then dragged
+selects; a double-click selects a word and a triple-click a paragraph (`items/text.rs`
+L928-938); Tab to the block and the select-all key select all of it. On a page that cannot
+scroll, press and drag selects at once (`items/flickable.rs` L710-714). No page sets
+`mouse-drag-pan-enabled`. (PROVISIONAL owed-to-brian, P-18b: the alternative is that every
+round page sets `mouse-drag-pan-enabled: false`, so a drag always selects at once and the
+page scrolls only with the wheel and by Tab keeping a focused block in view.) A summary
+that a later erratum lays out in rows says itself how it is copied. (The scope, which
+texts are selectable, is PROVISIONAL owed-to-brian, P-18.)
+
+The
 SeedHammer has no screen reader: a user who needs one runs every other sitting on the
 offline computer, whose image carries one, and needs a trusted sighted helper for ms1
 engraving (§4.6.2); step 1's card says so [B5-M8, B6-M8].
@@ -3624,15 +3855,18 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
 
 - **This round (draft 23).** No profile file exists (plan A5 is not this round's), so
   Refugium stores nothing between sessions (*pending* MD23-5) but the scan record
-  [D24-E6]. It writes exactly three kinds of file: two only to a path the holder
+  [D24-E6] and the remembered cookie files [D24-E17]. It writes exactly four kinds of
+  file: two only to a path the holder
   picks in a save dialog, a minted card's "Save as text file…" (§8.3) and "Save
   unsigned PSBT…" (§12.3); and the scan record, `scan-records` in Refugium's config
   folder (§12.1 "The scan's end from earlier sessions"), which holds, per watch
   wallet, the time its last scan ended, the port and the cookie file's path, with
   its lock file `scan-records.lock` (empty, except that while a process holds the
   lock it names that process: its id, start time and computer [D24-E10]) and, while
-  it is replaced, `scan-records.tmp` beside it [D24-E6, whole-diff r2 I1]. None
-  holds a secret (no seed reaches this computer this round), and the text file holds
+  it is replaced, `scan-records.tmp` beside it [D24-E6, whole-diff r2 I1]; and the
+  remembered cookie files, `cookie-paths` in the same folder, with `cookie-paths.tmp`
+  beside it while it is replaced (§4.2.1 "Remembered cookie files"), which holds
+  cookie-file paths only [D24-E17]. None holds a secret (no seed reaches this computer this round), and the text file holds
   role tokens, never names. Bitcoin Core's watch wallet (§12.1 step 6) is written by Core,
   in Core's data directory.
 
@@ -3719,7 +3953,8 @@ the setup in a watch-only descriptor wallet, which then gives addresses (§12.2)
 balances (§12.2) and unsigned PSBTs (§12.3). It does not ask why (that question only
 decides the spending wallet, which this round does not have; MD23-16), does not restore the
 spending wallet, does not ask for the consent lines (no hand-out this round, §12.2)
-and stores nothing but the scan record (MD23-5, [D24-E6]): the next session types
+and stores nothing but the scan record (MD23-5, [D24-E6]) and the remembered cookie
+files (§4.2.1, [D24-E17]): the next session types
 the same inputs again and reuses the wallet in Core (step 6).
 
 **One setup per session** (Brian's ruling S3, 2026-10-19). A session watches at most
@@ -4069,7 +4304,7 @@ Terms:
 | E38 | run at item 5, nothing missing, started from "Rescan the chain" | N's pending line cannot be written, or the file read back does not hold it alone (item 5c; "The pending line fails closed") [D24-E6, whole-diff r2 I1] | no run; no `rescanblockchain` | **Watching** (item 8) with the rescan offer and "Rescan the chain" (as row E11), and under the offer the refusal ("The pending line fails closed"); Continue enabled; §12.2 and §12.3 show amounts and addresses with the offer note | unchanged ("scanned" was not cleared) | unchanged; the scan record unchanged |
 | E39 | run at item 5, a descriptor missing | N's pending line cannot be written, or the file read back does not hold it alone (item 6; "The pending line fails closed") [D24-E6, whole-diff r2 I1] | no run; no `importdescriptors` | **Scan record unwritable**: the refusal ("The pending line fails closed"), with "Retry" (row E6); Continue disabled | unchanged ("scanned" was not cleared) | unchanged; the scan record unchanged |
 | E14 | run at item 6 | a result entry has `success` false | no run | **Import failed** (item 6), with "Try again" (row E6) | "scanned" stays cleared | unchanged |
-| E18 | a job other than a Connect runs | a reply of row R1, R2, R3 or R4, or row R12 or R13 (§4.2.1), to one of its calls (for R12 and R13, the cookie read before a call, or after item 7) | the job ends with no result (a run in progress ends; a Check gives none); the node state is Node not reachable (§4.2.1 row N6) | Node not reachable's text, in place of every amount and address, on the Node screen and on the status bar; the open Restore step shows its state with no step 5 or 6 results; a Minted card (§8.3) stays on screen; Send's fields stay as typed and a PSBT not yet saved is dropped | unchanged [D24-E6] (a run's import or rescan had already cleared "scanned" when it started) | steps 5 and 6's results cleared, as row E1: no kept results |
+| E18 | a job other than a Connect runs | a reply of row R1, R2, R3 or R4, or row R12 or R13 (§4.2.1), to one of its calls (for R12 and R13, the cookie read before a call, or after item 7) | the job ends with no result (a run in progress ends; a Check gives none); the node state is Node not reachable (§4.2.1 row N6) | Node not reachable's text, in place of every amount and address, on the Node screen and on the status bar (while the Node screen or Restore step 1 is shown, the status bar shows the state's name only, §4.2.1 [D24-E14, walk2 r1 I-2]); the open Restore step shows its state with no step 5 or 6 results; a Minted card (§8.3) stays on screen; Send's fields stay as typed and a PSBT not yet saved is dropped | unchanged [D24-E6] (a run's import or rescan had already cleared "scanned" when it started) | steps 5 and 6's results cleared, as row E1: no kept results |
 | E20 | run at item 3's `loadwallet` | a reply of row R6 | run in progress at item 4 | step 6's item texts | unchanged | unchanged |
 | E22 | run in progress | a reply of row R8 to one of its calls | no run | **Core refused**, with "Retry" (row E6) | unchanged | unchanged |
 | E23 | run in progress | a reply of row R11 to one of its calls | unchanged: the result is used and the next item runs | the item's own | unchanged | unchanged |
