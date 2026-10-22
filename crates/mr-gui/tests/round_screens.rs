@@ -987,8 +987,22 @@ fn focused(app: &AppWindow) -> Result<Node, String> {
             n.x >= x - 0.5 && n.y >= y - 0.5 && n.x + n.w <= x + w + 0.5 && n.y + n.h <= y + h + 0.5
         })
         .collect();
-    match inside.as_slice() {
-        [one] => Ok(one.clone()),
+    // A ring 4 px outside its control: a block's ring can be taller than the
+    // page that clips it, and then also enclose the action bar's buttons
+    // below the page (walk-2 PR 2); the focused stop is the one the ring
+    // sits 4 px around.
+    let snug: Vec<&Node> = inside
+        .iter()
+        .filter(|n| {
+            (n.x - (x + 4.0)).abs() < 1.0
+                && (n.y - (y + 4.0)).abs() < 1.0
+                && (n.w - (w - 8.0)).abs() < 1.0
+                && (n.h - (h - 8.0)).abs() < 1.0
+        })
+        .collect();
+    match (inside.as_slice(), snug.as_slice()) {
+        ([one], _) => Ok(one.clone()),
+        (_, [one]) => Ok((*one).clone()),
         _ => Err(format!(
             "the ring {:?} surrounds {} stops: {:?}",
             rings[0],
@@ -5596,9 +5610,49 @@ fn page_nodes(app: &AppWindow) -> Vec<Node> {
     let edge = |name: &str| ElementHandle::find_by_element_type_name(app, name).next();
     let top = edge("StartFlowHeader").map_or(0.0, |h| h.absolute_position().y + h.size().height);
     let bottom = edge("Footer").map_or(f32::MAX, |f| f.absolute_position().y);
+    // Each node a round page holds, with that page's top and bottom: a page
+    // (a `Flickable`) draws only what lies inside it (walk-2 PR 2, STOP 3).
+    let mut held: Vec<(common::Node, f32, f32)> = Vec::new();
+    for p in ElementHandle::find_by_element_type_name(app, "RoundPage") {
+        let (py, ph) = (p.absolute_position().y, p.size().height);
+        p.visit_descendants(|e| {
+            if let Some(role) = e.accessible_role()
+                && role != AccessibleRole::None
+            {
+                let (pos, size) = (e.absolute_position(), e.size());
+                let n = common::Node {
+                    role,
+                    label: e.accessible_label().unwrap_or_default().to_string(),
+                    value: String::new(),
+                    description: String::new(),
+                    x: pos.x,
+                    y: pos.y,
+                    w: size.width,
+                    h: size.height,
+                    type_name: String::new(),
+                };
+                held.push((n, py, py + ph));
+            }
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+    }
+    let same = |a: &common::Node, b: &common::Node| {
+        a.role == b.role
+            && a.label == b.label
+            && (a.x - b.x).abs() < 0.01
+            && (a.y - b.y).abs() < 0.01
+            && (a.w - b.w).abs() < 0.01
+            && (a.h - b.h).abs() < 0.01
+    };
     common::dump(app)
         .into_iter()
-        .filter(|n| n.y >= top - 0.5 && n.y + n.h <= bottom + 0.5)
+        .filter(|n| {
+            let (lo, hi) = held
+                .iter()
+                .find(|(h, _, _)| same(h, n))
+                .map_or((top, bottom), |(_, pt, pb)| (top.max(*pt), bottom.min(*pb)));
+            n.y >= lo - 0.5 && n.y + n.h <= hi + 0.5
+        })
         .collect()
 }
 
@@ -6208,8 +6262,14 @@ fn create_page_heads_on_screen() {
                     8.0,
                     "title to intro",
                 )?;
-                let next = next_top(&page, bottom(&intro)).ok_or("nothing under the intro")?;
-                near(next - bottom(&intro), 26.0, "under the intro")?;
+                // STOP 3: from S5 to S7 the tour's "Create step 4" holds its head
+                // alone (its in-page Mint gone, the first-word checks at S8);
+                // S8's RED removes this exemption.
+                match next_top(&page, bottom(&intro)) {
+                    Some(next) => near(next - bottom(&intro), 26.0, "under the intro")?,
+                    None if name == "Create step 4" => {}
+                    None => return Err("nothing under the intro".to_owned()),
+                }
                 if intro.size().width > 680.5 {
                     return Err(format!("the intro {} px wide", intro.size().width));
                 }
