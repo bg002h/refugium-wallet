@@ -1204,6 +1204,17 @@ line reads "pending" until the owning thread files the primary entry.
 - N-1 (S1: `cookie::read_failure`'s `path` parameter is unused by its stated rule): see the report.
 - Design concern (ungraded, r1): `balance_round::refresh` re-sets `[string]` models on every node change and on the once-a-minute redraw, so blocks in `for` loops over them are re-created, dropping a focused block's focus and selection.
 
+## whole-diff-walk2-pr1-deferred-minors
+
+- Tier: build (walk-2 PR 1, #50)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff review r1, `design/agent-reports/whole-diff-walk2-pr1.md` (full text there).
+- M-1 [build, S2 `remembered.rs` `FileStore::save`]: the `.tmp` name is fixed.
+- M-2 [build, S4c/S5b]: blocks inside `for` loops are re-made whenever their `[string]` model is set again.
+- N-1 [build, `remembered::parse`]: a `cookie-paths` saved with a UTF-8 BOM fails the first-line test and holds no path.
+- N-2 [build, `remember`]: a relative Cookie file path that gave Synced is remembered as typed.
+
 ## walk2-pr1-plan-r3-deferred-minors
 
 - Tier: plan + spec §5.5 text (walk-2 PR 1)
