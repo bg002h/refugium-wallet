@@ -577,13 +577,18 @@
 >    `selectable_text_held_drag_selects` (a press held 600 ms, then dragged, leaves
 >    `content-y` unchanged and anchor different from cursor) [walk2 r1 I-1].
 > 8. D24-E30: every selectable block, `SelectableText` and `PanelLines` included, keeps
->    its value through a middle-click and shows each new value [walk2 r1 C-1]. Test row
->    `selectable_text_middle_click_keeps_value`: the testing backend ignores the
->    selection clipboard (`i-slint-backend-testing` `testing_backend.rs` L238-250), so
->    the test installs its own platform, whose selection clipboard holds `EVIL`, in its
->    own binary; it middle-clicks a block showing `bc1qREALADDRESS` and expects
->    `bc1qREALADDRESS`, then sets the value to `bc1qNEWVALUE` and expects
->    `bc1qNEWVALUE`.
+>    its value through a middle-click and shows each new value [walk2 r1 C-1].
+>    Test row `selectable_text_middle_click_keeps_value`: the testing backend ignores
+>    the selection clipboard (`i-slint-backend-testing` `testing_backend.rs` L238-250),
+>    so the test installs its own platform, whose selection clipboard holds `EVIL`, in
+>    its own binary. It runs once for each component in `ui/` that holds a selectable
+>    block's read-only `TextInput` (`SelectableText`, `PanelLines`, and each component
+>    the look rule adds, such as the amber notice). For each one, it middle-clicks an
+>    instance showing `bc1qREALADDRESS` and expects `bc1qREALADDRESS`. It then sets the
+>    value to `bc1qNEWVALUE` and expects `bc1qNEWVALUE`. The test lists those
+>    components by name. A second assertion fails when a `.slint` file under `ui/round/`
+>    or `ui/shell.slint` holds a `read-only: true` `TextInput` outside the listed
+>    components, other than `PanelRow`'s disabled band.
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -999,7 +1004,7 @@ which carries its own actions [D24-E15]. The reason is the one the check or row 
 
 | Reason | When | Reason text |
 |---|---|---|
-| U1 | the cookie file does not exist (check 1, or before a later request: row R12): reading it fails with error kind `NotFound` [D24-E15] | the whole state text is: "Refugium cannot reach Bitcoin Core: there is no cookie file at <path>. If Bitcoin Core is not running on signet, start it with `-signet` and `-server`, then press Retry. If it is running on signet, it keeps its files in another folder: on the Node screen, put in Cookie file the file `signet/.cookie` inside the folder it was started with (its `-datadir`), or the file its `-rpccookiefile` names, then press Connect. A Bitcoin Core started with `-rpcpassword` writes no cookie file, and Refugium signs in with the cookie file only in this version." |
+| U1 | the cookie file does not exist (check 1, or before a later request: row R12): reading it fails with error kind `NotFound` [D24-E15] | the whole state text is: "Refugium cannot reach Bitcoin Core: there is no cookie file at <path>. If Bitcoin Core is not running on signet, start it with `-signet` and `-server`, then press Retry. If it is running on signet but was started without `-server` (the Bitcoin Core app needs `-server`, `server=1` in its `bitcoin.conf`, or its option "Enable RPC server"), restart it with that, then press Retry. If it is running on signet with `-server`, it keeps its files in another folder: on the Node screen, put in Cookie file the file `signet/.cookie` inside the folder it was started with (its `-datadir`), or the file its `-rpccookiefile` names, then press Connect. A Bitcoin Core started with `-rpcpassword` writes no cookie file, and Refugium signs in with the cookie file only in this version." |
 | U1a | the cookie file exists but cannot be read (check 1, or row R12): reading it fails with any other error [D24-E15] | the whole state text is "Refugium cannot reach Bitcoin Core: it cannot read the cookie file <path> (<the error's text, as the system gives it>)." and then, when <path> is a folder (whatever the error): " This is a folder: Cookie file needs the file `.cookie` in the `signet` folder inside the folder Bitcoin Core was started with (its `-datadir`). Put that file in Cookie file, then press Connect."; else, when the error is a permission refusal (error kind `PermissionDenied`): " Run Refugium as the user that runs Bitcoin Core, then press Retry."; else: " Put in Cookie file the cookie file Bitcoin Core wrote, then press Connect." |
 | U2 | no HTTP reply (check 2, row R4) | "no node answers at 127.0.0.1:<port>. Start Bitcoin Core with `-signet` and `-server`, or correct the port" |
 | U3 | an HTTP 503 reply whose body is not a JSON-RPC reply (check 2, row R4; Core shutting down: `src/httpserver.cpp` at v31.1 L283, L295) | "Bitcoin Core is shutting down" |
@@ -1016,7 +1021,9 @@ name joining that network folder (`src/rpc/request.cpp` at v31.1 L83-96,
 `src/common/config.cpp` L226-232, `src/chainparamsbase.cpp` L50); it writes none under
 `-rpcpassword` (`src/httprpc.cpp` L245-269), and only with `-server`, which `bitcoind`
 sets by itself and the `bitcoin-qt` app does not (`src/bitcoind.cpp` L184, `src/init.cpp`
-L1558). So with `-datadir=X -signet` the cookie is `X/signet/.cookie`. A folder in
+L1558); the app's option "Enable RPC server" sets `server`
+(`src/qt/forms/optionsdialog.ui` at v31.1 L190-195, `src/qt/optionsmodel.cpp` L45).
+So with `-datadir=X -signet` the cookie is `X/signet/.cookie`. A folder in
 Cookie file is told apart from a permission refusal by the path, since on Windows
 opening a folder can fail as "access denied" too. (The texts of U1 and U1a are PROVISIONAL
 owed-to-brian, P-1.)
