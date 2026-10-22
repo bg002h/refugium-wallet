@@ -27,7 +27,7 @@ use refugium_view::balance::BalanceModel;
 use refugium_view::restore::lock_diag::{FsKind, Holder, this_host, try_lock};
 use refugium_view::restore::scan_record::{
     ConfigEnv, ConfigOs, FileRecords, LockFault, LockPacer, Mark, MemoryRecords, RecordKey,
-    ScanRecords, StepHook, WriteStep, record_path,
+    ScanRecords, StepHook, WriteStep, config_dir, record_path,
 };
 use refugium_view::restore::{self, Amounts, RestoreModel, Step6State};
 use watch_support::*;
@@ -1796,4 +1796,52 @@ fn lock_diag_run_lock_error_note() {
         let text = format!("{}{note}", refusal(&file, &reason));
         assert_e39(case, &m, &node, &sc, before, &text);
     }
+}
+
+/// "The scan record's folder" (UI §4.2.1 "Remembered cookie files", R-5).
+#[test]
+fn config_dir_is_the_scan_records_folder() {
+    let env = ConfigEnv {
+        xdg_config_home: Some("/x".into()),
+        home: Some("/h".into()),
+        appdata: Some("C:\\A".into()),
+    };
+    let no_xdg = ConfigEnv {
+        xdg_config_home: None,
+        ..env.clone()
+    };
+    for (case, os, e, want) in [
+        (
+            "XDG_CONFIG_HOME",
+            ConfigOs::Unix,
+            &env,
+            PathBuf::from("/x/refugium"),
+        ),
+        (
+            "HOME only",
+            ConfigOs::Unix,
+            &no_xdg,
+            PathBuf::from("/h/.config/refugium"),
+        ),
+        (
+            "macOS",
+            ConfigOs::MacOs,
+            &env,
+            PathBuf::from("/h/Library/Application Support/Refugium"),
+        ),
+        (
+            "Windows",
+            ConfigOs::Windows,
+            &env,
+            PathBuf::from("C:\\A").join("Refugium"),
+        ),
+    ] {
+        assert_eq!(config_dir(os, e), Some(want.clone()), "{case}");
+        assert_eq!(
+            record_path(os, e),
+            Some(want.join("scan-records")),
+            "{case}"
+        );
+    }
+    assert_eq!(config_dir(ConfigOs::Unix, &ConfigEnv::default()), None);
 }

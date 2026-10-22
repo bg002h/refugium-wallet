@@ -28,8 +28,25 @@ fn reason(r: &Reply) -> &Reason {
     }
 }
 
+/// U1's whole text (UI §4.2.1, D24-E15).
+fn u1_text(path: &std::path::Path) -> String {
+    format!(
+        "Refugium cannot reach Bitcoin Core: there is no cookie file at {}. If Bitcoin Core is \
+         not running on signet, start it with `-signet` and `-server`, then press Retry. If it \
+         is running on signet but was started without `-server` (the Bitcoin Core app needs \
+         `-server`, `server=1` in its `bitcoin.conf`, or its option \"Enable RPC server\"), \
+         restart it with that, then press Retry. If it is running on signet with `-server`, it \
+         keeps its files in another folder: on the Node screen, put in Cookie file the file \
+         `signet/.cookie` inside the folder it was started with (its `-datadir`), or the file \
+         its `-rpccookiefile` names, then press Connect. A Bitcoin Core started with \
+         `-rpcpassword` writes no cookie file, and Refugium signs in with the cookie file only \
+         in this version.",
+        path.display()
+    )
+}
+
 #[test]
-fn reply_r12_cookie_unreadable() {
+fn reply_r12_cookie_missing() {
     let mut h = synced("r12");
     std::fs::remove_file(&h.cookie).unwrap();
     let ran = job(
@@ -46,18 +63,46 @@ fn reply_r12_cookie_unreadable() {
             path: h.cookie.clone()
         }
     );
-    assert_eq!(
-        r.text().unwrap(),
-        not_reachable(&format!(
-            "it cannot read the cookie file {}. Bitcoin Core writes it when it starts with `-signet` \
-             and removes it when it stops; Refugium signs in with the cookie file only in this version",
-            h.cookie.display()
-        ))
-    );
+    assert_eq!(r.text().unwrap(), u1_text(&h.cookie));
     assert_eq!(ran.ended(), Some(r), "the job ends");
     assert!(matches!(
         h.node.state(),
         NodeState::NotReachable(Reason::U1 { .. })
+    ));
+}
+
+#[test]
+fn reply_r12_cookie_unreadable_u1a() {
+    use refugium_node::cookie::ReadKind;
+    let mut h = synced("r12-u1a");
+    std::fs::remove_file(&h.cookie).unwrap();
+    std::fs::create_dir(&h.cookie).unwrap();
+    let ran = job(
+        &mut h,
+        JobKind::BalanceRead,
+        &BALANCE,
+        vec![Answer::result(bci())],
+    );
+    assert_eq!(ran.sent, 0, "no request is sent");
+    let r = ran.results[0].as_ref().unwrap_err();
+    let Reason::U1a { path, error } = reason(r) else {
+        panic!("not U1a: {r:?}");
+    };
+    assert_eq!(path, &h.cookie);
+    assert_eq!(error.kind, ReadKind::Folder);
+    let t = r.text().unwrap();
+    assert!(
+        t.ends_with(
+            " This is a folder: Cookie file needs the file `.cookie` in the `signet` folder \
+             inside the folder Bitcoin Core was started with (its `-datadir`). Put that file in \
+             Cookie file, then press Connect."
+        ),
+        "{t}"
+    );
+    assert_eq!(ran.ended(), Some(r), "the job ends");
+    assert!(matches!(
+        h.node.state(),
+        NodeState::NotReachable(Reason::U1a { .. })
     ));
 }
 

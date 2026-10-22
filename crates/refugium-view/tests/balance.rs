@@ -862,7 +862,7 @@ fn balance_node_not_reachable() {
         (
             "R12",
             Method::GetBlockchainInfo,
-            Failure::CookieUnreadable,
+            Failure::CookieMissing,
             Reason::U1 {
                 path: cookie.clone(),
             },

@@ -136,6 +136,10 @@ pub fn refresh(app: &AppWindow, view: &AppView) {
             .into(),
     );
     app.global::<ShellBridge>().set_route(to_ui(view.route()));
+    // "Continue to <place>" (UI §4.2.1 "Connected"): the label of the
+    // screen shown when the Node screen opened.
+    app.global::<crate::ui::NodeBridge>()
+        .set_continue_label(view.continue_to().1.into());
     dashboard::refresh(app, view);
     wizard::refresh(app, view);
 }

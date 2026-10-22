@@ -801,7 +801,7 @@ fn watch_5c_txcount() {
 fn watch_item7_cookie_after_last_reply() {
     for (case, cookie) in [
         ("unchanged", Ok(())),
-        ("removed", Err(Failure::CookieUnreadable)),
+        ("removed", Err(Failure::CookieMissing)),
         ("another cookie", Err(Failure::CookieChanged)),
     ] {
         let (mut node, sc) = connected();
@@ -834,7 +834,7 @@ fn watch_item7_cookie_after_last_reply() {
                 assert_eq!(node.state(), &NodeState::Synced);
             }
             Err(f) => {
-                let want = if f == Failure::CookieUnreadable {
+                let want = if f == Failure::CookieMissing {
                     Reason::U1 { path: resolve() }
                 } else {
                     Reason::U7

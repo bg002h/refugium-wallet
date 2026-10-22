@@ -1642,12 +1642,11 @@ fn fold_i1_status_bar_not_reachable_text_and_retry() {
     let nb = app.global::<NodeBridge>();
     assert_eq!(nb.get_state_text().as_str(), NOT_REACHABLE_U2);
 
-    // Every screen with the status bar, the start screen and Create and
-    // Restore's steps among them (no node data there): the name, the text
-    // once, and one Retry, enabled exactly as the Node screen's Connect.
-    let screens: [(&str, Open, Route); 4] = [
+    // The Node screen and Restore step 1 (it opens at step 1 while not
+    // Synced) show the Node form, with the text and Retry: the status bar
+    // shows the state's name only (D24-E14, walk2 r1 I-2).
+    let name_only: [(&str, Open, Route); 2] = [
         ("Node", |_| {}, Route::Node),
-        ("the start screen", to_start, Route::Start),
         (
             "Restore",
             |a| {
@@ -1656,6 +1655,40 @@ fn fold_i1_status_bar_not_reachable_text_and_retry() {
             },
             Route::Restore,
         ),
+    ];
+    for (case, open, at) in name_only {
+        open(&app);
+        assert_eq!(route(&app), at, "{case}");
+        let texts = bar_texts(&app);
+        assert!(
+            texts.iter().any(|t| t == "Node not reachable"),
+            "{case}: the name in {texts:?}"
+        );
+        assert!(
+            !texts.iter().any(|t| t == NOT_REACHABLE_U2),
+            "{case}: the text in {texts:?}"
+        );
+        assert!(bar_retry(&app).is_none(), "{case}: Retry on the status bar");
+        assert_eq!(
+            bar_clipped(&app),
+            Vec::<String>::new(),
+            "{case}: the bar clips"
+        );
+    }
+    // Every other screen with the status bar, the start screen and Create and
+    // Restore's other steps among them (no node data there): the name, the
+    // text once, and one Retry, enabled exactly as the Node screen's Connect.
+    let screens: [(&str, Open, Route); 3] = [
+        (
+            "Restore step 2",
+            |a| {
+                to_start(a);
+                by_label(a, "Open a setup from its plates").invoke_accessible_default_action();
+                assert!(a.global::<RestoreBridge>().invoke_open_step(2));
+            },
+            Route::Restore,
+        ),
+        ("the start screen", to_start, Route::Start),
         ("Create step 4", create_step4, Route::CreateSetup),
     ];
     for (case, open, at) in screens {
@@ -1822,10 +1855,19 @@ fn fold_i1_status_bar_every_retry_state_text_and_retry() {
         app.global::<NodeBridge>().get_state_text().as_str(),
         WRONG_NETWORK
     );
-    let screens: [(&str, Open, Route); 2] = [
-        ("Node", |_| {}, Route::Node),
-        ("the start screen", to_start, Route::Start),
-    ];
+    // The Node screen: the state's name only (D24-E14).
+    assert_eq!(route(&app), Route::Node);
+    let texts = bar_texts(&app);
+    assert!(
+        texts.iter().any(|t| t == "Wrong network"),
+        "Node: the name in {texts:?}"
+    );
+    assert!(
+        !texts.iter().any(|t| t == WRONG_NETWORK),
+        "Node: the text in {texts:?}"
+    );
+    assert!(bar_retry(&app).is_none(), "Node: Retry on the status bar");
+    let screens: [(&str, Open, Route); 1] = [("the start screen", to_start, Route::Start)];
     for (case, open, at) in screens {
         open(&app);
         assert_eq!(route(&app), at, "{case}");
@@ -1937,6 +1979,22 @@ fn fold_i1_status_bar_every_retry_state_text_and_retry() {
         assert_eq!(state_name(&app), name);
         let text = app.global::<NodeBridge>().get_state_text().to_string();
         assert!(!text.is_empty(), "{name}: no text");
+        // The start-up try opened the Node screen: the name only (D24-E14).
+        assert_eq!(route(&app), Route::Node, "{name}");
+        let texts = bar_texts(&app);
+        assert!(
+            texts.iter().any(|t| t == name),
+            "{name} on the Node screen: the name in {texts:?}"
+        );
+        assert!(
+            !texts.contains(&text),
+            "{name} on the Node screen: the text in {texts:?}"
+        );
+        assert!(
+            bar_retry(&app).is_none(),
+            "{name}: Retry on the Node screen's bar"
+        );
+        to_start(&app);
         // The widest window, and the AppWindow's minimum size, where the
         // whole bar must be in the window (walk1 N-8).
         for (width, height) in [(1440.0, 40000.0), (MIN_W, MIN_H)] {
@@ -1969,6 +2027,1612 @@ fn fold_i1_status_bar_every_retry_state_text_and_retry() {
         }
     }
 }
+
+/// D24-E14 (walk2 r1 I-2): the status bar shows the state's name only on the
+/// Node screen and Restore step 1, which show the Node form; elsewhere every
+/// state that shows Retry shows its text and Retry there.
+#[test]
+fn status_bar_name_only_on_node_form() {
+    let tagline = refugium_view::texts::FOOTER_TAGLINE;
+    let name_only = |app: &AppWindow, name: &str, case: &str| {
+        assert_eq!(
+            bar_texts(app),
+            // The band "Signet" is spoken "Network: Signet".
+            [name, "Network: Signet", tagline],
+            "{case}: the status bar's texts"
+        );
+        assert!(bar_retry(app).is_none(), "{case}: Retry on the status bar");
+    };
+    let with_text = |app: &AppWindow, name: &str, case: &str| {
+        let text = app.global::<NodeBridge>().get_state_text().to_string();
+        let texts = bar_texts(app);
+        assert!(
+            texts.iter().any(|t| t == name),
+            "{case}: the name in {texts:?}"
+        );
+        assert_eq!(
+            texts.iter().filter(|t| **t == text).count(),
+            1,
+            "{case}: the text once in {texts:?}"
+        );
+        assert!(
+            bar_retry(app).is_some(),
+            "{case}: no Retry on the status bar"
+        );
+    };
+    let restore_step = |app: &AppWindow, step: i32| {
+        to_start(app);
+        by_label(app, "Open a setup from its plates").invoke_accessible_default_action();
+        let b = app.global::<RestoreBridge>();
+        if b.get_step() != step {
+            assert!(b.invoke_open_step(step));
+        }
+        assert_eq!(b.get_step(), step);
+    };
+    let wrong = || {
+        ScriptedCore::new().synced_but(
+            now(),
+            Method::GetBlockchainInfo,
+            bci(json!({ "chain": "test" })),
+        )
+    };
+    for (name, sc) in [
+        (
+            "Node not reachable",
+            failing(Method::GetNetworkInfo, Failure::NoReply),
+        ),
+        ("Wrong network", wrong()),
+    ] {
+        let app = app_with(&sc, &TestClock::default());
+        start_up(&app);
+        assert_eq!(state_name(&app), name);
+        assert_eq!(route(&app), Route::Node);
+        name_only(&app, name, &format!("{name}, the Node screen"));
+        restore_step(&app, 1);
+        name_only(&app, name, &format!("{name}, Restore step 1"));
+        restore_step(&app, 2);
+        with_text(&app, name, &format!("{name}, Restore step 2"));
+        to_start(&app);
+        with_text(&app, name, &format!("{name}, the start screen"));
+        create_step4(&app);
+        with_text(&app, name, &format!("{name}, Create step 4"));
+    }
+    // Balance: the node lost (U2), then a Retry giving Wrong network.
+    let (sc, app) = watching_then(lost_on_balance);
+    assert_eq!(route(&app), Route::Balance);
+    with_text(&app, "Node not reachable", "Node not reachable, Balance");
+    let _ = sc.clone().synced_but(
+        now(),
+        Method::GetBlockchainInfo,
+        bci(json!({ "chain": "test" })),
+    );
+    bar_retry(&app).unwrap().invoke_accessible_default_action();
+    pump_until(&app, "the Connect", idle);
+    assert_eq!(state_name(&app), "Wrong network");
+    assert_eq!(route(&app), Route::Balance);
+    with_text(&app, "Wrong network", "Wrong network, Balance");
+    // Synced and Not connected: the name only everywhere.
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    for name in ["Not connected", "Synced"] {
+        if name == "Synced" {
+            start_up(&app);
+        }
+        assert_eq!(state_name(&app), name);
+        to_start(&app);
+        name_only(&app, name, &format!("{name}, the start screen"));
+        open_node_screen(&app);
+        name_only(&app, name, &format!("{name}, the Node screen"));
+        to_start(&app);
+        by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+        name_only(&app, name, &format!("{name}, Restore"));
+        create_step4(&app);
+        name_only(&app, name, &format!("{name}, Create step 4"));
+    }
+}
+
+// ---- Walk-2 PR 1: Continue to <place> (D24-E16, D24-E32 (1), (2)) -----------
+
+/// The Node form's Connect (or Retry), with `then` scripted after a Synced
+/// Connect, run to its end.
+fn connect_synced(app: &AppWindow, sc: &ScriptedCore, button: &str, then: fn(&ScriptedCore)) {
+    sc.clear();
+    let _ = sc.clone().synced(now());
+    then(sc);
+    let b = by_role(app, AccessibleRole::Button, button)
+        .unwrap_or_else(|| panic!("no {button} on the Node screen"));
+    b.invoke_accessible_default_action();
+    pump_until(app, "the Connect", idle);
+    assert_eq!(state_name(app), "Synced");
+    assert_eq!(route(app), Route::Node);
+}
+
+/// The one focus ring is on the button `label`.
+fn focus_on(app: &AppWindow, label: &str, case: &str) {
+    let f = focused(app).unwrap_or_else(|e| panic!("{case}: {e}"));
+    assert_eq!(
+        (f.role, f.label.as_str()),
+        (AccessibleRole::Button, label),
+        "{case}: the focus"
+    );
+}
+
+fn nothing(_: &ScriptedCore) {}
+
+#[test]
+fn continue_after_synced_connect() {
+    // Create step 3, both keys typed.
+    let sc = ScriptedCore::new();
+    let app = app_with(&sc, &TestClock::default());
+    create_step3(&app);
+    let b = app.global::<CreateBridge>();
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    press(&app, "Connect to your node");
+    assert_eq!(route(&app), Route::Node);
+    connect_synced(&app, &sc, "Connect", nothing);
+    focus_on(&app, "Continue to Create a setup", "Create step 3");
+    let calls = sc.calls().len();
+    press(&app, "Continue to Create a setup");
+    pump_until(&app, "Create step 3", idle);
+    assert_eq!(route(&app), Route::CreateSetup);
+    assert_eq!(b.get_step(), 3, "Create's step");
+    let keys: Vec<String> = {
+        use slint::Model;
+        b.get_seats().iter().map(|s| s.key.to_string()).collect()
+    };
+    assert_eq!(keys, [REC0, REC1], "Create's key fields");
+    let names: Vec<String> = {
+        use slint::Model;
+        b.get_rows().iter().map(|r| r.name.to_string()).collect()
+    };
+    assert_eq!(names, ["Ann", "Ben"], "Create's names");
+    assert_eq!(sc.calls().len(), calls, "no Core call by the press");
+    drop(app);
+
+    // Create step 3 again, the start-up try held: the try ends on the open
+    // Node screen, which keeps its place (D24-E32 (1)).
+    let sc = ScriptedCore::new();
+    let app = app_with(&sc, &TestClock::default());
+    create_step3(&app);
+    let go = sc.hold();
+    sc.cookie("__cookie__:aaaa");
+    sc.fail(Method::GetNetworkInfo, Failure::NoReply);
+    shell::start_up_connect(&app);
+    press(&app, "Connect to your node");
+    assert_eq!(route(&app), Route::Node);
+    go.send(()).unwrap();
+    pump_until(&app, "the start-up try", idle);
+    assert_eq!(state_name(&app), "Node not reachable");
+    assert_eq!(route(&app), Route::Node);
+    connect_synced(&app, &sc, "Retry", nothing);
+    focus_on(
+        &app,
+        "Continue to Create a setup",
+        "Create, the try ended on Node",
+    );
+    drop(app);
+
+    // Balance after the node was lost (a read's reply, §12.1 row E18): the
+    // Retry's Connect cleared the kept results (row E25), so Continue opens
+    // Balance with no Core call and the check-again text (STOP 1 ruling).
+    let (sc, app) = watching_then(lost_on_balance);
+    press(&app, "Connect to your node");
+    connect_synced(&app, &sc, "Retry", nothing);
+    focus_on(&app, "Continue to Balance", "Balance");
+    let before = sc.calls().len();
+    press(&app, "Continue to Balance");
+    assert_eq!(route(&app), Route::Balance);
+    pump_for(Duration::from_millis(200));
+    assert_eq!(sc.calls().len(), before, "Balance: no Core call");
+    assert_eq!(node_data_text(&app), [CHECK_AGAIN_TEXT], "Balance");
+    drop(app);
+
+    // Receive alike.
+    let (sc, app) = watching_then(lost_on_receive);
+    assert_eq!(route(&app), Route::RoundReceive);
+    press(&app, "Connect to your node");
+    connect_synced(&app, &sc, "Retry", nothing);
+    focus_on(&app, "Continue to Receive", "Receive");
+    let before = sc.calls().len();
+    press(&app, "Continue to Receive");
+    assert_eq!(route(&app), Route::RoundReceive);
+    pump_for(Duration::from_millis(200));
+    assert_eq!(sc.calls().len(), before, "Receive: no Core call");
+    assert_eq!(node_data_text(&app), [CHECK_AGAIN_TEXT], "Receive");
+    drop(app);
+
+    // Send alike, with no call.
+    let (sc, app) = watching_then(lost_on_send);
+    assert_eq!(route(&app), Route::RoundSend);
+    press(&app, "Connect to your node");
+    connect_synced(&app, &sc, "Retry", nothing);
+    focus_on(&app, "Continue to Send", "Send");
+    let before = sc.calls().len();
+    press(&app, "Continue to Send");
+    assert_eq!(route(&app), Route::RoundSend);
+    pump_for(Duration::from_millis(200));
+    assert_eq!(sc.calls().len(), before, "Send: no call");
+    drop(app);
+
+    // The start screen.
+    let sc = ScriptedCore::new();
+    let app = app_with(&sc, &TestClock::default());
+    open_node_screen(&app);
+    connect_synced(&app, &sc, "Connect", nothing);
+    focus_on(&app, "Continue to the start screen", "the start screen");
+    press(&app, "Continue to the start screen");
+    assert_eq!(route(&app), Route::Start);
+    drop(app);
+
+    // Restore: step 1 while Not connected, the card typed at step 2, step 3;
+    // the start-up try, held, ends Node not reachable and opens the Node
+    // screen; Continue goes back to step 3 with the card kept.
+    let sc = ScriptedCore::new();
+    let app = app_with(&sc, &TestClock::default());
+    to_start(&app);
+    by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+    let r = app.global::<RestoreBridge>();
+    assert_eq!((route(&app), r.get_step()), (Route::Restore, 1));
+    press(&app, "Continue");
+    assert_eq!(r.get_step(), 2);
+    r.invoke_edit_card(CARD.into());
+    press(&app, "Continue");
+    assert_eq!(r.get_step(), 3);
+    let go = sc.hold();
+    sc.cookie("__cookie__:aaaa");
+    sc.fail(Method::GetNetworkInfo, Failure::NoReply);
+    shell::start_up_connect(&app);
+    go.send(()).unwrap();
+    pump_until(&app, "the start-up try", idle);
+    assert_eq!(state_name(&app), "Node not reachable");
+    assert_eq!(route(&app), Route::Node);
+    connect_synced(&app, &sc, "Retry", nothing);
+    focus_on(
+        &app,
+        "Continue to Open a setup from its plates",
+        "Restore step 3",
+    );
+    press(&app, "Continue to Open a setup from its plates");
+    assert_eq!(route(&app), Route::Restore);
+    assert_eq!(r.get_step(), 3, "Restore's step");
+    assert_eq!(r.get_card_text().as_str(), CARD, "the card kept");
+}
+
+#[test]
+fn synced_after_leaving_node_moves_no_focus() {
+    // The holder leaves the Node screen while the Connect runs.
+    let sc = ScriptedCore::new();
+    let app = app_with(&sc, &TestClock::default());
+    open_node_screen(&app);
+    let go = sc.hold();
+    let _ = sc.clone().synced(now());
+    press(&app, "Connect");
+    by_label(&app, "Back to start").invoke_accessible_default_action();
+    assert_eq!(route(&app), Route::Start);
+    let nb = app.global::<NodeBridge>();
+    let serial = nb.get_focus_continue();
+    let before = format!("{:?}", focused(&app).map(|n| key_of(&n)));
+    go.send(()).unwrap();
+    pump_until(&app, "the Connect", idle);
+    assert_eq!(state_name(&app), "Synced");
+    assert_eq!(nb.get_focus_continue(), serial, "focus-continue unchanged");
+    assert_eq!(
+        format!("{:?}", focused(&app).map(|n| key_of(&n))),
+        before,
+        "the focus unchanged"
+    );
+    assert_eq!(route(&app), Route::Start);
+    drop(app);
+
+    // The Node screen shown at the release.
+    let sc = ScriptedCore::new();
+    let app = app_with(&sc, &TestClock::default());
+    open_node_screen(&app);
+    let go = sc.hold();
+    let _ = sc.clone().synced(now());
+    press(&app, "Connect");
+    let nb = app.global::<NodeBridge>();
+    let serial = nb.get_focus_continue();
+    go.send(()).unwrap();
+    pump_until(&app, "the Connect", idle);
+    assert_ne!(nb.get_focus_continue(), serial, "focus-continue changed");
+    focus_on(&app, "Continue to the start screen", "shown at the release");
+}
+
+// ---- Walk-2 PR 1: selectable blocks (D24-E30) -------------------------------
+
+/// The status bar's read-only text inputs (its selectable blocks).
+fn bar_blocks(app: &AppWindow) -> Vec<ElementHandle> {
+    status_bar(app)
+        .query_descendants()
+        .match_predicate(|e| {
+            e.type_name().as_deref() == Some("TextInput") && e.accessible_read_only() == Some(true)
+        })
+        .find_all()
+}
+
+#[test]
+fn status_bar_state_text_block() {
+    // Node not reachable on Create step 2 (STOP 2 ruling: its page scrolls at
+    // 1440 x 560).
+    let sc = failing(Method::GetNetworkInfo, Failure::NoReply);
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    create_steps_1_and_2(&app);
+    assert_eq!(app.global::<CreateBridge>().get_step(), 2);
+    assert_eq!(state_name(&app), "Node not reachable");
+    let blocks = bar_blocks(&app);
+    let values: Vec<String> = blocks
+        .iter()
+        .map(|e| e.accessible_value().unwrap_or_default().to_string())
+        .collect();
+    assert_eq!(values, [NOT_REACHABLE_U2], "one block, the state's text");
+    let name: Vec<ElementHandle> = status_bar(&app)
+        .query_descendants()
+        .match_predicate(|e| e.accessible_label().as_deref() == Some("Node not reachable"))
+        .find_all();
+    assert_eq!(name.len(), 1, "the state's name once");
+    assert_eq!(
+        name[0].type_name().as_deref(),
+        Some("Text"),
+        "the name a plain Text"
+    );
+    // At 1440 x 560 the page, at its top, can scroll.
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 560.0));
+    pump_once();
+    let page = ElementHandle::find_by_element_type_name(&app, "RoundPage")
+        .next()
+        .expect("the round page");
+    let marker = page
+        .query_descendants()
+        .match_predicate(|e| e.accessible_label().as_deref() == Some("People and roles"))
+        .find_first()
+        .expect("the step's heading in the page");
+    let (page_h, top) = (page.size().height, marker.absolute_position().y);
+    let over = slint::LogicalPosition::new(
+        page.absolute_position().x + 40.0,
+        page.absolute_position().y + page_h / 2.0,
+    );
+    let wheel = |dy: f32| {
+        app.window().dispatch_event(WindowEvent::PointerScrolled {
+            position: over,
+            delta_x: 0.0,
+            delta_y: dy,
+        });
+        pump_once();
+    };
+    wheel(-200.0);
+    assert!(
+        marker.absolute_position().y < top - 0.5,
+        "the page's content is not taller than the page ({page_h} px)"
+    );
+    wheel(400.0);
+    assert_eq!(marker.absolute_position().y, top, "the page at its top");
+    // With nothing focused, Shift+Tab: the bar's Retry, then its block; the
+    // page stays at its top after each (D24-E32 (5)).
+    common::press(app.window(), slint::platform::Key::Backtab);
+    pump_once();
+    let f = focused(&app).expect("the first Shift+Tab focuses");
+    assert_eq!(
+        (f.type_name.as_str(), f.label.as_str()),
+        ("IceButton", "Retry"),
+        "first Shift+Tab"
+    );
+    assert_eq!(
+        marker.absolute_position().y,
+        top,
+        "after the first Shift+Tab"
+    );
+    common::press(app.window(), slint::platform::Key::Backtab);
+    pump_once();
+    let f = focused(&app).expect("the second Shift+Tab focuses");
+    assert_eq!(
+        (f.type_name.as_str(), f.value.as_str()),
+        ("TextInput", NOT_REACHABLE_U2),
+        "the second Shift+Tab: the bar's block"
+    );
+    assert_eq!(
+        marker.absolute_position().y,
+        top,
+        "focusing the bar's block scrolled the page"
+    );
+}
+
+/// The element `id := Type { … }` in `text`: its type and its own property
+/// lines (depth 1).
+fn element_at(text: &str, id: &str) -> Option<(String, Vec<(String, String)>)> {
+    let pat = format!("{id} := ");
+    let start = text.find(&pat)? + pat.len();
+    let rest = &text[start..];
+    let ty: String = rest
+        .chars()
+        .take_while(|c| c.is_alphanumeric() || *c == '-' || *c == '_')
+        .collect();
+    let open = rest.find('{')?;
+    let mut depth = 0usize;
+    let mut props = Vec::new();
+    let mut line = String::new();
+    for ch in rest[open..].chars() {
+        match ch {
+            '{' => {
+                depth += 1;
+                line.clear();
+            }
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+                line.clear();
+            }
+            ';' if depth == 1 => {
+                if let Some((k, v)) = line.trim().split_once(':') {
+                    props.push((k.trim().to_owned(), v.trim().to_owned()));
+                }
+                line.clear();
+            }
+            '\n' if depth == 1 && line.trim().starts_with("//") => line.clear(),
+            c if depth == 1 => line.push(c),
+            _ => {}
+        }
+    }
+    Some((ty, props))
+}
+
+/// A block's look: (block, file under ui/, element id, type, font-family,
+/// font-size, colour, icon, icon colour); "" where the type has none.
+type Look = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+);
+
+const WARNING: &str = "\"M12 3 L22 20 H2 Z M12 9.5 V14 M12 16.8 V17.2\"";
+
+/// The inventory's looks (plan "Selectable text inventory"; D24-E32 (4),
+/// (19)): S5a's blocks, the Node form's and the status bar's, and the
+/// list's heading (a Text, not a block).
+const LOOKS_S5A: &[Look] = &[
+    (
+        "node-address",
+        "round/node.slint",
+        "value-block",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "node-signin",
+        "round/node.slint",
+        "value-block",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "node-network",
+        "round/node.slint",
+        "node-network",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.text-muted",
+        "",
+        "",
+    ),
+    (
+        "node-first-run",
+        "round/node.slint",
+        "node-first-run",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "node-port-refusal",
+        "round/node.slint",
+        "node-port-refusal",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.text-muted",
+        "",
+        "",
+    ),
+    (
+        "node-remembered-path",
+        "round/node.slint",
+        "node-remembered-path",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "node-challenge",
+        "round/node.slint",
+        "node-challenge",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.text-muted",
+        "",
+        "",
+    ),
+    (
+        "node-state",
+        "round/node.slint",
+        "node-state",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "node-connected",
+        "round/node.slint",
+        "node-connected",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.text",
+        "\"M5 12l5 5 9-10\"",
+        "Theme.ice",
+    ),
+    (
+        "bar-state",
+        "shell.slint",
+        "bar-state",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "node-remembered-heading",
+        "round/node.slint",
+        "node-remembered-heading",
+        "Text",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.text-muted",
+        "",
+        "",
+    ),
+];
+
+/// The look an element at `id` gives: its own lines over its type's
+/// defaults (`SelectableText`: Plex Mono, `body-min`, `text`;
+/// `SelectableNotice`: Plex Sans, `body-min`, amber, the warning icon in
+/// amber).
+fn look_of(file: &str, id: &str) -> Result<[String; 6], String> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("ui").join(file);
+    let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    let (ty, props) = element_at(&text, id).ok_or_else(|| format!("no `{id} := ` in {file}"))?;
+    let (mut family, mut size, mut color, mut icon, mut icon_color) = match ty.as_str() {
+        "SelectableText" => ("Theme.mono", "Theme.body-min", "Theme.text", "", ""),
+        "SelectableNotice" => (
+            "Theme.body",
+            "Theme.body-min",
+            "Theme.amber",
+            WARNING,
+            "Theme.amber",
+        ),
+        _ => ("", "", "", "", ""),
+    };
+    for (k, v) in &props {
+        match k.as_str() {
+            "font-family" => family = v,
+            "font-size" => size = v,
+            "color" => color = v,
+            "icon" => icon = v,
+            "icon-color" => icon_color = v,
+            _ => {}
+        }
+    }
+    Ok([
+        ty.clone(),
+        family.into(),
+        size.into(),
+        color.into(),
+        icon.into(),
+        icon_color.into(),
+    ])
+}
+
+fn check_looks(looks: &[Look]) {
+    let mut failures = Vec::new();
+    for (block, file, id, ty, family, size, color, icon, icon_color) in looks {
+        let want = [*ty, *family, *size, *color, *icon, *icon_color].map(str::to_owned);
+        match look_of(file, id) {
+            Ok(got) if got == want => {}
+            Ok(got) => failures.push(format!("{block} ({file} {id}): {got:?}, not {want:?}")),
+            Err(e) => failures.push(format!("{block}: {e}")),
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+#[test]
+fn round_blocks_keep_their_look() {
+    check_looks(LOOKS_S5A);
+    check_looks(LOOKS_S5B);
+}
+
+/// A panel's blocks: each top line (an amber notice) and, with lines, its
+/// lines' one block (the copy text).
+fn panel_blocks(v: &mr_gui::ui::PanelView, out: &mut Vec<(&'static str, String)>) {
+    use slint::Model;
+    for t in v.top.iter() {
+        out.push(("panel-top", t.to_string()));
+    }
+    if v.lines.row_count() > 0 {
+        out.push(("panel-lines", v.copy_text.to_string()));
+    }
+}
+
+fn each(
+    m: slint::ModelRc<slint::SharedString>,
+    name: &'static str,
+    out: &mut Vec<(&'static str, String)>,
+) {
+    use slint::Model;
+    for t in m.iter() {
+        out.push((name, t.to_string()));
+    }
+}
+
+fn some(name: &'static str, t: slint::SharedString, out: &mut Vec<(&'static str, String)>) {
+    if !t.is_empty() {
+        out.push((name, t.to_string()));
+    }
+}
+
+/// The amber first line and the other lines' one block (R-4).
+fn amber_and_rest(
+    lines: slint::ModelRc<slint::SharedString>,
+    amber: bool,
+    out: &mut Vec<(&'static str, String)>,
+) {
+    let v = strings(lines);
+    let skip = usize::from(amber && !v.is_empty());
+    if skip == 1 {
+        out.push(("lines-amber", v[0].clone()));
+    }
+    let rest = v[skip..].join("\n");
+    if !rest.is_empty() {
+        out.push(("lines-body", rest));
+    }
+}
+
+/// The inventory's S rows that show on this window, by block name, each
+/// with the text its screen's bridge holds (plan "Selectable text
+/// inventory"; D24-E32 (7) to (18)).
+fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
+    use slint::Model;
+    let mut out = Vec::new();
+    let nb = app.global::<NodeBridge>();
+    let r = app.global::<RestoreBridge>();
+    let node_form =
+        route(app) == Route::Node || (route(app) == Route::Restore && r.get_step() == 1);
+    // The status bar's block: every state that shows Retry, but on the
+    // Node form (D24-E14).
+    if nb.get_show_retry() && !node_form {
+        out.push(("bar-state", nb.get_state_text().to_string()));
+    }
+    if node_form {
+        out.push(("node-address", "127.0.0.1".into()));
+        out.push(("node-signin", "Cookie file".into()));
+        out.push(("node-network", "Network: signet".into()));
+        some("node-first-run", nb.get_first_run_line(), &mut out);
+        some("node-port-refusal", nb.get_port_refusal(), &mut out);
+        each(nb.get_remembered(), "node-remembered-path", &mut out);
+        some("node-state", nb.get_state_text(), &mut out);
+        some("node-connected", nb.get_connected_line(), &mut out);
+        if nb.get_details_open() {
+            some("node-challenge", nb.get_challenge(), &mut out);
+        }
+    }
+    match route(app) {
+        Route::CreateSetup => {
+            let c = app.global::<CreateBridge>();
+            match c.get_step() {
+                2 => {
+                    for s in c.get_seats().iter() {
+                        some("create-letter-refusal", s.letter_refusal, &mut out);
+                    }
+                }
+                3 => {
+                    if c.get_path_state() == 1 {
+                        out.push(("create-paths", c.get_path_text().to_string()));
+                    }
+                    if c.get_path_state() == 2 {
+                        each(c.get_path_lead(), "create-path-lead", &mut out);
+                        panel_blocks(&c.get_path_panel(), &mut out);
+                    }
+                    for s in c.get_seats().iter() {
+                        some("create-key-refusal", s.key_refusal, &mut out);
+                        some("create-key-cleared", s.key_cleared, &mut out);
+                    }
+                }
+                4 => {
+                    some("create-job-text", c.get_job_text(), &mut out);
+                    some("create-guided-consent", c.get_guided_consent(), &mut out);
+                    if c.get_has_shown() {
+                        each(c.get_shown_lead(), "create-shown-lead", &mut out);
+                        panel_blocks(&c.get_shown_panel(), &mut out);
+                    }
+                    if c.get_minted() {
+                        out.push(("create-set-id", c.get_set_id().to_string()));
+                        out.push(("create-digest", c.get_digest().to_string()));
+                        let card = strings(c.get_card()).join("\n");
+                        if !card.is_empty() {
+                            out.push(("create-card", card));
+                        }
+                        each(c.get_amber(), "create-amber", &mut out);
+                        panel_blocks(&c.get_minted_panel(), &mut out);
+                        out.push(("create-minted-text", c.get_minted_text().to_string()));
+                    }
+                    if c.get_has_refused() {
+                        each(c.get_refused_lead(), "create-refused-lead", &mut out);
+                        panel_blocks(&c.get_refused_panel(), &mut out);
+                    }
+                }
+                5 => {
+                    for (name, m) in [
+                        ("create-plate-plan", c.get_tokens()),
+                        ("create-kits", c.get_kits()),
+                        ("create-checklist", c.get_checklist()),
+                    ] {
+                        let t = strings(m).join("\n");
+                        if !t.is_empty() {
+                            out.push((name, t));
+                        }
+                    }
+                }
+                _ => {}
+            }
+            if c.get_save_open() {
+                some("create-save-message", c.get_save_message(), &mut out);
+            }
+        }
+        Route::Restore => match r.get_step() {
+            2 => {
+                each(r.get_card_refusals(), "restore-card-refusals", &mut out);
+                some("restore-digest-refusal", r.get_digest_refusal(), &mut out);
+            }
+            3 => {
+                for e in r.get_plates().iter() {
+                    some("restore-plate-refusal", e.refusal, &mut out);
+                }
+            }
+            4 => {
+                for e in r.get_seat_checks().iter() {
+                    some("restore-seat-refusal", e.refusal, &mut out);
+                }
+            }
+            5 => {
+                if r.get_s5_kind() == 2 {
+                    let name = if r.get_s5_amber() {
+                        "restore-s5-amber"
+                    } else {
+                        "restore-s5-state"
+                    };
+                    out.push((name, r.get_s5_text().to_string()));
+                }
+                each(r.get_s5_lead(), "restore-s5-lead", &mut out);
+                some("restore-set-id", r.get_set_id(), &mut out);
+                some("restore-digest", r.get_card_digest(), &mut out);
+                for c in r.get_panels().iter() {
+                    panel_blocks(&c.panel, &mut out);
+                }
+                if r.get_has_interrupted() {
+                    panel_blocks(&r.get_interrupted_panel(), &mut out);
+                    out.push(("restore-interrupted", r.get_interrupted_text().to_string()));
+                }
+            }
+            6 => {
+                let v = strings(r.get_s6_lines());
+                let skip = usize::from(r.get_s6_amber() && !v.is_empty());
+                if skip == 1 {
+                    out.push(("restore-s6-amber", v[0].clone()));
+                }
+                let rest = v[skip..].join("\n");
+                if !rest.is_empty() {
+                    out.push(("restore-s6-lines", rest));
+                }
+            }
+            _ => {}
+        },
+        Route::Balance => {
+            let b = app.global::<BalanceBridge>();
+            some("offer-note", b.get_offer_note(), &mut out);
+            if b.get_has_sums() {
+                out.push(("balance-confirmed", b.get_confirmed().to_string()));
+                out.push(("balance-unconfirmed", b.get_unconfirmed().to_string()));
+                for m in b.get_members().iter() {
+                    out.push(("member-label", m.label.to_string()));
+                    out.push((
+                        "member-amounts",
+                        format!(
+                            "{}: {}   {}: {}",
+                            b.get_confirmed_label(),
+                            m.confirmed,
+                            b.get_unconfirmed_label(),
+                            m.unconfirmed
+                        ),
+                    ));
+                }
+                some("balance-core-line", b.get_core_line(), &mut out);
+                out.push(("balance-read-line", b.get_read_line().to_string()));
+            } else {
+                amber_and_rest(b.get_lines(), b.get_amber(), &mut out);
+            }
+        }
+        Route::RoundReceive => {
+            let b = app.global::<BalanceBridge>();
+            some("offer-note", b.get_offer_note(), &mut out);
+            amber_and_rest(b.get_recv_lines(), b.get_recv_amber(), &mut out);
+            some("receive-address", b.get_address(), &mut out);
+            each(b.get_recv_lead(), "receive-lead", &mut out);
+            if b.get_has_panel() {
+                panel_blocks(&b.get_panel(), &mut out);
+            }
+            each(b.get_amber_block(), "receive-amber", &mut out);
+        }
+        Route::RoundSend => {
+            let b = app.global::<BalanceBridge>();
+            let s = app.global::<SendBridge>();
+            some("offer-note", b.get_offer_note(), &mut out);
+            if s.get_enabled() {
+                some("send-pay-to-refusal", s.get_pay_to_refusal(), &mut out);
+                some("send-ismine", s.get_ismine(), &mut out);
+                some("send-amount-refusal", s.get_amount_refusal(), &mut out);
+                some("send-fee-refusal", s.get_fee_refusal(), &mut out);
+                each(s.get_result(), "send-result", &mut out);
+                each(s.get_lead(), "send-lead", &mut out);
+                if s.get_has_panel() {
+                    panel_blocks(&s.get_panel(), &mut out);
+                }
+                if s.get_has_review() {
+                    out.push(("send-review", s.get_review_text().to_string()));
+                    let saved = strings(s.get_saved()).join("\n");
+                    if !saved.is_empty() {
+                        out.push(("send-saved", saved));
+                    }
+                }
+            } else {
+                amber_and_rest(s.get_lines(), s.get_amber(), &mut out);
+            }
+            if s.get_save_open() {
+                some("send-save-message", s.get_save_message(), &mut out);
+            }
+        }
+        _ => {}
+    }
+    out
+}
+
+/// The read-only text inputs on screen, by their text, sorted.
+fn screen_blocks(app: &AppWindow) -> Vec<String> {
+    let mut out: Vec<String> = common::dump(app)
+        .into_iter()
+        .filter(|n| n.role == AccessibleRole::Text && n.type_name == "TextInput")
+        .map(|n| n.value)
+        .collect();
+    out.sort();
+    out
+}
+
+/// Check one window: its blocks are exactly the expected ones, and one full
+/// Tab cycle reaches each once.
+fn check_blocks(name: &str, app: &AppWindow, failures: &mut Vec<String>) {
+    let want = expected_blocks(app);
+    let mut want_texts: Vec<String> = want.iter().map(|(_, t)| t.clone()).collect();
+    want_texts.sort();
+    let got = screen_blocks(app);
+    if got != want_texts {
+        failures.push(format!(
+            "{name}: blocks {got:#?}, the inventory's {:#?}",
+            want.iter()
+                .map(|(n, t)| format!("{n}: {t}"))
+                .collect::<Vec<_>>()
+        ));
+        return;
+    }
+    let n = stops(app).len();
+    let mut reached: std::collections::BTreeMap<String, usize> = Default::default();
+    for _ in 0..n {
+        common::tab(app.window());
+        pump_once();
+        if let Ok(f) = focused(app)
+            && f.role == AccessibleRole::Text
+            && f.type_name == "TextInput"
+        {
+            *reached.entry(f.value).or_default() += 1;
+        }
+    }
+    for t in &want_texts {
+        let k = want_texts.iter().filter(|x| *x == t).count();
+        if reached.get(t).copied().unwrap_or(0) != k {
+            failures.push(format!(
+                "{name}: Tab reaches {t:?} {} times in one cycle of {n} stops, not {k}",
+                reached.get(t).copied().unwrap_or(0)
+            ));
+        }
+    }
+}
+
+#[test]
+fn round_screens_selectable_blocks() {
+    let mut failures = Vec::new();
+    tour(|name, app| check_blocks(name, app, &mut failures));
+    // Restore step 6 while item 5c's rescan runs: step 6's amber line and
+    // its elapsed-time lines (the tour shows no elapsed-time line).
+    let (app, _sc, _clock, go) = held_run(Held::Rescan);
+    assert!(
+        !strings(app.global::<RestoreBridge>().get_s6_elapsed()).is_empty(),
+        "the elapsed-time lines show"
+    );
+    check_blocks("Restore step 6, the rescan running", &app, &mut failures);
+    let _ = go.send(());
+    assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+}
+
+/// S5b's blocks (plan "Selectable text inventory"): every other round
+/// screen's S rows.
+const LOOKS_S5B: &[Look] = &[
+    (
+        "field-refusal",
+        "round/parts.slint",
+        "field-refusal",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "panel-top",
+        "round/parts.slint",
+        "panel-top",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "panel-lines",
+        "round/parts.slint",
+        "panel-lines",
+        "PanelLines",
+        "",
+        "",
+        "",
+        "",
+        "",
+    ),
+    (
+        "create-letter-refusal",
+        "round/create.slint",
+        "create-letter-refusal",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-paths",
+        "round/create.slint",
+        "create-paths",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "create-path-lead",
+        "round/create.slint",
+        "create-path-lead",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-key-refusal",
+        "round/create.slint",
+        "create-key-refusal",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-key-cleared",
+        "round/create.slint",
+        "create-key-cleared",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-job-text",
+        "round/create.slint",
+        "create-job-text",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-guided-consent",
+        "round/create.slint",
+        "create-guided-consent",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-shown-lead",
+        "round/create.slint",
+        "create-shown-lead",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-set-id",
+        "round/create.slint",
+        "create-set-id",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "create-digest",
+        "round/create.slint",
+        "create-digest",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "create-card",
+        "round/create.slint",
+        "create-card",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "create-amber",
+        "round/create.slint",
+        "create-amber",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-minted-text",
+        "round/create.slint",
+        "create-minted-text",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-refused-lead",
+        "round/create.slint",
+        "create-refused-lead",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-plate-plan",
+        "round/create.slint",
+        "create-plate-plan",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "create-kits",
+        "round/create.slint",
+        "create-kits",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "create-checklist",
+        "round/create.slint",
+        "create-checklist",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "create-save-message",
+        "round/create.slint",
+        "create-save-message",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "restore-card-refusals",
+        "round/restore.slint",
+        "restore-card-refusals",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "restore-digest-refusal",
+        "round/restore.slint",
+        "restore-digest-refusal",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "restore-plate-refusal",
+        "round/restore.slint",
+        "restore-plate-refusal",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "restore-seat-refusal",
+        "round/restore.slint",
+        "restore-seat-refusal",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "restore-s5-state",
+        "round/restore.slint",
+        "restore-s5-state",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "restore-s5-amber",
+        "round/restore.slint",
+        "restore-s5-amber",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "restore-s5-lead",
+        "round/restore.slint",
+        "restore-s5-lead",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "restore-set-id",
+        "round/restore.slint",
+        "restore-set-id",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "restore-digest",
+        "round/restore.slint",
+        "restore-digest",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "restore-interrupted",
+        "round/restore.slint",
+        "restore-interrupted",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "restore-s6-amber",
+        "round/restore.slint",
+        "restore-s6-amber",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "restore-s6-lines",
+        "round/restore.slint",
+        "restore-s6-lines",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "lines-amber (Balance, Receive)",
+        "round/balance.slint",
+        "lines-amber",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "lines-body (Balance, Receive)",
+        "round/balance.slint",
+        "lines-body",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "member-label",
+        "round/balance.slint",
+        "member-label",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "member-amounts",
+        "round/balance.slint",
+        "member-amounts",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.text-muted",
+        "",
+        "",
+    ),
+    (
+        "offer-note (Balance, Receive)",
+        "round/balance.slint",
+        "offer-note",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "balance-confirmed",
+        "round/balance.slint",
+        "balance-confirmed",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "balance-unconfirmed",
+        "round/balance.slint",
+        "balance-unconfirmed",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "balance-core-line",
+        "round/balance.slint",
+        "balance-core-line",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "balance-read-line",
+        "round/balance.slint",
+        "balance-read-line",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.text-muted",
+        "",
+        "",
+    ),
+    (
+        "receive-address",
+        "round/balance.slint",
+        "receive-address",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "receive-lead",
+        "round/balance.slint",
+        "receive-lead",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "receive-amber",
+        "round/balance.slint",
+        "receive-amber",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "send-pay-to-refusal",
+        "round/send.slint",
+        "send-pay-to-refusal",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "send-ismine",
+        "round/send.slint",
+        "send-ismine",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "send-amount-refusal",
+        "round/send.slint",
+        "send-amount-refusal",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "send-fee-refusal",
+        "round/send.slint",
+        "send-fee-refusal",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "send-result",
+        "round/send.slint",
+        "send-result",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "send-lead",
+        "round/send.slint",
+        "send-lead",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "send-review",
+        "round/send.slint",
+        "send-review",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "send-saved",
+        "round/send.slint",
+        "send-saved",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "offer-note (Send)",
+        "round/send.slint",
+        "offer-note",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "lines-amber (Send)",
+        "round/send.slint",
+        "lines-amber",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "lines-body (Send)",
+        "round/send.slint",
+        "lines-body",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "send-save-message",
+        "round/send.slint",
+        "send-save-message",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+];
 
 // ---- No Core call on mock time -----------------------------------------------
 
@@ -2275,7 +3939,7 @@ fn round_no_call_on_mock_time() {
     );
     // Node not reachable after a Connect (row N3), reasons U1 to U5.
     let connect_nr: Vec<(&str, ScriptedCore, &str)> = vec![
-        ("U1", ScriptedCore::new(), "cannot read the cookie file"),
+        ("U1", ScriptedCore::new(), "there is no cookie file at"),
         (
             "U2",
             failing(Method::GetNetworkInfo, Failure::NoReply),
@@ -2319,11 +3983,7 @@ fn round_no_call_on_mock_time() {
     // Node not reachable after a job's reply (row N6), reasons U1 to U7: the
     // Check's tip read.
     let job_nr: Vec<(&str, Failure, &str)> = vec![
-        (
-            "U1",
-            Failure::CookieUnreadable,
-            "cannot read the cookie file",
-        ),
+        ("U1", Failure::CookieMissing, "there is no cookie file at"),
         ("U2", Failure::NoReply, "no node answers"),
         ("U3", Failure::Http { status: 503 }, "shutting down"),
         (
@@ -2456,7 +4116,7 @@ fn round_no_call_on_mock_time() {
         at_rest(failing(Method::GetNetworkInfo, Failure::NoReply), |a| {
             start_up(a);
             create_step3(a);
-            assert!(has_label(
+            assert!(common::shows_line(
                 a,
                 "The path for each seat's key shows once your node is synced (Node: Node not reachable)."
             ));
@@ -2510,7 +4170,7 @@ fn round_no_call_on_mock_time() {
             restore_step5(a);
             press(a, "Check");
             pump_until(a, "the Check", idle);
-            assert!(has_label(
+            assert!(common::shows_line(
                 a,
                 "Your node is still syncing (block 10 of 20). Press Check when it has caught up."
             ));
@@ -2608,7 +4268,7 @@ fn round_no_call_on_mock_time() {
             start_up(a);
             a.global::<BalanceBridge>().invoke_opened();
             a.global::<ShellBridge>().invoke_navigate(Route::Balance);
-            assert!(has_label(
+            assert!(common::shows_line(
                 a,
                 "Refugium needs this setup checked and watched again: press Check (Restore, step 5), then 'Watch this setup'."
             ));
@@ -2640,7 +4300,7 @@ fn round_no_call_on_mock_time() {
                 });
                 a.global::<BalanceBridge>().invoke_opened();
                 a.global::<ShellBridge>().invoke_navigate(Route::Balance);
-                assert!(has_label(a, "Open step 6 to go on."));
+                assert!(common::shows_line(a, "Open step 6 to go on."));
             })
         },
         &mut failures,
@@ -2658,7 +4318,7 @@ fn round_no_call_on_mock_time() {
             },
             |a| {
                 balance(a);
-                assert!(has_label(
+                assert!(common::shows_line(
                     a,
                     "Bitcoin Core is scanning this setup's wallet: 42 %. Press Refresh when it has finished."
                 ));
@@ -2674,7 +4334,7 @@ fn round_no_call_on_mock_time() {
             },
             |a| {
                 balance(a);
-                assert!(has_label(
+                assert!(common::shows_line(
                     a,
                     "Your node is still syncing (block 10 of 20). Press Refresh when it has caught up."
                 ));
@@ -2688,7 +4348,10 @@ fn round_no_call_on_mock_time() {
             |_| {},
             |a| {
                 a.global::<ShellBridge>().invoke_navigate(Route::Balance);
-                assert!(has_label(a, "Press Refresh to read this setup's amounts."));
+                assert!(common::shows_line(
+                    a,
+                    "Press Refresh to read this setup's amounts."
+                ));
             },
         ),
         &mut failures,
@@ -2722,7 +4385,7 @@ fn round_no_call_on_mock_time() {
                 balance(a);
                 press(a, "Receive");
                 pump_until(a, "Receive's read", idle);
-                assert!(has_label(
+                assert!(common::shows_line(
                     a,
                     "Your node is still syncing (block 10 of 20). Press Refresh when it has caught up."
                 ));
@@ -2759,7 +4422,7 @@ fn round_no_call_on_mock_time() {
                 send_filled(a);
                 press(a, "Build PSBT");
                 pump_until(a, "the Build", idle);
-                assert!(has_label(
+                assert!(common::shows_line(
                     a,
                     "Your node is still syncing (block 10 of 20). Press Build PSBT when it has caught up."
                 ));
@@ -2937,7 +4600,7 @@ fn round_no_call_on_mock_time() {
             app.global::<ShellBridge>().invoke_navigate(r);
             let rescan = held == Held::Rescan;
             assert_eq!(
-                has_label(
+                common::shows_line(
                     &app,
                     "Bitcoin Core is scanning the whole chain for this setup's wallet again, as you \
                      asked (hours without `-blockfilterindex=1`). Amounts and addresses show when it \
@@ -2948,7 +4611,7 @@ fn round_no_call_on_mock_time() {
             );
             if !rescan {
                 assert!(
-                    has_label(&app, "Amounts show when it ends."),
+                    common::shows_line(&app, "Amounts show when it ends."),
                     "{screen_name}, {item}"
                 );
             }
@@ -3191,15 +4854,15 @@ fn mr_panel_widget_lines() {
     );
     // The `mr: ` line at the panel's top: an amber notice with its icon,
     // above the panel's lines.
-    let notices = boxes("ActionNotice");
+    let notices = boxes("SelectableNotice");
     let top = ElementHandle::find_by_accessible_label(&w, "mr: no --keys")
-        .find(|e| e.type_name().as_deref() == Some("Text"))
+        .find(|e| e.type_name().as_deref() == Some("TextInput"))
         .expect("the failure line at the panel's top");
     let tb = bx(&top);
     let notice = notices
         .iter()
         .find(|n| inside(**n, tb))
-        .expect("the failure line is an amber notice (ActionNotice)");
+        .expect("the failure line is an amber notice (SelectableNotice)");
     assert!(
         icons.iter().any(|i| inside(*notice, *i)),
         "the notice's warning icon"
@@ -3274,13 +4937,15 @@ fn pump_once() {
 /// labels focused, in order, ending with `target`, and each Tab whose ring
 /// was not in view (inside the content area; for a stop taller than that
 /// area, its top inside it).
-fn tab_until(
-    app: &AppWindow,
-    target: &str,
-    max: usize,
-) -> Result<(Vec<String>, Vec<String>), String> {
+/// The labels Tab reached, the rings found out of view, and which stops
+/// were selectable blocks.
+type TabWalk = (Vec<String>, Vec<String>, Vec<bool>);
+
+fn tab_until(app: &AppWindow, target: &str, max: usize) -> Result<TabWalk, String> {
     let mut seen = Vec::new();
     let mut out_of_view = Vec::new();
+    // Whether each stop is a selectable block (a read-only text input).
+    let mut blocks = Vec::new();
     for _ in 0..max {
         common::tab(app.window());
         pump_once();
@@ -3302,8 +4967,9 @@ fn tab_until(
             ));
         }
         seen.push(n.label.clone());
+        blocks.push(n.role == AccessibleRole::Text && n.type_name == "TextInput");
         if n.label == target {
-            return Ok((seen, out_of_view));
+            return Ok((seen, out_of_view, blocks));
         }
     }
     Err(format!(
@@ -3316,18 +4982,21 @@ fn tab_until(
 /// reached within two Tabs per "Copy all" passed. Then every ring on the way
 /// must have been in view.
 fn copy_all_reach(app: &AppWindow, target: &str) -> Result<(), String> {
-    let (seen, out_of_view) = tab_until(app, target, 400)?;
+    let (seen, out_of_view, blocks) = tab_until(app, target, 400)?;
     let first = seen
         .iter()
         .position(|l| l == "Copy all")
         .ok_or_else(|| format!("no \"Copy all\" before {target:?}: {seen:?}"))?;
     let presses = seen.len() - 1 - first;
     let panels = seen[first..].iter().filter(|l| *l == "Copy all").count();
-    if presses > 2 * panels {
+    // Two Tabs per panel, plus one per selectable block between the first
+    // "Copy all" and the target (D24-E30: one stop per block; G8).
+    let between = blocks[first..].iter().filter(|b| **b).count();
+    let bound = 2 * panels + between;
+    if presses > bound {
         return Err(format!(
             "{target:?} took {presses} Tabs from the first \"Copy all\" past {panels} panel(s) \
-             (bound {})",
-            2 * panels
+             and {between} block(s) (bound {bound})"
         ));
     }
     if !out_of_view.is_empty() {
@@ -3397,37 +5066,6 @@ fn walk1_i1_watch_by_tab_from_copy_all() {
     );
 }
 
-#[test]
-fn walk1_i1_one_stop_per_panel() {
-    // Every screen of the tour: the selectable texts that take Tab focus are
-    // at most one per panel (its "Copy all") and one for Send's Review.
-    let mut failures = Vec::new();
-    tour(|name, app| {
-        let nodes = common::dump(app);
-        let texts = nodes
-            .iter()
-            .filter(|n| n.role == AccessibleRole::Text && n.type_name == "TextInput")
-            .count();
-        let panels = nodes
-            .iter()
-            .filter(|n| n.role == AccessibleRole::Button && n.label == "Copy all")
-            .count();
-        let review = usize::from(
-            route(app) == Route::RoundSend && app.global::<SendBridge>().get_has_review(),
-        );
-        if texts > panels + review {
-            failures.push(format!(
-                "{name}: {texts} selectable text stops for {panels} panel(s) and {review} Review"
-            ));
-        }
-    });
-    assert!(
-        failures.is_empty(),
-        "one Tab stop per panel (walk1 I-1):\n{}",
-        failures.join("\n")
-    );
-}
-
 /// The panel's lines in one read-only text input, the warning icon on the
 /// `warning: ` line's band, at that line's height (walk1 I-1).
 #[test]
@@ -3457,8 +5095,13 @@ fn walk1_i1_panel_text_and_icons() {
     ));
     w.show().unwrap();
     let all = panel.copy_all();
+    // The panel's lines' block (the top line's notice holds `mr: no --keys`
+    // alone, its own block).
     let inputs: Vec<ElementHandle> = ElementHandle::find_by_element_type_name(&w, "TextInput")
-        .filter(|e| e.accessible_read_only() == Some(true))
+        .filter(|e| {
+            e.accessible_read_only() == Some(true)
+                && e.accessible_value().as_deref() == Some(all.as_str())
+        })
         .collect();
     assert_eq!(inputs.len(), 1, "one read-only text input for the panel");
     let input = &inputs[0];
@@ -3892,7 +5535,7 @@ const WIDE: (f32, f32) = (1512.0, 700.0);
 /// Tab to `label` with every ring on the way in view (inside the content
 /// area, clear of the status bar).
 fn tab_in_view(app: &AppWindow, label: &str) -> Result<(), String> {
-    let (_, out_of_view) = tab_until(app, label, 400)?;
+    let (_, out_of_view, _) = tab_until(app, label, 400)?;
     if out_of_view.is_empty() {
         Ok(())
     } else {

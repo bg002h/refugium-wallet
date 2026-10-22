@@ -5,7 +5,7 @@
 import { Theme } from "../theme.slint";
 import { ActionNotice, Heading, IceButton } from "../widgets.slint";
 import { WizButton } from "../wizard/parts.slint";
-import { GuardedField, MrPanel, PanelView, RoundPage, SelectableText } from "parts.slint";
+import { GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
 import { Modal, TickBox } from "create.slint";
 import { BalanceBridge } from "balance.slint";
 import { Route, ShellBridge } from "../bridge.slint";
@@ -39,6 +39,9 @@ export global SendBridge {
     // and the elapsed-time display, in place of the fields.
     in property <bool> enabled;
     in property <[string]> lines;
+    // The lines after the amber one (all of them when none is amber), joined
+    // with line breaks: one selectable block (R-4).
+    in property <string> lines-rest;
     in property <bool> amber;
     in property <[string]> elapsed;
 
@@ -70,6 +73,8 @@ export global SendBridge {
     in property <string> review-text;
     in property <bool> has-review;
     in property <[string]> saved;
+    // The same lines, joined with line breaks: one selectable block (D24-E30).
+    in property <string> saved-text;
 
     // The save dialog (PMD-4; D23-3 STOP 7's words).
     in property <bool> save-open;
@@ -133,15 +138,15 @@ component Fields inherits VerticalLayout {
         text <=> SendBridge.pay-to;
         edited(t) => { SendBridge.pay-to-edited(t); }
     }
-    if SendBridge.pay-to-refusal != "": ActionNotice { text: SendBridge.pay-to-refusal; }
-    if SendBridge.ismine != "": ActionNotice { text: SendBridge.ismine; }
+    if SendBridge.pay-to-refusal != "": send-pay-to-refusal := SelectableNotice { text: SendBridge.pay-to-refusal; }
+    if SendBridge.ismine != "": send-ismine := SelectableNotice { text: SendBridge.ismine; }
     GuardedField {
         label: SendBridge.amount-label;
         enabled: !SendBridge.read-only && !SendBridge.everything;
         text <=> SendBridge.amount;
         edited(t) => { SendBridge.amount-edited(t); }
     }
-    if SendBridge.amount-refusal != "": ActionNotice { text: SendBridge.amount-refusal; }
+    if SendBridge.amount-refusal != "": send-amount-refusal := SelectableNotice { text: SendBridge.amount-refusal; }
     TickBox {
         label: SendBridge.everything-label;
         checked: SendBridge.everything;
@@ -154,7 +159,7 @@ component Fields inherits VerticalLayout {
         text <=> SendBridge.fee;
         edited(t) => { SendBridge.fee-edited(t); }
     }
-    if SendBridge.fee-refusal != "": ActionNotice { text: SendBridge.fee-refusal; }
+    if SendBridge.fee-refusal != "": send-fee-refusal := SelectableNotice { text: SendBridge.fee-refusal; }
     HorizontalLayout {
         alignment: start;
         WizButton {
@@ -167,13 +172,13 @@ component Fields inherits VerticalLayout {
     }
     if SendBridge.build-reason != "": Muted { text: SendBridge.build-reason; }
     if SendBridge.building != "": Body { text: SendBridge.building; }
-    for l in SendBridge.result: ActionNotice { text: l; font-size: Theme.body-size; }
-    for l in SendBridge.lead: ActionNotice { text: l; }
+    for l in SendBridge.result: send-result := SelectableNotice { text: l; font-size: Theme.body-size; }
+    for l in SendBridge.lead: send-lead := SelectableNotice { text: l; }
     if SendBridge.has-panel: MrPanel { view: SendBridge.panel; }
     if SendBridge.has-review: VerticalLayout {
         spacing: 8px;
         // One selectable text, one Tab stop (walk1 I-1).
-        SelectableText { text: SendBridge.review-text; }
+        send-review := SelectableText { text: SendBridge.review-text; }
         HorizontalLayout {
             alignment: start;
             IceButton {
@@ -181,7 +186,13 @@ component Fields inherits VerticalLayout {
                 clicked => { SendBridge.open-save(); }
             }
         }
-        for l in SendBridge.saved: Body { text: l; }
+        // The saved lines, one block (D24-E32 (12)).
+        if SendBridge.saved-text != "": send-saved := SelectableText {
+            text: SendBridge.saved-text;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+        }
     }
 }
 
@@ -193,12 +204,16 @@ export component SendScreen inherits Rectangle {
             spacing: 18px;
             alignment: start;
             Section { text: SendBridge.title; }
-            if BalanceBridge.offer-note != "": ActionNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
+            if BalanceBridge.offer-note != "": offer-note := SelectableNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
             if !SendBridge.enabled: VerticalLayout {
                 spacing: 12px;
-                for l[i] in SendBridge.lines: VerticalLayout {
-                    if SendBridge.amber && i == 0: ActionNotice { text: l; font-size: Theme.body-size; }
-                    if !(SendBridge.amber && i == 0): Body { text: l; }
+                // The amber first line, then the others as one block (R-4).
+                if SendBridge.amber && SendBridge.lines.length > 0: lines-amber := SelectableNotice { text: SendBridge.lines[0]; font-size: Theme.body-size; }
+                if SendBridge.lines-rest != "": lines-body := SelectableText {
+                    text: SendBridge.lines-rest;
+                    font-family: Theme.body;
+                    font-size: Theme.body-size;
+                    color: Theme.text;
                 }
                 for e in SendBridge.elapsed: Muted { text: e; }
                 if !NodeBridge.synced: NodeActions { }
@@ -222,7 +237,7 @@ export component SendScreen inherits Rectangle {
             in-page: false;
             text <=> SendBridge.save-path;
         }
-        if SendBridge.save-message != "": ActionNotice { text: SendBridge.save-message; }
+        if SendBridge.save-message != "": send-save-message := SelectableNotice { text: SendBridge.save-message; in-page: false; }
         if SendBridge.save-ask-replace: Text {
             text: SendBridge.save-question;
             color: Theme.text;

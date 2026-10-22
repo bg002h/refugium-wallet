@@ -11,6 +11,7 @@
 //! - [`job`]: the jobs table and the one-job lock.
 //! - [`node`]: the node states, "Which values a job uses", the session tip
 //!   and the signet challenge line.
+//! - [`remembered`]: the remembered cookie files (`cookie-paths`).
 //! - `fake` (debug assertions only): `ScriptedCore`.
 
 pub mod checks;
@@ -21,4 +22,5 @@ pub mod fake;
 pub mod http;
 pub mod job;
 pub mod node;
+pub mod remembered;
 pub mod reply;

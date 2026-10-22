@@ -1407,7 +1407,7 @@ fn send_node_not_reachable_drops_unsaved() {
     let failures = [
         ("R1", Failure::Http { status: 401 }),
         ("R4", Failure::NoReply),
-        ("R12", Failure::CookieUnreadable),
+        ("R12", Failure::CookieMissing),
         ("R13", Failure::CookieChanged),
     ];
     for how in ["(a) Build PSBT again", "(b) Balance's Refresh"] {

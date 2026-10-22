@@ -1200,9 +1200,20 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: deferred-minor
 - Owning phase: walk-2 PR 1's build (the implementer meets each in the step named)
 - Source: review r1, `design/agent-reports/walk2-pr1-plan-r1.md` (full text there); not folded (RULES: Minors and Nits are not fixed in the same PR). I-1 to I-7 are folded, `design/agent-reports/walk2-pr1-plan-r1-fold.md`.
-- M-1 (S1: `http.rs`'s third G1 hit, `Signing::Connect(None)`, is not a read error; name its variant, `CookieMissing`), M-2 (S5a/S5b: block ids inside components and how `round_blocks_keep_their_look` reads a component's defaults), M-3 (S4b: the focus move is tested only for a Connect started on the Node screen, not for a Retry pressed elsewhere then the Node screen opened), M-4 (S5a: `status_bar_state_text_block`'s "the page at its top" against "Tab to the block"; say Shift+Tab twice with nothing focused), M-5 (every RED step: whether a compile failure is an accepted RED, or RED adds signature stubs; S5a's harness is now in its RED, review r1 I-7): see the report.
+- M-1 (S1: `http.rs`'s third G1 hit, `Signing::Connect(None)`, is not a read error; name its variant, `CookieMissing`), M-2 (S5a/S5b: block ids inside components and how `round_blocks_keep_their_look` reads a component's defaults), M-3 (S4b: the focus move is tested only for a Connect started on the Node screen, not for a Retry pressed elsewhere then the Node screen opened), M-4 (S5a: `status_bar_state_text_block`'s "the page at its top" against "Tab to the block"; say Shift+Tab twice with nothing focused) [folded by plan commit `plan: walk-2 PR 1 row status_bar_state_text_block per STOP 2 ruling`, re-graded Important by `design/agent-reports/walk2-pr1-stop-2-ruling.md`], M-5 (every RED step: whether a compile failure is an accepted RED, or RED adds signature stubs; S5a's harness is now in its RED, review r1 I-7): see the report.
 - N-1 (S1: `cookie::read_failure`'s `path` parameter is unused by its stated rule): see the report.
 - Design concern (ungraded, r1): `balance_round::refresh` re-sets `[string]` models on every node change and on the once-a-minute redraw, so blocks in `for` loops over them are re-created, dropping a focused block's focus and selection.
+
+## whole-diff-walk2-pr1-deferred-minors
+
+- Tier: build (walk-2 PR 1, #50)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff review r1, `design/agent-reports/whole-diff-walk2-pr1.md` (full text there).
+- M-1 [build, S2 `remembered.rs` `FileStore::save`]: the `.tmp` name is fixed.
+- M-2 [build, S4c/S5b]: blocks inside `for` loops are re-made whenever their `[string]` model is set again.
+- N-1 [build, `remembered::parse`]: a `cookie-paths` saved with a UTF-8 BOM fails the first-line test and holds no path.
+- N-2 [build, `remember`]: a relative Cookie file path that gave Synced is remembered as typed.
 
 ## walk2-pr1-plan-r3-deferred-minors
 
@@ -1225,17 +1236,17 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: build (signet walk 2 fix PR 1, from the UI spec's "Build impact (walk-2 PR 1)" list)
 - Owner: the walk-2 PR 1 build implementer
-- Status: owed-to-build (each item below; each closes with its GREEN commit)
+- Status: closed (each item below closed by its GREEN commit, walk-2 PR 1 build, `design/agent-reports/walk2-pr1-build.md`)
 - Owning phase: walk-2 PR 1's build
 - Source: `design/SPEC_ui_refugium_wallet.md` header, "Build impact (walk-2 PR 1)"; `design/agent-reports/walk2-pr1-spec-author.md`.
-- 1 [D24-E13] (owed-to-build): the Node form's set column width (720 px, or the given width when less), centred, wrapping with long words broken anywhere, and the order of §4.2.1 "Layout"; Restore step 1's form alike.
-- 2 [D24-E13] (owed-to-build): the "Network: signet" line and the signet challenge under the Node form's "Show details" (expandable, closed at start, kept for the session).
-- 3 [D24-E14] (owed-to-build): the status bar shows only the state's name while the Node screen or Restore step 1 is shown (review r1 I-2); elsewhere every Retry state's text and Retry, as now.
-- 4 [D24-E15] (owed-to-build): reasons U1 (not found) and U1a (any other read error; folder, permission and other endings) at check 1 and row R12, with their whole texts; the existing U1 text pins updated in the same commits.
-- 5 [D24-E16] (owed-to-build): the Connected line, "Continue to <place>" with the place the Node screen opened from, its focus after a Synced Connect on the Node screen, Connect drawn secondary while Synced; Restore step 1 shows the line without the button.
-- 6 [D24-E17] (owed-to-build): `cookie-paths` in the config folder (read once at start, remember on Synced with `.tmp` and rename, forget), the Cookie file default's order, the Node form's list and the first-run line; tests point the config folder away from the real one.
-- 7 [D24-E30] (owed-to-build): selectable values, state texts, notices and refusals on the round's screens, one Tab stop per block, a focused block kept in view, Tab and the mouse wheel unchanged over a block; never on a secret field or display. Each block keeps its text's font, size, colour and icon; a table in the build's test names every round screen's selectable blocks, and the keyboard-traversal test counts them as Tab stops (review r1 I-3). Pages keep `mouse-drag-pan-enabled` at its default, with rows `selectable_text_quick_drag_pans` and `selectable_text_held_drag_selects` (review r1 I-1, P-18b).
-- 8 [D24-E30] (owed-to-build): every selectable block, `SelectableText` and `PanelLines` included, keeps its value through a middle-click and shows each new value (review r1 C-1: `edited` restores the text, a `changed` callback on the value sets it again); test row `selectable_text_middle_click_keeps_value`: the testing backend ignores the selection clipboard (`i-slint-backend-testing` `testing_backend.rs` L238-250), so the test installs its own platform, whose selection clipboard holds `EVIL`, in its own binary. It runs once for each component in `ui/` that holds a selectable block's read-only `TextInput` (`SelectableText`, `PanelLines`, and each component the look rule adds, such as the amber notice). For each one, it middle-clicks an instance showing `bc1qREALADDRESS` and expects `bc1qREALADDRESS`. It then sets the value to `bc1qNEWVALUE` and expects `bc1qNEWVALUE`. The test lists those components by name. A second assertion fails when any `.slint` file under `ui/` (`widgets.slint`, `shell.slint`, `round/`, `wizard/`, `dashboard/` and the rest) holds a `read-only: true` `TextInput` outside the listed components, other than `PanelRow`'s disabled band (UI spec header, build impact item 8).
+- 1 [D24-E13] (closed (be55d2692cd39ac2894eaa4f3ecd5f9969732e8e)): the Node form's set column width (720 px, or the given width when less), centred, wrapping with long words broken anywhere, and the order of §4.2.1 "Layout"; Restore step 1's form alike.
+- 2 [D24-E13] (closed (be55d2692cd39ac2894eaa4f3ecd5f9969732e8e)): the "Network: signet" line and the signet challenge under the Node form's "Show details" (expandable, closed at start, kept for the session).
+- 3 [D24-E14] (closed (be55d2692cd39ac2894eaa4f3ecd5f9969732e8e)): the status bar shows only the state's name while the Node screen or Restore step 1 is shown (review r1 I-2); elsewhere every Retry state's text and Retry, as now.
+- 4 [D24-E15] (closed (fd1a4895d77ef1af873084dcee7a94a4376408d4)): reasons U1 (not found) and U1a (any other read error; folder, permission and other endings) at check 1 and row R12, with their whole texts; the existing U1 text pins updated in the same commits.
+- 5 [D24-E16] (closed (b4034748cf7e624d6f519b261cb62637fb3966c6)): the Connected line, "Continue to <place>" with the place the Node screen opened from, its focus after a Synced Connect on the Node screen, Connect drawn secondary while Synced; Restore step 1 shows the line without the button.
+- 6 [D24-E17] (closed (9e0c0cb2d69b655f3518a8fae182d8f80ee5742e)): `cookie-paths` in the config folder (read once at start, remember on Synced with `.tmp` and rename, forget), the Cookie file default's order, the Node form's list and the first-run line; tests point the config folder away from the real one.
+- 7 [D24-E30] (closed (193d86474de420a41fc4a11fd0366914e3cc6a4d)): selectable values, state texts, notices and refusals on the round's screens, one Tab stop per block, a focused block kept in view, Tab and the mouse wheel unchanged over a block; never on a secret field or display. Each block keeps its text's font, size, colour and icon; a table in the build's test names every round screen's selectable blocks, and the keyboard-traversal test counts them as Tab stops (review r1 I-3). Pages keep `mouse-drag-pan-enabled` at its default, with rows `selectable_text_quick_drag_pans` and `selectable_text_held_drag_selects` (review r1 I-1, P-18b).
+- 8 [D24-E30] (closed (7706c3ed5af07e821f47186e166d942e02c9fbf5)): every selectable block, `SelectableText` and `PanelLines` included, keeps its value through a middle-click and shows each new value (review r1 C-1: `edited` restores the text, a `changed` callback on the value sets it again); test row `selectable_text_middle_click_keeps_value`: the testing backend ignores the selection clipboard (`i-slint-backend-testing` `testing_backend.rs` L238-250), so the test installs its own platform, whose selection clipboard holds `EVIL`, in its own binary. It runs once for each component in `ui/` that holds a selectable block's read-only `TextInput` (`SelectableText`, `PanelLines`, and each component the look rule adds, such as the amber notice). For each one, it middle-clicks an instance showing `bc1qREALADDRESS` and expects `bc1qREALADDRESS`. It then sets the value to `bc1qNEWVALUE` and expects `bc1qNEWVALUE`. The test lists those components by name. A second assertion fails when any `.slint` file under `ui/` (`widgets.slint`, `shell.slint`, `round/`, `wizard/`, `dashboard/` and the rest) holds a `read-only: true` `TextInput` outside the listed components, other than `PanelRow`'s disabled band (UI spec header, build impact item 8).
 
 ## walk2-pr1-spec-r1-deferred-minors
 
@@ -1248,6 +1259,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Design concern (ungraded, r1): one Tab stop per value puts a stop per amount and per address on Balance and on Send's From list, which can grow large with many members (P-18 is Brian's taste).
 - Closed by D24-E32 (2026-10-21, PROVISIONAL owed-to-brian, `walk2-fix-provisional` OP lines): M-2 (OP-1, item (1)), M-3 (OP-3, item (3)), N-3 (OP-6, item (6)), N-4 (OP-20, item (20)); the design concern is answered by items (7) to (18) (lists one block, Balance two stops per member, Send's From list none). Still deferred: M-1, M-4, M-5, N-1, N-2.
 
+- Walk-2 PR 1 build (S6): no item here was answered by a build ruling (STOP 1 and STOP 2 ruled plan rows, `design/agent-reports/walk2-pr1-stop-1-ruling.md`, `walk2-pr1-stop-2-ruling.md`); the D24-E32 closures above stand as built. N-1 is built as plan reading R-9 ("," every three digits).
 ## walk2-pr1-spec-r3-deferred-minors
 
 - Tier: spec text (UI draft 24 errata D24-E15, signet walk 2 PR 1)
@@ -1257,6 +1269,7 @@ line reads "pending" until the owning thread files the primary entry.
 - M-1: U1's "`server=1` in its `bitcoin.conf`" route loops for an app user whose `settings.json` holds `server` false (settings.json wins; `optionsmodel.cpp` L216-217, L679-683); fails closed; if reworded, put the checkbox route first.
 - N-1 (review r4, `design/agent-reports/walk2-pr1-spec-r4.md`): the two header lines the r3 fold changed are not rewrapped (102 and 124 chars).
 
+- Walk-2 PR 1 build (S6): no item here was answered by a build ruling (STOP 1 and STOP 2 ruled plan rows, `design/agent-reports/walk2-pr1-stop-1-ruling.md`, `walk2-pr1-stop-2-ruling.md`); the D24-E32 closures above stand as built.
 ## walk2-pr1-spec-r2-deferred-minors
 
 - Tier: spec text (UI draft 24 errata D24-E13 to D24-E17 and D24-E30, signet walk 2 PR 1)
@@ -1272,3 +1285,12 @@ line reads "pending" until the owning thread files the primary entry.
 - N-3: "Show details" "keeps its state for the session" does not say whether the Node screen and Restore step 1 share that state; both `NodeForm` instances die with their route, so it lives in a global either way.
 - Design concern (ungraded, r2): the status bar's state text as a Tab stop adds one stop at the end of every round screen's order while the node is not Synced; the build's keyboard-traversal counts change on every screen.
 - Closed by D24-E32 (2026-10-21, PROVISIONAL owed-to-brian, `walk2-fix-provisional` OP lines): M-1 (OP-5, item (5), the fix text adopted), M-3 (OP-2, item (2)), M-4 (OP-4, item (4), with the app's own check-mark path `M5 12l5 5 9-10` in place of the fix text's). Still deferred: M-2, N-1, N-2, N-3, and the design concern.
+
+- Walk-2 PR 1 build (S6): no item here was answered by a build ruling (STOP 1 and STOP 2 ruled plan rows, `design/agent-reports/walk2-pr1-stop-1-ruling.md`, `walk2-pr1-stop-2-ruling.md`); the D24-E32 closures above stand as built. N-3 is built as plan reading R-2 (one `NodeBridge.details-open` for the Node screen and Restore step 1).
+## walk2-pr1-build-stop-1-deferred-minors
+
+- Tier: spec §4.2.1 text (walk-2 PR 1)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: `design/agent-reports/walk2-pr1-stop-1-ruling.md` (STOP 1 ruling, option A).
+- M (STOP 1 ruling, `design/agent-reports/walk2-pr1-stop-1-ruling.md`): §4.2.1 "Connected" says "(opening Balance or Receive reads, §12.2)", but every route by which "Continue to Balance" or "Continue to Receive" can open runs through a Connect (§12.1 row E25), so that read is always gated to the check-again text; the plan read the parenthesis as "the read runs". A clarifying clause, or a Continue that names Restore step 5 in that state, is Brian's to weigh at the next walk; fails closed.

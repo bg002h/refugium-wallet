@@ -185,6 +185,17 @@ pub fn run_ui_child(renderer: Renderer, diagnostic: bool) -> ExitCode {
                 .set_scan_records(std::sync::Arc::new(FileRecords::at(path).with_pacer(pause)));
         }
     }
+    // The remembered cookie files in the same folder (UI §4.2.1
+    // "Remembered cookie files", D24-E17): for a real node only; no store
+    // when there is no config folder (R-8).
+    if real_node {
+        use refugium_view::restore::scan_record::{ConfigEnv, ConfigOs, config_dir};
+        if let Some(dir) = config_dir(ConfigOs::this(), &ConfigEnv::from_process()) {
+            installed
+                .node
+                .set_cookie_paths(Box::new(refugium_node::remembered::FileStore::new(dir)));
+        }
+    }
     test_hooks::walk_restore_set(&app, &installed);
     shell::start_up_connect(&app);
     arm_first_frame_signal(&app, true);

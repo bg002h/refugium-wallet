@@ -236,11 +236,14 @@ impl<'a> JobRun<'a> {
             Ok(()) => Ok(()),
             Err(f) => {
                 let values = self.ticket.values();
+                let path = values.cookie_file.clone();
                 let reason = match f {
                     Failure::CookieChanged => Reason::U7,
-                    _ => Reason::U1 {
-                        path: values.cookie_file.clone(),
-                    },
+                    Failure::CookieUnreadable(error) => Reason::U1a { path, error },
+                    Failure::CookieMissing
+                    | Failure::NoReply
+                    | Failure::Http { .. }
+                    | Failure::Rpc { .. } => Reason::U1 { path },
                 };
                 let r = Reply::NotReachable { reason };
                 self.ended = Some(r.clone());

@@ -6,6 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::checks;
+use crate::cookie::{CookieReadError, ReadKind};
 use crate::core::{CallResult, Failure, Method};
 use crate::job::JobKind;
 use crate::node::{Clock, Network};
@@ -13,10 +14,18 @@ use crate::node::{Clock, Network};
 /// Why Bitcoin Core cannot be reached (UI §4.2.1 table "Node not reachable").
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reason {
-    /// The cookie file cannot be read (check 1, row R12).
+    /// The cookie file does not exist (check 1, row R12): reading it fails
+    /// with `NotFound`.
     U1 {
         /// The cookie file's path.
         path: PathBuf,
+    },
+    /// The cookie file exists but cannot be read (check 1, row R12).
+    U1a {
+        /// The cookie file's path.
+        path: PathBuf,
+        /// The read error.
+        error: CookieReadError,
     },
     /// No HTTP reply (check 2, row R4).
     U2 {
@@ -41,39 +50,82 @@ pub enum Reason {
     U7,
 }
 
+/// Reason U1's whole state text (UI §4.2.1, D24-E15; PROVISIONAL P-1), with
+/// `<path>` for the cookie file's path.
+pub const U1_TEXT: &str = "Refugium cannot reach Bitcoin Core: there is no cookie file at <path>. \
+If Bitcoin Core is not running on signet, start it with `-signet` and `-server`, then press Retry. \
+If it is running on signet but was started without `-server` (the Bitcoin Core app needs \
+`-server`, `server=1` in its `bitcoin.conf`, or its option \"Enable RPC server\"), restart it \
+with that, then press Retry. If it is running on signet with `-server`, it keeps its files in \
+another folder: on the Node screen, put in Cookie file the file `signet/.cookie` inside the folder \
+it was started with (its `-datadir`), or the file its `-rpccookiefile` names, then press Connect. \
+A Bitcoin Core started with `-rpcpassword` writes no cookie file, and Refugium signs in with the \
+cookie file only in this version.";
+/// Reason U1a's head (PROVISIONAL P-1), with `<path>` and `<error>` (the
+/// error's text, as the system gives it).
+pub const U1A_HEAD: &str =
+    "Refugium cannot reach Bitcoin Core: it cannot read the cookie file <path> (<error>).";
+/// U1a's ending when the path is a folder (PROVISIONAL P-1).
+pub const U1A_FOLDER: &str = "This is a folder: Cookie file needs the file `.cookie` in the \
+`signet` folder inside the folder Bitcoin Core was started with (its `-datadir`). Put that file in \
+Cookie file, then press Connect.";
+/// U1a's ending for a permission refusal (PROVISIONAL P-1).
+pub const U1A_PERMISSION: &str =
+    "Run Refugium as the user that runs Bitcoin Core, then press Retry.";
+/// U1a's ending for any other error (PROVISIONAL P-1).
+pub const U1A_OTHER: &str =
+    "Put in Cookie file the cookie file Bitcoin Core wrote, then press Connect.";
+
+/// `template` with its first `<key>` replaced by `value`, read once left to
+/// right (a path holding `<error>` is not filled again).
+fn fill(template: &str, key: &str, value: &str) -> (String, String) {
+    match template.split_once(key) {
+        Some((a, b)) => (format!("{a}{value}"), b.to_owned()),
+        None => (template.to_owned(), String::new()),
+    }
+}
+
 impl Reason {
-    /// The reason's own text.
-    pub fn reason_text(&self) -> String {
+    /// The state's text: U1's and U1a's whole texts, and for U2 to U7
+    /// "Refugium cannot reach Bitcoin Core: <reason>. Press Retry when
+    /// Bitcoin Core is running."
+    pub fn text(&self) -> String {
+        let wrap = |reason: String| {
+            format!(
+                "Refugium cannot reach Bitcoin Core: {reason}. Press Retry when Bitcoin Core is \
+                 running."
+            )
+        };
         match self {
-            Reason::U1 { path } => format!(
-                "it cannot read the cookie file {}. Bitcoin Core writes it when it starts with \
-                 `-signet` and removes it when it stops; Refugium signs in with the cookie file \
-                 only in this version",
-                path.display()
-            ),
-            Reason::U2 { port } => format!(
+            Reason::U1 { path } => {
+                let (a, b) = fill(U1_TEXT, "<path>", &path.display().to_string());
+                format!("{a}{b}")
+            }
+            Reason::U1a { path, error } => {
+                let (a, rest) = fill(U1A_HEAD, "<path>", &path.display().to_string());
+                let (b, c) = fill(&rest, "<error>", &error.text);
+                let ending = match error.kind {
+                    ReadKind::Folder => U1A_FOLDER,
+                    ReadKind::PermissionDenied => U1A_PERMISSION,
+                    ReadKind::Other => U1A_OTHER,
+                };
+                format!("{a}{b}{c} {ending}")
+            }
+            Reason::U2 { port } => wrap(format!(
                 "no node answers at 127.0.0.1:{port}. Start Bitcoin Core with `-signet` and \
                  `-server`, or correct the port"
-            ),
-            Reason::U3 => "Bitcoin Core is shutting down".to_owned(),
-            Reason::U4 { message } => format!("Bitcoin Core is starting: {message}"),
-            Reason::U5 { path } => format!(
+            )),
+            Reason::U3 => wrap("Bitcoin Core is shutting down".to_owned()),
+            Reason::U4 { message } => wrap(format!("Bitcoin Core is starting: {message}")),
+            Reason::U5 { path } => wrap(format!(
                 "Bitcoin Core refused the sign-in from the cookie file {}",
                 path.display()
-            ),
+            )),
             Reason::U6 => {
-                "Bitcoin Core has not loaded this setup's wallet: it has restarted".to_owned()
+                wrap("Bitcoin Core has not loaded this setup's wallet: it has restarted".to_owned())
             }
-            Reason::U7 => "Bitcoin Core has restarted since Refugium connected".to_owned(),
+            Reason::U7 => wrap("Bitcoin Core has restarted since Refugium connected".to_owned()),
         }
-    }
-
-    /// The state's text, with the reason.
-    pub fn text(&self) -> String {
-        format!(
-            "Refugium cannot reach Bitcoin Core: {}. Press Retry when Bitcoin Core is running.",
-            self.reason_text()
-        )
     }
 }
 
@@ -164,7 +216,9 @@ pub fn error_detail(f: &Failure) -> String {
         Failure::Rpc { code, message } => format!("{code} {message}"),
         Failure::Http { status } => http_status_text(*status),
         Failure::NoReply => "no reply".to_owned(),
-        Failure::CookieUnreadable | Failure::CookieChanged => "no request was sent".to_owned(),
+        Failure::CookieMissing | Failure::CookieUnreadable(_) | Failure::CookieChanged => {
+            "no request was sent".to_owned()
+        }
     }
 }
 
@@ -198,8 +252,12 @@ pub struct CallContext<'a> {
 pub fn classify(ctx: &CallContext<'_>, result: &CallResult, clock: &dyn Clock) -> Reply {
     let unreachable = |reason| Reply::NotReachable { reason };
     match result {
-        Err(Failure::CookieUnreadable) => unreachable(Reason::U1 {
+        Err(Failure::CookieMissing) => unreachable(Reason::U1 {
             path: ctx.cookie_file.to_path_buf(),
+        }),
+        Err(Failure::CookieUnreadable(e)) => unreachable(Reason::U1a {
+            path: ctx.cookie_file.to_path_buf(),
+            error: e.clone(),
         }),
         Err(Failure::CookieChanged) => unreachable(Reason::U7),
         Err(Failure::Http { status: 401 }) => unreachable(Reason::U5 {

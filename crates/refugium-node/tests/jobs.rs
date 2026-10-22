@@ -638,3 +638,112 @@ fn no_timer_in_node_or_models() {
         "a timer in refugium-node or refugium-view: {hits:?}"
     );
 }
+
+/// §12.1 item 7's cookie check: U1a, U1 and U7 by name.
+#[test]
+fn job_check_cookie_u1a() {
+    use refugium_node::cookie::{CookieReadError, ReadKind};
+    let unreadable = Failure::CookieUnreadable(CookieReadError {
+        kind: ReadKind::Folder,
+        text: "Is a directory (os error 21)".into(),
+    });
+    for (case, f, want) in [
+        (
+            "U1a",
+            unreadable.clone(),
+            Reason::U1a {
+                path: PathBuf::from("c"),
+                error: CookieReadError {
+                    kind: ReadKind::Folder,
+                    text: "Is a directory (os error 21)".into(),
+                },
+            },
+        ),
+        (
+            "U1",
+            Failure::CookieMissing,
+            Reason::U1 {
+                path: PathBuf::from("c"),
+            },
+        ),
+        ("U7", Failure::CookieChanged, Reason::U7),
+    ] {
+        let mut n = synced_node();
+        let sc = ScriptedCore::new();
+        sc.cookie_check(Err(f));
+        let clock = FakeClock::new();
+        let t = n.begin_job(JobKind::Check).unwrap();
+        let mut core = sc.clone();
+        let mut run = JobRun::new(&t, &mut core, &clock);
+        let r = run.check_cookie().unwrap_err();
+        assert_eq!(
+            r,
+            Reply::NotReachable {
+                reason: want.clone()
+            },
+            "{case}"
+        );
+        let end = run.end();
+        assert_eq!(end.reply, Some(r), "{case}: the job has ended");
+        n.finish_job(t, end);
+        assert_eq!(*n.state(), NodeState::NotReachable(want), "{case}");
+    }
+}
+
+/// The Connected line (UI §4.2.1 "Connected", D24-E16).
+#[test]
+fn connected_line_text() {
+    let synced_at = |version: u64, blocks: u64| {
+        let sc = ScriptedCore::new();
+        sc.cookie("__cookie__:aaaa");
+        sc.reply(Method::GetNetworkInfo, json!({ "version": version }));
+        let mut info = refugium_node::fake::synced_chain_info(support::NOW);
+        info["blocks"] = json!(blocks);
+        info["headers"] = json!(blocks);
+        sc.reply(Method::GetBlockchainInfo, info);
+        sc.reply(Method::ListWallets, json!([]));
+        let mut n = Node::new(Network::signet(), PathBuf::from("c"));
+        n.connect_with(&sc.factory(), &FakeClock::new(), &|| PathBuf::from("c"))
+            .unwrap();
+        assert_eq!(*n.state(), NodeState::Synced);
+        n
+    };
+    let mut n = synced_at(310_100, 327_410);
+    let line = "Connected to Bitcoin Core 31.1 on signet, synced to block 327,410.";
+    assert_eq!(n.connected_line().as_deref(), Some(line));
+    // A Mint job reads tip 327,411: the session tip moves, the line does not.
+    let t = n.begin_job(JobKind::Mint).unwrap();
+    n.finish_job(
+        t,
+        JobEnd {
+            reply: None,
+            tip: Some(Tip {
+                blocks: 327_411,
+                mediantime: 0,
+            }),
+        },
+    );
+    assert_eq!(n.session_tip().unwrap().blocks, 327_411);
+    assert_eq!(
+        n.connected_line().as_deref(),
+        Some(line),
+        "the latest Connect's tip"
+    );
+    assert_eq!(
+        synced_at(260_000, 999).connected_line().as_deref(),
+        Some("Connected to Bitcoin Core 26.0 on signet, synced to block 999.")
+    );
+    assert_eq!(
+        synced_at(290_100, 1_234_567).connected_line().as_deref(),
+        Some("Connected to Bitcoin Core 29.1 on signet, synced to block 1,234,567.")
+    );
+    // Not connected, and Node not reachable.
+    let mut n = Node::new(Network::signet(), PathBuf::from("c"));
+    assert_eq!(n.connected_line(), None, "Not connected");
+    n.connect_with(&ScriptedCore::new().factory(), &FakeClock::new(), &|| {
+        PathBuf::from("c")
+    })
+    .unwrap();
+    assert!(matches!(n.state(), NodeState::NotReachable(_)));
+    assert_eq!(n.connected_line(), None, "Node not reachable");
+}

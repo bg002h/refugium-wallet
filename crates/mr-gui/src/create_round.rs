@@ -529,6 +529,16 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
     refresh(app, c);
 }
 
+/// Lines joined with line breaks: one selectable block (D24-E30).
+fn block<S: AsRef<str>>(lines: &[S]) -> SharedString {
+    lines
+        .iter()
+        .map(AsRef::as_ref)
+        .collect::<Vec<&str>>()
+        .join("\n")
+        .into()
+}
+
 fn strings<S: AsRef<str>>(v: &[S]) -> ModelRc<SharedString> {
     let v: Vec<SharedString> = v.iter().map(|s| s.as_ref().into()).collect();
     ModelRc::new(VecModel::from(v))
@@ -829,6 +839,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
         b.set_set_id(minted.map_or("", |v| v.set_id.as_str()).into());
         b.set_digest(minted.map_or("", |v| v.digest.as_str()).into());
         b.set_card(strings(minted.map_or(&[][..], |v| &v.strings)));
+        b.set_card_text(block(minted.map_or(&[][..], |v| &v.strings)));
         b.set_amber(strings(minted.map_or(&[][..], |v| &v.amber)));
         draw_panel(
             &mut drawn.minted,
@@ -851,6 +862,9 @@ fn refresh(app: &AppWindow, c: &Shared) {
         b.set_tokens(strings(s5.as_ref().map_or(&[][..], |s| &s.tokens)));
         b.set_kits(strings(s5.as_ref().map_or(&[][..], |s| &s.kits)));
         b.set_checklist(strings(s5.as_ref().map_or(&[][..], |s| &s.checklist)));
+        b.set_tokens_text(block(s5.as_ref().map_or(&[][..], |s| &s.tokens)));
+        b.set_kits_text(block(s5.as_ref().map_or(&[][..], |s| &s.kits)));
+        b.set_checklist_text(block(s5.as_ref().map_or(&[][..], |s| &s.checklist)));
     });
 
     // The save dialog and the close question.

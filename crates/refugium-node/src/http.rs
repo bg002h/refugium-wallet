@@ -85,9 +85,9 @@ impl HttpCore {
     fn cookie_for_request(&self) -> Result<Cookie, Failure> {
         match &self.signing {
             Signing::Connect(Some(c)) => Ok(c.clone()),
-            Signing::Connect(None) => Err(Failure::CookieUnreadable),
+            Signing::Connect(None) => Err(Failure::CookieMissing),
             Signing::Job(expected) => {
-                let now = cookie::read(&self.cookie_file).map_err(|_| Failure::CookieUnreadable)?;
+                let now = cookie::read_or_failure(&self.cookie_file)?;
                 if &now == expected {
                     Ok(now)
                 } else {
@@ -314,7 +314,7 @@ impl Core for HttpCore {
         match &self.signing {
             Signing::Job(c) => Ok(c.clone()),
             Signing::Connect(_) => {
-                let c = cookie::read(&self.cookie_file).map_err(|_| Failure::CookieUnreadable)?;
+                let c = cookie::read_or_failure(&self.cookie_file)?;
                 self.signing = Signing::Connect(Some(c.clone()));
                 Ok(c)
             }

@@ -2,8 +2,8 @@
 // no round screen exists yet, so the parts' tests run here. Reached only by
 // tests; the app never opens it.
 import { Theme } from "../theme.slint";
-import { IceGround } from "../widgets.slint";
-import { GuardedField, MrPanel, MrWorking, PanelView, RoundBridge, RoundPage } from "parts.slint";
+import { IceButton, IceGround } from "../widgets.slint";
+import { GuardedField, MrPanel, MrWorking, PanelLines, PanelView, RoundBridge, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
 
 export component RoundPartsWindow inherits Window {
     in-out property <string> field-text <=> field.text;
@@ -23,6 +23,39 @@ export component RoundPartsWindow inherits Window {
                 field := GuardedField { label: "Test field"; }
                 MrWorking { }
                 MrPanel { view: root.panel; }
+            }
+        }
+    }
+}
+
+// The selectable parts on a window of their own (walk-2 PR 1 S5a, D24-E30):
+// one instance of each component that holds a selectable block's read-only
+// text input, each showing `value`, between two buttons, on a round page
+// whose content is taller than the window when `tall` is true. Reached only
+// by tests.
+export component SelectableHarness inherits Window {
+    in property <string> value: "alpha beta\ngamma";
+    in property <bool> tall: false;
+    // The page's content-y, and the first SelectableText's selection.
+    out property <length> page-y: page.content-y;
+    out property <int> anchor: first.anchor;
+    out property <int> cursor: first.cursor;
+    title: "Refugium";
+    background: Theme.ground;
+    preferred-width: 600px;
+    preferred-height: 400px;
+    IceGround {
+        page := RoundPage {
+            content-height: root.tall ? max(2000px, col.preferred-height) : col.preferred-height;
+            col := VerticalLayout {
+                padding: 20px;
+                spacing: 16px;
+                alignment: start;
+                HorizontalLayout { alignment: start; IceButton { label: "Before"; } }
+                first := SelectableText { text: root.value; }
+                HorizontalLayout { alignment: start; IceButton { label: "After"; } }
+                SelectableNotice { text: root.value; }
+                PanelLines { lines: []; text: root.value; }
             }
         }
     }

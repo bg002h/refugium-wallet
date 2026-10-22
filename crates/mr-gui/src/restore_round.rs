@@ -466,6 +466,19 @@ fn check_ended(app: &AppWindow, c: &Shared) {
     refresh(app, c);
 }
 
+/// The lines after the amber first one (every line when none is amber),
+/// joined with line breaks: one selectable block (R-4, D24-E30).
+fn rest_block<S: AsRef<str>>(lines: &[S], amber: bool) -> SharedString {
+    let skip = usize::from(amber);
+    lines
+        .iter()
+        .skip(skip)
+        .map(AsRef::as_ref)
+        .collect::<Vec<&str>>()
+        .join("\n")
+        .into()
+}
+
 fn strings<S: AsRef<str>>(v: &[S]) -> ModelRc<SharedString> {
     let v: Vec<SharedString> = v.iter().map(|s| s.as_ref().into()).collect();
     ModelRc::new(VecModel::from(v))
@@ -641,6 +654,7 @@ fn draw(app: &AppWindow, c: &Shared) {
         );
         b.set_s6_lines(strings(&s6.lines));
         b.set_s6_amber(s6.amber);
+        b.set_s6_rest(rest_block(&s6.lines, s6.amber));
         b.set_s6_elapsed(strings(&s6.elapsed));
         let actions: Vec<RsAction> = s6
             .actions

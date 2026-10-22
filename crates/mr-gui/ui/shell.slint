@@ -13,6 +13,7 @@ import { CloseQuestion, CreateBridge, CreateScreen } from "round/create.slint";
 import { RestoreBridge, RestoreScreen } from "round/restore.slint";
 import { BalanceScreen, ReceiveScreen } from "round/balance.slint";
 import { SendScreen } from "round/send.slint";
+import { SelectableText } from "round/parts.slint";
 
 component Sidebar inherits Rectangle {
     in property <ProfileItem> profile;
@@ -149,13 +150,18 @@ component Content inherits Rectangle {
 // UI §6: the node state, the network band when not mainnet, and the tagline.
 // On a narrow window the tagline wraps onto its own line instead of being
 // dropped (R1-I3). On this round's screens (`round`) the state is NodeBridge's,
-// and in every state that shows "Retry" the bar also shows its text and Retry.
+// and in every state that shows "Retry" the bar also shows its text and Retry,
+// except on the Node form (`name-only`).
 component Footer inherits Rectangle {
     in property <bool> round;
     in property <string> node-label;
     in property <string> band;
     in property <string> tagline;
     in property <bool> narrow;
+    // The Node screen and Restore step 1 show the Node form, with the state's
+    // text and Retry: there the bar shows the state's name only (D24-E14,
+    // walk2 r1 I-2).
+    in property <bool> name-only;
     // The height the footer's content needs at its width.
     out property <length> needed-height: max(52px, footer-layout.preferred-height);
     min-height: 52px;
@@ -201,15 +207,18 @@ component Footer inherits Rectangle {
         // Retry sits under the text, not beside it: a layout measures a
         // wrapping text at the whole row's width, so beside a button its
         // height would come out short and the bar would clip it.
-        if root.round && NodeBridge.show-retry: VerticalLayout {
+        if root.round && NodeBridge.show-retry && !root.name-only: VerticalLayout {
             spacing: 6px;
             // The text at its own width, then Retry's row.
-            min-height: state-text.preferred-height + 6px + Theme.min-target;
-            state-text := Text {
+            min-height: bar-state.preferred-height + 6px + Theme.min-target;
+            // One selectable block (D24-E30); it is outside the page, so
+            // focusing it scrolls no page (D24-E32 (5)).
+            bar-state := SelectableText {
                 text: NodeBridge.state-text;
+                font-family: Theme.body;
                 font-size: Theme.body-min;
                 color: Theme.text;
-                wrap: word-wrap;
+                in-page: false;
             }
             HorizontalLayout {
                 alignment: start;
@@ -315,6 +324,7 @@ export component AppWindow inherits Window {
             NodeScreen { vertical-stretch: 1; }
             Footer {
                 round: true;
+                name-only: true;
                 node-label: NodeBridge.state-name;
                 band: NodeBridge.band;
                 tagline: root.tagline;
@@ -339,6 +349,7 @@ export component AppWindow inherits Window {
             RestoreScreen { vertical-stretch: 1; }
             Footer {
                 round: true;
+                name-only: RestoreBridge.step == 1;
                 node-label: NodeBridge.state-name;
                 band: NodeBridge.band;
                 tagline: root.tagline;

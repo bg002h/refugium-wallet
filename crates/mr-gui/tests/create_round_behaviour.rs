@@ -233,52 +233,58 @@ fn create_screens_render_model() {
     let b = app.global::<CreateBridge>();
     // Step 1: the presets, the header switch, Manual disabled with its reason.
     for p in ["owner-heir", "2of3-heir", "3of5-2heirs"] {
-        assert!(has_label(&app, p), "{p}");
+        assert!(common::shows_line(&app, p), "{p}");
     }
     assert!(
-        !has_label(&app, "owner-heir-tr"),
+        !common::shows_line(&app, "owner-heir-tr"),
         "Guided shows no -tr form"
     );
-    assert!(has_label(&app, "Guided"));
-    assert!(has_label(&app, "Advanced"));
-    assert!(has_label(
+    assert!(common::shows_line(&app, "Guided"));
+    assert!(common::shows_line(&app, "Advanced"));
+    assert!(common::shows_line(
         &app,
         "Manual (your own template) is not part of this version."
     ));
     // Steps 6 to 9 on the rail, disabled with their reason.
     let reason = "Engraving, the closing sitting, signer registration and the first address \
                   are not part of this version.";
-    assert!(has_label(&app, reason));
+    assert!(common::shows_line(&app, reason));
     // Step 2: the letter table, verbatim, and its hint.
     fill_steps_1_and_2(&app);
-    assert!(has_label(
+    assert!(common::shows_line(
         &app,
         "seed letters (a seed's letter is its word 1's block of 128 in the English list):"
     ));
-    assert!(has_label(&app, "  A: abandon … avocado"));
-    assert!(has_label(&app, "  P: useless … zoo"));
-    assert!(has_label(
+    assert!(common::shows_line(&app, "  A: abandon … avocado"));
+    assert!(common::shows_line(&app, "  P: useless … zoo"));
+    assert!(common::shows_line(
         &app,
         "Your seed's letter is the block its first word falls in. Refugium cannot check it."
     ));
-    assert!(has_label(&app, "No other card of mine uses these keys"));
+    assert!(common::shows_line(
+        &app,
+        "No other card of mine uses these keys"
+    ));
     // Step 3: the path line under its heading, with the --keys legend.
     assert!(b.invoke_open_step(3));
     settle(&app);
-    assert!(has_label(&app, "Export each seat's key at this path"));
+    assert!(common::shows_line(
+        &app,
+        "Export each seat's key at this path"
+    ));
     let line = b.get_path_text().to_string();
     assert!(
         line.starts_with("mr: create needs a key for every seat:"),
         "{line}"
     );
-    assert!(has_label(&app, &line));
-    assert!(has_label(
+    assert!(common::shows_line(&app, &line));
+    assert!(common::shows_line(
         &app,
         "`--keys` is the field Plates and key records."
     ));
     // A key in another wallet's form: its refusal under the field.
     b.invoke_edit_key(0, "vpubXYZ".into());
-    assert!(has_label(
+    assert!(common::shows_line(
         &app,
         "This key is in a wallet-specific form (vpub…). Export it from your signer as a plain \
          tpub key record, `[fingerprint/path]tpub…`, at this seat's path."
@@ -291,15 +297,15 @@ fn create_screens_render_model() {
     settle(&app);
     assert!(b.get_minted());
     for t in ["Set id", "Card digest", "Card", "What mr printed"] {
-        assert!(has_label(&app, t), "{t}");
+        assert!(common::shows_line(&app, t), "{t}");
     }
-    assert!(has_label(&app, "c28a084c0fcb06a1"));
-    assert!(has_label(&app, "7cd98b1f15bf0b1b"));
-    assert!(has_label(
+    assert!(common::shows_line(&app, "c28a084c0fcb06a1"));
+    assert!(common::shows_line(&app, "7cd98b1f15bf0b1b"));
+    assert!(common::shows_line(
         &app,
         "mr1q2qyytesqqsgqprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwcfk6qa6dkvly3f"
     ));
-    assert!(has_label(
+    assert!(common::shows_line(
         &app,
         "This card and its kit notes exist only on this screen. Save them, print them or write \
          them down before you close Refugium."
@@ -308,7 +314,7 @@ fn create_screens_render_model() {
     assert_eq!(slint::Model::row_count(&amber), 2);
     for i in 0..2 {
         let a = slint::Model::row_data(&amber, i).unwrap();
-        assert!(has_label(&app, &a), "{a}");
+        assert!(common::shows_line(&app, &a), "{a}");
     }
     // Step 5: the kits and the checklist under their headings, the tokens
     // and the mk encode note.
@@ -323,7 +329,7 @@ fn create_screens_render_model() {
         "Make each mk1 plate's strings with the `mk encode` command shown, on the offline \
          computer.",
     ] {
-        assert!(has_label(&app, t), "{t}");
+        assert!(common::shows_line(&app, t), "{t}");
     }
 }
 

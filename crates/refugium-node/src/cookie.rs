@@ -4,6 +4,8 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+use crate::core::Failure;
+
 /// The cookie Core wrote: the first line of its cookie file
 /// (`__cookie__:<hex>`). Its `Debug` shows no part of it.
 #[derive(Clone, PartialEq, Eq)]
@@ -32,6 +34,53 @@ pub fn read(path: &Path) -> std::io::Result<Cookie> {
     let text = std::fs::read_to_string(path)?;
     let line = text.lines().next().unwrap_or_default();
     Ok(Cookie::new(line))
+}
+
+/// Which of reason U1a's endings a read error gets (UI §4.2.1, U1a).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReadKind {
+    /// The path is a folder, whatever the error.
+    Folder,
+    /// A permission refusal (error kind `PermissionDenied`).
+    PermissionDenied,
+    /// Any other error.
+    Other,
+}
+
+/// Why a cookie file that exists cannot be read (reason U1a).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CookieReadError {
+    /// Which ending the text gets.
+    pub kind: ReadKind,
+    /// The error's text, as the system gives it (the `std::io::Error`'s
+    /// `Display`).
+    pub text: String,
+}
+
+/// The failure a cookie read error gives: `NotFound` is
+/// [`Failure::CookieMissing`] (U1); any other error is
+/// [`Failure::CookieUnreadable`] (U1a), of kind `Folder` when `is_dir`, else
+/// `PermissionDenied` for a permission refusal, else `Other`.
+pub fn read_failure(_path: &Path, err: &std::io::Error, is_dir: bool) -> Failure {
+    if err.kind() == std::io::ErrorKind::NotFound {
+        return Failure::CookieMissing;
+    }
+    let kind = if is_dir {
+        ReadKind::Folder
+    } else if err.kind() == std::io::ErrorKind::PermissionDenied {
+        ReadKind::PermissionDenied
+    } else {
+        ReadKind::Other
+    };
+    Failure::CookieUnreadable(CookieReadError {
+        kind,
+        text: err.to_string(),
+    })
+}
+
+/// [`read`], its error given by [`read_failure`].
+pub fn read_or_failure(path: &Path) -> Result<Cookie, Failure> {
+    read(path).map_err(|e| read_failure(path, &e, path.is_dir()))
 }
 
 /// The OS whose default paths apply.
@@ -116,6 +165,48 @@ pub fn default_cookie_file(os: Os, env: &CookieEnv, exists: &dyn Fn(&Path) -> bo
             }
         }
     }
+}
+
+/// This OS's cookie paths, in the order the default tries them.
+fn system_paths(os: Os, env: &CookieEnv) -> Vec<PathBuf> {
+    let home = env.home.clone().unwrap_or_default();
+    match os {
+        Os::Linux => vec![home.join(".bitcoin").join("signet").join(".cookie")],
+        Os::MacOs => vec![signet_cookie(
+            &home.join("Library").join("Application Support"),
+        )],
+        Os::Windows => vec![
+            signet_cookie(&env.appdata.clone().unwrap_or_default()),
+            signet_cookie(&env.local_appdata.clone().unwrap_or_default()),
+        ],
+    }
+}
+
+/// The Cookie file field's default with remembered cookie files (UI §4.2.1
+/// Cookie file row, D24-E17): the first of `remembered` (most recent first)
+/// that exists; else the first of this OS's paths that exists; else
+/// `remembered[0]` when one is remembered; else [`default_cookie_file`].
+pub fn default_cookie_file_remembered(
+    remembered: &[PathBuf],
+    os: Os,
+    env: &CookieEnv,
+    exists: &dyn Fn(&Path) -> bool,
+) -> PathBuf {
+    if let Some(p) = remembered.iter().find(|p| exists(p)) {
+        return p.clone();
+    }
+    if let Some(p) = system_paths(os, env).into_iter().find(|p| exists(p)) {
+        return p;
+    }
+    if let Some(p) = remembered.first() {
+        return p.clone();
+    }
+    default_cookie_file(os, env, exists)
+}
+
+/// [`default_cookie_file_remembered`] for this OS and environment.
+pub fn system_default_cookie_file_remembered(remembered: &[PathBuf]) -> PathBuf {
+    default_cookie_file_remembered(remembered, Os::this(), &CookieEnv::this(), &|p| p.exists())
 }
 
 /// [`default_cookie_file`] for this OS and environment.

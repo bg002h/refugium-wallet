@@ -62,9 +62,13 @@ impl Method {
 /// (`crate::reply`) or the checks table (`crate::checks`) classifies it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Failure {
-    /// The cookie file could not be read before a request; nothing was sent
-    /// (row R12; at a Connect, check 1).
-    CookieUnreadable,
+    /// The cookie file does not exist (reading it fails with `NotFound`)
+    /// before a request; nothing was sent (row R12; at a Connect, check 1;
+    /// reason U1).
+    CookieMissing,
+    /// The cookie file exists but cannot be read before a request; nothing
+    /// was sent (row R12; at a Connect, check 1; reason U1a).
+    CookieUnreadable(crate::cookie::CookieReadError),
     /// Before a request the cookie file held a cookie other than the latest
     /// Connect's; nothing was sent (row R13).
     CookieChanged,
@@ -113,8 +117,8 @@ pub trait Core {
     ) -> CallResult;
 
     /// Read the cookie file once more, as before a request, and send nothing
-    /// (UI §12.1 item 7, after its last reply): `Err(CookieUnreadable)` when
-    /// it cannot be read (row R12), `Err(CookieChanged)` when it holds another
+    /// (UI §12.1 item 7, after its last reply): `Err(CookieMissing)` or
+    /// `Err(CookieUnreadable(..))` when it cannot be read (row R12), `Err(CookieChanged)` when it holds another
     /// cookie than the latest Connect's (row R13).
     fn check_cookie(&mut self) -> Result<(), Failure>;
 

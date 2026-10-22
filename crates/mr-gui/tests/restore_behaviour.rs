@@ -733,15 +733,18 @@ fn lock_diag_wait_and_cancel_on_step6() {
          {}.",
         lock.display()
     );
-    assert!(has_label(&app, &lead), "the wait's lead");
+    assert!(common::shows_line(&app, &lead), "the wait's lead");
     let holder = format!(
         "The lock is held by Refugium process {} on this computer ({}), which is still running.",
         me.pid,
         this_host()
     );
-    assert!(has_label(&app, &holder), "who holds it, still running");
     assert!(
-        has_label(
+        common::shows_line(&app, &holder),
+        "who holds it, still running"
+    );
+    assert!(
+        common::shows_line(
             &app,
             "Cancel stops waiting and leaves the scan record as it is."
         ),
@@ -757,7 +760,7 @@ fn lock_diag_wait_and_cancel_on_step6() {
          finished. Try again when the other Refugium has let go of the lock.",
         file.display()
     );
-    assert!(has_label(&app, &text), "row E39's cancelled text");
+    assert!(common::shows_line(&app, &text), "row E39's cancelled text");
     assert!(
         by_role(&app, AccessibleRole::Button, "Retry").is_some(),
         "Retry (row E6)"
@@ -844,14 +847,17 @@ fn ratify_item_15_lock_holder_gone_text() {
         me.pid,
         this_host()
     );
-    assert!(has_label(&app, &holder), "who holds it, named process gone");
+    assert!(
+        common::shows_line(&app, &holder),
+        "who holds it, named process gone"
+    );
     let old = format!(
         "The lock is held by Refugium process {} on this computer ({}), which is no longer \
          running.",
         me.pid,
         this_host()
     );
-    assert!(!has_label(&app, &old), "the old text");
+    assert!(!common::shows_line(&app, &old), "the old text");
     press(&app, "Cancel");
     settle(&app);
     drop(held);
