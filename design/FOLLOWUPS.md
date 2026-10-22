@@ -1251,6 +1251,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: the walk-2 PR 2 build, `design/agent-reports/walk2-pr2-build.md`.
 - M-1: `round_type_roles` sees "What mr printed" on Create, Restore and Receive only: Balance shows no panel, and Send shows one only after a refused Build, which the tour does not reach. The title is one component's (`MrPanel`, D24-E33 (15)), so Send's is drawn the same way; a refused-Build scenario in the test would check it there too.
 - M-2: the action bar's reason line (`ActionBar`'s `beside` Text) stays in the tree as an accessible text with an empty label while no button is disabled (seen as `Text ""` in walk1_n3's report at the STOP 3 candidate); Slint 1.18.1's `accessible-role` must be a constant, so it cannot be made `none` while empty. Not a Tab stop and not drawn; a screen reader may meet an empty text.
+- M-3 (whole-diff r1 M-1, `design/agent-reports/whole-diff-walk2-pr2.md`): the cleared-keys notice can name no seat: `cleared_notice` drops seat indices at or past the current preset's seat count, so a shrinking preset change that clears no text leaves "A change cleared the key record of  at step 3: paste each again there." (empty list). Spec does not decide this case; no wrong card or binding.
 
 ## walk2-pr2-build-impact
 
