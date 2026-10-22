@@ -46,7 +46,8 @@ S4b	connect_secondary_while_synced	Connect left primary	after a Synced Connect, 
 S4b	connect_secondary_while_synced	Connect `primary: true` always	after a Synced Connect, Tab to Connect: no inner ring
 S4b	continue_after_synced_connect	the focus left on Connect	the one focus ring is on "Continue to Create a setup"
 S4b	continue_after_synced_connect	a Continue that calls `RestoreBridge.opened()`	pressed: Restore step 3, the card kept
-S4b	continue_after_synced_connect	one that opens Balance without its read	pressed: Balance's read runs (its calls follow)
+S4b	continue_after_synced_connect	a place that loses Balance	"Continue to Balance", focused; pressed: Balance, no Core call
+S4b	continue_after_synced_connect	`AppView::continue_to` without its `Route::Balance` arm	"Continue to Balance", focused
 S4b	continue_after_synced_connect	a place reset by the try's second navigate	the try ends Node not reachable (the Node screen opened again, D24-E32 (1)) → Retry, Synced → "Continue to Create a setup"
 S4b	continue_after_synced_connect	no `focus-continue` change on Synced	the one focus ring is on "Continue to Create a setup"
 S4b	continue_after_synced_connect	Continue to Restore through `RestoreBridge.opened()`	pressed: Restore step 3, the card kept
