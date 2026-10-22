@@ -1239,7 +1239,7 @@ def check_readings(o, plan_text):
 
 E33_ITEMS = 17  # OP-1 to OP-17, items (1) to (17)
 # Items a review fold added (no OP): item number -> its FOLLOWUPS label (review r1's fold).
-E33_FOLD = {18: "R1-1"}
+E33_FOLD = {18: "R1-1", 19: "STOP2-1"}
 E33_ALL = set(range(1, E33_ITEMS + 1)) | set(E33_FOLD)
 CITE = re.compile(r"D24-E33 ((?:\(\d+\)(?:,? and |, | to )?)+)")
 

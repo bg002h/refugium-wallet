@@ -29,7 +29,8 @@ follows `coordinator/RULES.md` and "Implementer protocol" here.
 **What the build changes** (and nothing else): `crates/refugium-view` (the `create`
 model: step 2's rows, seats, gate and notices; step 3's seat blocks and the
 other-cards tick; step 4's first-word checks and Mint's gate; the page heads, the rail,
-the action bar, step 1's cards; `restore`'s numerals and kicker), `crates/mr-gui` (the
+the action bar, step 1's cards; `restore`'s numerals and kicker; `mr_panel`'s Plex Mono
+substitute, D24-E33 (19)), `crates/mr-gui` (the
 round's Create and Restore screens, the shared round parts, the rail's parts in
 `ui/wizard/parts.slint`, the Node form's title and Sign in with value, the Balance,
 Receive and Send titles, the status bar's state name, the controllers
@@ -94,6 +95,7 @@ switch column is where the build keeps each, so a later ruling is one place.
 | D24-E33 (16) | S1, S7 | `CreateModel::choose_seat_seed` on the seat's own letter |
 | D24-E33 (17) | S4 | `create-plate-plan`'s `font-family` in `ui/round/create.slint` |
 | D24-E33 (18) | S4 | none: `TickBox`'s check mark `Text` in `ui/round/create.slint` keeps its look; `round_type_roles`' list of other looks |
+| D24-E33 (19) | S4 | `refugium_view::mr_panel::MONO_SUBSTITUTES` and `for_mono`, applied by `mr_gui::round_fields::panel_view` |
 
 ## Readings adopted (cited; not choices)
 
@@ -157,8 +159,11 @@ record `design/agent-reports/walk2-pr2-plan-decide.md`). Each line names the ite
 steps that build it and the rows that test it. Review r1's fold left one more point open,
 decided by D24-E33 (18) (S4; FOLLOWUPS `walk2-fix-provisional` line "R1-1 [PR 2, …]";
 record `design/agent-reports/walk2-pr2-plan-r1-fold.md`): a tick's check mark keeps its
-look, Plex Sans 14 px 400 `on-frost`; row `round_type_roles`. A point found during the
-build that is not here is a STOP.
+look, Plex Sans 14 px 400 `on-frost`; row `round_type_roles`. Build STOP 2 left one
+more, decided by D24-E33 (19) (S4; FOLLOWUPS `walk2-fix-provisional` line
+"STOP2-1 [PR 2, …]"; record `design/agent-reports/walk2-pr2-stop-2-ruling.md`): in
+mr's text shown in Plex Mono, "Δ" (U+0394) is shown and copied as "∆" (U+2206);
+row `round_screens_fonts`. A point found during the build that is not here is a STOP.
 
 - **OP-1** → D24-E33 (1) (S4): the status bar's state name Plex Sans 14 px 500 `text` on
   this round's screens (`Footer` with `round`); the stand-in shell's footer keeps Plex
@@ -287,8 +292,15 @@ build that is not here is a STOP.
   `no_other_cards_on_these_paths = true` always.
 - `restore`: `RestoreModel::rail()` fills `numeral` (I to VI) and `status:
   RailStatus::None`.
+- `mr_panel` (D24-E33 (19), STOP 2 ruling) gains, after `COPY_ALL`: `pub const
+  MONO_SUBSTITUTES: [(char, char); 1] = [('\u{0394}', '\u{2206}')];` and `pub fn
+  for_mono(text: &str) -> String` (each character that is a `MONO_SUBSTITUTES` first
+  replaced by its second, every other kept). `Panel` and `copy_all` do not change.
 
 *mr-gui.*
+- `round_fields::panel_view` (D24-E33 (19)): each `PanelLine.text` is
+  `mr_panel::for_mono(&l.text)` and `copy_text` is `mr_panel::for_mono(&panel.copy_all())`;
+  `top`, `legend` and the title unchanged.
 - `ui/round/parts.slint` gains the type-role components (each a `Text` with §5.2's row,
   `wrap: word-wrap`): `StepKicker` (Plex Sans 12 px 400, `letter-spacing` 2.16 px,
   `Theme.caption`, `accessible-role: text`, `in property <string> spoken` as its
@@ -523,6 +535,20 @@ message):
 - **STOP 1, `round_fields_take_seed_rule`** (`round_screens.rs`): unchanged, and passes
   at every GREEN: the seed rule's `edited("")` leaves a seat's letter field empty (the
   `seat_text_empty` interim in "Names", `create_round.rs`); from S7 the field is gone.
+- **STOP 2, `status_bar_state_text_block`** (`round_screens.rs`; its own commit
+  `RED(S4): status_bar_state_text_block's marker, and mr_panel_mono_substitutes (STOP
+  2)`, after `RED(S4): numerals, kickers, heads, type roles` and before `GREEN(S4)`). Its
+  scroll marker inside `RoundPage` is the element spoken "Who holds each seat?" (step
+  2's `PageTitle`, F-5) in place of "People and roles" (the old `Section`), and its
+  `expect` reads "the step's page title in the page"; every assertion and its order
+  unchanged. It fails at that commit (no `PageTitle` before GREEN: "the step's page
+  title in the page") and passes at `GREEN(S4)`.
+- **STOP 2, `mr_panel_mono_substitutes`** (`crates/refugium-view/tests/mr_panel.rs`, new,
+  in the same commit; D24-E33 (19)): `MONO_SUBSTITUTES` is `[('\u{0394}',
+  '\u{2206}')]`; `for_mono("Δ = 65,536 blocks ≈ 409.6 days at 9 minutes per block, from
+  the preset")` is the same text with "∆" (U+2206) first; `for_mono("σ_base … § → ≈ ·
+  abc")` is unchanged. At that commit the file does not build (no `for_mono`); it
+  passes at `GREEN(S4)`. It is not a step row (S4's filter keeps its 7 rows).
 - **F-5** (the step's head; S4 RED). `round_screens.rs`'s `step_heading` finds
   `PageTitle` (one on screen); `opens_at_top` checks that the one `StepKicker` is inside
   the content area within 40 px of its top and that the `PageTitle`'s label is the
@@ -636,7 +662,7 @@ heads, rail, bar, cards: model` (items 1, 3 and 4 close at S4, S5, S6).
 
 ### S4. Numerals, kickers, page heads, type roles, the status bar (D24-E18, D24-E19)
 
-Cites R-4, R-5 and D24-E33 (1) to (6), (15), (17) and (18). Spec: §5.1's
+Cites R-4, R-5 and D24-E33 (1) to (6), (15), (17), (18) and (19). Spec: §5.1's
 `text-muted` row, §5.2 "Type roles", §8.3 "Numerals" and "Each step's page", §12.1's
 rail paragraph. Fixture rule F-5 applies in this RED commit; `fonts.rs`'s helpers move
 to `tests/common/mod.rs` ("Test seams").
@@ -663,7 +689,8 @@ Build mutants (S4 GREEN): `CrRail.numeral` filled with the number
 `Theme.mono`, and the `Footer` state name `Theme.body` whatever `round`, and
 `create-plate-plan` left `Theme.mono`, and Restore's "Card strings" field at
 `Theme.body-size` (`round_type_roles`, each alone); `StepKicker` with `font-family:
-"Inter"` (`round_screens_fonts`); `create-card` left at `Theme.body-min`
+"Inter"` (`round_screens_fonts`); `round_fields::panel_view` drawing mr's lines without
+`mr_panel::for_mono` (`round_screens_fonts`); `create-card` left at `Theme.body-min`
 (`round_type_roles`); `NodeForm` with 20 px under its title whatever `kicker`
 (`create_page_heads_on_screen`); `signin-value` with `font-family: Theme.mono`
 (`round_blocks_keep_their_look`).

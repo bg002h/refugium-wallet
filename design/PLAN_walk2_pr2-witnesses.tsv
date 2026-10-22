@@ -120,4 +120,5 @@ S8	create_step3_page_on_screen	put inside `create-seat-path`'s text	the path `m/
 S4	round_type_roles	`create-card` left at `Theme.body-min`	Create step 4's card strings Plex Mono 15 px
 S4	create_page_heads_on_screen	`NodeForm` with 20 px under its title whatever `kicker`	Restore step 1: the title "Node"'s bottom to the next element's top 26 px
 S4	round_blocks_keep_their_look	`signin-value` with `font-family: Theme.mono`	LOOKS row `node-signin` names element `signin-value`: `SelectableText`, `Theme.body`
+S4	round_screens_fonts	`round_fields::panel_view` drawing mr's lines without	every character in that face's cmap
 S7	round_type_roles	(token-shown) the token `Text` kept	with "Create step 2" included
