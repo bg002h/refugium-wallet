@@ -4,7 +4,7 @@
 // these components show it and forward the holder's actions.
 import { Theme } from "../theme.slint";
 import { ActionNotice, FocusRing, Heading, IceButton } from "../widgets.slint";
-import { ModeTab, RailStep, WizButton, WizStepState } from "../wizard/parts.slint";
+import { ModeTab, RailStep, WizButton, WizRailStatus, WizStepState } from "../wizard/parts.slint";
 import { GuardedField, MrPanel, MrWorking, PanelView, RoundBridge, RoundPage, SectionTitle, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeBridge, NodeOpener } from "node.slint";
 
@@ -66,6 +66,9 @@ export struct CrRail {
     number: int,
     // The disc's Roman numeral (D24-E18).
     numeral: string,
+    // Its status (§8.3 "The rail", D24-E21): 0 none, 1 done, 2 needs
+    // attention.
+    status: int,
     title: string,
     open: bool,
     current: bool,
@@ -82,8 +85,21 @@ export global CreateBridge {
     in property <string> page-title;
     in property <string> page-intro;
     in property <string> steps-reason;
-    // Whether the step after this one can be opened ("Continue" shows).
-    in property <bool> next-open;
+    // The rail's note (§8.3 "The rail", P-19).
+    in property <string> rail-note;
+    // The action bar (§8.3 "The action bar", D24-E21, P-21): Back (its label
+    // empty for none) and the step it opens; the primary button, the step it
+    // opens (0: Mint), whether it shows and is enabled; Mint beside it once
+    // Minted; the disabled button's reason.
+    in property <string> bar-back-label;
+    in property <int> bar-back-to;
+    in property <string> bar-primary-label;
+    in property <int> bar-primary-to;
+    in property <bool> bar-show-primary;
+    in property <bool> bar-primary-enabled;
+    in property <bool> bar-mint-secondary;
+    in property <bool> bar-mint-enabled;
+    in property <string> bar-reason;
     // Steps 1 to 3's inputs: disabled while a Mint runs, with its line
     // (D23-3 STOP 8).
     in property <bool> inputs-enabled: true;
@@ -269,16 +285,6 @@ component Mono inherits Text {
     wrap: word-wrap;
 }
 
-component Continue inherits HorizontalLayout {
-    in property <int> to;
-    alignment: start;
-    if CreateBridge.next-open: IceButton {
-        label: "Continue";
-        primary: true;
-        clicked => { let ok = CreateBridge.open-step(root.to); }
-    }
-}
-
 component Step1 inherits VerticalLayout {
     StepHead {
         kicker: CreateBridge.kicker;
@@ -330,7 +336,6 @@ component Step1 inherits VerticalLayout {
                 }
             }
         }
-        Continue { to: 2; }
     }
 }
 
@@ -444,7 +449,6 @@ component Step2 inherits VerticalLayout {
             reason: CreateBridge.inputs-reason;
             toggled => { CreateBridge.set-sibling(!CreateBridge.sibling); }
         }
-        Continue { to: 3; }
     }
 }
 
@@ -486,7 +490,6 @@ component Step3 inherits VerticalLayout {
             if seat.key-refusal != "": create-key-refusal := SelectableNotice { text: seat.key-refusal; }
             if seat.key-cleared != "": create-key-cleared := SelectableNotice { text: seat.key-cleared; }
         }
-        Continue { to: 4; }
     }
 }
 
@@ -499,20 +502,8 @@ component Step4 inherits VerticalLayout {
     }
     VerticalLayout {
         spacing: 18px;
-        HorizontalLayout {
-            spacing: 16px;
-            alignment: start;
-            WizButton {
-                label: "Mint";
-                primary: true;
-                enabled: CreateBridge.mint-enabled;
-                reason: CreateBridge.mint-reason;
-                clicked => { CreateBridge.mint(); }
-            }
-        }
-        if CreateBridge.mint-reason != "": Muted { text: CreateBridge.mint-reason; }
         if !NodeBridge.synced: NodeOpener { }
-        MrWorking { }
+        if RoundBridge.mr-running > 0: MrWorking { }
         if CreateBridge.job-text != "": create-job-text := SelectableNotice { text: CreateBridge.job-text; font-size: Theme.body-size; }
         for c in CreateBridge.consents: TickBox {
             label: c.label;
@@ -568,7 +559,6 @@ component Step4 inherits VerticalLayout {
             for l in CreateBridge.refused-lead: create-refused-lead := SelectableNotice { text: l; }
             MrPanel { view: CreateBridge.refused-panel; }
         }
-        Continue { to: 5; }
     }
 }
 
@@ -638,10 +628,102 @@ component CreateRail inherits VerticalLayout {
                 : r.open ? WizStepState.open : WizStepState.locked,
             visitable: r.open && !r.current,
             refusal: r.reason,
+            status: r.status == 1 ? WizRailStatus.done
+                : r.status == 2 ? WizRailStatus.attention : WizRailStatus.none,
         };
         picked => { let ok = CreateBridge.open-step(r.number); }
     }
     Muted { text: CreateBridge.steps-reason; }
+    // Not a selectable block (§8.3 "The rail").
+    Muted { text: CreateBridge.rail-note; }
+}
+
+// §8.3 "The action bar" [D24-E21] (P-21): below the step page, outside its
+// scroll and always in view: Back at the left; at the right Continue (or
+// Mint, or Mint then "Continue to Plate plan"); the disabled button's reason
+// between them in the hint role, or, when the room between is under 160 px,
+// on its own line across the bar above them. After the page in the tree, so
+// the page's controls come first in the keyboard order.
+component ActionBar inherits Rectangle {
+    property <string> reason: CreateBridge.bar-reason;
+    property <length> room: root.width - 40px - left.preferred-width - right.preferred-width - 32px;
+    property <bool> stacked: root.reason != "" && root.room < 160px;
+    background: Theme.panel;
+    min-height: max(72px, lay.preferred-height);
+    Rectangle { y: 0px; height: 1px; background: Theme.line; }
+    lay := VerticalLayout {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+        spacing: 10px;
+        alignment: center;
+        if root.stacked: Rectangle {
+            min-height: above.preferred-height;
+            above := Text {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                text: root.reason;
+                font-family: Theme.body;
+                font-size: Theme.body-min;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+        }
+        HorizontalLayout {
+            spacing: 16px;
+            left := HorizontalLayout {
+                if CreateBridge.bar-back-label != "": IceButton {
+                    label: CreateBridge.bar-back-label;
+                    clicked => { let ok = CreateBridge.open-step(CreateBridge.bar-back-to); }
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                min-height: root.stacked ? 0px : beside.preferred-height;
+                beside := Text {
+                    x: 0px;
+                    y: (parent.height - self.height) / 2;
+                    width: parent.width;
+                    height: self.preferred-height;
+                    text: root.stacked ? "" : root.reason;
+                    font-family: Theme.body;
+                    font-size: Theme.body-min;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                }
+            }
+            right := HorizontalLayout {
+                spacing: 16px;
+                if CreateBridge.bar-mint-secondary: WizButton {
+                    label: "Mint";
+                    enabled: CreateBridge.bar-mint-enabled;
+                    reason: CreateBridge.bar-reason;
+                    clicked => { CreateBridge.mint(); }
+                }
+                if CreateBridge.bar-show-primary: WizButton {
+                    label: CreateBridge.bar-primary-label;
+                    primary: true;
+                    enabled: CreateBridge.bar-primary-enabled;
+                    reason: CreateBridge.bar-reason;
+                    clicked => {
+                        if (CreateBridge.bar-primary-to == 0) {
+                            CreateBridge.mint();
+                        } else {
+                            let ok = CreateBridge.open-step(CreateBridge.bar-primary-to);
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 // UI §6: on a narrow window the step rail stacks above the step, in the
@@ -673,46 +755,56 @@ export component CreateScreen inherits Rectangle {
             root.to-step-top();
         }
     }
-    HorizontalLayout {
-        if !root.narrow: Rectangle {
-            width: 280px;
-            Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
-            Flickable {
-                width: parent.width - 1px;
-                content-height: rail.preferred-height;
-                rail := CreateRail { }
-            }
-        }
-        page := RoundPage {
-            horizontal-stretch: 1;
-            // Narrow: room to scroll a short step's first line to the top.
-            content-height: root.narrow ? max(body.height, steps.y + self.height) : body.height;
-            // Its own size, not the viewport's (as the stand-in wizard's
-            // page), so the content height can read where the step starts.
-            body := VerticalLayout {
-                x: 0;
-                y: 0;
-                width: page.width;
-                // The larger of its minimum and preferred heights: a long
-                // panel's wrapped lines can need more than the preferred
-                // height says, and the page then stopped short of its end
-                // (measured on Create step 4 Minted at 1000 px wide: no way
-                // to "Continue"; walk1 N-8).
-                height: max(self.min-height, self.preferred-height);
-                alignment: start;
-                if root.narrow: CreateRail { }
-                if root.narrow: Rectangle { height: 1px; background: Theme.line; }
-                steps := VerticalLayout {
-                    padding: root.narrow ? 20px : 32px;
-                    alignment: start;
-                    if CreateBridge.step == 1: Step1 { }
-                    if CreateBridge.step == 2: Step2 { }
-                    if CreateBridge.step == 3: Step3 { }
-                    if CreateBridge.step == 4: Step4 { }
-                    if CreateBridge.step == 5: Step5 { }
+    VerticalLayout {
+        HorizontalLayout {
+            vertical-stretch: 1;
+            if !root.narrow: Rectangle {
+                width: 280px;
+                Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
+                Flickable {
+                    width: parent.width - 1px;
+                    content-height: rail.preferred-height;
+                    rail := CreateRail { }
                 }
             }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                page := RoundPage {
+                    horizontal-stretch: 1;
+                    vertical-stretch: 1;
+                    // Narrow: room to scroll a short step's first line to the top.
+                    content-height: root.narrow ? max(body.height, steps.y + self.height) : body.height;
+                    // Its own size, not the viewport's (as the stand-in wizard's
+                    // page), so the content height can read where the step starts.
+                    body := VerticalLayout {
+                        x: 0;
+                        y: 0;
+                        width: page.width;
+                        // The larger of its minimum and preferred heights: a long
+                        // panel's wrapped lines can need more than the preferred
+                        // height says, and the page then stopped short of its end
+                        // (measured on Create step 4 Minted at 1000 px wide: no way
+                        // to "Continue"; walk1 N-8).
+                        height: max(self.min-height, self.preferred-height);
+                        alignment: start;
+                        if root.narrow: CreateRail { }
+                        if root.narrow: Rectangle { height: 1px; background: Theme.line; }
+                        steps := VerticalLayout {
+                            padding: root.narrow ? 20px : 32px;
+                            alignment: start;
+                            if CreateBridge.step == 1: Step1 { }
+                            if CreateBridge.step == 2: Step2 { }
+                            if CreateBridge.step == 3: Step3 { }
+                            if CreateBridge.step == 4: Step4 { }
+                            if CreateBridge.step == 5: Step5 { }
+                        }
+                    }
+                }
+                // Across the page's column (the narrow layout: the window's).
+                if !root.narrow: ActionBar { }
+            }
         }
+        if root.narrow: ActionBar { }
     }
     if CreateBridge.save-open: Modal {
         GuardedField {

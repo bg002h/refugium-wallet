@@ -34,6 +34,10 @@ export struct WizRefusal {
 
 export enum WizStepState { done, current, open, locked }
 
+// A reached step's status on the round's rail (§8.3 "The rail", D24-E21):
+// none (the stand-in wizard sets none), done, or needs attention.
+export enum WizRailStatus { none, done, attention }
+
 export struct WizRailItem {
     numeral: string,
     title: string,
@@ -43,6 +47,8 @@ export struct WizRailItem {
     // The model's reason it cannot, spoken as the step's description; empty
     // for a step it can take and for the current step.
     refusal: string,
+    // Its status after the title (none: the stand-in draws as before).
+    status: WizRailStatus,
 }
 
 export struct WizPreset {
@@ -245,9 +251,16 @@ component RailBody inherits HorizontalLayout {
         color: root.item.state == WizStepState.locked ? Theme.text-muted : Theme.text;
         accessible-role: none;
     }
-    if root.item.state == WizStepState.done: Icon {
+    if root.item.state == WizStepState.done || root.item.status == WizRailStatus.done: Icon {
         d: WizIcons.check;
         stroke: Theme.ice;
+        width: 16px;
+        height: 16px;
+        y: (parent.height - self.height) / 2;
+    }
+    if root.item.status == WizRailStatus.attention: Icon {
+        d: WizIcons.warning;
+        stroke: Theme.amber;
         width: 16px;
         height: 16px;
         y: (parent.height - self.height) / 2;
@@ -263,7 +276,10 @@ export component RailStep inherits Rectangle {
     property <string> state-words: root.item.state == WizStepState.done ? "done"
         : root.item.state == WizStepState.current ? "current step"
         : root.item.state == WizStepState.open ? "reached" : "not reached yet";
-    property <string> spoken: "Step " + root.number + ", " + root.item.title + ", " + root.state-words;
+    // The status after the state words (R-12): ", done" or ", needs attention".
+    property <string> status-words: root.item.status == WizRailStatus.done ? ", done"
+        : root.item.status == WizRailStatus.attention ? ", needs attention" : "";
+    property <string> spoken: "Step " + root.number + ", " + root.item.title + ", " + root.state-words + root.status-words;
     min-height: Theme.min-target;
     border-radius: 10px;
     background: root.item.state == WizStepState.current ? Theme.nav-active

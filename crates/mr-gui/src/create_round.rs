@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex};
 use refugium_node::node::{Node, SystemClock};
 use refugium_view::create::{
     self, Consent, CreateApi, CreateModel, HeirCard, Level, MintCall, MintDone, PathDone, PathLine,
-    RealApi, Role, RowId, SaveResult, SlotTable,
+    RailStatus, RealApi, Role, RowId, SaveResult, SlotTable,
 };
 use refugium_view::mr_panel::{LegendContext, Panel, Shown};
 use slint::{CloseRequestResponse, ComponentHandle, Model, ModelRc, SharedString, VecModel};
@@ -575,6 +575,7 @@ fn strings<S: AsRef<str>>(v: &[S]) -> ModelRc<SharedString> {
 /// The texts set once.
 fn set_texts(b: &CreateBridge) {
     b.set_steps_reason(create::STEPS_6_TO_9_REASON.into());
+    b.set_rail_note(create::RAIL_NOTE.into());
     b.set_manual_reason(create::MANUAL_REASON.into());
     b.set_sibling_label(create::SIBLING_TICK.into());
     b.set_letter_hint(create::LETTER_HELP.into());
@@ -753,6 +754,11 @@ fn refresh(app: &AppWindow, c: &Shared) {
             .map(|r| CrRail {
                 number: i32::from(r.number),
                 numeral: r.numeral.into(),
+                status: match r.status {
+                    RailStatus::None => 0,
+                    RailStatus::Done => 1,
+                    RailStatus::Attention => 2,
+                },
                 title: r.title.into(),
                 open: r.open,
                 current: r.current,
@@ -766,7 +772,19 @@ fn refresh(app: &AppWindow, c: &Shared) {
         b.set_kicker_spoken(create::kicker_spoken(n).into());
         b.set_page_title(m.page_title(n).into());
         b.set_page_intro(m.page_intro(n).into());
-        b.set_next_open(m.current_step() < 5 && m.step_open(m.current_step() + 1));
+        // The action bar (§8.3, D24-E21).
+        let bar = m.action_bar(node);
+        let back = bar.back.as_ref();
+        b.set_bar_back_label(back.map_or("", |x| x.label.as_str()).into());
+        b.set_bar_back_to(back.and_then(|x| x.opens).map_or(0, i32::from));
+        let primary = bar.primary.as_ref();
+        b.set_bar_show_primary(primary.is_some());
+        b.set_bar_primary_label(primary.map_or("", |x| x.label.as_str()).into());
+        b.set_bar_primary_to(primary.and_then(|x| x.opens).map_or(0, i32::from));
+        b.set_bar_primary_enabled(primary.is_some_and(|x| x.enabled));
+        b.set_bar_mint_secondary(bar.mint_secondary.is_some());
+        b.set_bar_mint_enabled(bar.mint_secondary.as_ref().is_some_and(|x| x.enabled));
+        b.set_bar_reason(bar.reason.unwrap_or_default().into());
         b.set_advanced(m.level() == Level::Advanced);
         let inputs = m.inputs_gate(node);
         b.set_inputs_enabled(inputs.enabled);

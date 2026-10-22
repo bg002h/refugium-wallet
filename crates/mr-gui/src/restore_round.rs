@@ -539,6 +539,7 @@ fn draw(app: &AppWindow, c: &Shared) {
             .map(|r| CrRail {
                 number: i32::from(r.number),
                 numeral: r.numeral.into(),
+                status: 0,
                 title: r.title.into(),
                 open: r.open,
                 current: r.current,
