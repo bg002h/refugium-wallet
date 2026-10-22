@@ -899,6 +899,23 @@ fn node_form_order() {
         in_column(&app, "Network: signet", None).is_some(),
         "Restore step 1"
     );
+    drop(app);
+
+    // Synced: the Connected line and Continue, then Show details (S4b).
+    let sc = synced_at_327410();
+    let app = app_with(&sc);
+    open_node_screen(&app);
+    connect_now(&app);
+    assert_eq!(status(&app), "Synced");
+    let mut parts = FORM_TOP.to_vec();
+    parts.push((CONNECTED_31_1, None));
+    parts.push(("Continue to the start screen", Some(AccessibleRole::Button)));
+    parts.push(("Show details", Some(AccessibleRole::Button)));
+    in_order(&app, &parts, "Synced");
+    assert!(
+        in_column(&app, "Retry", Some(AccessibleRole::Button)).is_none(),
+        "Synced: no Retry"
+    );
 }
 
 #[test]
@@ -968,4 +985,129 @@ fn node_form_show_details() {
     let hide = by_role(&app, AccessibleRole::Button, "Hide details").unwrap();
     let l = by_label(&app, "Signet challenge: not shown for Core before 29.0");
     assert!(rect(&l).1 > rect(&hide).1, "under the button");
+}
+
+// ---- Walk-2 PR 1: Connected, and Continue to <place> (D24-E16) -------------
+
+/// A button whose label starts "Continue to ", if one shows.
+fn continue_button(app: &AppWindow) -> Option<ElementHandle> {
+    common::dump(app)
+        .iter()
+        .find(|n| n.role == AccessibleRole::Button && n.label.starts_with("Continue to "))
+        .map(|n| by_role(app, AccessibleRole::Button, &n.label).unwrap())
+}
+
+const CONNECTED_31_1: &str = "Connected to Bitcoin Core 31.1 on signet, synced to block 327,410.";
+
+fn synced_at_327410() -> ScriptedCore {
+    ScriptedCore::new().synced_but(
+        now(),
+        Method::GetBlockchainInfo,
+        chain_with(json!({ "blocks": 327_410, "headers": 327_410 })),
+    )
+}
+
+#[test]
+fn node_screen_connected_line() {
+    let sc = synced_at_327410();
+    let app = app_with(&sc);
+    open_node_screen(&app);
+    connect_now(&app);
+    assert_eq!(status(&app), "Synced");
+    let connect = in_column(&app, "Connect", Some(AccessibleRole::Button)).unwrap();
+    let line = in_column(&app, CONNECTED_31_1, None).expect("the Connected line");
+    let (_, cy, _, _) = rect(&connect);
+    let (lx, ly, _, _) = rect(&line);
+    assert!(ly > cy, "the line under Connect");
+    // After its icon: the check mark at the line's left, 2 px down.
+    let icon = column(&app)
+        .query_descendants()
+        .match_type_name("Icon")
+        .find_all()
+        .into_iter()
+        .find(|i| {
+            let (ix, iy, iw, _) = rect(i);
+            ix + iw <= lx && (iy - (ly + 2.0)).abs() <= 0.5
+        });
+    assert!(icon.is_some(), "an icon before the line");
+    let cont = continue_button(&app).expect("Continue on the Node screen");
+    assert_eq!(
+        cont.accessible_label().unwrap(),
+        "Continue to the start screen",
+        "opened from the start screen"
+    );
+    assert!(rect(&cont).1 > ly, "Continue after the line");
+    // Restore step 1: the line, no Continue.
+    to_restore_step_1(&app);
+    assert!(
+        in_column(&app, CONNECTED_31_1, None).is_some(),
+        "Restore step 1: the line"
+    );
+    assert!(
+        continue_button(&app).is_none(),
+        "Restore step 1: no Continue"
+    );
+    drop(app);
+    // Node not reachable: no line.
+    let sc = ScriptedCore::new();
+    sc.cookie("__cookie__:aaaa");
+    sc.fail(Method::GetNetworkInfo, Failure::NoReply);
+    let app = app_with(&sc);
+    open_node_screen(&app);
+    connect_now(&app);
+    assert_eq!(status(&app), "Node not reachable");
+    assert!(
+        !common::dump(&app)
+            .iter()
+            .any(|n| n.label.starts_with("Connected to ")),
+        "Node not reachable: no Connected line"
+    );
+    assert!(continue_button(&app).is_none());
+}
+
+/// The focused button's focus ring, if it is `label`'s: whether it has the
+/// inner `ground` ring (a primary button's).
+fn ring_inner_ground(app: &AppWindow, label: &str) -> Option<bool> {
+    let b = by_role(app, AccessibleRole::Button, label)?;
+    let ring = b
+        .query_descendants()
+        .match_type_name("FocusRing")
+        .find_first()?;
+    Some(
+        ring.query_descendants()
+            .match_type_name("Rectangle")
+            .find_first()
+            .is_some(),
+    )
+}
+
+fn tab_to(app: &AppWindow, label: &str) -> bool {
+    for _ in 0..40 {
+        common::tab(app.window());
+        if ring_inner_ground(app, label).is_some() {
+            return true;
+        }
+    }
+    false
+}
+
+#[test]
+fn connect_secondary_while_synced() {
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc);
+    open_node_screen(&app);
+    assert!(tab_to(&app, "Connect"), "Tab reaches Connect");
+    assert_eq!(
+        ring_inner_ground(&app, "Connect"),
+        Some(true),
+        "Not connected: a primary button's ring"
+    );
+    connect_now(&app);
+    assert_eq!(status(&app), "Synced");
+    assert!(tab_to(&app, "Connect"), "Tab reaches Connect while Synced");
+    assert_eq!(
+        ring_inner_ground(&app, "Connect"),
+        Some(false),
+        "Synced: a secondary button's ring"
+    );
 }

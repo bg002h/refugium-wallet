@@ -2131,6 +2131,228 @@ fn status_bar_name_only_on_node_form() {
     }
 }
 
+// ---- Walk-2 PR 1: Continue to <place> (D24-E16, D24-E32 (1), (2)) -----------
+
+/// The Node form's Connect (or Retry), with `then` scripted after a Synced
+/// Connect, run to its end.
+fn connect_synced(app: &AppWindow, sc: &ScriptedCore, button: &str, then: fn(&ScriptedCore)) {
+    sc.clear();
+    let _ = sc.clone().synced(now());
+    then(sc);
+    let b = by_role(app, AccessibleRole::Button, button)
+        .unwrap_or_else(|| panic!("no {button} on the Node screen"));
+    b.invoke_accessible_default_action();
+    pump_until(app, "the Connect", idle);
+    assert_eq!(state_name(app), "Synced");
+    assert_eq!(route(app), Route::Node);
+}
+
+/// The one focus ring is on the button `label`.
+fn focus_on(app: &AppWindow, label: &str, case: &str) {
+    let f = focused(app).unwrap_or_else(|e| panic!("{case}: {e}"));
+    assert_eq!(
+        (f.role, f.label.as_str()),
+        (AccessibleRole::Button, label),
+        "{case}: the focus"
+    );
+}
+
+fn nothing(_: &ScriptedCore) {}
+
+#[test]
+fn continue_after_synced_connect() {
+    // Create step 3, both keys typed.
+    let sc = ScriptedCore::new();
+    let app = app_with(&sc, &TestClock::default());
+    create_step3(&app);
+    let b = app.global::<CreateBridge>();
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    press(&app, "Connect to your node");
+    assert_eq!(route(&app), Route::Node);
+    connect_synced(&app, &sc, "Connect", nothing);
+    focus_on(&app, "Continue to Create a setup", "Create step 3");
+    let calls = sc.calls().len();
+    press(&app, "Continue to Create a setup");
+    pump_until(&app, "Create step 3", idle);
+    assert_eq!(route(&app), Route::CreateSetup);
+    assert_eq!(b.get_step(), 3, "Create's step");
+    let keys: Vec<String> = {
+        use slint::Model;
+        b.get_seats().iter().map(|s| s.key.to_string()).collect()
+    };
+    assert_eq!(keys, [REC0, REC1], "Create's key fields");
+    let names: Vec<String> = {
+        use slint::Model;
+        b.get_rows().iter().map(|r| r.name.to_string()).collect()
+    };
+    assert_eq!(names, ["Ann", "Ben"], "Create's names");
+    assert_eq!(sc.calls().len(), calls, "no Core call by the press");
+    drop(app);
+
+    // Create step 3 again, the start-up try held: the try ends on the open
+    // Node screen, which keeps its place (D24-E32 (1)).
+    let sc = ScriptedCore::new();
+    let app = app_with(&sc, &TestClock::default());
+    create_step3(&app);
+    let go = sc.hold();
+    sc.cookie("__cookie__:aaaa");
+    sc.fail(Method::GetNetworkInfo, Failure::NoReply);
+    shell::start_up_connect(&app);
+    press(&app, "Connect to your node");
+    assert_eq!(route(&app), Route::Node);
+    go.send(()).unwrap();
+    pump_until(&app, "the start-up try", idle);
+    assert_eq!(state_name(&app), "Node not reachable");
+    assert_eq!(route(&app), Route::Node);
+    connect_synced(&app, &sc, "Retry", nothing);
+    focus_on(
+        &app,
+        "Continue to Create a setup",
+        "Create, the try ended on Node",
+    );
+    drop(app);
+
+    // Balance after the node was lost: Continue opens Balance with its read.
+    let (sc, app) = watching_then(lost_on_balance);
+    press(&app, "Connect to your node");
+    connect_synced(&app, &sc, "Retry", add_balance_read);
+    focus_on(&app, "Continue to Balance", "Balance");
+    let before = sc.calls().len();
+    press(&app, "Continue to Balance");
+    assert_eq!(route(&app), Route::Balance);
+    pump_until(&app, "Balance's read", idle);
+    assert_eq!(
+        sc.calls()[before..],
+        [
+            Method::GetBlockchainInfo,
+            Method::GetWalletInfo,
+            Method::ListUnspent,
+            Method::GetBalances
+        ],
+        "Balance's read runs"
+    );
+    drop(app);
+
+    // Receive alike.
+    let (sc, app) = watching_then(lost_on_receive);
+    assert_eq!(route(&app), Route::RoundReceive);
+    press(&app, "Connect to your node");
+    connect_synced(&app, &sc, "Retry", add_receive_read);
+    focus_on(&app, "Continue to Receive", "Receive");
+    let before = sc.calls().len();
+    press(&app, "Continue to Receive");
+    assert_eq!(route(&app), Route::RoundReceive);
+    pump_until(&app, "Receive's read", idle);
+    assert_eq!(
+        sc.calls()[before..],
+        [
+            Method::GetBlockchainInfo,
+            Method::DeriveAddresses,
+            Method::GetReceivedByAddress
+        ],
+        "Receive's read runs"
+    );
+    drop(app);
+
+    // Send alike, with no call.
+    let (sc, app) = watching_then(lost_on_send);
+    assert_eq!(route(&app), Route::RoundSend);
+    press(&app, "Connect to your node");
+    connect_synced(&app, &sc, "Retry", nothing);
+    focus_on(&app, "Continue to Send", "Send");
+    let before = sc.calls().len();
+    press(&app, "Continue to Send");
+    assert_eq!(route(&app), Route::RoundSend);
+    pump_for(Duration::from_millis(200));
+    assert_eq!(sc.calls().len(), before, "Send: no call");
+    drop(app);
+
+    // The start screen.
+    let sc = ScriptedCore::new();
+    let app = app_with(&sc, &TestClock::default());
+    open_node_screen(&app);
+    connect_synced(&app, &sc, "Connect", nothing);
+    focus_on(&app, "Continue to the start screen", "the start screen");
+    press(&app, "Continue to the start screen");
+    assert_eq!(route(&app), Route::Start);
+    drop(app);
+
+    // Restore: step 1 while Not connected, the card typed at step 2, step 3;
+    // the start-up try, held, ends Node not reachable and opens the Node
+    // screen; Continue goes back to step 3 with the card kept.
+    let sc = ScriptedCore::new();
+    let app = app_with(&sc, &TestClock::default());
+    to_start(&app);
+    by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+    let r = app.global::<RestoreBridge>();
+    assert_eq!((route(&app), r.get_step()), (Route::Restore, 1));
+    press(&app, "Continue");
+    assert_eq!(r.get_step(), 2);
+    r.invoke_edit_card(CARD.into());
+    press(&app, "Continue");
+    assert_eq!(r.get_step(), 3);
+    let go = sc.hold();
+    sc.cookie("__cookie__:aaaa");
+    sc.fail(Method::GetNetworkInfo, Failure::NoReply);
+    shell::start_up_connect(&app);
+    go.send(()).unwrap();
+    pump_until(&app, "the start-up try", idle);
+    assert_eq!(state_name(&app), "Node not reachable");
+    assert_eq!(route(&app), Route::Node);
+    connect_synced(&app, &sc, "Retry", nothing);
+    focus_on(
+        &app,
+        "Continue to Open a setup from its plates",
+        "Restore step 3",
+    );
+    press(&app, "Continue to Open a setup from its plates");
+    assert_eq!(route(&app), Route::Restore);
+    assert_eq!(r.get_step(), 3, "Restore's step");
+    assert_eq!(r.get_card_text().as_str(), CARD, "the card kept");
+}
+
+#[test]
+fn synced_after_leaving_node_moves_no_focus() {
+    // The holder leaves the Node screen while the Connect runs.
+    let sc = ScriptedCore::new();
+    let app = app_with(&sc, &TestClock::default());
+    open_node_screen(&app);
+    let go = sc.hold();
+    let _ = sc.clone().synced(now());
+    press(&app, "Connect");
+    by_label(&app, "Back to start").invoke_accessible_default_action();
+    assert_eq!(route(&app), Route::Start);
+    let nb = app.global::<NodeBridge>();
+    let serial = nb.get_focus_continue();
+    let before = format!("{:?}", focused(&app).map(|n| key_of(&n)));
+    go.send(()).unwrap();
+    pump_until(&app, "the Connect", idle);
+    assert_eq!(state_name(&app), "Synced");
+    assert_eq!(nb.get_focus_continue(), serial, "focus-continue unchanged");
+    assert_eq!(
+        format!("{:?}", focused(&app).map(|n| key_of(&n))),
+        before,
+        "the focus unchanged"
+    );
+    assert_eq!(route(&app), Route::Start);
+    drop(app);
+
+    // The Node screen shown at the release.
+    let sc = ScriptedCore::new();
+    let app = app_with(&sc, &TestClock::default());
+    open_node_screen(&app);
+    let go = sc.hold();
+    let _ = sc.clone().synced(now());
+    press(&app, "Connect");
+    let nb = app.global::<NodeBridge>();
+    let serial = nb.get_focus_continue();
+    go.send(()).unwrap();
+    pump_until(&app, "the Connect", idle);
+    assert_ne!(nb.get_focus_continue(), serial, "focus-continue changed");
+    focus_on(&app, "Continue to the start screen", "shown at the release");
+}
+
 // ---- No Core call on mock time -----------------------------------------------
 
 /// A held call: the scripted Core waits until this is sent or dropped.

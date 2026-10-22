@@ -35,9 +35,18 @@ export global NodeBridge {
     // "Show details", open or closed: one state for the session, shared by
     // the Node screen and Restore step 1 (UI §4.2.1 "Layout", R-2).
     in-out property <bool> details-open: false;
+    // While Synced (UI §4.2.1 "Connected", D24-E16; PROVISIONAL P-2): the
+    // Connected line, and "Continue to <place>" with its label.
+    in property <string> connected-line;
+    in property <string> continue-label;
+    in property <bool> show-continue;
+    // A change focuses "Continue to <place>": a Connect started on the Node
+    // screen gave Synced while the Node screen is shown (D24-E32 (2)).
+    in property <int> focus-continue;
     // The network band: "Signet" on every screen this round (UI §6).
     in property <string> band;
     callback connect();
+    callback continue-pressed();
     callback edit-port(string);
     callback edit-cookie(string);
     // Rust-only: the start-up try (src/shell.rs `start_up_connect`), and a
