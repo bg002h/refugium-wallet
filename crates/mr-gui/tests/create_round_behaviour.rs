@@ -831,9 +831,12 @@ const C_HEIR: slint::Color = slint::Color::from_rgb_u8(0xC9, 0xB6, 0xF2);
 const C_FROST: slint::Color = slint::Color::from_rgb_u8(0xCF, 0xE9, 0xFF);
 const C_ON_FROST: slint::Color = slint::Color::from_rgb_u8(0x05, 0x21, 0x3F);
 
-/// The step 1 cards on screen: (label, x, y, width, height, checked,
-/// description), in reading order.
-fn shape_cards(app: &AppWindow) -> Vec<(String, f32, f32, f32, f32, bool, String)> {
+/// A step 1 card as seen: (label, x, y, width, height, checked,
+/// description).
+type ShapeCardSeen = (String, f32, f32, f32, f32, bool, String);
+
+/// The step 1 cards on screen, in reading order.
+fn shape_cards(app: &AppWindow) -> Vec<ShapeCardSeen> {
     let mut v: Vec<_> = ElementHandle::find_by_element_type_name(app, "ShapeCard")
         .map(|e| {
             let (p, s) = (e.absolute_position(), e.size());
@@ -853,10 +856,7 @@ fn shape_cards(app: &AppWindow) -> Vec<(String, f32, f32, f32, f32, bool, String
 }
 
 /// The box drawn at a card's own rect (its frame).
-fn frame_of(
-    app: &AppWindow,
-    card: &(String, f32, f32, f32, f32, bool, String),
-) -> Option<common::BoxItem> {
+fn frame_of(app: &AppWindow, card: &ShapeCardSeen) -> Option<common::BoxItem> {
     common::boxes(app.window()).into_iter().find(|b| {
         b.types.iter().any(|t| t == "ShapeCard")
             && (b.rect.0 - card.1).abs() < 0.5
@@ -1110,7 +1110,7 @@ fn create_step1_cards_per_row() {
             continue;
         }
         let cards = shape_cards(&app);
-        let mut rows: Vec<Vec<(String, f32, f32, f32, f32, bool, String)>> = Vec::new();
+        let mut rows: Vec<Vec<ShapeCardSeen>> = Vec::new();
         for c in cards {
             match rows.last_mut() {
                 Some(r) if (r[0].2 - c.2).abs() < 0.5 => r.push(c),
@@ -1169,10 +1169,11 @@ fn create_step1_pills_on_screen() {
         if (s.height - 44.0).abs() > 0.5 {
             failures.push(format!("{label} {} px high", s.height));
         }
-        if let Some(g) = &group {
-            if (p.x - g.rect.0 - 4.0).abs() > 0.5 && label == "Guided" {
-                failures.push(format!("the group's padding: {} to {}", g.rect.0, p.x));
-            }
+        if let Some(g) = &group
+            && (p.x - g.rect.0 - 4.0).abs() > 0.5
+            && label == "Guided"
+        {
+            failures.push(format!("the group's padding: {} to {}", g.rect.0, p.x));
         }
         let fill = common::boxes(app.window()).into_iter().find(|bx| {
             bx.types.iter().any(|t| t == "Pill")

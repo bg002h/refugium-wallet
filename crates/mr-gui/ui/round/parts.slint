@@ -243,6 +243,92 @@ export component StepHead inherits VerticalLayout {
     }
 }
 
+// A choice pill (§8.3 "Step 1's cards", "Step 2's page" [D24-E22, D24-E23]):
+// one of N, spoken as a tab that is selectable and selected when chosen
+// (framework addendum §3); 44 px high, radius 9 px, 14 px weight 500 text.
+// Framed: a `panel` ground and a 1 px `control-edge` border at rest, so it
+// reads as a choice before it is picked; chosen: `frost` with `on-frost`
+// text. Disabled: half opacity, its reason as its description.
+export component Pill inherits Rectangle {
+    in property <string> label;
+    // Its accessible label when not empty (else the label).
+    in property <string> spoken;
+    in property <bool> chosen;
+    in property <bool> enabled: true;
+    in property <bool> framed: true;
+    // Spoken as its description while disabled.
+    in property <string> reason;
+    callback picked;
+    min-height: Theme.min-target;
+    max-height: Theme.min-target;
+    min-width: Theme.min-target;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: 9px;
+    background: root.chosen ? Theme.frost
+        : touch.has-hover && root.enabled ? Theme.button-hover
+        : root.framed ? Theme.panel : transparent;
+    border-width: root.framed && !root.chosen ? 1px : 0px;
+    border-color: Theme.control-edge;
+    accessible-role: tab;
+    accessible-label: root.spoken != "" ? root.spoken : root.label;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.chosen;
+    accessible-enabled: root.enabled;
+    accessible-description: root.enabled ? "" : root.reason;
+    accessible-action-default => { if (root.enabled) { root.picked(); } }
+    opacity: root.enabled ? 1 : 0.5;
+    forward-focus: focus;
+    focus := FocusScope {
+        // 12 px beyond the control: Slint scrolls the focused item's own
+        // geometry into view, so the ring (4 px outside) comes with it.
+        x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                if (root.enabled) { root.picked(); }
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        clicked => { focus.focus(); if (root.enabled) { root.picked(); } }
+        mouse-cursor: root.enabled ? pointer : not-allowed;
+    }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        Text {
+            text: root.label;
+            vertical-alignment: center;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            font-weight: 500;
+            color: root.chosen ? Theme.on-frost : Theme.text;
+            accessible-role: none;
+        }
+    }
+    if focus.has-focus: FocusRing {
+        x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
+        radius: 9px;
+        inner-ground: root.chosen;
+    }
+}
+
+// A group of pills (§8.3 step 1's detail switch): `panel` ground, 1 px
+// `line` border, radius 12 px, 4 px padding and between pills.
+export component PillGroup inherits Rectangle {
+    background: Theme.panel;
+    border-width: 1px;
+    border-color: Theme.line;
+    border-radius: 12px;
+    HorizontalLayout {
+        padding: 4px;
+        spacing: 4px;
+        @children
+    }
+}
+
 // The guarded text field: one line, or several (`multi-line`).
 export component GuardedField inherits VerticalLayout {
     in property <string> label;

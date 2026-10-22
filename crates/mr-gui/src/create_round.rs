@@ -25,8 +25,8 @@ use slint::{CloseRequestResponse, ComponentHandle, Model, ModelRc, SharedString,
 use crate::node_screen::NodeHandle;
 use crate::round_fields::panel_view;
 use crate::ui::{
-    AppWindow, CrChoice, CrConsent, CrFirstWord, CrLetter, CrPreset, CrRail, CrRow, CrSeat,
-    CreateBridge, PanelView,
+    AppWindow, CrCardLine, CrChoice, CrConsent, CrFirstWord, CrLetter, CrPreset, CrRail, CrRow,
+    CrSeat, CreateBridge, PanelView,
 };
 use crate::{diag, worker};
 
@@ -789,15 +789,27 @@ fn refresh(app: &AppWindow, c: &Shared) {
         let inputs = m.inputs_gate(node);
         b.set_inputs_enabled(inputs.enabled);
         b.set_inputs_reason(inputs.reason.unwrap_or_default().into());
+        // Step 1's cards, dated from the session tip (R-9).
         let presets: Vec<CrPreset> = m
-            .offered_presets()
+            .preset_cards(create::cards::dating(node))
             .into_iter()
-            .map(|p| CrPreset {
-                name: p.into(),
-                description: CreateModel::preset_description(p)
-                    .unwrap_or_default()
-                    .into(),
-                selected: m.preset() == Some(p),
+            .map(|(c, selected)| CrPreset {
+                name: c.name.into(),
+                title: c.title.into(),
+                blurb: c.blurb.into(),
+                lines: ModelRc::new(VecModel::from(
+                    c.lines
+                        .into_iter()
+                        .map(|l| CrCardLine {
+                            text: l.text.into(),
+                            heir: l.heir,
+                        })
+                        .collect::<Vec<_>>(),
+                )),
+                heir_note: c.heir_note.unwrap_or_default().into(),
+                description: c.description.into(),
+                spoken: c.spoken.into(),
+                selected,
             })
             .collect();
         b.set_presets(ModelRc::new(VecModel::from(presets)));
