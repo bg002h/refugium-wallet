@@ -1150,3 +1150,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: ownerless
 - Source: whole-diff r1, `design/agent-reports/whole-diff-ci-g13-dedicated-runner.md` (full text there); not fixed.
 - M1 (ci.yml comments say a stopped G-13 run "no longer touches this workspace"; false for branches without #46), M2 (three heavy jobs on a 16 GB VM until the 24 GB cold start), N1 (g13.yml line 11 still says its runners are ci.yml's): see the report.
+
+## fix-ratification-batch-r1-deferred-minors
+
+- Tier: GUI (PR 47)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-fix-ratification-batch.md` (full text there); not fixed.
+- N1 (STOP 1's flipped doc comments run past the wrapping width; e.g. restore/run.rs:51-52, tests restore_check.rs, send.rs): see the report.
