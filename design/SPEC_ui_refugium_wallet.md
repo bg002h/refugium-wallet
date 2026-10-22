@@ -287,7 +287,7 @@
 > `ui-spec-d24-r1-create-balance-send-deferred-minors`).
 > **Draft 24 erratum D24-E1** (Brian's ruling MR-1, 2026-10-19, from the GUI plan's
 > Mint rulings fold; record `design/agent-reports/gui-plan-d24-mint-rulings.md`).
-> Draft 24 stays frozen; D24-E1 to D24-E10 are its only changes, each marked in the
+> Draft 24 stays frozen; D24-E1 to D24-E12 are its only changes, each marked in the
 > text with its id:
 > D24-E1 (MR-1; §8.3 "Consents at step 4", §4.2.1 "No background watching" and "One
 > Core job at a time"): a consent tick at step 4 runs a Mint job, never a bare
@@ -364,9 +364,9 @@
 > sessions"). The ruling's `debug.log` half was built and then ruled out (Brian
 > 2026-10-21, "Never counts", below). MD23-5's "stores nothing" (§4.2.1, §10.3,
 > §12.1) now excepts the scan record. The config folder and the record's form are
-> PROVISIONAL. A Connect to another port or cookie
-> file does not keep "scanned" (STOP 2, PROVISIONAL). The offer's and the note's
-> wording are PROVISIONAL. Why: the forced rescan after every Connect took 74 to 76 s
+> ratified (Brian 2026-10-21 ratification batch, items 1 and 2). A Connect to another port or cookie
+> file does not keep "scanned" (STOP 2, ratified: Brian 2026-10-21 ratification batch item 7). The offer's and the note's
+> wording are ratified (Brian 2026-10-21 ratification batch item 8). Why: the forced rescan after every Connect took 74 to 76 s
 > on signet in the walk and takes hours on mainnet, for a wallet whose scan had
 > already ended; ruling (B)'s doubt rule and ruling S2's "automatic rescan on doubt"
 > (no Rescan button) are replaced for "scanned" and step 6; the rest of ruling (B)
@@ -405,10 +405,10 @@
 > N, no scan starts and nothing changes: after "Rescan the chain", Watching with the
 > offer and the refusal under it (row E38); before an import, **Scan record
 > unwritable** with "Retry" (row E39). The refusal names the record file, the error
-> and what to fix (*PROVISIONAL* wording). Every write of the record holds an
+> and what to fix (wording ratified, Brian 2026-10-21 ratification batch item 3). Every write of the record holds an
 > exclusive lock on `scan-records.lock` beside it, from its read to its read-back, so
 > two Refugium processes cannot bring an old end back over a pending line
-> (*PROVISIONAL*). Why: a pending line that was never written left an earlier end
+> (ratified, Brian 2026-10-21 ratification batch item 4). Why: a pending line that was never written left an earlier end
 > live, so a scan cut off within 24 hours of that end read as recent, and amounts that
 > can miss payments showed as complete (ruling 1 unmet).
 > **Draft 24 erratum D24-E7** (written by the GUI build that fixes the signet walk's
@@ -428,6 +428,14 @@
 > whose last line is the `verify: passed, but …` line meant, is the first of them; so
 > "above" pointed the holder away from the line (the signet walk of 2026-10-21, N-6),
 > and "its" named nothing on screen.
+> D24-E8 amended (Brian 2026-10-21 ratification batch item 36; FOLLOWUPS
+> `gui-d23-6-whole-diff-deferred-minors` M5 and `gui-d23-6-stop-1-spec-text`): the
+> state's text is now "mr checked the card and the plates, but nothing ties every seat's key to this wallet: the last line of the first panel below says which and why. You can watch this setup, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again."
+> It warns at step 5, before "Watch this setup", that Receive can refuse. Why: at mr
+> 922027fe `api::address` refuses every seat that verify calls only filled, so a
+> holder in this state could watch (a run that can take hours) and only then find
+> that Receive gives no address, with nothing on step 5 saying so; adding the seat
+> checks then means Check and "Watch this setup" again.
 > **Draft 24 erratum D24-E9** (ratified, Brian 2026-10-21: "N6,7 ratified"; written by the
 > same build; FOLLOWUPS `walk1-nits-provisional`; §4.2.1 jobs table, rows Check and Run):
 > the Check's and the Run's lines, and the Run's waiting line of D24-E5, say
@@ -439,9 +447,10 @@
 > Naming Restore is the style of the check-again text's "(Restore, step 5)" and of
 > D24-E5's "open Restore, step 6". The Check's line is changed with the Run's because
 > it holds the same words and is shown in the same places.
-> **Draft 24 erratum D24-E10** (PROVISIONAL: written by the GUI build "PR D: lock
-> diagnostics" from Brian's words on PR 39's review Minors M1 and M4, not yet ruled
-> on as built; FOLLOWUPS `pr-d-lock-diag-provisional`; record
+> **Draft 24 erratum D24-E10** (ratified, Brian 2026-10-21 ratification batch, items 10 to 26,
+> with item 15's text changed (below); written by the GUI build "PR D: lock
+> diagnostics" from Brian's words on PR 39's review Minors M1 and M4; FOLLOWUPS
+> `pr-d-lock-diag-provisional`; record
 > `design/agent-reports/pr-d-lock-diag-build.md`; §10.3 "This round", §12.1 "The
 > pending line fails closed", "Two Refugium processes" and rows E38 and E39). Brian
 > 2026-10-21, verbatim: "make error also state something like: note, network mounted
@@ -467,12 +476,36 @@
 > `smbfs`, `afpfs` or `webdav`; Windows a network drive), or the lock error says the
 > file system gives no lock (Unix `ENOLCK`, `EOPNOTSUPP` or `ENOTSUP`, Windows
 > `ERROR_INVALID_FUNCTION` or `ERROR_NOT_SUPPORTED`, or any error of kind
-> Unsupported). FUSE and 9p are never claimed. Every new text is *PROVISIONAL*
-> (FOLLOWUPS `pr-d-lock-diag-provisional`). Why: PR 39's whole-diff r3 review found
+> Unsupported). FUSE and 9p are never claimed. Every new text is ratified (Brian 2026-10-21 ratification batch;
+> FOLLOWUPS `pr-d-lock-diag-provisional`). Why: PR 39's whole-diff r3 review found
 > that a config folder on a file system that refuses the lock refuses every import
 > and rescan with advice that cannot fix it (M1), and that a write waited for the
 > lock with no limit, so a hung second Refugium hung this one's run with nothing on
 > screen (M4); Brian asked for the note and the holder's identity and liveness.
+> D24-E10 amended (Brian 2026-10-21 ratification batch item 15; PR 42's whole-diff r1 M1, FOLLOWUPS
+> `pr-d-lock-diag-r1-deferred-minors`): when the lock file names a process on this
+> computer that is no longer running, step 6 says "The lock file names Refugium
+> process <pid> on this computer (<host>), which is no longer running, so another
+> process holds the lock now." in place of "The lock is held by Refugium process
+> <pid> on this computer (<host>), which is no longer running." Why: while the wait
+> goes on the lock IS held, so the old text described a stale lock that is not
+> there, and a holder could delete the lock file.
+> **Draft 24 erratum D24-E11** (Brian 2026-10-21 ratification batch item 29; FOLLOWUPS
+> `gui-d23-4-provisional-stops` STOP 3(ii), option B; §12.1 "Step 5, Check" and its
+> journey rows): while Card strings holds no card line (it is empty or holds only
+> blank lines) and no value of steps 2 to 4 is refused, Check is disabled with
+> "Check waits for the card: type or paste its strings at step 2." in place of no
+> text; nothing is sent. A refused value still disables Check with the first
+> refusal's text (D23-4 STOP 3(ii), ratified in the same batch). Why: every other
+> disabled Check says why ("Check waits for a synced node (Node: <state>).", whose
+> style this text takes), and with no card the holder met a silent disabled button.
+> **Draft 24 erratum D24-E12** (Brian 2026-10-21 ratification batch item 34; FOLLOWUPS
+> `fix-d23-rulings-whole-diff-deferred-minors` M-1; §8.3 "Gating this round";
+> amends D24-E3): in Guided, "Save as text file…" waits with "Switch to Advanced and
+> tick the consent again to save this card." in place of "Tick the consent again to
+> save this card.", which Advanced keeps. Why: Guided shows no consent tick, so after
+> Advanced to Guided dropped a consent the card was minted under, D24-E3's text gave
+> advice that could not be followed where it was shown (PR 30's whole-diff M-1).
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -3363,8 +3396,9 @@ there are none) (*pending* MD23-3). Any change after Minted returns the wizard t
 `plates_to_destroy` has nothing to list). Unticking a consent, or Advanced to Guided
 dropping a ticked one, is not such a change: the card, step 5 and the key fields
 stay, and "Save as text file…" is disabled with "Tick the consent again to save this
-card." while any consent the card was minted under is unticked; ticking it again
-enables Save and runs no Mint job [D24-E3]. A Minted card stays on screen through every
+card." (in Guided, which shows no consent tick: "Switch to Advanced and tick the
+consent again to save this card." [D24-E12]) while any consent the card was minted
+under is unticked; ticking it again enables Save and runs no Mint job [D24-E3]. A Minted card stays on screen through every
 node state change (a Connect, or Node not reachable, §12.1 row E18): only a change to
 steps 1 to 3 clears it.
 
@@ -3764,7 +3798,7 @@ verify's first. The step's state:
 | `api::verify` | `api::export` | State | Text above the panels | Continue |
 |---|---|---|---|---|
 | code 0, stdout's last line is exactly `verify: passed` (`crates/mr-cli/src/verify.rs:985`) | code 0, at least one descriptor | **Checked** | "mr checked the card, the plates and every seat." | enabled: "Watch this setup" (row E5), unless the set id is not the session's setup (row E29) |
-| code 0, stdout's last line begins `verify: passed, but ` (`crates/mr-cli/src/verify.rs:982`, `1215`, `1219`) | code 0, at least one descriptor | **Checked, not every seat tied** (amber) | "mr checked the card and the plates, but nothing ties every seat's key to this wallet: the last line of the first panel below says which and why. You can watch this setup. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again." [D24-E8] | enabled: "Watch this setup" (MD23-10; row E5), unless the set id is not the session's setup (row E29) |
+| code 0, stdout's last line begins `verify: passed, but ` (`crates/mr-cli/src/verify.rs:982`, `1215`, `1219`) | code 0, at least one descriptor | **Checked, not every seat tied** (amber) | "mr checked the card and the plates, but nothing ties every seat's key to this wallet: the last line of the first panel below says which and why. You can watch this setup, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again." [D24-E8] | enabled: "Watch this setup" (MD23-10; row E5), unless the set id is not the session's setup (row E29) |
 | code 0 | code 0 and no descriptor | **Nothing to watch** | "mr found nothing to watch for this card and these keys." | disabled |
 | code 0 | code 1 or 2 | §4.1.1's refusal or usage state, for export | as §4.1.1 | disabled |
 | code 1 or 2 | not run | §4.1.1's refusal or usage state, for verify | as §4.1.1 | disabled |
@@ -3827,8 +3861,8 @@ the wallet named N (`-rpcwallet` / the wallet endpoint):
      on watching without one." and the button "Rescan the chain" (row E35), with
      Continue enabled. The offer stays on step 6 while the state is Watching and
      "scanned" does not hold; declining it is pressing Continue or nothing: Watching,
-     Balance's reads and the kept results go on as after row E12. *PROVISIONAL*
-     wording (FOLLOWUPS `rescan-offer-provisional`).
+     Balance's reads and the kept results go on as after row E12. Wording
+     ratified (Brian 2026-10-21 ratification batch; FOLLOWUPS `rescan-offer-provisional`).
    - 5b. The run did not start from "Rescan the chain", and "scanned" holds, or the
      scan record shows an end of N's scan in the last 24 hours, which sets
      "scanned": the state is Watching (item 8; row E12), with no
@@ -3909,12 +3943,12 @@ manually as in A"; its `debug.log` half superseded by his ruling of the same day
 it picks 5a or 5b. It is not a Core call. Bitcoin Core's `debug.log` is never read.
 
 - **The scan record.** The file `scan-records` in Refugium's config folder
-  (*PROVISIONAL*: Linux and other Unix `$XDG_CONFIG_HOME/refugium/`, or
+  (ratified, Brian 2026-10-21 ratification batch: Linux and other Unix `$XDG_CONFIG_HOME/refugium/`, or
   `~/.config/refugium/` when that is unset; macOS `~/Library/Application
   Support/Refugium/`; Windows `%APPDATA%\Refugium\`). Its first line is
   `refugium scan records 1`; then one line per wallet N, port and cookie file: the
   time in seconds since 1970 by this computer's clock, the port, N and the cookie
-  file's path, separated by tabs (*PROVISIONAL* form); a **pending** line has the
+  file's path, separated by tabs (form ratified, Brian 2026-10-21 ratification batch); a **pending** line has the
   word `pending` in place of the time. When an import or item 5c's rescan is about
   to start (before "scanned" is cleared), Refugium writes N's line as a pending line,
   replacing any end; only row E13 (Core's RPC evidence, item 7) replaces it with the end, and
@@ -3931,38 +3965,40 @@ it picks 5a or 5b. It is not a Core call. Bitcoin Core's `debug.log` is never re
   or locked, the new file cannot be written, flushed to disk or renamed into place,
   or the file read back does not hold that line, no scan starts and nothing changes
   (no Core call, "scanned" and the record as they were): row E38 after "Rescan the
-  chain", row E39 before an import. Its text (*PROVISIONAL* wording, FOLLOWUPS
+  chain", row E39 before an import. Its text (wording ratified, Brian 2026-10-21 ratification batch; FOLLOWUPS
   `rescan-offer-provisional`), with `<path>` the record file's path and `<reason>` the
   OS error's text or "reading it back did not show the new pending line": "Refugium
   could not write its scan record, <path>: <reason>. It did not start the scan:
   without that record, a scan cut short could later count as finished. Free space on
   that disk, or make that folder writable for your user account, then try again."
   When the lock could not be taken because of an error, the text ends with a note
-  only when Refugium can tell it is true [D24-E10] (*PROVISIONAL* wording): "Note: that
+  only when Refugium can tell it is true [D24-E10] (wording ratified): "Note: that
   folder is on a network file system (<fs>), and network-mounted folders often do not
   support file locks." when the folder is on one, otherwise "Note: the file system
   that folder is on could not provide a file lock, which is common for
   network-mounted folders." when the lock error says the file system gives no lock.
   After Cancel ("Two Refugium processes") the text is instead [D24-E10]
-  (*PROVISIONAL* wording): "Refugium did not write its scan record, <path>: you
+  (wording ratified): "Refugium did not write its scan record, <path>: you
   cancelled the wait for its lock file. It did not start the scan: without that
   record, a scan cut short could later count as finished. Try again when the other
   Refugium has let go of the lock." A
   key the file cannot hold (a cookie file path that is not UTF-8 or has a line break)
   needs no pending line and is not refused: no line can match it, so no end of it
   ever counts and it always gets the offer.
-- **Two Refugium processes** [D24-E6, whole-diff r2 I1] (*PROVISIONAL*). Every write
+- **Two Refugium processes** [D24-E6, whole-diff r2 I1] (ratified, Brian 2026-10-21 ratification batch). Every write
   takes an exclusive lock on `scan-records.lock` in the same folder, reads the file,
   writes `scan-records.tmp`, flushes it to disk, renames it over `scan-records`, reads
   a pending line back, and only then lets the lock go. A second process's write waits
   for the lock and then reads the first one's file, so it cannot write back an end
-  the first one replaced by a pending line. While it waits [D24-E10] (*PROVISIONAL*):
+  the first one replaced by a pending line. While it waits [D24-E10] (ratified):
   after 3 seconds step 6 adds, under the run's line, "Another Refugium is writing its
   scan record, so this one is waiting for its lock file, <lock file>.", then who holds
   it, then "Cancel stops waiting and leaves the scan record as it is.", with a button
   "Cancel". Who holds it, from the lock file: "The lock is held by Refugium process
-  <pid> on this computer (<host>), which is still running." or "…, which is no longer
-  running." (by its process id and start time together), "The lock is held by
+  <pid> on this computer (<host>), which is still running." or "The lock file names
+  Refugium process <pid> on this computer (<host>), which is no longer running, so
+  another process holds the lock now." [D24-E10, amended] (by its process id and
+  start time together), "The lock is held by
   Refugium process <pid> on this computer (<host>); Refugium cannot tell whether it is
   still running." (no start time, or the OS does not say), "The lock is held by
   Refugium process <pid> on another computer, <host>; Refugium cannot check from here
@@ -4005,7 +4041,7 @@ Terms:
     is loaded and usable); never cleared;
   - **scanned** [D24-E6]: set by row E13, with the port and cookie file of the Connect
     the run used; it holds only while the latest Connect used the same port and cookie
-    file (STOP 2, *PROVISIONAL*); cleared when an import starts (item 6) or a rescan
+    file (STOP 2, ratified); cleared when an import starts (item 6) or a rescan
     starts (item 5c); rows E18 and E25 leave it. It does not hold when the session
     starts; item 5 also sets it, with the run's port and cookie file, when the scan
     record shows an end of N's scan in the last 24 hours (STOP 1, ruled; "The scan's
@@ -4062,6 +4098,7 @@ default scan reaches "e_hi at this tip and horizon", as its `epochs` line says).
 | 4 | gives no seat check | warning | "Checked, not every seat tied" |
 | 4 | copies the seat check with "`--seat-check`" and backticks | default | stripped before parsing |
 | 5 | runs Check with the node not Synced | refusal | Check is disabled: "Check waits for a synced node (Node: <state>)." |
+| 5 | runs Check with no card string at step 2 (node Synced, no job, no refused value) | refusal | Check is disabled: "Check waits for the card: type or paste its strings at step 2." [D24-E11] |
 | 6 | already restored this setup in an earlier session | default | wallet N is loaded and nothing is imported again; when the scan record shows an end of N's scan in the last 24 hours, Watching with no offer (item 5b); otherwise Watching with the rescan offer (item 5a, row E11), and nothing rescans unless the holder presses "Rescan the chain" (rows E35, E36 and E13) [D24-E6] |
 | 6 | declines the offer: presses Continue, or leaves it | default | Watching goes on; Balance reads and shows amounts with the offer note (§12.2 "The offer note"); the offer stays on step 6 until a scan ends in this session [D24-E6] |
 | 6 | presses "Rescan the chain" | default | one run: items 2 to 5, then exactly one `rescanblockchain` with no arguments and item 7's passes, with the rescan text and the elapsed-time display (rows E35, E36); Watching with no offer when it ends without an error (row E13) [D24-E6] |
@@ -4117,8 +4154,8 @@ or its text), Receive (above its address or its text) and Send (above its fields
 its text) show, in amber: "Refugium has no record that Bitcoin Core finished a scan of
 the chain for this setup's wallet in this session or the last 24 hours, so these
 amounts and addresses can miss payments. Restore, step 6, offers a rescan." It makes
-no call and changes no read, gate or field. *PROVISIONAL* wording (FOLLOWUPS
-`rescan-offer-provisional`).
+no call and changes no read, gate or field. Wording ratified (Brian 2026-10-21 ratification batch;
+FOLLOWUPS `rescan-offer-provisional`).
 
 **Reads.** A Balance read is a job (§4.2.1): `getblockchaininfo`, whose reply must
 pass checks 5 to 7 (§4.2.1 row R14), then `getwalletinfo` on N (its `scanning`), then,
