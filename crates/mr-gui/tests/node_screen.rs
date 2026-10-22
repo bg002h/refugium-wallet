@@ -1496,6 +1496,9 @@ fn node_screen_keeps_focused_block_in_view() {
     by_role(&app, AccessibleRole::Button, "Show details")
         .unwrap()
         .invoke_accessible_default_action();
+    // Every block, found while the whole form is in view (the tree search
+    // skips what the page clips).
+    let blocks = column_blocks(&app);
     set_size(&app, 1440.0, 560.0);
     let header = ElementHandle::find_by_element_type_name(&app, "StartFlowHeader")
         .next()
@@ -1512,7 +1515,6 @@ fn node_screen_keeps_focused_block_in_view() {
         ch + 80.0,
         fy - (hy + hh)
     );
-    let blocks = column_blocks(&app);
     let mut seen = std::collections::BTreeSet::new();
     for _ in 0..60 {
         common::tab(app.window());

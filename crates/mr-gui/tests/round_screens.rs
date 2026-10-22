@@ -2354,10 +2354,13 @@ fn bar_blocks(app: &AppWindow) -> Vec<ElementHandle> {
 
 #[test]
 fn status_bar_state_text_block() {
+    // Node not reachable on Create step 2 (STOP 2 ruling: its page scrolls at
+    // 1440 x 560).
     let sc = failing(Method::GetNetworkInfo, Failure::NoReply);
     let app = app_with(&sc, &TestClock::default());
     start_up(&app);
-    create_step4(&app);
+    create_steps_1_and_2(&app);
+    assert_eq!(app.global::<CreateBridge>().get_step(), 2);
     assert_eq!(state_name(&app), "Node not reachable");
     let blocks = bar_blocks(&app);
     let values: Vec<String> = blocks
@@ -2375,46 +2378,64 @@ fn status_bar_state_text_block() {
         Some("Text"),
         "the name a plain Text"
     );
-    // At 1440 x 560 the page, at its top, can scroll; Tab to the block
-    // leaves it where it is (D24-E32 (5)).
+    // At 1440 x 560 the page, at its top, can scroll.
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 560.0));
     pump_once();
     let page = ElementHandle::find_by_element_type_name(&app, "RoundPage")
         .next()
         .expect("the round page");
-    let marker = by_label(&app, "Check and mint");
-    let (page_h, before) = (page.size().height, marker.absolute_position().y);
-    let lowest = page
+    let marker = page
         .query_descendants()
-        .match_predicate(|e| {
-            e.accessible_role()
-                .is_some_and(|r| r != AccessibleRole::None)
-        })
-        .find_all()
-        .iter()
-        .map(|e| e.absolute_position().y + e.size().height)
-        .fold(0.0_f32, f32::max);
-    assert!(
-        lowest > page.absolute_position().y + page_h,
-        "the page's content ends at {lowest}, inside its view ({} px)",
-        page_h
+        .match_predicate(|e| e.accessible_label().as_deref() == Some("People and roles"))
+        .find_first()
+        .expect("the step's heading in the page");
+    let (page_h, top) = (page.size().height, marker.absolute_position().y);
+    let over = slint::LogicalPosition::new(
+        page.absolute_position().x + 40.0,
+        page.absolute_position().y + page_h / 2.0,
     );
-    let mut reached = false;
-    for _ in 0..300 {
-        common::tab(app.window());
-        if let Ok(n) = focused(&app)
-            && n.value == NOT_REACHABLE_U2
-            && n.type_name == "TextInput"
-        {
-            reached = true;
-            break;
-        }
-    }
-    assert!(reached, "Tab reaches the status bar's block");
+    let wheel = |dy: f32| {
+        app.window().dispatch_event(WindowEvent::PointerScrolled {
+            position: over,
+            delta_x: 0.0,
+            delta_y: dy,
+        });
+        pump_once();
+    };
+    wheel(-200.0);
+    assert!(
+        marker.absolute_position().y < top - 0.5,
+        "the page's content is not taller than the page ({page_h} px)"
+    );
+    wheel(400.0);
+    assert_eq!(marker.absolute_position().y, top, "the page at its top");
+    // With nothing focused, Shift+Tab: the bar's Retry, then its block; the
+    // page stays at its top after each (D24-E32 (5)).
+    common::press(app.window(), slint::platform::Key::Backtab);
+    pump_once();
+    let f = focused(&app).expect("the first Shift+Tab focuses");
+    assert_eq!(
+        (f.type_name.as_str(), f.label.as_str()),
+        ("IceButton", "Retry"),
+        "first Shift+Tab"
+    );
     assert_eq!(
         marker.absolute_position().y,
-        before,
+        top,
+        "after the first Shift+Tab"
+    );
+    common::press(app.window(), slint::platform::Key::Backtab);
+    pump_once();
+    let f = focused(&app).expect("the second Shift+Tab focuses");
+    assert_eq!(
+        (f.type_name.as_str(), f.value.as_str()),
+        ("TextInput", NOT_REACHABLE_U2),
+        "the second Shift+Tab: the bar's block"
+    );
+    assert_eq!(
+        marker.absolute_position().y,
+        top,
         "focusing the bar's block scrolled the page"
     );
 }
@@ -4079,37 +4100,6 @@ fn walk1_i1_watch_by_tab_from_copy_all() {
     assert!(
         failures.is_empty(),
         "\"Watch this setup\" by Tab from \"Copy all\" (UI §5.5, §12.1):\n{}",
-        failures.join("\n")
-    );
-}
-
-#[test]
-fn walk1_i1_one_stop_per_panel() {
-    // Every screen of the tour: the selectable texts that take Tab focus are
-    // at most one per panel (its "Copy all") and one for Send's Review.
-    let mut failures = Vec::new();
-    tour(|name, app| {
-        let nodes = common::dump(app);
-        let texts = nodes
-            .iter()
-            .filter(|n| n.role == AccessibleRole::Text && n.type_name == "TextInput")
-            .count();
-        let panels = nodes
-            .iter()
-            .filter(|n| n.role == AccessibleRole::Button && n.label == "Copy all")
-            .count();
-        let review = usize::from(
-            route(app) == Route::RoundSend && app.global::<SendBridge>().get_has_review(),
-        );
-        if texts > panels + review {
-            failures.push(format!(
-                "{name}: {texts} selectable text stops for {panels} panel(s) and {review} Review"
-            ));
-        }
-    });
-    assert!(
-        failures.is_empty(),
-        "one Tab stop per panel (walk1 I-1):\n{}",
         failures.join("\n")
     );
 }

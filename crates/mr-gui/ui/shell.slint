@@ -13,6 +13,7 @@ import { CloseQuestion, CreateBridge, CreateScreen } from "round/create.slint";
 import { RestoreBridge, RestoreScreen } from "round/restore.slint";
 import { BalanceScreen, ReceiveScreen } from "round/balance.slint";
 import { SendScreen } from "round/send.slint";
+import { SelectableText } from "round/parts.slint";
 
 component Sidebar inherits Rectangle {
     in property <ProfileItem> profile;
@@ -209,12 +210,15 @@ component Footer inherits Rectangle {
         if root.round && NodeBridge.show-retry && !root.name-only: VerticalLayout {
             spacing: 6px;
             // The text at its own width, then Retry's row.
-            min-height: state-text.preferred-height + 6px + Theme.min-target;
-            state-text := Text {
+            min-height: bar-state.preferred-height + 6px + Theme.min-target;
+            // One selectable block (D24-E30); it is outside the page, so
+            // focusing it scrolls no page (D24-E32 (5)).
+            bar-state := SelectableText {
                 text: NodeBridge.state-text;
+                font-family: Theme.body;
                 font-size: Theme.body-min;
                 color: Theme.text;
-                wrap: word-wrap;
+                in-page: false;
             }
             HorizontalLayout {
                 alignment: start;

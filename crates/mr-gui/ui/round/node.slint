@@ -5,8 +5,8 @@
 // rule and text is refugium-node's (src/node_screen.rs sets NodeBridge);
 // this screen only shows it and forwards the holder's actions.
 import { Theme } from "../theme.slint";
-import { ActionNotice, Heading, IceButton, Icon } from "../widgets.slint";
-import { GuardedField } from "parts.slint";
+import { Heading, IceButton } from "../widgets.slint";
+import { GuardedField, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
 import { Route, ShellBridge } from "../bridge.slint";
 
 export global NodeBridge {
@@ -76,11 +76,13 @@ component ShownValue inherits VerticalLayout {
         font-size: Theme.body-min;
         color: Theme.text-muted;
     }
-    Text {
+    // The value, selectable (D24-E30; node-address, node-signin).
+    value-block := SelectableText {
         text: root.value;
         font-family: Theme.mono;
         font-size: Theme.body-size;
         color: Theme.text;
+        min-width: 0px;
     }
 }
 
@@ -132,34 +134,6 @@ component NodeColumn inherits Rectangle {
     }
 }
 
-// The Connected line (UI §4.2.1 "Connected", D24-E16; PROVISIONAL P-2): the
-// app's check mark in ice, placed as an amber notice's icon, then the text in
-// body text (D24-E32 (4)). S5a makes it a selectable notice.
-component ConnectedLine inherits Rectangle {
-    in property <string> text;
-    min-height: max(16px, label.preferred-height);
-    preferred-height: max(16px, label.preferred-height);
-    min-width: 0px;
-    Icon {
-        d: "M5 12l5 5 9-10";
-        stroke: Theme.ice;
-        x: 0px;
-        width: 14px;
-        height: 14px;
-        y: 2px;
-    }
-    label := Text {
-        x: 20px;
-        y: 0px;
-        width: parent.width - 20px;
-        text: root.text;
-        font-family: Theme.body;
-        font-size: Theme.body-size;
-        color: Theme.text;
-        wrap: word-wrap;
-    }
-}
-
 // "Continue to <place>" (UI §4.2.1 "Connected"): a primary button that opens
 // the screen shown when the Node screen opened, and makes no call itself. A
 // change of NodeBridge.focus-continue focuses it, and so does the serial it
@@ -200,12 +174,11 @@ component RememberedCookieFiles inherits VerticalLayout {
     }
     for p in NodeBridge.remembered: VerticalLayout {
         spacing: 6px;
-        node-remembered-path := Text {
+        node-remembered-path := SelectableText {
             text: p;
             font-family: Theme.mono;
             font-size: Theme.body-min;
             color: Theme.text;
-            wrap: char-wrap;
             min-width: 0px;
         }
         HorizontalLayout {
@@ -243,7 +216,13 @@ component ShowDetails inherits VerticalLayout {
             clicked => { NodeBridge.details-open = !NodeBridge.details-open; }
         }
     }
-    if NodeBridge.details-open: Note { text: NodeBridge.challenge; }
+    if NodeBridge.details-open: node-challenge := SelectableText {
+        text: NodeBridge.challenge;
+        font-family: Theme.body;
+        font-size: Theme.body-min;
+        color: Theme.text-muted;
+        min-width: 0px;
+    }
 }
 
 // The Node screen's form, without its scrolling: Restore's step 1 shows it
@@ -267,24 +246,22 @@ export component NodeForm inherits Rectangle {
         height: root.height;
         Heading { text: "Node"; font-size: 30px; min-width: 0px; }
         // The first-run line: body text, no icon, not amber (D24-E32 (19)).
-        if NodeBridge.first-run-line != "": node-first-run := Text {
+        if NodeBridge.first-run-line != "": node-first-run := SelectableText {
             text: NodeBridge.first-run-line;
             font-family: Theme.body;
             font-size: Theme.body-size;
             color: Theme.text;
-            wrap: word-wrap;
             min-width: 0px;
         }
         // PROVISIONAL P-4; a note's look (D24-E32 (19)).
-        node-network := Text {
+        node-network := SelectableText {
             text: "Network: signet";
             font-family: Theme.body;
             font-size: Theme.body-min;
             color: Theme.text-muted;
-            wrap: word-wrap;
             min-width: 0px;
         }
-        ShownValue { label: "Address"; value: "127.0.0.1"; }
+        node-address := ShownValue { label: "Address"; value: "127.0.0.1"; }
         VerticalLayout {
             spacing: 6px;
             GuardedField {
@@ -293,10 +270,16 @@ export component NodeForm inherits Rectangle {
                 enabled: !NodeBridge.job-running;
                 edited(t) => { NodeBridge.edit-port(t); }
             }
-            if NodeBridge.port-refusal != "": Note { text: NodeBridge.port-refusal; }
+            if NodeBridge.port-refusal != "": node-port-refusal := SelectableText {
+                text: NodeBridge.port-refusal;
+                font-family: Theme.body;
+                font-size: Theme.body-min;
+                color: Theme.text-muted;
+                min-width: 0px;
+            }
             if NodeBridge.port-note != "": Note { text: NodeBridge.port-note; }
         }
-        ShownValue { label: "Sign in with"; value: "Cookie file"; }
+        node-signin := ShownValue { label: "Sign in with"; value: "Cookie file"; }
         VerticalLayout {
             spacing: 6px;
             GuardedField {
@@ -329,11 +312,18 @@ export component NodeForm inherits Rectangle {
                 horizontal-stretch: 1;
             }
         }
-        if NodeBridge.connected-line != "": node-connected := ConnectedLine {
+        // The Connected line (UI §4.2.1 "Connected"; D24-E32 (4)).
+        if NodeBridge.connected-line != "": node-connected := SelectableNotice {
             text: NodeBridge.connected-line;
+            icon: "M5 12l5 5 9-10";
+            icon-color: Theme.ice;
+            color: Theme.text;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            min-width: 0px;
         }
         if NodeBridge.show-continue && root.node-screen: ContinueButton { }
-        if NodeBridge.state-text != "": ActionNotice {
+        if NodeBridge.state-text != "": node-state := SelectableNotice {
             text: NodeBridge.state-text;
             font-size: Theme.body-size;
             min-width: 0px;
@@ -350,15 +340,15 @@ export component NodeForm inherits Rectangle {
     }
 }
 
-export component NodeScreen inherits Rectangle {
-    Flickable {
-        content-height: col.preferred-height;
-        col := VerticalLayout {
-            padding-top: 40px;
-            padding-bottom: 40px;
-            padding-left: 32px;
-            padding-right: 32px;
-            NodeForm { node-screen: true; }
-        }
+// The Node screen's page: a round page, which keeps a focused block and its
+// ring in view (D24-E30; walk 1 I-1).
+export component NodeScreen inherits RoundPage {
+    content-height: col.preferred-height;
+    col := VerticalLayout {
+        padding-top: 40px;
+        padding-bottom: 40px;
+        padding-left: 32px;
+        padding-right: 32px;
+        NodeForm { node-screen: true; }
     }
 }

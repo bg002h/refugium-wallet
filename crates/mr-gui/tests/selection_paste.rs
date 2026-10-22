@@ -101,6 +101,9 @@ fn selectable_text_middle_click_keeps_value() {
         );
     }
     h.set_value("bc1qNEWVALUE".into());
+    // `changed` handlers run at the event loop's next pass; this platform
+    // has no loop, so run that pass.
+    slint::platform::update_timers_and_animations();
     for name in COMPONENTS {
         assert_eq!(
             block(&h, name).accessible_value().as_deref(),

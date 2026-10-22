@@ -175,26 +175,39 @@ export component RoundPage inherits Flickable {
 // can be selected and copied from the keyboard, and shows the focus ring
 // while it has it (UI §5.5). One block is one Tab stop however many lines it
 // holds: one stop per line put about 168 stops between Create step 4's
-// "Copy all" and "Save as text file…" (walk1 I-1).
-export component SelectableText inherits Rectangle {
+// "Copy all" and "Save as text file…" (walk1 I-1). It keeps the look of the
+// text it replaces (font, size, colour; D24-E30), and always shows its
+// value: Slint 1.18.1's read-only TextInput still pastes the selection
+// clipboard on a middle-click, which also cuts the text's binding, so
+// `edited` sets the text back and a `changed` on the value sets it again
+// (walk2 r1 C-1). With `in-page` false (the status bar's block) focusing it
+// scrolls no page (D24-E32 (5)). Nothing hides the text cursor (D24-E32 (6)).
+export component SelectableText {
     in property <string> text;
     in property <length> font-size: Theme.body-min;
+    in property <string> font-family: Theme.mono;
+    in property <color> color: Theme.text;
+    in property <int> font-weight: 400;
+    in property <bool> in-page: true;
     // The selection's ends, for the harness's tests (SelectableHarness).
     out property <int> anchor: input.anchor-position-byte-offset;
     out property <int> cursor: input.cursor-position-byte-offset;
+    changed text => { input.text = root.text; }
     VerticalLayout {
         input := TextInput {
             text: root.text;
             read-only: true;
             single-line: false;
             wrap: word-wrap;
-            font-family: Theme.mono;
+            font-family: root.font-family;
             font-size: root.font-size;
-            color: Theme.text;
+            font-weight: root.font-weight;
+            color: root.color;
             accessible-role: AccessibleRole.text;
             accessible-label: root.text;
+            edited => { self.text = root.text; }
             changed has-focus => {
-                if (self.has-focus) {
+                if (self.has-focus && root.in-page) {
                     PanelFocus.y = self.absolute-position.y;
                     PanelFocus.h = self.height;
                     PanelFocus.serial += 1;
@@ -204,6 +217,62 @@ export component SelectableText inherits Rectangle {
     }
     if input.has-focus: FocusRing {
         x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
+        radius: 4px;
+    }
+}
+
+// An amber notice that can be selected (D24-E30): the icon and a selectable
+// text placed as ActionNotice places them (the icon 14 px at x 0, 2 px down;
+// the text from x 20 px), the text input as SelectableText's (one Tab stop,
+// its value kept through a middle-click). By default the amber notice; the
+// Connected line sets its own icon and look (D24-E32 (4)).
+export component SelectableNotice {
+    in property <string> text;
+    in property <string> icon: "M12 3 L22 20 H2 Z M12 9.5 V14 M12 16.8 V17.2";
+    in property <color> icon-color: Theme.amber;
+    in property <length> font-size: Theme.body-min;
+    in property <string> font-family: Theme.body;
+    in property <color> color: Theme.amber;
+    in property <int> font-weight: 400;
+    in property <bool> in-page: true;
+    min-height: max(16px, input.preferred-height);
+    preferred-height: max(16px, input.preferred-height);
+    min-width: 20px + input.min-width;
+    changed text => { input.text = root.text; }
+    Icon {
+        d: root.icon;
+        stroke: root.icon-color;
+        x: 0px;
+        width: 14px;
+        height: 14px;
+        y: 2px;
+    }
+    input := TextInput {
+        x: 20px;
+        y: 0px;
+        width: parent.width - 20px;
+        height: parent.height;
+        text: root.text;
+        read-only: true;
+        single-line: false;
+        wrap: word-wrap;
+        font-family: root.font-family;
+        font-size: root.font-size;
+        font-weight: root.font-weight;
+        color: root.color;
+        accessible-role: AccessibleRole.text;
+        accessible-label: root.text;
+        edited => { self.text = root.text; }
+        changed has-focus => {
+            if (self.has-focus && root.in-page) {
+                PanelFocus.y = self.absolute-position.y;
+                PanelFocus.h = self.height;
+                PanelFocus.serial += 1;
+            }
+        }
+    }
+    if input.has-focus: FocusRing {
+        x: input.x - 4px; y: -4px; width: input.width + 8px; height: root.height + 8px;
         radius: 4px;
     }
 }
@@ -257,6 +326,8 @@ export component PanelLines inherits Rectangle {
         alignment: start;
         for l in root.lines: PanelRow { line: l; }
     }
+    // Its value through a middle-click, as SelectableText (walk2 r1 C-1).
+    changed text => { input.text = root.text; }
     input := TextInput {
         x: 20px;
         y: 0px;
@@ -271,6 +342,7 @@ export component PanelLines inherits Rectangle {
         color: Theme.text;
         accessible-role: AccessibleRole.text;
         accessible-label: root.text;
+        edited => { self.text = root.text; }
         changed has-focus => {
             if (self.has-focus) {
                 PanelFocus.y = self.absolute-position.y;
@@ -321,6 +393,3 @@ export component MrPanel inherits VerticalLayout {
         wrap: word-wrap;
     }
 }
-
-// RED stub (walk-2 PR 1 S5a): the amber notice, selectable at S5a's GREEN.
-export component SelectableNotice inherits ActionNotice { }
