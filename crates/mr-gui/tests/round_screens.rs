@@ -809,6 +809,8 @@ fn round_screens_contrast() {
         ("amber", &["on-amber"]),
         // TickBox's checked box: its tick.
         ("ice", &["on-frost"]),
+        // Step 1's "Selected" chip (D24-E22).
+        ("ice-light", &["on-frost"]),
         ("network-ground", &["network-text"]),
     ];
     // The focus ring's inner ring, drawn only on a frost button (checked
@@ -819,6 +821,9 @@ fn round_screens_contrast() {
     let control_fills = ["frost", "frost-hover", "amber", "ice"];
     // Lines that only separate (UI §5.1: not a control and not text).
     let separators = ["line", "line-soft"];
+    // Decorations: step 1's 8 px heir dots ("decorative, the text carries
+    // the meaning", §8.3); no text is drawn on them.
+    let decorations = ["heir"];
     let mut grounds = BTreeSet::new();
     let mut texts = BTreeSet::new();
     let mut controls = BTreeSet::new();
@@ -862,10 +867,11 @@ fn round_screens_contrast() {
         }
     };
     // Text, 4.5:1, on every ground the round's screens draw text on.
-    for bg in grounds
-        .iter()
-        .filter(|g| !fill_names.contains(g.as_str()) && !separators.contains(&g.as_str()))
-    {
+    for bg in grounds.iter().filter(|g| {
+        !fill_names.contains(g.as_str())
+            && !separators.contains(&g.as_str())
+            && !decorations.contains(&g.as_str())
+    }) {
         for fg in texts.iter().filter(|f| !on_fill.contains(f.as_str())) {
             check("text", fg, bg, 4.5);
         }

@@ -12,7 +12,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use common::{by_label, has_label};
-use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementRoot};
 use mr_gui::clock::InstantClock;
 use mr_gui::shell;
 use mr_gui::ui::{AppWindow, CreateBridge, NodeBridge, RoundBridge, Route, ShellBridge};
@@ -237,11 +237,11 @@ fn create_screens_render_model() {
     let app = open_create(&sc);
     let b = app.global::<CreateBridge>();
     // Step 1: the presets, the header switch, Manual disabled with its reason.
-    for p in ["owner-heir", "2of3-heir", "3of5-2heirs"] {
+    for p in ["Owner and heir", "2-of-3 and heir", "3-of-5 and two heirs"] {
         assert!(common::shows_line(&app, p), "{p}");
     }
     assert!(
-        !common::shows_line(&app, "owner-heir-tr"),
+        !common::shows_line(&app, "Owner and heir (taproot)"),
         "Guided shows no -tr form"
     );
     assert!(common::shows_line(&app, "Guided"));
@@ -421,7 +421,7 @@ fn stop_8_inputs_disabled_during_mint() {
     assert!(has_label(&app, MINT_LINE), "step 1 shows Mint's line");
     disabled(AccessibleRole::Tab, "Guided");
     disabled(AccessibleRole::Tab, "Advanced");
-    disabled(AccessibleRole::Tab, "2of3-heir");
+    disabled(AccessibleRole::RadioButton, "2-of-3 and heir");
     // Step 2: rows, names, letters, the sibling tick.
     assert!(b.invoke_open_step(2));
     assert!(has_label(&app, MINT_LINE), "step 2 shows Mint's line");
@@ -817,4 +817,419 @@ fn ratify_item_34_save_dialog_waits_guided_text() {
     assert_eq!(b.get_save_message(), ADVANCED);
     assert!(has_label(&app, ADVANCED), "the dialog's Advanced wait text");
     assert!(!path.exists(), "written while the consent is unticked");
+}
+
+// ---- Walk-2 PR 2, S6: step 1's cards (D24-E22) -------------------------------
+
+const C_PANEL: slint::Color = slint::Color::from_rgb_u8(0x0B, 0x16, 0x28);
+const C_PANEL_RAISED: slint::Color = slint::Color::from_rgb_u8(0x12, 0x28, 0x4A);
+const C_CONTROL_EDGE: slint::Color = slint::Color::from_rgb_u8(0x5F, 0x80, 0xAE);
+const C_LINE: slint::Color = slint::Color::from_rgb_u8(0x16, 0x29, 0x4A);
+const C_ICE: slint::Color = slint::Color::from_rgb_u8(0x7C, 0xC4, 0xFF);
+const C_ICE_LIGHT: slint::Color = slint::Color::from_rgb_u8(0x9D, 0xD3, 0xFF);
+const C_HEIR: slint::Color = slint::Color::from_rgb_u8(0xC9, 0xB6, 0xF2);
+const C_FROST: slint::Color = slint::Color::from_rgb_u8(0xCF, 0xE9, 0xFF);
+const C_ON_FROST: slint::Color = slint::Color::from_rgb_u8(0x05, 0x21, 0x3F);
+
+/// The step 1 cards on screen: (label, x, y, width, height, checked,
+/// description), in reading order.
+fn shape_cards(app: &AppWindow) -> Vec<(String, f32, f32, f32, f32, bool, String)> {
+    let mut v: Vec<_> = ElementHandle::find_by_element_type_name(app, "ShapeCard")
+        .map(|e| {
+            let (p, s) = (e.absolute_position(), e.size());
+            (
+                e.accessible_label().unwrap_or_default().to_string(),
+                p.x,
+                p.y,
+                s.width,
+                s.height,
+                e.accessible_checked().unwrap_or(false),
+                e.accessible_description().unwrap_or_default().to_string(),
+            )
+        })
+        .collect();
+    v.sort_by(|a, b| a.2.total_cmp(&b.2).then(a.1.total_cmp(&b.1)));
+    v
+}
+
+/// The box drawn at a card's own rect (its frame).
+fn frame_of(
+    app: &AppWindow,
+    card: &(String, f32, f32, f32, f32, bool, String),
+) -> Option<common::BoxItem> {
+    common::boxes(app.window()).into_iter().find(|b| {
+        b.types.iter().any(|t| t == "ShapeCard")
+            && (b.rect.0 - card.1).abs() < 0.5
+            && (b.rect.1 - card.2).abs() < 0.5
+    })
+}
+
+#[test]
+fn create_step1_cards_on_screen() {
+    use refugium_view::create::cards::preset_card;
+    use refugium_view::dashboard::format::{Dating, Tip};
+    let sc = script();
+    let app = open_create(&sc);
+    let b = app.global::<CreateBridge>();
+    let dating = Dating::Live(Tip {
+        height: 324_700,
+        time: i64::try_from(now()).unwrap() - 660,
+    });
+    let mut failures = Vec::new();
+    let cards = shape_cards(&app);
+    let titles: Vec<&str> = cards.iter().map(|c| c.0.as_str()).collect();
+    assert_eq!(
+        titles,
+        ["Owner and heir", "2-of-3 and heir", "3-of-5 and two heirs"]
+    );
+    for (c, name) in cards.iter().zip(["owner-heir", "2of3-heir", "3of5-2heirs"]) {
+        let want = preset_card(name, dating).unwrap().spoken;
+        if c.6 != want {
+            failures.push(format!("{}: described {:?}, not {want:?}", c.0, c.6));
+        }
+        if c.5 {
+            failures.push(format!("{}: checked at rest", c.0));
+        }
+        match frame_of(&app, c) {
+            Some(f)
+                if f.background == C_PANEL
+                    && (f.border_width - 1.0).abs() < 0.01
+                    && f.border_color == C_CONTROL_EDGE
+                    && (f.radius - 16.0).abs() < 0.01 => {}
+            other => failures.push(format!("{} at rest: {other:?}", c.0)),
+        }
+    }
+    let roles: Vec<Option<AccessibleRole>> =
+        ElementHandle::find_by_element_type_name(&app, "ShapeCard")
+            .map(|e| e.accessible_role())
+            .collect();
+    assert!(
+        roles
+            .iter()
+            .all(|r| *r == Some(AccessibleRole::RadioButton)),
+        "{roles:?}"
+    );
+    let items = common::text_items(app.window());
+    for p in ["owner-heir", "2of3-heir", "3of5-2heirs"] {
+        let blurb = preset_card(p, dating).unwrap().blurb;
+        match items.iter().find(|t| t.text == blurb) {
+            Some(t) if (t.line_height_factor.unwrap_or(1.0) - 1.5 / 1.3).abs() <= 0.001 => {}
+            other => failures.push(format!("{p}'s blurb: {other:?}")),
+        }
+    }
+    // Pressing "2-of-3 and heir" checks it.
+    by_role(&app, AccessibleRole::RadioButton, "2-of-3 and heir")
+        .unwrap()
+        .invoke_accessible_default_action();
+    settle(&app);
+    let chosen: Vec<String> = slint::Model::iter(&b.get_presets())
+        .filter(|p| p.selected)
+        .map(|p| p.name.to_string())
+        .collect();
+    assert_eq!(chosen, ["2of3-heir"]);
+    let cards = shape_cards(&app);
+    let c = cards.iter().find(|c| c.0 == "2-of-3 and heir").unwrap();
+    if !c.5 {
+        failures.push("2-of-3 and heir not checked".to_owned());
+    }
+    match frame_of(&app, c) {
+        Some(f)
+            if f.background == C_PANEL_RAISED
+                && (f.border_width - 1.0).abs() < 0.01
+                && f.border_color == C_ICE => {}
+        other => failures.push(format!("the chosen card's frame: {other:?}")),
+    }
+    let glow = common::shadows(app.window()).into_iter().find(|s| {
+        s.ancestors.iter().chain(&s.types).any(|t| t == "ShapeCard") && (s.rect.1 - c.2).abs() < 0.5
+    });
+    match glow {
+        Some(s)
+            if (s.blur - 28.0).abs() < 0.01
+                && s.offset == (0.0, 0.0)
+                && s.color.red() == C_ICE.red()
+                && s.color.green() == C_ICE.green()
+                && s.color.blue() == C_ICE.blue()
+                && (f32::from(s.color.alpha()) / 255.0 - 0.22).abs() < 0.01 => {}
+        other => failures.push(format!("the chosen card's glow: {other:?}")),
+    }
+    let items = common::text_items(app.window());
+    let inside = |t: &common::TextItem| {
+        t.rect.0 >= c.1 - 0.5
+            && t.rect.1 >= c.2 - 0.5
+            && t.rect.0 + t.rect.2 <= c.1 + c.3 + 0.5
+            && t.rect.1 + t.rect.3 <= c.2 + c.4 + 0.5
+    };
+    let title = items
+        .iter()
+        .find(|t| inside(t) && t.text == "2-of-3 and heir");
+    let chip = items.iter().find(|t| inside(t) && t.text == "Selected");
+    match (title, chip) {
+        (Some(t), Some(ch)) => {
+            if t.family.as_deref() != Some("Cinzel") || t.size != Some(19.0) {
+                failures.push(format!("the title's look: {t:?}"));
+            }
+            if ch.rect.0 < t.rect.0 + t.rect.2 - 0.5
+                || ch.family.as_deref() != Some("IBM Plex Sans")
+                || ch.size != Some(12.0)
+                || ch.weight != Some(600)
+                || ch.color != C_ON_FROST
+            {
+                failures.push(format!("the chip: {ch:?}"));
+            }
+            let ground = common::boxes(app.window()).into_iter().find(|bx| {
+                bx.rect.0 <= ch.rect.0
+                    && bx.rect.1 <= ch.rect.1
+                    && bx.rect.0 + bx.rect.2 >= ch.rect.0 + ch.rect.2
+                    && bx.rect.1 + bx.rect.3 >= ch.rect.1 + ch.rect.3
+                    && bx.background == C_ICE_LIGHT
+            });
+            if ground.is_none() {
+                failures.push("no ice-light ground under the chip".to_owned());
+            }
+        }
+        other => failures.push(format!("the title and chip: {other:?}")),
+    }
+    // Its parts top to bottom, a dot per line.
+    let card = preset_card("2of3-heir", dating).unwrap();
+    let mut order = vec![card.blurb.to_owned()];
+    order.extend(card.lines.iter().map(|l| l.text.clone()));
+    order.push(card.description.to_owned());
+    let ys: Vec<Option<f32>> = order
+        .iter()
+        .map(|t| {
+            items
+                .iter()
+                .find(|i| inside(i) && &i.text == t)
+                .map(|i| i.rect.1)
+        })
+        .collect();
+    if ys.iter().any(Option::is_none) || ys.windows(2).any(|w| w[0] >= w[1]) {
+        failures.push(format!(
+            "the card's parts out of order: {order:?} at {ys:?}"
+        ));
+    }
+    let dots: Vec<common::BoxItem> = common::boxes(app.window())
+        .into_iter()
+        .filter(|bx| {
+            (bx.rect.2 - 8.0).abs() < 0.01
+                && (bx.rect.3 - 8.0).abs() < 0.01
+                && bx.rect.0 >= c.1
+                && bx.rect.1 >= c.2
+                && bx.rect.1 <= c.2 + c.4
+        })
+        .collect();
+    for (line, want) in card.lines.iter().zip([C_ICE, C_HEIR]) {
+        let y = items
+            .iter()
+            .find(|i| inside(i) && i.text == line.text)
+            .map(|i| (i.rect.1, i.rect.1 + i.rect.3));
+        let dot = y.and_then(|(t, bt)| {
+            dots.iter()
+                .find(|d| d.rect.1 >= t - 0.5 && d.rect.1 + d.rect.3 <= bt + 0.5)
+        });
+        if dot.is_none_or(|d| d.background != want) {
+            failures.push(format!("{:?}'s dot: {dot:?}", line.text));
+        }
+    }
+    if !has_label(
+        &app,
+        &preset_card("3of5-2heirs", dating)
+            .unwrap()
+            .heir_note
+            .unwrap(),
+    ) {
+        failures.push("no heir-1 line on the 3-of-5 card".to_owned());
+    }
+    // The cards' texts are no Tab stops; no text holds "plate".
+    let mut stops = Vec::new();
+    app.root_element().visit_descendants(|e| {
+        if e.accessible_role()
+            .is_some_and(|r| common::INTERACTIVE.contains(&r))
+        {
+            stops.push(e.accessible_label().unwrap_or_default().to_string());
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    });
+    for t in order.iter().chain([&card.title]) {
+        if t != &card.title && stops.contains(t) {
+            failures.push(format!("{t:?} is a Tab stop"));
+        }
+    }
+    let plate: Vec<String> = common::text_items(app.window())
+        .into_iter()
+        .filter(|t| t.text.to_lowercase().contains("plate") && t.within("Step1"))
+        .map(|t| t.text)
+        .collect();
+    if !plate.is_empty() {
+        failures.push(format!("step 1 says \"plate\": {plate:?}"));
+    }
+    // Advanced: six cards, each -tr after its wsh form.
+    b.invoke_set_advanced(true);
+    settle(&app);
+    let titles: Vec<String> = shape_cards(&app).into_iter().map(|c| c.0).collect();
+    if titles.len() != 6
+        || titles.iter().position(|t| t == "Owner and heir (taproot)")
+            != titles
+                .iter()
+                .position(|t| t == "Owner and heir")
+                .map(|i| i + 1)
+    {
+        failures.push(format!("Advanced: {titles:?}"));
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_step1_cards_per_row() {
+    let sc = script();
+    let app = open_create(&sc);
+    let mut failures = Vec::new();
+    for (w, column, per_row) in [
+        (576.0, 536.0, 2usize),
+        (575.0, 535.0, 1),
+        (1156.0, 812.0, 3),
+        (1155.0, 811.0, 2),
+        (1890.0, 1546.0, 3),
+    ] {
+        app.window().set_size(slint::LogicalSize::new(w, 2000.0));
+        settle(&app);
+        // The step's content column: the page title fills it.
+        let grid = ElementHandle::find_by_element_type_name(&app, "PageTitle")
+            .next()
+            .map(|g| g.size().width);
+        if grid.is_none_or(|g| (g - column).abs() > 0.5) {
+            failures.push(format!("{w}: the content column {grid:?}, not {column}"));
+            continue;
+        }
+        let cards = shape_cards(&app);
+        let mut rows: Vec<Vec<(String, f32, f32, f32, f32, bool, String)>> = Vec::new();
+        for c in cards {
+            match rows.last_mut() {
+                Some(r) if (r[0].2 - c.2).abs() < 0.5 => r.push(c),
+                _ => rows.push(vec![c]),
+            }
+        }
+        if rows[0].len() != per_row {
+            failures.push(format!("{w}: {} cards a row, not {per_row}", rows[0].len()));
+        }
+        for (i, r) in rows.iter().enumerate() {
+            let h = r.iter().map(|c| c.4).fold(0.0, f32::max);
+            for (j, c) in r.iter().enumerate() {
+                if (c.3 - r[0].3).abs() > 0.5 || (c.4 - h).abs() > 0.5 {
+                    failures.push(format!("{w}: row {i} card {j} {}x{}", c.3, c.4));
+                }
+                if j > 0 && (c.1 - (r[j - 1].1 + r[j - 1].3) - 16.0).abs() > 0.5 {
+                    failures.push(format!("{w}: row {i} cards {j} not 16 px apart"));
+                }
+            }
+            if i > 0 {
+                let prev = &rows[i - 1];
+                let gap = r[0].2 - (prev[0].2 + prev[0].4);
+                if (gap - 16.0).abs() > 0.5 {
+                    failures.push(format!("{w}: rows {i} {gap} px apart"));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_step1_pills_on_screen() {
+    let sc = script();
+    let app = open_create(&sc);
+    let b = app.global::<CreateBridge>();
+    let mut failures = Vec::new();
+    let group = common::boxes(app.window())
+        .into_iter()
+        .find(|bx| bx.types.iter().any(|t| t == "PillGroup"));
+    match &group {
+        Some(g)
+            if g.background == C_PANEL
+                && (g.border_width - 1.0).abs() < 0.01
+                && g.border_color == C_LINE
+                && (g.radius - 12.0).abs() < 0.01 => {}
+        other => failures.push(format!("the pill group: {other:?}")),
+    }
+    let tab = |label: &str| by_role(&app, AccessibleRole::Tab, label);
+    for (label, chosen) in [("Guided", true), ("Advanced", false)] {
+        let Some(t) = tab(label) else {
+            failures.push(format!("no {label} tab"));
+            continue;
+        };
+        let (p, s) = (t.absolute_position(), t.size());
+        if (s.height - 44.0).abs() > 0.5 {
+            failures.push(format!("{label} {} px high", s.height));
+        }
+        if let Some(g) = &group {
+            if (p.x - g.rect.0 - 4.0).abs() > 0.5 && label == "Guided" {
+                failures.push(format!("the group's padding: {} to {}", g.rect.0, p.x));
+            }
+        }
+        let fill = common::boxes(app.window()).into_iter().find(|bx| {
+            bx.types.iter().any(|t| t == "Pill")
+                && (bx.rect.0 - p.x).abs() < 0.5
+                && (bx.rect.1 - p.y).abs() < 0.5
+        });
+        let text = common::text_items(app.window())
+            .into_iter()
+            .find(|t| t.text == label && t.within("Pill"));
+        if chosen
+            && (fill.as_ref().is_none_or(|f| f.background != C_FROST)
+                || text.as_ref().is_none_or(|t| t.color != C_ON_FROST))
+        {
+            failures.push(format!("{label} chosen: {fill:?} {text:?}"));
+        }
+    }
+    let manual = ElementHandle::find_by_accessible_label(&app, "Manual")
+        .find(|e| e.accessible_role() == Some(AccessibleRole::Tab));
+    match manual {
+        Some(m)
+            if (m.computed_opacity() - 0.5).abs() < 0.01
+                && m.accessible_enabled() == Some(false) =>
+        {
+            let reason = common::text_items(app.window())
+                .into_iter()
+                .find(|t| t.text == create::MANUAL_REASON && !t.within("Pill"));
+            match (reason, &group) {
+                (Some(r), Some(g))
+                    if r.rect.1 >= g.rect.1 + g.rect.3
+                        && r.family.as_deref() == Some("IBM Plex Sans")
+                        && r.size == Some(14.0) => {}
+                (r, _) => failures.push(format!("Manual's reason: {r:?}")),
+            }
+        }
+        other => failures.push(format!(
+            "Manual: {:?}",
+            other.map(|m| (m.computed_opacity(), m.accessible_enabled()))
+        )),
+    }
+    b.invoke_set_advanced(true);
+    settle(&app);
+    for label in ["none", "classic"] {
+        let Some(t) = tab(label) else {
+            failures.push(format!("no slot-table pill {label}"));
+            continue;
+        };
+        let p = t.absolute_position();
+        let fill = common::boxes(app.window()).into_iter().find(|bx| {
+            bx.types.iter().any(|t| t == "Pill")
+                && (bx.rect.0 - p.x).abs() < 0.5
+                && (bx.rect.1 - p.y).abs() < 0.5
+        });
+        let at_rest = label == "classic";
+        if at_rest
+            && fill.as_ref().is_none_or(|f| {
+                f.background != C_PANEL
+                    || (f.border_width - 1.0).abs() > 0.01
+                    || f.border_color != C_CONTROL_EDGE
+            })
+        {
+            failures.push(format!("slot-table pill {label} at rest: {fill:?}"));
+        }
+        if !at_rest && fill.as_ref().is_none_or(|f| f.background != C_FROST) {
+            failures.push(format!("slot-table pill {label} chosen: {fill:?}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

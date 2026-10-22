@@ -414,3 +414,38 @@ pub fn paths(window: &slint::Window) -> Vec<PathItem> {
     root.visit_descendants(&mut visit);
     out
 }
+
+/// One drop shadow (a `BoxShadow` item): its place, blur, offsets, colour,
+/// and the element types of its ancestors.
+#[derive(Clone, Debug)]
+pub struct ShadowItem {
+    pub rect: (f32, f32, f32, f32),
+    pub blur: f32,
+    pub offset: (f32, f32),
+    pub color: slint::Color,
+    pub types: Vec<String>,
+    pub ancestors: Vec<String>,
+}
+
+/// Every drop shadow in the window's tree.
+pub fn shadows(window: &slint::Window) -> Vec<ShadowItem> {
+    use i_slint_core::items::BoxShadow;
+    let root = ItemRc::new_root(WindowInner::from_pub(window).component());
+    let mut out = Vec::new();
+    let mut visit = |item: &ItemRc| {
+        if let Some(b) = item.downcast::<BoxShadow>() {
+            let b = b.as_pin_ref();
+            out.push(ShadowItem {
+                rect: rect_of(item),
+                blur: b.blur().get(),
+                offset: (b.offset_x().get(), b.offset_y().get()),
+                color: b.color(),
+                types: element_types(item),
+                ancestors: ancestors_of(item),
+            });
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    };
+    root.visit_descendants(&mut visit);
+    out
+}
