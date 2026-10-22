@@ -2152,13 +2152,21 @@ fn create_step3_page_on_screen() {
         .iter()
         .find(|t| t.text == create::OTHER_CARDS_TEXT)
         .map(|t| t.rect.1);
-    let tick = by_role(&app, AccessibleRole::Checkbox, TICK).map(|e| e.absolute_position().y);
+    let tick_el = by_role(&app, AccessibleRole::Checkbox, TICK);
+    let tick = tick_el.as_ref().map(|e| e.absolute_position().y);
+    // Nothing of the step below the tick's bottom (its own check mark is
+    // inside it).
+    let tick_bottom = tick_el
+        .as_ref()
+        .map_or(0.0, |e| e.absolute_position().y + e.size().height);
     match (wait, title, text, tick) {
         (Some(w), Some(a), Some(c), Some(t)) if w < a && a < c && c < t => {
             let page = of_type(&app, "RoundPage");
             let below: Vec<String> = common::text_items(app.window())
                 .into_iter()
-                .filter(|i| i.within("Step3") && i.rect.1 > t + 0.5 && i.color.alpha() > 0)
+                .filter(|i| {
+                    i.within("Step3") && i.rect.1 > tick_bottom + 0.5 && i.color.alpha() > 0
+                })
                 .map(|i| i.text)
                 .collect();
             if !below.is_empty() || page.is_empty() {
