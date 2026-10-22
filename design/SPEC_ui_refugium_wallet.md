@@ -287,7 +287,7 @@
 > `ui-spec-d24-r1-create-balance-send-deferred-minors`).
 > **Draft 24 erratum D24-E1** (Brian's ruling MR-1, 2026-10-19, from the GUI plan's
 > Mint rulings fold; record `design/agent-reports/gui-plan-d24-mint-rulings.md`).
-> Draft 24 stays frozen; D24-E1 to D24-E17 and D24-E30 are its only changes, each
+> Draft 24 stays frozen; D24-E1 to D24-E17, D24-E30 and D24-E32 are its only changes, each
 > marked in the text with its id (D24-E18 to D24-E29 and D24-E31 are reserved for the
 > later signet walk 2 fix PRs and are not written yet):
 > D24-E1 (MR-1; §8.3 "Consents at step 4", §4.2.1 "No background watching" and "One
@@ -549,6 +549,88 @@
 > (walk2 r1 C-1), with pages still panning on a drag (walk2 r1 I-1, PROVISIONAL P-18b). Why: Brian 2026-10-21, "text on screen must be
 > selectable for copy and paste" (W-42), with walk 1 I-1's limit of one Tab stop per
 > block.
+> **Walk-2 PR 1's open points: erratum D24-E32** (PROVISIONAL owed-to-brian, every
+> item: decided by an Opus agent under Brian's autonomy grant through walk-2 PR 3,
+> 2026-10-21, and not yet ruled by Brian; FOLLOWUPS `walk2-fix-provisional`, OP-1 to
+> OP-20; record `design/agent-reports/walk2-pr1-plan-decide.md`; the points are the
+> plan's, `design/PLAN_walk2_pr1.md` "Open points"). Each item takes, in this order,
+> what the app's screens already do, what fails closed, and the smaller build. §4.2.1
+> and §5.5 carry each item where it applies, marked [D24-E32 (n)].
+> D24-E32 (1) (OP-1; review r1 M-2): when the start-up try ends while the Node screen
+> is shown, the place "Continue to <place>" opens stays the one recorded when the Node
+> screen opened. Why: the Node screen did not open again, and a reset would send a
+> holder who came from Create or Restore to the start screen.
+> (2) (OP-2; review r2 M-3): the focus moves to "Continue to <place>" only when the
+> Node screen is shown as the Connect gives Synced; after the holder has left it, no
+> focus moves, then or later. Why: a move on the screen the holder went to takes the
+> focus from under them, and while Synced no screen offers the Node screen's opener,
+> so a deferred move would rarely land.
+> (3) (OP-3; review r1 M-3): `cookie-paths`' lines. Refugium ends each line it writes,
+> the last included, with `\n`. Reading, a line ends at `\n` and a `\r` just before it
+> is dropped; the last line counts with or without `\n`; a blank line, a line holding
+> a `\r` and a line equal to an earlier one are skipped; a file that is not valid
+> UTF-8 is a file that cannot be read. A line break in a path is `\n` or `\r`. Why:
+> Rust's `str::lines` reads so (the smaller build), a file saved from a Windows editor
+> still reads, and a skipped line costs at most a remembered path.
+> (4) (OP-4; review r2 M-4): the Connected line's check mark is the app's own,
+> `M5 12l5 5 9-10` (`WizIcons.check`, drawn by the Create rail's done steps), 14 px,
+> stroke `ice`, placed as an amber notice's icon (`ActionNotice`: 2 px down, the text
+> 20 px to its right); the text is Plex Sans, `body-size`, `text`. Why: the app
+> already draws its check mark with that path (r2's `M5 12.5 L10 17.5 L19 7` would be
+> a second one), and the line takes the place of the state's text, which every other
+> state shows as an amber notice of `body-size`.
+> (5) (OP-5; review r2 M-1, its fix text): the status bar's block is outside the page:
+> focusing it does not scroll the page. Why: the page would scroll toward a block
+> that is not in it.
+> (6) (OP-6; review r1 N-3): a focused block shows the text cursor as Slint draws it;
+> nothing hides it (no code). Why: the cursor marks where Shift and the arrow keys
+> start a selection, which a read-only `TextInput` still makes (`i-slint-core` 1.18.1
+> `items/text.rs` L1033-1043 move the cursor with no read-only check).
+> (7) to (18) (OP-7 to OP-18; the round screens' texts §5.5 left to Brian): one rule,
+> written in §5.5. A text is a block when it holds this setup's, this node's or this
+> session's own value or result; a text of a fixed kind (§5.5 lists them) is not, nor
+> is a line redrawn from the clock; consecutive lines of one list that share one look
+> are one block, and each amber notice is its own block with its icon. Why: the holder
+> copies values and results, not the screen's own wording; a reason under a disabled
+> control is already that control's spoken description; a line redrawn every second
+> loses a selection at each redraw; a list joined into one block is one Tab stop
+> (walk 1 I-1, review r1's design concern), and an amber notice keeps its icon by
+> staying whole. Each text's answer:
+> (7) a list of amber notices (refusals, leads, a panel's top lines, Receive's amber
+> block, Send's result lines): one block per notice.
+> (8) a reason under a disabled button or choice: not a block.
+> (9) the running job's or an mr call's line, wherever it shows: not a block (a hint,
+> as on the Node form).
+> (10) legend lines (under each panel; Create step 3's path legend): not blocks.
+> (11) preset descriptions, the letter hint, Create step 5's mk1 note and Receive's
+> "Shown until …": not blocks.
+> (12) Balance's read line and Core line, and Send's saved lines (one block): blocks;
+> the elapsed-time lines (Balance, Restore step 6, Send): not blocks.
+> (13) Restore step 6's state name: not a block (a state's name, as the status bar's).
+> (14) Create step 5's plate-plan tokens, kit lines and checklist lines: one block per
+> list; Create step 2's participant token (its row's label, beside the role choices)
+> and letter table (the same for every setup): not blocks.
+> (15) Balance: each member's label is one block, and its "Confirmed: <amount>" and
+> "Unconfirmed: <amount>" are one block, on one line as today, three spaces between
+> them; Send's From list (tick boxes labelled "<label>: <sum>") holds control labels,
+> not blocks. That is two Tab stops per member shown; members with no funds stay
+> under their fold.
+> (16) the save dialog's replace question and the close question: not blocks (the
+> path the replace question names is in the dialog's own field).
+> (17) the status bar's network band and its tagline: not blocks.
+> (18) Create step 3's waiting path line and Send's "No member has confirmed funds
+> yet.": not blocks (waiting texts).
+> (19) (OP-19): the line "Network: signet" has a note's look (Plex Sans, `body-min`,
+> `text-muted`); the first-run line is body text (Plex Sans, `body-size`, `text`),
+> with no icon and not amber; the heading "Cookie files that worked before:" has a
+> field label's look (Plex Sans, `body-min`, `text-muted`) and is not a block. Why:
+> amber is only for what needs the holder to act, and the state's text under Connect,
+> amber, carries U1's actions; the other two take the form's notes' and labels' looks.
+> (20) (OP-20; review r1 N-4): a remembered path's row is the path on its own line, as
+> wide as the column, then "Use this file" and "Forget" under it, from the column's
+> left edge. Why: beside the path, a wrapping path is measured at the row's width
+> (`shell.slint`'s `Footer` comment), and §4.2.1 "Layout" wraps every text inside the
+> column.
 > **Build impact (walk-2 PR 1)**, one FOLLOWUPS line each (`walk2-pr1-build-impact`,
 > status `owed-to-build`):
 > 1. D24-E13: the Node form's column width, wrapping and order (`ui/round/node.slint`
@@ -898,34 +980,45 @@ challenge", below). "Show details" is a button, spoken as a button that can expa
 is collapsed, which becomes "Hide details" (expanded) when pressed and shows the signet
 challenge line under it; pressed again, it hides the line and reads "Show details". It is
 closed when Refugium starts, keeps its state for the session and makes no call. ("Network:
-signet" and the challenge under "Show details" are PROVISIONAL owed-to-brian, P-4.)
+signet" and the challenge under "Show details" are PROVISIONAL owed-to-brian, P-4.) The
+line "Network: signet" has a note's look (Plex Sans, `body-min`, `text-muted`) [D24-E32 (19)].
 
 **Connected** [D24-E16]. While the node state is Synced, the form shows under Connect,
 after a check-mark icon in `ice`: "Connected to Bitcoin Core <major>.<minor> on signet,
 synced to block <blocks>.", where `<major>.<minor>` is the latest Connect's
 `getnetworkinfo` `version` as check 4's text writes it (310100 is 31.1) and `<blocks>`
 the latest Connect's tip height (`getblockchaininfo` `blocks`) with thousands separators
-(327,410). On the Node screen, but not on Restore step 1 (Restore's own Continue goes on
+(327,410). The check mark is the app's own (`M5 12l5 5 9-10`), 14 px, stroke `ice`, placed
+as an amber notice's icon, and the text is Plex Sans, `body-size`, `text` [D24-E32 (4)].
+On the Node screen, but not on Restore step 1 (Restore's own Continue goes on
 from there), a primary button follows it: "Continue to <place>", which opens the screen
 that was shown when the Node screen opened. It makes no call itself; the screen it opens
 does what opening it does (opening Balance or Receive reads, §12.2). The Node screen opens
 from the start screen ("Connect to your node"), from the "Connect to your node" of Create
 steps 3 and 4, Balance, Receive and Send, and after the start-up try (rows N3 to N5) from
-whichever screen is shown when that try ends. The labels: the start screen, "Continue to
+whichever screen is shown when that try ends; when that try ends while the Node screen is
+shown, the place stays the one recorded when it opened [D24-E32 (1)]. The labels: the start screen, "Continue to
 the start screen"; Create (§8.3), "Continue to Create a setup"; Restore (§12.1), "Continue
 to Open a setup from its plates"; Balance, "Continue to Balance"; Receive, "Continue to
 Receive"; Send, "Continue to Send"; any other screen, "Continue to the start screen", and
 the button opens the start screen. Create and Restore keep their step and every entry
 through the round trip. When a Connect started on the Node screen (its Connect or its
 Retry) gives Synced, the keyboard focus moves to "Continue to <place>"; while the node is
-Synced, Connect is drawn as a secondary button. (The Connected line and the labels are
-PROVISIONAL owed-to-brian, P-2.)
+Synced, Connect is drawn as a secondary button. The focus moves only when the Node screen
+is shown as that Connect gives Synced; after the holder has left it, no focus moves, then
+or later [D24-E32 (2)]. (The Connected line and the labels are PROVISIONAL owed-to-brian,
+P-2.)
 
 **Remembered cookie files** [D24-E17] (Brian 2026-10-21: "We should remember all
 previously successful cookie paths"). The file `cookie-paths` in Refugium's config folder
 (the scan record's folder, §12.1 "The scan record") holds every cookie-file path a
 Connect used when it gave Synced, most recent first. Its first line is `refugium cookie
-paths 1`; then one path per line, as the Connect used it, no two equal. When a Connect
+paths 1`; then one path per line, as the Connect used it, no two equal. Each line, the
+last included, ends in `\n` when Refugium writes it. Reading, a line ends at `\n` and a `\r`
+just before it is dropped; the last line counts with or without `\n`; a blank line, a line
+holding a `\r` and a line equal to an earlier one are skipped; a file that is not valid
+UTF-8 is a file that cannot be read. A line break in a path is `\n` or `\r` [D24-E32 (3)].
+When a Connect
 gives Synced (row N2; the start-up try too), its path moves to the top of the list,
 added if absent; Refugium creates the config folder when it is missing, writes
 `cookie-paths.tmp` beside the file, then renames it over `cookie-paths`. It takes no lock:
@@ -940,7 +1033,10 @@ but "Forget".
 Under Cookie file, while the list holds a path other than the field's text, the form shows
 "Cookie files that worked before:", then one row per such path, most recent first: the
 path (selectable, §5.5 [D24-E30]; Plex Mono, breaking anywhere), a button "Use this file"
-(spoken "Use <path>") and a button "Forget" (spoken "Forget <path>"). "Use this file" puts
+(spoken "Use <path>") and a button "Forget" (spoken "Forget <path>"). The path is on its
+own line, as wide as the column, and the two buttons are under it, from the column's left
+edge [D24-E32 (20)]. The heading has a field label's look (Plex Sans, `body-min`,
+`text-muted`) and is not selectable [D24-E32 (19)]. "Use this file" puts
 the path in Cookie file as an edit, as if the holder had typed it: it makes no call (the
 holder presses Connect; while Synced, the field's note "Not used until you press
 Connect." shows when the path differs from the latest Connect's). "Forget" removes the path from the list and the file, and makes no call. Both are
@@ -949,7 +1045,8 @@ disabled while a job runs, as the fields are ("One Core job at a time", below). 
 **The first-run line.** When no cookie file was remembered when Refugium started and the
 start-up try gave Node not reachable with reason U1, the form shows above "Network:
 signet": "Refugium needs your Bitcoin Core node, running on signet on this computer. It did
-not find the node's cookie file where Bitcoin Core keeps it by default." It goes when the
+not find the node's cookie file where Bitcoin Core keeps it by default." It is body text
+(Plex Sans, `body-size`, `text`), with no icon and not amber [D24-E32 (19)]. It goes when the
 next Connect starts. (PROVISIONAL owed-to-brian, P-5.)
 
 **Which values a job uses** (review r1 I-3). A Connect uses the Node screen's Port and
@@ -3140,14 +3237,27 @@ Address's value, Sign in with's value, the line "Network: signet", the first-run
 Port's refusal, each remembered cookie-file path, the state's text, the Connected line and
 the signet challenge line; the field notes "Not used until you press Connect." and the
 running job's line are hints, not selectable. The status bar's state text is one
-selectable block; its state name is not. On every other round screen, a text that is not
+selectable block; its state name is not. The status bar's block is outside the page:
+focusing it does not scroll the page [D24-E32 (5)]. On every other round screen, a text that is not
 plainly one of the kinds above is a stop to Brian, not the implementer's choice [walk2 r1 I-3].
+The texts that stop named are decided by one rule [D24-E32 (7) to (18)]: a text is a block
+when it holds this setup's, this node's or this session's own value or result (a value, a
+state text, a notice, a refusal, a result line holding a value, a kit or checklist line mr
+printed). It is not a block when it is a title, an intro, a description, a legend, a note, a
+hint, a reason under a disabled control (the control speaks it as its description), the
+running job's or an mr call's line, a waiting text, a dialog's question, a state's name, the
+network band, the tagline, a control's label, a row's label beside its controls or a table
+that is the same for every setup, or a line redrawn from the clock (an elapsed-time
+display). Consecutive lines of one list that share one look are one block; each amber
+notice is its own block, with its icon. D24-E32 lists each text's answer.
 A block keeps the font, size, colour and icon the text has today (an amber notice stays
 amber, with its icon; a body-font text stays body font); only the element under it
 changes [walk2 r1 I-3]. A field the holder types in is selectable already and stays as
 it is. Secret fields and secret displays (§10.1) are never selectable. A selectable block
 is one read-only text input holding all its lines: one Tab stop per block, never one per
-line (walk 1 I-1), with the focus ring while it is focused. A block always shows its
+line (walk 1 I-1), with the focus ring while it is focused. A focused block also shows the
+text cursor, where Shift and the arrow keys start a selection; nothing hides it
+[D24-E32 (6)]. A block always shows its
 value: nothing the holder does changes its text [walk2 r1 C-1]. Slint 1.18.1's read-only
 `TextInput` still pastes on a middle-button click (Linux's primary selection:
 `i-slint-core` `items/text.rs` L954-968, `paste_clipboard` then `insert`, L1943-1987, with
