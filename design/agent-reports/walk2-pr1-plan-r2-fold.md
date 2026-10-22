@@ -1,4 +1,4 @@
-# Walk-2 PR 1 plan, r2 fold (`design/PLAN_walk2_pr1.md`, fold commit 8d55252)
+# Walk-2 PR 1 plan, r2 fold (`design/PLAN_walk2_pr1.md`, fold commits 8d55252 and b1a6e0b)
 
 - Author: Opus, high effort, under Brian's autonomy grant (2026-10-21). Brief: coordinator
   `briefs/walk2-pr1-plan-r2-fold.md`. Input: `design/agent-reports/walk2-pr1-plan-r2.md`
@@ -119,15 +119,15 @@ where it converts (S5b).
 ## Machine checks run (output pasted)
 
 ```
-$ bash scripts/plan-gate-walk2-pr1.sh        (exit 0, at 8d55252's tree)
+$ bash scripts/plan-gate-walk2-pr1.sh        (exit 0, at b1a6e0b, clean tree)
 PASS checker: plan-walk2-pr1-check: 64 passed, 0 failed
 PASS witnesses: 116 map lines anchored in their rows; all 105 Catches items and every Build mutant witnessed
 PASS existing G9 ('== Some("Text")'): 1 hits in 1 files, all listed
 PASS existing G10 ('"ActionNotice"'): 2 hits in 1 files, all listed
 PASS existing G11 ('accessible_read_only() == Some(true)'): 2 hits in 2 files, all listed
 PASS filters: S5b's filter names exactly its 6 rows (4 exist in the tree now)
-PASS ci/code-docs-check.sh: code-docs check: ok (197 code files, 311 docs files, 14 listed as code)
-PASS ci/run-decision-test.sh: run-decision tests: 68 passed, 0 failed
+PASS ci/code-docs-check.sh: code-docs check: ok (197 code files, 312 docs files, 15 listed as code)
+PASS ci/run-decision-test.sh: run-decision tests: 69 passed, 0 failed
 PASS red proof i1-reverted: exit 1, FAIL witnesses: map line 95: S5a node_form_selectable_blocks: state 'then Cookie file edited to `/other` (the
 PASS red proof i2-reverted: exit 1, FAIL witnesses: map line 48: S4b continue_after_synced_connect: state 'pressed: Restore step 3, the card kept'
 PASS red proof i3-reverted: exit 1, FAIL witnesses: map line 34: S4a node_form_order: state 'then "Show details" pressed: the challenge line "Sign
@@ -145,7 +145,13 @@ $ cargo nextest run --locked -p refugium-view -E 'binary(wizard_texts)'   (nix d
 9 tests run: 9 passed, 0 skipped
 ```
 
-The gate went red once while the fold was written. Two red proofs had bad patterns
+Correction: 8d55252 alone fails `ci/code-docs-check.sh`
+(`FAIL design/PLAN_walk2_pr1-witnesses.tsv is named here, but ci/run-decision.sh's
+CODE_DOCS does not list it`). The fold's first gate run had the map untracked, so the
+check did not see it. b1a6e0b lists the map in `ci/run-decision.sh`'s `CODE_DOCS` and in
+ci.yml's push and pull_request path filters, as the coverage map is listed. That is a CI
+file change, so the PR description must say so. The run above is at b1a6e0b. The gate
+also went red once while the fold was written. Two red proofs had bad patterns
 (`plan-gate-walk2-pr1: 17 passed, 2 failed (red proof i1-reverted red proof
 elapsed-reverted)`); both were fixed before the run above. Windows: the fold touches no
 `#[cfg]`-gated row (r2 M-1 is deferred), so no Windows compile was run.
