@@ -456,9 +456,18 @@ impl Node {
     /// while Synced: the latest Connect's version, as check 4's text writes
     /// it, and its tip height with thousands separators.
     pub fn connected_line(&self) -> Option<String> {
-        // RED stub.
-        let _ = group_thousands;
-        None
+        if self.state != NodeState::Synced {
+            return None;
+        }
+        let latest = self.latest.as_ref()?;
+        let version = latest.version?;
+        let blocks = latest.tip?.blocks;
+        Some(format!(
+            "Connected to Bitcoin Core {}.{} on signet, synced to block {}.",
+            version / 10_000,
+            (version / 100) % 100,
+            group_thousands(blocks)
+        ))
     }
 
     /// The latest Connect's `getnetworkinfo` `version`.

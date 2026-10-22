@@ -98,9 +98,14 @@ impl AppView {
     /// "Connected"): the screen shown when the Node screen opened; any
     /// screen but these, the start screen.
     pub fn continue_to(&self) -> (Route, &'static str) {
-        // RED stub: always the start screen.
-        let _ = self.node_opened_from;
-        (Route::Start, texts::CONTINUE_START)
+        match self.node_opened_from {
+            Some(Route::CreateSetup) => (Route::CreateSetup, texts::CONTINUE_CREATE),
+            Some(Route::Restore) => (Route::Restore, texts::CONTINUE_RESTORE),
+            Some(Route::Balance) => (Route::Balance, texts::CONTINUE_BALANCE),
+            Some(Route::RoundReceive) => (Route::RoundReceive, texts::CONTINUE_RECEIVE),
+            Some(Route::Send) => (Route::Send, texts::CONTINUE_SEND),
+            _ => (Route::Start, texts::CONTINUE_START),
+        }
     }
 
     /// Close the profile and go back to the start screen.
