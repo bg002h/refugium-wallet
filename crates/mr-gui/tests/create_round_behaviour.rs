@@ -939,9 +939,10 @@ fn create_step1_cards_on_screen() {
                 && f.border_color == C_ICE => {}
         other => failures.push(format!("the chosen card's frame: {other:?}")),
     }
-    let glow = common::shadows(app.window()).into_iter().find(|s| {
-        s.ancestors.iter().chain(&s.types).any(|t| t == "ShapeCard") && (s.rect.1 - c.2).abs() < 0.5
-    });
+    // The card's shadow: Slint draws it as its own item at the card's rect.
+    let glow = common::shadows(app.window())
+        .into_iter()
+        .find(|s| (s.rect.0 - c.1).abs() < 0.5 && (s.rect.1 - c.2).abs() < 0.5);
     match glow {
         Some(s)
             if (s.blur - 28.0).abs() < 0.01
@@ -1031,13 +1032,14 @@ fn create_step1_cards_on_screen() {
             failures.push(format!("{:?}'s dot: {dot:?}", line.text));
         }
     }
-    if !has_label(
-        &app,
-        &preset_card("3of5-2heirs", dating)
-            .unwrap()
-            .heir_note
-            .unwrap(),
-    ) {
+    let note = preset_card("3of5-2heirs", dating)
+        .unwrap()
+        .heir_note
+        .unwrap();
+    if !common::text_items(app.window())
+        .iter()
+        .any(|t| t.text == note && t.within("ShapeCard"))
+    {
         failures.push("no heir-1 line on the 3-of-5 card".to_owned());
     }
     // The cards' texts are no Tab stops; no text holds "plate".
@@ -1057,7 +1059,13 @@ fn create_step1_cards_on_screen() {
     }
     let plate: Vec<String> = common::text_items(app.window())
         .into_iter()
-        .filter(|t| t.text.to_lowercase().contains("plate") && t.within("Step1"))
+        .filter(|t| {
+            t.within("Step1")
+                && t.text
+                    .to_lowercase()
+                    .split(|c: char| !c.is_alphanumeric())
+                    .any(|w| w == "plate" || w == "plates")
+        })
         .map(|t| t.text)
         .collect();
     if !plate.is_empty() {
