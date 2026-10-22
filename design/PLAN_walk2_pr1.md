@@ -202,7 +202,8 @@ The switch column is where the build keeps each, so a later ruling is one place.
   `font-size`, `color`, `font-weight`; its defaults stay today's), the value restore,
   and `in property <bool> in-page: true` (false: focusing it sets nothing in
   `PanelFocus`, so no page scrolls; D24-E32 (5)); new `SelectableNotice` (an icon and a
-  selectable text, placed as `ActionNotice` places them: the icon 14 px at x 0, y 2 px,
+  selectable text, its `TextInput` as `SelectableText`'s, `accessible-role: text` and
+  `accessible-label` its text, placed as `ActionNotice` places them: the icon 14 px at x 0, y 2 px,
   the text from x 20 px; `in property <string> icon` (default the warning path `M12 3
   L22 20 H2 Z M12 9.5 V14 M12 16.8 V17.2`), `in property <color> icon-color` (default
   `Theme.amber`), and `SelectableText`'s look properties with `color` `Theme.amber` and
@@ -342,6 +343,9 @@ connected", whose status bar shows the name only, as today).
 - grep `"Signet challenge: 512103ad"`, in `crates`
 - grep `reason_text`, in `crates`
 - grep `presses > 2 * panels`, in `crates/mr-gui/tests`
+- grep `== Some("Text")`, in `crates/mr-gui/tests`
+- grep `"ActionNotice"`, in `crates/mr-gui/tests`
+- grep `accessible_read_only() == Some(true)`, in `crates/mr-gui/tests`
 
 | File | Hits | Grep | Rule |
 |---|---|---|---|
@@ -371,6 +375,10 @@ connected", whose status bar shows the name only, as today).
 | `crates/refugium-node/tests/checks.rs` | 1 | G6 | unchanged: the model's challenge line (`signet_challenge_shown_not_compared`) |
 | `crates/refugium-node/src/reply.rs` | 2 | G7 | S1 GREEN: `reason_text` deleted (no test calls it) |
 | `crates/mr-gui/tests/round_screens.rs` | 1 | G8 | S5b RED: `copy_all_reach`'s bound becomes two Tabs per panel plus one per selectable block the inventory puts between the first "Copy all" and the target (`walk1_i1_save_by_tab_from_copy_all`, `walk1_i1_watch_by_tab_from_copy_all`) |
+| `crates/mr-gui/tests/round_screens.rs` | 1 | G9 | S5b RED: `mr_panel_widget_lines`'s top-line lookup takes `TextInput` (rule below, review r2 I-4) |
+| `crates/mr-gui/tests/round_screens.rs` | 2 | G10 | `round_sources`' list of `widgets.slint` components: unchanged (`ActionNotice` stays there, for the texts that are not blocks); `mr_panel_widget_lines`' notice boxes: S5b RED, `boxes("SelectableNotice")` (rule below) |
+| `crates/mr-gui/tests/common/mod.rs` | 1 | G11 | unchanged: `shows_line` reads any read-only block's lines |
+| `crates/mr-gui/tests/round_screens.rs` | 1 | G11 | S5b RED: `walk1_i1_panel_text_and_icons` counts only the read-only `TextInput` holding `copy_all()` (rule below) |
 
 Rules for what the greps cannot list (each change is named in its RED commit's
 message):
@@ -378,6 +386,17 @@ message):
   in S5a or S5b (card strings, a step's lines, Create step 5's lists, Send's saved
   lines; a list of amber notices stays one block per notice, D24-E32 (7)) moves to
   `common::shows_line` in that step's RED commit; nothing else in it changes.
+- `mr_panel_widget_lines` (`round_screens.rs`, review r2 I-4): in S5b's RED commit its
+  `mr: no --keys` lookup takes `type_name() == Some("TextInput")` and its notice boxes
+  come from `boxes("SelectableNotice")` in place of `"ActionNotice"`; its icon, band and
+  above-the-lines assertions are unchanged. `walk1_i1_panel_text_and_icons` (the same
+  file; its panel's `mr: no --keys` is a top line too): in S5b's RED commit its
+  read-only `TextInput`s are those whose `accessible_value` is `panel.copy_all()` (the
+  top line's `SelectableNotice` holds `mr: no --keys` alone), and "one read-only text
+  input for the panel" counts those; the rest is unchanged. The shared parts' amber
+  notices (`MrPanel`'s top lines, `GuardedField`'s refusal, parts.slint:127, :306)
+  become `SelectableNotice` in S5b's GREEN, not S5a's; S5a converts only the Node
+  form's and the status bar's texts.
 - `round_screens_keyboard`, `walk1_n2_not_reachable_text_once_on_the_page`,
   `walk1_n3_text_clear_of_buttons`, `walk1_n8_every_screen_fits_minimum_window`,
   `round_screens_contrast`, `round_screens_min_target` and
@@ -395,7 +414,10 @@ runs exactly the step's rows; the phase-close count is the number of rows in the
 step's tables, and a short or empty count is a FAIL. A row's **Catches** cell names
 the wrong implementation its values are chosen to fail on; for the pure rules,
 `scripts/plan-walk2-pr1-check.py` runs a model of each named mutant against the
-row's values (part "mutants"). For the screen rows, the step's "Build mutants" list
+row's values (part "mutants"). Every other named mutant, in a Catches cell or a
+"Build mutants" list, has a line in `design/PLAN_walk2_pr1-witnesses.tsv` naming the
+part of the row's Expected (a state, a value or a source read) that shows the element
+the mutant changes (review r2's class sweep; part "witnesses"). For the screen rows, the step's "Build mutants" list
 is run by the implementer at GREEN in a scratch copy (never committed): each mutant
 applied alone, the row run, the failing assertion line quoted in the GREEN commit
 message.
@@ -510,7 +532,7 @@ RED, `crates/mr-gui/tests/node_screen.rs`:
 |---|---|---|---|
 | `node_form_column_width_set` | the column's width rule; centred; the same before and after a Connect | `NodeColumn`'s width: Node screen at 1890 x 1400 → 720 before any Connect, after a Connect giving U1 with a 300-character path, and after one giving Synced with a 200-character challenge (Show details open); its left and right margins in the page equal within 0.5 px; at 600 x 1400 → 536 (600 less 32 px a side); Restore step 1 at 1440 x 1400 → 720; at 600 x 1400 (narrow: the rail stacks, the step's padding is 20 px) → 560; in each case the Port and Cookie file fields' frames are as wide as the column | today's `max-width: 720px` column, which takes its width from its content (about 190 px before a Connect at 1890, W-2) |
 | `node_form_texts_wrap_inside` | every text wraps inside the column; a long word breaks anywhere | with Cookie file `/home/` then 300 `x` then `/.cookie` (no space) and that path's U1 text shown, and a 200-hex challenge under Show details: every `Text` and `TextInput` inside `NodeColumn` ends at or before the column's right edge (0.5 px), and the column is still 720 at 1890 | a text whose minimum width is its longest word (Slint's `word-wrap` minimum, `textlayout/sharedparley/shaping.rs` L346), which widens past the column |
-| `node_form_order` | the form's order, top to bottom | the y of each part, increasing. Not connected: "Node"; "Network: signet"; Address; Port; Sign in with; Cookie file; Connect; no state's text and no Retry; while a Connect runs, the running job's line at Connect's height, beside it. Tip old (check 7 fails after check 5 passed, so the challenge line exists): the same, then the state's text; Retry; Show details. "Network: signet" shows in every state and on Restore step 1. (S4b adds the Synced case, S4c the first-run line and the list.) | today's order (the challenge above Connect; no network line) |
+| `node_form_order` | the form's order, top to bottom | the y of each part, increasing. Not connected: "Node"; "Network: signet"; Address; Port; Sign in with; Cookie file; Connect; no state's text and no Retry; while a Connect runs, the running job's line at Connect's height, beside it. Tip old (check 7 fails after check 5 passed, so the challenge line exists): the same, then the state's text; Retry; Show details; then "Show details" pressed: the challenge line "Signet challenge: …" below "Hide details", and below every part above it (review r2 I-3). "Network: signet" shows in every state and on Restore step 1. (S4b adds the Synced case, S4c the first-run line and the list.) | today's order (the challenge above Connect; no network line) |
 | `node_form_show_details` | "Show details": its role and states, closed at start, kept for the session, no call | after a Synced Connect on Core 29.0 (challenge `512103ad`): a button labelled "Show details", `accessible-expandable` true, `accessible-expanded` false, no "Signet challenge: 512103ad" shown; pressed → labelled "Hide details", expanded true, the line shown under it; pressed again → hidden, "Show details"; open, then "Back to start" and "Connect to your node" → still open; open on the Node screen → open on Restore step 1; no Core call on any press; a Connect giving U2 (no challenge) → no button; Core 26.0 → the line "Signet challenge: not shown for Core before 29.0" under it | draft 24's challenge shown as a note under the fields; a checkbox role; a state reset when the screen is opened again |
 | `node_screen_state_text_and_retry` | (rewritten) the challenge under Show details | its last part presses "Show details" before looking for "Signet challenge: 512103ad" | |
 
@@ -561,7 +583,7 @@ RED, `crates/mr-gui/tests/round_screens.rs`:
 
 | Test | Pins | Expected | Catches |
 |---|---|---|---|
-| `continue_after_synced_connect` | the place, its label, the focus, no call of its own; Create and Restore keep their step and entries | Create step 3 with both keys typed, "Connect to your node" → Node screen → Connect, Synced: the one focus ring is on "Continue to Create a setup"; pressed: Create step 3, keys and names as typed, no Core call by the press; Create step 3 again, with the start-up try held: "Connect to your node" → Node screen; the try ends Node not reachable (the Node screen opened again, D24-E32 (1)) → Retry, Synced → "Continue to Create a setup"; Balance after the node was lost → Node screen → Retry, Synced → "Continue to Balance", focused; pressed: Balance's read runs (its calls follow); Receive alike with its read; Send alike, no call; the start screen → "Continue to the start screen"; the start-up try held, Restore step 2 opened with the card typed, the try ends Node not reachable → Node screen → Retry, Synced → "Continue to Open a setup from its plates"; pressed: Restore step 2, the card kept | the focus left on Connect (W-3); a Continue that calls `RestoreBridge.opened()` (Restore back at step 2 with the card cleared); one that opens Balance without its read; a place reset by the try's second navigate (gives "Continue to the start screen") |
+| `continue_after_synced_connect` | the place, its label, the focus, no call of its own; Create and Restore keep their step and entries | Create step 3 with both keys typed, "Connect to your node" → Node screen → Connect, Synced: the one focus ring is on "Continue to Create a setup"; pressed: Create step 3, keys and names as typed, no Core call by the press; Create step 3 again, with the start-up try held: "Connect to your node" → Node screen; the try ends Node not reachable (the Node screen opened again, D24-E32 (1)) → Retry, Synced → "Continue to Create a setup"; Balance after the node was lost → Node screen → Retry, Synced → "Continue to Balance", focused; pressed: Balance's read runs (its calls follow); Receive alike with its read; Send alike, no call; the start screen → "Continue to the start screen"; a new window, no start-up try yet: "Open a setup from its plates" (Restore step 1, Not connected), Continue, the card typed at step 2, Continue to step 3; then the start-up try started and held, released giving Node not reachable (U2) → Node screen → Retry, Synced → "Continue to Open a setup from its plates"; pressed: Restore step 3, the card kept (review r2 I-2: Restore's inputs are refused while a job runs, and `RestoreModel::open` gives step 2 while Synced) | the focus left on Connect (W-3); a Continue that calls `RestoreBridge.opened()` (Restore back at step 2: `RestoreModel::open` gives step 2 while Synced); one that opens Balance without its read; a place reset by the try's second navigate (gives "Continue to the start screen") |
 | `synced_after_leaving_node_moves_no_focus` | D24-E32 (2): no focus move once the holder left the Node screen | the start screen → "Connect to your node" → Node screen → Connect, its reply held; "Back to start" (the start screen shown, the Connect still running); the reply released, Synced: `NodeBridge.focus-continue` is what it was before the Connect, the focused element is the one focused before the release, and the route is Start; the same Connect with the Node screen shown at the release: `focus-continue` changed and "Continue to the start screen" focused | (always-bump) `focus-continue` changed whatever screen is shown; (navigate-back) a Synced that opens the Node screen again to move the focus |
 | `node_form_order` | (rewritten in this RED) the Synced case's Connected line and Continue | as its S4a row, with the Synced case | |
 
@@ -631,7 +653,7 @@ RED, `crates/mr-gui/tests/selectable_drag.rs` (new, mock time):
 
 | Test | Pins | Expected | Catches |
 |---|---|---|---|
-| `selectable_text_quick_drag_pans` | "a press on a block that moves more than 8 px … within half a second … pans the page and selects nothing" | `SelectableHarness`, `tall`: a left press on the block, a move 40 px up after 50 ms, a release: `page-y` changed, `anchor` equals `cursor` | a page with `mouse-drag-pan-enabled: false` (P-18b's alternative: the drag selects); a guard row (see below) |
+| `selectable_text_quick_drag_pans` | "a press on a block that moves more than 8 px … within half a second … pans the page and selects nothing" | `SelectableHarness`, `tall`: a left press on the block, a move 40 px up after 50 ms, a release: `page-y` changed, `anchor` equals `cursor` | a page with `mouse-drag-pan-enabled: false` (P-18b's alternative: the drag selects; a guard row, see below) |
 | `selectable_text_held_drag_selects` | "A press held still for half a second and then dragged selects" | the same press, 600 ms of mock time, then the 40 px move and a release: `page-y` unchanged, `anchor` differs from `cursor` | a block that cannot take a press (an overlay `TouchArea` over it) |
 | `selectable_text_drag_selects_on_still_page` | "On a page that cannot scroll, press and drag selects at once" | `tall` false: a press, a 40 px move after 50 ms: `anchor` differs from `cursor` | a page whose content is taller than its view by mistake (the press waits) |
 | `selectable_text_click_word_and_paragraph` | double-click a word, triple-click a paragraph | a block holding "alpha beta\ngamma": a double click on "beta" → the selection is `beta`; a triple click → `alpha beta` | a block with `enabled: false` (no selection at all) |
@@ -645,8 +667,8 @@ RED, `crates/mr-gui/tests/node_screen.rs`:
 
 | Test | Pins | Expected | Catches |
 |---|---|---|---|
-| `node_form_selectable_blocks` | "On the Node form … the selectable blocks are exactly" | the read-only `TextInput`s inside `NodeColumn`, by text, in four states (review r1 I-5): Not connected with a `MemoryStore` [A, B], A an existing file under `CARGO_TARGET_TMPDIR` and B not (the field resolves to A; B's row shows); U1 at the start-up try with no store and the Port field then emptied (the first-run line, Port's refusal and the state's text show); Synced with Show details open; Tip old: exactly Address's value `127.0.0.1`, Sign in with's value `Cookie file`, `Network: signet`, the first-run line, Port's refusal `Port: from 1 to 65535.`, each remembered path, the state's text, the Connected line and the challenge line, each where it shows; "Not used until you press Connect." and the running job's line are plain `Text` | a field note or the job line made a block; a block per line; (first-run-text) the first-run line a plain `Text` |
-| `node_screen_keeps_focused_block_in_view` | "The page scrolls to keep a focused block in view" | the Node screen at 1440 x 560, Synced, Show details open: Tab to each block in turn; each one's focus ring lies between the header's bottom and the status bar's top | `NodeScreen` left a plain `Flickable` (Slint scrolls a focused item only flush with the edge, cutting its ring: walk 1 I-1) |
+| `node_form_selectable_blocks` | "On the Node form … the selectable blocks are exactly" | the read-only `TextInput`s inside `NodeColumn`, by text, in four states (review r1 I-5): Not connected with a `MemoryStore` [A, B], A an existing file under `CARGO_TARGET_TMPDIR` and B not (the field resolves to A; B's row shows); U1 at the start-up try with no store and the Port field then emptied (the first-run line, Port's refusal and the state's text show); Synced with Show details open, then Cookie file edited to `/other` (the note "Not used until you press Connect." shows under it, and the latest Connect's path shows as a remembered row) and then a Connect started and held (`ScriptedCore::hold` before its first reply; the running job's line shows, the state is still Synced, so the Connected line and the challenge line still show; review r2 I-1); Tip old: exactly Address's value `127.0.0.1`, Sign in with's value `Cookie file`, `Network: signet`, the first-run line, Port's refusal `Port: from 1 to 65535.`, each remembered path, the state's text, the Connected line and the challenge line, each where it shows; "Not used until you press Connect." and the running job's line are plain `Text` | a field note or the job line made a block; (first-run-text) the first-run line a plain `Text` |
+| `node_screen_keeps_focused_block_in_view` | "The page scrolls to keep a focused block in view" | the Node screen at 1440 x 560, Synced, Show details open (the row first asserts the page's content is taller than its view; if it is not, the implementer STOPs): Tab to each block in turn; each one's focus ring lies between the header's bottom and the status bar's top | `NodeScreen` left a plain `Flickable` (Slint scrolls a focused item only flush with the edge, cutting its ring: walk 1 I-1) |
 
 RED, `crates/mr-gui/tests/round_screens.rs`:
 
@@ -659,7 +681,8 @@ Build mutants (S5a GREEN): `SelectableNotice` without its `edited` restore, then
 without its `changed` restore (`selectable_text_middle_click_keeps_value`, each
 alone); `RoundPage` with `mouse-drag-pan-enabled: false`
 (`selectable_text_quick_drag_pans`, `no_page_sets_mouse_drag_pan`); the cookie note a
-`SelectableText` (`node_form_selectable_blocks`); `NodeScreen` back to a plain
+`SelectableText` (`node_form_selectable_blocks`); the running job's line a
+`SelectableText` (`node_form_selectable_blocks`, review r2 I-1); `NodeScreen` back to a plain
 `Flickable` (`node_screen_keeps_focused_block_in_view`; if it passes, the implementer
 reports that the row is weaker than planned and STOPs); the state name a
 `SelectableText`, and the `Footer`'s block with `in-page: true`
@@ -698,17 +721,20 @@ RED, `crates/mr-gui/tests/round_screens.rs`:
 
 | Test | Pins | Expected | Catches |
 |---|---|---|---|
-| `round_screens_selectable_blocks` | the table of every round screen's selectable blocks by name; one Tab stop each | a table in the test: for each screen of `tour`, the inventory's S rows that show there, each by its block name and its expected text (read from the screen's bridge, so the expectation follows the model); on each screen the read-only `TextInput`s equal that set, and Tab reaches each once (`round_screens_keyboard`'s count includes them). D24-E32's blocks are in it: a list of amber notices gives one block per notice (Receive's amber block with two lines: two blocks); Balance's `balance-core-line` and `balance-read-line`; each member shown, `member-label` and `member-amounts` (its text the confirmed and the unconfirmed text with three spaces between); Send's `send-saved`; Create step 5's `create-plate-plan`, `create-kits` and `create-checklist`, one block each | an S text left a plain `Text`; an N text made a block; a list split into a block per line; (notices-joined) a list of amber notices joined into one block; (amounts-apart) a member's two amounts as two blocks; (reason-block) a disabled control's reason made a block; (elapsed-block) an elapsed-time line made a block |
+| `round_screens_selectable_blocks` | the table of every round screen's selectable blocks by name; one Tab stop each | a table in the test: for each screen of `tour`, and for `held_run(Held::Rescan)`'s window (Restore step 6 while item 5c's rescan runs: step 6's amber line and its elapsed-time lines show; its held call released at the end; the tour shows no elapsed-time line; class sweep, review r2), the inventory's S rows that show there, each by its block name and its expected text (read from the screen's bridge, so the expectation follows the model); on each screen the read-only `TextInput`s equal that set, and Tab reaches each once (`round_screens_keyboard`'s count includes them). D24-E32's blocks are in it: a list of amber notices gives one block per notice (Receive's amber block with two lines: two blocks); Balance's `balance-core-line` and `balance-read-line`; each member shown, `member-label` and `member-amounts` (its text the confirmed and the unconfirmed text with three spaces between); Send's `send-saved`; Create step 5's `create-plate-plan`, `create-kits` and `create-checklist`, one block each; the tour's Create step 1 shows Manual's reason (a reason under a disabled choice), not a block | an S text left a plain `Text`; an N text made a block; a list split into a block per line; (notices-joined) a list of amber notices joined into one block; (amounts-apart) a member's two amounts as two blocks; (reason-block) a disabled control's reason made a block; (elapsed-block) an elapsed-time line made a block |
 | `round_blocks_keep_their_look` | (rewritten in this RED: extended to every S row of the inventory) | as its S5a row, for every block id | |
 | `walk1_i1_save_by_tab_from_copy_all` | (rewritten) as "Existing tests" G8 | the bound counts the blocks between | |
 | `walk1_i1_watch_by_tab_from_copy_all` | (rewritten) as "Existing tests" G8 | the bound counts the blocks between | |
+| `mr_panel_widget_lines` | (rewritten) as "Rules for what the greps cannot list" (review r2 I-4) | the top line found as a `TextInput` inside a `SelectableNotice` | |
+| `walk1_i1_panel_text_and_icons` | (rewritten) as "Rules for what the greps cannot list" (review r2 I-4) | the panel's one read-only `TextInput` is the one holding `copy_all()` | |
 
-Build mutants (S5b GREEN): one S row of each screen left a plain `Text`, and one N
-row made a block, a member's amounts as two blocks, and Create step 5's kit lines one
-block per line (`round_screens_selectable_blocks`, each alone); an amber row built
-on `SelectableText` (`round_blocks_keep_their_look`).
+Build mutants (S5b GREEN): one S row of each screen, one the row's states show there,
+left a plain `Text`, and one N row the row's states show made a block, a member's
+amounts as two blocks, and Create step 5's kit lines one block per line
+(`round_screens_selectable_blocks`, each alone); an amber row built on
+`SelectableText` (`round_blocks_keep_their_look`).
 
-Filter: `cargo nextest run --locked -p mr-gui -E 'test(=round_screens_selectable_blocks) | test(=round_blocks_keep_their_look) | test(=walk1_i1_save_by_tab_from_copy_all) | test(=walk1_i1_watch_by_tab_from_copy_all)'` (4 rows).
+Filter: `cargo nextest run --locked -p mr-gui -E 'test(=round_screens_selectable_blocks) | test(=round_blocks_keep_their_look) | test(=walk1_i1_save_by_tab_from_copy_all) | test(=walk1_i1_watch_by_tab_from_copy_all) | test(=mr_panel_widget_lines) | test(=walk1_i1_panel_text_and_icons)'` (6 rows).
 
 Commits: `RED(S5b): selectable blocks on the round's screens`; `GREEN(S5b):
 selectable blocks on the round's screens`, closes build impact 7.
@@ -947,15 +973,20 @@ before the PR leaves draft. A red gate is a blocking finding.
 `scripts/plan-gate-walk2-pr1.sh` (from the repo root) runs `python3
 scripts/plan-walk2-pr1-check.py check` (coverage, build impact, PROVISIONAL items,
 existing tests, the inventory, row names, mutants, screen mutants (every RED row
-of a step with a "Build mutants" list is named in it, review r1 I-7), quoted texts,
+of a step with a "Build mutants" list is named in it, review r1 I-7), the mutant
+witnesses (`design/PLAN_walk2_pr1-witnesses.tsv`: every named mutant has a line whose
+state is quoted from its row's Expected, review r2), quoted texts,
 and D24-E32: its items (1) to (20) in the spec, every item the plan cites and the open points' items;
 its header lists each), `bash ci/code-docs-check.sh`, `bash
 ci/run-decision-test.sh`, every step's filter line through `cargo nextest list` (it
 must parse, and match exactly the rows the plan marks "rewritten" that exist in the
-tree today), and its red proofs: the checker on nine broken copies of the plan and the
-coverage map, each exiting 1 with the failure it must name, and a broken filter
+tree today), and its red proofs: the checker on seventeen broken copies of the plan, the
+coverage map and the witness map (eight of them the r2 fold's: I-1, I-2, I-3 and the
+sweep's elapsed-time state each reverted, a Catches item and a Build mutant left
+unwitnessed, I-4's rows dropped from S5b's filter, a G11 row dropped from "Existing
+tests"), each exiting 1 with the failure it must name, and a broken filter
 expression, which nextest must refuse. The coverage map is `design/PLAN_walk2_pr1-coverage.tsv`
 (file, section, spec quote, row or owner tag). What it does not cover is printed as
 its last line: whether a row's Expected is what the spec means beyond the quoted
-texts; layout values (only the build measures them); whether a screen row can fail
+texts; whether a witness line's state truly shows its mutant's element; layout values (only the build measures them); whether a screen row can fail
 (the build mutants at GREEN show that); the Windows and xvfb jobs.

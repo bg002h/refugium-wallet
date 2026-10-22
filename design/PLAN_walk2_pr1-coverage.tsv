@@ -100,7 +100,7 @@ UI	4.2.1 A1	this round stores no password and no profile (it remembers cookie-fi
 UI	5.5	**Selectable text** [D24-E30] (Brian 2026-10-21	header
 UI	5.5	every value (a set id, a card digest, card strings, key records, paths, heights, amounts, addresses	round_screens_selectable_blocks
 UI	5.5	every state text and notice, amber or done	round_screens_selectable_blocks
-UI	5.5	every refusal, and mr's panel text ("What mr printed", §4.1.1) can be selected and copied	round_screens_selectable_blocks
+UI	5.5	every refusal, and mr's panel text ("What mr printed", §4.1.1) can be selected and copied	round_screens_selectable_blocks, mr_panel_widget_lines, walk1_i1_panel_text_and_icons
 UI	5.5	with the mouse (see "Mouse selection on a page that scrolls", below)	selectable_text_held_drag_selects
 UI	5.5	and with the keyboard (Tab to the block, then the system's select-all and copy keys	selectable_text_keyboard_select_all_copy
 UI	5.5	Titles, intros, field labels, hints and button texts are not selectable.	round_screens_selectable_blocks
@@ -154,6 +154,6 @@ UI	4.2.1 First-run	It is body text (Plex Sans, `body-size`, `text`), with no ico
 UI	5.5	The status bar's block is outside the page: focusing it does not scroll the page [D24-E32 (5)].	status_bar_state_text_block
 UI	5.5	The texts that stop named are decided by one rule [D24-E32 (7) to (18)]	round_screens_selectable_blocks
 UI	5.5	It is not a block when it is a title, an intro, a description, a legend, a note	round_screens_selectable_blocks
-UI	5.5	Consecutive lines of one list that share one look are one block; each amber notice is its own block, with its icon.	round_screens_selectable_blocks, round_blocks_keep_their_look
+UI	5.5	Consecutive lines of one list that share one look are one block; each amber notice is its own block, with its icon.	round_screens_selectable_blocks, round_blocks_keep_their_look, mr_panel_widget_lines
 UI	5.5	D24-E32 lists each text's answer.	header
 UI	5.5	A focused block also shows the text cursor, where Shift and the arrow keys start a selection; nothing hides it	selectable_text_shift_arrow_selects

@@ -33,6 +33,17 @@ Standard library only. From the repo root:
   screen mutants  every RED row (not marked rewritten) of a step with a "Build
              mutants" list is named in that list; every guard row is a RED row of its
              step (review r1 I-7).
+  witnesses  review r2's class sweep (a row whose states never show the element its
+             named mutant changes cannot fail): every line of the witness map
+             (design/PLAN_walk2_pr1-witnesses.tsv: step, row, mutant, state) names a RED
+             row of its step, its mutant is a fragment of that row's Catches cell or of
+             the step's "Build mutants" text, and its state is a fragment of the row's
+             Expected cell; every item of every Catches cell (split at its top-level
+             ";") holds a witness line's mutant, or a mutant tag the part "mutants"
+             models; and a row named k times in a step's "Build mutants" text has at
+             least k witness lines whose mutant is a fragment of that text and not of its
+             Catches cell. Whether the
+             state truly shows the element stays a reviewer's.
   quotes     every text the plan quotes as a spec text (TEXT_QUOTES below) occurs in the
              spec verbatim.
   e32        erratum D24-E32 (the open points' decisions): the spec's header holds its
@@ -56,6 +67,7 @@ UI = "design/SPEC_ui_refugium_wallet.md"
 FW = "design/SPEC_framework_slint.md"
 PLAN = "design/PLAN_walk2_pr1.md"
 TSV = "design/PLAN_walk2_pr1-coverage.tsv"
+WIT = "design/PLAN_walk2_pr1-witnesses.tsv"
 
 # (file, first line starts with, last line starts with): inclusive line ranges whose
 # sentences the plan must cover. The anchors are text, not line numbers, so a spec
@@ -327,7 +339,7 @@ def check_existing(o, root, plan_text):
         o.bad("existing: the section names no grep")
         return
     table = {}
-    for m in re.finditer(r"^\| `([^`]+)` \| (\d+) \| (G\d) \|", sec, re.M):
+    for m in re.finditer(r"^\| `([^`]+)` \| (\d+) \| (G\d+) \|", sec, re.M):
         table[(m.group(1), m.group(3))] = int(m.group(2))
     bad = 0
     for k, (pat, where) in enumerate(greps, 1):
@@ -819,6 +831,99 @@ def check_screen_mutants(o, plan_text):
         o.ok(f"screen mutants: every RED row of the {seen} steps with Build mutants is named by one")
 
 
+def cells(line):
+    """A table row's cells, split at the "|" outside backticks."""
+    out, cur, code = [], "", False
+    for ch in line.strip()[1:-1]:
+        if ch == "`":
+            code = not code
+        if ch == "|" and not code:
+            out.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+    out.append(cur.strip())
+    return out
+
+
+def catches_items(cell):
+    """A Catches cell's items: split at the ";" outside parentheses and backticks."""
+    out, cur, depth, code = [], "", 0, False
+    for ch in cell:
+        if ch == "`":
+            code = not code
+        if not code and ch == "(":
+            depth += 1
+        elif not code and ch == ")":
+            depth = max(0, depth - 1)
+        if ch == ";" and depth == 0 and not code:
+            out.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+    if cur.strip():
+        out.append(cur.strip())
+    return out
+
+
+def check_witnesses(o, root, plan_text, wit):
+    path = os.path.join(root, wit)
+    if not os.path.exists(path):
+        o.bad(f"witnesses: no witness map {wit}")
+        return
+    lines = []
+    for n, line in enumerate(read(root, wit).split("\n"), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        f = line.split("\t")
+        if len(f) != 4:
+            o.bad(f"witnesses: map line {n} has {len(f)} fields, not 4")
+            continue
+        lines.append((n, *[norm(x) for x in f]))
+    models = {r[0]: r[3] for r in MUTANT_ROWS}
+    steps = {}
+    for step, body in step_sections(plan_text):
+        m = BUILD_MUTANTS.search(body)
+        build = norm(m.group(2).split("\nGuard rows ")[0]) if m else ""
+        steps[step] = (build, [(r, cells(line)) for r, line in plan_rows(body)])
+    bad = 0
+    for n, step, row, mutant, state in lines:
+        if step not in steps:
+            o.bad(f"witnesses: map line {n}: no step {step}")
+            bad += 1
+            continue
+        build, rows = steps[step]
+        found = [c for r, c in rows if r == row]
+        if not found:
+            o.bad(f"witnesses: map line {n}: {row} is not a RED row of {step}")
+            bad += 1
+            continue
+        if not any(mutant in norm(c[3]) for c in found) and mutant not in build:
+            o.bad(f"witnesses: map line {n}: {step} {row}: mutant {mutant[:60]!r} is in neither its Catches cell nor the step's Build mutants")
+            bad += 1
+        if not any(state in norm(c[2]) for c in found):
+            o.bad(f"witnesses: map line {n}: {step} {row}: state {state[:70]!r} is not in the row's Expected")
+            bad += 1
+    items = 0
+    for step, (build, rows) in steps.items():
+        for row, c in rows:
+            mine = [x for x in lines if x[1] == step and x[2] == row]
+            for item in catches_items(c[3]):
+                items += 1
+                if any(f"({t})" in item for t in models.get(row, [])):
+                    continue
+                if not any(x[3] in norm(item) for x in mine):
+                    o.bad(f"witnesses: {step} {row}: Catches item {item[:70]!r} has no witness line")
+                    bad += 1
+            k = build.count(f"`{row}`")
+            have = sum(1 for x in mine if x[3] in build and x[3] not in norm(c[3]))
+            if have < k:
+                o.bad(f"witnesses: {step} {row}: named {k} times in Build mutants, {have} witness lines from them")
+                bad += 1
+    if not bad:
+        o.ok(f"witnesses: {len(lines)} map lines anchored in their rows; all {items} Catches items and every Build mutant witnessed")
+
+
 def check_quotes(o, root, plan_text):
     spec = norm(read(root, UI))
     plan_text = norm(plan_text)
@@ -870,6 +975,7 @@ def main():
     ap.add_argument("--root", default=".")
     ap.add_argument("--plan", default=PLAN)
     ap.add_argument("--tsv", default=TSV)
+    ap.add_argument("--wit", default=WIT)
     a = ap.parse_args()
     if a.mode == "sentences":
         sents, errs = covered_sentences(a.root)
@@ -894,6 +1000,7 @@ def main():
     check_filters(o, a.root, plan_text)
     check_mutants(o, plan_text)
     check_screen_mutants(o, plan_text)
+    check_witnesses(o, a.root, plan_text, a.wit)
     check_quotes(o, a.root, plan_text)
     check_e32(o, a.root, plan_text)
     print(f"plan-walk2-pr1-check: {o.passes} passed, {o.fails} failed")

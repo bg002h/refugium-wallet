@@ -1204,6 +1204,15 @@ line reads "pending" until the owning thread files the primary entry.
 - N-1 (S1: `cookie::read_failure`'s `path` parameter is unused by its stated rule): see the report.
 - Design concern (ungraded, r1): `balance_round::refresh` re-sets `[string]` models on every node change and on the once-a-minute redraw, so blocks in `for` loops over them are re-created, dropping a focused block's focus and selection.
 
+## walk2-pr1-plan-r2-deferred-minors
+
+- Tier: plan text (`design/PLAN_walk2_pr1.md`, signet walk 2 PR 1)
+- Status: deferred-minor
+- Owning phase: walk-2 PR 1's build (the implementer meets each in the step named)
+- Source: review r2, `design/agent-reports/walk2-pr1-plan-r2.md` (full text there); not folded (RULES: Minors and Nits are not fixed in the same PR). I-1 to I-4 are folded, `design/agent-reports/walk2-pr1-plan-r2-fold.md`.
+- M-1 (S1: `cookie_read_failure_kinds` says "the two" raw-errno cases are `#[cfg(unix)]`, but three are; the seam's general rule decides it), M-2 (S5a: `SelectableHarness`'s layout is not placed: a button before and after the first `SelectableText`, the blocks inside the `RoundPage`), M-3 (Names: `continue_pressed` "navigates, then calls the opener", the reverse of the app's openers; either order works): see the report.
+- N-1 (PROVISIONAL items: the lead line still calls P-1 and P-3 owed-to-brian, which FOLLOWUPS marks ratified 2026-10-22): see the report.
+
 ## walk2-pr1-build-impact
 
 - Tier: build (signet walk 2 fix PR 1, from the UI spec's "Build impact (walk-2 PR 1)" list)
