@@ -2392,9 +2392,9 @@ fn status_bar_state_text_block() {
         .expect("the round page");
     let marker = page
         .query_descendants()
-        .match_predicate(|e| e.accessible_label().as_deref() == Some("People and roles"))
+        .match_predicate(|e| e.accessible_label().as_deref() == Some("Who holds each seat?"))
         .find_first()
-        .expect("the step's heading in the page");
+        .expect("the step's page title in the page");
     let (page_h, top) = (page.size().height, marker.absolute_position().y);
     let over = slint::LogicalPosition::new(
         page.absolute_position().x + 40.0,
