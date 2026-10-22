@@ -585,15 +585,19 @@ fn node_states_6_7_9_reach_other_screens() {
         let c = app.global::<CreateBridge>();
         c.invoke_choose_preset("owner-heir".into());
         assert!(c.invoke_open_step(2), "{name}");
-        let a = c.invoke_add_participant();
+        let a = slint::Model::row_data(&c.get_rows(), 0).unwrap().id;
         c.invoke_set_role(a, "creator".into());
         c.invoke_toggle_letter(a, "B".into());
         let h = c.invoke_add_participant();
         c.invoke_set_role(h, "heir".into());
         c.invoke_toggle_letter(h, "P".into());
-        c.invoke_set_seat_letter(0, "B".into());
-        c.invoke_set_seat_letter(1, "P".into());
+        c.invoke_choose_seed(0, "B".into());
+        c.invoke_choose_seed(1, "P".into());
         c.invoke_set_sibling(true);
+        let words: Vec<_> = slint::Model::iter(&c.get_first_words()).collect();
+        for w in words {
+            c.invoke_toggle_first_word(w.letter);
+        }
         assert!(c.invoke_open_step(3), "{name}");
         assert!(c.invoke_open_step(4), "{name}");
         assert!(!c.get_mint_enabled(), "{name}");

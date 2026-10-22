@@ -76,7 +76,7 @@ pub fn panel_view(panel: &Panel, context: LegendContext) -> PanelView {
         .lines()
         .iter()
         .map(|l| PanelLine {
-            text: l.text.as_str().into(),
+            text: mr_panel::for_mono(&l.text).into(),
             warning: l.mark == Mark::Warning,
             failure: l.mark == Mark::Failure,
         })
@@ -87,7 +87,7 @@ pub fn panel_view(panel: &Panel, context: LegendContext) -> PanelView {
         top: strings(panel.top()),
         legend: strings(panel.legend(context)),
         copy_label: mr_panel::COPY_ALL.into(),
-        copy_text: panel.copy_all().into(),
+        copy_text: mr_panel::for_mono(&panel.copy_all()).into(),
     }
 }
 

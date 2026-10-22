@@ -26,6 +26,25 @@ This is a bug in Refugium; nothing was saved.";
 /// §4.1.1 "Copy all": the panel's button.
 pub const COPY_ALL: &str = "Copy all";
 
+/// D24-E33 (19): mr's characters that IBM Plex Mono maps only under another
+/// code point, each with that code point: "Δ" (U+0394) is drawn as U+2206,
+/// Plex Mono's same glyph.
+pub const MONO_SUBSTITUTES: [(char, char); 1] = [('\u{0394}', '\u{2206}')];
+
+/// `text` as a Plex Mono display of mr's text shows (and copies) it: each
+/// character that is a `MONO_SUBSTITUTES` first replaced by its second, every
+/// other character kept.
+pub fn for_mono(text: &str) -> String {
+    text.chars()
+        .map(|c| {
+            MONO_SUBSTITUTES
+                .iter()
+                .find(|(from, _)| *from == c)
+                .map_or(c, |(_, to)| *to)
+        })
+        .collect()
+}
+
 /// mr's warning prefix (`warning: `): such a line gets the amber icon.
 pub const WARNING_PREFIX: &str = "warning: ";
 

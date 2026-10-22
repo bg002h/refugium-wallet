@@ -29,14 +29,17 @@ follows `coordinator/RULES.md` and "Implementer protocol" here.
 **What the build changes** (and nothing else): `crates/refugium-view` (the `create`
 model: step 2's rows, seats, gate and notices; step 3's seat blocks and the
 other-cards tick; step 4's first-word checks and Mint's gate; the page heads, the rail,
-the action bar, step 1's cards; `restore`'s numerals and kicker), `crates/mr-gui` (the
+the action bar, step 1's cards; `restore`'s numerals and kicker; `mr_panel`'s Plex Mono
+substitute, D24-E33 (19)), `crates/mr-gui` (the
 round's Create and Restore screens, the shared round parts, the rail's parts in
 `ui/wizard/parts.slint`, the Node form's title and Sign in with value, the Balance,
 Receive and Send titles, the status bar's state name, the controllers
 `create_round.rs` and `restore_round.rs`), their tests, two golden sets
 (`shell-start`, `shell-start-narrow`), and FOLLOWUPS. No crate is added to the graph and
 no `Cargo.toml` changes. The stand-in wizard (`ui/wizard/create.slint`,
-`src/wizard.rs`) and its goldens do not change: what it shares with the round's rail
+`src/wizard.rs`) and its goldens do not change (but for one line: `src/wizard.rs`'s
+`WizRailItem` struct literal names `status: WizRailStatus::None`, with its import, at S5
+GREEN, STOP 3): what it shares with the round's rail
 (`RailStep`, `RailBody`, `Disc`, `WizRailItem`) takes new fields whose defaults draw
 what it draws today.
 
@@ -94,6 +97,7 @@ switch column is where the build keeps each, so a later ruling is one place.
 | D24-E33 (16) | S1, S7 | `CreateModel::choose_seat_seed` on the seat's own letter |
 | D24-E33 (17) | S4 | `create-plate-plan`'s `font-family` in `ui/round/create.slint` |
 | D24-E33 (18) | S4 | none: `TickBox`'s check mark `Text` in `ui/round/create.slint` keeps its look; `round_type_roles`' list of other looks |
+| D24-E33 (19) | S4 | `refugium_view::mr_panel::MONO_SUBSTITUTES` and `for_mono`, applied by `mr_gui::round_fields::panel_view` |
 
 ## Readings adopted (cited; not choices)
 
@@ -157,8 +161,11 @@ record `design/agent-reports/walk2-pr2-plan-decide.md`). Each line names the ite
 steps that build it and the rows that test it. Review r1's fold left one more point open,
 decided by D24-E33 (18) (S4; FOLLOWUPS `walk2-fix-provisional` line "R1-1 [PR 2, …]";
 record `design/agent-reports/walk2-pr2-plan-r1-fold.md`): a tick's check mark keeps its
-look, Plex Sans 14 px 400 `on-frost`; row `round_type_roles`. A point found during the
-build that is not here is a STOP.
+look, Plex Sans 14 px 400 `on-frost`; row `round_type_roles`. Build STOP 2 left one
+more, decided by D24-E33 (19) (S4; FOLLOWUPS `walk2-fix-provisional` line
+"STOP2-1 [PR 2, …]"; record `design/agent-reports/walk2-pr2-stop-2-ruling.md`): in
+mr's text shown in Plex Mono, "Δ" (U+0394) is shown and copied as "∆" (U+2206);
+row `round_screens_fonts`. A point found during the build that is not here is a STOP.
 
 - **OP-1** → D24-E33 (1) (S4): the status bar's state name Plex Sans 14 px 500 `text` on
   this round's screens (`Footer` with `round`); the stand-in shell's footer keeps Plex
@@ -287,8 +294,15 @@ build that is not here is a STOP.
   `no_other_cards_on_these_paths = true` always.
 - `restore`: `RestoreModel::rail()` fills `numeral` (I to VI) and `status:
   RailStatus::None`.
+- `mr_panel` (D24-E33 (19), STOP 2 ruling) gains, after `COPY_ALL`: `pub const
+  MONO_SUBSTITUTES: [(char, char); 1] = [('\u{0394}', '\u{2206}')];` and `pub fn
+  for_mono(text: &str) -> String` (each character that is a `MONO_SUBSTITUTES` first
+  replaced by its second, every other kept). `Panel` and `copy_all` do not change.
 
 *mr-gui.*
+- `round_fields::panel_view` (D24-E33 (19)): each `PanelLine.text` is
+  `mr_panel::for_mono(&l.text)` and `copy_text` is `mr_panel::for_mono(&panel.copy_all())`;
+  `top`, `legend` and the title unchanged.
 - `ui/round/parts.slint` gains the type-role components (each a `Text` with §5.2's row,
   `wrap: word-wrap`): `StepKicker` (Plex Sans 12 px 400, `letter-spacing` 2.16 px,
   `Theme.caption`, `accessible-role: text`, `in property <string> spoken` as its
@@ -309,8 +323,9 @@ build that is not here is a STOP.
   <string> spoken` (its input's accessible label when not empty). `MrPanel`'s title
   becomes a `SectionTitle` on every screen (D24-E33 (15)). `SelectableNotice`'s default
   `font-size` stays `Theme.body-min`, and the instances that set `Theme.body-size` keep
-  it (D24-E33 (2)). New `PillRow` (a `FlexboxLayout`, `spacing: 8px`, `alignment:
-  start`; Slint 1.18.1 `builtin_elements.rs` L2762-2766, built in `mr-gui` by the
+  it (D24-E33 (2)). New `PillRow` (a `Rectangle` holding a `FlexboxLayout` at its width,
+  `spacing: 8px`, `alignment: start`, the `Rectangle`'s `min-height` the layout's preferred
+  height; Slint 1.18.1 `builtin_elements.rs` L2762-2766, built in `mr-gui` by the
   D24-E33 probe) holds step 2's role, mode and seed pills and, from S7, step 1's
   slot-table pills (D24-E33 (14)).
 - `ui/wizard/parts.slint`: `export enum WizRailStatus { none, done, attention }`;
@@ -318,7 +333,8 @@ build that is not here is a STOP.
   the title, the 16 px `WizIcons.check` in `Theme.ice` when `status == done` (and when
   `state == done`, as today) and the 16 px `WizIcons.warning` in `Theme.amber` when
   `status == attention`; `RailStep`'s spoken label adds ", done" or ", needs
-  attention" after its state words (R-12). The stand-in wizard sets no status.
+  attention" after its state words (R-12). The stand-in wizard sets no status (its Rust
+  struct literal names `status: WizRailStatus::None`, STOP 3).
 - `ui/round/create.slint`: `CrRail` gains `numeral: string` and `status: int` (0 none,
   1 done, 2 attention); `CrPreset` gains `title`, `blurb`, `lines: [CrCardLine]`
   (`text`, `heir: bool`), `heir-note`, `description`, `spoken` (it keeps `name` and
@@ -380,8 +396,11 @@ build that is not here is a STOP.
   rail's `RailBody` and `Disc` keep their looks (D24-E33 (3), (4)).
 - `create_round.rs`: S1's GREEN maps `set-seat-letter(i, t)` to `choose_seat_seed(i,
   c)` for the first character of `t`, upper-cased, fills `CrSeat.letter` from
-  `seat_letter` and leaves `letter-refusal` empty, so the build keeps compiling until
-  S7 replaces them; S2's GREEN wires `toggle-first-word` and `first-words` (no
+  `seat_letter` (but "" for a seat in `Ctl`'s new `seat_text_empty: BTreeSet<usize>`:
+  an empty `t` inserts the seat and chooses nothing, a non-empty `t` removes it, then
+  chooses; nothing else touches the set; STOP 1 ruling, §4.6.1 "refuses and clears")
+  and leaves `letter-refusal` empty, so the build keeps compiling until S7 replaces
+  them (S7's GREEN deletes `seat_text_empty` with the field); S2's GREEN wires `toggle-first-word` and `first-words` (no
   element shows them until S8), so the fixtures can tick them; `copy-glance` runs
   `RoundBridge.copy(glance-copy)` (R-8).
 
@@ -507,6 +526,73 @@ message):
 - **S1 RED**: `create_round_behaviour.rs`'s `create_screens_render_model` looks for
   `create::LETTER_HELP` (the whole help: `shows_line` matches a whole label) in place of
   the old hint text, which S1's GREEN replaces on screen.
+- **STOP 1, `status_bar_name_only_on_node_form`** (`round_screens.rs`; its own commit
+  `RED(S1): status_bar_name_only_on_node_form on a window per state (STOP 1)`, after
+  `RED(S1): step 2's model` and before `GREEN(S1)`). Its last part ("Synced and Not
+  connected") makes `let sc = ScriptedCore::new().synced(now());` and `let app =
+  app_with(&sc, &TestClock::default());` inside the `for name in ["Not connected",
+  "Synced"]` loop, one new window per state, in place of one window before the loop
+  (Create keeps its entries through Back to start, so a second `create_steps_1_and_2`
+  on one window unticks Ann's B and step 2's gate keeps step 3 shut); every assertion
+  and its order unchanged. It fails at that commit on F-1's start row, as the other
+  F-1 tests at RED, and passes at `GREEN(S1)`.
+- **STOP 1, `round_fields_take_seed_rule`** (`round_screens.rs`): unchanged, and passes
+  at every GREEN: the seed rule's `edited("")` leaves a seat's letter field empty (the
+  `seat_text_empty` interim in "Names", `create_round.rs`); from S7 the field is gone.
+- **STOP 2, `status_bar_state_text_block`** (`round_screens.rs`; its own commit
+  `RED(S4): status_bar_state_text_block's marker, and mr_panel_mono_substitutes (STOP
+  2)`, after `RED(S4): numerals, kickers, heads, type roles` and before `GREEN(S4)`). Its
+  scroll marker inside `RoundPage` is the element spoken "Who holds each seat?" (step
+  2's `PageTitle`, F-5) in place of "People and roles" (the old `Section`), and its
+  `expect` reads "the step's page title in the page"; every assertion and its order
+  unchanged. It fails at that commit (no `PageTitle` before GREEN: "the step's page
+  title in the page") and passes at `GREEN(S4)`.
+- **STOP 2, `mr_panel_mono_substitutes`** (`crates/refugium-view/tests/mr_panel.rs`, new,
+  in the same commit; D24-E33 (19)): `MONO_SUBSTITUTES` is `[('\u{0394}',
+  '\u{2206}')]`; `for_mono("Δ = 65,536 blocks ≈ 409.6 days at 9 minutes per block, from
+  the preset")` is the same text with "∆" (U+2206) first; `for_mono("σ_base … § → ≈ ·
+  abc")` is unchanged. At that commit the file does not build (no `for_mono`); it
+  passes at `GREEN(S4)`. It is not a step row (S4's filter keeps its 7 rows).
+- **STOP 3, `page_nodes`** (`round_screens.rs`'s helper, used by
+  `walk1_n2_not_reachable_text_once_on_the_page` and, through `page_overlaps`, by
+  `walk1_n3_text_clear_of_buttons`; its own commit `RED(S5): page_nodes, focused and
+  step 4's head until S8 (STOP 3)`, after `RED(S5): the action bar and the rail` and
+  before `GREEN(S5)`). A node held by a `RoundPage` (a descendant of an element
+  `ElementHandle::find_by_element_type_name(app, "RoundPage")` returns) is kept when
+  its top and bottom lie within the band between the flow's header and the status bar
+  and within that page's own top and bottom (each ± 0.5 px): the part of the page its
+  `Flickable` draws. A node held by no `RoundPage` keeps the band alone, as today. No x
+  filter is added. Every assertion of both tests and its order unchanged. It passes at
+  that commit and at `GREEN(S5)`.
+- **STOP 3, `focused`** (`round_screens.rs`, in the same commit): when more than one stop
+  lies inside the one visible ring, the focused stop is the one the ring sits 4 px
+  around (its x and y the ring's plus 4 px, its width and height the ring's less 8 px,
+  each within 1 px: `FocusRing`'s "x/y -4px, its own size + 8px"); one stop inside the
+  ring is taken as before; any other case is the error as before. No assertion changes.
+- **STOP 3, `create_page_heads_on_screen`** (`round_screens.rs`, in the same commit): on
+  the tour window "Create step 4" only, while nothing stands under the intro
+  (`next_top` finds no element), the intro's 26 px is not measured; an element under
+  it is measured at 26 px as before, and every other check, and every other window
+  ("Create step 4, Minted" included), is unchanged. From S5 to S7 that window's page
+  holds its head alone (§8.3 "The action bar": step 4's in-page Mint is gone; "First-word
+  checks" come at S8). S8's RED removes the exemption (row there).
+- **STOP 4, `create_screens_render_model`** (`create_round_behaviour.rs`; its own commit
+  `RED(S7): create_screens_render_model opens the letter table; create_action_bar_keyboard
+  counts the reason's stops (STOP 4)`, after `RED(S7): step 2's page` and its row fix,
+  before `GREEN(S7)`). Its step 2 part presses "Show the letter table"
+  (`press(&app, "Show the letter table")`) after `fill_steps_1_and_2(&app)` and before
+  reading the table: the table is closed when Refugium starts (§8.3 "Step 2's page", item
+  2; R-10). Every assertion and its order unchanged. It fails at that commit (no such
+  button) and passes at `GREEN(S7)`. It is not a step row (S7's filter keeps its 11
+  rows); the table's mutants (the table not drawn when open, its header line dropped)
+  fail its header line.
+- **STOP 4, `create_action_bar_keyboard`** (`round_screens.rs`, in the same commit). Its
+  step 2 part keeps "the reason is no Tab stop" for the bar's reason alone: no element
+  inside `ActionBar` labelled with the reason has an `INTERACTIVE` role or is a
+  `TextInput`, and the reason's text is exactly one stop of the Tab walk (step 2's gate
+  notice under Creator's ticks, an amber block and so a stop, D24-E32 (7)). Every other
+  assertion and its order unchanged. It fails at that commit on its count (no gate notice
+  is drawn before GREEN: 0) and passes at `GREEN(S7)`.
 - **F-5** (the step's head; S4 RED). `round_screens.rs`'s `step_heading` finds
   `PageTitle` (one on screen); `opens_at_top` checks that the one `StepKicker` is inside
   the content area within 40 px of its top and that the `PageTitle`'s label is the
@@ -518,7 +604,9 @@ message):
   `walk1_n8_every_screen_fits_minimum_window`, `walk1_i1_save_by_tab_from_copy_all`,
   `walk1_n7_mint_reason_names_restores_card`, `tests/fonts.rs`, `tests/wizard_*.rs`
   and `tests/screenshots.rs` (but for the two re-blessed golden sets) are expected to
-  pass unchanged. If one fails, the implementer reports which assertion and STOPs; it
+  pass unchanged (from S5, `walk1_n2_*` and `walk1_n3_*` with STOP 3's `page_nodes`,
+  and every test that calls `focused` with STOP 3's `focused`). If one fails, the
+  implementer reports which assertion and STOPs; it
   does not loosen it.
 
 ## Steps
@@ -620,7 +708,7 @@ heads, rail, bar, cards: model` (items 1, 3 and 4 close at S4, S5, S6).
 
 ### S4. Numerals, kickers, page heads, type roles, the status bar (D24-E18, D24-E19)
 
-Cites R-4, R-5 and D24-E33 (1) to (6), (15), (17) and (18). Spec: §5.1's
+Cites R-4, R-5 and D24-E33 (1) to (6), (15), (17), (18) and (19). Spec: §5.1's
 `text-muted` row, §5.2 "Type roles", §8.3 "Numerals" and "Each step's page", §12.1's
 rail paragraph. Fixture rule F-5 applies in this RED commit; `fonts.rs`'s helpers move
 to `tests/common/mod.rs` ("Test seams").
@@ -647,7 +735,8 @@ Build mutants (S4 GREEN): `CrRail.numeral` filled with the number
 `Theme.mono`, and the `Footer` state name `Theme.body` whatever `round`, and
 `create-plate-plan` left `Theme.mono`, and Restore's "Card strings" field at
 `Theme.body-size` (`round_type_roles`, each alone); `StepKicker` with `font-family:
-"Inter"` (`round_screens_fonts`); `create-card` left at `Theme.body-min`
+"Inter"` (`round_screens_fonts`); `round_fields::panel_view` drawing mr's lines without
+`mr_panel::for_mono` (`round_screens_fonts`); `create-card` left at `Theme.body-min`
 (`round_type_roles`); `NodeForm` with 20 px under its title whatever `kicker`
 (`create_page_heads_on_screen`); `signin-value` with `font-family: Theme.mono`
 (`round_blocks_keep_their_look`).
@@ -670,14 +759,20 @@ RED, `crates/mr-gui/tests/round_screens.rs`:
 | Test | Pins | Expected | Catches |
 |---|---|---|---|
 | `create_action_bar_on_screen` | the bar's place, look, buttons and reason | Create step 2 at 1440 x 700 with eight rows (the page scrolls): one `ActionBar`; scrolling the page by a wheel of -400 px leaves the bar's y unchanged; its bottom is the status bar's top (0.5 px); its x range is the page column's (from the rail's right edge to the window's); height at least 72 px; `Theme.panel` ground; Back "Back to Setup" 20 px from its left, "Continue to Seeds and keys" 20 px from its right; while the gate fails, the reason text between them, right of Back and left of Continue; at 959 x 625 (narrow) the bar spans the window; at 360 x 560 the reason above both buttons (its bottom above their tops) and the bar taller than at 1440; step 4 Minted: "Mint" left of "Continue to Plate plan"; step 5: Back only; no button labelled "Continue" or "Mint" inside the page's `RoundPage` on any step; Restore's steps 2 to 6 show no `ActionBar` | (bar-in-page) the bar inside the page's scroll (its y moves); (reason-beside-narrow) the reason beside the buttons at 360 px; (in-page-continue) an in-page Continue left on a step |
-| `create_action_bar_keyboard` | "Keyboard order: the page's controls first, then Back, then the bar's right buttons from left to right"; the reason spoken | Create step 4 Minted: from the page's last stop, Tab focuses "Back to Seeds and keys", then "Mint", then "Continue to Plate plan"; Shift+Tab from Back returns to the page's last stop; step 2 with the gate failing: "Continue to Seeds and keys"'s accessible description is the bar's reason; the reason is no Tab stop | (bar-first) the bar's buttons before the page's controls |
+| `create_action_bar_keyboard` | "Keyboard order: the page's controls first, then Back, then the bar's right buttons from left to right"; the reason spoken | Create step 4 Minted: from the page's last stop, Tab focuses "Back to Seeds and keys", then "Mint", then "Continue to Plate plan"; Shift+Tab from Back returns to the page's last stop; step 2 with the gate failing: "Continue to Seeds and keys"'s accessible description is the bar's reason; the bar's reason is no Tab stop (from S7, step 2's gate notice with the same text is one stop in the page, STOP 4) | (bar-first) the bar's buttons before the page's controls |
 | `create_rail_on_screen` | the rail's note and statuses | Create step 2 (`owner_heir` filled through the bridge): under the steps and their reason line (its top below that line's bottom), the note "Go back to any step you have reached: what you entered is kept, also through Back to start, until you close Refugium." in the hint role (Plex Sans 14 px, `text-muted`), no Tab stop; step 1's row after its title a 16 px `Icon` with `d` `M5 12l5 5 9-10`, stroke `Theme.ice`, its label "Step 1, Setup, reached, done"; step 2's label "Step 2, People and roles, current step, done" with the same icon; after Ben ticks O, seat 1 chooses O (its typed record cleared) and Ben unticks P (the gate passing again): step 3's label "Step 3, Seeds and keys, reached, needs attention" with a 16 px warning icon in `Theme.amber`; the discs keep their numerals; the stand-in wizard's rail labels unchanged (`wizard_behaviour.rs` passes) | (status-replaces-state) ", done" in place of "current step"; (no-status-current) no status on the current step |
 | `walk1_n1_steps_open_at_top` | (rewritten) F-4 | Create's two `tab_to(&app, "Continue")` presses become "Continue to Plate plan" | |
 
 Build mutants (S5 GREEN): `ActionBar` placed inside `body` (`create_action_bar_on_screen`);
 the reason kept beside the buttons at every width (`create_action_bar_on_screen`); the bar
 before the page in the window's tree (`create_action_bar_keyboard`); `RailStep`'s status
-words in place of its state words (`create_rail_on_screen`).
+words in place of its state words (`create_rail_on_screen`); the wide layout's
+`ActionBar` drawn over the page's bottom, the page reaching the status bar
+(`walk1_n3_text_clear_of_buttons`, STOP 3).
+
+S5 GREEN also draws step 3's and step 4's `MrWorking` only while an mr call runs (`if
+RoundBridge.mr-running > 0: MrWorking { }`), so an empty one takes none of the step's
+18 px spacing (STOP 3).
 
 Filter: `cargo nextest run --locked -p mr-gui -E 'test(=create_action_bar_on_screen) | test(=create_action_bar_keyboard) | test(=create_rail_on_screen) | test(=walk1_n1_steps_open_at_top)'` (4 rows).
 
@@ -727,12 +822,12 @@ RED, `crates/mr-gui/tests/create_round_behaviour.rs`:
 |---|---|---|---|
 | `create_step2_page_order` | the page's order | the example with its records, then at step 2 Ben ticks O and seat 1 chooses O (the cleared-keys notice shows): tops increasing: kicker, title, intro, the notice, "Your setup at a glance", "Add each person who keeps a seed, starting with yourself. Pick their role and type their name.", the letter help, "Show the letter table", Ann's card, Ben's card, "Add a participant", "Choose the seed that fills each seat.", Owner's seat block, Heir's | (seats-first) the seat blocks above the people |
 | `create_step2_glance_on_screen` | the glance card, its Copy, not selectable | the card's title "Your setup at a glance" (Cinzel 19 px); headers "SEAT", "SPENDS", "SEED", "HELD BY" (Plex Sans 12 px, letter spacing 1.44 px, `#8FA8C8`); rows as `glance` gives, in four columns: at 1890 x 1400 the Seed column 64 px wide (0.5 px), Seat, Spends and Held by 2 : 1.4 : 2 of the rest (each within 1 px), 16 px between columns (D24-E33 (13)); the sentence; a `Button` labelled "Copy Your setup at a glance" whose press puts `glance(..).copy_text` on the recording clipboard (R-8); no read-only `TextInput` inside the card | (cells-selectable) the cells as selectable blocks; (equal-quarters) four equal columns |
-| `create_step2_rows_on_screen` | a row's card | Ann's card: "Ann" (Plex Sans 15 px 600), a `Button` labelled "Remove Ann" at its line's right end with no border and a transparent ground at rest, 44 px high; "Role" and four `Tab`s Creator, Co-signer, Heir, Executor, each with a 1 px `Theme.control-edge` border at rest, Creator `Theme.frost`; "Name" and its field (Plex Sans); "Seeds this person keeps" and 16 `Checkbox`es A to P; no text "creator" shown; Eve (Executor): no checkbox in her card; Ben (Heir): "How this heir's card is kept", `Tab`s Sealed, Open, "Executor: Eve", and under them the Sealed line ("The heir's kit keeps the card and its key plates in a sealed, tamper-evident bag until they are needed. …"); pressing "Executor: Eve" shows "Eve keeps the heir's card in their kit and gives it to the heir when it is needed. …"; Eve then takes the Co-signer role (D24-E33 (8)): Ben's card shows Sealed and Open, neither chosen, and no mode line; Eve takes the Executor role again: "Executor: Eve" chosen and its line shown; at 360 x 560 (D24-E33 (14)) each of Ann's role pills lies inside her card's 16 px padding, the four take two lines or more, pills on one line are 8 px apart, and a line's top is 8 px below the bottom of the line above | (token-shown) the token text "creator" shown; (executor-ticks) checkboxes on Eve's card; (bordered-remove) Remove with a border; (mode-falls-to-sealed) Sealed chosen once Eve is a Co-signer; (pills-one-line) the role pills on one line past the card's edge at 360 px |
+| `create_step2_rows_on_screen` | a row's card | Ann's card: "Ann" (Plex Sans 15 px 600), a `Button` labelled "Remove Ann" at its line's right end with no border and a transparent ground at rest, 44 px high; "Role" and four `Tab`s Creator, Co-signer, Heir, Executor, each with a 1 px `Theme.control-edge` border at rest, Creator `Theme.frost`; "Name" and its field (Plex Sans); "Seeds this person keeps" and 16 `Checkbox`es A to P; no text "creator" shown; Eve (Executor): no checkbox in her card; Ben (Heir): "How this heir's card is kept", `Tab`s Sealed, Open, "Executor: Eve", and under them the Sealed line ("The heir's kit keeps the card and its key plates in a sealed, tamper-evident bag until they are needed. …"); pressing "Executor: Eve" shows "Eve keeps the heir's card in their kit and gives it to the heir when it is needed. …"; Eve then takes the Co-signer role (D24-E33 (8)): Ben's card shows Sealed and Open, neither chosen, and no mode line; Eve takes the Executor role again: "Executor: Eve" chosen and its line shown; at 360 px wide (a 360 x 40000 window, so the testing backend finds every card; the wrap depends on the width alone, D24-E33 (14)) each of Ann's role pills lies inside her card's 16 px padding, the four take two lines or more, pills on one line are 8 px apart, and a line's top is 8 px below the bottom of the line above | (token-shown) the token text "creator" shown; (executor-ticks) checkboxes on Eve's card; (bordered-remove) Remove with a border; (mode-falls-to-sealed) Sealed chosen once Eve is a Co-signer; (pills-one-line) the role pills on one line past the card's edge at 360 px |
 | `create_step2_letter_table_disclosure` | "Show the letter table"; R-10 | a `Button` "Show the letter table", `accessible-expandable` true, expanded false, no table line shown; pressed → labelled "Hide the letter table", expanded true, "  A: abandon … avocado" to "  P: useless … zoo" and the header line shown (Plex Mono); "Back to start", "Create a setup" → still open; a new window → closed; no mr call by any press (`RoundBridge.mr-running` stays 0) | (always-open) the table shown at start; (reset-on-reopen) closed after Back to start |
-| `create_step2_seat_pickers_on_screen` | the seat blocks | Owner's block: "Owner" (600), "Alone, any time" (hint), `Tab`s labelled "B · Ann" and "P · Ben", spoken "Seed B, kept by Ann" and "Seed P, kept by Ben"; pressing "B · Ann" chooses B (chosen, `frost`); Heir's block in Guided: "B · Ann" disabled, its description "Seed B already fills Owner. In Guided each seat has its own seed.", under the block one hint line, "Seed B already fills Owner. In Guided each seat has its own seed." (one per disabled letter, D24-E33 (9)); pressing "B · Ann" on Owner's block again leaves it chosen and seat 0's seed B (D24-E33 (16)); at 360 x 560 each seed pill inside its block (D24-E33 (14)); a fresh step 2 with no tick: each block "Tick a seed letter for a person above first."; no `TextInput` labelled "Seat @0's seed letter" | (typed-field) the letter field still there; (reselect-unchooses) "B · Ann" unchosen by its second press |
+| `create_step2_seat_pickers_on_screen` | the seat blocks | Owner's block: "Owner" (600), "Alone, any time" (hint), `Tab`s labelled "B · Ann" and "P · Ben", spoken "Seed B, kept by Ann" and "Seed P, kept by Ben"; pressing "B · Ann" chooses B (chosen, `frost`); Heir's block in Guided: "B · Ann" disabled, its description "Seed B already fills Owner. In Guided each seat has its own seed.", under the block one hint line, "Seed B already fills Owner. In Guided each seat has its own seed." (one per disabled letter, D24-E33 (9)); pressing "B · Ann" on Owner's block again leaves it chosen and seat 0's seed B (D24-E33 (16)); at 360 px wide (a 360 x 40000 window) each seed pill inside its block (D24-E33 (14)); a fresh step 2 with no tick: each block "Tick a seed letter for a person above first."; no `TextInput` labelled "Seat @0's seed letter" | (typed-field) the letter field still there; (reselect-unchooses) "B · Ann" unchosen by its second press |
 | `create_step2_gate_on_screen` | the gate on screen: the bar's reason, the notices | three Creator rows, the second named "Cy": the bar's reason "Only one person can be the Creator: pick another role for Cy."; amber `SelectableNotice`s `create-gate-notice` under the second and third cards (R-2); Ann with C unused: the letter notice under Ann's ticks; a seat with no seed: "Choose the seed for Heir." under Heir's block; no row: "Add a participant first." in the bar and no notice | (notice-misplaced) the seat notice under a row's card |
 | `create_cleared_notice_on_screen` | the cleared-keys notice on steps 1 and 2 | the example with its records; seat 1 chooses O (Ben ticks O): step 2 shows `create-cleared-notice` "A change cleared the key record of Heir at step 3: paste each again there." under the intro; step 1 shows it too; Ben unticks P (the gate passing) and step 3 is opened → gone from steps 1 and 2 | (step2-only) the notice on step 2 alone |
-| `stop_8_inputs_disabled_during_mint` | (rewritten) step 2's new controls | step 2's checks: the button "Remove Ann", the `Tab` "Heir", the `TextInput` "Name", the `Tab` "B · Ann" (in place of "Seat @0's seed letter"), each disabled | |
+| `stop_8_inputs_disabled_during_mint` | (rewritten) step 2's new controls | step 2's checks: the button "Remove Ann", the `Tab` "Heir", the `TextInput` "Name", the `Tab` shown "B · Ann", found by its accessible label "Seed B, kept by Ann" (in place of "Seat @0's seed letter"), each disabled | |
 
 RED, `crates/mr-gui/tests/round_screens.rs`:
 
@@ -778,6 +873,7 @@ RED, `crates/mr-gui/tests/round_screens.rs`:
 |---|---|---|---|
 | `round_screens_selectable_blocks` | (rewritten) step 3's blocks | step 3: `create-seat-path` per Path line, holding the path alone (D24-E33 (12)) and `create-paths` as before; the seat lines, the key-record text, the "Other Refugium cards" texts and step 4's first-word texts are not blocks | |
 | `round_blocks_keep_their_look` | (rewritten) `create-seat-path` | Plex Mono, `body-min`, `text` | |
+| `create_page_heads_on_screen` | (rewritten) step 4's head over its first-word text (STOP 3) | STOP 3's exemption removed: on the tour window "Create step 4" the intro's bottom to the next element's top (the first-word text) 26 px, as on every other Create step; the rest unchanged | |
 
 Build mutants (S8 GREEN): `KeySeatBlock` without its Path line, and the tick's label
 left `SIBLING_TICK`'s old text, and `OtherCards` drawn only beside the paths, and
@@ -785,7 +881,7 @@ left `SIBLING_TICK`'s old text, and `OtherCards` drawn only beside the paths, an
 Mint given `mint_gate` without the tick's wait (`create_step3_tick_keeps_card_on_screen`);
 `FirstWordChecks` not drawn (`create_step4_first_words_on_screen`).
 
-Filter: `cargo nextest run --locked -p mr-gui -E 'test(=create_step3_page_on_screen) | test(=create_step3_tick_keeps_card_on_screen) | test(=create_step4_first_words_on_screen) | test(=create_screens_render_model) | test(=stop_8_inputs_disabled_during_mint) | test(=round_screens_selectable_blocks) | test(=round_blocks_keep_their_look)'` (7 rows).
+Filter: `cargo nextest run --locked -p mr-gui -E 'test(=create_step3_page_on_screen) | test(=create_step3_tick_keeps_card_on_screen) | test(=create_step4_first_words_on_screen) | test(=create_screens_render_model) | test(=stop_8_inputs_disabled_during_mint) | test(=round_screens_selectable_blocks) | test(=round_blocks_keep_their_look) | test(=create_page_heads_on_screen)'` (8 rows).
 
 Commits: `RED(S8): steps 3 and 4's pages`; `GREEN(S8): steps 3 and 4's pages`, closes build
 impact 6 and 7.

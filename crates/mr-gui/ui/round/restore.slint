@@ -6,7 +6,7 @@
 import { Theme } from "../theme.slint";
 import { ActionNotice, Heading, IceButton } from "../widgets.slint";
 import { RailStep, WizButton, WizStepState } from "../wizard/parts.slint";
-import { GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
+import { GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeForm } from "node.slint";
 import { CrRail } from "create.slint";
 import { BalanceBridge } from "balance.slint";
@@ -32,6 +32,9 @@ export struct RsAction {
 
 export global RestoreBridge {
     in property <[CrRail]> rail;
+    // The step page's kicker (§12.1, D24-E18).
+    in property <string> kicker;
+    in property <string> kicker-spoken;
     in property <int> step: 1;
     // Steps 2 to 4's fields: disabled while a job runs, with its line
     // (§4.2.1; row E2).
@@ -117,10 +120,6 @@ component Muted inherits Text {
     wrap: word-wrap;
 }
 
-component Section inherits Heading {
-    font-size: 20px;
-}
-
 component Continue inherits HorizontalLayout {
     in property <int> to;
     in property <bool> enabled: true;
@@ -140,202 +139,232 @@ component Continue inherits HorizontalLayout {
 }
 
 component Step2 inherits VerticalLayout {
-    spacing: 18px;
-    Section { text: "Card"; }
-    if RestoreBridge.inputs-reason != "": Muted { text: RestoreBridge.inputs-reason; }
-    GuardedField {
-        label: RestoreBridge.card-label;
-        multi-line: true;
-        min-height: 120px;
-        enabled: RestoreBridge.inputs-enabled;
-        text <=> RestoreBridge.card-text;
-        edited(t) => { RestoreBridge.edit-card(t); }
+    StepHead {
+        kicker: RestoreBridge.kicker;
+        kicker-spoken: RestoreBridge.kicker-spoken;
+        title: "Card";
     }
-    for r in RestoreBridge.card-refusals: restore-card-refusals := SelectableNotice { text: r; }
-    GuardedField {
-        label: RestoreBridge.digest-label;
-        enabled: RestoreBridge.inputs-enabled;
-        text <=> RestoreBridge.digest-text;
-        edited(t) => { RestoreBridge.edit-digest(t); }
+    VerticalLayout {
+        spacing: 18px;
+        if RestoreBridge.inputs-reason != "": Muted { text: RestoreBridge.inputs-reason; }
+        GuardedField {
+            label: RestoreBridge.card-label;
+            multi-line: true;
+            min-height: 120px;
+            enabled: RestoreBridge.inputs-enabled;
+            text <=> RestoreBridge.card-text;
+            edited(t) => { RestoreBridge.edit-card(t); }
+        }
+        for r in RestoreBridge.card-refusals: restore-card-refusals := SelectableNotice { text: r; }
+        GuardedField {
+            label: RestoreBridge.digest-label;
+            enabled: RestoreBridge.inputs-enabled;
+            text <=> RestoreBridge.digest-text;
+            edited(t) => { RestoreBridge.edit-digest(t); }
+        }
+        if RestoreBridge.digest-refusal != "": restore-digest-refusal := SelectableNotice { text: RestoreBridge.digest-refusal; }
+        Continue { to: 3; }
     }
-    if RestoreBridge.digest-refusal != "": restore-digest-refusal := SelectableNotice { text: RestoreBridge.digest-refusal; }
-    Continue { to: 3; }
 }
 
 component Step3 inherits VerticalLayout {
-    spacing: 18px;
-    Section { text: "Plates"; }
-    if RestoreBridge.inputs-reason != "": Muted { text: RestoreBridge.inputs-reason; }
-    for e[i] in RestoreBridge.plates: VerticalLayout {
-        spacing: 4px;
-        GuardedField {
-            label: RestoreBridge.plate-label;
-            multi-line: true;
-            min-height: 96px;
-            enabled: RestoreBridge.inputs-enabled;
-            text <=> e.text;
-            edited(t) => { RestoreBridge.edit-plate(i, t); }
-        }
-        if e.refusal != "": restore-plate-refusal := SelectableNotice { text: e.refusal; }
+    StepHead {
+        kicker: RestoreBridge.kicker;
+        kicker-spoken: RestoreBridge.kicker-spoken;
+        title: "Plates";
     }
-    HorizontalLayout {
-        alignment: start;
-        IceButton {
-            label: RestoreBridge.add-another;
-            enabled: RestoreBridge.inputs-enabled;
-            clicked => { let i = RestoreBridge.add-plate(); }
+    VerticalLayout {
+        spacing: 18px;
+        if RestoreBridge.inputs-reason != "": Muted { text: RestoreBridge.inputs-reason; }
+        for e[i] in RestoreBridge.plates: VerticalLayout {
+            spacing: 4px;
+            GuardedField {
+                label: RestoreBridge.plate-label;
+                multi-line: true;
+                min-height: 96px;
+                enabled: RestoreBridge.inputs-enabled;
+                text <=> e.text;
+                edited(t) => { RestoreBridge.edit-plate(i, t); }
+            }
+            if e.refusal != "": restore-plate-refusal := SelectableNotice { text: e.refusal; }
         }
+        HorizontalLayout {
+            alignment: start;
+            IceButton {
+                label: RestoreBridge.add-another;
+                enabled: RestoreBridge.inputs-enabled;
+                clicked => { let i = RestoreBridge.add-plate(); }
+            }
+        }
+        Continue { to: 4; }
     }
-    Continue { to: 4; }
 }
 
 component Step4 inherits VerticalLayout {
-    spacing: 18px;
-    Section { text: "Seat checks"; }
-    if RestoreBridge.inputs-reason != "": Muted { text: RestoreBridge.inputs-reason; }
-    for e[i] in RestoreBridge.seat-checks: VerticalLayout {
-        spacing: 4px;
-        GuardedField {
-            label: RestoreBridge.seat-check-label;
-            enabled: RestoreBridge.inputs-enabled;
-            text <=> e.text;
-            edited(t) => { RestoreBridge.edit-seat-check(i, t); }
-        }
-        if e.refusal != "": restore-seat-refusal := SelectableNotice { text: e.refusal; }
+    StepHead {
+        kicker: RestoreBridge.kicker;
+        kicker-spoken: RestoreBridge.kicker-spoken;
+        title: "Seat checks";
     }
-    HorizontalLayout {
-        alignment: start;
-        IceButton {
-            label: RestoreBridge.add-another;
-            enabled: RestoreBridge.inputs-enabled;
-            clicked => { let i = RestoreBridge.add-seat-check(); }
+    VerticalLayout {
+        spacing: 18px;
+        if RestoreBridge.inputs-reason != "": Muted { text: RestoreBridge.inputs-reason; }
+        for e[i] in RestoreBridge.seat-checks: VerticalLayout {
+            spacing: 4px;
+            GuardedField {
+                label: RestoreBridge.seat-check-label;
+                enabled: RestoreBridge.inputs-enabled;
+                text <=> e.text;
+                edited(t) => { RestoreBridge.edit-seat-check(i, t); }
+            }
+            if e.refusal != "": restore-seat-refusal := SelectableNotice { text: e.refusal; }
         }
+        HorizontalLayout {
+            alignment: start;
+            IceButton {
+                label: RestoreBridge.add-another;
+                enabled: RestoreBridge.inputs-enabled;
+                clicked => { let i = RestoreBridge.add-seat-check(); }
+            }
+        }
+        Continue { to: 5; enabled: RestoreBridge.step4-continue; }
     }
-    Continue { to: 5; enabled: RestoreBridge.step4-continue; }
 }
 
 component Step5 inherits VerticalLayout {
-    spacing: 18px;
-    Section { text: "Check"; }
-    HorizontalLayout {
-        spacing: 16px;
-        alignment: start;
-        WizButton {
-            label: RestoreBridge.check-label;
-            primary: true;
-            enabled: RestoreBridge.check-enabled;
-            reason: RestoreBridge.check-reason;
-            clicked => { RestoreBridge.check(); }
+    StepHead {
+        kicker: RestoreBridge.kicker;
+        kicker-spoken: RestoreBridge.kicker-spoken;
+        title: "Check";
+    }
+    VerticalLayout {
+        spacing: 18px;
+        HorizontalLayout {
+            spacing: 16px;
+            alignment: start;
+            WizButton {
+                label: RestoreBridge.check-label;
+                primary: true;
+                enabled: RestoreBridge.check-enabled;
+                reason: RestoreBridge.check-reason;
+                clicked => { RestoreBridge.check(); }
+            }
         }
-    }
-    if RestoreBridge.check-reason != "": Muted { text: RestoreBridge.check-reason; }
-    if RestoreBridge.s5-kind == 1: Text {
-        text: RestoreBridge.s5-text;
-        font-size: Theme.body-size;
-        color: Theme.text;
-        wrap: word-wrap;
-    }
-    if RestoreBridge.s5-kind == 2 && !RestoreBridge.s5-amber: restore-s5-state := SelectableText {
-        text: RestoreBridge.s5-text;
-        font-family: Theme.body;
-        font-size: Theme.body-size;
-        color: Theme.text;
-    }
-    if RestoreBridge.s5-kind == 2 && RestoreBridge.s5-amber: restore-s5-amber := SelectableNotice {
-        text: RestoreBridge.s5-text;
-        font-size: Theme.body-size;
-    }
-    for l in RestoreBridge.s5-lead: restore-s5-lead := SelectableNotice { text: l; }
-    if RestoreBridge.set-id != "": VerticalLayout {
-        spacing: 4px;
-        Muted { text: RestoreBridge.set-id-label; }
-        restore-set-id := SelectableText { text: RestoreBridge.set-id; }
-    }
-    if RestoreBridge.card-digest != "": VerticalLayout {
-        spacing: 4px;
-        Muted { text: RestoreBridge.card-digest-label; }
-        restore-digest := SelectableText { text: RestoreBridge.card-digest; }
-    }
-    for c in RestoreBridge.panels: MrPanel { view: c.panel; }
-    if RestoreBridge.has-interrupted: VerticalLayout {
-        spacing: 8px;
-        MrPanel { view: RestoreBridge.interrupted-panel; }
-        restore-interrupted := SelectableNotice { text: RestoreBridge.interrupted-text; font-size: Theme.body-size; }
-    }
-    HorizontalLayout {
-        spacing: 16px;
-        alignment: start;
-        WizButton {
-            label: RestoreBridge.watch-label;
-            primary: true;
-            enabled: RestoreBridge.watch-enabled;
-            reason: RestoreBridge.watch-reason;
-            clicked => { RestoreBridge.watch(); }
+        if RestoreBridge.check-reason != "": Muted { text: RestoreBridge.check-reason; }
+        if RestoreBridge.s5-kind == 1: Text {
+            text: RestoreBridge.s5-text;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
         }
-    }
-    if RestoreBridge.watch-reason != "": Muted { text: RestoreBridge.watch-reason; }
-    HorizontalLayout {
-        alignment: start;
-        IceButton {
-            label: "Back";
-            clicked => { RestoreBridge.back(); }
+        if RestoreBridge.s5-kind == 2 && !RestoreBridge.s5-amber: restore-s5-state := SelectableText {
+            text: RestoreBridge.s5-text;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+        }
+        if RestoreBridge.s5-kind == 2 && RestoreBridge.s5-amber: restore-s5-amber := SelectableNotice {
+            text: RestoreBridge.s5-text;
+            font-size: Theme.body-size;
+        }
+        for l in RestoreBridge.s5-lead: restore-s5-lead := SelectableNotice { text: l; }
+        if RestoreBridge.set-id != "": VerticalLayout {
+            spacing: 4px;
+            Muted { text: RestoreBridge.set-id-label; }
+            restore-set-id := SelectableText { text: RestoreBridge.set-id; }
+        }
+        if RestoreBridge.card-digest != "": VerticalLayout {
+            spacing: 4px;
+            Muted { text: RestoreBridge.card-digest-label; }
+            restore-digest := SelectableText { text: RestoreBridge.card-digest; }
+        }
+        for c in RestoreBridge.panels: MrPanel { view: c.panel; }
+        if RestoreBridge.has-interrupted: VerticalLayout {
+            spacing: 8px;
+            MrPanel { view: RestoreBridge.interrupted-panel; }
+            restore-interrupted := SelectableNotice { text: RestoreBridge.interrupted-text; font-size: Theme.body-size; }
+        }
+        HorizontalLayout {
+            spacing: 16px;
+            alignment: start;
+            WizButton {
+                label: RestoreBridge.watch-label;
+                primary: true;
+                enabled: RestoreBridge.watch-enabled;
+                reason: RestoreBridge.watch-reason;
+                clicked => { RestoreBridge.watch(); }
+            }
+        }
+        if RestoreBridge.watch-reason != "": Muted { text: RestoreBridge.watch-reason; }
+        HorizontalLayout {
+            alignment: start;
+            IceButton {
+                label: "Back";
+                clicked => { RestoreBridge.back(); }
+            }
         }
     }
 }
 
 component Step6 inherits VerticalLayout {
-    spacing: 18px;
-    Section { text: "Watch wallet"; }
-    if RestoreBridge.s6-state-name != "": Text {
-        text: RestoreBridge.s6-state-name;
-        font-size: Theme.body-size;
-        font-weight: 600;
-        color: Theme.text;
+    StepHead {
+        kicker: RestoreBridge.kicker;
+        kicker-spoken: RestoreBridge.kicker-spoken;
+        title: "Watch wallet";
     }
-    // The amber first line, then the other lines as one block (R-4).
-    if RestoreBridge.s6-amber && RestoreBridge.s6-lines.length > 0: restore-s6-amber := SelectableNotice {
-        text: RestoreBridge.s6-lines[0];
-        font-size: Theme.body-size;
-    }
-    if RestoreBridge.s6-rest != "": restore-s6-lines := SelectableText {
-        text: RestoreBridge.s6-rest;
-        font-family: Theme.body;
-        font-size: Theme.body-size;
-        color: Theme.text;
-    }
-    for e in RestoreBridge.s6-elapsed: Muted { text: e; }
-    HorizontalLayout {
-        spacing: 16px;
-        alignment: start;
-        for a[i] in RestoreBridge.s6-actions: WizButton {
-            label: a.label;
-            // At Watching the one button is the rescan offer's: Continue
-            // stays the primary (rescan ruling 2026-10-21).
-            primary: i == 0 && RestoreBridge.s6-kind != 4;
-            enabled: a.enabled;
-            reason: a.reason;
-            clicked => { RestoreBridge.s6-action(i); }
+    VerticalLayout {
+        spacing: 18px;
+        if RestoreBridge.s6-state-name != "": Text {
+            text: RestoreBridge.s6-state-name;
+            font-size: Theme.body-size;
+            font-weight: 600;
+            color: Theme.text;
         }
-    }
-    for a in RestoreBridge.s6-actions: VerticalLayout {
-        if a.reason != "": Muted { text: a.reason; }
-    }
-    HorizontalLayout {
-        spacing: 16px;
-        alignment: start;
-        // The wallet-file screen's own "Back" is its answer (row E8).
-        if RestoreBridge.s6-kind != 2: IceButton {
-            label: "Back";
-            clicked => { RestoreBridge.back(); }
+        // The amber first line, then the other lines as one block (R-4).
+        if RestoreBridge.s6-amber && RestoreBridge.s6-lines.length > 0: restore-s6-amber := SelectableNotice {
+            text: RestoreBridge.s6-lines[0];
+            font-size: Theme.body-size;
         }
-        IceButton {
-            label: "Continue";
-            primary: true;
-            enabled: RestoreBridge.s6-continue;
-            // Watching: Balance (§12.1 item 8, §12.2).
-            clicked => {
-                BalanceBridge.opened();
-                ShellBridge.navigate(Route.balance);
+        if RestoreBridge.s6-rest != "": restore-s6-lines := SelectableText {
+            text: RestoreBridge.s6-rest;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+        }
+        for e in RestoreBridge.s6-elapsed: Muted { text: e; }
+        HorizontalLayout {
+            spacing: 16px;
+            alignment: start;
+            for a[i] in RestoreBridge.s6-actions: WizButton {
+                label: a.label;
+                // At Watching the one button is the rescan offer's: Continue
+                // stays the primary (rescan ruling 2026-10-21).
+                primary: i == 0 && RestoreBridge.s6-kind != 4;
+                enabled: a.enabled;
+                reason: a.reason;
+                clicked => { RestoreBridge.s6-action(i); }
+            }
+        }
+        for a in RestoreBridge.s6-actions: VerticalLayout {
+            if a.reason != "": Muted { text: a.reason; }
+        }
+        HorizontalLayout {
+            spacing: 16px;
+            alignment: start;
+            // The wallet-file screen's own "Back" is its answer (row E8).
+            if RestoreBridge.s6-kind != 2: IceButton {
+                label: "Back";
+                clicked => { RestoreBridge.back(); }
+            }
+            IceButton {
+                label: "Continue";
+                primary: true;
+                enabled: RestoreBridge.s6-continue;
+                // Watching: Balance (§12.1 item 8, §12.2).
+                clicked => {
+                    BalanceBridge.opened();
+                    ShellBridge.navigate(Route.balance);
+                }
             }
         }
     }
@@ -349,7 +378,7 @@ component RestoreRail inherits VerticalLayout {
     for r in RestoreBridge.rail: RailStep {
         number: r.number;
         item: {
-            numeral: r.number,
+            numeral: r.numeral,
             title: r.title,
             state: r.current ? WizStepState.current
                 : r.open ? WizStepState.open : WizStepState.locked,
@@ -423,7 +452,10 @@ export component RestoreScreen inherits Rectangle {
                     alignment: start;
                     if RestoreBridge.step == 1: VerticalLayout {
                         spacing: 32px;
-                        NodeForm { }
+                        NodeForm {
+                            kicker: RestoreBridge.kicker;
+                            kicker-spoken: RestoreBridge.kicker-spoken;
+                        }
                         Continue { to: 2; back: false; }
                     }
                     if RestoreBridge.step == 2: Step2 { }

@@ -573,7 +573,7 @@ pub const FAKE_JOBS: [JobKind; 3] = [JobKind::BalanceRead, JobKind::ReceiveRead,
 pub fn create_example() -> CreateModel {
     let mut m = CreateModel::new();
     assert!(m.choose_preset("owner-heir"));
-    let a = m.add_participant();
+    let a = m.participants()[0];
     m.set_role(a, Role::Creator);
     m.set_name(a, "Ann");
     m.toggle_kit_letter(a, 'B');
@@ -581,9 +581,12 @@ pub fn create_example() -> CreateModel {
     m.set_role(b, Role::Heir);
     m.set_name(b, "Ben");
     m.toggle_kit_letter(b, 'P');
-    assert_eq!(m.set_seat_letter(0, "B"), None);
-    assert_eq!(m.set_seat_letter(1, "P"), None);
+    assert!(m.choose_seat_seed(0, 'B'));
+    assert!(m.choose_seat_seed(1, 'P'));
     m.set_sibling_tick(true);
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true)
+    }
     m.edit_key(0, REC0);
     m.edit_key(1, REC1);
     m

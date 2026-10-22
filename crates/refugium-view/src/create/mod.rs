@@ -23,8 +23,10 @@
 //! `gui-d23-3-provisional-stops` and `gui-d23-2-provisional-stops` record
 //! Brian's rulings.
 
+pub mod cards;
 mod keys;
 pub mod run;
+pub mod seats;
 pub mod texts;
 
 use std::collections::BTreeSet;
@@ -34,7 +36,9 @@ use mr_codec::api::MintedCard;
 use mr_codec::app::create::TEMPLATE_PRESETS;
 use refugium_node::node::{Node, NodeState, Tip};
 
+use crate::dashboard::format::Dating;
 use crate::mr_panel::{self, LegendContext, Panel, Shown};
+use crate::wizard::texts::fill;
 
 pub use keys::KeyField;
 pub use run::{
@@ -269,11 +273,50 @@ pub struct ConsentOffer {
     pub gate: Gate,
 }
 
+/// A reached step's status on the rail (§8.3 "The rail" [D24-E21]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RailStatus {
+    /// No status.
+    None,
+    /// Done: a check mark.
+    Done,
+    /// Needs attention: a warning icon.
+    Attention,
+}
+
+/// One button of the action bar.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BarButton {
+    /// Its label.
+    pub label: String,
+    /// The step it opens; `None` for Mint.
+    pub opens: Option<u8>,
+    /// Enabled.
+    pub enabled: bool,
+}
+
+/// The action bar (§8.3 "The action bar" [D24-E21]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ActionBar {
+    /// "Back to …".
+    pub back: Option<BarButton>,
+    /// "Continue to …", or Mint.
+    pub primary: Option<BarButton>,
+    /// Mint, left of "Continue to Plate plan" once Minted.
+    pub mint_secondary: Option<BarButton>,
+    /// The reason shown while the primary button or Mint is disabled.
+    pub reason: Option<String>,
+}
+
 /// One step on the rail.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RailItem {
     /// 1 to 9.
     pub number: u8,
+    /// Its disc's Roman numeral (§8.3 "Numerals" [D24-E18]).
+    pub numeral: String,
+    /// Its status (§8.3 "The rail").
+    pub status: RailStatus,
     /// Its title.
     pub title: &'static str,
     /// Whether it can be opened now.
@@ -300,6 +343,65 @@ pub enum SaveResult {
     Waits,
 }
 
+/// One seed pill of a seat block (§8.3 "Step 2's page", item 3).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SeatChoice {
+    /// The letter.
+    pub letter: char,
+    /// "<L> · <row titles>".
+    pub label: String,
+    /// "Seed <L>, kept by <row titles>".
+    pub spoken: String,
+    /// The seat's seed.
+    pub chosen: bool,
+    /// Whether it may be pressed.
+    pub enabled: bool,
+    /// Why not (Guided), naming the first seat that chose it.
+    pub reason: Option<String>,
+}
+
+/// Step 2's gate notices under one row (§8.3 "Step 2's gate").
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RowNotices {
+    /// Under the row's card.
+    pub card: Vec<String>,
+    /// Under the row's ticks.
+    pub ticks: Vec<String>,
+}
+
+/// "Your setup at a glance" (§8.3 "Step 2's page", item 1).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Glance {
+    /// One row per seat: Seat, Spends, Seed, Held by.
+    pub rows: Vec<[String; 4]>,
+    /// The sentence under the rows.
+    pub sentence: String,
+    /// What "Copy" puts on the clipboard.
+    pub copy_text: String,
+}
+
+/// One seat block of step 3 (§8.3 "The path for each seat" [D24-E24]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SeatBlock {
+    /// "<seat name> · seed <L> · <row titles>".
+    pub line: String,
+    /// The seat's path, when mr's line gives it.
+    pub path: Option<String>,
+    /// The key field's spoken label, "Key record for <seat name>".
+    pub key_spoken: String,
+}
+
+/// One first-word check of step 4 (§8.3 "First-word checks" [D24-E25]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FirstWordCheck {
+    /// The seed's letter.
+    pub letter: char,
+    /// "Seed <L> (<row titles>): its first word is between … and …".
+    pub label: String,
+    /// Ticked.
+    pub ticked: bool,
+}
+
 #[derive(Clone, Debug)]
 struct Row {
     id: RowId,
@@ -312,11 +414,13 @@ struct Row {
     heir_card: HeirCard,
 }
 
-#[derive(Clone, Debug, Default)]
-struct SeatLetter {
-    text: String,
-    letter: Option<char>,
-    refused: bool,
+/// The cleared-keys notice's state (§8.3 "Cleared keys notice").
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum ClearedNotice {
+    /// A step 1 change cleared a key field that held text.
+    Step1,
+    /// Step 2 changes cleared these seats' fields, each holding text.
+    Seats(BTreeSet<usize>),
 }
 
 #[derive(Clone, Debug)]
@@ -337,8 +441,11 @@ pub struct CreateModel {
     slot: SlotTable,
     rows: Vec<Row>,
     next_id: u32,
-    seats: Vec<SeatLetter>,
+    seats: Vec<Option<char>>,
     sibling: bool,
+    cleared: Option<ClearedNotice>,
+    /// The first-word checks ticked, by letter (§8.3 "First-word checks").
+    first_words: BTreeSet<char>,
     keys: Vec<KeyField>,
     current: u8,
     path: Option<run::Called>,
@@ -351,6 +458,9 @@ pub struct CreateModel {
     named: [bool; 4],
     latest_names_consent: bool,
     minted: Option<Minted>,
+    /// A change cleared a Minted card; reset by the next Minted (the rail's
+    /// step 4 needs attention meanwhile).
+    mint_cleared: bool,
     shown: Option<Shown>,
     refused: Option<Shown>,
     job_text: Option<String>,
@@ -403,16 +513,26 @@ fn wsh_form(name: &'static str) -> &'static str {
 }
 
 impl CreateModel {
-    /// A new Create: Guided, no preset, slot table `none`, no participant.
+    /// A new Create: Guided, no preset, slot table `none`, and one row whose
+    /// role is Creator (§8.3 "Step 2's page" [D24-E23]; nothing cleared).
     pub fn new() -> Self {
         CreateModel {
             level: Level::Guided,
             preset: None,
             slot: SlotTable::None,
-            rows: Vec::new(),
-            next_id: 0,
+            rows: vec![Row {
+                id: RowId(0),
+                role: Some(Role::Creator),
+                number: 0,
+                name: String::new(),
+                letters: BTreeSet::new(),
+                heir_card: HeirCard::Sealed,
+            }],
+            next_id: 1,
             seats: Vec::new(),
             sibling: false,
+            cleared: None,
+            first_words: BTreeSet::new(),
             keys: Vec::new(),
             current: 1,
             path: None,
@@ -422,6 +542,7 @@ impl CreateModel {
             named: [false; 4],
             latest_names_consent: false,
             minted: None,
+            mint_cleared: false,
             shown: None,
             refused: None,
             job_text: None,
@@ -434,6 +555,10 @@ impl CreateModel {
     /// returns the wizard to step 4 and clears the card"); `paths` for a
     /// change to steps 1 or 2, after which step 3 calls again.
     fn changed(&mut self, paths: bool) {
+        // A first-word tick belongs to its letter: it goes when the letter
+        // fills no seat any longer.
+        let seats = self.seats.clone();
+        self.first_words.retain(|l| seats.contains(&Some(*l)));
         self.generation += 1;
         if paths {
             self.path_generation += 1;
@@ -444,6 +569,9 @@ impl CreateModel {
     }
 
     fn clear_card(&mut self) {
+        if self.minted.is_some() {
+            self.mint_cleared = true;
+        }
         self.minted = None;
         self.refused = None;
     }
@@ -455,23 +583,66 @@ impl CreateModel {
         }
     }
 
-    fn clear_all_keys(&mut self) {
-        for k in &mut self.keys {
-            k.clear();
+    /// Clear every key field; the seats whose field held text.
+    fn clear_all_keys(&mut self) -> Vec<usize> {
+        let mut held = Vec::new();
+        for (s, k) in self.keys.iter_mut().enumerate() {
+            if k.clear() {
+                held.push(s);
+            }
+        }
+        held
+    }
+
+    /// Step 2 changes cleared these seats' fields, each holding text: the
+    /// notice names them, unless it holds the step 1 text, which stays.
+    fn note_cleared(&mut self, seats: Vec<usize>) {
+        if seats.is_empty() {
+            return;
+        }
+        match &mut self.cleared {
+            Some(ClearedNotice::Step1) => {}
+            Some(ClearedNotice::Seats(set)) => set.extend(seats),
+            None => self.cleared = Some(ClearedNotice::Seats(seats.into_iter().collect())),
         }
     }
 
     fn resize_seats(&mut self) {
         let n = self.seat_count();
-        self.seats.resize_with(n, SeatLetter::default);
+        self.seats.resize(n, None);
         self.keys.resize_with(n, KeyField::default);
     }
 
-    /// A step 1 change: every key field cleared.
+    /// A step 1 change: every key field cleared. Only one that cleared a
+    /// field holding text sets the step 1 notice ([D24-E33 (10)]).
     fn step1_changed(&mut self) {
         self.resize_seats();
-        self.clear_all_keys();
+        if !self.clear_all_keys().is_empty() {
+            self.cleared = Some(ClearedNotice::Step1);
+        }
         self.changed(true);
+    }
+
+    /// Whether some kit holds `letter`.
+    fn held(&self, letter: char) -> bool {
+        self.rows.iter().any(|r| r.letters.contains(&letter))
+    }
+
+    /// A letter no kit holds any longer leaves every seat that chose it
+    /// with no seed, its key field cleared (§8.3 "Step 2's page", item 3).
+    fn letter_loss(&mut self) {
+        let mut held_text = Vec::new();
+        for s in 0..self.seats.len() {
+            if let Some(l) = self.seats[s]
+                && !self.held(l)
+            {
+                self.seats[s] = None;
+                if self.keys.get_mut(s).is_some_and(KeyField::clear) {
+                    held_text.push(s);
+                }
+            }
+        }
+        self.note_cleared(held_text);
     }
 
     // ---- step 1 ---------------------------------------------------------------
@@ -611,7 +782,8 @@ impl CreateModel {
             letters: BTreeSet::new(),
             heir_card: HeirCard::Sealed,
         });
-        self.clear_all_keys();
+        let held = self.clear_all_keys();
+        self.note_cleared(held);
         self.changed(true);
         id
     }
@@ -621,7 +793,9 @@ impl CreateModel {
         let before = self.rows.len();
         self.rows.retain(|r| r.id != id);
         if self.rows.len() != before {
-            self.clear_all_keys();
+            let held = self.clear_all_keys();
+            self.note_cleared(held);
+            self.letter_loss();
             self.changed(true);
         }
     }
@@ -633,7 +807,9 @@ impl CreateModel {
 
     /// Set a row's role. A row that takes a role it does not hold takes
     /// that role's lowest number no other row holds (STOP 6, Brian
-    /// 2026-10-20: B with the lowest free number reused).
+    /// 2026-10-20: B with the lowest free number reused). A row that takes
+    /// the Executor role loses its ticks, each with an untick's effects
+    /// (§8.3 [D24-E23]).
     pub fn set_role(&mut self, id: RowId, role: Role) {
         if self.row(id).is_none_or(|r| r.role == Some(role)) {
             return;
@@ -642,7 +818,11 @@ impl CreateModel {
         if let Some(r) = self.row_mut(id) {
             r.role = Some(role);
             r.number = number;
+            if role == Role::Helper {
+                r.letters.clear();
+            }
         }
+        self.letter_loss();
         self.changed(true);
     }
 
@@ -686,19 +866,24 @@ impl CreateModel {
             .unwrap_or_default()
     }
 
-    /// Add or remove one letter (A to P) of a row's kit.
+    /// Add or remove one letter (A to P) of a row's kit; an Executor row
+    /// ticks nothing. A letter no kit holds any longer leaves its seats.
     pub fn toggle_kit_letter(&mut self, id: RowId, letter: char) {
         let l = letter.to_ascii_uppercase();
         if !('A'..='P').contains(&l) {
             return;
         }
         let changed = self.row_mut(id).is_some_and(|r| {
+            if r.role == Some(Role::Helper) {
+                return false;
+            }
             if !r.letters.remove(&l) {
                 r.letters.insert(l);
             }
             true
         });
         if changed {
+            self.letter_loss();
             self.changed(true);
         }
     }
@@ -733,56 +918,15 @@ impl CreateModel {
         Some(format!("{}{}", role.name(), row.number))
     }
 
-    /// Set seat `seat`'s seed letter: one letter A to P, either case, stored
-    /// upper case; anything else is refused. A changed letter clears that
-    /// seat's key field. Returns the refusal.
-    pub fn set_seat_letter(&mut self, seat: usize, text: &str) -> Option<&'static str> {
-        let Some(s) = self.seats.get_mut(seat) else {
-            return Some(LETTER_REFUSAL);
-        };
-        let mut chars = text.chars();
-        let letter = match (chars.next(), chars.next()) {
-            (Some(c), None) if ('A'..='P').contains(&c.to_ascii_uppercase()) => {
-                Some(c.to_ascii_uppercase())
-            }
-            _ => None,
-        };
-        let before = s.letter;
-        s.text = text.to_owned();
-        s.letter = letter;
-        s.refused = letter.is_none();
-        if before != letter {
-            if let Some(k) = self.keys.get_mut(seat) {
-                k.clear();
-            }
-            self.changed(true);
-        }
-        letter.is_none().then_some(LETTER_REFUSAL)
-    }
-
-    /// Seat `seat`'s letter.
+    /// Seat `seat`'s seed letter.
     pub fn seat_letter(&self, seat: usize) -> Option<char> {
-        self.seats.get(seat).and_then(|s| s.letter)
+        self.seats.get(seat).copied().flatten()
     }
 
-    /// The text typed in seat `seat`'s letter field.
-    pub fn seat_letter_text(&self, seat: usize) -> &str {
-        self.seats.get(seat).map_or("", |s| s.text.as_str())
-    }
-
-    /// The refusal under seat `seat`'s letter field.
-    pub fn seat_letter_refusal(&self, seat: usize) -> Option<&'static str> {
-        self.seats
-            .get(seat)
-            .and_then(|s| s.refused.then_some(LETTER_REFUSAL))
-    }
-
-    /// The sibling tick: sets `no_other_cards_on_these_paths`.
+    /// The other-cards tick (step 3, §8.3 "Other Refugium cards"
+    /// [D24-E24]): Mint waits for it. It runs no call and is no change.
     pub fn set_sibling_tick(&mut self, ticked: bool) {
-        if self.sibling != ticked {
-            self.sibling = ticked;
-            self.changed(true);
-        }
+        self.sibling = ticked;
     }
 
     /// The sibling tick.
@@ -790,12 +934,333 @@ impl CreateModel {
         self.sibling
     }
 
-    /// PMD-7d: every row has a role and every seat a letter (the sibling
-    /// question counts as answered either way: STOP 4, bound by PMD-2).
-    pub fn step2_complete(&self) -> bool {
-        self.rows.iter().all(|r| r.role.is_some())
-            && self.seat_count() > 0
-            && (0..self.seat_count()).all(|s| self.seat_letter(s).is_some())
+    /// A row's title (§8.3): the name as typed; while it is empty, the
+    /// role's label with the row's number ("Creator", "Co-signer <n>",
+    /// "Heir <n>", "Executor <n>"), or "New participant" with no role.
+    pub fn row_title(&self, id: RowId) -> String {
+        let Some(r) = self.row(id) else {
+            return String::new();
+        };
+        if !r.name.is_empty() {
+            return r.name.clone();
+        }
+        match r.role {
+            None => NEW_PARTICIPANT.to_owned(),
+            Some(Role::Creator) => Role::Creator.label().to_owned(),
+            Some(role) => format!("{} {}", role.label(), r.number),
+        }
+    }
+
+    /// The row titles of the kits that hold `letter`, joined by ", ".
+    fn holders(&self, letter: char) -> String {
+        self.rows
+            .iter()
+            .filter(|r| r.letters.contains(&letter))
+            .map(|r| self.row_title(r.id))
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+
+    /// Every letter ticked in any kit, in letter order.
+    fn ticked_letters(&self) -> BTreeSet<char> {
+        self.rows
+            .iter()
+            .flat_map(|r| r.letters.iter().copied())
+            .collect()
+    }
+
+    /// The first seat in seat order other than `seat` that chose `letter`.
+    fn other_seat_with(&self, seat: usize, letter: char) -> Option<usize> {
+        (0..self.seats.len()).find(|s| *s != seat && self.seats[*s] == Some(letter))
+    }
+
+    /// Choose seat `seat`'s seed among the letters the kits hold: false, and
+    /// nothing changed, for a letter no kit holds or, in Guided, one another
+    /// seat chose. The seat's own letter again is true and no change
+    /// ([D24-E33 (16)]). A changed letter clears the seat's key field.
+    pub fn choose_seat_seed(&mut self, seat: usize, letter: char) -> bool {
+        if seat >= self.seats.len() {
+            return false;
+        }
+        if self.seats[seat] == Some(letter) {
+            return true;
+        }
+        if !self.held(letter)
+            || (self.level == Level::Guided && self.other_seat_with(seat, letter).is_some())
+        {
+            return false;
+        }
+        self.seats[seat] = Some(letter);
+        if self.keys.get_mut(seat).is_some_and(KeyField::clear) {
+            self.note_cleared(vec![seat]);
+        }
+        self.changed(true);
+        true
+    }
+
+    /// Seat `seat`'s seed pills: one per letter ticked in any kit, in letter
+    /// order. In Guided a letter another seat chose is disabled, its reason
+    /// naming the first such seat in seat order ([D24-E33 (9)]).
+    pub fn seat_choices(&self, seat: usize) -> Vec<SeatChoice> {
+        if seat >= self.seats.len() {
+            return Vec::new();
+        }
+        self.ticked_letters()
+            .into_iter()
+            .map(|l| {
+                let letter = l.to_string();
+                let holders = self.holders(l);
+                let chosen = self.seats[seat] == Some(l);
+                let taken = if chosen || self.level == Level::Advanced {
+                    None
+                } else {
+                    self.other_seat_with(seat, l)
+                };
+                let reason = taken.map(|s| {
+                    fill(
+                        GUIDED_LETTER_REASON,
+                        &[
+                            ("<L>", &letter),
+                            ("<that seat's name>", &self.seat_name_of(s)),
+                        ],
+                    )
+                });
+                SeatChoice {
+                    letter: l,
+                    label: fill(
+                        SEED_PILL,
+                        &[
+                            ("<L>", &letter),
+                            (
+                                "<the row titles of the kits that hold L, joined by ', '>",
+                                &holders,
+                            ),
+                        ],
+                    ),
+                    spoken: fill(
+                        SEED_PILL_SPOKEN,
+                        &[("<L>", &letter), ("<those row titles>", &holders)],
+                    ),
+                    chosen,
+                    enabled: taken.is_none(),
+                    reason,
+                }
+            })
+            .collect()
+    }
+
+    /// Seat `seat`'s name by the current preset.
+    fn seat_name_of(&self, seat: usize) -> String {
+        self.preset
+            .and_then(|p| seats::seat_name(p, seat))
+            .unwrap_or_default()
+            .to_owned()
+    }
+
+    /// The current preset's seat names, in seat order.
+    pub fn seat_names(&self) -> Vec<String> {
+        (0..self.seat_count())
+            .map(|s| self.seat_name_of(s))
+            .collect()
+    }
+
+    /// The seats a row's letters fill, in seat order.
+    fn filled_by(&self, r: &Row) -> Vec<usize> {
+        (0..self.seats.len())
+            .filter(|s| self.seats[*s].is_some_and(|l| r.letters.contains(&l)))
+            .collect()
+    }
+
+    /// The heir rule's refusal for row `r` ("An heir's seeds"), if any.
+    fn heir_text(&self, r: &Row) -> Option<String> {
+        if r.role != Some(Role::Heir) {
+            return None;
+        }
+        let preset = self.preset?;
+        let bad = seats::heir_any_time_seats(preset, &self.filled_by(r));
+        if bad.is_empty() {
+            return None;
+        }
+        let names = bad
+            .iter()
+            .map(|s| self.seat_name_of(*s))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let title = self.row_title(r.id);
+        Some(fill(
+            HEIR_ANY_TIME,
+            &[("<row title>", &title), ("<seat names>", &names)],
+        ))
+    }
+
+    /// The letters of row `r`'s kit that fill no seat, each as its text.
+    fn unused_letter_texts(&self, r: &Row) -> Vec<String> {
+        let title = self.row_title(r.id);
+        r.letters
+            .iter()
+            .filter(|l| !self.seats.contains(&Some(**l)))
+            .map(|l| {
+                fill(
+                    LETTER_FILLS_NO_SEAT,
+                    &[("<L>", &l.to_string()), ("<row title>", &title)],
+                )
+            })
+            .collect()
+    }
+
+    /// Whether row `r` must tick a seed and has none.
+    fn needs_seeds(r: &Row) -> bool {
+        r.role != Some(Role::Helper) && r.letters.is_empty()
+    }
+
+    /// The rows whose role is Creator after the first.
+    fn later_creators(&self) -> Vec<RowId> {
+        self.rows
+            .iter()
+            .filter(|r| r.role == Some(Role::Creator))
+            .skip(1)
+            .map(|r| r.id)
+            .collect()
+    }
+
+    /// Step 2's gate (§8.3 "Step 2's gate" [D24-E23]), the first of: no row,
+    /// role, no Creator, second Creator, seeds, seat, letter, heir.
+    pub fn step2_gate(&self) -> Gate {
+        if self.rows.is_empty() {
+            return Gate::off(ADD_PARTICIPANT_FIRST);
+        }
+        if let Some(r) = self.rows.iter().find(|r| r.role.is_none()) {
+            return Gate::off(fill(PICK_ROLE, &[("<row title>", &self.row_title(r.id))]));
+        }
+        if !self.rows.iter().any(|r| r.role == Some(Role::Creator)) {
+            return Gate::off(MAKE_CREATOR);
+        }
+        if let Some(id) = self.later_creators().first() {
+            return Gate::off(fill(
+                ONLY_ONE_CREATOR,
+                &[("<row title>", &self.row_title(*id))],
+            ));
+        }
+        if let Some(r) = self.rows.iter().find(|r| Self::needs_seeds(r)) {
+            return Gate::off(fill(TICK_SEEDS, &[("<row title>", &self.row_title(r.id))]));
+        }
+        if let Some(s) = (0..self.seats.len()).find(|s| self.seats[*s].is_none()) {
+            return Gate::off(fill(CHOOSE_SEED, &[("<seat name>", &self.seat_name_of(s))]));
+        }
+        if let Some(t) = self
+            .rows
+            .iter()
+            .find_map(|r| self.unused_letter_texts(r).into_iter().next())
+        {
+            return Gate::off(t);
+        }
+        if let Some(t) = self.rows.iter().find_map(|r| self.heir_text(r)) {
+            return Gate::off(t);
+        }
+        Gate::on()
+    }
+
+    /// The gate notices under row `id`: under its card, the role text or
+    /// the second-Creator text (R-2); under its ticks, the seeds, letter
+    /// and heir texts. One per item that fails.
+    pub fn row_notices(&self, id: RowId) -> RowNotices {
+        let Some(r) = self.row(id) else {
+            return RowNotices::default();
+        };
+        let title = self.row_title(id);
+        let mut n = RowNotices::default();
+        if r.role.is_none() {
+            n.card.push(fill(PICK_ROLE, &[("<row title>", &title)]));
+        }
+        if self.later_creators().contains(&id) {
+            n.card
+                .push(fill(ONLY_ONE_CREATOR, &[("<row title>", &title)]));
+        }
+        if Self::needs_seeds(r) {
+            n.ticks.push(fill(TICK_SEEDS, &[("<row title>", &title)]));
+        }
+        n.ticks.extend(self.unused_letter_texts(r));
+        n.ticks.extend(self.heir_text(r));
+        n
+    }
+
+    /// The gate notice under seat `seat`'s block: "Choose the seed for …"
+    /// while it has none.
+    pub fn seat_notice(&self, seat: usize) -> Option<String> {
+        (seat < self.seats.len() && self.seats[seat].is_none())
+            .then(|| fill(CHOOSE_SEED, &[("<seat name>", &self.seat_name_of(seat))]))
+    }
+
+    /// "Your setup at a glance": one row per seat, the sentence, and the
+    /// text "Copy" puts on the clipboard (P-18c).
+    pub fn glance(&self, dating: Dating) -> Glance {
+        let preset = self.preset.unwrap_or_default();
+        let rows: Vec<[String; 4]> = (0..self.seat_count())
+            .map(|s| {
+                let (seed, held) = match self.seat_letter(s) {
+                    Some(l) => {
+                        let h = self.holders(l);
+                        let h = if h.is_empty() {
+                            NOBODY_YET.to_owned()
+                        } else {
+                            h
+                        };
+                        (l.to_string(), h)
+                    }
+                    None => (NOT_CHOSEN.to_owned(), NOBODY_YET.to_owned()),
+                };
+                [
+                    self.seat_name_of(s),
+                    seats::seat_spends(preset, s, dating).unwrap_or_default(),
+                    seed,
+                    held,
+                ]
+            })
+            .collect();
+        let sentence = fill(
+            if self.level == Level::Guided {
+                GLANCE_GUIDED
+            } else {
+                GLANCE_ADVANCED
+            },
+            &[("<n>", &self.seat_count().to_string())],
+        );
+        let mut copy = vec![GLANCE_TITLE.to_owned()];
+        copy.extend(
+            rows.iter().map(|[n, sp, seed, held]| {
+                format!("{n}: spends {sp}; seed {seed}; held by {held}")
+            }),
+        );
+        copy.push(sentence.clone());
+        Glance {
+            rows,
+            sentence,
+            copy_text: copy.join("\n"),
+        }
+    }
+
+    /// The cleared-keys notice: from a change that cleared a key field
+    /// holding text until step 3 is next opened (P-8, P-8b).
+    pub fn cleared_notice(&self) -> Option<String> {
+        match self.cleared.as_ref()? {
+            ClearedNotice::Step1 => Some(CLEARED_STEP1.to_owned()),
+            ClearedNotice::Seats(set) => {
+                let names = set
+                    .iter()
+                    .filter(|s| **s < self.seat_count())
+                    .map(|s| self.seat_name_of(*s))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                Some(fill(
+                    CLEARED_SEATS,
+                    &[(
+                        "<the seat names, by the current preset's names, in seat order, joined \
+                         by ', '>",
+                        &names,
+                    )],
+                ))
+            }
+        }
     }
 
     // ---- step 3 ---------------------------------------------------------------
@@ -868,7 +1333,6 @@ impl CreateModel {
             role,
             seat_map,
             heir_card,
-            sibling: self.sibling,
             keys: self.keys_values(),
             consents: self.consents,
         }
@@ -898,7 +1362,7 @@ impl CreateModel {
         match n {
             1 => true,
             2 => self.preset.is_some(),
-            3 | 4 => self.step_open(2) && self.step2_complete(),
+            3 | 4 => self.step_open(2) && self.step2_gate().enabled,
             5 => self.step_open(4) && self.minted.is_some(),
             _ => false,
         }
@@ -908,6 +1372,10 @@ impl CreateModel {
     pub fn open_step(&mut self, n: u8) -> bool {
         if self.step_open(n) {
             self.current = n;
+            if n == 3 {
+                // The cleared-keys notice shows until step 3 is next opened.
+                self.cleared = None;
+            }
             true
         } else {
             false
@@ -919,11 +1387,119 @@ impl CreateModel {
         (1u8..=9)
             .map(|n| RailItem {
                 number: n,
+                numeral: crate::dashboard::format::epoch_numeral(u64::from(n)),
+                status: self.rail_status(n),
                 title: STEP_TITLES[usize::from(n - 1)],
                 open: self.step_open(n),
                 current: self.current == n,
                 reason: (n >= 6).then_some(STEPS_6_TO_9_REASON),
             })
+            .collect()
+    }
+
+    /// A reached step's status (§8.3 "The rail", P-19): step 1 done while a
+    /// preset is chosen; step 2 while its gate passes; step 3 needs
+    /// attention while a key field shows the Cleared text, else is done
+    /// with every record and the other-cards tick; step 4 done while
+    /// Minted, needing attention from a change that cleared a Minted card
+    /// until the next Minted. Steps that cannot be opened have none.
+    fn rail_status(&self, n: u8) -> RailStatus {
+        if !(1..=5).contains(&n) || !self.step_open(n) {
+            return RailStatus::None;
+        }
+        let done = |b: bool| {
+            if b {
+                RailStatus::Done
+            } else {
+                RailStatus::None
+            }
+        };
+        match n {
+            1 => done(self.preset.is_some()),
+            2 => done(self.step2_gate().enabled),
+            3 if self.keys.iter().any(|k| k.cleared_text().is_some()) => RailStatus::Attention,
+            3 => done(self.all_records() && self.sibling),
+            4 if self.minted.is_some() => RailStatus::Done,
+            4 if self.mint_cleared => RailStatus::Attention,
+            _ => RailStatus::None,
+        }
+    }
+
+    /// Step `n`'s page title (§8.3 "Each step's page", P-6).
+    pub fn page_title(&self, n: u8) -> &'static str {
+        PAGE_TITLES
+            .get(usize::from(n).wrapping_sub(1))
+            .copied()
+            .unwrap_or_default()
+    }
+
+    /// Step `n`'s page intro (P-6).
+    pub fn page_intro(&self, n: u8) -> &'static str {
+        PAGE_INTROS
+            .get(usize::from(n).wrapping_sub(1))
+            .copied()
+            .unwrap_or_default()
+    }
+
+    /// The action bar of the step shown (§8.3 "The action bar", P-21).
+    pub fn action_bar(&self, node: &Node) -> ActionBar {
+        let n = self.current;
+        let title = |k: u8| STEP_TITLES[usize::from(k - 1)];
+        let back = (2..=5).contains(&n).then(|| BarButton {
+            label: format!("Back to {}", title(n - 1)),
+            opens: Some(n - 1),
+            enabled: self.step_open(n - 1),
+        });
+        let next = |k: u8| BarButton {
+            label: format!("Continue to {}", title(k)),
+            opens: Some(k),
+            enabled: self.step_open(k),
+        };
+        let mint = |gate: &Gate| BarButton {
+            label: "Mint".to_owned(),
+            opens: None,
+            enabled: gate.enabled,
+        };
+        let (primary, mint_secondary, reason) = match n {
+            1 => {
+                let b = next(2);
+                let reason = (!b.enabled).then(|| PICK_SHAPE_FIRST.to_owned());
+                (Some(b), None, reason)
+            }
+            2 => {
+                let b = next(3);
+                let reason = if b.enabled {
+                    None
+                } else {
+                    self.step2_gate().reason
+                };
+                (Some(b), None, reason)
+            }
+            3 => (Some(next(4)), None, None),
+            4 => {
+                let gate = self.mint_gate(node);
+                if self.minted.is_some() {
+                    (Some(next(5)), Some(mint(&gate)), gate.reason)
+                } else {
+                    (Some(mint(&gate)), None, gate.reason)
+                }
+            }
+            _ => (None, None, None),
+        };
+        ActionBar {
+            back,
+            primary,
+            mint_secondary,
+            reason,
+        }
+    }
+
+    /// The offered presets' cards, in mr's order, each with whether it is
+    /// chosen (§8.3 "Step 1's cards").
+    pub fn preset_cards(&self, dating: Dating) -> Vec<(cards::PresetCard, bool)> {
+        self.offered_presets()
+            .into_iter()
+            .filter_map(|p| cards::preset_card(p, dating).map(|c| (c, self.preset == Some(p))))
             .collect()
     }
 
@@ -934,7 +1510,7 @@ impl CreateModel {
             [
                 MANUAL_REASON,
                 STEPS_6_TO_9_REASON,
-                LETTER_HINT,
+                LETTER_HELP,
                 SIBLING_TICK,
                 PATH_HEADING,
                 PATH_OTHER_HEADING,
@@ -1051,14 +1627,55 @@ impl CreateModel {
         }
     }
 
+    /// Step 3's seat blocks: each seat's line, its path when mr's path line
+    /// (shown now) gives it, and its key field's spoken label.
+    pub fn seat_blocks(&self, node: &Node) -> Vec<SeatBlock> {
+        let line = match self.path_line(node) {
+            PathLine::Paths { line, .. } => Some(line),
+            _ => None,
+        };
+        (0..self.seat_count())
+            .map(|s| {
+                let name = self.seat_name_of(s);
+                let letter = self.seat_letter(s).map(String::from).unwrap_or_default();
+                let holders = self
+                    .seat_letter(s)
+                    .map(|l| self.holders(l))
+                    .unwrap_or_default();
+                SeatBlock {
+                    line: fill(
+                        SEAT_BLOCK_LINE,
+                        &[
+                            ("<seat name>", &name),
+                            ("<L>", &letter),
+                            (
+                                "<the row titles of the kits that hold L, joined by ', '>",
+                                &holders,
+                            ),
+                        ],
+                    ),
+                    path: line.as_deref().and_then(|l| seats::seat_path(l, s)),
+                    key_spoken: fill(KEY_RECORD_SPOKEN, &[("<seat name>", &name)]),
+                }
+            })
+            .collect()
+    }
+
     // ---- step 4 -------------------------------------------------------------------
 
-    /// Mint's gate (§8.3 Gating): while a job runs, that job's line;
-    /// otherwise enabled when every seat has a key record and the node is
-    /// Synced, or "Mint waits for …".
+    /// Mint's gate (§8.3 Gating), the first that applies of: while a job
+    /// runs, that job's line; the other-cards tick unticked [D24-E24]; a
+    /// first-word check unticked [D24-E25]; a seat without a key record or
+    /// a node not Synced ("Mint waits for …").
     pub fn mint_gate(&self, node: &Node) -> Gate {
         if let Some(line) = node.job_line() {
             return Gate::off(line);
+        }
+        if !self.sibling {
+            return Gate::off(MINT_WAITS_OTHER_CARDS);
+        }
+        if self.first_word_checks().iter().any(|c| !c.ticked) {
+            return Gate::off(MINT_WAITS_FIRST_WORDS);
         }
         if !self.all_records() || node.state() != &NodeState::Synced {
             return Gate::off(mint_waits(node.state().name()));
@@ -1140,6 +1757,7 @@ impl CreateModel {
                 self.shown = None;
                 self.refused = None;
                 self.latest_names_consent = false;
+                self.mint_cleared = false;
             }
             (code, _) => {
                 let code = if code == 0 { 2 } else { code };
@@ -1249,6 +1867,51 @@ impl CreateModel {
             && self.latest_names_consent
             && (self.shown.is_some() || self.refused.is_some()))
         .then_some(GUIDED_CONSENT)
+    }
+
+    /// Step 4's first-word checks: one per distinct seat letter, in the
+    /// order the seats first use them (P-13).
+    pub fn first_word_checks(&self) -> Vec<FirstWordCheck> {
+        let mut seen = Vec::new();
+        for l in self.seats.iter().flatten() {
+            if !seen.contains(l) {
+                seen.push(*l);
+            }
+        }
+        seen.into_iter()
+            .map(|l| {
+                let (first, last) = block_words(l);
+                FirstWordCheck {
+                    letter: l,
+                    label: fill(
+                        FIRST_WORD_LABEL,
+                        &[
+                            ("<L>", &l.to_string()),
+                            (
+                                "<the row titles of the kits that hold L, joined by ', '>",
+                                &self.holders(l),
+                            ),
+                            ("<first>", &first),
+                            ("<last>", &last),
+                        ],
+                    ),
+                    ticked: self.first_words.contains(&l),
+                }
+            })
+            .collect()
+    }
+
+    /// Tick or untick seed `letter`'s first-word check: no call, and no
+    /// change after Minted (mr never sees these ticks).
+    pub fn set_first_word_tick(&mut self, letter: char, ticked: bool) {
+        if !self.seats.contains(&Some(letter)) {
+            return;
+        }
+        if ticked {
+            self.first_words.insert(letter);
+        } else {
+            self.first_words.remove(&letter);
+        }
     }
 
     /// The Minted state.
@@ -1378,6 +2041,19 @@ impl CreateModel {
             note: MK_ENCODE_NOTE,
         })
     }
+}
+
+/// The first and last words of seed letter `l`'s block
+/// (`mr_codec::seeds::block_table()`, "L: <first> … <last>").
+fn block_words(l: char) -> (String, String) {
+    mr_codec::seeds::block_table()
+        .into_iter()
+        .find_map(|line| {
+            let rest = line.strip_prefix(&format!("{l}: "))?;
+            let (first, last) = rest.split_once(" … ")?;
+            Some((first.to_owned(), last.to_owned()))
+        })
+        .unwrap_or_default()
 }
 
 fn same_card(v: &MintedView, c: &MintedCard) -> bool {

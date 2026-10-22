@@ -285,3 +285,24 @@ pub fn one_setup_text(first8: &str) -> String {
          open another setup, close Refugium and open it again."
     )
 }
+
+/// The step kicker (§12.1 [D24-E18]).
+pub const KICKER: &str = "STEP <n in Roman> OF VI";
+/// The step kicker, spoken.
+pub const KICKER_SPOKEN: &str = "Step <n> of 6";
+
+/// The kicker of Restore's step `n`: "STEP II OF VI".
+pub fn kicker(n: u8) -> String {
+    crate::wizard::texts::fill(
+        KICKER,
+        &[(
+            "<n in Roman>",
+            &crate::dashboard::format::epoch_numeral(u64::from(n)),
+        )],
+    )
+}
+
+/// The kicker of Restore's step `n`, spoken: "Step 2 of 6".
+pub fn kicker_spoken(n: u8) -> String {
+    crate::wizard::texts::fill(KICKER_SPOKEN, &[("<n>", &n.to_string())])
+}

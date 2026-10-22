@@ -123,3 +123,329 @@ pub fn shows_line(root: &impl i_slint_backend_testing::ElementRoot, line: &str) 
     });
     found
 }
+
+// ---- Fonts and looks (moved from tests/fonts.rs, walk-2 PR 2 S4) ------------
+
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use i_slint_core::item_rendering::HasFont;
+use i_slint_core::item_tree::ParentItemTraversalMode;
+use i_slint_core::items::{ComplexText, ItemRc, SimpleText, TextInput};
+use i_slint_core::window::WindowInner;
+use skrifa::raw::TableProvider;
+use skrifa::{FontRef, MetadataProvider, string::StringId};
+
+/// One of the app's own faces (`ui/fonts`).
+pub struct Face {
+    pub file: String,
+    pub family: String,
+    pub weight: i32,
+    pub chars: BTreeSet<char>,
+}
+
+/// The app's own faces.
+pub fn faces() -> Vec<Face> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/fonts");
+    let mut v = Vec::new();
+    for e in std::fs::read_dir(&dir).unwrap() {
+        let p = e.unwrap().path();
+        if p.extension().is_none_or(|x| x != "ttf") {
+            continue;
+        }
+        let data = std::fs::read(&p).unwrap();
+        let font = FontRef::new(&data).unwrap();
+        let name = |id| {
+            font.localized_strings(id)
+                .english_or_first()
+                .map(|s| s.chars().collect::<String>())
+        };
+        let family = name(StringId::TYPOGRAPHIC_FAMILY_NAME)
+            .or_else(|| name(StringId::FAMILY_NAME))
+            .unwrap();
+        let weight = i32::from(font.os2().unwrap().us_weight_class());
+        let chars = font
+            .charmap()
+            .mappings()
+            .filter_map(|(c, _)| char::from_u32(c))
+            .collect();
+        v.push(Face {
+            file: p.file_name().unwrap().to_string_lossy().into_owned(),
+            family,
+            weight,
+            chars,
+        });
+    }
+    assert!(
+        v.len() >= 7,
+        "the app's faces: {:?}",
+        v.iter().map(|f| &f.file).collect::<Vec<_>>()
+    );
+    v
+}
+
+/// The face the request gets among the app's own: the family's nearest weight.
+pub fn face_for<'a>(faces: &'a [Face], family: &str, weight: i32) -> Option<&'a Face> {
+    faces
+        .iter()
+        .filter(|f| f.family.eq_ignore_ascii_case(family))
+        .min_by_key(|f| (f.weight - weight).abs())
+}
+
+/// (text, family, weight) of every text item in the window's tree.
+pub fn texts(window: &slint::Window) -> Vec<(String, Option<String>, Option<i32>)> {
+    text_items(window)
+        .into_iter()
+        .map(|t| (t.text, t.family, t.weight))
+        .collect()
+}
+
+/// Characters that never need a glyph of their own.
+pub fn needs_glyph(c: char) -> bool {
+    !c.is_control() && !matches!(c, '\u{200B}' | '\u{200C}' | '\u{200D}' | '\u{FEFF}')
+}
+
+/// One text item as drawn: its text, its resolved font request
+/// (`HasFont::font_request`), its colour, its place in the window, its own
+/// element types and those of its ancestors, and its ancestors' roles.
+#[derive(Clone, Debug)]
+pub struct TextItem {
+    pub text: String,
+    pub family: Option<String>,
+    pub weight: Option<i32>,
+    pub size: Option<f32>,
+    pub letter_spacing: Option<f32>,
+    pub line_height_factor: Option<f32>,
+    pub color: slint::Color,
+    /// x, y, width, height in the window.
+    pub rect: (f32, f32, f32, f32),
+    pub types: Vec<String>,
+    pub ancestors: Vec<String>,
+    pub ancestor_roles: Vec<i_slint_core::items::AccessibleRole>,
+    /// Whether the item is a text input (a field or a selectable block).
+    pub input: bool,
+}
+
+impl TextItem {
+    /// Whether this item or an ancestor is an element of type `t`.
+    pub fn within(&self, t: &str) -> bool {
+        self.types.iter().chain(&self.ancestors).any(|n| n == t)
+    }
+}
+
+fn element_types(item: &ItemRc) -> Vec<String> {
+    let n = item.element_count().unwrap_or(0);
+    (0..n)
+        .flat_map(|i| item.element_type_names_and_ids(i).unwrap_or_default())
+        .map(|(t, _)| t.to_string())
+        .collect()
+}
+
+/// Every text item with text in the window's tree, in tree order.
+pub fn text_items(window: &slint::Window) -> Vec<TextItem> {
+    let root = ItemRc::new_root(WindowInner::from_pub(window).component());
+    let mut out = Vec::new();
+    let mut visit = |item: &ItemRc| {
+        let found = if let Some(t) = item.downcast::<SimpleText>() {
+            let t = t.as_pin_ref();
+            Some((t.text(), t.font_request(item), t.color().color(), false))
+        } else if let Some(t) = item.downcast::<ComplexText>() {
+            let t = t.as_pin_ref();
+            Some((t.text(), t.font_request(item), t.color().color(), false))
+        } else if let Some(t) = item.downcast::<TextInput>() {
+            let t = t.as_pin_ref();
+            Some((t.text(), t.font_request(item), t.color().color(), true))
+        } else {
+            None
+        };
+        if let Some((text, req, color, input)) = found
+            && !text.is_empty()
+        {
+            let g = item.geometry();
+            let o = item.map_to_window(g.origin);
+            let mut ancestors = Vec::new();
+            let mut roles = Vec::new();
+            let mut p = item.parent_item(ParentItemTraversalMode::FindAllParents);
+            while let Some(a) = p {
+                ancestors.extend(element_types(&a));
+                roles.push(a.accessible_role());
+                p = a.parent_item(ParentItemTraversalMode::FindAllParents);
+            }
+            out.push(TextItem {
+                text: text.to_string(),
+                family: req.family.map(|f| f.to_string()),
+                weight: req.weight,
+                size: req.pixel_size.map(|s| s.get()),
+                letter_spacing: req.letter_spacing.map(|s| s.get()),
+                line_height_factor: req.line_height_factor,
+                color,
+                rect: (o.x, o.y, g.width(), g.height()),
+                types: element_types(item),
+                ancestors,
+                ancestor_roles: roles,
+                input,
+            });
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    };
+    root.visit_descendants(&mut visit);
+    out
+}
+
+/// One drawn box (a `Rectangle` item and its border variants): its place,
+/// ground, border and radius, its element types and its ancestors'.
+#[derive(Clone, Debug)]
+pub struct BoxItem {
+    pub rect: (f32, f32, f32, f32),
+    pub background: slint::Color,
+    pub border_width: f32,
+    pub border_color: slint::Color,
+    pub radius: f32,
+    pub types: Vec<String>,
+    pub ancestors: Vec<String>,
+}
+
+impl BoxItem {
+    /// Whether this item or an ancestor is an element of type `t`.
+    pub fn within(&self, t: &str) -> bool {
+        self.types.iter().chain(&self.ancestors).any(|n| n == t)
+    }
+}
+
+/// One drawn path (an `Icon`): its SVG commands, stroke, place and types.
+#[derive(Clone, Debug)]
+pub struct PathItem {
+    pub commands: String,
+    pub stroke: slint::Color,
+    pub rect: (f32, f32, f32, f32),
+    pub types: Vec<String>,
+    pub ancestors: Vec<String>,
+}
+
+impl PathItem {
+    /// Whether this item or an ancestor is an element of type `t`.
+    pub fn within(&self, t: &str) -> bool {
+        self.types.iter().chain(&self.ancestors).any(|n| n == t)
+    }
+}
+
+fn ancestors_of(item: &ItemRc) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut p = item.parent_item(ParentItemTraversalMode::FindAllParents);
+    while let Some(a) = p {
+        out.extend(element_types(&a));
+        p = a.parent_item(ParentItemTraversalMode::FindAllParents);
+    }
+    out
+}
+
+fn rect_of(item: &ItemRc) -> (f32, f32, f32, f32) {
+    let g = item.geometry();
+    let o = item.map_to_window(g.origin);
+    (o.x, o.y, g.width(), g.height())
+}
+
+/// Every drawn box in the window's tree, in tree order.
+pub fn boxes(window: &slint::Window) -> Vec<BoxItem> {
+    use i_slint_core::items::{BasicBorderRectangle, BorderRectangle, Rectangle};
+    let root = ItemRc::new_root(WindowInner::from_pub(window).component());
+    let mut out = Vec::new();
+    let mut visit = |item: &ItemRc| {
+        let found = if let Some(r) = item.downcast::<Rectangle>() {
+            let r = r.as_pin_ref();
+            Some((r.background().color(), 0.0, slint::Color::default(), 0.0))
+        } else if let Some(r) = item.downcast::<BasicBorderRectangle>() {
+            let r = r.as_pin_ref();
+            Some((
+                r.background().color(),
+                r.border_width().get(),
+                r.border_color().color(),
+                r.border_radius().get(),
+            ))
+        } else if let Some(r) = item.downcast::<BorderRectangle>() {
+            let r = r.as_pin_ref();
+            Some((
+                r.background().color(),
+                r.border_width().get(),
+                r.border_color().color(),
+                r.border_radius().get(),
+            ))
+        } else {
+            None
+        };
+        if let Some((background, border_width, border_color, radius)) = found {
+            out.push(BoxItem {
+                rect: rect_of(item),
+                background,
+                border_width,
+                border_color,
+                radius,
+                types: element_types(item),
+                ancestors: ancestors_of(item),
+            });
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    };
+    root.visit_descendants(&mut visit);
+    out
+}
+
+/// Every drawn path in the window's tree whose data are SVG commands.
+pub fn paths(window: &slint::Window) -> Vec<PathItem> {
+    use i_slint_core::graphics::PathData;
+    use i_slint_core::items::Path;
+    let root = ItemRc::new_root(WindowInner::from_pub(window).component());
+    let mut out = Vec::new();
+    let mut visit = |item: &ItemRc| {
+        if let Some(p) = item.downcast::<Path>() {
+            let p = p.as_pin_ref();
+            if let PathData::Commands(c) = p.elements() {
+                out.push(PathItem {
+                    commands: c.to_string(),
+                    stroke: p.stroke().color(),
+                    rect: rect_of(item),
+                    types: element_types(item),
+                    ancestors: ancestors_of(item),
+                });
+            }
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    };
+    root.visit_descendants(&mut visit);
+    out
+}
+
+/// One drop shadow (a `BoxShadow` item): its place, blur, offsets, colour,
+/// and the element types of its ancestors.
+#[derive(Clone, Debug)]
+pub struct ShadowItem {
+    pub rect: (f32, f32, f32, f32),
+    pub blur: f32,
+    pub offset: (f32, f32),
+    pub color: slint::Color,
+    pub types: Vec<String>,
+    pub ancestors: Vec<String>,
+}
+
+/// Every drop shadow in the window's tree.
+pub fn shadows(window: &slint::Window) -> Vec<ShadowItem> {
+    use i_slint_core::items::BoxShadow;
+    let root = ItemRc::new_root(WindowInner::from_pub(window).component());
+    let mut out = Vec::new();
+    let mut visit = |item: &ItemRc| {
+        if let Some(b) = item.downcast::<BoxShadow>() {
+            let b = b.as_pin_ref();
+            out.push(ShadowItem {
+                rect: rect_of(item),
+                blur: b.blur().get(),
+                offset: (b.offset_x().get(), b.offset_y().get()),
+                color: b.color(),
+                types: element_types(item),
+                ancestors: ancestors_of(item),
+            });
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    };
+    root.visit_descendants(&mut visit);
+    out
+}

@@ -7,6 +7,7 @@ import { Theme } from "../theme.slint";
 import { ActionNotice, Heading, IceButton } from "../widgets.slint";
 import { WizButton } from "../wizard/parts.slint";
 import { MrPanel, PanelView, RoundBridge, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
+import { PageTitle } from "parts.slint";
 import { Route, ShellBridge } from "../bridge.slint";
 import { NodeActions, NodeBridge } from "node.slint";
 
@@ -102,10 +103,6 @@ component Body inherits Text {
     wrap: word-wrap;
 }
 
-component Section inherits Heading {
-    font-size: 20px;
-}
-
 // A screen's text in place of its amounts or address.
 component TextLines inherits VerticalLayout {
     in property <[string]> lines;
@@ -173,7 +170,7 @@ export component BalanceScreen inherits RoundPage {
         padding: 32px;
         spacing: 18px;
         alignment: start;
-        Section { text: BalanceBridge.balance-title; }
+        PageTitle { text: BalanceBridge.balance-title; }
         if BalanceBridge.offer-note != "": offer-note := SelectableNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
         RefreshRow {
             enabled: BalanceBridge.refresh-enabled;
@@ -267,7 +264,7 @@ export component ReceiveScreen inherits RoundPage {
         padding: 32px;
         spacing: 18px;
         alignment: start;
-        Section { text: BalanceBridge.receive-label; }
+        PageTitle { text: BalanceBridge.receive-label; }
         if BalanceBridge.offer-note != "": offer-note := SelectableNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
         RefreshRow {
             enabled: BalanceBridge.recv-refresh-enabled;

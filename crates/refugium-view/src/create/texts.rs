@@ -9,19 +9,148 @@ pub const MANUAL_REASON: &str = "Manual (your own template) is not part of this 
 pub const STEPS_6_TO_9_REASON: &str = "Engraving, the closing sitting, signer registration and the \
 first address are not part of this version.";
 
-/// §8.3 "The seed's letter": the refusal.
-pub const LETTER_REFUSAL: &str = "A seed's letter is one letter, A to P.";
+// ---- walk-2 PR 2: step 2 (§8.3 "Step 2's page", "Step 2's gate", "Cleared
+// keys notice" [D24-E23]; PROVISIONAL P-8, P-8b, P-8c, P-9, P-10, P-18c).
+// Templates keep the spec's placeholders, filled with `wizard::texts::fill`.
 
-/// §8.3 "The seed's letter": the hint above the table.
-pub const LETTER_HINT: &str =
-    "Your seed's letter is the block its first word falls in. Refugium cannot check it.";
+/// "Your setup at a glance": the card's title.
+pub const GLANCE_TITLE: &str = "Your setup at a glance";
+/// The glance card's column headers (shown in capitals).
+pub const GLANCE_HEADERS: [&str; 4] = ["Seat", "Spends", "Seed", "Held by"];
+/// A seat with no seed, in the glance card.
+pub const NOT_CHOSEN: &str = "not chosen";
+/// A seat whose seed no kit holds yet, in the glance card.
+pub const NOBODY_YET: &str = "nobody yet";
+/// The sentence under the glance card's rows, Guided.
+pub const GLANCE_GUIDED: &str =
+    "This shape has <n> seats. In Guided each seat needs its own seed phrase.";
+/// The sentence under the glance card's rows, Advanced.
+pub const GLANCE_ADVANCED: &str =
+    "This shape has <n> seats. One seed may fill several seats, with mr's consent at step 4.";
+/// The glance card's Copy button.
+pub const COPY_LABEL: &str = "Copy";
+/// The glance card's Copy button, spoken.
+pub const COPY_SPOKEN: &str = "Copy Your setup at a glance";
+/// Step 2's people instruction.
+pub const PEOPLE_INSTRUCTION: &str = "Add each person who keeps a seed, starting with yourself. Pick their role and type their name.";
+/// Step 2's letter help (hint role).
+pub const LETTER_HELP: &str = "Tick the letter of each seed phrase this person keeps in their \
+kit. A seed's letter is the block of the word list its first word falls in: B for a seed whose \
+first word is between avoid and cable. Refugium cannot see your seed, so it cannot check the \
+letter. Not made the seed yet? Make it on the hardware wallet first, then come back: what you \
+entered here is kept. A wrong letter mints a card that names the wrong seed: the check each \
+holder runs with their own seed before the first deposit refuses it, and the card must be \
+minted again.";
+/// The letter table's disclosure, closed.
+pub const SHOW_LETTER_TABLE: &str = "Show the letter table";
+/// The letter table's disclosure, open.
+pub const HIDE_LETTER_TABLE: &str = "Hide the letter table";
+/// A row's role pills' label.
+pub const ROLE_LABEL: &str = "Role";
+/// A row's name field's label.
+pub const NAME_LABEL: &str = "Name";
+/// A row's ticks' label.
+pub const SEEDS_LABEL: &str = "Seeds this person keeps";
+/// An heir row's mode pills' label.
+pub const HEIR_MODE_LABEL: &str = "How this heir's card is kept";
+/// The Sealed mode's line (P-9).
+pub const SEALED_LINE: &str = "The heir's kit keeps the card and its key plates in a sealed, \
+tamper-evident bag until they are needed. The heir checks their own seed without opening the \
+bag, and a broken seal shows that someone looked.";
+/// The Open mode's line (P-9).
+pub const OPEN_LINE: &str = "The heir's kit holds the card unsealed. The heir can check it at \
+any time, and can see every address and balance of this setup.";
+/// The Executor mode's line (P-9).
+pub const EXECUTOR_LINE: &str = "<that row's title> keeps the heir's card in their kit and gives \
+it to the heir when it is needed. Until then the heir's kit holds their seed's plates and a note \
+naming <that row's title>, and the heir cannot see this setup's balances.";
+/// A row's Remove button, spoken.
+pub const REMOVE_SPOKEN: &str = "Remove <row title>";
+/// Under the rows: adds a row with no role.
+pub const ADD_PARTICIPANT: &str = "Add a participant";
+/// A row with no role, as its title.
+pub const NEW_PARTICIPANT: &str = "New participant";
+/// Step 2's seats instruction.
+pub const SEATS_INSTRUCTION: &str = "Choose the seed that fills each seat.";
+/// A seat block while no kit has a ticked letter.
+pub const NO_TICKED_LETTER: &str = "Tick a seed letter for a person above first.";
+/// A seed pill's label.
+pub const SEED_PILL: &str = "<L> · <the row titles of the kits that hold L, joined by ', '>";
+/// A seed pill, spoken.
+pub const SEED_PILL_SPOKEN: &str = "Seed <L>, kept by <those row titles>";
+/// Guided: why a letter another seat chose is disabled.
+pub const GUIDED_LETTER_REASON: &str =
+    "Seed <L> already fills <that seat's name>. In Guided each seat has its own seed.";
+/// Step 2's gate: no row.
+pub const ADD_PARTICIPANT_FIRST: &str = "Add a participant first.";
+/// Step 2's gate: a row with no role.
+pub const PICK_ROLE: &str = "Pick a role for <row title>.";
+/// Step 2's gate: no Creator.
+pub const MAKE_CREATOR: &str =
+    "Make one person the Creator: the one making this setup, who keeps a seed of it.";
+/// Step 2's gate: a second Creator.
+pub const ONLY_ONE_CREATOR: &str =
+    "Only one person can be the Creator: pick another role for <row title>.";
+/// Step 2's gate: a row (not an Executor's) with no ticked letter.
+pub const TICK_SEEDS: &str = "Tick the seeds <row title> keeps, or remove them.";
+/// Step 2's gate: a seat with no seed.
+pub const CHOOSE_SEED: &str = "Choose the seed for <seat name>.";
+/// Step 2's gate: a kit letter that fills no seat.
+pub const LETTER_FILLS_NO_SEAT: &str =
+    "Seed <L> in <row title>'s kit fills no seat: choose it for a seat, or untick it.";
+/// Step 2's gate: an heir keeping seeds that spend at any time (P-8c).
+pub const HEIR_ANY_TIME: &str = "An heir cannot keep seeds that spend at any time: <row title> \
+keeps the seeds of <seat names>. Untick some of them, or pick another role for <row title>.";
+/// The cleared-keys notice after a step 1 change (P-8b).
+pub const CLEARED_STEP1: &str =
+    "A change at step 1 cleared every key record at step 3: paste each again there.";
+/// The cleared-keys notice after step 2 changes (P-8).
+pub const CLEARED_SEATS: &str = "A change cleared the key record of <the seat names, by the \
+current preset's names, in seat order, joined by ', '> at step 3: paste each again there.";
 
 /// mr's seed-letter table's header line (`crates/mr-cli/src/create/seedrun.rs:241`).
 pub const LETTER_TABLE_HEADER: &str =
     "seed letters (a seed's letter is its word 1's block of 128 in the English list):";
 
-/// §8.3 step 2: the sibling tick.
-pub const SIBLING_TICK: &str = "No other card of mine uses these keys";
+/// §8.3 "Other Refugium cards" [D24-E24]: the tick, at step 3 (P-11).
+pub const SIBLING_TICK: &str = "No other mr1 or md1 card of mine is on these paths";
+
+/// §8.3 "Other Refugium cards": the title (P-11).
+pub const OTHER_CARDS_TITLE: &str = "Other Refugium cards";
+/// §8.3 "Other Refugium cards": the text (hint role; P-11).
+pub const OTHER_CARDS_TEXT: &str = "Every Refugium card puts each seat's key at the same path in \
+its seed (the paths above), so mr asks whether you already have another mr1 or md1 card on these \
+paths, from any seeds. A second card on keys that are already backed up can be lost: whoever \
+holds the plates may recover one card's funds and never learn of the other. This version cannot \
+take a list of your other cards, so it can mint this card only when you have none.";
+/// §8.3 "Gating this round" [D24-E24]: Mint waits for the tick.
+pub const MINT_WAITS_OTHER_CARDS: &str = "Mint waits for your answer about other cards (step 3).";
+
+/// §8.3 "The path for each seat" [D24-E24]: the key-record text (P-12).
+pub const KEY_RECORD_TEXT: &str = "A key record looks like \
+`[9a6a2580/270028h/1h/0h]tpubDCCa6we…`: the seed's master fingerprint, the path (`h` or `'` \
+marks each hardened step), then the extended public key (tpub on signet). Export it from the \
+hardware wallet that holds the seat's seed, at the seat's path. Refugium cannot talk to a \
+hardware wallet in this version.";
+/// A seat's key field's label at step 3.
+pub const KEY_RECORD_LABEL: &str = "Key record";
+/// A seat's key field, spoken.
+pub const KEY_RECORD_SPOKEN: &str = "Key record for <seat name>";
+/// A seat block's Path line's label ([D24-E33 (12)]).
+pub const PATH_LABEL: &str = "Path:";
+/// A seat block's first line at step 3.
+pub const SEAT_BLOCK_LINE: &str =
+    "<seat name> · seed <L> · <the row titles of the kits that hold L, joined by ', '>";
+
+/// §8.3 "First-word checks" [D24-E25]: the text above the ticks (P-13).
+pub const FIRST_WORD_TEXT: &str = "Refugium cannot see your seeds, so it cannot check their \
+letters. Tick each line once that seed's holder has checked that its first word falls between \
+the two words shown:";
+/// §8.3 "First-word checks": one tick's label (P-13).
+pub const FIRST_WORD_LABEL: &str = "Seed <L> (<the row titles of the kits that hold L, joined by \
+', '>): its first word is between <first> and <last>";
+/// §8.3 "Gating this round" [D24-E25]: Mint waits for the ticks.
+pub const MINT_WAITS_FIRST_WORDS: &str = "Mint waits until you tick each seed's first-word check.";
 
 /// §8.3 "The path for each seat": the heading over mr's path line.
 pub const PATH_HEADING: &str = "Export each seat's key at this path";
@@ -126,6 +255,171 @@ pub fn replace_question(path: &str) -> String {
 /// STOP 7, provisional: a write that failed.
 pub fn save_failed(path: &str, error: &str) -> String {
     format!("Refugium could not write {path}: {error}.")
+}
+
+// ---- walk-2 PR 2: numerals, page heads, rail, bar, step 1's cards (§8.3
+// [D24-E18, D24-E21, D24-E22]; PROVISIONAL P-6, P-7, P-19, P-21).
+
+/// Each step's page title, steps 1 to 5 (P-6).
+pub const PAGE_TITLES: [&str; 5] = [
+    "Who can spend, and when?",
+    "Who holds each seat?",
+    "Bring each seat's public key",
+    "Check, then mint the card",
+    "What each kit gets",
+];
+/// Each step's page intro, steps 1 to 5 (P-6).
+pub const PAGE_INTROS: [&str; 5] = [
+    "Pick one shape for this setup. In this version a setup has one shape, and Refugium can make \
+     it only while you have no other Refugium card: another card puts its keys on the same paths \
+     (step 3, \"Other Refugium cards\").",
+    "Each seat of this shape is filled by a seed phrase. Each holder makes their seed phrase on \
+     their own hardware wallet, outside Refugium. Add the people who keep the seeds, then choose \
+     which seed fills each seat. Names stay on this computer and never go on a card or plate.",
+    "Each holder exports a key record from the hardware wallet that holds their seed, at the \
+     path shown for their seat, and gives it to you. A key record holds no secret and cannot \
+     spend: Refugium builds the wallet from it.",
+    "Mint reads the current block from your node, then makes the card (mr1) and every kit's \
+     notes on this computer from what you entered at steps 1 to 3. Nothing is engraved, and \
+     nothing is sent to anyone.",
+    "Each person gets a kit. These are the plates to engrave for each kit, and its notes. \
+     Refugium does not engrave in this version.",
+];
+/// The step kicker (§8.3 "Numerals" [D24-E18]).
+pub const KICKER: &str = "STEP <n in Roman> OF IX";
+/// The step kicker, spoken.
+pub const KICKER_SPOKEN: &str = "Step <n> of 9";
+/// The rail's note (P-19).
+pub const RAIL_NOTE: &str = "Go back to any step you have reached: what you entered is kept, \
+also through Back to start, until you close Refugium.";
+/// The bar's reason on step 1 while no preset is chosen (P-21).
+pub const PICK_SHAPE_FIRST: &str = "Pick a shape for this setup first.";
+/// The cards' titles, by `wsh` preset (`owner-heir`, `2of3-heir`,
+/// `3of5-2heirs`; P-7).
+pub const CARD_TITLES: [&str; 3] = ["Owner and heir", "2-of-3 and heir", "3-of-5 and two heirs"];
+/// The cards' blurbs, by `wsh` preset (P-7).
+pub const CARD_BLURBS: [&str; 3] = [
+    "One seed for you, one for your heir. Simple, and a good first setup.",
+    "Any two of three keys spend. An heir steps in if the keys are lost.",
+    "Five key holders, and two heirs with different waits.",
+];
+/// The cards' lines, by `wsh` preset: the first the owner's or the
+/// quorum's (`ice`), the others an heir's (`heir`; P-7).
+pub const CARD_LINES: [&[&str]; 3] = [
+    &["You: any time", "Your heir: from <D>"],
+    &["Any 2 of 3 keys: any time", "Your heir: from <D>"],
+    &[
+        "Any 3 of 5 keys: any time",
+        "Heir 1 alone: <W> after each deposit",
+        "Heir 2 alone: from <D>",
+    ],
+];
+/// A `-tr` card's title suffix.
+pub const TAPROOT_SUFFIX: &str = " (taproot)";
+/// `3of5-2heirs`' heir-1 line (P-7).
+pub const HEIR1_NOTE: &str = "Heir 1's wait starts again with each deposit: the key holders \
+must move each deposit within <W>, or heir 1 can spend it.";
+
+/// Every walk-2 PR 2 text: (its § and name, its text), which
+/// `create_texts_are_the_specs` finds in the spec.
+pub const WALK2_SPEC: &[(&str, &str)] = &[
+    ("§8.3 PAGE_TITLES[0]", PAGE_TITLES[0]),
+    ("§8.3 PAGE_TITLES[1]", PAGE_TITLES[1]),
+    ("§8.3 PAGE_TITLES[2]", PAGE_TITLES[2]),
+    ("§8.3 PAGE_TITLES[3]", PAGE_TITLES[3]),
+    ("§8.3 PAGE_TITLES[4]", PAGE_TITLES[4]),
+    ("§8.3 PAGE_INTROS[0]", PAGE_INTROS[0]),
+    ("§8.3 PAGE_INTROS[1]", PAGE_INTROS[1]),
+    ("§8.3 PAGE_INTROS[2]", PAGE_INTROS[2]),
+    ("§8.3 PAGE_INTROS[3]", PAGE_INTROS[3]),
+    ("§8.3 PAGE_INTROS[4]", PAGE_INTROS[4]),
+    ("§8.3 KICKER", KICKER),
+    ("§8.3 KICKER_SPOKEN", KICKER_SPOKEN),
+    ("§8.3 RAIL_NOTE", RAIL_NOTE),
+    ("§8.3 PICK_SHAPE_FIRST", PICK_SHAPE_FIRST),
+    ("§8.3 CARD_TITLES[0]", CARD_TITLES[0]),
+    ("§8.3 CARD_TITLES[1]", CARD_TITLES[1]),
+    ("§8.3 CARD_TITLES[2]", CARD_TITLES[2]),
+    ("§8.3 CARD_BLURBS[0]", CARD_BLURBS[0]),
+    ("§8.3 CARD_BLURBS[1]", CARD_BLURBS[1]),
+    ("§8.3 CARD_BLURBS[2]", CARD_BLURBS[2]),
+    ("§8.3 CARD_LINES[0][0]", CARD_LINES[0][0]),
+    ("§8.3 CARD_LINES[0][1]", CARD_LINES[0][1]),
+    ("§8.3 CARD_LINES[1][0]", CARD_LINES[1][0]),
+    ("§8.3 CARD_LINES[1][1]", CARD_LINES[1][1]),
+    ("§8.3 CARD_LINES[2][0]", CARD_LINES[2][0]),
+    ("§8.3 CARD_LINES[2][1]", CARD_LINES[2][1]),
+    ("§8.3 CARD_LINES[2][2]", CARD_LINES[2][2]),
+    ("§8.3 TAPROOT_SUFFIX", TAPROOT_SUFFIX),
+    ("§8.3 HEIR1_NOTE", HEIR1_NOTE),
+    ("§8.3 GLANCE_TITLE", GLANCE_TITLE),
+    ("§8.3 GLANCE_HEADERS[0]", GLANCE_HEADERS[0]),
+    ("§8.3 GLANCE_HEADERS[1]", GLANCE_HEADERS[1]),
+    ("§8.3 GLANCE_HEADERS[2]", GLANCE_HEADERS[2]),
+    ("§8.3 GLANCE_HEADERS[3]", GLANCE_HEADERS[3]),
+    ("§8.3 NOT_CHOSEN", NOT_CHOSEN),
+    ("§8.3 NOBODY_YET", NOBODY_YET),
+    ("§8.3 GLANCE_GUIDED", GLANCE_GUIDED),
+    ("§8.3 GLANCE_ADVANCED", GLANCE_ADVANCED),
+    ("§8.3 COPY_LABEL", COPY_LABEL),
+    ("§8.3 COPY_SPOKEN", COPY_SPOKEN),
+    ("§8.3 PEOPLE_INSTRUCTION", PEOPLE_INSTRUCTION),
+    ("§8.3 LETTER_HELP", LETTER_HELP),
+    ("§8.3 SHOW_LETTER_TABLE", SHOW_LETTER_TABLE),
+    ("§8.3 HIDE_LETTER_TABLE", HIDE_LETTER_TABLE),
+    ("§8.3 ROLE_LABEL", ROLE_LABEL),
+    ("§8.3 NAME_LABEL", NAME_LABEL),
+    ("§8.3 SEEDS_LABEL", SEEDS_LABEL),
+    ("§8.3 HEIR_MODE_LABEL", HEIR_MODE_LABEL),
+    ("§8.3 SEALED_LINE", SEALED_LINE),
+    ("§8.3 OPEN_LINE", OPEN_LINE),
+    ("§8.3 EXECUTOR_LINE", EXECUTOR_LINE),
+    ("§8.3 REMOVE_SPOKEN", REMOVE_SPOKEN),
+    ("§8.3 ADD_PARTICIPANT", ADD_PARTICIPANT),
+    ("§8.3 NEW_PARTICIPANT", NEW_PARTICIPANT),
+    ("§8.3 SEATS_INSTRUCTION", SEATS_INSTRUCTION),
+    ("§8.3 NO_TICKED_LETTER", NO_TICKED_LETTER),
+    ("§8.3 SEED_PILL", SEED_PILL),
+    ("§8.3 SEED_PILL_SPOKEN", SEED_PILL_SPOKEN),
+    ("§8.3 GUIDED_LETTER_REASON", GUIDED_LETTER_REASON),
+    ("§8.3 ADD_PARTICIPANT_FIRST", ADD_PARTICIPANT_FIRST),
+    ("§8.3 PICK_ROLE", PICK_ROLE),
+    ("§8.3 MAKE_CREATOR", MAKE_CREATOR),
+    ("§8.3 ONLY_ONE_CREATOR", ONLY_ONE_CREATOR),
+    ("§8.3 TICK_SEEDS", TICK_SEEDS),
+    ("§8.3 CHOOSE_SEED", CHOOSE_SEED),
+    ("§8.3 LETTER_FILLS_NO_SEAT", LETTER_FILLS_NO_SEAT),
+    ("§8.3 HEIR_ANY_TIME", HEIR_ANY_TIME),
+    ("§8.3 CLEARED_STEP1", CLEARED_STEP1),
+    ("§8.3 CLEARED_SEATS", CLEARED_SEATS),
+    ("§8.3 KEY_RECORD_TEXT", KEY_RECORD_TEXT),
+    ("§8.3 KEY_RECORD_LABEL", KEY_RECORD_LABEL),
+    ("§8.3 KEY_RECORD_SPOKEN", KEY_RECORD_SPOKEN),
+    ("§8.3 PATH_LABEL", PATH_LABEL),
+    ("§8.3 SEAT_BLOCK_LINE", SEAT_BLOCK_LINE),
+    ("§8.3 OTHER_CARDS_TITLE", OTHER_CARDS_TITLE),
+    ("§8.3 OTHER_CARDS_TEXT", OTHER_CARDS_TEXT),
+    ("§8.3 SIBLING_TICK", SIBLING_TICK),
+    ("§8.3 MINT_WAITS_OTHER_CARDS", MINT_WAITS_OTHER_CARDS),
+    ("§8.3 FIRST_WORD_TEXT", FIRST_WORD_TEXT),
+    ("§8.3 FIRST_WORD_LABEL", FIRST_WORD_LABEL),
+    ("§8.3 MINT_WAITS_FIRST_WORDS", MINT_WAITS_FIRST_WORDS),
+];
+
+/// The kicker of Create's step `n`: "STEP II OF IX".
+pub fn kicker(n: u8) -> String {
+    crate::wizard::texts::fill(
+        KICKER,
+        &[(
+            "<n in Roman>",
+            &crate::dashboard::format::epoch_numeral(u64::from(n)),
+        )],
+    )
+}
+
+/// The kicker of Create's step `n`, spoken: "Step 2 of 9".
+pub fn kicker_spoken(n: u8) -> String {
+    crate::wizard::texts::fill(KICKER_SPOKEN, &[("<n>", &n.to_string())])
 }
 
 /// §8 step titles, in the rail's order.

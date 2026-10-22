@@ -26,8 +26,8 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::shell::{self, SharedView};
 use crate::ui::{
-    AppWindow, WizConfirm, WizConsent, WizLine, WizPreset, WizRailItem, WizRefusal, WizSection,
-    WizStepState, WizTone, WizardBridge,
+    AppWindow, WizConfirm, WizConsent, WizLine, WizPreset, WizRailItem, WizRailStatus, WizRefusal,
+    WizSection, WizStepState, WizTone, WizardBridge,
 };
 
 /// The wizard's state for one window: the model over the open draft, and the
@@ -289,6 +289,8 @@ pub fn push(app: &AppWindow, ctl: &Controller, view: &AppView) {
                 // The model's reason the rail cannot go there, spoken as the
                 // step's description (owner decision 2026-10-06).
                 refusal: m.visit_refusal(*s).unwrap_or_default().into(),
+                // The round's rail statuses (walk-2 PR 2); the stand-in has none.
+                status: WizRailStatus::None,
             })
             .collect(),
     ));

@@ -538,6 +538,8 @@ fn draw(app: &AppWindow, c: &Shared) {
             .into_iter()
             .map(|r| CrRail {
                 number: i32::from(r.number),
+                numeral: r.numeral.into(),
+                status: 0,
                 title: r.title.into(),
                 open: r.open,
                 current: r.current,
@@ -546,6 +548,8 @@ fn draw(app: &AppWindow, c: &Shared) {
             .collect();
         b.set_rail(ModelRc::new(VecModel::from(rail)));
         b.set_step(i32::from(m.current_step()));
+        b.set_kicker(refugium_view::restore::texts::kicker(m.current_step()).into());
+        b.set_kicker_spoken(refugium_view::restore::texts::kicker_spoken(m.current_step()).into());
         let inputs = m.inputs_gate(node);
         b.set_inputs_enabled(inputs.enabled);
         b.set_inputs_reason(inputs.reason.unwrap_or_default().into());

@@ -370,7 +370,7 @@ fn create_steps_1_and_2(app: &AppWindow) {
     let b = app.global::<CreateBridge>();
     b.invoke_choose_preset("owner-heir".into());
     assert!(b.invoke_open_step(2));
-    let a = b.invoke_add_participant();
+    let a = slint::Model::row_data(&b.get_rows(), 0).unwrap().id;
     b.invoke_set_role(a, "creator".into());
     b.invoke_set_name(a, "Ann".into());
     b.invoke_toggle_letter(a, "B".into());
@@ -378,9 +378,13 @@ fn create_steps_1_and_2(app: &AppWindow) {
     b.invoke_set_role(h, "heir".into());
     b.invoke_set_name(h, "Ben".into());
     b.invoke_toggle_letter(h, "P".into());
-    b.invoke_set_seat_letter(0, "B".into());
-    b.invoke_set_seat_letter(1, "P".into());
+    b.invoke_choose_seed(0, "B".into());
+    b.invoke_choose_seed(1, "P".into());
     b.invoke_set_sibling(true);
+    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
+    for w in words {
+        b.invoke_toggle_first_word(w.letter);
+    }
 }
 
 /// Create step 3, its path line drawn (or its not-Synced text).
@@ -805,6 +809,8 @@ fn round_screens_contrast() {
         ("amber", &["on-amber"]),
         // TickBox's checked box: its tick.
         ("ice", &["on-frost"]),
+        // Step 1's "Selected" chip (D24-E22).
+        ("ice-light", &["on-frost"]),
         ("network-ground", &["network-text"]),
     ];
     // The focus ring's inner ring, drawn only on a frost button (checked
@@ -815,6 +821,9 @@ fn round_screens_contrast() {
     let control_fills = ["frost", "frost-hover", "amber", "ice"];
     // Lines that only separate (UI §5.1: not a control and not text).
     let separators = ["line", "line-soft"];
+    // Decorations: step 1's 8 px heir dots ("decorative, the text carries
+    // the meaning", §8.3); no text is drawn on them.
+    let decorations = ["heir"];
     let mut grounds = BTreeSet::new();
     let mut texts = BTreeSet::new();
     let mut controls = BTreeSet::new();
@@ -858,10 +867,11 @@ fn round_screens_contrast() {
         }
     };
     // Text, 4.5:1, on every ground the round's screens draw text on.
-    for bg in grounds
-        .iter()
-        .filter(|g| !fill_names.contains(g.as_str()) && !separators.contains(&g.as_str()))
-    {
+    for bg in grounds.iter().filter(|g| {
+        !fill_names.contains(g.as_str())
+            && !separators.contains(&g.as_str())
+            && !decorations.contains(&g.as_str())
+    }) {
         for fg in texts.iter().filter(|f| !on_fill.contains(f.as_str())) {
             check("text", fg, bg, 4.5);
         }
@@ -983,8 +993,22 @@ fn focused(app: &AppWindow) -> Result<Node, String> {
             n.x >= x - 0.5 && n.y >= y - 0.5 && n.x + n.w <= x + w + 0.5 && n.y + n.h <= y + h + 0.5
         })
         .collect();
-    match inside.as_slice() {
-        [one] => Ok(one.clone()),
+    // A ring 4 px outside its control: a block's ring can be taller than the
+    // page that clips it, and then also enclose the action bar's buttons
+    // below the page (walk-2 PR 2); the focused stop is the one the ring
+    // sits 4 px around.
+    let snug: Vec<&Node> = inside
+        .iter()
+        .filter(|n| {
+            (n.x - (x + 4.0)).abs() < 1.0
+                && (n.y - (y + 4.0)).abs() < 1.0
+                && (n.w - (w - 8.0)).abs() < 1.0
+                && (n.h - (h - 8.0)).abs() < 1.0
+        })
+        .collect();
+    match (inside.as_slice(), snug.as_slice()) {
+        ([one], _) => Ok(one.clone()),
+        (_, [one]) => Ok((*one).clone()),
         _ => Err(format!(
             "the ring {:?} surrounds {} stops: {:?}",
             rings[0],
@@ -2111,10 +2135,11 @@ fn status_bar_name_only_on_node_form() {
     assert_eq!(state_name(&app), "Wrong network");
     assert_eq!(route(&app), Route::Balance);
     with_text(&app, "Wrong network", "Wrong network, Balance");
-    // Synced and Not connected: the name only everywhere.
-    let sc = ScriptedCore::new().synced(now());
-    let app = app_with(&sc, &TestClock::default());
+    // Synced and Not connected: the name only everywhere, each on a new
+    // window (Create keeps its entries through Back to start).
     for name in ["Not connected", "Synced"] {
+        let sc = ScriptedCore::new().synced(now());
+        let app = app_with(&sc, &TestClock::default());
         if name == "Synced" {
             start_up(&app);
         }
@@ -2387,9 +2412,9 @@ fn status_bar_state_text_block() {
         .expect("the round page");
     let marker = page
         .query_descendants()
-        .match_predicate(|e| e.accessible_label().as_deref() == Some("People and roles"))
+        .match_predicate(|e| e.accessible_label().as_deref() == Some("Who holds each seat?"))
         .find_first()
-        .expect("the step's heading in the page");
+        .expect("the step's page title in the page");
     let (page_h, top) = (page.size().height, marker.absolute_position().y);
     let over = slint::LogicalPosition::new(
         page.absolute_position().x + 40.0,
@@ -2515,9 +2540,9 @@ const LOOKS_S5A: &[Look] = &[
     (
         "node-signin",
         "round/node.slint",
-        "value-block",
+        "signin-value",
         "SelectableText",
-        "Theme.mono",
+        "Theme.body",
         "Theme.body-size",
         "Theme.text",
         "",
@@ -2761,8 +2786,13 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
             let c = app.global::<CreateBridge>();
             match c.get_step() {
                 2 => {
+                    some("create-cleared-notice", c.get_cleared_notice(), &mut out);
+                    for r in c.get_rows().iter() {
+                        each(r.card_notices, "create-gate-notice", &mut out);
+                        each(r.tick_notices, "create-gate-notice", &mut out);
+                    }
                     for s in c.get_seats().iter() {
-                        some("create-letter-refusal", s.letter_refusal, &mut out);
+                        some("create-gate-notice", s.seat_notice, &mut out);
                     }
                 }
                 3 => {
@@ -2774,6 +2804,7 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                         panel_blocks(&c.get_path_panel(), &mut out);
                     }
                     for s in c.get_seats().iter() {
+                        some("create-seat-path", s.path.clone(), &mut out);
                         some("create-key-refusal", s.key_refusal, &mut out);
                         some("create-key-cleared", s.key_cleared, &mut out);
                     }
@@ -3039,15 +3070,37 @@ const LOOKS_S5B: &[Look] = &[
         "",
     ),
     (
-        "create-letter-refusal",
+        "create-gate-notice",
         "round/create.slint",
-        "create-letter-refusal",
+        "create-gate-notice",
         "SelectableNotice",
         "Theme.body",
         "Theme.body-min",
         "Theme.amber",
         WARNING,
         "Theme.amber",
+    ),
+    (
+        "create-cleared-notice",
+        "round/create.slint",
+        "create-cleared-notice",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-seat-path",
+        "round/create.slint",
+        "create-seat-path",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
     ),
     (
         "create-paths",
@@ -3154,7 +3207,7 @@ const LOOKS_S5B: &[Look] = &[
         "create-card",
         "SelectableText",
         "Theme.mono",
-        "Theme.body-min",
+        "Theme.body-size",
         "Theme.text",
         "",
         "",
@@ -3197,7 +3250,7 @@ const LOOKS_S5B: &[Look] = &[
         "round/create.slint",
         "create-plate-plan",
         "SelectableText",
-        "Theme.mono",
+        "Theme.body",
         "Theme.body-min",
         "Theme.text",
         "",
@@ -5170,7 +5223,6 @@ fn walk1_m1_pick_keeps_focus() {
     let b = app.global::<CreateBridge>();
     b.invoke_choose_preset("owner-heir".into());
     assert!(b.invoke_open_step(2));
-    b.invoke_add_participant();
     let mut failures = Vec::new();
     for (label, role) in [
         ("Heir", AccessibleRole::Tab),
@@ -5366,7 +5418,7 @@ fn walk1_m3_disabled_buttons_accessible_state() {
 /// The open step's heading (`Section`): exactly one on screen.
 fn step_heading(app: &AppWindow) -> Result<ElementHandle, String> {
     let mut found: Vec<ElementHandle> =
-        ElementHandle::find_by_element_type_name(app, "Section").collect();
+        ElementHandle::find_by_element_type_name(app, "PageTitle").collect();
     if found.len() != 1 {
         return Err(format!(
             "{} step headings in view (none: the page is scrolled past it)",
@@ -5388,11 +5440,16 @@ fn opens_at_top(app: &AppWindow, title: &str) -> Result<(), String> {
     if label != title {
         return Err(format!("the step heading is {label:?}, not {title:?}"));
     }
+    let kickers: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(app, "StepKicker").collect();
+    if kickers.len() != 1 {
+        return Err(format!("{} step kickers in view", kickers.len()));
+    }
     let (top, _) = content_area(app)?;
-    let y = h.absolute_position().y;
+    let y = kickers[0].absolute_position().y;
     if y < top - 0.5 || y > top + 40.0 {
         return Err(format!(
-            "{title:?} opens with its heading at y {y}, the page's top at {top}"
+            "{title:?} opens with its kicker at y {y}, the page's top at {top}"
         ));
     }
     Ok(())
@@ -5423,13 +5480,14 @@ fn walk1_n1_steps_open_at_top() {
         app.window().set_size(slint::LogicalSize::new(w, h));
         let c = app.global::<CreateBridge>();
         let r = (|| {
-            tab_to(&app, "Continue")?;
+            tab_to(&app, "Continue to Plate plan")?;
             common::press(app.window(), " ");
-            opens_at_top(&app, "Plate plan").map_err(|e| format!("Continue to step 5: {e}"))?;
+            opens_at_top(&app, "What each kit gets")
+                .map_err(|e| format!("Continue to step 5: {e}"))?;
             assert!(c.invoke_open_step(4));
-            tab_to(&app, "Continue")?;
+            tab_to(&app, "Continue to Plate plan")?;
             assert!(c.invoke_open_step(2));
-            opens_at_top(&app, "People and roles").map_err(|e| format!("rail to step 2: {e}"))
+            opens_at_top(&app, "Who holds each seat?").map_err(|e| format!("rail to step 2: {e}"))
         })();
         if let Err(e) = r {
             failures.push(format!("Create at {at}: {e}"));
@@ -5466,7 +5524,7 @@ fn walk1_n1_steps_open_at_top() {
         to_start(&app);
         by_label(&app, "Create a setup").invoke_accessible_default_action();
         assert_eq!(app.global::<CreateBridge>().get_step(), 1, "Create at {at}");
-        let r = opens_at_top(&app, "Setup")
+        let r = opens_at_top(&app, "Who can spend, and when?")
             .map_err(|e| format!("first open: {e}"))
             .and_then(|()| tab_in_view(&app, "Guided"));
         if let Err(e) = r {
@@ -5492,7 +5550,7 @@ fn walk1_n1_steps_open_at_top() {
     for (w, h) in NARROW_SIZES {
         let at = format!("{w}x{h}");
         let app = minted_example();
-        if let Err(e) = crossings(&app, (w, h), "Check and mint") {
+        if let Err(e) = crossings(&app, (w, h), "Check, then mint the card") {
             failures.push(format!("Create, 1512x700 and {at}: {e}"));
         }
         let app = checked_restore_set();
@@ -5505,11 +5563,11 @@ fn walk1_n1_steps_open_at_top() {
     // the step's top moves.
     let app = minted_example();
     app.window().set_size(slint::LogicalSize::new(959.0, 625.0));
-    let r = opens_at_top(&app, "Check and mint")
-        .and_then(|()| scroll_down(&app, (959.0, 625.0), "Check and mint"))
+    let r = opens_at_top(&app, "Check, then mint the card")
+        .and_then(|()| scroll_down(&app, (959.0, 625.0), "Check, then mint the card"))
         .and_then(|()| {
             app.window().set_size(slint::LogicalSize::new(MIN_W, MIN_H));
-            match opens_at_top(&app, "Check and mint") {
+            match opens_at_top(&app, "Check, then mint the card") {
                 Ok(()) => Err("the scrolled step jumped back to its top".to_owned()),
                 Err(_) => Ok(()),
             }
@@ -5586,9 +5644,49 @@ fn page_nodes(app: &AppWindow) -> Vec<Node> {
     let edge = |name: &str| ElementHandle::find_by_element_type_name(app, name).next();
     let top = edge("StartFlowHeader").map_or(0.0, |h| h.absolute_position().y + h.size().height);
     let bottom = edge("Footer").map_or(f32::MAX, |f| f.absolute_position().y);
+    // Each node a round page holds, with that page's top and bottom: a page
+    // (a `Flickable`) draws only what lies inside it (walk-2 PR 2, STOP 3).
+    let mut held: Vec<(common::Node, f32, f32)> = Vec::new();
+    for p in ElementHandle::find_by_element_type_name(app, "RoundPage") {
+        let (py, ph) = (p.absolute_position().y, p.size().height);
+        p.visit_descendants(|e| {
+            if let Some(role) = e.accessible_role()
+                && role != AccessibleRole::None
+            {
+                let (pos, size) = (e.absolute_position(), e.size());
+                let n = common::Node {
+                    role,
+                    label: e.accessible_label().unwrap_or_default().to_string(),
+                    value: String::new(),
+                    description: String::new(),
+                    x: pos.x,
+                    y: pos.y,
+                    w: size.width,
+                    h: size.height,
+                    type_name: String::new(),
+                };
+                held.push((n, py, py + ph));
+            }
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+    }
+    let same = |a: &common::Node, b: &common::Node| {
+        a.role == b.role
+            && a.label == b.label
+            && (a.x - b.x).abs() < 0.01
+            && (a.y - b.y).abs() < 0.01
+            && (a.w - b.w).abs() < 0.01
+            && (a.h - b.h).abs() < 0.01
+    };
     common::dump(app)
         .into_iter()
-        .filter(|n| n.y >= top - 0.5 && n.y + n.h <= bottom + 0.5)
+        .filter(|n| {
+            let (lo, hi) = held
+                .iter()
+                .find(|(h, _, _)| same(h, n))
+                .map_or((top, bottom), |(_, pt, pb)| (top.max(*pt), bottom.min(*pb)));
+            n.y >= lo - 0.5 && n.y + n.h <= hi + 0.5
+        })
         .collect()
 }
 
@@ -5944,4 +6042,1076 @@ fn walk1_n8_every_screen_fits_minimum_window() {
         "every screen fits the minimum window (walk1 N-8):\n{}",
         failures.join("\n")
     );
+}
+
+// ---- Walk-2 PR 2, S4: numerals, kickers, heads, type roles (D24-E18, D24-E19) ---
+
+const C_TEXT: Color = Color::from_rgb_u8(0xE8, 0xF3, 0xFF);
+const C_MUTED: Color = Color::from_rgb_u8(0xB7, 0xCB, 0xE4);
+const C_CAPTION: Color = Color::from_rgb_u8(0x8F, 0xA8, 0xC8);
+const C_AMBER: Color = Color::from_rgb_u8(0xF2, 0xB3, 0x5B);
+const C_ON_FROST: Color = Color::from_rgb_u8(0x05, 0x21, 0x3F);
+const SANS: &str = "IBM Plex Sans";
+const MONO: &str = "IBM Plex Mono";
+const CINZEL: &str = "Cinzel";
+const ROMAN: [&str; 9] = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
+
+/// The flow and step of a tour window named "Create step N…" or "Restore
+/// step N…".
+fn step_of(name: &str) -> Option<(&'static str, u8)> {
+    for flow in ["Create", "Restore"] {
+        if let Some(rest) = name
+            .strip_prefix(flow)
+            .and_then(|r| r.strip_prefix(" step "))
+        {
+            let n = rest.chars().next()?.to_digit(10)?;
+            return Some((flow, u8::try_from(n).ok()?));
+        }
+    }
+    None
+}
+
+/// A text item's look: family, weight, pixel size, letter spacing, colour.
+fn look_is(
+    t: &common::TextItem,
+    family: &str,
+    weight: i32,
+    size: f32,
+    spacing: f32,
+    color: Option<Color>,
+) -> bool {
+    t.family.as_deref() == Some(family)
+        && t.weight.unwrap_or(400) == weight
+        && (t.size.unwrap_or(0.0) - size).abs() < 0.01
+        && (t.letter_spacing.unwrap_or(0.0) - spacing).abs() < 0.01
+        && color.is_none_or(|c| c == t.color)
+}
+
+fn describe(t: &common::TextItem) -> String {
+    format!(
+        "{:?}: {:?} {:?} {:?} ls {:?} {:?} in {:?}",
+        t.text, t.family, t.weight, t.size, t.letter_spacing, t.color, t.types
+    )
+}
+
+/// The texts of the elements of type `ty` (own or inherited).
+fn texts_of(items: &[common::TextItem], ty: &str) -> Vec<common::TextItem> {
+    items.iter().filter(|t| t.within(ty)).cloned().collect()
+}
+
+#[test]
+fn round_rail_roman_discs() {
+    let mut failures = Vec::new();
+    tour(|name, app| {
+        let (titles, n): (&[&str], usize) = match name {
+            "Create step 2" => (&refugium_view::create::STEP_TITLES, 9),
+            "Restore step 2" => (&refugium_view::restore::texts::STEP_TITLES, 6),
+            _ => return,
+        };
+        let mut discs = texts_of(&common::text_items(app.window()), "Disc");
+        discs.sort_by(|a, b| a.rect.1.total_cmp(&b.rect.1));
+        let got: Vec<&str> = discs.iter().map(|t| t.text.as_str()).collect();
+        if got != ROMAN[..n] {
+            failures.push(format!("{name}: the discs read {got:?}"));
+        }
+        let mut labels = Vec::new();
+        app.root_element().visit_descendants(|e| {
+            if let Some(l) = e.accessible_label()
+                && l.starts_with("Step ")
+                && l.contains(", ")
+            {
+                labels.push(l.to_string());
+            }
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+        for (i, title) in titles.iter().enumerate().take(n) {
+            let head = format!("Step {}, {title}, ", i + 1);
+            if !labels.iter().any(|l| l.starts_with(&head)) {
+                failures.push(format!(
+                    "{name}: no rail step spoken {head:?}… in {labels:?}"
+                ));
+            }
+        }
+        let current = format!("Step 2, {}, current step", titles[1]);
+        if !labels.iter().any(|l| l.starts_with(&current)) {
+            failures.push(format!("{name}: no {current:?} in {labels:?}"));
+        }
+    });
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn round_step_kickers() {
+    use refugium_view::create;
+    use refugium_view::restore::texts as rtexts;
+    let mut failures = Vec::new();
+    let mut seen = 0;
+    tour(|name, app| {
+        let kickers: Vec<ElementHandle> =
+            ElementHandle::find_by_element_type_name(app, "StepKicker").collect();
+        let Some((flow, n)) = step_of(name) else {
+            if (name.starts_with("Node screen")
+                || name.starts_with("Balance")
+                || name.starts_with("Receive")
+                || name.starts_with("Send"))
+                && !kickers.is_empty()
+            {
+                failures.push(format!("{name}: a step kicker"));
+            }
+            return;
+        };
+        seen += 1;
+        if kickers.len() != 1 {
+            failures.push(format!("{name}: {} step kickers", kickers.len()));
+            return;
+        }
+        let (text, spoken) = if flow == "Create" {
+            (create::kicker(n), create::kicker_spoken(n))
+        } else {
+            (rtexts::kicker(n), rtexts::kicker_spoken(n))
+        };
+        let items = common::text_items(app.window());
+        let k = texts_of(&items, "StepKicker");
+        if k.len() != 1 || k[0].text != text {
+            failures.push(format!("{name}: the kicker reads {k:?}, not {text:?}"));
+            return;
+        }
+        let label = kickers[0].accessible_label().unwrap_or_default();
+        if label != spoken.as_str() {
+            failures.push(format!(
+                "{name}: the kicker spoken {label:?}, not {spoken:?}"
+            ));
+        }
+        let titles = texts_of(&items, "PageTitle");
+        if titles.len() != 1 || titles[0].rect.1 <= k[0].rect.1 {
+            failures.push(format!(
+                "{name}: the page title {titles:?} not under the kicker"
+            ));
+        }
+        if name == "Restore step 1" && titles.first().is_none_or(|t| t.text != "Node") {
+            failures.push(format!("{name}: the title {titles:?}, not \"Node\""));
+        }
+        for t in items
+            .iter()
+            .filter(|t| t.within("RoundPage") && !t.within("StepKicker"))
+        {
+            if t.rect.1 < k[0].rect.1 - 0.5 && t.color.alpha() > 0 {
+                failures.push(format!("{name}: {:?} above the kicker", t.text));
+            }
+        }
+    });
+    assert!(seen >= 11, "only {seen} step windows");
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// The top of the first element in `page` below `y` that a reader sees: a
+/// text, a text input, or an element with an accessible role.
+fn next_top(page: &ElementHandle, y: f32) -> Option<f32> {
+    let mut best: Option<f32> = None;
+    page.visit_descendants(|e| {
+        let ty = e.type_name().unwrap_or_default();
+        // A text, or a drawn box (a card's frame starts above its texts).
+        let drawn = ["Text", "TextInput", "Rectangle"];
+        let texty = drawn.contains(&ty.as_str())
+            || e.bases()
+                .is_some_and(|mut b| b.any(|n| drawn.contains(&n.as_str())));
+        let role = e
+            .accessible_role()
+            .is_some_and(|r| r != AccessibleRole::None);
+        let top = e.absolute_position().y;
+        if (texty || role) && e.size().height > 0.0 && top > y + 0.25 {
+            best = Some(best.map_or(top, |b: f32| b.min(top)));
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    });
+    best
+}
+
+fn one(app: &AppWindow, ty: &str) -> Result<ElementHandle, String> {
+    let v: Vec<ElementHandle> = ElementHandle::find_by_element_type_name(app, ty).collect();
+    match v.len() {
+        1 => Ok(v.into_iter().next().unwrap()),
+        n => Err(format!("{n} {ty}")),
+    }
+}
+
+fn bottom(e: &ElementHandle) -> f32 {
+    e.absolute_position().y + e.size().height
+}
+
+#[test]
+fn create_page_heads_on_screen() {
+    use refugium_view::create::{CreateModel, texts::STEP_TITLES};
+    let m = CreateModel::new();
+    let mut failures = Vec::new();
+    let mut seen = 0;
+    tour(|name, app| {
+        app.window()
+            .set_size(slint::LogicalSize::new(1890.0, 1400.0));
+        pump_once();
+        let r = (|| -> Result<(), String> {
+            let near = |got: f32, want: f32, what: &str| {
+                if (got - want).abs() > 0.5 {
+                    Err(format!("{what}: {got}, not {want}"))
+                } else {
+                    Ok(())
+                }
+            };
+            let items = common::text_items(app.window());
+            let text = |ty: &str| texts_of(&items, ty).first().map(|t| t.text.clone());
+            if name.starts_with("Node screen") {
+                let title = one(app, "PageTitle")?;
+                let page = one(app, "NodeScreen")?;
+                let next = next_top(&page, bottom(&title)).ok_or("nothing under the title")?;
+                return near(next - bottom(&title), 20.0, "under the Node screen's title");
+            }
+            let Some((flow, n)) = step_of(name) else {
+                return Ok(());
+            };
+            seen += 1;
+            let kicker = one(app, "StepKicker")?;
+            let title = one(app, "PageTitle")?;
+            let page = ElementHandle::find_by_element_type_name(app, "RoundPage")
+                .find(|p| {
+                    let (y, h) = (p.absolute_position().y, p.size().height);
+                    title.absolute_position().y >= y && title.absolute_position().y < y + h
+                })
+                .ok_or("no page")?;
+            near(
+                title.absolute_position().y - bottom(&kicker),
+                8.0,
+                "kicker to title",
+            )?;
+            if flow == "Create" {
+                let want_title = m.page_title(n);
+                if text("PageTitle").as_deref() != Some(want_title) {
+                    return Err(format!("the title {:?}", text("PageTitle")));
+                }
+                if text("PageIntro").as_deref() != Some(m.page_intro(n)) {
+                    return Err(format!("the intro {:?}", text("PageIntro")));
+                }
+                let intro = one(app, "PageIntro")?;
+                near(
+                    intro.absolute_position().y - bottom(&title),
+                    8.0,
+                    "title to intro",
+                )?;
+                let next = next_top(&page, bottom(&intro)).ok_or("nothing under the intro")?;
+                near(next - bottom(&intro), 26.0, "under the intro")?;
+                if intro.size().width > 680.5 {
+                    return Err(format!("the intro {} px wide", intro.size().width));
+                }
+                let f = texts_of(&items, "PageIntro")[0]
+                    .line_height_factor
+                    .unwrap_or(1.0);
+                if (f - 1.55 / 1.3).abs() > 0.001 {
+                    return Err(format!("the intro's line-height-factor {f}"));
+                }
+            } else {
+                let want = if n == 1 {
+                    "Node"
+                } else {
+                    refugium_view::restore::texts::STEP_TITLES[usize::from(n - 1)]
+                };
+                if text("PageTitle").as_deref() != Some(want) {
+                    return Err(format!("the title {:?}, not {want:?}", text("PageTitle")));
+                }
+                if ElementHandle::find_by_element_type_name(app, "PageIntro")
+                    .next()
+                    .is_some()
+                {
+                    return Err("an intro".to_owned());
+                }
+                let next = next_top(&page, bottom(&title)).ok_or("nothing under the title")?;
+                near(next - bottom(&title), 26.0, "under the title")?;
+            }
+            let _ = STEP_TITLES;
+            Ok(())
+        })();
+        if let Err(e) = r {
+            failures.push(format!("{name}: {e}"));
+        }
+        // Back to the tour's own size (every control in view).
+        app.window()
+            .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+        pump_once();
+    });
+    assert!(seen >= 11, "only {seen} step windows");
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// A Create step 4 with a card kept and a re-Mint refused below it ("This
+/// Mint was refused"): the `--same-seed` fixture minted under its consent,
+/// the consent unticked (the card stays, STOP 2), Mint pressed again.
+fn refused_remint() -> AppWindow {
+    const SS1: &str = "@1=[9a6a2580/270028h/1h/1h]tpubDCCa6we38HRkbQDvVVhC9dmXUnkV1W2NUrLw6otfULi1m1QmtPrrTDQbqUhLXc1DPBWZB8tzUJ6CeSCchtkvMNSnc2RrYBKrXCRmxVSTmkn";
+    const SS2: &str = "@2=[8c7e2500/270028h/1h/2h]tpubDCMDpeEUw9snGqp9eGbtRkCX88y2TYPJRJsRusqSMPMpA2HBWqZSXL1QUJVi8C5ifeNPTid625WdoHXcUnsfY7P31t8SA7eUkRQydUaNdAG";
+    const SS3: &str = "@3=[5d388376/270028h/1h/3h]tpubDCNt3mHoq5qgbtSseWrgu9NZQugzxD6ptgjnvxQBhuMuE9RwxYurwnNPVeSKgR7ua28eH1cm2XmcmFff9QCtsKKHwBGJBdzk5zenfY52vaK";
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    to_start(&app);
+    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    let b = app.global::<CreateBridge>();
+    b.invoke_set_advanced(true);
+    b.invoke_choose_preset("2of3-heir".into());
+    b.invoke_choose_slot("none".into());
+    assert!(b.invoke_open_step(2));
+    for (i, (role, letter)) in [("creator", "B"), ("cosigner", "F"), ("heir", "P")]
+        .into_iter()
+        .enumerate()
+    {
+        let r = if i == 0 {
+            slint::Model::row_data(&b.get_rows(), 0).unwrap().id
+        } else {
+            b.invoke_add_participant()
+        };
+        b.invoke_set_role(r, role.into());
+        b.invoke_toggle_letter(r, letter.into());
+    }
+    for (seat, l) in ["B", "B", "F", "P"].iter().enumerate() {
+        b.invoke_choose_seed(seat as i32, (*l).into());
+    }
+    b.invoke_set_sibling(true);
+    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
+    for w in words {
+        b.invoke_toggle_first_word(w.letter);
+    }
+    assert!(b.invoke_open_step(3));
+    pump_until(&app, "step 3's path call", idle);
+    for (seat, k) in [REC0, SS1, SS2, SS3].iter().enumerate() {
+        b.invoke_edit_key(seat as i32, (*k).into());
+    }
+    assert!(b.invoke_open_step(4));
+    let tick = || {
+        by_role(&app, AccessibleRole::Checkbox, "--same-seed")
+            .expect("the --same-seed tick")
+            .invoke_accessible_default_action();
+    };
+    sc.reply(Method::GetBlockchainInfo, tip());
+    press(&app, "Mint");
+    pump_until(&app, "the Mint", idle);
+    sc.reply(Method::GetBlockchainInfo, tip());
+    tick();
+    pump_until(&app, "the consent's Mint", idle);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    tick();
+    sc.reply(Method::GetBlockchainInfo, tip());
+    press(&app, "Mint");
+    pump_until(&app, "the re-Mint", idle);
+    assert!(b.get_minted() && b.get_has_refused(), "no refused re-Mint");
+    app
+}
+
+#[test]
+fn round_type_roles() {
+    let mut failures = Vec::new();
+    let mut sections: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut found = BTreeSet::new();
+    let section_texts = [
+        "What mr printed",
+        "Export each seat's key at this path",
+        "This Mint was refused",
+        "Kits",
+        "Closing checklist",
+    ];
+    let mut check = |name: &str, app: &AppWindow| {
+        let items = common::text_items(app.window());
+        let fail = |failures: &mut Vec<String>, what: &str, t: &common::TextItem| {
+            failures.push(format!("{name}: {what}: {}", describe(t)));
+        };
+        for t in texts_of(&items, "StepKicker") {
+            if !look_is(&t, SANS, 400, 12.0, 2.16, Some(C_CAPTION)) {
+                fail(&mut failures, "the kicker", &t);
+            }
+        }
+        for t in texts_of(&items, "PageTitle") {
+            if !look_is(&t, CINZEL, 600, 34.0, 1.36, Some(C_TEXT)) {
+                fail(&mut failures, "a page title", &t);
+            }
+        }
+        for t in texts_of(&items, "PageIntro") {
+            if !look_is(&t, SANS, 400, 15.0, 0.0, Some(C_MUTED)) {
+                fail(&mut failures, "a page intro", &t);
+            }
+        }
+        if step_of(name).is_some() && texts_of(&items, "PageTitle").len() != 1 {
+            failures.push(format!("{name}: not one page title"));
+        }
+        for t in items
+            .iter()
+            .filter(|t| !t.input && section_texts.contains(&t.text.as_str()))
+        {
+            sections.insert((
+                name.split([' ', ',']).next().unwrap_or_default().to_owned(),
+                t.text.clone(),
+            ));
+            if !look_is(t, CINZEL, 600, 19.0, 0.57, Some(C_TEXT)) {
+                fail(&mut failures, "a section title", t);
+            }
+        }
+        // The status bar's state name.
+        let state = state_name(app);
+        for t in items
+            .iter()
+            .filter(|t| t.within("Footer") && !t.input && t.text == state)
+        {
+            found.insert("state name");
+            if !look_is(t, SANS, 500, 14.0, 0.0, Some(C_TEXT)) {
+                fail(&mut failures, "the status bar's state name", t);
+            }
+        }
+        let c = app.global::<CreateBridge>();
+        if name == "Create step 4, Minted" {
+            let card = c.get_card_text().to_string();
+            for t in items.iter().filter(|t| t.input && t.text == card) {
+                found.insert("card strings");
+                if !look_is(t, MONO, 400, 15.0, 0.0, Some(C_TEXT)) {
+                    fail(&mut failures, "the card strings", t);
+                }
+            }
+        }
+        if name == "Create step 5" {
+            let tokens = c.get_tokens_text().to_string();
+            for t in items.iter().filter(|t| t.input && t.text == tokens) {
+                found.insert("plate plan");
+                if !look_is(t, SANS, 400, 14.0, 0.0, Some(C_TEXT)) {
+                    fail(&mut failures, "the <token>: <name> block", t);
+                }
+            }
+        }
+        if name == "Create step 2" {
+            for t in items.iter().filter(|t| t.input && t.text == "Ann") {
+                found.insert("name field");
+                if t.family.as_deref() != Some(SANS) {
+                    fail(&mut failures, "the Name field", t);
+                }
+            }
+        }
+        if name == "Restore step 2" {
+            app.global::<RestoreBridge>().invoke_edit_card(CARD.into());
+            pump_once();
+            for t in common::text_items(app.window())
+                .iter()
+                .filter(|t| t.input && t.text == CARD && t.within("GuardedField"))
+            {
+                found.insert("card strings field");
+                if !look_is(t, MONO, 400, 14.0, 0.0, Some(C_TEXT)) {
+                    fail(&mut failures, "Restore's Card strings field", t);
+                }
+            }
+        }
+        if name.starts_with("Node screen") {
+            for t in items.iter().filter(|t| t.input && t.text == "Cookie file") {
+                found.insert("sign in with");
+                if !look_is(t, SANS, 400, 15.0, 0.0, Some(C_TEXT)) {
+                    fail(&mut failures, "Sign in with's value", t);
+                }
+            }
+        }
+        // Every text of Create and Restore (but the Node form on Restore
+        // step 1, R-4): a look of §5.2's table or §8.3, or one of the parts
+        // that keep theirs.
+        let listed = name.starts_with("Create") || name.starts_with("Restore");
+        if !listed {
+            return;
+        }
+        let current_title: Option<String> = {
+            let r = if name.starts_with("Create") {
+                c.get_rail()
+            } else {
+                app.global::<RestoreBridge>().get_rail()
+            };
+            slint::Model::iter(&r)
+                .find(|x| x.current)
+                .map(|x| x.title.to_string())
+        };
+        for t in &items {
+            if t.color.alpha() == 0
+                || t.within("StartFlowHeader")
+                || t.within("Footer")
+                || (name == "Restore step 1" && t.within("NodeForm"))
+                || t.ancestor_roles
+                    .contains(&i_slint_core::items::AccessibleRole::Button)
+            {
+                continue;
+            }
+            if t.within("RailStep") {
+                let ok = if t.within("Disc") {
+                    look_is(t, CINZEL, 700, 12.0, 0.0, None)
+                } else if current_title.as_deref() == Some(t.text.as_str()) {
+                    look_is(t, SANS, 600, 14.0, 0.0, Some(C_TEXT))
+                } else {
+                    look_is(t, SANS, 400, 14.0, 0.0, Some(C_TEXT))
+                        || look_is(t, SANS, 400, 14.0, 0.0, Some(C_MUTED))
+                };
+                if !ok {
+                    fail(&mut failures, "a rail step", t);
+                }
+                continue;
+            }
+            if t.within("TickBox") && t.text == "✓" {
+                if !look_is(t, SANS, 400, 14.0, 0.0, Some(C_ON_FROST)) {
+                    fail(&mut failures, "a tick's check mark", t);
+                }
+                continue;
+            }
+            let any = |c: Color| Some(c);
+            let ok = look_is(t, SANS, 400, 12.0, 2.16, any(C_CAPTION))
+                || look_is(t, CINZEL, 600, 34.0, 1.36, any(C_TEXT))
+                || look_is(t, SANS, 400, 15.0, 0.0, any(C_MUTED))
+                || look_is(t, CINZEL, 600, 19.0, 0.57, any(C_TEXT))
+                || look_is(t, SANS, 400, 15.0, 0.0, any(C_TEXT))
+                || look_is(t, SANS, 600, 15.0, 0.0, any(C_TEXT))
+                || look_is(t, SANS, 400, 14.0, 0.0, any(C_MUTED))
+                || look_is(t, SANS, 500, 14.0, 0.0, None)
+                || look_is(t, SANS, 600, 15.0, 0.0, None)
+                || look_is(t, SANS, 500, 15.0, 0.0, None)
+                || look_is(t, MONO, 400, 14.0, 0.0, any(C_TEXT))
+                || look_is(t, MONO, 400, 15.0, 0.0, any(C_TEXT))
+                || look_is(t, SANS, 600, 12.0, 0.72, any(C_ON_FROST))
+                || (look_is(t, SANS, 400, 12.0, 1.44, any(C_CAPTION))
+                    || look_is(t, SANS, 600, 12.0, 1.44, any(C_CAPTION)))
+                || look_is(t, SANS, 400, 14.0, 0.0, any(C_TEXT))
+                || look_is(t, SANS, 400, 14.0, 0.0, any(C_AMBER))
+                || look_is(t, SANS, 400, 15.0, 0.0, any(C_AMBER));
+            if !ok {
+                fail(&mut failures, "not a type role", t);
+            }
+        }
+    };
+    tour(&mut check);
+    let refused = refused_remint();
+    check("Create step 4, a re-Mint refused", &refused);
+    // The stand-in shell keeps its status bar (D24-E33 (1)): the shot
+    // `dashboard-overview-signet`, set up as `screenshot::render_all_with`
+    // sets it up (that function installs its own platform, which this
+    // process, on the testing backend, cannot).
+    let shot = mr_gui::dashboard::SHOTS
+        .iter()
+        .find(|s| s.name == "dashboard-overview-signet")
+        .expect("the shot");
+    let app = AppWindow::new().unwrap();
+    let view = shell::install(
+        &app,
+        fixtures::profiles(),
+        Box::new(ScriptedCore::new().factory()),
+        Rc::new(mr_gui::clock::InstantClock::new()),
+    );
+    (shot.set)(&view, &app);
+    app.window().set_size(slint::LogicalSize::new(
+        shot.size.0 as f32,
+        shot.size.1 as f32,
+    ));
+    app.show().unwrap();
+    pump_once();
+    let tagline = refugium_view::texts::FOOTER_TAGLINE;
+    for t in common::text_items(app.window())
+        .iter()
+        .filter(|t| t.within("Footer") && !t.within("NetworkBand") && t.text != tagline)
+    {
+        found.insert("stand-in footer");
+        if !look_is(t, MONO, 400, 14.0, 0.0, None) {
+            failures.push(format!(
+                "{}: the footer's label: {}",
+                shot.name,
+                describe(t)
+            ));
+        }
+    }
+    for want in [
+        "state name",
+        "card strings",
+        "plate plan",
+        "name field",
+        "card strings field",
+        "sign in with",
+        "stand-in footer",
+    ] {
+        assert!(found.contains(want), "no {want} found");
+    }
+    // "What mr printed" is one component's title (`MrPanel`) on every
+    // screen; the tour shows it on Create, Restore and Receive (Balance has
+    // no panel; Send shows one only after a refused Build).
+    for (flow, t) in [
+        ("Create", "What mr printed"),
+        ("Restore", "What mr printed"),
+        ("Receive", "What mr printed"),
+        ("Create", "Export each seat's key at this path"),
+        ("Create", "This Mint was refused"),
+        ("Create", "Kits"),
+        ("Create", "Closing checklist"),
+    ] {
+        assert!(
+            sections.contains(&(flow.to_owned(), t.to_owned())),
+            "{t:?} not seen on {flow}: {sections:?}"
+        );
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn round_screens_fonts() {
+    let faces = common::faces();
+    let mut failures = BTreeSet::new();
+    let mut checked = 0usize;
+    tour(|name, app| {
+        for (text, family, weight) in common::texts(app.window()) {
+            checked += 1;
+            let Some(family) = family else {
+                failures.insert(format!("{name}: {text:?} has no font family"));
+                continue;
+            };
+            let Some(face) = common::face_for(&faces, &family, weight.unwrap_or(400)) else {
+                failures.insert(format!(
+                    "{name}: {text:?} asks for {family:?}, which the app does not ship"
+                ));
+                continue;
+            };
+            let missing: BTreeSet<char> = text
+                .chars()
+                .filter(|c| common::needs_glyph(*c) && !face.chars.contains(c))
+                .collect();
+            if !missing.is_empty() {
+                failures.insert(format!(
+                    "{name}: {text:?} in {} lacks {missing:?}",
+                    face.file
+                ));
+            }
+        }
+    });
+    assert!(checked > 500, "only {checked} text items walked");
+    assert!(
+        failures.is_empty(),
+        "fallback faces would be used (G-18):\n{}",
+        failures.into_iter().collect::<Vec<_>>().join("\n")
+    );
+}
+
+// ---- Walk-2 PR 2, S5: the action bar and the rail (D24-E21) ------------------
+
+const C_PANEL: Color = Color::from_rgb_u8(0x0B, 0x16, 0x28);
+const C_ICE: Color = Color::from_rgb_u8(0x7C, 0xC4, 0xFF);
+
+/// The buttons inside the one action bar: (label, x, y, width, height).
+fn bar_buttons(app: &AppWindow) -> Vec<(String, f32, f32, f32, f32)> {
+    let Some(bar) = ElementHandle::find_by_element_type_name(app, "ActionBar").next() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    bar.visit_descendants(|e| {
+        if e.accessible_role() == Some(AccessibleRole::Button) {
+            let (p, s) = (e.absolute_position(), e.size());
+            out.push((
+                e.accessible_label().unwrap_or_default().to_string(),
+                p.x,
+                p.y,
+                s.width,
+                s.height,
+            ));
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    });
+    out.sort_by(|a, b| a.1.total_cmp(&b.1));
+    out
+}
+
+/// The buttons inside the page's `RoundPage`.
+fn page_buttons(app: &AppWindow) -> Vec<String> {
+    let mut out = Vec::new();
+    for page in ElementHandle::find_by_element_type_name(app, "RoundPage") {
+        page.visit_descendants(|e| {
+            if e.accessible_role() == Some(AccessibleRole::Button) {
+                out.push(e.accessible_label().unwrap_or_default().to_string());
+            }
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+    }
+    out
+}
+
+fn bar_rect(app: &AppWindow) -> Result<(f32, f32, f32, f32), String> {
+    let v: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(app, "ActionBar").collect();
+    if v.len() != 1 {
+        return Err(format!("{} action bars", v.len()));
+    }
+    let (p, s) = (v[0].absolute_position(), v[0].size());
+    Ok((p.x, p.y, s.width, s.height))
+}
+
+#[test]
+fn create_action_bar_on_screen() {
+    let mut failures = Vec::new();
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 700.0));
+    to_start(&app);
+    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    let c = app.global::<CreateBridge>();
+    c.invoke_choose_preset("owner-heir".into());
+    assert!(c.invoke_open_step(2));
+    for _ in 0..7 {
+        c.invoke_add_participant();
+    }
+    pump_once();
+    let reason = "Pick a role for New participant.";
+    let r = (|| -> Result<f32, String> {
+        let (bx, by, bw, bh) = bar_rect(&app)?;
+        let page = ElementHandle::find_by_element_type_name(&app, "RoundPage")
+            .next()
+            .ok_or("no page")?;
+        let over = slint::LogicalPosition::new(
+            page.absolute_position().x + 40.0,
+            page.absolute_position().y + page.size().height / 2.0,
+        );
+        app.window().dispatch_event(WindowEvent::PointerScrolled {
+            position: over,
+            delta_x: 0.0,
+            delta_y: -400.0,
+        });
+        pump_once();
+        if (bar_rect(&app)?.1 - by).abs() > 0.5 {
+            return Err("the bar moved with the page".to_owned());
+        }
+        let footer = ElementHandle::find_by_element_type_name(&app, "Footer")
+            .next()
+            .ok_or("no status bar")?;
+        if (by + bh - footer.absolute_position().y).abs() > 0.5 {
+            return Err(format!(
+                "the bar's bottom {} is not the status bar's top {}",
+                by + bh,
+                footer.absolute_position().y
+            ));
+        }
+        if (bx - page.absolute_position().x).abs() > 0.5 || (bx + bw - 1440.0).abs() > 0.5 {
+            return Err(format!(
+                "the bar spans {bx} to {}, not the page's column {} to 1440",
+                bx + bw,
+                page.absolute_position().x
+            ));
+        }
+        if bh < 72.0 {
+            return Err(format!("the bar is {bh} px high"));
+        }
+        let ground = common::boxes(app.window())
+            .into_iter()
+            .find(|b| b.types.iter().any(|t| t == "ActionBar"))
+            .ok_or("no ground")?;
+        if ground.background != C_PANEL {
+            return Err(format!("the bar's ground {:?}", ground.background));
+        }
+        let buttons = bar_buttons(&app);
+        let labels: Vec<&str> = buttons.iter().map(|b| b.0.as_str()).collect();
+        if labels != ["Back to Setup", "Continue to Seeds and keys"] {
+            return Err(format!("the bar's buttons {labels:?}"));
+        }
+        let (back, cont) = (&buttons[0], &buttons[1]);
+        if (back.1 - bx - 20.0).abs() > 0.5 || (bx + bw - (cont.1 + cont.3) - 20.0).abs() > 0.5 {
+            return Err(format!("the buttons not 20 px in: {buttons:?}"));
+        }
+        let items = common::text_items(app.window());
+        let why = items
+            .iter()
+            .find(|t| t.within("ActionBar") && t.text == reason)
+            .ok_or("no reason in the bar")?;
+        if why.rect.0 < back.1 + back.3 || why.rect.0 + why.rect.2 > cont.1 {
+            return Err(format!(
+                "the reason not between the buttons: {:?}",
+                why.rect
+            ));
+        }
+        Ok(bh)
+    })();
+    let wide_h = match r {
+        Ok(h) => h,
+        Err(e) => {
+            failures.push(format!("1440 x 700: {e}"));
+            0.0
+        }
+    };
+    app.window().set_size(slint::LogicalSize::new(959.0, 625.0));
+    pump_once();
+    match bar_rect(&app) {
+        Ok((x, _, w, _)) if x.abs() < 0.5 && (w - 959.0).abs() < 0.5 => {}
+        other => failures.push(format!(
+            "959 x 625: the bar {other:?}, not the window's width"
+        )),
+    }
+    app.window().set_size(slint::LogicalSize::new(MIN_W, MIN_H));
+    pump_once();
+    let r = (|| -> Result<(), String> {
+        let (_, _, _, h) = bar_rect(&app)?;
+        let items = common::text_items(app.window());
+        let why = items
+            .iter()
+            .find(|t| t.within("ActionBar") && t.text == reason)
+            .ok_or("no reason in the bar")?;
+        let top = bar_buttons(&app)
+            .iter()
+            .map(|b| b.2)
+            .fold(f32::MAX, f32::min);
+        if why.rect.1 + why.rect.3 > top + 0.5 {
+            return Err(format!(
+                "the reason not above the buttons: {:?}, buttons at {top}",
+                why.rect
+            ));
+        }
+        if h <= wide_h {
+            return Err(format!("the bar {h} px high, at 1440 {wide_h}"));
+        }
+        Ok(())
+    })();
+    if let Err(e) = r {
+        failures.push(format!("360 x 560: {e}"));
+    }
+    // Step 4 Minted: Mint left of "Continue to Plate plan"; step 5: Back only.
+    let app = minted_example();
+    let labels: Vec<String> = bar_buttons(&app).into_iter().map(|b| b.0).collect();
+    if labels != ["Back to Seeds and keys", "Mint", "Continue to Plate plan"] {
+        failures.push(format!("step 4 Minted: the bar's buttons {labels:?}"));
+    }
+    assert!(app.global::<CreateBridge>().invoke_open_step(5));
+    pump_once();
+    let labels: Vec<String> = bar_buttons(&app).into_iter().map(|b| b.0).collect();
+    if labels != ["Back to Check and mint"] {
+        failures.push(format!("step 5: the bar's buttons {labels:?}"));
+    }
+    // No in-page Continue or Mint; no bar on Restore.
+    tour(|name, app| {
+        let Some((flow, _)) = step_of(name) else {
+            return;
+        };
+        if flow == "Create" {
+            let inside = page_buttons(app);
+            if inside.iter().any(|l| l == "Continue" || l == "Mint") {
+                failures.push(format!("{name}: {inside:?} in the page"));
+            }
+        } else if ElementHandle::find_by_element_type_name(app, "ActionBar")
+            .next()
+            .is_some()
+        {
+            failures.push(format!("{name}: an action bar"));
+        }
+    });
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_action_bar_keyboard() {
+    let app = minted_example();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 700.0));
+    pump_once();
+    let (seen, _, _) = tab_until(&app, "Back to Seeds and keys", 400).unwrap();
+    let last = seen
+        .iter()
+        .rev()
+        .nth(1)
+        .cloned()
+        .expect("a page stop before Back");
+    let mut order = Vec::new();
+    for _ in 0..2 {
+        common::tab(app.window());
+        pump_once();
+        order.push(focused(&app).map(|n| n.label).unwrap_or_default());
+    }
+    assert_eq!(order, ["Mint", "Continue to Plate plan"]);
+    for _ in 0..2 {
+        common::press(app.window(), slint::platform::Key::Backtab);
+        pump_once();
+    }
+    assert_eq!(
+        focused(&app).map(|n| n.label).unwrap_or_default(),
+        "Back to Seeds and keys"
+    );
+    common::press(app.window(), slint::platform::Key::Backtab);
+    pump_once();
+    let back_from = focused(&app).expect("Shift+Tab from Back focuses");
+    assert_eq!(back_from.label, last, "Shift+Tab from Back");
+    // That stop is the page's: inside the page's column (the page's
+    // controls come first, then the bar's).
+    let page = ElementHandle::find_by_element_type_name(&app, "RoundPage")
+        .next()
+        .expect("the page");
+    let (px, pw) = (page.absolute_position().x, page.size().width);
+    assert!(
+        back_from.x >= px - 0.5 && back_from.x + back_from.w <= px + pw + 0.5,
+        "the stop before Back, {:?} at x {}, is not the page's ({px}..{})",
+        back_from.label,
+        back_from.x,
+        px + pw
+    );
+    // Step 2, the gate failing: the reason is Continue's description, and no
+    // Tab stop.
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    to_start(&app);
+    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    let c = app.global::<CreateBridge>();
+    c.invoke_choose_preset("owner-heir".into());
+    assert!(c.invoke_open_step(2));
+    pump_once();
+    let reason = "Tick the seeds Creator keeps, or remove them.";
+    let cont = by_role(&app, AccessibleRole::Button, "Continue to Seeds and keys")
+        .expect("Continue to Seeds and keys");
+    assert_eq!(
+        cont.accessible_description().unwrap_or_default().as_str(),
+        reason
+    );
+    let (seen, _, _) = tab_until(&app, "Continue to Seeds and keys", 400).unwrap();
+    // The bar's reason is no Tab stop. (Step 2's gate notice with the same
+    // text, under the row's ticks, is a selectable block in the page, and
+    // so a stop: D24-E32 (7).)
+    let mut in_bar = Vec::new();
+    if let Some(bar) = ElementHandle::find_by_element_type_name(&app, "ActionBar").next() {
+        bar.visit_descendants(|e| {
+            if e.accessible_label().as_deref() == Some(reason)
+                && e.accessible_role().is_some_and(|r| {
+                    common::INTERACTIVE.contains(&r)
+                        || r == AccessibleRole::Text
+                            && e.type_name().as_deref() == Some("TextInput")
+                })
+            {
+                in_bar.push(e.clone());
+            }
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+    }
+    assert!(
+        seen.iter().any(|l| l == "Continue to Seeds and keys"),
+        "{seen:?}"
+    );
+    assert!(
+        in_bar.is_empty(),
+        "the bar's reason is a Tab stop: {seen:?}"
+    );
+    assert_eq!(
+        seen.iter().filter(|l| *l == reason).count(),
+        1,
+        "the reason's Tab stops (the gate notice's alone): {seen:?}"
+    );
+}
+
+#[test]
+fn create_rail_on_screen() {
+    use refugium_view::create::RAIL_NOTE;
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    create_steps_1_and_2(&app);
+    pump_once();
+    let mut failures = Vec::new();
+    let row = |app: &AppWindow, n: u32| -> Option<ElementHandle> {
+        let head = format!("Step {n}, ");
+        let mut found = None;
+        app.root_element().visit_descendants(|e| {
+            if found.is_none()
+                && e.accessible_label().is_some_and(|l| l.starts_with(&head))
+                && matches!(
+                    e.accessible_role(),
+                    Some(AccessibleRole::Tab | AccessibleRole::Text)
+                )
+            {
+                found = Some(e.clone());
+            }
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+        found
+    };
+    let icon_in = |app: &AppWindow, n: u32| -> Option<common::PathItem> {
+        let r = row(app, n)?;
+        let (p, s) = (r.absolute_position(), r.size());
+        common::paths(app.window()).into_iter().find(|i| {
+            i.within("RailStep")
+                && i.rect.1 >= p.y
+                && i.rect.1 + i.rect.3 <= p.y + s.height
+                && i.rect.0 >= p.x
+                && i.rect.0 < p.x + s.width
+        })
+    };
+    let check = "M5 12l5 5 9-10";
+    let warning = "M12 3l10 18H2z M12 10v5 M12 18v.5";
+    let want_icon = |failures: &mut Vec<String>,
+                     app: &AppWindow,
+                     n: u32,
+                     label: &str,
+                     d: &str,
+                     color: Color| {
+        let l = row(app, n).and_then(|r| r.accessible_label());
+        if l.as_deref() != Some(label) {
+            failures.push(format!("step {n} spoken {l:?}, not {label:?}"));
+        }
+        match icon_in(app, n) {
+            Some(i)
+                if i.commands == d
+                    && i.stroke == color
+                    && (i.rect.2 - 16.0).abs() < 0.5
+                    && (i.rect.3 - 16.0).abs() < 0.5 => {}
+            other => failures.push(format!("step {n}: the icon {other:?}")),
+        }
+    };
+    want_icon(
+        &mut failures,
+        &app,
+        1,
+        "Step 1, Setup, reached, done",
+        check,
+        C_ICE,
+    );
+    want_icon(
+        &mut failures,
+        &app,
+        2,
+        "Step 2, People and roles, current step, done",
+        check,
+        C_ICE,
+    );
+    // The rail's note under the steps' reason line.
+    let items = common::text_items(app.window());
+    let reason = items
+        .iter()
+        .find(|t| t.text == refugium_view::create::STEPS_6_TO_9_REASON && !t.within("ActionBar"));
+    let note = items.iter().find(|t| t.text == RAIL_NOTE);
+    match (reason, note) {
+        (Some(r), Some(n)) => {
+            if n.rect.1 < r.rect.1 + r.rect.3 {
+                failures.push("the note not under the reason line".to_owned());
+            }
+            if !look_is(n, SANS, 400, 14.0, 0.0, Some(C_MUTED)) || n.input {
+                failures.push(format!("the note's look: {}", describe(n)));
+            }
+        }
+        other => failures.push(format!("the reason line and the note: {other:?}")),
+    }
+    // A cleared key record: step 3 needs attention.
+    let c = app.global::<CreateBridge>();
+    assert!(c.invoke_open_step(3));
+    pump_until(&app, "step 3's path call", idle);
+    c.invoke_edit_key(0, REC0.into());
+    c.invoke_edit_key(1, REC1.into());
+    assert!(c.invoke_open_step(2));
+    let ben = slint::Model::row_data(&c.get_rows(), 1).unwrap().id;
+    c.invoke_toggle_letter(ben, "O".into());
+    c.invoke_choose_seed(1, "O".into());
+    c.invoke_toggle_letter(ben, "P".into());
+    pump_once();
+    want_icon(
+        &mut failures,
+        &app,
+        3,
+        "Step 3, Seeds and keys, reached, needs attention",
+        warning,
+        C_AMBER,
+    );
+    let mut discs = texts_of(&common::text_items(app.window()), "Disc");
+    discs.sort_by(|a, b| a.rect.1.total_cmp(&b.rect.1));
+    let got: Vec<&str> = discs.iter().map(|t| t.text.as_str()).collect();
+    if got != ROMAN {
+        failures.push(format!("the discs read {got:?}"));
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

@@ -16,16 +16,18 @@ use std::sync::{Arc, Mutex};
 use refugium_node::node::{Node, SystemClock};
 use refugium_view::create::{
     self, Consent, CreateApi, CreateModel, HeirCard, Level, MintCall, MintDone, PathDone, PathLine,
-    RealApi, Role, RowId, SaveResult, SlotTable,
+    RailStatus, RealApi, Role, RowId, SaveResult, SlotTable,
 };
 use refugium_view::mr_panel::{LegendContext, Panel, Shown};
+use refugium_view::wizard::texts::fill;
 use slint::{CloseRequestResponse, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::node_screen::NodeHandle;
 use crate::round_fields::panel_view;
+use crate::ui::RoundBridge;
 use crate::ui::{
-    AppWindow, CrChoice, CrConsent, CrLetter, CrPreset, CrRail, CrRow, CrSeat, CreateBridge,
-    PanelView,
+    AppWindow, CrCardLine, CrChoice, CrConsent, CrFirstWord, CrGlanceRow, CrLetter, CrPreset,
+    CrRail, CrRow, CrSeat, CrSeedChoice, CreateBridge, PanelView,
 };
 use crate::{diag, worker};
 
@@ -195,15 +197,23 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
         redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_set_seat_letter(move |seat, text| {
+    b.on_choose_seed(move |seat, letter| {
         if !editable(&c) {
             redraw(&w, &c);
             return;
         }
-        if let Ok(seat) = usize::try_from(seat) {
-            c.borrow_mut().model.set_seat_letter(seat, &text);
+        if let (Ok(seat), Some(l)) = (usize::try_from(seat), letter.chars().next()) {
+            c.borrow_mut().model.choose_seat_seed(seat, l);
         }
         redraw(&w, &c);
+    });
+    let w = app.as_weak();
+    b.on_copy_glance(move || {
+        // As "Copy all" does (R-8).
+        if let Some(app) = w.upgrade() {
+            let text = app.global::<CreateBridge>().get_glance_copy();
+            app.global::<RoundBridge>().invoke_copy(text);
+        }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_set_sibling(move |t| {
@@ -256,6 +266,21 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
         } else {
             start_mint(&app, &c, Some(consent));
         }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_toggle_first_word(move |l| {
+        // A step 4 tick: no call, no change after Minted (D24-E25); not one
+        // of steps 1 to 3's inputs, so a Mint does not disable it (R-7).
+        if let Some(l) = l.chars().next() {
+            let ticked = c
+                .borrow()
+                .model
+                .first_word_checks()
+                .iter()
+                .any(|f| f.letter == l && f.ticked);
+            c.borrow_mut().model.set_first_word_tick(l, !ticked);
+        }
+        redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_job_ended(move || {
@@ -547,9 +572,14 @@ fn strings<S: AsRef<str>>(v: &[S]) -> ModelRc<SharedString> {
 /// The texts set once.
 fn set_texts(b: &CreateBridge) {
     b.set_steps_reason(create::STEPS_6_TO_9_REASON.into());
+    b.set_rail_note(create::RAIL_NOTE.into());
+    b.set_key_record_text(create::KEY_RECORD_TEXT.into());
+    b.set_other_cards_title(create::OTHER_CARDS_TITLE.into());
+    b.set_other_cards_text(create::OTHER_CARDS_TEXT.into());
+    b.set_first_word_text(create::FIRST_WORD_TEXT.into());
     b.set_manual_reason(create::MANUAL_REASON.into());
     b.set_sibling_label(create::SIBLING_TICK.into());
-    b.set_letter_hint(create::LETTER_HINT.into());
+    b.set_letter_help(create::LETTER_HELP.into());
     b.set_letter_table(strings(&create::letter_table()));
     b.set_minted_text(create::MINTED_TEXT.into());
     b.set_save_label(create::SAVE_LABEL.into());
@@ -612,6 +642,10 @@ fn sync_rows(m: &VecModel<CrRow>, want: Vec<CrRow>) {
                 w.roles = keep(&old.roles, &w.roles);
                 w.letters = keep(&old.letters, &w.letters);
                 w.modes = keep(&old.modes, &w.modes);
+                // The notices too: a fresh model made the row differ, and
+                // Slint then drew its ticks again and dropped the focus.
+                w.card_notices = keep(&old.card_notices, &w.card_notices);
+                w.tick_notices = keep(&old.tick_notices, &w.tick_notices);
             }
             w
         })
@@ -630,6 +664,11 @@ fn keep<T: Clone + PartialEq + 'static>(old: &ModelRc<T>, new: &ModelRc<T>) -> M
     }
 }
 
+fn strings_of(v: Vec<String>) -> ModelRc<SharedString> {
+    let v: Vec<SharedString> = v.into_iter().map(SharedString::from).collect();
+    ModelRc::new(VecModel::from(v))
+}
+
 fn rows(model: &CreateModel) -> Vec<CrRow> {
     let helpers: Vec<RowId> = model
         .participants()
@@ -641,6 +680,7 @@ fn rows(model: &CreateModel) -> Vec<CrRow> {
         .into_iter()
         .map(|id| {
             let role = model.role(id);
+            let title = model.row_title(id);
             let roles: Vec<CrChoice> = Role::ALL
                 .iter()
                 .map(|r| CrChoice {
@@ -671,39 +711,106 @@ fn rows(model: &CreateModel) -> Vec<CrRow> {
             ];
             for h in &helpers {
                 modes.push(CrChoice {
-                    label: format!("Executor: {}", model.token(*h).unwrap_or_default()).into(),
+                    label: format!("Executor: {}", model.row_title(*h)).into(),
                     value: format!("executor:{}", h.0).into(),
                     selected: mode == HeirCard::Executor(Some(*h)),
                 });
             }
+            // The chosen mode's line; none while the mode names a row that
+            // is no Executor (D24-E33 (8)).
+            let mode_line = match mode {
+                HeirCard::Sealed => create::SEALED_LINE.to_owned(),
+                HeirCard::Open => create::OPEN_LINE.to_owned(),
+                HeirCard::Executor(Some(h)) if helpers.contains(&h) => fill(
+                    create::EXECUTOR_LINE,
+                    &[("<that row's title>", &model.row_title(h))],
+                ),
+                HeirCard::Executor(_) => String::new(),
+            };
+            let notices = model.row_notices(id);
             CrRow {
                 id: i32::try_from(id.0).unwrap_or(i32::MAX),
-                token: model.token(id).unwrap_or_default().into(),
+                remove_spoken: fill(create::REMOVE_SPOKEN, &[("<row title>", &title)]).into(),
+                title: title.into(),
                 roles: ModelRc::new(VecModel::from(roles)),
                 name: model.name(id).into(),
                 letters: ModelRc::new(VecModel::from(letters)),
                 is_heir: role == Some(Role::Heir),
+                is_executor: role == Some(Role::Helper),
                 modes: ModelRc::new(VecModel::from(modes)),
+                mode_line: mode_line.into(),
+                card_notices: strings_of(notices.card),
+                tick_notices: strings_of(notices.ticks),
             }
         })
         .collect()
 }
 
-fn seats(model: &CreateModel) -> Vec<CrSeat> {
+fn seats(model: &CreateModel, node: &Node) -> Vec<CrSeat> {
+    let dating = create::cards::dating(node);
+    let blocks = model.seat_blocks(node);
+    let preset = model.preset().unwrap_or_default();
     (0..model.seat_count())
         .map(|s| {
             let k = model.key_field(s);
+            let choices = model.seat_choices(s);
+            let disabled: Vec<String> = choices
+                .iter()
+                .filter_map(|c| (!c.enabled).then(|| c.reason.clone()).flatten())
+                .collect();
+            let block = blocks.get(s);
             CrSeat {
-                letter_label: format!("Seat @{s}'s seed letter").into(),
-                letter: model.seat_letter_text(s).into(),
-                letter_refusal: model.seat_letter_refusal(s).unwrap_or_default().into(),
-                key_label: format!("Seat @{s}'s key record").into(),
+                name: create::seats::seat_name(preset, s)
+                    .unwrap_or_default()
+                    .into(),
+                spends: create::seats::seat_spends(preset, s, dating)
+                    .unwrap_or_default()
+                    .into(),
+                choices: ModelRc::new(VecModel::from(
+                    choices
+                        .into_iter()
+                        .map(|c| CrSeedChoice {
+                            letter: c.letter.to_string().into(),
+                            label: c.label.into(),
+                            spoken: c.spoken.into(),
+                            chosen: c.chosen,
+                            enabled: c.enabled,
+                            reason: c.reason.unwrap_or_default().into(),
+                        })
+                        .collect::<Vec<_>>(),
+                )),
+                seat_notice: model.seat_notice(s).unwrap_or_default().into(),
+                disabled_reasons: strings_of(disabled),
+                block_line: block.map_or(String::new(), |b| b.line.clone()).into(),
+                path: block
+                    .and_then(|b| b.path.clone())
+                    .unwrap_or_default()
+                    .into(),
+                key_spoken: block.map_or(String::new(), |b| b.key_spoken.clone()).into(),
+                key_label: create::KEY_RECORD_LABEL.into(),
                 key: k.text().into(),
                 key_refusal: k.refusal().unwrap_or_default().into(),
                 key_cleared: k.cleared_text().unwrap_or_default().into(),
             }
         })
         .collect()
+}
+
+/// Step 2's seats, synced in place as the rows are: a seat keeps its seed
+/// pills' model, so a pressed pill keeps the focus (walk1 M-1).
+fn sync_seats(m: &VecModel<CrSeat>, want: Vec<CrSeat>) {
+    let want = want
+        .into_iter()
+        .enumerate()
+        .map(|(i, mut w)| {
+            if let Some(old) = m.row_data(i) {
+                w.choices = keep(&old.choices, &w.choices);
+                w.disabled_reasons = keep(&old.disabled_reasons, &w.disabled_reasons);
+            }
+            w
+        })
+        .collect();
+    sync(m, want);
 }
 
 /// Push the model's state into `CreateBridge`.
@@ -719,6 +826,12 @@ fn refresh(app: &AppWindow, c: &Shared) {
             .into_iter()
             .map(|r| CrRail {
                 number: i32::from(r.number),
+                numeral: r.numeral.into(),
+                status: match r.status {
+                    RailStatus::None => 0,
+                    RailStatus::Done => 1,
+                    RailStatus::Attention => 2,
+                },
                 title: r.title.into(),
                 open: r.open,
                 current: r.current,
@@ -727,20 +840,49 @@ fn refresh(app: &AppWindow, c: &Shared) {
             .collect();
         b.set_rail(ModelRc::new(VecModel::from(rail)));
         b.set_step(i32::from(m.current_step()));
-        b.set_next_open(m.current_step() < 5 && m.step_open(m.current_step() + 1));
+        let n = m.current_step();
+        b.set_kicker(create::kicker(n).into());
+        b.set_kicker_spoken(create::kicker_spoken(n).into());
+        b.set_page_title(m.page_title(n).into());
+        b.set_page_intro(m.page_intro(n).into());
+        // The action bar (§8.3, D24-E21).
+        let bar = m.action_bar(node);
+        let back = bar.back.as_ref();
+        b.set_bar_back_label(back.map_or("", |x| x.label.as_str()).into());
+        b.set_bar_back_to(back.and_then(|x| x.opens).map_or(0, i32::from));
+        let primary = bar.primary.as_ref();
+        b.set_bar_show_primary(primary.is_some());
+        b.set_bar_primary_label(primary.map_or("", |x| x.label.as_str()).into());
+        b.set_bar_primary_to(primary.and_then(|x| x.opens).map_or(0, i32::from));
+        b.set_bar_primary_enabled(primary.is_some_and(|x| x.enabled));
+        b.set_bar_mint_secondary(bar.mint_secondary.is_some());
+        b.set_bar_mint_enabled(bar.mint_secondary.as_ref().is_some_and(|x| x.enabled));
+        b.set_bar_reason(bar.reason.unwrap_or_default().into());
         b.set_advanced(m.level() == Level::Advanced);
         let inputs = m.inputs_gate(node);
         b.set_inputs_enabled(inputs.enabled);
         b.set_inputs_reason(inputs.reason.unwrap_or_default().into());
+        // Step 1's cards, dated from the session tip (R-9).
         let presets: Vec<CrPreset> = m
-            .offered_presets()
+            .preset_cards(create::cards::dating(node))
             .into_iter()
-            .map(|p| CrPreset {
-                name: p.into(),
-                description: CreateModel::preset_description(p)
-                    .unwrap_or_default()
-                    .into(),
-                selected: m.preset() == Some(p),
+            .map(|(c, selected)| CrPreset {
+                name: c.name.into(),
+                title: c.title.into(),
+                blurb: c.blurb.into(),
+                lines: ModelRc::new(VecModel::from(
+                    c.lines
+                        .into_iter()
+                        .map(|l| CrCardLine {
+                            text: l.text.into(),
+                            heir: l.heir,
+                        })
+                        .collect::<Vec<_>>(),
+                )),
+                heir_note: c.heir_note.unwrap_or_default().into(),
+                description: c.description.into(),
+                spoken: c.spoken.into(),
+                selected,
             })
             .collect();
         b.set_presets(ModelRc::new(VecModel::from(presets)));
@@ -755,7 +897,23 @@ fn refresh(app: &AppWindow, c: &Shared) {
             .collect();
         b.set_slot_tables(ModelRc::new(VecModel::from(slots)));
         sync_rows(&ctl.rows, rows(m));
-        sync(&ctl.seats, seats(m));
+        sync_seats(&ctl.seats, seats(m, node));
+        // Step 2: the cleared-keys notice and the glance card (D24-E23).
+        b.set_cleared_notice(m.cleared_notice().unwrap_or_default().into());
+        let glance = m.glance(create::cards::dating(node));
+        let grows: Vec<CrGlanceRow> = glance
+            .rows
+            .into_iter()
+            .map(|[seat, spends, seed, held_by]| CrGlanceRow {
+                seat: seat.into(),
+                spends: spends.into(),
+                seed: seed.into(),
+                held_by: held_by.into(),
+            })
+            .collect();
+        b.set_glance_rows(ModelRc::new(VecModel::from(grows)));
+        b.set_glance_sentence(glance.sentence.into());
+        b.set_glance_copy(glance.copy_text.into());
         b.set_sibling(m.sibling_tick());
 
         // Step 3's path line.
@@ -815,6 +973,16 @@ fn refresh(app: &AppWindow, c: &Shared) {
             })
             .collect();
         b.set_consents(ModelRc::new(VecModel::from(consents)));
+        let words: Vec<CrFirstWord> = m
+            .first_word_checks()
+            .into_iter()
+            .map(|f| CrFirstWord {
+                letter: f.letter.to_string().into(),
+                label: f.label.into(),
+                ticked: f.ticked,
+            })
+            .collect();
+        b.set_first_words(ModelRc::new(VecModel::from(words)));
         b.set_guided_consent(m.guided_consent_text().unwrap_or_default().into());
         let shown = m.mint_shown();
         b.set_has_shown(shown.is_some());

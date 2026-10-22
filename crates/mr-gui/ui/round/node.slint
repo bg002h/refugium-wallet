@@ -6,7 +6,7 @@
 // this screen only shows it and forwards the holder's actions.
 import { Theme } from "../theme.slint";
 import { Heading, IceButton } from "../widgets.slint";
-import { GuardedField, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
+import { GuardedField, PageTitle, RoundPage, SelectableNotice, SelectableText, StepKicker } from "parts.slint";
 import { Route, ShellBridge } from "../bridge.slint";
 
 export global NodeBridge {
@@ -236,6 +236,10 @@ export component NodeForm inherits Rectangle {
     // The Node screen's form (not Restore step 1's): it shows "Continue to
     // <place>" while Synced.
     in property <bool> node-screen: false;
+    // Restore step 1's kicker (§12.1, D24-E18); empty on the Node screen,
+    // which has none (§5.2).
+    in property <string> kicker;
+    in property <string> kicker-spoken;
     min-width: 0px;
     min-height: col.min-height;
     preferred-height: col.preferred-height;
@@ -244,7 +248,19 @@ export component NodeForm inherits Rectangle {
         y: 0px;
         width: min(720px, root.width);
         height: root.height;
-        Heading { text: "Node"; font-size: 30px; min-width: 0px; }
+        // The kicker (Restore step 1) and the page title; 26 px under the
+        // title with a kicker (Restore's step pages, D24-E33 (6)), the
+        // column's 20 px on the Node screen.
+        VerticalLayout {
+            spacing: 8px;
+            padding-bottom: root.kicker != "" ? 6px : 0px;
+            if root.kicker != "": StepKicker {
+                text: root.kicker;
+                spoken: root.kicker-spoken;
+                min-width: 0px;
+            }
+            PageTitle { text: "Node"; min-width: 0px; }
+        }
         // The first-run line: body text, no icon, not amber (D24-E32 (19)).
         if NodeBridge.first-run-line != "": node-first-run := SelectableText {
             text: NodeBridge.first-run-line;
@@ -279,7 +295,23 @@ export component NodeForm inherits Rectangle {
             }
             if NodeBridge.port-note != "": Note { text: NodeBridge.port-note; }
         }
-        node-signin := ShownValue { label: "Sign in with"; value: "Cookie file"; }
+        // Sign in with: the name of a choice, in Plex Sans (§5.2; R-4).
+        node-signin := VerticalLayout {
+            spacing: 6px;
+            Text {
+                text: "Sign in with";
+                font-family: Theme.body;
+                font-size: Theme.body-min;
+                color: Theme.text-muted;
+            }
+            signin-value := SelectableText {
+                text: "Cookie file";
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                color: Theme.text;
+                min-width: 0px;
+            }
+        }
         VerticalLayout {
             spacing: 6px;
             GuardedField {

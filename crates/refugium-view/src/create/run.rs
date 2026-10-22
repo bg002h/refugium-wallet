@@ -52,7 +52,6 @@ pub(crate) struct Inputs {
     pub(crate) role: Vec<String>,
     pub(crate) seat_map: String,
     pub(crate) heir_card: Vec<String>,
-    pub(crate) sibling: bool,
     pub(crate) keys: Vec<String>,
     /// `same_seed`, `reorder_slot`, `lockup_slot`, `lockup_no_window`.
     pub(crate) consents: [bool; 4],
@@ -69,7 +68,9 @@ impl Inputs {
         r.role = self.role.clone();
         r.seat_map = Some(self.seat_map.clone());
         r.heir_card = self.heir_card.clone();
-        r.no_other_cards_on_these_paths = self.sibling;
+        // §8.3 [D24-E24]: every call attests; a Mint runs only while the
+        // other-cards tick is ticked (Mint's gate).
+        r.no_other_cards_on_these_paths = true;
         if keys {
             r.keys = KeyRequest {
                 keys: self.keys.clone(),

@@ -376,3 +376,17 @@ fn whitespace_rule_per_value() {
     );
     assert_eq!(field_guard::line_values("mr1aa"), ["mr1aa"]);
 }
+
+/// D24-E33 (19) (STOP 2 ruling): in mr's text shown in Plex Mono, "Δ"
+/// (U+0394) is shown as "∆" (U+2206), Plex Mono's same glyph; nothing else
+/// changes.
+#[test]
+fn mr_panel_mono_substitutes() {
+    use refugium_view::mr_panel::{MONO_SUBSTITUTES, for_mono};
+    assert_eq!(MONO_SUBSTITUTES, [('\u{0394}', '\u{2206}')]);
+    assert_eq!(
+        for_mono("Δ = 65,536 blocks ≈ 409.6 days at 9 minutes per block, from the preset"),
+        "\u{2206} = 65,536 blocks ≈ 409.6 days at 9 minutes per block, from the preset"
+    );
+    assert_eq!(for_mono("σ_base … § → ≈ · abc"), "σ_base … § → ≈ · abc");
+}

@@ -12,13 +12,14 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use common::{by_label, has_label};
-use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementRoot};
 use mr_gui::clock::InstantClock;
 use mr_gui::shell;
 use mr_gui::ui::{AppWindow, CreateBridge, NodeBridge, RoundBridge, Route, ShellBridge};
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock, SystemClock};
+use refugium_view::create;
 use refugium_view::fixtures;
 use serde_json::json;
 use slint::platform::WindowEvent;
@@ -111,7 +112,7 @@ fn fill_steps_1_and_2(app: &AppWindow) {
     let b = app.global::<CreateBridge>();
     b.invoke_choose_preset("owner-heir".into());
     assert!(b.invoke_open_step(2));
-    let a = b.invoke_add_participant();
+    let a = slint::Model::row_data(&b.get_rows(), 0).unwrap().id;
     b.invoke_set_role(a, "creator".into());
     b.invoke_set_name(a, "Ann".into());
     b.invoke_toggle_letter(a, "B".into());
@@ -119,9 +120,13 @@ fn fill_steps_1_and_2(app: &AppWindow) {
     b.invoke_set_role(h, "heir".into());
     b.invoke_set_name(h, "Ben".into());
     b.invoke_toggle_letter(h, "P".into());
-    b.invoke_set_seat_letter(0, "B".into());
-    b.invoke_set_seat_letter(1, "P".into());
+    b.invoke_choose_seed(0, "B".into());
+    b.invoke_choose_seed(1, "P".into());
     b.invoke_set_sibling(true);
+    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
+    for w in words {
+        b.invoke_toggle_first_word(w.letter);
+    }
 }
 
 /// The example, minted.
@@ -232,11 +237,11 @@ fn create_screens_render_model() {
     let app = open_create(&sc);
     let b = app.global::<CreateBridge>();
     // Step 1: the presets, the header switch, Manual disabled with its reason.
-    for p in ["owner-heir", "2of3-heir", "3of5-2heirs"] {
+    for p in ["Owner and heir", "2-of-3 and heir", "3-of-5 and two heirs"] {
         assert!(common::shows_line(&app, p), "{p}");
     }
     assert!(
-        !common::shows_line(&app, "owner-heir-tr"),
+        !common::shows_line(&app, "Owner and heir (taproot)"),
         "Guided shows no -tr form"
     );
     assert!(common::shows_line(&app, "Guided"));
@@ -251,23 +256,23 @@ fn create_screens_render_model() {
     assert!(common::shows_line(&app, reason));
     // Step 2: the letter table, verbatim, and its hint.
     fill_steps_1_and_2(&app);
+    press(&app, "Show the letter table");
     assert!(common::shows_line(
         &app,
         "seed letters (a seed's letter is its word 1's block of 128 in the English list):"
     ));
     assert!(common::shows_line(&app, "  A: abandon … avocado"));
     assert!(common::shows_line(&app, "  P: useless … zoo"));
-    assert!(common::shows_line(
-        &app,
-        "Your seed's letter is the block its first word falls in. Refugium cannot check it."
-    ));
-    assert!(common::shows_line(
-        &app,
-        "No other card of mine uses these keys"
-    ));
-    // Step 3: the path line under its heading, with the --keys legend.
+    assert!(common::shows_line(&app, create::LETTER_HELP));
+    // Step 3: the path line under its heading, with the --keys legend; the
+    // key-record text and the other-cards tick (D24-E24).
     assert!(b.invoke_open_step(3));
     settle(&app);
+    assert!(common::shows_line(&app, create::KEY_RECORD_TEXT));
+    assert!(common::shows_line(
+        &app,
+        "No other mr1 or md1 card of mine is on these paths"
+    ));
     assert!(common::shows_line(
         &app,
         "Export each seat's key at this path"
@@ -419,23 +424,24 @@ fn stop_8_inputs_disabled_during_mint() {
     assert!(has_label(&app, MINT_LINE), "step 1 shows Mint's line");
     disabled(AccessibleRole::Tab, "Guided");
     disabled(AccessibleRole::Tab, "Advanced");
-    disabled(AccessibleRole::Tab, "2of3-heir");
+    disabled(AccessibleRole::RadioButton, "2-of-3 and heir");
     // Step 2: rows, names, letters, the sibling tick.
     assert!(b.invoke_open_step(2));
     assert!(has_label(&app, MINT_LINE), "step 2 shows Mint's line");
     disabled(AccessibleRole::Button, "Add a participant");
-    disabled(AccessibleRole::Button, "Remove");
+    disabled(AccessibleRole::Button, "Remove Ann");
     disabled(AccessibleRole::Tab, "Heir");
     disabled(AccessibleRole::TextInput, "Name");
-    disabled(AccessibleRole::TextInput, "Seat @0's seed letter");
-    disabled(
-        AccessibleRole::Checkbox,
-        "No other card of mine uses these keys",
-    );
-    // Step 3: the key fields.
+    // The Tab labelled "B · Ann" (spoken "Seed B, kept by Ann").
+    disabled(AccessibleRole::Tab, "Seed B, kept by Ann");
+    // Step 3: the key fields and the other-cards tick (R-7).
     assert!(b.invoke_open_step(3));
     assert!(has_label(&app, MINT_LINE), "step 3 shows Mint's line");
-    disabled(AccessibleRole::TextInput, "Seat @0's key record");
+    disabled(AccessibleRole::TextInput, "Key record for Owner");
+    disabled(
+        AccessibleRole::Checkbox,
+        "No other mr1 or md1 card of mine is on these paths",
+    );
     // A change pressed anyway is refused.
     b.invoke_choose_preset("2of3-heir".into());
     b.invoke_set_name(0, "Anne".into());
@@ -581,15 +587,26 @@ fn stop_2_save_waits_on_screen() {
     b.invoke_choose_preset("2of3-heir".into());
     b.invoke_choose_slot("none".into());
     assert!(b.invoke_open_step(2));
-    for (role, letter) in [("creator", "B"), ("cosigner", "F"), ("heir", "P")] {
-        let r = b.invoke_add_participant();
+    for (i, (role, letter)) in [("creator", "B"), ("cosigner", "F"), ("heir", "P")]
+        .into_iter()
+        .enumerate()
+    {
+        let r = if i == 0 {
+            slint::Model::row_data(&b.get_rows(), 0).unwrap().id
+        } else {
+            b.invoke_add_participant()
+        };
         b.invoke_set_role(r, role.into());
         b.invoke_toggle_letter(r, letter.into());
     }
     for (seat, l) in ["B", "B", "F", "P"].iter().enumerate() {
-        b.invoke_set_seat_letter(seat as i32, (*l).into());
+        b.invoke_choose_seed(seat as i32, (*l).into());
     }
     b.invoke_set_sibling(true);
+    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
+    for w in words {
+        b.invoke_toggle_first_word(w.letter);
+    }
     assert!(b.invoke_open_step(3));
     settle(&app);
     for (seat, k) in [REC0, SS1, SS2, SS3].iter().enumerate() {
@@ -663,15 +680,26 @@ fn ratify_item_34_guided_consent_text() {
     b.invoke_choose_preset("2of3-heir".into());
     b.invoke_choose_slot("none".into());
     assert!(b.invoke_open_step(2));
-    for (role, letter) in [("creator", "B"), ("cosigner", "F"), ("heir", "P")] {
-        let r = b.invoke_add_participant();
+    for (i, (role, letter)) in [("creator", "B"), ("cosigner", "F"), ("heir", "P")]
+        .into_iter()
+        .enumerate()
+    {
+        let r = if i == 0 {
+            slint::Model::row_data(&b.get_rows(), 0).unwrap().id
+        } else {
+            b.invoke_add_participant()
+        };
         b.invoke_set_role(r, role.into());
         b.invoke_toggle_letter(r, letter.into());
     }
     for (seat, l) in ["B", "B", "F", "P"].iter().enumerate() {
-        b.invoke_set_seat_letter(seat as i32, (*l).into());
+        b.invoke_choose_seed(seat as i32, (*l).into());
     }
     b.invoke_set_sibling(true);
+    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
+    for w in words {
+        b.invoke_toggle_first_word(w.letter);
+    }
     assert!(b.invoke_open_step(3));
     settle(&app);
     for (seat, k) in [REC0, SS1, SS2, SS3].iter().enumerate() {
@@ -742,15 +770,26 @@ fn ratify_item_34_save_dialog_waits_guided_text() {
     b.invoke_choose_preset("2of3-heir".into());
     b.invoke_choose_slot("none".into());
     assert!(b.invoke_open_step(2));
-    for (role, letter) in [("creator", "B"), ("cosigner", "F"), ("heir", "P")] {
-        let r = b.invoke_add_participant();
+    for (i, (role, letter)) in [("creator", "B"), ("cosigner", "F"), ("heir", "P")]
+        .into_iter()
+        .enumerate()
+    {
+        let r = if i == 0 {
+            slint::Model::row_data(&b.get_rows(), 0).unwrap().id
+        } else {
+            b.invoke_add_participant()
+        };
         b.invoke_set_role(r, role.into());
         b.invoke_toggle_letter(r, letter.into());
     }
     for (seat, l) in ["B", "B", "F", "P"].iter().enumerate() {
-        b.invoke_set_seat_letter(seat as i32, (*l).into());
+        b.invoke_choose_seed(seat as i32, (*l).into());
     }
     b.invoke_set_sibling(true);
+    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
+    for w in words {
+        b.invoke_toggle_first_word(w.letter);
+    }
     assert!(b.invoke_open_step(3));
     settle(&app);
     for (seat, k) in [REC0, SS1, SS2, SS3].iter().enumerate() {
@@ -782,4 +821,1470 @@ fn ratify_item_34_save_dialog_waits_guided_text() {
     assert_eq!(b.get_save_message(), ADVANCED);
     assert!(has_label(&app, ADVANCED), "the dialog's Advanced wait text");
     assert!(!path.exists(), "written while the consent is unticked");
+}
+
+// ---- Walk-2 PR 2, S6: step 1's cards (D24-E22) -------------------------------
+
+const C_PANEL: slint::Color = slint::Color::from_rgb_u8(0x0B, 0x16, 0x28);
+const C_PANEL_RAISED: slint::Color = slint::Color::from_rgb_u8(0x12, 0x28, 0x4A);
+const C_CONTROL_EDGE: slint::Color = slint::Color::from_rgb_u8(0x5F, 0x80, 0xAE);
+const C_LINE: slint::Color = slint::Color::from_rgb_u8(0x16, 0x29, 0x4A);
+const C_ICE: slint::Color = slint::Color::from_rgb_u8(0x7C, 0xC4, 0xFF);
+const C_ICE_LIGHT: slint::Color = slint::Color::from_rgb_u8(0x9D, 0xD3, 0xFF);
+const C_HEIR: slint::Color = slint::Color::from_rgb_u8(0xC9, 0xB6, 0xF2);
+const C_FROST: slint::Color = slint::Color::from_rgb_u8(0xCF, 0xE9, 0xFF);
+const C_ON_FROST: slint::Color = slint::Color::from_rgb_u8(0x05, 0x21, 0x3F);
+
+/// A step 1 card as seen: (label, x, y, width, height, checked,
+/// description).
+type ShapeCardSeen = (String, f32, f32, f32, f32, bool, String);
+
+/// The step 1 cards on screen, in reading order.
+fn shape_cards(app: &AppWindow) -> Vec<ShapeCardSeen> {
+    let mut v: Vec<_> = ElementHandle::find_by_element_type_name(app, "ShapeCard")
+        .map(|e| {
+            let (p, s) = (e.absolute_position(), e.size());
+            (
+                e.accessible_label().unwrap_or_default().to_string(),
+                p.x,
+                p.y,
+                s.width,
+                s.height,
+                e.accessible_checked().unwrap_or(false),
+                e.accessible_description().unwrap_or_default().to_string(),
+            )
+        })
+        .collect();
+    v.sort_by(|a, b| a.2.total_cmp(&b.2).then(a.1.total_cmp(&b.1)));
+    v
+}
+
+/// The box drawn at a card's own rect (its frame).
+fn frame_of(app: &AppWindow, card: &ShapeCardSeen) -> Option<common::BoxItem> {
+    common::boxes(app.window()).into_iter().find(|b| {
+        b.types.iter().any(|t| t == "ShapeCard")
+            && (b.rect.0 - card.1).abs() < 0.5
+            && (b.rect.1 - card.2).abs() < 0.5
+    })
+}
+
+#[test]
+fn create_step1_cards_on_screen() {
+    use refugium_view::create::cards::preset_card;
+    use refugium_view::dashboard::format::{Dating, Tip};
+    let sc = script();
+    let app = open_create(&sc);
+    let b = app.global::<CreateBridge>();
+    let dating = Dating::Live(Tip {
+        height: 324_700,
+        time: i64::try_from(now()).unwrap() - 660,
+    });
+    let mut failures = Vec::new();
+    let cards = shape_cards(&app);
+    let titles: Vec<&str> = cards.iter().map(|c| c.0.as_str()).collect();
+    assert_eq!(
+        titles,
+        ["Owner and heir", "2-of-3 and heir", "3-of-5 and two heirs"]
+    );
+    for (c, name) in cards.iter().zip(["owner-heir", "2of3-heir", "3of5-2heirs"]) {
+        let want = preset_card(name, dating).unwrap().spoken;
+        if c.6 != want {
+            failures.push(format!("{}: described {:?}, not {want:?}", c.0, c.6));
+        }
+        if c.5 {
+            failures.push(format!("{}: checked at rest", c.0));
+        }
+        match frame_of(&app, c) {
+            Some(f)
+                if f.background == C_PANEL
+                    && (f.border_width - 1.0).abs() < 0.01
+                    && f.border_color == C_CONTROL_EDGE
+                    && (f.radius - 16.0).abs() < 0.01 => {}
+            other => failures.push(format!("{} at rest: {other:?}", c.0)),
+        }
+    }
+    let roles: Vec<Option<AccessibleRole>> =
+        ElementHandle::find_by_element_type_name(&app, "ShapeCard")
+            .map(|e| e.accessible_role())
+            .collect();
+    assert!(
+        roles
+            .iter()
+            .all(|r| *r == Some(AccessibleRole::RadioButton)),
+        "{roles:?}"
+    );
+    let items = common::text_items(app.window());
+    for p in ["owner-heir", "2of3-heir", "3of5-2heirs"] {
+        let blurb = preset_card(p, dating).unwrap().blurb;
+        match items.iter().find(|t| t.text == blurb) {
+            Some(t) if (t.line_height_factor.unwrap_or(1.0) - 1.5 / 1.3).abs() <= 0.001 => {}
+            other => failures.push(format!("{p}'s blurb: {other:?}")),
+        }
+    }
+    // Pressing "2-of-3 and heir" checks it.
+    by_role(&app, AccessibleRole::RadioButton, "2-of-3 and heir")
+        .unwrap()
+        .invoke_accessible_default_action();
+    settle(&app);
+    let chosen: Vec<String> = slint::Model::iter(&b.get_presets())
+        .filter(|p| p.selected)
+        .map(|p| p.name.to_string())
+        .collect();
+    assert_eq!(chosen, ["2of3-heir"]);
+    let cards = shape_cards(&app);
+    let c = cards.iter().find(|c| c.0 == "2-of-3 and heir").unwrap();
+    if !c.5 {
+        failures.push("2-of-3 and heir not checked".to_owned());
+    }
+    match frame_of(&app, c) {
+        Some(f)
+            if f.background == C_PANEL_RAISED
+                && (f.border_width - 1.0).abs() < 0.01
+                && f.border_color == C_ICE => {}
+        other => failures.push(format!("the chosen card's frame: {other:?}")),
+    }
+    // The card's shadow: Slint draws it as its own item at the card's rect.
+    let glow = common::shadows(app.window())
+        .into_iter()
+        .find(|s| (s.rect.0 - c.1).abs() < 0.5 && (s.rect.1 - c.2).abs() < 0.5);
+    match glow {
+        Some(s)
+            if (s.blur - 28.0).abs() < 0.01
+                && s.offset == (0.0, 0.0)
+                && s.color.red() == C_ICE.red()
+                && s.color.green() == C_ICE.green()
+                && s.color.blue() == C_ICE.blue()
+                && (f32::from(s.color.alpha()) / 255.0 - 0.22).abs() < 0.01 => {}
+        other => failures.push(format!("the chosen card's glow: {other:?}")),
+    }
+    let items = common::text_items(app.window());
+    let inside = |t: &common::TextItem| {
+        t.rect.0 >= c.1 - 0.5
+            && t.rect.1 >= c.2 - 0.5
+            && t.rect.0 + t.rect.2 <= c.1 + c.3 + 0.5
+            && t.rect.1 + t.rect.3 <= c.2 + c.4 + 0.5
+    };
+    let title = items
+        .iter()
+        .find(|t| inside(t) && t.text == "2-of-3 and heir");
+    let chip = items.iter().find(|t| inside(t) && t.text == "Selected");
+    match (title, chip) {
+        (Some(t), Some(ch)) => {
+            if t.family.as_deref() != Some("Cinzel") || t.size != Some(19.0) {
+                failures.push(format!("the title's look: {t:?}"));
+            }
+            if ch.rect.0 < t.rect.0 + t.rect.2 - 0.5
+                || ch.family.as_deref() != Some("IBM Plex Sans")
+                || ch.size != Some(12.0)
+                || ch.weight != Some(600)
+                || ch.color != C_ON_FROST
+            {
+                failures.push(format!("the chip: {ch:?}"));
+            }
+            let ground = common::boxes(app.window()).into_iter().find(|bx| {
+                bx.rect.0 <= ch.rect.0
+                    && bx.rect.1 <= ch.rect.1
+                    && bx.rect.0 + bx.rect.2 >= ch.rect.0 + ch.rect.2
+                    && bx.rect.1 + bx.rect.3 >= ch.rect.1 + ch.rect.3
+                    && bx.background == C_ICE_LIGHT
+            });
+            if ground.is_none() {
+                failures.push("no ice-light ground under the chip".to_owned());
+            }
+        }
+        other => failures.push(format!("the title and chip: {other:?}")),
+    }
+    // Its parts top to bottom, a dot per line.
+    let card = preset_card("2of3-heir", dating).unwrap();
+    let mut order = vec![card.blurb.to_owned()];
+    order.extend(card.lines.iter().map(|l| l.text.clone()));
+    order.push(card.description.to_owned());
+    let ys: Vec<Option<f32>> = order
+        .iter()
+        .map(|t| {
+            items
+                .iter()
+                .find(|i| inside(i) && &i.text == t)
+                .map(|i| i.rect.1)
+        })
+        .collect();
+    if ys.iter().any(Option::is_none) || ys.windows(2).any(|w| w[0] >= w[1]) {
+        failures.push(format!(
+            "the card's parts out of order: {order:?} at {ys:?}"
+        ));
+    }
+    let dots: Vec<common::BoxItem> = common::boxes(app.window())
+        .into_iter()
+        .filter(|bx| {
+            (bx.rect.2 - 8.0).abs() < 0.01
+                && (bx.rect.3 - 8.0).abs() < 0.01
+                && bx.rect.0 >= c.1
+                && bx.rect.1 >= c.2
+                && bx.rect.1 <= c.2 + c.4
+        })
+        .collect();
+    for (line, want) in card.lines.iter().zip([C_ICE, C_HEIR]) {
+        let y = items
+            .iter()
+            .find(|i| inside(i) && i.text == line.text)
+            .map(|i| (i.rect.1, i.rect.1 + i.rect.3));
+        let dot = y.and_then(|(t, bt)| {
+            dots.iter()
+                .find(|d| d.rect.1 >= t - 0.5 && d.rect.1 + d.rect.3 <= bt + 0.5)
+        });
+        if dot.is_none_or(|d| d.background != want) {
+            failures.push(format!("{:?}'s dot: {dot:?}", line.text));
+        }
+    }
+    let note = preset_card("3of5-2heirs", dating)
+        .unwrap()
+        .heir_note
+        .unwrap();
+    if !common::text_items(app.window())
+        .iter()
+        .any(|t| t.text == note && t.within("ShapeCard"))
+    {
+        failures.push("no heir-1 line on the 3-of-5 card".to_owned());
+    }
+    // The cards' texts are no Tab stops; no text holds "plate".
+    let mut stops = Vec::new();
+    app.root_element().visit_descendants(|e| {
+        if e.accessible_role()
+            .is_some_and(|r| common::INTERACTIVE.contains(&r))
+        {
+            stops.push(e.accessible_label().unwrap_or_default().to_string());
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    });
+    for t in order.iter().chain([&card.title]) {
+        if t != &card.title && stops.contains(t) {
+            failures.push(format!("{t:?} is a Tab stop"));
+        }
+    }
+    let plate: Vec<String> = common::text_items(app.window())
+        .into_iter()
+        .filter(|t| {
+            t.within("Step1")
+                && t.text
+                    .to_lowercase()
+                    .split(|c: char| !c.is_alphanumeric())
+                    .any(|w| w == "plate" || w == "plates")
+        })
+        .map(|t| t.text)
+        .collect();
+    if !plate.is_empty() {
+        failures.push(format!("step 1 says \"plate\": {plate:?}"));
+    }
+    // Advanced: six cards, each -tr after its wsh form.
+    b.invoke_set_advanced(true);
+    settle(&app);
+    let titles: Vec<String> = shape_cards(&app).into_iter().map(|c| c.0).collect();
+    if titles.len() != 6
+        || titles.iter().position(|t| t == "Owner and heir (taproot)")
+            != titles
+                .iter()
+                .position(|t| t == "Owner and heir")
+                .map(|i| i + 1)
+    {
+        failures.push(format!("Advanced: {titles:?}"));
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_step1_cards_per_row() {
+    let sc = script();
+    let app = open_create(&sc);
+    let mut failures = Vec::new();
+    for (w, column, per_row) in [
+        (576.0, 536.0, 2usize),
+        (575.0, 535.0, 1),
+        (1156.0, 812.0, 3),
+        (1155.0, 811.0, 2),
+        (1890.0, 1546.0, 3),
+    ] {
+        app.window().set_size(slint::LogicalSize::new(w, 2000.0));
+        settle(&app);
+        // The step's content column: the page title fills it.
+        let grid = ElementHandle::find_by_element_type_name(&app, "PageTitle")
+            .next()
+            .map(|g| g.size().width);
+        if grid.is_none_or(|g| (g - column).abs() > 0.5) {
+            failures.push(format!("{w}: the content column {grid:?}, not {column}"));
+            continue;
+        }
+        let cards = shape_cards(&app);
+        let mut rows: Vec<Vec<ShapeCardSeen>> = Vec::new();
+        for c in cards {
+            match rows.last_mut() {
+                Some(r) if (r[0].2 - c.2).abs() < 0.5 => r.push(c),
+                _ => rows.push(vec![c]),
+            }
+        }
+        if rows[0].len() != per_row {
+            failures.push(format!("{w}: {} cards a row, not {per_row}", rows[0].len()));
+        }
+        for (i, r) in rows.iter().enumerate() {
+            let h = r.iter().map(|c| c.4).fold(0.0, f32::max);
+            for (j, c) in r.iter().enumerate() {
+                if (c.3 - r[0].3).abs() > 0.5 || (c.4 - h).abs() > 0.5 {
+                    failures.push(format!("{w}: row {i} card {j} {}x{}", c.3, c.4));
+                }
+                if j > 0 && (c.1 - (r[j - 1].1 + r[j - 1].3) - 16.0).abs() > 0.5 {
+                    failures.push(format!("{w}: row {i} cards {j} not 16 px apart"));
+                }
+            }
+            if i > 0 {
+                let prev = &rows[i - 1];
+                let gap = r[0].2 - (prev[0].2 + prev[0].4);
+                if (gap - 16.0).abs() > 0.5 {
+                    failures.push(format!("{w}: rows {i} {gap} px apart"));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_step1_pills_on_screen() {
+    let sc = script();
+    let app = open_create(&sc);
+    let b = app.global::<CreateBridge>();
+    let mut failures = Vec::new();
+    let group = common::boxes(app.window())
+        .into_iter()
+        .find(|bx| bx.types.iter().any(|t| t == "PillGroup"));
+    match &group {
+        Some(g)
+            if g.background == C_PANEL
+                && (g.border_width - 1.0).abs() < 0.01
+                && g.border_color == C_LINE
+                && (g.radius - 12.0).abs() < 0.01 => {}
+        other => failures.push(format!("the pill group: {other:?}")),
+    }
+    let tab = |label: &str| by_role(&app, AccessibleRole::Tab, label);
+    for (label, chosen) in [("Guided", true), ("Advanced", false)] {
+        let Some(t) = tab(label) else {
+            failures.push(format!("no {label} tab"));
+            continue;
+        };
+        let (p, s) = (t.absolute_position(), t.size());
+        if (s.height - 44.0).abs() > 0.5 {
+            failures.push(format!("{label} {} px high", s.height));
+        }
+        if let Some(g) = &group
+            && (p.x - g.rect.0 - 4.0).abs() > 0.5
+            && label == "Guided"
+        {
+            failures.push(format!("the group's padding: {} to {}", g.rect.0, p.x));
+        }
+        let fill = common::boxes(app.window()).into_iter().find(|bx| {
+            bx.types.iter().any(|t| t == "Pill")
+                && (bx.rect.0 - p.x).abs() < 0.5
+                && (bx.rect.1 - p.y).abs() < 0.5
+        });
+        let text = common::text_items(app.window())
+            .into_iter()
+            .find(|t| t.text == label && t.within("Pill"));
+        if chosen
+            && (fill.as_ref().is_none_or(|f| f.background != C_FROST)
+                || text.as_ref().is_none_or(|t| t.color != C_ON_FROST))
+        {
+            failures.push(format!("{label} chosen: {fill:?} {text:?}"));
+        }
+    }
+    let manual = ElementHandle::find_by_accessible_label(&app, "Manual")
+        .find(|e| e.accessible_role() == Some(AccessibleRole::Tab));
+    match manual {
+        Some(m)
+            if (m.computed_opacity() - 0.5).abs() < 0.01
+                && m.accessible_enabled() == Some(false) =>
+        {
+            let reason = common::text_items(app.window())
+                .into_iter()
+                .find(|t| t.text == create::MANUAL_REASON && !t.within("Pill"));
+            match (reason, &group) {
+                (Some(r), Some(g))
+                    if r.rect.1 >= g.rect.1 + g.rect.3
+                        && r.family.as_deref() == Some("IBM Plex Sans")
+                        && r.size == Some(14.0) => {}
+                (r, _) => failures.push(format!("Manual's reason: {r:?}")),
+            }
+        }
+        other => failures.push(format!(
+            "Manual: {:?}",
+            other.map(|m| (m.computed_opacity(), m.accessible_enabled()))
+        )),
+    }
+    b.invoke_set_advanced(true);
+    settle(&app);
+    for label in ["none", "classic"] {
+        let Some(t) = tab(label) else {
+            failures.push(format!("no slot-table pill {label}"));
+            continue;
+        };
+        let p = t.absolute_position();
+        let fill = common::boxes(app.window()).into_iter().find(|bx| {
+            bx.types.iter().any(|t| t == "Pill")
+                && (bx.rect.0 - p.x).abs() < 0.5
+                && (bx.rect.1 - p.y).abs() < 0.5
+        });
+        let at_rest = label == "classic";
+        if at_rest
+            && fill.as_ref().is_none_or(|f| {
+                f.background != C_PANEL
+                    || (f.border_width - 1.0).abs() > 0.01
+                    || f.border_color != C_CONTROL_EDGE
+            })
+        {
+            failures.push(format!("slot-table pill {label} at rest: {fill:?}"));
+        }
+        if !at_rest && fill.as_ref().is_none_or(|f| f.background != C_FROST) {
+            failures.push(format!("slot-table pill {label} chosen: {fill:?}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+// ---- Walk-2 PR 2, S7: step 2's page (D24-E23) ---------------------------------
+
+const C_AMBER: slint::Color = slint::Color::from_rgb_u8(0xF2, 0xB3, 0x5B);
+const C_CAPTION: slint::Color = slint::Color::from_rgb_u8(0x8F, 0xA8, 0xC8);
+
+/// An element's rect: x, y, width, height.
+fn rect(e: &ElementHandle) -> (f32, f32, f32, f32) {
+    let (p, s) = (e.absolute_position(), e.size());
+    (p.x, p.y, s.width, s.height)
+}
+
+/// Whether `inner` lies inside `outer` (0.5 px).
+fn within(inner: (f32, f32, f32, f32), outer: (f32, f32, f32, f32)) -> bool {
+    inner.0 >= outer.0 - 0.5
+        && inner.1 >= outer.1 - 0.5
+        && inner.0 + inner.2 <= outer.0 + outer.2 + 0.5
+        && inner.1 + inner.3 <= outer.1 + outer.3 + 0.5
+}
+
+/// The elements of type `ty`, in reading order.
+fn of_type(app: &AppWindow, ty: &str) -> Vec<ElementHandle> {
+    let mut v: Vec<ElementHandle> = ElementHandle::find_by_element_type_name(app, ty).collect();
+    v.sort_by(|a, b| a.absolute_position().y.total_cmp(&b.absolute_position().y));
+    v
+}
+
+/// The elements with `role` inside `area`.
+fn roles_in(
+    app: &AppWindow,
+    role: AccessibleRole,
+    area: (f32, f32, f32, f32),
+) -> Vec<ElementHandle> {
+    let mut out = Vec::new();
+    app.root_element().visit_descendants(|e| {
+        if e.accessible_role() == Some(role) && within(rect(&e), area) {
+            out.push(e.clone());
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    });
+    out
+}
+
+/// A row id of the bridge's step 2.
+fn row_at(b: &CreateBridge, i: usize) -> i32 {
+    slint::Model::row_data(&b.get_rows(), i).unwrap().id
+}
+
+/// Step 2 with `rows` (role, name, letters; the first the start row), and
+/// the seats chosen, on owner-heir.
+fn step2_with(app: &AppWindow, rows: &[(&str, &str, &str)], seats: &[&str]) {
+    let b = app.global::<CreateBridge>();
+    b.invoke_choose_preset("owner-heir".into());
+    assert!(b.invoke_open_step(2));
+    for (i, (role, name, letters)) in rows.iter().enumerate() {
+        let r = if i == 0 {
+            row_at(&b, 0)
+        } else {
+            b.invoke_add_participant()
+        };
+        if !role.is_empty() {
+            b.invoke_set_role(r, (*role).into());
+        }
+        b.invoke_set_name(r, (*name).into());
+        for l in letters.chars() {
+            b.invoke_toggle_letter(r, l.to_string().into());
+        }
+    }
+    for (i, l) in seats.iter().enumerate() {
+        if !l.is_empty() {
+            b.invoke_choose_seed(i as i32, (*l).into());
+        }
+    }
+    settle(app);
+}
+
+/// The example with its two records, back at step 2.
+fn example_at_step2(sc: &ScriptedCore) -> AppWindow {
+    let app = open_create(sc);
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(3));
+    settle(&app);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    assert!(b.invoke_open_step(2));
+    settle(&app);
+    app
+}
+
+fn top_of_text(app: &AppWindow, text: &str) -> Option<f32> {
+    common::text_items(app.window())
+        .into_iter()
+        .filter(|t| t.text == text && t.color.alpha() > 0)
+        .map(|t| t.rect.1)
+        .reduce(f32::min)
+}
+
+#[test]
+fn create_step2_page_order() {
+    let sc = script();
+    let app = example_at_step2(&sc);
+    let b = app.global::<CreateBridge>();
+    let ben = row_at(&b, 1);
+    b.invoke_toggle_letter(ben, "O".into());
+    b.invoke_choose_seed(1, "O".into());
+    settle(&app);
+    let notice = "A change cleared the key record of Heir at step 3: paste each again there.";
+    let first = |ty: &str| of_type(&app, ty).first().map(|e| e.absolute_position().y);
+    let cards = of_type(&app, "PersonCard");
+    let seats = of_type(&app, "SeatPicker");
+    let add =
+        by_role(&app, AccessibleRole::Button, "Add a participant").map(|e| e.absolute_position().y);
+    let show = by_role(&app, AccessibleRole::Button, "Show the letter table")
+        .map(|e| e.absolute_position().y);
+    let tops = [
+        ("kicker", first("StepKicker")),
+        ("title", first("PageTitle")),
+        ("intro", first("PageIntro")),
+        ("the notice", top_of_text(&app, notice)),
+        ("the glance", top_of_text(&app, "Your setup at a glance")),
+        ("the people", top_of_text(&app, create::PEOPLE_INSTRUCTION)),
+        ("the letter help", top_of_text(&app, create::LETTER_HELP)),
+        ("Show the letter table", show),
+        ("Ann's card", cards.first().map(|e| e.absolute_position().y)),
+        ("Ben's card", cards.get(1).map(|e| e.absolute_position().y)),
+        ("Add a participant", add),
+        ("the seats", top_of_text(&app, create::SEATS_INSTRUCTION)),
+        (
+            "Owner's block",
+            seats.first().map(|e| e.absolute_position().y),
+        ),
+        (
+            "Heir's block",
+            seats.get(1).map(|e| e.absolute_position().y),
+        ),
+    ];
+    let missing: Vec<&str> = tops
+        .iter()
+        .filter(|(_, y)| y.is_none())
+        .map(|(n, _)| *n)
+        .collect();
+    assert!(missing.is_empty(), "not on step 2: {missing:?}");
+    for w in tops.windows(2) {
+        assert!(
+            w[0].1.unwrap() < w[1].1.unwrap(),
+            "{} ({:?}) not above {} ({:?})",
+            w[0].0,
+            w[0].1,
+            w[1].0,
+            w[1].1
+        );
+    }
+}
+
+#[derive(Clone, Default)]
+struct Recording {
+    sets: Rc<std::cell::RefCell<Vec<String>>>,
+}
+
+impl mr_gui::clipboard::Clipboard for Recording {
+    fn text(&self) -> Option<String> {
+        self.sets.borrow().last().cloned()
+    }
+    fn set_text(&self, text: &str) {
+        self.sets.borrow_mut().push(text.to_owned());
+    }
+    fn set_text_excluded(&self, text: &str) {
+        self.sets.borrow_mut().push(text.to_owned());
+    }
+    fn clear(&self) {}
+}
+
+#[test]
+fn create_step2_glance_on_screen() {
+    use refugium_view::create::{CreateModel, Role};
+    use refugium_view::dashboard::format::{Dating, Tip};
+    let sc = script();
+    let app = open_create(&sc);
+    let clip = Recording::default();
+    mr_gui::round_fields::install(&app, Rc::new(clip.clone()));
+    app.window()
+        .set_size(slint::LogicalSize::new(1890.0, 1400.0));
+    fill_steps_1_and_2(&app);
+    settle(&app);
+    // The same setup in the model, dated from the session tip.
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("owner-heir"));
+    let a = m.participants()[0];
+    m.set_name(a, "Ann");
+    m.toggle_kit_letter(a, 'B');
+    let h = m.add_participant();
+    m.set_role(h, Role::Heir);
+    m.set_name(h, "Ben");
+    m.toggle_kit_letter(h, 'P');
+    assert!(m.choose_seat_seed(0, 'B'));
+    assert!(m.choose_seat_seed(1, 'P'));
+    let g = m.glance(Dating::Live(Tip {
+        height: 324_700,
+        time: i64::try_from(now()).unwrap() - 660,
+    }));
+    let mut failures = Vec::new();
+    let card = of_type(&app, "GlanceCard");
+    assert_eq!(card.len(), 1, "one glance card");
+    let area = rect(&card[0]);
+    let items: Vec<common::TextItem> = common::text_items(app.window())
+        .into_iter()
+        .filter(|t| within(t.rect, area))
+        .collect();
+    match items.iter().find(|t| t.text == "Your setup at a glance") {
+        Some(t) if t.family.as_deref() == Some("Cinzel") && t.size == Some(19.0) => {}
+        other => failures.push(format!("the title: {other:?}")),
+    }
+    let headers: Vec<&common::TextItem> = ["SEAT", "SPENDS", "SEED", "HELD BY"]
+        .iter()
+        .filter_map(|h| items.iter().find(|t| t.text == *h))
+        .collect();
+    if headers.len() != 4
+        || headers.iter().any(|t| {
+            t.family.as_deref() != Some("IBM Plex Sans")
+                || t.size != Some(12.0)
+                || (t.letter_spacing.unwrap_or(0.0) - 1.44).abs() > 0.01
+                || t.color != C_CAPTION
+        })
+    {
+        failures.push(format!("the headers: {headers:?}"));
+    } else {
+        let w: Vec<f32> = headers.iter().map(|t| t.rect.2).collect();
+        let x: Vec<f32> = headers.iter().map(|t| t.rect.0).collect();
+        if (w[2] - 64.0).abs() > 0.5 {
+            failures.push(format!("the Seed column {} px wide", w[2]));
+        }
+        let rest = w[0] + w[1] + w[3];
+        for (i, part) in [(0, 2.0), (1, 1.4), (3, 2.0)] {
+            if (w[i] - rest * part / 5.4).abs() > 1.0 {
+                failures.push(format!("column {i} {} px of {rest}", w[i]));
+            }
+        }
+        for i in 1..4 {
+            if (x[i] - (x[i - 1] + w[i - 1]) - 16.0).abs() > 0.5 {
+                failures.push(format!("columns {} and {i} not 16 px apart", i - 1));
+            }
+        }
+    }
+    for row in &g.rows {
+        for cell in row {
+            if !items.iter().any(|t| &t.text == cell) {
+                failures.push(format!("no cell {cell:?}"));
+            }
+        }
+    }
+    if !items.iter().any(|t| t.text == g.sentence) {
+        failures.push("no sentence".to_owned());
+    }
+    if items.iter().any(|t| t.input) {
+        failures.push("a text input in the card".to_owned());
+    }
+    let copy = by_role(&app, AccessibleRole::Button, "Copy Your setup at a glance");
+    match copy {
+        Some(c) if within(rect(&c), area) => {
+            c.invoke_accessible_default_action();
+            settle(&app);
+            let sets = clip.sets.borrow().clone();
+            if sets.last() != Some(&g.copy_text) {
+                failures.push(format!("Copy put {sets:?}, not {:?}", g.copy_text));
+            }
+        }
+        other => failures.push(format!("the Copy button: {:?}", other.map(|c| rect(&c)))),
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_step2_rows_on_screen() {
+    const C_CONTROL_EDGE: slint::Color = slint::Color::from_rgb_u8(0x5F, 0x80, 0xAE);
+    const C_FROST: slint::Color = slint::Color::from_rgb_u8(0xCF, 0xE9, 0xFF);
+    let sc = script();
+    let app = open_create(&sc);
+    step2_with(
+        &app,
+        &[
+            ("creator", "Ann", "B"),
+            ("heir", "Ben", "P"),
+            ("helper", "Eve", ""),
+        ],
+        &["B", "P"],
+    );
+    let b = app.global::<CreateBridge>();
+    let mut failures = Vec::new();
+    let cards = of_type(&app, "PersonCard");
+    assert_eq!(cards.len(), 3);
+    let (ann, eve) = (rect(&cards[0]), rect(&cards[2]));
+    let items = common::text_items(app.window());
+    match items
+        .iter()
+        .find(|t| t.text == "Ann" && !t.input && within(t.rect, ann))
+    {
+        Some(t)
+            if t.family.as_deref() == Some("IBM Plex Sans")
+                && t.size == Some(15.0)
+                && t.weight == Some(600) => {}
+        other => failures.push(format!("Ann's row title: {other:?}")),
+    }
+    match by_role(&app, AccessibleRole::Button, "Remove Ann") {
+        Some(r) => {
+            let rr = rect(&r);
+            if !within(rr, ann)
+                || (ann.0 + ann.2 - 16.0 - (rr.0 + rr.2)).abs() > 0.5
+                || (rr.3 - 44.0).abs() > 0.5
+            {
+                failures.push(format!("Remove Ann at {rr:?} in {ann:?}"));
+            }
+            let quiet = common::boxes(app.window())
+                .into_iter()
+                .find(|bx| (bx.rect.0 - rr.0).abs() < 0.5 && (bx.rect.1 - rr.1).abs() < 0.5);
+            if quiet
+                .as_ref()
+                .is_none_or(|q| q.border_width > 0.0 || q.background.alpha() != 0)
+            {
+                failures.push(format!("Remove Ann not quiet: {quiet:?}"));
+            }
+        }
+        None => failures.push("no Remove Ann".to_owned()),
+    }
+    let tabs: Vec<ElementHandle> = roles_in(&app, AccessibleRole::Tab, ann);
+    let labels: Vec<String> = tabs
+        .iter()
+        .map(|t| t.accessible_label().unwrap_or_default().to_string())
+        .collect();
+    if labels != ["Creator", "Co-signer", "Heir", "Executor"] {
+        failures.push(format!("Ann's role pills {labels:?}"));
+    }
+    for t in &tabs {
+        let p = rect(t);
+        let fill = common::boxes(app.window()).into_iter().find(|bx| {
+            bx.types.iter().any(|x| x == "Pill")
+                && (bx.rect.0 - p.0).abs() < 0.5
+                && (bx.rect.1 - p.1).abs() < 0.5
+        });
+        let label = t.accessible_label().unwrap_or_default().to_string();
+        let ok = if label == "Creator" {
+            fill.as_ref().is_some_and(|f| f.background == C_FROST)
+        } else {
+            fill.as_ref().is_some_and(|f| {
+                (f.border_width - 1.0).abs() < 0.01 && f.border_color == C_CONTROL_EDGE
+            })
+        };
+        if !ok {
+            failures.push(format!("{label}'s pill: {fill:?}"));
+        }
+    }
+    for label in ["Role", "Name", "Seeds this person keeps"] {
+        if !items.iter().any(|t| t.text == label && within(t.rect, ann)) {
+            failures.push(format!("no {label:?} in Ann's card"));
+        }
+    }
+    match items.iter().find(|t| t.input && t.text == "Ann") {
+        Some(t) if t.family.as_deref() == Some("IBM Plex Sans") => {}
+        other => failures.push(format!("the Name field: {other:?}")),
+    }
+    let ticks: Vec<String> = roles_in(&app, AccessibleRole::Checkbox, ann)
+        .iter()
+        .map(|t| t.accessible_label().unwrap_or_default().to_string())
+        .collect();
+    let want: Vec<String> = ('A'..='P').map(String::from).collect();
+    if ticks != want {
+        failures.push(format!("Ann's ticks {ticks:?}"));
+    }
+    if items
+        .iter()
+        .any(|t| t.text == "creator" && t.color.alpha() > 0)
+    {
+        failures.push("the token \"creator\" shown".to_owned());
+    }
+    if !roles_in(&app, AccessibleRole::Checkbox, eve).is_empty() {
+        failures.push("ticks on Eve's card".to_owned());
+    }
+    let modes = |app: &AppWindow| -> Vec<(String, bool)> {
+        roles_in(
+            app,
+            AccessibleRole::Tab,
+            rect(&of_type(app, "PersonCard")[1]),
+        )
+        .iter()
+        .skip(4)
+        .map(|t| {
+            (
+                t.accessible_label().unwrap_or_default().to_string(),
+                t.accessible_item_selected().unwrap_or(false),
+            )
+        })
+        .collect()
+    };
+    let shows = |app: &AppWindow, t: &str| {
+        common::text_items(app.window())
+            .iter()
+            .any(|i| i.text == t && within(i.rect, rect(&of_type(app, "PersonCard")[1])))
+    };
+    let exec_line =
+        refugium_view::wizard::texts::fill(create::EXECUTOR_LINE, &[("<that row's title>", "Eve")]);
+    if !shows(&app, "How this heir's card is kept") {
+        failures.push("no mode label on Ben's card".to_owned());
+    }
+    if modes(&app)
+        != [
+            ("Sealed".to_owned(), true),
+            ("Open".to_owned(), false),
+            ("Executor: Eve".to_owned(), false),
+        ]
+    {
+        failures.push(format!("Ben's modes {:?}", modes(&app)));
+    }
+    if !shows(&app, create::SEALED_LINE) {
+        failures.push("no Sealed line".to_owned());
+    }
+    by_role(&app, AccessibleRole::Tab, "Executor: Eve")
+        .unwrap()
+        .invoke_accessible_default_action();
+    settle(&app);
+    if !shows(&app, &exec_line) {
+        failures.push("no Executor line".to_owned());
+    }
+    let eve_id = row_at(&b, 2);
+    b.invoke_set_role(eve_id, "cosigner".into());
+    settle(&app);
+    if modes(&app) != [("Sealed".to_owned(), false), ("Open".to_owned(), false)]
+        || shows(&app, create::SEALED_LINE)
+        || shows(&app, create::OPEN_LINE)
+        || shows(&app, &exec_line)
+    {
+        failures.push(format!("Eve a Co-signer: Ben's modes {:?}", modes(&app)));
+    }
+    b.invoke_set_role(eve_id, "helper".into());
+    settle(&app);
+    if !modes(&app).contains(&("Executor: Eve".to_owned(), true)) || !shows(&app, &exec_line) {
+        failures.push(format!("Eve an Executor again: {:?}", modes(&app)));
+    }
+    // The role pills wrap at the 360 px minimum width (D24-E33 (14)); the
+    // window stays tall so every card is in view (the testing backend finds
+    // no element its page clips), and the wrap depends on the width alone.
+    app.window()
+        .set_size(slint::LogicalSize::new(360.0, 40000.0));
+    settle(&app);
+    let ann = rect(&of_type(&app, "PersonCard")[0]);
+    let pills: Vec<(f32, f32, f32, f32)> =
+        roles_in(&app, AccessibleRole::Tab, (ann.0, ann.1, ann.2, ann.3))
+            .iter()
+            .take(4)
+            .map(rect)
+            .collect();
+    let inner = (ann.0 + 16.0, ann.1 + 16.0, ann.2 - 32.0, ann.3 - 32.0);
+    if pills.len() != 4 || pills.iter().any(|p| !within(*p, inner)) {
+        failures.push(format!(
+            "the pills outside the card's padding: {pills:?} in {inner:?}"
+        ));
+    }
+    let mut lines: Vec<Vec<(f32, f32, f32, f32)>> = Vec::new();
+    for p in &pills {
+        match lines.last_mut() {
+            Some(l) if (l[0].1 - p.1).abs() < 0.5 => l.push(*p),
+            _ => lines.push(vec![*p]),
+        }
+    }
+    if lines.len() < 2 {
+        failures.push(format!("the four pills on {} line", lines.len()));
+    }
+    for (i, l) in lines.iter().enumerate() {
+        for w in l.windows(2) {
+            if (w[1].0 - (w[0].0 + w[0].2) - 8.0).abs() > 0.5 {
+                failures.push(format!("line {i}: pills not 8 px apart"));
+            }
+        }
+        if i > 0 && (l[0].1 - (lines[i - 1][0].1 + lines[i - 1][0].3) - 8.0).abs() > 0.5 {
+            failures.push(format!("line {i} not 8 px under the one above"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_step2_letter_table_disclosure() {
+    let sc = script();
+    let app = open_create(&sc);
+    let b = app.global::<CreateBridge>();
+    b.invoke_choose_preset("owner-heir".into());
+    assert!(b.invoke_open_step(2));
+    settle(&app);
+    let shown = |app: &AppWindow| {
+        common::text_items(app.window())
+            .into_iter()
+            .filter(|t| t.text.starts_with("  ") || t.text.starts_with("seed letters ("))
+            .collect::<Vec<_>>()
+    };
+    let button = |app: &AppWindow, l: &str| by_role(app, AccessibleRole::Button, l);
+    let show = button(&app, "Show the letter table").expect("Show the letter table");
+    assert_eq!(show.accessible_expandable(), Some(true));
+    assert_eq!(show.accessible_expanded(), Some(false));
+    assert!(shown(&app).is_empty(), "the table shown at start");
+    show.invoke_accessible_default_action();
+    settle(&app);
+    let hide = button(&app, "Hide the letter table").expect("Hide the letter table");
+    assert_eq!(hide.accessible_expanded(), Some(true));
+    let lines = shown(&app);
+    let texts: Vec<&str> = lines.iter().map(|t| t.text.as_str()).collect();
+    assert!(
+        texts.contains(&"  A: abandon … avocado") && texts.contains(&"  P: useless … zoo"),
+        "{texts:?}"
+    );
+    assert!(texts.contains(&create::LETTER_TABLE_HEADER));
+    assert!(
+        lines
+            .iter()
+            .all(|t| t.family.as_deref() == Some("IBM Plex Mono"))
+    );
+    press(&app, "Back to start");
+    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    assert!(b.invoke_open_step(2));
+    settle(&app);
+    assert!(
+        button(&app, "Hide the letter table").is_some(),
+        "closed after Back to start"
+    );
+    assert_eq!(
+        app.global::<RoundBridge>().get_mr_running(),
+        0,
+        "an mr call"
+    );
+    let other = open_create(&script());
+    let ob = other.global::<CreateBridge>();
+    ob.invoke_choose_preset("owner-heir".into());
+    assert!(ob.invoke_open_step(2));
+    settle(&other);
+    assert!(
+        button(&other, "Show the letter table").is_some(),
+        "open in a new window"
+    );
+}
+
+#[test]
+fn create_step2_seat_pickers_on_screen() {
+    let sc = script();
+    let app = open_create(&sc);
+    step2_with(&app, &[("creator", "Ann", "B"), ("heir", "Ben", "P")], &[]);
+    let b = app.global::<CreateBridge>();
+    let mut failures = Vec::new();
+    let reason = "Seed B already fills Owner. In Guided each seat has its own seed.";
+    let blocks = |app: &AppWindow| {
+        of_type(app, "SeatPicker")
+            .iter()
+            .map(rect)
+            .collect::<Vec<_>>()
+    };
+    let bl = blocks(&app);
+    assert_eq!(bl.len(), 2);
+    let items = common::text_items(app.window());
+    match items
+        .iter()
+        .find(|t| t.text == "Owner" && within(t.rect, bl[0]))
+    {
+        Some(t) if t.weight == Some(600) => {}
+        other => failures.push(format!("Owner's name: {other:?}")),
+    }
+    match items
+        .iter()
+        .find(|t| t.text == "Alone, any time" && within(t.rect, bl[0]))
+    {
+        Some(t) if t.size == Some(14.0) && t.family.as_deref() == Some("IBM Plex Sans") => {}
+        other => failures.push(format!("Owner's Spends: {other:?}")),
+    }
+    let pills = |app: &AppWindow, i: usize| roles_in(app, AccessibleRole::Tab, blocks(app)[i]);
+    let spoken: Vec<String> = pills(&app, 0)
+        .iter()
+        .map(|p| p.accessible_label().unwrap_or_default().to_string())
+        .collect();
+    if spoken != ["Seed B, kept by Ann", "Seed P, kept by Ben"] {
+        failures.push(format!("Owner's pills spoken {spoken:?}"));
+    }
+    for t in ["B · Ann", "P · Ben"] {
+        if !items.iter().any(|i| i.text == t && within(i.rect, bl[0])) {
+            failures.push(format!("no pill labelled {t:?}"));
+        }
+    }
+    pills(&app, 0)[0].invoke_accessible_default_action();
+    settle(&app);
+    if pills(&app, 0)[0].accessible_item_selected() != Some(true) {
+        failures.push("B · Ann not chosen".to_owned());
+    }
+    let heir_b = pills(&app, 1)[0].clone();
+    if heir_b.accessible_enabled() != Some(false)
+        || heir_b.accessible_description().as_deref() != Some(reason)
+    {
+        failures.push(format!(
+            "Heir's B · Ann: enabled {:?}, described {:?}",
+            heir_b.accessible_enabled(),
+            heir_b.accessible_description()
+        ));
+    }
+    let hints: Vec<common::TextItem> = common::text_items(app.window())
+        .into_iter()
+        .filter(|t| t.text == reason && within(t.rect, blocks(&app)[1]))
+        .collect();
+    if hints.len() != 1 {
+        failures.push(format!("{} reason lines under Heir's block", hints.len()));
+    }
+    pills(&app, 0)[0].invoke_accessible_default_action();
+    settle(&app);
+    if pills(&app, 0)[0].accessible_item_selected() != Some(true) {
+        failures.push("B · Ann unchosen by its second press".to_owned());
+    }
+    let seat0: Vec<bool> = slint::Model::row_data(&b.get_seats(), 0)
+        .map(|s| slint::Model::iter(&s.choices).map(|c| c.chosen).collect())
+        .unwrap_or_default();
+    if seat0 != [true, false] {
+        failures.push(format!("seat 0's choices {seat0:?}"));
+    }
+    // The 360 px minimum width, the window tall (as the rows' row).
+    app.window()
+        .set_size(slint::LogicalSize::new(360.0, 40000.0));
+    settle(&app);
+    for i in 0..2 {
+        let blk = blocks(&app)[i];
+        for p in pills(&app, i) {
+            if !within(rect(&p), blk) {
+                failures.push(format!("block {i}: a pill outside it"));
+            }
+        }
+    }
+    if ElementHandle::find_by_accessible_label(&app, "Seat @0's seed letter")
+        .next()
+        .is_some()
+    {
+        failures.push("the letter field still there".to_owned());
+    }
+    // No tick: each block says so.
+    let other = open_create(&script());
+    let ob = other.global::<CreateBridge>();
+    ob.invoke_choose_preset("owner-heir".into());
+    assert!(ob.invoke_open_step(2));
+    settle(&other);
+    let n = common::text_items(other.window())
+        .into_iter()
+        .filter(|t| t.text == "Tick a seed letter for a person above first.")
+        .count();
+    if n != 2 {
+        failures.push(format!("{n} blocks say to tick a letter first"));
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_step2_gate_on_screen() {
+    let sc = script();
+    let app = open_create(&sc);
+    step2_with(
+        &app,
+        &[
+            ("creator", "Ann", "BC"),
+            ("creator", "Cy", ""),
+            ("creator", "", ""),
+        ],
+        &["B"],
+    );
+    let b = app.global::<CreateBridge>();
+    let mut failures = Vec::new();
+    if b.get_bar_reason() != "Only one person can be the Creator: pick another role for Cy." {
+        failures.push(format!("the bar's reason {:?}", b.get_bar_reason()));
+    }
+    let notices: Vec<common::TextItem> = common::text_items(app.window())
+        .into_iter()
+        .filter(|t| t.input && t.color == C_AMBER && t.within("SelectableNotice"))
+        .collect();
+    let cards: Vec<(f32, f32, f32, f32)> = of_type(&app, "PersonCard").iter().map(rect).collect();
+    let under = |text: &str, i: usize| {
+        notices.iter().any(|n| {
+            n.text == text
+                && n.rect.1 >= cards[i].1 + cards[i].3 - 0.5
+                && cards.get(i + 1).is_none_or(|c| n.rect.1 < c.1)
+        })
+    };
+    if !under(
+        "Only one person can be the Creator: pick another role for Cy.",
+        1,
+    ) || !under(
+        "Only one person can be the Creator: pick another role for Creator.",
+        2,
+    ) {
+        failures.push(format!(
+            "the second-Creator notices: {:?}",
+            notices
+                .iter()
+                .map(|n| (&n.text, n.rect))
+                .collect::<Vec<_>>()
+        ));
+    }
+    let letter = "Seed C in Ann's kit fills no seat: choose it for a seat, or untick it.";
+    let p_tick = roles_in(&app, AccessibleRole::Checkbox, cards[0])
+        .into_iter()
+        .find(|t| t.accessible_label().as_deref() == Some("P"))
+        .map(|t| rect(&t));
+    match (notices.iter().find(|n| n.text == letter), p_tick) {
+        (Some(n), Some(p)) if within(n.rect, cards[0]) && n.rect.1 >= p.1 + p.3 => {}
+        other => failures.push(format!("the letter notice: {other:?}")),
+    }
+    let heir = of_type(&app, "SeatPicker").get(1).map(rect);
+    match (
+        notices
+            .iter()
+            .find(|n| n.text == "Choose the seed for Heir."),
+        heir,
+    ) {
+        (Some(n), Some(h)) if within(n.rect, h) => {}
+        other => failures.push(format!("the seat notice: {other:?}")),
+    }
+    for i in (0..3).rev() {
+        b.invoke_remove_participant(row_at(&b, i));
+    }
+    settle(&app);
+    if b.get_bar_reason() != "Add a participant first." {
+        failures.push(format!("no row: the bar's reason {:?}", b.get_bar_reason()));
+    }
+    if common::text_items(app.window())
+        .iter()
+        .any(|t| t.text == "Add a participant first." && t.input)
+    {
+        failures.push("a notice for no row".to_owned());
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_cleared_notice_on_screen() {
+    let sc = script();
+    let app = example_at_step2(&sc);
+    let b = app.global::<CreateBridge>();
+    let notice = "A change cleared the key record of Heir at step 3: paste each again there.";
+    let ben = row_at(&b, 1);
+    b.invoke_toggle_letter(ben, "O".into());
+    b.invoke_choose_seed(1, "O".into());
+    settle(&app);
+    let shows_under_intro = |app: &AppWindow| {
+        let intro = of_type(app, "PageIntro").first().map(rect);
+        common::text_items(app.window()).iter().any(|t| {
+            t.input
+                && t.text == notice
+                && t.color == C_AMBER
+                && intro.is_some_and(|i| t.rect.1 >= i.1 + i.3)
+        })
+    };
+    assert!(shows_under_intro(&app), "step 2: no notice under the intro");
+    assert!(b.invoke_open_step(1));
+    settle(&app);
+    assert!(shows_under_intro(&app), "step 1: no notice under the intro");
+    assert!(b.invoke_open_step(2));
+    b.invoke_toggle_letter(ben, "P".into());
+    assert!(b.invoke_open_step(3));
+    settle(&app);
+    for n in [1, 2] {
+        assert!(b.invoke_open_step(n));
+        settle(&app);
+        assert!(
+            !common::text_items(app.window())
+                .iter()
+                .any(|t| t.text == notice),
+            "step {n}: the notice after step 3 opened"
+        );
+    }
+}
+
+// ---- Walk-2 PR 2, S8: steps 3 and 4's pages (D24-E24, D24-E25) -----------------
+
+const TICK: &str = "No other mr1 or md1 card of mine is on these paths";
+
+#[test]
+fn create_step3_page_on_screen() {
+    let sc = script();
+    let app = open_create(&sc);
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(3));
+    settle(&app);
+    let mut failures = Vec::new();
+    let items = common::text_items(app.window());
+    let top = |t: &str| {
+        items
+            .iter()
+            .filter(|i| i.text == t && i.color.alpha() > 0)
+            .map(|i| i.rect.1)
+            .reduce(f32::min)
+    };
+    let first = |ty: &str| of_type(&app, ty).first().map(|e| e.absolute_position().y);
+    let line = b.get_path_text().to_string();
+    let tick = by_role(&app, AccessibleRole::Checkbox, TICK).map(|e| e.absolute_position().y);
+    let key_field = |spoken: &str| {
+        ElementHandle::find_by_accessible_label(&app, spoken)
+            .find(|e| e.accessible_role() == Some(AccessibleRole::TextInput))
+            .map(|e| e.absolute_position().y)
+    };
+    let tops = [
+        ("kicker", first("StepKicker")),
+        ("title", first("PageTitle")),
+        ("intro", first("PageIntro")),
+        ("the key-record text", top(create::KEY_RECORD_TEXT)),
+        ("Owner's line", top("Owner · seed B · Ann")),
+        ("Owner's path", top("m/270028'/1'/0'")),
+        ("Owner's key field", key_field("Key record for Owner")),
+        ("Heir's line", top("Heir · seed P · Ben")),
+        ("Heir's key field", key_field("Key record for Heir")),
+        (
+            "the paths' heading",
+            top("Export each seat's key at this path"),
+        ),
+        ("mr's line", top(&line)),
+        (
+            "the legend",
+            top("`--keys` is the field Plates and key records."),
+        ),
+        ("Other Refugium cards", top("Other Refugium cards")),
+        ("its text", top(create::OTHER_CARDS_TEXT)),
+        ("the tick", tick),
+    ];
+    let missing: Vec<&str> = tops
+        .iter()
+        .filter(|(_, y)| y.is_none())
+        .map(|(n, _)| *n)
+        .collect();
+    if !missing.is_empty() {
+        failures.push(format!("not on step 3: {missing:?}"));
+    } else {
+        for w in tops.windows(2) {
+            if w[0].1.unwrap() >= w[1].1.unwrap() {
+                failures.push(format!("{} not above {}", w[0].0, w[1].0));
+            }
+        }
+    }
+    // Owner's block: its line, its Path line, its field.
+    match items.iter().find(|t| t.text == "Owner · seed B · Ann") {
+        Some(t)
+            if t.family.as_deref() == Some("IBM Plex Sans")
+                && t.size == Some(15.0)
+                && t.weight == Some(600) => {}
+        other => failures.push(format!("Owner's line: {other:?}")),
+    }
+    let label = items.iter().find(|t| t.text == "Path:" && !t.input);
+    let path = items
+        .iter()
+        .find(|t| t.text == "m/270028'/1'/0'" && t.input);
+    match (label, path) {
+        (Some(l), Some(p)) => {
+            if l.family.as_deref() != Some("IBM Plex Sans")
+                || l.size != Some(14.0)
+                || l.color != slint::Color::from_rgb_u8(0xB7, 0xCB, 0xE4)
+            {
+                failures.push(format!("\"Path:\" look: {l:?}"));
+            }
+            if p.family.as_deref() != Some("IBM Plex Mono") || p.size != Some(14.0) {
+                failures.push(format!("the path's look: {p:?}"));
+            }
+            if (p.rect.0 - (l.rect.0 + l.rect.2) - 8.0).abs() > 0.5
+                || (p.rect.1 - l.rect.1).abs() > 4.0
+            {
+                failures.push(format!(
+                    "the path not 8 px right of \"Path:\" on its line: {:?} {:?}",
+                    l.rect, p.rect
+                ));
+            }
+        }
+        other => failures.push(format!("Owner's Path line: {other:?}")),
+    }
+    if items.iter().any(|t| t.input && t.text.contains("Path:")) {
+        failures.push("\"Path:\" inside a block".to_owned());
+    }
+    if !items.iter().any(|t| t.text == "Key record" && !t.input) {
+        failures.push("no field labelled \"Key record\"".to_owned());
+    }
+    match items.iter().find(|t| t.text == "Other Refugium cards") {
+        Some(t) if t.family.as_deref() == Some("Cinzel") && t.size == Some(19.0) => {}
+        other => failures.push(format!("the title's look: {other:?}")),
+    }
+    // The node lost: no Path line, the waiting text, then the other cards last.
+    sc.clear();
+    sc.fail(
+        Method::GetNetworkInfo,
+        refugium_node::core::Failure::NoReply,
+    );
+    app.global::<NodeBridge>().invoke_connect();
+    settle(&app);
+    assert_ne!(app.global::<NodeBridge>().get_state_name(), "Synced");
+    let items = common::text_items(app.window());
+    if items.iter().any(|t| t.text == "Path:") {
+        failures.push("a Path line while waiting".to_owned());
+    }
+    let wait = items
+        .iter()
+        .find(|t| {
+            t.text
+                .starts_with("The path for each seat's key shows once your node is synced")
+        })
+        .map(|t| t.rect.1);
+    let title = items
+        .iter()
+        .find(|t| t.text == "Other Refugium cards")
+        .map(|t| t.rect.1);
+    let text = items
+        .iter()
+        .find(|t| t.text == create::OTHER_CARDS_TEXT)
+        .map(|t| t.rect.1);
+    let tick_el = by_role(&app, AccessibleRole::Checkbox, TICK);
+    let tick = tick_el.as_ref().map(|e| e.absolute_position().y);
+    // Nothing of the step below the tick's bottom (its own check mark is
+    // inside it).
+    let tick_bottom = tick_el
+        .as_ref()
+        .map_or(0.0, |e| e.absolute_position().y + e.size().height);
+    match (wait, title, text, tick) {
+        (Some(w), Some(a), Some(c), Some(t)) if w < a && a < c && c < t => {
+            let page = of_type(&app, "RoundPage");
+            let below: Vec<String> = common::text_items(app.window())
+                .into_iter()
+                .filter(|i| {
+                    i.within("Step3") && i.rect.1 > tick_bottom + 0.5 && i.color.alpha() > 0
+                })
+                .map(|i| i.text)
+                .collect();
+            if !below.is_empty() || page.is_empty() {
+                failures.push(format!("below the tick while waiting: {below:?}"));
+            }
+        }
+        other => failures.push(format!("waiting: {other:?}")),
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_step3_tick_keeps_card_on_screen() {
+    let sc = script();
+    let app = minted(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.get_minted());
+    press(&app, "Back to Seeds and keys");
+    settle(&app);
+    assert_eq!(b.get_step(), 3);
+    by_role(&app, AccessibleRole::Checkbox, TICK)
+        .expect("the tick at step 3")
+        .invoke_accessible_default_action();
+    settle(&app);
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    assert!(b.get_minted(), "the card cleared");
+    assert!(has_label(&app, "c28a084c0fcb06a1"));
+    assert_eq!(
+        by_role(&app, AccessibleRole::Button, "Save as text file…")
+            .and_then(|e| e.accessible_enabled()),
+        Some(true)
+    );
+    let label = |n: u32| {
+        let head = format!("Step {n}, ");
+        let mut found = None;
+        app.root_element().visit_descendants(|e| {
+            if found.is_none()
+                && e.accessible_label().is_some_and(|l| l.starts_with(&head))
+                && matches!(
+                    e.accessible_role(),
+                    Some(AccessibleRole::Tab | AccessibleRole::Text)
+                )
+            {
+                found = e.accessible_label().map(|l| l.to_string());
+            }
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+        found.unwrap_or_default()
+    };
+    assert_eq!(label(4), "Step 4, Check and mint, current step, done");
+    assert_eq!(label(3), "Step 3, Seeds and keys, reached");
+    let mint = by_role(&app, AccessibleRole::Button, "Mint").expect("Mint");
+    assert_eq!(mint.accessible_enabled(), Some(false));
+    assert_eq!(
+        mint.accessible_description().unwrap_or_default().as_str(),
+        "Mint waits for your answer about other cards (step 3)."
+    );
+}
+
+#[test]
+fn create_step4_first_words_on_screen() {
+    let sc = script();
+    let app = open_create(&sc);
+    let b = app.global::<CreateBridge>();
+    b.invoke_choose_preset("owner-heir".into());
+    assert!(b.invoke_open_step(2));
+    let a = row_at(&b, 0);
+    b.invoke_set_name(a, "Ann".into());
+    b.invoke_toggle_letter(a, "B".into());
+    let h = b.invoke_add_participant();
+    b.invoke_set_role(h, "heir".into());
+    b.invoke_set_name(h, "Ben".into());
+    b.invoke_toggle_letter(h, "P".into());
+    b.invoke_choose_seed(0, "B".into());
+    b.invoke_choose_seed(1, "P".into());
+    b.invoke_set_sibling(true);
+    assert!(b.invoke_open_step(3));
+    settle(&app);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    let checks = [
+        "Seed B (Ann): its first word is between avoid and cable",
+        "Seed P (Ben): its first word is between useless and zoo",
+    ];
+    let intro = of_type(&app, "PageIntro")
+        .first()
+        .map(rect)
+        .expect("the intro");
+    let text = top_of_text(&app, create::FIRST_WORD_TEXT);
+    let ticks: Vec<Option<f32>> = checks
+        .iter()
+        .map(|c| by_role(&app, AccessibleRole::Checkbox, c).map(|e| e.absolute_position().y))
+        .collect();
+    match (text, &ticks[..]) {
+        (Some(t), [Some(b0), Some(p0)]) if t >= intro.1 + intro.3 && t < *b0 && b0 < p0 => {}
+        other => panic!("the first-word text and ticks: {other:?}"),
+    }
+    let mint = || by_role(&app, AccessibleRole::Button, "Mint").expect("Mint");
+    assert_eq!(mint().accessible_enabled(), Some(false));
+    assert_eq!(
+        mint().accessible_description().unwrap_or_default().as_str(),
+        "Mint waits until you tick each seed's first-word check."
+    );
+    let calls = sc.calls().len();
+    for c in checks {
+        by_role(&app, AccessibleRole::Checkbox, c)
+            .unwrap()
+            .invoke_accessible_default_action();
+        settle(&app);
+        assert_eq!(
+            app.global::<RoundBridge>().get_mr_running(),
+            0,
+            "an mr call"
+        );
+    }
+    assert_eq!(sc.calls().len(), calls, "a Core call by a tick");
+    assert_eq!(mint().accessible_enabled(), Some(true));
 }

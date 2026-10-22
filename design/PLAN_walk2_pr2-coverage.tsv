@@ -270,6 +270,7 @@ UI	5.2	On a step page with no intro (Restore, §12.1), 26 px stand under the pag
 UI	5.2	"What mr printed" is a section title on every screen that shows the panel, Balance, Receive and Send included	round_type_roles
 UI	5.2	Create step 5's "<token>: <name>" lines (§8.3 "Tokens, not names") are Plex Sans 14 px `text` [D24-E33 (17)].	round_type_roles, round_blocks_keep_their_look
 UI	5.2	A tick's check mark keeps its look (Plex Sans 14 px, 400, `on-frost`) [D24-E33 (18)].	round_type_roles
+UI	5.2	In mr's text shown in Plex Mono, "Δ" (U+0394), which Plex Mono does not map, is shown and copied as "∆" (U+2206), Plex Mono's same glyph [D24-E33 (19)].	round_screens_fonts
 UI	8.3 Step 1's cards	That description is the blurb, each path line, the heir-1 line where the card shows it and mr's description,	step1_preset_cards, create_step1_cards_on_screen
 UI	8.3 Step 2's page	The columns are the concept's seat table's: "Seed" 64 px wide;	create_step2_glance_on_screen
 UI	8.3 Step 2's page	Pills that do not fit one line wrap onto further lines, left-aligned, 8 px apart along a line and between	create_step2_rows_on_screen, create_step2_seat_pickers_on_screen
