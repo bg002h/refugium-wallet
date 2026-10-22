@@ -6957,9 +6957,36 @@ fn create_action_bar_keyboard() {
         reason
     );
     let (seen, _, _) = tab_until(&app, "Continue to Seeds and keys", 400).unwrap();
+    // The bar's reason is no Tab stop. (Step 2's gate notice with the same
+    // text, under the row's ticks, is a selectable block in the page, and
+    // so a stop: D24-E32 (7).)
+    let mut in_bar = Vec::new();
+    if let Some(bar) = ElementHandle::find_by_element_type_name(&app, "ActionBar").next() {
+        bar.visit_descendants(|e| {
+            if e.accessible_label().as_deref() == Some(reason)
+                && e.accessible_role().is_some_and(|r| {
+                    common::INTERACTIVE.contains(&r)
+                        || r == AccessibleRole::Text
+                            && e.type_name().as_deref() == Some("TextInput")
+                })
+            {
+                in_bar.push(e.clone());
+            }
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+    }
     assert!(
-        !seen.iter().any(|l| l == reason),
-        "the reason is a Tab stop: {seen:?}"
+        seen.iter().any(|l| l == "Continue to Seeds and keys"),
+        "{seen:?}"
+    );
+    assert!(
+        in_bar.is_empty(),
+        "the bar's reason is a Tab stop: {seen:?}"
+    );
+    assert_eq!(
+        seen.iter().filter(|l| *l == reason).count(),
+        1,
+        "the reason's Tab stops (the gate notice's alone): {seen:?}"
     );
 }
 

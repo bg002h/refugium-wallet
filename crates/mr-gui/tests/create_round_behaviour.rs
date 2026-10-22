@@ -256,6 +256,7 @@ fn create_screens_render_model() {
     assert!(common::shows_line(&app, reason));
     // Step 2: the letter table, verbatim, and its hint.
     fill_steps_1_and_2(&app);
+    press(&app, "Show the letter table");
     assert!(common::shows_line(
         &app,
         "seed letters (a seed's letter is its word 1's block of 128 in the English list):"
