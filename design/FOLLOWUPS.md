@@ -852,7 +852,7 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: spec (UI spec draft 24, §4.2.1)
 - Owner: spec thread
-- Status: open
+- Status: closed (spec text written by erratum D24-E14, signet walk 2 PR 1: §4.2.1 "Node not reachable" and the status bar's sentences in the paragraph "States 6, 7 and 9 let the holder reach every screen"; the build is unchanged by it except that the Node screen's status bar shows the name only, `walk2-pr1-build-impact` item 3)
 - Owning phase: the next UI spec erratum or draft
 - Source: `design/agent-reports/gui-d23-8-fold-stop-1.md` (ruled B by Brian 2026-10-21; `gui-d23-8-provisional-stops`); rows `fold_i1_status_bar_not_reachable_text_and_retry`, `fold_i1_status_bar_every_retry_state_text_and_retry` (crates/mr-gui/tests/round_screens.rs).
 - §4.2.1 binds the text and "Retry" on the status bar's state for Node not reachable only ("On the Node screen, on the status bar's state, and in place of every amount and address …"; §12.1 row E18), says "Every state but Synced shows 'Retry'" without saying where, and says "The status bar shows the node state's name". The build, at Brian's ruling, shows the state's text and Retry on the status bar in every state that shows Retry (all but Synced and Not connected). §4.2.1 should say so: every state that shows "Retry" shows its text and "Retry" on the status bar, beside the state's name.
@@ -1158,3 +1158,32 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: ownerless
 - Source: whole-diff r1, `design/agent-reports/whole-diff-fix-ratification-batch.md` (full text there); not fixed.
 - N1 (STOP 1's flipped doc comments run past the wrapping width; e.g. restore/run.rs:51-52, tests restore_check.rs, send.rs): see the report.
+
+## walk2-fix-provisional
+
+- Tier: spec text (UI draft 24 errata from D24-E13), built in the signet walk 2 fix PRs
+- Owner: Brian (ratify, reword or switch)
+- Status: owed-to-brian (each item below)
+- Owning phase: the walk-2 fix PR that writes the item (written and built there; a rewording or switch is a later build commit with its erratum)
+- Source: signet walk 2 (`rw-d23-8-logs/signet-walk-live/findings.md`); `design/agent-reports/walk2-fix-spec-brief.md` (P-1 to P-21); PR 1's items written by `design/agent-reports/walk2-pr1-spec-author.md`. PRs 2 and 3 add their own items here (P-6 to P-17 and P-19 to P-21, and P-18's "Copy" buttons on summaries).
+- P-1 [PR 1, D24-E15, W-1] (owed-to-brian): the whole state texts of reasons U1 (no cookie file: start Core with `-signet` and `-server`, or put the network folder's `.cookie` of its `-datadir`, or its `-rpccookiefile`, in Cookie file; `-rpcpassword` writes none) and U1a (unreadable: the error's text, then one of three endings: a folder, a permission refusal, anything else). Recommendation: as written in §4.2.1. Known limits kept on purpose: the file name is spelled `signet/.cookie` with `/` on Windows too; a relative `-rpccookiefile` (under the network folder) is not spelled out; the text says "on the Node screen" also where Restore step 1 shows the same form; `-rpccookieperms` (Core 28.0 and later) is not named, so the advice works on Core 26.0 to 31.1. Switch: the texts in `refugium-node` `Reason::text()`.
+- P-2 [PR 1, D24-E16, W-3] (owed-to-brian): the Connected line "Connected to Bitcoin Core <major>.<minor> on signet, synced to block <blocks>." and the labels "Continue to the start screen", "Continue to Create a setup", "Continue to Open a setup from its plates", "Continue to Balance", "Continue to Receive", "Continue to Send", focused after a Synced Connect on the Node screen. Recommendation: as written. Alternative: the line only, no button. Switch: the Connected line's and labels' constants in the build.
+- P-3 [PR 1, D24-E17, W-34] (owed-to-brian): the Node form's list "Cookie files that worked before:" with "Use this file" and "Forget" per remembered path other than the field's. Recommendation: as written. Alternatives: remember silently with no list, or show the most recent only. Switch: the list's component in `ui/round/node.slint`.
+- P-4 [PR 1, D24-E13, W-2/W-33] (owed-to-brian): the line "Network: signet" above the fields, and the signet challenge moved under "Show details" (closed at start). Recommendation: as written. Alternatives: no network line (the status bar's band already says Signet); the challenge shown as before, wrapped. Switch: `NodeForm` in `ui/round/node.slint`.
+- P-5 [PR 1, D24-E17, W-34] (owed-to-brian): the first-run line "Refugium needs your Bitcoin Core node, running on signet on this computer. It did not find the node's cookie file where Bitcoin Core keeps it by default.", shown when nothing was remembered at start and the start-up try gave reason U1, until the next Connect starts. Recommendation: as written. Alternative: no line (U1's text alone). Switch: the line's constant and its flag in the build.
+- P-18 [PR 1, D24-E30, W-42] (owed-to-brian): the scope of selectable text: values, state texts and notices, refusals and mr's panel text, each one block; titles, intros, labels, hints and button texts not selectable; secret fields and displays never. Recommendation: as written. Alternatives: every text on screen, titles and labels included (more Tab stops); values only. The "Copy" buttons on row-laid summaries are PRs 2 and 3's half of P-18. Switch: which components use `SelectableText` in `ui/round/`.
+
+## walk2-pr1-build-impact
+
+- Tier: build (signet walk 2 fix PR 1, from the UI spec's "Build impact (walk-2 PR 1)" list)
+- Owner: the walk-2 PR 1 build implementer
+- Status: owed-to-build (each item below; each closes with its GREEN commit)
+- Owning phase: walk-2 PR 1's build
+- Source: `design/SPEC_ui_refugium_wallet.md` header, "Build impact (walk-2 PR 1)"; `design/agent-reports/walk2-pr1-spec-author.md`.
+- 1 [D24-E13] (owed-to-build): the Node form's set column width (720 px, or the given width when less), centred, wrapping with long words broken anywhere, and the order of §4.2.1 "Layout"; Restore step 1's form alike.
+- 2 [D24-E13] (owed-to-build): the "Network: signet" line and the signet challenge under the Node form's "Show details" (expandable, closed at start, kept for the session).
+- 3 [D24-E14] (owed-to-build): the status bar shows only the state's name while the Node screen is open; elsewhere every Retry state's text and Retry, as now.
+- 4 [D24-E15] (owed-to-build): reasons U1 (not found) and U1a (any other read error; folder, permission and other endings) at check 1 and row R12, with their whole texts; the existing U1 text pins updated in the same commits.
+- 5 [D24-E16] (owed-to-build): the Connected line, "Continue to <place>" with the place the Node screen opened from, its focus after a Synced Connect on the Node screen, Connect drawn secondary while Synced; Restore step 1 shows the line without the button.
+- 6 [D24-E17] (owed-to-build): `cookie-paths` in the config folder (read once at start, remember on Synced with `.tmp` and rename, forget), the Cookie file default's order, the Node form's list and the first-run line; tests point the config folder away from the real one.
+- 7 [D24-E30] (owed-to-build): selectable values, state texts, notices and refusals on the round's screens, one Tab stop per block, a focused block kept in view, Tab and the mouse wheel unchanged over a block; never on a secret field or display.
