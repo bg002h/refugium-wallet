@@ -179,6 +179,9 @@ export component RoundPage inherits Flickable {
 export component SelectableText inherits Rectangle {
     in property <string> text;
     in property <length> font-size: Theme.body-min;
+    // The selection's ends, for the harness's tests (SelectableHarness).
+    out property <int> anchor: input.anchor-position-byte-offset;
+    out property <int> cursor: input.cursor-position-byte-offset;
     VerticalLayout {
         input := TextInput {
             text: root.text;
@@ -240,7 +243,7 @@ component PanelRow inherits HorizontalLayout {
 
 // The panel's lines: one selectable text (one Tab stop, walk1 I-1) over the
 // lines' bands, which carry the warning icons.
-component PanelLines inherits Rectangle {
+export component PanelLines inherits Rectangle {
     in property <[PanelLine]> lines;
     in property <string> text;
     min-height: input.preferred-height;
@@ -318,3 +321,6 @@ export component MrPanel inherits VerticalLayout {
         wrap: word-wrap;
     }
 }
+
+// RED stub (walk-2 PR 1 S5a): the amber notice, selectable at S5a's GREEN.
+export component SelectableNotice inherits ActionNotice { }

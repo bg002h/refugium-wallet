@@ -2340,6 +2340,326 @@ fn synced_after_leaving_node_moves_no_focus() {
     focus_on(&app, "Continue to the start screen", "shown at the release");
 }
 
+// ---- Walk-2 PR 1: selectable blocks (D24-E30) -------------------------------
+
+/// The status bar's read-only text inputs (its selectable blocks).
+fn bar_blocks(app: &AppWindow) -> Vec<ElementHandle> {
+    status_bar(app)
+        .query_descendants()
+        .match_predicate(|e| {
+            e.type_name().as_deref() == Some("TextInput") && e.accessible_read_only() == Some(true)
+        })
+        .find_all()
+}
+
+#[test]
+fn status_bar_state_text_block() {
+    let sc = failing(Method::GetNetworkInfo, Failure::NoReply);
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    create_step4(&app);
+    assert_eq!(state_name(&app), "Node not reachable");
+    let blocks = bar_blocks(&app);
+    let values: Vec<String> = blocks
+        .iter()
+        .map(|e| e.accessible_value().unwrap_or_default().to_string())
+        .collect();
+    assert_eq!(values, [NOT_REACHABLE_U2], "one block, the state's text");
+    let name: Vec<ElementHandle> = status_bar(&app)
+        .query_descendants()
+        .match_predicate(|e| e.accessible_label().as_deref() == Some("Node not reachable"))
+        .find_all();
+    assert_eq!(name.len(), 1, "the state's name once");
+    assert_eq!(
+        name[0].type_name().as_deref(),
+        Some("Text"),
+        "the name a plain Text"
+    );
+    // At 1440 x 560 the page, at its top, can scroll; Tab to the block
+    // leaves it where it is (D24-E32 (5)).
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 560.0));
+    pump_once();
+    let page = ElementHandle::find_by_element_type_name(&app, "RoundPage")
+        .next()
+        .expect("the round page");
+    let marker = by_label(&app, "Check and mint");
+    let (page_h, before) = (page.size().height, marker.absolute_position().y);
+    let lowest = page
+        .query_descendants()
+        .match_predicate(|e| {
+            e.accessible_role()
+                .is_some_and(|r| r != AccessibleRole::None)
+        })
+        .find_all()
+        .iter()
+        .map(|e| e.absolute_position().y + e.size().height)
+        .fold(0.0_f32, f32::max);
+    assert!(
+        lowest > page.absolute_position().y + page_h,
+        "the page's content ends at {lowest}, inside its view ({} px)",
+        page_h
+    );
+    let mut reached = false;
+    for _ in 0..300 {
+        common::tab(app.window());
+        if let Ok(n) = focused(&app)
+            && n.value == NOT_REACHABLE_U2
+            && n.type_name == "TextInput"
+        {
+            reached = true;
+            break;
+        }
+    }
+    assert!(reached, "Tab reaches the status bar's block");
+    assert_eq!(
+        marker.absolute_position().y,
+        before,
+        "focusing the bar's block scrolled the page"
+    );
+}
+
+/// The element `id := Type { … }` in `text`: its type and its own property
+/// lines (depth 1).
+fn element_at(text: &str, id: &str) -> Option<(String, Vec<(String, String)>)> {
+    let pat = format!("{id} := ");
+    let start = text.find(&pat)? + pat.len();
+    let rest = &text[start..];
+    let ty: String = rest
+        .chars()
+        .take_while(|c| c.is_alphanumeric() || *c == '-' || *c == '_')
+        .collect();
+    let open = rest.find('{')?;
+    let mut depth = 0usize;
+    let mut props = Vec::new();
+    let mut line = String::new();
+    for ch in rest[open..].chars() {
+        match ch {
+            '{' => {
+                depth += 1;
+                line.clear();
+            }
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+                line.clear();
+            }
+            ';' if depth == 1 => {
+                if let Some((k, v)) = line.trim().split_once(':') {
+                    props.push((k.trim().to_owned(), v.trim().to_owned()));
+                }
+                line.clear();
+            }
+            '\n' if depth == 1 && line.trim().starts_with("//") => line.clear(),
+            c if depth == 1 => line.push(c),
+            _ => {}
+        }
+    }
+    Some((ty, props))
+}
+
+/// A block's look: (block, file under ui/, element id, type, font-family,
+/// font-size, colour, icon, icon colour); "" where the type has none.
+type Look = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+);
+
+const WARNING: &str = "\"M12 3 L22 20 H2 Z M12 9.5 V14 M12 16.8 V17.2\"";
+
+/// The inventory's looks (plan "Selectable text inventory"; D24-E32 (4),
+/// (19)): S5a's blocks, the Node form's and the status bar's, and the
+/// list's heading (a Text, not a block).
+const LOOKS_S5A: &[Look] = &[
+    (
+        "node-address",
+        "round/node.slint",
+        "value-block",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "node-signin",
+        "round/node.slint",
+        "value-block",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "node-network",
+        "round/node.slint",
+        "node-network",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.text-muted",
+        "",
+        "",
+    ),
+    (
+        "node-first-run",
+        "round/node.slint",
+        "node-first-run",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "node-port-refusal",
+        "round/node.slint",
+        "node-port-refusal",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.text-muted",
+        "",
+        "",
+    ),
+    (
+        "node-remembered-path",
+        "round/node.slint",
+        "node-remembered-path",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "node-challenge",
+        "round/node.slint",
+        "node-challenge",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.text-muted",
+        "",
+        "",
+    ),
+    (
+        "node-state",
+        "round/node.slint",
+        "node-state",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "node-connected",
+        "round/node.slint",
+        "node-connected",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.text",
+        "\"M5 12l5 5 9-10\"",
+        "Theme.ice",
+    ),
+    (
+        "bar-state",
+        "shell.slint",
+        "bar-state",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "node-remembered-heading",
+        "round/node.slint",
+        "node-remembered-heading",
+        "Text",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.text-muted",
+        "",
+        "",
+    ),
+];
+
+/// The look an element at `id` gives: its own lines over its type's
+/// defaults (`SelectableText`: Plex Mono, `body-min`, `text`;
+/// `SelectableNotice`: Plex Sans, `body-min`, amber, the warning icon in
+/// amber).
+fn look_of(file: &str, id: &str) -> Result<[String; 6], String> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("ui").join(file);
+    let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    let (ty, props) = element_at(&text, id).ok_or_else(|| format!("no `{id} := ` in {file}"))?;
+    let (mut family, mut size, mut color, mut icon, mut icon_color) = match ty.as_str() {
+        "SelectableText" => ("Theme.mono", "Theme.body-min", "Theme.text", "", ""),
+        "SelectableNotice" => (
+            "Theme.body",
+            "Theme.body-min",
+            "Theme.amber",
+            WARNING,
+            "Theme.amber",
+        ),
+        _ => ("", "", "", "", ""),
+    };
+    for (k, v) in &props {
+        match k.as_str() {
+            "font-family" => family = v,
+            "font-size" => size = v,
+            "color" => color = v,
+            "icon" => icon = v,
+            "icon-color" => icon_color = v,
+            _ => {}
+        }
+    }
+    Ok([
+        ty.clone(),
+        family.into(),
+        size.into(),
+        color.into(),
+        icon.into(),
+        icon_color.into(),
+    ])
+}
+
+fn check_looks(looks: &[Look]) {
+    let mut failures = Vec::new();
+    for (block, file, id, ty, family, size, color, icon, icon_color) in looks {
+        let want = [*ty, *family, *size, *color, *icon, *icon_color].map(str::to_owned);
+        match look_of(file, id) {
+            Ok(got) if got == want => {}
+            Ok(got) => failures.push(format!("{block} ({file} {id}): {got:?}, not {want:?}")),
+            Err(e) => failures.push(format!("{block}: {e}")),
+        }
+    }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+#[test]
+fn round_blocks_keep_their_look() {
+    check_looks(LOOKS_S5A);
+}
+
 // ---- No Core call on mock time -----------------------------------------------
 
 /// A held call: the scripted Core waits until this is sent or dropped.

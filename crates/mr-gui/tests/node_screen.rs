@@ -1359,3 +1359,197 @@ fn node_screen_reads_store_once() {
     let yp = rect(&in_column(&fail_app, &ps, Some(AccessibleRole::Text)).expect("p's row")).1;
     assert!(yq < yp, "the new path on top");
 }
+
+// ---- Walk-2 PR 1: selectable blocks on the Node form (D24-E30) -------------
+
+/// The texts of the read-only text inputs inside the column, sorted.
+fn column_blocks(app: &AppWindow) -> Vec<String> {
+    let mut out: Vec<String> = column(app)
+        .query_descendants()
+        .match_predicate(|e| {
+            e.type_name().as_deref() == Some("TextInput") && e.accessible_read_only() == Some(true)
+        })
+        .find_all()
+        .iter()
+        .map(|e| e.accessible_value().unwrap_or_default().to_string())
+        .collect();
+    out.sort();
+    out
+}
+
+fn sorted(v: &[&str]) -> Vec<String> {
+    let mut out: Vec<String> = v.iter().map(|s| (*s).to_owned()).collect();
+    out.sort();
+    out
+}
+
+#[test]
+fn node_form_selectable_blocks() {
+    // Not connected, A remembered and existing (the field), B remembered.
+    let d = tmp_dir("selectable-blocks");
+    let a = d.join(".cookie");
+    std::fs::write(&a, "__cookie__:aaaa").unwrap();
+    let b = d.join("gone").join(".cookie");
+    let b_s = b.display().to_string();
+    let store = MemoryStore::new(vec![a, b]);
+    let app = app_with_store(&ScriptedCore::new(), Some(&store));
+    open_node_screen(&app);
+    assert_eq!(
+        column_blocks(&app),
+        sorted(&["127.0.0.1", "Cookie file", "Network: signet", &b_s]),
+        "Not connected"
+    );
+    drop(app);
+
+    // U1 at the start-up try, no store, Port emptied.
+    let app = app_with_store(&ScriptedCore::new(), None);
+    shell::start_up_connect(&app);
+    settle(&app);
+    by_role(&app, AccessibleRole::TextInput, "Port")
+        .unwrap()
+        .set_accessible_value("");
+    let state = app.global::<NodeBridge>().get_state_text().to_string();
+    assert!(has_label(&app, "Port: from 1 to 65535."));
+    assert_eq!(
+        column_blocks(&app),
+        sorted(&[
+            "127.0.0.1",
+            "Cookie file",
+            "Network: signet",
+            FIRST_RUN,
+            "Port: from 1 to 65535.",
+            &state,
+        ]),
+        "U1, Port empty"
+    );
+    drop(app);
+
+    // Synced, Show details open, Cookie file edited, then a Connect held.
+    let sc = synced_at_327410();
+    let app = app_with_store(&sc, None);
+    open_node_screen(&app);
+    let used = cookie_field(&app);
+    connect_now(&app);
+    by_role(&app, AccessibleRole::Button, "Show details")
+        .unwrap()
+        .invoke_accessible_default_action();
+    by_role(&app, AccessibleRole::TextInput, "Cookie file")
+        .unwrap()
+        .set_accessible_value("/other");
+    assert!(has_label(&app, NOT_USED), "the note shows");
+    let release = sc.hold();
+    let sc = sc.synced(now());
+    by_role(&app, AccessibleRole::Button, "Connect")
+        .unwrap()
+        .invoke_accessible_default_action();
+    assert!(app.global::<NodeBridge>().get_connecting());
+    assert!(has_label(&app, CONNECTING), "the running job's line shows");
+    assert_eq!(status(&app), "Synced");
+    assert_eq!(
+        column_blocks(&app),
+        sorted(&[
+            "127.0.0.1",
+            "Cookie file",
+            "Network: signet",
+            &used,
+            CONNECTED_31_1,
+            "Signet challenge: 512103ad",
+        ]),
+        "Synced, a Connect held"
+    );
+    release.send(()).unwrap();
+    settle(&app);
+    drop((app, sc));
+
+    // Tip old, Show details open.
+    let sc = ScriptedCore::new().synced_but(
+        now(),
+        Method::GetBlockchainInfo,
+        chain_with(json!({ "time": now() - 7201 })),
+    );
+    let app = app_with_store(&sc, None);
+    open_node_screen(&app);
+    connect_now(&app);
+    by_role(&app, AccessibleRole::Button, "Show details")
+        .unwrap()
+        .invoke_accessible_default_action();
+    let state = app.global::<NodeBridge>().get_state_text().to_string();
+    assert_eq!(
+        column_blocks(&app),
+        sorted(&[
+            "127.0.0.1",
+            "Cookie file",
+            "Network: signet",
+            &state,
+            "Signet challenge: 512103ad",
+        ]),
+        "Tip old"
+    );
+}
+
+#[test]
+fn node_screen_keeps_focused_block_in_view() {
+    let sc = synced_at_327410();
+    let app = app_with(&sc);
+    open_node_screen(&app);
+    connect_now(&app);
+    by_role(&app, AccessibleRole::Button, "Show details")
+        .unwrap()
+        .invoke_accessible_default_action();
+    set_size(&app, 1440.0, 560.0);
+    let header = ElementHandle::find_by_element_type_name(&app, "StartFlowHeader")
+        .next()
+        .unwrap();
+    let footer = ElementHandle::find_by_element_type_name(&app, "Footer")
+        .next()
+        .unwrap();
+    let (_, hy, _, hh) = rect(&header);
+    let (_, fy, _, _) = rect(&footer);
+    let (_, _, _, ch) = rect(&column(&app));
+    assert!(
+        ch + 80.0 > fy - (hy + hh),
+        "the page's content ({} px with its padding) is not taller than its view ({} px)",
+        ch + 80.0,
+        fy - (hy + hh)
+    );
+    let blocks = column_blocks(&app);
+    let mut seen = std::collections::BTreeSet::new();
+    for _ in 0..60 {
+        common::tab(app.window());
+        let rings = common::focus_rings(&app);
+        let Some(focused) = column(&app)
+            .query_descendants()
+            .match_predicate(|e| {
+                e.type_name().as_deref() == Some("TextInput")
+                    && e.accessible_read_only() == Some(true)
+            })
+            .find_all()
+            .into_iter()
+            .find(|e| {
+                let (x, y, w, h) = rect(e);
+                rings.iter().any(|(rx, ry, rw, rh)| {
+                    *rx <= x + 0.5
+                        && *ry <= y + 0.5
+                        && rx + rw >= x + w - 0.5
+                        && ry + rh >= y + h - 0.5
+                })
+            })
+        else {
+            continue;
+        };
+        let text = focused.accessible_value().unwrap_or_default().to_string();
+        let ring = rings[0];
+        assert!(
+            ring.1 >= hy + hh - 0.5 && ring.1 + ring.3 <= fy + 0.5,
+            "{text:?}: its ring at y {}..{} outside {}..{}",
+            ring.1,
+            ring.1 + ring.3,
+            hy + hh,
+            fy
+        );
+        seen.insert(text);
+    }
+    let want: std::collections::BTreeSet<String> = blocks.into_iter().collect();
+    assert!(!want.is_empty(), "no block on the Node form");
+    assert_eq!(seen, want, "Tab reaches every block");
+}
