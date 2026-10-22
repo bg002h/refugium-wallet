@@ -165,6 +165,12 @@ export global CreateBridge {
     in property <string> glance-copy;
     in property <string> letter-help;
     in-out property <bool> letter-table-open;
+    // Step 3 (D24-E24): the key-record text, "Other Refugium cards"; step 4
+    // (D24-E25): the first-word text.
+    in property <string> key-record-text;
+    in property <string> other-cards-title;
+    in property <string> other-cards-text;
+    in property <string> first-word-text;
     // Step 3: 0 waiting, 1 the paths, 2 another result.
     in property <int> path-state;
     in property <string> path-heading;

@@ -2804,6 +2804,7 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                         panel_blocks(&c.get_path_panel(), &mut out);
                     }
                     for s in c.get_seats().iter() {
+                        some("create-seat-path", s.path.clone(), &mut out);
                         some("create-key-refusal", s.key_refusal, &mut out);
                         some("create-key-cleared", s.key_cleared, &mut out);
                     }
@@ -3089,6 +3090,17 @@ const LOOKS_S5B: &[Look] = &[
         "Theme.amber",
         WARNING,
         "Theme.amber",
+    ),
+    (
+        "create-seat-path",
+        "round/create.slint",
+        "create-seat-path",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
     ),
     (
         "create-paths",
@@ -6284,14 +6296,8 @@ fn create_page_heads_on_screen() {
                     8.0,
                     "title to intro",
                 )?;
-                // STOP 3: from S5 to S7 the tour's "Create step 4" holds its head
-                // alone (its in-page Mint gone, the first-word checks at S8);
-                // S8's RED removes this exemption.
-                match next_top(&page, bottom(&intro)) {
-                    Some(next) => near(next - bottom(&intro), 26.0, "under the intro")?,
-                    None if name == "Create step 4" => {}
-                    None => return Err("nothing under the intro".to_owned()),
-                }
+                let next = next_top(&page, bottom(&intro)).ok_or("nothing under the intro")?;
+                near(next - bottom(&intro), 26.0, "under the intro")?;
                 if intro.size().width > 680.5 {
                     return Err(format!("the intro {} px wide", intro.size().width));
                 }

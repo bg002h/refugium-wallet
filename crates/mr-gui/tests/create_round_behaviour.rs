@@ -264,13 +264,15 @@ fn create_screens_render_model() {
     assert!(common::shows_line(&app, "  A: abandon … avocado"));
     assert!(common::shows_line(&app, "  P: useless … zoo"));
     assert!(common::shows_line(&app, create::LETTER_HELP));
+    // Step 3: the path line under its heading, with the --keys legend; the
+    // key-record text and the other-cards tick (D24-E24).
+    assert!(b.invoke_open_step(3));
+    settle(&app);
+    assert!(common::shows_line(&app, create::KEY_RECORD_TEXT));
     assert!(common::shows_line(
         &app,
         "No other mr1 or md1 card of mine is on these paths"
     ));
-    // Step 3: the path line under its heading, with the --keys legend.
-    assert!(b.invoke_open_step(3));
-    settle(&app);
     assert!(common::shows_line(
         &app,
         "Export each seat's key at this path"
@@ -432,14 +434,14 @@ fn stop_8_inputs_disabled_during_mint() {
     disabled(AccessibleRole::TextInput, "Name");
     // The Tab labelled "B · Ann" (spoken "Seed B, kept by Ann").
     disabled(AccessibleRole::Tab, "Seed B, kept by Ann");
+    // Step 3: the key fields and the other-cards tick (R-7).
+    assert!(b.invoke_open_step(3));
+    assert!(has_label(&app, MINT_LINE), "step 3 shows Mint's line");
+    disabled(AccessibleRole::TextInput, "Key record for Owner");
     disabled(
         AccessibleRole::Checkbox,
         "No other mr1 or md1 card of mine is on these paths",
     );
-    // Step 3: the key fields.
-    assert!(b.invoke_open_step(3));
-    assert!(has_label(&app, MINT_LINE), "step 3 shows Mint's line");
-    disabled(AccessibleRole::TextInput, "Seat @0's key record");
     // A change pressed anyway is refused.
     b.invoke_choose_preset("2of3-heir".into());
     b.invoke_set_name(0, "Anne".into());
@@ -2010,4 +2012,271 @@ fn create_cleared_notice_on_screen() {
             "step {n}: the notice after step 3 opened"
         );
     }
+}
+
+// ---- Walk-2 PR 2, S8: steps 3 and 4's pages (D24-E24, D24-E25) -----------------
+
+const TICK: &str = "No other mr1 or md1 card of mine is on these paths";
+
+#[test]
+fn create_step3_page_on_screen() {
+    let sc = script();
+    let app = open_create(&sc);
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(3));
+    settle(&app);
+    let mut failures = Vec::new();
+    let items = common::text_items(app.window());
+    let top = |t: &str| {
+        items
+            .iter()
+            .filter(|i| i.text == t && i.color.alpha() > 0)
+            .map(|i| i.rect.1)
+            .reduce(f32::min)
+    };
+    let first = |ty: &str| of_type(&app, ty).first().map(|e| e.absolute_position().y);
+    let line = b.get_path_text().to_string();
+    let tick = by_role(&app, AccessibleRole::Checkbox, TICK).map(|e| e.absolute_position().y);
+    let key_field = |spoken: &str| {
+        ElementHandle::find_by_accessible_label(&app, spoken)
+            .find(|e| e.accessible_role() == Some(AccessibleRole::TextInput))
+            .map(|e| e.absolute_position().y)
+    };
+    let tops = [
+        ("kicker", first("StepKicker")),
+        ("title", first("PageTitle")),
+        ("intro", first("PageIntro")),
+        ("the key-record text", top(create::KEY_RECORD_TEXT)),
+        ("Owner's line", top("Owner · seed B · Ann")),
+        ("Owner's path", top("m/270028'/1'/0'")),
+        ("Owner's key field", key_field("Key record for Owner")),
+        ("Heir's line", top("Heir · seed P · Ben")),
+        ("Heir's key field", key_field("Key record for Heir")),
+        (
+            "the paths' heading",
+            top("Export each seat's key at this path"),
+        ),
+        ("mr's line", top(&line)),
+        (
+            "the legend",
+            top("`--keys` is the field Plates and key records."),
+        ),
+        ("Other Refugium cards", top("Other Refugium cards")),
+        ("its text", top(create::OTHER_CARDS_TEXT)),
+        ("the tick", tick),
+    ];
+    let missing: Vec<&str> = tops
+        .iter()
+        .filter(|(_, y)| y.is_none())
+        .map(|(n, _)| *n)
+        .collect();
+    if !missing.is_empty() {
+        failures.push(format!("not on step 3: {missing:?}"));
+    } else {
+        for w in tops.windows(2) {
+            if w[0].1.unwrap() >= w[1].1.unwrap() {
+                failures.push(format!("{} not above {}", w[0].0, w[1].0));
+            }
+        }
+    }
+    // Owner's block: its line, its Path line, its field.
+    match items.iter().find(|t| t.text == "Owner · seed B · Ann") {
+        Some(t)
+            if t.family.as_deref() == Some("IBM Plex Sans")
+                && t.size == Some(15.0)
+                && t.weight == Some(600) => {}
+        other => failures.push(format!("Owner's line: {other:?}")),
+    }
+    let label = items.iter().find(|t| t.text == "Path:" && !t.input);
+    let path = items
+        .iter()
+        .find(|t| t.text == "m/270028'/1'/0'" && t.input);
+    match (label, path) {
+        (Some(l), Some(p)) => {
+            if l.family.as_deref() != Some("IBM Plex Sans")
+                || l.size != Some(14.0)
+                || l.color != slint::Color::from_rgb_u8(0xB7, 0xCB, 0xE4)
+            {
+                failures.push(format!("\"Path:\" look: {l:?}"));
+            }
+            if p.family.as_deref() != Some("IBM Plex Mono") || p.size != Some(14.0) {
+                failures.push(format!("the path's look: {p:?}"));
+            }
+            if (p.rect.0 - (l.rect.0 + l.rect.2) - 8.0).abs() > 0.5
+                || (p.rect.1 - l.rect.1).abs() > 4.0
+            {
+                failures.push(format!(
+                    "the path not 8 px right of \"Path:\" on its line: {:?} {:?}",
+                    l.rect, p.rect
+                ));
+            }
+        }
+        other => failures.push(format!("Owner's Path line: {other:?}")),
+    }
+    if items.iter().any(|t| t.input && t.text.contains("Path:")) {
+        failures.push("\"Path:\" inside a block".to_owned());
+    }
+    if !items.iter().any(|t| t.text == "Key record" && !t.input) {
+        failures.push("no field labelled \"Key record\"".to_owned());
+    }
+    match items.iter().find(|t| t.text == "Other Refugium cards") {
+        Some(t) if t.family.as_deref() == Some("Cinzel") && t.size == Some(19.0) => {}
+        other => failures.push(format!("the title's look: {other:?}")),
+    }
+    // The node lost: no Path line, the waiting text, then the other cards last.
+    sc.clear();
+    sc.fail(
+        Method::GetNetworkInfo,
+        refugium_node::core::Failure::NoReply,
+    );
+    app.global::<NodeBridge>().invoke_connect();
+    settle(&app);
+    assert_ne!(app.global::<NodeBridge>().get_state_name(), "Synced");
+    let items = common::text_items(app.window());
+    if items.iter().any(|t| t.text == "Path:") {
+        failures.push("a Path line while waiting".to_owned());
+    }
+    let wait = items
+        .iter()
+        .find(|t| {
+            t.text
+                .starts_with("The path for each seat's key shows once your node is synced")
+        })
+        .map(|t| t.rect.1);
+    let title = items
+        .iter()
+        .find(|t| t.text == "Other Refugium cards")
+        .map(|t| t.rect.1);
+    let text = items
+        .iter()
+        .find(|t| t.text == create::OTHER_CARDS_TEXT)
+        .map(|t| t.rect.1);
+    let tick = by_role(&app, AccessibleRole::Checkbox, TICK).map(|e| e.absolute_position().y);
+    match (wait, title, text, tick) {
+        (Some(w), Some(a), Some(c), Some(t)) if w < a && a < c && c < t => {
+            let page = of_type(&app, "RoundPage");
+            let below: Vec<String> = common::text_items(app.window())
+                .into_iter()
+                .filter(|i| i.within("Step3") && i.rect.1 > t + 0.5 && i.color.alpha() > 0)
+                .map(|i| i.text)
+                .collect();
+            if !below.is_empty() || page.is_empty() {
+                failures.push(format!("below the tick while waiting: {below:?}"));
+            }
+        }
+        other => failures.push(format!("waiting: {other:?}")),
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_step3_tick_keeps_card_on_screen() {
+    let sc = script();
+    let app = minted(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.get_minted());
+    press(&app, "Back to Seeds and keys");
+    settle(&app);
+    assert_eq!(b.get_step(), 3);
+    by_role(&app, AccessibleRole::Checkbox, TICK)
+        .expect("the tick at step 3")
+        .invoke_accessible_default_action();
+    settle(&app);
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    assert!(b.get_minted(), "the card cleared");
+    assert!(has_label(&app, "c28a084c0fcb06a1"));
+    assert_eq!(
+        by_role(&app, AccessibleRole::Button, "Save as text file…")
+            .and_then(|e| e.accessible_enabled()),
+        Some(true)
+    );
+    let label = |n: u32| {
+        let head = format!("Step {n}, ");
+        let mut found = None;
+        app.root_element().visit_descendants(|e| {
+            if found.is_none()
+                && e.accessible_label().is_some_and(|l| l.starts_with(&head))
+                && matches!(
+                    e.accessible_role(),
+                    Some(AccessibleRole::Tab | AccessibleRole::Text)
+                )
+            {
+                found = e.accessible_label().map(|l| l.to_string());
+            }
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+        found.unwrap_or_default()
+    };
+    assert_eq!(label(4), "Step 4, Check and mint, current step, done");
+    assert_eq!(label(3), "Step 3, Seeds and keys, reached");
+    let mint = by_role(&app, AccessibleRole::Button, "Mint").expect("Mint");
+    assert_eq!(mint.accessible_enabled(), Some(false));
+    assert_eq!(
+        mint.accessible_description().unwrap_or_default().as_str(),
+        "Mint waits for your answer about other cards (step 3)."
+    );
+}
+
+#[test]
+fn create_step4_first_words_on_screen() {
+    let sc = script();
+    let app = open_create(&sc);
+    let b = app.global::<CreateBridge>();
+    b.invoke_choose_preset("owner-heir".into());
+    assert!(b.invoke_open_step(2));
+    let a = row_at(&b, 0);
+    b.invoke_set_name(a, "Ann".into());
+    b.invoke_toggle_letter(a, "B".into());
+    let h = b.invoke_add_participant();
+    b.invoke_set_role(h, "heir".into());
+    b.invoke_set_name(h, "Ben".into());
+    b.invoke_toggle_letter(h, "P".into());
+    b.invoke_choose_seed(0, "B".into());
+    b.invoke_choose_seed(1, "P".into());
+    b.invoke_set_sibling(true);
+    assert!(b.invoke_open_step(3));
+    settle(&app);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    let checks = [
+        "Seed B (Ann): its first word is between avoid and cable",
+        "Seed P (Ben): its first word is between useless and zoo",
+    ];
+    let intro = of_type(&app, "PageIntro")
+        .first()
+        .map(rect)
+        .expect("the intro");
+    let text = top_of_text(&app, create::FIRST_WORD_TEXT);
+    let ticks: Vec<Option<f32>> = checks
+        .iter()
+        .map(|c| by_role(&app, AccessibleRole::Checkbox, c).map(|e| e.absolute_position().y))
+        .collect();
+    match (text, &ticks[..]) {
+        (Some(t), [Some(b0), Some(p0)]) if t >= intro.1 + intro.3 && t < *b0 && b0 < p0 => {}
+        other => panic!("the first-word text and ticks: {other:?}"),
+    }
+    let mint = || by_role(&app, AccessibleRole::Button, "Mint").expect("Mint");
+    assert_eq!(mint().accessible_enabled(), Some(false));
+    assert_eq!(
+        mint().accessible_description().unwrap_or_default().as_str(),
+        "Mint waits until you tick each seed's first-word check."
+    );
+    let calls = sc.calls().len();
+    for c in checks {
+        by_role(&app, AccessibleRole::Checkbox, c)
+            .unwrap()
+            .invoke_accessible_default_action();
+        settle(&app);
+        assert_eq!(
+            app.global::<RoundBridge>().get_mr_running(),
+            0,
+            "an mr call"
+        );
+    }
+    assert_eq!(sc.calls().len(), calls, "a Core call by a tick");
+    assert_eq!(mint().accessible_enabled(), Some(true));
 }
