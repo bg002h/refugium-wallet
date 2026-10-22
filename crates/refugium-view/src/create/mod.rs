@@ -23,6 +23,7 @@
 //! `gui-d23-3-provisional-stops` and `gui-d23-2-provisional-stops` record
 //! Brian's rulings.
 
+pub mod cards;
 mod keys;
 pub mod run;
 pub mod seats;
@@ -272,11 +273,50 @@ pub struct ConsentOffer {
     pub gate: Gate,
 }
 
+/// A reached step's status on the rail (§8.3 "The rail" [D24-E21]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RailStatus {
+    /// No status.
+    None,
+    /// Done: a check mark.
+    Done,
+    /// Needs attention: a warning icon.
+    Attention,
+}
+
+/// One button of the action bar.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BarButton {
+    /// Its label.
+    pub label: String,
+    /// The step it opens; `None` for Mint.
+    pub opens: Option<u8>,
+    /// Enabled.
+    pub enabled: bool,
+}
+
+/// The action bar (§8.3 "The action bar" [D24-E21]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ActionBar {
+    /// "Back to …".
+    pub back: Option<BarButton>,
+    /// "Continue to …", or Mint.
+    pub primary: Option<BarButton>,
+    /// Mint, left of "Continue to Plate plan" once Minted.
+    pub mint_secondary: Option<BarButton>,
+    /// The reason shown while the primary button or Mint is disabled.
+    pub reason: Option<String>,
+}
+
 /// One step on the rail.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RailItem {
     /// 1 to 9.
     pub number: u8,
+    /// Its disc's Roman numeral (§8.3 "Numerals" [D24-E18]).
+    pub numeral: String,
+    /// Its status (§8.3 "The rail").
+    pub status: RailStatus,
     /// Its title.
     pub title: &'static str,
     /// Whether it can be opened now.
@@ -1340,12 +1380,39 @@ impl CreateModel {
         (1u8..=9)
             .map(|n| RailItem {
                 number: n,
+                numeral: String::new(),
+                status: RailStatus::None,
                 title: STEP_TITLES[usize::from(n - 1)],
                 open: self.step_open(n),
                 current: self.current == n,
                 reason: (n >= 6).then_some(STEPS_6_TO_9_REASON),
             })
             .collect()
+    }
+
+    /// Step `n`'s page title (§8.3 "Each step's page").
+    pub fn page_title(&self, _n: u8) -> &'static str {
+        ""
+    }
+
+    /// Step `n`'s page intro.
+    pub fn page_intro(&self, _n: u8) -> &'static str {
+        ""
+    }
+
+    /// The action bar of the step shown.
+    pub fn action_bar(&self, _node: &Node) -> ActionBar {
+        ActionBar {
+            back: None,
+            primary: None,
+            mint_secondary: None,
+            reason: None,
+        }
+    }
+
+    /// The offered presets' cards, each with whether it is chosen.
+    pub fn preset_cards(&self, _dating: Dating) -> Vec<(cards::PresetCard, bool)> {
+        Vec::new()
     }
 
     /// Every fixed text the steps show.

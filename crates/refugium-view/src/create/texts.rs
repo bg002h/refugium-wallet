@@ -257,6 +257,44 @@ pub fn save_failed(path: &str, error: &str) -> String {
     format!("Refugium could not write {path}: {error}.")
 }
 
+// ---- walk-2 PR 2: numerals, page heads, rail, bar, step 1's cards (§8.3
+// [D24-E18, D24-E21, D24-E22]; PROVISIONAL P-6, P-7, P-19, P-21).
+
+/// Each step's page title, steps 1 to 5 (P-6).
+pub const PAGE_TITLES: [&str; 5] = [""; 5];
+/// Each step's page intro, steps 1 to 5 (P-6).
+pub const PAGE_INTROS: [&str; 5] = [""; 5];
+/// The step kicker.
+pub const KICKER: &str = "";
+/// The step kicker, spoken.
+pub const KICKER_SPOKEN: &str = "";
+/// The rail's note (P-19).
+pub const RAIL_NOTE: &str = "";
+/// The bar's reason on step 1 while no preset is chosen (P-21).
+pub const PICK_SHAPE_FIRST: &str = "";
+/// The cards' titles, by `wsh` preset (P-7).
+pub const CARD_TITLES: [&str; 3] = [""; 3];
+/// The cards' blurbs, by `wsh` preset (P-7).
+pub const CARD_BLURBS: [&str; 3] = [""; 3];
+/// The cards' lines, by `wsh` preset (P-7).
+pub const CARD_LINES: [&[&str]; 3] = [&[]; 3];
+/// A `-tr` card's title suffix.
+pub const TAPROOT_SUFFIX: &str = "";
+/// `3of5-2heirs`' heir-1 line (P-7).
+pub const HEIR1_NOTE: &str = "";
+/// Every walk-2 PR 2 text: (its § and name, its text).
+pub const WALK2_SPEC: &[(&str, &str)] = &[];
+
+/// The kicker of Create's step `n`.
+pub fn kicker(_n: u8) -> String {
+    String::new()
+}
+
+/// The kicker of Create's step `n`, spoken.
+pub fn kicker_spoken(_n: u8) -> String {
+    String::new()
+}
+
 /// §8 step titles, in the rail's order.
 pub const STEP_TITLES: [&str; 9] = [
     "Setup",

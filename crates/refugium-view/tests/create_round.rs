@@ -1516,6 +1516,416 @@ fn first_word_ticks_no_change() {
     assert!(!m.mint_gate(&node).enabled);
 }
 
+// ---- walk-2 PR 2, S3: numerals, heads, rail, bar, cards: model ---------------
+
+fn spec_folded() -> String {
+    let s = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../design/SPEC_ui_refugium_wallet.md"
+    ))
+    .unwrap();
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+#[test]
+fn create_texts_are_the_specs() {
+    let spec = spec_folded();
+    let fold = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+    let restore = [
+        ("§8.3 restore KICKER", refugium_view::restore::texts::KICKER),
+        (
+            "§8.3 restore KICKER_SPOKEN",
+            refugium_view::restore::texts::KICKER_SPOKEN,
+        ),
+    ];
+    let mut missing = Vec::new();
+    for (at, t) in create::WALK2_SPEC.iter().chain(restore.iter()) {
+        if t.trim().is_empty() || !spec.contains(&fold(t)) {
+            missing.push(format!("{at}: {t:?}"));
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "not in the spec:\n{}",
+        missing.join("\n")
+    );
+    // WALK2_SPEC holds every constant plan "Names" lists for texts.rs.
+    let names = [
+        "PAGE_TITLES",
+        "PAGE_INTROS",
+        "KICKER",
+        "KICKER_SPOKEN",
+        "RAIL_NOTE",
+        "PICK_SHAPE_FIRST",
+        "CARD_TITLES",
+        "CARD_BLURBS",
+        "CARD_LINES",
+        "TAPROOT_SUFFIX",
+        "HEIR1_NOTE",
+        "GLANCE_TITLE",
+        "GLANCE_HEADERS",
+        "NOT_CHOSEN",
+        "NOBODY_YET",
+        "GLANCE_GUIDED",
+        "GLANCE_ADVANCED",
+        "COPY_LABEL",
+        "COPY_SPOKEN",
+        "PEOPLE_INSTRUCTION",
+        "LETTER_HELP",
+        "SHOW_LETTER_TABLE",
+        "HIDE_LETTER_TABLE",
+        "ROLE_LABEL",
+        "NAME_LABEL",
+        "SEEDS_LABEL",
+        "HEIR_MODE_LABEL",
+        "SEALED_LINE",
+        "OPEN_LINE",
+        "EXECUTOR_LINE",
+        "REMOVE_SPOKEN",
+        "ADD_PARTICIPANT",
+        "NEW_PARTICIPANT",
+        "SEATS_INSTRUCTION",
+        "NO_TICKED_LETTER",
+        "SEED_PILL",
+        "SEED_PILL_SPOKEN",
+        "GUIDED_LETTER_REASON",
+        "ADD_PARTICIPANT_FIRST",
+        "PICK_ROLE",
+        "MAKE_CREATOR",
+        "ONLY_ONE_CREATOR",
+        "TICK_SEEDS",
+        "CHOOSE_SEED",
+        "LETTER_FILLS_NO_SEAT",
+        "HEIR_ANY_TIME",
+        "CLEARED_STEP1",
+        "CLEARED_SEATS",
+        "KEY_RECORD_TEXT",
+        "KEY_RECORD_LABEL",
+        "KEY_RECORD_SPOKEN",
+        "PATH_LABEL",
+        "SEAT_BLOCK_LINE",
+        "OTHER_CARDS_TITLE",
+        "OTHER_CARDS_TEXT",
+        "SIBLING_TICK",
+        "MINT_WAITS_OTHER_CARDS",
+        "FIRST_WORD_TEXT",
+        "FIRST_WORD_LABEL",
+        "MINT_WAITS_FIRST_WORDS",
+    ];
+    let named = |n: &str| {
+        create::WALK2_SPEC.iter().any(|(at, _)| {
+            let last = at.rsplit(' ').next().unwrap_or_default();
+            last == n || last.starts_with(&format!("{n}["))
+        })
+    };
+    let absent: Vec<&str> = names.into_iter().filter(|n| !named(n)).collect();
+    assert!(absent.is_empty(), "not in WALK2_SPEC: {absent:?}");
+}
+
+#[test]
+fn create_kickers_and_numerals() {
+    use refugium_view::restore::{RestoreModel, texts as rtexts};
+    assert_eq!(create::kicker(1), "STEP I OF IX");
+    assert_eq!(create::kicker(2), "STEP II OF IX");
+    assert_eq!(create::kicker(5), "STEP V OF IX");
+    assert_eq!(create::kicker_spoken(2), "Step 2 of 9");
+    assert_eq!(rtexts::kicker(6), "STEP VI OF VI");
+    assert_eq!(rtexts::kicker_spoken(6), "Step 6 of 6");
+    let roman = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
+    let rail = CreateModel::new().rail();
+    let got: Vec<(u8, &str)> = rail
+        .iter()
+        .map(|r| (r.number, r.numeral.as_str()))
+        .collect();
+    let want: Vec<(u8, &str)> = (1..=9).zip(roman).collect();
+    assert_eq!(got, want);
+    let rail = RestoreModel::new().rail();
+    let got: Vec<&str> = rail.iter().map(|r| r.numeral.as_str()).collect();
+    assert_eq!(got, roman[..6]);
+}
+
+#[test]
+fn create_page_heads() {
+    let m = CreateModel::new();
+    let titles: Vec<&str> = (1..=5).map(|n| m.page_title(n)).collect();
+    assert_eq!(
+        titles,
+        [
+            "Who can spend, and when?",
+            "Who holds each seat?",
+            "Bring each seat's public key",
+            "Check, then mint the card",
+            "What each kit gets"
+        ]
+    );
+    let intros: Vec<&str> = (1..=5).map(|n| m.page_intro(n)).collect();
+    assert_eq!(
+        intros,
+        [
+            "Pick one shape for this setup. In this version a setup has one shape, and Refugium \
+             can make it only while you have no other Refugium card: another card puts its keys \
+             on the same paths (step 3, \"Other Refugium cards\").",
+            "Each seat of this shape is filled by a seed phrase. Each holder makes their seed \
+             phrase on their own hardware wallet, outside Refugium. Add the people who keep the \
+             seeds, then choose which seed fills each seat. Names stay on this computer and \
+             never go on a card or plate.",
+            "Each holder exports a key record from the hardware wallet that holds their seed, at \
+             the path shown for their seat, and gives it to you. A key record holds no secret \
+             and cannot spend: Refugium builds the wallet from it.",
+            "Mint reads the current block from your node, then makes the card (mr1) and every \
+             kit's notes on this computer from what you entered at steps 1 to 3. Nothing is \
+             engraved, and nothing is sent to anyone.",
+            "Each person gets a kit. These are the plates to engrave for each kit, and its \
+             notes. Refugium does not engrave in this version."
+        ]
+    );
+    let rail: Vec<&str> = m.rail().iter().take(5).map(|r| r.title).collect();
+    assert_eq!(
+        rail,
+        [
+            "Setup",
+            "People and roles",
+            "Seeds and keys",
+            "Check and mint",
+            "Plate plan"
+        ]
+    );
+}
+
+#[test]
+fn create_rail_statuses() {
+    use create::RailStatus::{Attention, Done, None as No};
+    let st = |m: &CreateModel| -> Vec<create::RailStatus> {
+        m.rail().iter().map(|r| r.status).collect()
+    };
+    let mut m = CreateModel::new();
+    assert_eq!(st(&m), [No; 9]);
+    assert!(m.choose_preset("owner-heir"));
+    assert_eq!(
+        st(&m),
+        [Done, No, No, No, No, No, No, No, No],
+        "step 1 current"
+    );
+    let m = owner_heir();
+    assert_eq!(st(&m)[..3], [Done, Done, No]);
+    let mut m = example();
+    m.set_sibling_tick(false);
+    assert_eq!(st(&m)[2], No, "the tick unticked");
+    m.set_sibling_tick(true);
+    assert_eq!(st(&m)[2], Done);
+    let ben = m.participants()[1];
+    m.toggle_kit_letter(ben, 'P');
+    assert_eq!(st(&m)[1..3], [No, No], "step 3 not reached");
+    m.toggle_kit_letter(ben, 'P');
+    assert!(m.choose_seat_seed(1, 'P'));
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true)
+    }
+    assert_eq!(st(&m)[2], Attention, "the Cleared text shows");
+    m.edit_key(1, REC1);
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.minted().is_some());
+    assert_eq!(st(&m)[3..5], [Done, No]);
+    m.edit_key(1, "x");
+    m.edit_key(1, REC1);
+    assert!(m.minted().is_none(), "the card cleared");
+    assert_eq!(st(&m)[3], Attention);
+    mint(&mut m, &mut node, &sc, &api);
+    assert_eq!(st(&m)[3], Done, "the next Minted");
+    assert_eq!(st(&m)[5..], [No; 4]);
+}
+
+#[test]
+fn create_action_bar() {
+    use create::BarButton;
+    let btn = |label: &str, opens: Option<u8>, enabled: bool| BarButton {
+        label: label.to_owned(),
+        opens,
+        enabled,
+    };
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let m = CreateModel::new();
+    let bar = m.action_bar(&node);
+    assert_eq!(bar.back, None);
+    assert_eq!(
+        bar.primary,
+        Some(btn("Continue to People and roles", Some(2), false))
+    );
+    assert_eq!(
+        bar.reason.as_deref(),
+        Some("Pick a shape for this setup first.")
+    );
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("owner-heir"));
+    assert!(m.open_step(2));
+    let bar = m.action_bar(&node);
+    assert_eq!(bar.back, Some(btn("Back to Setup", Some(1), true)));
+    assert_eq!(
+        bar.primary,
+        Some(btn("Continue to Seeds and keys", Some(3), false))
+    );
+    assert_eq!(bar.reason, m.step2_gate().reason);
+    assert!(bar.reason.is_some());
+    let mut m = example();
+    assert!(m.open_step(3));
+    let bar = m.action_bar(&node);
+    assert_eq!(
+        bar.back,
+        Some(btn("Back to People and roles", Some(2), true))
+    );
+    assert_eq!(
+        bar.primary,
+        Some(btn("Continue to Check and mint", Some(4), true))
+    );
+    assert_eq!(bar.reason, None);
+    assert!(m.open_step(4));
+    m.set_sibling_tick(false);
+    let bar = m.action_bar(&node);
+    assert_eq!(bar.back, Some(btn("Back to Seeds and keys", Some(3), true)));
+    assert_eq!(bar.primary, Some(btn("Mint", None, false)));
+    assert_eq!(bar.reason, m.mint_gate(&node).reason);
+    assert_eq!(bar.mint_secondary, None);
+    m.set_sibling_tick(true);
+    mint(&mut m, &mut node, &sc, &api);
+    let bar = m.action_bar(&node);
+    assert_eq!(
+        bar.primary,
+        Some(btn("Continue to Plate plan", Some(5), true))
+    );
+    assert_eq!(bar.mint_secondary, Some(btn("Mint", None, true)));
+    assert_eq!(bar.reason, None);
+    assert!(m.open_step(5));
+    let bar = m.action_bar(&node);
+    assert_eq!(bar.back, Some(btn("Back to Check and mint", Some(4), true)));
+    assert_eq!(bar.primary, None);
+    assert_eq!(bar.mint_secondary, None);
+}
+
+#[test]
+fn step1_preset_cards() {
+    use create::cards::{CardLine, preset_card};
+    use mr_codec::app::create::TEMPLATE_PRESETS;
+    let line = |t: &str, heir: bool| CardLine {
+        text: t.to_owned(),
+        heir,
+    };
+    let no = Dating::Unknown;
+    let c = preset_card("owner-heir", no).unwrap();
+    assert_eq!(c.title, "Owner and heir");
+    assert_eq!(
+        c.blurb,
+        "One seed for you, one for your heir. Simple, and a good first setup."
+    );
+    assert_eq!(
+        c.lines,
+        [
+            line("You: any time", false),
+            line("Your heir: from block 1,260,000", true)
+        ]
+    );
+    let c = preset_card("2of3-heir", no).unwrap();
+    assert_eq!(c.title, "2-of-3 and heir");
+    assert_eq!(
+        c.lines,
+        [
+            line("Any 2 of 3 keys: any time", false),
+            line("Your heir: from block 1,260,000", true)
+        ]
+    );
+    let c = preset_card("3of5-2heirs", no).unwrap();
+    assert_eq!(c.title, "3-of-5 and two heirs");
+    assert_eq!(
+        c.lines,
+        [
+            line("Any 3 of 5 keys: any time", false),
+            line("Heir 1 alone: 409 days after each deposit", true),
+            line("Heir 2 alone: from block 1,260,000", true)
+        ]
+    );
+    assert_eq!(
+        c.heir_note.as_deref(),
+        Some(
+            "Heir 1's wait starts again with each deposit: the key holders must move each \
+             deposit within 409 days, or heir 1 can spend it."
+        )
+    );
+    let c = preset_card("owner-heir", Dating::Live(CARD_TIP)).unwrap();
+    assert_eq!(
+        c.lines[1].text,
+        "Your heir: from block 1,260,000, about Oct 2042"
+    );
+    let tr = preset_card("owner-heir-tr", no).unwrap();
+    let wsh = preset_card("owner-heir", no).unwrap();
+    assert_eq!(tr.title, "Owner and heir (taproot)");
+    assert_eq!((tr.blurb, &tr.lines), (wsh.blurb, &wsh.lines));
+    for (name, _, d) in TEMPLATE_PRESETS {
+        let c = preset_card(name, no).unwrap();
+        assert_eq!(c.name, name);
+        assert_eq!(c.description, d, "{name}");
+        assert_eq!(
+            c.heir_note.is_some(),
+            name.starts_with("3of5-2heirs"),
+            "{name}"
+        );
+    }
+    let mut m = CreateModel::new();
+    let names = |m: &CreateModel| -> Vec<&str> {
+        m.preset_cards(no)
+            .into_iter()
+            .map(|(c, _)| c.name)
+            .collect()
+    };
+    assert_eq!(names(&m), ["owner-heir", "2of3-heir", "3of5-2heirs"]);
+    m.set_level(Level::Advanced);
+    assert_eq!(
+        names(&m),
+        [
+            "owner-heir",
+            "owner-heir-tr",
+            "2of3-heir",
+            "2of3-heir-tr",
+            "3of5-2heirs",
+            "3of5-2heirs-tr"
+        ]
+    );
+    assert!(m.choose_preset("2of3-heir"));
+    let chosen: Vec<bool> = m.preset_cards(no).into_iter().map(|(_, s)| s).collect();
+    assert_eq!(chosen, [false, false, true, false, false, false]);
+    assert_eq!(
+        preset_card("owner-heir", no).unwrap().spoken,
+        "One seed for you, one for your heir. Simple, and a good first setup.\nYou: any \
+         time\nYour heir: from block 1,260,000\nthe owner spends any time, the heir after the \
+         epoch deadline"
+    );
+    assert_eq!(
+        preset_card("3of5-2heirs", no).unwrap().spoken,
+        "Five key holders, and two heirs with different waits.\nAny 3 of 5 keys: any \
+         time\nHeir 1 alone: 409 days after each deposit\nHeir 2 alone: from block \
+         1,260,000\nHeir 1's wait starts again with each deposit: the key holders must move \
+         each deposit within 409 days, or heir 1 can spend it.\n3-of-5, or heir 1 after \
+         older(65535) (per UTXO: the quorum refreshes each within about 410 days), or heir 2 \
+         after the deadline"
+    );
+}
+
+#[test]
+fn create_dating_from_session_tip() {
+    use create::cards::dating;
+    let node = Node::new(Network::signet(), resolve());
+    assert_eq!(dating(&node), Dating::Unknown);
+    let (mut node, sc) = connected(100);
+    let live = Dating::Live(DTip {
+        height: 100,
+        time: i64::from(TIP_TIME),
+    });
+    assert_eq!(dating(&node), live);
+    balance_read_fails(&mut node, &sc, Failure::Http { status: 401 });
+    assert_eq!(dating(&node), live, "the session tip is kept");
+}
+
 // ---- step 3 -----------------------------------------------------------------
 
 #[test]

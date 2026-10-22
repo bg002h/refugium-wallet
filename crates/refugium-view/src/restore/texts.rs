@@ -285,3 +285,18 @@ pub fn one_setup_text(first8: &str) -> String {
          open another setup, close Refugium and open it again."
     )
 }
+
+/// The step kicker (§12.1 [D24-E18]).
+pub const KICKER: &str = "";
+/// The step kicker, spoken.
+pub const KICKER_SPOKEN: &str = "";
+
+/// The kicker of Restore's step `n`.
+pub fn kicker(_n: u8) -> String {
+    String::new()
+}
+
+/// The kicker of Restore's step `n`, spoken.
+pub fn kicker_spoken(_n: u8) -> String {
+    String::new()
+}

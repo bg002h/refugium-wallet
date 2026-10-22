@@ -290,6 +290,8 @@ impl RestoreModel {
         (1u8..=6)
             .map(|n| RailItem {
                 number: n,
+                numeral: String::new(),
+                status: crate::create::RailStatus::None,
                 title: STEP_TITLES[usize::from(n - 1)],
                 open: self.step_open(n),
                 current: self.current == n,
