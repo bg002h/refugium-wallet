@@ -7,7 +7,8 @@
 //! Bitcoin Core (ruling S1). It reads no clock and has no timer.
 //!
 //! Which events drop a PSBT not yet saved, besides a field change and row
-//! E18, is D23-7 STOP 1 (provisional): a Build's result is shown only while
+//! E18, is D23-7 STOP 1 (ratified, Brian 2026-10-21 ratification batch): a
+//! Build's result is shown only while
 //! the latest run's Watching it was built under stands (rows E1, E8, E18,
 //! E25 and a new run drop it), and a later Build's own result replaces it.
 
@@ -141,7 +142,7 @@ enum Shows {
         saved: Option<PathBuf>,
         /// A later Build's row R10 or R14 text (or an unreadable result's),
         /// shown beside the kept Review until the next Build starts (D23-7
-        /// STOP 1 (c), provisional).
+        /// STOP 1 (c), ratified, Brian 2026-10-21 ratification batch).
         failed: Vec<String>,
     },
     Text(Vec<String>),
@@ -686,7 +687,8 @@ impl SendModel {
     /// A Build pressed again ended by row R10 or R14 (§12.1 rows E24, E34)
     /// or by a result it cannot use: a Review built under the same Watching
     /// stays, with `lines` beside it, as ruling MR-2 keeps a Minted card
-    /// (D23-7 STOP 1 (c), provisional). Returns whether it was kept.
+    /// (D23-7 STOP 1 (c), ratified, Brian 2026-10-21 ratification batch).
+    /// Returns whether it was kept.
     fn keep_beside(&mut self, stamp: WatchStamp, lines: &[String]) -> bool {
         match &mut self.result {
             Some(Latest {

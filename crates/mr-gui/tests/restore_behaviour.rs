@@ -567,13 +567,15 @@ fn restore_set_descriptors() -> Vec<serde_json::Value> {
 
 // ---- rescan ruling 2026-10-21 (UI erratum D24-E6) ------------------------------------
 
-/// UI §12.1 item 5a: the rescan offer (PROVISIONAL wording).
+/// UI §12.1 item 5a: the rescan offer (wording ratified, Brian 2026-10-21
+/// ratification batch).
 const OFFER: &str = "Refugium has no record that Bitcoin Core finished a scan of the chain for \
 this setup's wallet in this session or the last 24 hours. If a scan was cut short, amounts and \
 addresses can miss payments. A rescan scans the whole chain again: hours without \
 `-blockfilterindex=1`, and amounts and addresses wait until it ends. You can go on watching \
 without one.";
-/// UI §12.2 "The offer note" (PROVISIONAL wording).
+/// UI §12.2 "The offer note" (wording ratified, Brian 2026-10-21
+/// ratification batch).
 const NOTE: &str = "Refugium has no record that Bitcoin Core finished a scan of the chain for \
 this setup's wallet in this session or the last 24 hours, so these amounts and addresses can \
 miss payments. Restore, step 6, offers a rescan.";
@@ -662,7 +664,8 @@ fn rescan_ruling_offer_on_step6() {
     assert_eq!(rescan_calls(&sc), 0, "declined: nothing rescans");
 }
 
-// ---- PR D, lock diagnostics (UI erratum D24-E10, PROVISIONAL) -------------------------
+// ---- PR D, lock diagnostics (UI erratum D24-E10, ratified, Brian 2026-10-21
+// ratification batch) ------------------------------------------------------------
 
 /// Erratum D24-E10 on the window: "Watch this setup" while another Refugium
 /// holds the scan record's lock shows, after the wait, who holds it and a

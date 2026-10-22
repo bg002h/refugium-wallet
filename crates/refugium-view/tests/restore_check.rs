@@ -1207,7 +1207,7 @@ fn stop_1_foreign_plate_refused_either_way() {
     assert!(api.exports().is_empty(), "export not run");
 }
 
-/// STOP 2 (PROVISIONAL A): `<n>` in "Line <n>" and "Entry <n>" counts every
+/// STOP 2 (A, ratified, Brian 2026-10-21 ratification batch): `<n>` in "Line <n>" and "Entry <n>" counts every
 /// line and entry shown, blank lines and empty entries included.
 #[test]
 fn stop_2_numbers_count_empty_values() {
@@ -1226,7 +1226,7 @@ fn stop_2_numbers_count_empty_values() {
     assert_eq!(m.plate_refusal(1), Some(restore::record_refusal(2)));
 }
 
-/// STOP 3(i) (PROVISIONAL A): a refused card line stays in the field as
+/// STOP 3(i) (A, ratified, Brian 2026-10-21 ratification batch): a refused card line stays in the field as
 /// typed (not cleared at an edit, a Check press or a step change) and gives
 /// no request value.
 #[test]

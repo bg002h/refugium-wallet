@@ -1,4 +1,5 @@
-//! PR D, lock diagnostics (UI erratum D24-E10, PROVISIONAL; Brian 2026-10-21
+//! PR D, lock diagnostics (UI erratum D24-E10, ratified by the Brian
+//! 2026-10-21 ratification batch; Brian 2026-10-21
 //! on PR 39's review Minors M1 and M4): the scan record's lock file names
 //! its holder, a waiting write shows who holds it after
 //! [`LOCK_WAIT_SHOW`] and whether that process still runs, and a lock error
@@ -274,7 +275,8 @@ fn lock_diag_note_only_when_true() {
     ] {
         assert_eq!(lock_note(unsupported, &fs), want, "{case}");
     }
-    // The notes' texts (PROVISIONAL wording) and the refusal that ends with
+    // The notes' texts (wording ratified, Brian 2026-10-21 ratification
+    // batch) and the refusal that ends with
     // one.
     assert_eq!(
         lock_note_text(&LockNote::Network("nfs".to_owned())),
@@ -314,7 +316,7 @@ fn lock_diag_note_only_when_true() {
              folders often do not support file locks."
         )
     );
-    // After Cancel (PROVISIONAL wording).
+    // After Cancel (wording ratified, Brian 2026-10-21 ratification batch).
     let c = Unwritable {
         cancelled: true,
         ..u(None)
@@ -439,7 +441,8 @@ fn lock_diag_holder_malformed() {
     );
     fs::write(dir.join("huge"), "x".repeat(1 << 20)).unwrap();
     assert_eq!(read_holder(&dir.join("huge")), HolderView::Unknown, "huge");
-    // The texts for an unknown holder (PROVISIONAL wording).
+    // The texts for an unknown holder (wording ratified, Brian 2026-10-21
+    // ratification batch).
     let w = LockWaiting {
         lock_file: PathBuf::from("/c/scan-records.lock"),
         holder: HolderView::Unknown,
@@ -544,7 +547,8 @@ fn lock_diag_liveness_other_host() {
     assert_eq!(liveness(&other, &host, &probe), Liveness::OtherHost);
     // This computer's name unknown: never "same computer".
     assert_eq!(liveness(&other, "", &probe), Liveness::OtherHost);
-    // The texts (PROVISIONAL wording), one per liveness.
+    // The texts (wording ratified, Brian 2026-10-21 ratification batch; the
+    // NotRunning line changed by its item 15), one per liveness.
     let line = |holder: Holder, l| {
         lock_wait_lines(&LockWaiting {
             lock_file: PathBuf::from("/c/scan-records.lock"),

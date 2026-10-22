@@ -691,7 +691,8 @@ fn receive_shown_only_when() {
     }
 }
 
-// ---- D23-6 STOP 2 (PROVISIONAL, option A: `gui-d23-6-provisional-stops`) -------------
+// ---- D23-6 STOP 2 (option A, ratified, Brian 2026-10-21 ratification batch:
+// `gui-d23-6-provisional-stops`) ------------------------------------------------
 
 /// An address read before the latest run reached Watching is not shown when
 /// Balance shows amounts again: Receive shows no address until its next

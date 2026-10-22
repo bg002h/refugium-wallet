@@ -34,7 +34,8 @@ use watch_support::*;
 
 const Z: Duration = Duration::ZERO;
 
-/// UI §12.1 item 5a: the rescan offer, verbatim (PROVISIONAL wording).
+/// UI §12.1 item 5a: the rescan offer, verbatim (wording ratified, Brian
+/// 2026-10-21 ratification batch).
 const OFFER: &str = "Refugium has no record that Bitcoin Core finished a scan of the chain for \
 this setup's wallet in this session or the last 24 hours. If a scan was cut short, amounts and \
 addresses can miss payments. A rescan scans the whole chain again: hours without \
@@ -42,7 +43,8 @@ addresses can miss payments. A rescan scans the whole chain again: hours without
 without one.";
 /// UI §12.1 item 5a, row E35: the offer's button.
 const RESCAN_LABEL: &str = "Rescan the chain";
-/// UI §12.2 "The offer note", verbatim (PROVISIONAL wording).
+/// UI §12.2 "The offer note", verbatim (wording ratified, Brian 2026-10-21
+/// ratification batch).
 const NOTE: &str = "Refugium has no record that Bitcoin Core finished a scan of the chain for \
 this setup's wallet in this session or the last 24 hours, so these amounts and addresses can \
 miss payments. Restore, step 6, offers a rescan.";
@@ -946,7 +948,8 @@ fn rescan_ruling_debug_log_never_counts() {
 
 // ---- whole-diff r2 I1: the pending line fails closed ----------------------------
 
-/// UI §12.1 rows E38 and E39: the refusal, verbatim (PROVISIONAL wording).
+/// UI §12.1 rows E38 and E39: the refusal, verbatim (wording ratified, Brian
+/// 2026-10-21 ratification batch).
 fn refusal(file: &Path, reason: &str) -> String {
     format!(
         "Refugium could not write its scan record, {}: {reason}. It did not start the scan: \
@@ -1444,7 +1447,8 @@ fn rescan_ruling_record_two_writers_no_lost_update() {
     }
 }
 
-// ---- PR D, lock diagnostics (UI erratum D24-E10, PROVISIONAL) -------------------------
+// ---- PR D, lock diagnostics (UI erratum D24-E10, ratified, Brian 2026-10-21
+// ratification batch) ------------------------------------------------------------
 
 /// The app's pause (mr-gui's `round_timers::LockPause` sleeps the same way).
 struct Sleep;
@@ -1484,7 +1488,8 @@ fn hold_lock(file: &Path) -> fs::File {
 }
 
 /// Erratum D24-E10: what step 6 adds while a write waits for the lock on
-/// `file`'s lock file, held by this process (PROVISIONAL wording).
+/// `file`'s lock file, held by this process (wording ratified, Brian
+/// 2026-10-21 ratification batch).
 fn wait_lines(file: &Path) -> Vec<String> {
     let lock = file.with_file_name("scan-records.lock");
     let me = Holder::this_process();
@@ -1514,7 +1519,8 @@ fn wait_lines(file: &Path) -> Vec<String> {
     ]
 }
 
-/// Erratum D24-E10: rows E38 and E39 after Cancel (PROVISIONAL wording).
+/// Erratum D24-E10: rows E38 and E39 after Cancel (wording ratified, Brian
+/// 2026-10-21 ratification batch).
 fn cancelled(file: &Path) -> String {
     format!(
         "Refugium did not write its scan record, {}: you cancelled the wait for its lock file. \

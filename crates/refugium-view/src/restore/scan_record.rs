@@ -13,8 +13,9 @@
 //! the run refuses (rows E38 and E39). The end's write stays silent: a lost
 //! end leaves the pending line, which gives the offer.
 //!
-//! PROVISIONAL (FOLLOWUPS `rescan-offer-provisional`): the config folder, the
-//! record's form and the lock file. The lock file's holder, the wait shown
+//! Ratified, Brian 2026-10-21 ratification batch (FOLLOWUPS
+//! `rescan-offer-provisional`): the config folder, the record's form and the
+//! lock file. The lock file's holder, the wait shown
 //! with Cancel and the network-folder note are erratum D24-E10's
 //! ([`super::lock_diag`]; FOLLOWUPS `pr-d-lock-diag-provisional`).
 
@@ -37,7 +38,8 @@ pub const RECORD_FILE: &str = "scan-records";
 /// The record file's first line.
 pub const RECORD_HEADER: &str = "refugium scan records 1";
 
-/// The lock file beside the record (whole-diff r2 I1, PROVISIONAL): every
+/// The lock file beside the record (whole-diff r2 I1, ratified, Brian
+/// 2026-10-21 ratification batch): every
 /// write holds an exclusive lock on it from its read to its read-back, so
 /// two Refugium processes never lose each other's lines.
 pub const LOCK_FILE: &str = "scan-records.lock";
@@ -52,15 +54,17 @@ pub struct Unwritable {
     /// not hold the pending line.
     pub reason: String,
     /// When the lock could not be taken: the network-folder note, when
-    /// Refugium can tell it is true (erratum D24-E10, PROVISIONAL).
+    /// Refugium can tell it is true (erratum D24-E10, ratified, Brian
+    /// 2026-10-21 ratification batch).
     pub note: Option<LockNote>,
     /// The holder pressed Cancel while the write waited for the lock
-    /// (erratum D24-E10, PROVISIONAL).
+    /// (erratum D24-E10, ratified, Brian 2026-10-21 ratification batch).
     pub cancelled: bool,
 }
 
 /// What a write tells step 6 while it waits for the lock, and how it learns
-/// that the holder pressed Cancel (erratum D24-E10, PROVISIONAL).
+/// that the holder pressed Cancel (erratum D24-E10, ratified, Brian
+/// 2026-10-21 ratification batch).
 pub trait LockWait {
     /// Who holds the lock, once the write has waited
     /// [`super::lock_diag::LOCK_WAIT_SHOW`] and again whenever it changes;
@@ -606,7 +610,8 @@ impl ConfigOs {
     }
 }
 
-/// The scan record's path (PROVISIONAL): Unix `$XDG_CONFIG_HOME/refugium/`
+/// The scan record's path (ratified, Brian 2026-10-21 ratification batch):
+/// Unix `$XDG_CONFIG_HOME/refugium/`
 /// (else `~/.config/refugium/`), macOS `~/Library/Application
 /// Support/Refugium/`, Windows `%APPDATA%\Refugium\`, then
 /// [`RECORD_FILE`]. `None` when the variable it needs is unset.
