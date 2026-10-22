@@ -315,6 +315,24 @@ export component Pill inherits Rectangle {
     }
 }
 
+// Pills that wrap onto further lines, left-aligned, 8 px apart along a line
+// and between lines [D24-E33 (14)] (Slint 1.18.1's FlexboxLayout wraps).
+// The FlexboxLayout sits in a plain rectangle that takes the width it is
+// given: a layout's width limit is the least of its children's, and the
+// pills' own would narrow the whole page (as PageIntro's 680 px would).
+export component PillRow inherits Rectangle {
+    min-height: pills.preferred-height;
+    pills := FlexboxLayout {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: self.preferred-height;
+        spacing: 8px;
+        alignment: start;
+        @children
+    }
+}
+
 // A group of pills (§8.3 step 1's detail switch): `panel` ground, 1 px
 // `line` border, radius 12 px, 4 px padding and between pills.
 export component PillGroup inherits Rectangle {

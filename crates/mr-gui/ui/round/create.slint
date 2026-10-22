@@ -5,7 +5,7 @@
 import { Theme } from "../theme.slint";
 import { ActionNotice, FocusRing, Heading, IceButton } from "../widgets.slint";
 import { ModeTab, RailStep, WizButton, WizRailStatus, WizStepState } from "../wizard/parts.slint";
-import { GuardedField, MrPanel, MrWorking, PanelView, Pill, PillGroup, RoundBridge, RoundPage, SectionTitle, SelectableNotice, SelectableText, StepHead } from "parts.slint";
+import { GuardedField, MrPanel, MrWorking, PanelView, Pill, PillGroup, PillRow, RoundBridge, RoundPage, RowTitle, SectionTitle, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeBridge, NodeOpener } from "node.slint";
 
 // One path line of a step 1 card: its text, and whether it is an heir's
@@ -67,7 +67,6 @@ export struct CrRow {
     mode-line: string,
     card-notices: [string],
     tick-notices: [string],
-    token: string,
     roles: [CrChoice],
     name: string,
     letters: [CrLetter],
@@ -85,9 +84,6 @@ export struct CrSeat {
     block-line: string,
     path: string,
     key-spoken: string,
-    letter-label: string,
-    letter: string,
-    letter-refusal: string,
     key-label: string,
     key: string,
     key-refusal: string,
@@ -160,7 +156,6 @@ export global CreateBridge {
     in-out property <[CrSeat]> seats;
     in property <bool> sibling;
     in property <string> sibling-label;
-    in property <string> letter-hint;
     in property <[string]> letter-table;
     // Step 2 (D24-E23): the cleared-keys notice, the glance card, the letter
     // help, and the letter table's disclosure (its state for the session).
@@ -240,7 +235,6 @@ export global CreateBridge {
     callback set-name(int, string);
     callback toggle-letter(int, string);
     callback set-heir-card(int, string);
-    callback set-seat-letter(int, string);
     callback choose-seed(int, string);
     callback copy-glance();
     callback set-sibling(bool);
@@ -486,6 +480,8 @@ component Step1 inherits VerticalLayout {
     }
     VerticalLayout {
         spacing: 18px;
+        // The cleared-keys notice, under the intro (§8.3, D24-E23).
+        if CreateBridge.cleared-notice != "": create-cleared-notice := SelectableNotice { text: CreateBridge.cleared-notice; }
         if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
         // The detail switch: a pill group (§8.3 "Step 1's cards").
         VerticalLayout {
@@ -553,9 +549,8 @@ component Step1 inherits VerticalLayout {
         if CreateBridge.advanced: VerticalLayout {
             spacing: 8px;
             Muted { text: "Slot table"; }
-            HorizontalLayout {
-                spacing: 8px;
-                alignment: start;
+            // Wrapping as every pill row does (D24-E33 (14)).
+            PillRow {
                 for s in CreateBridge.slot-tables: Pill {
                     label: s.label;
                     chosen: s.selected;
@@ -568,6 +563,261 @@ component Step1 inherits VerticalLayout {
     }
 }
 
+// The quiet Remove of a person card (§8.3 "Step 2's page"): text with no
+// border or ground at rest, `button-hover` on hover, a 44 px target, the
+// focus ring.
+component QuietButton inherits Rectangle {
+    in property <string> label;
+    in property <string> spoken;
+    in property <bool> enabled: true;
+    in property <string> reason;
+    callback clicked;
+    min-height: Theme.min-target;
+    min-width: Theme.min-target;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: 10px;
+    background: touch.has-hover && root.enabled ? Theme.button-hover : transparent;
+    accessible-role: button;
+    accessible-label: root.spoken != "" ? root.spoken : root.label;
+    accessible-enabled: root.enabled;
+    accessible-description: root.enabled ? "" : root.reason;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    opacity: root.enabled ? 1 : 0.5;
+    forward-focus: focus;
+    focus := FocusScope {
+        x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                if (root.enabled) { root.clicked(); }
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        clicked => { focus.focus(); if (root.enabled) { root.clicked(); } }
+        mouse-cursor: root.enabled ? pointer : not-allowed;
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        Text {
+            text: root.label;
+            vertical-alignment: center;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
+            accessible-role: none;
+        }
+    }
+    if focus.has-focus: FocusRing {
+        x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
+        radius: 10px;
+    }
+}
+
+// "Your setup at a glance" (§8.3 "Step 2's page", item 1, P-18c): one row
+// per seat in the concept's seat table's columns [D24-E33 (13)]; not
+// selectable blocks; "Copy" puts its text on the clipboard (R-8).
+component GlanceCard inherits Rectangle {
+    background: Theme.panel;
+    border-width: 1px;
+    border-color: Theme.line;
+    border-radius: 16px;
+    VerticalLayout {
+        padding: 20px;
+        spacing: 12px;
+        SectionTitle { text: "Your setup at a glance"; }
+        Rectangle {
+            min-height: table.preferred-height;
+            table := VerticalLayout {
+                // Seed 64 px; Seat, Spends, Held by 2 : 1.4 : 2 of the rest,
+                // 16 px between columns.
+                property <length> rest: self.width - 112px;
+                property <length> seat-w: self.rest * 2 / 5.4;
+                property <length> spends-w: self.rest * 1.4 / 5.4;
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: self.preferred-height;
+                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 16px;
+                    for h[i] in ["SEAT", "SPENDS", "SEED", "HELD BY"]: Text {
+                        width: i == 2 ? 64px : i == 1 ? table.spends-w : table.seat-w;
+                        text: h;
+                        font-family: Theme.body;
+                        font-size: 12px;
+                        letter-spacing: 1.44px;
+                        color: Theme.caption;
+                        wrap: word-wrap;
+                    }
+                }
+                for r in CreateBridge.glance-rows: HorizontalLayout {
+                    spacing: 16px;
+                    Text { width: table.seat-w; text: r.seat; font-family: Theme.body; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
+                    Text { width: table.spends-w; text: r.spends; font-family: Theme.body; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
+                    Text { width: 64px; text: r.seed; font-family: Theme.body; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
+                    Text { width: table.seat-w; text: r.held-by; font-family: Theme.body; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
+                }
+            }
+        }
+        Muted { text: CreateBridge.glance-sentence; }
+        HorizontalLayout {
+            alignment: start;
+            IceButton {
+                label: "Copy";
+                spoken: "Copy Your setup at a glance";
+                clicked => { CreateBridge.copy-glance(); }
+            }
+        }
+    }
+}
+
+// "Show the letter table" (§8.3 "Step 2's page", item 2, P-10): a button
+// spoken as one that can expand; open, mr's seed-letter table verbatim. Its
+// state is the session's (CreateBridge.letter-table-open, R-10); no call.
+component LetterTableDisclosure inherits VerticalLayout {
+    spacing: 8px;
+    HorizontalLayout {
+        alignment: start;
+        IceButton {
+            label: CreateBridge.letter-table-open ? "Hide the letter table" : "Show the letter table";
+            expandable: true;
+            expanded: CreateBridge.letter-table-open;
+            clicked => { CreateBridge.letter-table-open = !CreateBridge.letter-table-open; }
+        }
+    }
+    if CreateBridge.letter-table-open: VerticalLayout {
+        for l in CreateBridge.letter-table: Mono { text: l; }
+    }
+}
+
+// One person's card (§8.3 "Step 2's page", item 2): the row title and the
+// quiet Remove; Role and its pills; Name; the ticks (not on an Executor's
+// row) with their gate notices; an heir's card mode and its line.
+component PersonCard inherits Rectangle {
+    in property <CrRow> person;
+    border-radius: 12px;
+    background: Theme.panel;
+    border-width: 1px;
+    border-color: Theme.line;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 8px;
+            RowTitle {
+                text: root.person.title;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            QuietButton {
+                label: "Remove";
+                spoken: root.person.remove-spoken;
+                enabled: CreateBridge.inputs-enabled;
+                reason: CreateBridge.inputs-reason;
+                clicked => { CreateBridge.remove-participant(root.person.id); }
+            }
+        }
+        Muted { text: "Role"; }
+        PillRow {
+            for r in root.person.roles: Pill {
+                label: r.label;
+                chosen: r.selected;
+                enabled: CreateBridge.inputs-enabled;
+                reason: CreateBridge.inputs-reason;
+                picked => { CreateBridge.set-role(root.person.id, r.value); }
+            }
+        }
+        GuardedField {
+            label: "Name";
+            // A name, not a value (§5.2).
+            font-family: Theme.body;
+            enabled: CreateBridge.inputs-enabled;
+            text: root.person.name;
+            edited(t) => { CreateBridge.set-name(root.person.id, t); }
+        }
+        if !root.person.is-executor: Muted { text: "Seeds this person keeps"; }
+        // The seed letters in as many rows as the width needs, 60 px a
+        // letter (its 44 px target and the 16 px gap): one row ran past a
+        // 1176 px window's edge (walk1 N-8). The rows sit in a plain
+        // rectangle with its own minimum width, so they follow the width
+        // they are given instead of setting it.
+        // The seed letters in as many lines as the width needs, a 60 px cell a
+        // letter (its 44 px target and the 16 px gap; walk1 N-8), lines 8 px
+        // apart. One repeater over the letters, each tick placed by its
+        // index: a tick keeps its element (and the focus) when it is toggled
+        // (walk1 M-1).
+        if !root.person.is-executor: Rectangle {
+            property <int> per-row: max(1, floor((self.width + 16px) / 60px));
+            min-width: 44px;
+            min-height: ceil(root.person.letters.length / self.per-row) * 52px - 8px;
+            for l[i] in root.person.letters: TickBox {
+                x: mod(i, parent.per-row) * 60px;
+                y: floor(i / parent.per-row) * 52px;
+                width: max(44px, self.preferred-width);
+                height: 44px;
+                label: l.letter;
+                checked: l.on;
+                enabled: CreateBridge.inputs-enabled;
+                reason: CreateBridge.inputs-reason;
+                toggled => { CreateBridge.toggle-letter(root.person.id, l.letter); }
+            }
+        }
+        // The seeds, letter and heir texts under the row's ticks (one per
+        // failing item, D24-E32 (7)).
+        for n in root.person.tick-notices: create-gate-notice := SelectableNotice { text: n; }
+        if root.person.is-heir: VerticalLayout {
+            spacing: 10px;
+            Muted { text: "How this heir's card is kept"; }
+            PillRow {
+                for m in root.person.modes: Pill {
+                    label: m.label;
+                    chosen: m.selected;
+                    enabled: CreateBridge.inputs-enabled;
+                    reason: CreateBridge.inputs-reason;
+                    picked => { CreateBridge.set-heir-card(root.person.id, m.value); }
+                }
+            }
+            // The chosen mode's line (P-9; none while no pill is chosen,
+            // D24-E33 (8)).
+            if root.person.mode-line != "": Text {
+                text: root.person.mode-line;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+// One seat's block (§8.3 "Step 2's page", item 3): its name and Spends, one
+// seed pill per letter ticked in any kit; Guided's disabled-letter reasons
+// one line each [D24-E33 (9)]; its gate notice.
+component SeatPicker inherits VerticalLayout {
+    in property <CrSeat> seat;
+    in property <int> index;
+    spacing: 8px;
+    RowTitle { text: root.seat.name; }
+    Muted { text: root.seat.spends; }
+    if root.seat.choices.length == 0: Muted { text: "Tick a seed letter for a person above first."; }
+    PillRow {
+        for c in root.seat.choices: Pill {
+            label: c.label;
+            spoken: c.spoken;
+            chosen: c.chosen;
+            enabled: c.enabled && CreateBridge.inputs-enabled;
+            reason: c.enabled ? CreateBridge.inputs-reason : c.reason;
+            picked => { CreateBridge.choose-seed(root.index, c.letter); }
+        }
+    }
+    for r in root.seat.disabled-reasons: Muted { text: r; }
+    if root.seat.seat-notice != "": create-gate-notice := SelectableNotice { text: root.seat.seat-notice; }
+}
+
 component Step2 inherits VerticalLayout {
     StepHead {
         kicker: CreateBridge.kicker;
@@ -577,100 +827,37 @@ component Step2 inherits VerticalLayout {
     }
     VerticalLayout {
         spacing: 18px;
+        if CreateBridge.cleared-notice != "": create-cleared-notice := SelectableNotice { text: CreateBridge.cleared-notice; }
         if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
-        for row in CreateBridge.rows: Rectangle {
-            border-radius: 12px;
-            background: Theme.panel;
-            border-width: 1px;
-            border-color: Theme.line;
-            VerticalLayout {
-                padding: 16px;
-                spacing: 10px;
-                HorizontalLayout {
-                    spacing: 8px;
-                    alignment: start;
-                    Text { text: row.token; font-family: Theme.mono; color: Theme.text-muted; vertical-alignment: center; }
-                    for r in row.roles: ModeTab {
-                        label: r.label;
-                        active: r.selected;
-                        enabled: CreateBridge.inputs-enabled;
-                        picked => { CreateBridge.set-role(row.id, r.value); }
-                    }
-                    IceButton { label: "Remove"; enabled: CreateBridge.inputs-enabled; clicked => { CreateBridge.remove-participant(row.id); } }
-                }
-                GuardedField {
-                    label: "Name";
-                    // A name, not a value (§5.2).
-                    font-family: Theme.body;
-                    enabled: CreateBridge.inputs-enabled;
-                    text: row.name;
-                    edited(t) => { CreateBridge.set-name(row.id, t); }
-                }
-                Muted { text: "Seeds this kit holds"; }
-                // The seed letters in as many rows as the width needs, 60 px a
-                // letter (its 44 px target and the 16 px gap): one row ran past
-                // a 1176 px window's edge (walk1 N-8). The rows sit in a plain
-                // rectangle with its own minimum width, so they follow the width
-                // they are given instead of setting it.
-                Rectangle {
-                    min-width: 44px;
-                    min-height: letter-rows.preferred-height;
-                    letter-rows := VerticalLayout {
-                        property <int> per-row: max(1, floor((self.width + 16px) / 60px));
-                        x: 0px;
-                        y: 0px;
-                        width: parent.width;
-                        height: self.preferred-height;
-                        spacing: 8px;
-                        for c in ceil(row.letters.length / letter-rows.per-row): HorizontalLayout {
-                            alignment: start;
-                            for l[i] in row.letters: HorizontalLayout {
-                                // Only this row's letters take room, each with
-                                // its gap.
-                                property <bool> here: i >= c * letter-rows.per-row
-                                    && i < (c + 1) * letter-rows.per-row;
-                                padding-right: here && i + 1 < (c + 1) * letter-rows.per-row ? 16px : 0px;
-                                if here: TickBox {
-                                    label: l.letter;
-                                    checked: l.on;
-                                    enabled: CreateBridge.inputs-enabled;
-                                    reason: CreateBridge.inputs-reason;
-                                    toggled => { CreateBridge.toggle-letter(row.id, l.letter); }
-                                }
-                            }
-                        }
-                    }
-                }
-                if row.is-heir: HorizontalLayout {
-                    spacing: 8px;
-                    alignment: start;
-                    for m in row.modes: ModeTab {
-                        label: m.label;
-                        active: m.selected;
-                        enabled: CreateBridge.inputs-enabled;
-                        picked => { CreateBridge.set-heir-card(row.id, m.value); }
-                    }
-                }
-            }
+        GlanceCard { }
+        Text {
+            text: "Add each person who keeps a seed, starting with yourself. Pick their role and type their name.";
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        Muted { text: CreateBridge.letter-help; }
+        LetterTableDisclosure { }
+        for row in CreateBridge.rows: VerticalLayout {
+            spacing: 8px;
+            PersonCard { person: row; }
+            // The role and second-Creator texts under the row's card.
+            for n in row.card-notices: create-gate-notice := SelectableNotice { text: n; }
         }
         HorizontalLayout {
             alignment: start;
             IceButton { label: "Add a participant"; enabled: CreateBridge.inputs-enabled; clicked => { let id = CreateBridge.add-participant(); } }
         }
-        for seat[i] in CreateBridge.seats: VerticalLayout {
-            spacing: 4px;
-            GuardedField {
-                label: seat.letter-label;
-                enabled: CreateBridge.inputs-enabled;
-                text <=> seat.letter;
-                edited(t) => { CreateBridge.set-seat-letter(i, t); }
-            }
-            if seat.letter-refusal != "": create-letter-refusal := SelectableNotice { text: seat.letter-refusal; }
+        Text {
+            text: "Choose the seed that fills each seat.";
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
         }
-        Muted { text: CreateBridge.letter-hint; }
-        VerticalLayout {
-            for l in CreateBridge.letter-table: Mono { text: l; }
-        }
+        for seat[i] in CreateBridge.seats: SeatPicker { seat: seat; index: i; }
+        // The other-cards tick, at step 2 until S8 moves it to step 3.
         TickBox {
             label: CreateBridge.sibling-label;
             checked: CreateBridge.sibling;
