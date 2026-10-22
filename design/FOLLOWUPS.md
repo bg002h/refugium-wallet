@@ -1207,6 +1207,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: ownerless
 - Source: review r3, `design/agent-reports/walk2-pr1-spec-r3.md` (full text there); I-1 folded by the coordinator (fix text verbatim).
 - M-1: U1's "`server=1` in its `bitcoin.conf`" route loops for an app user whose `settings.json` holds `server` false (settings.json wins; `optionsmodel.cpp` L216-217, L679-683); fails closed; if reworded, put the checkbox route first.
+- N-1 (review r4, `design/agent-reports/walk2-pr1-spec-r4.md`): the two header lines the r3 fold changed are not rewrapped (102 and 124 chars).
 
 ## walk2-pr1-spec-r2-deferred-minors
 
