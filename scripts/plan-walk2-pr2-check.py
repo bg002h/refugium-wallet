@@ -13,7 +13,7 @@ Standard library only. From the repo root:
              row is one sentence, and each of its cells longer than 60 characters adds
              its own) holds a quote of the coverage map (design/PLAN_walk2_pr2-coverage.tsv);
              every quote occurs in its spec file; every target is a RED row of the
-             plan, or an owner tag (OP-n, R-n, not-this-plan: <owner>, rationale, header,
+             plan, or an owner tag (R-n, not-this-plan: <owner>, rationale, header,
              provisional, existing:<test in the tree>); every RED row is named by a line.
   impact     the spec header's "Build impact (walk-2 PR 2)" items 1 to 7 each have a
              closure row naming a step the plan defines, whose GREEN commit closes it.
@@ -41,12 +41,16 @@ Standard library only. From the repo root:
              and in the plan verbatim.
   readings   R-1 and R-2 cite the brief's adopted M-1 and M-2 with their fix texts; every
              R-n cited is defined.
-  open points  OP-1 to OP-n numbered without a gap, each with a recommendation and the
-             steps it STOPs, each such step citing it in its opening paragraph; every
-             OP-n cited is defined.
+  e33        erratum D24-E33 (the open points' decisions): the spec's header holds its
+             items (1) to (17); "Open points, decided by D24-E33" maps OP-1 to OP-17, in
+             order, each to its own item, the steps that build it and at least one RED
+             row; each such step cites that item in its opening paragraph; every D24-E33
+             item the plan cites is in the spec; every OP-n the plan cites is mapped.
   facts      Theme.caption is #8FA8C8 and its contrast is §5.1's; the fonts the roles use
-             are shipped; Plex Sans's natural line height is 1.3 em (OP-5); the check mark's
-             path; the BIP-39 block words the rows use (from the registry's bip39 2.2.2).
+             are shipped; Plex Sans's natural line height is 1.3 em (D24-E33 (5)); the check
+             mark's path; the BIP-39 block words the rows use (from the registry's bip39
+             2.2.2); mr's preset descriptions the cards speak (from the cargo git checkout of
+             mnemonic-refugium 922027fe); Slint 1.18.1's FlexboxLayout (D24-E33 (14)).
 
 Not covered (a reviewer's): whether a row's Expected is what the spec means, beyond the
 quoted texts and the modelled rules; whether a witness line's state truly shows its
@@ -280,7 +284,7 @@ def check_coverage(o, root, plan_text, tsv):
         o.ok(f"coverage: every one of {len(sents)} sentences in {len(REGIONS)} regions has a map line")
     red = {name for name, _ in plan_rows(plan_text)}
     existing = tree_tests(root)
-    tag = re.compile(r"^(OP-\d+|R-\d+|not-this-plan: .+|rationale|header|provisional|existing:[a-z0-9_]+)$")
+    tag = re.compile(r"^(R-\d+|not-this-plan: .+|rationale|header|provisional|existing:[a-z0-9_]+)$")
     unknown = 0
     named = set()
     for n, f, sec, quote, target in rows:
@@ -290,9 +294,6 @@ def check_coverage(o, root, plan_text, tsv):
             elif tag.match(t):
                 if t.startswith("existing:") and t[9:] not in existing:
                     o.bad(f"coverage map line {n}: {t} is not a test function in the tree")
-                    unknown += 1
-                if t.startswith("OP-") and f"**{t}**" not in plan_text:
-                    o.bad(f"coverage map line {n}: {t} is not an open point of the plan")
                     unknown += 1
                 if t.startswith("R-") and f"**{t}**" not in plan_text:
                     o.bad(f"coverage map line {n}: {t} is not a reading of the plan")
@@ -655,7 +656,7 @@ def m_notice(events, mutant=None):
             state = None if mutant != "kept-after-open" else state
             order = [] if mutant != "kept-after-open" else order
         elif e[0] == "s1":
-            if e[1] or mutant == "any-change":
+            if e[1] or mutant == "any-change" or (mutant == "any-step1-replaces" and state is not None):
                 state, order = "step1", []
         else:
             if not e[1] and mutant != "any-change":
@@ -813,6 +814,20 @@ CARD_LINES = {
     "3of5-2heirs": ["Any 3 of 5 keys: any time", "Heir 1 alone: <W> after each deposit", "Heir 2 alone: from <D>"],
 }
 HEIR1 = "Heir 1's wait starts again with each deposit: the key holders must move each deposit within <W>, or heir 1 can spend it."
+CARD_BLURBS = {
+    "owner-heir": "One seed for you, one for your heir. Simple, and a good first setup.",
+    "2of3-heir": "Any two of three keys spend. An heir steps in if the keys are lost.",
+    "3of5-2heirs": "Five key holders, and two heirs with different waits.",
+}
+# mr's preset descriptions (TEMPLATE_PRESETS' third field, mr-codec 922027fe
+# `crates/mr-codec/src/app/create.rs` L82-113; each `-tr` form's is its `wsh` form's;
+# re-read by check_facts when the cargo git checkout is present).
+PRESET_DESC = {
+    "owner-heir": "the owner spends any time, the heir after the epoch deadline",
+    "2of3-heir": "2-of-3, or the heir after the deadline",
+    "3of5-2heirs": "3-of-5, or heir 1 after older(65535) (per UTXO: the quorum refreshes each within about 410 days), "
+                   "or heir 2 after the deadline",
+}
 
 
 def m_card(name, dating, mutant=None):
@@ -823,7 +838,10 @@ def m_card(name, dating, mutant=None):
     d = D_LIVE if dating == "live" else D_NONE
     lines = [l.replace("<D>", d).replace("<W>", W) for l in CARD_LINES[base]]
     note = HEIR1.replace("<W>", W) if (base == "3of5-2heirs" or mutant == "heir-note-all") else None
-    return (title, lines, note)
+    parts = [CARD_BLURBS[base]] + lines + ([note] if note and mutant != "spoken-no-heir-note" else [])
+    parts.append(PRESET_DESC[base])
+    spoken = (" " if mutant == "spoken-space-joined" else "\n").join(parts)
+    return (title, lines, note, spoken)
 
 
 def m_per_row(width, mutant=None):
@@ -832,6 +850,15 @@ def m_per_row(width, mutant=None):
 
 
 OWNER_HEIR_ROWS = [("Creator", "Ann", "B"), ("Heir", "Ben", "P")]
+# The two spoken descriptions the plan's step1_preset_cards row pins (`Dating::Unknown`),
+# written out here, not built by the model.
+SPOKEN_OH = ("One seed for you, one for your heir. Simple, and a good first setup.\nYou: any time\n"
+             "Your heir: from block 1,260,000\nthe owner spends any time, the heir after the epoch deadline")
+SPOKEN_35 = ("Five key holders, and two heirs with different waits.\nAny 3 of 5 keys: any time\n"
+             "Heir 1 alone: 409 days after each deposit\nHeir 2 alone: from block 1,260,000\n"
+             "Heir 1's wait starts again with each deposit: the key holders must move each deposit within 409 days, "
+             "or heir 1 can spend it.\n3-of-5, or heir 1 after older(65535) (per UTXO: the quorum refreshes each "
+             "within about 410 days), or heir 2 after the deadline")
 MUTANT_ROWS = [
     # (row, model, cases [(args, expected)], mutants, plan values that must occur in the row)
     ("step2_starts_with_one_creator", m_start, [((), (1, "Creator", "Tick the seeds Creator keeps, or remove them."))],
@@ -893,10 +920,15 @@ MUTANT_ROWS = [
       (([("s2", [1]), ("s2", [0]), ("s1", True)],), STEP1_NOTICE),
       (([("s1", True), ("s2", [0])],), STEP1_NOTICE),
       (([("s2", [1]), ("open3",)],), None),
-      (([("s2", [])],), None)],
-     ["change-order", "step2-replaces", "kept-after-open", "any-change"],
+      (([("s2", [])],), None),
+      (([("s2", [0]), ("s2", [1]), ("s1", False)],),
+       "A change cleared the key record of Owner, Heir at step 3: paste each again there.")],
+     ["change-order", "step2-replaces", "kept-after-open", "any-change", "any-step1-replaces"],
      ["of Heir at step 3", "of Owner, Heir at step 3", STEP1_NOTICE, "`open_step(3)` → `None`",
-      "(no key typed): seat 1 chooses O → `None`"]),
+      "(no key typed): seat 1 chooses O → `None`",
+      "seat 0 chooses C and seat 1 chooses O",
+      "(a step 1 change; both key fields show the Cleared text, none holds text) → still "
+      "\"A change cleared the key record of Owner, Heir at step 3: paste each again there.\""]),
     ("step2_glance", m_glance,
      [(("before", "Guided"), ([("Owner", "Alone, any time", "not chosen", "nobody yet"),
                               ("Heir", "Alone, from block 1,260,000", "not chosen", "nobody yet")], GLANCE_G,
@@ -965,17 +997,25 @@ MUTANT_ROWS = [
       "\"Back to People and roles\", \"Continue to Check and mint\" enabled, no reason", "\"Continue to Plate plan\"",
       "\"Back to Check and mint\", no primary", "Pick a shape for this setup first."]),
     ("step1_preset_cards", m_card,
-     [(("owner-heir", "none"), ("Owner and heir", ["You: any time", "Your heir: from block 1,260,000"], None)),
-      (("2of3-heir", "none"), ("2-of-3 and heir", ["Any 2 of 3 keys: any time", "Your heir: from block 1,260,000"], None)),
+     [(("owner-heir", "none"), ("Owner and heir", ["You: any time", "Your heir: from block 1,260,000"], None,
+                                SPOKEN_OH)),
+      (("2of3-heir", "none"), ("2-of-3 and heir", ["Any 2 of 3 keys: any time", "Your heir: from block 1,260,000"], None,
+                               "Any two of three keys spend. An heir steps in if the keys are lost.\n"
+                               "Any 2 of 3 keys: any time\nYour heir: from block 1,260,000\n"
+                               "2-of-3, or the heir after the deadline")),
       (("3of5-2heirs", "none"), ("3-of-5 and two heirs", ["Any 3 of 5 keys: any time",
                                  "Heir 1 alone: 409 days after each deposit", "Heir 2 alone: from block 1,260,000"],
-                                 HEIR1.replace("<W>", W))),
-      (("owner-heir-tr", "none"), ("Owner and heir (taproot)", ["You: any time", "Your heir: from block 1,260,000"], None)),
+                                 HEIR1.replace("<W>", W), SPOKEN_35)),
+      (("owner-heir-tr", "none"), ("Owner and heir (taproot)", ["You: any time", "Your heir: from block 1,260,000"], None,
+                                   SPOKEN_OH)),
       (("owner-heir", "live"), ("Owner and heir", ["You: any time", "Your heir: from block 1,260,000, about Oct 2042"],
-                                None))],
-     ["no-taproot", "heir-note-all", "name-as-title"],
+                                None, "One seed for you, one for your heir. Simple, and a good first setup.\n"
+                                "You: any time\nYour heir: from block 1,260,000, about Oct 2042\n"
+                                "the owner spends any time, the heir after the epoch deadline"))],
+     ["no-taproot", "heir-note-all", "name-as-title", "spoken-no-heir-note", "spoken-space-joined"],
      ["\"Owner and heir (taproot)\"", "\"Heir 1 alone: 409 days after each deposit\"",
-      "\"Your heir: from block 1,260,000, about Oct 2042\"", HEIR1.replace("<W>", W)]),
+      "\"Your heir: from block 1,260,000, about Oct 2042\"", HEIR1.replace("<W>", W),
+      SPOKEN_OH.replace("\n", "\\n"), SPOKEN_35.replace("\n", "\\n")]),
     ("create_step1_cards_per_row", m_per_row,
      [((536,), 2), ((535,), 1), ((812,), 3), ((811,), 2), ((1546,), 3)],
      ["no-plus-16", "max-2"], ["W 536 → 2 cards a row, 535 → 1, 812 → 3, 811 → 2", "at 1890, 3 per row"]),
@@ -1150,6 +1190,7 @@ TEXT_QUOTES = [
     "Owner and heir", "2-of-3 and heir", "3-of-5 and two heirs",
     "In Guided each seat has its own seed.", "Who can spend, and when?", "Who holds each seat?",
     "Check, then mint the card", "What each kit gets", "Key record",
+    "mr: `--heir-card` value 1: the executor names no helper role (the run declares no helper role)",
 ]
 
 
@@ -1193,41 +1234,85 @@ def check_readings(o, plan_text):
         o.ok(f"readings: R-1 and R-2 carry the brief's M-1 and M-2; {len(defined)} readings, every cited one defined")
 
 
-def check_open_points(o, plan_text):
-    """OP-1 to OP-n: each defined once in "Open points", with a recommendation and the
-    step(s) it STOPs; numbered without a gap; every OP cited is defined; and each step a
-    definition names cites that OP in its own section's first paragraph (so the
-    implementer meets the STOP where it applies)."""
-    sec = section(plan_text, "## Open points") or ""
-    items = re.findall(r"^- \*\*(OP-(\d+))\*\* \(([^)]*)\)(.*?)(?=^- \*\*OP-|\Z)", sec, re.M | re.S)
-    nums = [int(n) for _, n, _, _ in items]
+E33_ITEMS = 17
+CITE = re.compile(r"D24-E33 ((?:\(\d+\)(?:,? and |, | to )?)+)")
+
+
+def e33_cited(text):
+    """The D24-E33 item numbers a text cites: "D24-E33 (8), (9) and (16)" or "(1) to (6)"."""
+    out = set()
+    for m in CITE.finditer(text):
+        nums = [int(n) for n in re.findall(r"\((\d+)\)", m.group(1))]
+        seps = re.findall(r"\)(,? and |, | to )\(", m.group(1))
+        out.update(nums)
+        for k, sep in enumerate(seps):
+            if sep == " to ":
+                out.update(range(nums[k], nums[k + 1] + 1))
+    return out
+
+
+def check_e33(o, root, plan_text):
+    """Erratum D24-E33 decides OP-1 to OP-17: the spec holds its items; the plan's
+    "Open points, decided by D24-E33" maps each OP-n to item (n), the steps that build it
+    and its rows; each such step cites the item in its opening paragraph; every item the
+    plan cites exists; every OP-n the plan cites is mapped."""
+    spec = read(root, UI)
     bad = 0
-    if nums != list(range(1, len(nums) + 1)):
-        o.bad(f"open points: numbered {nums}, not 1 to {len(nums)}")
+    i = spec.find("**Walk-2 PR 2's open points: erratum D24-E33**")
+    j = spec.find("**Build impact (walk-2 PR 2)**", i)
+    if i < 0 or j < 0:
+        o.bad("e33: the spec header has no erratum D24-E33 before 'Build impact (walk-2 PR 2)'")
+        return
+    items = {int(n) for n in re.findall(r"^> (?:D24-E33 )?\((\d+)\) \(OP-", spec[i:j], re.M)}
+    if items != set(range(1, E33_ITEMS + 1)):
+        o.bad(f"e33: the spec's D24-E33 holds items {sorted(items)}, not 1 to {E33_ITEMS}")
+        bad += 1
+    body = spec[j:]
+    marked = {int(n) for n in re.findall(r"\[D24-E33 \((\d+)\)\]", body)}
+    if marked != set(range(1, E33_ITEMS + 1)):
+        o.bad(f"e33: the spec's text marks items {sorted(marked)} [D24-E33 (n)], not 1 to {E33_ITEMS}")
+        bad += 1
+    cited = e33_cited(plan_text)
+    for n in sorted(cited - items):
+        o.bad(f"e33: the plan cites D24-E33 ({n}), which the spec's D24-E33 does not hold")
+        bad += 1
+    sec = section(plan_text, "## Open points, decided by D24-E33") or ""
+    found = re.findall(r"^- \*\*OP-(\d+)\*\* → D24-E33 \((\d+)\) \(([^)]*)\)(.*?)(?=^- \*\*OP-|\Z)", sec, re.M | re.S)
+    nums = [int(a) for a, _, _, _ in found]
+    if nums != list(range(1, E33_ITEMS + 1)):
+        o.bad(f"e33: 'Open points, decided by D24-E33' maps OP {nums}, not 1 to {E33_ITEMS}")
         bad += 1
     steps = dict(step_sections(plan_text))
-    for op, n, where, body in items:
-        if "Recommendation" not in body:
-            o.bad(f"open points: {op} gives no recommendation")
+    red = {name for name, _ in plan_rows(plan_text)}
+    for a, b, where, rest in found:
+        if a != b:
+            o.bad(f"e33: OP-{a} maps to D24-E33 ({b}), not ({a})")
             bad += 1
         for st in re.findall(r"S\d", where):
+            first = steps[st].split("\n\n")[1] if st in steps and steps[st].count("\n\n") else ""
             if st not in steps:
-                o.bad(f"open points: {op} names step {st}, which the plan does not define")
+                o.bad(f"e33: OP-{a} names step {st}, which the plan does not define")
                 bad += 1
-            elif not re.search(rf"\b{op}\b", steps[st].split("\n\n")[1] if steps[st].count("\n\n") else ""):
-                o.bad(f"open points: {op} STOPs {st}, whose opening paragraph does not cite it")
+            elif int(b) not in e33_cited(norm(first)):
+                o.bad(f"e33: OP-{a} → D24-E33 ({b}) names {st}, whose opening paragraph does not cite it")
                 bad += 1
-    cited = set(re.findall(r"\bOP-\d+\b", plan_text))
-    for c in sorted(cited - {op for op, _, _, _ in items}):
-        o.bad(f"open points: {c} is cited but not defined")
+        rows = re.findall(r"`([a-z][a-z0-9_]*)`", rest.split("Row")[-1]) if "Row" in rest else []
+        if not rows or any(r not in red for r in rows):
+            o.bad(f"e33: OP-{a}'s rows {rows} are not all RED rows of the plan")
+            bad += 1
+    defined = {f"OP-{a}" for a, _, _, _ in found}
+    for c in sorted(set(re.findall(r"\bOP-\d+\b", plan_text)) - defined):
+        o.bad(f"e33: {c} is cited but not mapped")
         bad += 1
     if not bad:
-        o.ok(f"open points: OP-1 to OP-{len(nums)} each defined with a recommendation and cited by the steps they STOP")
+        o.ok(f"e33: the spec's D24-E33 holds items (1) to ({E33_ITEMS}), each marked in its text; OP-1 to "
+             f"OP-{E33_ITEMS} each map to their item, the steps that cite it and their rows; the plan's "
+             f"{len(cited)} cited items exist")
 
 
 def check_facts(o, root):
     """Facts the plan states about the tree, measured: the kicker colour token, the shipped
-    font weights the roles use, Plex Sans's natural line height (OP-5), the check mark's
+    font weights the roles use, Plex Sans's natural line height (D24-E33 (5)), the check mark's
     path, the contrast figures §5.1 gives for #8FA8C8, and the block words the rows use."""
     import struct
     theme = read(root, "crates/mr-gui/ui/theme.slint")
@@ -1266,7 +1351,7 @@ def check_facts(o, root):
     upm = struct.unpack(">H", tables["head"][18:20])[0]
     asc, desc, gap = struct.unpack(">hhh", tables["hhea"][4:10])
     if (asc - desc + gap) / upm != 1.3:
-        o.bad(f"facts: Plex Sans's natural line height is {(asc - desc + gap) / upm} em, not 1.3 (OP-5)")
+        o.bad(f"facts: Plex Sans's natural line height is {(asc - desc + gap) / upm} em, not 1.3 (D24-E33 (5))")
         bad += 1
     if 'check: "M5 12l5 5 9-10"' not in read(root, "crates/mr-gui/ui/wizard/parts.slint"):
         o.bad("facts: WizIcons.check is not M5 12l5 5 9-10")
@@ -1282,9 +1367,28 @@ def check_facts(o, root):
                 bad += 1
     else:
         print("NOTE facts: no registry copy of bip39 2.2.2: the block words are not re-read")
+    src = glob.glob(os.path.expanduser("~/.cargo/git/checkouts/mnemonic-refugium-*/922027f/crates/mr-codec/src/app/create.rs"))
+    if src:
+        text = open(src[0]).read()
+        for name, desc in PRESET_DESC.items():
+            for n in (name, name + "-tr"):
+                m = re.search(r'\(\s*"' + re.escape(n) + r'",\s*"[^"]*",\s*"([^"]*)",\s*\)', text)
+                if not m or m.group(1) != desc:
+                    o.bad(f"facts: mr's description of {n} is {m.group(1) if m else None!r}, not {desc!r}")
+                    bad += 1
+    else:
+        print("NOTE facts: no cargo git checkout of mnemonic-refugium 922027fe: mr's descriptions are not re-read")
+    be = glob.glob(os.path.expanduser("~/.cargo/registry/src/*/i-slint-compiler-1.18.1/builtin_elements.rs"))
+    if be:
+        if "Use `FlexboxLayout` when the items should wrap" not in open(be[0]).read():
+            o.bad("facts: Slint 1.18.1's builtin_elements.rs has no wrapping FlexboxLayout (D24-E33 (14))")
+            bad += 1
+    else:
+        print("NOTE facts: no registry copy of i-slint-compiler 1.18.1: FlexboxLayout is not re-read")
     if not bad:
         o.ok("facts: Theme.caption #8FA8C8 (8.07, 5.90, 7.42:1 on ground, glow, panel); the role fonts shipped; "
-             "Plex Sans line height 1.3 em; the check mark path; the block words")
+             "Plex Sans line height 1.3 em; the check mark path; the block words; mr's preset descriptions; "
+             "Slint 1.18.1's FlexboxLayout")
 
 
 def main():
@@ -1320,7 +1424,7 @@ def main():
     check_witnesses(o, a.root, plan_text, a.wit)
     check_quotes(o, a.root, plan_text)
     check_readings(o, plan_text)
-    check_open_points(o, plan_text)
+    check_e33(o, a.root, plan_text)
     check_facts(o, a.root)
     print(f"plan-walk2-pr2-check: {o.passes} passed, {o.fails} failed")
     return 1 if o.fails else 0

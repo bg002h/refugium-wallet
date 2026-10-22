@@ -36,7 +36,7 @@ S4	round_type_roles	(section-20) Restore's titles left at 20 px	every `PageTitle
 S4	round_type_roles	(mono-name) the Name field in Plex Mono	step 2's Name field's text Plex Sans
 S4	round_type_roles	(mono-status) the state name in Plex Mono	the status bar's state name Plex Sans 14 px 500 `text`
 S4	round_type_roles	(muted-kicker) the kicker `text-muted`	the kicker's look Plex Sans 12 px 400, letter spacing 2.16 px, `#8FA8C8`
-S4	round_type_roles	(panel-18) "What mr printed" at 18 px	the section titles "What mr printed" (OP-15)
+S4	round_type_roles	(panel-18) "What mr printed" at 18 px	the section titles "What mr printed" (on Create, Restore, Balance, Receive and Send
 S4	round_type_roles	Restore's titles left `font-size: 20px`	every `PageTitle` (Create, Restore, Node, Balance, Receive, Send) Cinzel 34 px 600
 S4	round_type_roles	`GuardedField`'s `font-family` ignored	step 2's Name field's text Plex Sans
 S4	round_type_roles	the `Footer` state name left `Theme.mono`	the status bar's state name Plex Sans 14 px 500 `text`
@@ -81,11 +81,39 @@ S7	create_step2_gate_on_screen	(notice-misplaced) the seat notice under a row's 
 S7	create_step2_gate_on_screen	the seat notices under the row cards	a seat with no seed: "Choose the seed for Heir." under Heir's block
 S7	create_cleared_notice_on_screen	(step2-only) the notice on step 2 alone	step 1 shows it too
 S7	create_cleared_notice_on_screen	the notice drawn only by `Step2`	step 1 shows it too
-S8	create_step3_page_on_screen	(no-path-lines) the seat blocks with no Path lines	"Path:" and the path `m/270028'/1'/0'` per OP-12
+S8	create_step3_page_on_screen	(no-path-lines) the seat blocks with no Path lines	the path `m/270028'/1'/0'` (`create-seat-path`
 S8	create_step3_page_on_screen	(old-tick-label) "No other card of mine uses these keys"	the `Checkbox` "No other mr1 or md1 card of mine is on these paths"
-S8	create_step3_page_on_screen	`KeySeatBlock` without its Path line	"Path:" and the path `m/270028'/1'/0'` per OP-12
+S8	create_step3_page_on_screen	`KeySeatBlock` without its Path line	the path `m/270028'/1'/0'` (`create-seat-path`
 S8	create_step3_page_on_screen	the tick's label left `SIBLING_TICK`'s old text	the `Checkbox` "No other mr1 or md1 card of mine is on these paths"
 S8	create_step3_tick_keeps_card_on_screen	(tick-clears) the card cleared	step 4 still shows the card ("Set id" `c28a084c0fcb06a1`)
 S8	create_step3_tick_keeps_card_on_screen	the bar's Mint given `mint_gate` without the tick's wait	Mint disabled with "Mint waits for your answer about other cards (step 3)."
 S8	create_step4_first_words_on_screen	(ticks-missing) no checkbox, Mint enabled	the bar's Mint disabled with "Mint waits until you tick each seed's first-word check."
 S8	create_step4_first_words_on_screen	`FirstWordChecks` not drawn	then `Checkbox`es "Seed B (Ann): its first word is between avoid and cable"
+S1	step2_seat_choices	(last-seat-named) "Seed B already fills Key 2 of 3."	B's reason "Seed B already fills Key 1 of 3. In Guided each seat has its own seed."
+S1	step2_seat_choices	(reselect-is-change) the card cleared by seat 0 choosing its own B again	`choose_seat_seed(0, 'B')` (seat 0's own letter) → true, `minted()` kept
+S1	step2_letter_loss	(fallback-sealed) Ben's mode Sealed once Eve is a Co-signer	`path_request(TIP).heir_card` ["heir1=executor:"]
+S1	step2_letter_loss	(executor-forgotten) the mode not back once Eve is an Executor again	Eve takes the Executor role again → `path_request(TIP).heir_card` ["heir1=executor:helper1"]
+S4	create_page_heads_on_screen	(factor-as-written) the intro's `line-height-factor` 1.55	its `line-height-factor` 1.55 / 1.3 (± 0.001, D24-E33 (5))
+S4	create_page_heads_on_screen	(restore-gap-18) 18 px under Restore's title	the title's bottom to the next element's top 26 px (D24-E33 (6))
+S4	create_page_heads_on_screen	and its `line-height-factor`	its `line-height-factor` 1.55 / 1.3 (± 0.001, D24-E33 (5))
+S4	create_page_heads_on_screen	`StepHead` with 18 px under a title with no intro	the title's bottom to the next element's top 26 px (D24-E33 (6))
+S4	round_type_roles	(footer-all-sans) the stand-in footer's label in Plex Sans	the footer's label Plex Mono 14 px 400 (D24-E33 (1))
+S4	round_type_roles	(strings-15) the "Card strings" field at 15 px	Restore step 2's "Card strings" field text Plex Mono 14 px
+S4	round_type_roles	(rail-label-role) the rail's titles `text-muted` 400 on the current step	titles (Plex Sans 14 px, 600 on the current step, 400 otherwise
+S4	round_type_roles	(mono-plate-plan) the "<token>: <name>" block in Plex Mono	step 5's "<token>: <name>" block's (Plex Sans 14 px 400 `text`
+S4	round_type_roles	the `Footer` state name `Theme.body` whatever `round`	the footer's label Plex Mono 14 px 400 (D24-E33 (1))
+S4	round_type_roles	`create-plate-plan` left `Theme.mono`	step 5's "<token>: <name>" block's (Plex Sans 14 px 400 `text`
+S4	round_type_roles	Restore's "Card strings" field at	Restore step 2's "Card strings" field text Plex Mono 14 px
+S6	create_step1_cards_on_screen	(blurb-factor-as-written) the blurb's factor 1.5	each blurb's `line-height-factor` 1.5 / 1.3
+S6	create_step1_cards_on_screen	its blurb's `line-height-factor: 1.5`	each blurb's `line-height-factor` 1.5 / 1.3
+S7	create_step2_glance_on_screen	(equal-quarters) four equal columns	the Seed column 64 px wide (0.5 px), Seat, Spends and Held by 2 : 1.4 : 2
+S7	create_step2_glance_on_screen	`GlanceCard`'s columns equal quarters	the Seed column 64 px wide (0.5 px), Seat, Spends and Held by 2 : 1.4 : 2
+S7	create_step2_rows_on_screen	(mode-falls-to-sealed) Sealed chosen once Eve is a Co-signer	Ben's card shows Sealed and Open, neither chosen, and no mode line
+S7	create_step2_rows_on_screen	(pills-one-line) the role pills on one line past the card's edge at 360 px	each of Ann's role pills lies inside her card's 16 px padding, the four take two lines or more
+S7	create_step2_rows_on_screen	the role pills in a	each of Ann's role pills lies inside her card's 16 px padding, the four take two lines or more
+S7	create_step2_rows_on_screen	the mode pills' Sealed chosen when no Executor matches	Ben's card shows Sealed and Open, neither chosen, and no mode line
+S7	create_step2_seat_pickers_on_screen	(reselect-unchooses) "B · Ann" unchosen by its second press	pressing "B · Ann" on Owner's block again leaves it chosen
+S8	create_step3_page_on_screen	(cards-hidden-waiting) "Other Refugium cards" gone while step 3 waits	still the page's last elements (D24-E33 (11))
+S8	create_step3_page_on_screen	(path-in-block) "Path:" inside `create-seat-path`'s text	"Path:" (Plex Sans 14 px `text-muted`, not a block) and, 8 px to its right
+S8	create_step3_page_on_screen	`OtherCards` drawn only beside the paths	still the page's last elements (D24-E33 (11))
+S8	create_step3_page_on_screen	put inside `create-seat-path`'s text	the path `m/270028'/1'/0'` (`create-seat-path`, Plex Mono 14 px, the path alone

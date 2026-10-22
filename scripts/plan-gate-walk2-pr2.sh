@@ -9,8 +9,9 @@
 #    sentences, the build-impact closures, the PROVISIONAL rows, the greps of
 #    "Existing tests it contradicts", the row names, each step's filter against its
 #    tables, the mutant models on the rows' values, the screen mutants, the witness
-#    map, the quoted texts, the readings R-1 and R-2, the open points, and the facts
-#    the plan states about the tree (its header lists each);
+#    map, the quoted texts, the readings R-1 and R-2, erratum D24-E33 (the open
+#    points' decisions) and the facts the plan states about the tree (its header lists
+#    each);
 # 2. the policy job's doc checks this PR's files touch: ci/code-docs-check.sh and
 #    ci/run-decision-test.sh;
 # 3. red proofs: the checker on broken copies of the plan, its coverage map or its
@@ -89,8 +90,14 @@ broken impact-unclosed 'rail`, closes build impact 3.' 'rail`.' \
   "impact: S5's GREEN commit message does not close item 3"
 broken provisional-missing '| P-8c | S1 |' '| P-8x | S1 |' \
   "provisional: no row for ['P-8c']"
-broken op-uncited 'Cites R-7; OP-11 and OP-12 STOP this step until ruled.' 'Cites R-7; OP-11 STOPs this step until ruled.' \
-  "open points: OP-12 STOPs S8, whose opening paragraph does not cite it"
+broken e33-uncited 'Cites R-7 and D24-E33 (11) and (12).' 'Cites R-7 and D24-E33 (11).' \
+  "e33: OP-12 → D24-E33 (12) names S8, whose opening paragraph does not cite it"
+broken e33-cite-missing '**OP-17** → D24-E33 (17) (S4)' '**OP-17** → D24-E33 (18) (S4)' \
+  "e33: the plan cites D24-E33 (18), which the spec's D24-E33 does not hold"
+broken e33-row-mutant-unnamed '(spoken-no-heir-note) `spoken` without the heir-1 line; ' '' \
+  "step1_preset_cards: the row's Catches cell does not name mutant 'spoken-no-heir-note'"
+broken e33-model-value-moved '(a step 1 change; both key fields show the Cleared text, none holds text) → still' '(a step 1 change) → still' \
+  "step2_cleared_notice: value '(a step 1 change; both key fields show the Cleared text, none holds text) → still"
 broken reading-uncited '(FOLLOWUPS `walk2-pr2-spec-r3-deferred-minors` M-1, adopted by the brief)' '(adopted by the brief)' \
   "readings: R-1 does not cite walk2-pr2-spec-r3-deferred-minors M-1"
 broken quote-dropped 'Tick a seed letter for a person above first.' 'Tick a letter first.' \
@@ -98,9 +105,11 @@ broken quote-dropped 'Tick a seed letter for a person above first.' 'Tick a lett
 broken existing-row-missing '| `crates/mr-gui/tests/round_screens.rs` | 1 | G16 | S6 RED: `round_screens_contrast` (row below) |
 ' '' \
   "existing G16 ('(\"frost\", &[\"on-frost\"])'): tree"
-broken catches-unwitnessed '| (typed-field) the letter field still there |' '| (typed-field) the letter field still there; (pills-unspoken) the pills spoken by their labels |' \
+broken catches-unwitnessed '(typed-field) the letter field still there; ' '(typed-field) the letter field still there; (pills-unspoken) the pills spoken by their labels; ' \
   "S7 create_step2_seat_pickers_on_screen: Catches item '(pills-unspoken)"
 grep -vF "the reason kept beside the buttons at every width	" "$WIT" > "$RED/wit-no-build.tsv"
+grep -vF "(pills-one-line)" "$WIT" > "$RED/wit-no-e33.tsv"
+red e33-catches-unwitnessed "$RED/plan.md" "$TSV" "S7 create_step2_rows_on_screen: Catches item \"(pills-one-line)" "$RED/wit-no-e33.tsv"
 red build-unwitnessed "$RED/plan.md" "$TSV" "S5 create_action_bar_on_screen: named 2 times in Build mutants, 1 witness lines from them" "$RED/wit-no-build.tsv"
 sed 's/back to Guided: seats 0 and 1 keep B/back to Guided: seat 1 drops B/' "$WIT" > "$RED/wit-bad-state.tsv"
 red witness-state-moved "$RED/plan.md" "$TSV" "S1 step2_seat_choices: state 'back to Guided: seat 1 drops B' is not in the row's Expected" "$RED/wit-bad-state.tsv"
@@ -130,5 +139,5 @@ else
 fi
 
 echo "plan-gate-walk2-pr2: $pass passed, $fail failed${failed:+ (${failed[*]})}"
-echo "NOT COVERED: whether a row's Expected is what the spec means beyond the quoted texts and the modelled rules; whether a witness map line's state truly shows its mutant's element (the map is anchored in the rows, not proved); layout values and Slint behaviour (only the build measures them); whether a screen row can fail (the build mutants at each GREEN show it); the full suite, Windows and xvfb jobs (no code changes in this PR; CI runs them on the PR); FOLLOWUPS' entries the readings cite (not on CI's code-docs list; the author's report quotes them); the open points' recommendations (rulings, not checks)."
+echo "NOT COVERED: whether a row's Expected is what the spec means beyond the quoted texts and the modelled rules; whether a witness map line's state truly shows its mutant's element (the map is anchored in the rows, not proved); layout values and Slint behaviour (only the build measures them); whether a screen row can fail (the build mutants at each GREEN show it); the full suite, Windows and xvfb jobs (no code changes in this PR; CI runs them on the PR); FOLLOWUPS' entries the readings and D24-E33 cite (not on CI's code-docs list; the reports quote them); whether D24-E33's decisions are the right ones (PROVISIONAL owed-to-brian: rulings, not checks)."
 [ $fail = 0 ]

@@ -81,8 +81,8 @@ UI	8.3 Step 1's cards	Under the intro, the detail switch: a pill group (`panel` 
 UI	8.3 Step 1's cards	Then one card per offered preset, in mr's order (Guided: `owner-heir`, `2of3-heir`, `3of5-2heirs`; Advanced:	step1_preset_cards, create_screens_render_model
 UI	8.3 Step 1's cards	Cards per row: the width they are given, plus 16 px, divided by 276 px and rounded down, at least 1 and at	create_step1_cards_per_row, R-3
 UI	8.3 Step 1's cards	A card is a radio button (one of the offered presets): padding 22 px, radius 16 px, 14 px between its parts;	create_step1_cards_on_screen
-UI	8.3 Step 1's cards	A card holds, top to bottom: the title (card title role) and the chip; the blurb (hint role, line height	create_step1_cards_on_screen, OP-5
-UI	8.3 Step 1's cards	The card is spoken as its title, with the blurb, the lines and mr's description as its description.	create_step1_cards_on_screen, OP-7
+UI	8.3 Step 1's cards	A card holds, top to bottom: the title (card title role) and the chip; the blurb (hint role, line height	create_step1_cards_on_screen
+UI	8.3 Step 1's cards	The card is spoken as its title, with the blurb, the lines and mr's description as its description.	create_step1_cards_on_screen, step1_preset_cards
 UI	8.3 Step 1's cards	Titles, blurbs and lines (PROVISIONAL owed-to-brian, P-7):	provisional
 UI	8.3 Step 1's cards	mr preset | Title | Blurb | Lines	header
 UI	8.3 Step 1's cards	`owner-heir` | Owner and heir | One seed for you, one for your heir. Simple, and a good first setup. | "You:	step1_preset_cards
@@ -103,7 +103,7 @@ UI	8.3 Step 1's cards	Under the cards, in Advanced, the slot table's pills (14 p
 UI	8.3 Step 1's cards	No text of step 1 is a selectable block (§5.5: the cards' texts are a control's label and description, the	round_screens_selectable_blocks, create_step1_cards_on_screen
 UI	8.3 Step 2's page	**Step 2's page** [D24-E23] (signet walk 2, W-7 to W-11, W-13, W-15 to W-18), after the kicker, title and	create_step2_page_order, provisional
 UI	8.3 Step 2's page	**Your setup at a glance**, a card (`panel` ground, 1 px `line` border, radius 16 px, padding 20 px) with	create_step2_glance_on_screen
-UI	8.3 Step 2's page	One row per seat, in seat order, in four columns headed "Seat", "Spends", "Seed" and "Held by" (12 px, letter	step2_glance, create_step2_glance_on_screen, OP-13
+UI	8.3 Step 2's page	One row per seat, in seat order, in four columns headed "Seat", "Spends", "Seed" and "Held by" (12 px, letter	step2_glance, create_step2_glance_on_screen
 UI	8.3 Step 2's page	Under the rows: "This shape has <n> seats.	step2_glance
 UI	8.3 Step 2's page	In Guided each seat needs its own seed phrase."	step2_glance
 UI	8.3 Step 2's page	(Advanced: "This shape has <n> seats.	step2_glance
@@ -127,9 +127,9 @@ UI	8.3 Step 2's page	A new Create starts with one row whose role is Creator (as 
 UI	8.3 Step 2's page	Each row is a card (`panel` ground, 1 px `line` border, radius 12 px, padding 16 px), top to bottom: the row	create_step2_rows_on_screen
 UI	8.3 Step 2's page	The row title is the name as typed; while the name is empty, the role's label with the row's token number	step2_row_titles
 UI	8.3 Step 2's page	The token itself is not shown (mr's `creator`, `heir1` … appear only in mr's own text).	create_step2_rows_on_screen
-UI	8.3 Step 2's page	A role pill, and every other pill of step 2 and step 1's slot table, is framed at rest (`panel` ground, 1 px	create_step2_rows_on_screen, create_step1_pills_on_screen, OP-14
+UI	8.3 Step 2's page	A role pill, and every other pill of step 2 and step 1's slot table, is framed at rest (`panel` ground, 1 px	create_step2_rows_on_screen, create_step1_pills_on_screen
 UI	8.3 Step 2's page	A row that takes the Executor role loses its ticks: each is unticked, with an untick's effects (below).	step2_letter_loss
-UI	8.3 Step 2's page	An heir's row adds, after its ticks, "How this heir's card is kept" (field label role) and the pills Sealed,	create_step2_rows_on_screen, OP-8
+UI	8.3 Step 2's page	An heir's row adds, after its ticks, "How this heir's card is kept" (field label role) and the pills Sealed,	create_step2_rows_on_screen
 UI	8.3 Step 2's page	The heir checks their own seed without opening the bag, and a broken seal shows that someone looked."; Open,	create_step2_rows_on_screen, create_texts_are_the_specs
 UI	8.3 Step 2's page	The heir can check it at any time, and can see every address and balance of this setup."; Executor, "<that	create_step2_rows_on_screen, create_texts_are_the_specs
 UI	8.3 Step 2's page	Until then the heir's kit holds their seed's plates and a note naming <that row's title>, and the heir cannot	create_step2_rows_on_screen, create_texts_are_the_specs
@@ -137,9 +137,9 @@ UI	8.3 Step 2's page	(mr1 §5c *Heir card modes*: a sealed kit keeps the card an
 UI	8.3 Step 2's page	The mode lines are not selectable blocks (descriptions).	round_screens_selectable_blocks
 UI	8.3 Step 2's page	Under the rows, "Add a participant", which adds a row with no role. 3.	create_step2_page_order, step2_gate_order
 UI	8.3 Step 2's page	**Seats.** The instruction "Choose the seed that fills each seat."	create_step2_page_order
-UI	8.3 Step 2's page	One block per seat, in seat order: the seat's name (body role, weight 600) and its Spends text (hint role),	create_step2_seat_pickers_on_screen, step2_seat_choices, OP-14
+UI	8.3 Step 2's page	One block per seat, in seat order: the seat's name (body role, weight 600) and its Spends text (hint role),	create_step2_seat_pickers_on_screen, step2_seat_choices
 UI	8.3 Step 2's page	While no kit has a ticked letter, the block shows, in the hint role, "Tick a seed letter for a person above	create_step2_seat_pickers_on_screen, step2_seat_choices
-UI	8.3 Step 2's page	In Guided, a letter that another seat has chosen is disabled for every seat that has not chosen it, with the	step2_seat_choices, create_step2_seat_pickers_on_screen, OP-9
+UI	8.3 Step 2's page	In Guided, a letter that another seat has chosen is disabled for every seat that has not chosen it, with the	step2_seat_choices, create_step2_seat_pickers_on_screen
 UI	8.3 Step 2's page	In Guided each seat has its own seed."	step2_seat_choices
 UI	8.3 Step 2's page	(as its spoken description, and in the hint role under the block; not a selectable block); in Advanced it can	create_step2_seat_pickers_on_screen, step2_seat_choices
 UI	8.3 Step 2's page	Seats that already share a letter (chosen in Advanced before a switch to Guided) keep it; Mint's refusal and	step2_seat_choices
@@ -180,22 +180,22 @@ UI	8.3 An heir's seeds	The rule is this round's presets' at tips below block 1,2
 UI	8.3 An heir's seeds	This replaces the free-text seat-letter field and its refusal "A seed's letter is one letter, A to P.": a	step2_seat_choices, create_step2_seat_pickers_on_screen
 UI	8.3 Cleared keys notice	**Cleared keys notice** [D24-E23] (W-28; PROVISIONAL owed-to-brian, P-8).	provisional
 UI	8.3 Cleared keys notice	When a change at step 1 or step 2 clears a key field that held text ("Key fields after a change"), then from	step2_cleared_notice, create_cleared_notice_on_screen
-UI	8.3 Cleared keys notice	After a step 1 change it reads "A change at step 1 cleared every key record at step 3: paste each again	step2_cleared_notice, OP-10
-UI	8.3 Cleared keys notice	Otherwise it reads "A change cleared the key record of <the seat names, by the current preset's names, in	step2_cleared_notice, OP-10
+UI	8.3 Cleared keys notice	After a step 1 change it reads "A change at step 1 cleared every key record at step 3: paste each again	step2_cleared_notice
+UI	8.3 Cleared keys notice	Otherwise it reads "A change cleared the key record of <the seat names, by the current preset's names, in	step2_cleared_notice
 UI	8.3 Cleared keys notice	The notice is amber, with the warning icon, and is a selectable block (§5.5 [D24-E32 (7)]).	create_cleared_notice_on_screen, round_screens_selectable_blocks, round_blocks_keep_their_look
-UI	8.3 The path for each seat	Step 3 shows, after its intro [D24-E24] (W-8, W-22): the key-record text, then one block per seat, in seat	create_step3_page_on_screen, step3_seat_blocks, OP-12
+UI	8.3 The path for each seat	Step 3 shows, after its intro [D24-E24] (W-8, W-22): the key-record text, then one block per seat, in seat	create_step3_page_on_screen, step3_seat_blocks
 UI	8.3 The path for each seat	A seat's path is read from mr's line: for seat j, the text after "typed @<j> at " up to, not including, the	step3_seat_path_parse
 UI	8.3 The path for each seat	The key-record text (hint role; PROVISIONAL owed-to-brian, P-12): "A key record looks like	create_step3_page_on_screen, create_texts_are_the_specs, create_screens_render_model
 UI	8.3 The path for each seat	Export it from the hardware wallet that holds the seat's seed, at the seat's path.	create_texts_are_the_specs
 UI	8.3 The path for each seat	Refugium cannot talk to a hardware wallet in this version."	create_texts_are_the_specs
 UI	8.3 The path for each seat	(Its example is the example's seat @0 record, `REC0`; mr reads the record with `'` in place of `h` to the	rationale
 UI	8.3 The path for each seat	Under the seat blocks, mr's line itself, verbatim, under the heading "Export each seat's key at this path",	create_step3_page_on_screen, existing:create_step3_path_line
-UI	8.3 The path for each seat	Each Path line is a selectable block (it holds this setup's value, §5.5), and so is mr's line, as before; the	round_screens_selectable_blocks, round_blocks_keep_their_look, OP-12
+UI	8.3 The path for each seat	Each Path line is a selectable block (it holds this setup's value, §5.5), and so is mr's line, as before; the	round_screens_selectable_blocks, round_blocks_keep_their_look
 UI	8.3 The path for each seat	Any other result is shown as step 4 shows code 1 or 2 (below), and step 3's heading then reads "Correct what	existing:create_step3_path_line_other_result, step3_seat_blocks
 UI	8.3 The path for each seat	While the node is not Synced (`api::create` needs the tip: without `height` and `time` mr refuses "create	existing:create_step3_path_line_waits_for_synced, step3_seat_blocks, create_step3_page_on_screen
 UI	8.3 The path for each seat	Step 3 names no `mr` command for making a record.	not-this-plan: draft 23's step 3 text (unchanged: no text names an mr command)
 UI	8.3 Other Refugium cards	**Other Refugium cards** [D24-E24] (signet walk 2, W-10, W-20; moved from step 2).	stop_8_inputs_disabled_during_mint, R-7
-UI	8.3 Other Refugium cards	Below mr's line, step 3 shows the title "Other Refugium cards" (section title role), the text (hint role;	create_step3_page_on_screen, create_texts_are_the_specs, OP-11
+UI	8.3 Other Refugium cards	Below mr's line, step 3 shows the title "Other Refugium cards" (section title role), the text (hint role;	create_step3_page_on_screen, create_texts_are_the_specs
 UI	8.3 Other Refugium cards	A second card on keys that are already backed up can be lost: whoever holds the plates may recover one card's	create_texts_are_the_specs
 UI	8.3 Other Refugium cards	This version cannot take a list of your other cards, so it can mint this card only when you have none." and	create_step3_page_on_screen, create_texts_are_the_specs, create_step2_sibling_tick
 UI	8.3 Other Refugium cards	(mr1 spec §7 `create`: "The sibling question is mandatory … pass every existing `mr1` or md1 card of the	rationale
@@ -256,8 +256,26 @@ UI	8.3 Journey decisions	3 | has an earlier Refugium card on these paths | docum
 UI	8.3 Journey decisions	"Other Refugium cards" says this version cannot mint this card then; the holder decides the tick, mr cannot	create_step3_page_on_screen
 UI	8.3 Journey decisions	4 | ticks a first-word check without asking the seed's holder | not our concern | Refugium cannot see seeds;	create_step4_first_words_on_screen
 UI	8.3 Journey decisions	Refugium cannot see seeds; the holder's own check before the first deposit still refuses a wrong letter	create_step4_first_words_on_screen
-UI	12.1	The rail discs show I to VI, and each step page starts with the kicker "STEP <n in Roman> OF VI", spoken	create_kickers_and_numerals, round_rail_roman_discs, round_step_kickers, create_page_heads_on_screen, OP-6
-UI	12.1	Restore gets no intro and no action bar (they are Create's, §8.3).	create_page_heads_on_screen, create_action_bar_on_screen, OP-6
+UI	12.1	The rail discs show I to VI, and each step page starts with the kicker "STEP <n in Roman> OF VI", spoken	create_kickers_and_numerals, round_rail_roman_discs, round_step_kickers, create_page_heads_on_screen
+UI	12.1	Restore gets no intro and no action bar (they are Create's, §8.3).	create_page_heads_on_screen, create_action_bar_on_screen
 FW	FW 3	**One-of-N choices** (presets, epochs, Guided/Advanced/Manual) use selection semantics	create_step1_cards_on_screen, create_step1_pills_on_screen, create_step2_seat_pickers_on_screen
 FW	FW 3	§5.1/§5.2 tokens | One `Theme` global holding the tokens (as in the spike's `ui/theme.slint`) | Screenshot	round_type_roles
 FW	FW 3	One `Theme` global holding the tokens (as in the spike's `ui/theme.slint`)	round_type_roles
+UI	5.2	The status bar's state name is Plex Sans 14 px, weight 500, on this round's screens; the stand-in shell's status bar	round_type_roles
+UI	5.2	"Notices" in the body row are notices that are not amber; an amber notice keeps the size it has:	round_type_roles, round_blocks_keep_their_look
+UI	5.2	Restore step 2's "Card strings" field is a field that takes a value, 14 px;	round_type_roles
+UI	5.2	The rail's step titles and disc numerals keep their look (Plex Sans 14 px; Cinzel 700, 12 px) [D24-E33 (4)].	round_type_roles
+UI	5.2	"Line height ×1.55" (and a card blurb's ×1.5, §8.3) is CSS's, relative to the font size:	create_page_heads_on_screen, create_step1_cards_on_screen
+UI	5.2	On a step page with no intro (Restore, §12.1), 26 px stand under the page title [D24-E33 (6)].	create_page_heads_on_screen
+UI	5.2	"What mr printed" is a section title on every screen that shows the panel, Balance, Receive and Send included	round_type_roles
+UI	5.2	Create step 5's "<token>: <name>" lines (§8.3 "Tokens, not names") are Plex Sans 14 px `text` [D24-E33 (17)].	round_type_roles, round_blocks_keep_their_look
+UI	8.3 Step 1's cards	That description is the blurb, each path line, the heir-1 line where the card shows it and mr's description,	step1_preset_cards, create_step1_cards_on_screen
+UI	8.3 Step 2's page	The columns are the concept's seat table's: "Seed" 64 px wide;	create_step2_glance_on_screen
+UI	8.3 Step 2's page	Pills that do not fit one line wrap onto further lines, left-aligned, 8 px apart along a line and between	create_step2_rows_on_screen, create_step2_seat_pickers_on_screen
+UI	8.3 Step 2's page	An heir whose mode names a row that is no longer an Executor (it took another role, or was removed) keeps that	step2_letter_loss, create_step2_rows_on_screen
+UI	8.3 Step 2's page	Under the block stands one such line per disabled letter, in letter order;	step2_seat_choices, create_step2_seat_pickers_on_screen
+UI	8.3 Step 2's page	Pressing a seat's chosen pill again does nothing: the seat keeps its seed, and it is no change [D24-E33 (16)].	step2_seat_choices, create_step2_seat_pickers_on_screen
+UI	8.3 Cleared keys notice	Only a step 1 change that clears a key field holding text replaces it;	step2_cleared_notice
+UI	8.3 The path for each seat	The Path line is "Path:" in the field label role, not a block, then, 8 px to its right on the same line,	create_step3_page_on_screen, round_screens_selectable_blocks, round_blocks_keep_their_look
+UI	8.3 Other Refugium cards	They stand last on step 3 whatever the path line shows: the paths, the wait for the node, or another result	create_step3_page_on_screen
+UI	12.1	With no intro, 26 px stand under the title [D24-E33 (6)].	create_page_heads_on_screen

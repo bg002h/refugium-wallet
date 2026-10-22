@@ -1,16 +1,17 @@
 # PLAN — signet walk 2, PR 2: Create look and flow (slim)
 
-**What this is.** The build plan for errata D24-E18, D24-E19, D24-E21 to D24-E24 and
-D24-E25's first-word checks of `design/SPEC_ui_refugium_wallet.md` (with their r1 and r2
-folds): signet walk 2 findings W-4, W-5, W-7 to W-11, W-13, W-15 to W-20, W-22, W-23,
+**What this is.** The build plan for errata D24-E18, D24-E19, D24-E21 to D24-E24,
+D24-E25's first-word checks and D24-E33 of `design/SPEC_ui_refugium_wallet.md` (with their
+r1 and r2 folds): signet walk 2 findings W-4, W-5, W-7 to W-11, W-13, W-15 to W-20, W-22, W-23,
 W-27 (its step 4 part), W-28 and W-35 to W-37. PR 3 (plain summaries, W-24, W-25, W-31)
 and W-38 are not in it. It is a **slim plan**: the spec holds every decision, text,
 refusal and case; this plan holds order, tests, gates, commit shapes and the names the
 implementer would otherwise choose (types, functions, files, components, bridge
 properties). Where the plan and the spec disagree, the spec wins and the plan is the
-defect. The points the plan's author found the spec leaves open are OP-1 to OP-17
-("Open points"); the plan decides none of them, and each is a STOP for the step that
-needs it until it is ruled. Any other open point the implementer finds is a STOP.
+defect. The points the plan's author found the spec left open (OP-1 to OP-17) are
+decided by spec erratum D24-E33 (PROVISIONAL owed-to-brian); "Open points, decided by
+D24-E33" maps each to its item and its rows. Any other open point the implementer finds
+is a STOP.
 
 **Starts from.** refugium-wallet main d6643a1 (PR 51, the walk-2 PR 2 spec; reviewed
 r1 to r3, 0 C / 0 I at r3; walk-2 PR 1's build is in it). mnemonic-refugium is not
@@ -75,6 +76,23 @@ switch column is where the build keeps each, so a later ruling is one place.
 | P-18c | S1, S7 | `CreateModel::glance` and the `GlanceCard` component |
 | P-19 | S3, S5 | `CreateModel::rail` (`RailItem.status`) and `RAIL_NOTE` |
 | P-21 | S3, S5 | `CreateModel::action_bar` and the `ActionBar` component |
+| D24-E33 (1) | S4 | `Footer` in `ui/shell.slint`: the state name's `font-family` and `font-weight` by `round` |
+| D24-E33 (2) | S4, S7 | `SelectableNotice`'s `font-size` default (`Theme.body-min`) and each instance's `font-size: Theme.body-size` |
+| D24-E33 (3) | S4 | none: Restore step 2's `GuardedField` keeps its `Theme.body-min` |
+| D24-E33 (4) | S4 | none: `RailBody` and `Disc` in `ui/wizard/parts.slint` keep their looks |
+| D24-E33 (5) | S4, S6 | `PageIntro`'s and `ShapeCard`'s blurb's `line-height-factor` |
+| D24-E33 (6) | S4 | `StepHead`'s gap under a title with no intro |
+| D24-E33 (7) | S3 | `refugium_view::create::cards::preset_card`'s `spoken` |
+| D24-E33 (8) | S1, S7 | `CreateModel`'s kept `HeirCard::Executor(Some(id))` and `create_round.rs`'s mode pills and `CrRow.mode-line` |
+| D24-E33 (9) | S1, S7 | `CreateModel::seat_choices`' `reason` and `CrSeat.disabled-reasons` |
+| D24-E33 (10) | S1 | `CreateModel::cleared_notice`: which step 1 change replaces a step 2 text |
+| D24-E33 (11) | S8 | `OtherCards`' place in `Step3` |
+| D24-E33 (12) | S8 | `KeySeatBlock`'s Path line |
+| D24-E33 (13) | S7 | `GlanceCard`'s column widths |
+| D24-E33 (14) | S7 | the `PillRow` component |
+| D24-E33 (15) | S4 | `MrPanel`'s title (`SectionTitle`) |
+| D24-E33 (16) | S1, S7 | `CreateModel::choose_seat_seed` on the seat's own letter |
+| D24-E33 (17) | S4 | `create-plate-plan`'s `font-family` in `ui/round/create.slint` |
 
 ## Readings adopted (cited; not choices)
 
@@ -128,87 +146,58 @@ switch column is where the build keeps each, so a later ruling is one place.
   another kit still holds) is "any other step 2 change": it keeps the key fields and,
   as every step 2 change does today, clears a Minted card.
 
-## Open points (STOPs; the plan decides none)
+## Open points, decided by D24-E33
 
-Each: the question, the options, the author's recommendation, and the step that STOPs
-until it is ruled. The rows named are the ones the ruling's text goes into.
+The plan's author found these points open in the spec; spec erratum D24-E33 decides each
+(PROVISIONAL owed-to-brian, FOLLOWUPS `walk2-fix-provisional` lines "OP-n [PR 2, …]";
+record `design/agent-reports/walk2-pr2-plan-decide.md`). Each line names the item, the
+steps that build it and the rows that test it. A point found during the build that is
+not here is a STOP.
 
-- **OP-1** (S4) The status bar outside the round: the stand-in shell's `Footer`
-  (profile chrome: dashboard, stand-in wizard) shows `footer_label()`, not a node state
-  name. Options: (a) only the round's footers (`round: true`) change; (b) every
-  `Footer`. Recommendation (a): §5.2 binds "every round screen … and the status bar"
-  this round shows; (b) changes eight dashboard and stand-in golden sets. Rows
-  `round_type_roles`, the golden re-bless.
-- **OP-2** (S4) Amber notices on Create and Restore: §5.2 puts "Body, notices" at 15 px;
-  refusals under fields and in-list notices are 14 px today (`SelectableNotice`'s
-  default) and §5.5 [D24-E30] says a block keeps the size its text has. Options: (a) every
-  amber notice on Create and Restore 15 px; (b) refusals under a field 14 px (a field
-  note), other notices 15 px; (c) all unchanged. Recommendation (a). Rows
-  `round_type_roles`, `round_blocks_keep_their_look`.
-- **OP-3** (S4) Restore step 2's "Card strings" field: a field's value (Plex Mono 14 px)
-  or "card strings 15 px". Options 14, 15. Recommendation 14 (the text of a field that
-  takes a value). Row `round_type_roles`.
-- **OP-4** (S4) The rail's row titles (14 px, `text`, 600 when current, 400 otherwise)
-  and disc numerals (Cinzel 700, 12 px): §5.2's table names no role for either.
-  Options: (a) unchanged; (b) the field label role for titles. Recommendation (a).
-  Row `round_type_roles`.
-- **OP-5** (S4, S6) "line height ×1.55" (the intro) and "line height ×1.5" (a card's
-  blurb): the concept's CSS (relative to the font size: Slint `line-height-factor`
-  1.55 / 1.3 ≈ 1.192 and 1.5 / 1.3 ≈ 1.154 for Plex Sans) or Slint's factor as written
-  (1.55, 1.5: lines 2.015 em apart). Recommendation the CSS meaning (the concept is an
-  HTML canvas). Rows `create_page_heads_on_screen`, `create_step1_cards_on_screen`.
-- **OP-6** (S4) Restore's step pages have a kicker and a title and no intro: the gap
-  under the title ("26 px under the intro" names only the intro). Options 26 px; the
-  step's spacing today (18 px). Recommendation 26 px. Row `create_page_heads_on_screen`.
-- **OP-7** (S6) A preset card "is spoken as its title, with the blurb, the lines and
-  mr's description as its description": whether the `3of5-2heirs` heir-1 line is among
-  "the lines", and the separator. Recommendation: blurb, each path line, the heir-1 line
-  where shown, mr's description, joined by "\n". Row `create_step1_cards_on_screen`.
-- **OP-8** (S1, S7) An heir whose card mode is "Executor: X" when X leaves the Executor
-  role or is removed (`walk2-pr2-spec-r1-deferred-minors` M-4): which pill is chosen and
-  which mode line shows. Options: (a) no pill chosen and no line (the model keeps
-  `HeirCard::Executor(Some(id))`; mr refuses `executor:` with no helper at step 3's
-  path call); (b) the mode falls back to Sealed. Recommendation (a). Rows
-  `step2_letter_loss`, `create_step2_rows_on_screen`.
-- **OP-9** (S1, S7) Guided's disabled-letter reason "in the hint role under the block"
-  (r1 M-5): with several disabled letters, one line per letter or one only; for a
-  letter two seats chose (kept from Advanced), which seat's name. Recommendation: one
-  line per disabled letter, in letter order, naming the first seat in seat order that
-  chose it. Rows `step2_seat_choices`, `create_step2_seat_pickers_on_screen`.
-- **OP-10** (S1) A later step 1 change that clears no field holding text while a step 2
-  cleared-keys notice shows (r2 M-3): "a later step 1 change replaces it with the step 1
-  text" read literally, or only a step 1 change that clears a field holding text.
-  Recommendation the second (the notice's own first sentence). Row
-  `step2_cleared_notice` (it stays off this case until ruled).
-- **OP-11** (S8) "Other Refugium cards" stands "Below mr's line": where it stands while
-  step 3 waits for the node or shows another result (r1 M-3). Recommendation r1's fix
-  text: last on step 3, whatever the path line shows. Row `create_step3_page_on_screen`.
-- **OP-12** (S8) A seat block's "Path: <that path>" (the path in Plex Mono) "is a
-  selectable block": one read-only `TextInput` has one face. Options: (a) "Path:" a plain
-  hint-role `Text` and the path a `SelectableText` in Plex Mono (the block holds the
-  path); (b) the whole line one block in Plex Mono; (c) in Plex Sans. Recommendation
-  (a), as walk-2 PR 1's reading R-4 split a two-look text. Rows `create_step3_page_on_screen`,
-  `round_screens_selectable_blocks`.
-- **OP-13** (S7) The glance card's four columns: their widths. Recommendation equal
-  quarters of the card's inner width, each cell wrapping. Row
+- **OP-1** → D24-E33 (1) (S4): the status bar's state name Plex Sans 14 px 500 `text` on
+  this round's screens (`Footer` with `round`); the stand-in shell's footer keeps Plex
+  Mono 14 px. Row `round_type_roles`.
+- **OP-2** → D24-E33 (2) (S4, S7): amber notices keep their sizes: a state's or result's
+  text `body-size`, every other one `body-min`; step 2's gate notices and the
+  cleared-keys notice `body-min`. Rows `round_type_roles`, `round_blocks_keep_their_look`.
+- **OP-3** → D24-E33 (3) (S4): Restore step 2's "Card strings" field text Plex Mono
+  14 px. Row `round_type_roles`.
+- **OP-4** → D24-E33 (4) (S4): the rail's titles (Plex Sans 14 px, 600 current, 400
+  otherwise) and disc numerals (Cinzel 700 12 px) unchanged. Row `round_type_roles`.
+- **OP-5** → D24-E33 (5) (S4, S6): CSS's line height: `line-height-factor` 1.55 / 1.3
+  for the intro, 1.5 / 1.3 for a card's blurb. Rows `create_page_heads_on_screen`,
+  `create_step1_cards_on_screen`.
+- **OP-6** → D24-E33 (6) (S4): 26 px under a page title with no intro (Restore). Row
+  `create_page_heads_on_screen`.
+- **OP-7** → D24-E33 (7) (S3, S6): a card's spoken description: blurb, each path line,
+  the heir-1 line where shown, mr's description, joined by `\n`. Rows
+  `step1_preset_cards`, `create_step1_cards_on_screen`.
+- **OP-8** → D24-E33 (8) (S1, S7; spec r1 M-4): an heir's mode naming a row no longer an
+  Executor is kept, no pill chosen, no mode line; chosen again when that row is an
+  Executor again; step 3's path call then shows mr's refusal. Rows `step2_letter_loss`,
+  `create_step2_rows_on_screen`.
+- **OP-9** → D24-E33 (9) (S1, S7; spec r1 M-5): Guided's reasons one line per disabled
+  letter, in letter order, each naming the first seat in seat order that chose it. Rows
+  `step2_seat_choices`, `create_step2_seat_pickers_on_screen`.
+- **OP-10** → D24-E33 (10) (S1; spec r2 M-3): only a step 1 change that clears a key
+  field holding text replaces a step 2 notice. Row `step2_cleared_notice`.
+- **OP-11** → D24-E33 (11) (S8; spec r1 M-3): "Other Refugium cards" last on step 3
+  whatever the path line shows. Row `create_step3_page_on_screen`.
+- **OP-12** → D24-E33 (12) (S8): "Path:" a field label, the path alone a Plex Mono
+  block 8 px to its right. Rows `create_step3_page_on_screen`,
+  `round_screens_selectable_blocks`, `round_blocks_keep_their_look`.
+- **OP-13** → D24-E33 (13) (S7): the glance card's columns as the concept's seat table
+  (Seed 64 px; Seat, Spends, Held by 2 : 1.4 : 2 of the rest; 16 px gaps). Row
   `create_step2_glance_on_screen`.
-- **OP-14** (S7) Pills that do not fit one line (step 2's role pills, an heir's mode
-  pills, a seat block's seed pills): wrap onto more lines, as the letter ticks do
-  (walk1 N-8), or not. Recommendation wrap, left-aligned, 8 px apart. Rows
-  `create_step2_rows_on_screen`, `create_step2_seat_pickers_on_screen`.
-- **OP-15** (S4) "What mr printed" (the shared `MrPanel` title) is a section title (Cinzel
-  19 px) by §5.2's table, and on Balance, Receive and Send "their texts are otherwise
-  unchanged" (18 px today). Options: 19 px everywhere; 19 px on Create and Restore only.
-  Recommendation 19 px everywhere (one component; the table names it). Row
-  `round_type_roles`.
-- **OP-16** (S1, S7) Pressing a seat's chosen seed pill again: nothing (one-of-N
-  semantics) or the seat has no seed. Recommendation nothing. Rows `step2_seat_choices`,
+- **OP-14** → D24-E33 (14) (S7): pills wrap, left-aligned, 8 px apart along and between
+  lines. Rows `create_step2_rows_on_screen`, `create_step2_seat_pickers_on_screen`.
+- **OP-15** → D24-E33 (15) (S4): "What mr printed" Cinzel 19 px everywhere, Balance,
+  Receive and Send included. Row `round_type_roles`.
+- **OP-16** → D24-E33 (16) (S1, S7): pressing a seat's chosen seed pill again does
+  nothing and is no change. Rows `step2_seat_choices`,
   `create_step2_seat_pickers_on_screen`.
-- **OP-17** (S4) Create step 5's "<token>: <name>" block (`create-plate-plan`, Plex Mono
-  today: walk-2 PR 1's inventory, D24-E32 (14)): §5.2 says Plex Mono is "never for a
-  label, a name, a role", and each line holds mr's token and a typed name. Options: Plex
-  Sans 14 px `text`; Plex Mono as today (the token is mr's). Recommendation Plex Sans.
-  Rows `round_type_roles`, `round_blocks_keep_their_look`.
+- **OP-17** → D24-E33 (17) (S4): Create step 5's "<token>: <name>" block Plex Sans 14 px
+  `text`. Rows `round_type_roles`, `round_blocks_keep_their_look`.
 
 ## Names, crates and seams (fixed here, not by the implementer)
 
@@ -251,24 +240,30 @@ until it is ruled. The rows named are the ones the ruling's text goes into.
   Option<String>, pub description: &'static str, pub spoken: String }`, `pub struct
   CardLine { pub text: String, pub heir: bool }`, `preset_card(name: &str, dating:
   Dating) -> Option<PresetCard>`; `dating(node: &Node) -> Dating` (R-9). `spoken` is the
-  card's accessible description, built as OP-7 rules at S6 (empty until then).
+  card's accessible description, D24-E33 (7): the blurb, each line's `text`, the
+  `heir_note` when there is one, and `description`, joined by `"\n"`.
 - `CreateModel` (in `create/mod.rs`): `new()` holds one row whose role is Creator
   (number 0, nothing cleared); `row_title(id) -> String`; `set_role(id, Role::Helper)`
   unticks every letter of the row, each with an untick's effects; `toggle_kit_letter`
   does nothing on an Executor row; a letter no kit holds any longer leaves every seat
   that chose it with no seed and clears its key field (an untick, a removal, the
-  Executor role); `choose_seat_seed(seat: usize, letter: char) -> bool` (false, nothing
-  changed, for a letter no kit holds, or in Guided one another seat chose; the seat's key
-  field clears when its letter changes) replaces `set_seat_letter`, `seat_letter_text`
+  Executor role); an heir's `HeirCard::Executor(Some(id))` is kept whatever role `id`
+  takes or when it is removed (D24-E33 (8): `inputs()` already sends `executor:` with no
+  helper then); `choose_seat_seed(seat: usize, letter: char) -> bool` (false, nothing
+  changed, for a letter no kit holds, or in Guided one another seat chose; true and no
+  change (no `changed`, the generation unmoved) for the seat's own letter, D24-E33 (16);
+  the seat's key field clears when its letter changes) replaces `set_seat_letter`, `seat_letter_text`
   and `seat_letter_refusal`; `seat_choices(seat) -> Vec<SeatChoice>` with `pub struct
   SeatChoice { pub letter: char, pub label: String, pub spoken: String, pub chosen:
-  bool, pub enabled: bool, pub reason: Option<String> }`; `seat_names() -> Vec<String>`;
+  bool, pub enabled: bool, pub reason: Option<String> }` (a disabled letter's `reason`
+  names the first seat in seat order that chose it, D24-E33 (9)); `seat_names() -> Vec<String>`;
   `step2_gate() -> Gate` replaces `step2_complete()`; `row_notices(id) -> RowNotices`
   with `pub struct RowNotices { pub card: Vec<String>, pub ticks: Vec<String> }`;
   `seat_notice(seat) -> Option<String>`; `glance(dating) -> Glance` with `pub struct
   Glance { pub rows: Vec<[String; 4]>, pub sentence: String, pub copy_text: String }`;
   `cleared_notice() -> Option<String>` (set by a change that clears a field holding text,
-  `None` once `open_step(3)` succeeds); `seat_blocks(node) -> Vec<SeatBlock>` with `pub
+  `None` once `open_step(3)` succeeds; a step 1 change replaces a step 2 text only when it
+  clears a field holding text, D24-E33 (10)); `seat_blocks(node) -> Vec<SeatBlock>` with `pub
   struct SeatBlock { pub line: String, pub path: Option<String>, pub key_spoken: String
   }`; `set_sibling_tick` is no change (no `changed`, the generation unmoved);
   `first_word_checks() -> Vec<FirstWordCheck>` with `pub struct FirstWordCheck { pub
@@ -293,10 +288,11 @@ until it is ruled. The rows named are the ones the ruling's text goes into.
   `Theme.caption`, `accessible-role: text`, `in property <string> spoken` as its
   `accessible-label`), `PageTitle` (Cinzel 34 px 600, 1.36 px, `Theme.text`),
   `PageIntro` (Plex Sans 15 px 400, `Theme.text-muted`, `max-width` 680 px,
-  `line-height-factor` per OP-5), `SectionTitle` (Cinzel 19 px 600, 0.57 px,
+  `line-height-factor: 1.55 / 1.3`, D24-E33 (5)), `SectionTitle` (Cinzel 19 px 600, 0.57 px,
   `Theme.text`), `RowTitle` (Plex Sans 15 px 600, `Theme.text`), and `StepHead` (a
   `VerticalLayout` of a `StepKicker`, a `PageTitle` and, when its `intro` is not empty, a
-  `PageIntro`, 8 px apart, with 26 px under the intro; Restore's gap per OP-6); `Pill`
+  `PageIntro`, 8 px apart, with 26 px under the intro, or under the title when `intro`
+  is empty, D24-E33 (6)); `Pill`
   (`label`, `spoken` (its accessible label when not empty), `chosen`, `enabled`,
   `framed`; `accessible-role: tab` with `accessible-item-selectable` and
   `accessible-item-selected`: §3's one-of-N rule; 44 px high, radius 9 px, 14 px weight
@@ -305,8 +301,12 @@ until it is ruled. The rows named are the ones the ruling's text goes into.
   ground, 1 px `Theme.line` border, radius 12 px, 4 px padding and spacing).
   `GuardedField` gains `in property <string> font-family: Theme.mono` and `in property
   <string> spoken` (its input's accessible label when not empty). `MrPanel`'s title
-  becomes a `SectionTitle` (OP-15). `SelectableNotice`'s default `font-size` follows
-  OP-2.
+  becomes a `SectionTitle` on every screen (D24-E33 (15)). `SelectableNotice`'s default
+  `font-size` stays `Theme.body-min`, and the instances that set `Theme.body-size` keep
+  it (D24-E33 (2)). New `PillRow` (a `FlexboxLayout`, `spacing: 8px`, `alignment:
+  start`; Slint 1.18.1 `builtin_elements.rs` L2762-2766, built in `mr-gui` by the
+  D24-E33 probe) holds step 2's role, mode and seed pills and, from S7, step 1's
+  slot-table pills (D24-E33 (14)).
 - `ui/wizard/parts.slint`: `export enum WizRailStatus { none, done, attention }`;
   `WizRailItem` gains `status: WizRailStatus` (default `none`); `RailBody` draws, after
   the title, the 16 px `WizIcons.check` in `Theme.ice` when `status == done` (and when
@@ -342,14 +342,28 @@ until it is ruled. The rows named are the ones the ruling's text goes into.
   `OtherCards`, `FirstWordChecks`. Each step component starts with a `StepHead`; the
   `Section` and `Continue` components and step 4's in-page `WizButton` Mint go.
   Element ids of the new selectable blocks: `create-cleared-notice`,
-  `create-gate-notice`, `create-seat-path`.
+  `create-gate-notice`, `create-seat-path`. `GlanceCard`'s columns, with `w` the card's
+  inner width: Seat `(w - 112px) * 2 / 5.4`, Spends `(w - 112px) * 1.4 / 5.4`, Seed
+  64 px, Held by `(w - 112px) * 2 / 5.4`, 16 px between columns, each cell `wrap:
+  word-wrap` (D24-E33 (13)). `KeySeatBlock`'s Path line: a `HorizontalLayout`
+  (`spacing: 8px`) of a `Text` "Path:" (Plex Sans, `Theme.body-min`, `Theme.text-muted`)
+  and `create-seat-path`, a `SelectableText` holding the path alone (D24-E33 (12)).
+  `OtherCards` is `Step3`'s last child in every state of the path line (D24-E33 (11)).
+  `ShapeCard`'s blurb `line-height-factor: 1.5 / 1.3` (D24-E33 (5)). `create-plate-plan`
+  sets `font-family: Theme.body` (D24-E33 (17)). `PersonCard`'s mode line shows
+  `CrRow.mode-line`, which `create_round.rs` fills with the chosen mode pill's line and
+  leaves empty when no pill is chosen (D24-E33 (8)); `SeatPicker` shows
+  `CrSeat.disabled-reasons`, the `reason`s of the seat's disabled choices in letter
+  order, one hint line each (D24-E33 (9)).
 - `ui/round/restore.slint`: each step starts with a `StepHead` (no intro): steps 2 to 6
   with their rail titles, step 1 through `NodeForm`'s new `in property <string> kicker`
   and `kicker-spoken` (empty on the Node screen: no kicker there); `Section` goes.
   `node.slint`'s "Node" title, `balance.slint`'s and `send.slint`'s `Section` titles
   become `PageTitle`s; `ShownValue` gains `in property <string> value-family:
   Theme.mono`, `Theme.body` on Sign in with (R-4); `shell.slint`'s `Footer` state name
-  per OP-1.
+  takes `font-family: root.round ? Theme.body : Theme.mono` and `font-weight: root.round
+  ? 500 : 400` (D24-E33 (1)). Restore step 2's "Card strings" `GuardedField` and the
+  rail's `RailBody` and `Disc` keep their looks (D24-E33 (3), (4)).
 - `create_round.rs`: S1's GREEN maps `set-seat-letter(i, t)` to `choose_seat_seed(i,
   c)` for the first character of `t`, upper-cased, fills `CrSeat.letter` from
   `seat_letter` and leaves `letter-refusal` empty, so the build keeps compiling until
@@ -508,7 +522,7 @@ the GREEN commit message.
 
 ### S1. Step 2's model (D24-E23)
 
-Cites R-1, R-2, R-6, R-13; OP-8, OP-9, OP-10 and OP-16 STOP this step until ruled.
+Cites R-1, R-2, R-6, R-13 and D24-E33 (8), (9), (10) and (16).
 Spec: §8.3 the step table's row 2, "Step 2's page", "Seat names", "Step 2's gate", "An
 heir's seeds", "Cleared keys notice", "Key fields after a change", the journey rows at
 step 2. Names: "refugium-view, `create`" above. Fixture rule F-1 (in every crate) and
@@ -520,13 +534,13 @@ RED, `crates/refugium-view/tests/create_round.rs`:
 |---|---|---|---|
 | `step2_starts_with_one_creator` | "A new Create starts with one row whose role is Creator" | `CreateModel::new()`: `participants()` has one row; its role `Creator`, token `creator`, kit empty, name empty, `row_title` "Creator"; after `choose_preset("owner-heir")` no key field shows the Cleared text and `cleared_notice()` is `None`; `step2_gate()` reason "Tick the seeds Creator keeps, or remove them." | (empty-start) no row: the reason "Add a participant first."; (unroled-start) a row with no role: its title "New participant" |
 | `step2_row_titles` | the row title | `row_title` of: Creator named "Ann" → "Ann"; empty-named rows → "Creator", "Co-signer 1", "Co-signer 2", "Heir 1", "Executor 1"; a row with no role → "New participant"; after Co-signer 1 is removed, the other still "Co-signer 2" | (token-title) the token, "cosigner1"; (no-number) "Co-signer"; (renumber) "Co-signer 1" after the removal |
-| `step2_seat_choices` | seats choose among the kits' letters; Guided's disabled letters | `owner-heir`, Guided, Ann (Creator, B) and Ben (Heir, P): `seat_choices(0)` is B labelled "B · Ann" spoken "Seed B, kept by Ann", then P "P · Ben", in letter order, none chosen; `choose_seat_seed(0, 'C')` → false, seat 0 has none; `choose_seat_seed(0, 'B')` → true; then `seat_choices(1)`'s B is disabled with reason "Seed B already fills Owner. In Guided each seat has its own seed." and `choose_seat_seed(1, 'B')` → false; Ben ticks B too: B's label "B · Ann, Ben"; in Advanced `choose_seat_seed(1, 'B')` → true; back to Guided: seats 0 and 1 keep B; with no letter ticked in any kit `seat_choices(0)` is empty | (any-letter) A to P offered (`choose_seat_seed(0, 'C')` true); (guided-shares) Guided letting seat 1 take B; (switch-drops) the shared B dropped at the switch to Guided; (holders-by-token) "B · creator" |
-| `step2_letter_loss` | a letter no kit holds; the Executor role | from `example()` (keys given): Ben unticks P → seat 1 has no seed, its key field shows the Cleared text, seat 0's record kept; Ben ticks P again → seat 1 still has none; Ann and Ben both tick C and seat 0 chooses C (F-2's order), then Ann unticks C → seat 0 keeps C; Ben removed → seat 0 has none and every key field shows the Cleared text; a fresh `example()`: Ben takes the Executor role → his kit is empty, seat 1 has no seed, key 1 cleared; `toggle_kit_letter(ben, 'P')` then leaves his kit empty | (orphan-kept) seat 1 keeping P after the untick; (executor-keeps-ticks) the Executor's kit still [P]; (any-untick-clears) seat 0 losing C while Ben holds it |
+| `step2_seat_choices` | seats choose among the kits' letters; Guided's disabled letters | `owner-heir`, Guided, Ann (Creator, B) and Ben (Heir, P): `seat_choices(0)` is B labelled "B · Ann" spoken "Seed B, kept by Ann", then P "P · Ben", in letter order, none chosen; `choose_seat_seed(0, 'C')` → false, seat 0 has none; `choose_seat_seed(0, 'B')` → true; then `seat_choices(1)`'s B is disabled with reason "Seed B already fills Owner. In Guided each seat has its own seed." and `choose_seat_seed(1, 'B')` → false; Ben ticks B too: B's label "B · Ann, Ben"; in Advanced `choose_seat_seed(1, 'B')` → true; back to Guided: seats 0 and 1 keep B; with no letter ticked in any kit `seat_choices(0)` is empty; D24-E33 (9): `2of3-heir`, Advanced, Ann (Creator, B and C), Cy (Co-signer, D), Ben (Heir, P), seats B, B, C, P, then Guided: `seat_choices(3)`'s disabled letters are B then C, B's reason "Seed B already fills Key 1 of 3. In Guided each seat has its own seed." and C's "Seed C already fills Key 3 of 3. In Guided each seat has its own seed."; D24-E33 (16): `example()` minted, step 5 open: `choose_seat_seed(0, 'B')` (seat 0's own letter) → true, `minted()` kept, both key records kept, `cleared_notice()` `None` | (any-letter) A to P offered (`choose_seat_seed(0, 'C')` true); (guided-shares) Guided letting seat 1 take B; (switch-drops) the shared B dropped at the switch to Guided; (holders-by-token) "B · creator"; (last-seat-named) "Seed B already fills Key 2 of 3."; (reselect-is-change) the card cleared by seat 0 choosing its own B again |
+| `step2_letter_loss` | a letter no kit holds; the Executor role | from `example()` (keys given): Ben unticks P → seat 1 has no seed, its key field shows the Cleared text, seat 0's record kept; Ben ticks P again → seat 1 still has none; Ann and Ben both tick C and seat 0 chooses C (F-2's order), then Ann unticks C → seat 0 keeps C; Ben removed → seat 0 has none and every key field shows the Cleared text; a fresh `example()`: Ben takes the Executor role → his kit is empty, seat 1 has no seed, key 1 cleared; `toggle_kit_letter(ben, 'P')` then leaves his kit empty; D24-E33 (8): a fresh `example()`, Eve added with the Executor role and `set_heir_card(ben, HeirCard::Executor(Some(eve)))`: Eve takes the Co-signer role and ticks B → `heir_card(ben)` still `HeirCard::Executor(Some(eve))` and `path_request(TIP).heir_card` ["heir1=executor:"]; `open_step3` on the real mr on a Synced node (`connected(..)`) → `PathLine::Other`, its `shown.lead()` holding "mr: `--heir-card` value 1: the executor names no helper role (the run declares no helper role)"; Eve takes the Executor role again → `path_request(TIP).heir_card` ["heir1=executor:helper1"] | (orphan-kept) seat 1 keeping P after the untick; (executor-keeps-ticks) the Executor's kit still [P]; (any-untick-clears) seat 0 losing C while Ben holds it; (fallback-sealed) Ben's mode Sealed once Eve is a Co-signer ("heir1=sealed"); (executor-forgotten) the mode not back once Eve is an Executor again |
 | `step2_seat_names_and_spends` | "Seat names": names and Spends | `seat_name`, `seat_spends` with `Dating::Live(Tip { height: 327_424, time: 1_792_634_352 })`: `owner-heir` @0 "Owner" "Alone, any time", @1 "Heir" "Alone, from block 1,260,000, about Oct 2042"; with `Dating::Unknown` @1 "Alone, from block 1,260,000"; `2of3-heir` @0 to @2 "Key 1 of 3" to "Key 3 of 3", each "With any 1 other key, any time", @3 "Heir"; `3of5-2heirs` @0 to @4 "Key 1 of 5" to "Key 5 of 5", each "With any 2 other keys, any time", @5 "Heir 1" "Alone, 409 days after each deposit", @6 "Heir 2"; each `-tr` form the same as its `wsh` form; `3of5-2heirs` @7 → `None` | (seat-number) "Seat @0"; (tr-none) `None` for a `-tr` form; (quorum-off-by-one) "With any 2 other keys" on `2of3-heir` |
 | `step2_gate_order` | the gate, its texts, the first-of order | `owner-heir`, `step2_gate()` reason for: no row → "Add a participant first."; Ann (Creator, B) and a role-less row, seats B and none → "Pick a role for New participant."; Ann as Heir alone → "Make one person the Creator: the one making this setup, who keeps a seed of it."; Ann (Creator, B) and Cy (Creator, P), seats B, P → "Only one person can be the Creator: pick another role for Cy."; Ann (Creator, no tick) and Ben (Heir, P), seats none, P → "Tick the seeds Ann keeps, or remove them."; Ann (B), Ben (Heir, P), Eve (Executor), seats B, none → "Choose the seed for Heir."; Ann (B, C), Ben (P), seats B, P → "Seed C in Ann's kit fills no seat: choose it for a seat, or untick it."; Ann (B), Ben (Heir, B and P), seats B, P → "An heir cannot keep seeds that spend at any time: Ben keeps the seeds of Owner. Untick some of them, or pick another role for Ben."; Ann (B, C), Ben (B, P), seats B, P → the letter text first; Ann (B), Ben (P), seats B, P → enabled, no reason; `step_open(3)` follows the gate (R-11) | (seat-first) the seat item before the seeds item; (executor-needs-seed) Eve's empty kit failing; (first-creator-named) "pick another role for Ann."; (names-all-filled) "Ben keeps the seeds of Owner, Heir"; (heir-before-letter) the heir text before the letter text |
 | `step2_gate_notices` | "one notice per item that fails", under the item it names; R-2, R-6 | three empty-named Creator rows, the second and third `row_notices(id).card` each ["Only one person can be the Creator: pick another role for Creator."], the first none; Ann (Creator, B, C, D) with seats B, none: Ann's `ticks` ["Seed C in Ann's kit fills no seat: choose it for a seat, or untick it.", "Seed D in Ann's kit fills no seat: choose it for a seat, or untick it."], `seat_notice(1)` "Choose the seed for Heir.", `seat_notice(0)` `None`; a role-less row with no tick: `card` ["Pick a role for New participant."] and `ticks` ["Tick the seeds New participant keeps, or remove them."]; Ben (Heir, B, P) with seats B, P: Ben's `ticks` holds the heir text; with no row, and with no Creator, no `row_notices` and no `seat_notice` holds "Add a participant first." or "Make one person the Creator" | (second-only) the notice under the second Creator row alone; (first-letter-only) one letter notice for Ann; (notice-for-no-creator) the no-Creator text under a row |
 | `step2_heir_seeds_rule` | "An heir's seeds"; R-1 | `heir_any_time_seats(preset, filled)`: `owner-heir` [0, 1] → [0] (named "Owner"); `owner-heir` [1] → []; `2of3-heir` [1] → []; `2of3-heir` [1, 2] → [1, 2] ("Key 2 of 3, Key 3 of 3"); `3of5-2heirs` [1, 2] → []; `3of5-2heirs` [1, 2, 3] → [1, 2, 3] ("Key 2 of 5, Key 3 of 5, Key 4 of 5"); `3of5-2heirs` [5, 6] → []; `owner-heir-tr` [0] → [0]; `3of5-2heirs-tr` [0, 1, 2, 6] → [0, 1, 2]; and `step2_gate()` on `2of3-heir`, Guided, with Ann (Creator, B) and Ben (Heir, C, D and P), seats B, C, D, P: "An heir cannot keep seeds that spend at any time: Ben keeps the seeds of Key 2 of 3, Key 3 of 3. Untick some of them, or pick another role for Ben." | (names-all-filled) the heir seats named too; (threshold-off) `3of5-2heirs` refusing two Key seats; (tr-exempt) a `-tr` form passing |
-| `step2_cleared_notice` | the cleared-keys notice; P-8, P-8b | `example()` (keys given), each sequence from a fresh one: seat 1 chooses O (Ben ticks O first) → "A change cleared the key record of Heir at step 3: paste each again there."; then seat 0 chooses C (Ann ticks C first) → "… of Owner, Heir at step 3 …"; then seat 0's key typed again (REC0) and `choose_slot_table(Classic)` after `set_level(Advanced)` (a step 1 change clearing a field that held text) → "A change at step 1 cleared every key record at step 3: paste each again there."; a fresh one: the same slot-table change → the step 1 text, then seat 0's key typed again and seat 0 chooses C (Ann ticks C first) → still the step 1 text; a fresh one: seat 1 chooses O, then the gate made to pass and `open_step(3)` → `None`; a fresh `owner_heir()` (no key typed): seat 1 chooses O → `None` | (change-order) "of Heir, Owner"; (step2-replaces) the step 2 text after the step 1 text; (kept-after-open) the notice after step 3 opened; (any-change) a notice though no field held text |
+| `step2_cleared_notice` | the cleared-keys notice; P-8, P-8b | `example()` (keys given), each sequence from a fresh one: seat 1 chooses O (Ben ticks O first) → "A change cleared the key record of Heir at step 3: paste each again there."; then seat 0 chooses C (Ann ticks C first) → "… of Owner, Heir at step 3 …"; then seat 0's key typed again (REC0) and `choose_slot_table(Classic)` after `set_level(Advanced)` (a step 1 change clearing a field that held text) → "A change at step 1 cleared every key record at step 3: paste each again there."; a fresh one: the same slot-table change → the step 1 text, then seat 0's key typed again and seat 0 chooses C (Ann ticks C first) → still the step 1 text; a fresh one: seat 1 chooses O, then the gate made to pass and `open_step(3)` → `None`; a fresh `owner_heir()` (no key typed): seat 1 chooses O → `None`; D24-E33 (10): a fresh `example()`: seat 0 chooses C and seat 1 chooses O (Ann ticks C and Ben ticks O first) → "… of Owner, Heir at step 3 …"; then `set_level(Advanced)` and `choose_slot_table(Classic)` (a step 1 change; both key fields show the Cleared text, none holds text) → still "A change cleared the key record of Owner, Heir at step 3: paste each again there." | (change-order) "of Heir, Owner"; (step2-replaces) the step 2 text after the step 1 text; (kept-after-open) the notice after step 3 opened; (any-change) a notice though no field held text; (any-step1-replaces) the step 1 text after a step 1 change that cleared no field holding text |
 | `step2_glance` | "Your setup at a glance": rows, sentence, Copy's text | `owner_heir()` before any seat is chosen, `Dating::Unknown`: rows ["Owner", "Alone, any time", "not chosen", "nobody yet"], ["Heir", "Alone, from block 1,260,000", "not chosen", "nobody yet"]; seats B and P chosen: ["Owner", "Alone, any time", "B", "Ann"], ["Heir", "Alone, from block 1,260,000", "P", "Ben"]; Ben ticks B too: Owner's "Held by" "Ann, Ben"; `sentence` "This shape has 2 seats. In Guided each seat needs its own seed phrase."; Advanced: "This shape has 2 seats. One seed may fill several seats, with mr's consent at step 4."; `copy_text` in Guided with B and P (Ben not holding B) exactly "Your setup at a glance\nOwner: spends Alone, any time; seed B; held by Ann\nHeir: spends Alone, from block 1,260,000; seed P; held by Ben\nThis shape has 2 seats. In Guided each seat needs its own seed phrase." | (holders-by-token) "creator" as a holder; (copy-no-sentence) the copy without the last line; (empty-seed) an empty seed cell in place of "not chosen" |
 | `create_step2_letter_table` | (rewritten) the letter help in place of the hint | its last assertion compares `create::LETTER_HELP` with the spec's help text ("Tick the letter of each seed phrase this person keeps in their kit. … and the card must be minted again."); the table part unchanged | |
 | `stop_4_unticked_sibling_is_an_answer` | (rewritten) the tick is no part of step 2's gate | `step2_complete()` becomes `step2_gate().enabled`; otherwise unchanged | |
@@ -568,7 +582,7 @@ close at S8).
 
 ### S3. Numerals, page heads, rail, action bar, step 1's cards: the model (D24-E18, D24-E21, D24-E22)
 
-Spec: §8.3 "Numerals", "Each step's page", "The action bar", "The rail", "Step 1's
+Cites D24-E33 (7). Spec: §8.3 "Numerals", "Each step's page", "The action bar", "The rail", "Step 1's
 cards"; §12.1's rail paragraph.
 
 RED, `crates/refugium-view/tests/create_round.rs`:
@@ -580,7 +594,7 @@ RED, `crates/refugium-view/tests/create_round.rs`:
 | `create_page_heads` | each step's page title and intro | `page_title(1)` to `page_title(5)` and `page_intro(1)` to `page_intro(5)` as §8.3's table; the rail's titles stay "Setup", "People and roles", "Seeds and keys", "Check and mint", "Plate plan" | (rail-title-as-page-title) `page_title(1)` "Setup" |
 | `create_rail_statuses` | the rail's statuses | `rail()` statuses of steps 1 to 5: a new model → all `None`; `owner-heir` chosen → step 1 `Done` (it is the current step: a status shows there too), the rest `None`; `owner_heir()` → steps 1, 2 `Done`, 3 `None`; with both records and the tick unticked → 3 `None`; ticked → 3 `Done`; Ben unticks P after the records were given (gate failing) → 2 `None`, 3 `None` (not reached); Ben ticks P and seat 1 chooses P again → 3 `Attention` (the Cleared text shows); minted → 4 `Done`, 5 `None`; then seat 1's key field edited (the card cleared) → 4 `Attention`; Mint again → 4 `Done`; steps 6 to 9 `None` | (attention-unreached) step 3 `Attention` while it cannot be opened; (done-keys-only) step 3 `Done` with the tick unticked; (sticky-attention) step 4 `Attention` after the next Minted; (current-no-status) no status on the current step |
 | `create_action_bar` | the bar's buttons and reason, by step | `action_bar(node)`: step 1 no preset → back none, primary "Continue to People and roles" disabled, reason "Pick a shape for this setup first."; step 2 → back "Back to Setup", primary "Continue to Seeds and keys" with `step2_gate`'s reason; step 3 → "Back to People and roles", "Continue to Check and mint" enabled, no reason; step 4 before Minted → "Back to Seeds and keys", primary "Mint" (`opens` `None`) with `mint_gate`'s reason; step 4 Minted → primary "Continue to Plate plan" enabled, `mint_secondary` "Mint" with `mint_gate`'s state; step 5 → "Back to Check and mint", no primary | (page-title-label) "Continue to Who holds each seat?"; (no-mint-when-minted) no Mint secondary once Minted; (reason-on-step3) a reason on step 3 |
-| `step1_preset_cards` | the cards' data | `preset_card` with `Dating::Unknown`: `owner-heir` title "Owner and heir", blurb "One seed for you, one for your heir. Simple, and a good first setup.", lines ("You: any time", not heir), ("Your heir: from block 1,260,000", heir); `2of3-heir` "2-of-3 and heir", lines "Any 2 of 3 keys: any time", "Your heir: from block 1,260,000"; `3of5-2heirs` "3-of-5 and two heirs", lines "Any 3 of 5 keys: any time", "Heir 1 alone: 409 days after each deposit", "Heir 2 alone: from block 1,260,000", `heir_note` "Heir 1's wait starts again with each deposit: the key holders must move each deposit within 409 days, or heir 1 can spend it."; with `Dating::Live(Tip { height: 327_424, time: 1_792_634_352 })`: "Your heir: from block 1,260,000, about Oct 2042"; `owner-heir-tr`'s title "Owner and heir (taproot)", its blurb and lines `owner-heir`'s; each `description` the third field of `TEMPLATE_PRESETS`; `heir_note` `None` but on the two `3of5-2heirs` cards; `preset_cards` in Guided three, in Advanced six (each followed by its `-tr` form) | (no-taproot) the `-tr` title without " (taproot)"; (heir-note-all) a heir-1 line on every card; (name-as-title) "owner-heir" as the title |
+| `step1_preset_cards` | the cards' data | `preset_card` with `Dating::Unknown`: `owner-heir` title "Owner and heir", blurb "One seed for you, one for your heir. Simple, and a good first setup.", lines ("You: any time", not heir), ("Your heir: from block 1,260,000", heir); `2of3-heir` "2-of-3 and heir", lines "Any 2 of 3 keys: any time", "Your heir: from block 1,260,000"; `3of5-2heirs` "3-of-5 and two heirs", lines "Any 3 of 5 keys: any time", "Heir 1 alone: 409 days after each deposit", "Heir 2 alone: from block 1,260,000", `heir_note` "Heir 1's wait starts again with each deposit: the key holders must move each deposit within 409 days, or heir 1 can spend it."; with `Dating::Live(Tip { height: 327_424, time: 1_792_634_352 })`: "Your heir: from block 1,260,000, about Oct 2042"; `owner-heir-tr`'s title "Owner and heir (taproot)", its blurb and lines `owner-heir`'s; each `description` the third field of `TEMPLATE_PRESETS`; `heir_note` `None` but on the two `3of5-2heirs` cards; `preset_cards` in Guided three, in Advanced six (each followed by its `-tr` form); `spoken` (D24-E33 (7)): `owner-heir` with `Dating::Unknown` exactly "One seed for you, one for your heir. Simple, and a good first setup.\nYou: any time\nYour heir: from block 1,260,000\nthe owner spends any time, the heir after the epoch deadline"; `3of5-2heirs` with `Dating::Unknown` exactly "Five key holders, and two heirs with different waits.\nAny 3 of 5 keys: any time\nHeir 1 alone: 409 days after each deposit\nHeir 2 alone: from block 1,260,000\nHeir 1's wait starts again with each deposit: the key holders must move each deposit within 409 days, or heir 1 can spend it.\n3-of-5, or heir 1 after older(65535) (per UTXO: the quorum refreshes each within about 410 days), or heir 2 after the deadline" | (no-taproot) the `-tr` title without " (taproot)"; (heir-note-all) a heir-1 line on every card; (name-as-title) "owner-heir" as the title; (spoken-no-heir-note) `spoken` without the heir-1 line; (spoken-space-joined) the parts joined by " " |
 | `create_dating_from_session_tip` | R-9 | `cards::dating`: a new node → `Dating::Unknown`; after a Synced Connect at blocks 100 / mediantime M → `Live(Tip { height: 100, time: M })`; that node then Node not reachable (a failed Balance read) → still `Live` with the same tip | (synced-only) `Unknown` once the node is not Synced |
 
 Filter: `cargo nextest run --locked -p refugium-view -E 'test(=create_texts_are_the_specs) | test(=create_kickers_and_numerals) | test(=create_page_heads) | test(=create_rail_statuses) | test(=create_action_bar) | test(=step1_preset_cards) | test(=create_dating_from_session_tip)'` (7 rows).
@@ -590,7 +604,7 @@ heads, rail, bar, cards: model` (items 1, 3 and 4 close at S4, S5, S6).
 
 ### S4. Numerals, kickers, page heads, type roles, the status bar (D24-E18, D24-E19)
 
-Cites R-4, R-5; OP-1, OP-2, OP-3, OP-4, OP-5, OP-6, OP-15 and OP-17 STOP this step until ruled. Spec: §5.1's
+Cites R-4, R-5 and D24-E33 (1) to (6), (15) and (17). Spec: §5.1's
 `text-muted` row, §5.2 "Type roles", §8.3 "Numerals" and "Each step's page", §12.1's
 rail paragraph. Fixture rule F-5 applies in this RED commit; `fonts.rs`'s helpers move
 to `tests/common/mod.rs` ("Test seams").
@@ -601,19 +615,22 @@ RED, `crates/mr-gui/tests/round_screens.rs`:
 |---|---|---|---|
 | `round_rail_roman_discs` | Roman discs; the rail still spoken in Arabic | in the tour's "Create step 2" and "Restore step 2" windows: the rail's disc texts top to bottom "I" to "IX" (Create; the disabled 6 to 9 too) and "I" to "VI" (Restore); each step's accessible label starts "Step <n>, <title>, <state>" with Arabic `n` ("Step 2, People and roles, current step" on Create, which S5 extends with its status; "Step 2, Card, current step" on Restore) | (arabic-disc) disc text "1"; (spoken-roman) "Step II, People and roles, current step" |
 | `round_step_kickers` | each step page's kicker, spoken; none on the four other screens | Create steps 1 to 5 and Restore steps 1 to 6 (the tour's windows, Restore step 1 opened from the rail): exactly one `StepKicker`, its text `kicker(n)` and accessible label `kicker_spoken(n)`, above the `PageTitle` (smaller y) and no other text of the step page above it; on Restore step 1 the title "Node"; the Node screen (both tour windows), Balance, Receive and Send: no `StepKicker` | (kicker-on-node-screen) a kicker on the Node screen; (spoken-text) the label "STEP II OF IX" |
-| `create_page_heads_on_screen` | the page head's texts and spacing | at 1890 x 1400, each Create step: the `PageTitle`'s text `page_title(n)`, the `PageIntro`'s `page_intro(n)`; the kicker's bottom to the title's top 8 px (0.5), the title's bottom to the intro's top 8 px, the intro's bottom to the next element's top 26 px; the intro at most 680 px wide; its `line-height-factor` per OP-5; each Restore step 2 to 6: the title its rail title, no `PageIntro`, the gap under the title per OP-6 | (intro-full-width) an intro as wide as the column; (rail-title) "Setup" as step 1's title |
-| `round_type_roles` | §5.2's roles on the round's screens and the status bar; R-4, R-5 | each screen of the tour (and Restore step 1): the kicker's look Plex Sans 12 px 400, letter spacing 2.16 px, `#8FA8C8`; every `PageTitle` (Create, Restore, Node, Balance, Receive, Send) Cinzel 34 px 600, 1.36 px, `text`; every `PageIntro` Plex Sans 15 px 400, `text-muted`; the section titles "What mr printed" (OP-15), "Export each seat's key at this path", "This Mint was refused", "Kits" and "Closing checklist" Cinzel 19 px 600, 0.57 px; Create step 4's card strings Plex Mono 15 px; step 2's Name field's text Plex Sans; the Node form's "Cookie file" (Sign in with) Plex Sans at `body-size`; the status bar's state name Plex Sans 14 px 500 `text` (OP-1 for the stand-in's footer); and on Create and Restore (but the Node form on Restore step 1, R-4) every text item's look is a row of §5.2's table, a look §8.3 gives (the "Selected" chip, the glance card's column headers, a card's path lines in the body role at 14 px), the Name field's text (Plex Sans 14 px, R-5), an amber notice's (`amber`, size per OP-2), step 5's "<token>: <name>" block's (OP-17), or one of: the rail's numerals and titles (OP-4), button labels, the header's and the status bar's other texts | (section-20) Restore's titles left at 20 px; (mono-name) the Name field in Plex Mono; (mono-status) the state name in Plex Mono; (muted-kicker) the kicker `text-muted`; (panel-18) "What mr printed" at 18 px |
+| `create_page_heads_on_screen` | the page head's texts and spacing | at 1890 x 1400, each Create step: the `PageTitle`'s text `page_title(n)`, the `PageIntro`'s `page_intro(n)`; the kicker's bottom to the title's top 8 px (0.5), the title's bottom to the intro's top 8 px, the intro's bottom to the next element's top 26 px; the intro at most 680 px wide; its `line-height-factor` 1.55 / 1.3 (± 0.001, D24-E33 (5)); each Restore step 2 to 6: the title its rail title, no `PageIntro`, the title's bottom to the next element's top 26 px (D24-E33 (6)) | (intro-full-width) an intro as wide as the column; (rail-title) "Setup" as step 1's title; (factor-as-written) the intro's `line-height-factor` 1.55; (restore-gap-18) 18 px under Restore's title |
+| `round_type_roles` | §5.2's roles on the round's screens and the status bar; R-4, R-5 | each screen of the tour (and Restore step 1): the kicker's look Plex Sans 12 px 400, letter spacing 2.16 px, `#8FA8C8`; every `PageTitle` (Create, Restore, Node, Balance, Receive, Send) Cinzel 34 px 600, 1.36 px, `text`; every `PageIntro` Plex Sans 15 px 400, `text-muted`; the section titles "What mr printed" (on Create, Restore, Balance, Receive and Send: D24-E33 (15)), "Export each seat's key at this path", "This Mint was refused", "Kits" and "Closing checklist" Cinzel 19 px 600, 0.57 px; Create step 4's card strings Plex Mono 15 px; Restore step 2's "Card strings" field text Plex Mono 14 px (D24-E33 (3)); step 2's Name field's text Plex Sans; the Node form's "Cookie file" (Sign in with) Plex Sans at `body-size`; the status bar's state name Plex Sans 14 px 500 `text`; in the shot `dashboard-overview-signet` of `mr_gui::screenshot::render_all_with` (the stand-in shell, `round: false`) the footer's label Plex Mono 14 px 400 (D24-E33 (1)); and on Create and Restore (but the Node form on Restore step 1, R-4) every text item's look is a row of §5.2's table, a look §8.3 gives (the "Selected" chip, the glance card's column headers, a card's path lines in the body role at 14 px), the Name field's text (Plex Sans 14 px, R-5), an amber notice's (`amber`; `body-size` for the running job's text, the Minted text, an interrupted result and an amber result line, `body-min` for every other: D24-E33 (2)), step 5's "<token>: <name>" block's (Plex Sans 14 px 400 `text`: D24-E33 (17)), or one of: the rail's numerals (Cinzel 700 12 px) and titles (Plex Sans 14 px, 600 on the current step, 400 otherwise: D24-E33 (4)), button labels, the header's and the status bar's other texts | (section-20) Restore's titles left at 20 px; (mono-name) the Name field in Plex Mono; (mono-status) the state name in Plex Mono; (muted-kicker) the kicker `text-muted`; (panel-18) "What mr printed" at 18 px; (footer-all-sans) the stand-in footer's label in Plex Sans; (strings-15) the "Card strings" field at 15 px; (rail-label-role) the rail's titles `text-muted` 400 on the current step; (mono-plate-plan) the "<token>: <name>" block in Plex Mono |
 | `round_screens_fonts` | G-18 on the round's screens ("the font test walks the round screens") | every text item of every tour window is drawn from one of the app's own faces, every character in that face's cmap (`common::face_for`, as `fonts.rs`) | a text asking for a family the app does not ship |
 | `walk1_n1_steps_open_at_top` | (rewritten) F-5 | as today with F-5's `step_heading` and `opens_at_top`, Create's titles the page titles | |
-| `round_blocks_keep_their_look` | (rewritten) R-4, OP-2 and OP-17 | `node-signin`'s look Plex Sans, `body-size`, `text`; the amber notices' size per OP-2; `create-plate-plan`'s face per OP-17 | |
+| `round_blocks_keep_their_look` | (rewritten) R-4, D24-E33 (2) and (17) | `node-signin`'s look Plex Sans, `body-size`, `text`; the amber notices' sizes as today (D24-E33 (2)); `create-plate-plan` Plex Sans, `body-min`, `text` (D24-E33 (17)) | |
 
 Build mutants (S4 GREEN): `CrRail.numeral` filled with the number
 (`round_rail_roman_discs`); `NodeForm` drawing its kicker whatever `kicker` holds
 (`round_step_kickers`, the Node screen); `StepKicker`'s label its text
-(`round_step_kickers`); `PageIntro` without `max-width`
-(`create_page_heads_on_screen`); Restore's titles left `font-size: 20px`, and
+(`round_step_kickers`); `PageIntro` without `max-width`, and its `line-height-factor`
+1.55, and `StepHead` with 18 px under a title with no intro
+(`create_page_heads_on_screen`, each alone); Restore's titles left `font-size: 20px`, and
 `GuardedField`'s `font-family` ignored, and the `Footer` state name left
-`Theme.mono` (`round_type_roles`, each alone); `StepKicker` with `font-family:
+`Theme.mono`, and the `Footer` state name `Theme.body` whatever `round`, and
+`create-plate-plan` left `Theme.mono`, and Restore's "Card strings" field at
+`Theme.body-size` (`round_type_roles`, each alone); `StepKicker` with `font-family:
 "Inter"` (`round_screens_fonts`).
 
 Filter: `cargo nextest run --locked -p mr-gui -E 'test(=round_rail_roman_discs) | test(=round_step_kickers) | test(=create_page_heads_on_screen) | test(=round_type_roles) | test(=round_screens_fonts) | test(=walk1_n1_steps_open_at_top) | test(=round_blocks_keep_their_look)'` (7 rows).
@@ -650,14 +667,14 @@ rail`, closes build impact 3.
 
 ### S6. Step 1's cards (D24-E22)
 
-Cites R-3; OP-5 and OP-7 STOP this step until ruled. Spec: §8.3 "Step 1's cards"; the
+Cites R-3 and D24-E33 (5) and (7). Spec: §8.3 "Step 1's cards"; the
 framework addendum §3's one-of-N rule.
 
 RED, `crates/mr-gui/tests/create_round_behaviour.rs`:
 
 | Test | Pins | Expected | Catches |
 |---|---|---|---|
-| `create_step1_cards_on_screen` | the cards: role, name, look, choice | Create step 1, Guided: three `RadioButton`s labelled "Owner and heir", "2-of-3 and heir", "3-of-5 and two heirs", each `accessible-description` its `spoken` (OP-7), none checked; at rest each a `Theme.panel` ground and a 1 px `Theme.control-edge` border, radius 16 px; pressing "2-of-3 and heir" checks it (`preset()` `2of3-heir`): `Theme.panel-raised` ground, 1 px `Theme.ice` border, a drop shadow of 28 px blur in `Theme.ice` at 22 % and no offset, and a "Selected" chip after the title (Plex Sans 12 px 600, `on-frost` on `ice-light`); the card holds its title (Cinzel 19 px), blurb, an 8 px dot and text per line (`ice` dot for "Any 2 of 3 keys: any time", `heir` for "Your heir: from …"), mr's description last; the `3of5-2heirs` card its heir-1 line; Advanced: six cards, "Owner and heir (taproot)" after "Owner and heir"; the cards' texts are no Tab stops; no text on step 1 holds "plate" (no plate count) | (no-frame) a card with no border at rest; (colour-only) no "Selected" chip; (checkbox-role) the checkbox role |
+| `create_step1_cards_on_screen` | the cards: role, name, look, choice | Create step 1, Guided: three `RadioButton`s labelled "Owner and heir", "2-of-3 and heir", "3-of-5 and two heirs", each `accessible-description` its `spoken` (D24-E33 (7)), none checked; each blurb's `line-height-factor` 1.5 / 1.3 (± 0.001, D24-E33 (5)); at rest each a `Theme.panel` ground and a 1 px `Theme.control-edge` border, radius 16 px; pressing "2-of-3 and heir" checks it (`preset()` `2of3-heir`): `Theme.panel-raised` ground, 1 px `Theme.ice` border, a drop shadow of 28 px blur in `Theme.ice` at 22 % and no offset, and a "Selected" chip after the title (Plex Sans 12 px 600, `on-frost` on `ice-light`); the card holds its title (Cinzel 19 px), blurb, an 8 px dot and text per line (`ice` dot for "Any 2 of 3 keys: any time", `heir` for "Your heir: from …"), mr's description last; the `3of5-2heirs` card its heir-1 line; Advanced: six cards, "Owner and heir (taproot)" after "Owner and heir"; the cards' texts are no Tab stops; no text on step 1 holds "plate" (no plate count) | (no-frame) a card with no border at rest; (colour-only) no "Selected" chip; (checkbox-role) the checkbox role; (blurb-factor-as-written) the blurb's factor 1.5 |
 | `create_step1_cards_per_row` | cards per row: (the width + 16) / 276, rounded down, 1 to 3; equal widths, 16 px gaps, row heights | the content column's width W read from the layout at window widths 576, 575 (narrow) and 1156, 1155: W 536 → 2 cards a row, 535 → 1, 812 → 3, 811 → 2; at 1890, 3 per row; in each row the cards are equally wide (0.5 px), 16 px apart, as tall as the row's tallest; rows 16 px apart | (no-plus-16) W / 276; (max-2) at most 2 a row |
 | `create_step1_pills_on_screen` | the detail switch's pill group; framed slot-table pills | the group: `Theme.panel` ground, 1 px `Theme.line` border, radius 12 px, 4 px padding; Guided and Advanced `Tab`s 44 px high, the chosen one `Theme.frost` with `on-frost` text; Manual at half opacity, its reason under the group in the hint role; Advanced: the slot table's pills "none" and "classic", each with a 1 px `Theme.control-edge` border and `Theme.panel` ground at rest | (unframed-slot) slot-table pills with no border |
 | `create_screens_render_model` | (rewritten) step 1 shows the cards' titles | its step 1 loop looks for "Owner and heir", "2-of-3 and heir", "3-of-5 and two heirs" (not mr's names) and "Owner and heir (taproot)" absent in Guided | |
@@ -670,7 +687,8 @@ RED, `crates/mr-gui/tests/round_screens.rs`:
 | `round_screens_contrast` | (rewritten) the chip and the dots | `fills` gains `("ice-light", &["on-frost"])` (the "Selected" chip); a new list `decorations` (`heir`: the 8 px dots, "decorative, the text carries the meaning") is left out of `grounds` as `separators` are | |
 
 Build mutants (S6 GREEN): `ShapeCard`'s border `Theme.line` at rest, and its chip
-removed, and its role `checkbox` (`create_step1_cards_on_screen`, each alone);
+removed, and its role `checkbox`, and its blurb's `line-height-factor: 1.5`
+(`create_step1_cards_on_screen`, each alone);
 `per-row` without the 16 px, and clamped to 2 (`create_step1_cards_per_row`, each
 alone); the slot table's `Pill`s with `framed: false` (`create_step1_pills_on_screen`).
 
@@ -680,7 +698,7 @@ Commits: `RED(S6): step 1's cards`; `GREEN(S6): step 1's cards`, closes build im
 
 ### S7. Step 2's page (D24-E23)
 
-Cites R-2, R-6, R-8, R-10; OP-8, OP-9, OP-13, OP-14 and OP-16 STOP this step until ruled.
+Cites R-2, R-6, R-8, R-10 and D24-E33 (2), (8), (9), (13), (14) and (16).
 Spec: §8.3 "Step 2's page", "Seat names", "Step 2's gate", "Cleared keys notice". F-2's
 bridge half applies in this RED commit.
 
@@ -689,10 +707,10 @@ RED, `crates/mr-gui/tests/create_round_behaviour.rs`:
 | Test | Pins | Expected | Catches |
 |---|---|---|---|
 | `create_step2_page_order` | the page's order | the example with its records, then at step 2 Ben ticks O and seat 1 chooses O (the cleared-keys notice shows): tops increasing: kicker, title, intro, the notice, "Your setup at a glance", "Add each person who keeps a seed, starting with yourself. Pick their role and type their name.", the letter help, "Show the letter table", Ann's card, Ben's card, "Add a participant", "Choose the seed that fills each seat.", Owner's seat block, Heir's | (seats-first) the seat blocks above the people |
-| `create_step2_glance_on_screen` | the glance card, its Copy, not selectable | the card's title "Your setup at a glance" (Cinzel 19 px); headers "SEAT", "SPENDS", "SEED", "HELD BY" (Plex Sans 12 px, letter spacing 1.44 px, `#8FA8C8`); rows as `glance` gives, four columns per OP-13; the sentence; a `Button` labelled "Copy Your setup at a glance" whose press puts `glance(..).copy_text` on the recording clipboard (R-8); no read-only `TextInput` inside the card | (cells-selectable) the cells as selectable blocks |
-| `create_step2_rows_on_screen` | a row's card | Ann's card: "Ann" (Plex Sans 15 px 600), a `Button` labelled "Remove Ann" at its line's right end with no border and a transparent ground at rest, 44 px high; "Role" and four `Tab`s Creator, Co-signer, Heir, Executor, each with a 1 px `Theme.control-edge` border at rest, Creator `Theme.frost`; "Name" and its field (Plex Sans); "Seeds this person keeps" and 16 `Checkbox`es A to P; no text "creator" shown; Eve (Executor): no checkbox in her card; Ben (Heir): "How this heir's card is kept", `Tab`s Sealed, Open, "Executor: Eve", and under them the Sealed line ("The heir's kit keeps the card and its key plates in a sealed, tamper-evident bag until they are needed. …"); pressing "Executor: Eve" shows "Eve keeps the heir's card in their kit and gives it to the heir when it is needed. …"; OP-8's case (Eve then Co-signer) per its ruling; pills wrap per OP-14 at 360 px | (token-shown) the token text "creator" shown; (executor-ticks) checkboxes on Eve's card; (bordered-remove) Remove with a border |
+| `create_step2_glance_on_screen` | the glance card, its Copy, not selectable | the card's title "Your setup at a glance" (Cinzel 19 px); headers "SEAT", "SPENDS", "SEED", "HELD BY" (Plex Sans 12 px, letter spacing 1.44 px, `#8FA8C8`); rows as `glance` gives, in four columns: at 1890 x 1400 the Seed column 64 px wide (0.5 px), Seat, Spends and Held by 2 : 1.4 : 2 of the rest (each within 1 px), 16 px between columns (D24-E33 (13)); the sentence; a `Button` labelled "Copy Your setup at a glance" whose press puts `glance(..).copy_text` on the recording clipboard (R-8); no read-only `TextInput` inside the card | (cells-selectable) the cells as selectable blocks; (equal-quarters) four equal columns |
+| `create_step2_rows_on_screen` | a row's card | Ann's card: "Ann" (Plex Sans 15 px 600), a `Button` labelled "Remove Ann" at its line's right end with no border and a transparent ground at rest, 44 px high; "Role" and four `Tab`s Creator, Co-signer, Heir, Executor, each with a 1 px `Theme.control-edge` border at rest, Creator `Theme.frost`; "Name" and its field (Plex Sans); "Seeds this person keeps" and 16 `Checkbox`es A to P; no text "creator" shown; Eve (Executor): no checkbox in her card; Ben (Heir): "How this heir's card is kept", `Tab`s Sealed, Open, "Executor: Eve", and under them the Sealed line ("The heir's kit keeps the card and its key plates in a sealed, tamper-evident bag until they are needed. …"); pressing "Executor: Eve" shows "Eve keeps the heir's card in their kit and gives it to the heir when it is needed. …"; Eve then takes the Co-signer role (D24-E33 (8)): Ben's card shows Sealed and Open, neither chosen, and no mode line; Eve takes the Executor role again: "Executor: Eve" chosen and its line shown; at 360 x 560 (D24-E33 (14)) each of Ann's role pills lies inside her card's 16 px padding, the four take two lines or more, pills on one line are 8 px apart, and a line's top is 8 px below the bottom of the line above | (token-shown) the token text "creator" shown; (executor-ticks) checkboxes on Eve's card; (bordered-remove) Remove with a border; (mode-falls-to-sealed) Sealed chosen once Eve is a Co-signer; (pills-one-line) the role pills on one line past the card's edge at 360 px |
 | `create_step2_letter_table_disclosure` | "Show the letter table"; R-10 | a `Button` "Show the letter table", `accessible-expandable` true, expanded false, no table line shown; pressed → labelled "Hide the letter table", expanded true, "  A: abandon … avocado" to "  P: useless … zoo" and the header line shown (Plex Mono); "Back to start", "Create a setup" → still open; a new window → closed; no mr call by any press (`RoundBridge.mr-running` stays 0) | (always-open) the table shown at start; (reset-on-reopen) closed after Back to start |
-| `create_step2_seat_pickers_on_screen` | the seat blocks | Owner's block: "Owner" (600), "Alone, any time" (hint), `Tab`s labelled "B · Ann" and "P · Ben", spoken "Seed B, kept by Ann" and "Seed P, kept by Ben"; pressing "B · Ann" chooses B (chosen, `frost`); Heir's block in Guided: "B · Ann" disabled, its description "Seed B already fills Owner. In Guided each seat has its own seed.", the hint line under the block (OP-9); a fresh step 2 with no tick: each block "Tick a seed letter for a person above first."; no `TextInput` labelled "Seat @0's seed letter" | (typed-field) the letter field still there |
+| `create_step2_seat_pickers_on_screen` | the seat blocks | Owner's block: "Owner" (600), "Alone, any time" (hint), `Tab`s labelled "B · Ann" and "P · Ben", spoken "Seed B, kept by Ann" and "Seed P, kept by Ben"; pressing "B · Ann" chooses B (chosen, `frost`); Heir's block in Guided: "B · Ann" disabled, its description "Seed B already fills Owner. In Guided each seat has its own seed.", under the block one hint line, "Seed B already fills Owner. In Guided each seat has its own seed." (one per disabled letter, D24-E33 (9)); pressing "B · Ann" on Owner's block again leaves it chosen and seat 0's seed B (D24-E33 (16)); at 360 x 560 each seed pill inside its block (D24-E33 (14)); a fresh step 2 with no tick: each block "Tick a seed letter for a person above first."; no `TextInput` labelled "Seat @0's seed letter" | (typed-field) the letter field still there; (reselect-unchooses) "B · Ann" unchosen by its second press |
 | `create_step2_gate_on_screen` | the gate on screen: the bar's reason, the notices | three Creator rows, the second named "Cy": the bar's reason "Only one person can be the Creator: pick another role for Cy."; amber `SelectableNotice`s `create-gate-notice` under the second and third cards (R-2); Ann with C unused: the letter notice under Ann's ticks; a seat with no seed: "Choose the seed for Heir." under Heir's block; no row: "Add a participant first." in the bar and no notice | (notice-misplaced) the seat notice under a row's card |
 | `create_cleared_notice_on_screen` | the cleared-keys notice on steps 1 and 2 | the example with its records; seat 1 chooses O (Ben ticks O): step 2 shows `create-cleared-notice` "A change cleared the key record of Heir at step 3: paste each again there." under the intro; step 1 shows it too; Ben unticks P (the gate passing) and step 3 is opened → gone from steps 1 and 2 | (step2-only) the notice on step 2 alone |
 | `stop_8_inputs_disabled_during_mint` | (rewritten) step 2's new controls | step 2's checks: the button "Remove Ann", the `Tab` "Heir", the `TextInput` "Name", the `Tab` "B · Ann" (in place of "Seat @0's seed letter"), each disabled | |
@@ -702,11 +720,13 @@ RED, `crates/mr-gui/tests/round_screens.rs`:
 | Test | Pins | Expected | Catches |
 |---|---|---|---|
 | `round_screens_selectable_blocks` | (rewritten) step 2's blocks | step 2: `create-gate-notice` per notice and `create-cleared-notice` when shown; no `create-letter-refusal`; the glance card, the help, the table, the mode lines and the seat blocks' texts are not blocks | |
-| `round_blocks_keep_their_look` | (rewritten) the new ids | `create-gate-notice` and `create-cleared-notice`: amber notice, size per OP-2; `create-letter-refusal` gone | |
+| `round_blocks_keep_their_look` | (rewritten) the new ids | `create-gate-notice` and `create-cleared-notice`: amber notice, `body-min` (D24-E33 (2)); `create-letter-refusal` gone | |
 
 Build mutants (S7 GREEN): `GlanceCard` below the seat blocks (`create_step2_page_order`);
-the glance cells as `SelectableText` (`create_step2_glance_on_screen`); the row's token
-`Text` kept, and the ticks shown on an Executor row, and Remove an `IceButton`
+the glance cells as `SelectableText`, and `GlanceCard`'s columns equal quarters
+(`create_step2_glance_on_screen`, each alone); the row's token `Text` kept, and the ticks
+shown on an Executor row, and Remove an `IceButton`, and the role pills in a
+`HorizontalLayout`, and the mode pills' Sealed chosen when no Executor matches
 (`create_step2_rows_on_screen`, each alone); `letter-table-open` a property of
 `Step2` (`create_step2_letter_table_disclosure`); the old letter field kept
 (`create_step2_seat_pickers_on_screen`); the seat notices under the row cards
@@ -719,14 +739,14 @@ Commits: `RED(S7): step 2's page`; `GREEN(S7): step 2's page`, closes build impa
 
 ### S8. Steps 3 and 4's pages (D24-E24, D24-E25)
 
-Cites R-7; OP-11 and OP-12 STOP this step until ruled. Spec: §8.3 "The path for each
+Cites R-7 and D24-E33 (11) and (12). Spec: §8.3 "The path for each
 seat" (from "Step 3 shows, after its intro"), "Other Refugium cards", "First-word checks".
 
 RED, `crates/mr-gui/tests/create_round_behaviour.rs`:
 
 | Test | Pins | Expected | Catches |
 |---|---|---|---|
-| `create_step3_page_on_screen` | step 3's order, blocks, labels; OP-11, OP-12 | the example at step 3, Synced: tops increasing: kicker, title, intro, the key-record text (hint role), Owner's block ("Owner · seed B · Ann" Plex Sans 15 px 600; "Path:" and the path `m/270028'/1'/0'` per OP-12; the field labelled "Key record", its input spoken "Key record for Owner"), Heir's block, "Export each seat's key at this path" and mr's line, its legend, "Other Refugium cards" (Cinzel 19 px), its text (hint), the `Checkbox` "No other mr1 or md1 card of mine is on these paths"; the node then Node not reachable: no "Path:" line, the waiting text, "Other Refugium cards" placed per OP-11 | (no-path-lines) the seat blocks with no Path lines; (old-tick-label) "No other card of mine uses these keys" |
+| `create_step3_page_on_screen` | step 3's order, blocks, labels; D24-E33 (11), (12) | the example at step 3, Synced: tops increasing: kicker, title, intro, the key-record text (hint role), Owner's block ("Owner · seed B · Ann" Plex Sans 15 px 600; "Path:" (Plex Sans 14 px `text-muted`, not a block) and, 8 px to its right on its line, the path `m/270028'/1'/0'` (`create-seat-path`, Plex Mono 14 px, the path alone: D24-E33 (12)); the field labelled "Key record", its input spoken "Key record for Owner"), Heir's block, "Export each seat's key at this path" and mr's line, its legend, "Other Refugium cards" (Cinzel 19 px), its text (hint), the `Checkbox` "No other mr1 or md1 card of mine is on these paths"; the node then Node not reachable: no "Path:" line, the waiting text, then "Other Refugium cards", its text and its tick, still the page's last elements (D24-E33 (11)) | (no-path-lines) the seat blocks with no Path lines; (old-tick-label) "No other card of mine uses these keys"; (cards-hidden-waiting) "Other Refugium cards" gone while step 3 waits; (path-in-block) "Path:" inside `create-seat-path`'s text |
 | `create_step3_tick_keeps_card_on_screen` | the tick is no change on screen | the example Minted; "Back to Seeds and keys" pressed (step 3), the tick unticked: step 4 still shows the card ("Set id" `c28a084c0fcb06a1`), "Save as text file…" enabled, the rail's step 4 "done", step 3 no status; Mint disabled with "Mint waits for your answer about other cards (step 3)." | (tick-clears) the card cleared |
 | `create_step4_first_words_on_screen` | step 4's text and ticks; Mint's wait | the example at step 4 without F-3's ticks: under the intro the text "Refugium cannot see your seeds, so it cannot check their letters. Tick each line once that seed's holder has checked that its first word falls between the two words shown:" then `Checkbox`es "Seed B (Ann): its first word is between avoid and cable" and "Seed P (Ben): its first word is between useless and zoo"; the bar's Mint disabled with "Mint waits until you tick each seed's first-word check."; both ticked → Mint enabled; no mr call and no Core call by a tick | (ticks-missing) no checkbox, Mint enabled |
 | `create_screens_render_model` | (rewritten) step 3's texts | the tick looked for at step 3 with its new text; `create::KEY_RECORD_TEXT` shown (the whole text: `shows_line` matches a whole label) | |
@@ -736,11 +756,12 @@ RED, `crates/mr-gui/tests/round_screens.rs`:
 
 | Test | Pins | Expected | Catches |
 |---|---|---|---|
-| `round_screens_selectable_blocks` | (rewritten) step 3's blocks | step 3: `create-seat-path` per Path line (OP-12) and `create-paths` as before; the seat lines, the key-record text, the "Other Refugium cards" texts and step 4's first-word texts are not blocks | |
+| `round_screens_selectable_blocks` | (rewritten) step 3's blocks | step 3: `create-seat-path` per Path line, holding the path alone (D24-E33 (12)) and `create-paths` as before; the seat lines, the key-record text, the "Other Refugium cards" texts and step 4's first-word texts are not blocks | |
 | `round_blocks_keep_their_look` | (rewritten) `create-seat-path` | Plex Mono, `body-min`, `text` | |
 
 Build mutants (S8 GREEN): `KeySeatBlock` without its Path line, and the tick's label
-left `SIBLING_TICK`'s old text (`create_step3_page_on_screen`, each alone); the bar's
+left `SIBLING_TICK`'s old text, and `OtherCards` drawn only beside the paths, and
+"Path:" put inside `create-seat-path`'s text (`create_step3_page_on_screen`, each alone); the bar's
 Mint given `mint_gate` without the tick's wait (`create_step3_tick_keeps_card_on_screen`);
 `FirstWordChecks` not drawn (`create_step4_first_words_on_screen`).
 
@@ -754,7 +775,7 @@ impact 6 and 7.
 No new rows. The whole gate (below) on the final head, `scripts/xvfb-tests.sh` and
 `scripts/regtest.sh` on Core 31.1 and 26.0 (unchanged counts: no node behaviour
 changes); FOLLOWUPS: every `walk2-pr2-build-impact` line closed with its GREEN sha; the
-`walk2-pr2-spec-r*-deferred-minors` items a ruling (OP-n) answered marked so. Commit:
+`walk2-pr2-spec-r*-deferred-minors` items D24-E33 answered are already marked closed (its spec commit). Commit:
 `FOLLOWUPS: walk-2 PR 2 build closes`. Then the mandatory whole-diff adversarial review
 (`design/agent-reports/whole-diff-walk2-pr2.md`), dispatched by the coordinator.
 
@@ -762,7 +783,7 @@ changes); FOLLOWUPS: every `walk2-pr2-build-impact` line closed with its GREEN s
 
 Added (each a block by §5.5's rule, as the spec says): `create-cleared-notice` (the
 cleared-keys notice, amber), `create-gate-notice` (each of step 2's gate notices, amber,
-one block per notice: D24-E32 (7)), `create-seat-path` (each Path line's path, OP-12).
+one block per notice: D24-E32 (7)), `create-seat-path` (each Path line's path alone, D24-E33 (12)).
 Removed: `create-letter-refusal`. Not blocks (the spec says so): the kicker, page titles
 and intros, the rail's note, the bar's reason, step 1's texts, the glance card's texts,
 the letter help and table, the mode lines, Guided's disabled-letter reasons, the seat
@@ -786,7 +807,7 @@ the PR leaves draft. A red gate is a blocking finding.
 ## Implementer protocol
 
 - Read `coordinator/RULES.md`, the spec errata D24-E18, D24-E19, D24-E21 to D24-E25
-  and the sections they cite, the rulings of OP-1 to OP-17, and this plan. Work in one
+  and the sections they cite, erratum D24-E33 (the open points' decisions), and this plan. Work in one
   worktree, never under `/tmp`; target dirs off `/tmp`.
 - Steps in order: S1, S2, S3, S4, S5, S6, S7, S8, S9. RED then GREEN; the RED commit's
   rows fail for the reason their Catches cell gives (quote one failure line per row in
@@ -794,9 +815,8 @@ the PR leaves draft. A red gate is a blocking finding.
   follows a fixture rule, and the RED message says so; and a test whose fixture F-1 to F-3
   rewrote may fail at RED (the fixture already expects the new model: F-1's start row, F-3's
   callback stub): the RED message lists those, and each passes at GREEN.
-- STOP and report (to `design/agent-reports/walk2-pr2-stop-<n>.md`, then wait) on: an
-  open point not ruled when its step starts; any point the spec leaves open that is not
-  listed; an existing test outside "Existing tests it contradicts" that fails; a build
+- STOP and report (to `design/agent-reports/walk2-pr2-stop-<n>.md`, then wait) on: any
+  point the spec leaves open that D24-E33 does not decide; an existing test outside "Existing tests it contradicts" that fails; a build
   mutant that does not fail its row; a measured layout value, or a Slint behaviour a row
   states, that differs from the row's.
 - Never loosen a test to make it pass; never change spec text; Minors and Nits found go
