@@ -1,0 +1,123 @@
+# Mutant witnesses of design/PLAN_walk2_pr1.md (review r2's class sweep: a row whose states never
+# show the element its named mutant changes cannot fail). One line per named mutant: step, row,
+# the mutant (a verbatim fragment of one item of the row's Catches cell, or of the step's
+# "Build mutants" text), and the state that shows the mutant's element or the value or source
+# read it changes (a verbatim fragment of the row's Expected cell). Whitespace-normalised.
+# Checked by scripts/plan-walk2-pr1-check.py (part witnesses). Tab-separated. A Catches item
+# tagged with a mutant the checker models (part mutants) needs no line here.
+S1	cookie_read_failure_kinds	a text taken from the `ErrorKind`	text `Is a directory (os error 21)`
+S1	cookie_read_real_files	a read through `std::fs::read` (bytes)	a file holding the bytes `ff fe` → kind `Other`
+S1	check_1_cookie_missing_u1	draft 24's U1 text	the state text is U1's whole text with `<p>`
+S1	check_1_cookie_missing_u1	U1's text inside the wrapper	and nothing after it
+S1	check_1_cookie_missing_u1	a Connect that sends `getnetworkinfo` with no cookie	the fake HTTP server receives no request
+S1	check_1_cookie_unreadable_u1a	the brief's one ending for every error	Cookie file a file of bytes `ff fe`
+S1	check_1_cookie_unreadable_u1a	the U1a text inside the wrapper	then "This is a folder: Cookie file needs the file
+S1	reply_r12_cookie_missing	a client that sends the request without a cookie	the cookie file removed before a Balance read's first request: no request
+S1	reply_r12_cookie_missing	draft 24's U1 text	`NotReachable { reason: U1 }` with U1's whole text
+S1	reply_r12_cookie_unreadable_u1a	`cookie_for_request` mapping every read error to `CookieMissing`	the cookie file replaced by a folder of the same name
+S1	job_check_cookie_u1a	today's `_ => U1` arm	giving `CookieUnreadable` (kind `Folder`) → `NotReachable { reason: U1a }`
+S1	node_screen_state_text_and_retry	the screen showing the reason in the generic wrapper	the U1 case's text is U1's whole text with the field's path (no wrapper)
+S2	remembered_file_format	a path written quoted or escaped	`render([/a, /b c, /é])` has lines
+S2	remembered_file_format	the first line missing	`refugium cookie paths 1`, `/a`, `/b c`, `/é`
+S2	remembered_bad_first_line	a parser that skips the first line whatever it holds	`parse` of `refugium cookie paths 2` then `/a` → empty
+S2	file_store_writes_tmp_then_renames	a store that writes `cookie-paths` in place	with `cookie-paths.tmp` made a folder, `save([/q, /p])` returns an error and `cookie-paths` still holds `/p` alone
+S2	file_store_writes_tmp_then_renames	one that does not create the folder	`FileStore::new(<tmp>/missing/refugium)`: `save([/p])` creates the folder
+S2	node_remembers_on_synced	not remembering the start-up try	the start-up try Synced → `remembered()` [/b, /a]
+S2	node_remembers_on_synced	the path read from the field at the end and not the Connect's own	a Connect started with /b, the field edited to /z while it runs, Synced → /b at the top, not /z
+S2	first_run_line_rule	a line kept after a Retry	once shown, `begin_connect` → none
+S2	remembered_rows_and_use	rows that include the field's path	field /a → `remembered_rows()` [/b, /c]
+S2	remembered_rows_and_use	"Use this file" not counted as an edit	a later `begin_connect` whose resolve gives /zzz uses /c
+S4a	node_form_column_width_set	today's `max-width: 720px` column	Node screen at 1890 x 1400 → 720 before any Connect
+S4a	node_form_column_width_set	`NodeColumn` with `max-width: 720px` and no set width	Node screen at 1890 x 1400 → 720 before any Connect
+S4a	node_form_texts_wrap_inside	a text whose minimum width is its longest word	that path's U1 text shown
+S4a	node_form_texts_wrap_inside	the U1 text block with its default minimum width	that path's U1 text shown
+S4a	node_form_order	the challenge above Connect	then "Show details" pressed: the challenge line "Signet challenge: …" below "Hide details"
+S4a	node_form_order	no network line	"Network: signet" shows in every state
+S4a	node_form_order	the challenge back above Connect	then "Show details" pressed: the challenge line "Signet challenge: …" below "Hide details"
+S4a	node_form_show_details	draft 24's challenge shown as a note under the fields	no "Signet challenge: 512103ad" shown
+S4a	node_form_show_details	a checkbox role	a button labelled "Show details", `accessible-expandable` true
+S4a	node_form_show_details	a state reset when the screen is opened again	open, then "Back to start" and "Connect to your node" → still open
+S4a	node_form_show_details	`ShowDetails` without `expandable`	a button labelled "Show details", `accessible-expandable` true
+S4a	status_bar_name_only_on_node_form	`name-only` bound to the Node route alone	on the Node screen and on Restore step 1 the status bar's texts are the name
+S4b	node_screen_connected_line	Continue shown wherever the form is	the same Connect from Restore step 1: the line, no "Continue to" button
+S4b	node_screen_connected_line	a line shown in every state	Node not reachable: no line
+S4b	node_screen_connected_line	`show-continue` without the Node-screen test	the same Connect from Restore step 1: the line, no "Continue to" button
+S4b	connect_secondary_while_synced	Connect left primary	after a Synced Connect, Tab to Connect: no inner ring
+S4b	connect_secondary_while_synced	Connect `primary: true` always	after a Synced Connect, Tab to Connect: no inner ring
+S4b	continue_after_synced_connect	the focus left on Connect	the one focus ring is on "Continue to Create a setup"
+S4b	continue_after_synced_connect	a Continue that calls `RestoreBridge.opened()`	pressed: Restore step 3, the card kept
+S4b	continue_after_synced_connect	one that opens Balance without its read	pressed: Balance's read runs (its calls follow)
+S4b	continue_after_synced_connect	a place reset by the try's second navigate	the try ends Node not reachable (the Node screen opened again, D24-E32 (1)) → Retry, Synced → "Continue to Create a setup"
+S4b	continue_after_synced_connect	no `focus-continue` change on Synced	the one focus ring is on "Continue to Create a setup"
+S4b	continue_after_synced_connect	Continue to Restore through `RestoreBridge.opened()`	pressed: Restore step 3, the card kept
+S4b	synced_after_leaving_node_moves_no_focus	`focus-continue` changed whatever screen is shown	"Back to start" (the start screen shown, the Connect still running); the reply released, Synced: `NodeBridge.focus-continue` is what it was before the Connect
+S4b	synced_after_leaving_node_moves_no_focus	a Synced that opens the Node screen again to move the focus	and the route is Start
+S4b	synced_after_leaving_node_moves_no_focus	`focus-continue` changed without the route test	"Back to start" (the start screen shown, the Connect still running); the reply released, Synced: `NodeBridge.focus-continue` is what it was before the Connect
+S4c	node_screen_remembered_list	rows that include the field's path	(the field resolves to A, the most recent that exists): under Cookie file, "Cookie files that worked before:" then one row, B
+S4c	node_screen_remembered_list	"Use this file" that starts a Connect	"Use this file" → the field reads B, no Core call
+S4c	node_screen_remembered_list	buttons named by their visible text only	(accessible label "Use " then B)
+S4c	node_screen_remembered_list	the buttons beside the path	both buttons' tops below the path's bottom
+S4c	node_screen_remembered_list	`remembered_rows` returning the whole list	(the field resolves to A, the most recent that exists): under Cookie file, "Cookie files that worked before:" then one row, B
+S4c	node_screen_remembered_list	the row a `HorizontalLayout` with the buttons beside the path	both buttons' tops below the path's bottom
+S4c	node_screen_first_run_line	a line kept until a Synced Connect	Retry → gone as soon as the Connect starts (checked while it is held), and still gone after it gives U1 again
+S4c	node_screen_first_run_line	the first-run flag cleared at the end of a Connect instead of its start	Retry → gone as soon as the Connect starts (checked while it is held)
+S4c	node_screen_reads_store_once	a load per Connect	`loads()` is 1 after install, the start-up try and two Connects
+S4c	node_screen_reads_store_once	a failed save shown to the holder	with `fail_saves(true)`: the screen's texts are the same as with a store that saves
+S4c	node_screen_reads_store_once	a save only when the list moved	`saved().len()` is 3 after the start-up try and two Connects, all Synced at one path
+S4c	node_screen_reads_store_once	`load` called in each Connect's start	`loads()` is 1 after install, the start-up try and two Connects
+S4c	node_screen_reads_store_once	the save made only when the list moved	`saved().len()` is 3 after the start-up try and two Connects, all Synced at one path
+S4c	config_dir_is_the_scan_records_folder	a cookie-paths folder of its own	Unix with `XDG_CONFIG_HOME` `/x` → `/x/refugium`
+S4c	config_dir_is_the_scan_records_folder	`config_dir` giving a folder of its own, `~/.refugium`	Unix with `XDG_CONFIG_HOME` `/x` → `/x/refugium`
+S5a	selectable_text_middle_click_keeps_value	a block without the `edited` restore	a middle-button press and release on it → its value is `bc1qREALADDRESS`
+S5a	selectable_text_middle_click_keeps_value	without the `changed` restore	then the value set to `bc1qNEWVALUE` → `bc1qNEWVALUE`
+S5a	selectable_text_middle_click_keeps_value	a fourth read-only component left off the list	no `.slint` file under `crates/mr-gui/ui/` (every folder) holds `read-only: true` in a component other than the three listed and `PanelRow`
+S5a	selectable_text_middle_click_keeps_value	`SelectableNotice` without its `edited` restore	for each listed component (`SelectableText`, `SelectableNotice`, `PanelLines`, by name in the test) showing `bc1qREALADDRESS`
+S5a	selectable_text_middle_click_keeps_value	without its `changed` restore	then the value set to `bc1qNEWVALUE` → `bc1qNEWVALUE`
+S5a	selectable_text_quick_drag_pans	a page with `mouse-drag-pan-enabled: false`	`SelectableHarness`, `tall`: a left press on the block, a move 40 px up after 50 ms, a release: `page-y` changed
+S5a	selectable_text_quick_drag_pans	`RoundPage` with `mouse-drag-pan-enabled: false`	`SelectableHarness`, `tall`: a left press on the block, a move 40 px up after 50 ms, a release: `page-y` changed
+S5a	no_page_sets_mouse_drag_pan	P-18b's alternative written into a page	no `.slint` file under `crates/mr-gui/ui/` holds `mouse-drag-pan-enabled`
+S5a	no_page_sets_mouse_drag_pan	`RoundPage` with `mouse-drag-pan-enabled: false`	no `.slint` file under `crates/mr-gui/ui/` holds `mouse-drag-pan-enabled`
+S5a	selectable_text_held_drag_selects	a block that cannot take a press	the same press, 600 ms of mock time, then the 40 px move and a release: `page-y` unchanged, `anchor` differs from `cursor`
+S5a	selectable_text_held_drag_selects	an overlay `TouchArea` over `SelectableText`'s input	the same press, 600 ms of mock time, then the 40 px move and a release: `page-y` unchanged, `anchor` differs from `cursor`
+S5a	selectable_text_drag_selects_on_still_page	a page whose content is taller than its view by mistake	`tall` false: a press, a 40 px move after 50 ms: `anchor` differs from `cursor`
+S5a	selectable_text_drag_selects_on_still_page	an overlay `TouchArea` over `SelectableText`'s input	`tall` false: a press, a 40 px move after 50 ms: `anchor` differs from `cursor`
+S5a	selectable_text_click_word_and_paragraph	a block with `enabled: false`	a double click on "beta" → the selection is `beta`
+S5a	selectable_text_click_word_and_paragraph	`enabled: false` on its `TextInput`	a double click on "beta" → the selection is `beta`
+S5a	selectable_text_keyboard_select_all_copy	one block per line	Tab to the block holding two lines, Ctrl+A, Ctrl+C: the default clipboard holds both lines
+S5a	selectable_text_keyboard_select_all_copy	the harness's two-line block as two `SelectableText`s	Tab to the block holding two lines, Ctrl+A, Ctrl+C: the default clipboard holds both lines
+S5a	selectable_text_wheel_scrolls_page	a block in its own scrollable `Flickable`	`tall`: a wheel event of 40 px over the block and one over the page beside it move `page-y` by the same amount
+S5a	selectable_text_wheel_scrolls_page	`SelectableText` inside its own `Flickable` whose `viewport-height` is twice its height	`tall`: a wheel event of 40 px over the block and one over the page beside it move `page-y` by the same amount
+S5a	selectable_text_shift_arrow_selects	a block with `text-cursor-width: 0px`	no `.slint` file under `crates/mr-gui/ui/` sets `text-cursor-width`
+S5a	selectable_text_shift_arrow_selects	a block whose `key-pressed` takes the arrow keys	then Shift+Right twice → `anchor` 0, `cursor` 2
+S5a	selectable_text_shift_arrow_selects	`text-cursor-width: 0px` on `SelectableText`	no `.slint` file under `crates/mr-gui/ui/` sets `text-cursor-width`
+S5a	selectable_text_tab_leaves_block	a block wrapped in a `FocusScope` whose `capture-key-pressed` accepts Tab	Tab from the block focuses the next button
+S5a	selectable_text_tab_leaves_block	a `FocusScope` around the input whose `capture-key-pressed` accepts Tab	Tab from the block focuses the next button
+S5a	node_form_selectable_blocks	a field note or the job line made a block	then Cookie file edited to `/other` (the note "Not used until you press Connect." shows under it
+S5a	node_form_selectable_blocks	a field note or the job line made a block	then a Connect started and held (`ScriptedCore::hold` before its first reply; the running job's line shows
+S5a	node_form_selectable_blocks	the first-run line a plain `Text`	U1 at the start-up try with no store and the Port field then emptied (the first-run line, Port's refusal and the state's text show)
+S5a	node_form_selectable_blocks	the cookie note a `SelectableText`	then Cookie file edited to `/other` (the note "Not used until you press Connect." shows under it
+S5a	node_form_selectable_blocks	the running job's line a `SelectableText`	then a Connect started and held (`ScriptedCore::hold` before its first reply; the running job's line shows
+S5a	node_form_selectable_blocks	the first-run line a plain `Text` (`node_form_selectable_blocks`, review r1 I-5)	U1 at the start-up try with no store and the Port field then emptied (the first-run line, Port's refusal and the state's text show)
+S5a	node_screen_keeps_focused_block_in_view	`NodeScreen` left a plain `Flickable`	the row first asserts the page's content is taller than its view
+S5a	node_screen_keeps_focused_block_in_view	`NodeScreen` back to a plain `Flickable`	the row first asserts the page's content is taller than its view
+S5a	status_bar_state_text_block	the name made a block	the state's name a plain `Text`
+S5a	status_bar_state_text_block	the text left a plain `Text`	inside `Footer`, one read-only `TextInput` holding the state's text
+S5a	status_bar_state_text_block	the bar's block setting `PanelFocus`	the page at its top and able to scroll (the row first asserts the content is taller than the page
+S5a	status_bar_state_text_block	the state name a `SelectableText`	the state's name a plain `Text`
+S5a	status_bar_state_text_block	the `Footer`'s block with `in-page: true`	the page at its top and able to scroll (the row first asserts the content is taller than the page
+S5a	round_blocks_keep_their_look	an amber notice built on `SelectableText`	the element at that id in its `.slint` file sets the font family, size and colour tokens and the icon the inventory gives (a source read of the file)
+S5a	round_blocks_keep_their_look	the check mark drawn with `M5 12.5 L10 17.5 L19 7` or the warning path	`node-connected`: icon `M5 12l5 5 9-10`
+S5a	round_blocks_keep_their_look	the first-run line an amber notice	`node-first-run`: `Theme.body`, `Theme.body-size`, `Theme.text`, no icon
+S5a	round_blocks_keep_their_look	`ConnectedLine` with the warning path	`node-connected`: icon `M5 12l5 5 9-10`
+S5b	round_screens_selectable_blocks	an S text left a plain `Text`	for each screen of `tour`
+S5b	round_screens_selectable_blocks	an N text made a block	for each screen of `tour`
+S5b	round_screens_selectable_blocks	a list split into a block per line	Create step 5's `create-plate-plan`, `create-kits` and `create-checklist`, one block each
+S5b	round_screens_selectable_blocks	a list of amber notices joined into one block	Receive's amber block with two lines: two blocks
+S5b	round_screens_selectable_blocks	a member's two amounts as two blocks	each member shown, `member-label` and `member-amounts`
+S5b	round_screens_selectable_blocks	a disabled control's reason made a block	the tour's Create step 1 shows Manual's reason (a reason under a disabled choice), not a block
+S5b	round_screens_selectable_blocks	an elapsed-time line made a block	`held_run(Held::Rescan)`'s window (Restore step 6 while item 5c's rescan runs: step 6's amber line and its elapsed-time lines show
+S5b	round_screens_selectable_blocks	one S row of each screen, one the row's states show there, left a plain `Text`	for each screen of `tour`
+S5b	round_screens_selectable_blocks	one N row the row's states show made a block	for each screen of `tour`
+S5b	round_screens_selectable_blocks	a member's amounts as two blocks	each member shown, `member-label` and `member-amounts`
+S5b	round_screens_selectable_blocks	Create step 5's kit lines one block per line	Create step 5's `create-plate-plan`, `create-kits` and `create-checklist`, one block each
+S5b	round_blocks_keep_their_look	an amber row built on `SelectableText`	as its S5a row, for every block id

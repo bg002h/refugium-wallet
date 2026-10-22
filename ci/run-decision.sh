@@ -96,6 +96,12 @@ CODE_DOCS=(
   design/SPEC_ui_refugium_wallet.md
   # Read by scripts/plan-d23-*.py and scripts/plan-gate-d23.sh (not run by CI).
   design/IMPLEMENTATION_PLAN_mr_gui_v1.md
+  # Read by scripts/plan-walk2-pr1-check.py and scripts/plan-gate-walk2-pr1.sh
+  # (not run by CI).
+  design/PLAN_walk2_pr1.md
+  design/PLAN_walk2_pr1-coverage.tsv
+  design/PLAN_walk2_pr1-witnesses.tsv
+  design/SPEC_framework_slint.md
   # Run by scripts/plan-gate-d23.sh (not run by CI).
   design/agent-reports/ui-spec-create-restore-cite-check.py
   # Only cited in comments (crates/**, scripts/g13-repro.sh).
