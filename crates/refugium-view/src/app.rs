@@ -31,6 +31,8 @@ pub struct AppView {
     profiles: Vec<ProfileView>,
     active: Option<usize>,
     route: Route,
+    /// The screen shown when the Node screen opened ("Continue to <place>").
+    node_opened_from: Option<Route>,
 }
 
 impl AppView {
@@ -40,6 +42,7 @@ impl AppView {
             profiles,
             active: None,
             route: Route::Start,
+            node_opened_from: None,
         }
     }
 
@@ -81,8 +84,23 @@ impl AppView {
         if route.needs_profile() && self.active.is_none() {
             return Err(NavError::NoProfile);
         }
+        // The Node screen records the screen it opened from; opened again
+        // while it is shown (the start-up try ending on it), the place stays
+        // (D24-E32 (1)).
+        if route == Route::Node && self.route != Route::Node {
+            self.node_opened_from = Some(self.route);
+        }
         self.route = route;
         Ok(())
+    }
+
+    /// Where "Continue to <place>" goes, and its label (UI §4.2.1
+    /// "Connected"): the screen shown when the Node screen opened; any
+    /// screen but these, the start screen.
+    pub fn continue_to(&self) -> (Route, &'static str) {
+        // RED stub: always the start screen.
+        let _ = self.node_opened_from;
+        (Route::Start, texts::CONTINUE_START)
     }
 
     /// Close the profile and go back to the start screen.

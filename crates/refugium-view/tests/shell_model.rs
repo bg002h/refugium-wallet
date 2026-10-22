@@ -276,3 +276,56 @@ fn start_flows_carry_no_profile_chrome() {
         assert!(app.footer().is_none(), "{r:?}");
     }
 }
+
+/// D24-E32 (1): the start-up try ending on an open Node screen keeps the place.
+#[test]
+fn continue_place_kept_when_node_reopens() {
+    for (from, want) in [
+        (
+            Route::CreateSetup,
+            (Route::CreateSetup, "Continue to Create a setup"),
+        ),
+        (
+            Route::Restore,
+            (Route::Restore, "Continue to Open a setup from its plates"),
+        ),
+        (Route::Start, (Route::Start, "Continue to the start screen")),
+    ] {
+        let mut app = AppView::new(fixtures::profiles());
+        app.navigate(from).unwrap();
+        app.navigate(Route::Node).unwrap();
+        app.navigate(Route::Node).unwrap();
+        assert_eq!(app.continue_to(), want, "from {from:?}");
+    }
+}
+
+/// "Continue to <place>": the screen shown when the Node screen opened.
+#[test]
+fn continue_place_labels() {
+    for (from, want) in [
+        (Route::Start, (Route::Start, "Continue to the start screen")),
+        (
+            Route::CreateSetup,
+            (Route::CreateSetup, "Continue to Create a setup"),
+        ),
+        (
+            Route::Restore,
+            (Route::Restore, "Continue to Open a setup from its plates"),
+        ),
+        (Route::Balance, (Route::Balance, "Continue to Balance")),
+        (
+            Route::RoundReceive,
+            (Route::RoundReceive, "Continue to Receive"),
+        ),
+        (Route::Send, (Route::Send, "Continue to Send")),
+        (
+            Route::OpenFromPlates,
+            (Route::Start, "Continue to the start screen"),
+        ),
+    ] {
+        let mut app = AppView::new(fixtures::profiles());
+        app.navigate(from).unwrap();
+        app.navigate(Route::Node).unwrap();
+        assert_eq!(app.continue_to(), want, "from {from:?}");
+    }
+}

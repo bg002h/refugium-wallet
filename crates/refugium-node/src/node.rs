@@ -281,6 +281,7 @@ struct Latest {
     cookie: Option<Cookie>,
     version: Option<u64>,
     challenge: Option<String>,
+    tip: Option<Tip>,
 }
 
 /// The node of this session: one in-memory Signet profile, nothing stored.
@@ -451,6 +452,15 @@ impl Node {
         self.latest.as_ref()?.challenge.as_deref()
     }
 
+    /// The Connected line (UI §4.2.1 "Connected", D24-E16; PROVISIONAL P-2),
+    /// while Synced: the latest Connect's version, as check 4's text writes
+    /// it, and its tip height with thousands separators.
+    pub fn connected_line(&self) -> Option<String> {
+        // RED stub.
+        let _ = group_thousands;
+        None
+    }
+
     /// The latest Connect's `getnetworkinfo` `version`.
     pub fn version(&self) -> Option<u64> {
         self.latest.as_ref()?.version
@@ -559,6 +569,7 @@ impl Node {
             cookie: out.cookie,
             version: out.version,
             challenge: out.challenge,
+            tip: out.tip,
         });
         self.state = out.state;
         let start_up = ticket.start_up;
@@ -629,4 +640,17 @@ impl Node {
         let out = checks::connect(core.as_mut(), ticket.values(), self.network, clock);
         Ok(self.finish_connect(ticket, out))
     }
+}
+
+/// `327410` becomes `327,410`.
+fn group_thousands(n: u64) -> String {
+    let digits = n.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
 }

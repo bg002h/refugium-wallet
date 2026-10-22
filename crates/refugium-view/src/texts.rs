@@ -104,3 +104,17 @@ pub fn packages_for(soname: &str) -> Option<(&'static str, &'static str)> {
         _ => return None,
     })
 }
+
+/// "Continue to <place>" on the Node screen (UI §4.2.1 "Connected", D24-E16;
+/// PROVISIONAL P-2): the place the start screen.
+pub const CONTINUE_START: &str = "Continue to the start screen";
+/// The place Create (UI §8.3).
+pub const CONTINUE_CREATE: &str = "Continue to Create a setup";
+/// The place Restore (UI §12.1).
+pub const CONTINUE_RESTORE: &str = "Continue to Open a setup from its plates";
+/// The place Balance.
+pub const CONTINUE_BALANCE: &str = "Continue to Balance";
+/// The place Receive.
+pub const CONTINUE_RECEIVE: &str = "Continue to Receive";
+/// The place Send.
+pub const CONTINUE_SEND: &str = "Continue to Send";
