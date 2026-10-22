@@ -54,122 +54,6 @@ export global RoundBridge {
     in property <string> working-text;
 }
 
-// The guarded text field: one line, or several (`multi-line`).
-export component GuardedField inherits VerticalLayout {
-    in property <string> label;
-    in property <bool> multi-line: false;
-    in property <bool> enabled: true;
-    // False in a dialog: the page under it is not scrolled to its field.
-    in property <bool> in-page: true;
-    in-out property <string> text;
-    out property <string> message;
-    // After every edit, with the text the field then holds (empty after a
-    // refusal).
-    callback edited(string);
-    forward-focus: input;
-    spacing: 6px;
-    Text {
-        text: root.label;
-        font-family: Theme.body;
-        font-size: Theme.body-min;
-        color: Theme.text-muted;
-        accessible-role: none;
-    }
-    frame := Rectangle {
-        min-height: Theme.min-target;
-        border-radius: 10px;
-        border-width: 1px;
-        border-color: Theme.control-edge;
-        background: Theme.panel-deep;
-        // The whole frame, at least 44 px high, is the field's target
-        // (UI §5.5): a one-line field's text sits at the frame's middle.
-        input := TextInput {
-            x: 12px;
-            y: root.multi-line ? 10px : 0px;
-            width: parent.width - 24px;
-            height: root.multi-line ? parent.height - 20px : parent.height;
-            vertical-alignment: root.multi-line ? top : center;
-            text <=> root.text;
-            single-line: !root.multi-line;
-            wrap: root.multi-line ? word-wrap : no-wrap;
-            enabled: root.enabled;
-            accessible-enabled: root.enabled;
-            font-family: Theme.mono;
-            font-size: Theme.body-min;
-            color: Theme.text;
-            accessible-label: root.label;
-            // Slint scrolls the page only until the text input is flush with
-            // its edge; the frame and its ring reach 14 px further on a
-            // multi-line field, under the status bar (whole-diff r1 I-1). The
-            // round page keeps the whole frame in view.
-            changed has-focus => {
-                if (self.has-focus && root.in-page) {
-                    PanelFocus.y = frame.absolute-position.y;
-                    PanelFocus.h = frame.height;
-                    PanelFocus.serial += 1;
-                }
-            }
-            edited => {
-                // Rust decides what the field holds after this edit.
-                let r = RoundBridge.guard(self.text);
-                root.message = r.message;
-                if (!r.accepted) {
-                    self.text = r.text;
-                }
-                root.edited(self.text);
-            }
-        }
-        if input.has-focus: FocusRing {
-            x: -4px; y: -4px; width: frame.width + 8px; height: frame.height + 8px;
-            radius: 10px;
-        }
-    }
-    if root.message != "": ActionNotice { text: root.message; }
-}
-
-// The line shown while an mr call runs; there is no Cancel (UI §4.1.1).
-export component MrWorking inherits HorizontalLayout {
-    alignment: start;
-    if RoundBridge.mr-running > 0: Text {
-        text: RoundBridge.working-text;
-        font-family: Theme.body;
-        font-size: Theme.body-size;
-        color: Theme.text;
-        wrap: word-wrap;
-    }
-}
-
-// Where the selectable text that took the focus is (walk1 I-1). Slint 1.18.1
-// scrolls a Flickable to a focused item only when the whole item fits in it
-// (i-slint-core `Flickable::choose_min_move` returns no move otherwise), and
-// then flush with the edge, so the ring 4 px outside the item is cut. A
-// round page keeps the text, and its ring, in view.
-export global PanelFocus {
-    in-out property <length> y;
-    in-out property <length> h;
-    in-out property <int> serial;
-}
-
-// A round screen's scrolling page: a focused selectable text that fits is
-// kept 8 px inside the page; a taller one has its top 8 px below the page's
-// top unless its top is already in view.
-export component RoundPage inherits Flickable {
-    property <int> panel-focus: PanelFocus.serial;
-    changed panel-focus => {
-        let top = PanelFocus.y - self.absolute-position.y;
-        let lowest = min(0px, self.height - self.content-height);
-        if (PanelFocus.h + 16px <= self.height) {
-            if (top < 8px) {
-                self.content-y = min(0px, self.content-y - top + 8px);
-            } else if (top + PanelFocus.h > self.height - 8px) {
-                self.content-y = max(lowest, self.content-y - (top + PanelFocus.h - self.height + 8px));
-            }
-        } else if (top < 8px || top > self.height - 48px) {
-            self.content-y = max(lowest, min(0px, self.content-y - top + 8px));
-        }
-    }
-}
-
 // Selectable text: a read-only text input holding a whole block of lines
 // (they are joined with line breaks). It takes keyboard focus, so its text
 // can be selected and copied from the keyboard, and shows the focus ring
@@ -277,6 +161,122 @@ export component SelectableNotice {
     }
 }
 
+// The guarded text field: one line, or several (`multi-line`).
+export component GuardedField inherits VerticalLayout {
+    in property <string> label;
+    in property <bool> multi-line: false;
+    in property <bool> enabled: true;
+    // False in a dialog: the page under it is not scrolled to its field.
+    in property <bool> in-page: true;
+    in-out property <string> text;
+    out property <string> message;
+    // After every edit, with the text the field then holds (empty after a
+    // refusal).
+    callback edited(string);
+    forward-focus: input;
+    spacing: 6px;
+    Text {
+        text: root.label;
+        font-family: Theme.body;
+        font-size: Theme.body-min;
+        color: Theme.text-muted;
+        accessible-role: none;
+    }
+    frame := Rectangle {
+        min-height: Theme.min-target;
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.control-edge;
+        background: Theme.panel-deep;
+        // The whole frame, at least 44 px high, is the field's target
+        // (UI §5.5): a one-line field's text sits at the frame's middle.
+        input := TextInput {
+            x: 12px;
+            y: root.multi-line ? 10px : 0px;
+            width: parent.width - 24px;
+            height: root.multi-line ? parent.height - 20px : parent.height;
+            vertical-alignment: root.multi-line ? top : center;
+            text <=> root.text;
+            single-line: !root.multi-line;
+            wrap: root.multi-line ? word-wrap : no-wrap;
+            enabled: root.enabled;
+            accessible-enabled: root.enabled;
+            font-family: Theme.mono;
+            font-size: Theme.body-min;
+            color: Theme.text;
+            accessible-label: root.label;
+            // Slint scrolls the page only until the text input is flush with
+            // its edge; the frame and its ring reach 14 px further on a
+            // multi-line field, under the status bar (whole-diff r1 I-1). The
+            // round page keeps the whole frame in view.
+            changed has-focus => {
+                if (self.has-focus && root.in-page) {
+                    PanelFocus.y = frame.absolute-position.y;
+                    PanelFocus.h = frame.height;
+                    PanelFocus.serial += 1;
+                }
+            }
+            edited => {
+                // Rust decides what the field holds after this edit.
+                let r = RoundBridge.guard(self.text);
+                root.message = r.message;
+                if (!r.accepted) {
+                    self.text = r.text;
+                }
+                root.edited(self.text);
+            }
+        }
+        if input.has-focus: FocusRing {
+            x: -4px; y: -4px; width: frame.width + 8px; height: frame.height + 8px;
+            radius: 10px;
+        }
+    }
+    if root.message != "": field-refusal := SelectableNotice { text: root.message; in-page: root.in-page; }
+}
+
+// The line shown while an mr call runs; there is no Cancel (UI §4.1.1).
+export component MrWorking inherits HorizontalLayout {
+    alignment: start;
+    if RoundBridge.mr-running > 0: Text {
+        text: RoundBridge.working-text;
+        font-family: Theme.body;
+        font-size: Theme.body-size;
+        color: Theme.text;
+        wrap: word-wrap;
+    }
+}
+
+// Where the selectable text that took the focus is (walk1 I-1). Slint 1.18.1
+// scrolls a Flickable to a focused item only when the whole item fits in it
+// (i-slint-core `Flickable::choose_min_move` returns no move otherwise), and
+// then flush with the edge, so the ring 4 px outside the item is cut. A
+// round page keeps the text, and its ring, in view.
+export global PanelFocus {
+    in-out property <length> y;
+    in-out property <length> h;
+    in-out property <int> serial;
+}
+
+// A round screen's scrolling page: a focused selectable text that fits is
+// kept 8 px inside the page; a taller one has its top 8 px below the page's
+// top unless its top is already in view.
+export component RoundPage inherits Flickable {
+    property <int> panel-focus: PanelFocus.serial;
+    changed panel-focus => {
+        let top = PanelFocus.y - self.absolute-position.y;
+        let lowest = min(0px, self.height - self.content-height);
+        if (PanelFocus.h + 16px <= self.height) {
+            if (top < 8px) {
+                self.content-y = min(0px, self.content-y - top + 8px);
+            } else if (top + PanelFocus.h > self.height - 8px) {
+                self.content-y = max(lowest, self.content-y - (top + PanelFocus.h - self.height + 8px));
+            }
+        } else if (top < 8px || top > self.height - 48px) {
+            self.content-y = max(lowest, min(0px, self.content-y - top + 8px));
+        }
+    }
+}
+
 // One panel line's band: the amber icon on a warning, beside an unseen copy
 // of the line that takes the line's height as the panel's text input wraps
 // it (a text input too, with the same font, size and width, so a long
@@ -378,8 +378,8 @@ export component MrPanel inherits VerticalLayout {
                     clicked => { RoundBridge.copy(root.view.copy-text); }
                 }
             }
-            for t in root.view.top: ActionNotice { text: t; }
-            if root.view.lines.length > 0: PanelLines {
+            for t in root.view.top: panel-top := SelectableNotice { text: t; }
+            if root.view.lines.length > 0: panel-lines := PanelLines {
                 lines: root.view.lines;
                 text: root.view.copy-text;
             }

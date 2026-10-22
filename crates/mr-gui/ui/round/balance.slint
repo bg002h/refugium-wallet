@@ -6,7 +6,7 @@
 import { Theme } from "../theme.slint";
 import { ActionNotice, Heading, IceButton } from "../widgets.slint";
 import { WizButton } from "../wizard/parts.slint";
-import { MrPanel, PanelView, RoundBridge, RoundPage } from "parts.slint";
+import { MrPanel, PanelView, RoundBridge, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
 import { Route, ShellBridge } from "../bridge.slint";
 import { NodeActions, NodeBridge } from "node.slint";
 
@@ -34,6 +34,9 @@ export global BalanceBridge {
     in property <bool> refresh-reason-shown: true;
     in property <bool> has-sums;
     in property <[string]> lines;
+    // The lines after the amber one (all of them when none is amber), joined
+    // with line breaks: one selectable block (R-4).
+    in property <string> lines-rest;
     in property <bool> amber;
     in property <[string]> elapsed;
     in property <string> confirmed;
@@ -52,6 +55,9 @@ export global BalanceBridge {
     in property <string> recv-refresh-reason;
     in property <bool> recv-refresh-reason-shown: true;
     in property <[string]> recv-lines;
+    // The lines after the amber one (all of them when none is amber), joined
+    // with line breaks: one selectable block (R-4).
+    in property <string> recv-lines-rest;
     in property <bool> recv-amber;
     in property <[string]> recv-elapsed;
     in property <string> address;
@@ -104,11 +110,17 @@ component Section inherits Heading {
 component TextLines inherits VerticalLayout {
     in property <[string]> lines;
     in property <bool> amber;
+    // The lines after the amber one (all of them when none is amber), one
+    // block (R-4).
+    in property <string> rest;
     in property <[string]> elapsed;
     spacing: 12px;
-    for l[i] in root.lines: VerticalLayout {
-        if root.amber && i == 0: ActionNotice { text: l; font-size: Theme.body-size; }
-        if !(root.amber && i == 0): Body { text: l; }
+    if root.amber && root.lines.length > 0: lines-amber := SelectableNotice { text: root.lines[0]; font-size: Theme.body-size; }
+    if root.rest != "": lines-body := SelectableText {
+        text: root.rest;
+        font-family: Theme.body;
+        font-size: Theme.body-size;
+        color: Theme.text;
     }
     for e in root.elapsed: Muted { text: e; }
 }
@@ -138,12 +150,19 @@ component RefreshRow inherits VerticalLayout {
 component MemberRow inherits VerticalLayout {
     in property <BlMember> m;
     spacing: 4px;
-    Body { text: root.m.label; }
-    HorizontalLayout {
-        spacing: 24px;
-        alignment: start;
-        Muted { text: BalanceBridge.confirmed-label + ": " + root.m.confirmed; wrap: no-wrap; }
-        Muted { text: BalanceBridge.unconfirmed-label + ": " + root.m.unconfirmed; wrap: no-wrap; }
+    member-label := SelectableText {
+        text: root.m.label;
+        font-family: Theme.body;
+        font-size: Theme.body-size;
+        color: Theme.text;
+    }
+    // Its two amounts, one block on one line, three spaces between
+    // (D24-E32 (15)).
+    member-amounts := SelectableText {
+        text: BalanceBridge.confirmed-label + ": " + root.m.confirmed + "   " + BalanceBridge.unconfirmed-label + ": " + root.m.unconfirmed;
+        font-family: Theme.body;
+        font-size: Theme.body-min;
+        color: Theme.text-muted;
     }
 }
 
@@ -155,7 +174,7 @@ export component BalanceScreen inherits RoundPage {
         spacing: 18px;
         alignment: start;
         Section { text: BalanceBridge.balance-title; }
-        if BalanceBridge.offer-note != "": ActionNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
+        if BalanceBridge.offer-note != "": offer-note := SelectableNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
         RefreshRow {
             enabled: BalanceBridge.refresh-enabled;
             reason: BalanceBridge.refresh-reason;
@@ -165,6 +184,7 @@ export component BalanceScreen inherits RoundPage {
         if !BalanceBridge.has-sums: TextLines {
             lines: BalanceBridge.lines;
             amber: BalanceBridge.amber;
+            rest: BalanceBridge.lines-rest;
             elapsed: BalanceBridge.elapsed;
         }
         if !NodeBridge.synced: NodeActions { }
@@ -175,7 +195,7 @@ export component BalanceScreen inherits RoundPage {
                 alignment: start;
                 VerticalLayout {
                     Muted { text: BalanceBridge.confirmed-label; }
-                    Text {
+                    balance-confirmed := SelectableText {
                         text: BalanceBridge.confirmed;
                         font-family: Theme.mono;
                         font-size: Theme.body-size;
@@ -184,7 +204,7 @@ export component BalanceScreen inherits RoundPage {
                 }
                 VerticalLayout {
                     Muted { text: BalanceBridge.unconfirmed-label; }
-                    Text {
+                    balance-unconfirmed := SelectableText {
                         text: BalanceBridge.unconfirmed;
                         font-family: Theme.mono;
                         font-size: Theme.body-size;
@@ -204,8 +224,18 @@ export component BalanceScreen inherits RoundPage {
                 spacing: 14px;
                 for m in BalanceBridge.empty-members: MemberRow { m: m; }
             }
-            if BalanceBridge.core-line != "": Body { text: BalanceBridge.core-line; }
-            Muted { text: BalanceBridge.read-line; }
+            if BalanceBridge.core-line != "": balance-core-line := SelectableText {
+                text: BalanceBridge.core-line;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                color: Theme.text;
+            }
+            balance-read-line := SelectableText {
+                text: BalanceBridge.read-line;
+                font-family: Theme.body;
+                font-size: Theme.body-min;
+                color: Theme.text-muted;
+            }
         }
         HorizontalLayout {
             alignment: start;
@@ -238,7 +268,7 @@ export component ReceiveScreen inherits RoundPage {
         spacing: 18px;
         alignment: start;
         Section { text: BalanceBridge.receive-label; }
-        if BalanceBridge.offer-note != "": ActionNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
+        if BalanceBridge.offer-note != "": offer-note := SelectableNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
         RefreshRow {
             enabled: BalanceBridge.recv-refresh-enabled;
             reason: BalanceBridge.recv-refresh-reason;
@@ -251,17 +281,17 @@ export component ReceiveScreen inherits RoundPage {
         if BalanceBridge.recv-lines.length > 0: TextLines {
             lines: BalanceBridge.recv-lines;
             amber: BalanceBridge.recv-amber;
+            rest: BalanceBridge.recv-lines-rest;
             elapsed: BalanceBridge.recv-elapsed;
         }
         if !NodeBridge.synced: NodeActions { }
         if BalanceBridge.address != "": VerticalLayout {
             spacing: 12px;
-            Text {
+            receive-address := SelectableText {
                 text: BalanceBridge.address;
                 font-family: Theme.mono;
                 font-size: Theme.body-size;
                 color: Theme.text;
-                wrap: word-wrap;
             }
             HorizontalLayout {
                 alignment: start;
@@ -271,9 +301,9 @@ export component ReceiveScreen inherits RoundPage {
                 }
             }
         }
-        for l in BalanceBridge.recv-lead: ActionNotice { text: l; }
+        for l in BalanceBridge.recv-lead: receive-lead := SelectableNotice { text: l; }
         if BalanceBridge.has-panel: MrPanel { view: BalanceBridge.panel; }
-        for l in BalanceBridge.amber-block: ActionNotice { text: l; font-size: Theme.body-size; }
+        for l in BalanceBridge.amber-block: receive-amber := SelectableNotice { text: l; font-size: Theme.body-size; }
         if BalanceBridge.until != "": Body { text: BalanceBridge.until; }
         HorizontalLayout {
             alignment: start;

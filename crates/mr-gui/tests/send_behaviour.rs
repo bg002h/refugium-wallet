@@ -13,7 +13,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use common::{by_label, has_label};
+use common::by_label;
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use mr_codec::api::{ExportRequest, KeyRequest, Network, ScriptedIo, SeatCheckRequest};
 use mr_gui::shell;

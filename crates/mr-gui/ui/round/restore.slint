@@ -6,7 +6,7 @@
 import { Theme } from "../theme.slint";
 import { ActionNotice, Heading, IceButton } from "../widgets.slint";
 import { RailStep, WizButton, WizStepState } from "../wizard/parts.slint";
-import { GuardedField, MrPanel, PanelView, RoundPage } from "parts.slint";
+import { GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
 import { NodeForm } from "node.slint";
 import { CrRail } from "create.slint";
 import { BalanceBridge } from "balance.slint";
@@ -80,6 +80,9 @@ export global RestoreBridge {
     in property <int> s6-kind;
     in property <string> s6-state-name;
     in property <[string]> s6-lines;
+    // The lines after the amber one (all of them when none is amber), joined
+    // with line breaks: one selectable block (R-4).
+    in property <string> s6-rest;
     in property <bool> s6-amber;
     in property <[string]> s6-elapsed;
     in property <[RsAction]> s6-actions;
@@ -111,13 +114,6 @@ component Muted inherits Text {
     font-family: Theme.body;
     font-size: Theme.body-min;
     color: Theme.text-muted;
-    wrap: word-wrap;
-}
-
-component Mono inherits Text {
-    font-family: Theme.mono;
-    font-size: Theme.body-min;
-    color: Theme.text;
     wrap: word-wrap;
 }
 
@@ -155,14 +151,14 @@ component Step2 inherits VerticalLayout {
         text <=> RestoreBridge.card-text;
         edited(t) => { RestoreBridge.edit-card(t); }
     }
-    for r in RestoreBridge.card-refusals: ActionNotice { text: r; }
+    for r in RestoreBridge.card-refusals: restore-card-refusals := SelectableNotice { text: r; }
     GuardedField {
         label: RestoreBridge.digest-label;
         enabled: RestoreBridge.inputs-enabled;
         text <=> RestoreBridge.digest-text;
         edited(t) => { RestoreBridge.edit-digest(t); }
     }
-    if RestoreBridge.digest-refusal != "": ActionNotice { text: RestoreBridge.digest-refusal; }
+    if RestoreBridge.digest-refusal != "": restore-digest-refusal := SelectableNotice { text: RestoreBridge.digest-refusal; }
     Continue { to: 3; }
 }
 
@@ -180,7 +176,7 @@ component Step3 inherits VerticalLayout {
             text <=> e.text;
             edited(t) => { RestoreBridge.edit-plate(i, t); }
         }
-        if e.refusal != "": ActionNotice { text: e.refusal; }
+        if e.refusal != "": restore-plate-refusal := SelectableNotice { text: e.refusal; }
     }
     HorizontalLayout {
         alignment: start;
@@ -205,7 +201,7 @@ component Step4 inherits VerticalLayout {
             text <=> e.text;
             edited(t) => { RestoreBridge.edit-seat-check(i, t); }
         }
-        if e.refusal != "": ActionNotice { text: e.refusal; }
+        if e.refusal != "": restore-seat-refusal := SelectableNotice { text: e.refusal; }
     }
     HorizontalLayout {
         alignment: start;
@@ -239,32 +235,32 @@ component Step5 inherits VerticalLayout {
         color: Theme.text;
         wrap: word-wrap;
     }
-    if RestoreBridge.s5-kind == 2 && !RestoreBridge.s5-amber: Text {
+    if RestoreBridge.s5-kind == 2 && !RestoreBridge.s5-amber: restore-s5-state := SelectableText {
         text: RestoreBridge.s5-text;
+        font-family: Theme.body;
         font-size: Theme.body-size;
         color: Theme.text;
-        wrap: word-wrap;
     }
-    if RestoreBridge.s5-kind == 2 && RestoreBridge.s5-amber: ActionNotice {
+    if RestoreBridge.s5-kind == 2 && RestoreBridge.s5-amber: restore-s5-amber := SelectableNotice {
         text: RestoreBridge.s5-text;
         font-size: Theme.body-size;
     }
-    for l in RestoreBridge.s5-lead: ActionNotice { text: l; }
+    for l in RestoreBridge.s5-lead: restore-s5-lead := SelectableNotice { text: l; }
     if RestoreBridge.set-id != "": VerticalLayout {
         spacing: 4px;
         Muted { text: RestoreBridge.set-id-label; }
-        Mono { text: RestoreBridge.set-id; }
+        restore-set-id := SelectableText { text: RestoreBridge.set-id; }
     }
     if RestoreBridge.card-digest != "": VerticalLayout {
         spacing: 4px;
         Muted { text: RestoreBridge.card-digest-label; }
-        Mono { text: RestoreBridge.card-digest; }
+        restore-digest := SelectableText { text: RestoreBridge.card-digest; }
     }
     for c in RestoreBridge.panels: MrPanel { view: c.panel; }
     if RestoreBridge.has-interrupted: VerticalLayout {
         spacing: 8px;
         MrPanel { view: RestoreBridge.interrupted-panel; }
-        ActionNotice { text: RestoreBridge.interrupted-text; font-size: Theme.body-size; }
+        restore-interrupted := SelectableNotice { text: RestoreBridge.interrupted-text; font-size: Theme.body-size; }
     }
     HorizontalLayout {
         spacing: 16px;
@@ -296,17 +292,16 @@ component Step6 inherits VerticalLayout {
         font-weight: 600;
         color: Theme.text;
     }
-    for l[i] in RestoreBridge.s6-lines: VerticalLayout {
-        if RestoreBridge.s6-amber && i == 0: ActionNotice {
-            text: l;
-            font-size: Theme.body-size;
-        }
-        if !(RestoreBridge.s6-amber && i == 0): Text {
-            text: l;
-            font-size: Theme.body-size;
-            color: Theme.text;
-            wrap: word-wrap;
-        }
+    // The amber first line, then the other lines as one block (R-4).
+    if RestoreBridge.s6-amber && RestoreBridge.s6-lines.length > 0: restore-s6-amber := SelectableNotice {
+        text: RestoreBridge.s6-lines[0];
+        font-size: Theme.body-size;
+    }
+    if RestoreBridge.s6-rest != "": restore-s6-lines := SelectableText {
+        text: RestoreBridge.s6-rest;
+        font-family: Theme.body;
+        font-size: Theme.body-size;
+        color: Theme.text;
     }
     for e in RestoreBridge.s6-elapsed: Muted { text: e; }
     HorizontalLayout {

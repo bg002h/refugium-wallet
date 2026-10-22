@@ -4937,11 +4937,11 @@ fn pump_once() {
 /// labels focused, in order, ending with `target`, and each Tab whose ring
 /// was not in view (inside the content area; for a stop taller than that
 /// area, its top inside it).
-fn tab_until(
-    app: &AppWindow,
-    target: &str,
-    max: usize,
-) -> Result<(Vec<String>, Vec<String>, Vec<bool>), String> {
+/// The labels Tab reached, the rings found out of view, and which stops
+/// were selectable blocks.
+type TabWalk = (Vec<String>, Vec<String>, Vec<bool>);
+
+fn tab_until(app: &AppWindow, target: &str, max: usize) -> Result<TabWalk, String> {
     let mut seen = Vec::new();
     let mut out_of_view = Vec::new();
     // Whether each stop is a selectable block (a read-only text input).

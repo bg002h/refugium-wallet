@@ -412,6 +412,7 @@ fn refresh_send(app: &AppWindow, v: &SendView, drawn: &mut Option<Panel>) {
     s.set_enabled(v.gate.enabled);
     s.set_lines(strings(&v.lines));
     s.set_amber(v.amber);
+    s.set_lines_rest(rest_block(&v.lines, v.amber));
     s.set_elapsed(strings(&v.elapsed));
     s.set_from(froms(v));
     s.set_from_none(v.from_none.unwrap_or_default().into());
@@ -456,6 +457,7 @@ fn refresh_send(app: &AppWindow, v: &SendView, drawn: &mut Option<Panel>) {
     s.set_review(strings(review));
     s.set_review_text(review.join("\n").into());
     s.set_saved(strings(&v.saved));
+    s.set_saved_text(block(&v.saved));
 }
 
 fn redraw(w: &slint::Weak<AppWindow>, c: &Shared) {
@@ -597,6 +599,29 @@ fn receive_ended(app: &AppWindow, c: &Shared) {
     refresh(app, c);
 }
 
+/// The lines after the amber first one (every line when none is amber),
+/// joined with line breaks: one selectable block (R-4, D24-E30).
+fn rest_block<S: AsRef<str>>(lines: &[S], amber: bool) -> SharedString {
+    let skip = usize::from(amber);
+    lines
+        .iter()
+        .skip(skip)
+        .map(AsRef::as_ref)
+        .collect::<Vec<&str>>()
+        .join("\n")
+        .into()
+}
+
+/// Lines joined with line breaks: one selectable block (D24-E30).
+fn block<S: AsRef<str>>(lines: &[S]) -> SharedString {
+    lines
+        .iter()
+        .map(AsRef::as_ref)
+        .collect::<Vec<&str>>()
+        .join("\n")
+        .into()
+}
+
 fn strings<S: AsRef<str>>(v: &[S]) -> ModelRc<SharedString> {
     let v: Vec<SharedString> = v.iter().map(|s| s.as_ref().into()).collect();
     ModelRc::new(VecModel::from(v))
@@ -640,6 +665,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
             b.set_refresh_reason(v.refresh.reason.unwrap_or_default().into());
             b.set_lines(strings(&v.lines));
             b.set_amber(v.amber);
+            b.set_lines_rest(rest_block(&v.lines, v.amber));
             b.set_elapsed(strings(&v.elapsed));
             b.set_has_sums(v.sums.is_some());
             if let Some(s) = &v.sums {
@@ -660,6 +686,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
             b.set_recv_refresh_reason(r.refresh.reason.unwrap_or_default().into());
             b.set_recv_lines(strings(&r.lines));
             b.set_recv_amber(r.amber);
+            b.set_recv_lines_rest(rest_block(&r.lines, r.amber));
             b.set_recv_elapsed(strings(&r.elapsed));
             b.set_address(r.address.unwrap_or_default().into());
             b.set_recv_lead(strings(
