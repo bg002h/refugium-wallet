@@ -6902,10 +6902,20 @@ fn create_action_bar_keyboard() {
     );
     common::press(app.window(), slint::platform::Key::Backtab);
     pump_once();
-    assert_eq!(
-        focused(&app).map(|n| n.label).unwrap_or_default(),
-        last,
-        "Shift+Tab from Back"
+    let back_from = focused(&app).expect("Shift+Tab from Back focuses");
+    assert_eq!(back_from.label, last, "Shift+Tab from Back");
+    // That stop is the page's: inside the page's column (the page's
+    // controls come first, then the bar's).
+    let page = ElementHandle::find_by_element_type_name(&app, "RoundPage")
+        .next()
+        .expect("the page");
+    let (px, pw) = (page.absolute_position().x, page.size().width);
+    assert!(
+        back_from.x >= px - 0.5 && back_from.x + back_from.w <= px + pw + 0.5,
+        "the stop before Back, {:?} at x {}, is not the page's ({px}..{})",
+        back_from.label,
+        back_from.x,
+        px + pw
     );
     // Step 2, the gate failing: the reason is Continue's description, and no
     // Tab stop.
