@@ -1680,8 +1680,11 @@ fn create_step2_rows_on_screen() {
     if !modes(&app).contains(&("Executor: Eve".to_owned(), true)) || !shows(&app, &exec_line) {
         failures.push(format!("Eve an Executor again: {:?}", modes(&app)));
     }
-    // The role pills wrap at 360 x 560 (D24-E33 (14)).
-    app.window().set_size(slint::LogicalSize::new(360.0, 560.0));
+    // The role pills wrap at the 360 px minimum width (D24-E33 (14)); the
+    // window stays tall so every card is in view (the testing backend finds
+    // no element its page clips), and the wrap depends on the width alone.
+    app.window()
+        .set_size(slint::LogicalSize::new(360.0, 40000.0));
     settle(&app);
     let ann = rect(&of_type(&app, "PersonCard")[0]);
     let pills: Vec<(f32, f32, f32, f32)> =
@@ -1767,7 +1770,7 @@ fn create_step2_letter_table_disclosure() {
         0,
         "an mr call"
     );
-    let other = open_create(&sc);
+    let other = open_create(&script());
     let ob = other.global::<CreateBridge>();
     ob.invoke_choose_preset("owner-heir".into());
     assert!(ob.invoke_open_step(2));
@@ -1855,7 +1858,9 @@ fn create_step2_seat_pickers_on_screen() {
     if seat0 != [true, false] {
         failures.push(format!("seat 0's choices {seat0:?}"));
     }
-    app.window().set_size(slint::LogicalSize::new(360.0, 560.0));
+    // The 360 px minimum width, the window tall (as the rows' row).
+    app.window()
+        .set_size(slint::LogicalSize::new(360.0, 40000.0));
     settle(&app);
     for i in 0..2 {
         let blk = blocks(&app)[i];
