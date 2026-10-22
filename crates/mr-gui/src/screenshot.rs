@@ -209,7 +209,7 @@ impl refugium_node::core::Core for NoCalls {
     fn read_cookie(
         &mut self,
     ) -> Result<refugium_node::cookie::Cookie, refugium_node::core::Failure> {
-        Err(refugium_node::core::Failure::CookieUnreadable)
+        Err(refugium_node::core::Failure::CookieMissing)
     }
     fn call(
         &mut self,
@@ -228,7 +228,7 @@ impl refugium_node::core::Core for NoCalls {
         Err(refugium_node::core::Failure::NoReply)
     }
     fn check_cookie(&mut self) -> Result<(), refugium_node::core::Failure> {
-        Err(refugium_node::core::Failure::CookieUnreadable)
+        Err(refugium_node::core::Failure::CookieMissing)
     }
 }
 

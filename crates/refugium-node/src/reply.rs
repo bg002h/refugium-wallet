@@ -6,6 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::checks;
+use crate::cookie::CookieReadError;
 use crate::core::{CallResult, Failure, Method};
 use crate::job::JobKind;
 use crate::node::{Clock, Network};
@@ -13,10 +14,17 @@ use crate::node::{Clock, Network};
 /// Why Bitcoin Core cannot be reached (UI §4.2.1 table "Node not reachable").
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reason {
-    /// The cookie file cannot be read (check 1, row R12).
+    /// The cookie file does not exist (check 1, row R12).
     U1 {
         /// The cookie file's path.
         path: PathBuf,
+    },
+    /// The cookie file exists but cannot be read (check 1, row R12).
+    U1a {
+        /// The cookie file's path.
+        path: PathBuf,
+        /// The read error.
+        error: CookieReadError,
     },
     /// No HTTP reply (check 2, row R4).
     U2 {
@@ -51,6 +59,13 @@ impl Reason {
                  only in this version",
                 path.display()
             ),
+            Reason::U1a { path, error } => {
+                format!(
+                    "it cannot read the cookie file {} ({})",
+                    path.display(),
+                    error.text
+                )
+            }
             Reason::U2 { port } => format!(
                 "no node answers at 127.0.0.1:{port}. Start Bitcoin Core with `-signet` and \
                  `-server`, or correct the port"
@@ -164,7 +179,9 @@ pub fn error_detail(f: &Failure) -> String {
         Failure::Rpc { code, message } => format!("{code} {message}"),
         Failure::Http { status } => http_status_text(*status),
         Failure::NoReply => "no reply".to_owned(),
-        Failure::CookieUnreadable | Failure::CookieChanged => "no request was sent".to_owned(),
+        Failure::CookieMissing | Failure::CookieUnreadable(_) | Failure::CookieChanged => {
+            "no request was sent".to_owned()
+        }
     }
 }
 
@@ -198,7 +215,7 @@ pub struct CallContext<'a> {
 pub fn classify(ctx: &CallContext<'_>, result: &CallResult, clock: &dyn Clock) -> Reply {
     let unreachable = |reason| Reply::NotReachable { reason };
     match result {
-        Err(Failure::CookieUnreadable) => unreachable(Reason::U1 {
+        Err(Failure::CookieMissing | Failure::CookieUnreadable(_)) => unreachable(Reason::U1 {
             path: ctx.cookie_file.to_path_buf(),
         }),
         Err(Failure::CookieChanged) => unreachable(Reason::U7),

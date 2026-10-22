@@ -638,3 +638,54 @@ fn no_timer_in_node_or_models() {
         "a timer in refugium-node or refugium-view: {hits:?}"
     );
 }
+
+/// §12.1 item 7's cookie check: U1a, U1 and U7 by name.
+#[test]
+fn job_check_cookie_u1a() {
+    use refugium_node::cookie::{CookieReadError, ReadKind};
+    let unreadable = Failure::CookieUnreadable(CookieReadError {
+        kind: ReadKind::Folder,
+        text: "Is a directory (os error 21)".into(),
+    });
+    for (case, f, want) in [
+        (
+            "U1a",
+            unreadable.clone(),
+            Reason::U1a {
+                path: PathBuf::from("c"),
+                error: CookieReadError {
+                    kind: ReadKind::Folder,
+                    text: "Is a directory (os error 21)".into(),
+                },
+            },
+        ),
+        (
+            "U1",
+            Failure::CookieMissing,
+            Reason::U1 {
+                path: PathBuf::from("c"),
+            },
+        ),
+        ("U7", Failure::CookieChanged, Reason::U7),
+    ] {
+        let mut n = synced_node();
+        let sc = ScriptedCore::new();
+        sc.cookie_check(Err(f));
+        let clock = FakeClock::new();
+        let t = n.begin_job(JobKind::Check).unwrap();
+        let mut core = sc.clone();
+        let mut run = JobRun::new(&t, &mut core, &clock);
+        let r = run.check_cookie().unwrap_err();
+        assert_eq!(
+            r,
+            Reply::NotReachable {
+                reason: want.clone()
+            },
+            "{case}"
+        );
+        let end = run.end();
+        assert_eq!(end.reply, Some(r), "{case}: the job has ended");
+        n.finish_job(t, end);
+        assert_eq!(*n.state(), NodeState::NotReachable(want), "{case}");
+    }
+}

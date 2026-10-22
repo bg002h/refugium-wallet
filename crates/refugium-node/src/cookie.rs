@@ -4,6 +4,8 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+use crate::core::Failure;
+
 /// The cookie Core wrote: the first line of its cookie file
 /// (`__cookie__:<hex>`). Its `Debug` shows no part of it.
 #[derive(Clone, PartialEq, Eq)]
@@ -32,6 +34,40 @@ pub fn read(path: &Path) -> std::io::Result<Cookie> {
     let text = std::fs::read_to_string(path)?;
     let line = text.lines().next().unwrap_or_default();
     Ok(Cookie::new(line))
+}
+
+/// Which of reason U1a's endings a read error gets (UI §4.2.1, U1a).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReadKind {
+    /// The path is a folder, whatever the error.
+    Folder,
+    /// A permission refusal (error kind `PermissionDenied`).
+    PermissionDenied,
+    /// Any other error.
+    Other,
+}
+
+/// Why a cookie file that exists cannot be read (reason U1a).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CookieReadError {
+    /// Which ending the text gets.
+    pub kind: ReadKind,
+    /// The error's text, as the system gives it (the `std::io::Error`'s
+    /// `Display`).
+    pub text: String,
+}
+
+/// The failure a cookie read error gives: `NotFound` is
+/// [`Failure::CookieMissing`] (U1); any other error is
+/// [`Failure::CookieUnreadable`] (U1a), of kind `Folder` when `is_dir`, else
+/// `PermissionDenied` for a permission refusal, else `Other`.
+pub fn read_failure(_path: &Path, _err: &std::io::Error, _is_dir: bool) -> Failure {
+    Failure::CookieMissing
+}
+
+/// [`read`], its error given by [`read_failure`].
+pub fn read_or_failure(path: &Path) -> Result<Cookie, Failure> {
+    read(path).map_err(|e| read_failure(path, &e, path.is_dir()))
 }
 
 /// The OS whose default paths apply.

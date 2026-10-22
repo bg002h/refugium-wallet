@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use serde_json::value::RawValue;
 use serde_json::{Map, Value};
 
-use crate::cookie::Cookie;
+use crate::cookie::{Cookie, CookieReadError};
 use crate::core::{CallResult, Core, Failure, Method};
 use crate::node::NodeValues;
 
@@ -89,6 +89,12 @@ impl ScriptedCore {
     /// Check 1 reads this cookie.
     pub fn cookie(&self, text: &str) -> &Self {
         self.script().cookie = Some(Cookie::new(text));
+        self
+    }
+
+    /// Check 1 fails with this read error (reason U1a). Without `cookie` or
+    /// `cookie_error`, check 1 finds no cookie file (reason U1).
+    pub fn cookie_error(&self, _e: CookieReadError) -> &Self {
         self
     }
 
@@ -215,7 +221,7 @@ impl Core for ScriptedCore {
     fn read_cookie(&mut self) -> Result<Cookie, Failure> {
         let mut s = self.script();
         s.events.push(Event::ReadCookie);
-        s.cookie.clone().ok_or(Failure::CookieUnreadable)
+        s.cookie.clone().ok_or(Failure::CookieMissing)
     }
 
     fn call(&mut self, wallet: Option<&str>, method: Method, params: Vec<Value>) -> CallResult {

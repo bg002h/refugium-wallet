@@ -14,6 +14,7 @@ use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use mr_gui::clock::InstantClock;
 use mr_gui::shell;
 use mr_gui::ui::{AppWindow, CreateBridge, NodeBridge, RestoreBridge, Route, ShellBridge};
+use refugium_node::cookie::{CookieReadError, ReadKind};
 use refugium_node::core::{Failure, Method};
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock, SystemClock};
@@ -222,6 +223,14 @@ fn state_cases(cookie: &str) -> Vec<(&'static str, &'static str, String, Scripte
         }
         v
     };
+    let cookie_error = |kind: ReadKind, text: &str| {
+        let s = ScriptedCore::new();
+        s.cookie_error(CookieReadError {
+            kind,
+            text: text.to_owned(),
+        });
+        s
+    };
     let old = ScriptedCore::new();
     old.cookie("__cookie__:aaaa");
     old.reply(Method::GetNetworkInfo, json!({"version": 250_200}));
@@ -229,11 +238,50 @@ fn state_cases(cookie: &str) -> Vec<(&'static str, &'static str, String, Scripte
         (
             "U1",
             "Node not reachable",
-            nr(&format!(
-                "it cannot read the cookie file {cookie}. Bitcoin Core writes it when it starts with \
-                 `-signet` and removes it when it stops; Refugium signs in with the cookie file only in this version"
-            )),
+            format!(
+                "Refugium cannot reach Bitcoin Core: there is no cookie file at {cookie}. If Bitcoin \
+                 Core is not running on signet, start it with `-signet` and `-server`, then press \
+                 Retry. If it is running on signet but was started without `-server` (the Bitcoin \
+                 Core app needs `-server`, `server=1` in its `bitcoin.conf`, or its option \
+                 \"Enable RPC server\"), restart it with that, then press Retry. If it is running \
+                 on signet with `-server`, it keeps its files in another folder: on the Node \
+                 screen, put in Cookie file the file `signet/.cookie` inside the folder it was \
+                 started with (its `-datadir`), or the file its `-rpccookiefile` names, then press \
+                 Connect. A Bitcoin Core started with `-rpcpassword` writes no cookie file, and \
+                 Refugium signs in with the cookie file only in this version."
+            ),
             ScriptedCore::new(),
+        ),
+        (
+            "U1a folder",
+            "Node not reachable",
+            format!(
+                "Refugium cannot reach Bitcoin Core: it cannot read the cookie file {cookie} (Is a \
+                 directory (os error 21)). This is a folder: Cookie file needs the file `.cookie` \
+                 in the `signet` folder inside the folder Bitcoin Core was started with (its \
+                 `-datadir`). Put that file in Cookie file, then press Connect."
+            ),
+            cookie_error(ReadKind::Folder, "Is a directory (os error 21)"),
+        ),
+        (
+            "U1a permission",
+            "Node not reachable",
+            format!(
+                "Refugium cannot reach Bitcoin Core: it cannot read the cookie file {cookie} \
+                 (Permission denied (os error 13)). Run Refugium as the user that runs Bitcoin \
+                 Core, then press Retry."
+            ),
+            cookie_error(ReadKind::PermissionDenied, "Permission denied (os error 13)"),
+        ),
+        (
+            "U1a other",
+            "Node not reachable",
+            format!(
+                "Refugium cannot reach Bitcoin Core: it cannot read the cookie file {cookie} \
+                 (stream did not contain valid UTF-8). Put in Cookie file the cookie file Bitcoin \
+                 Core wrote, then press Connect."
+            ),
+            cookie_error(ReadKind::Other, "stream did not contain valid UTF-8"),
         ),
         (
             "U2",

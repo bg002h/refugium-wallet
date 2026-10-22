@@ -2275,7 +2275,7 @@ fn round_no_call_on_mock_time() {
     );
     // Node not reachable after a Connect (row N3), reasons U1 to U5.
     let connect_nr: Vec<(&str, ScriptedCore, &str)> = vec![
-        ("U1", ScriptedCore::new(), "cannot read the cookie file"),
+        ("U1", ScriptedCore::new(), "there is no cookie file at"),
         (
             "U2",
             failing(Method::GetNetworkInfo, Failure::NoReply),
@@ -2319,11 +2319,7 @@ fn round_no_call_on_mock_time() {
     // Node not reachable after a job's reply (row N6), reasons U1 to U7: the
     // Check's tip read.
     let job_nr: Vec<(&str, Failure, &str)> = vec![
-        (
-            "U1",
-            Failure::CookieUnreadable,
-            "cannot read the cookie file",
-        ),
+        ("U1", Failure::CookieMissing, "there is no cookie file at"),
         ("U2", Failure::NoReply, "no node answers"),
         ("U3", Failure::Http { status: 503 }, "shutting down"),
         (

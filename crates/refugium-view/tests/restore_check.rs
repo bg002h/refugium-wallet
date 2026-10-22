@@ -1109,7 +1109,7 @@ fn check_waits_when_not_reachable() {
     assert_eq!(m.step5(&node).state, Step5State::Checked);
     let made = api.verifies().len();
     // Row R12 to a fake Balance read: Node not reachable (rows N6, E18).
-    balance_read_fails(&mut node, &sc, Failure::CookieUnreadable);
+    balance_read_fails(&mut node, &sc, Failure::CookieMissing);
     let g = m.check_gate(&node);
     assert!(!g.enabled);
     assert_eq!(

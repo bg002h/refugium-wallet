@@ -871,7 +871,7 @@ fn reply_rows() -> [(&'static str, Failure, Reason); 6] {
         ("R4", Failure::NoReply, Reason::U2 { port: 38332 }),
         (
             "R12",
-            Failure::CookieUnreadable,
+            Failure::CookieMissing,
             Reason::U1 { path: resolve() },
         ),
         ("R13", Failure::CookieChanged, Reason::U7),
@@ -963,7 +963,7 @@ fn run_e18_node_not_reachable() {
     for (row, failure, reason) in [
         (
             "R12",
-            Failure::CookieUnreadable,
+            Failure::CookieMissing,
             Reason::U1 { path: resolve() },
         ),
         ("R13", Failure::CookieChanged, Reason::U7),

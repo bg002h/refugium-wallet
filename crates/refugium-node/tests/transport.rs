@@ -7,7 +7,7 @@ mod support;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use refugium_node::cookie::{self, CookieEnv, Os};
+use refugium_node::cookie::{self, CookieEnv, CookieReadError, Os, ReadKind};
 use refugium_node::core::{Core, Failure};
 use refugium_node::fake::ScriptedCore;
 use refugium_node::http::{self, HttpCore};
@@ -157,7 +157,7 @@ fn cookie_read_before_every_request() {
     std::fs::remove_file(&path).unwrap();
     assert_eq!(
         c.listunspent("w", vec![]).unwrap_err(),
-        Failure::CookieUnreadable
+        Failure::CookieMissing
     );
     assert_eq!(s.count(), 1, "removed: the second call is not sent");
 }
@@ -692,4 +692,93 @@ fn reply_line_at_cap_minus_one_ok() {
             "header line of {len} bytes"
         );
     }
+}
+
+fn unreadable(kind: ReadKind, text: &str) -> Failure {
+    Failure::CookieUnreadable(CookieReadError {
+        kind,
+        text: text.to_owned(),
+    })
+}
+
+/// U1 and U1a (UI §4.2.1, D24-E15): `NotFound` is U1; any other error is U1a,
+/// its ending chosen by the folder test first, then the error kind; the
+/// text is the error's own `Display`.
+#[test]
+fn cookie_read_failure_kinds() {
+    use std::io::{Error, ErrorKind};
+    let p = Path::new("/c/.cookie");
+    assert_eq!(
+        cookie::read_failure(p, &Error::from(ErrorKind::NotFound), false),
+        Failure::CookieMissing,
+        "NotFound"
+    );
+    #[cfg(unix)]
+    {
+        assert_eq!(
+            cookie::read_failure(p, &Error::from_raw_os_error(21), true),
+            unreadable(ReadKind::Folder, "Is a directory (os error 21)"),
+            "IsADirectory, a folder"
+        );
+        assert_eq!(
+            cookie::read_failure(p, &Error::from_raw_os_error(13), true),
+            unreadable(ReadKind::Folder, "Permission denied (os error 13)"),
+            "PermissionDenied, a folder: the folder ending"
+        );
+        assert_eq!(
+            cookie::read_failure(p, &Error::from_raw_os_error(13), false),
+            unreadable(
+                ReadKind::PermissionDenied,
+                "Permission denied (os error 13)"
+            ),
+            "PermissionDenied, not a folder"
+        );
+    }
+    #[cfg(windows)]
+    {
+        let e = Error::from_raw_os_error(5);
+        assert_eq!(
+            cookie::read_failure(p, &e, true),
+            unreadable(ReadKind::Folder, &e.to_string()),
+            "ERROR_ACCESS_DENIED, a folder"
+        );
+        assert_eq!(
+            cookie::read_failure(p, &e, false),
+            unreadable(ReadKind::PermissionDenied, &e.to_string()),
+            "ERROR_ACCESS_DENIED, not a folder"
+        );
+    }
+    assert_eq!(
+        cookie::read_failure(
+            p,
+            &Error::new(ErrorKind::InvalidData, "stream did not contain valid UTF-8"),
+            false
+        ),
+        unreadable(ReadKind::Other, "stream did not contain valid UTF-8"),
+        "InvalidData"
+    );
+}
+
+/// U1 and U1a on real files (Linux: the literal texts are Linux's).
+#[cfg(target_os = "linux")]
+#[test]
+fn cookie_read_real_files() {
+    let d = support::dir("cookie-read-real-files");
+    assert_eq!(
+        cookie::read_or_failure(&d.join("missing")).unwrap_err(),
+        Failure::CookieMissing,
+        "no file"
+    );
+    assert_eq!(
+        cookie::read_or_failure(&d).unwrap_err(),
+        unreadable(ReadKind::Folder, "Is a directory (os error 21)"),
+        "a folder"
+    );
+    let bad = d.join("bad");
+    std::fs::write(&bad, [0xff, 0xfe]).unwrap();
+    assert_eq!(
+        cookie::read_or_failure(&bad).unwrap_err(),
+        unreadable(ReadKind::Other, "stream did not contain valid UTF-8"),
+        "not UTF-8"
+    );
 }

@@ -44,8 +44,25 @@ fn closed_port() -> u16 {
     l.local_addr().unwrap().port()
 }
 
+/// U1's whole text (UI §4.2.1, D24-E15).
+fn u1_text(path: &std::path::Path) -> String {
+    format!(
+        "Refugium cannot reach Bitcoin Core: there is no cookie file at {}. If Bitcoin Core is \
+         not running on signet, start it with `-signet` and `-server`, then press Retry. If it \
+         is running on signet but was started without `-server` (the Bitcoin Core app needs \
+         `-server`, `server=1` in its `bitcoin.conf`, or its option \"Enable RPC server\"), \
+         restart it with that, then press Retry. If it is running on signet with `-server`, it \
+         keeps its files in another folder: on the Node screen, put in Cookie file the file \
+         `signet/.cookie` inside the folder it was started with (its `-datadir`), or the file \
+         its `-rpccookiefile` names, then press Connect. A Bitcoin Core started with \
+         `-rpcpassword` writes no cookie file, and Refugium signs in with the cookie file only \
+         in this version.",
+        path.display()
+    )
+}
+
 #[test]
-fn check_1_cookie_unreadable() {
+fn check_1_cookie_missing_u1() {
     let s = FakeHttp::start();
     support::push_synced(&s);
     let missing = support::dir("check-1").join(".cookie");
@@ -56,15 +73,84 @@ fn check_1_cookie_unreadable() {
         n.state(),
         NodeState::NotReachable(Reason::U1 { path }) if path == &missing
     ));
-    let text = not_reachable(&format!(
-        "it cannot read the cookie file {}. Bitcoin Core writes it when it starts with `-signet` \
-         and removes it when it stops; Refugium signs in with the cookie file only in this version",
-        missing.display()
-    ));
-    assert_eq!(n.state().text().unwrap(), text);
+    assert_eq!(n.state().text().unwrap(), u1_text(&missing));
     assert_eq!(n.state().name(), "Node not reachable");
     assert!(n.state().shows_retry());
     assert_eq!(s.count(), 0, "no request is sent");
+}
+
+#[test]
+fn check_1_cookie_unreadable_u1a() {
+    use refugium_node::cookie::{CookieReadError, ReadKind};
+    use refugium_node::fake::ScriptedCore;
+    use std::path::PathBuf;
+    let head = |p: &std::path::Path, e: &str| {
+        format!(
+            "Refugium cannot reach Bitcoin Core: it cannot read the cookie file {} ({e}).",
+            p.display()
+        )
+    };
+    // A folder.
+    let s = FakeHttp::start();
+    support::push_synced(&s);
+    let d = support::dir("check-1-folder");
+    let e = std::fs::read_to_string(&d).unwrap_err().to_string();
+    let clock = FakeClock::new();
+    let mut n = support::node_at(s.port(), &d);
+    support::connect(&mut n, &clock);
+    assert!(
+        matches!(n.state(), NodeState::NotReachable(Reason::U1a { path, error })
+            if path == &d && error.kind == ReadKind::Folder),
+        "{:?}",
+        n.state()
+    );
+    assert_eq!(
+        n.state().text().unwrap(),
+        format!(
+            "{} This is a folder: Cookie file needs the file `.cookie` in the `signet` folder \
+             inside the folder Bitcoin Core was started with (its `-datadir`). Put that file in \
+             Cookie file, then press Connect.",
+            head(&d, &e)
+        ),
+        "a folder"
+    );
+    assert_eq!(s.count(), 0, "a folder: no request is sent");
+    // A file that is not UTF-8.
+    let s = FakeHttp::start();
+    support::push_synced(&s);
+    let bad = support::dir("check-1-bad").join(".cookie");
+    std::fs::write(&bad, [0xff, 0xfe]).unwrap();
+    let mut n = support::node_at(s.port(), &bad);
+    support::connect(&mut n, &clock);
+    assert_eq!(
+        n.state().text().unwrap(),
+        format!(
+            "{} Put in Cookie file the cookie file Bitcoin Core wrote, then press Connect.",
+            head(&bad, "stream did not contain valid UTF-8")
+        ),
+        "not UTF-8"
+    );
+    assert_eq!(s.count(), 0, "not UTF-8: no request is sent");
+    // A permission refusal, through the scripted Core.
+    let sc = ScriptedCore::new().synced(support::NOW);
+    sc.cookie_error(CookieReadError {
+        kind: ReadKind::PermissionDenied,
+        text: "Permission denied (os error 13)".into(),
+    });
+    let p = PathBuf::from("/c/.cookie");
+    let mut n = Node::new(refugium_node::node::Network::signet(), p.clone());
+    let keep = p.clone();
+    n.connect_with(&sc.factory(), &clock, &move || keep.clone())
+        .unwrap();
+    assert_eq!(
+        n.state().text().unwrap(),
+        format!(
+            "{} Run Refugium as the user that runs Bitcoin Core, then press Retry.",
+            head(&p, "Permission denied (os error 13)")
+        ),
+        "a permission refusal"
+    );
+    assert!(sc.calls().is_empty(), "a permission refusal: no request");
 }
 
 #[test]
