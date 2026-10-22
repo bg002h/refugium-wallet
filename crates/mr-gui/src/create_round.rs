@@ -515,7 +515,14 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
             }
             SaveResult::Waits => {
                 ctl.ask_replace = false;
-                ctl.save_message = create::SAVE_WAITS_CONSENT.to_owned();
+                // Ratification batch item 34, STOP 2 ruling (Brian
+                // 2026-10-21): Guided shows no tick, so its own text.
+                ctl.save_message = if ctl.model.level() == Level::Guided {
+                    create::SAVE_WAITS_CONSENT_GUIDED
+                } else {
+                    create::SAVE_WAITS_CONSENT
+                }
+                .to_owned();
             }
         }
     }
