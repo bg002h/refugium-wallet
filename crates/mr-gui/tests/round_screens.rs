@@ -1642,12 +1642,11 @@ fn fold_i1_status_bar_not_reachable_text_and_retry() {
     let nb = app.global::<NodeBridge>();
     assert_eq!(nb.get_state_text().as_str(), NOT_REACHABLE_U2);
 
-    // Every screen with the status bar, the start screen and Create and
-    // Restore's steps among them (no node data there): the name, the text
-    // once, and one Retry, enabled exactly as the Node screen's Connect.
-    let screens: [(&str, Open, Route); 4] = [
+    // The Node screen and Restore step 1 (it opens at step 1 while not
+    // Synced) show the Node form, with the text and Retry: the status bar
+    // shows the state's name only (D24-E14, walk2 r1 I-2).
+    let name_only: [(&str, Open, Route); 2] = [
         ("Node", |_| {}, Route::Node),
-        ("the start screen", to_start, Route::Start),
         (
             "Restore",
             |a| {
@@ -1656,6 +1655,40 @@ fn fold_i1_status_bar_not_reachable_text_and_retry() {
             },
             Route::Restore,
         ),
+    ];
+    for (case, open, at) in name_only {
+        open(&app);
+        assert_eq!(route(&app), at, "{case}");
+        let texts = bar_texts(&app);
+        assert!(
+            texts.iter().any(|t| t == "Node not reachable"),
+            "{case}: the name in {texts:?}"
+        );
+        assert!(
+            !texts.iter().any(|t| t == NOT_REACHABLE_U2),
+            "{case}: the text in {texts:?}"
+        );
+        assert!(bar_retry(&app).is_none(), "{case}: Retry on the status bar");
+        assert_eq!(
+            bar_clipped(&app),
+            Vec::<String>::new(),
+            "{case}: the bar clips"
+        );
+    }
+    // Every other screen with the status bar, the start screen and Create and
+    // Restore's other steps among them (no node data there): the name, the
+    // text once, and one Retry, enabled exactly as the Node screen's Connect.
+    let screens: [(&str, Open, Route); 3] = [
+        (
+            "Restore step 2",
+            |a| {
+                to_start(a);
+                by_label(a, "Open a setup from its plates").invoke_accessible_default_action();
+                assert!(a.global::<RestoreBridge>().invoke_open_step(2));
+            },
+            Route::Restore,
+        ),
+        ("the start screen", to_start, Route::Start),
         ("Create step 4", create_step4, Route::CreateSetup),
     ];
     for (case, open, at) in screens {
@@ -1822,10 +1855,19 @@ fn fold_i1_status_bar_every_retry_state_text_and_retry() {
         app.global::<NodeBridge>().get_state_text().as_str(),
         WRONG_NETWORK
     );
-    let screens: [(&str, Open, Route); 2] = [
-        ("Node", |_| {}, Route::Node),
-        ("the start screen", to_start, Route::Start),
-    ];
+    // The Node screen: the state's name only (D24-E14).
+    assert_eq!(route(&app), Route::Node);
+    let texts = bar_texts(&app);
+    assert!(
+        texts.iter().any(|t| t == "Wrong network"),
+        "Node: the name in {texts:?}"
+    );
+    assert!(
+        !texts.iter().any(|t| t == WRONG_NETWORK),
+        "Node: the text in {texts:?}"
+    );
+    assert!(bar_retry(&app).is_none(), "Node: Retry on the status bar");
+    let screens: [(&str, Open, Route); 1] = [("the start screen", to_start, Route::Start)];
     for (case, open, at) in screens {
         open(&app);
         assert_eq!(route(&app), at, "{case}");
@@ -1937,6 +1979,22 @@ fn fold_i1_status_bar_every_retry_state_text_and_retry() {
         assert_eq!(state_name(&app), name);
         let text = app.global::<NodeBridge>().get_state_text().to_string();
         assert!(!text.is_empty(), "{name}: no text");
+        // The start-up try opened the Node screen: the name only (D24-E14).
+        assert_eq!(route(&app), Route::Node, "{name}");
+        let texts = bar_texts(&app);
+        assert!(
+            texts.iter().any(|t| t == name),
+            "{name} on the Node screen: the name in {texts:?}"
+        );
+        assert!(
+            !texts.iter().any(|t| *t == text),
+            "{name} on the Node screen: the text in {texts:?}"
+        );
+        assert!(
+            bar_retry(&app).is_none(),
+            "{name}: Retry on the Node screen's bar"
+        );
+        to_start(&app);
         // The widest window, and the AppWindow's minimum size, where the
         // whole bar must be in the window (walk1 N-8).
         for (width, height) in [(1440.0, 40000.0), (MIN_W, MIN_H)] {
@@ -1967,6 +2025,109 @@ fn fold_i1_status_bar_every_retry_state_text_and_retry() {
                 "{name} at {width}: the bar clips"
             );
         }
+    }
+}
+
+/// D24-E14 (walk2 r1 I-2): the status bar shows the state's name only on the
+/// Node screen and Restore step 1, which show the Node form; elsewhere every
+/// state that shows Retry shows its text and Retry there.
+#[test]
+fn status_bar_name_only_on_node_form() {
+    let tagline = refugium_view::texts::FOOTER_TAGLINE;
+    let name_only = |app: &AppWindow, name: &str, case: &str| {
+        assert_eq!(
+            bar_texts(app),
+            // The band "Signet" is spoken "Network: Signet".
+            [name, "Network: Signet", tagline],
+            "{case}: the status bar's texts"
+        );
+        assert!(bar_retry(app).is_none(), "{case}: Retry on the status bar");
+    };
+    let with_text = |app: &AppWindow, name: &str, case: &str| {
+        let text = app.global::<NodeBridge>().get_state_text().to_string();
+        let texts = bar_texts(app);
+        assert!(
+            texts.iter().any(|t| t == name),
+            "{case}: the name in {texts:?}"
+        );
+        assert_eq!(
+            texts.iter().filter(|t| **t == text).count(),
+            1,
+            "{case}: the text once in {texts:?}"
+        );
+        assert!(
+            bar_retry(app).is_some(),
+            "{case}: no Retry on the status bar"
+        );
+    };
+    let restore_step = |app: &AppWindow, step: i32| {
+        to_start(app);
+        by_label(app, "Open a setup from its plates").invoke_accessible_default_action();
+        let b = app.global::<RestoreBridge>();
+        if b.get_step() != step {
+            assert!(b.invoke_open_step(step));
+        }
+        assert_eq!(b.get_step(), step);
+    };
+    let wrong = || {
+        ScriptedCore::new().synced_but(
+            now(),
+            Method::GetBlockchainInfo,
+            bci(json!({ "chain": "test" })),
+        )
+    };
+    for (name, sc) in [
+        (
+            "Node not reachable",
+            failing(Method::GetNetworkInfo, Failure::NoReply),
+        ),
+        ("Wrong network", wrong()),
+    ] {
+        let app = app_with(&sc, &TestClock::default());
+        start_up(&app);
+        assert_eq!(state_name(&app), name);
+        assert_eq!(route(&app), Route::Node);
+        name_only(&app, name, &format!("{name}, the Node screen"));
+        restore_step(&app, 1);
+        name_only(&app, name, &format!("{name}, Restore step 1"));
+        restore_step(&app, 2);
+        with_text(&app, name, &format!("{name}, Restore step 2"));
+        to_start(&app);
+        with_text(&app, name, &format!("{name}, the start screen"));
+        create_step4(&app);
+        with_text(&app, name, &format!("{name}, Create step 4"));
+    }
+    // Balance: the node lost (U2), then a Retry giving Wrong network.
+    let (sc, app) = watching_then(lost_on_balance);
+    assert_eq!(route(&app), Route::Balance);
+    with_text(&app, "Node not reachable", "Node not reachable, Balance");
+    let _ = sc.clone().synced_but(
+        now(),
+        Method::GetBlockchainInfo,
+        bci(json!({ "chain": "test" })),
+    );
+    bar_retry(&app).unwrap().invoke_accessible_default_action();
+    pump_until(&app, "the Connect", idle);
+    assert_eq!(state_name(&app), "Wrong network");
+    assert_eq!(route(&app), Route::Balance);
+    with_text(&app, "Wrong network", "Wrong network, Balance");
+    // Synced and Not connected: the name only everywhere.
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    for name in ["Not connected", "Synced"] {
+        if name == "Synced" {
+            start_up(&app);
+        }
+        assert_eq!(state_name(&app), name);
+        to_start(&app);
+        name_only(&app, name, &format!("{name}, the start screen"));
+        open_node_screen(&app);
+        name_only(&app, name, &format!("{name}, the Node screen"));
+        to_start(&app);
+        by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+        name_only(&app, name, &format!("{name}, Restore"));
+        create_step4(&app);
+        name_only(&app, name, &format!("{name}, Create step 4"));
     }
 }
 

@@ -480,6 +480,10 @@ fn node_screen_state_text_and_retry() {
     open_node_screen(&app);
     by_label(&app, "Connect").invoke_accessible_default_action();
     settle(&app);
+    // Under "Show details" (D24-E13).
+    by_role(&app, AccessibleRole::Button, "Show details")
+        .expect("Show details")
+        .invoke_accessible_default_action();
     assert!(has_label(&app, "Signet challenge: 512103ad"));
 }
 
@@ -619,4 +623,349 @@ fn node_states_6_7_9_reach_other_screens() {
         // Nothing above called Core after the start-up try.
         assert_eq!(sc.made_jobs().len(), 1, "{name}: one Connect only");
     }
+}
+
+// ---- Walk-2 PR 1: the Node form's layout (D24-E13) ---------------------------
+
+/// The Node form's column (`NodeColumn`, ui/round/node.slint): exactly one.
+fn column(app: &AppWindow) -> ElementHandle {
+    let mut cols: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(app, "NodeColumn").collect();
+    assert_eq!(cols.len(), 1, "Node columns on screen");
+    cols.remove(0)
+}
+
+/// An element's (x, y, width, height).
+fn rect(e: &ElementHandle) -> (f32, f32, f32, f32) {
+    let (p, s) = (e.absolute_position(), e.size());
+    (p.x, p.y, s.width, s.height)
+}
+
+fn set_size(app: &AppWindow, w: f32, h: f32) {
+    app.window().set_size(slint::LogicalSize::new(w, h));
+}
+
+/// A field's frame (x, width): its text input sits 12 px inside it.
+fn frame_of(app: &AppWindow, label: &str) -> (f32, f32) {
+    let (x, _, w, _) = rect(&by_role(app, AccessibleRole::TextInput, label).unwrap());
+    (x - 12.0, w + 24.0)
+}
+
+fn connect_now(app: &AppWindow) {
+    by_role(app, AccessibleRole::Button, "Connect")
+        .unwrap()
+        .invoke_accessible_default_action();
+    settle(app);
+}
+
+/// `getblockchaininfo` of a synced signet node with this challenge.
+fn chain_with(fields: serde_json::Value) -> serde_json::Value {
+    let mut v = json!({
+        "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+        "mediantime": now() - 660, "initialblockdownload": false, "pruned": false,
+        "signet_challenge": "512103ad",
+    });
+    for (k, x) in fields.as_object().unwrap() {
+        v[k] = x.clone();
+    }
+    v
+}
+
+fn to_restore_step_1(app: &AppWindow) {
+    if route(app) != Route::Start {
+        by_label(app, "Back to start").invoke_accessible_default_action();
+    }
+    by_label(app, "Open a setup from its plates").invoke_accessible_default_action();
+    assert_eq!(route(app), Route::Restore);
+    let b = app.global::<RestoreBridge>();
+    if b.get_step() != 1 {
+        assert!(b.invoke_open_step(1));
+    }
+    assert_eq!(b.get_step(), 1);
+}
+
+/// The column's width is `want`; on the Node screen its margins are equal;
+/// Port's and Cookie file's frames are as wide as the column.
+fn column_is(app: &AppWindow, want: f32, node_screen: bool, case: &str) {
+    let (x, _, w, _) = rect(&column(app));
+    assert!(
+        (w - want).abs() <= 0.5,
+        "{case}: the column is {w} px, not {want}"
+    );
+    if node_screen {
+        let win = app.window().size().to_logical(app.window().scale_factor());
+        let right = win.width - (x + w);
+        assert!((x - right).abs() <= 0.5, "{case}: margins {x} and {right}");
+    }
+    for label in ["Port", "Cookie file"] {
+        let (fx, fw) = frame_of(app, label);
+        assert!(
+            (fx - x).abs() <= 0.5 && (fw - w).abs() <= 0.5,
+            "{case}: {label}'s frame at {fx} {fw} px, the column at {x} {w} px"
+        );
+    }
+}
+
+#[test]
+fn node_form_column_width_set() {
+    let sc = ScriptedCore::new();
+    let app = app_with(&sc);
+    open_node_screen(&app);
+    set_size(&app, 1890.0, 1400.0);
+    column_is(&app, 720.0, true, "1890, before any Connect");
+    let long = format!("/{}", "x".repeat(299));
+    by_role(&app, AccessibleRole::TextInput, "Cookie file")
+        .unwrap()
+        .set_accessible_value(long.clone());
+    connect_now(&app);
+    assert_eq!(status(&app), "Node not reachable");
+    assert!(
+        app.global::<NodeBridge>().get_state_text().contains(&long),
+        "U1 with the long path"
+    );
+    column_is(&app, 720.0, true, "1890, U1 with a 300-character path");
+    sc.clear();
+    let _ = sc.clone().synced_but(
+        now(),
+        Method::GetBlockchainInfo,
+        chain_with(json!({ "signet_challenge": "ab".repeat(100) })),
+    );
+    connect_now(&app);
+    assert_eq!(status(&app), "Synced");
+    by_role(&app, AccessibleRole::Button, "Show details")
+        .expect("Show details")
+        .invoke_accessible_default_action();
+    column_is(&app, 720.0, true, "1890, Synced, a 200-character challenge");
+    set_size(&app, 600.0, 1400.0);
+    column_is(&app, 536.0, true, "600");
+    set_size(&app, 1440.0, 1400.0);
+    to_restore_step_1(&app);
+    column_is(&app, 720.0, false, "Restore step 1 at 1440");
+    set_size(&app, 600.0, 1400.0);
+    column_is(&app, 560.0, false, "Restore step 1 at 600");
+}
+
+/// Every `Text` and `TextInput` inside the column ends at or before its
+/// right edge.
+fn texts_inside(app: &AppWindow, case: &str) {
+    let col = column(app);
+    let (x, _, w, _) = rect(&col);
+    let mut out = Vec::new();
+    col.visit_descendants(|e| {
+        let is_text = e
+            .type_name()
+            .is_some_and(|t| t == "Text" || t == "TextInput")
+            || e.bases()
+                .is_some_and(|mut b| b.any(|t| t == "Text" || t == "TextInput"));
+        if is_text {
+            let (ex, _, ew, _) = rect(&e);
+            if ex + ew > x + w + 0.5 {
+                out.push(format!(
+                    "{:?} ends at {}",
+                    e.accessible_label().unwrap_or_default(),
+                    ex + ew
+                ));
+            }
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    });
+    assert!(
+        out.is_empty(),
+        "{case}: past the column's right edge {}: {out:?}",
+        x + w
+    );
+    assert!((w - 720.0).abs() <= 0.5, "{case}: the column is {w} px");
+}
+
+#[test]
+fn node_form_texts_wrap_inside() {
+    let sc = ScriptedCore::new();
+    let app = app_with(&sc);
+    open_node_screen(&app);
+    set_size(&app, 1890.0, 1400.0);
+    let path = format!("/home/{}/.cookie", "x".repeat(300));
+    by_role(&app, AccessibleRole::TextInput, "Cookie file")
+        .unwrap()
+        .set_accessible_value(path.clone());
+    connect_now(&app);
+    assert!(app.global::<NodeBridge>().get_state_text().contains(&path));
+    texts_inside(&app, "U1 with the long path");
+    sc.clear();
+    let _ = sc.clone().synced_but(
+        now(),
+        Method::GetBlockchainInfo,
+        chain_with(json!({ "signet_challenge": "ab".repeat(100) })),
+    );
+    connect_now(&app);
+    by_role(&app, AccessibleRole::Button, "Show details")
+        .expect("Show details")
+        .invoke_accessible_default_action();
+    assert!(has_label(
+        &app,
+        &format!("Signet challenge: {}", "ab".repeat(100))
+    ));
+    texts_inside(&app, "Synced, a 200-hex challenge");
+}
+
+/// The element in the column with this label (and role, when given).
+fn in_column(app: &AppWindow, label: &str, role: Option<AccessibleRole>) -> Option<ElementHandle> {
+    column(app)
+        .query_descendants()
+        .match_predicate({
+            let label = label.to_owned();
+            move |e| {
+                e.accessible_label().as_deref() == Some(label.as_str())
+                    && role.is_none_or(|r| e.accessible_role() == Some(r))
+            }
+        })
+        .find_first()
+}
+
+/// The parts' tops, in this order, increase.
+fn in_order(app: &AppWindow, parts: &[(&str, Option<AccessibleRole>)], case: &str) {
+    let mut last: Option<(&str, f32)> = None;
+    for (label, role) in parts {
+        let e = in_column(app, label, *role).unwrap_or_else(|| panic!("{case}: no {label:?}"));
+        let y = rect(&e).1;
+        if let Some((prev, py)) = last {
+            assert!(
+                y > py,
+                "{case}: {label:?} at y {y}, not below {prev:?} at {py}"
+            );
+        }
+        last = Some((label, y));
+    }
+}
+
+const FORM_TOP: [(&str, Option<AccessibleRole>); 7] = [
+    ("Node", None),
+    ("Network: signet", None),
+    ("Address", None),
+    ("Port", Some(AccessibleRole::TextInput)),
+    ("Sign in with", None),
+    ("Cookie file", Some(AccessibleRole::TextInput)),
+    ("Connect", Some(AccessibleRole::Button)),
+];
+
+#[test]
+fn node_form_order() {
+    // Not connected.
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc);
+    open_node_screen(&app);
+    in_order(&app, &FORM_TOP, "Not connected");
+    assert!(in_column(&app, "Retry", Some(AccessibleRole::Button)).is_none());
+    assert_eq!(app.global::<NodeBridge>().get_state_text(), "");
+    // While a Connect runs: its line at Connect's height, beside it.
+    let release = sc.hold();
+    by_role(&app, AccessibleRole::Button, "Connect")
+        .unwrap()
+        .invoke_accessible_default_action();
+    let (cx, cy, cw, ch) = rect(&in_column(&app, "Connect", Some(AccessibleRole::Button)).unwrap());
+    let (lx, ly, _, lh) = rect(&in_column(&app, CONNECTING, None).expect("the job's line"));
+    assert!(lx >= cx + cw, "the line beside Connect");
+    let mid = ly + lh / 2.0;
+    assert!(mid >= cy && mid <= cy + ch, "the line at Connect's height");
+    release.send(()).unwrap();
+    settle(&app);
+    drop(app);
+
+    // Tip old: check 5 passed, so the challenge line exists.
+    let sc = ScriptedCore::new().synced_but(
+        now(),
+        Method::GetBlockchainInfo,
+        chain_with(json!({ "time": now() - 7201 })),
+    );
+    let app = app_with(&sc);
+    open_node_screen(&app);
+    connect_now(&app);
+    assert_eq!(status(&app), "Tip old");
+    let text = app.global::<NodeBridge>().get_state_text().to_string();
+    let mut parts = FORM_TOP.to_vec();
+    parts.push((text.as_str(), None));
+    parts.push(("Retry", Some(AccessibleRole::Button)));
+    parts.push(("Show details", Some(AccessibleRole::Button)));
+    in_order(&app, &parts, "Tip old");
+    in_column(&app, "Show details", Some(AccessibleRole::Button))
+        .unwrap()
+        .invoke_accessible_default_action();
+    parts.pop();
+    parts.push(("Hide details", Some(AccessibleRole::Button)));
+    parts.push(("Signet challenge: 512103ad", None));
+    in_order(&app, &parts, "Tip old, Show details pressed");
+    // "Network: signet" on Restore step 1.
+    to_restore_step_1(&app);
+    assert!(
+        in_column(&app, "Network: signet", None).is_some(),
+        "Restore step 1"
+    );
+}
+
+#[test]
+fn node_form_show_details() {
+    let sc = ScriptedCore::new().synced_but(
+        now(),
+        Method::GetNetworkInfo,
+        json!({ "version": 290_000 }),
+    );
+    let app = app_with(&sc);
+    open_node_screen(&app);
+    connect_now(&app);
+    assert_eq!(status(&app), "Synced");
+    let calls = sc.events().len();
+    let line = "Signet challenge: 512103ad";
+    let button = |label: &str| by_role(&app, AccessibleRole::Button, label);
+    let show = button("Show details").expect("Show details");
+    assert_eq!(show.accessible_expandable(), Some(true));
+    assert_eq!(show.accessible_expanded(), Some(false));
+    assert!(!has_label(&app, line), "closed at start");
+    show.invoke_accessible_default_action();
+    let hide = button("Hide details").expect("Hide details");
+    assert_eq!(hide.accessible_expandable(), Some(true));
+    assert_eq!(hide.accessible_expanded(), Some(true));
+    let l = by_label(&app, line);
+    assert!(rect(&l).1 > rect(&hide).1, "the line under the button");
+    hide.invoke_accessible_default_action();
+    assert!(!has_label(&app, line), "hidden again");
+    assert!(button("Show details").is_some());
+    // Kept for the session: open, then out and back.
+    button("Show details")
+        .unwrap()
+        .invoke_accessible_default_action();
+    by_label(&app, "Back to start").invoke_accessible_default_action();
+    by_label(&app, "Connect to your node").invoke_accessible_default_action();
+    assert!(button("Hide details").is_some(), "still open");
+    assert!(has_label(&app, line));
+    // Open on the Node screen: open on Restore step 1.
+    to_restore_step_1(&app);
+    assert!(button("Hide details").is_some(), "open on Restore step 1");
+    assert!(has_label(&app, line));
+    assert_eq!(sc.events().len(), calls, "no Core call on any press");
+    drop(app);
+
+    // No challenge (U2): no button.
+    let sc = ScriptedCore::new();
+    sc.cookie("__cookie__:aaaa");
+    sc.fail(Method::GetNetworkInfo, Failure::NoReply);
+    let app = app_with(&sc);
+    open_node_screen(&app);
+    connect_now(&app);
+    assert!(by_role(&app, AccessibleRole::Button, "Show details").is_none());
+    assert!(by_role(&app, AccessibleRole::Button, "Hide details").is_none());
+    drop(app);
+
+    // Core 26.0.
+    let sc = ScriptedCore::new().synced_but(
+        now(),
+        Method::GetNetworkInfo,
+        json!({ "version": 260_000 }),
+    );
+    let app = app_with(&sc);
+    open_node_screen(&app);
+    connect_now(&app);
+    let show = by_role(&app, AccessibleRole::Button, "Show details").expect("Show details");
+    show.invoke_accessible_default_action();
+    let hide = by_role(&app, AccessibleRole::Button, "Hide details").unwrap();
+    let l = by_label(&app, "Signet challenge: not shown for Core before 29.0");
+    assert!(rect(&l).1 > rect(&hide).1, "under the button");
 }

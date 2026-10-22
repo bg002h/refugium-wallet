@@ -98,11 +98,14 @@ export component NodeActions inherits HorizontalLayout {
 // The Node screen's form, without its scrolling: Restore's step 1 shows it
 // in Restore's page, under the stacked step rail on a narrow window (walk1
 // N-8).
+// The Node form's column (UI §4.2.1 "Layout").
+component NodeColumn inherits VerticalLayout { }
+
 export component NodeForm inherits VerticalLayout {
     alignment: start;
     HorizontalLayout {
         alignment: center;
-        VerticalLayout {
+        NodeColumn {
             max-width: 720px;
             spacing: 20px;
             Heading { text: "Node"; font-size: 30px; }
