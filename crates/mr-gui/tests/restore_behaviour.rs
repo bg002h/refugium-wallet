@@ -767,3 +767,134 @@ fn lock_diag_wait_and_cancel_on_step6() {
     );
     drop(held);
 }
+
+// ---- Ratification batch (Brian 2026-10-21): items 15, 29 and 36 ---------------------
+
+/// Ratification batch item 15 (erratum D24-E10, amended): while step 6
+/// waits for the scan record's lock and the lock file names a process on
+/// this computer that is no longer running, step 6 says another process
+/// holds the lock now, not that the holder stopped.
+#[test]
+fn ratify_item_15_lock_holder_gone_text() {
+    use std::io::Write;
+
+    use refugium_view::restore::lock_diag::{Holder, this_host, try_lock};
+    use refugium_view::restore::scan_record::FileRecords;
+
+    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("ratify-item-15-gui");
+    let _ = std::fs::remove_dir_all(&dir);
+    let folder = dir.join("config").join("refugium");
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("scan-records");
+    let lock = folder.join("scan-records.lock");
+    // The lock is held, and its file names this process's id with another
+    // start time: a process on this computer that is no longer running.
+    let me = Holder::this_process();
+    let gone = Holder {
+        pid: me.pid,
+        start: Some(me.start.expect("this process's start time") + 1),
+        host: this_host(),
+    };
+    let mut held = std::fs::OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .truncate(false)
+        .open(&lock)
+        .unwrap();
+    try_lock(&held).unwrap();
+    held.write_all(gone.text().as_bytes()).unwrap();
+
+    let sc = script();
+    sc.reply(Method::ListWallets, json!([N]));
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(Method::GetWalletInfo, usable(0));
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": N, "descriptors": [] }),
+    );
+    sc.reply(Method::GetWalletInfo, usable(0));
+
+    let (app, installed) = app_installed(&sc);
+    installed.restore.set_scan_records(std::sync::Arc::new(
+        FileRecords::at(file)
+            .with_pacer(std::sync::Arc::new(mr_gui::round_timers::LockPause))
+            .with_show_after(Duration::from_millis(50)),
+    ));
+    app.show().unwrap();
+    shell::start_up_connect(&app);
+    settle(&app);
+    by_label(&app, "Open a setup from its plates").invoke_accessible_default_action();
+    let b = app.global::<RestoreBridge>();
+    fill_restore_set(&b);
+    assert!(b.invoke_open_step(5));
+    press(&app, "Check");
+    settle(&app);
+    assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
+    press(&app, "Watch this setup");
+    settle_until(&app, |a| {
+        by_role(a, AccessibleRole::Button, "Cancel").is_some()
+    });
+    let holder = format!(
+        "The lock file names Refugium process {} on this computer ({}), which is no longer \
+         running, so another process holds the lock now.",
+        me.pid,
+        this_host()
+    );
+    assert!(has_label(&app, &holder), "who holds it, named process gone");
+    let old = format!(
+        "The lock is held by Refugium process {} on this computer ({}), which is no longer \
+         running.",
+        me.pid,
+        this_host()
+    );
+    assert!(!has_label(&app, &old), "the old text");
+    press(&app, "Cancel");
+    settle(&app);
+    drop(held);
+}
+
+/// Ratification batch item 29 (erratum D24-E11): with no card string typed,
+/// step 5's Check is disabled and says why, beside and under it.
+#[test]
+fn ratify_item_29_check_waits_for_card() {
+    const WAITS: &str = "Check waits for the card: type or paste its strings at step 2.";
+    let sc = script();
+    let app = open_restore(&sc);
+    let b = app.global::<RestoreBridge>();
+    assert!(b.invoke_open_step(5));
+    settle(&app);
+    assert!(!b.get_check_enabled(), "Check enabled with no card");
+    let check = by_role(&app, AccessibleRole::Button, "Check").expect("Check");
+    assert!(!check.accessible_enabled().unwrap_or(true));
+    assert_eq!(check.accessible_description().unwrap(), WAITS);
+    assert!(has_label(&app, WAITS), "no gate text under Check");
+    // A card line: the text goes.
+    b.invoke_edit_card(CARD.into());
+    assert!(!has_label(&app, WAITS));
+}
+
+/// Ratification batch item 36 (erratum D24-E8, amended): step 5's "Checked,
+/// not every seat tied" says, before Watch, that Receive can refuse to give
+/// an address until the seat checks are added.
+#[test]
+fn ratify_item_36_not_tied_warns_receive() {
+    const NOT_TIED: &str = "mr checked the card and the plates, but nothing ties every seat's \
+key to this wallet: the last line of the first panel below says which and why. You can watch \
+this setup, but Receive can refuse to give an address until the seat checks are added. Before \
+anyone deposits, add the seat checks from your kit notes (step 4) and check again.";
+    let sc = script();
+    let app = open_restore(&sc);
+    let b = app.global::<RestoreBridge>();
+    // The card and both plates, no seat check.
+    b.invoke_edit_card(CARD.into());
+    let i = b.invoke_add_plate();
+    b.invoke_edit_plate(i, format!("@0={PLATE0}").into());
+    let j = b.invoke_add_plate();
+    b.invoke_edit_plate(j, format!("@1={PLATE1}").into());
+    assert!(b.invoke_open_step(5));
+    press(&app, "Check");
+    settle(&app);
+    assert!(common::shows_line(&app, NOT_TIED), "{}", b.get_s5_text());
+    assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
+}

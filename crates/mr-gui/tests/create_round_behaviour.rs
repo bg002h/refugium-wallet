@@ -632,3 +632,76 @@ fn stop_2_save_waits_on_screen() {
     );
     assert!(!has_label(&app, WAITS));
 }
+
+/// Ratification batch item 34 (erratum D24-E12): after Advanced to Guided
+/// drops the consent a Minted card was minted under, Guided (which shows no
+/// consent tick) disables "Save as text file…" with "Switch to Advanced and
+/// tick the consent again to save this card."; back in Advanced, with the
+/// tick shown, the text is "Tick the consent again to save this card.".
+#[test]
+fn ratify_item_34_guided_consent_text() {
+    const GUIDED: &str = "Switch to Advanced and tick the consent again to save this card.";
+    const ADVANCED: &str = "Tick the consent again to save this card.";
+    let sc = script();
+    // The tick's Mint job reads the tip too.
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let app = open_create(&sc);
+    let b = app.global::<CreateBridge>();
+    b.invoke_set_advanced(true);
+    b.invoke_choose_preset("2of3-heir".into());
+    b.invoke_choose_slot("none".into());
+    assert!(b.invoke_open_step(2));
+    for (role, letter) in [("creator", "B"), ("cosigner", "F"), ("heir", "P")] {
+        let r = b.invoke_add_participant();
+        b.invoke_set_role(r, role.into());
+        b.invoke_toggle_letter(r, letter.into());
+    }
+    for (seat, l) in ["B", "B", "F", "P"].iter().enumerate() {
+        b.invoke_set_seat_letter(seat as i32, (*l).into());
+    }
+    b.invoke_set_sibling(true);
+    assert!(b.invoke_open_step(3));
+    settle(&app);
+    for (seat, k) in [REC0, SS1, SS2, SS3].iter().enumerate() {
+        b.invoke_edit_key(seat as i32, (*k).into());
+    }
+    assert!(b.invoke_open_step(4));
+    press(&app, "Mint");
+    settle(&app);
+    by_role(&app, AccessibleRole::Checkbox, "--same-seed")
+        .expect("the --same-seed tick")
+        .invoke_accessible_default_action();
+    settle(&app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    let save = || by_role(&app, AccessibleRole::Button, "Save as text file…").expect("Save");
+    assert!(save().accessible_enabled().unwrap_or(false), "Save disabled");
+    // Advanced to Guided drops the tick: the card stays, Save waits with
+    // the Guided text.
+    b.invoke_set_advanced(false);
+    assert!(b.get_minted(), "the card is cleared");
+    assert!(
+        by_role(&app, AccessibleRole::Checkbox, "--same-seed").is_none(),
+        "Guided shows a consent tick"
+    );
+    assert!(!save().accessible_enabled().unwrap_or(true), "Save enabled");
+    assert_eq!(save().accessible_description().unwrap(), GUIDED);
+    assert!(has_label(&app, GUIDED), "no Guided gate text under Save");
+    assert!(!has_label(&app, ADVANCED));
+    // Back in Advanced, the tick is shown again (unticked): the Advanced
+    // text.
+    b.invoke_set_advanced(true);
+    assert!(
+        by_role(&app, AccessibleRole::Checkbox, "--same-seed").is_some(),
+        "Advanced shows no consent tick"
+    );
+    assert!(!save().accessible_enabled().unwrap_or(true), "Save enabled");
+    assert_eq!(save().accessible_description().unwrap(), ADVANCED);
+    assert!(has_label(&app, ADVANCED), "no Advanced gate text under Save");
+    assert!(!has_label(&app, GUIDED));
+}

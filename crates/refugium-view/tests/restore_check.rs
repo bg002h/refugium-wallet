@@ -1245,9 +1245,11 @@ fn stop_3_refused_line_stays_typed() {
     assert!(api.verifies().is_empty(), "not sent");
 }
 
-/// STOP 3(ii) (PROVISIONAL A): Check is disabled while a value of steps 2
-/// to 4 is refused, with the first refusal's text in the steps' order, and
-/// with no text while no card line is given; nothing is sent.
+/// STOP 3(ii) (A, ratified; the missing card's text is ratification batch
+/// item 29, erratum D24-E11): Check is disabled while a value of steps 2 to
+/// 4 is refused, with the first refusal's text in the steps' order, and
+/// with "Check waits for the card: type or paste its strings at step 2."
+/// while no card line is given; nothing is sent.
 #[test]
 fn stop_3_check_disabled_while_refused() {
     let (mut node, sc) = connected(100);
@@ -1281,8 +1283,13 @@ fn stop_3_check_disabled_while_refused() {
             vec![SC0, "nonsense"],
             seatcheck::parse("nonsense").err().map(str::to_owned),
         ),
-        // No card line: disabled with no text.
-        (" \n".to_owned(), vec![&p0, &p1], vec![SC0, SC1], None),
+        // No card line: disabled with the card's text (item 29).
+        (
+            " \n".to_owned(),
+            vec![&p0, &p1],
+            vec![SC0, SC1],
+            Some("Check waits for the card: type or paste its strings at step 2.".to_owned()),
+        ),
     ];
     for (i, (card, plates, seat_checks, reason)) in cases.into_iter().enumerate() {
         let mut m = model(&card, &plates, &seat_checks);
