@@ -2679,7 +2679,960 @@ fn check_looks(looks: &[Look]) {
 #[test]
 fn round_blocks_keep_their_look() {
     check_looks(LOOKS_S5A);
+    check_looks(LOOKS_S5B);
 }
+
+/// A panel's blocks: each top line (an amber notice) and, with lines, its
+/// lines' one block (the copy text).
+fn panel_blocks(v: &mr_gui::ui::PanelView, out: &mut Vec<(&'static str, String)>) {
+    use slint::Model;
+    for t in v.top.iter() {
+        out.push(("panel-top", t.to_string()));
+    }
+    if v.lines.row_count() > 0 {
+        out.push(("panel-lines", v.copy_text.to_string()));
+    }
+}
+
+fn each(
+    m: slint::ModelRc<slint::SharedString>,
+    name: &'static str,
+    out: &mut Vec<(&'static str, String)>,
+) {
+    use slint::Model;
+    for t in m.iter() {
+        out.push((name, t.to_string()));
+    }
+}
+
+fn some(name: &'static str, t: slint::SharedString, out: &mut Vec<(&'static str, String)>) {
+    if !t.is_empty() {
+        out.push((name, t.to_string()));
+    }
+}
+
+/// The amber first line and the other lines' one block (R-4).
+fn amber_and_rest(
+    lines: slint::ModelRc<slint::SharedString>,
+    amber: bool,
+    out: &mut Vec<(&'static str, String)>,
+) {
+    let v = strings(lines);
+    let skip = usize::from(amber && !v.is_empty());
+    if skip == 1 {
+        out.push(("lines-amber", v[0].clone()));
+    }
+    let rest = v[skip..].join("\n");
+    if !rest.is_empty() {
+        out.push(("lines-body", rest));
+    }
+}
+
+/// The inventory's S rows that show on this window, by block name, each
+/// with the text its screen's bridge holds (plan "Selectable text
+/// inventory"; D24-E32 (7) to (18)).
+fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
+    use slint::Model;
+    let mut out = Vec::new();
+    let nb = app.global::<NodeBridge>();
+    let r = app.global::<RestoreBridge>();
+    let node_form =
+        route(app) == Route::Node || (route(app) == Route::Restore && r.get_step() == 1);
+    // The status bar's block: every state that shows Retry, but on the
+    // Node form (D24-E14).
+    if nb.get_show_retry() && !node_form {
+        out.push(("bar-state", nb.get_state_text().to_string()));
+    }
+    if node_form {
+        out.push(("node-address", "127.0.0.1".into()));
+        out.push(("node-signin", "Cookie file".into()));
+        out.push(("node-network", "Network: signet".into()));
+        some("node-first-run", nb.get_first_run_line(), &mut out);
+        some("node-port-refusal", nb.get_port_refusal(), &mut out);
+        each(nb.get_remembered(), "node-remembered-path", &mut out);
+        some("node-state", nb.get_state_text(), &mut out);
+        some("node-connected", nb.get_connected_line(), &mut out);
+        if nb.get_details_open() {
+            some("node-challenge", nb.get_challenge(), &mut out);
+        }
+    }
+    match route(app) {
+        Route::CreateSetup => {
+            let c = app.global::<CreateBridge>();
+            match c.get_step() {
+                2 => {
+                    for s in c.get_seats().iter() {
+                        some("create-letter-refusal", s.letter_refusal, &mut out);
+                    }
+                }
+                3 => {
+                    if c.get_path_state() == 1 {
+                        out.push(("create-paths", c.get_path_text().to_string()));
+                    }
+                    if c.get_path_state() == 2 {
+                        each(c.get_path_lead(), "create-path-lead", &mut out);
+                        panel_blocks(&c.get_path_panel(), &mut out);
+                    }
+                    for s in c.get_seats().iter() {
+                        some("create-key-refusal", s.key_refusal, &mut out);
+                        some("create-key-cleared", s.key_cleared, &mut out);
+                    }
+                }
+                4 => {
+                    some("create-job-text", c.get_job_text(), &mut out);
+                    some("create-guided-consent", c.get_guided_consent(), &mut out);
+                    if c.get_has_shown() {
+                        each(c.get_shown_lead(), "create-shown-lead", &mut out);
+                        panel_blocks(&c.get_shown_panel(), &mut out);
+                    }
+                    if c.get_minted() {
+                        out.push(("create-set-id", c.get_set_id().to_string()));
+                        out.push(("create-digest", c.get_digest().to_string()));
+                        let card = strings(c.get_card()).join("\n");
+                        if !card.is_empty() {
+                            out.push(("create-card", card));
+                        }
+                        each(c.get_amber(), "create-amber", &mut out);
+                        panel_blocks(&c.get_minted_panel(), &mut out);
+                        out.push(("create-minted-text", c.get_minted_text().to_string()));
+                    }
+                    if c.get_has_refused() {
+                        each(c.get_refused_lead(), "create-refused-lead", &mut out);
+                        panel_blocks(&c.get_refused_panel(), &mut out);
+                    }
+                }
+                5 => {
+                    for (name, m) in [
+                        ("create-plate-plan", c.get_tokens()),
+                        ("create-kits", c.get_kits()),
+                        ("create-checklist", c.get_checklist()),
+                    ] {
+                        let t = strings(m).join("\n");
+                        if !t.is_empty() {
+                            out.push((name, t));
+                        }
+                    }
+                }
+                _ => {}
+            }
+            if c.get_save_open() {
+                some("create-save-message", c.get_save_message(), &mut out);
+            }
+        }
+        Route::Restore => match r.get_step() {
+            2 => {
+                each(r.get_card_refusals(), "restore-card-refusals", &mut out);
+                some("restore-digest-refusal", r.get_digest_refusal(), &mut out);
+            }
+            3 => {
+                for e in r.get_plates().iter() {
+                    some("restore-plate-refusal", e.refusal, &mut out);
+                }
+            }
+            4 => {
+                for e in r.get_seat_checks().iter() {
+                    some("restore-seat-refusal", e.refusal, &mut out);
+                }
+            }
+            5 => {
+                if r.get_s5_kind() == 2 {
+                    let name = if r.get_s5_amber() {
+                        "restore-s5-amber"
+                    } else {
+                        "restore-s5-state"
+                    };
+                    out.push((name, r.get_s5_text().to_string()));
+                }
+                each(r.get_s5_lead(), "restore-s5-lead", &mut out);
+                some("restore-set-id", r.get_set_id(), &mut out);
+                some("restore-digest", r.get_card_digest(), &mut out);
+                for c in r.get_panels().iter() {
+                    panel_blocks(&c.panel, &mut out);
+                }
+                if r.get_has_interrupted() {
+                    panel_blocks(&r.get_interrupted_panel(), &mut out);
+                    out.push(("restore-interrupted", r.get_interrupted_text().to_string()));
+                }
+            }
+            6 => {
+                let v = strings(r.get_s6_lines());
+                let skip = usize::from(r.get_s6_amber() && !v.is_empty());
+                if skip == 1 {
+                    out.push(("restore-s6-amber", v[0].clone()));
+                }
+                let rest = v[skip..].join("\n");
+                if !rest.is_empty() {
+                    out.push(("restore-s6-lines", rest));
+                }
+            }
+            _ => {}
+        },
+        Route::Balance => {
+            let b = app.global::<BalanceBridge>();
+            some("offer-note", b.get_offer_note(), &mut out);
+            if b.get_has_sums() {
+                out.push(("balance-confirmed", b.get_confirmed().to_string()));
+                out.push(("balance-unconfirmed", b.get_unconfirmed().to_string()));
+                for m in b.get_members().iter() {
+                    out.push(("member-label", m.label.to_string()));
+                    out.push((
+                        "member-amounts",
+                        format!(
+                            "{}: {}   {}: {}",
+                            b.get_confirmed_label(),
+                            m.confirmed,
+                            b.get_unconfirmed_label(),
+                            m.unconfirmed
+                        ),
+                    ));
+                }
+                some("balance-core-line", b.get_core_line(), &mut out);
+                out.push(("balance-read-line", b.get_read_line().to_string()));
+            } else {
+                amber_and_rest(b.get_lines(), b.get_amber(), &mut out);
+            }
+        }
+        Route::RoundReceive => {
+            let b = app.global::<BalanceBridge>();
+            some("offer-note", b.get_offer_note(), &mut out);
+            amber_and_rest(b.get_recv_lines(), b.get_recv_amber(), &mut out);
+            some("receive-address", b.get_address(), &mut out);
+            each(b.get_recv_lead(), "receive-lead", &mut out);
+            if b.get_has_panel() {
+                panel_blocks(&b.get_panel(), &mut out);
+            }
+            each(b.get_amber_block(), "receive-amber", &mut out);
+        }
+        Route::RoundSend => {
+            let b = app.global::<BalanceBridge>();
+            let s = app.global::<SendBridge>();
+            some("offer-note", b.get_offer_note(), &mut out);
+            if s.get_enabled() {
+                some("send-pay-to-refusal", s.get_pay_to_refusal(), &mut out);
+                some("send-ismine", s.get_ismine(), &mut out);
+                some("send-amount-refusal", s.get_amount_refusal(), &mut out);
+                some("send-fee-refusal", s.get_fee_refusal(), &mut out);
+                each(s.get_result(), "send-result", &mut out);
+                each(s.get_lead(), "send-lead", &mut out);
+                if s.get_has_panel() {
+                    panel_blocks(&s.get_panel(), &mut out);
+                }
+                if s.get_has_review() {
+                    out.push(("send-review", s.get_review_text().to_string()));
+                    let saved = strings(s.get_saved()).join("\n");
+                    if !saved.is_empty() {
+                        out.push(("send-saved", saved));
+                    }
+                }
+            } else {
+                amber_and_rest(s.get_lines(), s.get_amber(), &mut out);
+            }
+            if s.get_save_open() {
+                some("send-save-message", s.get_save_message(), &mut out);
+            }
+        }
+        _ => {}
+    }
+    out
+}
+
+/// The read-only text inputs on screen, by their text, sorted.
+fn screen_blocks(app: &AppWindow) -> Vec<String> {
+    let mut out: Vec<String> = common::dump(app)
+        .into_iter()
+        .filter(|n| n.role == AccessibleRole::Text && n.type_name == "TextInput")
+        .map(|n| n.value)
+        .collect();
+    out.sort();
+    out
+}
+
+/// Check one window: its blocks are exactly the expected ones, and one full
+/// Tab cycle reaches each once.
+fn check_blocks(name: &str, app: &AppWindow, failures: &mut Vec<String>) {
+    let want = expected_blocks(app);
+    let mut want_texts: Vec<String> = want.iter().map(|(_, t)| t.clone()).collect();
+    want_texts.sort();
+    let got = screen_blocks(app);
+    if got != want_texts {
+        failures.push(format!(
+            "{name}: blocks {got:#?}, the inventory's {:#?}",
+            want.iter()
+                .map(|(n, t)| format!("{n}: {t}"))
+                .collect::<Vec<_>>()
+        ));
+        return;
+    }
+    let n = stops(app).len();
+    let mut reached: std::collections::BTreeMap<String, usize> = Default::default();
+    for _ in 0..n {
+        common::tab(app.window());
+        pump_once();
+        if let Ok(f) = focused(app)
+            && f.role == AccessibleRole::Text
+            && f.type_name == "TextInput"
+        {
+            *reached.entry(f.value).or_default() += 1;
+        }
+    }
+    for t in &want_texts {
+        let k = want_texts.iter().filter(|x| *x == t).count();
+        if reached.get(t).copied().unwrap_or(0) != k {
+            failures.push(format!(
+                "{name}: Tab reaches {t:?} {} times in one cycle of {n} stops, not {k}",
+                reached.get(t).copied().unwrap_or(0)
+            ));
+        }
+    }
+}
+
+#[test]
+fn round_screens_selectable_blocks() {
+    let mut failures = Vec::new();
+    tour(|name, app| check_blocks(name, app, &mut failures));
+    // Restore step 6 while item 5c's rescan runs: step 6's amber line and
+    // its elapsed-time lines (the tour shows no elapsed-time line).
+    let (app, _sc, _clock, go) = held_run(Held::Rescan);
+    assert!(
+        !strings(app.global::<RestoreBridge>().get_s6_elapsed()).is_empty(),
+        "the elapsed-time lines show"
+    );
+    check_blocks("Restore step 6, the rescan running", &app, &mut failures);
+    let _ = go.send(());
+    assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+}
+
+/// S5b's blocks (plan "Selectable text inventory"): every other round
+/// screen's S rows.
+const LOOKS_S5B: &[Look] = &[
+    (
+        "field-refusal",
+        "round/parts.slint",
+        "field-refusal",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "panel-top",
+        "round/parts.slint",
+        "panel-top",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "panel-lines",
+        "round/parts.slint",
+        "panel-lines",
+        "PanelLines",
+        "",
+        "",
+        "",
+        "",
+        "",
+    ),
+    (
+        "create-letter-refusal",
+        "round/create.slint",
+        "create-letter-refusal",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-paths",
+        "round/create.slint",
+        "create-paths",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "create-path-lead",
+        "round/create.slint",
+        "create-path-lead",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-key-refusal",
+        "round/create.slint",
+        "create-key-refusal",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-key-cleared",
+        "round/create.slint",
+        "create-key-cleared",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-job-text",
+        "round/create.slint",
+        "create-job-text",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-guided-consent",
+        "round/create.slint",
+        "create-guided-consent",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-shown-lead",
+        "round/create.slint",
+        "create-shown-lead",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-set-id",
+        "round/create.slint",
+        "create-set-id",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "create-digest",
+        "round/create.slint",
+        "create-digest",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "create-card",
+        "round/create.slint",
+        "create-card",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "create-amber",
+        "round/create.slint",
+        "create-amber",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-minted-text",
+        "round/create.slint",
+        "create-minted-text",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-refused-lead",
+        "round/create.slint",
+        "create-refused-lead",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-plate-plan",
+        "round/create.slint",
+        "create-plate-plan",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "create-kits",
+        "round/create.slint",
+        "create-kits",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "create-checklist",
+        "round/create.slint",
+        "create-checklist",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "create-save-message",
+        "round/create.slint",
+        "create-save-message",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "restore-card-refusals",
+        "round/restore.slint",
+        "restore-card-refusals",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "restore-digest-refusal",
+        "round/restore.slint",
+        "restore-digest-refusal",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "restore-plate-refusal",
+        "round/restore.slint",
+        "restore-plate-refusal",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "restore-seat-refusal",
+        "round/restore.slint",
+        "restore-seat-refusal",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "restore-s5-state",
+        "round/restore.slint",
+        "restore-s5-state",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "restore-s5-amber",
+        "round/restore.slint",
+        "restore-s5-amber",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "restore-s5-lead",
+        "round/restore.slint",
+        "restore-s5-lead",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "restore-set-id",
+        "round/restore.slint",
+        "restore-set-id",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "restore-digest",
+        "round/restore.slint",
+        "restore-digest",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "restore-interrupted",
+        "round/restore.slint",
+        "restore-interrupted",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "restore-s6-amber",
+        "round/restore.slint",
+        "restore-s6-amber",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "restore-s6-lines",
+        "round/restore.slint",
+        "restore-s6-lines",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "lines-amber (Balance, Receive)",
+        "round/balance.slint",
+        "lines-amber",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "lines-body (Balance, Receive)",
+        "round/balance.slint",
+        "lines-body",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "member-label",
+        "round/balance.slint",
+        "member-label",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "member-amounts",
+        "round/balance.slint",
+        "member-amounts",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.text-muted",
+        "",
+        "",
+    ),
+    (
+        "offer-note (Balance, Receive)",
+        "round/balance.slint",
+        "offer-note",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "balance-confirmed",
+        "round/balance.slint",
+        "balance-confirmed",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "balance-unconfirmed",
+        "round/balance.slint",
+        "balance-unconfirmed",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "balance-core-line",
+        "round/balance.slint",
+        "balance-core-line",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "balance-read-line",
+        "round/balance.slint",
+        "balance-read-line",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.text-muted",
+        "",
+        "",
+    ),
+    (
+        "receive-address",
+        "round/balance.slint",
+        "receive-address",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "receive-lead",
+        "round/balance.slint",
+        "receive-lead",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "receive-amber",
+        "round/balance.slint",
+        "receive-amber",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "send-pay-to-refusal",
+        "round/send.slint",
+        "send-pay-to-refusal",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "send-ismine",
+        "round/send.slint",
+        "send-ismine",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "send-amount-refusal",
+        "round/send.slint",
+        "send-amount-refusal",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "send-fee-refusal",
+        "round/send.slint",
+        "send-fee-refusal",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "send-result",
+        "round/send.slint",
+        "send-result",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "send-lead",
+        "round/send.slint",
+        "send-lead",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "send-review",
+        "round/send.slint",
+        "send-review",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "send-saved",
+        "round/send.slint",
+        "send-saved",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "offer-note (Send)",
+        "round/send.slint",
+        "offer-note",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "lines-amber (Send)",
+        "round/send.slint",
+        "lines-amber",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "lines-body (Send)",
+        "round/send.slint",
+        "lines-body",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "send-save-message",
+        "round/send.slint",
+        "send-save-message",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+];
 
 // ---- No Core call on mock time -----------------------------------------------
 
@@ -3163,7 +4116,7 @@ fn round_no_call_on_mock_time() {
         at_rest(failing(Method::GetNetworkInfo, Failure::NoReply), |a| {
             start_up(a);
             create_step3(a);
-            assert!(has_label(
+            assert!(common::shows_line(
                 a,
                 "The path for each seat's key shows once your node is synced (Node: Node not reachable)."
             ));
@@ -3217,7 +4170,7 @@ fn round_no_call_on_mock_time() {
             restore_step5(a);
             press(a, "Check");
             pump_until(a, "the Check", idle);
-            assert!(has_label(
+            assert!(common::shows_line(
                 a,
                 "Your node is still syncing (block 10 of 20). Press Check when it has caught up."
             ));
@@ -3315,7 +4268,7 @@ fn round_no_call_on_mock_time() {
             start_up(a);
             a.global::<BalanceBridge>().invoke_opened();
             a.global::<ShellBridge>().invoke_navigate(Route::Balance);
-            assert!(has_label(
+            assert!(common::shows_line(
                 a,
                 "Refugium needs this setup checked and watched again: press Check (Restore, step 5), then 'Watch this setup'."
             ));
@@ -3347,7 +4300,7 @@ fn round_no_call_on_mock_time() {
                 });
                 a.global::<BalanceBridge>().invoke_opened();
                 a.global::<ShellBridge>().invoke_navigate(Route::Balance);
-                assert!(has_label(a, "Open step 6 to go on."));
+                assert!(common::shows_line(a, "Open step 6 to go on."));
             })
         },
         &mut failures,
@@ -3365,7 +4318,7 @@ fn round_no_call_on_mock_time() {
             },
             |a| {
                 balance(a);
-                assert!(has_label(
+                assert!(common::shows_line(
                     a,
                     "Bitcoin Core is scanning this setup's wallet: 42 %. Press Refresh when it has finished."
                 ));
@@ -3381,7 +4334,7 @@ fn round_no_call_on_mock_time() {
             },
             |a| {
                 balance(a);
-                assert!(has_label(
+                assert!(common::shows_line(
                     a,
                     "Your node is still syncing (block 10 of 20). Press Refresh when it has caught up."
                 ));
@@ -3395,7 +4348,10 @@ fn round_no_call_on_mock_time() {
             |_| {},
             |a| {
                 a.global::<ShellBridge>().invoke_navigate(Route::Balance);
-                assert!(has_label(a, "Press Refresh to read this setup's amounts."));
+                assert!(common::shows_line(
+                    a,
+                    "Press Refresh to read this setup's amounts."
+                ));
             },
         ),
         &mut failures,
@@ -3429,7 +4385,7 @@ fn round_no_call_on_mock_time() {
                 balance(a);
                 press(a, "Receive");
                 pump_until(a, "Receive's read", idle);
-                assert!(has_label(
+                assert!(common::shows_line(
                     a,
                     "Your node is still syncing (block 10 of 20). Press Refresh when it has caught up."
                 ));
@@ -3466,7 +4422,7 @@ fn round_no_call_on_mock_time() {
                 send_filled(a);
                 press(a, "Build PSBT");
                 pump_until(a, "the Build", idle);
-                assert!(has_label(
+                assert!(common::shows_line(
                     a,
                     "Your node is still syncing (block 10 of 20). Press Build PSBT when it has caught up."
                 ));
@@ -3644,7 +4600,7 @@ fn round_no_call_on_mock_time() {
             app.global::<ShellBridge>().invoke_navigate(r);
             let rescan = held == Held::Rescan;
             assert_eq!(
-                has_label(
+                common::shows_line(
                     &app,
                     "Bitcoin Core is scanning the whole chain for this setup's wallet again, as you \
                      asked (hours without `-blockfilterindex=1`). Amounts and addresses show when it \
@@ -3655,7 +4611,7 @@ fn round_no_call_on_mock_time() {
             );
             if !rescan {
                 assert!(
-                    has_label(&app, "Amounts show when it ends."),
+                    common::shows_line(&app, "Amounts show when it ends."),
                     "{screen_name}, {item}"
                 );
             }
@@ -3898,15 +4854,15 @@ fn mr_panel_widget_lines() {
     );
     // The `mr: ` line at the panel's top: an amber notice with its icon,
     // above the panel's lines.
-    let notices = boxes("ActionNotice");
+    let notices = boxes("SelectableNotice");
     let top = ElementHandle::find_by_accessible_label(&w, "mr: no --keys")
-        .find(|e| e.type_name().as_deref() == Some("Text"))
+        .find(|e| e.type_name().as_deref() == Some("TextInput"))
         .expect("the failure line at the panel's top");
     let tb = bx(&top);
     let notice = notices
         .iter()
         .find(|n| inside(**n, tb))
-        .expect("the failure line is an amber notice (ActionNotice)");
+        .expect("the failure line is an amber notice (SelectableNotice)");
     assert!(
         icons.iter().any(|i| inside(*notice, *i)),
         "the notice's warning icon"
@@ -3985,9 +4941,11 @@ fn tab_until(
     app: &AppWindow,
     target: &str,
     max: usize,
-) -> Result<(Vec<String>, Vec<String>), String> {
+) -> Result<(Vec<String>, Vec<String>, Vec<bool>), String> {
     let mut seen = Vec::new();
     let mut out_of_view = Vec::new();
+    // Whether each stop is a selectable block (a read-only text input).
+    let mut blocks = Vec::new();
     for _ in 0..max {
         common::tab(app.window());
         pump_once();
@@ -4009,8 +4967,9 @@ fn tab_until(
             ));
         }
         seen.push(n.label.clone());
+        blocks.push(n.role == AccessibleRole::Text && n.type_name == "TextInput");
         if n.label == target {
-            return Ok((seen, out_of_view));
+            return Ok((seen, out_of_view, blocks));
         }
     }
     Err(format!(
@@ -4023,18 +4982,21 @@ fn tab_until(
 /// reached within two Tabs per "Copy all" passed. Then every ring on the way
 /// must have been in view.
 fn copy_all_reach(app: &AppWindow, target: &str) -> Result<(), String> {
-    let (seen, out_of_view) = tab_until(app, target, 400)?;
+    let (seen, out_of_view, blocks) = tab_until(app, target, 400)?;
     let first = seen
         .iter()
         .position(|l| l == "Copy all")
         .ok_or_else(|| format!("no \"Copy all\" before {target:?}: {seen:?}"))?;
     let presses = seen.len() - 1 - first;
     let panels = seen[first..].iter().filter(|l| *l == "Copy all").count();
-    if presses > 2 * panels {
+    // Two Tabs per panel, plus one per selectable block between the first
+    // "Copy all" and the target (D24-E30: one stop per block; G8).
+    let between = blocks[first..].iter().filter(|b| **b).count();
+    let bound = 2 * panels + between;
+    if presses > bound {
         return Err(format!(
             "{target:?} took {presses} Tabs from the first \"Copy all\" past {panels} panel(s) \
-             (bound {})",
-            2 * panels
+             and {between} block(s) (bound {bound})"
         ));
     }
     if !out_of_view.is_empty() {
@@ -4133,8 +5095,13 @@ fn walk1_i1_panel_text_and_icons() {
     ));
     w.show().unwrap();
     let all = panel.copy_all();
+    // The panel's lines' block (the top line's notice holds `mr: no --keys`
+    // alone, its own block).
     let inputs: Vec<ElementHandle> = ElementHandle::find_by_element_type_name(&w, "TextInput")
-        .filter(|e| e.accessible_read_only() == Some(true))
+        .filter(|e| {
+            e.accessible_read_only() == Some(true)
+                && e.accessible_value().as_deref() == Some(all.as_str())
+        })
         .collect();
     assert_eq!(inputs.len(), 1, "one read-only text input for the panel");
     let input = &inputs[0];
@@ -4568,7 +5535,7 @@ const WIDE: (f32, f32) = (1512.0, 700.0);
 /// Tab to `label` with every ring on the way in view (inside the content
 /// area, clear of the status bar).
 fn tab_in_view(app: &AppWindow, label: &str) -> Result<(), String> {
-    let (_, out_of_view) = tab_until(app, label, 400)?;
+    let (_, out_of_view, _) = tab_until(app, label, 400)?;
     if out_of_view.is_empty() {
         Ok(())
     } else {

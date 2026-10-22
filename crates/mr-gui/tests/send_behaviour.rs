@@ -252,16 +252,18 @@ fn send_screen_builds_and_saves() {
         idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
     });
     press(&app, "Watch this setup");
-    pump_until(&app, "Watching", |a| idle(a) && has_label(a, "Watching"));
+    pump_until(&app, "Watching", |a| {
+        idle(a) && common::shows_line(a, "Watching")
+    });
     press(&app, "Continue");
     pump_until(&app, "Balance's read", |a| {
-        idle(a) && has_label(a, "Confirmed")
+        idle(a) && common::shows_line(a, "Confirmed")
     });
 
     // Send: enabled while Balance shows amounts; opening it makes no call.
     let calls = sc.calls().len();
     press(&app, "Send");
-    pump_until(&app, "Send open", |a| has_label(a, "Pay to"));
+    pump_until(&app, "Send open", |a| common::shows_line(a, "Pay to"));
     assert_eq!(sc.calls().len(), calls, "opening Send makes no Core call");
     let s = app.global::<SendBridge>();
     assert!(s.get_enabled());
@@ -314,5 +316,8 @@ fn send_screen_builds_and_saves() {
     press(&app, "Save");
     pump_until(&app, "saved", |a| !a.global::<SendBridge>().get_save_open());
     assert_eq!(std::fs::read(&path).unwrap(), PSBT_BYTES);
-    assert!(has_label(&app, &format!("Saved to {}.", path.display())));
+    assert!(common::shows_line(
+        &app,
+        &format!("Saved to {}.", path.display())
+    ));
 }
