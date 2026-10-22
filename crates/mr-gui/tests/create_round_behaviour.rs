@@ -680,7 +680,10 @@ fn ratify_item_34_guided_consent_text() {
     settle(&app);
     assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
     let save = || by_role(&app, AccessibleRole::Button, "Save as text file…").expect("Save");
-    assert!(save().accessible_enabled().unwrap_or(false), "Save disabled");
+    assert!(
+        save().accessible_enabled().unwrap_or(false),
+        "Save disabled"
+    );
     // Advanced to Guided drops the tick: the card stays, Save waits with
     // the Guided text.
     b.invoke_set_advanced(false);
@@ -702,6 +705,9 @@ fn ratify_item_34_guided_consent_text() {
     );
     assert!(!save().accessible_enabled().unwrap_or(true), "Save enabled");
     assert_eq!(save().accessible_description().unwrap(), ADVANCED);
-    assert!(has_label(&app, ADVANCED), "no Advanced gate text under Save");
+    assert!(
+        has_label(&app, ADVANCED),
+        "no Advanced gate text under Save"
+    );
     assert!(!has_label(&app, GUIDED));
 }

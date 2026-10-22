@@ -77,7 +77,8 @@ const CHECK_LINE: &str =
     "mr is checking this setup. Restore's card, plates and seat checks can change when it ends.";
 const CHECKED: &str = "mr checked the card, the plates and every seat.";
 const NOT_TIED: &str = "mr checked the card and the plates, but nothing ties every seat's key \
-to this wallet: the last line of the first panel below says which and why. You can watch this setup. Before anyone \
+to this wallet: the last line of the first panel below says which and why. You can watch this setup, but Receive \
+can refuse to give an address until the seat checks are added. Before anyone \
 deposits, add the seat checks from your kit notes (step 4) and check again.";
 const NOTHING: &str = "mr found nothing to watch for this card and these keys.";
 const RESTORE_KEYS_LEGEND: &str = "`--keys` is the field Plates.";

@@ -84,6 +84,10 @@ pub const PRINT_REASON: &str =
 /// STOP 2 (Brian 2026-10-20, A′; spec [D24-E3]): Save's gate text while a
 /// consent the kept card was minted under is unticked.
 pub const SAVE_WAITS_CONSENT: &str = "Tick the consent again to save this card.";
+/// Ratification batch item 34 (erratum D24-E12): the same gate's text in
+/// Guided, which shows no consent tick.
+pub const SAVE_WAITS_CONSENT_GUIDED: &str =
+    "Switch to Advanced and tick the consent again to save this card.";
 
 /// §8.3 Minted: the close question and its buttons.
 pub const CLOSE_QUESTION: &str = "Close Refugium? The card is not saved anywhere.";

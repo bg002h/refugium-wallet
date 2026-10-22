@@ -566,8 +566,8 @@ fn lock_diag_liveness_other_host() {
     );
     assert_eq!(
         line(here.clone(), Liveness::NotRunning),
-        "The lock is held by Refugium process 4242 on this computer (desk), which is no longer \
-         running."
+        "The lock file names Refugium process 4242 on this computer (desk), which is no longer \
+         running, so another process holds the lock now."
     );
     assert_eq!(
         line(here, Liveness::CannotTell),

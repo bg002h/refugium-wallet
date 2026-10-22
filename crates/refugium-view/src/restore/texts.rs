@@ -65,9 +65,12 @@ pub fn plate_refusal(n: usize) -> String {
 
 /// §12.1 "Step 5, Check": the state Checked.
 pub const CHECKED_TEXT: &str = "mr checked the card, the plates and every seat.";
-/// §12.1 "Step 5, Check": the state "Checked, not every seat tied" (amber).
+/// §12.1 "Step 5, Check": the state "Checked, not every seat tied" (amber;
+/// erratum D24-E8, amended by ratification batch item 36: it warns before
+/// Watch that Receive can refuse).
 pub const NOT_TIED_TEXT: &str = "mr checked the card and the plates, but nothing ties every \
-seat's key to this wallet: the last line of the first panel below says which and why. You can watch this setup. \
+seat's key to this wallet: the last line of the first panel below says which and why. You can watch this setup, \
+but Receive can refuse to give an address until the seat checks are added. \
 Before anyone deposits, add the seat checks from your kit notes (step 4) and check again.";
 /// §12.1 "Step 5, Check": the state Nothing to watch.
 pub const NOTHING_TEXT: &str = "mr found nothing to watch for this card and these keys.";
@@ -76,6 +79,10 @@ pub const NOTHING_TEXT: &str = "mr found nothing to watch for this card and thes
 pub fn check_waits(state: &str) -> String {
     format!("Check waits for a synced node (Node: {state}).")
 }
+
+/// §12.1 Journey decisions: "runs Check with no card string at step 2"
+/// (erratum D24-E11, ratification batch item 29).
+pub const CHECK_WAITS_CARD: &str = "Check waits for the card: type or paste its strings at step 2.";
 
 /// verify's last stdout line when every check passed (`crates/mr-cli/src/verify.rs:985`).
 pub const VERIFY_PASSED: &str = "verify: passed";
@@ -166,9 +173,11 @@ pub fn lock_wait_lines(w: &LockWaiting) -> Vec<String> {
                  running.",
                 h.pid, h.host
             ),
+            // Ratification batch item 15 (D24-E10 amended): the lock IS
+            // held while the wait goes on; the process the file names is gone.
             Liveness::NotRunning => format!(
-                "The lock is held by Refugium process {} on this computer ({}), which is no \
-                 longer running.",
+                "The lock file names Refugium process {} on this computer ({}), which is no \
+                 longer running, so another process holds the lock now.",
                 h.pid, h.host
             ),
             Liveness::CannotTell => format!(

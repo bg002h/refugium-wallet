@@ -538,7 +538,8 @@ impl RestoreModel {
     /// Check's gate: while a job runs, that job's line; otherwise disabled
     /// with "Check waits for a synced node (Node: <state>)." while the node is
     /// not Synced; otherwise disabled while the inputs fill no request
-    /// (STOP 3, with the first refusal's text).
+    /// (STOP 3, with the first refusal's text, or with no card line
+    /// "Check waits for the card: …", erratum D24-E11).
     pub fn check_gate(&self, node: &Node) -> Gate {
         if let Some(line) = node.job_line() {
             return Gate::off(line);
@@ -549,10 +550,7 @@ impl RestoreModel {
         if self.inputs().is_none() {
             return match self.first_refusal() {
                 Some(r) => Gate::off(r),
-                None => Gate {
-                    enabled: false,
-                    reason: None,
-                },
+                None => Gate::off(CHECK_WAITS_CARD),
             };
         }
         Gate::on()
