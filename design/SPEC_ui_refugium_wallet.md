@@ -288,7 +288,7 @@
 > **Draft 24 erratum D24-E1** (Brian's ruling MR-1, 2026-10-19, from the GUI plan's
 > Mint rulings fold; record `design/agent-reports/gui-plan-d24-mint-rulings.md`).
 > Draft 24 stays frozen; D24-E1 to D24-E19, D24-E21 to D24-E24, D24-E25's first-word
-> checks, D24-E30 and D24-E32 are its only changes, each marked in the text with its id
+> checks, D24-E30, D24-E32 and D24-E33 are its only changes, each marked in the text with its id
 > (D24-E20, the rest of D24-E25, D24-E26 to D24-E29 and D24-E31 are reserved for the later
 > signet walk 2 fix PRs and are not written yet):
 > D24-E1 (MR-1; §8.3 "Consents at step 4", §4.2.1 "No background watching" and "One
@@ -717,6 +717,98 @@
 > Mint waits for one tick per seat letter, "its first word is between … and …". Why: a
 > letter that is not the seed's mints a card nothing online can catch (W-27); the summary
 > before Mint (W-24) and the heir's opening in it (W-31) are the next PR's.
+> **Walk-2 PR 2's open points: erratum D24-E33** (PROVISIONAL owed-to-brian, every
+> item: decided by an Opus agent under Brian's autonomy grant through walk-2 PR 3,
+> 2026-10-21, and not yet ruled by Brian; FOLLOWUPS `walk2-fix-provisional`, PR 2's
+> OP-1 to OP-17; record `design/agent-reports/walk2-pr2-plan-decide.md`; the points are
+> the plan's, `design/PLAN_walk2_pr2.md` "Open points"; item (18) is the plan review r1
+> fold's, FOLLOWUPS line R1-1 [PR 2], record `design/agent-reports/walk2-pr2-plan-r1-fold.md`). Each item takes, in this order,
+> what the approved concept canvas or the app's screens already do, what fails closed,
+> and the smaller build. §5.2, §8.3 and §12.1 carry each item where it applies, marked
+> [D24-E33 (n)].
+> D24-E33 (1) (OP-1): the status bar's state name is Plex Sans 14 px, weight 500, `text`
+> on this round's screens; the stand-in shell's status bar (the dashboard and the
+> stand-in wizard, whose label is the profile's, not a node state) keeps its look. Why:
+> §5.2 binds this round's screens, and the stand-in's eight golden sets stay as they are.
+> (2) (OP-2): an amber notice keeps the size it has: a state's or a result's text (the
+> running job's text, the Minted text, an interrupted result, an amber result line) at
+> `body-size` (15 px); every other amber notice (a refusal, a lead line, a panel's top
+> line, Minted's seat lines, a key field's Cleared text) at `body-min` (14 px). Step 2's
+> gate notices and the cleared-keys notice are 14 px. "Notices" in §5.2's body row are notices that are not amber (the Connected
+> line, §4.2.1). Why: the concept's one amber notice (`Seeds.dc.html`) is 13 px, which
+> §5.2's minimum makes 14; the app's screens already size them so; §5.5 [D24-E30] keeps
+> a block's size; no component changes.
+> (3) (OP-3): Restore step 2's "Card strings" field is a field that takes a value: its
+> text is Plex Mono 14 px, as every round field's; "card strings 15 px" is card strings
+> shown as a value (Create step 4's). Why: the field is the app's one field component
+> (`GuardedField`, 14 px today), and the concept's template field is 14 px Plex Mono.
+> (4) (OP-4): the rail's step titles (Plex Sans 14 px, weight 600 on the current step and
+> 400 otherwise, `text`, `text-muted` when locked) and disc numerals (Cinzel 700, 12 px)
+> keep their look. Why: the concept's rail has the same sizes and faces (14 px titles,
+> Cinzel 700 12 px discs), and the rail's parts are shared with the stand-in wizard,
+> whose goldens stay.
+> (5) (OP-5): "line height ×1.55" (the intro) and "×1.5" (a card's blurb) are CSS's,
+> relative to the font size: lines 23.25 px apart at 15 px and 21 px apart at 14 px,
+> which is Slint's `line-height-factor` 1.55 / 1.3 and 1.5 / 1.3 for Plex Sans (whose
+> natural line height is 1.3 em; Slint's factor multiplies it, `i-slint-compiler` 1.18.1
+> `builtin_elements.rs` L1100-1117). Why: the concept is an HTML canvas.
+> (6) (OP-6): on Restore's step pages, which have no intro, 26 px stand under the page
+> title. Why: the concept puts its 26 px after the head (its `main`'s `gap`), whatever
+> the head's last line.
+> (7) (OP-7): a preset card's spoken description is its blurb, each path line, the heir-1
+> line where the card shows it and mr's description, in that order, joined by line
+> breaks (`\n`). Why: the order the card shows them; the app already joins a gate's lines
+> with `\n` for a control's description.
+> (8) (OP-8; review r1 M-4): an heir whose mode names a row that is no longer an Executor
+> (it took another role, or was removed) keeps that mode: no mode pill is chosen and no
+> mode line shows; if that row takes the Executor role again, its pill is chosen again.
+> Step 2's gate does not wait for it: step 3's path call sends `executor:` naming no
+> helper, which mr refuses ("mr: `--heir-card` value 1: the executor names no helper
+> role (the run declares no helper role)", run at mr 922027fe), so step 3 shows "Correct
+> what mr names before the paths can be shown." until a mode is picked. Why: the app
+> already keeps the mode and chooses no pill; it fails closed; falling back to Sealed
+> would pick a mode the holder did not choose.
+> (9) (OP-9; review r1 M-5): Guided's disabled-letter reasons stand under the seat block
+> one line per disabled letter, in letter order; a letter that several seats chose (kept
+> from Advanced) names the first of them in seat order. Why: each line answers one pill,
+> which speaks the same line; the first seat is the one the holder meets first.
+> (10) (OP-10; review r2 M-3): only a step 1 change that clears a key field holding text
+> replaces a step 2 cleared-keys notice with the step 1 text; a step 1 change that clears
+> none leaves the notice as it is. Why: the step 1 text says step 1 cleared every key
+> record, which a change that cleared none did not; the notice's own first sentence
+> starts it only on such a change.
+> (11) (OP-11; review r1 M-3, its fix text): "Other Refugium cards" (title, text, tick)
+> stands last on step 3 whatever the path line shows: the paths, the wait for the node,
+> or another result. Why: Mint waits for the tick, so it is answerable in every state,
+> as it was at step 2.
+> (12) (OP-12): a seat block's Path line is "Path:" in the field label role, not a
+> block, then, 8 px to its right on the same line, the path alone as the selectable
+> block, Plex Mono 14 px `text`. Why: a block is one read-only text input with one face
+> (§5.5), §5.2 keeps Plex Mono for values, and a label is not a block.
+> (13) (OP-13): the glance card's columns are the concept's seat table's: "Seed" 64 px
+> wide; "Seat", "Spends" and "Held by" share the rest of the card's inside, less 16 px
+> between each two columns, as 2 : 1.4 : 2; each cell wraps in its column. Why: §8.3
+> takes the headers "as the concept's seat table" (`People.dc.html`: `64px
+> minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 2fr)`, gap 16 px), whose letter column is
+> the seed's.
+> (14) (OP-14): pills that do not fit one line (step 2's role pills, an heir's mode pills,
+> a seat block's seed pills, step 1's slot-table pills) wrap onto further lines,
+> left-aligned, 8 px apart along a line and between lines. Why: the letter ticks already
+> wrap (walk 1 N-8), every screen fits the minimum window, and Slint 1.18.1's
+> `FlexboxLayout` wraps (it builds in `mr-gui`, checked).
+> (15) (OP-15): "What mr printed" (the panel's title) is a section title, Cinzel 19 px,
+> on every screen that shows the panel, Balance, Receive and Send included. Why: §5.2's
+> table names it, and one component (`MrPanel`) draws it everywhere.
+> (16) (OP-16): pressing a seat's chosen seed pill again does nothing: the seat keeps its
+> seed, and it is no change (no key field clears, a Minted card stays). Why: the pills
+> are one-of-N choices (framework addendum §3), where the chosen one stays chosen; an
+> unchoose would clear a key record without asking.
+> (17) (OP-17): Create step 5's "<token>: <name>" block is Plex Sans 14 px, 400, `text`.
+> Why: §5.2 keeps Plex Mono off names and roles, and Refugium writes these lines (a
+> role's token and a typed name), not mr; the block keeps its size (§5.5 [D24-E30]).
+> (18) (R1-1): a tick's check mark (the "✓" a ticked box draws) keeps its look, Plex Sans
+> 14 px, 400, `on-frost` on the `ice` box. Why: it is the box's mark, not a text of §5.2's
+> table, and the smaller build keeps it.
 > **Build impact (walk-2 PR 2)**, one FOLLOWUPS line each (`walk2-pr2-build-impact`,
 > status `owed-to-build`):
 > 1. D24-E18: Roman numerals in Create's and Restore's rail discs, and each step page's
@@ -3279,7 +3371,23 @@ text only: never for a label, a name, a role, a choice, a state or prose. So Cre
 2's Name field (§8.3) is Plex Sans, the Node form's Sign in with value ("Cookie file", the
 name of a choice, §4.2.1) is Plex Sans, and the status bar's state name ("Synced", "Node
 not reachable") is Plex Sans. Balance, Receive, Send and the Node screen take the page
-title role for their titles and have no kicker; their texts are otherwise unchanged. No
+title role for their titles and have no kicker; their texts are otherwise unchanged.
+The status bar's state name is Plex Sans 14 px, weight 500, on this round's screens; the
+stand-in shell's status bar (the dashboard, the stand-in wizard) keeps its look
+[D24-E33 (1)]. "Notices" in the body row are notices that are not amber; an amber notice
+keeps the size it has: a state's or a result's text at `body-size` (15 px), every other
+amber notice at `body-min` (14 px), step 2's gate notices and the cleared-keys notice
+(§8.3) included [D24-E33 (2)]. Restore step 2's "Card strings" field is a field that
+takes a value, 14 px; "card strings 15 px" is card strings shown as a value [D24-E33 (3)].
+The rail's step titles and disc numerals keep their look (Plex Sans 14 px; Cinzel 700,
+12 px) [D24-E33 (4)]. "Line height ×1.55" (and a card blurb's ×1.5, §8.3) is CSS's,
+relative to the font size: Slint's `line-height-factor` 1.55 / 1.3 (1.5 / 1.3), since
+Plex Sans's natural line height is 1.3 em [D24-E33 (5)]. On a step page with no intro
+(Restore, §12.1), 26 px stand under the page title [D24-E33 (6)]. "What mr printed" is a
+section title on every screen that shows the panel, Balance, Receive and Send included
+[D24-E33 (15)]. Create step 5's "<token>: <name>" lines (§8.3 "Tokens, not names") are
+Plex Sans 14 px `text` [D24-E33 (17)]. A tick's check mark keeps its look (Plex Sans
+14 px, 400, `on-frost`) [D24-E33 (18)]. No
 text of this table is a selectable block by its role (§5.5's rule decides that by what a
 text holds).
 
@@ -3775,6 +3883,8 @@ quorum, `heir` for an heir; decorative, the text carries the meaning) and the li
 (body role, 14 px); for `3of5-2heirs`, then its heir-1 line; last, mr's description of the
 preset verbatim (the third field of `TEMPLATE_PRESETS`, as today; hint role). The card is
 spoken as its title, with the blurb, the lines and mr's description as its description.
+That description is the blurb, each path line, the heir-1 line where the card shows it
+and mr's description, in that order, joined by line breaks [D24-E33 (7)].
 Titles, blurbs and lines (PROVISIONAL owed-to-brian, P-7):
 
 | mr preset | Title | Blurb | Lines |
@@ -3817,7 +3927,10 @@ kicker, title and intro, in this order (wording PROVISIONAL owed-to-brian, P-8 t
    1.44 px, `#8FA8C8`, capitals, as the concept's seat table): the seat's name ("Seat
    names", below); its Spends text ("Seat names"); its seed's letter, or "not chosen";
    and the row titles of the people whose kits hold that letter, joined by ", ", or
-   "nobody yet" (also while no seed is chosen). Under the rows: "This shape has <n>
+   "nobody yet" (also while no seed is chosen). The columns are the concept's seat
+   table's: "Seed" 64 px wide; "Seat", "Spends" and "Held by" share the rest of the
+   card's inside, less 16 px between each two columns, as 2 : 1.4 : 2; each cell wraps in
+   its column [D24-E33 (13)]. Under the rows: "This shape has <n>
    seats. In Guided each seat needs its own seed phrase." (Advanced: "This shape has <n>
    seats. One seed may fill several seats, with mr's consent at step 4."). The card
    updates at every change of step 2. Last in the card, a secondary button "Copy"
@@ -3867,7 +3980,9 @@ kicker, title and intro, in this order (wording PROVISIONAL owed-to-brian, P-8 t
    of step 2 and step 1's slot table, is framed at rest (`panel` ground, 1 px
    `control-edge` border, radius 9 px, 44 px high, 14 px weight 500 text) and `frost`
    with `on-frost` text when chosen, so a pill reads as a choice before it is picked
-   (W-11). A row that takes the Executor role loses its ticks: each is unticked, with an
+   (W-11). Pills that do not fit one line wrap onto further lines, left-aligned, 8 px
+   apart along a line and between lines, as the letter ticks wrap [D24-E33 (14)]. A row
+   that takes the Executor role loses its ticks: each is unticked, with an
    untick's effects (below). An heir's row adds, after its ticks, "How this heir's card
    is kept" (field label role) and the pills Sealed, Open and one "Executor: <that row's
    title>" per Executor row, then, under them, the chosen pill's line (body role;
@@ -3882,8 +3997,12 @@ kicker, title and intro, in this order (wording PROVISIONAL owed-to-brian, P-8 t
    kit keeps the card and its mk1 plates in a tamper-evident bag, checked with `mr verify
    --seat-lines` without opening it; an executor-mode kit holds the heir's ms1 plates and
    a note naming the helper whose kit holds the card; `open` is the plain kit.) The mode
-   lines are not selectable blocks (descriptions). Under the rows, "Add a participant",
-   which adds a row with no role.
+   lines are not selectable blocks (descriptions). An heir whose mode names a row that
+   is no longer an Executor (it took another role, or was removed) keeps that mode: no
+   mode pill is chosen and no mode line shows, and the pill is chosen again if that row
+   takes the Executor role again; step 2's gate does not wait for it, and step 3's path
+   call then shows mr's refusal, "mr: `--heir-card` value 1: the executor names no helper role (the run declares no helper role)" (run at mr 922027fe) [D24-E33 (8)]. Under the
+   rows, "Add a participant", which adds a row with no role.
 3. **Seats.** The instruction "Choose the seed that fills each seat." One block per seat,
    in seat order: the seat's name (body role, weight 600) and its Spends text (hint
    role), then one pill per letter ticked in any kit, in letter order, labelled "<L> ·
@@ -3894,10 +4013,13 @@ kicker, title and intro, in this order (wording PROVISIONAL owed-to-brian, P-8 t
    "Seed <L> already fills <that seat's name>. In Guided each seat has its own seed." (as
    its spoken description, and in the hint role under the block; not a selectable
    block); in Advanced it can be chosen, and mr's same-seed consent is asked at step 4
-   (§8.3 "Consents at step 4"). Seats that already share a letter (chosen in Advanced
+   (§8.3 "Consents at step 4"). Under the block stands one such line per disabled
+   letter, in letter order; a letter that several seats chose names the first of them
+   in seat order [D24-E33 (9)]. Seats that already share a letter (chosen in Advanced
    before a switch to Guided) keep it; Mint's refusal and Guided's consent text then
    apply as before. Choosing a seat's seed is a step 2 change ("Key fields after a
-   change"). When a letter stops being held by any kit (unticked in the last kit that
+   change"). Pressing a seat's chosen pill again does nothing: the seat keeps its seed,
+   and it is no change [D24-E33 (16)]. When a letter stops being held by any kit (unticked in the last kit that
    held it, that kit's row removed, or its row given the Executor role), every seat that
    had chosen it has no seed again.
 
@@ -3977,7 +4099,9 @@ key record at step 3: paste each again there.", and a later step 2 change leaves
 text. Otherwise it reads "A change cleared the key record of <the seat names, by the
 current preset's names, in seat order, joined by ', '> at step 3: paste each again
 there.", and each later step 2 change adds its seats; a later step 1 change replaces it
-with the step 1 text (PROVISIONAL owed-to-brian, P-8b). The notice is amber, with the
+with the step 1 text (PROVISIONAL owed-to-brian, P-8b). Only a step 1 change that clears
+a key field holding text replaces it; a step 1 change that clears none leaves the notice
+as it is [D24-E33 (10)]. The notice is amber, with the
 warning icon, and is a selectable block (§5.5 [D24-E32 (7)]).
 
 **Minted's seat lines** (step 4). On Minted,
@@ -4017,7 +4141,9 @@ under the heading "Export each seat's key at this path", with the `--keys` legen
 (§4.1.1); step 3 shows no refusal state for it. Each Path line is a selectable block (it
 holds this setup's value, §5.5), and so is mr's line, as before; the seat block's first
 line (a label above its field), the field's label, the key-record text, the heading and
-the legend are not. Any other result is shown as step 4 shows code 1 or 2 (below), and step 3's
+the legend are not. The Path line is "Path:" in the field label role, not a block, then,
+8 px to its right on the same line, the path alone as the block, Plex Mono 14 px `text`
+[D24-E33 (12)]. Any other result is shown as step 4 shows code 1 or 2 (below), and step 3's
 heading then reads "Correct what mr names before the paths can be shown." While the
 node is not Synced (`api::create` needs the tip: without `height` and `time` mr
 refuses "create needs the tip: --height H --time T …", run at f8f8b786), step 3 shows
@@ -4032,7 +4158,9 @@ mr1 or md1 card on these paths, from any seeds. A second card on keys that are a
 backed up can be lost: whoever holds the plates may recover one card's funds and never
 learn of the other. This version cannot take a list of your other cards, so it can mint
 this card only when you have none." and the tick "No other mr1 or md1 card of mine is on
-these paths" (it sets `no_other_cards_on_these_paths` for a Mint). (mr1 spec §7
+these paths" (it sets `no_other_cards_on_these_paths` for a Mint). They stand last on
+step 3 whatever the path line shows: the paths, the wait for the node, or another result
+[D24-E33 (11)]. (mr1 spec §7
 `create`: "The sibling question is mandatory … pass every existing `mr1` or md1 card of
 the owner's **on these origin paths, whatever its keys** …, or attest there are none
 (`--no-other-cards-on-these-paths`)"; §4's harm: "funds nobody can recover: a second set
@@ -4528,7 +4656,8 @@ The flow has a step rail of six steps, each a screen; every step can be revisite
 The rail discs show I to VI, and each step page starts with the kicker "STEP <n in Roman>
 OF VI", spoken "Step <n> of 6", then its title in the page title role: the step's rail
 title ("Card", "Plates", "Seat checks", "Check", "Watch wallet"), or, on step 1, the Node
-form's own title "Node" (§8.3 "Numerals", §5.2 "Type roles") [D24-E18, D24-E19]. Restore
+form's own title "Node" (§8.3 "Numerals", §5.2 "Type roles") [D24-E18, D24-E19]. With
+no intro, 26 px stand under the title [D24-E33 (6)]. Restore
 gets no intro and no action bar (they are Create's, §8.3). What each event does to step 6's run, to steps 5 and 6's results and to the session
 facts (an input change, Check, "Watch this setup", Back, a failed import, Connect,
 Core's replies) is decided by one table, "Step 6's run state", after step 6 below; no

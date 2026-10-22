@@ -1,0 +1,123 @@
+# Mutant witnesses of design/PLAN_walk2_pr2.md (walk-2 PR 1 review r2's class sweep: a row whose
+# states never show the element its named mutant changes cannot fail). One line per named mutant
+# not modelled by scripts/plan-walk2-pr2-check.py: step, row, the mutant (a verbatim fragment of one
+# item of the row's Catches cell, or of the step's "Build mutants" text), and the state that shows
+# the mutant's element or the value it changes (a verbatim fragment of the row's Expected cell).
+# Whitespace-normalised. Tab-separated.
+S1	step2_seat_choices	(any-letter) A to P offered	`choose_seat_seed(0, 'C')` → false, seat 0 has none
+S1	step2_seat_choices	(guided-shares) Guided letting seat 1 take B	`choose_seat_seed(1, 'B')` → false
+S1	step2_seat_choices	(switch-drops) the shared B dropped at the switch to Guided	back to Guided: seats 0 and 1 keep B
+S1	step2_seat_choices	(holders-by-token) "B · creator"	is B labelled "B · Ann" spoken "Seed B, kept by Ann"
+S1	step2_letter_loss	(orphan-kept) seat 1 keeping P after the untick	Ben unticks P → seat 1 has no seed
+S1	step2_letter_loss	(executor-keeps-ticks) the Executor's kit still [P]	Ben takes the Executor role → his kit is empty
+S1	step2_letter_loss	(any-untick-clears) seat 0 losing C while Ben holds it	then Ann unticks C → seat 0 keeps C
+S1	step2_gate_notices	(second-only) the notice under the second Creator row alone	the second and third `row_notices(id).card` each
+S1	step2_gate_notices	(first-letter-only) one letter notice for Ann	"Seed D in Ann's kit fills no seat: choose it for a seat, or untick it."
+S1	step2_gate_notices	(notice-for-no-creator) the no-Creator text under a row	with no row, and with no Creator, no `row_notices` and no `seat_notice` holds
+S2	step3_seat_blocks	(path-while-waiting) a path kept from the earlier result while the node is not Synced	the node then Node not reachable: both paths `None`
+S2	step3_seat_blocks	(seat-number-line) "Seat @0 · seed B · Ann"	`seat_blocks` lines "Owner · seed B · Ann" and "Heir · seed P · Ben"
+S2	step3_path_call_attests	(tick-driven) the field taken from the tick	`example()` unticked, `open_step3` on the real mr: `path_line` is `PathLine::Paths`
+S2	step3_other_cards_tick_no_change	(tick-is-change) the card cleared by the untick	untick → `minted()` kept, `step_open(5)` true
+S2	first_word_ticks_no_change	(tick-is-change) the card cleared by the untick	untick B's check → card kept, step 5 open
+S3	create_texts_are_the_specs	a constant with a word changed	occurs in `design/SPEC_ui_refugium_wallet.md` with whitespace folded
+S3	create_page_heads	(rail-title-as-page-title) `page_title(1)` "Setup"	`page_title(1)` to `page_title(5)` and `page_intro(1)` to `page_intro(5)` as §8.3's table
+S3	create_dating_from_session_tip	(synced-only) `Unknown` once the node is not Synced	that node then Node not reachable (a failed Balance read) → still `Live` with the same tip
+S4	round_rail_roman_discs	(arabic-disc) disc text "1"	the rail's disc texts top to bottom "I" to "IX"
+S4	round_rail_roman_discs	(spoken-roman) "Step II, People and roles, current step"	"Step 2, People and roles, current step" on Create
+S4	round_rail_roman_discs	`CrRail.numeral` filled with the number	the rail's disc texts top to bottom "I" to "IX"
+S4	round_step_kickers	(kicker-on-node-screen) a kicker on the Node screen	the Node screen (both tour windows), Balance, Receive and Send: no `StepKicker`
+S4	round_step_kickers	(spoken-text) the label "STEP II OF IX"	its text `kicker(n)` and accessible label `kicker_spoken(n)`
+S4	round_step_kickers	`NodeForm` drawing its kicker whatever `kicker` holds	the Node screen (both tour windows), Balance, Receive and Send: no `StepKicker`
+S4	round_step_kickers	`StepKicker`'s label its text	accessible label `kicker_spoken(n)`
+S4	create_page_heads_on_screen	(intro-full-width) an intro as wide as the column	the intro at most 680 px wide
+S4	create_page_heads_on_screen	(rail-title) "Setup" as step 1's title	the `PageTitle`'s text `page_title(n)`
+S4	create_page_heads_on_screen	`PageIntro` without `max-width`	the intro at most 680 px wide
+S4	round_type_roles	(section-20) Restore's titles left at 20 px	every `PageTitle` (Create, Restore, Node, Balance, Receive, Send) Cinzel 34 px 600
+S4	round_type_roles	(mono-name) the Name field in Plex Mono	step 2's Name field's text Plex Sans
+S4	round_type_roles	(mono-status) the state name in Plex Mono	the status bar's state name Plex Sans 14 px 500 `text`
+S4	round_type_roles	(muted-kicker) the kicker `text-muted`	the kicker's look Plex Sans 12 px 400, letter spacing 2.16 px, `#8FA8C8`
+S4	round_type_roles	(panel-18) "What mr printed" at 18 px	the section titles "What mr printed" (on Create, Restore, Balance, Receive and Send
+S4	round_type_roles	Restore's titles left `font-size: 20px`	every `PageTitle` (Create, Restore, Node, Balance, Receive, Send) Cinzel 34 px 600
+S4	round_type_roles	`GuardedField`'s `font-family` ignored	step 2's Name field's text Plex Sans
+S4	round_type_roles	the `Footer` state name left `Theme.mono`	the status bar's state name Plex Sans 14 px 500 `text`
+S4	round_screens_fonts	a text asking for a family the app does not ship	is drawn from one of the app's own faces
+S4	round_screens_fonts	`StepKicker` with `font-family: "Inter"`	every text item of every tour window is drawn from one of the app's own faces
+S5	create_action_bar_on_screen	(bar-in-page) the bar inside the page's scroll	scrolling the page by a wheel of -400 px leaves the bar's y unchanged
+S5	create_action_bar_on_screen	(reason-beside-narrow) the reason beside the buttons at 360 px	at 360 x 560 the reason above both buttons (its bottom above their tops)
+S5	create_action_bar_on_screen	(in-page-continue) an in-page Continue left on a step	no button labelled "Continue" or "Mint" inside the page's `RoundPage` on any step
+S5	create_action_bar_on_screen	`ActionBar` placed inside `body`	scrolling the page by a wheel of -400 px leaves the bar's y unchanged
+S5	create_action_bar_on_screen	the reason kept beside the buttons at every width	at 360 x 560 the reason above both buttons (its bottom above their tops)
+S5	create_action_bar_keyboard	(bar-first) the bar's buttons before the page's controls	from the page's last stop, Tab focuses "Back to Seeds and keys"
+S5	create_action_bar_keyboard	the bar before the page in the window's tree	from the page's last stop, Tab focuses "Back to Seeds and keys"
+S5	create_rail_on_screen	(status-replaces-state) ", done" in place of "current step"	step 2's label "Step 2, People and roles, current step, done"
+S5	create_rail_on_screen	(no-status-current) no status on the current step	step 2's label "Step 2, People and roles, current step, done" with the same icon
+S5	create_rail_on_screen	`RailStep`'s status words in place of its state words	step 2's label "Step 2, People and roles, current step, done"
+S6	create_step1_cards_on_screen	(no-frame) a card with no border at rest	at rest each a `Theme.panel` ground and a 1 px `Theme.control-edge` border
+S6	create_step1_cards_on_screen	(colour-only) no "Selected" chip	a "Selected" chip after the title
+S6	create_step1_cards_on_screen	(checkbox-role) the checkbox role	three `RadioButton`s labelled "Owner and heir"
+S6	create_step1_cards_on_screen	`ShapeCard`'s border `Theme.line` at rest	at rest each a `Theme.panel` ground and a 1 px `Theme.control-edge` border
+S6	create_step1_cards_on_screen	its chip removed	a "Selected" chip after the title
+S6	create_step1_cards_on_screen	its role `checkbox`	three `RadioButton`s labelled "Owner and heir"
+S6	create_step1_cards_per_row	`per-row` without the 16 px	W 536 → 2 cards a row
+S6	create_step1_cards_per_row	clamped to 2	812 → 3
+S6	create_step1_pills_on_screen	(unframed-slot) slot-table pills with no border	each with a 1 px `Theme.control-edge` border and `Theme.panel` ground at rest
+S6	create_step1_pills_on_screen	the slot table's `Pill`s with `framed: false`	each with a 1 px `Theme.control-edge` border and `Theme.panel` ground at rest
+S7	create_step2_page_order	(seats-first) the seat blocks above the people	Ann's card, Ben's card, "Add a participant", "Choose the seed that fills each seat.", Owner's seat block
+S7	create_step2_page_order	`GlanceCard` below the seat blocks	the notice, "Your setup at a glance", "Add each person who keeps a seed
+S7	create_step2_glance_on_screen	(cells-selectable) the cells as selectable blocks	no read-only `TextInput` inside the card
+S7	create_step2_glance_on_screen	the glance cells as `SelectableText`	no read-only `TextInput` inside the card
+S7	create_step2_rows_on_screen	(token-shown) the token text "creator" shown	no text "creator" shown
+S7	create_step2_rows_on_screen	(executor-ticks) checkboxes on Eve's card	Eve (Executor): no checkbox in her card
+S7	create_step2_rows_on_screen	(bordered-remove) Remove with a border	with no border and a transparent ground at rest
+S7	create_step2_rows_on_screen	the row's token `Text` kept	no text "creator" shown
+S7	create_step2_rows_on_screen	the ticks shown on an Executor row	Eve (Executor): no checkbox in her card
+S7	create_step2_rows_on_screen	Remove an `IceButton`	with no border and a transparent ground at rest
+S7	create_step2_letter_table_disclosure	(always-open) the table shown at start	expanded false, no table line shown
+S7	create_step2_letter_table_disclosure	(reset-on-reopen) closed after Back to start	"Back to start", "Create a setup" → still open
+S7	create_step2_letter_table_disclosure	`letter-table-open` a property of `Step2`	"Back to start", "Create a setup" → still open
+S7	create_step2_seat_pickers_on_screen	(typed-field) the letter field still there	no `TextInput` labelled "Seat @0's seed letter"
+S7	create_step2_seat_pickers_on_screen	the old letter field kept	no `TextInput` labelled "Seat @0's seed letter"
+S7	create_step2_gate_on_screen	(notice-misplaced) the seat notice under a row's card	a seat with no seed: "Choose the seed for Heir." under Heir's block
+S7	create_step2_gate_on_screen	the seat notices under the row cards	a seat with no seed: "Choose the seed for Heir." under Heir's block
+S7	create_cleared_notice_on_screen	(step2-only) the notice on step 2 alone	step 1 shows it too
+S7	create_cleared_notice_on_screen	the notice drawn only by `Step2`	step 1 shows it too
+S8	create_step3_page_on_screen	(no-path-lines) the seat blocks with no Path lines	the path `m/270028'/1'/0'` (`create-seat-path`
+S8	create_step3_page_on_screen	(old-tick-label) "No other card of mine uses these keys"	the `Checkbox` "No other mr1 or md1 card of mine is on these paths"
+S8	create_step3_page_on_screen	`KeySeatBlock` without its Path line	the path `m/270028'/1'/0'` (`create-seat-path`
+S8	create_step3_page_on_screen	the tick's label left `SIBLING_TICK`'s old text	the `Checkbox` "No other mr1 or md1 card of mine is on these paths"
+S8	create_step3_tick_keeps_card_on_screen	(tick-clears) the card cleared	step 4 still shows the card ("Set id" `c28a084c0fcb06a1`)
+S8	create_step3_tick_keeps_card_on_screen	the bar's Mint given `mint_gate` without the tick's wait	Mint disabled with "Mint waits for your answer about other cards (step 3)."
+S8	create_step4_first_words_on_screen	(ticks-missing) no checkbox, Mint enabled	the bar's Mint disabled with "Mint waits until you tick each seed's first-word check."
+S8	create_step4_first_words_on_screen	`FirstWordChecks` not drawn	then `Checkbox`es "Seed B (Ann): its first word is between avoid and cable"
+S1	step2_seat_choices	(last-seat-named) "Seed B already fills Key 2 of 3."	B's reason "Seed B already fills Key 1 of 3. In Guided each seat has its own seed."
+S1	step2_seat_choices	(reselect-is-change) the card cleared by seat 0 choosing its own B again	`choose_seat_seed(0, 'B')` (seat 0's own letter) → true, `minted()` kept
+S1	step2_letter_loss	(fallback-sealed) Ben's mode Sealed once Eve is a Co-signer	`path_request(TIP).heir_card` ["heir1=executor:"]
+S1	step2_letter_loss	(executor-forgotten) the mode not back once Eve is an Executor again	Eve takes the Executor role again → `path_request(TIP).heir_card` ["heir1=executor:helper1"]
+S4	create_page_heads_on_screen	(factor-as-written) the intro's `line-height-factor` 1.55	its `line-height-factor` 1.55 / 1.3 (± 0.001, D24-E33 (5))
+S4	create_page_heads_on_screen	(restore-gap-18) 18 px under Restore's title	the title's bottom to the next element's top 26 px (D24-E33 (6))
+S4	create_page_heads_on_screen	and its `line-height-factor`	its `line-height-factor` 1.55 / 1.3 (± 0.001, D24-E33 (5))
+S4	create_page_heads_on_screen	`StepHead` with 18 px under a title with no intro	the title's bottom to the next element's top 26 px (D24-E33 (6))
+S4	round_type_roles	(footer-all-sans) the stand-in footer's label in Plex Sans	the footer's label Plex Mono 14 px 400 (D24-E33 (1))
+S4	round_type_roles	(strings-15) the "Card strings" field at 15 px	Restore step 2's "Card strings" field text Plex Mono 14 px
+S4	round_type_roles	(rail-label-role) the rail's titles `text-muted` 400 on the current step	titles (Plex Sans 14 px, 600 on the current step, 400 otherwise
+S4	round_type_roles	(mono-plate-plan) the "<token>: <name>" block in Plex Mono	step 5's "<token>: <name>" block's (Plex Sans 14 px 400 `text`
+S4	round_type_roles	the `Footer` state name `Theme.body` whatever `round`	the footer's label Plex Mono 14 px 400 (D24-E33 (1))
+S4	round_type_roles	`create-plate-plan` left `Theme.mono`	step 5's "<token>: <name>" block's (Plex Sans 14 px 400 `text`
+S4	round_type_roles	Restore's "Card strings" field at	Restore step 2's "Card strings" field text Plex Mono 14 px
+S6	create_step1_cards_on_screen	(blurb-factor-as-written) the blurb's factor 1.5	each blurb's `line-height-factor` 1.5 / 1.3
+S6	create_step1_cards_on_screen	its blurb's `line-height-factor: 1.5`	each blurb's `line-height-factor` 1.5 / 1.3
+S7	create_step2_glance_on_screen	(equal-quarters) four equal columns	the Seed column 64 px wide (0.5 px), Seat, Spends and Held by 2 : 1.4 : 2
+S7	create_step2_glance_on_screen	`GlanceCard`'s columns equal quarters	the Seed column 64 px wide (0.5 px), Seat, Spends and Held by 2 : 1.4 : 2
+S7	create_step2_rows_on_screen	(mode-falls-to-sealed) Sealed chosen once Eve is a Co-signer	Ben's card shows Sealed and Open, neither chosen, and no mode line
+S7	create_step2_rows_on_screen	(pills-one-line) the role pills on one line past the card's edge at 360 px	each of Ann's role pills lies inside her card's 16 px padding, the four take two lines or more
+S7	create_step2_rows_on_screen	the role pills in a	each of Ann's role pills lies inside her card's 16 px padding, the four take two lines or more
+S7	create_step2_rows_on_screen	the mode pills' Sealed chosen when no Executor matches	Ben's card shows Sealed and Open, neither chosen, and no mode line
+S7	create_step2_seat_pickers_on_screen	(reselect-unchooses) "B · Ann" unchosen by its second press	pressing "B · Ann" on Owner's block again leaves it chosen
+S8	create_step3_page_on_screen	(cards-hidden-waiting) "Other Refugium cards" gone while step 3 waits	still the page's last elements (D24-E33 (11))
+S8	create_step3_page_on_screen	(path-in-block) "Path:" inside `create-seat-path`'s text	"Path:" (Plex Sans 14 px `text-muted`, not a block) and, 8 px to its right
+S8	create_step3_page_on_screen	`OtherCards` drawn only beside the paths	still the page's last elements (D24-E33 (11))
+S8	create_step3_page_on_screen	put inside `create-seat-path`'s text	the path `m/270028'/1'/0'` (`create-seat-path`, Plex Mono 14 px, the path alone
+S4	round_type_roles	`create-card` left at `Theme.body-min`	Create step 4's card strings Plex Mono 15 px
+S4	create_page_heads_on_screen	`NodeForm` with 20 px under its title whatever `kicker`	Restore step 1: the title "Node"'s bottom to the next element's top 26 px
+S4	round_blocks_keep_their_look	`signin-value` with `font-family: Theme.mono`	LOOKS row `node-signin` names element `signin-value`: `SelectableText`, `Theme.body`
+S7	round_type_roles	(token-shown) the token `Text` kept	with "Create step 2" included
