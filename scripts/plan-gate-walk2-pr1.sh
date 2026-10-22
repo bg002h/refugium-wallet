@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# The machine checks of the walk-2 PR 1 plan (design/PLAN_walk2_pr1.md), run before
+# a review and after every fold. From the repo root:
+#
+#   scripts/plan-gate-walk2-pr1.sh              (every part)
+#   GATE_PARTS=static scripts/plan-gate-walk2-pr1.sh   (parts 1 to 3: no cargo)
+#
+# 1. scripts/plan-walk2-pr1-check.py check: the coverage map against the spec's
+#    sentences, the build-impact closures, the PROVISIONAL rows, the greps of
+#    "Existing tests it contradicts", the selectable-text inventory against the
+#    tree's .slint text elements, the row names, each step's filter against its
+#    tables, the mutant models on the rows' values, the quoted texts (its header
+#    lists each);
+# 2. the policy job's doc checks this PR's files touch: ci/code-docs-check.sh and
+#    ci/run-decision-test.sh;
+# 3. red proofs: the checker on five broken copies of the plan or its coverage map,
+#    each exiting 1 with the failure line it must print;
+# 4. cargo (inside `nix develop .#`, CARGO_TARGET_DIR off /tmp): each step's filter
+#    expression through `cargo nextest list`: it parses, and matches exactly the
+#    step's rows that exist in the tree today (the rewritten ones); and a broken
+#    expression, which must make nextest fail.
+# PLAN=<file> and TSV=<file> check other copies (the report's whole-gate red run
+# uses them). It prints a NOT COVERED line last.
+set -uo pipefail
+
+ROOT=$(git rev-parse --show-toplevel)
+cd "$ROOT"
+PARTS=${GATE_PARTS:-all}
+PLAN=${PLAN:-design/PLAN_walk2_pr1.md}
+TSV=${TSV:-design/PLAN_walk2_pr1-coverage.tsv}
+BASE=$(dirname "$ROOT")
+LOGS=${GATE_LOGS:-$BASE/rw-plan-walk2-pr1-gate-logs}
+TGT=${CARGO_TARGET_DIR:-$BASE/rw-plan-walk2-pr1-target}
+NIX=(nix --extra-experimental-features 'nix-command flakes' develop .#)
+CHECK=(python3 scripts/plan-walk2-pr1-check.py)
+pass=0; fail=0; failed=()
+
+ok()  { pass=$((pass+1)); echo "PASS $1"; }
+bad() { fail=$((fail+1)); failed+=("$1"); echo "FAIL $1${2:+: $2}"; }
+
+if [ -d "$LOGS" ]; then rm -r "$LOGS"; fi
+mkdir -p "$LOGS"
+echo "plan-gate-walk2-pr1: $(git rev-parse --short HEAD) plus $(git status --porcelain | wc -l) changed files; plan $PLAN, map $TSV, parts $PARTS"
+
+# ---- 1. the static checks -----------------------------------------------------------
+"${CHECK[@]}" check --plan "$PLAN" --tsv "$TSV" > "$LOGS/check.log" 2>&1; rc=$?
+grep -E '^(FAIL|plan-walk2-pr1-check:)' "$LOGS/check.log"
+[ $rc = 0 ] && ok "checker: $(tail -n1 "$LOGS/check.log")" || bad "checker" "see $LOGS/check.log"
+
+# ---- 2. the policy job's doc checks ---------------------------------------------------
+if bash ci/code-docs-check.sh > "$LOGS/docs.log" 2>&1; then ok "ci/code-docs-check.sh: $(tail -n1 "$LOGS/docs.log")"; else bad "ci/code-docs-check.sh" "$(grep FAIL "$LOGS/docs.log" | head -3)"; fi
+if bash ci/run-decision-test.sh > "$LOGS/rd.log" 2>&1; then ok "ci/run-decision-test.sh: $(tail -n1 "$LOGS/rd.log")"; else bad "ci/run-decision-test.sh" "$(tail -n3 "$LOGS/rd.log")"; fi
+
+# ---- 3. red proofs: the checker fails on broken copies ---------------------------------
+RED=$LOGS/red
+mkdir -p "$RED"
+red() { # name, plan copy, map copy, the failure line it must print
+  local name=$1 plan=$2 tsv=$3 want=$4
+  "${CHECK[@]}" check --plan "$plan" --tsv "$tsv" > "$RED/$name.log" 2>&1; local rc=$?
+  if [ $rc = 1 ] && grep -qF -- "$want" "$RED/$name.log"; then
+    ok "red proof $name: exit 1, $(grep -F -- "$want" "$RED/$name.log" | head -n1 | cut -c1-110)"
+  else
+    bad "red proof $name" "exit $rc, no line with '$want'"
+  fi
+}
+cp "$PLAN" "$RED/plan.md"; cp "$TSV" "$RED/map.tsv"
+grep -v 'No page sets `mouse-drag-pan-enabled`.' "$TSV" > "$RED/map-no-line.tsv"
+red sentence-unmapped "$RED/plan.md" "$RED/map-no-line.tsv" "no map line for sentence in SPEC_ui_refugium_wallet.md: 'No page sets"
+sed 's/The column is 720 px wide/The column is 700 px wide/' "$TSV" > "$RED/map-bad-quote.tsv"
+red quote-not-in-spec "$RED/plan.md" "$RED/map-bad-quote.tsv" "quote not in UI: 'The column is 700 px wide"
+sed 's/(kind-first) //' "$PLAN" > "$RED/plan-no-mutant.md"
+red mutant-unnamed "$RED/plan-no-mutant.md" "$RED/map.tsv" "cookie_read_failure_kinds: the row's Catches cell does not name mutant 'kind-first'"
+grep -v '^| create.slint:488 |' "$PLAN" > "$RED/plan-no-row.md"
+red inventory-row-missing "$RED/plan-no-row.md" "$RED/map.tsv" "inventory: create.slint:488 is a text element with no inventory row"
+sed 's/ | test(=remembered_rows_and_use)//' "$PLAN" > "$RED/plan-short-filter.md"
+red filter-short "$RED/plan-short-filter.md" "$RED/map.tsv" "filters: S2's filter names ['remembered_rows_and_use'] unlike its tables"
+
+# ---- 4. the filters through nextest ----------------------------------------------------
+if [ "$PARTS" = all ]; then
+  export CARGO_TARGET_DIR=$TGT
+  list() { # selection, expression: matched tests, one per line
+    # shellcheck disable=SC2086
+    "${NIX[@]}" -c cargo nextest list --locked $1 --all-targets -E "$2" --message-format oneline 2> "$LOGS/list.err" > "$LOGS/list.out"
+  }
+  while IFS=$'\t' read -r step sel expr now; do
+    if list "$sel" "$expr"; then
+      c=$(grep -c . "$LOGS/list.out" || true)
+      if [ "$c" = "$now" ]; then ok "filter $step parses; matches $c (the rewritten rows that exist now)"; else bad "filter $step" "matched $c, expected $now: $(cat "$LOGS/list.out" | tr '\n' ' ')"; fi
+    else
+      bad "filter $step" "nextest failed: $(grep -i error "$LOGS/list.err" | head -2)"
+    fi
+  done < <("${CHECK[@]}" filters --plan "$PLAN")
+  if list "--workspace" "test(=node_form_order) |"; then
+    bad "red proof broken-filter" "nextest accepted 'test(=node_form_order) |'"
+  else
+    ok "red proof broken-filter: nextest exits non-zero, $(grep -i error "$LOGS/list.err" | head -n1 | cut -c1-90)"
+  fi
+else
+  echo "plan-gate-walk2-pr1: part 4 (cargo) not run (GATE_PARTS=$PARTS)"
+fi
+
+echo "plan-gate-walk2-pr1: $pass passed, $fail failed${failed:+ (${failed[*]})}"
+echo "NOT COVERED: whether a row's Expected is what the spec means beyond the quoted texts; layout values (only the build measures them); whether a screen row can fail (the build mutants at each GREEN show it); the full suite, Windows and xvfb jobs (no code changes in this PR; CI runs them on the PR)."
+[ $fail = 0 ]

@@ -1,0 +1,143 @@
+# Coverage map of design/PLAN_walk2_pr1.md: file (UI or FW), section, a quote of the spec
+# sentence (verbatim, whitespace-normalised), and the plan's rows or owner tags that cover it.
+# Checked by scripts/plan-walk2-pr1-check.py (part coverage). Tab-separated.
+UI	4.2.1	This round has one profile, **Signet**, and stores nothing	existing:a_real_session_writes_nothing, file_store_writes_tmp_then_renames
+UI	4.2.1	The exceptions are §12.1's scan record	file_store_writes_tmp_then_renames
+UI	4.2.1 Cookie file	a path, default the most recent remembered cookie file	default_prefers_remembered_existing
+UI	4.2.1 Cookie file	else the first that exists of: Linux	default_prefers_remembered_existing, existing:default_cookie_paths
+UI	4.2.1 Cookie file	When none of this system's paths exists (Bitcoin Core has not started yet)	existing:default_cookie_paths
+UI	4.2.1 Cookie file	except that when none of this system's paths exists and a cookie file is remembered, the default is the most recent remembered cookie file	default_prefers_remembered_existing
+UI	4.2.1 Cookie file	Until the holder edits the field, every Connect resolves the default again when it starts	existing:default_cookie_paths, remembered_rows_and_use
+UI	4.2.1 Layout	**Layout** [D24-E13].	header
+UI	4.2.1 Layout	The form is one column, centred in the width it is given	node_form_column_width_set
+UI	4.2.1 Layout	The column is 720 px wide, or that whole width when it is less than 720 px.	node_form_column_width_set
+UI	4.2.1 Layout	Its width is set, never taken from its content	node_form_column_width_set
+UI	4.2.1 Layout	Each field, text and button row fills the column's width	node_form_column_width_set
+UI	4.2.1 Layout	every text wraps inside it, and a long word (a path, a hex string) breaks anywhere	node_form_texts_wrap_inside
+UI	4.2.1 Layout	Top to bottom: the page title "Node"	node_form_order
+UI	4.2.1 Layout	the first-run line, when it shows ("Remembered cookie files", below); the line "Network: signet"	node_form_order, node_screen_first_run_line, OP-19
+UI	4.2.1 Layout	the list "Cookie files that worked before:", when it shows (below)	node_form_order, node_screen_remembered_list
+UI	4.2.1 Layout	Connect, with the running job's line beside it	node_form_order
+UI	4.2.1 Layout	while the node is Synced, the Connected line and, on the Node screen, "Continue to <place>"	node_form_order, node_screen_connected_line
+UI	4.2.1 Layout	in every other state the state's text and "Retry" (Not connected has neither)	node_form_order
+UI	4.2.1 Layout	last, "Show details", while the latest Connect has given a signet challenge line	node_form_order, node_form_show_details
+UI	4.2.1 Layout	"Show details" is a button, spoken as a button that can expand and is collapsed	node_form_show_details
+UI	4.2.1 Layout	It is closed when Refugium starts, keeps its state for the session and makes no call.	node_form_show_details, R-2
+UI	4.2.1 Layout	("Network: signet" and the challenge under "Show details" are PROVISIONAL owed-to-brian, P-4.)	provisional
+UI	4.2.1 Connected	**Connected** [D24-E16].	header
+UI	4.2.1 Connected	While the node state is Synced, the form shows under Connect, after a check-mark icon in `ice`	node_screen_connected_line, OP-4
+UI	4.2.1 Connected	as check 4's text writes it (310100 is 31.1)	connected_line_text
+UI	4.2.1 Connected	the latest Connect's tip height (`getblockchaininfo` `blocks`) with thousands separators (327,410)	connected_line_text, R-7
+UI	4.2.1 Connected	On the Node screen, but not on Restore step 1	node_screen_connected_line
+UI	4.2.1 Connected	which opens the screen that was shown when the Node screen opened	continue_place_labels, continue_after_synced_connect, OP-1
+UI	4.2.1 Connected	It makes no call itself; the screen it opens does what opening it does	continue_after_synced_connect
+UI	4.2.1 Connected	The Node screen opens from the start screen ("Connect to your node")	existing:round_entry_points, continue_after_synced_connect
+UI	4.2.1 Connected	The labels: the start screen, "Continue to the start screen"	continue_place_labels
+UI	4.2.1 Connected	Create and Restore keep their step and every entry through the round trip.	continue_after_synced_connect, R-6
+UI	4.2.1 Connected	When a Connect started on the Node screen (its Connect or its Retry) gives Synced, the keyboard focus moves	continue_after_synced_connect, OP-2
+UI	4.2.1 Connected	while the node is Synced, Connect is drawn as a secondary button	connect_secondary_while_synced
+UI	4.2.1 Connected	(The Connected line and the labels are PROVISIONAL owed-to-brian, P-2.)	provisional
+UI	4.2.1 Remembered	**Remembered cookie files** [D24-E17] (Brian 2026-10-21	header
+UI	4.2.1 Remembered	The file `cookie-paths` in Refugium's config folder (the scan record's folder	config_dir_is_the_scan_records_folder, R-5
+UI	4.2.1 Remembered	holds every cookie-file path a Connect used when it gave Synced, most recent first	node_remembers_on_synced, remember_moves_to_top
+UI	4.2.1 Remembered	Its first line is `refugium cookie paths 1`; then one path per line, as the Connect used it, no two equal.	remembered_file_format, remember_moves_to_top, OP-3
+UI	4.2.1 Remembered	When a Connect gives Synced (row N2; the start-up try too), its path moves to the top of the list, added if absent	node_remembers_on_synced, remember_moves_to_top
+UI	4.2.1 Remembered	Refugium creates the config folder when it is missing, writes `cookie-paths.tmp` beside the file, then renames it over `cookie-paths`	file_store_writes_tmp_then_renames
+UI	4.2.1 Remembered	It takes no lock: two Refugium processes can only lose a remembered path	file_store_writes_tmp_then_renames
+UI	4.2.1 Remembered	A path that is not valid UTF-8, or that holds a line break, is not remembered.	remember_skips_unrememberable, OP-3
+UI	4.2.1 Remembered	Refugium reads the file once, when it starts, before the start-up try	node_screen_reads_store_once
+UI	4.2.1 Remembered	after that the list is the one Refugium last wrote	node_screen_reads_store_once
+UI	4.2.1 Remembered	A file that cannot be read, or whose first line is not `refugium cookie paths 1`, counts as holding no path	remembered_bad_first_line
+UI	4.2.1 Remembered	When the file cannot be written Refugium says nothing and keeps the list in memory for the session.	node_screen_reads_store_once, R-8
+UI	4.2.1 Remembered	It holds no secret.	rationale
+UI	4.2.1 Remembered	Nothing else writes it, but "Forget".	node_screen_reads_store_once, node_screen_remembered_list
+UI	4.2.1 Remembered	Under Cookie file, while the list holds a path other than the field's text	node_screen_remembered_list, remembered_rows_and_use, R-3
+UI	4.2.1 Remembered	the path (selectable, §5.5 [D24-E30]; Plex Mono, breaking anywhere)	node_form_selectable_blocks, round_blocks_keep_their_look
+UI	4.2.1 Remembered	a button "Use this file" (spoken "Use <path>") and a button "Forget" (spoken "Forget <path>")	node_screen_remembered_list, OP-20
+UI	4.2.1 Remembered	"Use this file" puts the path in Cookie file as an edit	node_screen_remembered_list, remembered_rows_and_use
+UI	4.2.1 Remembered	"Forget" removes the path from the list and the file, and makes no call.	node_screen_remembered_list, remembered_rows_and_use
+UI	4.2.1 Remembered	Both are disabled while a job runs, as the fields are	node_screen_remembered_list
+UI	4.2.1 Remembered	(The list, "Use this file" and "Forget" are PROVISIONAL owed-to-brian, P-3.)	provisional
+UI	4.2.1 first-run	**The first-run line.** When no cookie file was remembered when Refugium started	first_run_line_rule, node_screen_first_run_line
+UI	4.2.1 first-run	It did not find the node's cookie file where Bitcoin Core keeps it by default."	first_run_line_rule
+UI	4.2.1 first-run	It goes when the next Connect starts.	first_run_line_rule, node_screen_first_run_line
+UI	4.2.1 first-run	(PROVISIONAL owed-to-brian, P-5.)	provisional
+UI	4.2.1 checks	The cookie file reads	check_1_cookie_missing_u1, check_1_cookie_unreadable_u1a
+UI	4.2.1 checks	reason U1 or U1a (below) [D24-E15]	check_1_cookie_missing_u1, check_1_cookie_unreadable_u1a
+UI	4.2.1 checks	Node not reachable	check_1_cookie_missing_u1
+UI	4.2.1 Node not reachable	**Node not reachable** (one state, ruling S1).	header
+UI	4.2.1 Node not reachable	It is given by checks 1, 2, 2a and 3 at a Connect and by rows R1 to R4, R12 and R13	existing:node_states_table
+UI	4.2.1 Node not reachable	there the status bar shows the state's name only) [D24-E14, walk2 r1 I-2]	status_bar_name_only_on_node_form, fold_i1_status_bar_not_reachable_text_and_retry
+UI	4.2.1 Node not reachable	and in place of every amount and address on every screen that shows node data	existing:stop_1_retry_beside_node_text
+UI	4.2.1 Node not reachable	reasons U1 and U1a give the whole text instead, which carries its own actions [D24-E15]	check_1_cookie_missing_u1, check_1_cookie_unreadable_u1a, node_screen_state_text_and_retry
+UI	4.2.1 Node not reachable	The reason is the one the check or row names:	existing:node_states_table
+UI	4.2.1 U1	the cookie file does not exist (check 1, or before a later request: row R12): reading it fails with error kind `NotFound`	cookie_read_failure_kinds, cookie_read_real_files, reply_r12_cookie_missing
+UI	4.2.1 U1	the whole state text is: "Refugium cannot reach Bitcoin Core: there is no cookie file at <path>.	check_1_cookie_missing_u1
+UI	4.2.1 U1	If Bitcoin Core is not running on signet, start it with `-signet` and `-server`, then press Retry.	check_1_cookie_missing_u1
+UI	4.2.1 U1	If it is running on signet but was started without `-server`	check_1_cookie_missing_u1
+UI	4.2.1 U1	If it is running on signet with `-server`, it keeps its files in another folder	check_1_cookie_missing_u1
+UI	4.2.1 U1	A Bitcoin Core started with `-rpcpassword` writes no cookie file	check_1_cookie_missing_u1
+UI	4.2.1 U1a	the cookie file exists but cannot be read (check 1, or row R12): reading it fails with any other error	cookie_read_failure_kinds, reply_r12_cookie_unreadable_u1a, job_check_cookie_u1a
+UI	4.2.1 U1a	it cannot read the cookie file <path> (<the error's text, as the system gives it>)."	check_1_cookie_unreadable_u1a, cookie_read_failure_kinds, R-1
+UI	4.2.1 U1a	when <path> is a folder (whatever the error)	cookie_read_failure_kinds, check_1_cookie_unreadable_u1a
+UI	4.2.1 U1a	Put that file in Cookie file, then press Connect."	check_1_cookie_unreadable_u1a
+UI	4.2.1 U1a	else, when the error is a permission refusal (error kind `PermissionDenied`)	cookie_read_failure_kinds, check_1_cookie_unreadable_u1a
+UI	4.2.1 U1a	else: " Put in Cookie file the cookie file Bitcoin Core wrote, then press Connect."	check_1_cookie_unreadable_u1a
+UI	4.2.1 Why U1 and U1a	Why U1 and U1a [D24-E15]: draft 24's one U1 text	rationale
+UI	4.2.1 Why U1 and U1a	Bitcoin Core writes `.cookie` in the network folder of its data directory	rationale
+UI	4.2.1 Why U1 and U1a	So with `-datadir=X -signet` the cookie is `X/signet/.cookie`.	rationale
+UI	4.2.1 Why U1 and U1a	A folder in Cookie file is told apart from a permission refusal by the path	cookie_read_failure_kinds
+UI	4.2.1 Why U1 and U1a	(The texts of U1 and U1a are PROVISIONAL owed-to-brian, P-1.)	provisional
+UI	4.2.1 R12	none: the cookie file cannot be read before a request, so no request is sent	reply_r12_cookie_missing, reply_r12_cookie_unreadable_u1a
+UI	4.2.1 R12	every call	existing:cookie_read_before_every_request
+UI	4.2.1 R12	the job ends with no result, and the node state is **Node not reachable** (§12.1 row E18)	reply_r12_cookie_missing, reply_r12_cookie_unreadable_u1a
+UI	4.2.1 R12	Node not reachable, reason U1 or U1a [D24-E15]	reply_r12_cookie_missing, reply_r12_cookie_unreadable_u1a
+UI	4.2.1 R12	cleared (ruling (B), §12.1 row E18); the session fact "scanned" stays [D24-E6]	existing:run_e18_node_not_reachable
+UI	4.2.1 node states	The status bar shows the node state's name.	status_bar_name_only_on_node_form
+UI	4.2.1 node states	On every screen but the Node screen and Restore step 1, a state that shows "Retry"	status_bar_name_only_on_node_form, fold_i1_status_bar_every_retry_state_text_and_retry
+UI	4.2.1 challenge	The node's signet challenge is shown under the Node screen's "Show details" [D24-E13]	node_form_show_details
+UI	4.2.1 A1	this round stores no password and no profile (it remembers cookie-file paths only	remembered_file_format
+UI	5.5	**Selectable text** [D24-E30] (Brian 2026-10-21	header
+UI	5.5	every value (a set id, a card digest, card strings, key records, paths, heights, amounts, addresses	round_screens_selectable_blocks
+UI	5.5	every state text and notice, amber or done	round_screens_selectable_blocks, OP-12, OP-13
+UI	5.5	every refusal, and mr's panel text ("What mr printed", §4.1.1) can be selected and copied	round_screens_selectable_blocks, OP-10
+UI	5.5	with the mouse (see "Mouse selection on a page that scrolls", below)	selectable_text_held_drag_selects
+UI	5.5	and with the keyboard (Tab to the block, then the system's select-all and copy keys	selectable_text_keyboard_select_all_copy
+UI	5.5	Titles, intros, field labels, hints and button texts are not selectable.	round_screens_selectable_blocks, OP-8, OP-9, OP-11
+UI	5.5	On the Node form (§4.2.1) the selectable blocks are exactly	node_form_selectable_blocks
+UI	5.5	The status bar's state text is one selectable block; its state name is not.	status_bar_state_text_block, OP-5
+UI	5.5	On every other round screen, a text that is not plainly one of the kinds above is a stop to Brian	round_screens_selectable_blocks, OP-7, OP-14, OP-15, OP-16, OP-17, OP-18
+UI	5.5	A block keeps the font, size, colour and icon the text has today	round_blocks_keep_their_look
+UI	5.5	A field the holder types in is selectable already and stays as it is.	round_screens_selectable_blocks
+UI	5.5	Secret fields and secret displays (§10.1) are never selectable.	not-this-plan: no secret field or display is on this round's screens (no seed reaches this computer this round: §10.3)
+UI	5.5	A selectable block is one read-only text input holding all its lines	round_screens_selectable_blocks, selectable_text_keyboard_select_all_copy, R-4
+UI	5.5	with the focus ring while it is focused	existing:round_screens_keyboard, OP-6
+UI	5.5	A block always shows its value: nothing the holder does changes its text	selectable_text_middle_click_keeps_value
+UI	5.5	Slint 1.18.1's read-only `TextInput` still pastes on a middle-button click	selectable_text_middle_click_keeps_value
+UI	5.5	sets its text back to its value in its `edited` callback, and sets it again in a `changed` callback on its value	selectable_text_middle_click_keeps_value
+UI	5.5	The page scrolls to keep a focused block in view, as the panel does	node_screen_keeps_focused_block_in_view, walk1_i1_save_by_tab_from_copy_all, walk1_i1_watch_by_tab_from_copy_all
+UI	5.5	Tab and Shift+Tab leave a focused block like any control	selectable_text_tab_leaves_block
+UI	5.5	the mouse wheel over a block scrolls the page as it does anywhere else	selectable_text_wheel_scrolls_page
+UI	5.5	**Mouse selection on a page that scrolls** [walk2 r1 I-1].	header
+UI	5.5	Pages keep panning on a mouse drag	selectable_text_quick_drag_pans
+UI	5.5	A press held still for half a second and then dragged selects	selectable_text_held_drag_selects
+UI	5.5	a double-click selects a word and a triple-click a paragraph	selectable_text_click_word_and_paragraph
+UI	5.5	Tab to the block and the select-all key select all of it.	selectable_text_keyboard_select_all_copy
+UI	5.5	On a page that cannot scroll, press and drag selects at once	selectable_text_drag_selects_on_still_page
+UI	5.5	No page sets `mouse-drag-pan-enabled`.	no_page_sets_mouse_drag_pan
+UI	5.5	(PROVISIONAL owed-to-brian, P-18b:	provisional
+UI	5.5	A summary that a later erratum lays out in rows says itself how it is copied.	not-this-plan: walk-2 PRs 2 and 3
+UI	5.5	(The scope, which texts are selectable, is PROVISIONAL owed-to-brian, P-18.)	provisional
+UI	10.3	- **This round (draft 23).** No profile file exists	existing:a_real_session_writes_nothing
+UI	10.3	It writes exactly four kinds of file	file_store_writes_tmp_then_renames, existing:a_real_session_writes_nothing
+UI	10.3	and the remembered cookie files, `cookie-paths` in the same folder, with `cookie-paths.tmp` beside it while it is replaced	file_store_writes_tmp_then_renames, config_dir_is_the_scan_records_folder
+UI	10.3	None holds a secret (no seed reaches this computer this round)	rationale
+UI	12.1	and stores nothing but the scan record (MD23-5, [D24-E6]) and the remembered cookie	file_store_writes_tmp_then_renames
+UI	12.1 E18	while the Node screen or Restore step 1 is shown, the status bar shows the state's name only	status_bar_name_only_on_node_form
+UI	12.1 E18	on the Node screen and on the status bar (while	status_bar_name_only_on_node_form
+FW	3 row 5.5	**Selectable text** (UI §5.5 [D24-E30]) is a read-only `TextInput`, one per block	round_screens_selectable_blocks
+FW	3 row 5.5	so a block per line would be a Tab stop per line	existing:round_screens_keyboard
+FW	3 row 5.5	a focused read-only `TextInput` ignores Tab, so Tab moves on	selectable_text_tab_leaves_block
+FW	3 row 5.5	its select-all and copy shortcuts work read-only	selectable_text_keyboard_select_all_copy
+FW	3 row 5.5	a middle-click pastes the selection clipboard even when read-only	selectable_text_middle_click_keeps_value
+FW	3 row 5.5	a page's `Flickable` keeps `mouse-drag-pan-enabled` at its default `true`	selectable_text_quick_drag_pans, selectable_text_held_drag_selects, no_page_sets_mouse_drag_pan
