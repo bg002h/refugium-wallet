@@ -100,6 +100,7 @@ CODE_DOCS=(
   # (not run by CI).
   design/PLAN_walk2_pr1.md
   design/PLAN_walk2_pr1-coverage.tsv
+  design/PLAN_walk2_pr1-witnesses.tsv
   design/SPEC_framework_slint.md
   # Run by scripts/plan-gate-d23.sh (not run by CI).
   design/agent-reports/ui-spec-create-restore-cite-check.py
