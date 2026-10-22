@@ -37,7 +37,9 @@ Receive and Send titles, the status bar's state name, the controllers
 `create_round.rs` and `restore_round.rs`), their tests, two golden sets
 (`shell-start`, `shell-start-narrow`), and FOLLOWUPS. No crate is added to the graph and
 no `Cargo.toml` changes. The stand-in wizard (`ui/wizard/create.slint`,
-`src/wizard.rs`) and its goldens do not change: what it shares with the round's rail
+`src/wizard.rs`) and its goldens do not change (but for one line: `src/wizard.rs`'s
+`WizRailItem` struct literal names `status: WizRailStatus::None`, with its import, at S5
+GREEN, STOP 3): what it shares with the round's rail
 (`RailStep`, `RailBody`, `Disc`, `WizRailItem`) takes new fields whose defaults draw
 what it draws today.
 
@@ -330,7 +332,8 @@ row `round_screens_fonts`. A point found during the build that is not here is a 
   the title, the 16 px `WizIcons.check` in `Theme.ice` when `status == done` (and when
   `state == done`, as today) and the 16 px `WizIcons.warning` in `Theme.amber` when
   `status == attention`; `RailStep`'s spoken label adds ", done" or ", needs
-  attention" after its state words (R-12). The stand-in wizard sets no status.
+  attention" after its state words (R-12). The stand-in wizard sets no status (its Rust
+  struct literal names `status: WizRailStatus::None`, STOP 3).
 - `ui/round/create.slint`: `CrRail` gains `numeral: string` and `status: int` (0 none,
   1 done, 2 attention); `CrPreset` gains `title`, `blurb`, `lines: [CrCardLine]`
   (`text`, `heir: bool`), `heir-note`, `description`, `spoken` (it keeps `name` and
@@ -549,6 +552,29 @@ message):
   the preset")` is the same text with "∆" (U+2206) first; `for_mono("σ_base … § → ≈ ·
   abc")` is unchanged. At that commit the file does not build (no `for_mono`); it
   passes at `GREEN(S4)`. It is not a step row (S4's filter keeps its 7 rows).
+- **STOP 3, `page_nodes`** (`round_screens.rs`'s helper, used by
+  `walk1_n2_not_reachable_text_once_on_the_page` and, through `page_overlaps`, by
+  `walk1_n3_text_clear_of_buttons`; its own commit `RED(S5): page_nodes, focused and
+  step 4's head until S8 (STOP 3)`, after `RED(S5): the action bar and the rail` and
+  before `GREEN(S5)`). A node held by a `RoundPage` (a descendant of an element
+  `ElementHandle::find_by_element_type_name(app, "RoundPage")` returns) is kept when
+  its top and bottom lie within the band between the flow's header and the status bar
+  and within that page's own top and bottom (each ± 0.5 px): the part of the page its
+  `Flickable` draws. A node held by no `RoundPage` keeps the band alone, as today. No x
+  filter is added. Every assertion of both tests and its order unchanged. It passes at
+  that commit and at `GREEN(S5)`.
+- **STOP 3, `focused`** (`round_screens.rs`, in the same commit): when more than one stop
+  lies inside the one visible ring, the focused stop is the one the ring sits 4 px
+  around (its x and y the ring's plus 4 px, its width and height the ring's less 8 px,
+  each within 1 px: `FocusRing`'s "x/y -4px, its own size + 8px"); one stop inside the
+  ring is taken as before; any other case is the error as before. No assertion changes.
+- **STOP 3, `create_page_heads_on_screen`** (`round_screens.rs`, in the same commit): on
+  the tour window "Create step 4" only, while nothing stands under the intro
+  (`next_top` finds no element), the intro's 26 px is not measured; an element under
+  it is measured at 26 px as before, and every other check, and every other window
+  ("Create step 4, Minted" included), is unchanged. From S5 to S7 that window's page
+  holds its head alone (§8.3 "The action bar": step 4's in-page Mint is gone; "First-word
+  checks" come at S8). S8's RED removes the exemption (row there).
 - **F-5** (the step's head; S4 RED). `round_screens.rs`'s `step_heading` finds
   `PageTitle` (one on screen); `opens_at_top` checks that the one `StepKicker` is inside
   the content area within 40 px of its top and that the `PageTitle`'s label is the
@@ -560,7 +586,9 @@ message):
   `walk1_n8_every_screen_fits_minimum_window`, `walk1_i1_save_by_tab_from_copy_all`,
   `walk1_n7_mint_reason_names_restores_card`, `tests/fonts.rs`, `tests/wizard_*.rs`
   and `tests/screenshots.rs` (but for the two re-blessed golden sets) are expected to
-  pass unchanged. If one fails, the implementer reports which assertion and STOPs; it
+  pass unchanged (from S5, `walk1_n2_*` and `walk1_n3_*` with STOP 3's `page_nodes`,
+  and every test that calls `focused` with STOP 3's `focused`). If one fails, the
+  implementer reports which assertion and STOPs; it
   does not loosen it.
 
 ## Steps
@@ -720,7 +748,13 @@ RED, `crates/mr-gui/tests/round_screens.rs`:
 Build mutants (S5 GREEN): `ActionBar` placed inside `body` (`create_action_bar_on_screen`);
 the reason kept beside the buttons at every width (`create_action_bar_on_screen`); the bar
 before the page in the window's tree (`create_action_bar_keyboard`); `RailStep`'s status
-words in place of its state words (`create_rail_on_screen`).
+words in place of its state words (`create_rail_on_screen`); the wide layout's
+`ActionBar` drawn over the page's bottom, the page reaching the status bar
+(`walk1_n3_text_clear_of_buttons`, STOP 3).
+
+S5 GREEN also draws step 3's and step 4's `MrWorking` only while an mr call runs (`if
+RoundBridge.mr-running > 0: MrWorking { }`), so an empty one takes none of the step's
+18 px spacing (STOP 3).
 
 Filter: `cargo nextest run --locked -p mr-gui -E 'test(=create_action_bar_on_screen) | test(=create_action_bar_keyboard) | test(=create_rail_on_screen) | test(=walk1_n1_steps_open_at_top)'` (4 rows).
 
@@ -821,6 +855,7 @@ RED, `crates/mr-gui/tests/round_screens.rs`:
 |---|---|---|---|
 | `round_screens_selectable_blocks` | (rewritten) step 3's blocks | step 3: `create-seat-path` per Path line, holding the path alone (D24-E33 (12)) and `create-paths` as before; the seat lines, the key-record text, the "Other Refugium cards" texts and step 4's first-word texts are not blocks | |
 | `round_blocks_keep_their_look` | (rewritten) `create-seat-path` | Plex Mono, `body-min`, `text` | |
+| `create_page_heads_on_screen` | (rewritten) step 4's head over its first-word text (STOP 3) | STOP 3's exemption removed: on the tour window "Create step 4" the intro's bottom to the next element's top (the first-word text) 26 px, as on every other Create step; the rest unchanged | |
 
 Build mutants (S8 GREEN): `KeySeatBlock` without its Path line, and the tick's label
 left `SIBLING_TICK`'s old text, and `OtherCards` drawn only beside the paths, and
@@ -828,7 +863,7 @@ left `SIBLING_TICK`'s old text, and `OtherCards` drawn only beside the paths, an
 Mint given `mint_gate` without the tick's wait (`create_step3_tick_keeps_card_on_screen`);
 `FirstWordChecks` not drawn (`create_step4_first_words_on_screen`).
 
-Filter: `cargo nextest run --locked -p mr-gui -E 'test(=create_step3_page_on_screen) | test(=create_step3_tick_keeps_card_on_screen) | test(=create_step4_first_words_on_screen) | test(=create_screens_render_model) | test(=stop_8_inputs_disabled_during_mint) | test(=round_screens_selectable_blocks) | test(=round_blocks_keep_their_look)'` (7 rows).
+Filter: `cargo nextest run --locked -p mr-gui -E 'test(=create_step3_page_on_screen) | test(=create_step3_tick_keeps_card_on_screen) | test(=create_step4_first_words_on_screen) | test(=create_screens_render_model) | test(=stop_8_inputs_disabled_during_mint) | test(=round_screens_selectable_blocks) | test(=round_blocks_keep_their_look) | test(=create_page_heads_on_screen)'` (8 rows).
 
 Commits: `RED(S8): steps 3 and 4's pages`; `GREEN(S8): steps 3 and 4's pages`, closes build
 impact 6 and 7.
