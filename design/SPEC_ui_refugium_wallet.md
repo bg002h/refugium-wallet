@@ -514,7 +514,7 @@
 > `design/agent-reports/walk2-fix-spec-brief.md`; findings W-1, W-2, W-3, W-33, W-34
 > and W-42 of `rw-d23-8-logs/signet-walk-live/findings.md`). Texts marked
 > PROVISIONAL owed-to-brian are the author's recommendation, not yet ruled (FOLLOWUPS
-> `walk2-fix-provisional`, items P-1 to P-5 and P-18). W-12 (its overflow part) and
+> `walk2-fix-provisional`, items P-1 to P-5, P-18 and P-18b). W-12 (its overflow part) and
 > W-32 were found fixed on bb763198 and need no erratum.
 > D24-E13 (W-2, W-33; §4.2.1 "Screen 'Node'", its "Layout" and the signet challenge's
 > paragraph): the Node screen's column has a set width, the same before and after a
@@ -523,11 +523,12 @@
 > 1890 px window before a Connect and the whole width after it (W-2, W-33).
 > D24-E14 (W-33; §4.2.1 "Node not reachable" and the status bar's sentences after the
 > node states table; §12.1 row E18): while the Node
-> screen is open the status bar shows the state's name only; on every other screen,
+> screen or Restore step 1 is shown the status bar shows the state's name only (both
+> show the Node form; walk2 r1 I-2); on every other screen,
 > every state that shows "Retry" shows its text and "Retry" there (Brian's ruling B of
 > 2026-10-21 on the D23-8 fold's STOP 1, FOLLOWUPS `gui-d23-8-fold-stop-1-spec-text`,
-> now written). Why: the Node screen shows the text and Retry itself, and the status
-> bar repeated it at full width (W-33).
+> now written). Why: the Node screen (and Restore step 1, with the same form) shows the
+> text and Retry itself, and the status bar repeated it at full width (W-33).
 > D24-E15 (W-1; §4.2.1 checks table row 1, "Node not reachable" and its reasons, row
 > R12): reason U1 splits into U1 (no cookie file) and U1a (a cookie file that cannot
 > be read), each with its whole text and its own actions. Why: U1 named one cause,
@@ -544,7 +545,8 @@
 > failed Connect at the default path (W-34).
 > D24-E30 (W-42; §5.5 "Selectable text"; framework addendum §3, row "§5.5 keyboard
 > operation"): values, state texts, notices, refusals and mr's panel text are
-> selectable, one Tab stop per block. Why: Brian 2026-10-21, "text on screen must be
+> selectable, one Tab stop per block, each keeping its value through a middle-click
+> (walk2 r1 C-1), with pages still panning on a drag (walk2 r1 I-1, PROVISIONAL P-18b). Why: Brian 2026-10-21, "text on screen must be
 > selectable for copy and paste" (W-42), with walk 1 I-1's limit of one Tab stop per
 > block.
 > **Build impact (walk-2 PR 1)**, one FOLLOWUPS line each (`walk2-pr1-build-impact`,
@@ -553,8 +555,8 @@
 >    `NodeForm`, `NodeScreen`; Restore step 1 embeds the same form).
 > 2. D24-E13: the "Network: signet" line and the signet challenge under the Node
 >    screen's "Show details".
-> 3. D24-E14: the status bar shows only the state's name while the Node screen is open
->    (`ui/shell.slint` `Footer`).
+> 3. D24-E14: the status bar shows only the state's name while the Node screen or
+>    Restore step 1 is shown (`ui/shell.slint` `Footer`) [walk2 r1 I-2].
 > 4. D24-E15: reasons U1 and U1a, their whole texts, at check 1 and row R12
 >    (`refugium-node`: `Failure::CookieUnreadable`, `Reason`, `checks.rs`, `http.rs`,
 >    `job.rs`, `fake.rs`), with the existing U1 text pins updated.
@@ -566,7 +568,22 @@
 > 7. D24-E30: selectable values, state texts, notices and refusals on every round
 >    screen, one Tab stop per block, the page keeping a focused block in view, and the
 >    wheel and Tab unchanged over a block (framework addendum §3 row "§5.5 keyboard
->    operation").
+>    operation"); each block keeping its text's font, size, colour and icon; a table in
+>    the build's test of every round screen's selectable blocks by name, with the
+>    keyboard-traversal test counting them as Tab stops [walk2 r1 I-3]; pages keep
+>    `mouse-drag-pan-enabled` at its default, with test rows
+>    `selectable_text_quick_drag_pans` (on a page that scrolls, a quick press-and-drag
+>    over a block moves `content-y` and leaves anchor equal to cursor) and
+>    `selectable_text_held_drag_selects` (a press held 600 ms, then dragged, leaves
+>    `content-y` unchanged and anchor different from cursor) [walk2 r1 I-1].
+> 8. D24-E30: every selectable block, `SelectableText` and `PanelLines` included, keeps
+>    its value through a middle-click and shows each new value [walk2 r1 C-1]. Test row
+>    `selectable_text_middle_click_keeps_value`: the testing backend ignores the
+>    selection clipboard (`i-slint-backend-testing` `testing_backend.rs` L238-250), so
+>    the test installs its own platform, whose selection clipboard holds `EVIL`, in its
+>    own binary; it middle-clicks a block showing `bc1qREALADDRESS` and expects
+>    `bc1qREALADDRESS`, then sets the value to `bc1qNEWVALUE` and expects
+>    `bc1qNEWVALUE`.
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -973,9 +990,9 @@ shows "Retry", which runs a Connect; none re-runs by itself.
 
 **Node not reachable** (one state, ruling S1). It is given by checks 1, 2, 2a and 3 at a
 Connect and by rows R1 to R4, R12 and R13 of "Replies after Connect" on any later call.
-On the Node screen, on the status bar's state (on every screen but the Node screen,
-which shows the text and Retry itself: there the status bar shows the state's name
-only) [D24-E14], and in place of every amount and address on every screen that shows
+On the Node screen, on the status bar's state (on every screen but the Node screen and
+Restore step 1, which show the text and Retry themselves: there the status bar shows the
+state's name only) [D24-E14, walk2 r1 I-2], and in place of every amount and address on every screen that shows
 node data, its text is "Refugium cannot reach Bitcoin Core: <reason>. Press Retry when
 Bitcoin Core is running.", with "Retry"; reasons U1 and U1a give the whole text instead,
 which carries its own actions [D24-E15]. The reason is the one the check or row names:
@@ -1141,10 +1158,12 @@ text), so no call is ever abandoned and retried on the client's own clock.
 States 6, 7 and 9 let the holder reach every screen that needs no node data; Create's
 Mint, Restore's Check and everything after it wait (§4.2 "Amounts and dates are
 never invented"). The status bar shows the node state's name. On every screen but the
-Node screen, a state that shows "Retry" (every state but Synced and Not connected) also
-shows its text and "Retry" on the status bar, under the name (Brian's ruling B of
-2026-10-21 on the D23-8 fold's STOP 1); while the Node screen is open, the status bar
-shows the name only, since the screen shows the text and "Retry" itself [D24-E14]. The
+Node screen and Restore step 1, a state that shows "Retry" (every state but Synced and Not
+connected) also shows its text and "Retry" on the status bar, under the name (Brian's
+ruling B of 2026-10-21 on the D23-8 fold's STOP 1); while the Node screen or Restore step 1
+is shown, the status bar shows the name only, since the screen shows the text and "Retry"
+itself (both show the Node form, §4.2.1 "Layout", with the state's text and "Retry")
+[D24-E14, walk2 r1 I-2]. The
 tip a Check, a
 Mint, a Receive read or a Build uses is `getblockchaininfo`'s `blocks` (height) and
 `mediantime` (time), read by that job as its first call, which passed checks 5 to 7
@@ -3105,15 +3124,44 @@ value (a set id, a card digest, card strings, key records, paths, heights, amoun
 addresses, the signet challenge, the Node screen's Address), every state text and notice,
 amber or done (a node state's text, a step's state, the Connected line of §4.2.1, a job's
 text in place of its result), every refusal, and mr's panel text ("What mr printed",
-§4.1.1) can be selected and copied, with the mouse (press and drag) and with the keyboard
+§4.1.1) can be selected and copied, with the mouse (see "Mouse selection on a page that
+scrolls", below) and with the keyboard
 (Tab to the block, then the system's select-all and copy keys: Ctrl+A and Ctrl+C on Linux
 and Windows, Cmd+A and Cmd+C on macOS). Titles, intros, field labels, hints and button
-texts are not selectable. A field the holder types in is selectable already and stays as
+texts are not selectable. On the Node form (§4.2.1) the selectable blocks are exactly:
+Address's value, Sign in with's value, the line "Network: signet", the first-run line,
+Port's refusal, each remembered cookie-file path, the state's text, the Connected line and
+the signet challenge line; the field notes "Not used until you press Connect." and the
+running job's line are hints, not selectable. The status bar's state text is one
+selectable block; its state name is not. On every other round screen, a text that is not
+plainly one of the kinds above is a stop to Brian, not the implementer's choice [walk2 r1 I-3].
+A block keeps the font, size, colour and icon the text has today (an amber notice stays
+amber, with its icon; a body-font text stays body font); only the element under it
+changes [walk2 r1 I-3]. A field the holder types in is selectable already and stays as
 it is. Secret fields and secret displays (§10.1) are never selectable. A selectable block
 is one read-only text input holding all its lines: one Tab stop per block, never one per
-line (walk 1 I-1), with the focus ring while it is focused. The page scrolls to keep a
+line (walk 1 I-1), with the focus ring while it is focused. A block always shows its
+value: nothing the holder does changes its text [walk2 r1 C-1]. Slint 1.18.1's read-only
+`TextInput` still pastes on a middle-button click (Linux's primary selection:
+`i-slint-core` `items/text.rs` L954-968, `paste_clipboard` then `insert`, L1943-1987, with
+no read-only check), and that paste also cuts the text's binding, so a later value would
+never show. So every selectable block, the panel's text included, sets its text back to
+its value in its `edited` callback, and sets it again in a `changed` callback on its
+value; a plain `text:` binding alone is not enough. The page scrolls to keep a
 focused block in view, as the panel does; Tab and Shift+Tab leave a focused block like any
-control; the mouse wheel over a block scrolls the page as it does anywhere else. A summary
+control; the mouse wheel over a block scrolls the page as it does anywhere else.
+**Mouse selection on a page that scrolls** [walk2 r1 I-1]. Pages keep panning on a mouse drag
+(they have no scroll bars, and the holder scrolls by dragging: walk 2 W-12, W-32): on a
+page that can scroll, a press on a block that moves more than 8 px, in a direction the
+page scrolls, within half a second of the press pans the page and selects nothing, as on
+any other part of the page (Slint 1.18.1 `Flickable`, `i-slint-core` `items/flickable.rs`
+L382-386, L739-750, L797-816). A press held still for half a second and then dragged
+selects; a double-click selects a word and a triple-click a paragraph (`items/text.rs`
+L928-938); Tab to the block and the select-all key select all of it. On a page that cannot
+scroll, press and drag selects at once (`items/flickable.rs` L710-714). No page sets
+`mouse-drag-pan-enabled`. (PROVISIONAL owed-to-brian, P-18b: the alternative is that every
+round page sets `mouse-drag-pan-enabled: false`, so a drag always selects at once and the
+page scrolls only with the wheel and by Tab keeping a focused block in view.) A summary
 that a later erratum lays out in rows says itself how it is copied. (The scope, which
 texts are selectable, is PROVISIONAL owed-to-brian, P-18.)
 
@@ -4249,7 +4297,7 @@ Terms:
 | E38 | run at item 5, nothing missing, started from "Rescan the chain" | N's pending line cannot be written, or the file read back does not hold it alone (item 5c; "The pending line fails closed") [D24-E6, whole-diff r2 I1] | no run; no `rescanblockchain` | **Watching** (item 8) with the rescan offer and "Rescan the chain" (as row E11), and under the offer the refusal ("The pending line fails closed"); Continue enabled; §12.2 and §12.3 show amounts and addresses with the offer note | unchanged ("scanned" was not cleared) | unchanged; the scan record unchanged |
 | E39 | run at item 5, a descriptor missing | N's pending line cannot be written, or the file read back does not hold it alone (item 6; "The pending line fails closed") [D24-E6, whole-diff r2 I1] | no run; no `importdescriptors` | **Scan record unwritable**: the refusal ("The pending line fails closed"), with "Retry" (row E6); Continue disabled | unchanged ("scanned" was not cleared) | unchanged; the scan record unchanged |
 | E14 | run at item 6 | a result entry has `success` false | no run | **Import failed** (item 6), with "Try again" (row E6) | "scanned" stays cleared | unchanged |
-| E18 | a job other than a Connect runs | a reply of row R1, R2, R3 or R4, or row R12 or R13 (§4.2.1), to one of its calls (for R12 and R13, the cookie read before a call, or after item 7) | the job ends with no result (a run in progress ends; a Check gives none); the node state is Node not reachable (§4.2.1 row N6) | Node not reachable's text, in place of every amount and address, on the Node screen and on the status bar (while the Node screen is open, the status bar shows the state's name only, §4.2.1 [D24-E14]); the open Restore step shows its state with no step 5 or 6 results; a Minted card (§8.3) stays on screen; Send's fields stay as typed and a PSBT not yet saved is dropped | unchanged [D24-E6] (a run's import or rescan had already cleared "scanned" when it started) | steps 5 and 6's results cleared, as row E1: no kept results |
+| E18 | a job other than a Connect runs | a reply of row R1, R2, R3 or R4, or row R12 or R13 (§4.2.1), to one of its calls (for R12 and R13, the cookie read before a call, or after item 7) | the job ends with no result (a run in progress ends; a Check gives none); the node state is Node not reachable (§4.2.1 row N6) | Node not reachable's text, in place of every amount and address, on the Node screen and on the status bar (while the Node screen or Restore step 1 is shown, the status bar shows the state's name only, §4.2.1 [D24-E14, walk2 r1 I-2]); the open Restore step shows its state with no step 5 or 6 results; a Minted card (§8.3) stays on screen; Send's fields stay as typed and a PSBT not yet saved is dropped | unchanged [D24-E6] (a run's import or rescan had already cleared "scanned" when it started) | steps 5 and 6's results cleared, as row E1: no kept results |
 | E20 | run at item 3's `loadwallet` | a reply of row R6 | run in progress at item 4 | step 6's item texts | unchanged | unchanged |
 | E22 | run in progress | a reply of row R8 to one of its calls | no run | **Core refused**, with "Retry" (row E6) | unchanged | unchanged |
 | E23 | run in progress | a reply of row R11 to one of its calls | unchanged: the result is used and the next item runs | the item's own | unchanged | unchanged |
