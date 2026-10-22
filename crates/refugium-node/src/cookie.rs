@@ -192,8 +192,15 @@ pub fn default_cookie_file_remembered(
     env: &CookieEnv,
     exists: &dyn Fn(&Path) -> bool,
 ) -> PathBuf {
-    // RED stub: draft 24's rule, the remembered paths ignored.
-    let _ = (remembered, system_paths(os, env));
+    if let Some(p) = remembered.iter().find(|p| exists(p)) {
+        return p.clone();
+    }
+    if let Some(p) = system_paths(os, env).into_iter().find(|p| exists(p)) {
+        return p;
+    }
+    if let Some(p) = remembered.first() {
+        return p.clone();
+    }
     default_cookie_file(os, env, exists)
 }
 

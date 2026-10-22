@@ -22,15 +22,27 @@ pub fn parse(bytes: &[u8]) -> Vec<PathBuf> {
     let Ok(text) = std::str::from_utf8(bytes) else {
         return Vec::new();
     };
-    // RED stub: the first line skipped whatever it holds.
-    text.split('\n').skip(1).map(PathBuf::from).collect()
+    let mut lines = text.lines();
+    if lines.next() != Some(FIRST_LINE) {
+        return Vec::new();
+    }
+    let mut out: Vec<PathBuf> = Vec::new();
+    for line in lines {
+        if line.is_empty() || line.contains('\r') {
+            continue;
+        }
+        let p = PathBuf::from(line);
+        if !out.contains(&p) {
+            out.push(p);
+        }
+    }
+    out
 }
 
 /// The file's text: [`FIRST_LINE`] and each path, each followed by `\n`.
 /// Every path must be [`rememberable`].
 pub fn render(paths: &[PathBuf]) -> String {
-    // RED stub: no first line.
-    let mut out = String::new();
+    let mut out = format!("{FIRST_LINE}\n");
     for p in paths {
         out.push_str(&p.to_string_lossy());
         out.push('\n');
@@ -41,24 +53,26 @@ pub fn render(paths: &[PathBuf]) -> String {
 /// Whether a path can be remembered: valid UTF-8, holding neither `\n` nor
 /// `\r` (a line break in a path, D24-E32 (3)).
 pub fn rememberable(path: &Path) -> bool {
-    // RED stub: every path.
-    let _ = path;
-    true
+    path.to_str()
+        .is_some_and(|s| !s.contains('\n') && !s.contains('\r'))
 }
 
 /// Move `path` to the top of `list`, added if absent. False, the list
 /// unchanged, when the path is not [`rememberable`].
 pub fn remember(list: &mut Vec<PathBuf>, path: &Path) -> bool {
-    // RED stub: appended at the end.
-    list.push(path.to_path_buf());
+    if !rememberable(path) {
+        return false;
+    }
+    list.retain(|p| p != path);
+    list.insert(0, path.to_path_buf());
     true
 }
 
 /// Remove `path` from `list`; whether it was there.
 pub fn forget(list: &mut Vec<PathBuf>, path: &Path) -> bool {
-    // RED stub.
-    let _ = (list, path);
-    false
+    let before = list.len();
+    list.retain(|p| p != path);
+    list.len() != before
 }
 
 /// Where the list is kept between sessions.
@@ -93,8 +107,10 @@ impl PathStore for FileStore {
     /// Creates the folder when it is missing, writes `cookie-paths.tmp`
     /// beside the file, then renames it over `cookie-paths`. No lock.
     fn save(&self, paths: &[PathBuf]) -> std::io::Result<()> {
-        // RED stub: written in place, the folder not created.
-        std::fs::write(self.dir.join(FILE_NAME), render(paths))
+        std::fs::create_dir_all(&self.dir)?;
+        let tmp = self.dir.join(TMP_NAME);
+        std::fs::write(&tmp, render(paths))?;
+        std::fs::rename(&tmp, self.dir.join(FILE_NAME))
     }
 }
 

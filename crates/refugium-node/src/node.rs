@@ -330,10 +330,11 @@ impl Node {
     /// most recent first. The Cookie file field, when the holder has not
     /// edited it, shows the default `resolve` gives with them.
     pub fn load_remembered(&mut self, paths: Vec<PathBuf>, resolve: &dyn Fn() -> PathBuf) {
-        // RED stub: the field not re-resolved.
-        let _ = resolve;
         self.remembered_at_start = !paths.is_empty();
         self.remembered = paths;
+        if !self.cookie_edited {
+            self.cookie_text = resolve().display().to_string();
+        }
     }
 
     /// The remembered cookie files, most recent first.
@@ -344,14 +345,17 @@ impl Node {
     /// The list's rows: every remembered path other than the field's text
     /// (compared as paths, as [`Self::cookie_note`] compares).
     pub fn remembered_rows(&self) -> Vec<PathBuf> {
-        // RED stub: the whole list.
-        self.remembered.clone()
+        let field = PathBuf::from(&self.cookie_text);
+        self.remembered
+            .iter()
+            .filter(|p| **p != field)
+            .cloned()
+            .collect()
     }
 
     /// "Use this file": the path put in Cookie file as an edit.
     pub fn use_cookie_path(&mut self, path: &Path) {
-        // RED stub: not an edit.
-        self.cookie_text = path.display().to_string();
+        self.edit_cookie_file(&path.display().to_string());
     }
 
     /// "Forget": the path removed from the list; whether it was there.
@@ -363,9 +367,7 @@ impl Node {
     /// start and the start-up try gave Node not reachable with reason U1;
     /// it goes when the next Connect starts.
     pub fn first_run_line(&self) -> Option<&'static str> {
-        // RED stub.
-        let _ = self.first_run;
-        None
+        self.first_run.then_some(FIRST_RUN_LINE)
     }
 
     /// Moves each time the node's side clears Restore's steps 5 and 6
@@ -545,6 +547,8 @@ impl Node {
         let synced = out.state == NodeState::Synced;
         if synced {
             self.session_tip = out.tip;
+            // Its path moves to the top of the list (D24-E17).
+            crate::remembered::remember(&mut self.remembered, &ticket.values.cookie_file);
         }
         self.first_run = ticket.start_up
             && !self.remembered_at_start
@@ -561,7 +565,7 @@ impl Node {
         self.lock.release(ticket.token);
         AfterConnect {
             open_node_screen: start_up && !synced,
-            save_remembered: false,
+            save_remembered: synced,
         }
     }
 
