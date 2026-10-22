@@ -72,6 +72,13 @@ impl NodeHandle {
         f(&self.ctl.borrow().node)
     }
 
+    /// The remembered cookie files' store (UI §4.2.1 "Remembered cookie
+    /// files", D24-E17): read once, before the start-up try.
+    pub fn set_cookie_paths(&self, store: Box<dyn refugium_node::remembered::PathStore>) {
+        // RED stub: the store is not read.
+        let _ = store;
+    }
+
     /// Call `f` after every change of the node.
     pub fn on_change(&self, f: Rc<dyn Fn()>) {
         self.ctl.borrow_mut().listeners.push(f);

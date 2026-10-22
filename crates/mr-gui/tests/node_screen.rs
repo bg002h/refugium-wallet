@@ -18,6 +18,7 @@ use refugium_node::cookie::{CookieReadError, ReadKind};
 use refugium_node::core::{Failure, Method};
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock, SystemClock};
+use refugium_node::remembered::MemoryStore;
 use refugium_view::fixtures;
 use serde_json::json;
 use slint::{ComponentHandle, Timer, TimerMode};
@@ -29,9 +30,14 @@ fn now() -> u64 {
     SystemClock.now()
 }
 
-fn app_with(sc: &ScriptedCore) -> AppWindow {
+/// The testing backend, once per test binary.
+fn init() {
     static INIT: std::sync::Once = std::sync::Once::new();
     INIT.call_once(i_slint_backend_testing::init_integration_test_with_system_time);
+}
+
+fn app_with(sc: &ScriptedCore) -> AppWindow {
+    init();
     let app = AppWindow::new().unwrap();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 1400.0));
@@ -916,6 +922,31 @@ fn node_form_order() {
         in_column(&app, "Retry", Some(AccessibleRole::Button)).is_none(),
         "Synced: no Retry"
     );
+    drop(app);
+
+    // The first-run line above "Network: signet" (S4c).
+    let sc = ScriptedCore::new();
+    let app = app_with_store(&sc, None);
+    shell::start_up_connect(&app);
+    settle(&app);
+    let mut parts = FORM_TOP.to_vec();
+    parts.insert(1, (FIRST_RUN, None));
+    in_order(&app, &parts, "the first-run line");
+    drop(app);
+
+    // The list between Cookie file and Connect (S4c).
+    let d = tmp_dir("form-order-list");
+    let a = d.join(".cookie");
+    std::fs::write(&a, "__cookie__:aaaa").unwrap();
+    let b = d.join("gone").join(".cookie");
+    let b_s = b.display().to_string();
+    let store = MemoryStore::new(vec![a, b]);
+    let app = app_with_store(&ScriptedCore::new(), Some(&store));
+    open_node_screen(&app);
+    let mut parts = FORM_TOP.to_vec();
+    parts.insert(6, (HEADING, None));
+    parts.insert(7, (b_s.as_str(), Some(AccessibleRole::Text)));
+    in_order(&app, &parts, "the list");
 }
 
 #[test]
@@ -1110,4 +1141,221 @@ fn connect_secondary_while_synced() {
         Some(false),
         "Synced: a secondary button's ring"
     );
+}
+
+// ---- Walk-2 PR 1: remembered cookie files on screen (D24-E17) --------------
+
+const FIRST_RUN: &str = "Refugium needs your Bitcoin Core node, running on signet on this \
+                         computer. It did not find the node's cookie file where Bitcoin Core \
+                         keeps it by default.";
+const HEADING: &str = "Cookie files that worked before:";
+
+/// A window over `sc` whose node has `store` (when given) set before any
+/// start-up try, as `child.rs` sets it.
+fn app_with_store(sc: &ScriptedCore, store: Option<&MemoryStore>) -> AppWindow {
+    init();
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 1400.0));
+    let installed = shell::install_round(
+        &app,
+        fixtures::profiles(),
+        Box::new(sc.factory()),
+        Rc::new(InstantClock::new()),
+    );
+    if let Some(s) = store {
+        installed.node.set_cookie_paths(Box::new(s.clone()));
+    }
+    std::mem::forget(installed);
+    app.show().unwrap();
+    app
+}
+
+/// A fresh folder under the target's temporary directory.
+fn tmp_dir(name: &str) -> std::path::PathBuf {
+    let d = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("mr-gui-node-screen")
+        .join(format!("{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+#[test]
+fn node_screen_remembered_list() {
+    let d = tmp_dir("remembered-list");
+    let a = d.join("a").join(".cookie");
+    let b = d.join("b").join(".cookie");
+    std::fs::create_dir_all(a.parent().unwrap()).unwrap();
+    std::fs::write(&a, "__cookie__:aaaa").unwrap();
+    let (a_s, b_s) = (a.display().to_string(), b.display().to_string());
+    let store = MemoryStore::new(vec![a.clone(), b.clone()]);
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with_store(&sc, Some(&store));
+    shell::start_up_connect(&app);
+    settle(&app);
+    assert_eq!(status(&app), "Synced");
+    open_node_screen(&app);
+    assert_eq!(cookie_field(&app), a_s, "the most recent that exists");
+    // The heading, then one row: B.
+    let heading = in_column(&app, HEADING, None).expect("the heading");
+    let path_b = in_column(&app, &b_s, Some(AccessibleRole::Text)).expect("B's row");
+    assert!(rect(&path_b).1 > rect(&heading).1);
+    assert!(
+        in_column(&app, &a_s, Some(AccessibleRole::Text)).is_none(),
+        "no row for the field's path"
+    );
+    let use_b = by_role(&app, AccessibleRole::Button, &format!("Use {b_s}")).expect("Use B");
+    let forget_b =
+        by_role(&app, AccessibleRole::Button, &format!("Forget {b_s}")).expect("Forget B");
+    // The row's layout (D24-E32 (20)).
+    let (cx, _, cw, _) = rect(&column(&app));
+    let (px, py, pw, ph) = rect(&path_b);
+    assert!(
+        (pw - cw).abs() <= 0.5 && (px - cx).abs() <= 0.5,
+        "the path as wide as the column"
+    );
+    let (ux, uy, uw, _) = rect(&use_b);
+    let (fx, fy, _, _) = rect(&forget_b);
+    assert!(
+        uy >= py + ph && fy >= py + ph,
+        "both buttons under the path"
+    );
+    assert!(
+        (ux - cx).abs() <= 0.5,
+        "Use this file at the column's left edge"
+    );
+    assert!(ux + uw <= fx, "Use this file left of Forget");
+    // "Use this file": an edit, no call.
+    let events = sc.events().len();
+    use_b.invoke_accessible_default_action();
+    assert_eq!(cookie_field(&app), b_s);
+    assert_eq!(sc.events().len(), events, "Use this file: no call");
+    assert!(
+        in_column(&app, &a_s, Some(AccessibleRole::Text)).is_some(),
+        "the row now A"
+    );
+    assert!(in_column(&app, &b_s, Some(AccessibleRole::Text)).is_none());
+    assert!(
+        has_label(&app, NOT_USED),
+        "Synced at A: the note under Cookie file"
+    );
+    // While a Connect runs: both buttons disabled.
+    let release = sc.hold();
+    let sc = sc.synced(now());
+    by_role(&app, AccessibleRole::Button, "Connect")
+        .unwrap()
+        .invoke_accessible_default_action();
+    for label in [format!("Use {a_s}"), format!("Forget {a_s}")] {
+        let e = by_role(&app, AccessibleRole::Button, &label).expect(&label);
+        assert_eq!(
+            e.accessible_enabled(),
+            Some(false),
+            "{label} while a Connect runs"
+        );
+    }
+    release.send(()).unwrap();
+    settle(&app);
+    assert_eq!(status(&app), "Synced");
+    // "Forget" on A: no row, no heading, the store's last save [B].
+    let events = sc.events().len();
+    by_role(&app, AccessibleRole::Button, &format!("Forget {a_s}"))
+        .expect("Forget A")
+        .invoke_accessible_default_action();
+    assert!(in_column(&app, &a_s, Some(AccessibleRole::Text)).is_none());
+    assert!(in_column(&app, HEADING, None).is_none(), "no heading");
+    assert_eq!(store.saved().last().cloned(), Some(vec![b.clone()]));
+    assert_eq!(sc.events().len(), events, "Forget: no call");
+}
+
+#[test]
+fn node_screen_first_run_line() {
+    let sc = ScriptedCore::new();
+    let app = app_with_store(&sc, None);
+    shell::start_up_connect(&app);
+    settle(&app);
+    assert_eq!(route(&app), Route::Node);
+    let line = in_column(&app, FIRST_RUN, None).expect("the first-run line");
+    let net = in_column(&app, "Network: signet", None).unwrap();
+    assert!(rect(&line).1 < rect(&net).1, "above Network: signet");
+    to_restore_step_1(&app);
+    assert!(in_column(&app, FIRST_RUN, None).is_some(), "Restore step 1");
+    by_label(&app, "Back to start").invoke_accessible_default_action();
+    open_node_screen(&app);
+    // Retry: gone as soon as the Connect starts, and after it gives U1 again.
+    let release = sc.hold();
+    by_role(&app, AccessibleRole::Button, "Retry")
+        .unwrap()
+        .invoke_accessible_default_action();
+    assert!(app.global::<NodeBridge>().get_connecting());
+    assert!(!has_label(&app, FIRST_RUN), "gone while the Connect runs");
+    release.send(()).unwrap();
+    settle(&app);
+    assert_eq!(status(&app), "Node not reachable");
+    assert!(!has_label(&app, FIRST_RUN), "still gone after U1 again");
+}
+
+/// Every accessible label on screen, in order.
+fn labels(app: &AppWindow) -> Vec<String> {
+    common::dump(app).into_iter().map(|n| n.label).collect()
+}
+
+#[test]
+fn node_screen_reads_store_once() {
+    let d = tmp_dir("reads-store-once");
+    let p = d.join(".cookie");
+    std::fs::write(&p, "__cookie__:aaaa").unwrap();
+    let q = d.join("q.cookie");
+    // The start-up try and two Connects, all Synced at `p`; then a Synced
+    // Connect at `q` and the field edited away, so both paths are rows.
+    let run = |fail: bool| {
+        let store = MemoryStore::new(vec![p.clone()]);
+        store.fail_saves(fail);
+        let sc = ScriptedCore::new().synced(now());
+        let app = app_with_store(&sc, Some(&store));
+        assert_eq!(store.loads(), 1, "read at install");
+        shell::start_up_connect(&app);
+        settle(&app);
+        open_node_screen(&app);
+        assert_eq!(cookie_field(&app), p.display().to_string());
+        for _ in 0..2 {
+            let _ = sc.clone().synced(now());
+            connect_now(&app);
+            assert_eq!(status(&app), "Synced");
+        }
+        assert_eq!(store.loads(), 1, "read once");
+        assert_eq!(store.saved().len(), 3, "each Synced Connect saves");
+        (store, sc, app)
+    };
+    let (store, sc, app) = run(false);
+    sc.clear();
+    sc.cookie("__cookie__:aaaa");
+    sc.fail(Method::GetNetworkInfo, Failure::NoReply);
+    connect_now(&app);
+    assert_eq!(status(&app), "Node not reachable");
+    assert_eq!(store.saved().len(), 3, "no save after Node not reachable");
+    assert_eq!(store.loads(), 1);
+    drop(app);
+    // A store that cannot be written: nothing is said, and the list in
+    // memory still has the new path on top.
+    let then = |sc: &ScriptedCore, app: &AppWindow| {
+        let field = by_role(app, AccessibleRole::TextInput, "Cookie file").unwrap();
+        field.set_accessible_value(q.display().to_string());
+        let _ = sc.clone().synced(now());
+        connect_now(app);
+        assert_eq!(status(app), "Synced");
+        by_role(app, AccessibleRole::TextInput, "Cookie file")
+            .unwrap()
+            .set_accessible_value("/other");
+    };
+    let (_, ok_sc, ok_app) = run(false);
+    then(&ok_sc, &ok_app);
+    let (failing, fail_sc, fail_app) = run(true);
+    then(&fail_sc, &fail_app);
+    assert_eq!(labels(&fail_app), labels(&ok_app), "no new text");
+    assert_eq!(failing.saved().len(), 4, "the saves were tried");
+    let (qs, ps) = (q.display().to_string(), p.display().to_string());
+    let yq = rect(&in_column(&fail_app, &qs, Some(AccessibleRole::Text)).expect("q's row")).1;
+    let yp = rect(&in_column(&fail_app, &ps, Some(AccessibleRole::Text)).expect("p's row")).1;
+    assert!(yq < yp, "the new path on top");
 }

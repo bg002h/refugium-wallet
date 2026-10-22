@@ -610,6 +610,14 @@ impl ConfigOs {
     }
 }
 
+/// Refugium's config folder, the scan record's folder (UI §4.2.1
+/// "Remembered cookie files", R-5). `None` when the variable it needs is
+/// unset.
+pub fn config_dir(_os: ConfigOs, env: &ConfigEnv) -> Option<PathBuf> {
+    // RED stub: a folder of its own.
+    Some(PathBuf::from(env.home.as_ref()?).join(".refugium"))
+}
+
 /// The scan record's path (ratified, Brian 2026-10-21 ratification batch):
 /// Unix `$XDG_CONFIG_HOME/refugium/`
 /// (else `~/.config/refugium/`), macOS `~/Library/Application
