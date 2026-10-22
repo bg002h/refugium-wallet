@@ -117,3 +117,7 @@ S8	create_step3_page_on_screen	(cards-hidden-waiting) "Other Refugium cards" gon
 S8	create_step3_page_on_screen	(path-in-block) "Path:" inside `create-seat-path`'s text	"Path:" (Plex Sans 14 px `text-muted`, not a block) and, 8 px to its right
 S8	create_step3_page_on_screen	`OtherCards` drawn only beside the paths	still the page's last elements (D24-E33 (11))
 S8	create_step3_page_on_screen	put inside `create-seat-path`'s text	the path `m/270028'/1'/0'` (`create-seat-path`, Plex Mono 14 px, the path alone
+S4	round_type_roles	`create-card` left at `Theme.body-min`	Create step 4's card strings Plex Mono 15 px
+S4	create_page_heads_on_screen	`NodeForm` with 20 px under its title whatever `kicker`	Restore step 1: the title "Node"'s bottom to the next element's top 26 px
+S4	round_blocks_keep_their_look	`signin-value` with `font-family: Theme.mono`	LOOKS row `node-signin` names element `signin-value`: `SelectableText`, `Theme.body`
+S7	round_type_roles	(token-shown) the token `Text` kept	with "Create step 2" included

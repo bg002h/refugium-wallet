@@ -10,8 +10,8 @@ implementer would otherwise choose (types, functions, files, components, bridge
 properties). Where the plan and the spec disagree, the spec wins and the plan is the
 defect. The points the plan's author found the spec left open (OP-1 to OP-17) are
 decided by spec erratum D24-E33 (PROVISIONAL owed-to-brian); "Open points, decided by
-D24-E33" maps each to its item and its rows. Any other open point the implementer finds
-is a STOP.
+D24-E33" maps each to its item and its rows, and names the one point review r1's fold
+left open (D24-E33 (18)). Any other open point the implementer finds is a STOP.
 
 **Starts from.** refugium-wallet main d6643a1 (PR 51, the walk-2 PR 2 spec; reviewed
 r1 to r3, 0 C / 0 I at r3; walk-2 PR 1's build is in it). mnemonic-refugium is not
@@ -78,10 +78,10 @@ switch column is where the build keeps each, so a later ruling is one place.
 | P-21 | S3, S5 | `CreateModel::action_bar` and the `ActionBar` component |
 | D24-E33 (1) | S4 | `Footer` in `ui/shell.slint`: the state name's `font-family` and `font-weight` by `round` |
 | D24-E33 (2) | S4, S7 | `SelectableNotice`'s `font-size` default (`Theme.body-min`) and each instance's `font-size: Theme.body-size` |
-| D24-E33 (3) | S4 | none: Restore step 2's `GuardedField` keeps its `Theme.body-min` |
+| D24-E33 (3) | S4 | Restore step 2's `GuardedField` keeps its `Theme.body-min`; `create-card`'s `font-size: Theme.body-size` in `ui/round/create.slint` |
 | D24-E33 (4) | S4 | none: `RailBody` and `Disc` in `ui/wizard/parts.slint` keep their looks |
 | D24-E33 (5) | S4, S6 | `PageIntro`'s and `ShapeCard`'s blurb's `line-height-factor` |
-| D24-E33 (6) | S4 | `StepHead`'s gap under a title with no intro |
+| D24-E33 (6) | S4 | `StepHead`'s gap under a title with no intro; `NodeForm`'s head's `padding-bottom` (6 px when `kicker` is not empty) |
 | D24-E33 (7) | S3 | `refugium_view::create::cards::preset_card`'s `spoken` |
 | D24-E33 (8) | S1, S7 | `CreateModel`'s kept `HeirCard::Executor(Some(id))` and `create_round.rs`'s mode pills and `CrRow.mode-line` |
 | D24-E33 (9) | S1, S7 | `CreateModel::seat_choices`' `reason` and `CrSeat.disabled-reasons` |
@@ -93,6 +93,7 @@ switch column is where the build keeps each, so a later ruling is one place.
 | D24-E33 (15) | S4 | `MrPanel`'s title (`SectionTitle`) |
 | D24-E33 (16) | S1, S7 | `CreateModel::choose_seat_seed` on the seat's own letter |
 | D24-E33 (17) | S4 | `create-plate-plan`'s `font-family` in `ui/round/create.slint` |
+| D24-E33 (18) | S4 | none: `TickBox`'s check mark `Text` in `ui/round/create.slint` keeps its look; `round_type_roles`' list of other looks |
 
 ## Readings adopted (cited; not choices)
 
@@ -113,10 +114,12 @@ switch column is where the build keeps each, so a later ruling is one place.
   titles and have no kicker; their texts are otherwise unchanged": on those four
   screens only the title changes, plus the two texts §5.2 names there by face: the Node
   form's Sign in with value and the status bar's state name. Sign in with's value keeps
-  its size (`Theme.body-size`) and weight and takes Plex Sans. The status bar's state
+  its size (`Theme.body-size`) and weight and takes Plex Sans (its own `SelectableText`,
+  `signin-value`, "Names"). The status bar's state
   name takes §5.2's row ("Status bar state name": Plex Sans, 14 px, 500, `text`). The
   Node form is one component (`NodeForm`), so on Restore step 1 it is the same: only its
-  title (and the kicker above it, §12.1) changes there.
+  title, the kicker above it and the 26 px under the title (§12.1, D24-E33 (6)) change
+  there; the Node screen keeps its 20 px.
 - **R-5** Create step 2's Name field: only its face changes ("is Plex Sans"); its size
   stays every field's (`Theme.body-min`).
 - **R-6** A row with no role is not an Executor's, so "every row but an Executor's has
@@ -151,8 +154,11 @@ switch column is where the build keeps each, so a later ruling is one place.
 The plan's author found these points open in the spec; spec erratum D24-E33 decides each
 (PROVISIONAL owed-to-brian, FOLLOWUPS `walk2-fix-provisional` lines "OP-n [PR 2, …]";
 record `design/agent-reports/walk2-pr2-plan-decide.md`). Each line names the item, the
-steps that build it and the rows that test it. A point found during the build that is
-not here is a STOP.
+steps that build it and the rows that test it. Review r1's fold left one more point open,
+decided by D24-E33 (18) (S4; FOLLOWUPS `walk2-fix-provisional` line "R1-1 [PR 2, …]";
+record `design/agent-reports/walk2-pr2-plan-r1-fold.md`): a tick's check mark keeps its
+look, Plex Sans 14 px 400 `on-frost`; row `round_type_roles`. A point found during the
+build that is not here is a STOP.
 
 - **OP-1** → D24-E33 (1) (S4): the status bar's state name Plex Sans 14 px 500 `text` on
   this round's screens (`Footer` with `round`); the stand-in shell's footer keeps Plex
@@ -350,7 +356,9 @@ not here is a STOP.
   and `create-seat-path`, a `SelectableText` holding the path alone (D24-E33 (12)).
   `OtherCards` is `Step3`'s last child in every state of the path line (D24-E33 (11)).
   `ShapeCard`'s blurb `line-height-factor: 1.5 / 1.3` (D24-E33 (5)). `create-plate-plan`
-  sets `font-family: Theme.body` (D24-E33 (17)). `PersonCard`'s mode line shows
+  sets `font-family: Theme.body` (D24-E33 (17)). `create-card` (step 4's card strings)
+  sets `font-size: Theme.body-size` (§5.2 "card strings 15 px", D24-E33 (3)). `TickBox`'s
+  check mark `Text` is unchanged (D24-E33 (18)). `PersonCard`'s mode line shows
   `CrRow.mode-line`, which `create_round.rs` fills with the chosen mode pill's line and
   leaves empty when no pill is chosen (D24-E33 (8)); `SeatPicker` shows
   `CrSeat.disabled-reasons`, the `reason`s of the seat's disabled choices in letter
@@ -359,8 +367,14 @@ not here is a STOP.
   with their rail titles, step 1 through `NodeForm`'s new `in property <string> kicker`
   and `kicker-spoken` (empty on the Node screen: no kicker there); `Section` goes.
   `node.slint`'s "Node" title, `balance.slint`'s and `send.slint`'s `Section` titles
-  become `PageTitle`s; `ShownValue` gains `in property <string> value-family:
-  Theme.mono`, `Theme.body` on Sign in with (R-4); `shell.slint`'s `Footer` state name
+  become `PageTitle`s. `NodeForm` puts 26 px under its title when `kicker` is not empty
+  (Restore step 1, D24-E33 (6)) and 20 px otherwise (the Node screen keeps its look): the
+  kicker and the title sit in one `VerticalLayout` (`spacing: 8px`, `padding-bottom:
+  root.kicker != "" ? 6px : 0px`) inside `NodeColumn`'s 20 px spacing. `ShownValue` is
+  unchanged (Address). Sign in with is no longer a `ShownValue` (R-4): `node-signin :=
+  VerticalLayout { spacing: 6px; }` holding the same label `Text` as `ShownValue`'s and
+  `signin-value := SelectableText { text: "Cookie file"; font-family: Theme.body;
+  font-size: Theme.body-size; color: Theme.text; min-width: 0px; }`. `shell.slint`'s `Footer` state name
   takes `font-family: root.round ? Theme.body : Theme.mono` and `font-weight: root.round
   ? 500 : 400` (D24-E33 (1)). Restore step 2's "Card strings" `GuardedField` and the
   rail's `RailBody` and `Disc` keep their looks (D24-E33 (3), (4)).
@@ -419,6 +433,7 @@ new row replaces it; goldens are re-blessed only when changed, in their own comm
 - grep `invoke_set_sibling(true)`, in `crates/mr-gui/tests`
 - grep `("frost", &["on-frost"])`, in `crates/mr-gui/tests`
 - grep `font-size: 20px`, in `crates/mr-gui/ui/round`
+- grep `"create-card"`, in `crates/mr-gui/tests`
 
 | File | Hits | Grep | Rule |
 |---|---|---|---|
@@ -427,7 +442,7 @@ new row replaces it; goldens are re-blessed only when changed, in their own comm
 | `crates/mr-gui/tests/node_screen.rs` | 2 | G1 | S7 RED: F-2's bridge half |
 | `crates/mr-gui/tests/round_screens.rs` | 2 | G1 | S7 RED: F-2's bridge half |
 | `crates/refugium-view/src/create/mod.rs` | 1 | G1 | S1 GREEN: replaced by `choose_seat_seed` |
-| `crates/refugium-view/tests/create_round.rs` | 15 | G1 | S1 RED: F-2; `create_step2_letter_field` deleted, replaced by `step2_seat_choices`; `create_step2_complete` deleted, replaced by `step2_gate_order`; `create_key_cleared_on_letter_change` and `create_cleared_text_lifetime` and `create_change_after_minted`'s "step 2 letter" case first tick the new letter in the kit F-2 names |
+| `crates/refugium-view/tests/create_round.rs` | 15 | G1 | S1 RED: F-2; `create_step2_letter_field` deleted, replaced by `step2_seat_choices`; `create_step2_complete` deleted, replaced by `step2_gate_order`; `create_key_cleared_on_letter_change` and `create_cleared_text_lifetime` and `create_change_after_minted`'s "step 2 letter" case first tick the new letter in the kit F-2 names; `create_step2_seat_map`: after `choose_preset`, `m.set_level(Level::Advanced)` first, then ticks B and F in the start row's kit and P in a second row's (role Heir) before the seats; the letters upper case; expected `seat_map` "B,B,F,P" unchanged; `create_step3_path_line`: before the step 1 change, `m.set_level(Level::Advanced)`; the Co-signer row with F is added and ticked before the seats loop, and the loop calls `assert!(m.choose_seat_seed(seat, l))` with 'B', 'B', 'F', 'P'; the rest unchanged (Advanced is what the fixture already means: B on two seats is the same-seed shape) |
 | `crates/refugium-view/tests/watch_support/mod.rs` | 2 | G1 | S1 RED: F-2 |
 | `crates/mr-gui/src/create_round.rs` | 1 | G2 | S1 GREEN: `letter-hint` set from `LETTER_HELP` (S7 renames the property `letter-help`) |
 | `crates/refugium-view/src/create/mod.rs` | 1 | G2 | S1 GREEN: `texts()` lists `LETTER_HELP` |
@@ -447,7 +462,7 @@ new row replaces it; goldens are re-blessed only when changed, in their own comm
 | `crates/refugium-view/tests/create_round.rs` | 5 | G8 | S1 RED: F-1 |
 | `crates/refugium-view/tests/watch_support/mod.rs` | 1 | G8 | S1 RED: F-1 |
 | `crates/mr-gui/tests/round_screens.rs` | 1 | G9 | S4 RED: F-5 (`walk1_n1_steps_open_at_top`, row below) |
-| `crates/mr-gui/tests/round_screens.rs` | 2 | G10 | S4 RED: `round_blocks_keep_their_look`'s `node-signin` look is Plex Sans (R-4; row below) |
+| `crates/mr-gui/tests/round_screens.rs` | 2 | G10 | S4 RED: `round_blocks_keep_their_look`'s LOOKS row `node-signin` names element `signin-value`, Plex Sans (R-4; row below); the selectable-blocks list unchanged |
 | `crates/mr-gui/tests/round_screens.rs` | 3 | G11 | S7 RED: `round_screens_selectable_blocks`' step 2 expectation (row below): no `create-letter-refusal`; `create-gate-notice` and `create-cleared-notice` |
 | `crates/mr-gui/ui/round/create.slint` | 1 | G11 | S7 GREEN: gone with the letter field |
 | `crates/mr-gui/src/create_round.rs` | 1 | G12 | S7 GREEN: `CrSeat.letter-label` gone |
@@ -464,6 +479,7 @@ new row replaces it; goldens are re-blessed only when changed, in their own comm
 | `crates/mr-gui/ui/round/create.slint` | 1 | G17 | S4 GREEN: `Section` goes (`StepHead`) |
 | `crates/mr-gui/ui/round/restore.slint` | 1 | G17 | S4 GREEN: `Section` goes (`StepHead`) |
 | `crates/mr-gui/ui/round/send.slint` | 1 | G17 | S4 GREEN: its `Section` becomes `PageTitle` |
+| `crates/mr-gui/tests/round_screens.rs` | 3 | G18 | S4 RED: `round_blocks_keep_their_look`'s LOOKS row `create-card` takes `Theme.body-size` (D24-E33 (3); row below); the selectable-blocks list unchanged |
 
 Rules for what the greps cannot list (each change is named in its RED commit's
 message):
@@ -604,7 +620,7 @@ heads, rail, bar, cards: model` (items 1, 3 and 4 close at S4, S5, S6).
 
 ### S4. Numerals, kickers, page heads, type roles, the status bar (D24-E18, D24-E19)
 
-Cites R-4, R-5 and D24-E33 (1) to (6), (15) and (17). Spec: §5.1's
+Cites R-4, R-5 and D24-E33 (1) to (6), (15), (17) and (18). Spec: §5.1's
 `text-muted` row, §5.2 "Type roles", §8.3 "Numerals" and "Each step's page", §12.1's
 rail paragraph. Fixture rule F-5 applies in this RED commit; `fonts.rs`'s helpers move
 to `tests/common/mod.rs` ("Test seams").
@@ -615,11 +631,11 @@ RED, `crates/mr-gui/tests/round_screens.rs`:
 |---|---|---|---|
 | `round_rail_roman_discs` | Roman discs; the rail still spoken in Arabic | in the tour's "Create step 2" and "Restore step 2" windows: the rail's disc texts top to bottom "I" to "IX" (Create; the disabled 6 to 9 too) and "I" to "VI" (Restore); each step's accessible label starts "Step <n>, <title>, <state>" with Arabic `n` ("Step 2, People and roles, current step" on Create, which S5 extends with its status; "Step 2, Card, current step" on Restore) | (arabic-disc) disc text "1"; (spoken-roman) "Step II, People and roles, current step" |
 | `round_step_kickers` | each step page's kicker, spoken; none on the four other screens | Create steps 1 to 5 and Restore steps 1 to 6 (the tour's windows, Restore step 1 opened from the rail): exactly one `StepKicker`, its text `kicker(n)` and accessible label `kicker_spoken(n)`, above the `PageTitle` (smaller y) and no other text of the step page above it; on Restore step 1 the title "Node"; the Node screen (both tour windows), Balance, Receive and Send: no `StepKicker` | (kicker-on-node-screen) a kicker on the Node screen; (spoken-text) the label "STEP II OF IX" |
-| `create_page_heads_on_screen` | the page head's texts and spacing | at 1890 x 1400, each Create step: the `PageTitle`'s text `page_title(n)`, the `PageIntro`'s `page_intro(n)`; the kicker's bottom to the title's top 8 px (0.5), the title's bottom to the intro's top 8 px, the intro's bottom to the next element's top 26 px; the intro at most 680 px wide; its `line-height-factor` 1.55 / 1.3 (± 0.001, D24-E33 (5)); each Restore step 2 to 6: the title its rail title, no `PageIntro`, the title's bottom to the next element's top 26 px (D24-E33 (6)) | (intro-full-width) an intro as wide as the column; (rail-title) "Setup" as step 1's title; (factor-as-written) the intro's `line-height-factor` 1.55; (restore-gap-18) 18 px under Restore's title |
-| `round_type_roles` | §5.2's roles on the round's screens and the status bar; R-4, R-5 | each screen of the tour (and Restore step 1): the kicker's look Plex Sans 12 px 400, letter spacing 2.16 px, `#8FA8C8`; every `PageTitle` (Create, Restore, Node, Balance, Receive, Send) Cinzel 34 px 600, 1.36 px, `text`; every `PageIntro` Plex Sans 15 px 400, `text-muted`; the section titles "What mr printed" (on Create, Restore, Balance, Receive and Send: D24-E33 (15)), "Export each seat's key at this path", "This Mint was refused", "Kits" and "Closing checklist" Cinzel 19 px 600, 0.57 px; Create step 4's card strings Plex Mono 15 px; Restore step 2's "Card strings" field text Plex Mono 14 px (D24-E33 (3)); step 2's Name field's text Plex Sans; the Node form's "Cookie file" (Sign in with) Plex Sans at `body-size`; the status bar's state name Plex Sans 14 px 500 `text`; in the shot `dashboard-overview-signet` of `mr_gui::screenshot::render_all_with` (the stand-in shell, `round: false`) the footer's label Plex Mono 14 px 400 (D24-E33 (1)); and on Create and Restore (but the Node form on Restore step 1, R-4) every text item's look is a row of §5.2's table, a look §8.3 gives (the "Selected" chip, the glance card's column headers, a card's path lines in the body role at 14 px), the Name field's text (Plex Sans 14 px, R-5), an amber notice's (`amber`; `body-size` for the running job's text, the Minted text, an interrupted result and an amber result line, `body-min` for every other: D24-E33 (2)), step 5's "<token>: <name>" block's (Plex Sans 14 px 400 `text`: D24-E33 (17)), or one of: the rail's numerals (Cinzel 700 12 px) and titles (Plex Sans 14 px, 600 on the current step, 400 otherwise: D24-E33 (4)), button labels, the header's and the status bar's other texts | (section-20) Restore's titles left at 20 px; (mono-name) the Name field in Plex Mono; (mono-status) the state name in Plex Mono; (muted-kicker) the kicker `text-muted`; (panel-18) "What mr printed" at 18 px; (footer-all-sans) the stand-in footer's label in Plex Sans; (strings-15) the "Card strings" field at 15 px; (rail-label-role) the rail's titles `text-muted` 400 on the current step; (mono-plate-plan) the "<token>: <name>" block in Plex Mono |
+| `create_page_heads_on_screen` | the page head's texts and spacing | at 1890 x 1400, each Create step: the `PageTitle`'s text `page_title(n)`, the `PageIntro`'s `page_intro(n)`; the kicker's bottom to the title's top 8 px (0.5), the title's bottom to the intro's top 8 px, the intro's bottom to the next element's top 26 px; the intro at most 680 px wide; its `line-height-factor` 1.55 / 1.3 (± 0.001, D24-E33 (5)); each Restore step 2 to 6: the title its rail title, no `PageIntro`, the title's bottom to the next element's top 26 px (D24-E33 (6)); Restore step 1: the title "Node"'s bottom to the next element's top 26 px; the Node screen (both tour windows): 20 px (D24-E33 (6), R-4) | (intro-full-width) an intro as wide as the column; (rail-title) "Setup" as step 1's title; (factor-as-written) the intro's `line-height-factor` 1.55; (restore-gap-18) 18 px under Restore's title |
+| `round_type_roles` | §5.2's roles on the round's screens and the status bar; R-4, R-5 | each screen of the tour (and Restore step 1): the kicker's look Plex Sans 12 px 400, letter spacing 2.16 px, `#8FA8C8`; every `PageTitle` (Create, Restore, Node, Balance, Receive, Send) Cinzel 34 px 600, 1.36 px, `text`; every `PageIntro` Plex Sans 15 px 400, `text-muted`; the section titles "What mr printed" (on Create, Restore, Balance, Receive and Send: D24-E33 (15)), "Export each seat's key at this path", "This Mint was refused", "Kits" and "Closing checklist" Cinzel 19 px 600, 0.57 px; Create step 4's card strings Plex Mono 15 px; Restore step 2's "Card strings" field text Plex Mono 14 px (D24-E33 (3)); step 2's Name field's text Plex Sans; the Node form's "Cookie file" (Sign in with) Plex Sans at `body-size`; the status bar's state name Plex Sans 14 px 500 `text`; in the shot `dashboard-overview-signet` of `mr_gui::screenshot::render_all_with` (the stand-in shell, `round: false`) the footer's label Plex Mono 14 px 400 (D24-E33 (1)); and on Create and Restore (but the Node form on Restore step 1, R-4) every text item's look is a row of §5.2's table, a look §8.3 gives (the "Selected" chip, the glance card's column headers, a card's path lines in the body role at 14 px), the Name field's text (Plex Sans 14 px, R-5), an amber notice's (`amber`; `body-size` for the running job's text, the Minted text, an interrupted result and an amber result line, `body-min` for every other: D24-E33 (2)), step 5's "<token>: <name>" block's (Plex Sans 14 px 400 `text`: D24-E33 (17)), or one of: the rail's numerals (Cinzel 700 12 px) and titles (Plex Sans 14 px, 600 on the current step, 400 otherwise: D24-E33 (4)), button labels, the header's and the status bar's other texts, a tick's check mark (Plex Sans 14 px 400 `on-frost`: D24-E33 (18)); no text item whose colour is fully transparent is checked (`PanelRow`'s layout copy, never drawn); at S4 this part skips the window "Create step 2" (its row token goes at S7) | (section-20) Restore's titles left at 20 px; (mono-name) the Name field in Plex Mono; (mono-status) the state name in Plex Mono; (muted-kicker) the kicker `text-muted`; (panel-18) "What mr printed" at 18 px; (footer-all-sans) the stand-in footer's label in Plex Sans; (strings-15) the "Card strings" field at 15 px; (rail-label-role) the rail's titles `text-muted` 400 on the current step; (mono-plate-plan) the "<token>: <name>" block in Plex Mono |
 | `round_screens_fonts` | G-18 on the round's screens ("the font test walks the round screens") | every text item of every tour window is drawn from one of the app's own faces, every character in that face's cmap (`common::face_for`, as `fonts.rs`) | a text asking for a family the app does not ship |
 | `walk1_n1_steps_open_at_top` | (rewritten) F-5 | as today with F-5's `step_heading` and `opens_at_top`, Create's titles the page titles | |
-| `round_blocks_keep_their_look` | (rewritten) R-4, D24-E33 (2) and (17) | `node-signin`'s look Plex Sans, `body-size`, `text`; the amber notices' sizes as today (D24-E33 (2)); `create-plate-plan` Plex Sans, `body-min`, `text` (D24-E33 (17)) | |
+| `round_blocks_keep_their_look` | (rewritten) R-4, D24-E33 (2), (3) and (17) | LOOKS row `node-signin` names element `signin-value`: `SelectableText`, `Theme.body`, `Theme.body-size`, `Theme.text`; `node-address` unchanged (`value-block`, `Theme.mono`); `create-card` Plex Mono, `body-size`, `text` (D24-E33 (3)); the amber notices' sizes as today (D24-E33 (2)); `create-plate-plan` Plex Sans, `body-min`, `text` (D24-E33 (17)) | |
 
 Build mutants (S4 GREEN): `CrRail.numeral` filled with the number
 (`round_rail_roman_discs`); `NodeForm` drawing its kicker whatever `kicker` holds
@@ -631,7 +647,10 @@ Build mutants (S4 GREEN): `CrRail.numeral` filled with the number
 `Theme.mono`, and the `Footer` state name `Theme.body` whatever `round`, and
 `create-plate-plan` left `Theme.mono`, and Restore's "Card strings" field at
 `Theme.body-size` (`round_type_roles`, each alone); `StepKicker` with `font-family:
-"Inter"` (`round_screens_fonts`).
+"Inter"` (`round_screens_fonts`); `create-card` left at `Theme.body-min`
+(`round_type_roles`); `NodeForm` with 20 px under its title whatever `kicker`
+(`create_page_heads_on_screen`); `signin-value` with `font-family: Theme.mono`
+(`round_blocks_keep_their_look`).
 
 Filter: `cargo nextest run --locked -p mr-gui -E 'test(=round_rail_roman_discs) | test(=round_step_kickers) | test(=create_page_heads_on_screen) | test(=round_type_roles) | test(=round_screens_fonts) | test(=walk1_n1_steps_open_at_top) | test(=round_blocks_keep_their_look)'` (7 rows).
 
@@ -721,6 +740,7 @@ RED, `crates/mr-gui/tests/round_screens.rs`:
 |---|---|---|---|
 | `round_screens_selectable_blocks` | (rewritten) step 2's blocks | step 2: `create-gate-notice` per notice and `create-cleared-notice` when shown; no `create-letter-refusal`; the glance card, the help, the table, the mode lines and the seat blocks' texts are not blocks | |
 | `round_blocks_keep_their_look` | (rewritten) the new ids | `create-gate-notice` and `create-cleared-notice`: amber notice, `body-min` (D24-E33 (2)); `create-letter-refusal` gone | |
+| `round_type_roles` | (rewritten) the list part walks "Create step 2" too | as S4's, with "Create step 2" included | (token-shown) the token `Text` kept |
 
 Build mutants (S7 GREEN): `GlanceCard` below the seat blocks (`create_step2_page_order`);
 the glance cells as `SelectableText`, and `GlanceCard`'s columns equal quarters
@@ -733,7 +753,7 @@ shown on an Executor row, and Remove an `IceButton`, and the role pills in a
 (`create_step2_gate_on_screen`); the notice drawn only by `Step2`
 (`create_cleared_notice_on_screen`).
 
-Filter: `cargo nextest run --locked -p mr-gui -E 'test(=create_step2_page_order) | test(=create_step2_glance_on_screen) | test(=create_step2_rows_on_screen) | test(=create_step2_letter_table_disclosure) | test(=create_step2_seat_pickers_on_screen) | test(=create_step2_gate_on_screen) | test(=create_cleared_notice_on_screen) | test(=stop_8_inputs_disabled_during_mint) | test(=round_screens_selectable_blocks) | test(=round_blocks_keep_their_look)'` (10 rows).
+Filter: `cargo nextest run --locked -p mr-gui -E 'test(=create_step2_page_order) | test(=create_step2_glance_on_screen) | test(=create_step2_rows_on_screen) | test(=create_step2_letter_table_disclosure) | test(=create_step2_seat_pickers_on_screen) | test(=create_step2_gate_on_screen) | test(=create_cleared_notice_on_screen) | test(=stop_8_inputs_disabled_during_mint) | test(=round_screens_selectable_blocks) | test(=round_blocks_keep_their_look) | test(=round_type_roles)'` (11 rows).
 
 Commits: `RED(S7): step 2's page`; `GREEN(S7): step 2's page`, closes build impact 5.
 

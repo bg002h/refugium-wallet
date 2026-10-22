@@ -92,8 +92,8 @@ broken provisional-missing '| P-8c | S1 |' '| P-8x | S1 |' \
   "provisional: no row for ['P-8c']"
 broken e33-uncited 'Cites R-7 and D24-E33 (11) and (12).' 'Cites R-7 and D24-E33 (11).' \
   "e33: OP-12 → D24-E33 (12) names S8, whose opening paragraph does not cite it"
-broken e33-cite-missing '**OP-17** → D24-E33 (17) (S4)' '**OP-17** → D24-E33 (18) (S4)' \
-  "e33: the plan cites D24-E33 (18), which the spec's D24-E33 does not hold"
+broken e33-cite-missing '**OP-17** → D24-E33 (17) (S4)' '**OP-17** → D24-E33 (19) (S4)' \
+  "e33: the plan cites D24-E33 (19), which the spec's D24-E33 does not hold"
 broken e33-row-mutant-unnamed '(spoken-no-heir-note) `spoken` without the heir-1 line; ' '' \
   "step1_preset_cards: the row's Catches cell does not name mutant 'spoken-no-heir-note'"
 broken e33-model-value-moved '(a step 1 change; both key fields show the Cleared text, none holds text) → still' '(a step 1 change) → still' \
@@ -107,6 +107,21 @@ broken existing-row-missing '| `crates/mr-gui/tests/round_screens.rs` | 1 | G16 
   "existing G16 ('(\"frost\", &[\"on-frost\"])'): tree"
 broken catches-unwitnessed '(typed-field) the letter field still there; ' '(typed-field) the letter field still there; (pills-unspoken) the pills spoken by their labels; ' \
   "S7 create_step2_seat_pickers_on_screen: Catches item '(pills-unspoken)"
+# Review r1's fold: item (18), the S7 round_type_roles row, the new build mutants, G18.
+broken r1-e33-fold-unrowed '| D24-E33 (18) | S4 |' '| D24-E33 (x) | S4 |' \
+  "e33: D24-E33 (18) has no row in 'PROVISIONAL items'"
+broken r1-e33-fold-unnamed '"R1-1 [PR 2' '"R1-x [PR 2' \
+  "e33: 'Open points, decided by D24-E33' does not name D24-E33 (18) and its line R1-1"
+broken r1-filter-s7-short ' | test(=round_type_roles)'"'"'` (11 rows).' "'\` (11 rows)." \
+  "filters: S7's filter names ['round_type_roles'] unlike its tables"
+broken r1-existing-g18-missing '| `crates/mr-gui/tests/round_screens.rs` | 3 | G18 |' '| `crates/mr-gui/tests/round_screens.rs` | 3 | G19 |' \
+  "existing G18 ('\"create-card\"'): tree"
+grep -vF "A tick's check mark keeps its look" "$TSV" > "$RED/map-no-r1.tsv"
+red r1-sentence-unmapped "$RED/plan.md" "$RED/map-no-r1.tsv" "no map line for sentence in SPEC_ui_refugium_wallet.md: \"A tick's check mark keeps its look"
+grep -vF "(token-shown) the token \`Text\` kept" "$WIT" > "$RED/wit-no-r1-row.tsv"
+red r1-s7-row-unwitnessed "$RED/plan.md" "$TSV" "S7 round_type_roles: Catches item '(token-shown) the token" "$RED/wit-no-r1-row.tsv"
+grep -vF "\`signin-value\` with \`font-family: Theme.mono\`" "$WIT" > "$RED/wit-no-r1-build.tsv"
+red r1-build-unwitnessed "$RED/plan.md" "$TSV" "S4 round_blocks_keep_their_look: named 1 times in Build mutants, 0 witness lines from them" "$RED/wit-no-r1-build.tsv"
 grep -vF "the reason kept beside the buttons at every width	" "$WIT" > "$RED/wit-no-build.tsv"
 grep -vF "(pills-one-line)" "$WIT" > "$RED/wit-no-e33.tsv"
 red e33-catches-unwitnessed "$RED/plan.md" "$TSV" "S7 create_step2_rows_on_screen: Catches item \"(pills-one-line)" "$RED/wit-no-e33.tsv"

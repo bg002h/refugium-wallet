@@ -721,7 +721,8 @@
 > item: decided by an Opus agent under Brian's autonomy grant through walk-2 PR 3,
 > 2026-10-21, and not yet ruled by Brian; FOLLOWUPS `walk2-fix-provisional`, PR 2's
 > OP-1 to OP-17; record `design/agent-reports/walk2-pr2-plan-decide.md`; the points are
-> the plan's, `design/PLAN_walk2_pr2.md` "Open points"). Each item takes, in this order,
+> the plan's, `design/PLAN_walk2_pr2.md` "Open points"; item (18) is the plan review r1
+> fold's, FOLLOWUPS line R1-1 [PR 2], record `design/agent-reports/walk2-pr2-plan-r1-fold.md`). Each item takes, in this order,
 > what the approved concept canvas or the app's screens already do, what fails closed,
 > and the smaller build. §5.2, §8.3 and §12.1 carry each item where it applies, marked
 > [D24-E33 (n)].
@@ -805,6 +806,9 @@
 > (17) (OP-17): Create step 5's "<token>: <name>" block is Plex Sans 14 px, 400, `text`.
 > Why: §5.2 keeps Plex Mono off names and roles, and Refugium writes these lines (a
 > role's token and a typed name), not mr; the block keeps its size (§5.5 [D24-E30]).
+> (18) (R1-1): a tick's check mark (the "✓" a ticked box draws) keeps its look, Plex Sans
+> 14 px, 400, `on-frost` on the `ice` box. Why: it is the box's mark, not a text of §5.2's
+> table, and the smaller build keeps it.
 > **Build impact (walk-2 PR 2)**, one FOLLOWUPS line each (`walk2-pr2-build-impact`,
 > status `owed-to-build`):
 > 1. D24-E18: Roman numerals in Create's and Restore's rail discs, and each step page's
@@ -3382,7 +3386,8 @@ Plex Sans's natural line height is 1.3 em [D24-E33 (5)]. On a step page with no 
 (Restore, §12.1), 26 px stand under the page title [D24-E33 (6)]. "What mr printed" is a
 section title on every screen that shows the panel, Balance, Receive and Send included
 [D24-E33 (15)]. Create step 5's "<token>: <name>" lines (§8.3 "Tokens, not names") are
-Plex Sans 14 px `text` [D24-E33 (17)]. No
+Plex Sans 14 px `text` [D24-E33 (17)]. A tick's check mark keeps its look (Plex Sans
+14 px, 400, `on-frost`) [D24-E33 (18)]. No
 text of this table is a selectable block by its role (§5.5's rule decides that by what a
 text holds).
 

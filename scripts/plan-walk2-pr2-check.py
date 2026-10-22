@@ -42,10 +42,13 @@ Standard library only. From the repo root:
   readings   R-1 and R-2 cite the brief's adopted M-1 and M-2 with their fix texts; every
              R-n cited is defined.
   e33        erratum D24-E33 (the open points' decisions): the spec's header holds its
-             items (1) to (17); "Open points, decided by D24-E33" maps OP-1 to OP-17, in
+             items (1) to (17) and review r1's fold item (18) (E33_FOLD), each marked in
+             the text; "Open points, decided by D24-E33" maps OP-1 to OP-17, in
              order, each to its own item, the steps that build it and at least one RED
-             row; each such step cites that item in its opening paragraph; every D24-E33
-             item the plan cites is in the spec; every OP-n the plan cites is mapped.
+             row, and names each fold item with its FOLLOWUPS label; each such step cites
+             that item in its opening paragraph; every item has a "PROVISIONAL items"
+             row; every D24-E33 item the plan cites is in the spec; every OP-n the plan
+             cites is mapped.
   facts      Theme.caption is #8FA8C8 and its contrast is §5.1's; the fonts the roles use
              are shipped; Plex Sans's natural line height is 1.3 em (D24-E33 (5)); the check
              mark's path; the BIP-39 block words the rows use (from the registry's bip39
@@ -1234,7 +1237,10 @@ def check_readings(o, plan_text):
         o.ok(f"readings: R-1 and R-2 carry the brief's M-1 and M-2; {len(defined)} readings, every cited one defined")
 
 
-E33_ITEMS = 17
+E33_ITEMS = 17  # OP-1 to OP-17, items (1) to (17)
+# Items a review fold added (no OP): item number -> its FOLLOWUPS label (review r1's fold).
+E33_FOLD = {18: "R1-1"}
+E33_ALL = set(range(1, E33_ITEMS + 1)) | set(E33_FOLD)
 CITE = re.compile(r"D24-E33 ((?:\(\d+\)(?:,? and |, | to )?)+)")
 
 
@@ -1264,14 +1270,29 @@ def check_e33(o, root, plan_text):
         o.bad("e33: the spec header has no erratum D24-E33 before 'Build impact (walk-2 PR 2)'")
         return
     items = {int(n) for n in re.findall(r"^> (?:D24-E33 )?\((\d+)\) \(OP-", spec[i:j], re.M)}
-    if items != set(range(1, E33_ITEMS + 1)):
-        o.bad(f"e33: the spec's D24-E33 holds items {sorted(items)}, not 1 to {E33_ITEMS}")
+    for n, label in E33_FOLD.items():
+        if re.search(rf"^> \({n}\) \({re.escape(label)}\): ", spec[i:j], re.M):
+            items.add(n)
+    if items != E33_ALL:
+        o.bad(f"e33: the spec's D24-E33 holds items {sorted(items)}, not {sorted(E33_ALL)}")
         bad += 1
     body = spec[j:]
     marked = {int(n) for n in re.findall(r"\[D24-E33 \((\d+)\)\]", body)}
-    if marked != set(range(1, E33_ITEMS + 1)):
-        o.bad(f"e33: the spec's text marks items {sorted(marked)} [D24-E33 (n)], not 1 to {E33_ITEMS}")
+    if marked != E33_ALL:
+        o.bad(f"e33: the spec's text marks items {sorted(marked)} [D24-E33 (n)], not {sorted(E33_ALL)}")
         bad += 1
+    # Every item has a PROVISIONAL row (its switch in the build); a fold's item is named,
+    # with its FOLLOWUPS label, in the open points' section.
+    prov = section(plan_text, "## PROVISIONAL items") or ""
+    for n in sorted(E33_ALL):
+        if not re.search(rf"^\| D24-E33 \({n}\) \| S\d", prov, re.M):
+            o.bad(f"e33: D24-E33 ({n}) has no row in 'PROVISIONAL items'")
+            bad += 1
+    ops = section(plan_text, "## Open points, decided by D24-E33") or ""
+    for n, label in E33_FOLD.items():
+        if f"D24-E33 ({n})" not in ops or f'"{label} [PR 2' not in ops:
+            o.bad(f"e33: 'Open points, decided by D24-E33' does not name D24-E33 ({n}) and its line {label}")
+            bad += 1
     cited = e33_cited(plan_text)
     for n in sorted(cited - items):
         o.bad(f"e33: the plan cites D24-E33 ({n}), which the spec's D24-E33 does not hold")
@@ -1305,7 +1326,7 @@ def check_e33(o, root, plan_text):
         o.bad(f"e33: {c} is cited but not mapped")
         bad += 1
     if not bad:
-        o.ok(f"e33: the spec's D24-E33 holds items (1) to ({E33_ITEMS}), each marked in its text; OP-1 to "
+        o.ok(f"e33: the spec's D24-E33 holds items (1) to ({max(E33_ALL)}), each marked in its text and a PROVISIONAL row; OP-1 to "
              f"OP-{E33_ITEMS} each map to their item, the steps that cite it and their rows; the plan's "
              f"{len(cited)} cited items exist")
 
