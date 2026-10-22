@@ -32,6 +32,11 @@ Standard library only. From the repo root:
              and each value the model uses occurs in the plan's row text.
   quotes     every text the plan quotes as a spec text (TEXT_QUOTES below) occurs in the
              spec verbatim.
+  e32        erratum D24-E32 (the open points' decisions): the spec's header holds its
+             items (1) to (20); every "D24-E32 (n)" the plan cites is one of them; the
+             plan's "Open points" names OP-1 to OP-20, each with its item; and no
+             inventory verdict is still an open point (OP-n). (The FOLLOWUPS OP lines
+             are not read here: that file is not on CI's code-docs list.)
 
 Not covered (a reviewer's): whether a row's Expected is what the spec means, beyond the
 quoted texts; whether a test as written can fail (the build's mutant runs, listed per
@@ -375,11 +380,11 @@ def check_inventory(o, root, plan_text):
         o.bad(f"inventory: row {x} is no text element of the tree")
     if not miss and not extra:
         o.ok(f"inventory: all {len(found)} text elements of ui/round/*.slint and the Footer have a row")
-    verdict = re.compile(r"^\| [a-z]+\.slint:\d+ \|[^|]*\|[^|]*\| (S: [^|]+|N: [^|]+|OP-\d+[^|]*) \|", re.M)
+    verdict = re.compile(r"^\| [a-z]+\.slint:\d+ \|[^|]*\|[^|]*\| (S: [^|]+|N: [^|]+) \|", re.M)
     rows = re.findall(r"^\| [a-z]+\.slint:\d+ \|.*$", sec, re.M)
     nov = [r[:60] for r in rows if not verdict.match(r)]
     for r in nov:
-        o.bad(f"inventory: row without a verdict (S:, N: or OP-n): {r}")
+        o.bad(f"inventory: row without a verdict (S: or N:): {r}")
     if not nov:
         o.ok(f"inventory: each of {len(rows)} rows has a verdict")
 
@@ -499,7 +504,7 @@ TEXT_QUOTES = [U1A_FOLDER.strip(), U1A_PERM.strip(), U1A_OTHER.strip(), U1_TEXT,
                "refugium cookie paths 1", "Cookie files that worked before:", "Use this file", "Network: signet",
                "Show details", "Hide details", "Continue to the start screen", "Continue to Create a setup",
                "Continue to Open a setup from its plates", "Continue to Balance", "Continue to Receive",
-               "Continue to Send", "Not used until you press Connect."]
+               "Continue to Send", "Not used until you press Connect.", "M5 12l5 5 9-10"]
 
 
 def m_cookie(kind, is_dir, mutant=None):
@@ -524,13 +529,60 @@ def m_cookie(kind, is_dir, mutant=None):
 
 
 def m_remember(lst, p, mutant=None):
-    if "\n" in p or "\r" in p or "\\xff" in p:
+    breaks = ("\n", "\\xff") if mutant == "lf-only-break" else ("\n", "\r", "\\xff")
+    if any(b in p for b in breaks):
         return list(lst) if mutant != "no-skip" else [p] + [x for x in lst if x != p]
     if mutant == "append":
         return [x for x in lst if x != p] + [p]
     if mutant == "no-dedupe":
         return [p] + list(lst)
     return [p] + [x for x in lst if x != p]
+
+
+FIRST_LINE = "refugium cookie paths 1"
+
+
+def m_file(op, arg, mutant=None):
+    """D24-E32 (3): `remembered::parse` on bytes, or `render` on paths."""
+    if op == "render":
+        if mutant == "no-final-lf":
+            return "\n".join([FIRST_LINE] + list(arg))
+        return "".join(f"{x}\n" for x in [FIRST_LINE] + list(arg))
+    if mutant == "skip-bad-line":
+        raw = [l.decode("utf-8", "strict") for l in arg.split(b"\n") if _utf8(l)]
+        text = "\n".join(raw)
+    else:
+        try:
+            text = arg.decode("utf-8")
+        except UnicodeDecodeError:
+            return []
+    lines = text.split("\n")
+    if text.endswith("\n"):
+        lines = lines[:-1]
+    elif mutant == "need-final-lf":
+        lines = lines[:-1]
+    if mutant != "lf-only":
+        lines = [l[:-1] if l.endswith("\r") else l for l in lines]
+    if not lines or lines[0] != FIRST_LINE:
+        return []
+    out = []
+    for l in lines[1:]:
+        if l == "" and mutant != "keep-blank":
+            continue
+        if "\r" in l and mutant != "keep-cr-line":
+            continue
+        if l in out and mutant != "keep-dupes":
+            continue
+        out.append(l)
+    return out
+
+
+def _utf8(b):
+    try:
+        b.decode("utf-8")
+        return True
+    except UnicodeDecodeError:
+        return False
 
 
 def m_default(remembered, exists, system_first, system_rule, mutant=None):
@@ -597,6 +649,19 @@ def m_continue(opened_from, mutant=None):
     return CONT.get(opened_from, CONT["Start"])
 
 
+def m_reopen(seq, mutant=None):
+    """D24-E32 (1): the place after navigating, from the start screen, to each route of seq."""
+    route, place = "Start", None
+    for r in seq:
+        if r == "Node":
+            if route != "Node":
+                place = route
+            elif mutant == "reset-on-reopen":
+                place = "Other"
+        route = r
+    return CONT.get(place, CONT["Start"])
+
+
 def m_bar(route, restore_step, retry_state, mutant=None):
     """What the status bar shows: 'name' or 'name+text+retry'."""
     if not retry_state:
@@ -631,8 +696,16 @@ MUTANT_ROWS = [
      [((["/a", "/b", "/c"], "/b"), ["/b", "/a", "/c"]), ((["/b", "/a", "/c"], "/d"), ["/d", "/b", "/a", "/c"])],
      ["append", "no-dedupe"], ["/a", "/b", "/c", "/d"]),
     ("remember_skips_unrememberable", m_remember,
-     [((["/a"], "/x\ny"), ["/a"]), ((["/a"], "/x\\xff"), ["/a"])],
-     ["no-skip"], ["0xff"]),
+     [((["/a"], "/x\ny"), ["/a"]), ((["/a"], "/x\ry"), ["/a"]), ((["/a"], "/x\\xff"), ["/a"])],
+     ["no-skip", "lf-only-break"], ["0xff", "/x\\ry"]),
+    ("remembered_file_details", m_file,
+     [(("parse", b"refugium cookie paths 1\r\n/a\r\n\r\n/b\r\n/a\r\n/x\ry\r\n/c"), ["/a", "/b", "/c"]),
+      (("parse", b"refugium cookie paths 1\n/a\n/\xff\n"), []),
+      (("render", ["/a", "/b"]), "refugium cookie paths 1\n/a\n/b\n"),
+      (("parse", b"refugium cookie paths 1\r\n/a\r\n/b\r\n"), ["/a", "/b"])],
+     ["lf-only", "keep-blank", "keep-dupes", "keep-cr-line", "need-final-lf", "skip-bad-line", "no-final-lf"],
+     ["1\\r\\n/a\\r\\n\\r\\n/b\\r\\n/a\\r\\n/x\\ry\\r\\n/c", "/a\\n/\\xff\\n",
+      "refugium cookie paths 1\\n/a\\n/b\\n", "1\\r\\n/a\\r\\n/b\\r\\n"]),
     ("default_prefers_remembered_existing", m_default,
      [((["/r1", "/r2"], {"/r2", "/s"}, ["/s"], "/s"), "/r2"),
       ((["/r1", "/r2"], {"/s"}, ["/s"], "/s"), "/s"),
@@ -650,6 +723,10 @@ MUTANT_ROWS = [
       (("Balance",), CONT["Balance"]), (("RoundReceive",), CONT["RoundReceive"]), (("Send",), CONT["Send"]),
       (("OpenFromPlates",), CONT["Start"])],
      ["always-start"], ["OpenFromPlates"]),
+    ("continue_place_kept_when_node_reopens", m_reopen,
+     [((["CreateSetup", "Node", "Node"],), CONT["CreateSetup"]), ((["Restore", "Node", "Node"],), CONT["Restore"]),
+      ((["Node", "Node"],), CONT["Start"])],
+     ["reset-on-reopen"], ["CreateSetup", "connect_ended", "from Start, Node, Node"]),
     ("status_bar_name_only_on_node_form", m_bar,
      [(("Node", 0, True), "name"), (("Restore", 1, True), "name"), (("Restore", 2, True), "name+text+retry"),
       (("Start", 0, True), "name+text+retry"), (("CreateSetup", 4, True), "name+text+retry"),
@@ -699,6 +776,38 @@ def check_quotes(o, root, plan_text):
         o.ok(f"quotes: {len(TEXT_QUOTES)} texts occur verbatim in the spec and in the plan")
 
 
+def check_e32(o, root, plan_text):
+    spec = read(root, UI)
+    i = spec.find("**Walk-2 PR 1's open points: erratum D24-E32**")
+    j = spec.find("**Build impact (walk-2 PR 1)**", i)
+    if i < 0 or j < 0:
+        o.bad("e32: the spec header has no erratum D24-E32 before 'Build impact (walk-2 PR 1)'")
+        return
+    items = {int(n) for n in re.findall(r"^> (?:D24-E32 )?\((\d+)\)", spec[i:j], re.M)}
+    want = set(range(1, 21))
+    if items != want:
+        o.bad(f"e32: the spec's D24-E32 holds items {sorted(items)}, not 1 to 20")
+    else:
+        o.ok("e32: the spec's D24-E32 holds items (1) to (20)")
+    cited = {int(n) for n in re.findall(r"D24-E32 \((\d+)\)", plan_text)}
+    cited |= {int(n) for a, b in re.findall(r"D24-E32 \((\d+)\) to \((\d+)\)", plan_text)
+              for n in range(int(a), int(b) + 1)}
+    stray = sorted(cited - items)
+    for n in stray:
+        o.bad(f"e32: the plan cites D24-E32 ({n}), which the spec's D24-E32 does not hold")
+    if not stray:
+        o.ok(f"e32: every one of the {len(cited)} D24-E32 items the plan cites is in the spec")
+    sec = section(plan_text, "## Open points, decided by D24-E32") or ""
+    miss = [n for n in list(range(1, 8)) + [18, 19, 20] if f"**OP-{n}**" not in sec]
+    nomap = [n for n in list(range(1, 7)) + [19, 20] if not re.search(rf"\*\*OP-{n}\*\* → D24-E32 \({n}\)", sec)]
+    if "**OP-7** to **OP-18** → D24-E32 (7) to (18)" not in sec:
+        nomap.append("7 to 18")
+    if miss or nomap:
+        o.bad(f"e32: the plan's 'Open points, decided by D24-E32' lacks OP {miss} or their items {nomap}")
+    else:
+        o.ok("e32: the plan's open points OP-1 to OP-20 each name their D24-E32 item")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("mode", choices=["check", "sentences", "filters"])
@@ -729,6 +838,7 @@ def main():
     check_filters(o, a.root, plan_text)
     check_mutants(o, plan_text)
     check_quotes(o, a.root, plan_text)
+    check_e32(o, a.root, plan_text)
     print(f"plan-walk2-pr1-check: {o.passes} passed, {o.fails} failed")
     return 1 if o.fails else 0
 

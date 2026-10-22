@@ -9,11 +9,11 @@
 #    sentences, the build-impact closures, the PROVISIONAL rows, the greps of
 #    "Existing tests it contradicts", the selectable-text inventory against the
 #    tree's .slint text elements, the row names, each step's filter against its
-#    tables, the mutant models on the rows' values, the quoted texts (its header
-#    lists each);
+#    tables, the mutant models on the rows' values, the quoted texts, erratum
+#    D24-E32's items against the plan's cites (its header lists each);
 # 2. the policy job's doc checks this PR's files touch: ci/code-docs-check.sh and
 #    ci/run-decision-test.sh;
-# 3. red proofs: the checker on five broken copies of the plan or its coverage map,
+# 3. red proofs: the checker on six broken copies of the plan or its coverage map,
 #    each exiting 1 with the failure line it must print;
 # 4. cargo (inside `nix develop .#`, CARGO_TARGET_DIR off /tmp): each step's filter
 #    expression through `cargo nextest list`: it parses, and matches exactly the
@@ -74,6 +74,8 @@ grep -v '^| create.slint:488 |' "$PLAN" > "$RED/plan-no-row.md"
 red inventory-row-missing "$RED/plan-no-row.md" "$RED/map.tsv" "inventory: create.slint:488 is a text element with no inventory row"
 sed 's/ | test(=remembered_rows_and_use)//' "$PLAN" > "$RED/plan-short-filter.md"
 red filter-short "$RED/plan-short-filter.md" "$RED/map.tsv" "filters: S2's filter names ['remembered_rows_and_use'] unlike its tables"
+sed 's/→ D24-E32 (20) (S4c/→ D24-E32 (21) (S4c/' "$PLAN" > "$RED/plan-bad-e32.md"
+red e32-cite-missing "$RED/plan-bad-e32.md" "$RED/map.tsv" "e32: the plan cites D24-E32 (21), which the spec's D24-E32 does not hold"
 
 # ---- 4. the filters through nextest ----------------------------------------------------
 if [ "$PARTS" = all ]; then
@@ -100,5 +102,5 @@ else
 fi
 
 echo "plan-gate-walk2-pr1: $pass passed, $fail failed${failed:+ (${failed[*]})}"
-echo "NOT COVERED: whether a row's Expected is what the spec means beyond the quoted texts; layout values (only the build measures them); whether a screen row can fail (the build mutants at each GREEN show it); the full suite, Windows and xvfb jobs (no code changes in this PR; CI runs them on the PR)."
+echo "NOT COVERED: whether a row's Expected is what the spec means beyond the quoted texts; layout values (only the build measures them); whether a screen row can fail (the build mutants at each GREEN show it); the full suite, Windows and xvfb jobs (no code changes in this PR; CI runs them on the PR); FOLLOWUPS' walk2-fix-provisional OP lines (not on CI's code-docs list; the D24-E32 decide report checks them once)."
 [ $fail = 0 ]

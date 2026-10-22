@@ -1,15 +1,16 @@
 # PLAN — signet walk 2, PR 1: Node, selectable text (slim)
 
-**What this is.** The build plan for errata D24-E13 to D24-E17 and D24-E30 of
+**What this is.** The build plan for errata D24-E13 to D24-E17, D24-E30 and D24-E32 of
 `design/SPEC_ui_refugium_wallet.md` (with their r1 to r3 folds) and the framework
 addendum's row "§5.5 keyboard operation" (`design/SPEC_framework_slint.md` §3):
 signet walk 2 findings W-1, W-2, W-3, W-33, W-34 and W-42. W-38 is not in it (the last
 walk-2 PR). It is a **slim plan**: the spec holds every decision, text, refusal and
 case; this plan holds order, tests, gates, commit shapes and the names the
 implementer would otherwise choose (types, functions, files, components). Where the
-plan and the spec disagree, the spec wins and the plan is the defect. The plan
-decides no point the spec leaves open: each one it found is under "Open points", and
-the implementer STOPs on it.
+plan and the spec disagree, the spec wins and the plan is the defect. The points the
+spec left open when the plan was written (OP-1 to OP-20) are decided by spec erratum
+D24-E32 (PROVISIONAL owed-to-brian); "Open points" maps each to its item and its rows.
+Any other open point the implementer finds is a STOP.
 
 **Starts from.** refugium-wallet main 48d9f8b (PR 48, the walk-2 PR 1 spec; reviewed
 r1 to r4, 0 C / 0 I at r4). mnemonic-refugium is not touched (no `mr` call, flag or
@@ -59,6 +60,15 @@ The switch column is where the build keeps each, so a later ruling is one place.
 | P-5 | S2, S4c | `refugium_node::node::FIRST_RUN_LINE` and `Node::first_run_line()` |
 | P-18 | S5a, S5b | which elements use `SelectableText` and `SelectableNotice` (the inventory below) |
 | P-18b | S5a | no page sets `mouse-drag-pan-enabled` (the switch would be that one property on `RoundPage` in `ui/round/parts.slint`) |
+| D24-E32 (1) | S3 | `refugium_view::app::AppView::navigate`: a navigate to `Route::Node` while the route is `Node` keeps `node_opened_from` |
+| D24-E32 (2) | S4b | `node_screen`'s Synced handling: `NodeBridge.focus-continue` changes only while the route is `Node` |
+| D24-E32 (3) | S2 | `refugium_node::remembered::parse`, `render` and `rememberable` |
+| D24-E32 (4) | S4b, S5a | `ConnectedLine` in `ui/round/node.slint`: its `SelectableNotice`'s `icon`, `icon-color`, `color` and `font-size` |
+| D24-E32 (5) | S5a | `SelectableText.in-page`, false on the `Footer`'s block |
+| D24-E32 (6) | S5a | none: no element sets `text-cursor-width` |
+| D24-E32 (7) to (18) | S5b | the inventory's verdicts (which elements use `SelectableText` and `SelectableNotice`, and how a list is grouped) |
+| D24-E32 (19) | S4a, S4c | `NodeForm`'s `node-network`, `node-first-run` and `node-remembered-heading` elements |
+| D24-E32 (20) | S4c | `RememberedCookieFiles`' row: a `VerticalLayout` (the path, then the buttons' `HorizontalLayout`) |
 
 ## Names, crates and seams (fixed here, not by the implementer)
 
@@ -89,8 +99,12 @@ The switch column is where the build keeps each, so a later ruling is one place.
   `cookie_error` gives `CookieMissing`, as it gives `CookieUnreadable` today.
 - New module `remembered` (`src/remembered.rs`, declared in `lib.rs`):
   `FILE_NAME = "cookie-paths"`, `TMP_NAME = "cookie-paths.tmp"`, `FIRST_LINE =
-  "refugium cookie paths 1"`; `parse(bytes: &[u8]) -> Vec<PathBuf>`;
-  `render(paths: &[PathBuf]) -> String`; `rememberable(path: &Path) -> bool`;
+  "refugium cookie paths 1"`; `parse(bytes: &[u8]) -> Vec<PathBuf>` (D24-E32 (3): bytes
+  that are not UTF-8 give no path; lines as `str::lines` splits them; a first line
+  other than `FIRST_LINE` gives no path; after it a line is skipped when it is empty,
+  holds `\r`, or equals an earlier line); `render(paths: &[PathBuf]) -> String`
+  (`FIRST_LINE` and each path, each followed by `\n`); `rememberable(path: &Path) ->
+  bool` (valid UTF-8, holding neither `\n` nor `\r`);
   `remember(list: &mut Vec<PathBuf>, path: &Path) -> bool` (false, list unchanged,
   when not rememberable); `forget(list: &mut Vec<PathBuf>, path: &Path) -> bool`;
   `pub trait PathStore: Send { fn load(&self) -> Vec<PathBuf>; fn save(&self, paths:
@@ -124,7 +138,9 @@ The switch column is where the build keeps each, so a later ruling is one place.
   Option<PathBuf>`: the folder `record_path` uses today; `record_path` becomes
   `config_dir(..)?.join(RECORD_FILE)` (reading R-5).
 - `app::AppView`: `node_opened_from: Option<Route>`, set by `navigate(Route::Node)`
-  from any other route (OP-1 for a navigate from the Node screen itself);
+  from any other route; a `navigate(Route::Node)` while the route is `Node` (what
+  `connect_ended` does when the start-up try ends on an open Node screen) leaves it as
+  it is (D24-E32 (1));
   `continue_to(&self) -> (Route, &'static str)`. `texts.rs`: `CONTINUE_START =
   "Continue to the start screen"`, `CONTINUE_CREATE = "Continue to Create a setup"`,
   `CONTINUE_RESTORE = "Continue to Open a setup from its plates"`, `CONTINUE_BALANCE
@@ -151,7 +167,9 @@ The switch column is where the build keeps each, so a later ruling is one place.
   component (`ShownValue`, `TextLines`, `MrPanel`), the id is on the component's own
   block element and `round_blocks_keep_their_look` reads it there.
 - `NodeBridge` gains: `connected-line`, `continue-label`, `show-continue`,
-  `focus-continue` (an `int` serial; a change focuses "Continue to <place>"),
+  `focus-continue` (an `int` serial; a change focuses "Continue to <place>";
+  `node_screen` changes it when a Connect started on the Node screen gives Synced and
+  the route is then `Node`, and at no other time, D24-E32 (2)),
   `details-open` (`in-out bool`, the one "Show details" state, reading R-2),
   `first-run-line`, `remembered` (`[string]`, the rows), and callbacks
   `continue-pressed()`, `use-path(string)`, `forget-path(string)`.
@@ -159,12 +177,23 @@ The switch column is where the build keeps each, so a later ruling is one place.
   `accessible-label` when not empty) and `in property <bool> expandable`,
   `in property <bool> expanded` (`accessible-expandable`, `accessible-expanded`).
 - `ui/round/node.slint`: `NodeColumn` (the form's column: its width rule; tests find
-  it by type name), `ShowDetails`, `RememberedCookieFiles`, `ConnectedLine`;
+  it by type name), `ShowDetails`, `RememberedCookieFiles` (its heading
+  `node-remembered-heading`, a `Text` with a field label's look; each row a
+  `VerticalLayout`: the path's block, then a `HorizontalLayout`, alignment start,
+  spacing 12 px, holding "Use this file" then "Forget": D24-E32 (19), (20)),
+  `ConnectedLine` (a `SelectableNotice` with `icon` `M5 12l5 5 9-10`, `icon-color`
+  `Theme.ice`, `color` `Theme.text`, `font-size` `Theme.body-size`: D24-E32 (4));
   `NodeScreen` becomes a `RoundPage`.
 - `ui/round/parts.slint`: `SelectableText` gains look properties (`font-family`,
-  `font-size`, `color`, `font-weight`; its defaults stay today's) and the value
-  restore; new `SelectableNotice` (an icon and a selectable text: the amber notice
-  look by default, and the Connected line's look per OP-4); `PanelLines` gains the
+  `font-size`, `color`, `font-weight`; its defaults stay today's), the value restore,
+  and `in property <bool> in-page: true` (false: focusing it sets nothing in
+  `PanelFocus`, so no page scrolls; D24-E32 (5)); new `SelectableNotice` (an icon and a
+  selectable text, placed as `ActionNotice` places them: the icon 14 px at x 0, y 2 px,
+  the text from x 20 px; `in property <string> icon` (default the warning path `M12 3
+  L22 20 H2 Z M12 9.5 V14 M12 16.8 V17.2`), `in property <color> icon-color` (default
+  `Theme.amber`), and `SelectableText`'s look properties with `color` `Theme.amber` and
+  `font-family` `Theme.body` by default: the amber notice; the Connected line sets the
+  look of D24-E32 (4)); `PanelLines` gains the
   value restore. These three are the only components holding a read-only
   `TextInput` (with `PanelRow`'s disabled band). The restore: the component's input
   property is `text`; the `TextInput`'s `edited` callback sets the input's text back
@@ -172,7 +201,8 @@ The switch column is where the build keeps each, so a later ruling is one place.
   the input's own `text:` is set once from `text`.
 - `ui/shell.slint` `Footer`: `in property <bool> name-only`; true on the Node route,
   and on the Restore route while `RestoreBridge.step == 1`; the state text is a
-  `SelectableText` (OP-5 for how its focus treats the page).
+  `SelectableText` with `in-page: false` (D24-E32 (5): focusing it does not scroll the
+  page).
 - `ui/round/harness.slint`: `SelectableHarness` (a window, exported from
   `ui/app.slint`) holding one instance of each component above with
   `in property <string> value`, a `RoundPage` whose content is taller than the window
@@ -234,76 +264,39 @@ folder or the network by accident.
   example and the footer's existing `group_thousands` (refugium-view `node.rs`) write
   them (review r1 N-1 asked only that the spec say so).
 
-## Open points (the spec leaves them; the plan decides none; the implementer STOPs)
+## Open points, decided by D24-E32
 
-The coordinator takes these to Brian before the build starts. A step whose row
-depends on an open point does not begin that row until it is ruled; any point found
-during the build that is not here is a STOP too.
+The plan's author found these points open in the spec; spec erratum D24-E32 decides
+each (PROVISIONAL owed-to-brian, FOLLOWUPS `walk2-fix-provisional`; record
+`design/agent-reports/walk2-pr1-plan-decide.md`). Each line names the item and the
+rows that test it. A point found during the build that is not here is a STOP.
 
-- **OP-1** (S3, S4b; review r1 M-2) The start-up try ends while the Node screen is
-  already open (`connect_ended` navigates to the Node screen again): does that keep
-  the place recorded when the Node screen opened, or reset it ("any other screen",
-  so "Continue to the start screen")?
-- **OP-2** (S4b; review r2 M-3) A Connect started on the Node screen gives Synced
-  after the holder left the Node screen: no focus move, or the focus moves to
-  "Continue to <place>" when the Node screen is next shown?
-- **OP-3** (S2; review r1 M-3) `cookie-paths` details the spec does not fix: (a) a
-  blank line under a good first line; (b) a path listed twice; (c) CRLF line ends;
-  (d) a last line with no line end; (e) a line that is not valid UTF-8; (f) whether
-  the written file ends each line, the last included, with "\n"; (g) whether "a line
-  break" in a path is "\n" only or "\r" too.
-- **OP-4** (S4b; review r2 M-4) The Connected line's look: the check-mark path (the
-  app has `WizIcons.check` = `M5 12l5 5 9-10`; r2 proposed `M5 12.5 L10 17.5 L19 7`),
-  its size (the rail draws `WizIcons.check` at 16 px; r2 proposed 14 px), and the
-  text's font, size and colour (a new text: "the text has today" gives none).
-- **OP-5** (S5a; review r2 M-1) The status bar's state-text block lies outside the
-  page: does focusing it leave the page where it is, or does it report its place to
-  `RoundPage` as the page's blocks do (which can scroll the page)?
-- **OP-6** (S5a; review r1 N-3) A focused read-only `TextInput` shows a blinking text
-  cursor (`items/text.rs` L1230): keep it (no code), or hide it?
-- **OP-7** (S5b) A list of amber notices from one model list (refusals, leads, a
-  panel's top lines, Receive's amber block, Send's result lines; inventory rows
-  marked OP-7): one block holding every notice with an icon per line (as the panel's
-  bands), or one block per notice?
-- **OP-8** (S5b) Reasons shown under a disabled button or choice (Create's Manual,
-  Mint, Save and Print reasons and step 4's Continue reason; Restore's Check, Watch
-  and step 6 reasons; Balance's Refresh reason; Send's From and Build reasons; the
-  Create rail's steps-6-to-9 reason): hints (not selectable) or state texts?
-- **OP-9** (S5b) The running job's or mr call's line off the Node form (Create's and
-  Restore's `inputs-reason`, `MrWorking`'s line, Restore step 5's Working text, Send's
-  "Building…", the status bar's job line beside Retry). The Node form names its own
-  job line a hint; elsewhere the spec says nothing.
-- **OP-10** (S5b) Legend lines (under each panel "What mr printed"; Create step 3's
-  path legend): part of mr's panel text (selectable), or hints?
-- **OP-11** (S5b) Explanatory notes: preset descriptions, the letter hint, Create
-  step 5's mk1 note, Receive's "Shown until …": intros or hints (not selectable), or
-  notices?
-- **OP-12** (S5b) Result lines holding values: Balance's read line ("Read from
-  Bitcoin Core at <time>, block <n>. …") and Core line, the elapsed-time lines
-  (Balance, Restore step 6, Send), Send's saved lines: done notices (selectable) or
-  hints?
-- **OP-13** (S5b) Restore step 6's state name (bold): "a step's state" (selectable),
-  or a state's name (the status bar's state name is not)?
-- **OP-14** (S5b) Identifier and table texts: Create step 2's participant token and
-  letter table; Create step 5's tokens, kit lines and checklist lines: values
-  (selectable) or labels? If values, each list one block?
-- **OP-15** (S5b) Amounts inside labels and controls: Balance's member rows (the
-  member's label, and "Confirmed: <amount>" / "Unconfirmed: <amount>" in one text) and
-  Send's From list (a tick box labelled "<label>: <sum>"): which parts are blocks?
-  (Review r1's ungraded design concern: a stop per amount on long lists.)
-- **OP-16** (S5b) Dialog questions: the save dialog's replace question (Create, Send)
-  and the close question: selectable or not?
-- **OP-17** (S5b) The status bar's network band ("Signet") and tagline: selectable
-  or not?
-- **OP-18** (S5b) Texts that stand in for a result while waiting: Create step 3's
-  waiting path line (`path-state` 0) and Send's "No member has confirmed funds yet.":
-  state texts or hints?
-- **OP-19** (S4a, S4c) The look of the form's new texts, which have no look "today":
-  the line "Network: signet", the first-run line (an amber notice, or body text?) and
-  the list's heading "Cookie files that worked before:".
-- **OP-20** (S4c; review r1 N-4) A remembered path's row: "Use this file" and
-  "Forget" beside the path or under it (beside it, a wrapping path is measured at the
-  row's width, as `shell.slint`'s `Footer` comment warns)?
+- **OP-1** → D24-E32 (1) (S3, S4b; review r1 M-2): the start-up try ending on an open
+  Node screen keeps the place recorded when it opened. Rows
+  `continue_place_kept_when_node_reopens`, `continue_after_synced_connect`.
+- **OP-2** → D24-E32 (2) (S4b; review r2 M-3): no focus move after the holder left the
+  Node screen, then or later. Row `synced_after_leaving_node_moves_no_focus`.
+- **OP-3** → D24-E32 (3) (S2; review r1 M-3): `cookie-paths`' lines (`\n` after every
+  line written; `str::lines` reading; blank, `\r`-holding and repeated lines skipped;
+  not UTF-8 is unreadable; `\n` and `\r` are line breaks). Rows
+  `remembered_file_details`, `remember_skips_unrememberable`.
+- **OP-4** → D24-E32 (4) (S4b, S5a; review r2 M-4): the check mark `M5 12l5 5 9-10`,
+  14 px, `ice`, placed as an amber notice's icon; the text Plex Sans, `body-size`,
+  `text`. Row `round_blocks_keep_their_look`.
+- **OP-5** → D24-E32 (5) (S5a; review r2 M-1): the status bar's block does not scroll
+  the page. Row `status_bar_state_text_block`.
+- **OP-6** → D24-E32 (6) (S5a; review r1 N-3): the text cursor shows; nothing hides it.
+  Row `selectable_text_shift_arrow_selects`.
+- **OP-7** to **OP-18** → D24-E32 (7) to (18) (S5b): one rule (§5.5): a text holding
+  this setup's, node's or session's own value or result is a block; a fixed kind, and
+  a line redrawn from the clock, is not; a list's lines of one look are one block; each
+  amber notice is its own block. The inventory's verdicts are its answers, each citing
+  its item. Rows `round_screens_selectable_blocks`, `round_blocks_keep_their_look`.
+- **OP-19** → D24-E32 (19) (S4a, S4c): "Network: signet" a note's look; the first-run
+  line body text, no icon; the list's heading a field label's look, not a block. Row
+  `round_blocks_keep_their_look`.
+- **OP-20** → D24-E32 (20) (S4c; review r1 N-4): the path on its own line, the two
+  buttons under it. Row `node_screen_remembered_list`.
 
 ## Existing tests it contradicts
 
@@ -354,9 +347,9 @@ connected", whose status bar shows the name only, as today).
 Rules for what the greps cannot list (each change is named in its RED commit's
 message):
 - A test that finds a line with `has_label` and that line joins a multi-line block
-  in S5a or S5b (card strings, a step's lines, a list of notices if OP-7 rules one
-  block) moves to `common::shows_line` in that step's RED commit; nothing else in it
-  changes.
+  in S5a or S5b (card strings, a step's lines, Create step 5's lists, Send's saved
+  lines; a list of amber notices stays one block per notice, D24-E32 (7)) moves to
+  `common::shows_line` in that step's RED commit; nothing else in it changes.
 - `round_screens_keyboard`, `walk1_n2_not_reachable_text_once_on_the_page`,
   `walk1_n3_text_clear_of_buttons`, `walk1_n8_every_screen_fits_minimum_window`,
   `round_screens_contrast`, `round_screens_min_target` and
@@ -427,9 +420,8 @@ then one ending, after one space. Commits: `RED(S1): reasons U1 and U1a`; `GREEN
 
 ### S2. Remembered cookie files: the model (D24-E17)
 
-Spec: §4.2.1 Cookie file row, "Remembered cookie files", "The first-run line".
-Rows that need OP-3 are not written until it is ruled; the rows below avoid every
-OP-3 case.
+Spec: §4.2.1 Cookie file row, "Remembered cookie files", "The first-run line";
+D24-E32 (3) for the file's lines (row `remembered_file_details`).
 
 RED, `crates/refugium-node/tests/remembered.rs` (new):
 
@@ -438,14 +430,15 @@ RED, `crates/refugium-node/tests/remembered.rs` (new):
 | `remembered_file_format` | the file's first line; one path per line, as used | `render([/a, /b c, /é])` has lines (`str::lines`) `refugium cookie paths 1`, `/a`, `/b c`, `/é`; `parse(render(x)) == x` for that list | a path written quoted or escaped; the first line missing |
 | `remembered_bad_first_line` | a file that cannot be read, or a bad first line, holds no path | `parse` of `refugium cookie paths 2` then `/a` → empty; of an empty file → empty; of `/a` alone → empty; `FileStore::load` with no file → empty, and with `cookie-paths` a folder → empty; then a save of `[/p]` writes lines `refugium cookie paths 1`, `/p` (the bad file replaced) | a parser that skips the first line whatever it holds (gives `[/a]`) |
 | `remember_moves_to_top` | most recent first; moved to the top, added if absent; no two equal | `remember` on [/a, /b, /c] with /b → [/b, /a, /c]; on [/b, /a, /c] with /d → [/d, /b, /a, /c] | (append) the path added at the end; (no-dedupe) the path added at the top and kept below as well |
-| `remember_skips_unrememberable` | "A path that is not valid UTF-8, or that holds a line break, is not remembered." | `remember` with "/x\ny" → false, list [/a] unchanged; with the Unix path of bytes `/x` then `0xff` (`OsStr::from_bytes`) → false, unchanged | (no-skip) such a path remembered, which would break the file's lines |
+| `remember_skips_unrememberable` | "A path that is not valid UTF-8, or that holds a line break, is not remembered."; D24-E32 (3): `\r` is a line break | `remember` with "/x\ny" → false, list [/a] unchanged; with "/x\ry" → false, unchanged; with the Unix path of bytes `/x` then `0xff` (`OsStr::from_bytes`) → false, unchanged | (no-skip) such a path remembered, which would break the file's lines; (lf-only-break) `\n` alone counted as a line break (a path with `\r` remembered, then read back without it) |
+| `remembered_file_details` | D24-E32 (3): the lines written and read | `parse(b"refugium cookie paths 1\r\n/a\r\n\r\n/b\r\n/a\r\n/x\ry\r\n/c")` → [/a, /b, /c] (CRLF ends read as line ends, the blank line, the second /a and `/x\ry` skipped, `/c` read with no line end); `parse(b"refugium cookie paths 1\n/a\n/\xff\n")` → no path (not UTF-8: a file that cannot be read); `render([/a, /b])` is exactly `refugium cookie paths 1\n/a\n/b\n`; `FileStore::load` of a `cookie-paths` holding `refugium cookie paths 1\r\n/a\r\n/b\r\n` → [/a, /b] | (lf-only) lines split at `\n` alone (the first line keeps its `\r` and the file holds no path); (keep-blank) a blank line read as a path; (keep-dupes) the second /a kept; (keep-cr-line) `/x\ry` read as a path; (need-final-lf) a last line with no line end dropped (/c lost); (skip-bad-line) the line that is not UTF-8 skipped and /a kept; (no-final-lf) `render` without the last line's `\n` |
 | `file_store_writes_tmp_then_renames` | the folder created; `.tmp` beside it, then a rename | `FileStore::new(<tmp>/missing/refugium)`: `save([/p])` creates the folder; `cookie-paths` holds the lines `refugium cookie paths 1`, `/p`; no `cookie-paths.tmp` is left; then with `cookie-paths.tmp` made a folder, `save([/q, /p])` returns an error and `cookie-paths` still holds `/p` alone; after the first save the folder holds `cookie-paths` alone (no lock file, no `.tmp`) | a store that writes `cookie-paths` in place (it would hold /q); one that does not create the folder |
 | `default_prefers_remembered_existing` | the Cookie file default's order | `default_cookie_file_remembered` on Linux with `HOME` `/h` (system path `S` = `/h/.bitcoin/signet/.cookie`) and remembered [/r1, /r2]: /r2 and `S` exist → /r2; only `S` exists → `S`; nothing exists → /r1; nothing remembered and nothing exists → `S` | (system-first) draft 24's order, the system path before a remembered one; (ignore-existence) the most recent remembered path whether it exists or not; (no-remembered-fallback) the system rule when every remembered path is missing |
 | `node_remembers_on_synced` | "When a Connect gives Synced (row N2; the start-up try too), its path moves to the top" | a `Node` with `load_remembered([/a])`, the field resolving to /b: the start-up try Synced → `remembered()` [/b, /a], `remembered_changed` true; a Connect with the field edited to /c giving Node not reachable (U2) → unchanged, false; a Connect with /a Synced → [/a, /b], true; a Connect started with /b, the field edited to /z while it runs, Synced → /b at the top, not /z | remembering after every Connect; not remembering the start-up try; the path read from the field at the end and not the Connect's own |
 | `first_run_line_rule` | "The first-run line." | `first_run_line()` after the start-up try: nothing remembered at start, reason U1 → the line "Refugium needs your Bitcoin Core node, running on signet on this computer. It did not find the node's cookie file where Bitcoin Core keeps it by default."; reason U1a → none; reason U2 → none; something remembered at start, U1 → none; nothing remembered, Synced → none; and once shown, `begin_connect` → none, also when that Connect gives U1 again | (any-not-reachable) the line for every Node not reachable reason; (ignore-remembered) the line though a path was remembered at start; a line kept after a Retry |
 | `remembered_rows_and_use` | the list's rows; "Use this file" is an edit; "Forget" | `load_remembered([/a, /b, /c])`, field /a → `remembered_rows()` [/b, /c]; `use_cookie_path(/c)` → field `/c`, rows [/a, /b], and a later `begin_connect` whose resolve gives /zzz uses /c; `forget_cookie_path(/b)` → true, list [/a, /c]; `forget_cookie_path(/nope)` → false | rows that include the field's path; "Use this file" not counted as an edit (the next Connect re-resolves) |
 
-Filter: `cargo nextest run --locked -p refugium-node -E 'test(=remembered_file_format) | test(=remembered_bad_first_line) | test(=remember_moves_to_top) | test(=remember_skips_unrememberable) | test(=file_store_writes_tmp_then_renames) | test(=default_prefers_remembered_existing) | test(=node_remembers_on_synced) | test(=first_run_line_rule) | test(=remembered_rows_and_use)'` (9 rows).
+Filter: `cargo nextest run --locked -p refugium-node -E 'test(=remembered_file_format) | test(=remembered_bad_first_line) | test(=remember_moves_to_top) | test(=remember_skips_unrememberable) | test(=remembered_file_details) | test(=file_store_writes_tmp_then_renames) | test(=default_prefers_remembered_existing) | test(=node_remembers_on_synced) | test(=first_run_line_rule) | test(=remembered_rows_and_use)'` (10 rows).
 
 GREEN: `remembered.rs`, `cookie.rs` and `node.rs` as "Names". Commits:
 `RED(S2): remembered cookie files, model`; `GREEN(S2): remembered cookie files,
@@ -453,9 +446,8 @@ model` (item 6 closes at S4c).
 
 ### S3. The Connected line and the place to continue to: the models (D24-E16)
 
-Needs OP-1 ruled: `AppView::navigate(Route::Node)` from the Node screen itself does
-what it rules (no row below reaches that case; the code must). Spec: §4.2.1
-"Connected". The line is the spec's "Connected to Bitcoin Core <major>.<minor> on signet, synced to block <blocks>."
+D24-E32 (1): `AppView::navigate(Route::Node)` from the Node screen itself keeps the
+place (row `continue_place_kept_when_node_reopens`). Spec: §4.2.1 "Connected". The line is the spec's "Connected to Bitcoin Core <major>.<minor> on signet, synced to block <blocks>."
 with `<major>.<minor>` as `NodeState::TooOld`'s text writes a version.
 
 RED, `crates/refugium-node/tests/jobs.rs`:
@@ -468,16 +460,18 @@ RED, `crates/refugium-view/tests/shell_model.rs`:
 
 | Test | Pins | Expected | Catches |
 |---|---|---|---|
+| `continue_place_kept_when_node_reopens` | D24-E32 (1): the start-up try ending on an open Node screen keeps the place | `navigate(Route::CreateSetup)`, `navigate(Route::Node)`, then `navigate(Route::Node)` again (what `connect_ended` does) → `continue_to()` (CreateSetup, "Continue to Create a setup"); the same from Restore → (Restore, "Continue to Open a setup from its plates"); from Start, Node, Node → (Start, "Continue to the start screen") | (reset-on-reopen) the second navigate taking the Node screen as "any other screen" (gives the start screen for CreateSetup) |
 | `continue_place_labels` | "Continue to <place>": the place is the screen shown when the Node screen opened | `navigate(Route::Node)` from each route, then `continue_to()`: Start → (Start, "Continue to the start screen"); CreateSetup → (CreateSetup, "Continue to Create a setup"); Restore → (Restore, "Continue to Open a setup from its plates"); Balance → (Balance, "Continue to Balance"); RoundReceive → (RoundReceive, "Continue to Receive"); Send → (Send, "Continue to Send"); OpenFromPlates (any other screen) → (Start, "Continue to the start screen") | (always-start) the place fixed at the start screen, the brief's "(opened from the start screen, or by the start-up try)" |
 
-Filter: `cargo nextest run --locked --workspace -E 'test(=connected_line_text) | test(=continue_place_labels)'` (2 rows).
+Filter: `cargo nextest run --locked --workspace -E 'test(=connected_line_text) | test(=continue_place_kept_when_node_reopens) | test(=continue_place_labels)'` (3 rows).
 
 Commits: `RED(S3): Connected line and place, models`; `GREEN(S3): Connected line
 and place, models` (item 5 closes at S4b).
 
 ### S4a. The Node form's layout and the status bar (D24-E13, D24-E14)
 
-Needs OP-19 ruled for the "Network: signet" line's look. Spec: §4.2.1 "Layout",
+D24-E32 (19) gives the "Network: signet" line a note's look (Plex Sans, `body-min`,
+`text-muted`; `round_blocks_keep_their_look` reads it at S5a). Spec: §4.2.1 "Layout",
 the challenge's paragraph, "Node not reachable"'s status-bar clause, the status bar's sentences after the node states table, §12.1 row E18.
 
 RED, `crates/mr-gui/tests/node_screen.rs`:
@@ -515,7 +509,8 @@ parts that exist).
 
 ### S4b. Connected, and Continue to <place> (D24-E16)
 
-Needs OP-1, OP-2 and OP-4 ruled. Spec: §4.2.1 "Connected".
+Cites D24-E32 (1), (2) and (4). Spec: §4.2.1 "Connected". `ConnectedLine` is built
+with the look of D24-E32 (4) here, on `SelectableNotice` from S5a.
 
 RED, `crates/mr-gui/tests/node_screen.rs`:
 
@@ -528,31 +523,33 @@ RED, `crates/mr-gui/tests/round_screens.rs`:
 
 | Test | Pins | Expected | Catches |
 |---|---|---|---|
-| `continue_after_synced_connect` | the place, its label, the focus, no call of its own; Create and Restore keep their step and entries | Create step 3 with both keys typed, "Connect to your node" → Node screen → Connect, Synced: the one focus ring is on "Continue to Create a setup"; pressed: Create step 3, keys and names as typed, no Core call by the press; Balance after the node was lost → Node screen → Retry, Synced → "Continue to Balance", focused; pressed: Balance's read runs (its calls follow); Receive alike with its read; Send alike, no call; the start screen → "Continue to the start screen"; the start-up try held, Restore step 2 opened with the card typed, the try ends Node not reachable → Node screen → Retry, Synced → "Continue to Open a setup from its plates"; pressed: Restore step 2, the card kept | the focus left on Connect (W-3); a Continue that calls `RestoreBridge.opened()` (Restore back at step 2 with the card cleared); one that opens Balance without its read |
+| `continue_after_synced_connect` | the place, its label, the focus, no call of its own; Create and Restore keep their step and entries | Create step 3 with both keys typed, "Connect to your node" → Node screen → Connect, Synced: the one focus ring is on "Continue to Create a setup"; pressed: Create step 3, keys and names as typed, no Core call by the press; Create step 3 again, with the start-up try held: "Connect to your node" → Node screen; the try ends Node not reachable (the Node screen opened again, D24-E32 (1)) → Retry, Synced → "Continue to Create a setup"; Balance after the node was lost → Node screen → Retry, Synced → "Continue to Balance", focused; pressed: Balance's read runs (its calls follow); Receive alike with its read; Send alike, no call; the start screen → "Continue to the start screen"; the start-up try held, Restore step 2 opened with the card typed, the try ends Node not reachable → Node screen → Retry, Synced → "Continue to Open a setup from its plates"; pressed: Restore step 2, the card kept | the focus left on Connect (W-3); a Continue that calls `RestoreBridge.opened()` (Restore back at step 2 with the card cleared); one that opens Balance without its read; a place reset by the try's second navigate (gives "Continue to the start screen") |
+| `synced_after_leaving_node_moves_no_focus` | D24-E32 (2): no focus move once the holder left the Node screen | the start screen → "Connect to your node" → Node screen → Connect, its reply held; "Back to start" (the start screen shown, the Connect still running); the reply released, Synced: `NodeBridge.focus-continue` is what it was before the Connect, the focused element is the one focused before the release, and the route is Start; the same Connect with the Node screen shown at the release: `focus-continue` changed and "Continue to the start screen" focused | (always-bump) `focus-continue` changed whatever screen is shown; (navigate-back) a Synced that opens the Node screen again to move the focus |
 | `node_form_order` | (rewritten in this RED) the Synced case's Connected line and Continue | as its S4a row, with the Synced case | |
 
 Build mutants (S4b GREEN): `show-continue` without the Node-screen test
 (`node_screen_connected_line`, Restore step 1); Connect `primary: true` always
 (`connect_secondary_while_synced`); no `focus-continue` change on Synced, and
 Continue to Restore through `RestoreBridge.opened()`
-(`continue_after_synced_connect`, each alone).
+(`continue_after_synced_connect`, each alone); `focus-continue` changed without the
+route test (`synced_after_leaving_node_moves_no_focus`).
 
-Filter: `cargo nextest run --locked -p mr-gui -E 'test(=node_screen_connected_line) | test(=connect_secondary_while_synced) | test(=continue_after_synced_connect) | test(=node_form_order)'` (4 rows).
+Filter: `cargo nextest run --locked -p mr-gui -E 'test(=node_screen_connected_line) | test(=connect_secondary_while_synced) | test(=continue_after_synced_connect) | test(=synced_after_leaving_node_moves_no_focus) | test(=node_form_order)'` (5 rows).
 
 Commits: `RED(S4b): Connected line, Continue`; `GREEN(S4b): Connected line,
 Continue`, closes build impact 5.
 
 ### S4c. Remembered cookie files on the screen (D24-E17)
 
-Needs OP-3 (the file's details), OP-19 (the first-run line's and the heading's
-look) and OP-20 (a row's layout) ruled. Spec: §4.2.1 "Remembered cookie files", "The
+Cites D24-E32 (3) (the file's lines, built at S2), (19) (the first-run line's and the
+heading's look) and (20) (a row's layout). Spec: §4.2.1 "Remembered cookie files", "The
 first-run line"; §10.3 "This round".
 
 RED, `crates/mr-gui/tests/node_screen.rs`:
 
 | Test | Pins | Expected | Catches |
 |---|---|---|---|
-| `node_screen_remembered_list` | the list, its rows and buttons, their names, disabled while a job runs | `A` and `B` paths under `CARGO_TARGET_TMPDIR`, `A` an existing file, `B` not; a `MemoryStore` [A, B] set before the start-up try (the field resolves to A, the most recent that exists): under Cookie file, "Cookie files that worked before:" then one row, B, with buttons "Use this file" (accessible label "Use " then B) and "Forget" ("Forget " then B); "Use this file" → the field reads B, no Core call, the row now A; while Synced at A, the note "Not used until you press Connect." under Cookie file; "Forget" on A → no row and no heading, the store's last save [B], no Core call; while a Connect runs, both buttons disabled | rows that include the field's path; "Use this file" that starts a Connect; buttons named by their visible text only |
+| `node_screen_remembered_list` | the list, its rows and buttons, their names, disabled while a job runs | `A` and `B` paths under `CARGO_TARGET_TMPDIR`, `A` an existing file, `B` not; a `MemoryStore` [A, B] set before the start-up try (the field resolves to A, the most recent that exists): under Cookie file, "Cookie files that worked before:" then one row, B, with buttons "Use this file" (accessible label "Use " then B) and "Forget" ("Forget " then B); "Use this file" → the field reads B, no Core call, the row now A; while Synced at A, the note "Not used until you press Connect." under Cookie file; "Forget" on A → no row and no heading, the store's last save [B], no Core call; while a Connect runs, both buttons disabled; each row (D24-E32 (20)): the path's block as wide as `NodeColumn` (0.5 px), both buttons' tops below the path's bottom, "Use this file" at the column's left edge (0.5 px) and left of "Forget" | rows that include the field's path; "Use this file" that starts a Connect; buttons named by their visible text only; (beside) the buttons beside the path |
 | `node_screen_first_run_line` | the first-run line on the form, until the next Connect starts | no store and a start-up try giving U1: the first-run line above "Network: signet", on the Node screen and on Restore step 1; Retry → gone as soon as the Connect starts (checked while it is held), and still gone after it gives U1 again | a line kept until a Synced Connect |
 | `node_screen_reads_store_once` | read once, before the start-up try; "says nothing" on a failed write | a `MemoryStore`: `loads()` is 1 after install, the start-up try and two Connects; each Synced Connect saves the list, a Connect giving Node not reachable saves nothing; with `fail_saves(true)`: the screen's texts are the same as with a store that saves (no new text), and the list in memory still has the new path on top | a load per Connect; a failed save shown to the holder |
 | `node_form_order` | (rewritten in this RED) the first-run line and the list in the order | as its S4b row, with the first-run line's case and the list between Cookie file and Connect | |
@@ -563,8 +560,9 @@ RED, `crates/refugium-view/tests/rescan_offer.rs`:
 |---|---|---|---|
 | `config_dir_is_the_scan_records_folder` | "the scan record's folder" | `config_dir`: Unix with `XDG_CONFIG_HOME` `/x` → `/x/refugium`; Unix with `HOME` `/h` only → `/h/.config/refugium`; macOS → `/h/Library/Application Support/Refugium`; Windows with `APPDATA` `C:\A` → `C:\A\Refugium`; each case `record_path` = `config_dir` joined with `scan-records`; no variable → `None` | a cookie-paths folder of its own (`~/.refugium`) |
 
-Build mutants (S4c GREEN): `remembered_rows` returning the whole list
-(`node_screen_remembered_list`); the first-run flag cleared at the end of a Connect
+Build mutants (S4c GREEN): `remembered_rows` returning the whole list, and the row a
+`HorizontalLayout` with the buttons beside the path (`node_screen_remembered_list`,
+each alone); the first-run flag cleared at the end of a Connect
 instead of its start (`node_screen_first_run_line`); `load` called in each Connect's
 start (`node_screen_reads_store_once`).
 
@@ -575,8 +573,8 @@ files on screen`; `GREEN(S4c): remembered cookie files on screen`, closes build 
 
 ### S5a. Selectable blocks: the parts, the Node form and the status bar (D24-E30)
 
-Needs OP-5 and OP-6 ruled. Spec: §5.5 "Selectable text", "Mouse selection on a page
-that scrolls"; the framework row "§5.5 keyboard operation".
+Cites D24-E32 (4), (5), (6) and (19). Spec: §5.5 "Selectable text", "Mouse selection on
+a page that scrolls"; the framework row "§5.5 keyboard operation".
 
 RED, `crates/mr-gui/tests/selection_paste.rs` (new, its own binary and platform):
 
@@ -594,6 +592,7 @@ RED, `crates/mr-gui/tests/selectable_drag.rs` (new, mock time):
 | `selectable_text_click_word_and_paragraph` | double-click a word, triple-click a paragraph | a block holding "alpha beta\ngamma": a double click on "beta" → the selection is `beta`; a triple click → `alpha beta` | a block with `enabled: false` (no selection at all) |
 | `selectable_text_keyboard_select_all_copy` | "Tab to the block, then the system's select-all and copy keys" | Tab to the block holding two lines, Ctrl+A, Ctrl+C: the default clipboard holds both lines, joined by "\n" | one block per line (the clipboard holds one line) |
 | `selectable_text_wheel_scrolls_page` | "the mouse wheel over a block scrolls the page as it does anywhere else" | `tall`: a wheel event of 40 px over the block and one over the page beside it move `page-y` by the same amount | a block in its own `Flickable` (the wheel is taken) |
+| `selectable_text_shift_arrow_selects` | D24-E32 (6): the cursor shows, and Shift and the arrow keys select from it | `SelectableHarness`: Tab to the first `SelectableText`, holding "alpha beta" (`anchor` and `cursor` 0: a read-only `TextInput` selects nothing on Tab, `items/text.rs` L1236-1247), then Shift+Right twice → `anchor` 0, `cursor` 2; and a source read: no `.slint` file under `crates/mr-gui/ui/` sets `text-cursor-width` | (hidden-cursor) a block with `text-cursor-width: 0px`; a block whose `key-pressed` takes the arrow keys |
 | `selectable_text_tab_leaves_block` | "Tab and Shift+Tab leave a focused block like any control" | with a button before and after the block: Tab from the block focuses the next button; Shift+Tab from it the one before | a block wrapped in a `FocusScope` that accepts Tab |
 | `no_page_sets_mouse_drag_pan` | "No page sets `mouse-drag-pan-enabled`." | no `.slint` file under `crates/mr-gui/ui/` holds `mouse-drag-pan-enabled` | P-18b's alternative written into a page |
 
@@ -608,8 +607,8 @@ RED, `crates/mr-gui/tests/round_screens.rs`:
 
 | Test | Pins | Expected | Catches |
 |---|---|---|---|
-| `status_bar_state_text_block` | "The status bar's state text is one selectable block; its state name is not." | Node not reachable on Create step 4: inside `Footer`, one read-only `TextInput` holding the state's text; the state's name a plain `Text`; Tab reaches the block | the name made a block; the text left a plain `Text` |
-| `round_blocks_keep_their_look` | "A block keeps the font, size, colour and icon the text has today" | for each block id of the inventory (S5a: the Node form's and the status bar's), the element at that id in its `.slint` file sets the font family, size and colour tokens and the icon the inventory gives (a source read of the file) | an amber notice built on `SelectableText` (Plex Mono, `text` colour, no icon) |
+| `status_bar_state_text_block` | "The status bar's state text is one selectable block; its state name is not."; D24-E32 (5) | Node not reachable on Create step 4: inside `Footer`, one read-only `TextInput` holding the state's text; the state's name a plain `Text`; Tab reaches the block; at 1440 x 560, the page at its top and able to scroll (the row first asserts the content is taller than the page; if it is not, the implementer STOPs), Tab to the block leaves the page's `content-y` unchanged | the name made a block; the text left a plain `Text`; (in-page) the bar's block setting `PanelFocus` (the page scrolls toward it) |
+| `round_blocks_keep_their_look` | "A block keeps the font, size, colour and icon the text has today"; D24-E32 (4), (19) | for each block id of the inventory (S5a: the Node form's and the status bar's), the element at that id in its `.slint` file sets the font family, size and colour tokens and the icon the inventory gives (a source read of the file); among them `node-connected`: icon `M5 12l5 5 9-10`, 14 px, `icon-color` `Theme.ice`, the text `Theme.body`, `Theme.body-size`, `Theme.text`; `node-network`: `Theme.body`, `Theme.body-min`, `Theme.text-muted`; `node-first-run`: `Theme.body`, `Theme.body-size`, `Theme.text`, no icon; and the heading `node-remembered-heading` (not a block, a `Text`): `Theme.body`, `Theme.body-min`, `Theme.text-muted` | an amber notice built on `SelectableText` (Plex Mono, `text` colour, no icon); (r2-path) the check mark drawn with `M5 12.5 L10 17.5 L19 7` or the warning path; (amber-first-run) the first-run line an amber notice |
 
 Build mutants (S5a GREEN): `SelectableNotice` without its `edited` restore, then
 without its `changed` restore (`selectable_text_middle_click_keeps_value`, each
@@ -618,29 +617,33 @@ alone); `RoundPage` with `mouse-drag-pan-enabled: false`
 `SelectableText` (`node_form_selectable_blocks`); `NodeScreen` back to a plain
 `Flickable` (`node_screen_keeps_focused_block_in_view`; if it passes, the implementer
 reports that the row is weaker than planned and STOPs); the state name a
-`SelectableText` (`status_bar_state_text_block`).
+`SelectableText`, and the `Footer`'s block with `in-page: true`
+(`status_bar_state_text_block`, each alone); `ConnectedLine` with the warning path
+(`round_blocks_keep_their_look`); `text-cursor-width: 0px` on `SelectableText`
+(`selectable_text_shift_arrow_selects`).
 
-Filter: `cargo nextest run --locked -p mr-gui -E 'test(=selectable_text_middle_click_keeps_value) | test(=selectable_text_quick_drag_pans) | test(=selectable_text_held_drag_selects) | test(=selectable_text_drag_selects_on_still_page) | test(=selectable_text_click_word_and_paragraph) | test(=selectable_text_keyboard_select_all_copy) | test(=selectable_text_wheel_scrolls_page) | test(=selectable_text_tab_leaves_block) | test(=no_page_sets_mouse_drag_pan) | test(=node_form_selectable_blocks) | test(=node_screen_keeps_focused_block_in_view) | test(=status_bar_state_text_block) | test(=round_blocks_keep_their_look)'` (13 rows).
+Filter: `cargo nextest run --locked -p mr-gui -E 'test(=selectable_text_middle_click_keeps_value) | test(=selectable_text_quick_drag_pans) | test(=selectable_text_held_drag_selects) | test(=selectable_text_drag_selects_on_still_page) | test(=selectable_text_click_word_and_paragraph) | test(=selectable_text_keyboard_select_all_copy) | test(=selectable_text_wheel_scrolls_page) | test(=selectable_text_shift_arrow_selects) | test(=selectable_text_tab_leaves_block) | test(=no_page_sets_mouse_drag_pan) | test(=node_form_selectable_blocks) | test(=node_screen_keeps_focused_block_in_view) | test(=status_bar_state_text_block) | test(=round_blocks_keep_their_look)'` (14 rows).
 
 Commits: `RED(S5a): selectable parts, Node form, status bar`; `GREEN(S5a): selectable
 parts, Node form, status bar`, closes build impact 8.
 
 ### S5b. Selectable blocks on every other round screen (D24-E30)
 
-Needs OP-7 to OP-18 ruled: the inventory's OP rows become S or N by the rulings,
-recorded in this plan's inventory by the coordinator before the step starts.
+Cites D24-E32 (7) to (18): the inventory's verdicts are its answers, each citing its
+item.
 
 RED, `crates/mr-gui/tests/round_screens.rs`:
 
 | Test | Pins | Expected | Catches |
 |---|---|---|---|
-| `round_screens_selectable_blocks` | the table of every round screen's selectable blocks by name; one Tab stop each | a table in the test: for each screen of `tour`, the inventory's S rows that show there, each by its block name and its expected text (read from the screen's bridge, so the expectation follows the model); on each screen the read-only `TextInput`s equal that set, and Tab reaches each once (`round_screens_keyboard`'s count includes them) | an S text left a plain `Text`; an N text made a block; a list split into a block per line |
+| `round_screens_selectable_blocks` | the table of every round screen's selectable blocks by name; one Tab stop each | a table in the test: for each screen of `tour`, the inventory's S rows that show there, each by its block name and its expected text (read from the screen's bridge, so the expectation follows the model); on each screen the read-only `TextInput`s equal that set, and Tab reaches each once (`round_screens_keyboard`'s count includes them). D24-E32's blocks are in it: a list of amber notices gives one block per notice (Receive's amber block with two lines: two blocks); Balance's `balance-core-line` and `balance-read-line`; each member shown, `member-label` and `member-amounts` (its text the confirmed and the unconfirmed text with three spaces between); Send's `send-saved`; Create step 5's `create-plate-plan`, `create-kits` and `create-checklist`, one block each | an S text left a plain `Text`; an N text made a block; a list split into a block per line; (notices-joined) a list of amber notices joined into one block; (amounts-apart) a member's two amounts as two blocks; (reason-block) a disabled control's reason made a block; (elapsed-block) an elapsed-time line made a block |
 | `round_blocks_keep_their_look` | (rewritten in this RED: extended to every S row of the inventory) | as its S5a row, for every block id | |
 | `walk1_i1_save_by_tab_from_copy_all` | (rewritten) as "Existing tests" G8 | the bound counts the blocks between | |
 | `walk1_i1_watch_by_tab_from_copy_all` | (rewritten) as "Existing tests" G8 | the bound counts the blocks between | |
 
 Build mutants (S5b GREEN): one S row of each screen left a plain `Text`, and one N
-row made a block (`round_screens_selectable_blocks`, each alone); an amber row built
+row made a block, a member's amounts as two blocks, and Create step 5's kit lines one
+block per line (`round_screens_selectable_blocks`, each alone); an amber row built
 on `SelectableText` (`round_blocks_keep_their_look`).
 
 Filter: `cargo nextest run --locked -p mr-gui -E 'test(=round_screens_selectable_blocks) | test(=round_blocks_keep_their_look) | test(=walk1_i1_save_by_tab_from_copy_all) | test(=walk1_i1_watch_by_tab_from_copy_all)'` (4 rows).
@@ -687,49 +690,49 @@ names blocks, not lines.
 | node.slint:151 | the state's text | state text | S: `node-state` (amber notice, `body-size`, warning icon) |
 | parts.slint:71 | a field's label | field label | N: field label |
 | parts.slint:127 | the seed rule's refusal under a field | refusal | S: `field-refusal` (amber notice, `body-min`) |
-| parts.slint:133 | `MrWorking`'s line while mr runs | job line | OP-9 |
+| parts.slint:133 | `MrWorking`'s line while mr runs | job line | N: job line (D24-E32 (9)) |
 | parts.slint:295 | the panel's title "What mr printed" | title | N: title |
-| parts.slint:306 | the panel's top lines (`mr:` failures, amber) | panel text | S: `panel-top` (amber notice; grouping OP-7) |
+| parts.slint:306 | the panel's top lines (`mr:` failures, amber) | panel text | S: `panel-top` (amber notice; one block per notice, D24-E32 (7)) |
 | parts.slint:307 | the panel's lines | panel text | S: `panel-lines` (as today) |
-| parts.slint:313 | the panel's legend lines | legend | OP-10 |
+| parts.slint:313 | the panel's legend lines | legend | N: legend (D24-E32 (10)) |
 | shell.slint:177 | the state's name | state name (named) | N: state name |
-| shell.slint:185 | the network band "Signet" | band | OP-17 |
-| shell.slint:187 | the tagline (wide) | tagline | OP-17 |
+| shell.slint:185 | the network band "Signet" | band | N: band (D24-E32 (17)) |
+| shell.slint:187 | the tagline (wide) | tagline | N: tagline (D24-E32 (17)) |
 | shell.slint:208 | the state's text | state text (named) | S: `bar-state` (Plex Sans, `body-min`, `text`) |
-| shell.slint:222 | the running job's line beside Retry | job line | OP-9 |
-| shell.slint:231 | the tagline (narrow) | tagline | OP-17 |
+| shell.slint:222 | the running job's line beside Retry | job line | N: job line (D24-E32 (9)) |
+| shell.slint:231 | the tagline (narrow) | tagline | N: tagline (D24-E32 (17)) |
 | create.slint:209 | the tick box's "✓" | decoration | N: decoration (no accessible role) |
 | create.slint:218 | a tick box's label | control text | N: control text |
 | create.slint:263 | "Setup" | title | N: title |
-| create.slint:264 | the inputs' reason (step 1) | job line | OP-9 |
+| create.slint:264 | the inputs' reason (step 1) | job line | N: job line (D24-E32 (9)) |
 | create.slint:279 | "Manual" (a disabled choice) | control text | N: control text |
-| create.slint:283 | Manual's reason | reason | OP-8 |
-| create.slint:290 | a preset's description | note | OP-11 |
+| create.slint:283 | Manual's reason | reason | N: reason (D24-E32 (8)) |
+| create.slint:290 | a preset's description | note | N: description (D24-E32 (11)) |
 | create.slint:294 | "Slot table" | field label | N: field label |
 | create.slint:311 | "People and roles" | title | N: title |
-| create.slint:312 | the inputs' reason (step 2) | job line | OP-9 |
-| create.slint:324 | a participant's token | identifier | OP-14 |
+| create.slint:312 | the inputs' reason (step 2) | job line | N: job line (D24-E32 (9)) |
+| create.slint:324 | a participant's token | identifier | N: a row's label beside its controls (D24-E32 (14)) |
 | create.slint:339 | "Seeds this kit holds" | field label | N: field label |
 | create.slint:398 | a seat letter's refusal | refusal | S: `create-letter-refusal` (amber notice, `body-min`) |
-| create.slint:400 | the letter hint | note | OP-11 |
-| create.slint:402 | the letter table | table | OP-14 |
+| create.slint:400 | the letter hint | note | N: hint (D24-E32 (11)) |
+| create.slint:402 | the letter table | table | N: a table the same for every setup (D24-E32 (14)) |
 | create.slint:416 | "Seeds and keys" | title | N: title |
-| create.slint:417 | the inputs' reason (step 3) | job line | OP-9 |
-| create.slint:419 | the waiting path line (`path-state` 0) | waiting text | OP-18 |
+| create.slint:417 | the inputs' reason (step 3) | job line | N: job line (D24-E32 (9)) |
+| create.slint:419 | the waiting path line (`path-state` 0) | waiting text | N: waiting text (D24-E32 (18)) |
 | create.slint:422 | the path heading | title | N: title |
 | create.slint:423 | the paths | value | S: `create-paths` (Plex Mono, `body-min`, `text`) |
-| create.slint:424 | the path legend | legend | OP-10 |
+| create.slint:424 | the path legend | legend | N: legend (D24-E32 (10)) |
 | create.slint:428 | the path heading (another result) | title | N: title |
-| create.slint:429 | the path call's lead | notice | S: `create-path-lead` (amber notice; grouping OP-7) |
+| create.slint:429 | the path call's lead | notice | S: `create-path-lead` (amber notice; one block per notice, D24-E32 (7)) |
 | create.slint:430 | the path call's panel | panel text | S: panel (parts.slint:306, :307) |
 | create.slint:443 | a key's refusal | refusal | S: `create-key-refusal` (amber notice, `body-min`) |
 | create.slint:444 | "Cleared: the setup changed. …" | notice | S: `create-key-cleared` (amber notice, `body-min`) |
 | create.slint:451 | "Check and mint" | title | N: title |
-| create.slint:463 | Mint's reason | reason | OP-8 |
+| create.slint:463 | Mint's reason | reason | N: reason (D24-E32 (8)) |
 | create.slint:466 | the Mint job's text in place of its result | job's text in place of its result | S: `create-job-text` (amber notice, `body-size`) |
 | create.slint:474 | "Switch to Advanced to consent, or change the setup." | notice | S: `create-guided-consent` (amber notice, `body-min`) |
-| create.slint:477 | the shown call's lead | notice | S: `create-shown-lead` (amber notice; grouping OP-7) |
-| create.slint:478 | Continue's reason after a shown call | reason | OP-8 |
+| create.slint:477 | the shown call's lead | notice | S: `create-shown-lead` (amber notice; one block per notice, D24-E32 (7)) |
+| create.slint:478 | Continue's reason after a shown call | reason | N: reason (D24-E32 (8)) |
 | create.slint:479 | the shown call's panel | panel text | S: panel (parts.slint:306, :307) |
 | create.slint:483 | "Set id" | field label | N: field label |
 | create.slint:484 | the set id | value | S: `create-set-id` (Plex Mono, `body-min`, `text`) |
@@ -737,41 +740,41 @@ names blocks, not lines.
 | create.slint:486 | the card digest | value | S: `create-digest` (Plex Mono, `body-min`, `text`) |
 | create.slint:487 | "Card" | field label | N: field label |
 | create.slint:488 | the card strings | value | S: `create-card` (one block, every string; Plex Mono, `body-min`, `text`) |
-| create.slint:489 | the minted card's amber lines | notice | S: `create-amber` (amber notice; grouping OP-7) |
+| create.slint:489 | the minted card's amber lines | notice | S: `create-amber` (amber notice; one block per notice, D24-E32 (7)) |
 | create.slint:490 | the minted panel | panel text | S: panel (parts.slint:306, :307) |
 | create.slint:491 | "This card and its kit notes exist only on this screen. …" | notice | S: `create-minted-text` (amber notice, `body-size`) |
-| create.slint:507 | Save's reason | reason | OP-8 |
-| create.slint:508 | Print's reason | reason | OP-8 |
+| create.slint:507 | Save's reason | reason | N: reason (D24-E32 (8)) |
+| create.slint:508 | Print's reason | reason | N: reason (D24-E32 (8)) |
 | create.slint:512 | "This Mint was refused" | title | N: title |
-| create.slint:513 | the refused Mint's lead | notice | S: `create-refused-lead` (amber notice; grouping OP-7) |
+| create.slint:513 | the refused Mint's lead | notice | S: `create-refused-lead` (amber notice; one block per notice, D24-E32 (7)) |
 | create.slint:514 | the refused Mint's panel | panel text | S: panel (parts.slint:306, :307) |
 | create.slint:521 | "Plate plan" | title | N: title |
-| create.slint:522 | the plate plan's tokens | identifier | OP-14 |
+| create.slint:522 | the plate plan's tokens | identifier | S: `create-plate-plan` (one block; Plex Mono, `body-min`, `text`; D24-E32 (14)) |
 | create.slint:523 | "Kits" | title | N: title |
-| create.slint:525 | the kit lines | table | OP-14 |
-| create.slint:527 | the mk1 note | note | OP-11 |
+| create.slint:525 | the kit lines | table | S: `create-kits` (one block; Plex Mono, `body-min`, `text`; D24-E32 (14)) |
+| create.slint:527 | the mk1 note | note | N: note (D24-E32 (11)) |
 | create.slint:528 | "Closing checklist" | title | N: title |
-| create.slint:530 | the checklist lines | table | OP-14 |
-| create.slint:580 | the rail's steps-6-to-9 reason | reason | OP-8 |
+| create.slint:530 | the checklist lines | table | S: `create-checklist` (one block; Plex Mono, `body-min`, `text`; D24-E32 (14)) |
+| create.slint:580 | the rail's steps-6-to-9 reason | reason | N: reason (D24-E32 (8)) |
 | create.slint:659 | the save dialog's refusal | refusal | S: `create-save-message` (amber notice, `body-min`) |
-| create.slint:660 | the replace question | question | OP-16 |
-| create.slint:680 | the close question | question | OP-16 |
+| create.slint:660 | the replace question | question | N: question (D24-E32 (16)) |
+| create.slint:680 | the close question | question | N: question (D24-E32 (16)) |
 | restore.slint:148 | "Card" | title | N: title |
-| restore.slint:149 | the inputs' reason (step 2) | job line | OP-9 |
-| restore.slint:158 | the card's refusals | refusal | S: `restore-card-refusals` (amber notice; grouping OP-7) |
+| restore.slint:149 | the inputs' reason (step 2) | job line | N: job line (D24-E32 (9)) |
+| restore.slint:158 | the card's refusals | refusal | S: `restore-card-refusals` (amber notice; one block per notice, D24-E32 (7)) |
 | restore.slint:165 | the digest's refusal | refusal | S: `restore-digest-refusal` (amber notice, `body-min`) |
 | restore.slint:171 | "Plates" | title | N: title |
-| restore.slint:172 | the inputs' reason (step 3) | job line | OP-9 |
+| restore.slint:172 | the inputs' reason (step 3) | job line | N: job line (D24-E32 (9)) |
 | restore.slint:183 | a plate's refusal | refusal | S: `restore-plate-refusal` (amber notice, `body-min`) |
 | restore.slint:198 | "Seat checks" | title | N: title |
-| restore.slint:199 | the inputs' reason (step 4) | job line | OP-9 |
+| restore.slint:199 | the inputs' reason (step 4) | job line | N: job line (D24-E32 (9)) |
 | restore.slint:208 | a seat check's refusal | refusal | S: `restore-seat-refusal` (amber notice, `body-min`) |
 | restore.slint:223 | "Check" | title | N: title |
-| restore.slint:235 | Check's reason | reason | OP-8 |
-| restore.slint:236 | step 5's Working text | job line | OP-9 |
+| restore.slint:235 | Check's reason | reason | N: reason (D24-E32 (8)) |
+| restore.slint:236 | step 5's Working text | job line | N: job line (D24-E32 (9)) |
 | restore.slint:242 | step 5's state text | a step's state | S: `restore-s5-state` (Plex Sans, `body-size`, `text`) |
 | restore.slint:248 | step 5's state text, amber | a step's state | S: `restore-s5-amber` (amber notice, `body-size`) |
-| restore.slint:252 | step 5's lead | notice | S: `restore-s5-lead` (amber notice; grouping OP-7) |
+| restore.slint:252 | step 5's lead | notice | S: `restore-s5-lead` (amber notice; one block per notice, D24-E32 (7)) |
 | restore.slint:255 | "Set id" | field label | N: field label |
 | restore.slint:256 | the set id | value | S: `restore-set-id` (Plex Mono, `body-min`, `text`) |
 | restore.slint:260 | "Card digest" | field label | N: field label |
@@ -779,20 +782,20 @@ names blocks, not lines.
 | restore.slint:263 | each call's panel | panel text | S: panel (parts.slint:306, :307) |
 | restore.slint:266 | the interrupted run's panel | panel text | S: panel (parts.slint:306, :307) |
 | restore.slint:267 | the interrupted run's text | notice | S: `restore-interrupted` (amber notice, `body-size`) |
-| restore.slint:280 | Watch's reason | reason | OP-8 |
+| restore.slint:280 | Watch's reason | reason | N: reason (D24-E32 (8)) |
 | restore.slint:292 | "Watch wallet" | title | N: title |
-| restore.slint:293 | step 6's state name | state name or a step's state | OP-13 |
+| restore.slint:293 | step 6's state name | state name or a step's state | N: state name (D24-E32 (13)) |
 | restore.slint:300 | step 6's first line, amber | a step's state | S: `restore-s6-amber` (amber notice, `body-size`; R-4) |
 | restore.slint:304 | step 6's other lines | a step's state | S: `restore-s6-lines` (one block; Plex Sans, `body-size`, `text`; R-4) |
-| restore.slint:311 | step 6's elapsed-time lines | result line | OP-12 |
-| restore.slint:326 | step 6's buttons' reasons | reason | OP-8 |
+| restore.slint:311 | step 6's elapsed-time lines | result line | N: redrawn from the clock (D24-E32 (12)) |
+| restore.slint:326 | step 6's buttons' reasons | reason | N: reason (D24-E32 (8)) |
 | balance.slint:110 | the first line in place of amounts, amber | job's text in place of its result | S: `lines-amber` (amber notice, `body-size`; R-4) |
 | balance.slint:111 | the other lines in place of amounts | job's text in place of its result | S: `lines-body` (one block; Plex Sans, `body-size`, `text`; R-4) |
-| balance.slint:113 | the elapsed-time lines | result line | OP-12 |
-| balance.slint:135 | Refresh's reason | reason | OP-8 |
-| balance.slint:141 | a member's label | identifier with amounts | OP-15 |
-| balance.slint:145 | "Confirmed: <amount>" of a member | identifier with amounts | OP-15 |
-| balance.slint:146 | "Unconfirmed: <amount>" of a member | identifier with amounts | OP-15 |
+| balance.slint:113 | the elapsed-time lines | result line | N: redrawn from the clock (D24-E32 (12)) |
+| balance.slint:135 | Refresh's reason | reason | N: reason (D24-E32 (8)) |
+| balance.slint:141 | a member's label | identifier with amounts | S: `member-label` (Plex Sans, `body-size`, `text`; D24-E32 (15)) |
+| balance.slint:145 | "Confirmed: <amount>" of a member | identifier with amounts | S: `member-amounts` (one block with :146, on one line, three spaces between; Plex Sans, `body-min`, `text-muted`; D24-E32 (15)) |
+| balance.slint:146 | "Unconfirmed: <amount>" of a member | identifier with amounts | S: `member-amounts` (as balance.slint:145) |
 | balance.slint:157 | "Balance" | title | N: title |
 | balance.slint:158 | the offer note (Balance) | notice | S: `offer-note` (amber notice, `body-size`) |
 | balance.slint:165 | `TextLines` on Balance | job's text in place of its result | S: as balance.slint:110, :111 |
@@ -800,43 +803,45 @@ names blocks, not lines.
 | balance.slint:178 | the confirmed amount | value | S: `balance-confirmed` (Plex Mono, `body-size`, `text`) |
 | balance.slint:186 | "Unconfirmed" | field label | N: field label |
 | balance.slint:187 | the unconfirmed amount | value | S: `balance-unconfirmed` (Plex Mono, `body-size`, `text`) |
-| balance.slint:207 | the Core line | result line | OP-12 |
-| balance.slint:208 | the read line | result line | OP-12 |
+| balance.slint:207 | the Core line | result line | S: `balance-core-line` (Plex Sans, `body-size`, `text`; D24-E32 (12)) |
+| balance.slint:208 | the read line | result line | S: `balance-read-line` (Plex Sans, `body-min`, `text-muted`; D24-E32 (12)) |
 | balance.slint:240 | "Receive" | title | N: title |
 | balance.slint:241 | the offer note (Receive) | notice | S: `offer-note` (amber notice, `body-size`) |
 | balance.slint:251 | `TextLines` on Receive | job's text in place of its result | S: as balance.slint:110, :111 |
 | balance.slint:259 | the address | value | S: `receive-address` (Plex Mono, `body-size`, `text`) |
-| balance.slint:274 | Receive's lead | notice | S: `receive-lead` (amber notice; grouping OP-7) |
+| balance.slint:274 | Receive's lead | notice | S: `receive-lead` (amber notice; one block per notice, D24-E32 (7)) |
 | balance.slint:275 | Receive's panel | panel text | S: panel (parts.slint:306, :307) |
-| balance.slint:276 | Receive's amber block | notice | S: `receive-amber` (amber notice, `body-size`; grouping OP-7) |
-| balance.slint:277 | "Shown until a payment to it arrives. …" | note | OP-11 |
+| balance.slint:276 | Receive's amber block | notice | S: `receive-amber` (amber notice, `body-size`; one block per notice, D24-E32 (7)) |
+| balance.slint:277 | "Shown until a payment to it arrives. …" | note | N: note (D24-E32 (11)) |
 | send.slint:117 | "From" | field label | N: field label |
-| send.slint:118 | "No member has confirmed funds yet." | waiting text | OP-18 |
-| send.slint:128 | a From member's reason | reason | OP-8 |
+| send.slint:118 | "No member has confirmed funds yet." | waiting text | N: waiting text (D24-E32 (18)) |
+| send.slint:128 | a From member's reason | reason | N: reason (D24-E32 (8)) |
 | send.slint:136 | Pay to's refusal | refusal | S: `send-pay-to-refusal` (amber notice, `body-min`) |
 | send.slint:137 | "This address belongs to this setup." | notice | S: `send-ismine` (amber notice, `body-min`) |
 | send.slint:144 | Amount's refusal | refusal | S: `send-amount-refusal` (amber notice, `body-min`) |
 | send.slint:157 | Fee rate's refusal | refusal | S: `send-fee-refusal` (amber notice, `body-min`) |
-| send.slint:168 | Build's reason | reason | OP-8 |
-| send.slint:169 | "Building…" | job line | OP-9 |
-| send.slint:170 | the Build's result lines | job's text in place of its result | S: `send-result` (amber notice, `body-size`; grouping OP-7) |
-| send.slint:171 | the Build's lead | notice | S: `send-lead` (amber notice; grouping OP-7) |
+| send.slint:168 | Build's reason | reason | N: reason (D24-E32 (8)) |
+| send.slint:169 | "Building…" | job line | N: job line (D24-E32 (9)) |
+| send.slint:170 | the Build's result lines | job's text in place of its result | S: `send-result` (amber notice, `body-size`; one block per notice, D24-E32 (7)) |
+| send.slint:171 | the Build's lead | notice | S: `send-lead` (amber notice; one block per notice, D24-E32 (7)) |
 | send.slint:172 | the Build's panel | panel text | S: panel (parts.slint:306, :307) |
 | send.slint:176 | the Review | value | S: `send-review` (as today) |
-| send.slint:184 | the saved lines | result line | OP-12 |
+| send.slint:184 | the saved lines | result line | S: `send-saved` (one block; Plex Sans, `body-size`, `text`; D24-E32 (12)) |
 | send.slint:195 | "Send" | title | N: title |
 | send.slint:196 | the offer note (Send) | notice | S: `offer-note` (amber notice, `body-size`) |
 | send.slint:200 | the first line in place of the fields, amber | job's text in place of its result | S: `lines-amber` (amber notice, `body-size`; R-4) |
 | send.slint:201 | the other lines in place of the fields | job's text in place of its result | S: `lines-body` (one block; Plex Sans, `body-size`, `text`; R-4) |
-| send.slint:203 | the elapsed-time lines | result line | OP-12 |
+| send.slint:203 | the elapsed-time lines | result line | N: redrawn from the clock (D24-E32 (12)) |
 | send.slint:225 | the save dialog's refusal | refusal | S: `send-save-message` (amber notice, `body-min`) |
-| send.slint:226 | the replace question | question | OP-16 |
+| send.slint:226 | the replace question | question | N: question (D24-E32 (16)) |
 
 New texts this PR adds (not in the tree at 48d9f8b, so not checked by line): the
-"Network: signet" line (S: `node-network`), the first-run line (S: `node-first-run`),
+"Network: signet" line (S: `node-network`, a note's look, D24-E32 (19)), the first-run
+line (S: `node-first-run`, body text, no icon, D24-E32 (19)),
 each remembered path (S: `node-remembered-path`, Plex Mono, breaking anywhere, as the
 spec says), the list's heading "Cookie files that worked before:" (N: not in the
-spec's exact list), the Connected line (S: `node-connected`, look per OP-4), the
+spec's exact list; `node-remembered-heading`, a field label's look, D24-E32 (19)), the
+Connected line (S: `node-connected`, look D24-E32 (4)), the
 buttons "Show details" / "Hide details", "Use this file", "Forget", "Continue to
 <place>" (N: button texts).
 
@@ -857,8 +862,8 @@ before the PR leaves draft. A red gate is a blocking finding.
 
 ## Implementer protocol
 
-- Read `coordinator/RULES.md`, the spec errata D24-E13 to D24-E17 and D24-E30, and
-  this plan. Work in one worktree, never under `/tmp`; target dirs off `/tmp`.
+- Read `coordinator/RULES.md`, the spec errata D24-E13 to D24-E17, D24-E30 and
+  D24-E32, and this plan. Work in one worktree, never under `/tmp`; target dirs off `/tmp`.
 - Steps in order: S1, S2, S3, S4a, S4b, S4c, S5a, S5b, S6. RED then GREEN; the RED
   commit's rows fail for the reason their Catches cell gives (quote one failure line
   per row in the RED commit message).
@@ -877,12 +882,14 @@ before the PR leaves draft. A red gate is a blocking finding.
 
 `scripts/plan-gate-walk2-pr1.sh` (from the repo root) runs `python3
 scripts/plan-walk2-pr1-check.py check` (coverage, build impact, PROVISIONAL items,
-existing tests, the inventory, row names, mutants, quoted texts; its header lists
-each), `bash ci/code-docs-check.sh`, `bash ci/run-decision-test.sh`, every step's
-filter line through `cargo nextest list` (it must parse, and match exactly the rows
-the plan marks "rewritten" that exist in the tree today), and its red proofs: the
-checker on four broken copies of the plan and the coverage map, each exiting 1 with
-the failure it must name. The coverage map is `design/PLAN_walk2_pr1-coverage.tsv`
+existing tests, the inventory, row names, mutants, quoted texts, and D24-E32: its
+items (1) to (20) in the spec, every item the plan cites and the open points' items;
+its header lists each), `bash ci/code-docs-check.sh`, `bash
+ci/run-decision-test.sh`, every step's filter line through `cargo nextest list` (it
+must parse, and match exactly the rows the plan marks "rewritten" that exist in the
+tree today), and its red proofs: the checker on six broken copies of the plan and the
+coverage map, each exiting 1 with the failure it must name, and a broken filter
+expression, which nextest must refuse. The coverage map is `design/PLAN_walk2_pr1-coverage.tsv`
 (file, section, spec quote, row or owner tag). What it does not cover is printed as
 its last line: whether a row's Expected is what the spec means beyond the quoted
 texts; layout values (only the build measures them); whether a screen row can fail

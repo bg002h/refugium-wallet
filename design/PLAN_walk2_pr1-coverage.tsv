@@ -15,7 +15,7 @@ UI	4.2.1 Layout	Its width is set, never taken from its content	node_form_column_
 UI	4.2.1 Layout	Each field, text and button row fills the column's width	node_form_column_width_set
 UI	4.2.1 Layout	every text wraps inside it, and a long word (a path, a hex string) breaks anywhere	node_form_texts_wrap_inside
 UI	4.2.1 Layout	Top to bottom: the page title "Node"	node_form_order
-UI	4.2.1 Layout	the first-run line, when it shows ("Remembered cookie files", below); the line "Network: signet"	node_form_order, node_screen_first_run_line, OP-19
+UI	4.2.1 Layout	the first-run line, when it shows ("Remembered cookie files", below); the line "Network: signet"	node_form_order, node_screen_first_run_line, round_blocks_keep_their_look
 UI	4.2.1 Layout	the list "Cookie files that worked before:", when it shows (below)	node_form_order, node_screen_remembered_list
 UI	4.2.1 Layout	Connect, with the running job's line beside it	node_form_order
 UI	4.2.1 Layout	while the node is Synced, the Connected line and, on the Node screen, "Continue to <place>"	node_form_order, node_screen_connected_line
@@ -25,26 +25,26 @@ UI	4.2.1 Layout	"Show details" is a button, spoken as a button that can expand a
 UI	4.2.1 Layout	It is closed when Refugium starts, keeps its state for the session and makes no call.	node_form_show_details, R-2
 UI	4.2.1 Layout	("Network: signet" and the challenge under "Show details" are PROVISIONAL owed-to-brian, P-4.)	provisional
 UI	4.2.1 Connected	**Connected** [D24-E16].	header
-UI	4.2.1 Connected	While the node state is Synced, the form shows under Connect, after a check-mark icon in `ice`	node_screen_connected_line, OP-4
+UI	4.2.1 Connected	While the node state is Synced, the form shows under Connect, after a check-mark icon in `ice`	node_screen_connected_line, round_blocks_keep_their_look
 UI	4.2.1 Connected	as check 4's text writes it (310100 is 31.1)	connected_line_text
 UI	4.2.1 Connected	the latest Connect's tip height (`getblockchaininfo` `blocks`) with thousands separators (327,410)	connected_line_text, R-7
 UI	4.2.1 Connected	On the Node screen, but not on Restore step 1	node_screen_connected_line
-UI	4.2.1 Connected	which opens the screen that was shown when the Node screen opened	continue_place_labels, continue_after_synced_connect, OP-1
+UI	4.2.1 Connected	which opens the screen that was shown when the Node screen opened	continue_place_labels, continue_after_synced_connect, continue_place_kept_when_node_reopens
 UI	4.2.1 Connected	It makes no call itself; the screen it opens does what opening it does	continue_after_synced_connect
 UI	4.2.1 Connected	The Node screen opens from the start screen ("Connect to your node")	existing:round_entry_points, continue_after_synced_connect
 UI	4.2.1 Connected	The labels: the start screen, "Continue to the start screen"	continue_place_labels
 UI	4.2.1 Connected	Create and Restore keep their step and every entry through the round trip.	continue_after_synced_connect, R-6
-UI	4.2.1 Connected	When a Connect started on the Node screen (its Connect or its Retry) gives Synced, the keyboard focus moves	continue_after_synced_connect, OP-2
+UI	4.2.1 Connected	When a Connect started on the Node screen (its Connect or its Retry) gives Synced, the keyboard focus moves	continue_after_synced_connect, synced_after_leaving_node_moves_no_focus
 UI	4.2.1 Connected	while the node is Synced, Connect is drawn as a secondary button	connect_secondary_while_synced
 UI	4.2.1 Connected	(The Connected line and the labels are PROVISIONAL owed-to-brian, P-2.)	provisional
 UI	4.2.1 Remembered	**Remembered cookie files** [D24-E17] (Brian 2026-10-21	header
 UI	4.2.1 Remembered	The file `cookie-paths` in Refugium's config folder (the scan record's folder	config_dir_is_the_scan_records_folder, R-5
 UI	4.2.1 Remembered	holds every cookie-file path a Connect used when it gave Synced, most recent first	node_remembers_on_synced, remember_moves_to_top
-UI	4.2.1 Remembered	Its first line is `refugium cookie paths 1`; then one path per line, as the Connect used it, no two equal.	remembered_file_format, remember_moves_to_top, OP-3
+UI	4.2.1 Remembered	Its first line is `refugium cookie paths 1`; then one path per line, as the Connect used it, no two equal.	remembered_file_format, remember_moves_to_top, remembered_file_details
 UI	4.2.1 Remembered	When a Connect gives Synced (row N2; the start-up try too), its path moves to the top of the list, added if absent	node_remembers_on_synced, remember_moves_to_top
 UI	4.2.1 Remembered	Refugium creates the config folder when it is missing, writes `cookie-paths.tmp` beside the file, then renames it over `cookie-paths`	file_store_writes_tmp_then_renames
 UI	4.2.1 Remembered	It takes no lock: two Refugium processes can only lose a remembered path	file_store_writes_tmp_then_renames
-UI	4.2.1 Remembered	A path that is not valid UTF-8, or that holds a line break, is not remembered.	remember_skips_unrememberable, OP-3
+UI	4.2.1 Remembered	A path that is not valid UTF-8, or that holds a line break, is not remembered.	remember_skips_unrememberable, remembered_file_details
 UI	4.2.1 Remembered	Refugium reads the file once, when it starts, before the start-up try	node_screen_reads_store_once
 UI	4.2.1 Remembered	after that the list is the one Refugium last wrote	node_screen_reads_store_once
 UI	4.2.1 Remembered	A file that cannot be read, or whose first line is not `refugium cookie paths 1`, counts as holding no path	remembered_bad_first_line
@@ -53,7 +53,7 @@ UI	4.2.1 Remembered	It holds no secret.	rationale
 UI	4.2.1 Remembered	Nothing else writes it, but "Forget".	node_screen_reads_store_once, node_screen_remembered_list
 UI	4.2.1 Remembered	Under Cookie file, while the list holds a path other than the field's text	node_screen_remembered_list, remembered_rows_and_use, R-3
 UI	4.2.1 Remembered	the path (selectable, §5.5 [D24-E30]; Plex Mono, breaking anywhere)	node_form_selectable_blocks, round_blocks_keep_their_look
-UI	4.2.1 Remembered	a button "Use this file" (spoken "Use <path>") and a button "Forget" (spoken "Forget <path>")	node_screen_remembered_list, OP-20
+UI	4.2.1 Remembered	a button "Use this file" (spoken "Use <path>") and a button "Forget" (spoken "Forget <path>")	node_screen_remembered_list
 UI	4.2.1 Remembered	"Use this file" puts the path in Cookie file as an edit	node_screen_remembered_list, remembered_rows_and_use
 UI	4.2.1 Remembered	"Forget" removes the path from the list and the file, and makes no call.	node_screen_remembered_list, remembered_rows_and_use
 UI	4.2.1 Remembered	Both are disabled while a job runs, as the fields are	node_screen_remembered_list
@@ -99,19 +99,19 @@ UI	4.2.1 challenge	The node's signet challenge is shown under the Node screen's 
 UI	4.2.1 A1	this round stores no password and no profile (it remembers cookie-file paths only	remembered_file_format
 UI	5.5	**Selectable text** [D24-E30] (Brian 2026-10-21	header
 UI	5.5	every value (a set id, a card digest, card strings, key records, paths, heights, amounts, addresses	round_screens_selectable_blocks
-UI	5.5	every state text and notice, amber or done	round_screens_selectable_blocks, OP-12, OP-13
-UI	5.5	every refusal, and mr's panel text ("What mr printed", §4.1.1) can be selected and copied	round_screens_selectable_blocks, OP-10
+UI	5.5	every state text and notice, amber or done	round_screens_selectable_blocks
+UI	5.5	every refusal, and mr's panel text ("What mr printed", §4.1.1) can be selected and copied	round_screens_selectable_blocks
 UI	5.5	with the mouse (see "Mouse selection on a page that scrolls", below)	selectable_text_held_drag_selects
 UI	5.5	and with the keyboard (Tab to the block, then the system's select-all and copy keys	selectable_text_keyboard_select_all_copy
-UI	5.5	Titles, intros, field labels, hints and button texts are not selectable.	round_screens_selectable_blocks, OP-8, OP-9, OP-11
+UI	5.5	Titles, intros, field labels, hints and button texts are not selectable.	round_screens_selectable_blocks
 UI	5.5	On the Node form (§4.2.1) the selectable blocks are exactly	node_form_selectable_blocks
-UI	5.5	The status bar's state text is one selectable block; its state name is not.	status_bar_state_text_block, OP-5
-UI	5.5	On every other round screen, a text that is not plainly one of the kinds above is a stop to Brian	round_screens_selectable_blocks, OP-7, OP-14, OP-15, OP-16, OP-17, OP-18
+UI	5.5	The status bar's state text is one selectable block; its state name is not.	status_bar_state_text_block
+UI	5.5	On every other round screen, a text that is not plainly one of the kinds above is a stop to Brian	round_screens_selectable_blocks
 UI	5.5	A block keeps the font, size, colour and icon the text has today	round_blocks_keep_their_look
 UI	5.5	A field the holder types in is selectable already and stays as it is.	round_screens_selectable_blocks
 UI	5.5	Secret fields and secret displays (§10.1) are never selectable.	not-this-plan: no secret field or display is on this round's screens (no seed reaches this computer this round: §10.3)
 UI	5.5	A selectable block is one read-only text input holding all its lines	round_screens_selectable_blocks, selectable_text_keyboard_select_all_copy, R-4
-UI	5.5	with the focus ring while it is focused	existing:round_screens_keyboard, OP-6
+UI	5.5	with the focus ring while it is focused	existing:round_screens_keyboard, selectable_text_shift_arrow_selects
 UI	5.5	A block always shows its value: nothing the holder does changes its text	selectable_text_middle_click_keeps_value
 UI	5.5	Slint 1.18.1's read-only `TextInput` still pastes on a middle-button click	selectable_text_middle_click_keeps_value
 UI	5.5	sets its text back to its value in its `edited` callback, and sets it again in a `changed` callback on its value	selectable_text_middle_click_keeps_value
@@ -141,3 +141,19 @@ FW	3 row 5.5	a focused read-only `TextInput` ignores Tab, so Tab moves on	select
 FW	3 row 5.5	its select-all and copy shortcuts work read-only	selectable_text_keyboard_select_all_copy
 FW	3 row 5.5	a middle-click pastes the selection clipboard even when read-only	selectable_text_middle_click_keeps_value
 FW	3 row 5.5	a page's `Flickable` keeps `mouse-drag-pan-enabled` at its default `true`	selectable_text_quick_drag_pans, selectable_text_held_drag_selects, no_page_sets_mouse_drag_pan
+UI	4.2.1 Layout	line "Network: signet" has a note's look (Plex Sans, `body-min`, `text-muted`) [D24-E32 (19)]	round_blocks_keep_their_look
+UI	4.2.1 Connected	The check mark is the app's own (`M5 12l5 5 9-10`), 14 px, stroke `ice`	round_blocks_keep_their_look, node_screen_connected_line
+UI	4.2.1 Connected	when that try ends while the Node screen is shown, the place stays the one recorded when it opened [D24-E32 (1)]	continue_place_kept_when_node_reopens, continue_after_synced_connect
+UI	4.2.1 Connected	The focus moves only when the Node screen is shown as that Connect gives Synced	synced_after_leaving_node_moves_no_focus
+UI	4.2.1 Remembered	Each line, the last included, ends in `\n` when Refugium writes it.	remembered_file_details
+UI	4.2.1 Remembered	Reading, a line ends at `\n` and a `\r` just before it is dropped	remembered_file_details
+UI	4.2.1 Remembered	A line break in a path is `\n` or `\r` [D24-E32 (3)].	remember_skips_unrememberable, remembered_file_details
+UI	4.2.1 Remembered	The path is on its own line, as wide as the column, and the two buttons are under it	node_screen_remembered_list
+UI	4.2.1 Remembered	The heading has a field label's look (Plex Sans, `body-min`, `text-muted`) and is not selectable [D24-E32 (19)].	round_blocks_keep_their_look
+UI	4.2.1 First-run	It is body text (Plex Sans, `body-size`, `text`), with no icon and not amber [D24-E32 (19)].	round_blocks_keep_their_look
+UI	5.5	The status bar's block is outside the page: focusing it does not scroll the page [D24-E32 (5)].	status_bar_state_text_block
+UI	5.5	The texts that stop named are decided by one rule [D24-E32 (7) to (18)]	round_screens_selectable_blocks
+UI	5.5	It is not a block when it is a title, an intro, a description, a legend, a note	round_screens_selectable_blocks
+UI	5.5	Consecutive lines of one list that share one look are one block; each amber notice is its own block, with its icon.	round_screens_selectable_blocks, round_blocks_keep_their_look
+UI	5.5	D24-E32 lists each text's answer.	header
+UI	5.5	A focused block also shows the text cursor, where Shift and the arrow keys start a selection; nothing hides it	selectable_text_shift_arrow_selects
