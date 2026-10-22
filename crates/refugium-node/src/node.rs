@@ -258,12 +258,19 @@ impl Ticket {
     }
 }
 
+/// The first-run line (UI §4.2.1 "The first-run line", PROVISIONAL P-5).
+pub const FIRST_RUN_LINE: &str = "Refugium needs your Bitcoin Core node, running on signet on \
+this computer. It did not find the node's cookie file where Bitcoin Core keeps it by default.";
+
 /// What the shell does after a Connect ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AfterConnect {
     /// The start-up try did not give Synced: the Node screen opens (rows N3
     /// to N5).
     pub open_node_screen: bool,
+    /// The Connect gave Synced: the remembered list is written (every
+    /// Synced, the list moved or not; D24-E17).
+    pub save_remembered: bool,
 }
 
 /// The latest Connect's values and what it read.
@@ -290,6 +297,12 @@ pub struct Node {
     results_epoch: u64,
     /// The Run holds the lock while it waits at §12.1 item 3's screen.
     run_waits: bool,
+    /// The remembered cookie files, most recent first (D24-E17).
+    remembered: Vec<PathBuf>,
+    /// Whether a cookie file was remembered when Refugium started.
+    remembered_at_start: bool,
+    /// The first-run line shows (until the next Connect starts).
+    first_run: bool,
 }
 
 impl Node {
@@ -307,7 +320,52 @@ impl Node {
             lock: JobLock::default(),
             results_epoch: 0,
             run_waits: false,
+            remembered: Vec::new(),
+            remembered_at_start: false,
+            first_run: false,
         }
+    }
+
+    /// Once, at start, before the start-up try: the remembered cookie files,
+    /// most recent first. The Cookie file field, when the holder has not
+    /// edited it, shows the default `resolve` gives with them.
+    pub fn load_remembered(&mut self, paths: Vec<PathBuf>, resolve: &dyn Fn() -> PathBuf) {
+        // RED stub: the field not re-resolved.
+        let _ = resolve;
+        self.remembered_at_start = !paths.is_empty();
+        self.remembered = paths;
+    }
+
+    /// The remembered cookie files, most recent first.
+    pub fn remembered(&self) -> &[PathBuf] {
+        &self.remembered
+    }
+
+    /// The list's rows: every remembered path other than the field's text
+    /// (compared as paths, as [`Self::cookie_note`] compares).
+    pub fn remembered_rows(&self) -> Vec<PathBuf> {
+        // RED stub: the whole list.
+        self.remembered.clone()
+    }
+
+    /// "Use this file": the path put in Cookie file as an edit.
+    pub fn use_cookie_path(&mut self, path: &Path) {
+        // RED stub: not an edit.
+        self.cookie_text = path.display().to_string();
+    }
+
+    /// "Forget": the path removed from the list; whether it was there.
+    pub fn forget_cookie_path(&mut self, path: &Path) -> bool {
+        crate::remembered::forget(&mut self.remembered, path)
+    }
+
+    /// The first-run line, while it shows: no cookie file was remembered at
+    /// start and the start-up try gave Node not reachable with reason U1;
+    /// it goes when the next Connect starts.
+    pub fn first_run_line(&self) -> Option<&'static str> {
+        // RED stub.
+        let _ = self.first_run;
+        None
     }
 
     /// Moves each time the node's side clears Restore's steps 5 and 6
@@ -455,6 +513,8 @@ impl Node {
             self.cookie_text = resolve().display().to_string();
         }
         let token = self.lock.take(JobKind::Connect)?;
+        // The first-run line goes when the next Connect starts.
+        self.first_run = false;
         // Row E25: a Connect clears steps 5 and 6's results.
         self.results_epoch += 1;
         Ok(Ticket {
@@ -486,6 +546,9 @@ impl Node {
         if synced {
             self.session_tip = out.tip;
         }
+        self.first_run = ticket.start_up
+            && !self.remembered_at_start
+            && matches!(out.state, NodeState::NotReachable(Reason::U1 { .. }));
         self.latest = Some(Latest {
             port: ticket.values.port,
             cookie_file: ticket.values.cookie_file.clone(),
@@ -498,6 +561,7 @@ impl Node {
         self.lock.release(ticket.token);
         AfterConnect {
             open_node_screen: start_up && !synced,
+            save_remembered: false,
         }
     }
 

@@ -167,6 +167,41 @@ pub fn default_cookie_file(os: Os, env: &CookieEnv, exists: &dyn Fn(&Path) -> bo
     }
 }
 
+/// This OS's cookie paths, in the order the default tries them.
+fn system_paths(os: Os, env: &CookieEnv) -> Vec<PathBuf> {
+    let home = env.home.clone().unwrap_or_default();
+    match os {
+        Os::Linux => vec![home.join(".bitcoin").join("signet").join(".cookie")],
+        Os::MacOs => vec![signet_cookie(
+            &home.join("Library").join("Application Support"),
+        )],
+        Os::Windows => vec![
+            signet_cookie(&env.appdata.clone().unwrap_or_default()),
+            signet_cookie(&env.local_appdata.clone().unwrap_or_default()),
+        ],
+    }
+}
+
+/// The Cookie file field's default with remembered cookie files (UI §4.2.1
+/// Cookie file row, D24-E17): the first of `remembered` (most recent first)
+/// that exists; else the first of this OS's paths that exists; else
+/// `remembered[0]` when one is remembered; else [`default_cookie_file`].
+pub fn default_cookie_file_remembered(
+    remembered: &[PathBuf],
+    os: Os,
+    env: &CookieEnv,
+    exists: &dyn Fn(&Path) -> bool,
+) -> PathBuf {
+    // RED stub: draft 24's rule, the remembered paths ignored.
+    let _ = (remembered, system_paths(os, env));
+    default_cookie_file(os, env, exists)
+}
+
+/// [`default_cookie_file_remembered`] for this OS and environment.
+pub fn system_default_cookie_file_remembered(remembered: &[PathBuf]) -> PathBuf {
+    default_cookie_file_remembered(remembered, Os::this(), &CookieEnv::this(), &|p| p.exists())
+}
+
 /// [`default_cookie_file`] for this OS and environment.
 pub fn system_default_cookie_file() -> PathBuf {
     default_cookie_file(Os::this(), &CookieEnv::this(), &|p| p.exists())
