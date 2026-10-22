@@ -703,8 +703,9 @@
 > D24-E23 (W-7 to W-11, W-13, W-15 to W-18, W-28; §8.3 "Step 2's page", the step table's
 > row 2, "Key fields after a change", the journey rows): step 2 opens with the setup at a
 > glance and one Creator row; seats are named by role; each seat picks its seed among the
-> letters the kits hold, so no letter is typed; Continue waits until every row but an
-> Executor's ticks a seed and every kit letter fills a seat. Why: walk 2 found every one
+> letters the kits hold, so no letter is typed; Continue waits until one row is the
+> Creator, every row but an Executor's ticks a seed, every kit letter fills a seat and no
+> heir keeps seeds that spend at any time. Why: walk 2 found every one
 > of these missing or confusing (W-7 to W-18), and a typed letter that disagreed with the
 > ticks was refused only at Mint (W-16, W-25).
 > D24-E24 (W-10, W-20, W-22; §8.3 "The path for each seat", "Other Refugium cards", the
@@ -3896,7 +3897,8 @@ kicker, title and intro, in this order (wording PROVISIONAL owed-to-brian, P-8 t
    (§8.3 "Consents at step 4"). Seats that already share a letter (chosen in Advanced
    before a switch to Guided) keep it; Mint's refusal and Guided's consent text then
    apply as before. Choosing a seat's seed is a step 2 change ("Key fields after a
-   change"). When a letter is unticked so that no kit holds it any more, every seat that
+   change"). When a letter stops being held by any kit (unticked in the last kit that
+   held it, that kit's row removed, or its row given the Executor role), every seat that
    had chosen it has no seed again.
 
 **Seat names** [D24-E23] (W-8), by preset (each `-tr` form as its `wsh` form), with each
@@ -3921,18 +3923,47 @@ screen of Create shows "Seat @<j>" except mr's own text.
 
 **Step 2's gate** [D24-E23] (W-15, W-16). Step 3 (and so step 4) opens, and step 2's
 "Continue to Seeds and keys" is enabled, when step 2 has at least one row, every row has a
-role, every row but an Executor's has at least one ticked letter, every seat has a seed
-and every letter ticked in a kit fills a seat. Otherwise the button is disabled with the
-first of: "Add a participant first." (no row); "Pick a role for <row title>." (the first
-row in order with no role); "Tick the seeds <row title> keeps, or remove them." (the
-first row in order, other than an Executor's, with no ticked letter; mr refuses a
-Creator, Co-signer or Heir role that lists no seed, "mr: role heir1=heir lists no seed:
-its letters are mandatory (`heir1=heir:LETTERS`)", run at 922027fe); "Choose the seed
-for <seat name>." (the first seat in order with none); "Seed <L> in <row title>'s kit
-fills no seat: choose it for a seat, or untick it." (the first such letter, by row then
-letter). Each of the last four texts also shows, in amber with the warning icon, under
-the item it names (the row's card, the row's ticks, the seat's block, the row's ticks),
-one notice per item that fails, each its own selectable block (§5.5 [D24-E32 (7)]).
+role, exactly one row is the Creator, every row but an Executor's has at least one ticked
+letter, every seat has a seed, every letter ticked in a kit fills a seat, and no Heir
+row keeps seeds that spend at any time ("An heir's seeds", below). Otherwise the button
+is disabled with the first of: "Add a participant first." (no row); "Pick a role for
+<row title>." (the first row in order with no role); "Make one person the Creator: the
+one making this setup, who keeps a seed of it." (no row is the Creator; mr refuses a
+setup with none, "mr: no role is the creator: add `--role NAME=creator:LETTERS`", run at
+922027fe); "Only one person can be the Creator: pick another role for <row title>." (the
+second row in order whose role is Creator; mr refuses two, "mr: two `--role` values for
+creator: one per participant", run at 922027fe); "Tick the seeds <row title> keeps, or
+remove them." (the first row in order, other than an Executor's, with no ticked letter;
+mr refuses a Creator, Co-signer or Heir role that lists no seed, "mr: role heir1=heir
+lists no seed: its letters are mandatory (`heir1=heir:LETTERS`)", run at 922027fe);
+"Choose the seed for <seat name>." (the first seat in order with none); "Seed <L> in
+<row title>'s kit fills no seat: choose it for a seat, or untick it." (the first such
+letter, by row then letter); "An heir cannot keep seeds that spend at any time: <row
+title> keeps the seeds of <seat names>. Untick some of them, or pick another role for
+<row title>." (the first Heir row in order that "An heir's seeds" refuses). The
+first-of order is: no row, role, no Creator, second Creator, seeds, seat, letter, heir.
+Each of these texts but "Add a participant first." and "Make one person the Creator: …"
+also shows, in amber with the warning icon, under the item it names (a role text or the
+second-Creator text under the row's card, the seeds text, the letter text and the heir
+text under the row's ticks, the seat text under the seat's block), one notice per item
+that fails, each its own selectable block (§5.5 [D24-E32 (7)]).
+
+**An heir's seeds** [D24-E23] (PROVISIONAL owed-to-brian, P-8c). An Heir row fails when
+the seats filled by the letters it ticks include, among the seats whose Spends text says
+"any time" ("Seat names"): the Owner seat (`owner-heir`); two or more of the Key seats
+(`2of3-heir`); three or more of the Key seats (`3of5-2heirs`); each `-tr` form as its
+`wsh` form, with either slot table. Such a kit could spend without the other holders; a
+kit that holds every seat is one case. In its text, <seat names> are those seats' names,
+in seat order, joined by ", ". mr refuses both only at Mint, after every key record is
+collected, for example on `owner-heir`: "mr: heir heir1's kit spends today: its seeds satisfy a path of slot 0 that is
+open for a deposit at the tip at epoch 0 (@0): the heir never holds a path that spends
+today (…)" and "mr: heir heir1's kit would hold every seat: the heir never holds every
+seed" (run at mr 922027fe, tip 324,700 / 1,790,985,704: every set of seats an Heir row
+can fill, on every preset, `-tr` forms included, and both slot tables, 580 runs with the
+other seats' letters on the Creator row; mr refused exactly the sets this rule names). An
+heir whose letters fill only heir seats (Heir, Heir 1, Heir 2) passes: those paths wait
+for a deadline or for a deposit's age. The rule is this round's presets' at tips below
+block 1,260,000, their heir deadline.
 This replaces the free-text seat-letter field and its refusal "A seed's letter is one
 letter, A to P.": a seat's letter is chosen, never typed, so case and a typed-vs-ticked mismatch cannot arise (mr refused that mismatch
 only at Mint: "role heir1 lists seed P, which no seat of this card uses …", walk 2 W-16,
@@ -4176,6 +4207,9 @@ happens):
 | 2 | adds a person and ticks no seed for them | refusal | step 2's gate: "Tick the seeds <row title> keeps, or remove them." (mr would refuse the role at step 3) [D24-E23] |
 | 2 | unticks a letter that seats use, after pasting their records | default | those seats have no seed, their key fields clear, and step 2 shows the cleared-keys notice; step 3 cannot be opened until step 2's gate passes again, and then the rail shows it as needing attention while those fields show the Cleared text [D24-E23, D24-E21] |
 | 2 | removes the first row (Creator) and adds no other | refusal | step 2's gate: "Add a participant first." [D24-E23] |
+| 2 | removes the Creator row and adds others, or gives a second row the Creator role | refusal | step 2's gate: "Make one person the Creator: the one making this setup, who keeps a seed of it." or "Only one person can be the Creator: pick another role for <row title>." (mr would refuse either at Mint, after every key is collected) [D24-E23] |
+| 2 | removes a person whose kit alone held a seat's seed | default | that seat has no seed again and every key field clears (a removal); step 2's gate: "Choose the seed for <seat name>." [D24-E23] |
+| 2 | ticks, for an heir, the owner's seed beside their own, or enough key holders' seeds to spend together | refusal | step 2's gate: "An heir cannot keep seeds that spend at any time: …" (mr would refuse it at Mint, after every key is collected) [D24-E23] |
 | 2 to 5 | presses "Back to …" or a rail step | default | that step opens; every entry is kept, as the rail's note says [D24-E21] |
 | 3 | has an earlier Refugium card on these paths | documentation | "Other Refugium cards" says this version cannot mint this card then; the holder decides the tick, mr cannot check it [D24-E24] |
 | 4 | ticks a first-word check without asking the seed's holder | not our concern | Refugium cannot see seeds; the holder's own check before the first deposit still refuses a wrong letter [D24-E25] |
