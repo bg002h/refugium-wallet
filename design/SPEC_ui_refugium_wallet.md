@@ -678,7 +678,7 @@
 > `design/agent-reports/walk2-fix-spec-brief.md`; findings W-4, W-5, W-7 to W-11, W-13,
 > W-15 to W-20, W-22, W-23, W-27, W-28 and W-35 to W-37). Texts marked PROVISIONAL
 > owed-to-brian are the author's recommendation, not yet ruled (FOLLOWUPS
-> `walk2-fix-provisional`, items P-6 to P-13, P-18c, P-19 and P-21). W-14 and the choice
+> `walk2-fix-provisional`, items P-6 to P-13, P-8b, P-18c, P-19 and P-21). W-14 and the choice
 > of the heir's deadline (W-31) are design questions and are not written. The look is the
 > approved concept's (Brian 2026-10-04; canvas
 > https://claude.ai/artifact/QxUR3e8JftLsjoyyL2pE74, `project/Create.dc.html` and
@@ -703,9 +703,10 @@
 > D24-E23 (W-7 to W-11, W-13, W-15 to W-18, W-28; §8.3 "Step 2's page", the step table's
 > row 2, "Key fields after a change", the journey rows): step 2 opens with the setup at a
 > glance and one Creator row; seats are named by role; each seat picks its seed among the
-> letters the kits hold, so no letter is typed; Continue waits until every kit letter
-> fills a seat. Why: walk 2 found every one of these missing or confusing (W-7 to W-18),
-> and a typed letter that disagreed with the ticks was refused only at Mint (W-16, W-25).
+> letters the kits hold, so no letter is typed; Continue waits until every row but an
+> Executor's ticks a seed and every kit letter fills a seat. Why: walk 2 found every one
+> of these missing or confusing (W-7 to W-18), and a typed letter that disagreed with the
+> ticks was refused only at Mint (W-16, W-25).
 > D24-E24 (W-10, W-20, W-22; §8.3 "The path for each seat", "Other Refugium cards", the
 > step table's rows 2 and 3, "Gating this round"): step 3 names each seat, shows its path
 > and how a key record looks, and holds the other-cards tick, explained and moved from
@@ -3704,7 +3705,7 @@ title is the step's question.
 
 | Step | Page title | Intro |
 |---|---|---|
-| 1 | Who can spend, and when? | Pick one shape for this setup. In this version a setup has one shape: to use another shape as well, make another setup after this one. |
+| 1 | Who can spend, and when? | Pick one shape for this setup. In this version a setup has one shape, and Refugium can make it only while you have no other Refugium card: another card puts its keys on the same paths (step 3, "Other Refugium cards"). |
 | 2 | Who holds each seat? | Each seat of this shape is filled by a seed phrase. Each holder makes their seed phrase on their own hardware wallet, outside Refugium. Add the people who keep the seeds, then choose which seed fills each seat. Names stay on this computer and never go on a card or plate. |
 | 3 | Bring each seat's public key | Each holder exports a key record from the hardware wallet that holds their seed, at the path shown for their seat, and gives it to you. A key record holds no secret and cannot spend: Refugium builds the wallet from it. |
 | 4 | Check, then mint the card | Mint reads the current block from your node, then makes the card (mr1) and every kit's notes on this computer from what you entered at steps 1 to 3. Nothing is engraved, and nothing is sent to anyone. |
@@ -3920,24 +3921,32 @@ screen of Create shows "Seat @<j>" except mr's own text.
 
 **Step 2's gate** [D24-E23] (W-15, W-16). Step 3 (and so step 4) opens, and step 2's
 "Continue to Seeds and keys" is enabled, when step 2 has at least one row, every row has a
-role, every seat has a seed and every letter ticked in a kit fills a seat. Otherwise the
-button is disabled with the first of: "Add a participant first." (no row); "Pick a role
-for <row title>." (the first row in order with no role); "Choose the seed for <seat
-name>." (the first seat in order with none); "Seed <L> in <row title>'s kit fills no seat:
-choose it for a seat, or untick it." (the first such letter, by row then letter). Each of
-the last three texts also shows, in amber with the warning icon, under the item it names
-(the row's card, the seat's block, the row's ticks), one notice per item that fails, each
-its own selectable block (§5.5 [D24-E32 (7)]). This replaces the free-text seat-letter
-field and its refusal "A seed's letter is one letter, A to P.": a seat's letter is chosen,
-never typed, so case and a typed-vs-ticked mismatch cannot arise (mr refused that mismatch
+role, every row but an Executor's has at least one ticked letter, every seat has a seed
+and every letter ticked in a kit fills a seat. Otherwise the button is disabled with the
+first of: "Add a participant first." (no row); "Pick a role for <row title>." (the first
+row in order with no role); "Tick the seeds <row title> keeps, or remove them." (the
+first row in order, other than an Executor's, with no ticked letter; mr refuses a
+Creator, Co-signer or Heir role that lists no seed, "mr: role heir1=heir lists no seed:
+its letters are mandatory (`heir1=heir:LETTERS`)", run at 922027fe); "Choose the seed
+for <seat name>." (the first seat in order with none); "Seed <L> in <row title>'s kit
+fills no seat: choose it for a seat, or untick it." (the first such letter, by row then
+letter). Each of the last four texts also shows, in amber with the warning icon, under
+the item it names (the row's card, the row's ticks, the seat's block, the row's ticks),
+one notice per item that fails, each its own selectable block (§5.5 [D24-E32 (7)]).
+This replaces the free-text seat-letter field and its refusal "A seed's letter is one
+letter, A to P.": a seat's letter is chosen, never typed, so case and a typed-vs-ticked mismatch cannot arise (mr refused that mismatch
 only at Mint: "role heir1 lists seed P, which no seat of this card uses …", walk 2 W-16,
 W-25).
 
 **Cleared keys notice** [D24-E23] (W-28; PROVISIONAL owed-to-brian, P-8). When a change
-at step 1 or step 2 clears a key field that held text ("Key fields after a change"), that
-step shows at its top, under the intro, until step 3 is next opened: "A change here
-cleared the key record of <the seat names, in seat order, joined by ', '> at step 3: paste
-each again there." Each later such change adds its seats. The notice is amber, with the
+at step 1 or step 2 clears a key field that held text ("Key fields after a change"), then
+from that change until step 3 is next opened, steps 1 and 2 both show one notice at their
+top, under the intro. After a step 1 change it reads "A change at step 1 cleared every
+key record at step 3: paste each again there.", and a later step 2 change leaves that
+text. Otherwise it reads "A change cleared the key record of <the seat names, by the
+current preset's names, in seat order, joined by ', '> at step 3: paste each again
+there.", and each later step 2 change adds its seats; a later step 1 change replaces it
+with the step 1 text (PROVISIONAL owed-to-brian, P-8b). The notice is amber, with the
 warning icon, and is a selectable block (§5.5 [D24-E32 (7)]).
 
 **Minted's seat lines** (step 4). On Minted,
@@ -4164,7 +4173,8 @@ happens):
 | 2 | types a name with a comma, colon, `#`, `=` or space | not our concern | the name never reaches mr (tokens) |
 | 2 | ticks a letter that is not their seed's block (their initial, or "A") | warning | mr cannot check it and mints a card whose seat map and kit notes name the wrong letter; step 2's letter help and table, step 4's first-word checks (D24-E25) and the amber repeat of mr's "typed, not checked against a seed" lines ("Minted's seat lines", above); the check each holder runs with their own seed before the first deposit refuses the card (run, "Step 2's page") [D24-E23] |
 | 2 | ticks a letter in a kit that no seat uses (a seed meant for another setup) | refusal | step 2's gate: "Seed <L> in <row title>'s kit fills no seat: choose it for a seat, or untick it." (mr would refuse it at Mint) [D24-E23] |
-| 2 | unticks a letter that seats use, after pasting their records | default | those seats have no seed, their key fields clear, and step 2 shows the cleared-keys notice; the rail shows step 3 as needing attention [D24-E23, D24-E21] |
+| 2 | adds a person and ticks no seed for them | refusal | step 2's gate: "Tick the seeds <row title> keeps, or remove them." (mr would refuse the role at step 3) [D24-E23] |
+| 2 | unticks a letter that seats use, after pasting their records | default | those seats have no seed, their key fields clear, and step 2 shows the cleared-keys notice; step 3 cannot be opened until step 2's gate passes again, and then the rail shows it as needing attention while those fields show the Cleared text [D24-E23, D24-E21] |
 | 2 | removes the first row (Creator) and adds no other | refusal | step 2's gate: "Add a participant first." [D24-E23] |
 | 2 to 5 | presses "Back to …" or a rail step | default | that step opens; every entry is kept, as the rail's note says [D24-E21] |
 | 3 | has an earlier Refugium card on these paths | documentation | "Other Refugium cards" says this version cannot mint this card then; the holder decides the tick, mr cannot check it [D24-E24] |
