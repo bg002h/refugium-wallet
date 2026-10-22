@@ -262,7 +262,7 @@ pub fn text_items(window: &slint::Window) -> Vec<TextItem> {
             && !text.is_empty()
         {
             let g = item.geometry();
-            let o = item.map_to_window(Default::default());
+            let o = item.map_to_window(g.origin);
             let mut ancestors = Vec::new();
             let mut roles = Vec::new();
             let mut p = item.parent_item(ParentItemTraversalMode::FindAllParents);

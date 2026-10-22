@@ -752,6 +752,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
             .into_iter()
             .map(|r| CrRail {
                 number: i32::from(r.number),
+                numeral: r.numeral.into(),
                 title: r.title.into(),
                 open: r.open,
                 current: r.current,
@@ -760,6 +761,11 @@ fn refresh(app: &AppWindow, c: &Shared) {
             .collect();
         b.set_rail(ModelRc::new(VecModel::from(rail)));
         b.set_step(i32::from(m.current_step()));
+        let n = m.current_step();
+        b.set_kicker(create::kicker(n).into());
+        b.set_kicker_spoken(create::kicker_spoken(n).into());
+        b.set_page_title(m.page_title(n).into());
+        b.set_page_intro(m.page_intro(n).into());
         b.set_next_open(m.current_step() < 5 && m.step_open(m.current_step() + 1));
         b.set_advanced(m.level() == Level::Advanced);
         let inputs = m.inputs_gate(node);

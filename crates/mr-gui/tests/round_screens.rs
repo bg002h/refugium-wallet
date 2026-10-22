@@ -6122,9 +6122,11 @@ fn next_top(page: &ElementHandle, y: f32) -> Option<f32> {
     let mut best: Option<f32> = None;
     page.visit_descendants(|e| {
         let ty = e.type_name().unwrap_or_default();
-        let texty = ["Text", "TextInput"].contains(&ty.as_str())
+        // A text, or a drawn box (a card's frame starts above its texts).
+        let drawn = ["Text", "TextInput", "Rectangle"];
+        let texty = drawn.contains(&ty.as_str())
             || e.bases()
-                .is_some_and(|mut b| b.any(|n| n == "Text" || n == "TextInput"));
+                .is_some_and(|mut b| b.any(|n| drawn.contains(&n.as_str())));
         let role = e
             .accessible_role()
             .is_some_and(|r| r != AccessibleRole::None);

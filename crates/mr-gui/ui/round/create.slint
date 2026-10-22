@@ -5,7 +5,7 @@
 import { Theme } from "../theme.slint";
 import { ActionNotice, FocusRing, Heading, IceButton } from "../widgets.slint";
 import { ModeTab, RailStep, WizButton, WizStepState } from "../wizard/parts.slint";
-import { GuardedField, MrPanel, MrWorking, PanelView, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
+import { GuardedField, MrPanel, MrWorking, PanelView, RoundBridge, RoundPage, SectionTitle, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeBridge, NodeOpener } from "node.slint";
 
 export struct CrPreset {
@@ -64,6 +64,8 @@ export struct CrFirstWord {
 
 export struct CrRail {
     number: int,
+    // The disc's Roman numeral (D24-E18).
+    numeral: string,
     title: string,
     open: bool,
     current: bool,
@@ -74,6 +76,11 @@ export global CreateBridge {
     // The rail and the step shown.
     in property <[CrRail]> rail;
     in property <int> step: 1;
+    // The step page's head (§8.3 "Each step's page"; D24-E18, D24-E21).
+    in property <string> kicker;
+    in property <string> kicker-spoken;
+    in property <string> page-title;
+    in property <string> page-intro;
     in property <string> steps-reason;
     // Whether the step after this one can be opened ("Continue" shows).
     in property <bool> next-open;
@@ -262,10 +269,6 @@ component Mono inherits Text {
     wrap: word-wrap;
 }
 
-component Section inherits Heading {
-    font-size: 20px;
-}
-
 component Continue inherits HorizontalLayout {
     in property <int> to;
     alignment: start;
@@ -277,274 +280,319 @@ component Continue inherits HorizontalLayout {
 }
 
 component Step1 inherits VerticalLayout {
-    spacing: 18px;
-    Section { text: "Setup"; }
-    if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
-    HorizontalLayout {
-        spacing: 8px;
-        alignment: start;
-        ModeTab { label: "Guided"; active: !CreateBridge.advanced; enabled: CreateBridge.inputs-enabled; picked => { CreateBridge.set-advanced(false); } }
-        ModeTab { label: "Advanced"; active: CreateBridge.advanced; enabled: CreateBridge.inputs-enabled; picked => { CreateBridge.set-advanced(true); } }
-        Rectangle {
-            min-height: Theme.min-target;
-            opacity: 0.5;
-            accessible-role: text;
-            accessible-label: "Manual";
-            accessible-description: CreateBridge.manual-reason;
-            HorizontalLayout {
-                padding-left: 16px;
-                padding-right: 16px;
-                Text { text: "Manual"; vertical-alignment: center; font-size: Theme.body-min; color: Theme.text-muted; accessible-role: none; }
-            }
-        }
+    StepHead {
+        kicker: CreateBridge.kicker;
+        kicker-spoken: CreateBridge.kicker-spoken;
+        title: CreateBridge.page-title;
+        intro: CreateBridge.page-intro;
     }
-    Muted { text: CreateBridge.manual-reason; }
-    for p in CreateBridge.presets: VerticalLayout {
-        spacing: 4px;
-        HorizontalLayout {
-            alignment: start;
-            ModeTab { label: p.name; active: p.selected; enabled: CreateBridge.inputs-enabled; picked => { CreateBridge.choose-preset(p.name); } }
-        }
-        Muted { text: p.description; }
-    }
-    if CreateBridge.advanced: VerticalLayout {
-        spacing: 8px;
-        Muted { text: "Slot table"; }
+    VerticalLayout {
+        spacing: 18px;
+        if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
         HorizontalLayout {
             spacing: 8px;
             alignment: start;
-            for s in CreateBridge.slot-tables: ModeTab {
-                label: s.label;
-                active: s.selected;
-                enabled: CreateBridge.inputs-enabled;
-                picked => { CreateBridge.choose-slot(s.value); }
+            ModeTab { label: "Guided"; active: !CreateBridge.advanced; enabled: CreateBridge.inputs-enabled; picked => { CreateBridge.set-advanced(false); } }
+            ModeTab { label: "Advanced"; active: CreateBridge.advanced; enabled: CreateBridge.inputs-enabled; picked => { CreateBridge.set-advanced(true); } }
+            Rectangle {
+                min-height: Theme.min-target;
+                opacity: 0.5;
+                accessible-role: text;
+                accessible-label: "Manual";
+                accessible-description: CreateBridge.manual-reason;
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    Text { text: "Manual"; vertical-alignment: center; font-size: Theme.body-min; color: Theme.text-muted; accessible-role: none; }
+                }
             }
         }
-    }
-    Continue { to: 2; }
-}
-
-component Step2 inherits VerticalLayout {
-    spacing: 18px;
-    Section { text: "People and roles"; }
-    if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
-    for row in CreateBridge.rows: Rectangle {
-        border-radius: 12px;
-        background: Theme.panel;
-        border-width: 1px;
-        border-color: Theme.line;
-        VerticalLayout {
-            padding: 16px;
-            spacing: 10px;
+        Muted { text: CreateBridge.manual-reason; }
+        for p in CreateBridge.presets: VerticalLayout {
+            spacing: 4px;
+            HorizontalLayout {
+                alignment: start;
+                ModeTab { label: p.name; active: p.selected; enabled: CreateBridge.inputs-enabled; picked => { CreateBridge.choose-preset(p.name); } }
+            }
+            Muted { text: p.description; }
+        }
+        if CreateBridge.advanced: VerticalLayout {
+            spacing: 8px;
+            Muted { text: "Slot table"; }
             HorizontalLayout {
                 spacing: 8px;
                 alignment: start;
-                Text { text: row.token; font-family: Theme.mono; color: Theme.text-muted; vertical-alignment: center; }
-                for r in row.roles: ModeTab {
-                    label: r.label;
-                    active: r.selected;
+                for s in CreateBridge.slot-tables: ModeTab {
+                    label: s.label;
+                    active: s.selected;
                     enabled: CreateBridge.inputs-enabled;
-                    picked => { CreateBridge.set-role(row.id, r.value); }
+                    picked => { CreateBridge.choose-slot(s.value); }
                 }
-                IceButton { label: "Remove"; enabled: CreateBridge.inputs-enabled; clicked => { CreateBridge.remove-participant(row.id); } }
             }
-            GuardedField {
-                label: "Name";
-                enabled: CreateBridge.inputs-enabled;
-                text: row.name;
-                edited(t) => { CreateBridge.set-name(row.id, t); }
-            }
-            Muted { text: "Seeds this kit holds"; }
-            // The seed letters in as many rows as the width needs, 60 px a
-            // letter (its 44 px target and the 16 px gap): one row ran past
-            // a 1176 px window's edge (walk1 N-8). The rows sit in a plain
-            // rectangle with its own minimum width, so they follow the width
-            // they are given instead of setting it.
-            Rectangle {
-                min-width: 44px;
-                min-height: letter-rows.preferred-height;
-                letter-rows := VerticalLayout {
-                    property <int> per-row: max(1, floor((self.width + 16px) / 60px));
-                    x: 0px;
-                    y: 0px;
-                    width: parent.width;
-                    height: self.preferred-height;
+        }
+        Continue { to: 2; }
+    }
+}
+
+component Step2 inherits VerticalLayout {
+    StepHead {
+        kicker: CreateBridge.kicker;
+        kicker-spoken: CreateBridge.kicker-spoken;
+        title: CreateBridge.page-title;
+        intro: CreateBridge.page-intro;
+    }
+    VerticalLayout {
+        spacing: 18px;
+        if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
+        for row in CreateBridge.rows: Rectangle {
+            border-radius: 12px;
+            background: Theme.panel;
+            border-width: 1px;
+            border-color: Theme.line;
+            VerticalLayout {
+                padding: 16px;
+                spacing: 10px;
+                HorizontalLayout {
                     spacing: 8px;
-                    for c in ceil(row.letters.length / letter-rows.per-row): HorizontalLayout {
-                        alignment: start;
-                        for l[i] in row.letters: HorizontalLayout {
-                            // Only this row's letters take room, each with
-                            // its gap.
-                            property <bool> here: i >= c * letter-rows.per-row
-                                && i < (c + 1) * letter-rows.per-row;
-                            padding-right: here && i + 1 < (c + 1) * letter-rows.per-row ? 16px : 0px;
-                            if here: TickBox {
-                                label: l.letter;
-                                checked: l.on;
-                                enabled: CreateBridge.inputs-enabled;
-                                reason: CreateBridge.inputs-reason;
-                                toggled => { CreateBridge.toggle-letter(row.id, l.letter); }
+                    alignment: start;
+                    Text { text: row.token; font-family: Theme.mono; color: Theme.text-muted; vertical-alignment: center; }
+                    for r in row.roles: ModeTab {
+                        label: r.label;
+                        active: r.selected;
+                        enabled: CreateBridge.inputs-enabled;
+                        picked => { CreateBridge.set-role(row.id, r.value); }
+                    }
+                    IceButton { label: "Remove"; enabled: CreateBridge.inputs-enabled; clicked => { CreateBridge.remove-participant(row.id); } }
+                }
+                GuardedField {
+                    label: "Name";
+                    // A name, not a value (§5.2).
+                    font-family: Theme.body;
+                    enabled: CreateBridge.inputs-enabled;
+                    text: row.name;
+                    edited(t) => { CreateBridge.set-name(row.id, t); }
+                }
+                Muted { text: "Seeds this kit holds"; }
+                // The seed letters in as many rows as the width needs, 60 px a
+                // letter (its 44 px target and the 16 px gap): one row ran past
+                // a 1176 px window's edge (walk1 N-8). The rows sit in a plain
+                // rectangle with its own minimum width, so they follow the width
+                // they are given instead of setting it.
+                Rectangle {
+                    min-width: 44px;
+                    min-height: letter-rows.preferred-height;
+                    letter-rows := VerticalLayout {
+                        property <int> per-row: max(1, floor((self.width + 16px) / 60px));
+                        x: 0px;
+                        y: 0px;
+                        width: parent.width;
+                        height: self.preferred-height;
+                        spacing: 8px;
+                        for c in ceil(row.letters.length / letter-rows.per-row): HorizontalLayout {
+                            alignment: start;
+                            for l[i] in row.letters: HorizontalLayout {
+                                // Only this row's letters take room, each with
+                                // its gap.
+                                property <bool> here: i >= c * letter-rows.per-row
+                                    && i < (c + 1) * letter-rows.per-row;
+                                padding-right: here && i + 1 < (c + 1) * letter-rows.per-row ? 16px : 0px;
+                                if here: TickBox {
+                                    label: l.letter;
+                                    checked: l.on;
+                                    enabled: CreateBridge.inputs-enabled;
+                                    reason: CreateBridge.inputs-reason;
+                                    toggled => { CreateBridge.toggle-letter(row.id, l.letter); }
+                                }
                             }
                         }
                     }
                 }
-            }
-            if row.is-heir: HorizontalLayout {
-                spacing: 8px;
-                alignment: start;
-                for m in row.modes: ModeTab {
-                    label: m.label;
-                    active: m.selected;
-                    enabled: CreateBridge.inputs-enabled;
-                    picked => { CreateBridge.set-heir-card(row.id, m.value); }
+                if row.is-heir: HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    for m in row.modes: ModeTab {
+                        label: m.label;
+                        active: m.selected;
+                        enabled: CreateBridge.inputs-enabled;
+                        picked => { CreateBridge.set-heir-card(row.id, m.value); }
+                    }
                 }
             }
         }
-    }
-    HorizontalLayout {
-        alignment: start;
-        IceButton { label: "Add a participant"; enabled: CreateBridge.inputs-enabled; clicked => { let id = CreateBridge.add-participant(); } }
-    }
-    for seat[i] in CreateBridge.seats: VerticalLayout {
-        spacing: 4px;
-        GuardedField {
-            label: seat.letter-label;
-            enabled: CreateBridge.inputs-enabled;
-            text <=> seat.letter;
-            edited(t) => { CreateBridge.set-seat-letter(i, t); }
+        HorizontalLayout {
+            alignment: start;
+            IceButton { label: "Add a participant"; enabled: CreateBridge.inputs-enabled; clicked => { let id = CreateBridge.add-participant(); } }
         }
-        if seat.letter-refusal != "": create-letter-refusal := SelectableNotice { text: seat.letter-refusal; }
+        for seat[i] in CreateBridge.seats: VerticalLayout {
+            spacing: 4px;
+            GuardedField {
+                label: seat.letter-label;
+                enabled: CreateBridge.inputs-enabled;
+                text <=> seat.letter;
+                edited(t) => { CreateBridge.set-seat-letter(i, t); }
+            }
+            if seat.letter-refusal != "": create-letter-refusal := SelectableNotice { text: seat.letter-refusal; }
+        }
+        Muted { text: CreateBridge.letter-hint; }
+        VerticalLayout {
+            for l in CreateBridge.letter-table: Mono { text: l; }
+        }
+        TickBox {
+            label: CreateBridge.sibling-label;
+            checked: CreateBridge.sibling;
+            enabled: CreateBridge.inputs-enabled;
+            reason: CreateBridge.inputs-reason;
+            toggled => { CreateBridge.set-sibling(!CreateBridge.sibling); }
+        }
+        Continue { to: 3; }
     }
-    Muted { text: CreateBridge.letter-hint; }
-    VerticalLayout {
-        for l in CreateBridge.letter-table: Mono { text: l; }
-    }
-    TickBox {
-        label: CreateBridge.sibling-label;
-        checked: CreateBridge.sibling;
-        enabled: CreateBridge.inputs-enabled;
-        reason: CreateBridge.inputs-reason;
-        toggled => { CreateBridge.set-sibling(!CreateBridge.sibling); }
-    }
-    Continue { to: 3; }
 }
 
 component Step3 inherits VerticalLayout {
-    spacing: 18px;
-    Section { text: "Seeds and keys"; }
-    if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
-    MrWorking { }
-    if CreateBridge.path-state == 0: Muted { text: CreateBridge.path-text; }
-    if CreateBridge.path-state == 1: VerticalLayout {
-        spacing: 8px;
-        Heading { text: CreateBridge.path-heading; font-size: 17px; }
-        create-paths := SelectableText { text: CreateBridge.path-text; }
-        for g in CreateBridge.path-legend: Muted { text: g; }
+    StepHead {
+        kicker: CreateBridge.kicker;
+        kicker-spoken: CreateBridge.kicker-spoken;
+        title: CreateBridge.page-title;
+        intro: CreateBridge.page-intro;
     }
-    if CreateBridge.path-state == 2: VerticalLayout {
-        spacing: 8px;
-        Heading { text: CreateBridge.path-heading; font-size: 17px; }
-        for l in CreateBridge.path-lead: create-path-lead := SelectableNotice { text: l; }
-        MrPanel { view: CreateBridge.path-panel; }
-    }
-    if !NodeBridge.synced: NodeOpener { }
-    for seat[i] in CreateBridge.seats: VerticalLayout {
-        spacing: 4px;
-        GuardedField {
-            label: seat.key-label;
-            enabled: CreateBridge.inputs-enabled;
-            multi-line: true;
-            min-height: 96px;
-            text <=> seat.key;
-            edited(t) => { CreateBridge.edit-key(i, t); }
+    VerticalLayout {
+        spacing: 18px;
+        if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
+        if RoundBridge.mr-running > 0: MrWorking { }
+        if CreateBridge.path-state == 0: Muted { text: CreateBridge.path-text; }
+        if CreateBridge.path-state == 1: VerticalLayout {
+            spacing: 8px;
+            SectionTitle { text: CreateBridge.path-heading; }
+            create-paths := SelectableText { text: CreateBridge.path-text; }
+            for g in CreateBridge.path-legend: Muted { text: g; }
         }
-        if seat.key-refusal != "": create-key-refusal := SelectableNotice { text: seat.key-refusal; }
-        if seat.key-cleared != "": create-key-cleared := SelectableNotice { text: seat.key-cleared; }
+        if CreateBridge.path-state == 2: VerticalLayout {
+            spacing: 8px;
+            SectionTitle { text: CreateBridge.path-heading; }
+            for l in CreateBridge.path-lead: create-path-lead := SelectableNotice { text: l; }
+            MrPanel { view: CreateBridge.path-panel; }
+        }
+        if !NodeBridge.synced: NodeOpener { }
+        for seat[i] in CreateBridge.seats: VerticalLayout {
+            spacing: 4px;
+            GuardedField {
+                label: seat.key-label;
+                enabled: CreateBridge.inputs-enabled;
+                multi-line: true;
+                min-height: 96px;
+                text <=> seat.key;
+                edited(t) => { CreateBridge.edit-key(i, t); }
+            }
+            if seat.key-refusal != "": create-key-refusal := SelectableNotice { text: seat.key-refusal; }
+            if seat.key-cleared != "": create-key-cleared := SelectableNotice { text: seat.key-cleared; }
+        }
+        Continue { to: 4; }
     }
-    Continue { to: 4; }
 }
 
 component Step4 inherits VerticalLayout {
-    spacing: 18px;
-    Section { text: "Check and mint"; }
-    HorizontalLayout {
-        spacing: 16px;
-        alignment: start;
-        WizButton {
-            label: "Mint";
-            primary: true;
-            enabled: CreateBridge.mint-enabled;
-            reason: CreateBridge.mint-reason;
-            clicked => { CreateBridge.mint(); }
-        }
+    StepHead {
+        kicker: CreateBridge.kicker;
+        kicker-spoken: CreateBridge.kicker-spoken;
+        title: CreateBridge.page-title;
+        intro: CreateBridge.page-intro;
     }
-    if CreateBridge.mint-reason != "": Muted { text: CreateBridge.mint-reason; }
-    if !NodeBridge.synced: NodeOpener { }
-    MrWorking { }
-    if CreateBridge.job-text != "": create-job-text := SelectableNotice { text: CreateBridge.job-text; font-size: Theme.body-size; }
-    for c in CreateBridge.consents: TickBox {
-        label: c.label;
-        checked: c.ticked;
-        enabled: c.enabled;
-        reason: c.reason;
-        toggled => { CreateBridge.toggle-consent(c.label); }
-    }
-    if CreateBridge.guided-consent != "": create-guided-consent := SelectableNotice { text: CreateBridge.guided-consent; }
-    if CreateBridge.has-shown: VerticalLayout {
-        spacing: 8px;
-        for l in CreateBridge.shown-lead: create-shown-lead := SelectableNotice { text: l; }
-        if CreateBridge.shown-reason != "": Muted { text: CreateBridge.shown-reason; }
-        MrPanel { view: CreateBridge.shown-panel; }
-    }
-    if CreateBridge.minted: VerticalLayout {
-        spacing: 10px;
-        Muted { text: "Set id"; }
-        create-set-id := SelectableText { text: CreateBridge.set-id; }
-        Muted { text: "Card digest"; }
-        create-digest := SelectableText { text: CreateBridge.digest; }
-        Muted { text: "Card"; }
-        // Every card string, one block (D24-E30).
-        if CreateBridge.card-text != "": create-card := SelectableText { text: CreateBridge.card-text; }
-        for a in CreateBridge.amber: create-amber := SelectableNotice { text: a; }
-        MrPanel { view: CreateBridge.minted-panel; }
-        create-minted-text := SelectableNotice { text: CreateBridge.minted-text; font-size: Theme.body-size; }
+    VerticalLayout {
+        spacing: 18px;
         HorizontalLayout {
-            spacing: 12px;
+            spacing: 16px;
             alignment: start;
             WizButton {
-                label: CreateBridge.save-label;
-                enabled: CreateBridge.save-enabled;
-                reason: CreateBridge.save-reason;
-                clicked => { CreateBridge.open-save(); }
-            }
-            WizButton {
-                label: CreateBridge.print-label;
-                enabled: false;
-                reason: CreateBridge.print-reason;
+                label: "Mint";
+                primary: true;
+                enabled: CreateBridge.mint-enabled;
+                reason: CreateBridge.mint-reason;
+                clicked => { CreateBridge.mint(); }
             }
         }
-        if CreateBridge.save-reason != "": Muted { text: CreateBridge.save-reason; }
-        Muted { text: CreateBridge.print-reason; }
+        if CreateBridge.mint-reason != "": Muted { text: CreateBridge.mint-reason; }
+        if !NodeBridge.synced: NodeOpener { }
+        MrWorking { }
+        if CreateBridge.job-text != "": create-job-text := SelectableNotice { text: CreateBridge.job-text; font-size: Theme.body-size; }
+        for c in CreateBridge.consents: TickBox {
+            label: c.label;
+            checked: c.ticked;
+            enabled: c.enabled;
+            reason: c.reason;
+            toggled => { CreateBridge.toggle-consent(c.label); }
+        }
+        if CreateBridge.guided-consent != "": create-guided-consent := SelectableNotice { text: CreateBridge.guided-consent; }
+        if CreateBridge.has-shown: VerticalLayout {
+            spacing: 8px;
+            for l in CreateBridge.shown-lead: create-shown-lead := SelectableNotice { text: l; }
+            if CreateBridge.shown-reason != "": Muted { text: CreateBridge.shown-reason; }
+            MrPanel { view: CreateBridge.shown-panel; }
+        }
+        if CreateBridge.minted: VerticalLayout {
+            spacing: 10px;
+            Muted { text: "Set id"; }
+            create-set-id := SelectableText { text: CreateBridge.set-id; }
+            Muted { text: "Card digest"; }
+            create-digest := SelectableText { text: CreateBridge.digest; }
+            Muted { text: "Card"; }
+            // Every card string, one block (D24-E30).
+            if CreateBridge.card-text != "": create-card := SelectableText {
+                text: CreateBridge.card-text;
+                // Card strings 15 px (§5.2) [D24-E33 (3)].
+                font-size: Theme.body-size;
+            }
+            for a in CreateBridge.amber: create-amber := SelectableNotice { text: a; }
+            MrPanel { view: CreateBridge.minted-panel; }
+            create-minted-text := SelectableNotice { text: CreateBridge.minted-text; font-size: Theme.body-size; }
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                WizButton {
+                    label: CreateBridge.save-label;
+                    enabled: CreateBridge.save-enabled;
+                    reason: CreateBridge.save-reason;
+                    clicked => { CreateBridge.open-save(); }
+                }
+                WizButton {
+                    label: CreateBridge.print-label;
+                    enabled: false;
+                    reason: CreateBridge.print-reason;
+                }
+            }
+            if CreateBridge.save-reason != "": Muted { text: CreateBridge.save-reason; }
+            Muted { text: CreateBridge.print-reason; }
+        }
+        if CreateBridge.has-refused: VerticalLayout {
+            spacing: 8px;
+            SectionTitle { text: CreateBridge.refused-heading; }
+            for l in CreateBridge.refused-lead: create-refused-lead := SelectableNotice { text: l; }
+            MrPanel { view: CreateBridge.refused-panel; }
+        }
+        Continue { to: 5; }
     }
-    if CreateBridge.has-refused: VerticalLayout {
-        spacing: 8px;
-        Heading { text: CreateBridge.refused-heading; font-size: 17px; }
-        for l in CreateBridge.refused-lead: create-refused-lead := SelectableNotice { text: l; }
-        MrPanel { view: CreateBridge.refused-panel; }
-    }
-    Continue { to: 5; }
 }
 
 component Step5 inherits VerticalLayout {
-    spacing: 14px;
-    Section { text: "Plate plan"; }
-    // Each list one block (D24-E32 (14)).
-    if CreateBridge.tokens-text != "": create-plate-plan := SelectableText { text: CreateBridge.tokens-text; }
-    Heading { text: CreateBridge.kits-heading; font-size: 17px; }
-    if CreateBridge.kits-text != "": create-kits := SelectableText { text: CreateBridge.kits-text; }
-    Muted { text: CreateBridge.mk-note; }
-    Heading { text: CreateBridge.checklist-heading; font-size: 17px; }
-    if CreateBridge.checklist-text != "": create-checklist := SelectableText { text: CreateBridge.checklist-text; }
+    StepHead {
+        kicker: CreateBridge.kicker;
+        kicker-spoken: CreateBridge.kicker-spoken;
+        title: CreateBridge.page-title;
+        intro: CreateBridge.page-intro;
+    }
+    VerticalLayout {
+        spacing: 14px;
+        // Each list one block (D24-E32 (14)).
+        if CreateBridge.tokens-text != "": create-plate-plan := SelectableText {
+            text: CreateBridge.tokens-text;
+            // Names and roles are not values (§5.2) [D24-E33 (17)].
+            font-family: Theme.body;
+        }
+        SectionTitle { text: CreateBridge.kits-heading; }
+        if CreateBridge.kits-text != "": create-kits := SelectableText { text: CreateBridge.kits-text; }
+        Muted { text: CreateBridge.mk-note; }
+        SectionTitle { text: CreateBridge.checklist-heading; }
+        if CreateBridge.checklist-text != "": create-checklist := SelectableText { text: CreateBridge.checklist-text; }
+    }
 }
 
 // A modal over the screen: nothing below it takes a press.
@@ -584,7 +632,7 @@ component CreateRail inherits VerticalLayout {
     for r in CreateBridge.rail: RailStep {
         number: r.number;
         item: {
-            numeral: r.number,
+            numeral: r.numeral,
             title: r.title,
             state: r.current ? WizStepState.current
                 : r.open ? WizStepState.open : WizStepState.locked,

@@ -6,6 +6,7 @@ import { Theme } from "../theme.slint";
 import { ActionNotice, Heading, IceButton } from "../widgets.slint";
 import { WizButton } from "../wizard/parts.slint";
 import { GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
+import { PageTitle } from "parts.slint";
 import { Modal, TickBox } from "create.slint";
 import { BalanceBridge } from "balance.slint";
 import { Route, ShellBridge } from "../bridge.slint";
@@ -113,10 +114,6 @@ component Body inherits Text {
     wrap: word-wrap;
 }
 
-component Section inherits Heading {
-    font-size: 20px;
-}
-
 component Fields inherits VerticalLayout {
     spacing: 14px;
     Muted { text: SendBridge.from-label; }
@@ -203,7 +200,7 @@ export component SendScreen inherits Rectangle {
             padding: 32px;
             spacing: 18px;
             alignment: start;
-            Section { text: SendBridge.title; }
+            PageTitle { text: SendBridge.title; }
             if BalanceBridge.offer-note != "": offer-note := SelectableNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
             if !SendBridge.enabled: VerticalLayout {
                 spacing: 12px;

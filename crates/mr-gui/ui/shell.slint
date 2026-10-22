@@ -180,9 +180,13 @@ component Footer inherits Rectangle {
                 spacing: 8px;
                 horizontal-stretch: 0;
                 Dot { y: (parent.height - self.height) / 2; }
+                // The state's name: Plex Sans 14 px 500 on this round's
+                // screens; the stand-in shell's label keeps Plex Mono
+                // (§5.2, D24-E33 (1)).
                 Text {
                     text: root.node-label;
-                    font-family: Theme.mono;
+                    font-family: root.round ? Theme.body : Theme.mono;
+                    font-weight: root.round ? 500 : 400;
                     font-size: Theme.body-min;
                     color: Theme.text;
                     vertical-alignment: center;
