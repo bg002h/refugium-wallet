@@ -1248,6 +1248,16 @@ line reads "pending" until the owning thread files the primary entry.
 - N-2: a first-word tick is kept when its letter's holders change, so the tick's text names a holder who did not check; "any other change keeps the ticks" decides it, by choice.
 - Design concern (ungraded, r1): the other-cards tick, unticked on a Minted card, leaves Save enabled (P-11), while an unticked consent holds Save (D24-E3); Brian may want D24-E3's rule for it too.
 
+## walk2-pr2-spec-r3-deferred-minors
+
+- Tier: spec text (walk-2 PR 2)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: review r3, `design/agent-reports/walk2-pr2-spec-r3.md` (full text there).
+- M-1 [fold]: "<seat names> are those seats' names" can read as every seat the heir's letters fill (Owner, Heir) or only the any-time ones (Owner); say "the seats of that list it fills, in seat order".
+- M-2 [fold]: with three or more Creator rows, "one notice per item that fails" leaves open whether every Creator row after the first shows the second-Creator notice or only the second row; say "under every Creator row after the first".
+- N-1 [fold]: two Creator rows with empty names are both titled "Creator", so "pick another role for Creator." names no row by itself; the notice under the second row locates it.
+
 ## walk2-pr2-spec-r2-deferred-minors
 
 - Tier: spec text (UI draft 24 errata D24-E21 to D24-E23, signet walk 2 PR 2)
