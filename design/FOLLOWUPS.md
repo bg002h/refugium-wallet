@@ -1272,3 +1272,11 @@ line reads "pending" until the owning thread files the primary entry.
 - N-3: "Show details" "keeps its state for the session" does not say whether the Node screen and Restore step 1 share that state; both `NodeForm` instances die with their route, so it lives in a global either way.
 - Design concern (ungraded, r2): the status bar's state text as a Tab stop adds one stop at the end of every round screen's order while the node is not Synced; the build's keyboard-traversal counts change on every screen.
 - Closed by D24-E32 (2026-10-21, PROVISIONAL owed-to-brian, `walk2-fix-provisional` OP lines): M-1 (OP-5, item (5), the fix text adopted), M-3 (OP-2, item (2)), M-4 (OP-4, item (4), with the app's own check-mark path `M5 12l5 5 9-10` in place of the fix text's). Still deferred: M-2, N-1, N-2, N-3, and the design concern.
+
+## walk2-pr1-build-stop-1-deferred-minors
+
+- Tier: spec §4.2.1 text (walk-2 PR 1)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: `design/agent-reports/walk2-pr1-stop-1-ruling.md` (STOP 1 ruling, option A).
+- M (STOP 1 ruling, `design/agent-reports/walk2-pr1-stop-1-ruling.md`): §4.2.1 "Connected" says "(opening Balance or Receive reads, §12.2)", but every route by which "Continue to Balance" or "Continue to Receive" can open runs through a Connect (§12.1 row E25), so that read is always gated to the check-again text; the plan read the parenthesis as "the read runs". A clarifying clause, or a Continue that names Restore step 5 in that state, is Brian's to weigh at the next walk; fails closed.
