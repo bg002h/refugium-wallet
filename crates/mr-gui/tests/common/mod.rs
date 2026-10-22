@@ -291,3 +291,126 @@ pub fn text_items(window: &slint::Window) -> Vec<TextItem> {
     root.visit_descendants(&mut visit);
     out
 }
+
+/// One drawn box (a `Rectangle` item and its border variants): its place,
+/// ground, border and radius, its element types and its ancestors'.
+#[derive(Clone, Debug)]
+pub struct BoxItem {
+    pub rect: (f32, f32, f32, f32),
+    pub background: slint::Color,
+    pub border_width: f32,
+    pub border_color: slint::Color,
+    pub radius: f32,
+    pub types: Vec<String>,
+    pub ancestors: Vec<String>,
+}
+
+impl BoxItem {
+    /// Whether this item or an ancestor is an element of type `t`.
+    pub fn within(&self, t: &str) -> bool {
+        self.types.iter().chain(&self.ancestors).any(|n| n == t)
+    }
+}
+
+/// One drawn path (an `Icon`): its SVG commands, stroke, place and types.
+#[derive(Clone, Debug)]
+pub struct PathItem {
+    pub commands: String,
+    pub stroke: slint::Color,
+    pub rect: (f32, f32, f32, f32),
+    pub types: Vec<String>,
+    pub ancestors: Vec<String>,
+}
+
+impl PathItem {
+    /// Whether this item or an ancestor is an element of type `t`.
+    pub fn within(&self, t: &str) -> bool {
+        self.types.iter().chain(&self.ancestors).any(|n| n == t)
+    }
+}
+
+fn ancestors_of(item: &ItemRc) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut p = item.parent_item(ParentItemTraversalMode::FindAllParents);
+    while let Some(a) = p {
+        out.extend(element_types(&a));
+        p = a.parent_item(ParentItemTraversalMode::FindAllParents);
+    }
+    out
+}
+
+fn rect_of(item: &ItemRc) -> (f32, f32, f32, f32) {
+    let g = item.geometry();
+    let o = item.map_to_window(g.origin);
+    (o.x, o.y, g.width(), g.height())
+}
+
+/// Every drawn box in the window's tree, in tree order.
+pub fn boxes(window: &slint::Window) -> Vec<BoxItem> {
+    use i_slint_core::items::{BasicBorderRectangle, BorderRectangle, Rectangle};
+    let root = ItemRc::new_root(WindowInner::from_pub(window).component());
+    let mut out = Vec::new();
+    let mut visit = |item: &ItemRc| {
+        let found = if let Some(r) = item.downcast::<Rectangle>() {
+            let r = r.as_pin_ref();
+            Some((r.background().color(), 0.0, slint::Color::default(), 0.0))
+        } else if let Some(r) = item.downcast::<BasicBorderRectangle>() {
+            let r = r.as_pin_ref();
+            Some((
+                r.background().color(),
+                r.border_width().get(),
+                r.border_color().color(),
+                r.border_radius().get(),
+            ))
+        } else if let Some(r) = item.downcast::<BorderRectangle>() {
+            let r = r.as_pin_ref();
+            Some((
+                r.background().color(),
+                r.border_width().get(),
+                r.border_color().color(),
+                r.border_radius().get(),
+            ))
+        } else {
+            None
+        };
+        if let Some((background, border_width, border_color, radius)) = found {
+            out.push(BoxItem {
+                rect: rect_of(item),
+                background,
+                border_width,
+                border_color,
+                radius,
+                types: element_types(item),
+                ancestors: ancestors_of(item),
+            });
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    };
+    root.visit_descendants(&mut visit);
+    out
+}
+
+/// Every drawn path in the window's tree whose data are SVG commands.
+pub fn paths(window: &slint::Window) -> Vec<PathItem> {
+    use i_slint_core::graphics::PathData;
+    use i_slint_core::items::Path;
+    let root = ItemRc::new_root(WindowInner::from_pub(window).component());
+    let mut out = Vec::new();
+    let mut visit = |item: &ItemRc| {
+        if let Some(p) = item.downcast::<Path>() {
+            let p = p.as_pin_ref();
+            if let PathData::Commands(c) = p.elements() {
+                out.push(PathItem {
+                    commands: c.to_string(),
+                    stroke: p.stroke().color(),
+                    rect: rect_of(item),
+                    types: element_types(item),
+                    ancestors: ancestors_of(item),
+                });
+            }
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    };
+    root.visit_descendants(&mut visit);
+    out
+}
