@@ -80,13 +80,16 @@ impl KeyField {
 
     /// A change cleared the field: empty, with "Cleared: …" when it held
     /// text.
-    pub(crate) fn clear(&mut self) {
-        if !self.text.is_empty() || self.record.is_some() {
+    /// Returns whether it held text (only then does the Cleared text show).
+    pub(crate) fn clear(&mut self) -> bool {
+        let held = !self.text.is_empty() || self.record.is_some();
+        if held {
             self.cleared = true;
         }
         self.text.clear();
         self.refusal = None;
         self.record = None;
+        held
     }
 }
 

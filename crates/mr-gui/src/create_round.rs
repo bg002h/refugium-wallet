@@ -8,6 +8,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
 use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -57,6 +58,9 @@ struct Ctl {
     rows: Rc<VecModel<CrRow>>,
     seats: Rc<VecModel<CrSeat>>,
     drawn: Shownd,
+    /// Until S7: the seats whose letter field was last edited to "" (STOP 1
+    /// ruling, §4.6.1 "refuses and clears").
+    seat_text_empty: BTreeSet<usize>,
 }
 
 type Shared = Rc<RefCell<Ctl>>;
@@ -90,6 +94,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
         rows: rows.clone(),
         seats: seats.clone(),
         drawn: Shownd::default(),
+        seat_text_empty: BTreeSet::new(),
     }));
     let b = app.global::<CreateBridge>();
     b.set_rows(ModelRc::from(rows));
@@ -200,8 +205,16 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
             redraw(&w, &c);
             return;
         }
+        // Until S7's seed pills: the field's first character, upper-cased,
+        // chooses the seat's seed among the kits' letters.
         if let Ok(seat) = usize::try_from(seat) {
-            c.borrow_mut().model.set_seat_letter(seat, &text);
+            let mut ctl = c.borrow_mut();
+            if let Some(l) = text.chars().next() {
+                ctl.seat_text_empty.remove(&seat);
+                ctl.model.choose_seat_seed(seat, l.to_ascii_uppercase());
+            } else {
+                ctl.seat_text_empty.insert(seat);
+            }
         }
         redraw(&w, &c);
     });
@@ -549,7 +562,7 @@ fn set_texts(b: &CreateBridge) {
     b.set_steps_reason(create::STEPS_6_TO_9_REASON.into());
     b.set_manual_reason(create::MANUAL_REASON.into());
     b.set_sibling_label(create::SIBLING_TICK.into());
-    b.set_letter_hint(create::LETTER_HINT.into());
+    b.set_letter_hint(create::LETTER_HELP.into());
     b.set_letter_table(strings(&create::letter_table()));
     b.set_minted_text(create::MINTED_TEXT.into());
     b.set_save_label(create::SAVE_LABEL.into());
@@ -689,14 +702,19 @@ fn rows(model: &CreateModel) -> Vec<CrRow> {
         .collect()
 }
 
-fn seats(model: &CreateModel) -> Vec<CrSeat> {
+fn seats(model: &CreateModel, empty: &BTreeSet<usize>) -> Vec<CrSeat> {
     (0..model.seat_count())
         .map(|s| {
             let k = model.key_field(s);
             CrSeat {
                 letter_label: format!("Seat @{s}'s seed letter").into(),
-                letter: model.seat_letter_text(s).into(),
-                letter_refusal: model.seat_letter_refusal(s).unwrap_or_default().into(),
+                letter: (!empty.contains(&s))
+                    .then(|| model.seat_letter(s))
+                    .flatten()
+                    .map(String::from)
+                    .unwrap_or_default()
+                    .into(),
+                letter_refusal: SharedString::new(),
                 key_label: format!("Seat @{s}'s key record").into(),
                 key: k.text().into(),
                 key_refusal: k.refusal().unwrap_or_default().into(),
@@ -755,7 +773,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
             .collect();
         b.set_slot_tables(ModelRc::new(VecModel::from(slots)));
         sync_rows(&ctl.rows, rows(m));
-        sync(&ctl.seats, seats(m));
+        sync(&ctl.seats, seats(m, &ctl.seat_text_empty));
         b.set_sibling(m.sibling_tick());
 
         // Step 3's path line.

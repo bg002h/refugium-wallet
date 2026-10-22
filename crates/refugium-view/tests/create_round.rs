@@ -969,6 +969,13 @@ fn step2_seat_names_and_spends() {
     }
 }
 
+/// A `step2_gate_order` case: the rows, the seats, the reason.
+type GateCase<'a> = (
+    &'a [(Option<Role>, &'a str, &'a str)],
+    &'a [Option<char>],
+    Option<&'a str>,
+);
+
 #[test]
 fn step2_gate_order() {
     use Role::{Creator, Heir, Helper};
@@ -978,7 +985,7 @@ fn step2_gate_order() {
     let r = m.participants()[0];
     m.remove_participant(r);
     assert_eq!(reason(&m).as_deref(), Some("Add a participant first."));
-    let cases: [(&[(Option<Role>, &str, &str)], &[Option<char>], Option<&str>); 9] = [
+    let cases: [GateCase; 9] = [
         (
             &[(Some(Creator), "Ann", "B"), (None, "", "")],
             &[Some('B'), None],
