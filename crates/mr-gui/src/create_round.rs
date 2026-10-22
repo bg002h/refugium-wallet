@@ -713,6 +713,7 @@ fn rows(model: &CreateModel) -> Vec<CrRow> {
                 letters: ModelRc::new(VecModel::from(letters)),
                 is_heir: role == Some(Role::Heir),
                 modes: ModelRc::new(VecModel::from(modes)),
+                ..Default::default()
             }
         })
         .collect()
@@ -735,6 +736,7 @@ fn seats(model: &CreateModel, empty: &BTreeSet<usize>) -> Vec<CrSeat> {
                 key: k.text().into(),
                 key_refusal: k.refusal().unwrap_or_default().into(),
                 key_cleared: k.cleared_text().unwrap_or_default().into(),
+                ..Default::default()
             }
         })
         .collect()

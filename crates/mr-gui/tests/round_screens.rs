@@ -378,8 +378,8 @@ fn create_steps_1_and_2(app: &AppWindow) {
     b.invoke_set_role(h, "heir".into());
     b.invoke_set_name(h, "Ben".into());
     b.invoke_toggle_letter(h, "P".into());
-    b.invoke_set_seat_letter(0, "B".into());
-    b.invoke_set_seat_letter(1, "P".into());
+    b.invoke_choose_seed(0, "B".into());
+    b.invoke_choose_seed(1, "P".into());
     b.invoke_set_sibling(true);
     let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
     for w in words {
@@ -2786,8 +2786,13 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
             let c = app.global::<CreateBridge>();
             match c.get_step() {
                 2 => {
+                    some("create-cleared-notice", c.get_cleared_notice(), &mut out);
+                    for r in c.get_rows().iter() {
+                        each(r.card_notices, "create-gate-notice", &mut out);
+                        each(r.tick_notices, "create-gate-notice", &mut out);
+                    }
                     for s in c.get_seats().iter() {
-                        some("create-letter-refusal", s.letter_refusal, &mut out);
+                        some("create-gate-notice", s.seat_notice, &mut out);
                     }
                 }
                 3 => {
@@ -3064,9 +3069,20 @@ const LOOKS_S5B: &[Look] = &[
         "",
     ),
     (
-        "create-letter-refusal",
+        "create-gate-notice",
         "round/create.slint",
-        "create-letter-refusal",
+        "create-gate-notice",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-cleared-notice",
+        "round/create.slint",
+        "create-cleared-notice",
         "SelectableNotice",
         "Theme.body",
         "Theme.body-min",
@@ -6348,7 +6364,7 @@ fn refused_remint() -> AppWindow {
         b.invoke_toggle_letter(r, letter.into());
     }
     for (seat, l) in ["B", "B", "F", "P"].iter().enumerate() {
-        b.invoke_set_seat_letter(seat as i32, (*l).into());
+        b.invoke_choose_seed(seat as i32, (*l).into());
     }
     b.invoke_set_sibling(true);
     let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
@@ -6489,9 +6505,8 @@ fn round_type_roles() {
         }
         // Every text of Create and Restore (but the Node form on Restore
         // step 1, R-4): a look of §5.2's table or §8.3, or one of the parts
-        // that keep theirs. At S4 "Create step 2" waits for S7.
-        let listed =
-            (name.starts_with("Create") || name.starts_with("Restore")) && name != "Create step 2";
+        // that keep theirs.
+        let listed = name.starts_with("Create") || name.starts_with("Restore");
         if !listed {
             return;
         }
@@ -7048,7 +7063,7 @@ fn create_rail_on_screen() {
     assert!(c.invoke_open_step(2));
     let ben = slint::Model::row_data(&c.get_rows(), 1).unwrap().id;
     c.invoke_toggle_letter(ben, "O".into());
-    c.invoke_set_seat_letter(1, "O".into());
+    c.invoke_choose_seed(1, "O".into());
     c.invoke_toggle_letter(ben, "P".into());
     pump_once();
     want_icon(

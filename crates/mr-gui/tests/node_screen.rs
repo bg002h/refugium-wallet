@@ -591,8 +591,8 @@ fn node_states_6_7_9_reach_other_screens() {
         let h = c.invoke_add_participant();
         c.invoke_set_role(h, "heir".into());
         c.invoke_toggle_letter(h, "P".into());
-        c.invoke_set_seat_letter(0, "B".into());
-        c.invoke_set_seat_letter(1, "P".into());
+        c.invoke_choose_seed(0, "B".into());
+        c.invoke_choose_seed(1, "P".into());
         c.invoke_set_sibling(true);
         let words: Vec<_> = slint::Model::iter(&c.get_first_words()).collect();
         for w in words {

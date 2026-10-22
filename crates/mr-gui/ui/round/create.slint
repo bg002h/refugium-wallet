@@ -40,9 +40,33 @@ export struct CrLetter {
     on: bool,
 }
 
+// One seed pill of a seat block (D24-E23).
+export struct CrSeedChoice {
+    letter: string,
+    label: string,
+    spoken: string,
+    chosen: bool,
+    enabled: bool,
+    reason: string,
+}
+
+// One row of "Your setup at a glance" (D24-E23, P-18c).
+export struct CrGlanceRow {
+    seat: string,
+    spends: string,
+    seed: string,
+    held-by: string,
+}
+
 // One participant row of step 2.
 export struct CrRow {
     id: int,
+    title: string,
+    remove-spoken: string,
+    is-executor: bool,
+    mode-line: string,
+    card-notices: [string],
+    tick-notices: [string],
     token: string,
     roles: [CrChoice],
     name: string,
@@ -53,6 +77,14 @@ export struct CrRow {
 
 // One seat: its letter (step 2) and its key field (step 3).
 export struct CrSeat {
+    name: string,
+    spends: string,
+    choices: [CrSeedChoice],
+    seat-notice: string,
+    disabled-reasons: [string],
+    block-line: string,
+    path: string,
+    key-spoken: string,
     letter-label: string,
     letter: string,
     letter-refusal: string,
@@ -130,6 +162,14 @@ export global CreateBridge {
     in property <string> sibling-label;
     in property <string> letter-hint;
     in property <[string]> letter-table;
+    // Step 2 (D24-E23): the cleared-keys notice, the glance card, the letter
+    // help, and the letter table's disclosure (its state for the session).
+    in property <string> cleared-notice;
+    in property <[CrGlanceRow]> glance-rows;
+    in property <string> glance-sentence;
+    in property <string> glance-copy;
+    in property <string> letter-help;
+    in-out property <bool> letter-table-open;
     // Step 3: 0 waiting, 1 the paths, 2 another result.
     in property <int> path-state;
     in property <string> path-heading;
@@ -201,6 +241,8 @@ export global CreateBridge {
     callback toggle-letter(int, string);
     callback set-heir-card(int, string);
     callback set-seat-letter(int, string);
+    callback choose-seed(int, string);
+    callback copy-glance();
     callback set-sibling(bool);
     callback edit-key(int, string);
     callback open-step(int) -> bool;
