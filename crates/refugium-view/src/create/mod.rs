@@ -458,6 +458,9 @@ pub struct CreateModel {
     named: [bool; 4],
     latest_names_consent: bool,
     minted: Option<Minted>,
+    /// A change cleared a Minted card; reset by the next Minted (the rail's
+    /// step 4 needs attention meanwhile).
+    mint_cleared: bool,
     shown: Option<Shown>,
     refused: Option<Shown>,
     job_text: Option<String>,
@@ -539,6 +542,7 @@ impl CreateModel {
             named: [false; 4],
             latest_names_consent: false,
             minted: None,
+            mint_cleared: false,
             shown: None,
             refused: None,
             job_text: None,
@@ -565,6 +569,9 @@ impl CreateModel {
     }
 
     fn clear_card(&mut self) {
+        if self.minted.is_some() {
+            self.mint_cleared = true;
+        }
         self.minted = None;
         self.refused = None;
     }
@@ -1380,8 +1387,8 @@ impl CreateModel {
         (1u8..=9)
             .map(|n| RailItem {
                 number: n,
-                numeral: String::new(),
-                status: RailStatus::None,
+                numeral: crate::dashboard::format::epoch_numeral(u64::from(n)),
+                status: self.rail_status(n),
                 title: STEP_TITLES[usize::from(n - 1)],
                 open: self.step_open(n),
                 current: self.current == n,
@@ -1390,29 +1397,110 @@ impl CreateModel {
             .collect()
     }
 
-    /// Step `n`'s page title (§8.3 "Each step's page").
-    pub fn page_title(&self, _n: u8) -> &'static str {
-        ""
-    }
-
-    /// Step `n`'s page intro.
-    pub fn page_intro(&self, _n: u8) -> &'static str {
-        ""
-    }
-
-    /// The action bar of the step shown.
-    pub fn action_bar(&self, _node: &Node) -> ActionBar {
-        ActionBar {
-            back: None,
-            primary: None,
-            mint_secondary: None,
-            reason: None,
+    /// A reached step's status (§8.3 "The rail", P-19): step 1 done while a
+    /// preset is chosen; step 2 while its gate passes; step 3 needs
+    /// attention while a key field shows the Cleared text, else is done
+    /// with every record and the other-cards tick; step 4 done while
+    /// Minted, needing attention from a change that cleared a Minted card
+    /// until the next Minted. Steps that cannot be opened have none.
+    fn rail_status(&self, n: u8) -> RailStatus {
+        if !(1..=5).contains(&n) || !self.step_open(n) {
+            return RailStatus::None;
+        }
+        let done = |b: bool| {
+            if b {
+                RailStatus::Done
+            } else {
+                RailStatus::None
+            }
+        };
+        match n {
+            1 => done(self.preset.is_some()),
+            2 => done(self.step2_gate().enabled),
+            3 if self.keys.iter().any(|k| k.cleared_text().is_some()) => RailStatus::Attention,
+            3 => done(self.all_records() && self.sibling),
+            4 if self.minted.is_some() => RailStatus::Done,
+            4 if self.mint_cleared => RailStatus::Attention,
+            _ => RailStatus::None,
         }
     }
 
-    /// The offered presets' cards, each with whether it is chosen.
-    pub fn preset_cards(&self, _dating: Dating) -> Vec<(cards::PresetCard, bool)> {
-        Vec::new()
+    /// Step `n`'s page title (§8.3 "Each step's page", P-6).
+    pub fn page_title(&self, n: u8) -> &'static str {
+        PAGE_TITLES
+            .get(usize::from(n).wrapping_sub(1))
+            .copied()
+            .unwrap_or_default()
+    }
+
+    /// Step `n`'s page intro (P-6).
+    pub fn page_intro(&self, n: u8) -> &'static str {
+        PAGE_INTROS
+            .get(usize::from(n).wrapping_sub(1))
+            .copied()
+            .unwrap_or_default()
+    }
+
+    /// The action bar of the step shown (§8.3 "The action bar", P-21).
+    pub fn action_bar(&self, node: &Node) -> ActionBar {
+        let n = self.current;
+        let title = |k: u8| STEP_TITLES[usize::from(k - 1)];
+        let back = (2..=5).contains(&n).then(|| BarButton {
+            label: format!("Back to {}", title(n - 1)),
+            opens: Some(n - 1),
+            enabled: self.step_open(n - 1),
+        });
+        let next = |k: u8| BarButton {
+            label: format!("Continue to {}", title(k)),
+            opens: Some(k),
+            enabled: self.step_open(k),
+        };
+        let mint = |gate: &Gate| BarButton {
+            label: "Mint".to_owned(),
+            opens: None,
+            enabled: gate.enabled,
+        };
+        let (primary, mint_secondary, reason) = match n {
+            1 => {
+                let b = next(2);
+                let reason = (!b.enabled).then(|| PICK_SHAPE_FIRST.to_owned());
+                (Some(b), None, reason)
+            }
+            2 => {
+                let b = next(3);
+                let reason = if b.enabled {
+                    None
+                } else {
+                    self.step2_gate().reason
+                };
+                (Some(b), None, reason)
+            }
+            3 => (Some(next(4)), None, None),
+            4 => {
+                let gate = self.mint_gate(node);
+                if self.minted.is_some() {
+                    (Some(next(5)), Some(mint(&gate)), gate.reason)
+                } else {
+                    (Some(mint(&gate)), None, gate.reason)
+                }
+            }
+            _ => (None, None, None),
+        };
+        ActionBar {
+            back,
+            primary,
+            mint_secondary,
+            reason,
+        }
+    }
+
+    /// The offered presets' cards, in mr's order, each with whether it is
+    /// chosen (§8.3 "Step 1's cards").
+    pub fn preset_cards(&self, dating: Dating) -> Vec<(cards::PresetCard, bool)> {
+        self.offered_presets()
+            .into_iter()
+            .filter_map(|p| cards::preset_card(p, dating).map(|c| (c, self.preset == Some(p))))
+            .collect()
     }
 
     /// Every fixed text the steps show.
@@ -1669,6 +1757,7 @@ impl CreateModel {
                 self.shown = None;
                 self.refused = None;
                 self.latest_names_consent = false;
+                self.mint_cleared = false;
             }
             (code, _) => {
                 let code = if code == 0 { 2 } else { code };

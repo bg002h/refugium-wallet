@@ -261,38 +261,165 @@ pub fn save_failed(path: &str, error: &str) -> String {
 // [D24-E18, D24-E21, D24-E22]; PROVISIONAL P-6, P-7, P-19, P-21).
 
 /// Each step's page title, steps 1 to 5 (P-6).
-pub const PAGE_TITLES: [&str; 5] = [""; 5];
+pub const PAGE_TITLES: [&str; 5] = [
+    "Who can spend, and when?",
+    "Who holds each seat?",
+    "Bring each seat's public key",
+    "Check, then mint the card",
+    "What each kit gets",
+];
 /// Each step's page intro, steps 1 to 5 (P-6).
-pub const PAGE_INTROS: [&str; 5] = [""; 5];
-/// The step kicker.
-pub const KICKER: &str = "";
+pub const PAGE_INTROS: [&str; 5] = [
+    "Pick one shape for this setup. In this version a setup has one shape, and Refugium can make \
+     it only while you have no other Refugium card: another card puts its keys on the same paths \
+     (step 3, \"Other Refugium cards\").",
+    "Each seat of this shape is filled by a seed phrase. Each holder makes their seed phrase on \
+     their own hardware wallet, outside Refugium. Add the people who keep the seeds, then choose \
+     which seed fills each seat. Names stay on this computer and never go on a card or plate.",
+    "Each holder exports a key record from the hardware wallet that holds their seed, at the \
+     path shown for their seat, and gives it to you. A key record holds no secret and cannot \
+     spend: Refugium builds the wallet from it.",
+    "Mint reads the current block from your node, then makes the card (mr1) and every kit's \
+     notes on this computer from what you entered at steps 1 to 3. Nothing is engraved, and \
+     nothing is sent to anyone.",
+    "Each person gets a kit. These are the plates to engrave for each kit, and its notes. \
+     Refugium does not engrave in this version.",
+];
+/// The step kicker (§8.3 "Numerals" [D24-E18]).
+pub const KICKER: &str = "STEP <n in Roman> OF IX";
 /// The step kicker, spoken.
-pub const KICKER_SPOKEN: &str = "";
+pub const KICKER_SPOKEN: &str = "Step <n> of 9";
 /// The rail's note (P-19).
-pub const RAIL_NOTE: &str = "";
+pub const RAIL_NOTE: &str = "Go back to any step you have reached: what you entered is kept, \
+also through Back to start, until you close Refugium.";
 /// The bar's reason on step 1 while no preset is chosen (P-21).
-pub const PICK_SHAPE_FIRST: &str = "";
-/// The cards' titles, by `wsh` preset (P-7).
-pub const CARD_TITLES: [&str; 3] = [""; 3];
+pub const PICK_SHAPE_FIRST: &str = "Pick a shape for this setup first.";
+/// The cards' titles, by `wsh` preset (`owner-heir`, `2of3-heir`,
+/// `3of5-2heirs`; P-7).
+pub const CARD_TITLES: [&str; 3] = ["Owner and heir", "2-of-3 and heir", "3-of-5 and two heirs"];
 /// The cards' blurbs, by `wsh` preset (P-7).
-pub const CARD_BLURBS: [&str; 3] = [""; 3];
-/// The cards' lines, by `wsh` preset (P-7).
-pub const CARD_LINES: [&[&str]; 3] = [&[]; 3];
+pub const CARD_BLURBS: [&str; 3] = [
+    "One seed for you, one for your heir. Simple, and a good first setup.",
+    "Any two of three keys spend. An heir steps in if the keys are lost.",
+    "Five key holders, and two heirs with different waits.",
+];
+/// The cards' lines, by `wsh` preset: the first the owner's or the
+/// quorum's (`ice`), the others an heir's (`heir`; P-7).
+pub const CARD_LINES: [&[&str]; 3] = [
+    &["You: any time", "Your heir: from <D>"],
+    &["Any 2 of 3 keys: any time", "Your heir: from <D>"],
+    &[
+        "Any 3 of 5 keys: any time",
+        "Heir 1 alone: <W> after each deposit",
+        "Heir 2 alone: from <D>",
+    ],
+];
 /// A `-tr` card's title suffix.
-pub const TAPROOT_SUFFIX: &str = "";
+pub const TAPROOT_SUFFIX: &str = " (taproot)";
 /// `3of5-2heirs`' heir-1 line (P-7).
-pub const HEIR1_NOTE: &str = "";
-/// Every walk-2 PR 2 text: (its § and name, its text).
-pub const WALK2_SPEC: &[(&str, &str)] = &[];
+pub const HEIR1_NOTE: &str = "Heir 1's wait starts again with each deposit: the key holders \
+must move each deposit within <W>, or heir 1 can spend it.";
 
-/// The kicker of Create's step `n`.
-pub fn kicker(_n: u8) -> String {
-    String::new()
+/// Every walk-2 PR 2 text: (its § and name, its text), which
+/// `create_texts_are_the_specs` finds in the spec.
+pub const WALK2_SPEC: &[(&str, &str)] = &[
+    ("§8.3 PAGE_TITLES[0]", PAGE_TITLES[0]),
+    ("§8.3 PAGE_TITLES[1]", PAGE_TITLES[1]),
+    ("§8.3 PAGE_TITLES[2]", PAGE_TITLES[2]),
+    ("§8.3 PAGE_TITLES[3]", PAGE_TITLES[3]),
+    ("§8.3 PAGE_TITLES[4]", PAGE_TITLES[4]),
+    ("§8.3 PAGE_INTROS[0]", PAGE_INTROS[0]),
+    ("§8.3 PAGE_INTROS[1]", PAGE_INTROS[1]),
+    ("§8.3 PAGE_INTROS[2]", PAGE_INTROS[2]),
+    ("§8.3 PAGE_INTROS[3]", PAGE_INTROS[3]),
+    ("§8.3 PAGE_INTROS[4]", PAGE_INTROS[4]),
+    ("§8.3 KICKER", KICKER),
+    ("§8.3 KICKER_SPOKEN", KICKER_SPOKEN),
+    ("§8.3 RAIL_NOTE", RAIL_NOTE),
+    ("§8.3 PICK_SHAPE_FIRST", PICK_SHAPE_FIRST),
+    ("§8.3 CARD_TITLES[0]", CARD_TITLES[0]),
+    ("§8.3 CARD_TITLES[1]", CARD_TITLES[1]),
+    ("§8.3 CARD_TITLES[2]", CARD_TITLES[2]),
+    ("§8.3 CARD_BLURBS[0]", CARD_BLURBS[0]),
+    ("§8.3 CARD_BLURBS[1]", CARD_BLURBS[1]),
+    ("§8.3 CARD_BLURBS[2]", CARD_BLURBS[2]),
+    ("§8.3 CARD_LINES[0][0]", CARD_LINES[0][0]),
+    ("§8.3 CARD_LINES[0][1]", CARD_LINES[0][1]),
+    ("§8.3 CARD_LINES[1][0]", CARD_LINES[1][0]),
+    ("§8.3 CARD_LINES[1][1]", CARD_LINES[1][1]),
+    ("§8.3 CARD_LINES[2][0]", CARD_LINES[2][0]),
+    ("§8.3 CARD_LINES[2][1]", CARD_LINES[2][1]),
+    ("§8.3 CARD_LINES[2][2]", CARD_LINES[2][2]),
+    ("§8.3 TAPROOT_SUFFIX", TAPROOT_SUFFIX),
+    ("§8.3 HEIR1_NOTE", HEIR1_NOTE),
+    ("§8.3 GLANCE_TITLE", GLANCE_TITLE),
+    ("§8.3 GLANCE_HEADERS[0]", GLANCE_HEADERS[0]),
+    ("§8.3 GLANCE_HEADERS[1]", GLANCE_HEADERS[1]),
+    ("§8.3 GLANCE_HEADERS[2]", GLANCE_HEADERS[2]),
+    ("§8.3 GLANCE_HEADERS[3]", GLANCE_HEADERS[3]),
+    ("§8.3 NOT_CHOSEN", NOT_CHOSEN),
+    ("§8.3 NOBODY_YET", NOBODY_YET),
+    ("§8.3 GLANCE_GUIDED", GLANCE_GUIDED),
+    ("§8.3 GLANCE_ADVANCED", GLANCE_ADVANCED),
+    ("§8.3 COPY_LABEL", COPY_LABEL),
+    ("§8.3 COPY_SPOKEN", COPY_SPOKEN),
+    ("§8.3 PEOPLE_INSTRUCTION", PEOPLE_INSTRUCTION),
+    ("§8.3 LETTER_HELP", LETTER_HELP),
+    ("§8.3 SHOW_LETTER_TABLE", SHOW_LETTER_TABLE),
+    ("§8.3 HIDE_LETTER_TABLE", HIDE_LETTER_TABLE),
+    ("§8.3 ROLE_LABEL", ROLE_LABEL),
+    ("§8.3 NAME_LABEL", NAME_LABEL),
+    ("§8.3 SEEDS_LABEL", SEEDS_LABEL),
+    ("§8.3 HEIR_MODE_LABEL", HEIR_MODE_LABEL),
+    ("§8.3 SEALED_LINE", SEALED_LINE),
+    ("§8.3 OPEN_LINE", OPEN_LINE),
+    ("§8.3 EXECUTOR_LINE", EXECUTOR_LINE),
+    ("§8.3 REMOVE_SPOKEN", REMOVE_SPOKEN),
+    ("§8.3 ADD_PARTICIPANT", ADD_PARTICIPANT),
+    ("§8.3 NEW_PARTICIPANT", NEW_PARTICIPANT),
+    ("§8.3 SEATS_INSTRUCTION", SEATS_INSTRUCTION),
+    ("§8.3 NO_TICKED_LETTER", NO_TICKED_LETTER),
+    ("§8.3 SEED_PILL", SEED_PILL),
+    ("§8.3 SEED_PILL_SPOKEN", SEED_PILL_SPOKEN),
+    ("§8.3 GUIDED_LETTER_REASON", GUIDED_LETTER_REASON),
+    ("§8.3 ADD_PARTICIPANT_FIRST", ADD_PARTICIPANT_FIRST),
+    ("§8.3 PICK_ROLE", PICK_ROLE),
+    ("§8.3 MAKE_CREATOR", MAKE_CREATOR),
+    ("§8.3 ONLY_ONE_CREATOR", ONLY_ONE_CREATOR),
+    ("§8.3 TICK_SEEDS", TICK_SEEDS),
+    ("§8.3 CHOOSE_SEED", CHOOSE_SEED),
+    ("§8.3 LETTER_FILLS_NO_SEAT", LETTER_FILLS_NO_SEAT),
+    ("§8.3 HEIR_ANY_TIME", HEIR_ANY_TIME),
+    ("§8.3 CLEARED_STEP1", CLEARED_STEP1),
+    ("§8.3 CLEARED_SEATS", CLEARED_SEATS),
+    ("§8.3 KEY_RECORD_TEXT", KEY_RECORD_TEXT),
+    ("§8.3 KEY_RECORD_LABEL", KEY_RECORD_LABEL),
+    ("§8.3 KEY_RECORD_SPOKEN", KEY_RECORD_SPOKEN),
+    ("§8.3 PATH_LABEL", PATH_LABEL),
+    ("§8.3 SEAT_BLOCK_LINE", SEAT_BLOCK_LINE),
+    ("§8.3 OTHER_CARDS_TITLE", OTHER_CARDS_TITLE),
+    ("§8.3 OTHER_CARDS_TEXT", OTHER_CARDS_TEXT),
+    ("§8.3 SIBLING_TICK", SIBLING_TICK),
+    ("§8.3 MINT_WAITS_OTHER_CARDS", MINT_WAITS_OTHER_CARDS),
+    ("§8.3 FIRST_WORD_TEXT", FIRST_WORD_TEXT),
+    ("§8.3 FIRST_WORD_LABEL", FIRST_WORD_LABEL),
+    ("§8.3 MINT_WAITS_FIRST_WORDS", MINT_WAITS_FIRST_WORDS),
+];
+
+/// The kicker of Create's step `n`: "STEP II OF IX".
+pub fn kicker(n: u8) -> String {
+    crate::wizard::texts::fill(
+        KICKER,
+        &[(
+            "<n in Roman>",
+            &crate::dashboard::format::epoch_numeral(u64::from(n)),
+        )],
+    )
 }
 
-/// The kicker of Create's step `n`, spoken.
-pub fn kicker_spoken(_n: u8) -> String {
-    String::new()
+/// The kicker of Create's step `n`, spoken: "Step 2 of 9".
+pub fn kicker_spoken(n: u8) -> String {
+    crate::wizard::texts::fill(KICKER_SPOKEN, &[("<n>", &n.to_string())])
 }
 
 /// §8 step titles, in the rail's order.
