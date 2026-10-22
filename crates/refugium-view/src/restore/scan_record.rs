@@ -613,18 +613,8 @@ impl ConfigOs {
 /// Refugium's config folder, the scan record's folder (UI §4.2.1
 /// "Remembered cookie files", R-5). `None` when the variable it needs is
 /// unset.
-pub fn config_dir(_os: ConfigOs, env: &ConfigEnv) -> Option<PathBuf> {
-    // RED stub: a folder of its own.
-    Some(PathBuf::from(env.home.as_ref()?).join(".refugium"))
-}
-
-/// The scan record's path (ratified, Brian 2026-10-21 ratification batch):
-/// Unix `$XDG_CONFIG_HOME/refugium/`
-/// (else `~/.config/refugium/`), macOS `~/Library/Application
-/// Support/Refugium/`, Windows `%APPDATA%\Refugium\`, then
-/// [`RECORD_FILE`]. `None` when the variable it needs is unset.
-pub fn record_path(os: ConfigOs, env: &ConfigEnv) -> Option<PathBuf> {
-    let dir = match os {
+pub fn config_dir(os: ConfigOs, env: &ConfigEnv) -> Option<PathBuf> {
+    Some(match os {
         ConfigOs::Unix => match &env.xdg_config_home {
             Some(x) => PathBuf::from(x).join("refugium"),
             None => PathBuf::from(env.home.as_ref()?)
@@ -636,8 +626,16 @@ pub fn record_path(os: ConfigOs, env: &ConfigEnv) -> Option<PathBuf> {
             .join("Application Support")
             .join("Refugium"),
         ConfigOs::Windows => PathBuf::from(env.appdata.as_ref()?).join("Refugium"),
-    };
-    Some(dir.join(RECORD_FILE))
+    })
+}
+
+/// The scan record's path (ratified, Brian 2026-10-21 ratification batch):
+/// Unix `$XDG_CONFIG_HOME/refugium/`
+/// (else `~/.config/refugium/`), macOS `~/Library/Application
+/// Support/Refugium/`, Windows `%APPDATA%\Refugium\`, then
+/// [`RECORD_FILE`]. `None` when the variable it needs is unset.
+pub fn record_path(os: ConfigOs, env: &ConfigEnv) -> Option<PathBuf> {
+    Some(config_dir(os, env)?.join(RECORD_FILE))
 }
 
 /// Whether an end at `end` is recent at `now`: not after now, and at most

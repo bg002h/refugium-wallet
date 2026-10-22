@@ -7,7 +7,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
 use std::cell::RefCell;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
@@ -16,9 +16,10 @@ use refugium_node::cookie;
 use refugium_node::core::Core;
 use refugium_node::job::JobKind;
 use refugium_node::node::{Network, Node, NodeState, NodeValues, SystemClock, Ticket};
+use refugium_node::remembered::PathStore;
 use refugium_view::network::Network as ViewNetwork;
 use refugium_view::route::Route;
-use slint::ComponentHandle;
+use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::clock::MonotonicClock;
 use crate::shell::{self, SharedView};
@@ -42,6 +43,9 @@ struct NodeCtl {
     /// when it gives Synced while the Node screen is shown, the focus moves
     /// to "Continue to <place>" (UI §4.2.1 "Connected", D24-E32 (2)).
     pending_on_node: bool,
+    /// Where the remembered cookie files are kept (`child.rs` sets the
+    /// config folder's file for a real node only).
+    store: Option<Box<dyn PathStore>>,
     tx: Sender<ConnectOutcome>,
     rx: Receiver<ConnectOutcome>,
     /// The round's local timers read it (D23-5, D23-6); no Connect does.
@@ -74,9 +78,18 @@ impl NodeHandle {
 
     /// The remembered cookie files' store (UI §4.2.1 "Remembered cookie
     /// files", D24-E17): read once, before the start-up try.
-    pub fn set_cookie_paths(&self, store: Box<dyn refugium_node::remembered::PathStore>) {
-        // RED stub: the store is not read.
-        let _ = store;
+    /// Without a store the list starts empty and nothing is written.
+    pub fn set_cookie_paths(&self, store: Box<dyn PathStore>) {
+        {
+            let mut ctl = self.ctl.borrow_mut();
+            let paths = store.load();
+            let resolve = || resolve_default(&paths);
+            ctl.node.load_remembered(paths.clone(), &resolve);
+            ctl.store = Some(store);
+        }
+        if let Some(app) = self.app.upgrade() {
+            refresh(&app, &self.ctl.borrow());
+        }
     }
 
     /// Call `f` after every change of the node.
@@ -93,8 +106,20 @@ impl NodeHandle {
     }
 }
 
-fn resolve_default() -> PathBuf {
-    cookie::system_default_cookie_file()
+/// The Cookie file default, with the remembered cookie files (UI §4.2.1
+/// Cookie file row, D24-E17; review r1 I-1).
+fn resolve_default(remembered: &[PathBuf]) -> PathBuf {
+    cookie::system_default_cookie_file_remembered(remembered)
+}
+
+/// Write the remembered list; a write that fails says nothing (UI §4.2.1
+/// "Remembered cookie files"): the list stays in memory for the session.
+fn save_remembered(ctl: &NodeCtl) {
+    if let Some(store) = &ctl.store
+        && let Err(e) = store.save(ctl.node.remembered())
+    {
+        diag!("cookie-paths not written: {e}");
+    }
 }
 
 /// Install the Node screen's controller on the window. Makes no call.
@@ -106,12 +131,13 @@ pub fn install(
 ) -> NodeHandle {
     let (tx, rx) = channel();
     let ctl: Shared = Rc::new(RefCell::new(NodeCtl {
-        node: Node::new(Network::signet(), resolve_default()),
+        node: Node::new(Network::signet(), resolve_default(&[])),
         factory,
         view: view.clone(),
         listeners: Vec::new(),
         pending: None,
         pending_on_node: false,
+        store: None,
         tx,
         rx,
         clock,
@@ -156,6 +182,34 @@ pub fn install(
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
+    bridge.on_use_path(move |p| {
+        {
+            let mut ctl = c.borrow_mut();
+            if ctl.node.running().is_some() {
+                return;
+            }
+            ctl.node.use_cookie_path(Path::new(p.as_str()));
+        }
+        if let Some(app) = w.upgrade() {
+            refresh(&app, &c.borrow());
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    bridge.on_forget_path(move |p| {
+        {
+            let mut ctl = c.borrow_mut();
+            if ctl.node.running().is_some() {
+                return;
+            }
+            if ctl.node.forget_cookie_path(Path::new(p.as_str())) {
+                save_remembered(&ctl);
+            }
+        }
+        if let Some(app) = w.upgrade() {
+            refresh(&app, &c.borrow());
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
     bridge.on_continue_pressed(move || {
         if let Some(app) = w.upgrade() {
             continue_pressed(&c, &app);
@@ -188,7 +242,8 @@ fn start(c: &Shared, app: &AppWindow, start_up: bool) {
     let (mut core, values, network, tx) = {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
-        let resolve = resolve_default;
+        let remembered = ctl.node.remembered().to_vec();
+        let resolve = || resolve_default(&remembered);
         let begun = if start_up {
             ctl.node.begin_start_up(&resolve)
         } else {
@@ -242,7 +297,11 @@ fn connect_ended(c: &Shared, app: &AppWindow) {
         while let Ok(out) = ctl.rx.try_recv() {
             if let Some(t) = ctl.pending.take() {
                 let synced = out.state == NodeState::Synced;
-                open_node_screen |= ctl.node.finish_connect(t, out).open_node_screen;
+                let after = ctl.node.finish_connect(t, out);
+                open_node_screen |= after.open_node_screen;
+                if after.save_remembered {
+                    save_remembered(ctl);
+                }
                 synced_from_node |= synced && ctl.pending_on_node;
                 ctl.pending_on_node = false;
             }
@@ -315,4 +374,11 @@ fn refresh(app: &AppWindow, ctl: &NodeCtl) {
     b.set_challenge(n.challenge_line().unwrap_or_default().into());
     b.set_connected_line(n.connected_line().unwrap_or_default().into());
     b.set_show_continue(n.state() == &NodeState::Synced);
+    b.set_first_run_line(n.first_run_line().unwrap_or_default().into());
+    let rows: Vec<SharedString> = n
+        .remembered_rows()
+        .iter()
+        .map(|p| p.display().to_string().into())
+        .collect();
+    b.set_remembered(ModelRc::new(VecModel::from(rows)));
 }

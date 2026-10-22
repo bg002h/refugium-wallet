@@ -43,6 +43,13 @@ export global NodeBridge {
     // A change focuses "Continue to <place>": a Connect started on the Node
     // screen gave Synced while the Node screen is shown (D24-E32 (2)).
     in property <int> focus-continue;
+    // The first-run line, while it shows (PROVISIONAL P-5), and the
+    // remembered cookie files other than the field's path, most recent
+    // first (PROVISIONAL P-3; D24-E17).
+    in property <string> first-run-line;
+    in property <[string]> remembered;
+    callback use-path(string);
+    callback forget-path(string);
     // The serial the button last took the focus for (ContinueButton): the
     // button is made when Synced arrives, after the serial changed.
     in-out property <int> continue-focused: 0;
@@ -176,6 +183,50 @@ component ContinueButton inherits HorizontalLayout {
     }
 }
 
+// "Cookie files that worked before:" (UI §4.2.1 "Remembered cookie files",
+// D24-E17; PROVISIONAL P-3): the heading, with a field label's look, then
+// one row per path: the path on its own line, as wide as the column, then
+// "Use this file" and "Forget" under it from the column's left edge
+// (D24-E32 (19), (20)). Both are disabled while a job runs and make no call.
+component RememberedCookieFiles inherits VerticalLayout {
+    spacing: 10px;
+    node-remembered-heading := Text {
+        text: "Cookie files that worked before:";
+        font-family: Theme.body;
+        font-size: Theme.body-min;
+        color: Theme.text-muted;
+        wrap: word-wrap;
+        min-width: 0px;
+    }
+    for p in NodeBridge.remembered: VerticalLayout {
+        spacing: 6px;
+        node-remembered-path := Text {
+            text: p;
+            font-family: Theme.mono;
+            font-size: Theme.body-min;
+            color: Theme.text;
+            wrap: char-wrap;
+            min-width: 0px;
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 12px;
+            IceButton {
+                label: "Use this file";
+                spoken: "Use " + p;
+                enabled: !NodeBridge.job-running;
+                clicked => { NodeBridge.use-path(p); }
+            }
+            IceButton {
+                label: "Forget";
+                spoken: "Forget " + p;
+                enabled: !NodeBridge.job-running;
+                clicked => { NodeBridge.forget-path(p); }
+            }
+        }
+    }
+}
+
 // "Show details" (UI §4.2.1 "Layout", D24-E13; PROVISIONAL P-4): a button
 // spoken as one that can expand, "Hide details" while expanded, with the
 // signet challenge line under it. Its state is NodeBridge.details-open, one
@@ -215,6 +266,15 @@ export component NodeForm inherits Rectangle {
         width: min(720px, root.width);
         height: root.height;
         Heading { text: "Node"; font-size: 30px; min-width: 0px; }
+        // The first-run line: body text, no icon, not amber (D24-E32 (19)).
+        if NodeBridge.first-run-line != "": node-first-run := Text {
+            text: NodeBridge.first-run-line;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+            min-width: 0px;
+        }
         // PROVISIONAL P-4; a note's look (D24-E32 (19)).
         node-network := Text {
             text: "Network: signet";
@@ -247,6 +307,7 @@ export component NodeForm inherits Rectangle {
             }
             if NodeBridge.cookie-note != "": Note { text: NodeBridge.cookie-note; }
         }
+        if NodeBridge.remembered.length > 0: RememberedCookieFiles { }
         HorizontalLayout {
             alignment: start;
             spacing: 16px;
