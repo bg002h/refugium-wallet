@@ -103,9 +103,9 @@ S5a	node_screen_keeps_focused_block_in_view	`NodeScreen` left a plain `Flickable
 S5a	node_screen_keeps_focused_block_in_view	`NodeScreen` back to a plain `Flickable`	the row first asserts the page's content is taller than its view
 S5a	status_bar_state_text_block	the name made a block	the state's name a plain `Text`
 S5a	status_bar_state_text_block	the text left a plain `Text`	inside `Footer`, one read-only `TextInput` holding the state's text
-S5a	status_bar_state_text_block	the bar's block setting `PanelFocus`	the page at its top and able to scroll (the row first asserts the content is taller than the page
+S5a	status_bar_state_text_block	the bar's block setting `PanelFocus`	at 1440 x 560, the page at its top and able to scroll
 S5a	status_bar_state_text_block	the state name a `SelectableText`	the state's name a plain `Text`
-S5a	status_bar_state_text_block	the `Footer`'s block with `in-page: true`	the page at its top and able to scroll (the row first asserts the content is taller than the page
+S5a	status_bar_state_text_block	the `Footer`'s block with `in-page: true`	at 1440 x 560, the page at its top and able to scroll
 S5a	round_blocks_keep_their_look	an amber notice built on `SelectableText`	the element at that id in its `.slint` file sets the font family, size and colour tokens and the icon the inventory gives (a source read of the file)
 S5a	round_blocks_keep_their_look	the check mark drawn with `M5 12.5 L10 17.5 L19 7` or the warning path	`node-connected`: icon `M5 12l5 5 9-10`
 S5a	round_blocks_keep_their_look	the first-run line an amber notice	`node-first-run`: `Theme.body`, `Theme.body-size`, `Theme.text`, no icon
