@@ -1204,6 +1204,14 @@ line reads "pending" until the owning thread files the primary entry.
 - N-1 (S1: `cookie::read_failure`'s `path` parameter is unused by its stated rule): see the report.
 - Design concern (ungraded, r1): `balance_round::refresh` re-sets `[string]` models on every node change and on the once-a-minute redraw, so blocks in `for` loops over them are re-created, dropping a focused block's focus and selection.
 
+## walk2-pr1-plan-r3-deferred-minors
+
+- Tier: plan + spec §5.5 text (walk-2 PR 1)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: plan review r3, `design/agent-reports/walk2-pr1-plan-r3.md` (full text and fix text there).
+- M-1: §5.5's Node form "exactly" list omits a field's seed-rule refusal (`parts.slint:127`), which the inventory makes a block; no row shows it. The build follows the inventory (selectable). Fix text in r3.
+
 ## walk2-pr1-plan-r2-deferred-minors
 
 - Tier: plan text (`design/PLAN_walk2_pr1.md`, signet walk 2 PR 1)
