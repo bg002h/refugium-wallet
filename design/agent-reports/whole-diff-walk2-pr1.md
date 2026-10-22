@@ -77,7 +77,7 @@ block components restore on it.
 **C-1, middle-click restore.** Every read-only `TextInput` under `ui/` is in
 `SelectableText`, `SelectableNotice` or `PanelLines`. The one exception is
 `PanelRow`'s band, which is `enabled: false`, and Slint ignores mouse input on a
-disabled input (`text.rs` L905). `selection_paste.rs` asserts this over every
+disabled input (`text.rs` L906). `selection_paste.rs` asserts this over every
 `.slint` file. Each of the three components has both the `edited` restore and
 the `changed text` restore. The status bar's `bar-state` and the dialogs' notices
 use the same components. Editable `GuardedField`s are fields the holder types
