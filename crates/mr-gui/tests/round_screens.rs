@@ -370,7 +370,7 @@ fn create_steps_1_and_2(app: &AppWindow) {
     let b = app.global::<CreateBridge>();
     b.invoke_choose_preset("owner-heir".into());
     assert!(b.invoke_open_step(2));
-    let a = b.invoke_add_participant();
+    let a = slint::Model::row_data(&b.get_rows(), 0).unwrap().id;
     b.invoke_set_role(a, "creator".into());
     b.invoke_set_name(a, "Ann".into());
     b.invoke_toggle_letter(a, "B".into());
@@ -5170,7 +5170,6 @@ fn walk1_m1_pick_keeps_focus() {
     let b = app.global::<CreateBridge>();
     b.invoke_choose_preset("owner-heir".into());
     assert!(b.invoke_open_step(2));
-    b.invoke_add_participant();
     let mut failures = Vec::new();
     for (label, role) in [
         ("Heir", AccessibleRole::Tab),

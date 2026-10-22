@@ -25,6 +25,7 @@
 
 mod keys;
 pub mod run;
+pub mod seats;
 pub mod texts;
 
 use std::collections::BTreeSet;
@@ -34,6 +35,7 @@ use mr_codec::api::MintedCard;
 use mr_codec::app::create::TEMPLATE_PRESETS;
 use refugium_node::node::{Node, NodeState, Tip};
 
+use crate::dashboard::format::Dating;
 use crate::mr_panel::{self, LegendContext, Panel, Shown};
 
 pub use keys::KeyField;
@@ -298,6 +300,43 @@ pub enum SaveResult {
     /// Save's gate is off ([`CreateModel::save_gate`], STOP 2): nothing
     /// written.
     Waits,
+}
+
+/// One seed pill of a seat block (§8.3 "Step 2's page", item 3).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SeatChoice {
+    /// The letter.
+    pub letter: char,
+    /// "<L> · <row titles>".
+    pub label: String,
+    /// "Seed <L>, kept by <row titles>".
+    pub spoken: String,
+    /// The seat's seed.
+    pub chosen: bool,
+    /// Whether it may be pressed.
+    pub enabled: bool,
+    /// Why not (Guided), naming the first seat that chose it.
+    pub reason: Option<String>,
+}
+
+/// Step 2's gate notices under one row (§8.3 "Step 2's gate").
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RowNotices {
+    /// Under the row's card.
+    pub card: Vec<String>,
+    /// Under the row's ticks.
+    pub ticks: Vec<String>,
+}
+
+/// "Your setup at a glance" (§8.3 "Step 2's page", item 1).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Glance {
+    /// One row per seat: Seat, Spends, Seed, Held by.
+    pub rows: Vec<[String; 4]>,
+    /// The sentence under the rows.
+    pub sentence: String,
+    /// What "Copy" puts on the clipboard.
+    pub copy_text: String,
 }
 
 #[derive(Clone, Debug)]
@@ -788,6 +827,55 @@ impl CreateModel {
     /// The sibling tick.
     pub fn sibling_tick(&self) -> bool {
         self.sibling
+    }
+
+    /// A row's title (§8.3): the name as typed, else the role's label with
+    /// the row's number, else "New participant".
+    pub fn row_title(&self, _id: RowId) -> String {
+        String::new()
+    }
+
+    /// Choose seat `seat`'s seed among the letters the kits hold.
+    pub fn choose_seat_seed(&mut self, _seat: usize, _letter: char) -> bool {
+        false
+    }
+
+    /// Seat `seat`'s seed pills.
+    pub fn seat_choices(&self, _seat: usize) -> Vec<SeatChoice> {
+        Vec::new()
+    }
+
+    /// The current preset's seat names, in seat order.
+    pub fn seat_names(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// Step 2's gate (§8.3 "Step 2's gate").
+    pub fn step2_gate(&self) -> Gate {
+        Gate {
+            enabled: false,
+            reason: None,
+        }
+    }
+
+    /// The gate notices under row `id`.
+    pub fn row_notices(&self, _id: RowId) -> RowNotices {
+        RowNotices::default()
+    }
+
+    /// The gate notice under seat `seat`'s block.
+    pub fn seat_notice(&self, _seat: usize) -> Option<String> {
+        None
+    }
+
+    /// "Your setup at a glance".
+    pub fn glance(&self, _dating: Dating) -> Glance {
+        Glance::default()
+    }
+
+    /// The cleared-keys notice (§8.3 "Cleared keys notice").
+    pub fn cleared_notice(&self) -> Option<String> {
+        None
     }
 
     /// PMD-7d: every row has a role and every seat a letter (the sibling

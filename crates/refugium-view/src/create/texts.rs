@@ -16,6 +16,9 @@ pub const LETTER_REFUSAL: &str = "A seed's letter is one letter, A to P.";
 pub const LETTER_HINT: &str =
     "Your seed's letter is the block its first word falls in. Refugium cannot check it.";
 
+/// §8.3 "Step 2's page": the letter help (P-8).
+pub const LETTER_HELP: &str = "";
+
 /// mr's seed-letter table's header line (`crates/mr-cli/src/create/seedrun.rs:241`).
 pub const LETTER_TABLE_HEADER: &str =
     "seed letters (a seed's letter is its word 1's block of 128 in the English list):";

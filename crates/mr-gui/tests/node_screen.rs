@@ -585,7 +585,7 @@ fn node_states_6_7_9_reach_other_screens() {
         let c = app.global::<CreateBridge>();
         c.invoke_choose_preset("owner-heir".into());
         assert!(c.invoke_open_step(2), "{name}");
-        let a = c.invoke_add_participant();
+        let a = slint::Model::row_data(&c.get_rows(), 0).unwrap().id;
         c.invoke_set_role(a, "creator".into());
         c.invoke_toggle_letter(a, "B".into());
         let h = c.invoke_add_participant();

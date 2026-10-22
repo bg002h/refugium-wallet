@@ -19,6 +19,7 @@ use mr_gui::ui::{AppWindow, CreateBridge, NodeBridge, RoundBridge, Route, ShellB
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock, SystemClock};
+use refugium_view::create;
 use refugium_view::fixtures;
 use serde_json::json;
 use slint::platform::WindowEvent;
@@ -111,7 +112,7 @@ fn fill_steps_1_and_2(app: &AppWindow) {
     let b = app.global::<CreateBridge>();
     b.invoke_choose_preset("owner-heir".into());
     assert!(b.invoke_open_step(2));
-    let a = b.invoke_add_participant();
+    let a = slint::Model::row_data(&b.get_rows(), 0).unwrap().id;
     b.invoke_set_role(a, "creator".into());
     b.invoke_set_name(a, "Ann".into());
     b.invoke_toggle_letter(a, "B".into());
@@ -257,10 +258,7 @@ fn create_screens_render_model() {
     ));
     assert!(common::shows_line(&app, "  A: abandon … avocado"));
     assert!(common::shows_line(&app, "  P: useless … zoo"));
-    assert!(common::shows_line(
-        &app,
-        "Your seed's letter is the block its first word falls in. Refugium cannot check it."
-    ));
+    assert!(common::shows_line(&app, create::LETTER_HELP));
     assert!(common::shows_line(
         &app,
         "No other card of mine uses these keys"
@@ -581,8 +579,15 @@ fn stop_2_save_waits_on_screen() {
     b.invoke_choose_preset("2of3-heir".into());
     b.invoke_choose_slot("none".into());
     assert!(b.invoke_open_step(2));
-    for (role, letter) in [("creator", "B"), ("cosigner", "F"), ("heir", "P")] {
-        let r = b.invoke_add_participant();
+    for (i, (role, letter)) in [("creator", "B"), ("cosigner", "F"), ("heir", "P")]
+        .into_iter()
+        .enumerate()
+    {
+        let r = if i == 0 {
+            slint::Model::row_data(&b.get_rows(), 0).unwrap().id
+        } else {
+            b.invoke_add_participant()
+        };
         b.invoke_set_role(r, role.into());
         b.invoke_toggle_letter(r, letter.into());
     }
@@ -663,8 +668,15 @@ fn ratify_item_34_guided_consent_text() {
     b.invoke_choose_preset("2of3-heir".into());
     b.invoke_choose_slot("none".into());
     assert!(b.invoke_open_step(2));
-    for (role, letter) in [("creator", "B"), ("cosigner", "F"), ("heir", "P")] {
-        let r = b.invoke_add_participant();
+    for (i, (role, letter)) in [("creator", "B"), ("cosigner", "F"), ("heir", "P")]
+        .into_iter()
+        .enumerate()
+    {
+        let r = if i == 0 {
+            slint::Model::row_data(&b.get_rows(), 0).unwrap().id
+        } else {
+            b.invoke_add_participant()
+        };
         b.invoke_set_role(r, role.into());
         b.invoke_toggle_letter(r, letter.into());
     }
@@ -742,8 +754,15 @@ fn ratify_item_34_save_dialog_waits_guided_text() {
     b.invoke_choose_preset("2of3-heir".into());
     b.invoke_choose_slot("none".into());
     assert!(b.invoke_open_step(2));
-    for (role, letter) in [("creator", "B"), ("cosigner", "F"), ("heir", "P")] {
-        let r = b.invoke_add_participant();
+    for (i, (role, letter)) in [("creator", "B"), ("cosigner", "F"), ("heir", "P")]
+        .into_iter()
+        .enumerate()
+    {
+        let r = if i == 0 {
+            slint::Model::row_data(&b.get_rows(), 0).unwrap().id
+        } else {
+            b.invoke_add_participant()
+        };
         b.invoke_set_role(r, role.into());
         b.invoke_toggle_letter(r, letter.into());
     }

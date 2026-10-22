@@ -23,8 +23,10 @@ use refugium_node::fake::{Event, ScriptedCore};
 use refugium_node::job::{JobKind, JobRun};
 use refugium_node::node::{Clock, Network, Node, NodeState, Tip};
 use refugium_view::create::{
-    self, Consent, CreateApi, CreateModel, HeirCard, Level, PathLine, Role, SaveResult, SlotTable,
+    self, Consent, CreateApi, CreateModel, HeirCard, Level, PathLine, Role, RowId, SaveResult,
+    SlotTable,
 };
+use refugium_view::dashboard::format::{Dating, Tip as DTip};
 use refugium_view::mr_panel::{CallState, LegendContext};
 use serde_json::{Value, json};
 use support::{PLATE0, REC0, REC1, TIP_HEIGHT, TIP_TIME};
@@ -221,7 +223,7 @@ impl CreateApi for Recorder {
 fn owner_heir() -> CreateModel {
     let mut m = CreateModel::new();
     assert!(m.choose_preset("owner-heir"));
-    let a = m.add_participant();
+    let a = m.participants()[0];
     m.set_role(a, Role::Creator);
     m.set_name(a, "Ann");
     m.toggle_kit_letter(a, 'B');
@@ -229,8 +231,8 @@ fn owner_heir() -> CreateModel {
     m.set_role(b, Role::Heir);
     m.set_name(b, "Ben");
     m.toggle_kit_letter(b, 'P');
-    assert_eq!(m.set_seat_letter(0, "B"), None);
-    assert_eq!(m.set_seat_letter(1, "P"), None);
+    assert!(m.choose_seat_seed(0, 'B'));
+    assert!(m.choose_seat_seed(1, 'P'));
     m.set_sibling_tick(true);
     m
 }
@@ -251,17 +253,24 @@ fn same_seed_fixture(preset: &str) -> CreateModel {
     m.set_level(Level::Advanced);
     assert!(m.choose_preset(preset));
     assert!(m.choose_slot_table(SlotTable::None));
-    for (role, letter) in [
+    for (i, (role, letter)) in [
         (Role::Creator, 'B'),
         (Role::Cosigner, 'F'),
         (Role::Heir, 'P'),
-    ] {
-        let r = m.add_participant();
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let r = if i == 0 {
+            m.participants()[0]
+        } else {
+            m.add_participant()
+        };
         m.set_role(r, role);
         m.toggle_kit_letter(r, letter);
     }
-    for (seat, l) in ["B", "B", "F", "P"].iter().enumerate() {
-        assert_eq!(m.set_seat_letter(seat, l), None);
+    for (seat, l) in ['B', 'B', 'F', 'P'].into_iter().enumerate() {
+        assert!(m.choose_seat_seed(seat, l));
     }
     m.set_sibling_tick(true);
     for (seat, k) in [REC0, SS1, SS2, SS3].iter().enumerate() {
@@ -467,8 +476,13 @@ fn create_step2_role_values() {
         (Role::Heir, "Ivy", &['O'][..]),
     ]
     .into_iter()
-    .map(|(role, name, letters)| {
-        let r = m.add_participant();
+    .enumerate()
+    .map(|(i, (role, name, letters))| {
+        let r = if i == 0 {
+            m.participants()[0]
+        } else {
+            m.add_participant()
+        };
         m.set_role(r, role);
         m.set_name(r, name);
         for l in letters {
@@ -503,8 +517,15 @@ fn create_step2_seat_map() {
     let mut m = CreateModel::new();
     assert!(m.choose_preset("2of3-heir"));
     assert_eq!(m.seat_count(), 4);
-    for (seat, l) in ["b", "B", "F", "p"].iter().enumerate() {
-        assert_eq!(m.set_seat_letter(seat, l), None);
+    m.set_level(Level::Advanced);
+    let a = m.participants()[0];
+    m.toggle_kit_letter(a, 'B');
+    m.toggle_kit_letter(a, 'F');
+    let h = m.add_participant();
+    m.set_role(h, Role::Heir);
+    m.toggle_kit_letter(h, 'P');
+    for (seat, l) in ['B', 'B', 'F', 'P'].into_iter().enumerate() {
+        assert!(m.choose_seat_seed(seat, l));
     }
     assert_eq!(m.mint_request(TIP).seat_map.as_deref(), Some("B,B,F,P"));
     let m = example();
@@ -515,7 +536,7 @@ fn create_step2_seat_map() {
 fn create_step2_heir_card() {
     let mut m = CreateModel::new();
     assert!(m.choose_preset("3of5-2heirs"));
-    let h1 = m.add_participant();
+    let h1 = m.participants()[0];
     m.set_role(h1, Role::Heir);
     let h2 = m.add_participant();
     m.set_role(h2, Role::Heir);
@@ -590,59 +611,6 @@ fn create_step2_sibling_list() {
 }
 
 #[test]
-fn create_step2_complete() {
-    // PMD-7d: Continue on step 2 is enabled only when every row has a role
-    // and every seat a letter (the sibling part waits on
-    // `design/agent-reports/gui-d23-3-stop-4.md`); mr judges the rest at
-    // step 3's path call.
-    let mut m = CreateModel::new();
-    assert!(m.choose_preset("owner-heir"));
-    m.set_sibling_tick(true);
-    let a = m.add_participant();
-    m.set_role(a, Role::Creator);
-    m.toggle_kit_letter(a, 'B');
-    let b = m.add_participant();
-    assert_eq!(m.set_seat_letter(0, "B"), None);
-    assert_eq!(m.set_seat_letter(1, "P"), None);
-    assert!(!m.step2_complete(), "a row without a role");
-    assert!(!m.open_step(3));
-    m.set_role(b, Role::Heir);
-    assert!(m.step2_complete());
-    // A seat without a letter.
-    assert_eq!(
-        m.set_seat_letter(1, ""),
-        Some("A seed's letter is one letter, A to P.")
-    );
-    assert!(!m.step2_complete());
-    assert_eq!(m.set_seat_letter(1, "P"), None);
-    assert!(m.step2_complete());
-    // The heir's kit letters are not checked here: mr judges them.
-    assert!(m.open_step(3));
-}
-
-#[test]
-fn create_step2_letter_field() {
-    let mut m = owner_heir();
-    for (typed, stored) in [("a", 'A'), ("P", 'P'), ("j", 'J')] {
-        assert_eq!(m.set_seat_letter(0, typed), None, "{typed:?}");
-        assert_eq!(m.seat_letter(0), Some(stored));
-        assert_eq!(m.seat_letter_refusal(0), None);
-    }
-    for bad in ["Q", "z", "AB", "1", "", "é", "B,", " k "] {
-        assert_eq!(
-            m.set_seat_letter(0, bad),
-            Some("A seed's letter is one letter, A to P."),
-            "{bad:?}"
-        );
-        assert_eq!(m.seat_letter(0), None, "{bad:?}");
-        assert_eq!(
-            m.seat_letter_refusal(0),
-            Some("A seed's letter is one letter, A to P.")
-        );
-    }
-}
-
-#[test]
 fn create_step2_letter_table() {
     let t = create::letter_table();
     assert_eq!(t.len(), 17);
@@ -658,8 +626,680 @@ fn create_step2_letter_table() {
         .collect();
     assert_eq!(&t[1..], &from_mr[..]);
     assert_eq!(
-        create::LETTER_HINT,
-        "Your seed's letter is the block its first word falls in. Refugium cannot check it."
+        create::LETTER_HELP,
+        "Tick the letter of each seed phrase this person keeps in their kit. A seed's letter is \
+         the block of the word list its first word falls in: B for a seed whose first word is \
+         between avoid and cable. Refugium cannot see your seed, so it cannot check the letter. \
+         Not made the seed yet? Make it on the hardware wallet first, then come back: what you \
+         entered here is kept. A wrong letter mints a card that names the wrong seed: the check \
+         each holder runs with their own seed before the first deposit refuses it, and the card \
+         must be minted again."
+    );
+}
+
+// ---- walk-2 PR 2, S1: step 2's model (D24-E23) ------------------------------
+
+/// The tip of UI §8.3 "Step 1's cards"' example dates: 327,424 / 1,792,634,352.
+const CARD_TIP: DTip = DTip {
+    height: 327_424,
+    time: 1_792_634_352,
+};
+
+/// A step 2 to build: each row's role (`None`: no role), name and letters,
+/// then each seat's seed. The first row is the start row.
+fn build(
+    preset: &str,
+    level: Level,
+    rows: &[(Option<Role>, &str, &str)],
+    seats: &[Option<char>],
+) -> (CreateModel, Vec<RowId>) {
+    let mut m = CreateModel::new();
+    m.set_level(level);
+    assert!(m.choose_preset(preset));
+    let mut ids = Vec::new();
+    for (i, (role, name, letters)) in rows.iter().enumerate() {
+        let r = if i == 0 {
+            m.participants()[0]
+        } else {
+            m.add_participant()
+        };
+        if let Some(role) = role {
+            m.set_role(r, *role);
+        }
+        m.set_name(r, name);
+        for l in letters.chars() {
+            m.toggle_kit_letter(r, l);
+        }
+        ids.push(r);
+    }
+    for (seat, l) in seats.iter().enumerate() {
+        if let Some(l) = l {
+            assert!(m.choose_seat_seed(seat, *l), "seat {seat} {l}");
+        }
+    }
+    (m, ids)
+}
+
+const GUIDED_B_OWNER: &str = "Seed B already fills Owner. In Guided each seat has its own seed.";
+
+#[test]
+fn step2_starts_with_one_creator() {
+    let mut m = CreateModel::new();
+    let rows = m.participants();
+    assert_eq!(rows.len(), 1, "one start row");
+    let r = rows[0];
+    assert_eq!(m.role(r), Some(Role::Creator));
+    assert_eq!(m.token(r).as_deref(), Some("creator"));
+    assert!(m.kit_letters(r).is_empty());
+    assert_eq!(m.name(r), "");
+    assert_eq!(m.row_title(r), "Creator");
+    assert!(m.choose_preset("owner-heir"));
+    for s in 0..m.seat_count() {
+        assert_eq!(m.key_field(s).cleared_text(), None, "seat {s}");
+    }
+    assert_eq!(m.cleared_notice(), None);
+    assert_eq!(
+        m.step2_gate().reason.as_deref(),
+        Some("Tick the seeds Creator keeps, or remove them.")
+    );
+}
+
+#[test]
+fn step2_row_titles() {
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("3of5-2heirs"));
+    let a = m.participants()[0];
+    m.set_name(a, "Ann");
+    assert_eq!(m.row_title(a), "Ann");
+    m.set_name(a, "");
+    let add = |m: &mut CreateModel, role: Option<Role>| {
+        let r = m.add_participant();
+        if let Some(role) = role {
+            m.set_role(r, role);
+        }
+        r
+    };
+    let c1 = add(&mut m, Some(Role::Cosigner));
+    let c2 = add(&mut m, Some(Role::Cosigner));
+    let h = add(&mut m, Some(Role::Heir));
+    let e = add(&mut m, Some(Role::Helper));
+    let n = add(&mut m, None);
+    let titles: Vec<String> = [a, c1, c2, h, e].iter().map(|r| m.row_title(*r)).collect();
+    assert_eq!(
+        titles,
+        [
+            "Creator",
+            "Co-signer 1",
+            "Co-signer 2",
+            "Heir 1",
+            "Executor 1"
+        ]
+    );
+    assert_eq!(m.row_title(n), "New participant");
+    m.remove_participant(c1);
+    assert_eq!(m.row_title(c2), "Co-signer 2");
+}
+
+#[test]
+fn step2_seat_choices() {
+    let (mut m, ids) = build(
+        "owner-heir",
+        Level::Guided,
+        &[
+            (Some(Role::Creator), "Ann", "B"),
+            (Some(Role::Heir), "Ben", "P"),
+        ],
+        &[],
+    );
+    let ben = ids[1];
+    let c = m.seat_choices(0);
+    let got: Vec<(char, &str, &str, bool, bool)> = c
+        .iter()
+        .map(|c| {
+            (
+                c.letter,
+                c.label.as_str(),
+                c.spoken.as_str(),
+                c.chosen,
+                c.enabled,
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ('B', "B · Ann", "Seed B, kept by Ann", false, true),
+            ('P', "P · Ben", "Seed P, kept by Ben", false, true)
+        ]
+    );
+    assert!(!m.choose_seat_seed(0, 'C'), "a letter no kit holds");
+    assert_eq!(m.seat_letter(0), None);
+    assert!(m.choose_seat_seed(0, 'B'));
+    let b1 = m.seat_choices(1)[0].clone();
+    assert_eq!(b1.letter, 'B');
+    assert!(!b1.enabled, "Guided: B is seat 0's");
+    assert_eq!(b1.reason.as_deref(), Some(GUIDED_B_OWNER));
+    assert!(!m.choose_seat_seed(1, 'B'));
+    assert_eq!(m.seat_letter(1), None);
+    m.toggle_kit_letter(ben, 'B');
+    assert_eq!(m.seat_choices(0)[0].label, "B · Ann, Ben");
+    assert_eq!(m.seat_choices(1)[0].label, "B · Ann, Ben");
+    m.set_level(Level::Advanced);
+    assert!(m.choose_seat_seed(1, 'B'), "Advanced shares a seed");
+    m.set_level(Level::Guided);
+    assert_eq!(m.seat_letter(0), Some('B'));
+    assert_eq!(m.seat_letter(1), Some('B'), "kept through the switch");
+    let mut fresh = CreateModel::new();
+    assert!(fresh.choose_preset("owner-heir"));
+    assert!(fresh.seat_choices(0).is_empty());
+    // D24-E33 (9): one reason per disabled letter, naming the first seat.
+    let (mut m, _) = build(
+        "2of3-heir",
+        Level::Advanced,
+        &[
+            (Some(Role::Creator), "Ann", "BC"),
+            (Some(Role::Cosigner), "Cy", "D"),
+            (Some(Role::Heir), "Ben", "P"),
+        ],
+        &[Some('B'), Some('B'), Some('C'), Some('P')],
+    );
+    m.set_level(Level::Guided);
+    let disabled: Vec<(char, Option<String>)> = m
+        .seat_choices(3)
+        .into_iter()
+        .filter(|c| !c.enabled)
+        .map(|c| (c.letter, c.reason))
+        .collect();
+    assert_eq!(
+        disabled,
+        [
+            (
+                'B',
+                Some(
+                    "Seed B already fills Key 1 of 3. In Guided each seat has its own seed."
+                        .to_owned()
+                )
+            ),
+            (
+                'C',
+                Some(
+                    "Seed C already fills Key 3 of 3. In Guided each seat has its own seed."
+                        .to_owned()
+                )
+            )
+        ]
+    );
+    // D24-E33 (16): the seat's own letter again is no change.
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.open_step(5));
+    assert!(m.choose_seat_seed(0, 'B'));
+    assert!(m.minted().is_some(), "the card kept");
+    assert!(m.step_open(5));
+    assert_eq!(m.keys_values(), [REC0, REC1]);
+    assert_eq!(m.cleared_notice(), None);
+}
+
+#[test]
+fn step2_letter_loss() {
+    let mut m = example();
+    let (ann, ben) = (m.participants()[0], m.participants()[1]);
+    m.toggle_kit_letter(ben, 'P');
+    assert_eq!(m.seat_letter(1), None, "P is held by no kit");
+    assert_eq!(m.key_field(1).cleared_text(), Some(CLEARED));
+    assert_eq!(m.key_field(0).record().as_deref(), Some(REC0));
+    m.toggle_kit_letter(ben, 'P');
+    assert_eq!(m.seat_letter(1), None, "not chosen again");
+    m.toggle_kit_letter(ann, 'C');
+    m.toggle_kit_letter(ben, 'C');
+    assert!(m.choose_seat_seed(0, 'C'));
+    m.toggle_kit_letter(ann, 'C');
+    assert_eq!(m.seat_letter(0), Some('C'), "Ben still holds C");
+    m.remove_participant(ben);
+    assert_eq!(m.seat_letter(0), None);
+    for s in 0..2 {
+        assert_eq!(m.key_field(s).cleared_text(), Some(CLEARED), "seat {s}");
+    }
+    // The Executor role unticks the row's letters.
+    let mut m = example();
+    let ben = m.participants()[1];
+    m.set_role(ben, Role::Helper);
+    assert!(m.kit_letters(ben).is_empty());
+    assert_eq!(m.seat_letter(1), None);
+    assert_eq!(m.key_field(1).cleared_text(), Some(CLEARED));
+    m.toggle_kit_letter(ben, 'P');
+    assert!(
+        m.kit_letters(ben).is_empty(),
+        "an Executor row ticks nothing"
+    );
+    // D24-E33 (8): an heir's executor mode is kept.
+    let (node, _sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    let ben = m.participants()[1];
+    let eve = m.add_participant();
+    m.set_role(eve, Role::Helper);
+    m.set_heir_card(ben, HeirCard::Executor(Some(eve)));
+    m.set_role(eve, Role::Cosigner);
+    m.toggle_kit_letter(eve, 'B');
+    assert_eq!(m.heir_card(ben), HeirCard::Executor(Some(eve)));
+    assert_eq!(m.path_request(TIP).heir_card, ["heir1=executor:"]);
+    open_step3(&mut m, &node, &api);
+    match m.path_line(&node) {
+        PathLine::Other { shown, .. } => assert!(
+            shown.lead().iter().any(|l| l.contains(
+                "mr: `--heir-card` value 1: the executor names no helper role (the run \
+                 declares no helper role)"
+            )),
+            "{:?}",
+            shown.lead()
+        ),
+        other => panic!("{other:?}"),
+    }
+    m.set_role(eve, Role::Helper);
+    assert_eq!(m.path_request(TIP).heir_card, ["heir1=executor:helper1"]);
+}
+
+#[test]
+fn step2_seat_names_and_spends() {
+    use create::seats::{seat_name, seat_spends};
+    let live = Dating::Live(CARD_TIP);
+    let no = Dating::Unknown;
+    for base in ["owner-heir", "2of3-heir", "3of5-2heirs"] {
+        for p in [base.to_owned(), format!("{base}-tr")] {
+            let p = p.as_str();
+            match base {
+                "owner-heir" => {
+                    assert_eq!(seat_name(p, 0), Some("Owner"), "{p}");
+                    assert_eq!(seat_spends(p, 0, live).as_deref(), Some("Alone, any time"));
+                    assert_eq!(seat_name(p, 1), Some("Heir"), "{p}");
+                    assert_eq!(
+                        seat_spends(p, 1, live).as_deref(),
+                        Some("Alone, from block 1,260,000, about Oct 2042"),
+                        "{p}"
+                    );
+                    assert_eq!(
+                        seat_spends(p, 1, no).as_deref(),
+                        Some("Alone, from block 1,260,000"),
+                        "{p}"
+                    );
+                }
+                "2of3-heir" => {
+                    for s in 0..3 {
+                        assert_eq!(
+                            seat_name(p, s),
+                            Some(["Key 1 of 3", "Key 2 of 3", "Key 3 of 3"][s]),
+                            "{p}"
+                        );
+                        assert_eq!(
+                            seat_spends(p, s, no).as_deref(),
+                            Some("With any 1 other key, any time"),
+                            "{p}"
+                        );
+                    }
+                    assert_eq!(seat_name(p, 3), Some("Heir"), "{p}");
+                }
+                _ => {
+                    for s in 0..5 {
+                        assert_eq!(
+                            seat_name(p, s).map(str::to_owned),
+                            Some(format!("Key {} of 5", s + 1)),
+                            "{p}"
+                        );
+                        assert_eq!(
+                            seat_spends(p, s, no).as_deref(),
+                            Some("With any 2 other keys, any time"),
+                            "{p}"
+                        );
+                    }
+                    assert_eq!(seat_name(p, 5), Some("Heir 1"), "{p}");
+                    assert_eq!(
+                        seat_spends(p, 5, live).as_deref(),
+                        Some("Alone, 409 days after each deposit"),
+                        "{p}"
+                    );
+                    assert_eq!(seat_name(p, 6), Some("Heir 2"), "{p}");
+                    assert_eq!(seat_name(p, 7), None, "{p}");
+                    assert_eq!(seat_spends(p, 7, live), None, "{p}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn step2_gate_order() {
+    use Role::{Creator, Heir, Helper};
+    let reason = |m: &CreateModel| m.step2_gate().reason;
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("owner-heir"));
+    let r = m.participants()[0];
+    m.remove_participant(r);
+    assert_eq!(reason(&m).as_deref(), Some("Add a participant first."));
+    let cases: [(&[(Option<Role>, &str, &str)], &[Option<char>], Option<&str>); 9] = [
+        (
+            &[(Some(Creator), "Ann", "B"), (None, "", "")],
+            &[Some('B'), None],
+            Some("Pick a role for New participant."),
+        ),
+        (
+            &[(Some(Heir), "Ann", "B")],
+            &[],
+            Some("Make one person the Creator: the one making this setup, who keeps a seed of it."),
+        ),
+        (
+            &[(Some(Creator), "Ann", "B"), (Some(Creator), "Cy", "P")],
+            &[Some('B'), Some('P')],
+            Some("Only one person can be the Creator: pick another role for Cy."),
+        ),
+        (
+            &[(Some(Creator), "Ann", ""), (Some(Heir), "Ben", "P")],
+            &[None, Some('P')],
+            Some("Tick the seeds Ann keeps, or remove them."),
+        ),
+        (
+            &[
+                (Some(Creator), "Ann", "B"),
+                (Some(Heir), "Ben", "P"),
+                (Some(Helper), "Eve", ""),
+            ],
+            &[Some('B'), None],
+            Some("Choose the seed for Heir."),
+        ),
+        (
+            &[(Some(Creator), "Ann", "BC"), (Some(Heir), "Ben", "P")],
+            &[Some('B'), Some('P')],
+            Some("Seed C in Ann's kit fills no seat: choose it for a seat, or untick it."),
+        ),
+        (
+            &[(Some(Creator), "Ann", "B"), (Some(Heir), "Ben", "BP")],
+            &[Some('B'), Some('P')],
+            Some(
+                "An heir cannot keep seeds that spend at any time: Ben keeps the seeds of Owner. \
+                 Untick some of them, or pick another role for Ben.",
+            ),
+        ),
+        (
+            &[(Some(Creator), "Ann", "BC"), (Some(Heir), "Ben", "BP")],
+            &[Some('B'), Some('P')],
+            Some("Seed C in Ann's kit fills no seat: choose it for a seat, or untick it."),
+        ),
+        (
+            &[(Some(Creator), "Ann", "B"), (Some(Heir), "Ben", "P")],
+            &[Some('B'), Some('P')],
+            None,
+        ),
+    ];
+    for (i, (rows, seats, want)) in cases.iter().enumerate() {
+        let (m, _) = build("owner-heir", Level::Guided, rows, seats);
+        let g = m.step2_gate();
+        assert_eq!(g.reason.as_deref(), *want, "case {i}");
+        assert_eq!(g.enabled, want.is_none(), "case {i}");
+        assert_eq!(m.step_open(3), want.is_none(), "case {i}: step 3 follows");
+    }
+}
+
+#[test]
+fn step2_gate_notices() {
+    use Role::{Creator, Heir};
+    let second = "Only one person can be the Creator: pick another role for Creator.";
+    let (m, ids) = build(
+        "owner-heir",
+        Level::Guided,
+        &[
+            (Some(Creator), "", ""),
+            (Some(Creator), "", ""),
+            (Some(Creator), "", ""),
+        ],
+        &[],
+    );
+    assert!(m.row_notices(ids[0]).card.is_empty());
+    assert_eq!(m.row_notices(ids[1]).card, [second]);
+    assert_eq!(m.row_notices(ids[2]).card, [second]);
+    let (m, ids) = build(
+        "owner-heir",
+        Level::Guided,
+        &[(Some(Creator), "Ann", "BCD")],
+        &[Some('B'), None],
+    );
+    assert_eq!(
+        m.row_notices(ids[0]).ticks,
+        [
+            "Seed C in Ann's kit fills no seat: choose it for a seat, or untick it.",
+            "Seed D in Ann's kit fills no seat: choose it for a seat, or untick it."
+        ]
+    );
+    assert_eq!(
+        m.seat_notice(1).as_deref(),
+        Some("Choose the seed for Heir.")
+    );
+    assert_eq!(m.seat_notice(0), None);
+    let (m, ids) = build(
+        "owner-heir",
+        Level::Guided,
+        &[(Some(Creator), "Ann", "B"), (None, "", "")],
+        &[Some('B')],
+    );
+    let n = m.row_notices(ids[1]);
+    assert_eq!(n.card, ["Pick a role for New participant."]);
+    assert_eq!(
+        n.ticks,
+        ["Tick the seeds New participant keeps, or remove them."]
+    );
+    let (m, ids) = build(
+        "owner-heir",
+        Level::Guided,
+        &[(Some(Creator), "Ann", "B"), (Some(Heir), "Ben", "BP")],
+        &[Some('B'), Some('P')],
+    );
+    assert!(
+        m.row_notices(ids[1])
+            .ticks
+            .iter()
+            .any(|t| t.starts_with("An heir cannot keep seeds that spend at any time: Ben")),
+        "{:?}",
+        m.row_notices(ids[1])
+    );
+    // No row, and no Creator: those two texts stand under nothing.
+    let mut none = CreateModel::new();
+    assert!(none.choose_preset("owner-heir"));
+    let r = none.participants()[0];
+    none.remove_participant(r);
+    let (no_creator, ids) = build(
+        "owner-heir",
+        Level::Guided,
+        &[(Some(Heir), "Ann", "P")],
+        &[],
+    );
+    for m in [&none, &no_creator] {
+        let mut all: Vec<String> = Vec::new();
+        for id in m.participants() {
+            let n = m.row_notices(id);
+            all.extend(n.card);
+            all.extend(n.ticks);
+        }
+        all.extend((0..m.seat_count()).filter_map(|s| m.seat_notice(s)));
+        assert!(
+            all.iter().all(|t| t != "Add a participant first."
+                && !t.starts_with("Make one person the Creator")),
+            "{all:?}"
+        );
+    }
+    assert_eq!(ids.len(), 1);
+}
+
+#[test]
+fn step2_heir_seeds_rule() {
+    use create::seats::{heir_any_time_seats, seat_name};
+    for (preset, filled, want) in [
+        ("owner-heir", &[0, 1][..], &[0][..]),
+        ("owner-heir", &[1], &[]),
+        ("2of3-heir", &[1], &[]),
+        ("2of3-heir", &[1, 2], &[1, 2]),
+        ("3of5-2heirs", &[1, 2], &[]),
+        ("3of5-2heirs", &[1, 2, 3], &[1, 2, 3]),
+        ("3of5-2heirs", &[5, 6], &[]),
+        ("owner-heir-tr", &[0], &[0]),
+        ("3of5-2heirs-tr", &[0, 1, 2, 6], &[0, 1, 2]),
+    ] {
+        assert_eq!(
+            heir_any_time_seats(preset, filled),
+            want,
+            "{preset} {filled:?}"
+        );
+    }
+    let names = |p: &str, v: &[usize]| -> Vec<&'static str> {
+        v.iter().filter_map(|s| seat_name(p, *s)).collect()
+    };
+    assert_eq!(
+        names("owner-heir", &heir_any_time_seats("owner-heir", &[0, 1])),
+        ["Owner"]
+    );
+    assert_eq!(
+        names("2of3-heir", &heir_any_time_seats("2of3-heir", &[1, 2])),
+        ["Key 2 of 3", "Key 3 of 3"]
+    );
+    assert_eq!(
+        names(
+            "3of5-2heirs",
+            &heir_any_time_seats("3of5-2heirs", &[1, 2, 3])
+        ),
+        ["Key 2 of 5", "Key 3 of 5", "Key 4 of 5"]
+    );
+    let (m, _) = build(
+        "2of3-heir",
+        Level::Guided,
+        &[
+            (Some(Role::Creator), "Ann", "B"),
+            (Some(Role::Heir), "Ben", "CDP"),
+        ],
+        &[Some('B'), Some('C'), Some('D'), Some('P')],
+    );
+    assert_eq!(
+        m.step2_gate().reason.as_deref(),
+        Some(
+            "An heir cannot keep seeds that spend at any time: Ben keeps the seeds of Key 2 of 3, \
+             Key 3 of 3. Untick some of them, or pick another role for Ben."
+        )
+    );
+}
+
+#[test]
+fn step2_cleared_notice() {
+    let heir = "A change cleared the key record of Heir at step 3: paste each again there.";
+    let both = "A change cleared the key record of Owner, Heir at step 3: paste each again there.";
+    let step1 = "A change at step 1 cleared every key record at step 3: paste each again there.";
+    let ids = |m: &CreateModel| (m.participants()[0], m.participants()[1]);
+    let classic = |m: &mut CreateModel| {
+        m.set_level(Level::Advanced);
+        assert!(m.choose_slot_table(SlotTable::Classic));
+    };
+    // A step 2 change, then another, then a step 1 change.
+    let mut m = example();
+    let (ann, ben) = ids(&m);
+    m.toggle_kit_letter(ben, 'O');
+    assert!(m.choose_seat_seed(1, 'O'));
+    assert_eq!(m.cleared_notice().as_deref(), Some(heir));
+    m.toggle_kit_letter(ann, 'C');
+    assert!(m.choose_seat_seed(0, 'C'));
+    assert_eq!(m.cleared_notice().as_deref(), Some(both));
+    m.edit_key(0, REC0);
+    classic(&mut m);
+    assert_eq!(m.cleared_notice().as_deref(), Some(step1));
+    // A step 1 change, then a step 2 change: the step 1 text stays.
+    let mut m = example();
+    let (ann, _) = ids(&m);
+    classic(&mut m);
+    assert_eq!(m.cleared_notice().as_deref(), Some(step1));
+    m.edit_key(0, REC0);
+    m.toggle_kit_letter(ann, 'C');
+    assert!(m.choose_seat_seed(0, 'C'));
+    assert_eq!(m.cleared_notice().as_deref(), Some(step1));
+    // Gone once step 3 opens.
+    let mut m = example();
+    let (_, ben) = ids(&m);
+    m.toggle_kit_letter(ben, 'O');
+    assert!(m.choose_seat_seed(1, 'O'));
+    m.toggle_kit_letter(ben, 'P');
+    assert!(m.step2_gate().enabled);
+    assert!(m.open_step(3));
+    assert_eq!(m.cleared_notice(), None);
+    // No field held text: no notice.
+    let mut m = owner_heir();
+    let (_, ben) = ids(&m);
+    m.toggle_kit_letter(ben, 'O');
+    assert!(m.choose_seat_seed(1, 'O'));
+    assert_eq!(m.cleared_notice(), None);
+    // D24-E33 (10): a step 1 change that clears no field holding text.
+    let mut m = example();
+    let (ann, ben) = ids(&m);
+    m.toggle_kit_letter(ann, 'C');
+    m.toggle_kit_letter(ben, 'O');
+    assert!(m.choose_seat_seed(0, 'C'));
+    assert!(m.choose_seat_seed(1, 'O'));
+    assert_eq!(m.cleared_notice().as_deref(), Some(both));
+    classic(&mut m);
+    for s in 0..2 {
+        assert_eq!(m.key_field(s).cleared_text(), Some(CLEARED), "seat {s}");
+    }
+    assert_eq!(m.cleared_notice().as_deref(), Some(both));
+}
+
+#[test]
+fn step2_glance() {
+    let row = |a: &str, b: &str, c: &str, d: &str| -> [String; 4] {
+        [a.to_owned(), b.to_owned(), c.to_owned(), d.to_owned()]
+    };
+    let (mut m, ids) = build(
+        "owner-heir",
+        Level::Guided,
+        &[
+            (Some(Role::Creator), "Ann", "B"),
+            (Some(Role::Heir), "Ben", "P"),
+        ],
+        &[],
+    );
+    let g = m.glance(Dating::Unknown);
+    assert_eq!(
+        g.rows,
+        [
+            row("Owner", "Alone, any time", "not chosen", "nobody yet"),
+            row(
+                "Heir",
+                "Alone, from block 1,260,000",
+                "not chosen",
+                "nobody yet"
+            )
+        ]
+    );
+    assert!(m.choose_seat_seed(0, 'B'));
+    assert!(m.choose_seat_seed(1, 'P'));
+    let g = m.glance(Dating::Unknown);
+    assert_eq!(
+        g.rows,
+        [
+            row("Owner", "Alone, any time", "B", "Ann"),
+            row("Heir", "Alone, from block 1,260,000", "P", "Ben")
+        ]
+    );
+    assert_eq!(
+        g.sentence,
+        "This shape has 2 seats. In Guided each seat needs its own seed phrase."
+    );
+    assert_eq!(
+        g.copy_text,
+        "Your setup at a glance\nOwner: spends Alone, any time; seed B; held by Ann\nHeir: \
+         spends Alone, from block 1,260,000; seed P; held by Ben\nThis shape has 2 seats. In \
+         Guided each seat needs its own seed phrase."
+    );
+    m.toggle_kit_letter(ids[1], 'B');
+    assert_eq!(m.glance(Dating::Unknown).rows[0][3], "Ann, Ben");
+    m.set_level(Level::Advanced);
+    assert_eq!(
+        m.glance(Dating::Unknown).sentence,
+        "This shape has 2 seats. One seed may fill several seats, with mr's consent at step 4."
     );
 }
 
@@ -700,14 +1340,15 @@ fn create_step3_path_line() {
         other => panic!("{other:?}"),
     }
     // A step 1 change, then step 3 again: another call, at the session tip.
+    m.set_level(Level::Advanced);
     assert!(m.open_step(1));
     assert!(m.choose_preset("2of3-heir"));
-    for (seat, l) in ["B", "B", "F", "P"].iter().enumerate() {
-        m.set_seat_letter(seat, l);
-    }
     let c = m.add_participant();
     m.set_role(c, Role::Cosigner);
     m.toggle_kit_letter(c, 'F');
+    for (seat, l) in ['B', 'B', 'F', 'P'].into_iter().enumerate() {
+        assert!(m.choose_seat_seed(seat, l));
+    }
     open_step3(&mut m, &node, &api);
     let calls = api.calls();
     assert_eq!(calls.len(), 2);
@@ -957,14 +1598,16 @@ fn create_keys_cleared_on_step1_change() {
 #[test]
 fn create_key_cleared_on_letter_change() {
     let mut m = example();
-    assert_eq!(m.set_seat_letter(1, "O"), None);
+    let ben = m.participants()[1];
+    m.toggle_kit_letter(ben, 'O');
+    assert!(m.choose_seat_seed(1, 'O'));
     assert_eq!(m.key_field(1).text(), "");
     assert_eq!(m.key_field(1).cleared_text(), Some(CLEARED));
     assert_eq!(m.key_field(0).record().as_deref(), Some(REC0));
     assert_eq!(m.key_field(0).cleared_text(), None);
     // Typing the same letter again is no change.
     m.edit_key(1, REC1);
-    assert_eq!(m.set_seat_letter(1, "o"), None);
+    assert!(m.choose_seat_seed(1, 'O'));
     assert_eq!(m.key_field(1).record().as_deref(), Some(REC1));
 }
 
@@ -1009,7 +1652,9 @@ fn create_keys_kept_on_other_step2_change() {
 #[test]
 fn create_cleared_text_lifetime() {
     let mut m = example();
-    assert_eq!(m.set_seat_letter(0, "C"), None);
+    let ann = m.participants()[0];
+    m.toggle_kit_letter(ann, 'C');
+    assert!(m.choose_seat_seed(0, 'C'));
     assert_eq!(m.key_field(0).cleared_text(), Some(CLEARED));
     // Other edits elsewhere keep it.
     m.edit_key(1, REC1);
@@ -1512,7 +2157,9 @@ fn create_change_after_minted() {
             m.set_name(r, "Anne");
         }),
         ("step 2 letter", |m| {
-            m.set_seat_letter(1, "O");
+            let ben = m.participants()[1];
+            m.toggle_kit_letter(ben, 'O');
+            assert!(m.choose_seat_seed(1, 'O'));
         }),
         ("step 2 sibling", |m| m.set_sibling_tick(false)),
         ("step 3 key", |m| {
@@ -2252,10 +2899,10 @@ fn stop_3_refused_panel_goes() {
 fn stop_4_unticked_sibling_is_an_answer() {
     let mut m = owner_heir();
     m.set_sibling_tick(false);
-    assert!(m.step2_complete());
+    assert!(m.step2_gate().enabled);
     assert!(m.open_step(3));
     m.set_sibling_tick(true);
-    assert!(m.step2_complete());
+    assert!(m.step2_gate().enabled);
 }
 
 /// STOP 5 (BOUND, option A): §4.1.1's legend rule; the wrong-path refusal's
@@ -2298,7 +2945,7 @@ fn stop_5_wrong_path_refusal_no_keys_legend() {
 fn stop_6_tokens_keep_numbers() {
     let mut m = CreateModel::new();
     assert!(m.choose_preset("3of5-2heirs"));
-    let c = m.add_participant();
+    let c = m.participants()[0];
     m.set_role(c, Role::Creator);
     let heir = |m: &mut CreateModel| {
         let r = m.add_participant();
