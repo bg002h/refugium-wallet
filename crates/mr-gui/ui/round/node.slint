@@ -5,7 +5,7 @@
 // rule and text is refugium-node's (src/node_screen.rs sets NodeBridge);
 // this screen only shows it and forwards the holder's actions.
 import { Theme } from "../theme.slint";
-import { ActionNotice, Heading, IceButton } from "../widgets.slint";
+import { ActionNotice, Heading, IceButton, Icon } from "../widgets.slint";
 import { GuardedField } from "parts.slint";
 import { Route, ShellBridge } from "../bridge.slint";
 
@@ -43,6 +43,9 @@ export global NodeBridge {
     // A change focuses "Continue to <place>": a Connect started on the Node
     // screen gave Synced while the Node screen is shown (D24-E32 (2)).
     in property <int> focus-continue;
+    // The serial the button last took the focus for (ContinueButton): the
+    // button is made when Synced arrives, after the serial changed.
+    in-out property <int> continue-focused: 0;
     // The network band: "Signet" on every screen this round (UI §6).
     in property <string> band;
     callback connect();
@@ -122,6 +125,57 @@ component NodeColumn inherits Rectangle {
     }
 }
 
+// The Connected line (UI §4.2.1 "Connected", D24-E16; PROVISIONAL P-2): the
+// app's check mark in ice, placed as an amber notice's icon, then the text in
+// body text (D24-E32 (4)). S5a makes it a selectable notice.
+component ConnectedLine inherits Rectangle {
+    in property <string> text;
+    min-height: max(16px, label.preferred-height);
+    preferred-height: max(16px, label.preferred-height);
+    min-width: 0px;
+    Icon {
+        d: "M5 12l5 5 9-10";
+        stroke: Theme.ice;
+        x: 0px;
+        width: 14px;
+        height: 14px;
+        y: 2px;
+    }
+    label := Text {
+        x: 20px;
+        y: 0px;
+        width: parent.width - 20px;
+        text: root.text;
+        font-family: Theme.body;
+        font-size: Theme.body-size;
+        color: Theme.text;
+        wrap: word-wrap;
+    }
+}
+
+// "Continue to <place>" (UI §4.2.1 "Connected"): a primary button that opens
+// the screen shown when the Node screen opened, and makes no call itself. A
+// change of NodeBridge.focus-continue focuses it, and so does the serial it
+// has not yet taken when it is made (D24-E32 (2): node_screen changes the
+// serial only while the Node screen is shown).
+component ContinueButton inherits HorizontalLayout {
+    alignment: start;
+    property <int> serial: NodeBridge.focus-continue;
+    function take-focus() {
+        if (NodeBridge.continue-focused != NodeBridge.focus-continue) {
+            NodeBridge.continue-focused = NodeBridge.focus-continue;
+            b.focus();
+        }
+    }
+    changed serial => { root.take-focus(); }
+    init => { root.take-focus(); }
+    b := IceButton {
+        label: NodeBridge.continue-label;
+        primary: true;
+        clicked => { NodeBridge.continue-pressed(); }
+    }
+}
+
 // "Show details" (UI §4.2.1 "Layout", D24-E13; PROVISIONAL P-4): a button
 // spoken as one that can expand, "Hide details" while expanded, with the
 // signet challenge line under it. Its state is NodeBridge.details-open, one
@@ -149,6 +203,9 @@ component ShowDetails inherits VerticalLayout {
 // has no minimum width, so a long word (a path, a hex string) breaks
 // anywhere rather than widen the column.
 export component NodeForm inherits Rectangle {
+    // The Node screen's form (not Restore step 1's): it shows "Continue to
+    // <place>" while Synced.
+    in property <bool> node-screen: false;
     min-width: 0px;
     min-height: col.min-height;
     preferred-height: col.preferred-height;
@@ -195,7 +252,8 @@ export component NodeForm inherits Rectangle {
             spacing: 16px;
             IceButton {
                 label: "Connect";
-                primary: true;
+                // A secondary button while Synced (UI §4.2.1 "Connected").
+                primary: !NodeBridge.synced;
                 enabled: NodeBridge.can-connect;
                 clicked => { NodeBridge.connect(); }
             }
@@ -210,6 +268,10 @@ export component NodeForm inherits Rectangle {
                 horizontal-stretch: 1;
             }
         }
+        if NodeBridge.connected-line != "": node-connected := ConnectedLine {
+            text: NodeBridge.connected-line;
+        }
+        if NodeBridge.show-continue && root.node-screen: ContinueButton { }
         if NodeBridge.state-text != "": ActionNotice {
             text: NodeBridge.state-text;
             font-size: Theme.body-size;
@@ -235,7 +297,7 @@ export component NodeScreen inherits Rectangle {
             padding-bottom: 40px;
             padding-left: 32px;
             padding-right: 32px;
-            NodeForm { }
+            NodeForm { node-screen: true; }
         }
     }
 }

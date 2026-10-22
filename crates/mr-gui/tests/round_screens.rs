@@ -2213,46 +2213,33 @@ fn continue_after_synced_connect() {
     );
     drop(app);
 
-    // Balance after the node was lost: Continue opens Balance with its read.
+    // Balance after the node was lost (a read's reply, §12.1 row E18): the
+    // Retry's Connect cleared the kept results (row E25), so Continue opens
+    // Balance with no Core call and the check-again text (STOP 1 ruling).
     let (sc, app) = watching_then(lost_on_balance);
     press(&app, "Connect to your node");
-    connect_synced(&app, &sc, "Retry", add_balance_read);
+    connect_synced(&app, &sc, "Retry", nothing);
     focus_on(&app, "Continue to Balance", "Balance");
     let before = sc.calls().len();
     press(&app, "Continue to Balance");
     assert_eq!(route(&app), Route::Balance);
-    pump_until(&app, "Balance's read", idle);
-    assert_eq!(
-        sc.calls()[before..],
-        [
-            Method::GetBlockchainInfo,
-            Method::GetWalletInfo,
-            Method::ListUnspent,
-            Method::GetBalances
-        ],
-        "Balance's read runs"
-    );
+    pump_for(Duration::from_millis(200));
+    assert_eq!(sc.calls().len(), before, "Balance: no Core call");
+    assert_eq!(node_data_text(&app), [CHECK_AGAIN_TEXT], "Balance");
     drop(app);
 
     // Receive alike.
     let (sc, app) = watching_then(lost_on_receive);
     assert_eq!(route(&app), Route::RoundReceive);
     press(&app, "Connect to your node");
-    connect_synced(&app, &sc, "Retry", add_receive_read);
+    connect_synced(&app, &sc, "Retry", nothing);
     focus_on(&app, "Continue to Receive", "Receive");
     let before = sc.calls().len();
     press(&app, "Continue to Receive");
     assert_eq!(route(&app), Route::RoundReceive);
-    pump_until(&app, "Receive's read", idle);
-    assert_eq!(
-        sc.calls()[before..],
-        [
-            Method::GetBlockchainInfo,
-            Method::DeriveAddresses,
-            Method::GetReceivedByAddress
-        ],
-        "Receive's read runs"
-    );
+    pump_for(Duration::from_millis(200));
+    assert_eq!(sc.calls().len(), before, "Receive: no Core call");
+    assert_eq!(node_data_text(&app), [CHECK_AGAIN_TEXT], "Receive");
     drop(app);
 
     // Send alike, with no call.

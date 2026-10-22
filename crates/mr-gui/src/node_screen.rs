@@ -22,7 +22,7 @@ use slint::ComponentHandle;
 
 use crate::clock::MonotonicClock;
 use crate::shell::{self, SharedView};
-use crate::ui::{AppWindow, NodeBridge};
+use crate::ui::{AppWindow, BalanceBridge, NodeBridge};
 use crate::{diag, worker};
 
 /// Makes the Core one node job uses, from the values it uses ("Which values
@@ -38,6 +38,10 @@ struct NodeCtl {
     listeners: Vec<Rc<dyn Fn()>>,
     /// The Connect running on the worker, until its result arrives.
     pending: Option<Ticket>,
+    /// That Connect was started on the Node screen (its Connect or Retry):
+    /// when it gives Synced while the Node screen is shown, the focus moves
+    /// to "Continue to <place>" (UI §4.2.1 "Connected", D24-E32 (2)).
+    pending_on_node: bool,
     tx: Sender<ConnectOutcome>,
     rx: Receiver<ConnectOutcome>,
     /// The round's local timers read it (D23-5, D23-6); no Connect does.
@@ -100,6 +104,7 @@ pub fn install(
         view: view.clone(),
         listeners: Vec::new(),
         pending: None,
+        pending_on_node: false,
         tx,
         rx,
         clock,
@@ -141,6 +146,12 @@ pub fn install(
         }
         if let Some(app) = w.upgrade() {
             refresh(&app, &c.borrow());
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    bridge.on_continue_pressed(move || {
+        if let Some(app) = w.upgrade() {
+            continue_pressed(&c, &app);
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
@@ -187,6 +198,7 @@ fn start(c: &Shared, app: &AppWindow, start_up: bool) {
         let values = ticket.values().clone();
         let network = ticket.network();
         ctl.pending = Some(ticket);
+        ctl.pending_on_node = !start_up && ctl.view.borrow().route() == Route::Node;
         (core, values, network, ctl.tx.clone())
     };
     notify(c, app);
@@ -216,23 +228,57 @@ fn start(c: &Shared, app: &AppWindow, start_up: bool) {
 /// A Connect's result arrived (rows N2 to N5).
 fn connect_ended(c: &Shared, app: &AppWindow) {
     let mut open_node_screen = false;
+    let mut synced_from_node = false;
     {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
         while let Ok(out) = ctl.rx.try_recv() {
             if let Some(t) = ctl.pending.take() {
+                let synced = out.state == NodeState::Synced;
                 open_node_screen |= ctl.node.finish_connect(t, out).open_node_screen;
+                synced_from_node |= synced && ctl.pending_on_node;
+                ctl.pending_on_node = false;
             }
         }
     }
+    let view = c.borrow().view.clone();
     if open_node_screen {
-        let view = c.borrow().view.clone();
         let ok = view.borrow_mut().navigate(Route::Node).is_ok();
         if ok {
             shell::refresh(app, &view.borrow());
         }
     }
     notify(c, app);
+    // The focus moves only when the Node screen is shown as the Connect
+    // gives Synced; after the holder has left it, no focus moves, then or
+    // later (D24-E32 (2)).
+    if synced_from_node && view.borrow().route() == Route::Node {
+        let b = app.global::<NodeBridge>();
+        b.set_focus_continue(b.get_focus_continue().wrapping_add(1));
+    }
+}
+
+/// "Continue to <place>" (UI §4.2.1 "Connected"): open the screen shown when
+/// the Node screen opened, then that screen's own opener (opening Balance or
+/// Receive reads, §12.2). Create and Restore open at the step they kept (R-6:
+/// not `RestoreBridge.opened()`, which would reset the step). No call of its
+/// own.
+fn continue_pressed(c: &Shared, app: &AppWindow) {
+    let view = c.borrow().view.clone();
+    let (to, _) = view.borrow().continue_to();
+    let navigated = view.borrow_mut().navigate(to);
+    if let Err(e) = navigated {
+        diag!("Continue not opened: {e:?}");
+        return;
+    }
+    shell::refresh(app, &view.borrow());
+    let balance = app.global::<BalanceBridge>();
+    match to {
+        Route::Balance => balance.invoke_opened(),
+        Route::RoundReceive => balance.invoke_receive_opened(),
+        Route::Send => balance.invoke_send_opened(),
+        _ => {}
+    }
 }
 
 /// Push the node's state into `NodeBridge`.
@@ -260,4 +306,6 @@ fn refresh(app: &AppWindow, ctl: &NodeCtl) {
     b.set_port_note(n.port_note().unwrap_or_default().into());
     b.set_cookie_note(n.cookie_note().unwrap_or_default().into());
     b.set_challenge(n.challenge_line().unwrap_or_default().into());
+    b.set_connected_line(n.connected_line().unwrap_or_default().into());
+    b.set_show_continue(n.state() == &NodeState::Synced);
 }
