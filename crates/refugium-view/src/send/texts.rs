@@ -1,5 +1,6 @@
 //! The round's Send texts, verbatim from UI spec §12.3 (and the Review's
-//! line forms of D23-7 STOP 2, provisional; the save dialog's words are
+//! line forms of D23-7 STOP 2, ratified by the Brian 2026-10-21 ratification
+//! batch; the save dialog's words are
 //! D23-3 STOP 7's, in [`crate::create`]).
 
 use crate::balance::sbtc;
@@ -73,7 +74,8 @@ pub fn saved_to(path: &str) -> String {
     format!("Saved to {path}.")
 }
 
-/// Review: one output (D23-7 STOP 2, provisional): its address and amount,
+/// Review: one output (D23-7 STOP 2, ratified, Brian 2026-10-21 ratification
+/// batch): its address and amount,
 /// the change marked.
 pub fn output_line(address: &str, sats: u64, change: bool) -> String {
     if change {
@@ -83,12 +85,14 @@ pub fn output_line(address: &str, sats: u64, change: bool) -> String {
     }
 }
 
-/// Review: the fee (D23-7 STOP 2, provisional).
+/// Review: the fee (D23-7 STOP 2, ratified, Brian 2026-10-21 ratification
+/// batch).
 pub fn fee_line(sats: u64) -> String {
     format!("Fee: {}", sbtc(sats))
 }
 
-/// Review: the inputs' count and sum (D23-7 STOP 2, provisional).
+/// Review: the inputs' count and sum (D23-7 STOP 2, ratified, Brian
+/// 2026-10-21 ratification batch).
 pub fn inputs_line(count: usize, sats: u64) -> String {
     format!("Inputs: {count}, {}", sbtc(sats))
 }

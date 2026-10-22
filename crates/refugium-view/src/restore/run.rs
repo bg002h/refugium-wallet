@@ -48,8 +48,8 @@ pub enum Progress {
     Rescan,
     /// Item 7, before each further `rescanblockchain` pass.
     ScanningAgain,
-    /// A scan record write waits for the lock (erratum D24-E10,
-    /// PROVISIONAL): who holds it, shown with Cancel; `None` when the wait
+    /// A scan record write waits for the lock (erratum D24-E10, ratified,
+    /// Brian 2026-10-21 ratification batch): who holds it, shown with Cancel; `None` when the wait
     /// ends.
     LockWait(Option<super::lock_diag::LockWaiting>),
 }

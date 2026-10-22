@@ -1571,7 +1571,8 @@ fn send_fields_take_seed_rule() {
     }
 }
 
-// ---- D23-7 STOP 1 ((a) BOUND; (b), (c) PROVISIONAL: `gui-d23-7-provisional-stops`) ----
+// ---- D23-7 STOP 1 ((a) BOUND; (b), (c) ratified, Brian 2026-10-21 ratification
+// batch: `gui-d23-7-provisional-stops`) -------------------------------------------
 
 /// The Review and Save on screen, and the PSBT held.
 fn assert_review_held(s: &SendModel, b: &BalanceModel, m: &RestoreModel, node: &Node, case: &str) {
@@ -1642,7 +1643,7 @@ fn stop_1_new_watching_drops_psbt() {
     }
 }
 
-/// (b) PROVISIONAL: a Balance Refresh that ends at item 6 or 7 under the
+/// (b) ratified (Brian 2026-10-21 ratification batch): a Balance Refresh that ends at item 6 or 7 under the
 /// same Watching hides the Review and Save while Send is disabled; a good
 /// Refresh shows them again.
 #[test]
@@ -1686,7 +1687,7 @@ fn stop_1_balance_refresh_hides_then_restores() {
     }
 }
 
-/// (c) PROVISIONAL: "Build PSBT" pressed again (no field change) and ended by
+/// (c) ratified (Brian 2026-10-21 ratification batch): "Build PSBT" pressed again (no field change) and ended by
 /// row R10 or R14, or by a result it cannot use (row R10's text): the earlier
 /// Review and Save stay, that row's text beside them, until the next Build
 /// starts (ruling MR-2 and row E24's Check; D23-3 STOP 3).
@@ -1773,7 +1774,7 @@ fn stop_1_rebuild_reply_keeps_review() {
     }
 }
 
-/// (c) PROVISIONAL: "Build PSBT" pressed again and ended in a Send state
+/// (c) ratified (Brian 2026-10-21 ratification batch): "Build PSBT" pressed again and ended in a Send state
 /// (Not built, a change-step state) or a field's refusal (the sum check):
 /// the later Build's result replaces the Review; no PSBT held.
 #[test]
@@ -1812,7 +1813,8 @@ fn stop_1_rebuild_state_drops_review() {
     }
 }
 
-// ---- D23-7 STOP 2 (PROVISIONAL, option A: `gui-d23-7-provisional-stops`) -----------
+// ---- D23-7 STOP 2 (option A, ratified, Brian 2026-10-21 ratification batch:
+// `gui-d23-7-provisional-stops`) ------------------------------------------------
 
 /// The Review's lines, word for word and in §12.3's order.
 #[test]

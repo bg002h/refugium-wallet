@@ -2093,6 +2093,8 @@ fn stop_1_tick_waits_when_not_synced() {
 #[test]
 fn stop_2_untick_keeps_card_save_waits() {
     const WAITS: &str = "Tick the consent again to save this card.";
+    // In Guided (ratification batch item 34, erratum D24-E12).
+    const WAITS_GUIDED: &str = "Switch to Advanced and tick the consent again to save this card.";
     assert_eq!(create::SAVE_WAITS_CONSENT, WAITS);
     let (mut node, sc) = connected(100);
     let api = Recorder::default();
@@ -2168,7 +2170,7 @@ fn stop_2_untick_keeps_card_save_waits() {
     assert_eq!(m.keys_values(), keys, "(b) key fields kept");
     let g = m.save_gate();
     assert!(!g.enabled, "(b) Save waits");
-    assert_eq!(g.reason.as_deref(), Some(WAITS), "(b)");
+    assert_eq!(g.reason.as_deref(), Some(WAITS_GUIDED), "(b)");
     m.set_level(Level::Advanced);
     let g = m.save_gate();
     assert!(!g.enabled, "(b) still waits in Advanced before the tick");

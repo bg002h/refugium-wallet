@@ -14,12 +14,14 @@
 //! [`Node::results_epoch`] counts.
 //!
 //! This phase's STOPs (`design/agent-reports/gui-d23-4-stop-<n>.md`,
-//! decided in `gui-d23-4-stops-decided.md`: 1 BOUND, 2 and 3 PROVISIONAL,
+//! decided in `gui-d23-4-stops-decided.md`: 1 BOUND, 2 and 3 ratified by the
+//! Brian 2026-10-21 ratification batch, 3(ii)'s no-card case switched to B,
 //! FOLLOWUPS `gui-d23-4-provisional-stops`): 1 (the fixture of another wallet's
 //! plate; no product code), 2 (`<n>` in "Line <n>" and "Entry <n>" counts
 //! every line and entry shown, empty ones included) and 3 (a refused value
 //! stays in its field as typed and is not sent; Check is disabled while one
-//! is refused, or no card line is given, with the first refusal's text).
+//! is refused, with the first refusal's text, or no card line is given, with
+//! "Check waits for the card: …", erratum D24-E11).
 
 pub mod check;
 pub mod lock_diag;
@@ -538,7 +540,8 @@ impl RestoreModel {
     /// Check's gate: while a job runs, that job's line; otherwise disabled
     /// with "Check waits for a synced node (Node: <state>)." while the node is
     /// not Synced; otherwise disabled while the inputs fill no request
-    /// (STOP 3, with the first refusal's text).
+    /// (STOP 3, with the first refusal's text, or with no card line
+    /// "Check waits for the card: …", erratum D24-E11).
     pub fn check_gate(&self, node: &Node) -> Gate {
         if let Some(line) = node.job_line() {
             return Gate::off(line);
@@ -549,10 +552,7 @@ impl RestoreModel {
         if self.inputs().is_none() {
             return match self.first_refusal() {
                 Some(r) => Gate::off(r),
-                None => Gate {
-                    enabled: false,
-                    reason: None,
-                },
+                None => Gate::off(CHECK_WAITS_CARD),
             };
         }
         Gate::on()

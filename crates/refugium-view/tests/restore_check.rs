@@ -77,7 +77,8 @@ const CHECK_LINE: &str =
     "mr is checking this setup. Restore's card, plates and seat checks can change when it ends.";
 const CHECKED: &str = "mr checked the card, the plates and every seat.";
 const NOT_TIED: &str = "mr checked the card and the plates, but nothing ties every seat's key \
-to this wallet: the last line of the first panel below says which and why. You can watch this setup. Before anyone \
+to this wallet: the last line of the first panel below says which and why. You can watch this setup, but Receive \
+can refuse to give an address until the seat checks are added. Before anyone \
 deposits, add the seat checks from your kit notes (step 4) and check again.";
 const NOTHING: &str = "mr found nothing to watch for this card and these keys.";
 const RESTORE_KEYS_LEGEND: &str = "`--keys` is the field Plates.";
@@ -1206,7 +1207,7 @@ fn stop_1_foreign_plate_refused_either_way() {
     assert!(api.exports().is_empty(), "export not run");
 }
 
-/// STOP 2 (PROVISIONAL A): `<n>` in "Line <n>" and "Entry <n>" counts every
+/// STOP 2 (A, ratified, Brian 2026-10-21 ratification batch): `<n>` in "Line <n>" and "Entry <n>" counts every
 /// line and entry shown, blank lines and empty entries included.
 #[test]
 fn stop_2_numbers_count_empty_values() {
@@ -1225,7 +1226,7 @@ fn stop_2_numbers_count_empty_values() {
     assert_eq!(m.plate_refusal(1), Some(restore::record_refusal(2)));
 }
 
-/// STOP 3(i) (PROVISIONAL A): a refused card line stays in the field as
+/// STOP 3(i) (A, ratified, Brian 2026-10-21 ratification batch): a refused card line stays in the field as
 /// typed (not cleared at an edit, a Check press or a step change) and gives
 /// no request value.
 #[test]
@@ -1245,9 +1246,11 @@ fn stop_3_refused_line_stays_typed() {
     assert!(api.verifies().is_empty(), "not sent");
 }
 
-/// STOP 3(ii) (PROVISIONAL A): Check is disabled while a value of steps 2
-/// to 4 is refused, with the first refusal's text in the steps' order, and
-/// with no text while no card line is given; nothing is sent.
+/// STOP 3(ii) (A, ratified; the missing card's text is ratification batch
+/// item 29, erratum D24-E11): Check is disabled while a value of steps 2 to
+/// 4 is refused, with the first refusal's text in the steps' order, and
+/// with "Check waits for the card: type or paste its strings at step 2."
+/// while no card line is given; nothing is sent.
 #[test]
 fn stop_3_check_disabled_while_refused() {
     let (mut node, sc) = connected(100);
@@ -1281,8 +1284,13 @@ fn stop_3_check_disabled_while_refused() {
             vec![SC0, "nonsense"],
             seatcheck::parse("nonsense").err().map(str::to_owned),
         ),
-        // No card line: disabled with no text.
-        (" \n".to_owned(), vec![&p0, &p1], vec![SC0, SC1], None),
+        // No card line: disabled with the card's text (item 29).
+        (
+            " \n".to_owned(),
+            vec![&p0, &p1],
+            vec![SC0, SC1],
+            Some("Check waits for the card: type or paste its strings at step 2.".to_owned()),
+        ),
     ];
     for (i, (card, plates, seat_checks, reason)) in cases.into_iter().enumerate() {
         let mut m = model(&card, &plates, &seat_checks);

@@ -944,6 +944,7 @@ impl CreateModel {
                 MINTED_TEXT,
                 SAVE_LABEL,
                 SAVE_WAITS_CONSENT,
+                SAVE_WAITS_CONSENT_GUIDED,
                 PRINT_LABEL,
                 PRINT_REASON,
                 REFUSED_HEADING,
@@ -1276,7 +1277,9 @@ impl CreateModel {
     /// Whether "Save as text file…" may be pressed (STOP 2, Brian
     /// 2026-10-20, A′ [D24-E3]): not while a consent the kept card was
     /// minted under is unticked, with "Tick the consent again to save this
-    /// card."; otherwise enabled (with no card there is nothing to save, and
+    /// card." (in Guided, which shows no tick, "Switch to Advanced and tick
+    /// the consent again to save this card.": ratification batch item 34,
+    /// [D24-E12]); otherwise enabled (with no card there is nothing to save, and
     /// [`Self::save`] says so).
     pub fn save_gate(&self) -> Gate {
         let waits = self.minted.as_ref().is_some_and(|m| {
@@ -1284,7 +1287,9 @@ impl CreateModel {
                 .into_iter()
                 .any(|c| m.consents[c.index()] && !self.consents[c.index()])
         });
-        if waits {
+        if waits && self.level == Level::Guided {
+            Gate::off(SAVE_WAITS_CONSENT_GUIDED)
+        } else if waits {
             Gate::off(SAVE_WAITS_CONSENT)
         } else {
             Gate::on()

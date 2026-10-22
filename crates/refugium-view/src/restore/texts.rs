@@ -65,9 +65,12 @@ pub fn plate_refusal(n: usize) -> String {
 
 /// §12.1 "Step 5, Check": the state Checked.
 pub const CHECKED_TEXT: &str = "mr checked the card, the plates and every seat.";
-/// §12.1 "Step 5, Check": the state "Checked, not every seat tied" (amber).
+/// §12.1 "Step 5, Check": the state "Checked, not every seat tied" (amber;
+/// erratum D24-E8, amended by ratification batch item 36: it warns before
+/// Watch that Receive can refuse).
 pub const NOT_TIED_TEXT: &str = "mr checked the card and the plates, but nothing ties every \
-seat's key to this wallet: the last line of the first panel below says which and why. You can watch this setup. \
+seat's key to this wallet: the last line of the first panel below says which and why. You can watch this setup, \
+but Receive can refuse to give an address until the seat checks are added. \
 Before anyone deposits, add the seat checks from your kit notes (step 4) and check again.";
 /// §12.1 "Step 5, Check": the state Nothing to watch.
 pub const NOTHING_TEXT: &str = "mr found nothing to watch for this card and these keys.";
@@ -76,6 +79,10 @@ pub const NOTHING_TEXT: &str = "mr found nothing to watch for this card and thes
 pub fn check_waits(state: &str) -> String {
     format!("Check waits for a synced node (Node: {state}).")
 }
+
+/// §12.1 Journey decisions: "runs Check with no card string at step 2"
+/// (erratum D24-E11, ratification batch item 29).
+pub const CHECK_WAITS_CARD: &str = "Check waits for the card: type or paste its strings at step 2.";
 
 /// verify's last stdout line when every check passed (`crates/mr-cli/src/verify.rs:985`).
 pub const VERIFY_PASSED: &str = "verify: passed";
@@ -112,7 +119,7 @@ pub fn scanning_text(p: u32) -> String {
 }
 
 /// §12.1 item 5a: the rescan offer (amber; rescan ruling 2026-10-21,
-/// PROVISIONAL wording).
+/// wording ratified, Brian 2026-10-21 ratification batch).
 pub const OFFER_TEXT: &str = "Refugium has no record that Bitcoin Core finished a scan of the \
 chain for this setup's wallet in this session or the last 24 hours. If a scan was cut short, \
 amounts and addresses can miss payments. A rescan scans the whole chain again: hours without \
@@ -123,7 +130,8 @@ without one.";
 pub const RESCAN_LABEL: &str = "Rescan the chain";
 
 /// §12.2 "The offer note": Balance, Receive and Send while the offer stands
-/// (amber; rescan ruling 2026-10-21, PROVISIONAL wording).
+/// (amber; rescan ruling 2026-10-21, wording ratified, Brian 2026-10-21
+/// ratification batch).
 pub const OFFER_NOTE: &str = "Refugium has no record that Bitcoin Core finished a scan of the \
 chain for this setup's wallet in this session or the last 24 hours, so these amounts and \
 addresses can miss payments. Restore, step 6, offers a rescan.";
@@ -135,7 +143,7 @@ ends.";
 
 /// §12.1 rows E38 and E39 ("The scan record", whole-diff r2 I1): the scan
 /// record's pending line could not be written or read back, so no scan
-/// started (PROVISIONAL wording). `path` is the record file's, `reason` the
+/// started (wording ratified, Brian 2026-10-21 ratification batch). `path` is the record file's, `reason` the
 /// OS error's text or the read-back's.
 pub fn record_unwritable_text(path: &str, reason: &str) -> String {
     format!(
@@ -145,11 +153,13 @@ pub fn record_unwritable_text(path: &str, reason: &str) -> String {
     )
 }
 
-/// Erratum D24-E10 (PROVISIONAL wording): step 6's button while a scan
+/// Erratum D24-E10 (wording ratified, Brian 2026-10-21 ratification batch):
+/// step 6's button while a scan
 /// record write waits for the lock.
 pub const CANCEL_LABEL: &str = "Cancel";
 
-/// Erratum D24-E10 (PROVISIONAL wording): step 6's lines while a scan record
+/// Erratum D24-E10 (wording ratified, Brian 2026-10-21 ratification batch;
+/// item 15's line changed): step 6's lines while a scan record
 /// write waits for the lock, after the run's own: who holds the lock, and
 /// what Cancel does.
 pub fn lock_wait_lines(w: &LockWaiting) -> Vec<String> {
@@ -166,9 +176,11 @@ pub fn lock_wait_lines(w: &LockWaiting) -> Vec<String> {
                  running.",
                 h.pid, h.host
             ),
+            // Ratification batch item 15 (D24-E10 amended): the lock IS
+            // held while the wait goes on; the process the file names is gone.
             Liveness::NotRunning => format!(
-                "The lock is held by Refugium process {} on this computer ({}), which is no \
-                 longer running.",
+                "The lock file names Refugium process {} on this computer ({}), which is no \
+                 longer running, so another process holds the lock now.",
                 h.pid, h.host
             ),
             Liveness::CannotTell => format!(
@@ -194,7 +206,8 @@ pub fn lock_wait_lines(w: &LockWaiting) -> Vec<String> {
     ]
 }
 
-/// Erratum D24-E10 (PROVISIONAL wording): the note a lock refusal adds, only
+/// Erratum D24-E10 (wording ratified, Brian 2026-10-21 ratification batch):
+/// the note a lock refusal adds, only
 /// when Refugium can tell it is true.
 pub fn lock_note_text(n: &LockNote) -> String {
     match n {
@@ -208,7 +221,8 @@ pub fn lock_note_text(n: &LockNote) -> String {
     }
 }
 
-/// Erratum D24-E10 (PROVISIONAL wording): rows E38 and E39 after Cancel,
+/// Erratum D24-E10 (wording ratified, Brian 2026-10-21 ratification batch):
+/// rows E38 and E39 after Cancel,
 /// `path` the record file's.
 pub fn record_cancelled_text(path: &str) -> String {
     format!(
