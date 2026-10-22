@@ -25,8 +25,8 @@ use slint::{CloseRequestResponse, ComponentHandle, Model, ModelRc, SharedString,
 use crate::node_screen::NodeHandle;
 use crate::round_fields::panel_view;
 use crate::ui::{
-    AppWindow, CrChoice, CrConsent, CrLetter, CrPreset, CrRail, CrRow, CrSeat, CreateBridge,
-    PanelView,
+    AppWindow, CrChoice, CrConsent, CrFirstWord, CrLetter, CrPreset, CrRail, CrRow, CrSeat,
+    CreateBridge, PanelView,
 };
 use crate::{diag, worker};
 
@@ -269,6 +269,21 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
         } else {
             start_mint(&app, &c, Some(consent));
         }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_toggle_first_word(move |l| {
+        // A step 4 tick: no call, no change after Minted (D24-E25); not one
+        // of steps 1 to 3's inputs, so a Mint does not disable it (R-7).
+        if let Some(l) = l.chars().next() {
+            let ticked = c
+                .borrow()
+                .model
+                .first_word_checks()
+                .iter()
+                .any(|f| f.letter == l && f.ticked);
+            c.borrow_mut().model.set_first_word_tick(l, !ticked);
+        }
+        redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_job_ended(move || {
@@ -833,6 +848,16 @@ fn refresh(app: &AppWindow, c: &Shared) {
             })
             .collect();
         b.set_consents(ModelRc::new(VecModel::from(consents)));
+        let words: Vec<CrFirstWord> = m
+            .first_word_checks()
+            .into_iter()
+            .map(|f| CrFirstWord {
+                letter: f.letter.to_string().into(),
+                label: f.label.into(),
+                ticked: f.ticked,
+            })
+            .collect();
+        b.set_first_words(ModelRc::new(VecModel::from(words)));
         b.set_guided_consent(m.guided_consent_text().unwrap_or_default().into());
         let shown = m.mint_shown();
         b.set_has_shown(shown.is_some());

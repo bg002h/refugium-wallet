@@ -112,8 +112,45 @@ current preset's names, in seat order, joined by ', '> at step 3: paste each aga
 pub const LETTER_TABLE_HEADER: &str =
     "seed letters (a seed's letter is its word 1's block of 128 in the English list):";
 
-/// §8.3 step 2: the sibling tick.
-pub const SIBLING_TICK: &str = "No other card of mine uses these keys";
+/// §8.3 "Other Refugium cards" [D24-E24]: the tick, at step 3 (P-11).
+pub const SIBLING_TICK: &str = "No other mr1 or md1 card of mine is on these paths";
+
+/// §8.3 "Other Refugium cards": the title (P-11).
+pub const OTHER_CARDS_TITLE: &str = "Other Refugium cards";
+/// §8.3 "Other Refugium cards": the text (hint role; P-11).
+pub const OTHER_CARDS_TEXT: &str = "Every Refugium card puts each seat's key at the same path in \
+its seed (the paths above), so mr asks whether you already have another mr1 or md1 card on these \
+paths, from any seeds. A second card on keys that are already backed up can be lost: whoever \
+holds the plates may recover one card's funds and never learn of the other. This version cannot \
+take a list of your other cards, so it can mint this card only when you have none.";
+/// §8.3 "Gating this round" [D24-E24]: Mint waits for the tick.
+pub const MINT_WAITS_OTHER_CARDS: &str = "Mint waits for your answer about other cards (step 3).";
+
+/// §8.3 "The path for each seat" [D24-E24]: the key-record text (P-12).
+pub const KEY_RECORD_TEXT: &str = "A key record looks like \
+`[9a6a2580/270028h/1h/0h]tpubDCCa6we…`: the seed's master fingerprint, the path (`h` or `'` \
+marks each hardened step), then the extended public key (tpub on signet). Export it from the \
+hardware wallet that holds the seat's seed, at the seat's path. Refugium cannot talk to a \
+hardware wallet in this version.";
+/// A seat's key field's label at step 3.
+pub const KEY_RECORD_LABEL: &str = "Key record";
+/// A seat's key field, spoken.
+pub const KEY_RECORD_SPOKEN: &str = "Key record for <seat name>";
+/// A seat block's Path line's label ([D24-E33 (12)]).
+pub const PATH_LABEL: &str = "Path:";
+/// A seat block's first line at step 3.
+pub const SEAT_BLOCK_LINE: &str =
+    "<seat name> · seed <L> · <the row titles of the kits that hold L, joined by ', '>";
+
+/// §8.3 "First-word checks" [D24-E25]: the text above the ticks (P-13).
+pub const FIRST_WORD_TEXT: &str = "Refugium cannot see your seeds, so it cannot check their \
+letters. Tick each line once that seed's holder has checked that its first word falls between \
+the two words shown:";
+/// §8.3 "First-word checks": one tick's label (P-13).
+pub const FIRST_WORD_LABEL: &str = "Seed <L> (<the row titles of the kits that hold L, joined by \
+', '>): its first word is between <first> and <last>";
+/// §8.3 "Gating this round" [D24-E25]: Mint waits for the ticks.
+pub const MINT_WAITS_FIRST_WORDS: &str = "Mint waits until you tick each seed's first-word check.";
 
 /// §8.3 "The path for each seat": the heading over mr's path line.
 pub const PATH_HEADING: &str = "Export each seat's key at this path";

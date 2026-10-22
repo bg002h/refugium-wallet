@@ -404,6 +404,8 @@ pub struct CreateModel {
     seats: Vec<Option<char>>,
     sibling: bool,
     cleared: Option<ClearedNotice>,
+    /// The first-word checks ticked, by letter (§8.3 "First-word checks").
+    first_words: BTreeSet<char>,
     keys: Vec<KeyField>,
     current: u8,
     path: Option<run::Called>,
@@ -487,6 +489,7 @@ impl CreateModel {
             seats: Vec::new(),
             sibling: false,
             cleared: None,
+            first_words: BTreeSet::new(),
             keys: Vec::new(),
             current: 1,
             path: None,
@@ -508,6 +511,10 @@ impl CreateModel {
     /// returns the wizard to step 4 and clears the card"); `paths` for a
     /// change to steps 1 or 2, after which step 3 calls again.
     fn changed(&mut self, paths: bool) {
+        // A first-word tick belongs to its letter: it goes when the letter
+        // fills no seat any longer.
+        let seats = self.seats.clone();
+        self.first_words.retain(|l| seats.contains(&Some(*l)));
         self.generation += 1;
         if paths {
             self.path_generation += 1;
@@ -869,12 +876,10 @@ impl CreateModel {
         self.seats.get(seat).copied().flatten()
     }
 
-    /// The sibling tick: sets `no_other_cards_on_these_paths`.
+    /// The other-cards tick (step 3, §8.3 "Other Refugium cards"
+    /// [D24-E24]): Mint waits for it. It runs no call and is no change.
     pub fn set_sibling_tick(&mut self, ticked: bool) {
-        if self.sibling != ticked {
-            self.sibling = ticked;
-            self.changed(true);
-        }
+        self.sibling = ticked;
     }
 
     /// The sibling tick.
@@ -1281,7 +1286,6 @@ impl CreateModel {
             role,
             seat_map,
             heir_card,
-            sibling: self.sibling,
             keys: self.keys_values(),
             consents: self.consents,
         }
@@ -1468,19 +1472,55 @@ impl CreateModel {
         }
     }
 
-    /// Step 3's seat blocks.
-    pub fn seat_blocks(&self, _node: &Node) -> Vec<SeatBlock> {
-        Vec::new()
+    /// Step 3's seat blocks: each seat's line, its path when mr's path line
+    /// (shown now) gives it, and its key field's spoken label.
+    pub fn seat_blocks(&self, node: &Node) -> Vec<SeatBlock> {
+        let line = match self.path_line(node) {
+            PathLine::Paths { line, .. } => Some(line),
+            _ => None,
+        };
+        (0..self.seat_count())
+            .map(|s| {
+                let name = self.seat_name_of(s);
+                let letter = self.seat_letter(s).map(String::from).unwrap_or_default();
+                let holders = self
+                    .seat_letter(s)
+                    .map(|l| self.holders(l))
+                    .unwrap_or_default();
+                SeatBlock {
+                    line: fill(
+                        SEAT_BLOCK_LINE,
+                        &[
+                            ("<seat name>", &name),
+                            ("<L>", &letter),
+                            (
+                                "<the row titles of the kits that hold L, joined by ', '>",
+                                &holders,
+                            ),
+                        ],
+                    ),
+                    path: line.as_deref().and_then(|l| seats::seat_path(l, s)),
+                    key_spoken: fill(KEY_RECORD_SPOKEN, &[("<seat name>", &name)]),
+                }
+            })
+            .collect()
     }
 
     // ---- step 4 -------------------------------------------------------------------
 
-    /// Mint's gate (§8.3 Gating): while a job runs, that job's line;
-    /// otherwise enabled when every seat has a key record and the node is
-    /// Synced, or "Mint waits for …".
+    /// Mint's gate (§8.3 Gating), the first that applies of: while a job
+    /// runs, that job's line; the other-cards tick unticked [D24-E24]; a
+    /// first-word check unticked [D24-E25]; a seat without a key record or
+    /// a node not Synced ("Mint waits for …").
     pub fn mint_gate(&self, node: &Node) -> Gate {
         if let Some(line) = node.job_line() {
             return Gate::off(line);
+        }
+        if !self.sibling {
+            return Gate::off(MINT_WAITS_OTHER_CARDS);
+        }
+        if self.first_word_checks().iter().any(|c| !c.ticked) {
+            return Gate::off(MINT_WAITS_FIRST_WORDS);
         }
         if !self.all_records() || node.state() != &NodeState::Synced {
             return Gate::off(mint_waits(node.state().name()));
@@ -1673,13 +1713,50 @@ impl CreateModel {
         .then_some(GUIDED_CONSENT)
     }
 
-    /// Step 4's first-word checks.
+    /// Step 4's first-word checks: one per distinct seat letter, in the
+    /// order the seats first use them (P-13).
     pub fn first_word_checks(&self) -> Vec<FirstWordCheck> {
-        Vec::new()
+        let mut seen = Vec::new();
+        for l in self.seats.iter().flatten() {
+            if !seen.contains(l) {
+                seen.push(*l);
+            }
+        }
+        seen.into_iter()
+            .map(|l| {
+                let (first, last) = block_words(l);
+                FirstWordCheck {
+                    letter: l,
+                    label: fill(
+                        FIRST_WORD_LABEL,
+                        &[
+                            ("<L>", &l.to_string()),
+                            (
+                                "<the row titles of the kits that hold L, joined by ', '>",
+                                &self.holders(l),
+                            ),
+                            ("<first>", &first),
+                            ("<last>", &last),
+                        ],
+                    ),
+                    ticked: self.first_words.contains(&l),
+                }
+            })
+            .collect()
     }
 
-    /// Tick or untick seed `letter`'s first-word check.
-    pub fn set_first_word_tick(&mut self, _letter: char, _ticked: bool) {}
+    /// Tick or untick seed `letter`'s first-word check: no call, and no
+    /// change after Minted (mr never sees these ticks).
+    pub fn set_first_word_tick(&mut self, letter: char, ticked: bool) {
+        if !self.seats.contains(&Some(letter)) {
+            return;
+        }
+        if ticked {
+            self.first_words.insert(letter);
+        } else {
+            self.first_words.remove(&letter);
+        }
+    }
 
     /// The Minted state.
     pub fn minted(&self) -> Option<&MintedView> {
@@ -1808,6 +1885,19 @@ impl CreateModel {
             note: MK_ENCODE_NOTE,
         })
     }
+}
+
+/// The first and last words of seed letter `l`'s block
+/// (`mr_codec::seeds::block_table()`, "L: <first> … <last>").
+fn block_words(l: char) -> (String, String) {
+    mr_codec::seeds::block_table()
+        .into_iter()
+        .find_map(|line| {
+            let rest = line.strip_prefix(&format!("{l}: "))?;
+            let (first, last) = rest.split_once(" … ")?;
+            Some((first.to_owned(), last.to_owned()))
+        })
+        .unwrap_or_default()
 }
 
 fn same_card(v: &MintedView, c: &MintedCard) -> bool {
