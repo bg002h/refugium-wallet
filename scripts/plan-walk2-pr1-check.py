@@ -30,6 +30,9 @@ Standard library only. From the repo root:
              wrong implementation the row's Catches cell names, run on the row's values:
              the right model gives the row's Expected, every mutant gives something else;
              and each value the model uses occurs in the plan's row text.
+  screen mutants  every RED row (not marked rewritten) of a step with a "Build
+             mutants" list is named in that list; every guard row is a RED row of its
+             step (review r1 I-7).
   quotes     every text the plan quotes as a spec text (TEXT_QUOTES below) occurs in the
              spec verbatim.
   e32        erratum D24-E32 (the open points' decisions): the spec's header holds its
@@ -677,6 +680,17 @@ def m_bar(route, restore_step, retry_state, mutant=None):
     return "name" if hide else "name+text+retry"
 
 
+def m_save(lst, p, synced, mutant=None):
+    """The list after a Connect at path p, and whether the controller saves it
+    (AfterConnect.save_remembered; review r1 I-6)."""
+    if not synced and mutant != "every-connect":
+        return (list(lst), False)
+    new = [p] + [x for x in lst if x != p]
+    if mutant == "save-on-change":
+        return (new, new != list(lst))
+    return (new, True)
+
+
 def m_first_run(remembered_at_start, startup_reason, mutant=None):
     if mutant == "any-not-reachable":
         return not remembered_at_start and startup_reason is not None
@@ -691,7 +705,13 @@ MUTANT_ROWS = [
      [(("NotFound", False), "U1"), (("IsADirectory", True), "folder"), (("PermissionDenied", True), "folder"),
       (("PermissionDenied", False), "permission"), (("InvalidData", False), "other")],
      ["kind-first", "one-ending", "all-u1"],
-     ["NotFound", "IsADirectory", "PermissionDenied", "InvalidData", "from_raw_os_error(13)"]),
+     ["NotFound", "IsADirectory", "PermissionDenied", "InvalidData", "from_raw_os_error(13)",
+      "#[cfg(unix)]", "from_raw_os_error(5)"]),
+    ("node_remembers_on_synced", m_save,
+     [((["/a"], "/b", True), (["/b", "/a"], True)), ((["/b", "/a"], "/c", False), (["/b", "/a"], False)),
+      ((["/b", "/a"], "/a", True), (["/a", "/b"], True)), ((["/a", "/b"], "/a", True), (["/a", "/b"], True))],
+     ["every-connect", "save-on-change"],
+     ["save_remembered", "/a while /a is at the top", "giving Node not reachable (U2)"]),
     ("remember_moves_to_top", m_remember,
      [((["/a", "/b", "/c"], "/b"), ["/b", "/a", "/c"]), ((["/b", "/a", "/c"], "/d"), ["/d", "/b", "/a", "/c"])],
      ["append", "no-dedupe"], ["/a", "/b", "/c", "/d"]),
@@ -761,6 +781,42 @@ def check_mutants(o, plan_text):
         for v in values:
             if v not in line:
                 o.bad(f"mutants: {name}: value {v!r} the model uses is not in the row")
+
+
+BUILD_MUTANTS = re.compile(r"^Build mutants \((S\d[a-z]?) GREEN\):(.*?)(?=^Filter: )", re.M | re.S)
+GUARDS = re.compile(r"^Guard rows \(review r1 I-7\):(.*?)(?=\n\n)", re.M | re.S)
+
+
+def check_screen_mutants(o, plan_text):
+    """Every step with a "Build mutants" list names each of its RED rows (those not
+    marked rewritten) in that list, so every screen row has a wrong build the GREEN
+    shows failing it (review r1 I-7); every guard row is a RED row of its step."""
+    bad = 0
+    seen = 0
+    for step, body in step_sections(plan_text):
+        m = BUILD_MUTANTS.search(body)
+        if not m:
+            continue
+        seen += 1
+        text = m.group(2).split("\nGuard rows ")[0]
+        rows = [(n, line) for n, line in plan_rows(body)]
+        names = {n for n, _ in rows}
+        for n, line in rows:
+            if "rewritten" in line:
+                continue
+            if f"`{n}`" not in text:
+                o.bad(f"screen mutants: {step}: row {n} is named by no Build mutant")
+                bad += 1
+        g = GUARDS.search(m.group(2))
+        if g:
+            for n in re.findall(r"`([a-z][a-z0-9_]*)`", g.group(1)):
+                if n not in names:
+                    o.bad(f"screen mutants: {step}: guard row {n} is not a RED row of the step")
+                    bad += 1
+    if not seen:
+        o.bad("screen mutants: no step has a Build mutants list")
+    elif not bad:
+        o.ok(f"screen mutants: every RED row of the {seen} steps with Build mutants is named by one")
 
 
 def check_quotes(o, root, plan_text):
@@ -837,6 +893,7 @@ def main():
     check_names(o, a.root, plan_text)
     check_filters(o, a.root, plan_text)
     check_mutants(o, plan_text)
+    check_screen_mutants(o, plan_text)
     check_quotes(o, a.root, plan_text)
     check_e32(o, a.root, plan_text)
     print(f"plan-walk2-pr1-check: {o.passes} passed, {o.fails} failed")

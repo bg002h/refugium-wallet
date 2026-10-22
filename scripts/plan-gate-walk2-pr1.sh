@@ -13,7 +13,7 @@
 #    D24-E32's items against the plan's cites (its header lists each);
 # 2. the policy job's doc checks this PR's files touch: ci/code-docs-check.sh and
 #    ci/run-decision-test.sh;
-# 3. red proofs: the checker on six broken copies of the plan or its coverage map,
+# 3. red proofs: the checker on nine broken copies of the plan or its coverage map,
 #    each exiting 1 with the failure line it must print;
 # 4. cargo (inside `nix develop .#`, CARGO_TARGET_DIR off /tmp): each step's filter
 #    expression through `cargo nextest list`: it parses, and matches exactly the
@@ -76,6 +76,19 @@ sed 's/ | test(=remembered_rows_and_use)//' "$PLAN" > "$RED/plan-short-filter.md
 red filter-short "$RED/plan-short-filter.md" "$RED/map.tsv" "filters: S2's filter names ['remembered_rows_and_use'] unlike its tables"
 sed 's/→ D24-E32 (20) (S4c/→ D24-E32 (21) (S4c/' "$PLAN" > "$RED/plan-bad-e32.md"
 red e32-cite-missing "$RED/plan-bad-e32.md" "$RED/map.tsv" "e32: the plan cites D24-E32 (21), which the spec's D24-E32 does not hold"
+# r1 fold: I-6's save rule, I-4's Windows case, I-7's screen-row mutants
+sed 's/(save-on-change) //' "$PLAN" > "$RED/plan-no-save-mutant.md"
+red save-mutant-unnamed "$RED/plan-no-save-mutant.md" "$RED/map.tsv" "node_remembers_on_synced: the row's Catches cell does not name mutant 'save-on-change'"
+sed 's/`from_raw_os_error(5)` (`ERROR_ACCESS_DENIED`/`from_raw_os_error(55)` (`ERROR_ACCESS_DENIED`/' "$PLAN" > "$RED/plan-no-windows.md"
+red windows-case-missing "$RED/plan-no-windows.md" "$RED/map.tsv" "cookie_read_failure_kinds: value 'from_raw_os_error(5)' the model uses is not in the row"
+python3 - "$PLAN" "$RED/plan-no-wheel-mutant.md" <<'PY'
+import sys
+s = open(sys.argv[1]).read()
+a = "is twice its height\n(`selectable_text_wheel_scrolls_page`); a"
+assert s.count(a) == 1, "the wheel row's Build mutant text moved"
+open(sys.argv[2], "w").write(s.replace(a, "is twice its height; a"))
+PY
+red screen-mutant-missing "$RED/plan-no-wheel-mutant.md" "$RED/map.tsv" "screen mutants: S5a: row selectable_text_wheel_scrolls_page is named by no Build mutant"
 
 # ---- 4. the filters through nextest ----------------------------------------------------
 if [ "$PARTS" = all ]; then

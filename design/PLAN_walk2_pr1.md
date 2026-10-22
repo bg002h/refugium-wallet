@@ -128,8 +128,10 @@ The switch column is where the build keeps each, so a later ruling is one place.
   `use_cookie_path(&mut self, path: &Path)` (an edit: `edit_cookie_file`);
   `forget_cookie_path(&mut self, path: &Path) -> bool`; `first_run_line() ->
   Option<&'static str>`, the constant `FIRST_RUN_LINE`; `connected_line() ->
-  Option<String>`. `AfterConnect` gains `remembered_changed: bool` (the list
-  changed: the controller saves it). `Latest` gains the Connect's `tip`.
+  Option<String>`. `AfterConnect` gains `save_remembered: bool`: true whenever the
+  Connect gave Synced (the list moved or not; the spec writes the file at every
+  Synced), false otherwise; the controller saves the list when it is true (review
+  r1 I-6). `Latest` gains the Connect's `tip`.
   `finish_connect` remembers the ticket's `values.cookie_file` on Synced (the
   start-up try too) and sets the first-run flag; `begin` clears it.
 
@@ -150,9 +152,19 @@ The switch column is where the build keeps each, so a later ruling is one place.
 *mr-gui.*
 - `node_screen::NodeHandle::set_cookie_paths(&self, store: Box<dyn PathStore>)`:
   loads the store once (`Node::load_remembered`) and keeps it; after a Connect whose
-  `AfterConnect.remembered_changed`, and after "Forget", it saves the list, ignoring
+  `AfterConnect.save_remembered`, and after "Forget", it saves the list, ignoring
   an error (the spec: "says nothing"). Without a store (every in-process test that
   does not set one) the list starts empty and nothing is written.
+- The Cookie file default (review r1 I-1): `node_screen::resolve_default` becomes
+  `fn resolve_default(remembered: &[PathBuf]) -> PathBuf {
+  cookie::system_default_cookie_file_remembered(remembered) }`. In `start`, before
+  `begin_start_up` / `begin_connect`: `let remembered =
+  ctl.node.remembered().to_vec(); let resolve = || resolve_default(&remembered);`
+  (a closure reading `ctl.node.remembered()` itself does not compile: `ctl.node` is
+  borrowed mutably by the call). `install` keeps `Node::new(..,
+  resolve_default(&[]))`. `set_cookie_paths` calls `node.load_remembered(
+  paths.clone(), &|| resolve_default(&paths))`. No other caller resolves the
+  default.
 - `child.rs`: for a real node only (as the scan record), `installed.node
   .set_cookie_paths(Box::new(FileStore::new(dir)))` with `dir` =
   `config_dir(ConfigOs::this(), &ConfigEnv::from_process())`, before
@@ -181,8 +193,10 @@ The switch column is where the build keeps each, so a later ruling is one place.
   `node-remembered-heading`, a `Text` with a field label's look; each row a
   `VerticalLayout`: the path's block, then a `HorizontalLayout`, alignment start,
   spacing 12 px, holding "Use this file" then "Forget": D24-E32 (19), (20)),
-  `ConnectedLine` (a `SelectableNotice` with `icon` `M5 12l5 5 9-10`, `icon-color`
-  `Theme.ice`, `color` `Theme.text`, `font-size` `Theme.body-size`: D24-E32 (4));
+  `ConnectedLine` (from S5a's GREEN a `SelectableNotice` with `icon` `M5 12l5 5
+  9-10`, `icon-color` `Theme.ice`, `color` `Theme.text`, `font-size`
+  `Theme.body-size`: D24-E32 (4); at S4b plain elements with that look, S4b says
+  which);
   `NodeScreen` becomes a `RoundPage`.
 - `ui/round/parts.slint`: `SelectableText` gains look properties (`font-family`,
   `font-size`, `color`, `font-weight`; its defaults stay today's), the value restore,
@@ -203,13 +217,19 @@ The switch column is where the build keeps each, so a later ruling is one place.
   and on the Restore route while `RestoreBridge.step == 1`; the state text is a
   `SelectableText` with `in-page: false` (D24-E32 (5): focusing it does not scroll the
   page).
-- `ui/round/harness.slint`: `SelectableHarness` (a window, exported from
-  `ui/app.slint`) holding one instance of each component above with
-  `in property <string> value`, a `RoundPage` whose content is taller than the window
-  when `tall` is true, and `out` properties `page-y` (the page's `content-y`),
-  `anchor` and `cursor` (the first `SelectableText`'s
-  `anchor-position-byte-offset` and `cursor-position-byte-offset`, which
-  `SelectableText` exposes as `out` properties for this).
+- `ui/round/harness.slint` (the file exists, holding `RoundPartsWindow`):
+  `SelectableHarness` (a window, exported from `ui/app.slint`) holding one instance
+  of each component above with `in property <string> value`, a `RoundPage` whose
+  content is taller than the window when `tall` is true, and `out` properties
+  `page-y` (the page's `content-y`), `anchor` and `cursor` (the first
+  `SelectableText`'s `anchor-position-byte-offset` and
+  `cursor-position-byte-offset`, which `SelectableText` exposes as `out properties
+  <int> anchor` and `cursor` for this). S5a's RED commit adds it (review r1 I-7),
+  with what exists then: today's `SelectableText` (plus the two `out` properties, a
+  seam that changes no behaviour), `PanelLines` (made `export`), and a stub
+  `export component SelectableNotice inherits ActionNotice { }` in `parts.slint`
+  (`ActionNotice`'s body: no `TextInput`), so every S5a row compiles at RED; S5a's
+  GREEN replaces the stub.
 
 **Test seams.** Nothing reaches a real node, a real cookie file, a real config
 folder or the network by accident.
@@ -217,6 +237,14 @@ folder or the network by accident.
   is tested with a constructed `std::io::Error` (`from_raw_os_error`), never with a
   mode-000 file (a root CI user reads it anyway). Real files only for `NotFound`, a
   folder and invalid UTF-8 (Linux).
+- *Windows (review r1 I-4).* CI's Windows job builds and runs every test on
+  `x86_64-pc-windows-gnu`. Raw OS error numbers differ there (21 is
+  `ERROR_NOT_READY`, 13 `ERROR_INVALID_DATA`, neither `PermissionDenied`; reading a
+  folder fails with 5, `ERROR_ACCESS_DENIED`, kind `PermissionDenied`), and
+  `std::os::unix::ffi::OsStrExt` does not exist. So: a case built on a Unix errno
+  or on `OsStr::from_bytes` is `#[cfg(unix)]`; a case that reads a real folder
+  compares with the system's own text (`std::fs::read_to_string(&d).unwrap_err()
+  .to_string()`), not a literal; each row says which of its cases is gated.
 - *The store.* `PathStore`: `MemoryStore` in-process (mr-gui and refugium-node
   tests); `FileStore` only on folders under `CARGO_TARGET_TMPDIR`. `shell::install`
   sets no store. `child.rs` sets the file store for a real node only, so the debug
@@ -337,7 +365,7 @@ connected", whose status bar shows the name only, as today).
 | `crates/refugium-node/src/reply.rs` | 1 | G3 | S1 GREEN: U1a's head keeps the phrase |
 | `crates/refugium-node/tests/checks.rs` | 1 | G3 | as its G2 line |
 | `crates/refugium-node/tests/replies.rs` | 1 | G3 | as its G2 line |
-| `crates/mr-gui/tests/round_screens.rs` | 2 | G4 | S4a RED: in `fold_i1_status_bar_not_reachable_text_and_retry` and `fold_i1_status_bar_every_retry_state_text_and_retry`, the "Node" case and the "Restore" case (Restore opens at step 1 while not Synced) expect the name only and no Retry on the status bar; a "Restore step 2" case (open step 2) expects the text and Retry |
+| `crates/mr-gui/tests/round_screens.rs` | 2 | G4 | S4a RED: in `fold_i1_status_bar_not_reachable_text_and_retry` and `fold_i1_status_bar_every_retry_state_text_and_retry`, the "Node" case and the "Restore" case (Restore opens at step 1 while not Synced) expect the name only and no Retry on the status bar; a "Restore step 2" case (open step 2) expects the text and Retry; and in `fold_i1_status_bar_every_retry_state_text_and_retry`'s second loop ("Every other state that shows Retry", whose start-up try opens the Node screen), after `start_up(&app)` and `assert_eq!(state_name(&app), name)`, first assert `route(&app) == Route::Node`, the bar's texts (`bar_texts`) hold `name` and not `text`, and `bar_retry(&app).is_none()`; then `to_start(&app)` and run the existing size loop on the start screen unchanged (review r1 I-3) |
 | `crates/mr-gui/tests/round_screens.rs` | 1 | G5 | S5b RED: deleted, replaced by `round_screens_selectable_blocks` |
 | `crates/mr-gui/tests/node_screen.rs` | 1 | G6 | S4a RED: press "Show details" before looking for the line |
 | `crates/refugium-node/tests/checks.rs` | 1 | G6 | unchanged: the model's challenge line (`signet_challenge_shown_not_compared`) |
@@ -381,15 +409,15 @@ RED, `crates/refugium-node/tests/transport.rs`:
 
 | Test | Pins | Expected | Catches |
 |---|---|---|---|
-| `cookie_read_failure_kinds` | U1, U1a: `NotFound`; folder by the path; `PermissionDenied` | `read_failure` on: `io::Error::from(ErrorKind::NotFound)`, not a folder → `CookieMissing`; `from_raw_os_error(21)` (`IsADirectory`), a folder → `CookieUnreadable` kind `Folder`, text `Is a directory (os error 21)`; `from_raw_os_error(13)` (`PermissionDenied`), a folder (Windows opens a folder as access denied) → kind `Folder`, text `Permission denied (os error 13)`; `from_raw_os_error(13)`, not a folder → kind `PermissionDenied`; `io::Error::new(ErrorKind::InvalidData, "stream did not contain valid UTF-8")` (`InvalidData`), not a folder → kind `Other`, that text | (kind-first) the ending chosen by the error kind before the folder test, so a Windows folder gets the permission ending; (one-ending) every error but `NotFound` given the permission ending, the brief's draft U1a; (all-u1) every error given U1, draft 24; and a text taken from the `ErrorKind` (`permission denied`) instead of the error's own `Display` |
-| `cookie_read_real_files` | U1, U1a on Linux | `read_or_failure`: a path under `CARGO_TARGET_TMPDIR` that does not exist → `CookieMissing`; a folder → kind `Folder`, text `Is a directory (os error 21)`; a file holding the bytes `ff fe` → kind `Other`, text `stream did not contain valid UTF-8` | a read through `std::fs::read` (bytes), which takes the `ff fe` file without an error |
+| `cookie_read_failure_kinds` | U1, U1a: `NotFound`; folder by the path; `PermissionDenied` | `read_failure` on: `io::Error::from(ErrorKind::NotFound)`, not a folder → `CookieMissing`; `from_raw_os_error(21)` (`IsADirectory`), a folder → `CookieUnreadable` kind `Folder`, text `Is a directory (os error 21)`; `from_raw_os_error(13)` (`PermissionDenied`), a folder (Windows opens a folder as access denied) → kind `Folder`, text `Permission denied (os error 13)`; `from_raw_os_error(13)`, not a folder → kind `PermissionDenied`; `io::Error::new(ErrorKind::InvalidData, "stream did not contain valid UTF-8")` (`InvalidData`), not a folder → kind `Other`, that text. The two `from_raw_os_error(21)` / `(13)` cases with their literal texts are `#[cfg(unix)]`; under `#[cfg(windows)]` instead: `from_raw_os_error(5)` (`ERROR_ACCESS_DENIED`, what reading a folder gives there), a folder → kind `Folder`, not a folder → kind `PermissionDenied`, each with text `err.to_string()` (the system's own wording); the `NotFound` and `InvalidData` cases run everywhere | (kind-first) the ending chosen by the error kind before the folder test, so a Windows folder gets the permission ending; (one-ending) every error but `NotFound` given the permission ending, the brief's draft U1a; (all-u1) every error given U1, draft 24; and a text taken from the `ErrorKind` (`permission denied`) instead of the error's own `Display` |
+| `cookie_read_real_files` | U1, U1a on Linux | `#[cfg(target_os = "linux")]` (the literal texts are Linux's). `read_or_failure`: a path under `CARGO_TARGET_TMPDIR` that does not exist → `CookieMissing`; a folder → kind `Folder`, text `Is a directory (os error 21)`; a file holding the bytes `ff fe` → kind `Other`, text `stream did not contain valid UTF-8` | a read through `std::fs::read` (bytes), which takes the `ff fe` file without an error |
 
 RED, `crates/refugium-node/tests/checks.rs`:
 
 | Test | Pins | Expected | Catches |
 |---|---|---|---|
 | `check_1_cookie_missing_u1` | CHK-1, U1, N3 | no file at the Cookie file path `<p>`: Node not reachable, reason U1 with path `<p>`; the state text is U1's whole text with `<p>`: "Refugium cannot reach Bitcoin Core: there is no cookie file at <path>. If Bitcoin Core is not running on signet, start it with `-signet` and `-server`, then press Retry. If it is running on signet but was started without `-server` (the Bitcoin Core app needs `-server`, `server=1` in its `bitcoin.conf`, or its option "Enable RPC server"), restart it with that, then press Retry. If it is running on signet with `-server`, it keeps its files in another folder: on the Node screen, put in Cookie file the file `signet/.cookie` inside the folder it was started with (its `-datadir`), or the file its `-rpccookiefile` names, then press Connect. A Bitcoin Core started with `-rpcpassword` writes no cookie file, and Refugium signs in with the cookie file only in this version." and nothing after it; the fake HTTP server receives no request | draft 24's U1 text; U1's text inside the wrapper (it ends ". Press Retry when Bitcoin Core is running."); a Connect that sends `getnetworkinfo` with no cookie |
-| `check_1_cookie_unreadable_u1a` | CHK-1, U1a and its three endings | Cookie file a folder `<d>`: reason U1a, text "Refugium cannot reach Bitcoin Core: it cannot read the cookie file <d> (Is a directory (os error 21))." then "This is a folder: Cookie file needs the file `.cookie` in the `signet` folder inside the folder Bitcoin Core was started with (its `-datadir`). Put that file in Cookie file, then press Connect." after one space; Cookie file a file of bytes `ff fe`: the head with `(stream did not contain valid UTF-8)` then "Put in Cookie file the cookie file Bitcoin Core wrote, then press Connect."; through `ScriptedCore::cookie_error` with kind `PermissionDenied` and text `Permission denied (os error 13)` (a Connect on a `Node`): the head with that text, then "Run Refugium as the user that runs Bitcoin Core, then press Retry."; no request in any case | the brief's one ending for every error; the U1a text inside the wrapper |
+| `check_1_cookie_unreadable_u1a` | CHK-1, U1a and its three endings | Cookie file a folder `<d>`: reason U1a, text "Refugium cannot reach Bitcoin Core: it cannot read the cookie file <d> (<e>)." where `<e>` is `std::fs::read_to_string(&d).unwrap_err().to_string()` (on Linux `Is a directory (os error 21)`; the row compares with `<e>`, not a literal, so it holds on Windows too), then "This is a folder: Cookie file needs the file `.cookie` in the `signet` folder inside the folder Bitcoin Core was started with (its `-datadir`). Put that file in Cookie file, then press Connect." after one space; Cookie file a file of bytes `ff fe`: the head with `(stream did not contain valid UTF-8)` then "Put in Cookie file the cookie file Bitcoin Core wrote, then press Connect."; through `ScriptedCore::cookie_error` with kind `PermissionDenied` and text `Permission denied (os error 13)` (a Connect on a `Node`): the head with that text, then "Run Refugium as the user that runs Bitcoin Core, then press Retry."; no request in any case | the brief's one ending for every error; the U1a text inside the wrapper |
 
 RED, `crates/refugium-node/tests/replies.rs`:
 
@@ -430,11 +458,11 @@ RED, `crates/refugium-node/tests/remembered.rs` (new):
 | `remembered_file_format` | the file's first line; one path per line, as used | `render([/a, /b c, /é])` has lines (`str::lines`) `refugium cookie paths 1`, `/a`, `/b c`, `/é`; `parse(render(x)) == x` for that list | a path written quoted or escaped; the first line missing |
 | `remembered_bad_first_line` | a file that cannot be read, or a bad first line, holds no path | `parse` of `refugium cookie paths 2` then `/a` → empty; of an empty file → empty; of `/a` alone → empty; `FileStore::load` with no file → empty, and with `cookie-paths` a folder → empty; then a save of `[/p]` writes lines `refugium cookie paths 1`, `/p` (the bad file replaced) | a parser that skips the first line whatever it holds (gives `[/a]`) |
 | `remember_moves_to_top` | most recent first; moved to the top, added if absent; no two equal | `remember` on [/a, /b, /c] with /b → [/b, /a, /c]; on [/b, /a, /c] with /d → [/d, /b, /a, /c] | (append) the path added at the end; (no-dedupe) the path added at the top and kept below as well |
-| `remember_skips_unrememberable` | "A path that is not valid UTF-8, or that holds a line break, is not remembered."; D24-E32 (3): `\r` is a line break | `remember` with "/x\ny" → false, list [/a] unchanged; with "/x\ry" → false, unchanged; with the Unix path of bytes `/x` then `0xff` (`OsStr::from_bytes`) → false, unchanged | (no-skip) such a path remembered, which would break the file's lines; (lf-only-break) `\n` alone counted as a line break (a path with `\r` remembered, then read back without it) |
+| `remember_skips_unrememberable` | "A path that is not valid UTF-8, or that holds a line break, is not remembered."; D24-E32 (3): `\r` is a line break | `remember` with "/x\ny" → false, list [/a] unchanged; with "/x\ry" → false, unchanged; with the Unix path of bytes `/x` then `0xff` (`OsStr::from_bytes`) → false, unchanged; that non-UTF-8 case is `#[cfg(unix)]` (no Windows case: an `OsString` from ill-formed UTF-16 is not needed), the other two run everywhere | (no-skip) such a path remembered, which would break the file's lines; (lf-only-break) `\n` alone counted as a line break (a path with `\r` remembered, then read back without it) |
 | `remembered_file_details` | D24-E32 (3): the lines written and read | `parse(b"refugium cookie paths 1\r\n/a\r\n\r\n/b\r\n/a\r\n/x\ry\r\n/c")` → [/a, /b, /c] (CRLF ends read as line ends, the blank line, the second /a and `/x\ry` skipped, `/c` read with no line end); `parse(b"refugium cookie paths 1\n/a\n/\xff\n")` → no path (not UTF-8: a file that cannot be read); `render([/a, /b])` is exactly `refugium cookie paths 1\n/a\n/b\n`; `FileStore::load` of a `cookie-paths` holding `refugium cookie paths 1\r\n/a\r\n/b\r\n` → [/a, /b] | (lf-only) lines split at `\n` alone (the first line keeps its `\r` and the file holds no path); (keep-blank) a blank line read as a path; (keep-dupes) the second /a kept; (keep-cr-line) `/x\ry` read as a path; (need-final-lf) a last line with no line end dropped (/c lost); (skip-bad-line) the line that is not UTF-8 skipped and /a kept; (no-final-lf) `render` without the last line's `\n` |
 | `file_store_writes_tmp_then_renames` | the folder created; `.tmp` beside it, then a rename | `FileStore::new(<tmp>/missing/refugium)`: `save([/p])` creates the folder; `cookie-paths` holds the lines `refugium cookie paths 1`, `/p`; no `cookie-paths.tmp` is left; then with `cookie-paths.tmp` made a folder, `save([/q, /p])` returns an error and `cookie-paths` still holds `/p` alone; after the first save the folder holds `cookie-paths` alone (no lock file, no `.tmp`) | a store that writes `cookie-paths` in place (it would hold /q); one that does not create the folder |
 | `default_prefers_remembered_existing` | the Cookie file default's order | `default_cookie_file_remembered` on Linux with `HOME` `/h` (system path `S` = `/h/.bitcoin/signet/.cookie`) and remembered [/r1, /r2]: /r2 and `S` exist → /r2; only `S` exists → `S`; nothing exists → /r1; nothing remembered and nothing exists → `S` | (system-first) draft 24's order, the system path before a remembered one; (ignore-existence) the most recent remembered path whether it exists or not; (no-remembered-fallback) the system rule when every remembered path is missing |
-| `node_remembers_on_synced` | "When a Connect gives Synced (row N2; the start-up try too), its path moves to the top" | a `Node` with `load_remembered([/a])`, the field resolving to /b: the start-up try Synced → `remembered()` [/b, /a], `remembered_changed` true; a Connect with the field edited to /c giving Node not reachable (U2) → unchanged, false; a Connect with /a Synced → [/a, /b], true; a Connect started with /b, the field edited to /z while it runs, Synced → /b at the top, not /z | remembering after every Connect; not remembering the start-up try; the path read from the field at the end and not the Connect's own |
+| `node_remembers_on_synced` | "When a Connect gives Synced (row N2; the start-up try too), its path moves to the top" | a `Node` with `load_remembered([/a])`, the field resolving to /b: the start-up try Synced → `remembered()` [/b, /a], `save_remembered` true; a Connect with the field edited to /c giving Node not reachable (U2) → unchanged, false; a Connect with /a Synced → [/a, /b], true; a second Synced Connect with /a while /a is at the top → list unchanged, `save_remembered` true; a Connect started with /b, the field edited to /z while it runs, Synced → /b at the top, not /z | (every-connect) remembering after every Connect; (save-on-change) a save only when the list changed (the second /a Connect saves nothing; review r1 I-6); not remembering the start-up try; the path read from the field at the end and not the Connect's own |
 | `first_run_line_rule` | "The first-run line." | `first_run_line()` after the start-up try: nothing remembered at start, reason U1 → the line "Refugium needs your Bitcoin Core node, running on signet on this computer. It did not find the node's cookie file where Bitcoin Core keeps it by default."; reason U1a → none; reason U2 → none; something remembered at start, U1 → none; nothing remembered, Synced → none; and once shown, `begin_connect` → none, also when that Connect gives U1 again | (any-not-reachable) the line for every Node not reachable reason; (ignore-remembered) the line though a path was remembered at start; a line kept after a Retry |
 | `remembered_rows_and_use` | the list's rows; "Use this file" is an edit; "Forget" | `load_remembered([/a, /b, /c])`, field /a → `remembered_rows()` [/b, /c]; `use_cookie_path(/c)` → field `/c`, rows [/a, /b], and a later `begin_connect` whose resolve gives /zzz uses /c; `forget_cookie_path(/b)` → true, list [/a, /c]; `forget_cookie_path(/nope)` → false | rows that include the field's path; "Use this file" not counted as an edit (the next Connect re-resolves) |
 
@@ -471,7 +499,9 @@ and place, models` (item 5 closes at S4b).
 ### S4a. The Node form's layout and the status bar (D24-E13, D24-E14)
 
 D24-E32 (19) gives the "Network: signet" line a note's look (Plex Sans, `body-min`,
-`text-muted`; `round_blocks_keep_their_look` reads it at S5a). Spec: §4.2.1 "Layout",
+`text-muted`; `round_blocks_keep_their_look` reads it at S5a). At S4a it is a plain
+`Text` with that look and the id `node-network`; S5a's GREEN makes it a
+`SelectableText` (review r1 I-2; S4b says the same of the other two). Spec: §4.2.1 "Layout",
 the challenge's paragraph, "Node not reachable"'s status-bar clause, the status bar's sentences after the node states table, §12.1 row E18.
 
 RED, `crates/mr-gui/tests/node_screen.rs`:
@@ -490,7 +520,7 @@ RED, `crates/mr-gui/tests/round_screens.rs`:
 |---|---|---|---|
 | `status_bar_name_only_on_node_form` | E14: the name only on the Node screen and Restore step 1; text and Retry elsewhere | Node not reachable (U2) and Wrong network, each: on the Node screen and on Restore step 1 the status bar's texts are the name, "Signet" and the tagline, no state text, no Retry; on Restore step 2, the start screen, Create step 4 and Balance: the name, the text once and one Retry; Synced and Not connected: the name only everywhere | (route-only) the name only on all of Restore (step 2 then shows no Retry); (node-only) the name only on the Node screen alone (Restore step 1 repeats the text, review r1 I-2); (draft) the text and Retry everywhere, W-33 |
 | `fold_i1_status_bar_not_reachable_text_and_retry` | (rewritten) as "Existing tests" G4 | its "Node" and "Restore" cases expect the name only; a "Restore step 2" case expects the text and Retry | |
-| `fold_i1_status_bar_every_retry_state_text_and_retry` | (rewritten) as "Existing tests" G4 | its "Node" case expects the name only | |
+| `fold_i1_status_bar_every_retry_state_text_and_retry` | (rewritten) as "Existing tests" G4 | its "Node" case expects the name only; in its second loop each state's window is first checked on the Node screen (route `Node`, the name and not the text, no Retry), then `to_start` and the existing size loop runs on the start screen | |
 
 Build mutants (S4a GREEN): `NodeColumn` with `max-width: 720px` and no set width
 (`node_form_column_width_set` fails at 1890 before a Connect); the U1 text block with
@@ -509,8 +539,16 @@ parts that exist).
 
 ### S4b. Connected, and Continue to <place> (D24-E16)
 
-Cites D24-E32 (1), (2) and (4). Spec: §4.2.1 "Connected". `ConnectedLine` is built
-with the look of D24-E32 (4) here, on `SelectableNotice` from S5a.
+Cites D24-E32 (1), (2) and (4). Spec: §4.2.1 "Connected". At S4b (review r1 I-2:
+`SelectableNotice` and `SelectableText`'s look properties arrive only at S5a's
+GREEN), `ConnectedLine` is an `ActionNotice`-shaped element: an `Icon` (`d` `M5
+12l5 5 9-10`, `stroke` `Theme.ice`, 14 px, x 0, y 2 px) and a `Text` from x 20 px
+(`font-family` `Theme.body`, `font-size` `Theme.body-size`, `color` `Theme.text`,
+`wrap: word-wrap`), the id `node-connected` on the element. Likewise S4a's
+`node-network` and S4c's `node-first-run` are plain `Text`s with their D24-E32 (19)
+look. S5a's GREEN converts all three to `SelectableNotice` / `SelectableText` with
+the same look; until then `node_form_selectable_blocks` is RED on them (S5a's RED
+message quotes that failure).
 
 RED, `crates/mr-gui/tests/node_screen.rs`:
 
@@ -543,7 +581,9 @@ Continue`, closes build impact 5.
 
 Cites D24-E32 (3) (the file's lines, built at S2), (19) (the first-run line's and the
 heading's look) and (20) (a row's layout). Spec: §4.2.1 "Remembered cookie files", "The
-first-run line"; §10.3 "This round".
+first-run line"; §10.3 "This round". The first-run line is a plain `Text` here, id
+`node-first-run`, with its D24-E32 (19) look; S5a's GREEN makes it a
+`SelectableText` (review r1 I-2).
 
 RED, `crates/mr-gui/tests/node_screen.rs`:
 
@@ -551,7 +591,7 @@ RED, `crates/mr-gui/tests/node_screen.rs`:
 |---|---|---|---|
 | `node_screen_remembered_list` | the list, its rows and buttons, their names, disabled while a job runs | `A` and `B` paths under `CARGO_TARGET_TMPDIR`, `A` an existing file, `B` not; a `MemoryStore` [A, B] set before the start-up try (the field resolves to A, the most recent that exists): under Cookie file, "Cookie files that worked before:" then one row, B, with buttons "Use this file" (accessible label "Use " then B) and "Forget" ("Forget " then B); "Use this file" → the field reads B, no Core call, the row now A; while Synced at A, the note "Not used until you press Connect." under Cookie file; "Forget" on A → no row and no heading, the store's last save [B], no Core call; while a Connect runs, both buttons disabled; each row (D24-E32 (20)): the path's block as wide as `NodeColumn` (0.5 px), both buttons' tops below the path's bottom, "Use this file" at the column's left edge (0.5 px) and left of "Forget" | rows that include the field's path; "Use this file" that starts a Connect; buttons named by their visible text only; (beside) the buttons beside the path |
 | `node_screen_first_run_line` | the first-run line on the form, until the next Connect starts | no store and a start-up try giving U1: the first-run line above "Network: signet", on the Node screen and on Restore step 1; Retry → gone as soon as the Connect starts (checked while it is held), and still gone after it gives U1 again | a line kept until a Synced Connect |
-| `node_screen_reads_store_once` | read once, before the start-up try; "says nothing" on a failed write | a `MemoryStore`: `loads()` is 1 after install, the start-up try and two Connects; each Synced Connect saves the list, a Connect giving Node not reachable saves nothing; with `fail_saves(true)`: the screen's texts are the same as with a store that saves (no new text), and the list in memory still has the new path on top | a load per Connect; a failed save shown to the holder |
+| `node_screen_reads_store_once` | read once, before the start-up try; "says nothing" on a failed write | a `MemoryStore`: `loads()` is 1 after install, the start-up try and two Connects; `saved().len()` is 3 after the start-up try and two Connects, all Synced at one path (each Synced Connect saves, the list moved or not, review r1 I-6), and a Connect giving Node not reachable then saves nothing (still 3); with `fail_saves(true)`: the screen's texts are the same as with a store that saves (no new text), and the list in memory still has the new path on top | a load per Connect; a failed save shown to the holder; a save only when the list moved (`saved().len()` 1) |
 | `node_form_order` | (rewritten in this RED) the first-run line and the list in the order | as its S4b row, with the first-run line's case and the list between Cookie file and Connect | |
 
 RED, `crates/refugium-view/tests/rescan_offer.rs`:
@@ -564,17 +604,22 @@ Build mutants (S4c GREEN): `remembered_rows` returning the whole list, and the r
 `HorizontalLayout` with the buttons beside the path (`node_screen_remembered_list`,
 each alone); the first-run flag cleared at the end of a Connect
 instead of its start (`node_screen_first_run_line`); `load` called in each Connect's
-start (`node_screen_reads_store_once`).
+start, and the save made only when the list moved (`node_screen_reads_store_once`,
+each alone); `config_dir` giving a folder of its own, `~/.refugium`
+(`config_dir_is_the_scan_records_folder`).
 
 Filter: `cargo nextest run --locked --workspace -E 'test(=node_screen_remembered_list) | test(=node_screen_first_run_line) | test(=node_screen_reads_store_once) | test(=node_form_order) | test(=config_dir_is_the_scan_records_folder)'` (5 rows).
 
-GREEN also wires `child.rs` as "Names" says. Commits: `RED(S4c): remembered cookie
+GREEN also wires `child.rs`, and `node_screen`'s Cookie file default through the remembered list (`resolve_default(remembered)`, review r1 I-1), as "Names" says. Commits: `RED(S4c): remembered cookie
 files on screen`; `GREEN(S4c): remembered cookie files on screen`, closes build impact 6.
 
 ### S5a. Selectable blocks: the parts, the Node form and the status bar (D24-E30)
 
 Cites D24-E32 (4), (5), (6) and (19). Spec: §5.5 "Selectable text", "Mouse selection on
-a page that scrolls"; the framework row "§5.5 keyboard operation".
+a page that scrolls"; the framework row "§5.5 keyboard operation". The RED commit
+adds `SelectableHarness` with today's parts and the `SelectableNotice` stub ("Names",
+`ui/round/harness.slint`), so every row below compiles at RED; the guard rows are
+listed after the Build mutants.
 
 RED, `crates/mr-gui/tests/selection_paste.rs` (new, its own binary and platform):
 
@@ -586,21 +631,21 @@ RED, `crates/mr-gui/tests/selectable_drag.rs` (new, mock time):
 
 | Test | Pins | Expected | Catches |
 |---|---|---|---|
-| `selectable_text_quick_drag_pans` | "a press on a block that moves more than 8 px … within half a second … pans the page and selects nothing" | `SelectableHarness`, `tall`: a left press on the block, a move 40 px up after 50 ms, a release: `page-y` changed, `anchor` equals `cursor` | a page with `mouse-drag-pan-enabled: false` (P-18b's alternative: the drag selects) |
+| `selectable_text_quick_drag_pans` | "a press on a block that moves more than 8 px … within half a second … pans the page and selects nothing" | `SelectableHarness`, `tall`: a left press on the block, a move 40 px up after 50 ms, a release: `page-y` changed, `anchor` equals `cursor` | a page with `mouse-drag-pan-enabled: false` (P-18b's alternative: the drag selects); a guard row (see below) |
 | `selectable_text_held_drag_selects` | "A press held still for half a second and then dragged selects" | the same press, 600 ms of mock time, then the 40 px move and a release: `page-y` unchanged, `anchor` differs from `cursor` | a block that cannot take a press (an overlay `TouchArea` over it) |
 | `selectable_text_drag_selects_on_still_page` | "On a page that cannot scroll, press and drag selects at once" | `tall` false: a press, a 40 px move after 50 ms: `anchor` differs from `cursor` | a page whose content is taller than its view by mistake (the press waits) |
 | `selectable_text_click_word_and_paragraph` | double-click a word, triple-click a paragraph | a block holding "alpha beta\ngamma": a double click on "beta" → the selection is `beta`; a triple click → `alpha beta` | a block with `enabled: false` (no selection at all) |
 | `selectable_text_keyboard_select_all_copy` | "Tab to the block, then the system's select-all and copy keys" | Tab to the block holding two lines, Ctrl+A, Ctrl+C: the default clipboard holds both lines, joined by "\n" | one block per line (the clipboard holds one line) |
-| `selectable_text_wheel_scrolls_page` | "the mouse wheel over a block scrolls the page as it does anywhere else" | `tall`: a wheel event of 40 px over the block and one over the page beside it move `page-y` by the same amount | a block in its own `Flickable` (the wheel is taken) |
+| `selectable_text_wheel_scrolls_page` | "the mouse wheel over a block scrolls the page as it does anywhere else" | `tall`: a wheel event of 40 px over the block and one over the page beside it move `page-y` by the same amount | a block in its own scrollable `Flickable` (the wheel is taken; a `Flickable` that cannot scroll passes the wheel on, `items/flickable.rs` L469-477) |
 | `selectable_text_shift_arrow_selects` | D24-E32 (6): the cursor shows, and Shift and the arrow keys select from it | `SelectableHarness`: Tab to the first `SelectableText`, holding "alpha beta" (`anchor` and `cursor` 0: a read-only `TextInput` selects nothing on Tab, `items/text.rs` L1236-1247), then Shift+Right twice → `anchor` 0, `cursor` 2; and a source read: no `.slint` file under `crates/mr-gui/ui/` sets `text-cursor-width` | (hidden-cursor) a block with `text-cursor-width: 0px`; a block whose `key-pressed` takes the arrow keys |
-| `selectable_text_tab_leaves_block` | "Tab and Shift+Tab leave a focused block like any control" | with a button before and after the block: Tab from the block focuses the next button; Shift+Tab from it the one before | a block wrapped in a `FocusScope` that accepts Tab |
+| `selectable_text_tab_leaves_block` | "Tab and Shift+Tab leave a focused block like any control" | with a button before and after the block: Tab from the block focuses the next button; Shift+Tab from it the one before | a block wrapped in a `FocusScope` whose `capture-key-pressed` accepts Tab |
 | `no_page_sets_mouse_drag_pan` | "No page sets `mouse-drag-pan-enabled`." | no `.slint` file under `crates/mr-gui/ui/` holds `mouse-drag-pan-enabled` | P-18b's alternative written into a page |
 
 RED, `crates/mr-gui/tests/node_screen.rs`:
 
 | Test | Pins | Expected | Catches |
 |---|---|---|---|
-| `node_form_selectable_blocks` | "On the Node form … the selectable blocks are exactly" | the read-only `TextInput`s inside `NodeColumn`, by text, in four states (Not connected; U1 at the start-up try with a store holding two paths and the Port field emptied; Synced with Show details open; Tip old): exactly Address's value `127.0.0.1`, Sign in with's value `Cookie file`, `Network: signet`, the first-run line, Port's refusal `Port: from 1 to 65535.`, each remembered path, the state's text, the Connected line and the challenge line, each where it shows; "Not used until you press Connect." and the running job's line are plain `Text` | a field note or the job line made a block; a block per line |
+| `node_form_selectable_blocks` | "On the Node form … the selectable blocks are exactly" | the read-only `TextInput`s inside `NodeColumn`, by text, in four states (review r1 I-5): Not connected with a `MemoryStore` [A, B], A an existing file under `CARGO_TARGET_TMPDIR` and B not (the field resolves to A; B's row shows); U1 at the start-up try with no store and the Port field then emptied (the first-run line, Port's refusal and the state's text show); Synced with Show details open; Tip old: exactly Address's value `127.0.0.1`, Sign in with's value `Cookie file`, `Network: signet`, the first-run line, Port's refusal `Port: from 1 to 65535.`, each remembered path, the state's text, the Connected line and the challenge line, each where it shows; "Not used until you press Connect." and the running job's line are plain `Text` | a field note or the job line made a block; a block per line; (first-run-text) the first-run line a plain `Text` |
 | `node_screen_keeps_focused_block_in_view` | "The page scrolls to keep a focused block in view" | the Node screen at 1440 x 560, Synced, Show details open: Tab to each block in turn; each one's focus ring lies between the header's bottom and the status bar's top | `NodeScreen` left a plain `Flickable` (Slint scrolls a focused item only flush with the edge, cutting its ring: walk 1 I-1) |
 
 RED, `crates/mr-gui/tests/round_screens.rs`:
@@ -620,7 +665,24 @@ reports that the row is weaker than planned and STOPs); the state name a
 `SelectableText`, and the `Footer`'s block with `in-page: true`
 (`status_bar_state_text_block`, each alone); `ConnectedLine` with the warning path
 (`round_blocks_keep_their_look`); `text-cursor-width: 0px` on `SelectableText`
-(`selectable_text_shift_arrow_selects`).
+(`selectable_text_shift_arrow_selects`); the first-run line a plain `Text`
+(`node_form_selectable_blocks`, review r1 I-5). And, each alone (review r1 I-7): an
+overlay `TouchArea` over `SelectableText`'s input (`selectable_text_held_drag_selects`,
+`selectable_text_drag_selects_on_still_page`); `enabled: false` on its `TextInput`
+(`selectable_text_click_word_and_paragraph`); the harness's two-line block as two
+`SelectableText`s (`selectable_text_keyboard_select_all_copy`); `SelectableText`
+inside its own `Flickable` whose `viewport-height` is twice its height
+(`selectable_text_wheel_scrolls_page`); a `FocusScope` around the input whose
+`capture-key-pressed` accepts Tab (`selectable_text_tab_leaves_block`).
+
+Guard rows (review r1 I-7): today's `SelectableText` already gives what
+`selectable_text_held_drag_selects`, `selectable_text_drag_selects_on_still_page`,
+`selectable_text_click_word_and_paragraph`, `selectable_text_keyboard_select_all_copy`,
+`selectable_text_wheel_scrolls_page`, `selectable_text_shift_arrow_selects`,
+`selectable_text_tab_leaves_block`, `selectable_text_quick_drag_pans` and
+`no_page_sets_mouse_drag_pan` assert. They compile at RED (the harness is in the RED
+commit, "Names") and may pass there; the RED message lists them as guard rows, and
+the Build mutants above are what show each can fail.
 
 Filter: `cargo nextest run --locked -p mr-gui -E 'test(=selectable_text_middle_click_keeps_value) | test(=selectable_text_quick_drag_pans) | test(=selectable_text_held_drag_selects) | test(=selectable_text_drag_selects_on_still_page) | test(=selectable_text_click_word_and_paragraph) | test(=selectable_text_keyboard_select_all_copy) | test(=selectable_text_wheel_scrolls_page) | test(=selectable_text_shift_arrow_selects) | test(=selectable_text_tab_leaves_block) | test(=no_page_sets_mouse_drag_pan) | test(=node_form_selectable_blocks) | test(=node_screen_keeps_focused_block_in_view) | test(=status_bar_state_text_block) | test(=round_blocks_keep_their_look)'` (14 rows).
 
@@ -866,7 +928,9 @@ before the PR leaves draft. A red gate is a blocking finding.
   D24-E32, and this plan. Work in one worktree, never under `/tmp`; target dirs off `/tmp`.
 - Steps in order: S1, S2, S3, S4a, S4b, S4c, S5a, S5b, S6. RED then GREEN; the RED
   commit's rows fail for the reason their Catches cell gives (quote one failure line
-  per row in the RED commit message).
+  per row in the RED commit message), except a step's listed guard rows (S5a), which
+  may pass at RED; the RED message names them, and their Build mutants at GREEN are
+  what show each can fail.
 - STOP and report (to `design/agent-reports/walk2-pr1-stop-<n>.md`, then wait) on:
   an open point not ruled when its step starts; any point the spec leaves open that is
   not listed; an existing test outside "Existing tests it contradicts" that fails; a
@@ -882,12 +946,13 @@ before the PR leaves draft. A red gate is a blocking finding.
 
 `scripts/plan-gate-walk2-pr1.sh` (from the repo root) runs `python3
 scripts/plan-walk2-pr1-check.py check` (coverage, build impact, PROVISIONAL items,
-existing tests, the inventory, row names, mutants, quoted texts, and D24-E32: its
-items (1) to (20) in the spec, every item the plan cites and the open points' items;
+existing tests, the inventory, row names, mutants, screen mutants (every RED row
+of a step with a "Build mutants" list is named in it, review r1 I-7), quoted texts,
+and D24-E32: its items (1) to (20) in the spec, every item the plan cites and the open points' items;
 its header lists each), `bash ci/code-docs-check.sh`, `bash
 ci/run-decision-test.sh`, every step's filter line through `cargo nextest list` (it
 must parse, and match exactly the rows the plan marks "rewritten" that exist in the
-tree today), and its red proofs: the checker on six broken copies of the plan and the
+tree today), and its red proofs: the checker on nine broken copies of the plan and the
 coverage map, each exiting 1 with the failure it must name, and a broken filter
 expression, which nextest must refuse. The coverage map is `design/PLAN_walk2_pr1-coverage.tsv`
 (file, section, spec quote, row or owner tag). What it does not cover is printed as
