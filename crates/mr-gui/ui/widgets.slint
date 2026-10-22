@@ -103,6 +103,11 @@ export component IceButton inherits Rectangle {
     in property <bool> icon-only: false;
     in property <bool> primary: false;
     in property <bool> amber: false;
+    // Spoken in place of `label` when not empty ("Use <path>", D24-E17).
+    in property <string> spoken;
+    // A button that shows or hides a part ("Show details", D24-E13).
+    in property <bool> expandable: false;
+    in property <bool> expanded: false;
     // Plan lane D23 (D23-2): a disabled button draws dimmed and does nothing.
     in property <bool> enabled: true;
     callback clicked;
@@ -118,8 +123,10 @@ export component IceButton inherits Rectangle {
     border-color: Theme.control-edge;
     opacity: root.enabled ? 1 : 0.5;
     accessible-role: button;
-    accessible-label: root.label;
+    accessible-label: root.spoken != "" ? root.spoken : root.label;
     accessible-enabled: root.enabled;
+    accessible-expandable: root.expandable;
+    accessible-expanded: root.expanded;
     accessible-action-default => { if (root.enabled) { root.clicked(); } }
     forward-focus: focus;
     focus := FocusScope {

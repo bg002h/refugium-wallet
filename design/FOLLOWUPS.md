@@ -1228,9 +1228,9 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: owed-to-build (each item below; each closes with its GREEN commit)
 - Owning phase: walk-2 PR 1's build
 - Source: `design/SPEC_ui_refugium_wallet.md` header, "Build impact (walk-2 PR 1)"; `design/agent-reports/walk2-pr1-spec-author.md`.
-- 1 [D24-E13] (owed-to-build): the Node form's set column width (720 px, or the given width when less), centred, wrapping with long words broken anywhere, and the order of §4.2.1 "Layout"; Restore step 1's form alike.
-- 2 [D24-E13] (owed-to-build): the "Network: signet" line and the signet challenge under the Node form's "Show details" (expandable, closed at start, kept for the session).
-- 3 [D24-E14] (owed-to-build): the status bar shows only the state's name while the Node screen or Restore step 1 is shown (review r1 I-2); elsewhere every Retry state's text and Retry, as now.
+- 1 [D24-E13] (closed (GREEN(S4a); sha filled at S6)): the Node form's set column width (720 px, or the given width when less), centred, wrapping with long words broken anywhere, and the order of §4.2.1 "Layout"; Restore step 1's form alike.
+- 2 [D24-E13] (closed (GREEN(S4a); sha filled at S6)): the "Network: signet" line and the signet challenge under the Node form's "Show details" (expandable, closed at start, kept for the session).
+- 3 [D24-E14] (closed (GREEN(S4a); sha filled at S6)): the status bar shows only the state's name while the Node screen or Restore step 1 is shown (review r1 I-2); elsewhere every Retry state's text and Retry, as now.
 - 4 [D24-E15] (closed (GREEN(S1); sha filled at S6)): reasons U1 (not found) and U1a (any other read error; folder, permission and other endings) at check 1 and row R12, with their whole texts; the existing U1 text pins updated in the same commits.
 - 5 [D24-E16] (owed-to-build): the Connected line, "Continue to <place>" with the place the Node screen opened from, its focus after a Synced Connect on the Node screen, Connect drawn secondary while Synced; Restore step 1 shows the line without the button.
 - 6 [D24-E17] (owed-to-build): `cookie-paths` in the config folder (read once at start, remember on Synced with `.tmp` and rename, forget), the Cookie file default's order, the Node form's list and the first-run line; tests point the config folder away from the real one.

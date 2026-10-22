@@ -1,6 +1,7 @@
 // The Node screen (plan lane D23, D23-2; UI §4.2.1 "Screen 'Node'"): the
 // fields, Connect, the node state's text and Retry, the running job's line,
-// "Not used until you press Connect." and the signet challenge line. Every
+// "Not used until you press Connect." and, under "Show details", the signet
+// challenge line. Every
 // rule and text is refugium-node's (src/node_screen.rs sets NodeBridge);
 // this screen only shows it and forwards the holder's actions.
 import { Theme } from "../theme.slint";
@@ -31,6 +32,9 @@ export global NodeBridge {
     in property <string> port-note;
     in property <string> cookie-note;
     in property <string> challenge;
+    // "Show details", open or closed: one state for the session, shared by
+    // the Node screen and Restore step 1 (UI §4.2.1 "Layout", R-2).
+    in-out property <bool> details-open: false;
     // The network band: "Signet" on every screen this round (UI §6).
     in property <string> band;
     callback connect();
@@ -66,6 +70,8 @@ component Note inherits Text {
     font-size: Theme.body-min;
     color: Theme.text-muted;
     wrap: word-wrap;
+    // A long word breaks anywhere inside the Node form's column (D24-E13).
+    min-width: 0px;
 }
 
 // The Node screen's opener on a screen that needs the node, shown while the
@@ -98,72 +104,117 @@ export component NodeActions inherits HorizontalLayout {
 // The Node screen's form, without its scrolling: Restore's step 1 shows it
 // in Restore's page, under the stacked step rail on a narrow window (walk1
 // N-8).
-// The Node form's column (UI §4.2.1 "Layout").
-component NodeColumn inherits VerticalLayout { }
+// The Node form's column (UI §4.2.1 "Layout", D24-E13): its parts top to
+// bottom, each filling its width. NodeForm sets its width.
+component NodeColumn inherits Rectangle {
+    VerticalLayout {
+        spacing: 20px;
+        @children
+    }
+}
 
-export component NodeForm inherits VerticalLayout {
-    alignment: start;
+// "Show details" (UI §4.2.1 "Layout", D24-E13; PROVISIONAL P-4): a button
+// spoken as one that can expand, "Hide details" while expanded, with the
+// signet challenge line under it. Its state is NodeBridge.details-open, one
+// for the session (the Node screen and Restore step 1 share it, R-2); it
+// makes no call.
+component ShowDetails inherits VerticalLayout {
+    spacing: 12px;
     HorizontalLayout {
-        alignment: center;
-        NodeColumn {
-            max-width: 720px;
-            spacing: 20px;
-            Heading { text: "Node"; font-size: 30px; }
-            ShownValue { label: "Address"; value: "127.0.0.1"; }
-            VerticalLayout {
-                spacing: 6px;
-                GuardedField {
-                    label: "Port";
-                    text <=> NodeBridge.port;
-                    enabled: !NodeBridge.job-running;
-                    edited(t) => { NodeBridge.edit-port(t); }
-                }
-                if NodeBridge.port-refusal != "": Note { text: NodeBridge.port-refusal; }
-                if NodeBridge.port-note != "": Note { text: NodeBridge.port-note; }
+        alignment: start;
+        IceButton {
+            label: NodeBridge.details-open ? "Hide details" : "Show details";
+            expandable: true;
+            expanded: NodeBridge.details-open;
+            clicked => { NodeBridge.details-open = !NodeBridge.details-open; }
+        }
+    }
+    if NodeBridge.details-open: Note { text: NodeBridge.challenge; }
+}
+
+// The Node screen's form, without its scrolling: Restore's step 1 shows it
+// in Restore's page, under the stacked step rail on a narrow window (walk1
+// N-8). Its column is centred in the width the form is given, 720 px wide or
+// that whole width when it is less: set, never taken from its content, so it
+// is the same before and after a Connect (D24-E13, W-2). Every text in it
+// has no minimum width, so a long word (a path, a hex string) breaks
+// anywhere rather than widen the column.
+export component NodeForm inherits Rectangle {
+    min-width: 0px;
+    min-height: col.min-height;
+    preferred-height: col.preferred-height;
+    col := NodeColumn {
+        x: (root.width - self.width) / 2;
+        y: 0px;
+        width: min(720px, root.width);
+        height: root.height;
+        Heading { text: "Node"; font-size: 30px; min-width: 0px; }
+        // PROVISIONAL P-4; a note's look (D24-E32 (19)).
+        node-network := Text {
+            text: "Network: signet";
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
+            wrap: word-wrap;
+            min-width: 0px;
+        }
+        ShownValue { label: "Address"; value: "127.0.0.1"; }
+        VerticalLayout {
+            spacing: 6px;
+            GuardedField {
+                label: "Port";
+                text <=> NodeBridge.port;
+                enabled: !NodeBridge.job-running;
+                edited(t) => { NodeBridge.edit-port(t); }
             }
-            ShownValue { label: "Sign in with"; value: "Cookie file"; }
-            VerticalLayout {
-                spacing: 6px;
-                GuardedField {
-                    label: "Cookie file";
-                    text <=> NodeBridge.cookie-file;
-                    enabled: !NodeBridge.job-running;
-                    edited(t) => { NodeBridge.edit-cookie(t); }
-                }
-                if NodeBridge.cookie-note != "": Note { text: NodeBridge.cookie-note; }
+            if NodeBridge.port-refusal != "": Note { text: NodeBridge.port-refusal; }
+            if NodeBridge.port-note != "": Note { text: NodeBridge.port-note; }
+        }
+        ShownValue { label: "Sign in with"; value: "Cookie file"; }
+        VerticalLayout {
+            spacing: 6px;
+            GuardedField {
+                label: "Cookie file";
+                text <=> NodeBridge.cookie-file;
+                enabled: !NodeBridge.job-running;
+                edited(t) => { NodeBridge.edit-cookie(t); }
             }
-            if NodeBridge.challenge != "": Note { text: NodeBridge.challenge; }
-            HorizontalLayout {
-                alignment: start;
-                spacing: 16px;
-                IceButton {
-                    label: "Connect";
-                    primary: true;
-                    enabled: NodeBridge.can-connect;
-                    clicked => { NodeBridge.connect(); }
-                }
-                if NodeBridge.job-running: Text {
-                    text: NodeBridge.job-line;
-                    font-family: Theme.body;
-                    font-size: Theme.body-size;
-                    color: Theme.text;
-                    vertical-alignment: center;
-                    wrap: word-wrap;
-                }
+            if NodeBridge.cookie-note != "": Note { text: NodeBridge.cookie-note; }
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 16px;
+            IceButton {
+                label: "Connect";
+                primary: true;
+                enabled: NodeBridge.can-connect;
+                clicked => { NodeBridge.connect(); }
             }
-            if NodeBridge.state-text != "": ActionNotice {
-                text: NodeBridge.state-text;
+            if NodeBridge.job-running: Text {
+                text: NodeBridge.job-line;
+                font-family: Theme.body;
                 font-size: Theme.body-size;
-            }
-            if NodeBridge.show-retry: HorizontalLayout {
-                alignment: start;
-                IceButton {
-                    label: "Retry";
-                    enabled: NodeBridge.can-connect;
-                    clicked => { NodeBridge.connect(); }
-                }
+                color: Theme.text;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                min-width: 0px;
+                horizontal-stretch: 1;
             }
         }
+        if NodeBridge.state-text != "": ActionNotice {
+            text: NodeBridge.state-text;
+            font-size: Theme.body-size;
+            min-width: 0px;
+        }
+        if NodeBridge.show-retry: HorizontalLayout {
+            alignment: start;
+            IceButton {
+                label: "Retry";
+                enabled: NodeBridge.can-connect;
+                clicked => { NodeBridge.connect(); }
+            }
+        }
+        if NodeBridge.challenge != "": ShowDetails { }
     }
 }
 

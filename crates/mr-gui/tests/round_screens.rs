@@ -1987,7 +1987,7 @@ fn fold_i1_status_bar_every_retry_state_text_and_retry() {
             "{name} on the Node screen: the name in {texts:?}"
         );
         assert!(
-            !texts.iter().any(|t| *t == text),
+            !texts.contains(&text),
             "{name} on the Node screen: the text in {texts:?}"
         );
         assert!(
