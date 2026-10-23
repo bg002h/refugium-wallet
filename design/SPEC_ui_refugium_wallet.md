@@ -287,10 +287,9 @@
 > `ui-spec-d24-r1-create-balance-send-deferred-minors`).
 > **Draft 24 erratum D24-E1** (Brian's ruling MR-1, 2026-10-19, from the GUI plan's
 > Mint rulings fold; record `design/agent-reports/gui-plan-d24-mint-rulings.md`).
-> Draft 24 stays frozen; D24-E1 to D24-E19, D24-E21 to D24-E24, D24-E25's first-word
-> checks, D24-E30, D24-E32 and D24-E33 are its only changes, each marked in the text with its id
-> (D24-E20, the rest of D24-E25, D24-E26 to D24-E29 and D24-E31 are reserved for the later
-> signet walk 2 fix PRs and are not written yet):
+> Draft 24 stays frozen; D24-E1 to D24-E30, D24-E32 and D24-E33 are its only changes, each
+> marked in the text with its id (D24-E31 is reserved for the last signet walk 2 fix PR and
+> is not written yet):
 > D24-E1 (MR-1; §8.3 "Consents at step 4", §4.2.1 "No background watching" and "One
 > Core job at a time"): a consent tick at step 4 runs a Mint job, never a bare
 > `api::create` call. Why: Brian ruled that the tick that leads to `api::create` runs
@@ -839,6 +838,81 @@
 > 6. D24-E24: step 3's seat blocks with their paths, the key-record text, "Other Refugium
 >    cards" and its tick, the path call always attesting, Mint's other-cards wait.
 > 7. D24-E25: step 4's first-word ticks, kept per letter, and Mint's wait for them.
+> **Signet walk 2, PR 3 (plain summaries): errata D24-E20, D24-E25's summary and D24-E26 to
+> D24-E29** (the third of the PRs in series, Brian 2026-10-21; W-38's D24-E31 is the last,
+> separate PR; record `design/agent-reports/walk2-pr3-spec-author.md`, brief
+> `design/agent-reports/walk2-fix-spec-brief.md`; findings W-6, W-21, W-24 to W-26, W-29,
+> W-30, the showing part of W-31, and W-39 to W-41). Texts marked PROVISIONAL owed-to-brian
+> are the author's recommendation, not yet ruled (FOLLOWUPS `walk2-fix-provisional`, items
+> P-7b, P-14 to P-17, P-18d, P-20 and P-22 to P-24; P-24 from review r1's fold,
+> `design/agent-reports/walk2-pr3-spec-r1-fold.md`). W-14 and the choice of the heir's deadline
+> (W-31) are design questions and are not written. The look is the approved concept's
+> (canvas `project/Plates.dc.html` for step 5), departing from it only where §5.1, §5.2 and
+> §5.5 set a floor or Slint 1.18.1 has no means.
+> D24-E20 (W-6, W-21, W-26, W-41; §8's first paragraph, §4.1.1 "Showing an `Outcome`", §8.3
+> "Step 1's cards", "The path for each seat", "What step 4 shows from the `Outcome`"):
+> Create's screens may add a plain summary built from the holder's inputs, the minted card's
+> fields, the library's wording and mr's lines of the fixed forms §8.3 names, never in place of
+> mr's text, which stays complete one press away under "Show details". Why: steps 1, 3 and 4
+> showed mr's text as their main content, which the holder could not read as an answer (W-6,
+> W-21, W-26).
+> D24-E25, the summary before Mint (W-24 and the showing part of W-31; §8.3 "The summary
+> before Mint", "First-word checks"): step 4 shows "What Mint makes" before Mint. Why: Mint
+> was pressed with nothing on step 4 saying what it would make (W-24), and the heir's opening
+> showed nowhere after step 1 (W-31).
+> D24-E26 (W-25; §8.3 "What step 4 shows from the `Outcome`", code 1): a refused Mint leads
+> with a plain line naming the step to correct. Why: a refusal showed only mr's line, with role
+> tokens and seat numbers the holder never typed (W-25).
+> D24-E27 (W-26, W-29, W-30, W-39, W-40 and the showing part of W-31; §8.3 "What step 4 shows
+> from the `Outcome`", Minted; "Minted's seat lines"): Minted shows "Card minted", who can
+> spend when, a to-do list in place of the amber seat lines, "Keep a copy", and mr's text under
+> "Show details" with a placeholder legend; the save dialog starts at
+> `kit-notes-<set id>.txt`. Why: Minted showed mr's whole printout, with every seat's line in
+> amber as if something had failed (W-26, W-29, W-30); what the saved file holds and where to
+> keep it went unsaid (W-39); every save proposed the same name (W-40).
+> D24-E28 (W-41; §8.3 "What step 5 shows", "The action bar", "Tokens, not names"; §5.2): step 5
+> shows one card per kit with its plates as tiles and a count, its notes behind a disclosure,
+> and "Save as text file…" in the bar. Why: step 5 was mr's kit lines verbatim, about a hundred
+> lines with no answer to "what does each person get" (W-41).
+> D24-E29 (W-21, W-39; §4.1.1 "Where mr names a flag"): on Create the legend lines name the
+> fields and kit notes that exist there. Why: "`--keys` is the field Plates and key records."
+> named a field Create does not have (W-21, W-39).
+> **Build impact (walk-2 PR 3)**, one FOLLOWUPS line each (`walk2-pr3-build-impact`,
+> status `owed-to-build`):
+> 1. D24-E20: the "Show details" disclosures of Create steps 1, 3, 4 and 5, each closed when
+>    Refugium starts and keeping its state for the session; every panel "What mr printed" of
+>    steps 3 and 4 inside one, with its legend lines.
+> 2. D24-E20 (W-6): step 1's cards without mr's description (their spoken description too);
+>    step 1's "Show details" with mr's names and descriptions and the heir-1 wait sentence.
+> 3. D24-E20 (W-21): step 3's path call panel, every line it printed, under "Show details" in
+>    place of mr's line under its heading; "Path: see Show details" for a seat mr's line gives
+>    no path for; step 3's other results without step 4's lead.
+> 4. D24-E25: step 4's "What Mint makes" with its Copy, before Mint and not while a card is
+>    Minted; the first-word checks under it (after the Minted section once a card is Minted).
+> 5. D24-E26: a refused Mint's lead, "mr refused to mint this card." and the five rows'
+>    texts, and "Correct it at step <n>, then press Mint again.", on a first Mint and on a
+>    re-Mint.
+> 6. D24-E27: the Minted section in its order (headline, set line, values, "Who can spend,
+>    and when", the to-do list in place of the amber seat lines and the Minted text,
+>    warnings without the set-end line, "Keep a copy", "Show details" with the placeholder
+>    legend), shown from the page's top when a Mint gives Minted.
+> 7. D24-E27: the save dialog's `kit-notes-<set id>.txt` and the "Saved to <path>." line.
+> 8. D24-E28: step 5's kit cards (title, role and token, tiles, the bag's outline and tag,
+>    the executor line, the count line, "Show this kit's notes"), the plate total, the mk1
+>    note, the closing checklist and mr's other lines behind disclosures, the end note, Save
+>    in step 5's bar; the "<token>: <name>" lines gone.
+> 9. D24-E29: Create's legend lines, before Minted and on Minted.
+> 10. D24-E25, D24-E27 (review r1 I-1, I-3): "What Mint makes"'s Key record column read from
+>     `KeyField::record()` (fingerprint, "mk1 plate", "entered (mr reads it at Mint)" or "not
+>     yet"); step 4's order before Minted (intro, "What Mint makes", first-word checks, node,
+>     working and job lines, consents and Guided consent text, then a code 1 or 2 result) and
+>     on Minted (the Minted section first, then the same parts, then "This Mint was refused").
+> 11. D24-E27 (review r1 I-2): the Mint request's tip (`height`, `time`) kept with the
+>     Minted card, read by the set line and "Who can spend, and when"; a refused re-Mint
+>     changes neither, nor the to-do list, "Keep a copy" or "Saved to".
+> 12. D24-E28 (review r2 I-1): a kit card's plate count beside its title and its count line
+>     in the singular when the kit holds one plate ("1 plate", "1 plate: "); the no-card line
+>     and that plate count not selectable blocks.
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -998,7 +1072,9 @@ closed. `ScriptedIo`'s `terminal_out` stays `false`, and its heir-file methods r
 (no request sets `heir_file`).
 
 **Showing an `Outcome`** (every call, the same way). Below the screen's own result,
-a panel titled "What mr printed" holds, in order and verbatim, one line per line:
+a panel titled "What mr printed" (on Create's steps 3 and 4, inside a "Show details"
+disclosure, below, with its legend lines [D24-E20]) holds, in order and verbatim, one line
+per line:
 each line of `outcome.stdout()`, then each line of `io.stderr()`, then each line of
 `outcome.stderr()`. A line that begins `warning: ` (mr's prefix, `crates/mr-cli/src/common.rs:954`)
 gets the amber icon; a line that begins `mr: ` (the failure line, API spec §3.2) is
@@ -1016,6 +1092,19 @@ secret this round: no request carries a seed). By `outcome.code()`:
   typed.
 - any other code: as 2.
 
+**"Show details"** [D24-E20] (signet walk 2, W-6, W-21, W-26; PROVISIONAL owed-to-brian,
+P-23). On Create's steps, mr's text that a plain summary stands for is behind a disclosure
+built as the Node form's "Show details" (§4.2.1 "Layout"): a button labelled "Show details",
+spoken as a button that can expand and is collapsed, which reads "Hide details" (expanded)
+while open and shows its content under it; pressed again, it hides the content and reads
+"Show details". Step 5's disclosures name what they show ("Show this kit's notes", §8.3) and
+read "Hide" in place of "Show" while open, as "Show the letter table" does (step 2). Each
+disclosure is closed when Refugium starts, keeps its own state for the
+session (also while its content changes, and when its step is left and opened again) and
+makes no call. The button is not a selectable block (a control's label); what it shows keeps
+the look and block rule it has without it (§5.5). §8.3 says where each disclosure stands and
+what it holds (steps 1, 3, 4 and 5).
+
 **Where mr names a flag.** mr's texts name its command-line flags. Every screen that
 shows a panel also shows, under it, the legend line for each flag the panel's text
 contains, from this fixed list (only the lines whose flag occurs):
@@ -1032,6 +1121,21 @@ On create's Minted state (§8.3 step 4) the legend line for `--seeds` reads inst
 on their own offline computer. Refugium does not run it and cannot (D13). It must
 pass before the first deposit." There, and only there, the commands mr prints are
 checks the holders run themselves, not the check this screen ran.
+
+**Create's legend lines** [D24-E29] (signet walk 2, W-21, W-39; PROVISIONAL owed-to-brian,
+P-20). Create has no field "Plates and key records", "Seat checks" or "Card digest", so on
+Create's steps 3 and 4 these lines read instead. Before Minted (step 3's path call, a refused
+or usage Mint, and "This Mint was refused"): "`--keys` is the Key record field of each seat
+at step 3."; "`--seat-check`: Create does not ask for it."; "`--digest`: Create does not ask
+for it."; the `--set-id`, `--seeds` and "`mr repair`" lines as above. On the Minted state:
+"`--keys` (in the kit notes): the
+mk1 plates or key records each holder gives `mr` at their own kit."; "`--seat-check` (in the
+kit notes): the seat-check values each holder's kit notes give."; "`--digest` (in the kit
+notes): this card's digest, shown above as Card digest."; "`--set-id` (in the kit notes):
+this card's set id, shown above as Set id."; `--seeds` as in the paragraph above; "`mr
+repair`" as above. Restore, Balance, Receive and Send keep their lines. (At mr 922027fe,
+step 3's path call prints `--keys` only, and the example's Minted text names `--keys`,
+`--seat-check`, `--digest`, `--set-id` and `--seeds`; run 2026-10-22.)
 
 ### 4.2 Networks, profiles and the node [B-I7, A-I2, B2-I1, B2-I12]
 
@@ -3371,7 +3475,7 @@ sizes (13 px labels and path lines, an 11 px chip) the minimum is used.
 | Step kicker (§8.3, §12.1 [D24-E18]) | IBM Plex Sans | 12 px | 400 | 2.16 px (0.18 em) | `#8FA8C8` |
 | Page title | Cinzel | 34 px | 600 | 1.36 px (0.04 em) | `text` |
 | Page intro | IBM Plex Sans | 15 px, line height ×1.55, at most 680 px wide | 400 | 0 | `text-muted` |
-| Section and card title (a heading inside a page: a preset card, "Your setup at a glance", "Other Refugium cards", "What mr printed", "Export each seat's key at this path", "Kits", "Closing checklist") | Cinzel | 19 px | 600 | 0.57 px (0.03 em) | `text` |
+| Section and card title (a heading inside a page: a preset card, "Your setup at a glance", "Other Refugium cards", "What mr printed", "What Mint makes", "Card minted", "Keep a copy", a kit card's title [D24-E25, D24-E27, D24-E28]) | Cinzel | 19 px | 600 | 0.57 px (0.03 em) | `text` |
 | Body, notices, row titles | IBM Plex Sans | 15 px | 400 (row titles 600) | 0 | `text` |
 | Field label, hint, note | IBM Plex Sans | 14 px | 400 | 0 | `text-muted` |
 | Button, choice pill | IBM Plex Sans | 15 px (pill 14 px) | 600 primary, 500 other | 0 | per button |
@@ -3398,8 +3502,8 @@ relative to the font size: Slint's `line-height-factor` 1.55 / 1.3 (1.5 / 1.3), 
 Plex Sans's natural line height is 1.3 em [D24-E33 (5)]. On a step page with no intro
 (Restore, §12.1), 26 px stand under the page title [D24-E33 (6)]. "What mr printed" is a
 section title on every screen that shows the panel, Balance, Receive and Send included
-[D24-E33 (15)]. Create step 5's "<token>: <name>" lines (§8.3 "Tokens, not names") are
-Plex Sans 14 px `text` [D24-E33 (17)]. A tick's check mark keeps its look (Plex Sans
+[D24-E33 (15)]. Create step 5's "<token>: <name>" lines are gone; each kit card names its
+token (§8.3 "What step 5 shows") [D24-E28]. A tick's check mark keeps its look (Plex Sans
 14 px, 400, `on-frost`) [D24-E33 (18)]. In mr's text shown in Plex Mono, "Δ" (U+0394),
 which Plex Mono does not map, is shown and copied as "∆" (U+2206), Plex Mono's same
 glyph [D24-E33 (19)]. No
@@ -3685,7 +3789,14 @@ step 6's "Continue" at Watching, and Receive and Send open from Balance [D24-E7]
 A header switch picks the detail level: **Guided** (default), **Advanced** (adds the
 numbers and the slot table) and **Manual** (write your own template; the library checks
 admission). Every plate list, count, kit, refusal, warning and note comes from the
-library (§4.1); the UI never composes them.
+library (§4.1). This round's Create screens (§8.3) may add a **plain summary** above
+it, built only from the holder's own inputs, from `MintedCard`'s fields and the Mint
+request's tip, from the library's own wording (`refugium_view::dashboard::format`,
+`mr_codec::seeds::block_table()`, `TEMPLATE_PRESETS`) and from mr's lines of the fixed
+forms §8.3 names, each with a verbatim fallback when a line does not read so; a summary
+never replaces mr's text, which stays verbatim and complete one press away under "Show
+details" (§4.1.1) [D24-E20]. Why: signet walk 2 found mr's text, shown as the screens'
+main content, unreadable as an answer (W-6, W-21, W-26, W-41).
 
 | Step | Screen | Must |
 |---|---|---|
@@ -3847,13 +3958,15 @@ that step. Right: the primary button, which is, on steps 1 to 3, "Continue to <t
 step's rail title>" ("Continue to People and roles", "Continue to Seeds and keys",
 "Continue to Check and mint"), opening that step; on step 4 before Minted, Mint; on step 4
 once Minted, "Continue to Plate plan", with Mint as a secondary button to its left (a Mint
-can be pressed again, [D24-E2]); on step 5, none. When the primary button or Mint is
-disabled, its reason is shown in the bar to its left, in the hint role (§5.2), wrapping in
+can be pressed again, [D24-E2]); on step 5, "Save as text file…", the same save as step 4's
+"Keep a copy" (its dialog, replace question and gate) [D24-E28]. When the primary button or
+Mint is disabled, its reason is shown in the bar to its left, in the hint role (§5.2), wrapping in
 the room between the two buttons; when that room is narrower than 160 px, the reason
 takes its own line across the bar above the buttons, and the bar grows to hold it. The
 reasons: step 1, "Pick a shape for this setup first." while no preset is chosen; step 2,
 step 2's gate ("Step 2's gate", below); step 3, none (step 4 opens with step 3); step 4,
-Mint's gate ("Gating this round", below). The bar's reason is not a selectable block
+Mint's gate ("Gating this round", below); step 5, Save's ("Gating this round") [D24-E28].
+The bar's reason is not a selectable block
 (§5.5: a reason under or beside a disabled control; the button speaks it as its
 description). Keyboard order: the page's controls first, then Back, then the bar's right
 buttons from left to right. The in-page "Continue" buttons and step 4's in-page Mint are
@@ -3895,11 +4008,11 @@ colour alone (§5.1). A card holds, top to bottom: the title (card title role) a
 chip; the blurb (hint role, line height ×1.5); a 1 px `line-soft` divider with 12 px above
 the lines; one line per spending path, each an 8 px dot (`ice` for the owner or the
 quorum, `heir` for an heir; decorative, the text carries the meaning) and the line's text
-(body role, 14 px); for `3of5-2heirs`, then its heir-1 line; last, mr's description of the
-preset verbatim (the third field of `TEMPLATE_PRESETS`, as today; hint role). The card is
-spoken as its title, with the blurb, the lines and mr's description as its description.
-That description is the blurb, each path line, the heir-1 line where the card shows it
-and mr's description, in that order, joined by line breaks [D24-E33 (7)].
+(body role, 14 px); for `3of5-2heirs`, last, its heir-1 line. mr's description of the
+preset is no longer on the card: it is under step 1's "Show details" ("Step 1's details",
+below) [D24-E20]. The card is spoken as its title, with the blurb and the lines as its
+description: the blurb, each path line and the heir-1 line where the card shows it, in that
+order, joined by line breaks [D24-E33 (7), D24-E20].
 Titles, blurbs and lines (PROVISIONAL owed-to-brian, P-7):
 
 | mr preset | Title | Blurb | Lines |
@@ -3920,6 +4033,20 @@ holders must move each deposit within <W>, or heir 1 can spend it." No plate cou
 shown (§8 step 1). Under the cards, in Advanced, the slot table's pills (14 px, framed as
 step 2's role pills, below). No text of step 1 is a selectable block (§5.5: the cards'
 texts are a control's label and description, the rest titles, notes and hints).
+
+**Step 1's details** [D24-E20] (signet walk 2, W-6; PROVISIONAL owed-to-brian, P-7b). Last
+on step 1, under the cards (and, in Advanced, the slot table's pills), "Show details"
+(§4.1.1). Open, it shows, per offered preset in the cards' order, the line "<mr's name>:
+<mr's description>" (the first and third fields of `TEMPLATE_PRESETS`, verbatim), and, while
+a `3of5-2heirs` card is offered, under them the line "Heir 1's wait is 65,535 blocks
+(`older(65535)`): "<W>" as Refugium writes it, rounded down (§5.4), and "about 410 days" as mr
+writes it; at 9 minutes per block it is 409.6 days." (hint role, all of them; `<W>` as
+above). That settles the two numbers a `3of5-2heirs` card and mr's description used to show
+side by side (walk-2 PR 2 review r1 M-2). mr's preset privacy note and its `3of5-2heirs`
+heir-1 note are not public in `mr-codec` at 922027fe (`PRESET_PRIVACY` and `preset_notes`
+are private to `app/create.rs`, L1287-1299), so step 1 does not show them: step 3's path call
+prints both, and step 3's "Show details" holds them ("The path for each seat", below). None
+of these lines is a selectable block (§5.5: preset descriptions and hints, [D24-E32 (11)]).
 
 **A key in another wallet's form** (step 3). Before any call, step 3 checks each key
 field: when the text after an optional `[…]` origin begins `Vpub`, `Upub`, `vpub`,
@@ -4119,14 +4246,13 @@ a key field holding text replaces it; a step 1 change that clears none leaves th
 as it is [D24-E33 (10)]. The notice is amber, with the
 warning icon, and is a selectable block (§5.5 [D24-E32 (7)]).
 
-**Minted's seat lines** (step 4). On Minted,
-step 4 repeats in amber, above the panel, each stdout line that begins `seat ` and
-contains `typed, not checked against a seed` (`crates/mr-codec/src/seating.rs:5909`;
-run on `mr` f8f8b786 with the example's records and seat map `C,P`: exit 0, a
-different card, digest `5a2cfb48107bda91`, and the lines "seat 0: letter C typed, not
-checked against a seed (block \`cactus\` … \`copper\`): …" and "seat 1: letter P
-typed, …"; mr prints such a line for every seat, so the amber block is always
-there this round).
+**Minted's seat lines** (step 4). mr prints, on Minted, one stdout line per seat that
+begins `seat ` and contains `typed, not checked against a seed`
+(`crates/mr-codec/src/seating.rs:5909`; run on `mr` f8f8b786 with the example's records and
+seat map `C,P`: exit 0, a different card, digest `5a2cfb48107bda91`, and the lines "seat 0:
+letter C typed, not checked against a seed (block \`cactus\` … \`copper\`): …" and "seat 1:
+letter P typed, …"). Step 4 no longer repeats them in amber: each becomes a line of Minted's
+"To do before the first deposit" ("What step 4 shows from the `Outcome`", below) [D24-E27].
 
 **The path for each seat** (step 3). When step 3 opens, and again after any change to
 steps 1 or 2, Refugium calls `api::create` with `keys.keys` empty and every other
@@ -4143,30 +4269,40 @@ labelled "Key record" (spoken "Key record for <seat name>"), with its refusal or
 text under it as before. A seat's path is read from mr's line: for seat j, the text after
 "typed @<j> at " up to, not including, the next ", " or ";" (at mr 922027fe the line names
 every seat so for each preset, `-tr` forms included: "typed @0 at m/270028'/1'/0', typed
-@1 at m/270028'/1'/1'; …"); while step 3 waits for the node, or shows another result, or
-the line does not hold "typed @<j> at ", the block has no Path line. The key-record text
+@1 at m/270028'/1'/1'; …"); while step 3 waits for the node, or shows another result, the
+block has no Path line; while mr's line is shown but does not hold "typed @<j> at ", the
+block shows "Path: see Show details" (hint role, not a selectable block) [D24-E20]. The
+key-record text
 (hint role; PROVISIONAL owed-to-brian, P-12): "A key record looks like
 `[9a6a2580/270028h/1h/0h]tpubDCCa6we…`: the seed's master fingerprint, the path (`h` or
 `'` marks each hardened step), then the extended public key (tpub on signet). Export it
 from the hardware wallet that holds the seat's seed, at the seat's path. Refugium cannot
 talk to a hardware wallet in this version." (Its example is the example's seat @0
 record, `REC0`; mr reads the record with `'` in place of `h` to the same card, set id
-`c28a084c0fcb06a1`, run at 922027fe.) Under the seat blocks, mr's line itself, verbatim,
-under the heading "Export each seat's key at this path", with the `--keys` legend line
-(§4.1.1); step 3 shows no refusal state for it. Each Path line is a selectable block (it
-holds this setup's value, §5.5), and so is mr's line, as before; the seat block's first
-line (a label above its field), the field's label, the key-record text, the heading and
-the legend are not. The Path line is "Path:" in the field label role, not a block, then,
+`c28a084c0fcb06a1`, run at 922027fe.) Under the seat blocks, "Show details" (§4.1.1)
+[D24-E20] (signet walk 2, W-21; PROVISIONAL owed-to-brian, P-23), shown while the path call
+has a result: open, it holds the call's panel "What mr printed" (§4.1.1: every line the call
+printed, in order, mr's line among them; at mr 922027fe also the preset's template line,
+mr's privacy note, for `3of5-2heirs` its heir-1 note, and the tip line, run 2026-10-22),
+then the panel's legend lines (§4.1.1 "Create's legend lines" [D24-E29]). The heading
+"Export each seat's key at this path" is gone, and step 3 shows no refusal state for mr's
+line. Each Path line is a selectable block (it holds this setup's value, §5.5), and so is
+the panel's text (§4.1.1); the seat block's first line (a label above its field), the
+field's label, the key-record text, the "Show details" button and the legend are not. The
+Path line is "Path:" in the field label role, not a block, then,
 8 px to its right on the same line, the path alone as the block, Plex Mono 14 px `text`
-[D24-E33 (12)]. Any other result is shown as step 4 shows code 1 or 2 (below), and step 3's
-heading then reads "Correct what mr names before the paths can be shown." While the
+[D24-E33 (12)]. Any other result is shown as §4.1.1 shows code 1 or 2 (its failure lines,
+or the usage text, then the panel, here under step 3's "Show details"), under the heading
+"Correct what mr names before the paths can be shown."; step 4's lead (D24-E26) is not shown
+at step 3, since no Mint ran [D24-E20]. While the
 node is not Synced (`api::create` needs the tip: without `height` and `time` mr
 refuses "create needs the tip: --height H --time T …", run at f8f8b786), step 3 shows
 "The path for each seat's key shows once your node is synced (Node: <state>)." Step 3
 names no `mr` command for making a record.
 
 **Other Refugium cards** [D24-E24] (signet walk 2, W-10, W-20; moved from step 2). Below
-mr's line, step 3 shows the title "Other Refugium cards" (section title role), the text
+step 3's "Show details" (mr's line, before D24-E20), step 3 shows the title "Other
+Refugium cards" (section title role), the text
 (hint role; PROVISIONAL owed-to-brian, P-11) "Every Refugium card puts each seat's key at
 the same path in its seed (the paths above), so mr asks whether you already have another
 mr1 or md1 card on these paths, from any seeds. A second card on keys that are already
@@ -4194,8 +4330,55 @@ yours on these origin paths with --sibling CARD, or attest there is none with
 key for every seat: …"). The path call mints nothing (API spec MD-5), so it attests
 nothing.
 
+**The summary before Mint** [D24-E25] (signet walk 2, W-24, and the showing part of W-31;
+PROVISIONAL owed-to-brian, P-22). While no card is Minted, step 4 shows, after its intro, the
+card "What Mint makes", built only from the holder's inputs and the library's wording
+[D24-E20], with the glance card's look (`panel` ground, 1 px `line` border, radius 16 px,
+padding 20 px; its title in the card title role). In order:
+
+1. The preset's card title (step 1's, " (taproot)" included; body role, weight 600), then
+   its spending lines (step 1's "Lines", each with its dot; body role, 14 px), with `<D>` and
+   `<W>` as on step 1's cards, at the session tip.
+2. One row per seat, in seat order, in four columns headed "Seat", "Seed", "Held by" and
+   "Key record" (the glance card's header look): the seat's name ("Seat names"); its seed's
+   letter, or "not chosen"; the row titles of the kits that hold that letter, joined by ", ",
+   or "nobody yet"; and, from the seat's key field (`KeyField::record()`, the text after its
+   `@<j>=`): when the field gives no record, "not yet"; when the record begins `[` and the
+   text from after the `[` up to, not including, the first `/` or `]` is 8 hexadecimal
+   digits, those 8 digits in lower case (value role, Plex Mono 14 px); when it begins `mk1`
+   in any case, "mk1 plate"; otherwise "entered (mr reads it at Mint)" (hint role). mr checks
+   every record at Mint; this column reads only the text [D24-E25] (walk-2 PR 3 review r1
+   I-1).
+   "Seed" is 64 px wide; "Seat", "Held by" and "Key record" share the rest of the card's
+   inside, less 16 px between each two columns, as 2 : 2 : 1.4; each cell wraps in its
+   column.
+3. One line per Heir row, in row order (body role): "<row title>'s card: sealed in a bag in
+   their kit", "<row title>'s card: open in their kit", "<row title>'s card: kept by <that
+   Executor row's title>", or, while the mode names a row that is no longer an Executor
+   ([D24-E33 (8)]), "<row title>'s card: no way of keeping it is chosen (step 2)".
+4. "Mint makes one card (mr1) and the kit notes of each person at step 2: <k> kits." (<k>
+   the number of step 2's rows; "1 kit" when it is one; body role).
+5. A secondary button "Copy" (spoken "Copy What Mint makes") that puts the card's plain text
+   on the clipboard: the title, the preset's title, each spending line, one line per seat
+   "<seat name>: seed <letter, or not chosen>; held by <holders, or nobody yet>; key record
+   <the fourth column's text>", each Heir line, then item 4's sentence, joined by line breaks
+   (PROVISIONAL owed-to-brian, P-18d).
+
+The card's texts are not selectable blocks: it is a summary laid out in rows, copied by its
+button (§5.5), as "Your setup at a glance" is. It updates at every change to steps 1 to 3 and
+needs no call, no Mint and no node (with no session tip, `<D>` is "block 1,260,000"). Once a
+card is Minted, step 4 shows Minted's own summary in its place ("What step 4 shows from the
+`Outcome`", below).
+
+Before Minted, step 4 shows, in order: the intro, "What Mint makes", the first-word checks,
+the node line, the working line and the job line (as today), the consents and the Guided
+consent text, then a Mint's code 1 or 2 result (its lead, failure lines, reason line and
+"Show details") [D24-E25] (walk-2 PR 3 review r1 I-3).
+
 **First-word checks** [D24-E25] (signet walk 2, W-27; PROVISIONAL owed-to-brian, P-13, a
-new gate). Step 4 shows, after its intro, the text (hint role) "Refugium cannot see your
+new gate). Step 4 shows, after "What Mint makes" (while a card is Minted, after the Minted
+section, "What step 4 shows from the `Outcome`") [D24-E25], the text (hint role) "Refugium
+cannot see your
 seeds, so it cannot check their letters. Tick each line once that seed's holder has
 checked that its first word falls between the two words shown:" and one tick per distinct
 seat letter, in the order the seats first use them: "Seed <L> (<the row titles of the
@@ -4214,8 +4397,8 @@ carry no names (§10.4), so the name the holder types stays on screen and in mem
 only, and mr gets a token: `creator`; `cosigner1`, `cosigner2`, …; `heir1`, `heir2`,
 …; `helper1`, … (a row's number is fixed when it takes its role; removing a row
 renumbers no other, and a row that takes a role gets the lowest number no other row
-of that role holds [D24-E4]). Step 5 shows
-"<token>: <name>" above the kits (*default*).
+of that role holds [D24-E4]). Each kit card of step 5 names its row and its token
+("What step 5 shows"); the "<token>: <name>" lines above the kits are gone [D24-E28].
 
 **Fields left at their default this round** (the API spec §3.6: `CreateRequest`'s
 `Default` is by hand, `min_lead` 30, every other field its type's default):
@@ -4247,33 +4430,159 @@ kept with the draft for this session (§7's "recorded consents").
 
 **What step 4 shows from the `Outcome`.**
 
-- Code 0 with a card (`Some(MintedCard)`): the state **Minted**. The screen shows
-  "Set id" `set_id`, "Card digest" `digest`, and "Card" with each of `strings` on its
-  own line in IBM Plex Mono, then the panel (§4.1.1). The kit notes in the panel are
-  the only record of the setup this round, so the screen says "This card and its kit
-  notes exist only on this screen. Save them, print them or write them down before
-  you close Refugium." with two buttons: "Save as text file…" (writes the panel's
-  lines, in the panel's order, as UTF-8, to a path the holder picks; the save dialog
-  starts at `kit-notes.txt` in the home directory and asks before replacing a file)
-  and "Print…", shown disabled this round with "Printing is not part of this version:
-  save the text file and print it." (Slint has no print API and plan A11's print
-  export is not built: PMD-3); the close question below counts only a save. Closing Refugium with a
-  Minted card not saved asks "Close Refugium? The card is not saved anywhere." with
-  "Close" and "Go back" (*default*).
+- Code 0 with a card (`Some(MintedCard)`): the state **Minted** [D24-E27] (signet walk 2,
+  W-26, W-29, W-30, W-39, W-40 and the showing part of W-31; PROVISIONAL owed-to-brian, P-15
+  and P-16). The Minted section stands first on step 4, under the intro, in place of "What
+  Mint makes"; when a Mint gives Minted, the page is shown from its top. The kit notes in
+  the panel are the only record of the setup this round. In order:
+  1. The headline: a 16 px check mark in `ice` (`M5 12l5 5 9-10`, the rail's done mark)
+     and "Card minted" (section title role; a title, not a selectable block); under it the
+     line "Set <set id>, minted at block <h>." (body role; a selectable block), <h> the
+     `height` of the Mint request that gave the shown card (the latest Mint that mr answered
+     with a card, whose panel step 4 shows), kept with the card (a later Mint that mr refuses
+     changes neither it nor `<D>` in item 3) [D24-E27] (walk-2 PR 3 review r1 I-2), with a
+     comma every three digits (`mr_codec::tip::fmt_int`, as the Connected line's height).
+  2. "Set id" `set_id`, "Card digest" `digest`, and "Card" with each of `strings` on its
+     own line in IBM Plex Mono, as before (each value one selectable block, §5.5).
+  3. "Who can spend, and when" (section title role), then step 1's lines for the preset
+     ("Step 1's cards"), in their order, each followed by " (<the names of the seats it
+     covers, joined by ', '>)", with `<D>` dated at the Mint's tip (`Dating::Live(Tip {
+     height, time })` from that same request, item 1's) and `<W>` as on step 1:
+     for `owner-heir` at tip 327,424 / 1,792,634,352, "You: any time (Owner)" and "Your
+     heir: from block 1,260,000, about Oct 2042 (Heir)". The lines cover, on `owner-heir`,
+     @0 and then @1; on `2of3-heir`, @0 to @2 and then @3; on `3of5-2heirs`, @0 to @4, then
+     @5, then @6 (each `-tr` form as its `wsh` form; the seat names of "Seat names"). The
+     lines are one selectable block (body role; one list of one look, §5.5).
+  4. "To do before the first deposit" (section title role), then one line per to-do, each
+     its own selectable block with the outstanding mark (`M12 5a7 7 0 1 1 0 14a7 7 0 1 1
+     0-14z`, 14 px, stroke `control-edge`, placed as an amber notice's icon) and its text in
+     the body role, `text`, never amber, spoken with "To do: " before it. In order:
+     - while the kept card is not saved: "Save the card and its kit notes (Keep a copy,
+       below): until you do, they exist only on this screen.";
+     - for each of "Minted's seat lines", in mr's order: when it begins `seat <j>: letter
+       <L> typed, not checked against a seed`, "<the row titles of the kits that hold <L>,
+       joined by ', '>: check <seat j's name> (seed <L>) with your own seed, on your own
+       offline computer. The command is in mr's text (Show details, below) and in step 5's
+       closing checklist."; otherwise the line itself, verbatim;
+     - "Engrave the card and each kit's plates, and do every item of the closing checklist:
+       step 5 shows both."
+     These replace the amber repeat of mr's seat lines and the text "This card and its kit
+     notes exist only on this screen. Save them, print them or write them down before you
+     close Refugium." (both draft 24's).
+  5. Each panel line that begins `warning: `, in the panel's order, in amber with the warning
+     icon, each its own selectable block (14 px, [D24-E33 (2)]), except mr's set-end line,
+     a line that matches `^warning: (slot [0-9]+ ends|slots [0-9, -]+ end) at epoch [0-9,]+
+     \(height [0-9,]+, ≈ after the year 9999\)$` (`mr_codec::guard::set_end_warning`,
+     `guard.rs` L2495-2560 at 922027fe: "warning: slot 0 ends at epoch 7,610 (height
+     499,988,960, ≈ after the year 9999)" with the example, "warning: slots 0-16 end at
+     epoch 7,610 (…)" with the slot table `classic`, run 2026-10-22), which shows only in
+     the panel.
+  6. "Keep a copy" (section title role) and the text (body role; a note, not a selectable
+     block): "The file holds the card, every kit's notes and the public keys: no seed, no
+     passphrase and no names (people appear as creator, heir1 …). Whoever reads it can see
+     every address and balance of this setup, so keep it as carefully as the kits. Each
+     holder needs their own kit's part (step 5 shows which)." Then two buttons: "Save as
+     text file…" (writes the panel's lines, in the panel's order, as UTF-8, to a path the
+     holder picks; the save dialog starts at `kit-notes-<set id>.txt` in the home
+     directory, for example `kit-notes-c28a084c0fcb06a1.txt`, and asks before replacing a
+     file) and "Print…", shown disabled this round with "Printing is not part of this
+     version: save the text file and print it." (Slint has no print API and plan A11's
+     print export is not built: PMD-3). After a save that wrote its file, the line "Saved
+     to <path>." (the path written, as the dialog gave it) with the check mark in `ice`, a
+     done notice (body role, `text`) and a selectable block; a later save replaces its
+     path; it goes when the kept card leaves the screen or a Mint gives another card (a
+     Mint that gives the same card keeps it, as it keeps the card's saved state).
+  7. "Show details" (§4.1.1): open, the panel "What mr printed" (§4.1.1), its legend lines
+     (§4.1.1 "Create's legend lines" [D24-E29]), then the placeholder legend (below).
+
+  After the Minted section come, in order, the first-word checks, the node line, the
+  working line and the job line, the consents and the Guided consent text, and "This Mint
+  was refused" (below) [D24-E27] (walk-2 PR 3 review r1 I-3; PROVISIONAL owed-to-brian,
+  P-24: the review fixed only the order before Minted; this keeps the same order under the
+  Minted section). The close question counts only a save: closing Refugium with a Minted
+  card not saved asks "Close Refugium? The card is not saved anywhere." with "Close" and
+  "Go back" (*default*).
+
+  **Placeholder legend** [D24-E27] (W-30; PROVISIONAL owed-to-brian, P-15). Lines in the
+  hint role, not selectable blocks (legend lines, §5.5). While the panel's text holds one of
+  the words below as a whole word (not inside a longer run of capitals, digits and `_`),
+  first "A word in capitals in mr's commands is a placeholder: put its value in its place
+  before running the command." and then, in this order, each line one of whose words it
+  holds:
+  - "MR1_CARD: this card's strings, as Card shows them (a card of several strings in one
+    pair of quotes)."
+  - "NEW_CARD: a newer card of this set, once one reaches a holder."
+  - "SEEDS, SEEDS_YOU_HOLD, THEIR_SEED, THEIR_OWN_SEED, THEIR_SEEDS: the seed words (or ms1
+    plates) of whoever runs the command, typed only on their own offline computer, never on
+    this one."
+  - "THEIR_KIT_PLATES, THEIR_KIT_MK1_PLATES: the mk1 plates in their kit (its notes list
+    them), or, before those plates are made, the key records of those seats, one quoted
+    value each."
+  - "EXECUTOR_KIT_PLATES, EXECUTOR_KIT_SEAT_CHECKS: the same, from the executor's kit, which
+    keeps them for the heir."
+  - "KEY_1, KEY_2 …: each seat's key record or mk1 plate, in seat order, one quoted value
+    each."
+  - "THEIR_KIT_SEAT_CHECKS: the `--seat-check` values their kit notes give, each with its
+    flag."
+  - "THEIR_KIT_SEAT_LINES: the lines of their kit notes that begin `seat key:`, or a file
+    that holds just those lines."
+  - "XPUB, FP, PATH: the extended public key, master fingerprint and path of a seat's key
+    record, as mr's line around them says."
+  - "LANGUAGE: the word list a kit's notes give for that plate's letter."
+  - "HEIGHT, TIME: the chain tip's height and time when the command is run."
+  - "LEAD: how far from the tip every lock must be when you receive, as `mr current` takes
+    it (for example 2y or 30d)."
+  (These are the capitalised placeholders of mr 922027fe's Minted text for every preset,
+  heir card mode and slot table this round offers, run 2026-10-22; mr's text around each
+  says the same. A word not listed has no line.)
 - Code 0 with no card: cannot happen (`create` returns `None` only when the run fails
   before the mint, API spec §3.1); if it does, it is shown as code 2.
-- Code 1: the refusal state of §4.1.1. The holder edits any step and mints again.
-  Example: a record exported at another seat's path, mr's line "seat @<i>: <the
-  record> is at <its path>, not at this seat's path <the seat's path>"
-  (`crates/mr-cli/src/create.rs:1567`), with the `--keys` legend line. (The
-  no-key refusal, `crates/mr-cli/src/create.rs:1330`, is step 3's path line, not a
-  Mint error: Mint is disabled until every seat has a record.)
-- Code 2: §4.1.1.
+- Code 1: the refusal state of §4.1.1, led by a plain lead [D24-E26] (signet walk 2, W-25;
+  PROVISIONAL owed-to-brian, P-14). The holder edits any step and mints again. Step 4
+  shows, in order: one amber notice (warning icon, 14 px, a selectable block, [D24-E32
+  (7)]) holding "mr refused to mint this card." and, when one of mr's failure lines (§4.1.1,
+  `mr: `) matches a row below (the first such line in the panel's order; each row reads the
+  line after its `mr: `), a space and that row's lead; then the failure lines, verbatim, in
+  amber (§4.1.1); then the code-1 reason line (hint role, under the failure lines, as
+  today: Mint itself stays enabled, since the holder may press it again); then "Show
+  details" with the panel (§4.1.1). With a matching row, that reason line reads "Correct it
+  at step <n>, then press Mint again." with that row's <n>, in place of §4.1.1's "mr
+  refused: correct what its text names, then try again.", which stays otherwise. In a lead, <seat
+  names> are "Seat names"' names of the seats the line numbers (`@<i>`, the typed
+  numbering, which is the stored one for every preset this round) and <row title> is the
+  row whose token the line names; a line naming a seat or token this setup does not have
+  matches no row. Example: a record exported at another seat's path (run at mr 922027fe
+  with the example's records swapped): "mr: seat @0: record 1 is at m/270028'/1'/1', not at
+  this seat's path m/270028'/1'/0'; seat @1: record 2 is at m/270028'/1'/0', not at this
+  seat's path m/270028'/1'/1'; see "If a seat's key is in doubt" in `mr --help`" gives the
+  lead "mr refused to mint this card. Owner, Heir: the key record is not at the seat's path.
+  Export each again from its seed's hardware wallet, at the path step 3 shows for its seat,
+  and paste it there." and "Correct it at step 3, then press Mint again." (The
+  no-key refusal, `crates/mr-cli/src/create.rs:1330`, is step 3's path line, not a Mint
+  error: Mint is disabled until every seat has a record. mr's sibling refusal cannot come
+  from a Mint, which waits for the other-cards tick and sends it, D24-E24.)
+
+  | The failure line, after `mr: ` (mr-codec 922027fe) | Lead | n |
+  |---|---|---|
+  | begins `seat @` and contains `, not at this seat's path ` (`app/create.rs` L1091: one clause "seat @<i>: <record or plate> is at <path>, not at this seat's path <path>" per seat, joined by "; "; run: also when one record is given for two seats, "… it is the same key as typed @0's: one key fills one seat …") | "<the seats of every clause that begins `seat @<i>: `, in mr's order, joined by ', '>: the key record is not at the seat's path. Export each again from its seed's hardware wallet, at the path step 3 shows for its seat, and paste it there." | 3 |
+  | begins `seats @<a> and @<b>: equal master fingerprints need one letter, not <L1> and <L2>` (`seating.rs` L5781) | "The key records for <seat a> and <seat b> come from one seed (they have the same master fingerprint), but step 2 gives the two seats different seeds, <L1> and <L2>. Paste each seat's key record from the hardware wallet that holds that seat's own seed. If one seed is meant to fill both seats, choose it for both at step 2 (Advanced)." | 3 |
+  | begins `seat @<a> and seat @<b> are two different seeds with letter <L>` (`error.rs` L2479) | "<seat a> and <seat b> both have seed <L> at step 2, but their key records come from two different seeds. Choose another seed for one of them at step 2." | 2 |
+  | begins `seats @<a> and @<b> hold one seed` and contains `--same-seed` (`error.rs` L1808) | "One seed fills <seat a> and <seat b>, which sign together, so the quorum is weaker than it looks. Choose another seed for one of them at step 2, or, in Advanced, tick `--same-seed` above to accept it." | 2 |
+  | begins `role <token> lists seed <L>, which no seat of this card uses` (`error.rs` L2775; step 2's gate stops it before a Mint, D24-E23, so this row is a fallback) | "<row title> (<token>)'s kit lists seed <L>, but no seat uses seed <L>. Choose seed <L> for a seat at step 2, or untick it." | 2 |
+
+  (Each row's line was run at mr 922027fe with the example's or the `2of3-heir` test
+  records, 2026-10-22: rows 1 to 4 are reachable from a Mint, rows 2 and 4 with one seed's
+  records on two seats, row 3 in Advanced with one letter on two seats.)
+- Code 2: §4.1.1 (the usage text, then "Show details" with the panel).
 - On a Minted card, a Mint pressed again that mr refuses (code 1, code 2, or a
   result shown as code 2) keeps the earlier card: its "Set id", "Card digest",
-  "Card", panel, step 5 and "Save as text file…" stay as they were, and §4.1.1's
-  refusal state shows below the kept card's panel as its own panel, headed "This
-  Mint was refused" (its failure lines first, then that `Outcome`'s lines, §4.1.1),
+  "Card", panel, step 5 and "Save as text file…" stay as they were, as do the headline
+  and set line, "Who can spend, and when", the to-do list, "Keep a copy" and "Saved to"
+  (walk-2 PR 3 review r1 I-2), and §4.1.1's
+  refusal state shows below the Minted section, after the first-word checks and the
+  consents, as its own part headed "This Mint was refused" (its lead [D24-E26], failure
+  lines and code-1 reason line first, then its own "Show details" with that `Outcome`'s
+  panel, §4.1.1) (walk-2 PR 3 review r1 I-4),
   not in the card's place. "Save as text file…" writes the kept card's panel lines,
   never the refusal's, and closing asks the close question unless the kept card was
   saved [D24-E2].
@@ -4281,16 +4590,96 @@ kept with the draft for this session (§7's "recorded consents").
 `create` has no side effect (API spec MD-5), so Mint can be pressed again: the same
 inputs give the same card (mr's kit notes say "`mr create` is deterministic").
 
-**What step 5 shows.** The lines of `outcome.stdout()` from the first line that begins
-`kit ` up to, not including, the line `closing checklist:`
-(`crates/mr-cli/src/create.rs:5017`), as printed, under the heading "Kits"; then the
-`closing checklist:` line and the indented lines after it, under "Closing checklist".
-Each `kit mk1 plate for seat @j: …` line carries the `mk encode` command that makes
-that plate (`crates/mr-cli/src/create/kitrun.rs:441`); this round Refugium does not
-make mk1 strings, and the step says "Make each mk1 plate's strings with the `mk
-encode` command shown, on the offline computer." (*pending* MD23-4). No line is
-regrouped or reworded; "Kept at" and the running total of §8 step 5 are not shown
-this round.
+**What step 5 shows** [D24-E28] (signet walk 2, W-41; PROVISIONAL owed-to-brian, P-17).
+Step 5 reads the Minted card's stdout: "the plate lines" are its lines from the first line
+that begins `kit ` up to, not including, the line `closing checklist:`
+(`crates/mr-cli/src/create.rs:5017`); "the checklist" is the `closing checklist:` line and
+the indented lines after it. After its intro, in order:
+
+1. "Plates to engrave: <total>" (body role; a selectable block, it holds this setup's
+   result), <total> the sum of the kit cards' plate counts (item 2) and <e> of mr's plate
+   line `<k> kit mk1 plates + <e> extra plates` (each noun singular when its number is 1:
+   `Kits::total_line` and `n_of`, `crates/mr-codec/src/kits.rs` L1601-1607, L1708-1714).
+   Not shown when any kit is drawn as a plain "Kit" card or that line is missing.
+2. One card per kit, in mr's order. **Reading a kit**: a kit starts at a plate line `kit
+   <token> (<role>):`, `<role>` one of `creator`, `co-signer`, `heir` or `helper`
+   (`crates/mr-codec/src/app/create/kitrun.rs` L273), and holds that line and every plate
+   line after it that begins with two spaces, up to the first that does not. Of its lines,
+   step 5 reads `  ms1 plates: none` or `  ms1 plates: seed <L>[, seed <L>…]` (L275-282),
+   `  mk1 plates: none`, `  mk1 plates: seat @<j>` or `  mk1 plates: seats @<j>[, @<j>…]`
+   (L296-308), `  sealed in a tamper-evident bag: …` (the kit is sealed, L340) and `  card:
+   none (the card and the mk1 plates are with executor <token>)` (the kit holds no card,
+   L354). A later plate line also belongs to a kit when it begins `kit <token>, ` or `kit
+   <token>: ` (`kits.rs` L2051-2150, for example "kit creator, ms1 plate of seed B: engrave
+   letter B as a plain label next to this ms1 plate"), or begins `kit mk1 plate for seat `
+   and ends with `(kit <token>)` or `(kits <token>, <token>…: one plate each)` naming the
+   kit's token (`kitrun.rs` L436-444; such a line belongs to every kit it names).
+   **A kit card** (the concept's: `panel` ground, 1 px `line` border, radius 16 px, padding
+   20 px, 14 px between its parts) holds, top to bottom:
+   - the title "<row title>'s kit" (card title role), for the row whose token is the kit's,
+     and, at the right end of its line, "<n> plates", or "1 plate" when <n> is 1 (hint role;
+     <n> below);
+   - the role line (hint role): "<role> · <token> in mr's text", <role> Creator, Co-signer,
+     Heir or Executor (mr's `helper`);
+   - the plate tiles, in a row that wraps, 8 px apart: a card tile unless the kit holds no
+     card, one seed tile per seed in mr's order, one key tile per seat in mr's order. A tile
+     is 58 × 72 px, radius 6 px, its ground a gradient at 135° (card `#E3EEF8` to `#9FB3C8`,
+     seed `#F3E2C6` to `#C9A46A`, key `#D4E9F7` to `#7FA9C9`, §5.3's silver, brass and
+     blue), with its kind at its top, "MR1", "MS1" or "MK1" (Plex Mono 12 px, letter
+     spacing 0.96 px), and its mark at its bottom (Cinzel 700, 20 px): "◈" on the card,
+     the seed's letter on a seed tile, and on a key tile the letter of the seed step 2 chose
+     for that seat; both texts `#1D2A3C` (5.8:1 or more on every gradient's darker end;
+     the concept's `#3A4A60` kind text is 3.6:1 there). Tiles are not focusable;
+   - in a sealed kit, the card tile and the key tiles stand together inside a 2 px `heir`
+     outline (radius 10 px, 6 px from the tiles: the bag), under the tag "SEALED" (12 px,
+     weight 600, letter spacing 0.72 px, `heir`). The outline is solid: Slint 1.18.1
+     draws no dashed stroke (neither `Rectangle`'s border nor `Path`'s stroke takes a dash,
+     `i-slint-compiler` 1.18.1 `builtin_elements.rs` L515-572, L3039-3057), so §5.3's dashed
+     outline is drawn solid and the tag carries the meaning (§5.1);
+   - in a kit that holds no card, the line (hint role) "The card and this heir's key
+     plates are in <the Executor row's title>'s kit." (the row whose token mr's `card:
+     none` line names);
+   - the count line (hint role): "<n> plates: " ("1 plate: " when <n> is 1) and then,
+     joined by "; ", "the card" (when the kit holds it), "seed plate <L>" or "seed plates
+     <L>, <L>…", and "key plate for <seat name>" or "key plates for <seat name>, <seat
+     name>…" (leaving out a kind it has none of), <n> the number of its tiles: with the
+     example, "3 plates: the card; seed plate B; key plate for Heir" (`creator`'s kit) and
+     "3 plates: the card; seed plate P; key plate for Owner" (`heir1`'s, sealed); with an
+     executor-mode heir, "1 plate: seed plate P" (that heir's kit);
+   - "Show this kit's notes" (§4.1.1's disclosure): open, the kit's lines, verbatim, then
+     the later plate lines that belong to it, in mr's order, as one selectable block (value
+     role, Plex Mono 14 px, [D24-E32 (14)]).
+   The card is spoken as its title, with the role line, the bag's tag or the no-card line
+   and the count line as its description; its title and the plate count beside it, role
+   line, tag, no-card line, tiles and count line are not selectable blocks (a summary
+   drawn from mr's lines, which its notes hold one press away). A kit whose lines do not read so (the header's token is no row's, or it lacks an
+   `ms1 plates:` or `mk1 plates:` line of these forms) is drawn as a plain card titled "Kit"
+   holding its lines and the later lines that name its token, verbatim, as one block, with
+   no tiles. Cards per row: the width they are given, plus 16 px, divided by 266 px and
+   rounded down, at least 1 and at most 3 (the concept's `minmax(250px, 1fr)` and 16 px
+   gap); the cards of a row share that width with 16 px between them; rows are 16 px apart.
+   (With the example, mr's plate lines give 2 cards and "2 kit mk1 plates + 0 extra plates":
+   "Plates to engrave: 6". Run at mr 922027fe, 2026-10-22, every heir card mode and the
+   `2of3-heir` preset read so: an executor-mode heir's kit has `card: none (…)` and `mk1
+   plates: none`, its executor's kit `ms1 plates: none` and `mk1 plates: seats @0, @1`.)
+3. Each `kit mk1 plate for seat @j: …` line carries the `mk encode` command that makes that
+   plate (`crates/mr-cli/src/create/kitrun.rs:441`), now in the notes of each kit it names;
+   this round Refugium does not make mk1 strings, and the step says, under the cards, "Make
+   each mk1 plate's strings with the `mk encode` command shown, on the offline computer."
+   (*pending* MD23-4; not a selectable block, [D24-E32 (11)]).
+4. "Before the first deposit, every item of the closing checklist must be done." (body
+   role; not a selectable block) and "Show the closing checklist" (§4.1.1's disclosure):
+   open, the checklist, verbatim, as one selectable block (value role).
+5. While some plate line belongs to no kit card, "Show mr's other plate lines" (§4.1.1's
+   disclosure): open, those lines, verbatim, in mr's order, as one selectable block (value
+   role); with the example they are "2 kit mk1 plates + 0 extra plates", "never store an mk1
+   plate with its own seed's ms1 plate …", "if this set replaces another …", the spending
+   costs and "the policy has 2 keys".
+6. Last, the note (hint role; not a selectable block) "Create ends here in this version:
+   engraving, the closing sitting, signer registration and the first address are not part of
+   it.", then, after a save, "Saved to <path>." as on step 4.
+
+No line mr printed is reworded; "Kept at" of §8 step 5 is not shown this round.
 
 **Gating this round.** Step 2 opens after step 1, step 3 after step 2 (step 2's gate
 [D24-E23]); step 4's Mint is enabled when no job runs (§4.2.1), the other-cards tick is
@@ -4307,7 +4696,8 @@ there are none) (*pending* MD23-3). Any change after Minted returns the wizard t
 4 and clears the card from the screen (Refugium engraved no plate, so
 `plates_to_destroy` has nothing to list). Unticking a consent, or Advanced to Guided
 dropping a ticked one, is not such a change: the card, step 5 and the key fields
-stay, and "Save as text file…" is disabled with "Tick the consent again to save this
+stay, and "Save as text file…" (step 4's and step 5's [D24-E28]) is disabled with "Tick
+the consent again to save this
 card." (in Guided, which shows no consent tick: "Switch to Advanced and tick the
 consent again to save this card." [D24-E12]) while any consent the card was minted
 under is unticked; ticking it again enables Save and runs no Mint job [D24-E3]. The
@@ -4345,7 +4735,7 @@ happens):
 | 4 | presses Mint twice | not our concern | the same card again |
 | 4 | closes Refugium after Minted, nothing saved | warning | the close question above |
 | 2 | types a name with a comma, colon, `#`, `=` or space | not our concern | the name never reaches mr (tokens) |
-| 2 | ticks a letter that is not their seed's block (their initial, or "A") | warning | mr cannot check it and mints a card whose seat map and kit notes name the wrong letter; step 2's letter help and table, step 4's first-word checks (D24-E25) and the amber repeat of mr's "typed, not checked against a seed" lines ("Minted's seat lines", above); the check each holder runs with their own seed before the first deposit refuses the card (run, "Step 2's page") [D24-E23] |
+| 2 | ticks a letter that is not their seed's block (their initial, or "A") | warning | mr cannot check it and mints a card whose seat map and kit notes name the wrong letter; step 2's letter help and table, step 4's first-word checks (D24-E25) and Minted's to-do for each seat, made from mr's "typed, not checked against a seed" lines (D24-E27); the check each holder runs with their own seed before the first deposit refuses the card (run, "Step 2's page") [D24-E23] |
 | 2 | ticks a letter in a kit that no seat uses (a seed meant for another setup) | refusal | step 2's gate: "Seed <L> in <row title>'s kit fills no seat: choose it for a seat, or untick it." (mr would refuse it at Mint) [D24-E23] |
 | 2 | adds a person and ticks no seed for them | refusal | step 2's gate: "Tick the seeds <row title> keeps, or remove them." (mr would refuse the role at step 3) [D24-E23] |
 | 2 | unticks a letter that seats use, after pasting their records | default | those seats have no seed, their key fields clear, and step 2 shows the cleared-keys notice; step 3 cannot be opened until step 2's gate passes again, and then the rail shows it as needing attention while those fields show the Cleared text [D24-E23, D24-E21] |
@@ -4356,6 +4746,11 @@ happens):
 | 2 to 5 | presses "Back to …" or a rail step | default | that step opens; every entry is kept, as the rail's note says [D24-E21] |
 | 3 | has an earlier Refugium card on these paths | documentation | "Other Refugium cards" says this version cannot mint this card then; the holder decides the tick, mr cannot check it [D24-E24] |
 | 4 | ticks a first-word check without asking the seed's holder | not our concern | Refugium cannot see seeds; the holder's own check before the first deposit still refuses a wrong letter [D24-E25] |
+| 4 | runs a command from the Minted text as printed, placeholders and all | refusal | mr refuses it and names the placeholder (`mr verify MR1_CARD --network signet --digest 7cd98b1f15bf0b1b`: exit 1, "mr: `MR1_CARD` is a placeholder from `mr`'s printed text: put the card's mr1 strings (a chunked card's strings in one pair of quotes) there", run at 922027fe); the placeholder legend under "Show details" says what each stands for [D24-E27] |
+| 4 | saves the file to a synced or shared folder | documentation | "Keep a copy" says the file shows every address and balance of the setup and is kept as carefully as the kits [D24-E27] |
+| 4 | presses Mint again after a refusal, changing nothing | not our concern | mr refuses again with the same lines (`create` is deterministic); the lead still names the step to correct [D24-E26] |
+| 4 | sees "Card minted" and stops there | warning | the to-do list names saving, each holder's check and engraving; the close question asks while the card is not saved [D24-E27] |
+| 5 | asks what one person gets | default | that person's kit card: its plates as tiles and a count line, its notes one press away [D24-E28] |
 
 ### 8.4 mr's texts and rules the wizard cites, re-baselined to mr master 94757414
 
