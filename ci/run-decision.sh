@@ -107,6 +107,11 @@ CODE_DOCS=(
   design/PLAN_walk2_pr2.md
   design/PLAN_walk2_pr2-coverage.tsv
   design/PLAN_walk2_pr2-witnesses.tsv
+  # Read by scripts/plan-walk2-pr3-check.py and scripts/plan-gate-walk2-pr3.sh
+  # (not run by CI).
+  design/PLAN_walk2_pr3.md
+  design/PLAN_walk2_pr3-coverage.tsv
+  design/PLAN_walk2_pr3-witnesses.tsv
   # Run by scripts/plan-gate-d23.sh (not run by CI).
   design/agent-reports/ui-spec-create-restore-cite-check.py
   # Only cited in comments (crates/**, scripts/g13-repro.sh).
