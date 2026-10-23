@@ -17,7 +17,14 @@ records, then checks the spec's reading rules against what mr prints:
   - r1 fold, I-2: the example Mint's kit notes carry the request's tip (`--height 324700
     --time 1790985704`), and the spec keeps the block with the card;
   - r1 fold, I-3, I-4: step 4's order sentences put the consents before a Mint's result
-    in both states, row 4's lead says "above", and the re-Mint part lists the reason line.
+    in both states, row 4's lead says "above", and the re-Mint part lists the reason line;
+  - r2 fold, I-1: a kit card's plate count and count line, built by the spec's rule from
+    mr's kit lines on the owner-heir runs, give the spec's examples, the executor-mode
+    heir's kit "1 plate" / "1 plate: seed plate P"; the spec holds the singular and the
+    widened not-selectable list and build impact 12; with `--followups <path>` (the
+    follow-ups file; not named here, so ci/code-docs-check.sh keeps it a docs file),
+    that file holds build impact 12 and the r2 deferred minors entry (M-1 to M-4, N-1).
+    Without the flag those two checks print "not run" and do not count as passes.
 
 Not covered: layout, focus order, rendering and the build (no code changes in this PR);
 the leads' English; Restore, Balance, Receive and Send.
@@ -30,6 +37,7 @@ import sys
 
 # Run from the repo root; SPEC= points the check at another copy (its RED test).
 SPEC = os.environ.get("SPEC", "design/SPEC_ui_refugium_wallet.md")
+FOLLOWUPS = sys.argv[sys.argv.index("--followups") + 1] if "--followups" in sys.argv else None
 R0 = "@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ"
 R1 = "@1=[5d388376/270028h/1h/1h]tpubDCNt3mHoq5qgWM9DZioZUvebRTzW5HAC1fuYdGa81eKEkJvKjgcJqyY4SuxpQKE2SZ3LeUCLPvC5euRZLT8vzhLSHNLRQthM3h8gUvAJthn"
 SS1 = "@1=[9a6a2580/270028h/1h/1h]tpubDCCa6we38HRkbQDvVVhC9dmXUnkV1W2NUrLw6otfULi1m1QmtPrrTDQbqUhLXc1DPBWZB8tzUJ6CeSCchtkvMNSnc2RrYBKrXCRmxVSTmkn"
@@ -92,6 +100,30 @@ legend = re.search(r"\*\*Placeholder legend\*\* \[D24-E27\](.*?)\(These are the"
 legend_words = set(re.findall(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b|\b(?:SEEDS|XPUB|FP|PATH|LANGUAGE|HEIGHT|TIME|LEAD)\b", legend))
 NOT_PLACEHOLDERS = {"BIP", "PSBT", "SHA", "USB", "QR", "PIN", "NFC", "UNSPENDABLE", "X", "I"}
 
+# r2 fold, I-1: seat names of the owner-heir runs (@0 Owner, @1 Heir).
+SEAT_NAMES = {"0": "Owner", "1": "Heir"}
+OWNER_HEIR_RUNS = {"example (sealed)", "open", "executor", "taproot", "classic"}
+
+
+def plates(n):
+    return "1 plate" if n == 1 else f"{n} plates"
+
+
+def count_line(block):
+    """The spec's count line for a kit, from its lines (§8.3 "What step 5 shows")."""
+    ms1 = next(l for l in block if MS1.match(l))
+    mk1 = next(l for l in block if MK1.match(l))
+    card = not any(NOCARD.match(l) for l in block)
+    seeds = [] if ms1.endswith("none") else re.findall(r"seed ([A-P])", ms1)
+    keys = [] if mk1.endswith("none") else [SEAT_NAMES[j] for j in re.findall(r"@(\d+)", mk1)]
+    parts = (["the card"] if card else []) + \
+        ([("seed plate " if len(seeds) == 1 else "seed plates ") + ", ".join(seeds)] if seeds else []) + \
+        ([("key plate for " if len(keys) == 1 else "key plates for ") + ", ".join(keys)] if keys else [])
+    n = int(card) + len(seeds) + len(keys)
+    return plates(n), plates(n) + ": " + "; ".join(parts)
+
+
+COUNT_LINES = {}
 all_caps = set()
 for name, args in MINTS.items():
     code, out, err = mr(*args)
@@ -131,7 +163,10 @@ for name, args in MINTS.items():
         n = (0 if nocard else 1) + seeds + keys
         count += n
         print(f"     kit {token}: card {0 if nocard else 1}, seeds {seeds}, keys {keys}, sealed "
-              f"{any(l.startswith('  sealed in a tamper-evident bag: ') for l in block)}: {n} plates")
+              f"{any(l.startswith('  sealed in a tamper-evident bag: ') for l in block)}: {plates(n)}")
+        if name in OWNER_HEIR_RUNS:
+            COUNT_LINES[(name, token)] = count_line(block)
+            print(f"     kit {token} card: {COUNT_LINES[(name, token)]}")
     owned, other = 0, []
     for l in rest:
         m = MK1LINE.match(l)
@@ -232,5 +267,40 @@ SPEC_TEXTS = [
 for what, t in SPEC_TEXTS:
     check(t in flat, f"spec text, {what}")
 check("tick `--same-seed` below" not in flat, "spec text, row 4 no longer says 'below'")
+
+# r2 fold, I-1: the kit card's plate count, singular and plural, against mr's kit lines.
+WANT = [
+    (("example (sealed)", "creator"), ("3 plates", "3 plates: the card; seed plate B; key plate for Heir")),
+    (("example (sealed)", "heir1"), ("3 plates", "3 plates: the card; seed plate P; key plate for Owner")),
+    (("executor", "heir1"), ("1 plate", "1 plate: seed plate P")),
+]
+for key, want in WANT:
+    got = COUNT_LINES.get(key)
+    check(got == want, f"r2 I-1 kit card {key}: {got} == {want}")
+    check(f'"{want[1]}"' in flat, f"r2 I-1 spec quotes the count line {want[1]!r}")
+check(any(t == "1 plate" for t, _ in COUNT_LINES.values()), "r2 I-1 some run has a one-plate kit")
+R2_TEXTS = [
+    ("title count", '"<n> plates", or "1 plate" when <n> is 1 (hint role; <n> below)'),
+    ("count line", '"<n> plates: " ("1 plate: " when <n> is 1) and then'),
+    ("not selectable", "its title and the plate count beside it, role line, tag, no-card line, "
+                       "tiles and count line are not selectable blocks"),
+    ("build impact 12", '12. D24-E28 (review r2 I-1): a kit card\'s plate count beside its title'),
+]
+for what, t in R2_TEXTS:
+    check(t in flat, f"spec text, r2 I-1 {what}")
+check("tiles and count line are not selectable" in flat and
+      "its title, role line, tag, tiles and count line are not selectable" not in flat,
+      "spec text, r2 I-1 the old not-selectable list is gone")
+fu = open(FOLLOWUPS).read() if FOLLOWUPS else ""
+if not FOLLOWUPS:
+    print("not run: follow-up entries (pass --followups <path>)")
+bi = re.search(r"## walk2-pr3-build-impact\n(.*?)\n## ", fu, re.S)
+FOLLOWUPS and check(bi is not None and "- 12 [D24-E28, review r2 I-1] (owed-to-build): " in bi.group(1),
+      "FOLLOWUPS walk2-pr3-build-impact has item 12 (owed-to-build)")
+dm = re.search(r"## walk2-pr3-spec-r2-deferred-minors\n(.*?)(?:\n## |\Z)", fu, re.S)
+FOLLOWUPS and check(dm is not None and "- Status: deferred-minor" in dm.group(1)
+      and all(f"\n- {k}" in dm.group(1) for k in ("M-1", "M-2", "M-3", "M-4", "N-1"))
+      and "Design concern (ungraded, r2)" in dm.group(1),
+      "FOLLOWUPS walk2-pr3-spec-r2-deferred-minors lists M-1 to M-4, N-1 and the ungraded concern")
 
 sys.exit(1 if fails else 0)

@@ -1296,6 +1296,7 @@ line reads "pending" until the owning thread files the primary entry.
 - 9 [D24-E29] (owed-to-build): Create's legend lines, before Minted and on Minted.
 - 10 [D24-E25, D24-E27, review r1 I-1/I-3] (owed-to-build): "What Mint makes"'s Key record column read from `KeyField::record()` (fingerprint, "mk1 plate", "entered (mr reads it at Mint)" or "not yet"); step 4's order before Minted (intro, "What Mint makes", first-word checks, node, working and job lines, consents and Guided consent text, then a code 1 or 2 result) and on Minted (the Minted section first, then the same parts, then "This Mint was refused").
 - 11 [D24-E27, review r1 I-2] (owed-to-build): the Mint request's tip (`height`, `time`) kept with the Minted card, read by the set line and "Who can spend, and when"; a refused re-Mint changes neither, nor the to-do list, "Keep a copy" or "Saved to".
+- 12 [D24-E28, review r2 I-1] (owed-to-build): a kit card's plate count beside its title and its count line in the singular when the kit holds one plate ("1 plate", "1 plate: ", e.g. an executor-mode heir's kit: "1 plate: seed plate P"); the no-card line and that plate count not selectable blocks.
 
 ## walk2-pr3-spec-r1-deferred-minors
 
@@ -1309,6 +1310,19 @@ line reads "pending" until the owning thread files the primary entry.
 - M-4: step 5's per-kit "Show this kit's notes" keeps "its own state for the session"; which kit's state a card takes after a re-Mint that changes the kits is unsaid; say "by the kit's token".
 - M-5 (secret-handling class, never C or I): "Keep a copy" says the file holds "no seed, no passphrase"; it holds every seat-check value and fingerprint, which with a seed test a passphrase.
 - Design concern (ungraded, r1): row 4's reason line "Correct it at step 2, then press Mint again." sits beside a lead whose other remedy is a consent tick that itself runs the Mint; Brian may prefer the reason to name both.
+
+## walk2-pr3-spec-r2-deferred-minors
+
+- Tier: spec text (UI draft 24 errata D24-E20, D24-E25 to D24-E29, signet walk 2 PR 3)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: review r2, `design/agent-reports/walk2-pr3-spec-r2.md` (full text there); not folded (RULES: Minors and Nits are not fixed in the same PR). I-1 is folded, `design/agent-reports/walk2-pr3-spec-r2-fold.md`.
+- M-1: the cites `crates/mr-cli/src/create.rs:5017` (and `:1330`, `:1567`) and `crates/mr-cli/src/create/kitrun.rs:441` in step 5 and the code-1 text are 94757414 cites (§8.4's baseline); at the pin 922027fe `kitrun.rs` is `crates/mr-codec/src/app/create/kitrun.rs` L436-444.
+- M-2: the Minted legend line "`--set-id` (in the kit notes): …": at 922027fe `--set-id` occurs only in the closing checklist; fix: "(in the closing checklist)".
+- M-3 (re-grade of r1 M-1, text touched by the r1 fold): `classic`'s "from block 1,260,000" is right for slot 0, where this version receives; stays Minor.
+- M-4: the P-14 row-3 lead offers only "Choose another seed … at step 2", where mr's remedy is "make a new seed for one of them with a free letter"; the key field clears on the letter change, so the holder pastes again (fails closed). Conditions: Advanced, two real seeds whose word 1 shares a block, on two seats.
+- N-1: step 1's details line nests double quotes ("Heir 1's wait is …: "<W>" as Refugium writes it, …"); whether the inner quotes are shown is unsaid; either reading is harmless.
+- Design concern (ungraded, r2): none raised.
 
 ## walk2-pr2-plan-r1-deferred-minors
 

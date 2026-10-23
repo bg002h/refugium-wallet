@@ -910,6 +910,9 @@
 > 11. D24-E27 (review r1 I-2): the Mint request's tip (`height`, `time`) kept with the
 >     Minted card, read by the set line and "Who can spend, and when"; a refused re-Mint
 >     changes neither, nor the to-do list, "Keep a copy" or "Saved to".
+> 12. D24-E28 (review r2 I-1): a kit card's plate count beside its title and its count line
+>     in the singular when the kit holds one plate ("1 plate", "1 plate: "); the no-card line
+>     and that plate count not selectable blocks.
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -4614,7 +4617,8 @@ the indented lines after it. After its intro, in order:
    **A kit card** (the concept's: `panel` ground, 1 px `line` border, radius 16 px, padding
    20 px, 14 px between its parts) holds, top to bottom:
    - the title "<row title>'s kit" (card title role), for the row whose token is the kit's,
-     and, at the right end of its line, "<n> plates" (hint role; <n> below);
+     and, at the right end of its line, "<n> plates", or "1 plate" when <n> is 1 (hint role;
+     <n> below);
    - the role line (hint role): "<role> · <token> in mr's text", <role> Creator, Co-signer,
      Heir or Executor (mr's `helper`);
    - the plate tiles, in a row that wraps, 8 px apart: a card tile unless the kit holds no
@@ -4635,19 +4639,20 @@ the indented lines after it. After its intro, in order:
    - in a kit that holds no card, the line (hint role) "The card and this heir's key
      plates are in <the Executor row's title>'s kit." (the row whose token mr's `card:
      none` line names);
-   - the count line (hint role): "<n> plates: " and then, joined by "; ", "the card" (when
-     the kit holds it), "seed plate <L>" or "seed plates <L>, <L>…", and "key plate for
-     <seat name>" or "key plates for <seat name>, <seat name>…" (leaving out a kind it has
-     none of), <n> the number of its tiles: with the example, "3 plates: the card; seed
-     plate B; key plate for Heir" (`creator`'s kit) and "3 plates: the card; seed plate P;
-     key plate for Owner" (`heir1`'s, sealed);
+   - the count line (hint role): "<n> plates: " ("1 plate: " when <n> is 1) and then,
+     joined by "; ", "the card" (when the kit holds it), "seed plate <L>" or "seed plates
+     <L>, <L>…", and "key plate for <seat name>" or "key plates for <seat name>, <seat
+     name>…" (leaving out a kind it has none of), <n> the number of its tiles: with the
+     example, "3 plates: the card; seed plate B; key plate for Heir" (`creator`'s kit) and
+     "3 plates: the card; seed plate P; key plate for Owner" (`heir1`'s, sealed); with an
+     executor-mode heir, "1 plate: seed plate P" (that heir's kit);
    - "Show this kit's notes" (§4.1.1's disclosure): open, the kit's lines, verbatim, then
      the later plate lines that belong to it, in mr's order, as one selectable block (value
      role, Plex Mono 14 px, [D24-E32 (14)]).
    The card is spoken as its title, with the role line, the bag's tag or the no-card line
-   and the count line as its description; its title, role line, tag, tiles and count line
-   are not selectable blocks (a summary drawn from mr's lines, which its notes hold one press
-   away). A kit whose lines do not read so (the header's token is no row's, or it lacks an
+   and the count line as its description; its title and the plate count beside it, role
+   line, tag, no-card line, tiles and count line are not selectable blocks (a summary
+   drawn from mr's lines, which its notes hold one press away). A kit whose lines do not read so (the header's token is no row's, or it lacks an
    `ms1 plates:` or `mk1 plates:` line of these forms) is drawn as a plain card titled "Kit"
    holding its lines and the later lines that name its token, verbatim, as one block, with
    no tiles. Cards per row: the width they are given, plus 16 px, divided by 266 px and
