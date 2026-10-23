@@ -1,0 +1,82 @@
+# Mutant witnesses of design/PLAN_walk2_pr3.md (walk-2 PR 1 review r2's class sweep: a row whose
+# states never show the element its named mutant changes cannot fail). One line per named mutant
+# not modelled by scripts/plan-walk2-pr3-check.py: step, row, the mutant (a verbatim fragment of one
+# item of the row's Catches cell, or of the step's "Build mutants" text), and the state that shows
+# the mutant's element or the value it changes (a verbatim fragment of the row's Expected cell).
+# Tab-separated.
+S1	create_disclosures_state	(shared-state) one state for every disclosure	`toggle_details(Step3)` → `Step3` true, every other false
+S1	create_disclosures_state	(closed-on-change) `Step3` closed by the step 1 change	`choose_preset("2of3-heir")` (a step 1 change), `open_step(1)` → both still open
+S1	create_disclosures_state	(kit-reset-on-remint) every kit's state reset	`KitNotes("heir1")` still open, `KitNotes("helper1")` false
+S1	create_disclosures_state	(toggle-is-change) the Minted card cleared by a toggle	`toggle_details` on a Minted card → `minted()` kept
+S2	step3_path_line_panel	(line-only-panel) the panel holding mr's line alone	a line beginning "tip = ", and `line` (4 lines)
+S2	step3_path_line_panel	(default-legend) "`--keys` is the field Plates and key records."	`legend` is ["`--keys` is the Key record field of each seat at step 3."]
+S3	mint_summary_example	(summary-while-minted) `Some` while Minted	minted on `connected(..)` → `None`
+S3	mint_refusal_lead_on_mint	(lead-before-minted-only) no lead for "This Mint was refused"	`lead_of(&m, m.refused().unwrap())` the same text and step
+S4	minted_set_line_and_tip	(session-tip) `<D>` dated at the session tip	(dated at the Mint's tip, not the session tip at height 100)
+S4	minted_set_line_and_tip	(first-mint-tip) 324,700 kept after the second Mint	→ "Set c28a084c0fcb06a1, minted at block 324,800."
+S4	minted_set_line_and_tip	(refusal-moves-tip) the refused Mint's 324,900	the set line still "… minted at block 324,800."
+S4	minted_todo_list	(save-line-kept) the save to-do after the save	the first line gone (3 lines)
+S4	minted_warnings_set_end	(set-end-kept) the set-end line in `warnings`	`example()` minted: `warnings` []
+S4	minted_save_name_and_saved_to	(saved-to-kept-on-change) "Saved to" after the change	Ben renamed "Bo" (the card cleared) → `None`
+S4	minted_save_name_and_saved_to	(first-path-kept) a.txt after the second save	→ "Saved to <scratch>/b.txt."
+S5	step5_kit_cards_example	(key-mark-kit-seed) the key tile's mark the kit's own seed	tiles `Card` "◊" (D24-E34 (2)), `Seed` "B", `Key` "P"
+S5	step5_kit_cards_example	(count-seat-numbers) "key plate for @1"	`count_line` "3 plates: the card; seed plate B; key plate for Heir"
+S5	step5_kit_cards_example	(total-mk1-only) "Plates to engrave: 2"	`total` "Plates to engrave: 6"
+S5	step5_kit_cards_example	(mk1-line-first-kit) seat @0's mk1 line in Ann's notes	its notes ending with the line beginning "kit mk1 plate for seat @0: "
+S5	step5_kit_cards_executor	(plural-one) "1 plates"	`plates` "1 plate"
+S5	step5_kit_cards_executor	(no-card-token) "in helper1's kit"	`no_card_line` "The card and this heir's key plates are in Eve's kit."
+S5	step5_kit_cards_executor	(mk1-shared-first-only) the shared line in Ann's notes alone	in both Ann's and Eve's notes
+S9	step5_bar_save_gate	(save-gate-ignored) Save enabled with the consent unticked	the consent unticked → primary disabled, reason "Tick the consent again to save this card."
+S9	step5_bar_save_gate	(guided-text-advanced) the Advanced text in Guided	reason "Switch to Advanced and tick the consent again to save this card."
+S6	create_step1_details_on_screen	the step 1 lines drawn while closed	no text "owner-heir: the owner spends any time, the heir after the epoch deadline" on screen
+S6	create_step1_details_on_screen	the `DetailsButton` without `expandable`	`accessible-expandable` true, `accessible-expanded` false
+S6	create_step1_details_on_screen	step 1's details above the cards	the first one's top below the last `ShapeCard`'s bottom
+S6	create_step1_cards_on_screen	`ShapeCard` still drawing `CrPreset.description`	no text of `TEMPLATE_PRESETS`' third fields inside a `ShapeCard`
+S6	create_step3_details_on_screen	step 3's `MrPanel` drawn outside the disclosure	no "What mr printed"
+S6	create_step3_details_on_screen	the path panel with `LegendContext::Default`	the one legend line "`--keys` is the Key record field of each seat at step 3."
+S6	create_step3_details_on_screen	"Path: see Show details" a `SelectableText`	no `TextInput` holding it
+S6	create_step3_details_on_screen	step 3's "Show details" above the seat blocks	its top below Heir's key field and above "Other Refugium cards"
+S7	create_step4_summary_on_screen	`MintSummaryCard` shown while Minted	after the Mint (Minted) no "What Mint makes"
+S7	create_step4_summary_on_screen	the Copy text without its title line	puts `mint_summary`'s `copy_text` on the recording clipboard
+S7	create_step4_summary_on_screen	the Seed column at the 2 : 2 : 1.4 share and Key record 64 px	Seed 64 px, Seat and Held by `(w - 112) * 2 / 5.4`, Key record `(w - 112) * 1.4 / 5.4` (± 0.5 px)
+S7	create_step4_summary_on_screen	the fingerprint cell Plex Sans	(the fingerprint Plex Mono 14 px `text`)
+S7	create_step4_order_on_screen	the result part above "What Mint makes"	top to bottom the `PageIntro`, "What Mint makes", the first-word text, the plain lead notice
+S7	create_step4_order_on_screen	the reason left as §4.1.1's	the reason "Correct it at step 3, then press Mint again."
+S7	create_step4_order_on_screen	the refusal panel outside its disclosure	no "What mr printed" until it is pressed
+S8	create_minted_section_on_screen	the to-do notices amber	its text Plex Sans 15 px `text`
+S8	create_minted_section_on_screen	the Minted section below the first-word checks	then "Show details" (closed: no "What mr printed"); then the first-word text
+S8	create_minted_section_on_screen	the page left where it was after a Mint	the page's `content-y` back at the step's top
+S8	create_minted_section_on_screen	a to-do's accessible label without "To do: "	its accessible label "To do: " and its text
+S8	create_minted_details_on_screen	the minted panel with `LegendContext::Default`	the legend lines "`--keys` (in the kit notes): …"
+S8	create_minted_details_on_screen	the placeholder legend above the panel	then `minted().placeholders`' 12 lines in order
+S8	create_minted_save_on_screen	`save_dialog_path`'s old name	ends with "kit-notes-c28a084c0fcb06a1.txt"
+S8	create_minted_save_on_screen	"Saved to" shown before a save	a scratch path typed, "Save" → `create-saved-to`
+S8	create_minted_warnings_on_screen	the set-end line kept among the warnings	no block or text outside the closed details begins "warning: slots 0-16 end at epoch"
+S8	create_minted_warnings_on_screen	the warnings above the to-do list	between the last `create-todo` and "Keep a copy"
+S8	create_remint_refused_on_screen	one state for both "Show details" of step 4	pressing the lower opens only it
+S8	create_remint_refused_on_screen	"This Mint was refused" above the consents	"This Mint was refused" (Cinzel 19 px) below the `--same-seed` tick
+S9	create_step5_kits_on_screen	the plate count left of the title	the count's right edge at the card's inner right (± 0.5 px)
+S9	create_step5_kits_on_screen	tiles 44 × 44 px	three `PlateTile`s 58 × 72 px, 8 px apart
+S9	create_step5_kits_on_screen	the bag without its tag	"SEALED" (12 px 600
+S9	create_step5_kits_on_screen	the tile kind text Plex Sans	kinds "MR1", "MS1", "MK1" (Plex Mono 12 px
+S9	create_step5_kits_on_screen	266 px per card as 276 px	also at 565 px wide, narrow, where the step's content is 525 px wide: two in a row
+S9	create_step5_disclosures_on_screen	one state for every kit's notes	Ben's still closed
+S9	create_step5_executor_on_screen	the no-card line a `SelectableText`	"The card and this heir's key plates are in Eve's kit." (Plex Sans 14 px `text-muted`, no `TextInput`)
+S9	create_step5_bar_save_on_screen	Save drawn in the page, not the bar	no "Save as text file…" inside the page's `RoundPage` on step 5
+S9	create_step5_bar_save_on_screen	the bar's Save enabled whatever the gate	the bar's Save disabled
+S9	step5_bar_save_gate	`action_bar` giving step 5's Save no reason while it waits	primary disabled, reason "Tick the consent again to save this card."
+S5	create_pr3_texts_are_the_specs	(text-typo) a text one character off the spec's	occurs in `design/SPEC_ui_refugium_wallet.md` whitespace-normalised
+S5	step5_kit_cards_example	(mark-unshipped) the card mark "◈"	tiles `Card` "◊" (D24-E34 (2))
+S5	step5_read_kits_rules	(plain-spoken-lines) the plain card's `spoken` its lines	`spoken` "" (D24-E34 (4))
+S5	create_pr3_texts_are_the_specs	(sentence-section-ref) `HEIR1_WAIT_SENTENCE` still holding "(§5.4)"	`HEIR1_WAIT_SENTENCE` and `CARD_MARK` (D24-E34 (1), (2)) included
+S5	create_pr3_texts_are_the_specs	(mark-unshipped-const) `CARD_MARK` "◈"	occurs in `design/SPEC_ui_refugium_wallet.md` whitespace-normalised
+S7	create_step4_summary_on_screen	"not yet" in the hint role	its Key record cell "not yet"
+S7	create_step4_summary_on_screen	"mk1 plate" in the hint role	"mk1 plate", each Plex Sans 14 px 400 `text`
+S7	create_step4_summary_on_screen	the Held by cells Plex Mono	the Seat, Seed and Held by cells Plex Sans 14 px 400 `text`
+S8	create_minted_section_on_screen	the page set to `content-y` 0 on a Mint	the rail out of view, `content-y` not 0
+S9	create_step5_kits_on_screen	the card mark "◈"	"◊" (D24-E34 (2)), "B", "P"
+S9	create_step5_kits_on_screen	the tag Plex Mono	Plex Sans: D24-E34 (8)
+S9	create_step5_kits_on_screen	the seed tile inside the bag	holding the card and key tiles 6 px inside it, then the seed tile (MS1, "P") after the bag
+S9	create_step5_kits_on_screen	the seed tile before the bag	its left edge 8 px right of the bag's outline
+S9	create_step5_kits_on_screen	the seed tile's top at the tag's top	its top level with the card tile's
+S9	create_step5_kits_on_screen	the kit card's accessible role `text`	each card an element with accessible role `groupbox`

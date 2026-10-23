@@ -1,0 +1,176 @@
+# Coverage map of design/PLAN_walk2_pr3.md: file (UI or FW), section, a quote of the spec
+# sentence (verbatim, whitespace-normalised; a table row's cells joined by " | "), and the plan's
+# rows or owner tags that cover it. Checked by scripts/plan-walk2-pr3-check.py (part coverage).
+# Tab-separated.
+UI	4.1.1 Showing	**Showing an `Outcome`** (every call, the same way).	header
+UI	4.1.1 Showing	Below the screen's own result, a panel titled "What mr printed" (on Create's steps 3 and 4, inside a "Show	create_step3_details_on_screen, create_step4_order_on_screen, create_minted_details_on_screen, create_screens_render_model
+UI	4.1.1 Showing	A line that begins `warning: ` (mr's prefix, `crates/mr-cli/src/common.rs:954`) gets the amber icon; a line	existing:mr_panel_widget_lines
+UI	4.1.1 Showing	Nothing in the panel is reworded, merged or dropped (one character is drawn under another code point: §5.2's	existing:walk1_i1_panel_text_and_icons
+UI	4.1.1 Showing	By `outcome.code()`: - **0**: the call's own success state (each screen names it). - **1**: the call's	existing:create_step3_path_line_other_result
+UI	4.1.1 Showing	Its "Continue" stays disabled with the reason "mr refused: correct what its text names, then try again." -	existing:create_step3_path_line_other_result
+UI	4.1.1 Showing	This is a bug in Refugium; nothing was saved."	existing:create_step3_path_line_other_result
+UI	4.1.1 Showing	Then the panel.	existing:create_step3_path_line_other_result
+UI	4.1.1 Showing	The screen's inputs stay as typed. - any other code: as 2.	existing:create_step3_path_line_other_result
+UI	4.1.1 Show details	**"Show details"** [D24-E20] (signet walk 2, W-6, W-21, W-26; PROVISIONAL owed-to-brian, P-23).	header
+UI	4.1.1 Show details	On Create's steps, mr's text that a plain summary stands for is behind a disclosure built as the Node form's	create_step1_details_on_screen
+UI	4.1.1 Show details	Step 5's disclosures name what they show ("Show this kit's notes", §8.3) and read "Hide" in place of "Show"	create_step5_disclosures_on_screen
+UI	4.1.1 Show details	Each disclosure is closed when Refugium starts, keeps its own state for the session (also while its content	create_disclosures_state, create_step1_details_on_screen, create_step5_disclosures_on_screen
+UI	4.1.1 Show details	The button is not a selectable block (a control's label); what it shows keeps the look and block rule it has	create_step1_details_on_screen, round_screens_selectable_blocks
+UI	4.1.1 Create's legend lines	**Create's legend lines** [D24-E29] (signet walk 2, W-21, W-39; PROVISIONAL owed-to-brian, P-20).	header
+UI	4.1.1 Create's legend lines	Create has no field "Plates and key records", "Seat checks" or "Card digest", so on Create's steps 3 and 4	legend_create_lines
+UI	4.1.1 Create's legend lines	Before Minted (step 3's path call, a refused or usage Mint, and "This Mint was refused"): "`--keys` is the	legend_create_lines, step3_path_line_panel, stop_5_wrong_path_refusal_no_keys_legend, fold_r1_i3_path_line_once_synced
+UI	4.1.1 Create's legend lines	On the Minted state: "`--keys` (in the kit notes): the mk1 plates or key records each holder gives `mr` at	legend_minted_lines, legend_minted_seeds_variant, create_minted_details_on_screen
+UI	4.1.1 Create's legend lines	Restore, Balance, Receive and Send keep their lines.	legend_minted_lines, existing:legend_restore_variants
+UI	4.1.1 Create's legend lines	(At mr 922027fe, step 3's path call prints `--keys` only, and the example's Minted text names `--keys`,	step3_path_line_panel
+UI	5.2	Section and card title (a heading inside a page: a preset card, "Your setup at a glance", "Other Refugium	round_type_roles
+UI	5.2	Create step 5's "<token>: <name>" lines are gone; each kit card names its token (§8.3 "What step 5 shows")	step5_kit_cards_example, create_step5_kits_on_screen
+UI	8	This round's Create screens (§8.3) may add a **plain summary** above it, built only from the holder's own	mint_summary_example, minted_who_can_spend_rule, create_minted_details_on_screen, create_pr3_texts_are_the_specs
+UI	8	Why: signet walk 2 found mr's text, shown as the screens' main content, unreadable as an answer (W-6, W-21,	rationale
+UI	8.3 The action bar	on step 5, "Save as text file…", the same save as step 4's "Keep a copy" (its dialog, replace question and	step5_bar_save_gate, create_action_bar, create_step5_bar_save_on_screen, create_action_bar_on_screen, R-7
+UI	8.3 The action bar	step 5, Save's ("Gating this round") [D24-E28].	step5_bar_save_gate
+UI	8.3 Step 1's cards	mr's description of the preset is no longer on the card: it is under step 1's "Show details" ("Step 1's	step1_preset_cards, create_step1_cards_on_screen
+UI	8.3 Step 1's cards	The card is spoken as its title, with the blurb and the lines as its description: the blurb, each path line	step1_preset_cards, create_step1_cards_on_screen
+UI	8.3 Step 1's details	**Step 1's details** [D24-E20] (signet walk 2, W-6; PROVISIONAL owed-to-brian, P-7b).	header
+UI	8.3 Step 1's details	Last on step 1, under the cards (and, in Advanced, the slot table's pills), "Show details" (§4.1.1).	create_step1_details_on_screen
+UI	8.3 Step 1's details	Open, it shows, per offered preset in the cards' order, the line "<mr's name>: <mr's description>" (the first	step1_details_lines
+UI	8.3 Step 1's details	(hint role, all of them; `<W>` as above, rounded down as §5.4 says).	create_step1_details_on_screen
+UI	8.3 Step 1's details	That line is shown as written between its outer quotes, its inner double quotes and its backticks included	step1_details_lines, create_pr3_texts_are_the_specs, create_step1_details_on_screen
+UI	8.3 Step 1's details	That settles the two numbers a `3of5-2heirs` card and mr's description used to show side by side (walk-2 PR 2	rationale
+UI	8.3 Step 1's details	None of these lines is a selectable block (§5.5: preset descriptions and hints, [D24-E32 (11)]).	create_step1_details_on_screen
+UI	8.3 Minted's seat lines	**Minted's seat lines** (step 4). mr prints, on Minted, one stdout line per seat that begins `seat ` and	minted_todo_list
+UI	8.3 Minted's seat lines	Step 4 no longer repeats them in amber: each becomes a line of Minted's "To do before the first deposit"	create_step4_typed_letter_amber, create_minted_section_on_screen
+UI	8.3 The path for each seat	while step 3 waits for the node, or shows another result, the block has no Path line; while mr's line is	step3_path_see_details, create_step3_details_on_screen
+UI	8.3 The path for each seat	The key-record text (hint role; PROVISIONAL owed-to-brian, P-12): "A key record looks like	create_step3_page_on_screen
+UI	8.3 The path for each seat	Export it from the hardware wallet that holds the seat's seed, at the seat's path.	create_step3_page_on_screen
+UI	8.3 The path for each seat	Refugium cannot talk to a hardware wallet in this version."	create_step3_page_on_screen
+UI	8.3 The path for each seat	(Its example is the example's seat @0 record, `REC0`; mr reads the record with `'` in place of `h` to the	rationale
+UI	8.3 The path for each seat	Under the seat blocks, "Show details" (§4.1.1) [D24-E20] (signet walk 2, W-21; PROVISIONAL owed-to-brian,	create_step3_details_on_screen, step3_path_line_panel, R-5
+UI	8.3 The path for each seat	The heading "Export each seat's key at this path" is gone, and step 3 shows no refusal state for mr's line.	create_step3_path_line, create_step3_details_on_screen
+UI	8.3 The path for each seat	Each Path line is a selectable block (it holds this setup's value, §5.5), and so is the panel's text	round_screens_selectable_blocks, create_step3_details_on_screen
+UI	8.3 The path for each seat	The Path line is "Path:" in the field label role, not a block, then, 8 px to its right on the same line, the	round_blocks_keep_their_look
+UI	8.3 The path for each seat	Any other result is shown as §4.1.1 shows code 1 or 2 (its failure lines, or the usage text, then the panel,	existing:create_step3_path_line_other_result, step3_path_see_details
+UI	8.3 Other Refugium cards	Below step 3's "Show details" (mr's line, before D24-E20), step 3 shows the title "Other Refugium cards"	create_step3_page_on_screen, create_step3_details_on_screen
+UI	8.3 Other Refugium cards	A second card on keys that are already backed up can be lost: whoever holds the plates may recover one card's	create_step3_page_on_screen
+UI	8.3 Other Refugium cards	This version cannot take a list of your other cards, so it can mint this card only when you have none." and	create_step3_page_on_screen
+UI	8.3 The summary before Mint	**The summary before Mint** [D24-E25] (signet walk 2, W-24, and the showing part of W-31; PROVISIONAL	header
+UI	8.3 The summary before Mint	While no card is Minted, step 4 shows, after its intro, the card "What Mint makes", built only from the	mint_summary_example, create_step4_summary_on_screen
+UI	8.3 The summary before Mint	In order: 1.	create_step4_summary_on_screen, create_minted_section_on_screen
+UI	8.3 The summary before Mint	The preset's card title (step 1's, " (taproot)" included; body role, weight 600), then its spending lines	mint_summary_example, create_step4_summary_on_screen
+UI	8.3 The summary before Mint	One row per seat, in seat order, in four columns headed "Seat", "Seed", "Held by" and "Key record" (the	mint_summary_example, mint_summary_key_record_cell, create_step4_summary_on_screen
+UI	8.3 The summary before Mint	"Seed" is 64 px wide; "Seat", "Held by" and "Key record" share the rest of the card's inside, less 16 px	create_step4_summary_on_screen
+UI	8.3 The summary before Mint	The Seat, Seed and Held by cells and the Key record cells "not yet" and "mk1 plate" have the glance card's cell look	create_step4_summary_on_screen
+UI	8.3 The summary before Mint	One line per Heir row, in row order (body role): "<row title>'s card: sealed in a bag in their kit", "<row	mint_summary_heir_modes
+UI	8.3 The summary before Mint	A mode naming no row at all (`HeirCard::Executor(None)`) shows that same line [D24-E34 (6)].	mint_summary_heir_modes
+UI	8.3 The summary before Mint	"Mint makes one card (mr1) and the kit notes of each person at step 2: <k> kits."	mint_summary_example, mint_summary_heir_modes
+UI	8.3 The summary before Mint	(<k> the number of step 2's rows; "1 kit" when it is one; body role). 5.	mint_summary_heir_modes
+UI	8.3 The summary before Mint	A secondary button "Copy" (spoken "Copy What Mint makes") that puts the card's plain text on the clipboard:	mint_summary_example, create_step4_summary_on_screen
+UI	8.3 The summary before Mint	The card's texts are not selectable blocks: it is a summary laid out in rows, copied by its button (§5.5), as	create_step4_summary_on_screen
+UI	8.3 The summary before Mint	It updates at every change to steps 1 to 3 and needs no call, no Mint and no node (with no session tip, `<D>`	mint_summary_example
+UI	8.3 The summary before Mint	Once a card is Minted, step 4 shows Minted's own summary in its place ("What step 4 shows from the	mint_summary_example, create_step4_summary_on_screen
+UI	8.3 The summary before Mint	Before Minted, step 4 shows, in order: the intro, "What Mint makes", the first-word checks, the node line,	create_step4_order_on_screen
+UI	8.3 First-word checks	Step 4 shows, after "What Mint makes" (while a card is Minted, after the Minted section, "What step 4 shows	create_step4_order_on_screen, create_minted_section_on_screen
+UI	8.3 Tokens, not names	Each kit card of step 5 names its row and its token ("What step 5 shows"); the "<token>: <name>" lines above	step5_kit_cards_example, create_step5_kits_on_screen
+UI	8.3 What step 4 shows	- Code 0 with a card (`Some(MintedCard)`): the state **Minted** [D24-E27] (signet walk 2, W-26, W-29, W-30,	minted_set_line_and_tip, create_minted_section_on_screen
+UI	8.3 What step 4 shows	The Minted section stands first on step 4, under the intro, in place of "What Mint makes"; when a Mint gives	create_minted_section_on_screen
+UI	8.3 What step 4 shows	The kit notes in the panel are the only record of the setup this round.	rationale
+UI	8.3 What step 4 shows	The headline: a 16 px check mark in `ice` (`M5 12l5 5 9-10`, the rail's done mark) and "Card minted" (section	create_minted_section_on_screen, minted_set_line_and_tip
+UI	8.3 What step 4 shows	(body role; a selectable block), <h> the `height` of the Mint request that gave the shown card (the latest	minted_set_line_and_tip, create_minted_section_on_screen
+UI	8.3 What step 4 shows	"Set id" `set_id`, "Card digest" `digest`, and "Card" with each of `strings` on its own line in IBM Plex	create_step4_minted, create_minted_section_on_screen
+UI	8.3 What step 4 shows	"Who can spend, and when" (section title role), then step 1's lines for the preset ("Step 1's cards"), in	minted_who_can_spend_rule, minted_set_line_and_tip, create_minted_section_on_screen
+UI	8.3 What step 4 shows	The lines cover, on `owner-heir`, @0 and then @1; on `2of3-heir`, @0 to @2 and then @3; on `3of5-2heirs`, @0	minted_who_can_spend_rule
+UI	8.3 What step 4 shows	The lines are one selectable block (body role; one list of one look, §5.5). 4.	create_minted_section_on_screen, round_screens_selectable_blocks
+UI	8.3 What step 4 shows	"To do before the first deposit" (section title role), then one line per to-do, each its own selectable block	create_minted_section_on_screen
+UI	8.3 What step 4 shows	In order: - while the kept card is not saved: "Save the card and its kit notes (Keep a copy, below): until	minted_todo_list
+UI	8.3 What step 4 shows	The command is in mr's text (Show details, below) and in step 5's closing checklist."	minted_todo_list
+UI	8.3 What step 4 shows	(but the line itself, verbatim, when this setup has no seat <j> or no kit of step 2 holds <L> [D24-E34 (7)]); otherwise the line	minted_todo_list
+UI	8.3 What step 4 shows	These replace the amber repeat of mr's seat lines and the text "This card and its kit notes exist only on	create_step4_minted, create_minted_section_on_screen
+UI	8.3 What step 4 shows	Save them, print them or write them down before you close Refugium."	create_minted_section_on_screen
+UI	8.3 What step 4 shows	(both draft 24's). 5.	rationale
+UI	8.3 What step 4 shows	Each panel line that begins `warning: `, in the panel's order, in amber with the warning icon, each its own	minted_warnings_set_end, create_minted_warnings_on_screen
+UI	8.3 What step 4 shows	"Keep a copy" (section title role) and the text (body role; a note, not a selectable block): "The file holds	create_minted_section_on_screen
+UI	8.3 What step 4 shows	Whoever reads it can see every address and balance of this setup, so keep it as carefully as the kits.	create_minted_section_on_screen
+UI	8.3 What step 4 shows	Each holder needs their own kit's part (step 5 shows which)."	create_minted_section_on_screen
+UI	8.3 What step 4 shows	Then two buttons: "Save as text file…" (writes the panel's lines, in the panel's order, as UTF-8, to a path	minted_save_name_and_saved_to, create_minted_save_on_screen, create_print_button, create_step4_save_text_file, walk1_i1_save_by_tab_from_copy_all
+UI	8.3 What step 4 shows	(Slint has no print API and plan A11's print export is not built: PMD-3).	rationale
+UI	8.3 What step 4 shows	After a save that wrote its file, the line "Saved to <path>."	minted_save_name_and_saved_to, create_minted_save_on_screen
+UI	8.3 What step 4 shows	(the path written, as the dialog gave it) with the check mark in `ice`, a done notice (body role, `text`) and	minted_save_name_and_saved_to, create_minted_save_on_screen
+UI	8.3 What step 4 shows	"Show details" (§4.1.1): open, the panel "What mr printed" (§4.1.1), its legend lines (§4.1.1 "Create's	create_minted_details_on_screen
+UI	8.3 What step 4 shows	After the Minted section come, in order, the first-word checks, the node line, the working line and the job	create_remint_refused_on_screen, create_minted_section_on_screen
+UI	8.3 What step 4 shows	The close question counts only a save: closing Refugium with a Minted card not saved asks "Close Refugium?	existing:create_close_question_unsaved
+UI	8.3 What step 4 shows	The card is not saved anywhere." with "Close" and "Go back" (*default*).	existing:create_close_question_unsaved
+UI	8.3 What step 4 shows	**Placeholder legend** [D24-E27] (W-30; PROVISIONAL owed-to-brian, P-15).	header
+UI	8.3 What step 4 shows	Lines in the hint role, not selectable blocks (legend lines, §5.5).	create_minted_details_on_screen
+UI	8.3 What step 4 shows	While the panel's text holds one of the words below as a whole word (not inside a longer run of capitals,	minted_placeholder_legend
+UI	8.3 What step 4 shows	(These are the capitalised placeholders of mr 922027fe's Minted text for every preset, heir card mode and	minted_placeholder_legend, R-6
+UI	8.3 What step 4 shows	A word not listed has no line.) - Code 0 with no card: cannot happen (`create` returns `None` only when the	R-6, existing:create_step4_code0_no_card_as_2
+UI	8.3 What step 4 shows	The holder edits any step and mints again.	existing:create_step4_wrong_path_refusal
+UI	8.3 What step 4 shows	Step 4 shows, in order: one amber notice (warning icon, 14 px, a selectable block, [D24-E32 (7)]) holding "mr	create_step4_order_on_screen, mint_refusal_lead
+UI	8.3 What step 4 shows	With a matching row, that reason line reads "Correct it at step <n>, then press Mint again." with that row's	mint_refusal_lead, create_step4_order_on_screen
+UI	8.3 What step 4 shows	In a lead, <seat names> are "Seat names"' names of the seats the line numbers (`@<i>`, the typed numbering,	mint_refusal_lead, R-4
+UI	8.3 What step 4 shows	Example: a record exported at another seat's path (run at mr 922027fe with the example's records swapped):	mint_refusal_lead_on_mint, create_step4_order_on_screen
+UI	8.3 What step 4 shows	Owner, Heir: the key record is not at the seat's path.	mint_refusal_lead
+UI	8.3 What step 4 shows	Export each again from its seed's hardware wallet, at the path step 3 shows for its seat, and paste it	mint_refusal_lead
+UI	8.3 What step 4 shows	(The no-key refusal, `crates/mr-cli/src/create.rs:1330`, is step 3's path line, not a Mint error: Mint is	rationale
+UI	8.3 What step 4 shows	The failure line, after `mr: ` (mr-codec 922027fe) | Lead | n	header
+UI	8.3 What step 4 shows	begins `seat @` and contains `, not at this seat's path ` (`app/create.rs` L1091: one clause "seat @<i>:	mint_refusal_lead
+UI	8.3 What step 4 shows	"<the seats of every clause that begins `seat @<i>: `, in mr's order, joined by ', '>: the key record is not	mint_refusal_lead
+UI	8.3 What step 4 shows	begins `seats @<a> and @<b>: equal master fingerprints need one letter, not <L1> and <L2>` (`seating.rs`	mint_refusal_lead
+UI	8.3 What step 4 shows	"The key records for <seat a> and <seat b> come from one seed (they have the same master fingerprint), but	mint_refusal_lead
+UI	8.3 What step 4 shows	Paste each seat's key record from the hardware wallet that holds that seat's own seed.	mint_refusal_lead
+UI	8.3 What step 4 shows	If one seed is meant to fill both seats, choose it for both at step 2 (Advanced)."	mint_refusal_lead
+UI	8.3 What step 4 shows	begins `seat @<a> and seat @<b> are two different seeds with letter <L>` (`error.rs` L2479) | "<seat a> and	mint_refusal_lead
+UI	8.3 What step 4 shows	"<seat a> and <seat b> both have seed <L> at step 2, but their key records come from two different seeds.	mint_refusal_lead
+UI	8.3 What step 4 shows	Choose another seed for one of them at step 2."	mint_refusal_lead
+UI	8.3 What step 4 shows	begins `seats @<a> and @<b> hold one seed` and contains `--same-seed` (`error.rs` L1808) | "One seed fills	mint_refusal_lead
+UI	8.3 What step 4 shows	"One seed fills <seat a> and <seat b>, which sign together, so the quorum is weaker than it looks.	mint_refusal_lead
+UI	8.3 What step 4 shows	Choose another seed for one of them at step 2, or, in Advanced, tick `--same-seed` above to accept it."	mint_refusal_lead
+UI	8.3 What step 4 shows	begins `role <token> lists seed <L>, which no seat of this card uses` (`error.rs` L2775; step 2's gate stops	mint_refusal_lead
+UI	8.3 What step 4 shows	"<row title> (<token>)'s kit lists seed <L>, but no seat uses seed <L>.	mint_refusal_lead
+UI	8.3 What step 4 shows	Choose seed <L> for a seat at step 2, or untick it."	mint_refusal_lead
+UI	8.3 What step 4 shows	(Each row's line was run at mr 922027fe with the example's or the `2of3-heir` test records, 2026-10-22: rows	minted_set_line_and_tip, mint_refusal_lead_on_mint, create_remint_refused_on_screen, create_step4_order_on_screen
+UI	8.3 What step 4 shows	"Save as text file…" writes the kept card's panel lines, never the refusal's, and closing asks the close	existing:create_remint_failure_keeps_card
+UI	8.3 What step 5 shows	**What step 5 shows** [D24-E28] (signet walk 2, W-41; PROVISIONAL owed-to-brian, P-17).	header
+UI	8.3 What step 5 shows	Step 5 reads the Minted card's stdout: "the plate lines" are its lines from the first line that begins `kit `	step5_kit_cards_example, create_step5_closing_checklist, create_step5_kits
+UI	8.3 What step 5 shows	After its intro, in order: 1.	create_step5_kits_on_screen
+UI	8.3 What step 5 shows	"Plates to engrave: <total>" (body role; a selectable block, it holds this setup's result), <total> the sum	step5_kit_cards_example, step5_read_kits_rules, create_step5_kits_on_screen
+UI	8.3 What step 5 shows	Not shown when any kit is drawn as a plain "Kit" card or that line is missing. 2.	step5_read_kits_rules
+UI	8.3 What step 5 shows	One card per kit, in mr's order.	step5_kit_cards_example
+UI	8.3 What step 5 shows	**Reading a kit**: a kit starts at a plate line `kit <token> (<role>):`, `<role>` one of `creator`,	step5_kit_cards_example, step5_read_kits_rules
+UI	8.3 What step 5 shows	Of its lines, step 5 reads ` ms1 plates: none` or ` ms1 plates: seed <L>[, seed <L>…]` (L275-282), ` mk1	step5_kit_cards_example, step5_kit_cards_executor
+UI	8.3 What step 5 shows	A later plate line also belongs to a kit when it begins `kit <token>, ` or `kit <token>: ` (`kits.rs`	step5_read_kits_rules, step5_kit_cards_executor
+UI	8.3 What step 5 shows	**A kit card** (the concept's: `panel` ground, 1 px `line` border, radius 16 px, padding 20 px, 14 px between	create_step5_kits_on_screen, step5_kit_cards_example
+UI	8.3 What step 5 shows	A tile is 58 × 72 px, radius 6 px, its ground a gradient at 135° (card `#E3EEF8` to `#9FB3C8`, seed `#F3E2C6`	create_step5_kits_on_screen, step5_kit_cards_example, create_pr3_texts_are_the_specs
+UI	8.3 What step 5 shows	Tiles are not focusable; - in a sealed kit, the card tile and the key tiles stand together inside a 2 px	create_step5_kits_on_screen, round_type_roles
+UI	8.3 What step 5 shows	The outline is solid: Slint 1.18.1 draws no dashed stroke (neither `Rectangle`'s border nor `Path`'s stroke	create_step5_kits_on_screen
+UI	8.3 What step 5 shows	The bag stands first in the row of tiles and the kit's seed tiles after it, in mr's order, their tops level	create_step5_kits_on_screen
+UI	8.3 What step 5 shows	(the row whose token mr's `card: none` line names); - the count line (hint role): "<n> plates: " ("1 plate: "	step5_kit_cards_executor, create_step5_executor_on_screen, step5_kit_cards_example
+UI	8.3 What step 5 shows	The card is spoken as its title, with the role line, the bag's tag or the no-card line and the count line as	step5_kit_cards_example, step5_kit_cards_executor, create_step5_kits_on_screen
+UI	8.3 What step 5 shows	The card is a group (accessible role `groupbox`), no Tab stop itself; its description joins its parts by line	step5_kit_cards_example, step5_read_kits_rules, create_step5_kits_on_screen
+UI	8.3 What step 5 shows	A kit whose lines do not read so (the header's token is no row's, or it lacks an `ms1 plates:` or `mk1	step5_read_kits_rules
+UI	8.3 What step 5 shows	Cards per row: the width they are given, plus 16 px, divided by 266 px and rounded down, at least 1 and at	create_step5_kits_on_screen
+UI	8.3 What step 5 shows	(With the example, mr's plate lines give 2 cards and "2 kit mk1 plates + 0 extra plates": "Plates to engrave:	step5_kit_cards_example
+UI	8.3 What step 5 shows	Run at mr 922027fe, 2026-10-22, every heir card mode and the `2of3-heir` preset read so: an executor-mode	step5_kit_cards_executor
+UI	8.3 What step 5 shows	Each `kit mk1 plate for seat @j: …` line carries the `mk encode` command that makes that plate	step5_kit_cards_example, create_step5_mk_encode_note, create_step5_kits_on_screen
+UI	8.3 What step 5 shows	(*pending* MD23-4; not a selectable block, [D24-E32 (11)]). 4.	create_step5_kits_on_screen
+UI	8.3 What step 5 shows	"Before the first deposit, every item of the closing checklist must be done."	create_step5_kits_on_screen
+UI	8.3 What step 5 shows	(body role; not a selectable block) and "Show the closing checklist" (§4.1.1's disclosure): open, the	create_step5_disclosures_on_screen, create_step5_kits_on_screen
+UI	8.3 What step 5 shows	While some plate line belongs to no kit card, "Show mr's other plate lines" (§4.1.1's disclosure): open,	create_step5_disclosures_on_screen, step5_kit_cards_example
+UI	8.3 What step 5 shows	Last, the note (hint role; not a selectable block) "Create ends here in this version: engraving, the closing	create_step5_kits_on_screen, create_minted_save_on_screen
+UI	8.3 What step 5 shows	No line mr printed is reworded; "Kept at" of §8 step 5 is not shown this round.	create_step5_disclosures_on_screen, R-3
+UI	8.3 Gating this round	"Save as text file…" (step 4's and step 5's [D24-E28]) is disabled with "Tick the consent again to save this	step5_bar_save_gate, create_step5_bar_save_on_screen
+UI	8.3 Gating this round	(in Guided, which shows no consent tick: "Switch to Advanced and tick the consent again to save this card."	step5_bar_save_gate
+UI	8.3 Journey decisions	2 | ticks a letter that is not their seed's block (their initial, or "A") | warning | mr cannot check it and	minted_todo_list
+UI	8.3 Journey decisions	ticks a letter that is not their seed's block (their initial, or "A")	minted_todo_list
+UI	8.3 Journey decisions	mr cannot check it and mints a card whose seat map and kit notes name the wrong letter; step 2's letter help	minted_todo_list
+UI	8.3 Journey decisions	4 | runs a command from the Minted text as printed, placeholders and all | refusal | mr refuses it and names	minted_placeholder_legend, create_minted_details_on_screen
+UI	8.3 Journey decisions	runs a command from the Minted text as printed, placeholders and all	minted_placeholder_legend
+UI	8.3 Journey decisions	mr refuses it and names the placeholder (`mr verify MR1_CARD --network signet --digest 7cd98b1f15bf0b1b`:	minted_placeholder_legend, create_minted_details_on_screen
+UI	8.3 Journey decisions	4 | saves the file to a synced or shared folder | documentation | "Keep a copy" says the file shows every	create_minted_section_on_screen
+UI	8.3 Journey decisions	"Keep a copy" says the file shows every address and balance of the setup and is kept as carefully as the kits	create_minted_section_on_screen
+UI	8.3 Journey decisions	4 | presses Mint again after a refusal, changing nothing | not our concern | mr refuses again with the same	mint_refusal_lead_on_mint
+UI	8.3 Journey decisions	mr refuses again with the same lines (`create` is deterministic); the lead still names the step to correct	mint_refusal_lead_on_mint
+UI	8.3 Journey decisions	4 | sees "Card minted" and stops there | warning | the to-do list names saving, each holder's check and	minted_todo_list, existing:create_close_question_unsaved
+UI	8.3 Journey decisions	the to-do list names saving, each holder's check and engraving; the close question asks while the card is not	minted_todo_list, existing:create_close_question_unsaved
+UI	8.3 Journey decisions	5 | asks what one person gets | default | that person's kit card: its plates as tiles and a count line, its	create_step5_kits_on_screen, create_step5_disclosures_on_screen, R-1
+UI	8.3 Journey decisions	that person's kit card: its plates as tiles and a count line, its notes one press away [D24-E28]	create_step5_kits_on_screen, create_step5_disclosures_on_screen
+FW	FW 3	**Selectable text** (UI §5.5 [D24-E30]) is a read-only `TextInput`, one per block, holding all the block's	round_screens_selectable_blocks
