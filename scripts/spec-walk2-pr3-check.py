@@ -10,7 +10,14 @@ records, then checks the spec's reading rules against what mr prints:
   - D24-E28: each kit block reads as "Reading a kit" says (header, ms1 and mk1 lines,
     sealed, card: none), every later plate line names a kit or is "other", and the
     plate totals are the ones the spec quotes;
-  - D24-E26: each refusal row's pattern matches the refusal mr prints for it.
+  - D24-E26: each refusal row's pattern matches the refusal mr prints for it;
+  - r1 fold, I-1: the "Key record" column rule, run on field texts (the example's
+    records, an unpathed `[FP]xpub`, a bare xpub, an mk1 plate, no record), and the
+    example records' fingerprints occur in mr's Minted text; the spec holds the rule;
+  - r1 fold, I-2: the example Mint's kit notes carry the request's tip (`--height 324700
+    --time 1790985704`), and the spec keeps the block with the card;
+  - r1 fold, I-3, I-4: step 4's order sentences put the consents before a Mint's result
+    in both states, row 4's lead says "above", and the re-Mint part lists the reason line.
 
 Not covered: layout, focus order, rendering and the build (no code changes in this PR);
 the leads' English; Restore, Balance, Receive and Send.
@@ -184,5 +191,46 @@ for what, args, row in ROWS:
     code, out, err = mr(*args)
     fl = [l[len("mr: "):] for l in out + err if l.startswith("mr: ")]
     check(code == 1 and len(fl) == 1 and row(fl[0]), f"D24-E26 {what}: {fl}")
+
+# r1 fold, I-1: the Key record column, from the field's record text (after `@<j>=`).
+def key_record_cell(record):
+    if record is None:
+        return "not yet"
+    if record.startswith("["):
+        m = re.match(r"\[([^/\]]*)", record)
+        if re.fullmatch(r"[0-9A-Fa-f]{8}", m.group(1)):
+            return m.group(1).lower()
+    if record[:3].lower() == "mk1":
+        return "mk1 plate"
+    return "entered (mr reads it at Mint)"
+
+
+XPUB0 = R0.split("]", 1)[1]
+CELLS = [(R0[3:], "9a6a2580"), (R1[3:], "5d388376"), ("[9A6A2580]" + XPUB0, "9a6a2580"),
+         (XPUB0, "entered (mr reads it at Mint)"), ("MK1 QXYZ", "mk1 plate"),
+         ("[9a6a258/270028h]" + XPUB0, "entered (mr reads it at Mint)"), (None, "not yet")]
+for text, want in CELLS:
+    got = key_record_cell(text)
+    check(got == want, f"I-1 Key record cell {str(text)[:24]!r}: {got!r} == {want!r}")
+code, out, err = mr(*MINTS["example (sealed)"])
+minted = "\n".join(out + err)
+check("9a6a2580" in minted and "5d388376" in minted,
+      "I-1 the example records' fingerprints occur in mr's Minted text")
+check("--height 324700 --time 1790985704" in minted,
+      "I-2 the example Mint's kit notes carry the request's tip")
+flat = re.sub(r"\s+", " ", spec)
+SPEC_TEXTS = [
+    ("I-1 rule", 'the first `/` or `]` is 8 hexadecimal digits, those 8 digits in lower case'),
+    ("I-1 other", '"entered (mr reads it at Mint)" (hint role)'),
+    ("I-2 block kept", 'kept with the card (a later Mint that mr refuses changes neither it nor `<D>` in item 3)'),
+    ("I-2 re-Mint keeps", 'as do the headline and set line, "Who can spend, and when", the to-do list, "Keep a copy" and "Saved to"'),
+    ("I-3 before Minted", 'Before Minted, step 4 shows, in order: the intro, "What Mint makes", the first-word checks, the node line, the working line and the job line (as today), the consents and the Guided consent text, then a Mint\'s code 1 or 2 result'),
+    ("I-3 on Minted", 'After the Minted section come, in order, the first-word checks, the node line, the working line and the job line, the consents and the Guided consent text, and "This Mint was refused"'),
+    ("I-3 row 4", 'tick `--same-seed` above to accept it'),
+    ("I-4 re-Mint reason", 'its lead [D24-E26], failure lines and code-1 reason line first'),
+]
+for what, t in SPEC_TEXTS:
+    check(t in flat, f"spec text, {what}")
+check("tick `--same-seed` below" not in flat, "spec text, row 4 no longer says 'below'")
 
 sys.exit(1 if fails else 0)

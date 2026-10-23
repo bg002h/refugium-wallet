@@ -844,7 +844,8 @@
 > `design/agent-reports/walk2-fix-spec-brief.md`; findings W-6, W-21, W-24 to W-26, W-29,
 > W-30, the showing part of W-31, and W-39 to W-41). Texts marked PROVISIONAL owed-to-brian
 > are the author's recommendation, not yet ruled (FOLLOWUPS `walk2-fix-provisional`, items
-> P-7b, P-14 to P-17, P-18d, P-20, P-22 and P-23). W-14 and the choice of the heir's deadline
+> P-7b, P-14 to P-17, P-18d, P-20 and P-22 to P-24; P-24 from review r1's fold,
+> `design/agent-reports/walk2-pr3-spec-r1-fold.md`). W-14 and the choice of the heir's deadline
 > (W-31) are design questions and are not written. The look is the approved concept's
 > (canvas `project/Plates.dc.html` for step 5), departing from it only where §5.1, §5.2 and
 > §5.5 set a floor or Slint 1.18.1 has no means.
@@ -901,6 +902,14 @@
 >    note, the closing checklist and mr's other lines behind disclosures, the end note, Save
 >    in step 5's bar; the "<token>: <name>" lines gone.
 > 9. D24-E29: Create's legend lines, before Minted and on Minted.
+> 10. D24-E25, D24-E27 (review r1 I-1, I-3): "What Mint makes"'s Key record column read from
+>     `KeyField::record()` (fingerprint, "mk1 plate", "entered (mr reads it at Mint)" or "not
+>     yet"); step 4's order before Minted (intro, "What Mint makes", first-word checks, node,
+>     working and job lines, consents and Guided consent text, then a code 1 or 2 result) and
+>     on Minted (the Minted section first, then the same parts, then "This Mint was refused").
+> 11. D24-E27 (review r1 I-2): the Mint request's tip (`height`, `time`) kept with the
+>     Minted card, read by the set line and "Who can spend, and when"; a refused re-Mint
+>     changes neither, nor the to-do list, "Keep a copy" or "Saved to".
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -4330,9 +4339,13 @@ padding 20 px; its title in the card title role). In order:
 2. One row per seat, in seat order, in four columns headed "Seat", "Seed", "Held by" and
    "Key record" (the glance card's header look): the seat's name ("Seat names"); its seed's
    letter, or "not chosen"; the row titles of the kits that hold that letter, joined by ", ",
-   or "nobody yet"; and, while the seat's key field holds an accepted key record, the
-   record's master fingerprint, the text between its `[` and its first `/` (value role, Plex
-   Mono 14 px), while it holds an accepted mk1 plate, "mk1 plate", and otherwise "not yet".
+   or "nobody yet"; and, from the seat's key field (`KeyField::record()`, the text after its
+   `@<j>=`): when the field gives no record, "not yet"; when the record begins `[` and the
+   text from after the `[` up to, not including, the first `/` or `]` is 8 hexadecimal
+   digits, those 8 digits in lower case (value role, Plex Mono 14 px); when it begins `mk1`
+   in any case, "mk1 plate"; otherwise "entered (mr reads it at Mint)" (hint role). mr checks
+   every record at Mint; this column reads only the text [D24-E25] (walk-2 PR 3 review r1
+   I-1).
    "Seed" is 64 px wide; "Seat", "Held by" and "Key record" share the rest of the card's
    inside, less 16 px between each two columns, as 2 : 2 : 1.4; each cell wraps in its
    column.
@@ -4353,6 +4366,11 @@ button (§5.5), as "Your setup at a glance" is. It updates at every change to st
 needs no call, no Mint and no node (with no session tip, `<D>` is "block 1,260,000"). Once a
 card is Minted, step 4 shows Minted's own summary in its place ("What step 4 shows from the
 `Outcome`", below).
+
+Before Minted, step 4 shows, in order: the intro, "What Mint makes", the first-word checks,
+the node line, the working line and the job line (as today), the consents and the Guided
+consent text, then a Mint's code 1 or 2 result (its lead, failure lines, reason line and
+"Show details") [D24-E25] (walk-2 PR 3 review r1 I-3).
 
 **First-word checks** [D24-E25] (signet walk 2, W-27; PROVISIONAL owed-to-brian, P-13, a
 new gate). Step 4 shows, after "What Mint makes" (while a card is Minted, after the Minted
@@ -4416,15 +4434,17 @@ kept with the draft for this session (§7's "recorded consents").
   the panel are the only record of the setup this round. In order:
   1. The headline: a 16 px check mark in `ice` (`M5 12l5 5 9-10`, the rail's done mark)
      and "Card minted" (section title role; a title, not a selectable block); under it the
-     line "Set <set id>, minted at block <h>." (body role; a selectable block), <h> the Mint
-     request's `height` with a comma every three digits (`mr_codec::tip::fmt_int`, as the
-     Connected line's height).
+     line "Set <set id>, minted at block <h>." (body role; a selectable block), <h> the
+     `height` of the Mint request that gave the shown card (the latest Mint that mr answered
+     with a card, whose panel step 4 shows), kept with the card (a later Mint that mr refuses
+     changes neither it nor `<D>` in item 3) [D24-E27] (walk-2 PR 3 review r1 I-2), with a
+     comma every three digits (`mr_codec::tip::fmt_int`, as the Connected line's height).
   2. "Set id" `set_id`, "Card digest" `digest`, and "Card" with each of `strings` on its
      own line in IBM Plex Mono, as before (each value one selectable block, §5.5).
   3. "Who can spend, and when" (section title role), then step 1's lines for the preset
      ("Step 1's cards"), in their order, each followed by " (<the names of the seats it
      covers, joined by ', '>)", with `<D>` dated at the Mint's tip (`Dating::Live(Tip {
-     height, time })` from the Mint request's `height` and `time`) and `<W>` as on step 1:
+     height, time })` from that same request, item 1's) and `<W>` as on step 1:
      for `owner-heir` at tip 327,424 / 1,792,634,352, "You: any time (Owner)" and "Your
      heir: from block 1,260,000, about Oct 2042 (Heir)". The lines cover, on `owner-heir`,
      @0 and then @1; on `2of3-heir`, @0 to @2 and then @3; on `3of5-2heirs`, @0 to @4, then
@@ -4472,8 +4492,11 @@ kept with the draft for this session (§7's "recorded consents").
   7. "Show details" (§4.1.1): open, the panel "What mr printed" (§4.1.1), its legend lines
      (§4.1.1 "Create's legend lines" [D24-E29]), then the placeholder legend (below).
 
-  After the Minted section come the first-word checks, the consents and "This Mint was
-  refused" (below). The close question counts only a save: closing Refugium with a Minted
+  After the Minted section come, in order, the first-word checks, the node line, the
+  working line and the job line, the consents and the Guided consent text, and "This Mint
+  was refused" (below) [D24-E27] (walk-2 PR 3 review r1 I-3; PROVISIONAL owed-to-brian,
+  P-24: the review fixed only the order before Minted; this keeps the same order under the
+  Minted section). The close question counts only a save: closing Refugium with a Minted
   card not saved asks "Close Refugium? The card is not saved anywhere." with "Close" and
   "Go back" (*default*).
 
@@ -4541,7 +4564,7 @@ kept with the draft for this session (§7's "recorded consents").
   | begins `seat @` and contains `, not at this seat's path ` (`app/create.rs` L1091: one clause "seat @<i>: <record or plate> is at <path>, not at this seat's path <path>" per seat, joined by "; "; run: also when one record is given for two seats, "… it is the same key as typed @0's: one key fills one seat …") | "<the seats of every clause that begins `seat @<i>: `, in mr's order, joined by ', '>: the key record is not at the seat's path. Export each again from its seed's hardware wallet, at the path step 3 shows for its seat, and paste it there." | 3 |
   | begins `seats @<a> and @<b>: equal master fingerprints need one letter, not <L1> and <L2>` (`seating.rs` L5781) | "The key records for <seat a> and <seat b> come from one seed (they have the same master fingerprint), but step 2 gives the two seats different seeds, <L1> and <L2>. Paste each seat's key record from the hardware wallet that holds that seat's own seed. If one seed is meant to fill both seats, choose it for both at step 2 (Advanced)." | 3 |
   | begins `seat @<a> and seat @<b> are two different seeds with letter <L>` (`error.rs` L2479) | "<seat a> and <seat b> both have seed <L> at step 2, but their key records come from two different seeds. Choose another seed for one of them at step 2." | 2 |
-  | begins `seats @<a> and @<b> hold one seed` and contains `--same-seed` (`error.rs` L1808) | "One seed fills <seat a> and <seat b>, which sign together, so the quorum is weaker than it looks. Choose another seed for one of them at step 2, or, in Advanced, tick `--same-seed` below to accept it." | 2 |
+  | begins `seats @<a> and @<b> hold one seed` and contains `--same-seed` (`error.rs` L1808) | "One seed fills <seat a> and <seat b>, which sign together, so the quorum is weaker than it looks. Choose another seed for one of them at step 2, or, in Advanced, tick `--same-seed` above to accept it." | 2 |
   | begins `role <token> lists seed <L>, which no seat of this card uses` (`error.rs` L2775; step 2's gate stops it before a Mint, D24-E23, so this row is a fallback) | "<row title> (<token>)'s kit lists seed <L>, but no seat uses seed <L>. Choose seed <L> for a seat at step 2, or untick it." | 2 |
 
   (Each row's line was run at mr 922027fe with the example's or the `2of3-heir` test
@@ -4550,10 +4573,13 @@ kept with the draft for this session (§7's "recorded consents").
 - Code 2: §4.1.1 (the usage text, then "Show details" with the panel).
 - On a Minted card, a Mint pressed again that mr refuses (code 1, code 2, or a
   result shown as code 2) keeps the earlier card: its "Set id", "Card digest",
-  "Card", panel, step 5 and "Save as text file…" stay as they were, and §4.1.1's
+  "Card", panel, step 5 and "Save as text file…" stay as they were, as do the headline
+  and set line, "Who can spend, and when", the to-do list, "Keep a copy" and "Saved to"
+  (walk-2 PR 3 review r1 I-2), and §4.1.1's
   refusal state shows below the Minted section, after the first-word checks and the
-  consents, as its own part headed "This Mint was refused" (its lead [D24-E26] and
-  failure lines first, then its own "Show details" with that `Outcome`'s panel, §4.1.1),
+  consents, as its own part headed "This Mint was refused" (its lead [D24-E26], failure
+  lines and code-1 reason line first, then its own "Show details" with that `Outcome`'s
+  panel, §4.1.1) (walk-2 PR 3 review r1 I-4),
   not in the card's place. "Save as text file…" writes the kept card's panel lines,
   never the refusal's, and closing asks the close question unless the kept card was
   saved [D24-E2].
