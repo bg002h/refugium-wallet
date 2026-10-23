@@ -287,7 +287,7 @@
 > `ui-spec-d24-r1-create-balance-send-deferred-minors`).
 > **Draft 24 erratum D24-E1** (Brian's ruling MR-1, 2026-10-19, from the GUI plan's
 > Mint rulings fold; record `design/agent-reports/gui-plan-d24-mint-rulings.md`).
-> Draft 24 stays frozen; D24-E1 to D24-E30, D24-E32 and D24-E33 are its only changes, each
+> Draft 24 stays frozen; D24-E1 to D24-E30 and D24-E32 to D24-E34 are its only changes, each
 > marked in the text with its id (D24-E31 is reserved for the last signet walk 2 fix PR and
 > is not written yet):
 > D24-E1 (MR-1; §8.3 "Consents at step 4", §4.2.1 "No background watching" and "One
@@ -877,6 +877,64 @@
 > D24-E29 (W-21, W-39; §4.1.1 "Where mr names a flag"): on Create the legend lines name the
 > fields and kit notes that exist there. Why: "`--keys` is the field Plates and key records."
 > named a field Create does not have (W-21, W-39).
+> **Walk-2 PR 3's open points: erratum D24-E34** (PROVISIONAL owed-to-brian, every
+> item: decided by an Opus agent under Brian's autonomy grant through walk-2 PR 3,
+> 2026-10-21, and not yet ruled by Brian; FOLLOWUPS `walk2-fix-provisional`, PR 3's
+> OP-1 to OP-9; record `design/agent-reports/walk2-pr3-plan-decide.md`; the points are
+> the plan's, `design/PLAN_walk2_pr3.md` "Open points"). Each item takes, in this order,
+> what the approved concept canvas (`project/Plates.dc.html` for step 5) or the app's
+> screens already do, what fails closed, and the smaller build. §8.3 carries each item
+> where it applies, marked [D24-E34 (n)].
+> D24-E34 (1) (OP-1; spec review r2 N-1, closed by it): step 1's heir-1 wait line is shown
+> as written between its outer quotes, `<W>` filled, with its inner double quotes and its
+> backticks; "(§5.4)", this spec's cross-reference, leaves the shown text and stands after
+> it. With `<W>` "409 days" it reads: Heir 1's wait is 65,535 blocks (`older(65535)`):
+> "409 days" as Refugium writes it, rounded down, and "about 410 days" as mr writes it; at 9
+> minutes per block it is 409.6 days. Why: the app shows the backticks of every text this
+> spec quotes with them (Create's legend lines, the refusal lead of row 4); the inner
+> quotes set apart the two ways one wait is written; the holder has no §5.4.
+> (2) (OP-2): the card tile's mark is "◊" (U+25CA, LOZENGE), Cinzel 700, 20 px. Why: the
+> concept's mark, U+25C8 (white diamond containing black small diamond), is in no shipped
+> face (both Cinzel and all five IBM Plex files lack it, measured), and G-18 forbids a
+> fallback face; "◊" is the concept's diamond in the face §8.3 gives (Cinzel 700 maps it, as
+> every shipped face does, measured).
+> (3) (OP-3): in a sealed kit the bag (the card tile, then the key tiles, in mr's order,
+> under "SEALED") stands first in the row of tiles, and the kit's seed tiles follow it, in
+> mr's order, their tops level with the tops of the tiles in the bag. Why: the concept
+> draws a sealed heir kit's card first and its seed after it (`heirKit`: the sealed mr1
+> plate, then the ms1 plate) with every tile on one line; the bag is one outline, so the
+> card and key tiles stand together, and the card leads as in mr's order.
+> (4) (OP-4): a kit card is a group (accessible role `groupbox`) with its title as its
+> label and its description the role line, the bag's tag ("SEALED") or the no-card line,
+> and the count line, in that order, joined by line breaks (`\n`); it is no Tab stop (its
+> Tab stops are its "Show this kit's notes" and, open, its notes block); a plain "Kit"
+> card is labelled "Kit" with no description. Why: [D24-E33 (7)] joins a preset card's
+> description by line breaks; the card holds a button and a block, so it is a group, not a
+> text leaf; a summary that is no control takes no Tab stop (§5.5).
+> (5) (OP-5): in "What Mint makes", the Seat, Seed and Held by cells (with "not chosen" and
+> "nobody yet") and the Key record cells "not yet" and "mk1 plate" have the glance card's
+> cell look: Plex Sans 14 px, 400, `text`. Why: §8.3 gives the card the glance card's look,
+> and the app draws every glance cell so (`GlanceCard`); only the fingerprint (a value) and
+> "entered (mr reads it at Mint)" (a hint) have a role of their own.
+> (6) (OP-6): an heir whose mode is Executor naming no row at all (`HeirCard::Executor(None)`)
+> shows "<row title>'s card: no way of keeping it is chosen (step 2)", as a mode naming a
+> row that is no longer an Executor. Why: both send `executor:` naming no helper, which mr
+> refuses at step 3 [D24-E33 (8)], so no way of keeping the card is chosen; any other
+> line would name a mode mr will not mint.
+> (7) (OP-7): a Minted seat line beginning `seat <j>: letter <L> typed, not checked against
+> a seed` whose <j> is no seat of this setup, or whose <L> no kit of step 2 holds, is shown
+> as the line itself, verbatim. Why: it fails closed: the to-do then says exactly what mr
+> printed, where a check line would name no seat or no holder.
+> (8) (OP-8): the "SEALED" tag is Plex Sans (`body`), 12 px, weight 600, letter spacing
+> 0.72 px, `heir`. Why: §5.2 keeps Plex Mono for values and mr's verbatim text, never a
+> label; §8.3 gives the tag the values of step 1's "Selected" chip, which the app draws in
+> Plex Sans; the concept's Plex Mono tag (8 px) is already departed from in size and
+> weight.
+> (9) (OP-9): "the page is shown from its top" is where a step opens: the step's first
+> line at the top of the page's view (the page's own top on a wide window; on a narrow one
+> the stacked rail above it is scrolled out of view). Why: the app opens every step so
+> (`CreateScreen`'s `to-step-top()`, walk 1 N-1), and on a narrow window the page's own
+> top would put the rail, not the Minted section, in view.
 > **Build impact (walk-2 PR 3)**, one FOLLOWUPS line each (`walk2-pr3-build-impact`,
 > status `owed-to-build`):
 > 1. D24-E20: the "Show details" disclosures of Create steps 1, 3, 4 and 5, each closed when
@@ -4039,9 +4097,10 @@ on step 1, under the cards (and, in Advanced, the slot table's pills), "Show det
 (§4.1.1). Open, it shows, per offered preset in the cards' order, the line "<mr's name>:
 <mr's description>" (the first and third fields of `TEMPLATE_PRESETS`, verbatim), and, while
 a `3of5-2heirs` card is offered, under them the line "Heir 1's wait is 65,535 blocks
-(`older(65535)`): "<W>" as Refugium writes it, rounded down (§5.4), and "about 410 days" as mr
+(`older(65535)`): "<W>" as Refugium writes it, rounded down, and "about 410 days" as mr
 writes it; at 9 minutes per block it is 409.6 days." (hint role, all of them; `<W>` as
-above). That settles the two numbers a `3of5-2heirs` card and mr's description used to show
+above, rounded down as §5.4 says). That line is shown as written between its outer quotes,
+its inner double quotes and its backticks included [D24-E34 (1)]. That settles the two numbers a `3of5-2heirs` card and mr's description used to show
 side by side (walk-2 PR 2 review r1 M-2). mr's preset privacy note and its `3of5-2heirs`
 heir-1 note are not public in `mr-codec` at 922027fe (`PRESET_PRIVACY` and `preset_notes`
 are private to `app/create.rs`, L1287-1299), so step 1 does not show them: step 3's path call
@@ -4351,11 +4410,13 @@ padding 20 px; its title in the card title role). In order:
    I-1).
    "Seed" is 64 px wide; "Seat", "Held by" and "Key record" share the rest of the card's
    inside, less 16 px between each two columns, as 2 : 2 : 1.4; each cell wraps in its
-   column.
+   column. The Seat, Seed and Held by cells and the Key record cells "not yet" and "mk1
+   plate" have the glance card's cell look (Plex Sans 14 px, 400, `text`) [D24-E34 (5)].
 3. One line per Heir row, in row order (body role): "<row title>'s card: sealed in a bag in
    their kit", "<row title>'s card: open in their kit", "<row title>'s card: kept by <that
    Executor row's title>", or, while the mode names a row that is no longer an Executor
-   ([D24-E33 (8)]), "<row title>'s card: no way of keeping it is chosen (step 2)".
+   ([D24-E33 (8)]), "<row title>'s card: no way of keeping it is chosen (step 2)". A mode
+   naming no row at all (`HeirCard::Executor(None)`) shows that same line [D24-E34 (6)].
 4. "Mint makes one card (mr1) and the kit notes of each person at step 2: <k> kits." (<k>
    the number of step 2's rows; "1 kit" when it is one; body role).
 5. A secondary button "Copy" (spoken "Copy What Mint makes") that puts the card's plain text
@@ -4433,7 +4494,9 @@ kept with the draft for this session (§7's "recorded consents").
 - Code 0 with a card (`Some(MintedCard)`): the state **Minted** [D24-E27] (signet walk 2,
   W-26, W-29, W-30, W-39, W-40 and the showing part of W-31; PROVISIONAL owed-to-brian, P-15
   and P-16). The Minted section stands first on step 4, under the intro, in place of "What
-  Mint makes"; when a Mint gives Minted, the page is shown from its top. The kit notes in
+  Mint makes"; when a Mint gives Minted, the page is shown from its top, where a step opens (the
+  step's first line at the top of the view; a narrow window's stacked rail above it is
+  out of view) [D24-E34 (9)]. The kit notes in
   the panel are the only record of the setup this round. In order:
   1. The headline: a 16 px check mark in `ice` (`M5 12l5 5 9-10`, the rail's done mark)
      and "Card minted" (section title role; a title, not a selectable block); under it the
@@ -4463,7 +4526,8 @@ kept with the draft for this session (§7's "recorded consents").
        <L> typed, not checked against a seed`, "<the row titles of the kits that hold <L>,
        joined by ', '>: check <seat j's name> (seed <L>) with your own seed, on your own
        offline computer. The command is in mr's text (Show details, below) and in step 5's
-       closing checklist."; otherwise the line itself, verbatim;
+       closing checklist." (but the line itself, verbatim, when this setup has no seat
+       <j> or no kit of step 2 holds <L> [D24-E34 (7)]); otherwise the line itself, verbatim;
      - "Engrave the card and each kit's plates, and do every item of the closing checklist:
        step 5 shows both."
      These replace the amber repeat of mr's seat lines and the text "This card and its kit
@@ -4626,16 +4690,18 @@ the indented lines after it. After its intro, in order:
      is 58 × 72 px, radius 6 px, its ground a gradient at 135° (card `#E3EEF8` to `#9FB3C8`,
      seed `#F3E2C6` to `#C9A46A`, key `#D4E9F7` to `#7FA9C9`, §5.3's silver, brass and
      blue), with its kind at its top, "MR1", "MS1" or "MK1" (Plex Mono 12 px, letter
-     spacing 0.96 px), and its mark at its bottom (Cinzel 700, 20 px): "◈" on the card,
+     spacing 0.96 px), and its mark at its bottom (Cinzel 700, 20 px): "◊" (U+25CA) on the card [D24-E34 (2)],
      the seed's letter on a seed tile, and on a key tile the letter of the seed step 2 chose
      for that seat; both texts `#1D2A3C` (5.8:1 or more on every gradient's darker end;
      the concept's `#3A4A60` kind text is 3.6:1 there). Tiles are not focusable;
    - in a sealed kit, the card tile and the key tiles stand together inside a 2 px `heir`
-     outline (radius 10 px, 6 px from the tiles: the bag), under the tag "SEALED" (12 px,
+     outline (radius 10 px, 6 px from the tiles: the bag), under the tag "SEALED" (Plex Sans [D24-E34 (8)], 12 px,
      weight 600, letter spacing 0.72 px, `heir`). The outline is solid: Slint 1.18.1
      draws no dashed stroke (neither `Rectangle`'s border nor `Path`'s stroke takes a dash,
      `i-slint-compiler` 1.18.1 `builtin_elements.rs` L515-572, L3039-3057), so §5.3's dashed
-     outline is drawn solid and the tag carries the meaning (§5.1);
+     outline is drawn solid and the tag carries the meaning (§5.1). The bag stands first in
+     the row of tiles and the kit's seed tiles after it, in mr's order, their tops level
+     with the tops of the tiles in the bag [D24-E34 (3)];
    - in a kit that holds no card, the line (hint role) "The card and this heir's key
      plates are in <the Executor row's title>'s kit." (the row whose token mr's `card:
      none` line names);
@@ -4652,7 +4718,9 @@ the indented lines after it. After its intro, in order:
    The card is spoken as its title, with the role line, the bag's tag or the no-card line
    and the count line as its description; its title and the plate count beside it, role
    line, tag, no-card line, tiles and count line are not selectable blocks (a summary
-   drawn from mr's lines, which its notes hold one press away). A kit whose lines do not read so (the header's token is no row's, or it lacks an
+   drawn from mr's lines, which its notes hold one press away). The card is a group
+   (accessible role `groupbox`), no Tab stop itself; its description joins its parts by
+   line breaks (`\n`), and a plain "Kit" card (below) has none [D24-E34 (4)]. A kit whose lines do not read so (the header's token is no row's, or it lacks an
    `ms1 plates:` or `mk1 plates:` line of these forms) is drawn as a plain card titled "Kit"
    holding its lines and the later lines that name its token, verbatim, as one block, with
    no tiles. Cards per row: the width they are given, plus 16 px, divided by 266 px and
