@@ -41,17 +41,23 @@ Standard library only. From the repo root:
              and in the plan verbatim.
   readings   R-1 cites walk2-pr3-spec-r1-deferred-minors M-4 with its fix ("by the kit's
              token"); every R-n cited is defined.
-  open points  OP-1 to OP-9 are each defined once with the steps that meet them and at
-             least one RED row; each such step cites the OP in its opening paragraph;
-             every OP cited is defined; every item of FOLLOWUPS
+  e34        erratum D24-E34 decides OP-1 to OP-9: the spec's header holds its items (1)
+             to (9), each "(OP-n" and marked [D24-E34 (n)] once in the spec's text; each
+             item has a PROVISIONAL row; "Open points, decided by D24-E34" maps OP-n to
+             item (n), the steps that build it (each citing the item in its opening
+             paragraph) and its RED rows (each row's line citing the item); every item the
+             plan cites exists and every OP cited is mapped; FOLLOWUPS
+             `walk2-fix-provisional` holds the nine lines "OP-n [PR 3, D24-E34 (n)" and
+             `walk2-pr3-spec-r2-deferred-minors` the line closing N-1 by D24-E34; every item of FOLLOWUPS
              `walk2-pr3-spec-r1-deferred-minors` and `walk2-pr3-spec-r2-deferred-minors`
              (M-n, N-n, the ungraded concern) is placed: a reading, an open point, or the
              "Deferred minors not adopted" paragraph; it needs --followups <path>, and
              without it the part fails.
   fonts      every character of every new text the plan builds (FONT_TEXTS: the spec's
-             texts, in the face their role uses) is in that shipped face's cmap, but those
-             an open point names (OP-2's "◈", which must then be missing from every
-             shipped face; `--strict-fonts` drops that exemption, the gate's red proof); and every character of mr's Minted, kit and path-call text
+             texts, in the face their role uses) is in that shipped face's cmap, the card
+             mark of D24-E34 (2) ("◊") in Cinzel 700 included, and the concept's U+25C8 is
+             in no shipped face and not in the spec (`--card-mark <c>` checks another
+             mark: the gate's red proof); and every character of mr's Minted, kit and path-call text
              (the example's runs) is in Plex Mono after `for_mono`'s substitution, and in
              Plex Sans for the warning lines shown in amber.
   facts      the mr runs the rows quote (mr on PATH, built at 922027fe): the path call's
@@ -65,7 +71,8 @@ Standard library only. From the repo root:
 Not covered (a reviewer's): whether a row's Expected is what the spec means, beyond the
 quoted texts and the modelled rules; whether a witness line's state truly shows its
 mutant's element; layout values, which only the build measures; whether a screen row can
-fail (the build mutants at each GREEN show that); the open points' answers.
+fail (the build mutants at each GREEN show that); whether D24-E34's decisions are the right
+ones (PROVISIONAL owed-to-brian).
 """
 
 import argparse
@@ -574,7 +581,18 @@ def m_details(level, mutant=None):
         if level == "Advanced" and mutant != "no-tr-lines":
             names.append(w + "-tr")
     lines = [f"{TITLE[n.replace('-tr', '')] if mutant == 'title-not-name' else n}: {DESC[n.replace('-tr', '')]}" for n in names]
-    return ["S"] + lines if mutant == "sentence-first" else lines + ["S"]
+    sent = HEIR1_S
+    if mutant == "section-ref-shown":
+        sent = sent.replace("rounded down, and", "rounded down (§5.4), and")
+    if mutant == "marks-dropped":
+        sent = sent.replace('"', "").replace("`", "")
+    return [sent] + lines if mutant == "sentence-first" else lines + [sent]
+
+
+# D24-E34 (1): the heir-1 wait sentence as shown (the template, then filled).
+HEIR1_T = ("Heir 1's wait is 65,535 blocks (`older(65535)`): \"<W>\" as Refugium writes it, rounded down, and "
+           "\"about 410 days\" as mr writes it; at 9 minutes per block it is 409.6 days.")
+HEIR1_S = HEIR1_T.replace("<W>", "409 days")
 
 
 W = "409 days"
@@ -655,6 +673,12 @@ def m_heirs(what, k=None, mutant=None):
     if what == "lost":
         if mutant == "mode-fallback-sealed":
             return "Ben's card: sealed in a bag in their kit"
+        return "Ben's card: no way of keeping it is chosen (step 2)"
+    if what == "none":  # HeirCard::Executor(None), D24-E34 (6)
+        if mutant == "none-no-line":
+            return None
+        if mutant == "none-kept-by-blank":
+            return "Ben's card: kept by "
         return "Ben's card: no way of keeping it is chosen (step 2)"
 
 
@@ -779,15 +803,25 @@ TODO_B = ("seat 0: letter B typed, not checked against a seed (block `avoid` …
           "must run `mr verify`")
 
 
-def m_todo(line, mutant=None):
-    """§8.3 Minted item 4: a seat line as a to-do, on seats Owner and Heir, B held by Ann and Ben."""
+def m_todo(line, holders="Ann, Ben", mutant=None):
+    """§8.3 Minted item 4: a seat line as a to-do, on seats Owner and Heir, B held by `holders`;
+    D24-E34 (7): a seat the setup lacks, or a letter no kit holds, keeps the line verbatim."""
     m = re.match(r"seat (\d+): letter ([A-P]) typed, not checked against a seed", line)
     if not m:
         return line
     j, l = int(m.group(1)), m.group(2)
-    holders = {"B": "creator, heir1" if mutant == "holders-token" else "Ann, Ben"}[l]
-    seat = f"seat {j}" if mutant == "seat-number" else ["Owner", "Heir"][j]
+    names = ["Owner", "Heir"]
+    if j >= len(names) and mutant != "unnamed-seat-blank":
+        return line
+    if not holders and mutant != "no-holder-blank":
+        return line
+    if mutant == "holders-token" and holders:
+        holders = "creator, heir1"
+    seat = f"seat {j}" if mutant == "seat-number" else (names[j] if j < len(names) else "")
     return f"{holders}: check {seat} (seed {l}){TODO_TAIL}"
+
+
+TODO_B5 = "seat 5: letter B typed, not checked against a seed (block `avoid` … `cable`): …"
 
 
 SET_END_A = "warning: slot 0 ends at epoch 7,610 (height 499,988,960, ≈ after the year 9999)"
@@ -924,6 +958,22 @@ def m_kits_rules(case, mutant=None):
 
 
 KIT_MK1 = "kit mk1 plate for seat @0: `mk encode …` (kits creator, heir1: one plate each)"
+SP_ANN = ["Creator · creator in mr's text", "3 plates: the card; seed plate B; key plate for Heir"]
+SP_BEN = ["Heir · heir1 in mr's text", "SEALED", "3 plates: the card; seed plate P; key plate for Owner"]
+SP_BEN_X = ["Heir · heir1 in mr's text", "The card and this heir's key plates are in Eve's kit.", "1 plate: seed plate P"]
+
+
+def m_kspoken(kit, mutant=None):
+    """D24-E34 (4): a kit card's accessible description: the role line, the tag or the no-card
+    line, the count line, joined by line breaks."""
+    parts = {"ann": SP_ANN, "ben": SP_BEN, "ben-executor": SP_BEN_X}[kit][:]
+    if mutant == "spoken-no-tag" and "SEALED" in parts:
+        parts.remove("SEALED")
+    if mutant == "spoken-no-card-line":
+        parts = [p for p in parts if not p.startswith("The card and this heir's")]
+    return (" " if mutant == "spoken-space-joined" else "\n").join(parts)
+
+
 MUTANT_ROWS = [
     # (row, model, cases [(args, expected)], mutants, plan values that must occur in the row)
     ("legend_create_lines", m_legend,
@@ -936,13 +986,13 @@ MUTANT_ROWS = [
      ["minted-keys-default", "minted-set-id-default", "minted-digest-create"],
      [ALL6, L_KEYS_M, L_SC_M, L_DG_M, L_SID_M]),
     ("step1_details_lines", m_details,
-     [(("Guided",), [f"{n}: {DESC[n]}" for n in ["owner-heir", "2of3-heir", "3of5-2heirs"]] + ["S"]),
+     [(("Guided",), [f"{n}: {DESC[n]}" for n in ["owner-heir", "2of3-heir", "3of5-2heirs"]] + [HEIR1_S]),
       (("Advanced",), [f"{n}: {DESC[n.replace('-tr', '')]}" for n in
-                       ["owner-heir", "owner-heir-tr", "2of3-heir", "2of3-heir-tr", "3of5-2heirs", "3of5-2heirs-tr"]] + ["S"])],
-     ["no-tr-lines", "sentence-first", "title-not-name"],
+                       ["owner-heir", "owner-heir-tr", "2of3-heir", "2of3-heir-tr", "3of5-2heirs", "3of5-2heirs-tr"]] + [HEIR1_S])],
+     ["no-tr-lines", "sentence-first", "title-not-name", "section-ref-shown", "marks-dropped"],
      ["\"owner-heir: the owner spends any time, the heir after the epoch deadline\"",
       "\"2of3-heir: 2-of-3, or the heir after the deadline\"", "\"3of5-2heirs: " + DESC["3of5-2heirs"] + "\"",
-      "owner-heir, owner-heir-tr, 2of3-heir, 2of3-heir-tr, 3of5-2heirs, 3of5-2heirs-tr", "7 lines"]),
+      "owner-heir, owner-heir-tr, 2of3-heir, 2of3-heir-tr, 3of5-2heirs, 3of5-2heirs-tr", "7 lines", HEIR1_S]),
     ("step1_preset_cards", m_spoken,
      [(("owner-heir",), m_spoken("owner-heir")), (("3of5-2heirs",), m_spoken("3of5-2heirs"))],
      ["spoken-with-description"],
@@ -967,10 +1017,11 @@ MUTANT_ROWS = [
     ("mint_summary_heir_modes", m_heirs,
      [(("executor",), "Ben's card: kept by Eve"), (("open",), "Ben's card: open in their kit"),
       (("lost",), "Ben's card: no way of keeping it is chosen (step 2)"), (("kits", 3), KITS + "3 kits."),
-      (("kits", 1), KITS + "1 kit.")],
-     ["executor-row-token", "one-kits", "mode-fallback-sealed"],
+      (("kits", 1), KITS + "1 kit."), (("none",), "Ben's card: no way of keeping it is chosen (step 2)")],
+     ["executor-row-token", "one-kits", "mode-fallback-sealed", "none-no-line", "none-kept-by-blank"],
      ["\"Ben's card: kept by Eve\"", "\"Ben's card: open in their kit\"",
-      "\"Ben's card: no way of keeping it is chosen (step 2)\"", "at step 2: 3 kits.", KITS + "1 kit."]),
+      "\"Ben's card: no way of keeping it is chosen (step 2)\"", "at step 2: 3 kits.", KITS + "1 kit.",
+      "`HeirCard::Executor(None)` → \"Ben's card: no way of keeping it is chosen (step 2)\" (D24-E34 (6))"]),
     ("mint_summary_example", m_copy,
      [(("copy",), COPY), (("heir",), "Ben's card: sealed in a bag in their kit")],
      ["copy-no-title", "heir-line-token"],
@@ -1013,10 +1064,12 @@ MUTANT_ROWS = [
       "`owner-heir-tr` as `owner-heir`"]),
     ("minted_todo_list", m_todo,
      [((TODO_B,), "Ann, Ben: check Owner (seed B)" + TODO_TAIL), (("seat 0: letter B typed, checked",),
-                                                               "seat 0: letter B typed, checked")],
-     ["seat-number", "holders-token"],
+                                                               "seat 0: letter B typed, checked"),
+      ((TODO_B5,), TODO_B5), ((TODO_B, ""), TODO_B)],
+     ["seat-number", "holders-token", "unnamed-seat-blank", "no-holder-blank"],
      ["\"Ann, Ben: check Owner (seed B) with your own seed, …\"", "\"seat 0: letter B typed, checked\"",
-      "B → \"Ann, Ben\"", "[\"Owner\", \"Heir\"]"]),
+      "B → \"Ann, Ben\"", "[\"Owner\", \"Heir\"]", "\"" + TODO_B5 + "\"",
+      "seat 0's line with B → \"\" (no kit holds B) → the line itself"]),
     ("minted_warnings_set_end", m_set_end,
      [((SET_END_A,), True), ((SET_END_B,), True), ((SET_END_X,), False), ((SET_END_A + " (again)",), False),
       (("warning: key @0 alone spends now",), False)],
@@ -1034,6 +1087,14 @@ MUTANT_ROWS = [
     ("minted_save_name_and_saved_to", m_save,
      [(("c28a084c0fcb06a1",), "kit-notes-c28a084c0fcb06a1.txt")],
      ["default-name"], ["home.join(\"kit-notes-c28a084c0fcb06a1.txt\")"]),
+    ("step5_kit_cards_example", m_kspoken,
+     [(("ann",), "\n".join(SP_ANN)), (("ben",), "\n".join(SP_BEN))],
+     ["spoken-space-joined", "spoken-no-tag"],
+     ["card 1's \"" + "\\n".join(SP_ANN) + "\"", "card 2's \"" + "\\n".join(SP_BEN) + "\""]),
+    ("step5_kit_cards_executor", m_kspoken,
+     [(("ben-executor",), "\n".join(SP_BEN_X))],
+     ["spoken-no-card-line"],
+     ["Ben's `spoken` \"" + "\\n".join(SP_BEN_X) + "\""]),
     ("step5_read_kits_rules", m_kits_rules,
      [(("A",), (None, [("Kit", True, "", "", KIT_A[:4])], ["1 kit mk1 plate + 0 extra plates"])),
       (("B",), (None, [("Kit", True, "", "", KIT_B)], [])),
@@ -1222,6 +1283,7 @@ TEXT_QUOTES = [
     "Switch to Advanced and tick the consent again to save this card.", "kit-notes-c28a084c0fcb06a1.txt",
     "Correct what mr names before the paths can be shown.", "1 plate: seed plate P",
     "3 plates: the card; seed plate B; key plate for Heir", "3 plates: the card; seed plate P; key plate for Owner",
+    HEIR1_T,
 ]
 
 
@@ -1260,66 +1322,124 @@ def check_readings(o, plan_text):
         o.ok(f"readings: R-1 carries the brief's M-4; {len(defined)} readings, every cited one defined")
 
 
-OPS = 9
+OPS = 9  # OP-1 to OP-9, erratum D24-E34 items (1) to (9)
+E34_CITE = re.compile(r"D24-E34 ((?:\(\d+\)(?:,? and |, | to )?)+)")
+OP_HEAD = "## Open points, decided by D24-E34"
+
+
+def e34_cited(text):
+    """The D24-E34 item numbers a text cites: "D24-E34 (2), (3) and (8)" or "(1) to (3)"."""
+    out = set()
+    for m in E34_CITE.finditer(text):
+        nums = [int(n) for n in re.findall(r"\((\d+)\)", m.group(1))]
+        seps = re.findall(r"\)(,? and |, | to )\(", m.group(1))
+        out.update(nums)
+        for k, sep in enumerate(seps):
+            if sep == " to ":
+                out.update(range(nums[k], nums[k + 1] + 1))
+    return out
 
 
 def check_open_points(o, root, plan_text, followups):
-    """OP-1 to OP-9: each defined once, with its steps (each citing it in its opening
-    paragraph) and RED rows; every cited OP defined; every deferred minor of the two spec
-    reviews placed (a reading, an open point, or the "not adopted" paragraph)."""
-    sec = section(plan_text, "## Open points (the build STOPs at each)")
+    """Erratum D24-E34 decides OP-1 to OP-9: the spec's header holds items (1) to (9), each
+    marked once in the spec's text; each item has a PROVISIONAL row; "Open points, decided by
+    D24-E34" maps OP-n to item (n), its steps (each citing the item in its opening paragraph)
+    and its RED rows (each row's line citing the item); every item cited exists; every OP
+    cited is mapped; FOLLOWUPS holds the nine OP lines and N-1's closing line; every deferred
+    minor of the two spec reviews is placed (a reading, an open point, or the "not adopted"
+    paragraph)."""
+    sec = section(plan_text, OP_HEAD)
     if sec is None:
-        o.bad("open points: no '## Open points (the build STOPs at each)' section")
+        o.bad(f"e34: no '{OP_HEAD}' section")
         return
     bad = 0
-    found = re.findall(r"^- \*\*OP-(\d+)\*\* \(([^)]*)\)(.*?)(?=^- \*\*OP-|^\*\*Deferred|\Z)", sec, re.M | re.S)
-    nums = [int(a) for a, _, _ in found]
+    spec = read(root, UI)
+    hi = spec.find("**Walk-2 PR 3's open points: erratum D24-E34**")
+    hj = spec.find("**Build impact (walk-2 PR 3)**", hi)
+    if hi < 0 or hj < 0:
+        o.bad("e34: the spec header has no erratum D24-E34 before 'Build impact (walk-2 PR 3)'")
+        return
+    pairs = re.findall(r"^> (?:D24-E34 )?\((\d+)\) \(OP-(\d+)", spec[hi:hj], re.M)
+    if sorted(int(a) for a, _ in pairs) != list(range(1, OPS + 1)) or any(a != b for a, b in pairs):
+        o.bad(f"e34: the spec's D24-E34 holds items {pairs}, not (1) to ({OPS}) each for its OP")
+        bad += 1
+    body = spec[spec.find("## 1. Goal"):]
+    marked = re.findall(r"\[D24-E34 \((\d+)\)\]", body)
+    if sorted(int(n) for n in marked) != list(range(1, OPS + 1)):
+        o.bad(f"e34: the spec's text marks items {sorted(int(n) for n in marked)} [D24-E34 (n)], not each of (1) to ({OPS}) once")
+        bad += 1
+    prov = section(plan_text, "## PROVISIONAL items") or ""
+    for n in range(1, OPS + 1):
+        if not re.search(rf"^\| D24-E34 \({n}\) \| S\d", prov, re.M):
+            o.bad(f"e34: D24-E34 ({n}) has no row in 'PROVISIONAL items'")
+            bad += 1
+    for n in sorted(e34_cited(norm(plan_text)) - set(range(1, OPS + 1))):
+        o.bad(f"e34: the plan cites D24-E34 ({n}), which the spec's D24-E34 does not hold")
+        bad += 1
+    found = re.findall(r"^- \*\*OP-(\d+)\*\* → D24-E34 \((\d+)\) \(([^)]*)\)(.*?)(?=^- \*\*OP-|^\*\*Deferred|\Z)",
+                       sec, re.M | re.S)
+    nums = [int(a) for a, _, _, _ in found]
     if nums != list(range(1, OPS + 1)):
-        o.bad(f"open points: the section defines OP {nums}, not 1 to {OPS}")
+        o.bad(f"e34: '{OP_HEAD}' maps OP {nums}, not 1 to {OPS}")
         bad += 1
     steps = dict(step_sections(plan_text))
-    red = {name for name, _ in plan_rows(plan_text)}
-    for a, where, rest in found:
+    all_rows = plan_rows(plan_text)
+    red = {name for name, _ in all_rows}
+    for a, b, where, rest in found:
+        if a != b:
+            o.bad(f"e34: OP-{a} maps to D24-E34 ({b}), not ({a})")
+            bad += 1
         sts = re.findall(r"\bS\d+\b", where)
         if not sts:
-            o.bad(f"open points: OP-{a} names no step")
+            o.bad(f"e34: OP-{a} names no step")
             bad += 1
         for st in sts:
             if st not in steps:
-                o.bad(f"open points: OP-{a} names step {st}, which the plan does not define")
+                o.bad(f"e34: OP-{a} names step {st}, which the plan does not define")
                 bad += 1
                 continue
             first = norm(steps[st].split("\n\n")[1]) if steps[st].count("\n\n") else ""
-            if not re.search(rf"\bOP-{a}\b", first):
-                o.bad(f"open points: OP-{a} names {st}, whose opening paragraph does not cite it")
+            if int(b) not in e34_cited(first):
+                o.bad(f"e34: OP-{a} → D24-E34 ({b}) names {st}, whose opening paragraph does not cite it")
                 bad += 1
         rows = re.findall(r"`([a-z][a-z0-9_]*)`", rest.split("Row")[-1]) if "Row" in rest else []
         if not rows or any(r not in red for r in rows):
-            o.bad(f"open points: OP-{a}'s rows {rows} are not all RED rows of the plan")
+            o.bad(f"e34: OP-{a}'s rows {rows} are not all RED rows of the plan")
             bad += 1
         for r in rows:
-            line = next((l for n, l in plan_rows(plan_text) if n == r), "")
-            if f"OP-{a}" not in line and not re.search(rf"\bOP-{a}\b", norm(dict(step_sections(plan_text)).get(
-                    next((s for s, b in step_sections(plan_text) if f"`{r}`" in b), ""), ""))):
-                o.bad(f"open points: OP-{a}'s row {r} names it nowhere in its step")
+            if not any(int(b) in e34_cited(norm(l)) for n, l in all_rows if n == r):
+                o.bad(f"e34: OP-{a}'s row {r} does not cite D24-E34 ({b})")
                 bad += 1
-    defined = {f"OP-{a}" for a, _, _ in found}
+    defined = {f"OP-{a}" for a, _, _, _ in found}
     for c in sorted(set(re.findall(r"\bOP-\d+\b", plan_text)) - defined):
-        o.bad(f"open points: {c} is cited but not defined")
+        o.bad(f"e34: {c} is cited but not mapped")
+        bad += 1
+    text = read(root, followups) if followups and os.path.exists(os.path.join(root, followups)) else ""
+    if not text:
+        o.bad(f"e34: no follow-ups file ({followups!r}; pass --followups <path>) to read the OP lines and deferred minors from")
+        return
+    fp = re.search(r"## walk2-fix-provisional\n(.*?)(?:\n## |\Z)", text, re.S)
+    for n in range(1, OPS + 1):
+        if not fp or not re.search(rf"^- OP-{n} \[PR 3, D24-E34 \({n}\)[;\]].*\(owed-to-brian\)", fp.group(1), re.M):
+            o.bad(f"e34: FOLLOWUPS walk2-fix-provisional has no line OP-{n} [PR 3, D24-E34 ({n})] (owed-to-brian)")
+            bad += 1
+    r2 = re.search(r"## walk2-pr3-spec-r2-deferred-minors\n(.*?)(?:\n## |\Z)", text, re.S)
+    if not r2 or not re.search(r"^- Closed by D24-E34 .*: N-1 \(OP-1", r2.group(1), re.M):
+        o.bad("e34: FOLLOWUPS walk2-pr3-spec-r2-deferred-minors does not close N-1 by D24-E34 (OP-1)")
         bad += 1
     # Every deferred minor of the two spec reviews is placed.
     text = read(root, followups) if followups and os.path.exists(os.path.join(root, followups)) else ""
     if not text:
         o.bad(f"open points: no follow-ups file ({followups!r}; pass --followups <path>) to read the deferred minors from")
         return
-    para = norm(section(plan_text, "## Open points (the build STOPs at each)").split("**Deferred minors not adopted**")[-1])
+    para = norm(sec.split("**Deferred minors not adopted**")[-1])
     r1, r2 = "`walk2-pr3-spec-r1-deferred-minors`", "`walk2-pr3-spec-r2-deferred-minors`"
     seg = {r1: para[para.find(r1): para.find(r2)], r2: para[para.find(r2):]}
     for entry, short, key in (("walk2-pr3-spec-r1-deferred-minors", "r1", r1),
                               ("walk2-pr3-spec-r2-deferred-minors", "r2", r2)):
         m = re.search(rf"## {entry}\n(.*?)(?:\n## |\Z)", text, re.S)
         if not m:
-            o.bad(f"open points: FOLLOWUPS has no {entry}")
+            o.bad(f"e34: FOLLOWUPS has no {entry}")
             bad += 1
             continue
         items = re.findall(r"^- ((?:M|N)-\d+)", m.group(1), re.M)
@@ -1327,14 +1447,15 @@ def check_open_points(o, root, plan_text, followups):
         for it in items:
             placed = re.search(rf"\b{it}\b", seg[key]) or re.search(rf"\b{short} {it} is (R|OP)-\d+", para)
             if not placed:
-                o.bad(f"open points: {entry} {it} is placed nowhere (reading, open point or not-adopted list)")
+                o.bad(f"e34: {entry} {it} is placed nowhere (reading, open point or not-adopted list)")
                 bad += 1
         if concern and "none raised" not in concern.group(1) and "ungraded concern" not in seg[key]:
-            o.bad(f"open points: {entry}'s ungraded concern is placed nowhere")
+            o.bad(f"e34: {entry}'s ungraded concern is placed nowhere")
             bad += 1
     if not bad:
-        o.ok(f"open points: OP-1 to OP-{OPS} each with their steps (citing them) and rows; every cited OP defined; "
-             "every deferred minor of spec r1 and r2 placed")
+        o.ok(f"e34: the spec's D24-E34 holds items (1) to ({OPS}), each marked once in its text and a PROVISIONAL row; "
+             f"OP-1 to OP-{OPS} each map to their item, the steps that cite it and rows that cite it; FOLLOWUPS holds "
+             "the nine OP lines and closes r2 N-1; every deferred minor of spec r1 and r2 placed")
 
 
 # ---- fonts and facts -------------------------------------------------------------------
@@ -1342,7 +1463,8 @@ def check_open_points(o, root, plan_text, followups):
 FONTS = "crates/mr-gui/ui/fonts"
 SANS4, SANS6, MONO = "IBMPlexSans-400.ttf", "IBMPlexSans-600.ttf", "IBMPlexMono-Regular.ttf"
 CIN6, CIN7 = "Cinzel-600.ttf", "Cinzel-700.ttf"
-CARD_MARK = "◈"
+CARD_MARK = "◊"  # D24-E34 (2), U+25CA
+CONCEPT_MARK = "\u25c8"  # the concept's mark, in no shipped face
 
 
 def cmap(path):
@@ -1393,8 +1515,7 @@ def cmap(path):
 # (text, face, the text is the spec's verbatim)
 FONT_TEXTS = [
     ("Show details", SANS6, True), ("Hide details", SANS6, False), ("Path: see Show details", SANS4, True),
-    ("Heir 1's wait is 65,535 blocks (`older(65535)`): \"409 days\" as Refugium writes it, rounded down (§5.4), and "
-     "\"about 410 days\" as mr writes it; at 9 minutes per block it is 409.6 days.", SANS4, False),
+    (HEIR1_S, SANS4, False), (HEIR1_T, SANS4, True),
     ("What Mint makes", CIN6, True), ("Card minted", CIN6, True), ("Who can spend, and when", CIN6, True),
     ("To do before the first deposit", CIN6, True), ("Keep a copy", CIN6, True), ("Ann's kit", CIN6, False),
     ("Kit", CIN6, False), ("Seat Seed Held by Key record".upper(), SANS4, False),
@@ -1438,11 +1559,7 @@ FONT_TEXTS = [
     ("MR1 MS1 MK1", MONO, False), ("ABCDEFGHIJKLMNOP" + CARD_MARK, CIN7, False), ("9a6a2580 5d388376", MONO, False),
     ("Save as text file…", SANS6, True), ("Copy", SANS6, True),
 ]
-# What an open point names as missing: the character, the open point, the face it must be missing from.
-OPEN_GLYPHS = [(CARD_MARK, "OP-2", CIN7)]
-
-
-def check_fonts(o, root, mr_texts, strict=False):
+def check_fonts(o, root, mr_texts, card_mark=None):
     """Every character of every new text is in the face its role uses (but the open points'),
     and mr's printed text in Plex Mono (after for_mono) and its warning lines in Plex Sans."""
     faces = {}
@@ -1451,23 +1568,23 @@ def check_fonts(o, root, mr_texts, strict=False):
             faces[f] = cmap(os.path.join(root, FONTS, f))
     spec = norm(read(root, UI))
     bad = 0
-    for text, face, verbatim in FONT_TEXTS:
+    texts = FONT_TEXTS if card_mark is None else [(t.replace(CARD_MARK, card_mark), f, v) for t, f, v in FONT_TEXTS]
+    for text, face, verbatim in texts:
         if verbatim and norm(text) not in spec:
             o.bad(f"fonts: {text[:60]!r} is not the spec's text verbatim")
             bad += 1
-        exempt = set() if strict else {ch for ch, _, f in OPEN_GLYPHS if f == face}
-        miss = sorted({c for c in text if not c.isspace() and c not in exempt and ord(c) not in faces[face]})
+        miss = sorted({c for c in text if not c.isspace() and ord(c) not in faces[face]})
         if miss:
             o.bad(f"fonts: {face} lacks {miss} of {text[:60]!r}")
             bad += 1
-    for ch, op, face in OPEN_GLYPHS:
-        have = [f for f, m in faces.items() if ord(ch) in m]
-        if have:
-            o.bad(f"fonts: {op}'s {ch!r} is in {have}: the open point no longer holds")
-            bad += 1
-        elif ch not in norm(read(root, UI)):
-            o.bad(f"fonts: {op}'s {ch!r} is not in the spec")
-            bad += 1
+    # D24-E34 (2): the spec's card mark is CARD_MARK; the concept's is in no face and not in the spec.
+    if f'"{CARD_MARK}" (U+25CA) on the card' not in spec:
+        o.bad(f"fonts: the spec's card tile mark is not {CARD_MARK!r} (D24-E34 (2))")
+        bad += 1
+    have = [f for f, m in faces.items() if ord(CONCEPT_MARK) in m]
+    if have or CONCEPT_MARK in spec:
+        o.bad(f"fonts: the concept's U+25C8 is in {have} or in the spec: D24-E34 (2)'s reason no longer holds")
+        bad += 1
     if mr_texts is not None:
         mono = faces[MONO]
         sans = faces[SANS4]
@@ -1482,7 +1599,8 @@ def check_fonts(o, root, mr_texts, strict=False):
                 o.bad(f"fonts: mr's {name} warning lines lack {miss} in Plex Sans")
                 bad += 1
     if not bad:
-        o.ok(f"fonts: {len(FONT_TEXTS)} new texts in their faces; OP-2's '◈' in no shipped face; "
+        o.ok(f"fonts: {len(FONT_TEXTS)} new texts in their faces, D24-E34 (2)'s {CARD_MARK!r} in Cinzel 700 and the spec; "
+             "the concept's U+25C8 in no shipped face and not in the spec; "
              + ("mr's texts in Plex Mono (after for_mono) and its warnings in Plex Sans"
                 if mr_texts is not None else "mr's texts not measured (no mr)"))
 
@@ -1628,8 +1746,8 @@ def main():
     ap.add_argument("--wit", default=WIT)
     ap.add_argument("--followups", default=None,
                     help="the follow-ups file (not named here, so ci/code-docs-check.sh keeps it docs)")
-    ap.add_argument("--strict-fonts", action="store_true",
-                    help="no exemption for the open points' glyphs (the gate's red proof)")
+    ap.add_argument("--card-mark", default=None,
+                    help="check this card mark in place of D24-E34 (2)'s (the gate's red proof)")
     a = ap.parse_args()
     if a.mode == "sentences":
         sents, errs = covered_sentences(a.root)
@@ -1659,7 +1777,7 @@ def main():
     check_open_points(o, a.root, plan_text, a.followups)
     runs = run_mr()
     texts = None if runs is None else {k: v[1] + v[2] for k, v in runs.items()}
-    check_fonts(o, a.root, texts, a.strict_fonts)
+    check_fonts(o, a.root, texts, a.card_mark)
     check_facts(o, a.root, runs)
     print(f"plan-walk2-pr3-check: {o.passes} passed, {o.fails} failed")
     return 1 if o.fails else 0

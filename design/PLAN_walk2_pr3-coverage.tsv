@@ -32,8 +32,9 @@ UI	8.3 Step 1's cards	mr's description of the preset is no longer on the card: i
 UI	8.3 Step 1's cards	The card is spoken as its title, with the blurb and the lines as its description: the blurb, each path line	step1_preset_cards, create_step1_cards_on_screen
 UI	8.3 Step 1's details	**Step 1's details** [D24-E20] (signet walk 2, W-6; PROVISIONAL owed-to-brian, P-7b).	header
 UI	8.3 Step 1's details	Last on step 1, under the cards (and, in Advanced, the slot table's pills), "Show details" (§4.1.1).	create_step1_details_on_screen
-UI	8.3 Step 1's details	Open, it shows, per offered preset in the cards' order, the line "<mr's name>: <mr's description>" (the first	step1_details_lines, OP-1
-UI	8.3 Step 1's details	(hint role, all of them; `<W>` as above).	create_step1_details_on_screen
+UI	8.3 Step 1's details	Open, it shows, per offered preset in the cards' order, the line "<mr's name>: <mr's description>" (the first	step1_details_lines
+UI	8.3 Step 1's details	(hint role, all of them; `<W>` as above, rounded down as §5.4 says).	create_step1_details_on_screen
+UI	8.3 Step 1's details	That line is shown as written between its outer quotes, its inner double quotes and its backticks included	step1_details_lines, create_pr3_texts_are_the_specs, create_step1_details_on_screen
 UI	8.3 Step 1's details	That settles the two numbers a `3of5-2heirs` card and mr's description used to show side by side (walk-2 PR 2	rationale
 UI	8.3 Step 1's details	None of these lines is a selectable block (§5.5: preset descriptions and hints, [D24-E32 (11)]).	create_step1_details_on_screen
 UI	8.3 Minted's seat lines	**Minted's seat lines** (step 4). mr prints, on Minted, one stdout line per seat that begins `seat ` and	minted_todo_list
@@ -55,9 +56,11 @@ UI	8.3 The summary before Mint	**The summary before Mint** [D24-E25] (signet wal
 UI	8.3 The summary before Mint	While no card is Minted, step 4 shows, after its intro, the card "What Mint makes", built only from the	mint_summary_example, create_step4_summary_on_screen
 UI	8.3 The summary before Mint	In order: 1.	create_step4_summary_on_screen, create_minted_section_on_screen
 UI	8.3 The summary before Mint	The preset's card title (step 1's, " (taproot)" included; body role, weight 600), then its spending lines	mint_summary_example, create_step4_summary_on_screen
-UI	8.3 The summary before Mint	One row per seat, in seat order, in four columns headed "Seat", "Seed", "Held by" and "Key record" (the	mint_summary_example, mint_summary_key_record_cell, create_step4_summary_on_screen, OP-5
+UI	8.3 The summary before Mint	One row per seat, in seat order, in four columns headed "Seat", "Seed", "Held by" and "Key record" (the	mint_summary_example, mint_summary_key_record_cell, create_step4_summary_on_screen
 UI	8.3 The summary before Mint	"Seed" is 64 px wide; "Seat", "Held by" and "Key record" share the rest of the card's inside, less 16 px	create_step4_summary_on_screen
-UI	8.3 The summary before Mint	One line per Heir row, in row order (body role): "<row title>'s card: sealed in a bag in their kit", "<row	mint_summary_heir_modes, OP-6
+UI	8.3 The summary before Mint	The Seat, Seed and Held by cells and the Key record cells "not yet" and "mk1 plate" have the glance card's cell look	create_step4_summary_on_screen
+UI	8.3 The summary before Mint	One line per Heir row, in row order (body role): "<row title>'s card: sealed in a bag in their kit", "<row	mint_summary_heir_modes
+UI	8.3 The summary before Mint	A mode naming no row at all (`HeirCard::Executor(None)`) shows that same line [D24-E34 (6)].	mint_summary_heir_modes
 UI	8.3 The summary before Mint	"Mint makes one card (mr1) and the kit notes of each person at step 2: <k> kits."	mint_summary_example, mint_summary_heir_modes
 UI	8.3 The summary before Mint	(<k> the number of step 2's rows; "1 kit" when it is one; body role). 5.	mint_summary_heir_modes
 UI	8.3 The summary before Mint	A secondary button "Copy" (spoken "Copy What Mint makes") that puts the card's plain text on the clipboard:	mint_summary_example, create_step4_summary_on_screen
@@ -68,7 +71,7 @@ UI	8.3 The summary before Mint	Before Minted, step 4 shows, in order: the intro,
 UI	8.3 First-word checks	Step 4 shows, after "What Mint makes" (while a card is Minted, after the Minted section, "What step 4 shows	create_step4_order_on_screen, create_minted_section_on_screen
 UI	8.3 Tokens, not names	Each kit card of step 5 names its row and its token ("What step 5 shows"); the "<token>: <name>" lines above	step5_kit_cards_example, create_step5_kits_on_screen
 UI	8.3 What step 4 shows	- Code 0 with a card (`Some(MintedCard)`): the state **Minted** [D24-E27] (signet walk 2, W-26, W-29, W-30,	minted_set_line_and_tip, create_minted_section_on_screen
-UI	8.3 What step 4 shows	The Minted section stands first on step 4, under the intro, in place of "What Mint makes"; when a Mint gives	create_minted_section_on_screen, OP-9
+UI	8.3 What step 4 shows	The Minted section stands first on step 4, under the intro, in place of "What Mint makes"; when a Mint gives	create_minted_section_on_screen
 UI	8.3 What step 4 shows	The kit notes in the panel are the only record of the setup this round.	rationale
 UI	8.3 What step 4 shows	The headline: a 16 px check mark in `ice` (`M5 12l5 5 9-10`, the rail's done mark) and "Card minted" (section	create_minted_section_on_screen, minted_set_line_and_tip
 UI	8.3 What step 4 shows	(body role; a selectable block), <h> the `height` of the Mint request that gave the shown card (the latest	minted_set_line_and_tip, create_minted_section_on_screen
@@ -77,8 +80,9 @@ UI	8.3 What step 4 shows	"Who can spend, and when" (section title role), then st
 UI	8.3 What step 4 shows	The lines cover, on `owner-heir`, @0 and then @1; on `2of3-heir`, @0 to @2 and then @3; on `3of5-2heirs`, @0	minted_who_can_spend_rule
 UI	8.3 What step 4 shows	The lines are one selectable block (body role; one list of one look, §5.5). 4.	create_minted_section_on_screen, round_screens_selectable_blocks
 UI	8.3 What step 4 shows	"To do before the first deposit" (section title role), then one line per to-do, each its own selectable block	create_minted_section_on_screen
-UI	8.3 What step 4 shows	In order: - while the kept card is not saved: "Save the card and its kit notes (Keep a copy, below): until	minted_todo_list, OP-7
-UI	8.3 What step 4 shows	The command is in mr's text (Show details, below) and in step 5's closing checklist."; otherwise the line	minted_todo_list
+UI	8.3 What step 4 shows	In order: - while the kept card is not saved: "Save the card and its kit notes (Keep a copy, below): until	minted_todo_list
+UI	8.3 What step 4 shows	The command is in mr's text (Show details, below) and in step 5's closing checklist."	minted_todo_list
+UI	8.3 What step 4 shows	(but the line itself, verbatim, when this setup has no seat <j> or no kit of step 2 holds <L> [D24-E34 (7)]); otherwise the line	minted_todo_list
 UI	8.3 What step 4 shows	These replace the amber repeat of mr's seat lines and the text "This card and its kit notes exist only on	create_step4_minted, create_minted_section_on_screen
 UI	8.3 What step 4 shows	Save them, print them or write them down before you close Refugium."	create_minted_section_on_screen
 UI	8.3 What step 4 shows	(both draft 24's). 5.	rationale
@@ -135,11 +139,13 @@ UI	8.3 What step 5 shows	**Reading a kit**: a kit starts at a plate line `kit <t
 UI	8.3 What step 5 shows	Of its lines, step 5 reads ` ms1 plates: none` or ` ms1 plates: seed <L>[, seed <L>…]` (L275-282), ` mk1	step5_kit_cards_example, step5_kit_cards_executor
 UI	8.3 What step 5 shows	A later plate line also belongs to a kit when it begins `kit <token>, ` or `kit <token>: ` (`kits.rs`	step5_read_kits_rules, step5_kit_cards_executor
 UI	8.3 What step 5 shows	**A kit card** (the concept's: `panel` ground, 1 px `line` border, radius 16 px, padding 20 px, 14 px between	create_step5_kits_on_screen, step5_kit_cards_example
-UI	8.3 What step 5 shows	A tile is 58 × 72 px, radius 6 px, its ground a gradient at 135° (card `#E3EEF8` to `#9FB3C8`, seed `#F3E2C6`	create_step5_kits_on_screen, OP-2
-UI	8.3 What step 5 shows	Tiles are not focusable; - in a sealed kit, the card tile and the key tiles stand together inside a 2 px	create_step5_kits_on_screen, OP-3
+UI	8.3 What step 5 shows	A tile is 58 × 72 px, radius 6 px, its ground a gradient at 135° (card `#E3EEF8` to `#9FB3C8`, seed `#F3E2C6`	create_step5_kits_on_screen, step5_kit_cards_example, create_pr3_texts_are_the_specs
+UI	8.3 What step 5 shows	Tiles are not focusable; - in a sealed kit, the card tile and the key tiles stand together inside a 2 px	create_step5_kits_on_screen, round_type_roles
 UI	8.3 What step 5 shows	The outline is solid: Slint 1.18.1 draws no dashed stroke (neither `Rectangle`'s border nor `Path`'s stroke	create_step5_kits_on_screen
+UI	8.3 What step 5 shows	The bag stands first in the row of tiles and the kit's seed tiles after it, in mr's order, their tops level	create_step5_kits_on_screen
 UI	8.3 What step 5 shows	(the row whose token mr's `card: none` line names); - the count line (hint role): "<n> plates: " ("1 plate: "	step5_kit_cards_executor, create_step5_executor_on_screen, step5_kit_cards_example
-UI	8.3 What step 5 shows	The card is spoken as its title, with the role line, the bag's tag or the no-card line and the count line as	OP-4, create_step5_kits_on_screen
+UI	8.3 What step 5 shows	The card is spoken as its title, with the role line, the bag's tag or the no-card line and the count line as	step5_kit_cards_example, step5_kit_cards_executor, create_step5_kits_on_screen
+UI	8.3 What step 5 shows	The card is a group (accessible role `groupbox`), no Tab stop itself; its description joins its parts by line	step5_kit_cards_example, step5_read_kits_rules, create_step5_kits_on_screen
 UI	8.3 What step 5 shows	A kit whose lines do not read so (the header's token is no row's, or it lacks an `ms1 plates:` or `mk1	step5_read_kits_rules
 UI	8.3 What step 5 shows	Cards per row: the width they are given, plus 16 px, divided by 266 px and rounded down, at least 1 and at	create_step5_kits_on_screen
 UI	8.3 What step 5 shows	(With the example, mr's plate lines give 2 cards and "2 kit mk1 plates + 0 extra plates": "Plates to engrave:	step5_kit_cards_example

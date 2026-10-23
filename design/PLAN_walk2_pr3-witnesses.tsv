@@ -19,7 +19,7 @@ S4	minted_todo_list	(save-line-kept) the save to-do after the save	the first lin
 S4	minted_warnings_set_end	(set-end-kept) the set-end line in `warnings`	`example()` minted: `warnings` []
 S4	minted_save_name_and_saved_to	(saved-to-kept-on-change) "Saved to" after the change	Ben renamed "Bo" (the card cleared) → `None`
 S4	minted_save_name_and_saved_to	(first-path-kept) a.txt after the second save	→ "Saved to <scratch>/b.txt."
-S5	step5_kit_cards_example	(key-mark-kit-seed) the key tile's mark the kit's own seed	tiles `Card` (mark as OP-2 decides), `Seed` "B", `Key` "P"
+S5	step5_kit_cards_example	(key-mark-kit-seed) the key tile's mark the kit's own seed	tiles `Card` "◊" (D24-E34 (2)), `Seed` "B", `Key` "P"
 S5	step5_kit_cards_example	(count-seat-numbers) "key plate for @1"	`count_line` "3 plates: the card; seed plate B; key plate for Heir"
 S5	step5_kit_cards_example	(total-mk1-only) "Plates to engrave: 2"	`total` "Plates to engrave: 6"
 S5	step5_kit_cards_example	(mk1-line-first-kit) seat @0's mk1 line in Ann's notes	its notes ending with the line beginning "kit mk1 plate for seat @0: "
@@ -66,3 +66,17 @@ S9	create_step5_bar_save_on_screen	Save drawn in the page, not the bar	no "Save 
 S9	create_step5_bar_save_on_screen	the bar's Save enabled whatever the gate	the bar's Save disabled
 S9	step5_bar_save_gate	`action_bar` giving step 5's Save no reason while it waits	primary disabled, reason "Tick the consent again to save this card."
 S5	create_pr3_texts_are_the_specs	(text-typo) a text one character off the spec's	occurs in `design/SPEC_ui_refugium_wallet.md` whitespace-normalised
+S5	step5_kit_cards_example	(mark-unshipped) the card mark "◈"	tiles `Card` "◊" (D24-E34 (2))
+S5	step5_read_kits_rules	(plain-spoken-lines) the plain card's `spoken` its lines	`spoken` "" (D24-E34 (4))
+S5	create_pr3_texts_are_the_specs	(sentence-section-ref) `HEIR1_WAIT_SENTENCE` still holding "(§5.4)"	`HEIR1_WAIT_SENTENCE` and `CARD_MARK` (D24-E34 (1), (2)) included
+S5	create_pr3_texts_are_the_specs	(mark-unshipped-const) `CARD_MARK` "◈"	occurs in `design/SPEC_ui_refugium_wallet.md` whitespace-normalised
+S7	create_step4_summary_on_screen	"not yet" in the hint role	its Key record cell "not yet"
+S7	create_step4_summary_on_screen	"mk1 plate" in the hint role	"mk1 plate", each Plex Sans 14 px 400 `text`
+S7	create_step4_summary_on_screen	the Held by cells Plex Mono	the Seat, Seed and Held by cells Plex Sans 14 px 400 `text`
+S8	create_minted_section_on_screen	the page set to `content-y` 0 on a Mint	the rail out of view, `content-y` not 0
+S9	create_step5_kits_on_screen	the card mark "◈"	"◊" (D24-E34 (2)), "B", "P"
+S9	create_step5_kits_on_screen	the tag Plex Mono	Plex Sans: D24-E34 (8)
+S9	create_step5_kits_on_screen	the seed tile inside the bag	holding the card and key tiles 6 px inside it, then the seed tile (MS1, "P") after the bag
+S9	create_step5_kits_on_screen	the seed tile before the bag	its left edge 8 px right of the bag's outline
+S9	create_step5_kits_on_screen	the seed tile's top at the tag's top	its top level with the card tile's
+S9	create_step5_kits_on_screen	the kit card's accessible role `text`	each card an element with accessible role `groupbox`

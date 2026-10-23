@@ -12,15 +12,16 @@
 #    sentences, the build-impact closures, the PROVISIONAL rows, the greps of
 #    "Existing tests it contradicts", the row names, each step's filter against its
 #    tables, the mutant models on the rows' values, the screen mutants, the witness
-#    map, the quoted texts, the reading R-1, the open points and the deferred minors'
+#    map, the quoted texts, the reading R-1, the open points as erratum D24-E34 decides
+#    them (spec items, plan map, rows, FOLLOWUPS lines) and the deferred minors'
 #    placement, the font coverage of every new text, and the mr facts the rows quote
 #    (its header lists each);
 # 2. the spec's own check (scripts/spec-walk2-pr3-check.py --followups
 #    "$FOLLOWUPS_FILE", kept green) and the policy job's doc checks this PR's files
 #    touch: ci/code-docs-check.sh and ci/run-decision-test.sh;
 # 3. red proofs: the checker on broken copies of the plan, its coverage map or its
-#    witness map, and with --strict-fonts, each exiting 1 with the failure line it must
-#    print;
+#    witness map or the follow-ups file, and with --card-mark set to the concept's mark,
+#    each exiting 1 with the failure line it must print;
 # 4. cargo (inside `nix develop .#`, CARGO_TARGET_DIR off /tmp): each step's filter
 #    expression through `cargo nextest list`: it parses, and matches exactly the
 #    step's rows that exist in the tree today (the rewritten ones); and a broken
@@ -103,12 +104,23 @@ broken impact-unclosed 'closes build impact 1, 8' 'closes build impact 8' \
   "impact: S9's GREEN commit message does not close item 1"
 broken provisional-missing '| P-23 | S1' '| P-2x | S1' \
   "provisional: no row for ['P-23']"
-broken op-uncited 'Cites OP-7.' 'Cites nothing.' \
-  "open points: OP-7 names S4, whose opening paragraph does not cite it"
-broken op-undefined '(save-line-kept) the save to-do after the save' '(save-line-kept) the save to-do after the save (OP-10)' \
-  "open points: OP-10 is cited but not defined"
+broken e34-uncited 'Cites D24-E34 (7). Spec:' 'Cites nothing. Spec:' \
+  "e34: OP-7 → D24-E34 (7) names S4, whose opening paragraph does not cite it"
+broken e34-op-unmapped '(save-line-kept) the save to-do after the save' '(save-line-kept) the save to-do after the save (OP-10)' \
+  "e34: OP-10 is cited but not mapped"
+broken e34-row-uncited '(step 2)" (D24-E34 (6)) | (executor-row-token)' '(step 2)" | (executor-row-token)' \
+  "e34: OP-6's row mint_summary_heir_modes does not cite D24-E34 (6)"
+broken e34-row-mutant-unnamed '; (none-no-line) no line for the heir whose mode names no row' '' \
+  "mutants: mint_summary_heir_modes: the row's Catches cell does not name mutant 'none-no-line'"
+broken e34-model-value-moved 'with B → "" (no kit holds B) → the line itself' 'with B → "Ann" (no kit holds B) → the line itself' \
+  "mutants: minted_todo_list: value"
 broken minor-unplaced 'M-5 (secret-handling class' 'M-x (secret-handling class' \
-  "open points: walk2-pr3-spec-r1-deferred-minors M-5 is placed nowhere"
+  "e34: walk2-pr3-spec-r1-deferred-minors M-5 is placed nowhere"
+# The follow-ups file without one of D24-E34's OP lines.
+grep -v '^- OP-5 \[PR 3, D24-E34 (5)\]' "$FU" > "$RED/followups-no-op5.md"
+"${CHECK[@]}" check --plan "$PLAN" --tsv "$TSV" --wit "$WIT" --followups "$RED/followups-no-op5.md" > "$RED/e34-followups.log" 2>&1; rc=$?
+want="e34: FOLLOWUPS walk2-fix-provisional has no line OP-5 [PR 3, D24-E34 (5)] (owed-to-brian)"
+if [ $rc = 1 ] && grep -qF -- "$want" "$RED/e34-followups.log"; then ok "red proof e34-followups: exit 1, $want"; else bad "red proof e34-followups" "exit $rc, no line with '$want'"; fi
 broken reading-uncited 'M-4, adopted by the brief' 'adopted by the brief' \
   "readings: R-1 does not cite walk2-pr3-spec-r1-deferred-minors M-4"
 broken quote-dropped "Engrave the card and each kit's plates, and do every item of the closing checklist: step 5 shows both." "Engrave everything." \
@@ -121,7 +133,7 @@ grep -vF "the reason left as §4.1.1's	" "$WIT" > "$RED/wit-no-build.tsv"
 red build-unwitnessed "$RED/plan.md" "$TSV" "S7 create_step4_order_on_screen: named 3 times in Build mutants, 2 witness lines from them" "$RED/wit-no-build.tsv"
 sed 's/pressing the lower opens only it/pressing the upper opens both/' "$WIT" > "$RED/wit-bad-state.tsv"
 red witness-state-moved "$RED/plan.md" "$TSV" "S8 create_remint_refused_on_screen: state 'pressing the upper opens both' is not in the row's Expected" "$RED/wit-bad-state.tsv"
-red fonts-strict "$RED/plan.md" "$TSV" "fonts: Cinzel-700.ttf lacks ['◈']" "$WIT" --strict-fonts
+red card-mark-concept "$RED/plan.md" "$TSV" "fonts: Cinzel-700.ttf lacks ['◈']" "$WIT" "--card-mark ◈"
 
 # ---- 4. the filters through nextest ----------------------------------------------------
 if [ "$PARTS" = all ]; then
@@ -148,5 +160,5 @@ else
 fi
 
 echo "plan-gate-walk2-pr3: $pass passed, $fail failed${failed:+ (${failed[*]})}"
-echo "NOT COVERED: whether a row's Expected is what the spec means beyond the quoted texts, the modelled rules and the mr facts; whether a witness map line's state truly shows its mutant's element (the map is anchored in the rows, not proved); layout values and Slint behaviour (only the build measures them); whether a screen row can fail (the build mutants at each GREEN show it); the full suite, Windows and xvfb jobs (no code changes in this PR; CI runs them on the PR); the open points' answers (OP-1 to OP-9 are left to a ruling, never decided here); FOLLOWUPS' entries the readings cite beyond their ids (the deferred minors' placement is checked, their wording is not)."
+echo "NOT COVERED: whether a row's Expected is what the spec means beyond the quoted texts, the modelled rules and the mr facts; whether a witness map line's state truly shows its mutant's element (the map is anchored in the rows, not proved); layout values and Slint behaviour (only the build measures them); whether a screen row can fail (the build mutants at each GREEN show it); the full suite, Windows and xvfb jobs (no code changes in this PR; CI runs them on the PR); whether D24-E34's decisions (OP-1 to OP-9) are the right ones (PROVISIONAL owed-to-brian, Brian's to rule); FOLLOWUPS' entries the readings cite beyond their ids (the deferred minors' placement is checked, their wording is not)."
 [ $fail = 0 ]
