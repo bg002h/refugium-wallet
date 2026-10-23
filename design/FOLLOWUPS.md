@@ -1484,3 +1484,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: ownerless
 - Source: `design/agent-reports/walk2-pr1-stop-1-ruling.md` (STOP 1 ruling, option A).
 - M (STOP 1 ruling, `design/agent-reports/walk2-pr1-stop-1-ruling.md`): §4.2.1 "Connected" says "(opening Balance or Receive reads, §12.2)", but every route by which "Continue to Balance" or "Continue to Receive" can open runs through a Connect (§12.1 row E25), so that read is always gated to the check-again text; the plan read the parenthesis as "the read runs". A clarifying clause, or a Continue that names Restore step 5 in that state, is Brian's to weigh at the next walk; fails closed.
+
+## walk2-pr3-plan-r1-deferred-minors
+
+- Tier: plan text (`design/PLAN_walk2_pr3.md`; spec erratum D24-E34), signet walk 2 PR 3
+- Status: deferred-minor
+- Owning phase: walk-2 PR 3's build (the implementer meets each in the step named)
+- Source: review r1, `design/agent-reports/walk2-pr3-plan-r1.md` (full text there); 0 C / 0 I, not folded (RULES: Minors and Nits are not fixed in the same PR).
+- M-1 (S2/S4 "Stubs at RED": `save_dialog_path` becoming `Option` and `PathLine::Paths` gaining `panel` need a RED body that keeps today's behaviour), M-2 (step 5's bar Save: the rule setting `bar-primary-to` to -1 and the Slint `-1 => open-save()` branch are unnamed), M-3 (D24-E34 (3): the bag's geometry, padding origin, tag gap and seed-tile levelling unsaid), M-4 (R-4: a code 1 `shown` survives a step 1 preset change, so the refusal lead can name the new preset's seats for mr's old line; spec question: clear `shown` on a step 1 change, or read the lead at the Mint), N-1 (two `Tip` types in scope for `MintedView.tip`/`Called.tip`), N-2 (`fold_r1_i3_path_line_once_synced` rewrite: each case's window needs its own toggle): see the report.
