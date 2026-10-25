@@ -7802,11 +7802,11 @@ fn tiles_in(app: &AppWindow, area: (f32, f32, f32, f32)) -> Vec<(f32, f32, f32, 
     v
 }
 
-/// Step 5 of `app` (Minted), at `width` x 2400.
-fn step5_at(app: &AppWindow, width: f32) {
+/// Step 5 of `app` (Minted), at `width` x `height`.
+fn step5_at(app: &AppWindow, width: f32, height: f32) {
     assert!(app.global::<CreateBridge>().invoke_open_step(5));
     app.window()
-        .set_size(slint::LogicalSize::new(width, 2400.0));
+        .set_size(slint::LogicalSize::new(width, height));
     pump_once();
 }
 
@@ -7814,7 +7814,7 @@ fn step5_at(app: &AppWindow, width: f32) {
 fn create_step5_kits_on_screen() {
     let mut failures = Vec::new();
     let app = minted_example();
-    step5_at(&app, 1440.0);
+    step5_at(&app, 1440.0, 2400.0);
     let items = shown_items(&app);
     let input = |t: &str| top_where(&items, |i| i.input && i.text == t);
     let label = |t: &str| top_where(&items, |i| !i.input && i.text == t);
@@ -7953,6 +7953,7 @@ fn create_step5_kits_on_screen() {
                 if bagged.len() != 2
                     || (bagged[0].0 - b.rect.0 - 6.0).abs() > 0.5
                     || (bagged[0].1 - b.rect.1 - 6.0).abs() > 0.5
+                    || (bagged[1].0 - bagged[0].0 - bagged[0].2 - 8.0).abs() > 0.5
                 {
                     failures.push(format!("the bag's tiles: {bagged:?} in {:?}", b.rect));
                 }
@@ -8053,7 +8054,8 @@ fn create_step5_kits_on_screen() {
 fn create_step5_disclosures_on_screen() {
     let mut failures = Vec::new();
     let app = minted_example();
-    step5_at(&app, 1440.0);
+    // Tall enough that every open block and button stays in the view.
+    step5_at(&app, 1440.0, 40000.0);
     let c = app.global::<CreateBridge>();
     let cards = kit_cards(&app);
     let (ann, ben) = (rect_of(&cards[0]), rect_of(&cards[1]));
@@ -8145,7 +8147,7 @@ fn create_step5_executor_on_screen() {
     press(&app, "Mint");
     pump_until(&app, "the Mint", idle);
     assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
-    step5_at(&app, 1440.0);
+    step5_at(&app, 1440.0, 2400.0);
     let items = shown_items(&app);
     if !items
         .iter()

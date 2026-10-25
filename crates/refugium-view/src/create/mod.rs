@@ -283,17 +283,11 @@ pub struct MintedView {
     pub placeholders: Vec<&'static str>,
 }
 
-/// What step 5 shows (§8.3 "What step 5 shows").
+/// What step 5 shows (§8.3 "What step 5 shows" [D24-E28]; P-17).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Step5 {
-    /// "<token>: <name>", above the kits.
-    pub tokens: Vec<String>,
-    /// Under "Kits".
-    pub kits: Vec<String>,
-    /// Under "Closing checklist".
+    /// The closing checklist (item 4), under its disclosure.
     pub checklist: Vec<String>,
-    /// The `mk encode` note.
-    pub note: &'static str,
     /// "Plates to engrave: <total>" (item 1).
     pub total: Option<String>,
     /// One card per kit (item 2).
@@ -1578,6 +1572,17 @@ impl CreateModel {
                     (Some(mint(&gate)), None, gate.reason)
                 }
             }
+            // R-7: step 5's Save is step 4's "Save as text file…", its gate
+            // and reason Save's.
+            5 => {
+                let gate = self.save_gate();
+                let save = BarButton {
+                    label: SAVE_LABEL.to_owned(),
+                    opens: None,
+                    enabled: gate.enabled,
+                };
+                (Some(save), None, gate.reason)
+            }
             _ => (None, None, None),
         };
         ActionBar {
@@ -1616,8 +1621,6 @@ impl CreateModel {
                 PRINT_LABEL,
                 PRINT_REASON,
                 REFUSED_HEADING,
-                KITS_HEADING,
-                CHECKLIST_HEADING,
                 MK_ENCODE_NOTE,
                 GUIDED_CONSENT,
             ]
@@ -2253,11 +2256,6 @@ impl CreateModel {
         let out = &m.stdout;
         let start = out.iter().position(|l| l.starts_with("kit "));
         let end = out.iter().position(|l| l == CHECKLIST_LINE);
-        let kits = match (start, end) {
-            (Some(s), Some(e)) if s < e => out[s..e].to_vec(),
-            (Some(s), None) => out[s..].to_vec(),
-            _ => Vec::new(),
-        };
         let checklist = end.map_or_else(Vec::new, |e| {
             std::iter::once(out[e].clone())
                 .chain(
@@ -2268,11 +2266,6 @@ impl CreateModel {
                 )
                 .collect()
         });
-        let tokens = self
-            .rows
-            .iter()
-            .filter_map(|r| self.token(r.id).map(|t| format!("{t}: {}", r.name)))
-            .collect();
         // §8.3 "What step 5 shows" [D24-E28]: the plate lines run from the
         // first line that begins `kit ` up to `closing checklist:`.
         let plate_lines = match (start, end) {
@@ -2293,10 +2286,7 @@ impl CreateModel {
         };
         let k = kits::read(plate_lines, &ctx);
         Some(Step5 {
-            tokens,
-            kits,
             checklist,
-            note: MK_ENCODE_NOTE,
             total: k.total,
             cards: k.cards,
             mk_note: MK_ENCODE_NOTE,

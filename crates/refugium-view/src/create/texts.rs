@@ -221,10 +221,6 @@ pub const GO_BACK: &str = "Go back";
 /// §8.3 [D24-E2]: the heading of a re-Mint's refusal below a kept card.
 pub const REFUSED_HEADING: &str = "This Mint was refused";
 
-/// §8.3 "What step 5 shows".
-pub const KITS_HEADING: &str = "Kits";
-/// §8.3 "What step 5 shows".
-pub const CHECKLIST_HEADING: &str = "Closing checklist";
 /// §8.3 "What step 5 shows" (MD23-4).
 pub const MK_ENCODE_NOTE: &str =
     "Make each mk1 plate's strings with the `mk encode` command shown, on the offline computer.";

@@ -166,7 +166,8 @@ export global CreateBridge {
     in property <string> rail-note;
     // The action bar (§8.3 "The action bar", D24-E21, P-21): Back (its label
     // empty for none) and the step it opens; the primary button, the step it
-    // opens (0: Mint), whether it shows and is enabled; Mint beside it once
+    // opens (0: Mint; -1: step 5's Save, R-7), whether it shows and is
+    // enabled; Mint beside it once
     // Minted; the disabled button's reason.
     in property <string> bar-back-label;
     in property <int> bar-back-to;
@@ -271,14 +272,6 @@ export global CreateBridge {
     in property <[string]> refused-lead;
     in property <PanelView> refused-panel;
     // Step 5.
-    in property <[string]> tokens;
-    // The same lines, joined with line breaks: one selectable block (D24-E30).
-    in property <string> tokens-text;
-    in property <string> kits-heading;
-    in property <[string]> kits;
-    // The same lines, joined with line breaks: one selectable block (D24-E30).
-    in property <string> kits-text;
-    in property <string> checklist-heading;
     in property <[string]> checklist;
     // The same lines, joined with line breaks: one selectable block (D24-E30).
     in property <string> checklist-text;
@@ -1307,6 +1300,142 @@ component Step4 inherits VerticalLayout {
     }
 }
 
+// One plate tile (§8.3 "A kit card", §5.3's silver, brass and blue): 58 ×
+// 72 px, radius 6 px, its kind at its top and its mark at its bottom, both
+// `#1D2A3C`; not focusable, not read on its own (the card's description
+// carries it).
+component PlateTile inherits Rectangle {
+    in property <CrTile> tile;
+    width: 58px;
+    height: 72px;
+    border-radius: 6px;
+    background: root.tile.kind == 0 ? @linear-gradient(135deg, #E3EEF8 0%, #9FB3C8 100%)
+        : root.tile.kind == 1 ? @linear-gradient(135deg, #F3E2C6 0%, #C9A46A 100%)
+        : @linear-gradient(135deg, #D4E9F7 0%, #7FA9C9 100%);
+    accessible-role: none;
+    Text {
+        x: 0px;
+        y: 6px;
+        width: parent.width;
+        text: root.tile.label;
+        horizontal-alignment: center;
+        font-family: Theme.mono;
+        font-size: 12px;
+        letter-spacing: 0.96px;
+        color: #1D2A3C;
+        accessible-role: none;
+    }
+    Text {
+        x: 0px;
+        y: parent.height - self.height - 6px;
+        width: parent.width;
+        text: root.tile.mark;
+        horizontal-alignment: center;
+        font-family: Theme.display;
+        font-size: 20px;
+        font-weight: 700;
+        color: #1D2A3C;
+        accessible-role: none;
+    }
+}
+
+// One kit card (§8.3 "A kit card" [D24-E28], P-17): a group, its title its
+// label, its description the role line, the tag or no-card line and the
+// count line (D24-E34 (4)); no Tab stop itself. A sealed kit's bag (the card
+// and key tiles in a 2 px `heir` outline under "SEALED") stands first, its
+// seed tiles after it, their tops level with the bag's tiles (D24-E34 (3)).
+component KitCardView inherits Rectangle {
+    in property <CrKit> kit;
+    // The bag's tag line and the gap under it, and the outline's padding:
+    // a seed tile after the bag starts this far down.
+    property <length> bag-tiles-top: 16px + 6px + 6px;
+    background: Theme.panel;
+    border-width: 1px;
+    border-color: Theme.line;
+    border-radius: 16px;
+    accessible-role: groupbox;
+    accessible-label: root.kit.title;
+    accessible-description: root.kit.spoken;
+    VerticalLayout {
+        padding: 20px;
+        spacing: 14px;
+        HorizontalLayout {
+            spacing: 10px;
+            SectionTitle { text: root.kit.title; horizontal-stretch: 1; accessible-role: none; }
+            if !root.kit.plain: Muted {
+                text: root.kit.plates;
+                horizontal-stretch: 0;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+                wrap: no-wrap;
+                accessible-role: none;
+            }
+        }
+        if !root.kit.plain: Muted { text: root.kit.role-line; accessible-role: none; }
+        // The tiles, in a plain rectangle sized to the row's preferred height.
+        if !root.kit.plain: Rectangle {
+            min-height: tile-row.preferred-height;
+            tile-row := FlexboxLayout {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: self.preferred-height;
+                // 8 px apart. A repeater's hidden slot (a tile the bag holds)
+                // would take the spacing too, so a sealed kit's row spaces its
+                // seed tiles by their own padding.
+                spacing-horizontal: root.kit.sealed ? 0px : 8px;
+                spacing-vertical: 8px;
+                alignment: start;
+                if root.kit.sealed: VerticalLayout {
+                    spacing: 6px;
+                    Text {
+                        height: 16px;
+                        text: "SEALED";
+                        font-family: Theme.body;
+                        font-size: 12px;
+                        font-weight: 600;
+                        letter-spacing: 0.72px;
+                        color: Theme.heir;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                    Rectangle {
+                        border-width: 2px;
+                        border-color: Theme.heir;
+                        border-radius: 10px;
+                        // The card first, then the key tiles, 8 px apart (the
+                        // seed tiles' hidden slots take no spacing).
+                        HorizontalLayout {
+                            padding: 6px;
+                            spacing: 0px;
+                            for t in root.kit.tiles: HorizontalLayout {
+                                padding-left: t.kind == 2 ? 8px : 0px;
+                                if t.kind != 1: PlateTile { tile: t; }
+                            }
+                        }
+                    }
+                }
+                for t in root.kit.tiles: VerticalLayout {
+                    padding-top: root.kit.sealed ? root.bag-tiles-top : 0px;
+                    padding-left: root.kit.sealed && t.kind == 1 ? 8px : 0px;
+                    if !root.kit.sealed || t.kind == 1: PlateTile { tile: t; }
+                }
+            }
+        }
+        if root.kit.no-card-line != "": Muted { text: root.kit.no-card-line; accessible-role: none; }
+        if !root.kit.plain: Muted { text: root.kit.count-line; accessible-role: none; }
+        if !root.kit.plain: DetailsButton {
+            open: root.kit.notes-open;
+            show-label: "Show this kit's notes";
+            hide-label: "Hide this kit's notes";
+            toggled => { CreateBridge.toggle-details("kit:" + root.kit.token); }
+        }
+        if !root.kit.plain && root.kit.notes-open: create-kit-notes := SelectableText { text: root.kit.notes; }
+        // A kit that does not read so: its lines, verbatim, one block.
+        if root.kit.plain: create-plain-kit := SelectableText { text: root.kit.notes; }
+    }
+}
+
 component Step5 inherits VerticalLayout {
     StepHead {
         kicker: CreateBridge.kicker;
@@ -1316,18 +1445,61 @@ component Step5 inherits VerticalLayout {
     }
     VerticalLayout {
         spacing: 14px;
-        // Each list one block (D24-E32 (14)).
-        if CreateBridge.tokens-text != "": create-plate-plan := SelectableText {
-            text: CreateBridge.tokens-text;
-            // Names and roles are not values (§5.2) [D24-E33 (17)].
+        if CreateBridge.plates-total != "": create-plate-total := SelectableText {
+            text: CreateBridge.plates-total;
             font-family: Theme.body;
+            font-size: Theme.body-size;
         }
-        SectionTitle { text: CreateBridge.kits-heading; }
-        if CreateBridge.kits-text != "": create-kits := SelectableText { text: CreateBridge.kits-text; }
+        // The kit cards: (the width + 16 px) / 266 px a row, rounded down,
+        // 1 to 3; each row's cards equally wide, 16 px apart; rows 16 px apart.
+        Rectangle {
+            min-height: kit-rows.preferred-height;
+            kit-rows := VerticalLayout {
+                property <int> per-row: max(1, min(3, floor((self.width + 16px) / 266px)));
+                property <length> card-width: (self.width - (self.per-row - 1) * 16px) / self.per-row;
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: self.preferred-height;
+                spacing: 16px;
+                for r in ceil(CreateBridge.kit-cards.length / kit-rows.per-row): HorizontalLayout {
+                    alignment: start;
+                    for k[i] in CreateBridge.kit-cards: HorizontalLayout {
+                        property <bool> here: i >= r * kit-rows.per-row
+                            && i < (r + 1) * kit-rows.per-row;
+                        padding-right: here && i + 1 < (r + 1) * kit-rows.per-row
+                            && i + 1 < CreateBridge.kit-cards.length ? 16px : 0px;
+                        if here: KitCardView {
+                            width: kit-rows.card-width;
+                            kit: k;
+                        }
+                    }
+                }
+            }
+        }
         Muted { text: CreateBridge.mk-note; }
-        SectionTitle { text: CreateBridge.checklist-heading; }
-        if CreateBridge.checklist-text != "": create-checklist := SelectableText { text: CreateBridge.checklist-text; }
-        // After a save, "Saved to <path>." as on step 4 (D24-E28 item 6).
+        Text {
+            text: CreateBridge.checklist-sentence;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        DetailsButton {
+            open: CreateBridge.checklist-open;
+            show-label: "Show the closing checklist";
+            hide-label: "Hide the closing checklist";
+            toggled => { CreateBridge.toggle-details("checklist"); }
+        }
+        if CreateBridge.checklist-open && CreateBridge.checklist-text != "": create-checklist := SelectableText { text: CreateBridge.checklist-text; }
+        if CreateBridge.has-other-lines: DetailsButton {
+            open: CreateBridge.other-lines-open;
+            show-label: "Show mr's other plate lines";
+            hide-label: "Hide mr's other plate lines";
+            toggled => { CreateBridge.toggle-details("other"); }
+        }
+        if CreateBridge.has-other-lines && CreateBridge.other-lines-open: create-other-lines := SelectableText { text: CreateBridge.other-lines-text; }
+        Muted { text: CreateBridge.end-note; }
         if CreateBridge.saved-to != "": create-step5-saved-to := SelectableNotice {
             text: CreateBridge.saved-to;
             icon: WizIcons.check;
@@ -1467,7 +1639,9 @@ component ActionBar inherits Rectangle {
                     enabled: CreateBridge.bar-primary-enabled;
                     reason: CreateBridge.bar-reason;
                     clicked => {
-                        if (CreateBridge.bar-primary-to == 0) {
+                        if (CreateBridge.bar-primary-to == -1) {
+                            CreateBridge.open-save();
+                        } else if (CreateBridge.bar-primary-to == 0) {
                             CreateBridge.mint();
                         } else {
                             let ok = CreateBridge.open-step(CreateBridge.bar-primary-to);

@@ -18,7 +18,7 @@ use refugium_view::create::{
     self, Consent, CreateApi, CreateModel, Disclosure, HeirCard, Level, MintCall, MintDone,
     PathDone, PathLine, RailStatus, RealApi, Role, RowId, SaveResult, SlotTable,
 };
-use refugium_view::mr_panel::{LegendContext, Panel, Shown};
+use refugium_view::mr_panel::{self, LegendContext, Panel, Shown};
 use refugium_view::wizard::texts::fill;
 use slint::{CloseRequestResponse, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
@@ -26,8 +26,8 @@ use crate::node_screen::NodeHandle;
 use crate::round_fields::panel_view;
 use crate::ui::RoundBridge;
 use crate::ui::{
-    AppWindow, CrCardLine, CrChoice, CrConsent, CrFirstWord, CrGlanceRow, CrLetter, CrPreset,
-    CrRail, CrRow, CrSeat, CrSeedChoice, CrSummaryRow, CreateBridge, PanelView,
+    AppWindow, CrCardLine, CrChoice, CrConsent, CrFirstWord, CrGlanceRow, CrKit, CrLetter,
+    CrPreset, CrRail, CrRow, CrSeat, CrSeedChoice, CrSummaryRow, CrTile, CreateBridge, PanelView,
 };
 use crate::{diag, worker};
 
@@ -620,8 +620,8 @@ fn set_texts(b: &CreateBridge) {
     b.set_print_label(create::PRINT_LABEL.into());
     b.set_print_reason(create::PRINT_REASON.into());
     b.set_refused_heading(create::REFUSED_HEADING.into());
-    b.set_kits_heading(create::KITS_HEADING.into());
-    b.set_checklist_heading(create::CHECKLIST_HEADING.into());
+    b.set_checklist_sentence(create::CHECKLIST_SENTENCE.into());
+    b.set_end_note(create::END_NOTE.into());
     b.set_mk_note(create::MK_ENCODE_NOTE.into());
     b.set_save_field_label(create::SAVE_FIELD_LABEL.into());
     b.set_close_question(create::CLOSE_QUESTION.into());
@@ -888,7 +888,13 @@ fn refresh(app: &AppWindow, c: &Shared) {
         let primary = bar.primary.as_ref();
         b.set_bar_show_primary(primary.is_some());
         b.set_bar_primary_label(primary.map_or("", |x| x.label.as_str()).into());
-        b.set_bar_primary_to(primary.and_then(|x| x.opens).map_or(0, i32::from));
+        // R-7: step 5's primary button is "Save as text file…", -1 (plan r1
+        // M-2); Mint is 0; every other opens its step.
+        b.set_bar_primary_to(if m.current_step() == 5 {
+            -1
+        } else {
+            primary.and_then(|x| x.opens).map_or(0, i32::from)
+        });
         b.set_bar_primary_enabled(primary.is_some_and(|x| x.enabled));
         b.set_bar_mint_secondary(bar.mint_secondary.is_some());
         b.set_bar_mint_enabled(bar.mint_secondary.as_ref().is_some_and(|x| x.enabled));
@@ -1121,12 +1127,57 @@ fn refresh(app: &AppWindow, c: &Shared) {
 
         // Step 5.
         let s5 = m.step5();
-        b.set_tokens(strings(s5.as_ref().map_or(&[][..], |s| &s.tokens)));
-        b.set_kits(strings(s5.as_ref().map_or(&[][..], |s| &s.kits)));
         b.set_checklist(strings(s5.as_ref().map_or(&[][..], |s| &s.checklist)));
-        b.set_tokens_text(block(s5.as_ref().map_or(&[][..], |s| &s.tokens)));
-        b.set_kits_text(block(s5.as_ref().map_or(&[][..], |s| &s.kits)));
-        b.set_checklist_text(block(s5.as_ref().map_or(&[][..], |s| &s.checklist)));
+        // Every Plex Mono display of mr's text through `for_mono` (R-3).
+        let mono = |v: &[String]| mr_panel::for_mono(&v.join("\n"));
+        b.set_checklist_text(mono(s5.as_ref().map_or(&[][..], |s| &s.checklist)).into());
+        b.set_plates_total(
+            s5.as_ref()
+                .and_then(|s| s.total.as_deref())
+                .unwrap_or_default()
+                .into(),
+        );
+        let kits: Vec<CrKit> = s5
+            .as_ref()
+            .map_or(&[][..], |s| &s.cards)
+            .iter()
+            .map(|k| CrKit {
+                token: k.token.as_str().into(),
+                title: k.title.as_str().into(),
+                plates: k.plates.as_str().into(),
+                role_line: k.role_line.as_str().into(),
+                tiles: ModelRc::new(VecModel::from(
+                    k.tiles
+                        .iter()
+                        .map(|t| {
+                            let kind = match t.kind {
+                                create::kits::TileKind::Card => 0,
+                                create::kits::TileKind::Seed => 1,
+                                create::kits::TileKind::Key => 2,
+                            };
+                            CrTile {
+                                kind,
+                                label: create::TILE_KINDS[kind as usize].into(),
+                                mark: t.mark.as_str().into(),
+                            }
+                        })
+                        .collect::<Vec<_>>(),
+                )),
+                sealed: k.sealed,
+                no_card_line: k.no_card_line.as_deref().unwrap_or_default().into(),
+                count_line: k.count_line.as_str().into(),
+                notes: mono(&k.notes).into(),
+                notes_open: m.details_open(&Disclosure::KitNotes(k.token.clone())),
+                plain: k.plain,
+                spoken: k.spoken.as_str().into(),
+            })
+            .collect();
+        b.set_kit_cards(ModelRc::new(VecModel::from(kits)));
+        let other = s5.as_ref().map_or(&[][..], |s| &s.other_lines);
+        b.set_has_other_lines(!other.is_empty());
+        b.set_other_lines_text(mono(other).into());
+        b.set_checklist_open(m.details_open(&Disclosure::Checklist));
+        b.set_other_lines_open(m.details_open(&Disclosure::OtherLines));
     });
 
     // The save dialog and the close question.
