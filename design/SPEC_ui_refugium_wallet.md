@@ -287,9 +287,8 @@
 > `ui-spec-d24-r1-create-balance-send-deferred-minors`).
 > **Draft 24 erratum D24-E1** (Brian's ruling MR-1, 2026-10-19, from the GUI plan's
 > Mint rulings fold; record `design/agent-reports/gui-plan-d24-mint-rulings.md`).
-> Draft 24 stays frozen; D24-E1 to D24-E30 and D24-E32 to D24-E34 are its only changes, each
-> marked in the text with its id (D24-E31 is reserved for the last signet walk 2 fix PR and
-> is not written yet):
+> Draft 24 stays frozen; D24-E1 to D24-E35 are its only changes, each marked in the text
+> with its id (D24-E31, reserved for the last signet walk 2 fix PR, is that PR's: W-38):
 > D24-E1 (MR-1; §8.3 "Consents at step 4", §4.2.1 "No background watching" and "One
 > Core job at a time"): a consent tick at step 4 runs a Mint job, never a bare
 > `api::create` call. Why: Brian ruled that the tick that leads to `api::create` runs
@@ -971,6 +970,272 @@
 > 12. D24-E28 (review r2 I-1): a kit card's plate count beside its title and its count line
 >     in the singular when the kit holds one plate ("1 plate", "1 plate: "); the no-card line
 >     and that plate count not selectable blocks.
+> **Warnings above the "Show details" fold: erratum D24-E35** (Brian 2026-10-25, ruling on
+> the walk-2 PR 3 whole-diff review's design concern, `design/agent-reports/whole-diff-walk2-pr3.md`
+> § Design concern, FOLLOWUPS `whole-diff-walk2-pr3-deferred-minors`; and Brian 2026-10-23,
+> ruling on the PR 3 plan's review r1 M-4, FOLLOWUPS `walk2-pr3-build-deferred-minors` M-7;
+> record `design/agent-reports/warnings-above-fold-spec-author.md`). Texts marked
+> PROVISIONAL owed-to-brian are the author's recommendation, not yet ruled (FOLLOWUPS
+> `walk2-fix-provisional`, items P-25 to P-27; P-28 is ratified). §4.1.1 and §8.3 carry each part where it
+> applies, marked [D24-E35 (a)], [D24-E35 (b)] or [D24-E35 (c)].
+> D24-E35 (a) (§4.1.1 "\"Show details\"" and "Warnings above the fold"; §8.3 "The path for
+> each seat", "What step 4 shows from the `Outcome`", codes 1 and 2 and "This Mint was
+> refused"): on Create, each `warning: ` line of a result whose panel stands inside a "Show
+> details" is also shown outside it, directly above the disclosure's button. At 5699e02 five
+> places showed such lines only inside a disclosure: (1) step 3, mr's path line (the
+> expected code 1): the seat blocks, then "Show details"; (2) step 3, any other result: its
+> heading and its failure lines (or the usage text), then "Show details"; (3) step 4 before
+> Minted, a code 1 result: the lead, the failure lines and the reason line, then "Show
+> details"; (4) step 4 before Minted, a code 2 result (or one shown as code 2): the usage
+> text, then "Show details"; (5) step 4 on a Minted card, "This Mint was refused" (code 1,
+> code 2, or shown as code 2): its heading, lead, failure lines and reason line, then its
+> own "Show details". The Minted section already shows its lines but the set-end line (item 5;
+> P-15, P-27), and (a) leaves it unchanged ((c) adds a note under its tip warnings). The path
+> call's warning lines are those of the call as made, at the tip its panel's `tip =` line
+> names (the call is not made again when the session tip moves; §8.3 "The path for each
+> seat").
+> No other disclosure holds one: step 1's details hold Refugium's copy of mr's preset names
+> and descriptions (no call); the letter table's disclosure (`LetterTableDisclosure`) holds
+> Refugium's fixed `letter_table()` (no call); step 5's three named disclosures hold lines of the Minted
+> card's stdout, and mr prints every `warning: ` line on stderr (mr-codec 922027fe
+> `crates/mr-codec/src/app/common.rs`, `Report::warn` L712-718, printed as `Stream::Stderr`
+> by `Report::printed` L836-842); the Node screen's holds the signet challenge (no mr call);
+> Restore, Balance, Receive and Send show their panels with no disclosure (§4.1.1). Why:
+> Brian ruled that these lines show above the fold, not only inside it; a warning inside a
+> closed disclosure is not shown to the holder. For example, at a tip of height 100 and
+> time 1,790,985,704, mr's path call and a refused Mint each print two tip warnings (that the
+> tip's height and time disagree with mr's anchor), which Minted showed and step 3 and a
+> refusal hid (run at mr 922027fe, 2026-10-25).
+> D24-E35 (b) (§8.3 "What step 4 shows from the `Outcome`", codes 1 and 2): a change to step
+> 1 (its preset or its slot table, Advanced to Guided changing either included) clears a
+> code 1 or code 2 result shown before Minted, as every change to steps 1 to 3 clears a
+> Minted card and "This Mint was refused". Why: Brian ruled so (2026-10-23, on plan r1 M-4):
+> the lead is read from the setup as it is when shown, so after a preset change it named the
+> new preset's seats for mr's line about the old setup. Built in walk-2 PR 3 (S3, row
+> `create_step1_change_clears_shown`); D24-E35 (b) records it.
+> D24-E35 (c) (§4.1.1 "The note under a tip warning"; §8.3 Minted item 5) (Brian
+> 2026-10-25, ruling on spec review r1 M-4, `design/agent-reports/warnings-above-fold-spec-r1.md`;
+> its text is Brian's, P-28, ratified 2026-10-25, one note per place, Brian
+> 2026-10-25: "One note under last tip warning in each block"): on Create, at each place
+> that shows mr's tip warning lines outside a disclosure (places 1 to 5 above, and the
+> Minted section's item 5), Refugium shows one fixed note, once, directly under the last
+> tip warning line at that place: "In Refugium the tip comes from your Bitcoin Core node, not from `--height` or `--time`. If this warning is unexpected, let the node finish syncing and check that it is on the right network, then press Connect again." mr's line stays
+> verbatim (P-26). Why: mr's tip warning tells the holder to check `--height` and `--time`
+> or to give `--accept-tip` (mr-codec 922027fe `tip.rs` L259-271), flags Create does not
+> have and §4.1.1's legend list does not name; above the fold no legend stands beside the
+> line, and Refugium reads the tip from the node (`getblockchaininfo`'s `blocks` and
+> `mediantime`, read by Connect's checks 5 to 7 and by a job that sets the session tip,
+> `refugium-node` `checks.rs` `tip_checks`, `job.rs`), so the
+> holder's remedy is the node and the Node screen's "Connect" button.
+> **Build impact (D24-E35)**, one FOLLOWUPS line each (`d24-e35-build-impact`, status
+> `owed-to-build`); D24-E35 (b) has none (built in walk-2 PR 3):
+> 1. D24-E35 (a), places 1 and 2: step 3's warning lines (§4.1.1 "Warnings above the
+>    fold") directly above step 3's "Show details" button, under the seat blocks for mr's
+>    path line and under the heading and failure lines (or usage text) for any other
+>    result. Rows to add: `create_step3_warnings_above_details` (refugium-view
+>    `tests/create_round.rs`: with `connected(100)` the example's path line result gives
+>    exactly mr's two tip warning lines, in the panel's order, the first beginning
+>    "warning: tip height 100 and time 1,790,985,704 disagree by 2,222 days"; at the
+>    example's tip, 324,700, none; a constructed code 1 panel holding a set-end line and
+>    one other `warning: ` line gives the other line only: its failure line is not mr's
+>    path line, so the result is `PathLine::Other`, place 2) and
+>    `create_step3_warnings_on_screen` (mr-gui `tests/round_screens.rs`: Synced at a tip of
+>    height 100, step 3 open: the two lines are `SelectableNotice` blocks, amber, 14 px,
+>    each with the warning icon at its height, their tops under the last seat block and
+>    above the closed "Show details" button).
+> 2. D24-E35 (a), places 3 and 4: step 4's warning lines before Minted, between the reason
+>    line and "Show details" (code 1) and between the usage text and "Show details" (code
+>    2). Rows to add: `create_refused_warnings_above_details` (refugium-view: the example's
+>    records swapped, a Mint at a tip of height 100: code 1 with row 1's lead and the two tip
+>    warning lines; a code 2 result whose panel also holds a `warning: ` line gives that
+>    line, for which the test's `Fake::Usage` gains a `warning: ` line: today it prints only
+>    its failure line) and `create_refused_warnings_on_screen` (mr-gui: the records swapped
+>    at a tip of height 100: in order the lead, the failure line, "Correct it at step 3,
+>    then press Mint again.", the two warning blocks, the closed "Show details").
+> 3. D24-E35 (a), place 5: "This Mint was refused"'s warning lines between its reason line
+>    and its own "Show details"; the Minted section's item 5 lines stay where they are. Row
+>    to add: `create_remint_refused_warnings_on_screen` (mr-gui: `refused_remint()`'s steps
+>    with every tip (start-up and each Mint's) at height 100: the Minted section's two tip
+>    warning blocks still between the
+>    last to-do and "Keep a copy", without the set-end line; under "This Mint was refused",
+>    in order its lead, failure line, reason line, the two tip warning blocks, its closed
+>    "Show details").
+> 4. D24-E35 (a), existing tests extended (mr-gui's fixtures are at 324,700;
+>    refugium-view's `connected(100)` path calls print the two tip warnings, and no existing
+>    assertion reads them):
+>    `round_screens_selectable_blocks`'s `expected_blocks` (mr-gui `tests/round_screens.rs`)
+>    lists the new blocks on step 3 (path states 1 and 2) and step 4 (`has-shown`,
+>    `has-refused`), whether their "Show details" is open or not; `round_blocks_keep_their_look`'s
+>    `LOOKS_S5B` gains one row per new element id, with `create-warning`'s look
+>    (`SelectableNotice`, `Theme.body`, `Theme.body-min`, `Theme.amber`, the warning icon,
+>    `Theme.amber`); `step3_path_line_panel` (refugium-view) names every field of
+>    `PathLine::Paths`, so a field the build adds to that variant goes into its pattern.
+> 5. D24-E35 (a), place 2 on screen: row `create_step3_other_warnings_on_screen` (mr-gui
+>    `tests/round_screens.rs`: Synced at a tip of height 100, step 3 open with a path call
+>    result that is not mr's path line (`PathLine::Other`, path state 2) whose panel holds a
+>    failure line and the two tip warning lines: in order the heading "Correct what mr names
+>    before the paths can be shown.", the failure line, the two warning blocks
+>    (`SelectableNotice`, amber, 14 px, the warning icon), the closed "Show details"). mr-gui
+>    calls mr through `RealApi` only (`crates/mr-gui/src/create_round.rs` L81), so this row
+>    needs a way to give the round a scripted path call result; the plan names it.
+> 6. D24-E35 (a), place 4 on screen: row `create_usage_warnings_on_screen` (mr-gui: Synced at
+>    a tip of height 100, a Mint whose result is code 2 (or shown as code 2) and whose panel
+>    holds the two tip warning lines: in order the usage text, the two warning blocks, the
+>    closed "Show details"; the same scripted result as item 5 gives it).
+> 7. D24-E35 (c): row `create_tip_note_under_last_tip_warning` (refugium-view
+>    `tests/create_round.rs`): at each of places 1 to 5 and on the Minted section's item 5,
+>    with the two tip warning lines, one note stands directly under the second of them and
+>    none under the first (one note at each place); with a set-end line or another
+>    `warning: ` line that is not a tip warning, no note under it; with no tip warning, no
+>    note; the panel's lines are unchanged (no note in the panel or its "Copy all"). The mr-gui rows of items 1, 2, 3, 5 and 6 each also
+>    check that one note stands directly under the last tip warning block in the hint role
+>    (IBM Plex Sans 14 px, 400, `text-muted`, no icon) and is not in `expected_blocks`.
+> 8. D24-E35 (a), mr's tip warning text: the build sets `Cargo.toml`'s mr-codec `rev` to
+>    the merge commit of mnemonic-refugium PR #108 on master (`fix/tip-warning-days`: "…,
+>    more than 180" becomes "…, more than 180 days"; mr-codec 922027fe `tip.rs` L236-238)
+>    and the two comments in `Cargo.toml` (L44 and L47) that name 922027fe, runs `cargo update -p mr-codec` (in
+>    `Cargo.lock` only mr-codec's `source` line changes), checks `git merge-base
+>    --is-ancestor <rev> origin/master` in mnemonic-refugium, and updates any
+>    refugium-wallet test that quotes the line (none does at 87a53ac). The builder resolves
+>    that commit with `gh pr view 108 -R bg002h/mnemonic-refugium --json mergeCommit`; if
+>    #108 is not merged when the build starts, the build STOPs. refugium-wallet has no
+>    `vendor/`; nothing is vendored (Brian 2026-10-25).
+> **Signet walk 2, PR 4 (stuck Shift): erratum D24-E31** (the last of the walk-2 fix PRs,
+> Brian 2026-10-21 and 2026-10-25; finding W-38 of
+> `rw-d23-8-logs/signet-walk-live/findings.md`; diagnosis
+> `design/agent-reports/walk2-pr4-w38-diagnose.md` on branch `reports/walk2-pr4-w38-diagnose`,
+> 3f9f9a6; record `design/agent-reports/walk2-pr4-spec-author.md`). No text in it is
+> PROVISIONAL.
+> D24-E31 (W-38; §5.5 "Modifier keys"; framework addendum G-1, G-4 and §3, row "§5.5
+> keyboard operation"): Refugium's modifier state follows the modifiers the platform reports.
+> Each time the platform reports which of Shift, Ctrl, Alt and Super are held, Refugium counts
+> every one reported up as released, on both sides, whether or not that key's release reached
+> it; it releases none reported held, and a report never presses a key. Why: on Omarchy's
+> default keymap (`kb_options` `compose:caps,shift:both_capslock_cancel`, read on Brian's
+> desktop 2026-10-25) under Wayland, winit 0.30.13 names each Shift release `Caps_Lock`;
+> Slint 1.18.1's winit backend maps `Caps_Lock` to no key and drops the release
+> (`i-slint-common` `key_codes.rs` L44, `i-slint-backend-winit` `winitwindowadapter.rs` L1395),
+> and it builds its modifier state from key events alone (`i-slint-core` `input.rs` L415-428,
+> `window.rs` L1268), never from winit's `ModifiersChanged`, clearing it only when the window
+> loses focus (`window.rs` L1697). So after the first Shift press Slint held Shift: every Tab
+> went backward, a click extended the selection and the wheel scrolled sideways, and pressing
+> Shift again did not help, since that release was dropped too (W-38). The Mint page's Tab
+> order is forward and Backtab is its mirror (row `w38_minted_tab_order_forward_and_mirrors_backtab`,
+> 3f9f9a6). Omarchy's `grp:alts_toggle` option, for non-Latin layouts, sticks Alt the same
+> way (its Alt releases are named `ISO_Prev_Group` and `ISO_Next_Group`).
+> **Build impact (walk-2 PR 4)**, one FOLLOWUPS line each (`walk2-pr4-build-impact`, status
+> `owed-to-build`). `ModifiersState` is `slint::winit_030::winit::keyboard::ModifiersState`;
+> `Key` is `slint::platform::Key`; "pressed" and "released" for a key `K` mean
+> `WindowEvent::KeyPressed { text: K.into() }` and `WindowEvent::KeyReleased { text: K.into() }`
+> dispatched to the window:
+> 1. D24-E31: a new module `crates/mr-gui/src/modifiers.rs` (`pub mod modifiers;` in
+>    `crates/mr-gui/src/lib.rs`) with three functions.
+>    `pub fn releases_for(state: ModifiersState, apple: bool) -> Vec<Key>` returns, in the
+>    fixed order `Shift`, `ShiftR`, `Control`, `ControlR`, `Alt`, `Meta`, `MetaR`, each key
+>    whose modifier `state` reports up: `Shift` and `ShiftR` when `!state.shift_key()`; `Alt`
+>    when `!state.alt_key()`; with `apple` false, `Control` and `ControlR` when
+>    `!state.control_key()` and `Meta` and `MetaR` when `!state.super_key()`; with `apple`
+>    true, `Control` and `ControlR` when `!state.super_key()` and `Meta` and `MetaR` when
+>    `!state.control_key()`. It never returns `AltGr` or any other key.
+>    `pub fn resync(window: &slint::Window, state: ModifiersState)` releases each key of
+>    `releases_for(state, cfg!(target_os = "macos"))`, in that order, through
+>    `window.dispatch_event`, and dispatches nothing else (never a key press). In a build with
+>    debug assertions it first appends `state` to a thread-local list that
+>    `pub fn resync_record() -> Vec<ModifiersState>` returns a copy of (the list, the append and
+>    `resync_record` all `#[cfg(debug_assertions)]`, as `test_hooks` is debug-only).
+>    Row `modifiers_releases_for_each_state` (new file `crates/mr-gui/tests/modifiers.rs`), each
+>    `assert_eq!` on the whole `Vec`, `S`, `C`, `A`, `U` standing for `ModifiersState::SHIFT`,
+>    `CONTROL`, `ALT`, `SUPER`: `(empty, false)` gives all seven keys in the order above;
+>    `(S, false)` gives `Control, ControlR, Alt, Meta, MetaR`; `(C, false)` gives
+>    `Shift, ShiftR, Alt, Meta, MetaR`; `(A, false)` gives `Shift, ShiftR, Control, ControlR,
+>    Meta, MetaR`; `(U, false)` gives `Shift, ShiftR, Control, ControlR, Alt`; `(S | C | A | U,
+>    false)` gives none; `(empty, true)` gives all seven; `(C, true)` gives
+>    `Shift, ShiftR, Control, ControlR, Alt`; `(U, true)` gives `Shift, ShiftR, Alt, Meta,
+>    MetaR`; `(S | C | A | U, true)` gives none. It fails an implementation that releases
+>    whatever the state reports, one that releases only the left keys, one without the macOS
+>    swap, and one that adds `AltGr`.
+> 2. D24-E31: `child::arm_first_frame_signal` installs one winit event filter
+>    (`on_winit_window_event`) on every window it arms (the UI child's `AppWindow`, the
+>    message-only child's `MessageWindow`), whatever the renderer. On
+>    `WindowEvent::ModifiersChanged(m)` the filter calls `modifiers::resync(window, m.state())`.
+>    When the rendering notifier is unsupported (the software renderer) the same filter also
+>    runs today's first-frame branch on `RedrawRequested`, unchanged. It returns
+>    `EventResult::Propagate` for every event. The function's doc comment says that this one
+>    filter does both jobs, and that any later filter must be chained into it. Every row of
+>    `crates/mr-gui/tests/xvfb.rs` pins the first-frame branch and stays unchanged and green.
+> 3. D24-E31: `crates/mr-gui/tests/round_screens.rs` takes the three `w38_*` rows and their
+>    helpers from 3f9f9a6, with the RED row's `#[ignore]` removed, and two new helpers:
+>    `w38_mods(app, state)` calls `mr_gui::modifiers::resync(app.window(), state)`, then
+>    `pump_once()` twice; `w38_backtab(app)` presses and releases `Key::Backtab` through
+>    `w38_key` and returns `w38_focus(app)`. `w38_shift_tab(app, release_arrives)` becomes:
+>    `Shift` pressed, `w38_mods(S)`, `Tab` pressed, `Tab` released, `Shift` released only when
+>    `release_arrives`, then `w38_mods(empty)`. (These are the reports Wayland delivers: one
+>    `wl_keyboard.modifiers` after the Shift press and one after its release, dropped or not.)
+>    In `w38_event_stream_shift_release_dropped_tab_forward` the second Shift press is followed
+>    by `w38_mods(S)`, then `w38_mods(empty)` (its release is dropped). The three rows'
+>    assertions are unchanged. The RED row fails without `resync` (its output on 5699e02 is in
+>    the diagnosis) and with a `resync` that releases only `ShiftR`.
+> 4. D24-E31: four rows in `round_screens.rs`, each from `w38_minted_at_stop_8()`, giving
+>    `(app, fwd)`, where `fwd[i]` is stop `i + 1`:
+>    `w38_event_stream_shift_r_release_dropped_tab_forward`: `ShiftR` pressed, `w38_mods(S)`,
+>    `Tab` pressed and released (`w38_tabs(&app, 1)`): the stop is `fwd[6]`; `w38_mods(empty)`
+>    (the release dropped); one Tab: `fwd[7]`.
+>    `w38_event_stream_ctrl_release_dropped_tab_forward`: `w38_backtab`: `fwd[6]`; `Control`
+>    pressed, `w38_mods(C)`, `w38_mods(empty)` (the release dropped); one Tab: `fwd[7]`; then
+>    the same with `ControlR`: `w38_backtab`: `fwd[6]`; `ControlR` pressed, `w38_mods(C)`,
+>    `w38_mods(empty)`; one Tab: `fwd[7]`.
+>    `w38_event_stream_alt_release_dropped_tab_forward`: as the Ctrl row with `Alt` and `A`, once
+>    (Slint has one Alt key).
+>    `w38_event_stream_super_release_dropped_tab_forward`: as the Ctrl row with `Meta` and
+>    `MetaR`, and `U`.
+>    Each assertion names its key, e.g. "the first Tab after Ctrl's dropped release goes
+>    forward". Without `resync` each fails at its first Tab after the dropped release (a held
+>    Ctrl, Alt or Meta stops Tab moving focus, `i-slint-core` `window.rs` L1351-1369; a held
+>    `ShiftR` sends it backward).
+> 5. D24-E31: row `w38_event_stream_held_modifier_kept` in `round_screens.rs`, from
+>    `w38_minted_at_stop_8()`, in this order: (a) `w38_backtab`: `fwd[6]`; `w38_mods(S)` with no
+>    Shift press; one Tab: `fwd[7]` ("a report of Shift held presses nothing"); (b) `Shift`
+>    pressed, `w38_mods(S)`; one Tab: `fwd[6]` ("Shift held: Tab goes backward"); (c) `Control`
+>    pressed, `w38_mods(S | C)`; one Tab: `fwd[6]` ("Ctrl held: Tab moves nothing"); (d)
+>    `Control` released, `w38_mods(S)`; one Tab: `fwd[5]` ("Shift still held after Ctrl's
+>    release"); (e) `w38_mods(S)` again; one Tab: `fwd[4]` ("a second report of Shift held
+>    releases nothing"); (f) `w38_mods(empty)` (Shift's release dropped); one Tab: `fwd[5]`.
+>    It fails an implementation that presses the keys a report gives as held (a), one that
+>    releases every modifier at every report (b), and one that releases Shift when another
+>    modifier is reported with it (d).
+> 6. D24-E31: rows `w38_real_x11_filter_wired_femtovg` and `w38_real_x11_filter_wired_software`
+>    in `crates/mr-gui/tests/w38_xvfb.rs`, taken from 3f9f9a6 with its row
+>    `w38_real_x11_shift_tab_on_minted` and runner `scripts/w38-xvfb-diag.sh`. Each is
+>    `#[ignore]`d like that row, selects the winit backend with renderer `femtovg` or `software`,
+>    opens `AppWindow` at 1440 x 700 with `shell::install` as that row does, calls
+>    `mr_gui::child::arm_first_frame_signal(&app, false)`, registers no filter of its own,
+>    shows the window and runs the event loop until its driver thread quits it, as that row
+>    does. The driver thread waits 800 ms, runs `xdotool search --sync --onlyvisible --name .
+>    windowfocus --sync %1`, then four keys, each `xdotool key --delay 80 <key>`: `Tab`,
+>    `Tab`, `shift+Tab`, `Tab`. After each key it waits 250 ms and reads the focused stop on
+>    the UI thread (`slint::invoke_from_event_loop`) with 3f9f9a6's helper `focused(&app)`,
+>    as `s1`, `s2`, `s3` and `s4`; after the `shift+Tab`'s read it also reads
+>    `mr_gui::modifiers::resync_record()` there. Then it quits the event loop. The row
+>    asserts that the record holds `ModifiersState::SHIFT` and, after it,
+>    `ModifiersState::empty()` (under Xvfb winit reports those two around a real Shift+Tab:
+>    `rw-d23-8-logs/w38-diag/w38-run/x11.log` lines 42-46); that each of `s1` to `s4` is not
+>    empty and does not begin with `<`; and, with the product filter armed, that a real
+>    Shift+Tab moves the focused stop backward one stop and the Tab after it forward one:
+>    `assert_ne!(s1, s2, "the second Tab moves forward")`, `assert_eq!(s3, s1, "a real
+>    Shift+Tab moves the focused stop backward one stop")` and `assert_eq!(s4, s2, "the Tab
+>    after Shift+Tab moves the focused stop forward one stop")`. It fails an
+>    implementation that installs the filter only when the rendering notifier is unsupported,
+>    as today's filter is (the femtovg row), one whose filter does not call `resync` (both
+>    rows), and a platform report that gives Shift up before Tab (both rows: `s3` is then
+>    not `s1`). To
+>    run them in CI: `scripts/w38-xvfb-diag.sh` takes `xdotool` from `$W38_XDOTOOL` when no
+>    argument is given (when neither is given it exits 1 with "w38: no xdotool (pass its
+>    path, or set W38_XDOTOOL)"), and its `cargo nextest run` gains `--no-fail-fast
+>    --no-tests=fail` (its `--no-capture` already runs one test, so one window on the
+>    display, at a time); the flake's `xvfb` shell adds
+>    `pkgs.xdotool` and sets `W38_XDOTOOL = "${pkgs.xdotool}/bin/xdotool"`; CI's `xvfb` job
+>    runs `scripts/w38-xvfb-diag.sh` in that shell after `scripts/xvfb-tests.sh`. (A CI and
+>    flake change: the build PR says so.)
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -1161,7 +1426,50 @@ disclosure is closed when Refugium starts, keeps its own state for the
 session (also while its content changes, and when its step is left and opened again) and
 makes no call. The button is not a selectable block (a control's label); what it shows keeps
 the look and block rule it has without it (§5.5). §8.3 says where each disclosure stands and
-what it holds (steps 1, 3, 4 and 5).
+what it holds (steps 1, 3, 4 and 5). A `warning: ` line of a panel inside a disclosure is also
+shown above the disclosure's button ("Warnings above the fold", below) [D24-E35 (a)].
+
+**Warnings above the fold** [D24-E35 (a)] (Brian 2026-10-25: mr's `warning: ` lines show
+above the "Show details" fold, not only inside it; PROVISIONAL owed-to-brian, P-25 to P-27).
+On Create's step 3 (the path call, whatever its result) and step 4 (a code 1 or code 2 Mint
+result before Minted, and "This Mint was refused"), "the warning lines" of a result are the
+lines of its panel that begin `warning: `, in the panel's order, except mr's set-end line
+(the pattern of §8.3's Minted item 5, `mr_codec::guard::set_end_warning`), which shows only
+in the panel there too (P-27). They stand outside the result's "Show details", directly above
+its button, after the result's other parts (P-25); §8.3 names each place. Each is mr's
+whole line, verbatim, its `warning: ` included, and its own selectable block (§5.5
+[D24-E30]: each amber notice is its own block, with its icon), spoken as its text (P-26).
+Each has the look of Minted's item 5 lines and of a refusal's failure lines: an amber
+notice at `body-min` [D24-E33 (2)], IBM Plex Sans 14 px, weight 400, `amber`, with the
+warning icon (14 px, `amber`) (P-26). The panel keeps every line (nothing in it is dropped),
+so with the disclosure open each such line shows twice: above the button and in the panel. A
+result whose panel holds no `warning: ` line but the set-end line has none. Why the prefix
+stays: §4.1.1 shows mr's text unreworded, as the failure lines keep `mr: ` and Minted's item
+5 lines keep `warning: `; the icon has no accessible text (`Icon` is `accessible-role: none`),
+so the prefix is what tells a screen reader the line is mr's warning; and the line reads as
+it does in the panel and in its "Copy all". Why Plex Sans and not Plex Mono: §5.2's
+verbatim-text row lists the texts it covers (the panel, the letter table, step 3's path
+line, step 5's kit and checklist lines), and an amber notice holding one of mr's lines (a
+failure line, a Minted warning line) is drawn as a notice. The Minted section's own warning
+lines stay as §8.3's item 5 places them.
+
+**The note under a tip warning** [D24-E35 (c)] (Brian 2026-10-25; ratified 2026-10-25,
+Brian: "One note under last tip warning in each block", P-28). mr's tip warning lines are the
+`warning: ` lines of mr's tip check (not mr's test-chain line, which names no flag): a warning line
+that begins `warning: tip height `, `warning: the tip's time is ` or `warning: this release's
+anchor is ` (mr-codec 922027fe `tip.rs` L236-269 and `TipBelowAnchor`, `error.rs`
+L4218-4222; `create` prints them with `Report::warn`, `app/create.rs` L1928-1929). On Create,
+at each place that shows tip warning lines outside a disclosure (the warning lines of step 3
+and step 4 above, and the Minted section's item 5, §8.3), Refugium shows this fixed note
+once, directly under the last tip warning line at that place:
+"In Refugium the tip comes from your Bitcoin Core node, not from `--height` or `--time`. If this warning is unexpected, let the node finish syncing and check that it is on the right network, then press Connect again." One note stands at each place however many tip warning lines it shows
+(Brian 2026-10-25): with two tip warning lines, the note stands directly under the second and
+none under the first; no note stands under any other line, in the panel or anywhere else, and the
+panel and its "Copy all" do not hold it. mr's line above it stays verbatim (P-26). The note
+has the hint role (§5.2 "Type roles" [D24-E19]: IBM Plex Sans 14 px, weight 400,
+`text-muted`), the look of the legend lines, with no icon and not amber, and it is not a
+selectable block (a legend, §5.5 [D24-E30], [D24-E32 (10)]). Restore, Balance, Receive and
+Send are unchanged (their panels stand in no disclosure).
 
 **Where mr names a flag.** mr's texts name its command-line flags. Every screen that
 shows a panel also shows, under it, the legend line for each flag the panel's text
@@ -3658,6 +3966,30 @@ page scrolls only with the wheel and by Tab keeping a focused block in view.) A 
 that a later erratum lays out in rows says itself how it is copied. (The scope, which
 texts are selectable, is PROVISIONAL owed-to-brian, P-18.)
 
+**Modifier keys** [D24-E31] (signet walk 2, W-38). Shift, Ctrl, Alt and Super count as held
+exactly while the platform says they are held. Each time the platform reports which of them
+are held (winit's `ModifiersChanged`: on Wayland it comes right after each key event that
+changes them, a dropped release included), Refugium counts every one the report gives as up
+as released, whether or not that key's own release reached it:
+- Shift: both Shift keys;
+- Ctrl: both Ctrl keys;
+- Alt: both Alt keys (one key to Slint); AltGr is not Alt and is left as it is;
+- Super (the Windows key; Cmd on macOS): both Super keys.
+What must not happen:
+- no report presses a key: a key counts as held only once its own press arrives;
+- no report releases a key it gives as held; both sides share one report, so with left
+  Shift still held, a dropped release of right Shift lasts until a report gives Shift as up;
+- a report that agrees with Refugium's state changes nothing the holder sees: no focus
+  moves, no text changes, no control acts.
+So once a release is dropped, Tab goes forward again, a click no longer extends a
+selection, and the wheel scrolls the page down again at the platform's next report, which on
+Wayland comes with that release; the holder need not leave the window, as before (Slint
+clears its state when the window loses focus). This holds in every window Refugium opens
+(the app's window and the start-failure message window), whatever the renderer. AltGr is
+not covered: no report says whether it is held, so a dropped AltGr release still lasts until
+the window loses focus. How Slint is made to do this is the framework addendum's (§3, row
+"§5.5 keyboard operation" [D24-E31]).
+
 The
 SeedHammer has no screen reader: a user who needs one runs every other sitting on the
 offline computer, whose image carries one, and needs a trusted sighted helper for ms1
@@ -4343,7 +4675,13 @@ record, `REC0`; mr reads the record with `'` in place of `h` to the same card, s
 has a result: open, it holds the call's panel "What mr printed" (§4.1.1: every line the call
 printed, in order, mr's line among them; at mr 922027fe also the preset's template line,
 mr's privacy note, for `3of5-2heirs` its heir-1 note, and the tip line, run 2026-10-22),
-then the panel's legend lines (§4.1.1 "Create's legend lines" [D24-E29]). The heading
+then the panel's legend lines (§4.1.1 "Create's legend lines" [D24-E29]). Between the last
+seat block and that button stand the call's warning lines (§4.1.1 "Warnings above the
+fold"), open or closed [D24-E35 (a)] (PROVISIONAL owed-to-brian, P-25 to P-27): with mr's
+line at a tip of height 100 and time 1,790,985,704, two lines beginning "warning: tip height
+100 and time 1,790,985,704 disagree by 2,222 days with this release's anchor" and "warning:
+this release's anchor is 2,223 days old at this tip"; at the example's tip, 324,700, none
+(run at mr 922027fe, 2026-10-25). The heading
 "Export each seat's key at this path" is gone, and step 3 shows no refusal state for mr's
 line. Each Path line is a selectable block (it holds this setup's value, §5.5), and so is
 the panel's text (§4.1.1); the seat block's first line (a label above its field), the
@@ -4353,7 +4691,8 @@ Path line is "Path:" in the field label role, not a block, then,
 [D24-E33 (12)]. Any other result is shown as §4.1.1 shows code 1 or 2 (its failure lines,
 or the usage text, then the panel, here under step 3's "Show details"), under the heading
 "Correct what mr names before the paths can be shown."; step 4's lead (D24-E26) is not shown
-at step 3, since no Mint ran [D24-E20]. While the
+at step 3, since no Mint ran [D24-E20]. Its warning lines stand between its failure lines (or
+the usage text) and step 3's "Show details" button [D24-E35 (a)] (P-25). While the
 node is not Synced (`api::create` needs the tip: without `height` and `time` mr
 refuses "create needs the tip: --height H --time T …", run at f8f8b786), step 3 shows
 "The path for each seat's key shows once your node is synced (Node: <state>)." Step 3
@@ -4540,7 +4879,8 @@ kept with the draft for this session (§7's "recorded consents").
      `guard.rs` L2495-2560 at 922027fe: "warning: slot 0 ends at epoch 7,610 (height
      499,988,960, ≈ after the year 9999)" with the example, "warning: slots 0-16 end at
      epoch 7,610 (…)" with the slot table `classic`, run 2026-10-22), which shows only in
-     the panel.
+     the panel. Directly under the last tip warning line, once, stands §4.1.1's note "The note
+     under a tip warning" [D24-E35 (c)] (P-28).
   6. "Keep a copy" (section title role) and the text (body role; a note, not a selectable
      block): "The file holds the card, every kit's notes and the public keys: no seed, no
      passphrase and no names (people appear as creator, heir1 …). Whoever reads it can see
@@ -4608,8 +4948,10 @@ kept with the draft for this session (§7's "recorded consents").
   `mr: `) matches a row below (the first such line in the panel's order; each row reads the
   line after its `mr: `), a space and that row's lead; then the failure lines, verbatim, in
   amber (§4.1.1); then the code-1 reason line (hint role, under the failure lines, as
-  today: Mint itself stays enabled, since the holder may press it again); then "Show
-  details" with the panel (§4.1.1). With a matching row, that reason line reads "Correct it
+  today: Mint itself stays enabled, since the holder may press it again); then the
+  result's warning lines (§4.1.1 "Warnings above the fold") [D24-E35 (a)] (PROVISIONAL
+  owed-to-brian, P-25 to P-27); then "Show details" with the panel (§4.1.1). With a
+  matching row, that reason line reads "Correct it
   at step <n>, then press Mint again." with that row's <n>, in place of §4.1.1's "mr
   refused: correct what its text names, then try again.", which stays otherwise. In a lead, <seat
   names> are "Seat names"' names of the seats the line numbers (`@<i>`, the typed
@@ -4621,7 +4963,10 @@ kept with the draft for this session (§7's "recorded consents").
   seat's path m/270028'/1'/1'; see "If a seat's key is in doubt" in `mr --help`" gives the
   lead "mr refused to mint this card. Owner, Heir: the key record is not at the seat's path.
   Export each again from its seed's hardware wallet, at the path step 3 shows for its seat,
-  and paste it there." and "Correct it at step 3, then press Mint again." (The
+  and paste it there." and "Correct it at step 3, then press Mint again."; at a tip of
+  height 100 and time 1,790,985,704 the same Mint also prints mr's two tip warnings (step
+  3's, "The path for each seat"), shown between that reason line and "Show details" (run
+  at mr 922027fe, 2026-10-25) [D24-E35 (a)]. (The
   no-key refusal, `crates/mr-cli/src/create.rs:1330`, is step 3's path line, not a Mint
   error: Mint is disabled until every seat has a record. mr's sibling refusal cannot come
   from a Mint, which waits for the other-cards tick and sends it, D24-E24.)
@@ -4637,7 +4982,14 @@ kept with the draft for this session (§7's "recorded consents").
   (Each row's line was run at mr 922027fe with the example's or the `2of3-heir` test
   records, 2026-10-22: rows 1 to 4 are reachable from a Mint, rows 2 and 4 with one seed's
   records on two seats, row 3 in Advanced with one letter on two seats.)
-- Code 2: §4.1.1 (the usage text, then "Show details" with the panel).
+- Code 2: §4.1.1 (the usage text, then the result's warning lines [D24-E35 (a)], then
+  "Show details" with the panel).
+- A change to step 1 (its preset or its slot table, Advanced to Guided changing either
+  included) clears a code 1 or code 2 result shown before Minted: its lead, failure lines
+  (or usage text), reason line, warning lines and "Show details" go, as every change to
+  steps 1 to 3 clears a Minted card and "This Mint was refused" [D24-E35 (b)] (Brian
+  2026-10-23). A change to step 2 or step 3 keeps it (the holder corrects there what it
+  names); the next Mint replaces it with its own result or job text.
 - On a Minted card, a Mint pressed again that mr refuses (code 1, code 2, or a
   result shown as code 2) keeps the earlier card: its "Set id", "Card digest",
   "Card", panel, step 5 and "Save as text file…" stay as they were, as do the headline
@@ -4645,8 +4997,8 @@ kept with the draft for this session (§7's "recorded consents").
   (walk-2 PR 3 review r1 I-2), and §4.1.1's
   refusal state shows below the Minted section, after the first-word checks and the
   consents, as its own part headed "This Mint was refused" (its lead [D24-E26], failure
-  lines and code-1 reason line first, then its own "Show details" with that `Outcome`'s
-  panel, §4.1.1) (walk-2 PR 3 review r1 I-4),
+  lines and code-1 reason line first, then its warning lines [D24-E35 (a)], then its own
+  "Show details" with that `Outcome`'s panel, §4.1.1) (walk-2 PR 3 review r1 I-4),
   not in the card's place. "Save as text file…" writes the kept card's panel lines,
   never the refusal's, and closing asks the close question unless the kept card was
   saved [D24-E2].

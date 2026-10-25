@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Plan-time gate: run against the plan's merge commit (3f14286); it fails on purpose once this PR's build lands.
 # The machine checks of the walk-2 PR 3 plan (design/PLAN_walk2_pr3.md), run before
 # a review and after every fold. From the repo root:
 #
