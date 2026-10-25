@@ -1093,7 +1093,9 @@ fn refresh(app: &AppWindow, c: &Shared) {
         b.set_set_line(minted.map_or("", |v| v.set_line.as_str()).into());
         b.set_who_can_spend(block(minted.map_or(&[][..], |v| &v.who_can_spend)));
         b.set_todos(strings(&m.todo()));
-        b.set_warnings(strings(minted.map_or(&[][..], |v| &v.warnings)));
+        b.set_warnings(strings_of(minted.map_or_else(Vec::new, |v| {
+            v.warnings.iter().map(|w| w.text.clone()).collect()
+        })));
         b.set_saved_to(m.saved_to().unwrap_or_default().into());
         b.set_placeholder_legend(strings(minted.map_or(&[][..], |v| &v.placeholders)));
         b.set_minted_count(i32::try_from(m.mints_minted()).unwrap_or(i32::MAX));

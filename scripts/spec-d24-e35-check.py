@@ -148,15 +148,21 @@ for name, text in (("round_screens_selectable_blocks", screens),
     check(re.search(rf"\bfn {name}\(", text) is not None, f"tree: test fn `{name}` exists")
 check("fn expected_blocks(" in screens and "const LOOKS_S5B: &[Look]" in screens
       and '"create-warning",' in screens, "tree: `expected_blocks`, `LOOKS_S5B` and its `create-warning` row exist")
-check(re.search(r"PathLine::Paths \{\n\s+line,\n\s+panel,\n\s+legend,\n\s+\}", view) is not None,
+check(re.search(r"PathLine::Paths \{\n\s+line,\n\s+panel,\n\s+legend,\n\s+warnings,\n\s+\}", view) is not None,
       "tree: `step3_path_line_panel` names every field of `PathLine::Paths`")
-check(re.search(r"    /// Code 2, the failure line `mr: <message>`.\n    Usage\(&'static str\),", view)
-      is not None, "tree: the test's `Fake::Usage` prints only its failure line")
+check(re.search(r"    /// Code 2: the warning line `warning: a constructed usage warning`, then the failure line `mr: <message>`.\n    Usage\(&'static str\),", view)
+      is not None, "tree: the test's `Fake::Usage` prints a `warning: ` line, then its failure line")
+WRITTEN = ("create_step3_warnings_above_details", "create_refused_warnings_above_details",
+           "create_tip_note_under_last_tip_warning")
 for row in ("create_step3_warnings_above_details", "create_step3_warnings_on_screen",
             "create_refused_warnings_above_details", "create_refused_warnings_on_screen",
             "create_remint_refused_warnings_on_screen", "create_step3_other_warnings_on_screen",
             "create_usage_warnings_on_screen", "create_tip_note_under_last_tip_warning"):
-    check(row not in screens and row not in view, f"tree: new row `{row}` not yet written")
+    # Each row flips at the RED commit that writes it (plan "Spec checks the build flips").
+    if row in WRITTEN:
+        check(re.search(rf"\bfn {row}\(\)", screens + view) is not None, f"tree: new row `{row}` written")
+    else:
+        check(row not in screens and row not in view, f"tree: new row `{row}` not yet written")
 
 # ---- the spec -----------------------------------------------------------------------
 spec = open(SPEC).read()
