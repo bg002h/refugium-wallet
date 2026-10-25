@@ -168,6 +168,9 @@ enum Fake {
     Usage(&'static str),
     /// Code 0 with a card that is not the example's (another set id and digest).
     OtherCard,
+    /// Code 0 with a card that has the example's set id but another digest and
+    /// other strings (mr1: the own-wallet field and the horizon leave the set id).
+    SameSetId,
 }
 
 /// `api::create`, recorded; a queued `Fake` answers instead of mr.
@@ -224,6 +227,17 @@ impl CreateApi for Recorder {
                         strings: vec!["mr1other".to_owned()],
                         set_id: "0000000000000001".into(),
                         digest: "0000000000000002".into(),
+                    }),
+                )),
+            },
+            Some(Fake::SameSetId) => Outcome {
+                report: Report::default(),
+                result: Ok((
+                    0,
+                    Some(MintedCard {
+                        strings: vec!["mr1sameset".to_owned()],
+                        set_id: "c28a084c0fcb06a1".into(),
+                        digest: "0000000000000003".into(),
                     }),
                 )),
             },
@@ -3376,6 +3390,19 @@ fn minted_save_name_and_saved_to() {
     let c = home.join("c.txt");
     assert_eq!(m.save(&c, false), SaveResult::Saved);
     assert_eq!(m.saved_to(), Some(format!("Saved to {}.", c.display())));
+    api.fake(Fake::SameSetId);
+    mint(&mut m, &mut node, &sc, &api);
+    assert_eq!(
+        m.saved_to(),
+        None,
+        "a Mint giving another card with the same set id drops it"
+    );
+    assert_eq!(m.todo()[0], TODO_SAVE_LINE, "and that card is unsaved");
+    // The example's card once more, saved again, for the last check below.
+    mint(&mut m, &mut node, &sc, &api);
+    let d = home.join("d.txt");
+    assert_eq!(m.save(&d, false), SaveResult::Saved);
+    assert_eq!(m.saved_to(), Some(format!("Saved to {}.", d.display())));
     let ben = m.participants()[1];
     m.set_name(ben, "Bo");
     assert_eq!(m.saved_to(), None, "the card cleared");
