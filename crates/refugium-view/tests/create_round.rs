@@ -1338,7 +1338,8 @@ fn step3_seat_blocks() {
 
 #[test]
 fn step3_path_line_panel() {
-    let (node, _sc) = connected(100);
+    // At the example's tip (324,700): mr prints no tip warning there.
+    let (node, _sc) = connected(TIP.blocks);
     let api = Recorder::default();
     let mut m = example();
     open_step3(&mut m, &node, &api);

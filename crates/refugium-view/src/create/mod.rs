@@ -37,7 +37,7 @@ use mr_codec::app::create::TEMPLATE_PRESETS;
 use refugium_node::node::{Node, NodeState, Tip};
 
 use crate::dashboard::format::Dating;
-use crate::mr_panel::{self, LegendContext, Panel, Shown};
+use crate::mr_panel::{LegendContext, Panel, Shown};
 use crate::wizard::texts::fill;
 
 pub use keys::KeyField;
@@ -1663,13 +1663,13 @@ impl CreateModel {
         match (r.code, line) {
             (1, Some(line)) => PathLine::Paths {
                 line: line.to_owned(),
-                panel: Panel::default(),
-                legend: mr_panel::legend(line, LegendContext::Default),
+                panel: r.panel.clone(),
+                legend: r.panel.legend(LegendContext::Create),
             },
             _ => {
                 let code = if r.code == 0 { 2 } else { r.code };
                 let shown = Shown::new(code, r.panel.clone());
-                let legend = shown.panel().legend(LegendContext::Default);
+                let legend = shown.panel().legend(LegendContext::Create);
                 PathLine::Other {
                     heading: PATH_OTHER_HEADING,
                     shown,
@@ -1692,7 +1692,8 @@ impl CreateModel {
     }
 
     /// Step 3's seat blocks: each seat's line, its path when mr's path line
-    /// (shown now) gives it, and its key field's spoken label.
+    /// (shown now) gives it, "Path: see Show details" when that line is
+    /// shown but gives no path for it, and its key field's spoken label.
     pub fn seat_blocks(&self, node: &Node) -> Vec<SeatBlock> {
         let line = match self.path_line(node) {
             PathLine::Paths { line, .. } => Some(line),
@@ -1706,7 +1707,9 @@ impl CreateModel {
                     .seat_letter(s)
                     .map(|l| self.holders(l))
                     .unwrap_or_default();
+                let path = line.as_deref().and_then(|l| seats::seat_path(l, s));
                 SeatBlock {
+                    see_details: line.is_some() && path.is_none(),
                     line: fill(
                         SEAT_BLOCK_LINE,
                         &[
@@ -1718,9 +1721,8 @@ impl CreateModel {
                             ),
                         ],
                     ),
-                    path: line.as_deref().and_then(|l| seats::seat_path(l, s)),
+                    path,
                     key_spoken: fill(KEY_RECORD_SPOKEN, &[("<seat name>", &name)]),
-                    see_details: false,
                 }
             })
             .collect()
