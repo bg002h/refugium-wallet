@@ -287,7 +287,7 @@
 > `ui-spec-d24-r1-create-balance-send-deferred-minors`).
 > **Draft 24 erratum D24-E1** (Brian's ruling MR-1, 2026-10-19, from the GUI plan's
 > Mint rulings fold; record `design/agent-reports/gui-plan-d24-mint-rulings.md`).
-> Draft 24 stays frozen; D24-E1 to D24-E30 and D24-E32 to D24-E34 are its only changes, each
+> Draft 24 stays frozen; D24-E1 to D24-E30 and D24-E32 to D24-E35 are its only changes, each
 > marked in the text with its id (D24-E31 is reserved for the last signet walk 2 fix PR and
 > is not written yet):
 > D24-E1 (MR-1; §8.3 "Consents at step 4", §4.2.1 "No background watching" and "One
@@ -971,6 +971,85 @@
 > 12. D24-E28 (review r2 I-1): a kit card's plate count beside its title and its count line
 >     in the singular when the kit holds one plate ("1 plate", "1 plate: "); the no-card line
 >     and that plate count not selectable blocks.
+> **Warnings above the "Show details" fold: erratum D24-E35** (Brian 2026-10-25, ruling on
+> the walk-2 PR 3 whole-diff review's design concern, `design/agent-reports/whole-diff-walk2-pr3.md`
+> § Design concern, FOLLOWUPS `whole-diff-walk2-pr3-deferred-minors`; and Brian 2026-10-23,
+> ruling on the PR 3 plan's review r1 M-4, FOLLOWUPS `walk2-pr3-build-deferred-minors` M-7;
+> record `design/agent-reports/warnings-above-fold-spec-author.md`). Texts marked
+> PROVISIONAL owed-to-brian are the author's recommendation, not yet ruled (FOLLOWUPS
+> `walk2-fix-provisional`, items P-25 to P-27). §4.1.1 and §8.3 carry each part where it
+> applies, marked [D24-E35 (a)] or [D24-E35 (b)].
+> D24-E35 (a) (§4.1.1 "\"Show details\"" and "Warnings above the fold"; §8.3 "The path for
+> each seat", "What step 4 shows from the `Outcome`", codes 1 and 2 and "This Mint was
+> refused"): on Create, each `warning: ` line of a result whose panel stands inside a "Show
+> details" is also shown outside it, directly above the disclosure's button. At 5699e02 five
+> places showed such lines only inside a disclosure: (1) step 3, mr's path line (the
+> expected code 1): the seat blocks, then "Show details"; (2) step 3, any other result: its
+> heading and its failure lines (or the usage text), then "Show details"; (3) step 4 before
+> Minted, a code 1 result: the lead, the failure lines and the reason line, then "Show
+> details"; (4) step 4 before Minted, a code 2 result (or one shown as code 2): the usage
+> text, then "Show details"; (5) step 4 on a Minted card, "This Mint was refused" (code 1,
+> code 2, or shown as code 2): its heading, lead, failure lines and reason line, then its
+> own "Show details". The Minted section already shows its lines (item 5) and is unchanged.
+> No other disclosure holds one: step 1's details hold Refugium's copy of mr's preset names
+> and descriptions (no call); step 5's three named disclosures hold lines of the Minted
+> card's stdout, and mr prints every `warning: ` line on stderr (mr-codec 922027fe
+> `crates/mr-codec/src/app/common.rs`, `Report::warn` L712-718, printed as `Stream::Stderr`
+> by `Report::printed` L836-842); the Node screen's holds the signet challenge (no mr call);
+> Restore, Balance, Receive and Send show their panels with no disclosure (§4.1.1). Why:
+> Brian ruled that these lines show above the fold, not only inside it; a warning inside a
+> closed disclosure is not shown to the holder. For example, at a tip of height 100 and
+> time 1,790,985,704, mr's path call and a refused Mint each print two tip warnings (that the
+> tip's height and time disagree with mr's anchor), which Minted showed and step 3 and a
+> refusal hid (run at mr 922027fe, 2026-10-25).
+> D24-E35 (b) (§8.3 "What step 4 shows from the `Outcome`", codes 1 and 2): a change to step
+> 1 (its preset or its slot table, Advanced to Guided changing either included) clears a
+> code 1 or code 2 result shown before Minted, as every change to steps 1 to 3 clears a
+> Minted card and "This Mint was refused". Why: Brian ruled so (2026-10-23, on plan r1 M-4):
+> the lead is read from the setup as it is when shown, so after a preset change it named the
+> new preset's seats for mr's line about the old setup. Built in walk-2 PR 3 (S3, row
+> `create_step1_change_clears_shown`); D24-E35 (b) records it.
+> **Build impact (D24-E35)**, one FOLLOWUPS line each (`d24-e35-build-impact`, status
+> `owed-to-build`); D24-E35 (b) has none (built in walk-2 PR 3):
+> 1. D24-E35 (a), places 1 and 2: step 3's warning lines (§4.1.1 "Warnings above the
+>    fold") directly above step 3's "Show details" button, under the seat blocks for mr's
+>    path line and under the heading and failure lines (or usage text) for any other
+>    result. Rows to add: `create_step3_warnings_above_details` (refugium-view
+>    `tests/create_round.rs`: with `connected(100)` the example's path line result gives
+>    exactly mr's two tip warning lines, in the panel's order, the first beginning
+>    "warning: tip height 100 and time 1,790,985,704 disagree by 2,222 days"; at the
+>    example's tip, 324,700, none; a constructed code 1 panel holding a set-end line and
+>    one other `warning: ` line gives the other line only) and
+>    `create_step3_warnings_on_screen` (mr-gui `tests/round_screens.rs`: Synced at a tip of
+>    height 100, step 3 open: the two lines are `SelectableNotice` blocks, amber, 14 px,
+>    each with the warning icon at its height, their tops under the last seat block and
+>    above the closed "Show details" button).
+> 2. D24-E35 (a), places 3 and 4: step 4's warning lines before Minted, between the reason
+>    line and "Show details" (code 1) and between the usage text and "Show details" (code
+>    2). Rows to add: `create_refused_warnings_above_details` (refugium-view: the example's
+>    records swapped, a Mint at a tip of height 100: code 1 with row 1's lead and the two tip
+>    warning lines; a code 2 result whose panel also holds a `warning: ` line gives that
+>    line, for which the test's `Fake::Usage` gains a `warning: ` line: today it prints only
+>    its failure line) and `create_refused_warnings_on_screen` (mr-gui: the records swapped
+>    at a tip of height 100: in order the lead, the failure line, "Correct it at step 3,
+>    then press Mint again.", the two warning blocks, the closed "Show details").
+> 3. D24-E35 (a), place 5: "This Mint was refused"'s warning lines between its reason line
+>    and its own "Show details"; the Minted section's item 5 lines stay where they are. Row
+>    to add: `create_remint_refused_warnings_on_screen` (mr-gui: `refused_remint()`'s steps
+>    with every tip (start-up and each Mint's) at height 100: the Minted section's two tip
+>    warning blocks still between the
+>    last to-do and "Keep a copy", without the set-end line; under "This Mint was refused",
+>    in order its lead, failure line, reason line, the two tip warning blocks, its closed
+>    "Show details").
+> 4. D24-E35 (a), existing tests extended (none fails at 5699e02's fixtures, whose tips are
+>    324,700, where neither the path call nor a refused Mint prints a `warning: ` line):
+>    `round_screens_selectable_blocks`'s `expected_blocks` (mr-gui `tests/round_screens.rs`)
+>    lists the new blocks on step 3 (path states 1 and 2) and step 4 (`has-shown`,
+>    `has-refused`), whether their "Show details" is open or not; `round_blocks_keep_their_look`'s
+>    `LOOKS_S5B` gains one row per new element id, with `create-warning`'s look
+>    (`SelectableNotice`, `Theme.body`, `Theme.body-min`, `Theme.amber`, the warning icon,
+>    `Theme.amber`); `step3_path_line_panel` (refugium-view) names every field of
+>    `PathLine::Paths`, so a field the build adds to that variant goes into its pattern.
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -1161,7 +1240,32 @@ disclosure is closed when Refugium starts, keeps its own state for the
 session (also while its content changes, and when its step is left and opened again) and
 makes no call. The button is not a selectable block (a control's label); what it shows keeps
 the look and block rule it has without it (§5.5). §8.3 says where each disclosure stands and
-what it holds (steps 1, 3, 4 and 5).
+what it holds (steps 1, 3, 4 and 5). A `warning: ` line of a panel inside a disclosure is also
+shown above the disclosure's button ("Warnings above the fold", below) [D24-E35 (a)].
+
+**Warnings above the fold** [D24-E35 (a)] (Brian 2026-10-25: mr's `warning: ` lines show
+above the "Show details" fold, not only inside it; PROVISIONAL owed-to-brian, P-25 to P-27).
+On Create's step 3 (the path call, whatever its result) and step 4 (a code 1 or code 2 Mint
+result before Minted, and "This Mint was refused"), "the warning lines" of a result are the
+lines of its panel that begin `warning: `, in the panel's order, except mr's set-end line
+(the pattern of §8.3's Minted item 5, `mr_codec::guard::set_end_warning`), which shows only
+in the panel there too (P-27). They stand outside the result's "Show details", directly above
+its button, after the result's other parts (P-25); §8.3 names each place. Each is mr's
+whole line, verbatim, its `warning: ` included, and its own selectable block (§5.5
+[D24-E30]: each amber notice is its own block, with its icon), spoken as its text (P-26).
+Each has the look of Minted's item 5 lines and of a refusal's failure lines: an amber
+notice at `body-min` [D24-E33 (2)], IBM Plex Sans 14 px, weight 400, `amber`, with the
+warning icon (14 px, `amber`) (P-26). The panel keeps every line (nothing in it is dropped),
+so with the disclosure open each such line shows twice: above the button and in the panel. A
+result whose panel holds no `warning: ` line but the set-end line has none. Why the prefix
+stays: §4.1.1 shows mr's text unreworded, as the failure lines keep `mr: ` and Minted's item
+5 lines keep `warning: `; the icon has no accessible text (`Icon` is `accessible-role: none`),
+so the prefix is what tells a screen reader the line is mr's warning; and the line reads as
+it does in the panel and in its "Copy all". Why Plex Sans and not Plex Mono: §5.2's
+verbatim-text row lists the texts it covers (the panel, the letter table, step 3's path
+line, step 5's kit and checklist lines), and an amber notice holding one of mr's lines (a
+failure line, a Minted warning line) is drawn as a notice. The Minted section's own warning
+lines stay as §8.3's item 5 places them.
 
 **Where mr names a flag.** mr's texts name its command-line flags. Every screen that
 shows a panel also shows, under it, the legend line for each flag the panel's text
@@ -4343,7 +4447,13 @@ record, `REC0`; mr reads the record with `'` in place of `h` to the same card, s
 has a result: open, it holds the call's panel "What mr printed" (§4.1.1: every line the call
 printed, in order, mr's line among them; at mr 922027fe also the preset's template line,
 mr's privacy note, for `3of5-2heirs` its heir-1 note, and the tip line, run 2026-10-22),
-then the panel's legend lines (§4.1.1 "Create's legend lines" [D24-E29]). The heading
+then the panel's legend lines (§4.1.1 "Create's legend lines" [D24-E29]). Between the last
+seat block and that button stand the call's warning lines (§4.1.1 "Warnings above the
+fold"), open or closed [D24-E35 (a)] (PROVISIONAL owed-to-brian, P-25 to P-27): with mr's
+line at a tip of height 100 and time 1,790,985,704, two lines beginning "warning: tip height
+100 and time 1,790,985,704 disagree by 2,222 days with this release's anchor" and "warning:
+this release's anchor is 2,223 days old at this tip"; at the example's tip, 324,700, none
+(run at mr 922027fe, 2026-10-25). The heading
 "Export each seat's key at this path" is gone, and step 3 shows no refusal state for mr's
 line. Each Path line is a selectable block (it holds this setup's value, §5.5), and so is
 the panel's text (§4.1.1); the seat block's first line (a label above its field), the
@@ -4353,7 +4463,8 @@ Path line is "Path:" in the field label role, not a block, then,
 [D24-E33 (12)]. Any other result is shown as §4.1.1 shows code 1 or 2 (its failure lines,
 or the usage text, then the panel, here under step 3's "Show details"), under the heading
 "Correct what mr names before the paths can be shown."; step 4's lead (D24-E26) is not shown
-at step 3, since no Mint ran [D24-E20]. While the
+at step 3, since no Mint ran [D24-E20]. Its warning lines stand between its failure lines (or
+the usage text) and step 3's "Show details" button [D24-E35 (a)] (P-25). While the
 node is not Synced (`api::create` needs the tip: without `height` and `time` mr
 refuses "create needs the tip: --height H --time T …", run at f8f8b786), step 3 shows
 "The path for each seat's key shows once your node is synced (Node: <state>)." Step 3
@@ -4608,8 +4719,10 @@ kept with the draft for this session (§7's "recorded consents").
   `mr: `) matches a row below (the first such line in the panel's order; each row reads the
   line after its `mr: `), a space and that row's lead; then the failure lines, verbatim, in
   amber (§4.1.1); then the code-1 reason line (hint role, under the failure lines, as
-  today: Mint itself stays enabled, since the holder may press it again); then "Show
-  details" with the panel (§4.1.1). With a matching row, that reason line reads "Correct it
+  today: Mint itself stays enabled, since the holder may press it again); then the
+  result's warning lines (§4.1.1 "Warnings above the fold") [D24-E35 (a)] (PROVISIONAL
+  owed-to-brian, P-25 to P-27); then "Show details" with the panel (§4.1.1). With a
+  matching row, that reason line reads "Correct it
   at step <n>, then press Mint again." with that row's <n>, in place of §4.1.1's "mr
   refused: correct what its text names, then try again.", which stays otherwise. In a lead, <seat
   names> are "Seat names"' names of the seats the line numbers (`@<i>`, the typed
@@ -4621,7 +4734,10 @@ kept with the draft for this session (§7's "recorded consents").
   seat's path m/270028'/1'/1'; see "If a seat's key is in doubt" in `mr --help`" gives the
   lead "mr refused to mint this card. Owner, Heir: the key record is not at the seat's path.
   Export each again from its seed's hardware wallet, at the path step 3 shows for its seat,
-  and paste it there." and "Correct it at step 3, then press Mint again." (The
+  and paste it there." and "Correct it at step 3, then press Mint again."; at a tip of
+  height 100 and time 1,790,985,704 the same Mint also prints mr's two tip warnings (step
+  3's, "The path for each seat"), shown between that reason line and "Show details" (run
+  at mr 922027fe, 2026-10-25) [D24-E35 (a)]. (The
   no-key refusal, `crates/mr-cli/src/create.rs:1330`, is step 3's path line, not a Mint
   error: Mint is disabled until every seat has a record. mr's sibling refusal cannot come
   from a Mint, which waits for the other-cards tick and sends it, D24-E24.)
@@ -4637,7 +4753,14 @@ kept with the draft for this session (§7's "recorded consents").
   (Each row's line was run at mr 922027fe with the example's or the `2of3-heir` test
   records, 2026-10-22: rows 1 to 4 are reachable from a Mint, rows 2 and 4 with one seed's
   records on two seats, row 3 in Advanced with one letter on two seats.)
-- Code 2: §4.1.1 (the usage text, then "Show details" with the panel).
+- Code 2: §4.1.1 (the usage text, then the result's warning lines [D24-E35 (a)], then
+  "Show details" with the panel).
+- A change to step 1 (its preset or its slot table, Advanced to Guided changing either
+  included) clears a code 1 or code 2 result shown before Minted: its lead, failure lines
+  (or usage text), reason line, warning lines and "Show details" go, as every change to
+  steps 1 to 3 clears a Minted card and "This Mint was refused" [D24-E35 (b)] (Brian
+  2026-10-23). A change to step 2 or step 3 keeps it (the holder corrects there what it
+  names); the next Mint replaces it with its own result or job text.
 - On a Minted card, a Mint pressed again that mr refuses (code 1, code 2, or a
   result shown as code 2) keeps the earlier card: its "Set id", "Card digest",
   "Card", panel, step 5 and "Save as text file…" stay as they were, as do the headline
@@ -4645,8 +4768,8 @@ kept with the draft for this session (§7's "recorded consents").
   (walk-2 PR 3 review r1 I-2), and §4.1.1's
   refusal state shows below the Minted section, after the first-word checks and the
   consents, as its own part headed "This Mint was refused" (its lead [D24-E26], failure
-  lines and code-1 reason line first, then its own "Show details" with that `Outcome`'s
-  panel, §4.1.1) (walk-2 PR 3 review r1 I-4),
+  lines and code-1 reason line first, then its warning lines [D24-E35 (a)], then its own
+  "Show details" with that `Outcome`'s panel, §4.1.1) (walk-2 PR 3 review r1 I-4),
   not in the card's place. "Save as text file…" writes the kept card's panel lines,
   never the refusal's, and closing asks the close question unless the kept card was
   saved [D24-E2].
