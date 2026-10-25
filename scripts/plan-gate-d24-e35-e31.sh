@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Plan-time gate: run against the plan's merge commit; it fails by design once this PR's build lands.
+# Plan-time gate: run against the plan's merge commit; it fails on purpose once this PR's build lands.
 # The machine checks of the D24-E35 + E31 plan (design/PLAN_d24_e35_e31.md), run before a
 # review and after every fold. From the repo root:
 #
