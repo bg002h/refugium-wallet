@@ -159,26 +159,26 @@ the build keeps each, so a later ruling is one place.
 Focus stops of each route on a fresh 1440 x 40000 window over a Synced scripted Core, and of
 Create step 4 Minted at 1440 x 700; on every one no stop is focused when it opens.
 
-| Screen | Stops | First stops (plain Tab from the screen as it opens) |
+| Screen | Stops | The first four Tabs from the screen as it opens (labels to 40 characters, as the log prints them; "(no label)" for an empty one) |
 |---|---|---|
-| Start | 3 | Create a setup, Open a setup from its plates, Connect to your node |
-| Overview | 27 | Switch profile, Overview, Receive, Epochs |
-| Receive | 8 | Switch profile, Overview, Receive, Epochs |
-| Epochs | 8 | Switch profile, Overview, Receive, Epochs |
-| Setups | 8 | Switch profile, Overview, Receive, Epochs |
-| PlatesKits | 8 | Switch profile, Overview, Receive, Epochs |
-| Signers | 8 | Switch profile, Overview, Receive, Epochs |
-| RecoveryManual | 8 | Switch profile, Overview, Receive, Epochs |
-| CreateWizard | 18 | Switch profile, Overview, Receive, Epochs |
-| OpenFromPlates | 1 | Back to start |
-| ReportCompromise | 1 | Back to start |
-| Node | 10 | Back to start, Network: signet, 127.0.0.1 |
-| CreateSetup | 10 | Back to start, Step 1, Setup, current step, Guided, Advanced |
-| Restore | 16 | Back to start, Step 1, Node, current step, Step 2, Card, reached, Step 3, Plates, reached |
-| Balance | 5 | Back to start, Refresh |
-| RoundReceive | 4 | Back to start, Refresh |
-| Send | 3 | Back to start |
-| Minted | 14 | Back to start, Step 1, Setup, reached, done, Step 2, People and roles, reached, done, Step 3, Seeds and keys, reached, done |
+| Start | 3 | Create a setup \| Open a setup from its plates \| Connect to your node \| Create a setup |
+| Overview | 27 | Switch profile \| Overview \| Receive \| Epochs |
+| Receive | 8 | Switch profile \| Overview \| Receive \| Epochs |
+| Epochs | 8 | Switch profile \| Overview \| Receive \| Epochs |
+| Setups | 8 | Switch profile \| Overview \| Receive \| Epochs |
+| PlatesKits | 8 | Switch profile \| Overview \| Receive \| Epochs |
+| Signers | 8 | Switch profile \| Overview \| Receive \| Epochs |
+| RecoveryManual | 8 | Switch profile \| Overview \| Receive \| Epochs |
+| CreateWizard | 18 | Switch profile \| Overview \| Receive \| Epochs |
+| OpenFromPlates | 1 | Back to start \| Back to start \| Back to start \| Back to start |
+| ReportCompromise | 1 | Back to start \| Back to start \| Back to start \| Back to start |
+| Node | 10 | Back to start \| Network: signet \| 127.0.0.1 \| (no label) |
+| CreateSetup | 10 | Back to start \| Step 1, Setup, current step \| Guided \| Advanced |
+| Restore | 16 | Back to start \| Step 1, Node, current step \| Step 2, Card, reached \| Step 3, Plates, reached |
+| Balance | 5 | Back to start \| Refresh \| Refugium needs this setup checked and wa \| Receive |
+| RoundReceive | 4 | Back to start \| Refresh \| Refugium needs this setup checked and wa \| Back |
+| Send | 3 | Back to start \| Refugium needs this setup checked and wa \| Back \| Back to start |
+| Minted | 14 | Back to start \| Step 1, Setup, reached, done \| Step 2, People and roles, reached, done \| Step 3, Seeds and keys, reached, done |
 
 ## mr's texts the rows quote
 
@@ -286,7 +286,8 @@ Nothing reaches a real node, clipboard or config folder.
   only; the seam is `shell::install_round(..).create.set_api(..)`. `round_screens.rs` gains
   `struct Fixed { code: u8, failure: &'static str, warnings: &'static [&'static str] }`, `struct
   ScriptedCreate { path: Option<Fixed>, mint: Option<Fixed> }` (`impl CreateApi`: a request
-  with no keys is the path call, one with keys a Mint; `None` calls the real `api::create`; a
+  whose `req.keys.keys.is_empty()` is the path call (`run.rs` L74-76: the path call sends no
+  keys), any other a Mint; `None` calls the real `api::create`; a
   `Fixed` returns an `Outcome` as R-7's `Fake::Warned` builds it) and `fn app_with_api(sc:
   &ScriptedCore, clock: &TestClock, api: ScriptedCreate) -> AppWindow` (`app_with` through
   `install_round`, then `set_api(Arc::new(api))`).
@@ -334,7 +335,7 @@ file, `git grep -c -F`). A test is deleted only where a named new row replaces i
 | `crates/refugium-view/tests/create_round.rs` | 4 | G2 | unchanged (`..` patterns) |
 | `crates/refugium-view/tests/create_round.rs` | 3 | G3 | S1 RED: `minted_warnings_set_end` reads `.text` (`w[0].text.starts_with(..)`) and asserts `tip_note` false on its one line |
 | `crates/mr-gui/tests/round_screens.rs` | 3 | G4 | S2 RED: `expected_blocks` (`create-warning` from `w.text`), `create_minted_warnings_on_screen` (`.map(\|w\| w.text.to_string())`); `create_minted_section_on_screen`'s `row_count` unchanged |
-| `crates/mr-gui/src/create_round.rs` | 1 | G5 | S2 GREEN: `warning_rows` |
+| `crates/mr-gui/src/create_round.rs` | 1 | G5 | S1 RED: maps `w.text` (the type changes); S2 GREEN: `warning_rows` |
 | `crates/mr-gui/ui/round/create.slint` | 1 | G6 | S2 GREEN: the `MintedSection` repeater of R-6 |
 | `crates/refugium-view/tests/create_round.rs` | 4 | G7 | S1 RED: the variant's doc comment and output (R-7); its three uses unchanged (they assert the lead, the state, `contains` and the saved bytes) |
 | `crates/mr-gui/tests/round_screens.rs` | 3 | G8 | S2 RED: `expected_blocks`' line (G4); `LOOKS_S5B`'s row unchanged |
@@ -419,8 +420,9 @@ RED, `crates/refugium-view/tests/create_round.rs`:
 Filter: `cargo nextest run --locked -p refugium-view -E 'test(=warning_lines_rules) | test(=create_step3_warnings_above_details) | test(=create_refused_warnings_above_details) | test(=create_tip_note_under_last_tip_warning) | test(=step3_path_line_panel) | test(=minted_warnings_set_end)'` (6 rows).
 
 GREEN: `warnings.rs`, `TIP_NOTE`, the `PathLine` fields, `shown_warnings`, `refused_warnings`,
-`MintedView.warnings` from `warning_lines`; the controller keeps today's screen (it sets
-`warnings` from each line's `text` until S2 GREEN). Commits: `RED(S1): warning lines and the
+`MintedView.warnings` from `warning_lines`. The RED commit also maps `w.text` at
+`crates/mr-gui/src/create_round.rs` L1096 (`strings(&v.warnings)`, whose type changes at RED),
+so the controller keeps today's screen until S2 GREEN. Commits: `RED(S1): warning lines and the
 tip note, the model`; `GREEN(S1): warning lines and the tip note, the model`.
 
 ### S2. Places 1, 3 and 5 and Minted's note on screen (D24-E35 (a), (c))
@@ -464,7 +466,8 @@ RED, `crates/mr-gui/tests/round_screens.rs` (1440 x 2400; `check_blocks` closed 
 
 Filter: `cargo nextest run --locked -p mr-gui -E 'test(=create_step3_other_warnings_on_screen) | test(=create_usage_warnings_on_screen)'` (2 rows).
 
-Build mutants (S3 GREEN): `set_api` a no-op; `shown-warnings` set only for `CallState::Refused`.
+Build mutants (S3 GREEN): `set_api` a no-op; `shown-warnings` set only for `CallState::Refused`;
+`path-warnings` set only in path state 1 (state1-only).
 
 GREEN: `CreateHandle`, `set_api`, `Installed.create`. Commits: `RED(S3): a scripted result's
 warning lines on screen`; `GREEN(S3): the Create API seam; places 2 and 4` (closes
@@ -491,7 +494,7 @@ and helpers of 3f9f9a6 and item 3, `refugium_view::route::Route as ViewRoute`) a
 | `w38_event_stream_super_release_dropped_tab_forward` | item 4 | as item 4, `Meta` then `MetaR` | (no-resync) |
 | `w38_event_stream_held_modifier_kept` | item 5 | steps (a) to (f) as item 5 | (presses-held) a report presses held keys; (releases-all) every report releases all; (shift-with-other) Shift released when reported with Ctrl |
 | `route_all_is_the_ui_route_enum` | REQUIRED (b) "the app's own screen list", R-3 | the names in `ui/bridge.slint`'s `export enum Route { … }` (comments dropped, kebab to CamelCase) equal, as a set and in count, `format!("{:?}", shell::to_ui(r))` for `r` in `ViewRoute::ALL`, each once | (route-missing) a route left out of `ALL` |
-| `w38_every_screen_shift_tab_back_one_forward_one` | REQUIRED (b), (c) | for each `r` in `ViewRoute::ALL` (R-3) on its own window: the route shown is `shell::to_ui(r)`; `stops(&app).len()` is `n`; when `n == 1` (OP-2 (A)) the one stop is "Back to start" and the route is reported, else `n >= 2`; nothing focused (`focused` is `Err`); then, each read with `w38_focus` and each a message "<r:?>: <line>": "0. Tab -> stop 1" (a stop); "1. Tab -> stop 2" (not stop 1); when `n >= 3`: "2. Tab -> stop 3" (neither 1 nor 2); "3. Shift+Tab -> stop 2" (`w38_shift_tab(&app, false)`); "4. Tab -> stop 3"; when `n >= 4`: "5. Tab -> stop 4" (none of 1 to 3); the keys run are named ("keys 1 to 5", "keys 1 to 4: 3 stops", "key 1: 2 stops", R-2) | (no-resync) key 4 reaches stop 1; (resync-presses) a report pressing Shift: key 4 reaches stop 1; (backtab-only) Backtab in place of Shift+Tab (the product path not run) |
+| `w38_every_screen_shift_tab_back_one_forward_one` | REQUIRED (b), (c) | for each `r` in `ViewRoute::ALL` (R-3) on its own window: the route shown is `shell::to_ui(r)`; `stops(&app).len()` is `n`; when `n == 1` (OP-2 (A)) the one stop is "Back to start", the route is reported and the loop goes on to the next route; no key is pressed on it; else `n >= 2`; nothing focused (`focused` is `Err`); then, each read with `w38_focus` and each a message "<r:?>: <line>": "0. Tab -> stop 1" (a stop); "1. Tab -> stop 2" (not stop 1); when `n >= 3`: "2. Tab -> stop 3" (neither 1 nor 2); "3. Shift+Tab -> stop 2" (`w38_shift_tab(&app, false)`); "4. Tab -> stop 3"; when `n >= 4`: "5. Tab -> stop 4" (none of 1 to 3); the keys run are named ("keys 1 to 5", "keys 1 to 4: 3 stops", "key 1: 2 stops", R-2) | (no-resync) key 4 reaches stop 1; (backtab-only) Backtab in place of Shift+Tab (covered by the (no-resync) build mutant: a row that sent Backtab would pass it) |
 | `w38_real_x11_filter_wired_femtovg` | item 6, REQUIRED (a), (c) on Start (OP-1 (B)) | renderer `femtovg`; R-4 on Start (`stop_count >= 3`); keys, each read after 250 ms: "Start: 0. Tab -> stop 1" "Create a setup"; "Start: 1. Tab -> stop 2" "Open a setup from its plates"; "Start: 2. Tab -> stop 3" "Connect to your node"; "Start: 3. Shift+Tab -> stop 2" "Open a setup from its plates", then `resync_record()` holds `ModifiersState::SHIFT` and after it `ModifiersState::empty()`; "Start: 4. Tab -> stop 3" "Connect to your node"; "keys 1 to 4: Start has 3 stops" | (notifier-only) the filter only when the notifier is unsupported; (no-resync) the filter not calling `resync`; (late-report) Shift reported up before Tab |
 | `w38_real_x11_filter_wired_software` | as the femtovg row | renderer `software`; the same keys and stops | (no-resync); (late-report) |
 | `w38_real_x11_filter_wired_minted_femtovg` | REQUIRED (a), (b), (c) on the Mint page | renderer `femtovg`; `arm_first_frame_signal(&app, false)` before `show`, no filter of its own; the walk to Minted of `w38_real_x11_shift_tab_on_minted`; R-4 on the Mint page (`stop_count >= 3`); "Mint page: 0. Tab -> stop 1" "Back to start"; "1. Tab -> stop 2" "Step 1, Setup, reached, done"; "2. Tab -> stop 3" "Step 2, People and roles, reached, done"; "3. Shift+Tab -> stop 2" "Step 1, Setup, reached, done" (and `resync_record()` as above); "4. Tab -> stop 3" "Step 2, People and roles, reached, done"; "5. Tab -> stop 4" "Step 3, Seeds and keys, reached, done" | (notifier-only); (no-resync); (late-report) |
@@ -505,11 +508,15 @@ Filter (Xvfb): `nix develop .#xvfb -c scripts/w38-xvfb-diag.sh` (5 rows: the fiv
 Build mutants (S4 GREEN): the filter back inside `if notifier.is_err()` (the femtovg rows
 fail); the filter's `resync` call removed (every wired row fails); `resync` releasing `ShiftR`
 only; `releases_for` without the swap (`modifiers_releases_for_each_state` fails at its `true`
-cases); `Route::ALL` without `Send`.
+cases); `Route::ALL` without `Send`; with `resync`'s releases removed, the every-screen row
+must fail (no-resync; a row that sent Backtab would pass it: backtab-only); in a scratch copy of
+`w38_xvfb.rs`, each wired row's `shift+Tab` key sent as `xdotool key --delay 80 shift Tab`
+(Shift released before Tab: late-report), and the row must fail at key 3.
 
 The RED commit also takes `scripts/w38-xvfb-diag.sh` (with item 6's changes) and runs the Xvfb
-rows with xdotool from nixpkgs, since the flake gains it only at GREEN: `nix develop .#xvfb -c
-scripts/w38-xvfb-diag.sh "$(nix shell nixpkgs#xdotool -c sh -c 'command -v xdotool')"`; each of
+rows with xdotool from the flake's locked nixpkgs, since the flake's `xvfb` shell gains it only
+at GREEN: `nix develop .#xvfb -c scripts/w38-xvfb-diag.sh "$(nix build --no-link
+--print-out-paths --inputs-from . nixpkgs#xdotool)/bin/xdotool"`; each of
 the four wired rows fails at RED (`resync_record()` is empty), and the RED message quotes each.
 
 GREEN: `modifiers.rs`, the filter, `Route::ALL`'s use, the flake and CI lines.
@@ -558,8 +565,10 @@ installing nextest.
   OP-2 (above), and this plan. Work in one worktree, never under `/tmp`; target dirs off `/tmp`.
 - Steps in order: S0, S1, S2, S3, S4, S5. RED then GREEN; the RED commit's rows fail for the
   reason their Catches cell gives (quote one failure line per row in the RED commit message); a
-  rewritten row may pass at RED where its rewrite only follows a type change, and the RED
-  message says so.
+  rewritten row may pass at RED where its rewrite only follows a type change, and so may a
+  "(taken)" row with an empty Catches cell (`w38_minted_tab_order_forward_and_mirrors_backtab`,
+  `w38_event_stream_release_delivered_tab_forward`, `w38_real_x11_shift_tab_on_minted`); the
+  RED message says so.
 - STOP and report (to `design/agent-reports/d24-e35-e31-stop-<n>.md`, then wait) on: any point
   the spec leaves open that this plan does not decide; **an existing test
   outside "Existing tests it contradicts" that fails or that the builder must change (a test

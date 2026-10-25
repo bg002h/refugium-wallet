@@ -780,7 +780,7 @@ def check_upstream(o, fu):
 
 # ---- measure -------------------------------------------------------------------------------
 def check_measure(o, plan, log):
-    table = re.findall(r"^\| ([A-Za-z]+) \| (\d+) \| ([^|]*) \|$", section(plan, "## Measured"), re.M)
+    table = re.findall(r"^\| ([A-Za-z]+) \| (\d+) \| ((?:[^|]|\\\|)*) \|$", section(plan, "## Measured"), re.M)
     got = {}
     for l in read(log).split("\n"):
         m = re.match(r"MEASURE screen=(\S+) stops=(\d+) focused_at_open=(\S+) first=(.*)$", l.strip())
@@ -799,7 +799,8 @@ def check_measure(o, plan, log):
         if stops_ != int(n) or at_open != "none":
             o.bad(f"measure: {name}: {stops_} stops, focused at open {at_open}; the plan says {n}, none")
             fails += 1
-        if not norm(", ".join(w for w in walk if w)).startswith(norm(first)):
+        want = [w.strip() for w in first.split(" \\| ")]
+        if [w or "(no label)" for w in walk] != want:
             o.bad(f"measure: {name}: first stops {walk}, the plan says {first!r}")
             fails += 1
     if table and not fails:
