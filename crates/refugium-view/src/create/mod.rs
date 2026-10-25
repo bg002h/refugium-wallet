@@ -42,7 +42,7 @@ use mr_codec::app::create::TEMPLATE_PRESETS;
 use refugium_node::node::{Node, NodeState, Tip};
 
 use crate::dashboard::format::Dating;
-use crate::mr_panel::{self, LegendContext, Panel, Shown};
+use crate::mr_panel::{LegendContext, Panel, Shown};
 use crate::wizard::texts::fill;
 
 pub use keys::KeyField;
@@ -1702,7 +1702,7 @@ impl CreateModel {
                 line: line.to_owned(),
                 panel: r.panel.clone(),
                 legend: r.panel.legend(LegendContext::Create),
-                warnings: Vec::new(),
+                warnings: warnings::warning_lines(&r.panel),
             },
             _ => {
                 let code = if r.code == 0 { 2 } else { r.code };
@@ -1710,9 +1710,9 @@ impl CreateModel {
                 let legend = shown.panel().legend(LegendContext::Create);
                 PathLine::Other {
                     heading: PATH_OTHER_HEADING,
+                    warnings: warnings::warning_lines(shown.panel()),
                     shown,
                     legend,
-                    warnings: Vec::new(),
                 }
             }
         }
@@ -1854,17 +1854,7 @@ impl CreateModel {
                     time: i64::try_from(tip.mediantime).unwrap_or(i64::MAX),
                 });
                 let who_can_spend = minted::who_can_spend(self.preset.unwrap_or_default(), dating);
-                let warnings = r
-                    .panel
-                    .lines()
-                    .iter()
-                    .map(|l| l.text.as_str())
-                    .filter(|l| l.starts_with(mr_panel::WARNING_PREFIX) && !minted::is_set_end(l))
-                    .map(|l| warnings::WarningLine {
-                        text: l.to_owned(),
-                        tip_note: false,
-                    })
-                    .collect();
+                let warnings = warnings::warning_lines(&r.panel);
                 let placeholders = minted::placeholder_legend(&r.panel.copy_all());
 
                 let legend = r.panel.legend(LegendContext::Minted);
@@ -2143,13 +2133,15 @@ impl CreateModel {
     /// The warning lines of `mint_shown()`'s panel (places 3 and 4,
     /// [D24-E35 (a)]); empty when none is shown.
     pub fn shown_warnings(&self) -> Vec<warnings::WarningLine> {
-        Vec::new()
+        self.mint_shown()
+            .map_or_else(Vec::new, |s| warnings::warning_lines(s.panel()))
     }
 
     /// The warning lines of `refused()`'s panel (place 5, [D24-E35 (a)]);
     /// empty when none is shown.
     pub fn refused_warnings(&self) -> Vec<warnings::WarningLine> {
-        Vec::new()
+        self.refused()
+            .map_or_else(Vec::new, |s| warnings::warning_lines(s.panel()))
     }
 
     /// The text a Mint job's reply gave in place of its result (rows R10,

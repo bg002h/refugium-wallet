@@ -5,7 +5,9 @@
 /// The note under the last tip warning line at each place that shows mr's
 /// tip warnings outside a disclosure (UI §4.1.1 "The note under a tip
 /// warning" [D24-E35 (c)], P-28, Brian's text).
-pub const TIP_NOTE: &str = "";
+pub const TIP_NOTE: &str = "In Refugium the tip comes from your Bitcoin Core node, not from \
+`--height` or `--time`. If this warning is unexpected, let the node finish syncing and check that \
+it is on the right network, then press Connect again.";
 
 /// §8.3 step 1 (MD23-18): why Manual is disabled.
 pub const MANUAL_REASON: &str = "Manual (your own template) is not part of this version.";
