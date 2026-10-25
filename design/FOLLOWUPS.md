@@ -1322,6 +1322,17 @@ line reads "pending" until the owning thread files the primary entry.
 - M-6 (deferred-minor): a kit whose `mk1 plates:` line names a seat this setup does not have is drawn as a plain "Kit" card (the build's reading of "does not read so"; unreachable while mr's seats are the preset's).
 - M-7 (deferred-minor): coordinator-added row `create_step1_change_clears_shown` (Brian's ruling on plan r1 M-4, 2026-10-23: any step 1 change also clears a refused Mint's result) is built (S3); the spec records the ruling later.
 
+## whole-diff-walk2-pr3-deferred-minors
+
+- Tier: minor (walk-2 PR 3 whole-diff review r1; none blocks)
+- Status: deferred-minor
+- Owning phase: none (residue; cross-cutting)
+- Source: `design/agent-reports/whole-diff-walk2-pr3.md` (full text there); not folded (RULES).
+- M-1 (deferred-minor): spec §8.3 Minted item 6 ("Saved to" goes when a Mint gives another card) is not pinned by a test; code correct.
+- M-2 (deferred-minor): the e8aec16 item 12 check accepts any 7-40 hex sha, not item 12's GREEN or an existing commit.
+- N-1 (deferred-minor): `step3_path_line_panel`'s 4-line count holds only at tip 324,700; the plan row does not say so.
+- Design concern (ungraded, for Brian): a refused Mint's and step 3's `warning:` lines show only inside the closed "Show details" (spec decides; only Minted lifts warnings out).
+
 ## walk2-pr3-spec-r1-deferred-minors
 
 - Tier: spec text (UI draft 24 errata D24-E20, D24-E25 to D24-E29, signet walk 2 PR 3)
