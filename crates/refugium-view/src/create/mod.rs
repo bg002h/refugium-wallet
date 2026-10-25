@@ -209,13 +209,14 @@ impl Gate {
 pub enum PathLine {
     /// The node is not Synced, or no call has given a result yet.
     Waiting(String),
-    /// mr's path line, verbatim, under its heading, with its legend.
+    /// mr's path line, with the call's panel and its legend, shown under
+    /// step 3's "Show details" [D24-E20].
     Paths {
-        /// "Export each seat's key at this path".
-        heading: &'static str,
         /// The line beginning `mr: create needs a key for every seat:`.
         line: String,
-        /// The legend lines its text names.
+        /// The call's panel "What mr printed": every line it printed.
+        panel: Panel,
+        /// The panel's legend lines, the `Create` context's [D24-E29].
         legend: Vec<&'static str>,
     },
     /// Any other result, shown as step 4 shows code 1 or 2.
@@ -413,6 +414,9 @@ pub struct SeatBlock {
     pub path: Option<String>,
     /// The key field's spoken label, "Key record for <seat name>".
     pub key_spoken: String,
+    /// "Path: see Show details": mr's line is shown but gives no path for
+    /// this seat [D24-E20].
+    pub see_details: bool,
 }
 
 /// One first-word check of step 4 (§8.3 "First-word checks" [D24-E25]).
@@ -1658,8 +1662,8 @@ impl CreateModel {
             .find(|l| l.starts_with(PATH_LINE_PREFIX));
         match (r.code, line) {
             (1, Some(line)) => PathLine::Paths {
-                heading: PATH_HEADING,
                 line: line.to_owned(),
+                panel: Panel::default(),
                 legend: mr_panel::legend(line, LegendContext::Default),
             },
             _ => {
@@ -1716,6 +1720,7 @@ impl CreateModel {
                     ),
                     path: line.as_deref().and_then(|l| seats::seat_path(l, s)),
                     key_spoken: fill(KEY_RECORD_SPOKEN, &[("<seat name>", &name)]),
+                    see_details: false,
                 }
             })
             .collect()

@@ -928,15 +928,14 @@ fn refresh(app: &AppWindow, c: &Shared) {
                     b.set_path_panel(p);
                 });
             }
-            PathLine::Paths {
-                heading,
-                line,
-                legend,
-            } => {
+            PathLine::Paths { line, .. } => {
                 b.set_path_state(1);
-                b.set_path_heading(heading.into());
+                b.set_path_heading(create::PATH_HEADING.into());
+                b.set_path_legend(strings(&refugium_view::mr_panel::legend(
+                    &line,
+                    LegendContext::Default,
+                )));
                 b.set_path_text(line.into());
-                b.set_path_legend(strings(&legend));
                 b.set_path_lead(strings::<&str>(&[]));
                 draw_panel(&mut drawn.path, None, LegendContext::Default, |p| {
                     b.set_path_panel(p);

@@ -1337,6 +1337,93 @@ fn step3_seat_blocks() {
 }
 
 #[test]
+fn step3_path_line_panel() {
+    let (node, _sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    open_step3(&mut m, &node, &api);
+    match m.path_line(&node) {
+        PathLine::Paths {
+            line,
+            panel,
+            legend,
+        } => {
+            assert!(
+                line.starts_with("mr: create needs a key for every seat:"),
+                "{line}"
+            );
+            let lines: Vec<&str> = panel.lines().iter().map(|l| l.text.as_str()).collect();
+            assert_eq!(lines.len(), 4, "every line the call printed: {lines:?}");
+            assert_eq!(
+                lines[0],
+                "template preset owner-heir, in the stored numbering: \
+                 wsh(or_d(pk(@0),and_v(v:pkh(@1),after(1260000))))"
+            );
+            assert!(
+                lines[1].starts_with("privacy: every preset's lock is `after(1260000)`"),
+                "{lines:?}"
+            );
+            assert!(lines[2].starts_with("tip = "), "{lines:?}");
+            assert_eq!(lines[3], line, "mr's line last");
+            assert_eq!(
+                legend,
+                ["`--keys` is the Key record field of each seat at step 3."],
+                "Create's legend"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn step3_path_see_details() {
+    let see = |m: &CreateModel, node: &Node| -> Vec<(Option<String>, bool)> {
+        m.seat_blocks(node)
+            .into_iter()
+            .map(|b| (b.path, b.see_details))
+            .collect()
+    };
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = owner_heir();
+    api.fake(Fake::Refused(
+        "create needs a key for every seat: --keys @j=KEY …, typed @0 at m/270028'/1'/0'; \
+         `mr` never generates a seed",
+    ));
+    open_step3(&mut m, &node, &api);
+    assert!(matches!(m.path_line(&node), PathLine::Paths { .. }));
+    assert_eq!(
+        see(&m, &node),
+        [(Some("m/270028'/1'/0'".to_owned()), false), (None, true)],
+        "the hint only where mr's line gives no path"
+    );
+    // The real mr's line: both paths, no hint.
+    let mut m = owner_heir();
+    open_step3(&mut m, &node, &api);
+    assert_eq!(
+        see(&m, &node),
+        [
+            (Some("m/270028'/1'/0'".to_owned()), false),
+            (Some("m/270028'/1'/1'".to_owned()), false)
+        ]
+    );
+    // The node then Node not reachable: no path, no hint.
+    balance_read_fails(&mut node, &sc, Failure::Http { status: 401 });
+    assert_eq!(see(&m, &node), [(None, false), (None, false)], "waiting");
+    // Another result: no path, no hint.
+    let (node, _sc) = connected(100);
+    let mut m = owner_heir();
+    api.fake(Fake::Refused("x"));
+    open_step3(&mut m, &node, &api);
+    assert!(matches!(m.path_line(&node), PathLine::Other { .. }));
+    assert_eq!(
+        see(&m, &node),
+        [(None, false), (None, false)],
+        "another result"
+    );
+}
+
+#[test]
 fn step3_path_call_attests() {
     for tick in [true, false] {
         let mut m = example();
@@ -2088,18 +2175,16 @@ fn create_step3_path_line() {
     assert_eq!(calls[0].height, Some(100));
     assert_eq!(calls[0].time, Some(TIP_TIME));
     match m.path_line(&node) {
-        PathLine::Paths {
-            heading,
-            line,
-            legend,
-        } => {
-            assert_eq!(heading, "Export each seat's key at this path");
+        PathLine::Paths { line, legend, .. } => {
             assert!(
                 line.starts_with("mr: create needs a key for every seat:"),
                 "{line}"
             );
             assert!(line.contains("typed @0 at m/270028'/1'/0', typed @1 at m/270028'/1'/1'"));
-            assert_eq!(legend, ["`--keys` is the field Plates and key records."]);
+            assert_eq!(
+                legend,
+                ["`--keys` is the Key record field of each seat at step 3."]
+            );
         }
         other => panic!("{other:?}"),
     }
@@ -3452,7 +3537,7 @@ fn create_network_signet() {
 
 // ---- D23-3 STOPs, decided (`design/agent-reports/gui-d23-3-stops-decided.md`) ----
 
-const KEYS_LEGEND: &str = "`--keys` is the field Plates and key records.";
+const KEYS_LEGEND: &str = "`--keys` is the Key record field of each seat at step 3.";
 
 /// STOP 1 (PROVISIONAL, option A): while the node is not Synced, a consent
 /// tick takes Mint's gate: disabled with Mint's waits text, and pressing it
@@ -3693,7 +3778,7 @@ fn stop_5_wrong_path_refusal_no_keys_legend() {
     );
     assert!(
         !s.panel()
-            .legend(LegendContext::Default)
+            .legend(LegendContext::Create)
             .contains(&KEYS_LEGEND),
         "a --keys legend line for a panel that names no --keys"
     );
