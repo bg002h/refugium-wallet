@@ -27,7 +27,8 @@ use crate::round_fields::panel_view;
 use crate::ui::RoundBridge;
 use crate::ui::{
     AppWindow, CrCardLine, CrChoice, CrConsent, CrFirstWord, CrGlanceRow, CrKit, CrLetter,
-    CrPreset, CrRail, CrRow, CrSeat, CrSeedChoice, CrSummaryRow, CrTile, CreateBridge, PanelView,
+    CrPreset, CrRail, CrRow, CrSeat, CrSeedChoice, CrSummaryRow, CrTile, CrWarning, CreateBridge,
+    PanelView,
 };
 use crate::{diag, worker};
 
@@ -1093,9 +1094,16 @@ fn refresh(app: &AppWindow, c: &Shared) {
         b.set_set_line(minted.map_or("", |v| v.set_line.as_str()).into());
         b.set_who_can_spend(block(minted.map_or(&[][..], |v| &v.who_can_spend)));
         b.set_todos(strings(&m.todo()));
-        b.set_warnings(strings_of(minted.map_or_else(Vec::new, |v| {
-            v.warnings.iter().map(|w| w.text.clone()).collect()
-        })));
+        let warnings: Vec<CrWarning> = minted.map_or_else(Vec::new, |v| {
+            v.warnings
+                .iter()
+                .map(|w| CrWarning {
+                    text: w.text.as_str().into(),
+                    note: false,
+                })
+                .collect()
+        });
+        b.set_warnings(ModelRc::new(VecModel::from(warnings)));
         b.set_saved_to(m.saved_to().unwrap_or_default().into());
         b.set_placeholder_legend(strings(minted.map_or(&[][..], |v| &v.placeholders)));
         b.set_minted_count(i32::try_from(m.mints_minted()).unwrap_or(i32::MAX));

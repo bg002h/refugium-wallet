@@ -153,7 +153,8 @@ check(re.search(r"PathLine::Paths \{\n\s+line,\n\s+panel,\n\s+legend,\n\s+warnin
 check(re.search(r"    /// Code 2: the warning line `warning: a constructed usage warning`, then the failure line `mr: <message>`.\n    Usage\(&'static str\),", view)
       is not None, "tree: the test's `Fake::Usage` prints a `warning: ` line, then its failure line")
 WRITTEN = ("create_step3_warnings_above_details", "create_refused_warnings_above_details",
-           "create_tip_note_under_last_tip_warning")
+           "create_tip_note_under_last_tip_warning", "create_step3_warnings_on_screen",
+           "create_refused_warnings_on_screen", "create_remint_refused_warnings_on_screen")
 for row in ("create_step3_warnings_above_details", "create_step3_warnings_on_screen",
             "create_refused_warnings_above_details", "create_refused_warnings_on_screen",
             "create_remint_refused_warnings_on_screen", "create_step3_other_warnings_on_screen",
