@@ -4204,10 +4204,32 @@ fn step5_read_kits_rules() {
 #[test]
 fn create_pr3_texts_are_the_specs() {
     let spec = spec_folded();
-    let fold = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+    // §4.1.1 "\"Show details\"": step 5's disclosures "read \"Hide\" in place
+    // of \"Show\" while open", so a "Hide …" label not quoted in the spec is
+    // found as its "Show …" text.
+    // Each text is found whole, between its quotes (or backticks), so a text
+    // one character short of the spec's is not found inside it.
+    let quoted = |t: &str| {
+        let n = t
+            .split(char::is_whitespace)
+            .filter(|w| !w.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ");
+        let n = if t.ends_with(char::is_whitespace) {
+            format!("{n} ")
+        } else {
+            n
+        };
+        spec.contains(&format!("\"{n}\"")) || spec.contains(&format!("`{n}`"))
+    };
+    let found = |t: &str| {
+        quoted(t)
+            || t.strip_prefix("Hide ")
+                .is_some_and(|rest| quoted(&format!("Show {rest}")))
+    };
     let missing: Vec<String> = create::WALK2_PR3_SPEC
         .iter()
-        .filter(|(_, t)| t.trim().is_empty() || !spec.contains(&fold(t)))
+        .filter(|(_, t)| t.trim().is_empty() || !found(t))
         .map(|(at, t)| format!("{at}: {t:?}"))
         .collect();
     assert!(

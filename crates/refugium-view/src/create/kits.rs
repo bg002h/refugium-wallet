@@ -1,6 +1,12 @@
 //! Step 5's kit cards (UI §8.3 "What step 5 shows", "Reading a kit", "A kit
 //! card" [D24-E28]; PROVISIONAL P-17; D24-E34 (2), (4)).
 
+use super::texts::{
+    CARD_MARK, KIT_PLAIN_TITLE, KIT_ROLE_LINE, KIT_TITLE, NO_CARD_LINE, PLATES_TO_ENGRAVE,
+    SEALED_TAG,
+};
+use crate::wizard::texts::fill;
+
 /// What step 5 reads mr's plate lines with: the rows and the seats.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct KitContext {
@@ -71,7 +77,284 @@ pub enum TileKind {
     Key,
 }
 
-/// Read mr's plate lines (§8.3 "Reading a kit").
-pub fn read(_plate_lines: &[String], _ctx: &KitContext) -> Kits {
-    Kits::default()
+/// A kit's header line, `kit <token> (<role>):`: its token and role.
+fn header(line: &str) -> Option<(&str, &str)> {
+    let rest = line.strip_prefix("kit ")?.strip_suffix("):")?;
+    let (token, role) = rest.split_once(" (")?;
+    let ok_token = !token.is_empty() && token.chars().all(|c| c.is_ascii_alphanumeric());
+    (ok_token && ["creator", "co-signer", "heir", "helper"].contains(&role))
+        .then_some((token, role))
+}
+
+/// The role line's role: mr's `helper` is Executor.
+fn role_label(role: &str) -> &'static str {
+    match role {
+        "creator" => "Creator",
+        "co-signer" => "Co-signer",
+        "heir" => "Heir",
+        _ => "Executor",
+    }
+}
+
+/// `  ms1 plates: none` or `  ms1 plates: seed <L>[, seed <L>…]`: the seeds.
+fn ms1(lines: &[String]) -> Option<Vec<String>> {
+    let rest = lines
+        .iter()
+        .find_map(|l| l.strip_prefix("  ms1 plates: "))?;
+    if rest == "none" {
+        return Some(Vec::new());
+    }
+    rest.split(", ")
+        .map(|p| {
+            p.strip_prefix("seed ")
+                .filter(|l| !l.is_empty() && l.chars().all(|c| c.is_ascii_alphanumeric()))
+                .map(str::to_owned)
+        })
+        .collect()
+}
+
+/// `  mk1 plates: none`, `seat @<j>` or `seats @<j>[, @<j>…]`: the seats.
+fn mk1(lines: &[String]) -> Option<Vec<usize>> {
+    let rest = lines
+        .iter()
+        .find_map(|l| l.strip_prefix("  mk1 plates: "))?;
+    if rest == "none" {
+        return Some(Vec::new());
+    }
+    let list = if let Some(one) = rest.strip_prefix("seat ") {
+        vec![one]
+    } else {
+        let many = rest.strip_prefix("seats ")?;
+        many.split(", ").collect()
+    };
+    list.into_iter()
+        .map(|p| p.strip_prefix('@').and_then(|j| j.parse().ok()))
+        .collect()
+}
+
+/// The tokens of the kits a later plate line belongs to (§8.3 "Reading a
+/// kit"), among `kits`.
+fn owners<'a>(line: &str, kits: &[&'a str]) -> Vec<&'a str> {
+    if line.starts_with("kit mk1 plate for seat ") {
+        let named: Vec<&str> = if let Some(t) = line
+            .strip_suffix(')')
+            .and_then(|l| l.rsplit_once("(kit "))
+            .map(|(_, t)| t)
+        {
+            vec![t]
+        } else if let Some(ts) = line
+            .strip_suffix(": one plate each)")
+            .and_then(|l| l.rsplit_once("(kits "))
+            .map(|(_, t)| t)
+        {
+            ts.split(", ").collect()
+        } else {
+            Vec::new()
+        };
+        return kits.iter().copied().filter(|k| named.contains(k)).collect();
+    }
+    kits.iter()
+        .copied()
+        .filter(|k| {
+            line.starts_with(&format!("kit {k}, ")) || line.starts_with(&format!("kit {k}: "))
+        })
+        .collect()
+}
+
+/// mr's `<k> kit mk1 plates + <e> extra plates` line: `<e>`.
+fn extra_plates(line: &str) -> Option<u64> {
+    let (left, right) = line.split_once(" + ")?;
+    let (k, kits) = left.split_once(' ')?;
+    k.parse::<u64>().ok()?;
+    if kits != "kit mk1 plate" && kits != "kit mk1 plates" {
+        return None;
+    }
+    let (e, extra) = right.split_once(' ')?;
+    (extra == "extra plate" || extra == "extra plates").then_some(())?;
+    e.parse().ok()
+}
+
+/// "<n> plates", or "1 plate".
+fn plates(n: usize) -> String {
+    if n == 1 {
+        "1 plate".to_owned()
+    } else {
+        format!("{n} plates")
+    }
+}
+
+/// "<word> <items>" or "<word>s <items>" by how many items, joined by ", ".
+fn kind_part(one: &str, many: &str, items: &[String]) -> Option<String> {
+    match items.len() {
+        0 => None,
+        1 => Some(format!("{one} {}", items[0])),
+        _ => Some(format!("{many} {}", items.join(", "))),
+    }
+}
+
+/// Read mr's plate lines (§8.3 "Reading a kit"): one card per kit, in mr's
+/// order, each holding its lines and the later lines that belong to it; a
+/// kit that does not read so is a plain "Kit" card; the lines that belong
+/// to no kit; and the total, when every kit reads so and mr's total line is
+/// there.
+pub fn read(plate_lines: &[String], ctx: &KitContext) -> Kits {
+    // The kits' own lines.
+    let mut blocks: Vec<(String, String, Vec<String>)> = Vec::new();
+    let mut rest: Vec<&String> = Vec::new();
+    let mut i = 0;
+    while i < plate_lines.len() {
+        if let Some((token, role)) = header(&plate_lines[i]) {
+            let mut lines = vec![plate_lines[i].clone()];
+            i += 1;
+            while i < plate_lines.len() && plate_lines[i].starts_with("  ") {
+                lines.push(plate_lines[i].clone());
+                i += 1;
+            }
+            blocks.push((token.to_owned(), role.to_owned(), lines));
+        } else {
+            rest.push(&plate_lines[i]);
+            i += 1;
+        }
+    }
+    let tokens: Vec<&str> = blocks.iter().map(|(t, _, _)| t.as_str()).collect();
+    let mut later: Vec<Vec<String>> = vec![Vec::new(); blocks.len()];
+    let mut other_lines = Vec::new();
+    for line in rest {
+        let own = owners(line, &tokens);
+        if own.is_empty() {
+            other_lines.push(line.clone());
+        }
+        for t in own {
+            if let Some(k) = tokens.iter().position(|x| *x == t) {
+                later[k].push(line.clone());
+            }
+        }
+    }
+    let title_of = |token: &str| {
+        ctx.titles
+            .iter()
+            .find(|(t, _)| t == token)
+            .map(|(_, title)| title.clone())
+    };
+    let cards: Vec<KitCard> = blocks
+        .into_iter()
+        .zip(later)
+        .map(|((token, role, lines), later)| {
+            let mut notes = lines.clone();
+            notes.extend(later);
+            card(&token, &role, &lines, notes, ctx, &title_of)
+        })
+        .collect();
+    let total = if cards.iter().any(|c| c.plain) {
+        None
+    } else {
+        plate_lines.iter().find_map(|l| extra_plates(l)).map(|e| {
+            let n: u64 = cards.iter().map(|c| c.tiles.len() as u64).sum();
+            fill(PLATES_TO_ENGRAVE, &[("<total>", &(n + e).to_string())])
+        })
+    };
+    Kits {
+        total,
+        cards,
+        other_lines,
+    }
+}
+
+/// One kit's card, or its plain "Kit" card when it does not read so.
+fn card(
+    token: &str,
+    role: &str,
+    lines: &[String],
+    notes: Vec<String>,
+    ctx: &KitContext,
+    title_of: &dyn Fn(&str) -> Option<String>,
+) -> KitCard {
+    let plain = || KitCard {
+        token: token.to_owned(),
+        title: KIT_PLAIN_TITLE.to_owned(),
+        notes: notes.clone(),
+        plain: true,
+        ..KitCard::default()
+    };
+    let (Some(row), Some(seeds), Some(keys)) = (title_of(token), ms1(lines), mk1(lines)) else {
+        return plain();
+    };
+    let key_names: Option<Vec<String>> = keys
+        .iter()
+        .map(|j| ctx.seat_names.get(*j).cloned())
+        .collect();
+    let Some(key_names) = key_names else {
+        return plain();
+    };
+    let sealed = lines
+        .iter()
+        .any(|l| l.starts_with("  sealed in a tamper-evident bag: "));
+    let executor = lines.iter().find_map(|l| {
+        l.strip_prefix("  card: none (the card and the mk1 plates are with executor ")
+            .and_then(|t| t.strip_suffix(')'))
+    });
+    let no_card_line = match executor {
+        Some(t) => match title_of(t) {
+            Some(title) => Some(fill(
+                NO_CARD_LINE,
+                &[("<the Executor row's title>", &title)],
+            )),
+            None => return plain(),
+        },
+        None => None,
+    };
+    let mut tiles = Vec::new();
+    if executor.is_none() {
+        tiles.push(Tile {
+            kind: TileKind::Card,
+            mark: CARD_MARK.to_owned(),
+        });
+    }
+    tiles.extend(seeds.iter().map(|l| Tile {
+        kind: TileKind::Seed,
+        mark: l.clone(),
+    }));
+    tiles.extend(keys.iter().map(|j| {
+        Tile {
+            kind: TileKind::Key,
+            mark: ctx
+                .seat_letters
+                .get(*j)
+                .copied()
+                .flatten()
+                .map(String::from)
+                .unwrap_or_default(),
+        }
+    }));
+    let n = tiles.len();
+    let mut parts = Vec::new();
+    if executor.is_none() {
+        parts.push("the card".to_owned());
+    }
+    parts.extend(kind_part("seed plate", "seed plates", &seeds));
+    parts.extend(kind_part("key plate for", "key plates for", &key_names));
+    let count_line = format!("{}: {}", plates(n), parts.join("; "));
+    let role_line = fill(
+        KIT_ROLE_LINE,
+        &[("<role>", role_label(role)), ("<token>", token)],
+    );
+    let mut spoken = vec![role_line.clone()];
+    if sealed {
+        spoken.push(SEALED_TAG.to_owned());
+    }
+    spoken.extend(no_card_line.clone());
+    spoken.push(count_line.clone());
+    KitCard {
+        token: token.to_owned(),
+        title: fill(KIT_TITLE, &[("<row title>", &row)]),
+        plates: plates(n),
+        role_line,
+        tiles,
+        sealed,
+        no_card_line,
+        count_line,
+        notes,
+        plain: false,
+        spoken: spoken.join("\n"),
+    }
 }

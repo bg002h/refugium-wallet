@@ -2286,16 +2286,35 @@ impl CreateModel {
             .iter()
             .filter_map(|r| self.token(r.id).map(|t| format!("{t}: {}", r.name)))
             .collect();
+        // §8.3 "What step 5 shows" [D24-E28]: the plate lines run from the
+        // first line that begins `kit ` up to `closing checklist:`.
+        let plate_lines = match (start, end) {
+            (Some(s), Some(e)) if s < e => &out[s..e],
+            (Some(s), None) => &out[s..],
+            _ => &[][..],
+        };
+        let ctx = kits::KitContext {
+            titles: self
+                .rows
+                .iter()
+                .filter_map(|r| self.token(r.id).map(|t| (t, self.row_title(r.id))))
+                .collect(),
+            seat_names: self.seat_names(),
+            seat_letters: (0..self.seat_count())
+                .map(|s| self.seat_letter(s))
+                .collect(),
+        };
+        let k = kits::read(plate_lines, &ctx);
         Some(Step5 {
             tokens,
             kits,
             checklist,
             note: MK_ENCODE_NOTE,
-            total: None,
-            cards: Vec::new(),
-            mk_note: "",
-            other_lines: Vec::new(),
-            end_note: "",
+            total: k.total,
+            cards: k.cards,
+            mk_note: MK_ENCODE_NOTE,
+            other_lines: k.other_lines,
+            end_note: END_NOTE,
         })
     }
 }
