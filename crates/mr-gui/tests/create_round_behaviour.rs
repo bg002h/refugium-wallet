@@ -216,7 +216,10 @@ fn create_print_button() {
     press(&app, "Save as text file…");
     let field = by_role(&app, AccessibleRole::TextInput, "Save to").expect("the path field");
     assert!(
-        field.accessible_value().unwrap().ends_with("kit-notes.txt"),
+        field
+            .accessible_value()
+            .unwrap()
+            .ends_with("kit-notes-c28a084c0fcb06a1.txt"),
         "{:?}",
         field.accessible_value()
     );
@@ -264,8 +267,9 @@ fn create_screens_render_model() {
     assert!(common::shows_line(&app, "  A: abandon … avocado"));
     assert!(common::shows_line(&app, "  P: useless … zoo"));
     assert!(common::shows_line(&app, create::LETTER_HELP));
-    // Step 3: the path line under its heading, with the --keys legend; the
-    // key-record text and the other-cards tick (D24-E24).
+    // Step 3: the path call's panel under "Show details", with Create's
+    // --keys legend (D24-E20, D24-E29); the key-record text and the
+    // other-cards tick (D24-E24).
     assert!(b.invoke_open_step(3));
     settle(&app);
     assert!(common::shows_line(&app, create::KEY_RECORD_TEXT));
@@ -273,10 +277,12 @@ fn create_screens_render_model() {
         &app,
         "No other mr1 or md1 card of mine is on these paths"
     ));
-    assert!(common::shows_line(
+    assert!(!common::shows_line(
         &app,
         "Export each seat's key at this path"
     ));
+    press(&app, "Show details");
+    settle(&app);
     let line = b.get_path_text().to_string();
     assert!(
         line.starts_with("mr: create needs a key for every seat:"),
@@ -285,7 +291,7 @@ fn create_screens_render_model() {
     assert!(common::shows_line(&app, &line));
     assert!(common::shows_line(
         &app,
-        "`--keys` is the field Plates and key records."
+        "`--keys` is the Key record field of each seat at step 3."
     ));
     // A key in another wallet's form: its refusal under the field.
     b.invoke_edit_key(0, "vpubXYZ".into());
@@ -296,11 +302,14 @@ fn create_screens_render_model() {
     ));
     b.invoke_edit_key(0, REC0.into());
     b.invoke_edit_key(1, REC1.into());
-    // Step 4: Mint, then the Minted state's texts.
+    // Step 4: Mint, then the Minted state's texts; mr's text under
+    // Minted's "Show details" (D24-E27).
     assert!(b.invoke_open_step(4));
     press(&app, "Mint");
     settle(&app);
     assert!(b.get_minted());
+    press(&app, "Show details");
+    settle(&app);
     for t in ["Set id", "Card digest", "Card", "What mr printed"] {
         assert!(common::shows_line(&app, t), "{t}");
     }
@@ -310,32 +319,41 @@ fn create_screens_render_model() {
         &app,
         "mr1q2qyytesqqsgqprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwcfk6qa6dkvly3f"
     ));
-    assert!(common::shows_line(
-        &app,
-        "This card and its kit notes exist only on this screen. Save them, print them or write \
-         them down before you close Refugium."
-    ));
-    let amber = b.get_amber();
-    assert_eq!(slint::Model::row_count(&amber), 2);
-    for i in 0..2 {
-        let a = slint::Model::row_data(&amber, i).unwrap();
-        assert!(common::shows_line(&app, &a), "{a}");
+    let todos: Vec<String> = slint::Model::iter(&b.get_todos())
+        .map(|s| s.to_string())
+        .collect();
+    assert_eq!(todos.len(), 4, "{todos:?}");
+    // Each to-do is spoken "To do: <text>"; its text is drawn as it is.
+    let items = common::text_items(app.window());
+    for t in &todos {
+        assert!(items.iter().any(|i| &i.text == t), "{t}");
     }
-    // Step 5: the kits and the checklist under their headings, the tokens
-    // and the mk encode note.
+    // Step 5 (D24-E28): the plate total, the kit cards, the mk encode note
+    // and the closing checklist under its disclosure.
     assert!(b.invoke_open_step(5));
+    settle(&app);
     for t in [
         "Kits",
         "Closing checklist",
         "creator: Ann",
         "heir1: Ben",
         "kit creator (creator):",
-        "closing checklist:",
+    ] {
+        assert!(!common::shows_line(&app, t), "{t} shown");
+    }
+    for t in [
+        "Plates to engrave: 6",
+        "Ann's kit",
+        "Ben's kit",
+        "Creator · creator in mr's text",
         "Make each mk1 plate's strings with the `mk encode` command shown, on the offline \
          computer.",
     ] {
         assert!(common::shows_line(&app, t), "{t}");
     }
+    press(&app, "Show the closing checklist");
+    settle(&app);
+    assert!(common::shows_line(&app, "closing checklist:"));
 }
 
 /// Added by the implementer (FOLLOWUPS gui-d23-2-whole-diff-deferred-minors
@@ -508,7 +526,7 @@ fn fold_r1_i2_close_question_on_every_route() {
 /// paths with the `--keys` legend.
 #[test]
 fn fold_r1_i3_path_line_once_synced() {
-    const KEYS_LEGEND: &str = "`--keys` is the field Plates and key records.";
+    const KEYS_LEGEND: &str = "`--keys` is the Key record field of each seat at step 3.";
     for case in [
         "Connect from the Node screen",
         "Connect while Create is shown",
@@ -544,14 +562,16 @@ fn fold_r1_i3_path_line_once_synced() {
         settle(&app);
         assert_eq!(b.get_step(), 3, "{case}");
         assert_eq!(b.get_path_state(), 1, "{case}: {}", b.get_path_text());
+        // Walk-2 PR 3 [D24-E20]: the panel is under step 3's "Show details".
+        b.invoke_toggle_details("step3".into());
+        settle(&app);
         let line = b.get_path_text().to_string();
         assert!(
             line.starts_with("mr: create needs a key for every seat:"),
             "{case}: {line}"
         );
         assert!(has_label(&app, &line), "{case}");
-        let legend: Vec<String> = (0..slint::Model::row_count(&b.get_path_legend()))
-            .filter_map(|i| slint::Model::row_data(&b.get_path_legend(), i))
+        let legend: Vec<String> = slint::Model::iter(&b.get_path_panel().legend)
             .map(|s| s.to_string())
             .collect();
         assert_eq!(legend, [KEYS_LEGEND], "{case}");
@@ -998,7 +1018,6 @@ fn create_step1_cards_on_screen() {
     let card = preset_card("2of3-heir", dating).unwrap();
     let mut order = vec![card.blurb.to_owned()];
     order.extend(card.lines.iter().map(|l| l.text.clone()));
-    order.push(card.description.to_owned());
     let ys: Vec<Option<f32>> = order
         .iter()
         .map(|t| {
@@ -1045,6 +1064,15 @@ fn create_step1_cards_on_screen() {
         .any(|t| t.text == note && t.within("ShapeCard"))
     {
         failures.push("no heir-1 line on the 3-of-5 card".to_owned());
+    }
+    // Walk-2 PR 3 [D24-E20]: no card shows mr's description.
+    for (name, _, d) in mr_codec::app::create::TEMPLATE_PRESETS {
+        if common::text_items(app.window())
+            .iter()
+            .any(|t| t.text == d && t.within("ShapeCard"))
+        {
+            failures.push(format!("{name}'s card shows mr's description"));
+        }
     }
     // The cards' texts are no Tab stops; no text holds "plate".
     let mut stops = Vec::new();
@@ -2036,7 +2064,6 @@ fn create_step3_page_on_screen() {
             .reduce(f32::min)
     };
     let first = |ty: &str| of_type(&app, ty).first().map(|e| e.absolute_position().y);
-    let line = b.get_path_text().to_string();
     let tick = by_role(&app, AccessibleRole::Checkbox, TICK).map(|e| e.absolute_position().y);
     let key_field = |spoken: &str| {
         ElementHandle::find_by_accessible_label(&app, spoken)
@@ -2054,13 +2081,8 @@ fn create_step3_page_on_screen() {
         ("Heir's line", top("Heir · seed P · Ben")),
         ("Heir's key field", key_field("Key record for Heir")),
         (
-            "the paths' heading",
-            top("Export each seat's key at this path"),
-        ),
-        ("mr's line", top(&line)),
-        (
-            "the legend",
-            top("`--keys` is the field Plates and key records."),
+            "Show details",
+            by_role(&app, AccessibleRole::Button, "Show details").map(|e| e.absolute_position().y),
         ),
         ("Other Refugium cards", top("Other Refugium cards")),
         ("its text", top(create::OTHER_CARDS_TEXT)),
@@ -2287,4 +2309,540 @@ fn create_step4_first_words_on_screen() {
     }
     assert_eq!(sc.calls().len(), calls, "a Core call by a tick");
     assert_eq!(mint().accessible_enabled(), Some(true));
+}
+
+// ---- Walk-2 PR 3, S6: step 1's and step 3's screens (D24-E20, D24-E29) --------
+
+const C_MUTED: slint::Color = slint::Color::from_rgb_u8(0xB7, 0xCB, 0xE4);
+
+/// The text items showing `text`, not inside a text input.
+fn plain_texts(app: &AppWindow, text: &str) -> Vec<common::TextItem> {
+    common::text_items(app.window())
+        .into_iter()
+        .filter(|t| t.text == text && t.color.alpha() > 0)
+        .collect()
+}
+
+/// Whether `t` is Plex Sans 14 px in `text-muted`.
+fn muted_14(t: &common::TextItem) -> bool {
+    t.family.as_deref() == Some("IBM Plex Sans") && t.size == Some(14.0) && t.color == C_MUTED
+}
+
+/// The buttons labelled `label`.
+fn buttons(app: &AppWindow, label: &str) -> Vec<ElementHandle> {
+    ElementHandle::find_by_accessible_label(app, label)
+        .filter(|e| e.accessible_role() == Some(AccessibleRole::Button))
+        .collect()
+}
+
+#[test]
+fn create_step1_details_on_screen() {
+    let sc = script();
+    let app = open_create(&sc);
+    let b = app.global::<CreateBridge>();
+    let calls = sc.calls().len();
+    let mut failures = Vec::new();
+    let guided = create::CreateModel::new().step1_details();
+    let mut adv = create::CreateModel::new();
+    adv.set_level(create::Level::Advanced);
+    let advanced = adv.step1_details();
+    assert_eq!(guided.len(), 4);
+    let show = buttons(&app, "Show details");
+    assert_eq!(show.len(), 1, "one \"Show details\" on step 1");
+    assert_eq!(show[0].accessible_expandable(), Some(true));
+    assert_eq!(show[0].accessible_expanded(), Some(false));
+    if !plain_texts(
+        &app,
+        "owner-heir: the owner spends any time, the heir after the epoch deadline",
+    )
+    .is_empty()
+    {
+        failures.push("a details line shown while closed".to_owned());
+    }
+    show[0].invoke_accessible_default_action();
+    settle(&app);
+    let hide = buttons(&app, "Hide details");
+    assert_eq!(hide.len(), 1, "pressed: \"Hide details\"");
+    assert_eq!(hide[0].accessible_expanded(), Some(true));
+    let shown = |app: &AppWindow, want: &[String], failures: &mut Vec<String>| -> Vec<f32> {
+        let mut ys = Vec::new();
+        for l in want {
+            let found = plain_texts(app, l);
+            match found.iter().find(|t| !t.input) {
+                Some(t) => {
+                    if !muted_14(t) {
+                        failures.push(format!("{l:?}: {t:?}"));
+                    }
+                    ys.push(t.rect.1);
+                }
+                None => failures.push(format!("{l:?} not shown")),
+            }
+            if found.iter().any(|t| t.input) {
+                failures.push(format!("{l:?} held by a text input"));
+            }
+        }
+        if ys.windows(2).any(|w| w[0] >= w[1]) {
+            failures.push(format!("the lines out of order: {ys:?}"));
+        }
+        ys
+    };
+    let ys = shown(&app, &guided, &mut failures);
+    if guided[3]
+        != "Heir 1's wait is 65,535 blocks (`older(65535)`): \"409 days\" as Refugium writes it, \
+            rounded down, and \"about 410 days\" as mr writes it; at 9 minutes per block it is \
+            409.6 days."
+    {
+        failures.push(format!("heir 1's sentence: {:?}", guided[3]));
+    }
+    let cards_bottom = of_type(&app, "ShapeCard")
+        .iter()
+        .map(|e| e.absolute_position().y + e.size().height)
+        .fold(0.0f32, f32::max);
+    if ys.first().is_none_or(|y| *y < cards_bottom) {
+        failures.push(format!(
+            "the first line at {:?}, not below the cards ({cards_bottom})",
+            ys.first()
+        ));
+    }
+    // Advanced: seven lines, under the slot table's pills.
+    b.invoke_set_advanced(true);
+    settle(&app);
+    let ys = shown(&app, &advanced, &mut failures);
+    let pills_bottom = of_type(&app, "Pill")
+        .iter()
+        .filter(|e| {
+            e.accessible_label()
+                .is_some_and(|l| l == "none" || l == "classic")
+        })
+        .map(|e| e.absolute_position().y + e.size().height)
+        .fold(0.0f32, f32::max);
+    if ys.first().is_none_or(|y| *y < pills_bottom) {
+        failures.push(format!(
+            "Advanced: the first line at {:?}, not below the slot pills ({pills_bottom})",
+            ys.first()
+        ));
+    }
+    // Pressed again: no line.
+    press(&app, "Hide details");
+    settle(&app);
+    if advanced.iter().any(|l| !plain_texts(&app, l).is_empty()) {
+        failures.push("closed: a line still shown".to_owned());
+    }
+    // Opened, then steps 2 and 1 opened again: still open.
+    press(&app, "Show details");
+    b.invoke_choose_preset("owner-heir".into());
+    assert!(b.invoke_open_step(2));
+    settle(&app);
+    assert!(b.invoke_open_step(1));
+    settle(&app);
+    if buttons(&app, "Hide details").len() != 1 {
+        failures.push("not open after steps 2 and 1".to_owned());
+    }
+    assert_eq!(
+        app.global::<RoundBridge>().get_mr_running(),
+        0,
+        "an mr call"
+    );
+    assert_eq!(sc.calls().len(), calls, "a Core call by a press");
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_step3_details_on_screen() {
+    let sc = script();
+    let app = open_create(&sc);
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(3));
+    settle(&app);
+    let mut failures = Vec::new();
+    for t in ["Export each seat's key at this path", "What mr printed"] {
+        if !plain_texts(&app, t).is_empty() {
+            failures.push(format!("{t:?} shown while closed"));
+        }
+    }
+    let items = common::text_items(app.window());
+    let path_labels = items
+        .iter()
+        .filter(|t| t.text == "Path:" && !t.input)
+        .count();
+    let paths: Vec<&str> = items
+        .iter()
+        .filter(|t| t.input && t.text.starts_with("m/270028'/1'/"))
+        .map(|t| t.text.as_str())
+        .collect();
+    if path_labels != 2 || paths != ["m/270028'/1'/0'", "m/270028'/1'/1'"] {
+        failures.push(format!("the Path lines: {path_labels} labels, {paths:?}"));
+    }
+    let show = buttons(&app, "Show details");
+    assert_eq!(show.len(), 1, "one \"Show details\" on step 3");
+    let heir_field = ElementHandle::find_by_accessible_label(&app, "Key record for Heir")
+        .find(|e| e.accessible_role() == Some(AccessibleRole::TextInput))
+        .map(|e| e.absolute_position().y + e.size().height)
+        .unwrap();
+    let other = plain_texts(&app, "Other Refugium cards")
+        .first()
+        .map(|t| t.rect.1)
+        .unwrap();
+    let y = show[0].absolute_position().y;
+    if y < heir_field || y > other {
+        failures.push(format!(
+            "\"Show details\" at {y}, not between Heir's field ({heir_field}) and Other Refugium \
+             cards ({other})"
+        ));
+    }
+    show[0].invoke_accessible_default_action();
+    settle(&app);
+    let panels = of_type(&app, "MrPanel");
+    if panels.len() != 1 || plain_texts(&app, "What mr printed").is_empty() {
+        failures.push(format!("open: {} panels", panels.len()));
+    }
+    let line = b.get_path_text().to_string();
+    // The panel's one block (its lines' bands are transparent copies).
+    let block = common::text_items(app.window()).into_iter().find(|t| {
+        t.input
+            && t.color.alpha() > 0
+            && t.text.contains(
+                "template preset owner-heir, in the stored numbering: \
+                 wsh(or_d(pk(@0),and_v(v:pkh(@1),after(1260000))))",
+            )
+    });
+    match block {
+        Some(t) if t.text.contains("privacy: every preset's lock") && t.text.contains(&line) => {}
+        other => failures.push(format!("the panel's lines: {other:?}")),
+    }
+    let legend = "`--keys` is the Key record field of each seat at step 3.";
+    match plain_texts(&app, legend).first() {
+        Some(t) if muted_14(t) && !t.input => {
+            let panel_top = panels.first().map_or(f32::MAX, |p| p.absolute_position().y);
+            if t.rect.1 < panel_top {
+                failures.push("the legend above the panel".to_owned());
+            }
+        }
+        other => failures.push(format!("Create's legend: {other:?}")),
+    }
+    if !plain_texts(&app, "`--keys` is the field Plates and key records.").is_empty() {
+        failures.push("the Default --keys line shown".to_owned());
+    }
+    // "Path: see Show details" on a seat mr's line gives no path for.
+    let seats = b.get_seats();
+    let mut heir = slint::Model::row_data(&seats, 1).unwrap();
+    heir.see_details = true;
+    heir.path = "".into();
+    slint::Model::set_row_data(&seats, 1, heir);
+    let see = plain_texts(&app, "Path: see Show details");
+    match see.first() {
+        Some(t) if muted_14(t) && !see.iter().any(|t| t.input) => {}
+        other => failures.push(format!("\"Path: see Show details\": {other:?}")),
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+// ---- Walk-2 PR 3, S7: step 4 before Mint (D24-E25, D24-E26) -----------------
+
+const C_TEXT: slint::Color = slint::Color::from_rgb_u8(0xE8, 0xF3, 0xFF);
+
+/// Whether `t` has this family, size, weight and colour.
+fn look(t: &common::TextItem, family: &str, size: f32, weight: i32, color: slint::Color) -> bool {
+    t.family.as_deref() == Some(family)
+        && t.size == Some(size)
+        && t.weight.unwrap_or(400) == weight
+        && t.color == color
+}
+
+/// Create step 4 of the example (its records given), on a Synced node.
+fn example_at_step4(sc: &ScriptedCore) -> AppWindow {
+    let app = open_create(sc);
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(3));
+    settle(&app);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    app
+}
+
+#[test]
+fn create_step4_summary_on_screen() {
+    use refugium_view::create::cards::preset_card;
+    use refugium_view::dashboard::format::{Dating, Tip};
+    let sc = script();
+    let app = example_at_step4(&sc);
+    let clip = Recording::default();
+    mr_gui::round_fields::install(&app, Rc::new(clip.clone()));
+    let b = app.global::<CreateBridge>();
+    let mut failures = Vec::new();
+    let cards = of_type(&app, "MintSummaryCard");
+    assert_eq!(cards.len(), 1, "one \"What Mint makes\"");
+    let card = rect(&cards[0]);
+    let inside = |t: &common::TextItem| within(t.rect, card);
+    let items: Vec<common::TextItem> = common::text_items(app.window())
+        .into_iter()
+        .filter(|t| t.color.alpha() > 0)
+        .collect();
+    let find = |text: &str| items.iter().find(|t| inside(t) && t.text == text).cloned();
+    match common::boxes(app.window())
+        .into_iter()
+        .find(|bx| (bx.rect.0 - card.0).abs() < 0.5 && (bx.rect.1 - card.1).abs() < 0.5)
+    {
+        Some(f)
+            if f.background == C_PANEL
+                && (f.border_width - 1.0).abs() < 0.01
+                && f.border_color == C_LINE
+                && (f.radius - 16.0).abs() < 0.01 => {}
+        other => failures.push(format!("the card's frame: {other:?}")),
+    }
+    match find("What Mint makes") {
+        Some(t) if look(&t, "Cinzel", 19.0, 600, C_TEXT) => {}
+        other => failures.push(format!("the title: {other:?}")),
+    }
+    match find("Owner and heir") {
+        Some(t) if look(&t, "IBM Plex Sans", 15.0, 600, C_TEXT) => {}
+        other => failures.push(format!("the preset's title: {other:?}")),
+    }
+    let heir_line = preset_card(
+        "owner-heir",
+        Dating::Live(Tip {
+            height: 324_700,
+            time: i64::try_from(TIP_TIME).unwrap(),
+        }),
+    )
+    .unwrap()
+    .lines[1]
+        .text
+        .clone();
+    assert!(
+        heir_line.starts_with("Your heir: from block 1,260,000, about "),
+        "{heir_line}"
+    );
+    let dots: Vec<common::BoxItem> = common::boxes(app.window())
+        .into_iter()
+        .filter(|bx| {
+            (bx.rect.2 - 8.0).abs() < 0.01
+                && (bx.rect.3 - 8.0).abs() < 0.01
+                && within(bx.rect, card)
+        })
+        .collect();
+    for (l, dot) in [("You: any time", C_ICE), (heir_line.as_str(), C_HEIR)] {
+        match find(l) {
+            Some(t) if t.family.as_deref() == Some("IBM Plex Sans") && t.size == Some(14.0) => {
+                let beside = dots.iter().find(|d| {
+                    d.rect.1 >= t.rect.1 - 0.5 && d.rect.1 + d.rect.3 <= t.rect.1 + t.rect.3 + 0.5
+                });
+                if beside.is_none_or(|d| d.background != dot) {
+                    failures.push(format!("{l:?}'s dot: {beside:?}"));
+                }
+            }
+            other => failures.push(format!("{l:?}: {other:?}")),
+        }
+    }
+    // The headers and the columns.
+    let w = card.2 - 40.0;
+    let widths = [
+        ("SEAT", (w - 112.0) * 2.0 / 5.4),
+        ("SEED", 64.0),
+        ("HELD BY", (w - 112.0) * 2.0 / 5.4),
+        ("KEY RECORD", (w - 112.0) * 1.4 / 5.4),
+    ];
+    for (h, want) in widths {
+        match find(h) {
+            Some(t)
+                if t.family.as_deref() == Some("IBM Plex Sans")
+                    && t.size == Some(12.0)
+                    && t.letter_spacing == Some(1.44)
+                    && t.color == C_CAPTION =>
+            {
+                if (t.rect.2 - want).abs() > 0.5 {
+                    failures.push(format!("the {h} column {} px wide, not {want}", t.rect.2));
+                }
+            }
+            other => failures.push(format!("the header {h:?}: {other:?}")),
+        }
+    }
+    for row in [
+        ["Owner", "B", "Ann", "9a6a2580"],
+        ["Heir", "P", "Ben", "5d388376"],
+    ] {
+        for cell in &row[..3] {
+            match find(cell) {
+                Some(t) if look(&t, "IBM Plex Sans", 14.0, 400, C_TEXT) => {}
+                other => failures.push(format!("the cell {cell:?}: {other:?}")),
+            }
+        }
+        match find(row[3]) {
+            Some(t) if look(&t, "IBM Plex Mono", 14.0, 400, C_TEXT) => {}
+            other => failures.push(format!("the fingerprint {:?}: {other:?}", row[3])),
+        }
+    }
+    for t in [
+        "Ben's card: sealed in a bag in their kit",
+        "Mint makes one card (mr1) and the kit notes of each person at step 2: 2 kits.",
+    ] {
+        if find(t).is_none() {
+            failures.push(format!("{t:?} not in the card"));
+        }
+    }
+    // No text input holds any of the card's texts.
+    if items.iter().any(|t| t.input && inside(t)) {
+        failures.push("a text input in the card".to_owned());
+    }
+    // Copy.
+    let copy = by_role(&app, AccessibleRole::Button, "Copy What Mint makes");
+    match copy {
+        Some(c) => {
+            c.invoke_accessible_default_action();
+            let sets = clip.sets.borrow().clone();
+            let want = b.get_summary_copy().to_string();
+            if sets.last() != Some(&want) || !want.starts_with("What Mint makes\nOwner and heir\n")
+            {
+                failures.push(format!("Copy put {sets:?}, not {want:?}"));
+            }
+        }
+        None => failures.push("no \"Copy What Mint makes\"".to_owned()),
+    }
+    // Heir's field emptied, Owner's an mk1 plate: "not yet", "mk1 plate".
+    b.invoke_edit_key(1, "".into());
+    b.invoke_edit_key(0, "mk1qxyz".into());
+    settle(&app);
+    let items = common::text_items(app.window());
+    let card = rect(&of_type(&app, "MintSummaryCard")[0]);
+    for cell in ["not yet", "mk1 plate"] {
+        match items
+            .iter()
+            .find(|t| t.text == cell && within(t.rect, card))
+        {
+            Some(t) if look(t, "IBM Plex Sans", 14.0, 400, C_TEXT) => {}
+            other => failures.push(format!("the cell {cell:?}: {other:?}")),
+        }
+    }
+    // Minted: no "What Mint makes".
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    press(&app, "Mint");
+    settle(&app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    if !of_type(&app, "MintSummaryCard").is_empty()
+        || common::text_items(app.window())
+            .iter()
+            .any(|t| t.text == "What Mint makes")
+    {
+        failures.push("\"What Mint makes\" while Minted".to_owned());
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_step4_order_on_screen() {
+    let sc = script();
+    let app = open_create(&sc);
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(3));
+    settle(&app);
+    b.invoke_edit_key(0, REC1.trim_start_matches("@1=").into());
+    b.invoke_edit_key(1, REC0.trim_start_matches("@0=").into());
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    press(&app, "Mint");
+    settle(&app);
+    assert!(b.get_has_shown(), "no refusal");
+    let mut failures = Vec::new();
+    let lead = "mr refused to mint this card. Owner, Heir: the key record is not at the seat's \
+                path. Export each again from its seed's hardware wallet, at the path step 3 shows \
+                for its seat, and paste it there.";
+    let reason = "Correct it at step 3, then press Mint again.";
+    let items: Vec<common::TextItem> = common::text_items(app.window())
+        .into_iter()
+        .filter(|t| t.color.alpha() > 0)
+        .collect();
+    let top = |f: &dyn Fn(&common::TextItem) -> bool| {
+        items
+            .iter()
+            .filter(|t| f(t))
+            .map(|t| t.rect.1)
+            .reduce(f32::min)
+    };
+    let first = |ty: &str| of_type(&app, ty).first().map(|e| e.absolute_position().y);
+    let show =
+        by_role(&app, AccessibleRole::Button, "Show details").map(|e| e.absolute_position().y);
+    let tops = [
+        ("the intro", first("PageIntro")),
+        ("What Mint makes", top(&|t| t.text == "What Mint makes")),
+        (
+            "the first-word text",
+            top(&|t| t.text == create::FIRST_WORD_TEXT),
+        ),
+        ("the lead", top(&|t| t.text == lead)),
+        (
+            "the failure line",
+            top(&|t| t.text.starts_with("mr: seat @0: record 1 is at")),
+        ),
+        ("the reason", top(&|t| t.text == reason)),
+        ("Show details", show),
+    ];
+    let missing: Vec<&str> = tops
+        .iter()
+        .filter(|(_, y)| y.is_none())
+        .map(|(n, _)| *n)
+        .collect();
+    if !missing.is_empty() {
+        failures.push(format!("not on step 4: {missing:?}"));
+    } else {
+        for w in tops.windows(2) {
+            if w[0].1.unwrap() >= w[1].1.unwrap() {
+                failures.push(format!("{} not above {}", w[0].0, w[1].0));
+            }
+        }
+    }
+    match items.iter().find(|t| t.text == lead) {
+        Some(t)
+            if t.input
+                && t.within("SelectableNotice")
+                && t.color == C_AMBER
+                && t.size == Some(14.0) => {}
+        other => failures.push(format!("the lead: {other:?}")),
+    }
+    let reasons: Vec<&common::TextItem> = items.iter().filter(|t| t.text == reason).collect();
+    if reasons.is_empty() || reasons.iter().any(|t| t.input || !muted_14(t)) {
+        failures.push(format!("the reason: {reasons:?}"));
+    }
+    if items.iter().any(|t| t.text == "What mr printed") {
+        failures.push("\"What mr printed\" while closed".to_owned());
+    }
+    match by_role(&app, AccessibleRole::Button, "Show details") {
+        Some(b) => b.invoke_accessible_default_action(),
+        None => failures.push("no \"Show details\"".to_owned()),
+    }
+    settle(&app);
+    let panels = of_type(&app, "MrPanel");
+    if panels.len() != 1 {
+        failures.push(format!("open: {} panels", panels.len()));
+    } else if show.is_some_and(|y| panels[0].absolute_position().y < y) {
+        failures.push("the panel above its button".to_owned());
+    }
+    let view = b.get_shown_panel();
+    let legend: Vec<String> = slint::Model::iter(&view.legend)
+        .map(|s| s.to_string())
+        .collect();
+    let create_legend: Vec<String> = refugium_view::mr_panel::legend(
+        view.copy_text.as_str(),
+        refugium_view::mr_panel::LegendContext::Create,
+    )
+    .into_iter()
+    .map(str::to_owned)
+    .collect();
+    if legend != create_legend
+        || legend
+            .iter()
+            .any(|l| l == "`--keys` is the field Plates and key records.")
+    {
+        failures.push(format!("the legend: {legend:?}"));
+    }
+    match by_role(&app, AccessibleRole::Button, "Mint") {
+        Some(m) if m.accessible_enabled() == Some(true) => {}
+        other => failures.push(format!("Mint: {:?}", other.map(|m| m.accessible_enabled()))),
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

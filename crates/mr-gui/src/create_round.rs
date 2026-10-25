@@ -15,10 +15,10 @@ use std::sync::{Arc, Mutex};
 
 use refugium_node::node::{Node, SystemClock};
 use refugium_view::create::{
-    self, Consent, CreateApi, CreateModel, HeirCard, Level, MintCall, MintDone, PathDone, PathLine,
-    RailStatus, RealApi, Role, RowId, SaveResult, SlotTable,
+    self, Consent, CreateApi, CreateModel, Disclosure, HeirCard, Level, MintCall, MintDone,
+    PathDone, PathLine, RailStatus, RealApi, Role, RowId, SaveResult, SlotTable,
 };
-use refugium_view::mr_panel::{LegendContext, Panel, Shown};
+use refugium_view::mr_panel::{self, LegendContext, Panel, Shown};
 use refugium_view::wizard::texts::fill;
 use slint::{CloseRequestResponse, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
@@ -26,8 +26,8 @@ use crate::node_screen::NodeHandle;
 use crate::round_fields::panel_view;
 use crate::ui::RoundBridge;
 use crate::ui::{
-    AppWindow, CrCardLine, CrChoice, CrConsent, CrFirstWord, CrGlanceRow, CrLetter, CrPreset,
-    CrRail, CrRow, CrSeat, CrSeedChoice, CreateBridge, PanelView,
+    AppWindow, CrCardLine, CrChoice, CrConsent, CrFirstWord, CrGlanceRow, CrKit, CrLetter,
+    CrPreset, CrRail, CrRow, CrSeat, CrSeedChoice, CrSummaryRow, CrTile, CreateBridge, PanelView,
 };
 use crate::{diag, worker};
 
@@ -207,6 +207,23 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
         }
         redraw(&w, &c);
     });
+    // A disclosure is not one of steps 1 to 3's inputs (R-2): it stays
+    // enabled while a Mint runs and makes no call.
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_toggle_details(move |key| {
+        if let Some(d) = disclosure(&key) {
+            c.borrow_mut().model.toggle_details(d);
+        }
+        redraw(&w, &c);
+    });
+    let w = app.as_weak();
+    b.on_copy_summary(move || {
+        // As "Copy all" does (P-18d).
+        if let Some(app) = w.upgrade() {
+            let text = app.global::<CreateBridge>().get_summary_copy();
+            app.global::<RoundBridge>().invoke_copy(text);
+        }
+    });
     let w = app.as_weak();
     b.on_copy_glance(move || {
         // As "Copy all" does (R-8).
@@ -310,7 +327,9 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
             if ctl.model.save_text().is_none() || !ctl.model.save_gate().enabled {
                 return;
             }
-            let path = ctl.model.save_dialog_path(&ctl.home);
+            let Some(path) = ctl.model.save_dialog_path(&ctl.home) else {
+                return;
+            };
             ctl.save_open = true;
             ctl.ask_replace = false;
             ctl.save_message.clear();
@@ -396,6 +415,21 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
 fn editable(c: &Shared) -> bool {
     let ctl = c.borrow();
     ctl.node.with_ref(|n| ctl.model.inputs_gate(n).enabled)
+}
+
+/// The disclosure of a `toggle-details` key: "step1", "step3", "result",
+/// "minted", "refused", "checklist", "other" or "kit:<token>".
+fn disclosure(key: &str) -> Option<Disclosure> {
+    Some(match key {
+        "step1" => Disclosure::Step1,
+        "step3" => Disclosure::Step3,
+        "result" => Disclosure::Step4Result,
+        "minted" => Disclosure::Minted,
+        "refused" => Disclosure::Refused,
+        "checklist" => Disclosure::Checklist,
+        "other" => Disclosure::OtherLines,
+        _ => Disclosure::KitNotes(key.strip_prefix("kit:")?.to_owned()),
+    })
 }
 
 fn row_id(id: i32) -> Option<RowId> {
@@ -581,13 +615,13 @@ fn set_texts(b: &CreateBridge) {
     b.set_sibling_label(create::SIBLING_TICK.into());
     b.set_letter_help(create::LETTER_HELP.into());
     b.set_letter_table(strings(&create::letter_table()));
-    b.set_minted_text(create::MINTED_TEXT.into());
+    b.set_keep_copy_text(create::KEEP_COPY_TEXT.into());
     b.set_save_label(create::SAVE_LABEL.into());
     b.set_print_label(create::PRINT_LABEL.into());
     b.set_print_reason(create::PRINT_REASON.into());
     b.set_refused_heading(create::REFUSED_HEADING.into());
-    b.set_kits_heading(create::KITS_HEADING.into());
-    b.set_checklist_heading(create::CHECKLIST_HEADING.into());
+    b.set_checklist_sentence(create::CHECKLIST_SENTENCE.into());
+    b.set_end_note(create::END_NOTE.into());
     b.set_mk_note(create::MK_ENCODE_NOTE.into());
     b.set_save_field_label(create::SAVE_FIELD_LABEL.into());
     b.set_close_question(create::CLOSE_QUESTION.into());
@@ -791,6 +825,7 @@ fn seats(model: &CreateModel, node: &Node) -> Vec<CrSeat> {
                 key: k.text().into(),
                 key_refusal: k.refusal().unwrap_or_default().into(),
                 key_cleared: k.cleared_text().unwrap_or_default().into(),
+                see_details: block.is_some_and(|b| b.see_details),
             }
         })
         .collect()
@@ -853,7 +888,13 @@ fn refresh(app: &AppWindow, c: &Shared) {
         let primary = bar.primary.as_ref();
         b.set_bar_show_primary(primary.is_some());
         b.set_bar_primary_label(primary.map_or("", |x| x.label.as_str()).into());
-        b.set_bar_primary_to(primary.and_then(|x| x.opens).map_or(0, i32::from));
+        // R-7: step 5's primary button is "Save as text file…", -1 (plan r1
+        // M-2); Mint is 0; every other opens its step.
+        b.set_bar_primary_to(if m.current_step() == 5 {
+            -1
+        } else {
+            primary.and_then(|x| x.opens).map_or(0, i32::from)
+        });
         b.set_bar_primary_enabled(primary.is_some_and(|x| x.enabled));
         b.set_bar_mint_secondary(bar.mint_secondary.is_some());
         b.set_bar_mint_enabled(bar.mint_secondary.as_ref().is_some_and(|x| x.enabled));
@@ -880,12 +921,13 @@ fn refresh(app: &AppWindow, c: &Shared) {
                         .collect::<Vec<_>>(),
                 )),
                 heir_note: c.heir_note.unwrap_or_default().into(),
-                description: c.description.into(),
                 spoken: c.spoken.into(),
                 selected,
             })
             .collect();
         b.set_presets(ModelRc::new(VecModel::from(presets)));
+        b.set_step1_details(strings(&m.step1_details()));
+        b.set_step1_details_open(m.details_open(&Disclosure::Step1));
         let slots: Vec<CrChoice> = m
             .offered_slot_tables()
             .into_iter()
@@ -922,40 +964,37 @@ fn refresh(app: &AppWindow, c: &Shared) {
                 b.set_path_state(0);
                 b.set_path_heading(SharedString::new());
                 b.set_path_text(t.into());
-                b.set_path_legend(strings::<&str>(&[]));
                 b.set_path_lead(strings::<&str>(&[]));
-                draw_panel(&mut drawn.path, None, LegendContext::Default, |p| {
+                draw_panel(&mut drawn.path, None, LegendContext::Create, |p| {
                     b.set_path_panel(p);
                 });
             }
-            PathLine::Paths {
-                heading,
-                line,
-                legend,
-            } => {
+            // D24-E20: mr's line stays in `path-text` (no element draws it
+            // outside the panel); the panel is under step 3's "Show
+            // details", with Create's legend (D24-E29).
+            PathLine::Paths { line, panel, .. } => {
                 b.set_path_state(1);
-                b.set_path_heading(heading.into());
+                b.set_path_heading(SharedString::new());
                 b.set_path_text(line.into());
-                b.set_path_legend(strings(&legend));
                 b.set_path_lead(strings::<&str>(&[]));
-                draw_panel(&mut drawn.path, None, LegendContext::Default, |p| {
-                    b.set_path_panel(p);
+                draw_panel(&mut drawn.path, Some(&panel), LegendContext::Create, |p| {
+                    b.set_path_panel(p)
                 });
             }
             PathLine::Other { heading, shown, .. } => {
                 b.set_path_state(2);
                 b.set_path_heading(heading.into());
                 b.set_path_text(SharedString::new());
-                b.set_path_legend(strings::<&str>(&[]));
                 b.set_path_lead(strings(shown.lead()));
                 draw_panel(
                     &mut drawn.path,
                     Some(shown.panel()),
-                    LegendContext::Default,
+                    LegendContext::Create,
                     |p| b.set_path_panel(p),
                 );
             }
         }
+        b.set_step3_details_open(m.details_open(&Disclosure::Step3));
 
         // Step 4.
         let gate = m.mint_gate(node);
@@ -984,21 +1023,63 @@ fn refresh(app: &AppWindow, c: &Shared) {
             .collect();
         b.set_first_words(ModelRc::new(VecModel::from(words)));
         b.set_guided_consent(m.guided_consent_text().unwrap_or_default().into());
+        // "What Mint makes" (D24-E25): from the inputs only, at the session
+        // tip; none while Minted.
+        let summary = m.mint_summary(create::cards::dating(node));
+        b.set_summary_shown(summary.is_some());
+        let summary = summary.unwrap_or_default();
+        b.set_summary_preset(summary.title.into());
+        let lines: Vec<CrCardLine> = summary
+            .lines
+            .into_iter()
+            .map(|l| CrCardLine {
+                text: l.text.into(),
+                heir: l.heir,
+            })
+            .collect();
+        b.set_summary_lines(ModelRc::new(VecModel::from(lines)));
+        let rows: Vec<CrSummaryRow> = summary
+            .rows
+            .into_iter()
+            .map(|r| CrSummaryRow {
+                seat: r.seat.into(),
+                seed: r.seed.into(),
+                held_by: r.held_by.into(),
+                key_record: r.key_record.into(),
+                key_kind: match r.key_kind {
+                    create::summary::KeyKind::Fingerprint => 0,
+                    create::summary::KeyKind::Mk1Plate => 1,
+                    create::summary::KeyKind::Entered => 2,
+                    create::summary::KeyKind::NotYet => 3,
+                },
+            })
+            .collect();
+        b.set_summary_rows(ModelRc::new(VecModel::from(rows)));
+        b.set_summary_heirs(strings(&summary.heirs));
+        b.set_summary_kits(summary.kits.into());
+        b.set_summary_copy(summary.copy_text.into());
+        // A Mint's code 1 or 2 result (D24-E26): the plain lead and the reason
+        // that names the step to correct.
         let shown = m.mint_shown();
+        let mint_lead = shown.and_then(|s| create::refusal::lead_of(m, s));
         b.set_has_shown(shown.is_some());
+        b.set_mint_lead(mint_lead.as_ref().map_or("", |l| l.text.as_str()).into());
         b.set_shown_lead(lead(shown));
         b.set_shown_reason(
-            shown
-                .and_then(Shown::continue_reason)
+            mint_lead
+                .as_ref()
+                .map(create::refusal::Lead::reason)
+                .or_else(|| shown.and_then(Shown::continue_reason).map(str::to_owned))
                 .unwrap_or_default()
                 .into(),
         );
         draw_panel(
             &mut drawn.shown,
             shown.map(Shown::panel),
-            LegendContext::Default,
+            LegendContext::Create,
             |p| b.set_shown_panel(p),
         );
+        b.set_result_details_open(m.details_open(&Disclosure::Step4Result));
         let minted = m.minted();
         b.set_minted(minted.is_some());
         let save_gate = m.save_gate();
@@ -1008,7 +1089,15 @@ fn refresh(app: &AppWindow, c: &Shared) {
         b.set_digest(minted.map_or("", |v| v.digest.as_str()).into());
         b.set_card(strings(minted.map_or(&[][..], |v| &v.strings)));
         b.set_card_text(block(minted.map_or(&[][..], |v| &v.strings)));
-        b.set_amber(strings(minted.map_or(&[][..], |v| &v.amber)));
+        // The Minted section (D24-E27).
+        b.set_set_line(minted.map_or("", |v| v.set_line.as_str()).into());
+        b.set_who_can_spend(block(minted.map_or(&[][..], |v| &v.who_can_spend)));
+        b.set_todos(strings(&m.todo()));
+        b.set_warnings(strings(minted.map_or(&[][..], |v| &v.warnings)));
+        b.set_saved_to(m.saved_to().unwrap_or_default().into());
+        b.set_placeholder_legend(strings(minted.map_or(&[][..], |v| &v.placeholders)));
+        b.set_minted_count(i32::try_from(m.mints_minted()).unwrap_or(i32::MAX));
+        b.set_minted_details_open(m.details_open(&Disclosure::Minted));
         draw_panel(
             &mut drawn.minted,
             minted.map(|v| &v.panel),
@@ -1016,23 +1105,79 @@ fn refresh(app: &AppWindow, c: &Shared) {
             |p| b.set_minted_panel(p),
         );
         let refused = m.refused();
+        let refused_lead = refused.and_then(|s| create::refusal::lead_of(m, s));
         b.set_has_refused(refused.is_some());
+        b.set_refused_mint_lead(refused_lead.as_ref().map_or("", |l| l.text.as_str()).into());
         b.set_refused_lead(lead(refused));
+        b.set_refused_reason(
+            refused_lead
+                .as_ref()
+                .map(create::refusal::Lead::reason)
+                .or_else(|| refused.and_then(Shown::continue_reason).map(str::to_owned))
+                .unwrap_or_default()
+                .into(),
+        );
         draw_panel(
             &mut drawn.refused,
             refused.map(Shown::panel),
-            LegendContext::Default,
+            LegendContext::Create,
             |p| b.set_refused_panel(p),
         );
+        b.set_refused_details_open(m.details_open(&Disclosure::Refused));
 
         // Step 5.
         let s5 = m.step5();
-        b.set_tokens(strings(s5.as_ref().map_or(&[][..], |s| &s.tokens)));
-        b.set_kits(strings(s5.as_ref().map_or(&[][..], |s| &s.kits)));
         b.set_checklist(strings(s5.as_ref().map_or(&[][..], |s| &s.checklist)));
-        b.set_tokens_text(block(s5.as_ref().map_or(&[][..], |s| &s.tokens)));
-        b.set_kits_text(block(s5.as_ref().map_or(&[][..], |s| &s.kits)));
-        b.set_checklist_text(block(s5.as_ref().map_or(&[][..], |s| &s.checklist)));
+        // Every Plex Mono display of mr's text through `for_mono` (R-3).
+        let mono = |v: &[String]| mr_panel::for_mono(&v.join("\n"));
+        b.set_checklist_text(mono(s5.as_ref().map_or(&[][..], |s| &s.checklist)).into());
+        b.set_plates_total(
+            s5.as_ref()
+                .and_then(|s| s.total.as_deref())
+                .unwrap_or_default()
+                .into(),
+        );
+        let kits: Vec<CrKit> = s5
+            .as_ref()
+            .map_or(&[][..], |s| &s.cards)
+            .iter()
+            .map(|k| CrKit {
+                token: k.token.as_str().into(),
+                title: k.title.as_str().into(),
+                plates: k.plates.as_str().into(),
+                role_line: k.role_line.as_str().into(),
+                tiles: ModelRc::new(VecModel::from(
+                    k.tiles
+                        .iter()
+                        .map(|t| {
+                            let kind = match t.kind {
+                                create::kits::TileKind::Card => 0,
+                                create::kits::TileKind::Seed => 1,
+                                create::kits::TileKind::Key => 2,
+                            };
+                            CrTile {
+                                kind,
+                                label: create::TILE_KINDS[kind as usize].into(),
+                                mark: t.mark.as_str().into(),
+                            }
+                        })
+                        .collect::<Vec<_>>(),
+                )),
+                sealed: k.sealed,
+                no_card_line: k.no_card_line.as_deref().unwrap_or_default().into(),
+                count_line: k.count_line.as_str().into(),
+                notes: mono(&k.notes).into(),
+                notes_open: m.details_open(&Disclosure::KitNotes(k.token.clone())),
+                plain: k.plain,
+                spoken: k.spoken.as_str().into(),
+            })
+            .collect();
+        b.set_kit_cards(ModelRc::new(VecModel::from(kits)));
+        let other = s5.as_ref().map_or(&[][..], |s| &s.other_lines);
+        b.set_has_other_lines(!other.is_empty());
+        b.set_other_lines_text(mono(other).into());
+        b.set_checklist_open(m.details_open(&Disclosure::Checklist));
+        b.set_other_lines_open(m.details_open(&Disclosure::OtherLines));
     });
 
     // The save dialog and the close question.

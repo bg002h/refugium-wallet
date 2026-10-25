@@ -119,6 +119,8 @@ export component SelectableNotice {
     in property <color> color: Theme.amber;
     in property <int> font-weight: 400;
     in property <bool> in-page: true;
+    // Its input's accessible label when not empty (a to-do's "To do: …").
+    in property <string> spoken;
     min-height: max(16px, input.preferred-height);
     preferred-height: max(16px, input.preferred-height);
     min-width: 20px + input.min-width;
@@ -145,7 +147,7 @@ export component SelectableNotice {
         font-weight: root.font-weight;
         color: root.color;
         accessible-role: AccessibleRole.text;
-        accessible-label: root.text;
+        accessible-label: root.spoken != "" ? root.spoken : root.text;
         edited => { self.text = root.text; }
         changed has-focus => {
             if (self.has-focus && root.in-page) {
@@ -544,6 +546,24 @@ export component PanelLines inherits Rectangle {
     if input.has-focus: FocusRing {
         x: input.x - 4px; y: -4px; width: input.width + 8px; height: root.height + 8px;
         radius: 4px;
+    }
+}
+
+// A "Show details" disclosure (§4.1.1 [D24-E20], P-23): a button spoken as
+// one that can expand, reading its hide label while open; each use site
+// draws its content with `if <open>:` after it. Its state is the model's
+// (R-2: no call, no change).
+export component DetailsButton inherits HorizontalLayout {
+    in property <bool> open;
+    in property <string> show-label: "Show details";
+    in property <string> hide-label: "Hide details";
+    callback toggled;
+    alignment: start;
+    IceButton {
+        label: root.open ? root.hide-label : root.show-label;
+        expandable: true;
+        expanded: root.open;
+        clicked => { root.toggled(); }
     }
 }
 

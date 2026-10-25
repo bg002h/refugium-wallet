@@ -25,9 +25,12 @@ pub struct PresetCard {
     pub lines: Vec<CardLine>,
     /// `3of5-2heirs`' heir-1 line.
     pub heir_note: Option<String>,
-    /// mr's description (`TEMPLATE_PRESETS`' third field).
+    /// mr's description (`TEMPLATE_PRESETS`' third field): no longer shown
+    /// on the card [D24-E20].
     pub description: &'static str,
-    /// The card's accessible description ([D24-E33 (7)]).
+    /// The card's accessible description: the blurb, each line and the
+    /// heir-1 line, joined by line breaks ([D24-E33 (7), D24-E20]; mr's
+    /// description is under step 1's details, P-7b).
     pub spoken: String,
 }
 
@@ -64,7 +67,6 @@ pub fn preset_card(name: &str, dating: Dating) -> Option<PresetCard> {
     let mut spoken = vec![CARD_BLURBS[i].to_owned()];
     spoken.extend(lines.iter().map(|l| l.text.clone()));
     spoken.extend(heir_note.clone());
-    spoken.push((*description).to_owned());
     Some(PresetCard {
         name: n,
         title,

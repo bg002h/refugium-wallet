@@ -97,11 +97,14 @@ pub(crate) struct Called {
     pub(crate) panel: Panel,
     pub(crate) stdout: Vec<String>,
     pub(crate) card: Option<MintedCard>,
+    /// The request's tip (`run_mint`: the job's read; `run_path_call`: the
+    /// session tip), kept with a Minted card [D24-E27].
+    pub(crate) tip: Option<Tip>,
 }
 
 /// One call, on the calling thread, with `ScriptedIo::new("")` (§4.1.1 "The
 /// `Io`").
-fn call(api: &dyn CreateApi, req: CreateRequest) -> Called {
+fn call(api: &dyn CreateApi, req: CreateRequest, tip: Option<Tip>) -> Called {
     let mut io = ScriptedIo::new("");
     let o = api.create(req, NETWORK, &mut io);
     let panel = Panel::of(&o, &io);
@@ -113,6 +116,7 @@ fn call(api: &dyn CreateApi, req: CreateRequest) -> Called {
         panel,
         stdout,
         card,
+        tip,
     }
 }
 
@@ -134,7 +138,7 @@ pub struct PathDone {
 /// Run a path line call (on a `STACK_BYTES` thread). It makes no Core call.
 pub fn run_path_call(c: PathCall, api: &dyn CreateApi) -> PathDone {
     PathDone {
-        result: call(api, c.inputs.request(Some(c.tip), false)),
+        result: call(api, c.inputs.request(Some(c.tip), false), Some(c.tip)),
         generation: c.generation,
     }
 }
@@ -193,7 +197,7 @@ pub fn run_mint(
         let mut run = JobRun::new(&ticket, core, clock);
         let read = run.call(None, Method::GetBlockchainInfo, vec![]);
         let result = match (read, run.tip()) {
-            (Ok(_), Some(tip)) => Some(call(api, inputs.request(Some(tip), true))),
+            (Ok(_), Some(tip)) => Some(call(api, inputs.request(Some(tip), true), Some(tip))),
             _ => None,
         };
         (run.end(), result)

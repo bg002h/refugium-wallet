@@ -152,9 +152,6 @@ pub const FIRST_WORD_LABEL: &str = "Seed <L> (<the row titles of the kits that h
 /// §8.3 "Gating this round" [D24-E25]: Mint waits for the ticks.
 pub const MINT_WAITS_FIRST_WORDS: &str = "Mint waits until you tick each seed's first-word check.";
 
-/// §8.3 "The path for each seat": the heading over mr's path line.
-pub const PATH_HEADING: &str = "Export each seat's key at this path";
-
 /// §8.3 "The path for each seat": the heading over any other result.
 pub const PATH_OTHER_HEADING: &str = "Correct what mr names before the paths can be shown.";
 
@@ -198,10 +195,6 @@ pub const DIGEST_LABEL: &str = "Card digest";
 /// §8.3 Minted.
 pub const CARD_LABEL: &str = "Card";
 
-/// §8.3 Minted: the only record of the setup this round.
-pub const MINTED_TEXT: &str = "This card and its kit notes exist only on this screen. Save them, \
-print them or write them down before you close Refugium.";
-
 /// §8.3 Minted: the two buttons.
 pub const SAVE_LABEL: &str = "Save as text file…";
 /// §8.3 Minted.
@@ -228,18 +221,15 @@ pub const GO_BACK: &str = "Go back";
 /// §8.3 [D24-E2]: the heading of a re-Mint's refusal below a kept card.
 pub const REFUSED_HEADING: &str = "This Mint was refused";
 
-/// §8.3 "What step 5 shows".
-pub const KITS_HEADING: &str = "Kits";
-/// §8.3 "What step 5 shows".
-pub const CHECKLIST_HEADING: &str = "Closing checklist";
 /// §8.3 "What step 5 shows" (MD23-4).
 pub const MK_ENCODE_NOTE: &str =
     "Make each mk1 plate's strings with the `mk encode` command shown, on the offline computer.";
 /// mr's checklist line (`crates/mr-cli/src/create.rs:5017`).
 pub const CHECKLIST_LINE: &str = "closing checklist:";
 
-/// PMD-4 and ruling R3: the save dialog's default file name.
-pub const SAVE_DEFAULT_NAME: &str = "kit-notes.txt";
+/// PMD-4, ruling R3 and [D24-E27] (P-16): the save dialog's default file
+/// name.
+pub const SAVE_DEFAULT_NAME: &str = "kit-notes-<set id>.txt";
 /// PMD-4: the save dialog's button.
 pub const SAVE_BUTTON: &str = "Save";
 /// STOP 7, provisional: the path field's label.
@@ -433,4 +423,286 @@ pub const STEP_TITLES: [&str; 9] = [
     "Closing sitting",
     "Register signers",
     "First address",
+];
+
+// ---- walk-2 PR 3: plain summaries (§4.1.1, §8.3 [D24-E20, D24-E25 to
+// D24-E29, D24-E34]; PROVISIONAL P-7b, P-14 to P-17, P-18d, P-20, P-22 to
+// P-24). Templates keep the spec's placeholders, filled with
+// `wizard::texts::fill`.
+
+/// §8.3 "Step 1's details" [D24-E34 (1)]: heir 1's wait, shown as written
+/// between its outer quotes (P-7b).
+pub const HEIR1_WAIT_SENTENCE: &str = "Heir 1's wait is 65,535 blocks (`older(65535)`): \"<W>\" \
+as Refugium writes it, rounded down, and \"about 410 days\" as mr writes it; at 9 minutes per \
+block it is 409.6 days.";
+
+/// §8.3 "What Mint makes": the card's title (P-22).
+pub const SUMMARY_TITLE: &str = "What Mint makes";
+/// Its column headers (shown in capitals).
+pub const SUMMARY_HEADERS: [&str; 4] = ["Seat", "Seed", "Held by", "Key record"];
+/// A Key record cell while the field gives no record.
+pub const KEY_NOT_YET: &str = "not yet";
+/// A Key record cell holding an mk1 plate.
+pub const KEY_MK1: &str = "mk1 plate";
+/// Any other record (hint role).
+pub const KEY_ENTERED: &str = "entered (mr reads it at Mint)";
+/// An Heir row's line, Sealed.
+pub const HEIR_SEALED: &str = "<row title>'s card: sealed in a bag in their kit";
+/// An Heir row's line, Open.
+pub const HEIR_OPEN: &str = "<row title>'s card: open in their kit";
+/// An Heir row's line, Executor.
+pub const HEIR_EXECUTOR: &str = "<row title>'s card: kept by <that Executor row's title>";
+/// An Heir row's line while its mode names no Executor row (D24-E34 (6)).
+pub const HEIR_NO_MODE: &str = "<row title>'s card: no way of keeping it is chosen (step 2)";
+/// Item 4's sentence.
+pub const SUMMARY_KITS: &str =
+    "Mint makes one card (mr1) and the kit notes of each person at step 2: <k> kits.";
+/// "Copy", spoken (P-18d).
+pub const SUMMARY_COPY_SPOKEN: &str = "Copy What Mint makes";
+
+/// §8.3 code 1 [D24-E26]: a refused Mint's lead (P-14).
+pub const MINT_REFUSED: &str = "mr refused to mint this card.";
+/// Row 1's lead: a record at another seat's path.
+pub const LEAD_WRONG_PATH: &str = "<the seats of every clause that begins `seat @<i>: `, in mr's \
+order, joined by ', '>: the key record is not at the seat's path. Export each again from its \
+seed's hardware wallet, at the path step 3 shows for its seat, and paste it there.";
+/// Row 2's lead: one seed's records under two letters.
+pub const LEAD_ONE_SEED_TWO_LETTERS: &str = "The key records for <seat a> and <seat b> come from \
+one seed (they have the same master fingerprint), but step 2 gives the two seats different \
+seeds, <L1> and <L2>. Paste each seat's key record from the hardware wallet that holds that \
+seat's own seed. If one seed is meant to fill both seats, choose it for both at step 2 \
+(Advanced).";
+/// Row 3's lead: two seeds under one letter.
+pub const LEAD_TWO_SEEDS_ONE_LETTER: &str = "<seat a> and <seat b> both have seed <L> at step 2, \
+but their key records come from two different seeds. Choose another seed for one of them at \
+step 2.";
+/// Row 4's lead: one seed inside one `thresh`.
+pub const LEAD_SAME_SEED: &str = "One seed fills <seat a> and <seat b>, which sign together, so \
+the quorum is weaker than it looks. Choose another seed for one of them at step 2, or, in \
+Advanced, tick `--same-seed` above to accept it.";
+/// Row 5's lead: a kit letter no seat uses.
+pub const LEAD_UNUSED_LETTER: &str = "<row title> (<token>)'s kit lists seed <L>, but no seat \
+uses seed <L>. Choose seed <L> for a seat at step 2, or untick it.";
+/// The reason line with a matching row.
+pub const CORRECT_AT_STEP: &str = "Correct it at step <n>, then press Mint again.";
+
+/// §8.3 Minted [D24-E27]: the headline (P-15).
+pub const MINTED_HEADLINE: &str = "Card minted";
+/// The set line.
+pub const SET_LINE: &str = "Set <set id>, minted at block <h>.";
+/// "Who can spend, and when": its title.
+pub const WHO_CAN_SPEND: &str = "Who can spend, and when";
+/// The to-do list's title.
+pub const TODO_TITLE: &str = "To do before the first deposit";
+/// The save to-do, while the kept card is not saved.
+pub const TODO_SAVE: &str = "Save the card and its kit notes (Keep a copy, below): until you do, \
+they exist only on this screen.";
+/// A seat's check to-do.
+pub const TODO_SEAT: &str = "<the row titles of the kits that hold <L>, joined by ', '>: check \
+<seat j's name> (seed <L>) with your own seed, on your own offline computer. The command is in \
+mr's text (Show details, below) and in step 5's closing checklist.";
+/// The last to-do.
+pub const TODO_ENGRAVE: &str = "Engrave the card and each kit's plates, and do every item of the \
+closing checklist: step 5 shows both.";
+/// A to-do, spoken before its text.
+pub const TODO_SPOKEN: &str = "To do: ";
+/// "Keep a copy": its title (P-16).
+pub const KEEP_COPY_TITLE: &str = "Keep a copy";
+/// "Keep a copy": its text.
+pub const KEEP_COPY_TEXT: &str = "The file holds the card, every kit's notes and the public keys: \
+no seed, no passphrase and no names (people appear as creator, heir1 …). Whoever reads it can \
+see every address and balance of this setup, so keep it as carefully as the kits. Each holder \
+needs their own kit's part (step 5 shows which).";
+/// After a save that wrote its file.
+pub const SAVED_TO: &str = "Saved to <path>.";
+/// The placeholder legend's first line (P-15).
+pub const PLACEHOLDER_INTRO: &str = "A word in capitals in mr's commands is a placeholder: put its \
+value in its place before running the command.";
+/// The placeholder legend's lines, each with its words, in the legend's order.
+pub const PLACEHOLDER_LINES: [(&[&str], &str); 12] = [
+    (
+        &["MR1_CARD"],
+        "MR1_CARD: this card's strings, as Card shows them (a card of several strings in one \
+         pair of quotes).",
+    ),
+    (
+        &["NEW_CARD"],
+        "NEW_CARD: a newer card of this set, once one reaches a holder.",
+    ),
+    (
+        &[
+            "SEEDS",
+            "SEEDS_YOU_HOLD",
+            "THEIR_SEED",
+            "THEIR_OWN_SEED",
+            "THEIR_SEEDS",
+        ],
+        "SEEDS, SEEDS_YOU_HOLD, THEIR_SEED, THEIR_OWN_SEED, THEIR_SEEDS: the seed words (or ms1 \
+         plates) of whoever runs the command, typed only on their own offline computer, never on \
+         this one.",
+    ),
+    (
+        &["THEIR_KIT_PLATES", "THEIR_KIT_MK1_PLATES"],
+        "THEIR_KIT_PLATES, THEIR_KIT_MK1_PLATES: the mk1 plates in their kit (its notes list \
+         them), or, before those plates are made, the key records of those seats, one quoted \
+         value each.",
+    ),
+    (
+        &["EXECUTOR_KIT_PLATES", "EXECUTOR_KIT_SEAT_CHECKS"],
+        "EXECUTOR_KIT_PLATES, EXECUTOR_KIT_SEAT_CHECKS: the same, from the executor's kit, which \
+         keeps them for the heir.",
+    ),
+    (
+        &["KEY_1", "KEY_2"],
+        "KEY_1, KEY_2 …: each seat's key record or mk1 plate, in seat order, one quoted value \
+         each.",
+    ),
+    (
+        &["THEIR_KIT_SEAT_CHECKS"],
+        "THEIR_KIT_SEAT_CHECKS: the `--seat-check` values their kit notes give, each with its \
+         flag.",
+    ),
+    (
+        &["THEIR_KIT_SEAT_LINES"],
+        "THEIR_KIT_SEAT_LINES: the lines of their kit notes that begin `seat key:`, or a file \
+         that holds just those lines.",
+    ),
+    (
+        &["XPUB", "FP", "PATH"],
+        "XPUB, FP, PATH: the extended public key, master fingerprint and path of a seat's key \
+         record, as mr's line around them says.",
+    ),
+    (
+        &["LANGUAGE"],
+        "LANGUAGE: the word list a kit's notes give for that plate's letter.",
+    ),
+    (
+        &["HEIGHT", "TIME"],
+        "HEIGHT, TIME: the chain tip's height and time when the command is run.",
+    ),
+    (
+        &["LEAD"],
+        "LEAD: how far from the tip every lock must be when you receive, as `mr current` takes \
+         it (for example 2y or 30d).",
+    ),
+];
+
+/// §4.1.1 "\"Show details\"" [D24-E20]: the disclosure, closed (P-23).
+pub const SHOW_DETAILS: &str = "Show details";
+/// The disclosure, open.
+pub const HIDE_DETAILS: &str = "Hide details";
+/// §8.3 "Step 1's details": one preset's line (P-7b).
+pub const STEP1_DETAILS_LINE: &str = "<mr's name>: <mr's description>";
+/// §8.3 "The path for each seat" [D24-E20]: a seat mr's line gives no path
+/// for.
+pub const PATH_SEE_DETAILS: &str = "Path: see Show details";
+
+/// §8.3 "What step 5 shows" [D24-E28]: item 1 (P-17).
+pub const PLATES_TO_ENGRAVE: &str = "Plates to engrave: <total>";
+/// A kit card's title.
+pub const KIT_TITLE: &str = "<row title>'s kit";
+/// A plain kit card's title.
+pub const KIT_PLAIN_TITLE: &str = "Kit";
+/// A kit card's role line.
+pub const KIT_ROLE_LINE: &str = "<role> · <token> in mr's text";
+/// The bag's tag.
+pub const SEALED_TAG: &str = "SEALED";
+/// A kit that holds no card.
+pub const NO_CARD_LINE: &str =
+    "The card and this heir's key plates are in <the Executor row's title>'s kit.";
+/// A kit's notes, closed.
+pub const SHOW_KIT_NOTES: &str = "Show this kit's notes";
+/// A kit's notes, open.
+pub const HIDE_KIT_NOTES: &str = "Hide this kit's notes";
+/// Item 4's sentence.
+pub const CHECKLIST_SENTENCE: &str =
+    "Before the first deposit, every item of the closing checklist must be done.";
+/// The closing checklist, closed.
+pub const SHOW_CHECKLIST: &str = "Show the closing checklist";
+/// The closing checklist, open.
+pub const HIDE_CHECKLIST: &str = "Hide the closing checklist";
+/// mr's other plate lines, closed.
+pub const SHOW_OTHER_LINES: &str = "Show mr's other plate lines";
+/// mr's other plate lines, open.
+pub const HIDE_OTHER_LINES: &str = "Hide mr's other plate lines";
+/// Item 6's note.
+pub const END_NOTE: &str = "Create ends here in this version: engraving, the closing sitting, \
+signer registration and the first address are not part of it.";
+/// The tiles' kinds: card, seed, key.
+pub const TILE_KINDS: [&str; 3] = ["MR1", "MS1", "MK1"];
+/// The card tile's mark (D24-E34 (2)): "◊", U+25CA.
+pub const CARD_MARK: &str = "\u{25CA}";
+
+/// Every walk-2 PR 3 text: (its § and name, its text), which
+/// `create_pr3_texts_are_the_specs` finds in the spec.
+pub const WALK2_PR3_SPEC: &[(&str, &str)] = &[
+    ("§4.1.1 SHOW_DETAILS", SHOW_DETAILS),
+    ("§4.1.1 HIDE_DETAILS", HIDE_DETAILS),
+    ("§8.3 STEP1_DETAILS_LINE", STEP1_DETAILS_LINE),
+    ("§8.3 HEIR1_WAIT_SENTENCE", HEIR1_WAIT_SENTENCE),
+    ("§8.3 PATH_SEE_DETAILS", PATH_SEE_DETAILS),
+    ("§8.3 SUMMARY_TITLE", SUMMARY_TITLE),
+    ("§8.3 SUMMARY_HEADERS[0]", SUMMARY_HEADERS[0]),
+    ("§8.3 SUMMARY_HEADERS[1]", SUMMARY_HEADERS[1]),
+    ("§8.3 SUMMARY_HEADERS[2]", SUMMARY_HEADERS[2]),
+    ("§8.3 SUMMARY_HEADERS[3]", SUMMARY_HEADERS[3]),
+    ("§8.3 KEY_NOT_YET", KEY_NOT_YET),
+    ("§8.3 KEY_MK1", KEY_MK1),
+    ("§8.3 KEY_ENTERED", KEY_ENTERED),
+    ("§8.3 HEIR_SEALED", HEIR_SEALED),
+    ("§8.3 HEIR_OPEN", HEIR_OPEN),
+    ("§8.3 HEIR_EXECUTOR", HEIR_EXECUTOR),
+    ("§8.3 HEIR_NO_MODE", HEIR_NO_MODE),
+    ("§8.3 SUMMARY_KITS", SUMMARY_KITS),
+    ("§8.3 SUMMARY_COPY_SPOKEN", SUMMARY_COPY_SPOKEN),
+    ("§8.3 MINT_REFUSED", MINT_REFUSED),
+    ("§8.3 LEAD_WRONG_PATH", LEAD_WRONG_PATH),
+    ("§8.3 LEAD_ONE_SEED_TWO_LETTERS", LEAD_ONE_SEED_TWO_LETTERS),
+    ("§8.3 LEAD_TWO_SEEDS_ONE_LETTER", LEAD_TWO_SEEDS_ONE_LETTER),
+    ("§8.3 LEAD_SAME_SEED", LEAD_SAME_SEED),
+    ("§8.3 LEAD_UNUSED_LETTER", LEAD_UNUSED_LETTER),
+    ("§8.3 CORRECT_AT_STEP", CORRECT_AT_STEP),
+    ("§8.3 MINTED_HEADLINE", MINTED_HEADLINE),
+    ("§8.3 SET_LINE", SET_LINE),
+    ("§8.3 WHO_CAN_SPEND", WHO_CAN_SPEND),
+    ("§8.3 TODO_TITLE", TODO_TITLE),
+    ("§8.3 TODO_SAVE", TODO_SAVE),
+    ("§8.3 TODO_SEAT", TODO_SEAT),
+    ("§8.3 TODO_ENGRAVE", TODO_ENGRAVE),
+    ("§8.3 TODO_SPOKEN", TODO_SPOKEN),
+    ("§8.3 KEEP_COPY_TITLE", KEEP_COPY_TITLE),
+    ("§8.3 KEEP_COPY_TEXT", KEEP_COPY_TEXT),
+    ("§8.3 SAVED_TO", SAVED_TO),
+    ("§8.3 SAVE_DEFAULT_NAME", SAVE_DEFAULT_NAME),
+    ("§8.3 PLACEHOLDER_INTRO", PLACEHOLDER_INTRO),
+    ("§8.3 PLACEHOLDER_LINES[0]", PLACEHOLDER_LINES[0].1),
+    ("§8.3 PLACEHOLDER_LINES[1]", PLACEHOLDER_LINES[1].1),
+    ("§8.3 PLACEHOLDER_LINES[2]", PLACEHOLDER_LINES[2].1),
+    ("§8.3 PLACEHOLDER_LINES[3]", PLACEHOLDER_LINES[3].1),
+    ("§8.3 PLACEHOLDER_LINES[4]", PLACEHOLDER_LINES[4].1),
+    ("§8.3 PLACEHOLDER_LINES[5]", PLACEHOLDER_LINES[5].1),
+    ("§8.3 PLACEHOLDER_LINES[6]", PLACEHOLDER_LINES[6].1),
+    ("§8.3 PLACEHOLDER_LINES[7]", PLACEHOLDER_LINES[7].1),
+    ("§8.3 PLACEHOLDER_LINES[8]", PLACEHOLDER_LINES[8].1),
+    ("§8.3 PLACEHOLDER_LINES[9]", PLACEHOLDER_LINES[9].1),
+    ("§8.3 PLACEHOLDER_LINES[10]", PLACEHOLDER_LINES[10].1),
+    ("§8.3 PLACEHOLDER_LINES[11]", PLACEHOLDER_LINES[11].1),
+    ("§8.3 PLATES_TO_ENGRAVE", PLATES_TO_ENGRAVE),
+    ("§8.3 KIT_TITLE", KIT_TITLE),
+    ("§8.3 KIT_PLAIN_TITLE", KIT_PLAIN_TITLE),
+    ("§8.3 KIT_ROLE_LINE", KIT_ROLE_LINE),
+    ("§8.3 SEALED_TAG", SEALED_TAG),
+    ("§8.3 NO_CARD_LINE", NO_CARD_LINE),
+    ("§8.3 SHOW_KIT_NOTES", SHOW_KIT_NOTES),
+    ("§8.3 HIDE_KIT_NOTES", HIDE_KIT_NOTES),
+    ("§8.3 CHECKLIST_SENTENCE", CHECKLIST_SENTENCE),
+    ("§8.3 SHOW_CHECKLIST", SHOW_CHECKLIST),
+    ("§8.3 HIDE_CHECKLIST", HIDE_CHECKLIST),
+    ("§8.3 SHOW_OTHER_LINES", SHOW_OTHER_LINES),
+    ("§8.3 HIDE_OTHER_LINES", HIDE_OTHER_LINES),
+    ("§8.3 END_NOTE", END_NOTE),
+    ("§8.3 TILE_KINDS[0]", TILE_KINDS[0]),
+    ("§8.3 TILE_KINDS[1]", TILE_KINDS[1]),
+    ("§8.3 TILE_KINDS[2]", TILE_KINDS[2]),
+    ("§8.3 CARD_MARK", CARD_MARK),
 ];

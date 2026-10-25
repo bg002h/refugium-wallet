@@ -142,13 +142,18 @@ impl Panel {
     }
 }
 
-/// Which screen a legend is shown on: two lines read differently on
-/// create's Minted state (§4.1.1) and on Restore's screens (§12.1 "What
-/// each field accepts").
+/// Which screen a legend is shown on: lines read differently on Create's
+/// steps 3 and 4 (§4.1.1 "Create's legend lines" [D24-E29]; PROVISIONAL
+/// P-20), on create's Minted state (§4.1.1) and on Restore's screens
+/// (§12.1 "What each field accepts").
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LegendContext {
     /// Every other screen: §4.1.1's fixed list.
     Default,
+    /// Create's steps 3 and 4 before Minted: step 3's path call, a code 1
+    /// or 2 Mint, "This Mint was refused" (§4.1.1 "Create's legend lines"
+    /// [D24-E29]).
+    Create,
     /// Create step 4's Minted state: the `--seeds` line is the holders'
     /// own check.
     Minted,
@@ -170,9 +175,28 @@ pub const LEGEND_FLAGS: [&str; 6] = [
 fn legend_line(flag: &str, context: LegendContext) -> Option<&'static str> {
     Some(match (flag, context) {
         ("--keys", LegendContext::Restore) => "`--keys` is the field Plates.",
-        ("--keys", _) => "`--keys` is the field Plates and key records.",
+        ("--keys", LegendContext::Create) => {
+            "`--keys` is the Key record field of each seat at step 3."
+        }
+        ("--keys", LegendContext::Minted) => {
+            "`--keys` (in the kit notes): the mk1 plates or key records each holder gives `mr` \
+             at their own kit."
+        }
+        ("--keys", LegendContext::Default) => "`--keys` is the field Plates and key records.",
+        ("--seat-check", LegendContext::Create) => "`--seat-check`: Create does not ask for it.",
+        ("--seat-check", LegendContext::Minted) => {
+            "`--seat-check` (in the kit notes): the seat-check values each holder's kit notes \
+             give."
+        }
         ("--seat-check", _) => "`--seat-check` is the field Seat checks.",
+        ("--digest", LegendContext::Create) => "`--digest`: Create does not ask for it.",
+        ("--digest", LegendContext::Minted) => {
+            "`--digest` (in the kit notes): this card's digest, shown above as Card digest."
+        }
         ("--digest", _) => "`--digest` is the field Card digest.",
+        ("--set-id", LegendContext::Minted) => {
+            "`--set-id` (in the kit notes): this card's set id, shown above as Set id."
+        }
         ("--set-id", _) => "`--set-id`: this version does not ask for it.",
         ("--seeds", LegendContext::Minted) => {
             "`--seeds` (in the kit notes): a check each holder runs with `mr` and their own \
@@ -183,7 +207,7 @@ fn legend_line(flag: &str, context: LegendContext) -> Option<&'static str> {
             "`--seeds`: Refugium never takes a seed on this computer (D13); give the seat's mk1 \
              plate instead."
         }
-        ("--seeds", LegendContext::Default) => {
+        ("--seeds", LegendContext::Default | LegendContext::Create) => {
             "`--seeds`: Refugium never takes a seed on this computer (D13); give the seat's mk1 \
              plate or key record instead."
         }

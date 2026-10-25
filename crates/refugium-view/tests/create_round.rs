@@ -27,7 +27,7 @@ use refugium_view::create::{
     SlotTable,
 };
 use refugium_view::dashboard::format::{Dating, Tip as DTip};
-use refugium_view::mr_panel::{CallState, LegendContext};
+use refugium_view::mr_panel::{CallState, LegendContext, Panel, Shown};
 use serde_json::{Value, json};
 use support::{PLATE0, REC0, REC1, TIP_HEIGHT, TIP_TIME};
 
@@ -166,6 +166,11 @@ enum Fake {
     Refused(&'static str),
     /// Code 2, the failure line `mr: <message>`.
     Usage(&'static str),
+    /// Code 0 with a card that is not the example's (another set id and digest).
+    OtherCard,
+    /// Code 0 with a card that has the example's set id but another digest and
+    /// other strings (mr1: the own-wallet field and the horizon leave the set id).
+    SameSetId,
 }
 
 /// `api::create`, recorded; a queued `Fake` answers instead of mr.
@@ -213,6 +218,28 @@ impl CreateApi for Recorder {
             Some(Fake::Usage(m)) => Outcome {
                 report: Report::default(),
                 result: Err(MrFailure::usage(m)),
+            },
+            Some(Fake::OtherCard) => Outcome {
+                report: Report::default(),
+                result: Ok((
+                    0,
+                    Some(MintedCard {
+                        strings: vec!["mr1other".to_owned()],
+                        set_id: "0000000000000001".into(),
+                        digest: "0000000000000002".into(),
+                    }),
+                )),
+            },
+            Some(Fake::SameSetId) => Outcome {
+                report: Report::default(),
+                result: Ok((
+                    0,
+                    Some(MintedCard {
+                        strings: vec!["mr1sameset".to_owned()],
+                        set_id: "c28a084c0fcb06a1".into(),
+                        digest: "0000000000000003".into(),
+                    }),
+                )),
             },
         }
     }
@@ -1336,6 +1363,96 @@ fn step3_seat_blocks() {
     assert!(b.iter().all(|b| b.path.is_none()));
 }
 
+// Runs at tip 324,700 (`connected(TIP.blocks)`). Its 4-line count holds only at that
+// tip: at height 100 mr adds two tip warnings and gives 6 lines.
+#[test]
+fn step3_path_line_panel() {
+    // At the example's tip (324,700): mr prints no tip warning there.
+    let (node, _sc) = connected(TIP.blocks);
+    let api = Recorder::default();
+    let mut m = example();
+    open_step3(&mut m, &node, &api);
+    match m.path_line(&node) {
+        PathLine::Paths {
+            line,
+            panel,
+            legend,
+        } => {
+            assert!(
+                line.starts_with("mr: create needs a key for every seat:"),
+                "{line}"
+            );
+            let lines: Vec<&str> = panel.lines().iter().map(|l| l.text.as_str()).collect();
+            assert_eq!(lines.len(), 4, "every line the call printed: {lines:?}");
+            assert_eq!(
+                lines[0],
+                "template preset owner-heir, in the stored numbering: \
+                 wsh(or_d(pk(@0),and_v(v:pkh(@1),after(1260000))))"
+            );
+            assert!(
+                lines[1].starts_with("privacy: every preset's lock is `after(1260000)`"),
+                "{lines:?}"
+            );
+            assert!(lines[2].starts_with("tip = "), "{lines:?}");
+            assert_eq!(lines[3], line, "mr's line last");
+            assert_eq!(
+                legend,
+                ["`--keys` is the Key record field of each seat at step 3."],
+                "Create's legend"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn step3_path_see_details() {
+    let see = |m: &CreateModel, node: &Node| -> Vec<(Option<String>, bool)> {
+        m.seat_blocks(node)
+            .into_iter()
+            .map(|b| (b.path, b.see_details))
+            .collect()
+    };
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = owner_heir();
+    api.fake(Fake::Refused(
+        "create needs a key for every seat: --keys @j=KEY …, typed @0 at m/270028'/1'/0'; \
+         `mr` never generates a seed",
+    ));
+    open_step3(&mut m, &node, &api);
+    assert!(matches!(m.path_line(&node), PathLine::Paths { .. }));
+    assert_eq!(
+        see(&m, &node),
+        [(Some("m/270028'/1'/0'".to_owned()), false), (None, true)],
+        "the hint only where mr's line gives no path"
+    );
+    // The real mr's line: both paths, no hint.
+    let mut m = owner_heir();
+    open_step3(&mut m, &node, &api);
+    assert_eq!(
+        see(&m, &node),
+        [
+            (Some("m/270028'/1'/0'".to_owned()), false),
+            (Some("m/270028'/1'/1'".to_owned()), false)
+        ]
+    );
+    // The node then Node not reachable: no path, no hint.
+    balance_read_fails(&mut node, &sc, Failure::Http { status: 401 });
+    assert_eq!(see(&m, &node), [(None, false), (None, false)], "waiting");
+    // Another result: no path, no hint.
+    let (node, _sc) = connected(100);
+    let mut m = owner_heir();
+    api.fake(Fake::Refused("x"));
+    open_step3(&mut m, &node, &api);
+    assert!(matches!(m.path_line(&node), PathLine::Other { .. }));
+    assert_eq!(
+        see(&m, &node),
+        [(None, false), (None, false)],
+        "another result"
+    );
+}
+
 #[test]
 fn step3_path_call_attests() {
     for tick in [true, false] {
@@ -1434,6 +1551,361 @@ fn mint_gate_order() {
     assert_eq!(offers.len(), 1);
     assert_eq!(offers[0].gate, m.mint_gate(&node));
     assert_eq!(offers[0].gate.reason.as_deref(), Some(OTHER_CARDS_WAIT));
+}
+
+// ---- step 4 before Mint: the summary and the refusal's lead (walk-2 PR 3) --
+
+/// `Dating::Live` at the plan's dating tip (327,424 / 1,792,634,352).
+const LIVE: Dating = Dating::Live(DTip {
+    height: 327_424,
+    time: 1_792_634_352,
+});
+
+#[test]
+fn mint_summary_example() {
+    use create::cards::CardLine;
+    use create::summary::{KeyKind, SummaryRow};
+    let row = |seat: &str, seed: &str, held: &str, key: &str, kind: KeyKind| SummaryRow {
+        seat: seat.to_owned(),
+        seed: seed.to_owned(),
+        held_by: held.to_owned(),
+        key_record: key.to_owned(),
+        key_kind: kind,
+    };
+    let api = Recorder::default();
+    let mut m = example();
+    let s = m.mint_summary(Dating::Unknown).expect("before Minted");
+    assert_eq!(s.title, "Owner and heir");
+    assert_eq!(
+        s.lines,
+        [
+            CardLine {
+                text: "You: any time".to_owned(),
+                heir: false
+            },
+            CardLine {
+                text: "Your heir: from block 1,260,000".to_owned(),
+                heir: true
+            }
+        ]
+    );
+    assert_eq!(
+        s.rows,
+        [
+            row("Owner", "B", "Ann", "9a6a2580", KeyKind::Fingerprint),
+            row("Heir", "P", "Ben", "5d388376", KeyKind::Fingerprint)
+        ]
+    );
+    assert_eq!(s.heirs, ["Ben's card: sealed in a bag in their kit"]);
+    assert_eq!(
+        s.kits,
+        "Mint makes one card (mr1) and the kit notes of each person at step 2: 2 kits."
+    );
+    assert_eq!(
+        s.copy_text,
+        "What Mint makes\nOwner and heir\nYou: any time\nYour heir: from block 1,260,000\nOwner: \
+         seed B; held by Ann; key record 9a6a2580\nHeir: seed P; held by Ben; key record \
+         5d388376\nBen's card: sealed in a bag in their kit\nMint makes one card (mr1) and the \
+         kit notes of each person at step 2: 2 kits."
+    );
+    assert_eq!(
+        m.mint_summary(LIVE).unwrap().lines[1].text,
+        "Your heir: from block 1,260,000, about Oct 2042"
+    );
+    let keys: Vec<(String, KeyKind)> = owner_heir()
+        .mint_summary(Dating::Unknown)
+        .unwrap()
+        .rows
+        .into_iter()
+        .map(|r| (r.key_record, r.key_kind))
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            ("not yet".to_owned(), KeyKind::NotYet),
+            ("not yet".to_owned(), KeyKind::NotYet)
+        ]
+    );
+    let (mut node, sc) = connected(100);
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.minted().is_some());
+    let calls = api.calls().len();
+    assert_eq!(m.mint_summary(Dating::Unknown), None, "not while Minted");
+    let ben = m.participants()[1];
+    m.set_name(ben, "Bo");
+    let s = m.mint_summary(Dating::Unknown).expect("the card cleared");
+    assert_eq!(s.heirs, ["Bo's card: sealed in a bag in their kit"]);
+    assert_eq!(api.calls().len(), calls, "mint_summary makes no call");
+}
+
+#[test]
+fn mint_summary_key_record_cell() {
+    use create::summary::{KeyKind, key_record_cell};
+    let cell = |r: Option<&str>| key_record_cell(r);
+    let fp = |s: &str| (s.to_owned(), KeyKind::Fingerprint);
+    let entered = ("entered (mr reads it at Mint)".to_owned(), KeyKind::Entered);
+    assert_eq!(
+        cell(Some("[9a6a2580/270028h/1h/0h]tpubDCCa6we…")),
+        fp("9a6a2580")
+    );
+    assert_eq!(cell(Some("[9A6A2580]tpubDCCa6we…")), fp("9a6a2580"));
+    assert_eq!(cell(Some("[9a6a258/270028h]tpubDCCa6we…")), entered);
+    assert_eq!(cell(Some("[9a6a25801/270028h]tpubDCCa6we…")), entered);
+    assert_eq!(cell(Some("[9g6a2580/270028h]tpubDCCa6we…")), entered);
+    assert_eq!(cell(Some("tpubDCCa6we…")), entered);
+    assert_eq!(
+        cell(Some("MK1 QXYZ")),
+        ("mk1 plate".to_owned(), KeyKind::Mk1Plate)
+    );
+    assert_eq!(
+        cell(Some("mk1qxyz")),
+        ("mk1 plate".to_owned(), KeyKind::Mk1Plate)
+    );
+    assert_eq!(cell(None), ("not yet".to_owned(), KeyKind::NotYet));
+    // Through the model.
+    let first = |m: &CreateModel| {
+        let r = &m.mint_summary(Dating::Unknown).unwrap().rows[0];
+        (r.key_record.clone(), r.key_kind)
+    };
+    let mut m = owner_heir();
+    m.edit_key(
+        0,
+        &format!("vpub{}", &REC0[REC0.find("]tpub").unwrap() + 5..]),
+    );
+    assert!(m.key_field(0).refusal().is_some(), "the vpub key refused");
+    assert_eq!(first(&m), ("not yet".to_owned(), KeyKind::NotYet));
+    m.edit_key(0, PLATE0);
+    assert_eq!(first(&m), ("mk1 plate".to_owned(), KeyKind::Mk1Plate));
+}
+
+#[test]
+fn mint_summary_heir_modes() {
+    let heirs = |m: &CreateModel| m.mint_summary(Dating::Unknown).unwrap().heirs;
+    let mut m = example();
+    let ben = m.participants()[1];
+    let eve = m.add_participant();
+    m.set_role(eve, Role::Helper);
+    m.set_name(eve, "Eve");
+    m.set_heir_card(ben, HeirCard::Executor(Some(eve)));
+    assert_eq!(heirs(&m), ["Ben's card: kept by Eve"]);
+    assert_eq!(
+        m.mint_summary(Dating::Unknown).unwrap().kits,
+        "Mint makes one card (mr1) and the kit notes of each person at step 2: 3 kits."
+    );
+    m.set_heir_card(ben, HeirCard::Open);
+    assert_eq!(heirs(&m), ["Ben's card: open in their kit"]);
+    m.set_heir_card(ben, HeirCard::Executor(Some(eve)));
+    m.set_role(eve, Role::Cosigner);
+    assert_eq!(
+        heirs(&m),
+        ["Ben's card: no way of keeping it is chosen (step 2)"],
+        "a mode naming a row no longer an Executor"
+    );
+    m.remove_participant(eve);
+    assert_eq!(
+        heirs(&m),
+        ["Ben's card: no way of keeping it is chosen (step 2)"],
+        "a mode naming a removed row"
+    );
+    m.set_heir_card(ben, HeirCard::Executor(None));
+    assert_eq!(
+        heirs(&m),
+        ["Ben's card: no way of keeping it is chosen (step 2)"],
+        "D24-E34 (6): a mode naming no row"
+    );
+    // One row: no heir line, "1 kit".
+    let mut one = CreateModel::new();
+    assert!(one.choose_preset("owner-heir"));
+    let a = one.participants()[0];
+    one.set_name(a, "Ann");
+    one.toggle_kit_letter(a, 'B');
+    one.toggle_kit_letter(a, 'P');
+    assert!(one.choose_seat_seed(0, 'B'));
+    assert!(one.choose_seat_seed(1, 'P'));
+    let s = one.mint_summary(Dating::Unknown).unwrap();
+    assert!(s.heirs.is_empty(), "{:?}", s.heirs);
+    assert_eq!(
+        s.kits,
+        "Mint makes one card (mr1) and the kit notes of each person at step 2: 1 kit."
+    );
+}
+
+/// `refusal::lead_of` on a code 1 panel whose failure line is `mr: <l>`.
+fn lead_on(m: &CreateModel, failure_lines: &[&str]) -> Option<create::refusal::Lead> {
+    let err: String = failure_lines.iter().map(|l| format!("mr: {l}\n")).collect();
+    create::refusal::lead_of(m, &Shown::new(1, Panel::new("", "", &err)))
+}
+
+const LEAD_ROW1: &str = "mr refused to mint this card. Owner, Heir: the key record is not at \
+the seat's path. Export each again from its seed's hardware wallet, at the path step 3 shows for \
+its seat, and paste it there.";
+const LEAD_ROW3_LINE: &str = "seats @0 and @1: equal master fingerprints need one letter, not B \
+and C";
+const LEAD_ROW3: &str = "mr refused to mint this card. The key records for Owner and Heir come \
+from one seed (they have the same master fingerprint), but step 2 gives the two seats different \
+seeds, B and C. Paste each seat's key record from the hardware wallet that holds that seat's own \
+seed. If one seed is meant to fill both seats, choose it for both at step 2 (Advanced).";
+const LEAD_ROW5_LINE: &str = "seats @0 and @1 hold one seed (equal master fingerprints) inside \
+one `thresh`: one seed then supplies several of the signatures the path requires, so the quorum \
+is weaker than it looks; pass `--same-seed` to accept";
+const LEAD_ROW5: &str = "mr refused to mint this card. One seed fills Owner and Heir, which sign \
+together, so the quorum is weaker than it looks. Choose another seed for one of them at step 2, \
+or, in Advanced, tick `--same-seed` above to accept it.";
+
+#[test]
+fn mint_refusal_lead() {
+    let m = example();
+    let lead = |lines: &[&str]| lead_on(&m, lines).map(|l| (l.text.clone(), l.step, l.reason()));
+    let at = |text: &str, step: u8| {
+        Some((
+            text.to_owned(),
+            Some(step),
+            format!("Correct it at step {step}, then press Mint again."),
+        ))
+    };
+    assert_eq!(
+        lead(&[
+            "seat @0: record 1 is at m/270028'/1'/1', not at this seat's path m/270028'/1'/0'; \
+             seat @1: record 2 is at m/270028'/1'/0', not at this seat's path m/270028'/1'/1'; \
+             see \"If a seat's key is in doubt\" in `mr --help`"
+        ]),
+        at(LEAD_ROW1, 3),
+        "row 1, both seats"
+    );
+    assert_eq!(
+        lead(&[
+            "seat @1: record 2 is at m/270028'/1'/0', not at this seat's path m/270028'/1'/1'; \
+             it is the same key as typed @0's: one key fills one seat; give each seat its own \
+             key; see …"
+        ]),
+        at(
+            "mr refused to mint this card. Heir: the key record is not at the seat's path. \
+             Export each again from its seed's hardware wallet, at the path step 3 shows for its \
+             seat, and paste it there.",
+            3
+        ),
+        "row 1, the clauses that begin `seat @<i>: ` only"
+    );
+    assert_eq!(lead(&[LEAD_ROW3_LINE]), at(LEAD_ROW3, 3), "row 2");
+    assert_eq!(
+        lead(&[
+            "seat @0 and seat @1 are two different seeds with letter B: make a new seed for one \
+             of them with a free letter; an heir holding both could not tell them apart"
+        ]),
+        at(
+            "mr refused to mint this card. Owner and Heir both have seed B at step 2, but their \
+             key records come from two different seeds. Choose another seed for one of them at \
+             step 2.",
+            2
+        ),
+        "row 3"
+    );
+    assert_eq!(lead(&[LEAD_ROW5_LINE]), at(LEAD_ROW5, 2), "row 4");
+    assert_eq!(
+        lead(&[
+            "role heir1 lists seed O, which no seat of this card uses and no bundle entry names; \
+             the seats of this card use letters B, P: …"
+        ]),
+        at(
+            "mr refused to mint this card. Ben (heir1)'s kit lists seed O, but no seat uses seed \
+             O. Choose seed O for a seat at step 2, or untick it.",
+            2
+        ),
+        "row 5"
+    );
+    let none = Some((
+        "mr refused to mint this card.".to_owned(),
+        None,
+        "mr refused: correct what its text names, then try again.".to_owned(),
+    ));
+    assert_eq!(lead(&["create refused (constructed)"]), none, "no row");
+    assert_eq!(
+        lead(&["seat @5: record 1 is at m/270028'/1'/1', not at this seat's path m/270028'/1'/5'"]),
+        none,
+        "a seat this setup does not have"
+    );
+    assert_eq!(
+        lead(&["role heir9 lists seed O, which no seat of this card uses"]),
+        none,
+        "a token this setup does not have"
+    );
+    assert_eq!(
+        lead(&["create refused (constructed)", LEAD_ROW3_LINE]),
+        at(LEAD_ROW3, 3),
+        "the first matching line"
+    );
+    assert_eq!(
+        lead(&[LEAD_ROW5_LINE, LEAD_ROW3_LINE]),
+        at(LEAD_ROW5, 2),
+        "the first matching line, not the last"
+    );
+    let usage = Shown::new(2, Panel::new("", "", &format!("mr: {LEAD_ROW3_LINE}\n")));
+    assert!(create::refusal::lead_of(&m, &usage).is_none(), "code 2");
+}
+
+#[test]
+fn mint_refusal_lead_on_mint() {
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = owner_heir();
+    m.edit_key(0, REC1.trim_start_matches("@1="));
+    m.edit_key(1, REC0.trim_start_matches("@0="));
+    mint(&mut m, &mut node, &sc, &api);
+    let l = create::refusal::lead_of(&m, m.mint_shown().expect("refused")).expect("a lead");
+    assert!(
+        l.text.starts_with(
+            "mr refused to mint this card. Owner, Heir: the key record is not at the seat's path."
+        ),
+        "{}",
+        l.text
+    );
+    assert_eq!(l.step, Some(3));
+    let same = "mr refused to mint this card. One seed fills Key 1 of 3 and Key 2 of 3, which \
+                sign together, so the quorum is weaker than it looks. Choose another seed for one \
+                of them at step 2, or, in Advanced, tick `--same-seed` above to accept it.";
+    let mut m = same_seed_fixture("2of3-heir");
+    mint(&mut m, &mut node, &sc, &api);
+    let l = create::refusal::lead_of(&m, m.mint_shown().expect("refused")).expect("a lead");
+    assert_eq!((l.text.as_str(), l.step), (same, Some(2)), "first Mint");
+    tick_at(&mut m, Consent::SameSeed, &mut node, &sc, &api, TIP);
+    assert!(m.minted().is_some());
+    m.untick_consent(Consent::SameSeed);
+    mint(&mut m, &mut node, &sc, &api);
+    let r = m.refused().expect("This Mint was refused");
+    let l = create::refusal::lead_of(&m, r).expect("a lead on the re-Mint");
+    assert_eq!((l.text.as_str(), l.step), (same, Some(2)), "re-Mint");
+    assert!(m.minted().is_some(), "the card kept");
+}
+
+/// Coordinator-added (Brian 2026-10-23, plan r1 M-4): any step 1 change also
+/// clears a refused Mint's result, as it clears the card and a re-Mint's
+/// refusal.
+#[test]
+fn create_step1_change_clears_shown() {
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let refused = |m: &mut CreateModel, node: &mut Node| {
+        api.fake(Fake::Refused("create refused (constructed)"));
+        mint(m, node, &sc, &api);
+        assert!(m.mint_shown().is_some(), "refused");
+    };
+    let mut m = example();
+    refused(&mut m, &mut node);
+    assert!(m.choose_preset("2of3-heir"));
+    assert_eq!(m.mint_shown(), None, "a preset change clears it");
+    let mut m = same_seed_fixture("2of3-heir");
+    refused(&mut m, &mut node);
+    assert!(m.choose_slot_table(SlotTable::Classic));
+    assert_eq!(m.mint_shown(), None, "a slot table change clears it");
+    let mut m = same_seed_fixture("2of3-heir-tr");
+    refused(&mut m, &mut node);
+    m.set_level(Level::Guided);
+    assert_eq!(m.preset(), Some("2of3-heir"));
+    assert_eq!(
+        m.mint_shown(),
+        None,
+        "Advanced to Guided changing the preset clears it"
+    );
 }
 
 #[test]
@@ -1800,7 +2272,9 @@ fn create_action_bar() {
     assert!(m.open_step(5));
     let bar = m.action_bar(&node);
     assert_eq!(bar.back, Some(btn("Back to Check and mint", Some(4), true)));
-    assert_eq!(bar.primary, None);
+    // Walk-2 PR 3 (D24-E28, R-7): step 5's primary is step 4's Save.
+    assert_eq!(bar.primary, Some(btn("Save as text file…", None, true)));
+    assert_eq!(bar.reason, None);
     assert_eq!(bar.mint_secondary, None);
 }
 
@@ -1894,21 +2368,162 @@ fn step1_preset_cards() {
     assert!(m.choose_preset("2of3-heir"));
     let chosen: Vec<bool> = m.preset_cards(no).into_iter().map(|(_, s)| s).collect();
     assert_eq!(chosen, [false, false, true, false, false, false]);
+    // Walk-2 PR 3 [D24-E20]: mr's description is no longer part of the
+    // card, nor of its spoken description.
     assert_eq!(
         preset_card("owner-heir", no).unwrap().spoken,
         "One seed for you, one for your heir. Simple, and a good first setup.\nYou: any \
-         time\nYour heir: from block 1,260,000\nthe owner spends any time, the heir after the \
-         epoch deadline"
+         time\nYour heir: from block 1,260,000"
     );
     assert_eq!(
         preset_card("3of5-2heirs", no).unwrap().spoken,
         "Five key holders, and two heirs with different waits.\nAny 3 of 5 keys: any \
          time\nHeir 1 alone: 409 days after each deposit\nHeir 2 alone: from block \
          1,260,000\nHeir 1's wait starts again with each deposit: the key holders must move \
-         each deposit within 409 days, or heir 1 can spend it.\n3-of-5, or heir 1 after \
-         older(65535) (per UTXO: the quorum refreshes each within about 410 days), or heir 2 \
-         after the deadline"
+         each deposit within 409 days, or heir 1 can spend it."
     );
+}
+
+/// §8.3 "Step 1's details" [D24-E34 (1)]: heir 1's sentence, `<W>` filled.
+const HEIR1_SENTENCE: &str = "Heir 1's wait is 65,535 blocks (`older(65535)`): \"409 days\" as \
+Refugium writes it, rounded down, and \"about 410 days\" as mr writes it; at 9 minutes per block \
+it is 409.6 days.";
+
+#[test]
+fn step1_details_lines() {
+    use mr_codec::app::create::TEMPLATE_PRESETS;
+    let mut m = CreateModel::new();
+    assert_eq!(
+        m.step1_details(),
+        [
+            "owner-heir: the owner spends any time, the heir after the epoch deadline",
+            "2of3-heir: 2-of-3, or the heir after the deadline",
+            "3of5-2heirs: 3-of-5, or heir 1 after older(65535) (per UTXO: the quorum refreshes \
+             each within about 410 days), or heir 2 after the deadline",
+            HEIR1_SENTENCE,
+        ],
+        "Guided: one line per offered preset, then heir 1's sentence"
+    );
+    m.set_level(Level::Advanced);
+    let d = m.step1_details();
+    assert_eq!(d.len(), 7, "Advanced: six presets and the sentence: {d:?}");
+    let order = [
+        "owner-heir",
+        "owner-heir-tr",
+        "2of3-heir",
+        "2of3-heir-tr",
+        "3of5-2heirs",
+        "3of5-2heirs-tr",
+    ];
+    for (i, name) in order.iter().enumerate() {
+        let (_, _, desc) = TEMPLATE_PRESETS.iter().find(|(n, _, _)| n == name).unwrap();
+        assert_eq!(d[i], format!("{name}: {desc}"), "line {i}");
+    }
+    assert_eq!(d[6], HEIR1_SENTENCE, "the sentence last, as written");
+    assert!(
+        !d[6].contains("§5.4"),
+        "the spec's cross-reference is not shown"
+    );
+}
+
+#[test]
+fn create_disclosures_state() {
+    use create::Disclosure;
+    let every = || {
+        [
+            Disclosure::Step1,
+            Disclosure::Step3,
+            Disclosure::Step4Result,
+            Disclosure::Minted,
+            Disclosure::Refused,
+            Disclosure::KitNotes("creator".to_owned()),
+            Disclosure::Checklist,
+            Disclosure::OtherLines,
+        ]
+    };
+    let mut m = CreateModel::new();
+    for d in every() {
+        assert!(!m.details_open(&d), "{d:?} closed at start");
+    }
+    m.toggle_details(Disclosure::Step3);
+    for d in every() {
+        assert_eq!(
+            m.details_open(&d),
+            d == Disclosure::Step3,
+            "{d:?}: its own state"
+        );
+    }
+    m.toggle_details(Disclosure::Step3);
+    assert!(!m.details_open(&Disclosure::Step3), "pressed again: closed");
+    // Kept across a step 1 change and a step opened again.
+    m.toggle_details(Disclosure::Step3);
+    m.toggle_details(Disclosure::Minted);
+    assert!(m.choose_preset("2of3-heir"));
+    assert!(m.open_step(1));
+    assert!(m.details_open(&Disclosure::Step3), "Step3 kept");
+    assert!(m.details_open(&Disclosure::Minted), "Minted kept");
+
+    // Kept while its content changes: a cleared card and a new Mint.
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = example();
+    m.toggle_details(Disclosure::Minted);
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.minted().is_some());
+    let ben = m.participants()[1];
+    m.set_name(ben, "Bo");
+    assert!(m.minted().is_none(), "the card cleared");
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.minted().is_some());
+    assert!(
+        m.details_open(&Disclosure::Minted),
+        "Minted kept through a re-Mint"
+    );
+
+    // R-1: a kit's notes keep their state by the kit's token.
+    m.toggle_details(Disclosure::KitNotes("heir1".to_owned()));
+    let eve = m.add_participant();
+    m.set_role(eve, Role::Helper);
+    m.set_name(eve, "Eve");
+    m.set_heir_card(ben, HeirCard::Executor(Some(eve)));
+    m.edit_key(0, REC0);
+    m.edit_key(1, REC1);
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.minted().is_some(), "the executor setup mints");
+    assert!(
+        m.details_open(&Disclosure::KitNotes("heir1".to_owned())),
+        "heir1's notes kept"
+    );
+    assert!(
+        !m.details_open(&Disclosure::KitNotes("helper1".to_owned())),
+        "a new kit starts closed"
+    );
+
+    // R-2: a toggle is no change and makes no call.
+    let calls = api.calls().len();
+    m.toggle_details(Disclosure::Minted);
+    m.toggle_details(Disclosure::Step1);
+    assert!(m.minted().is_some(), "a toggle keeps the card");
+    assert!(m.step_open(5));
+    assert_eq!(api.calls().len(), calls, "no api::create call");
+
+    // R-2: a toggle while a Mint runs is no changed input.
+    let (mut node, sc) = connected(100);
+    let mut m = example();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        tip_reply(TIP.blocks, TIP.mediantime),
+    );
+    let call = m.begin_mint(&mut node).unwrap();
+    m.toggle_details(Disclosure::Step1);
+    let mut core = sc.clone();
+    let done = big(|| create::run_mint(call, &mut core, &CLOCK, &api));
+    m.finish_mint(&mut node, done);
+    assert!(
+        m.minted().is_some(),
+        "the Mint's result is not dropped as a changed input"
+    );
+    assert!(m.details_open(&Disclosure::Step1));
 }
 
 #[test]
@@ -1947,18 +2562,16 @@ fn create_step3_path_line() {
     assert_eq!(calls[0].height, Some(100));
     assert_eq!(calls[0].time, Some(TIP_TIME));
     match m.path_line(&node) {
-        PathLine::Paths {
-            heading,
-            line,
-            legend,
-        } => {
-            assert_eq!(heading, "Export each seat's key at this path");
+        PathLine::Paths { line, legend, .. } => {
             assert!(
                 line.starts_with("mr: create needs a key for every seat:"),
                 "{line}"
             );
             assert!(line.contains("typed @0 at m/270028'/1'/0', typed @1 at m/270028'/1'/1'"));
-            assert_eq!(legend, ["`--keys` is the field Plates and key records."]);
+            assert_eq!(
+                legend,
+                ["`--keys` is the Key record field of each seat at step 3."]
+            );
         }
         other => panic!("{other:?}"),
     }
@@ -2436,11 +3049,6 @@ fn create_step4_minted() {
     assert!(texts.contains(&"set id: c28a084c0fcb06a1"));
     assert!(texts.contains(&"closing checklist:"));
     assert!(texts.contains(&"card:"));
-    assert_eq!(
-        create::MINTED_TEXT,
-        "This card and its kit notes exist only on this screen. Save them, print them or write \
-         them down before you close Refugium."
-    );
     assert_eq!(create::SAVE_LABEL, "Save as text file…");
     assert_eq!(create::PRINT_LABEL, "Print…");
     assert!(m.mint_shown().is_none(), "no refusal state");
@@ -2454,12 +3062,19 @@ fn create_step4_typed_letter_amber() {
     let mut m = example();
     mint(&mut m, &mut node, &sc, &api);
     let v = m.minted().unwrap();
-    assert_eq!(v.amber.len(), 2, "{:?}", v.amber);
-    assert!(v.amber[0].starts_with("seat 0: letter B typed, not checked against a seed"));
-    assert!(v.amber[1].starts_with("seat 1: letter P typed, not checked against a seed"));
-    // Each is a stdout line, repeated: it is in the panel too.
-    for a in &v.amber {
-        assert!(v.panel.lines().iter().any(|l| &l.text == a));
+    // Walk-2 PR 3 [D24-E27]: mr's seat lines are to-dos, not amber.
+    let todo = m.todo();
+    assert_eq!(todo[1], TODO_ANN, "{todo:?}");
+    assert_eq!(todo[2], TODO_BEN, "{todo:?}");
+    // mr's two seat lines are still in the panel.
+    for start in [
+        "seat 0: letter B typed, not checked against a seed",
+        "seat 1: letter P typed, not checked against a seed",
+    ] {
+        assert!(
+            v.panel.lines().iter().any(|l| l.text.starts_with(start)),
+            "{start}"
+        );
     }
 }
 
@@ -2471,9 +3086,9 @@ fn create_step4_save_text_file() {
     let mut m = example();
     assert_eq!(m.save_text(), None, "nothing to save before Minted");
     mint(&mut m, &mut node, &sc, &api);
-    // The dialog starts at kit-notes.txt in the home directory.
-    let path = m.save_dialog_path(&home);
-    assert_eq!(path, home.join("kit-notes.txt"));
+    // The dialog starts at kit-notes-<set id>.txt in the home directory.
+    let path = m.save_dialog_path(&home).expect("a card to save");
+    assert_eq!(path, home.join("kit-notes-c28a084c0fcb06a1.txt"));
     // Save writes the panel's lines, in order, as UTF-8.
     let want: String = m
         .minted()
@@ -2507,6 +3122,290 @@ fn create_step4_save_text_file() {
     assert!(m.needs_close_question());
     assert_eq!(m.save(&path, true), SaveResult::Saved);
     assert!(!m.needs_close_question());
+}
+
+// ---- the Minted section's model (walk-2 PR 3, D24-E27) ------------------------
+
+const TODO_SAVE_LINE: &str = "Save the card and its kit notes (Keep a copy, below): until you \
+do, they exist only on this screen.";
+const TODO_ANN: &str = "Ann: check Owner (seed B) with your own seed, on your own offline \
+computer. The command is in mr's text (Show details, below) and in step 5's closing checklist.";
+const TODO_BEN: &str = "Ben: check Heir (seed P) with your own seed, on your own offline \
+computer. The command is in mr's text (Show details, below) and in step 5's closing checklist.";
+const TODO_ENGRAVE_LINE: &str = "Engrave the card and each kit's plates, and do every item of \
+the closing checklist: step 5 shows both.";
+
+#[test]
+fn minted_set_line_and_tip() {
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = example();
+    mint_at(&mut m, &mut node, &sc, &api, TIP);
+    let v = m.minted().expect("Minted");
+    assert_eq!(v.set_line, "Set c28a084c0fcb06a1, minted at block 324,700.");
+    assert_eq!(
+        v.who_can_spend,
+        [
+            "You: any time (Owner)",
+            "Your heir: from block 1,260,000, about Oct 2042 (Heir)"
+        ],
+        "dated at the Mint's tip, not the session tip at height 100"
+    );
+    let second = Tip {
+        blocks: 324_800,
+        mediantime: 1_791_045_704,
+    };
+    mint_at(&mut m, &mut node, &sc, &api, second);
+    let v = m.minted().unwrap();
+    assert_eq!(v.set_id, "c28a084c0fcb06a1", "the same card");
+    assert_eq!(v.set_line, "Set c28a084c0fcb06a1, minted at block 324,800.");
+    let who = v.who_can_spend.clone();
+    let todo = m.todo();
+    api.fake(Fake::Refused("x"));
+    mint_at(
+        &mut m,
+        &mut node,
+        &sc,
+        &api,
+        Tip {
+            blocks: 324_900,
+            mediantime: 1_791_105_704,
+        },
+    );
+    assert!(m.refused().is_some(), "This Mint was refused");
+    let v = m.minted().unwrap();
+    assert_eq!(
+        v.set_line, "Set c28a084c0fcb06a1, minted at block 324,800.",
+        "a refused Mint keeps the card's tip"
+    );
+    assert_eq!(v.who_can_spend, who);
+    assert_eq!(m.todo(), todo);
+}
+
+#[test]
+fn minted_who_can_spend_rule() {
+    use create::minted::who_can_spend;
+    assert_eq!(
+        who_can_spend("owner-heir", LIVE),
+        [
+            "You: any time (Owner)",
+            "Your heir: from block 1,260,000, about Oct 2042 (Heir)"
+        ]
+    );
+    assert_eq!(
+        who_can_spend("2of3-heir", Dating::Unknown),
+        [
+            "Any 2 of 3 keys: any time (Key 1 of 3, Key 2 of 3, Key 3 of 3)",
+            "Your heir: from block 1,260,000 (Heir)"
+        ]
+    );
+    assert_eq!(
+        who_can_spend("3of5-2heirs", Dating::Unknown),
+        [
+            "Any 3 of 5 keys: any time (Key 1 of 5, Key 2 of 5, Key 3 of 5, Key 4 of 5, Key 5 of \
+             5)",
+            "Heir 1 alone: 409 days after each deposit (Heir 1)",
+            "Heir 2 alone: from block 1,260,000 (Heir 2)"
+        ]
+    );
+    assert_eq!(
+        who_can_spend("owner-heir-tr", LIVE),
+        who_can_spend("owner-heir", LIVE),
+        "a -tr form as its wsh form"
+    );
+}
+
+#[test]
+fn minted_todo_list() {
+    use create::minted::todo_line;
+    let home = scratch("todo");
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = example();
+    mint(&mut m, &mut node, &sc, &api);
+    assert_eq!(
+        m.todo(),
+        [TODO_SAVE_LINE, TODO_ANN, TODO_BEN, TODO_ENGRAVE_LINE]
+    );
+    assert_eq!(m.save(&home.join("t.txt"), false), SaveResult::Saved);
+    assert_eq!(
+        m.todo(),
+        [TODO_ANN, TODO_BEN, TODO_ENGRAVE_LINE],
+        "the save line goes"
+    );
+    let names = ["Owner".to_owned(), "Heir".to_owned()];
+    let ann_ben = |l: char| {
+        if l == 'B' {
+            "Ann, Ben".to_owned()
+        } else {
+            String::new()
+        }
+    };
+    let nobody = |_: char| String::new();
+    let seat0 = "seat 0: letter B typed, not checked against a seed (block `avoid` … `cable`): …";
+    assert_eq!(
+        todo_line(seat0, &names, &ann_ben),
+        "Ann, Ben: check Owner (seed B) with your own seed, on your own offline computer. The \
+         command is in mr's text (Show details, below) and in step 5's closing checklist."
+    );
+    let checked = "seat 0: letter B typed, checked";
+    assert_eq!(todo_line(checked, &names, &ann_ben), checked);
+    let seat5 = "seat 5: letter B typed, not checked against a seed (block `avoid` … `cable`): …";
+    assert_eq!(
+        todo_line(seat5, &names, &ann_ben),
+        seat5,
+        "D24-E34 (7): no such seat"
+    );
+    assert_eq!(
+        todo_line(seat0, &names, &nobody),
+        seat0,
+        "D24-E34 (7): no kit holds B"
+    );
+}
+
+#[test]
+fn minted_warnings_set_end() {
+    use create::minted::is_set_end;
+    let one = "warning: slot 0 ends at epoch 7,610 (height 499,988,960, ≈ after the year 9999)";
+    assert!(is_set_end(one));
+    assert!(is_set_end(
+        "warning: slots 0-16 end at epoch 7,610 (height 499,988,960, ≈ after the year 9999)"
+    ));
+    assert!(!is_set_end(
+        "warning: slot 0 ends at epoch 7,610 (height 499,988,960, ≈ after the year 2099)"
+    ));
+    assert!(!is_set_end(&format!("{one} (again)")));
+    assert!(!is_set_end("warning: key @0 alone spends now"));
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = example();
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(
+        m.minted().unwrap().warnings.is_empty(),
+        "{:?}",
+        m.minted().unwrap().warnings
+    );
+    let mut m = example();
+    m.set_level(Level::Advanced);
+    assert!(m.choose_slot_table(SlotTable::Classic));
+    m.edit_key(0, REC0);
+    m.edit_key(1, REC1);
+    mint(&mut m, &mut node, &sc, &api);
+    let w = &m.minted().expect("Minted with classic").warnings;
+    assert_eq!(w.len(), 1, "{w:?}");
+    assert!(
+        w[0].starts_with("warning: `--preset classic` repeats rows on this template:"),
+        "{w:?}"
+    );
+}
+
+#[test]
+fn minted_placeholder_legend() {
+    use create::minted::placeholder_legend;
+    use create::{PLACEHOLDER_INTRO, PLACEHOLDER_LINES};
+    let line = |word: &str| {
+        PLACEHOLDER_LINES
+            .iter()
+            .find(|(words, _)| words.contains(&word))
+            .map(|(_, l)| *l)
+            .unwrap()
+    };
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = example();
+    mint(&mut m, &mut node, &sc, &api);
+    let v = m.minted().unwrap();
+    let want: Vec<&str> = std::iter::once(PLACEHOLDER_INTRO)
+        .chain(
+            [
+                "MR1_CARD",
+                "NEW_CARD",
+                "SEEDS",
+                "THEIR_KIT_PLATES",
+                "KEY_1",
+                "THEIR_KIT_SEAT_CHECKS",
+                "THEIR_KIT_SEAT_LINES",
+                "XPUB",
+                "LANGUAGE",
+                "HEIGHT",
+                "LEAD",
+            ]
+            .map(line),
+        )
+        .collect();
+    assert_eq!(placeholder_legend(&v.panel.copy_all()), want);
+    assert_eq!(v.placeholders, want);
+    assert_eq!(
+        placeholder_legend("run MR1_CARD now"),
+        [PLACEHOLDER_INTRO, line("MR1_CARD")]
+    );
+    assert_eq!(
+        placeholder_legend("LEAD then MR1_CARD"),
+        [PLACEHOLDER_INTRO, line("MR1_CARD"), line("LEAD")],
+        "the legend's order"
+    );
+    for none in ["MR1_CARDS", "XMR1_CARD", "the lead", "", "KEY_3"] {
+        assert!(placeholder_legend(none).is_empty(), "{none:?}");
+    }
+    assert_eq!(
+        placeholder_legend("EXECUTOR_KIT_SEAT_CHECKS"),
+        [PLACEHOLDER_INTRO, line("EXECUTOR_KIT_PLATES")]
+    );
+    assert_eq!(placeholder_legend("FP"), [PLACEHOLDER_INTRO, line("XPUB")]);
+}
+
+#[test]
+fn minted_save_name_and_saved_to() {
+    let home = scratch("saved-to");
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = example();
+    assert_eq!(m.save_dialog_path(&home), None, "no card");
+    mint(&mut m, &mut node, &sc, &api);
+    assert_eq!(
+        m.save_dialog_path(&home),
+        Some(home.join("kit-notes-c28a084c0fcb06a1.txt"))
+    );
+    assert_eq!(m.saved_to(), None, "before a save");
+    let a = home.join("a.txt");
+    assert_eq!(m.save(&a, false), SaveResult::Saved);
+    assert_eq!(m.saved_to(), Some(format!("Saved to {}.", a.display())));
+    let b = home.join("b.txt");
+    assert_eq!(m.save(&b, false), SaveResult::Saved);
+    let saved_b = Some(format!("Saved to {}.", b.display()));
+    assert_eq!(m.saved_to(), saved_b, "a later save replaces its path");
+    mint_at(&mut m, &mut node, &sc, &api, TIP);
+    assert_eq!(m.saved_to(), saved_b, "the same card keeps it");
+    api.fake(Fake::Refused("x"));
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.refused().is_some());
+    assert_eq!(m.saved_to(), saved_b, "a refused Mint keeps it");
+    api.fake(Fake::OtherCard);
+    mint(&mut m, &mut node, &sc, &api);
+    assert_eq!(m.saved_to(), None, "a Mint giving another card drops it");
+    assert_eq!(m.todo()[0], TODO_SAVE_LINE, "and the card is unsaved");
+    // The example's card again (another card than the fake's), saved once more,
+    // so the last check below still has a path to clear.
+    mint(&mut m, &mut node, &sc, &api);
+    let c = home.join("c.txt");
+    assert_eq!(m.save(&c, false), SaveResult::Saved);
+    assert_eq!(m.saved_to(), Some(format!("Saved to {}.", c.display())));
+    api.fake(Fake::SameSetId);
+    mint(&mut m, &mut node, &sc, &api);
+    assert_eq!(
+        m.saved_to(),
+        None,
+        "a Mint giving another card with the same set id drops it"
+    );
+    assert_eq!(m.todo()[0], TODO_SAVE_LINE, "and that card is unsaved");
+    // The example's card once more, saved again, for the last check below.
+    mint(&mut m, &mut node, &sc, &api);
+    let d = home.join("d.txt");
+    assert_eq!(m.save(&d, false), SaveResult::Saved);
+    assert_eq!(m.saved_to(), Some(format!("Saved to {}.", d.display())));
+    let ben = m.participants()[1];
+    m.set_name(ben, "Bo");
+    assert_eq!(m.saved_to(), None, "the card cleared");
 }
 
 #[test]
@@ -3025,9 +3924,17 @@ fn create_step5_kits() {
     let first = out.iter().position(|l| l.starts_with("kit ")).unwrap();
     let end = out.iter().position(|l| l == "closing checklist:").unwrap();
     let s = m.step5().unwrap();
-    assert_eq!(create::KITS_HEADING, "Kits");
-    assert_eq!(s.kits, out[first..end]);
-    assert_eq!(s.kits[0], "kit creator (creator):");
+    // Walk-2 PR 3 [D24-E28]: every kit line is in a card's notes or among
+    // mr's other plate lines.
+    for l in &out[first..end] {
+        if l.starts_with("kit ") || l.starts_with("  ") {
+            assert!(
+                s.cards.iter().any(|c| c.notes.contains(l)) || s.other_lines.contains(l),
+                "{l}"
+            );
+        }
+    }
+    assert_eq!(s.cards[0].notes[0], "kit creator (creator):");
 }
 
 #[test]
@@ -3035,7 +3942,6 @@ fn create_step5_closing_checklist() {
     let (m, out) = minted_example();
     let at = out.iter().position(|l| l == "closing checklist:").unwrap();
     let s = m.step5().unwrap();
-    assert_eq!(create::CHECKLIST_HEADING, "Closing checklist");
     assert_eq!(s.checklist[0], "closing checklist:");
     assert!(s.checklist.len() > 1);
     assert!(s.checklist[1..].iter().all(|l| l.starts_with("  ")));
@@ -3051,25 +3957,445 @@ fn create_step5_mk_encode_note() {
     let (m, _) = minted_example();
     let s = m.step5().unwrap();
     assert_eq!(
-        s.note,
+        s.mk_note,
         "Make each mk1 plate's strings with the `mk encode` command shown, on the offline \
          computer."
     );
-    assert!(
-        s.kits
+    assert!(s.cards.iter().any(|c| {
+        c.notes
             .iter()
             .any(|l| l.starts_with("kit mk1 plate for seat @0: `mk encode "))
+    }));
+}
+
+#[test]
+fn step5_bar_save_gate() {
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = same_seed_fixture("2of3-heir");
+    mint(&mut m, &mut node, &sc, &api);
+    tick_at(&mut m, Consent::SameSeed, &mut node, &sc, &api, TIP);
+    assert!(m.minted().is_some(), "minted under --same-seed");
+    assert!(m.open_step(5));
+    let primary = |m: &CreateModel, node: &Node| {
+        let bar = m.action_bar(node);
+        (
+            bar.primary.map(|b| (b.label, b.opens, b.enabled)),
+            bar.reason,
+        )
+    };
+    assert_eq!(
+        primary(&m, &node),
+        (Some(("Save as text file…".to_owned(), None, true)), None)
+    );
+    m.untick_consent(Consent::SameSeed);
+    assert_eq!(
+        primary(&m, &node),
+        (
+            Some(("Save as text file…".to_owned(), None, false)),
+            Some("Tick the consent again to save this card.".to_owned())
+        )
+    );
+    m.set_level(Level::Guided);
+    assert_eq!(m.current_step(), 5);
+    assert_eq!(
+        primary(&m, &node).1.as_deref(),
+        Some("Switch to Advanced and tick the consent again to save this card.")
+    );
+}
+
+// ---- gating -------------------------------------------------------------------
+
+// ---- step 5's model (walk-2 PR 3, D24-E28) --------------------------------------
+
+/// mr's kit block that begins with `header`: the header and every line after
+/// it that begins with two spaces, up to the first that does not.
+fn kit_block(out: &[String], header: &str) -> Vec<String> {
+    let i = out.iter().position(|l| l == header).unwrap();
+    std::iter::once(out[i].clone())
+        .chain(
+            out[i + 1..]
+                .iter()
+                .take_while(|l| l.starts_with("  "))
+                .cloned(),
+        )
+        .collect()
+}
+
+/// The one line of `out` that begins with `start`.
+fn line_from(out: &[String], start: &str) -> String {
+    let v: Vec<&String> = out.iter().filter(|l| l.starts_with(start)).collect();
+    assert_eq!(v.len(), 1, "{start}: {v:?}");
+    v[0].clone()
+}
+
+#[test]
+fn step5_kit_cards_example() {
+    use create::kits::{Tile, TileKind};
+    let tile = |kind: TileKind, mark: &str| Tile {
+        kind,
+        mark: mark.to_owned(),
+    };
+    let (m, out) = minted_example();
+    let s = m.step5().expect("step 5");
+    assert_eq!(s.total.as_deref(), Some("Plates to engrave: 6"));
+    assert_eq!(s.cards.len(), 2);
+    let ann = &s.cards[0];
+    assert_eq!(ann.token, "creator");
+    assert_eq!(ann.title, "Ann's kit");
+    assert_eq!(ann.plates, "3 plates");
+    assert_eq!(ann.role_line, "Creator · creator in mr's text");
+    assert_eq!(
+        ann.tiles,
+        [
+            tile(TileKind::Card, "◊"),
+            tile(TileKind::Seed, "B"),
+            tile(TileKind::Key, "P")
+        ]
+    );
+    assert!(!ann.sealed);
+    assert_eq!(ann.no_card_line, None);
+    assert_eq!(
+        ann.count_line,
+        "3 plates: the card; seed plate B; key plate for Heir"
+    );
+    assert!(!ann.plain);
+    let mut want = kit_block(&out, "kit creator (creator):");
+    want.push(
+        "kit creator, ms1 plate of seed B: engrave letter B as a plain label next to this ms1 \
+         plate"
+            .to_owned(),
+    );
+    want.push(line_from(
+        &out,
+        "kit creator, ms1 plate of seed B: to mint it",
+    ));
+    let mk1 = line_from(&out, "kit mk1 plate for seat @1: ");
+    assert!(mk1.ends_with("(kit creator)"), "{mk1}");
+    want.push(mk1);
+    assert_eq!(ann.notes, want, "Ann's notes");
+    assert_eq!(
+        ann.spoken,
+        "Creator · creator in mr's text\n3 plates: the card; seed plate B; key plate for Heir"
+    );
+    let ben = &s.cards[1];
+    assert_eq!(ben.title, "Ben's kit");
+    assert_eq!(ben.plates, "3 plates");
+    assert_eq!(ben.role_line, "Heir · heir1 in mr's text");
+    assert_eq!(
+        ben.tiles,
+        [
+            tile(TileKind::Card, "◊"),
+            tile(TileKind::Seed, "P"),
+            tile(TileKind::Key, "B")
+        ]
+    );
+    assert!(ben.sealed);
+    assert_eq!(
+        ben.count_line,
+        "3 plates: the card; seed plate P; key plate for Owner"
+    );
+    assert!(
+        ben.notes
+            .last()
+            .unwrap()
+            .starts_with("kit mk1 plate for seat @0: "),
+        "{:?}",
+        ben.notes.last()
+    );
+    assert_eq!(
+        ben.spoken,
+        "Heir · heir1 in mr's text\nSEALED\n3 plates: the card; seed plate P; key plate for Owner"
+    );
+    let other: Vec<&str> = s.other_lines.iter().map(String::as_str).collect();
+    assert_eq!(other.len(), 8, "{other:?}");
+    assert_eq!(other[0], "2 kit mk1 plates + 0 extra plates");
+    assert!(
+        other[1].starts_with("never store an mk1 plate"),
+        "{other:?}"
+    );
+    assert!(
+        other[2].starts_with("if this set replaces another"),
+        "{other:?}"
+    );
+    assert_eq!(other[3], "spending cost of member (0, 0):");
+    assert!(other[4..7].iter().all(|l| l.starts_with("  ")), "{other:?}");
+    assert_eq!(other[7], "the policy has 2 keys");
+    assert_eq!(s.checklist[0], "closing checklist:");
+    assert!(s.checklist.len() > 1);
+    assert_eq!(s.mk_note, create::MK_ENCODE_NOTE);
+    assert_eq!(
+        s.end_note,
+        "Create ends here in this version: engraving, the closing sitting, signer registration \
+         and the first address are not part of it."
     );
 }
 
 #[test]
-fn create_step5_token_names() {
-    let (m, _) = minted_example();
-    let s = m.step5().unwrap();
-    assert_eq!(s.tokens, ["creator: Ann", "heir1: Ben"]);
+fn step5_kit_cards_executor() {
+    use create::kits::{Tile, TileKind};
+    let tile = |kind: TileKind, mark: &str| Tile {
+        kind,
+        mark: mark.to_owned(),
+    };
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = example();
+    let ben = m.participants()[1];
+    let eve = m.add_participant();
+    m.set_role(eve, Role::Helper);
+    m.set_name(eve, "Eve");
+    m.set_heir_card(ben, HeirCard::Executor(Some(eve)));
+    m.edit_key(0, REC0);
+    m.edit_key(1, REC1);
+    mint(&mut m, &mut node, &sc, &api);
+    let s = m.step5().expect("minted");
+    assert_eq!(s.total.as_deref(), Some("Plates to engrave: 7"));
+    let [ann, ben, eve] = &s.cards[..] else {
+        panic!("{:?}", s.cards)
+    };
+    assert_eq!(ann.plates, "3 plates");
+    assert_eq!(
+        ann.count_line,
+        "3 plates: the card; seed plate B; key plate for Heir"
+    );
+    assert_eq!(ben.plates, "1 plate");
+    assert_eq!(ben.tiles, [tile(TileKind::Seed, "P")]);
+    assert!(!ben.sealed);
+    assert_eq!(
+        ben.no_card_line.as_deref(),
+        Some("The card and this heir's key plates are in Eve's kit.")
+    );
+    assert_eq!(ben.count_line, "1 plate: seed plate P");
+    assert_eq!(eve.title, "Eve's kit");
+    assert_eq!(eve.role_line, "Executor · helper1 in mr's text");
+    assert_eq!(
+        eve.tiles,
+        [
+            tile(TileKind::Card, "◊"),
+            tile(TileKind::Key, "B"),
+            tile(TileKind::Key, "P")
+        ]
+    );
+    assert_eq!(
+        eve.count_line,
+        "3 plates: the card; key plates for Owner, Heir"
+    );
+    let shared = |notes: &[String]| {
+        notes.iter().any(|l| {
+            l.starts_with("kit mk1 plate for seat @1: ")
+                && l.ends_with("(kits creator, helper1: one plate each)")
+        })
+    };
+    assert!(shared(&ann.notes), "Ann's notes: {:?}", ann.notes);
+    assert!(shared(&eve.notes), "Eve's notes: {:?}", eve.notes);
+    assert_eq!(
+        ben.spoken,
+        "Heir · heir1 in mr's text\nThe card and this heir's key plates are in Eve's kit.\n1 \
+         plate: seed plate P"
+    );
 }
 
-// ---- gating -------------------------------------------------------------------
+#[test]
+fn step5_read_kits_rules() {
+    use create::kits::{KitContext, read};
+    let ctx = KitContext {
+        titles: vec![
+            ("creator".to_owned(), "Ann".to_owned()),
+            ("heir1".to_owned(), "Ben".to_owned()),
+        ],
+        seat_names: vec!["Owner".to_owned(), "Heir".to_owned()],
+        seat_letters: vec![Some('B'), Some('P')],
+    };
+    let lines = |v: &[&str]| v.iter().map(|l| (*l).to_owned()).collect::<Vec<String>>();
+    // A kit whose token is no row's: a plain "Kit" card.
+    let k = read(
+        &lines(&[
+            "kit cosigner9 (co-signer):",
+            "  ms1 plates: seed C",
+            "  mk1 plates: none",
+            "kit cosigner9, ms1 plate of seed C: engrave letter C as a plain label next to this \
+             ms1 plate",
+            "1 kit mk1 plate + 0 extra plates",
+        ]),
+        &ctx,
+    );
+    assert_eq!(k.cards.len(), 1);
+    let c = &k.cards[0];
+    assert!(c.plain);
+    assert_eq!(c.title, "Kit");
+    assert!(c.tiles.is_empty());
+    assert_eq!(c.spoken, "", "D24-E34 (4): a plain card has no description");
+    assert_eq!(
+        c.notes,
+        lines(&[
+            "kit cosigner9 (co-signer):",
+            "  ms1 plates: seed C",
+            "  mk1 plates: none",
+            "kit cosigner9, ms1 plate of seed C: engrave letter C as a plain label next to this \
+             ms1 plate",
+        ])
+    );
+    assert_eq!(k.total, None, "no total with a plain card");
+    // No `ms1 plates:` line: plain.
+    let k = read(
+        &lines(&[
+            "kit creator (creator):",
+            "  mk1 plates: none",
+            "1 kit mk1 plate + 0 extra plates",
+        ]),
+        &ctx,
+    );
+    assert!(k.cards[0].plain);
+    // No "<k> kit mk1 plates + <e> extra plates" line: no total.
+    let k = read(
+        &lines(&[
+            "kit creator (creator):",
+            "  ms1 plates: seed B",
+            "  mk1 plates: seat @1",
+        ]),
+        &ctx,
+    );
+    assert!(!k.cards[0].plain);
+    assert_eq!(k.total, None);
+    // The total adds <e>; later lines by token, by `kit <token>: ` and by
+    // the kits a mk1 line names.
+    let k = read(
+        &lines(&[
+            "kit creator (creator):",
+            "  ms1 plates: seed B",
+            "  mk1 plates: seat @1",
+            "1 kit mk1 plate + 1 extra plate",
+            "kit creator: keep this",
+            "kit mk1 plate for seat @0: `mk encode …` (kits creator, heir1: one plate each)",
+            "the policy has 2 keys",
+        ]),
+        &ctx,
+    );
+    assert_eq!(k.total.as_deref(), Some("Plates to engrave: 4"));
+    let notes = &k.cards[0].notes;
+    assert!(
+        notes.contains(&"kit creator: keep this".to_owned()),
+        "{notes:?}"
+    );
+    assert!(
+        notes.contains(
+            &"kit mk1 plate for seat @0: `mk encode …` (kits creator, heir1: one plate each)"
+                .to_owned()
+        ),
+        "{notes:?}"
+    );
+    assert_eq!(
+        k.other_lines,
+        lines(&["1 kit mk1 plate + 1 extra plate", "the policy has 2 keys"])
+    );
+}
+
+#[test]
+fn create_pr3_texts_are_the_specs() {
+    let spec = spec_folded();
+    // §4.1.1 "\"Show details\"": step 5's disclosures "read \"Hide\" in place
+    // of \"Show\" while open", so a "Hide …" label not quoted in the spec is
+    // found as its "Show …" text.
+    // Each text is found whole, between its quotes (or backticks), so a text
+    // one character short of the spec's is not found inside it.
+    let quoted = |t: &str| {
+        let n = t
+            .split(char::is_whitespace)
+            .filter(|w| !w.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ");
+        let n = if t.ends_with(char::is_whitespace) {
+            format!("{n} ")
+        } else {
+            n
+        };
+        spec.contains(&format!("\"{n}\"")) || spec.contains(&format!("`{n}`"))
+    };
+    let found = |t: &str| {
+        quoted(t)
+            || t.strip_prefix("Hide ")
+                .is_some_and(|rest| quoted(&format!("Show {rest}")))
+    };
+    let missing: Vec<String> = create::WALK2_PR3_SPEC
+        .iter()
+        .filter(|(_, t)| t.trim().is_empty() || !found(t))
+        .map(|(at, t)| format!("{at}: {t:?}"))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "not in the spec:\n{}",
+        missing.join("\n")
+    );
+    // Every text constant plan "Names" lists for texts.rs.
+    let names = [
+        "SHOW_DETAILS",
+        "HIDE_DETAILS",
+        "STEP1_DETAILS_LINE",
+        "HEIR1_WAIT_SENTENCE",
+        "PATH_SEE_DETAILS",
+        "SUMMARY_TITLE",
+        "SUMMARY_HEADERS",
+        "KEY_NOT_YET",
+        "KEY_MK1",
+        "KEY_ENTERED",
+        "HEIR_SEALED",
+        "HEIR_OPEN",
+        "HEIR_EXECUTOR",
+        "HEIR_NO_MODE",
+        "SUMMARY_KITS",
+        "SUMMARY_COPY_SPOKEN",
+        "MINT_REFUSED",
+        "LEAD_WRONG_PATH",
+        "LEAD_ONE_SEED_TWO_LETTERS",
+        "LEAD_TWO_SEEDS_ONE_LETTER",
+        "LEAD_SAME_SEED",
+        "LEAD_UNUSED_LETTER",
+        "CORRECT_AT_STEP",
+        "MINTED_HEADLINE",
+        "SET_LINE",
+        "WHO_CAN_SPEND",
+        "TODO_TITLE",
+        "TODO_SAVE",
+        "TODO_SEAT",
+        "TODO_ENGRAVE",
+        "TODO_SPOKEN",
+        "KEEP_COPY_TITLE",
+        "KEEP_COPY_TEXT",
+        "SAVED_TO",
+        "PLACEHOLDER_INTRO",
+        "PLACEHOLDER_LINES",
+        "PLATES_TO_ENGRAVE",
+        "KIT_TITLE",
+        "KIT_PLAIN_TITLE",
+        "KIT_ROLE_LINE",
+        "SEALED_TAG",
+        "NO_CARD_LINE",
+        "SHOW_KIT_NOTES",
+        "HIDE_KIT_NOTES",
+        "CHECKLIST_SENTENCE",
+        "SHOW_CHECKLIST",
+        "HIDE_CHECKLIST",
+        "SHOW_OTHER_LINES",
+        "HIDE_OTHER_LINES",
+        "END_NOTE",
+        "TILE_KINDS",
+        "CARD_MARK",
+        "SAVE_DEFAULT_NAME",
+    ];
+    let named = |n: &str| {
+        create::WALK2_PR3_SPEC.iter().any(|(at, _)| {
+            let last = at.rsplit(' ').next().unwrap_or_default();
+            last == n || last.starts_with(&format!("{n}["))
+        })
+    };
+    let absent: Vec<&str> = names.into_iter().filter(|n| !named(n)).collect();
+    assert!(absent.is_empty(), "not in WALK2_PR3_SPEC: {absent:?}");
+    // D24-E34 (1), (2): the sentence without the spec's cross-reference,
+    // the mark a shipped face draws.
+    assert!(!create::HEIR1_WAIT_SENTENCE.contains("§5.4"));
+    assert_eq!(create::CARD_MARK, "\u{25CA}");
+}
 
 #[test]
 fn create_gating_order() {
@@ -3311,7 +4637,7 @@ fn create_network_signet() {
 
 // ---- D23-3 STOPs, decided (`design/agent-reports/gui-d23-3-stops-decided.md`) ----
 
-const KEYS_LEGEND: &str = "`--keys` is the field Plates and key records.";
+const KEYS_LEGEND: &str = "`--keys` is the Key record field of each seat at step 3.";
 
 /// STOP 1 (PROVISIONAL, option A): while the node is not Synced, a consent
 /// tick takes Mint's gate: disabled with Mint's waits text, and pressing it
@@ -3552,7 +4878,7 @@ fn stop_5_wrong_path_refusal_no_keys_legend() {
     );
     assert!(
         !s.panel()
-            .legend(LegendContext::Default)
+            .legend(LegendContext::Create)
             .contains(&KEYS_LEGEND),
         "a --keys legend line for a panel that names no --keys"
     );

@@ -295,8 +295,22 @@ fu = open(FOLLOWUPS).read() if FOLLOWUPS else ""
 if not FOLLOWUPS:
     print("not run: follow-up entries (pass --followups <path>)")
 bi = re.search(r"## walk2-pr3-build-impact\n(.*?)\n## ", fu, re.S)
-FOLLOWUPS and check(bi is not None and "- 12 [D24-E28, review r2 I-1] (owed-to-build): " in bi.group(1),
-      "FOLLOWUPS walk2-pr3-build-impact has item 12 (owed-to-build)")
+# Item 12 is owed to the build until its GREEN commit closes it (the build's
+# S10 flips each item to "closed (<sha>)"). Closed means by that GREEN, ee08048:
+# the sha is a prefix (7+ hex) of its full sha and names a commit in this repo.
+ITEM12_GREEN = "ee08048b4a18468ffb763e24d63750b6aaf2ecbb"
+item12 = re.search(r"- 12 \[D24-E28, review r2 I-1\] \((owed-to-build|closed \(([0-9a-f]{7,40})\))\): ",
+                   bi.group(1)) if bi else None
+item12_sha = item12.group(2) if item12 else None
+item12_ok = item12 is not None and (
+    item12_sha is None
+    or (ITEM12_GREEN.startswith(item12_sha)
+        and subprocess.run(["git", "cat-file", "-e", item12_sha + "^{commit}"],
+                           capture_output=True).returncode == 0))
+FOLLOWUPS and check(item12_ok,
+      "FOLLOWUPS walk2-pr3-build-impact item 12 is owed-to-build, or closed by its GREEN "
+      f"commit {ITEM12_GREEN[:7]} (a 7+ character prefix that git finds); got "
+      f"{item12.group(1) if item12 else 'no item 12'}")
 dm = re.search(r"## walk2-pr3-spec-r2-deferred-minors\n(.*?)(?:\n## |\Z)", fu, re.S)
 FOLLOWUPS and check(dm is not None and "- Status: deferred-minor" in dm.group(1)
       and all(f"\n- {k}" in dm.group(1) for k in ("M-1", "M-2", "M-3", "M-4", "N-1"))

@@ -25,8 +25,12 @@
 
 pub mod cards;
 mod keys;
+pub mod kits;
+pub mod minted;
+pub mod refusal;
 pub mod run;
 pub mod seats;
+pub mod summary;
 pub mod texts;
 
 use std::collections::BTreeSet;
@@ -209,13 +213,14 @@ impl Gate {
 pub enum PathLine {
     /// The node is not Synced, or no call has given a result yet.
     Waiting(String),
-    /// mr's path line, verbatim, under its heading, with its legend.
+    /// mr's path line, with the call's panel and its legend, shown under
+    /// step 3's "Show details" [D24-E20].
     Paths {
-        /// "Export each seat's key at this path".
-        heading: &'static str,
         /// The line beginning `mr: create needs a key for every seat:`.
         line: String,
-        /// The legend lines its text names.
+        /// The call's panel "What mr printed": every line it printed.
+        panel: Panel,
+        /// The panel's legend lines, the `Create` context's [D24-E29].
         legend: Vec<&'static str>,
     },
     /// Any other result, shown as step 4 shows code 1 or 2.
@@ -229,6 +234,30 @@ pub enum PathLine {
     },
 }
 
+/// One "Show details" disclosure of Create (§4.1.1 "\"Show details\""
+/// [D24-E20]; PROVISIONAL P-23): each keeps its own state for the session
+/// and makes no call (R-2). A kit's notes keep theirs by the kit's token
+/// (R-1).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Disclosure {
+    /// Step 1's details.
+    Step1,
+    /// Step 3's path call panel.
+    Step3,
+    /// Step 4's code 1 or 2 result before Minted.
+    Step4Result,
+    /// The Minted section's.
+    Minted,
+    /// "This Mint was refused"'s.
+    Refused,
+    /// Step 5: one kit's notes, by its token.
+    KitNotes(String),
+    /// Step 5: the closing checklist.
+    Checklist,
+    /// Step 5: mr's other plate lines.
+    OtherLines,
+}
+
 /// The Minted state (§8.3 "What step 4 shows from the `Outcome`").
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MintedView {
@@ -240,24 +269,35 @@ pub struct MintedView {
     pub strings: Vec<String>,
     /// The panel "What mr printed".
     pub panel: Panel,
-    /// The stdout lines repeated in amber above the panel ("The seed's
-    /// letter").
-    pub amber: Vec<String>,
     /// The panel's legend lines, the Minted context's.
     pub legend: Vec<&'static str>,
+    /// The tip of the Mint request that gave this card [D24-E27].
+    pub tip: Tip,
+    /// "Set <set id>, minted at block <h>."
+    pub set_line: String,
+    /// "Who can spend, and when": its lines, dated at the Mint's tip.
+    pub who_can_spend: Vec<String>,
+    /// The panel's `warning: ` lines but mr's set-end line.
+    pub warnings: Vec<String>,
+    /// The placeholder legend (R-6).
+    pub placeholders: Vec<&'static str>,
 }
 
-/// What step 5 shows (§8.3 "What step 5 shows").
+/// What step 5 shows (§8.3 "What step 5 shows" [D24-E28]; P-17).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Step5 {
-    /// "<token>: <name>", above the kits.
-    pub tokens: Vec<String>,
-    /// Under "Kits".
-    pub kits: Vec<String>,
-    /// Under "Closing checklist".
+    /// The closing checklist (item 4), under its disclosure.
     pub checklist: Vec<String>,
-    /// The `mk encode` note.
-    pub note: &'static str,
+    /// "Plates to engrave: <total>" (item 1).
+    pub total: Option<String>,
+    /// One card per kit (item 2).
+    pub cards: Vec<kits::KitCard>,
+    /// The `mk encode` note (item 3).
+    pub mk_note: &'static str,
+    /// The plate lines that belong to no kit card (item 5).
+    pub other_lines: Vec<String>,
+    /// The end note (item 6).
+    pub end_note: &'static str,
 }
 
 /// A consent tick offered at step 4, in Advanced.
@@ -389,6 +429,9 @@ pub struct SeatBlock {
     pub path: Option<String>,
     /// The key field's spoken label, "Key record for <seat name>".
     pub key_spoken: String,
+    /// "Path: see Show details": mr's line is shown but gives no path for
+    /// this seat [D24-E20].
+    pub see_details: bool,
 }
 
 /// One first-word check of step 4 (§8.3 "First-word checks" [D24-E25]).
@@ -428,6 +471,8 @@ struct Minted {
     view: MintedView,
     stdout: Vec<String>,
     saved: bool,
+    /// The path the latest save wrote ("Saved to <path>.").
+    saved_path: Option<PathBuf>,
     /// The consents the card was minted under (STOP 2: Save waits while
     /// any of them is unticked).
     consents: [bool; 4],
@@ -464,6 +509,10 @@ pub struct CreateModel {
     shown: Option<Shown>,
     refused: Option<Shown>,
     job_text: Option<String>,
+    /// The open "Show details" disclosures (each closed at start).
+    open_details: BTreeSet<Disclosure>,
+    /// The Mints that gave a card this session.
+    mints_minted: u64,
 }
 
 impl Default for CreateModel {
@@ -546,6 +595,8 @@ impl CreateModel {
             shown: None,
             refused: None,
             job_text: None,
+            open_details: BTreeSet::new(),
+            mints_minted: 0,
         }
     }
 
@@ -613,13 +664,17 @@ impl CreateModel {
         self.keys.resize_with(n, KeyField::default);
     }
 
-    /// A step 1 change: every key field cleared. Only one that cleared a
-    /// field holding text sets the step 1 notice ([D24-E33 (10)]).
+    /// A step 1 change: every key field cleared, and a refused Mint's
+    /// result. Only one that cleared a field holding text sets the step 1
+    /// notice ([D24-E33 (10)]).
     fn step1_changed(&mut self) {
         self.resize_seats();
         if !self.clear_all_keys().is_empty() {
             self.cleared = Some(ClearedNotice::Step1);
         }
+        // Brian 2026-10-23 (plan r1 M-4): a refused Mint's result goes too,
+        // so its lead never names the new setup's seats for mr's old line.
+        self.shown = None;
         self.changed(true);
     }
 
@@ -704,6 +759,39 @@ impl CreateModel {
     /// A preset's description, as mr gives it (`TEMPLATE_PRESETS`).
     pub fn preset_description(name: &str) -> Option<&'static str> {
         preset_entry(name).map(|(_, _, d)| *d)
+    }
+
+    /// Step 1's details (§8.3 "Step 1's details" [D24-E20]; P-7b): per
+    /// offered preset, in the cards' order, "<mr's name>: <mr's
+    /// description>", then, while a `3of5-2heirs` card is offered, heir 1's
+    /// wait sentence, `<W>` filled [D24-E34 (1)].
+    pub fn step1_details(&self) -> Vec<String> {
+        let offered = self.offered_presets();
+        let mut v: Vec<String> = offered
+            .iter()
+            .filter_map(|p| preset_entry(p).map(|(n, _, d)| format!("{n}: {d}")))
+            .collect();
+        if offered.iter().any(|p| wsh_form(p) == "3of5-2heirs") {
+            v.push(fill(
+                HEIR1_WAIT_SENTENCE,
+                &[("<W>", &seats::heir1_wait_text())],
+            ));
+        }
+        v
+    }
+
+    /// Whether disclosure `d` is open (§4.1.1 "\"Show details\""; P-23).
+    pub fn details_open(&self, d: &Disclosure) -> bool {
+        self.open_details.contains(d)
+    }
+
+    /// Open or close disclosure `d`. It makes no call and is no change
+    /// (R-2): no generation moves and no card is cleared, also while a Mint
+    /// runs.
+    pub fn toggle_details(&mut self, d: Disclosure) {
+        if !self.open_details.remove(&d) {
+            self.open_details.insert(d);
+        }
     }
 
     /// The preset picked.
@@ -1484,6 +1572,17 @@ impl CreateModel {
                     (Some(mint(&gate)), None, gate.reason)
                 }
             }
+            // R-7: step 5's Save is step 4's "Save as text file…", its gate
+            // and reason Save's.
+            5 => {
+                let gate = self.save_gate();
+                let save = BarButton {
+                    label: SAVE_LABEL.to_owned(),
+                    opens: None,
+                    enabled: gate.enabled,
+                };
+                (Some(save), None, gate.reason)
+            }
             _ => (None, None, None),
         };
         ActionBar {
@@ -1512,20 +1611,16 @@ impl CreateModel {
                 STEPS_6_TO_9_REASON,
                 LETTER_HELP,
                 SIBLING_TICK,
-                PATH_HEADING,
                 PATH_OTHER_HEADING,
                 SET_ID_LABEL,
                 DIGEST_LABEL,
                 CARD_LABEL,
-                MINTED_TEXT,
                 SAVE_LABEL,
                 SAVE_WAITS_CONSENT,
                 SAVE_WAITS_CONSENT_GUIDED,
                 PRINT_LABEL,
                 PRINT_REASON,
                 REFUSED_HEADING,
-                KITS_HEADING,
-                CHECKLIST_HEADING,
                 MK_ENCODE_NOTE,
                 GUIDED_CONSENT,
             ]
@@ -1598,14 +1693,14 @@ impl CreateModel {
             .find(|l| l.starts_with(PATH_LINE_PREFIX));
         match (r.code, line) {
             (1, Some(line)) => PathLine::Paths {
-                heading: PATH_HEADING,
                 line: line.to_owned(),
-                legend: mr_panel::legend(line, LegendContext::Default),
+                panel: r.panel.clone(),
+                legend: r.panel.legend(LegendContext::Create),
             },
             _ => {
                 let code = if r.code == 0 { 2 } else { r.code };
                 let shown = Shown::new(code, r.panel.clone());
-                let legend = shown.panel().legend(LegendContext::Default);
+                let legend = shown.panel().legend(LegendContext::Create);
                 PathLine::Other {
                     heading: PATH_OTHER_HEADING,
                     shown,
@@ -1628,7 +1723,8 @@ impl CreateModel {
     }
 
     /// Step 3's seat blocks: each seat's line, its path when mr's path line
-    /// (shown now) gives it, and its key field's spoken label.
+    /// (shown now) gives it, "Path: see Show details" when that line is
+    /// shown but gives no path for it, and its key field's spoken label.
     pub fn seat_blocks(&self, node: &Node) -> Vec<SeatBlock> {
         let line = match self.path_line(node) {
             PathLine::Paths { line, .. } => Some(line),
@@ -1642,7 +1738,9 @@ impl CreateModel {
                     .seat_letter(s)
                     .map(|l| self.holders(l))
                     .unwrap_or_default();
+                let path = line.as_deref().and_then(|l| seats::seat_path(l, s));
                 SeatBlock {
+                    see_details: line.is_some() && path.is_none(),
                     line: fill(
                         SEAT_BLOCK_LINE,
                         &[
@@ -1654,7 +1752,7 @@ impl CreateModel {
                             ),
                         ],
                     ),
-                    path: line.as_deref().and_then(|l| seats::seat_path(l, s)),
+                    path,
                     key_spoken: fill(KEY_RECORD_SPOKEN, &[("<seat name>", &name)]),
                 }
             })
@@ -1728,18 +1826,36 @@ impl CreateModel {
     fn take_result(&mut self, r: run::Called, consents: [bool; 4]) {
         match (r.code, r.card) {
             (0, Some(card)) => {
-                let saved = self
-                    .minted
-                    .as_ref()
-                    .is_some_and(|m| m.saved && same_card(&m.view, &card));
-                let amber = r
-                    .stdout
+                let same = self.minted.as_ref().filter(|m| same_card(&m.view, &card));
+                let saved = same.is_some_and(|m| m.saved);
+                // "Saved to" goes when a Mint gives another card.
+                let saved_path = same.and_then(|m| m.saved_path.clone());
+                let tip = r.tip.unwrap_or(Tip {
+                    blocks: 0,
+                    mediantime: 0,
+                });
+                let set_line = fill(
+                    SET_LINE,
+                    &[
+                        ("<set id>", &card.set_id),
+                        ("<h>", &mr_codec::tip::fmt_int(i128::from(tip.blocks))),
+                    ],
+                );
+                let dating = Dating::Live(crate::dashboard::format::Tip {
+                    height: i64::try_from(tip.blocks).unwrap_or(i64::MAX),
+                    time: i64::try_from(tip.mediantime).unwrap_or(i64::MAX),
+                });
+                let who_can_spend = minted::who_can_spend(self.preset.unwrap_or_default(), dating);
+                let warnings = r
+                    .panel
+                    .lines()
                     .iter()
-                    .filter(|l| {
-                        l.starts_with("seat ") && l.contains("typed, not checked against a seed")
-                    })
-                    .cloned()
+                    .map(|l| l.text.as_str())
+                    .filter(|l| l.starts_with(mr_panel::WARNING_PREFIX) && !minted::is_set_end(l))
+                    .map(str::to_owned)
                     .collect();
+                let placeholders = minted::placeholder_legend(&r.panel.copy_all());
+
                 let legend = r.panel.legend(LegendContext::Minted);
                 self.minted = Some(Minted {
                     view: MintedView {
@@ -1747,17 +1863,23 @@ impl CreateModel {
                         digest: card.digest,
                         strings: card.strings,
                         panel: r.panel,
-                        amber,
                         legend,
+                        tip,
+                        set_line,
+                        who_can_spend,
+                        warnings,
+                        placeholders,
                     },
                     stdout: r.stdout,
                     saved,
+                    saved_path,
                     consents,
                 });
                 self.shown = None;
                 self.refused = None;
                 self.latest_names_consent = false;
                 self.mint_cleared = false;
+                self.mints_minted += 1;
             }
             (code, _) => {
                 let code = if code == 0 { 2 } else { code };
@@ -1869,6 +1991,84 @@ impl CreateModel {
         .then_some(GUIDED_CONSENT)
     }
 
+    /// "What Mint makes" (§8.3 "The summary before Mint" [D24-E25];
+    /// P-22): `None` while a card is Minted. It makes no call.
+    pub fn mint_summary(&self, dating: Dating) -> Option<summary::MintSummary> {
+        if self.minted.is_some() {
+            return None;
+        }
+        let card = cards::preset_card(self.preset?, dating)?;
+        let rows: Vec<summary::SummaryRow> = (0..self.seat_count())
+            .map(|s| {
+                let (seed, held_by) = match self.seat_letter(s) {
+                    Some(l) => {
+                        let h = self.holders(l);
+                        let h = if h.is_empty() {
+                            NOBODY_YET.to_owned()
+                        } else {
+                            h
+                        };
+                        (l.to_string(), h)
+                    }
+                    None => (NOT_CHOSEN.to_owned(), NOBODY_YET.to_owned()),
+                };
+                let record = self.key_field(s).record();
+                let record = record
+                    .as_deref()
+                    .map(|r| r.split_once('=').map_or(r, |(_, v)| v));
+                let (key_record, key_kind) = summary::key_record_cell(record);
+                summary::SummaryRow {
+                    seat: self.seat_name_of(s),
+                    seed,
+                    held_by,
+                    key_record,
+                    key_kind,
+                }
+            })
+            .collect();
+        let heirs: Vec<String> = self
+            .rows
+            .iter()
+            .filter(|r| r.role == Some(Role::Heir))
+            .map(|r| {
+                let title = self.row_title(r.id);
+                let t = [("<row title>", title.as_str())];
+                match r.heir_card {
+                    HeirCard::Sealed => fill(HEIR_SEALED, &t),
+                    HeirCard::Open => fill(HEIR_OPEN, &t),
+                    HeirCard::Executor(Some(h)) if self.role(h) == Some(Role::Helper) => fill(
+                        HEIR_EXECUTOR,
+                        &[
+                            ("<row title>", title.as_str()),
+                            ("<that Executor row's title>", &self.row_title(h)),
+                        ],
+                    ),
+                    // D24-E34 (6): a mode naming no Executor row, or none.
+                    HeirCard::Executor(_) => fill(HEIR_NO_MODE, &t),
+                }
+            })
+            .collect();
+        let kits = summary::kits_sentence(self.rows.len());
+        let mut copy = vec![SUMMARY_TITLE.to_owned(), card.title.clone()];
+        copy.extend(card.lines.iter().map(|l| l.text.clone()));
+        copy.extend(rows.iter().map(|r| {
+            format!(
+                "{}: seed {}; held by {}; key record {}",
+                r.seat, r.seed, r.held_by, r.key_record
+            )
+        }));
+        copy.extend(heirs.iter().cloned());
+        copy.push(kits.clone());
+        Some(summary::MintSummary {
+            title: card.title,
+            lines: card.lines,
+            rows,
+            heirs,
+            kits,
+            copy_text: copy.join("\n"),
+        })
+    }
+
     /// Step 4's first-word checks: one per distinct seat letter, in the
     /// order the seats first use them (P-13).
     pub fn first_word_checks(&self) -> Vec<FirstWordCheck> {
@@ -1973,9 +2173,50 @@ impl CreateModel {
         )
     }
 
-    /// The save dialog's starting path: `kit-notes.txt` in `home`.
-    pub fn save_dialog_path(&self, home: &Path) -> PathBuf {
-        home.join(SAVE_DEFAULT_NAME)
+    /// The save dialog's starting path: `kit-notes-<set id>.txt` in `home`
+    /// [D24-E27]; `None` with no card.
+    pub fn save_dialog_path(&self, home: &Path) -> Option<PathBuf> {
+        let m = self.minted.as_ref()?;
+        Some(home.join(fill(SAVE_DEFAULT_NAME, &[("<set id>", &m.view.set_id)])))
+    }
+
+    /// "To do before the first deposit" (§8.3 Minted, item 4; P-15): the
+    /// save line while the kept card is not saved, one line per "Minted's
+    /// seat lines" in mr's order ([`minted::todo_line`]), then the engraving
+    /// line. Empty with no card.
+    pub fn todo(&self) -> Vec<String> {
+        let Some(m) = self.minted.as_ref() else {
+            return Vec::new();
+        };
+        let mut v = Vec::new();
+        if !m.saved {
+            v.push(TODO_SAVE.to_owned());
+        }
+        let names = self.seat_names();
+        let holders = |l: char| self.holders(l);
+        v.extend(
+            m.stdout
+                .iter()
+                .filter(|l| {
+                    l.starts_with("seat ") && l.contains("typed, not checked against a seed")
+                })
+                .map(|l| minted::todo_line(l, &names, &holders)),
+        );
+        v.push(TODO_ENGRAVE.to_owned());
+        v
+    }
+
+    /// "Saved to <path>." after a save that wrote its file (the path as the
+    /// dialog gave it); it goes with the kept card or a Mint giving another.
+    pub fn saved_to(&self) -> Option<String> {
+        let p = self.minted.as_ref()?.saved_path.as_ref()?;
+        Some(fill(SAVED_TO, &[("<path>", &p.display().to_string())]))
+    }
+
+    /// The number of Mints that gave a card this session: the screen scrolls
+    /// to where the step opens when it moves (D24-E34 (9)).
+    pub fn mints_minted(&self) -> u64 {
+        self.mints_minted
     }
 
     /// "Save" (and, with `replace`, the replace question's "Replace").
@@ -1993,6 +2234,7 @@ impl CreateModel {
             Ok(()) => {
                 if let Some(m) = &mut self.minted {
                     m.saved = true;
+                    m.saved_path = Some(path.to_path_buf());
                 }
                 SaveResult::Saved
             }
@@ -2014,11 +2256,6 @@ impl CreateModel {
         let out = &m.stdout;
         let start = out.iter().position(|l| l.starts_with("kit "));
         let end = out.iter().position(|l| l == CHECKLIST_LINE);
-        let kits = match (start, end) {
-            (Some(s), Some(e)) if s < e => out[s..e].to_vec(),
-            (Some(s), None) => out[s..].to_vec(),
-            _ => Vec::new(),
-        };
         let checklist = end.map_or_else(Vec::new, |e| {
             std::iter::once(out[e].clone())
                 .chain(
@@ -2029,16 +2266,32 @@ impl CreateModel {
                 )
                 .collect()
         });
-        let tokens = self
-            .rows
-            .iter()
-            .filter_map(|r| self.token(r.id).map(|t| format!("{t}: {}", r.name)))
-            .collect();
+        // §8.3 "What step 5 shows" [D24-E28]: the plate lines run from the
+        // first line that begins `kit ` up to `closing checklist:`.
+        let plate_lines = match (start, end) {
+            (Some(s), Some(e)) if s < e => &out[s..e],
+            (Some(s), None) => &out[s..],
+            _ => &[][..],
+        };
+        let ctx = kits::KitContext {
+            titles: self
+                .rows
+                .iter()
+                .filter_map(|r| self.token(r.id).map(|t| (t, self.row_title(r.id))))
+                .collect(),
+            seat_names: self.seat_names(),
+            seat_letters: (0..self.seat_count())
+                .map(|s| self.seat_letter(s))
+                .collect(),
+        };
+        let k = kits::read(plate_lines, &ctx);
         Some(Step5 {
-            tokens,
-            kits,
             checklist,
-            note: MK_ENCODE_NOTE,
+            total: k.total,
+            cards: k.cards,
+            mk_note: MK_ENCODE_NOTE,
+            other_lines: k.other_lines,
+            end_note: END_NOTE,
         })
     }
 }

@@ -3,9 +3,9 @@
 // refugium-view's `create` model (src/create_round.rs sets CreateBridge);
 // these components show it and forward the holder's actions.
 import { Theme } from "../theme.slint";
-import { ActionNotice, FocusRing, Heading, IceButton } from "../widgets.slint";
-import { ModeTab, RailStep, WizButton, WizRailStatus, WizStepState } from "../wizard/parts.slint";
-import { GuardedField, MrPanel, MrWorking, PanelView, Pill, PillGroup, PillRow, RoundBridge, RoundPage, RowTitle, SectionTitle, SelectableNotice, SelectableText, StepHead } from "parts.slint";
+import { ActionNotice, FocusRing, Heading, IceButton, Icon } from "../widgets.slint";
+import { ModeTab, RailStep, WizButton, WizIcons, WizRailStatus, WizStepState } from "../wizard/parts.slint";
+import { DetailsButton, GuardedField, MrPanel, MrWorking, PanelView, Pill, PillGroup, PillRow, RoundBridge, RoundPage, RowTitle, SectionTitle, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeBridge, NodeOpener } from "node.slint";
 
 // One path line of a step 1 card: its text, and whether it is an heir's
@@ -22,8 +22,7 @@ export struct CrPreset {
     blurb: string,
     lines: [CrCardLine],
     heir-note: string,
-    description: string,
-    // The card's accessible description (D24-E33 (7)).
+    // The card's accessible description (D24-E33 (7), D24-E20).
     spoken: string,
     selected: bool,
 }
@@ -88,6 +87,42 @@ export struct CrSeat {
     key: string,
     key-refusal: string,
     key-cleared: string,
+    // "Path: see Show details" (D24-E20).
+    see-details: bool,
+}
+
+// One seat's row of "What Mint makes" (D24-E25, P-22): its key record's
+// kind 0 fingerprint, 1 mk1 plate, 2 entered, 3 not yet.
+export struct CrSummaryRow {
+    seat: string,
+    seed: string,
+    held-by: string,
+    key-record: string,
+    key-kind: int,
+}
+
+// One plate tile of a kit card (D24-E28, P-17): kind 0 card, 1 seed, 2 key.
+export struct CrTile {
+    kind: int,
+    label: string,
+    mark: string,
+}
+
+// One kit card of step 5 (D24-E28, P-17; D24-E34 (4)).
+export struct CrKit {
+    token: string,
+    title: string,
+    plates: string,
+    role-line: string,
+    tiles: [CrTile],
+    sealed: bool,
+    no-card-line: string,
+    count-line: string,
+    // The kit's notes, one block's text.
+    notes: string,
+    notes-open: bool,
+    plain: bool,
+    spoken: string,
 }
 
 export struct CrConsent {
@@ -131,7 +166,8 @@ export global CreateBridge {
     in property <string> rail-note;
     // The action bar (§8.3 "The action bar", D24-E21, P-21): Back (its label
     // empty for none) and the step it opens; the primary button, the step it
-    // opens (0: Mint), whether it shows and is enabled; Mint beside it once
+    // opens (0: Mint; -1: step 5's Save, R-7), whether it shows and is
+    // enabled; Mint beside it once
     // Minted; the disabled button's reason.
     in property <string> bar-back-label;
     in property <int> bar-back-to;
@@ -151,6 +187,10 @@ export global CreateBridge {
     in property <string> manual-reason;
     in property <[CrPreset]> presets;
     in property <[CrChoice]> slot-tables;
+    // Step 1's details (D24-E20, P-7b) and the disclosures' states (P-23).
+    in property <[string]> step1-details;
+    in property <bool> step1-details-open;
+    in property <bool> step3-details-open;
     // Step 2.
     in property <[CrRow]> rows;
     in-out property <[CrSeat]> seats;
@@ -175,7 +215,6 @@ export global CreateBridge {
     in property <int> path-state;
     in property <string> path-heading;
     in property <string> path-text;
-    in property <[string]> path-legend;
     in property <[string]> path-lead;
     in property <PanelView> path-panel;
     // Step 4.
@@ -184,6 +223,17 @@ export global CreateBridge {
     in property <string> job-text;
     in property <[CrConsent]> consents;
     in property <string> guided-consent;
+    // "What Mint makes" before Minted (D24-E25, P-22, P-18d).
+    in property <bool> summary-shown;
+    in property <string> summary-preset;
+    in property <[CrCardLine]> summary-lines;
+    in property <[CrSummaryRow]> summary-rows;
+    in property <[string]> summary-heirs;
+    in property <string> summary-kits;
+    in property <string> summary-copy;
+    // A refused Mint's plain lead (D24-E26, P-14) and its "Show details".
+    in property <string> mint-lead;
+    in property <bool> result-details-open;
     in property <bool> has-shown;
     in property <[string]> shown-lead;
     in property <string> shown-reason;
@@ -194,34 +244,49 @@ export global CreateBridge {
     in property <[string]> card;
     // The same lines, joined with line breaks: one selectable block (D24-E30).
     in property <string> card-text;
-    in property <[string]> amber;
     in property <PanelView> minted-panel;
     // Step 4's first-word checks (D24-E25).
     in property <[CrFirstWord]> first-words;
-    in property <string> minted-text;
     in property <string> save-label;
     // STOP 2 (A′): Save's gate and its text.
     in property <bool> save-enabled;
     in property <string> save-reason;
     in property <string> print-label;
     in property <string> print-reason;
+    // The Minted section (D24-E27, P-15, P-16) and its "Show details";
+    // "This Mint was refused"'s lead, reason and "Show details" (D24-E26).
+    in property <string> set-line;
+    in property <string> who-can-spend;
+    in property <[string]> todos;
+    in property <[string]> warnings;
+    in property <string> keep-copy-text;
+    in property <string> saved-to;
+    in property <[string]> placeholder-legend;
+    in property <int> minted-count;
+    in property <bool> minted-details-open;
+    in property <string> refused-mint-lead;
+    in property <string> refused-reason;
+    in property <bool> refused-details-open;
     in property <bool> has-refused;
     in property <string> refused-heading;
     in property <[string]> refused-lead;
     in property <PanelView> refused-panel;
     // Step 5.
-    in property <[string]> tokens;
-    // The same lines, joined with line breaks: one selectable block (D24-E30).
-    in property <string> tokens-text;
-    in property <string> kits-heading;
-    in property <[string]> kits;
-    // The same lines, joined with line breaks: one selectable block (D24-E30).
-    in property <string> kits-text;
-    in property <string> checklist-heading;
     in property <[string]> checklist;
     // The same lines, joined with line breaks: one selectable block (D24-E30).
     in property <string> checklist-text;
     in property <string> mk-note;
+    // Step 5 (D24-E28, P-17): the plate total, the kit cards, the
+    // checklist's sentence and disclosure, mr's other plate lines, the end
+    // note.
+    in property <string> plates-total;
+    in property <[CrKit]> kit-cards;
+    in property <string> checklist-sentence;
+    in property <bool> checklist-open;
+    in property <string> other-lines-text;
+    in property <bool> has-other-lines;
+    in property <bool> other-lines-open;
+    in property <string> end-note;
     // The save dialog (PMD-4) and the close question.
     in property <bool> save-open;
     in-out property <string> save-path;
@@ -243,6 +308,9 @@ export global CreateBridge {
     callback set-heir-card(int, string);
     callback choose-seed(int, string);
     callback copy-glance();
+    callback copy-summary();
+    // A "Show details" disclosure pressed, by its key (R-2: no call).
+    callback toggle-details(string);
     callback set-sibling(bool);
     callback edit-key(int, string);
     callback open-step(int) -> bool;
@@ -462,14 +530,6 @@ component ShapeCard inherits Rectangle {
             wrap: word-wrap;
             accessible-role: none;
         }
-        Text {
-            text: root.card.description;
-            font-family: Theme.body;
-            font-size: Theme.body-min;
-            color: Theme.text-muted;
-            wrap: word-wrap;
-            accessible-role: none;
-        }
     }
     if focus.has-focus: FocusRing {
         x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
@@ -565,6 +625,16 @@ component Step1 inherits VerticalLayout {
                     picked => { CreateBridge.choose-slot(s.value); }
                 }
             }
+        }
+        // Step 1's details (§8.3 "Step 1's details" [D24-E20], P-7b): last,
+        // under the cards and the slot pills; not selectable blocks.
+        DetailsButton {
+            open: CreateBridge.step1-details-open;
+            toggled => { CreateBridge.toggle-details("step1"); }
+        }
+        if CreateBridge.step1-details-open: VerticalLayout {
+            spacing: 8px;
+            for l in CreateBridge.step1-details: Muted { text: l; }
         }
     }
 }
@@ -874,8 +944,12 @@ component Step2 inherits VerticalLayout {
 component KeySeatBlock inherits VerticalLayout {
     in property <string> line;
     in property <string> path;
+    // mr's line is shown but gives no path for this seat (D24-E20): the
+    // hint, not a selectable block.
+    in property <bool> see-details;
     spacing: 6px;
     RowTitle { text: root.line; }
+    if root.see-details: Muted { text: "Path: see Show details"; }
     if root.path != "": HorizontalLayout {
         spacing: 8px;
         alignment: start;
@@ -921,6 +995,7 @@ component Step3 inherits VerticalLayout {
         for seat[i] in CreateBridge.seats: KeySeatBlock {
             line: seat.block-line;
             path: seat.path;
+            see-details: seat.see-details;
             GuardedField {
                 label: seat.key-label;
                 spoken: seat.key-spoken;
@@ -935,17 +1010,22 @@ component Step3 inherits VerticalLayout {
         }
         if RoundBridge.mr-running > 0: MrWorking { }
         if CreateBridge.path-state == 0: Muted { text: CreateBridge.path-text; }
-        if CreateBridge.path-state == 1: VerticalLayout {
-            spacing: 8px;
-            SectionTitle { text: CreateBridge.path-heading; }
-            create-paths := SelectableText { text: CreateBridge.path-text; }
-            for g in CreateBridge.path-legend: Muted { text: g; }
-        }
+        // Another result: its heading and failure lines (step 4's lead is
+        // not shown here, D24-E20).
         if CreateBridge.path-state == 2: VerticalLayout {
             spacing: 8px;
             SectionTitle { text: CreateBridge.path-heading; }
             for l in CreateBridge.path-lead: create-path-lead := SelectableNotice { text: l; }
-            MrPanel { view: CreateBridge.path-panel; }
+        }
+        // Step 3's "Show details" [D24-E20]: the path call's panel, every
+        // line it printed, with Create's legend lines (D24-E29).
+        if CreateBridge.path-state == 1 || CreateBridge.path-state == 2: VerticalLayout {
+            spacing: 10px;
+            DetailsButton {
+                open: CreateBridge.step3-details-open;
+                toggled => { CreateBridge.toggle-details("step3"); }
+            }
+            if CreateBridge.step3-details-open: MrPanel { view: CreateBridge.path-panel; }
         }
         if !NodeBridge.synced: NodeOpener { }
         OtherCards { }
@@ -965,6 +1045,203 @@ component FirstWordChecks inherits VerticalLayout {
     }
 }
 
+// "What Mint makes" (§8.3 "The summary before Mint" [D24-E25], P-22): the
+// glance card's look; built from the holder's inputs only; not selectable
+// blocks (a summary copied by its button, P-18d). Columns: Seed 64 px; Seat,
+// Held by and Key record share the rest less 16 px between each two as
+// 2 : 2 : 1.4; cells in the glance card's look but the fingerprint (Plex
+// Mono) and "entered" (hint) [D24-E34 (5)].
+component MintSummaryCard inherits Rectangle {
+    background: Theme.panel;
+    border-width: 1px;
+    border-color: Theme.line;
+    border-radius: 16px;
+    VerticalLayout {
+        padding: 20px;
+        spacing: 12px;
+        SectionTitle { text: "What Mint makes"; }
+        RowTitle { text: CreateBridge.summary-preset; }
+        VerticalLayout {
+            spacing: 8px;
+            for l in CreateBridge.summary-lines: HorizontalLayout {
+                spacing: 10px;
+                VerticalLayout {
+                    alignment: center;
+                    // Decorative: the text carries the meaning.
+                    Rectangle {
+                        width: 8px;
+                        height: 8px;
+                        border-radius: 4px;
+                        background: l.heir ? Theme.heir : Theme.ice;
+                    }
+                }
+                Text {
+                    text: l.text;
+                    font-family: Theme.body;
+                    font-size: Theme.body-min;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                }
+            }
+        }
+        Rectangle {
+            min-height: table.preferred-height;
+            table := VerticalLayout {
+                property <length> rest: self.width - 112px;
+                property <length> seat-w: self.rest * 2 / 5.4;
+                property <length> key-w: self.rest * 1.4 / 5.4;
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: self.preferred-height;
+                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 16px;
+                    for h[i] in ["SEAT", "SEED", "HELD BY", "KEY RECORD"]: Text {
+                        width: i == 1 ? 64px : i == 3 ? table.key-w : table.seat-w;
+                        text: h;
+                        font-family: Theme.body;
+                        font-size: 12px;
+                        letter-spacing: 1.44px;
+                        color: Theme.caption;
+                        wrap: word-wrap;
+                    }
+                }
+                for r in CreateBridge.summary-rows: HorizontalLayout {
+                    spacing: 16px;
+                    Text { width: table.seat-w; text: r.seat; font-family: Theme.body; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
+                    Text { width: 64px; text: r.seed; font-family: Theme.body; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
+                    Text { width: table.seat-w; text: r.held-by; font-family: Theme.body; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
+                    Text {
+                        width: table.key-w;
+                        text: r.key-record;
+                        font-family: r.key-kind == 0 ? Theme.mono : Theme.body;
+                        font-size: Theme.body-min;
+                        color: r.key-kind == 2 ? Theme.text-muted : Theme.text;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+        for h in CreateBridge.summary-heirs: Text {
+            text: h;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        Text {
+            text: CreateBridge.summary-kits;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            alignment: start;
+            IceButton {
+                label: "Copy";
+                spoken: "Copy What Mint makes";
+                clicked => { CreateBridge.copy-summary(); }
+            }
+        }
+    }
+}
+
+// The Minted section (§8.3 "What step 4 shows from the `Outcome`", Minted
+// [D24-E27], P-15, P-16): first on step 4, in its order.
+component MintedSection inherits VerticalLayout {
+    spacing: 14px;
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        VerticalLayout {
+            alignment: center;
+            Icon { d: WizIcons.check; stroke: Theme.ice; width: 16px; height: 16px; }
+        }
+        SectionTitle { text: "Card minted"; }
+    }
+    create-set-line := SelectableText {
+        text: CreateBridge.set-line;
+        font-family: Theme.body;
+        font-size: Theme.body-size;
+    }
+    VerticalLayout {
+        spacing: 10px;
+        Muted { text: "Set id"; }
+        create-set-id := SelectableText { text: CreateBridge.set-id; }
+        Muted { text: "Card digest"; }
+        create-digest := SelectableText { text: CreateBridge.digest; }
+        Muted { text: "Card"; }
+        // Every card string, one block (D24-E30).
+        if CreateBridge.card-text != "": create-card := SelectableText {
+            text: CreateBridge.card-text;
+            // Card strings 15 px (§5.2) [D24-E33 (3)].
+            font-size: Theme.body-size;
+        }
+    }
+    SectionTitle { text: "Who can spend, and when"; }
+    create-who-can-spend := SelectableText {
+        text: CreateBridge.who-can-spend;
+        font-family: Theme.body;
+        font-size: Theme.body-size;
+    }
+    SectionTitle { text: "To do before the first deposit"; }
+    for t in CreateBridge.todos: create-todo := SelectableNotice {
+        text: t;
+        icon: "M12 5a7 7 0 1 1 0 14a7 7 0 1 1 0-14z";
+        icon-color: Theme.control-edge;
+        color: Theme.text;
+        font-size: Theme.body-size;
+        spoken: "To do: " + t;
+    }
+    for w in CreateBridge.warnings: create-warning := SelectableNotice { text: w; }
+    SectionTitle { text: "Keep a copy"; }
+    Text {
+        text: CreateBridge.keep-copy-text;
+        font-family: Theme.body;
+        font-size: Theme.body-size;
+        color: Theme.text;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        WizButton {
+            label: CreateBridge.save-label;
+            enabled: CreateBridge.save-enabled;
+            reason: CreateBridge.save-reason;
+            clicked => { CreateBridge.open-save(); }
+        }
+        WizButton {
+            label: CreateBridge.print-label;
+            enabled: false;
+            reason: CreateBridge.print-reason;
+        }
+    }
+    if CreateBridge.save-reason != "": Muted { text: CreateBridge.save-reason; }
+    Muted { text: CreateBridge.print-reason; }
+    if CreateBridge.saved-to != "": create-saved-to := SelectableNotice {
+        text: CreateBridge.saved-to;
+        icon: WizIcons.check;
+        icon-color: Theme.ice;
+        color: Theme.text;
+        font-size: Theme.body-size;
+    }
+    // "Show details": the panel, Create's Minted legend lines (D24-E29),
+    // then the placeholder legend (P-15; not selectable blocks).
+    DetailsButton {
+        open: CreateBridge.minted-details-open;
+        toggled => { CreateBridge.toggle-details("minted"); }
+    }
+    if CreateBridge.minted-details-open: VerticalLayout {
+        spacing: 10px;
+        MrPanel { view: CreateBridge.minted-panel; }
+        for l in CreateBridge.placeholder-legend: Muted { text: l; }
+    }
+}
+
 component Step4 inherits VerticalLayout {
     StepHead {
         kicker: CreateBridge.kicker;
@@ -974,6 +1251,13 @@ component Step4 inherits VerticalLayout {
     }
     VerticalLayout {
         spacing: 18px;
+        // Before Minted: "What Mint makes", then the first-word checks, the
+        // node, working and job lines, the consents, then a Mint's code 1 or
+        // 2 result [D24-E25].
+        // Minted: the Minted section first, then the same parts, then "This
+        // Mint was refused" (P-24).
+        if CreateBridge.minted: MintedSection { }
+        if CreateBridge.summary-shown: MintSummaryCard { }
         FirstWordChecks { }
         if !NodeBridge.synced: NodeOpener { }
         if RoundBridge.mr-running > 0: MrWorking { }
@@ -986,52 +1270,169 @@ component Step4 inherits VerticalLayout {
             toggled => { CreateBridge.toggle-consent(c.label); }
         }
         if CreateBridge.guided-consent != "": create-guided-consent := SelectableNotice { text: CreateBridge.guided-consent; }
+        // A code 1 or 2 result: the plain lead [D24-E26], the failure lines,
+        // the reason, then "Show details" with the panel [D24-E20].
         if CreateBridge.has-shown: VerticalLayout {
             spacing: 8px;
+            if CreateBridge.mint-lead != "": create-mint-lead := SelectableNotice { text: CreateBridge.mint-lead; }
             for l in CreateBridge.shown-lead: create-shown-lead := SelectableNotice { text: l; }
             if CreateBridge.shown-reason != "": Muted { text: CreateBridge.shown-reason; }
-            MrPanel { view: CreateBridge.shown-panel; }
-        }
-        if CreateBridge.minted: VerticalLayout {
-            spacing: 10px;
-            Muted { text: "Set id"; }
-            create-set-id := SelectableText { text: CreateBridge.set-id; }
-            Muted { text: "Card digest"; }
-            create-digest := SelectableText { text: CreateBridge.digest; }
-            Muted { text: "Card"; }
-            // Every card string, one block (D24-E30).
-            if CreateBridge.card-text != "": create-card := SelectableText {
-                text: CreateBridge.card-text;
-                // Card strings 15 px (§5.2) [D24-E33 (3)].
-                font-size: Theme.body-size;
+            DetailsButton {
+                open: CreateBridge.result-details-open;
+                toggled => { CreateBridge.toggle-details("result"); }
             }
-            for a in CreateBridge.amber: create-amber := SelectableNotice { text: a; }
-            MrPanel { view: CreateBridge.minted-panel; }
-            create-minted-text := SelectableNotice { text: CreateBridge.minted-text; font-size: Theme.body-size; }
-            HorizontalLayout {
-                spacing: 12px;
-                alignment: start;
-                WizButton {
-                    label: CreateBridge.save-label;
-                    enabled: CreateBridge.save-enabled;
-                    reason: CreateBridge.save-reason;
-                    clicked => { CreateBridge.open-save(); }
-                }
-                WizButton {
-                    label: CreateBridge.print-label;
-                    enabled: false;
-                    reason: CreateBridge.print-reason;
-                }
-            }
-            if CreateBridge.save-reason != "": Muted { text: CreateBridge.save-reason; }
-            Muted { text: CreateBridge.print-reason; }
+            if CreateBridge.result-details-open: MrPanel { view: CreateBridge.shown-panel; }
         }
+        // A re-Mint refused below a kept card [D24-E2]: its own lead,
+        // failure lines, reason and "Show details" (R-5).
         if CreateBridge.has-refused: VerticalLayout {
             spacing: 8px;
             SectionTitle { text: CreateBridge.refused-heading; }
+            if CreateBridge.refused-mint-lead != "": create-refused-mint-lead := SelectableNotice { text: CreateBridge.refused-mint-lead; }
             for l in CreateBridge.refused-lead: create-refused-lead := SelectableNotice { text: l; }
-            MrPanel { view: CreateBridge.refused-panel; }
+            if CreateBridge.refused-reason != "": Muted { text: CreateBridge.refused-reason; }
+            DetailsButton {
+                open: CreateBridge.refused-details-open;
+                toggled => { CreateBridge.toggle-details("refused"); }
+            }
+            if CreateBridge.refused-details-open: MrPanel { view: CreateBridge.refused-panel; }
         }
+    }
+}
+
+// One plate tile (§8.3 "A kit card", §5.3's silver, brass and blue): 58 ×
+// 72 px, radius 6 px, its kind at its top and its mark at its bottom, both
+// `#1D2A3C`; not focusable, not read on its own (the card's description
+// carries it).
+component PlateTile inherits Rectangle {
+    in property <CrTile> tile;
+    width: 58px;
+    height: 72px;
+    border-radius: 6px;
+    background: root.tile.kind == 0 ? @linear-gradient(135deg, #E3EEF8 0%, #9FB3C8 100%)
+        : root.tile.kind == 1 ? @linear-gradient(135deg, #F3E2C6 0%, #C9A46A 100%)
+        : @linear-gradient(135deg, #D4E9F7 0%, #7FA9C9 100%);
+    accessible-role: none;
+    Text {
+        x: 0px;
+        y: 6px;
+        width: parent.width;
+        text: root.tile.label;
+        horizontal-alignment: center;
+        font-family: Theme.mono;
+        font-size: 12px;
+        letter-spacing: 0.96px;
+        color: #1D2A3C;
+        accessible-role: none;
+    }
+    Text {
+        x: 0px;
+        y: parent.height - self.height - 6px;
+        width: parent.width;
+        text: root.tile.mark;
+        horizontal-alignment: center;
+        font-family: Theme.display;
+        font-size: 20px;
+        font-weight: 700;
+        color: #1D2A3C;
+        accessible-role: none;
+    }
+}
+
+// One kit card (§8.3 "A kit card" [D24-E28], P-17): a group, its title its
+// label, its description the role line, the tag or no-card line and the
+// count line (D24-E34 (4)); no Tab stop itself. A sealed kit's bag (the card
+// and key tiles in a 2 px `heir` outline under "SEALED") stands first, its
+// seed tiles after it, their tops level with the bag's tiles (D24-E34 (3)).
+component KitCardView inherits Rectangle {
+    in property <CrKit> kit;
+    // The bag's tag line and the gap under it, and the outline's padding:
+    // a seed tile after the bag starts this far down.
+    property <length> bag-tiles-top: 16px + 6px + 6px;
+    background: Theme.panel;
+    border-width: 1px;
+    border-color: Theme.line;
+    border-radius: 16px;
+    accessible-role: groupbox;
+    accessible-label: root.kit.title;
+    accessible-description: root.kit.spoken;
+    VerticalLayout {
+        padding: 20px;
+        spacing: 14px;
+        HorizontalLayout {
+            spacing: 10px;
+            SectionTitle { text: root.kit.title; horizontal-stretch: 1; accessible-role: none; }
+            if !root.kit.plain: Muted {
+                text: root.kit.plates;
+                horizontal-stretch: 0;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+                wrap: no-wrap;
+                accessible-role: none;
+            }
+        }
+        if !root.kit.plain: Muted { text: root.kit.role-line; accessible-role: none; }
+        // The tiles, in a plain rectangle sized to the row's preferred height.
+        if !root.kit.plain: Rectangle {
+            min-height: tile-row.preferred-height;
+            tile-row := FlexboxLayout {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: self.preferred-height;
+                // 8 px apart. A repeater's hidden slot (a tile the bag holds)
+                // would take the spacing too, so a sealed kit's row spaces its
+                // seed tiles by their own padding.
+                spacing-horizontal: root.kit.sealed ? 0px : 8px;
+                spacing-vertical: 8px;
+                alignment: start;
+                if root.kit.sealed: VerticalLayout {
+                    spacing: 6px;
+                    Text {
+                        height: 16px;
+                        text: "SEALED";
+                        font-family: Theme.body;
+                        font-size: 12px;
+                        font-weight: 600;
+                        letter-spacing: 0.72px;
+                        color: Theme.heir;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                    Rectangle {
+                        border-width: 2px;
+                        border-color: Theme.heir;
+                        border-radius: 10px;
+                        // The card first, then the key tiles, 8 px apart (the
+                        // seed tiles' hidden slots take no spacing).
+                        HorizontalLayout {
+                            padding: 6px;
+                            spacing: 0px;
+                            for t in root.kit.tiles: HorizontalLayout {
+                                padding-left: t.kind == 2 ? 8px : 0px;
+                                if t.kind != 1: PlateTile { tile: t; }
+                            }
+                        }
+                    }
+                }
+                for t in root.kit.tiles: VerticalLayout {
+                    padding-top: root.kit.sealed ? root.bag-tiles-top : 0px;
+                    padding-left: root.kit.sealed && t.kind == 1 ? 8px : 0px;
+                    if !root.kit.sealed || t.kind == 1: PlateTile { tile: t; }
+                }
+            }
+        }
+        if root.kit.no-card-line != "": Muted { text: root.kit.no-card-line; accessible-role: none; }
+        if !root.kit.plain: Muted { text: root.kit.count-line; accessible-role: none; }
+        if !root.kit.plain: DetailsButton {
+            open: root.kit.notes-open;
+            show-label: "Show this kit's notes";
+            hide-label: "Hide this kit's notes";
+            toggled => { CreateBridge.toggle-details("kit:" + root.kit.token); }
+        }
+        if !root.kit.plain && root.kit.notes-open: create-kit-notes := SelectableText { text: root.kit.notes; }
+        // A kit that does not read so: its lines, verbatim, one block.
+        if root.kit.plain: create-plain-kit := SelectableText { text: root.kit.notes; }
     }
 }
 
@@ -1044,17 +1445,68 @@ component Step5 inherits VerticalLayout {
     }
     VerticalLayout {
         spacing: 14px;
-        // Each list one block (D24-E32 (14)).
-        if CreateBridge.tokens-text != "": create-plate-plan := SelectableText {
-            text: CreateBridge.tokens-text;
-            // Names and roles are not values (§5.2) [D24-E33 (17)].
+        if CreateBridge.plates-total != "": create-plate-total := SelectableText {
+            text: CreateBridge.plates-total;
             font-family: Theme.body;
+            font-size: Theme.body-size;
         }
-        SectionTitle { text: CreateBridge.kits-heading; }
-        if CreateBridge.kits-text != "": create-kits := SelectableText { text: CreateBridge.kits-text; }
+        // The kit cards: (the width + 16 px) / 266 px a row, rounded down,
+        // 1 to 3; each row's cards equally wide, 16 px apart; rows 16 px apart.
+        Rectangle {
+            min-height: kit-rows.preferred-height;
+            kit-rows := VerticalLayout {
+                property <int> per-row: max(1, min(3, floor((self.width + 16px) / 266px)));
+                property <length> card-width: (self.width - (self.per-row - 1) * 16px) / self.per-row;
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: self.preferred-height;
+                spacing: 16px;
+                for r in ceil(CreateBridge.kit-cards.length / kit-rows.per-row): HorizontalLayout {
+                    alignment: start;
+                    for k[i] in CreateBridge.kit-cards: HorizontalLayout {
+                        property <bool> here: i >= r * kit-rows.per-row
+                            && i < (r + 1) * kit-rows.per-row;
+                        padding-right: here && i + 1 < (r + 1) * kit-rows.per-row
+                            && i + 1 < CreateBridge.kit-cards.length ? 16px : 0px;
+                        if here: KitCardView {
+                            width: kit-rows.card-width;
+                            kit: k;
+                        }
+                    }
+                }
+            }
+        }
         Muted { text: CreateBridge.mk-note; }
-        SectionTitle { text: CreateBridge.checklist-heading; }
-        if CreateBridge.checklist-text != "": create-checklist := SelectableText { text: CreateBridge.checklist-text; }
+        Text {
+            text: CreateBridge.checklist-sentence;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        DetailsButton {
+            open: CreateBridge.checklist-open;
+            show-label: "Show the closing checklist";
+            hide-label: "Hide the closing checklist";
+            toggled => { CreateBridge.toggle-details("checklist"); }
+        }
+        if CreateBridge.checklist-open && CreateBridge.checklist-text != "": create-checklist := SelectableText { text: CreateBridge.checklist-text; }
+        if CreateBridge.has-other-lines: DetailsButton {
+            open: CreateBridge.other-lines-open;
+            show-label: "Show mr's other plate lines";
+            hide-label: "Hide mr's other plate lines";
+            toggled => { CreateBridge.toggle-details("other"); }
+        }
+        if CreateBridge.has-other-lines && CreateBridge.other-lines-open: create-other-lines := SelectableText { text: CreateBridge.other-lines-text; }
+        Muted { text: CreateBridge.end-note; }
+        if CreateBridge.saved-to != "": create-step5-saved-to := SelectableNotice {
+            text: CreateBridge.saved-to;
+            icon: WizIcons.check;
+            icon-color: Theme.ice;
+            color: Theme.text;
+            font-size: Theme.body-size;
+        }
     }
 }
 
@@ -1187,7 +1639,9 @@ component ActionBar inherits Rectangle {
                     enabled: CreateBridge.bar-primary-enabled;
                     reason: CreateBridge.bar-reason;
                     clicked => {
-                        if (CreateBridge.bar-primary-to == 0) {
+                        if (CreateBridge.bar-primary-to == -1) {
+                            CreateBridge.open-save();
+                        } else if (CreateBridge.bar-primary-to == 0) {
                             CreateBridge.mint();
                         } else {
                             let ok = CreateBridge.open-step(CreateBridge.bar-primary-to);
@@ -1207,6 +1661,9 @@ component ActionBar inherits Rectangle {
 export component CreateScreen inherits Rectangle {
     property <bool> narrow: root.width < Theme.narrow-below;
     property <int> step: CreateBridge.step;
+    // A Mint that gives Minted shows the step from where it opens [D24-E34
+    // (9)].
+    property <int> minted-count: CreateBridge.minted-count;
     // The step's first line at the page's top: on a step change, on first
     // open (the screen is created with its step already set), and when the
     // window crosses the narrow width (whole-diff r1 I-1).
@@ -1219,6 +1676,7 @@ export component CreateScreen inherits Rectangle {
     }
     init => { root.to-step-top(); }
     changed step => { root.to-step-top(); }
+    changed minted-count => { root.to-step-top(); }
     changed narrow => { root.to-step-top(); }
     // The stacked rail is laid out a pass after those handlers run, so
     // `steps.y` settles later: a page still where `to-step-top` put it
