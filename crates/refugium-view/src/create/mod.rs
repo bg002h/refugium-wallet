@@ -25,6 +25,7 @@
 
 pub mod cards;
 mod keys;
+pub mod minted;
 pub mod refusal;
 pub mod run;
 pub mod seats;
@@ -272,6 +273,16 @@ pub struct MintedView {
     pub amber: Vec<String>,
     /// The panel's legend lines, the Minted context's.
     pub legend: Vec<&'static str>,
+    /// The tip of the Mint request that gave this card [D24-E27].
+    pub tip: Tip,
+    /// "Set <set id>, minted at block <h>."
+    pub set_line: String,
+    /// "Who can spend, and when": its lines, dated at the Mint's tip.
+    pub who_can_spend: Vec<String>,
+    /// The panel's `warning: ` lines but mr's set-end line.
+    pub warnings: Vec<String>,
+    /// The placeholder legend (R-6).
+    pub placeholders: Vec<&'static str>,
 }
 
 /// What step 5 shows (§8.3 "What step 5 shows").
@@ -1822,6 +1833,14 @@ impl CreateModel {
                         panel: r.panel,
                         amber,
                         legend,
+                        tip: Tip {
+                            blocks: 0,
+                            mediantime: 0,
+                        },
+                        set_line: String::new(),
+                        who_can_spend: Vec::new(),
+                        warnings: Vec::new(),
+                        placeholders: Vec::new(),
                     },
                     stdout: r.stdout,
                     saved,
@@ -2125,8 +2144,24 @@ impl CreateModel {
     }
 
     /// The save dialog's starting path: `kit-notes.txt` in `home`.
-    pub fn save_dialog_path(&self, home: &Path) -> PathBuf {
-        home.join(SAVE_DEFAULT_NAME)
+    pub fn save_dialog_path(&self, home: &Path) -> Option<PathBuf> {
+        Some(home.join(SAVE_DEFAULT_NAME))
+    }
+
+    /// "To do before the first deposit" (§8.3 Minted, item 4).
+    pub fn todo(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// "Saved to <path>." after a save that wrote its file.
+    pub fn saved_to(&self) -> Option<String> {
+        None
+    }
+
+    /// The number of Mints that gave a card this session: the screen scrolls
+    /// to the step's top when it moves (D24-E34 (9)).
+    pub fn mints_minted(&self) -> u64 {
+        0
     }
 
     /// "Save" (and, with `replace`, the replace question's "Replace").

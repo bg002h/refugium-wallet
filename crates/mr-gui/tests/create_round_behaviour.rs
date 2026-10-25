@@ -216,7 +216,10 @@ fn create_print_button() {
     press(&app, "Save as text file…");
     let field = by_role(&app, AccessibleRole::TextInput, "Save to").expect("the path field");
     assert!(
-        field.accessible_value().unwrap().ends_with("kit-notes.txt"),
+        field
+            .accessible_value()
+            .unwrap()
+            .ends_with("kit-notes-c28a084c0fcb06a1.txt"),
         "{:?}",
         field.accessible_value()
     );

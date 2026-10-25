@@ -310,7 +310,9 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
             if ctl.model.save_text().is_none() || !ctl.model.save_gate().enabled {
                 return;
             }
-            let path = ctl.model.save_dialog_path(&ctl.home);
+            let Some(path) = ctl.model.save_dialog_path(&ctl.home) else {
+                return;
+            };
             ctl.save_open = true;
             ctl.ask_replace = false;
             ctl.save_message.clear();

@@ -495,3 +495,104 @@ pub const LEAD_UNUSED_LETTER: &str = "<row title> (<token>)'s kit lists seed <L>
 uses seed <L>. Choose seed <L> for a seat at step 2, or untick it.";
 /// The reason line with a matching row.
 pub const CORRECT_AT_STEP: &str = "Correct it at step <n>, then press Mint again.";
+
+/// §8.3 Minted [D24-E27]: the headline (P-15).
+pub const MINTED_HEADLINE: &str = "Card minted";
+/// The set line.
+pub const SET_LINE: &str = "Set <set id>, minted at block <h>.";
+/// "Who can spend, and when": its title.
+pub const WHO_CAN_SPEND: &str = "Who can spend, and when";
+/// The to-do list's title.
+pub const TODO_TITLE: &str = "To do before the first deposit";
+/// The save to-do, while the kept card is not saved.
+pub const TODO_SAVE: &str = "Save the card and its kit notes (Keep a copy, below): until you do, \
+they exist only on this screen.";
+/// A seat's check to-do.
+pub const TODO_SEAT: &str = "<the row titles of the kits that hold <L>, joined by ', '>: check \
+<seat j's name> (seed <L>) with your own seed, on your own offline computer. The command is in \
+mr's text (Show details, below) and in step 5's closing checklist.";
+/// The last to-do.
+pub const TODO_ENGRAVE: &str = "Engrave the card and each kit's plates, and do every item of the \
+closing checklist: step 5 shows both.";
+/// A to-do, spoken before its text.
+pub const TODO_SPOKEN: &str = "To do: ";
+/// "Keep a copy": its title (P-16).
+pub const KEEP_COPY_TITLE: &str = "Keep a copy";
+/// "Keep a copy": its text.
+pub const KEEP_COPY_TEXT: &str = "The file holds the card, every kit's notes and the public keys: \
+no seed, no passphrase and no names (people appear as creator, heir1 …). Whoever reads it can \
+see every address and balance of this setup, so keep it as carefully as the kits. Each holder \
+needs their own kit's part (step 5 shows which).";
+/// After a save that wrote its file.
+pub const SAVED_TO: &str = "Saved to <path>.";
+/// The placeholder legend's first line (P-15).
+pub const PLACEHOLDER_INTRO: &str = "A word in capitals in mr's commands is a placeholder: put its \
+value in its place before running the command.";
+/// The placeholder legend's lines, each with its words, in the legend's order.
+pub const PLACEHOLDER_LINES: [(&[&str], &str); 12] = [
+    (
+        &["MR1_CARD"],
+        "MR1_CARD: this card's strings, as Card shows them (a card of several strings in one \
+         pair of quotes).",
+    ),
+    (
+        &["NEW_CARD"],
+        "NEW_CARD: a newer card of this set, once one reaches a holder.",
+    ),
+    (
+        &[
+            "SEEDS",
+            "SEEDS_YOU_HOLD",
+            "THEIR_SEED",
+            "THEIR_OWN_SEED",
+            "THEIR_SEEDS",
+        ],
+        "SEEDS, SEEDS_YOU_HOLD, THEIR_SEED, THEIR_OWN_SEED, THEIR_SEEDS: the seed words (or ms1 \
+         plates) of whoever runs the command, typed only on their own offline computer, never on \
+         this one.",
+    ),
+    (
+        &["THEIR_KIT_PLATES", "THEIR_KIT_MK1_PLATES"],
+        "THEIR_KIT_PLATES, THEIR_KIT_MK1_PLATES: the mk1 plates in their kit (its notes list \
+         them), or, before those plates are made, the key records of those seats, one quoted \
+         value each.",
+    ),
+    (
+        &["EXECUTOR_KIT_PLATES", "EXECUTOR_KIT_SEAT_CHECKS"],
+        "EXECUTOR_KIT_PLATES, EXECUTOR_KIT_SEAT_CHECKS: the same, from the executor's kit, which \
+         keeps them for the heir.",
+    ),
+    (
+        &["KEY_1", "KEY_2"],
+        "KEY_1, KEY_2 …: each seat's key record or mk1 plate, in seat order, one quoted value \
+         each.",
+    ),
+    (
+        &["THEIR_KIT_SEAT_CHECKS"],
+        "THEIR_KIT_SEAT_CHECKS: the `--seat-check` values their kit notes give, each with its \
+         flag.",
+    ),
+    (
+        &["THEIR_KIT_SEAT_LINES"],
+        "THEIR_KIT_SEAT_LINES: the lines of their kit notes that begin `seat key:`, or a file \
+         that holds just those lines.",
+    ),
+    (
+        &["XPUB", "FP", "PATH"],
+        "XPUB, FP, PATH: the extended public key, master fingerprint and path of a seat's key \
+         record, as mr's line around them says.",
+    ),
+    (
+        &["LANGUAGE"],
+        "LANGUAGE: the word list a kit's notes give for that plate's letter.",
+    ),
+    (
+        &["HEIGHT", "TIME"],
+        "HEIGHT, TIME: the chain tip's height and time when the command is run.",
+    ),
+    (
+        &["LEAD"],
+        "LEAD: how far from the tip every lock must be when you receive, as `mr current` takes \
+         it (for example 2y or 30d).",
+    ),
+];

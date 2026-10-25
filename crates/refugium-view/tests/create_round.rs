@@ -3018,11 +3018,6 @@ fn create_step4_minted() {
     assert!(texts.contains(&"set id: c28a084c0fcb06a1"));
     assert!(texts.contains(&"closing checklist:"));
     assert!(texts.contains(&"card:"));
-    assert_eq!(
-        create::MINTED_TEXT,
-        "This card and its kit notes exist only on this screen. Save them, print them or write \
-         them down before you close Refugium."
-    );
     assert_eq!(create::SAVE_LABEL, "Save as text file…");
     assert_eq!(create::PRINT_LABEL, "Print…");
     assert!(m.mint_shown().is_none(), "no refusal state");
@@ -3036,12 +3031,19 @@ fn create_step4_typed_letter_amber() {
     let mut m = example();
     mint(&mut m, &mut node, &sc, &api);
     let v = m.minted().unwrap();
-    assert_eq!(v.amber.len(), 2, "{:?}", v.amber);
-    assert!(v.amber[0].starts_with("seat 0: letter B typed, not checked against a seed"));
-    assert!(v.amber[1].starts_with("seat 1: letter P typed, not checked against a seed"));
-    // Each is a stdout line, repeated: it is in the panel too.
-    for a in &v.amber {
-        assert!(v.panel.lines().iter().any(|l| &l.text == a));
+    // Walk-2 PR 3 [D24-E27]: mr's seat lines are to-dos, not amber.
+    let todo = m.todo();
+    assert_eq!(todo[1], TODO_ANN, "{todo:?}");
+    assert_eq!(todo[2], TODO_BEN, "{todo:?}");
+    // mr's two seat lines are still in the panel.
+    for start in [
+        "seat 0: letter B typed, not checked against a seed",
+        "seat 1: letter P typed, not checked against a seed",
+    ] {
+        assert!(
+            v.panel.lines().iter().any(|l| l.text.starts_with(start)),
+            "{start}"
+        );
     }
 }
 
@@ -3053,9 +3055,9 @@ fn create_step4_save_text_file() {
     let mut m = example();
     assert_eq!(m.save_text(), None, "nothing to save before Minted");
     mint(&mut m, &mut node, &sc, &api);
-    // The dialog starts at kit-notes.txt in the home directory.
-    let path = m.save_dialog_path(&home);
-    assert_eq!(path, home.join("kit-notes.txt"));
+    // The dialog starts at kit-notes-<set id>.txt in the home directory.
+    let path = m.save_dialog_path(&home).expect("a card to save");
+    assert_eq!(path, home.join("kit-notes-c28a084c0fcb06a1.txt"));
     // Save writes the panel's lines, in order, as UTF-8.
     let want: String = m
         .minted()
@@ -3089,6 +3091,267 @@ fn create_step4_save_text_file() {
     assert!(m.needs_close_question());
     assert_eq!(m.save(&path, true), SaveResult::Saved);
     assert!(!m.needs_close_question());
+}
+
+// ---- the Minted section's model (walk-2 PR 3, D24-E27) ------------------------
+
+const TODO_SAVE_LINE: &str = "Save the card and its kit notes (Keep a copy, below): until you \
+do, they exist only on this screen.";
+const TODO_ANN: &str = "Ann: check Owner (seed B) with your own seed, on your own offline \
+computer. The command is in mr's text (Show details, below) and in step 5's closing checklist.";
+const TODO_BEN: &str = "Ben: check Heir (seed P) with your own seed, on your own offline \
+computer. The command is in mr's text (Show details, below) and in step 5's closing checklist.";
+const TODO_ENGRAVE_LINE: &str = "Engrave the card and each kit's plates, and do every item of \
+the closing checklist: step 5 shows both.";
+
+#[test]
+fn minted_set_line_and_tip() {
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = example();
+    mint_at(&mut m, &mut node, &sc, &api, TIP);
+    let v = m.minted().expect("Minted");
+    assert_eq!(v.set_line, "Set c28a084c0fcb06a1, minted at block 324,700.");
+    assert_eq!(
+        v.who_can_spend,
+        [
+            "You: any time (Owner)",
+            "Your heir: from block 1,260,000, about Oct 2042 (Heir)"
+        ],
+        "dated at the Mint's tip, not the session tip at height 100"
+    );
+    let second = Tip {
+        blocks: 324_800,
+        mediantime: 1_791_045_704,
+    };
+    mint_at(&mut m, &mut node, &sc, &api, second);
+    let v = m.minted().unwrap();
+    assert_eq!(v.set_id, "c28a084c0fcb06a1", "the same card");
+    assert_eq!(v.set_line, "Set c28a084c0fcb06a1, minted at block 324,800.");
+    let who = v.who_can_spend.clone();
+    let todo = m.todo();
+    api.fake(Fake::Refused("x"));
+    mint_at(
+        &mut m,
+        &mut node,
+        &sc,
+        &api,
+        Tip {
+            blocks: 324_900,
+            mediantime: 1_791_105_704,
+        },
+    );
+    assert!(m.refused().is_some(), "This Mint was refused");
+    let v = m.minted().unwrap();
+    assert_eq!(
+        v.set_line, "Set c28a084c0fcb06a1, minted at block 324,800.",
+        "a refused Mint keeps the card's tip"
+    );
+    assert_eq!(v.who_can_spend, who);
+    assert_eq!(m.todo(), todo);
+}
+
+#[test]
+fn minted_who_can_spend_rule() {
+    use create::minted::who_can_spend;
+    assert_eq!(
+        who_can_spend("owner-heir", LIVE),
+        [
+            "You: any time (Owner)",
+            "Your heir: from block 1,260,000, about Oct 2042 (Heir)"
+        ]
+    );
+    assert_eq!(
+        who_can_spend("2of3-heir", Dating::Unknown),
+        [
+            "Any 2 of 3 keys: any time (Key 1 of 3, Key 2 of 3, Key 3 of 3)",
+            "Your heir: from block 1,260,000 (Heir)"
+        ]
+    );
+    assert_eq!(
+        who_can_spend("3of5-2heirs", Dating::Unknown),
+        [
+            "Any 3 of 5 keys: any time (Key 1 of 5, Key 2 of 5, Key 3 of 5, Key 4 of 5, Key 5 of \
+             5)",
+            "Heir 1 alone: 409 days after each deposit (Heir 1)",
+            "Heir 2 alone: from block 1,260,000 (Heir 2)"
+        ]
+    );
+    assert_eq!(
+        who_can_spend("owner-heir-tr", LIVE),
+        who_can_spend("owner-heir", LIVE),
+        "a -tr form as its wsh form"
+    );
+}
+
+#[test]
+fn minted_todo_list() {
+    use create::minted::todo_line;
+    let home = scratch("todo");
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = example();
+    mint(&mut m, &mut node, &sc, &api);
+    assert_eq!(
+        m.todo(),
+        [TODO_SAVE_LINE, TODO_ANN, TODO_BEN, TODO_ENGRAVE_LINE]
+    );
+    assert_eq!(m.save(&home.join("t.txt"), false), SaveResult::Saved);
+    assert_eq!(
+        m.todo(),
+        [TODO_ANN, TODO_BEN, TODO_ENGRAVE_LINE],
+        "the save line goes"
+    );
+    let names = ["Owner".to_owned(), "Heir".to_owned()];
+    let ann_ben = |l: char| {
+        if l == 'B' {
+            "Ann, Ben".to_owned()
+        } else {
+            String::new()
+        }
+    };
+    let nobody = |_: char| String::new();
+    let seat0 = "seat 0: letter B typed, not checked against a seed (block `avoid` … `cable`): …";
+    assert_eq!(
+        todo_line(seat0, &names, &ann_ben),
+        "Ann, Ben: check Owner (seed B) with your own seed, on your own offline computer. The \
+         command is in mr's text (Show details, below) and in step 5's closing checklist."
+    );
+    let checked = "seat 0: letter B typed, checked";
+    assert_eq!(todo_line(checked, &names, &ann_ben), checked);
+    let seat5 = "seat 5: letter B typed, not checked against a seed (block `avoid` … `cable`): …";
+    assert_eq!(
+        todo_line(seat5, &names, &ann_ben),
+        seat5,
+        "D24-E34 (7): no such seat"
+    );
+    assert_eq!(
+        todo_line(seat0, &names, &nobody),
+        seat0,
+        "D24-E34 (7): no kit holds B"
+    );
+}
+
+#[test]
+fn minted_warnings_set_end() {
+    use create::minted::is_set_end;
+    let one = "warning: slot 0 ends at epoch 7,610 (height 499,988,960, ≈ after the year 9999)";
+    assert!(is_set_end(one));
+    assert!(is_set_end(
+        "warning: slots 0-16 end at epoch 7,610 (height 499,988,960, ≈ after the year 9999)"
+    ));
+    assert!(!is_set_end(
+        "warning: slot 0 ends at epoch 7,610 (height 499,988,960, ≈ after the year 2099)"
+    ));
+    assert!(!is_set_end(&format!("{one} (again)")));
+    assert!(!is_set_end("warning: key @0 alone spends now"));
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = example();
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(
+        m.minted().unwrap().warnings.is_empty(),
+        "{:?}",
+        m.minted().unwrap().warnings
+    );
+    let mut m = example();
+    m.set_level(Level::Advanced);
+    assert!(m.choose_slot_table(SlotTable::Classic));
+    m.edit_key(0, REC0);
+    m.edit_key(1, REC1);
+    mint(&mut m, &mut node, &sc, &api);
+    let w = &m.minted().expect("Minted with classic").warnings;
+    assert_eq!(w.len(), 1, "{w:?}");
+    assert!(
+        w[0].starts_with("warning: `--preset classic` repeats rows on this template:"),
+        "{w:?}"
+    );
+}
+
+#[test]
+fn minted_placeholder_legend() {
+    use create::minted::placeholder_legend;
+    use create::{PLACEHOLDER_INTRO, PLACEHOLDER_LINES};
+    let line = |word: &str| {
+        PLACEHOLDER_LINES
+            .iter()
+            .find(|(words, _)| words.contains(&word))
+            .map(|(_, l)| *l)
+            .unwrap()
+    };
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = example();
+    mint(&mut m, &mut node, &sc, &api);
+    let v = m.minted().unwrap();
+    let want: Vec<&str> = std::iter::once(PLACEHOLDER_INTRO)
+        .chain(
+            [
+                "MR1_CARD",
+                "NEW_CARD",
+                "SEEDS",
+                "THEIR_KIT_PLATES",
+                "KEY_1",
+                "THEIR_KIT_SEAT_CHECKS",
+                "THEIR_KIT_SEAT_LINES",
+                "XPUB",
+                "LANGUAGE",
+                "HEIGHT",
+                "LEAD",
+            ]
+            .map(line),
+        )
+        .collect();
+    assert_eq!(placeholder_legend(&v.panel.copy_all()), want);
+    assert_eq!(v.placeholders, want);
+    assert_eq!(
+        placeholder_legend("run MR1_CARD now"),
+        [PLACEHOLDER_INTRO, line("MR1_CARD")]
+    );
+    assert_eq!(
+        placeholder_legend("LEAD then MR1_CARD"),
+        [PLACEHOLDER_INTRO, line("MR1_CARD"), line("LEAD")],
+        "the legend's order"
+    );
+    for none in ["MR1_CARDS", "XMR1_CARD", "the lead", "", "KEY_3"] {
+        assert!(placeholder_legend(none).is_empty(), "{none:?}");
+    }
+    assert_eq!(
+        placeholder_legend("EXECUTOR_KIT_SEAT_CHECKS"),
+        [PLACEHOLDER_INTRO, line("EXECUTOR_KIT_PLATES")]
+    );
+    assert_eq!(placeholder_legend("FP"), [PLACEHOLDER_INTRO, line("XPUB")]);
+}
+
+#[test]
+fn minted_save_name_and_saved_to() {
+    let home = scratch("saved-to");
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = example();
+    assert_eq!(m.save_dialog_path(&home), None, "no card");
+    mint(&mut m, &mut node, &sc, &api);
+    assert_eq!(
+        m.save_dialog_path(&home),
+        Some(home.join("kit-notes-c28a084c0fcb06a1.txt"))
+    );
+    assert_eq!(m.saved_to(), None, "before a save");
+    let a = home.join("a.txt");
+    assert_eq!(m.save(&a, false), SaveResult::Saved);
+    assert_eq!(m.saved_to(), Some(format!("Saved to {}.", a.display())));
+    let b = home.join("b.txt");
+    assert_eq!(m.save(&b, false), SaveResult::Saved);
+    let saved_b = Some(format!("Saved to {}.", b.display()));
+    assert_eq!(m.saved_to(), saved_b, "a later save replaces its path");
+    mint_at(&mut m, &mut node, &sc, &api, TIP);
+    assert_eq!(m.saved_to(), saved_b, "the same card keeps it");
+    api.fake(Fake::Refused("x"));
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.refused().is_some());
+    assert_eq!(m.saved_to(), saved_b, "a refused Mint keeps it");
+    let ben = m.participants()[1];
+    m.set_name(ben, "Bo");
+    assert_eq!(m.saved_to(), None, "the card cleared");
 }
 
 #[test]
