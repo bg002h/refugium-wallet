@@ -287,9 +287,8 @@
 > `ui-spec-d24-r1-create-balance-send-deferred-minors`).
 > **Draft 24 erratum D24-E1** (Brian's ruling MR-1, 2026-10-19, from the GUI plan's
 > Mint rulings fold; record `design/agent-reports/gui-plan-d24-mint-rulings.md`).
-> Draft 24 stays frozen; D24-E1 to D24-E30 and D24-E32 to D24-E34 are its only changes, each
-> marked in the text with its id (D24-E31 is reserved for the last signet walk 2 fix PR and
-> is not written yet):
+> Draft 24 stays frozen; D24-E1 to D24-E34 are its only changes, each marked in the text
+> with its id (D24-E31, reserved for the last signet walk 2 fix PR, is that PR's: W-38):
 > D24-E1 (MR-1; §8.3 "Consents at step 4", §4.2.1 "No background watching" and "One
 > Core job at a time"): a consent tick at step 4 runs a Mint job, never a bare
 > `api::create` call. Why: Brian ruled that the tick that leads to `api::create` runs
@@ -971,6 +970,132 @@
 > 12. D24-E28 (review r2 I-1): a kit card's plate count beside its title and its count line
 >     in the singular when the kit holds one plate ("1 plate", "1 plate: "); the no-card line
 >     and that plate count not selectable blocks.
+> **Signet walk 2, PR 4 (stuck Shift): erratum D24-E31** (the last of the walk-2 fix PRs,
+> Brian 2026-10-21 and 2026-10-25; finding W-38 of
+> `rw-d23-8-logs/signet-walk-live/findings.md`; diagnosis
+> `design/agent-reports/walk2-pr4-w38-diagnose.md` on branch `reports/walk2-pr4-w38-diagnose`,
+> 3f9f9a6; record `design/agent-reports/walk2-pr4-spec-author.md`). No text in it is
+> PROVISIONAL.
+> D24-E31 (W-38; §5.5 "Modifier keys"; framework addendum G-1, G-4 and §3, row "§5.5
+> keyboard operation"): Refugium's modifier state follows the modifiers the platform reports.
+> Each time the platform reports which of Shift, Ctrl, Alt and Super are held, Refugium counts
+> every one reported up as released, on both sides, whether or not that key's release reached
+> it; it releases none reported held, and a report never presses a key. Why: on Omarchy's
+> default keymap (`kb_options` `compose:caps,shift:both_capslock_cancel`, read on Brian's
+> desktop 2026-10-25) under Wayland, winit 0.30.13 names each Shift release `Caps_Lock`;
+> Slint 1.18.1's winit backend maps `Caps_Lock` to no key and drops the release
+> (`i-slint-common` `key_codes.rs` L44, `i-slint-backend-winit` `winitwindowadapter.rs` L1395),
+> and it builds its modifier state from key events alone (`i-slint-core` `input.rs` L415-428,
+> `window.rs` L1268), never from winit's `ModifiersChanged`, clearing it only when the window
+> loses focus (`window.rs` L1697). So after the first Shift press Slint held Shift: every Tab
+> went backward, a click extended the selection and the wheel scrolled sideways, and pressing
+> Shift again did not help, since that release was dropped too (W-38). The Mint page's Tab
+> order is forward and Backtab is its mirror (row `w38_minted_tab_order_forward_and_mirrors_backtab`,
+> 3f9f9a6). Omarchy's `grp:alts_toggle` option, for non-Latin layouts, sticks Alt the same
+> way (its Alt releases are named `ISO_Prev_Group` and `ISO_Next_Group`).
+> **Build impact (walk-2 PR 4)**, one FOLLOWUPS line each (`walk2-pr4-build-impact`, status
+> `owed-to-build`). `ModifiersState` is `slint::winit_030::winit::keyboard::ModifiersState`;
+> `Key` is `slint::platform::Key`; "pressed" and "released" for a key `K` mean
+> `WindowEvent::KeyPressed { text: K.into() }` and `WindowEvent::KeyReleased { text: K.into() }`
+> dispatched to the window:
+> 1. D24-E31: a new module `crates/mr-gui/src/modifiers.rs` (`pub mod modifiers;` in
+>    `crates/mr-gui/src/lib.rs`) with three functions.
+>    `pub fn releases_for(state: ModifiersState, apple: bool) -> Vec<Key>` returns, in the
+>    fixed order `Shift`, `ShiftR`, `Control`, `ControlR`, `Alt`, `Meta`, `MetaR`, each key
+>    whose modifier `state` reports up: `Shift` and `ShiftR` when `!state.shift_key()`; `Alt`
+>    when `!state.alt_key()`; with `apple` false, `Control` and `ControlR` when
+>    `!state.control_key()` and `Meta` and `MetaR` when `!state.super_key()`; with `apple`
+>    true, `Control` and `ControlR` when `!state.super_key()` and `Meta` and `MetaR` when
+>    `!state.control_key()`. It never returns `AltGr` or any other key.
+>    `pub fn resync(window: &slint::Window, state: ModifiersState)` releases each key of
+>    `releases_for(state, cfg!(target_os = "macos"))`, in that order, through
+>    `window.dispatch_event`, and dispatches nothing else (never a key press). In a build with
+>    debug assertions it first appends `state` to a thread-local list that
+>    `pub fn resync_record() -> Vec<ModifiersState>` returns a copy of (the list, the append and
+>    `resync_record` all `#[cfg(debug_assertions)]`, as `test_hooks` is debug-only).
+>    Row `modifiers_releases_for_each_state` (new file `crates/mr-gui/tests/modifiers.rs`), each
+>    `assert_eq!` on the whole `Vec`, `S`, `C`, `A`, `U` standing for `ModifiersState::SHIFT`,
+>    `CONTROL`, `ALT`, `SUPER`: `(empty, false)` gives all seven keys in the order above;
+>    `(S, false)` gives `Control, ControlR, Alt, Meta, MetaR`; `(C, false)` gives
+>    `Shift, ShiftR, Alt, Meta, MetaR`; `(A, false)` gives `Shift, ShiftR, Control, ControlR,
+>    Meta, MetaR`; `(U, false)` gives `Shift, ShiftR, Control, ControlR, Alt`; `(S | C | A | U,
+>    false)` gives none; `(empty, true)` gives all seven; `(C, true)` gives
+>    `Shift, ShiftR, Control, ControlR, Alt`; `(U, true)` gives `Shift, ShiftR, Alt, Meta,
+>    MetaR`; `(S | C | A | U, true)` gives none. It fails an implementation that releases
+>    whatever the state reports, one that releases only the left keys, one without the macOS
+>    swap, and one that adds `AltGr`.
+> 2. D24-E31: `child::arm_first_frame_signal` installs one winit event filter
+>    (`on_winit_window_event`) on every window it arms (the UI child's `AppWindow`, the
+>    message-only child's `MessageWindow`), whatever the renderer. On
+>    `WindowEvent::ModifiersChanged(m)` the filter calls `modifiers::resync(window, m.state())`.
+>    When the rendering notifier is unsupported (the software renderer) the same filter also
+>    runs today's first-frame branch on `RedrawRequested`, unchanged. It returns
+>    `EventResult::Propagate` for every event. The function's doc comment says that this one
+>    filter does both jobs, and that any later filter must be chained into it. Every row of
+>    `crates/mr-gui/tests/xvfb.rs` pins the first-frame branch and stays unchanged and green.
+> 3. D24-E31: `crates/mr-gui/tests/round_screens.rs` takes the three `w38_*` rows and their
+>    helpers from 3f9f9a6, with the RED row's `#[ignore]` removed, and two new helpers:
+>    `w38_mods(app, state)` calls `mr_gui::modifiers::resync(app.window(), state)`, then
+>    `pump_once()` twice; `w38_backtab(app)` presses and releases `Key::Backtab` through
+>    `w38_key` and returns `w38_focus(app)`. `w38_shift_tab(app, release_arrives)` becomes:
+>    `Shift` pressed, `w38_mods(S)`, `Tab` pressed, `Tab` released, `Shift` released only when
+>    `release_arrives`, then `w38_mods(empty)`. (These are the reports Wayland delivers: one
+>    `wl_keyboard.modifiers` after the Shift press and one after its release, dropped or not.)
+>    In `w38_event_stream_shift_release_dropped_tab_forward` the second Shift press is followed
+>    by `w38_mods(S)`, then `w38_mods(empty)` (its release is dropped). The three rows'
+>    assertions are unchanged. The RED row fails without `resync` (its output on 5699e02 is in
+>    the diagnosis) and with a `resync` that releases only `ShiftR`.
+> 4. D24-E31: four rows in `round_screens.rs`, each from `w38_minted_at_stop_8()`, giving
+>    `(app, fwd)`, where `fwd[i]` is stop `i + 1`:
+>    `w38_event_stream_shift_r_release_dropped_tab_forward`: `ShiftR` pressed, `w38_mods(S)`,
+>    `Tab` pressed and released (`w38_tabs(&app, 1)`): the stop is `fwd[6]`; `w38_mods(empty)`
+>    (the release dropped); one Tab: `fwd[7]`.
+>    `w38_event_stream_ctrl_release_dropped_tab_forward`: `w38_backtab`: `fwd[6]`; `Control`
+>    pressed, `w38_mods(C)`, `w38_mods(empty)` (the release dropped); one Tab: `fwd[7]`; then
+>    the same with `ControlR`: `w38_backtab`: `fwd[6]`; `ControlR` pressed, `w38_mods(C)`,
+>    `w38_mods(empty)`; one Tab: `fwd[7]`.
+>    `w38_event_stream_alt_release_dropped_tab_forward`: as the Ctrl row with `Alt` and `A`, once
+>    (Slint has one Alt key).
+>    `w38_event_stream_super_release_dropped_tab_forward`: as the Ctrl row with `Meta` and
+>    `MetaR`, and `U`.
+>    Each assertion names its key, e.g. "the first Tab after Ctrl's dropped release goes
+>    forward". Without `resync` each fails at its first Tab after the dropped release (a held
+>    Ctrl, Alt or Meta stops Tab moving focus, `i-slint-core` `window.rs` L1351-1369; a held
+>    `ShiftR` sends it backward).
+> 5. D24-E31: row `w38_event_stream_held_modifier_kept` in `round_screens.rs`, from
+>    `w38_minted_at_stop_8()`, in this order: (a) `w38_backtab`: `fwd[6]`; `w38_mods(S)` with no
+>    Shift press; one Tab: `fwd[7]` ("a report of Shift held presses nothing"); (b) `Shift`
+>    pressed, `w38_mods(S)`; one Tab: `fwd[6]` ("Shift held: Tab goes backward"); (c) `Control`
+>    pressed, `w38_mods(S | C)`; one Tab: `fwd[6]` ("Ctrl held: Tab moves nothing"); (d)
+>    `Control` released, `w38_mods(S)`; one Tab: `fwd[5]` ("Shift still held after Ctrl's
+>    release"); (e) `w38_mods(S)` again; one Tab: `fwd[4]` ("a second report of Shift held
+>    releases nothing"); (f) `w38_mods(empty)` (Shift's release dropped); one Tab: `fwd[5]`.
+>    It fails an implementation that presses the keys a report gives as held (a), one that
+>    releases every modifier at every report (b), and one that releases Shift when another
+>    modifier is reported with it (d).
+> 6. D24-E31: rows `w38_real_x11_filter_wired_femtovg` and `w38_real_x11_filter_wired_software`
+>    in `crates/mr-gui/tests/w38_xvfb.rs`, taken from 3f9f9a6 with its row
+>    `w38_real_x11_shift_tab_on_minted` and runner `scripts/w38-xvfb-diag.sh`. Each is
+>    `#[ignore]`d like that row, selects the winit backend with renderer `femtovg` or `software`,
+>    opens `AppWindow` at 1440 x 700 with `shell::install` as that row does, calls
+>    `mr_gui::child::arm_first_frame_signal(&app, false)`, registers no filter of its own,
+>    shows the window and runs the event loop until its driver thread quits it, as that row
+>    does. The driver thread waits 800 ms, runs `xdotool search --sync --onlyvisible --name .
+>    windowfocus --sync %1`, then `xdotool key --delay 80 shift+Tab`, waits 250 ms, reads
+>    `mr_gui::modifiers::resync_record()` on the UI thread (`slint::invoke_from_event_loop`),
+>    and quits the event loop. The row asserts that the record holds `ModifiersState::SHIFT`
+>    and, after it, `ModifiersState::empty()` (under Xvfb winit reports those two around a
+>    real Shift+Tab: `rw-d23-8-logs/w38-diag/w38-run/x11.log` lines 42-46). It fails an
+>    implementation that installs the filter only when the rendering notifier is unsupported,
+>    as today's filter is (the femtovg row), and one whose filter does not call `resync` (both
+>    rows). To
+>    run them in CI: `scripts/w38-xvfb-diag.sh` takes `xdotool` from `$W38_XDOTOOL` when no
+>    argument is given (else it exits 1 with "w38: no xdotool (pass its path, or set
+>    W38_XDOTOOL)"), and its `cargo nextest run` gains `--test-threads 1 --no-fail-fast
+>    --no-tests=fail` (one window on the display at a time); the flake's `xvfb` shell adds
+>    `pkgs.xdotool` and sets `W38_XDOTOOL = "${pkgs.xdotool}/bin/xdotool"`; CI's `xvfb` job
+>    runs `scripts/w38-xvfb-diag.sh` in that shell after `scripts/xvfb-tests.sh`. (A CI and
+>    flake change: the build PR says so.)
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -3657,6 +3782,30 @@ round page sets `mouse-drag-pan-enabled: false`, so a drag always selects at onc
 page scrolls only with the wheel and by Tab keeping a focused block in view.) A summary
 that a later erratum lays out in rows says itself how it is copied. (The scope, which
 texts are selectable, is PROVISIONAL owed-to-brian, P-18.)
+
+**Modifier keys** [D24-E31] (signet walk 2, W-38). Shift, Ctrl, Alt and Super count as held
+exactly while the platform says they are held. Each time the platform reports which of them
+are held (winit's `ModifiersChanged`: on Wayland it comes right after each key event that
+changes them, a dropped release included), Refugium counts every one the report gives as up
+as released, whether or not that key's own release reached it:
+- Shift: both Shift keys;
+- Ctrl: both Ctrl keys;
+- Alt: both Alt keys (one key to Slint); AltGr is not Alt and is left as it is;
+- Super (the Windows key; Cmd on macOS): both Super keys.
+What must not happen:
+- no report presses a key: a key counts as held only once its own press arrives;
+- no report releases a key it gives as held; both sides share one report, so with left
+  Shift still held, a dropped release of right Shift lasts until a report gives Shift as up;
+- a report that agrees with Refugium's state changes nothing the holder sees: no focus
+  moves, no text changes, no control acts.
+So once a release is dropped, Tab goes forward again, a click no longer extends a
+selection, and the wheel scrolls the page down again at the platform's next report, which on
+Wayland comes with that release; the holder need not leave the window, as before (Slint
+clears its state when the window loses focus). This holds in every window Refugium opens
+(the app's window and the start-failure message window), whatever the renderer. AltGr is
+not covered: no report says whether it is held, so a dropped AltGr release still lasts until
+the window loses focus. How Slint is made to do this is the framework addendum's (§3, row
+"§5.5 keyboard operation" [D24-E31]).
 
 The
 SeedHammer has no screen reader: a user who needs one runs every other sitting on the
