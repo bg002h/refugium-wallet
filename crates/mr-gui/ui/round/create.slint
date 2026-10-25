@@ -91,6 +91,16 @@ export struct CrSeat {
     see-details: bool,
 }
 
+// One seat's row of "What Mint makes" (D24-E25, P-22): its key record's
+// kind 0 fingerprint, 1 mk1 plate, 2 entered, 3 not yet.
+export struct CrSummaryRow {
+    seat: string,
+    seed: string,
+    held-by: string,
+    key-record: string,
+    key-kind: int,
+}
+
 export struct CrConsent {
     label: string,
     ticked: bool,
@@ -188,6 +198,17 @@ export global CreateBridge {
     in property <string> job-text;
     in property <[CrConsent]> consents;
     in property <string> guided-consent;
+    // "What Mint makes" before Minted (D24-E25, P-22, P-18d).
+    in property <bool> summary-shown;
+    in property <string> summary-preset;
+    in property <[CrCardLine]> summary-lines;
+    in property <[CrSummaryRow]> summary-rows;
+    in property <[string]> summary-heirs;
+    in property <string> summary-kits;
+    in property <string> summary-copy;
+    // A refused Mint's plain lead (D24-E26, P-14) and its "Show details".
+    in property <string> mint-lead;
+    in property <bool> result-details-open;
     in property <bool> has-shown;
     in property <[string]> shown-lead;
     in property <string> shown-reason;
@@ -247,6 +268,7 @@ export global CreateBridge {
     callback set-heir-card(int, string);
     callback choose-seed(int, string);
     callback copy-glance();
+    callback copy-summary();
     // A "Show details" disclosure pressed, by its key (R-2: no call).
     callback toggle-details(string);
     callback set-sibling(bool);

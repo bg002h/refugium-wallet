@@ -2525,3 +2525,312 @@ fn create_step3_details_on_screen() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+// ---- Walk-2 PR 3, S7: step 4 before Mint (D24-E25, D24-E26) -----------------
+
+const C_TEXT: slint::Color = slint::Color::from_rgb_u8(0xE8, 0xF3, 0xFF);
+
+/// Whether `t` has this family, size, weight and colour.
+fn look(t: &common::TextItem, family: &str, size: f32, weight: i32, color: slint::Color) -> bool {
+    t.family.as_deref() == Some(family)
+        && t.size == Some(size)
+        && t.weight.unwrap_or(400) == weight
+        && t.color == color
+}
+
+/// Create step 4 of the example (its records given), on a Synced node.
+fn example_at_step4(sc: &ScriptedCore) -> AppWindow {
+    let app = open_create(sc);
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(3));
+    settle(&app);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    app
+}
+
+#[test]
+fn create_step4_summary_on_screen() {
+    use refugium_view::create::cards::preset_card;
+    use refugium_view::dashboard::format::{Dating, Tip};
+    let sc = script();
+    let app = example_at_step4(&sc);
+    let clip = Recording::default();
+    mr_gui::round_fields::install(&app, Rc::new(clip.clone()));
+    let b = app.global::<CreateBridge>();
+    let mut failures = Vec::new();
+    let cards = of_type(&app, "MintSummaryCard");
+    assert_eq!(cards.len(), 1, "one \"What Mint makes\"");
+    let card = rect(&cards[0]);
+    let inside = |t: &common::TextItem| within(t.rect, card);
+    let items: Vec<common::TextItem> = common::text_items(app.window())
+        .into_iter()
+        .filter(|t| t.color.alpha() > 0)
+        .collect();
+    let find = |text: &str| items.iter().find(|t| inside(t) && t.text == text).cloned();
+    match common::boxes(app.window())
+        .into_iter()
+        .find(|bx| (bx.rect.0 - card.0).abs() < 0.5 && (bx.rect.1 - card.1).abs() < 0.5)
+    {
+        Some(f)
+            if f.background == C_PANEL
+                && (f.border_width - 1.0).abs() < 0.01
+                && f.border_color == C_LINE
+                && (f.radius - 16.0).abs() < 0.01 => {}
+        other => failures.push(format!("the card's frame: {other:?}")),
+    }
+    match find("What Mint makes") {
+        Some(t) if look(&t, "Cinzel", 19.0, 600, C_TEXT) => {}
+        other => failures.push(format!("the title: {other:?}")),
+    }
+    match find("Owner and heir") {
+        Some(t) if look(&t, "IBM Plex Sans", 15.0, 600, C_TEXT) => {}
+        other => failures.push(format!("the preset's title: {other:?}")),
+    }
+    let heir_line = preset_card(
+        "owner-heir",
+        Dating::Live(Tip {
+            height: 324_700,
+            time: i64::try_from(TIP_TIME).unwrap(),
+        }),
+    )
+    .unwrap()
+    .lines[1]
+        .text
+        .clone();
+    assert!(
+        heir_line.starts_with("Your heir: from block 1,260,000, about "),
+        "{heir_line}"
+    );
+    let dots: Vec<common::BoxItem> = common::boxes(app.window())
+        .into_iter()
+        .filter(|bx| {
+            (bx.rect.2 - 8.0).abs() < 0.01
+                && (bx.rect.3 - 8.0).abs() < 0.01
+                && within(bx.rect, card)
+        })
+        .collect();
+    for (l, dot) in [("You: any time", C_ICE), (heir_line.as_str(), C_HEIR)] {
+        match find(l) {
+            Some(t) if t.family.as_deref() == Some("IBM Plex Sans") && t.size == Some(14.0) => {
+                let beside = dots.iter().find(|d| {
+                    d.rect.1 >= t.rect.1 - 0.5 && d.rect.1 + d.rect.3 <= t.rect.1 + t.rect.3 + 0.5
+                });
+                if beside.is_none_or(|d| d.background != dot) {
+                    failures.push(format!("{l:?}'s dot: {beside:?}"));
+                }
+            }
+            other => failures.push(format!("{l:?}: {other:?}")),
+        }
+    }
+    // The headers and the columns.
+    let w = card.2 - 40.0;
+    let widths = [
+        ("SEAT", (w - 112.0) * 2.0 / 5.4),
+        ("SEED", 64.0),
+        ("HELD BY", (w - 112.0) * 2.0 / 5.4),
+        ("KEY RECORD", (w - 112.0) * 1.4 / 5.4),
+    ];
+    for (h, want) in widths {
+        match find(h) {
+            Some(t)
+                if t.family.as_deref() == Some("IBM Plex Sans")
+                    && t.size == Some(12.0)
+                    && t.letter_spacing == Some(1.44)
+                    && t.color == C_CAPTION =>
+            {
+                if (t.rect.2 - want).abs() > 0.5 {
+                    failures.push(format!("the {h} column {} px wide, not {want}", t.rect.2));
+                }
+            }
+            other => failures.push(format!("the header {h:?}: {other:?}")),
+        }
+    }
+    for row in [
+        ["Owner", "B", "Ann", "9a6a2580"],
+        ["Heir", "P", "Ben", "5d388376"],
+    ] {
+        for cell in &row[..3] {
+            match find(cell) {
+                Some(t) if look(&t, "IBM Plex Sans", 14.0, 400, C_TEXT) => {}
+                other => failures.push(format!("the cell {cell:?}: {other:?}")),
+            }
+        }
+        match find(row[3]) {
+            Some(t) if look(&t, "IBM Plex Mono", 14.0, 400, C_TEXT) => {}
+            other => failures.push(format!("the fingerprint {:?}: {other:?}", row[3])),
+        }
+    }
+    for t in [
+        "Ben's card: sealed in a bag in their kit",
+        "Mint makes one card (mr1) and the kit notes of each person at step 2: 2 kits.",
+    ] {
+        if find(t).is_none() {
+            failures.push(format!("{t:?} not in the card"));
+        }
+    }
+    // No text input holds any of the card's texts.
+    if items.iter().any(|t| t.input && inside(t)) {
+        failures.push("a text input in the card".to_owned());
+    }
+    // Copy.
+    let copy = by_role(&app, AccessibleRole::Button, "Copy What Mint makes");
+    match copy {
+        Some(c) => {
+            c.invoke_accessible_default_action();
+            let sets = clip.sets.borrow().clone();
+            let want = b.get_summary_copy().to_string();
+            if sets.last() != Some(&want) || !want.starts_with("What Mint makes\nOwner and heir\n")
+            {
+                failures.push(format!("Copy put {sets:?}, not {want:?}"));
+            }
+        }
+        None => failures.push("no \"Copy What Mint makes\"".to_owned()),
+    }
+    // Heir's field emptied, Owner's an mk1 plate: "not yet", "mk1 plate".
+    b.invoke_edit_key(1, "".into());
+    b.invoke_edit_key(0, "mk1qxyz".into());
+    settle(&app);
+    let items = common::text_items(app.window());
+    let card = rect(&of_type(&app, "MintSummaryCard")[0]);
+    for cell in ["not yet", "mk1 plate"] {
+        match items
+            .iter()
+            .find(|t| t.text == cell && within(t.rect, card))
+        {
+            Some(t) if look(t, "IBM Plex Sans", 14.0, 400, C_TEXT) => {}
+            other => failures.push(format!("the cell {cell:?}: {other:?}")),
+        }
+    }
+    // Minted: no "What Mint makes".
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    press(&app, "Mint");
+    settle(&app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    if !of_type(&app, "MintSummaryCard").is_empty()
+        || common::text_items(app.window())
+            .iter()
+            .any(|t| t.text == "What Mint makes")
+    {
+        failures.push("\"What Mint makes\" while Minted".to_owned());
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_step4_order_on_screen() {
+    let sc = script();
+    let app = open_create(&sc);
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(3));
+    settle(&app);
+    b.invoke_edit_key(0, REC1.trim_start_matches("@1=").into());
+    b.invoke_edit_key(1, REC0.trim_start_matches("@0=").into());
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    press(&app, "Mint");
+    settle(&app);
+    assert!(b.get_has_shown(), "no refusal");
+    let mut failures = Vec::new();
+    let lead = "mr refused to mint this card. Owner, Heir: the key record is not at the seat's \
+                path. Export each again from its seed's hardware wallet, at the path step 3 shows \
+                for its seat, and paste it there.";
+    let reason = "Correct it at step 3, then press Mint again.";
+    let items: Vec<common::TextItem> = common::text_items(app.window())
+        .into_iter()
+        .filter(|t| t.color.alpha() > 0)
+        .collect();
+    let top = |f: &dyn Fn(&common::TextItem) -> bool| {
+        items
+            .iter()
+            .filter(|t| f(t))
+            .map(|t| t.rect.1)
+            .reduce(f32::min)
+    };
+    let first = |ty: &str| of_type(&app, ty).first().map(|e| e.absolute_position().y);
+    let show =
+        by_role(&app, AccessibleRole::Button, "Show details").map(|e| e.absolute_position().y);
+    let tops = [
+        ("the intro", first("PageIntro")),
+        ("What Mint makes", top(&|t| t.text == "What Mint makes")),
+        (
+            "the first-word text",
+            top(&|t| t.text == create::FIRST_WORD_TEXT),
+        ),
+        ("the lead", top(&|t| t.text == lead)),
+        (
+            "the failure line",
+            top(&|t| t.text.starts_with("mr: seat @0: record 1 is at")),
+        ),
+        ("the reason", top(&|t| t.text == reason)),
+        ("Show details", show),
+    ];
+    let missing: Vec<&str> = tops
+        .iter()
+        .filter(|(_, y)| y.is_none())
+        .map(|(n, _)| *n)
+        .collect();
+    if !missing.is_empty() {
+        failures.push(format!("not on step 4: {missing:?}"));
+    } else {
+        for w in tops.windows(2) {
+            if w[0].1.unwrap() >= w[1].1.unwrap() {
+                failures.push(format!("{} not above {}", w[0].0, w[1].0));
+            }
+        }
+    }
+    match items.iter().find(|t| t.text == lead) {
+        Some(t)
+            if t.input
+                && t.within("SelectableNotice")
+                && t.color == C_AMBER
+                && t.size == Some(14.0) => {}
+        other => failures.push(format!("the lead: {other:?}")),
+    }
+    let reasons: Vec<&common::TextItem> = items.iter().filter(|t| t.text == reason).collect();
+    if reasons.is_empty() || reasons.iter().any(|t| t.input || !muted_14(t)) {
+        failures.push(format!("the reason: {reasons:?}"));
+    }
+    if items.iter().any(|t| t.text == "What mr printed") {
+        failures.push("\"What mr printed\" while closed".to_owned());
+    }
+    match by_role(&app, AccessibleRole::Button, "Show details") {
+        Some(b) => b.invoke_accessible_default_action(),
+        None => failures.push("no \"Show details\"".to_owned()),
+    }
+    settle(&app);
+    let panels = of_type(&app, "MrPanel");
+    if panels.len() != 1 {
+        failures.push(format!("open: {} panels", panels.len()));
+    } else if show.is_some_and(|y| panels[0].absolute_position().y < y) {
+        failures.push("the panel above its button".to_owned());
+    }
+    let view = b.get_shown_panel();
+    let legend: Vec<String> = slint::Model::iter(&view.legend)
+        .map(|s| s.to_string())
+        .collect();
+    let create_legend: Vec<String> = refugium_view::mr_panel::legend(
+        view.copy_text.as_str(),
+        refugium_view::mr_panel::LegendContext::Create,
+    )
+    .into_iter()
+    .map(str::to_owned)
+    .collect();
+    if legend != create_legend
+        || legend
+            .iter()
+            .any(|l| l == "`--keys` is the field Plates and key records.")
+    {
+        failures.push(format!("the legend: {legend:?}"));
+    }
+    match by_role(&app, AccessibleRole::Button, "Mint") {
+        Some(m) if m.accessible_enabled() == Some(true) => {}
+        other => failures.push(format!("Mint: {:?}", other.map(|m| m.accessible_enabled()))),
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}

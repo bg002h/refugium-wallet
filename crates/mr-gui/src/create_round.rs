@@ -216,6 +216,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
         }
         redraw(&w, &c);
     });
+    b.on_copy_summary(|| {});
     let w = app.as_weak();
     b.on_copy_glance(move || {
         // As "Copy all" does (R-8).
