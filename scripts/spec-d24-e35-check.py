@@ -14,7 +14,7 @@ tree holds:
   - the tree: `Icon` has `accessible-role: none`; `SelectableNotice`'s defaults are the
     amber notice at `body-min` in `Theme.body`; the tests and fakes the build impact
     names exist, and its new rows do not yet;
-  - the spec: the erratum header lists D24-E35 and still reserves D24-E31; the erratum,
+  - the spec: the erratum header lists D24-E1 to D24-E35 and gives D24-E31 to W-38; the erratum,
     its parts (a) to (c) and build impact items 1 to 8 (r1 fold); §4.1.1's "Warnings above the
     fold" with P-25 to P-27; each of the five places' sentence; part (b)'s bullet;
   - with `--followups <path>` (the follow-ups file; not named here, so
@@ -161,8 +161,8 @@ for row in ("create_step3_warnings_above_details", "create_step3_warnings_on_scr
 spec = open(SPEC).read()
 flat = re.sub(r"\s+", " ", re.sub(r"\n> ?", "\n", spec))
 for what, t in (
-    ("header lists D24-E35", "D24-E1 to D24-E30 and D24-E32 to D24-E35 are its only changes"),
-    ("header still reserves D24-E31", "D24-E31 is reserved for the last signet walk 2 fix PR and is not written yet"),
+    ("header lists D24-E35", "D24-E1 to D24-E35 are its only changes"),
+    ("header gives D24-E31 to W-38", "D24-E31, reserved for the last signet walk 2 fix PR, is that PR's: W-38"),
     ("the erratum", '**Warnings above the "Show details" fold: erratum D24-E35**'),
     ("part (a)", 'D24-E35 (a) (§4.1.1 "\\"Show details\\"" and "Warnings above the fold";'),
     ("part (a)'s five places", '(1) step 3, mr\'s path line'),
