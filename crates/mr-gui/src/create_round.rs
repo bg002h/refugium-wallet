@@ -15,8 +15,8 @@ use std::sync::{Arc, Mutex};
 
 use refugium_node::node::{Node, SystemClock};
 use refugium_view::create::{
-    self, Consent, CreateApi, CreateModel, HeirCard, Level, MintCall, MintDone, PathDone, PathLine,
-    RailStatus, RealApi, Role, RowId, SaveResult, SlotTable,
+    self, Consent, CreateApi, CreateModel, Disclosure, HeirCard, Level, MintCall, MintDone,
+    PathDone, PathLine, RailStatus, RealApi, Role, RowId, SaveResult, SlotTable,
 };
 use refugium_view::mr_panel::{LegendContext, Panel, Shown};
 use refugium_view::wizard::texts::fill;
@@ -207,7 +207,15 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
         }
         redraw(&w, &c);
     });
-    b.on_toggle_details(|_| {});
+    // A disclosure is not one of steps 1 to 3's inputs (R-2): it stays
+    // enabled while a Mint runs and makes no call.
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_toggle_details(move |key| {
+        if let Some(d) = disclosure(&key) {
+            c.borrow_mut().model.toggle_details(d);
+        }
+        redraw(&w, &c);
+    });
     let w = app.as_weak();
     b.on_copy_glance(move || {
         // As "Copy all" does (R-8).
@@ -399,6 +407,21 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
 fn editable(c: &Shared) -> bool {
     let ctl = c.borrow();
     ctl.node.with_ref(|n| ctl.model.inputs_gate(n).enabled)
+}
+
+/// The disclosure of a `toggle-details` key: "step1", "step3", "result",
+/// "minted", "refused", "checklist", "other" or "kit:<token>".
+fn disclosure(key: &str) -> Option<Disclosure> {
+    Some(match key {
+        "step1" => Disclosure::Step1,
+        "step3" => Disclosure::Step3,
+        "result" => Disclosure::Step4Result,
+        "minted" => Disclosure::Minted,
+        "refused" => Disclosure::Refused,
+        "checklist" => Disclosure::Checklist,
+        "other" => Disclosure::OtherLines,
+        _ => Disclosure::KitNotes(key.strip_prefix("kit:")?.to_owned()),
+    })
 }
 
 fn row_id(id: i32) -> Option<RowId> {
@@ -794,7 +817,7 @@ fn seats(model: &CreateModel, node: &Node) -> Vec<CrSeat> {
                 key: k.text().into(),
                 key_refusal: k.refusal().unwrap_or_default().into(),
                 key_cleared: k.cleared_text().unwrap_or_default().into(),
-                see_details: false,
+                see_details: block.is_some_and(|b| b.see_details),
             }
         })
         .collect()
@@ -884,12 +907,13 @@ fn refresh(app: &AppWindow, c: &Shared) {
                         .collect::<Vec<_>>(),
                 )),
                 heir_note: c.heir_note.unwrap_or_default().into(),
-                description: c.description.into(),
                 spoken: c.spoken.into(),
                 selected,
             })
             .collect();
         b.set_presets(ModelRc::new(VecModel::from(presets)));
+        b.set_step1_details(strings(&m.step1_details()));
+        b.set_step1_details_open(m.details_open(&Disclosure::Step1));
         let slots: Vec<CrChoice> = m
             .offered_slot_tables()
             .into_iter()
@@ -926,39 +950,37 @@ fn refresh(app: &AppWindow, c: &Shared) {
                 b.set_path_state(0);
                 b.set_path_heading(SharedString::new());
                 b.set_path_text(t.into());
-                b.set_path_legend(strings::<&str>(&[]));
                 b.set_path_lead(strings::<&str>(&[]));
-                draw_panel(&mut drawn.path, None, LegendContext::Default, |p| {
+                draw_panel(&mut drawn.path, None, LegendContext::Create, |p| {
                     b.set_path_panel(p);
                 });
             }
-            PathLine::Paths { line, .. } => {
+            // D24-E20: mr's line stays in `path-text` (no element draws it
+            // outside the panel); the panel is under step 3's "Show
+            // details", with Create's legend (D24-E29).
+            PathLine::Paths { line, panel, .. } => {
                 b.set_path_state(1);
-                b.set_path_heading(create::PATH_HEADING.into());
-                b.set_path_legend(strings(&refugium_view::mr_panel::legend(
-                    &line,
-                    LegendContext::Default,
-                )));
+                b.set_path_heading(SharedString::new());
                 b.set_path_text(line.into());
                 b.set_path_lead(strings::<&str>(&[]));
-                draw_panel(&mut drawn.path, None, LegendContext::Default, |p| {
-                    b.set_path_panel(p);
+                draw_panel(&mut drawn.path, Some(&panel), LegendContext::Create, |p| {
+                    b.set_path_panel(p)
                 });
             }
             PathLine::Other { heading, shown, .. } => {
                 b.set_path_state(2);
                 b.set_path_heading(heading.into());
                 b.set_path_text(SharedString::new());
-                b.set_path_legend(strings::<&str>(&[]));
                 b.set_path_lead(strings(shown.lead()));
                 draw_panel(
                     &mut drawn.path,
                     Some(shown.panel()),
-                    LegendContext::Default,
+                    LegendContext::Create,
                     |p| b.set_path_panel(p),
                 );
             }
         }
+        b.set_step3_details_open(m.details_open(&Disclosure::Step3));
 
         // Step 4.
         let gate = m.mint_gate(node);

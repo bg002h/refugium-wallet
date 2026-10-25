@@ -152,9 +152,6 @@ pub const FIRST_WORD_LABEL: &str = "Seed <L> (<the row titles of the kits that h
 /// §8.3 "Gating this round" [D24-E25]: Mint waits for the ticks.
 pub const MINT_WAITS_FIRST_WORDS: &str = "Mint waits until you tick each seed's first-word check.";
 
-/// §8.3 "The path for each seat": the heading over mr's path line.
-pub const PATH_HEADING: &str = "Export each seat's key at this path";
-
 /// §8.3 "The path for each seat": the heading over any other result.
 pub const PATH_OTHER_HEADING: &str = "Correct what mr names before the paths can be shown.";
 

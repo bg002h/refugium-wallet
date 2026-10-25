@@ -5,7 +5,7 @@
 import { Theme } from "../theme.slint";
 import { ActionNotice, FocusRing, Heading, IceButton } from "../widgets.slint";
 import { ModeTab, RailStep, WizButton, WizRailStatus, WizStepState } from "../wizard/parts.slint";
-import { GuardedField, MrPanel, MrWorking, PanelView, Pill, PillGroup, PillRow, RoundBridge, RoundPage, RowTitle, SectionTitle, SelectableNotice, SelectableText, StepHead } from "parts.slint";
+import { DetailsButton, GuardedField, MrPanel, MrWorking, PanelView, Pill, PillGroup, PillRow, RoundBridge, RoundPage, RowTitle, SectionTitle, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeBridge, NodeOpener } from "node.slint";
 
 // One path line of a step 1 card: its text, and whether it is an heir's
@@ -22,8 +22,7 @@ export struct CrPreset {
     blurb: string,
     lines: [CrCardLine],
     heir-note: string,
-    description: string,
-    // The card's accessible description (D24-E33 (7)).
+    // The card's accessible description (D24-E33 (7), D24-E20).
     spoken: string,
     selected: bool,
 }
@@ -181,7 +180,6 @@ export global CreateBridge {
     in property <int> path-state;
     in property <string> path-heading;
     in property <string> path-text;
-    in property <[string]> path-legend;
     in property <[string]> path-lead;
     in property <PanelView> path-panel;
     // Step 4.
@@ -470,14 +468,6 @@ component ShapeCard inherits Rectangle {
             wrap: word-wrap;
             accessible-role: none;
         }
-        Text {
-            text: root.card.description;
-            font-family: Theme.body;
-            font-size: Theme.body-min;
-            color: Theme.text-muted;
-            wrap: word-wrap;
-            accessible-role: none;
-        }
     }
     if focus.has-focus: FocusRing {
         x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
@@ -573,6 +563,16 @@ component Step1 inherits VerticalLayout {
                     picked => { CreateBridge.choose-slot(s.value); }
                 }
             }
+        }
+        // Step 1's details (§8.3 "Step 1's details" [D24-E20], P-7b): last,
+        // under the cards and the slot pills; not selectable blocks.
+        DetailsButton {
+            open: CreateBridge.step1-details-open;
+            toggled => { CreateBridge.toggle-details("step1"); }
+        }
+        if CreateBridge.step1-details-open: VerticalLayout {
+            spacing: 8px;
+            for l in CreateBridge.step1-details: Muted { text: l; }
         }
     }
 }
@@ -882,8 +882,12 @@ component Step2 inherits VerticalLayout {
 component KeySeatBlock inherits VerticalLayout {
     in property <string> line;
     in property <string> path;
+    // mr's line is shown but gives no path for this seat (D24-E20): the
+    // hint, not a selectable block.
+    in property <bool> see-details;
     spacing: 6px;
     RowTitle { text: root.line; }
+    if root.see-details: Muted { text: "Path: see Show details"; }
     if root.path != "": HorizontalLayout {
         spacing: 8px;
         alignment: start;
@@ -929,6 +933,7 @@ component Step3 inherits VerticalLayout {
         for seat[i] in CreateBridge.seats: KeySeatBlock {
             line: seat.block-line;
             path: seat.path;
+            see-details: seat.see-details;
             GuardedField {
                 label: seat.key-label;
                 spoken: seat.key-spoken;
@@ -943,17 +948,22 @@ component Step3 inherits VerticalLayout {
         }
         if RoundBridge.mr-running > 0: MrWorking { }
         if CreateBridge.path-state == 0: Muted { text: CreateBridge.path-text; }
-        if CreateBridge.path-state == 1: VerticalLayout {
-            spacing: 8px;
-            SectionTitle { text: CreateBridge.path-heading; }
-            create-paths := SelectableText { text: CreateBridge.path-text; }
-            for g in CreateBridge.path-legend: Muted { text: g; }
-        }
+        // Another result: its heading and failure lines (step 4's lead is
+        // not shown here, D24-E20).
         if CreateBridge.path-state == 2: VerticalLayout {
             spacing: 8px;
             SectionTitle { text: CreateBridge.path-heading; }
             for l in CreateBridge.path-lead: create-path-lead := SelectableNotice { text: l; }
-            MrPanel { view: CreateBridge.path-panel; }
+        }
+        // Step 3's "Show details" [D24-E20]: the path call's panel, every
+        // line it printed, with Create's legend lines (D24-E29).
+        if CreateBridge.path-state == 1 || CreateBridge.path-state == 2: VerticalLayout {
+            spacing: 10px;
+            DetailsButton {
+                open: CreateBridge.step3-details-open;
+                toggled => { CreateBridge.toggle-details("step3"); }
+            }
+            if CreateBridge.step3-details-open: MrPanel { view: CreateBridge.path-panel; }
         }
         if !NodeBridge.synced: NodeOpener { }
         OtherCards { }

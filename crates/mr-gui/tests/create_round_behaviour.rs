@@ -2486,8 +2486,10 @@ fn create_step3_details_on_screen() {
         failures.push(format!("open: {} panels", panels.len()));
     }
     let line = b.get_path_text().to_string();
+    // The panel's one block (its lines' bands are transparent copies).
     let block = common::text_items(app.window()).into_iter().find(|t| {
         t.input
+            && t.color.alpha() > 0
             && t.text.contains(
                 "template preset owner-heir, in the stored numbering: \
                  wsh(or_d(pk(@0),and_v(v:pkh(@1),after(1260000))))",

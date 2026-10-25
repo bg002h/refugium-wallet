@@ -547,6 +547,24 @@ export component PanelLines inherits Rectangle {
     }
 }
 
+// A "Show details" disclosure (§4.1.1 [D24-E20], P-23): a button spoken as
+// one that can expand, reading its hide label while open; each use site
+// draws its content with `if <open>:` after it. Its state is the model's
+// (R-2: no call, no change).
+export component DetailsButton inherits HorizontalLayout {
+    in property <bool> open;
+    in property <string> show-label: "Show details";
+    in property <string> hide-label: "Hide details";
+    callback toggled;
+    alignment: start;
+    IceButton {
+        label: root.open ? root.hide-label : root.show-label;
+        expandable: true;
+        expanded: root.open;
+        clicked => { root.toggled(); }
+    }
+}
+
 // The panel "What mr printed" and, under it, its legend lines.
 export component MrPanel inherits VerticalLayout {
     in property <PanelView> view;

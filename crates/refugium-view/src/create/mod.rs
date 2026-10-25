@@ -1609,7 +1609,6 @@ impl CreateModel {
                 STEPS_6_TO_9_REASON,
                 LETTER_HELP,
                 SIBLING_TICK,
-                PATH_HEADING,
                 PATH_OTHER_HEADING,
                 SET_ID_LABEL,
                 DIGEST_LABEL,
