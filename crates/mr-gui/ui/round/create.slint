@@ -88,6 +88,8 @@ export struct CrSeat {
     key: string,
     key-refusal: string,
     key-cleared: string,
+    // "Path: see Show details" (D24-E20).
+    see-details: bool,
 }
 
 export struct CrConsent {
@@ -151,6 +153,10 @@ export global CreateBridge {
     in property <string> manual-reason;
     in property <[CrPreset]> presets;
     in property <[CrChoice]> slot-tables;
+    // Step 1's details (D24-E20, P-7b) and the disclosures' states (P-23).
+    in property <[string]> step1-details;
+    in property <bool> step1-details-open;
+    in property <bool> step3-details-open;
     // Step 2.
     in property <[CrRow]> rows;
     in-out property <[CrSeat]> seats;
@@ -243,6 +249,8 @@ export global CreateBridge {
     callback set-heir-card(int, string);
     callback choose-seed(int, string);
     callback copy-glance();
+    // A "Show details" disclosure pressed, by its key (R-2: no call).
+    callback toggle-details(string);
     callback set-sibling(bool);
     callback edit-key(int, string);
     callback open-step(int) -> bool;

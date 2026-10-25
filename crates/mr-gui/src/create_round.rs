@@ -207,6 +207,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
         }
         redraw(&w, &c);
     });
+    b.on_toggle_details(|_| {});
     let w = app.as_weak();
     b.on_copy_glance(move || {
         // As "Copy all" does (R-8).
@@ -793,6 +794,7 @@ fn seats(model: &CreateModel, node: &Node) -> Vec<CrSeat> {
                 key: k.text().into(),
                 key_refusal: k.refusal().unwrap_or_default().into(),
                 key_cleared: k.cleared_text().unwrap_or_default().into(),
+                see_details: false,
             }
         })
         .collect()

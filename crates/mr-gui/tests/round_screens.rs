@@ -514,12 +514,15 @@ fn tour(mut visit: impl FnMut(&str, &AppWindow)) {
     let c = app.global::<CreateBridge>();
     visit("Create step 1, Guided", &app);
     c.invoke_set_advanced(true);
+    // Fixture rule F-2 (walk-2 PR 3): the disclosures open.
+    c.invoke_toggle_details("step1".into());
     visit("Create step 1, Advanced", &app);
     c.invoke_set_advanced(false);
     create_steps_1_and_2(&app);
     visit("Create step 2", &app);
     assert!(c.invoke_open_step(3));
     pump_until(&app, "step 3's path call", idle);
+    c.invoke_toggle_details("step3".into());
     visit("Create step 3", &app);
     c.invoke_edit_key(0, REC0.into());
     c.invoke_edit_key(1, REC1.into());
@@ -2796,11 +2799,14 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                     }
                 }
                 3 => {
-                    if c.get_path_state() == 1 {
-                        out.push(("create-paths", c.get_path_text().to_string()));
-                    }
                     if c.get_path_state() == 2 {
                         each(c.get_path_lead(), "create-path-lead", &mut out);
+                    }
+                    // Walk-2 PR 3 [D24-E20]: the path call's panel, in
+                    // state 1 as in state 2, under step 3's "Show details".
+                    if (c.get_path_state() == 1 || c.get_path_state() == 2)
+                        && c.get_step3_details_open()
+                    {
                         panel_blocks(&c.get_path_panel(), &mut out);
                     }
                     for s in c.get_seats().iter() {
@@ -3095,17 +3101,6 @@ const LOOKS_S5B: &[Look] = &[
         "create-seat-path",
         "round/create.slint",
         "create-seat-path",
-        "SelectableText",
-        "Theme.mono",
-        "Theme.body-min",
-        "Theme.text",
-        "",
-        "",
-    ),
-    (
-        "create-paths",
-        "round/create.slint",
-        "create-paths",
         "SelectableText",
         "Theme.mono",
         "Theme.body-min",
@@ -6410,7 +6405,6 @@ fn round_type_roles() {
     let mut found = BTreeSet::new();
     let section_texts = [
         "What mr printed",
-        "Export each seat's key at this path",
         "This Mint was refused",
         "Kits",
         "Closing checklist",
@@ -6479,6 +6473,14 @@ fn round_type_roles() {
                     fail(&mut failures, "the <token>: <name> block", t);
                 }
             }
+        }
+        if name == "Create step 3"
+            && items
+                .iter()
+                .any(|t| !t.input && t.text == "What mr printed")
+        {
+            // F-2: step 3's details open show its panel.
+            found.insert("step 3's panel");
         }
         if name == "Create step 2" {
             for t in items.iter().filter(|t| t.input && t.text == "Ann") {
@@ -6627,6 +6629,7 @@ fn round_type_roles() {
         "card strings field",
         "sign in with",
         "stand-in footer",
+        "step 3's panel",
     ] {
         assert!(found.contains(want), "no {want} found");
     }
@@ -6637,7 +6640,6 @@ fn round_type_roles() {
         ("Create", "What mr printed"),
         ("Restore", "What mr printed"),
         ("Receive", "What mr printed"),
-        ("Create", "Export each seat's key at this path"),
         ("Create", "This Mint was refused"),
         ("Create", "Kits"),
         ("Create", "Closing checklist"),
