@@ -16,6 +16,7 @@ pub mod diagnostics;
 pub mod launcher;
 pub mod libcheck;
 pub mod message_child;
+pub mod modifiers;
 pub mod node_screen;
 pub mod protocol;
 pub mod restore_round;

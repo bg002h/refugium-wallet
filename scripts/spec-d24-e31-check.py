@@ -131,16 +131,20 @@ slint_files = glob.glob("crates/mr-gui/ui/**/*.slint", recursive=True)
 check(len(slint_files) > 10 and not [f for f in slint_files if "key-released" in open(f).read()],
       f"no .slint file under crates/mr-gui/ui handles key releases ({len(slint_files)} files)")
 check(not [f for f in slint_files if "std-widgets" in open(f).read()], "no .slint file imports std-widgets")
-check(not os.path.exists("crates/mr-gui/src/modifiers.rs"), "crates/mr-gui/src/modifiers.rs does not exist yet")
+# Flipped at the build's S4 RED (plan "Spec checks the build flips").
+mods = open("crates/mr-gui/src/modifiers.rs").read() if os.path.exists("crates/mr-gui/src/modifiers.rs") else ""
+check(all(f in mods for f in ("pub fn releases_for(", "pub fn resync(", "pub fn resync_record(")),
+      "crates/mr-gui/src/modifiers.rs exists")
 NEW_ROWS = ["modifiers_releases_for_each_state", "w38_event_stream_shift_r_release_dropped_tab_forward",
             "w38_event_stream_ctrl_release_dropped_tab_forward", "w38_event_stream_alt_release_dropped_tab_forward",
             "w38_event_stream_super_release_dropped_tab_forward", "w38_event_stream_held_modifier_kept",
             "w38_real_x11_filter_wired_femtovg", "w38_real_x11_filter_wired_software"]
 TAKEN_ROWS = ["w38_minted_tab_order_forward_and_mirrors_backtab", "w38_event_stream_release_delivered_tab_forward",
               "w38_event_stream_shift_release_dropped_tab_forward", "w38_real_x11_shift_tab_on_minted"]
-tree = subprocess.run(["git", "grep", "-l", "-E", "|".join(NEW_ROWS + TAKEN_ROWS), "--", "crates"],
-                      capture_output=True, text=True).stdout.split()
-check(not tree, f"no row the build impact adds or takes is in crates/ yet ({tree})")
+# Flipped at the build's S4 RED: each row is a `fn <row>(` under crates/.
+missing = [row for row in NEW_ROWS + TAKEN_ROWS
+           if subprocess.run(["git", "grep", "-q", "-F", f"fn {row}(", "--", "crates"]).returncode != 0]
+check(not missing, f"every row the build impact adds or takes is in crates/ ({missing})")
 
 # ---- the diagnosis commit ----
 def show(path):

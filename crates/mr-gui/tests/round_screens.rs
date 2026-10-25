@@ -35,8 +35,10 @@ use refugium_node::fake::{Event, ScriptedCore};
 use refugium_node::job::JobKind;
 use refugium_node::node::{Clock, SystemClock};
 use refugium_view::fixtures;
+use refugium_view::route::Route as ViewRoute;
 use serde_json::{Value, json};
 use slint::platform::WindowEvent;
+use slint::winit_030::winit::keyboard::ModifiersState;
 use slint::{Color, ComponentHandle};
 
 // ---- Fixtures: the signet test wallets only ---------------------------------
@@ -8818,4 +8820,417 @@ fn create_usage_warnings_on_screen() {
     );
     blocks_closed_and_open("place 4", &app, &mut failures);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+// ---- W-38 (walk-2 PR 4 diagnosis): Tab direction after a Shift+Tab ----
+//
+// Omarchy's default `kb_options` hold `shift:both_capslock_cancel`, which gives
+// each Shift key a second level, Caps_Lock (type ALPHABETIC). On Wayland winit
+// 0.30.13 names a key from the xkb state as the compositor last set it
+// (`common/xkb/state.rs` `get_one_sym_raw`), and on a Shift release that state
+// still holds Shift: the release is named Caps_Lock, not Shift.
+// i-slint-backend-winit 1.18.1 maps a winit CapsLock to no Slint key (the
+// winit column of CapsLock in i-slint-common `key_codes.rs` is empty), so
+// `to_slint_key` gives "" and the release is dropped
+// (`winitwindowadapter.rs` "Failed to translate the key event"). Slint's
+// modifier state is built from Shift key events only (i-slint-core
+// `input.rs` `state_update`), so Shift stays held until the window loses
+// focus (`window.rs` `activation_changed`). `w38_event_stream_*` sends what
+// Slint receives on that keymap.
+
+/// Send one key event.
+fn w38_key(app: &AppWindow, pressed: bool, key: slint::platform::Key) {
+    let text: slint::SharedString = key.into();
+    app.window().dispatch_event(if pressed {
+        WindowEvent::KeyPressed { text }
+    } else {
+        WindowEvent::KeyReleased { text }
+    });
+    pump_once();
+    pump_once();
+}
+
+fn w38_focus(app: &AppWindow) -> String {
+    focused(app)
+        .map(|n| key_of(&n))
+        .unwrap_or_else(|e| format!("<{e}>"))
+}
+
+/// Tab `n` times; the stops reached.
+fn w38_tabs(app: &AppWindow, n: usize) -> Vec<String> {
+    (0..n)
+        .map(|_| {
+            w38_key(app, true, slint::platform::Key::Tab);
+            w38_key(app, false, slint::platform::Key::Tab);
+            w38_focus(app)
+        })
+        .collect()
+}
+
+/// A winit `ModifiersChanged` report of `state`, as the product's one filter
+/// passes it on (D24-E31 item 3): `modifiers::resync`, then two pumps.
+fn w38_mods(app: &AppWindow, state: ModifiersState) {
+    mr_gui::modifiers::resync(app.window(), state);
+    pump_once();
+    pump_once();
+}
+
+/// Backtab pressed and released; the stop reached.
+fn w38_backtab(app: &AppWindow) -> String {
+    w38_key(app, true, slint::platform::Key::Backtab);
+    w38_key(app, false, slint::platform::Key::Backtab);
+    w38_focus(app)
+}
+
+/// Shift+Tab as Slint receives it from winit, with the reports Wayland
+/// delivers (D24-E31 item 3): Shift's press, a report of Shift held, Tab
+/// pressed and released, Shift's release only when the keymap names it
+/// something Slint keeps (`release_arrives`), then a report of none held.
+fn w38_shift_tab(app: &AppWindow, release_arrives: bool) -> String {
+    use slint::platform::Key;
+    w38_key(app, true, Key::Shift);
+    w38_mods(app, ModifiersState::SHIFT);
+    w38_key(app, true, Key::Tab);
+    w38_key(app, false, Key::Tab);
+    if release_arrives {
+        w38_key(app, false, Key::Shift);
+    }
+    w38_mods(app, ModifiersState::empty());
+    w38_focus(app)
+}
+
+/// Create step 4 Minted at 1440 x 700, Tabbed to its eighth stop.
+fn w38_minted_at_stop_8() -> (AppWindow, Vec<String>) {
+    let app = minted_example();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 700.0));
+    pump_once();
+    let fwd = w38_tabs(&app, 8);
+    (app, fwd)
+}
+
+/// The top of the card digest's block: it moves when the page scrolls.
+fn w38_details_y(app: &AppWindow) -> f32 {
+    by_label(app, "7cd98b1f15bf0b1b").absolute_position().y
+}
+
+/// One wheel notch down over the page.
+fn w38_wheel_down(app: &AppWindow) {
+    app.window().dispatch_event(WindowEvent::PointerScrolled {
+        position: slint::LogicalPosition::new(800.0, 400.0),
+        delta_x: 0.0,
+        delta_y: -120.0,
+    });
+    pump_once();
+    pump_once();
+}
+
+/// W-38, Brian's hypothesis 1 and 2 (refuted): on Create step 4 Minted plain
+/// Tab from a fresh page walks forward through every stop to the bar, and
+/// Shift+Tab (Backtab) walks the same stops in reverse.
+#[test]
+fn w38_minted_tab_order_forward_and_mirrors_backtab() {
+    let app = minted_example();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 700.0));
+    pump_once();
+    let (fwd, _, _) = tab_until(&app, "Continue to Plate plan", 400).unwrap();
+    eprintln!("W-38 forward walk ({} stops): {fwd:#?}", fwd.len());
+    let mut back = Vec::new();
+    for _ in 1..fwd.len() {
+        common::press(app.window(), slint::platform::Key::Backtab);
+        pump_once();
+        pump_once();
+        back.push(focused(&app).map(|n| n.label).unwrap_or_default());
+    }
+    let mut expect: Vec<String> = fwd[..fwd.len() - 1].to_vec();
+    expect.reverse();
+    assert_eq!(back, expect, "Backtab is not the forward walk reversed");
+}
+
+/// W-38 control: with Shift's release delivered (a keymap without
+/// `shift:both_capslock_cancel`), Tab goes forward after a Shift+Tab and the
+/// wheel still scrolls the page down.
+#[test]
+fn w38_event_stream_release_delivered_tab_forward() {
+    let (app, fwd) = w38_minted_at_stop_8();
+    assert_eq!(w38_shift_tab(&app, true), fwd[6], "Shift+Tab from stop 8");
+    assert_eq!(
+        w38_tabs(&app, 1)[0],
+        fwd[7],
+        "the first Tab after Shift+Tab goes forward"
+    );
+    let before = w38_details_y(&app);
+    w38_wheel_down(&app);
+    assert!(
+        w38_details_y(&app) < before,
+        "the wheel did not scroll the page down"
+    );
+}
+
+/// W-38 (failed on 5699e02): the stream Slint receives on Omarchy's
+/// default keymap, where Shift's release is dropped. After one Shift+Tab,
+/// Tab must go forward, a second Shift press and release (also dropped)
+/// must not matter, and the wheel must still scroll the page down.
+#[test]
+fn w38_event_stream_shift_release_dropped_tab_forward() {
+    let (app, fwd) = w38_minted_at_stop_8();
+    let back = w38_shift_tab(&app, false);
+    eprintln!("W-38 after Shift+Tab (release dropped): {back}");
+    assert_eq!(back, fwd[6], "Shift+Tab from stop 8 goes to stop 7");
+    let after = w38_tabs(&app, 2);
+    eprintln!("W-38 two Tabs after: {after:#?}");
+    // Brian's check: press and release Shift alone (the release dropped too).
+    w38_key(&app, true, slint::platform::Key::Shift);
+    w38_mods(&app, ModifiersState::SHIFT);
+    w38_mods(&app, ModifiersState::empty());
+    let again = w38_tabs(&app, 1);
+    eprintln!("W-38 a Tab after pressing Shift again: {again:#?}");
+    let before = w38_details_y(&app);
+    w38_wheel_down(&app);
+    let moved = before - w38_details_y(&app);
+    eprintln!("W-38 one wheel notch down moved the page by {moved} px");
+    assert_eq!(
+        after[0], fwd[7],
+        "the first Tab after Shift+Tab goes forward"
+    );
+    assert!(moved > 0.0, "the wheel did not scroll the page down");
+}
+
+// ---- D24-E31 items 4 and 5: every modifier's dropped release, held keys kept ---
+
+/// `key` pressed, a report of `held`, then a report of none (its release
+/// dropped).
+fn w38_dropped(app: &AppWindow, key: slint::platform::Key, held: ModifiersState) {
+    w38_key(app, true, key);
+    w38_mods(app, held);
+    w38_mods(app, ModifiersState::empty());
+}
+
+#[test]
+fn w38_event_stream_shift_r_release_dropped_tab_forward() {
+    use slint::platform::Key;
+    let (app, fwd) = w38_minted_at_stop_8();
+    w38_key(&app, true, Key::ShiftR);
+    w38_mods(&app, ModifiersState::SHIFT);
+    assert_eq!(
+        w38_tabs(&app, 1)[0],
+        fwd[6],
+        "Tab with right Shift held goes back to stop 7"
+    );
+    w38_mods(&app, ModifiersState::empty());
+    assert_eq!(
+        w38_tabs(&app, 1)[0],
+        fwd[7],
+        "the first Tab after right Shift's dropped release goes forward"
+    );
+}
+
+#[test]
+fn w38_event_stream_ctrl_release_dropped_tab_forward() {
+    use slint::platform::Key;
+    let (app, fwd) = w38_minted_at_stop_8();
+    for (key, name) in [(Key::Control, "Ctrl"), (Key::ControlR, "right Ctrl")] {
+        assert_eq!(w38_backtab(&app), fwd[6], "Backtab to stop 7 ({name})");
+        w38_dropped(&app, key, ModifiersState::CONTROL);
+        assert_eq!(
+            w38_tabs(&app, 1)[0],
+            fwd[7],
+            "the first Tab after {name}'s dropped release goes forward"
+        );
+    }
+}
+
+#[test]
+fn w38_event_stream_alt_release_dropped_tab_forward() {
+    let (app, fwd) = w38_minted_at_stop_8();
+    assert_eq!(w38_backtab(&app), fwd[6], "Backtab to stop 7 (Alt)");
+    w38_dropped(&app, slint::platform::Key::Alt, ModifiersState::ALT);
+    assert_eq!(
+        w38_tabs(&app, 1)[0],
+        fwd[7],
+        "the first Tab after Alt's dropped release goes forward"
+    );
+}
+
+#[test]
+fn w38_event_stream_super_release_dropped_tab_forward() {
+    use slint::platform::Key;
+    let (app, fwd) = w38_minted_at_stop_8();
+    for (key, name) in [(Key::Meta, "Super"), (Key::MetaR, "right Super")] {
+        assert_eq!(w38_backtab(&app), fwd[6], "Backtab to stop 7 ({name})");
+        w38_dropped(&app, key, ModifiersState::SUPER);
+        assert_eq!(
+            w38_tabs(&app, 1)[0],
+            fwd[7],
+            "the first Tab after {name}'s dropped release goes forward"
+        );
+    }
+}
+
+#[test]
+fn w38_event_stream_held_modifier_kept() {
+    use slint::platform::Key;
+    let (s, c) = (ModifiersState::SHIFT, ModifiersState::CONTROL);
+    let (app, fwd) = w38_minted_at_stop_8();
+    // (a)
+    assert_eq!(w38_backtab(&app), fwd[6], "(a) Backtab to stop 7");
+    w38_mods(&app, s);
+    assert_eq!(
+        w38_tabs(&app, 1)[0],
+        fwd[7],
+        "(a) a report of Shift held presses nothing"
+    );
+    // (b)
+    w38_key(&app, true, Key::Shift);
+    w38_mods(&app, s);
+    assert_eq!(
+        w38_tabs(&app, 1)[0],
+        fwd[6],
+        "(b) Shift held: Tab goes backward"
+    );
+    // (c)
+    w38_key(&app, true, Key::Control);
+    w38_mods(&app, s | c);
+    assert_eq!(
+        w38_tabs(&app, 1)[0],
+        fwd[6],
+        "(c) Ctrl held: Tab moves nothing"
+    );
+    // (d)
+    w38_key(&app, false, Key::Control);
+    w38_mods(&app, s);
+    assert_eq!(
+        w38_tabs(&app, 1)[0],
+        fwd[5],
+        "(d) Shift still held after Ctrl's release"
+    );
+    // (e)
+    w38_mods(&app, s);
+    assert_eq!(
+        w38_tabs(&app, 1)[0],
+        fwd[4],
+        "(e) a second report of Shift held releases nothing"
+    );
+    // (f)
+    w38_mods(&app, ModifiersState::empty());
+    assert_eq!(
+        w38_tabs(&app, 1)[0],
+        fwd[5],
+        "(f) Shift's release dropped: Tab goes forward"
+    );
+}
+
+// ---- D24-E31, REQUIRED (b) and (c): every screen, Brian's Tab form ------------
+
+/// REQUIRED (b), R-3: `ViewRoute::ALL` is `ui/bridge.slint`'s `export enum
+/// Route`, each value once.
+#[test]
+fn route_all_is_the_ui_route_enum() {
+    let text = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("ui")
+            .join("bridge.slint"),
+    )
+    .unwrap();
+    let start = text.find("export enum Route {").expect("export enum Route") + 19;
+    let body = &text[start..start + text[start..].find('}').unwrap()];
+    let mut ui: Vec<String> = body
+        .lines()
+        .map(|l| l.split("//").next().unwrap_or("").trim())
+        .flat_map(|l| l.split(','))
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(|v| {
+            v.split('-')
+                .map(|w| {
+                    let mut c = w.chars();
+                    c.next()
+                        .map(|f| f.to_uppercase().chain(c).collect::<String>())
+                        .unwrap_or_default()
+                })
+                .collect::<String>()
+        })
+        .collect();
+    let mut all: Vec<String> = ViewRoute::ALL
+        .iter()
+        .map(|r| format!("{:?}", shell::to_ui(*r)))
+        .collect();
+    let n = all.len();
+    all.sort();
+    all.dedup();
+    assert_eq!(all.len(), n, "each route once in ViewRoute::ALL");
+    ui.sort();
+    assert_eq!(all, ui, "ViewRoute::ALL against bridge.slint's Route");
+}
+
+/// Brian's Tab form on `r`'s screen, from a fresh window (R-1 to R-3):
+/// the focused stop asserted after every key; the keys run.
+fn w38_tab_form(r: ViewRoute) -> String {
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    to_start(&app);
+    if r.needs_profile() {
+        app.invoke_open_profile(0);
+        pump_once();
+    }
+    app.global::<ShellBridge>().invoke_navigate(shell::to_ui(r));
+    pump_until(&app, "the screen's calls", idle);
+    pump_once();
+    assert_eq!(route(&app), shell::to_ui(r), "{r:?}: the route shown");
+    let all = stops(&app);
+    let n = all.len();
+    let done = |line: String| {
+        app.hide().unwrap();
+        line
+    };
+    // OP-2 (A): a one-stop screen is reported, no key pressed.
+    if n == 1 {
+        assert_eq!(all[0].label, "Back to start", "{r:?}: its one stop");
+        return done(format!("{r:?}: 1 stop, no Tab order to test"));
+    }
+    assert!(n >= 2, "{r:?}: {n} focus stops, not >= 2");
+    assert!(
+        focused(&app).is_err(),
+        "{r:?}: a stop is focused as the screen opens"
+    );
+    let mut seen: Vec<String> = Vec::new();
+    // One Tab; the stop reached is none of `seen`.
+    let tab = |line: &str, seen: &mut Vec<String>| {
+        w38_tabs(&app, 1);
+        let f = w38_focus(&app);
+        assert!(!f.starts_with('<'), "{r:?}: {line}: {f}");
+        for (i, s) in seen.iter().enumerate() {
+            assert_ne!(&f, s, "{r:?}: {line}: stop {} again", i + 1);
+        }
+        seen.push(f);
+    };
+    tab("0. Tab -> stop 1", &mut seen);
+    tab("1. Tab -> stop 2", &mut seen);
+    if n == 2 {
+        return done(format!("{r:?}: key 1: 2 stops"));
+    }
+    tab("2. Tab -> stop 3", &mut seen);
+    assert_eq!(
+        w38_shift_tab(&app, false),
+        seen[1],
+        "{r:?}: 3. Shift+Tab -> stop 2"
+    );
+    w38_tabs(&app, 1);
+    assert_eq!(w38_focus(&app), seen[2], "{r:?}: 4. Tab -> stop 3");
+    if n == 3 {
+        return done(format!("{r:?}: keys 1 to 4: 3 stops"));
+    }
+    tab("5. Tab -> stop 4", &mut seen);
+    done(format!("{r:?}: keys 1 to 5"))
+}
+
+/// REQUIRED (b) and (c): on every screen of `ViewRoute::ALL`, Brian's Tab
+/// form through the product's release-synthesis path (`w38_shift_tab(_,
+/// false)`: Shift's release dropped, the reports resynced).
+#[test]
+fn w38_every_screen_shift_tab_back_one_forward_one() {
+    let report: Vec<String> = ViewRoute::ALL.into_iter().map(w38_tab_form).collect();
+    eprintln!("{}", report.join("\n"));
 }
