@@ -2,6 +2,8 @@
 //! Mint" [D24-E25]; PROVISIONAL P-22, P-18d; D24-E34 (5), (6)).
 
 use super::cards::CardLine;
+use super::texts::{KEY_ENTERED, KEY_MK1, KEY_NOT_YET, SUMMARY_KITS};
+use crate::wizard::texts::fill;
 
 /// "What Mint makes".
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -50,12 +52,34 @@ pub enum KeyKind {
 }
 
 /// The Key record cell of a seat whose field gives `record` (the text after
-/// its `@<j>=`), or none.
-pub fn key_record_cell(_record: Option<&str>) -> (String, KeyKind) {
-    (String::new(), KeyKind::NotYet)
+/// its `@<j>=`), or none: "not yet"; a record that begins `[` whose text up
+/// to the first `/` or `]` is 8 hexadecimal digits, those digits in lower
+/// case; one that begins `mk1` in any case, "mk1 plate"; otherwise "entered
+/// (mr reads it at Mint)". It reads only the text (mr checks every record at
+/// Mint).
+pub fn key_record_cell(record: Option<&str>) -> (String, KeyKind) {
+    let Some(r) = record else {
+        return (KEY_NOT_YET.to_owned(), KeyKind::NotYet);
+    };
+    if let Some(rest) = r.strip_prefix('[') {
+        let end = rest.find(['/', ']']).unwrap_or(rest.len());
+        let fp = &rest[..end];
+        if fp.len() == 8 && fp.chars().all(|c| c.is_ascii_hexdigit()) {
+            return (fp.to_ascii_lowercase(), KeyKind::Fingerprint);
+        }
+    }
+    if r.get(..3).is_some_and(|p| p.eq_ignore_ascii_case("mk1")) {
+        return (KEY_MK1.to_owned(), KeyKind::Mk1Plate);
+    }
+    (KEY_ENTERED.to_owned(), KeyKind::Entered)
 }
 
-/// Item 4's sentence for `k` kits.
-pub fn kits_sentence(_k: usize) -> String {
-    String::new()
+/// Item 4's sentence for `k` kits ("1 kit" when `k` is 1).
+pub fn kits_sentence(k: usize) -> String {
+    let n = if k == 1 {
+        "1 kit".to_owned()
+    } else {
+        format!("{k} kits")
+    };
+    fill(SUMMARY_KITS, &[("<k> kits", &n)])
 }

@@ -646,13 +646,17 @@ impl CreateModel {
         self.keys.resize_with(n, KeyField::default);
     }
 
-    /// A step 1 change: every key field cleared. Only one that cleared a
-    /// field holding text sets the step 1 notice ([D24-E33 (10)]).
+    /// A step 1 change: every key field cleared, and a refused Mint's
+    /// result. Only one that cleared a field holding text sets the step 1
+    /// notice ([D24-E33 (10)]).
     fn step1_changed(&mut self) {
         self.resize_seats();
         if !self.clear_all_keys().is_empty() {
             self.cleared = Some(ClearedNotice::Step1);
         }
+        // Brian 2026-10-23 (plan r1 M-4): a refused Mint's result goes too,
+        // so its lead never names the new setup's seats for mr's old line.
+        self.shown = None;
         self.changed(true);
     }
 
@@ -1940,8 +1944,80 @@ impl CreateModel {
 
     /// "What Mint makes" (§8.3 "The summary before Mint" [D24-E25];
     /// P-22): `None` while a card is Minted. It makes no call.
-    pub fn mint_summary(&self, _dating: Dating) -> Option<summary::MintSummary> {
-        None
+    pub fn mint_summary(&self, dating: Dating) -> Option<summary::MintSummary> {
+        if self.minted.is_some() {
+            return None;
+        }
+        let card = cards::preset_card(self.preset?, dating)?;
+        let rows: Vec<summary::SummaryRow> = (0..self.seat_count())
+            .map(|s| {
+                let (seed, held_by) = match self.seat_letter(s) {
+                    Some(l) => {
+                        let h = self.holders(l);
+                        let h = if h.is_empty() {
+                            NOBODY_YET.to_owned()
+                        } else {
+                            h
+                        };
+                        (l.to_string(), h)
+                    }
+                    None => (NOT_CHOSEN.to_owned(), NOBODY_YET.to_owned()),
+                };
+                let record = self.key_field(s).record();
+                let record = record
+                    .as_deref()
+                    .map(|r| r.split_once('=').map_or(r, |(_, v)| v));
+                let (key_record, key_kind) = summary::key_record_cell(record);
+                summary::SummaryRow {
+                    seat: self.seat_name_of(s),
+                    seed,
+                    held_by,
+                    key_record,
+                    key_kind,
+                }
+            })
+            .collect();
+        let heirs: Vec<String> = self
+            .rows
+            .iter()
+            .filter(|r| r.role == Some(Role::Heir))
+            .map(|r| {
+                let title = self.row_title(r.id);
+                let t = [("<row title>", title.as_str())];
+                match r.heir_card {
+                    HeirCard::Sealed => fill(HEIR_SEALED, &t),
+                    HeirCard::Open => fill(HEIR_OPEN, &t),
+                    HeirCard::Executor(Some(h)) if self.role(h) == Some(Role::Helper) => fill(
+                        HEIR_EXECUTOR,
+                        &[
+                            ("<row title>", title.as_str()),
+                            ("<that Executor row's title>", &self.row_title(h)),
+                        ],
+                    ),
+                    // D24-E34 (6): a mode naming no Executor row, or none.
+                    HeirCard::Executor(_) => fill(HEIR_NO_MODE, &t),
+                }
+            })
+            .collect();
+        let kits = summary::kits_sentence(self.rows.len());
+        let mut copy = vec![SUMMARY_TITLE.to_owned(), card.title.clone()];
+        copy.extend(card.lines.iter().map(|l| l.text.clone()));
+        copy.extend(rows.iter().map(|r| {
+            format!(
+                "{}: seed {}; held by {}; key record {}",
+                r.seat, r.seed, r.held_by, r.key_record
+            )
+        }));
+        copy.extend(heirs.iter().cloned());
+        copy.push(kits.clone());
+        Some(summary::MintSummary {
+            title: card.title,
+            lines: card.lines,
+            rows,
+            heirs,
+            kits,
+            copy_text: copy.join("\n"),
+        })
     }
 
     /// Step 4's first-word checks: one per distinct seat letter, in the
