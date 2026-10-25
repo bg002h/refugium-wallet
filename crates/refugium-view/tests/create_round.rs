@@ -52,6 +52,15 @@ const SS1: &str = "@1=[9a6a2580/270028h/1h/1h]tpubDCCa6we38HRkbQDvVVhC9dmXUnkV1W
 const SS2: &str = "@2=[8c7e2500/270028h/1h/2h]tpubDCMDpeEUw9snGqp9eGbtRkCX88y2TYPJRJsRusqSMPMpA2HBWqZSXL1QUJVi8C5ifeNPTid625WdoHXcUnsfY7P31t8SA7eUkRQydUaNdAG";
 const SS3: &str = "@3=[5d388376/270028h/1h/3h]tpubDCNt3mHoq5qgbtSseWrgu9NZQugzxD6ptgjnvxQBhuMuE9RwxYurwnNPVeSKgR7ua28eH1cm2XmcmFff9QCtsKKHwBGJBdzk5zenfY52vaK";
 
+/// mr's first tip warning at a tip of height 100 and time 1,790,985,704,
+/// after its `warning: ` (mr-codec eddde265, PR 108's unit).
+const TIP_W1: &str = "tip height 100 and time 1,790,985,704 disagree by 2,222 days with this \
+release's anchor (height 0, 2020-09-01) extrapolated at 10 minutes per block, more than 180 days";
+/// mr's second tip warning at that tip, after its `warning: `.
+const TIP_W2: &str = "this release's anchor is 2,223 days old at this tip, which does not explain \
+a gap of 2,222 days: check `--height` and `--time` (`blocks` and `mediantime` in your node's \
+`bitcoin-cli getblockchaininfo`) or `--accept-tip`";
+
 /// UI §8.3's example card.
 const EXAMPLE_CARD: &str =
     "mr1q2qyytesqqsgqprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwcfk6qa6dkvly3f";
@@ -1403,6 +1412,23 @@ fn step3_path_line_panel() {
         }
         other => panic!("{other:?}"),
     }
+}
+
+// D24-E35 item 8: mr's first tip warning names its unit ("more than 180
+// days", mnemonic-refugium PR 108).
+#[test]
+fn mr_codec_tip_warning_days() {
+    let (node, _sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    open_step3(&mut m, &node, &api);
+    let PathLine::Paths { panel, .. } = m.path_line(&node) else {
+        panic!("{:?}", m.path_line(&node))
+    };
+    let lines: Vec<&str> = panel.lines().iter().map(|l| l.text.as_str()).collect();
+    assert_eq!(lines.len(), 6, "every line the call printed: {lines:?}");
+    assert_eq!(lines[3], format!("warning: {TIP_W1}"), "{lines:?}");
+    assert_eq!(lines[4], format!("warning: {TIP_W2}"), "{lines:?}");
 }
 
 #[test]
