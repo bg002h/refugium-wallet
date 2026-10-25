@@ -323,8 +323,10 @@ fn create_screens_render_model() {
         .map(|s| s.to_string())
         .collect();
     assert_eq!(todos.len(), 4, "{todos:?}");
+    // Each to-do is spoken "To do: <text>"; its text is drawn as it is.
+    let items = common::text_items(app.window());
     for t in &todos {
-        assert!(common::shows_line(&app, t), "{t}");
+        assert!(items.iter().any(|i| &i.text == t), "{t}");
     }
     // Step 5: the kits and the checklist under their headings, the tokens
     // and the mk encode note.

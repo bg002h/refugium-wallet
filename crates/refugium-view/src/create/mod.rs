@@ -269,9 +269,6 @@ pub struct MintedView {
     pub strings: Vec<String>,
     /// The panel "What mr printed".
     pub panel: Panel,
-    /// The stdout lines repeated in amber above the panel ("The seed's
-    /// letter").
-    pub amber: Vec<String>,
     /// The panel's legend lines, the Minted context's.
     pub legend: Vec<&'static str>,
     /// The tip of the Mint request that gave this card [D24-E27].
@@ -1613,7 +1610,6 @@ impl CreateModel {
                 SET_ID_LABEL,
                 DIGEST_LABEL,
                 CARD_LABEL,
-                MINTED_TEXT,
                 SAVE_LABEL,
                 SAVE_WAITS_CONSENT,
                 SAVE_WAITS_CONSENT_GUIDED,
@@ -1856,14 +1852,7 @@ impl CreateModel {
                     .map(str::to_owned)
                     .collect();
                 let placeholders = minted::placeholder_legend(&r.panel.copy_all());
-                let amber = r
-                    .stdout
-                    .iter()
-                    .filter(|l| {
-                        l.starts_with("seat ") && l.contains("typed, not checked against a seed")
-                    })
-                    .cloned()
-                    .collect();
+
                 let legend = r.panel.legend(LegendContext::Minted);
                 self.minted = Some(Minted {
                     view: MintedView {
@@ -1871,7 +1860,6 @@ impl CreateModel {
                         digest: card.digest,
                         strings: card.strings,
                         panel: r.panel,
-                        amber,
                         legend,
                         tip,
                         set_line,

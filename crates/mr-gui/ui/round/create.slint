@@ -3,8 +3,8 @@
 // refugium-view's `create` model (src/create_round.rs sets CreateBridge);
 // these components show it and forward the holder's actions.
 import { Theme } from "../theme.slint";
-import { ActionNotice, FocusRing, Heading, IceButton } from "../widgets.slint";
-import { ModeTab, RailStep, WizButton, WizRailStatus, WizStepState } from "../wizard/parts.slint";
+import { ActionNotice, FocusRing, Heading, IceButton, Icon } from "../widgets.slint";
+import { ModeTab, RailStep, WizButton, WizIcons, WizRailStatus, WizStepState } from "../wizard/parts.slint";
 import { DetailsButton, GuardedField, MrPanel, MrWorking, PanelView, Pill, PillGroup, PillRow, RoundBridge, RoundPage, RowTitle, SectionTitle, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeBridge, NodeOpener } from "node.slint";
 
@@ -219,11 +219,9 @@ export global CreateBridge {
     in property <[string]> card;
     // The same lines, joined with line breaks: one selectable block (D24-E30).
     in property <string> card-text;
-    in property <[string]> amber;
     in property <PanelView> minted-panel;
     // Step 4's first-word checks (D24-E25).
     in property <[CrFirstWord]> first-words;
-    in property <string> minted-text;
     in property <string> save-label;
     // STOP 2 (A′): Save's gate and its text.
     in property <bool> save-enabled;
@@ -1123,6 +1121,99 @@ component MintSummaryCard inherits Rectangle {
     }
 }
 
+// The Minted section (§8.3 "What step 4 shows from the `Outcome`", Minted
+// [D24-E27], P-15, P-16): first on step 4, in its order.
+component MintedSection inherits VerticalLayout {
+    spacing: 14px;
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        VerticalLayout {
+            alignment: center;
+            Icon { d: WizIcons.check; stroke: Theme.ice; width: 16px; height: 16px; }
+        }
+        SectionTitle { text: "Card minted"; }
+    }
+    create-set-line := SelectableText {
+        text: CreateBridge.set-line;
+        font-family: Theme.body;
+        font-size: Theme.body-size;
+    }
+    VerticalLayout {
+        spacing: 10px;
+        Muted { text: "Set id"; }
+        create-set-id := SelectableText { text: CreateBridge.set-id; }
+        Muted { text: "Card digest"; }
+        create-digest := SelectableText { text: CreateBridge.digest; }
+        Muted { text: "Card"; }
+        // Every card string, one block (D24-E30).
+        if CreateBridge.card-text != "": create-card := SelectableText {
+            text: CreateBridge.card-text;
+            // Card strings 15 px (§5.2) [D24-E33 (3)].
+            font-size: Theme.body-size;
+        }
+    }
+    SectionTitle { text: "Who can spend, and when"; }
+    create-who-can-spend := SelectableText {
+        text: CreateBridge.who-can-spend;
+        font-family: Theme.body;
+        font-size: Theme.body-size;
+    }
+    SectionTitle { text: "To do before the first deposit"; }
+    for t in CreateBridge.todos: create-todo := SelectableNotice {
+        text: t;
+        icon: "M12 5a7 7 0 1 1 0 14a7 7 0 1 1 0-14z";
+        icon-color: Theme.control-edge;
+        color: Theme.text;
+        font-size: Theme.body-size;
+        spoken: "To do: " + t;
+    }
+    for w in CreateBridge.warnings: create-warning := SelectableNotice { text: w; }
+    SectionTitle { text: "Keep a copy"; }
+    Text {
+        text: CreateBridge.keep-copy-text;
+        font-family: Theme.body;
+        font-size: Theme.body-size;
+        color: Theme.text;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        WizButton {
+            label: CreateBridge.save-label;
+            enabled: CreateBridge.save-enabled;
+            reason: CreateBridge.save-reason;
+            clicked => { CreateBridge.open-save(); }
+        }
+        WizButton {
+            label: CreateBridge.print-label;
+            enabled: false;
+            reason: CreateBridge.print-reason;
+        }
+    }
+    if CreateBridge.save-reason != "": Muted { text: CreateBridge.save-reason; }
+    Muted { text: CreateBridge.print-reason; }
+    if CreateBridge.saved-to != "": create-saved-to := SelectableNotice {
+        text: CreateBridge.saved-to;
+        icon: WizIcons.check;
+        icon-color: Theme.ice;
+        color: Theme.text;
+        font-size: Theme.body-size;
+    }
+    // "Show details": the panel, Create's Minted legend lines (D24-E29),
+    // then the placeholder legend (P-15; not selectable blocks).
+    DetailsButton {
+        open: CreateBridge.minted-details-open;
+        toggled => { CreateBridge.toggle-details("minted"); }
+    }
+    if CreateBridge.minted-details-open: VerticalLayout {
+        spacing: 10px;
+        MrPanel { view: CreateBridge.minted-panel; }
+        for l in CreateBridge.placeholder-legend: Muted { text: l; }
+    }
+}
+
 component Step4 inherits VerticalLayout {
     StepHead {
         kicker: CreateBridge.kicker;
@@ -1135,6 +1226,9 @@ component Step4 inherits VerticalLayout {
         // Before Minted: "What Mint makes", then the first-word checks, the
         // node, working and job lines, the consents, then a Mint's code 1 or
         // 2 result [D24-E25].
+        // Minted: the Minted section first, then the same parts, then "This
+        // Mint was refused" (P-24).
+        if CreateBridge.minted: MintedSection { }
         if CreateBridge.summary-shown: MintSummaryCard { }
         FirstWordChecks { }
         if !NodeBridge.synced: NodeOpener { }
@@ -1161,45 +1255,19 @@ component Step4 inherits VerticalLayout {
             }
             if CreateBridge.result-details-open: MrPanel { view: CreateBridge.shown-panel; }
         }
-        if CreateBridge.minted: VerticalLayout {
-            spacing: 10px;
-            Muted { text: "Set id"; }
-            create-set-id := SelectableText { text: CreateBridge.set-id; }
-            Muted { text: "Card digest"; }
-            create-digest := SelectableText { text: CreateBridge.digest; }
-            Muted { text: "Card"; }
-            // Every card string, one block (D24-E30).
-            if CreateBridge.card-text != "": create-card := SelectableText {
-                text: CreateBridge.card-text;
-                // Card strings 15 px (§5.2) [D24-E33 (3)].
-                font-size: Theme.body-size;
-            }
-            for a in CreateBridge.amber: create-amber := SelectableNotice { text: a; }
-            MrPanel { view: CreateBridge.minted-panel; }
-            create-minted-text := SelectableNotice { text: CreateBridge.minted-text; font-size: Theme.body-size; }
-            HorizontalLayout {
-                spacing: 12px;
-                alignment: start;
-                WizButton {
-                    label: CreateBridge.save-label;
-                    enabled: CreateBridge.save-enabled;
-                    reason: CreateBridge.save-reason;
-                    clicked => { CreateBridge.open-save(); }
-                }
-                WizButton {
-                    label: CreateBridge.print-label;
-                    enabled: false;
-                    reason: CreateBridge.print-reason;
-                }
-            }
-            if CreateBridge.save-reason != "": Muted { text: CreateBridge.save-reason; }
-            Muted { text: CreateBridge.print-reason; }
-        }
+        // A re-Mint refused below a kept card [D24-E2]: its own lead,
+        // failure lines, reason and "Show details" (R-5).
         if CreateBridge.has-refused: VerticalLayout {
             spacing: 8px;
             SectionTitle { text: CreateBridge.refused-heading; }
+            if CreateBridge.refused-mint-lead != "": create-refused-mint-lead := SelectableNotice { text: CreateBridge.refused-mint-lead; }
             for l in CreateBridge.refused-lead: create-refused-lead := SelectableNotice { text: l; }
-            MrPanel { view: CreateBridge.refused-panel; }
+            if CreateBridge.refused-reason != "": Muted { text: CreateBridge.refused-reason; }
+            DetailsButton {
+                open: CreateBridge.refused-details-open;
+                toggled => { CreateBridge.toggle-details("refused"); }
+            }
+            if CreateBridge.refused-details-open: MrPanel { view: CreateBridge.refused-panel; }
         }
     }
 }
@@ -1224,6 +1292,14 @@ component Step5 inherits VerticalLayout {
         Muted { text: CreateBridge.mk-note; }
         SectionTitle { text: CreateBridge.checklist-heading; }
         if CreateBridge.checklist-text != "": create-checklist := SelectableText { text: CreateBridge.checklist-text; }
+        // After a save, "Saved to <path>." as on step 4 (D24-E28 item 6).
+        if CreateBridge.saved-to != "": create-step5-saved-to := SelectableNotice {
+            text: CreateBridge.saved-to;
+            icon: WizIcons.check;
+            icon-color: Theme.ice;
+            color: Theme.text;
+            font-size: Theme.body-size;
+        }
     }
 }
 
@@ -1376,6 +1452,9 @@ component ActionBar inherits Rectangle {
 export component CreateScreen inherits Rectangle {
     property <bool> narrow: root.width < Theme.narrow-below;
     property <int> step: CreateBridge.step;
+    // A Mint that gives Minted shows the step from where it opens [D24-E34
+    // (9)].
+    property <int> minted-count: CreateBridge.minted-count;
     // The step's first line at the page's top: on a step change, on first
     // open (the screen is created with its step already set), and when the
     // window crosses the narrow width (whole-diff r1 I-1).
@@ -1388,6 +1467,7 @@ export component CreateScreen inherits Rectangle {
     }
     init => { root.to-step-top(); }
     changed step => { root.to-step-top(); }
+    changed minted-count => { root.to-step-top(); }
     changed narrow => { root.to-step-top(); }
     // The stacked rail is laid out a pass after those handlers run, so
     // `steps.y` settles later: a page still where `to-step-top` put it

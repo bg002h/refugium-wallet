@@ -195,10 +195,6 @@ pub const DIGEST_LABEL: &str = "Card digest";
 /// §8.3 Minted.
 pub const CARD_LABEL: &str = "Card";
 
-/// §8.3 Minted: the only record of the setup this round.
-pub const MINTED_TEXT: &str = "This card and its kit notes exist only on this screen. Save them, \
-print them or write them down before you close Refugium.";
-
 /// §8.3 Minted: the two buttons.
 pub const SAVE_LABEL: &str = "Save as text file…";
 /// §8.3 Minted.

@@ -119,6 +119,8 @@ export component SelectableNotice {
     in property <color> color: Theme.amber;
     in property <int> font-weight: 400;
     in property <bool> in-page: true;
+    // Its input's accessible label when not empty (a to-do's "To do: …").
+    in property <string> spoken;
     min-height: max(16px, input.preferred-height);
     preferred-height: max(16px, input.preferred-height);
     min-width: 20px + input.min-width;
@@ -145,7 +147,7 @@ export component SelectableNotice {
         font-weight: root.font-weight;
         color: root.color;
         accessible-role: AccessibleRole.text;
-        accessible-label: root.text;
+        accessible-label: root.spoken != "" ? root.spoken : root.text;
         edited => { self.text = root.text; }
         changed has-focus => {
             if (self.has-focus && root.in-page) {

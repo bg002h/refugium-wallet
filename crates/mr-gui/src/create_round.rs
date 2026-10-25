@@ -615,7 +615,7 @@ fn set_texts(b: &CreateBridge) {
     b.set_sibling_label(create::SIBLING_TICK.into());
     b.set_letter_help(create::LETTER_HELP.into());
     b.set_letter_table(strings(&create::letter_table()));
-    b.set_minted_text(create::MINTED_TEXT.into());
+    b.set_keep_copy_text(create::KEEP_COPY_TEXT.into());
     b.set_save_label(create::SAVE_LABEL.into());
     b.set_print_label(create::PRINT_LABEL.into());
     b.set_print_reason(create::PRINT_REASON.into());
@@ -1083,7 +1083,15 @@ fn refresh(app: &AppWindow, c: &Shared) {
         b.set_digest(minted.map_or("", |v| v.digest.as_str()).into());
         b.set_card(strings(minted.map_or(&[][..], |v| &v.strings)));
         b.set_card_text(block(minted.map_or(&[][..], |v| &v.strings)));
-        b.set_amber(strings(minted.map_or(&[][..], |v| &v.amber)));
+        // The Minted section (D24-E27).
+        b.set_set_line(minted.map_or("", |v| v.set_line.as_str()).into());
+        b.set_who_can_spend(block(minted.map_or(&[][..], |v| &v.who_can_spend)));
+        b.set_todos(strings(&m.todo()));
+        b.set_warnings(strings(minted.map_or(&[][..], |v| &v.warnings)));
+        b.set_saved_to(m.saved_to().unwrap_or_default().into());
+        b.set_placeholder_legend(strings(minted.map_or(&[][..], |v| &v.placeholders)));
+        b.set_minted_count(i32::try_from(m.mints_minted()).unwrap_or(i32::MAX));
+        b.set_minted_details_open(m.details_open(&Disclosure::Minted));
         draw_panel(
             &mut drawn.minted,
             minted.map(|v| &v.panel),
@@ -1091,14 +1099,25 @@ fn refresh(app: &AppWindow, c: &Shared) {
             |p| b.set_minted_panel(p),
         );
         let refused = m.refused();
+        let refused_lead = refused.and_then(|s| create::refusal::lead_of(m, s));
         b.set_has_refused(refused.is_some());
+        b.set_refused_mint_lead(refused_lead.as_ref().map_or("", |l| l.text.as_str()).into());
         b.set_refused_lead(lead(refused));
+        b.set_refused_reason(
+            refused_lead
+                .as_ref()
+                .map(create::refusal::Lead::reason)
+                .or_else(|| refused.and_then(Shown::continue_reason).map(str::to_owned))
+                .unwrap_or_default()
+                .into(),
+        );
         draw_panel(
             &mut drawn.refused,
             refused.map(Shown::panel),
-            LegendContext::Default,
+            LegendContext::Create,
             |p| b.set_refused_panel(p),
         );
+        b.set_refused_details_open(m.details_open(&Disclosure::Refused));
 
         // Step 5.
         let s5 = m.step5();
