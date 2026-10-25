@@ -412,8 +412,16 @@ if FOLLOWUPS:
     check(len(e) == 2, "FOLLOWUPS walk2-pr4-build-impact")
     if len(e) == 2:
         ent = e[1].split("\n## ", 1)[0]
-        items = re.findall(r"^- (\d+) \[D24-E31\] \(owed-to-build\):", ent, re.M)
-        check(items == ["1", "2", "3", "4", "5", "6"], f"its items 1 to 6 owed-to-build ({items})")
+        # Flipped at the build's S5: each item closed by a GREEN commit, as the e35 items.
+        items = re.findall(r"^- (\d+) \[D24-E31\] \((closed \(([0-9a-f]{7,40})\))\):", ent, re.M)
+
+        def green_sha(sha):
+            anc = subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"], capture_output=True)
+            subj = subprocess.run(["git", "log", "-1", "--format=%s", sha], capture_output=True, text=True)
+            return anc.returncode == 0 and subj.stdout.startswith("GREEN(")
+
+        check([i[0] for i in items] == ["1", "2", "3", "4", "5", "6"] and all(green_sha(i[2]) for i in items),
+              f"its items 1 to 6 closed by GREEN commits ({[i[0] for i in items]})")
     u = fu.split("## slint-modifier-release-upstream\n", 1)
     # Filed 2026-10-25 (the D24-E35 + E31 plan commit): slint-ui/slint #14429.
     check(len(u) == 2 and "- Owning phase: ownerless" in u[1].split("\n## ", 1)[0]
