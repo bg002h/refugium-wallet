@@ -2243,7 +2243,9 @@ fn create_action_bar() {
     assert!(m.open_step(5));
     let bar = m.action_bar(&node);
     assert_eq!(bar.back, Some(btn("Back to Check and mint", Some(4), true)));
-    assert_eq!(bar.primary, None);
+    // Walk-2 PR 3 (D24-E28, R-7): step 5's primary is step 4's Save.
+    assert_eq!(bar.primary, Some(btn("Save as text file…", None, true)));
+    assert_eq!(bar.reason, None);
     assert_eq!(bar.mint_secondary, None);
 }
 
@@ -3870,9 +3872,17 @@ fn create_step5_kits() {
     let first = out.iter().position(|l| l.starts_with("kit ")).unwrap();
     let end = out.iter().position(|l| l == "closing checklist:").unwrap();
     let s = m.step5().unwrap();
-    assert_eq!(create::KITS_HEADING, "Kits");
-    assert_eq!(s.kits, out[first..end]);
-    assert_eq!(s.kits[0], "kit creator (creator):");
+    // Walk-2 PR 3 [D24-E28]: every kit line is in a card's notes or among
+    // mr's other plate lines.
+    for l in &out[first..end] {
+        if l.starts_with("kit ") || l.starts_with("  ") {
+            assert!(
+                s.cards.iter().any(|c| c.notes.contains(l)) || s.other_lines.contains(l),
+                "{l}"
+            );
+        }
+    }
+    assert_eq!(s.cards[0].notes[0], "kit creator (creator):");
 }
 
 #[test]
@@ -3880,7 +3890,6 @@ fn create_step5_closing_checklist() {
     let (m, out) = minted_example();
     let at = out.iter().position(|l| l == "closing checklist:").unwrap();
     let s = m.step5().unwrap();
-    assert_eq!(create::CHECKLIST_HEADING, "Closing checklist");
     assert_eq!(s.checklist[0], "closing checklist:");
     assert!(s.checklist.len() > 1);
     assert!(s.checklist[1..].iter().all(|l| l.starts_with("  ")));
@@ -3896,22 +3905,51 @@ fn create_step5_mk_encode_note() {
     let (m, _) = minted_example();
     let s = m.step5().unwrap();
     assert_eq!(
-        s.note,
+        s.mk_note,
         "Make each mk1 plate's strings with the `mk encode` command shown, on the offline \
          computer."
     );
-    assert!(
-        s.kits
+    assert!(s.cards.iter().any(|c| {
+        c.notes
             .iter()
             .any(|l| l.starts_with("kit mk1 plate for seat @0: `mk encode "))
-    );
+    }));
 }
 
 #[test]
-fn create_step5_token_names() {
-    let (m, _) = minted_example();
-    let s = m.step5().unwrap();
-    assert_eq!(s.tokens, ["creator: Ann", "heir1: Ben"]);
+fn step5_bar_save_gate() {
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = same_seed_fixture("2of3-heir");
+    mint(&mut m, &mut node, &sc, &api);
+    tick_at(&mut m, Consent::SameSeed, &mut node, &sc, &api, TIP);
+    assert!(m.minted().is_some(), "minted under --same-seed");
+    assert!(m.open_step(5));
+    let primary = |m: &CreateModel, node: &Node| {
+        let bar = m.action_bar(node);
+        (
+            bar.primary.map(|b| (b.label, b.opens, b.enabled)),
+            bar.reason,
+        )
+    };
+    assert_eq!(
+        primary(&m, &node),
+        (Some(("Save as text file…".to_owned(), None, true)), None)
+    );
+    m.untick_consent(Consent::SameSeed);
+    assert_eq!(
+        primary(&m, &node),
+        (
+            Some(("Save as text file…".to_owned(), None, false)),
+            Some("Tick the consent again to save this card.".to_owned())
+        )
+    );
+    m.set_level(Level::Guided);
+    assert_eq!(m.current_step(), 5);
+    assert_eq!(
+        primary(&m, &node).1.as_deref(),
+        Some("Switch to Advanced and tick the consent again to save this card.")
+    );
 }
 
 // ---- gating -------------------------------------------------------------------

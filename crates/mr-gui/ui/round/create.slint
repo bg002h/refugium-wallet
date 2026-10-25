@@ -101,6 +101,30 @@ export struct CrSummaryRow {
     key-kind: int,
 }
 
+// One plate tile of a kit card (D24-E28, P-17): kind 0 card, 1 seed, 2 key.
+export struct CrTile {
+    kind: int,
+    label: string,
+    mark: string,
+}
+
+// One kit card of step 5 (D24-E28, P-17; D24-E34 (4)).
+export struct CrKit {
+    token: string,
+    title: string,
+    plates: string,
+    role-line: string,
+    tiles: [CrTile],
+    sealed: bool,
+    no-card-line: string,
+    count-line: string,
+    // The kit's notes, one block's text.
+    notes: string,
+    notes-open: bool,
+    plain: bool,
+    spoken: string,
+}
+
 export struct CrConsent {
     label: string,
     ticked: bool,
@@ -259,6 +283,17 @@ export global CreateBridge {
     // The same lines, joined with line breaks: one selectable block (D24-E30).
     in property <string> checklist-text;
     in property <string> mk-note;
+    // Step 5 (D24-E28, P-17): the plate total, the kit cards, the
+    // checklist's sentence and disclosure, mr's other plate lines, the end
+    // note.
+    in property <string> plates-total;
+    in property <[CrKit]> kit-cards;
+    in property <string> checklist-sentence;
+    in property <bool> checklist-open;
+    in property <string> other-lines-text;
+    in property <bool> has-other-lines;
+    in property <bool> other-lines-open;
+    in property <string> end-note;
     // The save dialog (PMD-4) and the close question.
     in property <bool> save-open;
     in-out property <string> save-path;

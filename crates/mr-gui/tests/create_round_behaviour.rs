@@ -328,21 +328,32 @@ fn create_screens_render_model() {
     for t in &todos {
         assert!(items.iter().any(|i| &i.text == t), "{t}");
     }
-    // Step 5: the kits and the checklist under their headings, the tokens
-    // and the mk encode note.
+    // Step 5 (D24-E28): the plate total, the kit cards, the mk encode note
+    // and the closing checklist under its disclosure.
     assert!(b.invoke_open_step(5));
+    settle(&app);
     for t in [
         "Kits",
         "Closing checklist",
         "creator: Ann",
         "heir1: Ben",
         "kit creator (creator):",
-        "closing checklist:",
+    ] {
+        assert!(!common::shows_line(&app, t), "{t} shown");
+    }
+    for t in [
+        "Plates to engrave: 6",
+        "Ann's kit",
+        "Ben's kit",
+        "Creator · creator in mr's text",
         "Make each mk1 plate's strings with the `mk encode` command shown, on the offline \
          computer.",
     ] {
         assert!(common::shows_line(&app, t), "{t}");
     }
+    press(&app, "Show the closing checklist");
+    settle(&app);
+    assert!(common::shows_line(&app, "closing checklist:"));
 }
 
 /// Added by the implementer (FOLLOWUPS gui-d23-2-whole-diff-deferred-minors

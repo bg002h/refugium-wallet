@@ -539,6 +539,9 @@ fn tour(mut visit: impl FnMut(&str, &AppWindow)) {
     visit("Create, the save dialog", &app);
     press(&app, "Go back");
     assert!(c.invoke_open_step(5));
+    c.invoke_toggle_details("kit:creator".into());
+    c.invoke_toggle_details("checklist".into());
+    c.invoke_toggle_details("other".into());
     visit("Create step 5", &app);
     app.window().dispatch_event(WindowEvent::CloseRequested);
     assert!(c.get_close_asking());
@@ -2858,16 +2861,24 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                     }
                 }
                 5 => {
-                    for (name, m) in [
-                        ("create-plate-plan", c.get_tokens()),
-                        ("create-kits", c.get_kits()),
-                        ("create-checklist", c.get_checklist()),
-                    ] {
-                        let t = strings(m).join("\n");
-                        if !t.is_empty() {
-                            out.push((name, t));
+                    // Walk-2 PR 3 [D24-E28]: the total, each open kit's notes
+                    // (a plain kit's lines), the checklist and mr's other
+                    // lines while open, and "Saved to".
+                    some("create-plate-total", c.get_plates_total(), &mut out);
+                    for k in c.get_kit_cards().iter() {
+                        if k.plain {
+                            out.push(("create-plain-kit", k.notes.to_string()));
+                        } else if k.notes_open {
+                            out.push(("create-kit-notes", k.notes.to_string()));
                         }
                     }
+                    if c.get_checklist_open() {
+                        some("create-checklist", c.get_checklist_text(), &mut out);
+                    }
+                    if c.get_has_other_lines() && c.get_other_lines_open() {
+                        some("create-other-lines", c.get_other_lines_text(), &mut out);
+                    }
+                    some("create-step5-saved-to", c.get_saved_to(), &mut out);
                 }
                 _ => {}
             }
@@ -3315,26 +3326,59 @@ const LOOKS_S5B: &[Look] = &[
         "Theme.amber",
     ),
     (
-        "create-plate-plan",
+        "create-plate-total",
         "round/create.slint",
-        "create-plate-plan",
+        "create-plate-total",
         "SelectableText",
         "Theme.body",
-        "Theme.body-min",
+        "Theme.body-size",
         "Theme.text",
         "",
         "",
     ),
     (
-        "create-kits",
+        "create-kit-notes",
         "round/create.slint",
-        "create-kits",
+        "create-kit-notes",
         "SelectableText",
         "Theme.mono",
         "Theme.body-min",
         "Theme.text",
         "",
         "",
+    ),
+    (
+        "create-plain-kit",
+        "round/create.slint",
+        "create-plain-kit",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "create-other-lines",
+        "round/create.slint",
+        "create-other-lines",
+        "SelectableText",
+        "Theme.mono",
+        "Theme.body-min",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "create-step5-saved-to",
+        "round/create.slint",
+        "create-step5-saved-to",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.text",
+        "WizIcons.check",
+        "Theme.ice",
     ),
     (
         "create-checklist",
@@ -6502,8 +6546,7 @@ fn round_type_roles() {
         "Who can spend, and when",
         "To do before the first deposit",
         "Keep a copy",
-        "Kits",
-        "Closing checklist",
+        "Ann's kit",
     ];
     let mut check = |name: &str, app: &AppWindow| {
         let items = common::text_items(app.window());
@@ -6558,15 +6601,6 @@ fn round_type_roles() {
                 found.insert("card strings");
                 if !look_is(t, MONO, 400, 15.0, 0.0, Some(C_TEXT)) {
                     fail(&mut failures, "the card strings", t);
-                }
-            }
-        }
-        if name == "Create step 5" {
-            let tokens = c.get_tokens_text().to_string();
-            for t in items.iter().filter(|t| t.input && t.text == tokens) {
-                found.insert("plate plan");
-                if !look_is(t, SANS, 400, 14.0, 0.0, Some(C_TEXT)) {
-                    fail(&mut failures, "the <token>: <name> block", t);
                 }
             }
         }
@@ -6672,7 +6706,12 @@ fn round_type_roles() {
                     || look_is(t, SANS, 600, 12.0, 1.44, any(C_CAPTION)))
                 || look_is(t, SANS, 400, 14.0, 0.0, any(C_TEXT))
                 || look_is(t, SANS, 400, 14.0, 0.0, any(C_AMBER))
-                || look_is(t, SANS, 400, 15.0, 0.0, any(C_AMBER));
+                || look_is(t, SANS, 400, 15.0, 0.0, any(C_AMBER))
+                // Walk-2 PR 3 [D24-E28]: a plate tile's kind and mark, and the
+                // bag's tag (D24-E34 (8)).
+                || look_is(t, MONO, 400, 12.0, 0.96, any(Color::from_rgb_u8(0x1D, 0x2A, 0x3C)))
+                || look_is(t, CINZEL, 700, 20.0, 0.0, any(Color::from_rgb_u8(0x1D, 0x2A, 0x3C)))
+                || look_is(t, SANS, 600, 12.0, 0.72, any(Color::from_rgb_u8(0xC9, 0xB6, 0xF2)));
             if !ok {
                 fail(&mut failures, "not a type role", t);
             }
@@ -6720,7 +6759,6 @@ fn round_type_roles() {
     for want in [
         "state name",
         "card strings",
-        "plate plan",
         "name field",
         "card strings field",
         "sign in with",
@@ -6739,8 +6777,7 @@ fn round_type_roles() {
         ("Create", "This Mint was refused"),
         ("Create", "Card minted"),
         ("Create", "What Mint makes"),
-        ("Create", "Kits"),
-        ("Create", "Closing checklist"),
+        ("Create", "Ann's kit"),
     ] {
         assert!(
             sections.contains(&(flow.to_owned(), t.to_owned())),
@@ -6967,7 +7004,8 @@ fn create_action_bar_on_screen() {
     if let Err(e) = r {
         failures.push(format!("360 x 560: {e}"));
     }
-    // Step 4 Minted: Mint left of "Continue to Plate plan"; step 5: Back only.
+    // Step 4 Minted: Mint left of "Continue to Plate plan"; step 5: Back and
+    // Save (D24-E28, R-7).
     let app = minted_example();
     let labels: Vec<String> = bar_buttons(&app).into_iter().map(|b| b.0).collect();
     if labels != ["Back to Seeds and keys", "Mint", "Continue to Plate plan"] {
@@ -6976,7 +7014,7 @@ fn create_action_bar_on_screen() {
     assert!(app.global::<CreateBridge>().invoke_open_step(5));
     pump_once();
     let labels: Vec<String> = bar_buttons(&app).into_iter().map(|b| b.0).collect();
-    if labels != ["Back to Check and mint"] {
+    if labels != ["Back to Check and mint", "Save as text file…"] {
         failures.push(format!("step 5: the bar's buttons {labels:?}"));
     }
     // No in-page Continue or Mint; no bar on Restore.
@@ -7719,6 +7757,498 @@ fn create_remint_refused_on_screen() {
         if still != 1 {
             failures.push(format!("{still} \"Show details\" still closed, not 1"));
         }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+// ---- Walk-2 PR 3, S9: step 5's screen and the bar's Save (D24-E28) ---------
+
+const C_HEIR: Color = Color::from_rgb_u8(0xC9, 0xB6, 0xF2);
+const C_LINE: Color = Color::from_rgb_u8(0x16, 0x29, 0x4A);
+const C_TILE_TEXT: Color = Color::from_rgb_u8(0x1D, 0x2A, 0x3C);
+
+/// The kit cards on screen, in reading order.
+fn kit_cards(app: &AppWindow) -> Vec<ElementHandle> {
+    let mut v: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(app, "KitCardView").collect();
+    v.sort_by(|a, b| {
+        let (pa, pb) = (a.absolute_position(), b.absolute_position());
+        pa.y.total_cmp(&pb.y).then(pa.x.total_cmp(&pb.x))
+    });
+    v
+}
+
+fn rect_of(e: &ElementHandle) -> (f32, f32, f32, f32) {
+    let (p, s) = (e.absolute_position(), e.size());
+    (p.x, p.y, s.width, s.height)
+}
+
+fn inside(inner: (f32, f32, f32, f32), outer: (f32, f32, f32, f32)) -> bool {
+    inner.0 >= outer.0 - 0.5
+        && inner.1 >= outer.1 - 0.5
+        && inner.0 + inner.2 <= outer.0 + outer.2 + 0.5
+        && inner.1 + inner.3 <= outer.1 + outer.3 + 0.5
+}
+
+/// The tiles drawn inside `area`: (x, y, w, h) of each `PlateTile`, in
+/// reading order.
+fn tiles_in(app: &AppWindow, area: (f32, f32, f32, f32)) -> Vec<(f32, f32, f32, f32)> {
+    let mut v: Vec<(f32, f32, f32, f32)> =
+        ElementHandle::find_by_element_type_name(app, "PlateTile")
+            .map(|e| rect_of(&e))
+            .filter(|r| inside(*r, area))
+            .collect();
+    v.sort_by(|a, b| a.0.total_cmp(&b.0));
+    v
+}
+
+/// Step 5 of `app` (Minted), at `width` x 2400.
+fn step5_at(app: &AppWindow, width: f32) {
+    assert!(app.global::<CreateBridge>().invoke_open_step(5));
+    app.window()
+        .set_size(slint::LogicalSize::new(width, 2400.0));
+    pump_once();
+}
+
+#[test]
+fn create_step5_kits_on_screen() {
+    let mut failures = Vec::new();
+    let app = minted_example();
+    step5_at(&app, 1440.0);
+    let items = shown_items(&app);
+    let input = |t: &str| top_where(&items, |i| i.input && i.text == t);
+    let label = |t: &str| top_where(&items, |i| !i.input && i.text == t);
+    match items
+        .iter()
+        .find(|t| t.input && t.text == "Plates to engrave: 6")
+    {
+        Some(t) if look_is(t, SANS, 400, 15.0, 0.0, Some(C_TEXT)) => {}
+        other => failures.push(format!("the plate total: {other:?}")),
+    }
+    let cards = kit_cards(&app);
+    if cards.len() != 2 {
+        failures.push(format!("{} kit cards", cards.len()));
+    }
+    let rects: Vec<(f32, f32, f32, f32)> = cards.iter().map(rect_of).collect();
+    if rects.len() == 2
+        && ((rects[0].1 - rects[1].1).abs() > 0.5
+            || (rects[1].0 - rects[0].0 - rects[0].2 - 16.0).abs() > 0.5)
+    {
+        failures.push(format!(
+            "the two cards not side by side, 16 px apart: {rects:?}"
+        ));
+    }
+    for r in &rects {
+        match common::boxes(app.window()).into_iter().find(|b| {
+            (b.rect.0 - r.0).abs() < 0.5 && (b.rect.1 - r.1).abs() < 0.5 && b.within("KitCardView")
+        }) {
+            Some(b)
+                if b.background == C_PANEL
+                    && (b.border_width - 1.0).abs() < 0.01
+                    && b.border_color == C_LINE
+                    && (b.radius - 16.0).abs() < 0.01 => {}
+            other => failures.push(format!("a kit card's frame: {other:?}")),
+        }
+    }
+    // Each card a group: its title its label, its `spoken` its description,
+    // not a Tab stop (D24-E34 (4)).
+    let c = app.global::<CreateBridge>();
+    let want: Vec<(String, String)> = slint::Model::iter(&c.get_kit_cards())
+        .map(|k| (k.title.to_string(), k.spoken.to_string()))
+        .collect();
+    for (e, (title, spoken)) in cards.iter().zip(&want) {
+        if e.accessible_role() != Some(AccessibleRole::Groupbox)
+            || e.accessible_label().as_deref() != Some(title.as_str())
+            || e.accessible_description().as_deref() != Some(spoken.as_str())
+        {
+            failures.push(format!(
+                "{title}: {:?} {:?} {:?}",
+                e.accessible_role(),
+                e.accessible_label(),
+                e.accessible_description()
+            ));
+        }
+    }
+    if let Some(ann) = rects.first().copied() {
+        let in_ann = |t: &common::TextItem| inside(t.rect, ann);
+        let title = items.iter().find(|t| in_ann(t) && t.text == "Ann's kit");
+        let plates = items.iter().find(|t| in_ann(t) && t.text == "3 plates");
+        match (title, plates) {
+            (Some(t), Some(p)) => {
+                if !look_is(t, CINZEL, 600, 19.0, 0.57, Some(C_TEXT)) {
+                    failures.push(format!("Ann's title: {}", describe(t)));
+                }
+                if !look_is(p, SANS, 400, 14.0, 0.0, Some(C_MUTED))
+                    || (p.rect.1 - t.rect.1).abs() > 8.0
+                    || (p.rect.0 + p.rect.2 - (ann.0 + ann.2 - 20.0)).abs() > 0.5
+                {
+                    failures.push(format!(
+                        "Ann's plate count: {} (card right {})",
+                        describe(p),
+                        ann.0 + ann.2
+                    ));
+                }
+            }
+            other => failures.push(format!("Ann's title line: {other:?}")),
+        }
+        for (t, want) in [
+            ("Creator · creator in mr's text", true),
+            ("3 plates: the card; seed plate B; key plate for Heir", true),
+        ] {
+            match items.iter().find(|i| in_ann(i) && i.text == t) {
+                Some(i) if want && look_is(i, SANS, 400, 14.0, 0.0, Some(C_MUTED)) && !i.input => {}
+                other => failures.push(format!("{t:?}: {other:?}")),
+            }
+        }
+        let tiles = tiles_in(&app, ann);
+        if tiles.len() != 3
+            || tiles
+                .iter()
+                .any(|t| (t.2 - 58.0).abs() > 0.01 || (t.3 - 72.0).abs() > 0.01)
+            || tiles
+                .windows(2)
+                .any(|w| (w[1].0 - w[0].0 - w[0].2 - 8.0).abs() > 0.5)
+        {
+            failures.push(format!("Ann's tiles: {tiles:?}"));
+        }
+        for (kind, mark) in [("MR1", "\u{25CA}"), ("MS1", "B"), ("MK1", "P")] {
+            let k = items
+                .iter()
+                .find(|i| in_ann(i) && i.text == kind && i.within("PlateTile"));
+            let m = items
+                .iter()
+                .find(|i| in_ann(i) && i.text == mark && i.within("PlateTile"));
+            match (k, m) {
+                (Some(k), Some(m))
+                    if look_is(k, MONO, 400, 12.0, 0.96, Some(C_TILE_TEXT))
+                        && look_is(m, CINZEL, 700, 20.0, 0.0, Some(C_TILE_TEXT)) => {}
+                other => failures.push(format!("Ann's tile {kind} {mark}: {other:?}")),
+            }
+        }
+        if !common::dump(&app).iter().any(|n| {
+            n.role == AccessibleRole::Button
+                && n.label == "Show this kit's notes"
+                && inside((n.x, n.y, n.w, n.h), ann)
+        }) {
+            failures.push("Ann's \"Show this kit's notes\"".to_owned());
+        }
+    }
+    if let Some(ben) = rects.get(1).copied() {
+        let in_ben = |t: &common::TextItem| inside(t.rect, ben);
+        let tag = items.iter().find(|t| in_ben(t) && t.text == "SEALED");
+        let bag = common::boxes(app.window()).into_iter().find(|b| {
+            inside(b.rect, ben) && (b.border_width - 2.0).abs() < 0.01 && b.border_color == C_HEIR
+        });
+        match (tag, &bag) {
+            (Some(t), Some(b)) => {
+                if !look_is(t, SANS, 600, 12.0, 0.72, Some(C_HEIR)) || t.rect.1 >= b.rect.1 {
+                    failures.push(format!("the tag: {}", describe(t)));
+                }
+                if (b.radius - 10.0).abs() > 0.01 {
+                    failures.push(format!("the bag's radius: {}", b.radius));
+                }
+                let tiles = tiles_in(&app, ben);
+                let bagged: Vec<_> = tiles.iter().filter(|r| inside(**r, b.rect)).collect();
+                let seed: Vec<_> = tiles.iter().filter(|r| !inside(**r, b.rect)).collect();
+                if bagged.len() != 2
+                    || (bagged[0].0 - b.rect.0 - 6.0).abs() > 0.5
+                    || (bagged[0].1 - b.rect.1 - 6.0).abs() > 0.5
+                {
+                    failures.push(format!("the bag's tiles: {bagged:?} in {:?}", b.rect));
+                }
+                match seed.first() {
+                    Some(s)
+                        if seed.len() == 1
+                            && (s.0 - (b.rect.0 + b.rect.2) - 8.0).abs() <= 0.5
+                            && bagged.first().is_some_and(|c| (s.1 - c.1).abs() <= 0.5) => {}
+                    other => failures.push(format!(
+                        "the seed tile {other:?} after the bag {:?} (bagged {bagged:?})",
+                        b.rect
+                    )),
+                }
+                let ms1 = items.iter().find(|i| in_ben(i) && i.text == "MS1");
+                let p = items
+                    .iter()
+                    .find(|i| in_ben(i) && i.text == "P" && i.within("PlateTile"));
+                if let (Some(k), Some(m), Some(s)) = (ms1, p, seed.first())
+                    && !(inside(k.rect, **s) && inside(m.rect, **s))
+                {
+                    failures.push("the seed tile is not MS1 P".to_owned());
+                }
+            }
+            other => failures.push(format!("Ben's tag and bag: {other:?}")),
+        }
+    }
+    // No card text is a block or a Tab stop.
+    let stops: Vec<Node> = interactive(&app);
+    for r in &rects {
+        for t in items.iter().filter(|t| inside(t.rect, *r) && t.input) {
+            failures.push(format!("a block in a card: {:?}", t.text));
+        }
+        for n in stops.iter().filter(|n| inside((n.x, n.y, n.w, n.h), *r)) {
+            if n.role != AccessibleRole::Button {
+                failures.push(format!("a stop in a card: {n:?}"));
+            }
+        }
+    }
+    let last_card = rects.iter().map(|r| r.1 + r.3).fold(0.0f32, f32::max);
+    let tops = [
+        ("the plate total", input("Plates to engrave: 6")),
+        ("the cards' bottom", Some(last_card)),
+        (
+            "the mk encode note",
+            label(refugium_view::create::MK_ENCODE_NOTE),
+        ),
+        (
+            "the checklist sentence",
+            label(refugium_view::create::CHECKLIST_SENTENCE),
+        ),
+        (
+            "Show the closing checklist",
+            by_role(&app, AccessibleRole::Button, "Show the closing checklist")
+                .map(|e| e.absolute_position().y),
+        ),
+        (
+            "Show mr's other plate lines",
+            by_role(&app, AccessibleRole::Button, "Show mr's other plate lines")
+                .map(|e| e.absolute_position().y),
+        ),
+        ("the end note", label(refugium_view::create::END_NOTE)),
+    ];
+    in_order("step 5", &tops, &mut failures);
+    for (t, look) in [
+        (refugium_view::create::MK_ENCODE_NOTE, (14.0, C_MUTED)),
+        (refugium_view::create::CHECKLIST_SENTENCE, (15.0, C_TEXT)),
+        (refugium_view::create::END_NOTE, (14.0, C_MUTED)),
+    ] {
+        match items.iter().find(|i| i.text == t) {
+            Some(i) if !i.input && look_is(i, SANS, 400, look.0, 0.0, Some(look.1)) => {}
+            other => failures.push(format!("{t:?}: {other:?}")),
+        }
+    }
+    let end = label(refugium_view::create::END_NOTE).unwrap_or(0.0);
+    if items
+        .iter()
+        .any(|t| t.within("Step5") && t.rect.1 > end + 0.5)
+    {
+        failures.push("a text below the end note".to_owned());
+    }
+    for t in ["creator: Ann", "Kits", "Closing checklist"] {
+        if items.iter().any(|i| i.text == t) {
+            failures.push(format!("{t:?} shown"));
+        }
+    }
+    // Narrow (565 px, the step's content 525 px wide): two in a row.
+    app.window()
+        .set_size(slint::LogicalSize::new(565.0, 2400.0));
+    pump_once();
+    let rects: Vec<(f32, f32, f32, f32)> = kit_cards(&app).iter().map(rect_of).collect();
+    if rects.len() != 2 || (rects[0].1 - rects[1].1).abs() > 0.5 {
+        failures.push(format!("565 px: not two in a row: {rects:?}"));
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_step5_disclosures_on_screen() {
+    let mut failures = Vec::new();
+    let app = minted_example();
+    step5_at(&app, 1440.0);
+    let c = app.global::<CreateBridge>();
+    let cards = kit_cards(&app);
+    let (ann, ben) = (rect_of(&cards[0]), rect_of(&cards[1]));
+    let button_in = |label: &str, area: (f32, f32, f32, f32)| {
+        ElementHandle::find_by_accessible_label(&app, label).find(|e| {
+            e.accessible_role() == Some(AccessibleRole::Button) && inside(rect_of(e), area)
+        })
+    };
+    button_in("Show this kit's notes", ann)
+        .expect("Ann's \"Show this kit's notes\"")
+        .invoke_accessible_default_action();
+    pump_once();
+    let notes = slint::Model::row_data(&c.get_kit_cards(), 0)
+        .unwrap()
+        .notes
+        .to_string();
+    let ann_now = rect_of(&kit_cards(&app)[0]);
+    if button_in("Hide this kit's notes", ann_now).is_none() {
+        failures.push("Ann's not \"Hide this kit's notes\"".to_owned());
+    }
+    let blocks: Vec<common::TextItem> = shown_items(&app)
+        .into_iter()
+        .filter(|t| t.input && inside(t.rect, ann_now))
+        .collect();
+    match blocks.as_slice() {
+        [b] if b.text == notes
+            && look_is(b, MONO, 400, 14.0, 0.0, Some(C_TEXT))
+            && notes == refugium_view::mr_panel::for_mono(&notes)
+            && notes.starts_with("kit creator (creator):") => {}
+        other => failures.push(format!("Ann's notes block: {other:?}")),
+    }
+    let ben_now = rect_of(&kit_cards(&app)[1]);
+    if button_in("Show this kit's notes", ben_now).is_none() {
+        failures.push("Ben's opened too".to_owned());
+    }
+    let _ = ben;
+    press(&app, "Show the closing checklist");
+    pump_once();
+    if by_role(&app, AccessibleRole::Button, "Hide the closing checklist").is_none()
+        || !shown_items(&app).iter().any(|t| {
+            t.input
+                && t.text == c.get_checklist_text().as_str()
+                && t.text.starts_with("closing checklist:")
+        })
+    {
+        failures.push("the checklist not open".to_owned());
+    }
+    press(&app, "Show mr's other plate lines");
+    pump_once();
+    let other = c.get_other_lines_text().to_string();
+    if other.lines().count() != 8 || !shown_items(&app).iter().any(|t| t.input && t.text == other) {
+        failures.push(format!("mr's other lines: {other:?}"));
+    }
+    assert!(c.invoke_open_step(4));
+    pump_once();
+    assert!(c.invoke_open_step(5));
+    pump_once();
+    let cards = kit_cards(&app);
+    let (ann, ben) = (rect_of(&cards[0]), rect_of(&cards[1]));
+    if button_in("Hide this kit's notes", ann).is_none()
+        || button_in("Show this kit's notes", ben).is_none()
+        || by_role(&app, AccessibleRole::Button, "Hide the closing checklist").is_none()
+        || by_role(&app, AccessibleRole::Button, "Hide mr's other plate lines").is_none()
+    {
+        failures.push("not kept through steps 4 and 5".to_owned());
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_step5_executor_on_screen() {
+    let mut failures = Vec::new();
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    create_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    let ben = slint::Model::row_data(&b.get_rows(), 1).unwrap().id;
+    let eve = b.invoke_add_participant();
+    b.invoke_set_role(eve, "helper".into());
+    b.invoke_set_name(eve, "Eve".into());
+    b.invoke_set_heir_card(ben, format!("executor:{eve}").into());
+    assert!(b.invoke_open_step(3));
+    pump_until(&app, "step 3's path call", idle);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    assert!(b.invoke_open_step(4));
+    sc.reply(Method::GetBlockchainInfo, tip());
+    press(&app, "Mint");
+    pump_until(&app, "the Mint", idle);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    step5_at(&app, 1440.0);
+    let items = shown_items(&app);
+    if !items
+        .iter()
+        .any(|t| t.input && t.text == "Plates to engrave: 7")
+    {
+        failures.push("no \"Plates to engrave: 7\"".to_owned());
+    }
+    let cards = kit_cards(&app);
+    let titled = |title: &str| {
+        cards
+            .iter()
+            .find(|e| e.accessible_label().as_deref() == Some(title))
+            .map(rect_of)
+    };
+    match titled("Ben's kit") {
+        Some(r) => {
+            let in_ben = |t: &common::TextItem| inside(t.rect, r);
+            for t in ["1 plate", "1 plate: seed plate P"] {
+                if !items.iter().any(|i| in_ben(i) && i.text == t && !i.input) {
+                    failures.push(format!("Ben's {t:?}"));
+                }
+            }
+            let line = "The card and this heir's key plates are in Eve's kit.";
+            match items.iter().find(|i| in_ben(i) && i.text == line) {
+                Some(i) if !i.input && look_is(i, SANS, 400, 14.0, 0.0, Some(C_MUTED)) => {}
+                other => failures.push(format!("the no-card line: {other:?}")),
+            }
+            let tiles = tiles_in(&app, r);
+            let kinds: Vec<&str> = items
+                .iter()
+                .filter(|i| in_ben(i) && i.within("PlateTile") && i.text.starts_with('M'))
+                .map(|i| i.text.as_str())
+                .collect();
+            if tiles.len() != 1 || kinds != ["MS1"] {
+                failures.push(format!("Ben's tiles: {tiles:?} {kinds:?}"));
+            }
+            if items.iter().any(|i| in_ben(i) && i.text == "SEALED") {
+                failures.push("Ben's kit sealed".to_owned());
+            }
+        }
+        None => failures.push("no Ben's kit".to_owned()),
+    }
+    match titled("Eve's kit") {
+        Some(r) => {
+            if !items
+                .iter()
+                .any(|i| inside(i.rect, r) && i.text == "Executor · helper1 in mr's text")
+            {
+                failures.push("Eve's role line".to_owned());
+            }
+        }
+        None => failures.push("no Eve's kit".to_owned()),
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_step5_bar_save_on_screen() {
+    let mut failures = Vec::new();
+    let app = minted_example();
+    let c = app.global::<CreateBridge>();
+    assert!(c.invoke_open_step(5));
+    pump_once();
+    let labels: Vec<String> = bar_buttons(&app).into_iter().map(|b| b.0).collect();
+    if labels != ["Back to Check and mint", "Save as text file…"] {
+        failures.push(format!("the bar: {labels:?}"));
+    }
+    let page = ElementHandle::find_by_element_type_name(&app, "RoundPage")
+        .next()
+        .map(|e| rect_of(&e))
+        .unwrap();
+    if common::dump(&app).iter().any(|n| {
+        n.role == AccessibleRole::Button
+            && n.label == "Save as text file…"
+            && inside((n.x, n.y, n.w, n.h), page)
+    }) {
+        failures.push("a Save in the page".to_owned());
+    }
+    press(&app, "Save as text file…");
+    pump_once();
+    let field = ElementHandle::find_by_accessible_label(&app, "Save to")
+        .find(|e| e.accessible_role() == Some(AccessibleRole::TextInput));
+    match field.and_then(|f| f.accessible_value()) {
+        Some(v) if v.ends_with("kit-notes-c28a084c0fcb06a1.txt") && c.get_save_open() => {}
+        other => failures.push(format!("the save dialog: {other:?}")),
+    }
+    // Save's gate: the kept card's consent unticked.
+    let app = refused_remint();
+    let c = app.global::<CreateBridge>();
+    assert!(c.invoke_open_step(5));
+    pump_once();
+    let wait = "Tick the consent again to save this card.";
+    match by_role(&app, AccessibleRole::Button, "Save as text file…") {
+        Some(s)
+            if s.accessible_enabled() == Some(false)
+                && s.accessible_description().as_deref() == Some(wait)
+                && c.get_bar_reason() == wait => {}
+        other => failures.push(format!(
+            "the bar's Save while it waits: {:?} {:?} {:?}",
+            other.as_ref().map(|s| s.accessible_enabled()),
+            other.as_ref().map(|s| s.accessible_description()),
+            c.get_bar_reason()
+        )),
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
