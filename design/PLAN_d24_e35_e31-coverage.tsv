@@ -121,3 +121,9 @@ FW	FW 3 keyboard row	A release Slint already agrees with only sets its state up 
 FW	FW 3 keyboard row	The filter sends no press and returns `Propagate` for every event, so Slint	w38_event_stream_held_modifier_kept, S4 GREEN
 FW	FW 3 keyboard row	AltGr is left alone: winit's `ModifiersState` has no AltGr. 	modifiers_releases_for_each_state
 FW	FW 3 keyboard row	Modifier keys: the D24-E31 rows (UI spec, "Build impact (walk-2 PR 4)"): the	modifiers_releases_for_each_state, w38_event_stream_held_modifier_kept, w38_real_x11_filter_wired_femtovg
+UI	header D24-E31	The rows open on Start, which has 3 focus stops, so they run Brian's Tab form	w38_real_x11_filter_wired_femtovg, w38_real_x11_filter_wired_software, OP-1, REQUIRED (c)
+UI	header D24-E31	The first Tab takes focus from no stop to stop 1 ("Create a setup")	w38_real_x11_filter_wired_femtovg, w38_real_x11_filter_wired_software, OP-1, R-1
+UI	header D24-E31	Shift+Tab -> stop 2"): 1.	w38_real_x11_filter_wired_femtovg, w38_real_x11_filter_wired_software, OP-1
+UI	header D24-E31	Tab -> stop 2 ("Open a setup from its plates") 2.	w38_real_x11_filter_wired_femtovg, w38_real_x11_filter_wired_software, OP-1
+UI	header D24-E31	Tab -> stop 3 ("Connect to your node") 3.	w38_real_x11_filter_wired_femtovg, w38_real_x11_filter_wired_software, OP-1
+UI	header D24-E31	Shift+Tab -> stop 2 4.	w38_real_x11_filter_wired_femtovg, w38_real_x11_filter_wired_software, OP-1

@@ -21,7 +21,7 @@ model of its test rows:
     backward), reach the stops the spec gives with the right `resync`, and each wrong
     `resync` the spec names fails the row it names;
   - the spec: the erratum list's status line, the erratum, build impact items 1 to 6 with
-    item 6's focused-stop assertions (combined r1 M-2),
+    item 6's focused-stop assertions (combined r1 M-2; Brian's Tab form, OP-1 (B)),
     every row name, §5.5's "Modifier keys", and the framework addendum's D24-E31 marks;
   - with `--followups <path>` (the follow-ups file; not named here, so
     ci/code-docs-check.sh keeps it a docs file): `walk2-pr4-build-impact` with items 1 to
@@ -355,15 +355,18 @@ if len(bi) == 2:
     # model's streams below.
     item4 = body.split(" 4. D24-E31:", 1)[1].split(" 5. D24-E31:", 1)[0]
     item5 = body.split(" 5. D24-E31:", 1)[1].split(" 6. D24-E31:", 1)[0]
-    # Item 6 (combined r1 M-2): the wired rows also read the focused stop around a real
-    # Shift+Tab with the product filter armed.
+    # Item 6 (combined r1 M-2; Brian 2026-10-25, OP-1 (B)): the wired rows run Brian's Tab
+    # form on Start (3 stops: the 4-key prefix), the focused stop asserted after every key.
     item6 = body.split(" 6. D24-E31:", 1)[1]
-    for w in ["`Tab`, `Tab`, `shift+Tab`, `Tab`", "with 3f9f9a6's helper `focused(&app)`",
-              "`assert_ne!(s1, s2, \"the second Tab moves forward\")`",
-              "`assert_eq!(s3, s1, \"a real Shift+Tab moves the focused stop backward one stop\")`",
-              "`assert_eq!(s4, s2, \"the Tab after Shift+Tab moves the focused stop forward one stop\")`",
+    for w in ["five keys, each `xdotool key --delay 80 <key>`: `Tab`, `Tab`, `Tab`, `shift+Tab`, `Tab`",
+              "with 3f9f9a6's helper `focused(&app)`", "Brian 2026-10-25, OP-1 (B)",
+              "The first Tab takes focus from no stop to stop 1 (\"Create a setup\")",
+              "1. Tab -> stop 2 (\"Open a setup from its plates\") 2. Tab -> stop 3 (\"Connect to your node\") "
+              "3. Shift+Tab -> stop 2 4. Tab -> stop 3",
               "a platform report that gives Shift up before Tab"]:
         check(w in item6, f"item 6's wired rows say: {w}")
+    check("assert_eq!(s3, s1" not in item6 and "then four keys" not in item6,
+          "item 6: the four-key form is gone (OP-1 (B))")
     check("--test-threads" not in item6 and "when neither is given it exits 1" in item6,
           "item 6: no --test-threads, and 'when neither is given it exits 1'")
     if xv is not None:
