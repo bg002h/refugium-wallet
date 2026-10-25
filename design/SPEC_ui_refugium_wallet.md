@@ -1093,7 +1093,7 @@
 > 8. D24-E35 (a), mr's tip warning text: the build sets `Cargo.toml`'s mr-codec `rev` to
 >    the merge commit of mnemonic-refugium PR #108 on master (`fix/tip-warning-days`: "…,
 >    more than 180" becomes "…, more than 180 days"; mr-codec 922027fe `tip.rs` L236-238)
->    and the comments that name 922027fe to that commit, runs `cargo update -p mr-codec` (in
+>    and the two comments in `Cargo.toml` (L44 and L47) that name 922027fe, runs `cargo update -p mr-codec` (in
 >    `Cargo.lock` only mr-codec's `source` line changes), checks `git merge-base
 >    --is-ancestor <rev> origin/master` in mnemonic-refugium, and updates any
 >    refugium-wallet test that quotes the line (none does at 87a53ac). The builder resolves

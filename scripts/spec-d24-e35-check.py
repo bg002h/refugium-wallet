@@ -15,7 +15,8 @@ tree holds:
     amber notice at `body-min` in `Theme.body`; the tests and fakes the build impact
     names exist, and its new rows do not yet;
   - the spec: the erratum header lists D24-E1 to D24-E35 and gives D24-E31 to W-38; the erratum,
-    its parts (a) to (c) and build impact items 1 to 8 (r1 fold); §4.1.1's "Warnings above the
+    its parts (a) to (c) and build impact items 1 to 8 (r1 fold); P-28 ratified in the header and
+    §4.1.1, §4.1.1's test-chain parenthesis and item 8's comments and no-vendoring text (r2 fold); §4.1.1's "Warnings above the
     fold" with P-25 to P-27; each of the five places' sentence; part (b)'s bullet;
   - with `--followups <path>` (the follow-ups file; not named here, so
     ci/code-docs-check.sh keeps it a docs file): the build-impact entry's items 1 to 8
@@ -220,6 +221,17 @@ for t in ("create_tip_note_under_each_tip_warning", "two tip warning lines have 
           "Directly under each tip warning", "One note stands under each tip warning",
           "(two notes)", "under each of them"):
     check(t not in flat, f"spec text, one-note ruling: no two-note text '{t}'")
+# r2 fold (N-1): P-28 ratified in the spec, M-1's parenthesis, item 8's text (M-1).
+for what, t in (
+    ("header P-28 ratified", "`walk2-fix-provisional`, items P-25 to P-27; P-28 is ratified)"),
+    ("§4.1.1 note ratified", '**The note under a tip warning** [D24-E35 (c)] (Brian 2026-10-25; ratified 2026-10-25, Brian: "One note under last tip warning in each block", P-28)'),
+    ("§4.1.1 M-1 parenthesis", "`warning: ` lines of mr's tip check (not mr's test-chain line, which names no flag): a warning line"),
+    ("item 8 the two comments", "and the two comments in `Cargo.toml` (L44 and L47) that name 922027fe, runs `cargo update -p mr-codec` (in `Cargo.lock` only mr-codec's `source` line changes)"),
+    ("item 8 no vendoring", "refugium-wallet has no `vendor/`; nothing is vendored (Brian 2026-10-25)."),
+):
+    check(t in flat, f"spec text, r2 fold {what}")
+check("the comments that name 922027fe to that commit" not in flat,
+      "spec text, r2 fold: item 8 does not retarget every comment naming 922027fe")
 check(re.search(r"per block, more than 180(?! days)", flat) is None,
       "spec text: no quote of mr's tip warning ends \"more than 180\" without its unit")
 
