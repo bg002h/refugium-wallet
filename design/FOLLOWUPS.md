@@ -1303,16 +1303,16 @@ line reads "pending" until the owning thread files the primary entry.
 - 3 [D24-E31] (owed-to-build): the three `w38_*` rows of 3f9f9a6 in `round_screens.rs`, `w38_event_stream_shift_release_dropped_tab_forward` un-ignored, with helpers `w38_mods` and `w38_backtab` and the platform's reports (`w38_mods`) in `w38_shift_tab` and after the RED row's second Shift press; assertions unchanged.
 - 4 [D24-E31] (owed-to-build): rows `w38_event_stream_shift_r_release_dropped_tab_forward`, `w38_event_stream_ctrl_release_dropped_tab_forward` (Control and ControlR), `w38_event_stream_alt_release_dropped_tab_forward` and `w38_event_stream_super_release_dropped_tab_forward` (Meta and MetaR), as the spec's item 4 gives them.
 - 5 [D24-E31] (owed-to-build): row `w38_event_stream_held_modifier_kept`, steps (a) to (f) as the spec's item 5 gives them (no press from a report; no release of a key reported held).
-- 6 [D24-E31] (owed-to-build): rows `w38_real_x11_filter_wired_femtovg` and `w38_real_x11_filter_wired_software` in `tests/w38_xvfb.rs` (the product's filter through `arm_first_frame_signal`, real `xdotool` keys under Xvfb, `resync_record()` holding SHIFT then empty, and a real Shift+Tab moving the focused stop backward one stop, then Tab forward one); `scripts/w38-xvfb-diag.sh` reads `$W38_XDOTOOL` and runs one test at a time; the flake's `xvfb` shell provides `xdotool` and `W38_XDOTOOL`; CI's `xvfb` job runs the script (a CI and flake change, said in the build PR).
+- 6 [D24-E31] (owed-to-build): rows `w38_real_x11_filter_wired_femtovg` and `w38_real_x11_filter_wired_software` in `tests/w38_xvfb.rs` (the product's filter through `arm_first_frame_signal`, real `xdotool` keys under Xvfb, `resync_record()` holding SHIFT then empty, and Brian's Tab form on Start, Brian 2026-10-25, OP-1 (B): Tab to stop 1, then 1. Tab -> stop 2, 2. Tab -> stop 3, 3. Shift+Tab -> stop 2, 4. Tab -> stop 3, the focused stop asserted after every key); `scripts/w38-xvfb-diag.sh` reads `$W38_XDOTOOL` and runs one test at a time; the flake's `xvfb` shell provides `xdotool` and `W38_XDOTOOL`; CI's `xvfb` job runs the script (a CI and flake change, said in the build PR).
 
 ## slint-modifier-release-upstream
 
-- Tier: upstream report (slint-ui/slint; not filed)
-- Status: open
+- Tier: upstream report (slint-ui/slint; filed)
+- Status: filed: https://github.com/slint-ui/slint/issues/14429 (2026-10-25; Slint master 8e5a10b5 re-checked first: no change to `i-slint-backend-winit` or `i-slint-common` `key_codes.rs` since 592a25e3)
 - Owning phase: ownerless
 - Source: `design/agent-reports/walk2-pr4-spec-author.md` § "Draft upstream issue" (the text to file); diagnosis `design/agent-reports/walk2-pr4-w38-diagnose.md` §2 and §4 option 3 (branch `reports/walk2-pr4-w38-diagnose`, 3f9f9a6).
 - Ask: report to Slint that i-slint-backend-winit 1.18.1 (the latest release; and master at 592a25e3, 2026-10-25) drops a modifier release winit names by its level-2 keysym (Shift's release named `Caps_Lock` under xkb option `shift:both_capslock_cancel`, Alt's `ISO_Next_Group` under `grp:alts_toggle`), since `CapsLock` has no winit mapping and the backend never reads `WindowEvent::ModifiersChanged`, so the modifier stays held until focus loss. Nearest existing issue: slint-ui/slint #6263 (closed; a window closed while a key was held). Filing is Brian's call; nobody files it without his word.
-- Done when: an issue is filed (link here) or Brian declines. D24-E31's resync stays after any upstream fix: it is harmless when Slint already agrees, and it is dropped only by a later erratum.
+- Done when: an issue is filed (link here) or Brian declines. Done: filed as slint-ui/slint #14429 (closed in the D24-E35 + E31 plan commit). D24-E31's resync stays after any upstream fix: it is harmless when Slint already agrees, and it is dropped only by a later erratum.
 
 ## walk2-pr3-build-impact
 

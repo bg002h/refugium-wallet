@@ -1211,23 +1211,29 @@
 >    `mr_gui::child::arm_first_frame_signal(&app, false)`, registers no filter of its own,
 >    shows the window and runs the event loop until its driver thread quits it, as that row
 >    does. The driver thread waits 800 ms, runs `xdotool search --sync --onlyvisible --name .
->    windowfocus --sync %1`, then four keys, each `xdotool key --delay 80 <key>`: `Tab`,
->    `Tab`, `shift+Tab`, `Tab`. After each key it waits 250 ms and reads the focused stop on
->    the UI thread (`slint::invoke_from_event_loop`) with 3f9f9a6's helper `focused(&app)`,
->    as `s1`, `s2`, `s3` and `s4`; after the `shift+Tab`'s read it also reads
->    `mr_gui::modifiers::resync_record()` there. Then it quits the event loop. The row
->    asserts that the record holds `ModifiersState::SHIFT` and, after it,
+>    windowfocus --sync %1`, then five keys, each `xdotool key --delay 80 <key>`: `Tab`,
+>    `Tab`, `Tab`, `shift+Tab`, `Tab`. After each key it waits 250 ms and reads the focused
+>    stop on the UI thread (`slint::invoke_from_event_loop`) with 3f9f9a6's helper
+>    `focused(&app)`; after the `shift+Tab`'s read it also reads
+>    `mr_gui::modifiers::resync_record()` there. Then it quits the event loop. The rows open
+>    on Start, which has 3 focus stops, so they run Brian's Tab form (Brian 2026-10-25, OP-1
+>    (B): assert the focused stop after every key; a screen with 3 stops runs the form's
+>    4-key prefix). The first Tab takes focus from no stop to stop 1 ("Create a setup"),
+>    then, one key per line, each an assertion that names its key (e.g. "Start: 3.
+>    Shift+Tab -> stop 2"):
+>    1. Tab -> stop 2 ("Open a setup from its plates")
+>    2. Tab -> stop 3 ("Connect to your node")
+>    3. Shift+Tab -> stop 2
+>    4. Tab -> stop 3
+>    The row asserts that the record holds `ModifiersState::SHIFT` and, after it,
 >    `ModifiersState::empty()` (under Xvfb winit reports those two around a real Shift+Tab:
->    `rw-d23-8-logs/w38-diag/w38-run/x11.log` lines 42-46); that each of `s1` to `s4` is not
->    empty and does not begin with `<`; and, with the product filter armed, that a real
->    Shift+Tab moves the focused stop backward one stop and the Tab after it forward one:
->    `assert_ne!(s1, s2, "the second Tab moves forward")`, `assert_eq!(s3, s1, "a real
->    Shift+Tab moves the focused stop backward one stop")` and `assert_eq!(s4, s2, "the Tab
->    after Shift+Tab moves the focused stop forward one stop")`. It fails an
->    implementation that installs the filter only when the rendering notifier is unsupported,
->    as today's filter is (the femtovg row), one whose filter does not call `resync` (both
->    rows), and a platform report that gives Shift up before Tab (both rows: `s3` is then
->    not `s1`). To
+>    `rw-d23-8-logs/w38-diag/w38-run/x11.log` lines 42-46); that every stop it reads is not
+>    empty and does not begin with `<`; and the stops above, with the product filter armed.
+>    It fails an implementation that installs the filter only when the rendering notifier is
+>    unsupported, as today's filter is (the femtovg row: its record is empty), one whose
+>    filter does not call `resync` (both rows: the record is empty), and a platform report
+>    that gives Shift up before Tab (both rows: key 3 then moves forward, to stop 1, not
+>    stop 2). To
 >    run them in CI: `scripts/w38-xvfb-diag.sh` takes `xdotool` from `$W38_XDOTOOL` when no
 >    argument is given (when neither is given it exits 1 with "w38: no xdotool (pass its
 >    path, or set W38_XDOTOOL)"), and its `cargo nextest run` gains `--no-fail-fast
