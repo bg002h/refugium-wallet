@@ -75,7 +75,7 @@ impl CreateHandle {
     /// The `CreateApi` the round's path calls and Mints go through: tests
     /// give a scripted `CreateApi`; the app keeps `RealApi`.
     pub fn set_api(&self, api: Arc<dyn CreateApi>) {
-        let _ = (&self.ctl, api);
+        self.ctl.borrow_mut().api = api;
     }
 }
 
