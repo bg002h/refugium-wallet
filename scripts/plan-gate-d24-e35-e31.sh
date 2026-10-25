@@ -128,9 +128,9 @@ broken existing-count '| `crates/refugium-view/tests/create_round.rs` | 8 | G1 |
   "existing G1 ('PathLine::Paths {'): tree"
 broken flip-stale '"crates/mr-gui/src/modifiers.rs does not exist yet"' '"crates/mr-gui/src/modifiers.rs is absent"' \
   "flips: e31 prints no 'crates/mr-gui/src/modifiers.rs is absent'"
-broken op-unrecommended 'Recommendation: (A)
-  (Brian asked' 'Leaning (A)
-  (Brian asked' "readings: OP-2 lacks its options or its recommendation"
+broken op-unruled 'Ruled: (A) (Brian
+  2026-10-25)' 'Leaning (A) (Brian
+  2026-10-25)' "readings: OP-2 lacks its options or its ruling"
 broken text-moved 'more than 180 days"
 - `W2`' 'more than 180"
 - `W2`' "texts: the plan does not quote W1 as the checker holds it"
@@ -182,5 +182,5 @@ else
 fi
 
 echo "plan-gate-d24-e35-e31: $pass passed, $fail failed${failed:+ (${failed[*]})}"
-echo "NOT COVERED: whether a row's Expected is what the spec means beyond the quoted texts, the modelled rules and the measured stops; layout values and Slint behaviour on screen (only the build measures them); whether a screen row can fail (the build mutants at each GREEN show it); the real-window rows under Xvfb and the CI xvfb step (no xdotool in this gate: the build runs them); the full suite, Windows and regtest jobs (no product code changes in this PR; CI runs them on the PR); whether OP-1 and OP-2 are ruled the way their recommendations say (Brian's or a decider's); the FOLLOWUPS entries' wording beyond the checked lines."
+echo "NOT COVERED: whether a row's Expected is what the spec means beyond the quoted texts, the modelled rules and the measured stops; layout values and Slint behaviour on screen (only the build measures them); whether a screen row can fail (the build mutants at each GREEN show it); the real-window rows under Xvfb and the CI xvfb step (no xdotool in this gate: the build runs them); the full suite, Windows and regtest jobs (no product code changes in this PR; CI runs them on the PR); whether the plan's text of OP-1 (B) and OP-2 (A) is all Brian's ruling means; the FOLLOWUPS entries' wording beyond the checked lines."
 [ $fail = 0 ]

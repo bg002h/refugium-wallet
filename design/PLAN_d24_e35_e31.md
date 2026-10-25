@@ -9,11 +9,12 @@ REQUIRED LINES of 2026-10-25 for the Tab rows (below). D24-E35 (b) was built by 
 has no step. It is a **slim plan**: the spec holds every decision, text and case; this plan
 holds order, tests, gates, commit shapes and the names the implementer would otherwise choose.
 Where the plan and the spec disagree, the spec wins and the plan is the defect. The plan's
-author found two points open (OP-1, OP-2, under "Open points"); it decides neither. The build
-does not start until each is ruled. Any other open point the implementer finds is a STOP.
+author found two points open; Brian ruled both on 2026-10-25 (OP-1 (B), OP-2 (A), under "Open
+points, ruled"); no point is open. Any other open point the implementer finds is a STOP.
 
 **Starts from.** refugium-wallet main a9ee567 (PR 57, the D24-E35 and D24-E31 spec, merged after
-review r2 at 0 C / 0 I). Slint 1.18.1, winit 0.30.13 (`Cargo.lock`). mr-codec moves from
+review r2 at 0 C / 0 I), with this branch's spec erratum to D24-E31 item 6 (86f4918: the
+Start rows take Brian's Tab form, OP-1 (B)). Slint 1.18.1, winit 0.30.13 (`Cargo.lock`). mr-codec moves from
 922027fe to mnemonic-refugium PR #108's master merge commit (S0). Every mr text quoted below was
 printed by `mr` built at 922027fe (`mr 0.1.0-dev (922027fe)`, run 2026-10-25) with " days"
 appended where #108 adds it (eddde265 `crates/mr-codec/src/tip.rs` L238); the plan gate re-runs
@@ -47,7 +48,7 @@ unchanged). Restore, Balance, Receive, Send and the Node screen do not change.
   product release-synthesis path; plus real-window Xvfb rows on Start and the Mint page, per
   renderer (the femtovg real-window rows may need xdotool in CI; plan the CI change and say it
   touches CI files). Built in S4: `w38_every_screen_shift_tab_back_one_forward_one` (headless,
-  `Route::ALL`, R-3; OP-2 for the two one-stop screens) and `route_all_is_the_ui_route_enum`;
+  `Route::ALL`, R-3; OP-2 (A) for the two one-stop screens) and `route_all_is_the_ui_route_enum`;
   the four wired rows above; the CI and flake change (S4 GREEN).
 - **REQUIRED (c)** Tab test form: assert the focused stop after EVERY key, written as a
   numbered list, one key per line:
@@ -59,7 +60,7 @@ unchanged). Restore, Balance, Receive, Send and the Node screen do not change.
 
   Screens with >= 4 stops run all five; 2-3 stops run the shorter prefix and the row says
   which. One Shift+Tab only. Built in S4 by the headless row and the two Mint page rows; the
-  Start rows per OP-1. Readings R-1 (stop 1) and R-2 (the prefixes).
+  Start rows too, by OP-1 (B) (D24-E31 item 6 as amended). Readings R-1 (stop 1) and R-2 (the prefixes).
 
 ## Build impact closure
 
@@ -134,27 +135,24 @@ the build keeps each, so a later ruling is one place.
   warnings }` prints each `warnings` entry as `warning: <entry>` (through `Report::warn`), then
   `mr: <failure>`, with code 1 (`MrFailure::fail`) or 2 (`MrFailure::usage`).
 
-## Open points (not decided; each needs a ruling before the build)
+## Open points, ruled (Brian 2026-10-25: "I agree with your recommendations")
 
-- **OP-1** REQUIRED (c) against D24-E31 item 6. Item 6 gives the two Start rows "four keys …
-  `Tab`, `Tab`, `shift+Tab`, `Tab`" read as `s1` to `s4` with `assert_ne!(s1, s2, …)`,
-  `assert_eq!(s3, s1, …)`, `assert_eq!(s4, s2, …)`. REQUIRED (c) gives every Tab test the
-  five-key form (with R-1's first Tab, six keys; Start has 3 stops, so keys 1 to 4 by R-2: Tab,
-  Tab, Tab, shift+Tab, Tab). The two cannot both hold. Options: (A) the Start rows as item 6
-  writes them, plus REQUIRED (a); the form on the headless row and the Mint page rows only; no
-  spec change. (B) the Start rows take the form (a spec erratum to item 6's key list and
-  assertions, and FOLLOWUPS `walk2-pr4-build-impact` item 6). Recommendation: (B), since Brian
-  approved the form after item 6 was written and "One Shift+Tab only" reads as every Tab
-  test's rule. Rows written below in form (B); under (A), S4's Start rows read as item 6.
-- **OP-2** REQUIRED (b) "asserts >= 2 focus stops each" against the app: two routes have one
-  stop, `OpenFromPlates` and `ReportCompromise` (the stand-in screens; their one stop is "Back
-  to start", "Measured"), so the row as written fails on them. Options: (A) the row asserts
-  `>= 2` on every route with more than one stop and, for each one-stop route, that its one stop
-  is "Back to start", naming it in its output ("OpenFromPlates: 1 stop, no Tab order to
-  test"), a hand list of no screen; (B) as written: both screens fail until each gains a second
-  stop (a UI change no spec makes); (C) the row skips the stand-in routes (`CreateWizard`,
-  `OpenFromPlates`, `ReportCompromise` and the sidebar's, ruling PMD-6). Recommendation: (A)
-  (Brian asked for "all multi button screens"). Row written below in form (A).
+- **OP-1** REQUIRED (c) against D24-E31 item 6, which gave the two Start rows "four keys …
+  `Tab`, `Tab`, `shift+Tab`, `Tab`" with `assert_eq!(s3, s1, …)` and `assert_eq!(s4, s2, …)`.
+  Options were (A) item 6 as written, the form elsewhere only; (B) the Start rows take the
+  form, by a spec erratum. Ruled: (B) (Brian 2026-10-25). Item 6 is amended on this branch
+  (86f4918) with FOLLOWUPS `walk2-pr4-build-impact` item 6: Start has 3 stops, so the rows run
+  the form's 4-key prefix after the first Tab to stop 1 (1. Tab -> stop 2, 2. Tab -> stop 3,
+  3. Shift+Tab -> stop 2, 4. Tab -> stop 3), the focused stop asserted after every key; S4's
+  Start rows are written so.
+- **OP-2** REQUIRED (b) "asserts >= 2 focus stops each" against the two one-stop routes,
+  `OpenFromPlates` and `ReportCompromise` (the stand-in screens; their one stop is "Back to
+  start", "Measured"). Options were (A) assert and report the one-stop routes, Tab-test the
+  rest; (B) as written, both fail; (C) skip the stand-in routes. Ruled: (A) (Brian
+  2026-10-25): `w38_every_screen_shift_tab_back_one_forward_one` asserts `>= 2` on every route
+  with more than one stop and Tab-tests it; for each one-stop route it asserts that its one stop
+  is "Back to start" and reports it ("OpenFromPlates: 1 stop, no Tab order to test"); no
+  screen is hand-listed.
 
 ## Measured (a9ee567; `scripts/plan-d24-e35-e31-measure.rs`)
 
@@ -557,13 +555,13 @@ installing nextest.
 
 - Read `coordinator/RULES.md`, the spec errata D24-E35 and D24-E31 with the sections they cite,
   the framework addendum's D24-E31 parts, 3f9f9a6's diagnosis files, the rulings of OP-1 and
-  OP-2, and this plan. Work in one worktree, never under `/tmp`; target dirs off `/tmp`.
+  OP-2 (above), and this plan. Work in one worktree, never under `/tmp`; target dirs off `/tmp`.
 - Steps in order: S0, S1, S2, S3, S4, S5. RED then GREEN; the RED commit's rows fail for the
   reason their Catches cell gives (quote one failure line per row in the RED commit message); a
   rewritten row may pass at RED where its rewrite only follows a type change, and the RED
   message says so.
 - STOP and report (to `design/agent-reports/d24-e35-e31-stop-<n>.md`, then wait) on: any point
-  the spec leaves open that this plan or the OP rulings do not decide; **an existing test
+  the spec leaves open that this plan does not decide; **an existing test
   outside "Existing tests it contradicts" that fails or that the builder must change (a test
   this plan does not list is a STOP, never a silent edit)**; a build mutant that does not fail
   its row; a measured layout value, stop count or Slint behaviour a row states that differs

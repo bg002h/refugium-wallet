@@ -15,8 +15,8 @@ the repo root:
   required    REQUIRED LINES (a) to (c) verbatim, each cited by a RED row's Pins cell;
   provisional P-25 to P-28 each have a row whose steps exist; FOLLOWUPS' P-25 to P-27
               owed-to-brian and P-28 ratified;
-  readings    each R-n and OP-n defined once and cited elsewhere; each OP has options and a
-              recommendation;
+  readings    each R-n and OP-n defined once and cited elsewhere; each OP has its options and its
+              ruling (Brian 2026-10-25);
   existing    each grep of "Existing tests it contradicts" re-run on the tree: its hits per
               file equal the table's, and every file it hits has a row;
   flips       each "Printed today" text of "Spec checks the build flips" is in its script;
@@ -373,8 +373,8 @@ def check_readings(o, plan):
         if kind == "OP":
             for i in ids:
                 body = plan.split(f"- **{i}**", 1)[1].split("\n- **", 1)[0]
-                if "Options:" not in body or "Recommendation:" not in body:
-                    o.bad(f"readings: {i} lacks its options or its recommendation")
+                if "Options were" not in body or not re.search(r"Ruled: \([A-C]\) \(Brian 2026-10-25\)", norm(body)):
+                    o.bad(f"readings: {i} lacks its options or its ruling")
         o.ok(f"readings: {kind} {', '.join(ids)} defined once and cited")
 
 
