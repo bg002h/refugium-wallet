@@ -295,8 +295,11 @@ fu = open(FOLLOWUPS).read() if FOLLOWUPS else ""
 if not FOLLOWUPS:
     print("not run: follow-up entries (pass --followups <path>)")
 bi = re.search(r"## walk2-pr3-build-impact\n(.*?)\n## ", fu, re.S)
-FOLLOWUPS and check(bi is not None and "- 12 [D24-E28, review r2 I-1] (owed-to-build): " in bi.group(1),
-      "FOLLOWUPS walk2-pr3-build-impact has item 12 (owed-to-build)")
+# Item 12 is owed to the build until its GREEN commit closes it (the build's
+# S10 flips each item to "closed (<sha>)").
+FOLLOWUPS and check(bi is not None and re.search(
+    r"- 12 \[D24-E28, review r2 I-1\] \((owed-to-build|closed \([0-9a-f]{7,40}\))\): ", bi.group(1)),
+      "FOLLOWUPS walk2-pr3-build-impact has item 12 (owed-to-build, or closed by its GREEN sha)")
 dm = re.search(r"## walk2-pr3-spec-r2-deferred-minors\n(.*?)(?:\n## |\Z)", fu, re.S)
 FOLLOWUPS and check(dm is not None and "- Status: deferred-minor" in dm.group(1)
       and all(f"\n- {k}" in dm.group(1) for k in ("M-1", "M-2", "M-3", "M-4", "N-1"))
