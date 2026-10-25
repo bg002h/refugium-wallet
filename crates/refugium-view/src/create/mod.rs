@@ -488,6 +488,8 @@ pub struct CreateModel {
     shown: Option<Shown>,
     refused: Option<Shown>,
     job_text: Option<String>,
+    /// The open "Show details" disclosures (each closed at start).
+    open_details: BTreeSet<Disclosure>,
 }
 
 impl Default for CreateModel {
@@ -570,6 +572,7 @@ impl CreateModel {
             shown: None,
             refused: None,
             job_text: None,
+            open_details: BTreeSet::new(),
         }
     }
 
@@ -730,18 +733,38 @@ impl CreateModel {
         preset_entry(name).map(|(_, _, d)| *d)
     }
 
-    /// Step 1's details (§8.3 "Step 1's details" [D24-E20]; P-7b).
+    /// Step 1's details (§8.3 "Step 1's details" [D24-E20]; P-7b): per
+    /// offered preset, in the cards' order, "<mr's name>: <mr's
+    /// description>", then, while a `3of5-2heirs` card is offered, heir 1's
+    /// wait sentence, `<W>` filled [D24-E34 (1)].
     pub fn step1_details(&self) -> Vec<String> {
-        Vec::new()
+        let offered = self.offered_presets();
+        let mut v: Vec<String> = offered
+            .iter()
+            .filter_map(|p| preset_entry(p).map(|(n, _, d)| format!("{n}: {d}")))
+            .collect();
+        if offered.iter().any(|p| wsh_form(p) == "3of5-2heirs") {
+            v.push(fill(
+                HEIR1_WAIT_SENTENCE,
+                &[("<W>", &seats::heir1_wait_text())],
+            ));
+        }
+        v
     }
 
-    /// Whether disclosure `d` is open.
-    pub fn details_open(&self, _d: &Disclosure) -> bool {
-        false
+    /// Whether disclosure `d` is open (§4.1.1 "\"Show details\""; P-23).
+    pub fn details_open(&self, d: &Disclosure) -> bool {
+        self.open_details.contains(d)
     }
 
-    /// Open or close disclosure `d` (R-2: no call, no change).
-    pub fn toggle_details(&mut self, _d: Disclosure) {}
+    /// Open or close disclosure `d`. It makes no call and is no change
+    /// (R-2): no generation moves and no card is cleared, also while a Mint
+    /// runs.
+    pub fn toggle_details(&mut self, d: Disclosure) {
+        if !self.open_details.remove(&d) {
+            self.open_details.insert(d);
+        }
+    }
 
     /// The preset picked.
     pub fn preset(&self) -> Option<&'static str> {
