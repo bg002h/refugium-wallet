@@ -445,3 +445,53 @@ pub const STEP_TITLES: [&str; 9] = [
 pub const HEIR1_WAIT_SENTENCE: &str = "Heir 1's wait is 65,535 blocks (`older(65535)`): \"<W>\" \
 as Refugium writes it, rounded down, and \"about 410 days\" as mr writes it; at 9 minutes per \
 block it is 409.6 days.";
+
+/// §8.3 "What Mint makes": the card's title (P-22).
+pub const SUMMARY_TITLE: &str = "What Mint makes";
+/// Its column headers (shown in capitals).
+pub const SUMMARY_HEADERS: [&str; 4] = ["Seat", "Seed", "Held by", "Key record"];
+/// A Key record cell while the field gives no record.
+pub const KEY_NOT_YET: &str = "not yet";
+/// A Key record cell holding an mk1 plate.
+pub const KEY_MK1: &str = "mk1 plate";
+/// Any other record (hint role).
+pub const KEY_ENTERED: &str = "entered (mr reads it at Mint)";
+/// An Heir row's line, Sealed.
+pub const HEIR_SEALED: &str = "<row title>'s card: sealed in a bag in their kit";
+/// An Heir row's line, Open.
+pub const HEIR_OPEN: &str = "<row title>'s card: open in their kit";
+/// An Heir row's line, Executor.
+pub const HEIR_EXECUTOR: &str = "<row title>'s card: kept by <that Executor row's title>";
+/// An Heir row's line while its mode names no Executor row (D24-E34 (6)).
+pub const HEIR_NO_MODE: &str = "<row title>'s card: no way of keeping it is chosen (step 2)";
+/// Item 4's sentence.
+pub const SUMMARY_KITS: &str =
+    "Mint makes one card (mr1) and the kit notes of each person at step 2: <k> kits.";
+/// "Copy", spoken (P-18d).
+pub const SUMMARY_COPY_SPOKEN: &str = "Copy What Mint makes";
+
+/// §8.3 code 1 [D24-E26]: a refused Mint's lead (P-14).
+pub const MINT_REFUSED: &str = "mr refused to mint this card.";
+/// Row 1's lead: a record at another seat's path.
+pub const LEAD_WRONG_PATH: &str = "<the seats of every clause that begins `seat @<i>: `, in mr's \
+order, joined by ', '>: the key record is not at the seat's path. Export each again from its \
+seed's hardware wallet, at the path step 3 shows for its seat, and paste it there.";
+/// Row 2's lead: one seed's records under two letters.
+pub const LEAD_ONE_SEED_TWO_LETTERS: &str = "The key records for <seat a> and <seat b> come from \
+one seed (they have the same master fingerprint), but step 2 gives the two seats different \
+seeds, <L1> and <L2>. Paste each seat's key record from the hardware wallet that holds that \
+seat's own seed. If one seed is meant to fill both seats, choose it for both at step 2 \
+(Advanced).";
+/// Row 3's lead: two seeds under one letter.
+pub const LEAD_TWO_SEEDS_ONE_LETTER: &str = "<seat a> and <seat b> both have seed <L> at step 2, \
+but their key records come from two different seeds. Choose another seed for one of them at \
+step 2.";
+/// Row 4's lead: one seed inside one `thresh`.
+pub const LEAD_SAME_SEED: &str = "One seed fills <seat a> and <seat b>, which sign together, so \
+the quorum is weaker than it looks. Choose another seed for one of them at step 2, or, in \
+Advanced, tick `--same-seed` above to accept it.";
+/// Row 5's lead: a kit letter no seat uses.
+pub const LEAD_UNUSED_LETTER: &str = "<row title> (<token>)'s kit lists seed <L>, but no seat \
+uses seed <L>. Choose seed <L> for a seat at step 2, or untick it.";
+/// The reason line with a matching row.
+pub const CORRECT_AT_STEP: &str = "Correct it at step <n>, then press Mint again.";

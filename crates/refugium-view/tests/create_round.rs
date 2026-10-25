@@ -27,7 +27,7 @@ use refugium_view::create::{
     SlotTable,
 };
 use refugium_view::dashboard::format::{Dating, Tip as DTip};
-use refugium_view::mr_panel::{CallState, LegendContext};
+use refugium_view::mr_panel::{CallState, LegendContext, Panel, Shown};
 use serde_json::{Value, json};
 use support::{PLATE0, REC0, REC1, TIP_HEIGHT, TIP_TIME};
 
@@ -1522,6 +1522,361 @@ fn mint_gate_order() {
     assert_eq!(offers.len(), 1);
     assert_eq!(offers[0].gate, m.mint_gate(&node));
     assert_eq!(offers[0].gate.reason.as_deref(), Some(OTHER_CARDS_WAIT));
+}
+
+// ---- step 4 before Mint: the summary and the refusal's lead (walk-2 PR 3) --
+
+/// `Dating::Live` at the plan's dating tip (327,424 / 1,792,634,352).
+const LIVE: Dating = Dating::Live(DTip {
+    height: 327_424,
+    time: 1_792_634_352,
+});
+
+#[test]
+fn mint_summary_example() {
+    use create::cards::CardLine;
+    use create::summary::{KeyKind, SummaryRow};
+    let row = |seat: &str, seed: &str, held: &str, key: &str, kind: KeyKind| SummaryRow {
+        seat: seat.to_owned(),
+        seed: seed.to_owned(),
+        held_by: held.to_owned(),
+        key_record: key.to_owned(),
+        key_kind: kind,
+    };
+    let api = Recorder::default();
+    let mut m = example();
+    let s = m.mint_summary(Dating::Unknown).expect("before Minted");
+    assert_eq!(s.title, "Owner and heir");
+    assert_eq!(
+        s.lines,
+        [
+            CardLine {
+                text: "You: any time".to_owned(),
+                heir: false
+            },
+            CardLine {
+                text: "Your heir: from block 1,260,000".to_owned(),
+                heir: true
+            }
+        ]
+    );
+    assert_eq!(
+        s.rows,
+        [
+            row("Owner", "B", "Ann", "9a6a2580", KeyKind::Fingerprint),
+            row("Heir", "P", "Ben", "5d388376", KeyKind::Fingerprint)
+        ]
+    );
+    assert_eq!(s.heirs, ["Ben's card: sealed in a bag in their kit"]);
+    assert_eq!(
+        s.kits,
+        "Mint makes one card (mr1) and the kit notes of each person at step 2: 2 kits."
+    );
+    assert_eq!(
+        s.copy_text,
+        "What Mint makes\nOwner and heir\nYou: any time\nYour heir: from block 1,260,000\nOwner: \
+         seed B; held by Ann; key record 9a6a2580\nHeir: seed P; held by Ben; key record \
+         5d388376\nBen's card: sealed in a bag in their kit\nMint makes one card (mr1) and the \
+         kit notes of each person at step 2: 2 kits."
+    );
+    assert_eq!(
+        m.mint_summary(LIVE).unwrap().lines[1].text,
+        "Your heir: from block 1,260,000, about Oct 2042"
+    );
+    let keys: Vec<(String, KeyKind)> = owner_heir()
+        .mint_summary(Dating::Unknown)
+        .unwrap()
+        .rows
+        .into_iter()
+        .map(|r| (r.key_record, r.key_kind))
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            ("not yet".to_owned(), KeyKind::NotYet),
+            ("not yet".to_owned(), KeyKind::NotYet)
+        ]
+    );
+    let (mut node, sc) = connected(100);
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.minted().is_some());
+    let calls = api.calls().len();
+    assert_eq!(m.mint_summary(Dating::Unknown), None, "not while Minted");
+    let ben = m.participants()[1];
+    m.set_name(ben, "Bo");
+    let s = m.mint_summary(Dating::Unknown).expect("the card cleared");
+    assert_eq!(s.heirs, ["Bo's card: sealed in a bag in their kit"]);
+    assert_eq!(api.calls().len(), calls, "mint_summary makes no call");
+}
+
+#[test]
+fn mint_summary_key_record_cell() {
+    use create::summary::{KeyKind, key_record_cell};
+    let cell = |r: Option<&str>| key_record_cell(r);
+    let fp = |s: &str| (s.to_owned(), KeyKind::Fingerprint);
+    let entered = ("entered (mr reads it at Mint)".to_owned(), KeyKind::Entered);
+    assert_eq!(
+        cell(Some("[9a6a2580/270028h/1h/0h]tpubDCCa6we…")),
+        fp("9a6a2580")
+    );
+    assert_eq!(cell(Some("[9A6A2580]tpubDCCa6we…")), fp("9a6a2580"));
+    assert_eq!(cell(Some("[9a6a258/270028h]tpubDCCa6we…")), entered);
+    assert_eq!(cell(Some("[9a6a25801/270028h]tpubDCCa6we…")), entered);
+    assert_eq!(cell(Some("[9g6a2580/270028h]tpubDCCa6we…")), entered);
+    assert_eq!(cell(Some("tpubDCCa6we…")), entered);
+    assert_eq!(
+        cell(Some("MK1 QXYZ")),
+        ("mk1 plate".to_owned(), KeyKind::Mk1Plate)
+    );
+    assert_eq!(
+        cell(Some("mk1qxyz")),
+        ("mk1 plate".to_owned(), KeyKind::Mk1Plate)
+    );
+    assert_eq!(cell(None), ("not yet".to_owned(), KeyKind::NotYet));
+    // Through the model.
+    let first = |m: &CreateModel| {
+        let r = &m.mint_summary(Dating::Unknown).unwrap().rows[0];
+        (r.key_record.clone(), r.key_kind)
+    };
+    let mut m = owner_heir();
+    m.edit_key(
+        0,
+        &format!("vpub{}", &REC0[REC0.find("]tpub").unwrap() + 5..]),
+    );
+    assert!(m.key_field(0).refusal().is_some(), "the vpub key refused");
+    assert_eq!(first(&m), ("not yet".to_owned(), KeyKind::NotYet));
+    m.edit_key(0, PLATE0);
+    assert_eq!(first(&m), ("mk1 plate".to_owned(), KeyKind::Mk1Plate));
+}
+
+#[test]
+fn mint_summary_heir_modes() {
+    let heirs = |m: &CreateModel| m.mint_summary(Dating::Unknown).unwrap().heirs;
+    let mut m = example();
+    let ben = m.participants()[1];
+    let eve = m.add_participant();
+    m.set_role(eve, Role::Helper);
+    m.set_name(eve, "Eve");
+    m.set_heir_card(ben, HeirCard::Executor(Some(eve)));
+    assert_eq!(heirs(&m), ["Ben's card: kept by Eve"]);
+    assert_eq!(
+        m.mint_summary(Dating::Unknown).unwrap().kits,
+        "Mint makes one card (mr1) and the kit notes of each person at step 2: 3 kits."
+    );
+    m.set_heir_card(ben, HeirCard::Open);
+    assert_eq!(heirs(&m), ["Ben's card: open in their kit"]);
+    m.set_heir_card(ben, HeirCard::Executor(Some(eve)));
+    m.set_role(eve, Role::Cosigner);
+    assert_eq!(
+        heirs(&m),
+        ["Ben's card: no way of keeping it is chosen (step 2)"],
+        "a mode naming a row no longer an Executor"
+    );
+    m.remove_participant(eve);
+    assert_eq!(
+        heirs(&m),
+        ["Ben's card: no way of keeping it is chosen (step 2)"],
+        "a mode naming a removed row"
+    );
+    m.set_heir_card(ben, HeirCard::Executor(None));
+    assert_eq!(
+        heirs(&m),
+        ["Ben's card: no way of keeping it is chosen (step 2)"],
+        "D24-E34 (6): a mode naming no row"
+    );
+    // One row: no heir line, "1 kit".
+    let mut one = CreateModel::new();
+    assert!(one.choose_preset("owner-heir"));
+    let a = one.participants()[0];
+    one.set_name(a, "Ann");
+    one.toggle_kit_letter(a, 'B');
+    one.toggle_kit_letter(a, 'P');
+    assert!(one.choose_seat_seed(0, 'B'));
+    assert!(one.choose_seat_seed(1, 'P'));
+    let s = one.mint_summary(Dating::Unknown).unwrap();
+    assert!(s.heirs.is_empty(), "{:?}", s.heirs);
+    assert_eq!(
+        s.kits,
+        "Mint makes one card (mr1) and the kit notes of each person at step 2: 1 kit."
+    );
+}
+
+/// `refusal::lead_of` on a code 1 panel whose failure line is `mr: <l>`.
+fn lead_on(m: &CreateModel, failure_lines: &[&str]) -> Option<create::refusal::Lead> {
+    let err: String = failure_lines.iter().map(|l| format!("mr: {l}\n")).collect();
+    create::refusal::lead_of(m, &Shown::new(1, Panel::new("", "", &err)))
+}
+
+const LEAD_ROW1: &str = "mr refused to mint this card. Owner, Heir: the key record is not at \
+the seat's path. Export each again from its seed's hardware wallet, at the path step 3 shows for \
+its seat, and paste it there.";
+const LEAD_ROW3_LINE: &str = "seats @0 and @1: equal master fingerprints need one letter, not B \
+and C";
+const LEAD_ROW3: &str = "mr refused to mint this card. The key records for Owner and Heir come \
+from one seed (they have the same master fingerprint), but step 2 gives the two seats different \
+seeds, B and C. Paste each seat's key record from the hardware wallet that holds that seat's own \
+seed. If one seed is meant to fill both seats, choose it for both at step 2 (Advanced).";
+const LEAD_ROW5_LINE: &str = "seats @0 and @1 hold one seed (equal master fingerprints) inside \
+one `thresh`: one seed then supplies several of the signatures the path requires, so the quorum \
+is weaker than it looks; pass `--same-seed` to accept";
+const LEAD_ROW5: &str = "mr refused to mint this card. One seed fills Owner and Heir, which sign \
+together, so the quorum is weaker than it looks. Choose another seed for one of them at step 2, \
+or, in Advanced, tick `--same-seed` above to accept it.";
+
+#[test]
+fn mint_refusal_lead() {
+    let m = example();
+    let lead = |lines: &[&str]| lead_on(&m, lines).map(|l| (l.text.clone(), l.step, l.reason()));
+    let at = |text: &str, step: u8| {
+        Some((
+            text.to_owned(),
+            Some(step),
+            format!("Correct it at step {step}, then press Mint again."),
+        ))
+    };
+    assert_eq!(
+        lead(&[
+            "seat @0: record 1 is at m/270028'/1'/1', not at this seat's path m/270028'/1'/0'; \
+             seat @1: record 2 is at m/270028'/1'/0', not at this seat's path m/270028'/1'/1'; \
+             see \"If a seat's key is in doubt\" in `mr --help`"
+        ]),
+        at(LEAD_ROW1, 3),
+        "row 1, both seats"
+    );
+    assert_eq!(
+        lead(&[
+            "seat @1: record 2 is at m/270028'/1'/0', not at this seat's path m/270028'/1'/1'; \
+             it is the same key as typed @0's: one key fills one seat; give each seat its own \
+             key; see …"
+        ]),
+        at(
+            "mr refused to mint this card. Heir: the key record is not at the seat's path. \
+             Export each again from its seed's hardware wallet, at the path step 3 shows for its \
+             seat, and paste it there.",
+            3
+        ),
+        "row 1, the clauses that begin `seat @<i>: ` only"
+    );
+    assert_eq!(lead(&[LEAD_ROW3_LINE]), at(LEAD_ROW3, 3), "row 2");
+    assert_eq!(
+        lead(&[
+            "seat @0 and seat @1 are two different seeds with letter B: make a new seed for one \
+             of them with a free letter; an heir holding both could not tell them apart"
+        ]),
+        at(
+            "mr refused to mint this card. Owner and Heir both have seed B at step 2, but their \
+             key records come from two different seeds. Choose another seed for one of them at \
+             step 2.",
+            2
+        ),
+        "row 3"
+    );
+    assert_eq!(lead(&[LEAD_ROW5_LINE]), at(LEAD_ROW5, 2), "row 4");
+    assert_eq!(
+        lead(&[
+            "role heir1 lists seed O, which no seat of this card uses and no bundle entry names; \
+             the seats of this card use letters B, P: …"
+        ]),
+        at(
+            "mr refused to mint this card. Ben (heir1)'s kit lists seed O, but no seat uses seed \
+             O. Choose seed O for a seat at step 2, or untick it.",
+            2
+        ),
+        "row 5"
+    );
+    let none = Some((
+        "mr refused to mint this card.".to_owned(),
+        None,
+        "mr refused: correct what its text names, then try again.".to_owned(),
+    ));
+    assert_eq!(lead(&["create refused (constructed)"]), none, "no row");
+    assert_eq!(
+        lead(&["seat @5: record 1 is at m/270028'/1'/1', not at this seat's path m/270028'/1'/5'"]),
+        none,
+        "a seat this setup does not have"
+    );
+    assert_eq!(
+        lead(&["role heir9 lists seed O, which no seat of this card uses"]),
+        none,
+        "a token this setup does not have"
+    );
+    assert_eq!(
+        lead(&["create refused (constructed)", LEAD_ROW3_LINE]),
+        at(LEAD_ROW3, 3),
+        "the first matching line"
+    );
+    assert_eq!(
+        lead(&[LEAD_ROW5_LINE, LEAD_ROW3_LINE]),
+        at(LEAD_ROW5, 2),
+        "the first matching line, not the last"
+    );
+    let usage = Shown::new(2, Panel::new("", "", &format!("mr: {LEAD_ROW3_LINE}\n")));
+    assert!(create::refusal::lead_of(&m, &usage).is_none(), "code 2");
+}
+
+#[test]
+fn mint_refusal_lead_on_mint() {
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = owner_heir();
+    m.edit_key(0, REC1.trim_start_matches("@1="));
+    m.edit_key(1, REC0.trim_start_matches("@0="));
+    mint(&mut m, &mut node, &sc, &api);
+    let l = create::refusal::lead_of(&m, m.mint_shown().expect("refused")).expect("a lead");
+    assert!(
+        l.text.starts_with(
+            "mr refused to mint this card. Owner, Heir: the key record is not at the seat's path."
+        ),
+        "{}",
+        l.text
+    );
+    assert_eq!(l.step, Some(3));
+    let same = "mr refused to mint this card. One seed fills Key 1 of 3 and Key 2 of 3, which \
+                sign together, so the quorum is weaker than it looks. Choose another seed for one \
+                of them at step 2, or, in Advanced, tick `--same-seed` above to accept it.";
+    let mut m = same_seed_fixture("2of3-heir");
+    mint(&mut m, &mut node, &sc, &api);
+    let l = create::refusal::lead_of(&m, m.mint_shown().expect("refused")).expect("a lead");
+    assert_eq!((l.text.as_str(), l.step), (same, Some(2)), "first Mint");
+    tick_at(&mut m, Consent::SameSeed, &mut node, &sc, &api, TIP);
+    assert!(m.minted().is_some());
+    m.untick_consent(Consent::SameSeed);
+    mint(&mut m, &mut node, &sc, &api);
+    let r = m.refused().expect("This Mint was refused");
+    let l = create::refusal::lead_of(&m, r).expect("a lead on the re-Mint");
+    assert_eq!((l.text.as_str(), l.step), (same, Some(2)), "re-Mint");
+    assert!(m.minted().is_some(), "the card kept");
+}
+
+/// Coordinator-added (Brian 2026-10-23, plan r1 M-4): any step 1 change also
+/// clears a refused Mint's result, as it clears the card and a re-Mint's
+/// refusal.
+#[test]
+fn create_step1_change_clears_shown() {
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let refused = |m: &mut CreateModel, node: &mut Node| {
+        api.fake(Fake::Refused("create refused (constructed)"));
+        mint(m, node, &sc, &api);
+        assert!(m.mint_shown().is_some(), "refused");
+    };
+    let mut m = example();
+    refused(&mut m, &mut node);
+    assert!(m.choose_preset("2of3-heir"));
+    assert_eq!(m.mint_shown(), None, "a preset change clears it");
+    let mut m = same_seed_fixture("2of3-heir");
+    refused(&mut m, &mut node);
+    assert!(m.choose_slot_table(SlotTable::Classic));
+    assert_eq!(m.mint_shown(), None, "a slot table change clears it");
+    let mut m = same_seed_fixture("2of3-heir-tr");
+    refused(&mut m, &mut node);
+    m.set_level(Level::Guided);
+    assert_eq!(m.preset(), Some("2of3-heir"));
+    assert_eq!(
+        m.mint_shown(),
+        None,
+        "Advanced to Guided changing the preset clears it"
+    );
 }
 
 #[test]

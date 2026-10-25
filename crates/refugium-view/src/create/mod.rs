@@ -25,8 +25,10 @@
 
 pub mod cards;
 mod keys;
+pub mod refusal;
 pub mod run;
 pub mod seats;
+pub mod summary;
 pub mod texts;
 
 use std::collections::BTreeSet;
@@ -1934,6 +1936,12 @@ impl CreateModel {
             && self.latest_names_consent
             && (self.shown.is_some() || self.refused.is_some()))
         .then_some(GUIDED_CONSENT)
+    }
+
+    /// "What Mint makes" (§8.3 "The summary before Mint" [D24-E25];
+    /// P-22): `None` while a card is Minted. It makes no call.
+    pub fn mint_summary(&self, _dating: Dating) -> Option<summary::MintSummary> {
+        None
     }
 
     /// Step 4's first-word checks: one per distinct seat letter, in the
