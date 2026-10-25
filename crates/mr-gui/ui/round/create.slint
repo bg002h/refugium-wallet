@@ -230,6 +230,20 @@ export global CreateBridge {
     in property <string> save-reason;
     in property <string> print-label;
     in property <string> print-reason;
+    // The Minted section (D24-E27, P-15, P-16) and its "Show details";
+    // "This Mint was refused"'s lead, reason and "Show details" (D24-E26).
+    in property <string> set-line;
+    in property <string> who-can-spend;
+    in property <[string]> todos;
+    in property <[string]> warnings;
+    in property <string> keep-copy-text;
+    in property <string> saved-to;
+    in property <[string]> placeholder-legend;
+    in property <int> minted-count;
+    in property <bool> minted-details-open;
+    in property <string> refused-mint-lead;
+    in property <string> refused-reason;
+    in property <bool> refused-details-open;
     in property <bool> has-refused;
     in property <string> refused-heading;
     in property <[string]> refused-lead;

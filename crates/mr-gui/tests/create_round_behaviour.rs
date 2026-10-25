@@ -302,11 +302,14 @@ fn create_screens_render_model() {
     ));
     b.invoke_edit_key(0, REC0.into());
     b.invoke_edit_key(1, REC1.into());
-    // Step 4: Mint, then the Minted state's texts.
+    // Step 4: Mint, then the Minted state's texts; mr's text under
+    // Minted's "Show details" (D24-E27).
     assert!(b.invoke_open_step(4));
     press(&app, "Mint");
     settle(&app);
     assert!(b.get_minted());
+    press(&app, "Show details");
+    settle(&app);
     for t in ["Set id", "Card digest", "Card", "What mr printed"] {
         assert!(common::shows_line(&app, t), "{t}");
     }
@@ -316,16 +319,12 @@ fn create_screens_render_model() {
         &app,
         "mr1q2qyytesqqsgqprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwcfk6qa6dkvly3f"
     ));
-    assert!(common::shows_line(
-        &app,
-        "This card and its kit notes exist only on this screen. Save them, print them or write \
-         them down before you close Refugium."
-    ));
-    let amber = b.get_amber();
-    assert_eq!(slint::Model::row_count(&amber), 2);
-    for i in 0..2 {
-        let a = slint::Model::row_data(&amber, i).unwrap();
-        assert!(common::shows_line(&app, &a), "{a}");
+    let todos: Vec<String> = slint::Model::iter(&b.get_todos())
+        .map(|s| s.to_string())
+        .collect();
+    assert_eq!(todos.len(), 4, "{todos:?}");
+    for t in &todos {
+        assert!(common::shows_line(&app, t), "{t}");
     }
     // Step 5: the kits and the checklist under their headings, the tokens
     // and the mk encode note.

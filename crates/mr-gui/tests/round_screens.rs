@@ -532,6 +532,7 @@ fn tour(mut visit: impl FnMut(&str, &AppWindow)) {
     press(&app, "Mint");
     pump_until(&app, "the Mint", idle);
     assert!(c.get_minted(), "not Minted: {}", c.get_job_text());
+    c.invoke_toggle_details("minted".into());
     visit("Create step 4, Minted", &app);
     press(&app, "Save as text file…");
     assert!(c.get_save_open());
@@ -2818,24 +2819,42 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                 4 => {
                     some("create-job-text", c.get_job_text(), &mut out);
                     some("create-guided-consent", c.get_guided_consent(), &mut out);
+                    // Walk-2 PR 3 [D24-E26, D24-E27]: the leads, the Minted
+                    // section's blocks, and each panel's while its own "Show
+                    // details" is open (R-5).
                     if c.get_has_shown() {
+                        some("create-mint-lead", c.get_mint_lead(), &mut out);
                         each(c.get_shown_lead(), "create-shown-lead", &mut out);
-                        panel_blocks(&c.get_shown_panel(), &mut out);
+                        if c.get_result_details_open() {
+                            panel_blocks(&c.get_shown_panel(), &mut out);
+                        }
                     }
                     if c.get_minted() {
+                        out.push(("create-set-line", c.get_set_line().to_string()));
                         out.push(("create-set-id", c.get_set_id().to_string()));
                         out.push(("create-digest", c.get_digest().to_string()));
                         let card = strings(c.get_card()).join("\n");
                         if !card.is_empty() {
                             out.push(("create-card", card));
                         }
-                        each(c.get_amber(), "create-amber", &mut out);
-                        panel_blocks(&c.get_minted_panel(), &mut out);
-                        out.push(("create-minted-text", c.get_minted_text().to_string()));
+                        out.push(("create-who-can-spend", c.get_who_can_spend().to_string()));
+                        each(c.get_todos(), "create-todo", &mut out);
+                        each(c.get_warnings(), "create-warning", &mut out);
+                        some("create-saved-to", c.get_saved_to(), &mut out);
+                        if c.get_minted_details_open() {
+                            panel_blocks(&c.get_minted_panel(), &mut out);
+                        }
                     }
                     if c.get_has_refused() {
+                        some(
+                            "create-refused-mint-lead",
+                            c.get_refused_mint_lead(),
+                            &mut out,
+                        );
                         each(c.get_refused_lead(), "create-refused-lead", &mut out);
-                        panel_blocks(&c.get_refused_panel(), &mut out);
+                        if c.get_refused_details_open() {
+                            panel_blocks(&c.get_refused_panel(), &mut out);
+                        }
                     }
                 }
                 5 => {
@@ -3208,9 +3227,42 @@ const LOOKS_S5B: &[Look] = &[
         "",
     ),
     (
-        "create-amber",
+        "create-set-line",
         "round/create.slint",
-        "create-amber",
+        "create-set-line",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "create-who-can-spend",
+        "round/create.slint",
+        "create-who-can-spend",
+        "SelectableText",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.text",
+        "",
+        "",
+    ),
+    (
+        "create-todo",
+        "round/create.slint",
+        "create-todo",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.text",
+        "\"M12 5a7 7 0 1 1 0 14a7 7 0 1 1 0-14z\"",
+        "Theme.control-edge",
+    ),
+    (
+        "create-warning",
+        "round/create.slint",
+        "create-warning",
         "SelectableNotice",
         "Theme.body",
         "Theme.body-min",
@@ -3219,15 +3271,37 @@ const LOOKS_S5B: &[Look] = &[
         "Theme.amber",
     ),
     (
-        "create-minted-text",
+        "create-mint-lead",
         "round/create.slint",
-        "create-minted-text",
+        "create-mint-lead",
         "SelectableNotice",
         "Theme.body",
-        "Theme.body-size",
+        "Theme.body-min",
         "Theme.amber",
         WARNING,
         "Theme.amber",
+    ),
+    (
+        "create-refused-mint-lead",
+        "round/create.slint",
+        "create-refused-mint-lead",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-saved-to",
+        "round/create.slint",
+        "create-saved-to",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-size",
+        "Theme.text",
+        "WizIcons.check",
+        "Theme.ice",
     ),
     (
         "create-refused-lead",
@@ -5081,11 +5155,28 @@ fn checked_restore_set() -> AppWindow {
 #[test]
 fn walk1_i1_save_by_tab_from_copy_all() {
     let mut failures = Vec::new();
+    // Walk-2 PR 3 [D24-E27]: "Keep a copy" stands above Minted's "Show
+    // details", so Tab reaches Save before any "Copy all", even with the
+    // panel open.
     for (w, h) in WALK1_SIZES {
         let app = minted_example();
+        app.global::<CreateBridge>()
+            .invoke_toggle_details("minted".into());
         app.window().set_size(slint::LogicalSize::new(w, h));
-        match copy_all_reach(&app, "Save as text file…") {
-            Ok(()) => {}
+        pump_once();
+        match tab_until(&app, "Save as text file…", 400) {
+            Ok((seen, out_of_view, _)) => {
+                if seen.iter().any(|l| l == "Copy all") {
+                    failures.push(format!(
+                        "Create step 4 at {w}x{h}: \"Copy all\" before Save: {seen:?}"
+                    ));
+                }
+                if !out_of_view.is_empty() {
+                    failures.push(format!(
+                        "Create step 4 at {w}x{h}: rings out of view: {out_of_view:?}"
+                    ));
+                }
+            }
             Err(e) => failures.push(format!("Create step 4 at {w}x{h}: {e}")),
         }
     }
@@ -6406,6 +6497,11 @@ fn round_type_roles() {
     let section_texts = [
         "What mr printed",
         "This Mint was refused",
+        "What Mint makes",
+        "Card minted",
+        "Who can spend, and when",
+        "To do before the first deposit",
+        "Keep a copy",
         "Kits",
         "Closing checklist",
     ];
@@ -6641,6 +6737,8 @@ fn round_type_roles() {
         ("Restore", "What mr printed"),
         ("Receive", "What mr printed"),
         ("Create", "This Mint was refused"),
+        ("Create", "Card minted"),
+        ("Create", "What Mint makes"),
         ("Create", "Kits"),
         ("Create", "Closing checklist"),
     ] {
@@ -7114,6 +7212,513 @@ fn create_rail_on_screen() {
     let got: Vec<&str> = discs.iter().map(|t| t.text.as_str()).collect();
     if got != ROMAN {
         failures.push(format!("the discs read {got:?}"));
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+// ---- Walk-2 PR 3, S8: the Minted section and "This Mint was refused" -------
+// (D24-E26, D24-E27, D24-E29)
+
+const C_CONTROL_EDGE: Color = Color::from_rgb_u8(0x5F, 0x80, 0xAE);
+const CHECK_D: &str = "M5 12l5 5 9-10";
+const TODO_D: &str = "M12 5a7 7 0 1 1 0 14a7 7 0 1 1 0-14z";
+
+/// The visible text items, in the window's tree order.
+fn shown_items(app: &AppWindow) -> Vec<common::TextItem> {
+    common::text_items(app.window())
+        .into_iter()
+        .filter(|t| t.color.alpha() > 0)
+        .collect()
+}
+
+/// The top of the first visible text that matches.
+fn top_where(items: &[common::TextItem], f: impl Fn(&common::TextItem) -> bool) -> Option<f32> {
+    items
+        .iter()
+        .filter(|t| f(t))
+        .map(|t| t.rect.1)
+        .reduce(f32::min)
+}
+
+/// The tops in order: a failure per missing part and per pair out of order.
+fn in_order(name: &str, tops: &[(&str, Option<f32>)], failures: &mut Vec<String>) {
+    let missing: Vec<&str> = tops
+        .iter()
+        .filter(|(_, y)| y.is_none())
+        .map(|(n, _)| *n)
+        .collect();
+    if !missing.is_empty() {
+        failures.push(format!("{name}: not shown: {missing:?}"));
+        return;
+    }
+    for w in tops.windows(2) {
+        if w[0].1.unwrap() >= w[1].1.unwrap() {
+            failures.push(format!(
+                "{name}: {} ({:?}) not above {} ({:?})",
+                w[0].0, w[0].1, w[1].0, w[1].1
+            ));
+        }
+    }
+}
+
+/// The page's scroll: how far the step's kicker sits below the content
+/// area's top (0 to 40 px when the step's first line is at the top).
+fn kicker_offset(app: &AppWindow) -> Result<f32, String> {
+    let (top, _) = content_area(app)?;
+    let k = ElementHandle::find_by_element_type_name(app, "StepKicker")
+        .next()
+        .ok_or("no kicker")?;
+    Ok(k.absolute_position().y - top)
+}
+
+#[test]
+fn create_minted_section_on_screen() {
+    let mut failures = Vec::new();
+    let app = minted_example();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 2400.0));
+    pump_once();
+    let c = app.global::<CreateBridge>();
+    let items = shown_items(&app);
+    let headline = items.iter().find(|t| t.text == "Card minted").cloned();
+    let check = common::paths(app.window())
+        .into_iter()
+        .find(|p| p.commands == CHECK_D && p.within("MintedSection"));
+    match (&headline, &check) {
+        (Some(h), Some(p)) => {
+            if !look_is(h, CINZEL, 600, 19.0, 0.57, Some(C_TEXT)) {
+                failures.push(format!("the headline: {}", describe(h)));
+            }
+            if p.stroke != C_ICE || (p.rect.2 - 16.0).abs() > 0.01 || p.rect.0 >= h.rect.0 {
+                failures.push(format!("the headline's mark: {p:?}"));
+            }
+        }
+        other => failures.push(format!("the headline and its mark: {other:?}")),
+    }
+    let todos: Vec<String> = slint::Model::iter(&c.get_todos())
+        .map(|s| s.to_string())
+        .collect();
+    assert_eq!(todos.len(), 4, "{todos:?}");
+    let set_line = "Set c28a084c0fcb06a1, minted at block 324,700.";
+    let who = "You: any time (Owner)\nYour heir: from block 1,260,000, about Oct 2042 (Heir)";
+    let input = |text: &str| top_where(&items, |t| t.input && t.text == text);
+    let label = |text: &str| top_where(&items, |t| !t.input && t.text == text);
+    let mut tops = vec![
+        ("Card minted", label("Card minted")),
+        ("the set line", input(set_line)),
+        ("Set id", label("Set id")),
+        ("the set id", input("c28a084c0fcb06a1")),
+        ("Card digest", label("Card digest")),
+        ("the digest", input("7cd98b1f15bf0b1b")),
+        ("Card", label("Card")),
+        ("the card", input(&c.get_card_text())),
+        ("Who can spend, and when", label("Who can spend, and when")),
+        ("its lines", input(who)),
+        (
+            "To do before the first deposit",
+            label("To do before the first deposit"),
+        ),
+    ];
+    for (i, t) in todos.iter().enumerate() {
+        tops.push((["to-do 1", "to-do 2", "to-do 3", "to-do 4"][i], input(t)));
+    }
+    tops.extend([
+        ("Keep a copy", label("Keep a copy")),
+        ("its text", label(refugium_view::create::KEEP_COPY_TEXT)),
+        (
+            "Save as text file…",
+            by_role(&app, AccessibleRole::Button, "Save as text file…")
+                .map(|e| e.absolute_position().y),
+        ),
+        (
+            "Show details",
+            by_role(&app, AccessibleRole::Button, "Show details").map(|e| e.absolute_position().y),
+        ),
+        (
+            "the first-word text",
+            label(refugium_view::create::FIRST_WORD_TEXT),
+        ),
+    ]);
+    in_order("Minted", &tops, &mut failures);
+    for (t, sans15) in [(set_line, true), (who, true)] {
+        if let Some(i) = items.iter().find(|i| i.input && i.text == t)
+            && sans15
+            && !look_is(i, SANS, 400, 15.0, 0.0, Some(C_TEXT))
+        {
+            failures.push(format!("{t:?}: {}", describe(i)));
+        }
+    }
+    for title in [
+        "Who can spend, and when",
+        "To do before the first deposit",
+        "Keep a copy",
+    ] {
+        if let Some(i) = items.iter().find(|i| !i.input && i.text == title)
+            && !look_is(i, CINZEL, 600, 19.0, 0.57, Some(C_TEXT))
+        {
+            failures.push(format!("{title:?}: {}", describe(i)));
+        }
+    }
+    // Each to-do: its mark, its look, its spoken label.
+    let marks: Vec<common::PathItem> = common::paths(app.window())
+        .into_iter()
+        .filter(|p| p.commands == TODO_D)
+        .collect();
+    if marks.len() != 4
+        || marks
+            .iter()
+            .any(|p| p.stroke != C_CONTROL_EDGE || (p.rect.2 - 14.0).abs() > 0.01)
+    {
+        failures.push(format!("the to-do marks: {marks:?}"));
+    }
+    for t in &todos {
+        match items.iter().find(|i| i.input && &i.text == t) {
+            Some(i) if look_is(i, SANS, 400, 15.0, 0.0, Some(C_TEXT)) => {}
+            other => failures.push(format!("the to-do {t:?}: {other:?}")),
+        }
+        let spoken = format!("To do: {t}");
+        if !common::dump(&app)
+            .iter()
+            .any(|n| n.label == spoken && n.type_name == "TextInput")
+        {
+            failures.push(format!("no block spoken {spoken:?}"));
+        }
+    }
+    if slint::Model::row_count(&c.get_warnings()) != 0
+        || items
+            .iter()
+            .any(|t| t.text.contains("warning: slot 0 ends at epoch 7,610"))
+    {
+        failures.push("the set-end line shown outside the details".to_owned());
+    }
+    match items
+        .iter()
+        .find(|t| t.text == refugium_view::create::KEEP_COPY_TEXT)
+    {
+        Some(t) if !t.input && look_is(t, SANS, 400, 15.0, 0.0, Some(C_TEXT)) => {}
+        other => failures.push(format!("Keep a copy's text: {other:?}")),
+    }
+    match by_role(&app, AccessibleRole::Button, "Print…") {
+        Some(p) if p.accessible_enabled() == Some(false) => {}
+        other => failures.push(format!(
+            "Print…: {:?}",
+            other.map(|p| p.accessible_enabled())
+        )),
+    }
+    if !items
+        .iter()
+        .any(|t| t.text == "Printing is not part of this version: save the text file and print it.")
+    {
+        failures.push("no print reason".to_owned());
+    }
+    if items.iter().any(|t| t.text == "What mr printed") {
+        failures.push("\"What mr printed\" while closed".to_owned());
+    }
+    if items.iter().any(|t| {
+        t.text
+            .contains("This card and its kit notes exist only on this screen")
+    }) {
+        failures.push("the old Minted text".to_owned());
+    }
+    // A Mint that gives Minted shows the page from where the step opens
+    // (D24-E34 (9)): wide, the page's own top.
+    for (w, h, title) in [(1440.0, 560.0, "wide"), (565.0, 560.0, "narrow")] {
+        let sc = ScriptedCore::new().synced(now());
+        let app = app_with(&sc, &TestClock::default());
+        start_up(&app);
+        create_step4(&app);
+        app.window().set_size(slint::LogicalSize::new(w, h));
+        pump_once();
+        let r = (|| -> Result<(), String> {
+            scroll_down(&app, (w, h), "Check, then mint the card")?;
+            sc.reply(Method::GetBlockchainInfo, tip());
+            press(&app, "Mint");
+            pump_until(&app, "the Mint", idle);
+            if !app.global::<CreateBridge>().get_minted() {
+                return Err("not Minted".to_owned());
+            }
+            opens_at_top(&app, "Check, then mint the card")?;
+            let (top, _) = content_area(&app)?;
+            let rail_in_view =
+                ElementHandle::find_by_element_type_name(&app, "RailStep").any(|e| {
+                    e.absolute_position().y + e.size().height > top + 0.5
+                        && e.absolute_position().x < 280.0
+                        && title == "narrow"
+                });
+            if rail_in_view {
+                return Err("the stacked rail in view".to_owned());
+            }
+            let off = kicker_offset(&app)?;
+            if title == "wide" && !(0.0..=40.0).contains(&off) {
+                return Err(format!("the kicker {off} px below the page's top"));
+            }
+            Ok(())
+        })();
+        if let Err(e) = r {
+            failures.push(format!("Mint at {w}x{h} ({title}): {e}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_minted_details_on_screen() {
+    let mut failures = Vec::new();
+    let app = minted_example();
+    let c = app.global::<CreateBridge>();
+    let shows = |label: &str| {
+        ElementHandle::find_by_accessible_label(&app, label)
+            .filter(|e| e.accessible_role() == Some(AccessibleRole::Button))
+            .count()
+    };
+    assert_eq!(shows("Show details"), 1, "Minted's \"Show details\"");
+    press(&app, "Show details");
+    pump_once();
+    let panels: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(&app, "MrPanel").collect();
+    if panels.len() != 1 {
+        failures.push(format!("{} panels", panels.len()));
+    }
+    let items = shown_items(&app);
+    let starts = [
+        "`--keys` (in the kit notes): ",
+        "`--seat-check` (in the kit notes): ",
+        "`--digest` (in the kit notes): ",
+        "`--set-id` (in the kit notes): ",
+        "`--seeds` (in the kit notes): ",
+    ];
+    let mut tops: Vec<(String, Option<f32>)> = starts
+        .iter()
+        .map(|s| {
+            (
+                (*s).to_owned(),
+                top_where(&items, |t| !t.input && t.text.starts_with(s)),
+            )
+        })
+        .collect();
+    let legend: Vec<String> = slint::Model::iter(&c.get_placeholder_legend())
+        .map(|s| s.to_string())
+        .collect();
+    if legend.len() != 12 {
+        failures.push(format!("the placeholder legend: {legend:?}"));
+    }
+    for l in &legend {
+        match items.iter().find(|t| &t.text == l) {
+            Some(t) if !t.input && look_is(t, SANS, 400, 14.0, 0.0, Some(C_MUTED)) => {}
+            other => failures.push(format!("{l:?}: {other:?}")),
+        }
+        tops.push((l.clone(), top_where(&items, |t| &t.text == l)));
+    }
+    tops.push((
+        "the first-word text".to_owned(),
+        top_where(&items, |t| t.text == refugium_view::create::FIRST_WORD_TEXT),
+    ));
+    let tops: Vec<(&str, Option<f32>)> = tops.iter().map(|(n, y)| (n.as_str(), *y)).collect();
+    in_order("Minted's details", &tops, &mut failures);
+    if let (Some(p), Some(Some(first))) = (panels.first(), tops.first().map(|t| t.1))
+        && p.absolute_position().y > first
+    {
+        failures.push("the legend above the panel".to_owned());
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_minted_save_on_screen() {
+    let mut failures = Vec::new();
+    let app = minted_example();
+    let c = app.global::<CreateBridge>();
+    press(&app, "Save as text file…");
+    pump_once();
+    let field = ElementHandle::find_by_accessible_label(&app, "Save to")
+        .find(|e| e.accessible_role() == Some(AccessibleRole::TextInput))
+        .expect("the path field");
+    let value = field.accessible_value().unwrap_or_default().to_string();
+    if !value.ends_with("kit-notes-c28a084c0fcb06a1.txt") {
+        failures.push(format!("the dialog at {value:?}"));
+    }
+    if slint::Model::row_count(&c.get_todos()) != 4 || !c.get_saved_to().is_empty() {
+        failures.push("before the save: not four to-dos, or a Saved to".to_owned());
+    }
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("round_screens_save");
+    let _ = std::fs::create_dir_all(&dir);
+    let path = dir.join("kit.txt");
+    let _ = std::fs::remove_file(&path);
+    field.set_accessible_value(path.display().to_string());
+    press(&app, "Save");
+    pump_once();
+    assert!(path.is_file(), "nothing saved");
+    let saved = format!("Saved to {}.", path.display());
+    let items = shown_items(&app);
+    match items.iter().find(|t| t.input && t.text == saved) {
+        Some(t) => {
+            if !look_is(t, SANS, 400, 15.0, 0.0, Some(C_TEXT)) {
+                failures.push(format!("Saved to: {}", describe(t)));
+            }
+            let mark = common::paths(app.window()).into_iter().find(|p| {
+                p.commands == CHECK_D && (p.rect.1 - t.rect.1).abs() < 8.0 && p.rect.0 < t.rect.0
+            });
+            if mark.as_ref().is_none_or(|p| p.stroke != C_ICE) {
+                failures.push(format!("Saved to's mark: {mark:?}"));
+            }
+            let save_bottom = by_role(&app, AccessibleRole::Button, "Save as text file…")
+                .map_or(f32::MAX, |e| e.absolute_position().y + e.size().height);
+            if t.rect.1 < save_bottom {
+                failures.push("Saved to above the buttons".to_owned());
+            }
+        }
+        None => failures.push(format!("no block {saved:?}")),
+    }
+    let todos: Vec<String> = slint::Model::iter(&c.get_todos())
+        .map(|s| s.to_string())
+        .collect();
+    if todos.len() != 3 || todos.iter().any(|t| t.starts_with("Save the card")) {
+        failures.push(format!("after the save: {todos:?}"));
+    }
+    assert!(c.invoke_open_step(5));
+    pump_once();
+    let items = shown_items(&app);
+    let last_input = items
+        .iter()
+        .filter(|t| t.within("Step5"))
+        .max_by(|a, b| a.rect.1.total_cmp(&b.rect.1));
+    match last_input {
+        Some(t) if t.input && t.text == saved => {}
+        other => failures.push(format!("step 5's last text: {other:?}")),
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_minted_warnings_on_screen() {
+    let mut failures = Vec::new();
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    let b = app.global::<CreateBridge>();
+    to_start(&app);
+    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    b.invoke_set_advanced(true);
+    b.invoke_choose_slot("classic".into());
+    // The example's rows and records (Advanced and `classic` are kept).
+    create_step4(&app);
+    sc.reply(Method::GetBlockchainInfo, tip());
+    press(&app, "Mint");
+    pump_until(&app, "the Mint", idle);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    let warnings: Vec<String> = slint::Model::iter(&b.get_warnings())
+        .map(|s| s.to_string())
+        .collect();
+    if warnings.len() != 1
+        || !warnings[0].starts_with("warning: `--preset classic` repeats rows on this template:")
+    {
+        failures.push(format!("the warnings: {warnings:?}"));
+    }
+    let items = shown_items(&app);
+    let last_todo = slint::Model::iter(&b.get_todos())
+        .last()
+        .map(|s| s.to_string())
+        .unwrap_or_default();
+    if let Some(w) = warnings.first() {
+        match items.iter().find(|t| t.input && &t.text == w) {
+            Some(t) => {
+                if !(t.within("SelectableNotice") && t.color == C_AMBER && t.size == Some(14.0)) {
+                    failures.push(format!("the warning: {}", describe(t)));
+                }
+                let todo = top_where(&items, |i| i.input && i.text == last_todo);
+                let keep = top_where(&items, |i| !i.input && i.text == "Keep a copy");
+                if !(todo.is_some_and(|y| y < t.rect.1) && keep.is_some_and(|y| y > t.rect.1)) {
+                    failures.push(format!(
+                        "the warning at {} not between the last to-do ({todo:?}) and Keep a copy \
+                         ({keep:?})",
+                        t.rect.1
+                    ));
+                }
+                let icon = common::paths(app.window()).into_iter().any(|p| {
+                    p.commands.starts_with("M12 3 L22 20 H2 Z") && (p.rect.1 - t.rect.1).abs() < 8.0
+                });
+                if !icon {
+                    failures.push("the warning's icon".to_owned());
+                }
+            }
+            None => failures.push(format!("no block {w:?}")),
+        }
+    }
+    if items
+        .iter()
+        .any(|t| t.text.starts_with("warning: slots 0-16 end at epoch"))
+    {
+        failures.push("the set-end line outside the details".to_owned());
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_remint_refused_on_screen() {
+    let mut failures = Vec::new();
+    let app = refused_remint();
+    let items = shown_items(&app);
+    let lead = "mr refused to mint this card. One seed fills Key 1 of 3 and Key 2 of 3, which sign \
+                together, so the quorum is weaker than it looks. Choose another seed for one of \
+                them at step 2, or, in Advanced, tick `--same-seed` above to accept it.";
+    let reason = "Correct it at step 2, then press Mint again.";
+    let tick =
+        by_role(&app, AccessibleRole::Checkbox, "--same-seed").map(|e| e.absolute_position().y);
+    let tops = [
+        (
+            "Card minted",
+            top_where(&items, |t| !t.input && t.text == "Card minted"),
+        ),
+        ("the --same-seed tick", tick),
+        (
+            "This Mint was refused",
+            top_where(&items, |t| !t.input && t.text == "This Mint was refused"),
+        ),
+        ("the lead", top_where(&items, |t| t.input && t.text == lead)),
+        (
+            "the failure line",
+            top_where(&items, |t| {
+                t.input && t.text.starts_with("mr: seats @0 and @1 hold one seed")
+            }),
+        ),
+        (
+            "the reason",
+            top_where(&items, |t| !t.input && t.text == reason),
+        ),
+    ];
+    in_order("a re-Mint refused", &tops, &mut failures);
+    if let Some(t) = items.iter().find(|t| t.text == "This Mint was refused")
+        && !look_is(t, CINZEL, 600, 19.0, 0.57, Some(C_TEXT))
+    {
+        failures.push(format!("the heading: {}", describe(t)));
+    }
+    let shows: Vec<ElementHandle> = ElementHandle::find_by_accessible_label(&app, "Show details")
+        .filter(|e| e.accessible_role() == Some(AccessibleRole::Button))
+        .collect();
+    if shows.len() != 2 || shows.iter().any(|e| e.accessible_expanded() != Some(false)) {
+        failures.push(format!("{} \"Show details\", both closed", shows.len()));
+    }
+    if let Some(lower) = shows
+        .iter()
+        .max_by(|a, b| a.absolute_position().y.total_cmp(&b.absolute_position().y))
+    {
+        lower.invoke_accessible_default_action();
+        pump_once();
+        let panels: Vec<ElementHandle> =
+            ElementHandle::find_by_element_type_name(&app, "MrPanel").collect();
+        let heading = top_where(&shown_items(&app), |t| t.text == "This Mint was refused");
+        if panels.len() != 1 || heading.is_none_or(|h| panels[0].absolute_position().y < h) {
+            failures.push(format!(
+                "the lower opened: {} panels, the heading at {heading:?}",
+                panels.len()
+            ));
+        }
+        let still: usize = ElementHandle::find_by_accessible_label(&app, "Show details")
+            .filter(|e| e.accessible_role() == Some(AccessibleRole::Button))
+            .count();
+        if still != 1 {
+            failures.push(format!("{still} \"Show details\" still closed, not 1"));
+        }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
