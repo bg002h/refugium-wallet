@@ -1894,21 +1894,162 @@ fn step1_preset_cards() {
     assert!(m.choose_preset("2of3-heir"));
     let chosen: Vec<bool> = m.preset_cards(no).into_iter().map(|(_, s)| s).collect();
     assert_eq!(chosen, [false, false, true, false, false, false]);
+    // Walk-2 PR 3 [D24-E20]: mr's description is no longer part of the
+    // card, nor of its spoken description.
     assert_eq!(
         preset_card("owner-heir", no).unwrap().spoken,
         "One seed for you, one for your heir. Simple, and a good first setup.\nYou: any \
-         time\nYour heir: from block 1,260,000\nthe owner spends any time, the heir after the \
-         epoch deadline"
+         time\nYour heir: from block 1,260,000"
     );
     assert_eq!(
         preset_card("3of5-2heirs", no).unwrap().spoken,
         "Five key holders, and two heirs with different waits.\nAny 3 of 5 keys: any \
          time\nHeir 1 alone: 409 days after each deposit\nHeir 2 alone: from block \
          1,260,000\nHeir 1's wait starts again with each deposit: the key holders must move \
-         each deposit within 409 days, or heir 1 can spend it.\n3-of-5, or heir 1 after \
-         older(65535) (per UTXO: the quorum refreshes each within about 410 days), or heir 2 \
-         after the deadline"
+         each deposit within 409 days, or heir 1 can spend it."
     );
+}
+
+/// §8.3 "Step 1's details" [D24-E34 (1)]: heir 1's sentence, `<W>` filled.
+const HEIR1_SENTENCE: &str = "Heir 1's wait is 65,535 blocks (`older(65535)`): \"409 days\" as \
+Refugium writes it, rounded down, and \"about 410 days\" as mr writes it; at 9 minutes per block \
+it is 409.6 days.";
+
+#[test]
+fn step1_details_lines() {
+    use mr_codec::app::create::TEMPLATE_PRESETS;
+    let mut m = CreateModel::new();
+    assert_eq!(
+        m.step1_details(),
+        [
+            "owner-heir: the owner spends any time, the heir after the epoch deadline",
+            "2of3-heir: 2-of-3, or the heir after the deadline",
+            "3of5-2heirs: 3-of-5, or heir 1 after older(65535) (per UTXO: the quorum refreshes \
+             each within about 410 days), or heir 2 after the deadline",
+            HEIR1_SENTENCE,
+        ],
+        "Guided: one line per offered preset, then heir 1's sentence"
+    );
+    m.set_level(Level::Advanced);
+    let d = m.step1_details();
+    assert_eq!(d.len(), 7, "Advanced: six presets and the sentence: {d:?}");
+    let order = [
+        "owner-heir",
+        "owner-heir-tr",
+        "2of3-heir",
+        "2of3-heir-tr",
+        "3of5-2heirs",
+        "3of5-2heirs-tr",
+    ];
+    for (i, name) in order.iter().enumerate() {
+        let (_, _, desc) = TEMPLATE_PRESETS.iter().find(|(n, _, _)| n == name).unwrap();
+        assert_eq!(d[i], format!("{name}: {desc}"), "line {i}");
+    }
+    assert_eq!(d[6], HEIR1_SENTENCE, "the sentence last, as written");
+    assert!(
+        !d[6].contains("§5.4"),
+        "the spec's cross-reference is not shown"
+    );
+}
+
+#[test]
+fn create_disclosures_state() {
+    use create::Disclosure;
+    let every = || {
+        [
+            Disclosure::Step1,
+            Disclosure::Step3,
+            Disclosure::Step4Result,
+            Disclosure::Minted,
+            Disclosure::Refused,
+            Disclosure::KitNotes("creator".to_owned()),
+            Disclosure::Checklist,
+            Disclosure::OtherLines,
+        ]
+    };
+    let mut m = CreateModel::new();
+    for d in every() {
+        assert!(!m.details_open(&d), "{d:?} closed at start");
+    }
+    m.toggle_details(Disclosure::Step3);
+    for d in every() {
+        assert_eq!(
+            m.details_open(&d),
+            d == Disclosure::Step3,
+            "{d:?}: its own state"
+        );
+    }
+    m.toggle_details(Disclosure::Step3);
+    assert!(!m.details_open(&Disclosure::Step3), "pressed again: closed");
+    // Kept across a step 1 change and a step opened again.
+    m.toggle_details(Disclosure::Step3);
+    m.toggle_details(Disclosure::Minted);
+    assert!(m.choose_preset("2of3-heir"));
+    assert!(m.open_step(1));
+    assert!(m.details_open(&Disclosure::Step3), "Step3 kept");
+    assert!(m.details_open(&Disclosure::Minted), "Minted kept");
+
+    // Kept while its content changes: a cleared card and a new Mint.
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = example();
+    m.toggle_details(Disclosure::Minted);
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.minted().is_some());
+    let ben = m.participants()[1];
+    m.set_name(ben, "Bo");
+    assert!(m.minted().is_none(), "the card cleared");
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.minted().is_some());
+    assert!(
+        m.details_open(&Disclosure::Minted),
+        "Minted kept through a re-Mint"
+    );
+
+    // R-1: a kit's notes keep their state by the kit's token.
+    m.toggle_details(Disclosure::KitNotes("heir1".to_owned()));
+    let eve = m.add_participant();
+    m.set_role(eve, Role::Helper);
+    m.set_name(eve, "Eve");
+    m.set_heir_card(ben, HeirCard::Executor(Some(eve)));
+    m.edit_key(0, REC0);
+    m.edit_key(1, REC1);
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.minted().is_some(), "the executor setup mints");
+    assert!(
+        m.details_open(&Disclosure::KitNotes("heir1".to_owned())),
+        "heir1's notes kept"
+    );
+    assert!(
+        !m.details_open(&Disclosure::KitNotes("helper1".to_owned())),
+        "a new kit starts closed"
+    );
+
+    // R-2: a toggle is no change and makes no call.
+    let calls = api.calls().len();
+    m.toggle_details(Disclosure::Minted);
+    m.toggle_details(Disclosure::Step1);
+    assert!(m.minted().is_some(), "a toggle keeps the card");
+    assert!(m.step_open(5));
+    assert_eq!(api.calls().len(), calls, "no api::create call");
+
+    // R-2: a toggle while a Mint runs is no changed input.
+    let (mut node, sc) = connected(100);
+    let mut m = example();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        tip_reply(TIP.blocks, TIP.mediantime),
+    );
+    let call = m.begin_mint(&mut node).unwrap();
+    m.toggle_details(Disclosure::Step1);
+    let mut core = sc.clone();
+    let done = big(|| create::run_mint(call, &mut core, &CLOCK, &api));
+    m.finish_mint(&mut node, done);
+    assert!(
+        m.minted().is_some(),
+        "the Mint's result is not dropped as a changed input"
+    );
+    assert!(m.details_open(&Disclosure::Step1));
 }
 
 #[test]

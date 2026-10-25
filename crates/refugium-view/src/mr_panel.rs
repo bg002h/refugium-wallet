@@ -149,6 +149,10 @@ impl Panel {
 pub enum LegendContext {
     /// Every other screen: §4.1.1's fixed list.
     Default,
+    /// Create's steps 3 and 4 before Minted: step 3's path call, a code 1
+    /// or 2 Mint, "This Mint was refused" (§4.1.1 "Create's legend lines"
+    /// [D24-E29]).
+    Create,
     /// Create step 4's Minted state: the `--seeds` line is the holders'
     /// own check.
     Minted,

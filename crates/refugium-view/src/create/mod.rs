@@ -229,6 +229,30 @@ pub enum PathLine {
     },
 }
 
+/// One "Show details" disclosure of Create (§4.1.1 "\"Show details\""
+/// [D24-E20]; PROVISIONAL P-23): each keeps its own state for the session
+/// and makes no call (R-2). A kit's notes keep theirs by the kit's token
+/// (R-1).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Disclosure {
+    /// Step 1's details.
+    Step1,
+    /// Step 3's path call panel.
+    Step3,
+    /// Step 4's code 1 or 2 result before Minted.
+    Step4Result,
+    /// The Minted section's.
+    Minted,
+    /// "This Mint was refused"'s.
+    Refused,
+    /// Step 5: one kit's notes, by its token.
+    KitNotes(String),
+    /// Step 5: the closing checklist.
+    Checklist,
+    /// Step 5: mr's other plate lines.
+    OtherLines,
+}
+
 /// The Minted state (§8.3 "What step 4 shows from the `Outcome`").
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MintedView {
@@ -705,6 +729,19 @@ impl CreateModel {
     pub fn preset_description(name: &str) -> Option<&'static str> {
         preset_entry(name).map(|(_, _, d)| *d)
     }
+
+    /// Step 1's details (§8.3 "Step 1's details" [D24-E20]; P-7b).
+    pub fn step1_details(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// Whether disclosure `d` is open.
+    pub fn details_open(&self, _d: &Disclosure) -> bool {
+        false
+    }
+
+    /// Open or close disclosure `d` (R-2: no call, no change).
+    pub fn toggle_details(&mut self, _d: Disclosure) {}
 
     /// The preset picked.
     pub fn preset(&self) -> Option<&'static str> {

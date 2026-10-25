@@ -265,13 +265,82 @@ fn legend_minted_seeds_variant() {
     let minted = "`--seeds` (in the kit notes): a check each holder runs with `mr` and their own \
 seed on their own offline computer. Refugium does not run it and cannot (D13). It must pass \
 before the first deposit.";
+    let keys = "`--keys` (in the kit notes): the mk1 plates or key records each holder gives \
+`mr` at their own kit.";
     let p = Panel::new("mr verify MR1 --seeds 0=... --keys @1=mk1...\n", "", "");
     assert_eq!(
         p.legend(LegendContext::Minted),
-        [LEGEND[0].1, minted],
-        "only the --seeds line changes on Minted"
+        [keys, minted],
+        "the --keys and --seeds lines read Create's Minted texts"
     );
     assert_eq!(p.legend(LegendContext::Default), [LEGEND[0].1, LEGEND[4].1]);
+}
+
+/// The text naming every flag of the fixed list, once each.
+const ALL_FLAGS: &str = "--keys --seat-check --digest --set-id --seeds mr repair";
+
+#[test]
+fn legend_create_lines() {
+    use refugium_view::mr_panel::legend;
+    assert_eq!(
+        legend(ALL_FLAGS, LegendContext::Create),
+        [
+            "`--keys` is the Key record field of each seat at step 3.",
+            "`--seat-check`: Create does not ask for it.",
+            "`--digest`: Create does not ask for it.",
+            "`--set-id`: this version does not ask for it.",
+            "`--seeds`: Refugium never takes a seed on this computer (D13); give the seat's mk1 \
+             plate or key record instead.",
+            "`mr repair`: not part of this version: re-read the string from the steel and type \
+             it again.",
+        ],
+        "Create's lines before Minted"
+    );
+    assert_eq!(
+        legend("x --keys y", LegendContext::Create),
+        ["`--keys` is the Key record field of each seat at step 3."]
+    );
+    let default: Vec<&str> = LEGEND.iter().map(|(_, l)| *l).collect();
+    assert_eq!(
+        legend(ALL_FLAGS, LegendContext::Default),
+        default,
+        "Default's six lines unchanged"
+    );
+}
+
+#[test]
+fn legend_minted_lines() {
+    use refugium_view::mr_panel::legend;
+    assert_eq!(
+        legend(ALL_FLAGS, LegendContext::Minted),
+        [
+            "`--keys` (in the kit notes): the mk1 plates or key records each holder gives `mr` \
+             at their own kit.",
+            "`--seat-check` (in the kit notes): the seat-check values each holder's kit notes \
+             give.",
+            "`--digest` (in the kit notes): this card's digest, shown above as Card digest.",
+            "`--set-id` (in the kit notes): this card's set id, shown above as Set id.",
+            "`--seeds` (in the kit notes): a check each holder runs with `mr` and their own seed \
+             on their own offline computer. Refugium does not run it and cannot (D13). It must \
+             pass before the first deposit.",
+            "`mr repair`: not part of this version: re-read the string from the steel and type \
+             it again.",
+        ],
+        "Create's lines on Minted"
+    );
+    assert_eq!(
+        legend(ALL_FLAGS, LegendContext::Restore),
+        [
+            "`--keys` is the field Plates.",
+            LEGEND[1].1,
+            LEGEND[2].1,
+            LEGEND[3].1,
+            "`--seeds`: Refugium never takes a seed on this computer (D13); give the seat's mk1 \
+             plate instead.",
+            LEGEND[5].1,
+        ],
+        "Restore's lines unchanged"
+    );
 }
 
 #[test]

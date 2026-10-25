@@ -434,3 +434,14 @@ pub const STEP_TITLES: [&str; 9] = [
     "Register signers",
     "First address",
 ];
+
+// ---- walk-2 PR 3: plain summaries (§4.1.1, §8.3 [D24-E20, D24-E25 to
+// D24-E29, D24-E34]; PROVISIONAL P-7b, P-14 to P-17, P-18d, P-20, P-22 to
+// P-24). Templates keep the spec's placeholders, filled with
+// `wizard::texts::fill`.
+
+/// §8.3 "Step 1's details" [D24-E34 (1)]: heir 1's wait, shown as written
+/// between its outer quotes (P-7b).
+pub const HEIR1_WAIT_SENTENCE: &str = "Heir 1's wait is 65,535 blocks (`older(65535)`): \"<W>\" \
+as Refugium writes it, rounded down, and \"about 410 days\" as mr writes it; at 9 minutes per \
+block it is 409.6 days.";
