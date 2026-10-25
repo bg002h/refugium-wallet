@@ -1291,21 +1291,36 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: build (signet walk 2 fix PR 3, from the UI spec's "Build impact (walk-2 PR 3)" list)
 - Owner: the walk-2 PR 3 build implementer
-- Status: owed-to-build (each item below, closed by its GREEN commit)
+- Status: closed (each item below by its GREEN commit, build PR #56)
 - Owning phase: walk-2 PR 3's build
 - Source: `design/SPEC_ui_refugium_wallet.md` header, "Build impact (walk-2 PR 3)"; `design/agent-reports/walk2-pr3-spec-author.md`.
-- 1 [D24-E20] (owed-to-build): the "Show details" disclosures of Create steps 1, 3, 4 and 5, each closed when Refugium starts and keeping its state for the session; every panel "What mr printed" of steps 3 and 4 inside one, with its legend lines.
-- 2 [D24-E20, W-6] (owed-to-build): step 1's cards without mr's description (their spoken description too); step 1's "Show details" with mr's names and descriptions and the heir-1 wait sentence.
-- 3 [D24-E20, W-21] (owed-to-build): step 3's path call panel, every line it printed, under "Show details" in place of mr's line under its heading; "Path: see Show details" for a seat mr's line gives no path for; step 3's other results without step 4's lead.
-- 4 [D24-E25] (owed-to-build): step 4's "What Mint makes" with its Copy, before Mint and not while a card is Minted; the first-word checks under it (after the Minted section once a card is Minted).
-- 5 [D24-E26] (owed-to-build): a refused Mint's lead, "mr refused to mint this card." and the five rows' texts, and "Correct it at step <n>, then press Mint again.", on a first Mint and on a re-Mint.
-- 6 [D24-E27] (owed-to-build): the Minted section in its order (headline, set line, values, "Who can spend, and when", the to-do list in place of the amber seat lines and the Minted text, warnings without the set-end line, "Keep a copy", "Show details" with the placeholder legend), shown from the page's top when a Mint gives Minted.
-- 7 [D24-E27] (owed-to-build): the save dialog's `kit-notes-<set id>.txt` and the "Saved to <path>." line.
-- 8 [D24-E28] (owed-to-build): step 5's kit cards (title, role and token, tiles, the bag's outline and tag, the executor line, the count line, "Show this kit's notes"), the plate total, the mk1 note, the closing checklist and mr's other lines behind disclosures, the end note, Save in step 5's bar; the "<token>: <name>" lines gone.
-- 9 [D24-E29] (owed-to-build): Create's legend lines, before Minted and on Minted.
-- 10 [D24-E25, D24-E27, review r1 I-1/I-3] (owed-to-build): "What Mint makes"'s Key record column read from `KeyField::record()` (fingerprint, "mk1 plate", "entered (mr reads it at Mint)" or "not yet"); step 4's order before Minted (intro, "What Mint makes", first-word checks, node, working and job lines, consents and Guided consent text, then a code 1 or 2 result) and on Minted (the Minted section first, then the same parts, then "This Mint was refused").
-- 11 [D24-E27, review r1 I-2] (owed-to-build): the Mint request's tip (`height`, `time`) kept with the Minted card, read by the set line and "Who can spend, and when"; a refused re-Mint changes neither, nor the to-do list, "Keep a copy" or "Saved to".
-- 12 [D24-E28, review r2 I-1] (owed-to-build): a kit card's plate count beside its title and its count line in the singular when the kit holds one plate ("1 plate", "1 plate: ", e.g. an executor-mode heir's kit: "1 plate: seed plate P"); the no-card line and that plate count not selectable blocks.
+- 1 [D24-E20] (closed (ee08048)): the "Show details" disclosures of Create steps 1, 3, 4 and 5, each closed when Refugium starts and keeping its state for the session; every panel "What mr printed" of steps 3 and 4 inside one, with its legend lines.
+- 2 [D24-E20, W-6] (closed (92adcd5)): step 1's cards without mr's description (their spoken description too); step 1's "Show details" with mr's names and descriptions and the heir-1 wait sentence.
+- 3 [D24-E20, W-21] (closed (92adcd5)): step 3's path call panel, every line it printed, under "Show details" in place of mr's line under its heading; "Path: see Show details" for a seat mr's line gives no path for; step 3's other results without step 4's lead.
+- 4 [D24-E25] (closed (373f219)): step 4's "What Mint makes" with its Copy, before Mint and not while a card is Minted; the first-word checks under it (after the Minted section once a card is Minted).
+- 5 [D24-E26] (closed (17de98c)): a refused Mint's lead, "mr refused to mint this card." and the five rows' texts, and "Correct it at step <n>, then press Mint again.", on a first Mint and on a re-Mint.
+- 6 [D24-E27] (closed (17de98c)): the Minted section in its order (headline, set line, values, "Who can spend, and when", the to-do list in place of the amber seat lines and the Minted text, warnings without the set-end line, "Keep a copy", "Show details" with the placeholder legend), shown from the page's top when a Mint gives Minted.
+- 7 [D24-E27] (closed (17de98c)): the save dialog's `kit-notes-<set id>.txt` and the "Saved to <path>." line.
+- 8 [D24-E28] (closed (ee08048)): step 5's kit cards (title, role and token, tiles, the bag's outline and tag, the executor line, the count line, "Show this kit's notes"), the plate total, the mk1 note, the closing checklist and mr's other lines behind disclosures, the end note, Save in step 5's bar; the "<token>: <name>" lines gone.
+- 9 [D24-E29] (closed (17de98c)): Create's legend lines, before Minted and on Minted.
+- 10 [D24-E25, D24-E27, review r1 I-1/I-3] (closed (17de98c)): "What Mint makes"'s Key record column read from `KeyField::record()` (fingerprint, "mk1 plate", "entered (mr reads it at Mint)" or "not yet"); step 4's order before Minted (intro, "What Mint makes", first-word checks, node, working and job lines, consents and Guided consent text, then a code 1 or 2 result) and on Minted (the Minted section first, then the same parts, then "This Mint was refused").
+- 11 [D24-E27, review r1 I-2] (closed (17de98c)): the Mint request's tip (`height`, `time`) kept with the Minted card, read by the set line and "Who can spend, and when"; a refused re-Mint changes neither, nor the to-do list, "Keep a copy" or "Saved to".
+- 12 [D24-E28, review r2 I-1] (closed (ee08048)): a kit card's plate count beside its title and its count line in the singular when the kit holds one plate ("1 plate", "1 plate: ", e.g. an executor-mode heir's kit: "1 plate: seed plate P"); the no-card line and that plate count not selectable blocks.
+
+## walk2-pr3-build-deferred-minors
+
+- Tier: minor (signet walk 2 fix PR 3's build, found by its implementer; none blocks)
+- Owner: Brian / the walk-2 PR 3 whole-diff review
+- Status: deferred-minor
+- Owning phase: none (residue; cross-cutting)
+- Source: `design/agent-reports/walk2-pr3-build.md`.
+- M-1 (deferred-minor): a sealed kit's tile row spaces its seed tiles by their own 8 px left padding (a repeater's hidden slot took the flex spacing, S9 GREEN), so a seed tile that wraps to a new line starts 8 px in from the row's left edge. Reached only by a sealed kit with more seed tiles than one card row holds (no preset this round gives one at the widths measured).
+- M-2 (deferred-minor): the bag's tag line is 16 px high with 6 px under it, so a sealed kit's seed tiles start 28 px down (tag, gap, the outline's 6 px padding); plan r1 M-3 left the tag-to-outline gap unsaid. `create_step5_kits_on_screen` measures the levelled tops; a change of the tag's size moves them.
+- M-3 (deferred-minor): "This Mint was refused"'s reason line needed a bridge property the plan's list does not name: `refused-reason` (as `shown-reason` for a first Mint).
+- M-4 (deferred-minor): several new texts are literals in `ui/round/create.slint` ("Path: see Show details", "What Mint makes", "Card minted", "Who can spend, and when", "To do before the first deposit", "Keep a copy", "SEALED", the disclosures' labels, as "Path:", "Set id" and "Card digest" already are), not the `texts.rs` constants through the bridge; `create_pr3_texts_are_the_specs` checks the constants, and the screen rows check the drawn texts.
+- M-5 (deferred-minor): the three step 5 "Hide …" labels (`HIDE_KIT_NOTES`, `HIDE_CHECKLIST`, `HIDE_OTHER_LINES`) are not quoted in the spec, which gives them by the rule "read \"Hide\" in place of \"Show\" while open" (§4.1.1); `create_pr3_texts_are_the_specs` finds each as its "Show …" text. The plan's row asked for every text in the spec.
+- M-6 (deferred-minor): a kit whose `mk1 plates:` line names a seat this setup does not have is drawn as a plain "Kit" card (the build's reading of "does not read so"; unreachable while mr's seats are the preset's).
+- M-7 (deferred-minor): coordinator-added row `create_step1_change_clears_shown` (Brian's ruling on plan r1 M-4, 2026-10-23: any step 1 change also clears a refused Mint's result) is built (S3); the spec records the ruling later.
 
 ## walk2-pr3-spec-r1-deferred-minors
 
