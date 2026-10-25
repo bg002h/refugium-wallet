@@ -166,6 +166,8 @@ enum Fake {
     Refused(&'static str),
     /// Code 2, the failure line `mr: <message>`.
     Usage(&'static str),
+    /// Code 0 with a card that is not the example's (another set id and digest).
+    OtherCard,
 }
 
 /// `api::create`, recorded; a queued `Fake` answers instead of mr.
@@ -213,6 +215,17 @@ impl CreateApi for Recorder {
             Some(Fake::Usage(m)) => Outcome {
                 report: Report::default(),
                 result: Err(MrFailure::usage(m)),
+            },
+            Some(Fake::OtherCard) => Outcome {
+                report: Report::default(),
+                result: Ok((
+                    0,
+                    Some(MintedCard {
+                        strings: vec!["mr1other".to_owned()],
+                        set_id: "0000000000000001".into(),
+                        digest: "0000000000000002".into(),
+                    }),
+                )),
             },
         }
     }
@@ -1336,6 +1349,8 @@ fn step3_seat_blocks() {
     assert!(b.iter().all(|b| b.path.is_none()));
 }
 
+// Runs at tip 324,700 (`connected(TIP.blocks)`). Its 4-line count holds only at that
+// tip: at height 100 mr adds two tip warnings and gives 6 lines.
 #[test]
 fn step3_path_line_panel() {
     // At the example's tip (324,700): mr prints no tip warning there.
@@ -3351,6 +3366,16 @@ fn minted_save_name_and_saved_to() {
     mint(&mut m, &mut node, &sc, &api);
     assert!(m.refused().is_some());
     assert_eq!(m.saved_to(), saved_b, "a refused Mint keeps it");
+    api.fake(Fake::OtherCard);
+    mint(&mut m, &mut node, &sc, &api);
+    assert_eq!(m.saved_to(), None, "a Mint giving another card drops it");
+    assert_eq!(m.todo()[0], TODO_SAVE_LINE, "and the card is unsaved");
+    // The example's card again (another card than the fake's), saved once more,
+    // so the last check below still has a path to clear.
+    mint(&mut m, &mut node, &sc, &api);
+    let c = home.join("c.txt");
+    assert_eq!(m.save(&c, false), SaveResult::Saved);
+    assert_eq!(m.saved_to(), Some(format!("Saved to {}.", c.display())));
     let ben = m.participants()[1];
     m.set_name(ben, "Bo");
     assert_eq!(m.saved_to(), None, "the card cleared");
