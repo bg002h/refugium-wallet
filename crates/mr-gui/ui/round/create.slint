@@ -1005,6 +1005,110 @@ component FirstWordChecks inherits VerticalLayout {
     }
 }
 
+// "What Mint makes" (§8.3 "The summary before Mint" [D24-E25], P-22): the
+// glance card's look; built from the holder's inputs only; not selectable
+// blocks (a summary copied by its button, P-18d). Columns: Seed 64 px; Seat,
+// Held by and Key record share the rest less 16 px between each two as
+// 2 : 2 : 1.4; cells in the glance card's look but the fingerprint (Plex
+// Mono) and "entered" (hint) [D24-E34 (5)].
+component MintSummaryCard inherits Rectangle {
+    background: Theme.panel;
+    border-width: 1px;
+    border-color: Theme.line;
+    border-radius: 16px;
+    VerticalLayout {
+        padding: 20px;
+        spacing: 12px;
+        SectionTitle { text: "What Mint makes"; }
+        RowTitle { text: CreateBridge.summary-preset; }
+        VerticalLayout {
+            spacing: 8px;
+            for l in CreateBridge.summary-lines: HorizontalLayout {
+                spacing: 10px;
+                VerticalLayout {
+                    alignment: center;
+                    // Decorative: the text carries the meaning.
+                    Rectangle {
+                        width: 8px;
+                        height: 8px;
+                        border-radius: 4px;
+                        background: l.heir ? Theme.heir : Theme.ice;
+                    }
+                }
+                Text {
+                    text: l.text;
+                    font-family: Theme.body;
+                    font-size: Theme.body-min;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                }
+            }
+        }
+        Rectangle {
+            min-height: table.preferred-height;
+            table := VerticalLayout {
+                property <length> rest: self.width - 112px;
+                property <length> seat-w: self.rest * 2 / 5.4;
+                property <length> key-w: self.rest * 1.4 / 5.4;
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: self.preferred-height;
+                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 16px;
+                    for h[i] in ["SEAT", "SEED", "HELD BY", "KEY RECORD"]: Text {
+                        width: i == 1 ? 64px : i == 3 ? table.key-w : table.seat-w;
+                        text: h;
+                        font-family: Theme.body;
+                        font-size: 12px;
+                        letter-spacing: 1.44px;
+                        color: Theme.caption;
+                        wrap: word-wrap;
+                    }
+                }
+                for r in CreateBridge.summary-rows: HorizontalLayout {
+                    spacing: 16px;
+                    Text { width: table.seat-w; text: r.seat; font-family: Theme.body; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
+                    Text { width: 64px; text: r.seed; font-family: Theme.body; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
+                    Text { width: table.seat-w; text: r.held-by; font-family: Theme.body; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
+                    Text {
+                        width: table.key-w;
+                        text: r.key-record;
+                        font-family: r.key-kind == 0 ? Theme.mono : Theme.body;
+                        font-size: Theme.body-min;
+                        color: r.key-kind == 2 ? Theme.text-muted : Theme.text;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+        for h in CreateBridge.summary-heirs: Text {
+            text: h;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        Text {
+            text: CreateBridge.summary-kits;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            alignment: start;
+            IceButton {
+                label: "Copy";
+                spoken: "Copy What Mint makes";
+                clicked => { CreateBridge.copy-summary(); }
+            }
+        }
+    }
+}
+
 component Step4 inherits VerticalLayout {
     StepHead {
         kicker: CreateBridge.kicker;
@@ -1014,6 +1118,10 @@ component Step4 inherits VerticalLayout {
     }
     VerticalLayout {
         spacing: 18px;
+        // Before Minted: "What Mint makes", then the first-word checks, the
+        // node, working and job lines, the consents, then a Mint's code 1 or
+        // 2 result [D24-E25].
+        if CreateBridge.summary-shown: MintSummaryCard { }
         FirstWordChecks { }
         if !NodeBridge.synced: NodeOpener { }
         if RoundBridge.mr-running > 0: MrWorking { }
@@ -1026,11 +1134,18 @@ component Step4 inherits VerticalLayout {
             toggled => { CreateBridge.toggle-consent(c.label); }
         }
         if CreateBridge.guided-consent != "": create-guided-consent := SelectableNotice { text: CreateBridge.guided-consent; }
+        // A code 1 or 2 result: the plain lead [D24-E26], the failure lines,
+        // the reason, then "Show details" with the panel [D24-E20].
         if CreateBridge.has-shown: VerticalLayout {
             spacing: 8px;
+            if CreateBridge.mint-lead != "": create-mint-lead := SelectableNotice { text: CreateBridge.mint-lead; }
             for l in CreateBridge.shown-lead: create-shown-lead := SelectableNotice { text: l; }
             if CreateBridge.shown-reason != "": Muted { text: CreateBridge.shown-reason; }
-            MrPanel { view: CreateBridge.shown-panel; }
+            DetailsButton {
+                open: CreateBridge.result-details-open;
+                toggled => { CreateBridge.toggle-details("result"); }
+            }
+            if CreateBridge.result-details-open: MrPanel { view: CreateBridge.shown-panel; }
         }
         if CreateBridge.minted: VerticalLayout {
             spacing: 10px;

@@ -27,7 +27,7 @@ use crate::round_fields::panel_view;
 use crate::ui::RoundBridge;
 use crate::ui::{
     AppWindow, CrCardLine, CrChoice, CrConsent, CrFirstWord, CrGlanceRow, CrLetter, CrPreset,
-    CrRail, CrRow, CrSeat, CrSeedChoice, CreateBridge, PanelView,
+    CrRail, CrRow, CrSeat, CrSeedChoice, CrSummaryRow, CreateBridge, PanelView,
 };
 use crate::{diag, worker};
 
@@ -216,7 +216,14 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
         }
         redraw(&w, &c);
     });
-    b.on_copy_summary(|| {});
+    let w = app.as_weak();
+    b.on_copy_summary(move || {
+        // As "Copy all" does (P-18d).
+        if let Some(app) = w.upgrade() {
+            let text = app.global::<CreateBridge>().get_summary_copy();
+            app.global::<RoundBridge>().invoke_copy(text);
+        }
+    });
     let w = app.as_weak();
     b.on_copy_glance(move || {
         // As "Copy all" does (R-8).
@@ -1010,21 +1017,63 @@ fn refresh(app: &AppWindow, c: &Shared) {
             .collect();
         b.set_first_words(ModelRc::new(VecModel::from(words)));
         b.set_guided_consent(m.guided_consent_text().unwrap_or_default().into());
+        // "What Mint makes" (D24-E25): from the inputs only, at the session
+        // tip; none while Minted.
+        let summary = m.mint_summary(create::cards::dating(node));
+        b.set_summary_shown(summary.is_some());
+        let summary = summary.unwrap_or_default();
+        b.set_summary_preset(summary.title.into());
+        let lines: Vec<CrCardLine> = summary
+            .lines
+            .into_iter()
+            .map(|l| CrCardLine {
+                text: l.text.into(),
+                heir: l.heir,
+            })
+            .collect();
+        b.set_summary_lines(ModelRc::new(VecModel::from(lines)));
+        let rows: Vec<CrSummaryRow> = summary
+            .rows
+            .into_iter()
+            .map(|r| CrSummaryRow {
+                seat: r.seat.into(),
+                seed: r.seed.into(),
+                held_by: r.held_by.into(),
+                key_record: r.key_record.into(),
+                key_kind: match r.key_kind {
+                    create::summary::KeyKind::Fingerprint => 0,
+                    create::summary::KeyKind::Mk1Plate => 1,
+                    create::summary::KeyKind::Entered => 2,
+                    create::summary::KeyKind::NotYet => 3,
+                },
+            })
+            .collect();
+        b.set_summary_rows(ModelRc::new(VecModel::from(rows)));
+        b.set_summary_heirs(strings(&summary.heirs));
+        b.set_summary_kits(summary.kits.into());
+        b.set_summary_copy(summary.copy_text.into());
+        // A Mint's code 1 or 2 result (D24-E26): the plain lead and the reason
+        // that names the step to correct.
         let shown = m.mint_shown();
+        let mint_lead = shown.and_then(|s| create::refusal::lead_of(m, s));
         b.set_has_shown(shown.is_some());
+        b.set_mint_lead(mint_lead.as_ref().map_or("", |l| l.text.as_str()).into());
         b.set_shown_lead(lead(shown));
         b.set_shown_reason(
-            shown
-                .and_then(Shown::continue_reason)
+            mint_lead
+                .as_ref()
+                .map(create::refusal::Lead::reason)
+                .or_else(|| shown.and_then(Shown::continue_reason).map(str::to_owned))
                 .unwrap_or_default()
                 .into(),
         );
         draw_panel(
             &mut drawn.shown,
             shown.map(Shown::panel),
-            LegendContext::Default,
+            LegendContext::Create,
             |p| b.set_shown_panel(p),
         );
+        b.set_result_details_open(m.details_open(&Disclosure::Step4Result));
         let minted = m.minted();
         b.set_minted(minted.is_some());
         let save_gate = m.save_gate();
