@@ -977,8 +977,8 @@
 > ruling on the PR 3 plan's review r1 M-4, FOLLOWUPS `walk2-pr3-build-deferred-minors` M-7;
 > record `design/agent-reports/warnings-above-fold-spec-author.md`). Texts marked
 > PROVISIONAL owed-to-brian are the author's recommendation, not yet ruled (FOLLOWUPS
-> `walk2-fix-provisional`, items P-25 to P-27). §4.1.1 and §8.3 carry each part where it
-> applies, marked [D24-E35 (a)] or [D24-E35 (b)].
+> `walk2-fix-provisional`, items P-25 to P-28). §4.1.1 and §8.3 carry each part where it
+> applies, marked [D24-E35 (a)], [D24-E35 (b)] or [D24-E35 (c)].
 > D24-E35 (a) (§4.1.1 "\"Show details\"" and "Warnings above the fold"; §8.3 "The path for
 > each seat", "What step 4 shows from the `Outcome`", codes 1 and 2 and "This Mint was
 > refused"): on Create, each `warning: ` line of a result whose panel stands inside a "Show
@@ -990,9 +990,14 @@
 > details"; (4) step 4 before Minted, a code 2 result (or one shown as code 2): the usage
 > text, then "Show details"; (5) step 4 on a Minted card, "This Mint was refused" (code 1,
 > code 2, or shown as code 2): its heading, lead, failure lines and reason line, then its
-> own "Show details". The Minted section already shows its lines (item 5) and is unchanged.
+> own "Show details". The Minted section already shows its lines but the set-end line (item 5;
+> P-15, P-27), and (a) leaves it unchanged ((c) adds a note under its tip warnings). The path
+> call's warning lines are those of the call as made, at the tip its panel's `tip =` line
+> names (the call is not made again when the session tip moves; §8.3 "The path for each
+> seat").
 > No other disclosure holds one: step 1's details hold Refugium's copy of mr's preset names
-> and descriptions (no call); step 5's three named disclosures hold lines of the Minted
+> and descriptions (no call); the letter table's disclosure (`LetterTableDisclosure`) holds
+> Refugium's fixed `letter_table()` (no call); step 5's three named disclosures hold lines of the Minted
 > card's stdout, and mr prints every `warning: ` line on stderr (mr-codec 922027fe
 > `crates/mr-codec/src/app/common.rs`, `Report::warn` L712-718, printed as `Stream::Stderr`
 > by `Report::printed` L836-842); the Node screen's holds the signet challenge (no mr call);
@@ -1009,6 +1014,18 @@
 > the lead is read from the setup as it is when shown, so after a preset change it named the
 > new preset's seats for mr's line about the old setup. Built in walk-2 PR 3 (S3, row
 > `create_step1_change_clears_shown`); D24-E35 (b) records it.
+> D24-E35 (c) (§4.1.1 "The note under a tip warning"; §8.3 Minted item 5) (Brian
+> 2026-10-25, ruling on spec review r1 M-4, `design/agent-reports/warnings-above-fold-spec-r1.md`;
+> its text is Brian's, PROVISIONAL owed-to-brian, P-28): on Create, directly under each of
+> mr's tip warning lines shown outside a disclosure (places 1 to 5 above, and the Minted
+> section's item 5), Refugium shows one fixed note: "In Refugium the tip comes from your Bitcoin Core node, not from `--height` or `--time`. If this warning is unexpected, let the node finish syncing and check that it is on the right network, then press Connect again." mr's line stays
+> verbatim (P-26). Why: mr's tip warning tells the holder to check `--height` and `--time`
+> or to give `--accept-tip` (mr-codec 922027fe `tip.rs` L259-271), flags Create does not
+> have and §4.1.1's legend list does not name; above the fold no legend stands beside the
+> line, and Refugium reads the tip from the node (`getblockchaininfo`'s `blocks` and
+> `mediantime`, read by Connect's checks 5 to 7 and by a job that sets the session tip,
+> `refugium-node` `checks.rs` `tip_checks`, `job.rs`), so the
+> holder's remedy is the node and the Node screen's "Connect" button.
 > **Build impact (D24-E35)**, one FOLLOWUPS line each (`d24-e35-build-impact`, status
 > `owed-to-build`); D24-E35 (b) has none (built in walk-2 PR 3):
 > 1. D24-E35 (a), places 1 and 2: step 3's warning lines (§4.1.1 "Warnings above the
@@ -1019,7 +1036,8 @@
 >    exactly mr's two tip warning lines, in the panel's order, the first beginning
 >    "warning: tip height 100 and time 1,790,985,704 disagree by 2,222 days"; at the
 >    example's tip, 324,700, none; a constructed code 1 panel holding a set-end line and
->    one other `warning: ` line gives the other line only) and
+>    one other `warning: ` line gives the other line only: its failure line is not mr's
+>    path line, so the result is `PathLine::Other`, place 2) and
 >    `create_step3_warnings_on_screen` (mr-gui `tests/round_screens.rs`: Synced at a tip of
 >    height 100, step 3 open: the two lines are `SelectableNotice` blocks, amber, 14 px,
 >    each with the warning icon at its height, their tops under the last seat block and
@@ -1041,8 +1059,9 @@
 >    last to-do and "Keep a copy", without the set-end line; under "This Mint was refused",
 >    in order its lead, failure line, reason line, the two tip warning blocks, its closed
 >    "Show details").
-> 4. D24-E35 (a), existing tests extended (none fails at 5699e02's fixtures, whose tips are
->    324,700, where neither the path call nor a refused Mint prints a `warning: ` line):
+> 4. D24-E35 (a), existing tests extended (mr-gui's fixtures are at 324,700;
+>    refugium-view's `connected(100)` path calls print the two tip warnings, and no existing
+>    assertion reads them):
 >    `round_screens_selectable_blocks`'s `expected_blocks` (mr-gui `tests/round_screens.rs`)
 >    lists the new blocks on step 3 (path states 1 and 2) and step 4 (`has-shown`,
 >    `has-refused`), whether their "Show details" is open or not; `round_blocks_keep_their_look`'s
@@ -1050,6 +1069,31 @@
 >    (`SelectableNotice`, `Theme.body`, `Theme.body-min`, `Theme.amber`, the warning icon,
 >    `Theme.amber`); `step3_path_line_panel` (refugium-view) names every field of
 >    `PathLine::Paths`, so a field the build adds to that variant goes into its pattern.
+> 5. D24-E35 (a), place 2 on screen: row `create_step3_other_warnings_on_screen` (mr-gui
+>    `tests/round_screens.rs`: Synced at a tip of height 100, step 3 open with a path call
+>    result that is not mr's path line (`PathLine::Other`, path state 2) whose panel holds a
+>    failure line and the two tip warning lines: in order the heading "Correct what mr names
+>    before the paths can be shown.", the failure line, the two warning blocks
+>    (`SelectableNotice`, amber, 14 px, the warning icon), the closed "Show details"). mr-gui
+>    calls mr through `RealApi` only (`crates/mr-gui/src/create_round.rs` L81), so this row
+>    needs a way to give the round a scripted path call result; the plan names it.
+> 6. D24-E35 (a), place 4 on screen: row `create_usage_warnings_on_screen` (mr-gui: Synced at
+>    a tip of height 100, a Mint whose result is code 2 (or shown as code 2) and whose panel
+>    holds the two tip warning lines: in order the usage text, the two warning blocks, the
+>    closed "Show details"; the same scripted result as item 5 gives it).
+> 7. D24-E35 (c): row `create_tip_note_under_each_tip_warning` (refugium-view
+>    `tests/create_round.rs`): at each of places 1 to 5 and on the Minted section's item 5,
+>    with the two tip warning lines, the note stands directly under each of them (two
+>    notes); with a set-end line or another `warning: ` line that is not a tip warning, no
+>    note under it; with no tip warning, no note; the panel's lines are unchanged (no note
+>    in the panel or its "Copy all"). The mr-gui rows of items 1, 2, 3, 5 and 6 each also
+>    check that the note stands directly under each tip warning block in the hint role
+>    (IBM Plex Sans 14 px, 400, `text-muted`, no icon) and is not in `expected_blocks`.
+> 8. D24-E35 (a), mr's tip warning text: the build bumps the mr-codec git dependency to
+>    the mnemonic-refugium rev that adds "days" to the tip warning (branch
+>    `fix/tip-warning-days`: "…, more than 180" becomes "…, more than 180 days"; mr-codec
+>    922027fe `tip.rs` L236-238), runs `cargo vendor --locked vendor/` and commits it, and
+>    updates any refugium-wallet test that quotes the line (Brian 2026-10-25).
 > The fold table is §15 [R20-M6].
 > Decisions are Brian's unless marked *default* (chosen by the author, open to change)
 > or *pending* (a question is with Brian).
@@ -1266,6 +1310,21 @@ verbatim-text row lists the texts it covers (the panel, the letter table, step 3
 line, step 5's kit and checklist lines), and an amber notice holding one of mr's lines (a
 failure line, a Minted warning line) is drawn as a notice. The Minted section's own warning
 lines stay as §8.3's item 5 places them.
+
+**The note under a tip warning** [D24-E35 (c)] (Brian 2026-10-25; PROVISIONAL owed-to-brian,
+P-28). mr's tip warning lines are the `warning: ` lines of mr's tip check: a warning line
+that begins `warning: tip height `, `warning: the tip's time is ` or `warning: this release's
+anchor is ` (mr-codec 922027fe `tip.rs` L236-269 and `TipBelowAnchor`, `error.rs`
+L4218-4222; `create` prints them with `Report::warn`, `app/create.rs` L1928-1929). On Create,
+directly under each tip warning line shown outside a disclosure (the warning lines of step 3
+and step 4 above, and the Minted section's item 5, §8.3), Refugium shows this fixed note:
+"In Refugium the tip comes from your Bitcoin Core node, not from `--height` or `--time`. If this warning is unexpected, let the node finish syncing and check that it is on the right network, then press Connect again." One note stands under each tip warning line, so two tip warning lines
+have two notes; no note stands under any other line, in the panel or anywhere else, and the
+panel and its "Copy all" do not hold it. mr's line above it stays verbatim (P-26). The note
+has the hint role (§5.2 "Type roles" [D24-E19]: IBM Plex Sans 14 px, weight 400,
+`text-muted`), the look of the legend lines, with no icon and not amber, and it is not a
+selectable block (a legend, §5.5 [D24-E30], [D24-E32 (10)]). Restore, Balance, Receive and
+Send are unchanged (their panels stand in no disclosure).
 
 **Where mr names a flag.** mr's texts name its command-line flags. Every screen that
 shows a panel also shows, under it, the legend line for each flag the panel's text
@@ -4651,7 +4710,8 @@ kept with the draft for this session (§7's "recorded consents").
      `guard.rs` L2495-2560 at 922027fe: "warning: slot 0 ends at epoch 7,610 (height
      499,988,960, ≈ after the year 9999)" with the example, "warning: slots 0-16 end at
      epoch 7,610 (…)" with the slot table `classic`, run 2026-10-22), which shows only in
-     the panel.
+     the panel. Directly under each tip warning line stands §4.1.1's note "The note under a
+     tip warning" [D24-E35 (c)] (P-28).
   6. "Keep a copy" (section title role) and the text (body role; a note, not a selectable
      block): "The file holds the card, every kit's notes and the public keys: no seed, no
      passphrase and no names (people appear as creator, heir1 …). Whoever reads it can see

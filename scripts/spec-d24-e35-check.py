@@ -15,11 +15,11 @@ tree holds:
     amber notice at `body-min` in `Theme.body`; the tests and fakes the build impact
     names exist, and its new rows do not yet;
   - the spec: the erratum header lists D24-E35 and still reserves D24-E31; the erratum,
-    its parts (a) and (b) and build impact items 1 to 4; §4.1.1's "Warnings above the
+    its parts (a) to (c) and build impact items 1 to 8 (r1 fold); §4.1.1's "Warnings above the
     fold" with P-25 to P-27; each of the five places' sentence; part (b)'s bullet;
   - with `--followups <path>` (the follow-ups file; not named here, so
-    ci/code-docs-check.sh keeps it a docs file): the build-impact entry's items 1 to 4
-    owed-to-build, P-25 to P-27 owed-to-brian, M-7 closed by D24-E35 (b), and the
+    ci/code-docs-check.sh keeps it a docs file): the build-impact entry's items 1 to 8
+    owed-to-build, P-25 to P-28 owed-to-brian, M-7 closed by D24-E35 (b), and the
     whole-diff ungraded concern marked ruled. Without the flag those checks print
     "not run" and do not count as passes.
 
@@ -153,7 +153,8 @@ check(re.search(r"    /// Code 2, the failure line `mr: <message>`.\n    Usage\(
       is not None, "tree: the test's `Fake::Usage` prints only its failure line")
 for row in ("create_step3_warnings_above_details", "create_step3_warnings_on_screen",
             "create_refused_warnings_above_details", "create_refused_warnings_on_screen",
-            "create_remint_refused_warnings_on_screen"):
+            "create_remint_refused_warnings_on_screen", "create_step3_other_warnings_on_screen",
+            "create_usage_warnings_on_screen", "create_tip_note_under_each_tip_warning"):
     check(row not in screens and row not in view, f"tree: new row `{row}` not yet written")
 
 # ---- the spec -----------------------------------------------------------------------
@@ -182,9 +183,27 @@ for what, t in (
     ("part (b)'s bullet", "clears a code 1 or code 2 result shown before Minted: its lead, failure lines (or usage text), reason line, warning lines and \"Show details\" go"),
 ):
     check(t in flat, f"spec text, {what}")
-for n in (1, 2, 3, 4):
-    check(re.search(rf"\n> {n}\. D24-E35 \(a\)", spec) is not None, f"spec text, build impact item {n}")
-check(re.search(r"\n> 5\. D24-E35", spec) is None, "spec text, build impact has no item 5")
+for n in range(1, 9):
+    check(re.search(rf"\n> {n}\. D24-E35 \({'c' if n == 7 else 'a'}\)", spec) is not None,
+          f"spec text, build impact item {n}")
+check(re.search(r"\n> 9\. D24-E35", spec) is None, "spec text, build impact has no item 9")
+# r1 fold: part (c), the note under a tip warning (P-28), Brian's text.
+NOTE = ("In Refugium the tip comes from your Bitcoin Core node, not from `--height` or `--time`. "
+        "If this warning is unexpected, let the node finish syncing and check that it is on the "
+        "right network, then press Connect again.")
+check(flat.count(NOTE) == 2, f"spec text, part (c)'s note in the erratum and §4.1.1 ({flat.count(NOTE)})")
+for what, t in (
+    ("part (c)", "D24-E35 (c) (§4.1.1 \"The note under a tip warning\"; §8.3 Minted item 5)"),
+    ("§4.1.1 note paragraph", "**The note under a tip warning** [D24-E35 (c)]"),
+    ("Minted item 5 points to it", "tip warning\" [D24-E35 (c)] (P-28)"),
+    ("M-1", "the path call's warning lines are those of the call as made, at the tip its panel's `tip =` line names".capitalize()),
+    ("N-1", "the letter table's disclosure (`LetterTableDisclosure`) holds Refugium's fixed `letter_table()` (no call)"),
+    ("N-2", "already shows its lines but the set-end line (item 5; P-15, P-27)"),
+    ("M-2", "mr-gui's fixtures are at 324,700; refugium-view's `connected(100)` path calls print the two tip warnings, and no existing assertion reads them"),
+):
+    check(t in flat, f"spec text, r1 fold {what}")
+check(re.search(r"per block, more than 180(?! days)", flat) is None,
+      "spec text: no quote of mr's tip warning ends \"more than 180\" without its unit")
 
 # ---- the follow-ups -----------------------------------------------------------------
 if FOLLOWUPS is None:
@@ -194,13 +213,14 @@ fu = open(FOLLOWUPS).read()
 bi = re.search(r"## d24-e35-build-impact\n(.*?)\n## ", fu, re.S)
 check(bi is not None and "- Status: owed-to-build" in bi.group(1),
       "FOLLOWUPS d24-e35-build-impact exists, owed-to-build")
-for n in (1, 2, 3, 4):
-    check(bi is not None and re.search(rf"\n- {n} \[D24-E35 \(a\)[^\]]*\] \(owed-to-build\): ",
+for n in range(1, 9):
+    check(bi is not None and re.search(rf"\n- {n} \[D24-E35 \({'c' if n == 7 else 'a'}\)[^\]]*\] \(owed-to-build[,)]",
                                        bi.group(1)) is not None,
           f"FOLLOWUPS d24-e35-build-impact item {n} owed-to-build")
 pv = re.search(r"## walk2-fix-provisional\n(.*?)\n## ", fu, re.S)
-for p in ("P-25", "P-26", "P-27"):
-    check(pv is not None and f"\n- {p} [D24-E35 (a)] (owed-to-brian): " in pv.group(1),
+for p in ("P-25", "P-26", "P-27", "P-28"):
+    part = "c" if p == "P-28" else "a"
+    check(pv is not None and f"\n- {p} [D24-E35 ({part})] (owed-to-brian): " in pv.group(1),
           f"FOLLOWUPS walk2-fix-provisional {p} owed-to-brian")
 check("- M-7 (closed (D24-E35 (b)" in fu, "FOLLOWUPS walk2-pr3-build-deferred-minors M-7 closed by D24-E35 (b)")
 check("- Design concern (ungraded, for Brian; ruled 2026-10-25, written as UI erratum D24-E35 (a)" in fu,
