@@ -19,7 +19,7 @@ tree holds:
     fold" with P-25 to P-27; each of the five places' sentence; part (b)'s bullet;
   - with `--followups <path>` (the follow-ups file; not named here, so
     ci/code-docs-check.sh keeps it a docs file): the build-impact entry's items 1 to 8
-    owed-to-build, P-25 to P-28 owed-to-brian, M-7 closed by D24-E35 (b), and the
+    owed-to-build, P-25 to P-27 owed-to-brian and P-28 ratified, M-7 closed by D24-E35 (b), and the
     whole-diff ungraded concern marked ruled. Without the flag those checks print
     "not run" and do not count as passes.
 
@@ -236,10 +236,14 @@ for n in range(1, 9):
                                        bi.group(1)) is not None,
           f"FOLLOWUPS d24-e35-build-impact item {n} owed-to-build")
 pv = re.search(r"## walk2-fix-provisional\n(.*?)\n## ", fu, re.S)
-for p in ("P-25", "P-26", "P-27", "P-28"):
-    part = "c" if p == "P-28" else "a"
-    check(pv is not None and f"\n- {p} [D24-E35 ({part})] (owed-to-brian): " in pv.group(1),
+for p in ("P-25", "P-26", "P-27"):
+    check(pv is not None and f"\n- {p} [D24-E35 (a)] (owed-to-brian): " in pv.group(1),
           f"FOLLOWUPS walk2-fix-provisional {p} owed-to-brian")
+# Brian 2026-10-25 ruled P-28's placement and its text is his: ratified (P-1/P-3's form).
+check(pv is not None and '\n- P-28 [D24-E35 (c)] (ratified 2026-10-25, Brian: "One note under last tip warning in each block"): '
+      in pv.group(1), "FOLLOWUPS walk2-fix-provisional P-28 ratified")
+check(pv is not None and "except P-1 and P-3: ratified 2026-10-22, and P-28: ratified 2026-10-25)" in pv.group(1),
+      "FOLLOWUPS walk2-fix-provisional status line names P-28 ratified")
 check(bi is not None and "directly under the last tip warning line there (Brian 2026-10-25), nowhere else; row `create_tip_note_under_last_tip_warning`" in bi.group(1),
       "FOLLOWUPS d24-e35-build-impact item 7: one note, under the last tip warning")
 check(pv is not None and "once, directly under the last tip warning line there (Brian 2026-10-25" in pv.group(1)

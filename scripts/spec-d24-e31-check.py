@@ -21,6 +21,7 @@ model of its test rows:
     backward), reach the stops the spec gives with the right `resync`, and each wrong
     `resync` the spec names fails the row it names;
   - the spec: the erratum list's status line, the erratum, build impact items 1 to 6 with
+    item 6's focused-stop assertions (combined r1 M-2),
     every row name, §5.5's "Modifier keys", and the framework addendum's D24-E31 marks;
   - with `--followups <path>` (the follow-ups file; not named here, so
     ci/code-docs-check.sh keeps it a docs file): `walk2-pr4-build-impact` with items 1 to
@@ -354,6 +355,19 @@ if len(bi) == 2:
     # model's streams below.
     item4 = body.split(" 4. D24-E31:", 1)[1].split(" 5. D24-E31:", 1)[0]
     item5 = body.split(" 5. D24-E31:", 1)[1].split(" 6. D24-E31:", 1)[0]
+    # Item 6 (combined r1 M-2): the wired rows also read the focused stop around a real
+    # Shift+Tab with the product filter armed.
+    item6 = body.split(" 6. D24-E31:", 1)[1]
+    for w in ["`Tab`, `Tab`, `shift+Tab`, `Tab`", "with 3f9f9a6's helper `focused(&app)`",
+              "`assert_ne!(s1, s2, \"the second Tab moves forward\")`",
+              "`assert_eq!(s3, s1, \"a real Shift+Tab moves the focused stop backward one stop\")`",
+              "`assert_eq!(s4, s2, \"the Tab after Shift+Tab moves the focused stop forward one stop\")`",
+              "a platform report that gives Shift up before Tab"]:
+        check(w in item6, f"item 6's wired rows say: {w}")
+    check("--test-threads" not in item6 and "when neither is given it exits 1" in item6,
+          "item 6: no --test-threads, and 'when neither is given it exits 1'")
+    if xv is not None:
+        check("\nfn focused(app: &AppWindow) -> String {" in xv, f"{DIAG} w38_xvfb.rs has helper focused(&app)")
     SPEC_STOPS = {}
     parts = re.split(r"`(w38_event_stream_\w+)`:", item4)
     for name, text in zip(parts[1::2], parts[2::2]):

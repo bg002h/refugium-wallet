@@ -976,7 +976,7 @@
 > ruling on the PR 3 plan's review r1 M-4, FOLLOWUPS `walk2-pr3-build-deferred-minors` M-7;
 > record `design/agent-reports/warnings-above-fold-spec-author.md`). Texts marked
 > PROVISIONAL owed-to-brian are the author's recommendation, not yet ruled (FOLLOWUPS
-> `walk2-fix-provisional`, items P-25 to P-28). §4.1.1 and §8.3 carry each part where it
+> `walk2-fix-provisional`, items P-25 to P-27; P-28 is ratified). §4.1.1 and §8.3 carry each part where it
 > applies, marked [D24-E35 (a)], [D24-E35 (b)] or [D24-E35 (c)].
 > D24-E35 (a) (§4.1.1 "\"Show details\"" and "Warnings above the fold"; §8.3 "The path for
 > each seat", "What step 4 shows from the `Outcome`", codes 1 and 2 and "This Mint was
@@ -1015,7 +1015,7 @@
 > `create_step1_change_clears_shown`); D24-E35 (b) records it.
 > D24-E35 (c) (§4.1.1 "The note under a tip warning"; §8.3 Minted item 5) (Brian
 > 2026-10-25, ruling on spec review r1 M-4, `design/agent-reports/warnings-above-fold-spec-r1.md`;
-> its text is Brian's, PROVISIONAL owed-to-brian, P-28; one note per place, Brian
+> its text is Brian's, P-28, ratified 2026-10-25, one note per place, Brian
 > 2026-10-25: "One note under last tip warning in each block"): on Create, at each place
 > that shows mr's tip warning lines outside a disclosure (places 1 to 5 above, and the
 > Minted section's item 5), Refugium shows one fixed note, once, directly under the last
@@ -1090,11 +1090,16 @@
 >    note; the panel's lines are unchanged (no note in the panel or its "Copy all"). The mr-gui rows of items 1, 2, 3, 5 and 6 each also
 >    check that one note stands directly under the last tip warning block in the hint role
 >    (IBM Plex Sans 14 px, 400, `text-muted`, no icon) and is not in `expected_blocks`.
-> 8. D24-E35 (a), mr's tip warning text: the build bumps the mr-codec git dependency to
->    the mnemonic-refugium rev that adds "days" to the tip warning (branch
->    `fix/tip-warning-days`: "…, more than 180" becomes "…, more than 180 days"; mr-codec
->    922027fe `tip.rs` L236-238), runs `cargo vendor --locked vendor/` and commits it, and
->    updates any refugium-wallet test that quotes the line (Brian 2026-10-25).
+> 8. D24-E35 (a), mr's tip warning text: the build sets `Cargo.toml`'s mr-codec `rev` to
+>    the merge commit of mnemonic-refugium PR #108 on master (`fix/tip-warning-days`: "…,
+>    more than 180" becomes "…, more than 180 days"; mr-codec 922027fe `tip.rs` L236-238)
+>    and the comments that name 922027fe to that commit, runs `cargo update -p mr-codec` (in
+>    `Cargo.lock` only mr-codec's `source` line changes), checks `git merge-base
+>    --is-ancestor <rev> origin/master` in mnemonic-refugium, and updates any
+>    refugium-wallet test that quotes the line (none does at 87a53ac). The builder resolves
+>    that commit with `gh pr view 108 -R bg002h/mnemonic-refugium --json mergeCommit`; if
+>    #108 is not merged when the build starts, the build STOPs. refugium-wallet has no
+>    `vendor/`; nothing is vendored (Brian 2026-10-25).
 > **Signet walk 2, PR 4 (stuck Shift): erratum D24-E31** (the last of the walk-2 fix PRs,
 > Brian 2026-10-21 and 2026-10-25; finding W-38 of
 > `rw-d23-8-logs/signet-walk-live/findings.md`; diagnosis
@@ -1206,18 +1211,28 @@
 >    `mr_gui::child::arm_first_frame_signal(&app, false)`, registers no filter of its own,
 >    shows the window and runs the event loop until its driver thread quits it, as that row
 >    does. The driver thread waits 800 ms, runs `xdotool search --sync --onlyvisible --name .
->    windowfocus --sync %1`, then `xdotool key --delay 80 shift+Tab`, waits 250 ms, reads
->    `mr_gui::modifiers::resync_record()` on the UI thread (`slint::invoke_from_event_loop`),
->    and quits the event loop. The row asserts that the record holds `ModifiersState::SHIFT`
->    and, after it, `ModifiersState::empty()` (under Xvfb winit reports those two around a
->    real Shift+Tab: `rw-d23-8-logs/w38-diag/w38-run/x11.log` lines 42-46). It fails an
+>    windowfocus --sync %1`, then four keys, each `xdotool key --delay 80 <key>`: `Tab`,
+>    `Tab`, `shift+Tab`, `Tab`. After each key it waits 250 ms and reads the focused stop on
+>    the UI thread (`slint::invoke_from_event_loop`) with 3f9f9a6's helper `focused(&app)`,
+>    as `s1`, `s2`, `s3` and `s4`; after the `shift+Tab`'s read it also reads
+>    `mr_gui::modifiers::resync_record()` there. Then it quits the event loop. The row
+>    asserts that the record holds `ModifiersState::SHIFT` and, after it,
+>    `ModifiersState::empty()` (under Xvfb winit reports those two around a real Shift+Tab:
+>    `rw-d23-8-logs/w38-diag/w38-run/x11.log` lines 42-46); that each of `s1` to `s4` is not
+>    empty and does not begin with `<`; and, with the product filter armed, that a real
+>    Shift+Tab moves the focused stop backward one stop and the Tab after it forward one:
+>    `assert_ne!(s1, s2, "the second Tab moves forward")`, `assert_eq!(s3, s1, "a real
+>    Shift+Tab moves the focused stop backward one stop")` and `assert_eq!(s4, s2, "the Tab
+>    after Shift+Tab moves the focused stop forward one stop")`. It fails an
 >    implementation that installs the filter only when the rendering notifier is unsupported,
->    as today's filter is (the femtovg row), and one whose filter does not call `resync` (both
->    rows). To
+>    as today's filter is (the femtovg row), one whose filter does not call `resync` (both
+>    rows), and a platform report that gives Shift up before Tab (both rows: `s3` is then
+>    not `s1`). To
 >    run them in CI: `scripts/w38-xvfb-diag.sh` takes `xdotool` from `$W38_XDOTOOL` when no
->    argument is given (else it exits 1 with "w38: no xdotool (pass its path, or set
->    W38_XDOTOOL)"), and its `cargo nextest run` gains `--test-threads 1 --no-fail-fast
->    --no-tests=fail` (one window on the display at a time); the flake's `xvfb` shell adds
+>    argument is given (when neither is given it exits 1 with "w38: no xdotool (pass its
+>    path, or set W38_XDOTOOL)"), and its `cargo nextest run` gains `--no-fail-fast
+>    --no-tests=fail` (its `--no-capture` already runs one test, so one window on the
+>    display, at a time); the flake's `xvfb` shell adds
 >    `pkgs.xdotool` and sets `W38_XDOTOOL = "${pkgs.xdotool}/bin/xdotool"`; CI's `xvfb` job
 >    runs `scripts/w38-xvfb-diag.sh` in that shell after `scripts/xvfb-tests.sh`. (A CI and
 >    flake change: the build PR says so.)
@@ -1438,8 +1453,9 @@ line, step 5's kit and checklist lines), and an amber notice holding one of mr's
 failure line, a Minted warning line) is drawn as a notice. The Minted section's own warning
 lines stay as §8.3's item 5 places them.
 
-**The note under a tip warning** [D24-E35 (c)] (Brian 2026-10-25; PROVISIONAL owed-to-brian,
-P-28). mr's tip warning lines are the `warning: ` lines of mr's tip check: a warning line
+**The note under a tip warning** [D24-E35 (c)] (Brian 2026-10-25; ratified 2026-10-25,
+Brian: "One note under last tip warning in each block", P-28). mr's tip warning lines are the
+`warning: ` lines of mr's tip check (not mr's test-chain line, which names no flag): a warning line
 that begins `warning: tip height `, `warning: the tip's time is ` or `warning: this release's
 anchor is ` (mr-codec 922027fe `tip.rs` L236-269 and `TipBelowAnchor`, `error.rs`
 L4218-4222; `create` prints them with `Report::warn`, `app/create.rs` L1928-1929). On Create,
