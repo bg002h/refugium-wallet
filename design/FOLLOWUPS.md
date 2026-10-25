@@ -1331,6 +1331,7 @@ line reads "pending" until the owning thread files the primary entry.
 - M-1 (closed (6f1413c)): spec §8.3 Minted item 6 ("Saved to" goes when a Mint gives another card) is not pinned by a test; code correct.
 - M-2 (closed (6f1413c)): the e8aec16 item 12 check accepts any 7-40 hex sha, not item 12's GREEN or an existing commit.
 - N-1 (closed (6f1413c)): `step3_path_line_panel`'s 4-line count holds only at tip 324,700; the plan row does not say so.
+- r2 M-1 (deferred-minor; from fold 6f1413c): `Fake::OtherCard` differs from the example card in all three fields, so a `same_card` that compares only the set id passes all tests (two cards can share a set id per mr1). Code correct; test gap. Source `design/agent-reports/whole-diff-walk2-pr3-r2.md`.
 - Design concern (ungraded, for Brian): a refused Mint's and step 3's `warning:` lines show only inside the closed "Show details" (spec decides; only Minted lifts warnings out).
 
 ## walk2-pr3-spec-r1-deferred-minors
