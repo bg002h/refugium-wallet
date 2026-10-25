@@ -8645,3 +8645,177 @@ fn create_remint_refused_warnings_on_screen() {
     blocks_closed_and_open("place 5", &app, &mut failures);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+// ---- D24-E35 items 5 and 6: a scripted result on screen (places 2 and 4) -------
+
+/// A constructed result: each `warnings` entry as `warning: <entry>`
+/// (through `Report::warn`), then the failure line `mr: <failure>`, with
+/// code 1 (`Failure::fail`) or 2 (`Failure::usage`) (R-7).
+struct Fixed {
+    code: u8,
+    failure: &'static str,
+    warnings: &'static [&'static str],
+}
+
+impl Fixed {
+    fn outcome(&self) -> mr_codec::api::Outcome<Option<mr_codec::api::MintedCard>> {
+        use mr_codec::api::{Failure as MrFailure, Outcome, Report};
+        let mut report = Report::default();
+        for w in self.warnings {
+            report.warn(*w);
+        }
+        let failure = match self.code {
+            1 => MrFailure::fail(self.failure),
+            2 => MrFailure::usage(self.failure),
+            other => panic!("Fixed takes code 1 or 2, not {other}"),
+        };
+        Outcome {
+            report,
+            result: Err(failure),
+        }
+    }
+}
+
+/// A `CreateApi` that gives a scripted path call, a scripted Mint, or both;
+/// `None` calls the real `api::create`.
+struct ScriptedCreate {
+    path: Option<Fixed>,
+    mint: Option<Fixed>,
+}
+
+impl refugium_view::create::CreateApi for ScriptedCreate {
+    fn create(
+        &self,
+        req: mr_codec::api::CreateRequest,
+        network: Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<Option<mr_codec::api::MintedCard>> {
+        // The path call sends no keys (refugium-view `run.rs`).
+        let fixed = if req.keys.keys.is_empty() {
+            &self.path
+        } else {
+            &self.mint
+        };
+        match fixed {
+            Some(f) => f.outcome(),
+            None => mr_codec::api::create(req, network, io),
+        }
+    }
+}
+
+/// `app_with`, through `install_round`, its Create on `api`.
+fn app_with_api(sc: &ScriptedCore, clock: &TestClock, api: ScriptedCreate) -> AppWindow {
+    init();
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    let installed = shell::install_round(
+        &app,
+        fixtures::profiles(),
+        Box::new(sc.factory()),
+        Rc::new(clock.clone()),
+    );
+    installed.create.set_api(std::sync::Arc::new(api));
+    std::mem::forget(installed);
+    app.show().unwrap();
+    app
+}
+
+/// `app_with_api` Synced at a tip of height 100 at 1440 x 2400, its
+/// start-up Connect run.
+fn app_at_100_with(api: ScriptedCreate) -> (ScriptedCore, AppWindow) {
+    let sc = ScriptedCore::new().synced_but(now(), Method::GetBlockchainInfo, tip_at(100));
+    let app = app_with_api(&sc, &TestClock::default(), api);
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 2400.0));
+    start_up(&app);
+    (sc, app)
+}
+
+#[test]
+fn create_step3_other_warnings_on_screen() {
+    let mut failures = Vec::new();
+    let (_sc, app) = app_at_100_with(ScriptedCreate {
+        path: Some(Fixed {
+            code: 1,
+            failure: "create refused (constructed)",
+            warnings: &[TIP_W1, TIP_W2],
+        }),
+        mint: None,
+    });
+    create_step3(&app);
+    let b = app.global::<CreateBridge>();
+    assert_eq!(b.get_path_state(), 2, "another result");
+    let items = shown_items(&app);
+    let whole = (f32::MIN, f32::MAX);
+    let heading = top_where(&items, |t| {
+        !t.input && t.text == "Correct what mr names before the paths can be shown."
+    });
+    let failure = top_where(&items, |t| {
+        t.input && t.text == "mr: create refused (constructed)"
+    });
+    let [w1, w2] = tip_lines();
+    let t1 = warning_block("place 2 W1", &app, &items, whole, &w1, &mut failures);
+    let t2 = warning_block("place 2 W2", &app, &items, whole, &w2, &mut failures);
+    let note = tip_note("place 2", &app, &items, whole, &mut failures);
+    let details = closed_details_tops(&app);
+    if details.len() != 1 {
+        failures.push(format!("{} closed Show details, not 1", details.len()));
+    }
+    in_order(
+        "place 2",
+        &[
+            ("the heading", heading),
+            ("the failure line", failure),
+            ("W1", t1),
+            ("W2", t2),
+            ("the note", note),
+            ("Show details", details.first().copied()),
+        ],
+        &mut failures,
+    );
+    blocks_closed_and_open("place 2", &app, &mut failures);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_usage_warnings_on_screen() {
+    let mut failures = Vec::new();
+    let (sc, app) = app_at_100_with(ScriptedCreate {
+        path: None,
+        mint: Some(Fixed {
+            code: 2,
+            failure: "usage (constructed)",
+            warnings: &[TIP_W1, TIP_W2],
+        }),
+    });
+    create_step4(&app);
+    let b = app.global::<CreateBridge>();
+    sc.reply(Method::GetBlockchainInfo, tip_at(100));
+    press(&app, "Mint");
+    pump_until(&app, "the Mint", idle);
+    assert!(b.get_has_shown(), "a code 2 result: {}", b.get_job_text());
+    let items = shown_items(&app);
+    let whole = (f32::MIN, f32::MAX);
+    let usage = top_where(&items, |t| t.text == refugium_view::mr_panel::USAGE_TEXT);
+    let [w1, w2] = tip_lines();
+    let t1 = warning_block("place 4 W1", &app, &items, whole, &w1, &mut failures);
+    let t2 = warning_block("place 4 W2", &app, &items, whole, &w2, &mut failures);
+    let note = tip_note("place 4", &app, &items, whole, &mut failures);
+    let button = closed_details_tops(&app)
+        .into_iter()
+        .find(|y| usage.is_some_and(|u| *y > u));
+    in_order(
+        "place 4",
+        &[
+            ("the usage text", usage),
+            ("W1", t1),
+            ("W2", t2),
+            ("the note", note),
+            ("Show details", button),
+        ],
+        &mut failures,
+    );
+    blocks_closed_and_open("place 4", &app, &mut failures);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}

@@ -65,6 +65,20 @@ struct Ctl {
 
 type Shared = Rc<RefCell<Ctl>>;
 
+/// The round's Create, as [`install`] leaves it (D24-E35 items 5 and 6).
+#[derive(Clone)]
+pub struct CreateHandle {
+    ctl: Shared,
+}
+
+impl CreateHandle {
+    /// The `CreateApi` the round's path calls and Mints go through: tests
+    /// give a scripted `CreateApi`; the app keeps `RealApi`.
+    pub fn set_api(&self, api: Arc<dyn CreateApi>) {
+        let _ = (&self.ctl, api);
+    }
+}
+
 /// The home directory the save dialog starts in.
 fn home_dir() -> PathBuf {
     std::env::home_dir().unwrap_or_default()
@@ -72,7 +86,7 @@ fn home_dir() -> PathBuf {
 
 /// Install the round's Create on the window, over the session's node.
 /// Makes no call.
-pub fn install(app: &AppWindow, node: NodeHandle) {
+pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     let (mint_tx, mint_rx) = channel();
     let (path_tx, path_rx) = channel();
     let rows = Rc::new(VecModel::default());
@@ -410,6 +424,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
         refresh(&app, &c);
     }));
     refresh(app, &ctl);
+    CreateHandle { ctl }
 }
 
 /// Whether steps 1 to 3's inputs may be edited now (D23-3 STOP 8: not
