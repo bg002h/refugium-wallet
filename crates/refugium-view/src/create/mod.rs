@@ -40,7 +40,7 @@ use mr_codec::app::create::TEMPLATE_PRESETS;
 use refugium_node::node::{Node, NodeState, Tip};
 
 use crate::dashboard::format::Dating;
-use crate::mr_panel::{LegendContext, Panel, Shown};
+use crate::mr_panel::{self, LegendContext, Panel, Shown};
 use crate::wizard::texts::fill;
 
 pub use keys::KeyField;
@@ -469,6 +469,8 @@ struct Minted {
     view: MintedView,
     stdout: Vec<String>,
     saved: bool,
+    /// The path the latest save wrote ("Saved to <path>.").
+    saved_path: Option<PathBuf>,
     /// The consents the card was minted under (STOP 2: Save waits while
     /// any of them is unticked).
     consents: [bool; 4],
@@ -507,6 +509,8 @@ pub struct CreateModel {
     job_text: Option<String>,
     /// The open "Show details" disclosures (each closed at start).
     open_details: BTreeSet<Disclosure>,
+    /// The Mints that gave a card this session.
+    mints_minted: u64,
 }
 
 impl Default for CreateModel {
@@ -590,6 +594,7 @@ impl CreateModel {
             refused: None,
             job_text: None,
             open_details: BTreeSet::new(),
+            mints_minted: 0,
         }
     }
 
@@ -1812,10 +1817,35 @@ impl CreateModel {
     fn take_result(&mut self, r: run::Called, consents: [bool; 4]) {
         match (r.code, r.card) {
             (0, Some(card)) => {
-                let saved = self
-                    .minted
-                    .as_ref()
-                    .is_some_and(|m| m.saved && same_card(&m.view, &card));
+                let same = self.minted.as_ref().filter(|m| same_card(&m.view, &card));
+                let saved = same.is_some_and(|m| m.saved);
+                // "Saved to" goes when a Mint gives another card.
+                let saved_path = same.and_then(|m| m.saved_path.clone());
+                let tip = r.tip.unwrap_or(Tip {
+                    blocks: 0,
+                    mediantime: 0,
+                });
+                let set_line = fill(
+                    SET_LINE,
+                    &[
+                        ("<set id>", &card.set_id),
+                        ("<h>", &mr_codec::tip::fmt_int(i128::from(tip.blocks))),
+                    ],
+                );
+                let dating = Dating::Live(crate::dashboard::format::Tip {
+                    height: i64::try_from(tip.blocks).unwrap_or(i64::MAX),
+                    time: i64::try_from(tip.mediantime).unwrap_or(i64::MAX),
+                });
+                let who_can_spend = minted::who_can_spend(self.preset.unwrap_or_default(), dating);
+                let warnings = r
+                    .panel
+                    .lines()
+                    .iter()
+                    .map(|l| l.text.as_str())
+                    .filter(|l| l.starts_with(mr_panel::WARNING_PREFIX) && !minted::is_set_end(l))
+                    .map(str::to_owned)
+                    .collect();
+                let placeholders = minted::placeholder_legend(&r.panel.copy_all());
                 let amber = r
                     .stdout
                     .iter()
@@ -1833,23 +1863,22 @@ impl CreateModel {
                         panel: r.panel,
                         amber,
                         legend,
-                        tip: Tip {
-                            blocks: 0,
-                            mediantime: 0,
-                        },
-                        set_line: String::new(),
-                        who_can_spend: Vec::new(),
-                        warnings: Vec::new(),
-                        placeholders: Vec::new(),
+                        tip,
+                        set_line,
+                        who_can_spend,
+                        warnings,
+                        placeholders,
                     },
                     stdout: r.stdout,
                     saved,
+                    saved_path,
                     consents,
                 });
                 self.shown = None;
                 self.refused = None;
                 self.latest_names_consent = false;
                 self.mint_cleared = false;
+                self.mints_minted += 1;
             }
             (code, _) => {
                 let code = if code == 0 { 2 } else { code };
@@ -2143,25 +2172,50 @@ impl CreateModel {
         )
     }
 
-    /// The save dialog's starting path: `kit-notes.txt` in `home`.
+    /// The save dialog's starting path: `kit-notes-<set id>.txt` in `home`
+    /// [D24-E27]; `None` with no card.
     pub fn save_dialog_path(&self, home: &Path) -> Option<PathBuf> {
-        Some(home.join(SAVE_DEFAULT_NAME))
+        let m = self.minted.as_ref()?;
+        Some(home.join(fill(SAVE_DEFAULT_NAME, &[("<set id>", &m.view.set_id)])))
     }
 
-    /// "To do before the first deposit" (§8.3 Minted, item 4).
+    /// "To do before the first deposit" (§8.3 Minted, item 4; P-15): the
+    /// save line while the kept card is not saved, one line per "Minted's
+    /// seat lines" in mr's order ([`minted::todo_line`]), then the engraving
+    /// line. Empty with no card.
     pub fn todo(&self) -> Vec<String> {
-        Vec::new()
+        let Some(m) = self.minted.as_ref() else {
+            return Vec::new();
+        };
+        let mut v = Vec::new();
+        if !m.saved {
+            v.push(TODO_SAVE.to_owned());
+        }
+        let names = self.seat_names();
+        let holders = |l: char| self.holders(l);
+        v.extend(
+            m.stdout
+                .iter()
+                .filter(|l| {
+                    l.starts_with("seat ") && l.contains("typed, not checked against a seed")
+                })
+                .map(|l| minted::todo_line(l, &names, &holders)),
+        );
+        v.push(TODO_ENGRAVE.to_owned());
+        v
     }
 
-    /// "Saved to <path>." after a save that wrote its file.
+    /// "Saved to <path>." after a save that wrote its file (the path as the
+    /// dialog gave it); it goes with the kept card or a Mint giving another.
     pub fn saved_to(&self) -> Option<String> {
-        None
+        let p = self.minted.as_ref()?.saved_path.as_ref()?;
+        Some(fill(SAVED_TO, &[("<path>", &p.display().to_string())]))
     }
 
     /// The number of Mints that gave a card this session: the screen scrolls
-    /// to the step's top when it moves (D24-E34 (9)).
+    /// to where the step opens when it moves (D24-E34 (9)).
     pub fn mints_minted(&self) -> u64 {
-        0
+        self.mints_minted
     }
 
     /// "Save" (and, with `replace`, the replace question's "Replace").
@@ -2179,6 +2233,7 @@ impl CreateModel {
             Ok(()) => {
                 if let Some(m) = &mut self.minted {
                     m.saved = true;
+                    m.saved_path = Some(path.to_path_buf());
                 }
                 SaveResult::Saved
             }

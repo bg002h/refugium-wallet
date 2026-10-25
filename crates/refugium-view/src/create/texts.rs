@@ -238,8 +238,9 @@ pub const MK_ENCODE_NOTE: &str =
 /// mr's checklist line (`crates/mr-cli/src/create.rs:5017`).
 pub const CHECKLIST_LINE: &str = "closing checklist:";
 
-/// PMD-4 and ruling R3: the save dialog's default file name.
-pub const SAVE_DEFAULT_NAME: &str = "kit-notes.txt";
+/// PMD-4, ruling R3 and [D24-E27] (P-16): the save dialog's default file
+/// name.
+pub const SAVE_DEFAULT_NAME: &str = "kit-notes-<set id>.txt";
 /// PMD-4: the save dialog's button.
 pub const SAVE_BUTTON: &str = "Save";
 /// STOP 7, provisional: the path field's label.
