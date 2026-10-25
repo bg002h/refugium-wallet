@@ -123,7 +123,9 @@ else:
 child = open("crates/mr-gui/src/child.rs").read()
 check(child.count("on_winit_window_event(") == 1, "child.rs installs one winit filter today")
 m = re.search(r"if notifier\.is_err\(\) \{\s*window\.on_winit_window_event\(", child)
-check(bool(m), "today's filter is installed only when the rendering notifier is unsupported")
+# Flipped at the build's S4 GREEN (plan "Spec checks the build flips").
+check(not m and "modifiers::resync(" in child,
+      "child.rs's one filter is installed for every renderer and calls modifiers::resync")
 check("arm_first_frame_signal(&app, true);" in child, "the UI child arms its window")
 check("arm_first_frame_signal(&window, false);" in open("crates/mr-gui/src/message_child.rs").read(),
       "the message-only child arms its window")

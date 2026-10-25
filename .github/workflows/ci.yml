@@ -389,6 +389,7 @@ jobs:
           MR_READ_TOKEN: ${{ secrets.MR_READ_TOKEN }}
         run: nix --extra-experimental-features 'nix-command flakes' develop .#xvfb -c scripts/ci-fetch.sh
       - run: nix --extra-experimental-features 'nix-command flakes' develop .#xvfb -c scripts/xvfb-tests.sh
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .#xvfb -c scripts/w38-xvfb-diag.sh
 
   regtest:
     # Plan lane D23 (D23-2): the regtest rows on Bitcoin Core 31.1 and 26.0

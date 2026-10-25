@@ -63,8 +63,14 @@ pub fn select_backend(renderer: Renderer) -> Result<(), slint::PlatformError> {
 /// It also checks that the window is still shown with a non-zero size, since
 /// `sw.rs` returns `Ok` without presenting when it has no surface or size.
 ///
-/// Note for later screens: `on_winit_window_event` holds ONE filter per window;
-/// a later registration (for example plan U1's IME switch) must chain this one.
+/// This one winit filter (`on_winit_window_event`), installed on every window
+/// armed here and for every renderer, does both jobs: on each
+/// `ModifiersChanged` it resyncs Slint's modifier state
+/// ([`crate::modifiers::resync`], UI §5.5 "Modifier keys" [D24-E31]), and,
+/// when the rendering notifier is unsupported, it runs the first-frame branch
+/// on `RedrawRequested` above. It returns `Propagate` for every event.
+/// `on_winit_window_event` holds ONE filter per window: any later filter (for
+/// example plan U1's IME switch) must be chained into this one.
 ///
 /// `ui_child`: the UI child's debug-only fault hooks apply (never to the
 /// message-only child, which inherits the same environment).
@@ -83,29 +89,31 @@ pub fn arm_first_frame_signal<C: ComponentHandle + 'static>(component: &C, ui_ch
             Timer::single_shot(Duration::ZERO, move || signal_first_frame(crash_after));
         }
     });
-    if notifier.is_err() {
-        window.on_winit_window_event(move |_, event| {
-            if matches!(event, WindowEvent::RedrawRequested) && !sent.replace(true) {
-                if fail_at_first_draw {
-                    provoke_panic();
-                }
-                let weak = weak.clone();
-                Timer::single_shot(Duration::ZERO, move || {
-                    let shown = weak.upgrade().is_some_and(|c| {
-                        let w = c.window();
-                        let size = w.size();
-                        w.is_visible() && size.width > 0 && size.height > 0
-                    });
-                    if shown {
-                        signal_first_frame(crash_after);
-                    } else {
-                        diag!("first draw left no window; no first-frame signal");
-                    }
-                });
+    let unsupported = notifier.is_err();
+    window.on_winit_window_event(move |w, event| {
+        if let WindowEvent::ModifiersChanged(m) = event {
+            crate::modifiers::resync(w, m.state());
+        }
+        if unsupported && matches!(event, WindowEvent::RedrawRequested) && !sent.replace(true) {
+            if fail_at_first_draw {
+                provoke_panic();
             }
-            EventResult::Propagate
-        });
-    }
+            let weak = weak.clone();
+            Timer::single_shot(Duration::ZERO, move || {
+                let shown = weak.upgrade().is_some_and(|c| {
+                    let w = c.window();
+                    let size = w.size();
+                    w.is_visible() && size.width > 0 && size.height > 0
+                });
+                if shown {
+                    signal_first_frame(crash_after);
+                } else {
+                    diag!("first draw left no window; no first-frame signal");
+                }
+            });
+        }
+        EventResult::Propagate
+    });
 }
 
 /// Send the first-frame record, then run the debug-only after-frame hooks.
