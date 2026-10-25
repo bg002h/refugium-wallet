@@ -154,7 +154,7 @@ check(re.search(r"    /// Code 2, the failure line `mr: <message>`.\n    Usage\(
 for row in ("create_step3_warnings_above_details", "create_step3_warnings_on_screen",
             "create_refused_warnings_above_details", "create_refused_warnings_on_screen",
             "create_remint_refused_warnings_on_screen", "create_step3_other_warnings_on_screen",
-            "create_usage_warnings_on_screen", "create_tip_note_under_each_tip_warning"):
+            "create_usage_warnings_on_screen", "create_tip_note_under_last_tip_warning"):
     check(row not in screens and row not in view, f"tree: new row `{row}` not yet written")
 
 # ---- the spec -----------------------------------------------------------------------
@@ -202,6 +202,24 @@ for what, t in (
     ("M-2", "mr-gui's fixtures are at 324,700; refugium-view's `connected(100)` path calls print the two tip warnings, and no existing assertion reads them"),
 ):
     check(t in flat, f"spec text, r1 fold {what}")
+# Ruling (Brian 2026-10-25, "One note under last tip warning in each block"): one note per
+# place, directly under the last tip warning line there; no two-note reading survives.
+for what, t in (
+    ("part (c) cites the ruling", 'one note per place, Brian 2026-10-25: "One note under last tip warning in each block"'),
+    ("part (c) once, under the last", "Refugium shows one fixed note, once, directly under the last tip warning line at that place:"),
+    ("§4.1.1 once, under the last", "Refugium shows this fixed note once, directly under the last tip warning line at that place:"),
+    ("§4.1.1 two lines, one note", "with two tip warning lines, the note stands directly under the second and none under the first"),
+    ("Minted item 5 under the last", "Directly under the last tip warning line, once, stands §4.1.1's note"),
+    ("item 7's row", "7. D24-E35 (c): row `create_tip_note_under_last_tip_warning`"),
+    ("item 7 one note", "one note stands directly under the second of them and none under the first (one note at each place)"),
+    ("item 7 mr-gui rows", "check that one note stands directly under the last tip warning block"),
+):
+    check(t in flat, f"spec text, one-note ruling: {what}")
+for t in ("create_tip_note_under_each_tip_warning", "two tip warning lines have two notes",
+          "directly under each tip warning", "directly under each of mr's tip warning",
+          "Directly under each tip warning", "One note stands under each tip warning",
+          "(two notes)", "under each of them"):
+    check(t not in flat, f"spec text, one-note ruling: no two-note text '{t}'")
 check(re.search(r"per block, more than 180(?! days)", flat) is None,
       "spec text: no quote of mr's tip warning ends \"more than 180\" without its unit")
 
@@ -222,6 +240,11 @@ for p in ("P-25", "P-26", "P-27", "P-28"):
     part = "c" if p == "P-28" else "a"
     check(pv is not None and f"\n- {p} [D24-E35 ({part})] (owed-to-brian): " in pv.group(1),
           f"FOLLOWUPS walk2-fix-provisional {p} owed-to-brian")
+check(bi is not None and "directly under the last tip warning line there (Brian 2026-10-25), nowhere else; row `create_tip_note_under_last_tip_warning`" in bi.group(1),
+      "FOLLOWUPS d24-e35-build-impact item 7: one note, under the last tip warning")
+check(pv is not None and "once, directly under the last tip warning line there (Brian 2026-10-25" in pv.group(1)
+      and "under each of mr's tip warning" not in pv.group(1),
+      "FOLLOWUPS walk2-fix-provisional P-28: one note, under the last tip warning")
 check("- M-7 (closed (D24-E35 (b)" in fu, "FOLLOWUPS walk2-pr3-build-deferred-minors M-7 closed by D24-E35 (b)")
 check("- Design concern (ungraded, for Brian; ruled 2026-10-25, written as UI erratum D24-E35 (a)" in fu,
       "FOLLOWUPS whole-diff-walk2-pr3-deferred-minors ungraded concern marked ruled")

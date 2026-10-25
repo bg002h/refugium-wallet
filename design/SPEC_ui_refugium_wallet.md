@@ -1015,9 +1015,11 @@
 > `create_step1_change_clears_shown`); D24-E35 (b) records it.
 > D24-E35 (c) (§4.1.1 "The note under a tip warning"; §8.3 Minted item 5) (Brian
 > 2026-10-25, ruling on spec review r1 M-4, `design/agent-reports/warnings-above-fold-spec-r1.md`;
-> its text is Brian's, PROVISIONAL owed-to-brian, P-28): on Create, directly under each of
-> mr's tip warning lines shown outside a disclosure (places 1 to 5 above, and the Minted
-> section's item 5), Refugium shows one fixed note: "In Refugium the tip comes from your Bitcoin Core node, not from `--height` or `--time`. If this warning is unexpected, let the node finish syncing and check that it is on the right network, then press Connect again." mr's line stays
+> its text is Brian's, PROVISIONAL owed-to-brian, P-28; one note per place, Brian
+> 2026-10-25: "One note under last tip warning in each block"): on Create, at each place
+> that shows mr's tip warning lines outside a disclosure (places 1 to 5 above, and the
+> Minted section's item 5), Refugium shows one fixed note, once, directly under the last
+> tip warning line at that place: "In Refugium the tip comes from your Bitcoin Core node, not from `--height` or `--time`. If this warning is unexpected, let the node finish syncing and check that it is on the right network, then press Connect again." mr's line stays
 > verbatim (P-26). Why: mr's tip warning tells the holder to check `--height` and `--time`
 > or to give `--accept-tip` (mr-codec 922027fe `tip.rs` L259-271), flags Create does not
 > have and §4.1.1's legend list does not name; above the fold no legend stands beside the
@@ -1080,13 +1082,13 @@
 >    a tip of height 100, a Mint whose result is code 2 (or shown as code 2) and whose panel
 >    holds the two tip warning lines: in order the usage text, the two warning blocks, the
 >    closed "Show details"; the same scripted result as item 5 gives it).
-> 7. D24-E35 (c): row `create_tip_note_under_each_tip_warning` (refugium-view
+> 7. D24-E35 (c): row `create_tip_note_under_last_tip_warning` (refugium-view
 >    `tests/create_round.rs`): at each of places 1 to 5 and on the Minted section's item 5,
->    with the two tip warning lines, the note stands directly under each of them (two
->    notes); with a set-end line or another `warning: ` line that is not a tip warning, no
->    note under it; with no tip warning, no note; the panel's lines are unchanged (no note
->    in the panel or its "Copy all"). The mr-gui rows of items 1, 2, 3, 5 and 6 each also
->    check that the note stands directly under each tip warning block in the hint role
+>    with the two tip warning lines, one note stands directly under the second of them and
+>    none under the first (one note at each place); with a set-end line or another
+>    `warning: ` line that is not a tip warning, no note under it; with no tip warning, no
+>    note; the panel's lines are unchanged (no note in the panel or its "Copy all"). The mr-gui rows of items 1, 2, 3, 5 and 6 each also
+>    check that one note stands directly under the last tip warning block in the hint role
 >    (IBM Plex Sans 14 px, 400, `text-muted`, no icon) and is not in `expected_blocks`.
 > 8. D24-E35 (a), mr's tip warning text: the build bumps the mr-codec git dependency to
 >    the mnemonic-refugium rev that adds "days" to the tip warning (branch
@@ -1441,10 +1443,12 @@ P-28). mr's tip warning lines are the `warning: ` lines of mr's tip check: a war
 that begins `warning: tip height `, `warning: the tip's time is ` or `warning: this release's
 anchor is ` (mr-codec 922027fe `tip.rs` L236-269 and `TipBelowAnchor`, `error.rs`
 L4218-4222; `create` prints them with `Report::warn`, `app/create.rs` L1928-1929). On Create,
-directly under each tip warning line shown outside a disclosure (the warning lines of step 3
-and step 4 above, and the Minted section's item 5, §8.3), Refugium shows this fixed note:
-"In Refugium the tip comes from your Bitcoin Core node, not from `--height` or `--time`. If this warning is unexpected, let the node finish syncing and check that it is on the right network, then press Connect again." One note stands under each tip warning line, so two tip warning lines
-have two notes; no note stands under any other line, in the panel or anywhere else, and the
+at each place that shows tip warning lines outside a disclosure (the warning lines of step 3
+and step 4 above, and the Minted section's item 5, §8.3), Refugium shows this fixed note
+once, directly under the last tip warning line at that place:
+"In Refugium the tip comes from your Bitcoin Core node, not from `--height` or `--time`. If this warning is unexpected, let the node finish syncing and check that it is on the right network, then press Connect again." One note stands at each place however many tip warning lines it shows
+(Brian 2026-10-25): with two tip warning lines, the note stands directly under the second and
+none under the first; no note stands under any other line, in the panel or anywhere else, and the
 panel and its "Copy all" do not hold it. mr's line above it stays verbatim (P-26). The note
 has the hint role (§5.2 "Type roles" [D24-E19]: IBM Plex Sans 14 px, weight 400,
 `text-muted`), the look of the legend lines, with no icon and not amber, and it is not a
@@ -4859,8 +4863,8 @@ kept with the draft for this session (§7's "recorded consents").
      `guard.rs` L2495-2560 at 922027fe: "warning: slot 0 ends at epoch 7,610 (height
      499,988,960, ≈ after the year 9999)" with the example, "warning: slots 0-16 end at
      epoch 7,610 (…)" with the slot table `classic`, run 2026-10-22), which shows only in
-     the panel. Directly under each tip warning line stands §4.1.1's note "The note under a
-     tip warning" [D24-E35 (c)] (P-28).
+     the panel. Directly under the last tip warning line, once, stands §4.1.1's note "The note
+     under a tip warning" [D24-E35 (c)] (P-28).
   6. "Keep a copy" (section title role) and the text (body role; a note, not a selectable
      block): "The file holds the card, every kit's notes and the public keys: no seed, no
      passphrase and no names (people appear as creator, heir1 …). Whoever reads it can see
