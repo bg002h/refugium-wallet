@@ -1307,12 +1307,12 @@ line reads "pending" until the owning thread files the primary entry.
 
 ## slint-modifier-release-upstream
 
-- Tier: upstream report (slint-ui/slint; not filed)
-- Status: open
+- Tier: upstream report (slint-ui/slint; filed)
+- Status: filed: https://github.com/slint-ui/slint/issues/14429 (2026-10-25; Slint master 8e5a10b5 re-checked first: no change to `i-slint-backend-winit` or `i-slint-common` `key_codes.rs` since 592a25e3)
 - Owning phase: ownerless
 - Source: `design/agent-reports/walk2-pr4-spec-author.md` § "Draft upstream issue" (the text to file); diagnosis `design/agent-reports/walk2-pr4-w38-diagnose.md` §2 and §4 option 3 (branch `reports/walk2-pr4-w38-diagnose`, 3f9f9a6).
 - Ask: report to Slint that i-slint-backend-winit 1.18.1 (the latest release; and master at 592a25e3, 2026-10-25) drops a modifier release winit names by its level-2 keysym (Shift's release named `Caps_Lock` under xkb option `shift:both_capslock_cancel`, Alt's `ISO_Next_Group` under `grp:alts_toggle`), since `CapsLock` has no winit mapping and the backend never reads `WindowEvent::ModifiersChanged`, so the modifier stays held until focus loss. Nearest existing issue: slint-ui/slint #6263 (closed; a window closed while a key was held). Filing is Brian's call; nobody files it without his word.
-- Done when: an issue is filed (link here) or Brian declines. D24-E31's resync stays after any upstream fix: it is harmless when Slint already agrees, and it is dropped only by a later erratum.
+- Done when: an issue is filed (link here) or Brian declines. Done: filed as slint-ui/slint #14429 (closed in the D24-E35 + E31 plan commit). D24-E31's resync stays after any upstream fix: it is harmless when Slint already agrees, and it is dropped only by a later erratum.
 
 ## walk2-pr3-build-impact
 

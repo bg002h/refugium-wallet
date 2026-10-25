@@ -1,0 +1,123 @@
+# Coverage map of design/PLAN_d24_e35_e31.md: file (UI or FW), section, a quote of the spec
+# sentence (verbatim, whitespace-normalised), and the plan's rows or owner tags that cover it.
+# Checked by scripts/plan-d24-e35-e31-check.py (part coverage). Tab-separated.
+UI	header D24-E35	**Warnings above the "Show details" fold: erratum D24-E35** (Brian 2026-10-25,	header
+UI	header D24-E35	Texts marked PROVISIONAL owed-to-brian are the author's recommendation, not yet	provisional
+UI	header D24-E35	D24-E35 (a) (§4.1.1 "\"Show details\"" and "Warnings above the fold"; §8.3 "The	create_step3_warnings_above_details, create_refused_warnings_above_details, create_remint_refused_warnings_on_screen
+UI	header D24-E35	At 5699e02 five places showed such lines only inside a disclosure: (1) step 3,	create_step3_warnings_on_screen, create_step3_other_warnings_on_screen, create_refused_warnings_on_screen, create_usage_warnings_on_screen, create_remint_refused_warnings_on_screen
+UI	header D24-E35	The Minted section already shows its lines but the set-end line (item 5; P-15,	create_remint_refused_warnings_on_screen, create_tip_note_under_last_tip_warning
+UI	header D24-E35	The path call's warning lines are those of the call as made, at the tip its	create_step3_warnings_above_details
+UI	header D24-E35	No other disclosure holds one: step 1's details hold Refugium's copy of mr's	not-this-plan: no other disclosure holds a warning line (nothing to build)
+UI	header D24-E35	Why: Brian ruled that these lines show above the fold, not only inside it; a	rationale
+UI	header D24-E35	For example, at a tip of height 100 and time 1,790,985,704, mr's path call and	create_step3_warnings_above_details, create_refused_warnings_above_details
+UI	header D24-E35	D24-E35 (b) (§8.3 "What step 4 shows from the `Outcome`", codes 1 and 2): a	not-this-plan: D24-E35 (b) built in walk-2 PR 3
+UI	header D24-E35	Why: Brian ruled so (2026-10-23, on plan r1 M-4): the lead is read from the	rationale
+UI	header D24-E35	Built in walk-2 PR 3 (S3, row `create_step1_change_clears_shown`); D24-E35 (b)	existing:create_step1_change_clears_shown
+UI	header D24-E35	D24-E35 (c) (§4.1.1 "The note under a tip warning"; §8.3 Minted item 5) (Brian	create_tip_note_under_last_tip_warning
+UI	header D24-E35	If this warning is unexpected, let the node finish syncing and check that it is	create_tip_note_under_last_tip_warning
+UI	header D24-E35	Why: mr's tip warning tells the holder to check `--height` and `--time` or to	rationale
+UI	header D24-E35	**Build impact (D24-E35)**, one FOLLOWUPS line each (`d24-e35-build-impact`,	header
+UI	header D24-E35	D24-E35 (a), places 1 and 2: step 3's warning lines (§4.1.1 "Warnings above the	create_step3_warnings_above_details, create_step3_warnings_on_screen
+UI	header D24-E35	Rows to add: `create_step3_warnings_above_details` (refugium-view	create_step3_warnings_above_details, create_step3_warnings_on_screen
+UI	header D24-E35	D24-E35 (a), places 3 and 4: step 4's warning lines before Minted, between the	create_refused_warnings_above_details, create_refused_warnings_on_screen
+UI	header D24-E35	Rows to add: `create_refused_warnings_above_details` (refugium-view: the	create_refused_warnings_above_details, create_refused_warnings_on_screen
+UI	header D24-E35	D24-E35 (a), place 5: "This Mint was refused"'s warning lines between its	create_remint_refused_warnings_on_screen
+UI	header D24-E35	Row to add: `create_remint_refused_warnings_on_screen` (mr-gui:	create_remint_refused_warnings_on_screen
+UI	header D24-E35	D24-E35 (a), existing tests extended (mr-gui's fixtures are at 324,700;	round_screens_selectable_blocks, round_blocks_keep_their_look, step3_path_line_panel
+UI	header D24-E35	D24-E35 (a), place 2 on screen: row `create_step3_other_warnings_on_screen`	create_step3_other_warnings_on_screen
+UI	header D24-E35	D24-E35 (a), place 4 on screen: row `create_usage_warnings_on_screen` (mr-gui:	create_usage_warnings_on_screen
+UI	header D24-E35	D24-E35 (c): row `create_tip_note_under_last_tip_warning` (refugium-view	create_tip_note_under_last_tip_warning
+UI	header D24-E35	The mr-gui rows of items 1, 2, 3, 5 and 6 each also check that one note stands	create_step3_warnings_on_screen, create_refused_warnings_on_screen, create_remint_refused_warnings_on_screen, create_step3_other_warnings_on_screen, create_usage_warnings_on_screen
+UI	header D24-E35	D24-E35 (a), mr's tip warning text: the build sets `Cargo.toml`'s mr-codec	mr_codec_tip_warning_days, S0 GREEN
+UI	header D24-E35	The builder resolves that commit with `gh pr view 108 -R	S0 GREEN, gate
+UI	header D24-E31	**Signet walk 2, PR 4 (stuck Shift): erratum D24-E31** (the last of the walk-2	header
+UI	header D24-E31	No text in it is PROVISIONAL.	header
+UI	header D24-E31	D24-E31 (W-38; §5.5 "Modifier keys"; framework addendum G-1, G-4 and §3, row	modifiers_releases_for_each_state, w38_event_stream_held_modifier_kept
+UI	header D24-E31	Each time the platform reports which of Shift, Ctrl, Alt and Super are held,	modifiers_releases_for_each_state, w38_event_stream_held_modifier_kept, w38_event_stream_shift_r_release_dropped_tab_forward
+UI	header D24-E31	Why: on Omarchy's default keymap (`kb_options`	rationale
+UI	header D24-E31	So after the first Shift press Slint held Shift: every Tab went backward, a	w38_event_stream_shift_release_dropped_tab_forward, w38_every_screen_shift_tab_back_one_forward_one
+UI	header D24-E31	The Mint page's Tab order is forward and Backtab is its mirror (row	w38_minted_tab_order_forward_and_mirrors_backtab
+UI	header D24-E31	Omarchy's `grp:alts_toggle` option, for non-Latin layouts, sticks Alt the same	w38_event_stream_alt_release_dropped_tab_forward
+UI	header D24-E31	**Build impact (walk-2 PR 4)**, one FOLLOWUPS line each	header
+UI	header D24-E31	`ModifiersState` is `slint::winit_030::winit::keyboard::ModifiersState`; `Key`	modifiers_releases_for_each_state
+UI	header D24-E31	D24-E31: a new module `crates/mr-gui/src/modifiers.rs` (`pub mod modifiers;` in	modifiers_releases_for_each_state
+UI	header D24-E31	`pub fn releases_for(state: ModifiersState, apple: bool) -> Vec<Key>` returns,	modifiers_releases_for_each_state
+UI	header D24-E31	It never returns `AltGr` or any other key.	modifiers_releases_for_each_state
+UI	header D24-E31	`pub fn resync(window: &slint::Window, state: ModifiersState)` releases each	w38_event_stream_held_modifier_kept, w38_event_stream_shift_release_dropped_tab_forward
+UI	header D24-E31	In a build with debug assertions it first appends `state` to a thread-local	w38_real_x11_filter_wired_femtovg, w38_real_x11_filter_wired_software, w38_real_x11_filter_wired_minted_femtovg, w38_real_x11_filter_wired_minted_software
+UI	header D24-E31	Row `modifiers_releases_for_each_state` (new file	modifiers_releases_for_each_state
+UI	header D24-E31	It fails an implementation that releases whatever the state reports, one that	modifiers_releases_for_each_state
+UI	header D24-E31	D24-E31: `child::arm_first_frame_signal` installs one winit event filter	w38_real_x11_filter_wired_femtovg, w38_real_x11_filter_wired_software, w38_real_x11_filter_wired_minted_femtovg, w38_real_x11_filter_wired_minted_software
+UI	header D24-E31	On `WindowEvent::ModifiersChanged(m)` the filter calls	w38_real_x11_filter_wired_femtovg, w38_real_x11_filter_wired_software, w38_real_x11_filter_wired_minted_femtovg, w38_real_x11_filter_wired_minted_software
+UI	header D24-E31	When the rendering notifier is unsupported (the software renderer) the same	existing:a_real_session_writes_nothing, S4 GREEN
+UI	header D24-E31	It returns `EventResult::Propagate` for every event.	S4 GREEN
+UI	header D24-E31	The function's doc comment says that this one filter does both jobs, and that	S4 GREEN
+UI	header D24-E31	Every row of `crates/mr-gui/tests/xvfb.rs` pins the first-frame branch and	existing:a_real_session_writes_nothing, S4 GREEN
+UI	header D24-E31	D24-E31: `crates/mr-gui/tests/round_screens.rs` takes the three `w38_*` rows	w38_event_stream_release_delivered_tab_forward, w38_event_stream_shift_release_dropped_tab_forward, w38_minted_tab_order_forward_and_mirrors_backtab
+UI	header D24-E31	`w38_shift_tab(app, release_arrives)` becomes: `Shift` pressed, `w38_mods(S)`,	w38_event_stream_release_delivered_tab_forward, w38_event_stream_shift_release_dropped_tab_forward, w38_minted_tab_order_forward_and_mirrors_backtab
+UI	header D24-E31	(These are the reports Wayland delivers: one `wl_keyboard.modifiers` after the	rationale
+UI	header D24-E31	In `w38_event_stream_shift_release_dropped_tab_forward` the second Shift press	w38_event_stream_shift_release_dropped_tab_forward, w38_every_screen_shift_tab_back_one_forward_one
+UI	header D24-E31	The three rows' assertions are unchanged.	w38_event_stream_release_delivered_tab_forward, w38_event_stream_shift_release_dropped_tab_forward, w38_minted_tab_order_forward_and_mirrors_backtab
+UI	header D24-E31	The RED row fails without `resync` (its output on 5699e02 is in the diagnosis)	w38_event_stream_shift_release_dropped_tab_forward, w38_every_screen_shift_tab_back_one_forward_one
+UI	header D24-E31	D24-E31: four rows in `round_screens.rs`, each from `w38_minted_at_stop_8()`,	w38_event_stream_shift_r_release_dropped_tab_forward
+UI	header D24-E31	`w38_event_stream_ctrl_release_dropped_tab_forward`: `w38_backtab`: `fwd[6]`;	w38_event_stream_ctrl_release_dropped_tab_forward
+UI	header D24-E31	`w38_event_stream_alt_release_dropped_tab_forward`: as the Ctrl row with `Alt`	w38_event_stream_alt_release_dropped_tab_forward
+UI	header D24-E31	`w38_event_stream_super_release_dropped_tab_forward`: as the Ctrl row with	w38_event_stream_super_release_dropped_tab_forward
+UI	header D24-E31	Each assertion names its key, e.g. "the first Tab after Ctrl's dropped release	w38_event_stream_shift_r_release_dropped_tab_forward, w38_event_stream_ctrl_release_dropped_tab_forward, w38_event_stream_alt_release_dropped_tab_forward, w38_event_stream_super_release_dropped_tab_forward
+UI	header D24-E31	Without `resync` each fails at its first Tab after the dropped release (a held	w38_event_stream_shift_r_release_dropped_tab_forward, w38_event_stream_ctrl_release_dropped_tab_forward, w38_event_stream_alt_release_dropped_tab_forward, w38_event_stream_super_release_dropped_tab_forward
+UI	header D24-E31	D24-E31: row `w38_event_stream_held_modifier_kept` in `round_screens.rs`, from	w38_event_stream_held_modifier_kept
+UI	header D24-E31	It fails an implementation that presses the keys a report gives as held (a),	w38_event_stream_held_modifier_kept
+UI	header D24-E31	D24-E31: rows `w38_real_x11_filter_wired_femtovg` and	w38_real_x11_filter_wired_femtovg, w38_real_x11_filter_wired_software, w38_real_x11_shift_tab_on_minted
+UI	header D24-E31	Each is `#[ignore]`d like that row, selects the winit backend with renderer	w38_real_x11_filter_wired_femtovg, w38_real_x11_filter_wired_software, R-4
+UI	header D24-E31	The driver thread waits 800 ms, runs `xdotool search --sync --onlyvisible	w38_real_x11_filter_wired_femtovg, w38_real_x11_filter_wired_software, OP-1
+UI	header D24-E31	After each key it waits 250 ms and reads the focused stop on the UI thread	w38_real_x11_filter_wired_femtovg, w38_real_x11_filter_wired_software, OP-1
+UI	header D24-E31	Then it quits the event loop.	w38_real_x11_filter_wired_femtovg, w38_real_x11_filter_wired_software, OP-1
+UI	header D24-E31	The row asserts that the record holds `ModifiersState::SHIFT` and, after it,	w38_real_x11_filter_wired_femtovg, w38_real_x11_filter_wired_software, w38_real_x11_filter_wired_minted_femtovg, w38_real_x11_filter_wired_minted_software
+UI	header D24-E31	It fails an implementation that installs the filter only when the rendering	w38_real_x11_filter_wired_femtovg, w38_real_x11_filter_wired_software, w38_real_x11_filter_wired_minted_femtovg, w38_real_x11_filter_wired_minted_software
+UI	header D24-E31	To run them in CI: `scripts/w38-xvfb-diag.sh` takes `xdotool` from	S4 GREEN, gate
+UI	header D24-E31	(A CI and flake change: the build PR says so.) 	S4 GREEN
+UI	4.1.1 Warnings above the fold	A `warning: ` line of a panel inside a disclosure is also shown above the	create_step3_warnings_above_details, create_refused_warnings_above_details
+UI	4.1.1 Warnings above the fold	**Warnings above the fold** [D24-E35 (a)] (Brian 2026-10-25: mr's `warning: `	provisional
+UI	4.1.1 Warnings above the fold	On Create's step 3 (the path call, whatever its result) and step 4 (a code 1 or	warning_lines_rules, create_step3_warnings_above_details, create_refused_warnings_above_details
+UI	4.1.1 Warnings above the fold	They stand outside the result's "Show details", directly above its button,	create_step3_warnings_on_screen, create_refused_warnings_on_screen, R-6
+UI	4.1.1 Warnings above the fold	Each is mr's whole line, verbatim, its `warning: ` included, and its own	create_step3_warnings_on_screen, round_screens_selectable_blocks
+UI	4.1.1 Warnings above the fold	Each has the look of Minted's item 5 lines and of a refusal's failure lines: an	create_step3_warnings_on_screen, round_blocks_keep_their_look
+UI	4.1.1 Warnings above the fold	The panel keeps every line (nothing in it is dropped), so with the disclosure	create_step3_warnings_above_details
+UI	4.1.1 Warnings above the fold	A result whose panel holds no `warning: ` line but the set-end line has none.	warning_lines_rules, create_step3_warnings_above_details, create_refused_warnings_above_details
+UI	4.1.1 Warnings above the fold	Why the prefix stays: §4.1.1 shows mr's text unreworded, as the failure lines	rationale
+UI	4.1.1 Warnings above the fold	Why Plex Sans and not Plex Mono: §5.2's verbatim-text row lists the texts it	rationale
+UI	4.1.1 Warnings above the fold	The Minted section's own warning lines stay as §8.3's item 5 places them.	create_remint_refused_warnings_on_screen, create_minted_warnings_on_screen, minted_warnings_set_end
+UI	4.1.1 Warnings above the fold	**The note under a tip warning** [D24-E35 (c)] (Brian 2026-10-25; ratified	warning_lines_rules, create_tip_note_under_last_tip_warning
+UI	4.1.1 Warnings above the fold	On Create, at each place that shows tip warning lines outside a disclosure (the	create_tip_note_under_last_tip_warning
+UI	4.1.1 Warnings above the fold	One note stands at each place however many tip warning lines it shows (Brian	create_tip_note_under_last_tip_warning, create_step3_warnings_on_screen
+UI	4.1.1 Warnings above the fold	The note has the hint role (§5.2 "Type roles" [D24-E19]: IBM Plex Sans 14 px,	create_step3_warnings_on_screen
+UI	4.1.1 Warnings above the fold	Restore, Balance, Receive and Send are unchanged (their panels stand in no	not-this-plan: Restore Balance Receive and Send unchanged
+UI	5.5 Modifier keys	**Modifier keys** [D24-E31] (signet walk 2, W-38).	header
+UI	5.5 Modifier keys	Shift, Ctrl, Alt and Super count as held exactly while the platform says they	w38_event_stream_held_modifier_kept
+UI	5.5 Modifier keys	Each time the platform reports which of them are held (winit's	w38_event_stream_shift_release_dropped_tab_forward, w38_every_screen_shift_tab_back_one_forward_one
+UI	5.5 Modifier keys	What must not happen: - no report presses a key: a key counts as held only once	w38_event_stream_held_modifier_kept
+UI	5.5 Modifier keys	So once a release is dropped, Tab goes forward again, a click no longer extends	w38_event_stream_shift_release_dropped_tab_forward, w38_every_screen_shift_tab_back_one_forward_one
+UI	5.5 Modifier keys	This holds in every window Refugium opens (the app's window and the	w38_real_x11_filter_wired_femtovg, gate
+UI	5.5 Modifier keys	AltGr is not covered: no report says whether it is held, so a dropped AltGr	not-this-plan: AltGr is not covered (the spec says so)
+UI	5.5 Modifier keys	How Slint is made to do this is the framework addendum's (§3, row "§5.5	header
+UI	8.3 Create	Between the last seat block and that button stand the call's warning lines	create_step3_warnings_on_screen, create_step3_warnings_above_details
+UI	8.3 Create	Its warning lines stand between its failure lines (or the usage text) and step	create_step3_other_warnings_on_screen
+UI	8.3 Create	Directly under the last tip warning line, once, stands §4.1.1's note "The note	create_remint_refused_warnings_on_screen, create_tip_note_under_last_tip_warning
+UI	8.3 Create	then the result's warning lines (§4.1.1 "Warnings above the fold") [D24-E35	create_refused_warnings_on_screen
+UI	8.3 Create	at a tip of height 100 and time 1,790,985,704 the same Mint also prints mr's	create_refused_warnings_above_details, create_refused_warnings_on_screen
+UI	8.3 Create	- Code 2: §4.1.1 (the usage text, then the result's warning lines [D24-E35	create_usage_warnings_on_screen
+UI	8.3 Create	- A change to step 1 (its preset or its slot table, Advanced to Guided changing	create_refused_warnings_above_details, existing:create_step1_change_clears_shown
+UI	8.3 Create	A change to step 2 or step 3 keeps it (the holder corrects there what it	not-this-plan: walk-2 PR 3 (a step 2 or 3 change keeps the result; unchanged)
+UI	8.3 Create	lines and code-1 reason line first, then its warning lines [D24-E35 (a)], then	create_remint_refused_warnings_on_screen
+FW	FW G-1	and §3's keyboard row for its modifier resync (`on_winit_window_event` and	w38_real_x11_filter_wired_femtovg, S4 GREEN
+FW	FW G-1	It is an unstable API tied to winit 0.30, and upstream says it "may be removed	not-this-plan: framework G-1 (the Slint pin and a later upgrade)
+FW	FW G-1	The `=1.18.1` pin holds it.	not-this-plan: framework G-1 (the Slint pin and a later upgrade)
+FW	FW G-1	Any Slint upgrade, or any winit change underneath it, re-checks that the	not-this-plan: framework G-1 (the Slint pin and a later upgrade)
+FW	FW G-4	That filter is the window's one winit event filter: Slint 1.18.1 keeps one per	w38_real_x11_filter_wired_femtovg, S4 GREEN
+FW	FW G-4	It also carries §3's modifier resync, and it is installed for every renderer,	w38_real_x11_filter_wired_femtovg, S4 GREEN
+FW	FW 3 keyboard row	**Modifier keys** (UI §5.5 [D24-E31]): Slint 1.18.1 builds its Shift, Ctrl, Alt	w38_event_stream_shift_release_dropped_tab_forward
+FW	FW 3 keyboard row	So each window's one winit event filter (G-4), on `ModifiersChanged(m)`, sends	modifiers_releases_for_each_state
+FW	FW 3 keyboard row	A release Slint already agrees with only sets its state up again; no element in	w38_event_stream_held_modifier_kept
+FW	FW 3 keyboard row	The filter sends no press and returns `Propagate` for every event, so Slint	w38_event_stream_held_modifier_kept, S4 GREEN
+FW	FW 3 keyboard row	AltGr is left alone: winit's `ModifiersState` has no AltGr. 	modifiers_releases_for_each_state
+FW	FW 3 keyboard row	Modifier keys: the D24-E31 rows (UI spec, "Build impact (walk-2 PR 4)"): the	modifiers_releases_for_each_state, w38_event_stream_held_modifier_kept, w38_real_x11_filter_wired_femtovg

@@ -25,7 +25,7 @@ model of its test rows:
     every row name, §5.5's "Modifier keys", and the framework addendum's D24-E31 marks;
   - with `--followups <path>` (the follow-ups file; not named here, so
     ci/code-docs-check.sh keeps it a docs file): `walk2-pr4-build-impact` with items 1 to
-    6 owed-to-build and the ownerless `slint-modifier-release-upstream` entry. Without the
+    6 owed-to-build and the ownerless `slint-modifier-release-upstream` entry, filed. Without the
     flag those checks print "not run" and do not count as passes.
 
 Not covered: that the build's filter is installed for femtovg (only a real window shows
@@ -406,8 +406,10 @@ if FOLLOWUPS:
         items = re.findall(r"^- (\d+) \[D24-E31\] \(owed-to-build\):", ent, re.M)
         check(items == ["1", "2", "3", "4", "5", "6"], f"its items 1 to 6 owed-to-build ({items})")
     u = fu.split("## slint-modifier-release-upstream\n", 1)
+    # Filed 2026-10-25 (the D24-E35 + E31 plan commit): slint-ui/slint #14429.
     check(len(u) == 2 and "- Owning phase: ownerless" in u[1].split("\n## ", 1)[0]
-          and "- Status: open" in u[1].split("\n## ", 1)[0], "FOLLOWUPS slint-modifier-release-upstream, ownerless")
+          and "- Status: filed: https://github.com/slint-ui/slint/issues/14429 " in u[1].split("\n## ", 1)[0],
+          "FOLLOWUPS slint-modifier-release-upstream, ownerless, filed as slint-ui/slint #14429")
 else:
     not_run("FOLLOWUPS checks (no --followups)")
 
