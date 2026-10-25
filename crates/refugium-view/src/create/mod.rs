@@ -25,6 +25,7 @@
 
 pub mod cards;
 mod keys;
+pub mod kits;
 pub mod minted;
 pub mod refusal;
 pub mod run;
@@ -296,6 +297,16 @@ pub struct Step5 {
     pub checklist: Vec<String>,
     /// The `mk encode` note.
     pub note: &'static str,
+    /// "Plates to engrave: <total>" (item 1).
+    pub total: Option<String>,
+    /// One card per kit (item 2).
+    pub cards: Vec<kits::KitCard>,
+    /// The `mk encode` note (item 3).
+    pub mk_note: &'static str,
+    /// The plate lines that belong to no kit card (item 5).
+    pub other_lines: Vec<String>,
+    /// The end note (item 6).
+    pub end_note: &'static str,
 }
 
 /// A consent tick offered at step 4, in Advanced.
@@ -2280,6 +2291,11 @@ impl CreateModel {
             kits,
             checklist,
             note: MK_ENCODE_NOTE,
+            total: None,
+            cards: Vec::new(),
+            mk_note: "",
+            other_lines: Vec::new(),
+            end_note: "",
         })
     }
 }

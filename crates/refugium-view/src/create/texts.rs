@@ -597,3 +597,53 @@ pub const PLACEHOLDER_LINES: [(&[&str], &str); 12] = [
          it (for example 2y or 30d).",
     ),
 ];
+
+/// §4.1.1 "\"Show details\"" [D24-E20]: the disclosure, closed (P-23).
+pub const SHOW_DETAILS: &str = "Show details";
+/// The disclosure, open.
+pub const HIDE_DETAILS: &str = "Hide details";
+/// §8.3 "Step 1's details": one preset's line (P-7b).
+pub const STEP1_DETAILS_LINE: &str = "<mr's name>: <mr's description>";
+/// §8.3 "The path for each seat" [D24-E20]: a seat mr's line gives no path
+/// for.
+pub const PATH_SEE_DETAILS: &str = "Path: see Show details";
+
+/// §8.3 "What step 5 shows" [D24-E28]: item 1 (P-17).
+pub const PLATES_TO_ENGRAVE: &str = "Plates to engrave: <total>";
+/// A kit card's title.
+pub const KIT_TITLE: &str = "<row title>'s kit";
+/// A plain kit card's title.
+pub const KIT_PLAIN_TITLE: &str = "Kit";
+/// A kit card's role line.
+pub const KIT_ROLE_LINE: &str = "<role> · <token> in mr's text";
+/// The bag's tag.
+pub const SEALED_TAG: &str = "SEALED";
+/// A kit that holds no card.
+pub const NO_CARD_LINE: &str =
+    "The card and this heir's key plates are in <the Executor row's title>'s kit.";
+/// A kit's notes, closed.
+pub const SHOW_KIT_NOTES: &str = "Show this kit's notes";
+/// A kit's notes, open.
+pub const HIDE_KIT_NOTES: &str = "Hide this kit's notes";
+/// Item 4's sentence.
+pub const CHECKLIST_SENTENCE: &str =
+    "Before the first deposit, every item of the closing checklist must be done.";
+/// The closing checklist, closed.
+pub const SHOW_CHECKLIST: &str = "Show the closing checklist";
+/// The closing checklist, open.
+pub const HIDE_CHECKLIST: &str = "Hide the closing checklist";
+/// mr's other plate lines, closed.
+pub const SHOW_OTHER_LINES: &str = "Show mr's other plate lines";
+/// mr's other plate lines, open.
+pub const HIDE_OTHER_LINES: &str = "Hide mr's other plate lines";
+/// Item 6's note.
+pub const END_NOTE: &str = "Create ends here in this version: engraving, the closing sitting, \
+signer registration and the first address are not part of it.";
+/// The tiles' kinds: card, seed, key.
+pub const TILE_KINDS: [&str; 3] = ["MR1", "MS1", "MK1"];
+/// The card tile's mark (D24-E34 (2)): "◊", U+25CA.
+pub const CARD_MARK: &str = "\u{25CA}";
+
+/// Every walk-2 PR 3 text: (its § and name, its text), which
+/// `create_pr3_texts_are_the_specs` finds in the spec.
+pub const WALK2_PR3_SPEC: &[(&str, &str)] = &[];

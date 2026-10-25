@@ -3916,6 +3916,375 @@ fn create_step5_token_names() {
 
 // ---- gating -------------------------------------------------------------------
 
+// ---- step 5's model (walk-2 PR 3, D24-E28) --------------------------------------
+
+/// mr's kit block that begins with `header`: the header and every line after
+/// it that begins with two spaces, up to the first that does not.
+fn kit_block(out: &[String], header: &str) -> Vec<String> {
+    let i = out.iter().position(|l| l == header).unwrap();
+    std::iter::once(out[i].clone())
+        .chain(
+            out[i + 1..]
+                .iter()
+                .take_while(|l| l.starts_with("  "))
+                .cloned(),
+        )
+        .collect()
+}
+
+/// The one line of `out` that begins with `start`.
+fn line_from(out: &[String], start: &str) -> String {
+    let v: Vec<&String> = out.iter().filter(|l| l.starts_with(start)).collect();
+    assert_eq!(v.len(), 1, "{start}: {v:?}");
+    v[0].clone()
+}
+
+#[test]
+fn step5_kit_cards_example() {
+    use create::kits::{Tile, TileKind};
+    let tile = |kind: TileKind, mark: &str| Tile {
+        kind,
+        mark: mark.to_owned(),
+    };
+    let (m, out) = minted_example();
+    let s = m.step5().expect("step 5");
+    assert_eq!(s.total.as_deref(), Some("Plates to engrave: 6"));
+    assert_eq!(s.cards.len(), 2);
+    let ann = &s.cards[0];
+    assert_eq!(ann.token, "creator");
+    assert_eq!(ann.title, "Ann's kit");
+    assert_eq!(ann.plates, "3 plates");
+    assert_eq!(ann.role_line, "Creator · creator in mr's text");
+    assert_eq!(
+        ann.tiles,
+        [
+            tile(TileKind::Card, "◊"),
+            tile(TileKind::Seed, "B"),
+            tile(TileKind::Key, "P")
+        ]
+    );
+    assert!(!ann.sealed);
+    assert_eq!(ann.no_card_line, None);
+    assert_eq!(
+        ann.count_line,
+        "3 plates: the card; seed plate B; key plate for Heir"
+    );
+    assert!(!ann.plain);
+    let mut want = kit_block(&out, "kit creator (creator):");
+    want.push(
+        "kit creator, ms1 plate of seed B: engrave letter B as a plain label next to this ms1 \
+         plate"
+            .to_owned(),
+    );
+    want.push(line_from(
+        &out,
+        "kit creator, ms1 plate of seed B: to mint it",
+    ));
+    let mk1 = line_from(&out, "kit mk1 plate for seat @1: ");
+    assert!(mk1.ends_with("(kit creator)"), "{mk1}");
+    want.push(mk1);
+    assert_eq!(ann.notes, want, "Ann's notes");
+    assert_eq!(
+        ann.spoken,
+        "Creator · creator in mr's text\n3 plates: the card; seed plate B; key plate for Heir"
+    );
+    let ben = &s.cards[1];
+    assert_eq!(ben.title, "Ben's kit");
+    assert_eq!(ben.plates, "3 plates");
+    assert_eq!(ben.role_line, "Heir · heir1 in mr's text");
+    assert_eq!(
+        ben.tiles,
+        [
+            tile(TileKind::Card, "◊"),
+            tile(TileKind::Seed, "P"),
+            tile(TileKind::Key, "B")
+        ]
+    );
+    assert!(ben.sealed);
+    assert_eq!(
+        ben.count_line,
+        "3 plates: the card; seed plate P; key plate for Owner"
+    );
+    assert!(
+        ben.notes
+            .last()
+            .unwrap()
+            .starts_with("kit mk1 plate for seat @0: "),
+        "{:?}",
+        ben.notes.last()
+    );
+    assert_eq!(
+        ben.spoken,
+        "Heir · heir1 in mr's text\nSEALED\n3 plates: the card; seed plate P; key plate for Owner"
+    );
+    let other: Vec<&str> = s.other_lines.iter().map(String::as_str).collect();
+    assert_eq!(other.len(), 8, "{other:?}");
+    assert_eq!(other[0], "2 kit mk1 plates + 0 extra plates");
+    assert!(
+        other[1].starts_with("never store an mk1 plate"),
+        "{other:?}"
+    );
+    assert!(
+        other[2].starts_with("if this set replaces another"),
+        "{other:?}"
+    );
+    assert_eq!(other[3], "spending cost of member (0, 0):");
+    assert!(other[4..7].iter().all(|l| l.starts_with("  ")), "{other:?}");
+    assert_eq!(other[7], "the policy has 2 keys");
+    assert_eq!(s.checklist[0], "closing checklist:");
+    assert!(s.checklist.len() > 1);
+    assert_eq!(s.mk_note, create::MK_ENCODE_NOTE);
+    assert_eq!(
+        s.end_note,
+        "Create ends here in this version: engraving, the closing sitting, signer registration \
+         and the first address are not part of it."
+    );
+}
+
+#[test]
+fn step5_kit_cards_executor() {
+    use create::kits::{Tile, TileKind};
+    let tile = |kind: TileKind, mark: &str| Tile {
+        kind,
+        mark: mark.to_owned(),
+    };
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    let mut m = example();
+    let ben = m.participants()[1];
+    let eve = m.add_participant();
+    m.set_role(eve, Role::Helper);
+    m.set_name(eve, "Eve");
+    m.set_heir_card(ben, HeirCard::Executor(Some(eve)));
+    m.edit_key(0, REC0);
+    m.edit_key(1, REC1);
+    mint(&mut m, &mut node, &sc, &api);
+    let s = m.step5().expect("minted");
+    assert_eq!(s.total.as_deref(), Some("Plates to engrave: 7"));
+    let [ann, ben, eve] = &s.cards[..] else {
+        panic!("{:?}", s.cards)
+    };
+    assert_eq!(ann.plates, "3 plates");
+    assert_eq!(
+        ann.count_line,
+        "3 plates: the card; seed plate B; key plate for Heir"
+    );
+    assert_eq!(ben.plates, "1 plate");
+    assert_eq!(ben.tiles, [tile(TileKind::Seed, "P")]);
+    assert!(!ben.sealed);
+    assert_eq!(
+        ben.no_card_line.as_deref(),
+        Some("The card and this heir's key plates are in Eve's kit.")
+    );
+    assert_eq!(ben.count_line, "1 plate: seed plate P");
+    assert_eq!(eve.title, "Eve's kit");
+    assert_eq!(eve.role_line, "Executor · helper1 in mr's text");
+    assert_eq!(
+        eve.tiles,
+        [
+            tile(TileKind::Card, "◊"),
+            tile(TileKind::Key, "B"),
+            tile(TileKind::Key, "P")
+        ]
+    );
+    assert_eq!(
+        eve.count_line,
+        "3 plates: the card; key plates for Owner, Heir"
+    );
+    let shared = |notes: &[String]| {
+        notes.iter().any(|l| {
+            l.starts_with("kit mk1 plate for seat @1: ")
+                && l.ends_with("(kits creator, helper1: one plate each)")
+        })
+    };
+    assert!(shared(&ann.notes), "Ann's notes: {:?}", ann.notes);
+    assert!(shared(&eve.notes), "Eve's notes: {:?}", eve.notes);
+    assert_eq!(
+        ben.spoken,
+        "Heir · heir1 in mr's text\nThe card and this heir's key plates are in Eve's kit.\n1 \
+         plate: seed plate P"
+    );
+}
+
+#[test]
+fn step5_read_kits_rules() {
+    use create::kits::{KitContext, read};
+    let ctx = KitContext {
+        titles: vec![
+            ("creator".to_owned(), "Ann".to_owned()),
+            ("heir1".to_owned(), "Ben".to_owned()),
+        ],
+        seat_names: vec!["Owner".to_owned(), "Heir".to_owned()],
+        seat_letters: vec![Some('B'), Some('P')],
+    };
+    let lines = |v: &[&str]| v.iter().map(|l| (*l).to_owned()).collect::<Vec<String>>();
+    // A kit whose token is no row's: a plain "Kit" card.
+    let k = read(
+        &lines(&[
+            "kit cosigner9 (co-signer):",
+            "  ms1 plates: seed C",
+            "  mk1 plates: none",
+            "kit cosigner9, ms1 plate of seed C: engrave letter C as a plain label next to this \
+             ms1 plate",
+            "1 kit mk1 plate + 0 extra plates",
+        ]),
+        &ctx,
+    );
+    assert_eq!(k.cards.len(), 1);
+    let c = &k.cards[0];
+    assert!(c.plain);
+    assert_eq!(c.title, "Kit");
+    assert!(c.tiles.is_empty());
+    assert_eq!(c.spoken, "", "D24-E34 (4): a plain card has no description");
+    assert_eq!(
+        c.notes,
+        lines(&[
+            "kit cosigner9 (co-signer):",
+            "  ms1 plates: seed C",
+            "  mk1 plates: none",
+            "kit cosigner9, ms1 plate of seed C: engrave letter C as a plain label next to this \
+             ms1 plate",
+        ])
+    );
+    assert_eq!(k.total, None, "no total with a plain card");
+    // No `ms1 plates:` line: plain.
+    let k = read(
+        &lines(&[
+            "kit creator (creator):",
+            "  mk1 plates: none",
+            "1 kit mk1 plate + 0 extra plates",
+        ]),
+        &ctx,
+    );
+    assert!(k.cards[0].plain);
+    // No "<k> kit mk1 plates + <e> extra plates" line: no total.
+    let k = read(
+        &lines(&[
+            "kit creator (creator):",
+            "  ms1 plates: seed B",
+            "  mk1 plates: seat @1",
+        ]),
+        &ctx,
+    );
+    assert!(!k.cards[0].plain);
+    assert_eq!(k.total, None);
+    // The total adds <e>; later lines by token, by `kit <token>: ` and by
+    // the kits a mk1 line names.
+    let k = read(
+        &lines(&[
+            "kit creator (creator):",
+            "  ms1 plates: seed B",
+            "  mk1 plates: seat @1",
+            "1 kit mk1 plate + 1 extra plate",
+            "kit creator: keep this",
+            "kit mk1 plate for seat @0: `mk encode …` (kits creator, heir1: one plate each)",
+            "the policy has 2 keys",
+        ]),
+        &ctx,
+    );
+    assert_eq!(k.total.as_deref(), Some("Plates to engrave: 4"));
+    let notes = &k.cards[0].notes;
+    assert!(
+        notes.contains(&"kit creator: keep this".to_owned()),
+        "{notes:?}"
+    );
+    assert!(
+        notes.contains(
+            &"kit mk1 plate for seat @0: `mk encode …` (kits creator, heir1: one plate each)"
+                .to_owned()
+        ),
+        "{notes:?}"
+    );
+    assert_eq!(
+        k.other_lines,
+        lines(&["1 kit mk1 plate + 1 extra plate", "the policy has 2 keys"])
+    );
+}
+
+#[test]
+fn create_pr3_texts_are_the_specs() {
+    let spec = spec_folded();
+    let fold = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+    let missing: Vec<String> = create::WALK2_PR3_SPEC
+        .iter()
+        .filter(|(_, t)| t.trim().is_empty() || !spec.contains(&fold(t)))
+        .map(|(at, t)| format!("{at}: {t:?}"))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "not in the spec:\n{}",
+        missing.join("\n")
+    );
+    // Every text constant plan "Names" lists for texts.rs.
+    let names = [
+        "SHOW_DETAILS",
+        "HIDE_DETAILS",
+        "STEP1_DETAILS_LINE",
+        "HEIR1_WAIT_SENTENCE",
+        "PATH_SEE_DETAILS",
+        "SUMMARY_TITLE",
+        "SUMMARY_HEADERS",
+        "KEY_NOT_YET",
+        "KEY_MK1",
+        "KEY_ENTERED",
+        "HEIR_SEALED",
+        "HEIR_OPEN",
+        "HEIR_EXECUTOR",
+        "HEIR_NO_MODE",
+        "SUMMARY_KITS",
+        "SUMMARY_COPY_SPOKEN",
+        "MINT_REFUSED",
+        "LEAD_WRONG_PATH",
+        "LEAD_ONE_SEED_TWO_LETTERS",
+        "LEAD_TWO_SEEDS_ONE_LETTER",
+        "LEAD_SAME_SEED",
+        "LEAD_UNUSED_LETTER",
+        "CORRECT_AT_STEP",
+        "MINTED_HEADLINE",
+        "SET_LINE",
+        "WHO_CAN_SPEND",
+        "TODO_TITLE",
+        "TODO_SAVE",
+        "TODO_SEAT",
+        "TODO_ENGRAVE",
+        "TODO_SPOKEN",
+        "KEEP_COPY_TITLE",
+        "KEEP_COPY_TEXT",
+        "SAVED_TO",
+        "PLACEHOLDER_INTRO",
+        "PLACEHOLDER_LINES",
+        "PLATES_TO_ENGRAVE",
+        "KIT_TITLE",
+        "KIT_PLAIN_TITLE",
+        "KIT_ROLE_LINE",
+        "SEALED_TAG",
+        "NO_CARD_LINE",
+        "SHOW_KIT_NOTES",
+        "HIDE_KIT_NOTES",
+        "CHECKLIST_SENTENCE",
+        "SHOW_CHECKLIST",
+        "HIDE_CHECKLIST",
+        "SHOW_OTHER_LINES",
+        "HIDE_OTHER_LINES",
+        "END_NOTE",
+        "TILE_KINDS",
+        "CARD_MARK",
+        "SAVE_DEFAULT_NAME",
+    ];
+    let named = |n: &str| {
+        create::WALK2_PR3_SPEC.iter().any(|(at, _)| {
+            let last = at.rsplit(' ').next().unwrap_or_default();
+            last == n || last.starts_with(&format!("{n}["))
+        })
+    };
+    let absent: Vec<&str> = names.into_iter().filter(|n| !named(n)).collect();
+    assert!(absent.is_empty(), "not in WALK2_PR3_SPEC: {absent:?}");
+    // D24-E34 (1), (2): the sentence without the spec's cross-reference,
+    // the mark a shipped face draws.
+    assert!(!create::HEIR1_WAIT_SENTENCE.contains("§5.4"));
+    assert_eq!(create::CARD_MARK, "\u{25CA}");
+}
+
 #[test]
 fn create_gating_order() {
     let (mut node, sc) = connected(100);
