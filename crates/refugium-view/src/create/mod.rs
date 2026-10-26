@@ -32,6 +32,7 @@ pub mod run;
 pub mod seats;
 pub mod summary;
 pub mod texts;
+pub mod warnings;
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -41,7 +42,7 @@ use mr_codec::app::create::TEMPLATE_PRESETS;
 use refugium_node::node::{Node, NodeState, Tip};
 
 use crate::dashboard::format::Dating;
-use crate::mr_panel::{self, LegendContext, Panel, Shown};
+use crate::mr_panel::{LegendContext, Panel, Shown};
 use crate::wizard::texts::fill;
 
 pub use keys::KeyField;
@@ -222,6 +223,8 @@ pub enum PathLine {
         panel: Panel,
         /// The panel's legend lines, the `Create` context's [D24-E29].
         legend: Vec<&'static str>,
+        /// The panel's warning lines, shown above "Show details" [D24-E35 (a)].
+        warnings: Vec<warnings::WarningLine>,
     },
     /// Any other result, shown as step 4 shows code 1 or 2.
     Other {
@@ -231,6 +234,8 @@ pub enum PathLine {
         shown: Shown,
         /// The legend lines its panel names.
         legend: Vec<&'static str>,
+        /// The panel's warning lines, shown above "Show details" [D24-E35 (a)].
+        warnings: Vec<warnings::WarningLine>,
     },
 }
 
@@ -277,8 +282,9 @@ pub struct MintedView {
     pub set_line: String,
     /// "Who can spend, and when": its lines, dated at the Mint's tip.
     pub who_can_spend: Vec<String>,
-    /// The panel's `warning: ` lines but mr's set-end line.
-    pub warnings: Vec<String>,
+    /// The panel's `warning: ` lines but mr's set-end line, each with
+    /// whether the tip note stands under it (`warnings::warning_lines`).
+    pub warnings: Vec<warnings::WarningLine>,
     /// The placeholder legend (R-6).
     pub placeholders: Vec<&'static str>,
 }
@@ -1696,6 +1702,7 @@ impl CreateModel {
                 line: line.to_owned(),
                 panel: r.panel.clone(),
                 legend: r.panel.legend(LegendContext::Create),
+                warnings: warnings::warning_lines(&r.panel),
             },
             _ => {
                 let code = if r.code == 0 { 2 } else { r.code };
@@ -1703,6 +1710,7 @@ impl CreateModel {
                 let legend = shown.panel().legend(LegendContext::Create);
                 PathLine::Other {
                     heading: PATH_OTHER_HEADING,
+                    warnings: warnings::warning_lines(shown.panel()),
                     shown,
                     legend,
                 }
@@ -1846,14 +1854,7 @@ impl CreateModel {
                     time: i64::try_from(tip.mediantime).unwrap_or(i64::MAX),
                 });
                 let who_can_spend = minted::who_can_spend(self.preset.unwrap_or_default(), dating);
-                let warnings = r
-                    .panel
-                    .lines()
-                    .iter()
-                    .map(|l| l.text.as_str())
-                    .filter(|l| l.starts_with(mr_panel::WARNING_PREFIX) && !minted::is_set_end(l))
-                    .map(str::to_owned)
-                    .collect();
+                let warnings = warnings::warning_lines(&r.panel);
                 let placeholders = minted::placeholder_legend(&r.panel.copy_all());
 
                 let legend = r.panel.legend(LegendContext::Minted);
@@ -2127,6 +2128,20 @@ impl CreateModel {
     /// A re-Mint's refusal below a kept card ("This Mint was refused").
     pub fn refused(&self) -> Option<&Shown> {
         self.refused.as_ref()
+    }
+
+    /// The warning lines of `mint_shown()`'s panel (places 3 and 4,
+    /// [D24-E35 (a)]); empty when none is shown.
+    pub fn shown_warnings(&self) -> Vec<warnings::WarningLine> {
+        self.mint_shown()
+            .map_or_else(Vec::new, |s| warnings::warning_lines(s.panel()))
+    }
+
+    /// The warning lines of `refused()`'s panel (place 5, [D24-E35 (a)]);
+    /// empty when none is shown.
+    pub fn refused_warnings(&self) -> Vec<warnings::WarningLine> {
+        self.refused()
+            .map_or_else(Vec::new, |s| warnings::warning_lines(s.panel()))
     }
 
     /// The text a Mint job's reply gave in place of its result (rows R10,

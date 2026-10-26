@@ -35,8 +35,10 @@ use refugium_node::fake::{Event, ScriptedCore};
 use refugium_node::job::JobKind;
 use refugium_node::node::{Clock, SystemClock};
 use refugium_view::fixtures;
+use refugium_view::route::Route as ViewRoute;
 use serde_json::{Value, json};
 use slint::platform::WindowEvent;
+use slint::winit_030::winit::keyboard::ModifiersState;
 use slint::{Color, ComponentHandle};
 
 // ---- Fixtures: the signet test wallets only ---------------------------------
@@ -77,6 +79,30 @@ fn tip() -> Value {
         "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
     })
 }
+
+/// `tip()` at height `blocks` (its `blocks` and `headers`).
+fn tip_at(blocks: u64) -> Value {
+    let mut t = tip();
+    t["blocks"] = json!(blocks);
+    t["headers"] = json!(blocks);
+    t
+}
+
+/// mr's first tip warning at a tip of height 100 and time 1,790,985,704,
+/// after its `warning: ` (mr-codec eddde265, PR 108's unit).
+const TIP_W1: &str = "tip height 100 and time 1,790,985,704 disagree by 2,222 days with this \
+release's anchor (height 0, 2020-09-01) extrapolated at 10 minutes per block, more than 180 days";
+/// mr's second tip warning at that tip, after its `warning: `.
+const TIP_W2: &str = "this release's anchor is 2,223 days old at this tip, which does not explain \
+a gap of 2,222 days: check `--height` and `--time` (`blocks` and `mediantime` in your node's \
+`bitcoin-cli getblockchaininfo`) or `--accept-tip`";
+/// mr's first `--same-seed` warning line at a Mint under its consent.
+const SS1_LINE: &str = "warning: seats @0 and @1 hold one seed (equal master fingerprints) inside \
+one `thresh`: one seed then supplies several of the signatures the path requires, so the quorum \
+is weaker than it looks";
+/// mr's second `--same-seed` warning line.
+const SS2_LINE: &str = "warning: seats @0 and @1 hold one seed (equal master fingerprints), which \
+alone meets the quorum 2 of @0, @1, @2: whoever holds that seed spends there with no other signer";
 
 /// A tip on which check 6 fails (row R14: "still syncing").
 fn tip_syncing() -> Value {
@@ -2806,6 +2832,13 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                     if c.get_path_state() == 2 {
                         each(c.get_path_lead(), "create-path-lead", &mut out);
                     }
+                    // D24-E35 (a): the warning lines above step 3's "Show
+                    // details", open or closed (places 1 and 2).
+                    if c.get_path_state() == 1 || c.get_path_state() == 2 {
+                        for w in c.get_path_warnings().iter() {
+                            out.push(("create-path-warning", w.text.to_string()));
+                        }
+                    }
                     // Walk-2 PR 3 [D24-E20]: the path call's panel, in
                     // state 1 as in state 2, under step 3's "Show details".
                     if (c.get_path_state() == 1 || c.get_path_state() == 2)
@@ -2828,6 +2861,10 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                     if c.get_has_shown() {
                         some("create-mint-lead", c.get_mint_lead(), &mut out);
                         each(c.get_shown_lead(), "create-shown-lead", &mut out);
+                        // D24-E35 (a), places 3 and 4.
+                        for w in c.get_shown_warnings().iter() {
+                            out.push(("create-shown-warning", w.text.to_string()));
+                        }
                         if c.get_result_details_open() {
                             panel_blocks(&c.get_shown_panel(), &mut out);
                         }
@@ -2842,7 +2879,9 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                         }
                         out.push(("create-who-can-spend", c.get_who_can_spend().to_string()));
                         each(c.get_todos(), "create-todo", &mut out);
-                        each(c.get_warnings(), "create-warning", &mut out);
+                        for w in c.get_warnings().iter() {
+                            out.push(("create-warning", w.text.to_string()));
+                        }
                         some("create-saved-to", c.get_saved_to(), &mut out);
                         if c.get_minted_details_open() {
                             panel_blocks(&c.get_minted_panel(), &mut out);
@@ -2855,6 +2894,10 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                             &mut out,
                         );
                         each(c.get_refused_lead(), "create-refused-lead", &mut out);
+                        // D24-E35 (a), place 5.
+                        for w in c.get_refused_warnings().iter() {
+                            out.push(("create-refused-warning", w.text.to_string()));
+                        }
                         if c.get_refused_details_open() {
                             panel_blocks(&c.get_refused_panel(), &mut out);
                         }
@@ -3274,6 +3317,39 @@ const LOOKS_S5B: &[Look] = &[
         "create-warning",
         "round/create.slint",
         "create-warning",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-path-warning",
+        "round/create.slint",
+        "create-path-warning",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-shown-warning",
+        "round/create.slint",
+        "create-shown-warning",
+        "SelectableNotice",
+        "Theme.body",
+        "Theme.body-min",
+        "Theme.amber",
+        WARNING,
+        "Theme.amber",
+    ),
+    (
+        "create-refused-warning",
+        "round/create.slint",
+        "create-refused-warning",
         "SelectableNotice",
         "Theme.body",
         "Theme.body-min",
@@ -6474,10 +6550,14 @@ fn create_page_heads_on_screen() {
 /// Mint was refused"): the `--same-seed` fixture minted under its consent,
 /// the consent unticked (the card stays, STOP 2), Mint pressed again.
 fn refused_remint() -> AppWindow {
+    refused_remint_on(ScriptedCore::new().synced(now()), tip)
+}
+
+/// `refused_remint()` on the Core `sc`, each Mint's tip read `mint_tip()`.
+fn refused_remint_on(sc: ScriptedCore, mint_tip: fn() -> Value) -> AppWindow {
     const SS1: &str = "@1=[9a6a2580/270028h/1h/1h]tpubDCCa6we38HRkbQDvVVhC9dmXUnkV1W2NUrLw6otfULi1m1QmtPrrTDQbqUhLXc1DPBWZB8tzUJ6CeSCchtkvMNSnc2RrYBKrXCRmxVSTmkn";
     const SS2: &str = "@2=[8c7e2500/270028h/1h/2h]tpubDCMDpeEUw9snGqp9eGbtRkCX88y2TYPJRJsRusqSMPMpA2HBWqZSXL1QUJVi8C5ifeNPTid625WdoHXcUnsfY7P31t8SA7eUkRQydUaNdAG";
     const SS3: &str = "@3=[5d388376/270028h/1h/3h]tpubDCNt3mHoq5qgbtSseWrgu9NZQugzxD6ptgjnvxQBhuMuE9RwxYurwnNPVeSKgR7ua28eH1cm2XmcmFff9QCtsKKHwBGJBdzk5zenfY52vaK";
-    let sc = ScriptedCore::new().synced(now());
     let app = app_with(&sc, &TestClock::default());
     start_up(&app);
     to_start(&app);
@@ -6518,15 +6598,15 @@ fn refused_remint() -> AppWindow {
             .expect("the --same-seed tick")
             .invoke_accessible_default_action();
     };
-    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::GetBlockchainInfo, mint_tip());
     press(&app, "Mint");
     pump_until(&app, "the Mint", idle);
-    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::GetBlockchainInfo, mint_tip());
     tick();
     pump_until(&app, "the consent's Mint", idle);
     assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
     tick();
-    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::GetBlockchainInfo, mint_tip());
     press(&app, "Mint");
     pump_until(&app, "the re-Mint", idle);
     assert!(b.get_minted() && b.get_has_refused(), "no refused re-Mint");
@@ -7645,7 +7725,7 @@ fn create_minted_warnings_on_screen() {
     pump_until(&app, "the Mint", idle);
     assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
     let warnings: Vec<String> = slint::Model::iter(&b.get_warnings())
-        .map(|s| s.to_string())
+        .map(|w| w.text.to_string())
         .collect();
     if warnings.len() != 1
         || !warnings[0].starts_with("warning: `--preset classic` repeats rows on this template:")
@@ -8253,4 +8333,996 @@ fn create_step5_bar_save_on_screen() {
         )),
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+// ---- D24-E35: warning lines above the fold, the note under a tip warning ------
+
+/// A window Synced at a tip of height 100, its start-up Connect run.
+fn app_at_100() -> (ScriptedCore, AppWindow) {
+    let sc = ScriptedCore::new().synced_but(now(), Method::GetBlockchainInfo, tip_at(100));
+    let app = app_with(&sc, &TestClock::default());
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 2400.0));
+    start_up(&app);
+    (sc, app)
+}
+
+/// `W1` and `W2` whole.
+fn tip_lines() -> [String; 2] {
+    [format!("warning: {TIP_W1}"), format!("warning: {TIP_W2}")]
+}
+
+/// The closed "Show details" buttons' tops, in order.
+fn closed_details_tops(app: &AppWindow) -> Vec<f32> {
+    let mut v: Vec<f32> = ElementHandle::find_by_accessible_label(app, "Show details")
+        .filter(|e| e.accessible_role() == Some(AccessibleRole::Button))
+        .filter(|e| e.accessible_expanded() == Some(false))
+        .map(|e| e.absolute_position().y)
+        .collect();
+    v.sort_by(f32::total_cmp);
+    v
+}
+
+/// Press every "Show details" button on screen (each opens), at most as
+/// many presses as closed buttons were found first (whole-diff r1 M-2): a
+/// press that leaves its button closed fails loudly, never loops.
+fn open_all_details(app: &AppWindow) {
+    let closed = || {
+        ElementHandle::find_by_accessible_label(app, "Show details")
+            .filter(|e| e.accessible_role() == Some(AccessibleRole::Button))
+            .collect::<Vec<_>>()
+    };
+    let bound = closed().len();
+    for _ in 0..bound {
+        let Some(e) = closed().into_iter().next() else {
+            return;
+        };
+        e.invoke_accessible_default_action();
+        pump_once();
+    }
+    let left = closed().len();
+    assert!(
+        left == 0,
+        "open_all_details: {left} \"Show details\" still closed after {bound} presses \
+         (a press that does not open its panel)"
+    );
+}
+
+/// The visible text items whose top is in `lo..hi` and that `f` matches.
+fn items_in(
+    items: &[common::TextItem],
+    lo: f32,
+    hi: f32,
+    f: impl Fn(&common::TextItem) -> bool,
+) -> Vec<common::TextItem> {
+    items
+        .iter()
+        .filter(|t| t.rect.1 >= lo && t.rect.1 < hi && f(t))
+        .cloned()
+        .collect()
+}
+
+/// Whether a warning icon's path has its top within 8 px of `top`.
+fn icon_at(app: &AppWindow, top: f32) -> bool {
+    common::paths(app.window())
+        .into_iter()
+        .any(|p| p.commands.starts_with("M12 3 L22 20 H2 Z") && (p.rect.1 - top).abs() < 8.0)
+}
+
+/// The block of mr's warning line `line` in `lo..hi`: the amber notice's
+/// look (§4.1.1 "Warnings above the fold") and its icon; its top.
+fn warning_block(
+    what: &str,
+    app: &AppWindow,
+    items: &[common::TextItem],
+    (lo, hi): (f32, f32),
+    line: &str,
+    failures: &mut Vec<String>,
+) -> Option<f32> {
+    let found = items_in(items, lo, hi, |t| t.input && t.text == line);
+    let Some(t) = found.first() else {
+        failures.push(format!("{what}: no block {line:?}"));
+        return None;
+    };
+    if found.len() != 1 {
+        failures.push(format!("{what}: {} blocks {line:?}", found.len()));
+    }
+    if !(t.within("SelectableNotice") && look_is(t, SANS, 400, 14.0, 0.0, Some(C_AMBER))) {
+        failures.push(format!("{what}: the line's look: {}", describe(t)));
+    }
+    if !icon_at(app, t.rect.1) {
+        failures.push(format!("{what}: no warning icon at {line:?}"));
+    }
+    Some(t.rect.1)
+}
+
+/// The tip note's texts in `lo..hi`: exactly one, the hint role's look,
+/// not a block, no icon; its top.
+fn tip_note(
+    what: &str,
+    app: &AppWindow,
+    items: &[common::TextItem],
+    (lo, hi): (f32, f32),
+    failures: &mut Vec<String>,
+) -> Option<f32> {
+    let note = app.global::<CreateBridge>().get_tip_note().to_string();
+    if note != refugium_view::create::TIP_NOTE {
+        failures.push(format!("{what}: the bridge's tip-note is {note:?}"));
+    }
+    let found = items_in(items, lo, hi, |t| t.text == refugium_view::create::TIP_NOTE);
+    if found.len() != 1 {
+        failures.push(format!("{what}: {} tip notes, not 1", found.len()));
+    }
+    let t = found.first()?;
+    if t.input || !look_is(t, SANS, 400, 14.0, 0.0, Some(C_MUTED)) {
+        failures.push(format!("{what}: the note's look: {}", describe(t)));
+    }
+    if icon_at(app, t.rect.1) {
+        failures.push(format!("{what}: a warning icon at the note"));
+    }
+    Some(t.rect.1)
+}
+
+/// R-5 (build STOP 1 ruling): `check_blocks` closed and open on `app_with`'s
+/// 1440 x 40000 window, the tour's, so that no block is below the window; the
+/// row's measures stay at 1440 x 2400. Each row calls this last, after its
+/// measures.
+fn blocks_closed_and_open(name: &str, app: &AppWindow, failures: &mut Vec<String>) {
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    pump_once();
+    check_blocks(&format!("{name}, closed"), app, failures);
+    open_all_details(app);
+    check_blocks(&format!("{name}, open"), app, failures);
+}
+
+#[test]
+fn create_step3_warnings_on_screen() {
+    let mut failures = Vec::new();
+    let (_sc, app) = app_at_100();
+    create_step3(&app);
+    let b = app.global::<CreateBridge>();
+    assert_eq!(b.get_path_state(), 1, "mr's path line");
+    let items = shown_items(&app);
+    let seats_bottom = items
+        .iter()
+        .filter(|t| t.within("KeySeatBlock"))
+        .map(|t| t.rect.1 + t.rect.3)
+        .reduce(f32::max)
+        .expect("the seat blocks");
+    let details = closed_details_tops(&app);
+    let button = details.first().copied().expect("step 3's Show details");
+    if details.len() != 1 {
+        failures.push(format!("{} closed Show details, not 1", details.len()));
+    }
+    let [w1, w2] = tip_lines();
+    let whole = (f32::MIN, f32::MAX);
+    let t1 = warning_block("place 1 W1", &app, &items, whole, &w1, &mut failures);
+    let t2 = warning_block("place 1 W2", &app, &items, whole, &w2, &mut failures);
+    let note = tip_note("place 1", &app, &items, whole, &mut failures);
+    in_order(
+        "place 1",
+        &[
+            ("the seat blocks' bottom", Some(seats_bottom)),
+            ("W1", t1),
+            ("W2", t2),
+            ("the note", note),
+            ("Show details", Some(button)),
+        ],
+        &mut failures,
+    );
+    blocks_closed_and_open("place 1", &app, &mut failures);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_refused_warnings_on_screen() {
+    let mut failures = Vec::new();
+    let (sc, app) = app_at_100();
+    create_step3(&app);
+    let b = app.global::<CreateBridge>();
+    b.invoke_edit_key(0, REC1.trim_start_matches("@1=").into());
+    b.invoke_edit_key(1, REC0.trim_start_matches("@0=").into());
+    assert!(b.invoke_open_step(4));
+    sc.reply(Method::GetBlockchainInfo, tip_at(100));
+    press(&app, "Mint");
+    pump_until(&app, "the Mint", idle);
+    assert!(b.get_has_shown(), "refused: {}", b.get_job_text());
+    let items = shown_items(&app);
+    let whole = (f32::MIN, f32::MAX);
+    let lead = top_where(&items, |t| {
+        t.input
+            && t.text.starts_with(
+                "mr refused to mint this card. Owner, Heir: the key record is not at the seat's \
+                 path.",
+            )
+    });
+    let failure = top_where(&items, |t| {
+        t.input && t.text.starts_with("mr: seat @0: record 1 is at")
+    });
+    let reason = top_where(&items, |t| {
+        !t.input && t.text == "Correct it at step 3, then press Mint again."
+    });
+    let [w1, w2] = tip_lines();
+    let t1 = warning_block("place 3 W1", &app, &items, whole, &w1, &mut failures);
+    let t2 = warning_block("place 3 W2", &app, &items, whole, &w2, &mut failures);
+    let note = tip_note("place 3", &app, &items, whole, &mut failures);
+    let button = closed_details_tops(&app)
+        .into_iter()
+        .find(|y| lead.is_some_and(|l| *y > l));
+    in_order(
+        "place 3",
+        &[
+            ("the lead", lead),
+            ("the failure line", failure),
+            ("the reason", reason),
+            ("W1", t1),
+            ("W2", t2),
+            ("the note", note),
+            ("Show details", button),
+        ],
+        &mut failures,
+    );
+    blocks_closed_and_open("place 3", &app, &mut failures);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_remint_refused_warnings_on_screen() {
+    let mut failures = Vec::new();
+    let sc = ScriptedCore::new().synced_but(now(), Method::GetBlockchainInfo, tip_at(100));
+    let app = refused_remint_on(sc, || tip_at(100));
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 2400.0));
+    pump_once();
+    let b = app.global::<CreateBridge>();
+    let items = shown_items(&app);
+    let heading = top_where(&items, |t| !t.input && t.text == "This Mint was refused")
+        .expect("This Mint was refused");
+    let minted = (f32::MIN, heading);
+    let below = (heading, f32::MAX);
+    let [w1, w2] = tip_lines();
+    // The Minted section (item 5).
+    let last_todo = slint::Model::iter(&b.get_todos())
+        .last()
+        .map(|s| s.to_string())
+        .unwrap_or_default();
+    let todo = top_where(&items, |t| t.input && t.text == last_todo);
+    let m1 = warning_block("Minted W1", &app, &items, minted, &w1, &mut failures);
+    let m2 = warning_block("Minted W2", &app, &items, minted, &w2, &mut failures);
+    let mnote = tip_note("Minted", &app, &items, minted, &mut failures);
+    let s1 = warning_block("Minted SS1", &app, &items, minted, SS1_LINE, &mut failures);
+    let s2 = warning_block("Minted SS2", &app, &items, minted, SS2_LINE, &mut failures);
+    let keep = top_where(&items, |t| !t.input && t.text == "Keep a copy");
+    in_order(
+        "the Minted section",
+        &[
+            ("the last to-do", todo),
+            ("W1", m1),
+            ("W2", m2),
+            ("the note", mnote),
+            ("SS1", s1),
+            ("SS2", s2),
+            ("Keep a copy", keep),
+        ],
+        &mut failures,
+    );
+    if items
+        .iter()
+        .any(|t| t.text.starts_with("warning: slot") && t.text.contains(" at epoch "))
+    {
+        failures.push("a set-end line shown outside a panel".to_owned());
+    }
+    // "This Mint was refused" (place 5).
+    let lead = items_in(&items, below.0, below.1, |t| {
+        t.input
+            && t.text.starts_with(
+                "mr refused to mint this card. One seed fills Key 1 of 3 and Key 2 of 3,",
+            )
+    })
+    .first()
+    .map(|t| t.rect.1);
+    let failure = items_in(&items, below.0, below.1, |t| {
+        t.input && t.text.starts_with("mr: seats @0 and @1 hold one seed")
+    })
+    .first()
+    .map(|t| t.rect.1);
+    let reason = items_in(&items, below.0, below.1, |t| {
+        !t.input && t.text == "Correct it at step 2, then press Mint again."
+    })
+    .first()
+    .map(|t| t.rect.1);
+    let r1 = warning_block("refused W1", &app, &items, below, &w1, &mut failures);
+    let r2 = warning_block("refused W2", &app, &items, below, &w2, &mut failures);
+    let rnote = tip_note("refused", &app, &items, below, &mut failures);
+    let button = closed_details_tops(&app).into_iter().find(|y| *y > heading);
+    in_order(
+        "This Mint was refused",
+        &[
+            ("the lead", lead),
+            ("the failure line", failure),
+            ("the reason", reason),
+            ("W1", r1),
+            ("W2", r2),
+            ("the note", rnote),
+            ("Show details", button),
+        ],
+        &mut failures,
+    );
+    let notes = items
+        .iter()
+        .filter(|t| t.text == refugium_view::create::TIP_NOTE)
+        .count();
+    if notes != 2 {
+        failures.push(format!("{notes} tip notes on the page, not 2"));
+    }
+    blocks_closed_and_open("place 5", &app, &mut failures);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+// ---- D24-E35 items 5 and 6: a scripted result on screen (places 2 and 4) -------
+
+/// A constructed result: each `warnings` entry as `warning: <entry>`
+/// (through `Report::warn`), then the failure line `mr: <failure>`, with
+/// code 1 (`Failure::fail`) or 2 (`Failure::usage`) (R-7).
+struct Fixed {
+    code: u8,
+    failure: &'static str,
+    warnings: &'static [&'static str],
+}
+
+impl Fixed {
+    fn outcome(&self) -> mr_codec::api::Outcome<Option<mr_codec::api::MintedCard>> {
+        use mr_codec::api::{Failure as MrFailure, Outcome, Report};
+        let mut report = Report::default();
+        for w in self.warnings {
+            report.warn(*w);
+        }
+        let failure = match self.code {
+            1 => MrFailure::fail(self.failure),
+            2 => MrFailure::usage(self.failure),
+            other => panic!("Fixed takes code 1 or 2, not {other}"),
+        };
+        Outcome {
+            report,
+            result: Err(failure),
+        }
+    }
+}
+
+/// A `CreateApi` that gives a scripted path call, a scripted Mint, or both;
+/// `None` calls the real `api::create`.
+struct ScriptedCreate {
+    path: Option<Fixed>,
+    mint: Option<Fixed>,
+}
+
+impl refugium_view::create::CreateApi for ScriptedCreate {
+    fn create(
+        &self,
+        req: mr_codec::api::CreateRequest,
+        network: Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<Option<mr_codec::api::MintedCard>> {
+        // The path call sends no keys (refugium-view `run.rs`).
+        let fixed = if req.keys.keys.is_empty() {
+            &self.path
+        } else {
+            &self.mint
+        };
+        match fixed {
+            Some(f) => f.outcome(),
+            None => mr_codec::api::create(req, network, io),
+        }
+    }
+}
+
+/// `app_with`, through `install_round`, its Create on `api`.
+fn app_with_api(sc: &ScriptedCore, clock: &TestClock, api: ScriptedCreate) -> AppWindow {
+    init();
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    let installed = shell::install_round(
+        &app,
+        fixtures::profiles(),
+        Box::new(sc.factory()),
+        Rc::new(clock.clone()),
+    );
+    installed.create.set_api(std::sync::Arc::new(api));
+    std::mem::forget(installed);
+    app.show().unwrap();
+    app
+}
+
+/// `app_with_api` Synced at a tip of height 100 at 1440 x 2400, its
+/// start-up Connect run.
+fn app_at_100_with(api: ScriptedCreate) -> (ScriptedCore, AppWindow) {
+    let sc = ScriptedCore::new().synced_but(now(), Method::GetBlockchainInfo, tip_at(100));
+    let app = app_with_api(&sc, &TestClock::default(), api);
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 2400.0));
+    start_up(&app);
+    (sc, app)
+}
+
+#[test]
+fn create_step3_other_warnings_on_screen() {
+    let mut failures = Vec::new();
+    let (_sc, app) = app_at_100_with(ScriptedCreate {
+        path: Some(Fixed {
+            code: 1,
+            failure: "create refused (constructed)",
+            warnings: &[TIP_W1, TIP_W2],
+        }),
+        mint: None,
+    });
+    create_step3(&app);
+    let b = app.global::<CreateBridge>();
+    assert_eq!(b.get_path_state(), 2, "another result");
+    let items = shown_items(&app);
+    let whole = (f32::MIN, f32::MAX);
+    let heading = top_where(&items, |t| {
+        !t.input && t.text == "Correct what mr names before the paths can be shown."
+    });
+    let failure = top_where(&items, |t| {
+        t.input && t.text == "mr: create refused (constructed)"
+    });
+    let [w1, w2] = tip_lines();
+    let t1 = warning_block("place 2 W1", &app, &items, whole, &w1, &mut failures);
+    let t2 = warning_block("place 2 W2", &app, &items, whole, &w2, &mut failures);
+    let note = tip_note("place 2", &app, &items, whole, &mut failures);
+    let details = closed_details_tops(&app);
+    if details.len() != 1 {
+        failures.push(format!("{} closed Show details, not 1", details.len()));
+    }
+    in_order(
+        "place 2",
+        &[
+            ("the heading", heading),
+            ("the failure line", failure),
+            ("W1", t1),
+            ("W2", t2),
+            ("the note", note),
+            ("Show details", details.first().copied()),
+        ],
+        &mut failures,
+    );
+    blocks_closed_and_open("place 2", &app, &mut failures);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_usage_warnings_on_screen() {
+    let mut failures = Vec::new();
+    let (sc, app) = app_at_100_with(ScriptedCreate {
+        path: None,
+        mint: Some(Fixed {
+            code: 2,
+            failure: "usage (constructed)",
+            warnings: &[TIP_W1, TIP_W2],
+        }),
+    });
+    create_step4(&app);
+    let b = app.global::<CreateBridge>();
+    sc.reply(Method::GetBlockchainInfo, tip_at(100));
+    press(&app, "Mint");
+    pump_until(&app, "the Mint", idle);
+    assert!(b.get_has_shown(), "a code 2 result: {}", b.get_job_text());
+    let items = shown_items(&app);
+    let whole = (f32::MIN, f32::MAX);
+    let usage = top_where(&items, |t| t.text == refugium_view::mr_panel::USAGE_TEXT);
+    let [w1, w2] = tip_lines();
+    let t1 = warning_block("place 4 W1", &app, &items, whole, &w1, &mut failures);
+    let t2 = warning_block("place 4 W2", &app, &items, whole, &w2, &mut failures);
+    let note = tip_note("place 4", &app, &items, whole, &mut failures);
+    let button = closed_details_tops(&app)
+        .into_iter()
+        .find(|y| usage.is_some_and(|u| *y > u));
+    in_order(
+        "place 4",
+        &[
+            ("the usage text", usage),
+            ("W1", t1),
+            ("W2", t2),
+            ("the note", note),
+            ("Show details", button),
+        ],
+        &mut failures,
+    );
+    blocks_closed_and_open("place 4", &app, &mut failures);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+// ---- W-38 (walk-2 PR 4 diagnosis): Tab direction after a Shift+Tab ----
+//
+// Omarchy's default `kb_options` hold `shift:both_capslock_cancel`, which gives
+// each Shift key a second level, Caps_Lock (type ALPHABETIC). On Wayland winit
+// 0.30.13 names a key from the xkb state as the compositor last set it
+// (`common/xkb/state.rs` `get_one_sym_raw`), and on a Shift release that state
+// still holds Shift: the release is named Caps_Lock, not Shift.
+// i-slint-backend-winit 1.18.1 maps a winit CapsLock to no Slint key (the
+// winit column of CapsLock in i-slint-common `key_codes.rs` is empty), so
+// `to_slint_key` gives "" and the release is dropped
+// (`winitwindowadapter.rs` "Failed to translate the key event"). Slint's
+// modifier state is built from Shift key events only (i-slint-core
+// `input.rs` `state_update`), so Shift stays held until the window loses
+// focus (`window.rs` `activation_changed`). `w38_event_stream_*` sends what
+// Slint receives on that keymap.
+
+/// Send one key event.
+fn w38_key(app: &AppWindow, pressed: bool, key: slint::platform::Key) {
+    let text: slint::SharedString = key.into();
+    app.window().dispatch_event(if pressed {
+        WindowEvent::KeyPressed { text }
+    } else {
+        WindowEvent::KeyReleased { text }
+    });
+    pump_once();
+    pump_once();
+}
+
+fn w38_focus(app: &AppWindow) -> String {
+    focused(app)
+        .map(|n| key_of(&n))
+        .unwrap_or_else(|e| format!("<{e}>"))
+}
+
+/// Tab `n` times; the stops reached.
+fn w38_tabs(app: &AppWindow, n: usize) -> Vec<String> {
+    (0..n)
+        .map(|_| {
+            w38_key(app, true, slint::platform::Key::Tab);
+            w38_key(app, false, slint::platform::Key::Tab);
+            w38_focus(app)
+        })
+        .collect()
+}
+
+/// A winit `ModifiersChanged` report of `state`, as the product's one filter
+/// passes it on (D24-E31 item 3): `modifiers::resync`, then two pumps.
+fn w38_mods(app: &AppWindow, state: ModifiersState) {
+    mr_gui::modifiers::resync(app.window(), state);
+    pump_once();
+    pump_once();
+}
+
+/// Backtab pressed and released; the stop reached.
+fn w38_backtab(app: &AppWindow) -> String {
+    w38_key(app, true, slint::platform::Key::Backtab);
+    w38_key(app, false, slint::platform::Key::Backtab);
+    w38_focus(app)
+}
+
+/// Shift+Tab as Slint receives it from winit, with the reports Wayland
+/// delivers (D24-E31 item 3): Shift's press, a report of Shift held, Tab
+/// pressed and released, Shift's release only when the keymap names it
+/// something Slint keeps (`release_arrives`), then a report of none held.
+fn w38_shift_tab(app: &AppWindow, release_arrives: bool) -> String {
+    use slint::platform::Key;
+    w38_key(app, true, Key::Shift);
+    w38_mods(app, ModifiersState::SHIFT);
+    w38_key(app, true, Key::Tab);
+    w38_key(app, false, Key::Tab);
+    if release_arrives {
+        w38_key(app, false, Key::Shift);
+    }
+    w38_mods(app, ModifiersState::empty());
+    w38_focus(app)
+}
+
+/// Create step 4 Minted at 1440 x 700, Tabbed to its eighth stop.
+fn w38_minted_at_stop_8() -> (AppWindow, Vec<String>) {
+    let app = minted_example();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 700.0));
+    pump_once();
+    let fwd = w38_tabs(&app, 8);
+    (app, fwd)
+}
+
+/// The top of the card digest's block: it moves when the page scrolls.
+fn w38_details_y(app: &AppWindow) -> f32 {
+    by_label(app, "7cd98b1f15bf0b1b").absolute_position().y
+}
+
+/// One wheel notch down over the page.
+fn w38_wheel_down(app: &AppWindow) {
+    app.window().dispatch_event(WindowEvent::PointerScrolled {
+        position: slint::LogicalPosition::new(800.0, 400.0),
+        delta_x: 0.0,
+        delta_y: -120.0,
+    });
+    pump_once();
+    pump_once();
+}
+
+/// W-38, Brian's hypothesis 1 and 2 (refuted): on Create step 4 Minted plain
+/// Tab from a fresh page walks forward through every stop to the bar, and
+/// Shift+Tab (Backtab) walks the same stops in reverse.
+#[test]
+fn w38_minted_tab_order_forward_and_mirrors_backtab() {
+    let app = minted_example();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 700.0));
+    pump_once();
+    let (fwd, _, _) = tab_until(&app, "Continue to Plate plan", 400).unwrap();
+    eprintln!("W-38 forward walk ({} stops): {fwd:#?}", fwd.len());
+    let mut back = Vec::new();
+    for _ in 1..fwd.len() {
+        common::press(app.window(), slint::platform::Key::Backtab);
+        pump_once();
+        pump_once();
+        back.push(focused(&app).map(|n| n.label).unwrap_or_default());
+    }
+    let mut expect: Vec<String> = fwd[..fwd.len() - 1].to_vec();
+    expect.reverse();
+    assert_eq!(back, expect, "Backtab is not the forward walk reversed");
+}
+
+/// W-38 control: with Shift's release delivered (a keymap without
+/// `shift:both_capslock_cancel`), Tab goes forward after a Shift+Tab and the
+/// wheel still scrolls the page down.
+#[test]
+fn w38_event_stream_release_delivered_tab_forward() {
+    let (app, fwd) = w38_minted_at_stop_8();
+    assert_eq!(w38_shift_tab(&app, true), fwd[6], "Shift+Tab from stop 8");
+    assert_eq!(
+        w38_tabs(&app, 1)[0],
+        fwd[7],
+        "the first Tab after Shift+Tab goes forward"
+    );
+    let before = w38_details_y(&app);
+    w38_wheel_down(&app);
+    assert!(
+        w38_details_y(&app) < before,
+        "the wheel did not scroll the page down"
+    );
+}
+
+/// W-38 (failed on 5699e02): the stream Slint receives on Omarchy's
+/// default keymap, where Shift's release is dropped. After one Shift+Tab,
+/// Tab must go forward, a second Shift press and release (also dropped)
+/// must not matter, and the wheel must still scroll the page down.
+#[test]
+fn w38_event_stream_shift_release_dropped_tab_forward() {
+    let (app, fwd) = w38_minted_at_stop_8();
+    let back = w38_shift_tab(&app, false);
+    eprintln!("W-38 after Shift+Tab (release dropped): {back}");
+    assert_eq!(back, fwd[6], "Shift+Tab from stop 8 goes to stop 7");
+    let after = w38_tabs(&app, 2);
+    eprintln!("W-38 two Tabs after: {after:#?}");
+    // Brian's check: press and release Shift alone (the release dropped too).
+    w38_key(&app, true, slint::platform::Key::Shift);
+    w38_mods(&app, ModifiersState::SHIFT);
+    w38_mods(&app, ModifiersState::empty());
+    let again = w38_tabs(&app, 1);
+    eprintln!("W-38 a Tab after pressing Shift again: {again:#?}");
+    let before = w38_details_y(&app);
+    w38_wheel_down(&app);
+    let moved = before - w38_details_y(&app);
+    eprintln!("W-38 one wheel notch down moved the page by {moved} px");
+    assert_eq!(
+        after[0], fwd[7],
+        "the first Tab after Shift+Tab goes forward"
+    );
+    assert!(moved > 0.0, "the wheel did not scroll the page down");
+}
+
+// ---- D24-E31 items 4 and 5: every modifier's dropped release, held keys kept ---
+
+/// `key` pressed, a report of `held`, then a report of none (its release
+/// dropped).
+fn w38_dropped(app: &AppWindow, key: slint::platform::Key, held: ModifiersState) {
+    w38_key(app, true, key);
+    w38_mods(app, held);
+    w38_mods(app, ModifiersState::empty());
+}
+
+#[test]
+fn w38_event_stream_shift_r_release_dropped_tab_forward() {
+    use slint::platform::Key;
+    let (app, fwd) = w38_minted_at_stop_8();
+    w38_key(&app, true, Key::ShiftR);
+    w38_mods(&app, ModifiersState::SHIFT);
+    assert_eq!(
+        w38_tabs(&app, 1)[0],
+        fwd[6],
+        "Tab with right Shift held goes back to stop 7"
+    );
+    w38_mods(&app, ModifiersState::empty());
+    assert_eq!(
+        w38_tabs(&app, 1)[0],
+        fwd[7],
+        "the first Tab after right Shift's dropped release goes forward"
+    );
+}
+
+#[test]
+fn w38_event_stream_ctrl_release_dropped_tab_forward() {
+    use slint::platform::Key;
+    let (app, fwd) = w38_minted_at_stop_8();
+    for (key, name) in [(Key::Control, "Ctrl"), (Key::ControlR, "right Ctrl")] {
+        assert_eq!(w38_backtab(&app), fwd[6], "Backtab to stop 7 ({name})");
+        w38_dropped(&app, key, ModifiersState::CONTROL);
+        assert_eq!(
+            w38_tabs(&app, 1)[0],
+            fwd[7],
+            "the first Tab after {name}'s dropped release goes forward"
+        );
+    }
+}
+
+#[test]
+fn w38_event_stream_alt_release_dropped_tab_forward() {
+    let (app, fwd) = w38_minted_at_stop_8();
+    assert_eq!(w38_backtab(&app), fwd[6], "Backtab to stop 7 (Alt)");
+    w38_dropped(&app, slint::platform::Key::Alt, ModifiersState::ALT);
+    assert_eq!(
+        w38_tabs(&app, 1)[0],
+        fwd[7],
+        "the first Tab after Alt's dropped release goes forward"
+    );
+}
+
+#[test]
+fn w38_event_stream_super_release_dropped_tab_forward() {
+    use slint::platform::Key;
+    let (app, fwd) = w38_minted_at_stop_8();
+    for (key, name) in [(Key::Meta, "Super"), (Key::MetaR, "right Super")] {
+        assert_eq!(w38_backtab(&app), fwd[6], "Backtab to stop 7 ({name})");
+        w38_dropped(&app, key, ModifiersState::SUPER);
+        assert_eq!(
+            w38_tabs(&app, 1)[0],
+            fwd[7],
+            "the first Tab after {name}'s dropped release goes forward"
+        );
+    }
+}
+
+#[test]
+fn w38_event_stream_held_modifier_kept() {
+    use slint::platform::Key;
+    let (s, c) = (ModifiersState::SHIFT, ModifiersState::CONTROL);
+    let (app, fwd) = w38_minted_at_stop_8();
+    // (a)
+    assert_eq!(w38_backtab(&app), fwd[6], "(a) Backtab to stop 7");
+    w38_mods(&app, s);
+    assert_eq!(
+        w38_tabs(&app, 1)[0],
+        fwd[7],
+        "(a) a report of Shift held presses nothing"
+    );
+    // (b)
+    w38_key(&app, true, Key::Shift);
+    w38_mods(&app, s);
+    assert_eq!(
+        w38_tabs(&app, 1)[0],
+        fwd[6],
+        "(b) Shift held: Tab goes backward"
+    );
+    // (c)
+    w38_key(&app, true, Key::Control);
+    w38_mods(&app, s | c);
+    assert_eq!(
+        w38_tabs(&app, 1)[0],
+        fwd[6],
+        "(c) Ctrl held: Tab moves nothing"
+    );
+    // (d)
+    w38_key(&app, false, Key::Control);
+    w38_mods(&app, s);
+    assert_eq!(
+        w38_tabs(&app, 1)[0],
+        fwd[5],
+        "(d) Shift still held after Ctrl's release"
+    );
+    // (e)
+    w38_mods(&app, s);
+    assert_eq!(
+        w38_tabs(&app, 1)[0],
+        fwd[4],
+        "(e) a second report of Shift held releases nothing"
+    );
+    // (f)
+    w38_mods(&app, ModifiersState::empty());
+    assert_eq!(
+        w38_tabs(&app, 1)[0],
+        fwd[5],
+        "(f) Shift's release dropped: Tab goes forward"
+    );
+}
+
+// ---- D24-E31, REQUIRED (b) and (c): every screen, Brian's Tab form ------------
+
+/// REQUIRED (b), R-3: `ViewRoute::ALL` is `ui/bridge.slint`'s `export enum
+/// Route`, each value once.
+#[test]
+fn route_all_is_the_ui_route_enum() {
+    let text = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("ui")
+            .join("bridge.slint"),
+    )
+    .unwrap();
+    let start = text.find("export enum Route {").expect("export enum Route") + 19;
+    let body = &text[start..start + text[start..].find('}').unwrap()];
+    let mut ui: Vec<String> = body
+        .lines()
+        .map(|l| l.split("//").next().unwrap_or("").trim())
+        .flat_map(|l| l.split(','))
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(|v| {
+            v.split('-')
+                .map(|w| {
+                    let mut c = w.chars();
+                    c.next()
+                        .map(|f| f.to_uppercase().chain(c).collect::<String>())
+                        .unwrap_or_default()
+                })
+                .collect::<String>()
+        })
+        .collect();
+    let mut all: Vec<String> = ViewRoute::ALL
+        .iter()
+        .map(|r| format!("{:?}", shell::to_ui(*r)))
+        .collect();
+    let n = all.len();
+    all.sort();
+    all.dedup();
+    assert_eq!(all.len(), n, "each route once in ViewRoute::ALL");
+    ui.sort();
+    assert_eq!(all, ui, "ViewRoute::ALL against bridge.slint's Route");
+}
+
+/// Brian's Tab form on `r`'s screen, from a fresh window (R-1 to R-3):
+/// the focused stop asserted after every key; the keys run.
+fn w38_tab_form(r: ViewRoute) -> String {
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    to_start(&app);
+    if r.needs_profile() {
+        app.invoke_open_profile(0);
+        pump_once();
+    }
+    app.global::<ShellBridge>().invoke_navigate(shell::to_ui(r));
+    pump_until(&app, "the screen's calls", idle);
+    pump_once();
+    assert_eq!(route(&app), shell::to_ui(r), "{r:?}: the route shown");
+    let all = stops(&app);
+    let n = all.len();
+    let done = |line: String| {
+        app.hide().unwrap();
+        line
+    };
+    // OP-2 (A): a one-stop screen is reported, no key pressed.
+    if n == 1 {
+        assert_eq!(all[0].label, "Back to start", "{r:?}: its one stop");
+        return done(format!("{r:?}: 1 stop, no Tab order to test"));
+    }
+    assert!(n >= 2, "{r:?}: {n} focus stops, not >= 2");
+    assert!(
+        focused(&app).is_err(),
+        "{r:?}: a stop is focused as the screen opens"
+    );
+    let mut seen: Vec<String> = Vec::new();
+    // One Tab; the stop reached is none of `seen`.
+    let tab = |line: &str, seen: &mut Vec<String>| {
+        w38_tabs(&app, 1);
+        let f = w38_focus(&app);
+        assert!(!f.starts_with('<'), "{r:?}: {line}: {f}");
+        for (i, s) in seen.iter().enumerate() {
+            assert_ne!(&f, s, "{r:?}: {line}: stop {} again", i + 1);
+        }
+        seen.push(f);
+    };
+    tab("0. Tab -> stop 1", &mut seen);
+    tab("1. Tab -> stop 2", &mut seen);
+    if n == 2 {
+        return done(format!("{r:?}: key 1: 2 stops"));
+    }
+    tab("2. Tab -> stop 3", &mut seen);
+    assert_eq!(
+        w38_shift_tab(&app, false),
+        seen[1],
+        "{r:?}: 3. Shift+Tab -> stop 2"
+    );
+    w38_tabs(&app, 1);
+    assert_eq!(w38_focus(&app), seen[2], "{r:?}: 4. Tab -> stop 3");
+    if n == 3 {
+        return done(format!("{r:?}: keys 1 to 4: 3 stops"));
+    }
+    tab("5. Tab -> stop 4", &mut seen);
+    done(format!("{r:?}: keys 1 to 5"))
+}
+
+/// REQUIRED (b) and (c): on every screen of `ViewRoute::ALL`, Brian's Tab
+/// form through the product's release-synthesis path (`w38_shift_tab(_,
+/// false)`: Shift's release dropped, the reports resynced).
+#[test]
+fn w38_every_screen_shift_tab_back_one_forward_one() {
+    let report: Vec<String> = ViewRoute::ALL.into_iter().map(w38_tab_form).collect();
+    eprintln!("{}", report.join("\n"));
+}
+
+// ---- whole-diff r1 M-3: a report that agrees changes no text, fires no control -
+
+/// Tab until the focused stop's label begins `label` (at most 80 Tabs).
+fn w38_tab_to(app: &AppWindow, label: &str) -> common::Node {
+    for _ in 0..80 {
+        w38_tabs(app, 1);
+        if let Ok(n) = focused(app)
+            && n.label.starts_with(label)
+        {
+            return n;
+        }
+    }
+    panic!("no stop {label:?} within 80 Tabs");
+}
+
+/// UI §5.5 "Modifier keys": a report that agrees with Refugium's state
+/// changes nothing the holder sees: with seat 0's key field focused, the
+/// redundant `KeyReleased` events `resync` delivers change no text; with
+/// step 3's "Show details" focused, they fire no control; neither moves
+/// focus (whole-diff r1 M-3).
+#[test]
+fn w38_resync_changes_no_text_and_fires_no_control() {
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    create_step3(&app);
+    let b = app.global::<CreateBridge>();
+    b.invoke_edit_key(0, REC0.into());
+    pump_once();
+    let key0 = || {
+        slint::Model::row_data(&b.get_seats(), 0)
+            .map(|s| s.key.to_string())
+            .unwrap_or_default()
+    };
+    assert_eq!(key0(), REC0, "seat 0's key field holds REC0");
+    // The key field.
+    let field = w38_tab_to(&app, "Key record");
+    assert_eq!(field.role, AccessibleRole::TextInput, "{field:?}");
+    let at = w38_focus(&app);
+    for state in [
+        ModifiersState::empty(),
+        ModifiersState::SHIFT,
+        ModifiersState::empty(),
+    ] {
+        w38_mods(&app, state);
+    }
+    assert_eq!(key0(), REC0, "a report that agrees changes no text");
+    assert_eq!(
+        w38_focus(&app),
+        at,
+        "a report moves no focus (the key field)"
+    );
+    // A control.
+    w38_tab_to(&app, "Show details");
+    let open = b.get_step3_details_open();
+    let at = w38_focus(&app);
+    for state in [
+        ModifiersState::empty(),
+        ModifiersState::SHIFT,
+        ModifiersState::empty(),
+    ] {
+        w38_mods(&app, state);
+    }
+    assert_eq!(
+        b.get_step3_details_open(),
+        open,
+        "a report that agrees fires no control (Show details)"
+    );
+    assert_eq!(
+        route(&app),
+        Route::CreateSetup,
+        "a report fires no control (the route)"
+    );
+    assert_eq!(
+        w38_focus(&app),
+        at,
+        "a report moves no focus (Show details)"
+    );
 }

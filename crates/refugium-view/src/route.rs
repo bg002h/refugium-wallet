@@ -47,6 +47,28 @@ pub enum Route {
 }
 
 impl Route {
+    /// Every route, in declaration order: the app's own screen list (UI
+    /// D24-E31's Tab rows, REQUIRED (b)).
+    pub const ALL: [Route; 17] = [
+        Route::Start,
+        Route::Overview,
+        Route::Receive,
+        Route::Epochs,
+        Route::Setups,
+        Route::PlatesKits,
+        Route::Signers,
+        Route::RecoveryManual,
+        Route::CreateWizard,
+        Route::OpenFromPlates,
+        Route::ReportCompromise,
+        Route::Node,
+        Route::CreateSetup,
+        Route::Restore,
+        Route::Balance,
+        Route::RoundReceive,
+        Route::Send,
+    ];
+
     /// The sidebar, in the spec's order (UI §6).
     pub const SIDEBAR: [Route; 7] = [
         Route::Overview,

@@ -148,15 +148,23 @@ for name, text in (("round_screens_selectable_blocks", screens),
     check(re.search(rf"\bfn {name}\(", text) is not None, f"tree: test fn `{name}` exists")
 check("fn expected_blocks(" in screens and "const LOOKS_S5B: &[Look]" in screens
       and '"create-warning",' in screens, "tree: `expected_blocks`, `LOOKS_S5B` and its `create-warning` row exist")
-check(re.search(r"PathLine::Paths \{\n\s+line,\n\s+panel,\n\s+legend,\n\s+\}", view) is not None,
+check(re.search(r"PathLine::Paths \{\n\s+line,\n\s+panel,\n\s+legend,\n\s+warnings,\n\s+\}", view) is not None,
       "tree: `step3_path_line_panel` names every field of `PathLine::Paths`")
-check(re.search(r"    /// Code 2, the failure line `mr: <message>`.\n    Usage\(&'static str\),", view)
-      is not None, "tree: the test's `Fake::Usage` prints only its failure line")
+check(re.search(r"    /// Code 2: the warning line `warning: a constructed usage warning`, then the failure line `mr: <message>`.\n    Usage\(&'static str\),", view)
+      is not None, "tree: the test's `Fake::Usage` prints a `warning: ` line, then its failure line")
+WRITTEN = ("create_step3_warnings_above_details", "create_refused_warnings_above_details",
+           "create_tip_note_under_last_tip_warning", "create_step3_warnings_on_screen",
+           "create_refused_warnings_on_screen", "create_remint_refused_warnings_on_screen",
+           "create_step3_other_warnings_on_screen", "create_usage_warnings_on_screen")
 for row in ("create_step3_warnings_above_details", "create_step3_warnings_on_screen",
             "create_refused_warnings_above_details", "create_refused_warnings_on_screen",
             "create_remint_refused_warnings_on_screen", "create_step3_other_warnings_on_screen",
             "create_usage_warnings_on_screen", "create_tip_note_under_last_tip_warning"):
-    check(row not in screens and row not in view, f"tree: new row `{row}` not yet written")
+    # Each row flips at the RED commit that writes it (plan "Spec checks the build flips").
+    if row in WRITTEN:
+        check(re.search(rf"\bfn {row}\(\)", screens + view) is not None, f"tree: new row `{row}` written")
+    else:
+        check(row not in screens and row not in view, f"tree: new row `{row}` not yet written")
 
 # ---- the spec -----------------------------------------------------------------------
 spec = open(SPEC).read()
@@ -241,12 +249,23 @@ if FOLLOWUPS is None:
     sys.exit(1 if fails else 0)
 fu = open(FOLLOWUPS).read()
 bi = re.search(r"## d24-e35-build-impact\n(.*?)\n## ", fu, re.S)
-check(bi is not None and "- Status: owed-to-build" in bi.group(1),
-      "FOLLOWUPS d24-e35-build-impact exists, owed-to-build")
+# Flipped at the build's S5 (plan "Spec checks the build flips").
+check(bi is not None and re.search(r"- Status: closed \(each item below by its GREEN commit, build PR #\d+\)",
+                                   bi.group(1)) is not None,
+      "FOLLOWUPS d24-e35-build-impact exists, closed by the build")
+
+
+def green_sha(sha):
+    """Whether `sha` is an ancestor of HEAD whose subject begins "GREEN("."""
+    anc = subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"], capture_output=True)
+    subj = subprocess.run(["git", "log", "-1", "--format=%s", sha], capture_output=True, text=True)
+    return anc.returncode == 0 and subj.stdout.startswith("GREEN(")
+
+
 for n in range(1, 9):
-    check(bi is not None and re.search(rf"\n- {n} \[D24-E35 \({'c' if n == 7 else 'a'}\)[^\]]*\] \(owed-to-build[,)]",
-                                       bi.group(1)) is not None,
-          f"FOLLOWUPS d24-e35-build-impact item {n} owed-to-build")
+    m = bi and re.search(rf"\n- {n} \[D24-E35 \({'c' if n == 7 else 'a'}\)[^\]]*\] \((closed \(([0-9a-f]{{7,40}})\))[,)]",
+                         bi.group(1))
+    check(bool(m) and green_sha(m.group(2)), f"FOLLOWUPS d24-e35-build-impact item {n} closed by a GREEN commit")
 pv = re.search(r"## walk2-fix-provisional\n(.*?)\n## ", fu, re.S)
 for p in ("P-25", "P-26", "P-27"):
     check(pv is not None and f"\n- {p} [D24-E35 (a)] (owed-to-brian): " in pv.group(1),

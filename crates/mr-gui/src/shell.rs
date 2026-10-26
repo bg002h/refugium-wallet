@@ -14,6 +14,7 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::clipboard::SystemClipboard;
 use crate::clock::MonotonicClock;
+use crate::create_round::CreateHandle;
 use crate::node_screen::{self, NodeFactory, NodeHandle};
 use crate::restore_round::RestoreHandle;
 use crate::ui::{self, AppWindow, NodeBridge, ProfileItem, ShellBridge};
@@ -50,6 +51,8 @@ pub struct Installed {
     pub node: NodeHandle,
     /// The round's Restore.
     pub restore: RestoreHandle,
+    /// The round's Create (its `CreateApi` seam, D24-E35 items 5 and 6).
+    pub create: CreateHandle,
 }
 
 /// [`install`], also giving the session's node and Restore.
@@ -92,7 +95,7 @@ pub fn install_round(
     wizard::install(app, &view);
     round_fields::install(app, Rc::new(SystemClipboard::default()));
     let node = node_screen::install(app, &view, node, clock.clone());
-    create_round::install(app, node.clone());
+    let create = create_round::install(app, node.clone());
     let restore = restore_round::install(app, node.clone(), clock.clone());
     balance_round::install(app, node.clone(), restore.clone(), clock);
     refresh(app, &view.borrow());
@@ -100,6 +103,7 @@ pub fn install_round(
         view,
         node,
         restore,
+        create,
     }
 }
 

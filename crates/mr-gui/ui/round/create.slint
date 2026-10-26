@@ -152,6 +152,13 @@ export struct CrRail {
     reason: string,
 }
 
+// One of mr's warning lines shown outside a "Show details" [D24-E35 (a)],
+// and whether the tip note stands directly under it [D24-E35 (c)].
+export struct CrWarning {
+    text: string,
+    note: bool,
+}
+
 export global CreateBridge {
     // The rail and the step shown.
     in property <[CrRail]> rail;
@@ -217,6 +224,9 @@ export global CreateBridge {
     in property <string> path-text;
     in property <[string]> path-lead;
     in property <PanelView> path-panel;
+    // The path call's warning lines above step 3's "Show details" (path
+    // states 1 and 2; empty otherwise) [D24-E35 (a)].
+    in property <[CrWarning]> path-warnings;
     // Step 4.
     in property <bool> mint-enabled;
     in property <string> mint-reason;
@@ -238,6 +248,8 @@ export global CreateBridge {
     in property <[string]> shown-lead;
     in property <string> shown-reason;
     in property <PanelView> shown-panel;
+    // The shown result's warning lines above its "Show details" [D24-E35 (a)].
+    in property <[CrWarning]> shown-warnings;
     in property <bool> minted;
     in property <string> set-id;
     in property <string> digest;
@@ -258,7 +270,7 @@ export global CreateBridge {
     in property <string> set-line;
     in property <string> who-can-spend;
     in property <[string]> todos;
-    in property <[string]> warnings;
+    in property <[CrWarning]> warnings;
     in property <string> keep-copy-text;
     in property <string> saved-to;
     in property <[string]> placeholder-legend;
@@ -271,6 +283,11 @@ export global CreateBridge {
     in property <string> refused-heading;
     in property <[string]> refused-lead;
     in property <PanelView> refused-panel;
+    // "This Mint was refused"'s warning lines above its "Show details"
+    // [D24-E35 (a)].
+    in property <[CrWarning]> refused-warnings;
+    // The note under the last tip warning at each place [D24-E35 (c)].
+    in property <string> tip-note;
     // Step 5.
     in property <[string]> checklist;
     // The same lines, joined with line breaks: one selectable block (D24-E30).
@@ -1021,6 +1038,14 @@ component Step3 inherits VerticalLayout {
         // line it printed, with Create's legend lines (D24-E29).
         if CreateBridge.path-state == 1 || CreateBridge.path-state == 2: VerticalLayout {
             spacing: 10px;
+            // The call's warning lines above the button (§4.1.1 "Warnings
+            // above the fold" [D24-E35 (a)], P-25), the note under the last
+            // tip warning [D24-E35 (c)], P-28.
+            for w in CreateBridge.path-warnings: VerticalLayout {
+                spacing: 8px;
+                create-path-warning := SelectableNotice { text: w.text; }
+                if w.note: create-path-tip-note := Muted { text: CreateBridge.tip-note; }
+            }
             DetailsButton {
                 open: CreateBridge.step3-details-open;
                 toggled => { CreateBridge.toggle-details("step3"); }
@@ -1196,7 +1221,12 @@ component MintedSection inherits VerticalLayout {
         font-size: Theme.body-size;
         spoken: "To do: " + t;
     }
-    for w in CreateBridge.warnings: create-warning := SelectableNotice { text: w; }
+    // Item 5's lines, the tip note under the last tip warning [D24-E35 (c)].
+    for w in CreateBridge.warnings: VerticalLayout {
+        spacing: 8px;
+        create-warning := SelectableNotice { text: w.text; }
+        if w.note: create-minted-tip-note := Muted { text: CreateBridge.tip-note; }
+    }
     SectionTitle { text: "Keep a copy"; }
     Text {
         text: CreateBridge.keep-copy-text;
@@ -1277,6 +1307,12 @@ component Step4 inherits VerticalLayout {
             if CreateBridge.mint-lead != "": create-mint-lead := SelectableNotice { text: CreateBridge.mint-lead; }
             for l in CreateBridge.shown-lead: create-shown-lead := SelectableNotice { text: l; }
             if CreateBridge.shown-reason != "": Muted { text: CreateBridge.shown-reason; }
+            // Its warning lines and the tip note [D24-E35 (a), (c)].
+            for w in CreateBridge.shown-warnings: VerticalLayout {
+                spacing: 8px;
+                create-shown-warning := SelectableNotice { text: w.text; }
+                if w.note: create-shown-tip-note := Muted { text: CreateBridge.tip-note; }
+            }
             DetailsButton {
                 open: CreateBridge.result-details-open;
                 toggled => { CreateBridge.toggle-details("result"); }
@@ -1291,6 +1327,12 @@ component Step4 inherits VerticalLayout {
             if CreateBridge.refused-mint-lead != "": create-refused-mint-lead := SelectableNotice { text: CreateBridge.refused-mint-lead; }
             for l in CreateBridge.refused-lead: create-refused-lead := SelectableNotice { text: l; }
             if CreateBridge.refused-reason != "": Muted { text: CreateBridge.refused-reason; }
+            // Its warning lines and the tip note [D24-E35 (a), (c)].
+            for w in CreateBridge.refused-warnings: VerticalLayout {
+                spacing: 8px;
+                create-refused-warning := SelectableNotice { text: w.text; }
+                if w.note: create-refused-tip-note := Muted { text: CreateBridge.tip-note; }
+            }
             DetailsButton {
                 open: CreateBridge.refused-details-open;
                 toggled => { CreateBridge.toggle-details("refused"); }

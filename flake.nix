@@ -256,7 +256,7 @@
               </fontconfig>
             '';
           in pkgs.mkShell {
-            nativeBuildInputs = [ toolchain pkgs.pkg-config pkgs.cargo-nextest pkgs.xorg-server ];
+            nativeBuildInputs = [ toolchain pkgs.pkg-config pkgs.cargo-nextest pkgs.xorg-server pkgs.xdotool ];
             buildInputs = [ pkgs.fontconfig pkgs.freetype ];
             LD_LIBRARY_PATH = lib.makeLibraryPath runtimeLibs;
             __EGL_VENDOR_LIBRARY_FILENAMES = "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
@@ -267,6 +267,8 @@
             # femtovg renderer to have drawn, not just the software fallback.
             REFUGIUM_XVFB_EXPECT_FEMTOVG = "1";
             XKB_CONFIG_ROOT = "${pkgs.xkeyboard_config}/share/X11/xkb";
+            # scripts/w38-xvfb-diag.sh's real X11 key events (UI D24-E31 item 6).
+            W38_XDOTOOL = "${pkgs.xdotool}/bin/xdotool";
           };
       };
     };

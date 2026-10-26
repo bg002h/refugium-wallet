@@ -14,6 +14,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
 use refugium_node::node::{Node, SystemClock};
+use refugium_view::create::warnings::WarningLine;
 use refugium_view::create::{
     self, Consent, CreateApi, CreateModel, Disclosure, HeirCard, Level, MintCall, MintDone,
     PathDone, PathLine, RailStatus, RealApi, Role, RowId, SaveResult, SlotTable,
@@ -27,7 +28,8 @@ use crate::round_fields::panel_view;
 use crate::ui::RoundBridge;
 use crate::ui::{
     AppWindow, CrCardLine, CrChoice, CrConsent, CrFirstWord, CrGlanceRow, CrKit, CrLetter,
-    CrPreset, CrRail, CrRow, CrSeat, CrSeedChoice, CrSummaryRow, CrTile, CreateBridge, PanelView,
+    CrPreset, CrRail, CrRow, CrSeat, CrSeedChoice, CrSummaryRow, CrTile, CrWarning, CreateBridge,
+    PanelView,
 };
 use crate::{diag, worker};
 
@@ -63,6 +65,20 @@ struct Ctl {
 
 type Shared = Rc<RefCell<Ctl>>;
 
+/// The round's Create, as [`install`] leaves it (D24-E35 items 5 and 6).
+#[derive(Clone)]
+pub struct CreateHandle {
+    ctl: Shared,
+}
+
+impl CreateHandle {
+    /// The `CreateApi` the round's path calls and Mints go through: tests
+    /// give a scripted `CreateApi`; the app keeps `RealApi`.
+    pub fn set_api(&self, api: Arc<dyn CreateApi>) {
+        self.ctl.borrow_mut().api = api;
+    }
+}
+
 /// The home directory the save dialog starts in.
 fn home_dir() -> PathBuf {
     std::env::home_dir().unwrap_or_default()
@@ -70,7 +86,7 @@ fn home_dir() -> PathBuf {
 
 /// Install the round's Create on the window, over the session's node.
 /// Makes no call.
-pub fn install(app: &AppWindow, node: NodeHandle) {
+pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     let (mint_tx, mint_rx) = channel();
     let (path_tx, path_rx) = channel();
     let rows = Rc::new(VecModel::default());
@@ -408,6 +424,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) {
         refresh(&app, &c);
     }));
     refresh(app, &ctl);
+    CreateHandle { ctl }
 }
 
 /// Whether steps 1 to 3's inputs may be edited now (D23-3 STOP 8: not
@@ -598,6 +615,19 @@ fn block<S: AsRef<str>>(lines: &[S]) -> SharedString {
         .into()
 }
 
+/// mr's warning lines shown outside a "Show details" [D24-E35 (a)], each
+/// with whether the tip note stands under it [D24-E35 (c)].
+fn warning_rows(lines: &[WarningLine]) -> ModelRc<CrWarning> {
+    let v: Vec<CrWarning> = lines
+        .iter()
+        .map(|w| CrWarning {
+            text: w.text.as_str().into(),
+            note: w.tip_note,
+        })
+        .collect();
+    ModelRc::new(VecModel::from(v))
+}
+
 fn strings<S: AsRef<str>>(v: &[S]) -> ModelRc<SharedString> {
     let v: Vec<SharedString> = v.iter().map(|s| s.as_ref().into()).collect();
     ModelRc::new(VecModel::from(v))
@@ -605,6 +635,7 @@ fn strings<S: AsRef<str>>(v: &[S]) -> ModelRc<SharedString> {
 
 /// The texts set once.
 fn set_texts(b: &CreateBridge) {
+    b.set_tip_note(create::TIP_NOTE.into());
     b.set_steps_reason(create::STEPS_6_TO_9_REASON.into());
     b.set_rail_note(create::RAIL_NOTE.into());
     b.set_key_record_text(create::KEY_RECORD_TEXT.into());
@@ -965,6 +996,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
                 b.set_path_heading(SharedString::new());
                 b.set_path_text(t.into());
                 b.set_path_lead(strings::<&str>(&[]));
+                b.set_path_warnings(warning_rows(&[]));
                 draw_panel(&mut drawn.path, None, LegendContext::Create, |p| {
                     b.set_path_panel(p);
                 });
@@ -972,20 +1004,32 @@ fn refresh(app: &AppWindow, c: &Shared) {
             // D24-E20: mr's line stays in `path-text` (no element draws it
             // outside the panel); the panel is under step 3's "Show
             // details", with Create's legend (D24-E29).
-            PathLine::Paths { line, panel, .. } => {
+            PathLine::Paths {
+                line,
+                panel,
+                warnings,
+                ..
+            } => {
                 b.set_path_state(1);
                 b.set_path_heading(SharedString::new());
                 b.set_path_text(line.into());
                 b.set_path_lead(strings::<&str>(&[]));
+                b.set_path_warnings(warning_rows(&warnings));
                 draw_panel(&mut drawn.path, Some(&panel), LegendContext::Create, |p| {
                     b.set_path_panel(p)
                 });
             }
-            PathLine::Other { heading, shown, .. } => {
+            PathLine::Other {
+                heading,
+                shown,
+                warnings,
+                ..
+            } => {
                 b.set_path_state(2);
                 b.set_path_heading(heading.into());
                 b.set_path_text(SharedString::new());
                 b.set_path_lead(strings(shown.lead()));
+                b.set_path_warnings(warning_rows(&warnings));
                 draw_panel(
                     &mut drawn.path,
                     Some(shown.panel()),
@@ -1065,6 +1109,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
         b.set_has_shown(shown.is_some());
         b.set_mint_lead(mint_lead.as_ref().map_or("", |l| l.text.as_str()).into());
         b.set_shown_lead(lead(shown));
+        b.set_shown_warnings(warning_rows(&m.shown_warnings()));
         b.set_shown_reason(
             mint_lead
                 .as_ref()
@@ -1093,7 +1138,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
         b.set_set_line(minted.map_or("", |v| v.set_line.as_str()).into());
         b.set_who_can_spend(block(minted.map_or(&[][..], |v| &v.who_can_spend)));
         b.set_todos(strings(&m.todo()));
-        b.set_warnings(strings(minted.map_or(&[][..], |v| &v.warnings)));
+        b.set_warnings(warning_rows(minted.map_or(&[][..], |v| &v.warnings)));
         b.set_saved_to(m.saved_to().unwrap_or_default().into());
         b.set_placeholder_legend(strings(minted.map_or(&[][..], |v| &v.placeholders)));
         b.set_minted_count(i32::try_from(m.mints_minted()).unwrap_or(i32::MAX));
@@ -1109,6 +1154,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
         b.set_has_refused(refused.is_some());
         b.set_refused_mint_lead(refused_lead.as_ref().map_or("", |l| l.text.as_str()).into());
         b.set_refused_lead(lead(refused));
+        b.set_refused_warnings(warning_rows(&m.refused_warnings()));
         b.set_refused_reason(
             refused_lead
                 .as_ref()

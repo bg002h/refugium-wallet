@@ -22,6 +22,7 @@ use refugium_node::core::{Failure, Method};
 use refugium_node::fake::{Event, ScriptedCore};
 use refugium_node::job::{JobKind, JobRun};
 use refugium_node::node::{Clock, Network, Node, NodeState, Tip};
+use refugium_view::create::warnings::{self, WarningLine};
 use refugium_view::create::{
     self, Consent, CreateApi, CreateModel, HeirCard, Level, PathLine, Role, RowId, SaveResult,
     SlotTable,
@@ -51,6 +52,23 @@ const TIP: Tip = Tip {
 const SS1: &str = "@1=[9a6a2580/270028h/1h/1h]tpubDCCa6we38HRkbQDvVVhC9dmXUnkV1W2NUrLw6otfULi1m1QmtPrrTDQbqUhLXc1DPBWZB8tzUJ6CeSCchtkvMNSnc2RrYBKrXCRmxVSTmkn";
 const SS2: &str = "@2=[8c7e2500/270028h/1h/2h]tpubDCMDpeEUw9snGqp9eGbtRkCX88y2TYPJRJsRusqSMPMpA2HBWqZSXL1QUJVi8C5ifeNPTid625WdoHXcUnsfY7P31t8SA7eUkRQydUaNdAG";
 const SS3: &str = "@3=[5d388376/270028h/1h/3h]tpubDCNt3mHoq5qgbtSseWrgu9NZQugzxD6ptgjnvxQBhuMuE9RwxYurwnNPVeSKgR7ua28eH1cm2XmcmFff9QCtsKKHwBGJBdzk5zenfY52vaK";
+
+/// mr's first tip warning at a tip of height 100 and time 1,790,985,704,
+/// after its `warning: ` (mr-codec eddde265, PR 108's unit).
+const TIP_W1: &str = "tip height 100 and time 1,790,985,704 disagree by 2,222 days with this \
+release's anchor (height 0, 2020-09-01) extrapolated at 10 minutes per block, more than 180 days";
+/// mr's second tip warning at that tip, after its `warning: `.
+const TIP_W2: &str = "this release's anchor is 2,223 days old at this tip, which does not explain \
+a gap of 2,222 days: check `--height` and `--time` (`blocks` and `mediantime` in your node's \
+`bitcoin-cli getblockchaininfo`) or `--accept-tip`";
+
+/// mr's first `--same-seed` warning line at a Mint under its consent.
+const SS1_LINE: &str = "warning: seats @0 and @1 hold one seed (equal master fingerprints) inside \
+one `thresh`: one seed then supplies several of the signatures the path requires, so the quorum \
+is weaker than it looks";
+/// mr's second `--same-seed` warning line.
+const SS2_LINE: &str = "warning: seats @0 and @1 hold one seed (equal master fingerprints), which \
+alone meets the quorum 2 of @0, @1, @2: whoever holds that seed spends there with no other signer";
 
 /// UI §8.3's example card.
 const EXAMPLE_CARD: &str =
@@ -164,13 +182,20 @@ enum Fake {
     Code0None,
     /// Code 1, the failure line `mr: <message>`.
     Refused(&'static str),
-    /// Code 2, the failure line `mr: <message>`.
+    /// Code 2: the warning line `warning: a constructed usage warning`, then the failure line `mr: <message>`.
     Usage(&'static str),
     /// Code 0 with a card that is not the example's (another set id and digest).
     OtherCard,
     /// Code 0 with a card that has the example's set id but another digest and
     /// other strings (mr1: the own-wallet field and the horizon leave the set id).
     SameSetId,
+    /// Each of `warnings` as `warning: <entry>` (through `Report::warn`),
+    /// then the failure line `mr: <failure>`, with code 1 or 2 (R-7).
+    Warned {
+        code: u8,
+        failure: &'static str,
+        warnings: &'static [&'static str],
+    },
 }
 
 /// `api::create`, recorded; a queued `Fake` answers instead of mr.
@@ -215,10 +240,33 @@ impl CreateApi for Recorder {
                 report: Report::default(),
                 result: Err(MrFailure::fail(m)),
             },
-            Some(Fake::Usage(m)) => Outcome {
-                report: Report::default(),
-                result: Err(MrFailure::usage(m)),
-            },
+            Some(Fake::Usage(m)) => {
+                let mut report = Report::default();
+                report.warn("a constructed usage warning");
+                Outcome {
+                    report,
+                    result: Err(MrFailure::usage(m)),
+                }
+            }
+            Some(Fake::Warned {
+                code,
+                failure,
+                warnings,
+            }) => {
+                let mut report = Report::default();
+                for w in warnings {
+                    report.warn(*w);
+                }
+                let failure = match code {
+                    1 => MrFailure::fail(failure),
+                    2 => MrFailure::usage(failure),
+                    other => panic!("Fake::Warned takes code 1 or 2, not {other}"),
+                };
+                Outcome {
+                    report,
+                    result: Err(failure),
+                }
+            }
             Some(Fake::OtherCard) => Outcome {
                 report: Report::default(),
                 result: Ok((
@@ -1377,7 +1425,12 @@ fn step3_path_line_panel() {
             line,
             panel,
             legend,
+            warnings,
         } => {
+            assert!(
+                warnings.is_empty(),
+                "no warning line at 324,700: {warnings:?}"
+            );
             assert!(
                 line.starts_with("mr: create needs a key for every seat:"),
                 "{line}"
@@ -1403,6 +1456,348 @@ fn step3_path_line_panel() {
         }
         other => panic!("{other:?}"),
     }
+}
+
+// D24-E35 item 8: mr's first tip warning names its unit ("more than 180
+// days", mnemonic-refugium PR 108).
+#[test]
+fn mr_codec_tip_warning_days() {
+    let (node, _sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    open_step3(&mut m, &node, &api);
+    let PathLine::Paths { panel, .. } = m.path_line(&node) else {
+        panic!("{:?}", m.path_line(&node))
+    };
+    let lines: Vec<&str> = panel.lines().iter().map(|l| l.text.as_str()).collect();
+    assert_eq!(lines.len(), 6, "every line the call printed: {lines:?}");
+    assert_eq!(lines[3], format!("warning: {TIP_W1}"), "{lines:?}");
+    assert_eq!(lines[4], format!("warning: {TIP_W2}"), "{lines:?}");
+}
+
+// ---- D24-E35: warning lines above the fold, the note -----------------------
+
+/// The texts of `lines`.
+fn texts(lines: &[WarningLine]) -> Vec<String> {
+    lines.iter().map(|w| w.text.clone()).collect()
+}
+
+/// The `tip_note` flags of `lines`.
+fn notes(lines: &[WarningLine]) -> Vec<bool> {
+    lines.iter().map(|w| w.tip_note).collect()
+}
+
+/// `W1` and `W2` whole.
+fn tip_lines() -> Vec<String> {
+    vec![format!("warning: {TIP_W1}"), format!("warning: {TIP_W2}")]
+}
+
+/// The example's records swapped (row 1's refusal): seat 0 holds `REC1`
+/// without its `@1=`, seat 1 `REC0` without its `@0=`.
+fn swapped() -> CreateModel {
+    let mut m = example();
+    m.edit_key(0, REC1.trim_start_matches("@1="));
+    m.edit_key(1, REC0.trim_start_matches("@0="));
+    m
+}
+
+/// A tip of height 100 at the API spec's time.
+const TIP_100: Tip = Tip {
+    blocks: 100,
+    mediantime: TIP_TIME as u64,
+};
+
+const SET_END: &str = "slot 0 ends at epoch 7,610 (height 499,988,960, ≈ after the year 9999)";
+
+#[test]
+fn warning_lines_rules() {
+    let of = |out: &str, err: &str| -> Vec<(String, bool)> {
+        warnings::warning_lines(&Panel::new(out, "", err))
+            .into_iter()
+            .map(|w| (w.text, w.tip_note))
+            .collect()
+    };
+    let own = |v: &[(&str, bool)]| -> Vec<(String, bool)> {
+        v.iter().map(|(t, n)| ((*t).to_owned(), *n)).collect()
+    };
+    // (a) stdout's lines too, in the panel's order; the note on the tip line.
+    assert_eq!(
+        of(
+            "x\nwarning: in stdout\n",
+            "warning: tip height 1 and time 2 disagree by 3 days\nmr: refused (constructed)\n"
+        ),
+        own(&[
+            ("warning: in stdout", false),
+            ("warning: tip height 1 and time 2 disagree by 3 days", true)
+        ]),
+        "(a)"
+    );
+    // (b) the set-end line dropped; the note on the last tip line only.
+    let w1 = format!("warning: {TIP_W1}");
+    let w2 = format!("warning: {TIP_W2}");
+    let err = format!(
+        "{w1}\n{w2}\nwarning: {SET_END}\nwarning: seats @0 and @1 hold one seed (constructed)\n"
+    );
+    assert_eq!(
+        of("", &err),
+        own(&[
+            (&w1, false),
+            (&w2, true),
+            (
+                "warning: seats @0 and @1 hold one seed (constructed)",
+                false
+            )
+        ]),
+        "(b)"
+    );
+    // (c) the tip's-time line is a tip warning.
+    let c = "warning: the tip's time is 3 days before this release's anchor (2020-09-01): check \
+             `--time`";
+    assert_eq!(of("", c), own(&[(c, true)]), "(c)");
+    // (d) `warning: ` not at the line's start: no warning line.
+    assert_eq!(
+        of(
+            "",
+            "mr: warning: tip height 1\n note: warning: tip height 1\n warning: tip height 1"
+        ),
+        own(&[]),
+        "(d)"
+    );
+    // (e) "tip height" elsewhere in the line: not a tip warning.
+    let e = "warning: a constructed warning about the tip height 100";
+    assert_eq!(of("", e), own(&[(e, false)]), "(e)");
+    // (f) nothing.
+    assert_eq!(of("", ""), own(&[]), "(f)");
+    for t in [
+        "warning: tip height 1",
+        "warning: the tip's time is 3 days",
+        "warning: this release's anchor is 9 days old",
+    ] {
+        assert!(warnings::is_tip_warning(t), "a tip warning: {t}");
+    }
+    for t in [
+        "warning: tip heights 1",
+        "warning: a tip height 1",
+        "warning: this release's anchors",
+    ] {
+        assert!(!warnings::is_tip_warning(t), "not a tip warning: {t}");
+    }
+}
+
+#[test]
+fn create_step3_warnings_above_details() {
+    // (i) place 1 at a tip of height 100 (real mr).
+    let (node, _sc) = connected(100);
+    let api = Recorder::default();
+    let mut m = example();
+    open_step3(&mut m, &node, &api);
+    match m.path_line(&node) {
+        PathLine::Paths {
+            warnings, panel, ..
+        } => {
+            assert_eq!(texts(&warnings), tip_lines(), "(i) mr's two tip warnings");
+            let lines: Vec<String> = panel.lines().iter().map(|l| l.text.clone()).collect();
+            assert_eq!(lines.len(), 6, "(i) the panel keeps every line: {lines:?}");
+            for w in tip_lines() {
+                assert!(lines.contains(&w), "(i) the panel keeps {w:?}");
+            }
+        }
+        other => panic!("(i) {other:?}"),
+    }
+    // (ii) at 324,700: none.
+    let (node, _sc) = connected(TIP.blocks);
+    let mut m = example();
+    open_step3(&mut m, &node, &api);
+    match m.path_line(&node) {
+        PathLine::Paths { warnings, .. } => assert!(warnings.is_empty(), "(ii) {warnings:?}"),
+        other => panic!("(ii) {other:?}"),
+    }
+    // (iii) place 2: a constructed code 1 with a set-end line and one other.
+    let mut m = example();
+    api.fake(Fake::Warned {
+        code: 1,
+        failure: "create refused (constructed)",
+        warnings: &[SET_END, "a constructed warning"],
+    });
+    open_step3(&mut m, &node, &api);
+    match m.path_line(&node) {
+        PathLine::Other { warnings, .. } => assert_eq!(
+            texts(&warnings),
+            ["warning: a constructed warning"],
+            "(iii) the set-end line given only in the panel"
+        ),
+        other => panic!("(iii) {other:?}"),
+    }
+}
+
+#[test]
+fn create_refused_warnings_above_details() {
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    // (i) place 3: row 1's refusal at a tip of height 100.
+    let mut m = swapped();
+    mint_at(&mut m, &mut node, &sc, &api, TIP_100);
+    let shown = m.mint_shown().expect("(i) refused");
+    assert_eq!(shown.state(), CallState::Refused, "(i)");
+    let lead = create::refusal::lead_of(&m, shown).expect("(i) a lead");
+    assert!(
+        lead.text.starts_with(
+            "mr refused to mint this card. Owner, Heir: the key record is not at the seat's path."
+        ),
+        "(i) {}",
+        lead.text
+    );
+    assert_eq!(texts(&m.shown_warnings()), tip_lines(), "(i)");
+    assert!(m.refused_warnings().is_empty(), "(iv) after (i)");
+    // (iv) a step 1 change clears them with the result.
+    assert!(m.choose_preset("2of3-heir"));
+    assert!(m.shown_warnings().is_empty(), "(iv) cleared by step 1");
+    // (ii) at 324,700: none.
+    let mut m = swapped();
+    mint(&mut m, &mut node, &sc, &api);
+    assert_eq!(m.mint_shown().map(Shown::state), Some(CallState::Refused));
+    assert!(
+        m.shown_warnings().is_empty(),
+        "(ii) {:?}",
+        m.shown_warnings()
+    );
+    assert!(m.refused_warnings().is_empty(), "(iv) after (ii)");
+    // (iii) place 4: a code 2 result whose panel holds a warning line.
+    let mut m = example();
+    api.fake(Fake::Usage("usage (constructed)"));
+    mint(&mut m, &mut node, &sc, &api);
+    assert_eq!(m.mint_shown().map(Shown::state), Some(CallState::Usage));
+    assert_eq!(
+        texts(&m.shown_warnings()),
+        ["warning: a constructed usage warning"],
+        "(iii)"
+    );
+    assert!(m.refused_warnings().is_empty(), "(iv) after (iii)");
+}
+
+#[test]
+fn create_tip_note_under_last_tip_warning() {
+    const TWO: &[&str] = &[TIP_W1, TIP_W2];
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    // Place 1.
+    let mut m = example();
+    open_step3(&mut m, &node, &api);
+    let PathLine::Paths {
+        warnings, panel, ..
+    } = m.path_line(&node)
+    else {
+        panic!("place 1: {:?}", m.path_line(&node))
+    };
+    assert_eq!(notes(&warnings), [false, true], "place 1");
+    let place1_panel = panel;
+    // Place 2.
+    let mut m = example();
+    api.fake(Fake::Warned {
+        code: 1,
+        failure: "create refused (constructed)",
+        warnings: TWO,
+    });
+    open_step3(&mut m, &node, &api);
+    let PathLine::Other { warnings, .. } = m.path_line(&node) else {
+        panic!("place 2: {:?}", m.path_line(&node))
+    };
+    assert_eq!(notes(&warnings), [false, true], "place 2");
+    // Place 3.
+    let mut m = swapped();
+    mint_at(&mut m, &mut node, &sc, &api, TIP_100);
+    assert_eq!(notes(&m.shown_warnings()), [false, true], "place 3");
+    // Place 4.
+    let mut m = example();
+    api.fake(Fake::Warned {
+        code: 2,
+        failure: "usage (constructed)",
+        warnings: TWO,
+    });
+    mint(&mut m, &mut node, &sc, &api);
+    assert_eq!(m.mint_shown().map(Shown::state), Some(CallState::Usage));
+    assert_eq!(notes(&m.shown_warnings()), [false, true], "place 4");
+    // Place 5.
+    let mut m = example();
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.minted().is_some());
+    api.fake(Fake::Warned {
+        code: 1,
+        failure: "create refused (constructed)",
+        warnings: TWO,
+    });
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.refused().is_some(), "place 5: This Mint was refused");
+    assert!(m.minted().is_some(), "place 5: the card kept");
+    assert_eq!(notes(&m.refused_warnings()), [false, true], "place 5");
+    // Minted item 5.
+    let mut m = example();
+    mint_at(&mut m, &mut node, &sc, &api, TIP_100);
+    let w = &m.minted().expect("Minted at 100").warnings;
+    assert_eq!(texts(w), tip_lines(), "Minted item 5");
+    assert_eq!(notes(w), [false, true], "Minted item 5");
+    // The same-seed fixture minted under its consent at 100.
+    let mut m = same_seed_fixture("2of3-heir");
+    mint_at(&mut m, &mut node, &sc, &api, TIP_100);
+    tick_at(&mut m, Consent::SameSeed, &mut node, &sc, &api, TIP_100);
+    let w = &m.minted().expect("Minted under --same-seed").warnings;
+    let mut want = tip_lines();
+    want.extend([SS1_LINE.to_owned(), SS2_LINE.to_owned()]);
+    assert_eq!(texts(w), want, "same-seed Minted");
+    assert_eq!(notes(w), [false, true, false, false], "same-seed Minted");
+    // A warning line that is no tip warning: no note.
+    let mut m = example();
+    api.fake(Fake::Warned {
+        code: 1,
+        failure: "x",
+        warnings: &["a constructed warning"],
+    });
+    open_step3(&mut m, &node, &api);
+    let PathLine::Other { warnings, .. } = m.path_line(&node) else {
+        panic!("{:?}", m.path_line(&node))
+    };
+    assert_eq!(notes(&warnings), [false], "no tip warning");
+    // The classic Mint's one line (minted_warnings_set_end's).
+    let mut m = example();
+    m.set_level(Level::Advanced);
+    assert!(m.choose_slot_table(SlotTable::Classic));
+    m.edit_key(0, REC0);
+    m.edit_key(1, REC1);
+    mint(&mut m, &mut node, &sc, &api);
+    assert_eq!(
+        notes(&m.minted().expect("Minted with classic").warnings),
+        [false],
+        "classic"
+    );
+    // At 324,700 places 1 and 3 have no line, so no note.
+    let (node2, _sc2) = connected(TIP.blocks);
+    let mut m = example();
+    open_step3(&mut m, &node2, &api);
+    let PathLine::Paths { warnings, .. } = m.path_line(&node2) else {
+        panic!("{:?}", m.path_line(&node2))
+    };
+    assert!(warnings.is_empty(), "place 1 at 324,700");
+    let mut m = swapped();
+    mint(&mut m, &mut node, &sc, &api);
+    assert!(m.shown_warnings().is_empty(), "place 3 at 324,700");
+    // The note is in no panel.
+    assert_eq!(
+        create::TIP_NOTE,
+        "In Refugium the tip comes from your Bitcoin Core node, not from `--height` or `--time`. \
+         If this warning is unexpected, let the node finish syncing and check that it is on the \
+         right network, then press Connect again."
+    );
+    assert!(
+        place1_panel
+            .lines()
+            .iter()
+            .all(|l| !l.text.contains(create::TIP_NOTE)),
+        "the note is not in the panel"
+    );
+    assert!(
+        !place1_panel.copy_all().contains(create::TIP_NOTE),
+        "nor in its Copy all"
+    );
 }
 
 #[test]
@@ -3294,8 +3689,13 @@ fn minted_warnings_set_end() {
     let w = &m.minted().expect("Minted with classic").warnings;
     assert_eq!(w.len(), 1, "{w:?}");
     assert!(
-        w[0].starts_with("warning: `--preset classic` repeats rows on this template:"),
+        w[0].text
+            .starts_with("warning: `--preset classic` repeats rows on this template:"),
         "{w:?}"
+    );
+    assert!(
+        !w[0].tip_note,
+        "the set's classic line is no tip warning: {w:?}"
     );
 }
 
