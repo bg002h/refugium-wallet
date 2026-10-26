@@ -23,7 +23,9 @@ use common::INTERACTIVE;
 use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementRoot};
 use mr_gui::clock::InstantClock;
 use mr_gui::shell;
-use mr_gui::ui::{AppWindow, CreateBridge, NodeBridge, RoundBridge, Route, ShellBridge};
+use mr_gui::ui::{
+    AppWindow, CreateBridge, MessageWindow, NodeBridge, RoundBridge, Route, ShellBridge,
+};
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock, SystemClock};
@@ -489,4 +491,65 @@ fn w38_real_x11_filter_wired_minted_femtovg() {
 #[ignore = "W-38: needs an Xvfb on DISPLAY and W38_XDOTOOL (scripts/w38-xvfb-diag.sh)"]
 fn w38_real_x11_filter_wired_minted_software() {
     wired("software", "Mint page", &MINT_PAGE);
+}
+
+/// Whole-diff r1 M-1: the product filter on the message-only child's window,
+/// armed with `ui_child = true` (the flag the UI child passes): a real
+/// Shift+Tab reaches `modifiers::resync` there too (§5.5: every window
+/// Refugium opens, whatever the renderer).
+#[test]
+#[ignore = "W-38: needs an Xvfb on DISPLAY and W38_XDOTOOL (scripts/w38-xvfb-diag.sh)"]
+fn w38_real_x11_filter_wired_message_window_ui_child() {
+    use slint::winit_030::winit::keyboard::ModifiersState;
+    let xdotool = std::env::var("W38_XDOTOOL").expect("W38_XDOTOOL");
+    let display = std::env::var("DISPLAY").expect("DISPLAY");
+    assert!(display != ":0" && std::env::var_os("WAYLAND_DISPLAY").is_none());
+    slint::BackendSelector::new()
+        .backend_name("winit".into())
+        .renderer_name("software".into())
+        .select()
+        .unwrap();
+    let window = MessageWindow::new().unwrap();
+    window.set_message("A constructed message (whole-diff r1 M-1).".into());
+    mr_gui::child::arm_first_frame_signal(&window, true);
+    window.show().unwrap();
+    let record: Arc<Mutex<Vec<ModifiersState>>> = Arc::default();
+    let rec = record.clone();
+    let driver = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(800));
+        for args in [
+            vec![
+                "search",
+                "--sync",
+                "--onlyvisible",
+                "--name",
+                ".",
+                "windowfocus",
+                "--sync",
+                "%1",
+            ],
+            vec!["key", "--delay", "80", "shift+Tab"],
+        ] {
+            let st = std::process::Command::new(&xdotool)
+                .args(&args)
+                .status()
+                .unwrap();
+            assert!(st.success(), "xdotool {args:?}");
+            std::thread::sleep(Duration::from_millis(250));
+        }
+        slint::invoke_from_event_loop(move || {
+            *rec.lock().unwrap() = mr_gui::modifiers::resync_record();
+            let _ = slint::quit_event_loop();
+        })
+        .unwrap();
+    });
+    slint::run_event_loop_until_quit().unwrap();
+    driver.join().unwrap();
+    let record = record.lock().unwrap().clone();
+    eprintln!("MessageWindow (software, ui_child): resync record {record:?}");
+    let shift = record.iter().position(|m| *m == ModifiersState::SHIFT);
+    assert!(
+        shift.is_some_and(|i| record[i + 1..].contains(&ModifiersState::empty())),
+        "MessageWindow: the resync record {record:?} holds no SHIFT then empty"
+    );
 }

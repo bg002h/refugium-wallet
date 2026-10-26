@@ -8363,17 +8363,29 @@ fn closed_details_tops(app: &AppWindow) -> Vec<f32> {
     v
 }
 
-/// Press every "Show details" button on screen (each opens).
+/// Press every "Show details" button on screen (each opens), at most as
+/// many presses as closed buttons were found first (whole-diff r1 M-2): a
+/// press that leaves its button closed fails loudly, never loops.
 fn open_all_details(app: &AppWindow) {
-    loop {
-        let Some(e) = ElementHandle::find_by_accessible_label(app, "Show details")
-            .find(|e| e.accessible_role() == Some(AccessibleRole::Button))
-        else {
+    let closed = || {
+        ElementHandle::find_by_accessible_label(app, "Show details")
+            .filter(|e| e.accessible_role() == Some(AccessibleRole::Button))
+            .collect::<Vec<_>>()
+    };
+    let bound = closed().len();
+    for _ in 0..bound {
+        let Some(e) = closed().into_iter().next() else {
             return;
         };
         e.invoke_accessible_default_action();
         pump_once();
     }
+    let left = closed().len();
+    assert!(
+        left == 0,
+        "open_all_details: {left} \"Show details\" still closed after {bound} presses \
+         (a press that does not open its panel)"
+    );
 }
 
 /// The visible text items whose top is in `lo..hi` and that `f` matches.
@@ -9233,4 +9245,84 @@ fn w38_tab_form(r: ViewRoute) -> String {
 fn w38_every_screen_shift_tab_back_one_forward_one() {
     let report: Vec<String> = ViewRoute::ALL.into_iter().map(w38_tab_form).collect();
     eprintln!("{}", report.join("\n"));
+}
+
+// ---- whole-diff r1 M-3: a report that agrees changes no text, fires no control -
+
+/// Tab until the focused stop's label begins `label` (at most 80 Tabs).
+fn w38_tab_to(app: &AppWindow, label: &str) -> common::Node {
+    for _ in 0..80 {
+        w38_tabs(app, 1);
+        if let Ok(n) = focused(app)
+            && n.label.starts_with(label)
+        {
+            return n;
+        }
+    }
+    panic!("no stop {label:?} within 80 Tabs");
+}
+
+/// UI §5.5 "Modifier keys": a report that agrees with Refugium's state
+/// changes nothing the holder sees: with seat 0's key field focused, the
+/// redundant `KeyReleased` events `resync` delivers change no text; with
+/// step 3's "Show details" focused, they fire no control; neither moves
+/// focus (whole-diff r1 M-3).
+#[test]
+fn w38_resync_changes_no_text_and_fires_no_control() {
+    let sc = ScriptedCore::new().synced(now());
+    let app = app_with(&sc, &TestClock::default());
+    start_up(&app);
+    create_step3(&app);
+    let b = app.global::<CreateBridge>();
+    b.invoke_edit_key(0, REC0.into());
+    pump_once();
+    let key0 = || {
+        slint::Model::row_data(&b.get_seats(), 0)
+            .map(|s| s.key.to_string())
+            .unwrap_or_default()
+    };
+    assert_eq!(key0(), REC0, "seat 0's key field holds REC0");
+    // The key field.
+    let field = w38_tab_to(&app, "Key record");
+    assert_eq!(field.role, AccessibleRole::TextInput, "{field:?}");
+    let at = w38_focus(&app);
+    for state in [
+        ModifiersState::empty(),
+        ModifiersState::SHIFT,
+        ModifiersState::empty(),
+    ] {
+        w38_mods(&app, state);
+    }
+    assert_eq!(key0(), REC0, "a report that agrees changes no text");
+    assert_eq!(
+        w38_focus(&app),
+        at,
+        "a report moves no focus (the key field)"
+    );
+    // A control.
+    w38_tab_to(&app, "Show details");
+    let open = b.get_step3_details_open();
+    let at = w38_focus(&app);
+    for state in [
+        ModifiersState::empty(),
+        ModifiersState::SHIFT,
+        ModifiersState::empty(),
+    ] {
+        w38_mods(&app, state);
+    }
+    assert_eq!(
+        b.get_step3_details_open(),
+        open,
+        "a report that agrees fires no control (Show details)"
+    );
+    assert_eq!(
+        route(&app),
+        Route::CreateSetup,
+        "a report fires no control (the route)"
+    );
+    assert_eq!(
+        w38_focus(&app),
+        at,
+        "a report moves no focus (Show details)"
+    );
 }
