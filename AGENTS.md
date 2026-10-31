@@ -7,8 +7,8 @@ STANDARD_WORKFLOW.md if added. For coordinator-assigned work, load its current
 rules, handoff and named brief. The portable process is in WORKFLOW.md below.
 
 Use ../mnemonic-refugium/docs/architecture/{README,SOURCE_MAP,WORKFLOW,OPEN_QUESTIONS,ONBOARDING}.md
-in sibling clones. Standalone fallback: [guide](https://github.com/bg002h/mnemonic-refugium/blob/da096f765183c8d52f292f97453db7586bb4b5ff/docs/architecture/README.md)
-and [WORKFLOW.md](https://github.com/bg002h/mnemonic-refugium/blob/da096f765183c8d52f292f97453db7586bb4b5ff/docs/architecture/WORKFLOW.md).
+in sibling clones. Standalone fallback: [guide](https://github.com/bg002h/mnemonic-refugium/blob/cdf7649c93f27b2bb9c6d03670c960b072ae5cdc/docs/architecture/README.md)
+and [WORKFLOW.md](https://github.com/bg002h/mnemonic-refugium/blob/cdf7649c93f27b2bb9c6d03670c960b072ae5cdc/docs/architecture/WORKFLOW.md).
 Do not assume another agent's instruction file
 or a sibling guide is automatically loaded.
 
