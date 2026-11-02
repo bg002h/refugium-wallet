@@ -1,3 +1,11 @@
 # refugium-wallet
 
 @AGENTS.md
+
+## Known hazards
+
+- **Worker threads and the codec stack (mr-gui).** Blocking or long calls run on worker threads, off the UI event loop, and an mr-codec `api` call needs a thread given the codec's required stack. The workers are threads, not processes.
+- **Fixtures versus real rounds.** The dashboard and wizard routes in refugium-view show sample fixture data. Keep them apart from the implemented signet rounds, and never present fixture data as real.
+- **Wallet-safety invariants (refugium-view, refugium-node).** Preserve result invalidation (a changed input must not leave a stale result showing), descriptor membership (restore checks which descriptors the node wallet already holds), exact integer-satoshi amounts, address cross-checks (the node's derived addresses against mr-codec's, refusing on disagreement) and unsigned-PSBT save semantics.
+- **Pins and patches (workspace).** `Cargo.lock` pins mr-codec by git rev independently of the sibling mnemonic-refugium checkout. The miniscript `[patch.crates-io]` is repeated exactly from mnemonic-refugium's workspace and must stay equal to it, because a dependency's own patch does not apply to a dependent workspace. The local `accesskit_atspi_common` accessibility patch is provisional and is dropped with the Slint upgrade that fixes it.
+- **Profiles keep debug assertions.** `[profile.test]` and `[profile.dev]` raise `opt-level` and keep debug assertions and overflow checks. Never use `--release` to speed up tests.
