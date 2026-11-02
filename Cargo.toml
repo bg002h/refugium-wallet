@@ -60,7 +60,7 @@ miniscript = { git = "https://github.com/rust-bitcoin/rust-miniscript", rev = "f
 accesskit_atspi_common = { path = "third_party/accesskit_atspi_common" }
 
 # Keep debug assertions and overflow checks; raise the optimisation level
-# instead of reaching for --release (CLAUDE.md; plan §7).
+# instead of reaching for --release (project rules; plan §7).
 [profile.test]
 opt-level = 2
 
