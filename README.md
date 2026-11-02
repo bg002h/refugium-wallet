@@ -5,15 +5,25 @@ from [mnemonic-refugium](https://github.com/bg002h/mnemonic-refugium): one engra
 bundle backs up every epoch of a wallet set, and the app shows where your coins rest
 and what to do before each epoch opens to your heirs.
 
-Status: design. Process: brainstorm, spec, plan, then code.
+Status: early implementation. The connected signet round supports public setup
+creation, restore/watch, balance, receive and unsigned PSBT export. Profile
+dashboards and the older wizard still use fixtures; offline Sitting, encrypted
+profile storage and device integration remain separate planned work.
+Process: brainstorm, spec, plan, then code.
+
+Developers and new agents should start with [AGENTS.md](AGENTS.md), which routes
+to the shared Refugium architecture guide, exact source/consumer revisions and
+an onboarding prompt.
 
 - UI spec (draft): [design/SPEC_ui_refugium_wallet.md](design/SPEC_ui_refugium_wallet.md)
 - Mockups (sample data): https://claude.ai/artifact/QxUR3e8JftLsjoyyL2pE74
 - Logo concept: [design/assets/refugium-logo-concept.png](design/assets/refugium-logo-concept.png)
 
-Private until ready. Handles mainnet funds.
+Private until ready. The intended product serves mainnet cold storage; the
+implemented connected workflow here targets signet. Mainnet fixture profiles
+are not implemented mainnet wallet management.
 
-## Build, run and test (`mr-gui`, milestone M1: the shell)
+## Build, run and test (`mr-gui`)
 
 The workspace pins Rust 1.92.0 (`rust-toolchain.toml`) and Slint 1.18.1. It
 depends on `mr-codec` from the private mnemonic-refugium repo by git rev, fetched
@@ -28,13 +38,17 @@ cargo run -p mr-gui -- --check-libs       # Linux: report missing window-system/
 cargo run -p mr-gui -- --screenshot DIR [SCALE]   # headless PNGs of the shell screens
 ```
 
-The app writes no log file and no settings. A crash or a failed start shows a
-short message window (or the stderr text) and nothing else. It is not true that
-nothing at all touches the disk: UI §10.3's residuals remain (fontconfig's cache,
-and on some drivers a GL shader cache), and `--screenshot DIR` writes its PNGs to
-DIR. A crash under `panic = "abort"` may also leave a core dump or WER report
-where the OS keeps them (plan A5 turns those off); the no-write tests watch the
-user's own directories only.
+The app writes no application log file. It does persist remembered cookie paths
+(not cookie contents) and scan records in its platform config directory, and
+explicit saves write kit notes or binary unsigned PSBTs. Core owns the watch
+wallet files and descriptor/import effects. These stores are distinct from the
+planned encrypted profile storage.
+
+A crash or failed start is reported through a short message window or stderr.
+Fontconfig and some GL drivers can also write caches, and `--screenshot DIR`
+writes PNGs to DIR. A crash under `panic = "abort"` may leave a core dump or WER
+report where the OS keeps it (plan A5 turns those off). Historical shell no-write
+tests are not a claim that the connected workflow writes no state.
 
 Tests (debug profile at `opt-level = 2`, so `debug_assertions` and the
 test hooks stay on; never use `--release` for tests):
