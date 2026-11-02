@@ -1,0 +1,3 @@
+# refugium-wallet
+
+@AGENTS.md

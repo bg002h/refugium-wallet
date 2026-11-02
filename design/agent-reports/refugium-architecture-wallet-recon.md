@@ -96,4 +96,3 @@ The workspace pins `mr-codec` to `eddde265af1b68d3d1e3b463c0ce004537af01d1`, def
 5. Explain test layers separately: model/scripted-Core assertions, Slint integration/goldens, Xvfb/native Windows launcher tests, and opt-in regtest. Current CI definitions and scripts are navigation anchors; historical PASS counts and review history are not current validation.
 
 Parent ownership remains inventory, worktrees, shared workflow/guide authorship and independent review. No product defect fix or release-readiness conclusion is implied.
-
