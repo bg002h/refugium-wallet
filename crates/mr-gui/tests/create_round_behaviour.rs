@@ -2606,7 +2606,7 @@ fn create_step4_summary_on_screen() {
         "owner-heir",
         Dating::Live(Tip {
             height: 324_700,
-            time: i64::try_from(TIP_TIME).unwrap(),
+            time: i64::try_from(now()).unwrap() - 660,
         }),
     )
     .unwrap()

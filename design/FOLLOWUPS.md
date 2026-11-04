@@ -1562,3 +1562,28 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: walk-2 PR 3's build (the implementer meets each in the step named)
 - Source: review r1, `design/agent-reports/walk2-pr3-plan-r1.md` (full text there); 0 C / 0 I, not folded (RULES: Minors and Nits are not fixed in the same PR).
 - M-1 (S2/S4 "Stubs at RED": `save_dialog_path` becoming `Option` and `PathLine::Paths` gaining `panel` need a RED body that keeps today's behaviour), M-2 (step 5's bar Save: the rule setting `bar-primary-to` to -1 and the Slint `-1 => open-save()` branch are unnamed), M-3 (D24-E34 (3): the bag's geometry, padding origin, tag gap and seed-tile levelling unsaid), M-4 (R-4: a code 1 `shown` survives a step 1 preset change, so the refusal lead can name the new preset's seats for mr's old line; spec question: clear `shown` on a step 1 change, or read the lead at the Mint), N-1 (two `Tip` types in scope for `MintedView.tip`/`Called.tip`), N-2 (`fold_r1_i3_path_line_once_synced` rewrite: each case's window needs its own toggle): see the report.
+
+## create-tests-read-clock-twice
+
+- Tier: test (`crates/mr-gui/tests/create_round_behaviour.rs`)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: grade `agent-reports/grade-2026-11-03-rw-heir-date.md` in the Refugium coordinator folder (F1-M); triage `design/agent-reports/triage-heir-date.md`.
+- M (F1-M): `create_step1_cards_on_screen`, `create_step2_glance_on_screen` and `create_step4_summary_on_screen` each read `now()` a second time, after the Connect's read in `script()`. A test fails only if a whole-second tick falls between the two reads and that tick is the very second at which `wall clock - 660 + 505,062,000` reaches 00:00 UTC on the 1st of a month, about 1 in 2.6 million runs; fails closed (a red test naming the mismatched line, no product output involved).
+- Fix: pin the harness tip `time`. The Connect gets `mediantime: TIP_TIME` through `synced_but(now(), Method::GetBlockchainInfo, ...)`, and the three tests expect `TIP_TIME`. No clock is needed in production code (`checks.rs:133` checks only the tip's `time`, and the Mint read already passes with `mediantime: TIP_TIME`). About 24 tests in the binary use `script()`, so this changes the whole binary and needs its own gate.
+
+## ui-spec-session-tip-sentence
+
+- Tier: spec text (`design/SPEC_ui_refugium_wallet.md`)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: grade `agent-reports/grade-2026-11-03-rw-heir-date.md` in the Refugium coordinator folder (observation O1, filed as a Nit).
+- N (O1): L1919-1920 says "The **session tip** is the latest tip a job read; only Create step 3's path line uses it", but Create step 1's cards and step 4's summary date from the session tip too (spec L4423 and L4745; `cards.rs:82-89`, `create_round.rs:937` and `:1072`). Proposed rewording for the next UI-spec PR: "Create step 1's dates, step 3's path line and step 4's summary use it".
+
+## review-fix-heir-date-minors
+
+- Tier: FOLLOWUPS text (`create-tests-read-clock-twice`, `ui-spec-session-tip-sentence`)
+- Status: deferred-minor
+- Owning phase: ownerless (applied when either entry is worked)
+- Source: review `design/agent-reports/review-fix-heir-date.md` (PR 64; 0 C / 0 I, not folded).
+- M-1 (`ui-spec-session-tip-sentence`'s rewording omits step 2's glance card, which also dates from the session tip, `create_round.rs:976`, `cards.rs:81`), N-1 (`create-tests-read-clock-twice`: pin `mediantime`, not `time`; the reviewer ran it, 27/27), N-2 (its odds are nearer 1 in 15 million at 0.12-0.19 s runs), N-3 (both entries cite the grade only by a coordinator-folder path): see the report.
