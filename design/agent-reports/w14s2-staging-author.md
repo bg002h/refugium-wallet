@@ -60,3 +60,17 @@ stage".
   points are in the Undecided list, not decided here.
 
 Counts: W items 100; binding 71; superseded 25; open 4; stages 6; undecided 19.
+
+## Fold
+
+Applied `architect-w14s2-staging.md`. Ledger: W6 and W73 binding (W6 S5, W73 S4);
+W32, W42, W49, W50, W51 binding with stage `parked`; W37 stays superseded by W75;
+W54 specs column "mr#142 stack; rw pin" and "mr-gui" dropped from its decision.
+Staging note: FIXED excision moved from landed to in flight (mr#142/#144/#146,
+toolkit#139); S1 redefined; S5 needs only rw and the manual; "Undecided"
+replaced by "Rulings" (U1-U19, five overturned marked, U11/U12/U18 block
+defaults recorded).
+
+Check output: walk ids 100, ledger rows 100, binding 78, open 2 (W16, W44),
+superseded 20, OK. The architect's "binding 76" counts neither W6 nor W73
+(71+5); with both rulings applied the mechanical total is 78.
