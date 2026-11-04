@@ -5,7 +5,7 @@ from [mnemonic-refugium](https://github.com/bg002h/mnemonic-refugium): one engra
 bundle backs up every epoch of a wallet set, and the app shows where your coins rest
 and what to do before each epoch opens to your heirs.
 
-Status: early implementation. The connected signet round supports public setup
+Status: early implementation, pre-release 0.1.0-alpha.1 (not v0.1.0). The connected signet round supports public setup
 creation, restore/watch, balance, receive and unsigned PSBT export. Profile
 dashboards and the older wizard still use fixtures; offline Sitting, encrypted
 profile storage and device integration remain separate planned work.
