@@ -73,7 +73,7 @@
       common = {
         inherit src cargoVendorDir;
         pname = "mr-gui";
-        version = "0.1.0-dev";
+        version = "0.1.0-alpha.1";
         strictDeps = true;
         doCheck = false;
         SOURCE_DATE_EPOCH = sourceDateEpoch;
