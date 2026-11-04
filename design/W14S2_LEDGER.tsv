@@ -4,7 +4,7 @@ W2	J1	default	binding	A person row asks only a name and role(s)	S4	rw §8.3
 W3	J1	documentation only	binding	The wizard tells holders to make seed material themselves; Refugium generates no entropy (already durable)	S5	rw §4.6.1, §8.3
 W4	J1	finding	superseded-by-W23	J1 gift fork (creator forgets an independent child seed); J1 voided by the gift excision	-	-
 W5	J1	design rule	binding	The seat-letter step and its seat map get their own spec section and extended review	S5	rw §4.6.3; mr §5c
-W6	J1	default	open	Per seed: independent or derived (whose), and for an independent seed whether a copy is kept, journaled; J1 basis voided (W23), parent choice carried by W48, the copy question undecided	S5	rw §4.6.3
+W6	J1	default	binding	Per seed: independent or derived (whose), and for an independent seed whether a copy is kept, journaled; J1 basis voided (W23), parent choice carried by W48, the copy question is asked at the Seeds step only for an independent seed another person holds, default No (U3)	S5	rw §4.6.3
 W7	J1	design rule	binding	Letters are auto-proposed and user-editable; seat-to-@i map must be exact; its mega-descriptor clause is withdrawn (W10, W14)	S5	rw §4.6.3; mr §5c
 W8	J1	finding	superseded-by-W14	Mega-descriptor discussion; only its vocabulary finding survives	-	-
 W9	J1	finding	binding	Vocabulary: seat, letter, shape, refuge, spending path, wallet set, card shown with one meaning each	none	-
@@ -30,7 +30,7 @@ W28	J2	finding	superseded-by-W45	Coldcard seat usage; closes as documentation (E
 W29	J2	finding	binding	Verify Coldcard export (recon dispatched, result W44)	none	-
 W30	J2	default	binding	Tiered-heir preset; parked as input to a later preset design (W71)	parked	-
 W31	J2	default	binding	Tiered-heir preset locks and reminders; preset parked (W71), reminder idea carried by W84/W95	parked	-
-W32	J2	finding	superseded-by-W71	Vault key 4 = emergency backup; that reading is parked and the term redefined	-	-
+W32	J2	finding	binding	Vault key 4 = emergency backup; that reading is parked and the term redefined	parked	-
 W33	J2	default	binding	Spouse older() wait 1..65535 blocks, default ~3 months; preset-only, parked (W71)	parked	-
 W34	J2	not our concern	binding	In-app RefreshSoon/MoveSoon plus calendar item are enough for now	none	-
 W35	J2	design rule	binding	More presets later; this walk added only the tiered-heir preset (parked)	parked	-
@@ -40,19 +40,19 @@ W38	J2	finding	superseded-by-W40	Create is the beginning but asks a preset befor
 W39	J2	design rule	binding	Holders make seeds; offline mr/mr-gui computes the final word and names the first word's block (the letter)	S5	rw §4.6.3, §4.6.4
 W40	J2	design rule	binding	Create order: people and roles, then every shape (refuge), then seeds; Create offers K>=1 shapes	S4	rw §8.3
 W41	J2	default	binding	A role for the early heir explained by hover/info button; exact label undecided	S4	rw §8.3
-W42	J2	default	superseded-by-W71	"Emergency key" role as a 4th cosigner backup; parked and redefined	-	-
+W42	J2	default	binding	"Emergency key" role as a 4th cosigner backup; parked and redefined	parked	-
 W43	J2	finding	binding	A refuge's menu is its spending paths; refuges are separate pots	none	-
 W44	J2	finding	open	Coldcard recon: (a) rollover FraudulentChangeOutput on EDGE, (b) mr spec L455-456 conflict; ungraded, to the spec round	S3	mr §5e, §7; rw §7
 W45	J2	documentation only	binding	A Coldcard seat requires EDGE firmware (Mk4 6.6.1X / Q 6.6.1QX or later)	S5	manual; rw §4.6.3
 W46	J2	default	binding	A preset first shows its paths in plain words; preset-only, parked (W71)	parked	-
 W47	J2	warning	binding	A seed that parents other seeds is warned as needing the protection of everything its children can spend	S5	rw §4.6.3
 W48	J2	default	binding	The Refuges screen assigns people to key slots; the Seeds step picks each seed and its parent, with the W47 warning	S4,S5	rw §8.3, §4.6.3
-W49	J2	finding	superseded-by-W71	Emergency key fill timing (make now, hand over later); parked with the vault reading	-	-
-W50	J2	default	superseded-by-W71	Emergency key (a) default, (b) option; parked with the vault reading	-	-
-W51	J2	design rule	superseded-by-W71	Defer option (b); parked with the vault reading	-	-
+W49	J2	finding	binding	Emergency key fill timing (make now, hand over later); parked with the vault reading	parked	-
+W50	J2	default	binding	Emergency key (a) default, (b) option; parked with the vault reading	parked	-
+W51	J2	design rule	binding	Defer option (b); parked with the vault reading	parked	-
 W52	J2	finding	superseded-by-W54	Walk variant B to see W-LOUD on one refuge; moot after W54	-	-
 W53	J2	finding	superseded-by-W54	No legitimate refuge the creator cannot spend; proposal adopted by W54	-	-
-W54	J2	refusal	binding	W-LOUD becomes a refusal with no override; --accept-creator-cannot-spend removed (mr, mr-gui, manual); the why names sweeping to a cheaper wallet	S1	mr §5c, §5e, §7, §11.2, §14; manual; rw §8.3, §8.4
+W54	J2	refusal	binding	W-LOUD becomes a refusal with no override; --accept-creator-cannot-spend removed (mr, manual); the why names sweeping to a cheaper wallet	S1	mr#142 stack; rw pin
 W55	J2	finding	superseded-by-W57	No letter moment; device-made-seed premise withdrawn; seed-making order undecided	-	-
 W56	J2	documentation only	binding	The kit step opens with a title on backup kits and an intro that each person's kit recovers their own paths	S6	rw §8.3
 W57	J2	default	binding	Create assumes no seed exists; every seed is made to fit its letter; the Seeds step teaches growing a seed for spouse or heirs	S5	rw §4.6.3; mr §5c
@@ -71,7 +71,7 @@ W69	J4	design rule	binding	FIXED vs ETERNAL questioned	landed	mr (mr#146); manua
 W70	J4	design rule	binding	FIXED removed; every refuge ETERNAL	landed	mr (mr#146); manual (toolkit#139)
 W71	J4	design rule	binding	Presets stay as they are (parked); emergency key redefined; walk pivots to the menu entry	parked	-
 W72	J5	design rule	binding	One people-and-roles step covers every refuge; then per refuge the first prompt is "add the first spending path"	S4	rw §8.3
-W73	J5	finding	open	Six coupled concepts; proposal: the holder decides only people+roles and paths; seeds, letters and shape are derived and shown; awaiting Brian	S4	rw §8.3
+W73	J5	finding	binding	Six coupled concepts; proposal: the holder decides only people+roles and paths; seeds, letters and shape are derived and shown; amended: the holder also decides each seed's parentage and copy (U7)	S4	rw §8.3
 W74	J5	default	superseded-by-W75	Path 1 Alice alone now plus path 2 Alice after a delay in one refuge; dominance divergence resolved by W75	-	-
 W75	J5	warning	binding	"Alice alone, now" is its own refuge; a dominated path in a refuge warns and suggests a new refuge; seed A may serve both refuges	S4	rw §8.3
 W76	J5	design rule	binding	Refuges are placed on a plane, pool size x cost of spending; one at each extreme and at least one between	S4	rw §8.3

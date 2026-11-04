@@ -11,14 +11,15 @@ Abbreviations: **rw** = refugium-wallet `design/SPEC_ui_refugium_wallet.md`;
 mnemonic-toolkit `docs/manual/src/40-cli-reference/45-mr.md`.
 
 Out of scope: work already landed (the glossary, mr#136; the gift
-excision, mr §14; the FIXED excision, mr#146 and toolkit#139, which made
-every refuge ETERNAL). Presets are parked as they are (W71); the ledger
+excision, mr §14). In flight, not landed: the FIXED excision, which makes
+every refuge ETERNAL (mr#142 spec, #144 plan, #146 build; toolkit#139; all
+open, and mr master still has `--accept-creator-cannot-spend`). Presets are parked as they are (W71); the ledger
 gives preset-only rows the stage `parked`.
 
 ## Order
 
-**S1 goes first.** It is one refusal in one repo plus its manual and the
-mr-gui consent it removes. It depends on nothing else in this walk, and
+**S1 goes first.** It lands the open mr#142/#144/#146 stack and toolkit#139,
+then bumps rw's mr-codec pin. It depends on nothing else in this walk, and
 every later stage assumes it (S4's wizard never offers a creator-cannot-
 spend refuge). Removing a flag before S2-S6 add surface keeps the flag
 removal small. **S2 comes second**: S3 and S4 both show numbers and
@@ -27,18 +28,20 @@ reminders that S2's rules define. S3 and S4 can then run in parallel
 
 ## Stages
 
-### S1: W-LOUD becomes a refusal (mr)
+### S1: land the open FIXED-excision stack, then bump rw's mr-codec pin
 
-- **Goal:** `mr create` refuses any refuge the creator cannot spend from,
-  with no override, and the why tells the holder to sweep to a cheaper
-  wallet instead.
-- **Repos and sections:** mnemonic-refugium (mr §5c W-LOUD, today a
-  warning with `--accept-creator-cannot-spend`; §5e; §7 `create`; §11.2;
-  §14, every place the flag is named); manual (the flag's entry removed); refugium-wallet (rw §8.3,
-  §8.4: the mr-gui consent for the flag removed).
+- **Goal:** land mr#142 (spec), #144 (plan), #146 (build) and toolkit#139,
+  in that order. They make `mr create` and `mr upgrade` refuse any refuge
+  the creator cannot spend from, with no override (the flag is dropped; a
+  run given it exits 2), and the why tells the holder to sweep to a cheaper
+  wallet instead. Then refugium-wallet bumps its mr-codec rev pin
+  (Cargo.lock).
+- **Repos and sections:** mnemonic-refugium (the stack above; mr master
+  today still has `--accept-creator-cannot-spend`); mnemonic-toolkit
+  (toolkit#139, the manual); refugium-wallet (the pin only). rw has no
+  consent for the flag, so there is no mr-gui consent to remove.
 - **W items:** W54 (supersedes W52, W53).
-- **Depends on:** nothing. It needs the two architect checks W54 names
-  first (Undecided U1).
+- **Depends on:** nothing. U1 is ruled (below).
 - **Holder can use it once it ships:** yes. It is a guard on today's
   `create`.
 
@@ -107,7 +110,7 @@ reminders that S2's rules define. S3 and S4 can then run in parallel
   steps, §8.2, §8.3; §5.4 dates shown as estimates; §10.2 guardrails as
   shown).
 - **W items:** W1, W2, W19, W22, W36, W40, W41, W48 (Refuges screen
-  half), W72, W73 (open), W75, W76, W77, W78, W79, W80, W81, W82, W84,
+  half), W72, W73, W75, W76, W77, W78, W79, W80, W81, W82, W84,
   W89, W92, W93, W95, W96.
 - **Depends on:** S1 and S2. mr-gui calls `mr create` once per refuge,
   since each refuge is one shape and one wallet set (W14). No mr-codec
@@ -122,12 +125,13 @@ reminders that S2's rules define. S3 and S4 can then run in parallel
   as independent or derived from a named parent, with the parent warning.
   Its 128-word block and final word are shown.
 - **Repos and sections:** refugium-wallet (rw §4.6.1, §4.6.3 Seed
-  sitting, §4.6.4 Hot seed, §8.3); mnemonic-refugium (mr §5c only if a
-  grown heir seed is allowed, U5); manual (EDGE firmware for a Coldcard
+  sitting, §4.6.4 Hot seed, §8.3); manual (EDGE firmware for a Coldcard
   seat, root procedures).
-- **W items:** W3, W5, W6 (open), W7, W16 (open), W17, W39, W45, W47, W48
+- **W items:** W3, W5, W6, W7, W16 (open), W17, W39, W45, W47, W48
   (Seeds half), W57, W58, W60, W61, W64.
 - **Depends on:** S4 (seats come from the paths S4 collects).
+- **Needs only rw and the manual** (U5, U6 remove the conditional mr
+  change).
 - **Holder can use it once it ships:** yes. It replaces the current seed
   step whole.
 
@@ -145,87 +149,86 @@ reminders that S2's rules define. S3 and S4 can then run in parallel
 - **Holder can use it once it ships:** yes. It replaces the plate-plan
   step.
 
-## Undecided
+## Rulings
 
-Each item gives the options and a recommendation; none is decided here.
+The architect's rulings (`design/agent-reports/architect-w14s2-staging.md`)
+replace the former open items. Five recommendations were overturned: U1,
+U3, U7, U14, U19.
 
-- **U1 (W54) the two architect checks before S1.** Check (a): `upgrade` takes no root, so every refuge it
-  handles counts as W-LOUD (mr L16134-16137); with no override, `upgrade`
-  would refuse them all. Options: exempt `upgrade`, or let it refuse.
-  Check
-  (b): is W52's handed-over emergency plate a creator-cannot-spend case
-  after the hand-over? Options: count it as the creator's (today's rule),
-  or not. Recommend: exempt `upgrade` (it mints from a card already
-  admitted, and the card is where the funds are), and keep counting the
-  plate as the creator's.
-- **U2 (W16) a shared letter.** When two independent seeds have the same
-  letter: refuse, warn, or say nothing. Recommend: warn, since a shared
-  letter does not misbind seats (the seat map is exact, W7).
-- **U3 (W6) the independent-seed copy.** When a seed is independent,
-  ask whether the creator keeps a copy? Options: ask, never ask, or
-  infer it from W65/W66 kit placement. Recommend: infer it from the kit
-  rules (S6) and do not ask.
-- **U4 (W37/W75) filling a hot seat** for "Alice alone, now". Options:
-  the existing hot-seed sitting (rw §4.6.4), or a device-held key with an
-  xpub import. Recommend: the existing §4.6.4 sitting.
-- **U5 (W57) a grown heir or spouse seed.** mr refuses `--hot-child` on a
-  parent an heir lists (mr L243-247); a seed grown for an heir is the
-  converse case. Options: allow it with the W47 warning, or refuse.
-  Recommend: architect ruling; allow it with W47's warning, because the
-  heir's seed is cold.
-- **U6 (W60) signer entry for draw helpers.** Required or optional.
-  Recommend: optional, given W61 (least code) and W64 (steering only by
-  typed words).
-- **U7 (W73) what the holder is asked and what is derived.** The
-  coordinator proposed that the holder decides people+roles and paths,
-  and seeds, letters and shape are derived and shown. It is awaiting
-  Brian. Recommend: adopt the proposal; S4 and S5 are staged as if it
-  holds.
-- **U8 (W76/W78/W79) plane details.** Does the plane allow more than one
-  refuge per band, can a band be empty, and does the wizard pre-fill the
-  three middles M1-M3 or offer them? Recommend: offer M1-M3 as choices,
-  one refuge per band by default, more allowed.
-- **U9 (W81) the 455-day rule.** Refuse below 455 days, or warn.
-  Recommend: refuse in the wizard and warn in `mr` (a hand-built refuge
-  may have reasons).
-- **U10 (W82) the same person as primary and secondary heir.** Allow,
-  warn, or refuse. Recommend: warn.
-- **U11 (W96) exact values and units.** Months to blocks (6 → 26,280; 13 →
-  56,940), and whether Carol's after() at 24 months is a block height or
-  a time. W22's estimate warning applies to heights. Recommend: a height
-  (the epoch Δ is in blocks and Δ moves only after()), shown with W22's
-  warning.
-- **U12 (W97) Alice's own delay of older() 3 months** (a coordinator
-  reading put to Brian for correction, unconfirmed), and where the
-  per-UTXO invariant is enforced: mr §6 or mr-gui. Recommend: keep 3
-  months, enforce in mr §6 next to the reorder test.
-- **U13 (W100) the override wording** for keeping change in the source
-  epoch or receiving into the current refuge, and whether W97's
-  late-deposit reminder per UTXO stays once W100 makes the order
-  deposit-proof. Recommend: keep the reminder for the liveness half only.
-- **U14 (W36) the spouse-wait warning under the menu.** Is the ~3-month
-  threshold still the right one for a primary heir's older()?
-  Recommend: re-check it at S4 spec time against the W96 default of 13
-  months.
-- **U15 (W44) the Coldcard recon.** Item (a): the rollover
-  FraudulentChangeOutput on EDGE. Item (b): the mr spec L455-456 conflict
-  ("Coldcard (edge) ... have no ..."). Recommend: grade both in the S3
-  spec round; (b) is an mr text fix.
-- **U16 (W71 vs W89-W96) "emergency key".** W71 parks the presets'
-  emergency key as the longest-timeout key; W89-W96 make it a key that
-  opens before the heirs. Recommend: the later items govern the menu, and
-  the W71 reading stays parked with the presets.
-- **U17 (W75, mr admission) one key in two paths of one refuge.** mr
-  refuses a repeated @i, so seed A cannot appear on two paths with one
-  key. Options: two seats of one seed (different paths, one fingerprint),
-  or relax the refusal. Recommend: two seats of one seed.
-- **U18 (W95/W100 with the epoch Δ) the reminder cadence.** After the
-  month-11 move, the next epoch's Carol date is 24 months + Δ from
-  Finish, so the next boundary is Δ later. Does the wizard fix Δ at the
-  suggested 52,560 blocks, about a year, so reminders are yearly?
-  Recommend: yes, with the existing `--small-delta` floor unchanged.
-- **U19 (unwalked J2 note) bob as heir and cosigner holds a quorum.**
-  With `bob=heir:H` and `bob=cosigner:I` on a 2-of-3, bob alone holds a
-  quorum, and his sealed heir bag protects nothing. Options: walk it, or
-  warn in S4's people/roles step. Recommend: a S4 warning, walked at the
-  S4 spec.
+- **U1 (W54), overturned.** (a) `upgrade` refuses; it is not exempt (it
+  refuses only a refuge none of whose seats the creator role lists).
+  (b) The plate counts as the roles list it. Already in the mr#142 stack.
+- **U2 (W16): warn.** Text: "Seeds of <name1> and <name2> both have letter
+  <L>. Refugium tells them apart by fingerprint, but a plate read by its
+  letter alone could be taken for the other. Choose a free letter for one
+  of them." (S5)
+- **U3 (W6), overturned: ask**, at the Seeds step, only for an independent
+  seed another person holds. Default No. Text: "Will you keep a copy of
+  <name>'s seed? A copy goes in your kit and lets you spend wherever <name>
+  can." The answer goes in the creator's journal. (S5)
+- **U4 (W37/W75): the existing hot-seed sitting (rw §4.6.4).**
+- **U5 (W57): allow** a grown spouse or heir seed, grown from a root, with
+  W47's warning: "<parent> grows <children>: anyone holding <parent>'s
+  plate can remake them, so keep it as safe as everything they can spend."
+  S5 offers only root parents until mr's stage 5a ships.
+- **U6 (W60): signer entry is optional;** mr-gui builds no draw-entry
+  helper. mr-gui names the letter's block and shows its 128 words with
+  7-bit numbers (W17). (S5)
+- **U7 (W73), overturned: adopt, amended.** The holder decides people and
+  roles (once), spending paths (per refuge), and each seed's parentage and
+  copy. Derived and shown: how many seeds, the seat letters, the
+  seat-to-person map, each refuge's template. (S4, S5)
+- **U8 (W76/W78/W79): offer, do not pre-fill.** The plane shows Everyday,
+  Middle and Vault; each band offers its choices (Middle offers M1-M3); a
+  band may hold none or several refuges, up to mr's 8 shapes. (S4)
+- **U9 (W81): the wizard's floor, and an mr warning.** The date control
+  starts at 65,535 blocks past the Finish tip. mr warns when a path with
+  after() and an heir role has after() minus anchor under 65,535 blocks
+  (or 39,321,000 s): "warning: refuge <k><q>, spending path <j>: its
+  after() opens <n> blocks after the anchor, under 65,535, so it can open
+  before an older() wait at mr's cap". (S2, S4)
+- **U10 (W82): warn,** with W75's dominated-path warning: "Spending path
+  <j> never opens first: spending path <i> lets the same people spend as
+  soon or sooner. Move it to a refuge of its own, or remove it." (S4)
+- **U11 (W96): heights and blocks throughout,** shown as mr prints them,
+  with W22's warning: "Dates are estimates: a block height can be reached
+  earlier or later than the date shown." Block-unit defaults (blocks; mr's
+  days at 540 s; days at 600 s): Alice 13,140 (82; 91.2); E 26,280 (164;
+  182.5); Bob 56,940 (355; 395.4); Carol older 65,535 (409; 455.1); Carol
+  after = Finish tip + 105,120 (657; 730.0); Δ 52,560. The boundary is
+  computed in blocks (105,120 - 56,940 = 48,180), never from dates. (S2, S4)
+- **U12 (W97): Alice's delay is 13,140 blocks (3 months);** the order is
+  enforced in mr §6 beside the slot-0 reorder test. Warning: "warning:
+  refuge <k><q>: spending path <j> opens before spending path <i> for a
+  coin deposited at height <h> or later: give path <j> an older() of at
+  least <b> blocks to keep the order for every coin". The wizard's defaults
+  never trigger it. (S2)
+- **U13 (W100): texts, no separate per-coin late-deposit reminder.** Send:
+  "Change goes to Epoch <n+1>." Toggle: "Keep the change in Epoch <n>".
+  Receive: "These addresses are Epoch <n+1>'s." Button: "Show an Epoch <n>
+  address". One reason line under both: "From <date> (height <h>), a coin
+  left in Epoch <n> lets <secondary heir> spend sooner than the plan."
+  Per-coin liveness is the RefreshSoon tag (dashboard/mod.rs:34), still a
+  fixture value (mod.rs:27); S3 must make it real.
+- **U14 (W36), overturned: keep it now:** warn below 13,140 blocks. Text:
+  "<name> can spend alone <N> days after each deposit or move (<b> blocks),
+  under the suggested 13,140 blocks (about 3 months)." (S4)
+- **U15 (W44): grade (a) in the S3 spec round.** (b) is an mr text fix at
+  the §9 Q35 text (mr L34326-34329) and its §3 source; L455-456 is fold
+  history and stays. W64's Key Expression -> Custom Path is source-only, and
+  the fix says so. (S3)
+- **U16 (W71 vs W89-W96): the later items govern.** "Emergency key" means E
+  on the creator's path: or(pk(A), and(pk(E), older(26,280))). W71's
+  longest-timeout reading is parked with the presets; if a preset revives
+  it, it takes another name. (S4 glossary line)
+- **U17 (W75): two seats of one seed** (mr's own remedy, §3). No fold.
+- **U18 (W95/W100): yes.** The wizard fixes Δ = 52,560 blocks and shows no
+  Δ field; reminders come yearly. mr's floor (16,384, `--small-delta`) is
+  unchanged. (S4)
+- **U19 (J2 note), overturned: no walk.** Show mr's existing line at the
+  Refuges screen: "spending path <j> of refuge <k> needs <m> keys, yet
+  <name> alone can spend it: <reason>". (S4)
+
+Supersession: W37 stays superseded by W75. W6, W73 are binding. W32, W42,
+W49, W50, W51 are binding with stage `parked` (W51 keeps its owed
+follow-up line for option (b)).
