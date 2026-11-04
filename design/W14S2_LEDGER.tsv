@@ -1,0 +1,101 @@
+id	journey	class	status	decision	stage	specs
+W1	J1	design rule	binding	Create defines every person and role first, then the refuges (shapes), each assigned to people/roles	S4	rw §8.3
+W2	J1	default	binding	A person row asks only a name and role(s)	S4	rw §8.3
+W3	J1	documentation only	binding	The wizard tells holders to make seed material themselves; Refugium generates no entropy (already durable)	S5	rw §4.6.1, §8.3
+W4	J1	finding	superseded-by-W23	J1 gift fork (creator forgets an independent child seed); J1 voided by the gift excision	-	-
+W5	J1	design rule	binding	The seat-letter step and its seat map get their own spec section and extended review	S5	rw §4.6.3; mr §5c
+W6	J1	default	open	Per seed: independent or derived (whose), and for an independent seed whether a copy is kept, journaled; J1 basis voided (W23), parent choice carried by W48, the copy question undecided	S5	rw §4.6.3
+W7	J1	design rule	binding	Letters are auto-proposed and user-editable; seat-to-@i map must be exact; its mega-descriptor clause is withdrawn (W10, W14)	S5	rw §4.6.3; mr §5c
+W8	J1	finding	superseded-by-W14	Mega-descriptor discussion; only its vocabulary finding survives	-	-
+W9	J1	finding	binding	Vocabulary: seat, letter, shape, refuge, spending path, wallet set, card shown with one meaning each	none	-
+W10	J1	finding	binding	Brian withdraws the mega-descriptor; one seat map per card; the other maps are not seat maps	none	-
+W11	J1	finding	binding	Shape order is structure: swapping shapes changes set id, digest, chains and first address (wire demo)	none	-
+W12	J1	design rule	binding	Vocabulary ruling (glossary)	landed	mr glossary (mr#136)
+W13	J1	design rule	binding	Brian agrees the vocabulary adjustment	landed	mr glossary (mr#136)
+W14	J1	design rule	binding	A refuge is one shape (one wallet, one coin pool); the OR-of-shapes wallet is withdrawn	none	-
+W15	J1	finding	binding	Plate, bundle and (0,0) added to the glossary and merged	landed	mr glossary (mr#136)
+W16	J1	default	open	Each independent seed's maker is told word 1's block so every seed has its own letter; refuse or warn on a shared letter is undecided	S5	rw §4.6.3; mr §5c
+W17	J1	documentation only	binding	Show the letter's 128-word block with 7-bit numbers and the 7-coin instruction; word 1's block is fixed before generating	S5	rw §4.6.3
+W18	J1	finding	superseded-by-W23	Seat screen must name the creator holding no seat (gift presets); basis removed by the gift excision	-	-
+W19	J1	design rule	binding	No relationship words; screens name a person by name plus role	S4	rw §8.3
+W20	J1	default	superseded-by-W23	owner-heir as the W-LOUD alternative for a gift; gift basis removed	-	-
+W21	J1	default	superseded-by-W23	Gift date FIXED past 2038; gift basis removed, height-date drift settled by W22	-	-
+W22	J1	warning	binding	A height-locked date is shown as an estimate with a warning it may open earlier or later; no safety margin	S4	rw §5.4, §8.3
+W23	J1	design rule	binding	Gift removed as a refuge (presets and role); a dated gift is a transaction-level lock	landed	mr §14
+W24	J1	finding	binding	Walk paused for the gift excision; no backward compatibility	landed	mr §14
+W25	J2	documentation only	binding	Funding from a conventional wallet is documented; leftover coins are not our concern	S3	rw §11; manual
+W26	J2	finding	superseded-by-W40	Two refuges for one person unclear; answered by people/roles then every shape, K>=1	-	-
+W27	J2	documentation only	binding	Docs only for W25	S3	rw §11; manual
+W28	J2	finding	superseded-by-W45	Coldcard seat usage; closes as documentation (EDGE required)	-	-
+W29	J2	finding	binding	Verify Coldcard export (recon dispatched, result W44)	none	-
+W30	J2	default	binding	Tiered-heir preset; parked as input to a later preset design (W71)	parked	-
+W31	J2	default	binding	Tiered-heir preset locks and reminders; preset parked (W71), reminder idea carried by W84/W95	parked	-
+W32	J2	finding	superseded-by-W71	Vault key 4 = emergency backup; that reading is parked and the term redefined	-	-
+W33	J2	default	binding	Spouse older() wait 1..65535 blocks, default ~3 months; preset-only, parked (W71)	parked	-
+W34	J2	not our concern	binding	In-app RefreshSoon/MoveSoon plus calendar item are enough for now	none	-
+W35	J2	design rule	binding	More presets later; this walk added only the tiered-heir preset (parked)	parked	-
+W36	J2	warning	binding	A spouse/primary-heir older() wait below ~3 months warns; to be re-checked under the menu	S4	rw §8.3
+W37	J2	default	superseded-by-W75	Daily pot is a plain hot wallet with no timelock, "not a refuge"; W75 makes "Alice alone, now" its own refuge; hot-seat filling undecided	-	-
+W38	J2	finding	superseded-by-W40	Create is the beginning but asks a preset before people; order fixed by W40	-	-
+W39	J2	design rule	binding	Holders make seeds; offline mr/mr-gui computes the final word and names the first word's block (the letter)	S5	rw §4.6.3, §4.6.4
+W40	J2	design rule	binding	Create order: people and roles, then every shape (refuge), then seeds; Create offers K>=1 shapes	S4	rw §8.3
+W41	J2	default	binding	A role for the early heir explained by hover/info button; exact label undecided	S4	rw §8.3
+W42	J2	default	superseded-by-W71	"Emergency key" role as a 4th cosigner backup; parked and redefined	-	-
+W43	J2	finding	binding	A refuge's menu is its spending paths; refuges are separate pots	none	-
+W44	J2	finding	open	Coldcard recon: (a) rollover FraudulentChangeOutput on EDGE, (b) mr spec L455-456 conflict; ungraded, to the spec round	S3	mr §5e, §7; rw §7
+W45	J2	documentation only	binding	A Coldcard seat requires EDGE firmware (Mk4 6.6.1X / Q 6.6.1QX or later)	S5	manual; rw §4.6.3
+W46	J2	default	binding	A preset first shows its paths in plain words; preset-only, parked (W71)	parked	-
+W47	J2	warning	binding	A seed that parents other seeds is warned as needing the protection of everything its children can spend	S5	rw §4.6.3
+W48	J2	default	binding	The Refuges screen assigns people to key slots; the Seeds step picks each seed and its parent, with the W47 warning	S4,S5	rw §8.3, §4.6.3
+W49	J2	finding	superseded-by-W71	Emergency key fill timing (make now, hand over later); parked with the vault reading	-	-
+W50	J2	default	superseded-by-W71	Emergency key (a) default, (b) option; parked with the vault reading	-	-
+W51	J2	design rule	superseded-by-W71	Defer option (b); parked with the vault reading	-	-
+W52	J2	finding	superseded-by-W54	Walk variant B to see W-LOUD on one refuge; moot after W54	-	-
+W53	J2	finding	superseded-by-W54	No legitimate refuge the creator cannot spend; proposal adopted by W54	-	-
+W54	J2	refusal	binding	W-LOUD becomes a refusal with no override; --accept-creator-cannot-spend removed (mr, mr-gui, manual); the why names sweeping to a cheaper wallet	S1	mr §5c, §5e, §7, §11.2, §14; manual; rw §8.3, §8.4
+W55	J2	finding	superseded-by-W57	No letter moment; device-made-seed premise withdrawn; seed-making order undecided	-	-
+W56	J2	documentation only	binding	The kit step opens with a title on backup kits and an intro that each person's kit recovers their own paths	S6	rw §8.3
+W57	J2	default	binding	Create assumes no seed exists; every seed is made to fit its letter; the Seeds step teaches growing a seed for spouse or heirs	S5	rw §4.6.3; mr §5c
+W58	J2	default	binding	Making each seed is a guided offline activity (pills, dice, coins), drafted from mr's root procedures	S5	rw §4.6.3; manual
+W59	J2	design rule	superseded-by-W60	Draw-helper proposals (1)-(7); answered item by item in W60	-	-
+W60	J2	default	binding	Helpers: (1) yes, dice rule 1-4 = 2 bits, 5 = 0, 6 = 1, no debiasing, warnings yes, no re-entry; signer entry undecided; build scope reduced by W61/W64	S5	rw §4.6.3
+W61	J2	design rule	binding	Least code in mr/mr-gui for seed making	S5	rw §4.6.3
+W62	J2	finding	binding	Walk order: Seeds held for the signer recon; move to the kit step	none	-
+W63	J2	design rule	binding	The kit step is driven by paths, seats and roles, never by preset names	S6	rw §8.3; mr §5c
+W64	J2	finding	binding	Signer recon: steering only by typing words; coins/dice hand-converted; mr-gui names each seed's first-word range	S5	rw §4.6.3; manual
+W65	J2	default	binding	A key with no holder yet goes in the creator's kit; every seed is labelled with its person (labelling deferred)	S6	rw §8.3; mr §5c
+W66	J2	default	binding	Every grown seed gets its own plate in its holder's kit; the parent is a secondary backup only	S6	rw §8.3; mr §5c
+W67	J2	default	binding	Kits of holders whose paths open only after a wait or deadline are sealed; other constructions deferred	S6	rw §8.3; mr §5c
+W68	J2	finding	binding	Walk order: device recon dispatched; J3 skipped; move to J4	none	-
+W69	J4	design rule	binding	FIXED vs ETERNAL questioned	landed	mr (mr#146); manual (toolkit#139)
+W70	J4	design rule	binding	FIXED removed; every refuge ETERNAL	landed	mr (mr#146); manual (toolkit#139)
+W71	J4	design rule	binding	Presets stay as they are (parked); emergency key redefined; walk pivots to the menu entry	parked	-
+W72	J5	design rule	binding	One people-and-roles step covers every refuge; then per refuge the first prompt is "add the first spending path"	S4	rw §8.3
+W73	J5	finding	open	Six coupled concepts; proposal: the holder decides only people+roles and paths; seeds, letters and shape are derived and shown; awaiting Brian	S4	rw §8.3
+W74	J5	default	superseded-by-W75	Path 1 Alice alone now plus path 2 Alice after a delay in one refuge; dominance divergence resolved by W75	-	-
+W75	J5	warning	binding	"Alice alone, now" is its own refuge; a dominated path in a refuge warns and suggests a new refuge; seed A may serve both refuges	S4	rw §8.3
+W76	J5	design rule	binding	Refuges are placed on a plane, pool size x cost of spending; one at each extreme and at least one between	S4	rw §8.3
+W77	J5	design rule	binding	The cost axis is mostly on-chain fees (script/witness size), partly signer effort and waits	S4	rw §8.3
+W78	J5	design rule	binding	The wizard shows the plane (Everyday / Middle / Vault)	S4	rw §8.3
+W79	J5	default	binding	Middles: M1 Alice after a delay; M2 Alice in a multisig with seeds she or a cosigner holds; M3 both	S4	rw §8.3
+W80	J5	design rule	binding	Emergency and heir paths may be added to any refuge; primary heir = older(n<65536), secondary heir = after()	S2,S4	mr §4, §6; rw §8.3; manual
+W81	J5	default	binding	A secondary heir's after() is at least 455 days from Finish; refusal or warning undecided	S2,S4	mr §6; rw §8.3; manual
+W82	J5	default	binding	The wizard offers a different person for the secondary heir; same-person case undecided	S4	rw §8.3
+W83	J5	finding	binding	"Create it" meant the moment the wizard finishes and the after() date is fixed	none	-
+W84	J5	warning	binding	At Finish state the secondary heir's date and that the heir can then spend alone; remind before it; the remedy is an epoch move	S3,S4	rw §7, §8.3, §11; mr §5
+W85	J5	finding	binding	Journey fact: Vault primary heir Bob (older), secondary heir Carol (after)	none	-
+W86	J5	default	superseded-by-W96	Bob below 455 days, Carol beyond 455 days; exact values set by W96	-	-
+W87	J5	default	superseded-by-W96	Bob 1 year; W96 sets 13 months	-	-
+W88	J5	design rule	superseded-by-W93	Carol at 1 year, Bob before; W93 sets Carol at 2 years, order kept by W94/W97	-	-
+W89	J5	design rule	binding	Emergency key option rewrites Alice's path as or(pk(A), and(pk(E), timelock))	S2,S4	mr §4, §6; rw §8.3; manual
+W90	J5	design rule	superseded-by-W94	Emergency delay uses after() refreshed by epoch moves; W94 makes it older()	-	-
+W91	J5	design rule	binding	Order: emergency opens before the heirs; its numeric defaults (18 months, heirs 2 years) superseded by W96	S2	mr §6; manual
+W92	J5	default	binding	Alice holds the emergency key, stored apart from seed A	S4,S6	rw §8.3; mr §5c
+W93	J5	default	binding	Carol opens at 2 years (restated by W96)	S2,S4	rw §8.3
+W94	J5	design rule	binding	The emergency path uses older(), shorter than the primary heir's older(); order emergency < Bob < Carol	S2	mr §4, §6; manual
+W95	J5	design rule	binding	The epoch-move reminder fires once the time left to Carol's date is less than Bob's wait, and the wizard says so at Finish	S2,S3,S4	mr §5, §6; rw §7, §11
+W96	J5	default	binding	Defaults: emergency older 6 months, Bob older 13 months, Carol after 24 months from Finish; reminder at month 11	S2,S4	mr §6; rw §8.3; manual
+W97	J5	design rule	binding	One month-11 reminder covers liveness and epoch move; an epoch move preserves the unlock order on every UTXO; Alice's own delay default older 3 months unconfirmed	S2,S3	mr §5, §6; rw §7, §11
+W98	J5	refusal	superseded-by-W100	From month 11 only new-epoch receive and change addresses; W100 makes it a default with override	-	-
+W99	J5	design rule	superseded-by-W100	Carol's path gets after() and older(); W100 confirms with older(65535)	-	-
+W100	J5	default	binding	From month 11 change and receive default to the new epoch, overridable per action; Carol = pk(C) and after(24 months) and older(65535)	S2,S3	mr §5, §6; rw §7, §12.2, §12.3; manual
