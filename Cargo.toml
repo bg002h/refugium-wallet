@@ -47,7 +47,9 @@ mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "eddde26
 # Repeated exactly from mnemonic-refugium's workspace (eddde265): md-codec's own
 # `[patch]` does not apply to a dependent workspace, and mr-codec's does not
 # either, so the same rust-miniscript rev is patched here. Upstream master
-# ff4732e carries PR #953 (taptree Display), in no release through 13.1.0.
+# Kept by decision 2026-11-03 (architect miniscript-13-2): no 13.x port; drop
+# when one release carries #910, #915, #911 and #929; the tripwire watches for
+# it.
 [patch.crates-io]
 miniscript = { git = "https://github.com/rust-bitcoin/rust-miniscript", rev = "ff4732e5f75aa555682343cb180fa72ee3e8e9d5" }
 # walk1 M-3 (PROVISIONAL, walk1 IM STOP 1): Slint
