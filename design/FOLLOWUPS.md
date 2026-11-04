@@ -1579,3 +1579,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: ownerless
 - Source: grade `agent-reports/grade-2026-11-03-rw-heir-date.md` in the Refugium coordinator folder (observation O1, filed as a Nit).
 - N (O1): L1919-1920 says "The **session tip** is the latest tip a job read; only Create step 3's path line uses it", but Create step 1's cards and step 4's summary date from the session tip too (spec L4423 and L4745; `cards.rs:82-89`, `create_round.rs:937` and `:1072`). Proposed rewording for the next UI-spec PR: "Create step 1's dates, step 3's path line and step 4's summary use it".
+
+## review-fix-heir-date-minors
+
+- Tier: FOLLOWUPS text (`create-tests-read-clock-twice`, `ui-spec-session-tip-sentence`)
+- Status: deferred-minor
+- Owning phase: ownerless (applied when either entry is worked)
+- Source: review `design/agent-reports/review-fix-heir-date.md` (PR 64; 0 C / 0 I, not folded).
+- M-1 (`ui-spec-session-tip-sentence`'s rewording omits step 2's glance card, which also dates from the session tip, `create_round.rs:976`, `cards.rs:81`), N-1 (`create-tests-read-clock-twice`: pin `mediantime`, not `time`; the reviewer ran it, 27/27), N-2 (its odds are nearer 1 in 15 million at 0.12-0.19 s runs), N-3 (both entries cite the grade only by a coordinator-folder path): see the report.
