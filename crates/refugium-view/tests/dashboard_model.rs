@@ -2,7 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use refugium_view::dashboard::fixtures::{self, DEFAULT_CEILING};
-use refugium_view::dashboard::format::{self, Tip};
+use refugium_view::dashboard::format::Tip;
 use refugium_view::dashboard::{
     BannerAction, DashboardData, DashboardView, EpochStatus, Opening, Recheck, Tone, texts,
 };
@@ -300,7 +300,7 @@ fn without_a_node_no_amount_and_dates_estimated_from_the_stored_tip() {
     // GUI-M1-R2-B I1).
     let d = data(shell::regtest_profile());
     assert!(d.tip.is_none());
-    let stored = d.stored_tip.unwrap();
+    assert!(d.stored_tip.is_some());
     let v = DashboardView::build(&d);
     for b in &v.balances {
         assert_eq!(b.amount, "No node set up", "{}", b.caption);
