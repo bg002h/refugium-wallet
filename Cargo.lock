@@ -2808,8 +2808,8 @@ dependencies = [
 
 [[package]]
 name = "mr-codec"
-version = "0.1.0-dev"
-source = "git+https://github.com/bg002h/mnemonic-refugium?rev=eddde265af1b68d3d1e3b463c0ce004537af01d1#eddde265af1b68d3d1e3b463c0ce004537af01d1"
+version = "0.1.0-alpha.1"
+source = "git+https://github.com/bg002h/mnemonic-refugium?rev=d954848bded2d71b63fdba8705c717e2cc722438#d954848bded2d71b63fdba8705c717e2cc722438"
 dependencies = [
  "bip39",
  "bitcoin",
@@ -2826,7 +2826,7 @@ dependencies = [
 
 [[package]]
 name = "mr-gui"
-version = "0.1.0-dev"
+version = "0.1.0-alpha.1"
 dependencies = [
  "accesskit",
  "accesskit_atspi_common",
@@ -3837,7 +3837,7 @@ dependencies = [
 
 [[package]]
 name = "refugium-node"
-version = "0.1.0-dev"
+version = "0.1.0-alpha.1"
 dependencies = [
  "mr-codec",
  "serde_json",
@@ -3845,7 +3845,7 @@ dependencies = [
 
 [[package]]
 name = "refugium-view"
-version = "0.1.0-dev"
+version = "0.1.0-alpha.1"
 dependencies = [
  "base64",
  "gethostname",

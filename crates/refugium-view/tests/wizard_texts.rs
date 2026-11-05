@@ -210,3 +210,33 @@ fn twelve_word_refusal_is_the_pinned_mr_template_filled() {
     let ours = &d.steps[refugium_view::wizard::Step::PeopleRoles.index()].refusals[0].text;
     assert_eq!(*ours, theirs);
 }
+
+#[test]
+fn epoch_step_line_is_built_from_mrs_delta() {
+    use mr_codec::eval::EpochAxis;
+    use mr_codec::guard::{SUGGESTED_DELTA_BLOCKS, delta_duration};
+    use mr_codec::tip::fmt_int;
+    let axis = EpochAxis {
+        delta_height: Some(SUGGESTED_DELTA_BLOCKS),
+        ..EpochAxis::default()
+    };
+    let want = format!(
+        "Each epoch moves the heir deadline by {} blocks, {}",
+        fmt_int(i128::from(SUGGESTED_DELTA_BLOCKS)),
+        delta_duration(&axis)
+    );
+    assert_eq!(
+        want,
+        "Each epoch moves the heir deadline by 52,560 blocks, 1 epoch ≈ 347 … 383 days"
+    );
+    let m = fx::model(fx::clean_draft());
+    let got: Vec<&str> = m
+        .view()
+        .sections
+        .iter()
+        .flat_map(|s| s.lines.iter())
+        .map(|l| l.text.as_str())
+        .filter(|t| t.starts_with("Each epoch moves the heir deadline by"))
+        .collect();
+    assert_eq!(got, [want.as_str()]);
+}

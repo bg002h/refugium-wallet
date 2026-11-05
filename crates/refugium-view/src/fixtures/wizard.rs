@@ -29,7 +29,7 @@ use crate::wizard::{
 };
 
 /// mr's preset privacy note (mr-cli `create.rs` `PRESET_PRIVACY`, verbatim).
-pub const MR_PRESET_PRIVACY: &str = "privacy: every preset's lock is `after(1260000)` plus a multiple of 65,536 (and heir 1's `older(65535)`), so a spend that reveals the script marks the wallet as a Refugium preset and gives its epoch; for no shared mark, write the same template with another deadline in place of the preset";
+pub const MR_PRESET_PRIVACY: &str = "privacy: every preset's lock is `after(1260000)` plus a multiple of Δ (52,560 blocks unless `--delta-blocks` is given), and heir 1's lock `older(65535)`, so a spend that reveals the script marks the wallet as a Refugium preset and gives its epoch; for no shared mark, write the same template with another deadline in place of the preset";
 
 /// mr's note for the `3of5-2heirs` presets (mr-cli `create.rs` `preset_notes`).
 pub const MR_HEIR1_DUTY: &str = "heir 1's `older(65535)` does not move with the epoch: the quorum must spend or refresh each UTXO within about 410 days, or heir 1 can spend it (§7a, per-UTXO deadlines)";
@@ -184,6 +184,23 @@ fn view(step: Step, heading: &str, intro: &str, sections: Vec<Section>) -> StepV
     }
 }
 
+/// The slot-table section's epoch-step line: mr's preset Δ and mr's own
+/// duration words for it (`guard::SUGGESTED_DELTA_BLOCKS`,
+/// `guard::delta_duration`), never literals.
+fn epoch_step_line() -> String {
+    use mr_codec::eval::EpochAxis;
+    use mr_codec::guard::{SUGGESTED_DELTA_BLOCKS, delta_duration};
+    let axis = EpochAxis {
+        delta_height: Some(SUGGESTED_DELTA_BLOCKS),
+        ..EpochAxis::default()
+    };
+    format!(
+        "Each epoch moves the heir deadline by {} blocks, {}",
+        mr_codec::tip::fmt_int(i128::from(SUGGESTED_DELTA_BLOCKS)),
+        delta_duration(&axis)
+    )
+}
+
 fn step1() -> StepView {
     let mut v = view(
         Step::Setup,
@@ -198,10 +215,7 @@ fn step1() -> StepView {
                         "classic, with `--reorder-slot` where mr requires it, or edited rows",
                     )
                     .advanced(),
-                    Line::new(
-                        "Each epoch moves the heir deadline by 65,536 blocks, about 409 days",
-                    )
-                    .advanced(),
+                    Line::new(epoch_step_line()).advanced(),
                 ],
             ),
             Section::new(

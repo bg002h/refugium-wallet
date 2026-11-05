@@ -3895,9 +3895,10 @@ text holds).
 ### 5.4 Numbers, dates and epochs [A-I9, A-M4, B-I14, B2-M12]
 
 - Every date, duration and block-to-time conversion comes from the library, with mr's
-  rules (dates at 9 minutes per block, durations rounded down in the "after N days"
-  family). The height is shown beside every date. The UI never converts blocks to time.
-- Dates read "about Mon YYYY" in UTC, English month names in v1.
+  rules (durations rounded down in the "after N days" family). The height is shown beside every date. The UI never converts blocks to time.
+- A block height's date is mr's, verbatim (`mr_codec::tip::height_when`): 'estimated
+  between YYYY-MM-DD and YYYY-MM-DD' (UTC), 'estimated after the year 9999', 'reached',
+  or 'any time, an open row'. A record's date stays 'D Mon YYYY' (`record_date`).
 - Amounts always show 8 decimals with "." as separator, whatever the locale.
 - **Epochs:** epoch 0 is **Origin**, drawn with the shield glyph; numeral n is mr
   epoch n, so the app always agrees with plates, kit notes and heir commands. On-screen
@@ -4106,7 +4107,7 @@ step 6's "Continue" at Watching, and Receive and Send open from Balance [D24-E7]
   among **funded** epochs; a deposit whose deadline is not yet on the user's calendar
   (§11); a signer gap (D-5); a plate re-check the user scheduled. With none of these,
   no banner. Example: "Heir 1 can spend 0.30000000 sBTC in Epoch III from block H,
-  about Mon YYYY: refresh these coins before then."
+  estimated between <e> and <l>: refresh these coins before then."
 - **D-3 Epoch horizon** per setup: one column per epoch in the horizon, starting at
   Origin. A column's date is the earliest moment any non-quorum path can spend any of
   its coins, absolute or relative. Selecting a column lists each path in words with
@@ -4196,7 +4197,7 @@ main content, unreadable as an answer (W-6, W-21, W-26, W-41).
 
 | Step | Screen | Must |
 |---|---|---|
-| 1 | Setup | Profile network (§4.2). A preset (`owner-heir`, `2of3-heir`, `3of5-2heirs`, each `wsh` by default or `-tr` in Advanced) or Manual. Every preset's heir deadline is `after(1,260,000)` at Origin, moving by Δ (default 65,536 blocks, its duration worded by the library) each epoch [A4-N2]; `3of5-2heirs` adds heir 1's `older(65535)` (the library's duration after each deposit), and shows mr's alternative (a to-deadline row) worded by the library [B2-C1]. The slot table: Guided uses `none`; Advanced offers `classic` (with `--reorder-slot` where mr requires it) or edited rows. mr's preset privacy note. No plate count yet. |
+| 1 | Setup | Profile network (§4.2). A preset (`owner-heir`, `2of3-heir`, `3of5-2heirs`, each `wsh` by default or `-tr` in Advanced) or Manual. Every preset's heir deadline is `after(1,260,000)` at Origin, moving by Δ (default 52,560 blocks, its duration worded by the library) each epoch [A4-N2]; `3of5-2heirs` adds heir 1's `older(65535)` (the library's duration after each deposit), and shows mr's alternative (a to-deadline row) worded by the library [B2-C1]. The slot table: Guided uses `none`; Advanced offers `classic` (with `--reorder-slot` where mr requires it) or edited rows. mr's preset privacy note. No plate count yet. |
 | 2 | People and roles | One participant per row: role (creator, co-signer, heir, or helper shown as "Executor"), which seeds their kit holds, a name kept only in the encrypted file. **Seats pick seeds**: each seat names its seed, and one seed may fill several seats, with mr's same-seed guardrail (§4.6.3 item 3). Per seed: made **by the creator** (step 3) or **by its holder** (their own device and their own sitting; they need an engraver, or engrave at the creator's sitting) [B4-M6]. Letters are not chosen here: they come from the seeds (§4.6.3); holders' letters are entered first (§4.6.3 item 2), and the step shows "letters free: N of 16" with the expected remakes. The hot child's parent among the creator's own seeds (§4.6.4). The load schedule (§4.6.3 item 6): how many devices, which seeds stay on which signer, which are made one at a time as a Coldcard temporary seed or on a spare device, and the plate-only rule (with fewer devices than the creator's signing seeds but at least a quorum, the extra signing seeds become plate-only, loaded from their plate to sign; with fewer than a quorum, counting the creator's devices and the devices holders declare, Create refuses and says whose are missing) [B4-I6, B5-I5, B6-M14]. Each heir's card mode (mr1 §5c *Heir card modes*, §9). The spending wallet is a toggle, not a seat: the shared hot child (§4.6.1). A hot seat in the template only in Advanced or Manual, only where the hot-seat test passes and the child can be shared (§4.6.1), and only after the confirmation "This seat's seed lives in Refugium on this online computer. Whoever steals it can spend these coins by this path from <date>". The sibling question: list every other mr1 or md1 card on these paths, or attest there are none. A conservative round pre-check runs here (a letter-and-path match on a known card counts as a collision and bumps the round; an md1 sibling needs its keys); the mint's own sibling check must still pass, and a refusal there sends a signing seat back to a USB export and a seed on no signer back to a sitting [A4-M2]. |
 | 3 | Seeds and keys | The seed sitting (§4.6.3), opened once holders' letters and the engraver's CHIPID and revision id are in [R23-M2]; the SeedHammer takes no seed until the session's image check has passed and its code is typed on it (§4.4): per seed, a words phase with this computer closed or its camera covered (make the seed, type it into the SeedHammer, check its letter) and then an export phase (keys over USB for every seat the seed fills, its letter typed here); then, as one last words phase, the set is engraved and each ms1 plate is typed back on the SeedHammer, which is then powered off, and the user types the session's image-check code and each plate's result code here, and, for a session opened at provisioning's closing check, its closing code with the closing values (§4.4 step 6) [R40-N2]. Coldcard firmware is read before any seed is made. The hot seed goes into the hot-seed field at the index it names (§4.6.4). Failure table for the export, each row with the device's or library's text and a next action [B2-I5]: device not found; locked; Coldcard not on EDGE; Coldcard below the entropy floor; Coldcard not in Testnet Mode (Testnet4 on signet or testnet, Regtest on regtest); two seats return the same key. For a seed held by its holder: the holder brings the device, or the app imports the holder's key record; the holder's own sitting confirms it (§4.6.5). A holder's seed engraved at the creator's sitting counts as creator-made: its export here with the holder present, and its closing run in step 7 [B12-M5]. |
 | 4 | Check and mint | Read the tip from the synced node (§4.2). Pre-flight [A2-I2, B2-I3]: the library's per-member signer warnings (`create_plan`), then one draft registration on each chosen device of the member step 9 will hand out, computed now with `current`; that member and its index are fixed in the plan [B5-M5]. Registrations are named by `registration_name`. A refusal returns to step 1 or 2 with the device's reason. The plan is now final, so the user writes its **policy check** on the check sheet [B6-M6]. **Mint** is disabled until every creator-made seed has its plate's result code; the disabled reason names the letters still missing [B3-C2, B6-I3]. The online mint uses the Fingerprints TLV (*default*). The library then mints the card and the set's mk1 strings and shows the set id. mr's guard sweep checks each row's epochs up to two horizons; when the cap stops a row, the step shows mr's line naming the epoch it checked to, and the kit notes carry it ("checked to epoch c"); Advanced offers `--check-all-epochs` for the full sweep (mr1 PR 32) [R18-M3]. A `create` refusal for a lock-up row or its window shows mr's text, with the opening dates and safe gap mr prints per row, and offers that consent in Advanced (UI brainstorm ruling 2026-10-05 03:25Z) [R18-M3, R20-M5]. The hand-out consents chosen at steps 1 and 4 (`--reorder-slot`, `--lockup-slot`, `--lockup-no-window`) are stored in the setup, since the card does not record them [P-E4, R18-M3]. `--open-slot` is never stored: on an unmarked row that the open test finds open, the app passes it only after §10.2's confirmation at that hand-out, and never on a §7a destination run (mr1 §7a step (2)) [R18-M2]. |
@@ -4421,7 +4422,7 @@ A `-tr` card has its preset's blurb and lines and its title followed by " (tapro
 is `refugium_view::dashboard::format::when(1_260_000, dating)`, the heir's deadline at
 Origin, which this round's addresses use (§12.2), where `dating` is
 `Dating::Live(Tip { height, time })` from the session tip (§4.2.1; its `blocks` and
-`mediantime`), or `Dating::Unknown` when there is none: "block 1,260,000, about Oct 2042"
+`mediantime`), or `Dating::Unknown` when there is none: "block 1,260,000, estimated between 2043-08-26 and 2045-06-04"
 at tip 327,424 / 1,792,634,352, "block 1,260,000" with no tip (run at refugium-view
 2986433). `<W>` is `format::wait_text(65_535)`, "409 days". The heir-1 line of the
 `3of5-2heirs` cards (hint role): "Heir 1's wait starts again with each deposit: the key
@@ -4820,8 +4821,8 @@ shown); `epochs`, `delta_blocks`, `delta_seconds`, `anchor_height`, `anchor_time
 Fingerprints TLV stays on, §8 step 4), `accept_typed_letter` (needed only on a card
 without fingerprints), `check_all_epochs`, `accept_deadline`, `small_delta`,
 `accept_stub_mismatch`, `accept_tip`, `far_slot`, `open_slot`, `accept_set_end`,
-`accept_anchor`. With the fields the steps set and the four consents below, this
-names all 71 of `CreateRequest`'s fields.
+`accept_anchor`, `grown`, `accept_late_unlock`. With the fields the steps set and the four consents below, this
+names all 73 of `CreateRequest`'s fields.
 
 **Consents at step 4.** A consent field is set only after mr refuses for want of it
 and the holder, in Advanced, ticks the box that names it; the tick runs a Mint
@@ -4857,7 +4858,7 @@ kept with the draft for this session (§7's "recorded consents").
      covers, joined by ', '>)", with `<D>` dated at the Mint's tip (`Dating::Live(Tip {
      height, time })` from that same request, item 1's) and `<W>` as on step 1:
      for `owner-heir` at tip 327,424 / 1,792,634,352, "You: any time (Owner)" and "Your
-     heir: from block 1,260,000, about Oct 2042 (Heir)". The lines cover, on `owner-heir`,
+     heir: from block 1,260,000, estimated between 2043-08-26 and 2045-06-04 (Heir)". The lines cover, on `owner-heir`,
      @0 and then @1; on `2of3-heir`, @0 to @2 and then @3; on `3of5-2heirs`, @0 to @4, then
      @5, then @6 (each `-tr` form as its `wsh` form; the seat names of "Seat names"). The
      lines are one selectable block (body role; one list of one look, §5.5).
@@ -4881,9 +4882,9 @@ kept with the draft for this session (§7's "recorded consents").
   5. Each panel line that begins `warning: `, in the panel's order, in amber with the warning
      icon, each its own selectable block (14 px, [D24-E33 (2)]), except mr's set-end line,
      a line that matches `^warning: (slot [0-9]+ ends|slots [0-9, -]+ end) at epoch [0-9,]+
-     \(height [0-9,]+, ≈ after the year 9999\)$` (`mr_codec::guard::set_end_warning`,
+     \(height [0-9,]+, estimated after the year 9999\)$` (`mr_codec::guard::set_end_warning`,
      `guard.rs` L2495-2560 at 922027fe: "warning: slot 0 ends at epoch 7,610 (height
-     499,988,960, ≈ after the year 9999)" with the example, "warning: slots 0-16 end at
+     499,988,960, estimated after the year 9999)" with the example, "warning: slots 0-16 end at
      epoch 7,610 (…)" with the slot table `classic`, run 2026-10-22), which shows only in
      the panel. Directly under the last tip warning line, once, stands §4.1.1's note "The note
      under a tip warning" [D24-E35 (c)] (P-28).

@@ -4,8 +4,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use refugium_view::dashboard::format::{
-    self, Dating, Tip, about_date, amount, amount_with_unit, block, date_line, epoch_a11y,
-    epoch_command, epoch_numeral, epoch_title, record_date, wait_text, when,
+    self, Dating, Tip, amount, amount_with_unit, block, date_line, epoch_a11y, epoch_command,
+    epoch_numeral, epoch_title, record_date, wait_text, when,
 };
 use refugium_view::dashboard::texts;
 use refugium_view::dashboard::{
@@ -30,35 +30,20 @@ fn amounts_always_show_eight_decimals_with_a_dot() {
 }
 
 #[test]
-fn dates_read_about_mon_yyyy_in_utc() {
-    // §5.4: "Dates read "about Mon YYYY" in UTC, English month names in v1."
-    assert_eq!(about_date(1_755_993_600), "about Aug 2025");
-    // 2028-01-01T00:00:00Z and one second before, at the UTC boundary.
-    assert_eq!(about_date(1_830_297_600), "about Jan 2028");
-    assert_eq!(about_date(1_830_297_599), "about Dec 2027");
-    let months = [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-    ];
-    // The 15th of each month of 2030.
-    let starts = [
-        1_894_665_600i64,
-        1_897_344_000,
-        1_899_763_200,
-        1_902_441_600,
-        1_905_033_600,
-        1_907_712_000,
-        1_910_304_000,
-        1_912_982_400,
-        1_915_660_800,
-        1_918_252_800,
-        1_920_931_200,
-        1_923_523_200,
-    ];
-    for (m, t) in months.iter().zip(starts) {
-        assert_eq!(about_date(t), format!("about {m} 2030"));
-    }
-    // The library's own end of dates passes through.
-    assert_eq!(about_date(i64::MAX / 2), "after the year 9999");
+fn dates_are_mrs_band_verbatim() {
+    // §5.4: a block height's date is mr's, verbatim: never one date.
+    let band = "estimated between 2025-10-28 and 2025-11-04";
+    assert_eq!(format::height_when(922_345, TIP, false), band);
+    assert_eq!(
+        format::height_when(922_345, TIP, false),
+        mr_codec::tip::height_when(922_345, TIP, false)
+    );
+    // The library's own end of dates and its other words pass through.
+    let far = format::height_when(i64::MAX / 2, TIP, false);
+    assert_eq!(far, mr_codec::tip::height_when(i64::MAX / 2, TIP, false));
+    assert!(far.starts_with("estimated"), "{far}");
+    assert_eq!(format::height_when(900_000, TIP, false), "reached");
+    assert_eq!(format::open_row(), "any time, an open row");
 }
 
 #[test]
@@ -67,11 +52,9 @@ fn every_date_comes_with_its_height_from_the_library() {
     // to time." The date is mr's (9 minutes per block, tip::height_time).
     assert_eq!(block(1_260_000), "block 1,260,000");
     let later = TIP.height + 10_000; // 10,000 blocks at 540 s = 62.5 days.
-    let expected = about_date(mr_codec::tip::height_time(later, TIP));
-    assert_eq!(expected, "about Oct 2025");
     assert_eq!(
         when(later, Dating::Live(TIP)),
-        "block 922,345, about Oct 2025"
+        "block 922,345, estimated between 2025-10-28 and 2025-11-04"
     );
     // A height the tip has reached gets mr's word for it, not a date.
     assert_eq!(when(900_000, Dating::Live(TIP)), "block 900,000, reached");
@@ -87,21 +70,23 @@ fn without_a_node_dates_come_from_the_stored_tip_labelled() {
     let later = TIP.height + 10_000;
     assert_eq!(
         when(later, Dating::Stored(TIP)),
-        "block 922,345, about Oct 2025 (estimated, no node)"
+        "block 922,345, estimated between 2025-10-28 and 2025-11-04 (estimated, no node)"
     );
     assert_eq!(
         date_line(later, Dating::Stored(TIP)),
-        "about Oct 2025 (estimated, no node)"
+        "estimated between 2025-10-28 and 2025-11-04 (estimated, no node)"
     );
-    assert_eq!(date_line(later, Dating::Live(TIP)), "about Oct 2025");
+    assert_eq!(
+        date_line(later, Dating::Live(TIP)),
+        "estimated between 2025-10-28 and 2025-11-04"
+    );
     assert_eq!(date_line(later, Dating::Unknown), "");
 }
 
 #[test]
 fn dates_follow_mrs_height_when_including_an_open_row() {
-    // Review GUI-M1-R2-B M6: mr's `tip::height_when`, reworded only.
+    // Review GUI-M1-R2-B M6: mr's `tip::height_when`, verbatim.
     assert_eq!(format::height_when(900_000, TIP, false), "reached");
-    assert_eq!(format::height_when(922_345, TIP, false), "about Oct 2025");
     assert_eq!(format::open_row(), "any time, an open row");
     let row = PathData {
         who: "Heir alone".into(),
@@ -184,7 +169,7 @@ fn status_tags_are_the_specs() {
 #[test]
 fn the_d2_example_is_reproduced_verbatim() {
     // §7 D-2: "Example: "Heir 1 can spend 0.30000000 sBTC in Epoch III from
-    // block H, about Mon YYYY: refresh these coins before then.""
+    // block H, estimated between <e> and <l>: refresh these coins before then.""
     let a = NextAction::Epoch {
         setup: 0,
         who: "Heir 1".into(),
@@ -199,12 +184,9 @@ fn the_d2_example_is_reproduced_verbatim() {
         "Heir 1 can spend 0.30000000 sBTC in Epoch III from block 1,260,000: refresh these coins before then."
     );
     let dated = banner_text(&a, "sBTC", Dating::Live(TIP));
-    let date = about_date(mr_codec::tip::height_time(1_260_000, TIP));
     assert_eq!(
         dated,
-        format!(
-            "Heir 1 can spend 0.30000000 sBTC in Epoch III from block 1,260,000, {date}: refresh these coins before then."
-        )
+        "Heir 1 can spend 0.30000000 sBTC in Epoch III from block 1,260,000, estimated between 2031-12-04 and 2032-08-01: refresh these coins before then."
     );
 }
 
@@ -264,11 +246,9 @@ fn paths_are_listed_in_words_with_their_own_opening() {
         "Heir 1 alone: 409 days after each deposit, earliest block 1,000,000"
     );
     let rel_dated = path_line(&rel, Dating::Live(TIP));
-    assert!(
-        rel_dated.starts_with(
-            "Heir 1 alone: 409 days after each deposit, earliest block 1,000,000, about "
-        ),
-        "{rel_dated}"
+    assert_eq!(
+        rel_dated,
+        "Heir 1 alone: 409 days after each deposit, earliest block 1,000,000, estimated between 2027-03-25 and 2027-05-25"
     );
     let rel_empty = PathData {
         who: "Heir 1 alone".into(),

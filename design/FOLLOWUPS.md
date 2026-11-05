@@ -1587,3 +1587,38 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: ownerless (applied when either entry is worked)
 - Source: review `design/agent-reports/review-fix-heir-date.md` (PR 64; 0 C / 0 I, not folded).
 - M-1 (`ui-spec-session-tip-sentence`'s rewording omits step 2's glance card, which also dates from the session tip, `create_round.rs:976`, `cards.rs:81`), N-1 (`create-tests-read-clock-twice`: pin `mediantime`, not `time`; the reviewer ran it, 27/27), N-2 (its odds are nearer 1 in 15 million at 0.12-0.19 s runs), N-3 (both entries cite the grade only by a coordinator-folder path): see the report.
+
+## create-accept-late-unlock-consent
+
+- Tier: wallet spec (`design/SPEC_ui_refugium_wallet.md`, Create consents)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: architect ruling `architect-wallet-pin-d954848b.md` in the Refugium coordinator folder (Minor).
+- The wallet never sets `accept_late_unlock`, so a regtest Create (tip height in the hundreds) is always refused. Ran: `--network regtest --height 200` exits 1 with "paths that open in 2046 or later". This is the never-set pattern by design and safe. Possible fifth consent: wallet spec round; product wording owed there.
+
+## create-executor-role-without-letters
+
+- Tier: wallet code and spec (Create step, Executor picker)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: architect ruling `architect-wallet-pin-d954848b.md` in the Refugium coordinator folder (Minor).
+- mr now lets an executor name an "executor role without letters" (refusal text in the ruling). The wallet's Executor picker offers only Helper rows (`create_round.rs:933-953`). Check whether the wallet should offer such a row.
+
+## wallet68-review-minors
+
+- Tier: wallet code, tests and spec text (see each bullet)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: reviews `design/agent-reports/whole-diff-wallet68-s1.md` and `design/agent-reports/whole-diff-wallet68-s2.md` (PR 68; both 0 C / 0 I).
+- s1 M-1: `crates/mr-gui/tests/round_screens.rs:7515` (`create_minted_section_on_screen`): half of the "set-end line shown outside the details" guard can no longer fail. It looks for `contains("warning: slot 0 ends at epoch 7,610")`, but at d954848b this Mint prints `warning: slot 0 ends at epoch 9,488 (height 499,949,280, …)`. Fix: `.any(|t| t.text.contains("warning: slot 0 ends at epoch "))` (the reviewer ran it on a scratch copy: 1 run, 1 passed).
+- s1 M-2: `design/SPEC_ui_refugium_wallet.md:4886-4888`: the set-end example is now a quote that no mr ever printed (labelled "`guard.rs` L2495-2560 at 922027fe"). Fix: cite d954848b (`guard.rs` `set_end_warning`, L2647) and paste the probe's lines. The same stale epoch/height is in the test constant `SET_END` (`crates/refugium-view/tests/create_round.rs:1535-1536`) and the `minted_warnings_set_end` literals (L3691-3697); those only feed constructed panels, so they are not wrong, just no longer mr's numbers.
+- s1 M-3: Step 9's placeholder still says "about Mon YYYY" after §5.4 dropped that form: `design/SPEC_ui_refugium_wallet.md:4208`, `crates/refugium-view/src/wizard/texts.rs:44` (`FIRST_ADDRESS_LIMITS`), `fixtures/wizard.rs:566` (the `fill` key) and the doc at `fixtures/wizard.rs:92`. Fix: in all four places, "block H (about Mon YYYY)" -> "block H (estimated between <e> and <l>)"; change the spec, the const and the `fill` key together.
+- s1 M-4: `crates/refugium-view/src/dashboard/fixtures.rs:566`: the stand-in "Stand-in for mr's words: @1 can spend from block 98,200, about Mar 2026" imitates a date form that neither mr nor the wallet prints. Fix: word it with `format::when(98_200, …)` or "estimated between …".
+- s1 N-1: `dashboard/format.rs:103`: with no node a date reads "estimated between A and B (estimated, no node)", so "estimated" appears twice. The label is UI §4.2's; record it for the next wording pass.
+- s1 N-2: `dashboard/mod.rs:670` (103 chars) and `format.rs:110` (106 chars): doc comment lines run past the wrapped width.
+- s1 N-3: CHANGELOG records only the pin. The holder-visible changes (date band in place of "about Mon YYYY", default Δ 52,560, the 2046 refusal) have no line.
+- s2 M-1: `crates/refugium-view/tests/create_round.rs:1535` `SET_END`, `minted_warnings_set_end`, and `crates/mr-gui/tests/round_screens.rs:7515`: the set-end warning text is a hand-copied literal, tied to mr's `guard::set_end_verdict` (`guard.rs` ~L2592) by nothing but the author. The same drift (I-1) would recur silently. Only the mr-cli binary prints that line, so a derived check is not cheap; file it, or add a one-line comment naming `guard.rs` `set_end_verdict` as the source to re-read on each mr bump.
+- s2 M-2: The "tags stay inside the card" property of the 360px strip has no geometry assertion; the three golden tests are the only guard, and they fail on any pixel change. Acceptable; a golden is the project's existing guard for layout.
+- s2 N-1: `dashboard_format.rs` `dates_are_mrs_band_verbatim`: `far.starts_with("estimated")` is weak beside the equality on the line before it; harmless.
+- s2 N-2: `format.rs` doc comment of `when`/block line (the `922,345,` sentence) is now one very long line after the sed-style rewrap (`dashboard/format.rs` ~L109); rustfmt does not reflow comments.
+- s2's open point (is_set_end matches only the 9999 tail) is by design: UI spec §8.3's pattern is anchored to `estimated after the year 9999`; mr's 'before the tip plus the horizon' lines are real warnings and stay listed.

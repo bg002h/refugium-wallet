@@ -667,7 +667,7 @@ pub struct EpochView {
     pub status: Option<EpochStatus>,
     /// The amount with its unit, "—" for none, or the node state.
     pub amount: String,
-    /// The column's date line ("about Jan 2028"; empty without one).
+    /// The column's date line (mr's "estimated between YYYY-MM-DD and YYYY-MM-DD"; empty without one).
     pub date: String,
     /// The column's height line ("block 1,260,000"; empty without one).
     pub height: String,

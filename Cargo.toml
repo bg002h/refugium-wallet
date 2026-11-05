@@ -5,7 +5,7 @@ members = ["crates/mr-gui", "crates/refugium-node", "crates/refugium-view"]
 exclude = ["third_party/accesskit_atspi_common"]
 
 [workspace.package]
-version = "0.1.0-dev"
+version = "0.1.0-alpha.1"
 edition = "2024"
 rust-version = "1.92"
 license = "MIT OR Unlicense"
@@ -41,10 +41,10 @@ refugium-view = { path = "crates/refugium-view" }
 refugium-node = { path = "crates/refugium-node" }
 # Plan A0: the online build takes mr-codec WITHOUT the `sitting` feature
 # (plan A0d/D13; the feature itself arrives with plan M0d). Pinned by git rev
-# to mnemonic-refugium master eddde265 (PR 108, the tip warning's unit; PR 104 the codec API).
-mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "eddde265af1b68d3d1e3b463c0ce004537af01d1", default-features = false }
+# to mnemonic-refugium master d954848b (PR 146, the FIXED excision merge).
+mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "d954848bded2d71b63fdba8705c717e2cc722438", default-features = false }
 
-# Repeated exactly from mnemonic-refugium's workspace (eddde265): md-codec's own
+# Repeated exactly from mnemonic-refugium's workspace (d954848b): md-codec's own
 # `[patch]` does not apply to a dependent workspace, and mr-codec's does not
 # either, so the same rust-miniscript rev is patched here. Upstream master
 # Kept by decision 2026-11-03 (architect miniscript-13-2): no 13.x port; drop
