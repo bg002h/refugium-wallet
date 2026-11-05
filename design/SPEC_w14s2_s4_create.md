@@ -21,7 +21,7 @@ call. The preset entry (step 1's three preset cards and everything after them) i
 unchanged, because the presets are frozen (W71).
 
 **What it does not do.** It does not specify mr. mr's S2 lines are quoted as the
-installed mr prints them. S2b's 50% reminder is mr's rule and is only referenced (S4-9).
+installed mr prints them. The reminder is the wallet's (S3: 50% of the next watched path's opening, or 3 months before an after() path's height); this file computes none (S4-9).
 It does not touch seeds (S5) or kits (S6). Step 5's plate plan, step 4's Mint job and
 consents, and steps 6 to 9 work as SPEC_ui says, except where this file says otherwise.
 
@@ -76,12 +76,7 @@ It clears every key field, as a step 1 change does today
 
 Step 1's reason text "Pick a shape for this setup first." stays while no card is chosen.
 
-Step 1's page title and intro for the Build my own entry (PROVISIONAL, Q3):
-- Title: "Who can spend, and when?"
-- Intro: "Pick a ready-made shape, or build your own from the people who will hold
-  keys."
-
-The Preset entry keeps today's intro.
+Step 1's page title stays "Who can spend, and when?". Its intro, for both entries, becomes (PROVISIONAL, Q3): "Pick a ready-made shape, or build your own from the people who will hold keys. Refugium can make a setup only while you have no other Refugium card: another card puts its keys on the same paths ("Other Refugium cards", at Seeds and keys)."
 
 ## S4-2 The rail, kickers and action bar for Build my own
 
@@ -146,7 +141,7 @@ Step 2's page is today's "People" part only
   kept" with its pills and lines, unchanged.
 
 **One role per person.** A person has one role, picked from Creator, Co-signer, Heir or
-Executor. mr takes one `--role` value per person (PROVISIONAL, Q18).
+Executor. An Heir or a Co-signer signs every path they are ticked on with their one seed. mr refuses a second role for the Creator (row S4-M14) and would take one for another person, with a second seed (row S4-M15); this entry does not offer it, so W2's "role(s)" is one role here (PROVISIONAL, Q18).
 
 **Rows and titles.**
 - A new Create starts with one Creator row, as today.
@@ -161,8 +156,7 @@ Executor. mr takes one `--role` value per person (PROVISIONAL, Q18).
    (unchanged)
 4. "Only one person can be the Creator: pick another role for <row title>." (unchanged)
 5. "Two people are called "<row title>": give each their own name." This is the first
-   pair of rows, in row order, whose titles are equal, compared exactly
-   (PROVISIONAL, Q9).
+   pair of rows, in row order, whose titles are equal, compared ignoring letter case (PROVISIONAL, Q9).
 
 Items 2, 4 and 5 also show as amber notices under the row they name, each its own
 selectable block. This is today's rule
@@ -288,21 +282,13 @@ description.
 `<role label>` is the pill label: Creator, Co-signer, Heir or Executor.
 
 **Info texts** (body role):
-- **Primary heir:** "A primary heir, often a spouse, can spend alone once each coin has
-  waited: by default about 6 months after it was deposited or last moved. Moving your
-  coins starts the wait again."
-- **Secondary heir:** "A secondary heir can spend alone only after a date, by default
-  about 2 years after you mint this card, and once each coin has waited 65,535 blocks
-  (about 455 days), the longest wait Bitcoin allows. Before that date, move the refuge's
-  coins to its next epoch: each epoch's date is a year later."
+- **Primary heir:** "A primary heir, often a spouse, can spend alone once each coin has waited: by default 26,280 blocks (about 164 days) after it was deposited or last moved. Moving your coins starts the wait again."
+- **Secondary heir:** "A secondary heir can spend alone only from a set block, by default 105,120 blocks (about 657 days) after you mint this card, and once each coin has waited 65,535 blocks (about 409 days), the longest wait Bitcoin allows. Before that block, move the refuge's coins to its next epoch: each epoch opens 52,560 blocks (about 328 days) later."
 - **Multisig:** "These people sign together: the path needs as many of their keys as
   you choose. With one person, it is that person alone."
 - **Decaying multisig:** "These people sign together, and once a coin has waited, fewer
   of their keys are needed."
-- **Emergency key:** "A second key of yours, made from its own seed and kept apart from
-  your main seed (some call it zenHodl). By default it can spend alone after about 61,215
-  blocks, 30 days before a secondary heir could, so you can still move your coins if your
-  main seed is lost."
+- **Emergency key:** "A second key of yours, made from its own seed and kept apart from your main seed (some call it zenHodl). By default it can spend alone once each coin has waited 61,215 blocks (about 382 days), 4,320 blocks (about 27 days) less than a secondary heir's wait, so you can still move your coins if your main seed is lost."
 
 ### Defaults
 
@@ -353,13 +339,13 @@ hint, or its refusal in amber, under it:
 |---|---|---|---|
 | a wait, Blocks | 1 to 65,535 | "Enter a whole number of blocks from 1 to 65,535." | "About <wait_text(b)> after each deposit or move." |
 | a wait, Days | 1 to 388 | "Enter a whole number of days from 1 to 388." | "Bitcoin counts a wait in days in steps of 512 seconds, so up to 388 days." |
-| Not before, Blocks after Mint | 1 to 9,999,999; 65,535 to 9,999,999 on a Secondary heir path (U9) | "Enter a whole number of blocks from 1 to 9,999,999."; Secondary heir: "Enter a whole number of blocks from 65,535 to 9,999,999: a secondary heir's date is at least 65,535 blocks after Mint." | "About <wait_text(o)> after Mint." |
+| Not before, Blocks after Mint | 1 to 525,600; 65,535 to 525,600 on a Secondary heir path (U9) | "Enter a whole number of blocks from 1 to 525,600."; Secondary heir: "Enter a whole number of blocks from 65,535 to 525,600: a secondary heir's date is at least 65,535 blocks after Mint." | "About <wait_text(o)> after Mint." |
 | Not before, Date (UTC) | YYYY-MM-DD, after today's UTC date and no later than 2038-01-19; on a Secondary heir path, from today's UTC date + 457 days | "Enter a date as YYYY-MM-DD, after today and no later than 2038-01-19."; Secondary heir: "Enter a date as YYYY-MM-DD, from <today + 457 days> to 2038-01-19: a secondary heir's date is at least 455 days after Mint." | "Bitcoin's date locks end at 2038-01-19. Block heights have no such limit." |
 
 Notes on the table:
 - `wait_text` is `refugium_view::dashboard::format::wait_text`
   (at crates/refugium-view/src/dashboard/format.rs:124 "pub fn wait_text").
-- 9,999,999 blocks is about 190 years (PROVISIONAL, Q14).
+- 525,600 blocks is ten Δ, about 9 years. mr refuses a path whose earliest estimate opens in 2046 or later unless `--accept-late-unlock`, which this entry does not pass, and one after 2140 always (rows S4-M18, S4-M19; PROVISIONAL, Q14).
 - 457 days keeps the date 39,321,000 s (U9's seconds) past any Mint on the next UTC day.
   Mint checks it again against the tip (S4-9).
 
@@ -482,22 +468,23 @@ the bar's reason is the first that applies, in this order:
 2. "<the refuge's field refusal>" for the first refuge, in plane order, whose name field
    refuses (S4-4)
 3. "<refuge name> has no spending path: add one, or remove the refuge."
-4. "Spending path <j> of <refuge name>: <the field's refusal>" for the first path, in
+4. "<refuge name> has no spending path with <creator> on it: add one. A refuge you could never spend is refused." (no path of the refuge has the Creator among its people; row S4-M16)
+5. "Spending path <j> of <refuge name>: <the field's refusal>" for the first path, in
    plane then path order, with a refusing field
-5. "Spending path <j> of <refuge name>: <row title> is no longer an heir. Remove this
+6. "Spending path <j> of <refuge name>: <row title> is no longer an heir. Remove this
    path, or make them an heir again at step 2." (a Primary or Secondary heir path whose
    person's role is not Heir)
-6. "Spending path <j> of <refuge name>: emergency keys are yours alone. Remove this
+7. "Spending path <j> of <refuge name>: emergency keys are yours alone. Remove this
    path, or make <row title> the Creator again at step 2." (an Emergency key path whose
    person is not the Creator)
-7. "Spending path <j> of <refuge name>: <row title> is an heir, and this path lets them
+8. "Spending path <j> of <refuge name>: <row title> is an heir, and this path lets them
    spend alone any time. Give it a wait or a Not before." (a path with no lock that lets
    an Heir spend alone, as Warning B reads "lets an Heir spend alone"; this matches mr's
    "kit spends today" refusal, row S4-M11)
-8. "Spending path <j> of <refuge name>: an emergency key needs a wait or a Not before;
+9. "Spending path <j> of <refuge name>: an emergency key needs a wait or a Not before;
    without one it is a second key that spends any time." (an Emergency key path with no
    lock; PROVISIONAL, Q15)
-9. "<row title> is on no spending path: add them to one, or remove them at step 2." (the
+10. "<row title> is on no spending path: add them to one, or remove them at step 2." (the
    first person, in row order, who is not Executor and is on no path)
 
 Items 2 to 8 also show in amber under the item they name. Item 9 shows at the top of the
@@ -624,14 +611,11 @@ is refused by mr; the gate runs this as row S4-M13.
 - `no_other_cards_on_these_paths` = true, as today.
 - `height` and `time` = the tip, as today.
 - The consents: today's four (`same_seed`, `reorder_slot`, `lockup_slot`,
-  `lockup_no_window`), plus `hot_cold_seed`. A seed alone in one refuge and in a
-  multi-key quorum of another (Everyday plus M2) is refused without it (row S4-M03;
-  F5, Q12).
+  `lockup_no_window`), plus `hot_cold_seed`. A seed that spends alone with no lock (an Everyday refuge, or a Vault's "<creator> alone, any time") and is also a key of a multi-key path (M2, M3, a Multisig or a Decaying multisig) is refused without it (rows S4-M03, S4-M03c; F5, Q12).
   - `hot_cold_seed` is asked as today's consents are
     (at design/SPEC_ui_refugium_wallet.md:4827 "Consents at step 4"), in Advanced and,
     for this one, in Guided too, since Guided's own offers reach it.
-  - Its tick label is "I accept: <seed title> spends alone in one refuge and is a
-    multisig key in another." (PROVISIONAL, Q12)
+  - Its tick label is "I accept: <seed title> can spend alone at once, and is also one key of a multisig." (PROVISIONAL, Q12)
 
 **The example's Vault.** One refuge, "Vault", added with "Add a refuge here" in the
 Vault band, holds:
@@ -662,22 +646,16 @@ entry from mr's lines, not from step 1's preset lines. For each refuge, in mr's 
 2. Its `spending path <n>:` lines, verbatim.
 3. Its `epoch move:` line, verbatim, if mr prints one. Each is the first block of its
    kind in mr's output (row S4-M01, S4-M02).
+   For a Decaying multisig that drops more than one key, mr also lists the key counts in between as spending paths at the same wait (row S4-M05). They are true, and they are shown as mr prints them.
 4. For each Secondary heir path of the refuge, W84's sentence (PROVISIONAL, Q19):
-   "<name> can spend from <refuge name> alone once its spending path opens, even while
-   you live. To keep that from happening, move this refuge's coins to its next epoch in
-   time: mr's epoch move line above says when, and Refugium reminds you."
-   When the refuge has no epoch move line, the sentence ends "…in time, before that
-   path opens."
+   ""<name> can spend from <refuge name> alone once their spending path opens, even while you live. To keep that from happening, move this refuge's coins to its next epoch in time: mr's epoch move line above says when.""
+   When the refuge has no epoch move line, the sentence ends "…to its next epoch before that path opens."
 
-**The reminder** is mr's rule (S2b: 50% of the next path's opening, brainstorm Q4). This
-entry shows mr's line and does not compute one. Until S2b merges, mr prints S2's
-boundary (row S4-M01's epoch move line: from block 368,605, which is 429,820 − 61,215, for this Vault).
+**The reminder** is the wallet's (S3), not this entry's. Item 3 shows mr's epoch move line, which S2b does not change (row S4-M01: from block 368,605, which is 429,820 − 61,215, for this Vault).
 
 **Who is who.** mr's lines name each seat by its role token (`@0 (creator)`, `@2 (heir1)`),
 never by a name. Under the refuges, once, item 3 shows the line (body role; PROVISIONAL, Q23)
-"In mr's lines: <token> is <row title>, …", one pair per person in step 2's row order
-except Executors, joined by ", ". For the example: "In mr's lines: creator is Alice, heir1 is
-Bob, heir2 is Carol." A seat of an emergency seed shows its holder's token, as mr prints it
+"In mr's lines: <token> is <row title>, …", one pair per person on a spending path of the card, in step 2's row order, joined by ", ", then for each emergency seat "; @<i> is <row title>'s emergency key". For the example's Vault: "In mr's lines: creator is Alice, heir1 is Bob, heir2 is Carol; @1 is Alice's emergency key." A seat of an emergency seed shows its holder's token, as mr prints it
 (`@1 (creator)` in row S4-M01).
 
 **Under item 3**, once: W22's warning (U11), "Dates are estimates: a block height can be
@@ -785,6 +763,24 @@ name Middle
 exit 0
 err warning: `--hot-cold-seed`: seat @0's seed alone spends now, and the same seed sits in a multi-key quorum at seat @0: whoever holds its device holds that quorum key too
 out spending path 1: @0 (creator) and @1 (cosigner1) together, any time
+```
+
+```mr-row S4-M03c Everyday plus a Decaying multisig with the Creator: the same hot-cold refusal (Q12)
+seats bacon gas slice
+role creator=creator:B
+role heir1=heir:G
+role cosigner1=cosigner:M
+heir-card heir1=sealed
+shape
+template wsh(pk(@0))
+slots none
+name Everyday
+shape
+template wsh(thresh(2,pk(@0),s:pk(@1),s:pk(@2),sln:older(52560)))
+slots none
+name Middle
+exit 1
+err mr: seat @0's seed alone spends now, and the same seed sits in a multi-key quorum at seat @0: whoever holds its device holds that quorum key too; pass `--hot-cold-seed` to accept
 ```
 
 ```mr-row S4-M04 decaying multisig default, 2-of-3 then 1-of-3
@@ -947,6 +943,90 @@ exit 1
 err~ `--delta-blocks` needs `--anchor-height`
 ```
 
+```mr-row S4-M14 the Creator cannot hold a second role (Q18)
+seats bacon gas
+role alice=creator:B
+role alice=heir:G
+heir-card alice=sealed
+shape
+template wsh(or_i(pk(@0),and_v(v:pkh(@1),older(26280))))
+slots none
+name Vault
+exit 1
+err~ the creator holds no other role
+```
+
+```mr-row S4-M15 another person may hold two roles, one seed each; this entry does not offer it (Q18)
+seats bacon slice gas
+role creator=creator:B
+role bob=cosigner:M
+role bob=heir:G
+heir-card bob=sealed
+shape
+template wsh(or_i(multi(2,@0,@1),and_v(v:pkh(@2),older(26280))))
+slots none
+name Vault
+exit 0
+out spending path 2: @2 (bob) alone, 164 days after each deposit
+```
+
+```mr-row S4-M16 a refuge with no Creator seat: refused with no override (N1)
+seats bacon slice
+role creator=creator:B
+role cosigner1=cosigner:M
+shape
+template wsh(pk(@0))
+slots none
+name Everyday
+shape
+template wsh(and_v(v:pkh(@1),older(13140)))
+slots none
+name Dave
+exit 1
+err~ refuge 1 "Dave" has no seat of creator creator's
+```
+
+```mr-row S4-M17 Not before at the 525,600-block cap mints (Q14)
+seats bacon slice
+role creator=creator:B
+role cosigner1=cosigner:M
+shape
+template wsh(and_v(v:multi(2,@0,@1),after(850300)))
+slots none
+delta-blocks 52560
+name Middle
+exit 0
+out~ (block 850,300)
+```
+
+```mr-row S4-M18 Not before 9,999,999 blocks after Mint: refused, no override (Q14)
+seats bacon gas
+role creator=creator:B
+role heir1=heir:G
+heir-card heir1=sealed
+shape
+template wsh(or_i(pk(@0),and_v(v:pkh(@1),after(10324699))))
+slots none
+delta-blocks 52560
+name Vault
+exit 1
+err mr: paths that open after the year 2140, by the earliest estimate (no flag accepts these):
+```
+
+```mr-row S4-M19 Not before 1,100,000 blocks after Mint: refused unless --accept-late-unlock, which this entry does not pass (Q14)
+seats bacon slice
+role creator=creator:B
+role cosigner1=cosigner:M
+shape
+template wsh(and_v(v:multi(2,@0,@1),after(1424700)))
+slots none
+delta-blocks 52560
+name Middle
+exit 1
+err mr: paths that open in 2046 or later, by the earliest estimate:
+err override: --accept-late-unlock
+```
+
 ## S4-12 Tests
 
 **Existing tests that change** (the preset entry's text is unchanged, so only step 1's
@@ -988,7 +1068,7 @@ because the item it names does not exist:
 | s4_path_summaries | S4-5: the four Vault examples verbatim, plus decaying and k-of-n forms |
 | s4_dominated_path_warning | S4-6 Warning A: the primary/secondary same-heir case, the creator-multisig case, the emergency-seed non-case |
 | s4_short_heir_wait_warning | S4-6 Warning B: 13,139 blocks warns, 13,140 does not; 90 days warns |
-| s4_refuges_gate_order | S4-6: items 1 to 9 in order |
+| s4_refuges_gate_order | S4-6: items 1 to 10 in order |
 | s4_seed_letters | S4-7: seed order, default letters, a taken letter disabled with its reason |
 | s4_seat_derivation | S4-8: the Vault's seats B,F,G,P; a shared seat across refuges; a second seat within one refuge |
 | s4_templates | S4-8: the Vault template at tip 324,700; decaying with two timers; each lock form |
@@ -1004,8 +1084,7 @@ because the item it names does not exist:
 
 1. SPEC_ui §8.3 gets, under its title, "The Build my own entry (step 1's fourth card) is
    specified in design/SPEC_w14s2_s4_create.md."
-2. Bump rw's mr-codec pin to S2's merge, or to S2b's once it lands. Re-run this file's
-   gate against the bumped mr.
+2. "Bump rw's mr-codec pin to mr master at or after S2's merge (S2b changes no behaviour). Re-run this file's gate against the bumped mr."
 3. The toolkit manual is unchanged: no `mr` or `md-cli` flag or printed text changes.
 
 ## S4-14 Questions (each recommendation is what this draft specifies, PROVISIONAL)
@@ -1045,7 +1124,7 @@ because the item it names does not exist:
   is a sweep inside the refuge. The Not before cap is 9,999,999 blocks.
 - **Q15. The emergency key.** Recommendation: Creator only (U16, W92), one emergency
   seed per person across refuges, and it must have a lock.
-- **Q16.** The heir-alone-any-time refusal text (S4-6 item 7).
+- **Q16.** The heir-alone-any-time refusal text (S4-6 item 8).
 - **Q17. The shapes file.** Recommendation: a fresh file in the OS temp directory per
   call, removed after.
 - **Q18. Roles.** Recommendation: one role per person, against W2's "role(s)"; mr takes
