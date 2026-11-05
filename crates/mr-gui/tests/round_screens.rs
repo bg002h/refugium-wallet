@@ -80,21 +80,28 @@ fn tip() -> Value {
     })
 }
 
-/// `tip()` at height `blocks` (its `blocks` and `headers`).
+/// The time of a height-100 tip: 2021-06-01, early enough that the band's
+/// early edge of every path falls before 2046-01-01, so mr's "paths that
+/// open in 2046 or later" refusal does not fire, while both tip warnings do.
+const TIP_100_TIME: u64 = 1_622_505_600;
+
+/// `tip()` at height `blocks` (its `blocks` and `headers`), at
+/// `TIP_100_TIME` (every caller passes 100).
 fn tip_at(blocks: u64) -> Value {
     let mut t = tip();
     t["blocks"] = json!(blocks);
     t["headers"] = json!(blocks);
+    t["mediantime"] = json!(TIP_100_TIME);
     t
 }
 
-/// mr's first tip warning at a tip of height 100 and time 1,790,985,704,
-/// after its `warning: ` (mr-codec eddde265, PR 108's unit).
-const TIP_W1: &str = "tip height 100 and time 1,790,985,704 disagree by 2,222 days with this \
+/// mr's first tip warning at a tip of height 100 and time 1,622,505,600,
+/// after its `warning: ` (mr-codec d954848b).
+const TIP_W1: &str = "tip height 100 and time 1,622,505,600 disagree by 272 days with this \
 release's anchor (height 0, 2020-09-01) extrapolated at 10 minutes per block, more than 180 days";
 /// mr's second tip warning at that tip, after its `warning: `.
-const TIP_W2: &str = "this release's anchor is 2,223 days old at this tip, which does not explain \
-a gap of 2,222 days: check `--height` and `--time` (`blocks` and `mediantime` in your node's \
+const TIP_W2: &str = "this release's anchor is 273 days old at this tip, which does not explain \
+a gap of 272 days: check `--height` and `--time` (`blocks` and `mediantime` in your node's \
 `bitcoin-cli getblockchaininfo`) or `--accept-tip`";
 /// mr's first `--same-seed` warning line at a Mint under its consent.
 const SS1_LINE: &str = "warning: seats @0 and @1 hold one seed (equal master fingerprints) inside \

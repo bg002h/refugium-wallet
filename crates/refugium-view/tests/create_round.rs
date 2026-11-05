@@ -62,6 +62,15 @@ const TIP_W2: &str = "this release's anchor is 2,223 days old at this tip, which
 a gap of 2,222 days: check `--height` and `--time` (`blocks` and `mediantime` in your node's \
 `bitcoin-cli getblockchaininfo`) or `--accept-tip`";
 
+/// mr's first tip warning at a Mint under `TIP_100` (height 100, time
+/// 1,622,505,600), after its `warning: ` (mr-codec d954848b).
+const TIP_100_W1: &str = "tip height 100 and time 1,622,505,600 disagree by 272 days with this \
+release's anchor (height 0, 2020-09-01) extrapolated at 10 minutes per block, more than 180 days";
+/// mr's second tip warning at `TIP_100`, after its `warning: `.
+const TIP_100_W2: &str = "this release's anchor is 273 days old at this tip, which does not explain \
+a gap of 272 days: check `--height` and `--time` (`blocks` and `mediantime` in your node's \
+`bitcoin-cli getblockchaininfo`) or `--accept-tip`";
+
 /// mr's first `--same-seed` warning line at a Mint under its consent.
 const SS1_LINE: &str = "warning: seats @0 and @1 hold one seed (equal master fingerprints) inside \
 one `thresh`: one seed then supplies several of the signatures the path requires, so the quorum \
@@ -1492,6 +1501,14 @@ fn tip_lines() -> Vec<String> {
     vec![format!("warning: {TIP_W1}"), format!("warning: {TIP_W2}")]
 }
 
+/// `TIP_100_W1` and `TIP_100_W2` whole.
+fn tip_100_lines() -> Vec<String> {
+    vec![
+        format!("warning: {TIP_100_W1}"),
+        format!("warning: {TIP_100_W2}"),
+    ]
+}
+
 /// The example's records swapped (row 1's refusal): seat 0 holds `REC1`
 /// without its `@1=`, seat 1 `REC0` without its `@0=`.
 fn swapped() -> CreateModel {
@@ -1501,10 +1518,16 @@ fn swapped() -> CreateModel {
     m
 }
 
-/// A tip of height 100 at the API spec's time.
+/// The time of every height-100 tip here: 2021-06-01, early enough that the
+/// band's early edge of every path falls before 2046-01-01, so mr's
+/// "paths that open in 2046 or later" refusal does not fire, while both tip
+/// warnings still do.
+const TIP_100_TIME: u64 = 1_622_505_600;
+
+/// A tip of height 100 at `TIP_100_TIME`.
 const TIP_100: Tip = Tip {
     blocks: 100,
-    mediantime: TIP_TIME as u64,
+    mediantime: TIP_100_TIME,
 };
 
 const SET_END: &str =
@@ -1648,7 +1671,7 @@ fn create_refused_warnings_above_details() {
         "(i) {}",
         lead.text
     );
-    assert_eq!(texts(&m.shown_warnings()), tip_lines(), "(i)");
+    assert_eq!(texts(&m.shown_warnings()), tip_100_lines(), "(i)");
     assert!(m.refused_warnings().is_empty(), "(iv) after (i)");
     // (iv) a step 1 change clears them with the result.
     assert!(m.choose_preset("2of3-heir"));
@@ -1735,14 +1758,14 @@ fn create_tip_note_under_last_tip_warning() {
     let mut m = example();
     mint_at(&mut m, &mut node, &sc, &api, TIP_100);
     let w = &m.minted().expect("Minted at 100").warnings;
-    assert_eq!(texts(w), tip_lines(), "Minted item 5");
+    assert_eq!(texts(w), tip_100_lines(), "Minted item 5");
     assert_eq!(notes(w), [false, true], "Minted item 5");
     // The same-seed fixture minted under its consent at 100.
     let mut m = same_seed_fixture("2of3-heir");
     mint_at(&mut m, &mut node, &sc, &api, TIP_100);
     tick_at(&mut m, Consent::SameSeed, &mut node, &sc, &api, TIP_100);
     let w = &m.minted().expect("Minted under --same-seed").warnings;
-    let mut want = tip_lines();
+    let mut want = tip_100_lines();
     want.extend([SS1_LINE.to_owned(), SS2_LINE.to_owned()]);
     assert_eq!(texts(w), want, "same-seed Minted");
     assert_eq!(notes(w), [false, true, false, false], "same-seed Minted");
