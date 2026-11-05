@@ -1587,3 +1587,19 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: ownerless (applied when either entry is worked)
 - Source: review `design/agent-reports/review-fix-heir-date.md` (PR 64; 0 C / 0 I, not folded).
 - M-1 (`ui-spec-session-tip-sentence`'s rewording omits step 2's glance card, which also dates from the session tip, `create_round.rs:976`, `cards.rs:81`), N-1 (`create-tests-read-clock-twice`: pin `mediantime`, not `time`; the reviewer ran it, 27/27), N-2 (its odds are nearer 1 in 15 million at 0.12-0.19 s runs), N-3 (both entries cite the grade only by a coordinator-folder path): see the report.
+
+## create-accept-late-unlock-consent
+
+- Tier: wallet spec (`design/SPEC_ui_refugium_wallet.md`, Create consents)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: architect ruling `architect-wallet-pin-d954848b.md` in the Refugium coordinator folder (Minor).
+- The wallet never sets `accept_late_unlock`, so a regtest Create (tip height in the hundreds) is always refused. Ran: `--network regtest --height 200` exits 1 with "paths that open in 2046 or later". This is the never-set pattern by design and safe. Possible fifth consent: wallet spec round; product wording owed there.
+
+## create-executor-role-without-letters
+
+- Tier: wallet code and spec (Create step, Executor picker)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: architect ruling `architect-wallet-pin-d954848b.md` in the Refugium coordinator folder (Minor).
+- mr now lets an executor name an "executor role without letters" (refusal text in the ruling). The wallet's Executor picker offers only Helper rows (`create_round.rs:933-953`). Check whether the wallet should offer such a row.
