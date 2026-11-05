@@ -982,7 +982,9 @@ fn step2_seat_names_and_spends() {
                     assert_eq!(seat_name(p, 1), Some("Heir"), "{p}");
                     assert_eq!(
                         seat_spends(p, 1, live).as_deref(),
-                        Some("Alone, from block 1,260,000, about Oct 2042"),
+                        Some(
+                            "Alone, from block 1,260,000, estimated between 2043-08-26 and 2045-06-04"
+                        ),
                         "{p}"
                     );
                     assert_eq!(
@@ -2029,7 +2031,7 @@ fn mint_summary_example() {
     );
     assert_eq!(
         m.mint_summary(LIVE).unwrap().lines[1].text,
-        "Your heir: from block 1,260,000, about Oct 2042"
+        "Your heir: from block 1,260,000, estimated between 2043-08-26 and 2045-06-04"
     );
     let keys: Vec<(String, KeyKind)> = owner_heir()
         .mint_summary(Dating::Unknown)
@@ -2748,7 +2750,7 @@ fn step1_preset_cards() {
     let c = preset_card("owner-heir", Dating::Live(CARD_TIP)).unwrap();
     assert_eq!(
         c.lines[1].text,
-        "Your heir: from block 1,260,000, about Oct 2042"
+        "Your heir: from block 1,260,000, estimated between 2043-08-26 and 2045-06-04"
     );
     let tr = preset_card("owner-heir-tr", no).unwrap();
     let wsh = preset_card("owner-heir", no).unwrap();
@@ -3566,7 +3568,7 @@ fn minted_set_line_and_tip() {
         v.who_can_spend,
         [
             "You: any time (Owner)",
-            "Your heir: from block 1,260,000, about Oct 2042 (Heir)"
+            "Your heir: from block 1,260,000, estimated between 2043-08-25 and 2045-06-04 (Heir)"
         ],
         "dated at the Mint's tip, not the session tip at height 100"
     );
@@ -3608,7 +3610,7 @@ fn minted_who_can_spend_rule() {
         who_can_spend("owner-heir", LIVE),
         [
             "You: any time (Owner)",
-            "Your heir: from block 1,260,000, about Oct 2042 (Heir)"
+            "Your heir: from block 1,260,000, estimated between 2043-08-26 and 2045-06-04 (Heir)"
         ]
     );
     assert_eq!(

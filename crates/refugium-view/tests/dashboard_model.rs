@@ -71,12 +71,9 @@ fn fixture_tags_agree_with_the_specs_definitions() {
 fn signet_banner_is_the_specs_d2_example() {
     let d = data(shell::signet_profile());
     let v = DashboardView::build(&d);
-    let tip = d.tip.unwrap();
-    let date = format::about_date(mr_codec::tip::height_time(270_000, tip));
-    assert_eq!(date, "about Oct 2025");
     assert_eq!(
         v.banner[0].text,
-        "Heir 1 can spend 0.30000000 sBTC in Epoch III from block 270,000, about Oct 2025: \
+        "Heir 1 can spend 0.30000000 sBTC in Epoch III from block 270,000, estimated between 2025-10-18 and 2025-11-01: \
          refresh these coins before then."
     );
     assert_eq!(v.banner[0].action_label, "Plan the move");
@@ -89,8 +86,8 @@ fn signet_banner_is_the_specs_d2_example() {
         s.epochs[s.initial_epoch].paths,
         [
             "Any 2 of 3: any time",
-            "Heir 1 alone: 328 days after each deposit, earliest block 270,000, about Oct 2025",
-            "Heir 1 with any 1 of 3: from block 415,200, about Apr 2028",
+            "Heir 1 alone: 328 days after each deposit, earliest block 270,000, estimated between 2025-10-18 and 2025-11-01",
+            "Heir 1 with any 1 of 3: from block 415,200, estimated between 2028-06-02 and 2028-09-24",
         ]
     );
     // A reorder refusal offers consent now, the move, and the lines again.
@@ -127,11 +124,9 @@ fn mainnet_shows_balances_ceiling_and_several_setups() {
     assert_eq!(v.balances[3].note, texts::SPENDING_NOTE);
     assert_eq!(d.spending.ceiling, DEFAULT_CEILING);
     // D-2: the epoch first, the signer gap, then the excess above the ceiling.
-    assert!(
-        v.banner[0]
-            .text
-            .starts_with("Heir 2 can spend 0.42000000 BTC in Epoch I from block 935,000, about ")
-    );
+    assert!(v.banner[0].text.starts_with(
+        "Heir 2 can spend 0.42000000 BTC in Epoch I from block 935,000, estimated between "
+    ));
     assert!(
         v.banner[0]
             .text
@@ -151,7 +146,7 @@ fn mainnet_shows_balances_ceiling_and_several_setups() {
     assert_eq!(e[1].numeral, "I");
     assert!(
         e[1].a11y
-            .starts_with("Epoch 1, Move soon, 0.42000000 BTC, opens block 935,000, about "),
+            .starts_with("Epoch 1, Move soon, 0.42000000 BTC, opens block 935,000, estimated between 2026-01-20 and 2026-02-05"),
         "{}",
         e[1].a11y
     );
@@ -321,10 +316,9 @@ fn without_a_node_no_amount_and_dates_estimated_from_the_stored_tip() {
     }
     // Origin (block 1,000) is reached at the stored tip; epoch I is dated.
     assert_eq!(v.setups[0].epochs[0].date, "reached (estimated, no node)");
-    let date = format::about_date(mr_codec::tip::height_time(2_000, stored));
     assert_eq!(
         v.setups[0].epochs[1].date,
-        format!("{date} (estimated, no node)")
+        "estimated between 2025-10-03 and 2025-10-03 (estimated, no node)"
     );
     assert!(!v.spending.send_offered);
 }

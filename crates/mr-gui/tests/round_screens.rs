@@ -7425,7 +7425,7 @@ fn create_minted_section_on_screen() {
         .collect();
     assert_eq!(todos.len(), 4, "{todos:?}");
     let set_line = "Set 881b843e8775d317, minted at block 324,700.";
-    let who = "You: any time (Owner)\nYour heir: from block 1,260,000, about Oct 2042 (Heir)";
+    let who = "You: any time (Owner)\nYour heir: from block 1,260,000, estimated between 2043-08-25 and 2045-06-04 (Heir)";
     let input = |text: &str| top_where(&items, |t| t.input && t.text == text);
     let label = |text: &str| top_where(&items, |t| !t.input && t.text == text);
     let mut tops = vec![

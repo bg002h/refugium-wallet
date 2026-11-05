@@ -295,7 +295,7 @@ fn advanced_shows_the_slot_table_and_taproot() {
     // The card is spoken with mr's description and its paths (review I3, N4).
     assert!(
         common::dump(&app).iter().any(|n| n.label.starts_with(
-            "Owner and heir (owner-heir). the owner spends any time, the heir after the epoch deadline. You: any time; Your heir: from block 1,260,000, about "
+            "Owner and heir (owner-heir). the owner spends any time, the heir after the epoch deadline. You: any time; Your heir: from block 1,260,000, estimated between "
         )),
         "{:#?}",
         common::dump(&app)

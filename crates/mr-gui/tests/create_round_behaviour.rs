@@ -2614,7 +2614,7 @@ fn create_step4_summary_on_screen() {
         .text
         .clone();
     assert!(
-        heir_line.starts_with("Your heir: from block 1,260,000, about "),
+        heir_line.starts_with("Your heir: from block 1,260,000, estimated between "),
         "{heir_line}"
     );
     let dots: Vec<common::BoxItem> = common::boxes(app.window())
