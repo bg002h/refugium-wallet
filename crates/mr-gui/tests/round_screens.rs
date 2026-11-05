@@ -5033,7 +5033,7 @@ fn mr_panel_widget_lines() {
     w.window().set_size(slint::LogicalSize::new(900.0, 900.0));
     mr_gui::round_fields::install(&w, Rc::new(mr_gui::clipboard::SystemClipboard::default()));
     let panel = Panel::new(
-        "set id: c28a084c0fcb06a1\n",
+        "set id: 881b843e8775d317\n",
         "",
         "warning: key @0 alone spends now\nmr: no --keys\n",
     );
@@ -5065,7 +5065,7 @@ fn mr_panel_widget_lines() {
     };
     // The lines: one selectable text, in order, verbatim.
     let lines = [
-        "set id: c28a084c0fcb06a1",
+        "set id: 881b843e8775d317",
         "warning: key @0 alone spends now",
         "mr: no --keys",
     ];
@@ -5258,7 +5258,7 @@ fn minted_example() -> AppWindow {
     pump_until(&app, "the Mint", idle);
     let c = app.global::<CreateBridge>();
     assert!(c.get_minted(), "not Minted: {}", c.get_job_text());
-    assert_eq!(c.get_set_id(), "c28a084c0fcb06a1", "the §8.3 example card");
+    assert_eq!(c.get_set_id(), "881b843e8775d317", "the §8.3 example card");
     app
 }
 
@@ -5344,7 +5344,7 @@ fn walk1_i1_panel_text_and_icons() {
     let long = "warning: key @0 alone spends now; the heir's key spends from height 1,260,000 \
                 (about 2042-10-04) and every later epoch of this card";
     let panel = Panel::new(
-        &format!("set id: c28a084c0fcb06a1\ncard digest: 7cd98b1f15bf0b1b\n{token}\n"),
+        &format!("set id: 881b843e8775d317\ncard digest: e453a45deb8c4ca4\n{token}\n"),
         "",
         &format!("{long}\nmr: no --keys\n"),
     );
@@ -7417,7 +7417,7 @@ fn create_minted_section_on_screen() {
         .map(|s| s.to_string())
         .collect();
     assert_eq!(todos.len(), 4, "{todos:?}");
-    let set_line = "Set c28a084c0fcb06a1, minted at block 324,700.";
+    let set_line = "Set 881b843e8775d317, minted at block 324,700.";
     let who = "You: any time (Owner)\nYour heir: from block 1,260,000, about Oct 2042 (Heir)";
     let input = |text: &str| top_where(&items, |t| t.input && t.text == text);
     let label = |text: &str| top_where(&items, |t| !t.input && t.text == text);
@@ -7425,9 +7425,9 @@ fn create_minted_section_on_screen() {
         ("Card minted", label("Card minted")),
         ("the set line", input(set_line)),
         ("Set id", label("Set id")),
-        ("the set id", input("c28a084c0fcb06a1")),
+        ("the set id", input("881b843e8775d317")),
         ("Card digest", label("Card digest")),
-        ("the digest", input("7cd98b1f15bf0b1b")),
+        ("the digest", input("e453a45deb8c4ca4")),
         ("Card", label("Card")),
         ("the card", input(&c.get_card_text())),
         ("Who can spend, and when", label("Who can spend, and when")),
@@ -7652,7 +7652,7 @@ fn create_minted_save_on_screen() {
         .find(|e| e.accessible_role() == Some(AccessibleRole::TextInput))
         .expect("the path field");
     let value = field.accessible_value().unwrap_or_default().to_string();
-    if !value.ends_with("kit-notes-c28a084c0fcb06a1.txt") {
+    if !value.ends_with("kit-notes-881b843e8775d317.txt") {
         failures.push(format!("the dialog at {value:?}"));
     }
     if slint::Model::row_count(&c.get_todos()) != 4 || !c.get_saved_to().is_empty() {
@@ -8311,7 +8311,7 @@ fn create_step5_bar_save_on_screen() {
     let field = ElementHandle::find_by_accessible_label(&app, "Save to")
         .find(|e| e.accessible_role() == Some(AccessibleRole::TextInput));
     match field.and_then(|f| f.accessible_value()) {
-        Some(v) if v.ends_with("kit-notes-c28a084c0fcb06a1.txt") && c.get_save_open() => {}
+        Some(v) if v.ends_with("kit-notes-881b843e8775d317.txt") && c.get_save_open() => {}
         other => failures.push(format!("the save dialog: {other:?}")),
     }
     // Save's gate: the kept card's consent unticked.
@@ -8923,7 +8923,7 @@ fn w38_minted_at_stop_8() -> (AppWindow, Vec<String>) {
 
 /// The top of the card digest's block: it moves when the page scrolls.
 fn w38_details_y(app: &AppWindow) -> f32 {
-    by_label(app, "7cd98b1f15bf0b1b").absolute_position().y
+    by_label(app, "e453a45deb8c4ca4").absolute_position().y
 }
 
 /// One wheel notch down over the page.

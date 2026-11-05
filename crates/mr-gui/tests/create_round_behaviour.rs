@@ -219,7 +219,7 @@ fn create_print_button() {
         field
             .accessible_value()
             .unwrap()
-            .ends_with("kit-notes-c28a084c0fcb06a1.txt"),
+            .ends_with("kit-notes-881b843e8775d317.txt"),
         "{:?}",
         field.accessible_value()
     );
@@ -313,11 +313,11 @@ fn create_screens_render_model() {
     for t in ["Set id", "Card digest", "Card", "What mr printed"] {
         assert!(common::shows_line(&app, t), "{t}");
     }
-    assert!(common::shows_line(&app, "c28a084c0fcb06a1"));
-    assert!(common::shows_line(&app, "7cd98b1f15bf0b1b"));
+    assert!(common::shows_line(&app, "881b843e8775d317"));
+    assert!(common::shows_line(&app, "e453a45deb8c4ca4"));
     assert!(common::shows_line(
         &app,
-        "mr1q2qyytesqqsgqprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwcfk6qa6dkvly3f"
+        "mr1q2qyyter2scsqz8l40veqyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwcc7fysh2jx3q0s"
     ));
     let todos: Vec<String> = slint::Model::iter(&b.get_todos())
         .map(|s| s.to_string())
@@ -469,7 +469,7 @@ fn stop_8_inputs_disabled_during_mint() {
     assert!(b.get_inputs_enabled());
     assert_eq!(b.get_inputs_reason(), "");
     assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
-    assert_eq!(b.get_set_id(), "c28a084c0fcb06a1");
+    assert_eq!(b.get_set_id(), "881b843e8775d317");
     let presets = b.get_presets();
     let picked: Vec<String> = (0..slint::Model::row_count(&presets))
         .filter_map(|i| slint::Model::row_data(&presets, i))
@@ -2216,7 +2216,7 @@ fn create_step3_tick_keeps_card_on_screen() {
     assert!(b.invoke_open_step(4));
     settle(&app);
     assert!(b.get_minted(), "the card cleared");
-    assert!(has_label(&app, "c28a084c0fcb06a1"));
+    assert!(has_label(&app, "881b843e8775d317"));
     assert_eq!(
         by_role(&app, AccessibleRole::Button, "Save as text file…")
             .and_then(|e| e.accessible_enabled()),
