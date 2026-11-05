@@ -37,8 +37,9 @@ The gate checks every W and U number this file names against those two files.
 
 **Pins.** The texts were run on the installed `mr 0.1.0-alpha.1 (34e5a635)` (mr #152,
 S2). rw pins mr-codec at d954848b today (`Cargo.lock`). The build bumps the pin to S2's
-merge or to S2b's once S2b merges (S4-13 item 2). No mr-codec change is needed:
-`CreateRequest` already has `shapes` and `hot_cold_seed`
+merge or to S2b's once S2b merges, and at or after mr's creator-warning FIX (S4-13
+item 2), the one mr change this entry needs (S4-6 Warning D). No request field is
+added: `CreateRequest` already has `shapes` and `hot_cold_seed`
 (at crates/mr-codec/src/app/request.rs@34e5a635:198 "pub hot_cold_seed: bool").
 
 **The example.** The examples use only signet test wallets. Records come from
@@ -102,8 +103,8 @@ closing sitting, signer registration and the first address are not part of this
 version."
 
 **Intros.**
-- Step 2: "Add everyone who will hold a key, starting with yourself, and pick each one's
-  role. Names stay on this computer and never go on a card or plate."
+- Step 2: "Add everyone who will hold a key, starting with yourself, and tick each one's
+  roles. Names stay on this computer and never go on a card or plate."
 - Step 3: "A refuge is one wallet with its own coins. Put each refuge where it fits:
   small and cheap to spend at the top, large and costlier to spend at the bottom. Then
   say who can spend from it, and when."
@@ -135,19 +136,27 @@ Step 2's page is today's "People" part only
 - It has no "Your setup at a glance" card, no letter help, no letter table, no "Seeds
   this person keeps" ticks and no seat pickers. Letters move to step 4 (S4-7).
 - The instruction reads "Add each person who will hold a key, starting with yourself.
-  Pick their role and type their name."
-- Each row is the same card, in this order: the row title and "Remove"; "Role" and the
-  four role pills; "Name" and the name field; for an Heir, "How this heir's card is
-  kept" with its pills and lines, unchanged.
+  Tick their roles and type their name."
+- Each row is the same card, in this order: the row title and "Remove"; "Roles" and
+  four checkboxes, Creator, Co-signer, Heir and Executor; "Name" and the name field; for
+  a row with Heir ticked, "How this heir's card is kept" with its pills and lines,
+  unchanged, except that it offers no "Executor: <row title>" pill for the row itself
+  (an heir who keeps their own card is the Open mode).
 
-**One role per person.** A person has one role, picked from Creator, Co-signer, Heir or
-Executor. An Heir or a Co-signer signs every path they are ticked on with their one seed. mr refuses a second role for the Creator (row S4-M14) and would take one for another person, with a second seed (row S4-M15); this entry does not offer it, so W2's "role(s)" is one role here (PROVISIONAL, Q18).
+**Roles.** A person has one or more roles, ticked from Creator, Co-signer, Heir and
+Executor (Brian 2026-11-05: "One person may have more than one role."; W2's "role(s)").
+The Creator holds no other role: mr refuses one (row S4-M14), and the Creator's own
+seeds already sign every type of path but an heir's (PROVISIONAL, Q18). Any other person
+may tick any of Co-signer, Heir and Executor. A person keeps one seed whatever their
+roles: each of their roles but Executor lists it, and mr makes one kit per role, each
+with its own plate of that seed (rows S4-M15, S4-M15b).
 
 **Rows and titles.**
 - A new Create starts with one Creator row, as today.
 - "Add a person" (a secondary button, below the last row) adds a row with no role.
 - The row title is the name as typed (trimmed of outer spaces), or today's fallback
-  ("Creator", "Heir <n>", …). Every later step names people by their row title.
+  ("Creator", "Heir <n>", …) of its first role in the order Creator, Co-signer, Heir,
+  Executor. Every later step names people by their row title.
 
 **Step 2's gate.** The reason in the bar is the first of the following that applies:
 1. "Add a participant first." (no row; unchanged)
@@ -155,15 +164,22 @@ Executor. An Heir or a Co-signer signs every path they are ticked on with their 
 3. "Make one person the Creator: the one making this setup, who keeps a seed of it."
    (unchanged)
 4. "Only one person can be the Creator: pick another role for <row title>." (unchanged)
-5. "Two people are called "<row title>": give each their own name." This is the first
-   pair of rows, in row order, whose titles are equal, compared ignoring letter case (PROVISIONAL, Q9).
+5. "<row title> is the Creator, who holds no other role: untick their other roles." (a
+   Creator row with another role ticked; row S4-M14; PROVISIONAL, Q18)
+6. "Two people are called "<row title>": give each their own name." when the two titles
+   are equal, and "Two people are called "<earlier row title>" and "<later row title>":
+   names that differ only in capitals count as one. Give each their own name." when they
+   differ only in letter case. This is the first pair of rows, in row order, whose titles
+   are equal compared ignoring letter case (each lowercased as Rust's `str::to_lowercase`
+   does; PROVISIONAL, Q9).
 
-Items 2, 4 and 5 also show as amber notices under the row they name, each its own
+Items 2, 4, 5 and 6 also show as amber notices under the row they name (item 6 under
+the later row), each its own
 selectable block. This is today's rule
 (at design/SPEC_ui_refugium_wallet.md:4586 "Step 2's gate").
 
 **Changes at step 2 that touch step 3** (PROVISIONAL, Q20).
-- Removing a row, or changing its role to Executor, removes every spending path the
+- Removing a row, or leaving Executor as its only role, removes every spending path the
   person is on, in every refuge. Step 3 then shows this notice, in amber at the top of
   the plane, until the next change at step 3:
   "Removing <row title> removed <n> spending path(s), from <refuge names joined by ', '>."
@@ -251,10 +267,10 @@ notes print it as `refuge <k> "<name>"` (row S4-M02).
 "Add the first spending path" or "Add a spending path" opens a panel inside the refuge
 card. It holds, in order:
 1. The title "Who can sign this path?" (field label role).
-2. One checkbox per person whose role is not Executor, in step 2's row order, each
+2. One checkbox per person with a role other than Executor, in step 2's row order, each
    labelled with the row title.
-3. The hint "An executor keeps no seed, so they are not listed." This shows only while
-   step 2 has an Executor row.
+3. The hint "A person who is only an executor keeps no seed, so they are not listed."
+   This shows only while step 2 has a row whose only role is Executor.
 4. The path types, as pills (S4-5 "The types").
 5. "Add this path", a primary button.
 6. "Cancel", a secondary button that closes the panel and changes nothing.
@@ -273,13 +289,11 @@ description.
 
 | Pill | Enabled when | Disabled reason |
 |---|---|---|
-| Primary heir | exactly one person is ticked and their role is Heir | none ticked or several: "For one heir: tick one person."; one non-heir: "<row title> is not an heir: their role is <role label>." |
+| Primary heir | exactly one person is ticked and Heir is one of their roles | none ticked or several: "For one heir: tick one person."; one non-heir: "<row title> is not an heir: tick Heir for them at step 2." |
 | Secondary heir | as Primary heir | as Primary heir |
 | Multisig | at least one person is ticked | "Tick at least one person." |
 | Decaying multisig | at least two people are ticked | "Tick at least two people." |
 | Emergency key | exactly one person is ticked and their role is Creator | "For you alone: tick only <creator>." (PROVISIONAL, Q15) |
-
-`<role label>` is the pill label: Creator, Co-signer, Heir or Executor.
 
 **Info texts** (body role):
 - **Primary heir:** "A primary heir, often a spouse, can spend alone once each coin has waited: by default 26,280 blocks (about 164 days) after it was deposited or last moved. Moving your coins starts the wait again."
@@ -460,6 +474,14 @@ multi-key path (row S4-M10). This entry's derivation puts each person on a path 
 with one seed, so this step cannot reach it. Step 5 shows it, verbatim with mr's other
 lines, if a Mint prints it (S4-9).
 
+**Warning D. A refuge you can never spend** (Brian 2026-11-05: "a creator can never
+open refuge shouldn't be categorically excluded, just warned about"). It fires for a
+refuge with at least one spending path, none of which has the Creator among its people
+(an Emergency key path counts). Text: "<creator> is on no spending path of this refuge:
+once it is funded, <creator> can never spend it or take it back." The holder ticks
+nothing. Mint prints mr's own warning for it (row S4-M16), with mr's other warnings
+(S4-9).
+
 ### Step 3's gate
 
 "Continue to Seeds and keys" is enabled when none of the following applies. Otherwise
@@ -468,24 +490,23 @@ the bar's reason is the first that applies, in this order:
 2. "<the refuge's field refusal>" for the first refuge, in plane order, whose name field
    refuses (S4-4)
 3. "<refuge name> has no spending path: add one, or remove the refuge."
-4. "<refuge name> has no spending path with <creator> on it: add one. A refuge you could never spend is refused." (no path of the refuge has the Creator among its people; row S4-M16)
-5. "Spending path <j> of <refuge name>: <the field's refusal>" for the first path, in
+4. "Spending path <j> of <refuge name>: <the field's refusal>" for the first path, in
    plane then path order, with a refusing field
-6. "Spending path <j> of <refuge name>: <row title> is no longer an heir. Remove this
+5. "Spending path <j> of <refuge name>: <row title> is no longer an heir. Remove this
    path, or make them an heir again at step 2." (a Primary or Secondary heir path whose
-   person's role is not Heir)
-7. "Spending path <j> of <refuge name>: emergency keys are yours alone. Remove this
+   person no longer has the Heir role)
+6. "Spending path <j> of <refuge name>: emergency keys are yours alone. Remove this
    path, or make <row title> the Creator again at step 2." (an Emergency key path whose
    person is not the Creator)
-8. "Spending path <j> of <refuge name>: <row title> is an heir, and this path lets them
+7. "Spending path <j> of <refuge name>: <row title> is an heir, and this path lets them
    spend alone any time. Give it a wait or a Not before." (a path with no lock that lets
    an Heir spend alone, as Warning B reads "lets an Heir spend alone"; this matches mr's
    "kit spends today" refusal, row S4-M11)
-9. "Spending path <j> of <refuge name>: an emergency key needs a wait or a Not before;
+8. "Spending path <j> of <refuge name>: an emergency key needs a wait or a Not before;
    without one it is a second key that spends any time." (an Emergency key path with no
    lock; PROVISIONAL, Q15)
-10. "<row title> is on no spending path: add them to one, or remove them at step 2." (the
-   first person, in row order, who is not Executor and is on no path)
+9. "<row title> is on no spending path: add them to one, or remove them at step 2." (the
+   first person, in row order, with a role other than Executor who is on no path)
 
 Items 2 to 8 also show in amber under the item they name. Item 9 shows at the top of the
 plane. Each is its own selectable block.
@@ -601,12 +622,16 @@ is refused by mr; the gate runs this as row S4-M13.
   OS temporary directory and removed after the call returns. It holds templates and
   names, no key.
 - `template`, `template_preset` and `preset` are `None`.
-- `role` = one `<token>=<role>:<letters>` per person. Tokens are today's
-  (at crates/refugium-view/src/create/mod.rs:1006 "fn token"). The letters are, in
-  letter order, the person's main seed's letter followed by their emergency seed's, e.g.
-  `creator=creator:B,F`. An Executor is `<token>=helper`.
+- `role` = one value per role of each person, in row order and, within a row, in the
+  order Creator, Co-signer, Heir, Executor: `<token>=<role>:<letters>`, or
+  `<token>=helper` for an Executor. All of a person's values use one token: today's
+  token (at crates/refugium-view/src/create/mod.rs:1006 "fn token") of their first role
+  in that order, with the number the row took with that role. Two tokens on one seed
+  mint as two people's kits (row S4-M15c). The letters are, in letter order, the
+  person's main seed's letter followed by their emergency seed's, e.g.
+  `creator=creator:B,F`; each value of one person lists the same letters.
 - `seat_map` = the letters, comma-separated, in seat order.
-- `heir_card` = today's values.
+- `heir_card` = today's values, one per person with the Heir role, under their token.
 - `keys.keys` = one `@<j>=<record>` per seat, as today.
 - `no_other_cards_on_these_paths` = true, as today.
 - `height` and `time` = the tip, as today.
@@ -662,7 +687,8 @@ never by a name. Under the refuges, once, item 3 shows the line (body role; PROV
 reached earlier or later than the date shown."
 
 mr's warnings (S2's order warning, its time-lock note, U9's warning, "slot 0 ends at
-epoch …", "one epoch (no delta) …") show above the fold as today's rule says.
+epoch …", "one epoch (no delta) …", "refuge <k> … can never spend it or take it back"
+for Warning D) show above the fold as today's rule says.
 
 ## S4-10 §5.4 and §10.2
 
@@ -956,21 +982,52 @@ exit 1
 err~ the creator holds no other role
 ```
 
-```mr-row S4-M15 another person may hold two roles, one seed each; this entry does not offer it (Q18)
-seats bacon slice gas
+```mr-row S4-M15 one person is Co-signer and Heir: one token, one seed listed under both roles, a kit per role (B1)
+seats bacon slice slice
 role creator=creator:B
-role bob=cosigner:M
-role bob=heir:G
-heir-card bob=sealed
+role cosigner1=cosigner:M
+role cosigner1=heir:M
+heir-card cosigner1=sealed
 shape
 template wsh(or_i(multi(2,@0,@1),and_v(v:pkh(@2),older(26280))))
 slots none
 name Vault
 exit 0
-out spending path 2: @2 (bob) alone, 164 days after each deposit
+out spending path 2: @2 (cosigner1) alone, 164 days after each deposit
+out kit cosigner1 (co-signer):
+out kit cosigner1 (heir):
 ```
 
-```mr-row S4-M16 a refuge with no Creator seat: refused with no override (N1)
+```mr-row S4-M15b one person is Heir and Executor: one token, the Executor role lists no seed (B1)
+seats bacon gas
+role creator=creator:B
+role heir1=heir:G
+role heir1=helper
+heir-card heir1=sealed
+shape
+template wsh(or_i(pk(@0),and_v(v:pkh(@1),older(26280))))
+slots none
+name Vault
+exit 0
+out spending path 2: @1 (heir1) alone, 164 days after each deposit
+```
+
+```mr-row S4-M15c two tokens on one seed mint as two people's kits: why a person's roles share one token (B1)
+seats bacon slice slice
+role creator=creator:B
+role cosigner1=cosigner:M
+role heir1=heir:M
+heir-card heir1=sealed
+shape
+template wsh(or_i(multi(2,@0,@1),and_v(v:pkh(@2),older(26280))))
+slots none
+name Vault
+exit 0
+out kit cosigner1 (co-signer):
+out kit heir1 (heir):
+```
+
+```mr-row S4-M16 a refuge with no Creator seat: warned, not refused (Warning D; needs mr's creator-warning FIX)
 seats bacon slice
 role creator=creator:B
 role cosigner1=cosigner:M
@@ -982,8 +1039,9 @@ shape
 template wsh(and_v(v:pkh(@1),older(13140)))
 slots none
 name Dave
-exit 1
-err~ refuge 1 "Dave" has no seat of creator creator's
+exit 0
+err warning: refuge 1 "Dave" has no seat of creator creator's, and no spending path of it has only seeds creator can regrow from a plate in creator's kit: once it is funded, creator can never spend it or take it back
+out~ refuge 1 "Dave" has no seat of creator creator's, and no spending path
 ```
 
 ```mr-row S4-M17 Not before at the 525,600-block cap mints (Q14)
@@ -1029,8 +1087,9 @@ err override: --accept-late-unlock
 
 ## S4-12 Tests
 
-**Existing tests that change** (the preset entry's text is unchanged, so only step 1's
-card count and the rail's entry switch move them; the gate checks each name exists):
+**Existing tests that change** (the preset entry's text is unchanged but for step 1's
+shared intro (S4-1), so only step 1's card count, its intro and the rail's entry switch
+move them; the gate checks each name exists):
 
 | Test | Why |
 |---|---|
@@ -1039,6 +1098,7 @@ card count and the rail's entry switch move them; the gate checks each name exis
 | refugium-view create_round::step1_preset_cards | the Build my own card's lines |
 | refugium-view create_round::create_step1_change_clears_shown | an entry switch clears keys |
 | refugium-view create_round::create_keys_cleared_on_step1_change | an entry switch clears keys |
+| refugium-view create_round::create_page_heads | step 1's shared intro |
 | mr-gui create_round_behaviour::create_step1_cards_on_screen | four cards drawn |
 | mr-gui create_round_behaviour::create_step1_cards_per_row | four cards wrap by the same rule |
 | mr-gui wizard_behaviour::picking_a_preset_selects_it_and_shows_its_own_notes | the radio group has four members |
@@ -1055,25 +1115,27 @@ because the item it names does not exist:
 | s4_build_my_own_card | S4-1: the card, its lines, the entry switch clears key fields |
 | s4_rail_ten_steps | S4-2: titles, "STEP III OF X", disabled 7 to 10 with today's reason |
 | s4_action_bar_texts | S4-2: each Back and Continue text |
-| s4_people_gate_order | S4-3: gate items 1 to 5 in order, the duplicate-name text |
-| s4_remove_person_removes_paths | S4-3: the notice text, singular and plural |
+| s4_people_gate_order | S4-3: gate items 1 to 6 in order, item 5's text, both duplicate-name texts ("Alice" twice; "Alice" and "alice") |
+| s4_role_ticks | S4-3: the four role checkboxes; Co-signer, Heir and Executor together on one row; no "Executor: <row title>" pill on the row's own heir card; the title fallback of the first role |
+| s4_remove_person_removes_paths | S4-3: the notice text, singular and plural; leaving Executor as a row's only role removes its paths |
 | s4_plane_bands_and_offers | S4-4: band captions, axis lines, offers and what each adds |
 | s4_eight_refuges_cap | S4-4: the ninth refused with its reason |
 | s4_refuge_name_refusals | S4-4: the five name texts, in order |
 | s4_picker_type_gating | S4-5: each pill's enable rule and reason |
 | s4_type_defaults | S4-5: each type's defaults; majority for n = 1 to 6 |
-| s4_editor_field_refusals | S4-5: each field's range, refusal and hint |
+| s4_editor_field_refusals | S4-5: each field's range, refusal and hint; Blocks after Mint: 525,600 accepted, 525,601 refused; on a Secondary heir path 65,534 refused with its text |
 | s4_days_encoding | S4-5: d = 1, 91, 180, 388 to 4194473, 4209661, 4224679, 4259779 |
 | s4_unit_switch_empties_waits | S4-5: the switch empties both waits |
 | s4_path_summaries | S4-5: the four Vault examples verbatim, plus decaying and k-of-n forms |
 | s4_dominated_path_warning | S4-6 Warning A: the primary/secondary same-heir case, the creator-multisig case, the emergency-seed non-case |
 | s4_short_heir_wait_warning | S4-6 Warning B: 13,139 blocks warns, 13,140 does not; 90 days warns |
-| s4_refuges_gate_order | S4-6: items 1 to 10 in order |
+| s4_creator_never_spends_warning | S4-6 Warning D: shown for a refuge whose paths all lack the Creator, not when an Emergency key path has them; Continue stays enabled |
+| s4_refuges_gate_order | S4-6: items 1 to 9 in order |
 | s4_seed_letters | S4-7: seed order, default letters, a taken letter disabled with its reason |
 | s4_seat_derivation | S4-8: the Vault's seats B,F,G,P; a shared seat across refuges; a second seat within one refuge |
 | s4_templates | S4-8: the Vault template at tip 324,700; decaying with two timers; each lock form |
 | s4_shapes_file | S4-8: block text, delta lines per lock kind, Advanced's classic |
-| s4_request_fields | S4-8: role values (creator=creator:B,F), seat map, preset None |
+| s4_request_fields | S4-8: role values (creator=creator:B,F; Co-signer and Heir as cosigner1=cosigner:M, cosigner1=heir:M; Heir and Executor as heir1=heir:G, heir1=helper), heir cards by token, seat map, preset None |
 | s4_hot_cold_consent | S4-8: mr's refusal maps to the tick; Guided shows it |
 | s4_secondary_date_mint_refusal | S4-9: under 39,321,000 s refused with its text |
 | s4_minted_who_can_spend | S4-9: mr's refuge, path and epoch move lines verbatim, the W84 sentence, W22's line (mr fixture output from row S4-M01's command) |
@@ -1083,9 +1145,10 @@ because the item it names does not exist:
 ## S4-13 Build impact (each gets a FOLLOWUPS `owed-to-build` line)
 
 1. SPEC_ui §8.3 gets, under its title, "The Build my own entry (step 1's fourth card) is
-   specified in design/SPEC_w14s2_s4_create.md."
-2. "Bump rw's mr-codec pin to mr master at or after S2's merge (S2b changes no behaviour). Re-run this file's gate against the bumped mr."
-3. The toolkit manual is unchanged: no `mr` or `md-cli` flag or printed text changes.
+   specified in design/SPEC_w14s2_s4_create.md.", and its step 1 intro (table row 1) is
+   replaced by S4-1's.
+2. "Bump rw's mr-codec pin to mr master at or after S2's merge (S2b changes no behaviour) and after mr's creator-warning FIX (W-LOUD warns, row S4-M16). Re-run this file's gate against the bumped mr."
+3. The toolkit manual is unchanged by this build: no `mr` or `md-cli` flag or printed text changes here; mr's FIX changes W-LOUD's text with its own manual lockstep.
 
 ## S4-14 Questions (each recommendation is what this draft specifies, PROVISIONAL)
 
@@ -1121,14 +1184,14 @@ because the item it names does not exist:
   seed for the Everyday key.
 - **Q13. U14 in days.** Recommendation: warn under 91 days, with S4-6's text.
 - **Q14. A refuge with no Not before** gets no delta (one epoch, never ends). Its refresh
-  is a sweep inside the refuge. The Not before cap is 9,999,999 blocks.
+  is a sweep inside the refuge. The Not before cap is 525,600 blocks, ten Δ (S4-5).
 - **Q15. The emergency key.** Recommendation: Creator only (U16, W92), one emergency
   seed per person across refuges, and it must have a lock.
-- **Q16.** The heir-alone-any-time refusal text (S4-6 item 8).
+- **Q16.** The heir-alone-any-time refusal text (S4-6 item 7).
 - **Q17. The shapes file.** Recommendation: a fresh file in the OS temp directory per
   call, removed after.
-- **Q18. Roles.** Recommendation: one role per person, against W2's "role(s)"; mr takes
-  one role per person.
+- **Q18. Roles.** Brian 2026-11-05: "One person may have more than one role." (W2).
+  Recommendation: the Creator holds no other role, as mr requires (row S4-M14).
 - **Q19. W84's sentence** (S4-9).
 - **Q20. Editing people.** Recommendation: removing a person removes their paths, with
   the notice; a path's people are not editable (remove and add again).
