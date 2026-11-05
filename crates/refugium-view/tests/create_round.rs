@@ -4925,6 +4925,8 @@ fn create_request_fields_exhaustive() {
             heir_holds_hot_path,
             card_order,
             key_owner,
+            grown,
+            accept_late_unlock,
         } = &r;
         assert_eq!(*template, d.template, "{case}");
         assert_eq!(*shapes, d.shapes, "{case}");
@@ -4998,6 +5000,10 @@ fn create_request_fields_exhaustive() {
         assert_eq!(*heir_holds_hot_path, d.heir_holds_hot_path, "{case}");
         assert_eq!(*card_order, d.card_order, "{case}");
         assert_eq!(*key_owner, d.key_owner, "{case}");
+        assert_eq!(*grown, d.grown, "{case}");
+        assert!(grown.is_empty(), "{case}");
+        assert_eq!(*accept_late_unlock, d.accept_late_unlock, "{case}");
+        assert!(!*accept_late_unlock, "{case}");
     }
 }
 
