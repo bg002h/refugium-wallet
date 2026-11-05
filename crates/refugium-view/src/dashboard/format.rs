@@ -8,7 +8,7 @@
 pub use mr_codec::eval::Tip;
 use mr_codec::tip;
 
-/// English month abbreviations, for "about Mon YYYY" (UI §5.4, v1 English only).
+/// English month abbreviations, for a record's "D Mon YYYY" (UI §5.4, v1 English only).
 pub const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
@@ -25,27 +25,6 @@ pub fn amount(sats: u64) -> String {
 /// [`amount`] followed by the network's unit: `0.30000000 sBTC`.
 pub fn amount_with_unit(sats: u64, unit: &str) -> String {
     format!("{} {unit}", amount(sats))
-}
-
-/// A unix time as "about Mon YYYY", in UTC (UI §5.4). The calendar date is the
-/// library's (`mr_codec::tip::format_date`); a date past the year 9999 is the
-/// library's own words for it.
-pub fn about_date(unix: i64) -> String {
-    about_iso(&tip::format_date(unix))
-}
-
-/// The library's `YYYY-MM-DD` as "about Mon YYYY"; anything else is passed
-/// through unchanged.
-fn about_iso(iso: &str) -> String {
-    let month = iso
-        .get(5..7)
-        .and_then(|m| m.parse::<usize>().ok())
-        .and_then(|m| m.checked_sub(1))
-        .and_then(|i| MONTHS.get(i));
-    match (iso.get(0..4), month, iso.len() == 10) {
-        (Some(year), Some(month), true) => format!("about {month} {year}"),
-        _ => iso.to_owned(),
-    }
 }
 
 /// A record's date (a plate's "verified <date>", UI §7 D-4) as a UTC calendar
@@ -102,14 +81,11 @@ impl Dating {
     }
 }
 
-/// mr's `tip::height_when` (an open row, "reached", or the estimated date),
-/// with its date worded "about Mon YYYY" (UI §5.4).
+/// mr's `tip::height_when`, verbatim (UI §5.4): "estimated between YYYY-MM-DD
+/// and YYYY-MM-DD" (UTC), "estimated after the year 9999", "reached", or "any
+/// time, an open row". Never one date: the band is mr's.
 pub fn height_when(height: i64, t: Tip, open: bool) -> String {
-    let w = tip::height_when(height, t, open);
-    match w.strip_prefix("≈ ") {
-        Some(iso) => about_iso(iso),
-        None => w,
-    }
+    tip::height_when(height, t, open)
 }
 
 /// mr's words for an open row's lock ("any time, an open row"; the tip plays
@@ -130,8 +106,8 @@ pub fn date_line(height: i64, dating: Dating) -> String {
     }
 }
 
-/// A height with its estimated date beside it (UI §5.4): `block 922,345, about
-/// Oct 2025`. A height the tip has reached reads "reached" (mr's word,
+/// A height with its estimated date beside it (UI §5.4): `block 922,345,
+/// estimated between 2025-10-28 and 2025-11-04`. A height the tip has reached reads "reached" (mr's word,
 /// `tip::height_when`), since a date extrapolated backward moves with the tip.
 /// With no node, the date comes from the stored tip, labelled "estimated, no
 /// node" (UI §4.2); with no tip at all, only the height.

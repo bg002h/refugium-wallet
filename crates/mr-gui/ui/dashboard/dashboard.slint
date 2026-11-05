@@ -582,9 +582,11 @@ component SignersPanel inherits Panel {
 
 // D-3's columns, scrolled sideways when they do not fit (the narrow window),
 // with the focused column kept in view.
+// 360 px: a narrow column's band of dates wraps to three lines (five with
+// "(estimated, no node)"), and its status tag stays inside the card.
 component HorizonStrip inherits Rectangle {
     in property <[EpochItem]> epochs;
-    height: 300px;
+    height: 360px;
     property <int> focus-serial: DashFocus.serial;
     changed focus-serial => {
         if (DashFocus.column) {

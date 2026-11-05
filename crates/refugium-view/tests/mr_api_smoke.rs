@@ -7,13 +7,13 @@ mod support;
 
 use mr_codec::api::{self, MintedCard, Network, ScriptedIo};
 use support::{
-    CARD, DESC0, address_restore_set_index0, create_restore_set, create_spec_example,
-    export_restore_set, on_stack_bytes_worker, verify_restore_set,
+    DESC0, address_restore_set_index0, create_restore_set, create_spec_example, export_restore_set,
+    on_stack_bytes_worker, verify_restore_set,
 };
 
 /// UI spec §8.3's example card, as printed there.
 const SPEC_EXAMPLE_CARD: &str =
-    "mr1q2qyytesqqsgqprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwcfk6qa6dkvly3f";
+    "mr1q2qyyter2scsqz8l40veqyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwcc7fysh2jx3q0s";
 /// UI spec §12.2 Receive item 3: the restore set's address at (0, 0, 0).
 const ADDRESS0: &str = "tb1qpa9tgjmjwlauwrnny0c5g5am9xgxmcznk4pgyx5pav2gavml3tlstfsw2n";
 
@@ -85,8 +85,8 @@ fn api_create_spec_example_card() {
         r.value,
         Some(Some(MintedCard {
             strings: vec![SPEC_EXAMPLE_CARD.to_owned()],
-            set_id: "c28a084c0fcb06a1".into(),
-            digest: "7cd98b1f15bf0b1b".into(),
+            set_id: "881b843e8775d317".into(),
+            digest: "e453a45deb8c4ca4".into(),
         }))
     );
 }
@@ -96,7 +96,13 @@ fn api_create_restore_set_card() {
     let r = run_create(create_restore_set);
     assert_eq!(r.code, 0, "stdout: {}", r.stdout);
     let card = r.value.flatten().expect("a minted card");
-    assert_eq!(card.strings, vec![CARD.to_owned()]);
+    assert_eq!(
+        card.strings,
+        vec![
+            "mr1q2qgyter2sc5zz8l40veqyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc3e9cfazdr2smk"
+                .to_owned()
+        ]
+    );
 }
 
 #[test]

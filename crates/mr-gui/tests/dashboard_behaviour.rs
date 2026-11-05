@@ -73,8 +73,9 @@ fn overview_shows_d1_d2_and_the_horizon() {
     // D-2: amber, earliest first, with its action.
     let all = labels(&app);
     assert!(
-        all.iter().any(|l| l
-            .starts_with("Heir 2 can spend 0.42000000 BTC in Epoch I from block 935,000, about ")),
+        all.iter().any(|l| l.starts_with(
+            "Heir 2 can spend 0.42000000 BTC in Epoch I from block 935,000, estimated between "
+        )),
         "{all:#?}"
     );
     assert!(has_label(&app, "Move the excess to cold (0.02150000 BTC)"));
@@ -104,7 +105,7 @@ fn overview_shows_d1_d2_and_the_horizon() {
     assert!(has_label(&app, "Any 3 of 5: any time"));
     assert!(
         all.iter()
-            .any(|l| l.starts_with("Heir 2 alone: from block 935,000, about ")),
+            .any(|l| l.starts_with("Heir 2 alone: from block 935,000, estimated between ")),
         "{all:#?}"
     );
 }
@@ -126,7 +127,7 @@ fn selecting_a_column_shows_its_paths() {
     let all = labels(&app);
     assert!(
         all.iter().any(|l| l.starts_with(
-            "Heir 1 alone: 409 days after each deposit, earliest block 970,535, about "
+            "Heir 1 alone: 409 days after each deposit, earliest block 970,535, estimated between "
         )),
         "{all:#?}"
     );
@@ -169,7 +170,7 @@ fn signet_shows_the_specs_d2_example_and_the_refusals_ways_out() {
     open(&app, SIGNET);
     assert!(has_label(
         &app,
-        "Heir 1 can spend 0.30000000 sBTC in Epoch III from block 270,000, about Oct 2025: \
+        "Heir 1 can spend 0.30000000 sBTC in Epoch III from block 270,000, estimated between 2025-10-18 and 2025-11-01: \
          refresh these coins before then."
     ));
     assert!(has_label(&app, texts::ADD_DEADLINE));
@@ -296,7 +297,7 @@ fn without_a_node_no_amount_and_every_date_says_estimated() {
     let all = labels(&app);
     assert!(has_label(&app, "No node set up"));
     for l in &all {
-        if l.contains("about ") {
+        if l.contains("estimated between ") {
             assert!(
                 l.contains("(estimated, no node)"),
                 "an unlabelled date: {l}"
