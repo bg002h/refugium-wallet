@@ -48,7 +48,7 @@ fn all_of(s: &str, allowed: &str) -> bool {
 }
 
 /// Whether `line` is mr's set-end warning: §8.3's pattern `^warning: (slot
-/// [0-9]+ ends|slots [0-9, -]+ end) at epoch [0-9,]+ \(height [0-9,]+, ≈
+/// [0-9]+ ends|slots [0-9, -]+ end) at epoch [0-9,]+ \(height [0-9,]+, estimated
 /// after the year 9999\)$`, anchored at both ends.
 pub fn is_set_end(line: &str) -> bool {
     const DIGITS: &str = "0123456789";
@@ -72,7 +72,7 @@ pub fn is_set_end(line: &str) -> bool {
     head_ok
         && all_of(epoch, "0123456789,")
         && height
-            .strip_suffix(", ≈ after the year 9999)")
+            .strip_suffix(", estimated after the year 9999)")
             .is_some_and(|h| all_of(h, "0123456789,"))
 }
 

@@ -4881,9 +4881,9 @@ kept with the draft for this session (§7's "recorded consents").
   5. Each panel line that begins `warning: `, in the panel's order, in amber with the warning
      icon, each its own selectable block (14 px, [D24-E33 (2)]), except mr's set-end line,
      a line that matches `^warning: (slot [0-9]+ ends|slots [0-9, -]+ end) at epoch [0-9,]+
-     \(height [0-9,]+, ≈ after the year 9999\)$` (`mr_codec::guard::set_end_warning`,
+     \(height [0-9,]+, estimated after the year 9999\)$` (`mr_codec::guard::set_end_warning`,
      `guard.rs` L2495-2560 at 922027fe: "warning: slot 0 ends at epoch 7,610 (height
-     499,988,960, ≈ after the year 9999)" with the example, "warning: slots 0-16 end at
+     499,988,960, estimated after the year 9999)" with the example, "warning: slots 0-16 end at
      epoch 7,610 (…)" with the slot table `classic`, run 2026-10-22), which shows only in
      the panel. Directly under the last tip warning line, once, stands §4.1.1's note "The note
      under a tip warning" [D24-E35 (c)] (P-28).

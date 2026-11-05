@@ -1507,7 +1507,8 @@ const TIP_100: Tip = Tip {
     mediantime: TIP_TIME as u64,
 };
 
-const SET_END: &str = "slot 0 ends at epoch 7,610 (height 499,988,960, ≈ after the year 9999)";
+const SET_END: &str =
+    "slot 0 ends at epoch 7,610 (height 499,988,960, estimated after the year 9999)";
 
 #[test]
 fn warning_lines_rules() {
@@ -3661,10 +3662,11 @@ fn minted_todo_list() {
 #[test]
 fn minted_warnings_set_end() {
     use create::minted::is_set_end;
-    let one = "warning: slot 0 ends at epoch 7,610 (height 499,988,960, ≈ after the year 9999)";
+    let one =
+        "warning: slot 0 ends at epoch 7,610 (height 499,988,960, estimated after the year 9999)";
     assert!(is_set_end(one));
     assert!(is_set_end(
-        "warning: slots 0-16 end at epoch 7,610 (height 499,988,960, ≈ after the year 9999)"
+        "warning: slots 0-16 end at epoch 7,610 (height 499,988,960, estimated after the year 9999)"
     ));
     assert!(!is_set_end(
         "warning: slot 0 ends at epoch 7,610 (height 499,988,960, ≈ after the year 2099)"
