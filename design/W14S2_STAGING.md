@@ -112,8 +112,7 @@ reminders that S2's rules define. S3 and S4 can then run in parallel
 - **W items:** W1, W2, W19, W22, W36, W40, W41, W48 (Refuges screen
   half), W72, W73, W75, W76, W77, W78, W79, W80, W81, W82, W84,
   W89, W92, W93, W95, W96.
-- **Depends on:** S1 and S2. mr-gui calls `mr create` once per refuge,
-  since each refuge is one shape and one wallet set (W14). No mr-codec
+- **Depends on:** S1 and S2. mr-gui makes one `mr create --shapes` call per card, with one shape block per refuge (up to mr's 8), so the card's refuges share one seat list and one set (W28, W40, W72). No mr-codec
   change is assumed; if the spec round finds one, it moves to S2.
 - **Holder can use it once it ships:** yes. Today's seed, mint and
   plate-plan steps stay as they are until S5 and S6 replace them.
@@ -218,7 +217,7 @@ U3, U7, U14, U19.
   history and stays. W64's Key Expression -> Custom Path is source-only, and
   the fix says so. (S3)
 - **U16 (W71 vs W89-W96): the later items govern.** "Emergency key" means E
-  on the creator's path: or(pk(A), and(pk(E), older(26,280))). W71's
+  on the creator's path: or(pk(A), and(pk(E), older(61,215) (Brainstorm 2026-11-05; in the menu entry it is its own spending path, Emergency key))). W71's
   longest-timeout reading is parked with the presets; if a preset revives
   it, it takes another name. (S4 glossary line)
 - **U17 (W75): two seats of one seed** (mr's own remedy, §3). No fold.
