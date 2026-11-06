@@ -167,6 +167,8 @@ export global CreateBridge {
     callback add-person() -> int;
     callback press-offer(int);
     callback open-path-editor(int, int);
+    // `set-seed-letter`: the seed k (from 1, S4-7's order) takes a letter.
+    callback set-seed-letter(int, string);
     // The rail and the step shown.
     in property <[CrRail]> rail;
     in property <int> step: 1;
