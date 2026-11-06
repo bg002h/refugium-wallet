@@ -3632,6 +3632,11 @@ fn s4_minted_who_can_spend() {
     assert!(w[7].starts_with("In mr's lines: "), "{}", w[7]);
     assert_eq!(w[8], W22);
     assert_eq!(w.len(), 9, "{w:?}");
+    // Step 6's kit cards are titled from the setup's people, not the preset's rows.
+    let s = m.step5().expect("Minted");
+    let titles: Vec<&str> = s.cards.iter().map(|c| c.title.as_str()).collect();
+    assert_eq!(titles, ["Alice's kit", "Bob's kit", "Carol's kit"], "step 6's kit titles");
+    assert_eq!(s.total.as_deref(), Some("Plates to engrave: 15"));
     // A Multisig needing 1 key of the Creator and an heir, with only a Not before.
     let (mut m, a) = alice_only();
     let b = person(&mut m, "Bob", &[Role::Heir]);
