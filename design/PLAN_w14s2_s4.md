@@ -528,11 +528,22 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
   `menu::BMO_PEOPLE_INSTRUCTION`, `menu::ROLES_LABEL` and `menu::ADD_PERSON`, and neither
   `PEOPLE_INSTRUCTION` nor `ADD_PARTICIPANT`. After `add-person` alone: the row title "New
   participant" and its notice "Pick a role for New participant." are drawn and `bar-reason` is
-  that reason; each `Role::ALL` label has two checkboxes (two rows). After `tick-role(id, 2,
-  true)` (a stub as choice 2's, role 0 to 3 in `Role::ALL` order): "Heir 1" and "How this heir's
-  card is kept" are drawn, `bar-reason` is "", and one Heir box is checked. RED:
+  that reason; each `Role::ALL` label has two checkboxes (two rows). After the new row's Heir box
+  (the second checkbox labelled "Heir", top to bottom) is pressed by its default action, so the
+  page itself sends `tick-role(id, 2, true)` (role 0 to 3 in `Role::ALL` order): "Heir 1" and
+  "How this heir's card is kept" are drawn, `bar-reason` is "", and the Heir boxes read
+  [unchecked, checked]. RED:
   `the screen does not show "Add each person who will hold a key, starting with yourself. Tick
   their roles and type their name."`. Mutants: `add-person` ticking Heir; today's instruction.
+  Page legs (architect s4-build-choices-9 Q2, owed-to-build): every press is made on the
+  screen's own control by its accessible default action, never by invoking a bridge callback
+  ("Add a person" by its label too). Then the row's "Open" pill (`person_heir_pills`,
+  `HeirCard::Open`): selected, and `OPEN_LINE` drawn; "Dana" set on the row's Name field (the
+  second `TextInput` labelled "Name"): title "Dana" drawn, "Heir 1" not; "Remove Dana" pressed:
+  "Dana" gone, one Heir box left, `bar-reason` the twin's gate reason (or ""). GREEN on the WIP
+  page once `tick-role` is wired (architect scratch run: the row passed). Mutants, each seen
+  failing this row: the box sending role `i + 1`; Name's `edited` unwired; the heir pill's
+  `picked` unwired; "Remove" unwired; "Add a person" unwired.
 - `s4_editor_on_screen` (architect s4-build-choices-8 Q1): each part's label from S4-5 (People:
   the model's people line; Keys: "Keys needed", or for a Decaying multisig "Keys needed at first"
   then "Keys needed after the wait"; "Waits counted in"; "Wait before fewer keys are needed";
@@ -543,6 +554,31 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
   still checked after its default action. RED: `the screen does not show "People: Creator"`. The
   not-allowed cursor is not read (the testing backend has no cursor getter). Mutants: two parts
   swapped; the box enabled.
+- `s4p_seeds_on_screen` (architect s4-build-choices-9 Q1): two seeds, built on the screen as
+  `s4_editor_on_screen` builds its Secondary heir path (Heir 1 added and its Heir box pressed at
+  step 2; Everyday by `press-offer(0)`; the Vault's Secondary heir path for Heir 1 through the
+  picker), so `build_seeds` is ["Creator's seed", "Heir 1's seed"] at A and B. Step 4 then
+  draws, checked by one helper: each seed title, top to bottom in seed order; "Letter" and the
+  help `LETTER_HELP` once per seed; "Show the letter table" exactly once, below the first title
+  and above the second; for each of A to P, one pill per seed (role tab, label the letter alone,
+  top to bottom in seed order), selected exactly when it is that seed's letter, enabled exactly
+  when `seed_letter_refusal` is `None`, its accessible description that refusal (or "");
+  each `seat_blocks` line, Spends line and `key_spoken` (not `KEY_RECORD_LABEL`: the
+  `GuardedField` label Text has `accessible-role: none`, so the field is found by its spoken
+  name). Then the second "C" pill is pressed by its default action, the twin gets
+  `set_seed_letter(seed 2, 'C')`, and the helper passes again (the first block's C disabled,
+  "C is Heir 1's seed's letter."; the seat line "Heir 1's seed · seed C · Heir 1"). The step 5
+  first-word check is dropped from this row (`s4p_mint_on_screen` reads step 5). RED on
+  bfb7971 plus `tick-role`: `no element 2 labelled "Add a refuge here"` (the plane page is not
+  built). Mutants: the pill sending seed 1 whatever its block; `chosen` unbound; a disabled
+  pill's reason not passed; the disclosure drawn in every block.
+- Bridge convention (architect s4-build-choices-9 Q2): Build my own's callbacks keep the
+  builder's forms, `remove-person(int)`, `set-person-name(int, string)`,
+  `set-person-heir-card(int, string)` ("sealed", "open", "executor:<row id>"),
+  `set-seed-letter(int, string)` (seed k from 1 in `build_seeds` order, a letter "A" to "P";
+  any other k or text changes nothing), and `bmo`. `toggle-person-role(int, string)` is the
+  same action as choices-8's `tick-role(int, int, bool)` and is replaced by it, not kept beside
+  it: the box sends its row's id, its index in `Role::ALL` and `!selected`.
 - `s4_plane_on_screen`: "Remove refuge" is found by its spoken name, `remove_refuge_spoken`
   ("Remove Everyday"), not by "Remove refuge" (architect s4-build-choices-8 Q1).
 

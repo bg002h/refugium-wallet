@@ -2334,3 +2334,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S4 build (round l or next; before GREEN of the people page)
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-8.md` Q1, folded as its exact Edits 1-5
 - Owed: production code `menu::BMO_PEOPLE_INSTRUCTION`, `menu::ROLES_LABEL`, `menu::ADD_PERSON` with Edit 1's leg (RED E0425, then GREEN, its mutant seen failing); the stub `CreateBridge.tick-role(int, int, bool)`; `s4p_people_on_screen` and `s4_editor_on_screen` rewritten and `s4_plane_on_screen`'s "Remove refuge" replaced by its spoken name, as Edit 2, each RED seen at the line Edit 2 gives; `all_shown` refusing an empty text. Closed by the commit that makes Edit 1's leg green and, for the gui rows, by GREEN G8.
+
+## s4-build-choices9-code
+
+- Tier: S4 plan G8 rows; refugium-view doc comment; mr-gui people and seeds pages
+- Status: owed-to-build
+- Owning phase: S4 build (round m or next; before GREEN G8)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-9.md` Q1-Q2, folded as its exact Edits 1-5
+- Owed: `cargo clippy --locked --workspace --all-targets -- -D warnings` seen exiting 0 (at bfb7971 it failed, `missing documentation for a constant` at menu/mod.rs:65; round m's d9b4c4b moved `BMO_INTRO_2`'s doc comment back); `s4p_people_on_screen` given Edit 1's page legs with its five mutants seen failing; `s4p_seeds_on_screen` rewritten as Edit 2 (RED seen at the line Edit 2 gives, then GREEN with the seeds page, its four mutants seen failing); the seed pills drawn as `Pill`s labelled with the letter alone, `spoken` empty, the refusal as `reason`. Closed by GREEN G8.

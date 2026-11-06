@@ -43,7 +43,7 @@
 154	154	Rows and titles.**	s4p_people_rows
 155	155	A new Create starts with one Creator row, as tod	s4p_people_rows
 156	156	"Add a person" (a secondary button, below the la	s4p_people_rows,s4p_people_on_screen
-157	159	The row title is the name as typed (trimmed of o	s4_role_ticks
+157	159	The row title is the name as typed (trimmed of o	s4_role_ticks,s4p_people_on_screen
 161	161	Step 2's gate.** The reason in the bar is the fi	s4_people_gate_order
 162	162	"Add a participant first." (no row; unchanged)	s4_people_gate_order
 163	163	"Pick a role for <row title>." (unchanged)	s4_people_gate_order
@@ -213,17 +213,17 @@
 533	534	Then, for each person with an Emergency key path	s4_seed_letters
 536	536	One person's emergency seed serves every refuge 	s4_seed_letters
 540	540	After the intro, step 4 shows these parts in ord	s4_seed_letters
-541	541	One block per seed.** Each holds:	s4_seed_letters
+541	541	One block per seed.** Each holds:	s4_seed_letters,s4p_seeds_on_screen
 542	542	its title (body role, weight 600);	s4_seed_letters
-543	543	"Letter" and the pills A to P;	s4_seed_letters
+543	543	"Letter" and the pills A to P;	s4_seed_letters,s4p_seeds_on_screen
 544	548	the help "Pick the letter of this seed phrase: t	s4_seed_letters
-550	550	Today's "Show the letter table" disclosure stand	s4_seed_letters
-552	555	**Letter defaults.** A seed that has no letter y	s4_seed_letters
+550	550	Today's "Show the letter table" disclosure stand	s4_seed_letters,s4p_seeds_on_screen
+552	555	**Letter defaults.** A seed that has no letter y	s4_seed_letters,s4p_seeds_on_screen
 556	558	The seat blocks.** Today's seat blocks follow	s4p_seat_blocks
-559	559	Each block's first line is "<seat name> · seed <	s4p_seat_blocks
+559	559	Each block's first line is "<seat name> · seed <	s4p_seat_blocks,s4p_seeds_on_screen
 560	562	A seat's name is its seed's title when that seed	s4p_seat_blocks
-563	564	Each seat's Spends line (hint role) is "Signs: <	s4p_seat_blocks
-565	567	The key-record text, the path line, Show details	s4p_seat_blocks
+563	564	Each seat's Spends line (hint role) is "Signs: <	s4p_seat_blocks,s4p_seeds_on_screen
+565	567	The key-record text, the path line, Show details	s4p_seat_blocks,s4p_seeds_on_screen
 569	572	The keyless path call** is today's call with S4-	s4p_keyless_path_call
 574	576	Key fields after a change** (today's rule	s4p_key_fields_after_change
 577	578	A seat's key field is kept while the seat's inde	s4p_key_fields_after_change

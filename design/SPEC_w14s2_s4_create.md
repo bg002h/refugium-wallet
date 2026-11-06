@@ -549,7 +549,7 @@ After the intro, step 4 shows these parts in order.
 
    Today's "Show the letter table" disclosure stands once, under the first seed block.
 
-   **Letter defaults.** A seed that has no letter yet starts on the first letter, from A, that no other seed on the card has; a seed that has a letter keeps it when other seeds appear or go. A letter another seed has is disabled, spoken "<L> is <other seed's
+   **Letter defaults.** A seed that has no letter yet starts on the first letter, from A, that no other seed on the card has; a seed that has a letter keeps it when other seeds appear or go. A letter another seed has is disabled, its reason spoken as its description (no line under the pills; architect s4-build-choices-9 Q1): "<L> is <other seed's
    title>'s letter." Two seeds never share a letter: to mr a letter shared by two seats
    is one seed (§3), and U2's tell-apart-by-fingerprint warning belongs to S5
    (PROVISIONAL, Q8).
