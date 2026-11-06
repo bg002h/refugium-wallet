@@ -113,15 +113,25 @@ impl Band {
     pub const ALL: [Band; 3] = [Band::Everyday, Band::Middle, Band::Vault];
 
     /// The band's caption (S4-4 table, PROVISIONAL, Q11).
-    #[allow(unused_variables, dead_code)]
     pub fn caption(self) -> &'static str {
-        unimplemented!()
+        match self {
+            Band::Everyday => {
+                "Small amounts you spend often: one key, no wait, the cheapest to spend."
+            }
+            Band::Middle => "Savings: a wait, a multisig, or both.",
+            Band::Vault => {
+                "Most of your coins: heirs, an emergency key and long waits. The costliest to spend."
+            }
+        }
     }
 
     /// The band's offers, top to bottom (S4-4 table).
-    #[allow(unused_variables, dead_code)]
     pub fn offers(self) -> &'static [Offer] {
-        unimplemented!()
+        match self {
+            Band::Everyday => &[Offer::Everyday],
+            Band::Middle => &[Offer::M1, Offer::M2, Offer::M3],
+            Band::Vault => &[],
+        }
     }
 
     /// The band's title, also the first default refuge name.

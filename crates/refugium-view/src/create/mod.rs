@@ -1205,7 +1205,7 @@ impl CreateModel {
         let pk = self.picker.clone()?;
         let kind = pk.chosen?;
         let refuge = pk.refuge?;
-        let wait: Option<u32> = None;
+        let wait = (pk.offer == Some(menu::Offer::M3)).then_some(menu::OFFER_WAIT);
         let id = self
             .plane
             .add_path(refuge, kind, self.picker_ticked(), wait)?;
@@ -1217,7 +1217,13 @@ impl CreateModel {
 
     /// "Cancel": close the panel and change nothing.
     pub fn picker_cancel(&mut self) {
-        self.picker = None;
+        if let Some(pk) = self.picker.take()
+            && pk.offer.is_some()
+            && let Some(r) = pk.refuge
+            && self.plane.remove(r)
+        {
+            self.plane_changed();
+        }
     }
 
     /// A refuge's paths, numbered from 1 in the order added.
@@ -1421,96 +1427,138 @@ impl CreateModel {
     // ---- Build my own: bands, offers, cap (S4-4) -----------------------------------
 
     /// The Creator row's title; `None` while no row is the Creator.
-    #[allow(unused_variables, dead_code)]
     fn creator_title(&self) -> Option<String> {
-        unimplemented!()
+        self.people
+            .ids()
+            .into_iter()
+            .find(|i| self.people.roles(*i).contains(&Role::Creator))
+            .map(|i| self.people.title(i))
     }
 
     /// The refuges of a band, in the order added.
-    #[allow(unused_variables, dead_code)]
     pub fn band_refuges(&self, band: menu::Band) -> Vec<menu::RefugeId> {
-        unimplemented!()
+        self.plane.band_ids(band)
     }
 
     /// A refuge's band.
-    #[allow(unused_variables, dead_code)]
     pub fn refuge_band(&self, id: menu::RefugeId) -> Option<menu::Band> {
-        unimplemented!()
+        self.plane.band(id)
     }
 
     /// Whether the card holds its most refuges.
-    #[allow(unused_variables, dead_code)]
     pub fn refuges_full(&self) -> bool {
-        unimplemented!()
+        self.plane.ids().len() >= menu::plane::MAX_REFUGES
     }
 
     /// The reason every offer and "Add a refuge here" is disabled, shown once
     /// under the plane's first band.
-    #[allow(unused_variables, dead_code)]
     pub fn refuge_cap_reason(&self) -> Option<&'static str> {
-        unimplemented!()
+        self.refuges_full().then_some(menu::CAP_REASON)
     }
 
     /// W22's warning, shown once on the page.
-    #[allow(unused_variables, dead_code)]
     pub fn w22_warning(&self) -> &'static str {
-        unimplemented!()
+        menu::W22_WARNING
     }
 
     /// An offer's button text; `None` for an offer naming the Creator while no
     /// row is the Creator (step 3 cannot be reached then).
-    #[allow(unused_variables, dead_code)]
     pub fn offer_label(&self, offer: menu::Offer) -> Option<String> {
-        unimplemented!()
+        Some(match offer {
+            menu::Offer::Everyday => format!("Add: {} alone, any time", self.creator_title()?),
+            menu::Offer::M1 => format!("Add: {} alone after a wait", self.creator_title()?),
+            menu::Offer::M2 => format!("Add: {} in a multisig", self.creator_title()?),
+            menu::Offer::M3 => "Add: a multisig with a wait".to_owned(),
+        })
     }
 
     /// Whether "Add a refuge here" is enabled.
-    #[allow(unused_variables, dead_code)]
     pub fn add_refuge_enabled(&self) -> bool {
-        unimplemented!()
+        !self.refuges_full()
     }
 
     /// Whether an offer is enabled.
-    #[allow(unused_variables, dead_code)]
     pub fn offer_enabled(&self, offer: menu::Offer) -> bool {
-        unimplemented!()
+        !self.refuges_full() && self.creator_id().is_some() && self.offer_label(offer).is_some()
     }
 
-    #[allow(unused_variables, dead_code)]
     fn creator_id(&self) -> Option<RowId> {
-        unimplemented!()
+        self.people
+            .ids()
+            .into_iter()
+            .find(|i| self.people.roles(*i).contains(&Role::Creator))
     }
 
     /// Press an offer in a band: add its refuge and fill its first path (the
     /// Creator alone, 1 key). M2 and M3 open the picker on the refuge with the
     /// Creator ticked and Multisig chosen. `None` while disabled.
-    #[allow(unused_variables, dead_code)]
     pub fn offer_press(&mut self, offer: menu::Offer) -> Option<menu::RefugeId> {
-        unimplemented!()
+        if !self.offer_enabled(offer) {
+            return None;
+        }
+        let creator = self.creator_id()?;
+        let band = match offer {
+            menu::Offer::Everyday => menu::Band::Everyday,
+            _ => menu::Band::Middle,
+        };
+        let refuge = self.plane.add(band)?;
+        match offer {
+            menu::Offer::Everyday | menu::Offer::M1 => {
+                let wait = (offer == menu::Offer::M1).then_some(menu::OFFER_WAIT);
+                self.plane
+                    .add_path(refuge, menu::path::PathKind::Multisig, vec![creator], wait);
+            }
+            menu::Offer::M2 | menu::Offer::M3 => {
+                self.picker = Some(menu::path::Picker {
+                    refuge: Some(refuge),
+                    ticked: vec![creator],
+                    chosen: Some(menu::path::PathKind::Multisig),
+                    offer: Some(offer),
+                });
+            }
+        }
+        self.plane_changed();
+        Some(refuge)
     }
 
     /// "Remove refuge": the refuge and its paths go.
-    #[allow(unused_variables, dead_code)]
     pub fn remove_refuge(&mut self, id: menu::RefugeId) {
-        unimplemented!()
+        let paths = self.plane.paths(id);
+        if self.plane.remove(id) {
+            if self.picker_refuge() == Some(id) {
+                self.picker = None;
+            }
+            if self.editor.is_some_and(|e| paths.contains(&e)) {
+                self.editor = None;
+            }
+            self.plane_changed();
+        }
     }
 
     /// The parts of a refuge's card, in order.
-    #[allow(unused_variables, dead_code)]
     pub fn refuge_parts(&self, id: menu::RefugeId) -> Vec<menu::RefugePart> {
-        unimplemented!()
+        use menu::RefugePart as P;
+        let mut v = vec![P::Name];
+        if !self.plane.paths(id).is_empty() {
+            v.push(P::Paths);
+        }
+        v.push(P::AddPath);
+        v.push(P::Remove);
+        v
     }
 
     /// The text of a refuge's add button.
-    #[allow(unused_variables, dead_code)]
     pub fn add_path_label(&self, id: menu::RefugeId) -> &'static str {
-        unimplemented!()
+        if self.plane.paths(id).is_empty() {
+            menu::ADD_FIRST_PATH
+        } else {
+            menu::ADD_PATH
+        }
     }
 
     /// What "Remove refuge" is spoken as.
-    #[allow(unused_variables, dead_code)]
     pub fn remove_refuge_spoken(&self, id: menu::RefugeId) -> String {
-        unimplemented!()
+        format!("Remove {}", self.plane.name(id))
     }
     // G3C-END
 
