@@ -490,6 +490,14 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
   Alice alone, then 1 of Alice and Carol with Not before 70000, 1 of Alice and Bob with 70000,
   1 of Alice and Carol with 71000, minted by mr: exactly two W84 sentences, Bob's then Carol's.
   Mutant (proved by it): one sentence per path and heir, in path order (Carol, Bob, Carol).
+  Plan leg (architect s4-build-choices-12 Q1, owed-to-build; FOLLOWUPS
+  `s4-build-choices12-code`): the same Minted example's `step5()` (step 6's kit cards) has the
+  titles ["Alice's kit", "Bob's kit", "Carol's kit"] and the total "Plates to engrave: 15".
+  RED at af2415c (architect scratch run): `["Creator's kit", "Kit", "Kit"]`, since the titles
+  come from the preset's rows (a preset row named "Ann" before Build my own is chosen gives
+  "Ann's kit"). Fix: for Build my own, `KitContext.titles` pairs each person's role token
+  (`menu::derive::token`) with their row title, as `bmo_who_is_who` does. Mutant: only the
+  creator's token paired (`["Alice's kit", "Kit", "Kit"]`).
 - `s4p_who_is_who` (S4-9 "In mr's lines: ..." line, example for the Vault). Mutant: names instead
   of tokens.
 - `s4p_mr_warnings_shown` (Warning C and the closing S4-9 paragraph: mr's warnings, including the

@@ -2358,3 +2358,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: the S4 accessibility walk (after GREEN G8)
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-11.md` Q2
 - Owed: Tab reaches each path row's "Edit" and "Remove" and each Keys stepper's buttons by a name that does not say which path or which stepper: two refuges' paths read "Edit", "Remove" alike, and a Decaying multisig's two steppers both read "Fewer keys", "More keys". Proposal to rule then: spoken "Edit spending path <j> of <refuge name>" and "Remove spending path <j> of <refuge name>" (S4-6 item 8's phrasing), and "Fewer keys at first" / "More keys after the wait" on a Decaying multisig.
+
+## s4-build-choices12-code
+
+- Tier: S4 plan G7 row `s4_minted_who_can_spend`; refugium-view `CreateModel::step5`
+- Status: owed-to-build
+- Owning phase: S4 build (round p or next; before G9's green gate)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-12.md` Q1, folded as its exact Edits 1-2
+- Owed: Build my own's step 6 kit cards titled from step 2's people by role token, not from the preset's rows, with the plan leg in `s4_minted_who_can_spend` (RED `["Creator's kit", "Kit", "Kit"]`, then GREEN, one mutant seen failing). Closed by its GREEN commit.
