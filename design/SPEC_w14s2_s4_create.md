@@ -516,8 +516,10 @@ the bar's reason is the first that applies, in this order:
 10. "This card needs <n> seeds, and one card tells at most 16 seeds apart by letter:
     remove a person at step 2." with, when the Creator has an emergency key, ", or remove
     every emergency key path" before the full stop (n is S4-7's count of seeds, over 16)
+11. "<later refuge name> is the same as <earlier refuge name>: a card cannot hold two refuges with the same spending paths. Change one of them, or remove one." (the first refuge, in plane order, whose shapes-file block (S4-8) equals an earlier refuge's block in every line but `name`; <earlier refuge name> is the lowest such refuge; mr's "shapes a and b are equal", row S4-M20)
+12. "<refuge name> has more ways to sign than mr can check (over 4,096 spending paths). Give its Decaying multisig fewer people or fewer keys at first, or use a Multisig instead." (the first refuge, in plane order, whose S4-8 template mr-codec's own work-limit test refuses: `mr_codec::cost::path_limit` (at crates/mr-codec/src/cost.rs@34e5a635:69 "pub fn path_limit") on the root of `mr_codec::walk::unit_walk` (at crates/mr-codec/src/walk.rs@34e5a635:256 "pub fn unit_walk") of the descriptor of `mr_codec::template::parse_template(<template>, Keys::Synthetic, <the session's network>)` (at crates/mr-codec/src/template.rs@34e5a635:261 "pub fn parse_template") returns `Error::TooManyPaths`; any other result leaves the refuge to Mint; no key is needed, so the holder sees it before step 4; row S4-M21)
 
-Items 2 to 8 also show in amber under the item they name. Items 9 and 10 show at the top
+Items 2 to 8 and 12 also show in amber under the item they name. Items 9, 10 and 11 show at the top
 of the plane. Each is its own selectable block.
 
 ## S4-7 Step 4: Seeds and keys (Build my own)
@@ -645,11 +647,15 @@ is refused by mr; the gate runs this as row S4-M13.
 - `no_other_cards_on_these_paths` = true, as today.
 - `height` and `time` = the tip, as today.
 - The consents: today's four (`same_seed`, `reorder_slot`, `lockup_slot`,
-  `lockup_no_window`), plus `hot_cold_seed`. A seed that spends alone with no lock (an Everyday refuge, or a Vault's "<creator> alone, any time") and is also a key of a multi-key path (M2, M3, a Multisig or a Decaying multisig) is refused without it (rows S4-M03, S4-M03c; F5, Q12).
+  `lockup_no_window`), plus `hot_cold_seed`. A seed is refused without it when, for a deposit at Mint's tip, it both signs alone soon and is a key of a quorum, by mr's rule (at crates/mr-codec/src/hot.rs@34e5a635:716 "pub fn hot_cold_guard") (rows S4-M03, S4-M03c to S4-M03h; F5, Q12). The rule names exactly the seeds for which both hold:
+  - Signs alone soon: the seed is on a path it can sign alone (a one-person path, a Multisig with k = 1, or a Decaying multisig with k1 = 1) that has no Not before and whose wait is at most 2,016 blocks or at most 15 days. No wait counts as 0. For the Decaying multisig the wait is the larger of the path's wait and the decay wait.
+  - A key of a quorum: the seed is on a Multisig with k ≥ 2, on a Decaying multisig with k1 ≥ 2, or on a Decaying multisig with k1 = 1 whose decay wait is longer than the path's opening. The opening is the larger of the path's wait and its Not before's distance after the tip at mr's first receivable epoch, 0 with neither. All are compared in seconds, a block as 660 s and d days as 512 × ceil(d × 86400 / 512) s.
+  - Both may be one path (row S4-M03h).
+  - A Not before is never soon. mr's first receivable epoch (at crates/mr-codec/src/eval.rs@34e5a635:968 "pub fn try_first_receivable_epoch") is the smallest e at which every Not before of the refuge, moved by e deltas, is at least 30 days after the tip: 4,320 blocks or 2,592,000 s (at crates/mr-codec/src/guard.rs@34e5a635:104 "pub fn from_days"). So there each Not before is at least 30 days out (rows S4-M03e to S4-M03g).
   - `hot_cold_seed` is asked as today's consents are
     (at design/SPEC_ui_refugium_wallet.md:4827 "Consents at step 4"), in Advanced and,
     for this one, in Guided too, since Guided's own offers reach it.
-  - Its tick label, for the one seed that the rule above names, is "I accept: <seed title> can spend alone at once, and is also one key of a multisig."; for two or more seeds it is "I accept: <seed titles, joined by ', ' with ' and ' before the last> can each spend alone at once, and each is also one key of a multisig." The seeds are those the rule above names, computed by the wallet from the paths (step 4's seed titles). (PROVISIONAL, Q12)
+  - Its tick label, for the one seed that the rule above names, is "I accept: <seed title> can spend alone at once or within about 15 days, and is also one key of a multisig."; for two or more seeds it is "I accept: <seed titles, joined by ', ' with ' and ' before the last> can each spend alone at once or within about 15 days, and each is also one key of a multisig." The seeds are those the rule above names, computed by the wallet from the paths (step 4's seed titles). (PROVISIONAL, Q12)
 
 **The example's Vault.** One refuge, "Vault", added with "Add a refuge here" in the
 Vault band, holds:
@@ -830,6 +836,80 @@ slots none
 name Middle
 exit 1
 err mr: seat @0's seed alone spends now, and the same seed sits in a multi-key quorum at seat @0: whoever holds its device holds that quorum key too; pass `--hot-cold-seed` to accept
+```
+
+```mr-row S4-M03d a Creator alone after 2,016 blocks with the Creator in a multisig of the same refuge: refused without the consent (S4-8 the consents)
+seats bacon bacon slice
+role creator=creator:B
+role cosigner1=cosigner:M
+shape
+template wsh(or_i(and_v(v:pkh(@0),older(2016)),multi(2,@1,@2)))
+slots none
+name Middle
+exit 1
+err~ mr: seat @0's seed alone spends after 12 days, and the same seed sits in a multi-key quorum at seat @1
+```
+
+```mr-row S4-M03e a Creator alone with only a Not before 1 block after Mint, plus a multisig: mints without the consent (mr's first receivable epoch is 1)
+seats bacon slice
+role creator=creator:B
+role cosigner1=cosigner:M
+shape
+template wsh(and_v(v:pkh(@0),after(324701)))
+slots none
+delta-blocks 52560
+name Middle
+shape
+template wsh(multi(2,@0,@1))
+slots none
+name Middle 2
+exit 0
+out~ earliest epoch the tool will hand out (≥ 30 days): 1
+```
+
+```mr-row S4-M03f Everyday plus a Decaying multisig to 1 key with a Not before later than its decay wait: mints without the consent
+seats bacon slice
+role creator=creator:B
+role cosigner1=cosigner:M
+shape
+template wsh(pk(@0))
+slots none
+name Everyday
+shape
+template wsh(and_v(v:thresh(2,pk(@0),s:pk(@1),sln:older(52560)),after(429820)))
+slots none
+delta-blocks 52560
+name Vault
+exit 0
+```
+
+```mr-row S4-M03g the same with a Not before 10,000 blocks after Mint, earlier than the decay wait: refused without the consent
+seats bacon slice
+role creator=creator:B
+role cosigner1=cosigner:M
+shape
+template wsh(pk(@0))
+slots none
+name Everyday
+shape
+template wsh(and_v(v:thresh(2,pk(@0),s:pk(@1),sln:older(52560)),after(334700)))
+slots none
+delta-blocks 52560
+name Vault
+exit 1
+err~ mr: seat @0's seed alone spends now, and the same seed sits in a multi-key quorum at seat @0
+```
+
+```mr-row S4-M03h a Decaying multisig alone, to 1 key after 2,016 blocks: refused without the consent
+seats bacon slice
+role creator=creator:B
+role cosigner1=cosigner:M
+shape
+template wsh(thresh(2,pk(@0),s:pk(@1),sln:older(2016)))
+slots none
+name Middle
+exit 1
+err~ mr: seat @0's seed alone spends after 12 days, and the same seed sits in a multi-key quorum at seat @0
 ```
 
 ```mr-row S4-M04 decaying multisig default, 2-of-3 then 1-of-3
@@ -1127,6 +1207,39 @@ err mr: paths that open in 2046 or later, by the earliest estimate:
 err override: --accept-late-unlock
 ```
 
+```mr-row S4-M20 two refuges equal but for the name: mr refuses (S4-6 item 11)
+seats bacon
+role creator=creator:B
+shape
+template wsh(pk(@0))
+slots none
+name Everyday
+shape
+template wsh(pk(@0))
+slots none
+name Everyday 2
+exit 1
+err mr: malformed: shapes 0 and 1 are equal
+```
+
+```mr-row S4-M21 a Decaying multisig of 8 seats needing 8 keys at first, then 1: over mr's 4,096-path work limit (S4-6 item 12; bacon on two seats stands in for an eighth seed, as the gate has seven words, so the row passes `--same-seed`)
+seats bacon flag gas slice summer they zebra bacon
+role creator=creator:B
+role cosigner1=cosigner:F
+role cosigner2=cosigner:G
+role cosigner3=cosigner:M
+role cosigner4=cosigner:N
+role cosigner5=cosigner:O
+role cosigner6=cosigner:P
+arg --same-seed
+shape
+template wsh(thresh(8,pk(@0),s:pk(@1),s:pk(@2),s:pk(@3),s:pk(@4),s:pk(@5),s:pk(@6),s:pk(@7),sln:older(52560),sln:older(52560),sln:older(52560),sln:older(52560),sln:older(52560),sln:older(52560),sln:older(52560)))
+slots none
+name Vault
+exit 1
+err~ mr: the member has more than 4,096 spending paths
+```
+
 ## S4-12 Tests
 
 **Existing tests that change** (the preset entry's text is unchanged but for step 1's
@@ -1172,13 +1285,13 @@ because the item it names does not exist:
 | s4_dominated_path_warning | S4-6 Warning A: the primary/secondary same-heir case, the creator-multisig case, the emergency-seed non-case; the Secondary heir added before the Primary heir (path 1 warned, naming path 2); two equal paths (only the later warned) |
 | s4_short_heir_wait_warning | S4-6 Warning B: 13,139 blocks warns, 13,140 does not; 90 days warns |
 | s4_creator_never_spends_warning | S4-6 Warning D: shown for a refuge whose paths all lack the Creator, not when an Emergency key path has them; Continue stays enabled |
-| s4_refuges_gate_order | S4-6: items 1 to 10 in order; item 10 at 17 seeds, with and without an emergency key |
+| s4_refuges_gate_order | S4-6: items 1 to 12 in order; item 10 at 17 seeds, with and without an emergency key; item 11 for the Everyday offer pressed twice ("Everyday 2 is the same as Everyday: …"), and not for those two refuges with slot tables none and classic; item 12 for a Decaying multisig of 10 people at the default keys (6, then 1) and of 8 people needing 8, then 1, and not for 9 people at the default; item 12 fires exactly where `mr create` prints "more than 4,096 spending paths", over one Decaying multisig of n = 2 to 12 people at every k0 and k1 and over two Decaying multisigs in one refuge |
 | s4_seed_letters | S4-7: seed order, default letters, a taken letter disabled with its reason, the help's shared-letter sentences |
 | s4_seat_derivation | S4-8: the Vault's seats B,F,G,P; a shared seat across refuges; a second seat within one refuge |
 | s4_templates | S4-8: the Vault template at tip 324,700; decaying with two timers; each lock form |
 | s4_shapes_file | S4-8: block text, delta lines per lock kind, Advanced's classic |
 | s4_request_fields | S4-8: role values (creator=creator:B,F; Co-signer and Heir as cosigner1=cosigner:M, cosigner1=heir:M; Heir and Executor as heir1=heir:G, heir1=helper), heir cards by token, seat map, preset None; Bob Heir, then Dave Co-signer, then Bob Co-signer gives Bob cosigner2=cosigner:<L> and cosigner2=heir:<L>, Dave cosigner1 |
-| s4_hot_cold_consent | S4-8: mr's refusal maps to the tick; Guided shows it |
+| s4_hot_cold_consent | S4-8: mr's refusal maps to the tick; Guided shows it; the tick names exactly the seeds whose seats mr's `--hot-cold-seed` warning lines name (run with the consent), over rows S4-M03, S4-M03c to S4-M03h and a grid: a one-person path, a Multisig with k = 1 and a Decaying multisig with k1 = 1, each with no lock, a wait of 2,016 and 2,017 blocks, of 15 and 16 days, and a Not before 1 and 10,000 blocks after Mint, each with and without a Multisig with k = 2 holding the same seed; the one-seed and two-seed labels read "at once or within about 15 days" |
 | s4_secondary_date_mint_refusal | S4-9: under 39,321,000 s refused with its text |
 | s4_mint_leads_step_four | S4-9: rows 1 to 3's leads as this entry reads them, each with "Correct it at step 4, then press Mint again."; a row 4 or row 5 line gets §4.1.1's reason |
 | s4_what_mint_makes | S4-9: before Mint, with row S4-M15d's setup (Alice Creator, Bob Co-signer and Heir, Carol Executor keeping Bob's card; one refuge "Vault": Multisig of Alice and Bob, Emergency key of Alice at 61,215 blocks, Primary heir Bob at 26,280 blocks; letters B, M, F): item 1 "Vault", then "Spending path 1: Multisig: Alice and Bob together, any time", "Spending path 2: Emergency key: Alice's emergency key alone, 61,215 blocks (about 382 days) after each deposit", "Spending path 3: Primary heir: Bob alone, 26,280 blocks (about 164 days) after each deposit"; item 2's seats "Alice's seed" (B, Alice), "Bob's seed, key 1" (M, Bob), "Alice's emergency key" (F, Alice), "Bob's seed, key 2" (M, Bob), never "Bob, Bob"; item 3 "Bob's card: kept by Carol"; item 4 "…, one kit per role: 4 kits." (3 rows, 4 roles, mr's 4 kits); the ticks "Seed B (Alice)", "Seed M (Bob)", "Seed F (Alice)", in that order; Copy's text; with only the Creator row and one path, "1 kit." |
