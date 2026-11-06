@@ -288,8 +288,11 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
 ### G2: people and roles (S4-3)
 
 - `s4_people_gate_order`. Items 1 to 6 in order with 5's text; duplicates "Alice" twice and "Alice"
-  and "alice" (the capitals text names the earlier then the later row title). Mutant: case-
-  sensitive compare (the "alice" case passes); items 5 and 6 swapped.
+  and "alice" (the capitals text names the earlier then the later row title). Plan leg
+  (architect s4-build-choices-1 Q2, owed-to-build): rows "Alice", "Bob", "bob", "alice" name
+  "Bob" and "bob", with the notice under "bob" only. Mutant: case-sensitive compare (the
+  "alice" case passes); items 5 and 6 swapped; pairs scanned by earlier row (names "Alice"
+  and "alice").
 - `s4_role_ticks`. Four checkboxes; Co-signer, Heir and Executor together on one row; no
   "Executor: <row title>" pill on the row's own heir card; title fallback of the first role.
   Mutant: the pill offered for the row itself.

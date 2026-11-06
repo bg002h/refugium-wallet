@@ -169,9 +169,9 @@ with its own plate of that seed (rows S4-M15, S4-M15b).
 6. "Two people are called "<row title>": give each their own name." when the two titles
    are equal, and "Two people are called "<earlier row title>" and "<later row title>":
    names that differ only in capitals count as one. Give each their own name." when they
-   differ only in letter case. This is the first pair of rows, in row order, whose titles
-   are equal compared ignoring letter case (each lowercased as Rust's `str::to_lowercase`
-   does; PROVISIONAL, Q9).
+   differ only in letter case. The later row is the first row, in row order, whose title
+   equals an earlier row's title compared ignoring letter case (each lowercased as Rust's
+   `str::to_lowercase` does; PROVISIONAL, Q9); the earlier row is the lowest such row.
 
 Items 2, 4, 5 and 6 also show as amber notices under the row they name (item 6 under
 the later row), each its own
