@@ -950,6 +950,39 @@ impl CreateModel {
         self.people.heir_pills(id)
     }
 
+    // ---- Build my own: step 3, the plane (S4-4) ------------------------------------
+
+    /// The refuges in plane order: the Everyday band's first, then the
+    /// Middle's, then the Vault's, each in the order added.
+    pub fn refuges(&self) -> Vec<menu::RefugeId> {
+        unimplemented!()
+    }
+
+    /// "Add a refuge here": an empty refuge in `band`, named by default.
+    /// `None` when the card already holds its most.
+    pub fn add_refuge(&mut self, band: menu::Band) -> Option<menu::RefugeId> {
+        let _ = band;
+        unimplemented!()
+    }
+
+    /// A refuge's name as typed.
+    pub fn refuge_name(&self, id: menu::RefugeId) -> String {
+        let _ = id;
+        unimplemented!()
+    }
+
+    /// Type a refuge's name.
+    pub fn set_refuge_name(&mut self, id: menu::RefugeId, name: &str) {
+        let _ = (id, name);
+        unimplemented!()
+    }
+
+    /// The first name rule a refuge's name breaks (S4-4 "Refuge names").
+    pub fn refuge_name_refusal(&self, id: menu::RefugeId) -> Option<String> {
+        let _ = id;
+        unimplemented!()
+    }
+
     /// The preset picked.
     pub fn preset(&self) -> Option<&'static str> {
         self.preset

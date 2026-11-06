@@ -94,3 +94,29 @@ pub const GATE_DUPLICATE_EQUAL: &str =
 
 /// Gate item 6 (S4-3), titles that differ only in letter case.
 pub const GATE_DUPLICATE_CASE: &str = "Two people are called \"<earlier row title>\" and \"<later row title>\": names that differ only in capitals count as one. Give each their own name.";
+
+/// A band of the plane (S4-4), top to bottom.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Band {
+    /// Small amounts spent often.
+    Everyday,
+    /// Savings.
+    Middle,
+    /// Most of the coins.
+    Vault,
+}
+
+impl Band {
+    /// The band's title, also the first default refuge name.
+    pub fn title(self) -> &'static str {
+        match self {
+            Band::Everyday => "Everyday",
+            Band::Middle => "Middle",
+            Band::Vault => "Vault",
+        }
+    }
+}
+
+/// A refuge's id (stable while it exists).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct RefugeId(pub u32);

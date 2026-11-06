@@ -489,3 +489,65 @@ fn s4p_entry_and_step1_rules() {
     assert_eq!(bar.reason, None);
     assert!(bar.primary.unwrap().enabled);
 }
+
+// ---- G3a: refuge containers and names (S4-4) -----------------------------------
+
+use refugium_view::create::menu::Band;
+
+#[test]
+fn s4_refuge_name_refusals() {
+    let mut m = bmo();
+    // Default names: the first of "<band>", "<band> 2", ... no refuge is named.
+    let v1 = m.add_refuge(Band::Vault).unwrap();
+    let v2 = m.add_refuge(Band::Vault).unwrap();
+    let e1 = m.add_refuge(Band::Everyday).unwrap();
+    assert_eq!(m.refuge_name(v1), "Vault");
+    assert_eq!(m.refuge_name(v2), "Vault 2");
+    assert_eq!(m.refuge_name(e1), "Everyday");
+    // Plane order: Everyday, then Middle, then Vault, each in the order added.
+    let mid = m.add_refuge(Band::Middle).unwrap();
+    assert_eq!(m.refuges(), [e1, mid, v1, v2]);
+    for id in m.refuges() {
+        assert_eq!(m.refuge_name_refusal(id), None);
+    }
+    let name = |m: &mut CreateModel, s: &str| {
+        m.set_refuge_name(v1, s);
+        m.refuge_name_refusal(v1)
+    };
+    // 1: empty.
+    assert_eq!(
+        name(&mut m, "").as_deref(),
+        Some("Type a name for this refuge.")
+    );
+    // 2: over 40 characters; 40 is fine; characters, not bytes.
+    let over = "A refuge name has at most 40 characters.";
+    assert_eq!(name(&mut m, &"x".repeat(41)).as_deref(), Some(over));
+    assert_eq!(name(&mut m, &"x".repeat(40)), None);
+    assert_eq!(name(&mut m, &"\u{e9}".repeat(40)), None);
+    assert_eq!(name(&mut m, &"\u{e9}".repeat(41)).as_deref(), Some(over));
+    // 3: outer space (Rust's trim, so U+00A0 counts; item 3 before item 4).
+    let outer = "A refuge name cannot start or end with a space.";
+    for n in [" a", "a ", "\u{a0}a", "a\u{a0}", "\ta", "a\n"] {
+        assert_eq!(name(&mut m, n).as_deref(), Some(outer), "{n:?}");
+    }
+    // 4: a control character inside (U+0085 and tab).
+    let ctl = "A refuge name cannot hold a tab, a line break or another control character.";
+    for n in ["a\u{85}b", "a\tb", "a\u{7f}b", "a\nb"] {
+        assert_eq!(name(&mut m, n).as_deref(), Some(ctl), "{n:?}");
+    }
+    // Accepted: zero-width space and line separator are not control characters.
+    assert_eq!(name(&mut m, "a\u{200b}b"), None);
+    assert_eq!(name(&mut m, "a\u{2028}b"), None);
+    // 5: a later refuge with an equal name is named; the earlier is not.
+    m.set_refuge_name(v1, "Same");
+    m.set_refuge_name(v2, "Same");
+    let dup = "Another refuge is named \"Same\": give each its own name.";
+    assert_eq!(m.refuge_name_refusal(v2).as_deref(), Some(dup));
+    assert_eq!(m.refuge_name_refusal(v1), None);
+    // Plane order decides which is later: Everyday is earlier than the Vault.
+    m.set_refuge_name(e1, "Same");
+    assert_eq!(m.refuge_name_refusal(e1), None);
+    assert_eq!(m.refuge_name_refusal(v1).as_deref(), Some(dup));
+    // Mutant guard: only ' ' trimmed would let an outer NBSP through; an
+    // ASCII-only control test would let U+0085 through (both asserted above).
+}
