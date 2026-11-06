@@ -491,6 +491,8 @@ struct Minted {
 pub struct CreateModel {
     /// Which card started the setup (S4-1).
     entry: Entry,
+    /// Build my own's people (S4-3), kept apart from the preset entry's rows.
+    people: menu::people::People,
     level: Level,
     preset: Option<&'static str>,
     slot: SlotTable,
@@ -577,6 +579,7 @@ impl CreateModel {
     pub fn new() -> Self {
         CreateModel {
             entry: Entry::Preset,
+            people: menu::people::People::new(),
             level: Level::Guided,
             preset: None,
             slot: SlotTable::None,
@@ -890,60 +893,61 @@ impl CreateModel {
 
     /// The people rows of Build my own, in the order added.
     pub fn people(&self) -> Vec<RowId> {
-        unimplemented!()
+        self.people.ids()
     }
 
     /// Add a person with no role (S4-3 "Add a person").
     pub fn add_person(&mut self) -> RowId {
-        unimplemented!()
+        let id = self.people.add();
+        self.changed(true);
+        id
     }
 
     /// Remove a person (S4-3).
     pub fn remove_person(&mut self, id: RowId) {
-        let _ = id;
-        unimplemented!()
+        if self.people.remove(id) {
+            self.changed(true);
+        }
     }
 
     /// The roles ticked on a person's row, in the order Creator, Co-signer,
     /// Heir, Executor.
     pub fn person_roles(&self, id: RowId) -> Vec<Role> {
-        let _ = id;
-        unimplemented!()
+        self.people.roles(id)
     }
 
     /// Tick or untick one role of a person (S4-3).
     pub fn tick_role(&mut self, id: RowId, role: Role, on: bool) {
-        let _ = (id, role, on);
-        unimplemented!()
+        if self.people.tick(id, role, on) {
+            self.changed(true);
+        }
     }
 
     /// A person's name as typed.
     pub fn set_person_name(&mut self, id: RowId, name: &str) {
-        let _ = (id, name);
-        unimplemented!()
+        if self.people.set_name(id, name) {
+            self.changed(true);
+        }
     }
 
     /// A person's row title (S4-3 "Rows and titles").
     pub fn person_title(&self, id: RowId) -> String {
-        let _ = id;
-        unimplemented!()
+        self.people.title(id)
     }
 
     /// Step 2's gate for Build my own (S4-3).
     pub fn people_gate(&self) -> Gate {
-        unimplemented!()
+        self.people.gate()
     }
 
     /// The amber notices under a person's row (gate items 2, 4, 5, 6).
     pub fn person_notices(&self, id: RowId) -> Vec<String> {
-        let _ = id;
-        unimplemented!()
+        self.people.notices(id)
     }
 
     /// The pills of "How this heir's card is kept" for an Heir row.
     pub fn person_heir_pills(&self, id: RowId) -> Vec<menu::HeirPill> {
-        let _ = id;
-        unimplemented!()
+        self.people.heir_pills(id)
     }
 
     /// The preset picked.
@@ -1605,7 +1609,11 @@ impl CreateModel {
     pub fn step_open(&self, n: u8) -> bool {
         if self.entry == Entry::BuildMyOwn {
             // The pages after step 2 arrive with their groups (S4-3 on).
-            return matches!(n, 1 | 2);
+            return match n {
+                1 | 2 => true,
+                3 => self.people.gate().enabled,
+                _ => false,
+            };
         }
         match n {
             1 => true,
@@ -1667,10 +1675,10 @@ impl CreateModel {
         if self.entry == Entry::BuildMyOwn {
             // Step 1 is done while a card is chosen; the later statuses
             // arrive with their groups (S4-2).
-            return if n == 1 {
-                RailStatus::Done
-            } else {
-                RailStatus::None
+            return match n {
+                1 => RailStatus::Done,
+                2 if self.people.gate().enabled => RailStatus::Done,
+                _ => RailStatus::None,
             };
         }
         if !(1..=5).contains(&n) || !self.step_open(n) {
@@ -1757,8 +1765,10 @@ impl CreateModel {
             }
             2 => {
                 let b = next(3);
-                let reason = if b.enabled || bmo {
+                let reason = if b.enabled {
                     None
+                } else if bmo {
+                    self.people.gate().reason
                 } else {
                     self.step2_gate().reason
                 };

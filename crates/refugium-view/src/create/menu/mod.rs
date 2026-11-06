@@ -2,6 +2,8 @@
 //! its texts, its rail and its state. A pure model, like [`super::CreateModel`],
 //! which holds it and switches on [`Entry`].
 
+pub mod people;
+
 /// Which entry the setup was started from (S4-1).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Entry {
@@ -81,3 +83,14 @@ pub struct HeirPill {
     /// Its label: "Sealed", "Open" or "Executor: <row title>".
     pub label: String,
 }
+
+/// Gate item 5 (S4-3): a Creator row with another role ticked.
+pub const GATE_CREATOR_ONLY: &str =
+    "<row title> is the Creator, who holds no other role: untick their other roles.";
+
+/// Gate item 6 (S4-3), titles equal.
+pub const GATE_DUPLICATE_EQUAL: &str =
+    "Two people are called \"<row title>\": give each their own name.";
+
+/// Gate item 6 (S4-3), titles that differ only in letter case.
+pub const GATE_DUPLICATE_CASE: &str = "Two people are called \"<earlier row title>\" and \"<later row title>\": names that differ only in capitals count as one. Give each their own name.";
