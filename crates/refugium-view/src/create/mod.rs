@@ -779,6 +779,9 @@ impl CreateModel {
                 self.slot = SlotTable::None;
                 step1 = true;
             }
+            // Every refuge's Slot table becomes none (architect
+            // s4-build-choices-4 Q3.2): a step 3 change when one was classic.
+            let plane = self.plane.clear_classic();
             // STOP 2 (Brian 2026-10-20, A′): a dropped tick is not a change
             // after Minted; a kept card's Save waits ([`Self::save_gate`]).
             for c in Consent::ALL {
@@ -786,6 +789,9 @@ impl CreateModel {
             }
             if step1 {
                 self.step1_changed();
+            }
+            if plane {
+                self.changed(true);
             }
         }
     }

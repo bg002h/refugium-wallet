@@ -2556,14 +2556,18 @@ fn s4_short_heir_wait_warning() {
         ]
     );
     m.remove_path(one);
-    // Warning A's come before B's, whatever the path order (Q3.8).
+    // Warning A's come before B's and D's, whatever the path order (Q3.8).
     let e = m.add_refuge(Band::Middle).unwrap();
     let first = add_path(m, e, &[bob], PathKind::PrimaryHeir);
     set_wait(m, first, "100");
     add_path(m, e, &[bob], PathKind::SecondaryHeir);
     assert_eq!(
         m.refuge_warnings(e),
-        [never_opens(2, 1), short("Bob", 100)]
+        [
+            never_opens(2, 1),
+            short("Bob", 100),
+            "Alice is on no spending path of this refuge: once it is funded, Alice can never spend it or take it back.".to_owned()
+        ]
     );
 }
 
@@ -2772,12 +2776,16 @@ fn gate_limit_legs() {
     let (mut m, a) = alice_only();
     let v = m.add_refuge(Band::Vault).unwrap();
     let mut who = vec![a];
-    for i in 0..16 {
+    for i in 0..15 {
         who.push(person(&mut m, &format!("C{i}"), &[Role::Cosigner]));
     }
     for x in &who {
         add_path(&mut m, v, &[*x], PathKind::Multisig);
     }
+    // 16 seeds are told apart by letter: no item 10.
+    assert!(m.refuges_gate_items().iter().all(|i| i.n != 10));
+    let last = person(&mut m, "C15", &[Role::Cosigner]);
+    add_path(&mut m, v, &[last], PathKind::Multisig);
     let want = "This card needs 17 seeds, and one card tells at most 16 seeds apart by letter: remove a person at step 2.";
     let items = m.refuges_gate_items();
     assert!(
@@ -2791,6 +2799,58 @@ fn gate_limit_legs() {
         items.iter().any(|i| i.n == 10 && i.text == "This card needs 18 seeds, and one card tells at most 16 seeds apart by letter: remove a person at step 2, or remove every emergency key path."),
         "{items:?}"
     );
+    // Item 13: row S4-M22's refuge (33 seats) and not row S4-M22b's (32), nor two
+    // refuges with M22b's first four paths (28 seats on the card).
+    let item13 = |m: &CreateModel| m.refuges_gate_items().into_iter().find(|i| i.n == 13);
+    let seven = |m: &mut CreateModel, a: RowId| -> Vec<RowId> {
+        let mut who = vec![a];
+        for i in 1..7 {
+            who.push(person(m, &format!("P{i}"), &[Role::Cosigner]));
+        }
+        who
+    };
+    let m22 = |m: &mut CreateModel, r: RefugeId, who: &[RowId], last: usize, wait2: &str| {
+        for (j, (len, w)) in [
+            (7, "0"),
+            (7, wait2),
+            (7, "13140"),
+            (7, "26280"),
+            (last, "52560"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            if j == 4 && last == 0 {
+                break;
+            }
+            let p = add_path(m, r, &who[..len], PathKind::Multisig);
+            if j > 0 {
+                set_wait(m, p, w);
+            }
+        }
+    };
+    let (mut m, a) = alice_only();
+    let who = seven(&mut m, a);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    m22(&mut m, v, &who, 5, "4320");
+    let it = item13(&m).expect("33 seats");
+    assert_eq!(
+        it.text,
+        "This card needs 33 seats, and one card holds at most 32: put fewer people on one refuge's spending paths, or remove a person at step 2."
+    );
+    assert!(it.refuge.is_none());
+    let (mut m, a) = alice_only();
+    let who = seven(&mut m, a);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    m22(&mut m, v, &who, 4, "4320");
+    assert!(item13(&m).is_none(), "32 seats");
+    let (mut m, a) = alice_only();
+    let who = seven(&mut m, a);
+    let v1 = m.add_refuge(Band::Vault).unwrap();
+    let v2 = m.add_refuge(Band::Vault).unwrap();
+    m22(&mut m, v1, &who, 0, "4320");
+    m22(&mut m, v2, &who, 0, "4321");
+    assert!(item13(&m).is_none(), "28 seats on the card");
     // Item 11: the Everyday offer pressed twice; slot tables none against classic differ.
     let (mut m, a) = alice_only();
     let e1 = m.add_refuge(Band::Everyday).unwrap();
@@ -2824,7 +2884,7 @@ fn gate_limit_legs() {
         t,
         "Vault has more ways to sign than mr can check (over 4,096 spending paths). Give its Decaying multisig fewer people or fewer keys at first, or use a Multisig instead."
     );
-    assert!(m.refuges_gate_items().iter().all(|i| i.n != 12) == false);
+    assert!(m.refuges_gate_items().iter().any(|i| i.n == 12));
     // With a Blocks after Mint Not before (the gate's height 0 against mr at the tip).
     for (n, k0) in [(8usize, 8u32), (8, 7)] {
         let mut m = decaying_world(n, k0, 1);
@@ -2833,10 +2893,6 @@ fn gate_limit_legs() {
         m.set_nb_on(p, true);
         m.set_field(p, Field::NotBefore, "100");
         let ours = m.refuges_gate_items().iter().any(|i| i.n == 12);
-        println!(
-            "NBLEG n={n} k0={k0} ours={ours} t={}",
-            m.template_text(v, G4_TIP)
-        );
         assert_eq!(ours, mr_too_many(&m), "nb {n} {k0}");
     }
     // Two Decaying multisigs in one refuge: the whole template counts.

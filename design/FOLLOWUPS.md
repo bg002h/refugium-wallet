@@ -2290,7 +2290,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-choices3-code
 
 - Tier: S4 spec/plan (S4-4 offers, picker/editor on refuge removal; plan G3c/G5 rows)
-- Status: owed-to-build
+- Status: closed (GREEN G5)
 - Owning phase: S4 build (next round, before G4)
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-3.md` Q2, Q4, Q5, folded as its exact Edits 1-5
 - Q5: pressing an M2/M3 offer while a picker is open first does that picker's Cancel (code: `offer_press`). Owed legs: Edit 3 (removing a refuge closes its picker/editor), Edit 4 (offer press cancels the open picker), Edit 5 (Warnings part position, G5). Each leg is seen failing on unmodified code, or, where the code already behaves, shown failing with the named fault planted. The commit making the last of them GREEN closes this line.
@@ -2298,7 +2298,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-choices4-code
 
 - Tier: S4 spec/plan (gate item 12 oracle, G5 rows, S4-8 slots on level switch, Warning B text)
-- Status: owed-to-build
+- Status: closed (GREEN G5)
 - Owning phase: S4 build (round h, G5)
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-4.md` Q1-Q3, folded as its exact Edits 1-15 (98954cc)
-- Owed: regenerate `crates/refugium-view/tests/support/menu_records.rs` from `records --emit` (105 entries, j = 0 to 14); merge the `s4_refuges_gate_limits` legs into `s4_refuges_gate_order` as a helper; fix the `mr_too_many` oracle (one key record per seat; any other refusal than the path line or the two later refusals fails the row) and add the two-Decaying-multisig and Not before legs (working code: `/scratch/cache/arch-s4-choices4/oracle-legs.diff`, drop its `arch4_probe*` tests); Q3.2 Advanced->Guided resets every refuge's Slots to none as a step 3 change; Q3.9 Warning B "1 day" at d = 1; RED legs for plan Edits 2, 3, 4; re-point spec l.640 cite `mod.rs:1926` to the current `fn token` line. Closed by the GREEN commit that makes the static gate `RESULT: 0 failure(s)` with these legs green.
+- Owed: regenerate `crates/refugium-view/tests/support/menu_records.rs` from `records --emit` (105 entries, j = 0 to 14); merge the `s4_refuges_gate_limits` legs into `s4_refuges_gate_order` as a helper; fix the `mr_too_many` oracle (one key record per seat; any other refusal than the path line or the two later refusals fails the row) and add the two-Decaying-multisig and Not before legs (working code: `/scratch/cache/arch-s4-choices4/oracle-legs.diff`, drop its `arch4_probe*` tests); Q3.2 Advanced->Guided resets every refuge's Slots to none as a step 3 change; Q3.9 Warning B "1 day" at d = 1; RED legs for plan Edits 2, 3, 4; re-point spec l.640 cite `mod.rs:1926` to the current `fn token` line. Closed by the GREEN commit that makes the static gate `RESULT: 0 failure(s)` with these legs green. Closed at GREEN G5 with one part open: the Q3.2 leg's "clears a Minted card" assertion cannot be seen while a Build my own model has no seats to key (`seat_count` is 0 for it), so `s4_shapes_file` asserts the Slot table reset only; the code does call `changed(true)`. Asserting it is reported to the architect (build report, round h).

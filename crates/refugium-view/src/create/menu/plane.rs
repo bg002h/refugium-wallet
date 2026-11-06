@@ -84,6 +84,15 @@ impl Plane {
         }
     }
 
+    /// Set every refuge's slot table to none; whether one was classic.
+    pub fn clear_classic(&mut self) -> bool {
+        let mut any = false;
+        for r in &mut self.refuges {
+            any |= std::mem::take(&mut r.classic);
+        }
+        any
+    }
+
     /// Whether a refuge's slot table is classic.
     pub fn classic(&self, id: RefugeId) -> bool {
         self.refuges.iter().any(|r| r.id == id && r.classic)
