@@ -321,14 +321,23 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
 - `s4_editor_field_refusals`. Each range, refusal, hint; 525,600 accepted and 525,601 refused; on
   a Secondary heir 65,534 refused with its text, empty refused; Secondary heir Not before box
   ticked and unticking does nothing, other types untick (s4-spec-r3-i1). Mutant: unticking
-  allowed on a Secondary heir; range 65,535 for all types.
+  allowed on a Secondary heir; range 65,535 for all types. Plan leg (architect s4-build-choices-2
+  Q1, owed-to-build): "1,5", "13,14", ",26280", "26280,", "26,,280" and "2,6,2,8,0" are refused
+  with the field's refusal, in Blocks and in Days; "26,280" and Not before "105,120" are accepted.
+  Mutant: every comma stripped (the G3b parse).
 - `s4_days_encoding`. d = 1, 91, 180, 388 give 4194473, 4209661, 4224679, 4259779. Mutant: floor
   or round instead of ceil (d = 1 gives 4194472; d = 91 gives 4209660).
 - `s4_unit_switch_empties_waits`. The switch empties both waits, each refused until filled.
-  Mutant: the switch converts the value.
+  Plan leg (architect s4-build-choices-2 Q3, proved by its mutant): choosing the Date pill empties
+  Not before, refused until filled, and choosing Blocks again empties it too. Mutant: the switch
+  converts the value; the pill switch keeps the field's text.
 - `s4_path_summaries`. The four Vault examples verbatim, decaying and k-of-n forms. Plan leg
   (s4-spec-r3-i2): a Decaying multisig whose own wait is longer than the decay wait names the
-  larger as `<w1>`. Mutant: always the decay wait.
+  larger as `<w1>`. Plan leg (architect s4-build-choices-2 Q4, owed-to-build): a Primary heir
+  with its wait emptied reads "Bob alone, any time"; a Decaying multisig switched to Days
+  reads "... any time, then 1 of them after the wait", and with its wait 30 days and the decay
+  wait empty, "... 30 days after each deposit, then 1 of them after the wait". Mutant: always
+  the decay wait; `<w1>` from the wait alone when the decay wait refuses.
 - `s4p_picker_parts` (S4-5 picker parts and hints, "Add this path" reason, Cancel, no tick or pill
   at open, info texts verbatim). Mutant: pre-ticks the Creator outside M2/M3.
 - `s4p_editor_model` (editor parts in order, Keys steppers 1 to n and 2 to n then 1 to (first
@@ -338,7 +347,10 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
   and leaving Executor as a row's only role removes its paths. Plan legs: n = 0 shows nothing;
   two removals in a row stack their notices in order, all cleared at the next change at step 3
   (s4-spec-r3-i7); n = 1 on the executor-only text reads "was removed", n = 2 "were removed" (E9).
-  Mutant: shows the notice for n = 0; "were" for n = 1.
+  Plan leg (architect s4-build-choices-2 Q6, proved by its mutant): a person on one path of a
+  Vault and two of a Middle refuge added after it gives "..., from Middle, Vault.". Mutant:
+  shows the notice for n = 0; "were" for n = 1; names in the order refuges were added, or one
+  name per path.
 - `s4p_people_rows` (S4-3 page changes, A new Create starts with one Creator row, "Add a person"
   adds a row with no role, amber notices under rows for items 2, 4, 5, 6 (6 under the later row),
   a name change renames everywhere, any other role change keeps the paths). Mutant: a role change
@@ -348,7 +360,10 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
 
 - `s4_plane_bands_and_offers`. Band captions, axis lines, offers; M2 and M3 open the picker with
   the Creator ticked and Multisig chosen; M3's Multisig gets 13,140 blocks; Cancel on that picker
-  removes the offer's refuge. Mutant: Cancel leaves an empty refuge.
+  removes the offer's refuge. Plan leg (architect s4-build-choices-2 Q5): with M2's picker open,
+  opening the picker in another refuge removes M2's refuge and opens there with nothing ticked;
+  opening it again in the refuge it is open in keeps its ticks and pill. Mutant: Cancel leaves
+  an empty refuge; opening elsewhere leaves the offer's refuge; reopening resets the ticks.
 - `s4_eight_refuges_cap`. The ninth refused with its reason once under the first band. Mutant:
   cap of 9 or the reason shown per offer.
 - `s4p_plane_card_parts` (S4-4 refuge card parts in order, "Add the first spending path"/"Add a

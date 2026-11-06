@@ -2278,3 +2278,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S4 build (next round, before G3c continues)
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-1.md` Q2, folded as its exact Edits 1-2
 - Gate item 6's duplicate pair is found by its later row (first row whose title case-insensitively matches an earlier one, with the lowest such earlier row). RED row: the new `s4_people_gate_order` leg (Alice, Bob, bob, alice -> names "Bob" and "bob", notice under "bob" only) fails at 35b7ede; the GREEN commit changing `people.rs` `duplicate()` closes this line.
+
+## s4-build-choices2-code
+
+- Tier: S4 spec/plan (S4-5 number fields, summaries, Decaying `<w1>`; S4-3 picker; plan G3b/G3c rows)
+- Status: owed-to-build
+- Owning phase: S4 build (next round, before G4)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-2.md` Q1, Q4, Q5, folded as its exact Edits 1-10
+- Q1 comma parse ("1,5" days is silently 15 today), Q4 Decaying summary with a refused path/decay wait, Q5 opening the picker in another refuge acts as the open picker's Cancel and re-opening the same refuge keeps ticks. RED legs (Edits 6, 7, 9) seen failing at c318d33's code; plant-proved legs (Edits 8, 10) shown failing with the named fault planted. The GREEN commit fixing the code closes this line.

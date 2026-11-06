@@ -131,7 +131,7 @@
 345	345	"Wait before fewer keys are needed"** (Decaying 	s4p_editor_model,s4_editor_on_screen
 346	347	"Wait after each deposit"**, a checkbox and a nu	s4p_editor_model,s4_editor_on_screen
 348	350	"Not before"**, a checkbox, then the pills "Bloc	s4_editor_field_refusals,s4_editor_on_screen
-352	353	Each number field takes a whole number written w	s4_editor_field_refusals
+352	353	Each number field takes a whole number written a	s4_editor_field_refusals
 355	355	Field | Accepted | Refusal | Hint (hint role) |	s4_editor_field_refusals
 357	357	a wait, Blocks | 1 to 65,535 | "Enter a whole nu	s4_editor_field_refusals
 358	358	a wait, Days | 1 to 388 | "Enter a whole number 	s4_editor_field_refusals

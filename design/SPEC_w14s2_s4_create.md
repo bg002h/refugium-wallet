@@ -183,7 +183,7 @@ selectable block. This is today's rule
   person is on, in every refuge. Step 3 then shows this notice, in amber at the top of
   the plane, until the next change at step 3:
   "Removing <row title> removed <n> spending path(s), from <refuge names joined by ', '>."
-  The notice says "spending path" for n = 1 and "spending paths" otherwise. "<row title>" is the row title before the change. When the person stays with Executor as their only role the notice reads "<row title> is now only an executor, so <n> spending path(s) <was|were> removed, from <refuge names joined by ', '>." "was" is used for n = 1 and "were" otherwise. Nothing shows when n = 0. Each such change adds its own notice below the earlier ones, in the order made, and all go at the next change at step 3.
+  The notice says "spending path" for n = 1 and "spending paths" otherwise. "<row title>" is the row title before the change. When the person stays with Executor as their only role the notice reads "<row title> is now only an executor, so <n> spending path(s) <was|were> removed, from <refuge names joined by ', '>." "was" is used for n = 1 and "were" otherwise. Nothing shows when n = 0. Each such change adds its own notice below the earlier ones, in the order made, and all go at the next change at step 3. The refuge names are those of the refuges a path was removed from, each once, in plane order (S4-4), as their name fields read.
 - Any other role change keeps the paths. If a kept path no longer fits its type, S4-6's
   gate says so.
 - A name change renames the person everywhere.
@@ -347,9 +347,9 @@ closes this one. The editor holds, in order:
    the box is ticked.
 6. **"Not before"**, a checkbox, then the pills "Blocks after Mint" and "Date (UTC)",
    then a field. The field and pills show while the box is ticked; the default pill is
-   Blocks after Mint. On a Secondary heir path the box is always ticked and cannot be unticked: it is drawn ticked and disabled, shows the not-allowed cursor and ignores clicks and the Space key, and the hint "A secondary heir's path always has a Not before." (hint role) stands under it. On every other type the box unticks as above.
+   Blocks after Mint. On a Secondary heir path the box is always ticked and cannot be unticked: it is drawn ticked and disabled, shows the not-allowed cursor and ignores clicks and the Space key, and the hint "A secondary heir's path always has a Not before." (hint role) stands under it. On every other type the box unticks as above. Choosing the other pill empties the field, which then shows its refusal until it is filled.
 
-Each number field takes a whole number written with or without commas. An empty field on a Secondary heir path's Not before is refused with that row's Secondary heir refusal (for the Date pill, its Date refusal); the box cannot be unticked to avoid it. It shows its
+Each number field takes a whole number written as digits only (26280) or with a comma before each group of three digits from the right (26,280); any other comma, a space, a sign or a decimal point is refused with that field's refusal (architect s4-build-choices-2 Q1). A default fills its field as digits only. A field with no default starts empty when its box is ticked and shows its refusal until it is filled. An empty field on a Secondary heir path's Not before is refused with that row's Secondary heir refusal (for the Date pill, its Date refusal); the box cannot be unticked to avoid it. It shows its
 hint, or its refusal in amber, under it:
 
 | Field | Accepted | Refusal | Hint (hint role) |
@@ -380,7 +380,7 @@ Notes on the table:
 ### The path's summary
 
 The row text after "Spending path <j>: " is built only from the holder's inputs, as
-`<type>: <who>, <when>`.
+`<type>: <who>, <when>`. A wait or Not before field that is empty or refuses is left out, as if its box were unticked; its refusal shows in amber (S4-6 gate item 4).
 
 **`<type>`** is the type label, so the text starts "Primary heir: ", "Secondary heir: ",
 "Multisig: ", "Decaying multisig: " or "Emergency key: ".
@@ -404,7 +404,7 @@ after Mint" or "<YYYY-MM-DD> (UTC)".
 
 **Decaying multisig.** `<who>, <when>` reads "<k0> of <names> <when0>, then <k1> of them
 once a coin has waited <w1>". `<when0>` is the path's own `<when>`, so "any
-time" when the path has no lock. `<w1>` is the second phase's wait of Warning A, the larger of the path's wait and the decay wait, written as `<wait>` is.
+time" when the path has no lock. `<w1>` is the second phase's wait of Warning A, the larger of the path's wait and the decay wait, written as `<wait>` is; a path wait that refuses is left out of it. When the decay wait refuses, the text after `<when0>` reads ", then <k1> of them after the wait" (architect s4-build-choices-2 Q4).
 
 **Examples** (the Vault of S4-8):
 - "Spending path 1: Multisig: Alice alone, any time"
