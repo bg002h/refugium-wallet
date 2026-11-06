@@ -1495,6 +1495,29 @@ fn s4_plane_bands_and_offers() {
     assert_eq!(m.picker_ticked(), [alice]);
     m.picker_cancel();
     assert!(!m.refuges().contains(&r7));
+    // Plan leg (architect s4-build-choices-3 Q5): an offer pressed over an open picker cancels it.
+    let before = m.refuges();
+    let r8 = m.offer_press(Offer::M2).unwrap();
+    let r9 = m.offer_press(Offer::M3).unwrap();
+    assert!(!m.refuges().contains(&r8));
+    assert_eq!(m.refuges().len(), before.len() + 1);
+    assert_eq!(m.picker_refuge(), Some(r9));
+    assert_eq!(m.picker_ticked(), [alice]);
+    // A plain picker is only moved: its refuge stays.
+    m.picker_cancel();
+    m.open_picker(r4);
+    let n = m.refuges().len();
+    let r10 = m.offer_press(Offer::M2).unwrap();
+    assert!(m.refuges().contains(&r4));
+    assert_eq!(m.refuges().len(), n + 1);
+    assert_eq!(m.picker_refuge(), Some(r10));
+    // Everyday over M2's picker adds its refuge and path and leaves the picker open.
+    let n = m.refuges().len();
+    let e2 = m.offer_press(Offer::Everyday).unwrap();
+    assert_eq!(m.refuges().len(), n + 1);
+    assert_eq!(m.paths(e2).len(), 1);
+    assert_eq!(m.picker_refuge(), Some(r10));
+    assert!(m.refuges().contains(&r10));
 }
 
 #[test]
@@ -1583,4 +1606,13 @@ fn s4p_plane_card_parts() {
     m.remove_refuge(v3);
     let v5 = m.add_refuge(Band::Vault).unwrap();
     assert_eq!(m.refuge_name(v5), "Vault 2");
+    // Plan leg (architect s4-build-choices-3 Q4): removal closes the picker or editor in it only.
+    let p = add_path(m, v5, &[alice], PathKind::Multisig);
+    m.open_editor(p);
+    m.open_picker(mid);
+    m.remove_refuge(v5);
+    assert_eq!(m.editor_open(), None);
+    assert_eq!(m.picker_refuge(), Some(mid));
+    m.remove_refuge(mid);
+    assert_eq!(m.picker_refuge(), None);
 }
