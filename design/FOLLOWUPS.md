@@ -2274,7 +2274,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-choices1-q2-later-row-pair
 
 - Tier: S4 spec/plan (S4-3 item 6; plan row `s4_people_gate_order`)
-- Status: owed-to-build
+- Status: closed (G2b)
 - Owning phase: S4 build (next round, before G3c continues)
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-1.md` Q2, folded as its exact Edits 1-2
 - Gate item 6's duplicate pair is found by its later row (first row whose title case-insensitively matches an earlier one, with the lowest such earlier row). RED row: the new `s4_people_gate_order` leg (Alice, Bob, bob, alice -> names "Bob" and "bob", notice under "bob" only) fails at 35b7ede; the GREEN commit changing `people.rs` `duplicate()` closes this line.

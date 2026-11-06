@@ -205,15 +205,17 @@ impl People {
             .collect()
     }
 
-    /// The first pair of rows, in row order (the earlier row first), whose
-    /// titles are equal ignoring letter case.
+    /// The pair is found by its later row: the first row, in row order, whose
+    /// title equals an earlier row's ignoring letter case; the earlier row is
+    /// the lowest such row. Returned as (earlier, later).
     fn duplicate(&self) -> Option<(RowId, RowId)> {
-        for (i, a) in self.rows.iter().enumerate() {
-            let ta = self.title(a.id);
-            for b in &self.rows[i + 1..] {
-                if self.title(b.id).to_lowercase() == ta.to_lowercase() {
-                    return Some((a.id, b.id));
-                }
+        for (i, b) in self.rows.iter().enumerate() {
+            let tb = self.title(b.id).to_lowercase();
+            if let Some(a) = self.rows[..i]
+                .iter()
+                .find(|a| self.title(a.id).to_lowercase() == tb)
+            {
+                return Some((a.id, b.id));
             }
         }
         None
