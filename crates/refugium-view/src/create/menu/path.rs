@@ -528,11 +528,78 @@ impl Path {
         })
     }
 
+    /// A wait field's number in the path's unit.
+    pub fn wait_raw(&self, f: Field, now: u64) -> Option<u32> {
+        self.wait_value(f, now)
+    }
+
     fn wait_value(&self, f: Field, now: u64) -> Option<u32> {
         if !self.shows(f) || self.field_refusal(f, now).is_some() {
             return None;
         }
         parse_whole(self.field_text(f)).and_then(|v| u32::try_from(v).ok())
+    }
+
+    /// A wait field as the `older(...)` value it becomes (S4-5 "What a lock
+    /// becomes"); `None` when the field is not shown or is refused.
+    pub fn older_value(&self, f: Field, now: u64) -> Option<u32> {
+        let v = self.wait_value(f, now)?;
+        Some(match self.unit {
+            Unit::Blocks => v,
+            Unit::Days => older_for_days(v),
+        })
+    }
+
+    /// A wait field in seconds (a block is 660 s, d days is 512 x
+    /// ceil(d x 86400 / 512) s).
+    pub fn wait_seconds(&self, f: Field, now: u64) -> Option<u64> {
+        let v = u64::from(self.wait_value(f, now)?);
+        Some(match self.unit {
+            Unit::Blocks => v * 660,
+            Unit::Days => (v * 86_400).div_ceil(512) * 512,
+        })
+    }
+
+    /// The Not before as an `after(...)` value at a Mint whose tip is at
+    /// `height`; `None` when it is off or refused.
+    pub fn after_value(&self, height: u64, now: u64) -> Option<u64> {
+        if !self.nb_on || self.nb_refusal(now).is_some() {
+            return None;
+        }
+        match self.nb_mode {
+            NbMode::Blocks => Some(height + parse_whole(&self.nb)?),
+            NbMode::Date => Some(u64::try_from(parse_date(&self.nb)? * 86_400).ok()?),
+        }
+    }
+
+    /// The Not before's mode when it counts (on and not refused).
+    pub fn nb_counts(&self, now: u64) -> Option<NbMode> {
+        (self.nb_on && self.nb_refusal(now).is_none()).then_some(self.nb_mode)
+    }
+
+    /// The people of the path, in step 2's row order.
+    pub fn people(&self) -> &[RowId] {
+        &self.people
+    }
+
+    /// Whether the path counts its waits in days.
+    pub fn wait_unit_is_days(&self) -> bool {
+        self.unit == Unit::Days
+    }
+
+    /// The path's type.
+    pub fn kind(&self) -> PathKind {
+        self.kind
+    }
+
+    /// Keys needed (at first).
+    pub fn keys(&self) -> u32 {
+        self.keys
+    }
+
+    /// Keys needed after the decay wait.
+    pub fn keys_after(&self) -> u32 {
+        self.keys_after
     }
 
     fn wait_phrase(&self, v: u32) -> String {

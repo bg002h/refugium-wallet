@@ -15,6 +15,8 @@ pub struct Refuge {
     pub(crate) name: String,
     /// In the order added (the template's order, S4-8).
     pub(crate) paths: Vec<Path>,
+    /// Advanced's "Slot table" pill: `classic` when true, else `none`.
+    pub(crate) classic: bool,
 }
 
 /// The refuges of the card.
@@ -66,8 +68,20 @@ impl Plane {
             band,
             name,
             paths: Vec::new(),
+            classic: false,
         });
         Some(id)
+    }
+
+    /// Set a refuge's slot table; whether it changed.
+    pub fn set_classic(&mut self, id: RefugeId, classic: bool) -> bool {
+        match self.refuges.iter_mut().find(|r| r.id == id) {
+            Some(r) if r.classic != classic => {
+                r.classic = classic;
+                true
+            }
+            _ => false,
+        }
     }
 
     /// The refuges of a band, in the order added.

@@ -2,9 +2,12 @@
 //! its texts, its rail and its state. A pure model, like [`super::CreateModel`],
 //! which holds it and switches on [`Entry`].
 
+pub mod consent;
+pub mod derive;
 pub mod path;
 pub mod people;
 pub mod plane;
+pub mod seeds;
 
 /// Which entry the setup was started from (S4-1).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
