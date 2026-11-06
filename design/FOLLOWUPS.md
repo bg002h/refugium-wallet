@@ -1806,3 +1806,131 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (N-3)
 - No S4-12 test names the Creator-heir variants (the pill reason at L294, gate item 5 at L500-502): add them to `s4_picker_type_gating` and `s4_refuges_gate_order`.
+
+## s4-spec-r3-i1
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: owed-to-build
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-1), folded as its exact fix text
+- Secondary heir "Not before" cannot be unticked: the spec is silent (Brian 2026-11-05). Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
+
+## s4-spec-r3-i2
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: owed-to-build
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-2), folded as its exact fix text
+- A Decaying multisig's summary line states the wrong wait when the path's own wait is longer than the decay wait. Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
+
+## s4-spec-r3-i3
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: owed-to-build
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-3), folded as its exact fix text
+- Default seed letter rule can give two seeds one letter, against "Two seeds never share a letter". Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
+
+## s4-spec-r3-i4
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: owed-to-build
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-4), folded as its exact fix text
+- Inherited holder-facing texts still say "step 3" where the key records now live at step 4 (or are not covered). Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
+
+## s4-spec-r3-i5
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: owed-to-build
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-5), folded as its exact fix text
+- The hot_cold_seed tick label leaves "<seed title>" undefined when more than one seed is affected. Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
+
+## s4-spec-r3-i6
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: owed-to-build
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-6), folded as its exact fix text
+- Default refuge names can collide after a removal. Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
+
+## s4-spec-r3-i7
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: owed-to-build
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-7), folded as its exact fix text
+- The removal notice is undefined for n = 0 and for two removals in a row. Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
+
+## s4-spec-r3-i8
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: owed-to-build
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-8), folded as its exact fix text
+- Gate item 7 names one "<row title>" for a path that can let several heirs spend alone. Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
+
+## s4-spec-r3-i9
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: owed-to-build
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-9); architect ruling
+  coordinator `agent-reports/architect-s4-r3.md`
+- S4-9 "Before Mint, "What Mint makes"": before Mint, Build my own shows each refuge name and
+  its path rows, one holder per seat, Heir rows = rows with Heir ticked, item 4 "..., one kit
+  per role: <k> kits." with <k> = the number of `role` values in S4-8's request (mr row
+  S4-M15d: 3 rows, 4 roles, 4 kits), and first-word ticks naming the one holder.
+- RED row: `cargo nextest run --locked -p refugium-view --test create_menu -E 'test(s4_what_mint_makes)'`
+  fails before the build's Build my own branch of the card (with S4-12's setup it shows the
+  preset's title, "Bob, Bob" or "3 kits", not "4 kits"), and passes at the GREEN commit, which
+  closes this line.
+
+## s4-spec-r3-1
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (M1)
+- L498-499 gate item 4 does not say which field of a path is reported when several refuse; say "in the editor's order (keys, decay wait, wait after each deposit, Not before)". Fails closed.
+
+## s4-spec-r3-2
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (M2)
+- L676-679 and L361: "at least 455 days after the current block's time" while the check is 39,321,000 s = 455.1 days: a date 455.05 days out is refused with text that says it is fine; reachable only when Mint is days after step 3 (two unusual conditions). Say "at least 455 days and 2 hours".
+
+## s4-spec-r3-3
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (M3)
+- L690-693 W84's "mr's epoch move line above says when": with two Not-before paths mr's single epoch move line (probe P1) names one pair of paths, not necessarily the heir's; text still true, wording only.
+
+## s4-spec-r3-4
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (M4)
+- L285 "or of roles at step 2": roles cannot change at step 2 while step 3's picker is open; the clause is dead.
+
+## s4-spec-r3-5
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (M5)
+- L534 / L550: a Creator whose only path is an Emergency key gets no main-seed block and `creator=creator:<emergency letter>` (probe P2 mints). Undecided whether intended; file the case or add it to gate item 9.
+
+## s4-spec-r3-6
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (N1)
+- L181-186 the notice says "Removing" for the Executor-only case; covered by I-7's fix, nit if I-7 is declined.
