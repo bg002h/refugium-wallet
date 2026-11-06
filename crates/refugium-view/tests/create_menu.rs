@@ -3384,18 +3384,22 @@ fn s4_mint_leads_step_four() {
              seat @2: record 3 is at m/270028'/1'/0', not at this seat's path m/270028'/1'/2'; \
              see \"If a seat's key is in doubt\" in `mr --help`"
         ]),
-        at("mr refused to mint this card. Alice's seed, Bob's seed: the key record is not at \
+        at(
+            "mr refused to mint this card. Alice's seed, Bob's seed: the key record is not at \
             the seat's path. Export each again from its seed's hardware wallet, at the path \
-            step 4 shows for its seat, and paste it there."),
+            step 4 shows for its seat, and paste it there."
+        ),
         "row 1"
     );
     assert_eq!(
         lead(&["seats @0 and @1: equal master fingerprints need one letter, not B and F"]),
-        at("mr refused to mint this card. The key records for Alice's seed and Alice's \
+        at(
+            "mr refused to mint this card. The key records for Alice's seed and Alice's \
             emergency key come from one seed (they have the same master fingerprint), but they \
             are seats of two different seeds, B and F. Paste each seat's key record from the \
             hardware wallet that holds that seat's own seed. If one seed is meant to serve \
-            both, make a second seed and pick its letter at step 4."),
+            both, make a second seed and pick its letter at step 4."
+        ),
         "row 2, with the E5 sentence before the correction"
     );
     assert_eq!(
@@ -3403,9 +3407,11 @@ fn s4_mint_leads_step_four() {
             "seat @0 and seat @2 are two different seeds with letter B: make a new seed for one \
              of them with a free letter; an heir holding both could not tell them apart"
         ]),
-        at("mr refused to mint this card. Alice's seed and Bob's seed are both seed B, but \
+        at(
+            "mr refused to mint this card. Alice's seed and Bob's seed are both seed B, but \
             their key records come from two different seeds. Paste each seat's key record from \
-            the hardware wallet that holds seed B."),
+            the hardware wallet that holds seed B."
+        ),
         "row 3"
     );
     let none = Some((
@@ -3487,11 +3493,7 @@ fn s4_what_mint_makes() {
         "Mint makes one card (mr1) and the kit notes of each person at step 2, one kit per \
          role: 4 kits."
     );
-    let words = [
-        (seed(a), "bacon"),
-        (seed(b), "slice"),
-        (emerg(a), "flag"),
-    ];
+    let words = [(seed(a), "bacon"), (seed(b), "slice"), (emerg(a), "flag")];
     let (code, out, err) = mr_full(&m, &words);
     assert_eq!(code, 0, "{err}");
     let kits: std::collections::BTreeSet<&str> = out
@@ -3503,7 +3505,10 @@ fn s4_what_mint_makes() {
     // Item 6: the first-word ticks, in the order the seats first use them.
     let ticks: Vec<String> = m.first_word_checks().into_iter().map(|c| c.label).collect();
     assert_eq!(ticks.len(), 3);
-    for (t, (l, who)) in ticks.iter().zip([("B", "Alice"), ("M", "Bob"), ("F", "Alice")]) {
+    for (t, (l, who)) in ticks
+        .iter()
+        .zip([("B", "Alice"), ("M", "Bob"), ("F", "Alice")])
+    {
         let head = format!("Seed {l} ({who}): its first word is between ");
         assert!(t.starts_with(&head), "{t}");
     }
@@ -3511,7 +3516,9 @@ fn s4_what_mint_makes() {
     let mut copy = vec!["What Mint makes".to_owned(), "Vault".to_owned()];
     copy.extend(rows.iter().map(|r| (*r).to_owned()));
     for (seat, l, who) in got {
-        copy.push(format!("{seat}: seed {l}; held by {who}; key record not yet"));
+        copy.push(format!(
+            "{seat}: seed {l}; held by {who}; key record not yet"
+        ));
     }
     copy.push("Bob's card: kept by Carol".to_owned());
     copy.push(s.kits.clone());
@@ -3532,7 +3539,11 @@ fn mr_full(m: &CreateModel, words: &[(SeedId, &str)]) -> (u8, String, String) {
         .iter()
         .enumerate()
         .map(|(s, sd)| {
-            let word = words.iter().find(|(x, _)| x == sd).expect("a word per seed").1;
+            let word = words
+                .iter()
+                .find(|(x, _)| x == sd)
+                .expect("a word per seed")
+                .1;
             menu_records::RECORDS
                 .iter()
                 .find(|(w, j, _)| *w == word && *j as usize == s)
@@ -3574,7 +3585,11 @@ fn s4_minted_who_can_spend() {
     mint_now(&mut m, &RealApi);
     let w = m.minted().expect("Minted").who_can_spend.clone();
     let mr = panel_lines(&m);
-    assert!(w[0].starts_with("refuge 0 \"Vault\" (shape 0, id "), "{}", w[0]);
+    assert!(
+        w[0].starts_with("refuge 0 \"Vault\" (shape 0, id "),
+        "{}",
+        w[0]
+    );
     assert!(w[0].ends_with(": 4 spending paths"), "{}", w[0]);
     assert_eq!(w[1], "spending path 1: @0 (creator) alone, any time");
     assert_eq!(
@@ -3654,7 +3669,9 @@ fn s4p_who_is_who() {
     };
     assert_eq!(
         line(&m),
-        ["In mr's lines: creator is Alice, heir1 is Bob, heir2 is Carol; @1 is Alice's emergency key."]
+        [
+            "In mr's lines: creator is Alice, heir1 is Bob, heir2 is Carol; @1 is Alice's emergency key."
+        ]
     );
     // Only people on a spending path, in step 2's row order, by token.
     let mut w = world();
@@ -3769,10 +3786,16 @@ fn s4p_inherited_texts() {
     assert!(m.minted().is_none(), "the switch clears the card");
     assert_eq!(status(&m), RailStatus::Attention);
     let mut m = classic();
-    mint_now(&mut m, &Rec::with(Fake::Refused("create refused (constructed)")));
+    mint_now(
+        &mut m,
+        &Rec::with(Fake::Refused("create refused (constructed)")),
+    );
     assert!(m.mint_shown().is_some());
     m.set_level(Level::Guided);
-    assert!(m.mint_shown().is_none(), "the switch clears a code 1 result");
+    assert!(
+        m.mint_shown().is_none(),
+        "the switch clears a code 1 result"
+    );
     // The same card with no classic refuge stays Minted after the switch.
     let ex = example();
     let mut m = ex.m;
@@ -3785,7 +3808,10 @@ fn s4p_inherited_texts() {
     // A key field edit at step 4 keeps a code 1 result, as today's step 3 does.
     let mut m = example().m;
     ready(&mut m);
-    mint_now(&mut m, &Rec::with(Fake::Refused("create refused (constructed)")));
+    mint_now(
+        &mut m,
+        &Rec::with(Fake::Refused("create refused (constructed)")),
+    );
     assert!(m.mint_shown().is_some());
     assert!(!m.edit_key(0, menu_records::record("summer", 0)));
     assert!(m.mint_shown().is_some());

@@ -93,7 +93,7 @@ fn dominated(r: &Refuge, now: u64) -> Vec<(usize, usize)> {
 }
 
 /// The heirs a path lets spend alone (S4-6 Warning B), in step 2's order.
-fn heirs_alone(p: &Path, people: &People) -> Vec<RowId> {
+pub(crate) fn heirs_alone(p: &Path, people: &People) -> Vec<RowId> {
     let heirs = || {
         p.people()
             .iter()

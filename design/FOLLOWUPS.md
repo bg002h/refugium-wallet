@@ -1834,7 +1834,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-i4
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G7)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-4), folded as its exact fix text
 - Inherited holder-facing texts still say "step 3" where the key records now live at step 4 (or are not covered). Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
@@ -1874,7 +1874,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-i9
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G7)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-9); architect ruling
   coordinator `agent-reports/architect-s4-r3.md`
@@ -2306,7 +2306,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-choices5-code
 
 - Tier: S4 spec/plan (S4-6 item placement, step 3 notices, Minted card on level switch; plan G3b/G5/G7 rows)
-- Status: owed-to-build
+- Status: closed (GREEN G7)
 - Owning phase: S4 build (next round, G6)
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-5.md` Q1-Q3, folded as its exact Edits 1-7
 - Owed: `set_refuge_classic` calls `plane_changed()` (RED leg, Edit 5; seen failing at 2603d3f); a model call giving each gate item's place (RED leg, Edit 4); the G7 leg of Edit 2 (proved by its two mutants), which also closes the open part of `s4-build-choices4-code`; the `checks.rs` doc comment above `GATE_HEIGHT` describes the height (Nit). Closed by the GREEN commit that makes the last of these legs green.

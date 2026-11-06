@@ -88,7 +88,38 @@ fn write_shapes(text: &str) -> Option<std::path::PathBuf> {
     Some(path)
 }
 
+/// The least seconds a Secondary heir path's Date may lie past the tip's time
+/// (455 days, plus the 65,535-unit older() granularity; U9, S4-9).
+const SECONDARY_DATE_GAP: u64 = 39_321_000;
+
 impl Inputs {
+    /// Build my own, before the call (S4-9): the text of the first Secondary
+    /// heir path whose Date lies under [`SECONDARY_DATE_GAP`] s past the
+    /// tip's time, in refuge and path order.
+    pub(crate) fn secondary_date_refusal(&self, tip: Tip) -> Option<String> {
+        let s = self.shapes.as_ref()?;
+        for r in s.plane.ordered() {
+            for id in s.plane.paths(r.id) {
+                let p = s.plane.path(id)?;
+                if p.kind() != crate::create::menu::path::PathKind::SecondaryHeir
+                    || p.nb_counts(s.now) != Some(crate::create::menu::path::NbMode::Date)
+                {
+                    continue;
+                }
+                let date = p.after_value(tip.blocks, s.now)?;
+                if date < tip.mediantime.saturating_add(SECONDARY_DATE_GAP) {
+                    return Some(format!(
+                        "Spending path {} of {}: its date must be at least 455 days after the \
+                         current block's time. Pick a later date at step 3.",
+                        s.plane.path_number(id)?,
+                        s.plane.name(r.id),
+                    ));
+                }
+            }
+        }
+        None
+    }
+
     /// The request at `tip`; with `keys` false, `keys.keys` stays empty
     /// (step 3's path line). Every other field is `CreateRequest::default()`'s
     /// (§8.3 "Fields left at their default").
@@ -223,6 +254,8 @@ pub struct MintDone {
     /// The consents the call was made with (STOP 2: a card minted under
     /// them keeps them).
     pub(crate) consents: [bool; 5],
+    /// Build my own: the refusal made before the call, which was not made.
+    pub(crate) refusal: Option<String>,
 }
 
 /// Run a Mint job (on a `STACK_BYTES` thread): `getblockchaininfo` first,
@@ -241,11 +274,19 @@ pub fn run_mint(
         generation,
     } = c;
     let consents = inputs.consents;
+    let mut refusal = None;
     let (end, result) = {
         let mut run = JobRun::new(&ticket, core, clock);
         let read = run.call(None, Method::GetBlockchainInfo, vec![]);
         let result = match (read, run.tip()) {
-            (Ok(_), Some(tip)) => Some(call(api, inputs.request(Some(tip), true), Some(tip))),
+            (Ok(_), Some(tip)) => {
+                refusal = inputs.secondary_date_refusal(tip);
+                if refusal.is_some() {
+                    None
+                } else {
+                    Some(call(api, inputs.request(Some(tip), true), Some(tip)))
+                }
+            }
             _ => None,
         };
         (run.end(), result)
@@ -256,5 +297,6 @@ pub fn run_mint(
         result,
         generation,
         consents,
+        refusal,
     }
 }

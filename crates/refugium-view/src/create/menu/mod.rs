@@ -4,8 +4,8 @@
 
 pub mod checks;
 pub mod consent;
-pub mod mint;
 pub mod derive;
+pub mod mint;
 pub mod path;
 pub mod people;
 pub mod plane;
@@ -65,6 +65,16 @@ pub const BMO_INTRO_3: &str = "A refuge is one wallet with its own coins. Put ea
 
 /// Step 5's intro (S4-2): today's step 4 intro with "steps 1 to 4".
 pub const BMO_INTRO_5: &str = "Mint reads the current block from your node, then makes the card (mr1) and every kit's notes on this computer from what you entered at steps 1 to 4. Nothing is engraved, and nothing is sent to anyone.";
+
+/// The cleared-keys notice after a step 1 change (S4-7 "Inherited texts").
+pub const BMO_CLEARED_STEP1: &str =
+    "A change at step 1 cleared every key record at step 4: paste each again there.";
+/// The cleared-keys notice after a change to some seats (S4-7 "Inherited texts").
+pub const BMO_CLEARED_SEATS: &str = "A change cleared the key record of <the seat names, by the \
+current preset's names, in seat order, joined by ', '> at step 4: paste each again there.";
+/// Mint's gate reason while the other-cards tick is unticked (S4-7 "Inherited texts").
+pub const BMO_MINT_WAITS_OTHER_CARDS: &str =
+    "Mint waits for your answer about other cards (step 4).";
 
 /// The kicker (S4-2): "STEP <n in Roman> OF X".
 pub const BMO_KICKER: &str = "STEP <n in Roman> OF X";

@@ -2,11 +2,11 @@
 //! `Outcome`", code 1 [D24-E26]; PROVISIONAL P-14). The lead is read from
 //! the setup as it is when shown (R-4).
 
-use super::CreateModel;
 use super::texts::{
     CORRECT_AT_STEP, LEAD_ONE_SEED_TWO_LETTERS, LEAD_SAME_SEED, LEAD_TWO_SEEDS_ONE_LETTER,
     LEAD_UNUSED_LETTER, LEAD_WRONG_PATH, MINT_REFUSED,
 };
+use super::{CreateModel, Entry, menu};
 use crate::mr_panel::{CallState, FAILURE_PREFIX, REFUSED_REASON, Shown};
 use crate::wizard::texts::fill;
 
@@ -87,6 +87,7 @@ fn two_seats<'a>(model: &CreateModel, s: &'a str, and: &str) -> Option<(String, 
 /// The lead and step of the first row of §8.3's table `l` (a failure line
 /// after its `mr: `) matches.
 fn row_lead(model: &CreateModel, l: &str) -> Option<(String, u8)> {
+    let bmo = model.entry() == Entry::BuildMyOwn;
     const ONE_SEED: &str = ": equal master fingerprints need one letter, not ";
     if l.starts_with("seat @") && l.contains(", not at this seat's path ") {
         let mut names = Vec::new();
@@ -106,14 +107,18 @@ fn row_lead(model: &CreateModel, l: &str) -> Option<(String, u8)> {
             return None;
         }
         let text = fill(
-            LEAD_WRONG_PATH,
+            if bmo {
+                menu::mint::LEAD_WRONG_PATH
+            } else {
+                LEAD_WRONG_PATH
+            },
             &[(
                 "<the seats of every clause that begins `seat @<i>: `, in mr's order, joined by \
                  ', '>",
                 &names.join(", "),
             )],
         );
-        return Some((text, 3));
+        return Some((text, if bmo { 4 } else { 3 }));
     }
     if let Some(rest) = l.strip_prefix("seats @") {
         let (a, b, rest) = two_seats(model, rest, " and @")?;
@@ -121,7 +126,11 @@ fn row_lead(model: &CreateModel, l: &str) -> Option<(String, u8)> {
             let (l1, l2) = letters.split_once(" and ")?;
             let l2 = word(l2)?;
             let text = fill(
-                LEAD_ONE_SEED_TWO_LETTERS,
+                if bmo {
+                    menu::mint::LEAD_ONE_SEED_TWO_LETTERS
+                } else {
+                    LEAD_ONE_SEED_TWO_LETTERS
+                },
                 &[
                     ("<seat a>", &a),
                     ("<seat b>", &b),
@@ -129,9 +138,13 @@ fn row_lead(model: &CreateModel, l: &str) -> Option<(String, u8)> {
                     ("<L2>", l2),
                 ],
             );
-            return Some((text, 3));
+            return Some((text, if bmo { 4 } else { 3 }));
         }
         if rest.starts_with(" hold one seed") && rest.contains("--same-seed") {
+            if bmo {
+                // S4-9: rows 4 and 5 match no line for this entry.
+                return None;
+            }
             let text = fill(LEAD_SAME_SEED, &[("<seat a>", &a), ("<seat b>", &b)]);
             return Some((text, 2));
         }
@@ -141,12 +154,16 @@ fn row_lead(model: &CreateModel, l: &str) -> Option<(String, u8)> {
         let (a, b, rest) = two_seats(model, rest, " and seat @")?;
         let letter = word(rest.strip_prefix(" are two different seeds with letter ")?)?;
         let text = fill(
-            LEAD_TWO_SEEDS_ONE_LETTER,
+            if bmo {
+                menu::mint::LEAD_TWO_SEEDS_ONE_LETTER
+            } else {
+                LEAD_TWO_SEEDS_ONE_LETTER
+            },
             &[("<seat a>", &a), ("<seat b>", &b), ("<L>", letter)],
         );
-        return Some((text, 2));
+        return Some((text, if bmo { 4 } else { 2 }));
     }
-    if let Some(rest) = l.strip_prefix("role ") {
+    if let Some(rest) = l.strip_prefix("role ").filter(|_| !bmo) {
         let (token, rest) = rest.split_once(" lists seed ")?;
         let (letter, rest) = rest.split_once(", ")?;
         if !rest.starts_with("which no seat of this card uses") {

@@ -665,6 +665,11 @@ impl CreateModel {
             let seeds = self.build_seeds();
             self.letters.sync(&seeds);
             self.sync_menu_seats();
+            // A change at steps 1 to 3 also clears a refused Mint's result;
+            // a key field edit (`paths` false) keeps it (S4-7).
+            if paths {
+                self.shown = None;
+            }
         }
         // A first-word tick belongs to its letter: it goes when the letter
         // fills no seat any longer.
@@ -2046,6 +2051,15 @@ impl CreateModel {
 
     /// The row titles of the kits that hold `letter`, joined by ", ".
     fn holders(&self, letter: char) -> String {
+        if self.entry == Entry::BuildMyOwn {
+            // A seed has one holder (S4-7): the person it belongs to.
+            return menu::seeds::seeds(&self.people, &self.plane)
+                .into_iter()
+                .filter(|sd| self.letters.get(*sd) == Some(letter))
+                .map(|sd| self.people.title(sd.person))
+                .collect::<Vec<_>>()
+                .join(", ");
+        }
         self.rows
             .iter()
             .filter(|r| r.letters.contains(&letter))
@@ -2339,6 +2353,9 @@ impl CreateModel {
     /// holding text until step 3 is next opened (P-8, P-8b).
     pub fn cleared_notice(&self) -> Option<String> {
         match self.cleared.as_ref()? {
+            ClearedNotice::Step1 if self.entry == Entry::BuildMyOwn => {
+                Some(menu::BMO_CLEARED_STEP1.to_owned())
+            }
             ClearedNotice::Step1 => Some(CLEARED_STEP1.to_owned()),
             ClearedNotice::Seats(set) => {
                 let names = set
@@ -2347,8 +2364,13 @@ impl CreateModel {
                     .map(|s| self.seat_name_of(*s))
                     .collect::<Vec<_>>()
                     .join(", ");
+                let text = if self.entry == Entry::BuildMyOwn {
+                    menu::BMO_CLEARED_SEATS
+                } else {
+                    CLEARED_SEATS
+                };
                 Some(fill(
-                    CLEARED_SEATS,
+                    text,
                     &[(
                         "<the seat names, by the current preset's names, in seat order, joined \
                          by ', '>",
@@ -2477,7 +2499,8 @@ impl CreateModel {
             return match n {
                 1 | 2 => true,
                 3 => self.people.gate().enabled,
-                4 => self.people.gate().enabled && self.refuges_gate().enabled,
+                4 | 5 => self.people.gate().enabled && self.refuges_gate().enabled,
+                6 => self.step_open(5) && self.minted.is_some(),
                 _ => false,
             };
         }
@@ -2494,8 +2517,8 @@ impl CreateModel {
     pub fn open_step(&mut self, n: u8) -> bool {
         if self.step_open(n) {
             self.current = n;
-            if n == 3 {
-                // The cleared-keys notice shows until step 3 is next opened.
+            if n == self.seat_step() {
+                // The cleared-keys notice shows until the seat step is next opened.
                 self.cleared = None;
             }
             true
@@ -2545,6 +2568,18 @@ impl CreateModel {
                 1 => RailStatus::Done,
                 2 if self.people.gate().enabled => RailStatus::Done,
                 3 if self.step_open(3) && self.refuges_gate().enabled => RailStatus::Done,
+                // Steps 4 and 5 follow today's step 3 and 4 rules (S4-2).
+                4 if self.step_open(4) => {
+                    if self.keys.iter().any(|k| k.cleared_text().is_some()) {
+                        RailStatus::Attention
+                    } else if self.all_records() && self.sibling {
+                        RailStatus::Done
+                    } else {
+                        RailStatus::None
+                    }
+                }
+                5 if self.step_open(5) && self.minted.is_some() => RailStatus::Done,
+                5 if self.step_open(5) && self.mint_cleared => RailStatus::Attention,
                 _ => RailStatus::None,
             };
         }
@@ -2887,7 +2922,11 @@ impl CreateModel {
             return Gate::off(line);
         }
         if !self.sibling {
-            return Gate::off(MINT_WAITS_OTHER_CARDS);
+            return Gate::off(if self.entry == Entry::BuildMyOwn {
+                menu::BMO_MINT_WAITS_OTHER_CARDS
+            } else {
+                MINT_WAITS_OTHER_CARDS
+            });
         }
         if self.first_word_checks().iter().any(|c| !c.ticked) {
             return Gate::off(MINT_WAITS_FIRST_WORDS);
@@ -2926,6 +2965,13 @@ impl CreateModel {
             self.job_text = None;
             return;
         }
+        if let (None, Some(text)) = (&reply, done.refusal) {
+            // Build my own, S4-9: refused before the call; a Minted card
+            // stays, as for a reply that ends the job.
+            self.job_text = Some(text);
+            self.shown = None;
+            return;
+        }
         match (reply, done.result) {
             (Some(r), _) => {
                 // In place of that job's result; a Minted card stays (MR-2).
@@ -2938,6 +2984,76 @@ impl CreateModel {
             }
             (None, None) => self.job_text = None,
         }
+    }
+
+    /// Build my own, "Who can spend, and when" (S4-9), from mr's lines.
+    fn bmo_who_can_spend(&self, panel: &crate::mr_panel::Panel) -> Vec<String> {
+        let mut out = Vec::new();
+        let refuges = self.plane.ordered();
+        for b in menu::mint::mr_blocks(panel) {
+            out.push(b.header.clone());
+            out.extend(b.paths.iter().cloned());
+            out.extend(b.epoch.iter().cloned());
+            let Some(r) = refuges.get(b.index) else {
+                continue;
+            };
+            let mut named: Vec<RowId> = Vec::new();
+            for p in &r.paths {
+                if p.nb_counts(self.now).is_none() {
+                    continue;
+                }
+                for h in menu::checks::heirs_alone(p, &self.people) {
+                    if !named.contains(&h) {
+                        named.push(h);
+                    }
+                }
+            }
+            for id in self.people.ids() {
+                if named.contains(&id) {
+                    out.push(menu::mint::w84(
+                        &self.people.title(id),
+                        &r.name,
+                        b.epoch.is_some(),
+                    ));
+                }
+            }
+        }
+        out.push(self.bmo_who_is_who());
+        out.push(menu::W22_WARNING.to_owned());
+        out
+    }
+
+    /// "In mr's lines: <token> is <row title>, ...; @<i> is <row title>'s
+    /// emergency key" (S4-9 "Who is who").
+    fn bmo_who_is_who(&self) -> String {
+        let on_path = |id: RowId| {
+            self.plane
+                .ordered()
+                .iter()
+                .any(|r| r.paths.iter().any(|p| p.people().contains(&id)))
+        };
+        let pairs: Vec<String> = self
+            .people
+            .ids()
+            .into_iter()
+            .filter(|id| on_path(*id))
+            .filter_map(|id| {
+                let t = menu::derive::token(&self.people, id)?;
+                Some(format!("{t} is {}", self.people.title(id)))
+            })
+            .collect();
+        let mut s = format!("In mr's lines: {}", pairs.join(", "));
+        let seats = menu::derive::seats(&self.plane);
+        for (i, sd) in seats.seats.iter().enumerate() {
+            if sd.emergency {
+                s.push_str(&format!(
+                    "; @{i} is {}'s emergency key",
+                    self.people.title(sd.person)
+                ));
+            }
+        }
+        s.push('.');
+        s
     }
 
     fn take_result(&mut self, r: run::Called, consents: [bool; 5]) {
@@ -2962,8 +3078,17 @@ impl CreateModel {
                     height: i64::try_from(tip.blocks).unwrap_or(i64::MAX),
                     time: i64::try_from(tip.mediantime).unwrap_or(i64::MAX),
                 });
-                let who_can_spend = minted::who_can_spend(self.preset.unwrap_or_default(), dating);
-                let warnings = warnings::warning_lines(&r.panel);
+                let bmo = self.entry == Entry::BuildMyOwn;
+                let who_can_spend = if bmo {
+                    self.bmo_who_can_spend(&r.panel)
+                } else {
+                    minted::who_can_spend(self.preset.unwrap_or_default(), dating)
+                };
+                let warnings = if bmo {
+                    menu::mint::warnings(&r.panel)
+                } else {
+                    warnings::warning_lines(&r.panel)
+                };
                 let placeholders = minted::placeholder_legend(&r.panel.copy_all());
 
                 let legend = r.panel.legend(LegendContext::Minted);
@@ -3121,10 +3246,25 @@ impl CreateModel {
         if self.minted.is_some() {
             return None;
         }
-        let card = cards::preset_card(self.preset?, dating)?;
+        let bmo = self.entry == Entry::BuildMyOwn;
+        let (card_title, card_lines) = if bmo {
+            (String::new(), Vec::new())
+        } else {
+            let c = cards::preset_card(self.preset?, dating)?;
+            (c.title, c.lines)
+        };
+        let bmo_seats = menu::derive::seats(&self.plane);
         let rows: Vec<summary::SummaryRow> = (0..self.seat_count())
             .map(|s| {
                 let (seed, held_by) = match self.seat_letter(s) {
+                    Some(l) if bmo => (
+                        l.to_string(),
+                        bmo_seats
+                            .seats
+                            .get(s)
+                            .map(|sd| self.people.title(sd.person))
+                            .unwrap_or_default(),
+                    ),
                     Some(l) => {
                         let h = self.holders(l);
                         let h = if h.is_empty() {
@@ -3150,10 +3290,32 @@ impl CreateModel {
                 }
             })
             .collect();
+        let bmo_heirs: Vec<String> = self
+            .people
+            .ids()
+            .into_iter()
+            .filter(|id| bmo && self.people.has(*id, Role::Heir))
+            .map(|id| {
+                let title = self.people.title(id);
+                let t = [("<row title>", title.as_str())];
+                match self.people.heir_card(id) {
+                    HeirCard::Sealed => fill(HEIR_SEALED, &t),
+                    HeirCard::Open => fill(HEIR_OPEN, &t),
+                    HeirCard::Executor(Some(h)) if self.people.has(h, Role::Helper) => fill(
+                        HEIR_EXECUTOR,
+                        &[
+                            ("<row title>", title.as_str()),
+                            ("<that Executor row's title>", &self.people.title(h)),
+                        ],
+                    ),
+                    HeirCard::Executor(_) => fill(HEIR_NO_MODE, &t),
+                }
+            })
+            .collect();
         let heirs: Vec<String> = self
             .rows
             .iter()
-            .filter(|r| r.role == Some(Role::Heir))
+            .filter(|r| !bmo && r.role == Some(Role::Heir))
             .map(|r| {
                 let title = self.row_title(r.id);
                 let t = [("<row title>", title.as_str())];
@@ -3171,10 +3333,40 @@ impl CreateModel {
                     HeirCard::Executor(_) => fill(HEIR_NO_MODE, &t),
                 }
             })
+            .chain(bmo_heirs)
             .collect();
-        let kits = summary::kits_sentence(self.rows.len());
-        let mut copy = vec![SUMMARY_TITLE.to_owned(), card.title.clone()];
-        copy.extend(card.lines.iter().map(|l| l.text.clone()));
+        let refuges: Vec<summary::RefugeSummary> = if bmo {
+            self.plane
+                .ordered()
+                .iter()
+                .map(|r| summary::RefugeSummary {
+                    name: r.name.clone(),
+                    rows: self
+                        .plane
+                        .paths(r.id)
+                        .into_iter()
+                        .map(|p| self.path_row(p))
+                        .collect(),
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let kits = if bmo {
+            summary::kits_sentence(self.inputs().role.len(), true)
+        } else {
+            summary::kits_sentence(self.rows.len(), false)
+        };
+        let mut copy = vec![SUMMARY_TITLE.to_owned()];
+        if bmo {
+            for r in &refuges {
+                copy.push(r.name.clone());
+                copy.extend(r.rows.iter().cloned());
+            }
+        } else {
+            copy.push(card_title.clone());
+            copy.extend(card_lines.iter().map(|l| l.text.clone()));
+        }
         copy.extend(rows.iter().map(|r| {
             format!(
                 "{}: seed {}; held by {}; key record {}",
@@ -3184,9 +3376,9 @@ impl CreateModel {
         copy.extend(heirs.iter().cloned());
         copy.push(kits.clone());
         Some(summary::MintSummary {
-            title: card.title,
-            lines: card.lines,
-            refuges: Vec::new(),
+            title: card_title,
+            lines: card_lines,
+            refuges,
             rows,
             heirs,
             kits,

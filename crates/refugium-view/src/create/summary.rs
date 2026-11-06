@@ -85,12 +85,18 @@ pub fn key_record_cell(record: Option<&str>) -> (String, KeyKind) {
     (KEY_ENTERED.to_owned(), KeyKind::Entered)
 }
 
-/// Item 4's sentence for `k` kits ("1 kit" when `k` is 1).
-pub fn kits_sentence(k: usize) -> String {
+/// Item 4's sentence for `k` kits ("1 kit" when `k` is 1); Build my own's
+/// reads "one kit per role" (S4-9).
+pub fn kits_sentence(k: usize, bmo: bool) -> String {
     let n = if k == 1 {
         "1 kit".to_owned()
     } else {
         format!("{k} kits")
     };
-    fill(SUMMARY_KITS, &[("<k> kits", &n)])
+    let text = if bmo {
+        crate::create::menu::mint::SUMMARY_KITS
+    } else {
+        SUMMARY_KITS
+    };
+    fill(text, &[("<k> kits", &n)])
 }
