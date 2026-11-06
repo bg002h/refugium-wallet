@@ -109,6 +109,21 @@ pub enum Band {
 }
 
 impl Band {
+    /// The bands, top to bottom.
+    pub const ALL: [Band; 3] = [Band::Everyday, Band::Middle, Band::Vault];
+
+    /// The band's caption (S4-4 table, PROVISIONAL, Q11).
+    #[allow(unused_variables, dead_code)]
+    pub fn caption(self) -> &'static str {
+        unimplemented!()
+    }
+
+    /// The band's offers, top to bottom (S4-4 table).
+    #[allow(unused_variables, dead_code)]
+    pub fn offers(self) -> &'static [Offer] {
+        unimplemented!()
+    }
+
     /// The band's title, also the first default refuge name.
     pub fn title(self) -> &'static str {
         match self {
@@ -134,3 +149,60 @@ pub const NAME_CONTROL: &str =
     "A refuge name cannot hold a tab, a line break or another control character.";
 /// Refuge name refusal 5.
 pub const NAME_DUPLICATE: &str = "Another refuge is named \"<name>\": give each its own name.";
+
+/// The axis line above the Everyday band (S4-4).
+pub const AXIS_ABOVE: &str = "Smaller pool, cheaper to spend";
+/// The axis line below the Vault band (S4-4).
+pub const AXIS_BELOW: &str = "Larger pool, costlier to spend";
+/// W22's warning (S4-4), shown once on the page.
+pub const W22_WARNING: &str =
+    "Dates are estimates: a block height can be reached earlier or later than the date shown.";
+/// The reason the offers and "Add a refuge here" are disabled at 8 refuges (S4-4).
+pub const CAP_REASON: &str = "A card holds at most 8 refuges.";
+/// The wait, in blocks, that M1 and M3 give (U12).
+pub const OFFER_WAIT: u32 = 13_140;
+/// "Add a refuge here" (S4-4).
+pub const ADD_REFUGE_HERE: &str = "Add a refuge here";
+/// The refuge name field's label (S4-4).
+pub const REFUGE_NAME_LABEL: &str = "Refuge name";
+/// A refuge with no path: its add button (W72).
+pub const ADD_FIRST_PATH: &str = "Add the first spending path";
+/// A refuge with a path: its add button.
+pub const ADD_PATH: &str = "Add a spending path";
+/// A refuge's remove button.
+pub const REMOVE_REFUGE: &str = "Remove refuge";
+/// A path row's buttons.
+pub const PATH_EDIT: &str = "Edit";
+/// A path row's remove button.
+pub const PATH_REMOVE: &str = "Remove";
+
+/// One offer of a band (S4-4): a button that adds a refuge with its first path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Offer {
+    /// Everyday: "Add: <creator> alone, any time".
+    Everyday,
+    /// M1: "Add: <creator> alone after a wait".
+    M1,
+    /// M2: "Add: <creator> in a multisig".
+    M2,
+    /// M3: "Add: a multisig with a wait".
+    M3,
+}
+
+impl Offer {
+    /// Every offer, in the order of the S4-4 table.
+    pub const ALL: [Offer; 4] = [Offer::Everyday, Offer::M1, Offer::M2, Offer::M3];
+}
+
+/// One part of a refuge's card, in order (S4-4).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RefugePart {
+    /// "Refuge name" and its field.
+    Name,
+    /// The spending path rows (shown while the refuge has a path).
+    Paths,
+    /// "Add the first spending path" or "Add a spending path".
+    AddPath,
+    /// "Remove refuge".
+    Remove,
+}

@@ -1313,3 +1313,192 @@ fn s4p_people_rows() {
     assert!(m.person_notices(c)[0].starts_with("Two people are called \"Robert\" and \"robert\""));
     let _ = a;
 }
+
+// ---- G3c: bands, offers, cap (S4-4) -------------------------------------------
+
+use refugium_view::create::menu::{
+    ADD_FIRST_PATH, ADD_PATH, AXIS_ABOVE, AXIS_BELOW, CAP_REASON, Offer, REFUGE_NAME_LABEL,
+    RefugePart, W22_WARNING,
+};
+
+#[test]
+fn s4_plane_bands_and_offers() {
+    let mut w = world();
+    let (alice, bob) = (w.alice, w.bob);
+    let m = &mut w.m;
+    // Captions and axis lines.
+    assert_eq!(Band::ALL.map(Band::title), ["Everyday", "Middle", "Vault"]);
+    assert_eq!(
+        Band::Everyday.caption(),
+        "Small amounts you spend often: one key, no wait, the cheapest to spend."
+    );
+    assert_eq!(
+        Band::Middle.caption(),
+        "Savings: a wait, a multisig, or both."
+    );
+    assert_eq!(
+        Band::Vault.caption(),
+        "Most of your coins: heirs, an emergency key and long waits. The costliest to spend."
+    );
+    assert_eq!(AXIS_ABOVE, "Smaller pool, cheaper to spend");
+    assert_eq!(AXIS_BELOW, "Larger pool, costlier to spend");
+    // Offers per band and their texts, with the Creator's title.
+    assert_eq!(Band::Everyday.offers(), [Offer::Everyday]);
+    assert_eq!(Band::Middle.offers(), [Offer::M1, Offer::M2, Offer::M3]);
+    assert_eq!(Band::Vault.offers(), []);
+    let labels: Vec<_> = Offer::ALL
+        .iter()
+        .map(|o| m.offer_label(*o).unwrap())
+        .collect();
+    assert_eq!(
+        labels,
+        [
+            "Add: Alice alone, any time",
+            "Add: Alice alone after a wait",
+            "Add: Alice in a multisig",
+            "Add: a multisig with a wait"
+        ]
+    );
+    // Everyday: Multisig, the Creator, 1 key, no lock.
+    let e = m.offer_press(Offer::Everyday).unwrap();
+    assert_eq!(m.refuge_band(e), Some(Band::Everyday));
+    let ep = m.paths(e);
+    assert_eq!(ep.len(), 1);
+    assert_eq!(m.path_kind(ep[0]), Some(PathKind::Multisig));
+    assert_eq!(m.path_people(ep[0]), [alice]);
+    assert_eq!(m.path_keys(ep[0]), 1);
+    assert!(!m.wait_on(ep[0]));
+    // M1: the same with a wait of 13,140 blocks.
+    let m1 = m.offer_press(Offer::M1).unwrap();
+    assert_eq!(m.refuge_band(m1), Some(Band::Middle));
+    let p = m.paths(m1)[0];
+    assert_eq!(m.path_people(p), [alice]);
+    assert_eq!(m.path_keys(p), 1);
+    assert!(m.wait_on(p));
+    assert_eq!(m.field_text(p, Field::Wait), "13140");
+    // M2: the picker opens with the Creator ticked and Multisig chosen; no path yet.
+    let r2 = m.offer_press(Offer::M2).unwrap();
+    assert_eq!(m.picker_refuge(), Some(r2));
+    assert_eq!(m.picker_ticked(), [alice]);
+    assert_eq!(m.picker_chosen(), Some(PathKind::Multisig));
+    assert!(m.paths(r2).is_empty());
+    m.picker_tick(bob, true);
+    let p2 = m.picker_add().unwrap();
+    assert_eq!(m.path_people(p2), [alice, bob]);
+    assert_eq!(m.path_keys(p2), 2);
+    assert!(!m.wait_on(p2));
+    // M3: as M2 with a wait of 13,140 blocks.
+    let r3 = m.offer_press(Offer::M3).unwrap();
+    assert_eq!(m.picker_ticked(), [alice]);
+    assert_eq!(m.picker_chosen(), Some(PathKind::Multisig));
+    let p3 = m.picker_add().unwrap();
+    assert_eq!(m.field_text(p3, Field::Wait), "13140");
+    assert!(m.wait_on(p3));
+    // M3 with another pill: that type's defaults, not the offer's wait.
+    let r4 = m.offer_press(Offer::M3).unwrap();
+    m.picker_tick(alice, false);
+    m.picker_tick(bob, true);
+    m.picker_choose(PathKind::PrimaryHeir);
+    let p4 = m.picker_add().unwrap();
+    assert_eq!(m.path_kind(p4), Some(PathKind::PrimaryHeir));
+    assert_eq!(m.field_text(p4, Field::Wait), "26280");
+    // Cancel on an offer's picker removes its refuge; on a plain picker it keeps it.
+    let before = m.refuges();
+    let r5 = m.offer_press(Offer::M2).unwrap();
+    assert_eq!(m.refuges().len(), before.len() + 1);
+    m.picker_cancel();
+    assert_eq!(m.refuges(), before);
+    assert_eq!(m.picker_refuge(), None);
+    m.open_picker(r4);
+    m.picker_cancel();
+    assert_eq!(m.refuges(), before);
+    let _ = (r3, r5);
+}
+
+#[test]
+fn s4_eight_refuges_cap() {
+    let mut w = world();
+    let m = &mut w.m;
+    // One refuge already (the Vault); seven more are allowed.
+    for _ in 0..6 {
+        m.add_refuge(Band::Middle).unwrap();
+    }
+    assert_eq!(m.refuges().len(), 7);
+    assert_eq!(m.refuge_cap_reason(), None);
+    assert!(m.add_refuge_enabled());
+    assert!(m.offer_enabled(Offer::M1));
+    let eighth = m.offer_press(Offer::Everyday);
+    assert!(eighth.is_some());
+    assert_eq!(m.refuges().len(), 8);
+    // The ninth is refused, with one reason for every offer and Add a refuge here.
+    assert_eq!(m.refuge_cap_reason(), Some(CAP_REASON));
+    assert_eq!(CAP_REASON, "A card holds at most 8 refuges.");
+    assert!(!m.add_refuge_enabled());
+    for o in Offer::ALL {
+        assert!(!m.offer_enabled(o));
+        assert_eq!(m.offer_press(o), None);
+    }
+    assert_eq!(m.add_refuge(Band::Vault), None);
+    assert_eq!(m.refuges().len(), 8);
+    // Removing a refuge lifts the cap.
+    m.remove_refuge(eighth.unwrap());
+    assert_eq!(m.refuge_cap_reason(), None);
+    assert!(m.add_refuge(Band::Vault).is_some());
+}
+
+#[test]
+fn s4p_plane_card_parts() {
+    let mut w = world();
+    let (alice, v1) = (w.alice, w.vault);
+    let m = &mut w.m;
+    // A refuge with no path: name, add-first, remove.
+    assert_eq!(
+        m.refuge_parts(v1),
+        [RefugePart::Name, RefugePart::AddPath, RefugePart::Remove]
+    );
+    assert_eq!(REFUGE_NAME_LABEL, "Refuge name");
+    assert_eq!(m.add_path_label(v1), ADD_FIRST_PATH);
+    assert_eq!(ADD_FIRST_PATH, "Add the first spending path");
+    // With a path: the rows come between, and the button reads "Add a spending path".
+    add_path(m, v1, &[alice], PathKind::Multisig);
+    assert_eq!(
+        m.refuge_parts(v1),
+        [
+            RefugePart::Name,
+            RefugePart::Paths,
+            RefugePart::AddPath,
+            RefugePart::Remove
+        ]
+    );
+    assert_eq!(m.add_path_label(v1), ADD_PATH);
+    assert_eq!(ADD_PATH, "Add a spending path");
+    assert_eq!(refugium_view::create::menu::REMOVE_REFUGE, "Remove refuge");
+    assert_eq!(m.remove_refuge_spoken(v1), "Remove Vault");
+    m.set_refuge_name(v1, "Deep");
+    assert_eq!(m.remove_refuge_spoken(v1), "Remove Deep");
+    // W22 once.
+    assert_eq!(
+        W22_WARNING,
+        "Dates are estimates: a block height can be reached earlier or later than the date shown."
+    );
+    assert_eq!(m.w22_warning(), W22_WARNING);
+    // Plane order: Everyday, Middle, Vault, each in the order added.
+    let v2 = m.add_refuge(Band::Vault).unwrap();
+    let mid = m.add_refuge(Band::Middle).unwrap();
+    let ev = m.add_refuge(Band::Everyday).unwrap();
+    let mid2 = m.add_refuge(Band::Middle).unwrap();
+    assert_eq!(m.refuges(), [ev, mid, mid2, v1, v2]);
+    assert_eq!(m.band_refuges(Band::Middle), [mid, mid2]);
+    // Default names: the first of "<band>", "<band> 2", ... no refuge is named.
+    assert_eq!(m.refuge_name(mid), "Middle");
+    assert_eq!(m.refuge_name(mid2), "Middle 2");
+    assert_eq!(m.refuge_name(v2), "Vault");
+    let v3 = m.add_refuge(Band::Vault).unwrap();
+    let v4 = m.add_refuge(Band::Vault).unwrap();
+    assert_eq!(m.refuge_name(v3), "Vault 2");
+    assert_eq!(m.refuge_name(v4), "Vault 3");
+    // Remove Vault 2: the next add is "Vault 2", not "Vault 4".
+    m.remove_refuge(v3);
+    let v5 = m.add_refuge(Band::Vault).unwrap();
+    assert_eq!(m.refuge_name(v5), "Vault 2");
+}

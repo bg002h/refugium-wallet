@@ -594,4 +594,6 @@ pub struct Picker {
     pub(crate) ticked: Vec<RowId>,
     /// The chosen pill.
     pub(crate) chosen: Option<PathKind>,
+    /// The offer that opened it (M2 or M3): Cancel removes its refuge.
+    pub(crate) offer: Option<super::Offer>,
 }

@@ -1205,9 +1205,10 @@ impl CreateModel {
         let pk = self.picker.clone()?;
         let kind = pk.chosen?;
         let refuge = pk.refuge?;
+        let wait: Option<u32> = None;
         let id = self
             .plane
-            .add_path(refuge, kind, self.picker_ticked(), None)?;
+            .add_path(refuge, kind, self.picker_ticked(), wait)?;
         self.picker = None;
         self.editor = Some(id);
         self.plane_changed();
@@ -1415,6 +1416,103 @@ impl CreateModel {
         }
     }
     // G3B-END
+
+    // G3C-BEGIN
+    // ---- Build my own: bands, offers, cap (S4-4) -----------------------------------
+
+    /// The Creator row's title; `None` while no row is the Creator.
+    #[allow(unused_variables, dead_code)]
+    fn creator_title(&self) -> Option<String> {
+        unimplemented!()
+    }
+
+    /// The refuges of a band, in the order added.
+    #[allow(unused_variables, dead_code)]
+    pub fn band_refuges(&self, band: menu::Band) -> Vec<menu::RefugeId> {
+        unimplemented!()
+    }
+
+    /// A refuge's band.
+    #[allow(unused_variables, dead_code)]
+    pub fn refuge_band(&self, id: menu::RefugeId) -> Option<menu::Band> {
+        unimplemented!()
+    }
+
+    /// Whether the card holds its most refuges.
+    #[allow(unused_variables, dead_code)]
+    pub fn refuges_full(&self) -> bool {
+        unimplemented!()
+    }
+
+    /// The reason every offer and "Add a refuge here" is disabled, shown once
+    /// under the plane's first band.
+    #[allow(unused_variables, dead_code)]
+    pub fn refuge_cap_reason(&self) -> Option<&'static str> {
+        unimplemented!()
+    }
+
+    /// W22's warning, shown once on the page.
+    #[allow(unused_variables, dead_code)]
+    pub fn w22_warning(&self) -> &'static str {
+        unimplemented!()
+    }
+
+    /// An offer's button text; `None` for an offer naming the Creator while no
+    /// row is the Creator (step 3 cannot be reached then).
+    #[allow(unused_variables, dead_code)]
+    pub fn offer_label(&self, offer: menu::Offer) -> Option<String> {
+        unimplemented!()
+    }
+
+    /// Whether "Add a refuge here" is enabled.
+    #[allow(unused_variables, dead_code)]
+    pub fn add_refuge_enabled(&self) -> bool {
+        unimplemented!()
+    }
+
+    /// Whether an offer is enabled.
+    #[allow(unused_variables, dead_code)]
+    pub fn offer_enabled(&self, offer: menu::Offer) -> bool {
+        unimplemented!()
+    }
+
+    #[allow(unused_variables, dead_code)]
+    fn creator_id(&self) -> Option<RowId> {
+        unimplemented!()
+    }
+
+    /// Press an offer in a band: add its refuge and fill its first path (the
+    /// Creator alone, 1 key). M2 and M3 open the picker on the refuge with the
+    /// Creator ticked and Multisig chosen. `None` while disabled.
+    #[allow(unused_variables, dead_code)]
+    pub fn offer_press(&mut self, offer: menu::Offer) -> Option<menu::RefugeId> {
+        unimplemented!()
+    }
+
+    /// "Remove refuge": the refuge and its paths go.
+    #[allow(unused_variables, dead_code)]
+    pub fn remove_refuge(&mut self, id: menu::RefugeId) {
+        unimplemented!()
+    }
+
+    /// The parts of a refuge's card, in order.
+    #[allow(unused_variables, dead_code)]
+    pub fn refuge_parts(&self, id: menu::RefugeId) -> Vec<menu::RefugePart> {
+        unimplemented!()
+    }
+
+    /// The text of a refuge's add button.
+    #[allow(unused_variables, dead_code)]
+    pub fn add_path_label(&self, id: menu::RefugeId) -> &'static str {
+        unimplemented!()
+    }
+
+    /// What "Remove refuge" is spoken as.
+    #[allow(unused_variables, dead_code)]
+    pub fn remove_refuge_spoken(&self, id: menu::RefugeId) -> String {
+        unimplemented!()
+    }
+    // G3C-END
 
     /// The preset picked.
     pub fn preset(&self) -> Option<&'static str> {

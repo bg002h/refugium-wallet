@@ -70,6 +70,24 @@ impl Plane {
         Some(id)
     }
 
+    /// The refuges of a band, in the order added.
+    #[allow(unused_variables, dead_code)]
+    pub fn band_ids(&self, band: Band) -> Vec<RefugeId> {
+        unimplemented!()
+    }
+
+    /// A refuge's band.
+    #[allow(unused_variables, dead_code)]
+    pub fn band(&self, id: RefugeId) -> Option<Band> {
+        unimplemented!()
+    }
+
+    /// Remove a refuge and its paths; whether it existed.
+    #[allow(unused_variables, dead_code)]
+    pub fn remove(&mut self, id: RefugeId) -> bool {
+        unimplemented!()
+    }
+
     /// A refuge's name as typed.
     pub fn name(&self, id: RefugeId) -> String {
         self.get(id).map(|r| r.name.clone()).unwrap_or_default()
