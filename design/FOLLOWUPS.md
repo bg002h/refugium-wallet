@@ -2006,3 +2006,259 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (N-2)
 - Mint's refusal "at least 455 days after the current block's time": the floor is 39,321,000 s = 455.1 days, so a date exactly 455 days ahead is refused under that text. Owed: "at least 455.1 days (39,321,000 s)" or "more than 455 days".
+
+## s4-build-spec-ui-8-3
+
+- Tier: S4 build (`design/PLAN_w14s2_s4.md`)
+- Status: owed-to-build
+- Owning phase: S4 build
+- Source: `design/SPEC_w14s2_s4_create.md` S4-13 item 1.
+- SPEC_ui §8.3 table row 1's intro is replaced with S4-1's text in the GREEN of plan group G1 (`create_round::create_texts_are_the_specs` reads it), and the pointer line to S4 is added in G9 with the 16 SPEC_ui cites past §8.3's title moved by 2 (plan G1 paragraph). Closed by G9 GREEN.
+
+## s4-build-pin-bump
+
+- Tier: S4 build (`design/PLAN_w14s2_s4.md`)
+- Status: owed-to-build
+- Owning phase: S4 build
+- Source: `design/SPEC_w14s2_s4_create.md` S4-13 item 2.
+- The mr-codec pin moves to 93643997723a42eff286ae28d7022a8ab4c6cee2 or later (plan step S0); the spec gate is re-run against it in S1 and G9. Closed by the S0 commit once G9's gate is green.
+
+## s4-build-toolkit-manual-none
+
+- Tier: S4 build (`design/PLAN_w14s2_s4.md`)
+- Status: owed-to-build
+- Owning phase: S4 build
+- Source: `design/SPEC_w14s2_s4_create.md` S4-13 item 3.
+- No toolkit manual change: the build prints no new `mr` or `md-cli` flag or text. The plan gate greps the manual for the W-LOUD line and `--hot-cold-seed`. Closed by G9 GREEN if the grep holds and no `mr`/`md-cli` text changed.
+
+## s4-plan-r1-m1-step-p-stale
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-1.
+- PLAN line 11 and Step P are stale: 19e935e (now on main) already made both the ci.yml and run-decision.sh edits, so Step P has nothing left to do. Fix: drop Step P and its table row, or say it is done.
+
+## s4-plan-r1-m2-s1-proof-command
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-2.
+- S1 (the E1 to E11 spec edits) prints no proof command; only `green` passes `--want-post-edits`. Fix: add to S1 "`scripts/plan-w14s2-s4-check.py --want-post-edits` (with the gate's PLAN, SPEC, COV and FOLLOWUPS) gives 0 failures".
+
+## s4-plan-r1-m3-s1-no-reflow
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-3.
+- A reflow of the spec paragraphs at S1 moves coverage line numbers and fails part 1. Fix: tell the implementer "edit in place, no reflow" (E1 to E11 applied inline give 0 failures).
+
+## s4-plan-r1-m4-new-once-claim
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-4.
+- The plan says the checker proves the E-edit "new present once", but the checker tests only presence, not the count. Fix: count the new text, or say "present".
+
+## s4-plan-r1-m5-red-reason
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-5.
+- `red <group>` checks that all of the group's rows fail, not that they fail for the stated reason (`not implemented`) or that nothing else newly fails. Fix: grep the run log for the panic text per row, and run the workspace suite at RED.
+
+## s4-plan-r1-m6-g1-existing-red
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-6.
+- G1's rewritten existing tests have no printed RED command or expected count (on the unmodified code with the new assertions: view 6 failed; gui 3 failed and 3 passed). Fix: print both commands and counts.
+
+## s4-plan-r1-m7-e11-position
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-7.
+- E11's position in the spec (which text it replaces, or which paragraph it goes after) is not stated. Fix: name the anchor (gate item 9's Creator variant).
+
+## s4-plan-r1-m8-455-current-text
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-8.
+- The row `s4_secondary_date_mint_refusal` lacks the "use the current text until the follow-up is decided" sentence that the plan gives the other parked texts (s4-spec-r3-2, s4-spec-r4-6). Fix: add it to the row.
+
+## s4-plan-r1-m9-pin-bump-closer
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-9.
+- FOLLOWUPS `s4-build-pin-bump` says "Closed by the S0 commit once G9's gate is green"; S0 is not a GREEN and the plan's closing table says S0 then G9. Fix: pick one wording.
+
+## s4-plan-r1-m10-card-mutant
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-10.
+- The `s4_build_my_own_card` mutant ("appends the card to the preset list") cannot be told apart by the row as written. Fix: pin the card count (4) and its position (last).
+
+## s4-plan-r1-m11-key-typed-field
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-11.
+- "with a key typed" (`s4p_key_fields_after_change`) does not say which entry field. Fix: name the field (seat 1's key record).
+
+## s4-plan-r1-m12-e5-leg-fixture
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-12.
+- The E5 advice "pick its letter at step 4" has nothing to pick when L1 and L2 already differ. Fix: make the row's fixture's letters collide, or drop the leg.
+
+## s4-plan-r1-m13-g8-red-stub
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-13.
+- G8 RED for the Slint properties does not say how the stub fails (a missing property is a compile error, not a test failure). Fix: RED declares the properties unbound (empty), so each row fails on its assertion.
+
+## s4-plan-r1-n1-gate-pin-var
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` N-1.
+- Gate line 67 assigns an unused `pin`; `grep -q "$rev"` passes on an empty `$rev`. Fix: drop `pin`; fail when `$rev` is empty.
+
+## s4-plan-r1-n2-mutants-part
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` N-2.
+- The plan's implementer protocol names a gate part "mutants"; no such part exists (the numeric mutants are the checker's section 8). Fix: say "part 1 (checker section 8)".
+
+## s4-plan-r1-n3-sets-equal
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` N-3.
+- The plan says the existing-tests "sets are equal"; the checker tests only that each name occurs. Fix: say "each is named", or compare sets.
+
+## s4-plan-r1-n4-round-mutant
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` N-4.
+- `s4_days_encoding`'s mutant text "floor or round instead of ceil (d = 1 gives 4194472)": round gives 4194473 (= ceil) at d = 1; only floor gives 4194472, and d = 91 catches both. Fix: "floor (d = 1 gives 4194472) or round (d = 91 gives 4209660)".
+
+## s4-plan-r1-i5-gate13-wording
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: wording review (mnemonic-refugium `design/WORDING_REVIEW.md` master list)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` I-5 (architect ruling, erratum S4-E1).
+- The new step 3 gate item 13 text "This card needs <n> seats, and one card holds at most 32: put fewer people on one refuge's spending paths, or remove a person at step 2." is auto-approved (Brian 2026-10-14, wordings deferred) and goes on the master list for the dedicated wording review.
+
+## s4-plan-r2-m1-g5-item13-fixture
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r2.md` M-1.
+- G5 `s4_refuges_gate_order` item 13 legs leave the fixture open (which people sit on the 5-person path, each path's k and wait, refuge 1's waits); the seat count and so the output cannot change. Suggested: "on the 5-person path the first five people in step 2 order (the first four for M22b); every path keeps its Multisig default keys and has no wait; in the two-refuge leg refuge 1's paths have no wait and refuge 2's path 2 has a wait of 4,321 blocks."
+
+## s4-plan-r2-m2-gate13-remedy-paths
+
+- Tier: S4 spec erratum S4-E1 (`design/SPEC_w14s2_s4_create.md` step 3 gate item 13)
+- Status: deferred-minor
+- Owning phase: wording review (with `s4-plan-r1-i5-gate13-wording`, mnemonic-refugium WORDING_REVIEW S4P-W1)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r2.md` M-2.
+- Seats grow with paths per seed, so 33 seats can come from few people on many paths; the remedy names neither fewer paths nor that removing a person may not suffice. Fails closed. Suggested: "...at most 32: put fewer people, or fewer spending paths, on one refuge, or remove a person at step 2."
+
+## s4-plan-r2-n1-gate-target-dir
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md` lines ~39-40)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r2.md` N-1.
+- A build outside the devShell then the gate inside it share `target/` and recompile (toolchains differ, ~77 s). Suggested: use a separate CARGO_TARGET_DIR for the gate.
+
+## s4-plan-r2-n2-page-intros-step4
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md` line ~401)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r2.md` N-2.
+- `s4p_page_intros_and_statuses` header says "step 4 no gate" but its Expect line and group (G5) test nothing about step 4. Drop the phrase or move that leg to G6.
+
+## s4-plan-r3-i1-g3a-singular
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: owed-to-build
+- Owning phase: S4 build
+- Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` I-1, folded as its exact fix text (plan line ~242 + gate `run_group`)
+- nextest prints `1 test run:` for the one-row group G3a. RED row: at G3a's RED commit `scripts/plan-w14s2-s4-gate.sh red G3a` prints `ok   RED G3a: 1 rows run, all fail`; its GREEN commit (gate `green` passes G3a) closes this line.
+
+## s4-plan-r3-i2-records-mount
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: owed-to-build
+- Owning phase: S4 build
+- Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` I-2, folded as its exact fix text (plan line ~107)
+- Mount `support/menu_records.rs` from `create_menu.rs` alone (`#[allow(dead_code)]` + `#[path]` + `mod menu_records;`). Must-decide closed by the fold; the commit adding the records file shows `cargo clippy --locked --workspace --all-targets -- -D warnings` -> `Finished`, and closes this line.
+
+## s4-plan-r3-i3-mutation-gate
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: owed-to-build
+- Owning phase: S4 build
+- Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` I-3 (design question; resolved by the controller from the standing rule RULES-main "Mutation gate and risk class": the controller runs `coordinator/scripts/mutation-gate.sh` before any review)
+- G9 no longer lists a mutation gate as an implementer step; the controller runs `mutation-gate.sh <worktree> origin/master` on the build head before the whole-diff review. Closed when that run's summary is cited in the review brief's Settled section.
+
+## s4-plan-r3-m1-mr-row-count
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` M-1.
+- Stale count: plan 15-16 says `32 mr rows`; gate prints `mr rows 34`. Fix: "34 mr rows".
+
+## s4-plan-r3-m2-changelog-pin
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` M-2.
+- `CHANGELOG.md:8` names mr-codec `d954848b`; S0 makes it false. Fix: add to S0 "and `CHANGELOG.md` line 8 (`d954848b` -> `93643997`)".
+
+## s4-plan-r3-m3-red-moves-mod-cite
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` M-3.
+- RED commits edit `create/mod.rs` above line 1006, breaking the spec cite `mod.rs:1006 "fn token"` at RED; plan 272-275 re-points only GREEN. Fix: "Each RED or GREEN that moves ...".
+
+## s4-plan-r3-n1-red-no-fail-fast
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` N-1.
+- Printed RED command (plan 241) lacks `--no-fail-fast`, which the gate has. Add it.

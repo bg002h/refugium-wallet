@@ -518,8 +518,9 @@ the bar's reason is the first that applies, in this order:
     every emergency key path" before the full stop (n is S4-7's count of seeds, over 16)
 11. "<later refuge name> is the same as <earlier refuge name>: a card cannot hold two refuges with the same spending paths. Change one of them, or remove one." (the first refuge, in plane order, whose shapes-file block (S4-8) equals an earlier refuge's block in every line but `name`; <earlier refuge name> is the lowest such refuge; mr's "shapes a and b are equal", row S4-M20)
 12. "<refuge name> has more ways to sign than mr can check (over 4,096 spending paths). Give its Decaying multisig fewer people or fewer keys at first, or use a Multisig instead." (the first refuge, in plane order, whose S4-8 template mr-codec's own work-limit test refuses: `mr_codec::cost::path_limit` (at crates/mr-codec/src/cost.rs@34e5a635:69 "pub fn path_limit") on the root of `mr_codec::walk::unit_walk` (at crates/mr-codec/src/walk.rs@34e5a635:256 "pub fn unit_walk") of the descriptor of `mr_codec::template::parse_template(<template>, Keys::Synthetic, <the session's network>)` (at crates/mr-codec/src/template.rs@34e5a635:261 "pub fn parse_template") returns `Error::TooManyPaths`; any other result leaves the refuge to Mint; no key is needed, so the holder sees it before step 4; row S4-M21)
+13. "This card needs <n> seats, and one card holds at most 32: put fewer people on one refuge's spending paths, or remove a person at step 2." (n is S4-8's seat count, over 32; mr refuses a 33rd seat with "@32 is out of range: a card holds at most 32 keys", rows S4-M22 and S4-M22b; erratum S4-E1, the architect's plan-r1 ruling on plan review r1 I-5. Why: without it a request that passes every other item asks for every key at step 4 and is then refused at Mint with a text whose remedy is at step 3)
 
-Items 2 to 8 and 12 also show in amber under the item they name. Items 9, 10 and 11 show at the top
+Items 2 to 8 and 12 also show in amber under the item they name. Items 9, 10, 11 and 13 show at the top
 of the plane. Each is its own selectable block.
 
 ## S4-7 Step 4: Seeds and keys (Build my own)
@@ -1240,6 +1241,40 @@ exit 1
 err~ mr: the member has more than 4,096 spending paths
 ```
 
+```mr-row S4-M22 33 seats in one refuge (seven people on Multisig paths of 7, 7, 7, 7 and 5): refused by mr's 32-key limit, which S4-6 item 13 pre-empts at step 3
+seats bacon flag gas slice summer they zebra bacon flag gas slice summer they zebra bacon flag gas slice summer they zebra bacon flag gas slice summer they zebra bacon flag gas slice summer
+role creator=creator:B
+role cosigner1=cosigner:F
+role cosigner2=cosigner:G
+role cosigner3=cosigner:M
+role cosigner4=cosigner:N
+role cosigner5=cosigner:O
+role cosigner6=cosigner:P
+keyless
+shape
+template wsh(or_i(multi(7,@0,@1,@2,@3,@4,@5,@6),or_i(and_v(v:multi(6,@7,@8,@9,@10,@11,@12,@13),older(4320)),or_i(and_v(v:multi(5,@14,@15,@16,@17,@18,@19,@20),older(13140)),or_i(and_v(v:multi(4,@21,@22,@23,@24,@25,@26,@27),older(26280)),and_v(v:multi(1,@28,@29,@30,@31,@32),older(52560)))))))
+slots none
+name Vault
+exit 1
+err~ mr: template: @32 is out of range: a card holds at most 32 keys
+```
+
+```mr-row S4-M22b the same with a last path of 4 people: 32 seats, which mint (S4-6 item 13 does not apply)
+seats bacon flag gas slice summer they zebra bacon flag gas slice summer they zebra bacon flag gas slice summer they zebra bacon flag gas slice summer they zebra bacon flag gas slice
+role creator=creator:B
+role cosigner1=cosigner:F
+role cosigner2=cosigner:G
+role cosigner3=cosigner:M
+role cosigner4=cosigner:N
+role cosigner5=cosigner:O
+role cosigner6=cosigner:P
+shape
+template wsh(or_i(multi(7,@0,@1,@2,@3,@4,@5,@6),or_i(and_v(v:multi(6,@7,@8,@9,@10,@11,@12,@13),older(4320)),or_i(and_v(v:multi(5,@14,@15,@16,@17,@18,@19,@20),older(13140)),or_i(and_v(v:multi(4,@21,@22,@23,@24,@25,@26,@27),older(26280)),and_v(v:multi(1,@28,@29,@30,@31),older(52560)))))))
+slots none
+name Vault
+exit 0
+```
+
 ## S4-12 Tests
 
 **Existing tests that change** (the preset entry's text is unchanged but for step 1's
@@ -1285,7 +1320,7 @@ because the item it names does not exist:
 | s4_dominated_path_warning | S4-6 Warning A: the primary/secondary same-heir case, the creator-multisig case, the emergency-seed non-case; the Secondary heir added before the Primary heir (path 1 warned, naming path 2); two equal paths (only the later warned) |
 | s4_short_heir_wait_warning | S4-6 Warning B: 13,139 blocks warns, 13,140 does not; 90 days warns |
 | s4_creator_never_spends_warning | S4-6 Warning D: shown for a refuge whose paths all lack the Creator, not when an Emergency key path has them; Continue stays enabled |
-| s4_refuges_gate_order | S4-6: items 1 to 12 in order; item 10 at 17 seeds, with and without an emergency key; item 11 for the Everyday offer pressed twice ("Everyday 2 is the same as Everyday: …"), and not for those two refuges with slot tables none and classic; item 12 for a Decaying multisig of 10 people at the default keys (6, then 1) and of 8 people needing 8, then 1, and not for 9 people at the default; item 12 fires exactly where `mr create` prints "more than 4,096 spending paths", over one Decaying multisig of n = 2 to 12 people at every k0 and k1 and over two Decaying multisigs in one refuge |
+| s4_refuges_gate_order | S4-6: items 1 to 13 in order; item 10 at 17 seeds, with and without an emergency key; item 11 for the Everyday offer pressed twice ("Everyday 2 is the same as Everyday: …"), and not for those two refuges with slot tables none and classic; item 12 for a Decaying multisig of 10 people at the default keys (6, then 1) and of 8 people needing 8, then 1, and not for 9 people at the default; item 12 fires exactly where `mr create` prints "more than 4,096 spending paths", over one Decaying multisig of n = 2 to 12 people at every k0 and k1 and over two Decaying multisigs in one refuge; item 13 for row S4-M22's refuge (33 seats) and not for row S4-M22b's (32 seats) |
 | s4_seed_letters | S4-7: seed order, default letters, a taken letter disabled with its reason, the help's shared-letter sentences |
 | s4_seat_derivation | S4-8: the Vault's seats B,F,G,P; a shared seat across refuges; a second seat within one refuge |
 | s4_templates | S4-8: the Vault template at tip 324,700; decaying with two timers; each lock form |
