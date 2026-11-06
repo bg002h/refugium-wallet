@@ -42,8 +42,8 @@ listed() { # crate binary prefix names...
   cargo nextest list --locked -T human -p "$(crate_of "$c")" --test "$b" -E "$(expr_of "$@")" 2>/dev/null | grep -c "^    $p"
 }
 # The support records: every ("<word>", <j>, "<record>") entry of the file equals the spec gate's
-# derivation (`mnemonic convert`, signet), and the entries are the seven words at j = 0 to 11,
-# once each. `records --emit` prints the 84 entries, one per line.
+# derivation (`mnemonic convert`, signet), and the entries are the seven words at j = 0 to 14,
+# once each. `records --emit` prints the 105 entries, one per line.
 records() { # file | --emit
   python3 -I - "$1" <<'PY'
 import os, re, subprocess, sys
@@ -57,14 +57,14 @@ def record(word, j):
     return "@%d=[%s/270028'/1'/%d']%s" % (j, fp, j, xp)
 if sys.argv[1] == "--emit":
     for w in P:
-        for j in range(12): print('    ("%s", %d, "%s"),' % (w, j, record(w, j)))
+        for j in range(15): print('    ("%s", %d, "%s"),' % (w, j, record(w, j)))
     sys.exit(0)
 try: src = open(sys.argv[1], encoding="utf-8").read()
 except OSError: print("FAIL records: %s not found" % sys.argv[1]); sys.exit(1)
 got = re.findall(r'\(\s*"(\w+)",\s*(\d+),\s*"([^"]*)",?\s*\)', src)
 bad = 0
-if sorted((w, int(j)) for w, j, _ in got) != sorted((w, j) for w in P for j in range(12)):
-    print("FAIL records: the %d entries are not the seven words at j = 0 to 11 once each" % len(got)); bad += 1
+if sorted((w, int(j)) for w, j, _ in got) != sorted((w, j) for w in P for j in range(15)):
+    print("FAIL records: the %d entries are not the seven words at j = 0 to 14 once each" % len(got)); bad += 1
 for w, j, rec in got:
     if w in P and rec != record(w, int(j)):
         print("FAIL records: %s j=%s is not mnemonic convert's record" % (w, j)); bad += 1
@@ -100,14 +100,14 @@ PY
   prove "bad coverage row" "is not in the index" COV="$w/cov-row"
   prove "wrong row name" "index s4_ rows differ" PLAN="$w/plan-row"
   prove "removed disposition" "deferred-minor with no disposition" PLAN="$w/plan-disp"
-  records --emit > "$w/rec-good.rs" && records "$w/rec-good.rs" > "$w/rec-good.txt" && good "red proof base: 84 derived records pass the records check" || bad "red proof base: the derived records fail the records check"
+  records --emit > "$w/rec-good.rs" && records "$w/rec-good.rs" > "$w/rec-good.txt" && good "red proof base: 105 derived records pass the records check" || bad "red proof base: the derived records fail the records check"
   sed "1s/']tpub/']tpuc/" "$w/rec-good.rs" > "$w/rec-typo.rs"; sed '1d' "$w/rec-good.rs" > "$w/rec-gone.rs"
   rprove() { # label expected-text file
     local o rc; o=$(records "$3" 2>&1); rc=$?
     if [ $rc -eq 1 ] && grep -q "$2" <<<"$o"; then good "red proof: $1 fails ($2)"; else bad "red proof: $1 did not fail as expected (rc=$rc)"; fi
   }
   rprove "one record changed" "is not mnemonic convert's record" "$w/rec-typo.rs"
-  rprove "one record deleted" "not the seven words at j = 0 to 11" "$w/rec-gone.rs"
+  rprove "one record deleted" "not the seven words at j = 0 to 14" "$w/rec-gone.rs"
 }
 
 part_build() {

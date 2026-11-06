@@ -99,9 +99,9 @@ list. The S0-first build PR takes step P if PR 69 has not already.
   a node, cookie or network. Rows that need a refusal to be seen at Mint use the file's `Recorder`
   style fake `CreateApi` (as `tests/create_round.rs` does). Key records come from one support
   file `crates/refugium-view/tests/support/menu_records.rs`: a table of (word, j, record) for
-  bacon, flag, gas, slice, summer, they and zebra at `m/270028'/1'/<j>'` for j = 0 to 11, derived
+  bacon, flag, gas, slice, summer, they and zebra at `m/270028'/1'/<j>'` for j = 0 to 14, derived
   as the spec gate derives them (`mnemonic convert`, signet), each entry written
-  `("<word>", <j>, "@<j>=[<fp>/270028'/1'/<j>']<tpub>")`, 84 entries; the gate's part 4
+  `("<word>", <j>, "@<j>=[<fp>/270028'/1'/<j>']<tpub>")`, 105 entries; the gate's part 4
   recomputes each and fails on any difference, a missing entry or an extra one. The tip is
   324,700 / 1,790,985,704; "now" for dates is a fixed clock passed in, 1,790,986,000 (as
   `tests/create_round.rs`'s `NOW`) unless a row gives its own. The records file is mounted by `create_menu.rs` alone, directly under its crate header: `#[allow(dead_code)]`, then `#[path = "support/menu_records.rs"]`, then `mod menu_records;`. `support/mod.rs` is not edited and `create_menu.rs` does not declare `mod support;`.
@@ -233,7 +233,7 @@ FILTER G3a view create_menu s4_refuge_name_refusals
 FILTER G3b view create_menu s4_picker_type_gating s4_type_defaults s4_editor_field_refusals s4_days_encoding s4_unit_switch_empties_waits s4_path_summaries s4p_picker_parts s4p_editor_model s4_remove_person_removes_paths s4p_people_rows
 FILTER G3c view create_menu s4_plane_bands_and_offers s4_eight_refuges_cap s4p_plane_card_parts
 FILTER G4 view create_menu s4_seed_letters s4_seat_derivation s4_templates s4_shapes_file s4_request_fields s4_hot_cold_consent
-FILTER G5 view create_menu s4_dominated_path_warning s4p_domination_phases s4_short_heir_wait_warning s4_creator_never_spends_warning s4_refuges_gate_order s4_refuges_gate_limits s4p_page_intros_and_statuses
+FILTER G5 view create_menu s4_dominated_path_warning s4p_domination_phases s4_short_heir_wait_warning s4_creator_never_spends_warning s4_refuges_gate_order s4p_page_intros_and_statuses
 FILTER G6 view create_menu s4p_seat_blocks s4p_key_fields_after_change s4p_keyless_path_call
 FILTER G7 view create_menu s4_secondary_date_mint_refusal s4_mint_leads_step_four s4_what_mint_makes s4_minted_who_can_spend s4p_who_is_who s4p_mr_warnings_shown s4p_inherited_texts
 FILTER G8 gui create_menu_behaviour s4_plane_on_screen s4_editor_on_screen s4p_people_on_screen s4p_seeds_on_screen s4p_mint_on_screen
@@ -392,7 +392,10 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
   Mutant: Δ or the tip added wrongly (`after(429820)`).
 - `s4_shapes_file`. Block text, delta lines per lock kind, classic. Plan leg (E10, from
   `s4_refuge_name_refusals`): refuges named "a<U+200B>b" and "a<U+2028>b" each mint through
-  `api::create` (mr accepts both names). Mutant: both deltas always.
+  `api::create` (mr accepts both names). Mutant: both deltas always. Plan leg (architect
+  s4-build-choices-4 Q3, owed-to-build): a classic refuge, after Advanced to Guided and back,
+  writes `slots none` and its pill reads none, and the switch clears a Minted card. Mutant: the
+  classic value kept.
 - `s4_request_fields`. As S4-12. Plan legs: (E3) a Creator with main letter P and emergency
   letter F gives `creator=creator:P,F`; (E4) a Creator whose only path is an Emergency key gives
   `creator=creator:F`. Mutant: sorted letters; the main letter always listed.
@@ -410,7 +413,9 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
   warning names the lowest dominating path). Mutant: compares days against blocks.
 - `s4_short_heir_wait_warning`. 13,139 warns, 13,140 does not, 90 days warns (91 does not). Plan
   legs: the three "lets an Heir spend alone" forms; one warning per (heir, path) in step 2 order;
-  a path with a Not before has none. Mutant: `<=` 13,140.
+  a path with a Not before has none. Mutant: `<=` 13,140. Plan legs (architect
+  s4-build-choices-4 Q3, owed-to-build): a 1-day wait reads "1 day after each deposit"; a refuge
+  with a Warning A and a Warning B lists A's first. Mutant: "1 days"; B before A.
 - `s4_creator_never_spends_warning`. Shown for a refuge whose paths all lack the Creator, not when
   an Emergency key path has them; Continue stays enabled. Plan leg (architect s4-build-choices-3
   Q2, owed-to-build): the warned refuge's parts are Name, Paths, Warnings, the add button and
@@ -428,6 +433,13 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
   row S4-M22b's first four paths, the second with path 2's wait 4,321 blocks (28 seats on the
   card, as a seed fills one seat across refuges). Mutant: limit `>= 4096`; item 10 off by one (16
   seeds refused); item 13 at `>= 32` seats; item 13 counting seats per refuge and adding them (56).
+  Plan legs (architect s4-build-choices-4 Q1): the item 12 oracle passes one key record per seat
+  (the i-th seed in order of first appearance is wallet i mod 7) and fails the row on any refusal
+  but the path line, "equal master fingerprints need one letter" or "alone spends after"; item 12
+  for Decaying multisigs (8, 7, 1) and (7, 7, 1) of 8 people in one refuge (15 seats) and not for
+  two (7, 7, 1) of 7 people (14 seats); item 12 for (8, 8, 1) with a Blocks after Mint Not before
+  of 100 and not for (8, 7, 1) with it, each against `api::create` at the tip. Mutant: item 12
+  checks each path alone.
 - `s4p_page_intros_and_statuses` (S4-2 intros, Step 5's "steps 1 to 4", step 4 no gate, statuses).
   Expect step 2 and 3 intro texts verbatim; step 5 intro reads "steps 1 to 4"; rail statuses:
   step 1 done with a card, step 2 done while the people gate passes, step 3 while the refuges gate

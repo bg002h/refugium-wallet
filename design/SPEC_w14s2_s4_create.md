@@ -242,7 +242,7 @@ order is the shapes file's (S4-8) and so mr's "refuge <k>".
   added. This is the template's order (S4-8). mr may list a refuge's paths in another
   order, and its own lines keep its numbering (S4-9).
 - **Its warnings** (S4-6), each in amber with the warning icon, each its own selectable
-  block.
+  block. Warning A's come first, then B's, then D's (architect s4-build-choices-4 Q3).
 - **"Add the first spending path"** (W72) while the refuge has no path, and **"Add a
   spending path"** once it has one. Both are primary-styled secondary buttons that open
   the person picker (S4-5).
@@ -465,7 +465,7 @@ There is one warning per (heir, path), in the heirs' step 2 order.
 - Blocks text (U14, verbatim): "<name> can spend alone <wait_text(b)> after each deposit
   or move (<b> blocks), under the suggested 13,140 blocks (about 3 months)."
 - Days text (PROVISIONAL, Q13): "<name> can spend alone <d> days after each deposit or
-  move, under the suggested 91 days (about 3 months)."
+  move, under the suggested 91 days (about 3 months)." At d = 1 it reads "1 day" (architect s4-build-choices-4 Q3).
 
 U14's "<N> days" is `wait_text(b)`, which reads "1 day" or "less than 1 hour" for short
 waits.
@@ -517,7 +517,7 @@ the bar's reason is the first that applies, in this order:
     remove a person at step 2." with, when the Creator has an emergency key, ", or remove
     every emergency key path" before the full stop (n is S4-7's count of seeds, over 16)
 11. "<later refuge name> is the same as <earlier refuge name>: a card cannot hold two refuges with the same spending paths. Change one of them, or remove one." (the first refuge, in plane order, whose shapes-file block (S4-8) equals an earlier refuge's block in every line but `name`; <earlier refuge name> is the lowest such refuge; mr's "shapes a and b are equal", row S4-M20)
-12. "<refuge name> has more ways to sign than mr can check (over 4,096 spending paths). Give its Decaying multisig fewer people or fewer keys at first, or use a Multisig instead." (the first refuge, in plane order, whose S4-8 template mr-codec's own work-limit test refuses: `mr_codec::cost::path_limit` (at crates/mr-codec/src/cost.rs@34e5a635:69 "pub fn path_limit") on the root of `mr_codec::walk::unit_walk` (at crates/mr-codec/src/walk.rs@34e5a635:256 "pub fn unit_walk") of the descriptor of `mr_codec::template::parse_template(<template>, Keys::Synthetic, <the session's network>)` (at crates/mr-codec/src/template.rs@34e5a635:261 "pub fn parse_template") returns `Error::TooManyPaths`; any other result leaves the refuge to Mint; no key is needed, so the holder sees it before step 4; row S4-M21)
+12. "<refuge name> has more ways to sign than mr can check (over 4,096 spending paths). Give its Decaying multisig fewer people or fewer keys at first, or use a Multisig instead." (the first refuge, in plane order, whose S4-8 template mr-codec's own work-limit test refuses: `mr_codec::cost::path_limit` (at crates/mr-codec/src/cost.rs@34e5a635:69 "pub fn path_limit") on the root of `mr_codec::walk::unit_walk` (at crates/mr-codec/src/walk.rs@34e5a635:256 "pub fn unit_walk") of the descriptor of `mr_codec::template::parse_template(<template>, Keys::Synthetic, <the session's network>)` (at crates/mr-codec/src/template.rs@34e5a635:261 "pub fn parse_template") returns `Error::TooManyPaths`; any other result leaves the refuge to Mint; no key is needed, so the holder sees it before step 4; row S4-M21). Items 11 and 12 build blocks and templates at height 0, so a Blocks after Mint o is `after(o)`; neither the equality nor the path count depends on the height (architect s4-build-choices-4 Q3).
 13. "This card needs <n> seats, and one card holds at most 32: put fewer people on one refuge's spending paths, or remove a person at step 2." (n is S4-8's seat count, over 32; mr refuses a 33rd seat with "@32 is out of range: a card holds at most 32 keys", rows S4-M22 and S4-M22b; erratum S4-E1, the architect's plan-r1 ruling on plan review r1 I-5. Why: without it a request that passes every other item asks for every key at step 4 and is then refused at Mint with a text whose remedy is at step 3)
 
 Items 2 to 8 and 12 also show in amber under the item they name. Items 9, 10, 11 and 13 show at the top
@@ -618,7 +618,7 @@ wait's value. Equal timers make one step down to k1 (PROVISIONAL, Q4; rows S4-M0
 empty line:
 - `template <the template>`.
 - `slots none`. In Advanced, each refuge card adds "Slot table" with the pills none and
-  classic, and that block writes `slots classic`.
+  classic, and that block writes `slots classic`. Advanced to Guided sets every refuge's Slot table to none, a step 3 change when one was classic, as step 1's slot table becomes none (architect s4-build-choices-4 Q3).
 - `delta-blocks 52560` when any path of the refuge has a Blocks after Mint Not before.
 - `delta-seconds 31536000` when any path has a Date Not before (PROVISIONAL, Q5). A
   refuge with both writes both.
