@@ -2375,3 +2375,12 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S4 build (round r or next; its GREEN re-runs the full green gate)
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-13.md` Q1, folded as its exact Edits 1-4
 - Owed: the picker's info text in the body role (IBM Plex Sans 15 px, not `SelectableText`'s Plex Mono 14 px default) and drawn above every disabled pill's reason, with the plan leg in `s4_editor_on_screen` (RED `(Some("IBM Plex Mono"), Some(14.0))`, then GREEN, two mutants seen failing). Closed by its GREEN commit.
+
+## s4-build-choices14-owning-phase
+
+- Tier: FOLLOWUPS bookkeeping (the S4 build's deferred minors)
+- Status: open
+- Owning phase: S4 close: the controller, in the commit that closes `s4-plan-r3-i3-mutation-gate`
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-14.md` Q3
+- Owed: 46 deferred-minor lines still name "S4 build" as their owning phase, a phase that ends at that commit. Re-home each one in that commit. (1) The 24 `s4-spec-*` lines follow the plan's "Deferred minors: disposition". `s4-spec-r2-n3-creator-heir-tests`, `-r1-m3-no-path-notice-n0`, `-r1-m8-decay-wait-counts`, `-r1-n7-decay-wait-format` and `s4-spec-r3-6` become `closed (plan disposition)`. `s4-spec-r1-m1-same-utc-day` (E1 applied; its 455-day half is with `s4-spec-r3-2`) and `-r1-m4-pill-and-field-undecided` (pill half closed) move to the owning phase "next S4 spec fold". So do 16 of the 17 parked lines; the 17th, `s4-spec-r3-3`, goes to "S3 wording". (2) The 21 `s4-plan-r*` lines and `s4-build-stop1-n1-checker-ok-after-fail` each name a defect in the S4 plan, its gate script or its checker, which no later phase runs. Each becomes `closed (lapsed: the S4 plan is built)`.
+
