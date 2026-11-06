@@ -3889,3 +3889,47 @@ fn s4p_inherited_texts() {
     assert_eq!(ex.m.seat_count(), 3);
     assert_eq!(ex.m.cleared_notice(), None, "the notice names no seat");
 }
+
+#[test]
+fn s4_model_reads_the_clock() {
+    use refugium_view::create::menu::path::{Field, NbMode, PathKind};
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    let a = m.people()[0];
+    let v = m.add_refuge(refugium_view::create::menu::Band::Vault).unwrap();
+    let p = add_path(&mut m, v, &[a], PathKind::Multisig);
+    m.set_nb_on(p, true);
+    m.set_nb_mode(p, NbMode::Date);
+    m.set_field(p, Field::NotBefore, "2020-01-01");
+    assert_eq!(
+        m.field_refusal(p, Field::NotBefore).as_deref(),
+        Some("Enter a date as YYYY-MM-DD, after today and no later than 2038-01-19.")
+    );
+}
+
+#[test]
+fn rv_refused_lock_dropped() {
+    // A date that passes while step 5 is open: the clock moves past a Not before date
+    // after step 3 let it through. Mint and the path call refuse with step 3's reason
+    // instead of minting the path without its lock.
+    let mut ex = example();
+    let p = ex.m.paths(ex.vault)[0];
+    ex.m.set_nb_on(p, true);
+    ex.m.set_nb_mode(p, NbMode::Date);
+    ex.m.set_field(p, Field::NotBefore, "2026-10-10");
+    assert_eq!(ex.m.field_refusal(p, Field::NotBefore), None);
+    ready(&mut ex.m);
+    let (mut node, _sc) = connected(324_700);
+    assert!(ex.m.refuges_gate().enabled);
+    assert!(ex.m.mint_gate(&node).enabled);
+    assert!(ex.m.path_call(&node).is_some());
+    ex.m.set_now(NOW + 400 * 86_400);
+    let gate = ex.m.refuges_gate();
+    assert!(!gate.enabled);
+    let reason = gate.reason.clone().expect("the step 3 reason");
+    assert!(reason.contains("after today"), "{reason}");
+    assert_eq!(ex.m.mint_gate(&node).reason.as_deref(), Some(reason.as_str()));
+    assert!(ex.m.path_call(&node).is_none());
+    let err = ex.m.begin_mint(&mut node).err().expect("Mint refused");
+    assert_eq!(err.reason.as_deref(), Some(reason.as_str()));
+}
