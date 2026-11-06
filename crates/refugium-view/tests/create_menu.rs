@@ -369,6 +369,21 @@ fn s4_people_gate_order() {
     assert_eq!(gate(&m).as_deref(), Some(eq));
     m.set_person_name(b, "Bob");
     assert_eq!(gate(&m), None);
+    // 6: the pair is found by its later row (rows Alice, Bob, bob, alice).
+    let c = m.add_person();
+    m.set_person_name(c, "bob");
+    m.tick_role(c, Role::Heir, true);
+    let d = m.add_person();
+    m.set_person_name(d, "alice");
+    m.tick_role(d, Role::Heir, true);
+    let later = "Two people are called \"Bob\" and \"bob\": names that differ only in \
+                 capitals count as one. Give each their own name.";
+    assert_eq!(gate(&m).as_deref(), Some(later));
+    assert_eq!(m.person_notices(c), [later]);
+    assert_eq!(m.person_notices(d), Vec::<String>::new());
+    m.remove_person(c);
+    m.remove_person(d);
+    assert_eq!(gate(&m), None);
     // The rail follows the gate: step 3 opens only while it passes.
     assert!(m.step_open(3));
     m.set_person_name(b, "alice");
