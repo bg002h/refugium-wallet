@@ -350,7 +350,9 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
   Plan leg (architect s4-build-choices-2 Q6, proved by its mutant): a person on one path of a
   Vault and two of a Middle refuge added after it gives "..., from Middle, Vault.". Mutant:
   shows the notice for n = 0; "were" for n = 1; names in the order refuges were added, or one
-  name per path.
+  name per path. Plan leg (architect s4-build-choices-5 Q3, owed-to-build): in Advanced the Slot
+  table pill (a change at step 3) clears the notices; Advanced to Guided, which sets a classic
+  refuge to none, keeps them. Mutant: the pill keeps them; the switch clears them.
 - `s4p_people_rows` (S4-3 page changes, A new Create starts with one Creator row, "Add a person"
   adds a row with no role, amber notices under rows for items 2, 4, 5, 6 (6 under the later row),
   a name change renames everywhere, any other role change keeps the paths). Mutant: a role change
@@ -394,8 +396,8 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
   `s4_refuge_name_refusals`): refuges named "a<U+200B>b" and "a<U+2028>b" each mint through
   `api::create` (mr accepts both names). Mutant: both deltas always. Plan leg (architect
   s4-build-choices-4 Q3, owed-to-build): a classic refuge, after Advanced to Guided and back,
-  writes `slots none` and its pill reads none, and the switch clears a Minted card. Mutant: the
-  classic value kept.
+  writes `slots none` and its pill reads none (the switch clearing a Minted card is
+  `s4p_inherited_texts`'s leg, architect s4-build-choices-5 Q1). Mutant: the classic value kept.
 - `s4_request_fields`. As S4-12. Plan legs: (E3) a Creator with main letter P and emergency
   letter F gives `creator=creator:P,F`; (E4) a Creator whose only path is an Emergency key gives
   `creator=creator:F`. Mutant: sorted letters; the main letter always listed.
@@ -431,7 +433,7 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
   on Multisig paths of 7, 7, 7, 7 and 5 people, built at step 3), shown at the top of the plane,
   and not for row S4-M22b's (the last path of 4 people, 32 seats), nor for two refuges each with
   row S4-M22b's first four paths, the second with path 2's wait 4,321 blocks (28 seats on the
-  card, as a seed fills one seat across refuges). Mutant: limit `>= 4096`; item 10 off by one (16
+  card, as a seed fills one seat across refuges). Mutant: item 12 never fires; item 10 off by one (16
   seeds refused); item 13 at `>= 32` seats; item 13 counting seats per refuge and adding them (56).
   Plan legs (architect s4-build-choices-4 Q1): the item 12 oracle passes one key record per seat
   (the i-th seed in order of first appearance is wallet i mod 7) and fails the row on any refusal
@@ -439,7 +441,10 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
   for Decaying multisigs (8, 7, 1) and (7, 7, 1) of 8 people in one refuge (15 seats) and not for
   two (7, 7, 1) of 7 people (14 seats); item 12 for (8, 8, 1) with a Blocks after Mint Not before
   of 100 and not for (8, 7, 1) with it, each against `api::create` at the tip. Mutant: item 12
-  checks each path alone.
+  checks each path alone. Plan leg (architect s4-build-choices-5 Q3, owed-to-build): the model
+  says where each item shows (S4-6): items 9, 10, 11 and 13 at the top of the plane, items 2 to 8
+  and 12 under the refuge or path they name; item 11 at the top although it names a refuge.
+  Mutant: placement read from the item's refuge (item 11 under its refuge).
 - `s4p_page_intros_and_statuses` (S4-2 intros, Step 5's "steps 1 to 4", step 4 no gate, statuses).
   Expect step 2 and 3 intro texts verbatim; step 5 intro reads "steps 1 to 4"; rail statuses:
   step 1 done with a card, step 2 done while the people gate passes, step 3 while the refuges gate
@@ -482,7 +487,12 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
 - `s4p_inherited_texts` (s4-spec-r3-i4). The cleared-keys notice says "at step 4" in both texts
   and shows at steps 1, 2, 3 until step 4 opens; Mint's gate reason "Mint waits for your answer
   about other cards (step 4)."; a change at steps 1 to 4 clears a Minted card and a code 1 or 2
-  result. Mutant: "step 3" left in either text.
+  result. Mutant: "step 3" left in either text. Plan leg (architect s4-build-choices-5 Q1,
+  owed-to-build): in Advanced, a Build my own card with a classic refuge, Minted through a fake
+  `CreateApi`; Advanced to Guided leaves no Minted card and step 4's rail status Attention, and
+  the same switch after a code 1 result leaves no result; the same card with no classic refuge
+  stays Minted after the switch. Mutant (proved by it): `set_level` without its `changed(true)`;
+  `set_level` calling `changed(true)` always.
 
 ### G8: mr-gui pages (S4-4, S4-5 drawn)
 

@@ -618,7 +618,7 @@ wait's value. Equal timers make one step down to k1 (PROVISIONAL, Q4; rows S4-M0
 empty line:
 - `template <the template>`.
 - `slots none`. In Advanced, each refuge card adds "Slot table" with the pills none and
-  classic, and that block writes `slots classic`. Advanced to Guided sets every refuge's Slot table to none, a step 3 change when one was classic, as step 1's slot table becomes none (architect s4-build-choices-4 Q3).
+  classic, and that block writes `slots classic`. Advanced to Guided sets every refuge's Slot table to none, a step 3 change when one was classic, as step 1's slot table becomes none (architect s4-build-choices-4 Q3). The switch is not made at step 3, so step 2's notices on the plane stay; the Slot table pill is made at step 3 and clears them (architect s4-build-choices-5 Q3).
 - `delta-blocks 52560` when any path of the refuge has a Blocks after Mint Not before.
 - `delta-seconds 31536000` when any path has a Date Not before (PROVISIONAL, Q5). A
   refuge with both writes both.
