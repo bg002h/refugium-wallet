@@ -2222,6 +2222,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S4 build
 - Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` I-2, folded as its exact fix text (plan line ~107)
 - Mount `support/menu_records.rs` from `create_menu.rs` alone (`#[allow(dead_code)]` + `#[path]` + `mod menu_records;`). Must-decide closed by the fold; the commit adding the records file shows `cargo clippy --locked --workspace --all-targets -- -D warnings` -> `Finished`, and closes this line.
+- Closure (architect s4-build-choices-13 Q2): the mount is unchanged since `590da12`, beside `#[allow(dead_code)] mod support;` (plan text amended to match). The next commit that records a full `green` gate at its head (the GREEN of `s4-build-choices13-code`) closes this line, citing that gate's `ok ci: clippy`.
 
 ## s4-plan-r3-i3-mutation-gate
 
@@ -2366,3 +2367,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S4 build (round p or next; before G9's green gate)
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-12.md` Q1, folded as its exact Edits 1-2
 - Owed: Build my own's step 6 kit cards titled from step 2's people by role token, not from the preset's rows, with the plan leg in `s4_minted_who_can_spend` (RED `["Creator's kit", "Kit", "Kit"]`, then GREEN, one mutant seen failing). Closed by its GREEN commit.
+
+## s4-build-choices13-code
+
+- Tier: S4 plan G8 row `s4_editor_on_screen`; mr-gui `MenuPicker`
+- Status: owed-to-build
+- Owning phase: S4 build (round r or next; its GREEN re-runs the full green gate)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-13.md` Q1, folded as its exact Edits 1-4
+- Owed: the picker's info text in the body role (IBM Plex Sans 15 px, not `SelectableText`'s Plex Mono 14 px default) and drawn above every disabled pill's reason, with the plan leg in `s4_editor_on_screen` (RED `(Some("IBM Plex Mono"), Some(14.0))`, then GREEN, two mutants seen failing). Closed by its GREEN commit.

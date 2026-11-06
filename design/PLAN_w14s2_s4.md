@@ -104,7 +104,7 @@ list. The S0-first build PR takes step P if PR 69 has not already.
   `("<word>", <j>, "@<j>=[<fp>/270028'/1'/<j>']<tpub>")`, 105 entries; the gate's part 4
   recomputes each and fails on any difference, a missing entry or an extra one. The tip is
   324,700 / 1,790,985,704; "now" for dates is a fixed clock passed in, 1,790,986,000 (as
-  `tests/create_round.rs`'s `NOW`) unless a row gives its own. The records file is mounted by `create_menu.rs` alone, directly under its crate header: `#[allow(dead_code)]`, then `#[path = "support/menu_records.rs"]`, then `mod menu_records;`. `support/mod.rs` is not edited and `create_menu.rs` does not declare `mod support;`.
+  `tests/create_round.rs`'s `NOW`) unless a row gives its own. The records file is mounted by `create_menu.rs` alone, directly under its crate header: `#[allow(dead_code)]`, then `#[path = "support/menu_records.rs"]`, then `mod menu_records;`. `support/mod.rs` is not edited; `create_menu.rs` also mounts `support` as `#[allow(dead_code)]` then `mod support;`, as `create_round.rs` does (architect s4-build-choices-13 Q2).
 - File layout the plan decides (names only): `create/menu/{mod,people,plane,path,warn,gate,seeds,derive,consent,mint}.rs`
   in refugium-view; `ui/wizard/menu.slint` and bridge properties in mr-gui. `CreateModel` gets an
   `entry` (Preset or Build my own) and holds the menu state; the Preset code path is not edited
@@ -587,7 +587,15 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
   key" (its pill disabled): its text; pressed again: none of the five. The text comes from a
   `CrPickKind.info` set from `PathKind::info()`; which one shows is `MenuPicker`'s own state, so
   it closes with the picker. Mutants: the text of kind `k + 1`; a press that leaves the other
-  text shown; the button disabled with its pill.
+  text shown; the button disabled with its pill. Then, with "About Emergency key" open, its
+  text is IBM Plex Sans 15 px (S4-5 "Info texts", body role; read by `common::text_items`) and
+  its top is above the top of "Tick at least two people." (Decaying multisig's reason): the text
+  stands directly under the pill row (architect s4-build-choices-13 Q1, owed-to-build; FOLLOWUPS
+  `s4-build-choices13-code`). RED at 8c77f40 (architect scratch run):
+  `left: (Some("IBM Plex Mono"), Some(14.0))`; with the face alone set,
+  `the info text (1709) is below a pill's reason (1682)`. Fix: the info text sets
+  `font-family: Theme.body` and `font-size: Theme.body-size`, in its own `for` over the kinds,
+  above the reasons' `for`. Mutants: the face unset; the info text back in the reasons' `for`.
   Field label: once the Secondary heir path's "Date (UTC)" pill is pressed (twin
   `set_nb_mode(s, NbMode::Date)`), "Not before (date)" is shown and "Not before (number)" is
   not. The label comes from a `CrEdPart.field-label` set in `editor_parts`: "<label> (number)",
