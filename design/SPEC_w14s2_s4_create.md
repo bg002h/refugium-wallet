@@ -282,6 +282,8 @@ No person is ticked and no pill is chosen when the panel opens, except from M2 o
 "Add this path" is disabled until a type pill is chosen, with the reason (hint role,
 beside it) "Tick who signs, then pick a kind of path."
 
+When the chosen pill becomes disabled (a change of ticks, or of roles at step 2), it is no longer chosen, and "Add this path" is disabled with the reason above.
+
 ### The types
 
 There are five types (the brief), in this order, as pills. Each type's info button (W41)
@@ -685,7 +687,7 @@ entry from mr's lines, not from step 1's preset lines. For each refuge, in mr's 
 3. Its `epoch move:` line, verbatim, if mr prints one. Each is the first block of its
    kind in mr's output (row S4-M01, S4-M02).
    For a Decaying multisig that drops more than one key, mr also lists the key counts in between as spending paths at the same wait (row S4-M05). They are true, and they are shown as mr prints them.
-4. For each Secondary heir path of the refuge, W84's sentence (PROVISIONAL, Q19):
+4. For each path of the refuge that lets an Heir spend alone (S4-6 Warning B) and has a Not before, in path order, W84's sentence once for each such Heir, in step 2's order (PROVISIONAL, Q19):
    ""<name> can spend from <refuge name> alone once their spending path opens, even while you live. To keep that from happening, move this refuge's coins to its next epoch in time: mr's epoch move line above says when.""
    When the refuge has no epoch move line, the sentence ends "…to its next epoch before that path opens."
 
@@ -1134,7 +1136,7 @@ because the item it names does not exist:
 | s4_plane_bands_and_offers | S4-4: band captions, axis lines, offers and what each adds; M2 and M3 open the picker with the Creator ticked and Multisig chosen; M3's Multisig gets 13,140 blocks, another pill its defaults; Cancel on that picker removes the offer's refuge |
 | s4_eight_refuges_cap | S4-4: the ninth refused with its reason |
 | s4_refuge_name_refusals | S4-4: the five name texts, in order |
-| s4_picker_type_gating | S4-5: each pill's enable rule and reason |
+| s4_picker_type_gating | S4-5: each pill's enable rule and reason; a chosen pill that becomes disabled is unchosen and "Add this path" is disabled (M2, the Creator unticked) |
 | s4_type_defaults | S4-5: each type's defaults; majority for n = 1 to 6 |
 | s4_editor_field_refusals | S4-5: each field's range, refusal and hint; Blocks after Mint: 525,600 accepted, 525,601 refused; on a Secondary heir path 65,534 refused with its text |
 | s4_days_encoding | S4-5: d = 1, 91, 180, 388 to 4194473, 4209661, 4224679, 4259779 |
@@ -1152,7 +1154,7 @@ because the item it names does not exist:
 | s4_hot_cold_consent | S4-8: mr's refusal maps to the tick; Guided shows it |
 | s4_secondary_date_mint_refusal | S4-9: under 39,321,000 s refused with its text |
 | s4_mint_leads_step_four | S4-9: rows 1 to 3's leads as this entry reads them, each with "Correct it at step 4, then press Mint again."; a row 4 or row 5 line gets §4.1.1's reason |
-| s4_minted_who_can_spend | S4-9: mr's refuge, path and epoch move lines verbatim, the W84 sentence, W22's line (mr fixture output from row S4-M01's command) |
+| s4_minted_who_can_spend | S4-9: mr's refuge, path and epoch move lines verbatim, the W84 sentence (for a Secondary heir; for a Multisig needing 1 key of the Creator and an heir with only a Not before; none for a Primary heir without a Not before), W22's line (mr fixture output from row S4-M01's command) |
 | mr-gui s4_plane_on_screen | S4-4: bands, refuge card, path rows drawn |
 | mr-gui s4_editor_on_screen | S4-5: the editor's parts in order |
 
