@@ -2242,7 +2242,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-plan-r3-m2-changelog-pin
 
 - Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
-- Status: deferred-minor
+- Status: closed (S0)
 - Owning phase: S4 build (fix inline when met)
 - Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` M-2.
 - `CHANGELOG.md:8` names mr-codec `d954848b`; S0 makes it false. Fix: add to S0 "and `CHANGELOG.md` line 8 (`d954848b` -> `93643997`)".
