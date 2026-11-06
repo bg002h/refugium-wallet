@@ -14,6 +14,8 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
 use refugium_node::node::{Node, SystemClock};
+use refugium_view::create::menu::path::{self, EditorPart, Field, NbMode, PathId, PathKind, Unit};
+use refugium_view::create::menu::{Band, Offer, RefugeId};
 use refugium_view::create::warnings::WarningLine;
 use refugium_view::create::{
     self, Consent, CreateApi, CreateModel, Disclosure, HeirCard, Level, MintCall, MintDone,
@@ -27,7 +29,7 @@ use crate::node_screen::NodeHandle;
 use crate::round_fields::panel_view;
 use crate::ui::RoundBridge;
 use crate::ui::{
-    AppWindow, CrCardLine, CrChoice, CrConsent, CrFirstWord, CrGlanceRow, CrKit, CrLetter,
+    AppWindow, CrBand, CrCardLine, CrEdPart, CrOffer, CrPathRow, CrPickKind, CrPickPerson, CrPicker, CrRefuge, CrChoice, CrConsent, CrFirstWord, CrGlanceRow, CrKit, CrLetter,
     CrPerson, CrPreset, CrRail, CrRow, CrSeat, CrSeedChoice, CrSummaryRow, CrTile, CrWarning,
     CreateBridge, PanelView,
 };
@@ -117,6 +119,10 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     b.set_people(ModelRc::from(people));
     b.set_seats(ModelRc::from(seats));
     set_texts(&b);
+    b.set_axis_above(create::menu::AXIS_ABOVE.into());
+    b.set_axis_below(create::menu::AXIS_BELOW.into());
+    b.set_w22_warning(create::menu::W22_WARNING.into());
+    wire_plane(app, &ctl);
 
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_set_advanced(move |a| {
@@ -800,6 +806,350 @@ fn strings_of(v: Vec<String>) -> ModelRc<SharedString> {
     ModelRc::new(VecModel::from(v))
 }
 
+fn id_i32(n: u32) -> i32 {
+    i32::try_from(n).unwrap_or(i32::MAX)
+}
+
+fn pills(items: &[(&str, &str, bool)]) -> ModelRc<CrChoice> {
+    let v: Vec<CrChoice> = items
+        .iter()
+        .map(|(l, v, s)| CrChoice {
+            label: (*l).into(),
+            value: (*v).into(),
+            selected: *s,
+        })
+        .collect();
+    ModelRc::new(VecModel::from(v))
+}
+
+/// A path's editor parts, in the model's order (S4-5 "The path editor").
+fn editor_parts(model: &CreateModel, p: PathId) -> Vec<CrEdPart> {
+    let decaying = model.path_kind(p) == Some(PathKind::Decaying);
+    let field = |f: Field| (model.field_text(p, f), model.field_refusal(p, f), model.field_hint(p, f));
+    let mut v = Vec::new();
+    for part in model.editor_parts(p) {
+        let base = CrEdPart::default();
+        match part {
+            EditorPart::People => v.push(CrEdPart {
+                kind: 0,
+                label: model.editor_people_line(p).into(),
+                hint: path::EDITOR_PEOPLE_HINT.into(),
+                ..base
+            }),
+            EditorPart::Keys => {
+                let (lo, hi) = model.keys_range(p).unwrap_or((1, 1));
+                if decaying {
+                    v.push(CrEdPart {
+                        kind: 1,
+                        id: 0,
+                        label: "Keys needed at first".into(),
+                        number: id_i32(model.path_keys(p)),
+                        lo: id_i32(lo),
+                        hi: id_i32(hi),
+                        ..base.clone()
+                    });
+                    let (lo, hi) = model.keys_after_range(p).unwrap_or((1, 1));
+                    v.push(CrEdPart {
+                        kind: 1,
+                        id: 1,
+                        label: "Keys needed after the wait".into(),
+                        number: id_i32(model.path_keys_after(p)),
+                        lo: id_i32(lo),
+                        hi: id_i32(hi),
+                        ..base
+                    });
+                } else {
+                    v.push(CrEdPart {
+                        kind: 1,
+                        id: 0,
+                        label: "Keys needed".into(),
+                        number: id_i32(model.path_keys(p)),
+                        lo: id_i32(lo),
+                        hi: id_i32(hi),
+                        ..base
+                    });
+                }
+            }
+            EditorPart::Units => {
+                let days = model.path_unit(p) == Unit::Days;
+                v.push(CrEdPart {
+                    kind: 2,
+                    label: "Waits counted in".into(),
+                    pills: pills(&[("Blocks", "blocks", !days), ("Days", "days", days)]),
+                    ..base
+                });
+            }
+            EditorPart::DecayWait => {
+                let (text, refusal, hint) = field(Field::DecayWait);
+                v.push(CrEdPart {
+                    kind: 3,
+                    id: 0,
+                    label: "Wait before fewer keys are needed".into(),
+                    text: text.into(),
+                    refusal: refusal.unwrap_or_default().into(),
+                    hint: hint.unwrap_or_default().into(),
+                    ..base
+                });
+            }
+            EditorPart::Wait => {
+                let (text, refusal, hint) = field(Field::Wait);
+                v.push(CrEdPart {
+                    kind: 4,
+                    id: 1,
+                    label: "Wait after each deposit".into(),
+                    on: model.wait_on(p),
+                    enabled: true,
+                    text: text.into(),
+                    refusal: refusal.unwrap_or_default().into(),
+                    hint: hint.unwrap_or_default().into(),
+                    ..base
+                });
+            }
+            EditorPart::NotBefore => {
+                let (text, refusal, hint) = field(Field::NotBefore);
+                let date = model.nb_mode(p) == NbMode::Date;
+                v.push(CrEdPart {
+                    kind: 5,
+                    id: 2,
+                    label: "Not before".into(),
+                    on: model.nb_on(p),
+                    enabled: !model.nb_locked(p),
+                    note: if model.nb_locked(p) { path::NB_LOCKED_HINT.into() } else { SharedString::default() },
+                    pills: pills(&[("Blocks after Mint", "blocks", !date), ("Date (UTC)", "date", date)]),
+                    text: text.into(),
+                    refusal: refusal.unwrap_or_default().into(),
+                    hint: hint.unwrap_or_default().into(),
+                    ..base
+                });
+            }
+        }
+    }
+    v
+}
+
+/// The person picker of a refuge (S4-5), closed unless it is open here.
+fn picker_of(model: &CreateModel, r: RefugeId) -> CrPicker {
+    if model.picker_refuge() != Some(r) {
+        return CrPicker::default();
+    }
+    let ticked = model.picker_ticked();
+    let chosen = model.picker_chosen();
+    let people: Vec<CrPickPerson> = model
+        .picker_people()
+        .into_iter()
+        .map(|id| CrPickPerson {
+            id: id_i32(id.0),
+            label: model.person_title(id).into(),
+            ticked: ticked.contains(&id),
+        })
+        .collect();
+    let kinds: Vec<CrPickKind> = PathKind::ALL
+        .iter()
+        .enumerate()
+        .map(|(i, k)| {
+            let why = model.picker_pill_reason(*k);
+            CrPickKind {
+                kind: id_i32(u32::try_from(i).unwrap_or(0)),
+                label: k.label().into(),
+                chosen: chosen == Some(*k),
+                enabled: why.is_none(),
+                reason: why.unwrap_or_default().into(),
+            }
+        })
+        .collect();
+    CrPicker {
+        open: true,
+        title: path::PICKER_TITLE.into(),
+        people: ModelRc::new(VecModel::from(people)),
+        hint: model.picker_hint().unwrap_or_default().into(),
+        kinds: ModelRc::new(VecModel::from(kinds)),
+        add_enabled: model.picker_add_enabled(),
+        add_reason: model.picker_add_reason().unwrap_or_default().into(),
+    }
+}
+
+/// Step 3's bands for Build my own (S4-4).
+fn bands(model: &CreateModel) -> Vec<CrBand> {
+    let order = model.refuges();
+    let editing = model.editor_open();
+    Band::ALL
+        .iter()
+        .enumerate()
+        .map(|(bi, band)| {
+            let offers: Vec<CrOffer> = Offer::ALL
+                .iter()
+                .enumerate()
+                .filter(|(_, o)| band.offers().contains(o))
+                .map(|(i, o)| CrOffer {
+                    index: id_i32(u32::try_from(i).unwrap_or(0)),
+                    label: model.offer_label(*o).unwrap_or_default().into(),
+                    enabled: model.offer_enabled(*o),
+                })
+                .collect();
+            let refuges: Vec<CrRefuge> = model
+                .band_refuges(*band)
+                .into_iter()
+                .map(|r| {
+                    let paths: Vec<CrPathRow> = model
+                        .paths(r)
+                        .into_iter()
+                        .map(|p| CrPathRow {
+                            id: id_i32(p.0),
+                            row: model.path_row(p).into(),
+                            editing: editing == Some(p),
+                            parts: ModelRc::new(VecModel::from(if editing == Some(p) {
+                                editor_parts(model, p)
+                            } else {
+                                Vec::new()
+                            })),
+                        })
+                        .collect();
+                    CrRefuge {
+                        id: id_i32(r.0),
+                        index: id_i32(u32::try_from(order.iter().position(|x| *x == r).map_or(0, |i| i + 1)).unwrap_or(0)),
+                        name: model.refuge_name(r).into(),
+                        name_refusal: model.refuge_name_refusal(r).unwrap_or_default().into(),
+                        paths: ModelRc::new(VecModel::from(paths)),
+                        warnings: strings_of(model.refuge_warnings(r)),
+                        add_path_label: model.add_path_label(r).into(),
+                        remove_spoken: model.remove_refuge_spoken(r).into(),
+                        picker: picker_of(model, r),
+                    }
+                })
+                .collect();
+            CrBand {
+                index: id_i32(u32::try_from(bi).unwrap_or(0)),
+                title: band.title().into(),
+                caption: band.caption().into(),
+                offers: ModelRc::new(VecModel::from(offers)),
+                refuges: ModelRc::new(VecModel::from(refuges)),
+                add_enabled: model.add_refuge_enabled(),
+            }
+        })
+        .collect()
+}
+
+/// Run `f` on the model when the inputs are editable, then redraw.
+fn act(w: &slint::Weak<AppWindow>, c: &Shared, f: impl FnOnce(&mut CreateModel)) {
+    if editable(c) {
+        f(&mut c.borrow_mut().model);
+    }
+    redraw(w, c);
+}
+
+fn refuge_id(n: i32) -> RefugeId {
+    RefugeId(u32::try_from(n).unwrap_or(u32::MAX))
+}
+
+fn path_id(n: i32) -> PathId {
+    PathId(u32::try_from(n).unwrap_or(u32::MAX))
+}
+
+/// The bridge's step 3 callbacks for Build my own.
+fn wire_plane(app: &AppWindow, ctl: &Shared) {
+    let b = app.global::<CreateBridge>();
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_press_offer(move |i| {
+        act(&w, &c, |m| {
+            if let Some(o) = usize::try_from(i).ok().and_then(|i| Offer::ALL.get(i)) {
+                m.offer_press(*o);
+            }
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_add_refuge(move |i| {
+        act(&w, &c, |m| {
+            if let Some(band) = usize::try_from(i).ok().and_then(|i| Band::ALL.get(i)) {
+                m.add_refuge(*band);
+            }
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_refuge_name(move |id, t| act(&w, &c, |m| m.set_refuge_name(refuge_id(id), &t)));
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_open_picker(move |id| act(&w, &c, |m| m.open_picker(refuge_id(id))));
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_picker_tick(move |id, on| {
+        act(&w, &c, |m| {
+            if let Some(id) = row_id(id) {
+                m.picker_tick(id, on);
+            }
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_picker_choose(move |k| {
+        act(&w, &c, |m| {
+            if let Some(k) = usize::try_from(k).ok().and_then(|k| PathKind::ALL.get(k)) {
+                m.picker_choose(*k);
+            }
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_picker_add(move || {
+        act(&w, &c, |m| {
+            m.picker_add();
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_picker_cancel(move || act(&w, &c, CreateModel::picker_cancel));
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_open_path_editor(move |k, j| {
+        act(&w, &c, |m| {
+            let path = usize::try_from(k - 1)
+                .ok()
+                .and_then(|k| m.refuges().get(k).copied())
+                .and_then(|r| m.paths(r).get(usize::try_from(j - 1).unwrap_or(usize::MAX)).copied());
+            if let Some(p) = path {
+                m.open_editor(p);
+            }
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_close_editor(move || act(&w, &c, CreateModel::close_editor));
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_remove_path(move |p| act(&w, &c, |m| m.remove_path(path_id(p))));
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_remove_refuge(move |r| act(&w, &c, |m| m.remove_refuge(refuge_id(r))));
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_path_keys(move |p, after, k| {
+        act(&w, &c, |m| {
+            let k = u32::try_from(k).unwrap_or(0);
+            if after == 0 {
+                m.set_path_keys(path_id(p), k);
+            } else {
+                m.set_path_keys_after(path_id(p), k);
+            }
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_path_unit(move |p, u| {
+        act(&w, &c, |m| {
+            m.set_path_unit(path_id(p), if u == 1 { Unit::Days } else { Unit::Blocks });
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_path_field(move |p, f, t| {
+        act(&w, &c, |m| {
+            let f = match f {
+                0 => Field::DecayWait,
+                1 => Field::Wait,
+                _ => Field::NotBefore,
+            };
+            m.set_field(path_id(p), f, &t);
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_path_wait_on(move |p, on| act(&w, &c, |m| m.set_wait_on(path_id(p), on)));
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_nb_on(move |p, on| act(&w, &c, |m| m.set_nb_on(path_id(p), on)));
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_nb_mode(move |p, mode| {
+        act(&w, &c, |m| {
+            m.set_nb_mode(path_id(p), if mode == 1 { NbMode::Date } else { NbMode::Blocks });
+        });
+    });
+}
+
 /// Build my own's step 2 rows (S4-3).
 fn people_rows(model: &CreateModel) -> Vec<CrPerson> {
     model
@@ -1110,6 +1460,9 @@ fn refresh(app: &AppWindow, c: &Shared) {
         sync_rows(&ctl.rows, rows(m));
         b.set_bmo(m.entry() == create::Entry::BuildMyOwn);
         sync_people(&ctl.people, people_rows(m));
+        b.set_bands(ModelRc::new(VecModel::from(bands(m))));
+        b.set_plane_notices(strings_of(m.plane_notices()));
+        b.set_cap_reason(m.refuge_cap_reason().unwrap_or_default().into());
         sync_seats(&ctl.seats, seats(m, node));
         // Step 2: the cleared-keys notice and the glance card (D24-E23).
         b.set_cleared_notice(m.cleared_notice().unwrap_or_default().into());
