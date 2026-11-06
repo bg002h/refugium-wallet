@@ -1750,3 +1750,59 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-7)
 - The decaying summary's "<decay wait>" format is unstated (it presumably follows `<wait>`).
+
+## s4-spec-r2-m1-dominated-earlier
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (M-1)
+- L426 still defines Warning A as "dominated by an earlier path i", against L442-444 where a later path can warn: read "dominated by another path i".
+
+## s4-spec-r2-m2-emergency-only-letters
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (M-2)
+- A Creator whose only path is an Emergency key path has no main seat, yet L637-638 lists the main seed's letter first, so mint lead row 5 is reachable (L672 says not): add "A person with no main seed seat lists only their emergency seed's letter."
+
+## s4-spec-r2-m3-gate10-remedy
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (M-3)
+- Gate item 10's "remove a person at step 2" does not say one removal may not be enough or that removing an Executor-only person does not help: read "remove a person who keeps a seed at step 2 (and again if this shows again)".
+
+## s4-spec-r2-m4-row2-dead-end
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (M-4)
+- Mint lead row 2 (L670) has no way out when one seed really was meant for both seats: append "If one seed is meant to serve both, make a second seed and pick its letter at step 4."
+
+## s4-spec-r2-n1-no-other-heir
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (N-1)
+- L294's "tick an heir instead" fails when step 2 has no other heir: read "...tick an heir instead, or add one at step 2."
+
+## s4-spec-r2-n2-letter-help-wording
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (N-2)
+- L544's "preferably one that serves no other card" is not something the holder can read off the screen; also add "First check that both letters are right."
+
+## s4-spec-r2-n3-creator-heir-tests
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (N-3)
+- No S4-12 test names the Creator-heir variants (the pill reason at L294, gate item 5 at L500-502): add them to `s4_picker_type_gating` and `s4_refuges_gate_order`.
