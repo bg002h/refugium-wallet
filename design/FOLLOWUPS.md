@@ -2424,3 +2424,51 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S4 close (controller re-homes)
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-15.md` Q3; `design/agent-reports/whole-diff-w14s2-s4-r2.md` I-1
 - Owed: the same seam must also cover `start_mint`, which calls `model.set_now(SystemClock.now())` before Mint is judged (r2 I-1: without it, a window left idle across 00:00 UTC at step 5 mints a Not before date that is already today, so its lock opens at once); its row deletes that call as its mutant. And no row shows that mr-gui's Create `refresh` passes the wall clock to the model (`ctl.model.set_now(SystemClock.now())`): `create_round` reads `SystemClock` itself, so its harness cannot move the clock. The seam: `create_round`'s install takes a `refugium_node::node::Clock`, as `shell::install` takes a `MonotonicClock`; then a `create_round_behaviour` row moves that clock past a Not before date with step 5 open and reads Mint's reason (S4-9 "Step 3's gate at steps 4 and 5"), with the `set_now` call deleted as its mutant. Without the call, a session that crosses 00:00 UTC judges dates against the day the model was made. A date entered as tomorrow is then not refused once it is today, but its `after()` still derives, so no lock is dropped.
+
+## s4-build-s2-1
+
+- Tier: S4 build (refugium-view Create model)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-1
+- Owed: Back from step 4 stays enabled-by-rule when a date Not before has gone by (mod.rs:2667); no spec line decides it. Test `s2_back_from_step_four_when_a_date_has_gone_by` pins today's behaviour.
+
+## s4-build-s2-2
+
+- Tier: S4 build (refugium-view Create model)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-2
+- Owed: setters called with an unchanged value keep a Minted card; no spec line decides it. Test `s2_unchanged_setters_keep_minted_card` pins today's behaviour.
+
+## s4-build-s2-3
+
+- Tier: S4 build (refugium-view Create model)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-3
+- Owed: choosing the same preset again keeps the keys; no spec line decides it. A test in `create_round.rs` pins today's behaviour.
+
+## s4-build-s2-4
+
+- Tier: S4 build (refugium-view Create model)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-4
+- Owed: picker sanitising (`picker_add_reason`, `remove_path`) has no spec line. Test `s2_picker_sanitising_reason_and_editor` pins today's behaviour.
+
+## s4-build-s2-5
+
+- Tier: S4 build (refugium-view Create model)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-5
+- Owed: `template_text` numbering in a second refuge has no spec line or test.
+
+## s4-build-s2-6
+
+- Tier: S4 build (refugium-view Create model)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` N-1
+- Owed: bound `Plane::default_name`'s `find` loop (plane.rs:54); the mutant deleting its `!` is caught only by a hang (TIMEOUT).

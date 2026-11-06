@@ -567,3 +567,214 @@ fn s4p_mint_on_screen() {
     assert!(!sum.refuges.is_empty());
     all_shown(&app, &want);
 }
+
+/// The elements labelled `label` (any role), top to bottom.
+fn all_labelled(app: &AppWindow, label: &str) -> Vec<ElementHandle> {
+    let mut v: Vec<ElementHandle> = ElementHandle::find_by_accessible_label(app, label).collect();
+    v.sort_by(|a, b| a.absolute_position().y.total_cmp(&b.absolute_position().y));
+    v
+}
+
+/// Each stepper's "Fewer keys" / "More keys" is enabled exactly when the model's
+/// range allows it, and the path's row is the model's (S4-5 "Keys needed").
+fn steppers_match(app: &AppWindow, m: &CreateModel, p: PathId) {
+    let mut want = vec![];
+    let (lo, hi) = m.keys_range(p).expect("a keys range");
+    let k = m.path_keys(p);
+    want.push((k > lo, k < hi));
+    if m.path_kind(p) == Some(PathKind::Decaying) {
+        let (lo, hi) = m.keys_after_range(p).expect("a second range");
+        let a = m.path_keys_after(p);
+        want.push((a > lo, a < hi));
+    }
+    let fewer = all_labelled(app, "Fewer keys");
+    let more = all_labelled(app, "More keys");
+    assert_eq!((fewer.len(), more.len()), (want.len(), want.len()));
+    for (i, (f, mo)) in want.into_iter().enumerate() {
+        assert_eq!(fewer[i].accessible_enabled(), Some(f), "Fewer keys {i}");
+        assert_eq!(more[i].accessible_enabled(), Some(mo), "More keys {i}");
+    }
+    all_shown(app, &[m.path_row(p)]);
+}
+
+/// Press stepper `i`'s button on the screen and in the twin.
+fn step_keys(app: &AppWindow, m: &mut CreateModel, p: PathId, i: usize, more: bool) {
+    let label = if more { "More keys" } else { "Fewer keys" };
+    all_labelled(app, label)[i].invoke_accessible_default_action();
+    let cur = if i == 0 {
+        m.path_keys(p)
+    } else {
+        m.path_keys_after(p)
+    };
+    let to = if more { cur + 1 } else { cur.saturating_sub(1) };
+    if i == 0 {
+        m.set_path_keys(p, to);
+    } else {
+        m.set_path_keys_after(p, to);
+    }
+}
+
+/// Type "12" then "x" into the field labelled `label`, in the twin as well:
+/// the screen draws the twin's refusal when blank, the twin's hint for "12"
+/// and the twin's refusal for "12x", and a reopened editor holds the typed text.
+fn field_leg(
+    app: &AppWindow,
+    m: &mut CreateModel,
+    p: PathId,
+    f: menu::path::Field,
+    label: &str,
+    at: (i32, i32),
+) {
+    let blank = m.field_refusal(p, f).expect("a blank field is refused");
+    all_shown(app, &[blank]);
+    type_two(app, label);
+    m.set_field(p, f, "1");
+    m.set_field(p, f, "12");
+    assert_eq!(m.field_refusal(p, f), None);
+    let hint = m.field_hint(p, f).expect("a hint for 12");
+    all_shown(app, &[hint]);
+    common::press(app.window(), "x");
+    m.set_field(p, f, "12x");
+    assert_eq!(m.field_text(p, f), "12x");
+    let refusal = m.field_refusal(p, f).expect("a refusal for 12x");
+    all_shown(app, &[refusal]);
+    let input = || {
+        ElementHandle::find_by_accessible_label(app, label)
+            .find(|e| e.type_name().as_deref() == Some("TextInput"))
+            .unwrap_or_else(|| panic!("no text input labelled {label:?}"))
+    };
+    assert_eq!(
+        input().accessible_value().unwrap_or_default().as_str(),
+        "12x"
+    );
+    // Close the editor and reopen it: the field holds what the model holds.
+    click(app, "Done", 0);
+    m.close_editor();
+    app.global::<CreateBridge>()
+        .invoke_open_path_editor(at.0, at.1);
+    m.open_editor(p);
+    assert_eq!(
+        input().accessible_value().unwrap_or_default().as_str(),
+        m.field_text(p, f),
+        "the reopened field does not hold the model's text"
+    );
+}
+
+#[test]
+fn s2_editor_values_on_screen() {
+    let sc = script();
+    let app = open_bmo(&sc);
+    let b = app.global::<CreateBridge>();
+    let mut m = twin();
+    assert!(b.invoke_open_step(2));
+    assert!(m.open_step(2));
+    for _ in 0..2 {
+        let id = b.invoke_add_person();
+        let h = m.add_person();
+        b.invoke_tick_role(id, 2, true);
+        m.tick_role(h, Role::Heir, true);
+    }
+    assert!(b.invoke_open_step(3));
+    assert!(m.open_step(3));
+    b.invoke_press_offer(0);
+    let r = m.offer_press(Offer::Everyday).unwrap();
+    let e = m.paths(r)[0];
+    // Everyday: the Wait and Not before fields, ticked on, draw the model's values.
+    b.invoke_open_path_editor(1, 1);
+    m.open_editor(e);
+    by_role(&app, "Wait after each deposit", AccessibleRole::Checkbox)[0]
+        .invoke_accessible_default_action();
+    m.set_wait_on(e, true);
+    field_leg(
+        &app,
+        &mut m,
+        e,
+        menu::path::Field::Wait,
+        "Wait after each deposit (number)",
+        (1, 1),
+    );
+    by_role(&app, "Wait after each deposit", AccessibleRole::Checkbox)[0]
+        .invoke_accessible_default_action();
+    m.set_wait_on(e, false);
+    by_role(&app, "Not before", AccessibleRole::Checkbox)[0].invoke_accessible_default_action();
+    m.set_nb_on(e, true);
+    assert!(!m.nb_locked(e));
+    assert_eq!(
+        by_role(&app, "Not before", AccessibleRole::Checkbox)[0].accessible_enabled(),
+        Some(true),
+        "Everyday's Not before box is enabled"
+    );
+    field_leg(
+        &app,
+        &mut m,
+        e,
+        menu::path::Field::NotBefore,
+        "Not before (number)",
+        (1, 1),
+    );
+    // A Decaying multisig of all three people, in a Vault.
+    click(&app, menu::ADD_REFUGE_HERE, 2);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    click(&app, menu::ADD_FIRST_PATH, 0);
+    m.open_picker(v);
+    for id in m.people() {
+        click(&app, &m.person_title(id), 0);
+        m.picker_tick(id, true);
+    }
+    click(&app, PathKind::Decaying.label(), 0);
+    m.picker_choose(PathKind::Decaying);
+    click(&app, "Add this path", 0);
+    let d = m.picker_add().unwrap();
+    b.invoke_open_path_editor(2, 1);
+    m.open_editor(d);
+    in_order(&app, &editor_labels(&m, d));
+    steppers_match(&app, &m, d);
+    for (i, more) in [
+        (0, false),
+        (1, true),
+        (1, false),
+        (0, true),
+        (0, false),
+        (1, false),
+        // Three keys, then the second stepper up and down: it moves its own count.
+        (0, true),
+        (1, true),
+        (1, false),
+        (0, false),
+    ] {
+        step_keys(&app, &mut m, d, i, more);
+        steppers_match(&app, &m, d);
+    }
+    click(&app, "Days", 0);
+    m.set_path_unit(d, menu::path::Unit::Days);
+    all_shown(&app, &[m.path_row(d)]);
+    field_leg(
+        &app,
+        &mut m,
+        d,
+        menu::path::Field::DecayWait,
+        "Wait before fewer keys are needed",
+        (2, 1),
+    );
+    // A plain multisig of two people, in a second Vault.
+    click(&app, menu::ADD_REFUGE_HERE, 2);
+    let v2 = m.add_refuge(Band::Vault).unwrap();
+    click(&app, menu::ADD_FIRST_PATH, 0);
+    m.open_picker(v2);
+    for id in m.people().into_iter().take(2) {
+        click(&app, &m.person_title(id), 0);
+        m.picker_tick(id, true);
+    }
+    click(&app, PathKind::Multisig.label(), 0);
+    m.picker_choose(PathKind::Multisig);
+    click(&app, "Add this path", 0);
+    let ms = m.picker_add().unwrap();
+    b.invoke_open_path_editor(3, 1);
+    m.open_editor(ms);
+    in_order(&app, &editor_labels(&m, ms));
+    steppers_match(&app, &m, ms);
+    for more in [false, true, false] {
+        step_keys(&app, &mut m, ms, 0, more);
+        steppers_match(&app, &m, ms);
+    }
+}

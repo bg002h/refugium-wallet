@@ -3945,3 +3945,798 @@ fn rv_refused_lock_dropped() {
     let err = ex.m.begin_mint(&mut node).expect_err("Mint refused");
     assert_eq!(err.reason.as_deref(), Some(reason.as_str()));
 }
+
+// ---- whole-diff s2: tests for the mutation survivors -------------------------------
+
+#[test]
+fn s2_unchanged_setters_keep_minted_card() {
+    // A setter given the value it already holds changes nothing, so a Minted card
+    // stays (S4-3, S4-4: "whether it changed").
+    let ex = example();
+    let (mut m, a, b, v) = (ex.m, ex.a, ex.b, ex.vault);
+    ready(&mut m);
+    mint_now(&mut m, &Rec::with(Fake::Card));
+    assert!(m.minted().is_some());
+    m.set_person_name(a, "Alice");
+    let name = m.refuge_name(v);
+    m.set_refuge_name(v, &name);
+    m.set_refuge_classic(v, false);
+    let mode = m.person_heir_card(b);
+    m.set_person_heir_card(b, mode);
+    assert!(!m.set_seed_letter(seed(a), 'B'));
+    assert!(
+        m.minted().is_some(),
+        "a setter given its own value cleared the card"
+    );
+    // A real change clears it.
+    m.set_person_name(a, "Alicia");
+    assert!(m.minted().is_none());
+}
+
+#[test]
+fn s2_person_name_is_as_typed() {
+    let (mut m, a) = alice_only();
+    m.set_person_name(a, "  Al  ");
+    assert_eq!(m.person_name(a), "  Al  ");
+    assert_eq!(m.person_title(a), "Al");
+}
+
+#[test]
+fn s2_picker_sanitising_reason_and_editor() {
+    let mut w = world();
+    let (alice, bob, carol, v) = (w.alice, w.bob, w.carol, w.vault);
+    let m = &mut w.m;
+    // The add button's reason: none with no panel open or with a type chosen.
+    assert_eq!(m.picker_add_reason(), None);
+    m.open_picker(v);
+    assert!(m.picker_add_reason().is_some());
+    m.picker_tick(alice, true);
+    m.picker_choose(PathKind::Multisig);
+    assert_eq!(m.picker_chosen(), Some(PathKind::Multisig));
+    assert_eq!(m.picker_add_reason(), None);
+    m.picker_cancel();
+    assert_eq!(m.picker_add_reason(), None);
+    // A person removed leaves the open panel's ticks.
+    m.open_picker(v);
+    m.picker_tick(bob, true);
+    m.picker_tick(carol, true);
+    assert_eq!(m.picker_ticked(), [bob, carol]);
+    m.remove_person(bob);
+    assert_eq!(m.picker_ticked(), [carol]);
+    m.picker_cancel();
+    // Removing a path closes the editor only when it is that path's.
+    let p1 = add_path(m, v, &[alice], PathKind::Multisig);
+    let p2 = add_path(m, v, &[carol], PathKind::PrimaryHeir);
+    m.open_editor(p1);
+    m.remove_path(p2);
+    assert_eq!(m.editor_open(), Some(p1));
+    m.remove_path(p1);
+    assert_eq!(m.editor_open(), None);
+}
+
+#[test]
+fn s2_second_refuge_rows_numbers_and_templates() {
+    let ex = example();
+    let (mut m, a, v) = (ex.m, ex.a, ex.vault);
+    let before = m.template_text(v, G4_TIP);
+    assert_eq!(before, VAULT_TEMPLATE);
+    let e = m.add_refuge(Band::Everyday).unwrap();
+    let pe = add_path(&mut m, e, &[a], PathKind::Multisig);
+    // The Vault's template and shapes block do not move with an Everyday before it.
+    assert_eq!(m.template_text(v, G4_TIP), VAULT_TEMPLATE);
+    assert_eq!(
+        m.path_row(pe),
+        format!("Spending path 1: {}", m.path_summary(pe))
+    );
+    let ps = m.paths(v);
+    for (j, p) in ps.iter().enumerate() {
+        assert!(
+            m.path_row(*p)
+                .starts_with(&format!("Spending path {}: ", j + 1)),
+            "{}",
+            m.path_row(*p)
+        );
+    }
+    // A refuge with one path ahead of a refuge with two.
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Heir]);
+    let r1 = m.add_refuge(Band::Everyday).unwrap();
+    let r2 = m.add_refuge(Band::Vault).unwrap();
+    let q1 = add_path(&mut m, r1, &[a], PathKind::Multisig);
+    let q2 = add_path(&mut m, r2, &[a], PathKind::Multisig);
+    let q3 = add_path(&mut m, r2, &[b], PathKind::PrimaryHeir);
+    assert!(
+        m.path_row(q1).starts_with("Spending path 1: "),
+        "{}",
+        m.path_row(q1)
+    );
+    assert!(
+        m.path_row(q2).starts_with("Spending path 1: "),
+        "{}",
+        m.path_row(q2)
+    );
+    assert!(
+        m.path_row(q3).starts_with("Spending path 2: "),
+        "{}",
+        m.path_row(q3)
+    );
+}
+
+#[test]
+fn s2_choosing_another_preset_changes_it() {
+    let mut m = CreateModel::new();
+    let names: Vec<&'static str> = m.offered_presets();
+    assert!(names.len() >= 2);
+    assert!(m.choose_preset(names[0]));
+    assert_eq!(m.preset(), Some(names[0]));
+    assert!(m.choose_preset(names[1]));
+    assert_eq!(m.preset(), Some(names[1]));
+    assert!(m.choose_preset(names[0]));
+    assert_eq!(m.preset(), Some(names[0]));
+}
+
+#[test]
+fn s2_advanced_shapes_reach_the_request() {
+    let ex = example();
+    let (mut m, v) = (ex.m, ex.vault);
+    m.set_level(Level::Advanced);
+    m.set_refuge_classic(v, true);
+    let r = m.mint_request(G4_TIP);
+    let file = r.shapes.clone().expect("a shapes file");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let _ = std::fs::remove_file(&file);
+    assert!(text.contains("\nslots classic\n"), "{text}");
+    m.set_refuge_classic(v, false);
+    let r = m.mint_request(G4_TIP);
+    let file = r.shapes.clone().expect("a shapes file");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let _ = std::fs::remove_file(&file);
+    assert!(text.contains("\nslots none\n"), "{text}");
+}
+
+#[test]
+fn s2_empty_refuge_has_no_shapes_block() {
+    let ex = example();
+    let mut m = ex.m;
+    let before = m.shapes_text(G4_TIP);
+    let e = m.add_refuge(Band::Everyday).unwrap();
+    let _ = e;
+    assert_eq!(
+        m.shapes_text(G4_TIP),
+        before,
+        "an empty refuge writes no block"
+    );
+}
+
+#[test]
+fn s2_bmo_rail_gates_pages_and_bar() {
+    let preset = CreateModel::new();
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    let status = |m: &CreateModel, n: usize| m.rail()[n - 1].status;
+    // Intros of steps 1, 4 and 6 are today's steps 1, 3 and 5.
+    assert_eq!(m.page_intro(1), preset.page_intro(1));
+    assert_eq!(m.page_intro(4), preset.page_intro(3));
+    assert_eq!(m.page_intro(6), preset.page_intro(5));
+    assert!(
+        !m.page_intro(1).is_empty() && !m.page_intro(4).is_empty() && !m.page_intro(6).is_empty()
+    );
+    assert_eq!(m.page_intro(7), "");
+    // A fresh setup: no people gate, no step 3 to 6.
+    let node = connected(324_700).0;
+    let people_ok = m.people_gate().enabled;
+    assert_eq!(status(&m, 2) == RailStatus::Done, people_ok);
+    // Name the Creator and add a refuge with a path: the gates pass.
+    let (mut m, a) = alice_only();
+    assert!(m.people_gate().enabled);
+    assert_eq!(status(&m, 2), RailStatus::Done);
+    assert!(m.step_open(3) && !m.step_open(4) && !m.step_open(5) && !m.step_open(6));
+    assert_eq!(status(&m, 3), RailStatus::None, "no refuge yet");
+    assert_eq!(status(&m, 4), RailStatus::None);
+    assert_eq!(status(&m, 5), RailStatus::None);
+    let e = m.add_refuge(Band::Everyday).unwrap();
+    assert!(!m.refuges_gate().enabled);
+    assert_eq!(status(&m, 3), RailStatus::None);
+    assert!(!m.step_open(4) && !m.step_open(5));
+    // The bar at step 3 with the refuges gate failing.
+    assert!(m.open_step(3));
+    let bar = m.action_bar(&node);
+    let p = bar.primary.unwrap();
+    assert_eq!(p.label, "Continue to Seeds and keys");
+    assert_eq!(p.opens, Some(4));
+    assert!(!p.enabled);
+    assert_eq!(bar.reason, m.refuges_gate().reason);
+    assert!(bar.reason.is_some());
+    let b = bar.back.unwrap();
+    assert_eq!(
+        (b.label.as_str(), b.opens, b.enabled),
+        ("Back to People and roles", Some(2), true)
+    );
+    add_path(&mut m, e, &[a], PathKind::Multisig);
+    assert!(m.refuges_gate().enabled);
+    assert_eq!(status(&m, 3), RailStatus::Done);
+    assert!(m.step_open(4) && m.step_open(5));
+    assert!(!m.step_open(6), "no step 6 before a card is Minted");
+    assert!(!m.step_open(7));
+    let bar = m.action_bar(&node);
+    let p = bar.primary.unwrap();
+    assert_eq!(
+        (p.label.as_str(), p.opens, p.enabled),
+        ("Continue to Seeds and keys", Some(4), true)
+    );
+    assert_eq!(bar.reason, None);
+    // Step 4.
+    assert!(m.open_step(4));
+    assert_eq!(status(&m, 4), RailStatus::None);
+    let bar = m.action_bar(&node);
+    let b = bar.back.unwrap();
+    assert_eq!(
+        (b.label.as_str(), b.opens, b.enabled),
+        ("Back to Refuges", Some(3), true)
+    );
+    let p = bar.primary.unwrap();
+    assert_eq!(
+        (p.label.as_str(), p.opens),
+        ("Continue to Check and mint", Some(5))
+    );
+    assert!(p.enabled);
+    assert_eq!(bar.reason, None);
+    assert!(bar.mint_secondary.is_none());
+    // Records filled but the other-cards answer not given: still not done.
+    fill_keys(&mut m);
+    assert_eq!(status(&m, 4), RailStatus::None);
+    m.set_sibling_tick(true);
+    assert_eq!(status(&m, 4), RailStatus::Done);
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true);
+    }
+    // Step 5 before Mint.
+    assert!(m.open_step(5));
+    assert_eq!(status(&m, 5), RailStatus::None);
+    let bar = m.action_bar(&node);
+    let b = bar.back.unwrap();
+    assert_eq!(
+        (b.label.as_str(), b.opens, b.enabled),
+        ("Back to Seeds and keys", Some(4), true)
+    );
+    let p = bar.primary.unwrap();
+    assert_eq!((p.label.as_str(), p.opens), ("Mint", None));
+    assert!(bar.mint_secondary.is_none());
+    // Minted.
+    mint_now(&mut m, &Rec::with(Fake::Card));
+    assert!(m.minted().is_some());
+    assert_eq!(status(&m, 5), RailStatus::Done);
+    assert!(m.step_open(6));
+    let bar = m.action_bar(&node);
+    let p = bar.primary.unwrap();
+    assert_eq!(
+        (p.label.as_str(), p.opens),
+        ("Continue to Plate plan", Some(6))
+    );
+    assert!(p.enabled);
+    assert_eq!(bar.mint_secondary.unwrap().label, "Mint");
+    // Step 6: Save is the primary; Back goes to step 5.
+    assert!(m.open_step(6));
+    assert_eq!(m.current_step(), 6);
+    let bar = m.action_bar(&node);
+    let b = bar.back.unwrap();
+    assert_eq!(
+        (b.label.as_str(), b.opens, b.enabled),
+        ("Back to Check and mint", Some(5), true)
+    );
+    assert_eq!(bar.primary.unwrap().label, "Save as text file…");
+    assert!(bar.mint_secondary.is_none());
+    // A change clears the card: step 5 needs attention until the next Mint, 6 closes.
+    assert!(m.open_step(5));
+    m.set_person_name(a, "Alicia");
+    assert!(m.minted().is_none());
+    assert_eq!(status(&m, 5), RailStatus::Attention);
+    assert!(!m.step_open(6));
+}
+
+#[test]
+fn s2_path_call_is_due_only_at_the_seat_step_without_a_result() {
+    let (node, _sc) = connected(324_700);
+    let mut m = example().m;
+    // Not at the seat step: none.
+    assert_eq!(m.current_step(), 1);
+    assert!(m.path_call_due(&node).is_none());
+    assert!(m.open_step(3));
+    assert!(m.path_call_due(&node).is_none());
+    // At the seat step with a result: none.
+    assert!(big(
+        || m.open_seat_step(&node, &refugium_view::create::RealApi)
+    ));
+    assert_eq!(m.current_step(), 4);
+    assert!(matches!(m.path_line(&node), PathLine::Paths { .. }));
+    assert!(
+        m.path_call_due(&node).is_none(),
+        "a result is already there"
+    );
+    // A change drops the result: the call is due again.
+    m.set_person_name(m.people()[0], "Alicia");
+    assert!(m.path_call_due(&node).is_some());
+}
+
+#[test]
+fn s2_w84_names_the_right_refuge_of_two() {
+    // Everyday first, then a Vault where Bob (Secondary heir) can spend alone: mr's
+    // block for refuge 1 is matched with the Vault, not with refuge 0 (S4-9 item 3).
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Heir]);
+    let e = m.add_refuge(Band::Everyday).unwrap();
+    add_path(&mut m, e, &[a], PathKind::Multisig);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a], PathKind::Multisig);
+    let p = add_path(&mut m, v, &[b], PathKind::SecondaryHeir);
+    assert_eq!(m.field_refusal(p, Field::NotBefore), None);
+    ready(&mut m);
+    mint_now(&mut m, &RealApi);
+    let w = m.minted().expect("Minted").who_can_spend.clone();
+    let heads: Vec<&String> = w.iter().filter(|l| l.starts_with("refuge ")).collect();
+    assert_eq!(heads.len(), 2, "{w:?}");
+    assert!(
+        heads[0].starts_with("refuge 0 \"Everyday\""),
+        "{}",
+        heads[0]
+    );
+    assert!(heads[1].starts_with("refuge 1 \"Vault\""), "{}", heads[1]);
+    let sentences: Vec<&String> = w.iter().filter(|l| l.contains("can spend from")).collect();
+    assert_eq!(sentences.len(), 1, "{w:?}");
+    assert!(
+        sentences[0].starts_with("Bob can spend from Vault alone"),
+        "{}",
+        sentences[0]
+    );
+    // It follows its refuge's own block.
+    let at = |s: &str| w.iter().position(|l| l.starts_with(s)).unwrap();
+    assert!(at("Bob can spend from Vault") > at("refuge 1 \"Vault\""));
+}
+
+#[test]
+fn s2_dates_round_trip_and_known_days() {
+    use refugium_view::create::menu::path::{date_text, days_from_civil, parse_date};
+    let known: [(i64, i64, i64, i64); 9] = [
+        (1970, 1, 1, 0),
+        (1970, 3, 1, 59),
+        (2000, 2, 29, 11_016),
+        (2000, 3, 1, 11_017),
+        (2024, 12, 31, 20_088),
+        (2026, 10, 2, 20_728),
+        (2038, 1, 19, 24_855),
+        (1900, 3, 1, -25_508),
+        (2100, 1, 1, 47_482),
+    ];
+    for (y, mo, d, days) in known {
+        assert_eq!(days_from_civil(y, mo, d), days, "{y}-{mo}-{d}");
+        let s = format!("{y:04}-{mo:02}-{d:02}");
+        assert_eq!(date_text(days), s);
+        assert_eq!(parse_date(&s), Some(days), "{s}");
+    }
+    for days in -3_000..30_000 {
+        let s = date_text(days);
+        assert_eq!(parse_date(&s), Some(days), "{s}");
+    }
+    for bad in [
+        "",
+        "2030-1-1",
+        "2030/01/01",
+        "2030-01/01",
+        "2030/01-01",
+        "2023-02-29",
+        "2100-02-29",
+        "2030-13-01",
+        "2030-00-10",
+        "2030-01-00",
+        "2030-01-32",
+        "2030-04-31",
+        "20x0-01-01",
+        "2030-0a-01",
+        "2030-01-0b",
+        "2030-01-011",
+        " 030-01-01",
+        "2030-0é-0",
+        "2030é-01-",
+        "é030-01-01",
+        "2030-01-0é",
+    ] {
+        assert_eq!(parse_date(bad), None, "{bad:?}");
+    }
+    assert_eq!(parse_date("2024-02-29"), Some(19_782));
+}
+
+#[test]
+fn s2_keys_after_stepper_and_hints() {
+    let (mut m, a) = alice_only();
+    let ids: Vec<RowId> = (1..4)
+        .map(|i| person(&mut m, &format!("P{i}"), &[Role::Cosigner]))
+        .collect();
+    let mut who = vec![a];
+    who.extend(ids);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    // A Multisig's first stepper never moves the second.
+    let ms = add_path(&mut m, v, &who, PathKind::Multisig);
+    let before = m.path_keys_after(ms);
+    m.set_path_keys(ms, 1);
+    assert_eq!(m.path_keys_after(ms), before);
+    m.set_path_keys(ms, 3);
+    assert_eq!(m.path_keys_after(ms), before);
+    // A Decaying multisig's second stepper: 1 to keys - 1.
+    let p = add_path(&mut m, v, &who, PathKind::Decaying);
+    m.set_path_keys(p, 4);
+    assert_eq!(m.keys_after_range(p), Some((1, 3)));
+    m.set_path_keys_after(p, 3);
+    assert_eq!(m.path_keys_after(p), 3);
+    m.set_path_keys_after(p, 4);
+    assert_eq!(m.path_keys_after(p), 3, "above the range");
+    m.set_path_keys_after(p, 0);
+    assert_eq!(m.path_keys_after(p), 3, "below the range");
+    m.set_path_keys_after(p, 1);
+    assert_eq!(m.path_keys_after(p), 1, "the low end");
+    m.set_path_keys_after(p, 2);
+    assert_eq!(m.path_keys_after(p), 2);
+    // Lowering the first stepper pulls the second down with it.
+    m.set_path_keys(p, 2);
+    assert_eq!(m.path_keys(p), 2);
+    assert_eq!(m.path_keys_after(p), 1);
+}
+
+#[test]
+fn s2_hints_refusals_and_a_ticked_off_not_before() {
+    let mut w = world();
+    let (alice, bob, v) = (w.alice, w.bob, w.vault);
+    let m = &mut w.m;
+    let p = add_path(m, v, &[bob], PathKind::PrimaryHeir);
+    set_wait(m, p, "2016");
+    assert!(m.field_hint(p, Field::Wait).is_some());
+    // A refused field has no hint.
+    m.set_field(p, Field::Wait, "0");
+    assert!(m.field_refusal(p, Field::Wait).is_some());
+    assert_eq!(m.field_hint(p, Field::Wait), None);
+    // A field that is not shown has none either.
+    m.set_wait_on(p, false);
+    m.set_field(p, Field::Wait, "2016");
+    assert_eq!(m.field_hint(p, Field::Wait), None);
+    // A Not before ticked off: valid text but it counts for nothing.
+    let q = add_path(m, v, &[alice], PathKind::Multisig);
+    let plain = m.path_summary(q);
+    let tpl = m.template_text(v, G4_TIP);
+    m.set_nb_on(q, true);
+    m.set_nb_mode(q, NbMode::Blocks);
+    m.set_field(q, Field::NotBefore, "70000");
+    assert_eq!(m.field_refusal(q, Field::NotBefore), None);
+    assert!(
+        m.path_summary(q).contains("from 70,000 blocks after Mint"),
+        "{}",
+        m.path_summary(q)
+    );
+    assert!(m.template_text(v, G4_TIP).contains("after("));
+    m.set_nb_on(q, false);
+    assert_eq!(m.path_summary(q), plain);
+    assert_eq!(m.template_text(v, G4_TIP), tpl);
+    assert!(!m.template_text(v, G4_TIP).contains("after("));
+    // A Not before ticked on with text mr would refuse counts for nothing too.
+    m.set_nb_on(q, true);
+    m.set_field(q, Field::NotBefore, "0");
+    assert!(m.field_refusal(q, Field::NotBefore).is_some());
+    assert_eq!(m.path_summary(q), plain);
+    assert_eq!(m.template_text(v, G4_TIP), tpl);
+}
+
+#[test]
+fn s2_dominated_by_not_before_and_decaying_phases() {
+    let mut w = world();
+    let (alice, bob, carol, dan, v) = (w.alice, w.bob, w.carol, w.dan, w.vault);
+    let m = &mut w.m;
+    // The earlier Not before dominates the later one, in either order of adding.
+    for (first, second, want) in [
+        ("100000", "200000", never_opens(2, 1)),
+        ("200000", "100000", never_opens(1, 2)),
+    ] {
+        let r = m.add_refuge(Band::Middle).unwrap();
+        let p = add_path(m, r, &[bob], PathKind::PrimaryHeir);
+        let q = add_path(m, r, &[bob], PathKind::PrimaryHeir);
+        for (x, nb) in [(p, first), (q, second)] {
+            m.set_nb_on(x, true);
+            m.set_nb_mode(x, NbMode::Blocks);
+            m.set_field(x, Field::NotBefore, nb);
+            assert_eq!(m.field_refusal(x, Field::NotBefore), None);
+        }
+        assert_eq!(dom(m, r), [want], "{first} then {second}");
+    }
+    // A Decaying multisig is two phases: 3 keys, then 2, against a 2 of 3 Multisig.
+    let d = m.add_refuge(Band::Everyday).unwrap();
+    let who = [alice, carol, dan];
+    let m2 = add_path(m, d, &who, PathKind::Multisig);
+    m.set_path_keys(m2, 2);
+    let dec = add_path(m, d, &who, PathKind::Decaying);
+    m.set_path_keys(dec, 3);
+    m.set_path_keys_after(dec, 2);
+    assert_eq!(dom(m, d), [never_opens(2, 1)]);
+    let _ = bob;
+    let _ = v;
+}
+
+#[test]
+fn s2_too_many_paths_in_a_refuge_after_another() {
+    // Item 12 for a refuge that is not the first: its paths are numbered after the first's.
+    let mut m = decaying_world(10, 6, 1);
+    let a = m.people()[0];
+    let e = m.add_refuge(Band::Everyday).unwrap();
+    add_path(&mut m, e, &[a], PathKind::Multisig);
+    assert_eq!(m.refuges()[0], e, "Everyday comes first");
+    let ours = m.refuges_gate_items().iter().any(|i| i.n == 12);
+    assert!(ours);
+    assert_eq!(ours, mr_too_many(&m));
+}
+
+#[test]
+fn s2_hot_cold_openings_follow_the_not_before_and_unit() {
+    use refugium_view::create::menu::Band as B;
+    // Alice alone at once (soon) plus a Vault Decaying multisig of Alice and Dan to one
+    // key, with a Not before and a decay wait: Alice is named iff the decay wait is longer
+    // than the Not before's distance after the tip at mr's first receivable epoch.
+    let today = (NOW / 86_400) as i64;
+    let soon_date = refugium_view::create::menu::path::date_text(today + 2);
+    type Case<'a> = (NbMode, &'a str, Unit, &'a str, Option<&'a str>, bool);
+    let cases: [Case<'_>; 14] = [
+        // Blocks, 1 block out: epoch 1, so 52,561 blocks out.
+        (NbMode::Blocks, "1", Unit::Blocks, "52561", None, false),
+        (NbMode::Blocks, "1", Unit::Blocks, "52562", None, true),
+        (NbMode::Blocks, "1", Unit::Blocks, "52000", None, false),
+        (NbMode::Blocks, "1", Unit::Blocks, "65535", None, true),
+        (NbMode::Blocks, "1", Unit::Days, "388", None, false),
+        // Blocks, far out: epoch 0.
+        (NbMode::Blocks, "10000", Unit::Blocks, "9999", None, false),
+        (NbMode::Blocks, "10000", Unit::Blocks, "10001", None, true),
+        (NbMode::Blocks, "10000", Unit::Days, "76", None, false),
+        (NbMode::Blocks, "10000", Unit::Days, "77", None, true),
+        (NbMode::Blocks, "10000", Unit::Days, "200", None, true),
+        // A wait larger than the Not before's distance sets the opening.
+        (
+            NbMode::Blocks,
+            "10000",
+            Unit::Blocks,
+            "20000",
+            Some("30000"),
+            false,
+        ),
+        (
+            NbMode::Blocks,
+            "10000",
+            Unit::Blocks,
+            "40000",
+            Some("30000"),
+            true,
+        ),
+        // Date a day or two out: epoch 1, a year and a bit later.
+        (NbMode::Date, "@", Unit::Days, "365", None, false),
+        (NbMode::Date, "@", Unit::Days, "380", None, true),
+    ];
+    for (mode, nb, unit, decay, wait, want) in cases {
+        let (mut m, a, d, _) = hc_model(true, false);
+        let e = m.add_refuge(B::Everyday).unwrap();
+        add_path(&mut m, e, &[a], PathKind::Multisig);
+        let v = m.add_refuge(B::Vault).unwrap();
+        let p = add_path(&mut m, v, &[a, d.unwrap()], PathKind::Decaying);
+        m.set_path_unit(p, unit);
+        m.set_field(p, Field::DecayWait, decay);
+        assert_eq!(m.field_refusal(p, Field::DecayWait), None, "{decay}");
+        if let Some(w) = wait {
+            m.set_wait_on(p, true);
+            m.set_field(p, Field::Wait, w);
+            assert_eq!(m.field_refusal(p, Field::Wait), None, "{w}");
+        }
+        m.set_nb_on(p, true);
+        m.set_nb_mode(p, mode);
+        let text = if nb == "@" {
+            soon_date.clone()
+        } else {
+            nb.to_owned()
+        };
+        m.set_field(p, Field::NotBefore, &text);
+        assert_eq!(m.field_refusal(p, Field::NotBefore), None, "{text}");
+        hc_letters(&mut m, a, d, None);
+        let what = format!("{mode:?} {text} {unit:?} {decay} {wait:?}");
+        let (named, _) = hc_check(&m, &hc_words(a, d, None), &what);
+        assert_eq!(!named.is_empty(), want, "{what}");
+    }
+}
+
+#[test]
+fn s2_hot_cold_a_refused_not_before_counts_for_nothing() {
+    use refugium_view::create::menu::Band as B;
+    let (mut m, a, d, _) = hc_model(true, false);
+    let e = m.add_refuge(B::Everyday).unwrap();
+    let p = add_path(&mut m, e, &[a], PathKind::Multisig);
+    m.set_nb_on(p, true);
+    assert!(m.field_refusal(p, Field::NotBefore).is_some());
+    let q = m.add_refuge(B::Middle).unwrap();
+    add_path(&mut m, q, &[a, d.unwrap()], PathKind::Multisig);
+    hc_letters(&mut m, a, d, None);
+    let (named, _) = hc_check(&m, &hc_words(a, d, None), "refused Not before");
+    assert_eq!(named, [seed(a)]);
+}
+
+#[test]
+fn s2_role_numbers_are_taken_and_freed() {
+    use refugium_view::create::menu::people::People;
+    let mut p = People::new();
+    let a = p.ids()[0];
+    let b = p.add();
+    let c = p.add();
+    assert!(p.tick(b, Role::Heir, true));
+    assert!(p.tick(c, Role::Heir, true));
+    assert_eq!((p.number(b, Role::Heir), p.number(c, Role::Heir)), (1, 2));
+    // Unticking frees the number and leaves 0 on the row.
+    assert!(p.tick(b, Role::Heir, false));
+    assert_eq!(p.number(b, Role::Heir), 0);
+    assert_eq!(p.number(c, Role::Heir), 2);
+    // The next tick takes the lowest free number.
+    assert!(p.tick(a, Role::Heir, true));
+    assert_eq!(p.number(a, Role::Heir), 1);
+    // A Creator has no number.
+    assert!(p.tick(b, Role::Creator, true));
+    assert_eq!(p.number(b, Role::Creator), 0);
+    assert!(p.tick(b, Role::Creator, false));
+    assert_eq!(p.number(b, Role::Creator), 0);
+}
+
+#[test]
+fn s2_executor_who_is_no_longer_a_helper_names_no_mode() {
+    let (mut m, _a, b, c) = m15d();
+    assert_eq!(
+        m.mint_summary(NO).unwrap().heirs,
+        ["Bob's card: kept by Carol"]
+    );
+    m.tick_role(c, Role::Helper, false);
+    assert_eq!(
+        m.mint_summary(NO).unwrap().heirs,
+        ["Bob's card: no way of keeping it is chosen (step 2)"]
+    );
+    let _ = b;
+}
+
+#[test]
+fn s2_closed_steps_show_no_status_and_an_ineligible_person_leaves_the_picker() {
+    let status = |m: &CreateModel, n: usize| m.rail()[n - 1].status;
+    // No Creator: step 2's gate fails, so step 2 is not done and step 3 cannot open.
+    let (mut m, a) = alice_only();
+    m.tick_role(a, Role::Creator, false);
+    assert!(!m.people_gate().enabled);
+    assert_eq!(status(&m, 2), RailStatus::None);
+    assert!(!m.step_open(3));
+    // Step 4 closed (no refuge): not done, whatever the other-cards tick says.
+    let (mut m, _a) = alice_only();
+    m.set_sibling_tick(true);
+    assert!(!m.step_open(4));
+    assert_eq!(status(&m, 4), RailStatus::None);
+    assert_eq!(status(&m, 5), RailStatus::None);
+    // A ticked person who becomes an Executor only leaves the open panel for good.
+    let mut w = world();
+    let (bob, v) = (w.bob, w.vault);
+    let m = &mut w.m;
+    m.open_picker(v);
+    m.picker_tick(bob, true);
+    assert_eq!(m.picker_ticked(), [bob]);
+    m.tick_role(bob, Role::Helper, true);
+    m.tick_role(bob, Role::Heir, false);
+    assert_eq!(m.picker_ticked(), []);
+    m.tick_role(bob, Role::Heir, true);
+    assert_eq!(m.picker_ticked(), [], "the tick does not come back");
+}
+
+#[test]
+fn s2_step_four_shows_no_status_once_closed() {
+    // Every key filled and the other-cards tick given, then a refuge with no path is
+    // added: the refuges gate fails, step 4 cannot open and shows no status.
+    let ex = example();
+    let mut m = ex.m;
+    ready(&mut m);
+    let status = |m: &CreateModel, n: usize| m.rail()[n - 1].status;
+    assert!(m.step_open(4));
+    assert_eq!(status(&m, 4), RailStatus::Done);
+    m.add_refuge(Band::Everyday).unwrap();
+    assert!(!m.refuges_gate().enabled);
+    assert!(!m.step_open(4));
+    assert!(
+        m.rail()[3].status == RailStatus::None,
+        "{:?}",
+        m.rail()[3].status
+    );
+}
+
+/// S4-8 hot/cold rule, a date Not before far out (>= 30 days past the tip): the
+/// Not before's distance after the tip is the date's own, with no year added
+/// (consent.rs `nb_distance`). Alice signs alone at once; the Decaying
+/// multisig (Alice, Dan) with a 388-day wait against a Not before 90 days out
+/// names her, as mr does.
+#[test]
+fn s2_decaying_wait_against_a_date_not_before_far_out() {
+    use refugium_view::create::menu::path::{Field, NbMode, Unit, date_text};
+    let (mut m, a, d, _) = hc_model(true, false);
+    let d = d.unwrap();
+    let e = m.add_refuge(Band::Everyday).unwrap();
+    add_path(&mut m, e, &[a], PathKind::Multisig);
+    let q = m.add_refuge(Band::Middle).unwrap();
+    let p = add_path(&mut m, q, &[a, d], PathKind::Decaying);
+    assert_eq!(m.path_keys_after(p), 1);
+    m.set_path_unit(p, Unit::Days);
+    m.set_field(p, Field::DecayWait, "388");
+    assert_eq!(m.field_refusal(p, Field::DecayWait), None);
+    m.set_nb_on(p, true);
+    m.set_nb_mode(p, NbMode::Date);
+    let day = i64::try_from(NOW / 86_400).unwrap() + 90;
+    m.set_field(p, Field::NotBefore, &date_text(day));
+    assert_eq!(m.field_refusal(p, Field::NotBefore), None);
+    hc_letters(&mut m, a, Some(d), None);
+    let (named, _) = hc_check(
+        &m,
+        &hc_words(a, Some(d), None),
+        "decaying 388 days, date +90",
+    );
+    assert!(!named.is_empty(), "mr names a seed here");
+}
+
+/// S4-5 "whole numbers": digits only, or digits with a comma before each group
+/// of three from the right. A leading "+" is not a digit: the three fields
+/// refuse it (path.rs `parse_whole`).
+#[test]
+fn s2_a_plus_sign_is_not_a_whole_number() {
+    use refugium_view::create::menu::path::{Field, NbMode};
+    let (mut m, a) = alice_only();
+    let e = m.add_refuge(Band::Everyday).unwrap();
+    let p = add_path(&mut m, e, &[a], PathKind::Multisig);
+    m.set_wait_on(p, true);
+    m.set_nb_on(p, true);
+    m.set_nb_mode(p, NbMode::Blocks);
+    for (f, ok) in [(Field::Wait, "5"), (Field::NotBefore, "5")] {
+        m.set_field(p, f, ok);
+        assert_eq!(m.field_refusal(p, f), None, "{ok:?} is accepted");
+        for bad in ["+5", "+1,234", "5,00", "1234,567", ""] {
+            m.set_field(p, f, bad);
+            assert!(m.field_refusal(p, f).is_some(), "{f:?}: {bad:?} is refused");
+        }
+    }
+    for ok in ["1,234", "12,345"] {
+        m.set_field(p, Field::Wait, ok);
+        assert_eq!(m.field_refusal(p, Field::Wait), None, "{ok:?} is accepted");
+    }
+}
+
+/// S4-3 the action bar: "Back" from Seeds and keys stays enabled when a date
+/// Not before that was fine at step 3 has gone by (the clock moved on), so the
+/// holder can go back and mend it (mod.rs `action_bar`).
+#[test]
+fn s2_back_from_step_four_when_a_date_has_gone_by() {
+    use refugium_view::create::menu::path::{Field, NbMode};
+    let (mut m, a) = alice_only();
+    let e = m.add_refuge(Band::Everyday).unwrap();
+    let p = add_path(&mut m, e, &[a], PathKind::Multisig);
+    m.set_nb_on(p, true);
+    m.set_nb_mode(p, NbMode::Date);
+    let day = i64::try_from(NOW / 86_400).unwrap() + 2;
+    m.set_field(
+        p,
+        Field::NotBefore,
+        &refugium_view::create::menu::path::date_text(day),
+    );
+    assert_eq!(m.field_refusal(p, Field::NotBefore), None);
+    assert!(m.open_step(3));
+    assert!(m.open_step(4), "{:?}", m.refuges_gate());
+    let (node, _sc) = connected(100);
+    let back = m.action_bar(&node).back.expect("a Back button");
+    assert!(back.enabled, "Back is enabled while the date is ahead");
+    m.set_now(NOW + 5 * 86_400);
+    assert!(
+        m.field_refusal(p, Field::NotBefore).is_some(),
+        "the date has gone by"
+    );
+    assert!(!m.refuges_gate().enabled);
+    let back = m.action_bar(&node).back.expect("a Back button");
+    assert_eq!(back.opens, Some(3));
+    assert!(
+        back.enabled,
+        "Back to Refuges is enabled, so the holder can mend the date"
+    );
+}

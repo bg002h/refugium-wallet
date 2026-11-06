@@ -5484,3 +5484,15 @@ fn stop_8_inputs_gate_during_mint() {
     assert_eq!(g.reason, None);
     node.abandon(run);
 }
+
+#[test]
+fn s2_choosing_the_same_preset_again_keeps_the_keys() {
+    // Picking the card already picked changes nothing: no key field is cleared.
+    let mut m = example();
+    assert!(m.key_field(0).record().is_some() && m.key_field(1).record().is_some());
+    assert!(m.choose_preset("owner-heir"));
+    assert!(m.key_field(0).record().is_some() && m.key_field(1).record().is_some());
+    // Another card does clear them.
+    assert!(m.choose_preset("2of3-heir"));
+    assert!(m.key_field(0).record().is_none());
+}
