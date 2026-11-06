@@ -1957,6 +1957,22 @@ template wsh(pk(@0))\nslots none\nname Vault";
     let text = m.shapes_text(G4_TIP);
     assert!(text.contains("slots classic\nname Vault"));
     assert_eq!(text.matches("slots classic").count(), 1);
+    // Advanced to Guided and back: the Slot table is none (architect
+    // s4-build-choices-4 Q3.2). The switch clearing a Minted card cannot be seen yet: a
+    // Build my own model has no seat to key until step 4 is built (round h report).
+    let (mut m, a) = alice_only();
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a], PathKind::Multisig);
+    letters(&mut m, &[(seed(a), 'B')]);
+    m.set_level(Level::Advanced);
+    m.set_refuge_classic(v, true);
+    assert!(m.shapes_text(G4_TIP).contains("slots classic\nname Vault"));
+    m.set_level(Level::Guided);
+    assert!(!m.refuge_classic(v), "the pill reads none");
+    assert!(m.shapes_text(G4_TIP).contains("slots none\nname Vault"));
+    m.set_level(Level::Advanced);
+    assert!(!m.refuge_classic(v));
+    assert!(!m.shapes_text(G4_TIP).contains("slots classic"));
     // E10: names with U+200B and U+2028 are accepted and mint through `api::create`.
     let (mut m, a) = alice_only();
     let b = person(&mut m, "Bob", &[Role::Cosigner]);
@@ -2443,7 +2459,7 @@ fn s4p_domination_phases() {
     let q1 = add_path(m, e, &[bob], PathKind::SecondaryHeir);
     let q2 = add_path(m, e, &[bob], PathKind::SecondaryHeir);
     m.set_nb_mode(q1, NbMode::Blocks);
-    m.set_field(q1, Field::NotBefore, "1");
+    m.set_field(q1, Field::NotBefore, "100000");
     m.set_nb_mode(q2, NbMode::Date);
     m.set_field(q2, Field::NotBefore, "2038-01-01");
     assert_eq!(m.field_refusal(q2, Field::NotBefore), None);
@@ -2454,16 +2470,18 @@ fn s4p_domination_phases() {
     );
     // A Decaying multisig has two phases; it names the lowest dominating path.
     let d = m.add_refuge(Band::Vault).unwrap();
-    add_path(m, d, &[alice], PathKind::Multisig);
-    add_path(m, d, &[alice], PathKind::Multisig);
-    let dec = add_path(m, d, &[alice, bob, dan], PathKind::Decaying);
-    let _ = dec;
+    let who = [alice, bob, dan];
+    let m1 = add_path(m, d, &who, PathKind::Multisig);
+    m.set_path_keys(m1, 1);
+    let m2 = add_path(m, d, &who, PathKind::Multisig);
+    m.set_path_keys(m2, 2);
+    add_path(m, d, &who, PathKind::Decaying);
     let ws: Vec<String> = m
         .refuge_warnings(d)
         .into_iter()
         .filter(|t| t.contains("never opens"))
         .collect();
-    assert!(ws.contains(&never_opens(3, 1)), "{ws:?}");
+    assert_eq!(ws, [never_opens(2, 1), never_opens(3, 1)]);
 }
 
 #[test]
@@ -2517,14 +2535,36 @@ fn s4_short_heir_wait_warning() {
     assert!(warn(m).is_empty());
     m.remove_path(q);
     // A Decaying multisig with k1 = 1 tests the second phase's wait (the larger).
-    let d = add_path(m, v, &[alice, bob], PathKind::Decaying);
+    let d = add_path(m, v, &[alice, bob, carol], PathKind::Decaying);
+    m.set_path_keys(d, 3);
     m.set_path_keys_after(d, 1);
     set_wait(m, d, "100");
     m.set_field(d, Field::DecayWait, "5000");
-    assert_eq!(warn(m), [short("Bob", 5000)]);
-    // Two keys after the wait: Bob does not spend alone.
+    assert_eq!(warn(m), [short("Bob", 5000), short("Carol", 5000)]);
+    // Two keys after the wait: Bob and Carol do not spend alone.
     m.set_path_keys_after(d, 2);
     assert!(warn(m).is_empty());
+    m.remove_path(d);
+    // A 1-day wait reads "1 day" (architect s4-build-choices-4 Q3.9).
+    let one = add_path(m, v, &[bob], PathKind::PrimaryHeir);
+    m.set_path_unit(one, Unit::Days);
+    set_wait(m, one, "1");
+    assert_eq!(
+        warn(m),
+        [
+            "Bob can spend alone 1 day after each deposit or move, under the suggested 91 days (about 3 months)."
+        ]
+    );
+    m.remove_path(one);
+    // Warning A's come before B's, whatever the path order (Q3.8).
+    let e = m.add_refuge(Band::Middle).unwrap();
+    let first = add_path(m, e, &[bob], PathKind::PrimaryHeir);
+    set_wait(m, first, "100");
+    add_path(m, e, &[bob], PathKind::SecondaryHeir);
+    assert_eq!(
+        m.refuge_warnings(e),
+        [never_opens(2, 1), short("Bob", 100)]
+    );
 }
 
 #[test]
@@ -2535,6 +2575,9 @@ fn s4_creator_never_spends_warning() {
     let e = m.add_refuge(Band::Everyday).unwrap();
     add_path(m, e, &[alice], PathKind::Multisig);
     add_path(m, v, &[bob], PathKind::PrimaryHeir);
+    // Carol, Dan and Eve are on paths (gate item 9): in a refuge of their own.
+    let x = m.add_refuge(Band::Middle).unwrap();
+    add_path(m, x, &[w.carol, w.dan, w.eve], PathKind::Multisig);
     let text = "Alice is on no spending path of this refuge: once it is funded, Alice can never spend it or take it back.";
     assert_eq!(m.refuge_warnings(v), [text]);
     // The warned refuge's parts: Name, Paths, Warnings, the add button, Remove.
@@ -2581,15 +2624,41 @@ fn gate_text(m: &CreateModel) -> Option<String> {
 
 /// Whether `api::create` refuses the model's request with its work-limit line.
 fn mr_too_many(m: &CreateModel) -> bool {
+    const W: [&str; 7] = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"];
     let mut r = m.mint_request(G4_TIP);
-    r.keys = KeyRequest::default();
+    let seeds = m.seat_seeds();
+    let mut first = Vec::new();
+    for sd in &seeds {
+        if !first.contains(sd) {
+            first.push(*sd);
+        }
+    }
+    let wallet = |sd| W[first.iter().position(|x| *x == sd).unwrap() % 7];
+    r.keys = KeyRequest {
+        keys: seeds
+            .iter()
+            .enumerate()
+            .map(|(s, sd)| menu_records::record(wallet(*sd), s as u32).to_owned())
+            .collect(),
+        ..KeyRequest::default()
+    };
     let file = r.shapes.clone();
     let mut io = ScriptedIo::new("");
     let o = mr_api::create(r, mr_api::Network::Signet, &mut io);
     if let Some(f) = file {
         let _ = std::fs::remove_file(f);
     }
-    o.stderr().contains("more than 4,096 spending paths")
+    let e = o.stderr().to_string();
+    if e.contains("more than 4,096 spending paths") {
+        return true;
+    }
+    assert!(
+        o.code() == 0
+            || e.contains("equal master fingerprints need one letter")
+            || e.contains("alone spends after"),
+        "mr refused before its path check: {e}"
+    );
+    false
 }
 
 /// `n` Co-signers named P1.. and a Vault holding one Decaying multisig of the
@@ -2695,10 +2764,10 @@ fn s4_refuges_gate_order() {
     let _ = t;
     let g = gate_text(m).unwrap();
     assert_eq!(g, "Alice is on no spending path: add them to one.");
+    gate_limit_legs();
 }
 
-#[test]
-fn s4_refuges_gate_limits() {
+fn gate_limit_legs() {
     // Item 10: 17 seeds, with and without an emergency key path.
     let (mut m, a) = alice_only();
     let v = m.add_refuge(Band::Vault).unwrap();
@@ -2756,6 +2825,38 @@ fn s4_refuges_gate_limits() {
         "Vault has more ways to sign than mr can check (over 4,096 spending paths). Give its Decaying multisig fewer people or fewer keys at first, or use a Multisig instead."
     );
     assert!(m.refuges_gate_items().iter().all(|i| i.n != 12) == false);
+    // With a Blocks after Mint Not before (the gate's height 0 against mr at the tip).
+    for (n, k0) in [(8usize, 8u32), (8, 7)] {
+        let mut m = decaying_world(n, k0, 1);
+        let v = m.refuges()[0];
+        let p = m.paths(v)[0];
+        m.set_nb_on(p, true);
+        m.set_field(p, Field::NotBefore, "100");
+        let ours = m.refuges_gate_items().iter().any(|i| i.n == 12);
+        println!(
+            "NBLEG n={n} k0={k0} ours={ours} t={}",
+            m.template_text(v, G4_TIP)
+        );
+        assert_eq!(ours, mr_too_many(&m), "nb {n} {k0}");
+    }
+    // Two Decaying multisigs in one refuge: the whole template counts.
+    for (a, b, want) in [(8usize, 7u32, true), (7, 7, false)] {
+        let (mut m, al) = alice_only();
+        let mut who = vec![al];
+        for i in 1..a {
+            who.push(person(&mut m, &format!("P{i}"), &[Role::Cosigner]));
+        }
+        let v = m.add_refuge(Band::Vault).unwrap();
+        for (n, k0, w) in [(a, b, "1000"), (7, 7, "2000")] {
+            let p = add_path(&mut m, v, &who[..n], PathKind::Decaying);
+            m.set_path_keys(p, k0);
+            m.set_path_keys_after(p, 1);
+            m.set_field(p, Field::DecayWait, w);
+        }
+        let ours = m.refuges_gate_items().iter().any(|i| i.n == 12);
+        assert_eq!(ours, want, "two multisigs {a}");
+        assert_eq!(ours, mr_too_many(&m), "two multisigs {a}");
+    }
     assert!(
         decaying_world(9, 5, 1)
             .refuges_gate_items()

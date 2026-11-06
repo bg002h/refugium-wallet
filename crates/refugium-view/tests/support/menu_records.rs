@@ -1,12 +1,12 @@
 //! The key records of the S4 build's tests: the signet test wallets bacon,
 //! flag, gas, slice, summer, they and zebra (the 24-word phrase of one
-//! repeated word) at `m/270028'/1'/<j>'` for j = 0 to 11, each derived with
+//! repeated word) at `m/270028'/1'/<j>'` for j = 0 to 14, each derived with
 //! `mnemonic convert` as `scripts/s4-spec-gate.sh` derives them. The gate
 //! (`scripts/plan-w14s2-s4-gate.sh`, part 4) recomputes every entry.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-/// (word, j, record): 84 entries.
-pub const RECORDS: [(&str, u32, &str); 84] = [
+/// (word, j, record): 105 entries.
+pub const RECORDS: [(&str, u32, &str); 105] = [
     (
         "bacon",
         0,
@@ -66,6 +66,21 @@ pub const RECORDS: [(&str, u32, &str); 84] = [
         "bacon",
         11,
         "@11=[9a6a2580/270028'/1'/11']tpubDCCa6we38HRm2xj3VGnmPPAA6paDXbKP32MamKLR1ng6ji2iWAg3c7NnC9bbLG7MsNMM8eQXa38JxfDmbusovFmr9yrHu1kV8r1hPMhueEw",
+    ),
+    (
+        "bacon",
+        12,
+        "@12=[9a6a2580/270028'/1'/12']tpubDCCa6we38HRm6jpRjQLcCs84PmmCZwLPWjSXHqsKNvHppmP9Si3qmwwwLAcxdNs8qCYU1xmtHQGfRUySBCiY1TqnJ4BjwWW7NoLLDshyvWJ",
+    ),
+    (
+        "bacon",
+        13,
+        "@13=[9a6a2580/270028'/1'/13']tpubDCCa6we38HRm85HfSsRFAqPTyxLudE3bMPB4BRF2zsFDu4kXcJ7BBGyDz19X8KtFkA5eDNE4hqn3D1DMuHDZPV7egQC46gXmPq9ai4AebCG",
+    ),
+    (
+        "bacon",
+        14,
+        "@14=[9a6a2580/270028'/1'/14']tpubDCCa6we38HRm9qJ25stNm1GvijQ2QbzKYhYme6U6z28N3iBGf6GfbzihaiRSsg6ScpzELV2Vv2EVUN1fJd3L6xe7AmXKTe8R5ummPMhh3TC",
     ),
     (
         "flag",
@@ -128,6 +143,21 @@ pub const RECORDS: [(&str, u32, &str); 84] = [
         "@11=[8c7e2500/270028'/1'/11']tpubDCMDpeEUw9snguwGtorAgLukripGma6PT5SYpZUcmSqtvT9xW3i9wVUPC66AGdf5CD1hVHTkxv7ruLcTp7pkboVRKRWA4BM1XnwJFkEQdrS",
     ),
     (
+        "flag",
+        12,
+        "@12=[8c7e2500/270028'/1'/12']tpubDCMDpeEUw9snkMZ1H1cmB9cqjUYceDpcBWChg4U7oKoBjDybCFWsN9LkRcRBYzTbMxExngdzRiQyqrHf5gWXj299CXf4xKHuchAt7awYojb",
+    ),
+    (
+        "flag",
+        13,
+        "@13=[8c7e2500/270028'/1'/13']tpubDCMDpeEUw9snmPiibyQdPbDwHpNxECXWE3eEgB6oBFCa78cwrtzhy73gFG9sQrrRwxRi1YvTroxJ8pbjudm49PJDRrViCthhhXN49fM317Z",
+    ),
+    (
+        "flag",
+        14,
+        "@14=[8c7e2500/270028'/1'/14']tpubDCMDpeEUw9snpUKA7y2cThUZmtYatGTnLkG6t5joVA2C2eu89qxwtXyB5iLJ5au8JkKh3VXoNrwWWqcK99jXDxbsDsxDdQgvrtuKfMvbWZL",
+    ),
+    (
         "gas",
         0,
         "@0=[0586b1ce/270028'/1'/0']tpubDDQahmSW66KtmpwaJbeuMUupcBF7eyiNim7xomHTLdj3RmdeNXPmaCSfqrm1NKWV5CanYmN2XF4jbs7FUKugmRqdwvVLEYu7B7RfdKfjqNb",
@@ -186,6 +216,21 @@ pub const RECORDS: [(&str, u32, &str); 84] = [
         "gas",
         11,
         "@11=[0586b1ce/270028'/1'/11']tpubDDQahmSW66KuGgqtqRcnMzySPsgU4Dwhv4sKP7TNGJuPf5Cf5mJWSGHBe4V6nhqkmjbRBYonQ3JNyxRJjPPwJvxqPtQUyS8FXaYRntQkGn1",
+    ),
+    (
+        "gas",
+        12,
+        "@12=[0586b1ce/270028'/1'/12']tpubDDQahmSW66KuJFW9Ac8abqyAD4yViVK9aVwriXRTS3ydgNo66VXnKzfqMmi4m1qLp2D5gTEC9uzfKX3ffrGtVuFN4ST192HYP2WndtffUaT",
+    ),
+    (
+        "gas",
+        13,
+        "@13=[0586b1ce/270028'/1'/13']tpubDDQahmSW66KuMayQ35XULC6sXDsPatnFnhE2UTStSqmEytHstz6Q2oVHrnc6wMCYG8cR9pzneoYNymMhgfx25eEh4dGBsyUxX2m3uEhiPwJ",
+    ),
+    (
+        "gas",
+        14,
+        "@14=[0586b1ce/270028'/1'/14']tpubDDQahmSW66KuPzXJQQ6WdQWmT7hWK2iQymJ4THESSBmFZjeAeG8N9Ep5thtwK5BXvvV9g6cgo6EthuqN47hsUvmKh7tLTjtZaynXw42h9Vb",
     ),
     (
         "slice",
@@ -248,6 +293,21 @@ pub const RECORDS: [(&str, u32, &str); 84] = [
         "@11=[51309bcd/270028'/1'/11']tpubDC7iuLZUr5TS4W4FgP4gLVex8YuuRct3aEdPgSRwRwtT73XZP65Qd8kV7CvRaoppG8u97sXzjTeDygubmKgYT36nNqaHCEWtBWzTqAm2DCf",
     ),
     (
+        "slice",
+        12,
+        "@12=[51309bcd/270028'/1'/12']tpubDC7iuLZUr5TS5RXU2fKmLJQAQuW6ZnDHC1kKaXnj59XNHFCYPvr6Q7R7378MBdb9kErpw4ZH5TsQ9rMVq1H2S3HJ963ezoyta3TGUWssDYh",
+    ),
+    (
+        "slice",
+        13,
+        "@13=[51309bcd/270028'/1'/13']tpubDC7iuLZUr5TS8EerWiqNgQpSFeZawmzQ3ZMGMhwj1zDnfb5onz18HQbDpfv1UwHm18rJxFUwms1Qa3Gc8hoFhkpQhLoTa1MXBNKJLXRYNi5",
+    ),
+    (
+        "slice",
+        14,
+        "@14=[51309bcd/270028'/1'/14']tpubDC7iuLZUr5TSBm6HFsEZBLEwpYUZFVFecKrVPMfzZy3s8kWrsKhRaBBmxsggvDqckySWDFUxTzsTJ7YH1CCX41bnHqPazDLEryGKRhJ7BpF",
+    ),
+    (
         "summer",
         0,
         "@0=[cf2e083d/270028'/1'/0']tpubDCGxiMtmo14V8B2nr4swJ6iJ7j51z5BREfyGL74vMd5pwXxvkSxv6fpFqZkbmXKGpSwkXu5azakR7tWta2tCCndrFi4dA1fRXe5JLeEMxDE",
@@ -306,6 +366,21 @@ pub const RECORDS: [(&str, u32, &str); 84] = [
         "summer",
         11,
         "@11=[cf2e083d/270028'/1'/11']tpubDCGxiMtmo14VbJxGwC2PGTJ2NXsQYxVxMXhBQxkUnJmoHtpzBhWcXTVnZcGPnqkkehuvRreVTCpwjVo1tv5r3VgmqCBMhBkKNzWbZkfaCuw",
+    ),
+    (
+        "summer",
+        12,
+        "@12=[cf2e083d/270028'/1'/12']tpubDCGxiMtmo14VeWNM2Fbo7B84Wep5osbcQRgBB6YsCun1y51papUzi9YwmH7vxftPpLxZhoEzMxhfKHRABYf7iduFp4bzn4jEJRxGZdhK69s",
+    ),
+    (
+        "summer",
+        13,
+        "@13=[cf2e083d/270028'/1'/13']tpubDCGxiMtmo14VfsaTrbYBm7yEYcoCo9whffdJJPUWa6kvnrzKtWGUj3KfYbNYXNSGuChH9R2MmPuS1FJzyGZTqioZZWLQAL896PtV8UH6Yuq",
+    ),
+    (
+        "summer",
+        14,
+        "@14=[cf2e083d/270028'/1'/14']tpubDCGxiMtmo14Vi2jpDZisnZA93zQ4Xia8eT5M7dSc6MXKqA1LqPXZ56BSuQJwaSSKoyQnUCLUQ2MNvL9aUSd9hYeWjSEtHyith9L4uPE3QQE",
     ),
     (
         "they",
@@ -368,6 +443,21 @@ pub const RECORDS: [(&str, u32, &str); 84] = [
         "@11=[03791ad1/270028'/1'/11']tpubDDiEVoavHRPTKa4w37FcwuU2Kwy2UgKrFd7xKbHvFNYnVsLWRUbpNErbXEE6cQ2RfFhziTtYqedycb9DAj6AwBJcfnjZzGUHYz2nizUdyU7",
     ),
     (
+        "they",
+        12,
+        "@12=[03791ad1/270028'/1'/12']tpubDDiEVoavHRPTPd8Ep5Ld46C5PJNHn6kKkVisg6sdQYz2wDaJZ5dhMqHcUeP2PAXy8AdJShPL95gEgFsX1CjptxTcgeoP5M7wi14pWhJMPnJ",
+    ),
+    (
+        "they",
+        13,
+        "@13=[03791ad1/270028'/1'/13']tpubDDiEVoavHRPTRBGQWWZWMUE2KUzwCkuG8GKw5wErPk3aEteEDjwbjQYKSFXa1ais7bxUbSzMKK2JfhfeQLQg9MQDDbKaeHVbGe671j7HLWz",
+    ),
+    (
+        "they",
+        14,
+        "@14=[03791ad1/270028'/1'/14']tpubDDiEVoavHRPTT97MoGZv8ooHpZZnYuzbHhesFobRKMjpSNjJXV3oJxseokHZ1SqD7DUq3LbSWyBywVMQ63EXe8osxCnGT9KrXNFwKLCyrsn",
+    ),
+    (
         "zebra",
         0,
         "@0=[5d388376/270028'/1'/0']tpubDCNt3mHoq5qgTL1WXabjSnQmZyR8xGicQWcUDpc5w5WmMNQ1NELeeMRGLHFsm7i26XydSrqszWSnLDbWb5D6y3gWLXM1U2xaspqY7w2dnZj",
@@ -426,6 +516,21 @@ pub const RECORDS: [(&str, u32, &str); 84] = [
         "zebra",
         11,
         "@11=[5d388376/270028'/1'/11']tpubDCNt3mHoq5qgy1hG4RqEp11ZSwh3pZerCwNUAp6uMZydDv8TC1oEU4zeDCiDkKQJ6bqBUJnasX9d2kYvVQRNcYK9Yidc3nzyFDumj9Rpi2T",
+    ),
+    (
+        "zebra",
+        12,
+        "@12=[5d388376/270028'/1'/12']tpubDCNt3mHoq5qgz7VwSHC5byhTLtY2r2jhCh3zyNTWFgyjS9RgZP5WjpBN2y54V6pesaR9zVhoS23m8N2fFSFzfSeFdGrfGutkyweT9RG5MP8",
+    ),
+    (
+        "zebra",
+        13,
+        "@13=[5d388376/270028'/1'/13']tpubDCNt3mHoq5qh3yjSyov2t9tn9jzYyU5UvZaTNV3BBWy8j5oFE8JH43jL8FnVTmLK7ygQkF5ehY6FEhx45vGRMA58gihfNY2oZio9qaixCf4",
+    ),
+    (
+        "zebra",
+        14,
+        "@14=[5d388376/270028'/1'/14']tpubDCNt3mHoq5qh6KYUtR8Z7WGQZQQQQp6QFwmdqjB9bWtf5WiooDkp925MZ44UPKH3h1xTNdXdSYcMfgJUCg3pM4xh3KsVjVScioHJ1fKzfxi",
     ),
 ];
 
