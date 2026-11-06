@@ -1163,17 +1163,19 @@ fn wire_plane(app: &AppWindow, ctl: &Shared) {
     b.on_set_path_keys(move |p, after, k| {
         act(&w, &c, |m| {
             let k = u32::try_from(k).unwrap_or(0);
-            if after == 0 {
-                m.set_path_keys(path_id(p), k);
-            } else {
-                m.set_path_keys_after(path_id(p), k);
+            match after {
+                0 => m.set_path_keys(path_id(p), k),
+                1 => m.set_path_keys_after(path_id(p), k),
+                _ => {}
             }
         });
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_set_path_unit(move |p, u| {
-        act(&w, &c, |m| {
-            m.set_path_unit(path_id(p), if u == 1 { Unit::Days } else { Unit::Blocks });
+        act(&w, &c, |m| match u {
+            0 => m.set_path_unit(path_id(p), Unit::Blocks),
+            1 => m.set_path_unit(path_id(p), Unit::Days),
+            _ => {}
         });
     });
     let (c, w) = (ctl.clone(), app.as_weak());
@@ -1182,7 +1184,8 @@ fn wire_plane(app: &AppWindow, ctl: &Shared) {
             let f = match f {
                 0 => Field::DecayWait,
                 1 => Field::Wait,
-                _ => Field::NotBefore,
+                2 => Field::NotBefore,
+                _ => return,
             };
             m.set_field(path_id(p), f, &t);
         });
@@ -1193,15 +1196,10 @@ fn wire_plane(app: &AppWindow, ctl: &Shared) {
     b.on_set_nb_on(move |p, on| act(&w, &c, |m| m.set_nb_on(path_id(p), on)));
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_set_nb_mode(move |p, mode| {
-        act(&w, &c, |m| {
-            m.set_nb_mode(
-                path_id(p),
-                if mode == 1 {
-                    NbMode::Date
-                } else {
-                    NbMode::Blocks
-                },
-            );
+        act(&w, &c, |m| match mode {
+            0 => m.set_nb_mode(path_id(p), NbMode::Blocks),
+            1 => m.set_nb_mode(path_id(p), NbMode::Date),
+            _ => {}
         });
     });
 }

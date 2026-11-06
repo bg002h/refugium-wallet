@@ -2346,7 +2346,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-choices11-code
 
 - Tier: S4 plan G8 rows; mr-gui plane page
-- Status: owed-to-build
+- Status: closed (GREEN G8 out-of-range arms; clippy exit 0)
 - Owning phase: S4 build (round o or next; before GREEN G8)
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-11.md` Q1-Q2, folded as its exact Edits 1-7
 - Owed: `sync_bands` in place of the fresh `bands` model per redraw, with the plan's focus legs in `s4_plane_on_screen` and `s4_editor_on_screen` (RED "1" for "12", then GREEN, two mutants seen failing); the picker's "About <type>" buttons and their leg (RED `the screen does not show "About Primary heir"`, three mutants); `CrEdPart.field-label` with "Not before (date)" under Date (UTC) and its leg; the step 3 callbacks' coded ints outside their range changing nothing (`set-path-keys`, `set-path-unit`, `set-path-field`, `set-nb-mode`; unreachable from the page, so no row). Closed by GREEN G8.
