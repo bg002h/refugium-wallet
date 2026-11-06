@@ -578,7 +578,10 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
   `set-seed-letter(int, string)` (seed k from 1 in `build_seeds` order, a letter "A" to "P";
   any other k or text changes nothing), and `bmo`. `toggle-person-role(int, string)` is the
   same action as choices-8's `tick-role(int, int, bool)` and is replaced by it, not kept beside
-  it: the box sends its row's id, its index in `Role::ALL` and `!selected`.
+  it: the box sends its row's id, its index in `Role::ALL` and `!selected`; a role index
+  outside 0 to 3 changes nothing. Step 2's texts reach the page as bridge properties set from
+  the menu consts, as `people-instruction` and `add-person-label` are: `roles-label` from
+  `menu::ROLES_LABEL` (architect s4-build-choices-10 Q1).
 - `s4_plane_on_screen`: "Remove refuge" is found by its spoken name, `remove_refuge_spoken`
   ("Remove Everyday"), not by "Remove refuge" (architect s4-build-choices-8 Q1).
 
