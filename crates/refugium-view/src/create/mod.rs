@@ -1737,7 +1737,7 @@ impl CreateModel {
     /// Set a refuge's Slot table (Advanced's pills none and classic).
     pub fn set_refuge_classic(&mut self, r: menu::RefugeId, on: bool) {
         if self.plane.set_classic(r, on) {
-            self.changed(true);
+            self.plane_changed();
         }
     }
 

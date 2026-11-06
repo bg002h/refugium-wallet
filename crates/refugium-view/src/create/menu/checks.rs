@@ -16,7 +16,8 @@ use crate::dashboard::format::wait_text;
 pub const MAX_SEEDS: usize = 16;
 /// The most seats one card holds (S4-6 item 13).
 pub const MAX_SEATS: usize = 32;
-/// mr's work limit, checked by `mr_codec::cost::path_limit` (S4-6 item 12).
+/// The height items 11 and 12 build their blocks and templates at; neither the
+/// equality nor the path count depends on it (S4-6 item 12, architect s4-build-choices-4 Q3).
 const GATE_HEIGHT: u64 = 0;
 
 /// One phase of a path (S4-6 Warning A): its seeds, keys needed, wait (in
@@ -190,7 +191,7 @@ impl Item {
     /// Whether the item shows at the top of the plane (S4-6): items 9, 10, 11
     /// and 13 do; the rest show under the refuge or path they name.
     pub fn at_top(&self) -> bool {
-        self.refuge.is_none()
+        matches!(self.n, 9 | 10 | 11 | 13)
     }
 }
 
