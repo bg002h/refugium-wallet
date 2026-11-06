@@ -2262,3 +2262,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S4 build (fix inline when met)
 - Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` N-1.
 - Printed RED command (plan 241) lacks `--no-fail-fast`, which the gate has. Add it.
+
+## s4-build-stop1-n1-checker-ok-after-fail
+
+- Tier: S4 plan tooling (`scripts/plan-w14s2-s4-check.py`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met)
+- Source: `coordinator/design/agent-reports/architect-s4-build-stop-1.md` Nit.
+- The checker prints its "8 existing tests named" ok line even after that check fails; the overall RESULT still fails. Print ok only on pass.

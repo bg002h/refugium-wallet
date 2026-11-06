@@ -48,14 +48,14 @@ Each group is a RED commit (stubs of the group's public items, with `unimplement
 plus the tests, plus any rewrites of existing tests the group changes) and a GREEN commit
 (bodies, the Slint or text edits the group needs, the FOLLOWUPS lines it closes). A RED commit
 must show every named row failing, and nothing else newly failing, with the printed command.
-Commit shapes: `RED <id>: <title>` and `GREEN <id>: <title>`; goldens in their own commit.
+Commit shapes: `RED <id>: <title>` and `GREEN <id>: <title>`.
 
 | Id | Step | Rows built |
 |---|---|---|
 | P | optional policy commit (see below) | none |
 | S0 | pin bump: `mr-codec` rev to 93643997723a42eff286ae28d7022a8ab4c6cee2 | gate part "pin" |
 | S1 | spec text edits E1 to E11 (table below) and FOLLOWUPS dispositions | gate part "spec edits" |
-| G1 | entry, rail, bar, intros, step 1 card | 3 view rows, 6 existing view tests, 3 existing gui tests, 3 goldens |
+| G1 | entry, rail, bar, intros, step 1 card | 3 view rows, 6 existing view tests, 2 existing gui tests |
 | G2 | people and roles | 3 view rows |
 | G3a | refuge containers and names | 1 view row |
 | G3b | paths: picker, types, defaults, editor, summaries | 10 view rows |
@@ -250,15 +250,15 @@ unmodified code): view `create_round::create_step1_guided_presets` (four cards i
 (the Build my own card's lines), `create_step1_change_clears_shown` and
 `create_keys_cleared_on_step1_change` (an entry switch clears key fields; Preset to Build my own
 with a pasted key, then back), `create_page_heads` (step 1's new shared intro); gui
-`create_round_behaviour::create_step1_cards_on_screen`, `create_step1_cards_per_row`,
-`wizard_behaviour::picking_a_preset_selects_it_and_shows_its_own_notes` (four radio members).
-Goldens `screenshots::screens_match_their_goldens_at_scale_1`, `screenshots::screens_match_their_goldens_at_scale_1_5` and `screenshots::screens_match_their_goldens_at_scale_2` change.
-The goldens are not RED rows: they pass at RED G1 and fail at GREEN G1 once the step 1 card
-changes. After GREEN G1, run `REFUGIUM_UPDATE_GOLDENS=1 cargo nextest run --locked -p mr-gui --test screenshots -j 8`,
-then `git status --short crates/mr-gui/tests/goldens`. Commit only the files that command lists
-in a separate commit "goldens: step 1 fourth card", listing each file. Expected: some or all of
-the 12 files of `wizard-create-mainnet` and `wizard-step1-*` (step 1 is drawn there); any other
-file listed is a STOP. Then run the same command without the variable; it must give `3 tests run: 3 passed`.
+`create_round_behaviour::create_step1_cards_on_screen` (four cards drawn, each a radio button)
+and `create_step1_cards_per_row` (four cards wrap by the same rule). The stand-in wizard
+(`WizardBridge`, `Route::CreateWizard`) gets no fourth card, so
+`wizard_behaviour::picking_a_preset_selects_it_and_shows_its_own_notes` does not change. No
+golden draws the Create round (the `SHOTS` lists of `src/screenshot.rs`, `src/wizard.rs` and
+`src/dashboard.rs` open no `Route::CreateSetup`), so the goldens do not change. After GREEN G1,
+`cargo nextest run --locked -p mr-gui --test screenshots -j 8` must give `3 tests run: 3 passed`
+and `git status --short crates/mr-gui/tests/goldens` must list nothing. A golden failure or
+any listed file is a STOP.
 `create_round::create_texts_are_the_specs` (not `wizard_texts::spec_texts_are_verbatim`, which
 never reads `PAGE_INTROS`) is not on S4-12's list but checks every `create::WALK2_SPEC` text
 against SPEC_ui: the new `PAGE_INTROS[0]` must be in SPEC_ui in the same GREEN, and no new S4
@@ -495,7 +495,7 @@ while `static` gives 0.
 `red <group>` (the group's rows exist and all fail), `green` (everything, below). Parts:
 
 1. Plan checks (`scripts/plan-w14s2-s4-check.py`): row index equals S4-12's new tests plus the
-   `s4p_` rows, no row twice; the 12 existing tests equal S4-12's table; FILTER counts; the
+   `s4p_` rows, no row twice; the 8 existing tests equal S4-12's table; FILTER counts; the
    coverage map is complete; every `s4-spec-*` follow-up has a disposition here; the three
    `s4-build-*` lines exist; the E1 to E11 old and new texts (before S1: old present; after: new
    present once, old gone); the mutant models on the numeric rows.
@@ -508,7 +508,7 @@ while `static` gives 0.
    for each FILTER gives its count (the count is shown on the built `create_round` binary: 2 of 2
    existing names, and 1 when one name is missing); the support records equal `mnemonic convert`;
    the manual grep.
-5. Run (green mode): each group's filter passes, 42 and 5; the 12 existing tests pass; full CI as
+5. Run (green mode): each group's filter passes, 42 and 5; the 8 existing tests pass; full CI as
    RULES "Builds and tests" says: `cargo fmt --all --check`; `cargo nextest run --locked
    --workspace --all-targets --no-fail-fast -j 8`; `cargo test --locked --workspace --doc`;
    `cargo clippy --locked --workspace --all-targets -- -D warnings` and with `--target
@@ -518,8 +518,8 @@ while `static` gives 0.
    gate's `--self-test`.
 
 **Does not cover:** whether a row's expected text is what the spec means beyond the quoted
-texts; screen layout, wording as drawn, spoken text and styling (only the build's reviewer and
-the goldens); the xvfb job and the real-window tests (`scripts/xvfb-tests.sh` needs Xvfb; run on
+texts; screen layout, wording as drawn, spoken text and styling (only the build's reviewer; no
+golden draws the Create round); the xvfb job and the real-window tests (`scripts/xvfb-tests.sh` needs Xvfb; run on
 CI), the regtest job and the Windows job (CI on the head); the planted-mutant runs at each GREEN
 (the report lists them; the gate shows only the numeric models); the parked follow-ups; the
 Preset flow beyond the existing tests.

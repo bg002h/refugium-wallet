@@ -5,7 +5,7 @@
 #   static        parts 1 to 3: plan checks, the spec gate (+ its self-test), red proofs
 #   build         part 4: pin, the per-group nextest list counts, support records, manual grep
 #   red <group>   the group's rows exist and ALL fail (a RED commit's proof); group = G1..G8
-#   green         static + build + part 5 (each group passes, the 12 existing tests, full CI)
+#   green         static + build + part 5 (each group passes, the 8 existing tests, full CI)
 #
 # Environment (required; the values are in the plan's "Gates" section):
 #   PLAN SPEC COV FOLLOWUPS   the plan, the spec, the coverage TSV and the follow-ups file
@@ -151,8 +151,8 @@ part_run() {
   local g; for g in G1 G2 G3a G3b G3c G4 G5 G6 G7 G8; do run_group $g green; done
   cargo nextest run --locked -p refugium-view --test create_round -E 'test(=create_step1_guided_presets) | test(=create_step1_advanced_choices) | test(=step1_preset_cards) | test(=create_step1_change_clears_shown) | test(=create_keys_cleared_on_step1_change) | test(=create_page_heads)' > "$out/existing-view.txt" 2>&1
   grep -q '6 tests run: 6 passed' "$out/existing-view.txt" && good "6 existing view tests pass" || bad "existing view tests"
-  cargo nextest run --locked -p mr-gui -E 'test(=create_step1_cards_on_screen) | test(=create_step1_cards_per_row) | test(=picking_a_preset_selects_it_and_shows_its_own_notes) | test(=screens_match_their_goldens_at_scale_1) | test(=screens_match_their_goldens_at_scale_1_5) | test(=screens_match_their_goldens_at_scale_2)' > "$out/existing-gui.txt" 2>&1
-  grep -q '6 tests run: 6 passed' "$out/existing-gui.txt" && good "6 existing gui tests pass" || bad "existing gui tests"
+  cargo nextest run --locked -p mr-gui -E 'test(=create_step1_cards_on_screen) | test(=create_step1_cards_per_row)' > "$out/existing-gui.txt" 2>&1
+  grep -q '2 tests run: 2 passed' "$out/existing-gui.txt" && good "2 existing gui tests pass" || bad "existing gui tests"
   echo "== full CI (RULES: Builds and tests)"
   step() { local l=$1; shift; "$@" > "$out/ci-$l.txt" 2>&1 && good "ci: $l" || bad "ci: $l (see $out/ci-$l.txt)"; }
   step fmt cargo fmt --all --check

@@ -1279,7 +1279,9 @@ exit 0
 
 **Existing tests that change** (the preset entry's text is unchanged but for step 1's
 shared intro (S4-1), so only step 1's card count, its intro and the rail's entry switch
-move them; the gate checks each name exists):
+move them; the gate checks each name exists). The stand-in wizard (`WizardBridge`,
+`Route::CreateWizard`) is not the Create round and gets no fourth card, so its tests do not
+change, and neither do the screenshot goldens, which draw no Create round screen:
 
 | Test | Why |
 |---|---|
@@ -1291,10 +1293,6 @@ move them; the gate checks each name exists):
 | refugium-view create_round::create_page_heads | step 1's shared intro |
 | mr-gui create_round_behaviour::create_step1_cards_on_screen | four cards drawn |
 | mr-gui create_round_behaviour::create_step1_cards_per_row | four cards wrap by the same rule |
-| mr-gui wizard_behaviour::picking_a_preset_selects_it_and_shows_its_own_notes | the radio group has four members |
-| mr-gui screenshots::screens_match_their_goldens_at_scale_1 | step 1's golden |
-| mr-gui screenshots::screens_match_their_goldens_at_scale_1_5 | step 1's golden |
-| mr-gui screenshots::screens_match_their_goldens_at_scale_2 | step 1's golden |
 
 **New tests** (TRACE row names; refugium-view `tests/create_menu.rs` unless marked
 mr-gui `tests/create_menu_behaviour.rs`). Each is RED before its build step, failing
