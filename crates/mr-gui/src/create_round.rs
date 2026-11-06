@@ -28,8 +28,8 @@ use crate::round_fields::panel_view;
 use crate::ui::RoundBridge;
 use crate::ui::{
     AppWindow, CrCardLine, CrChoice, CrConsent, CrFirstWord, CrGlanceRow, CrKit, CrLetter,
-    CrPreset, CrRail, CrRow, CrSeat, CrSeedChoice, CrSummaryRow, CrTile, CrWarning, CreateBridge,
-    PanelView,
+    CrPerson, CrPreset, CrRail, CrRow, CrSeat, CrSeedChoice, CrSummaryRow, CrTile, CrWarning,
+    CreateBridge, PanelView,
 };
 use crate::{diag, worker};
 
@@ -59,6 +59,7 @@ struct Ctl {
     path_tx: Sender<PathDone>,
     path_rx: Receiver<PathDone>,
     rows: Rc<VecModel<CrRow>>,
+    people: Rc<VecModel<CrPerson>>,
     seats: Rc<VecModel<CrSeat>>,
     drawn: Shownd,
 }
@@ -90,6 +91,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     let (mint_tx, mint_rx) = channel();
     let (path_tx, path_rx) = channel();
     let rows = Rc::new(VecModel::default());
+    let people = Rc::new(VecModel::default());
     let seats = Rc::new(VecModel::default());
     let ctl: Shared = Rc::new(RefCell::new(Ctl {
         model: CreateModel::new(),
@@ -106,11 +108,13 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         path_tx,
         path_rx,
         rows: rows.clone(),
+        people: people.clone(),
         seats: seats.clone(),
         drawn: Shownd::default(),
     }));
     let b = app.global::<CreateBridge>();
     b.set_rows(ModelRc::from(rows));
+    b.set_people(ModelRc::from(people));
     b.set_seats(ModelRc::from(seats));
     set_texts(&b);
 
@@ -213,6 +217,62 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         }
         if let (Some(id), Some(mode)) = (row_id(id), heir_card(&mode)) {
             c.borrow_mut().model.set_heir_card(id, mode);
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_add_person(move || {
+        if !editable(&c) {
+            redraw(&w, &c);
+            return -1;
+        }
+        let id = c.borrow_mut().model.add_person();
+        redraw(&w, &c);
+        i32::try_from(id.0).unwrap_or(i32::MAX)
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_remove_person(move |id| {
+        if !editable(&c) {
+            redraw(&w, &c);
+            return;
+        }
+        if let Some(id) = row_id(id) {
+            c.borrow_mut().model.remove_person(id);
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_toggle_person_role(move |id, role| {
+        if !editable(&c) {
+            redraw(&w, &c);
+            return;
+        }
+        if let (Some(id), Some(role)) = (row_id(id), Role::from_name(&role)) {
+            let mut ctl = c.borrow_mut();
+            let on = !ctl.model.person_roles(id).contains(&role);
+            ctl.model.tick_role(id, role, on);
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_person_name(move |id, name| {
+        if !editable(&c) {
+            redraw(&w, &c);
+            return;
+        }
+        if let Some(id) = row_id(id) {
+            c.borrow_mut().model.set_person_name(id, &name);
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_person_heir_card(move |id, mode| {
+        if !editable(&c) {
+            redraw(&w, &c);
+            return;
+        }
+        if let (Some(id), Some(mode)) = (row_id(id), heir_card(&mode)) {
+            c.borrow_mut().model.set_person_heir_card(id, mode);
         }
         redraw(&w, &c);
     });
@@ -640,6 +700,8 @@ fn strings<S: AsRef<str>>(v: &[S]) -> ModelRc<SharedString> {
 /// The texts set once.
 fn set_texts(b: &CreateBridge) {
     b.set_tip_note(create::TIP_NOTE.into());
+    b.set_people_instruction(create::menu::BMO_PEOPLE_INSTRUCTION.into());
+    b.set_add_person_label(create::menu::ADD_PERSON_LABEL.into());
     b.set_steps_reason(create::STEPS_6_TO_9_REASON.into());
     b.set_rail_note(create::RAIL_NOTE.into());
     b.set_key_record_text(create::KEY_RECORD_TEXT.into());
@@ -736,6 +798,78 @@ fn keep<T: Clone + PartialEq + 'static>(old: &ModelRc<T>, new: &ModelRc<T>) -> M
 fn strings_of(v: Vec<String>) -> ModelRc<SharedString> {
     let v: Vec<SharedString> = v.into_iter().map(SharedString::from).collect();
     ModelRc::new(VecModel::from(v))
+}
+
+/// Build my own's step 2 rows (S4-3).
+fn people_rows(model: &CreateModel) -> Vec<CrPerson> {
+    model
+        .people()
+        .into_iter()
+        .map(|id| {
+            let ticked = model.person_roles(id);
+            let roles: Vec<CrChoice> = Role::ALL
+                .iter()
+                .map(|r| CrChoice {
+                    label: r.label().into(),
+                    value: r.name().into(),
+                    selected: ticked.contains(r),
+                })
+                .collect();
+            let title = model.person_title(id);
+            let card = model.person_heir_card(id);
+            let modes: Vec<CrChoice> = model
+                .person_heir_pills(id)
+                .into_iter()
+                .map(|p| CrChoice {
+                    label: p.label.into(),
+                    value: match p.card {
+                        HeirCard::Sealed => "sealed".to_owned(),
+                        HeirCard::Open => "open".to_owned(),
+                        HeirCard::Executor(h) => format!("executor:{}", h.map_or(0, |h| h.0)),
+                    }
+                    .into(),
+                    selected: p.card == card,
+                })
+                .collect();
+            let mode_line = match card {
+                HeirCard::Sealed => create::SEALED_LINE.to_owned(),
+                HeirCard::Open => create::OPEN_LINE.to_owned(),
+                HeirCard::Executor(Some(h)) if model.people().contains(&h) => fill(
+                    create::EXECUTOR_LINE,
+                    &[("<that row's title>", &model.person_title(h))],
+                ),
+                HeirCard::Executor(_) => String::new(),
+            };
+            CrPerson {
+                id: i32::try_from(id.0).unwrap_or(i32::MAX),
+                remove_spoken: fill(create::REMOVE_SPOKEN, &[("<row title>", &title)]).into(),
+                title: title.into(),
+                roles: ModelRc::new(VecModel::from(roles)),
+                name: model.person_name(id).into(),
+                notices: strings_of(model.person_notices(id)),
+                is_heir: ticked.contains(&Role::Heir),
+                modes: ModelRc::new(VecModel::from(modes)),
+                mode_line: mode_line.into(),
+            }
+        })
+        .collect()
+}
+
+/// Step 2's people rows, synced in place as `sync_rows` does the presets'.
+fn sync_people(m: &VecModel<CrPerson>, want: Vec<CrPerson>) {
+    let want = want
+        .into_iter()
+        .enumerate()
+        .map(|(i, mut w)| {
+            if let Some(old) = m.row_data(i).filter(|o| o.id == w.id) {
+                w.roles = keep(&old.roles, &w.roles);
+                w.modes = keep(&old.modes, &w.modes);
+                w.notices = keep(&old.notices, &w.notices);
+            }
+            w
+        })
+        .collect();
+    sync(m, want);
 }
 
 fn rows(model: &CreateModel) -> Vec<CrRow> {
@@ -974,6 +1108,8 @@ fn refresh(app: &AppWindow, c: &Shared) {
             .collect();
         b.set_slot_tables(ModelRc::new(VecModel::from(slots)));
         sync_rows(&ctl.rows, rows(m));
+        b.set_bmo(m.entry() == create::Entry::BuildMyOwn);
+        sync_people(&ctl.people, people_rows(m));
         sync_seats(&ctl.seats, seats(m, node));
         // Step 2: the cleared-keys notice and the glance card (D24-E23).
         b.set_cleared_notice(m.cleared_notice().unwrap_or_default().into());

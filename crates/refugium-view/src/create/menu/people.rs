@@ -132,6 +132,11 @@ impl People {
         }
     }
 
+    /// The name as typed.
+    pub fn name(&self, id: RowId) -> String {
+        self.row(id).map_or_else(String::new, |r| r.name.clone())
+    }
+
     /// The row title: the name trimmed of outer spaces, else the first role's
     /// label (with its number, but for the Creator), else "New participant".
     pub fn title(&self, id: RowId) -> String {

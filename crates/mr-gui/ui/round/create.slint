@@ -73,6 +73,19 @@ export struct CrRow {
     modes: [CrChoice],
 }
 
+// One person row of Build my own's step 2 (S4-3).
+export struct CrPerson {
+    id: int,
+    title: string,
+    remove-spoken: string,
+    roles: [CrChoice],
+    name: string,
+    notices: [string],
+    is-heir: bool,
+    modes: [CrChoice],
+    mode-line: string,
+}
+
 // One seat: its letter (step 2) and its key field (step 3).
 export struct CrSeat {
     name: string,
@@ -165,12 +178,22 @@ export global CreateBridge {
     // refuge k and its path j, both from 1 in plane order. `add-person`
     // gives the new row's id.
     callback add-person() -> int;
+    callback remove-person(int);
+    // A role of a person's row: the row, then `Role::name`.
+    callback toggle-person-role(int, string);
+    callback set-person-name(int, string);
+    callback set-person-heir-card(int, string);
     callback press-offer(int);
     callback open-path-editor(int, int);
     // `set-seed-letter`: the seed k (from 1, S4-7's order) takes a letter.
     callback set-seed-letter(int, string);
     // The rail and the step shown.
     in property <[CrRail]> rail;
+    // Build my own is the entry (S4): steps 2 to 6 draw its pages.
+    in property <bool> bmo;
+    in property <[CrPerson]> people;
+    in property <string> people-instruction;
+    in property <string> add-person-label;
     in property <int> step: 1;
     // The step page's head (§8.3 "Each step's page"; D24-E18, D24-E21).
     in property <string> kicker;
@@ -918,6 +941,104 @@ component SeatPicker inherits VerticalLayout {
     }
     for r in root.seat.disabled-reasons: Muted { text: r; }
     if root.seat.seat-notice != "": create-gate-notice := SelectableNotice { text: root.seat.seat-notice; }
+}
+
+// Build my own's step 2 (S4-3): the People part alone. Each row: its title and
+// "Remove"; "Roles" and four checkboxes; "Name"; for an Heir, how the card is kept.
+component MenuPersonCard inherits Rectangle {
+    in property <CrPerson> person;
+    border-radius: 12px;
+    background: Theme.panel;
+    border-width: 1px;
+    border-color: Theme.line;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 8px;
+            RowTitle {
+                text: root.person.title;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            QuietButton {
+                label: "Remove";
+                spoken: root.person.remove-spoken;
+                enabled: CreateBridge.inputs-enabled;
+                reason: CreateBridge.inputs-reason;
+                clicked => { CreateBridge.remove-person(root.person.id); }
+            }
+        }
+        Muted { text: "Roles"; }
+        HorizontalLayout {
+            spacing: 24px;
+            alignment: start;
+            for r in root.person.roles: TickBox {
+                label: r.label;
+                checked: r.selected;
+                enabled: CreateBridge.inputs-enabled;
+                reason: CreateBridge.inputs-reason;
+                toggled => { CreateBridge.toggle-person-role(root.person.id, r.value); }
+            }
+        }
+        GuardedField {
+            label: "Name";
+            font-family: Theme.body;
+            enabled: CreateBridge.inputs-enabled;
+            text: root.person.name;
+            edited(t) => { CreateBridge.set-person-name(root.person.id, t); }
+        }
+        if root.person.is-heir: VerticalLayout {
+            spacing: 10px;
+            Muted { text: "How this heir's card is kept"; }
+            PillRow {
+                for m in root.person.modes: Pill {
+                    label: m.label;
+                    chosen: m.selected;
+                    enabled: CreateBridge.inputs-enabled;
+                    reason: CreateBridge.inputs-reason;
+                    picked => { CreateBridge.set-person-heir-card(root.person.id, m.value); }
+                }
+            }
+            if root.person.mode-line != "": Text {
+                text: root.person.mode-line;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+component MenuPeople inherits VerticalLayout {
+    StepHead {
+        kicker: CreateBridge.kicker;
+        kicker-spoken: CreateBridge.kicker-spoken;
+        title: CreateBridge.page-title;
+        intro: CreateBridge.page-intro;
+    }
+    VerticalLayout {
+        spacing: 18px;
+        if CreateBridge.cleared-notice != "": SelectableNotice { text: CreateBridge.cleared-notice; }
+        if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
+        Text {
+            text: CreateBridge.people-instruction;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        for p in CreateBridge.people: VerticalLayout {
+            spacing: 8px;
+            MenuPersonCard { person: p; }
+            for n in p.notices: SelectableNotice { text: n; }
+        }
+        HorizontalLayout {
+            alignment: start;
+            IceButton { label: CreateBridge.add-person-label; enabled: CreateBridge.inputs-enabled; clicked => { let id = CreateBridge.add-person(); } }
+        }
+    }
 }
 
 component Step2 inherits VerticalLayout {
@@ -1775,7 +1896,8 @@ export component CreateScreen inherits Rectangle {
                             padding: root.narrow ? 20px : 32px;
                             alignment: start;
                             if CreateBridge.step == 1: Step1 { }
-                            if CreateBridge.step == 2: Step2 { }
+                            if CreateBridge.step == 2 && !CreateBridge.bmo: Step2 { }
+                            if CreateBridge.step == 2 && CreateBridge.bmo: MenuPeople { }
                             if CreateBridge.step == 3: Step3 { }
                             if CreateBridge.step == 4: Step4 { }
                             if CreateBridge.step == 5: Step5 { }

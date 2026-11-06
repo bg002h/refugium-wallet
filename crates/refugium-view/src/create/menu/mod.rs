@@ -58,6 +58,10 @@ pub const BMO_PAGE_TITLES: [&str; 6] = [
 ];
 
 /// Step 2's intro (S4-2).
+/// Step 2's instruction (S4-3), in place of today's.
+pub const BMO_PEOPLE_INSTRUCTION: &str = "Add each person who will hold a key, starting with yourself. Tick their roles and type their name.";
+/// Step 2's "Add a person" button (S4-3).
+pub const ADD_PERSON_LABEL: &str = "Add a person";
 pub const BMO_INTRO_2: &str = "Add everyone who will hold a key, starting with yourself, and tick each one's roles. Names stay on this computer and never go on a card or plate.";
 
 /// Step 3's intro (S4-2).

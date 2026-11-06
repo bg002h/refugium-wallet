@@ -1034,6 +1034,11 @@ impl CreateModel {
         }
     }
 
+    /// A person's name as typed (S4-3).
+    pub fn person_name(&self, id: RowId) -> String {
+        self.people.name(id)
+    }
+
     /// A person's row title (S4-3 "Rows and titles").
     pub fn person_title(&self, id: RowId) -> String {
         self.people.title(id)
@@ -1047,6 +1052,11 @@ impl CreateModel {
     /// The amber notices under a person's row (gate items 2, 4, 5, 6).
     pub fn person_notices(&self, id: RowId) -> Vec<String> {
         self.people.notices(id)
+    }
+
+    /// An Heir row's chosen card mode (S4-3).
+    pub fn person_heir_card(&self, id: RowId) -> HeirCard {
+        self.people.heir_card(id)
     }
 
     /// The pills of "How this heir's card is kept" for an Heir row.
