@@ -2362,7 +2362,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-choices12-code
 
 - Tier: S4 plan G7 row `s4_minted_who_can_spend`; refugium-view `CreateModel::step5`
-- Status: owed-to-build
+- Status: closed (GREEN s4_minted_who_can_spend kit titles; mutants seen failing)
 - Owning phase: S4 build (round p or next; before G9's green gate)
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-12.md` Q1, folded as its exact Edits 1-2
 - Owed: Build my own's step 6 kit cards titled from step 2's people by role token, not from the preset's rows, with the plan leg in `s4_minted_who_can_spend` (RED `["Creator's kit", "Kit", "Kit"]`, then GREEN, one mutant seen failing). Closed by its GREEN commit.

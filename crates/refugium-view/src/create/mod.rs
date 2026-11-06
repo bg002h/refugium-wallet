@@ -3624,11 +3624,20 @@ impl CreateModel {
             _ => &[][..],
         };
         let ctx = kits::KitContext {
-            titles: self
-                .rows
-                .iter()
-                .filter_map(|r| self.token(r.id).map(|t| (t, self.row_title(r.id))))
-                .collect(),
+            titles: if self.entry == Entry::BuildMyOwn {
+                self.people
+                    .ids()
+                    .into_iter()
+                    .filter_map(|id| {
+                        menu::derive::token(&self.people, id).map(|t| (t, self.people.title(id)))
+                    })
+                    .collect()
+            } else {
+                self.rows
+                    .iter()
+                    .filter_map(|r| self.token(r.id).map(|t| (t, self.row_title(r.id))))
+                    .collect()
+            },
             seat_names: self.seat_names(),
             seat_letters: (0..self.seat_count())
                 .map(|s| self.seat_letter(s))
