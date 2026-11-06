@@ -273,3 +273,219 @@ fn s4_action_bar_texts() {
         Some("Continue to Seeds and keys")
     );
 }
+
+// ---- G2: people and roles (S4-3) ---------------------------------------------
+
+use refugium_view::create::{HeirCard, Role, RowId};
+
+const ADD_FIRST: &str = "Add a participant first.";
+const MAKE_CREATOR: &str =
+    "Make one person the Creator: the one making this setup, who keeps a seed of it.";
+
+fn bmo() -> CreateModel {
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    m
+}
+
+fn gate(m: &CreateModel) -> Option<String> {
+    let g = m.people_gate();
+    assert_eq!(g.enabled, g.reason.is_none());
+    g.reason
+}
+
+#[test]
+fn s4_people_gate_order() {
+    let mut m = bmo();
+    // A new Create starts with one Creator row.
+    let people = m.people();
+    assert_eq!(people.len(), 1);
+    assert_eq!(m.person_roles(people[0]), [Role::Creator]);
+    assert_eq!(gate(&m), None);
+    // 1: no row.
+    m.remove_person(people[0]);
+    assert_eq!(gate(&m).as_deref(), Some(ADD_FIRST));
+    // 2: a row with no role.
+    let a = m.add_person();
+    assert_eq!(m.person_roles(a), []);
+    assert_eq!(
+        gate(&m).as_deref(),
+        Some("Pick a role for New participant.")
+    );
+    m.set_person_name(a, "Alice");
+    assert_eq!(gate(&m).as_deref(), Some("Pick a role for Alice."));
+    assert_eq!(m.person_notices(a), ["Pick a role for Alice."]);
+    // 3: no Creator.
+    m.tick_role(a, Role::Heir, true);
+    assert_eq!(gate(&m).as_deref(), Some(MAKE_CREATOR));
+    // 4: a second Creator (the later row is named).
+    m.tick_role(a, Role::Heir, false);
+    m.tick_role(a, Role::Creator, true);
+    let b = m.add_person();
+    m.set_person_name(b, "Bob");
+    m.tick_role(b, Role::Creator, true);
+    assert_eq!(
+        gate(&m).as_deref(),
+        Some("Only one person can be the Creator: pick another role for Bob.")
+    );
+    assert_eq!(
+        m.person_notices(b),
+        ["Only one person can be the Creator: pick another role for Bob."]
+    );
+    assert_eq!(m.person_notices(a), Vec::<String>::new());
+    // 5: the Creator with another role (item 5 comes after item 4).
+    m.tick_role(b, Role::Creator, false);
+    m.tick_role(b, Role::Cosigner, true);
+    m.tick_role(a, Role::Helper, true);
+    let five = "Alice is the Creator, who holds no other role: untick their other roles.";
+    assert_eq!(gate(&m).as_deref(), Some(five));
+    assert_eq!(m.person_notices(a), [five]);
+    m.tick_role(a, Role::Helper, false);
+    assert_eq!(gate(&m), None);
+    // Items 4 before 5: two Creators and the first also an Executor.
+    m.tick_role(a, Role::Helper, true);
+    m.tick_role(b, Role::Creator, true);
+    assert_eq!(
+        gate(&m).as_deref(),
+        Some("Only one person can be the Creator: pick another role for Bob.")
+    );
+    m.tick_role(b, Role::Creator, false);
+    m.tick_role(a, Role::Helper, false);
+    // 6: duplicate names; equal titles.
+    m.set_person_name(b, "Alice");
+    let eq = "Two people are called \"Alice\": give each their own name.";
+    assert_eq!(gate(&m).as_deref(), Some(eq));
+    assert_eq!(m.person_notices(a), Vec::<String>::new());
+    assert_eq!(m.person_notices(b), [eq]);
+    // 6: titles that differ only in capitals (earlier then later row title).
+    m.set_person_name(b, "alice");
+    let case = "Two people are called \"Alice\" and \"alice\": names that differ only in \
+                capitals count as one. Give each their own name.";
+    assert_eq!(gate(&m).as_deref(), Some(case));
+    assert_eq!(m.person_notices(b), [case]);
+    // Names are trimmed of outer spaces for the title.
+    m.set_person_name(b, "  Alice ");
+    assert_eq!(m.person_title(b), "Alice");
+    assert_eq!(gate(&m).as_deref(), Some(eq));
+    m.set_person_name(b, "Bob");
+    assert_eq!(gate(&m), None);
+    // The rail follows the gate: step 3 opens only while it passes.
+    assert!(m.step_open(3));
+    m.set_person_name(b, "alice");
+    assert!(!m.step_open(3));
+}
+
+#[test]
+fn s4_role_ticks() {
+    let mut m = bmo();
+    let alice = m.people()[0];
+    // Four checkboxes in the order Creator, Co-signer, Heir, Executor.
+    assert_eq!(
+        Role::ALL.map(Role::label),
+        ["Creator", "Co-signer", "Heir", "Executor"]
+    );
+    let bob = m.add_person();
+    for r in [Role::Cosigner, Role::Heir, Role::Helper] {
+        m.tick_role(bob, r, true);
+    }
+    assert_eq!(
+        m.person_roles(bob),
+        [Role::Cosigner, Role::Heir, Role::Helper]
+    );
+    // The title fallback is the first role's, with the number it took.
+    assert_eq!(m.person_title(alice), "Creator");
+    assert_eq!(m.person_title(bob), "Co-signer 1");
+    // A row takes the lowest number no other row holds for that role, whether
+    // or not it is the row's first role; unticking frees it.
+    let carol = m.add_person();
+    m.tick_role(carol, Role::Heir, true);
+    assert_eq!(m.person_title(carol), "Heir 2");
+    let dave = m.add_person();
+    m.tick_role(dave, Role::Heir, true);
+    m.tick_role(dave, Role::Cosigner, true);
+    assert_eq!(
+        m.person_title(dave),
+        "Co-signer 2",
+        "first role in the fixed order"
+    );
+    m.tick_role(bob, Role::Cosigner, false);
+    assert_eq!(m.person_title(bob), "Heir 1");
+    let erin = m.add_person();
+    m.tick_role(erin, Role::Cosigner, true);
+    assert_eq!(m.person_title(erin), "Co-signer 1", "the freed number");
+    // A name wins over the fallback.
+    m.set_person_name(bob, " Bobby ");
+    assert_eq!(m.person_title(bob), "Bobby");
+    // Heir cards: Sealed, Open, and one Executor pill for each OTHER row that
+    // ticks Executor; never one for the heir's own row.
+    let labels = |m: &CreateModel, id: RowId| -> Vec<String> {
+        m.person_heir_pills(id)
+            .into_iter()
+            .map(|p| p.label)
+            .collect()
+    };
+    assert_eq!(
+        labels(&m, bob),
+        ["Sealed", "Open"],
+        "Bob is his own Executor only"
+    );
+    let frank = m.add_person();
+    m.set_person_name(frank, "Frank");
+    m.tick_role(frank, Role::Helper, true);
+    assert_eq!(labels(&m, bob), ["Sealed", "Open", "Executor: Frank"]);
+    assert_eq!(
+        labels(&m, carol),
+        ["Sealed", "Open", "Executor: Bobby", "Executor: Frank"]
+    );
+    let pills = m.person_heir_pills(carol);
+    assert_eq!(pills[0].card, HeirCard::Sealed);
+    assert_eq!(pills[1].card, HeirCard::Open);
+    assert_eq!(pills[3].card, HeirCard::Executor(Some(frank)));
+    // A non-heir row has no pills.
+    assert!(m.person_heir_pills(alice).is_empty());
+}
+
+#[test]
+fn s4p_entry_and_step1_rules() {
+    // Each entry keeps its inputs separately for the session.
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("2of3-heir"));
+    m.set_level(Level::Advanced);
+    assert!(m.choose_slot_table(refugium_view::create::SlotTable::Classic));
+    let preset_rows = m.participants().len();
+    assert!(m.choose_build_my_own());
+    let added = m.add_person();
+    m.set_person_name(added, "Zed");
+    assert_eq!(m.people().len(), 2);
+    assert!(m.choose_preset("2of3-heir"));
+    assert_eq!(m.preset(), Some("2of3-heir"));
+    assert_eq!(m.slot_table(), refugium_view::create::SlotTable::Classic);
+    assert_eq!(
+        m.participants().len(),
+        preset_rows,
+        "the preset entry's rows"
+    );
+    assert!(m.choose_build_my_own());
+    assert_eq!(m.people().len(), 2, "Build my own's people are as left");
+    assert_eq!(m.person_title(added), "Zed");
+    // Step 1: while no card is chosen the bar says so, and Continue is off.
+    let (node, _sc) = connected(100);
+    let fresh = CreateModel::new();
+    let bar = fresh.action_bar(&node);
+    assert_eq!(
+        bar.reason.as_deref(),
+        Some("Pick a shape for this setup first.")
+    );
+    assert!(!bar.primary.unwrap().enabled);
+    assert!(
+        fresh
+            .step1_details()
+            .iter()
+            .all(|d| !d.contains("Build my own"))
+    );
+    // Picking Build my own opens step 2 and drops the reason.
+    let m = bmo();
+    let bar = m.action_bar(&node);
+    assert_eq!(bar.reason, None);
+    assert!(bar.primary.unwrap().enabled);
+}

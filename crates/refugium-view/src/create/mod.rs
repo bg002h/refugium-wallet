@@ -886,6 +886,66 @@ impl CreateModel {
         }
     }
 
+    // ---- Build my own: step 2, people and roles (S4-3) -------------------------
+
+    /// The people rows of Build my own, in the order added.
+    pub fn people(&self) -> Vec<RowId> {
+        unimplemented!()
+    }
+
+    /// Add a person with no role (S4-3 "Add a person").
+    pub fn add_person(&mut self) -> RowId {
+        unimplemented!()
+    }
+
+    /// Remove a person (S4-3).
+    pub fn remove_person(&mut self, id: RowId) {
+        let _ = id;
+        unimplemented!()
+    }
+
+    /// The roles ticked on a person's row, in the order Creator, Co-signer,
+    /// Heir, Executor.
+    pub fn person_roles(&self, id: RowId) -> Vec<Role> {
+        let _ = id;
+        unimplemented!()
+    }
+
+    /// Tick or untick one role of a person (S4-3).
+    pub fn tick_role(&mut self, id: RowId, role: Role, on: bool) {
+        let _ = (id, role, on);
+        unimplemented!()
+    }
+
+    /// A person's name as typed.
+    pub fn set_person_name(&mut self, id: RowId, name: &str) {
+        let _ = (id, name);
+        unimplemented!()
+    }
+
+    /// A person's row title (S4-3 "Rows and titles").
+    pub fn person_title(&self, id: RowId) -> String {
+        let _ = id;
+        unimplemented!()
+    }
+
+    /// Step 2's gate for Build my own (S4-3).
+    pub fn people_gate(&self) -> Gate {
+        unimplemented!()
+    }
+
+    /// The amber notices under a person's row (gate items 2, 4, 5, 6).
+    pub fn person_notices(&self, id: RowId) -> Vec<String> {
+        let _ = id;
+        unimplemented!()
+    }
+
+    /// The pills of "How this heir's card is kept" for an Heir row.
+    pub fn person_heir_pills(&self, id: RowId) -> Vec<menu::HeirPill> {
+        let _ = id;
+        unimplemented!()
+    }
+
     /// The preset picked.
     pub fn preset(&self) -> Option<&'static str> {
         self.preset

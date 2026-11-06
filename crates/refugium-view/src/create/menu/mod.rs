@@ -72,3 +72,12 @@ pub fn continue_label(to: u8) -> String {
 pub fn back_label(to: u8) -> String {
     format!("Back to {}", BMO_STEP_TITLES[usize::from(to - 1)])
 }
+
+/// One pill of "How this heir's card is kept" (S4-3).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HeirPill {
+    /// The mode the pill sets.
+    pub card: super::HeirCard,
+    /// Its label: "Sealed", "Open" or "Executor: <row title>".
+    pub label: String,
+}
