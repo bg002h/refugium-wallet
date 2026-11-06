@@ -2326,3 +2326,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S4 build (next round, before G8)
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-7.md` Q1-Q2, folded as its exact Edits 1-8
 - Owed (tests only; no production code): the W84 leg of Edit 6 with its mutant seen failing; in `s4p_mr_warnings_shown` the assert comparing `menu::mint::warnings` with the card removed and the W-LOUD prefix check replaced by S4-M16's full line, once (Edit 7), with the "drops mr warnings" mutant seen failing. Closed by the commit that makes both legs green.
+
+## s4-build-choices8-code
+
+- Tier: S4 plan G3b and G8 rows; refugium-view constants
+- Status: owed-to-build
+- Owning phase: S4 build (round l or next; before GREEN of the people page)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-8.md` Q1, folded as its exact Edits 1-5
+- Owed: production code `menu::BMO_PEOPLE_INSTRUCTION`, `menu::ROLES_LABEL`, `menu::ADD_PERSON` with Edit 1's leg (RED E0425, then GREEN, its mutant seen failing); the stub `CreateBridge.tick-role(int, int, bool)`; `s4p_people_on_screen` and `s4_editor_on_screen` rewritten and `s4_plane_on_screen`'s "Remove refuge" replaced by its spoken name, as Edit 2, each RED seen at the line Edit 2 gives; `all_shown` refusing an empty text. Closed by the commit that makes Edit 1's leg green and, for the gui rows, by GREEN G8.

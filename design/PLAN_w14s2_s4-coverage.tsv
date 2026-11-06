@@ -37,12 +37,12 @@
 130	130	Steps 4 and 5 follow today's step 3 and 4 rules.	s4p_page_intros_and_statuses
 134	135	Step 2's page is today's "People" part only	s4p_people_rows
 136	137	It has no "Your setup at a glance" card, no lett	s4p_people_rows
-138	139	The instruction reads "Add each person who will 	s4p_people_rows
-140	144	Each row is the same card, in this order: the ro	s4p_people_rows,s4_role_ticks
+138	139	The instruction reads "Add each person who will 	s4p_people_rows,s4p_people_on_screen
+140	144	Each row is the same card, in this order: the ro	s4p_people_rows,s4_role_ticks,s4p_people_on_screen
 146	152	Roles.** A person has one or more roles, ticked 	s4_role_ticks
 154	154	Rows and titles.**	s4p_people_rows
 155	155	A new Create starts with one Creator row, as tod	s4p_people_rows
-156	156	"Add a person" (a secondary button, below the la	s4p_people_rows
+156	156	"Add a person" (a secondary button, below the la	s4p_people_rows,s4p_people_on_screen
 157	159	The row title is the name as typed (trimmed of o	s4_role_ticks
 161	161	Step 2's gate.** The reason in the bar is the fi	s4_people_gate_order
 162	162	"Add a participant first." (no row; unchanged)	s4_people_gate_order
@@ -51,7 +51,7 @@
 166	166	"Only one person can be the Creator: pick anothe	s4_people_gate_order
 167	168	"<row title> is the Creator, who holds no other 	s4_people_gate_order
 169	174	"Two people are called "<row title>": give each 	s4_people_gate_order
-176	179	Items 2, 4, 5 and 6 also show as amber notices u	s4p_people_rows
+176	179	Items 2, 4, 5 and 6 also show as amber notices u	s4p_people_rows,s4p_people_on_screen
 181	181	Changes at step 2 that touch step 3** (PROVISION	s4_remove_person_removes_paths
 182	186	Removing a row, or leaving Executor as its only 	s4_remove_person_removes_paths
 187	188	Any other role change keeps the paths. If a kept	s4p_people_rows

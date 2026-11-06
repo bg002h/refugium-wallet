@@ -356,7 +356,12 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
 - `s4p_people_rows` (S4-3 page changes, A new Create starts with one Creator row, "Add a person"
   adds a row with no role, amber notices under rows for items 2, 4, 5, 6 (6 under the later row),
   a name change renames everywhere, any other role change keeps the paths). Mutant: a role change
-  drops paths.
+  drops paths. Plan leg (architect s4-build-choices-8 Q1, owed-to-build): step 2's page texts as
+  constants, `menu::BMO_PEOPLE_INSTRUCTION` "Add each person who will hold a key, starting with
+  yourself. Tick their roles and type their name.", `menu::ROLES_LABEL` "Roles" and
+  `menu::ADD_PERSON` "Add a person", each asserted verbatim. RED: `error[E0425]: cannot find
+  value `BMO_PEOPLE_INSTRUCTION` in module `refugium_view::create::menu`` (and the other two).
+  Mutant: a constant holding today's text (`PEOPLE_INSTRUCTION`, "Role", "Add a participant").
 
 ### G3c: bands, offers, cap
 
@@ -515,6 +520,31 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
   checkboxes and notices; seed blocks and letter pills; refuge names and rows in the summary). All
   use the Slint testing backend as `create_round_behaviour` does. Mutant: a property left unbound
   (the text is empty).
+- Twin rule (architect s4-build-choices-8 Q1): each row feeds its plain `CreateModel` exactly the
+  calls the screen gets, in the same order, and `all_shown` fails on an empty expected text
+  (`has_label(app, "")` is true on any screen). A button with a spoken name is found by that name
+  (`QuietButton`'s Text has `accessible-role: none`, so its visible text is no label).
+- `s4p_people_on_screen` (architect s4-build-choices-8 Q1): step 2 draws `menu::BMO_INTRO_2`,
+  `menu::BMO_PEOPLE_INSTRUCTION`, `menu::ROLES_LABEL` and `menu::ADD_PERSON`, and neither
+  `PEOPLE_INSTRUCTION` nor `ADD_PARTICIPANT`. After `add-person` alone: the row title "New
+  participant" and its notice "Pick a role for New participant." are drawn and `bar-reason` is
+  that reason; each `Role::ALL` label has two checkboxes (two rows). After `tick-role(id, 2,
+  true)` (a stub as choice 2's, role 0 to 3 in `Role::ALL` order): "Heir 1" and "How this heir's
+  card is kept" are drawn, `bar-reason` is "", and one Heir box is checked. RED:
+  `the screen does not show "Add each person who will hold a key, starting with yourself. Tick
+  their roles and type their name."`. Mutants: `add-person` ticking Heir; today's instruction.
+- `s4_editor_on_screen` (architect s4-build-choices-8 Q1): each part's label from S4-5 (People:
+  the model's people line; Keys: "Keys needed", or for a Decaying multisig "Keys needed at first"
+  then "Keys needed after the wait"; "Waits counted in"; "Wait before fewer keys are needed";
+  "Wait after each deposit"; "Not before"), each drawn below the one before, for Everyday's path
+  (with `EDITOR_PEOPLE_HINT` and "Done") and for a Secondary heir path added through the Vault's
+  "Add a refuge here", "Add the first spending path", the Heir's box, the "Secondary heir" pill
+  and "Add this path": `NB_LOCKED_HINT` drawn and the "Not before" checkbox checked, disabled and
+  still checked after its default action. RED: `the screen does not show "People: Creator"`. The
+  not-allowed cursor is not read (the testing backend has no cursor getter). Mutants: two parts
+  swapped; the box enabled.
+- `s4_plane_on_screen`: "Remove refuge" is found by its spoken name, `remove_refuge_spoken`
+  ("Remove Everyday"), not by "Remove refuge" (architect s4-build-choices-8 Q1).
 
 ## Coverage map
 
