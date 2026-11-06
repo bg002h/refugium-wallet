@@ -900,6 +900,39 @@ fn s4_editor_field_refusals() {
             assert_eq!(r.as_deref(), Some(sec_date), "{t:?}");
         }
     }
+    // Plan leg (architect s4-build-choices-2 Q1): a comma is only a thousands separator.
+    m.set_path_unit(p, Unit::Blocks);
+    m.set_nb_mode(p, NbMode::Blocks);
+    let bad = ["1,5", "13,14", ",26280", "26280,", "26,,280", "2,6,2,8,0"];
+    for t in bad {
+        m.set_field(p, Field::Wait, t);
+        assert_eq!(
+            m.field_refusal(p, Field::Wait).as_deref(),
+            Some(blocks),
+            "{t:?}"
+        );
+        m.set_field(p, Field::NotBefore, t);
+        assert_eq!(
+            m.field_refusal(p, Field::NotBefore).as_deref(),
+            Some(nb),
+            "{t:?}"
+        );
+    }
+    for t in ["26,280", "26280"] {
+        m.set_field(p, Field::Wait, t);
+        assert_eq!(m.field_refusal(p, Field::Wait), None, "{t:?}");
+    }
+    m.set_field(p, Field::NotBefore, "105,120");
+    assert_eq!(m.field_refusal(p, Field::NotBefore), None);
+    m.set_path_unit(p, Unit::Days);
+    for t in bad {
+        m.set_field(p, Field::Wait, t);
+        assert_eq!(
+            m.field_refusal(p, Field::Wait).as_deref(),
+            Some("Enter a whole number of days from 1 to 388."),
+            "{t:?}"
+        );
+    }
     // The Not before box is ticked on a Secondary heir and unticking does nothing
     // (s4-spec-r3-i1); on other types it unticks.
     assert!(m.nb_on(s) && m.nb_locked(s));
@@ -1032,6 +1065,22 @@ fn s4_path_summaries() {
     assert!(
         m.path_summary(dp)
             .ends_with("once a coin has waited 52,560 blocks (about 328 days)")
+    );
+    // Plan leg (architect s4-build-choices-2 Q4): a refused field is left out.
+    let pe = add_path(m, v, &[b], PathKind::PrimaryHeir);
+    m.set_field(pe, Field::Wait, "");
+    assert_eq!(m.path_summary(pe), "Primary heir: Bob alone, any time");
+    let dd = add_path(m, v, &[a, c, d], PathKind::Decaying);
+    m.set_path_unit(dd, Unit::Days);
+    assert_eq!(
+        m.path_summary(dd),
+        "Decaying multisig: 2 of Alice, Carol and Dan any time, then 1 of them after the wait"
+    );
+    m.set_wait_on(dd, true);
+    m.set_field(dd, Field::Wait, "30");
+    assert_eq!(
+        m.path_summary(dd),
+        "Decaying multisig: 2 of Alice, Carol and Dan 30 days after each deposit, then 1 of them after the wait"
     );
     // The name change renames everywhere.
     m.set_person_name(a, "Zed");
@@ -1413,6 +1462,28 @@ fn s4_plane_bands_and_offers() {
     m.picker_cancel();
     assert_eq!(m.refuges(), before);
     let _ = (r3, r5);
+    // Plan leg (architect s4-build-choices-2 Q5): opening the picker elsewhere cancels the open one.
+    let before = m.refuges();
+    let r6 = m.offer_press(Offer::M2).unwrap();
+    m.open_picker(r4);
+    assert_eq!(m.refuges(), before);
+    assert!(!m.refuges().contains(&r6));
+    assert_eq!(m.picker_refuge(), Some(r4));
+    assert_eq!(m.picker_ticked(), []);
+    assert_eq!(m.picker_chosen(), None);
+    // Opening it again where it is open keeps its ticks and pill.
+    m.picker_tick(alice, true);
+    m.picker_choose(PathKind::Multisig);
+    m.open_picker(r4);
+    assert_eq!(m.picker_ticked(), [alice]);
+    assert_eq!(m.picker_chosen(), Some(PathKind::Multisig));
+    // On an offer's own refuge it keeps the offer, so Cancel still removes the refuge.
+    m.picker_cancel();
+    let r7 = m.offer_press(Offer::M3).unwrap();
+    m.open_picker(r7);
+    assert_eq!(m.picker_ticked(), [alice]);
+    m.picker_cancel();
+    assert!(!m.refuges().contains(&r7));
 }
 
 #[test]
