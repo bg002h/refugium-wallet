@@ -160,6 +160,13 @@ export struct CrWarning {
 }
 
 export global CreateBridge {
+    // Build my own (S4): stubs until GREEN G8 wires them. `press-offer`:
+    // 0 Everyday, 1 M1, 2 M2, 3 M3 (S4-4's order). `open-path-editor`: the
+    // refuge k and its path j, both from 1 in plane order. `add-person`
+    // gives the new row's id.
+    callback add-person() -> int;
+    callback press-offer(int);
+    callback open-path-editor(int, int);
     // The rail and the step shown.
     in property <[CrRail]> rail;
     in property <int> step: 1;
