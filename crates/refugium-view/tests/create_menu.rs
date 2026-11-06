@@ -1296,6 +1296,33 @@ fn s4_remove_person_removes_paths() {
     m.set_refuge_name(v, "Vault 1");
     assert!(m.plane_notices().is_empty());
     executor_only_cases();
+    slot_table_notice_legs();
+}
+
+/// The Slot table pill is a step 3 change and clears step 2's notices; the
+/// Advanced to Guided switch is not made at step 3 and keeps them.
+fn slot_table_notice_legs() {
+    let notice = ["Removing Bob removed 1 spending path, from Vault."];
+    let mut w = world();
+    let (b, v) = (w.bob, w.vault);
+    let m = &mut w.m;
+    m.set_level(Level::Advanced);
+    add_path(m, v, &[b], PathKind::PrimaryHeir);
+    m.remove_person(b);
+    assert_eq!(m.plane_notices(), notice);
+    m.set_refuge_classic(v, true);
+    assert!(m.plane_notices().is_empty(), "the pill is a step 3 change");
+    let mut w = world();
+    let (b, v) = (w.bob, w.vault);
+    let m = &mut w.m;
+    m.set_level(Level::Advanced);
+    m.set_refuge_classic(v, true);
+    add_path(m, v, &[b], PathKind::PrimaryHeir);
+    m.remove_person(b);
+    assert_eq!(m.plane_notices(), notice);
+    m.set_level(Level::Guided);
+    assert!(!m.refuge_classic(v));
+    assert_eq!(m.plane_notices(), notice, "the switch keeps the notices");
 }
 
 fn executor_only_cases() {
@@ -2622,6 +2649,21 @@ fn gate_n(m: &CreateModel) -> Vec<u8> {
     m.refuges_gate_items().iter().map(|i| i.n).collect()
 }
 
+/// Where gate item `n` shows (S4-6): items 9, 10, 11 and 13 at the top of the
+/// plane, items 2 to 8 and 12 under the refuge or path they name.
+fn placed(m: &CreateModel, n: u8) {
+    let items: Vec<_> = m
+        .refuges_gate_items()
+        .into_iter()
+        .filter(|i| i.n == n)
+        .collect();
+    assert!(!items.is_empty(), "item {n} is not in the gate");
+    let top = matches!(n, 9 | 10 | 11 | 13);
+    for i in items {
+        assert_eq!(i.at_top(), top, "item {n} placement: {i:?}");
+    }
+}
+
 fn gate_text(m: &CreateModel) -> Option<String> {
     m.refuges_gate().reason
 }
@@ -2693,11 +2735,13 @@ fn s4_refuges_gate_order() {
     let v = m.add_refuge(Band::Vault).unwrap();
     m.set_refuge_name(v, "");
     assert_eq!(gate_n(m)[0], 2);
+    placed(m, 2);
     m.set_refuge_name(v, "Vault");
     assert_eq!(
         gate_text(m).as_deref(),
         Some("Vault has no spending path: add one, or remove the refuge.")
     );
+    placed(m, 3);
     // Item 4: a path with a refusing wait and a refusing Not before reports the wait (E7).
     let p = add_path(m, v, &[bob], PathKind::SecondaryHeir);
     set_wait(m, p, "1");
@@ -2706,6 +2750,7 @@ fn s4_refuges_gate_order() {
     let t = gate_text(m).unwrap();
     assert!(t.starts_with("Spending path 1 of Vault: "), "{t}");
     assert_eq!(gate_n(m)[0], 4);
+    placed(m, 4);
     let wait_refusal = m.field_refusal(p, Field::Wait).unwrap();
     assert_eq!(t, format!("Spending path 1 of Vault: {wait_refusal}"));
     m.remove_path(p);
@@ -2713,6 +2758,7 @@ fn s4_refuges_gate_order() {
     let p = add_path(m, v, &[bob], PathKind::PrimaryHeir);
     m.tick_role(bob, Role::Heir, false);
     m.tick_role(bob, Role::Cosigner, true);
+    placed(m, gate_n(m)[0]);
     assert_eq!(
         gate_text(m).as_deref(),
         Some(
@@ -2726,6 +2772,7 @@ fn s4_refuges_gate_order() {
     set_wait(m, p, "61215");
     m.tick_role(alice, Role::Creator, false);
     m.tick_role(dan, Role::Creator, true);
+    placed(m, gate_n(m)[0]);
     let t = gate_text(m).unwrap();
     assert!(
         t.contains("emergency keys are yours alone. Remove this path, or make Alice the Creator again at step 2."),
@@ -2742,6 +2789,7 @@ fn s4_refuges_gate_order() {
         "{:?}",
         m.refuges_gate_items()
     );
+    placed(m, 7);
     assert_eq!(
         gate_text(m).as_deref(),
         Some(
@@ -2751,6 +2799,7 @@ fn s4_refuges_gate_order() {
     m.remove_path(q);
     // Item 8: an Emergency key with no lock.
     m.set_wait_on(p, false);
+    placed(m, 8);
     let t = gate_text(m).unwrap();
     assert_eq!(
         t,
@@ -2758,6 +2807,7 @@ fn s4_refuges_gate_order() {
     );
     set_wait(m, p, "61215");
     // Item 9: a person on no path; the Creator's variant has no "or remove them".
+    placed(m, 9);
     assert_eq!(
         gate_text(m).as_deref(),
         Some("Bob is on no spending path: add them to one, or remove them at step 2.")
@@ -2792,6 +2842,7 @@ fn gate_limit_legs() {
         items.iter().any(|i| i.n == 10 && i.text == want),
         "{items:?}"
     );
+    placed(&m, 10);
     let em = add_path(&mut m, v, &[a], PathKind::Emergency);
     set_wait(&mut m, em, "61215");
     let items = m.refuges_gate_items();
@@ -2839,6 +2890,7 @@ fn gate_limit_legs() {
         "This card needs 33 seats, and one card holds at most 32: put fewer people on one refuge's spending paths, or remove a person at step 2."
     );
     assert!(it.refuge.is_none());
+    placed(&m, 13);
     let (mut m, a) = alice_only();
     let who = seven(&mut m, a);
     let v = m.add_refuge(Band::Vault).unwrap();
@@ -2857,6 +2909,7 @@ fn gate_limit_legs() {
     let e2 = m.add_refuge(Band::Everyday).unwrap();
     add_path(&mut m, e1, &[a], PathKind::Multisig);
     add_path(&mut m, e2, &[a], PathKind::Multisig);
+    placed(&m, 11);
     let name1 = m.refuge_name(e1);
     let name2 = m.refuge_name(e2);
     assert_eq!(
@@ -2885,6 +2938,7 @@ fn gate_limit_legs() {
         "Vault has more ways to sign than mr can check (over 4,096 spending paths). Give its Decaying multisig fewer people or fewer keys at first, or use a Multisig instead."
     );
     assert!(m.refuges_gate_items().iter().any(|i| i.n == 12));
+    placed(&m, 12);
     // With a Blocks after Mint Not before (the gate's height 0 against mr at the tip).
     for (n, k0) in [(8usize, 8u32), (8, 7)] {
         let mut m = decaying_world(n, k0, 1);

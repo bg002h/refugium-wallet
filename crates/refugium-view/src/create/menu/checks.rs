@@ -186,6 +186,14 @@ pub struct Item {
     pub path: Option<PathId>,
 }
 
+impl Item {
+    /// Whether the item shows at the top of the plane (S4-6): items 9, 10, 11
+    /// and 13 do; the rest show under the refuge or path they name.
+    pub fn at_top(&self) -> bool {
+        self.refuge.is_none()
+    }
+}
+
 fn item(n: u8, text: String, refuge: Option<RefugeId>, path: Option<PathId>) -> Item {
     Item {
         n,
