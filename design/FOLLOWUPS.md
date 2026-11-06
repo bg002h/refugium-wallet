@@ -2206,3 +2206,59 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
 - Source: `design/agent-reports/review-w14s2-s4-plan-r2.md` N-2.
 - `s4p_page_intros_and_statuses` header says "step 4 no gate" but its Expect line and group (G5) test nothing about step 4. Drop the phrase or move that leg to G6.
+
+## s4-plan-r3-i1-g3a-singular
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: owed-to-build
+- Owning phase: S4 build
+- Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` I-1, folded as its exact fix text (plan line ~242 + gate `run_group`)
+- nextest prints `1 test run:` for the one-row group G3a. RED row: at G3a's RED commit `scripts/plan-w14s2-s4-gate.sh red G3a` prints `ok   RED G3a: 1 rows run, all fail`; its GREEN commit (gate `green` passes G3a) closes this line.
+
+## s4-plan-r3-i2-records-mount
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: owed-to-build
+- Owning phase: S4 build
+- Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` I-2, folded as its exact fix text (plan line ~107)
+- Mount `support/menu_records.rs` from `create_menu.rs` alone (`#[allow(dead_code)]` + `#[path]` + `mod menu_records;`). Must-decide closed by the fold; the commit adding the records file shows `cargo clippy --locked --workspace --all-targets -- -D warnings` -> `Finished`, and closes this line.
+
+## s4-plan-r3-i3-mutation-gate
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: owed-to-build
+- Owning phase: S4 build
+- Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` I-3 (design question; resolved by the controller from the standing rule RULES-main "Mutation gate and risk class": the controller runs `coordinator/scripts/mutation-gate.sh` before any review)
+- G9 no longer lists a mutation gate as an implementer step; the controller runs `mutation-gate.sh <worktree> origin/master` on the build head before the whole-diff review. Closed when that run's summary is cited in the review brief's Settled section.
+
+## s4-plan-r3-m1-mr-row-count
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` M-1.
+- Stale count: plan 15-16 says `32 mr rows`; gate prints `mr rows 34`. Fix: "34 mr rows".
+
+## s4-plan-r3-m2-changelog-pin
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` M-2.
+- `CHANGELOG.md:8` names mr-codec `d954848b`; S0 makes it false. Fix: add to S0 "and `CHANGELOG.md` line 8 (`d954848b` -> `93643997`)".
+
+## s4-plan-r3-m3-red-moves-mod-cite
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` M-3.
+- RED commits edit `create/mod.rs` above line 1006, breaking the spec cite `mod.rs:1006 "fn token"` at RED; plan 272-275 re-points only GREEN. Fix: "Each RED or GREEN that moves ...".
+
+## s4-plan-r3-n1-red-no-fail-fast
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` N-1.
+- Printed RED command (plan 241) lacks `--no-fail-fast`, which the gate has. Add it.

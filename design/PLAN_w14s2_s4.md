@@ -65,7 +65,7 @@ Commit shapes: `RED <id>: <title>` and `GREEN <id>: <title>`; goldens in their o
 | G6 | step 4 page | 3 view rows |
 | G7 | step 5: Mint and Minted | 7 view rows |
 | G8 | mr-gui pages for Build my own | 5 gui rows |
-| G9 | SPEC_ui pointer line, FOLLOWUPS closure, mutation gate, full CI | gate green |
+| G9 | SPEC_ui pointer line, FOLLOWUPS closure, full CI (the controller then runs `coordinator/scripts/mutation-gate.sh <worktree> origin/master` before review, per RULES-main "Mutation gate and risk class"; not an implementer step) | gate green |
 
 Order is fixed: S0, S1, G1 to G9. Each row sits after everything it asserts on: s4_plane_bands_and_offers
 (G3c) opens the picker and takes defaults from G3b; the gate's items 10 to 12 (G5) need seeds and
@@ -104,7 +104,7 @@ list. The S0-first build PR takes step P if PR 69 has not already.
   `("<word>", <j>, "@<j>=[<fp>/270028'/1'/<j>']<tpub>")`, 84 entries; the gate's part 4
   recomputes each and fails on any difference, a missing entry or an extra one. The tip is
   324,700 / 1,790,985,704; "now" for dates is a fixed clock passed in, 1,790,986,000 (as
-  `tests/create_round.rs`'s `NOW`) unless a row gives its own.
+  `tests/create_round.rs`'s `NOW`) unless a row gives its own. The records file is mounted by `create_menu.rs` alone, directly under its crate header: `#[allow(dead_code)]`, then `#[path = "support/menu_records.rs"]`, then `mod menu_records;`. `support/mod.rs` is not edited and `create_menu.rs` does not declare `mod support;`.
 - File layout the plan decides (names only): `create/menu/{mod,people,plane,path,warn,gate,seeds,derive,consent,mint}.rs`
   in refugium-view; `ui/wizard/menu.slint` and bridge properties in mr-gui. `CreateModel` gets an
   `entry` (Preset or Build my own) and holds the menu state; the Preset code path is not edited
@@ -240,7 +240,7 @@ FILTER G8 gui create_menu_behaviour s4_plane_on_screen s4_editor_on_screen s4p_p
 
 The command for a group's RED and GREEN is `cargo nextest run --locked -p <refugium-view|mr-gui> --test <binary> -E 'test(=<name>) | test(=<name>) ...'`
 over that group's names. RED expects `<n> tests run: 0 passed, <n> failed`; GREEN expects
-`<n> tests run: <n> passed`. The whole file at the end: 42 view rows, 5 gui rows.
+`<n> tests run: <n> passed`; for the one-row group G3a nextest prints `1 test run:` (singular) in both. The whole file at the end: 42 view rows, 5 gui rows.
 
 ### G1: entry, rail, bar, intros, step 1 (spec S4-1, S4-2)
 

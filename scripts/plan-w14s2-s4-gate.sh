@@ -136,12 +136,13 @@ run_group() { # group mode(red|green)
   local g c b names want
   read -r _ g c b names < <(filters | awk -v g="$1" '$2==g')
   want=$(wc -w <<<"$names")
+  local runs="$want tests"; [ "$want" = 1 ] && runs="1 test"   # nextest prints "1 test run:" for one test
   local log="$out/run-$1-$2.txt"
   cargo nextest run --locked -p "$(crate_of "$c")" --test "$b" -E "$(expr_of $names)" --no-fail-fast > "$log" 2>&1
   if [ "$2" = red ]; then
-    grep -q "$want tests run: 0 passed, $want failed" "$log" && good "RED $1: $want rows run, all fail" || bad "RED $1: expected '$want tests run: 0 passed, $want failed' ($log)"
+    grep -q "$runs run: 0 passed, $want failed" "$log" && good "RED $1: $want rows run, all fail" || bad "RED $1: expected '$want tests run: 0 passed, $want failed' ($log)"
   else
-    grep -q "$want tests run: $want passed" "$log" && good "GREEN $1: $want rows pass" || bad "GREEN $1: expected '$want tests run: $want passed' ($log)"
+    grep -q "$runs run: $want passed" "$log" && good "GREEN $1: $want rows pass" || bad "GREEN $1: expected '$want tests run: $want passed' ($log)"
   fi
 }
 
