@@ -2174,3 +2174,35 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: wording review (mnemonic-refugium `design/WORDING_REVIEW.md` master list)
 - Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` I-5 (architect ruling, erratum S4-E1).
 - The new step 3 gate item 13 text "This card needs <n> seats, and one card holds at most 32: put fewer people on one refuge's spending paths, or remove a person at step 2." is auto-approved (Brian 2026-10-14, wordings deferred) and goes on the master list for the dedicated wording review.
+
+## s4-plan-r2-m1-g5-item13-fixture
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r2.md` M-1.
+- G5 `s4_refuges_gate_order` item 13 legs leave the fixture open (which people sit on the 5-person path, each path's k and wait, refuge 1's waits); the seat count and so the output cannot change. Suggested: "on the 5-person path the first five people in step 2 order (the first four for M22b); every path keeps its Multisig default keys and has no wait; in the two-refuge leg refuge 1's paths have no wait and refuge 2's path 2 has a wait of 4,321 blocks."
+
+## s4-plan-r2-m2-gate13-remedy-paths
+
+- Tier: S4 spec erratum S4-E1 (`design/SPEC_w14s2_s4_create.md` step 3 gate item 13)
+- Status: deferred-minor
+- Owning phase: wording review (with `s4-plan-r1-i5-gate13-wording`, mnemonic-refugium WORDING_REVIEW S4P-W1)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r2.md` M-2.
+- Seats grow with paths per seed, so 33 seats can come from few people on many paths; the remedy names neither fewer paths nor that removing a person may not suffice. Fails closed. Suggested: "...at most 32: put fewer people, or fewer spending paths, on one refuge, or remove a person at step 2."
+
+## s4-plan-r2-n1-gate-target-dir
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md` lines ~39-40)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r2.md` N-1.
+- A build outside the devShell then the gate inside it share `target/` and recompile (toolchains differ, ~77 s). Suggested: use a separate CARGO_TARGET_DIR for the gate.
+
+## s4-plan-r2-n2-page-intros-step4
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md` line ~401)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r2.md` N-2.
+- `s4p_page_intros_and_statuses` header says "step 4 no gate" but its Expect line and group (G5) test nothing about step 4. Drop the phrase or move that leg to G6.
