@@ -450,6 +450,9 @@ pub struct SeatBlock {
     pub path: Option<String>,
     /// The key field's spoken label, "Key record for <seat name>".
     pub key_spoken: String,
+    /// Build my own's Spends line, "Signs: <refuge name> path <j>, ..."
+    /// (S4-7); `None` for a preset.
+    pub spends: Option<String>,
     /// "Path: see Show details": mr's line is shown but gives no path for
     /// this seat [D24-E20].
     pub see_details: bool,
@@ -2701,6 +2704,14 @@ impl CreateModel {
         }
     }
 
+    /// Open the step that holds the seat blocks (step 3; step 4 for Build my
+    /// own) and make its path line call on this thread (which the caller
+    /// gives `STACK_BYTES` of stack). RED stub: opens, makes no call.
+    pub fn open_seat_step(&mut self, node: &Node, api: &dyn CreateApi) -> bool {
+        let _ = (node, api);
+        self.open_step(if self.entry == Entry::BuildMyOwn { 4 } else { 3 })
+    }
+
     /// Open step 3 and make its path line call on this thread (which the
     /// caller gives `STACK_BYTES` of stack).
     pub fn open_step3(&mut self, node: &Node, api: &dyn CreateApi) -> bool {
@@ -2792,6 +2803,7 @@ impl CreateModel {
                     ),
                     path,
                     key_spoken: fill(KEY_RECORD_SPOKEN, &[("<seat name>", &name)]),
+                    spends: None,
                 }
             })
             .collect()

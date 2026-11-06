@@ -13,7 +13,7 @@ mod support;
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock, Network, Node, NodeState};
-use refugium_view::create::{CreateModel, Entry, Level, RailStatus};
+use refugium_view::create::{CreateModel, Entry, Level, PathLine, RailStatus};
 use refugium_view::dashboard::format::Dating;
 use serde_json::{Value, json};
 use support::TIP_TIME;
@@ -3003,4 +3003,172 @@ fn s4p_page_intros_and_statuses() {
     assert_eq!(m.refuges_gate().reason, None);
     assert_eq!(status(m, 3), RailStatus::Done);
     assert!(m.step_open(4));
+}
+
+// ---- G6: step 4's page (S4-7) ----------------------------------------------------
+
+/// Seat `s`'s block line and Spends line.
+fn seat_lines(m: &CreateModel, node: &Node) -> Vec<(String, Option<String>)> {
+    m.seat_blocks(node)
+        .into_iter()
+        .map(|b| (b.line, b.spends))
+        .collect()
+}
+
+#[test]
+fn s4p_seat_blocks() {
+    let (node, _sc) = connected(324_700);
+    // The example: four seeds, one seat each, named by their seeds.
+    let ex = example();
+    assert_eq!(ex.m.seat_count(), 4);
+    assert_eq!(
+        ex.m.seat_names(),
+        [
+            "Alice's seed",
+            "Alice's emergency key",
+            "Bob's seed",
+            "Carol's seed"
+        ]
+    );
+    assert_eq!(
+        seat_lines(&ex.m, &node),
+        [
+            ("Alice's seed \u{b7} seed B \u{b7} Alice", Some("Signs: Vault path 1")),
+            ("Alice's emergency key \u{b7} seed F \u{b7} Alice", Some("Signs: Vault path 2")),
+            ("Bob's seed \u{b7} seed G \u{b7} Bob", Some("Signs: Vault path 3")),
+            ("Carol's seed \u{b7} seed P \u{b7} Carol", Some("Signs: Vault path 4")),
+        ]
+        .map(|(l, s)| (l.to_owned(), s.map(str::to_owned)))
+    );
+    assert_eq!(
+        ex.m.seat_blocks(&node)[2].key_spoken,
+        "Key record for Bob's seed"
+    );
+    // A seed with several seats: "<seed title>, key <m>", m counting that
+    // seed's seats from 1 (not seats overall); Spends lists plane then path order.
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Heir]);
+    let c = person(&mut m, "Carol", &[Role::Heir]);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    let e = m.add_refuge(Band::Everyday).unwrap();
+    add_path(&mut m, v, &[a, b], PathKind::Multisig);
+    add_path(&mut m, v, &[a, c], PathKind::Multisig);
+    add_path(&mut m, e, &[a], PathKind::Multisig);
+    assert_eq!(m.seat_count(), 4);
+    assert_eq!(
+        m.seat_names(),
+        [
+            "Alice's seed, key 1",
+            "Bob's seed",
+            "Alice's seed, key 2",
+            "Carol's seed"
+        ]
+    );
+    let spends: Vec<Option<String>> = m.seat_blocks(&node).into_iter().map(|b| b.spends).collect();
+    assert_eq!(
+        spends,
+        [
+            Some("Signs: Everyday path 1, Vault path 1".to_owned()),
+            Some("Signs: Vault path 1".to_owned()),
+            Some("Signs: Vault path 2".to_owned()),
+            Some("Signs: Vault path 2".to_owned()),
+        ]
+    );
+    let lines: Vec<String> = m.seat_blocks(&node).into_iter().map(|b| b.line).collect();
+    assert_eq!(lines[2], "Alice's seed, key 2 \u{b7} seed A \u{b7} Alice");
+    assert_eq!(
+        m.seat_blocks(&node)[2].key_spoken,
+        "Key record for Alice's seed, key 2"
+    );
+}
+
+/// Fill every seat's key field with the test wallet's record for it.
+fn fill_keys(m: &mut CreateModel) {
+    const W: [&str; 7] = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"];
+    for s in 0..m.seat_count() {
+        assert!(!m.edit_key(s, menu_records::record(W[s % 7], s as u32)));
+        assert!(m.key_field(s).record().is_some(), "seat {s}");
+    }
+}
+
+fn filled(m: &CreateModel) -> Vec<bool> {
+    (0..m.seat_count())
+        .map(|s| m.key_field(s).record().is_some())
+        .collect()
+}
+
+#[test]
+fn s4p_key_fields_after_change() {
+    let mut ex = example();
+    let (a, b, c) = (ex.a, ex.b, ex.c);
+    let m = &mut ex.m;
+    fill_keys(m);
+    assert_eq!(filled(m), [true; 4]);
+    // Changes that keep every seat's index, seed and letter keep every field.
+    m.set_person_name(a, "Alicia");
+    m.set_person_heir_card(b, HeirCard::Open);
+    m.set_refuge_name(ex.vault, "Vault 1");
+    let p1 = m.paths(ex.vault)[2];
+    set_wait(m, p1, "26281");
+    let e = m.add_refuge(Band::Everyday).unwrap();
+    add_path(m, e, &[a], PathKind::Multisig);
+    assert_eq!(m.seat_count(), 4, "that path adds no seat");
+    assert_eq!(filled(m), [true; 4]);
+    assert!(m.cleared_notice().is_none());
+    // A new letter clears that seed's field only, with the Cleared text.
+    assert!(m.set_seed_letter(seed(b), 'H'));
+    assert_eq!(filled(m), [true, true, false, true]);
+    assert!(m.key_field(2).cleared_text().is_some_and(|t| t.starts_with("Cleared:")));
+    let n = m.cleared_notice().unwrap();
+    assert!(n.contains("Bob's seed"), "{n}");
+    assert!(!n.contains("Carol"), "{n}");
+    fill_keys(m);
+    // A seat whose index now holds another seed is cleared: removing the
+    // Emergency path moves Bob and Carol down one index.
+    let em = m.paths(ex.vault)[1];
+    m.remove_path(em);
+    assert_eq!(m.seat_count(), 3);
+    assert_eq!(filled(m), [true, false, false]);
+    fill_keys(m);
+    // Adding or removing a person clears every field, though no seat moved.
+    let z = m.add_person();
+    assert_eq!(filled(m), [false; 3]);
+    fill_keys(m);
+    m.remove_person(z);
+    assert_eq!(filled(m), [false; 3]);
+    let _ = c;
+}
+
+/// Runs `f` on a thread with `STACK_BYTES` of stack (UI 4.1.1).
+fn big<T: Send>(f: impl FnOnce() -> T + Send) -> T {
+    std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn_scoped(s, f)
+            .unwrap()
+            .join()
+            .unwrap()
+    })
+}
+
+#[test]
+fn s4p_keyless_path_call() {
+    // Opening the keys step makes the keyless call of S4-8's request (shapes file,
+    // no keys): code 1, mr's line naming every seat's path (row S4-M12), through `RealApi`.
+    let (node, _sc) = connected(324_700);
+    let mut m = example().m;
+    assert!(big(|| m.open_seat_step(&node, &refugium_view::create::RealApi)));
+    assert_eq!(m.current_step(), 4);
+    let PathLine::Paths { line, .. } = m.path_line(&node) else {
+        panic!("the keyless call gave no path line: {:?}", m.path_line(&node));
+    };
+    assert!(
+        line.starts_with("mr: create needs a key for every seat:"),
+        "{line}"
+    );
+    let paths: Vec<Option<String>> = m.seat_blocks(&node).into_iter().map(|b| b.path).collect();
+    let want: Vec<Option<String>> = (0..4)
+        .map(|j| Some(format!("m/270028'/1'/{j}'")))
+        .collect();
+    assert_eq!(paths, want);
 }
