@@ -2314,7 +2314,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-choices6-code
 
 - Tier: S4 spec/plan (S4-6 item 1 placement, S4-7 cleared-keys notice; plan G5/G7 rows)
-- Status: owed-to-build
+- Status: closed (GREEN fix)
 - Owning phase: S4 build (next round, G7)
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-6.md` Q1-Q2, folded as its exact Edits 1-5
 - Owed: `sync_menu_seats` drops seats no longer on the card from the notice and clears the notice when none is left (RED leg, Edit 4; seen failing at f110193); the item 1 leg of Edit 2 (proved by its mutant); the `at_top` doc comment says item 1 shows only in the bar (Nit). Closed by the GREEN commit that makes the last of these legs green.

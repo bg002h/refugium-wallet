@@ -705,8 +705,17 @@ impl CreateModel {
         }
         self.keys.resize_with(ids.len(), KeyField::default);
         self.seats = ids.iter().map(|(_, l)| *l).collect();
+        let n = ids.len();
         self.key_ids = ids;
         self.note_cleared(held);
+        // A seat that is gone has nothing to paste again; the notice goes when
+        // it names no seat (architect s4-build-choices-6 Q2).
+        if let Some(ClearedNotice::Seats(set)) = &mut self.cleared {
+            set.retain(|s| *s < n);
+            if set.is_empty() {
+                self.cleared = None;
+            }
+        }
     }
 
     fn clear_card(&mut self) {

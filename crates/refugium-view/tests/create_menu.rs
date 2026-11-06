@@ -2731,6 +2731,8 @@ fn s4_refuges_gate_order() {
     let m = &mut w.m;
     m.remove_refuge(v);
     assert_eq!(gate_text(m).as_deref(), Some("Add a refuge first."));
+    // Architect s4-build-choices-6 Q1: item 1 is the bar's reason and is not at the top.
+    placed(m, 1);
     assert!(!m.step_open(4));
     let v = m.add_refuge(Band::Vault).unwrap();
     m.set_refuge_name(v, "");

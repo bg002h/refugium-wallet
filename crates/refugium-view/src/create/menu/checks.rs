@@ -189,7 +189,8 @@ pub struct Item {
 
 impl Item {
     /// Whether the item shows at the top of the plane (S4-6): items 9, 10, 11
-    /// and 13 do; the rest show under the refuge or path they name.
+    /// and 13 do; the rest show under the refuge or path they name, except
+    /// item 1, which shows only as the bar's reason.
     pub fn at_top(&self) -> bool {
         matches!(self.n, 9 | 10 | 11 | 13)
     }
