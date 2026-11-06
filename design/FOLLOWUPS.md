@@ -2006,3 +2006,27 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (N-2)
 - Mint's refusal "at least 455 days after the current block's time": the floor is 39,321,000 s = 455.1 days, so a date exactly 455 days ahead is refused under that text. Owed: "at least 455.1 days (39,321,000 s)" or "more than 455 days".
+
+## s4-build-spec-ui-8-3
+
+- Tier: S4 build (`design/PLAN_w14s2_s4.md`)
+- Status: owed-to-build
+- Owning phase: S4 build
+- Source: `design/SPEC_w14s2_s4_create.md` S4-13 item 1.
+- SPEC_ui §8.3 table row 1's intro is replaced with S4-1's text in the GREEN of plan group G1 (`wizard_texts::spec_texts_are_verbatim` reads it), and the pointer line to S4 is added in G9. Closed by G9 GREEN.
+
+## s4-build-pin-bump
+
+- Tier: S4 build (`design/PLAN_w14s2_s4.md`)
+- Status: owed-to-build
+- Owning phase: S4 build
+- Source: `design/SPEC_w14s2_s4_create.md` S4-13 item 2.
+- The mr-codec pin moves to 93643997723a42eff286ae28d7022a8ab4c6cee2 or later (plan step S0); the spec gate is re-run against it in S1 and G9. Closed by the S0 commit once G9's gate is green.
+
+## s4-build-toolkit-manual-none
+
+- Tier: S4 build (`design/PLAN_w14s2_s4.md`)
+- Status: owed-to-build
+- Owning phase: S4 build
+- Source: `design/SPEC_w14s2_s4_create.md` S4-13 item 3.
+- No toolkit manual change: the build prints no new `mr` or `md-cli` flag or text. The plan gate greps the manual for the W-LOUD line and `--hot-cold-seed`. Closed by G9 GREEN if the grep holds and no `mr`/`md-cli` text changed.
