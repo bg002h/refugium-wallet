@@ -15,11 +15,12 @@ use mr_gui::shell;
 use mr_gui::ui::{AppWindow, CreateBridge, NodeBridge, RoundBridge, ShellBridge};
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
-use refugium_node::node::{Clock, SystemClock};
+use refugium_node::node::{Clock, Network, Node, SystemClock};
 use refugium_view::create::menu::path::{EDITOR_PEOPLE_HINT, NB_LOCKED_HINT, PathId, PathKind};
 use refugium_view::create::menu::{self, Band, Offer};
 use refugium_view::create::{ADD_PARTICIPANT, HEIR_MODE_LABEL, PEOPLE_INSTRUCTION};
-use refugium_view::create::{CreateModel, Role};
+use refugium_view::create::menu::seeds::LETTERS;
+use refugium_view::create::{CreateModel, HeirCard, OPEN_LINE, Role};
 use refugium_view::fixtures;
 use serde_json::json;
 use slint::{ComponentHandle, Timer, TimerMode};
@@ -236,6 +237,27 @@ fn s4_editor_on_screen() {
     assert_eq!(nb().accessible_checked(), Some(true));
 }
 
+/// The elements labelled `label` with role `role`, top to bottom.
+fn by_role(app: &AppWindow, label: &str, role: AccessibleRole) -> Vec<ElementHandle> {
+    let mut v: Vec<ElementHandle> = ElementHandle::find_by_accessible_label(app, label)
+        .filter(|e| e.accessible_role() == Some(role))
+        .collect();
+    v.sort_by(|a, b| a.absolute_position().y.total_cmp(&b.absolute_position().y));
+    v
+}
+
+fn count(app: &AppWindow, label: &str) -> usize {
+    ElementHandle::find_by_accessible_label(app, label).count()
+}
+
+/// Row `row`'s (from 0, top to bottom) box for `role`.
+fn role_box(app: &AppWindow, role: Role, row: usize) -> ElementHandle {
+    by_role(app, role.label(), AccessibleRole::Checkbox)
+        .into_iter()
+        .nth(row)
+        .unwrap_or_else(|| panic!("no {} box on row {row}", role.label()))
+}
+
 #[test]
 fn s4p_people_on_screen() {
     let sc = script();
@@ -258,33 +280,130 @@ fn s4p_people_on_screen() {
         assert!(!has_label(&app, today), "today's {today:?} is shown");
     }
     // "Add a person" adds a row with no role: its title, the gate in the bar, its notice.
-    let id = b.invoke_add_person();
+    click(&app, menu::ADD_PERSON, 0);
     let new = m.add_person();
     let reason = m.people_gate().reason.expect("a row with no role holds the gate");
     let mut want = vec![m.person_title(new)];
     want.extend(m.person_notices(new));
     all_shown(&app, &want);
     assert_eq!(b.get_bar_reason().as_str(), reason);
-    // Four role checkboxes on each of the two rows.
-    let boxes = |label: &str| -> Vec<ElementHandle> {
-        ElementHandle::find_by_accessible_label(&app, label)
-            .filter(|e| e.accessible_role() == Some(AccessibleRole::Checkbox))
-            .collect()
-    };
     for role in Role::ALL {
-        assert_eq!(boxes(role.label()).len(), 2, "{} boxes", role.label());
+        assert_eq!(by_role(&app, role.label(), AccessibleRole::Checkbox).len(), 2);
     }
-    // Ticking Heir: the row's title, its heir card choice, no gate.
-    b.invoke_tick_role(id, 2, true);
+    // The new row's Heir box, pressed: its title, its heir card choice, no gate.
+    role_box(&app, Role::Heir, 1).invoke_accessible_default_action();
     m.tick_role(new, Role::Heir, true);
     assert_eq!(m.people_gate().reason, None);
     all_shown(&app, &[m.person_title(new), HEIR_MODE_LABEL.into()]);
     assert_eq!(b.get_bar_reason().as_str(), "");
-    let ticked = boxes(Role::Heir.label())
+    let ticked: Vec<bool> = by_role(&app, Role::Heir.label(), AccessibleRole::Checkbox)
         .iter()
-        .filter(|e| e.accessible_checked() == Some(true))
-        .count();
-    assert_eq!(ticked, 1);
+        .map(|e| e.accessible_checked() == Some(true))
+        .collect();
+    assert_eq!(ticked, [false, true]);
+    // Its "Open" pill: the mode chosen and its line drawn.
+    let open = m
+        .person_heir_pills(new)
+        .into_iter()
+        .find(|p| p.card == HeirCard::Open)
+        .unwrap();
+    click(&app, &open.label, 0);
+    m.set_person_heir_card(new, HeirCard::Open);
+    assert_eq!(by_label(&app, &open.label).accessible_item_selected(), Some(true));
+    all_shown(&app, &[OPEN_LINE.into()]);
+    // A name typed in its Name field: the title is the name.
+    let names = by_role(&app, "Name", AccessibleRole::TextInput);
+    assert_eq!(names.len(), 2);
+    names[1].set_accessible_value("Dana");
+    m.set_person_name(new, "Dana");
+    assert_eq!(m.person_title(new), "Dana");
+    all_shown(&app, &[m.person_title(new)]);
+    assert!(!has_label(&app, "Heir 1"), "the old title is still shown");
+    // "Remove", spoken "Remove Dana": the row goes, and the bar keeps no reason.
+    click(&app, "Remove Dana", 0);
+    m.remove_person(new);
+    assert!(!has_label(&app, "Dana"));
+    assert_eq!(by_role(&app, Role::Heir.label(), AccessibleRole::Checkbox).len(), 1);
+    assert_eq!(
+        b.get_bar_reason().as_str(),
+        m.people_gate().reason.unwrap_or_default()
+    );
+}
+
+/// Step 4 draws `m`'s seeds and seats: each block's title, "Letter", pills A
+/// to P (the seed's letter chosen, another seed's disabled with its reason as
+/// its description) and the help; the letter table's disclosure once, under
+/// the first block; each seat's line, Spends line and key field.
+fn seeds_drawn(app: &AppWindow, m: &CreateModel, node: &Node) {
+    let seeds = m.build_seeds();
+    let titles: Vec<String> = seeds.iter().map(|s| m.seed_title(*s)).collect();
+    all_shown(app, &titles);
+    assert_eq!(count(app, "Letter"), seeds.len());
+    assert_eq!(count(app, m.seed_letter_help()), seeds.len());
+    let tops: Vec<f32> = titles.iter().map(|t| top(app, t)).collect();
+    assert!(tops.windows(2).all(|w| w[0] < w[1]), "seed blocks out of order");
+    assert_eq!(count(app, "Show the letter table"), 1);
+    let d = top(app, "Show the letter table");
+    assert!(tops[0] < d && tops.get(1).is_none_or(|t| d < *t));
+    for l in LETTERS {
+        let pills = by_role(app, &l.to_string(), AccessibleRole::Tab);
+        assert_eq!(pills.len(), seeds.len(), "pills labelled {l}");
+        for (s, p) in seeds.iter().zip(&pills) {
+            let why = m.seed_letter_refusal(*s, l);
+            assert_eq!(p.accessible_item_selected(), Some(m.seed_letter(*s) == Some(l)), "{l}");
+            assert_eq!(p.accessible_enabled(), Some(why.is_none()), "{l}");
+            assert_eq!(
+                p.accessible_description().unwrap_or_default().as_str(),
+                why.unwrap_or_default(),
+            );
+        }
+    }
+    let mut want = Vec::new();
+    for blk in m.seat_blocks(node) {
+        want.push(blk.line);
+        want.push(blk.spends.expect("a Build my own seat signs a path"));
+        want.push(blk.key_spoken);
+    }
+    all_shown(app, &want);
+}
+
+#[test]
+fn s4p_seeds_on_screen() {
+    let sc = script();
+    let app = open_bmo(&sc);
+    let b = app.global::<CreateBridge>();
+    let node = Node::new(Network::signet(), std::path::PathBuf::from("/nonexistent/.cookie"));
+    let mut m = twin();
+    // Two seeds: the Creator's (Everyday) and Heir 1's (a Secondary heir path in the Vault).
+    assert!(b.invoke_open_step(2));
+    assert!(m.open_step(2));
+    click(&app, menu::ADD_PERSON, 0);
+    let h = m.add_person();
+    role_box(&app, Role::Heir, 1).invoke_accessible_default_action();
+    m.tick_role(h, Role::Heir, true);
+    assert!(b.invoke_open_step(3));
+    assert!(m.open_step(3));
+    b.invoke_press_offer(0);
+    m.offer_press(Offer::Everyday).unwrap();
+    click(&app, menu::ADD_REFUGE_HERE, 2);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    click(&app, menu::ADD_FIRST_PATH, 0);
+    m.open_picker(v);
+    click(&app, &m.person_title(h), 0);
+    m.picker_tick(h, true);
+    click(&app, PathKind::SecondaryHeir.label(), 0);
+    m.picker_choose(PathKind::SecondaryHeir);
+    click(&app, "Add this path", 0);
+    m.picker_add().unwrap();
+    assert!(b.invoke_open_step(4));
+    assert!(m.open_step(4));
+    let seeds = m.build_seeds();
+    assert_eq!(seeds.len(), 2);
+    seeds_drawn(&app, &m, &node);
+    // The second block's "C" pressed: Heir 1's seed is C, so the first block's C is disabled.
+    by_role(&app, "C", AccessibleRole::Tab)[1].invoke_accessible_default_action();
+    assert!(m.set_seed_letter(seeds[1], 'C'));
+    seeds_drawn(&app, &m, &node);
 }
 
 /// Alice's Everyday refuge on both sides: a seed with one seat.
@@ -296,32 +415,6 @@ fn one_seed_state(app: &AppWindow) -> CreateModel {
     assert!(m.open_step(3));
     m.offer_press(Offer::Everyday).unwrap();
     m
-}
-
-#[test]
-fn s4p_seeds_on_screen() {
-    let sc = script();
-    let app = open_bmo(&sc);
-    let mut m = one_seed_state(&app);
-    let b = app.global::<CreateBridge>();
-    assert!(b.invoke_open_step(4));
-    assert!(m.open_step(4));
-    // One block per seed: its title, "Letter", the help; the key field's label.
-    let mut want: Vec<String> = vec!["Letter".into(), m.seed_letter_help().into()];
-    for s in m.build_seeds() {
-        want.push(m.seed_title(s));
-    }
-    want.push(refugium_view::create::KEY_RECORD_LABEL.into());
-    all_shown(&app, &want);
-    // A letter pressed on seed 1 reaches the model: step 5's first-word check names it.
-    let s = m.build_seeds()[0];
-    assert!(m.set_seed_letter(s, 'B'));
-    b.invoke_set_seed_letter(1, "B".into());
-    assert!(b.invoke_open_step(5));
-    assert!(m.open_step(5));
-    let checks: Vec<String> = m.first_word_checks().into_iter().map(|c| c.label).collect();
-    assert!(!checks.is_empty());
-    all_shown(&app, &checks);
 }
 
 #[test]
