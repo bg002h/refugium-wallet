@@ -1507,6 +1507,10 @@ impl CreateModel {
             menu::Offer::Everyday => menu::Band::Everyday,
             _ => menu::Band::Middle,
         };
+        // M2 and M3 open a picker: an open one first does its Cancel (choices-3 Q5).
+        if matches!(offer, menu::Offer::M2 | menu::Offer::M3) {
+            self.picker_cancel();
+        }
         let refuge = self.plane.add(band)?;
         match offer {
             menu::Offer::Everyday | menu::Offer::M1 => {
