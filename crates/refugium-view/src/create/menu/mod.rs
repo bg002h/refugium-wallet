@@ -2,6 +2,7 @@
 //! its texts, its rail and its state. A pure model, like [`super::CreateModel`],
 //! which holds it and switches on [`Entry`].
 
+pub mod path;
 pub mod people;
 pub mod plane;
 

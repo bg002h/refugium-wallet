@@ -495,6 +495,18 @@ pub struct CreateModel {
     people: menu::people::People,
     /// Build my own's refuges (S4-4).
     plane: menu::plane::Plane,
+    /// This computer's clock, for the editor's date fields (S4-5).
+    #[allow(dead_code)]
+    now: u64,
+    /// The open person picker (S4-5).
+    #[allow(dead_code)]
+    picker: Option<menu::path::Picker>,
+    /// The path whose editor is open (one at a time).
+    #[allow(dead_code)]
+    editor: Option<menu::path::PathId>,
+    /// Step 3's amber notices about paths a step 2 change removed (S4-3).
+    #[allow(dead_code)]
+    plane_notices: Vec<String>,
     level: Level,
     preset: Option<&'static str>,
     slot: SlotTable,
@@ -583,6 +595,10 @@ impl CreateModel {
             entry: Entry::Preset,
             people: menu::people::People::new(),
             plane: menu::plane::Plane::default(),
+            now: 0,
+            picker: None,
+            editor: None,
+            plane_notices: Vec::new(),
             level: Level::Guided,
             preset: None,
             slot: SlotTable::None,
@@ -985,6 +1001,317 @@ impl CreateModel {
     pub fn refuge_name_refusal(&self, id: menu::RefugeId) -> Option<String> {
         self.plane.name_refusal(id)
     }
+
+    // G3B-BEGIN
+    // ---- Build my own: spending paths (S4-5) ---------------------------------------
+
+    /// Pass this computer's clock (Unix seconds); the editor's date fields
+    /// read today's UTC date from it, never from the tip.
+    #[allow(unused_variables, dead_code)]
+    pub fn set_now(&mut self, now: u64) {
+        unimplemented!()
+    }
+
+    #[allow(unused_variables, dead_code)]
+    fn plane_changed(&mut self) {
+        unimplemented!()
+    }
+
+    #[allow(unused_variables, dead_code)]
+    fn eligible(&self, id: RowId) -> bool {
+        unimplemented!()
+    }
+
+    #[allow(unused_variables, dead_code)]
+    fn sanitize_picker(&mut self) {
+        unimplemented!()
+    }
+
+    #[allow(unused_variables, dead_code)]
+    fn drop_person_paths(&mut self, id: RowId, title: &str, only_executor: bool) {
+        unimplemented!()
+    }
+
+    /// Step 3's amber notices about paths a change at step 2 removed, in the
+    /// order made; they go at the next change at step 3.
+    #[allow(unused_variables, dead_code)]
+    pub fn plane_notices(&self) -> Vec<String> {
+        unimplemented!()
+    }
+
+    /// "Add the first spending path" / "Add a spending path": open the
+    /// picker in a refuge. No person is ticked and no pill chosen.
+    #[allow(unused_variables, dead_code)]
+    pub fn open_picker(&mut self, refuge: menu::RefugeId) {
+        unimplemented!()
+    }
+
+    /// The refuge the open picker adds to.
+    #[allow(unused_variables, dead_code)]
+    pub fn picker_refuge(&self) -> Option<menu::RefugeId> {
+        unimplemented!()
+    }
+
+    /// The people the picker lists: a role other than Executor, in step 2's
+    /// row order.
+    #[allow(unused_variables, dead_code)]
+    pub fn picker_people(&self) -> Vec<RowId> {
+        unimplemented!()
+    }
+
+    /// Whether the picker's hint about executors shows.
+    #[allow(unused_variables, dead_code)]
+    pub fn picker_hint(&self) -> Option<&'static str> {
+        unimplemented!()
+    }
+
+    /// Tick or untick a person in the picker. A chosen pill that becomes
+    /// disabled is unchosen.
+    #[allow(unused_variables, dead_code)]
+    pub fn picker_tick(&mut self, id: RowId, on: bool) {
+        unimplemented!()
+    }
+
+    /// Who is ticked, in step 2's row order.
+    #[allow(unused_variables, dead_code)]
+    pub fn picker_ticked(&self) -> Vec<RowId> {
+        unimplemented!()
+    }
+
+    #[allow(unused_variables, dead_code)]
+    fn pill_reason(&self, pk: &menu::path::Picker, kind: menu::path::PathKind) -> Option<String> {
+        unimplemented!()
+    }
+
+    /// Why a pill is disabled; `None` when it is enabled.
+    #[allow(unused_variables, dead_code)]
+    pub fn picker_pill_reason(&self, kind: menu::path::PathKind) -> Option<String> {
+        unimplemented!()
+    }
+
+    /// Choose a pill; ignored while it is disabled.
+    #[allow(unused_variables, dead_code)]
+    pub fn picker_choose(&mut self, kind: menu::path::PathKind) {
+        unimplemented!()
+    }
+
+    /// The chosen pill.
+    #[allow(unused_variables, dead_code)]
+    pub fn picker_chosen(&self) -> Option<menu::path::PathKind> {
+        unimplemented!()
+    }
+
+    /// Whether "Add this path" is enabled.
+    #[allow(unused_variables, dead_code)]
+    pub fn picker_add_enabled(&self) -> bool {
+        unimplemented!()
+    }
+
+    /// The reason "Add this path" is disabled.
+    #[allow(unused_variables, dead_code)]
+    pub fn picker_add_reason(&self) -> Option<&'static str> {
+        unimplemented!()
+    }
+
+    /// "Add this path": the path with its type's defaults, numbered next in
+    /// the refuge; the panel closes and the path's editor opens.
+    #[allow(unused_variables, dead_code)]
+    pub fn picker_add(&mut self) -> Option<menu::path::PathId> {
+        unimplemented!()
+    }
+
+    /// "Cancel": close the panel and change nothing.
+    #[allow(unused_variables, dead_code)]
+    pub fn picker_cancel(&mut self) {
+        unimplemented!()
+    }
+
+    /// A refuge's paths, numbered from 1 in the order added.
+    #[allow(unused_variables, dead_code)]
+    pub fn paths(&self, refuge: menu::RefugeId) -> Vec<menu::path::PathId> {
+        unimplemented!()
+    }
+
+    /// A path's type.
+    #[allow(unused_variables, dead_code)]
+    pub fn path_kind(&self, p: menu::path::PathId) -> Option<menu::path::PathKind> {
+        unimplemented!()
+    }
+
+    /// A path's people, in step 2's row order.
+    #[allow(unused_variables, dead_code)]
+    pub fn path_people(&self, p: menu::path::PathId) -> Vec<RowId> {
+        unimplemented!()
+    }
+
+    /// The row text after "Spending path <j>: " (S4-5 "The path's summary").
+    #[allow(unused_variables, dead_code)]
+    pub fn path_summary(&self, p: menu::path::PathId) -> String {
+        unimplemented!()
+    }
+
+    /// The path's row: "Spending path <j>: <summary>".
+    #[allow(unused_variables, dead_code)]
+    pub fn path_row(&self, p: menu::path::PathId) -> String {
+        unimplemented!()
+    }
+
+    /// "Remove" on a path's row.
+    #[allow(unused_variables, dead_code)]
+    pub fn remove_path(&mut self, p: menu::path::PathId) {
+        unimplemented!()
+    }
+
+    /// "Edit": open a path's editor, closing any other.
+    #[allow(unused_variables, dead_code)]
+    pub fn open_editor(&mut self, p: menu::path::PathId) {
+        unimplemented!()
+    }
+
+    /// "Done": close the editor.
+    #[allow(unused_variables, dead_code)]
+    pub fn close_editor(&mut self) {
+        unimplemented!()
+    }
+
+    /// The path whose editor is open.
+    #[allow(unused_variables, dead_code)]
+    pub fn editor_open(&self) -> Option<menu::path::PathId> {
+        unimplemented!()
+    }
+
+    /// The editor's parts, in order.
+    #[allow(unused_variables, dead_code)]
+    pub fn editor_parts(&self, p: menu::path::PathId) -> Vec<menu::path::EditorPart> {
+        unimplemented!()
+    }
+
+    /// The editor's "People:" line.
+    #[allow(unused_variables, dead_code)]
+    pub fn editor_people_line(&self, p: menu::path::PathId) -> String {
+        unimplemented!()
+    }
+
+    /// Keys needed (at first): its stepper range, when it has one.
+    #[allow(unused_variables, dead_code)]
+    pub fn keys_range(&self, p: menu::path::PathId) -> Option<(u32, u32)> {
+        unimplemented!()
+    }
+
+    /// Keys needed after the wait: its stepper range (Decaying only).
+    #[allow(unused_variables, dead_code)]
+    pub fn keys_after_range(&self, p: menu::path::PathId) -> Option<(u32, u32)> {
+        unimplemented!()
+    }
+
+    /// Keys needed (at first).
+    #[allow(unused_variables, dead_code)]
+    pub fn path_keys(&self, p: menu::path::PathId) -> u32 {
+        unimplemented!()
+    }
+
+    /// Keys needed after the wait (Decaying only).
+    #[allow(unused_variables, dead_code)]
+    pub fn path_keys_after(&self, p: menu::path::PathId) -> u32 {
+        unimplemented!()
+    }
+
+    /// Set keys needed (at first); a value outside its range is ignored.
+    #[allow(unused_variables, dead_code)]
+    pub fn set_path_keys(&mut self, p: menu::path::PathId, k: u32) {
+        unimplemented!()
+    }
+
+    /// Set keys needed after the wait.
+    #[allow(unused_variables, dead_code)]
+    pub fn set_path_keys_after(&mut self, p: menu::path::PathId, k: u32) {
+        unimplemented!()
+    }
+
+    /// The unit a path counts its waits in.
+    #[allow(unused_variables, dead_code)]
+    pub fn path_unit(&self, p: menu::path::PathId) -> menu::path::Unit {
+        unimplemented!()
+    }
+
+    /// Choose "Blocks" or "Days": every wait field of the path is emptied.
+    #[allow(unused_variables, dead_code)]
+    pub fn set_path_unit(&mut self, p: menu::path::PathId, u: menu::path::Unit) {
+        unimplemented!()
+    }
+
+    /// A field's text as typed.
+    #[allow(unused_variables, dead_code)]
+    pub fn field_text(&self, p: menu::path::PathId, f: menu::path::Field) -> String {
+        unimplemented!()
+    }
+
+    /// Type into a field.
+    #[allow(unused_variables, dead_code)]
+    pub fn set_field(&mut self, p: menu::path::PathId, f: menu::path::Field, text: &str) {
+        unimplemented!()
+    }
+
+    /// Whether the editor shows a field.
+    #[allow(unused_variables, dead_code)]
+    pub fn field_shown(&self, p: menu::path::PathId, f: menu::path::Field) -> bool {
+        unimplemented!()
+    }
+
+    /// A shown field's refusal.
+    #[allow(unused_variables, dead_code)]
+    pub fn field_refusal(&self, p: menu::path::PathId, f: menu::path::Field) -> Option<String> {
+        unimplemented!()
+    }
+
+    /// A shown field's hint (none while it is refused).
+    #[allow(unused_variables, dead_code)]
+    pub fn field_hint(&self, p: menu::path::PathId, f: menu::path::Field) -> Option<String> {
+        unimplemented!()
+    }
+
+    /// Tick or untick "Wait after each deposit".
+    #[allow(unused_variables, dead_code)]
+    pub fn set_wait_on(&mut self, p: menu::path::PathId, on: bool) {
+        unimplemented!()
+    }
+
+    /// Tick or untick "Not before"; unticking does nothing on a Secondary heir.
+    #[allow(unused_variables, dead_code)]
+    pub fn set_nb_on(&mut self, p: menu::path::PathId, on: bool) {
+        unimplemented!()
+    }
+
+    /// Whether Not before is drawn ticked and disabled (Secondary heir).
+    #[allow(unused_variables, dead_code)]
+    pub fn nb_locked(&self, p: menu::path::PathId) -> bool {
+        unimplemented!()
+    }
+
+    /// Whether the wait box is ticked.
+    #[allow(unused_variables, dead_code)]
+    pub fn wait_on(&self, p: menu::path::PathId) -> bool {
+        unimplemented!()
+    }
+
+    /// Whether the Not before box is ticked.
+    #[allow(unused_variables, dead_code)]
+    pub fn nb_on(&self, p: menu::path::PathId) -> bool {
+        unimplemented!()
+    }
+
+    /// The Not before pill.
+    #[allow(unused_variables, dead_code)]
+    pub fn nb_mode(&self, p: menu::path::PathId) -> menu::path::NbMode {
+        unimplemented!()
+    }
+
+    /// Choose Not before's pill; the field is emptied.
+    #[allow(unused_variables, dead_code)]
+    pub fn set_nb_mode(&mut self, p: menu::path::PathId, m: menu::path::NbMode) {
+        unimplemented!()
+    }
+    // G3B-END
 
     /// The preset picked.
     pub fn preset(&self) -> Option<&'static str> {

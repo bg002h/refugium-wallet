@@ -1,6 +1,8 @@
 //! Build my own's plane (S4-4): bands, refuges, their names.
 
+use super::path::{Path, PathId, PathKind};
 use super::{Band, RefugeId};
+use crate::create::RowId;
 
 /// The most refuges one card holds (mr's 8 shapes).
 pub const MAX_REFUGES: usize = 8;
@@ -11,6 +13,9 @@ pub struct Refuge {
     pub(crate) id: RefugeId,
     pub(crate) band: Band,
     pub(crate) name: String,
+    /// In the order added (the template's order, S4-8).
+    #[allow(dead_code)]
+    pub(crate) paths: Vec<Path>,
 }
 
 /// The refuges of the card.
@@ -19,6 +24,8 @@ pub struct Plane {
     /// In the order added.
     refuges: Vec<Refuge>,
     next_id: u32,
+    #[allow(dead_code)]
+    next_path: u32,
 }
 
 impl Plane {
@@ -56,7 +63,12 @@ impl Plane {
         let id = RefugeId(self.next_id);
         self.next_id += 1;
         let name = self.default_name(band);
-        self.refuges.push(Refuge { id, band, name });
+        self.refuges.push(Refuge {
+            id,
+            band,
+            name,
+            paths: Vec::new(),
+        });
         Some(id)
     }
 
@@ -100,5 +112,60 @@ impl Plane {
             ));
         }
         None
+    }
+
+    /// The paths of a refuge, in the order added.
+    #[allow(unused_variables, dead_code)]
+    pub fn paths(&self, id: RefugeId) -> Vec<PathId> {
+        unimplemented!()
+    }
+
+    /// A path.
+    #[allow(unused_variables, dead_code)]
+    pub fn path(&self, id: PathId) -> Option<&Path> {
+        unimplemented!()
+    }
+
+    /// A path, to change.
+    #[allow(unused_variables, dead_code)]
+    pub fn path_mut(&mut self, id: PathId) -> Option<&mut Path> {
+        unimplemented!()
+    }
+
+    /// The refuge a path is in.
+    #[allow(unused_variables, dead_code)]
+    pub fn refuge_of(&self, id: PathId) -> Option<RefugeId> {
+        unimplemented!()
+    }
+
+    /// A path's number in its refuge, from 1.
+    #[allow(unused_variables, dead_code)]
+    pub fn path_number(&self, id: PathId) -> Option<usize> {
+        unimplemented!()
+    }
+
+    /// Add a path with its type's defaults to a refuge.
+    #[allow(unused_variables, dead_code)]
+    pub fn add_path(
+        &mut self,
+        refuge: RefugeId,
+        kind: PathKind,
+        people: Vec<RowId>,
+        wait: Option<u32>,
+    ) -> Option<PathId> {
+        unimplemented!()
+    }
+
+    /// Remove a path; whether it existed.
+    #[allow(unused_variables, dead_code)]
+    pub fn remove_path(&mut self, id: PathId) -> bool {
+        unimplemented!()
+    }
+
+    /// Remove every path `person` is on; the refuge names (plane order, each
+    /// once) and the count of paths removed.
+    #[allow(unused_variables, dead_code)]
+    pub fn remove_paths_of(&mut self, person: RowId) -> (usize, Vec<String>) {
+        unimplemented!()
     }
 }
