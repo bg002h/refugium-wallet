@@ -284,6 +284,22 @@ fn s4_editor_on_screen() {
     assert_eq!(infos_shown(&app), [PathKind::Multisig.info()]);
     click(&app, &about(PathKind::Emergency), 0);
     assert_eq!(infos_shown(&app), [PathKind::Emergency.info()]);
+    // S4-5: the info text is body role, directly under the pill row (above
+    // the disabled pills' reasons, here Decaying multisig's).
+    let info = common::text_items(app.window())
+        .into_iter()
+        .find(|t| t.text == PathKind::Emergency.info())
+        .expect("the info text item");
+    assert_eq!(
+        (info.family.as_deref(), info.size),
+        (Some("IBM Plex Sans"), Some(15.0)),
+        "the info text is not in the body role"
+    );
+    let (iy, ry) = (
+        top(&app, PathKind::Emergency.info()),
+        top(&app, "Tick at least two people."),
+    );
+    assert!(iy < ry, "the info text ({iy}) is below a pill's reason ({ry})");
     click(&app, &about(PathKind::Emergency), 0);
     assert!(
         infos_shown(&app).is_empty(),
