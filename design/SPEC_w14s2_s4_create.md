@@ -582,7 +582,7 @@ entry).
   changes include a name, an heir card mode, a refuge name, a lock value, keys needed,
   and adding or removing a path that adds or removes no seat.
 
-**Inherited texts for this entry.** Each step number below reads one more than today's text: the cleared-keys notice (at design/SPEC_ui_refugium_wallet.md:4634 "Cleared keys notice") says "at step 4" in both its texts, shows at steps 1, 2 and 3 (any change that clears a key field that held text, as S4-7 lists them) until step 4 is next opened, and names the seats by their S4-7 seat names; Mint's gate reason reads "Mint waits for your answer about other cards (step 4)."; a change at steps 1 to 4 clears a Minted card and a code 1 or 2 result (a key field edit included), and a change at step 4 keeps a result as today's step 3 does. A seat a later change removes leaves the cleared-keys notice, and the notice goes when it names no seat (architect s4-build-choices-6 Q2).
+**Inherited texts for this entry.** Each step number below reads one more than today's text: the cleared-keys notice (at design/SPEC_ui_refugium_wallet.md:4634 "Cleared keys notice") says "at step 4" in both its texts, shows at steps 1, 2 and 3 (any change that clears a key field that held text, as S4-7 lists them) until step 4 is next opened, and names the seats by their S4-7 seat names; Mint's gate reason reads "Mint waits for your answer about other cards (step 4)."; a change at steps 1 to 4 clears a Minted card (a key field edit included), a change at steps 1 to 3 also clears a code 1 or 2 result, and a change at step 4 (a key field or a seed's letter) keeps that result as today's step 3 does (architect s4-build-choices-7 Q1). A seat a later change removes leaves the cleared-keys notice, and the notice goes when it names no seat (architect s4-build-choices-6 Q2).
 
 ## S4-8 The derivation: seats, templates, shapes file and request
 
@@ -683,7 +683,7 @@ Mint, its job, its gate and its consents are today's step 4
 **Before the call**, Mint refuses when a Secondary heir path's Date is under
 39,321,000 s past the tip's time (U9). The text is "Spending path <j> of <refuge name>:
 its date must be at least 455 days after the current block's time. Pick a later date at
-step 3."
+step 3." It shows as a Mint job's reply text does, in place of a result; a Minted card stays (architect s4-build-choices-7 Q1).
 
 **Before Mint, "What Mint makes"** (at design/SPEC_ui_refugium_wallet.md:4738 "The summary before Mint") is today's card, shown at step 5, with these changes:
 1. Item 1 is, for each refuge in plane order, its name (body role, weight 600), then its rows "Spending path <j>: <the path's summary>" (S4-5) as step 3's refuge card shows them (body role, 14 px, no dot).
@@ -702,8 +702,8 @@ entry from mr's lines, not from step 1's preset lines. For each refuge, in mr's 
 3. Its `epoch move:` line, verbatim, if mr prints one. Each is the first block of its
    kind in mr's output (row S4-M01, S4-M02).
    For a Decaying multisig that drops more than one key, mr also lists the key counts in between as spending paths at the same wait (row S4-M05). They are true, and they are shown as mr prints them.
-4. For each path of the refuge that lets an Heir spend alone (S4-6 Warning B) and has a Not before, in path order, W84's sentence once for each such Heir, in step 2's order (PROVISIONAL, Q19):
-   ""<name> can spend from <refuge name> alone once their spending path opens, even while you live. To keep that from happening, move this refuge's coins to its next epoch in time: mr's epoch move line above says when.""
+4. For each path of the refuge that lets an Heir spend alone (S4-6 Warning B) and has a Not before, W84's sentence once for each such Heir, in step 2's order, however many such paths name them (PROVISIONAL, Q19; architect s4-build-choices-7 Q1):
+   ""<row title> can spend from <refuge name> alone once their spending path opens, even while you live. To keep that from happening, move this refuge's coins to its next epoch in time: mr's epoch move line above says when.""
    When the refuge has no epoch move line, the sentence ends "…to its next epoch before that path opens."
 
 **The reminder** is the wallet's (S3), not this entry's. Item 3 shows mr's epoch move line, which S2b does not change (row S4-M01: from block 368,605, which is 429,820 − 61,215, for this Vault).

@@ -481,17 +481,26 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
   sentence before the correction. Mutant: "step 3" in row 1.
 - `s4_what_mint_makes`. As S4-12 (s4-spec-r3-i9). Mutant: the preset's title or "3 kits".
 - `s4_minted_who_can_spend`. As S4-12, from mr's output for row S4-M01. Mutant: re-words mr's line.
+  Plan leg (architect s4-build-choices-7 Q1, owed-to-build, GREEN on arrival): a Vault with
+  Alice alone, then 1 of Alice and Carol with Not before 70000, 1 of Alice and Bob with 70000,
+  1 of Alice and Carol with 71000, minted by mr: exactly two W84 sentences, Bob's then Carol's.
+  Mutant (proved by it): one sentence per path and heir, in path order (Carol, Bob, Carol).
 - `s4p_who_is_who` (S4-9 "In mr's lines: ..." line, example for the Vault). Mutant: names instead
   of tokens.
 - `s4p_mr_warnings_shown` (Warning C and the closing S4-9 paragraph: mr's warnings, including the
   W-LOUD line from row S4-M16 and the alone line from row S4-M10, show above the fold verbatim).
-  Mutant: drops mr warnings for this entry.
+  Mutant: drops mr warnings for this entry. GREEN on arrival (`take_result` already showed mr's
+  `warning: ` lines for every entry), so the row is proved by that mutant, not by a RED
+  (architect s4-build-choices-7 Q2): the W-LOUD line is S4-M16's line in full, once among the
+  card's warnings and a line of mr's panel; no assert compares `menu::mint::warnings` with the
+  card, whose lines it gives.
 - `s4p_inherited_texts` (s4-spec-r3-i4). The cleared-keys notice says "at step 4" in both texts
   and shows at steps 1, 2, 3 until step 4 opens; Mint's gate reason "Mint waits for your answer
-  about other cards (step 4)."; a change at steps 1 to 4 clears a Minted card and a code 1 or 2
-  result. Mutant: "step 3" left in either text. Plan leg (architect s4-build-choices-5 Q1,
+  about other cards (step 4)."; a change at steps 1 to 4 clears a Minted card, one at steps 1 to 3
+  also a code 1 or 2 result (S4-7). Mutant: "step 3" left in either text. Plan leg (architect s4-build-choices-5 Q1,
   owed-to-build): in Advanced, a Build my own card with a classic refuge, Minted through a fake
-  `CreateApi`; Advanced to Guided leaves no Minted card and step 4's rail status Attention, and
+  `CreateApi`; Advanced to Guided leaves no Minted card and step 5's rail status Attention
+  (Check and mint; architect s4-build-choices-7 Q1), a key field edit keeps a code 1 result, and
   the same switch after a code 1 result leaves no result; the same card with no classic refuge
   stays Minted after the switch. Mutant (proved by it): `set_level` without its `changed(true)`;
   `set_level` calling `changed(true)` always. Plan leg (architect s4-build-choices-6 Q2,
