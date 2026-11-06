@@ -534,6 +534,9 @@ pub struct CreateModel {
     /// The first-word checks ticked, by letter (§8.3 "First-word checks").
     first_words: BTreeSet<char>,
     keys: Vec<KeyField>,
+    /// Build my own: each seat's seed and letter as its key field was last
+    /// synced; a field is kept only while its seat's entry is unchanged (S4-7).
+    key_ids: Vec<(menu::seeds::SeedId, Option<char>)>,
     current: u8,
     path: Option<run::Called>,
     /// Moves on every change to steps 1 to 3 and on a dropped consent; a
@@ -632,6 +635,7 @@ impl CreateModel {
             seats: Vec::new(),
             sibling: false,
             cleared: None,
+            key_ids: Vec::new(),
             first_words: BTreeSet::new(),
             keys: Vec::new(),
             current: 1,
@@ -657,6 +661,11 @@ impl CreateModel {
     /// returns the wizard to step 4 and clears the card"); `paths` for a
     /// change to steps 1 or 2, after which step 3 calls again.
     fn changed(&mut self, paths: bool) {
+        if self.entry == Entry::BuildMyOwn {
+            let seeds = self.build_seeds();
+            self.letters.sync(&seeds);
+            self.sync_menu_seats();
+        }
         // A first-word tick belongs to its letter: it goes when the letter
         // fills no seat any longer.
         let seats = self.seats.clone();
@@ -671,6 +680,28 @@ impl CreateModel {
         let seeds = self.build_seeds();
         self.letters.sync(&seeds);
         self.fall_back();
+    }
+
+    /// Build my own: size the seats and their key fields to S4-8's seats. A
+    /// field is kept while its seat's index has the same seed and letter,
+    /// else cleared (S4-7 "Key fields after a change").
+    fn sync_menu_seats(&mut self) {
+        let ids: Vec<(menu::seeds::SeedId, Option<char>)> = menu::derive::seats(&self.plane)
+            .seats
+            .into_iter()
+            .map(|s| (s, self.letters.get(s)))
+            .collect();
+        let mut held = Vec::new();
+        for (i, id) in ids.iter().enumerate() {
+            if self.key_ids.get(i) != Some(id) && self.keys.get_mut(i).is_some_and(KeyField::clear)
+            {
+                held.push(i);
+            }
+        }
+        self.keys.resize_with(ids.len(), KeyField::default);
+        self.seats = ids.iter().map(|(_, l)| *l).collect();
+        self.key_ids = ids;
+        self.note_cleared(held);
     }
 
     fn clear_card(&mut self) {
@@ -947,6 +978,8 @@ impl CreateModel {
     /// Add a person with no role (S4-3 "Add a person").
     pub fn add_person(&mut self) -> RowId {
         let id = self.people.add();
+        let held = self.clear_all_keys();
+        self.note_cleared(held);
         self.changed(true);
         id
     }
@@ -955,6 +988,8 @@ impl CreateModel {
     pub fn remove_person(&mut self, id: RowId) {
         let title = self.people.title(id);
         if self.people.remove(id) {
+            let held = self.clear_all_keys();
+            self.note_cleared(held);
             self.drop_person_paths(id, &title, false);
             self.changed(true);
         }
@@ -1802,7 +1837,7 @@ impl CreateModel {
     /// The template's seats.
     pub fn seat_count(&self) -> usize {
         if self.entry == Entry::BuildMyOwn {
-            return 0;
+            return menu::derive::seats(&self.plane).seats.len();
         }
         self.preset
             .and_then(preset_entry)
@@ -1974,6 +2009,10 @@ impl CreateModel {
 
     /// Seat `seat`'s seed letter.
     pub fn seat_letter(&self, seat: usize) -> Option<char> {
+        if self.entry == Entry::BuildMyOwn {
+            let st = menu::derive::seats(&self.plane).seats;
+            return self.letters.get(*st.get(seat)?);
+        }
         self.seats.get(seat).copied().flatten()
     }
 
@@ -2105,6 +2144,9 @@ impl CreateModel {
 
     /// Seat `seat`'s name by the current preset.
     fn seat_name_of(&self, seat: usize) -> String {
+        if self.entry == Entry::BuildMyOwn {
+            return menu::derive::seat_name(&self.people, &menu::derive::seats(&self.plane), seat);
+        }
         self.preset
             .and_then(|p| seats::seat_name(p, seat))
             .unwrap_or_default()
@@ -2690,7 +2732,7 @@ impl CreateModel {
     /// for steps 1 and 2 as they are. The screens make it when the node
     /// changes.
     pub fn path_call_due(&self, node: &Node) -> Option<PathCall> {
-        if self.current != 3 || self.path.is_some() {
+        if self.current != self.seat_step() || self.path.is_some() {
             return None;
         }
         self.path_call(node)
@@ -2704,12 +2746,27 @@ impl CreateModel {
         }
     }
 
+    /// The step that holds the seat blocks: 3, or 4 for Build my own.
+    fn seat_step(&self) -> u8 {
+        if self.entry == Entry::BuildMyOwn {
+            4
+        } else {
+            3
+        }
+    }
+
     /// Open the step that holds the seat blocks (step 3; step 4 for Build my
     /// own) and make its path line call on this thread (which the caller
-    /// gives `STACK_BYTES` of stack). RED stub: opens, makes no call.
+    /// gives `STACK_BYTES` of stack).
     pub fn open_seat_step(&mut self, node: &Node, api: &dyn CreateApi) -> bool {
-        let _ = (node, api);
-        self.open_step(if self.entry == Entry::BuildMyOwn { 4 } else { 3 })
+        if !self.open_step(self.seat_step()) {
+            return false;
+        }
+        if let Some(c) = self.path_call(node) {
+            let done = run_path_call(c, api);
+            self.finish_path_call(done);
+        }
+        true
     }
 
     /// Open step 3 and make its path line call on this thread (which the
@@ -2779,14 +2836,24 @@ impl CreateModel {
             PathLine::Paths { line, .. } => Some(line),
             _ => None,
         };
+        let bmo = self.entry == Entry::BuildMyOwn;
+        let bmo_seats = menu::derive::seats(&self.plane);
+        let spends = menu::derive::spends(&self.plane, &bmo_seats);
         (0..self.seat_count())
             .map(|s| {
                 let name = self.seat_name_of(s);
                 let letter = self.seat_letter(s).map(String::from).unwrap_or_default();
-                let holders = self
-                    .seat_letter(s)
-                    .map(|l| self.holders(l))
-                    .unwrap_or_default();
+                let holders = if bmo {
+                    bmo_seats
+                        .seats
+                        .get(s)
+                        .map(|sd| self.people.title(sd.person))
+                        .unwrap_or_default()
+                } else {
+                    self.seat_letter(s)
+                        .map(|l| self.holders(l))
+                        .unwrap_or_default()
+                };
                 let path = line.as_deref().and_then(|l| seats::seat_path(l, s));
                 SeatBlock {
                     see_details: line.is_some() && path.is_none(),
@@ -2803,7 +2870,7 @@ impl CreateModel {
                     ),
                     path,
                     key_spoken: fill(KEY_RECORD_SPOKEN, &[("<seat name>", &name)]),
-                    spends: None,
+                    spends: bmo.then(|| spends[s].clone()),
                 }
             })
             .collect()

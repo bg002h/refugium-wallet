@@ -3033,10 +3033,22 @@ fn s4p_seat_blocks() {
     assert_eq!(
         seat_lines(&ex.m, &node),
         [
-            ("Alice's seed \u{b7} seed B \u{b7} Alice", Some("Signs: Vault path 1")),
-            ("Alice's emergency key \u{b7} seed F \u{b7} Alice", Some("Signs: Vault path 2")),
-            ("Bob's seed \u{b7} seed G \u{b7} Bob", Some("Signs: Vault path 3")),
-            ("Carol's seed \u{b7} seed P \u{b7} Carol", Some("Signs: Vault path 4")),
+            (
+                "Alice's seed \u{b7} seed B \u{b7} Alice",
+                Some("Signs: Vault path 1")
+            ),
+            (
+                "Alice's emergency key \u{b7} seed F \u{b7} Alice",
+                Some("Signs: Vault path 2")
+            ),
+            (
+                "Bob's seed \u{b7} seed G \u{b7} Bob",
+                Some("Signs: Vault path 3")
+            ),
+            (
+                "Carol's seed \u{b7} seed P \u{b7} Carol",
+                Some("Signs: Vault path 4")
+            ),
         ]
         .map(|(l, s)| (l.to_owned(), s.map(str::to_owned)))
     );
@@ -3118,7 +3130,11 @@ fn s4p_key_fields_after_change() {
     // A new letter clears that seed's field only, with the Cleared text.
     assert!(m.set_seed_letter(seed(b), 'H'));
     assert_eq!(filled(m), [true, true, false, true]);
-    assert!(m.key_field(2).cleared_text().is_some_and(|t| t.starts_with("Cleared:")));
+    assert!(
+        m.key_field(2)
+            .cleared_text()
+            .is_some_and(|t| t.starts_with("Cleared:"))
+    );
     let n = m.cleared_notice().unwrap();
     assert!(n.contains("Bob's seed"), "{n}");
     assert!(!n.contains("Carol"), "{n}");
@@ -3157,18 +3173,21 @@ fn s4p_keyless_path_call() {
     // no keys): code 1, mr's line naming every seat's path (row S4-M12), through `RealApi`.
     let (node, _sc) = connected(324_700);
     let mut m = example().m;
-    assert!(big(|| m.open_seat_step(&node, &refugium_view::create::RealApi)));
+    assert!(big(
+        || m.open_seat_step(&node, &refugium_view::create::RealApi)
+    ));
     assert_eq!(m.current_step(), 4);
     let PathLine::Paths { line, .. } = m.path_line(&node) else {
-        panic!("the keyless call gave no path line: {:?}", m.path_line(&node));
+        panic!(
+            "the keyless call gave no path line: {:?}",
+            m.path_line(&node)
+        );
     };
     assert!(
         line.starts_with("mr: create needs a key for every seat:"),
         "{line}"
     );
     let paths: Vec<Option<String>> = m.seat_blocks(&node).into_iter().map(|b| b.path).collect();
-    let want: Vec<Option<String>> = (0..4)
-        .map(|j| Some(format!("m/270028'/1'/{j}'")))
-        .collect();
+    let want: Vec<Option<String>> = (0..4).map(|j| Some(format!("m/270028'/1'/{j}'"))).collect();
     assert_eq!(paths, want);
 }

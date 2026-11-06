@@ -62,6 +62,42 @@ pub fn seats(plane: &Plane) -> Seats {
     out
 }
 
+/// Seat `seat`'s name (S4-7): its seed's title when that seed has one seat,
+/// else "<seed title>, key <m>", m counting that seed's seats in seat order
+/// from 1.
+pub fn seat_name(people: &People, st: &Seats, seat: usize) -> String {
+    let Some(&sd) = st.seats.get(seat) else {
+        return String::new();
+    };
+    let title = super::seeds::title(people, sd);
+    let same: Vec<usize> = (0..st.seats.len()).filter(|&i| st.seats[i] == sd).collect();
+    if same.len() == 1 {
+        return title;
+    }
+    let m = same.iter().position(|&i| i == seat).map_or(1, |p| p + 1);
+    format!("{title}, key {m}")
+}
+
+/// Each seat's Spends line (S4-7): "Signs: <refuge name> path <j>, ..." for
+/// every (refuge, path) it signs, in plane then path order.
+pub fn spends(plane: &Plane, st: &Seats) -> Vec<String> {
+    let mut signs: Vec<Vec<String>> = vec![Vec::new(); st.seats.len()];
+    let mut k = 0;
+    for r in plane.ordered() {
+        let name = plane.name(r.id);
+        for j in 0..r.paths.len() {
+            for &seat in &st.paths[k] {
+                signs[seat].push(format!("{name} path {}", j + 1));
+            }
+            k += 1;
+        }
+    }
+    signs
+        .into_iter()
+        .map(|v| format!("Signs: {}", v.join(", ")))
+        .collect()
+}
+
 /// A path's fragment (S4-8 "A path's fragment") with its seats `at`, at a Mint
 /// whose tip is at `height`.
 pub fn fragment(p: &Path, at: &[usize], height: u64, now: u64) -> String {
