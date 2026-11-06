@@ -3730,8 +3730,11 @@ fn s4p_who_is_who() {
             "In mr's lines: creator is Alice, heir1 is Bob, heir2 is Carol; @1 is Alice's emergency key."
         ]
     );
-    // Only people on a spending path, in step 2's row order, by token.
+    // Only people on a spending path, in step 2's row order, by token: Eve, an
+    // Executor, is on none. Carol goes, since an Heir on no path stops step 3
+    // and so Mint (S4-9 "Step 3's gate at steps 4 and 5").
     let mut w = world();
+    w.m.remove_person(w.carol);
     let (a, d) = (w.alice, w.dan);
     add_path(&mut w.m, w.vault, &[a, d], PathKind::Multisig);
     add_path(&mut w.m, w.vault, &[w.bob], PathKind::PrimaryHeir);
@@ -3896,7 +3899,9 @@ fn s4_model_reads_the_clock() {
     let mut m = CreateModel::new();
     assert!(m.choose_build_my_own());
     let a = m.people()[0];
-    let v = m.add_refuge(refugium_view::create::menu::Band::Vault).unwrap();
+    let v = m
+        .add_refuge(refugium_view::create::menu::Band::Vault)
+        .unwrap();
     let p = add_path(&mut m, v, &[a], PathKind::Multisig);
     m.set_nb_on(p, true);
     m.set_nb_mode(p, NbMode::Date);
@@ -3928,8 +3933,15 @@ fn rv_refused_lock_dropped() {
     assert!(!gate.enabled);
     let reason = gate.reason.clone().expect("the step 3 reason");
     assert!(reason.contains("after today"), "{reason}");
-    assert_eq!(ex.m.mint_gate(&node).reason.as_deref(), Some(reason.as_str()));
+    assert_eq!(
+        ex.m.mint_gate(&node).reason.as_deref(),
+        Some(reason.as_str())
+    );
     assert!(ex.m.path_call(&node).is_none());
-    let err = ex.m.begin_mint(&mut node).err().expect("Mint refused");
+    assert_eq!(ex.m.path_line(&node), PathLine::Waiting(reason.clone()));
+    // Before a node is synced too: step 3's reason comes first.
+    let unsynced = Node::new(Network::signet(), resolve());
+    assert_eq!(ex.m.path_line(&unsynced), PathLine::Waiting(reason.clone()));
+    let err = ex.m.begin_mint(&mut node).expect_err("Mint refused");
     assert_eq!(err.reason.as_deref(), Some(reason.as_str()));
 }

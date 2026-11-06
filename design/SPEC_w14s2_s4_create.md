@@ -637,7 +637,7 @@ is refused by mr; the gate runs this as row S4-M13.
 - `role` = one value per role of each person, in row order and, within a row, in the
   order Creator, Co-signer, Heir, Executor: `<token>=<role>:<letters>`, or
   `<token>=helper` for an Executor. All of a person's values use one token: today's
-  token (at crates/refugium-view/src/create/mod.rs:2025 "fn token") of their first role
+  token (at crates/refugium-view/src/create/mod.rs:2027 "fn token") of their first role
   in that order, with the number the row took with that role. A row holds one number for each role it has ticked: ticking a role gives the row that role's lowest number from 1 that no other row holds for that role, whether or not it is the row's first role, and unticking the role frees the number. The token and the title fallback use the first role's number. Two tokens on one seed
   mint as two people's kits (row S4-M15c). The letters are the
   person's main seed's letter (when they have a main seed) followed by their emergency seed's, whatever their order; e.g.
@@ -672,7 +672,7 @@ It derives seats B, F, G, P and, at tip 324,700, the template
 ## S4-9 Step 5: Check and mint (Build my own)
 
 Mint, its job, its gate and its consents are today's step 4
-(at design/SPEC_ui_refugium_wallet.md:5113 "Gating this round"), with S4-8's request.
+(at design/SPEC_ui_refugium_wallet.md:5113 "Gating this round"), with S4-8's request. **Step 3's gate at steps 4 and 5.** The clock moves while steps 4 and 5 are open, so a Not before date that step 3 let through can come to refuse. While step 3's gate (S4-6) is off, Mint's gate reason is that gate's reason, before every reason but a running job's line, and step 4's path line shows the same reason; neither Mint nor the path line call is made (architect s4-build-choices-15 Q1, Q2).
 
 **Mint's leads.** Today's leads (at design/SPEC_ui_refugium_wallet.md:4983 "The failure line, after `mr: `") apply, with S4-7's seat names, except:
 - Row 1 (a record not at its seat's path): "at the path step 3 shows for its seat" reads "at the path step 4 shows for its seat", and its n is 4.

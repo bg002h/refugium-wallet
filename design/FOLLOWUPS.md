@@ -2384,3 +2384,27 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-14.md` Q3
 - Owed: 46 deferred-minor lines still name "S4 build" as their owning phase, a phase that ends at that commit. Re-home each one in that commit. (1) The 24 `s4-spec-*` lines follow the plan's "Deferred minors: disposition". `s4-spec-r2-n3-creator-heir-tests`, `-r1-m3-no-path-notice-n0`, `-r1-m8-decay-wait-counts`, `-r1-n7-decay-wait-format` and `s4-spec-r3-6` become `closed (plan disposition)`. `s4-spec-r1-m1-same-utc-day` (E1 applied; its 455-day half is with `s4-spec-r3-2`) and `-r1-m4-pill-and-field-undecided` (pill half closed) move to the owning phase "next S4 spec fold". So do 16 of the 17 parked lines; the 17th, `s4-spec-r3-3`, goes to "S3 wording". (2) The 21 `s4-plan-r*` lines and `s4-build-stop1-n1-checker-ok-after-fail` each name a defect in the S4 plan, its gate script or its checker, which no later phase runs. Each becomes `closed (lapsed: the S4 plan is built)`.
 
+
+## s4-wd-s1-m1-kit-titles-two-roles
+
+- Tier: S4 build (Build my own, step 6 kit cards)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s1.md` M-1.
+- Step 6 kit cards of a person with two roles are all titled "<name>'s kit" (two "Bob's kit" in bmo_multi_roles); they differ only in their role line, and the count lines list seat names that contain ", key 1"/", key 2", so a comma-joined list reads ambiguously. Labels only; fails closed.
+
+## s4-wd-s1-n1-stale-pin-comment
+
+- Tier: S4 build (`Cargo.toml`)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s1.md` N-1.
+- The comments above the mr-codec pin and the miniscript patch still say mnemonic-refugium master d954848b (PR 146) though the rev is now 93643997 (the patch rev ff4732e5 matches mr at 93643997). Update the comment text.
+
+## s4-build-choices15-refresh-clock-row
+
+- Tier: S4 build (mr-gui Create `refresh`)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-15.md` Q3
+- Owed: no row shows that mr-gui's Create `refresh` passes the wall clock to the model (`ctl.model.set_now(SystemClock.now())`): `create_round` reads `SystemClock` itself, so its harness cannot move the clock. The seam: `create_round`'s install takes a `refugium_node::node::Clock`, as `shell::install` takes a `MonotonicClock`; then a `create_round_behaviour` row moves that clock past a Not before date with step 5 open and reads Mint's reason (S4-9 "Step 3's gate at steps 4 and 5"), with the `set_now` call deleted as its mutant. Without the call, a session that crosses 00:00 UTC judges dates against the day the model was made. A date entered as tomorrow is then not refused once it is today, but its `after()` still derives, so no lock is dropped.

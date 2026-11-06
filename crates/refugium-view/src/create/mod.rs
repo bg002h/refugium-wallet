@@ -614,7 +614,9 @@ impl CreateModel {
             entry: Entry::Preset,
             people: menu::people::People::new(),
             plane: menu::plane::Plane::default(),
-            now: 0,
+            now: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs()),
             letters: menu::seeds::Letters::default(),
             refusal_tip: None,
             picker: None,
@@ -2770,7 +2772,7 @@ impl CreateModel {
     /// The path line call step 3 makes when it opens: none while the node is
     /// not Synced (§8.3); otherwise at the session tip, with no Core call.
     pub fn path_call(&self, node: &Node) -> Option<PathCall> {
-        if node.state() != &NodeState::Synced {
+        if node.state() != &NodeState::Synced || self.date_refusal_gate().is_some() {
             return None;
         }
         Some(PathCall {
@@ -2836,8 +2838,15 @@ impl CreateModel {
         true
     }
 
-    /// What step 3 shows for the path line.
+    /// What step 3 shows for the path line. Build my own: while step 3's
+    /// gate is off, its reason (S4-9 "Step 3's gate at steps 4 and 5").
     pub fn path_line(&self, node: &Node) -> PathLine {
+        if let Some(Gate {
+            reason: Some(r), ..
+        }) = self.date_refusal_gate()
+        {
+            return PathLine::Waiting(r);
+        }
         if node.state() != &NodeState::Synced {
             return PathLine::Waiting(path_waits(node.state().name()));
         }
@@ -2940,6 +2949,9 @@ impl CreateModel {
         if let Some(line) = node.job_line() {
             return Gate::off(line);
         }
+        if let Some(g) = self.date_refusal_gate() {
+            return g;
+        }
         if !self.sibling {
             return Gate::off(if self.entry == Entry::BuildMyOwn {
                 menu::BMO_MINT_WAITS_OTHER_CARDS
@@ -2954,6 +2966,18 @@ impl CreateModel {
             return Gate::off(mint_waits(node.state().name()));
         }
         Gate::on()
+    }
+
+    /// Build my own: step 3's gate when it is off now. A date can start to
+    /// refuse while step 4 or 5 is open (the clock passes it); the lock must
+    /// then not be dropped from the template, so Mint and the path call
+    /// refuse with step 3's reason.
+    fn date_refusal_gate(&self) -> Option<Gate> {
+        if self.entry != Entry::BuildMyOwn {
+            return None;
+        }
+        let g = self.refuges_gate();
+        (!g.enabled).then_some(g)
     }
 
     /// Start a Mint job: it holds the job lock until [`Self::finish_mint`].

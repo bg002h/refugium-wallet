@@ -13,7 +13,7 @@ use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
-use refugium_node::node::{Node, SystemClock};
+use refugium_node::node::{Clock, Node, SystemClock};
 use refugium_view::create::menu::path::{self, EditorPart, Field, NbMode, PathId, PathKind, Unit};
 use refugium_view::create::menu::{Band, Offer, RefugeId};
 use refugium_view::create::warnings::WarningLine;
@@ -1538,6 +1538,8 @@ fn sync_seats(m: &VecModel<CrSeat>, want: Vec<CrSeat>) {
 fn refresh(app: &AppWindow, c: &Shared) {
     let mut guard = c.borrow_mut();
     let ctl = &mut *guard;
+    // A session that crosses 00:00 UTC judges dates against the new day.
+    ctl.model.set_now(SystemClock.now());
     let b = app.global::<CreateBridge>();
     let m = &ctl.model;
     let drawn = &mut ctl.drawn;
