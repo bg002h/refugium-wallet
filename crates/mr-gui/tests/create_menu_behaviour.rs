@@ -312,8 +312,14 @@ fn s4_editor_on_screen() {
     assert!(has_label(&app, "Not before (number)"));
     click(&app, "Date (UTC)", 0);
     m.set_nb_mode(s, menu::path::NbMode::Date);
-    assert!(has_label(&app, "Not before (date)"), "the screen does not show \"Not before (date)\"");
-    assert!(!has_label(&app, "Not before (number)"), "the date field is still called a number");
+    assert!(
+        has_label(&app, "Not before (date)"),
+        "the screen does not show \"Not before (date)\""
+    );
+    assert!(
+        !has_label(&app, "Not before (number)"),
+        "the date field is still called a number"
+    );
 }
 
 /// The elements labelled `label` with role `role`, top to bottom.

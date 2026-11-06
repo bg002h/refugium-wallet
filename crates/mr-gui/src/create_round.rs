@@ -914,6 +914,7 @@ fn editor_parts(model: &CreateModel, p: PathId) -> Vec<CrEdPart> {
                     kind: 4,
                     id: 1,
                     label: "Wait after each deposit".into(),
+                    field_label: "Wait after each deposit (number)".into(),
                     on: model.wait_on(p),
                     enabled: true,
                     text: text.into(),
@@ -929,6 +930,11 @@ fn editor_parts(model: &CreateModel, p: PathId) -> Vec<CrEdPart> {
                     kind: 5,
                     id: 2,
                     label: "Not before".into(),
+                    field_label: if date {
+                        "Not before (date)".into()
+                    } else {
+                        "Not before (number)".into()
+                    },
                     on: model.nb_on(p),
                     enabled: !model.nb_locked(p),
                     note: if model.nb_locked(p) {

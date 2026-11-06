@@ -195,6 +195,7 @@ export struct CrEdPart {
     kind: int,
     id: int,
     label: string,
+    field-label: string,
     hint: string,
     note: string,
     refusal: string,
@@ -1332,7 +1333,7 @@ component MenuEdPart inherits VerticalLayout {
             }
         }
         if root.part.on: GuardedField {
-            label: root.part.label + " (number)";
+            label: root.part.field-label;
             font-family: Theme.body;
             text: root.part.text;
             edited(t) => { CreateBridge.set-path-field(root.path, root.part.id, t); }
