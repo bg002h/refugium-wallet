@@ -1826,7 +1826,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-i3
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G4)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-3), folded as its exact fix text
 - Default seed letter rule can give two seeds one letter, against "Two seeds never share a letter". Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
@@ -1842,7 +1842,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-i5
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G4)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-5), folded as its exact fix text
 - The hot_cold_seed tick label leaves "<seed title>" undefined when more than one seed is affected. Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
@@ -1938,7 +1938,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r4-i1
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G4)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (I-1), folded as the architect's exact fix text (coordinator `agent-reports/architect-s4-r4.md` E1-E4, E8)
 - The `hot_cold_seed` rule covered only "no lock". mr also refuses a wait of at most 2,016 blocks or 15 days, a Multisig with k = 1, and a Decaying multisig with k1 = 1. mr counts a Decaying k1 = 1 path as a quorum only when its decay wait is longer than its opening, and never counts a Not before as soon. The tick labels now say "at once or within about 15 days". RED row: `s4_hot_cold_consent` as amended (the tick names exactly the seeds mr's `--hot-cold-seed` warnings name over rows S4-M03, S4-M03c to S4-M03h and the grid); its GREEN commit closes this line.

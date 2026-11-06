@@ -637,7 +637,7 @@ is refused by mr; the gate runs this as row S4-M13.
 - `role` = one value per role of each person, in row order and, within a row, in the
   order Creator, Co-signer, Heir, Executor: `<token>=<role>:<letters>`, or
   `<token>=helper` for an Executor. All of a person's values use one token: today's
-  token (at crates/refugium-view/src/create/mod.rs:1778 "fn token") of their first role
+  token (at crates/refugium-view/src/create/mod.rs:1926 "fn token") of their first role
   in that order, with the number the row took with that role. A row holds one number for each role it has ticked: ticking a role gives the row that role's lowest number from 1 that no other row holds for that role, whether or not it is the row's first role, and unticking the role frees the number. The token and the title fallback use the first role's number. Two tokens on one seed
   mint as two people's kits (row S4-M15c). The letters are the
   person's main seed's letter (when they have a main seed) followed by their emergency seed's, whatever their order; e.g.

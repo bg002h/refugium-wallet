@@ -326,8 +326,8 @@ pub struct Step5 {
 pub struct ConsentOffer {
     /// The consent.
     pub consent: Consent,
-    /// Its label: mr's flag.
-    pub label: &'static str,
+    /// Its label: mr's flag, or for `hot_cold_seed` its sentence naming the seeds.
+    pub label: String,
     /// Ticked.
     pub ticked: bool,
     /// Whether the box may be pressed (Mint's gate: STOP 1, provisional).
@@ -496,7 +496,7 @@ struct Minted {
     saved_path: Option<PathBuf>,
     /// The consents the card was minted under (STOP 2: Save waits while
     /// any of them is unticked).
-    consents: [bool; 4],
+    consents: [bool; 5],
 }
 
 /// The round's Create, this session (nothing is stored).
@@ -510,6 +510,10 @@ pub struct CreateModel {
     plane: menu::plane::Plane,
     /// This computer's clock, for the editor's date fields (S4-5).
     now: u64,
+    /// Build my own's seed letters (S4-7).
+    letters: menu::seeds::Letters,
+    /// The tip of the latest refusal that named `hot_cold_seed`, for its label.
+    refusal_tip: Option<Tip>,
     /// The open person picker (S4-5).
     picker: Option<menu::path::Picker>,
     /// The path whose editor is open (one at a time).
@@ -534,8 +538,8 @@ pub struct CreateModel {
     /// Mint).
     generation: u64,
     path_generation: u64,
-    consents: [bool; 4],
-    named: [bool; 4],
+    consents: [bool; 5],
+    named: [bool; 5],
     latest_names_consent: bool,
     minted: Option<Minted>,
     /// A change cleared a Minted card; reset by the next Minted (the rail's
@@ -605,6 +609,8 @@ impl CreateModel {
             people: menu::people::People::new(),
             plane: menu::plane::Plane::default(),
             now: 0,
+            letters: menu::seeds::Letters::default(),
+            refusal_tip: None,
             picker: None,
             editor: None,
             plane_notices: Vec::new(),
@@ -629,8 +635,8 @@ impl CreateModel {
             path: None,
             generation: 0,
             path_generation: 0,
-            consents: [false; 4],
-            named: [false; 4],
+            consents: [false; 5],
+            named: [false; 5],
             latest_names_consent: false,
             minted: None,
             mint_cleared: false,
@@ -659,6 +665,8 @@ impl CreateModel {
         }
         self.clear_card();
         self.sanitize_picker();
+        let seeds = self.build_seeds();
+        self.letters.sync(&seeds);
         self.fall_back();
     }
 
@@ -773,7 +781,9 @@ impl CreateModel {
             }
             // STOP 2 (Brian 2026-10-20, A′): a dropped tick is not a change
             // after Minted; a kept card's Save waits ([`Self::save_gate`]).
-            self.consents = [false; 4];
+            for c in Consent::ALL {
+                self.consents[c.index()] = false;
+            }
             if step1 {
                 self.step1_changed();
             }
@@ -1585,66 +1595,126 @@ impl CreateModel {
     }
     // G3C-END
 
-    // G4 stubs (RED)
-    /// The seeds in order (S4-7).
+    // ---- Build my own: step 4's seeds and the derivation (S4-7, S4-8) -----------------
+
+    /// The seeds in order (S4-7): each person's main seed, then each emergency key.
     pub fn build_seeds(&self) -> Vec<menu::seeds::SeedId> {
-        Vec::new()
+        menu::seeds::seeds(&self.people, &self.plane)
     }
-    /// A seed's title.
-    pub fn seed_title(&self, _s: menu::seeds::SeedId) -> String {
-        String::new()
+
+    /// A seed's title: "<row title>'s seed" or "<row title>'s emergency key".
+    pub fn seed_title(&self, s: menu::seeds::SeedId) -> String {
+        menu::seeds::title(&self.people, s)
     }
+
     /// A seed's letter.
-    pub fn seed_letter(&self, _s: menu::seeds::SeedId) -> Option<char> {
-        None
+    pub fn seed_letter(&self, s: menu::seeds::SeedId) -> Option<char> {
+        self.letters.get(s)
     }
-    /// Give a seed a letter.
-    pub fn set_seed_letter(&mut self, _s: menu::seeds::SeedId, _l: char) -> bool {
-        false
+
+    /// Give a seed a letter no other seed has; whether it changed.
+    pub fn set_seed_letter(&mut self, s: menu::seeds::SeedId, l: char) -> bool {
+        let changed = self.letters.set(s, l);
+        if changed {
+            self.changed(false);
+        }
+        changed
     }
-    /// Why a letter is disabled for a seed.
-    pub fn seed_letter_refusal(&self, _s: menu::seeds::SeedId, _l: char) -> Option<String> {
-        None
+
+    /// Why `l` is disabled for `s`: "<L> is <other seed's title>'s letter."
+    pub fn seed_letter_refusal(&self, s: menu::seeds::SeedId, l: char) -> Option<String> {
+        let other = self.letters.other_with(s, l)?;
+        Some(format!(
+            "{l} is {}'s letter.",
+            menu::seeds::title(&self.people, other)
+        ))
     }
+
     /// The help under each seed block.
     pub fn seed_letter_help(&self) -> &'static str {
-        ""
+        menu::seeds::LETTER_HELP
     }
-    /// Each seat's seed, in seat order (S4-8).
+
+    /// Each seat's seed, in seat order (S4-8 "Seats").
     pub fn seat_seeds(&self) -> Vec<menu::seeds::SeedId> {
-        Vec::new()
+        menu::derive::seats(&self.plane).seats
     }
-    /// The seat map.
+
+    /// The seat map: each seat's seed letter, comma-separated.
     pub fn seat_map_text(&self) -> String {
+        menu::derive::seat_map(&menu::derive::seats(&self.plane), &self.letters)
+    }
+
+    /// A refuge's template at a Mint whose tip is `tip` (empty with no path).
+    pub fn template_text(&self, r: menu::RefugeId, tip: Tip) -> String {
+        let st = menu::derive::seats(&self.plane);
+        let mut first = 0;
+        for rf in self.plane.ordered() {
+            if rf.id == r {
+                return menu::derive::template(rf, &st, first, tip.blocks, self.now);
+            }
+            first += rf.paths.len();
+        }
         String::new()
     }
-    /// A refuge's template at `tip`.
-    pub fn template_text(&self, _r: menu::RefugeId, _tip: Tip) -> String {
-        String::new()
-    }
+
     /// The shapes file at `tip`.
-    pub fn shapes_text(&self, _tip: Tip) -> String {
-        String::new()
+    pub fn shapes_text(&self, tip: Tip) -> String {
+        menu::derive::shapes_file(
+            &self.plane,
+            self.level == Level::Advanced,
+            tip.blocks,
+            self.now,
+        )
     }
-    /// The seeds the hot/cold rule names at `tip`.
-    pub fn hot_cold_seeds(&self, _tip: Tip) -> Vec<menu::seeds::SeedId> {
-        Vec::new()
+
+    /// The seeds mr's hot/cold rule names at a Mint whose tip is `tip` (S4-8).
+    pub fn hot_cold_seeds(&self, tip: Tip) -> Vec<menu::seeds::SeedId> {
+        menu::consent::hot_cold_seeds(&self.plane, tip.blocks, tip.mediantime, self.now)
     }
-    /// The hot/cold tick's label at `tip`.
-    pub fn hot_cold_label(&self, _tip: Tip) -> Option<String> {
-        None
+
+    /// The `hot_cold_seed` tick's label at `tip`; `None` when no seed is named.
+    pub fn hot_cold_label(&self, tip: Tip) -> Option<String> {
+        let seeds = self.hot_cold_seeds(tip);
+        (!seeds.is_empty()).then(|| menu::consent::hot_cold_label(&self.people, &seeds))
     }
-    /// A refusal's lines named consents.
-    pub fn note_refusal(&mut self, _lines: &[String], _tip: Tip) {}
-    /// A refuge's slot table (Advanced).
-    pub fn set_refuge_classic(&mut self, _r: menu::RefugeId, _on: bool) {}
-    /// Whether a refuge's slot table is classic.
-    pub fn refuge_classic(&self, _r: menu::RefugeId) -> bool {
-        false
+
+    /// A refusal's lines at `tip`: each consent whose flag a line holds is
+    /// named (its tick is offered). Only the four consents Guided does not
+    /// show make the "Switch to Advanced" text.
+    pub fn note_refusal(&mut self, lines: &[String], tip: Tip) {
+        let mut names = false;
+        for c in Consent::EVERY {
+            if lines.iter().any(|l| l.contains(c.flag())) {
+                self.named[c.index()] = true;
+                if c == Consent::HotColdSeed {
+                    self.refusal_tip = Some(tip);
+                } else {
+                    names = true;
+                }
+            }
+        }
+        self.latest_names_consent = names;
     }
-    /// Set an heir's card mode.
-    pub fn set_person_heir_card(&mut self, _id: RowId, _mode: HeirCard) {}
-    // G4-STUBS-END
+
+    /// Set a refuge's Slot table (Advanced's pills none and classic).
+    pub fn set_refuge_classic(&mut self, r: menu::RefugeId, on: bool) {
+        if self.plane.set_classic(r, on) {
+            self.changed(true);
+        }
+    }
+
+    /// Whether a refuge's Slot table is classic.
+    pub fn refuge_classic(&self, r: menu::RefugeId) -> bool {
+        self.plane.classic(r)
+    }
+
+    /// Set an heir's card mode (S4-3).
+    pub fn set_person_heir_card(&mut self, id: RowId, mode: HeirCard) {
+        if self.people.set_heir_card(id, mode) {
+            self.changed(true);
+        }
+    }
 
     /// The preset picked.
     pub fn preset(&self) -> Option<&'static str> {
@@ -2240,6 +2310,22 @@ impl CreateModel {
     // ---- the request -----------------------------------------------------------
 
     fn inputs(&self) -> run::Inputs {
+        if self.entry == Entry::BuildMyOwn {
+            return run::Inputs {
+                template_preset: None,
+                preset: None,
+                role: menu::derive::role_values(&self.people, &self.letters),
+                seat_map: self.seat_map_text(),
+                heir_card: menu::derive::heir_card_values(&self.people),
+                keys: self.keys_values(),
+                consents: self.consents,
+                shapes: Some(run::ShapesSource {
+                    plane: self.plane.clone(),
+                    advanced: self.level == Level::Advanced,
+                    now: self.now,
+                }),
+            };
+        }
         let mut role = Vec::new();
         let mut heir_card = Vec::new();
         for r in &self.rows {
@@ -2273,12 +2359,13 @@ impl CreateModel {
             .join(",");
         run::Inputs {
             template_preset: self.preset.map(str::to_owned),
-            preset: self.slot.name().to_owned(),
+            preset: Some(self.slot.name().to_owned()),
             role,
             seat_map,
             heir_card,
             keys: self.keys_values(),
             consents: self.consents,
+            shapes: None,
         }
     }
 
@@ -2735,7 +2822,7 @@ impl CreateModel {
         }
     }
 
-    fn take_result(&mut self, r: run::Called, consents: [bool; 4]) {
+    fn take_result(&mut self, r: run::Called, consents: [bool; 5]) {
         match (r.code, r.card) {
             (0, Some(card)) => {
                 let same = self.minted.as_ref().filter(|m| same_card(&m.view, &card));
@@ -2789,14 +2876,19 @@ impl CreateModel {
             (code, _) => {
                 let code = if code == 0 { 2 } else { code };
                 let shown = Shown::new(code, r.panel);
-                let mut names = false;
-                for c in Consent::ALL {
-                    if shown.panel().top().iter().any(|l| l.contains(c.flag())) {
-                        self.named[c.index()] = true;
-                        names = true;
-                    }
-                }
-                self.latest_names_consent = names;
+                let lines: Vec<String> = shown
+                    .panel()
+                    .top()
+                    .iter()
+                    .map(|l| (*l).to_owned())
+                    .collect();
+                self.note_refusal(
+                    &lines,
+                    r.tip.unwrap_or(Tip {
+                        blocks: 0,
+                        mediantime: 0,
+                    }),
+                );
                 if self.minted.is_some() {
                     self.refused = Some(shown);
                 } else {
@@ -2871,20 +2963,29 @@ impl CreateModel {
     /// The consent ticks Advanced shows: each consent a refusal named this
     /// session, or ticked. None in Guided.
     pub fn consent_offers(&self, node: &Node) -> Vec<ConsentOffer> {
-        if self.level != Level::Advanced {
-            return Vec::new();
-        }
         let gate = self.mint_gate(node);
-        Consent::ALL
+        Consent::EVERY
             .into_iter()
+            .filter(|c| self.level == Level::Advanced || *c == Consent::HotColdSeed)
             .filter(|c| self.named[c.index()] || self.consents[c.index()])
             .map(|c| ConsentOffer {
                 consent: c,
-                label: c.flag(),
+                label: self.consent_label(c),
                 ticked: self.consents[c.index()],
                 gate: gate.clone(),
             })
             .collect()
+    }
+
+    /// A consent tick's label: mr's flag, but for `hot_cold_seed`, whose label
+    /// names the seeds (S4-8) when it can.
+    fn consent_label(&self, c: Consent) -> String {
+        if c == Consent::HotColdSeed
+            && let Some(l) = self.refusal_tip.and_then(|t| self.hot_cold_label(t))
+        {
+            return l;
+        }
+        c.flag().to_owned()
     }
 
     /// In Guided, after a refusal that names a consent: "Switch to Advanced
@@ -3065,7 +3166,7 @@ impl CreateModel {
     /// [`Self::save`] says so).
     pub fn save_gate(&self) -> Gate {
         let waits = self.minted.as_ref().is_some_and(|m| {
-            Consent::ALL
+            Consent::EVERY
                 .into_iter()
                 .any(|c| m.consents[c.index()] && !self.consents[c.index()])
         });

@@ -1725,22 +1725,27 @@ fn s4_seed_letters() {
         ]
     );
     // Defaults: the first letter, from A, that no other seed has.
+    // (each seed took its letter when it appeared: Alice's seed, her emergency key, Bob, Carol)
     assert_eq!(
         [seed(a), seed(b), seed(c), emerg(a)].map(|s| m.seed_letter(s)),
-        [Some('A'), Some('B'), Some('C'), Some('D')]
+        [Some('A'), Some('C'), Some('D'), Some('B')]
     );
     // A letter another seed has is disabled, with its reason, and refused.
     assert_eq!(
-        m.seed_letter_refusal(seed(a), 'B').as_deref(),
-        Some("B is Bob's seed's letter.")
+        m.seed_letter_refusal(seed(a), 'C').as_deref(),
+        Some("C is Bob's seed's letter.")
     );
     assert_eq!(
-        m.seed_letter_refusal(emerg(a), 'C').as_deref(),
-        Some("C is Carol's seed's letter.")
+        m.seed_letter_refusal(emerg(a), 'D').as_deref(),
+        Some("D is Carol's seed's letter.")
+    );
+    assert_eq!(
+        m.seed_letter_refusal(seed(b), 'B').as_deref(),
+        Some("B is Alice's emergency key's letter.")
     );
     assert_eq!(m.seed_letter_refusal(seed(a), 'A'), None, "its own letter");
     assert_eq!(m.seed_letter_refusal(seed(a), 'E'), None);
-    assert!(!m.set_seed_letter(seed(a), 'B'));
+    assert!(!m.set_seed_letter(seed(a), 'C'));
     assert_eq!(m.seed_letter(seed(a)), Some('A'));
     // A seed keeps its letter when others appear; a new seed takes the first free one.
     assert!(m.set_seed_letter(seed(a), 'F'));
@@ -1753,13 +1758,13 @@ fn s4_seed_letters() {
     assert_eq!(m.seed_letter(seed(d)), Some('A'));
     assert_eq!(
         [seed(a), seed(b), seed(c), emerg(a)].map(|s| m.seed_letter(s)),
-        [Some('F'), Some('B'), Some('C'), Some('D')]
+        [Some('F'), Some('C'), Some('D'), Some('B')]
     );
     // ... and keeps it when another goes.
     m.remove_path(p);
     assert_eq!(m.build_seeds(), [seed(a), seed(b), seed(c), emerg(a)]);
     assert_eq!(m.seed_letter(seed(d)), None);
-    assert_eq!(m.seed_letter(seed(b)), Some('B'));
+    assert_eq!(m.seed_letter(seed(b)), Some('C'));
     // The help's shared-letter sentences.
     let h = m.seed_letter_help();
     assert!(h.starts_with("Pick the letter of this seed phrase: the block of the word list its first word falls in, B for a seed whose first word is between avoid and cable."));
@@ -1954,7 +1959,7 @@ template wsh(pk(@0))\nslots none\nname Vault";
     assert_eq!(text.matches("slots classic").count(), 1);
     // E10: names with U+200B and U+2028 are accepted and mint through `api::create`.
     let (mut m, a) = alice_only();
-    let b = person(&mut m, "Bob", &[Role::Heir]);
+    let b = person(&mut m, "Bob", &[Role::Cosigner]);
     let r1 = m.add_refuge(Band::Everyday).unwrap();
     let r2 = m.add_refuge(Band::Vault).unwrap();
     m.set_refuge_name(r1, "a\u{200B}b");
@@ -1962,7 +1967,7 @@ template wsh(pk(@0))\nslots none\nname Vault";
     assert_eq!(m.refuge_name_refusal(r1), None);
     assert_eq!(m.refuge_name_refusal(r2), None);
     add_path(&mut m, r1, &[a], PathKind::Multisig);
-    add_path(&mut m, r2, &[b], PathKind::PrimaryHeir);
+    add_path(&mut m, r2, &[b], PathKind::Multisig);
     letters(&mut m, &[(seed(a), 'B'), (seed(b), 'G')]);
     let text = m.shapes_text(G4_TIP);
     assert!(text.contains("name a\u{200B}b\n") && text.contains("name a\u{2028}b\n"));
@@ -2061,8 +2066,14 @@ fn s4_request_fields() {
 /// Seat numbers mr's `--hot-cold-seed` warnings name ("seat @N's seed alone spends").
 fn named_seats(err: &str) -> Vec<usize> {
     let mut v = Vec::new();
-    for l in err.lines().filter(|l| l.contains("`--hot-cold-seed`:")) {
-        let rest = l.split("`--hot-cold-seed`: seat @").nth(1).expect("a seat");
+    for l in err
+        .lines()
+        .filter(|l| l.contains("`--hot-cold-seed`: seat @"))
+    {
+        let rest = l
+            .split("`--hot-cold-seed`: seat @")
+            .nth(1)
+            .unwrap_or_else(|| panic!("a seat in: {err}"));
         let n: String = rest.chars().take_while(char::is_ascii_digit).collect();
         v.push(n.parse().unwrap());
     }
@@ -2127,7 +2138,7 @@ fn hc_check(
 /// Alice (Creator) and, when asked, Dan (Co-signer) and Bob (Heir).
 fn hc_model(dan: bool, bob: bool) -> (CreateModel, RowId, Option<RowId>, Option<RowId>) {
     let (mut m, a) = alice_only();
-    let b = bob.then(|| person(&mut m, "Bob", &[Role::Heir]));
+    let b = bob.then(|| person(&mut m, "Bob", &[Role::Cosigner]));
     let d = dan.then(|| person(&mut m, "Dan", &[Role::Cosigner]));
     (m, a, d, b)
 }
@@ -2156,14 +2167,14 @@ fn hc_letters(m: &mut CreateModel, a: RowId, d: Option<RowId>, b: Option<RowId>)
 
 #[derive(Clone, Copy)]
 enum Lock {
-    NoLock,
+    Free,
     Wait(&'static str, bool),
     Nb(&'static str),
 }
 
 fn hc_lock(m: &mut CreateModel, p: PathId, decaying: bool, lock: Lock) {
     match lock {
-        Lock::NoLock => {}
+        Lock::Free => {}
         Lock::Wait(n, days) => {
             if days {
                 m.set_path_unit(p, Unit::Days);
@@ -2195,7 +2206,7 @@ fn s4_hot_cold_consent() {
     // multisig with k1 = 1, each with every lock, with and without a Multisig
     // with k = 2 holding the same seed.
     let locks = [
-        ("no lock", Lock::NoLock),
+        ("no lock", Lock::Free),
         ("wait 2,016 blocks", Lock::Wait("2016", false)),
         ("wait 2,017 blocks", Lock::Wait("2017", false)),
         ("wait 15 days", Lock::Wait("15", true)),
@@ -2325,7 +2336,8 @@ fn s4_hot_cold_consent() {
     m.set_field(p, Field::DecayWait, "2016");
     hc_letters(&mut m, a, d, None);
     let (named, _) = hc_check(&m, &hc_words(a, d, None), "S4-M03h");
-    assert_eq!(named, [seed(a)]);
+    // Both seeds sign alone after the decay wait and both are keys of the quorum.
+    assert_eq!(named, [seed(a), seed(d.unwrap())]);
     // Two and three seeds: the plural label, joined by ', ' and ' and '.
     let (mut m, a, d, b) = hc_model(true, true);
     for who in [a, d.unwrap(), b.unwrap()] {
@@ -2340,7 +2352,7 @@ fn s4_hot_cold_consent() {
     assert_eq!(
         m.hot_cold_label(G4_TIP).as_deref(),
         Some(
-            "I accept: Alice's seed, Bob's seed and Dan's seed can each spend alone at once or within about 15 days, and each is also one key of a multisig."
+            "I accept: Alice's seed, Dan's seed and Bob's seed can each spend alone at once or within about 15 days, and each is also one key of a multisig."
         )
     );
 }

@@ -84,6 +84,11 @@ impl Plane {
         }
     }
 
+    /// Whether a refuge's slot table is classic.
+    pub fn classic(&self, id: RefugeId) -> bool {
+        self.refuges.iter().any(|r| r.id == id && r.classic)
+    }
+
     /// The refuges of a band, in the order added.
     pub fn band_ids(&self, band: Band) -> Vec<RefugeId> {
         self.refuges
