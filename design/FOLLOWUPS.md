@@ -1690,7 +1690,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r1-m9-creator-remove-advice
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-9)
 - Gate item 9's "or remove them at step 2" for the Creator works only through a role swap; drop it when the row is the Creator.
@@ -1706,7 +1706,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r1-n2-letter-order-contradiction
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-2)
 - S4-8 L630 "in letter order" contradicts "main seed's letter followed by their emergency seed's" (probe T04); it also does not say that a Creator with only Emergency key paths lists only F.
@@ -1754,7 +1754,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r2-m1-dominated-earlier
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (M-1)
 - L426 still defines Warning A as "dominated by an earlier path i", against L442-444 where a later path can warn: read "dominated by another path i".
@@ -1762,7 +1762,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r2-m2-emergency-only-letters
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (M-2)
 - A Creator whose only path is an Emergency key path has no main seat, yet L637-638 lists the main seed's letter first, so mint lead row 5 is reachable (L672 says not): add "A person with no main seed seat lists only their emergency seed's letter."
@@ -1778,7 +1778,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r2-m4-row2-dead-end
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (M-4)
 - Mint lead row 2 (L670) has no way out when one seed really was meant for both seats: append "If one seed is meant to serve both, make a second seed and pick its letter at step 4."
@@ -1786,7 +1786,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r2-n1-no-other-heir
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (N-1)
 - L294's "tick an heir instead" fails when step 2 has no other heir: read "...tick an heir instead, or add one at step 2."
@@ -1890,7 +1890,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-1
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (M1)
 - L498-499 gate item 4 does not say which field of a path is reported when several refuse; say "in the editor's order (keys, decay wait, wait after each deposit, Not before)". Fails closed.
@@ -1914,7 +1914,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-4
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (M4)
 - L285 "or of roles at step 2": roles cannot change at step 2 while step 3's picker is open; the clause is dead.
@@ -1962,7 +1962,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r4-1
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (M-1)
 - S4-8 `role` letters: "in letter order ... main seed's letter followed by their emergency seed's" is ambiguous when the emergency letter sorts first, and silent for a Creator whose only path is an Emergency key. mr's output is identical for B,F and F,B (run). Text: "The letters are the person's main seed's letter (when they have a main seed) followed by their emergency seed's, whatever their order; e.g. `creator=creator:B,F`."
@@ -1986,7 +1986,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r4-4
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (M-4)
 - S4-3's notice "<row title> is now only an executor, so <n> spending path(s) were removed" reads "1 spending path were removed". Fix: "... so <n> spending path(s) <was|were> removed ...", with "was" for n = 1.
@@ -1994,7 +1994,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r4-5
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (N-1)
 - S4-4's name rule ("no control character", "no space at its start or end") does not name the classes. mr refuses Cc (U+0085, run) and accepts NBSP, U+3000, U+200B and U+2028. State Rust `char::is_control` and `str::trim`, which are stricter and never mint a refused name.
@@ -2194,7 +2194,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-plan-r2-n1-gate-target-dir
 
 - Tier: S4 plan (`design/PLAN_w14s2_s4.md` lines ~39-40)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
 - Source: `design/agent-reports/review-w14s2-s4-plan-r2.md` N-1.
 - A build outside the devShell then the gate inside it share `target/` and recompile (toolchains differ, ~77 s). Suggested: use a separate CARGO_TARGET_DIR for the gate.
@@ -2234,7 +2234,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-plan-r3-m1-mr-row-count
 
 - Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build (fix inline when met)
 - Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` M-1.
 - Stale count: plan 15-16 says `32 mr rows`; gate prints `mr rows 34`. Fix: "34 mr rows".

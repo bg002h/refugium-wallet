@@ -13,7 +13,7 @@ Rust 1.92.0. mr-codec is pinned at d954848b today. The pin bump alone was probed
 worktree: `Cargo.lock` changes one line, `cargo nextest run --locked --workspace --all-targets
 --no-fail-fast -j 8` gives 699 passed, 0 failed, 15 skipped. The installed `mr` is
 `mr 0.1.0-alpha.1 (93643997)`; `scripts/s4-spec-gate.sh` ran against it: 24 cites, 16 W, 12 U,
-32 mr rows, 0 failures.
+34 mr rows, 0 failures.
 
 **Who builds it.** One implementer, one git worktree off `/tmp`, test first: each group's RED
 commit (tests seen to fail), then its GREEN commit. Follow `coordinator/RULES.md` and "Implementer
@@ -86,7 +86,7 @@ list. The S0-first build PR takes step P if PR 69 has not already.
   1.92.0 cargo first: mr-gui test binaries linked by `$HOME/.cargo/bin`'s cargo inside the devShell
   cannot load libfontconfig); `cargo --version` is 1.92.0. Always `--locked`; never
   `--release`. Capture the gate once, from the worktree root: `mkdir -p /scratch/cache/w14s2-s4-build-out && nix develop .# -c env PLAN=design/PLAN_w14s2_s4.md SPEC=design/SPEC_w14s2_s4_create.md COV=design/PLAN_w14s2_s4-coverage.tsv FOLLOWUPS=design/FOLLOWUPS.md scripts/plan-w14s2-s4-gate.sh green > /scratch/cache/w14s2-s4-build-out/gate.txt 2>&1`,
-  then grep it. Every gate mode in this plan runs in this form (`nix develop .# -c env PLAN=... FOLLOWUPS=...`), with `green` replaced by the mode.
+  then grep it. The gate runs with its own target directory: add `CARGO_TARGET_DIR=/scratch/cache/w14s2-s4-build-out/target` to the `env` words (the devShell's toolchain differs from the outside one, and a shared `target/` recompiles). Every gate mode in this plan runs in this form (`nix develop .# -c env PLAN=... FOLLOWUPS=...`), with `green` replaced by the mode.
 - A RED commit's proof is its printed command run before the GREEN: the output is pasted in the
   build report. A row is "seen to fail" only for the reason its entry gives.
 - Each RED row names the wrong implementation it catches. At each GREEN the implementer plants

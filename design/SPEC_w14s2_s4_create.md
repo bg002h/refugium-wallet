@@ -183,7 +183,7 @@ selectable block. This is today's rule
   person is on, in every refuge. Step 3 then shows this notice, in amber at the top of
   the plane, until the next change at step 3:
   "Removing <row title> removed <n> spending path(s), from <refuge names joined by ', '>."
-  The notice says "spending path" for n = 1 and "spending paths" otherwise. "<row title>" is the row title before the change. When the person stays with Executor as their only role the notice reads "<row title> is now only an executor, so <n> spending path(s) were removed, from <refuge names joined by ', '>." Nothing shows when n = 0. Each such change adds its own notice below the earlier ones, in the order made, and all go at the next change at step 3.
+  The notice says "spending path" for n = 1 and "spending paths" otherwise. "<row title>" is the row title before the change. When the person stays with Executor as their only role the notice reads "<row title> is now only an executor, so <n> spending path(s) <was|were> removed, from <refuge names joined by ', '>." "was" is used for n = 1 and "were" otherwise. Nothing shows when n = 0. Each such change adds its own notice below the earlier ones, in the order made, and all go at the next change at step 3.
 - Any other role change keeps the paths. If a kept path no longer fits its type, S4-6's
   gate says so.
 - A name change renames the person everywhere.
@@ -248,8 +248,8 @@ order is the shapes file's (S4-8) and so mr's "refuge <k>".
   the person picker (S4-5).
 - **"Remove refuge"**, a quiet button, spoken "Remove <refuge name>".
 
-**Refuge names.** A name follows mr's rule: 1 to 40 characters, no control character, no
-space at its start or end, unique on the card. When it breaks the rule, the field shows
+**Refuge names.** A name follows mr's rule: 1 to 40 characters, no control character (Rust's `char::is_control`), no
+space at its start or end (Rust's `str::trim` must leave the name unchanged), unique on the card. When it breaks the rule, the field shows
 the first that applies:
 1. "Type a name for this refuge." (empty)
 2. "A refuge name has at most 40 characters." (over 40)
@@ -281,7 +281,7 @@ No person is ticked and no pill is chosen when the panel opens, except from M2 o
 "Add this path" is disabled until a type pill is chosen, with the reason (hint role,
 beside it) "Tick who signs, then pick a kind of path."
 
-When the chosen pill becomes disabled (a change of ticks, or of roles at step 2), it is no longer chosen, and "Add this path" is disabled with the reason above.
+When the chosen pill becomes disabled (a change of ticks), it is no longer chosen, and "Add this path" is disabled with the reason above.
 
 ### The types
 
@@ -292,7 +292,7 @@ description.
 
 | Pill | Enabled when | Disabled reason |
 |---|---|---|
-| Primary heir | exactly one person is ticked and Heir is one of their roles | none ticked or several: "For one heir: tick one person."; one non-heir: "<row title> is not an heir: tick Heir for them at step 2.", or, when they are the Creator, "<row title> is the Creator, who cannot also be an heir: tick an heir instead." |
+| Primary heir | exactly one person is ticked and Heir is one of their roles | none ticked or several: "For one heir: tick one person."; one non-heir: "<row title> is not an heir: tick Heir for them at step 2.", or, when they are the Creator, "<row title> is the Creator, who cannot also be an heir: tick an heir instead, or add one at step 2." |
 | Secondary heir | as Primary heir | as Primary heir |
 | Multisig | at least one person is ticked | "Tick at least one person." |
 | Decaying multisig | at least two people are ticked | "Tick at least two people." |
@@ -363,7 +363,7 @@ Notes on the table:
 - `wait_text` is `refugium_view::dashboard::format::wait_text`
   (at crates/refugium-view/src/dashboard/format.rs:124 "pub fn wait_text").
 - 525,600 blocks is ten Δ, about 9 years. mr refuses a path whose earliest estimate opens in 2046 or later unless `--accept-late-unlock`, which this entry does not pass, and one after 2140 always (rows S4-M18, S4-M19; PROVISIONAL, Q14).
-- 457 days keeps the date 39,321,000 s (U9's seconds) past any Mint on the next UTC day.
+- 457 days keeps the date 39,321,000 s (U9's seconds) past any Mint on the same UTC day.
   Mint checks it again against the tip (S4-9).
 
 **What a lock becomes in the template** (S4-8):
@@ -424,7 +424,7 @@ time" when the path has no lock. `<w1>` is the second phase's wait of Warning A,
 
 Warnings show in the refuge card and do not block Continue.
 
-**Warning A. Dominated path** (U10, W75). Path j is dominated by an earlier path i of the same
+**Warning A. Dominated path** (U10, W75). Path j is dominated by another path i of the same
 refuge when every way to spend j can spend i at the same time or sooner. It is decided
 by seeds, not by people: a person's emergency seed is a different seed from their main
 one. Decided as follows:
@@ -495,7 +495,7 @@ the bar's reason is the first that applies, in this order:
    refuses (S4-4)
 3. "<refuge name> has no spending path: add one, or remove the refuge."
 4. "Spending path <j> of <refuge name>: <the field's refusal>" for the first path, in
-   plane then path order, with a refusing field (a Secondary heir path's Not before is always on, so its field is checked on every such path)
+   plane then path order, with a refusing field (a Secondary heir path's Not before is always on, so its field is checked on every such path); when several fields of one path refuse, the first in the editor's order (keys, decay wait, wait after each deposit, Not before)
 5. "Spending path <j> of <refuge name>: <row title> is no longer an heir. Remove this
    path, or make them an heir again at step 2." (a Primary or Secondary heir path whose
    person no longer has the Heir role). When that person is now the Creator, the text is
@@ -512,7 +512,7 @@ the bar's reason is the first that applies, in this order:
    without one it is a second key that spends any time." (an Emergency key path with no
    lock; PROVISIONAL, Q15)
 9. "<row title> is on no spending path: add them to one, or remove them at step 2." (the
-   first person, in row order, with a role other than Executor who is on no path)
+   first person, in row order, with a role other than Executor who is on no path). For the Creator's row the text is "<row title> is on no spending path: add them to one."
 10. "This card needs <n> seeds, and one card tells at most 16 seeds apart by letter:
     remove a person at step 2." with, when the Creator has an emergency key, ", or remove
     every emergency key path" before the full stop (n is S4-7's count of seeds, over 16)
@@ -639,9 +639,9 @@ is refused by mr; the gate runs this as row S4-M13.
   `<token>=helper` for an Executor. All of a person's values use one token: today's
   token (at crates/refugium-view/src/create/mod.rs:1006 "fn token") of their first role
   in that order, with the number the row took with that role. A row holds one number for each role it has ticked: ticking a role gives the row that role's lowest number from 1 that no other row holds for that role, whether or not it is the row's first role, and unticking the role frees the number. The token and the title fallback use the first role's number. Two tokens on one seed
-  mint as two people's kits (row S4-M15c). The letters are, in letter order, the
-  person's main seed's letter followed by their emergency seed's, e.g.
-  `creator=creator:B,F`; each value of one person lists the same letters.
+  mint as two people's kits (row S4-M15c). The letters are the
+  person's main seed's letter (when they have a main seed) followed by their emergency seed's, whatever their order; e.g.
+  `creator=creator:B,F`; each value of one person lists the same letters. A person with no main seed seat lists only their emergency seed's letter.
 - `seat_map` = the letters, comma-separated, in seat order.
 - `heir_card` = today's values, one per person with the Heir role, under their token.
 - `keys.keys` = one `@<j>=<record>` per seat, as today.
@@ -676,7 +676,7 @@ Mint, its job, its gate and its consents are today's step 4
 
 **Mint's leads.** Today's leads (at design/SPEC_ui_refugium_wallet.md:4981 "The failure line, after `mr: `") apply, with S4-7's seat names, except:
 - Row 1 (a record not at its seat's path): "at the path step 3 shows for its seat" reads "at the path step 4 shows for its seat", and its n is 4.
-- Row 2 (equal master fingerprints, two letters): the lead reads "The key records for <seat a> and <seat b> come from one seed (they have the same master fingerprint), but they are seats of two different seeds, <L1> and <L2>. Paste each seat's key record from the hardware wallet that holds that seat's own seed." and its n is 4.
+- Row 2 (equal master fingerprints, two letters): the lead reads "The key records for <seat a> and <seat b> come from one seed (they have the same master fingerprint), but they are seats of two different seeds, <L1> and <L2>. Paste each seat's key record from the hardware wallet that holds that seat's own seed. If one seed is meant to serve both, make a second seed and pick its letter at step 4." and its n is 4.
 - Row 3 (two different seeds, one letter): the lead reads "<seat a> and <seat b> are both seed <L>, but their key records come from two different seeds. Paste each seat's key record from the hardware wallet that holds seed <L>." and its n is 4.
 - Rows 4 and 5 match no line here, so such a line gets §4.1.1's reason "mr refused: correct what its text names, then try again." S4-8 puts each person on a path once and lists in each role only that person's seeds, so neither should be reachable.
 
