@@ -99,6 +99,37 @@ fn all_shown(app: &AppWindow, texts: &[String]) {
     }
 }
 
+/// Tab to the `TextInput` labelled `label`, type "1" then "2", and check the
+/// field holds "12": a redraw that rebuilt the field would drop the focus
+/// and lose the second key.
+fn type_two(app: &AppWindow, label: &str) {
+    let field = || {
+        ElementHandle::find_by_accessible_label(app, label)
+            .find(|e| e.type_name().as_deref() == Some("TextInput"))
+            .unwrap_or_else(|| panic!("no text input labelled {label:?}"))
+    };
+    let inside = || {
+        let f = field();
+        let (q, z) = (f.absolute_position(), f.size());
+        common::focus_rings(app).iter().any(|&(x, y, w, h)| {
+            x <= q.x && y <= q.y && q.x + z.width <= x + w && q.y + z.height <= y + h && h < 80.0
+        })
+    };
+    let mut n = 0;
+    while !inside() {
+        common::tab(app.window());
+        n += 1;
+        assert!(n < 500, "Tab never reached {label:?}");
+    }
+    common::press(app.window(), "1");
+    common::press(app.window(), "2");
+    assert_eq!(
+        field().accessible_value().unwrap_or_default().as_str(),
+        "12",
+        "typing in {label:?} lost the focus"
+    );
+}
+
 #[test]
 fn s4_plane_on_screen() {
     let sc = script();
@@ -134,6 +165,10 @@ fn s4_plane_on_screen() {
     card.push(m.add_path_label(r).into());
     card.push(m.remove_refuge_spoken(r));
     all_shown(&app, &card);
+    // Typing in the focused "Refuge name" field keeps the focus.
+    type_two(&app, "Refuge name");
+    m.set_refuge_name(r, "1");
+    m.set_refuge_name(r, "12");
 }
 
 /// The top of the first element labelled `t`.
@@ -208,6 +243,13 @@ fn s4_editor_on_screen() {
     m.open_editor(p);
     in_order(&app, &editor_labels(&m, p));
     all_shown(&app, &[EDITOR_PEOPLE_HINT.into(), "Done".into()]);
+    // Everyday has no wait: tick it, then typing in its field keeps the focus.
+    by_role(&app, "Wait after each deposit", AccessibleRole::Checkbox)[0]
+        .invoke_accessible_default_action();
+    m.set_wait_on(p, true);
+    type_two(&app, "Wait after each deposit (number)");
+    m.set_field(p, menu::path::Field::Wait, "1");
+    m.set_field(p, menu::path::Field::Wait, "12");
     // A Secondary heir path in a Vault refuge, through the picker.
     click(&app, menu::ADD_REFUGE_HERE, 2);
     let v = m.add_refuge(Band::Vault).unwrap();
