@@ -3815,4 +3815,18 @@ fn s4p_inherited_texts() {
     assert!(m.mint_shown().is_some());
     assert!(!m.edit_key(0, menu_records::record("summer", 0)));
     assert!(m.mint_shown().is_some());
+    // Architect s4-build-choices-6 Q2: a seat a later change removes leaves the
+    // cleared-keys notice, and the notice goes when it names no seat.
+    let mut ex = example();
+    let (c, vault) = (ex.c, ex.vault);
+    fill_keys(&mut ex.m);
+    assert!(ex.m.set_seed_letter(seed(c), 'H'));
+    assert_eq!(
+        ex.m.cleared_notice().as_deref(),
+        Some("A change cleared the key record of Carol's seed at step 4: paste each again there.")
+    );
+    let carol_path = *ex.m.paths(vault).last().unwrap();
+    ex.m.remove_path(carol_path);
+    assert_eq!(ex.m.seat_count(), 3);
+    assert_eq!(ex.m.cleared_notice(), None, "the notice names no seat");
 }
