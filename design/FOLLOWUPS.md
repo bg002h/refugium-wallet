@@ -1622,3 +1622,131 @@ line reads "pending" until the owning thread files the primary entry.
 - s2 N-1: `dashboard_format.rs` `dates_are_mrs_band_verbatim`: `far.starts_with("estimated")` is weak beside the equality on the line before it; harmless.
 - s2 N-2: `format.rs` doc comment of `when`/block line (the `922,345,` sentence) is now one very long line after the sed-style rewrap (`dashboard/format.rs` ~L109); rustfmt does not reflow comments.
 - s2's open point (is_set_end matches only the 9999 tail) is by design: UI spec §8.3's pattern is anchored to `estimated after the year 9999`; mr's 'before the tip plus the horizon' lines are real warnings and stay listed.
+
+## s4-spec-r1-m1-same-utc-day
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-1)
+- L363 "457 days" is false for a Mint late on the next UTC day: say "on the same UTC day"; S4-9's "at least 455 days" understates 39,321,000 s (455.1 d).
+
+## s4-spec-r1-m2-classic-needs-lock
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-2)
+- Advanced's "classic" Slot table pill is offered on a refuge with no lock, and mr refuses it (exit 1); disable it, with a reason, on a refuge with no lock.
+
+## s4-spec-r1-m3-no-path-notice-n0
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-3)
+- S4-3 L185: the removal notice for a person on no path (n = 0) is undecided; say "shown only when n ≥ 1".
+
+## s4-spec-r1-m4-pill-and-field-undecided
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-4)
+- S4-5: what happens to a chosen type pill that a later tick disables, and whether switching Not before between "Blocks after Mint" and "Date (UTC)" keeps or empties the field, are both undecided.
+
+## s4-spec-r1-m5-not-before-low-blocks-hint
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-5)
+- Not before 1 to about 4,800 blocks after Mint: the path opens at o + 52,560 (probe P02), while the summary says "from 1 blocks after Mint"; the editor hint could say so.
+
+## s4-spec-r1-m6-epoch-move-no-warning
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-6)
+- Reachable editor values (65,535 waits plus a Not before of 65,535) put the epoch move at the Mint tip with no step 3 warning, so W84's "move ... in time" can be false when shown.
+
+## s4-spec-r1-m7-ui-spec-lists
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-7)
+- S4-13 item 1 does not update SPEC_ui §8.3's own lists (L4812-4817 and the "exactly four" consents at L4833), which are false for Build my own.
+
+## s4-spec-r1-m8-decay-wait-counts
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-8)
+- Warning B's "has a wait" is unclear for a Decaying multisig with no path wait; say "the decay wait counts".
+
+## s4-spec-r1-m9-creator-remove-advice
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-9)
+- Gate item 9's "or remove them at step 2" for the Creator works only through a role swap; drop it when the row is the Creator.
+
+## s4-spec-r1-n1-singular-days-blocks
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-1)
+- "<d> days" and "<o> blocks after Mint" print "1 days" and "1 blocks" (S4-5 summary, Warning B).
+
+## s4-spec-r1-n2-letter-order-contradiction
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-2)
+- S4-8 L630 "in letter order" contradicts "main seed's letter followed by their emergency seed's" (probe T04); it also does not say that a Creator with only Emergency key paths lists only F.
+
+## s4-spec-r1-n3-vault-refuge-number
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-3)
+- S4-9 item 1's example `refuge 1 "Vault"` differs from S4-8's one-refuge Vault, which is refuge 0.
+
+## s4-spec-r1-n4-who-is-who-join
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-4)
+- The "Who is who" join for two or more emergency seats is unstated.
+
+## s4-spec-r1-n5-secondary-heir-range-2038
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-5)
+- The Secondary heir Date range is empty once today + 457 days passes 2038-01-19 (from 2036-10-20).
+
+## s4-spec-r1-n6-step2-intro-executors
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-6)
+- The step 2 intro "Add everyone who will hold a key" ignores executors, who hold none.
+
+## s4-spec-r1-n7-decay-wait-format
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-7)
+- The decaying summary's "<decay wait>" format is unstated (it presumably follows `<wait>`).
