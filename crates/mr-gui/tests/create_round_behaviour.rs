@@ -904,7 +904,12 @@ fn create_step1_cards_on_screen() {
     let titles: Vec<&str> = cards.iter().map(|c| c.0.as_str()).collect();
     assert_eq!(
         titles,
-        ["Owner and heir", "2-of-3 and heir", "3-of-5 and two heirs"]
+        [
+            "Owner and heir",
+            "2-of-3 and heir",
+            "3-of-5 and two heirs",
+            "Build my own"
+        ]
     );
     for (c, name) in cards.iter().zip(["owner-heir", "2of3-heir", "3of5-2heirs"]) {
         let want = preset_card(name, dating).unwrap().spoken;
@@ -1103,11 +1108,12 @@ fn create_step1_cards_on_screen() {
     if !plate.is_empty() {
         failures.push(format!("step 1 says \"plate\": {plate:?}"));
     }
-    // Advanced: six cards, each -tr after its wsh form.
+    // Advanced: seven cards, each -tr after its wsh form, Build my own last.
     b.invoke_set_advanced(true);
     settle(&app);
     let titles: Vec<String> = shape_cards(&app).into_iter().map(|c| c.0).collect();
-    if titles.len() != 6
+    if titles.len() != 7
+        || titles.last().map(String::as_str) != Some("Build my own")
         || titles.iter().position(|t| t == "Owner and heir (taproot)")
             != titles
                 .iter()
@@ -1142,6 +1148,10 @@ fn create_step1_cards_per_row() {
             continue;
         }
         let cards = shape_cards(&app);
+        if cards.len() != 4 {
+            failures.push(format!("{w}: {} cards, not 4", cards.len()));
+            continue;
+        }
         let mut rows: Vec<Vec<ShapeCardSeen>> = Vec::new();
         for c in cards {
             match rows.last_mut() {

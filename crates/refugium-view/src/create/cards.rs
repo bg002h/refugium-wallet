@@ -88,3 +88,22 @@ pub fn dating(node: &Node) -> Dating {
         None => Dating::Unknown,
     }
 }
+
+/// One card of step 1 (S4-1): a preset or Build my own.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Step1Card {
+    /// mr's preset name, or [`super::menu::BMO_CARD`].
+    pub name: &'static str,
+    /// The card's title.
+    pub title: String,
+    /// The blurb (hint role); empty on the Build my own card.
+    pub blurb: &'static str,
+    /// The card's lines.
+    pub lines: Vec<CardLine>,
+    /// `3of5-2heirs`' heir-1 line.
+    pub heir_note: Option<String>,
+    /// The card's accessible description.
+    pub spoken: String,
+    /// Chosen.
+    pub selected: bool,
+}

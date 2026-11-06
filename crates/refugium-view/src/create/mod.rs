@@ -26,6 +26,7 @@
 pub mod cards;
 mod keys;
 pub mod kits;
+pub mod menu;
 pub mod minted;
 pub mod refusal;
 pub mod run;
@@ -46,6 +47,7 @@ use crate::mr_panel::{LegendContext, Panel, Shown};
 use crate::wizard::texts::fill;
 
 pub use keys::KeyField;
+pub use menu::Entry;
 pub use run::{
     CreateApi, MintCall, MintDone, NETWORK, PathCall, PathDone, RealApi, run_mint, run_path_call,
 };
@@ -487,6 +489,8 @@ struct Minted {
 /// The round's Create, this session (nothing is stored).
 #[derive(Clone, Debug)]
 pub struct CreateModel {
+    /// Which card started the setup (S4-1).
+    entry: Entry,
     level: Level,
     preset: Option<&'static str>,
     slot: SlotTable,
@@ -572,6 +576,7 @@ impl CreateModel {
     /// role is Creator (§8.3 "Step 2's page" [D24-E23]; nothing cleared).
     pub fn new() -> Self {
         CreateModel {
+            entry: Entry::Preset,
             level: Level::Guided,
             preset: None,
             slot: SlotTable::None,
@@ -798,6 +803,42 @@ impl CreateModel {
         if !self.open_details.remove(&d) {
             self.open_details.insert(d);
         }
+    }
+
+    /// Which entry the setup was started from (S4-1).
+    pub fn entry(&self) -> Entry {
+        self.entry
+    }
+
+    /// Pick the Build my own card (S4-1): the setup's entry becomes Build my
+    /// own and every key field is cleared. `true` always.
+    pub fn choose_build_my_own(&mut self) -> bool {
+        unimplemented!()
+    }
+
+    /// Step 1's cards in order: the offered presets, then Build my own (S4-1).
+    pub fn step1_cards(&self, dating: Dating) -> Vec<cards::Step1Card> {
+        let _ = dating;
+        unimplemented!()
+    }
+
+    /// The kicker of step `n` for this entry (S4-2).
+    pub fn kicker(&self, n: u8) -> String {
+        let _ = n;
+        unimplemented!()
+    }
+
+    /// Step `n`'s Back and Continue texts for this entry (S4-2); `None` where
+    /// the step has none.
+    pub fn bar_labels(&self, n: u8) -> (Option<String>, Option<String>) {
+        let _ = n;
+        unimplemented!()
+    }
+
+    /// The kicker of step `n`, spoken (S4-2).
+    pub fn kicker_spoken(&self, n: u8) -> String {
+        let _ = n;
+        unimplemented!()
     }
 
     /// The preset picked.

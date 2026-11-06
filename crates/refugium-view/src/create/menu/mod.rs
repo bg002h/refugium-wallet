@@ -1,0 +1,74 @@
+//! The "Build my own" entry of Create (design/SPEC_w14s2_s4_create.md, S4):
+//! its texts, its rail and its state. A pure model, like [`super::CreateModel`],
+//! which holds it and switches on [`Entry`].
+
+/// Which entry the setup was started from (S4-1).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Entry {
+    /// One of the preset cards (today's flow).
+    #[default]
+    Preset,
+    /// The fourth card, Build my own.
+    BuildMyOwn,
+}
+
+/// The name of the Build my own card in step 1's card list.
+pub const BMO_CARD: &str = "build-my-own";
+
+/// The Build my own card's title (S4-1).
+pub const BMO_CARD_TITLE: &str = "Build my own";
+
+/// The Build my own card's lines (S4-1), one per line.
+pub const BMO_CARD_LINES: [&str; 2] = [
+    "You choose the people first, then each refuge and who can spend from it.",
+    "Up to 8 refuges on one card.",
+];
+
+/// Build my own's rail titles, steps 1 to 10 (S4-2).
+pub const BMO_STEP_TITLES: [&str; 10] = [
+    "Setup",
+    "People and roles",
+    "Refuges",
+    "Seeds and keys",
+    "Check and mint",
+    "Plate plan",
+    "Engrave",
+    "Closing sitting",
+    "Register signers",
+    "First address",
+];
+
+/// Build my own's page titles, steps 1 to 6 (S4-2); steps 7 to 10 have none.
+pub const BMO_PAGE_TITLES: [&str; 6] = [
+    "Who can spend, and when?",
+    "Who is in this Refugium?",
+    "What goes in each refuge?",
+    "Bring each seat's public key",
+    "Check, then mint the card",
+    "What each kit gets",
+];
+
+/// Step 2's intro (S4-2).
+pub const BMO_INTRO_2: &str = "Add everyone who will hold a key, starting with yourself, and tick each one's roles. Names stay on this computer and never go on a card or plate.";
+
+/// Step 3's intro (S4-2).
+pub const BMO_INTRO_3: &str = "A refuge is one wallet with its own coins. Put each refuge where it fits: small and cheap to spend at the top, large and costlier to spend at the bottom. Then say who can spend from it, and when.";
+
+/// Step 5's intro (S4-2): today's step 4 intro with "steps 1 to 4".
+pub const BMO_INTRO_5: &str = "Mint reads the current block from your node, then makes the card (mr1) and every kit's notes on this computer from what you entered at steps 1 to 4. Nothing is engraved, and nothing is sent to anyone.";
+
+/// The kicker (S4-2): "STEP <n in Roman> OF X".
+pub const BMO_KICKER: &str = "STEP <n in Roman> OF X";
+
+/// The kicker, spoken (S4-2).
+pub const BMO_KICKER_SPOKEN: &str = "Step <n> of 10";
+
+/// Build my own's Continue texts for steps 1 to 4 (S4-2).
+pub fn continue_label(to: u8) -> String {
+    format!("Continue to {}", BMO_STEP_TITLES[usize::from(to - 1)])
+}
+
+/// Build my own's Back texts for steps 2 to 5 (S4-2).
+pub fn back_label(to: u8) -> String {
+    format!("Back to {}", BMO_STEP_TITLES[usize::from(to - 1)])
+}
