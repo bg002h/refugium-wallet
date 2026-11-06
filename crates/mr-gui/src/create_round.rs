@@ -30,7 +30,7 @@ use crate::round_fields::panel_view;
 use crate::ui::RoundBridge;
 use crate::ui::{
     AppWindow, CrBand, CrCardLine, CrEdPart, CrOffer, CrPathRow, CrPickKind, CrPickPerson, CrPicker, CrRefuge, CrChoice, CrConsent, CrFirstWord, CrGlanceRow, CrKit, CrLetter,
-    CrPerson, CrPreset, CrRail, CrRow, CrSeat, CrSeedChoice, CrSummaryRow, CrTile, CrWarning,
+    CrPerson, CrPreset, CrRail, CrRow, CrSeat, CrSeedBlock, CrSeedChoice, CrSummaryRow, CrTile, CrWarning,
     CreateBridge, PanelView,
 };
 use crate::{diag, worker};
@@ -63,6 +63,7 @@ struct Ctl {
     rows: Rc<VecModel<CrRow>>,
     people: Rc<VecModel<CrPerson>>,
     seats: Rc<VecModel<CrSeat>>,
+    seed_blocks: Rc<VecModel<CrSeedBlock>>,
     drawn: Shownd,
 }
 
@@ -95,6 +96,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     let rows = Rc::new(VecModel::default());
     let people = Rc::new(VecModel::default());
     let seats = Rc::new(VecModel::default());
+    let seed_blocks = Rc::new(VecModel::default());
     let ctl: Shared = Rc::new(RefCell::new(Ctl {
         model: CreateModel::new(),
         node: node.clone(),
@@ -112,12 +114,14 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         rows: rows.clone(),
         people: people.clone(),
         seats: seats.clone(),
+        seed_blocks: seed_blocks.clone(),
         drawn: Shownd::default(),
     }));
     let b = app.global::<CreateBridge>();
     b.set_rows(ModelRc::from(rows));
     b.set_people(ModelRc::from(people));
     b.set_seats(ModelRc::from(seats));
+    b.set_seed_blocks(ModelRc::from(seed_blocks));
     set_texts(&b);
     b.set_axis_above(create::menu::AXIS_ABOVE.into());
     b.set_axis_below(create::menu::AXIS_BELOW.into());
@@ -1105,6 +1109,15 @@ fn wire_plane(app: &AppWindow, ctl: &Shared) {
         });
     });
     let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_seed_letter(move |k, l| {
+        act(&w, &c, |m| {
+            let seed = usize::try_from(k - 1).ok().and_then(|k| m.build_seeds().get(k).copied());
+            if let (Some(s), Some(l)) = (seed, l.chars().next()) {
+                m.set_seed_letter(s, l);
+            }
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_close_editor(move || act(&w, &c, CreateModel::close_editor));
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_remove_path(move |p| act(&w, &c, |m| m.remove_path(path_id(p))));
@@ -1316,7 +1329,9 @@ fn seats(model: &CreateModel, node: &Node) -> Vec<CrSeat> {
                 name: create::seats::seat_name(preset, s)
                     .unwrap_or_default()
                     .into(),
-                spends: create::seats::seat_spends(preset, s, dating)
+                spends: block
+                    .and_then(|b| b.spends.clone())
+                    .or_else(|| create::seats::seat_spends(preset, s, dating))
                     .unwrap_or_default()
                     .into(),
                 choices: ModelRc::new(VecModel::from(
@@ -1348,6 +1363,55 @@ fn seats(model: &CreateModel, node: &Node) -> Vec<CrSeat> {
             }
         })
         .collect()
+}
+
+/// Build my own's step 4 seed blocks (S4-7): a title, the pills A to P (the
+/// letter alone, a taken one disabled with its refusal as its reason) and
+/// the help. Empty for a preset.
+fn seed_blocks(model: &CreateModel) -> Vec<CrSeedBlock> {
+    if model.entry() != create::Entry::BuildMyOwn {
+        return Vec::new();
+    }
+    let help = model.seed_letter_help();
+    model
+        .build_seeds()
+        .into_iter()
+        .map(|s| CrSeedBlock {
+            title: model.seed_title(s).into(),
+            choices: ModelRc::new(VecModel::from(
+                create::menu::seeds::LETTERS
+                    .into_iter()
+                    .map(|l| {
+                        let why = model.seed_letter_refusal(s, l);
+                        CrSeedChoice {
+                            letter: l.to_string().into(),
+                            label: l.to_string().into(),
+                            spoken: SharedString::new(),
+                            chosen: model.seed_letter(s) == Some(l),
+                            enabled: why.is_none(),
+                            reason: why.unwrap_or_default().into(),
+                        }
+                    })
+                    .collect::<Vec<_>>(),
+            )),
+            help: help.into(),
+        })
+        .collect()
+}
+
+/// The seed blocks, synced in place so a pressed pill keeps the focus.
+fn sync_seed_blocks(m: &VecModel<CrSeedBlock>, want: Vec<CrSeedBlock>) {
+    let want = want
+        .into_iter()
+        .enumerate()
+        .map(|(i, mut w)| {
+            if let Some(old) = m.row_data(i) {
+                w.choices = keep(&old.choices, &w.choices);
+            }
+            w
+        })
+        .collect();
+    sync(m, want);
 }
 
 /// Step 2's seats, synced in place as the rows are: a seat keeps its seed
@@ -1464,6 +1528,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
         b.set_plane_notices(strings_of(m.plane_notices()));
         b.set_cap_reason(m.refuge_cap_reason().unwrap_or_default().into());
         sync_seats(&ctl.seats, seats(m, node));
+        sync_seed_blocks(&ctl.seed_blocks, seed_blocks(m));
         // Step 2: the cleared-keys notice and the glance card (D24-E23).
         b.set_cleared_notice(m.cleared_notice().unwrap_or_default().into());
         let glance = m.glance(create::cards::dating(node));

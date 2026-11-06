@@ -49,6 +49,14 @@ export struct CrSeedChoice {
     reason: string,
 }
 
+// One seed block of Build my own's step 4 (S4-7): its title, its letter
+// pills and the help.
+export struct CrSeedBlock {
+    title: string,
+    choices: [CrSeedChoice],
+    help: string,
+}
+
 // One row of "Your setup at a glance" (D24-E23, P-18c).
 export struct CrGlanceRow {
     seat: string,
@@ -266,6 +274,7 @@ export global CreateBridge {
     callback open-path-editor(int, int);
     // `set-seed-letter`: the seed k (from 1, S4-7's order) takes a letter.
     callback set-seed-letter(int, string);
+    in property <[CrSeedBlock]> seed-blocks;
     // Build my own's step 3 (S4-4, S4-5).
     in property <[CrBand]> bands;
     in property <string> axis-above;
@@ -1196,11 +1205,14 @@ component Step2 inherits VerticalLayout {
 component KeySeatBlock inherits VerticalLayout {
     in property <string> line;
     in property <string> path;
+    // Build my own's "Signs: ..." line (S4-7).
+    in property <string> spends;
     // mr's line is shown but gives no path for this seat (D24-E20): the
     // hint, not a selectable block.
     in property <bool> see-details;
     spacing: 6px;
     RowTitle { text: root.line; }
+    if root.spends != "": Muted { text: root.spends; }
     if root.see-details: Muted { text: "Path: see Show details"; }
     if root.path != "": HorizontalLayout {
         spacing: 8px;
@@ -1480,6 +1492,29 @@ component MenuPlane inherits VerticalLayout {
     }
 }
 
+// One seed block (S4-7): its title, "Letter" with the pills A to P (the
+// seed's chosen, a taken one disabled with its reason as its description),
+// the help, and the letter table's disclosure once, under the first block.
+component SeedBlock inherits VerticalLayout {
+    in property <CrSeedBlock> block;
+    in property <int> index;
+    spacing: 8px;
+    RowTitle { text: root.block.title; }
+    Muted { text: "Letter"; }
+    PillRow {
+        for c in root.block.choices: Pill {
+            label: c.label;
+            spoken: c.spoken;
+            chosen: c.chosen;
+            enabled: c.enabled && CreateBridge.inputs-enabled;
+            reason: c.enabled ? CreateBridge.inputs-reason : c.reason;
+            picked => { CreateBridge.set-seed-letter(root.index + 1, c.letter); }
+        }
+    }
+    Muted { text: root.block.help; }
+    if root.index == 0: LetterTableDisclosure { }
+}
+
 component Step3 inherits VerticalLayout {
     StepHead {
         kicker: CreateBridge.kicker;
@@ -1490,11 +1525,15 @@ component Step3 inherits VerticalLayout {
     VerticalLayout {
         spacing: 18px;
         if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
+        // Build my own's step 4 (S4-7): the seed blocks first, the key-record
+        // text after the seat blocks.
+        for blk[k] in CreateBridge.seed-blocks: SeedBlock { block: blk; index: k; }
         // The key-record text (hint role; P-12).
-        Muted { text: CreateBridge.key-record-text; }
+        if !CreateBridge.bmo: Muted { text: CreateBridge.key-record-text; }
         for seat[i] in CreateBridge.seats: KeySeatBlock {
             line: seat.block-line;
             path: seat.path;
+            spends: seat.spends;
             see-details: seat.see-details;
             GuardedField {
                 label: seat.key-label;
@@ -1508,6 +1547,7 @@ component Step3 inherits VerticalLayout {
             if seat.key-refusal != "": create-key-refusal := SelectableNotice { text: seat.key-refusal; }
             if seat.key-cleared != "": create-key-cleared := SelectableNotice { text: seat.key-cleared; }
         }
+        if CreateBridge.bmo: Muted { text: CreateBridge.key-record-text; }
         if RoundBridge.mr-running > 0: MrWorking { }
         if CreateBridge.path-state == 0: Muted { text: CreateBridge.path-text; }
         // Another result: its heading and failure lines (step 4's lead is
@@ -2253,8 +2293,11 @@ export component CreateScreen inherits Rectangle {
                             if CreateBridge.step == 2 && CreateBridge.bmo: MenuPeople { }
                             if CreateBridge.step == 3 && !CreateBridge.bmo: Step3 { }
                             if CreateBridge.step == 3 && CreateBridge.bmo: MenuPlane { }
-                            if CreateBridge.step == 4: Step4 { }
-                            if CreateBridge.step == 5: Step5 { }
+                            if CreateBridge.step == 4 && !CreateBridge.bmo: Step4 { }
+                            if CreateBridge.step == 4 && CreateBridge.bmo: Step3 { }
+                            if CreateBridge.step == 5 && !CreateBridge.bmo: Step5 { }
+                            if CreateBridge.step == 5 && CreateBridge.bmo: Step4 { }
+                            if CreateBridge.step == 6 && CreateBridge.bmo: Step5 { }
                         }
                     }
                 }
