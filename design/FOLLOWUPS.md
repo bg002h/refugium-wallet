@@ -2282,7 +2282,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-choices2-code
 
 - Tier: S4 spec/plan (S4-5 number fields, summaries, Decaying `<w1>`; S4-3 picker; plan G3b/G3c rows)
-- Status: owed-to-build
+- Status: closed (GREEN G3b2)
 - Owning phase: S4 build (next round, before G4)
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-2.md` Q1, Q4, Q5, folded as its exact Edits 1-10
 - Q1 comma parse ("1,5" days is silently 15 today), Q4 Decaying summary with a refused path/decay wait, Q5 opening the picker in another refuge acts as the open picker's Cancel and re-opening the same refuge keeps ticks. RED legs (Edits 6, 7, 9) seen failing at c318d33's code; plant-proved legs (Edits 8, 10) shown failing with the named fault planted. The GREEN commit fixing the code closes this line.

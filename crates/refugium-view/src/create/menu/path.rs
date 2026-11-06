@@ -230,12 +230,22 @@ pub fn parse_date(s: &str) -> Option<i64> {
     (date_text(days) == s).then_some(days)
 }
 
-/// A whole number written with or without commas.
+/// A whole number written as digits only, or with a comma before each group
+/// of three digits from the right (`^[0-9]+$` or `^[0-9]{1,3}(,[0-9]{3})+$`).
 fn parse_whole(s: &str) -> Option<u64> {
-    let t: String = s.chars().filter(|c| *c != ',').collect();
-    if t.is_empty() || !t.bytes().all(|c| c.is_ascii_digit()) {
+    let mut groups = s.split(',');
+    let first = groups.next()?;
+    let rest: Vec<&str> = groups.collect();
+    let digits = |g: &str| !g.is_empty() && g.bytes().all(|c| c.is_ascii_digit());
+    let ok = if rest.is_empty() {
+        digits(first)
+    } else {
+        digits(first) && first.len() <= 3 && rest.iter().all(|g| g.len() == 3 && digits(g))
+    };
+    if !ok {
         return None;
     }
+    let t: String = s.chars().filter(|c| *c != ',').collect();
     Some(t.parse().unwrap_or(u64::MAX))
 }
 
@@ -563,13 +573,15 @@ impl Path {
         if self.kind == PathKind::Decaying {
             let w0 = self.wait_value(Field::Wait, now);
             let d = self.wait_value(Field::DecayWait, now);
-            let w1 = match (w0, d) {
-                (Some(a), Some(b)) => Some(a.max(b)),
-                (a, b) => a.or(b),
+            let tail = match d {
+                Some(d) => {
+                    let w1 = w0.map_or(d, |a| a.max(d));
+                    format!("once a coin has waited {}", self.wait_phrase(w1))
+                }
+                None => "after the wait".to_owned(),
             };
-            let w1 = w1.map(|v| self.wait_phrase(v)).unwrap_or_default();
             return format!(
-                "{label}: {} of {} {when}, then {} of them once a coin has waited {w1}",
+                "{label}: {} of {} {when}, then {} of them {tail}",
                 self.keys,
                 join_names(&names),
                 self.keys_after

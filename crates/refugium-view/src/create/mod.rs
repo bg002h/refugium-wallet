@@ -1072,9 +1072,15 @@ impl CreateModel {
     }
 
     /// "Add the first spending path" / "Add a spending path": open the
-    /// picker in a refuge. No person is ticked and no pill chosen.
+    /// picker in a refuge. No person is ticked and no pill chosen. An open
+    /// picker in another refuge is cancelled first; reopening where it is open
+    /// changes nothing.
     pub fn open_picker(&mut self, refuge: menu::RefugeId) {
         if self.plane.ids().contains(&refuge) {
+            if self.picker_refuge() == Some(refuge) {
+                return;
+            }
+            self.picker_cancel();
             self.picker = Some(menu::path::Picker {
                 refuge: Some(refuge),
                 ..Default::default()

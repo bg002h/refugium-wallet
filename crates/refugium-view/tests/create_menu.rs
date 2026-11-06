@@ -985,6 +985,17 @@ fn s4_unit_switch_empties_waits() {
     // And back.
     m.set_path_unit(p, Unit::Blocks);
     assert_eq!(m.field_text(p, Field::Wait), "");
+    // Plan leg (architect s4-build-choices-2 Q3): the Not before pill switch empties its field.
+    m.set_nb_on(p, true);
+    m.set_field(p, Field::NotBefore, "5000");
+    m.set_nb_mode(p, NbMode::Date);
+    assert_eq!(m.field_text(p, Field::NotBefore), "");
+    assert!(m.field_refusal(p, Field::NotBefore).is_some());
+    m.set_field(p, Field::NotBefore, "2030-05-01");
+    assert_eq!(m.field_refusal(p, Field::NotBefore), None);
+    m.set_nb_mode(p, NbMode::Blocks);
+    assert_eq!(m.field_text(p, Field::NotBefore), "");
+    assert!(m.field_refusal(p, Field::NotBefore).is_some());
 }
 
 #[test]
