@@ -4,6 +4,7 @@
 
 pub mod checks;
 pub mod consent;
+pub mod mint;
 pub mod derive;
 pub mod path;
 pub mod people;

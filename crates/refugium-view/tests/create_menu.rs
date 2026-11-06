@@ -3191,3 +3191,602 @@ fn s4p_keyless_path_call() {
     let want: Vec<Option<String>> = (0..4).map(|j| Some(format!("m/270028'/1'/{j}'"))).collect();
     assert_eq!(paths, want);
 }
+
+// ---- G7: step 5, Check and mint (S4-9) -------------------------------------------
+
+use mr_codec::api::{CreateRequest, Failure as MrFailure, Io, MintedCard, Outcome, Report};
+use refugium_view::create::{CreateApi, RealApi, refusal};
+use refugium_view::mr_panel::{Panel, Shown};
+use std::sync::Mutex;
+
+/// What the recording fake answers instead of mr.
+#[derive(Clone, Copy)]
+enum Fake {
+    /// Code 0 with a constructed card.
+    Card,
+    /// Code 0 with a constructed card and these `warning: ` lines.
+    CardWarned(&'static [&'static str]),
+    /// Code 1, the failure line `mr: <message>`.
+    Refused(&'static str),
+}
+
+/// `api::create`, counted; the fake answers when one is set, else mr does.
+#[derive(Default)]
+struct Rec {
+    calls: Mutex<usize>,
+    fake: Mutex<Option<Fake>>,
+}
+
+impl Rec {
+    fn with(f: Fake) -> Rec {
+        let r = Rec::default();
+        *r.fake.lock().unwrap() = Some(f);
+        r
+    }
+    fn calls(&self) -> usize {
+        *self.calls.lock().unwrap()
+    }
+}
+
+impl CreateApi for Rec {
+    fn create(
+        &self,
+        req: CreateRequest,
+        network: mr_api::Network,
+        io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        *self.calls.lock().unwrap() += 1;
+        let card = || MintedCard {
+            strings: vec!["mr1constructed".to_owned()],
+            set_id: "0000000000000001".into(),
+            digest: "0000000000000002".into(),
+        };
+        let fake = *self.fake.lock().unwrap();
+        match fake {
+            None => mr_api::create(req, network, io),
+            Some(Fake::Card) => Outcome {
+                report: Report::default(),
+                result: Ok((0, Some(card()))),
+            },
+            Some(Fake::CardWarned(w)) => {
+                let mut report = Report::default();
+                for l in w {
+                    report.warn(*l);
+                }
+                Outcome {
+                    report,
+                    result: Ok((0, Some(card()))),
+                }
+            }
+            Some(Fake::Refused(m)) => Outcome {
+                report: Report::default(),
+                result: Err(MrFailure::fail(m)),
+            },
+        }
+    }
+}
+
+const W22: &str =
+    "Dates are estimates: a block height can be reached earlier or later than the date shown.";
+
+fn tip_reply_at(now: u64, blocks: u64, mediantime: u64) -> Value {
+    let mut v = tip_reply(blocks, mediantime);
+    v["time"] = json!(now);
+    v
+}
+
+/// A node a Connect gave Synced at clock `now`, its tip at `blocks` / `mediantime`.
+fn connected_at(now: u64, blocks: u64, mediantime: u64) -> (Node, ScriptedCore) {
+    let sc = ScriptedCore::new().synced_but(
+        now,
+        Method::GetBlockchainInfo,
+        tip_reply_at(now, blocks, mediantime),
+    );
+    let mut node = Node::new(Network::signet(), resolve());
+    let f = sc.factory();
+    node.connect_with(&f, &FixedClock(now), &resolve).unwrap();
+    assert_eq!(node.state(), &NodeState::Synced);
+    (node, sc)
+}
+
+/// Fill every key, tick the other-cards answer and every first-word check.
+fn ready(m: &mut CreateModel) {
+    fill_keys(m);
+    m.set_sibling_tick(true);
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true);
+    }
+}
+
+/// Press Mint with a tip read that passes at `blocks` / `mediantime`.
+fn press(
+    m: &mut CreateModel,
+    node: &mut Node,
+    sc: &ScriptedCore,
+    api: &dyn CreateApi,
+    now: u64,
+    blocks: u64,
+    mediantime: u64,
+) {
+    sc.reply(
+        Method::GetBlockchainInfo,
+        tip_reply_at(now, blocks, mediantime),
+    );
+    let mut core = sc.clone();
+    let clock = FixedClock(now);
+    big(|| m.mint(node, &mut core, &clock, api)).unwrap();
+}
+
+/// Mint `m` through `api` at the spec rows' tip.
+fn mint_now(m: &mut CreateModel, api: &dyn CreateApi) {
+    let (mut node, sc) = connected(324_700);
+    press(m, &mut node, &sc, api, NOW, 324_700, u64::from(TIP_TIME));
+}
+
+#[test]
+fn s4_secondary_date_mint_refusal() {
+    let now = 1_788_264_000;
+    const TEXT: &str = "Spending path 2 of Vault: its date must be at least 455 days after the current block's time. Pick a later date at step 3.";
+    let run = |median: u64| {
+        let mut m = bmo();
+        m.set_now(now);
+        let a = m.people()[0];
+        m.set_person_name(a, "Alice");
+        let b = person(&mut m, "Bob", &[Role::Heir]);
+        let v = m.add_refuge(Band::Vault).unwrap();
+        add_path(&mut m, v, &[a], PathKind::Multisig);
+        let p2 = add_path(&mut m, v, &[b], PathKind::SecondaryHeir);
+        m.set_nb_mode(p2, NbMode::Date);
+        m.set_field(p2, Field::NotBefore, "2028-01-01");
+        assert_eq!(m.field_refusal(p2, Field::NotBefore), None);
+        ready(&mut m);
+        let (mut node, sc) = connected_at(now, 324_700, median);
+        let api = Rec::with(Fake::Card);
+        press(&mut m, &mut node, &sc, &api, now, 324_700, median);
+        let text = m.job_text().map(str::to_owned);
+        (api.calls(), m.minted().is_some(), text)
+    };
+    // 39,321,000 s before the date: accepted, one `create` call.
+    assert_eq!(run(1_790_976_600), (1, true, None));
+    // One second less: refused before the call, with the text.
+    assert_eq!(
+        run(1_790_976_601),
+        (0, false, Some(TEXT.to_owned())),
+        "39,320,999 s"
+    );
+    assert_eq!(
+        run(1_790_982_600),
+        (0, false, Some(TEXT.to_owned())),
+        "39,315,000 s"
+    );
+}
+
+#[test]
+fn s4_mint_leads_step_four() {
+    let ex = example();
+    let m = ex.m;
+    let lead = |lines: &[&str]| {
+        let err: String = lines.iter().map(|l| format!("mr: {l}\n")).collect();
+        refusal::lead_of(&m, &Shown::new(1, Panel::new("", "", &err)))
+            .map(|l| (l.text.clone(), l.step, l.reason()))
+    };
+    let at = |text: &str| {
+        Some((
+            text.to_owned(),
+            Some(4),
+            "Correct it at step 4, then press Mint again.".to_owned(),
+        ))
+    };
+    // Seats: 0 Alice's seed, 1 Alice's emergency key, 2 Bob's seed, 3 Carol's seed.
+    assert_eq!(
+        lead(&[
+            "seat @0: record 1 is at m/270028'/1'/1', not at this seat's path m/270028'/1'/0'; \
+             seat @2: record 3 is at m/270028'/1'/0', not at this seat's path m/270028'/1'/2'; \
+             see \"If a seat's key is in doubt\" in `mr --help`"
+        ]),
+        at("mr refused to mint this card. Alice's seed, Bob's seed: the key record is not at \
+            the seat's path. Export each again from its seed's hardware wallet, at the path \
+            step 4 shows for its seat, and paste it there."),
+        "row 1"
+    );
+    assert_eq!(
+        lead(&["seats @0 and @1: equal master fingerprints need one letter, not B and F"]),
+        at("mr refused to mint this card. The key records for Alice's seed and Alice's \
+            emergency key come from one seed (they have the same master fingerprint), but they \
+            are seats of two different seeds, B and F. Paste each seat's key record from the \
+            hardware wallet that holds that seat's own seed. If one seed is meant to serve \
+            both, make a second seed and pick its letter at step 4."),
+        "row 2, with the E5 sentence before the correction"
+    );
+    assert_eq!(
+        lead(&[
+            "seat @0 and seat @2 are two different seeds with letter B: make a new seed for one \
+             of them with a free letter; an heir holding both could not tell them apart"
+        ]),
+        at("mr refused to mint this card. Alice's seed and Bob's seed are both seed B, but \
+            their key records come from two different seeds. Paste each seat's key record from \
+            the hardware wallet that holds seed B."),
+        "row 3"
+    );
+    let none = Some((
+        "mr refused to mint this card.".to_owned(),
+        None,
+        "mr refused: correct what its text names, then try again.".to_owned(),
+    ));
+    assert_eq!(
+        lead(&[
+            "seats @0 and @2 hold one seed (equal master fingerprints) inside one `thresh`: one \
+             seed then supplies several of the signatures the path requires, so the quorum is \
+             weaker than it looks; pass `--same-seed` to accept"
+        ]),
+        none,
+        "row 4"
+    );
+    assert_eq!(
+        lead(&[
+            "role heir1 lists seed O, which no seat of this card uses and no bundle entry names; \
+             the seats of this card use letters B, F, G, P: …"
+        ]),
+        none,
+        "row 5"
+    );
+}
+
+/// Row S4-M15d's setup: Alice Creator, Bob Co-signer and Heir, Carol Executor keeping
+/// Bob's card; one refuge "Vault": Multisig of Alice and Bob, Emergency key of Alice at
+/// 61,215 blocks, Primary heir Bob at 26,280 blocks; letters B, M, F.
+fn m15d() -> (CreateModel, RowId, RowId, RowId) {
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Cosigner, Role::Heir]);
+    let c = person(&mut m, "Carol", &[Role::Helper]);
+    m.set_person_heir_card(b, HeirCard::Executor(Some(c)));
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a, b], PathKind::Multisig);
+    let em = add_path(&mut m, v, &[a], PathKind::Emergency);
+    let pr = add_path(&mut m, v, &[b], PathKind::PrimaryHeir);
+    set_wait(&mut m, em, "61215");
+    set_wait(&mut m, pr, "26280");
+    letters(&mut m, &[(seed(a), 'B'), (seed(b), 'M'), (emerg(a), 'F')]);
+    (m, a, b, c)
+}
+
+#[test]
+fn s4_what_mint_makes() {
+    let (m, a, b, _c) = m15d();
+    let s = m.mint_summary(NO).expect("the summary before Mint");
+    // Item 1: the refuge, then its rows; no preset title or spending lines.
+    assert!(s.title.is_empty() && s.lines.is_empty(), "{:?}", s.title);
+    assert_eq!(s.refuges.len(), 1);
+    assert_eq!(s.refuges[0].name, "Vault");
+    let rows = [
+        "Spending path 1: Multisig: Alice and Bob together, any time",
+        "Spending path 2: Emergency key: Alice's emergency key alone, 61,215 blocks (about 382 days) after each deposit",
+        "Spending path 3: Primary heir: Bob alone, 26,280 blocks (about 164 days) after each deposit",
+    ];
+    assert_eq!(s.refuges[0].rows, rows);
+    // Item 2: seats, seeds, holders.
+    let got: Vec<(&str, &str, &str)> = s
+        .rows
+        .iter()
+        .map(|r| (r.seat.as_str(), r.seed.as_str(), r.held_by.as_str()))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("Alice's seed", "B", "Alice"),
+            ("Bob's seed, key 1", "M", "Bob"),
+            ("Alice's emergency key", "F", "Alice"),
+            ("Bob's seed, key 2", "M", "Bob"),
+        ]
+    );
+    // Item 3: the Heir rows.
+    assert_eq!(s.heirs, ["Bob's card: kept by Carol"]);
+    // Item 4: one kit per role; mr makes four kits for these roles.
+    assert_eq!(
+        s.kits,
+        "Mint makes one card (mr1) and the kit notes of each person at step 2, one kit per \
+         role: 4 kits."
+    );
+    let words = [
+        (seed(a), "bacon"),
+        (seed(b), "slice"),
+        (emerg(a), "flag"),
+    ];
+    let (code, out, err) = mr_full(&m, &words);
+    assert_eq!(code, 0, "{err}");
+    let kits: std::collections::BTreeSet<&str> = out
+        .lines()
+        .map(str::trim)
+        .filter(|l| l.starts_with("kit ") && l.ends_with(':'))
+        .collect();
+    assert_eq!(kits.len(), 4, "{kits:?}");
+    // Item 6: the first-word ticks, in the order the seats first use them.
+    let ticks: Vec<String> = m.first_word_checks().into_iter().map(|c| c.label).collect();
+    assert_eq!(ticks.len(), 3);
+    for (t, (l, who)) in ticks.iter().zip([("B", "Alice"), ("M", "Bob"), ("F", "Alice")]) {
+        let head = format!("Seed {l} ({who}): its first word is between ");
+        assert!(t.starts_with(&head), "{t}");
+    }
+    // Item 5: Copy follows items 1 to 4.
+    let mut copy = vec!["What Mint makes".to_owned(), "Vault".to_owned()];
+    copy.extend(rows.iter().map(|r| (*r).to_owned()));
+    for (seat, l, who) in got {
+        copy.push(format!("{seat}: seed {l}; held by {who}; key record not yet"));
+    }
+    copy.push("Bob's card: kept by Carol".to_owned());
+    copy.push(s.kits.clone());
+    assert_eq!(s.copy_text, copy.join("\n"));
+    // Only the Creator row and one path: "1 kit."
+    let (mut m, a) = alice_only();
+    let e = m.add_refuge(Band::Everyday).unwrap();
+    add_path(&mut m, e, &[a], PathKind::Multisig);
+    let s = m.mint_summary(NO).unwrap();
+    assert!(s.kits.ends_with("one kit per role: 1 kit."), "{}", s.kits);
+}
+
+/// `mr create` for `m`'s request with a record per seat from the words given per seed.
+fn mr_full(m: &CreateModel, words: &[(SeedId, &str)]) -> (u8, String, String) {
+    let mut r = m.mint_request(G4_TIP);
+    let recs: Vec<String> = m
+        .seat_seeds()
+        .iter()
+        .enumerate()
+        .map(|(s, sd)| {
+            let word = words.iter().find(|(x, _)| x == sd).expect("a word per seed").1;
+            menu_records::RECORDS
+                .iter()
+                .find(|(w, j, _)| *w == word && *j as usize == s)
+                .expect("a record per seat")
+                .2
+                .to_owned()
+        })
+        .collect();
+    r.keys = KeyRequest {
+        keys: recs,
+        ..KeyRequest::default()
+    };
+    let file = r.shapes.clone();
+    let mut io = ScriptedIo::new("");
+    let o = mr_api::create(r, mr_api::Network::Signet, &mut io);
+    if let Some(f) = file {
+        let _ = std::fs::remove_file(f);
+    }
+    (o.code(), o.stdout().to_string(), o.stderr().to_string())
+}
+
+/// The lines of the Minted card's panel, outer spaces removed.
+fn panel_lines(m: &CreateModel) -> Vec<String> {
+    m.minted()
+        .unwrap()
+        .panel
+        .lines()
+        .iter()
+        .map(|l| l.text.trim().to_owned())
+        .collect()
+}
+
+#[test]
+fn s4_minted_who_can_spend() {
+    // Row S4-M01's Vault, minted by mr itself.
+    let ex = example();
+    let mut m = ex.m;
+    ready(&mut m);
+    mint_now(&mut m, &RealApi);
+    let w = m.minted().expect("Minted").who_can_spend.clone();
+    let mr = panel_lines(&m);
+    assert!(w[0].starts_with("refuge 0 \"Vault\" (shape 0, id "), "{}", w[0]);
+    assert!(w[0].ends_with(": 4 spending paths"), "{}", w[0]);
+    assert_eq!(w[1], "spending path 1: @0 (creator) alone, any time");
+    assert_eq!(
+        w[2],
+        "spending path 2: @1 (creator) alone, 382 days after each deposit"
+    );
+    assert_eq!(
+        w[3],
+        "spending path 3: @2 (heir1) alone, 164 days after each deposit"
+    );
+    assert!(
+        w[4].starts_with("spending path 4: @3 (heir2) alone, estimated to open between"),
+        "{}",
+        w[4]
+    );
+    assert!(
+        w[5].starts_with("epoch move: from block 368,605 (estimated between"),
+        "{}",
+        w[5]
+    );
+    for l in &w[..6] {
+        assert!(mr.contains(l), "not mr's line: {l}");
+    }
+    // The W84 sentence for Carol (Secondary heir, a Not before) and none for Bob.
+    assert_eq!(
+        w[6],
+        "Carol can spend from Vault alone once their spending path opens, even while you \
+         live. To keep that from happening, move this refuge's coins to its next epoch in \
+         time: mr's epoch move line above says when."
+    );
+    assert!(w[7].starts_with("In mr's lines: "), "{}", w[7]);
+    assert_eq!(w[8], W22);
+    assert_eq!(w.len(), 9, "{w:?}");
+    // A Multisig needing 1 key of the Creator and an heir, with only a Not before.
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Heir]);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    let p = add_path(&mut m, v, &[a, b], PathKind::Multisig);
+    m.set_path_keys(p, 1);
+    m.set_nb_on(p, true);
+    m.set_nb_mode(p, NbMode::Blocks);
+    m.set_field(p, Field::NotBefore, "70000");
+    assert_eq!(m.field_refusal(p, Field::NotBefore), None);
+    ready(&mut m);
+    mint_now(&mut m, &RealApi);
+    let w = m.minted().expect("Minted").who_can_spend.clone();
+    let mr = panel_lines(&m);
+    let sentence = w
+        .iter()
+        .find(|l| l.starts_with("Bob can spend from Vault alone"))
+        .unwrap_or_else(|| panic!("no W84 sentence: {w:?}"));
+    let has_epoch = w.iter().any(|l| l.starts_with("epoch move:"));
+    assert_eq!(has_epoch, mr.iter().any(|l| l.starts_with("epoch move:")));
+    let tail = if has_epoch {
+        "move this refuge's coins to its next epoch in time: mr's epoch move line above says when."
+    } else {
+        "move this refuge's coins to its next epoch before that path opens."
+    };
+    assert!(sentence.ends_with(tail), "{sentence}");
+    assert_eq!(w.iter().filter(|l| l.contains("can spend from")).count(), 1);
+}
+
+#[test]
+fn s4p_who_is_who() {
+    // The example's Vault (S4-9).
+    let mut m = example().m;
+    ready(&mut m);
+    mint_now(&mut m, &Rec::with(Fake::Card));
+    let line = |m: &CreateModel| {
+        m.minted()
+            .unwrap()
+            .who_can_spend
+            .iter()
+            .filter(|l| l.starts_with("In mr's lines: "))
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        line(&m),
+        ["In mr's lines: creator is Alice, heir1 is Bob, heir2 is Carol; @1 is Alice's emergency key."]
+    );
+    // Only people on a spending path, in step 2's row order, by token.
+    let mut w = world();
+    let (a, d) = (w.alice, w.dan);
+    add_path(&mut w.m, w.vault, &[a, d], PathKind::Multisig);
+    add_path(&mut w.m, w.vault, &[w.bob], PathKind::PrimaryHeir);
+    let mut m = w.m;
+    ready(&mut m);
+    mint_now(&mut m, &Rec::with(Fake::Card));
+    assert_eq!(
+        line(&m),
+        ["In mr's lines: creator is Alice, heir1 is Bob, cosigner1 is Dan."]
+    );
+}
+
+#[test]
+fn s4p_mr_warnings_shown() {
+    // W-LOUD (row S4-M16): a refuge with no Creator seat, from mr itself.
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Cosigner]);
+    let e = m.add_refuge(Band::Everyday).unwrap();
+    add_path(&mut m, e, &[a], PathKind::Multisig);
+    let mid = m.add_refuge(Band::Middle).unwrap();
+    let p = add_path(&mut m, mid, &[b], PathKind::Multisig);
+    set_wait(&mut m, p, "13140");
+    ready(&mut m);
+    mint_now(&mut m, &RealApi);
+    let shown: Vec<String> = m
+        .minted()
+        .unwrap()
+        .warnings
+        .iter()
+        .map(|w| w.text.clone())
+        .collect();
+    let loud = shown
+        .iter()
+        .find(|t| t.contains("can never spend it or take it back"))
+        .unwrap_or_else(|| panic!("W-LOUD not shown: {shown:?}"));
+    assert!(loud.starts_with("warning: refuge 1 \"Middle\" has no seat of creator creator's"));
+    assert!(panel_lines(&m).contains(loud), "verbatim");
+    let seam: Vec<String> = refugium_view::create::menu::mint::warnings(&m.minted().unwrap().panel)
+        .iter()
+        .map(|w| w.text.clone())
+        .collect();
+    assert_eq!(seam, shown, "the seam gives the lines the card shows");
+    // The alone line (row S4-M10), constructed: mr prints it when one person holds two
+    // seeds of one multi-key path, which the menu cannot build.
+    const ALONE: &str = "spending path 1 of refuge 0 \"Vault\" needs 2 keys, yet creator alone can spend it: creator holds seeds B and F";
+    let mut m = example().m;
+    ready(&mut m);
+    mint_now(&mut m, &Rec::with(Fake::CardWarned(&[ALONE])));
+    let shown: Vec<String> = m
+        .minted()
+        .unwrap()
+        .warnings
+        .iter()
+        .map(|w| w.text.clone())
+        .collect();
+    assert_eq!(shown, [format!("warning: {ALONE}")]);
+}
+
+#[test]
+fn s4p_inherited_texts() {
+    // The cleared-keys notice after a step 1 change reads "at step 4".
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("owner-heir"));
+    assert!(!m.edit_key(0, support::REC0));
+    assert!(m.choose_build_my_own());
+    assert_eq!(
+        m.cleared_notice().as_deref(),
+        Some("A change at step 1 cleared every key record at step 4: paste each again there.")
+    );
+    // After a change to one seat's seed, it names the seat and shows at steps 1 to 3 until
+    // step 4 is next opened.
+    let mut ex = example();
+    let b = ex.b;
+    ready(&mut ex.m);
+    assert!(ex.m.set_seed_letter(seed(b), 'H'));
+    let want = "A change cleared the key record of Bob's seed at step 4: paste each again there.";
+    assert_eq!(ex.m.cleared_notice().as_deref(), Some(want));
+    for n in [1, 2, 3] {
+        assert!(ex.m.open_step(n));
+        assert_eq!(ex.m.cleared_notice().as_deref(), Some(want), "at step {n}");
+    }
+    assert!(ex.m.open_step(4));
+    assert_eq!(ex.m.cleared_notice(), None);
+    // Mint's gate reason names step 4.
+    let (node, _sc) = connected(324_700);
+    ex.m.set_sibling_tick(false);
+    let g = ex.m.mint_gate(&node);
+    assert_eq!(
+        g.reason.as_deref(),
+        Some("Mint waits for your answer about other cards (step 4).")
+    );
+    // Architect s4-build-choices-5 Q1: Advanced to Guided with a classic refuge is a
+    // change at step 3: it clears a Minted card (step 5 then needs attention) and a
+    // code 1 result.
+    let status = |m: &CreateModel| m.rail().into_iter().find(|r| r.number == 5).unwrap().status;
+    let classic = || {
+        let ex = example();
+        let mut m = ex.m;
+        m.set_level(Level::Advanced);
+        m.set_refuge_classic(ex.vault, true);
+        ready(&mut m);
+        m
+    };
+    let mut m = classic();
+    mint_now(&mut m, &Rec::with(Fake::Card));
+    assert!(m.minted().is_some());
+    assert_eq!(status(&m), RailStatus::Done);
+    m.set_level(Level::Guided);
+    assert!(m.minted().is_none(), "the switch clears the card");
+    assert_eq!(status(&m), RailStatus::Attention);
+    let mut m = classic();
+    mint_now(&mut m, &Rec::with(Fake::Refused("create refused (constructed)")));
+    assert!(m.mint_shown().is_some());
+    m.set_level(Level::Guided);
+    assert!(m.mint_shown().is_none(), "the switch clears a code 1 result");
+    // The same card with no classic refuge stays Minted after the switch.
+    let ex = example();
+    let mut m = ex.m;
+    m.set_level(Level::Advanced);
+    ready(&mut m);
+    mint_now(&mut m, &Rec::with(Fake::Card));
+    m.set_level(Level::Guided);
+    assert!(m.minted().is_some(), "no classic refuge: no change");
+    assert_eq!(status(&m), RailStatus::Done);
+    // A key field edit at step 4 keeps a code 1 result, as today's step 3 does.
+    let mut m = example().m;
+    ready(&mut m);
+    mint_now(&mut m, &Rec::with(Fake::Refused("create refused (constructed)")));
+    assert!(m.mint_shown().is_some());
+    assert!(!m.edit_key(0, menu_records::record("summer", 0)));
+    assert!(m.mint_shown().is_some());
+}

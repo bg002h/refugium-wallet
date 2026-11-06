@@ -12,6 +12,8 @@ pub struct MintSummary {
     pub title: String,
     /// Its spending lines, with their dots.
     pub lines: Vec<CardLine>,
+    /// A Build my own card's refuges, each with its spending-path rows.
+    pub refuges: Vec<RefugeSummary>,
     /// One row per seat.
     pub rows: Vec<SummaryRow>,
     /// One line per Heir row.
@@ -21,6 +23,15 @@ pub struct MintSummary {
     pub kits: String,
     /// What "Copy" puts on the clipboard.
     pub copy_text: String,
+}
+
+/// One refuge of a Build my own summary.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RefugeSummary {
+    /// The refuge's name.
+    pub name: String,
+    /// One row per spending path.
+    pub rows: Vec<String>,
 }
 
 /// One seat's row: Seat, Seed, Held by, Key record.

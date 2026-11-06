@@ -3186,6 +3186,7 @@ impl CreateModel {
         Some(summary::MintSummary {
             title: card.title,
             lines: card.lines,
+            refuges: Vec::new(),
             rows,
             heirs,
             kits,
