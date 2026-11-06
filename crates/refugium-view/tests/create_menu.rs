@@ -856,7 +856,12 @@ fn s4_editor_field_refusals() {
     // Secondary heir, Blocks: 65,534 refused with its text, 65,535 accepted, empty refused.
     let s = add_path(m, v, &[c], PathKind::SecondaryHeir);
     let sec = "Enter a whole number of blocks from 65,535 to 525,600: a secondary heir's date is at least 65,535 blocks after Mint.";
-    for (t, ok) in [("65534", false), ("65535", true), ("", false), ("525601", false)] {
+    for (t, ok) in [
+        ("65534", false),
+        ("65535", true),
+        ("", false),
+        ("525601", false),
+    ] {
         m.set_field(s, Field::NotBefore, t);
         let r = m.field_refusal(s, Field::NotBefore);
         assert_eq!(r.is_none(), ok, "{t:?}");
@@ -894,7 +899,12 @@ fn s4_editor_field_refusals() {
 
 #[test]
 fn s4_days_encoding() {
-    for (d, want) in [(1, 4_194_473), (91, 4_209_661), (180, 4_224_679), (388, 4_259_779)] {
+    for (d, want) in [
+        (1, 4_194_473),
+        (91, 4_209_661),
+        (180, 4_224_679),
+        (388, 4_259_779),
+    ] {
         assert_eq!(older_for_days(d), want, "d = {d}");
     }
 }
@@ -956,14 +966,20 @@ fn s4_path_summaries() {
     }
     // Multisig forms: together (k = n), k of names, one person alone.
     let p = add_path(m, v, &[a, b, d], PathKind::Multisig);
-    assert_eq!(m.path_summary(p), "Multisig: 2 of Alice, Bob and Dan, any time");
+    assert_eq!(
+        m.path_summary(p),
+        "Multisig: 2 of Alice, Bob and Dan, any time"
+    );
     m.set_path_keys(p, 3);
     assert_eq!(
         m.path_summary(p),
         "Multisig: Alice, Bob and Dan together, any time"
     );
     let two = add_path(m, v, &[a, b], PathKind::Multisig);
-    assert_eq!(m.path_summary(two), "Multisig: Alice and Bob together, any time");
+    assert_eq!(
+        m.path_summary(two),
+        "Multisig: Alice and Bob together, any time"
+    );
     // A wait in days; both locks.
     m.set_wait_on(two, true);
     m.set_path_unit(two, Unit::Days);
@@ -998,10 +1014,16 @@ fn s4_path_summaries() {
         "Decaying multisig: 2 of Alice, Bob and Dan 60,000 blocks (about 375 days) after each deposit, then 1 of them once a coin has waited 60,000 blocks (about 375 days)"
     );
     m.set_field(dp, Field::Wait, "100");
-    assert!(m.path_summary(dp).ends_with("once a coin has waited 52,560 blocks (about 328 days)"));
+    assert!(
+        m.path_summary(dp)
+            .ends_with("once a coin has waited 52,560 blocks (about 328 days)")
+    );
     // The name change renames everywhere.
     m.set_person_name(a, "Zed");
-    assert!(m.path_summary(dp).starts_with("Decaying multisig: 2 of Zed, Bob and Dan"));
+    assert!(
+        m.path_summary(dp)
+            .starts_with("Decaying multisig: 2 of Zed, Bob and Dan")
+    );
 }
 
 #[test]
@@ -1039,7 +1061,11 @@ fn s4p_picker_parts() {
             "Emergency key"
         ]
     );
-    assert!(PathKind::PrimaryHeir.info().starts_with("A primary heir, often a spouse,"));
+    assert!(
+        PathKind::PrimaryHeir
+            .info()
+            .starts_with("A primary heir, often a spouse,")
+    );
     assert!(PathKind::Emergency.info().contains("zenHodl"));
     // Cancel closes the panel and changes nothing.
     m.picker_tick(a, true);
@@ -1088,7 +1114,10 @@ fn s4p_editor_model() {
             EditorPart::NotBefore
         ]
     );
-    assert_eq!(m.editor_people_line(dp), "People: Alice, Bob, Carol and Dan");
+    assert_eq!(
+        m.editor_people_line(dp),
+        "People: Alice, Bob, Carol and Dan"
+    );
     assert_eq!(
         refugium_view::create::menu::path::EDITOR_PEOPLE_HINT,
         "To change who signs, remove this path and add it again."
@@ -1257,7 +1286,10 @@ fn s4p_people_rows() {
     assert!(m.plane_notices().is_empty());
     // A name change renames everywhere.
     m.set_person_name(b, "Robert");
-    assert_eq!(m.path_summary(p), "Multisig: Robert and Dan together, any time");
+    assert_eq!(
+        m.path_summary(p),
+        "Multisig: Robert and Dan together, any time"
+    );
     assert_eq!(m.editor_people_line(p), "People: Robert and Dan");
     // Amber notices under rows: two people called alike; the later row is named.
     m.set_person_name(c, "robert");

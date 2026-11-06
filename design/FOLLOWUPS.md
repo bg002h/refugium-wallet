@@ -1810,7 +1810,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-i1
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G3b)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-1), folded as its exact fix text
 - Secondary heir "Not before" cannot be unticked: the spec is silent (Brian 2026-11-05). Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
@@ -1818,7 +1818,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-i2
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G3b)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-2), folded as its exact fix text
 - A Decaying multisig's summary line states the wrong wait when the path's own wait is longer than the decay wait. Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
@@ -1858,7 +1858,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-i7
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G3b)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-7), folded as its exact fix text
 - The removal notice is undefined for n = 0 and for two removals in a row. Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.

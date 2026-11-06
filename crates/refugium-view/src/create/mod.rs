@@ -496,16 +496,12 @@ pub struct CreateModel {
     /// Build my own's refuges (S4-4).
     plane: menu::plane::Plane,
     /// This computer's clock, for the editor's date fields (S4-5).
-    #[allow(dead_code)]
     now: u64,
     /// The open person picker (S4-5).
-    #[allow(dead_code)]
     picker: Option<menu::path::Picker>,
     /// The path whose editor is open (one at a time).
-    #[allow(dead_code)]
     editor: Option<menu::path::PathId>,
     /// Step 3's amber notices about paths a step 2 change removed (S4-3).
-    #[allow(dead_code)]
     plane_notices: Vec<String>,
     level: Level,
     preset: Option<&'static str>,
@@ -649,6 +645,7 @@ impl CreateModel {
             self.path = None;
         }
         self.clear_card();
+        self.sanitize_picker();
         self.fall_back();
     }
 
@@ -924,7 +921,9 @@ impl CreateModel {
 
     /// Remove a person (S4-3).
     pub fn remove_person(&mut self, id: RowId) {
+        let title = self.people.title(id);
         if self.people.remove(id) {
+            self.drop_person_paths(id, &title, false);
             self.changed(true);
         }
     }
@@ -937,7 +936,12 @@ impl CreateModel {
 
     /// Tick or untick one role of a person (S4-3).
     pub fn tick_role(&mut self, id: RowId, role: Role, on: bool) {
+        let title = self.people.title(id);
         if self.people.tick(id, role, on) {
+            let only_exec = self.people.roles(id) == [Role::Helper];
+            if only_exec {
+                self.drop_person_paths(id, &title, true);
+            }
             self.changed(true);
         }
     }
@@ -981,7 +985,7 @@ impl CreateModel {
     /// `None` when the card already holds its most.
     pub fn add_refuge(&mut self, band: menu::Band) -> Option<menu::RefugeId> {
         let id = self.plane.add(band)?;
-        self.changed(true);
+        self.plane_changed();
         Some(id)
     }
 
@@ -993,7 +997,7 @@ impl CreateModel {
     /// Type a refuge's name.
     pub fn set_refuge_name(&mut self, id: menu::RefugeId, name: &str) {
         if self.plane.set_name(id, name) {
-            self.changed(true);
+            self.plane_changed();
         }
     }
 
@@ -1007,309 +1011,408 @@ impl CreateModel {
 
     /// Pass this computer's clock (Unix seconds); the editor's date fields
     /// read today's UTC date from it, never from the tip.
-    #[allow(unused_variables, dead_code)]
     pub fn set_now(&mut self, now: u64) {
-        unimplemented!()
+        self.now = now;
     }
 
-    #[allow(unused_variables, dead_code)]
     fn plane_changed(&mut self) {
-        unimplemented!()
+        self.plane_notices.clear();
+        self.changed(true);
     }
 
-    #[allow(unused_variables, dead_code)]
     fn eligible(&self, id: RowId) -> bool {
-        unimplemented!()
+        self.people.roles(id).iter().any(|r| *r != Role::Helper)
     }
 
-    #[allow(unused_variables, dead_code)]
     fn sanitize_picker(&mut self) {
-        unimplemented!()
+        let Some(pk) = self.picker.take() else {
+            return;
+        };
+        let ids = self.people.ids();
+        let refuge_ok = pk.refuge.is_some_and(|r| self.plane.ids().contains(&r));
+        if !refuge_ok {
+            return;
+        }
+        let ticked: Vec<RowId> = ids
+            .into_iter()
+            .filter(|i| pk.ticked.contains(i) && self.eligible(*i))
+            .collect();
+        let mut pk = menu::path::Picker { ticked, ..pk };
+        if pk
+            .chosen
+            .is_some_and(|k| self.pill_reason(&pk, k).is_some())
+        {
+            pk.chosen = None;
+        }
+        self.picker = Some(pk);
     }
 
-    #[allow(unused_variables, dead_code)]
     fn drop_person_paths(&mut self, id: RowId, title: &str, only_executor: bool) {
-        unimplemented!()
+        let (n, refuges) = self.plane.remove_paths_of(id);
+        if n == 0 {
+            return;
+        }
+        let where_ = refuges.join(", ");
+        let paths = if n == 1 { "path" } else { "paths" };
+        let text = if only_executor {
+            let was = if n == 1 { "was" } else { "were" };
+            format!(
+                "{title} is now only an executor, so {n} spending {paths} {was} removed, from {where_}."
+            )
+        } else {
+            format!("Removing {title} removed {n} spending {paths}, from {where_}.")
+        };
+        self.plane_notices.push(text);
     }
 
     /// Step 3's amber notices about paths a change at step 2 removed, in the
     /// order made; they go at the next change at step 3.
-    #[allow(unused_variables, dead_code)]
     pub fn plane_notices(&self) -> Vec<String> {
-        unimplemented!()
+        self.plane_notices.clone()
     }
 
     /// "Add the first spending path" / "Add a spending path": open the
     /// picker in a refuge. No person is ticked and no pill chosen.
-    #[allow(unused_variables, dead_code)]
     pub fn open_picker(&mut self, refuge: menu::RefugeId) {
-        unimplemented!()
+        if self.plane.ids().contains(&refuge) {
+            self.picker = Some(menu::path::Picker {
+                refuge: Some(refuge),
+                ..Default::default()
+            });
+        }
     }
 
     /// The refuge the open picker adds to.
-    #[allow(unused_variables, dead_code)]
     pub fn picker_refuge(&self) -> Option<menu::RefugeId> {
-        unimplemented!()
+        self.picker.as_ref().and_then(|p| p.refuge)
     }
 
     /// The people the picker lists: a role other than Executor, in step 2's
     /// row order.
-    #[allow(unused_variables, dead_code)]
     pub fn picker_people(&self) -> Vec<RowId> {
-        unimplemented!()
+        self.people
+            .ids()
+            .into_iter()
+            .filter(|i| self.eligible(*i))
+            .collect()
     }
 
     /// Whether the picker's hint about executors shows.
-    #[allow(unused_variables, dead_code)]
     pub fn picker_hint(&self) -> Option<&'static str> {
-        unimplemented!()
+        self.people
+            .ids()
+            .into_iter()
+            .any(|i| self.people.roles(i) == [Role::Helper])
+            .then_some(menu::path::PICKER_EXECUTOR_HINT)
     }
 
     /// Tick or untick a person in the picker. A chosen pill that becomes
     /// disabled is unchosen.
-    #[allow(unused_variables, dead_code)]
     pub fn picker_tick(&mut self, id: RowId, on: bool) {
-        unimplemented!()
+        if !self.eligible(id) {
+            return;
+        }
+        if let Some(pk) = self.picker.as_mut() {
+            pk.ticked.retain(|i| *i != id);
+            if on {
+                pk.ticked.push(id);
+            }
+        }
+        self.sanitize_picker();
     }
 
     /// Who is ticked, in step 2's row order.
-    #[allow(unused_variables, dead_code)]
     pub fn picker_ticked(&self) -> Vec<RowId> {
-        unimplemented!()
+        let Some(pk) = &self.picker else {
+            return Vec::new();
+        };
+        self.people
+            .ids()
+            .into_iter()
+            .filter(|i| pk.ticked.contains(i))
+            .collect()
     }
 
-    #[allow(unused_variables, dead_code)]
     fn pill_reason(&self, pk: &menu::path::Picker, kind: menu::path::PathKind) -> Option<String> {
-        unimplemented!()
+        use menu::path::PathKind as K;
+        let n = pk.ticked.len();
+        let creator = self
+            .people
+            .ids()
+            .into_iter()
+            .find(|i| self.people.has(*i, Role::Creator));
+        let creator_title = creator.map(|c| self.people.title(c)).unwrap_or_default();
+        match kind {
+            K::PrimaryHeir | K::SecondaryHeir => {
+                if n != 1 {
+                    return Some("For one heir: tick one person.".to_owned());
+                }
+                let one = pk.ticked[0];
+                if self.people.has(one, Role::Heir) {
+                    return None;
+                }
+                let t = self.people.title(one);
+                Some(if self.people.has(one, Role::Creator) {
+                    format!(
+                        "{t} is the Creator, who cannot also be an heir: tick an heir instead, or add one at step 2."
+                    )
+                } else {
+                    format!("{t} is not an heir: tick Heir for them at step 2.")
+                })
+            }
+            K::Multisig => (n < 1).then(|| "Tick at least one person.".to_owned()),
+            K::Decaying => (n < 2).then(|| "Tick at least two people.".to_owned()),
+            K::Emergency => {
+                let ok = n == 1 && self.people.has(pk.ticked[0], Role::Creator);
+                (!ok).then(|| format!("For you alone: tick only {creator_title}."))
+            }
+        }
     }
 
     /// Why a pill is disabled; `None` when it is enabled.
-    #[allow(unused_variables, dead_code)]
     pub fn picker_pill_reason(&self, kind: menu::path::PathKind) -> Option<String> {
-        unimplemented!()
+        self.pill_reason(self.picker.as_ref()?, kind)
     }
 
     /// Choose a pill; ignored while it is disabled.
-    #[allow(unused_variables, dead_code)]
     pub fn picker_choose(&mut self, kind: menu::path::PathKind) {
-        unimplemented!()
+        if self.picker_pill_reason(kind).is_none()
+            && let Some(pk) = self.picker.as_mut()
+        {
+            pk.chosen = Some(kind);
+        }
     }
 
     /// The chosen pill.
-    #[allow(unused_variables, dead_code)]
     pub fn picker_chosen(&self) -> Option<menu::path::PathKind> {
-        unimplemented!()
+        self.picker.as_ref().and_then(|p| p.chosen)
     }
 
     /// Whether "Add this path" is enabled.
-    #[allow(unused_variables, dead_code)]
     pub fn picker_add_enabled(&self) -> bool {
-        unimplemented!()
+        self.picker_chosen().is_some()
     }
 
     /// The reason "Add this path" is disabled.
-    #[allow(unused_variables, dead_code)]
     pub fn picker_add_reason(&self) -> Option<&'static str> {
-        unimplemented!()
+        (self.picker.is_some() && !self.picker_add_enabled())
+            .then_some(menu::path::PICKER_ADD_REASON)
     }
 
     /// "Add this path": the path with its type's defaults, numbered next in
     /// the refuge; the panel closes and the path's editor opens.
-    #[allow(unused_variables, dead_code)]
     pub fn picker_add(&mut self) -> Option<menu::path::PathId> {
-        unimplemented!()
+        let pk = self.picker.clone()?;
+        let kind = pk.chosen?;
+        let refuge = pk.refuge?;
+        let id = self
+            .plane
+            .add_path(refuge, kind, self.picker_ticked(), None)?;
+        self.picker = None;
+        self.editor = Some(id);
+        self.plane_changed();
+        Some(id)
     }
 
     /// "Cancel": close the panel and change nothing.
-    #[allow(unused_variables, dead_code)]
     pub fn picker_cancel(&mut self) {
-        unimplemented!()
+        self.picker = None;
     }
 
     /// A refuge's paths, numbered from 1 in the order added.
-    #[allow(unused_variables, dead_code)]
     pub fn paths(&self, refuge: menu::RefugeId) -> Vec<menu::path::PathId> {
-        unimplemented!()
+        self.plane.paths(refuge)
     }
 
     /// A path's type.
-    #[allow(unused_variables, dead_code)]
     pub fn path_kind(&self, p: menu::path::PathId) -> Option<menu::path::PathKind> {
-        unimplemented!()
+        self.plane.path(p).map(|x| x.kind)
     }
 
     /// A path's people, in step 2's row order.
-    #[allow(unused_variables, dead_code)]
     pub fn path_people(&self, p: menu::path::PathId) -> Vec<RowId> {
-        unimplemented!()
+        self.plane
+            .path(p)
+            .map(|x| x.people.clone())
+            .unwrap_or_default()
     }
 
     /// The row text after "Spending path <j>: " (S4-5 "The path's summary").
-    #[allow(unused_variables, dead_code)]
     pub fn path_summary(&self, p: menu::path::PathId) -> String {
-        unimplemented!()
+        let title = |i: RowId| self.people.title(i);
+        self.plane
+            .path(p)
+            .map(|x| x.summary(&title, self.now))
+            .unwrap_or_default()
     }
 
     /// The path's row: "Spending path <j>: <summary>".
-    #[allow(unused_variables, dead_code)]
     pub fn path_row(&self, p: menu::path::PathId) -> String {
-        unimplemented!()
+        let j = self.plane.path_number(p).unwrap_or(0);
+        format!("Spending path {j}: {}", self.path_summary(p))
     }
 
     /// "Remove" on a path's row.
-    #[allow(unused_variables, dead_code)]
     pub fn remove_path(&mut self, p: menu::path::PathId) {
-        unimplemented!()
+        if self.plane.remove_path(p) {
+            if self.editor == Some(p) {
+                self.editor = None;
+            }
+            self.plane_changed();
+        }
     }
 
     /// "Edit": open a path's editor, closing any other.
-    #[allow(unused_variables, dead_code)]
     pub fn open_editor(&mut self, p: menu::path::PathId) {
-        unimplemented!()
+        if self.plane.path(p).is_some() {
+            self.editor = Some(p);
+        }
     }
 
     /// "Done": close the editor.
-    #[allow(unused_variables, dead_code)]
     pub fn close_editor(&mut self) {
-        unimplemented!()
+        self.editor = None;
     }
 
     /// The path whose editor is open.
-    #[allow(unused_variables, dead_code)]
     pub fn editor_open(&self) -> Option<menu::path::PathId> {
-        unimplemented!()
+        self.editor
     }
 
     /// The editor's parts, in order.
-    #[allow(unused_variables, dead_code)]
     pub fn editor_parts(&self, p: menu::path::PathId) -> Vec<menu::path::EditorPart> {
-        unimplemented!()
+        self.plane.path(p).map(|x| x.parts()).unwrap_or_default()
     }
 
     /// The editor's "People:" line.
-    #[allow(unused_variables, dead_code)]
     pub fn editor_people_line(&self, p: menu::path::PathId) -> String {
-        unimplemented!()
+        let names: Vec<String> = self
+            .path_people(p)
+            .into_iter()
+            .map(|i| self.people.title(i))
+            .collect();
+        format!("People: {}", menu::path::join_names(&names))
     }
 
     /// Keys needed (at first): its stepper range, when it has one.
-    #[allow(unused_variables, dead_code)]
     pub fn keys_range(&self, p: menu::path::PathId) -> Option<(u32, u32)> {
-        unimplemented!()
+        self.plane.path(p)?.keys_range()
     }
 
     /// Keys needed after the wait: its stepper range (Decaying only).
-    #[allow(unused_variables, dead_code)]
     pub fn keys_after_range(&self, p: menu::path::PathId) -> Option<(u32, u32)> {
-        unimplemented!()
+        self.plane.path(p)?.keys_after_range()
     }
 
     /// Keys needed (at first).
-    #[allow(unused_variables, dead_code)]
     pub fn path_keys(&self, p: menu::path::PathId) -> u32 {
-        unimplemented!()
+        self.plane.path(p).map_or(0, |x| x.keys)
     }
 
     /// Keys needed after the wait (Decaying only).
-    #[allow(unused_variables, dead_code)]
     pub fn path_keys_after(&self, p: menu::path::PathId) -> u32 {
-        unimplemented!()
+        self.plane.path(p).map_or(0, |x| x.keys_after)
     }
 
     /// Set keys needed (at first); a value outside its range is ignored.
-    #[allow(unused_variables, dead_code)]
     pub fn set_path_keys(&mut self, p: menu::path::PathId, k: u32) {
-        unimplemented!()
+        if self.plane.path_mut(p).is_some_and(|x| x.set_keys(k)) {
+            self.plane_changed();
+        }
     }
 
     /// Set keys needed after the wait.
-    #[allow(unused_variables, dead_code)]
     pub fn set_path_keys_after(&mut self, p: menu::path::PathId, k: u32) {
-        unimplemented!()
+        if self.plane.path_mut(p).is_some_and(|x| x.set_keys_after(k)) {
+            self.plane_changed();
+        }
     }
 
     /// The unit a path counts its waits in.
-    #[allow(unused_variables, dead_code)]
     pub fn path_unit(&self, p: menu::path::PathId) -> menu::path::Unit {
-        unimplemented!()
+        self.plane
+            .path(p)
+            .map_or(menu::path::Unit::Blocks, |x| x.unit)
     }
 
     /// Choose "Blocks" or "Days": every wait field of the path is emptied.
-    #[allow(unused_variables, dead_code)]
     pub fn set_path_unit(&mut self, p: menu::path::PathId, u: menu::path::Unit) {
-        unimplemented!()
+        if self.plane.path_mut(p).is_some_and(|x| x.set_unit(u)) {
+            self.plane_changed();
+        }
     }
 
     /// A field's text as typed.
-    #[allow(unused_variables, dead_code)]
     pub fn field_text(&self, p: menu::path::PathId, f: menu::path::Field) -> String {
-        unimplemented!()
+        self.plane
+            .path(p)
+            .map(|x| x.field_text(f).to_owned())
+            .unwrap_or_default()
     }
 
     /// Type into a field.
-    #[allow(unused_variables, dead_code)]
     pub fn set_field(&mut self, p: menu::path::PathId, f: menu::path::Field, text: &str) {
-        unimplemented!()
+        if self.plane.path_mut(p).is_some_and(|x| x.set_field(f, text)) {
+            self.plane_changed();
+        }
     }
 
     /// Whether the editor shows a field.
-    #[allow(unused_variables, dead_code)]
     pub fn field_shown(&self, p: menu::path::PathId, f: menu::path::Field) -> bool {
-        unimplemented!()
+        self.plane.path(p).is_some_and(|x| x.shows(f))
     }
 
     /// A shown field's refusal.
-    #[allow(unused_variables, dead_code)]
     pub fn field_refusal(&self, p: menu::path::PathId, f: menu::path::Field) -> Option<String> {
-        unimplemented!()
+        self.plane.path(p)?.field_refusal(f, self.now)
     }
 
     /// A shown field's hint (none while it is refused).
-    #[allow(unused_variables, dead_code)]
     pub fn field_hint(&self, p: menu::path::PathId, f: menu::path::Field) -> Option<String> {
-        unimplemented!()
+        self.plane.path(p)?.field_hint(f, self.now)
     }
 
     /// Tick or untick "Wait after each deposit".
-    #[allow(unused_variables, dead_code)]
     pub fn set_wait_on(&mut self, p: menu::path::PathId, on: bool) {
-        unimplemented!()
+        if self.plane.path_mut(p).is_some_and(|x| x.set_wait_on(on)) {
+            self.plane_changed();
+        }
     }
 
     /// Tick or untick "Not before"; unticking does nothing on a Secondary heir.
-    #[allow(unused_variables, dead_code)]
     pub fn set_nb_on(&mut self, p: menu::path::PathId, on: bool) {
-        unimplemented!()
+        if self.plane.path_mut(p).is_some_and(|x| x.set_nb_on(on)) {
+            self.plane_changed();
+        }
     }
 
     /// Whether Not before is drawn ticked and disabled (Secondary heir).
-    #[allow(unused_variables, dead_code)]
     pub fn nb_locked(&self, p: menu::path::PathId) -> bool {
-        unimplemented!()
+        self.plane.path(p).is_some_and(|x| x.nb_locked())
     }
 
     /// Whether the wait box is ticked.
-    #[allow(unused_variables, dead_code)]
     pub fn wait_on(&self, p: menu::path::PathId) -> bool {
-        unimplemented!()
+        self.plane.path(p).is_some_and(|x| x.wait_on)
     }
 
     /// Whether the Not before box is ticked.
-    #[allow(unused_variables, dead_code)]
     pub fn nb_on(&self, p: menu::path::PathId) -> bool {
-        unimplemented!()
+        self.plane.path(p).is_some_and(|x| x.nb_on)
     }
 
     /// The Not before pill.
-    #[allow(unused_variables, dead_code)]
     pub fn nb_mode(&self, p: menu::path::PathId) -> menu::path::NbMode {
-        unimplemented!()
+        self.plane
+            .path(p)
+            .map_or(menu::path::NbMode::Blocks, |x| x.nb_mode)
     }
 
     /// Choose Not before's pill; the field is emptied.
-    #[allow(unused_variables, dead_code)]
     pub fn set_nb_mode(&mut self, p: menu::path::PathId, m: menu::path::NbMode) {
-        unimplemented!()
+        if self.plane.path_mut(p).is_some_and(|x| x.set_nb_mode(m)) {
+            self.plane_changed();
+        }
     }
     // G3B-END
 

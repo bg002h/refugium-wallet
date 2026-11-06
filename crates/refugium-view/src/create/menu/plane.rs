@@ -14,7 +14,6 @@ pub struct Refuge {
     pub(crate) band: Band,
     pub(crate) name: String,
     /// In the order added (the template's order, S4-8).
-    #[allow(dead_code)]
     pub(crate) paths: Vec<Path>,
 }
 
@@ -24,7 +23,6 @@ pub struct Plane {
     /// In the order added.
     refuges: Vec<Refuge>,
     next_id: u32,
-    #[allow(dead_code)]
     next_path: u32,
 }
 
@@ -115,37 +113,43 @@ impl Plane {
     }
 
     /// The paths of a refuge, in the order added.
-    #[allow(unused_variables, dead_code)]
     pub fn paths(&self, id: RefugeId) -> Vec<PathId> {
-        unimplemented!()
+        self.get(id)
+            .map(|r| r.paths.iter().map(|p| p.id).collect())
+            .unwrap_or_default()
     }
 
     /// A path.
-    #[allow(unused_variables, dead_code)]
     pub fn path(&self, id: PathId) -> Option<&Path> {
-        unimplemented!()
+        self.refuges
+            .iter()
+            .flat_map(|r| &r.paths)
+            .find(|p| p.id == id)
     }
 
     /// A path, to change.
-    #[allow(unused_variables, dead_code)]
     pub fn path_mut(&mut self, id: PathId) -> Option<&mut Path> {
-        unimplemented!()
+        self.refuges
+            .iter_mut()
+            .flat_map(|r| r.paths.iter_mut())
+            .find(|p| p.id == id)
     }
 
     /// The refuge a path is in.
-    #[allow(unused_variables, dead_code)]
     pub fn refuge_of(&self, id: PathId) -> Option<RefugeId> {
-        unimplemented!()
+        self.refuges
+            .iter()
+            .find(|r| r.paths.iter().any(|p| p.id == id))
+            .map(|r| r.id)
     }
 
     /// A path's number in its refuge, from 1.
-    #[allow(unused_variables, dead_code)]
     pub fn path_number(&self, id: PathId) -> Option<usize> {
-        unimplemented!()
+        let r = self.get(self.refuge_of(id)?)?;
+        r.paths.iter().position(|p| p.id == id).map(|i| i + 1)
     }
 
     /// Add a path with its type's defaults to a refuge.
-    #[allow(unused_variables, dead_code)]
     pub fn add_path(
         &mut self,
         refuge: RefugeId,
@@ -153,19 +157,43 @@ impl Plane {
         people: Vec<RowId>,
         wait: Option<u32>,
     ) -> Option<PathId> {
-        unimplemented!()
+        let id = PathId(self.next_path);
+        let r = self.refuges.iter_mut().find(|r| r.id == refuge)?;
+        r.paths.push(Path::new(id, kind, people, wait));
+        self.next_path += 1;
+        Some(id)
     }
 
     /// Remove a path; whether it existed.
-    #[allow(unused_variables, dead_code)]
     pub fn remove_path(&mut self, id: PathId) -> bool {
-        unimplemented!()
+        let mut gone = false;
+        for r in &mut self.refuges {
+            let n = r.paths.len();
+            r.paths.retain(|p| p.id != id);
+            gone |= r.paths.len() != n;
+        }
+        gone
     }
 
     /// Remove every path `person` is on; the refuge names (plane order, each
     /// once) and the count of paths removed.
-    #[allow(unused_variables, dead_code)]
     pub fn remove_paths_of(&mut self, person: RowId) -> (usize, Vec<String>) {
-        unimplemented!()
+        let mut count = 0;
+        let mut hit: Vec<RefugeId> = Vec::new();
+        for r in &mut self.refuges {
+            let n = r.paths.len();
+            r.paths.retain(|p| !p.people.contains(&person));
+            if r.paths.len() != n {
+                count += n - r.paths.len();
+                hit.push(r.id);
+            }
+        }
+        let names = self
+            .ordered()
+            .into_iter()
+            .filter(|r| hit.contains(&r.id))
+            .map(|r| r.name.clone())
+            .collect();
+        (count, names)
     }
 }
