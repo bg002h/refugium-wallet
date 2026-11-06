@@ -63,6 +63,7 @@ struct Ctl {
     path_rx: Receiver<PathDone>,
     rows: Rc<VecModel<CrRow>>,
     people: Rc<VecModel<CrPerson>>,
+    bands: Rc<VecModel<CrBand>>,
     seats: Rc<VecModel<CrSeat>>,
     seed_blocks: Rc<VecModel<CrSeedBlock>>,
     drawn: Shownd,
@@ -96,6 +97,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     let (path_tx, path_rx) = channel();
     let rows = Rc::new(VecModel::default());
     let people = Rc::new(VecModel::default());
+    let bands = Rc::new(VecModel::default());
     let seats = Rc::new(VecModel::default());
     let seed_blocks = Rc::new(VecModel::default());
     let ctl: Shared = Rc::new(RefCell::new(Ctl {
@@ -114,6 +116,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         path_rx,
         rows: rows.clone(),
         people: people.clone(),
+        bands: bands.clone(),
         seats: seats.clone(),
         seed_blocks: seed_blocks.clone(),
         drawn: Shownd::default(),
@@ -121,6 +124,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     let b = app.global::<CreateBridge>();
     b.set_rows(ModelRc::from(rows));
     b.set_people(ModelRc::from(people));
+    b.set_bands(ModelRc::from(bands));
     b.set_seats(ModelRc::from(seats));
     b.set_seed_blocks(ModelRc::from(seed_blocks));
     set_texts(&b);
@@ -1250,6 +1254,68 @@ fn people_rows(model: &CreateModel) -> Vec<CrPerson> {
         .collect()
 }
 
+/// `old`, synced to `new`'s rows with `inner` keeping each kept row's own
+/// models, when it is a `VecModel`; else `new`.
+fn keep_with<T: Clone + PartialEq + 'static>(
+    old: &ModelRc<T>,
+    new: &ModelRc<T>,
+    inner: impl Fn(&T, T) -> T,
+) -> ModelRc<T> {
+    match old.as_any().downcast_ref::<VecModel<T>>() {
+        Some(v) => {
+            let want = new
+                .iter()
+                .enumerate()
+                .map(|(i, w)| match v.row_data(i) {
+                    Some(o) => inner(&o, w),
+                    None => w,
+                })
+                .collect();
+            sync(v, want);
+            old.clone()
+        }
+        None => new.clone(),
+    }
+}
+
+/// Step 3's bands, synced in place as `sync_people` does step 2's rows: a
+/// refuge or path that keeps its id keeps its nested models, so the field
+/// the holder types in stays the same element and keeps the focus.
+fn sync_bands(m: &VecModel<CrBand>, want: Vec<CrBand>) {
+    let path = |o: &CrPathRow, mut w: CrPathRow| {
+        if o.id == w.id {
+            w.parts = keep_with(&o.parts, &w.parts, |o, mut w| {
+                if o.kind == w.kind && o.id == w.id {
+                    w.pills = keep(&o.pills, &w.pills);
+                }
+                w
+            });
+        }
+        w
+    };
+    let refuge = |o: &CrRefuge, mut w: CrRefuge| {
+        if o.id == w.id {
+            w.paths = keep_with(&o.paths, &w.paths, path);
+            w.warnings = keep(&o.warnings, &w.warnings);
+            w.picker.people = keep(&o.picker.people, &w.picker.people);
+            w.picker.kinds = keep(&o.picker.kinds, &w.picker.kinds);
+        }
+        w
+    };
+    let want = want
+        .into_iter()
+        .enumerate()
+        .map(|(i, mut w)| {
+            if let Some(old) = m.row_data(i) {
+                w.offers = keep(&old.offers, &w.offers);
+                w.refuges = keep_with(&old.refuges, &w.refuges, refuge);
+            }
+            w
+        })
+        .collect();
+    sync(m, want);
+}
+
 /// Step 2's people rows, synced in place as `sync_rows` does the presets'.
 fn sync_people(m: &VecModel<CrPerson>, want: Vec<CrPerson>) {
     let want = want
@@ -1556,7 +1622,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
         sync_rows(&ctl.rows, rows(m));
         b.set_bmo(m.entry() == create::Entry::BuildMyOwn);
         sync_people(&ctl.people, people_rows(m));
-        b.set_bands(ModelRc::new(VecModel::from(bands(m))));
+        sync_bands(&ctl.bands, bands(m));
         b.set_plane_notices(strings_of(m.plane_notices()));
         b.set_cap_reason(m.refuge_cap_reason().unwrap_or_default().into());
         sync_seats(&ctl.seats, seats(m, node));
