@@ -2210,7 +2210,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-plan-r3-i1-g3a-singular
 
 - Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G3a)
 - Owning phase: S4 build
 - Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` I-1, folded as its exact fix text (plan line ~242 + gate `run_group`)
 - nextest prints `1 test run:` for the one-row group G3a. RED row: at G3a's RED commit `scripts/plan-w14s2-s4-gate.sh red G3a` prints `ok   RED G3a: 1 rows run, all fail`; its GREEN commit (gate `green` passes G3a) closes this line.

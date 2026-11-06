@@ -493,6 +493,8 @@ pub struct CreateModel {
     entry: Entry,
     /// Build my own's people (S4-3), kept apart from the preset entry's rows.
     people: menu::people::People,
+    /// Build my own's refuges (S4-4).
+    plane: menu::plane::Plane,
     level: Level,
     preset: Option<&'static str>,
     slot: SlotTable,
@@ -580,6 +582,7 @@ impl CreateModel {
         CreateModel {
             entry: Entry::Preset,
             people: menu::people::People::new(),
+            plane: menu::plane::Plane::default(),
             level: Level::Guided,
             preset: None,
             slot: SlotTable::None,
@@ -955,32 +958,32 @@ impl CreateModel {
     /// The refuges in plane order: the Everyday band's first, then the
     /// Middle's, then the Vault's, each in the order added.
     pub fn refuges(&self) -> Vec<menu::RefugeId> {
-        unimplemented!()
+        self.plane.ids()
     }
 
     /// "Add a refuge here": an empty refuge in `band`, named by default.
     /// `None` when the card already holds its most.
     pub fn add_refuge(&mut self, band: menu::Band) -> Option<menu::RefugeId> {
-        let _ = band;
-        unimplemented!()
+        let id = self.plane.add(band)?;
+        self.changed(true);
+        Some(id)
     }
 
     /// A refuge's name as typed.
     pub fn refuge_name(&self, id: menu::RefugeId) -> String {
-        let _ = id;
-        unimplemented!()
+        self.plane.name(id)
     }
 
     /// Type a refuge's name.
     pub fn set_refuge_name(&mut self, id: menu::RefugeId, name: &str) {
-        let _ = (id, name);
-        unimplemented!()
+        if self.plane.set_name(id, name) {
+            self.changed(true);
+        }
     }
 
     /// The first name rule a refuge's name breaks (S4-4 "Refuge names").
     pub fn refuge_name_refusal(&self, id: menu::RefugeId) -> Option<String> {
-        let _ = id;
-        unimplemented!()
+        self.plane.name_refusal(id)
     }
 
     /// The preset picked.

@@ -3,6 +3,7 @@
 //! which holds it and switches on [`Entry`].
 
 pub mod people;
+pub mod plane;
 
 /// Which entry the setup was started from (S4-1).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -120,3 +121,15 @@ impl Band {
 /// A refuge's id (stable while it exists).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct RefugeId(pub u32);
+
+/// Refuge name refusal 1 (S4-4).
+pub const NAME_EMPTY: &str = "Type a name for this refuge.";
+/// Refuge name refusal 2.
+pub const NAME_LONG: &str = "A refuge name has at most 40 characters.";
+/// Refuge name refusal 3.
+pub const NAME_OUTER_SPACE: &str = "A refuge name cannot start or end with a space.";
+/// Refuge name refusal 4.
+pub const NAME_CONTROL: &str =
+    "A refuge name cannot hold a tab, a line break or another control character.";
+/// Refuge name refusal 5.
+pub const NAME_DUPLICATE: &str = "Another refuge is named \"<name>\": give each its own name.";
