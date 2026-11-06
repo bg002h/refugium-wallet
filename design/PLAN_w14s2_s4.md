@@ -55,15 +55,15 @@ Commit shapes: `RED <id>: <title>` and `GREEN <id>: <title>`; goldens in their o
 | P | optional policy commit (see below) | none |
 | S0 | pin bump: `mr-codec` rev to 93643997723a42eff286ae28d7022a8ab4c6cee2 | gate part "pin" |
 | S1 | spec text edits E1 to E11 (table below) and FOLLOWUPS dispositions | gate part "spec edits" |
-| G1 | entry, rail, bar, intros, step 1 card | 5 view rows, 6 existing view tests, 3 existing gui tests, 3 goldens |
-| G2 | people and roles | 4 view rows |
-| G3a | refuge containers and names | 2 view rows |
-| G3b | paths: picker, types, defaults, editor, summaries | 8 view rows |
-| G3c | bands, offers, refuge cap | 2 view rows |
+| G1 | entry, rail, bar, intros, step 1 card | 3 view rows, 6 existing view tests, 3 existing gui tests, 3 goldens |
+| G2 | people and roles | 3 view rows |
+| G3a | refuge containers and names | 1 view row |
+| G3b | paths: picker, types, defaults, editor, summaries | 10 view rows |
+| G3c | bands, offers, refuge cap | 3 view rows |
 | G4 | derivation: seeds, seats, templates, shapes file, request, consents | 6 view rows |
-| G5 | step 3 warnings and gate | 5 view rows |
-| G6 | step 4 page | 4 view rows |
-| G7 | step 5: Mint and Minted | 6 view rows |
+| G5 | step 3 warnings and gate | 6 view rows |
+| G6 | step 4 page | 3 view rows |
+| G7 | step 5: Mint and Minted | 7 view rows |
 | G8 | mr-gui pages for Build my own | 5 gui rows |
 | G9 | SPEC_ui pointer line, FOLLOWUPS closure, mutation gate, full CI | gate green |
 
@@ -82,9 +82,11 @@ list. The S0-first build PR takes step P if PR 69 has not already.
 
 ## Implementer protocol
 
-- `$HOME/.cargo/bin` first in PATH; `cargo --version` is 1.92.0. Always `--locked`; never
-  `--release`. Capture the gate once: `scripts/plan-w14s2-s4-gate.sh green > /scratch/cache/w14s2-s4-build/gate.txt 2>&1`
-  then grep it. The environment variables the gate needs are in its header.
+- `$HOME/.cargo/bin` first in PATH outside the devShell (inside it, the gate keeps the devShell's own
+  1.92.0 cargo first: mr-gui test binaries linked by `$HOME/.cargo/bin`'s cargo inside the devShell
+  cannot load libfontconfig); `cargo --version` is 1.92.0. Always `--locked`; never
+  `--release`. Capture the gate once, from the worktree root: `mkdir -p /scratch/cache/w14s2-s4-build-out && nix develop .# -c env PLAN=design/PLAN_w14s2_s4.md SPEC=design/SPEC_w14s2_s4_create.md COV=design/PLAN_w14s2_s4-coverage.tsv FOLLOWUPS=design/FOLLOWUPS.md scripts/plan-w14s2-s4-gate.sh green > /scratch/cache/w14s2-s4-build-out/gate.txt 2>&1`,
+  then grep it. Every gate mode in this plan runs in this form (`nix develop .# -c env PLAN=... FOLLOWUPS=...`), with `green` replaced by the mode.
 - A RED commit's proof is its printed command run before the GREEN: the output is pasted in the
   build report. A row is "seen to fail" only for the reason its entry gives.
 - Each RED row names the wrong implementation it catches. At each GREEN the implementer plants
@@ -98,8 +100,11 @@ list. The S0-first build PR takes step P if PR 69 has not already.
   style fake `CreateApi` (as `tests/create_round.rs` does). Key records come from one support
   file `crates/refugium-view/tests/support/menu_records.rs`: a table of (word, j, record) for
   bacon, flag, gas, slice, summer, they and zebra at `m/270028'/1'/<j>'` for j = 0 to 11, derived
-  as the spec gate derives them (`mnemonic convert`, signet); the gate recomputes each. The tip
-  is 324,700 / 1,790,985,704; "now" for dates is a fixed clock passed in.
+  as the spec gate derives them (`mnemonic convert`, signet), each entry written
+  `("<word>", <j>, "@<j>=[<fp>/270028'/1'/<j>']<tpub>")`, 84 entries; the gate's part 4
+  recomputes each and fails on any difference, a missing entry or an extra one. The tip is
+  324,700 / 1,790,985,704; "now" for dates is a fixed clock passed in, 1,790,986,000 (as
+  `tests/create_round.rs`'s `NOW`) unless a row gives its own.
 - File layout the plan decides (names only): `create/menu/{mod,people,plane,path,warn,gate,seeds,derive,consent,mint}.rs`
   in refugium-view; `ui/wizard/menu.slint` and bridge properties in mr-gui. `CreateModel` gets an
   `entry` (Preset or Build my own) and holds the menu state; the Preset code path is not edited
@@ -131,7 +136,8 @@ old text is gone and the new text occurs once. After S1 the spec gate is re-run.
 
 Legs these edits add (each lives in the row named): E3 and E4 in `s4_request_fields`; E5 in
 `s4_mint_leads_step_four`; E6 in `s4_picker_type_gating`; E7, E11 in `s4_refuges_gate_order`; E9
-in `s4_remove_person_removes_paths`; E10 in `s4_refuge_name_refusals`. E1, E2, E8 add no row.
+in `s4_remove_person_removes_paths`; E10 in `s4_refuge_name_refusals` (the refusals) and
+`s4_shapes_file` (the names mr accepts). E1, E2, E8 add no row.
 
 ## Deferred minors: disposition (every `s4-spec-*` deferred-minor)
 
@@ -173,14 +179,14 @@ All view rows are in `crates/refugium-view/tests/create_menu.rs`, gui rows in
 | `s4_build_my_own_card` | view | G1 |
 | `s4_rail_ten_steps` | view | G1 |
 | `s4_action_bar_texts` | view | G1 |
-| `s4p_entry_and_step1_rules` | view | G1 |
-| `s4p_page_intros_and_statuses` | view | G1 |
+| `s4p_entry_and_step1_rules` | view | G2 |
+| `s4p_page_intros_and_statuses` | view | G5 |
 | `s4_people_gate_order` | view | G2 |
 | `s4_role_ticks` | view | G2 |
-| `s4_remove_person_removes_paths` | view | G2 |
-| `s4p_people_rows` | view | G2 |
+| `s4_remove_person_removes_paths` | view | G3b |
+| `s4p_people_rows` | view | G3b |
 | `s4_refuge_name_refusals` | view | G3a |
-| `s4p_plane_card_parts` | view | G3a |
+| `s4p_plane_card_parts` | view | G3c |
 | `s4_picker_type_gating` | view | G3b |
 | `s4_type_defaults` | view | G3b |
 | `s4_editor_field_refusals` | view | G3b |
@@ -204,7 +210,7 @@ All view rows are in `crates/refugium-view/tests/create_menu.rs`, gui rows in
 | `s4_refuges_gate_order` | view | G5 |
 | `s4p_seat_blocks` | view | G6 |
 | `s4p_key_fields_after_change` | view | G6 |
-| `s4p_inherited_texts` | view | G6 |
+| `s4p_inherited_texts` | view | G7 |
 | `s4p_keyless_path_call` | view | G6 |
 | `s4_secondary_date_mint_refusal` | view | G7 |
 | `s4_mint_leads_step_four` | view | G7 |
@@ -221,15 +227,15 @@ All view rows are in `crates/refugium-view/tests/create_menu.rs`, gui rows in
 Printed filters (machine-read; `FILTER <group> <crate> <binary> <names>`; the gate lists each with
 `cargo nextest list` and expects exactly the number of names):
 
-FILTER G1 view create_menu s4_build_my_own_card s4_rail_ten_steps s4_action_bar_texts s4p_entry_and_step1_rules s4p_page_intros_and_statuses
-FILTER G2 view create_menu s4_people_gate_order s4_role_ticks s4_remove_person_removes_paths s4p_people_rows
-FILTER G3a view create_menu s4_refuge_name_refusals s4p_plane_card_parts
-FILTER G3b view create_menu s4_picker_type_gating s4_type_defaults s4_editor_field_refusals s4_days_encoding s4_unit_switch_empties_waits s4_path_summaries s4p_picker_parts s4p_editor_model
-FILTER G3c view create_menu s4_plane_bands_and_offers s4_eight_refuges_cap
+FILTER G1 view create_menu s4_build_my_own_card s4_rail_ten_steps s4_action_bar_texts
+FILTER G2 view create_menu s4_people_gate_order s4_role_ticks s4p_entry_and_step1_rules
+FILTER G3a view create_menu s4_refuge_name_refusals
+FILTER G3b view create_menu s4_picker_type_gating s4_type_defaults s4_editor_field_refusals s4_days_encoding s4_unit_switch_empties_waits s4_path_summaries s4p_picker_parts s4p_editor_model s4_remove_person_removes_paths s4p_people_rows
+FILTER G3c view create_menu s4_plane_bands_and_offers s4_eight_refuges_cap s4p_plane_card_parts
 FILTER G4 view create_menu s4_seed_letters s4_seat_derivation s4_templates s4_shapes_file s4_request_fields s4_hot_cold_consent
-FILTER G5 view create_menu s4_dominated_path_warning s4p_domination_phases s4_short_heir_wait_warning s4_creator_never_spends_warning s4_refuges_gate_order
-FILTER G6 view create_menu s4p_seat_blocks s4p_key_fields_after_change s4p_inherited_texts s4p_keyless_path_call
-FILTER G7 view create_menu s4_secondary_date_mint_refusal s4_mint_leads_step_four s4_what_mint_makes s4_minted_who_can_spend s4p_who_is_who s4p_mr_warnings_shown
+FILTER G5 view create_menu s4_dominated_path_warning s4p_domination_phases s4_short_heir_wait_warning s4_creator_never_spends_warning s4_refuges_gate_order s4p_page_intros_and_statuses
+FILTER G6 view create_menu s4p_seat_blocks s4p_key_fields_after_change s4p_keyless_path_call
+FILTER G7 view create_menu s4_secondary_date_mint_refusal s4_mint_leads_step_four s4_what_mint_makes s4_minted_who_can_spend s4p_who_is_who s4p_mr_warnings_shown s4p_inherited_texts
 FILTER G8 gui create_menu_behaviour s4_plane_on_screen s4_editor_on_screen s4p_people_on_screen s4p_seeds_on_screen s4p_mint_on_screen
 
 The command for a group's RED and GREEN is `cargo nextest run --locked -p <refugium-view|mr-gui> --test <binary> -E 'test(=<name>) | test(=<name>) ...'`
@@ -246,13 +252,27 @@ unmodified code): view `create_round::create_step1_guided_presets` (four cards i
 with a pasted key, then back), `create_page_heads` (step 1's new shared intro); gui
 `create_round_behaviour::create_step1_cards_on_screen`, `create_step1_cards_per_row`,
 `wizard_behaviour::picking_a_preset_selects_it_and_shows_its_own_notes` (four radio members).
-Goldens `screenshots::screens_match_their_goldens_at_scale_1`, `screenshots::screens_match_their_goldens_at_scale_1_5` and `screenshots::screens_match_their_goldens_at_scale_2` change: RED is the test failing
-on the unmodified Slint; GREEN re-blesses only the goldens the run shows differ (expected: the
-`wizard-step1-*` screens), in a separate commit "goldens: step 1 fourth card", listing each file.
-`wizard_texts::spec_texts_are_verbatim` is not on S4-12's list but reads SPEC_ui: the new
-`PAGE_INTROS[0]` must be in SPEC_ui in the same GREEN, so G1's GREEN replaces SPEC_ui §8.3's
+Goldens `screenshots::screens_match_their_goldens_at_scale_1`, `screenshots::screens_match_their_goldens_at_scale_1_5` and `screenshots::screens_match_their_goldens_at_scale_2` change.
+The goldens are not RED rows: they pass at RED G1 and fail at GREEN G1 once the step 1 card
+changes. After GREEN G1, run `REFUGIUM_UPDATE_GOLDENS=1 cargo nextest run --locked -p mr-gui --test screenshots -j 8`,
+then `git status --short crates/mr-gui/tests/goldens`. Commit only the files that command lists
+in a separate commit "goldens: step 1 fourth card", listing each file. Expected: some or all of
+the 12 files of `wizard-create-mainnet` and `wizard-step1-*` (step 1 is drawn there); any other
+file listed is a STOP. Then run the same command without the variable; it must give `3 tests run: 3 passed`.
+`create_round::create_texts_are_the_specs` (not `wizard_texts::spec_texts_are_verbatim`, which
+never reads `PAGE_INTROS`) is not on S4-12's list but checks every `create::WALK2_SPEC` text
+against SPEC_ui: the new `PAGE_INTROS[0]` must be in SPEC_ui in the same GREEN, and no new S4
+constant is added to `WALK2_SPEC`, so G1's GREEN replaces SPEC_ui §8.3's
 table row 1 intro with S4-1's text (S4-13 item 1, first half; the grep before is 1 hit of the old
-text, after is 1 hit of the new). The pointer line is G9's.
+text, after is 1 hit of the new), then runs `cargo nextest run --locked -p refugium-view -j 8 -E 'test(=create_texts_are_the_specs)'`,
+which gives `1 test run: 1 passed`. The pointer line is G9's: G9's GREEN inserts, after SPEC_ui's
+line `### 8.3 Create this round (draft 23, signet; node rules as draft 24)`, one blank line and the
+line "The Build my own entry (step 1's fourth card) is specified in design/SPEC_w14s2_s4_create.md.",
+and in the same commit runs `perl -pi -e 's{(design/SPEC_ui_refugium_wallet\.md:)(\d+)}{$1.($2 > 4291 ? $2 + 2 : $2)}ge' design/SPEC_w14s2_s4_create.md`
+(4291 is that title's line; the 16 cites past it move by 2, anchors unchanged). Any GREEN that
+moves a line a spec cite names (e.g. `crates/refugium-view/src/create/mod.rs:1006 "fn token"`)
+re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-gate.sh`, expecting
+`failures 0`.
 
 - `s4_build_my_own_card`. Setup: new model, Guided then Advanced. Expect: four cards, the fourth
   "Build my own" with the two body lines and no Details; Advanced puts it after the `-tr` forms;
@@ -264,15 +284,6 @@ text, after is 1 hit of the new). The pointer line is G9's.
   preset rail ("OF IX").
 - `s4_action_bar_texts`. Expect the four Continue texts and five Back texts. Mutant: the preset
   rail's titles.
-- `s4p_entry_and_step1_rules` (S4-1 "Picking it makes the setup's entry", "keeps each entry's
-  inputs separately", "Pick a shape for this setup first." while no card is chosen, no Details).
-  Setup: choose a preset, change a slot table, switch to Build my own, add a person, switch back.
-  Expect: each entry's inputs are as left; the reason text shows with no card. Mutant: one shared
-  state (the person or the slot table leaks across).
-- `s4p_page_intros_and_statuses` (S4-2 intros, Step 5's "steps 1 to 4", step 4 no gate, statuses).
-  Expect step 2 and 3 intro texts verbatim; step 5 intro reads "steps 1 to 4"; rail statuses:
-  step 1 done with a card, step 2 done while the people gate passes, step 3 while the refuges gate
-  passes. Mutant: statuses one step off.
 
 ### G2: people and roles (S4-3)
 
@@ -282,28 +293,18 @@ text, after is 1 hit of the new). The pointer line is G9's.
 - `s4_role_ticks`. Four checkboxes; Co-signer, Heir and Executor together on one row; no
   "Executor: <row title>" pill on the row's own heir card; title fallback of the first role.
   Mutant: the pill offered for the row itself.
-- `s4_remove_person_removes_paths`. Setup: a model whose paths are inserted through the person-path store
-  that G2 introduces (the G3b editor is not needed). Expect notice text, singular and plural,
-  and leaving Executor as a row's only role removes its paths. Plan legs: n = 0 shows nothing;
-  two removals in a row stack their notices in order, all cleared at the next change at step 3
-  (s4-spec-r3-i7); n = 1 on the executor-only text reads "was removed", n = 2 "were removed" (E9).
-  Mutant: shows the notice for n = 0; "were" for n = 1.
-- `s4p_people_rows` (S4-3 page changes, A new Create starts with one Creator row, "Add a person"
-  adds a row with no role, amber notices under rows for items 2, 4, 5, 6 (6 under the later row),
-  a name change renames everywhere, any other role change keeps the paths). Mutant: a role change
-  drops paths.
+- `s4p_entry_and_step1_rules` (S4-1 "Picking it makes the setup's entry", "keeps each entry's
+  inputs separately", "Pick a shape for this setup first." while no card is chosen, no Details).
+  Setup: choose a preset, change a slot table, switch to Build my own, add a person, switch back.
+  Expect: each entry's inputs are as left; the reason text shows with no card. Mutant: one shared
+  state (the person or the slot table leaks across).
 
 ### G3a: refuge containers (S4-4)
 
 - `s4_refuge_name_refusals`. The five texts in order. Plan leg (E10): "a<U+0085>b" and "a\tb" give
   item 4; a name with an outer U+00A0 gives item 3 (not 4); "a<U+200B>b" and "a<U+2028>b" are
-  accepted and both mint through `api::create` (mr accepts them); a 41-character name gives item 2.
+  accepted (that mr mints them is `s4_shapes_file`'s leg); a 41-character name gives item 2.
   Mutant: `trim_matches(' ')` only (outer NBSP slips through) or `char::is_ascii_control` (U+0085 slips).
-- `s4p_plane_card_parts` (S4-4 refuge card parts in order, "Add the first spending path"/"Add a
-  spending path", "Remove refuge" spoken "Remove <refuge name>", W22 once, plane order, default
-  names). Plan leg (s4-spec-r3-i6, owed-to-build): the default is the first of "<band>", "<band> 2",
-  "<band> 3" no refuge is named; with Vault, Vault 2, Vault 3 and then Vault 2 removed, the next
-  add is "Vault 2", not "Vault 4". Mutant: a counter of refuges ever added.
 
 ### G3b: paths (S4-5)
 
@@ -330,6 +331,15 @@ text, after is 1 hit of the new). The pointer line is G9's.
 - `s4p_editor_model` (editor parts in order, Keys steppers 1 to n and 2 to n then 1 to (first
   minus 1), lowering the first lowers the second, whole numbers with or without commas, Δ fixed,
   "To change who signs..." hint, Done, one editor open at a time). Mutant: stepper range 0 to n.
+- `s4_remove_person_removes_paths`. Setup: paths added with the G3b editor. Expect notice text, singular and plural,
+  and leaving Executor as a row's only role removes its paths. Plan legs: n = 0 shows nothing;
+  two removals in a row stack their notices in order, all cleared at the next change at step 3
+  (s4-spec-r3-i7); n = 1 on the executor-only text reads "was removed", n = 2 "were removed" (E9).
+  Mutant: shows the notice for n = 0; "were" for n = 1.
+- `s4p_people_rows` (S4-3 page changes, A new Create starts with one Creator row, "Add a person"
+  adds a row with no role, amber notices under rows for items 2, 4, 5, 6 (6 under the later row),
+  a name change renames everywhere, any other role change keeps the paths). Mutant: a role change
+  drops paths.
 
 ### G3c: bands, offers, cap
 
@@ -338,6 +348,11 @@ text, after is 1 hit of the new). The pointer line is G9's.
   removes the offer's refuge. Mutant: Cancel leaves an empty refuge.
 - `s4_eight_refuges_cap`. The ninth refused with its reason once under the first band. Mutant:
   cap of 9 or the reason shown per offer.
+- `s4p_plane_card_parts` (S4-4 refuge card parts in order, "Add the first spending path"/"Add a
+  spending path", "Remove refuge" spoken "Remove <refuge name>", W22 once, plane order, default
+  names). Plan leg (s4-spec-r3-i6, owed-to-build): the default is the first of "<band>", "<band> 2",
+  "<band> 3" no refuge is named; with Vault, Vault 2, Vault 3 and then Vault 2 removed, the next
+  add is "Vault 2", not "Vault 4". Mutant: a counter of refuges ever added.
 
 ### G4: derivation (S4-7 seeds, S4-8)
 
@@ -348,7 +363,9 @@ text, after is 1 hit of the new). The pointer line is G9's.
   seat within one refuge. Mutant: a new seat per path.
 - `s4_templates`. The Vault template at tip 324,700; decaying with two timers; each lock form.
   Mutant: Δ or the tip added wrongly (`after(429820)`).
-- `s4_shapes_file`. Block text, delta lines per lock kind, classic. Mutant: both deltas always.
+- `s4_shapes_file`. Block text, delta lines per lock kind, classic. Plan leg (E10, from
+  `s4_refuge_name_refusals`): refuges named "a<U+200B>b" and "a<U+2028>b" each mint through
+  `api::create` (mr accepts both names). Mutant: both deltas always.
 - `s4_request_fields`. As S4-12. Plan legs: (E3) a Creator with main letter P and emergency
   letter F gives `creator=creator:P,F`; (E4) a Creator whose only path is an Emergency key gives
   `creator=creator:F`. Mutant: sorted letters; the main letter always listed.
@@ -374,8 +391,17 @@ text, after is 1 hit of the new). The pointer line is G9's.
   (s4-spec-r2-n3) item 5's Creator variant text; (s4-spec-r3-i8) item 7 names the first such heir
   in step 2 order when two heirs can spend alone; item 12 agrees with `api::create` over n = 2 to
   12 at every k0 and k1 (the check is the exact text "more than 4,096 spending paths") and for two
-  Decaying multisigs in one refuge; item 11 not for slot tables none against classic. Mutant:
-  limit `>= 4096`; item 10 off by one (16 seeds refused).
+  Decaying multisigs in one refuge; item 11 not for slot tables none against classic; (erratum
+  S4-E1) item 13 with n = 33 for row S4-M22's refuge (one refuge, the seven people in step 2 order
+  on Multisig paths of 7, 7, 7, 7 and 5 people, built at step 3), shown at the top of the plane,
+  and not for row S4-M22b's (the last path of 4 people, 32 seats), nor for two refuges each with
+  row S4-M22b's first four paths, the second with path 2's wait 4,321 blocks (28 seats on the
+  card, as a seed fills one seat across refuges). Mutant: limit `>= 4096`; item 10 off by one (16
+  seeds refused); item 13 at `>= 32` seats; item 13 counting seats per refuge and adding them (56).
+- `s4p_page_intros_and_statuses` (S4-2 intros, Step 5's "steps 1 to 4", step 4 no gate, statuses).
+  Expect step 2 and 3 intro texts verbatim; step 5 intro reads "steps 1 to 4"; rail statuses:
+  step 1 done with a card, step 2 done while the people gate passes, step 3 while the refuges gate
+  passes. Mutant: statuses one step off.
 
 ### G6: step 4 page (S4-7)
 
@@ -384,19 +410,23 @@ text, after is 1 hit of the new). The pointer line is G9's.
 - `s4p_key_fields_after_change`. Kept while index, seed and letter are the same; cleared with
   today's text otherwise; adding or removing a person clears every field. Mutant: clears on a
   name change.
-- `s4p_inherited_texts` (s4-spec-r3-i4). The cleared-keys notice says "at step 4" in both texts
-  and shows at steps 1, 2, 3 until step 4 opens; Mint's gate reason "Mint waits for your answer
-  about other cards (step 4)."; a change at steps 1 to 4 clears a Minted card and a code 1 or 2
-  result. Mutant: "step 3" left in either text.
 - `s4p_keyless_path_call`. The request of S4-8 with no keys returns code 1 and "mr: create needs a
   key for every seat: ..." naming every seat's path (mr row S4-M12), through `RealApi`. Mutant:
   sends the preset request.
 
 ### G7: step 5 (S4-9)
 
-- `s4_secondary_date_mint_refusal`. Under 39,321,000 s refused with its text; exactly 39,321,000
-  accepted. Mutant: 455 x 86,400 = 39,312,000 s (a date 39,315,000 s ahead is refused by the spec
-  and accepted by the mutant).
+- `s4_secondary_date_mint_refusal`. Fixture (this row only): the clock is 1,788,264,000
+  (2026-09-01 12:00:00 UTC), so step 3's Secondary heir Date field takes dates from 2027-12-02;
+  one refuge "Vault": path 1 the Creator alone, path 2 a Secondary heir path for heir1 with Date
+  2028-01-01, which step 3 accepts and S4-8 writes `after(1830297600)`; keys from the support
+  records. Mint runs with the `Recorder` style fake at tip height 324,700, the node's
+  `getblockchaininfo` `time` equal to the clock (check 7) and its `mediantime` (the tip's time)
+  one of: 1,790,976,600 (39,321,000 s before the date): accepted, the fake gets one `create`
+  call; 1,790,976,601 (39,320,999 s): refused before the call (the fake gets none) with "Spending
+  path 2 of Vault: its date must be at least 455 days after the current block's time. Pick a
+  later date at step 3."; 1,790,982,600 (39,315,000 s): refused the same way. Mutant: 455 x
+  86,400 = 39,312,000 s (accepts 1,790,982,600); `>` for `>=` (refuses 1,790,976,600).
 - `s4_mint_leads_step_four`. Rows 1 to 3's leads, each with "Correct it at step 4, then press Mint
   again."; a row 4 or 5 line gets §4.1.1's reason. Plan leg (E5): row 2's lead ends with the E5
   sentence before the correction. Mutant: "step 3" in row 1.
@@ -407,6 +437,10 @@ text, after is 1 hit of the new). The pointer line is G9's.
 - `s4p_mr_warnings_shown` (Warning C and the closing S4-9 paragraph: mr's warnings, including the
   W-LOUD line from row S4-M16 and the alone line from row S4-M10, show above the fold verbatim).
   Mutant: drops mr warnings for this entry.
+- `s4p_inherited_texts` (s4-spec-r3-i4). The cleared-keys notice says "at step 4" in both texts
+  and shows at steps 1, 2, 3 until step 4 opens; Mint's gate reason "Mint waits for your answer
+  about other cards (step 4)."; a change at steps 1 to 4 clears a Minted card and a code 1 or 2
+  result. Mutant: "step 3" left in either text.
 
 ### G8: mr-gui pages (S4-4, S4-5 drawn)
 
@@ -433,10 +467,10 @@ preset rows stay green).
 | s4-spec-r3-i1 | GREEN G3b (`s4_editor_field_refusals`) |
 | s4-spec-r3-i2 | GREEN G3b (`s4_path_summaries`) |
 | s4-spec-r3-i3 | GREEN G4 (`s4_seed_letters`) |
-| s4-spec-r3-i4 | GREEN G6 (`s4p_inherited_texts`) |
+| s4-spec-r3-i4 | GREEN G7 (`s4p_inherited_texts`) |
 | s4-spec-r3-i5 | GREEN G4 (`s4_hot_cold_consent`) |
-| s4-spec-r3-i6 | GREEN G3a (`s4p_plane_card_parts`) |
-| s4-spec-r3-i7 | GREEN G2 (`s4_remove_person_removes_paths`) |
+| s4-spec-r3-i6 | GREEN G3c (`s4p_plane_card_parts`) |
+| s4-spec-r3-i7 | GREEN G3b (`s4_remove_person_removes_paths`) |
 | s4-spec-r3-i8 | GREEN G5 (`s4_refuges_gate_order`) |
 | s4-spec-r3-i9 | GREEN G7 (`s4_what_mint_makes`) |
 | s4-spec-r4-i1 | GREEN G4 (`s4_hot_cold_consent`) |
@@ -451,11 +485,13 @@ closing GREEN sets `Status: closed (GREEN <id>)` on its lines.
 
 ## Gates
 
-`scripts/plan-w14s2-s4-gate.sh` (header lists its environment). Run it from the worktree root with
-`PLAN=design/PLAN_w14s2_s4.md SPEC=design/SPEC_w14s2_s4_create.md COV=design/PLAN_w14s2_s4-coverage.tsv FOLLOWUPS=design/FOLLOWUPS.md`
+`scripts/plan-w14s2-s4-gate.sh` (header lists its environment). Run it from the worktree root inside
+the devShell (cargo-deny and MinGW-w64 come only from it):
+`nix develop .# -c env PLAN=design/PLAN_w14s2_s4.md SPEC=design/SPEC_w14s2_s4_create.md COV=design/PLAN_w14s2_s4-coverage.tsv FOLLOWUPS=design/FOLLOWUPS.md scripts/plan-w14s2-s4-gate.sh <mode>`
 (the script names no docs file itself, so `ci/code-docs-check.sh` is not tripped by it).
-Shown RED once on the unmodified spec head fb22bb90: `scripts/plan-w14s2-s4-gate.sh build` gives
-11 failures (pin is d954848b; every FILTER lists 0 of its rows) while `static` gives 0. Modes: `static` (parts 1 to 3),
+Shown RED on this plan's head (pin d954848b, nothing built): `build` in that form gives
+12 failures (the pin; every FILTER lists 0 of its rows; the support records file is missing)
+while `static` gives 0.
 `red <group>` (the group's rows exist and all fail), `green` (everything, below). Parts:
 
 1. Plan checks (`scripts/plan-w14s2-s4-check.py`): row index equals S4-12's new tests plus the
@@ -466,9 +502,12 @@ Shown RED once on the unmodified spec head fb22bb90: `scripts/plan-w14s2-s4-gate
 2. The spec gate: `scripts/s4-spec-gate.sh` and its `--self-test`, against the installed `mr`
    (which must be 93643997 or later).
 3. Red proofs: the checker on broken copies (a deleted coverage line, a wrong row name, a bad
-   quote, a removed disposition) each exits 1 with its failure line.
-4. Build state: `Cargo.lock` mr-codec is 93643997 or a descendant; `cargo nextest list` for each
-   FILTER gives its count; the support records equal `mnemonic convert`; the manual grep.
+   quote, a removed disposition) each exits 1 with its failure line; the records check passes 84
+   records derived with `mnemonic convert` and fails them with one record changed or one deleted.
+4. Build state: `Cargo.lock` mr-codec is 93643997 or a descendant; `cargo nextest list -T human`
+   for each FILTER gives its count (the count is shown on the built `create_round` binary: 2 of 2
+   existing names, and 1 when one name is missing); the support records equal `mnemonic convert`;
+   the manual grep.
 5. Run (green mode): each group's filter passes, 42 and 5; the 12 existing tests pass; full CI as
    RULES "Builds and tests" says: `cargo fmt --all --check`; `cargo nextest run --locked
    --workspace --all-targets --no-fail-fast -j 8`; `cargo test --locked --workspace --doc`;

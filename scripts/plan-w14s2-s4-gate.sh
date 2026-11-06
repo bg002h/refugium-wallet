@@ -10,7 +10,8 @@
 # Environment (required; the values are in the plan's "Gates" section):
 #   PLAN SPEC COV FOLLOWUPS   the plan, the spec, the coverage TSV and the follow-ups file
 #   MANUAL                    the toolkit manual's mr page (default: the sibling checkout)
-# Needs $HOME/.cargo/bin first in PATH, the installed `mr` (93643997 or later) and `mnemonic`.
+# Needs the `nix develop .#` devShell (cargo-deny, MinGW-w64, and the toolchain that links mr-gui's
+# tests), with $HOME/.cargo/bin on its PATH for the installed `mr` (93643997 or later) and `mnemonic`.
 #
 # It does NOT cover: what a row's expected text means beyond the quoted texts; layout, spoken
 # text, styling; the xvfb, regtest and Windows jobs (CI on the head); the planted-mutant runs at
@@ -18,7 +19,9 @@
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 cd "$here"
-export PATH="$HOME/.cargo/bin:$PATH"
+# Outside the devShell, rustup's cargo comes first. Inside it, the devShell's own 1.92.0 cargo stays
+# first (rustup's cargo there links mr-gui test binaries that cannot load libfontconfig).
+[ -n "${IN_NIX_SHELL:-}" ] || export PATH="$HOME/.cargo/bin:$PATH"
 mode=${1:-static}
 for v in PLAN SPEC COV FOLLOWUPS; do
   [ -n "${!v:-}" ] || { echo "FAIL environment variable $v not set"; exit 2; }
@@ -32,6 +35,43 @@ crate_of() { case $1 in view) echo refugium-view ;; gui) echo mr-gui ;; esac; }
 # FILTER lines of the plan: group crate binary names...
 filters() { grep '^FILTER ' "$PLAN"; }
 expr_of() { local e="" n; for n in "$@"; do e="${e:+$e | }test(=$n)"; done; echo "$e"; }
+# How many of the named tests `cargo nextest list` shows. -T human: on a pipe the default is
+# oneline, whose lines are not indented; human prints one indented name per line.
+listed() { # crate binary prefix names...
+  local c=$1 b=$2 p=$3; shift 3
+  cargo nextest list --locked -T human -p "$(crate_of "$c")" --test "$b" -E "$(expr_of "$@")" 2>/dev/null | grep -c "^    $p"
+}
+# The support records: every ("<word>", <j>, "<record>") entry of the file equals the spec gate's
+# derivation (`mnemonic convert`, signet), and the entries are the seven words at j = 0 to 11,
+# once each. `records --emit` prints the 84 entries, one per line.
+records() { # file | --emit
+  python3 -I - "$1" <<'PY'
+import os, re, subprocess, sys
+P = {"bacon": 138, "flag": 705, "gas": 768, "slice": 1627, "summer": 1737, "they": 1796, "zebra": 2044}
+def record(word, j):
+    hx = "%064x" % int("".join(format(P[word], "011b") for _ in range(24))[:256], 2)
+    r = subprocess.run([os.environ.get("MNEMONIC", "mnemonic"), "convert", "--from", "entropy=-", "--path",
+                        "m/270028'/1'/%d'" % j, "--to", "xpub,fingerprint", "--network", "signet"],
+                       input=hx, capture_output=True, text=True, check=True)
+    fp = re.search(r"fingerprint: (\S+)", r.stdout).group(1); xp = re.search(r"xpub: (\S+)", r.stdout).group(1)
+    return "@%d=[%s/270028'/1'/%d']%s" % (j, fp, j, xp)
+if sys.argv[1] == "--emit":
+    for w in P:
+        for j in range(12): print('    ("%s", %d, "%s"),' % (w, j, record(w, j)))
+    sys.exit(0)
+try: src = open(sys.argv[1], encoding="utf-8").read()
+except OSError: print("FAIL records: %s not found" % sys.argv[1]); sys.exit(1)
+got = re.findall(r'\(\s*"(\w+)",\s*(\d+),\s*"([^"]*)",?\s*\)', src)
+bad = 0
+if sorted((w, int(j)) for w, j, _ in got) != sorted((w, j) for w in P for j in range(12)):
+    print("FAIL records: the %d entries are not the seven words at j = 0 to 11 once each" % len(got)); bad += 1
+for w, j, rec in got:
+    if w in P and rec != record(w, int(j)):
+        print("FAIL records: %s j=%s is not mnemonic convert's record" % (w, j)); bad += 1
+if not bad: print("ok   records: %d entries equal mnemonic convert" % len(got))
+sys.exit(1 if bad else 0)
+PY
+}
 
 part_static() {
   echo "== part 1: plan checks"; check "$@" || bad "plan checks"
@@ -60,6 +100,14 @@ PY
   prove "bad coverage row" "is not in the index" COV="$w/cov-row"
   prove "wrong row name" "index s4_ rows differ" PLAN="$w/plan-row"
   prove "removed disposition" "deferred-minor with no disposition" PLAN="$w/plan-disp"
+  records --emit > "$w/rec-good.rs" && records "$w/rec-good.rs" > "$w/rec-good.txt" && good "red proof base: 84 derived records pass the records check" || bad "red proof base: the derived records fail the records check"
+  sed "1s/']tpub/']tpuc/" "$w/rec-good.rs" > "$w/rec-typo.rs"; sed '1d' "$w/rec-good.rs" > "$w/rec-gone.rs"
+  rprove() { # label expected-text file
+    local o rc; o=$(records "$3" 2>&1); rc=$?
+    if [ $rc -eq 1 ] && grep -q "$2" <<<"$o"; then good "red proof: $1 fails ($2)"; else bad "red proof: $1 did not fail as expected (rc=$rc)"; fi
+  }
+  rprove "one record changed" "is not mnemonic convert's record" "$w/rec-typo.rs"
+  rprove "one record deleted" "not the seven words at j = 0 to 11" "$w/rec-gone.rs"
 }
 
 part_build() {
@@ -73,9 +121,14 @@ part_build() {
   local g c b names n want got
   while read -r _ g c b names; do
     want=$(wc -w <<<"$names")
-    got=$(cargo nextest list --locked -p "$(crate_of "$c")" --test "$b" -E "$(expr_of $names)" 2>/dev/null | grep -c '^    s4')
+    got=$(listed "$c" "$b" s4 $names)
     if [ "$got" = "$want" ]; then good "filter $g lists $got/$want"; else bad "filter $g lists $got of $want"; fi
   done < <(filters)
+  got=$(listed view create_round create_ create_page_heads create_step1_guided_presets)
+  [ "$got" = 2 ] && good "red proof base: the list count sees 2 of 2 built create_round tests" || bad "red proof base: the list count gives $got of 2 built create_round tests"
+  got=$(listed view create_round create_ create_page_heads no_such_test_s4)
+  [ "$got" = 1 ] && good "red proof: with one name missing the list count gives 1 of 2 (its FILTER would fail)" || bad "red proof: with one name missing the list count gives $got, not 1"
+  records crates/refugium-view/tests/support/menu_records.rs || bad "support records (see the FAIL records lines)"
   grep -q 'W-LOUD' "$MANUAL" && grep -q -- '--hot-cold-seed' "$MANUAL" && good "manual already holds W-LOUD and --hot-cold-seed (no lockstep)" || bad "manual lacks W-LOUD or --hot-cold-seed"
 }
 

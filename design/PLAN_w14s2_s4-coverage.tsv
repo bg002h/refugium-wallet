@@ -206,95 +206,96 @@
 516	518	"This card needs <n> seeds, and one card tells a	s4_refuges_gate_order
 519	519	"<later refuge name> is the same as <earlier ref	s4_refuges_gate_order
 520	520	"<refuge name> has more ways to sign than mr can	s4_refuges_gate_order
-522	523	Items 2 to 8 and 12 also show in amber under the	s4_refuges_gate_order
-529	529	The seeds, in order:	s4_seed_letters
-530	531	For each person in step 2's row order who is on 	s4_seed_letters
-532	533	Then, for each person with an Emergency key path	s4_seed_letters
-535	535	One person's emergency seed serves every refuge 	s4_seed_letters
-539	539	After the intro, step 4 shows these parts in ord	s4_seed_letters
-540	540	One block per seed.** Each holds:	s4_seed_letters
-541	541	its title (body role, weight 600);	s4_seed_letters
-542	542	"Letter" and the pills A to P;	s4_seed_letters
-543	547	the help "Pick the letter of this seed phrase: t	s4_seed_letters
-549	549	Today's "Show the letter table" disclosure stand	s4_seed_letters
-551	554	**Letter defaults.** A seed that has no letter y	s4_seed_letters
-555	557	The seat blocks.** Today's seat blocks follow	s4p_seat_blocks
-558	558	Each block's first line is "<seat name> · seed <	s4p_seat_blocks
-559	561	A seat's name is its seed's title when that seed	s4p_seat_blocks
-562	563	Each seat's Spends line (hint role) is "Signs: <	s4p_seat_blocks
-564	566	The key-record text, the path line, Show details	s4p_seat_blocks
-568	571	The keyless path call** is today's call with S4-	s4p_keyless_path_call
-573	575	Key fields after a change** (today's rule	s4p_key_fields_after_change
-576	577	A seat's key field is kept while the seat's inde	s4p_key_fields_after_change
-578	578	Otherwise it is cleared with today's Cleared tex	s4p_key_fields_after_change
-579	579	Adding or removing a person clears every key fie	s4p_key_fields_after_change
-580	582	A change that keeps every seat's index, seed and	s4p_key_fields_after_change
-584	584	Inherited texts for this entry.** Each step numb	s4p_inherited_texts
-588	589	Seats** (U17, W75). Seats are numbered in order 	s4_seat_derivation
-590	590	The seed is the person's main seed, or their eme	s4_seat_derivation
-591	592	Its seat is the lowest seat of that seed that no	s4_seat_derivation
-594	596	So a seed fills one seat across refuges (seed A 	s4_seat_derivation
-598	599	A path's fragment** uses each person's seat `@s`	s4_templates
-600	601	L is `older(w)` for a wait only, `after(a)` for 	s4_templates
-602	602	With no lock, the fragment is the key part alone	s4_templates
-604	604	Path | Key part | Fragment with a lock |	s4_templates
-606	606	one person (k = 1, n = 1) or Primary heir, Secon	s4_templates
-607	607	Multisig, n ≥ 2 | `multi(k,@s1,…,@sn)` | `and_v(	s4_templates
-608	608	Decaying multisig | `thresh(k0,pk(@s1),s:pk(@s2)	s4_templates
-610	611	In the Decaying multisig, `sln:older(v)` is writ	s4_templates
-613	614	A refuge's template.** `wsh(P1)` for one path. F	s4_templates
-616	617	The shapes file.** It holds one block per refuge	s4_shapes_file
-618	618	`template <the template>`.	s4_shapes_file
-619	620	`slots none`. In Advanced, each refuge card adds	s4_shapes_file
-621	621	`delta-blocks 52560` when any path of the refuge	s4_shapes_file
-622	623	`delta-seconds 31536000` when any path has a Dat	s4_shapes_file
-624	625	No delta line when the refuge has no Not before:	s4_shapes_file
-626	626	`name <refuge name>`.	s4_shapes_file
-628	629	Each delta goes with the lock kind it moves. A t	s4_shapes_file
-631	631	The request** (`CreateRequest`, one `api::create	s4_request_fields
-632	634	`shapes` = the path of the file, written fresh f	s4_request_fields
-635	635	`template`, `template_preset` and `preset` are `	s4_request_fields
-636	643	`role` = one value per role of each person, in r	s4_request_fields
-644	644	`seat_map` = the letters, comma-separated, in se	s4_request_fields
-645	645	`heir_card` = today's values, one per person wit	s4_request_fields
-646	646	`keys.keys` = one `@<j>=<record>` per seat, as t	s4_request_fields
-647	647	`no_other_cards_on_these_paths` = true, as today	s4_request_fields
-648	648	`height` and `time` = the tip, as today.	s4_request_fields
-649	650	The consents: today's four (`same_seed`, `reorde	s4_hot_cold_consent
-651	651	Signs alone soon: the seed is on a path it can s	s4_hot_cold_consent
-652	652	A key of a quorum: the seed is on a Multisig wit	s4_hot_cold_consent
-653	653	Both may be one path (row S4-M03h).	s4_hot_cold_consent
-654	654	A Not before is never soon. mr's first receivabl	s4_hot_cold_consent
-655	657	`hot_cold_seed` is asked as today's consents are	s4_hot_cold_consent
-658	658	Its tick label, for the one seed that the rule a	s4_hot_cold_consent
-660	661	The example's Vault.** One refuge, "Vault", adde	s4_templates,s4_seat_derivation
-662	662	Multisig, Alice;	s4_templates,s4_seat_derivation
-663	663	Emergency key, Alice;	s4_templates,s4_seat_derivation
-664	664	Primary heir, Bob;	s4_templates,s4_seat_derivation
-665	665	Secondary heir, Carol.	s4_templates,s4_seat_derivation
-667	669	It derives seats B, F, G, P and, at tip 324,700,	s4_templates,s4_seat_derivation
-673	674	Mint, its job, its gate and its consents are tod	s4_request_fields
-676	676	Mint's leads.** Today's leads (at design/SPEC_ui	s4_mint_leads_step_four
-677	677	Row 1 (a record not at its seat's path): "at the	s4_mint_leads_step_four
-678	678	Row 2 (equal master fingerprints, two letters): 	s4_mint_leads_step_four
-679	679	Row 3 (two different seeds, one letter): the lea	s4_mint_leads_step_four
-680	680	Rows 4 and 5 match no line here, so such a line 	s4_mint_leads_step_four
-682	685	Before the call**, Mint refuses when a Secondary	s4_secondary_date_mint_refusal
-687	687	Before Mint, "What Mint makes"** (at design/SPEC	s4_what_mint_makes
-688	688	Item 1 is, for each refuge in plane order, its n	s4_what_mint_makes
-689	689	In item 2, "Seat" is S4-7's seat name and "Held 	s4_what_mint_makes
-690	690	Item 3's Heir rows are the rows with Heir ticked	s4_what_mint_makes
-691	691	Item 4 reads "Mint makes one card (mr1) and the 	s4_what_mint_makes
-692	692	Item 5's Copy text follows items 1 to 4 as chang	s4_what_mint_makes
-693	693	The first-word checks (at design/SPEC_ui_refugiu	s4_what_mint_makes
-695	697	Minted, item 3 "Who can spend, and when"**	s4_minted_who_can_spend
-698	699	The refuge's kit-notes line, verbatim, e.g. `ref	s4_minted_who_can_spend
-700	700	Its `spending path <n>:` lines, verbatim.	s4_minted_who_can_spend
-701	703	Its `epoch move:` line, verbatim, if mr prints o	s4_minted_who_can_spend
-704	706	For each path of the refuge that lets an Heir sp	s4_minted_who_can_spend
-708	708	The reminder** is the wallet's (S3), not this en	NOT:S3 owns the reminder
-710	713	Who is who.** mr's lines name each seat by its r	s4p_who_is_who
-715	716	Under item 3**, once: W22's warning (U11), "Date	s4_minted_who_can_spend
-718	720	mr's warnings (S2's order warning, its time-lock	s4p_mr_warnings_shown
-724	726	§5.4** (dates come from the library). It stands.	NOT:no change; the preset rows stay green
-727	728	§10.2** (guardrails as shown). This entry adds n	NOT:no change; the preset rows stay green
+521	521	"This card needs <n> seats, and one card holds	s4_refuges_gate_order
+523	524	Items 2 to 8 and 12 also show in amber under the	s4_refuges_gate_order
+530	530	The seeds, in order:	s4_seed_letters
+531	532	For each person in step 2's row order who is on 	s4_seed_letters
+533	534	Then, for each person with an Emergency key path	s4_seed_letters
+536	536	One person's emergency seed serves every refuge 	s4_seed_letters
+540	540	After the intro, step 4 shows these parts in ord	s4_seed_letters
+541	541	One block per seed.** Each holds:	s4_seed_letters
+542	542	its title (body role, weight 600);	s4_seed_letters
+543	543	"Letter" and the pills A to P;	s4_seed_letters
+544	548	the help "Pick the letter of this seed phrase: t	s4_seed_letters
+550	550	Today's "Show the letter table" disclosure stand	s4_seed_letters
+552	555	**Letter defaults.** A seed that has no letter y	s4_seed_letters
+556	558	The seat blocks.** Today's seat blocks follow	s4p_seat_blocks
+559	559	Each block's first line is "<seat name> · seed <	s4p_seat_blocks
+560	562	A seat's name is its seed's title when that seed	s4p_seat_blocks
+563	564	Each seat's Spends line (hint role) is "Signs: <	s4p_seat_blocks
+565	567	The key-record text, the path line, Show details	s4p_seat_blocks
+569	572	The keyless path call** is today's call with S4-	s4p_keyless_path_call
+574	576	Key fields after a change** (today's rule	s4p_key_fields_after_change
+577	578	A seat's key field is kept while the seat's inde	s4p_key_fields_after_change
+579	579	Otherwise it is cleared with today's Cleared tex	s4p_key_fields_after_change
+580	580	Adding or removing a person clears every key fie	s4p_key_fields_after_change
+581	583	A change that keeps every seat's index, seed and	s4p_key_fields_after_change
+585	585	Inherited texts for this entry.** Each step numb	s4p_inherited_texts
+589	590	Seats** (U17, W75). Seats are numbered in order 	s4_seat_derivation
+591	591	The seed is the person's main seed, or their eme	s4_seat_derivation
+592	593	Its seat is the lowest seat of that seed that no	s4_seat_derivation
+595	597	So a seed fills one seat across refuges (seed A 	s4_seat_derivation
+599	600	A path's fragment** uses each person's seat `@s`	s4_templates
+601	602	L is `older(w)` for a wait only, `after(a)` for 	s4_templates
+603	603	With no lock, the fragment is the key part alone	s4_templates
+605	605	Path | Key part | Fragment with a lock |	s4_templates
+607	607	one person (k = 1, n = 1) or Primary heir, Secon	s4_templates
+608	608	Multisig, n ≥ 2 | `multi(k,@s1,…,@sn)` | `and_v(	s4_templates
+609	609	Decaying multisig | `thresh(k0,pk(@s1),s:pk(@s2)	s4_templates
+611	612	In the Decaying multisig, `sln:older(v)` is writ	s4_templates
+614	615	A refuge's template.** `wsh(P1)` for one path. F	s4_templates
+617	618	The shapes file.** It holds one block per refuge	s4_shapes_file
+619	619	`template <the template>`.	s4_shapes_file
+620	621	`slots none`. In Advanced, each refuge card adds	s4_shapes_file
+622	622	`delta-blocks 52560` when any path of the refuge	s4_shapes_file
+623	624	`delta-seconds 31536000` when any path has a Dat	s4_shapes_file
+625	626	No delta line when the refuge has no Not before:	s4_shapes_file
+627	627	`name <refuge name>`.	s4_shapes_file
+629	630	Each delta goes with the lock kind it moves. A t	s4_shapes_file
+632	632	The request** (`CreateRequest`, one `api::create	s4_request_fields
+633	635	`shapes` = the path of the file, written fresh f	s4_request_fields
+636	636	`template`, `template_preset` and `preset` are `	s4_request_fields
+637	644	`role` = one value per role of each person, in r	s4_request_fields
+645	645	`seat_map` = the letters, comma-separated, in se	s4_request_fields
+646	646	`heir_card` = today's values, one per person wit	s4_request_fields
+647	647	`keys.keys` = one `@<j>=<record>` per seat, as t	s4_request_fields
+648	648	`no_other_cards_on_these_paths` = true, as today	s4_request_fields
+649	649	`height` and `time` = the tip, as today.	s4_request_fields
+650	651	The consents: today's four (`same_seed`, `reorde	s4_hot_cold_consent
+652	652	Signs alone soon: the seed is on a path it can s	s4_hot_cold_consent
+653	653	A key of a quorum: the seed is on a Multisig wit	s4_hot_cold_consent
+654	654	Both may be one path (row S4-M03h).	s4_hot_cold_consent
+655	655	A Not before is never soon. mr's first receivabl	s4_hot_cold_consent
+656	658	`hot_cold_seed` is asked as today's consents are	s4_hot_cold_consent
+659	659	Its tick label, for the one seed that the rule a	s4_hot_cold_consent
+661	662	The example's Vault.** One refuge, "Vault", adde	s4_templates,s4_seat_derivation
+663	663	Multisig, Alice;	s4_templates,s4_seat_derivation
+664	664	Emergency key, Alice;	s4_templates,s4_seat_derivation
+665	665	Primary heir, Bob;	s4_templates,s4_seat_derivation
+666	666	Secondary heir, Carol.	s4_templates,s4_seat_derivation
+668	670	It derives seats B, F, G, P and, at tip 324,700,	s4_templates,s4_seat_derivation
+674	675	Mint, its job, its gate and its consents are tod	s4_request_fields
+677	677	Mint's leads.** Today's leads (at design/SPEC_ui	s4_mint_leads_step_four
+678	678	Row 1 (a record not at its seat's path): "at the	s4_mint_leads_step_four
+679	679	Row 2 (equal master fingerprints, two letters): 	s4_mint_leads_step_four
+680	680	Row 3 (two different seeds, one letter): the lea	s4_mint_leads_step_four
+681	681	Rows 4 and 5 match no line here, so such a line 	s4_mint_leads_step_four
+683	686	Before the call**, Mint refuses when a Secondary	s4_secondary_date_mint_refusal
+688	688	Before Mint, "What Mint makes"** (at design/SPEC	s4_what_mint_makes
+689	689	Item 1 is, for each refuge in plane order, its n	s4_what_mint_makes
+690	690	In item 2, "Seat" is S4-7's seat name and "Held 	s4_what_mint_makes
+691	691	Item 3's Heir rows are the rows with Heir ticked	s4_what_mint_makes
+692	692	Item 4 reads "Mint makes one card (mr1) and the 	s4_what_mint_makes
+693	693	Item 5's Copy text follows items 1 to 4 as chang	s4_what_mint_makes
+694	694	The first-word checks (at design/SPEC_ui_refugiu	s4_what_mint_makes
+696	698	Minted, item 3 "Who can spend, and when"**	s4_minted_who_can_spend
+699	700	The refuge's kit-notes line, verbatim, e.g. `ref	s4_minted_who_can_spend
+701	701	Its `spending path <n>:` lines, verbatim.	s4_minted_who_can_spend
+702	704	Its `epoch move:` line, verbatim, if mr prints o	s4_minted_who_can_spend
+705	707	For each path of the refuge that lets an Heir sp	s4_minted_who_can_spend
+709	709	The reminder** is the wallet's (S3), not this en	NOT:S3 owns the reminder
+711	714	Who is who.** mr's lines name each seat by its r	s4p_who_is_who
+716	717	Under item 3**, once: W22's warning (U11), "Date	s4_minted_who_can_spend
+719	721	mr's warnings (S2's order warning, its time-lock	s4p_mr_warnings_shown
+725	727	§5.4** (dates come from the library). It stands.	NOT:no change; the preset rows stay green
+728	729	§10.2** (guardrails as shown). This entry adds n	NOT:no change; the preset rows stay green
