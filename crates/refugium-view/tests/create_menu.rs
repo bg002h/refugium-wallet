@@ -1398,6 +1398,13 @@ fn s4p_people_rows() {
     assert_eq!(m.person_notices(b), Vec::<String>::new());
     assert_eq!(m.person_notices(c).len(), 1);
     assert!(m.person_notices(c)[0].starts_with("Two people are called \"Robert\" and \"robert\""));
+    // Step 2's page texts (S4-3), verbatim.
+    assert_eq!(
+        refugium_view::create::menu::BMO_PEOPLE_INSTRUCTION,
+        "Add each person who will hold a key, starting with yourself. Tick their roles and type their name."
+    );
+    assert_eq!(refugium_view::create::menu::ROLES_LABEL, "Roles");
+    assert_eq!(refugium_view::create::menu::ADD_PERSON, "Add a person");
     let _ = a;
 }
 
