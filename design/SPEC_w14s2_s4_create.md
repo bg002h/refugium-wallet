@@ -521,7 +521,7 @@ the bar's reason is the first that applies, in this order:
 13. "This card needs <n> seats, and one card holds at most 32: put fewer people on one refuge's spending paths, or remove a person at step 2." (n is S4-8's seat count, over 32; mr refuses a 33rd seat with "@32 is out of range: a card holds at most 32 keys", rows S4-M22 and S4-M22b; erratum S4-E1, the architect's plan-r1 ruling on plan review r1 I-5. Why: without it a request that passes every other item asks for every key at step 4 and is then refused at Mint with a text whose remedy is at step 3)
 
 Items 2 to 8 and 12 also show in amber under the item they name. Items 9, 10, 11 and 13 show at the top
-of the plane. Each is its own selectable block.
+of the plane. Item 1 shows only as the bar's reason (architect s4-build-choices-6 Q1). Each is its own selectable block.
 
 ## S4-7 Step 4: Seeds and keys (Build my own)
 
@@ -582,7 +582,7 @@ entry).
   changes include a name, an heir card mode, a refuge name, a lock value, keys needed,
   and adding or removing a path that adds or removes no seat.
 
-**Inherited texts for this entry.** Each step number below reads one more than today's text: the cleared-keys notice (at design/SPEC_ui_refugium_wallet.md:4634 "Cleared keys notice") says "at step 4" in both its texts, shows at steps 1, 2 and 3 (any change that clears a key field that held text, as S4-7 lists them) until step 4 is next opened, and names the seats by their S4-7 seat names; Mint's gate reason reads "Mint waits for your answer about other cards (step 4)."; a change at steps 1 to 4 clears a Minted card and a code 1 or 2 result (a key field edit included), and a change at step 4 keeps a result as today's step 3 does.
+**Inherited texts for this entry.** Each step number below reads one more than today's text: the cleared-keys notice (at design/SPEC_ui_refugium_wallet.md:4634 "Cleared keys notice") says "at step 4" in both its texts, shows at steps 1, 2 and 3 (any change that clears a key field that held text, as S4-7 lists them) until step 4 is next opened, and names the seats by their S4-7 seat names; Mint's gate reason reads "Mint waits for your answer about other cards (step 4)."; a change at steps 1 to 4 clears a Minted card and a code 1 or 2 result (a key field edit included), and a change at step 4 keeps a result as today's step 3 does. A seat a later change removes leaves the cleared-keys notice, and the notice goes when it names no seat (architect s4-build-choices-6 Q2).
 
 ## S4-8 The derivation: seats, templates, shapes file and request
 

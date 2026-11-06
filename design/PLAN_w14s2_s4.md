@@ -444,7 +444,9 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
   checks each path alone. Plan leg (architect s4-build-choices-5 Q3, owed-to-build): the model
   says where each item shows (S4-6): items 9, 10, 11 and 13 at the top of the plane, items 2 to 8
   and 12 under the refuge or path they name; item 11 at the top although it names a refuge.
-  Mutant: placement read from the item's refuge (item 11 under its refuge).
+  Mutant: placement read from the item's refuge (item 11 under its refuge). Plan leg (architect
+  s4-build-choices-6 Q1): with no refuge, item 1 names no refuge or path, is the bar's reason
+  and is not at the top (it shows only in the bar). Mutant (proved by it): item 1 at the top.
 - `s4p_page_intros_and_statuses` (S4-2 intros, Step 5's "steps 1 to 4", step 4 no gate, statuses).
   Expect step 2 and 3 intro texts verbatim; step 5 intro reads "steps 1 to 4"; rail statuses:
   step 1 done with a card, step 2 done while the people gate passes, step 3 while the refuges gate
@@ -492,7 +494,10 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
   `CreateApi`; Advanced to Guided leaves no Minted card and step 4's rail status Attention, and
   the same switch after a code 1 result leaves no result; the same card with no classic refuge
   stays Minted after the switch. Mutant (proved by it): `set_level` without its `changed(true)`;
-  `set_level` calling `changed(true)` always.
+  `set_level` calling `changed(true)` always. Plan leg (architect s4-build-choices-6 Q2,
+  owed-to-build, RED at f110193): the example with every key filled, Carol's seed given a new
+  letter (the notice names "Carol's seed"), then Carol's path removed (3 seats): no notice.
+  Mutant: the notice keeps a seat no longer on the card (it reads "key record of  at").
 
 ### G8: mr-gui pages (S4-4, S4-5 drawn)
 

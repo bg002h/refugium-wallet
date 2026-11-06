@@ -2310,3 +2310,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S4 build (next round, G6)
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-5.md` Q1-Q3, folded as its exact Edits 1-7
 - Owed: `set_refuge_classic` calls `plane_changed()` (RED leg, Edit 5; seen failing at 2603d3f); a model call giving each gate item's place (RED leg, Edit 4); the G7 leg of Edit 2 (proved by its two mutants), which also closes the open part of `s4-build-choices4-code`; the `checks.rs` doc comment above `GATE_HEIGHT` describes the height (Nit). Closed by the GREEN commit that makes the last of these legs green.
+
+## s4-build-choices6-code
+
+- Tier: S4 spec/plan (S4-6 item 1 placement, S4-7 cleared-keys notice; plan G5/G7 rows)
+- Status: owed-to-build
+- Owning phase: S4 build (next round, G7)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-6.md` Q1-Q2, folded as its exact Edits 1-5
+- Owed: `sync_menu_seats` drops seats no longer on the card from the notice and clears the notice when none is left (RED leg, Edit 4; seen failing at f110193); the item 1 leg of Edit 2 (proved by its mutant); the `at_top` doc comment says item 1 shows only in the bar (Nit). Closed by the GREEN commit that makes the last of these legs green.
