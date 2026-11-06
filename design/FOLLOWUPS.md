@@ -2401,10 +2401,26 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: `design/agent-reports/whole-diff-w14s2-s4-s1.md` N-1.
 - The comments above the mr-codec pin and the miniscript patch still say mnemonic-refugium master d954848b (PR 146) though the rev is now 93643997 (the patch rev ff4732e5 matches mr at 93643997). Update the comment text.
 
-## s4-build-choices15-refresh-clock-row
+## s4-build-r2-m1-gate-fn-name
 
-- Tier: S4 build (mr-gui Create `refresh`)
+- Tier: S4 build (refugium-view Create model)
 - Status: deferred-minor
 - Owning phase: S4 close (controller re-homes)
-- Source: `coordinator/design/agent-reports/architect-s4-build-choices-15.md` Q3
-- Owed: no row shows that mr-gui's Create `refresh` passes the wall clock to the model (`ctl.model.set_now(SystemClock.now())`): `create_round` reads `SystemClock` itself, so its harness cannot move the clock. The seam: `create_round`'s install takes a `refugium_node::node::Clock`, as `shell::install` takes a `MonotonicClock`; then a `create_round_behaviour` row moves that clock past a Not before date with step 5 open and reads Mint's reason (S4-9 "Step 3's gate at steps 4 and 5"), with the `set_now` call deleted as its mutant. Without the call, a session that crosses 00:00 UTC judges dates against the day the model was made. A date entered as tomorrow is then not refused once it is today, but its `after()` still derives, so no lock is dropped.
+- Source: `design/agent-reports/whole-diff-w14s2-s4-r2.md` M-1
+- Owed: `date_refusal_gate` returns the whole step 3 gate's reason, not only a date refusal; rename it (e.g. `step3_gate_off`) so its name says what it checks.
+
+## s4-build-r2-m2-secondary-heir-crossing-row
+
+- Tier: S4 build (refugium-view Create model tests)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-r2.md` M-2
+- Owed: no row moves the clock past a Secondary heir's earliest allowed date with step 4 or 5 open and reads Mint's and the path line's reason (the S4-6 Secondary heir date text); `rv_refused_lock_dropped` covers only a Multisig Not before date.
+
+## s4-build-choices15-refresh-clock-row
+
+- Tier: S4 build (mr-gui Create `refresh` and `start_mint`)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-15.md` Q3; `design/agent-reports/whole-diff-w14s2-s4-r2.md` I-1
+- Owed: the same seam must also cover `start_mint`, which calls `model.set_now(SystemClock.now())` before Mint is judged (r2 I-1: without it, a window left idle across 00:00 UTC at step 5 mints a Not before date that is already today, so its lock opens at once); its row deletes that call as its mutant. And no row shows that mr-gui's Create `refresh` passes the wall clock to the model (`ctl.model.set_now(SystemClock.now())`): `create_round` reads `SystemClock` itself, so its harness cannot move the clock. The seam: `create_round`'s install takes a `refugium_node::node::Clock`, as `shell::install` takes a `MonotonicClock`; then a `create_round_behaviour` row moves that clock past a Not before date with step 5 open and reads Mint's reason (S4-9 "Step 3's gate at steps 4 and 5"), with the `set_now` call deleted as its mutant. Without the call, a session that crosses 00:00 UTC judges dates against the day the model was made. A date entered as tomorrow is then not refused once it is today, but its `after()` still derives, so no lock is dropped.

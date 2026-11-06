@@ -581,6 +581,7 @@ fn start_mint(app: &AppWindow, c: &Shared, consent: Option<Consent>) {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
         let model = &mut ctl.model;
+        model.set_now(SystemClock.now());
         ctl.node.with(|n, _| match consent {
             Some(k) => model.begin_consent(k, n),
             None => model.begin_mint(n).map(Some),
