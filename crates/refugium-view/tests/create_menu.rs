@@ -3652,6 +3652,45 @@ fn s4_minted_who_can_spend() {
     };
     assert!(sentence.ends_with(tail), "{sentence}");
     assert_eq!(w.iter().filter(|l| l.contains("can spend from")).count(), 1);
+    // Plan leg (architect s4-build-choices-7 Q1): one W84 sentence per Heir per refuge, in
+    // step 2's order, not one per path. Alice alone, then 1 of Alice and Carol at 70000,
+    // 1 of Alice and Bob at 70000, 1 of Alice and Carol at 71000.
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Heir]);
+    let c = person(&mut m, "Carol", &[Role::Heir]);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a], PathKind::Multisig);
+    for (who, nb) in [(c, "70000"), (b, "70000"), (c, "71000")] {
+        let p = add_path(&mut m, v, &[a, who], PathKind::Multisig);
+        m.set_path_keys(p, 1);
+        m.set_nb_on(p, true);
+        m.set_nb_mode(p, NbMode::Blocks);
+        m.set_field(p, Field::NotBefore, nb);
+        assert_eq!(m.field_refusal(p, Field::NotBefore), None);
+    }
+    // One record per seed (a seed held at two seats takes one key record family).
+    const W: [&str; 7] = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"];
+    let seeds = m.build_seeds();
+    for (s, sd) in m.seat_seeds().iter().enumerate() {
+        let k = seeds.iter().position(|x| x == sd).unwrap();
+        assert!(!m.edit_key(s, menu_records::record(W[k], s as u32)));
+    }
+    m.set_sibling_tick(true);
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true);
+    }
+    mint_now(&mut m, &RealApi);
+    let ws = m.minted().expect("Minted").who_can_spend.clone();
+    let sentences: Vec<&String> = ws.iter().filter(|l| l.contains("can spend from")).collect();
+    assert_eq!(sentences.len(), 2, "{ws:?}");
+    assert!(
+        sentences[0].starts_with("Bob can spend from Vault alone"),
+        "{ws:?}"
+    );
+    assert!(
+        sentences[1].starts_with("Carol can spend from Vault alone"),
+        "{ws:?}"
+    );
 }
 
 #[test]
@@ -3712,13 +3751,15 @@ fn s4p_mr_warnings_shown() {
         .iter()
         .find(|t| t.contains("can never spend it or take it back"))
         .unwrap_or_else(|| panic!("W-LOUD not shown: {shown:?}"));
-    assert!(loud.starts_with("warning: refuge 1 \"Middle\" has no seat of creator creator's"));
+    // S4-M16's line in full, once among the card's warnings, and a line of mr's panel.
+    const WLOUD: &str = "warning: refuge 1 \"Middle\" has no seat of creator creator's, and no spending path of it has only seeds creator can regrow from a plate in creator's kit: once it is funded, creator can never spend it or take it back";
+    assert_eq!(loud, WLOUD);
+    assert_eq!(
+        shown.iter().filter(|t| t.as_str() == WLOUD).count(),
+        1,
+        "{shown:?}"
+    );
     assert!(panel_lines(&m).contains(loud), "verbatim");
-    let seam: Vec<String> = refugium_view::create::menu::mint::warnings(&m.minted().unwrap().panel)
-        .iter()
-        .map(|w| w.text.clone())
-        .collect();
-    assert_eq!(seam, shown, "the seam gives the lines the card shows");
     // The alone line (row S4-M10), constructed: mr prints it when one person holds two
     // seeds of one multi-key path, which the menu cannot build.
     const ALONE: &str = "spending path 1 of refuge 0 \"Vault\" needs 2 keys, yet creator alone can spend it: creator holds seeds B and F";

@@ -2322,7 +2322,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-choices7-code
 
 - Tier: S4 spec/plan (S4-7 result clearing, S4-9 pre-call refusal and W84; plan G7 rows)
-- Status: owed-to-build
+- Status: closed (GREEN legs)
 - Owning phase: S4 build (next round, before G8)
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-7.md` Q1-Q2, folded as its exact Edits 1-8
 - Owed (tests only; no production code): the W84 leg of Edit 6 with its mutant seen failing; in `s4p_mr_warnings_shown` the assert comparing `menu::mint::warnings` with the card removed and the W-LOUD prefix check replaced by S4-M16's full line, once (Edit 7), with the "drops mr warnings" mutant seen failing. Closed by the commit that makes both legs green.
