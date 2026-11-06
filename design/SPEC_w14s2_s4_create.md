@@ -286,7 +286,7 @@ When the chosen pill becomes disabled (a change of ticks), it is no longer chose
 ### The types
 
 There are five types (the brief), in this order, as pills. Each type's info button (W41)
-opens its text below the pills (PROVISIONAL, Q10). Each pill is enabled or disabled by
+opens its text below the pills (PROVISIONAL, Q10): after each pill, a quiet button "About", spoken "About <type>" and enabled whatever its pill, shows that type's info text alone directly under the pill row; a second press hides it, and another type's button shows that type's text in its place (architect s4-build-choices-11 Q2). Each pill is enabled or disabled by
 the people ticked, and a disabled pill shows its reason under the pills, spoken as its
 description.
 
@@ -1329,8 +1329,8 @@ because the item it names does not exist:
 | s4_mint_leads_step_four | S4-9: rows 1 to 3's leads as this entry reads them, each with "Correct it at step 4, then press Mint again."; a row 4 or row 5 line gets §4.1.1's reason |
 | s4_what_mint_makes | S4-9: before Mint, with row S4-M15d's setup (Alice Creator, Bob Co-signer and Heir, Carol Executor keeping Bob's card; one refuge "Vault": Multisig of Alice and Bob, Emergency key of Alice at 61,215 blocks, Primary heir Bob at 26,280 blocks; letters B, M, F): item 1 "Vault", then "Spending path 1: Multisig: Alice and Bob together, any time", "Spending path 2: Emergency key: Alice's emergency key alone, 61,215 blocks (about 382 days) after each deposit", "Spending path 3: Primary heir: Bob alone, 26,280 blocks (about 164 days) after each deposit"; item 2's seats "Alice's seed" (B, Alice), "Bob's seed, key 1" (M, Bob), "Alice's emergency key" (F, Alice), "Bob's seed, key 2" (M, Bob), never "Bob, Bob"; item 3 "Bob's card: kept by Carol"; item 4 "…, one kit per role: 4 kits." (3 rows, 4 roles, mr's 4 kits); the ticks "Seed B (Alice)", "Seed M (Bob)", "Seed F (Alice)", in that order; Copy's text; with only the Creator row and one path, "1 kit." |
 | s4_minted_who_can_spend | S4-9: mr's refuge, path and epoch move lines verbatim, the W84 sentence (for a Secondary heir; for a Multisig needing 1 key of the Creator and an heir with only a Not before; none for a Primary heir without a Not before), W22's line (mr fixture output from row S4-M01's command) |
-| mr-gui s4_plane_on_screen | S4-4: bands, refuge card, path rows drawn |
-| mr-gui s4_editor_on_screen | S4-5: the editor's parts in order; a Secondary heir's Not before box drawn ticked and disabled, still ticked after a press, and its hint (the not-allowed cursor is not read by Slint's testing backend, so no row checks it; architect s4-build-choices-8 Q1) |
+| mr-gui s4_plane_on_screen | S4-4: bands, refuge card, path rows drawn; "1" then "2" typed in the focused "Refuge name" field both land (architect s4-build-choices-11 Q1) |
+| mr-gui s4_editor_on_screen | S4-5: the editor's parts in order; a Secondary heir's Not before box drawn ticked and disabled, still ticked after a press, and its hint (the not-allowed cursor is not read by Slint's testing backend, so no row checks it; architect s4-build-choices-8 Q1); "1" then "2" typed in the focused wait field both land; the picker's five "About <type>" buttons, each showing its type's info text alone; the Not before field labelled "Not before (date)" under Date (UTC) (architect s4-build-choices-11 Q1, Q2) |
 
 ## S4-13 Build impact (each gets a FOLLOWUPS `owed-to-build` line)
 

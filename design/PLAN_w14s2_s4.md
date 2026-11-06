@@ -554,6 +554,36 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
   still checked after its default action. RED: `the screen does not show "People: Creator"`. The
   not-allowed cursor is not read (the testing backend has no cursor getter). Mutants: two parts
   swapped; the box enabled.
+- Plane legs (architect s4-build-choices-11 Q1, Q2, owed-to-build; FOLLOWUPS
+  `s4-build-choices11-code`). Focus: a helper Tabs until the one visible focus ring
+  (`common::focus_rings`) encloses the `TextInput` labelled with the field's label, presses "1"
+  then "2" (`common::press`), and asserts the field's accessible value is "12" with the message
+  `typing in "<label>" lost the focus`. Tab focus selects the field's text, so "12" replaces it;
+  the twin gets the two texts the field sends, "1" then "12". `s4_plane_on_screen` runs it on
+  "Refuge name" after Everyday's press (twin `set_refuge_name(r, ..)`); `s4_editor_on_screen`
+  on Everyday's open editor after its `in_order` check, once its "Wait after each deposit"
+  checkbox is pressed by its default action (twin `set_wait_on(p, true)`; Everyday has no
+  wait), on "Wait after each deposit (number)" (twin `set_field(p, Field::Wait, ..)`). RED at
+  2847b5d (architect scratch run): the value is "1" on both fields and the ring is gone after the
+  first key. Fix: the bands reach the page as one `VecModel` the controller holds, set once at
+  install as `people` is, and synced by a `sync_bands` as `sync_people` syncs step 2's rows:
+  bands by index (offers kept), refuges by id (paths, warnings and the picker's people and kinds
+  kept), paths by id (parts kept), parts by kind and id (pills kept). Mutants, each seen failing
+  in the architect's scratch run: the refuges not kept (both fields "1"); the parts not kept
+  (the wait field "1").
+  Info buttons (S4-5 "The types"): in the picker opened from the Vault's "Add the first spending
+  path" with Heir 1 ticked, before the "Secondary heir" pill is pressed: "About <label>" shown
+  for each `PathKind::ALL` label (RED: `the screen does not show "About Primary heir"`), and
+  none of the five `PathKind::info()` texts; "About Secondary heir" pressed: its info text shown
+  and the other four not; "About Multisig": its text, and Secondary heir's not; "About Emergency
+  key" (its pill disabled): its text; pressed again: none of the five. The text comes from a
+  `CrPickKind.info` set from `PathKind::info()`; which one shows is `MenuPicker`'s own state, so
+  it closes with the picker. Mutants: the text of kind `k + 1`; a press that leaves the other
+  text shown; the button disabled with its pill.
+  Field label: once the Secondary heir path's "Date (UTC)" pill is pressed (twin
+  `set_nb_mode(s, NbMode::Date)`), "Not before (date)" is shown and "Not before (number)" is
+  not. The label comes from a `CrEdPart.field-label` set in `editor_parts`: "<label> (number)",
+  or "Not before (date)" under Date (UTC). Mutant: "(number)" kept under Date (UTC).
 - `s4p_seeds_on_screen` (architect s4-build-choices-9 Q1): two seeds, built on the screen as
   `s4_editor_on_screen` builds its Secondary heir path (Heir 1 added and its Heir box pressed at
   step 2; Everyday by `press-offer(0)`; the Vault's Secondary heir path for Heir 1 through the
@@ -581,7 +611,15 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
   it: the box sends its row's id, its index in `Role::ALL` and `!selected`; a role index
   outside 0 to 3 changes nothing. Step 2's texts reach the page as bridge properties set from
   the menu consts, as `people-instruction` and `add-person-label` are: `roles-label` from
-  `menu::ROLES_LABEL` (architect s4-build-choices-10 Q1).
+  `menu::ROLES_LABEL` (architect s4-build-choices-10 Q1). Step 3's callbacks keep the
+  builder's forms (architect s4-build-choices-11 Q2): rows by their ids, offers, bands and kinds
+  by their index in `Offer::ALL`, `Band::ALL` and `PathKind::ALL`, `open-path-editor(k, j)` from
+  1; a coded int outside its range changes nothing (`set-path-keys`' 0 at first or 1 after the
+  wait, `set-path-unit`'s 0 blocks or 1 days, `set-nb-mode`'s 0 blocks or 1 date,
+  `set-path-field`'s 0 to 2). Its texts reach the page as bridge properties: `axis-above`, `axis-below` and
+  `w22-warning` from the menu consts, `cap-reason` and `plane-notices` from the model. The Keys
+  stepper is a "−" and a "+" quiet button spoken "Fewer keys" and "More keys"; the path rows'
+  "Edit" and "Remove" have no spoken name (FOLLOWUPS `s4-build-choices11-a11y`).
 - `s4_plane_on_screen`: "Remove refuge" is found by its spoken name, `remove_refuge_spoken`
   ("Remove Everyday"), not by "Remove refuge" (architect s4-build-choices-8 Q1).
 

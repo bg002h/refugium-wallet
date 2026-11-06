@@ -101,7 +101,7 @@
 279	279	No person is ticked and no pill is chosen when t	s4p_picker_parts,s4_plane_bands_and_offers
 281	282	"Add this path" is disabled until a type pill is	s4p_picker_parts
 284	284	When the chosen pill becomes disabled (a change 	s4_picker_type_gating
-288	291	There are five types (the brief), in this order,	s4_picker_type_gating
+288	291	There are five types (the brief), in this order,	s4_picker_type_gating,s4_editor_on_screen
 293	293	Pill | Enabled when | Disabled reason |	s4_picker_type_gating
 295	295	Primary heir | exactly one person is ticked and 	s4_picker_type_gating
 296	296	Secondary heir | as Primary heir | as Primary he	s4_picker_type_gating

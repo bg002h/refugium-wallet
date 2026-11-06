@@ -2342,3 +2342,19 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S4 build (round m or next; before GREEN G8)
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-9.md` Q1-Q2, folded as its exact Edits 1-5
 - Owed: `cargo clippy --locked --workspace --all-targets -- -D warnings` seen exiting 0 (at bfb7971 it failed, `missing documentation for a constant` at menu/mod.rs:65; round m's d9b4c4b moved `BMO_INTRO_2`'s doc comment back); `s4p_people_on_screen` given Edit 1's page legs with its five mutants seen failing; `s4p_seeds_on_screen` rewritten as Edit 2 (RED seen at the line Edit 2 gives, then GREEN with the seeds page, its four mutants seen failing); the seed pills drawn as `Pill`s labelled with the letter alone, `spoken` empty, the refusal as `reason`. Closed by GREEN G8.
+
+## s4-build-choices11-code
+
+- Tier: S4 plan G8 rows; mr-gui plane page
+- Status: owed-to-build
+- Owning phase: S4 build (round o or next; before GREEN G8)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-11.md` Q1-Q2, folded as its exact Edits 1-7
+- Owed: `sync_bands` in place of the fresh `bands` model per redraw, with the plan's focus legs in `s4_plane_on_screen` and `s4_editor_on_screen` (RED "1" for "12", then GREEN, two mutants seen failing); the picker's "About <type>" buttons and their leg (RED `the screen does not show "About Primary heir"`, three mutants); `CrEdPart.field-label` with "Not before (date)" under Date (UTC) and its leg; the step 3 callbacks' coded ints outside their range changing nothing (`set-path-keys`, `set-path-unit`, `set-path-field`, `set-nb-mode`; unreachable from the page, so no row). Closed by GREEN G8.
+
+## s4-build-choices11-a11y
+
+- Tier: mr-gui plane page, spoken names
+- Status: parked
+- Owning phase: the S4 accessibility walk (after GREEN G8)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-11.md` Q2
+- Owed: Tab reaches each path row's "Edit" and "Remove" and each Keys stepper's buttons by a name that does not say which path or which stepper: two refuges' paths read "Edit", "Remove" alike, and a Decaying multisig's two steppers both read "Fewer keys", "More keys". Proposal to rule then: spoken "Edit spending path <j> of <refuge name>" and "Remove spending path <j> of <refuge name>" (S4-6 item 8's phrasing), and "Fewer keys at first" / "More keys after the wait" on a Decaying multisig.
