@@ -29,9 +29,10 @@ use crate::node_screen::NodeHandle;
 use crate::round_fields::panel_view;
 use crate::ui::RoundBridge;
 use crate::ui::{
-    AppWindow, CrBand, CrCardLine, CrEdPart, CrOffer, CrPathRow, CrPickKind, CrPickPerson, CrPicker, CrRefuge, CrChoice, CrConsent, CrFirstWord, CrGlanceRow, CrKit, CrLetter,
-    CrPerson, CrPreset, CrRail, CrRow, CrSeat, CrSeedBlock, CrSeedChoice, CrSummaryRow, CrTile, CrWarning,
-    CreateBridge, PanelView,
+    AppWindow, CrBand, CrCardLine, CrChoice, CrConsent, CrEdPart, CrFirstWord, CrGlanceRow, CrKit,
+    CrLetter, CrOffer, CrPathRow, CrPerson, CrPickKind, CrPickPerson, CrPicker, CrPreset, CrRail,
+    CrRefuge, CrRow, CrSeat, CrSeedBlock, CrSeedChoice, CrSummaryRefuge, CrSummaryRow, CrTile,
+    CrWarning, CreateBridge, PanelView,
 };
 use crate::{diag, worker};
 
@@ -257,7 +258,9 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
             redraw(&w, &c);
             return;
         }
-        let role = usize::try_from(role).ok().and_then(|i| Role::ALL.get(i).copied());
+        let role = usize::try_from(role)
+            .ok()
+            .and_then(|i| Role::ALL.get(i).copied());
         if let (Some(id), Some(role)) = (row_id(id), role) {
             c.borrow_mut().model.tick_role(id, role, on);
         }
@@ -829,7 +832,13 @@ fn pills(items: &[(&str, &str, bool)]) -> ModelRc<CrChoice> {
 /// A path's editor parts, in the model's order (S4-5 "The path editor").
 fn editor_parts(model: &CreateModel, p: PathId) -> Vec<CrEdPart> {
     let decaying = model.path_kind(p) == Some(PathKind::Decaying);
-    let field = |f: Field| (model.field_text(p, f), model.field_refusal(p, f), model.field_hint(p, f));
+    let field = |f: Field| {
+        (
+            model.field_text(p, f),
+            model.field_refusal(p, f),
+            model.field_hint(p, f),
+        )
+    };
     let mut v = Vec::new();
     for part in model.editor_parts(p) {
         let base = CrEdPart::default();
@@ -918,8 +927,15 @@ fn editor_parts(model: &CreateModel, p: PathId) -> Vec<CrEdPart> {
                     label: "Not before".into(),
                     on: model.nb_on(p),
                     enabled: !model.nb_locked(p),
-                    note: if model.nb_locked(p) { path::NB_LOCKED_HINT.into() } else { SharedString::default() },
-                    pills: pills(&[("Blocks after Mint", "blocks", !date), ("Date (UTC)", "date", date)]),
+                    note: if model.nb_locked(p) {
+                        path::NB_LOCKED_HINT.into()
+                    } else {
+                        SharedString::default()
+                    },
+                    pills: pills(&[
+                        ("Blocks after Mint", "blocks", !date),
+                        ("Date (UTC)", "date", date),
+                    ]),
                     text: text.into(),
                     refusal: refusal.unwrap_or_default().into(),
                     hint: hint.unwrap_or_default().into(),
@@ -1010,7 +1026,10 @@ fn bands(model: &CreateModel) -> Vec<CrBand> {
                         .collect();
                     CrRefuge {
                         id: id_i32(r.0),
-                        index: id_i32(u32::try_from(order.iter().position(|x| *x == r).map_or(0, |i| i + 1)).unwrap_or(0)),
+                        index: id_i32(
+                            u32::try_from(order.iter().position(|x| *x == r).map_or(0, |i| i + 1))
+                                .unwrap_or(0),
+                        ),
                         name: model.refuge_name(r).into(),
                         name_refusal: model.refuge_name_refusal(r).unwrap_or_default().into(),
                         paths: ModelRc::new(VecModel::from(paths)),
@@ -1102,7 +1121,11 @@ fn wire_plane(app: &AppWindow, ctl: &Shared) {
             let path = usize::try_from(k - 1)
                 .ok()
                 .and_then(|k| m.refuges().get(k).copied())
-                .and_then(|r| m.paths(r).get(usize::try_from(j - 1).unwrap_or(usize::MAX)).copied());
+                .and_then(|r| {
+                    m.paths(r)
+                        .get(usize::try_from(j - 1).unwrap_or(usize::MAX))
+                        .copied()
+                });
             if let Some(p) = path {
                 m.open_editor(p);
             }
@@ -1111,7 +1134,9 @@ fn wire_plane(app: &AppWindow, ctl: &Shared) {
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_set_seed_letter(move |k, l| {
         act(&w, &c, |m| {
-            let seed = usize::try_from(k - 1).ok().and_then(|k| m.build_seeds().get(k).copied());
+            let seed = usize::try_from(k - 1)
+                .ok()
+                .and_then(|k| m.build_seeds().get(k).copied());
             if let (Some(s), Some(l)) = (seed, l.chars().next()) {
                 m.set_seed_letter(s, l);
             }
@@ -1158,7 +1183,14 @@ fn wire_plane(app: &AppWindow, ctl: &Shared) {
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_set_nb_mode(move |p, mode| {
         act(&w, &c, |m| {
-            m.set_nb_mode(path_id(p), if mode == 1 { NbMode::Date } else { NbMode::Blocks });
+            m.set_nb_mode(
+                path_id(p),
+                if mode == 1 {
+                    NbMode::Date
+                } else {
+                    NbMode::Blocks
+                },
+            );
         });
     });
 }
@@ -1640,6 +1672,15 @@ fn refresh(app: &AppWindow, c: &Shared) {
             })
             .collect();
         b.set_summary_lines(ModelRc::new(VecModel::from(lines)));
+        let refuges: Vec<CrSummaryRefuge> = summary
+            .refuges
+            .into_iter()
+            .map(|rf| CrSummaryRefuge {
+                name: rf.name.into(),
+                rows: strings_of(rf.rows),
+            })
+            .collect();
+        b.set_summary_refuges(ModelRc::new(VecModel::from(refuges)));
         let rows: Vec<CrSummaryRow> = summary
             .rows
             .into_iter()

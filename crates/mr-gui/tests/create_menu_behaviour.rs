@@ -17,9 +17,9 @@ use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock, Network, Node, SystemClock};
 use refugium_view::create::menu::path::{EDITOR_PEOPLE_HINT, NB_LOCKED_HINT, PathId, PathKind};
+use refugium_view::create::menu::seeds::LETTERS;
 use refugium_view::create::menu::{self, Band, Offer};
 use refugium_view::create::{ADD_PARTICIPANT, HEIR_MODE_LABEL, PEOPLE_INSTRUCTION};
-use refugium_view::create::menu::seeds::LETTERS;
 use refugium_view::create::{CreateModel, HeirCard, OPEN_LINE, Role};
 use refugium_view::fixtures;
 use serde_json::json;
@@ -282,13 +282,19 @@ fn s4p_people_on_screen() {
     // "Add a person" adds a row with no role: its title, the gate in the bar, its notice.
     click(&app, menu::ADD_PERSON, 0);
     let new = m.add_person();
-    let reason = m.people_gate().reason.expect("a row with no role holds the gate");
+    let reason = m
+        .people_gate()
+        .reason
+        .expect("a row with no role holds the gate");
     let mut want = vec![m.person_title(new)];
     want.extend(m.person_notices(new));
     all_shown(&app, &want);
     assert_eq!(b.get_bar_reason().as_str(), reason);
     for role in Role::ALL {
-        assert_eq!(by_role(&app, role.label(), AccessibleRole::Checkbox).len(), 2);
+        assert_eq!(
+            by_role(&app, role.label(), AccessibleRole::Checkbox).len(),
+            2
+        );
     }
     // The new row's Heir box, pressed: its title, its heir card choice, no gate.
     role_box(&app, Role::Heir, 1).invoke_accessible_default_action();
@@ -309,7 +315,10 @@ fn s4p_people_on_screen() {
         .unwrap();
     click(&app, &open.label, 0);
     m.set_person_heir_card(new, HeirCard::Open);
-    assert_eq!(by_label(&app, &open.label).accessible_item_selected(), Some(true));
+    assert_eq!(
+        by_label(&app, &open.label).accessible_item_selected(),
+        Some(true)
+    );
     all_shown(&app, &[OPEN_LINE.into()]);
     // A name typed in its Name field: the title is the name.
     let names = by_role(&app, "Name", AccessibleRole::TextInput);
@@ -323,7 +332,10 @@ fn s4p_people_on_screen() {
     click(&app, "Remove Dana", 0);
     m.remove_person(new);
     assert!(!has_label(&app, "Dana"));
-    assert_eq!(by_role(&app, Role::Heir.label(), AccessibleRole::Checkbox).len(), 1);
+    assert_eq!(
+        by_role(&app, Role::Heir.label(), AccessibleRole::Checkbox).len(),
+        1
+    );
     assert_eq!(
         b.get_bar_reason().as_str(),
         m.people_gate().reason.unwrap_or_default()
@@ -341,7 +353,10 @@ fn seeds_drawn(app: &AppWindow, m: &CreateModel, node: &Node) {
     assert_eq!(count(app, "Letter"), seeds.len());
     assert_eq!(count(app, m.seed_letter_help()), seeds.len());
     let tops: Vec<f32> = titles.iter().map(|t| top(app, t)).collect();
-    assert!(tops.windows(2).all(|w| w[0] < w[1]), "seed blocks out of order");
+    assert!(
+        tops.windows(2).all(|w| w[0] < w[1]),
+        "seed blocks out of order"
+    );
     assert_eq!(count(app, "Show the letter table"), 1);
     let d = top(app, "Show the letter table");
     assert!(tops[0] < d && tops.get(1).is_none_or(|t| d < *t));
@@ -350,7 +365,11 @@ fn seeds_drawn(app: &AppWindow, m: &CreateModel, node: &Node) {
         assert_eq!(pills.len(), seeds.len(), "pills labelled {l}");
         for (s, p) in seeds.iter().zip(&pills) {
             let why = m.seed_letter_refusal(*s, l);
-            assert_eq!(p.accessible_item_selected(), Some(m.seed_letter(*s) == Some(l)), "{l}");
+            assert_eq!(
+                p.accessible_item_selected(),
+                Some(m.seed_letter(*s) == Some(l)),
+                "{l}"
+            );
             assert_eq!(p.accessible_enabled(), Some(why.is_none()), "{l}");
             assert_eq!(
                 p.accessible_description().unwrap_or_default().as_str(),
@@ -372,7 +391,10 @@ fn s4p_seeds_on_screen() {
     let sc = script();
     let app = open_bmo(&sc);
     let b = app.global::<CreateBridge>();
-    let node = Node::new(Network::signet(), std::path::PathBuf::from("/nonexistent/.cookie"));
+    let node = Node::new(
+        Network::signet(),
+        std::path::PathBuf::from("/nonexistent/.cookie"),
+    );
     let mut m = twin();
     // Two seeds: the Creator's (Everyday) and Heir 1's (a Secondary heir path in the Vault).
     assert!(b.invoke_open_step(2));

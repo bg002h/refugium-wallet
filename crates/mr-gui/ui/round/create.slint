@@ -57,6 +57,13 @@ export struct CrSeedBlock {
     help: string,
 }
 
+// One refuge of a Build my own "What Mint makes" (S4-9): its name and one
+// row per spending path.
+export struct CrSummaryRefuge {
+    name: string,
+    rows: [string],
+}
+
 // One row of "Your setup at a glance" (D24-E23, P-18c).
 export struct CrGlanceRow {
     seat: string,
@@ -383,6 +390,7 @@ export global CreateBridge {
     in property <bool> summary-shown;
     in property <string> summary-preset;
     in property <[CrCardLine]> summary-lines;
+    in property <[CrSummaryRefuge]> summary-refuges;
     in property <[CrSummaryRow]> summary-rows;
     in property <[string]> summary-heirs;
     in property <string> summary-kits;
@@ -1608,7 +1616,18 @@ component MintSummaryCard inherits Rectangle {
         padding: 20px;
         spacing: 12px;
         SectionTitle { text: "What Mint makes"; }
-        RowTitle { text: CreateBridge.summary-preset; }
+        if CreateBridge.summary-preset != "": RowTitle { text: CreateBridge.summary-preset; }
+        for rf in CreateBridge.summary-refuges: VerticalLayout {
+            spacing: 6px;
+            RowTitle { text: rf.name; }
+            for l in rf.rows: Text {
+                text: l;
+                font-family: Theme.body;
+                font-size: Theme.body-min;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+        }
         VerticalLayout {
             spacing: 8px;
             for l in CreateBridge.summary-lines: HorizontalLayout {

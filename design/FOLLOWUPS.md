@@ -2338,7 +2338,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-choices9-code
 
 - Tier: S4 plan G8 rows; refugium-view doc comment; mr-gui people and seeds pages
-- Status: owed-to-build
+- Status: closed (GREEN G8 Mint page; clippy exit 0)
 - Owning phase: S4 build (round m or next; before GREEN G8)
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-9.md` Q1-Q2, folded as its exact Edits 1-5
 - Owed: `cargo clippy --locked --workspace --all-targets -- -D warnings` seen exiting 0 (at bfb7971 it failed, `missing documentation for a constant` at menu/mod.rs:65; round m's d9b4c4b moved `BMO_INTRO_2`'s doc comment back); `s4p_people_on_screen` given Edit 1's page legs with its five mutants seen failing; `s4p_seeds_on_screen` rewritten as Edit 2 (RED seen at the line Edit 2 gives, then GREEN with the seeds page, its four mutants seen failing); the seed pills drawn as `Pill`s labelled with the letter alone, `spoken` empty, the refusal as `reason`. Closed by GREEN G8.
