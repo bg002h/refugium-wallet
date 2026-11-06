@@ -1850,7 +1850,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-i6
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G3c)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-6), folded as its exact fix text
 - Default refuge names can collide after a removal. Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
@@ -1866,7 +1866,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-i8
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G5)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-8), folded as its exact fix text
 - Gate item 7 names one "<row title>" for a path that can let several heirs spend alone. Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
@@ -1946,7 +1946,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r4-i2
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G5)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (I-2), folded as the architect's exact fix text (coordinator `agent-reports/architect-s4-r4.md` E5-E7)
 - Two refuges equal but for the name (e.g. the Everyday offer pressed twice) reached mr's "shapes 0 and 1 are equal" at Mint. Step 3's gate item 11 now stops them. RED row: `s4_refuges_gate_order` item 11 (the Everyday offer pressed twice; not with slot tables none and classic), with mr row S4-M20; its GREEN commit closes this line.
@@ -1954,7 +1954,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r4-i3
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G5)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (I-3, design question), ruled and folded as the architect's exact fix text (coordinator `agent-reports/architect-s4-r4.md` Q3, E5-E7)
 - A Decaying multisig over mr's 4,096-path work limit was refused only at Mint, after n keys were pasted. Step 3's gate item 12 now runs mr-codec's own `cost::path_limit` on each template, keyless. RED row: `s4_refuges_gate_order` item 12 (10 people at the default and 8 needing 8 then 1 refused; 9 at the default not; agreement with `mr create` over n = 2 to 12, every k0 and k1, and two Decaying paths in one refuge), with mr row S4-M21; its GREEN commit closes this line.
@@ -2010,7 +2010,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-spec-ui-8-3
 
 - Tier: S4 build (`design/PLAN_w14s2_s4.md`)
-- Status: owed-to-build
+- Status: closed (G1 GREEN and G9)
 - Owning phase: S4 build
 - Source: `design/SPEC_w14s2_s4_create.md` S4-13 item 1.
 - SPEC_ui §8.3 table row 1's intro is replaced with S4-1's text in the GREEN of plan group G1 (`create_round::create_texts_are_the_specs` reads it), and the pointer line to S4 is added in G9 with the 16 SPEC_ui cites past §8.3's title moved by 2 (plan G1 paragraph). Closed by G9 GREEN.
@@ -2018,7 +2018,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-pin-bump
 
 - Tier: S4 build (`design/PLAN_w14s2_s4.md`)
-- Status: owed-to-build
+- Status: closed (S0 commit; G9 gate green)
 - Owning phase: S4 build
 - Source: `design/SPEC_w14s2_s4_create.md` S4-13 item 2.
 - The mr-codec pin moves to 93643997723a42eff286ae28d7022a8ab4c6cee2 or later (plan step S0); the spec gate is re-run against it in S1 and G9. Closed by the S0 commit once G9's gate is green.
@@ -2026,7 +2026,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-toolkit-manual-none
 
 - Tier: S4 build (`design/PLAN_w14s2_s4.md`)
-- Status: owed-to-build
+- Status: closed (G9 gate green)
 - Owning phase: S4 build
 - Source: `design/SPEC_w14s2_s4_create.md` S4-13 item 3.
 - No toolkit manual change: the build prints no new `mr` or `md-cli` flag or text. The plan gate greps the manual for the W-LOUD line and `--hot-cold-seed`. Closed by G9 GREEN if the grep holds and no `mr`/`md-cli` text changed.
@@ -2330,7 +2330,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-choices8-code
 
 - Tier: S4 plan G3b and G8 rows; refugium-view constants
-- Status: owed-to-build
+- Status: closed (GREEN G8)
 - Owning phase: S4 build (round l or next; before GREEN of the people page)
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-8.md` Q1, folded as its exact Edits 1-5
 - Owed: production code `menu::BMO_PEOPLE_INSTRUCTION`, `menu::ROLES_LABEL`, `menu::ADD_PERSON` with Edit 1's leg (RED E0425, then GREEN, its mutant seen failing); the stub `CreateBridge.tick-role(int, int, bool)`; `s4p_people_on_screen` and `s4_editor_on_screen` rewritten and `s4_plane_on_screen`'s "Remove refuge" replaced by its spoken name, as Edit 2, each RED seen at the line Edit 2 gives; `all_shown` refusing an empty text. Closed by the commit that makes Edit 1's leg green and, for the gui rows, by GREEN G8.
