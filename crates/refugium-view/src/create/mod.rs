@@ -150,6 +150,8 @@ pub enum Consent {
     LockupSlot,
     /// `lockup_no_window`.
     LockupNoWindow,
+    /// `hot_cold_seed` (Build my own, S4-8).
+    HotColdSeed,
 }
 
 impl Consent {
@@ -169,12 +171,22 @@ impl Consent {
             Consent::ReorderSlot => "--reorder-slot",
             Consent::LockupSlot => "--lockup-slot",
             Consent::LockupNoWindow => "--lockup-no-window",
+            Consent::HotColdSeed => "--hot-cold-seed",
         }
     }
 
+    /// The five, in the request's order.
+    pub const EVERY: [Consent; 5] = [
+        Consent::SameSeed,
+        Consent::ReorderSlot,
+        Consent::LockupSlot,
+        Consent::LockupNoWindow,
+        Consent::HotColdSeed,
+    ];
+
     /// The consent of mr's flag.
     pub fn from_flag(flag: &str) -> Option<Consent> {
-        Consent::ALL.into_iter().find(|c| c.flag() == flag)
+        Consent::EVERY.into_iter().find(|c| c.flag() == flag)
     }
 
     fn index(self) -> usize {
@@ -183,6 +195,7 @@ impl Consent {
             Consent::ReorderSlot => 1,
             Consent::LockupSlot => 2,
             Consent::LockupNoWindow => 3,
+            Consent::HotColdSeed => 4,
         }
     }
 }
@@ -1571,6 +1584,67 @@ impl CreateModel {
         format!("Remove {}", self.plane.name(id))
     }
     // G3C-END
+
+    // G4 stubs (RED)
+    /// The seeds in order (S4-7).
+    pub fn build_seeds(&self) -> Vec<menu::seeds::SeedId> {
+        Vec::new()
+    }
+    /// A seed's title.
+    pub fn seed_title(&self, _s: menu::seeds::SeedId) -> String {
+        String::new()
+    }
+    /// A seed's letter.
+    pub fn seed_letter(&self, _s: menu::seeds::SeedId) -> Option<char> {
+        None
+    }
+    /// Give a seed a letter.
+    pub fn set_seed_letter(&mut self, _s: menu::seeds::SeedId, _l: char) -> bool {
+        false
+    }
+    /// Why a letter is disabled for a seed.
+    pub fn seed_letter_refusal(&self, _s: menu::seeds::SeedId, _l: char) -> Option<String> {
+        None
+    }
+    /// The help under each seed block.
+    pub fn seed_letter_help(&self) -> &'static str {
+        ""
+    }
+    /// Each seat's seed, in seat order (S4-8).
+    pub fn seat_seeds(&self) -> Vec<menu::seeds::SeedId> {
+        Vec::new()
+    }
+    /// The seat map.
+    pub fn seat_map_text(&self) -> String {
+        String::new()
+    }
+    /// A refuge's template at `tip`.
+    pub fn template_text(&self, _r: menu::RefugeId, _tip: Tip) -> String {
+        String::new()
+    }
+    /// The shapes file at `tip`.
+    pub fn shapes_text(&self, _tip: Tip) -> String {
+        String::new()
+    }
+    /// The seeds the hot/cold rule names at `tip`.
+    pub fn hot_cold_seeds(&self, _tip: Tip) -> Vec<menu::seeds::SeedId> {
+        Vec::new()
+    }
+    /// The hot/cold tick's label at `tip`.
+    pub fn hot_cold_label(&self, _tip: Tip) -> Option<String> {
+        None
+    }
+    /// A refusal's lines named consents.
+    pub fn note_refusal(&mut self, _lines: &[String], _tip: Tip) {}
+    /// A refuge's slot table (Advanced).
+    pub fn set_refuge_classic(&mut self, _r: menu::RefugeId, _on: bool) {}
+    /// Whether a refuge's slot table is classic.
+    pub fn refuge_classic(&self, _r: menu::RefugeId) -> bool {
+        false
+    }
+    /// Set an heir's card mode.
+    pub fn set_person_heir_card(&mut self, _id: RowId, _mode: HeirCard) {}
+    // G4-STUBS-END
 
     /// The preset picked.
     pub fn preset(&self) -> Option<&'static str> {

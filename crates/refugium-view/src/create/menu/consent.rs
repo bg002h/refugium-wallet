@@ -60,7 +60,11 @@ fn signs_soon(p: &Path, now: u64) -> bool {
     }
     let w = p.wait_raw(Field::Wait, now).unwrap_or(0);
     let d = p.wait_raw(Field::DecayWait, now).unwrap_or(0);
-    let raw = if p.kind() == PathKind::Decaying { w.max(d) } else { w };
+    let raw = if p.kind() == PathKind::Decaying {
+        w.max(d)
+    } else {
+        w
+    };
     // 2,016 blocks or 15 days, each in the path's own unit.
     if p.wait_unit_is_days() {
         raw <= 15

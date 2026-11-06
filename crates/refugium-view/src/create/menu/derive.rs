@@ -172,7 +172,12 @@ pub fn role_values(people: &People, letters: &Letters) -> Vec<String> {
         };
         let ls: Vec<String> = [false, true]
             .into_iter()
-            .filter_map(|emergency| letters.get(SeedId { person: id, emergency }))
+            .filter_map(|emergency| {
+                letters.get(SeedId {
+                    person: id,
+                    emergency,
+                })
+            })
             .map(String::from)
             .collect();
         for role in people.roles(id) {

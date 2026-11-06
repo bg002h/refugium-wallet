@@ -1616,3 +1616,731 @@ fn s4p_plane_card_parts() {
     m.remove_refuge(mid);
     assert_eq!(m.picker_refuge(), None);
 }
+
+// ---- G4: derivation (S4-7 seeds, S4-8) -----------------------------------------
+
+use mr_codec::api::{self as mr_api, KeyRequest, ScriptedIo};
+use refugium_node::node::Tip;
+use refugium_view::create::menu::RefugeId;
+use refugium_view::create::menu::seeds::SeedId;
+
+/// The tip of the spec's rows: block 324,700 and its median time.
+const G4_TIP: Tip = Tip {
+    blocks: 324_700,
+    mediantime: 1_790_985_704,
+};
+
+fn seed(p: RowId) -> SeedId {
+    SeedId {
+        person: p,
+        emergency: false,
+    }
+}
+
+fn emerg(p: RowId) -> SeedId {
+    SeedId {
+        person: p,
+        emergency: true,
+    }
+}
+
+/// Give each seed its letter, through spare letters so no move meets a taken one.
+fn letters(m: &mut CreateModel, want: &[(SeedId, char)]) {
+    for (i, (s, _)) in want.iter().enumerate() {
+        m.set_seed_letter(*s, ['H', 'I', 'J', 'K', 'L', 'N'][i]);
+    }
+    for (s, l) in want {
+        m.set_seed_letter(*s, *l);
+        assert_eq!(m.seed_letter(*s), Some(*l));
+    }
+}
+
+/// Alice (Creator) alone, with the clock set.
+fn alice_only() -> (CreateModel, RowId) {
+    let mut m = bmo();
+    m.set_now(NOW);
+    let a = m.people()[0];
+    m.set_person_name(a, "Alice");
+    (m, a)
+}
+
+/// The example's Vault (S4-8): Alice's Multisig, Alice's Emergency key, Bob
+/// Primary heir, Carol Secondary heir; letters B, F, G, P.
+struct Ex {
+    m: CreateModel,
+    a: RowId,
+    b: RowId,
+    c: RowId,
+    vault: RefugeId,
+}
+
+fn example() -> Ex {
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Heir]);
+    let c = person(&mut m, "Carol", &[Role::Heir]);
+    let vault = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, vault, &[a], PathKind::Multisig);
+    add_path(&mut m, vault, &[a], PathKind::Emergency);
+    add_path(&mut m, vault, &[b], PathKind::PrimaryHeir);
+    add_path(&mut m, vault, &[c], PathKind::SecondaryHeir);
+    letters(
+        &mut m,
+        &[
+            (seed(a), 'B'),
+            (emerg(a), 'F'),
+            (seed(b), 'G'),
+            (seed(c), 'P'),
+        ],
+    );
+    Ex { m, a, b, c, vault }
+}
+
+const VAULT_TEMPLATE: &str = "wsh(or_i(pk(@0),or_i(and_v(v:pkh(@1),older(61215)),or_i(and_v(v:pkh(@2),older(26280)),and_v(v:pkh(@3),and_v(v:after(429820),older(65535)))))))";
+
+#[test]
+fn s4_seed_letters() {
+    let mut w = world();
+    let (a, b, c, d) = (w.alice, w.bob, w.carol, w.dan);
+    let v = w.vault;
+    let m = &mut w.m;
+    assert!(m.build_seeds().is_empty(), "no path, no seed");
+    add_path(m, v, &[a], PathKind::Multisig);
+    add_path(m, v, &[a], PathKind::Emergency);
+    add_path(m, v, &[b], PathKind::PrimaryHeir);
+    add_path(m, v, &[c], PathKind::SecondaryHeir);
+    // Main seeds in row order, then emergency keys; Dan and Eve (on no path) have none.
+    assert_eq!(m.build_seeds(), [seed(a), seed(b), seed(c), emerg(a)]);
+    let titles: Vec<String> = m
+        .build_seeds()
+        .into_iter()
+        .map(|s| m.seed_title(s))
+        .collect();
+    assert_eq!(
+        titles,
+        [
+            "Alice's seed",
+            "Bob's seed",
+            "Carol's seed",
+            "Alice's emergency key"
+        ]
+    );
+    // Defaults: the first letter, from A, that no other seed has.
+    assert_eq!(
+        [seed(a), seed(b), seed(c), emerg(a)].map(|s| m.seed_letter(s)),
+        [Some('A'), Some('B'), Some('C'), Some('D')]
+    );
+    // A letter another seed has is disabled, with its reason, and refused.
+    assert_eq!(
+        m.seed_letter_refusal(seed(a), 'B').as_deref(),
+        Some("B is Bob's seed's letter.")
+    );
+    assert_eq!(
+        m.seed_letter_refusal(emerg(a), 'C').as_deref(),
+        Some("C is Carol's seed's letter.")
+    );
+    assert_eq!(m.seed_letter_refusal(seed(a), 'A'), None, "its own letter");
+    assert_eq!(m.seed_letter_refusal(seed(a), 'E'), None);
+    assert!(!m.set_seed_letter(seed(a), 'B'));
+    assert_eq!(m.seed_letter(seed(a)), Some('A'));
+    // A seed keeps its letter when others appear; a new seed takes the first free one.
+    assert!(m.set_seed_letter(seed(a), 'F'));
+    let mid = m.add_refuge(Band::Middle).unwrap();
+    let p = add_path(m, mid, &[a, d], PathKind::Multisig);
+    assert_eq!(
+        m.build_seeds(),
+        [seed(a), seed(b), seed(c), seed(d), emerg(a)]
+    );
+    assert_eq!(m.seed_letter(seed(d)), Some('A'));
+    assert_eq!(
+        [seed(a), seed(b), seed(c), emerg(a)].map(|s| m.seed_letter(s)),
+        [Some('F'), Some('B'), Some('C'), Some('D')]
+    );
+    // ... and keeps it when another goes.
+    m.remove_path(p);
+    assert_eq!(m.build_seeds(), [seed(a), seed(b), seed(c), emerg(a)]);
+    assert_eq!(m.seed_letter(seed(d)), None);
+    assert_eq!(m.seed_letter(seed(b)), Some('B'));
+    // The help's shared-letter sentences.
+    let h = m.seed_letter_help();
+    assert!(h.starts_with("Pick the letter of this seed phrase: the block of the word list its first word falls in, B for a seed whose first word is between avoid and cable."));
+    assert!(h.contains("A wrong letter mints a card that names the wrong seed"));
+    assert!(h.contains("Two seeds on one card cannot share a letter."));
+    assert!(h.ends_with("make it, then pick that letter here."));
+    assert!(h.contains("If this seed's letter is already another seed's, one of the two, preferably one that serves no other card, needs a new seed whose first word falls in a free letter"));
+    // A Creator whose only path is an Emergency key has only an emergency seed.
+    let (mut m2, a2) = alice_only();
+    let v2 = m2.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m2, v2, &[a2], PathKind::Emergency);
+    assert_eq!(m2.build_seeds(), [emerg(a2)]);
+    assert_eq!(m2.seed_title(emerg(a2)), "Alice's emergency key");
+}
+
+#[test]
+fn s4_seat_derivation() {
+    let mut ex = example();
+    let (a, b, c) = (ex.a, ex.b, ex.c);
+    // The Vault: seats B, F, G, P.
+    assert_eq!(ex.m.seat_seeds(), [seed(a), emerg(a), seed(b), seed(c)]);
+    assert_eq!(ex.m.seat_map_text(), "B,F,G,P");
+    // A seed shared across refuges is one seat.
+    let e = ex.m.add_refuge(Band::Everyday).unwrap();
+    add_path(&mut ex.m, e, &[a], PathKind::Multisig);
+    assert_eq!(ex.m.seat_seeds(), [seed(a), emerg(a), seed(b), seed(c)]);
+    assert_eq!(ex.m.seat_map_text(), "B,F,G,P");
+    // A second seat within one refuge: both paths of the Middle refuge need Alice.
+    let d = person(&mut ex.m, "Dan", &[Role::Cosigner]);
+    let mid = ex.m.add_refuge(Band::Middle).unwrap();
+    add_path(&mut ex.m, mid, &[a, d], PathKind::Multisig);
+    add_path(&mut ex.m, mid, &[a, b], PathKind::Multisig);
+    assert_eq!(
+        ex.m.seat_seeds(),
+        [seed(a), seed(d), seed(a), seed(b), emerg(a), seed(c)]
+    );
+    letters(&mut ex.m, &[(seed(d), 'M')]);
+    assert_eq!(ex.m.seat_map_text(), "B,M,B,G,F,P");
+}
+
+#[test]
+fn s4_templates() {
+    let mut ex = example();
+    let (a, b, c) = (ex.a, ex.b, ex.c);
+    // The Vault template at tip 324,700.
+    assert_eq!(ex.m.template_text(ex.vault, G4_TIP), VAULT_TEMPLATE);
+    // Each lock form, on a two-person Multisig and on one person.
+    let d = person(&mut ex.m, "Dan", &[Role::Cosigner]);
+    let mid = ex.m.add_refuge(Band::Middle).unwrap();
+    let m = &mut ex.m;
+    let t = |m: &CreateModel| m.template_text(mid, G4_TIP);
+    let p = add_path(m, mid, &[a, d], PathKind::Multisig);
+    assert_eq!(t(m), "wsh(multi(2,@0,@1))");
+    m.set_wait_on(p, true);
+    m.set_field(p, Field::Wait, "1000");
+    assert_eq!(t(m), "wsh(and_v(v:multi(2,@0,@1),older(1000)))");
+    m.set_nb_on(p, true);
+    m.set_field(p, Field::NotBefore, "5000");
+    assert_eq!(
+        t(m),
+        "wsh(and_v(v:multi(2,@0,@1),and_v(v:after(329700),older(1000))))"
+    );
+    m.set_wait_on(p, false);
+    assert_eq!(t(m), "wsh(and_v(v:multi(2,@0,@1),after(329700)))");
+    m.set_nb_mode(p, NbMode::Date);
+    m.set_field(p, Field::NotBefore, "2030-05-01");
+    assert_eq!(t(m), "wsh(and_v(v:multi(2,@0,@1),after(1903824000)))");
+    m.remove_path(p);
+    let p = add_path(m, mid, &[a, d], PathKind::Multisig);
+    m.set_path_unit(p, Unit::Days);
+    m.set_wait_on(p, true);
+    m.set_field(p, Field::Wait, "91");
+    assert_eq!(t(m), "wsh(and_v(v:multi(2,@0,@1),older(4209661)))");
+    m.remove_path(p);
+    let p = add_path(m, mid, &[a], PathKind::Multisig);
+    assert_eq!(t(m), "wsh(pk(@0))");
+    m.set_wait_on(p, true);
+    m.set_field(p, Field::Wait, "1000");
+    assert_eq!(t(m), "wsh(and_v(v:pkh(@0),older(1000)))");
+    m.remove_path(p);
+    // Decaying with two timers (3 of 4, then 1) and with one (3 of 4, then 2).
+    let p = add_path(m, mid, &[a, b, c, d], PathKind::Decaying);
+    assert_eq!(m.path_keys(p), 3);
+    assert_eq!(
+        t(m),
+        "wsh(thresh(3,pk(@0),s:pk(@1),s:pk(@2),s:pk(@3),sln:older(52560),sln:older(52560)))"
+    );
+    m.set_path_keys_after(p, 2);
+    m.set_field(p, Field::DecayWait, "20000");
+    assert_eq!(
+        t(m),
+        "wsh(thresh(3,pk(@0),s:pk(@1),s:pk(@2),s:pk(@3),sln:older(20000)))"
+    );
+    m.set_wait_on(p, true);
+    m.set_field(p, Field::Wait, "1000");
+    assert_eq!(
+        t(m),
+        "wsh(and_v(v:thresh(3,pk(@0),s:pk(@1),s:pk(@2),s:pk(@3),sln:older(20000)),older(1000)))"
+    );
+    // Several paths nest as or_i (the Vault above).
+    let q = add_path(m, mid, &[a, d], PathKind::Multisig);
+    assert_eq!(m.paths(mid).len(), 2);
+    assert!(t(m).starts_with("wsh(or_i(and_v(v:thresh(3,"));
+    m.remove_path(p);
+    m.remove_path(q);
+    assert_eq!(t(m), "");
+}
+
+/// The key records of the seats, then `api::create` as `mr create` calls it
+/// (in-memory I/O, no node): `(exit code, stderr)`. `words` names the test
+/// wallet of each seed (its letter must be that wallet's block).
+fn mr_run(m: &CreateModel, words: &[(SeedId, &str)], hot: bool) -> (u8, String) {
+    let mut r = m.mint_request(G4_TIP);
+    let recs: Vec<String> = m
+        .seat_seeds()
+        .iter()
+        .enumerate()
+        .map(|(s, sd)| {
+            let word = words
+                .iter()
+                .find(|(x, _)| x == sd)
+                .expect("a word per seed")
+                .1;
+            let rec = menu_records::RECORDS
+                .iter()
+                .find(|(w, j, _)| *w == word && *j as usize == s)
+                .expect("a record per seat");
+            rec.2.to_owned()
+        })
+        .collect();
+    r.keys = KeyRequest {
+        keys: recs,
+        ..KeyRequest::default()
+    };
+    r.hot_cold_seed = hot;
+    let file = r.shapes.clone();
+    let mut io = ScriptedIo::new("");
+    let o = mr_api::create(r, mr_api::Network::Signet, &mut io);
+    if let Some(f) = file {
+        let _ = std::fs::remove_file(f);
+    }
+    let err = o.stderr().to_string();
+    (o.code(), err)
+}
+
+#[test]
+fn s4_shapes_file() {
+    let mut ex = example();
+    let e = ex.m.add_refuge(Band::Everyday).unwrap();
+    add_path(&mut ex.m, e, &[ex.a], PathKind::Multisig);
+    // Blocks separated by an empty line, in plane order (S4-M02).
+    let want = format!(
+        "template wsh(pk(@0))\nslots none\nname Everyday\n\ntemplate {VAULT_TEMPLATE}\nslots none\ndelta-blocks 52560\nname Vault"
+    );
+    assert_eq!(ex.m.shapes_text(G4_TIP).trim_end_matches('\n'), want);
+    // Delta lines per lock kind: blocks, seconds, both (blocks first), neither.
+    let (mut m, a) = alice_only();
+    let d = person(&mut m, "Dan", &[Role::Cosigner]);
+    let r1 = m.add_refuge(Band::Everyday).unwrap();
+    let r2 = m.add_refuge(Band::Middle).unwrap();
+    let r3 = m.add_refuge(Band::Middle).unwrap();
+    let r4 = m.add_refuge(Band::Vault).unwrap();
+    let nb = |m: &mut CreateModel, p: PathId, mode: NbMode, text: &str| {
+        m.set_nb_on(p, true);
+        m.set_nb_mode(p, mode);
+        m.set_field(p, Field::NotBefore, text);
+        assert_eq!(m.field_refusal(p, Field::NotBefore), None);
+    };
+    let p = add_path(&mut m, r1, &[a], PathKind::Multisig);
+    nb(&mut m, p, NbMode::Blocks, "5000");
+    let p = add_path(&mut m, r2, &[a], PathKind::Multisig);
+    nb(&mut m, p, NbMode::Date, "2030-05-01");
+    let p = add_path(&mut m, r3, &[a], PathKind::Multisig);
+    nb(&mut m, p, NbMode::Blocks, "5000");
+    let p = add_path(&mut m, r3, &[d], PathKind::Multisig);
+    nb(&mut m, p, NbMode::Date, "2030-05-01");
+    add_path(&mut m, r4, &[a], PathKind::Multisig);
+    let want = "template wsh(and_v(v:pkh(@0),after(329700)))\nslots none\ndelta-blocks 52560\nname Everyday\n\
+\n\
+template wsh(and_v(v:pkh(@0),after(1903824000)))\nslots none\ndelta-seconds 31536000\nname Middle\n\
+\n\
+template wsh(or_i(and_v(v:pkh(@0),after(329700)),and_v(v:pkh(@1),after(1903824000))))\nslots none\ndelta-blocks 52560\ndelta-seconds 31536000\nname Middle 2\n\
+\n\
+template wsh(pk(@0))\nslots none\nname Vault";
+    assert_eq!(m.shapes_text(G4_TIP).trim_end_matches('\n'), want);
+    // Advanced's Slot table: classic writes `slots classic`.
+    m.set_level(Level::Advanced);
+    m.set_refuge_classic(r4, true);
+    assert!(m.refuge_classic(r4) && !m.refuge_classic(r1));
+    let text = m.shapes_text(G4_TIP);
+    assert!(text.contains("slots classic\nname Vault"));
+    assert_eq!(text.matches("slots classic").count(), 1);
+    // E10: names with U+200B and U+2028 are accepted and mint through `api::create`.
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Heir]);
+    let r1 = m.add_refuge(Band::Everyday).unwrap();
+    let r2 = m.add_refuge(Band::Vault).unwrap();
+    m.set_refuge_name(r1, "a\u{200B}b");
+    m.set_refuge_name(r2, "a\u{2028}b");
+    assert_eq!(m.refuge_name_refusal(r1), None);
+    assert_eq!(m.refuge_name_refusal(r2), None);
+    add_path(&mut m, r1, &[a], PathKind::Multisig);
+    add_path(&mut m, r2, &[b], PathKind::PrimaryHeir);
+    letters(&mut m, &[(seed(a), 'B'), (seed(b), 'G')]);
+    let text = m.shapes_text(G4_TIP);
+    assert!(text.contains("name a\u{200B}b\n") && text.contains("name a\u{2028}b\n"));
+    let (code, err) = mr_run(&m, &[(seed(a), "bacon"), (seed(b), "gas")], false);
+    assert_eq!(code, 0, "{err}");
+}
+
+#[test]
+fn s4_request_fields() {
+    let ex = example();
+    let c = ex.c;
+    let a = ex.a;
+    let mut m = ex.m.clone();
+    let eve = person(&mut m, "Eve", &[Role::Helper]);
+    m.set_person_heir_card(c, HeirCard::Executor(Some(eve)));
+    let r = m.mint_request(G4_TIP);
+    assert_eq!(
+        r.role,
+        [
+            "creator=creator:B,F",
+            "heir1=heir:G",
+            "heir2=heir:P",
+            "helper1=helper"
+        ]
+    );
+    assert_eq!(r.heir_card, ["heir1=sealed", "heir2=executor:helper1"]);
+    assert_eq!(r.seat_map.as_deref(), Some("B,F,G,P"));
+    assert_eq!(
+        (r.preset.as_deref(), r.template_preset.as_deref()),
+        (None, None)
+    );
+    assert_eq!(r.template, None);
+    assert!(r.no_other_cards_on_these_paths && !r.hot_cold_seed);
+    assert_eq!((r.height, r.time), (Some(324_700), Some(1_790_985_704)));
+    // `shapes` is a file holding the shapes text.
+    let f = r.shapes.clone().expect("a shapes file");
+    assert_eq!(std::fs::read_to_string(&f).unwrap(), m.shapes_text(G4_TIP));
+    std::fs::remove_file(&f).unwrap();
+    // (E3) main letter P, emergency letter F: `creator:P,F`, not sorted.
+    let mut m = ex.m.clone();
+    letters(&mut m, &[(seed(c), 'C'), (seed(a), 'P'), (emerg(a), 'F')]);
+    let r = m.mint_request(G4_TIP);
+    assert_eq!(r.role[0], "creator=creator:P,F");
+    if let Some(f) = r.shapes.clone() {
+        let _ = std::fs::remove_file(f);
+    }
+    // (E4) a Creator whose only path is an Emergency key: `creator:F`.
+    let (mut m, a2) = alice_only();
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a2], PathKind::Emergency);
+    letters(&mut m, &[(emerg(a2), 'F')]);
+    let r = m.mint_request(G4_TIP);
+    assert_eq!(r.role, ["creator=creator:F"]);
+    assert_eq!(r.seat_map.as_deref(), Some("F"));
+    if let Some(f) = r.shapes.clone() {
+        let _ = std::fs::remove_file(f);
+    }
+    // Co-signer and Heir on one row; Heir and Executor on another; numbers by
+    // role: Bob Heir, then Dan Co-signer, then Bob Co-signer.
+    let (mut m, a) = alice_only();
+    let bob = person(&mut m, "Bob", &[Role::Heir]);
+    let dan = person(&mut m, "Dan", &[Role::Cosigner]);
+    m.tick_role(bob, Role::Cosigner, true);
+    let eve = person(&mut m, "Eve", &[Role::Heir, Role::Helper]);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a, bob, dan], PathKind::Multisig);
+    add_path(&mut m, v, &[eve], PathKind::PrimaryHeir);
+    letters(
+        &mut m,
+        &[
+            (seed(a), 'B'),
+            (seed(bob), 'G'),
+            (seed(dan), 'M'),
+            (seed(eve), 'P'),
+        ],
+    );
+    let r = m.mint_request(G4_TIP);
+    assert_eq!(
+        r.role,
+        [
+            "creator=creator:B",
+            "cosigner2=cosigner:G",
+            "cosigner2=heir:G",
+            "cosigner1=cosigner:M",
+            "heir2=heir:P",
+            "heir2=helper"
+        ]
+    );
+    assert_eq!(r.heir_card, ["cosigner2=sealed", "heir2=sealed"]);
+    assert_eq!(r.seat_map.as_deref(), Some("B,G,M,P"));
+    if let Some(f) = r.shapes.clone() {
+        let _ = std::fs::remove_file(f);
+    }
+}
+
+/// Seat numbers mr's `--hot-cold-seed` warnings name ("seat @N's seed alone spends").
+fn named_seats(err: &str) -> Vec<usize> {
+    let mut v = Vec::new();
+    for l in err.lines().filter(|l| l.contains("`--hot-cold-seed`:")) {
+        let rest = l.split("`--hot-cold-seed`: seat @").nth(1).expect("a seat");
+        let n: String = rest.chars().take_while(char::is_ascii_digit).collect();
+        v.push(n.parse().unwrap());
+    }
+    v
+}
+
+const ONE_SEED: &str =
+    "can spend alone at once or within about 15 days, and is also one key of a multisig.";
+const MANY_SEEDS: &str =
+    "can each spend alone at once or within about 15 days, and each is also one key of a multisig.";
+
+/// Run `api::create` without and with the consent: the seeds the model names
+/// are the seats mr's warning lines name, and mr refuses without the consent
+/// exactly when it names one. Returns the seeds named and the refusal line.
+fn hc_check(
+    m: &CreateModel,
+    words: &[(SeedId, &str)],
+    what: &str,
+) -> (Vec<SeedId>, Option<String>) {
+    let (code, err) = mr_run(m, words, true);
+    assert_eq!(code, 0, "{what}: with the consent: {err}");
+    let seats = m.seat_seeds();
+    let mut named: Vec<SeedId> = Vec::new();
+    for n in named_seats(&err) {
+        let s = seats[n];
+        if !named.contains(&s) {
+            named.push(s);
+        }
+    }
+    named.sort_by_key(|s| (s.person.0, s.emergency));
+    let mut ours = m.hot_cold_seeds(G4_TIP);
+    ours.sort_by_key(|s| (s.person.0, s.emergency));
+    assert_eq!(ours, named, "{what}: the seeds named");
+    let (code, err) = mr_run(m, words, false);
+    let mut refusal = None;
+    if named.is_empty() {
+        assert_eq!(code, 0, "{what}: no refusal: {err}");
+        assert_eq!(m.hot_cold_label(G4_TIP), None, "{what}: no label");
+    } else {
+        assert_eq!(code, 1, "{what}: refused: {err}");
+        let line = err
+            .lines()
+            .find(|l| l.contains("--hot-cold-seed"))
+            .unwrap_or_else(|| panic!("{what}: a refusal line: {err}"));
+        refusal = Some(line.to_owned());
+        let titles: Vec<String> = m
+            .hot_cold_seeds(G4_TIP)
+            .into_iter()
+            .map(|s| m.seed_title(s))
+            .collect();
+        let want = if titles.len() == 1 {
+            format!("I accept: {} {ONE_SEED}", titles[0])
+        } else {
+            let (last, rest) = titles.split_last().unwrap();
+            format!("I accept: {} and {last} {MANY_SEEDS}", rest.join(", "))
+        };
+        assert_eq!(m.hot_cold_label(G4_TIP), Some(want), "{what}: label");
+    }
+    (named, refusal)
+}
+
+/// Alice (Creator) and, when asked, Dan (Co-signer) and Bob (Heir).
+fn hc_model(dan: bool, bob: bool) -> (CreateModel, RowId, Option<RowId>, Option<RowId>) {
+    let (mut m, a) = alice_only();
+    let b = bob.then(|| person(&mut m, "Bob", &[Role::Heir]));
+    let d = dan.then(|| person(&mut m, "Dan", &[Role::Cosigner]));
+    (m, a, d, b)
+}
+
+fn hc_words(a: RowId, d: Option<RowId>, b: Option<RowId>) -> Vec<(SeedId, &'static str)> {
+    let mut w = vec![(seed(a), "bacon")];
+    if let Some(d) = d {
+        w.push((seed(d), "slice"));
+    }
+    if let Some(b) = b {
+        w.push((seed(b), "gas"));
+    }
+    w
+}
+
+fn hc_letters(m: &mut CreateModel, a: RowId, d: Option<RowId>, b: Option<RowId>) {
+    let mut want = vec![(seed(a), 'B')];
+    if let Some(d) = d {
+        want.push((seed(d), 'M'));
+    }
+    if let Some(b) = b {
+        want.push((seed(b), 'G'));
+    }
+    letters(m, &want);
+}
+
+#[derive(Clone, Copy)]
+enum Lock {
+    NoLock,
+    Wait(&'static str, bool),
+    Nb(&'static str),
+}
+
+fn hc_lock(m: &mut CreateModel, p: PathId, decaying: bool, lock: Lock) {
+    match lock {
+        Lock::NoLock => {}
+        Lock::Wait(n, days) => {
+            if days {
+                m.set_path_unit(p, Unit::Days);
+            }
+            m.set_wait_on(p, true);
+            m.set_field(p, Field::Wait, n);
+            assert_eq!(m.field_refusal(p, Field::Wait), None);
+            if decaying {
+                m.set_field(p, Field::DecayWait, n);
+                assert_eq!(m.field_refusal(p, Field::DecayWait), None);
+            }
+        }
+        Lock::Nb(n) => {
+            m.set_nb_on(p, true);
+            m.set_field(p, Field::NotBefore, n);
+            assert_eq!(m.field_refusal(p, Field::NotBefore), None);
+        }
+    }
+}
+
+#[test]
+fn s4_hot_cold_consent() {
+    use refugium_view::create::{Consent, menu::Band as B};
+    assert_eq!(
+        Consent::from_flag("--hot-cold-seed"),
+        Some(Consent::HotColdSeed)
+    );
+    // The grid: a one-person path, a Multisig with k = 1 and a Decaying
+    // multisig with k1 = 1, each with every lock, with and without a Multisig
+    // with k = 2 holding the same seed.
+    let locks = [
+        ("no lock", Lock::NoLock),
+        ("wait 2,016 blocks", Lock::Wait("2016", false)),
+        ("wait 2,017 blocks", Lock::Wait("2017", false)),
+        ("wait 15 days", Lock::Wait("15", true)),
+        ("wait 16 days", Lock::Wait("16", true)),
+        ("Not before +1", Lock::Nb("1")),
+        ("Not before +10,000", Lock::Nb("10000")),
+    ];
+    let (mut some, mut none) = (0, 0);
+    for (kind, name) in ["one person", "multisig k=1", "decaying k1=1"]
+        .into_iter()
+        .enumerate()
+    {
+        for (lname, lock) in locks {
+            for quorum in [false, true] {
+                let two = kind > 0 || quorum;
+                let (mut m, a, d, _) = hc_model(two, false);
+                let e = m.add_refuge(B::Everyday).unwrap();
+                let p = match kind {
+                    0 => add_path(&mut m, e, &[a], PathKind::Multisig),
+                    1 => {
+                        let p = add_path(&mut m, e, &[a, d.unwrap()], PathKind::Multisig);
+                        m.set_path_keys(p, 1);
+                        p
+                    }
+                    _ => add_path(&mut m, e, &[a, d.unwrap()], PathKind::Decaying),
+                };
+                hc_lock(&mut m, p, kind == 2, lock);
+                if quorum {
+                    let q = m.add_refuge(B::Middle).unwrap();
+                    add_path(&mut m, q, &[a, d.unwrap()], PathKind::Multisig);
+                }
+                hc_letters(&mut m, a, d, None);
+                let what = format!("{name}, {lname}, quorum {quorum}");
+                let (named, _) = hc_check(&m, &hc_words(a, d, None), &what);
+                if named.is_empty() {
+                    none += 1;
+                } else {
+                    some += 1;
+                }
+            }
+        }
+    }
+    assert!(
+        some >= 6 && none >= 6,
+        "the grid has both outcomes: {some} named, {none} not"
+    );
+    // S4-M03: Everyday plus M2.
+    let (mut m, a, d, _) = hc_model(true, false);
+    let e = m.add_refuge(B::Everyday).unwrap();
+    add_path(&mut m, e, &[a], PathKind::Multisig);
+    let q = m.add_refuge(B::Middle).unwrap();
+    add_path(&mut m, q, &[a, d.unwrap()], PathKind::Multisig);
+    hc_letters(&mut m, a, d, None);
+    let (named, refusal) = hc_check(&m, &hc_words(a, d, None), "S4-M03");
+    assert_eq!(named, [seed(a)]);
+    assert_eq!(
+        m.hot_cold_label(G4_TIP).as_deref(),
+        Some(
+            "I accept: Alice's seed can spend alone at once or within about 15 days, and is also one key of a multisig."
+        )
+    );
+    // mr's refusal maps to the tick; Guided shows it, Advanced too.
+    let (node, _sc) = connected(324_700);
+    let line = refusal.unwrap();
+    assert!(m.consent_offers(&node).is_empty());
+    m.note_refusal(&[line], G4_TIP);
+    let label = m.hot_cold_label(G4_TIP).unwrap();
+    for level in [Level::Guided, Level::Advanced] {
+        m.set_level(level);
+        let offers = m.consent_offers(&node);
+        assert_eq!(offers.len(), 1, "{level:?}");
+        assert_eq!(offers[0].consent, Consent::HotColdSeed);
+        assert_eq!(offers[0].label.to_string(), label);
+        assert!(!offers[0].ticked);
+    }
+    // A consent only Advanced shows stays unshown in Guided.
+    m.note_refusal(&["mr: x; pass `--same-seed` to accept".to_owned()], G4_TIP);
+    m.set_level(Level::Guided);
+    assert_eq!(m.consent_offers(&node).len(), 1);
+    m.set_level(Level::Advanced);
+    assert_eq!(m.consent_offers(&node).len(), 2);
+    // S4-M03c: Everyday plus a Decaying multisig with the Creator.
+    let (mut m, a, d, b) = hc_model(true, true);
+    let e = m.add_refuge(B::Everyday).unwrap();
+    add_path(&mut m, e, &[a], PathKind::Multisig);
+    let q = m.add_refuge(B::Middle).unwrap();
+    add_path(&mut m, q, &[a, b.unwrap(), d.unwrap()], PathKind::Decaying);
+    hc_letters(&mut m, a, d, b);
+    let (named, _) = hc_check(&m, &hc_words(a, d, b), "S4-M03c");
+    assert_eq!(named, [seed(a)]);
+    // S4-M03d: a wait of 2,016 blocks and a multisig, one refuge, two seats of Alice.
+    let (mut m, a, d, _) = hc_model(true, false);
+    let q = m.add_refuge(B::Middle).unwrap();
+    let p = add_path(&mut m, q, &[a], PathKind::Multisig);
+    hc_lock(&mut m, p, false, Lock::Wait("2016", false));
+    add_path(&mut m, q, &[a, d.unwrap()], PathKind::Multisig);
+    hc_letters(&mut m, a, d, None);
+    assert_eq!(m.seat_seeds(), [seed(a), seed(a), seed(d.unwrap())]);
+    let (named, _) = hc_check(&m, &hc_words(a, d, None), "S4-M03d");
+    assert_eq!(named, [seed(a)]);
+    // S4-M03e: a Not before 1 block out, plus a multisig, in two refuges: no consent.
+    let (mut m, a, d, _) = hc_model(true, false);
+    let q = m.add_refuge(B::Middle).unwrap();
+    let p = add_path(&mut m, q, &[a], PathKind::Multisig);
+    hc_lock(&mut m, p, false, Lock::Nb("1"));
+    let q2 = m.add_refuge(B::Middle).unwrap();
+    add_path(&mut m, q2, &[a, d.unwrap()], PathKind::Multisig);
+    hc_letters(&mut m, a, d, None);
+    let (named, _) = hc_check(&m, &hc_words(a, d, None), "S4-M03e");
+    assert!(named.is_empty());
+    // S4-M03f and g: a Decaying multisig with a Not before later or earlier than its decay wait.
+    for (nb, want) in [("105120", false), ("10000", true)] {
+        let (mut m, a, d, _) = hc_model(true, false);
+        let e = m.add_refuge(B::Everyday).unwrap();
+        add_path(&mut m, e, &[a], PathKind::Multisig);
+        let v = m.add_refuge(B::Vault).unwrap();
+        let p = add_path(&mut m, v, &[a, d.unwrap()], PathKind::Decaying);
+        hc_lock(&mut m, p, true, Lock::Nb(nb));
+        hc_letters(&mut m, a, d, None);
+        let (named, _) = hc_check(&m, &hc_words(a, d, None), &format!("S4-M03f/g {nb}"));
+        assert_eq!(!named.is_empty(), want, "{nb}");
+    }
+    // S4-M03h: a Decaying multisig alone, to 1 key after 2,016 blocks.
+    let (mut m, a, d, _) = hc_model(true, false);
+    let q = m.add_refuge(B::Middle).unwrap();
+    let p = add_path(&mut m, q, &[a, d.unwrap()], PathKind::Decaying);
+    m.set_field(p, Field::DecayWait, "2016");
+    hc_letters(&mut m, a, d, None);
+    let (named, _) = hc_check(&m, &hc_words(a, d, None), "S4-M03h");
+    assert_eq!(named, [seed(a)]);
+    // Two and three seeds: the plural label, joined by ', ' and ' and '.
+    let (mut m, a, d, b) = hc_model(true, true);
+    for who in [a, d.unwrap(), b.unwrap()] {
+        let e = m.add_refuge(B::Everyday).unwrap();
+        add_path(&mut m, e, &[who], PathKind::Multisig);
+    }
+    let q = m.add_refuge(B::Middle).unwrap();
+    add_path(&mut m, q, &[a, b.unwrap(), d.unwrap()], PathKind::Multisig);
+    hc_letters(&mut m, a, d, b);
+    let (named, _) = hc_check(&m, &hc_words(a, d, b), "three seeds");
+    assert_eq!(named.len(), 3);
+    assert_eq!(
+        m.hot_cold_label(G4_TIP).as_deref(),
+        Some(
+            "I accept: Alice's seed, Bob's seed and Dan's seed can each spend alone at once or within about 15 days, and each is also one key of a multisig."
+        )
+    );
+}
