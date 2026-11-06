@@ -224,7 +224,7 @@ spending path (U8: offered, not filled until pressed; Q11):
 
 "Add a refuge here" adds an empty refuge.
 
-M2 and M3 add the refuge and open the person picker in it (S4-5) with the Creator ticked and the Multisig pill chosen. "Add this path" then adds a Multisig of the people ticked, needing the majority of them, and, for M3, a wait after each deposit of 13,140 blocks. The holder may choose another pill instead, which adds that type's defaults. "Cancel" on this first picker removes the refuge the offer added.
+M2 and M3 add the refuge and open the person picker in it (S4-5) with the Creator ticked and the Multisig pill chosen. "Add this path" then adds a Multisig of the people ticked, needing the majority of them, and, for M3, a wait after each deposit of 13,140 blocks. The holder may choose another pill instead, which adds that type's defaults. "Cancel" on this first picker removes the refuge the offer added. M2 or M3 pressed while a picker is open first does what that picker's "Cancel" does (architect s4-build-choices-3 Q5). Everyday and M1 open neither the picker nor the editor, and leave an open picker or editor as it is (Q3).
 
 A card holds at most 8 refuges (mr's 8 shapes). At 8 refuges, every offer and every
 "Add a refuge here" is disabled with the reason (hint role, once, under the plane's
@@ -246,7 +246,7 @@ order is the shapes file's (S4-8) and so mr's "refuge <k>".
 - **"Add the first spending path"** (W72) while the refuge has no path, and **"Add a
   spending path"** once it has one. Both are primary-styled secondary buttons that open
   the person picker (S4-5).
-- **"Remove refuge"**, a quiet button, spoken "Remove <refuge name>".
+- **"Remove refuge"**, a quiet button, spoken "Remove <refuge name>". It removes the refuge and its paths, and closes the picker or editor open in it (architect s4-build-choices-3 Q4).
 
 **Refuge names.** A name follows mr's rule: 1 to 40 characters, no control character (Rust's `char::is_control`), no
 space at its start or end (Rust's `str::trim` must leave the name unchanged), unique on the card. When it breaks the rule, the field shows

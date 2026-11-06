@@ -364,13 +364,22 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
   opening the picker in another refuge removes M2's refuge and opens there with nothing ticked;
   opening it again in the refuge it is open in keeps its ticks and pill. Mutant: Cancel leaves
   an empty refuge; opening elsewhere leaves the offer's refuge; reopening resets the ticks.
+  Plan leg (architect s4-build-choices-3 Q5, owed-to-build): with M2's picker open, pressing M3
+  removes M2's refuge and opens M3's picker with the Creator ticked (one refuge more, not two);
+  with a plain picker open, pressing M2 keeps that picker's refuge; pressing Everyday with M2's
+  picker open adds its refuge and path and leaves M2's picker open. Mutant: an offer replaces the
+  picker without its Cancel.
 - `s4_eight_refuges_cap`. The ninth refused with its reason once under the first band. Mutant:
   cap of 9 or the reason shown per offer.
 - `s4p_plane_card_parts` (S4-4 refuge card parts in order, "Add the first spending path"/"Add a
   spending path", "Remove refuge" spoken "Remove <refuge name>", W22 once, plane order, default
   names). Plan leg (s4-spec-r3-i6, owed-to-build): the default is the first of "<band>", "<band> 2",
   "<band> 3" no refuge is named; with Vault, Vault 2, Vault 3 and then Vault 2 removed, the next
-  add is "Vault 2", not "Vault 4". Mutant: a counter of refuges ever added.
+  add is "Vault 2", not "Vault 4". Mutant: a counter of refuges ever added. Plan leg (architect
+  s4-build-choices-3 Q4, owed-to-build): removing a refuge with the editor open on one of its
+  paths closes the editor, and with the picker open in another refuge keeps that picker; removing
+  the refuge the picker is open in closes it. Mutant: removal leaves the editor open; removal
+  closes every picker.
 
 ### G4: derivation (S4-7 seeds, S4-8)
 
@@ -403,7 +412,10 @@ re-points that cite in the same commit. Each such GREEN runs `scripts/s4-spec-ga
   legs: the three "lets an Heir spend alone" forms; one warning per (heir, path) in step 2 order;
   a path with a Not before has none. Mutant: `<=` 13,140.
 - `s4_creator_never_spends_warning`. Shown for a refuge whose paths all lack the Creator, not when
-  an Emergency key path has them; Continue stays enabled. Mutant: blocks Continue.
+  an Emergency key path has them; Continue stays enabled. Plan leg (architect s4-build-choices-3
+  Q2, owed-to-build): the warned refuge's parts are Name, Paths, Warnings, the add button and
+  Remove, in that order; a refuge with no warning has no Warnings part. Mutant: Warnings after
+  the add button.
 - `s4_refuges_gate_order`. As S4-12. Plan legs: (E7) a path with a refusing wait and a refusing
   Not before reports the wait; (E11) item 9 for the Creator row has no "or remove them at step 2";
   (s4-spec-r2-n3) item 5's Creator variant text; (s4-spec-r3-i8) item 7 names the first such heir

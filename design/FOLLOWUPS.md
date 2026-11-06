@@ -2286,3 +2286,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S4 build (next round, before G4)
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-2.md` Q1, Q4, Q5, folded as its exact Edits 1-10
 - Q1 comma parse ("1,5" days is silently 15 today), Q4 Decaying summary with a refused path/decay wait, Q5 opening the picker in another refuge acts as the open picker's Cancel and re-opening the same refuge keeps ticks. RED legs (Edits 6, 7, 9) seen failing at c318d33's code; plant-proved legs (Edits 8, 10) shown failing with the named fault planted. The GREEN commit fixing the code closes this line.
+
+## s4-build-choices3-code
+
+- Tier: S4 spec/plan (S4-4 offers, picker/editor on refuge removal; plan G3c/G5 rows)
+- Status: owed-to-build
+- Owning phase: S4 build (next round, before G4)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-3.md` Q2, Q4, Q5, folded as its exact Edits 1-5
+- Q5: pressing an M2/M3 offer while a picker is open first does that picker's Cancel (code: `offer_press`). Owed legs: Edit 3 (removing a refuge closes its picker/editor), Edit 4 (offer press cancels the open picker), Edit 5 (Warnings part position, G5). Each leg is seen failing on unmodified code, or, where the code already behaves, shown failing with the named fault planted. The commit making the last of them GREEN closes this line.
