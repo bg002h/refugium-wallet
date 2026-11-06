@@ -130,7 +130,11 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
             redraw(&w, &c);
             return;
         }
-        c.borrow_mut().model.choose_preset(&p);
+        if p.as_str() == create::menu::BMO_CARD {
+            c.borrow_mut().model.choose_build_my_own();
+        } else {
+            c.borrow_mut().model.choose_preset(&p);
+        }
         redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
@@ -907,8 +911,8 @@ fn refresh(app: &AppWindow, c: &Shared) {
         b.set_rail(ModelRc::new(VecModel::from(rail)));
         b.set_step(i32::from(m.current_step()));
         let n = m.current_step();
-        b.set_kicker(create::kicker(n).into());
-        b.set_kicker_spoken(create::kicker_spoken(n).into());
+        b.set_kicker(m.kicker(n).into());
+        b.set_kicker_spoken(m.kicker_spoken(n).into());
         b.set_page_title(m.page_title(n).into());
         b.set_page_intro(m.page_intro(n).into());
         // The action bar (§8.3, D24-E21).
@@ -936,9 +940,9 @@ fn refresh(app: &AppWindow, c: &Shared) {
         b.set_inputs_reason(inputs.reason.unwrap_or_default().into());
         // Step 1's cards, dated from the session tip (R-9).
         let presets: Vec<CrPreset> = m
-            .preset_cards(create::cards::dating(node))
+            .step1_cards(create::cards::dating(node))
             .into_iter()
-            .map(|(c, selected)| CrPreset {
+            .map(|c| CrPreset {
                 name: c.name.into(),
                 title: c.title.into(),
                 blurb: c.blurb.into(),
@@ -953,7 +957,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
                 )),
                 heir_note: c.heir_note.unwrap_or_default().into(),
                 spoken: c.spoken.into(),
-                selected,
+                selected: c.selected,
             })
             .collect();
         b.set_presets(ModelRc::new(VecModel::from(presets)));

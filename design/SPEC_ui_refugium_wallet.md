@@ -4337,7 +4337,7 @@ title is the step's question.
 
 | Step | Page title | Intro |
 |---|---|---|
-| 1 | Who can spend, and when? | Pick one shape for this setup. In this version a setup has one shape, and Refugium can make it only while you have no other Refugium card: another card puts its keys on the same paths (step 3, "Other Refugium cards"). |
+| 1 | Who can spend, and when? | Pick a ready-made shape, or build your own from the people who will hold keys. Refugium can make a setup only while you have no other Refugium card: another card puts its keys on the same paths ("Other Refugium cards", at Seeds and keys). |
 | 2 | Who holds each seat? | Each seat of this shape is filled by a seed phrase. Each holder makes their seed phrase on their own hardware wallet, outside Refugium. Add the people who keep the seeds, then choose which seed fills each seat. Names stay on this computer and never go on a card or plate. |
 | 3 | Bring each seat's public key | Each holder exports a key record from the hardware wallet that holds their seed, at the path shown for their seat, and gives it to you. A key record holds no secret and cannot spend: Refugium builds the wallet from it. |
 | 4 | Check, then mint the card | Mint reads the current block from your node, then makes the card (mr1) and every kit's notes on this computer from what you entered at steps 1 to 3. Nothing is engraved, and nothing is sent to anyone. |

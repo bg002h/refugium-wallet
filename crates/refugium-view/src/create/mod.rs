@@ -813,32 +813,77 @@ impl CreateModel {
     /// Pick the Build my own card (S4-1): the setup's entry becomes Build my
     /// own and every key field is cleared. `true` always.
     pub fn choose_build_my_own(&mut self) -> bool {
-        unimplemented!()
+        if self.entry != Entry::BuildMyOwn {
+            // Every key field goes with the switch; the notice is the step 1
+            // one when a field held text.
+            let held = self.clear_all_keys();
+            self.entry = Entry::BuildMyOwn;
+            self.step1_changed();
+            if !held.is_empty() {
+                self.cleared = Some(ClearedNotice::Step1);
+            }
+        }
+        true
     }
 
     /// Step 1's cards in order: the offered presets, then Build my own (S4-1).
     pub fn step1_cards(&self, dating: Dating) -> Vec<cards::Step1Card> {
-        let _ = dating;
-        unimplemented!()
+        let mut v: Vec<cards::Step1Card> = self
+            .preset_cards(dating)
+            .into_iter()
+            .map(|(c, selected)| cards::Step1Card {
+                name: c.name,
+                title: c.title,
+                blurb: c.blurb,
+                lines: c.lines,
+                heir_note: c.heir_note,
+                spoken: c.spoken,
+                selected,
+            })
+            .collect();
+        v.push(cards::build_my_own_card(self.entry == Entry::BuildMyOwn));
+        v
     }
 
     /// The kicker of step `n` for this entry (S4-2).
     pub fn kicker(&self, n: u8) -> String {
-        let _ = n;
-        unimplemented!()
+        match self.entry {
+            Entry::Preset => kicker(n),
+            Entry::BuildMyOwn => fill(
+                menu::BMO_KICKER,
+                &[(
+                    "<n in Roman>",
+                    &crate::dashboard::format::epoch_numeral(u64::from(n)),
+                )],
+            ),
+        }
     }
 
     /// Step `n`'s Back and Continue texts for this entry (S4-2); `None` where
     /// the step has none.
     pub fn bar_labels(&self, n: u8) -> (Option<String>, Option<String>) {
-        let _ = n;
-        unimplemented!()
+        match self.entry {
+            Entry::Preset => (
+                (2..=5)
+                    .contains(&n)
+                    .then(|| format!("Back to {}", STEP_TITLES[usize::from(n) - 2])),
+                (1..=3)
+                    .contains(&n)
+                    .then(|| format!("Continue to {}", STEP_TITLES[usize::from(n)])),
+            ),
+            Entry::BuildMyOwn => (
+                (2..=6).contains(&n).then(|| menu::back_label(n - 1)),
+                (1..=4).contains(&n).then(|| menu::continue_label(n + 1)),
+            ),
+        }
     }
 
     /// The kicker of step `n`, spoken (S4-2).
     pub fn kicker_spoken(&self, n: u8) -> String {
-        let _ = n;
-        unimplemented!()
+        match self.entry {
+            Entry::Preset => kicker_spoken(n),
+            Entry::BuildMyOwn => fill(menu::BMO_KICKER_SPOKEN, &[("<n>", &n.to_string())]),
+        }
     }
 
     /// The preset picked.
@@ -851,8 +896,9 @@ impl CreateModel {
         let Some(&p) = self.offered_presets().iter().find(|p| **p == name) else {
             return false;
         };
-        if self.preset != Some(p) {
+        if self.preset != Some(p) || self.entry != Entry::Preset {
             self.preset = Some(p);
+            self.entry = Entry::Preset;
             self.step1_changed();
         }
         true
@@ -885,6 +931,9 @@ impl CreateModel {
 
     /// The template's seats.
     pub fn seat_count(&self) -> usize {
+        if self.entry == Entry::BuildMyOwn {
+            return 0;
+        }
         self.preset
             .and_then(preset_entry)
             .map_or(0, |(_, t, _)| seat_count_of(t))
@@ -1494,6 +1543,10 @@ impl CreateModel {
     /// (a preset picked), 3 after 2 (PMD-7d), 4 after 3, 5 once Minted; 6
     /// to 9 never.
     pub fn step_open(&self, n: u8) -> bool {
+        if self.entry == Entry::BuildMyOwn {
+            // The pages after step 2 arrive with their groups (S4-3 on).
+            return matches!(n, 1 | 2);
+        }
         match n {
             1 => true,
             2 => self.preset.is_some(),
@@ -1517,19 +1570,31 @@ impl CreateModel {
         }
     }
 
-    /// The rail: steps 1 to 9.
+    /// The rail: steps 1 to 9, or 1 to 10 for Build my own (S4-2).
     pub fn rail(&self) -> Vec<RailItem> {
-        (1u8..=9)
+        let (last, first_disabled) = match self.entry {
+            Entry::Preset => (9u8, 6u8),
+            Entry::BuildMyOwn => (10, 7),
+        };
+        (1u8..=last)
             .map(|n| RailItem {
                 number: n,
                 numeral: crate::dashboard::format::epoch_numeral(u64::from(n)),
                 status: self.rail_status(n),
-                title: STEP_TITLES[usize::from(n - 1)],
+                title: self.step_title(n),
                 open: self.step_open(n),
                 current: self.current == n,
-                reason: (n >= 6).then_some(STEPS_6_TO_9_REASON),
+                reason: (n >= first_disabled).then_some(STEPS_6_TO_9_REASON),
             })
             .collect()
+    }
+
+    /// Step `n`'s rail title for this entry.
+    fn step_title(&self, n: u8) -> &'static str {
+        match self.entry {
+            Entry::Preset => STEP_TITLES[usize::from(n - 1)],
+            Entry::BuildMyOwn => menu::BMO_STEP_TITLES[usize::from(n - 1)],
+        }
     }
 
     /// A reached step's status (§8.3 "The rail", P-19): step 1 done while a
@@ -1539,6 +1604,15 @@ impl CreateModel {
     /// Minted, needing attention from a change that cleared a Minted card
     /// until the next Minted. Steps that cannot be opened have none.
     fn rail_status(&self, n: u8) -> RailStatus {
+        if self.entry == Entry::BuildMyOwn {
+            // Step 1 is done while a card is chosen; the later statuses
+            // arrive with their groups (S4-2).
+            return if n == 1 {
+                RailStatus::Done
+            } else {
+                RailStatus::None
+            };
+        }
         if !(1..=5).contains(&n) || !self.step_open(n) {
             return RailStatus::None;
         }
@@ -1562,7 +1636,11 @@ impl CreateModel {
 
     /// Step `n`'s page title (§8.3 "Each step's page", P-6).
     pub fn page_title(&self, n: u8) -> &'static str {
-        PAGE_TITLES
+        let titles: &[&'static str] = match self.entry {
+            Entry::Preset => &PAGE_TITLES,
+            Entry::BuildMyOwn => &menu::BMO_PAGE_TITLES,
+        };
+        titles
             .get(usize::from(n).wrapping_sub(1))
             .copied()
             .unwrap_or_default()
@@ -1570,21 +1648,33 @@ impl CreateModel {
 
     /// Step `n`'s page intro (P-6).
     pub fn page_intro(&self, n: u8) -> &'static str {
-        PAGE_INTROS
-            .get(usize::from(n).wrapping_sub(1))
-            .copied()
-            .unwrap_or_default()
+        let i = usize::from(n).wrapping_sub(1);
+        if self.entry == Entry::BuildMyOwn {
+            // Steps 4 to 6 keep today's step 3 to 5 intros (S4-2).
+            return match n {
+                2 => menu::BMO_INTRO_2,
+                3 => menu::BMO_INTRO_3,
+                5 => menu::BMO_INTRO_5,
+                4 | 6 => PAGE_INTROS[i - 1],
+                1 => PAGE_INTROS[0],
+                _ => "",
+            };
+        }
+        PAGE_INTROS.get(i).copied().unwrap_or_default()
     }
 
     /// The action bar of the step shown (§8.3 "The action bar", P-21).
     pub fn action_bar(&self, node: &Node) -> ActionBar {
         let n = self.current;
-        let title = |k: u8| STEP_TITLES[usize::from(k - 1)];
-        let back = (2..=5).contains(&n).then(|| BarButton {
-            label: format!("Back to {}", title(n - 1)),
-            opens: Some(n - 1),
-            enabled: self.step_open(n - 1),
-        });
+        let bmo = self.entry == Entry::BuildMyOwn;
+        let title = |k: u8| self.step_title(k);
+        let back = (2..=if bmo { 6 } else { 5 })
+            .contains(&n)
+            .then(|| BarButton {
+                label: format!("Back to {}", title(n - 1)),
+                opens: Some(n - 1),
+                enabled: self.step_open(n - 1),
+            });
         let next = |k: u8| BarButton {
             label: format!("Continue to {}", title(k)),
             opens: Some(k),
@@ -1595,7 +1685,11 @@ impl CreateModel {
             opens: None,
             enabled: gate.enabled,
         };
-        let (primary, mint_secondary, reason) = match n {
+        // Build my own's steps 4 to 6 act as today's steps 3 to 5 (S4-2).
+        let nx = |k: u8| next(if bmo && k >= 4 { k + 1 } else { k });
+        let q = if bmo && n >= 4 { n - 1 } else { n };
+        let (primary, mint_secondary, reason) = match q {
+            _ if bmo && n == 3 => (Some(next(4)), None, None),
             1 => {
                 let b = next(2);
                 let reason = (!b.enabled).then(|| PICK_SHAPE_FIRST.to_owned());
@@ -1603,18 +1697,18 @@ impl CreateModel {
             }
             2 => {
                 let b = next(3);
-                let reason = if b.enabled {
+                let reason = if b.enabled || bmo {
                     None
                 } else {
                     self.step2_gate().reason
                 };
                 (Some(b), None, reason)
             }
-            3 => (Some(next(4)), None, None),
+            3 => (Some(nx(4)), None, None),
             4 => {
                 let gate = self.mint_gate(node);
                 if self.minted.is_some() {
-                    (Some(next(5)), Some(mint(&gate)), gate.reason)
+                    (Some(nx(5)), Some(mint(&gate)), gate.reason)
                 } else {
                     (Some(mint(&gate)), None, gate.reason)
                 }
@@ -1645,7 +1739,10 @@ impl CreateModel {
     pub fn preset_cards(&self, dating: Dating) -> Vec<(cards::PresetCard, bool)> {
         self.offered_presets()
             .into_iter()
-            .filter_map(|p| cards::preset_card(p, dating).map(|c| (c, self.preset == Some(p))))
+            .filter_map(|p| {
+                cards::preset_card(p, dating)
+                    .map(|c| (c, self.entry == Entry::Preset && self.preset == Some(p)))
+            })
             .collect()
     }
 

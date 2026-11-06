@@ -107,3 +107,24 @@ pub struct Step1Card {
     /// Chosen.
     pub selected: bool,
 }
+
+/// The Build my own card (S4-1): its two lines, no blurb, no Details.
+pub fn build_my_own_card(selected: bool) -> Step1Card {
+    let lines: Vec<CardLine> = super::menu::BMO_CARD_LINES
+        .iter()
+        .map(|t| CardLine {
+            text: (*t).to_owned(),
+            heir: false,
+        })
+        .collect();
+    let spoken = super::menu::BMO_CARD_LINES.join("\n");
+    Step1Card {
+        name: super::menu::BMO_CARD,
+        title: super::menu::BMO_CARD_TITLE.to_owned(),
+        blurb: "",
+        lines,
+        heir_note: None,
+        spoken,
+        selected,
+    }
+}

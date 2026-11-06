@@ -93,13 +93,18 @@ fn s4_build_my_own_card() {
     let last = cards.last().unwrap();
     assert_eq!(last.blurb, "");
     assert_eq!(
-        last.lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>(),
+        last.lines
+            .iter()
+            .map(|l| l.text.as_str())
+            .collect::<Vec<_>>(),
         BMO_LINES
     );
     assert_eq!(last.heir_note, None);
     // No Details disclosure: step 1's details list the presets only.
     assert!(
-        m.step1_details().iter().all(|d| !d.contains("Build my own")),
+        m.step1_details()
+            .iter()
+            .all(|d| !d.contains("Build my own")),
         "{:?}",
         m.step1_details()
     );
@@ -250,7 +255,10 @@ fn s4_action_bar_texts() {
     let bar = m.action_bar(&node);
     assert_eq!(bar.back, None);
     let p = bar.primary.unwrap();
-    assert_eq!((p.label.as_str(), p.opens, p.enabled), ("Continue to People and roles", Some(2), true));
+    assert_eq!(
+        (p.label.as_str(), p.opens, p.enabled),
+        ("Continue to People and roles", Some(2), true)
+    );
     assert_eq!(bar.reason, None);
     assert!(m.open_step(2));
     let bar = m.action_bar(&node);
@@ -260,5 +268,8 @@ fn s4_action_bar_texts() {
     // The preset entry keeps its own texts.
     let p = CreateModel::new();
     assert_eq!(p.bar_labels(2).0.as_deref(), Some("Back to Setup"));
-    assert_eq!(p.bar_labels(2).1.as_deref(), Some("Continue to Seeds and keys"));
+    assert_eq!(
+        p.bar_labels(2).1.as_deref(),
+        Some("Continue to Seeds and keys")
+    );
 }
