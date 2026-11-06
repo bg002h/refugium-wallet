@@ -226,6 +226,7 @@ export struct CrPickKind {
     chosen: bool,
     enabled: bool,
     reason: string,
+    info: string,
 }
 
 export struct CrPicker {
@@ -1343,6 +1344,8 @@ component MenuEdPart inherits VerticalLayout {
 
 component MenuPicker inherits VerticalLayout {
     in property <CrPicker> picker;
+    // The kind whose "About" text is open, or -1; the picker's own state.
+    property <int> about: -1;
     spacing: 8px;
     RowTitle { text: root.picker.title; }
     for p in root.picker.people: TickBox {
@@ -1352,15 +1355,24 @@ component MenuPicker inherits VerticalLayout {
     }
     if root.picker.hint != "": Muted { text: root.picker.hint; }
     PillRow {
-        for k in root.picker.kinds: Pill {
-            label: k.label;
-            chosen: k.chosen;
-            enabled: k.enabled;
-            reason: k.reason;
-            picked => { CreateBridge.picker-choose(k.kind); }
+        for k in root.picker.kinds: HorizontalLayout {
+            spacing: 2px;
+            Pill {
+                label: k.label;
+                chosen: k.chosen;
+                enabled: k.enabled;
+                reason: k.reason;
+                picked => { CreateBridge.picker-choose(k.kind); }
+            }
+            QuietButton {
+                label: "About";
+                spoken: "About " + k.label;
+                clicked => { root.about = root.about == k.kind ? -1 : k.kind; }
+            }
         }
     }
     for k in root.picker.kinds: VerticalLayout {
+        if root.about == k.kind: SelectableText { text: k.info; }
         if !k.enabled: Muted { text: k.reason; }
     }
     HorizontalLayout {

@@ -268,9 +268,16 @@ fn s4_editor_on_screen() {
             .collect()
     };
     for k in PathKind::ALL {
-        assert!(has_label(&app, &about(k)), "the screen does not show {:?}", about(k));
+        assert!(
+            has_label(&app, &about(k)),
+            "the screen does not show {:?}",
+            about(k)
+        );
     }
-    assert!(infos_shown(&app).is_empty(), "an info text is shown before any button");
+    assert!(
+        infos_shown(&app).is_empty(),
+        "an info text is shown before any button"
+    );
     click(&app, &about(PathKind::SecondaryHeir), 0);
     assert_eq!(infos_shown(&app), [PathKind::SecondaryHeir.info()]);
     click(&app, &about(PathKind::Multisig), 0);
@@ -278,7 +285,10 @@ fn s4_editor_on_screen() {
     click(&app, &about(PathKind::Emergency), 0);
     assert_eq!(infos_shown(&app), [PathKind::Emergency.info()]);
     click(&app, &about(PathKind::Emergency), 0);
-    assert!(infos_shown(&app).is_empty(), "a second press leaves a text shown");
+    assert!(
+        infos_shown(&app).is_empty(),
+        "a second press leaves a text shown"
+    );
     click(&app, PathKind::SecondaryHeir.label(), 0);
     m.picker_choose(PathKind::SecondaryHeir);
     click(&app, "Add this path", 0);

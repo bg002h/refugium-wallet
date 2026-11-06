@@ -978,6 +978,7 @@ fn picker_of(model: &CreateModel, r: RefugeId) -> CrPicker {
                 chosen: chosen == Some(*k),
                 enabled: why.is_none(),
                 reason: why.unwrap_or_default().into(),
+                info: k.info().into(),
             }
         })
         .collect();
