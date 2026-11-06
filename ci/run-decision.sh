@@ -116,6 +116,8 @@ CODE_DOCS=(
   # (not run by CI).
   design/PLAN_d24_e35_e31.md
   design/PLAN_d24_e35_e31-coverage.tsv
+  # Read by scripts/s4-spec-gate.sh (not run by CI).
+  design/SPEC_w14s2_s4_create.md
   # Run by scripts/plan-gate-d23.sh (not run by CI).
   design/agent-reports/ui-spec-create-restore-cite-check.py
   # Only cited in comments (crates/**, scripts/g13-repro.sh).
