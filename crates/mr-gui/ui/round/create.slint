@@ -1373,7 +1373,13 @@ component MenuPicker inherits VerticalLayout {
         }
     }
     for k in root.picker.kinds: VerticalLayout {
-        if root.about == k.kind: SelectableText { text: k.info; }
+        if root.about == k.kind: SelectableText {
+            text: k.info;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+        }
+    }
+    for k in root.picker.kinds: VerticalLayout {
         if !k.enabled: Muted { text: k.reason; }
     }
     HorizontalLayout {

@@ -299,7 +299,10 @@ fn s4_editor_on_screen() {
         top(&app, PathKind::Emergency.info()),
         top(&app, "Tick at least two people."),
     );
-    assert!(iy < ry, "the info text ({iy}) is below a pill's reason ({ry})");
+    assert!(
+        iy < ry,
+        "the info text ({iy}) is below a pill's reason ({ry})"
+    );
     click(&app, &about(PathKind::Emergency), 0);
     assert!(
         infos_shown(&app).is_empty(),
