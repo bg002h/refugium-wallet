@@ -179,8 +179,9 @@ export global CreateBridge {
     // gives the new row's id.
     callback add-person() -> int;
     callback remove-person(int);
-    // A role of a person's row: the row, then `Role::name`.
-    callback toggle-person-role(int, string);
+    // A role of a person's row: the row, the role (0 to 3, `Role::ALL`
+    // order), and whether it is now ticked.
+    callback tick-role(int, int, bool);
     callback set-person-name(int, string);
     callback set-person-heir-card(int, string);
     callback press-offer(int);
@@ -193,6 +194,7 @@ export global CreateBridge {
     in property <bool> bmo;
     in property <[CrPerson]> people;
     in property <string> people-instruction;
+    in property <string> roles-label;
     in property <string> add-person-label;
     in property <int> step: 1;
     // The step page's head (§8.3 "Each step's page"; D24-E18, D24-E21).
@@ -969,16 +971,16 @@ component MenuPersonCard inherits Rectangle {
                 clicked => { CreateBridge.remove-person(root.person.id); }
             }
         }
-        Muted { text: "Roles"; }
+        Muted { text: CreateBridge.roles-label; }
         HorizontalLayout {
             spacing: 24px;
             alignment: start;
-            for r in root.person.roles: TickBox {
+            for r[ri] in root.person.roles: TickBox {
                 label: r.label;
                 checked: r.selected;
                 enabled: CreateBridge.inputs-enabled;
                 reason: CreateBridge.inputs-reason;
-                toggled => { CreateBridge.toggle-person-role(root.person.id, r.value); }
+                toggled => { CreateBridge.tick-role(root.person.id, ri, !r.selected); }
             }
         }
         GuardedField {

@@ -242,15 +242,14 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_toggle_person_role(move |id, role| {
+    b.on_tick_role(move |id, role, on| {
         if !editable(&c) {
             redraw(&w, &c);
             return;
         }
-        if let (Some(id), Some(role)) = (row_id(id), Role::from_name(&role)) {
-            let mut ctl = c.borrow_mut();
-            let on = !ctl.model.person_roles(id).contains(&role);
-            ctl.model.tick_role(id, role, on);
+        let role = usize::try_from(role).ok().and_then(|i| Role::ALL.get(i).copied());
+        if let (Some(id), Some(role)) = (row_id(id), role) {
+            c.borrow_mut().model.tick_role(id, role, on);
         }
         redraw(&w, &c);
     });
@@ -701,7 +700,8 @@ fn strings<S: AsRef<str>>(v: &[S]) -> ModelRc<SharedString> {
 fn set_texts(b: &CreateBridge) {
     b.set_tip_note(create::TIP_NOTE.into());
     b.set_people_instruction(create::menu::BMO_PEOPLE_INSTRUCTION.into());
-    b.set_add_person_label(create::menu::ADD_PERSON_LABEL.into());
+    b.set_roles_label(create::menu::ROLES_LABEL.into());
+    b.set_add_person_label(create::menu::ADD_PERSON.into());
     b.set_steps_reason(create::STEPS_6_TO_9_REASON.into());
     b.set_rail_note(create::RAIL_NOTE.into());
     b.set_key_record_text(create::KEY_RECORD_TEXT.into());
