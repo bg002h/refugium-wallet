@@ -2,6 +2,7 @@
 //! its texts, its rail and its state. A pure model, like [`super::CreateModel`],
 //! which holds it and switches on [`Entry`].
 
+pub mod checks;
 pub mod consent;
 pub mod derive;
 pub mod path;
@@ -214,6 +215,8 @@ pub enum RefugePart {
     Name,
     /// The spending path rows (shown while the refuge has a path).
     Paths,
+    /// The refuge's warnings (S4-6), when it has any.
+    Warnings,
     /// "Add the first spending path" or "Add a spending path".
     AddPath,
     /// "Remove refuge".

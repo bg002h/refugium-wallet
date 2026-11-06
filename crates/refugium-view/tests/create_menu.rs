@@ -2356,3 +2356,440 @@ fn s4_hot_cold_consent() {
         )
     );
 }
+
+// ---- G5: warnings and gate (S4-6) --------------------------------------------
+
+use refugium_view::create::menu::RefugePart as Part;
+
+fn set_wait(m: &mut CreateModel, p: PathId, n: &str) {
+    m.set_wait_on(p, true);
+    m.set_field(p, Field::Wait, n);
+    assert_eq!(m.field_refusal(p, Field::Wait), None, "wait {n}");
+}
+
+fn never_opens(j: usize, i: usize) -> String {
+    format!(
+        "Spending path {j} never opens first: spending path {i} lets the same people spend as soon or sooner. Move it to a refuge of its own, or remove it."
+    )
+}
+
+/// A refuge's Warning A lines.
+fn dom(m: &CreateModel, r: RefugeId) -> Vec<String> {
+    m.refuge_warnings(r)
+        .into_iter()
+        .filter(|t| t.contains("never opens"))
+        .collect()
+}
+
+#[test]
+fn s4_dominated_path_warning() {
+    let mut w = world();
+    let (alice, bob, v) = (w.alice, w.bob, w.vault);
+    let m = &mut w.m;
+    // A Primary heir and a Secondary heir path for the same heir: the secondary is dominated.
+    add_path(m, v, &[bob], PathKind::PrimaryHeir);
+    add_path(m, v, &[bob], PathKind::SecondaryHeir);
+    assert_eq!(dom(m, v), [never_opens(2, 1)]);
+    // The Secondary heir added before the Primary heir: path 1 is warned, naming path 2.
+    let e = m.add_refuge(Band::Middle).unwrap();
+    add_path(m, e, &[bob], PathKind::SecondaryHeir);
+    add_path(m, e, &[bob], PathKind::PrimaryHeir);
+    assert_eq!(dom(m, e), [never_opens(1, 2)]);
+    // The Creator alone any time with the Creator in a multisig: the multisig is dominated.
+    let c = m.add_refuge(Band::Everyday).unwrap();
+    add_path(m, c, &[alice], PathKind::Multisig);
+    add_path(m, c, &[alice, bob], PathKind::Multisig);
+    assert_eq!(dom(m, c), [never_opens(2, 1)]);
+    // An emergency key is another seed from the main one: no warning.
+    let x = m.add_refuge(Band::Vault).unwrap();
+    add_path(m, x, &[alice], PathKind::Multisig);
+    add_path(m, x, &[alice], PathKind::Emergency);
+    assert!(dom(m, x).is_empty());
+    // Two equal paths: only the later is warned.
+    let y = m.add_refuge(Band::Middle).unwrap();
+    add_path(m, y, &[bob], PathKind::PrimaryHeir);
+    add_path(m, y, &[bob], PathKind::PrimaryHeir);
+    assert_eq!(dom(m, y), [never_opens(2, 1)]);
+}
+
+#[test]
+fn s4p_domination_phases() {
+    let mut w = world();
+    let (alice, bob, dan, v) = (w.alice, w.bob, w.dan, w.vault);
+    let m = &mut w.m;
+    // Units must match: 10 days against 20 blocks is no domination.
+    let p1 = add_path(m, v, &[bob], PathKind::PrimaryHeir);
+    m.set_path_unit(p1, Unit::Days);
+    set_wait(m, p1, "10");
+    let p2 = add_path(m, v, &[bob], PathKind::PrimaryHeir);
+    set_wait(m, p2, "20");
+    assert!(
+        !m.refuge_warnings(v)
+            .iter()
+            .any(|t| t.contains("never opens"))
+    );
+    // The same unit: 10 days dominates 20 days.
+    m.set_path_unit(p2, Unit::Days);
+    set_wait(m, p2, "20");
+    assert_eq!(
+        m.refuge_warnings(v)
+            .iter()
+            .filter(|t| t.contains("never opens"))
+            .collect::<Vec<_>>(),
+        [&never_opens(2, 1)]
+    );
+    // Not before kinds must match: a Blocks one does not dominate a Date one.
+    let e = m.add_refuge(Band::Middle).unwrap();
+    let q1 = add_path(m, e, &[bob], PathKind::SecondaryHeir);
+    let q2 = add_path(m, e, &[bob], PathKind::SecondaryHeir);
+    m.set_nb_mode(q1, NbMode::Blocks);
+    m.set_field(q1, Field::NotBefore, "1");
+    m.set_nb_mode(q2, NbMode::Date);
+    m.set_field(q2, Field::NotBefore, "2038-01-01");
+    assert_eq!(m.field_refusal(q2, Field::NotBefore), None);
+    assert!(
+        m.refuge_warnings(e)
+            .iter()
+            .all(|t| !t.contains("never opens"))
+    );
+    // A Decaying multisig has two phases; it names the lowest dominating path.
+    let d = m.add_refuge(Band::Vault).unwrap();
+    add_path(m, d, &[alice], PathKind::Multisig);
+    add_path(m, d, &[alice], PathKind::Multisig);
+    let dec = add_path(m, d, &[alice, bob, dan], PathKind::Decaying);
+    let _ = dec;
+    let ws: Vec<String> = m
+        .refuge_warnings(d)
+        .into_iter()
+        .filter(|t| t.contains("never opens"))
+        .collect();
+    assert!(ws.contains(&never_opens(3, 1)), "{ws:?}");
+}
+
+#[test]
+fn s4_short_heir_wait_warning() {
+    use refugium_view::dashboard::format::wait_text;
+    let mut w = world();
+    let (alice, bob, carol, v) = (w.alice, w.bob, w.carol, w.vault);
+    let m = &mut w.m;
+    let short = |name: &str, b: u32| {
+        format!(
+            "{name} can spend alone {} after each deposit or move ({} blocks), under the suggested 13,140 blocks (about 3 months).",
+            wait_text(b),
+            if b >= 1000 {
+                format!("{},{:03}", b / 1000, b % 1000)
+            } else {
+                b.to_string()
+            }
+        )
+    };
+    let warn = |m: &CreateModel| -> Vec<String> {
+        m.refuge_warnings(v)
+            .into_iter()
+            .filter(|t| t.contains("can spend alone"))
+            .collect()
+    };
+    let p = add_path(m, v, &[bob], PathKind::PrimaryHeir);
+    set_wait(m, p, "13139");
+    assert_eq!(warn(m), [short("Bob", 13139)]);
+    set_wait(m, p, "13140");
+    assert!(warn(m).is_empty());
+    // Days: 90 warns, 91 does not.
+    m.set_path_unit(p, Unit::Days);
+    set_wait(m, p, "90");
+    assert_eq!(
+        warn(m),
+        [
+            "Bob can spend alone 90 days after each deposit or move, under the suggested 91 days (about 3 months)."
+        ]
+    );
+    set_wait(m, p, "91");
+    assert!(warn(m).is_empty());
+    m.remove_path(p);
+    // A Multisig with k = 1 and two heirs: one warning per heir, in step 2's order.
+    let q = add_path(m, v, &[bob, carol], PathKind::Multisig);
+    m.set_path_keys(q, 1);
+    set_wait(m, q, "1000");
+    assert_eq!(warn(m), [short("Bob", 1000), short("Carol", 1000)]);
+    // A Not before ends the warning.
+    m.set_nb_on(q, true);
+    m.set_field(q, Field::NotBefore, "1");
+    assert!(warn(m).is_empty());
+    m.remove_path(q);
+    // A Decaying multisig with k1 = 1 tests the second phase's wait (the larger).
+    let d = add_path(m, v, &[alice, bob], PathKind::Decaying);
+    m.set_path_keys_after(d, 1);
+    set_wait(m, d, "100");
+    m.set_field(d, Field::DecayWait, "5000");
+    assert_eq!(warn(m), [short("Bob", 5000)]);
+    // Two keys after the wait: Bob does not spend alone.
+    m.set_path_keys_after(d, 2);
+    assert!(warn(m).is_empty());
+}
+
+#[test]
+fn s4_creator_never_spends_warning() {
+    let mut w = world();
+    let (alice, bob, v) = (w.alice, w.bob, w.vault);
+    let m = &mut w.m;
+    let e = m.add_refuge(Band::Everyday).unwrap();
+    add_path(m, e, &[alice], PathKind::Multisig);
+    add_path(m, v, &[bob], PathKind::PrimaryHeir);
+    let text = "Alice is on no spending path of this refuge: once it is funded, Alice can never spend it or take it back.";
+    assert_eq!(m.refuge_warnings(v), [text]);
+    // The warned refuge's parts: Name, Paths, Warnings, the add button, Remove.
+    assert_eq!(
+        m.refuge_parts(v),
+        [
+            Part::Name,
+            Part::Paths,
+            Part::Warnings,
+            Part::AddPath,
+            Part::Remove
+        ]
+    );
+    // A refuge with no warning has no Warnings part.
+    assert!(m.refuge_warnings(e).is_empty());
+    assert_eq!(
+        m.refuge_parts(e),
+        [Part::Name, Part::Paths, Part::AddPath, Part::Remove]
+    );
+    // Continue stays enabled.
+    assert_eq!(
+        m.refuges_gate().reason,
+        None,
+        "{:?}",
+        m.refuges_gate_items()
+    );
+    assert!(m.step_open(4));
+    // An Emergency key path of the Creator counts.
+    add_path(m, v, &[alice], PathKind::Emergency);
+    assert!(m.refuge_warnings(v).is_empty());
+    assert_eq!(
+        m.refuge_parts(v),
+        [Part::Name, Part::Paths, Part::AddPath, Part::Remove]
+    );
+}
+
+fn gate_n(m: &CreateModel) -> Vec<u8> {
+    m.refuges_gate_items().iter().map(|i| i.n).collect()
+}
+
+fn gate_text(m: &CreateModel) -> Option<String> {
+    m.refuges_gate().reason
+}
+
+/// Whether `api::create` refuses the model's request with its work-limit line.
+fn mr_too_many(m: &CreateModel) -> bool {
+    let mut r = m.mint_request(G4_TIP);
+    r.keys = KeyRequest::default();
+    let file = r.shapes.clone();
+    let mut io = ScriptedIo::new("");
+    let o = mr_api::create(r, mr_api::Network::Signet, &mut io);
+    if let Some(f) = file {
+        let _ = std::fs::remove_file(f);
+    }
+    o.stderr().contains("more than 4,096 spending paths")
+}
+
+/// `n` Co-signers named P1.. and a Vault holding one Decaying multisig of the
+/// Creator and them, at `k0` keys and then `k1`.
+fn decaying_world(n: usize, k0: u32, k1: u32) -> CreateModel {
+    let (mut m, a) = alice_only();
+    let mut who = vec![a];
+    for i in 1..n {
+        who.push(person(&mut m, &format!("P{i}"), &[Role::Cosigner]));
+    }
+    let v = m.add_refuge(Band::Vault).unwrap();
+    let p = add_path(&mut m, v, &who, PathKind::Decaying);
+    m.set_path_keys(p, k0);
+    m.set_path_keys_after(p, k1);
+    m.set_field(p, Field::DecayWait, "1000");
+    m
+}
+
+#[test]
+fn s4_refuges_gate_order() {
+    // Item 1, then 2, 3, 4 in plane order.
+    let mut w = world();
+    let (alice, bob, carol, dan, v) = (w.alice, w.bob, w.carol, w.dan, w.vault);
+    let m = &mut w.m;
+    m.remove_refuge(v);
+    assert_eq!(gate_text(m).as_deref(), Some("Add a refuge first."));
+    assert!(!m.step_open(4));
+    let v = m.add_refuge(Band::Vault).unwrap();
+    m.set_refuge_name(v, "");
+    assert_eq!(gate_n(m)[0], 2);
+    m.set_refuge_name(v, "Vault");
+    assert_eq!(
+        gate_text(m).as_deref(),
+        Some("Vault has no spending path: add one, or remove the refuge.")
+    );
+    // Item 4: a path with a refusing wait and a refusing Not before reports the wait (E7).
+    let p = add_path(m, v, &[bob], PathKind::SecondaryHeir);
+    set_wait(m, p, "1");
+    m.set_field(p, Field::Wait, "0");
+    m.set_field(p, Field::NotBefore, "");
+    let t = gate_text(m).unwrap();
+    assert!(t.starts_with("Spending path 1 of Vault: "), "{t}");
+    assert_eq!(gate_n(m)[0], 4);
+    let wait_refusal = m.field_refusal(p, Field::Wait).unwrap();
+    assert_eq!(t, format!("Spending path 1 of Vault: {wait_refusal}"));
+    m.remove_path(p);
+    // Items 5, 6 (stale paths).
+    let p = add_path(m, v, &[bob], PathKind::PrimaryHeir);
+    m.tick_role(bob, Role::Heir, false);
+    m.tick_role(bob, Role::Cosigner, true);
+    assert_eq!(
+        gate_text(m).as_deref(),
+        Some(
+            "Spending path 1 of Vault: Bob is no longer an heir. Remove this path, or make them an heir again at step 2."
+        )
+    );
+    m.remove_path(p);
+    m.tick_role(bob, Role::Cosigner, false);
+    m.tick_role(bob, Role::Heir, true);
+    let p = add_path(m, v, &[alice], PathKind::Emergency);
+    set_wait(m, p, "61215");
+    m.tick_role(alice, Role::Creator, false);
+    m.tick_role(dan, Role::Creator, true);
+    let t = gate_text(m).unwrap();
+    assert!(
+        t.contains("emergency keys are yours alone. Remove this path, or make Alice the Creator again at step 2."),
+        "{t}"
+    );
+    m.tick_role(dan, Role::Creator, false);
+    m.tick_role(alice, Role::Creator, true);
+    // Item 7: a path with no lock that lets an heir spend alone; the first such heir.
+    let q = add_path(m, v, &[bob, carol], PathKind::Multisig);
+    m.set_path_keys(q, 1);
+    assert_eq!(
+        gate_n(m).iter().copied().min(),
+        Some(7),
+        "{:?}",
+        m.refuges_gate_items()
+    );
+    assert_eq!(
+        gate_text(m).as_deref(),
+        Some(
+            "Spending path 2 of Vault: Bob is an heir, and this path lets them spend alone any time. Give it a wait or a Not before."
+        )
+    );
+    m.remove_path(q);
+    // Item 8: an Emergency key with no lock.
+    m.set_wait_on(p, false);
+    let t = gate_text(m).unwrap();
+    assert_eq!(
+        t,
+        "Spending path 1 of Vault: an emergency key needs a wait or a Not before; without one it is a second key that spends any time."
+    );
+    set_wait(m, p, "61215");
+    // Item 9: a person on no path; the Creator's variant has no "or remove them".
+    assert_eq!(
+        gate_text(m).as_deref(),
+        Some("Bob is on no spending path: add them to one, or remove them at step 2.")
+    );
+    // The Creator's variant: Alice on no path.
+    m.remove_path(p);
+    let t = add_path(m, v, &[bob], PathKind::PrimaryHeir);
+    let _ = t;
+    let g = gate_text(m).unwrap();
+    assert_eq!(g, "Alice is on no spending path: add them to one.");
+}
+
+#[test]
+fn s4_refuges_gate_limits() {
+    // Item 10: 17 seeds, with and without an emergency key path.
+    let (mut m, a) = alice_only();
+    let v = m.add_refuge(Band::Vault).unwrap();
+    let mut who = vec![a];
+    for i in 0..16 {
+        who.push(person(&mut m, &format!("C{i}"), &[Role::Cosigner]));
+    }
+    for x in &who {
+        add_path(&mut m, v, &[*x], PathKind::Multisig);
+    }
+    let want = "This card needs 17 seeds, and one card tells at most 16 seeds apart by letter: remove a person at step 2.";
+    let items = m.refuges_gate_items();
+    assert!(
+        items.iter().any(|i| i.n == 10 && i.text == want),
+        "{items:?}"
+    );
+    let em = add_path(&mut m, v, &[a], PathKind::Emergency);
+    set_wait(&mut m, em, "61215");
+    let items = m.refuges_gate_items();
+    assert!(
+        items.iter().any(|i| i.n == 10 && i.text == "This card needs 18 seeds, and one card tells at most 16 seeds apart by letter: remove a person at step 2, or remove every emergency key path."),
+        "{items:?}"
+    );
+    // Item 11: the Everyday offer pressed twice; slot tables none against classic differ.
+    let (mut m, a) = alice_only();
+    let e1 = m.add_refuge(Band::Everyday).unwrap();
+    let e2 = m.add_refuge(Band::Everyday).unwrap();
+    add_path(&mut m, e1, &[a], PathKind::Multisig);
+    add_path(&mut m, e2, &[a], PathKind::Multisig);
+    let name1 = m.refuge_name(e1);
+    let name2 = m.refuge_name(e2);
+    assert_eq!(
+        m.refuges_gate().reason,
+        Some(format!(
+            "{name2} is the same as {name1}: a card cannot hold two refuges with the same spending paths. Change one of them, or remove one."
+        ))
+    );
+    m.set_level(Level::Advanced);
+    m.set_refuge_classic(e2, true);
+    assert_eq!(m.refuges_gate().reason, None);
+    // Item 12 agrees with mr over n = 2 to 12 at every k0 and k1.
+    for n in 2..=12usize {
+        for k0 in 1..=n as u32 {
+            for k1 in 1..=k0 {
+                let m = decaying_world(n, k0, k1);
+                let ours = m.refuges_gate_items().iter().any(|i| i.n == 12);
+                assert_eq!(ours, mr_too_many(&m), "n={n} k0={k0} k1={k1}");
+            }
+        }
+    }
+    let m = decaying_world(10, 6, 1);
+    let t = m.refuges_gate().reason.unwrap();
+    assert_eq!(
+        t,
+        "Vault has more ways to sign than mr can check (over 4,096 spending paths). Give its Decaying multisig fewer people or fewer keys at first, or use a Multisig instead."
+    );
+    assert!(m.refuges_gate_items().iter().all(|i| i.n != 12) == false);
+    assert!(
+        decaying_world(9, 5, 1)
+            .refuges_gate_items()
+            .iter()
+            .all(|i| i.n != 12)
+    );
+}
+
+#[test]
+fn s4p_page_intros_and_statuses() {
+    let mut w = world();
+    let (alice, bob, carol, dan, v) = (w.alice, w.bob, w.carol, w.dan, w.vault);
+    let m = &mut w.m;
+    assert!(
+        m.page_intro(2)
+            .starts_with("Add everyone who will hold a key, starting with yourself")
+    );
+    assert!(
+        m.page_intro(3)
+            .starts_with("A refuge is one wallet with its own coins.")
+    );
+    assert!(
+        m.page_intro(5)
+            .contains("what you entered at steps 1 to 4.")
+    );
+    let status = |m: &CreateModel, n: u8| m.rail()[usize::from(n) - 1].status;
+    // Step 3 is not done while the refuges gate fails; step 4 cannot open.
+    assert_eq!(status(m, 3), RailStatus::None);
+    assert!(!m.step_open(4));
+    add_path(m, v, &[alice], PathKind::Multisig);
+    add_path(m, v, &[bob], PathKind::PrimaryHeir);
+    add_path(m, v, &[carol], PathKind::PrimaryHeir);
+    add_path(m, v, &[dan], PathKind::Multisig);
+    assert_eq!(m.refuges_gate().reason, None);
+    assert_eq!(status(m, 3), RailStatus::Done);
+    assert!(m.step_open(4));
+}

@@ -1575,9 +1575,40 @@ impl CreateModel {
         if !self.plane.paths(id).is_empty() {
             v.push(P::Paths);
         }
+        if !self.refuge_warnings(id).is_empty() {
+            v.push(P::Warnings);
+        }
         v.push(P::AddPath);
         v.push(P::Remove);
         v
+    }
+
+    /// A refuge's warnings (S4-6 A, B and D), in amber on its card.
+    pub fn refuge_warnings(&self, id: menu::RefugeId) -> Vec<String> {
+        self.plane
+            .ordered()
+            .into_iter()
+            .find(|r| r.id == id)
+            .map(|r| menu::checks::warnings(r, &self.people, self.now))
+            .unwrap_or_default()
+    }
+
+    /// Every item of step 3's gate that applies, in the gate's order (S4-6).
+    pub fn refuges_gate_items(&self) -> Vec<menu::checks::Item> {
+        menu::checks::items(
+            &self.people,
+            &self.plane,
+            self.level == Level::Advanced,
+            self.now,
+        )
+    }
+
+    /// Step 3's gate (S4-6): off with the first item's text.
+    pub fn refuges_gate(&self) -> Gate {
+        match self.refuges_gate_items().into_iter().next() {
+            Some(i) => Gate::off(i.text),
+            None => Gate::on(),
+        }
     }
 
     /// The text of a refuge's add button.
@@ -2395,6 +2426,7 @@ impl CreateModel {
             return match n {
                 1 | 2 => true,
                 3 => self.people.gate().enabled,
+                4 => self.people.gate().enabled && self.refuges_gate().enabled,
                 _ => false,
             };
         }
@@ -2461,6 +2493,7 @@ impl CreateModel {
             return match n {
                 1 => RailStatus::Done,
                 2 if self.people.gate().enabled => RailStatus::Done,
+                3 if self.step_open(3) && self.refuges_gate().enabled => RailStatus::Done,
                 _ => RailStatus::None,
             };
         }
@@ -2540,7 +2573,7 @@ impl CreateModel {
         let nx = |k: u8| next(if bmo && k >= 4 { k + 1 } else { k });
         let q = if bmo && n >= 4 { n - 1 } else { n };
         let (primary, mint_secondary, reason) = match q {
-            _ if bmo && n == 3 => (Some(next(4)), None, None),
+            _ if bmo && n == 3 => (Some(next(4)), None, self.refuges_gate().reason),
             1 => {
                 let b = next(2);
                 let reason = (!b.enabled).then(|| PICK_SHAPE_FIRST.to_owned());

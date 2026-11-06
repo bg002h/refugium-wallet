@@ -1,6 +1,7 @@
 //! Build my own's derivation (S4-8): seats, fragments, templates, the shapes
 //! file and the request's role values.
 
+use super::RefugeId;
 use super::path::{Field, NbMode, Path, PathKind};
 use super::people::People;
 use super::plane::{Plane, Refuge};
@@ -21,7 +22,8 @@ pub struct Seats {
     pub paths: Vec<Vec<usize>>,
 }
 
-fn seed_of(p: &Path, person: RowId) -> SeedId {
+/// The seed a person has on a path.
+pub fn seed_of(p: &Path, person: RowId) -> SeedId {
     SeedId {
         person,
         emergency: p.kind() == PathKind::Emergency,
@@ -121,8 +123,26 @@ pub fn template(r: &Refuge, st: &Seats, first: usize, height: u64, now: u64) -> 
 /// path, separated by an empty line. `advanced` lets a refuge write
 /// `slots classic`.
 pub fn shapes_file(plane: &Plane, advanced: bool, height: u64, now: u64) -> String {
-    let st = seats(plane);
     let mut blocks = Vec::new();
+    for (id, mut lines) in refuge_blocks(plane, advanced, height, now) {
+        lines.push(format!("name {}", plane.name(id)));
+        blocks.push(lines.join("\n"));
+    }
+    let mut s = blocks.join("\n\n");
+    s.push('\n');
+    s
+}
+
+/// Each refuge's shapes-file block with a path, in plane order, as its lines
+/// but for the `name` line.
+pub fn refuge_blocks(
+    plane: &Plane,
+    advanced: bool,
+    height: u64,
+    now: u64,
+) -> Vec<(RefugeId, Vec<String>)> {
+    let st = seats(plane);
+    let mut out = Vec::new();
     let mut first = 0usize;
     for r in plane.ordered() {
         let n = r.paths.len();
@@ -143,14 +163,11 @@ pub fn shapes_file(plane: &Plane, advanced: bool, height: u64, now: u64) -> Stri
             if modes.contains(&NbMode::Date) {
                 b.push(DELTA_SECONDS_LINE.to_owned());
             }
-            b.push(format!("name {}", r.name));
-            blocks.push(b.join("\n"));
+            out.push((r.id, b));
         }
         first += n;
     }
-    let mut s = blocks.join("\n\n");
-    s.push('\n');
-    s
+    out
 }
 
 /// A person's token: their first role's name, with its number.
