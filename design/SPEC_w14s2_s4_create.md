@@ -18,7 +18,7 @@ entry asks for people and roles first, then the card's refuges on a plane, each 
 made of spending paths picked from a menu. The seeds, seats, letters and templates are
 derived from those choices and shown (U7). The entry then makes one `mr create --shapes`
 call. The preset entry (step 1's three preset cards and everything after them) is
-unchanged, because the presets are frozen (W71).
+unchanged, because the presets are frozen (W71). Multi-role rows of the preset entry: design/SPEC_preset_multi_role.md.
 
 **What it does not do.** It does not specify mr. mr's S2 lines are quoted as the
 installed mr prints them. The reminder is the wallet's (S3: 50% of the next watched path's opening, or 3 months before an after() path's height); this file computes none (S4-9).
@@ -1362,7 +1362,7 @@ because the item it names does not exist:
 - **Q2. "<creator> alone".** It is not one of the five types. Recommendation: a
   one-person Multisig, summarised "<name> alone" (F2), until more types are added.
 - **Q3. Where the menu enters.** Recommendation: a fourth step 1 card, "Build my own",
-  with its own ten-step rail; the preset entry is untouched (W71). W40's people-first
+  with its own ten-step rail; the preset entry is untouched (W71; multi-role rows: design/SPEC_preset_multi_role.md). W40's people-first
   order then holds for the menu entry only. The alternative is people first for both
   entries, which changes the frozen preset flow's order.
 - **Q4. Decaying multisig for n ≠ 3.** Recommendation: the majority at first, then 1 of

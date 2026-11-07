@@ -23,7 +23,7 @@ key record as today. The GUI machine is the offline computer (Q12). One seed per
 sole-path, lock-free multisig refuge of 2 to 15 keys is minted sorted (Brian's ruling,
 architect Q-B).
 
-**What it does not do.** It does not change the preset entry: presets are frozen (W71,
+**What it does not do.** It does not change the preset entry (multi-role rows: design/SPEC_preset_multi_role.md): presets are frozen (W71,
 walk Q15), and its steps 2 and 3 keep today's letter ticks and first-word checks. It adds
 no seed generation (W3): Refugium makes no random value and takes no seed words
 (s5-direction pt 5). It asks no copy question (walk Q8a). It does not repeat S4's
@@ -351,7 +351,7 @@ mr stores is the one the GUI wrote (row S5-M01). Taproot stays out (S4 Q7).
 - The request is S4-8's, with the sorted template where §S5-8 applies and §S5-3's role
   values, seats and seat map.
 - A shared letter cannot reach mr (§S5-4).
-- The preset entry, Guided's and Advanced's steps 1 to 3, and steps 5 to 10 are unchanged.
+- The preset entry, Guided's and Advanced's steps 1 to 3, and steps 5 to 10 are unchanged. Multi-role rows of the preset entry: design/SPEC_preset_multi_role.md.
 
 ## S5-10 mr and command rows (run by the gate)
 
@@ -615,7 +615,7 @@ Every STOP is closed (coordinator `agent-reports/s5-architect-stops.md`).
   word inside Refugium's own window is the Offline Sitting's S2 screen (W-14 stage 4).
 - **STOP-2** is closed by architect Q-D (a shared letter is refused, §S5-4).
 - **STOP-3 (scope): confirmed.** S5 changes only the Build my own entry's step 4; the
-  preset entry keeps today's letters and first-word ticks. Presets are parked as they
+  preset entry keeps today's letters and first-word ticks (multi-role rows: design/SPEC_preset_multi_role.md). Presets are parked as they
   are (W71), and the code S5 changes (`create/menu/seeds.rs`) serves only Build my own.
 - **STOP-4 (Coldcard seats): one line for the page** (§S5-7), the signer line (a Coldcard
   needs EDGE firmware). Coldcard is the only v1
