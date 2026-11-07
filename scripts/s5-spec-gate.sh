@@ -18,7 +18,7 @@
 #      (values put in for <name>, files written from signet test words, stdin
 #      typed) and checks the exit status, the lines printed (`out` lines, when
 #      given with no `out~`, must be the whole stdout) and `then count <k>`
-#      (seed-<n>.txt then holds k words).
+#      (seed-<L>.txt then holds k words).
 #   6. no `[ARCHITECT` placeholder is left, unless --allow-placeholders is given.
 #
 # It does NOT check: screen wording, layout or roles; the soundness of a rule;
@@ -174,14 +174,14 @@ for rid, body in crows:
     used.add(uses)
     cmd = "\n".join(guis[uses])
     for name, val in vals.items(): cmd = cmd.replace(f"<{name}>", val)
-    if re.search(r"<[a-z]>", cmd): fail(f"cmd-row {rid}: a value is not set in {cmd!r}"); continue
+    if re.search(r"<[A-Za-z]+>", cmd): fail(f"cmd-row {rid}: a value is not set in {cmd!r}"); continue
     d = tempfile.mkdtemp(prefix=rid + "-", dir=tmp)
     for n, w in files.items(): open(os.path.join(d, n), "w").write(w + "\n")
     r = subprocess.run(["bash", "-c", cmd], cwd=d, input=stdin, capture_output=True, text=True)
     bad = [] if r.returncode == exp_exit else [f"exit {r.returncode}, expected {exp_exit}"]
     bad += check_expects(r, expects, True)
     for what, k in counts:
-        fn = os.path.join(d, "seed-" + vals.get("n", "") + ".txt")
+        fn = os.path.join(d, "seed-" + vals.get("L", "") + ".txt")
         got = len(open(fn).read().split()) if os.path.isfile(fn) else -1
         if what != "count" or got != int(k): bad.append(f"then {what} {k}: file holds {got} words")
     if bad: fail(f"cmd-row {rid}: " + "; ".join(bad) + f" (in {d})")
@@ -214,7 +214,7 @@ if [[ ${1:-} == --self-test ]]; then
   plant mrout    's/^out template, in the stored numbering: wsh(sortedmulti(2,@0,@1,@2))/out template, in the stored numbering: wsh(sortedmulti(2,@1,@0,@2))/'
   plant mrexit   '0,/^exit 1$/s//exit 0/'
   plant cmdout   's/^out cupboard$/out cupbord/'
-  plant cmdtext  's/^   cat >> seed-<n>.txt$/   cat > seed-<n>.txt/'
+  plant cmdtext  's/^   cat >> seed-<L>.txt$/   cat > seed-<L>.txt/'
   plant unused   's/^uses count$/uses final-word/'
   plant holder   '0,/^## S5-1 /s//[ARCHITECT Q-A]\n## S5-1 /'
   find "$t" -type f -delete; rmdir "$t"; exit $rc

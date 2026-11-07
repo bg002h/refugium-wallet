@@ -59,7 +59,7 @@ this order, each a section with a heading (field label role):
 1. **"Letters and key order"**: the explanation (§S5-2).
 2. **"Your seeds"**: one block per seed (§S5-3, §S5-4, §S5-5).
 3. **"Make each seed"**: per seed, the commands that make it (§S5-6).
-4. **"Each seat's key"**: the Coldcard line once, then today's seat blocks, with the
+4. **"Each seat's key"**: the signer line once, then today's seat blocks, with the
    record command added to each (§S5-7).
 
 The text under step 4's title (body role), drafted: "Here you make every seed this card
@@ -210,8 +210,8 @@ where to run them (Q12: this computer; no other computer is mentioned).
 
 **Lead text** (once, above the first subsection), drafted: "Run these commands in a
 terminal on this computer, in a folder kept for this card's seeds. Each seed's words go
-into its own file, typed into the terminal, never on a command line. <n> is the seed's
-number on this page."
+into its own file, named by its letter (seed-B.txt for letter B), typed into the
+terminal, never on a command line."
 
 **Each seed** follows the hand procedure of mr's "Making a lettered seed"
 (at design/SPEC_refugium_mr1.md@e329ab29:14589 "**Making a lettered seed.**") and the
@@ -226,43 +226,48 @@ today's command lines have):
    Never choose them yourself. Then type word 1 and words 2 to 23 into the seed's file:
    run this command, type the 23 words, press Enter, then Ctrl-D:"
    ```gui-cmd make-file
-   cat > seed-<n>.txt
+   cat > seed-<L>.txt
    ```
 2. "List the 8 words that can end it:"
    ```gui-cmd final-word
-   mnemonic final-word --from phrase=- < seed-<n>.txt 2>/dev/null
+   mnemonic final-word --from phrase=- < seed-<L>.txt
    ```
+   "It prints two warnings first; the 8 words follow. If it prints an error and no words,
+   a word in the file is misspelled or missing (mnemonic counts positions from 0:
+   position 0 is word 1): run the first command again and type the 23 words again."
    "Flip a coin 3 times (heads 1, tails 0, first flip leftmost). The number, 0 to 7,
    picks your last word: 0 is the first word listed, 7 the last. Add it to the file: run
    this command, type that one word, press Enter, then Ctrl-D:"
    ```gui-cmd add-last
-   cat >> seed-<n>.txt
+   cat >> seed-<L>.txt
    ```
 3. "Check that the file holds 24 words; this prints 24:"
    ```gui-cmd count
-   wc -w < seed-<n>.txt
+   wc -w < seed-<L>.txt
    ```
 4. "Write the 24 words on paper for the plate, in order. The key for each of this
    seed's seats is made in Each seat's key, below."
 
-Values: `<n>` is the seed's number on the page from 1, in seed order. A 12-word seed is
+Values: `<L>` is the seed's letter. A card's letters are distinct (§S5-4), and a seed
+keeps its letter while it lasts, so each file names one seed whatever else changes; a
+seed whose letter changes is made again, into its new letter's file. A 12-word seed is
 not offered (mr refuses a 12-word seed with a chosen first word,
 at design/SPEC_refugium_mr1.md@e329ab29:14597 "seeds with a chosen letter are ruled out"); the commands make 24 words only.
 
 What the commands print, run on the test seed (rows S5-C01 to S5-C04): `final-word` on
 "bacon" × 23 prints the 8 lines `bacon`, `cupboard`, `double`, `jelly`, `neutral`,
-`review`, `smile`, `voice` and exits 0 (its two warnings go to the discarded stderr); `wc`
+`review`, `smile`, `voice` and exits 0; `wc`
 prints `24` after the last word is added. A file of 22 words makes `final-word` exit 1
 (row S5-C05), so the holder cannot go on with a short seed.
 
 ## S5-7 Each seat's key
 
-**The Coldcard line** (walk Q13, W45; STOP-4): under the section's heading, before the
-first seat block, one line (hint role), shown once on the page: "This version signs with
-a Coldcard only, and the Coldcard needs EDGE firmware: 6.6.1X on a Mk4 or Mk5, or 6.6.1QX
-on a Q, or later. Refugium cannot read the firmware, and a Coldcard without it fails only
-when it signs." Once, because Coldcard is the only v1 signer (at design/SPEC_ui_refugium_wallet.md:1958 "Coldcard is the only signer in v1"),
-so every seat is a Coldcard seat; the GUI asks no signer.
+**The signer line** (walk Q13, W45; STOP-4): under the section's heading, before the
+first seat block, one line (hint role), shown once on the page: "Use a signer that can
+load this wallet's descriptor. For a Coldcard, that means EDGE firmware (6.6.1X or later
+on a Mk4 or Mk5, 6.6.1QX or later on a Q)." Once, because Coldcard is the only v1 signer
+(at design/SPEC_ui_refugium_wallet.md:1958 "Coldcard is the only signer in v1"), so the
+line holds for every seat; the GUI asks no signer. Refugium cannot read the firmware.
 
 Today's seat blocks (S4-7 part 2 and 3: first line, Spends line, key field, path line,
 Show details, other-cards tick) stay. Each block adds, under its path line:
@@ -270,14 +275,20 @@ Show details, other-cards tick) stay. Each block adds, under its path line:
 1. **The record command** (drafted lead): "Make this seat's key record from its seed's
    file, then paste the line it prints into the field above:"
    ```gui-cmd record
-   mnemonic convert --from phrase=- --to fingerprint,xpub --path "m/270028'/1'/<i>'" --network signet < seed-<n>.txt 2>/dev/null | awk '/^fingerprint:/{f=$2} /^xpub:/{x=$2} END{if(f==""||x==""){exit 1}; print "[" f "/270028h/1h/<i>h]" x}'
+   mnemonic convert --from phrase=- --to fingerprint,xpub --path "m/270028'/<c>'/<i>'" --network <net> < seed-<L>.txt | awk '/^fingerprint:/{f=$2} /^xpub:/{x=$2} END{if(f==""||x==""){exit 1}; print "[" f "/270028h/<c>h/<i>h]" x}'
    ```
-   `<i>` is the seat's index, `<n>` its seed's number. `--network` is the card's
-   network, the one Mint passes to mr (signet in every example here). Run on the test
-   seed at seat 0, it prints
+   `<i>` is the seat's index, `<L>` its seed's letter. `<net>` is the card's network in
+   mnemonic's spelling: `mainnet` for mr's `main`, else `signet`, `testnet` or `regtest`
+   as mr spells them. `<c>` is the coin type: 0 on mainnet, 1 on the others (mr's seat
+   path, `m/270028'/<coin>'/<i>'`). Run on the test seed on signet (`<c>` 1) at seat 0, it
+   prints
    `[4fcfb6de/270028h/1h/0h]tpubDD17qLHG9tqnMaXaZEfmszPX4VstTH4mfQxQ6u93K9Aj7XsAdVa8mJgZHAGqce7iwZPWek4SUzhq7AjQi9GtU26jeoZnDSsqYigtNRSY4qi`
-   (row S5-C06), the form the key field takes today. A file whose last word fails the
-   checksum prints nothing and exits 1 (row S5-C07).
+   (row S5-C06), the form the key field takes today; on mainnet (`<c>` 0) the same seed
+   prints `[4fcfb6de/270028h/0h/0h]xpub6CjVc7rY3ZoZuKg3xVebqmGe5pE1ePfv5ea1gfBV6dYCHTkpjcSM6rdgFoLiWuXx4n4WQv71noVFZCjR8Ka5vXUcc5m3Ufg2pZ8UYZzgD4o`
+   (row S5-C09). A file whose last word fails the checksum prints an error and no record
+   and exits 1 (row S5-C07). The page then says: "If it prints an error and no record,
+   the file's words are wrong: check them against your paper; to type them again, run
+   `cat > seed-<L>.txt`, type the 24 words, press Enter, then Ctrl-D."
 
 A BitBox02 seat gets no line of its own: BitBox02's multisig is sorted (architect Q-B).
 
@@ -407,7 +418,7 @@ used by at least one row, and runs the command text with the values put in.
 
 ```cmd-row S5-C01 make the file: the 23 words typed
 uses make-file
-set n=1
+set L=B
 stdin bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon
 exit 0
 then count 23
@@ -415,8 +426,8 @@ then count 23
 
 ```cmd-row S5-C02 the 8 last words of bacon x 23
 uses final-word
-set n=1
-file seed-1.txt bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon
+set L=B
+file seed-B.txt bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon
 exit 0
 out bacon
 out cupboard
@@ -430,8 +441,8 @@ out voice
 
 ```cmd-row S5-C03 add the last word
 uses add-last
-set n=1
-file seed-1.txt bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon
+set L=B
+file seed-B.txt bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon
 stdin voice
 exit 0
 then count 24
@@ -439,43 +450,51 @@ then count 24
 
 ```cmd-row S5-C04 the file holds 24 words
 uses count
-set n=1
-file seed-1.txt bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon voice
+set L=B
+file seed-B.txt bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon voice
 exit 0
 out 24
 ```
 
 ```cmd-row S5-C05 a short partial (22 words) is refused
 uses final-word
-set n=1
-file seed-1.txt bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon
+set L=B
+file seed-B.txt bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon
 exit 1
 ```
 
 ```cmd-row S5-C06 the key record of seat 0
 uses record
-set n=1 i=0
-file seed-1.txt bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon voice
+set L=B i=0 c=1 net=signet
+file seed-B.txt bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon voice
 exit 0
 out [4fcfb6de/270028h/1h/0h]tpubDD17qLHG9tqnMaXaZEfmszPX4VstTH4mfQxQ6u93K9Aj7XsAdVa8mJgZHAGqce7iwZPWek4SUzhq7AjQi9GtU26jeoZnDSsqYigtNRSY4qi
 ```
 
 ```cmd-row S5-C07 a bad last word: no record, exit 1
 uses record
-set n=1 i=0
-file seed-1.txt bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon zoo
+set L=B i=0 c=1 net=signet
+file seed-B.txt bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon zoo
 exit 1
 ```
 
 ```cmd-row S5-C08 the record mr takes: seat 2's record of seed "bacon" x 23 + voice
 uses record
-set n=1 i=2
-file seed-1.txt bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon voice
+set L=B i=2 c=1 net=signet
+file seed-B.txt bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon voice
 exit 0
 out~ [4fcfb6de/270028h/1h/2h]tpub
 ```
 
-`then count <k>` checks the file `seed-<n>.txt` then holds k words.
+```cmd-row S5-C09 the key record of seat 0 on a mainnet card (coin 0)
+uses record
+set L=B i=0 c=0 net=mainnet
+file seed-B.txt bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon voice
+exit 0
+out [4fcfb6de/270028h/0h/0h]xpub6CjVc7rY3ZoZuKg3xVebqmGe5pE1ePfv5ea1gfBV6dYCHTkpjcSM6rdgFoLiWuXx4n4WQv71noVFZCjR8Ka5vXUcc5m3Ufg2pZ8UYZzgD4o
+```
+
+`then count <k>` checks the file `seed-<L>.txt` then holds k words.
 
 ## S5-11 Errata (walk and architect rulings against spec text)
 
@@ -519,8 +538,8 @@ other branches; their folds are FOLLOWUPS lines (§S5-13 item 5).
 | s5_shared_letter_refused | §S5-4: the taken pill disabled with the new reason text; `set_seed_letter` refuses it |
 | s5_letter_help | §S5-4: the new help text |
 | s5_block_disclosure | §S5-5: closed at first; open shows the 7-flip text and 128 lines `0000000 avoid` … `1111111 cable` for B; a letter change redraws it |
-| s5_make_commands | §S5-6: each command line, with `<n>` put in, per seed in order; the lead text |
-| s5_record_command | §S5-7: the record command per seat with `<i>` and `<n>`; the Coldcard line once, above the first seat block, and in no seat block (STOP-4) |
+| s5_make_commands | §S5-6: each command line, with `<L>` put in, per seed in order; the lead text |
+| s5_record_command | §S5-7: the record command per seat with `<i>`, `<L>`, `<c>` and `<net>`, for a signet card and a mainnet card (coin 1 and `signet`; coin 0 and `mainnet`); the signer line ("Use a signer that can load this wallet's descriptor. For a Coldcard, that means EDGE firmware (6.6.1X or later on a Mk4 or Mk5, 6.6.1QX or later on a Q).") once, above the first seat block, and in no seat block (STOP-4) |
 | s5_sorted_shape | §S5-8: sorted only for one path, Multisig, 2 ≤ n ≤ 15, no lock; n = 16 stays `multi`; a second path or a lock unsorts it; Decaying never sorted |
 | mr-gui s5_seeds_page_on_screen | §S5-1 to §S5-7 drawn; the disclosure opens; each Copy button copies its command |
 
@@ -528,8 +547,8 @@ other branches; their folds are FOLLOWUPS lines (§S5-13 item 5).
 
 1. (`owed-to-build`) SPEC_ui §8.3 gets a pointer under S4's: "Step 4 of the Build my own
    entry is specified in design/SPEC_w14s2_s5_seeds.md."
-2. (`owed-to-build`) Toolkit manual (mnemonic-toolkit `docs/manual`): the Coldcard EDGE
-   line (walk Q13) and a "Making a lettered seed" page (W58: word 1 by 7 flips from the
+2. (`owed-to-build`) Toolkit manual (mnemonic-toolkit `docs/manual`): the signer line with
+   its Coldcard EDGE firmware text (walk Q13) and a "Making a lettered seed" page (W58: word 1 by 7 flips from the
    block; words 2 to 23 by 22 pill draws, or dice by W60's rule (1 to 4 = 2 bits 00 to
    11, 5 = 0, 6 = 1) or coins, 11 bits per word; word 24 by 3 flips among
    `mnemonic final-word`'s 8). No `mr` or `md-cli` flag or printed text changes here.
@@ -556,7 +575,8 @@ Every STOP is closed (coordinator `agent-reports/s5-architect-stops.md`).
 - **STOP-3 (scope): confirmed.** S5 changes only the Build my own entry's step 4; the
   preset entry keeps today's letters and first-word ticks. Presets are parked as they
   are (W71), and the code S5 changes (`create/menu/seeds.rs`) serves only Build my own.
-- **STOP-4 (Coldcard seats): one line for the page** (§S5-7). Coldcard is the only v1
+- **STOP-4 (Coldcard seats): one line for the page** (§S5-7), the signer line (a Coldcard
+  needs EDGE firmware). Coldcard is the only v1
   signer, so the line holds for every seat; once keeps the page short and asks the
   holder nothing.
 - **STOP-5 (explanation placement): always shown** (pt 6 "clearly explained").
