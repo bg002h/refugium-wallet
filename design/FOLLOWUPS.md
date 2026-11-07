@@ -3062,3 +3062,17 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: Preset build
 - Source: design/agent-reports/review-preset-spec-r1.md@dc103a1 N-1
 - Owed: the mr-row headers say "four kits" for PM-01; cite PM-01's four `kit` lines as the proof that role values equal kits, since they are gated.
+
+## preset-spec-r2-m1-s4-type-change-unreachable
+
+- Status: deferred-minor
+- Owning phase: Preset build
+- Source: design/agent-reports/review-preset-spec-r2.md@6f7e907 M-1
+- Owed: `design/SPEC_w14s2_s4_create.md:623` "its last Decaying multisig changes type" describes a case no S4 editor allows (no editor changes a path's type); drop or reword the clause.
+
+## preset-spec-r2-n1-last-lock-wording
+
+- Status: deferred-minor
+- Owning phase: Preset build
+- Source: design/agent-reports/review-preset-spec-r2.md@6f7e907 N-1
+- Owed: `design/SPEC_preset_multi_role.md:550` "removing the last lock" should match S4's ticked-box wording.
