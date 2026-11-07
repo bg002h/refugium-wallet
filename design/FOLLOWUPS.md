@@ -3027,3 +3027,38 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: Preset build
 - Source: design/agent-reports/architect-preset-spec-stops.md Findings (Nit)
 - Owed: `scripts/s4-spec-gate.sh <file>` reports a file with no cites as "failures 3" though no cite failed; say "no cites" instead of counting failures.
+
+## preset-spec-r1-m1-creator-item4-advice
+
+- Status: deferred-minor
+- Owning phase: Preset build
+- Source: design/agent-reports/review-preset-spec-r1.md@dc103a1 M-1
+- Owed: item 4's "pick another role" advice does not clear a second Creator: Creator stays ticked, so item 4 still fires; the text should name unticking Creator, and the Build my own S4:166 flaw needs the same fix.
+
+## preset-spec-r1-m2-item6-one-set-text
+
+- Status: deferred-minor
+- Owning phase: Preset build
+- Source: design/agent-reports/review-preset-spec-r1.md@dc103a1 M-2
+- Owed: item 6's one-set text "Tick the seeds <row title> keeps, or remove them." reaches Co-signer+Executor and Heir+Executor rows, where "remove them" also removes the Executor; choose the text by ticked-role count as item 8 does.
+
+## preset-spec-r1-m3-k2-nocard-kit-title
+
+- Status: deferred-minor
+- Owning phase: Preset build
+- Source: design/agent-reports/review-preset-spec-r1.md@dc103a1 M-3
+- Owed: the K2 no-card line (texts.rs:619 NO_CARD_LINE) names "<row title>'s kit", which matches no card once the Executor row has two kits; the spec says no kit-step text changes, but this one's referent does.
+
+## preset-spec-r1-m4-single-role-exceptions
+
+- Status: deferred-minor
+- Owning phase: Preset build
+- Source: design/agent-reports/review-preset-spec-r1.md@dc103a1 M-4
+- Owed: the "sees and does exactly what it does today" exception list omits two single-role changes: Co-signer disabled under PT-1 on `owner-heir(-tr)`, and a preset change unticking a lone Co-signer (§PM-2 :152-155); add both.
+
+## preset-spec-r1-n1-pm01-kit-count-cite
+
+- Status: deferred-minor
+- Owning phase: Preset build
+- Source: design/agent-reports/review-preset-spec-r1.md@dc103a1 N-1
+- Owed: the mr-row headers say "four kits" for PM-01; cite PM-01's four `kit` lines as the proof that role values equal kits, since they are gated.
