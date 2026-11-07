@@ -639,21 +639,21 @@ fn s5_seeds_page_on_screen() {
         copied(&app, &clip, spoken, line);
     }
     assert!(clip.sets.borrow().iter().all(|(m, _)| *m == "set_text"));
-    // A preset card draws none of it.
-    let preset = open_bmo(&sc);
-    preset
-        .global::<CreateBridge>()
+    // A preset card draws none of it (S5-9): the same window, a preset chosen.
+    let lead = sec.lead;
+    app.global::<CreateBridge>()
         .invoke_choose_preset("owner-heir".into());
     for n in 1..=6 {
-        let _ = preset.global::<CreateBridge>().invoke_open_step(n);
+        let _ = app.global::<CreateBridge>().invoke_open_step(n);
         for t in [
-            sec.lead,
+            lead,
             signer,
             "Letters and key order",
+            "Your seeds",
             "Make each seed",
             "Each seat's key",
         ] {
-            assert!(!has_label(&preset, t), "step {n} draws {t:?}");
+            assert!(!has_label(&app, t), "step {n} draws {t:?}");
         }
     }
 }
