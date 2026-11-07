@@ -1728,11 +1728,11 @@ impl CreateModel {
         changed
     }
 
-    /// Why `l` is disabled for `s`: "<L> is <other seed's title>'s letter."
+    /// Why `l` is disabled for `s` (S5-4): the letter is another seed's.
     pub fn seed_letter_refusal(&self, s: menu::seeds::SeedId, l: char) -> Option<String> {
         let other = self.letters.other_with(s, l)?;
         Some(format!(
-            "{l} is {}'s letter.",
+            "{l} is already {}'s letter. The letter is engraved on each plate so people can tell plates apart; two seeds with one letter could be mixed up, the wrong plate picked up and the wrong seed restored, so a card never holds two seeds with the same letter. Choose a free letter, and make this seed to fit it.",
             menu::seeds::title(&self.people, &self.plane, other)
         ))
     }
