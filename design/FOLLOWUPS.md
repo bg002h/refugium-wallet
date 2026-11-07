@@ -3076,3 +3076,31 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: Preset build
 - Source: design/agent-reports/review-preset-spec-r2.md@6f7e907 N-1
 - Owed: `design/SPEC_preset_multi_role.md:550` "removing the last lock" should match S4's ticked-box wording.
+
+## preset-spec-r3-m1-pm3-notice-seat-set
+
+- Status: deferred-minor
+- Owning phase: preset multi-role build
+- Source: design/agent-reports/review-preset-spec-r3.md@0cbabb5 M-1
+- Owed: PM-3 "Notices" / PM-4 vs WT-HEIR advice. The item 9 notice stands "under the row's Heir set", but when the offending any-time seeds sit in the row's Co-signer set (the spec's own Example variant: Bob Co-signer M,F + Heir G) the text says "Untick some of them" and the user looking under the Heir set sees only G. Followed literally, unticking G leaves the refusal (M,F remain) and trades it for PT-4. Fails closed, names the seats, "pick another role" also works; needs multi-role plus two Key seats. Fix (design question, not blocking): place the item 9 notice under the first set that holds one of the named seats' seeds, in the order Creator, Co-signer, Heir.
+
+## preset-spec-r3-m2-pm4-creator-heir-notice
+
+- Status: deferred-minor
+- Owning phase: preset multi-role build
+- Source: design/agent-reports/review-preset-spec-r3.md@0cbabb5 M-2
+- Owed: PM-4 vs PM-3 item 9: a row with Creator and Heir ticked. PM-4 says "any of its sets (its Co-signer set and its Heir set; a row with Creator and Heir ticked is refused by item 5 first)". It does not say whether item 9's amber notice also shows for that row (the Creator's set can hold the Owner letter, so the union with the Creator set would also fail). Two amber notices versus one is an implementer choice; the gate is closed either way. Fix wording, add to PM-4 after "refused by item 5 first": "; item 9 judges only a row's Co-signer and Heir sets and shows no notice for a row that also has Creator ticked."
+
+## preset-spec-r3-m3-untick-executor-mr-text
+
+- Status: deferred-minor
+- Owning phase: preset multi-role build
+- Source: design/agent-reports/review-preset-spec-r3.md@0cbabb5 M-3
+- Owed: PM-8 closing paragraph / PM-2: the one unpre-empted refusal reaches the holder as mr's raw text "mr: `--heir-card` value 1: the executor names no helper role and no executor role without letters (the run declares no helper role and no executor role without letters)" at step 3's path call, with no remedy naming step 2's "How this heir's card is kept". Fails closed, pre-existing (D24-E33 (8)), now reachable by one more route (untick Executor). Filed as follow-up candidate: a step 2 gate item or a lead text for it.
+
+## preset-spec-r3-n1-ui-quote-mr-text
+
+- Status: deferred-minor
+- Owning phase: preset multi-role build
+- Source: design/agent-reports/review-preset-spec-r3.md@0cbabb5 N-1
+- Owed: SPEC_ui_refugium_wallet.md:4546 still quotes the old mr text "(the run declares no helper role)", while PM-8 row PM-09 pins mr 93643997's longer text; PE-4 edits that sentence's other words but not the quote. Fix: add to PE-4 "and the quoted mr text reads as row PM-09's".
