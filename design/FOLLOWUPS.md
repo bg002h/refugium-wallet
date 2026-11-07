@@ -2499,3 +2499,43 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S4 close build (landing)
 - Source: design/FIX_w14s2_s4_close.md item 7 (c11); author report M-A; coordinator routing
 - Owed: add the six c11 spoken names to mnemonic-refugium design/WORDING_REVIEW.md as S4C-W1..S4C-W6 under the S4 section (auto-approved, Brian 2026-10-14): "Edit spending path <j> of <refuge name>", "Remove spending path <j> of <refuge name>", "Fewer keys at first", "More keys at first", "Fewer keys after the wait", "More keys after the wait".
+
+## s4-close-fix-r1-n1
+
+- Tier: S4 close FIX review r1 (nit)
+- Status: deferred-minor
+- Owning phase: Preset multi-role phase
+- Source: `coordinator/agent-reports/review-fix-s4-close-r1.md` N-1
+- Owed: FIX L998 and L1000 define "RED tree" / "Proof tree" twice in a row; drop L998's copy.
+
+## s4-close-fix-r1-n2
+
+- Tier: S4 close FIX review r1 (nit)
+- Status: deferred-minor
+- Owning phase: Preset multi-role phase
+- Source: `coordinator/agent-reports/review-fix-s4-close-r1.md` N-2
+- Owed: design/PLAN_w14s2_s4.md:637-638 ("the path rows' "Edit" and "Remove" have no spoken name") becomes historical; a plan, so no edit needed, but no pointer says so.
+
+## s4-close-fix-r1-n3
+
+- Tier: S4 close FIX review r1 (nit)
+- Status: deferred-minor
+- Owning phase: Preset multi-role phase
+- Source: `coordinator/agent-reports/review-fix-s4-close-r1.md` N-3
+- Owed: refugium-view create/mod.rs:2709 "R-7: step 5's Save is step 4's ..." is in `q` terms (Guided 5 or Build my own 6) next to the code the FIX re-keys; the FIX re-words the mr-gui and Slint comments but not this one.
+
+## s4-close-fix-r1-n4
+
+- Tier: S4 close FIX review r1 (nit)
+- Status: deferred-minor
+- Owning phase: Preset multi-role phase
+- Source: `coordinator/agent-reports/review-fix-s4-close-r1.md` N-4
+- Owed: two refuges with the same name (refused by step 3's gate, but on screen while typing) give two identical "Edit spending path 1 of <name>" names; the same as today's "Remove <name>" (author N-4 territory), so wording-level only.
+
+## s4-close-fix-r1-n5
+
+- Tier: S4 close FIX review r1 (nit)
+- Status: deferred-minor
+- Owning phase: Preset multi-role phase
+- Source: `coordinator/agent-reports/review-fix-s4-close-r1.md` N-5
+- Owed: row (b) `s4c_redraw_reads_the_clock` reads the bridge property `mint_reason`, not the shown bar text, against the FOLLOWUPS ruling "the screen shows that reason"; P1543 still makes it fail, so it guards what it must.
