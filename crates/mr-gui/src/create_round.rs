@@ -50,6 +50,7 @@ struct Ctl {
     model: CreateModel,
     node: NodeHandle,
     api: Arc<dyn CreateApi>,
+    clock: Arc<dyn Clock>,
     home: PathBuf,
     save_open: bool,
     ask_replace: bool,
@@ -83,6 +84,12 @@ impl CreateHandle {
     pub fn set_api(&self, api: Arc<dyn CreateApi>) {
         self.ctl.borrow_mut().api = api;
     }
+
+    /// The wall clock Create's dates are judged against and Mint reads:
+    /// tests give a clock they move; the app keeps `SystemClock`.
+    pub fn set_clock(&self, clock: Arc<dyn Clock>) {
+        self.ctl.borrow_mut().clock = clock;
+    }
 }
 
 /// The home directory the save dialog starts in.
@@ -104,6 +111,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         model: CreateModel::new(),
         node: node.clone(),
         api: Arc::new(RealApi),
+        clock: Arc::new(SystemClock),
         home: home_dir(),
         save_open: false,
         ask_replace: false,
@@ -355,7 +363,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         };
         let n = u8::try_from(n).unwrap_or(0);
         let ok = c.borrow_mut().model.open_step(n);
-        if ok && n == 3 {
+        if ok && n == c.borrow().model.seat_step() {
             start_path_call(&app, &c);
         }
         refresh(&app, &c);
@@ -550,7 +558,7 @@ fn redraw(w: &slint::Weak<AppWindow>, c: &Shared) {
     }
 }
 
-/// Step 3's path line call, when step 3 opens or the node becomes Synced
+/// Step 3's path line call, when the seat step (3, or 4 for Build my own) opens or the node becomes Synced
 /// while it is shown (no Core call).
 fn start_path_call(app: &AppWindow, c: &Shared) {
     let (call, api, tx) = {
@@ -581,7 +589,7 @@ fn start_mint(app: &AppWindow, c: &Shared, consent: Option<Consent>) {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
         let model = &mut ctl.model;
-        model.set_now(SystemClock.now());
+        model.set_now(ctl.clock.now());
         ctl.node.with(|n, _| match consent {
             Some(k) => model.begin_consent(k, n),
             None => model.begin_mint(n).map(Some),
@@ -600,9 +608,14 @@ fn start_mint(app: &AppWindow, c: &Shared, consent: Option<Consent>) {
             return;
         }
     };
-    let (node, api, tx) = {
+    let (node, api, clock, tx) = {
         let ctl = c.borrow();
-        (ctl.node.clone(), ctl.api.clone(), ctl.mint_tx.clone())
+        (
+            ctl.node.clone(),
+            ctl.api.clone(),
+            ctl.clock.clone(),
+            ctl.mint_tx.clone(),
+        )
     };
     let mut core = node.with(|_, make| make(call.values()));
     // The worker takes the call out; if its thread cannot start, the call is
@@ -616,7 +629,7 @@ fn start_mint(app: &AppWindow, c: &Shared, consent: Option<Consent>) {
             Some(create::run_mint(
                 call,
                 core.as_mut(),
-                &SystemClock,
+                clock.as_ref(),
                 api.as_ref(),
             ))
         },
@@ -864,6 +877,8 @@ fn editor_parts(model: &CreateModel, p: PathId) -> Vec<CrEdPart> {
                         number: id_i32(model.path_keys(p)),
                         lo: id_i32(lo),
                         hi: id_i32(hi),
+                        fewer_spoken: "Fewer keys at first".into(),
+                        more_spoken: "More keys at first".into(),
                         ..base.clone()
                     });
                     let (lo, hi) = model.keys_after_range(p).unwrap_or((1, 1));
@@ -874,6 +889,8 @@ fn editor_parts(model: &CreateModel, p: PathId) -> Vec<CrEdPart> {
                         number: id_i32(model.path_keys_after(p)),
                         lo: id_i32(lo),
                         hi: id_i32(hi),
+                        fewer_spoken: "Fewer keys after the wait".into(),
+                        more_spoken: "More keys after the wait".into(),
                         ..base
                     });
                 } else {
@@ -884,6 +901,8 @@ fn editor_parts(model: &CreateModel, p: PathId) -> Vec<CrEdPart> {
                         number: id_i32(model.path_keys(p)),
                         lo: id_i32(lo),
                         hi: id_i32(hi),
+                        fewer_spoken: "Fewer keys".into(),
+                        more_spoken: "More keys".into(),
                         ..base
                     });
                 }
@@ -1025,9 +1044,22 @@ fn bands(model: &CreateModel) -> Vec<CrBand> {
                     let paths: Vec<CrPathRow> = model
                         .paths(r)
                         .into_iter()
-                        .map(|p| CrPathRow {
+                        .enumerate()
+                        .map(|(i, p)| CrPathRow {
                             id: id_i32(p.0),
                             row: model.path_row(p).into(),
+                            edit_spoken: format!(
+                                "Edit spending path {} of {}",
+                                i + 1,
+                                model.refuge_name(r)
+                            )
+                            .into(),
+                            remove_spoken: format!(
+                                "Remove spending path {} of {}",
+                                i + 1,
+                                model.refuge_name(r)
+                            )
+                            .into(),
                             editing: editing == Some(p),
                             parts: ModelRc::new(VecModel::from(if editing == Some(p) {
                                 editor_parts(model, p)
@@ -1540,7 +1572,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
     let mut guard = c.borrow_mut();
     let ctl = &mut *guard;
     // A session that crosses 00:00 UTC judges dates against the new day.
-    ctl.model.set_now(SystemClock.now());
+    ctl.model.set_now(ctl.clock.now());
     let b = app.global::<CreateBridge>();
     let m = &ctl.model;
     let drawn = &mut ctl.drawn;
@@ -1577,9 +1609,15 @@ fn refresh(app: &AppWindow, c: &Shared) {
         let primary = bar.primary.as_ref();
         b.set_bar_show_primary(primary.is_some());
         b.set_bar_primary_label(primary.map_or("", |x| x.label.as_str()).into());
-        // R-7: step 5's primary button is "Save as text file…", -1 (plan r1
-        // M-2); Mint is 0; every other opens its step.
-        b.set_bar_primary_to(if m.current_step() == 5 {
+        // R-7: the Save step's primary button is "Save as text file…", -1
+        // (plan r1 M-2): step 5 in Guided, step 6 in Build my own, whose step 5
+        // is Mint (S4-2); Mint is 0; every other opens its step.
+        let save_step = if m.entry() == create::Entry::BuildMyOwn {
+            6
+        } else {
+            5
+        };
+        b.set_bar_primary_to(if m.current_step() == save_step {
             -1
         } else {
             primary.and_then(|x| x.opens).map_or(0, i32::from)

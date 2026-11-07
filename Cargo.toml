@@ -41,12 +41,12 @@ refugium-view = { path = "crates/refugium-view" }
 refugium-node = { path = "crates/refugium-node" }
 # Plan A0: the online build takes mr-codec WITHOUT the `sitting` feature
 # (plan A0d/D13; the feature itself arrives with plan M0d). Pinned by git rev
-# to mnemonic-refugium master d954848b (PR 146, the FIXED excision merge).
+# to mnemonic-refugium master 93643997 (PR 155).
 mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "93643997723a42eff286ae28d7022a8ab4c6cee2", default-features = false }
 
-# Repeated exactly from mnemonic-refugium's workspace (d954848b): md-codec's own
+# Repeated exactly from mnemonic-refugium's workspace (93643997): md-codec's own
 # `[patch]` does not apply to a dependent workspace, and mr-codec's does not
-# either, so the same rust-miniscript rev is patched here. Upstream master
+# either, so the same rust-miniscript rev is patched here.
 # Kept by decision 2026-11-03 (architect miniscript-13-2): no 13.x port; drop
 # when one release carries #910, #915, #911 and #929; the tripwire watches for
 # it.

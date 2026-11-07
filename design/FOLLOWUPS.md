@@ -2355,7 +2355,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-choices11-a11y
 
 - Tier: mr-gui plane page, spoken names
-- Status: owed-to-build
+- Status: closed (GREEN, S4 close build, design/FIX_w14s2_s4_close.md)
 - Owning phase: S4 close build (one small refugium-wallet PR before S4 closes; coordinator/agent-reports/architect-s4-close.md Q2)
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-11.md` Q2
 - Owed: Tab reaches each path row's "Edit" and "Remove" and each Keys stepper's buttons by a name that does not say which path or which stepper: two refuges' paths read "Edit", "Remove" alike, and a Decaying multisig's two steppers both read "Fewer keys", "More keys". Proposal to rule then: spoken "Edit spending path <j> of <refuge name>" and "Remove spending path <j> of <refuge name>" (S4-6 item 8's phrasing), and "Fewer keys at first" / "More keys after the wait" on a Decaying multisig.
@@ -2405,7 +2405,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-wd-s1-n1-stale-pin-comment
 
 - Tier: S4 build (`Cargo.toml`)
-- Status: owed-to-build
+- Status: closed (GREEN, S4 close build, design/FIX_w14s2_s4_close.md)
 - Owning phase: S4 close build (one small refugium-wallet PR before S4 closes; coordinator/agent-reports/architect-s4-close.md Q2)
 - Source: `design/agent-reports/whole-diff-w14s2-s4-s1.md` N-1.
 - The comments above the mr-codec pin and the miniscript patch still say mnemonic-refugium master d954848b (PR 146) though the rev is now 93643997 (the patch rev ff4732e5 matches mr at 93643997). Update the comment text. Also Cargo.toml:49 ends on the fragment "Upstream master" before "Kept by decision": finish or drop it. Closed by its commit.
@@ -2413,7 +2413,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-r2-m1-gate-fn-name
 
 - Tier: S4 build (refugium-view Create model)
-- Status: owed-to-build
+- Status: closed (GREEN, S4 close build, design/FIX_w14s2_s4_close.md)
 - Owning phase: S4 close build (one small refugium-wallet PR before S4 closes; coordinator/agent-reports/architect-s4-close.md Q2)
 - Source: `design/agent-reports/whole-diff-w14s2-s4-r2.md` M-1
 - Owed: `date_refusal_gate` returns the whole step 3 gate's reason, not only a date refusal; rename it `step3_gate_off` (mod.rs:2775, 2846, 2952, 2975 at 5b2a3c9c) so its name says what it checks. Closed by its commit.
@@ -2421,7 +2421,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-r2-m2-secondary-heir-crossing-row
 
 - Tier: S4 build (refugium-view Create model tests)
-- Status: owed-to-build
+- Status: closed (GREEN, S4 close build, design/FIX_w14s2_s4_close.md)
 - Owning phase: S4 close build (one small refugium-wallet PR before S4 closes; coordinator/agent-reports/architect-s4-close.md Q2)
 - Source: `design/agent-reports/whole-diff-w14s2-s4-r2.md` M-2
 - Owed: no row moves the clock past a Secondary heir's earliest allowed date with step 4 or 5 open and reads Mint's and the path line's reason (the S4-6 Secondary heir date text); `rv_refused_lock_dropped` covers only a Multisig Not before date. A refugium-view row: the model's `set_now` moves the clock (no mr-gui seam), a second assert block in `rv_refused_lock_dropped` (create_menu.rs:3916) with `PathKind::SecondaryHeir`, seen failing with its branch of `nb_refusal` mutated. Minor by the likelihood test (U9 at run.rs:110 still refuses at Mint); built here because it is the same family and S4-owned. Closed by its GREEN commit.
@@ -2429,7 +2429,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-choices15-refresh-clock-row
 
 - Tier: S4 build (mr-gui Create `refresh` and `start_mint`)
-- Status: owed-to-build
+- Status: closed (GREEN, S4 close build, design/FIX_w14s2_s4_close.md)
 - Owning phase: S4 close build (one small refugium-wallet PR before S4 closes; coordinator/agent-reports/architect-s4-close.md Q2)
 - Source: `coordinator/design/agent-reports/architect-s4-build-choices-15.md` Q3; `design/agent-reports/whole-diff-w14s2-s4-r2.md` I-1
 - Owed: the same seam must also cover `start_mint`, which calls `model.set_now(SystemClock.now())` before Mint is judged (r2 I-1: without it, a window left idle across 00:00 UTC at step 5 mints a Not before date that is already today, so its lock opens at once); its row deletes that call as its mutant. And no row shows that mr-gui's Create `refresh` passes the wall clock to the model (`ctl.model.set_now(SystemClock.now())`): `create_round` reads `SystemClock` itself, so its harness cannot move the clock. The seam: `create_round`'s install takes a `refugium_node::node::Clock`, as `shell::install` takes a `MonotonicClock`; then a `create_round_behaviour` row moves that clock past a Not before date with step 5 open and reads Mint's reason (S4-9 "Step 3's gate at steps 4 and 5"), with the `set_now` call deleted as its mutant. Without the call, a session that crosses 00:00 UTC judges dates against the day the model was made. A date entered as tomorrow is then not refused once it is today, but its `after()` still derives, so no lock is dropped.
@@ -2479,7 +2479,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-s2-6
 
 - Tier: S4 build (refugium-view Create model)
-- Status: owed-to-build
+- Status: closed (GREEN, S4 close build, design/FIX_w14s2_s4_close.md)
 - Owning phase: S4 close build (one small refugium-wallet PR before S4 closes; coordinator/agent-reports/architect-s4-close.md Q2)
 - Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` N-1
 - Owed: bound `Plane::default_name`'s `find` loop (plane.rs:54); the mutant deleting its `!` is caught only by a hang (TIMEOUT). Fix: take `MAX_REFUGES + 1` candidates before `find` (at most `MAX_REFUGES` names are taken, so one is always free and behaviour is unchanged); the existing "Vault 2" rows (create_menu.rs:520, 1637) then fail the `!` mutant fast. Closed by its commit, with that mutant seen failing.
@@ -2491,3 +2491,59 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: the Preset multi-role phase's build (the next mr-gui Create build; RULES-main-detail advisory survivors; coordinator/agent-reports/architect-s4-close.md)
 - Source: `coordinator/agent-reports/grade-gui-survivors-d73cde0.md`; re-run /scratch/cache/mutation-gate/w14s2-s4-build-6e89edcd-gui
 - Owed: rows that kill create_round.rs 1294:27, 1294:37, 1294:45 (`sync_bands`) and 1331:62 (`sync_people`); each changes only which nested model keeps the widget (identity and focus), not a shown value. At 6e89edcd 1331:62 is MISSED and the three 1294 mutants are "unviable" only because their builds were SIGKILLed, so none is killed. 852:17 (`kind: 0` = Default) is equivalent.
+
+## s4-close-c11-wording-review
+
+- Tier: S4 close (wording list, mnemonic-refugium)
+- Status: open
+- Owning phase: S4 close build (landing)
+- Source: design/FIX_w14s2_s4_close.md item 7 (c11); author report M-A; coordinator routing
+- Owed: add the six c11 spoken names to mnemonic-refugium design/WORDING_REVIEW.md as S4C-W1..S4C-W6 under the S4 section (auto-approved, Brian 2026-10-14): "Edit spending path <j> of <refuge name>", "Remove spending path <j> of <refuge name>", "Fewer keys at first", "More keys at first", "Fewer keys after the wait", "More keys after the wait".
+
+## s4-close-fix-r1-n1
+
+- Tier: S4 close FIX review r1 (nit)
+- Status: deferred-minor
+- Owning phase: Preset multi-role phase
+- Source: `coordinator/agent-reports/review-fix-s4-close-r1.md` N-1
+- Owed: FIX L998 and L1000 define "RED tree" / "Proof tree" twice in a row; drop L998's copy.
+
+## s4-close-fix-r1-n2
+
+- Tier: S4 close FIX review r1 (nit)
+- Status: deferred-minor
+- Owning phase: Preset multi-role phase
+- Source: `coordinator/agent-reports/review-fix-s4-close-r1.md` N-2
+- Owed: design/PLAN_w14s2_s4.md:637-638 ("the path rows' "Edit" and "Remove" have no spoken name") becomes historical; a plan, so no edit needed, but no pointer says so.
+
+## s4-close-fix-r1-n3
+
+- Tier: S4 close FIX review r1 (nit)
+- Status: deferred-minor
+- Owning phase: Preset multi-role phase
+- Source: `coordinator/agent-reports/review-fix-s4-close-r1.md` N-3
+- Owed: refugium-view create/mod.rs:2709 "R-7: step 5's Save is step 4's ..." is in `q` terms (Guided 5 or Build my own 6) next to the code the FIX re-keys; the FIX re-words the mr-gui and Slint comments but not this one.
+
+## s4-close-fix-r1-n4
+
+- Tier: S4 close FIX review r1 (nit)
+- Status: deferred-minor
+- Owning phase: Preset multi-role phase
+- Source: `coordinator/agent-reports/review-fix-s4-close-r1.md` N-4
+- Owed: two refuges with the same name (refused by step 3's gate, but on screen while typing) give two identical "Edit spending path 1 of <name>" names; the same as today's "Remove <name>" (author N-4 territory), so wording-level only.
+
+## s4-close-fix-r1-n5
+
+- Tier: S4 close FIX review r1 (nit)
+- Status: deferred-minor
+- Owning phase: Preset multi-role phase
+- Source: `coordinator/agent-reports/review-fix-s4-close-r1.md` N-5
+- Owed: row (b) `s4c_redraw_reads_the_clock` reads the bridge property `mint_reason`, not the shown bar text, against the FOLLOWUPS ruling "the screen shows that reason"; P1543 still makes it fail, so it guards what it must.
+
+## s4-bmo-path-line-call
+
+- Tier: S4 close (mr-gui Create, Build my own step 4)
+- Status: closed (GREEN, S4 close build, design/FIX_w14s2_s4_close.md)
+- Owning phase: S4 close build (fix/w14s2-s4-close, beside item 8)
+- Source: coordinator `agent-reports/walk-mrgui-2of3-heirs-emergency.md` Round 2 R4 (shots 101-105); `coordinator/agent-reports/architect-walk-2of3-r2.md` Q1
+- Owed: create_round.rs@ebe9f81f:358 starts the path line call only when internal step 3 opens (`n == 3`), so Build my own's seat step (internal step 4) never calls and shows "The path for each seat's key shows once your node is synced (Node: Synced)." with the node Synced (S4 L375 "step 4's keyless path call", L562-571; SPEC_ui L4657). Fix: make `CreateModel::seat_step` pub and test `n == c.borrow().model.seat_step()`. RED row `s4_close_bmo_seat_step_path_line` in crates/mr-gui/tests/create_menu_behaviour.rs (text in the architect report), seen failing on ebe9f81f. Closed by its GREEN commit.

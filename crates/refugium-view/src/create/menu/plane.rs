@@ -51,6 +51,7 @@ impl Plane {
         let title = band.title();
         std::iter::once(title.to_owned())
             .chain((2u32..).map(|n| format!("{title} {n}")))
+            .take(MAX_REFUGES + 1)
             .find(|n| !self.refuges.iter().any(|r| &r.name == n))
             .unwrap_or_else(|| title.to_owned())
     }

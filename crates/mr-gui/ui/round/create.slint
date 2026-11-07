@@ -202,6 +202,8 @@ export struct CrEdPart {
     number: int,
     lo: int,
     hi: int,
+    fewer-spoken: string,
+    more-spoken: string,
     on: bool,
     enabled: bool,
     text: string,
@@ -211,6 +213,8 @@ export struct CrEdPart {
 export struct CrPathRow {
     id: int,
     row: string,
+    edit-spoken: string,
+    remove-spoken: string,
     editing: bool,
     parts: [CrEdPart],
 }
@@ -328,7 +332,7 @@ export global CreateBridge {
     in property <string> rail-note;
     // The action bar (§8.3 "The action bar", D24-E21, P-21): Back (its label
     // empty for none) and the step it opens; the primary button, the step it
-    // opens (0: Mint; -1: step 5's Save, R-7), whether it shows and is
+    // opens (0: Mint; -1: the Save step's Save, R-7), whether it shows and is
     // enabled; Mint beside it once
     // Minted; the disabled button's reason.
     in property <string> bar-back-label;
@@ -1271,7 +1275,7 @@ component MenuEdPart inherits VerticalLayout {
             alignment: start;
             QuietButton {
                 label: "−";
-                spoken: "Fewer keys";
+                spoken: root.part.fewer-spoken;
                 enabled: root.part.number > root.part.lo;
                 clicked => { CreateBridge.set-path-keys(root.path, root.part.id, root.part.number - 1); }
             }
@@ -1284,7 +1288,7 @@ component MenuEdPart inherits VerticalLayout {
             }
             QuietButton {
                 label: "+";
-                spoken: "More keys";
+                spoken: root.part.more-spoken;
                 enabled: root.part.number < root.part.hi;
                 clicked => { CreateBridge.set-path-keys(root.path, root.part.id, root.part.number + 1); }
             }
@@ -1427,11 +1431,13 @@ component MenuRefuge inherits Rectangle {
                 }
                 QuietButton {
                     label: "Edit";
+                    spoken: p.edit-spoken;
                     enabled: CreateBridge.inputs-enabled;
                     clicked => { CreateBridge.open-path-editor(root.refuge.index, pi + 1); }
                 }
                 QuietButton {
                     label: "Remove";
+                    spoken: p.remove-spoken;
                     enabled: CreateBridge.inputs-enabled;
                     clicked => { CreateBridge.remove-path(p.id); }
                 }

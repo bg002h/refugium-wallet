@@ -128,8 +128,12 @@ fn gui_surv_edit_button_opens_its_own_refuges_path() {
             .first()
             .map(|e| e.accessible_checked())
     };
-    // The second refuge's Edit button (the second "Edit" on the page).
-    click(&app, "Edit", 1);
+    // The second refuge's Edit button.
+    click(
+        &app,
+        &format!("Edit spending path 1 of {}", m.refuge_name(r2)),
+        0,
+    );
     m.open_editor(p2);
     assert_eq!(m.editor_open(), Some(p2));
     assert_eq!(
@@ -140,7 +144,11 @@ fn gui_surv_edit_button_opens_its_own_refuges_path() {
     click(&app, "Done", 0);
     m.close_editor();
     // The first refuge's Edit button.
-    click(&app, "Edit", 0);
+    click(
+        &app,
+        &format!("Edit spending path 1 of {}", m.refuge_name(r1)),
+        0,
+    );
     m.open_editor(p1);
     assert_eq!(
         wait_box(),

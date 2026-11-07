@@ -510,6 +510,19 @@ fn s4p_entry_and_step1_rules() {
 use refugium_view::create::menu::Band;
 
 #[test]
+fn s4_default_name_eighth_refuge_in_one_band() {
+    // Seven same-band refuges hold "Vault", "Vault 2" .. "Vault 7"; the eighth
+    // (the cap) must still get the first free name, "Vault 8", not a repeat.
+    let mut m = bmo();
+    let ids: Vec<_> = (0..8).map(|_| m.add_refuge(Band::Vault).unwrap()).collect();
+    assert_eq!(m.refuge_name(ids[0]), "Vault");
+    for (i, id) in ids.iter().enumerate().skip(1) {
+        assert_eq!(m.refuge_name(*id), format!("Vault {}", i + 1));
+    }
+    assert!(m.add_refuge(Band::Vault).is_none());
+}
+
+#[test]
 fn s4_refuge_name_refusals() {
     let mut m = bmo();
     // Default names: the first of "<band>", "<band> 2", ... no refuge is named.
@@ -3942,6 +3955,38 @@ fn rv_refused_lock_dropped() {
     // Before a node is synced too: step 3's reason comes first.
     let unsynced = Node::new(Network::signet(), resolve());
     assert_eq!(ex.m.path_line(&unsynced), PathLine::Waiting(reason.clone()));
+    let err = ex.m.begin_mint(&mut node).expect_err("Mint refused");
+    assert_eq!(err.reason.as_deref(), Some(reason.as_str()));
+    // r2-m2: a Secondary heir's date at its earliest allowed day (today + 457)
+    // passes step 3; a day later it is under the floor, and Mint and the path
+    // call refuse with the Secondary heir date text, naming the new floor.
+    let mut ex = example();
+    let s = ex.m.paths(ex.vault)[3];
+    ex.m.set_nb_mode(s, NbMode::Date);
+    let first = i64::try_from(NOW / 86_400).unwrap() + 457;
+    ex.m.set_field(
+        s,
+        Field::NotBefore,
+        &refugium_view::create::menu::path::date_text(first),
+    );
+    assert_eq!(ex.m.field_refusal(s, Field::NotBefore), None);
+    ready(&mut ex.m);
+    let (mut node, _sc) = connected(324_700);
+    assert!(ex.m.refuges_gate().enabled);
+    assert!(ex.m.mint_gate(&node).enabled);
+    assert!(ex.m.path_call(&node).is_some());
+    ex.m.set_now(NOW + 86_400);
+    let reason = ex.m.refuges_gate().reason.expect("the step 3 reason");
+    assert_eq!(
+        reason,
+        "Spending path 4 of Vault: Enter a date as YYYY-MM-DD, from 2028-01-04 to 2038-01-19: a secondary heir's date is at least 455 days after Mint."
+    );
+    assert_eq!(
+        ex.m.mint_gate(&node).reason.as_deref(),
+        Some(reason.as_str())
+    );
+    assert!(ex.m.path_call(&node).is_none());
+    assert_eq!(ex.m.path_line(&node), PathLine::Waiting(reason.clone()));
     let err = ex.m.begin_mint(&mut node).expect_err("Mint refused");
     assert_eq!(err.reason.as_deref(), Some(reason.as_str()));
 }
