@@ -1747,6 +1747,11 @@ impl CreateModel {
         menu::derive::seats(&self.people, &self.plane).seats
     }
 
+    /// Step 4's page parts (S5-1, S5-2); `None` on a preset card.
+    pub fn step4_page(&self) -> Option<menu::seedpage::Step4Page> {
+        unimplemented!()
+    }
+
     /// The seat map: each seat's seed letter, comma-separated.
     pub fn seat_map_text(&self) -> String {
         menu::derive::seat_map(

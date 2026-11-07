@@ -9,6 +9,7 @@ pub mod mint;
 pub mod path;
 pub mod people;
 pub mod plane;
+pub mod seedpage;
 pub mod seeds;
 
 /// Which entry the setup was started from (S4-1).

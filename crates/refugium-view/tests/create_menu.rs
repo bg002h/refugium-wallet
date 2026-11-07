@@ -5456,3 +5456,70 @@ fn s5p_sorted_mint() {
     assert_eq!(code, 0, "{err}");
     let _ = p;
 }
+
+/// S5-1's text under step 4's title, verbatim.
+const STEP4_INTRO: &str = "Here you make every seed this card needs, on this computer, and bring each seat's public key back to this page. Refugium shows the commands; it never sees a seed's words.";
+
+#[test]
+fn s5_page_parts_order() {
+    let ex = example();
+    let page = ex.m.step4_page().expect("a Build my own card has the S5 parts");
+    assert_eq!(page.intro, STEP4_INTRO);
+    assert_eq!(
+        page.headings,
+        [
+            "Letters and key order",
+            "Your seeds",
+            "Make each seed",
+            "Each seat's key"
+        ]
+    );
+    // A preset card gets no S5 parts.
+    assert!(CreateModel::new().step4_page().is_none());
+}
+
+#[test]
+fn s5_order_explanation() {
+    let mut ex = example();
+    let (a, vault) = (ex.a, ex.vault);
+    let paragraphs = [
+        "Each seed has a letter, A to P. The letter is the block of 128 words in the English word list that the seed's first word falls in: B is the block from avoid to cable. You make each seed below so that its first word falls in its letter's block. The letter is engraved next to the seed's plate, so people can tell the plates apart.",
+        "Each refuge's script lists its keys in a fixed order: @0, @1, @2 and so on, one place for each seat. The card records which seed fills each place (its seat map), so no one has to remember the order. Keep the card: rebuilding a refuge needs the card as well as the seeds.",
+        "Whether the order changes a refuge's addresses depends on the refuge:",
+    ];
+    let closing = "In this version every seed is made on its own. Growing an heir's seed from yours, as a second backup, comes in a later version.";
+    let page = ex.m.step4_page().unwrap();
+    assert_eq!(page.explanation.paragraphs, paragraphs);
+    assert_eq!(page.explanation.closing, closing);
+    // The S4 Vault line (the S5-12 row).
+    assert_eq!(
+        page.explanation.refuges,
+        ["Vault: key order matters. Swapping the seeds of two of its seats would give other addresses. Its order: @0 Alice's seed, @1 Alice's emergency key, @2 Bob's seed, @3 Carol's seed"]
+    );
+    // Plane order: Middle (sorted), Everyday (one seat), then Vault; a refuge with no path has none.
+    let d = person(&mut ex.m, "Dan", &[Role::Cosigner]);
+    let mid = ex.m.add_refuge(Band::Middle).unwrap();
+    let day = ex.m.add_refuge(Band::Everyday).unwrap();
+    let _none = ex.m.add_refuge(Band::Middle).unwrap();
+    assert_eq!(ex.m.step4_page().unwrap().explanation.refuges.len(), 1);
+    let p = add_path(&mut ex.m, mid, &[a, d], PathKind::Multisig);
+    add_path(&mut ex.m, day, &[a], PathKind::Multisig);
+    let (mn, dn) = (ex.m.refuge_name(mid), ex.m.refuge_name(day));
+    assert_eq!(
+        ex.m.step4_page().unwrap().explanation.refuges,
+        [
+            format!("{dn}: one key, so there is no key order."),
+            format!("{mn}: its keys are sorted, so their order does not change its addresses. Rebuilding it still needs every one of its keys and the card."),
+            "Vault: key order matters. Swapping the seeds of two of its seats would give other addresses. Its order: @0 Alice's seed, @2 Alice's emergency key, @3 Bob's seed, @4 Carol's seed".to_owned(),
+        ]
+    );
+    // A plane change updates the lines: a wait makes the Middle refuge unsorted.
+    ex.m.set_wait_on(p, true);
+    ex.m.set_field(p, Field::Wait, "1000");
+    let l = ex.m.step4_page().unwrap().explanation.refuges;
+    assert_eq!(
+        l[1],
+        format!("{mn}: key order matters. Swapping the seeds of two of its seats would give other addresses. Its order: @0 Alice's seed, @1 Dan's seed")
+    );
+    let _ = vault;
+}

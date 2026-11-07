@@ -138,7 +138,7 @@ pub fn fragment(p: &Path, at: &[usize], height: u64, now: u64) -> String {
 
 /// Whether a refuge whose only path is `p`, of `n` people, is sorted (S5-8): a
 /// Multisig of 2 to 15 people with no wait and no Not before.
-fn is_sorted(p: &Path, n: usize, height: u64, now: u64) -> bool {
+pub fn is_sorted(p: &Path, n: usize, height: u64, now: u64) -> bool {
     p.kind() == PathKind::Multisig
         && (2..=15).contains(&n)
         && p.older_value(Field::Wait, now).is_none()
