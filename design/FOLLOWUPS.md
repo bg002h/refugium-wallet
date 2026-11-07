@@ -2675,3 +2675,99 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S5 build
 - Source: design/agent-reports/review-w14s2-s5-spec-r2.md M-1 (fix text there)
 - Owed: a stale letter file after a letter swap can feed another seed's record if the holder skips the make step; optional fix appends to the §S5-6 Values paragraph "The folder holds one file per letter; when a letter changes, delete the old file before making the seed again."
+
+## s5-spec-r3-i1-owed-to-build
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: owed-to-build
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md I-1 (folded 07bec64)
+- Owed: RED rows S5-C10 (21-word file -> no record, exit 1) and the word-count remedies are built and tested in s5_record_command; closed by its GREEN commit.
+
+## s5-spec-r3-i2-owed-to-build
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: owed-to-build
+- Owning phase: S5 build
+- Source: design/agent-reports/s5-r3-architect.md I-2 (folded 07bec64)
+- Owed: the page's mnemonic >= 0.106.0 line and `mnemonic --version` (row S5-C00) and the 'not found' line are built and tested; closed by its GREEN commit.
+
+## s5-spec-r3-i3-owed-to-build
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: owed-to-build
+- Owning phase: S5 build
+- Source: design/agent-reports/s5-r3-architect.md I-3 (folded 07bec64)
+- Owed: erratum S5-E8: a lone seed keeps its letter and key field on a kind change; s5_role_seeds RED cases (Dave G kept vs B/cleared; one seed -> two) built; closed by its GREEN commit.
+
+## s5-spec-r3-m1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md M-1 (fix text there)
+- Owed: one seat per (seed, refuge) vs S4-8.
+
+## s5-spec-r3-m2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md M-2 (fix text there)
+- Owed: 'seats already ascending' false across refuges.
+
+## s5-spec-r3-m3
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md M-3 (fix text there)
+- Owed: record remedy names wrong cause when run in another folder.
+
+## s5-spec-r3-m4
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md M-4 (fix text there)
+- Owed: testnet/regtest record rows untested.
+
+## s5-spec-r3-m5
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md M-5 (fix text there)
+- Owed: step 1 points to an unbuilt, unnamed manual page.
+
+## s5-spec-r3-m6
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md M-6 (fix text there)
+- Owed: S5-12 omits s4_hot_cold_consent / S4-M15 / S4-M03 re-derivation.
+
+## s5-spec-r3-m7
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md M-7 (fix text there)
+- Owed: record command's stderr note may be pasted (from fold 8792171).
+
+## s5-spec-r3-n1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md N-1 (fix text there)
+- Owed: status line 3 still says draft 1.
+
+## s5-spec-r3-n2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md N-2 (fix text there)
+- Owed: 16-key multi rule has no row.
