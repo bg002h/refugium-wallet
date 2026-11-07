@@ -3,6 +3,7 @@
 #
 # Modes:
 #   static        parts 1 to 3: plan checks, the spec gate (+ its self-test), red proofs
+#   s0            parts 1 to 3 with the post-S0 checks: E1-E9, F1, T1
 #   build         part 4: pin, the per-group nextest list counts, the tests that change exist
 #   red <group>   the group's rows and its CHANGE tests exist and ALL fail (a RED commit's proof);
 #                 group = G1..G7; `red G0` expects the one row to PASS (it is written GREEN)
@@ -135,7 +136,8 @@ part_run() {
   echo "== part 5: run"
   local g; for g in G0 G1 G2 G3 G4 G5 G6 G7; do run_group $g green; done
   echo "== twins: no literal step-6 title in the Build my own tests"
-  if grep -n 'Plate plan\|What each kit gets' crates/refugium-view/tests/create_menu.rs crates/mr-gui/tests/create_menu_behaviour.rs > "$out/twins.txt"; then
+  awk 'FNR==1{f=""} /^(async )?fn /{f=$0} /Plate plan|What each kit gets/ && f !~ /^fn s6_page_title_intro\(/ {print FILENAME ":" FNR ": " $0}' crates/refugium-view/tests/create_menu.rs crates/mr-gui/tests/create_menu_behaviour.rs > "$out/twins.txt"
+  if [ -s "$out/twins.txt" ]; then
     bad "twins: $(wc -l < "$out/twins.txt") old-title hits in the Build my own tests ($out/twins.txt)"
   else good "twins: no old step-6 title in create_menu.rs or create_menu_behaviour.rs"; fi
   echo "== full CI (RULES: Builds and tests)"
@@ -160,8 +162,9 @@ case $mode in
   static) part_static ;;
   build) part_build ;;
   red) run_group "${2:?group}" red ;;
-  green) part_static --want-post-edits; part_build; part_run ;;
-  *) echo "usage: $0 static|build|red <group>|green"; exit 2 ;;
+  s0) part_static --want-post-edits ;;
+  green) part_static --want-post-edits --want-green-docs; part_build; part_run ;;
+  *) echo "usage: $0 static|s0|build|red <group>|green"; exit 2 ;;
 esac
 echo "RESULT: $fails failure(s)"
 [ "$fails" -eq 0 ]

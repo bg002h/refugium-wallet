@@ -70,7 +70,7 @@ tests; the build report pastes both. Commit shapes: `RED <id>: <title>` and `GRE
 
 | Id | Step | Rows built |
 |---|---|---|
-| S0 | spec text edits E1 to E9, the FOLLOWUPS entry F1, the spec-gate temp-dir fix T1 (no RED) | gate part "spec edits" |
+| S0 | spec text edits E1 to E9, the FOLLOWUPS entry F1, the spec-gate temp-dir fix T1 (no RED) | gate `s0` mode: `RESULT: 0 failure(s)` (before S0 it fails on E1 to E9, F1 and T1) |
 | G0 | `s6_sealing_follows_heir`, written GREEN: the K4 regression row (one commit, no RED) | 1 view row |
 | G1 | page title, intro and rail title (S6-1 item 1, S6-2) | 1 view row, 3 CHANGE |
 | G2 | kit card titles and the two-kit no-card line (S6-3, S6-12 item 7) | 2 view rows, 1 CHANGE+ |
@@ -128,7 +128,8 @@ G1 to G6 model. G0 sits first so the regression is pinned before any other group
 - A step-number or label bug has twins: after G1, `grep -rn "Plate plan\|What each kit gets"
   crates/*/tests` may list only the Preset entry's tests (`create_round.rs`, `wizard_model.rs`,
   `wizard_behaviour.rs`); the gate's "twins" check requires zero hits in `create_menu.rs` and
-  `create_menu_behaviour.rs` once G1 is green.
+  `create_menu_behaviour.rs` once G1 is green, outside `s6_page_title_intro` (its Preset legs
+  name the Preset's titles).
 - Test seams. View rows go in `crates/refugium-view/tests/create_menu.rs`, the gui row in
   `crates/mr-gui/tests/create_menu_behaviour.rs`. Rows that need mr's truth reach Minted as
   `s4_minted_who_can_spend` does (`ready`, then `mint_now(&mut m, &RealApi)`: `mr_codec::api::create`
@@ -214,8 +215,9 @@ TRACE rows: the Rule cell (S6-11's Asserts) and its plan legs are binding. All v
 assertion of S6 behaviour against today's code (`assertion `left == right` failed` or `assertion failed`);
 the model methods the rows call that do not exist yet are stubs added by the RED commit
 (`unimplemented!()`, so those rows panic "not implemented" at the first call). The G7 row fails at its
-first lookup of an element that is not drawn (the page title "Backup kits" is not found; the helpers panic
-with the missing label). `s6_sealing_follows_heir` passes at its commit (G0). There are 7 view rows and 1
+first lookup of an element that is not drawn (the title "Backup kits" is drawn since G1's GREEN, so the row
+asserts it first and then looks up the first card's "Save this kit's notes" button, which is not found: the
+helper panics naming that label). `s6_sealing_follows_heir` passes at its commit (G0). There are 7 view rows and 1
 gui row.
 
 **Row index** (machine-read by the gate; one line per row: row, crate, group):
@@ -266,7 +268,9 @@ and every Preset-entry test (`create_page_heads`, `create_action_bar` keep "Plat
 ### G0: sealing follows the Heir role (S6-5), written GREEN
 
 - `s6_sealing_follows_heir`. As S6-11: an Heir row untouched sends `heir-card <token>=sealed` and its card
-  has the bag (F-M01 with Bob's mode set back to the default: the panel holds `kit cosigner1 (heir):` and
+  has the bag (F-M01 built without
+  m15d's `set_person_heir_card` call, so Bob's Heir mode is never touched; never set it to `HeirCard::Sealed`
+  explicitly, which hides the people.rs:70 plant: the panel holds `kit cosigner1 (heir):` and
   `sealed in a tamper-evident bag`, and Bob's `KitCard.sealed` is true); a Co-signer on a Decaying multisig
   (F-M04) gets no bag (no card `sealed`, no line holds the bag text). **This row passes on base; its TRACE row
   says so.** At its commit the implementer shows each half failing once under a scratch plant, then reverts:
@@ -300,9 +304,7 @@ and every Preset-entry test (`create_page_heads`, `create_action_bar` keep "Plat
   kit tests feed it (lines `kit <token> (<role>), ...` that do not read, as `s4_two_role_kit_lines` has
   them). Plan legs: (a) the role line under a two-kit person's title is unchanged ("Co-signer · cosigner1 in
   mr's text", "Heir · cosigner1 in mr's text"); (b) the Executor's card titled "Carol's kit" with F-M01, and
-  the Creator's "Alice's kit" with no role word. Mutants: the role word added to every title; "has more than
-  one kit" counted per row instead of per header token (Carol's two cards would read "Carol's kit" in F-M09
-  if counted by row roles that are not headers); the two-kit no-card form applied when the Executor has one
+  the Creator's "Alice's kit" with no role word. Mutants: the role word added to every title; the two-kit no-card form applied when the Executor has one
   kit; the role word taken from the role line ("Executor" for `helper` mapped wrong, e.g. "Helper").
 - `s6_executor_kit_plain`. As S6-11. `kits::read` demotes a kit whose `card: none`
   executor token has no reading `(helper)` kit to a plain card (KIT_PLAIN_TITLE, its notes, no tiles). Mutants:
@@ -325,10 +327,9 @@ and every Preset-entry test (`create_page_heads`, `create_action_bar` keep "Plat
   from seed plate C; ..." (**plan leg, s6-spec-r1-n2: letter C is Alice's seed, K her emergency key**);
   none with no emergency key; none when Alice's only seed is the emergency key (F-M08). Plan legs: (a) a
   plain Creator card shows no such line (it holds only mr's lines); (b) the line is absent from Bob's cards
-  and Carol's; (c) the letters come from the request the Mint made: after the card is Minted, changing a
-  seed's letter in the model (which clears the card, or not) never changes the shown line for the kept card.
-  Mutants: letters read from the live model at draw time; the line shown whenever the Creator has an
-  emergency key; `<E>` and `<M>` swapped; the line on every kit that lists both letters.
+  and Carol's. Mutants: the line shown whenever the Creator has an emergency key; `<E>` and `<M>` swapped.
+  (Equivalent in Build my own, not planted: a letter change clears the card, mod.rs `set_seed_letter`; only
+  the Creator's kit lists her seed plates.)
 - Printed RED command: `cargo nextest run --locked -p refugium-view --test create_menu -E
   'test(=s6_emergency_plate_line)' -j 8` gives `1 test run: 0 passed, 1 failed`.
 
@@ -337,7 +338,7 @@ and every Preset-entry test (`create_page_heads`, `create_action_bar` keep "Plat
 - `s6_closing_line`. S6-T8 once on Build my own's step 6, after item 6's note (`end_note`) and before "Saved
   to <path>." (the order of the drawn items, read from `Step5` and the model's saved line). Plan leg: the
   Preset entry's step 5 data has no closing line (S6-13 STOP-1) and Build my own's step 5 (Mint) page shows
-  none. Mutants: the line shown on the Preset entry; the line before the "Create ends here" note.
+  none. Mutant: the line shown on the Preset entry.
 - Printed RED command: `cargo nextest run --locked -p refugium-view --test create_menu -E
   'test(=s6_closing_line)' -j 8` gives `1 test run: 0 passed, 1 failed`.
 
@@ -375,7 +376,7 @@ and every Preset-entry test (`create_page_heads`, `create_action_bar` keep "Plat
   again" (s6-spec-r1-n3: several cards share the name); (d) Bob's two cards are drawn titled "Bob's kit
   (Co-signer)" and "Bob's kit (Heir)"; (e) pressing a disabled per-kit button (a consent waits) opens no
   dialog (it "ignores clicks"). Mutants: the per-kit button wired to the whole-file dialog; the saved line
-  drawn above the buttons row; the K3 line drawn on every card; the reason line drawn on a card.
+  drawn above the buttons row; the closing line drawn above the "Create ends here" note; the K3 line drawn on every card; the reason line drawn on a card.
 - Printed RED command (inside the devShell, without `$HOME/.cargo/bin` first): `cargo nextest run --locked -p
   mr-gui --test create_menu_behaviour -E 'test(=s6_kit_page_on_screen)' -j 8` gives `1 test run: 0 passed, 1
   failed`. The screenshot tests stay at 3 passed and no golden changes (the Create round has no golden).
@@ -462,7 +463,7 @@ CARGO_TARGET_DIR=/scratch/cache/w14s2-s6-build-out/target scripts/plan-w14s2-s6-
 4. Build state: the mr-codec pin is unchanged (93643997 or a descendant); `cargo nextest list -T human` for
    each FILTER gives its count (and the count is shown to see 2 of 2 built names and 1 with a name missing);
    every CHANGE test exists; the twins check (zero "Plate plan" hits in `create_menu.rs` and
-   `create_menu_behaviour.rs` once G1 is green).
+   `create_menu_behaviour.rs` once G1 is green, outside `s6_page_title_intro` (its Preset legs name the Preset's titles)).
 5. Run (green mode): each group's filter and its CHANGE tests pass (1, 1 view + 1 gui, 1 + 1, 1, 1, 1, 1 and
    1 tests; G0 1 test); the checker with `--want-post-edits --want-green-docs` (SPEC_ui holds the pointer
    under S5's, the bullet, section 10.3); full CI as RULES "Builds and tests" says: `cargo fmt --all
