@@ -2587,3 +2587,187 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: Preset multi-role phase
 - Source: coordinator `agent-reports/review-s4-close-wd.md` N-1 (rw#73 head f1da4f89)
 - Owed: The `.last()` pick of the bar's Mint/Save button relies on tree order (body Save at create.slint:1809, bar at :2240); holds, and mutant B proves the rows are not vacuous.
+
+## s5-spec-ui-pointer
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: owed-to-build
+- Owning phase: S5 build
+- Source: design/SPEC_w14s2_s5_seeds.md §S5-13 item 1
+- Owed: SPEC_ui §8.3 gets "Step 4 of the Build my own entry is specified in design/SPEC_w14s2_s5_seeds.md."
+
+## s5-spec-manual-pages
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: owed-to-build
+- Owning phase: S5 build
+- Source: design/SPEC_w14s2_s5_seeds.md §S5-13 item 2
+- Owed: toolkit manual: the signer line with its Coldcard EDGE firmware text (walk Q13: "Use a signer that can load this wallet's descriptor. For a Coldcard, that means EDGE firmware (6.6.1X or later on a Mk4 or Mk5, 6.6.1QX or later on a Q).") and a "Making a lettered seed" page (word 1 by 7 flips, 22 draws or W60's dice rule or coins, word 24 by 3 flips among `mnemonic final-word`'s 8).
+
+## s5-spec-secret-hardening
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5
+- Source: design/SPEC_w14s2_s5_seeds.md §S5-13 item 3
+- Owed: seed files stay on the GUI machine after step 4 and `cat > file` input may be kept by the terminal; reproduction: run §S5-6's commands, then `ls seed-*.txt`.
+
+## s5-spec-letter-a
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5
+- Source: design/SPEC_w14s2_s5_seeds.md §S5-13 item 4
+- Owed: when roots come, decide whether letter defaults start at B (the W-14 note's "ordinary seeds skip A").
+
+## s5-spec-architect-folds
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5
+- Source: design/SPEC_w14s2_s5_seeds.md §S5-13 item 5; coordinator agent-reports/s5-architect.md
+- Owed: fold the architect's changes into the staging file (S5 goal, U2, U5) and the walk ledger (W16, W47, W48, W57); amend the fact-check's BitBox02 row; mr Minor: policy.rs's ">15 keys" line says BitBox02 takes 20, true only for its policies path.
+
+## s5-spec-r1-m1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r1.md M-1 (fix text there)
+- Owed: §S5-12's "Existing tests that change" leaves out refugium-view `create_menu::s4_what_mint_makes` (tests/create_menu.rs:3482); add the row "§S5-3: Bob's Co-signer seed and Heir seed (two letters), 4 seats' seeds, 4 first-word ticks, `mr_full` with four words".
+
+## s5-spec-r1-m2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r1.md M-2 (fix text there)
+- Owed: §S5-3 (two-role person with one seat-holding role lists that one seed under both roles): cite mr's refusal "role cosigner1=heir lists no seed: its letters are mandatory" as the reason, in place of "as today".
+
+## s5-spec-r1-m3
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r1.md M-3 (fix text there)
+- Owed: Row S5-C08's title says "the record mr takes" but no row passes a printed-command record to `mr create`; add an mr-row that takes `--keys` from the record command, or retitle the row.
+
+## s5-spec-r1-m5
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r1.md M-5 (fix text there)
+- Owed: scripts/s5-spec-gate.sh has no coordinator catalog row; add one in the same commit as the script (RULES: a new or changed script updates its catalog row).
+
+## s5-spec-r1-n1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r1.md N-1 (fix text there)
+- Owed: `.github/workflows/ci.yml` (lines 89, 127) is edited by the S5 change; the PR description must say so (RULES "Builds and tests").
+
+## s5-spec-r2-m1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r2.md M-1 (fix text there)
+- Owed: a stale letter file after a letter swap can feed another seed's record if the holder skips the make step; optional fix appends to the §S5-6 Values paragraph "The folder holds one file per letter; when a letter changes, delete the old file before making the seed again."
+
+## s5-spec-r3-i1-owed-to-build
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: owed-to-build
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md I-1 (folded 07bec64)
+- Owed: RED rows S5-C10 (21-word file -> no record, exit 1) and the word-count remedies are built and tested in s5_record_command; closed by its GREEN commit.
+
+## s5-spec-r3-i2-owed-to-build
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: owed-to-build
+- Owning phase: S5 build
+- Source: design/agent-reports/s5-r3-architect.md I-2 (folded 07bec64)
+- Owed: the page's mnemonic >= 0.106.0 line and `mnemonic --version` (row S5-C00) and the 'not found' line are built and tested; closed by its GREEN commit.
+
+## s5-spec-r3-i3-owed-to-build
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: owed-to-build
+- Owning phase: S5 build
+- Source: design/agent-reports/s5-r3-architect.md I-3 (folded 07bec64)
+- Owed: erratum S5-E8: a lone seed keeps its letter and key field on a kind change; s5_role_seeds RED cases (Dave G kept vs B/cleared; one seed -> two) built; closed by its GREEN commit.
+
+## s5-spec-r3-m1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md M-1 (fix text there)
+- Owed: one seat per (seed, refuge) vs S4-8.
+
+## s5-spec-r3-m2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md M-2 (fix text there)
+- Owed: 'seats already ascending' false across refuges.
+
+## s5-spec-r3-m3
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md M-3 (fix text there)
+- Owed: record remedy names wrong cause when run in another folder.
+
+## s5-spec-r3-m4
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md M-4 (fix text there)
+- Owed: testnet/regtest record rows untested.
+
+## s5-spec-r3-m5
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md M-5 (fix text there)
+- Owed: step 1 points to an unbuilt, unnamed manual page.
+
+## s5-spec-r3-m6
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md M-6 (fix text there)
+- Owed: S5-12 omits s4_hot_cold_consent / S4-M15 / S4-M03 re-derivation.
+
+## s5-spec-r3-m7
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md M-7 (fix text there)
+- Owed: record command's stderr note may be pasted (from fold 8792171).
+
+## s5-spec-r3-n1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md N-1 (fix text there)
+- Owed: status line 3 still says draft 1.
+
+## s5-spec-r3-n2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md N-2 (fix text there)
+- Owed: 16-key multi rule has no row.
