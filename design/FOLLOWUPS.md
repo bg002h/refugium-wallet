@@ -2393,6 +2393,14 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: `design/agent-reports/whole-diff-w14s2-s4-s1.md` M-1.
 - Step 6 kit cards of a person with two roles are all titled "<name>'s kit" (two "Bob's kit" in bmo_multi_roles); they differ only in their role line, and the count lines list seat names that contain ", key 1"/", key 2", so a comma-joined list reads ambiguously. Labels only; fails closed.
 
+## s4-wd-s1-m1-kit-notes-disclosure
+
+- Tier: S4 build (Build my own, step 6 kit cards)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `agent-reports/grade-fix-two-role-kit-lines.md` section 2 (Minor), under M-1.
+- The two kit cards of one person with two roles share one notes disclosure (`Disclosure::KitNotes(token)` is keyed by the person's token): opening one card's notes opens the other's. Fix: key `Disclosure::KitNotes` by the card's index or its header label. Fails closed.
+
 ## s4-wd-s1-n1-stale-pin-comment
 
 - Tier: S4 build (`Cargo.toml`)

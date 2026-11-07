@@ -75,7 +75,7 @@ else: ok("%d FILTER lines cover the %d rows" % (len(filt), len(idx)))
 
 # 4. coverage
 units = []
-for i in range(59, 729):
+for i in range(59, 738):
     l = SL[i]
     if not l.strip() or l.startswith("#") or re.match(r"^\|[-| ]+\|$", l): continue
     new = re.match(r"^(\s*)(- |\* |\d+\. |\| )", l) or i == 59 or not SL[i-1].strip() or SL[i-1].startswith("#")

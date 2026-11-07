@@ -720,6 +720,15 @@ mr's warnings (S2's order warning, its time-lock note, U9's warning, "slot 0 end
 epoch …", "one epoch (no delta) …", "refuge <k> … can never spend it or take it back"
 for Warning D) show above the fold as today's rule says.
 
+**Step 6's kit cards** are today's step 5 kit cards
+(at design/SPEC_ui_refugium_wallet.md:5029 "Reading a kit"), with one change for a person of
+two or more roles (rows S4-M15, S4-M15d). mr names each of their kits "<token> (<role>)" in its
+later plate lines (at crates/mr-codec/src/kits.rs@93643997:235-241 "pub fn label"), e.g.
+`kit cosigner1 (heir), ms1 plate of seed M: …` and `(kits cosigner1 (co-signer), cosigner1 (heir):
+one plate each)`. Wherever today's rule reads `<token>`, a later plate line also belongs to a kit
+when it names the kit as `<token> (<role>)`, `<role>` the one of the kit's own `kit <token>
+(<role>):` line; such a line belongs to that kit and to no other kit of the same token.
+
 ## S4-10 §5.4 and §10.2
 
 - **§5.4** (dates come from the library). It stands. This entry shows a block count, and
@@ -1100,6 +1109,9 @@ exit 0
 out spending path 2: @2 (cosigner1) alone, 164 days after each deposit
 out kit cosigner1 (co-signer):
 out kit cosigner1 (heir):
+out kit cosigner1 (co-signer), ms1 plate of seed M: engrave letter M as a plain label next to this ms1 plate
+out kit cosigner1 (heir), ms1 plate of seed M: engrave letter M as a plain label next to this ms1 plate
+out~ (kits cosigner1 (co-signer), cosigner1 (heir): one plate each)
 ```
 
 ```mr-row S4-M15b one person is Heir and Executor: one token, the Executor role lists no seed (B1)
