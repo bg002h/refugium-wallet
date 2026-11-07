@@ -2810,7 +2810,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: deferred-minor
 - Owning phase: wording review (mnemonic-refugium `design/WORDING_REVIEW.md` master list; the coordinator adds the entries at landing)
 - Source: design/SPEC_w14s2_s6_kits.md §S6-6, §S6-4, §S6-12 item 5 (auto-approved, Brian 2026-10-14)
-- Owed: S6-W1 the whole-file Save's saved state "Saved. Save again…"; S6-W2 the per-kit Save's saved state "Saved. Save again"; S6-W3 the per-kit file names `kit-notes-<set id>-<token>.txt` and `kit-notes-<set id>-<token>-<role>.txt`; S6-W4 "Save this kit's notes" (Brian's words, walk K5) opens a dialog yet carries no "…", unlike "Save as text file…". Also on the list as drafted text: K3's line placement on the Creator's kit card (§S6-4, PROVISIONAL layout).
+- Owed: S6-W1 the whole-file Save's saved state "Saved. Save again…"; S6-W2 the per-kit Save's saved state "Saved. Save again"; S6-W3 the per-kit file names `kit-notes-<set id>-<token>.txt` and `kit-notes-<set id>-<token>-<role>.txt`; S6-W4 "Save this kit's notes" (Brian's words, walk K5) opens a dialog yet carries no "…", unlike "Save as text file…". S6-W5 the two-kit no-card line "… in <the Executor row's title>'s kit (Executor)." (§S6-3, S6-E7). Also on the list as drafted text: K3's line placement on the Creator's kit card (§S6-4, PROVISIONAL layout).
 
 ## s6-preset-kit-save
 
@@ -2875,3 +2875,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S6 build
 - Source: design/agent-reports/review-w14s2-s6-spec-r1.md N-3 (note only)
 - Owed: every card's per-kit button has the same accessible name; told apart only by its groupbox title.
+
+## s6-spec-r2-m1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r2.md M-1
+- Owed: §S6-3's two-kit no-card line when the Executor's own kit is a plain "Kit" card (kits.rs:262 `plain()`): the count rule still gives "(Executor)" while that card is titled "Kit"; decide the line for that case.

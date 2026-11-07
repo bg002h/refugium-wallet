@@ -132,7 +132,8 @@ S4-3 offers none.
 The no-card line (SPEC_ui §8.3) names the Executor's kit card by its title. When the
 person whose token mr's `card: none (the card and the mk1 plates are with executor <token>)`
 line names has more than one kit, the line reads "The card and this heir's key plates are
-in <the Executor row's title>'s kit (Executor)."; otherwise it is today's line. With row
+in <the Executor row's title>'s kit (Executor)."; otherwise it is today's line. The
+two-kit form is PROVISIONAL (new wording, S6-W5 in FOLLOWUPS `s6-wording-review`). With row
 S6-M09 (Carol is Heir and Executor and keeps Bob's heir card), Bob's card reads "The card
 and this heir's key plates are in Carol's kit (Executor)."
 
@@ -486,6 +487,7 @@ One line each: the text, the ruling, why (Brian's words).
 - **S6-E4 (walk K5).** SPEC_ui's "Keep a copy" Save keeps its label after a save (at rw:design/SPEC_ui_refugium_wallet.md@8b0d8d16:L4905 "done notice (body role, `text`) and a selectable block; a later save replaces its"): on Build my own both whole-file Save buttons read "Saved. Save again…" while the kept card is saved, and each kit card gains "Save this kit's notes" with its own saved state (§S6-6). Why: Brian "A) and after successful save, the button should say something to indicate save already completed."
 - **S6-E5 (walk K6).** SPEC_ui step 5 item 6 "Last, the note" (at rw:design/SPEC_ui_refugium_wallet.md@8b0d8d16:L5107 "6. Last, the note (hint role; not a selectable block)"): on Build my own, §S6-7's closing line follows that note (§S6-13 STOP-3). Why: Brian "(A)".
 - **S6-E6 (walk K3, W92).** No spec text contradicted: S4's Emergency key text "kept apart from your main seed" (at rw:design/SPEC_w14s2_s4_create.md@8b0d8d16:L308 "kept apart from your main seed") now has the kit card's line behind it (§S6-4). The new kit card part is an addition to SPEC_ui's card list, not a change of one.
+- **S6-E7 (walk K2).** SPEC_ui §8.3's no-card line "The card and this heir's key plates are in <the Executor row's title>'s kit.": on Build my own, when the person mr names as executor has more than one kit, it reads "The card and this heir's key plates are in <the Executor row's title>'s kit (Executor)." (§S6-3). Why: K2 titles a two-kit person's cards with the role, so the pointer must name one of them.
 - **S6-E7 (W65, W66).** Staging S6's "a holderless key goes in the creator's kit" and "Every grown seed gets its own plate in its holder's kit" (at rw:design/W14S2_STAGING.md@53776c35:L140-L141 "gets its own plate in its holder's kit; a holderless key goes in the"): no spec text affected; mr already does the first (§S6-4) and the second waits for grown seeds (§S6-8).
 
 The staging file and the walk ledger (W67's class line) are on another branch; their fold
@@ -537,10 +539,14 @@ every kit:
 4. (`deferred-minor`, S6) Fold S6-E3 into the staging file's S6 goal (L142) and the walk
    ledger's W67 class line.
 5. (`deferred-minor`, S6) WORDING_REVIEW: the master list is mnemonic-refugium
-   `design/WORDING_REVIEW.md`, outside this PR; add S6-W1 to S6-W4 there (the
+   `design/WORDING_REVIEW.md`, outside this PR; add S6-W1 to S6-W5 there (the
    coordinator, at landing; precedent `s4-close-c11-wording-review`).
 6. (`deferred`, Preset multi-role phase) `s6-preset-kit-save`: whether the preset entry's
    step 5 takes K5's per-kit Save and saved states and K6's closing line (§S6-13 STOP-1).
+7. (`owed-to-build`) SPEC_ui §8.3 gets the two-kit form of the no-card line (§S6-3,
+   S6-E7) directly under the existing one, and crates/refugium-view/src/create/texts.rs
+   gets a second constant `NO_CARD_LINE_EXECUTOR_KIT` holding it, added to the list of
+   constants pinned against SPEC_ui §8.3 (texts.rs:702).
 
 No `mr` or `md-cli` flag or printed text changes here, so the toolkit manual has no
 lockstep change.
