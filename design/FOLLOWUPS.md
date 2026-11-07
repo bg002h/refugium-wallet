@@ -2555,3 +2555,35 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: the Preset multi-role phase's build (the next mr-gui Create build)
 - Source: coordinator `agent-reports/walk-mrgui-2of3-heirs-emergency.md` N-2 and M-1 (shots 23-oneheir.png, 44.png); `coordinator/agent-reports/architect-walk-2of3.md` Q3, Q4
 - Owed: the type pills' disabled reasons stand under the pills with no pill named, and Primary and Secondary heir print one line twice (create_round.rs@ebe9f81f:977-990), so "Tick at least two people." (Decaying multisig) reads as the Multisig's hint. Spec erratum, S4 L290-291: old "and a disabled pill shows its reason under the pills, spoken as its description." new "and the disabled pills' reasons stand under the pills, one line per distinct reason, in pill order: \"<the names of the pills it disables, joined by ', ' with ' and ' before the last>: <reason>\". Each pill's spoken description stays its reason alone."; and the heir pills' none-or-several reason (S4 L294, mod.rs:1247) "For one heir: tick one person." becomes "Tick one person, an heir." (PROVISIONAL wording, WORDING_REVIEW). Row: one heir ticked shows exactly "Decaying multisig: Tick at least two people." and "Emergency key: For you alone: tick only <creator>.", and none ticked shows "Primary heir and Secondary heir: Tick one person, an heir." once.
+
+## s4-close-wd-m1
+
+- Tier: S4 follow-up (mr-gui Create)
+- Status: deferred-minor
+- Owning phase: Preset multi-role phase
+- Source: coordinator `agent-reports/review-s4-close-wd.md` M-1 (rw#73 head f1da4f89)
+- Owed: GAP, Minor under the likelihood test. The mutant starts a path call after every successful open_step (and when a seat-step open is refused), not only at the seat step. Observable effect: a redundant off-thread codec call that rewrites `model.path` with the same-input result (`paths_running` feeds only the node on_change gate); no wrong card, binding or text reaches the holder, which is why no screen test sees it. Fix: a counting `CreateApi` via `set_api` (round_screens.rs:8739 shows the seam); assert the path-request count is 0 after opening BMO steps 1, 2, 3, 5, 6 and 1 after step 4 (Guided: step 3 only).
+
+## s4-close-wd-m2
+
+- Tier: S4 follow-up (mr-gui Create)
+- Status: deferred-minor
+- Owning phase: Preset multi-role phase
+- Source: coordinator `agent-reports/review-s4-close-wd.md` M-2 (rw#73 head f1da4f89)
+- Owed: start_mint clones `ctl.clock` into the worker (create_round.rs:611-616, used at :632), but no test moves the clock between the Mint press and the worker's read, so `&SystemClock` there survives. Production uses SystemClock, so no effect today; the FIX's "read at :619" claim is only half-proved. Fix: a clock whose `now()` changes after its first read, asserting what the worker derives from it; or narrow the claim.
+
+## s4-close-wd-m3
+
+- Tier: S4 follow-up (mr-gui Create)
+- Status: deferred-minor
+- Owning phase: Preset multi-role phase
+- Source: coordinator `agent-reports/review-s4-close-wd.md` M-3 (rw#73 head f1da4f89)
+- Owed: Edit/Remove spoken names use the live refuge name; two refuges briefly named alike while typing (NAME_DUPLICATE is a refusal, not a typing block) give two buttons with one spoken name until fixed. Self-heals; file as a follow-up if wanted.
+
+## s4-close-wd-n1
+
+- Tier: S4 follow-up (mr-gui Create)
+- Status: deferred-minor
+- Owning phase: Preset multi-role phase
+- Source: coordinator `agent-reports/review-s4-close-wd.md` N-1 (rw#73 head f1da4f89)
+- Owed: The `.last()` pick of the bar's Mint/Save button relies on tree order (body Save at create.slint:1809, bar at :2240); holds, and mutant B proves the rows are not vacuous.
