@@ -510,6 +510,19 @@ fn s4p_entry_and_step1_rules() {
 use refugium_view::create::menu::Band;
 
 #[test]
+fn s4_default_name_eighth_refuge_in_one_band() {
+    // Seven same-band refuges hold "Vault", "Vault 2" .. "Vault 7"; the eighth
+    // (the cap) must still get the first free name, "Vault 8", not a repeat.
+    let mut m = bmo();
+    let ids: Vec<_> = (0..8).map(|_| m.add_refuge(Band::Vault).unwrap()).collect();
+    assert_eq!(m.refuge_name(ids[0]), "Vault");
+    for (i, id) in ids.iter().enumerate().skip(1) {
+        assert_eq!(m.refuge_name(*id), format!("Vault {}", i + 1));
+    }
+    assert!(m.add_refuge(Band::Vault).is_none());
+}
+
+#[test]
 fn s4_refuge_name_refusals() {
     let mut m = bmo();
     // Default names: the first of "<band>", "<band> 2", ... no refuge is named.
