@@ -197,7 +197,7 @@ Seed <L> in <row title>'s kit (<Role>) fills no seat: choose it for a seat, or u
 **Notices** (amber, warning icon, each its own selectable block, one per item that
 fails, as today): items 2, 4 and 5 under the row's card; item 6 under the set it names;
 item 8 under the set that holds <L>; item 9 under the row's Heir set; item 7 under the
-seat's block. Under one set they stand in the order seeds, letter, heir. Items 1 and 3
+seat's block. Under one set they stand in the order seeds, letter, heir. A set's PT-2 hint lines stand directly under its ticks, before its notices. Items 1 and 3
 show only in the bar, as today.
 
 ## PM-4 An heir's seeds, over all of a person's roles
@@ -547,8 +547,8 @@ with the model's API (23 in create_round.rs); which API replaces them is the pla
 | pm_item4_role_count | §PM-6: "one kit per role: 4 kits." for the Example, "1 kit." for one Creator row |
 | pm_row_title_lists | §PM-6: the Example's seat pills read "B · Alice", "M · Bob", "F · Carol", "G · Bob" |
 | pm_kit_titles_and_notes | §PM-6: step 5 titles "Bob's kit (Co-signer)", "Bob's kit (Heir)", "Alice's kit"; opening one of Bob's notes opens no other |
-| create_menu pm_s4_classic_needs_lock | §PM-13 A2: Build my own, Advanced: a refuge with no wait, Not before or decay wait shows classic disabled with A2's reason; adding a wait enables it; with classic chosen, removing the last lock makes the pill none and counts as a step 3 change |
-| mr-gui pm_step2_multi_role_on_screen | §PM-1 drawn: the checkboxes, two labelled sets, a disabled letter's hint line, the disabled Co-signer's line on `owner-heir` with the not-allowed cursor |
+| create_menu pm_s4_classic_needs_lock | §PM-13 A2: Build my own, Advanced: a refuge with no wait, Not before or decay wait shows classic disabled with A2's reason; adding a wait enables it; with classic chosen, removing the last lock makes the pill none and counts as a step 3 change; switching Waits counted in, or emptying the wait field, keeps classic |
+| mr-gui pm_step2_multi_role_on_screen | §PM-1 drawn: the checkboxes, two labelled sets, a disabled letter's hint line above that set's seeds notice, the disabled Co-signer's line on `owner-heir` with the not-allowed cursor |
 
 ## PM-11 Wording review
 
