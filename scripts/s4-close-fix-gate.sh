@@ -5,7 +5,8 @@
 #   red         every RED row as printed, against BASE (main) plus the FIX's row and test blocks
 #               (no production block): each must fail for its stated reason
 #   proof       BASE plus every block (the FIX built as written): each row passes, each planted
-#               mutant makes its row fail (the I-1 row with start_mint's set_now line deleted),
+#               mutant makes its row fail (the I-1 row with start_mint's set_now line deleted;
+#               item 8's Save step put back to the literal 5 (PI8) or set to 6 (PG5)),
 #               the grep rows read GREEN, then the full CI suite on that tree
 #   self-test   the gate going RED on a broken row: the I-1 row without its made-jobs assertion,
 #               so the start_mint plant survives and the gate must print FAIL
@@ -22,9 +23,11 @@
 #
 # It does NOT cover: the xvfb, regtest, Windows and G-13 jobs (CI on the head); create_round.rs's
 # third clock read (run_mint's clock argument, :619 on main), which no row reaches; whether the
-# spoken names read well to a screen-reader user (wording review); layout and styling; the Build
-# my own step 5 Mint button routing to Save (author report I-A, outside this FIX); the FOLLOWUPS
-# closure texts (prose; the build applies them by hand); the spec delta prose.
+# spoken names read well to a screen-reader user (wording review); layout and styling; the
+# action bar's other primaries (Guided steps 1-4, Build my own steps 1-4: only the Save step and
+# Build my own's Mint are rowed); the c11 WORDING_REVIEW entries (mnemonic-refugium, done at
+# landing); the FOLLOWUPS closure and new-entry texts (prose; the build applies them by hand);
+# the spec delta prose.
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 cd "$here"
@@ -99,6 +102,8 @@ P584='/^fn start_mint(/,/^}/{/model\.set_now(/d}'
 P1543='/^fn refresh(/,/^}/{/ctl\.model\.set_now(/d}'
 PM2='s/let lo = if secondary { today + 457 }/let lo = if secondary { today - 457 }/'
 PS26='s/\.find(|n| !self\.refuges/.find(|n| self.refuges/'
+PI8='s/m\.current_step() == save_step/m.current_step() == 5/'
+PG5='s/m\.current_step() == save_step/m.current_step() == 6/'
 GUI_ROUND=(mr-gui create_round_behaviour)
 GUI_MENU=(mr-gui create_menu_behaviour)
 VIEW_MENU=(refugium-view create_menu)
@@ -119,6 +124,12 @@ part_red() {
   expect_fail "RED c11 s4c_path_buttons_spoken" red-c11-path 'Edit spending path 1 of Everyday'
   nt "$t" red-c11-step "${GUI_MENU[@]}" s4c_stepper_buttons_spoken; rc=$?
   expect_fail "RED c11 s4c_stepper_buttons_spoken" red-c11-step 'Fewer keys at first'
+  nt "$t" red-i8-mint "${GUI_MENU[@]}" s4c_bmo_step5_mint_button_mints; rc=$?
+  expect_fail "RED i8 s4c_bmo_step5_mint_button_mints" red-i8-mint 'failed: no job'
+  nt "$t" red-i8-save "${GUI_MENU[@]}" s4c_bmo_step6_save_opens_save; rc=$?
+  expect_fail "RED i8 s4c_bmo_step6_save_opens_save" red-i8-save 'Save made a job'
+  nt "$t" red-i8-guided "${GUI_ROUND[@]}" s4c_guided_step5_primary_opens_save; rc=$?
+  expect_fail "RED i8 s4c_guided_step5_primary_opens_save" red-i8-guided 'no method named `set_clock` found'
   plant "$t" crates/refugium-view/src/create/menu/path.rs "$PM2"
   nt "$t" red-m2 "${VIEW_MENU[@]}" rv_refused_lock_dropped; rc=$?
   expect_fail "RED m2 rv_refused_lock_dropped (nb_refusal Secondary heir floor planted)" red-m2 'the step 3 reason'
@@ -143,8 +154,10 @@ part_red() {
 part_proof() {
   echo "== proof: BASE + every block (the FIX as written)"
   local t="$out/proof"; tree "$t" DTR
-  nt "$t" g-round "${GUI_ROUND[@]}" s4c_mint_reads_the_clock s4c_redraw_reads_the_clock; rc=$?
-  expect_pass "GREEN i1 + c15 rows" g-round 2
+  nt "$t" g-round "${GUI_ROUND[@]}" s4c_mint_reads_the_clock s4c_redraw_reads_the_clock s4c_guided_step5_primary_opens_save; rc=$?
+  expect_pass "GREEN i1 + c15 + i8 Guided rows" g-round 3
+  nt "$t" g-i8 "${GUI_MENU[@]}" s4c_bmo_step5_mint_button_mints s4c_bmo_step6_save_opens_save; rc=$?
+  expect_pass "GREEN i8 Build my own rows" g-i8 2
   nt "$t" g-menu "${GUI_MENU[@]}" s4c_path_buttons_spoken s4c_stepper_buttons_spoken s4_plane_on_screen s2_editor_values_on_screen; rc=$?
   expect_pass "GREEN c11 rows + changed tests" g-menu 4
   nt "$t" g-surv mr-gui create_menu_survivors gui_surv_edit_button_opens_its_own_refuges_path; rc=$?
@@ -159,6 +172,17 @@ part_proof() {
   plant "$t" crates/mr-gui/src/create_round.rs "$P1543"
   nt "$t" p1543 "${GUI_ROUND[@]}" s4c_redraw_reads_the_clock; rc=$?
   expect_fail "c15: refresh's set_now deleted" p1543 'assertion failed: !b.get_mint_enabled()'
+  unplant "$t"
+  plant "$t" crates/mr-gui/src/create_round.rs "$PI8"
+  nt "$t" pi8 "${GUI_MENU[@]}" s4c_bmo_step5_mint_button_mints s4c_bmo_step6_save_opens_save; rc=$?
+  if [ "$rc" -ne 0 ] && grep -q '2 failed' "$out/pi8.txt" && grep -q 'failed: no job' "$out/pi8.txt" \
+      && grep -q 'Save made a job' "$out/pi8.txt"; then
+    good "i8: Save keyed on the literal step 5: both Build my own rows fail"
+  else bad "i8: PI8 expected 2 failed, no job and Save made a job (rc $rc, see $out/pi8.txt)"; fi
+  unplant "$t"
+  plant "$t" crates/mr-gui/src/create_round.rs "$PG5"
+  nt "$t" pg5 "${GUI_ROUND[@]}" s4c_guided_step5_primary_opens_save; rc=$?
+  expect_fail "i8: Save keyed on the literal step 6 (Guided step 5)" pg5 'Save made a job'
   unplant "$t"
   plant "$t" crates/refugium-view/src/create/menu/path.rs "$PM2"
   nt "$t" pm2 "${VIEW_MENU[@]}" rv_refused_lock_dropped; rc=$?
@@ -200,13 +224,17 @@ part_proof() {
 
 part_self_test() {
   echo "== self-test: the I-1 row without its made-jobs assertion (the gate must go RED)"
-  local f; f=$(ls "$out"/blocks/*-R-c15.diff)
-  # Delete the 6-line assert_eq! whose first argument is sc.made_jobs().len().
-  awk '{ l[NR] = $0 } END { for (i = 1; i <= NR; i++) {
-         if (l[i] == "+    assert_eq!(" && l[i+1] == "+        sc.made_jobs().len(),") { i += 5; continue }
-         print l[i] } }' "$f" > "$f.broken" && mv "$f.broken" "$f"
-  grep -q 'Mint made a job' "$f" && bad "self-test: the assertion is still in the block"
   local t="$out/self-test"; tree "$t" DTR
+  # Delete the 6-line assert_eq! whose first argument is sc.made_jobs().len() (row (a) only) in
+  # the built tree, and commit it: a later block (R-i8) has those lines as context, so the
+  # break is made after the blocks apply.
+  local f="$t/crates/mr-gui/tests/create_round_behaviour.rs"
+  awk '{ l[NR] = $0 } END { for (i = 1; i <= NR; i++) {
+         if (l[i] == "    assert_eq!(" && l[i+1] == "        sc.made_jobs().len(),") { i += 5; continue }
+         print l[i] } }' "$f" > "$f.broken" && mv "$f.broken" "$f"
+  grep -q 'Mint made a job' "$f" && bad "self-test: the assertion is still in the row"
+  ( cd "$t" && git -c core.hooksPath=/dev/null add -A \
+      && git -c user.name=gate -c user.email=gate@invalid -c commit.gpgsign=false commit -q -m broken )
   plant "$t" crates/mr-gui/src/create_round.rs "$P584"
   nt "$t" self-p584 "${GUI_ROUND[@]}" s4c_mint_reads_the_clock; rc=$?
   expect_fail "I-1 (broken row): start_mint's set_now deleted" self-p584 'Mint made a job'

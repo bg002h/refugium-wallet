@@ -1,8 +1,8 @@
-# FIX_w14s2_s4_close: the S4 close build (seven owed items)
+# FIX_w14s2_s4_close: the S4 close build (eight items)
 
 - Track: small fix (RULES-main "Process"). It changes three spec passages (section 3), adds no flag, type or command, and touches only refugium-wallet.
 - Base: refugium-wallet `main` at `ebe9f81f` (PR #72). Line numbers below are from that commit.
-- Rulings (they bind and are not re-decided here): coordinator `agent-reports/architect-s4-close.md` Q2 (choices15, I-1, r2-m2, the three one-liners) and Q4 (choices11).
+- Rulings (they bind and are not re-decided here): coordinator `agent-reports/architect-s4-close.md` Q2 (choices15, I-1, r2-m2, the three one-liners) and Q4 (choices11). Item 8 (i8) is the author report's I-A, routed into this FIX by the coordinator; the spec already decides it (L122-123).
 - Gate: `scripts/s4-close-fix-gate.sh`. It extracts this document's `diff fix-*` blocks and runs every row below (section 9).
 
 ## 1. The items
@@ -16,6 +16,7 @@
 | 5 | s26 | `s4-build-s2-6` | `Plane::default_name` takes at most `MAX_REFUGES + 1` candidates |
 | 6 | n1 | `s4-wd-s1-n1-stale-pin-comment` | The Cargo.toml pin comments name 93643997, and the dangling "Upstream master" goes |
 | 7 | c11 | `s4-build-choices11-a11y` | The spoken names of the path rows' Edit and Remove buttons and of the Keys steppers' buttons (Q4) |
+| 8 | i8 | (none: author report I-A, coordinator routing) | The action bar's primary opens Save on the mode's Save step (Guided 5, Build my own 6), not on the literal step 5, so Build my own's step 5 "Mint" mints and its step 6 "Save as text file…" saves |
 
 Item keys tag the blocks: ```` ```diff fix-<kind>-<key> ````. Kind D is production code, T is a test that changes, and R is a new row. The build applies the blocks in document order. Each one applies with `git apply --recount` (the gate does this).
 
@@ -23,6 +24,7 @@ Item keys tag the blocks: ```` ```diff fix-<kind>-<key> ````. Kind D is producti
 
 - **c11.** Each spending path row's "Edit" and "Remove" keep their visible labels, but a screen reader now says "Edit spending path <j> of <refuge name>" and "Remove spending path <j> of <refuge name>". `<j>` is the row's own number in "Spending path <j>: …", and `<refuge name>` is the refuge's name as it stands now (the same as "Remove <refuge name>"). A Decaying multisig's two steppers say "Fewer keys at first" / "More keys at first" and "Fewer keys after the wait" / "More keys after the wait". A Multisig's one stepper still says "Fewer keys" / "More keys". Nothing else is spoken differently, and nothing visible changes.
 - **i1, c15.** No change for the holder: the app keeps `SystemClock`. Only tests give Create a clock they move.
+- **i8.** In Build my own, the bar's "Mint" at step 5 (Check and mint) now mints: on main it called Save, which did nothing there, so a holder could not mint from the screen. The bar's "Save as text file…" at step 6 now opens the save dialog: on main it called Mint. Guided does not change: its step 5 bar button still opens the save dialog.
 - **m2, m1, s26, n1.** No change.
 
 ## 3. Spec delta (design/SPEC_w14s2_s4_create.md)
@@ -57,7 +59,7 @@ New:
 >     buttons are spoken "Fewer keys at first" and "More keys at first", and the second's
 >     "Fewer keys after the wait" and "More keys after the wait".
 
-SPEC_ui §8.3 hands Build my own to this spec, so it needs no edit. No spec sentence changes for i1, c15, m2, m1, s26 or n1: the spec already says these behave this way (L122-123, S4-6, S4-9), and the items only add rows or tidy code.
+SPEC_ui §8.3 hands Build my own to this spec, so it needs no edit. No spec sentence changes for i1, c15, m2, m1, s26, n1 or i8: the spec already says these behave this way (L122-123, "Step 5's Mint and step 6's Save act as today's steps 4 and 5"; S4-6; S4-9), and the items only add rows, tidy code or make the code meet L122-123.
 
 ## 4. Code delta
 
@@ -350,6 +352,47 @@ diff --git a/crates/refugium-view/src/create/mod.rs b/crates/refugium-view/src/c
          }
 ```
 
+### 4.6 i8: the bar primary's Save step (crates/mr-gui/src/create_round.rs :1582, crates/mr-gui/ui/round/create.slint :331)
+
+`refresh` sets `bar-primary-to` to -1 (Save) on the mode's Save step: step 6 when `m.entry()` is `Entry::BuildMyOwn`, step 5 otherwise. On every other step it keeps today's rule (Mint is 0; otherwise the step the button opens). The Slint comment on `bar-primary-to` follows.
+
+```diff fix-D-i8
+diff --git a/crates/mr-gui/src/create_round.rs b/crates/mr-gui/src/create_round.rs
+--- a/crates/mr-gui/src/create_round.rs
++++ b/crates/mr-gui/src/create_round.rs
+@@ -1609,9 +1609,15 @@ fn refresh(app: &AppWindow, c: &Shared) {
+         let primary = bar.primary.as_ref();
+         b.set_bar_show_primary(primary.is_some());
+         b.set_bar_primary_label(primary.map_or("", |x| x.label.as_str()).into());
+-        // R-7: step 5's primary button is "Save as text file…", -1 (plan r1
+-        // M-2); Mint is 0; every other opens its step.
+-        b.set_bar_primary_to(if m.current_step() == 5 {
++        // R-7: the Save step's primary button is "Save as text file…", -1
++        // (plan r1 M-2): step 5 in Guided, step 6 in Build my own, whose step 5
++        // is Mint (S4-2); Mint is 0; every other opens its step.
++        let save_step = if m.entry() == create::Entry::BuildMyOwn {
++            6
++        } else {
++            5
++        };
++        b.set_bar_primary_to(if m.current_step() == save_step {
+             -1
+         } else {
+             primary.and_then(|x| x.opens).map_or(0, i32::from)
+diff --git a/crates/mr-gui/ui/round/create.slint b/crates/mr-gui/ui/round/create.slint
+--- a/crates/mr-gui/ui/round/create.slint
++++ b/crates/mr-gui/ui/round/create.slint
+@@ -332,7 +332,7 @@ export global CreateBridge {
+     in property <string> rail-note;
+     // The action bar (§8.3 "The action bar", D24-E21, P-21): Back (its label
+     // empty for none) and the step it opens; the primary button, the step it
+-    // opens (0: Mint; -1: step 5's Save, R-7), whether it shows and is
++    // opens (0: Mint; -1: the Save step's Save, R-7), whether it shows and is
+     // enabled; Mint beside it once
+     // Minted; the disabled button's reason.
+     in property <string> bar-back-label;
+```
+
 ## 5. New rows
 
 ### 5.1 i1 and c15 (crates/mr-gui/tests/create_round_behaviour.rs, appended)
@@ -362,10 +405,8 @@ diff --git a/crates/refugium-view/src/create/mod.rs b/crates/refugium-view/src/c
 
 Then each row moves the clock a day without the app knowing:
 
-- `s4c_mint_reads_the_clock` is row (a), the I-1 guard. It calls `CreateBridge.mint`, the callback the Mint button calls, and Mint refuses: no job is made, and the reason is step 3's.
+- `s4c_mint_reads_the_clock` is row (a), the I-1 guard. It presses the step 5 bar's "Mint" on screen (item 8 makes that button reach `start_mint`), and Mint refuses: no job is made, and the reason is step 3's.
 - `s4c_redraw_reads_the_clock` is row (b). It opens step 5 again (a redraw) and does not press anything. Mint is disabled and shows step 3's reason.
-
-Row (a) calls the callback and does not press the screen button. On main the Build my own step 5 bar button calls Save, not Mint (author report I-A, outside this FIX).
 
 ```diff fix-R-c15
 diff --git a/crates/mr-gui/tests/create_round_behaviour.rs b/crates/mr-gui/tests/create_round_behaviour.rs
@@ -693,6 +734,139 @@ diff --git a/crates/mr-gui/tests/create_menu_behaviour.rs b/crates/mr-gui/tests/
 +}
 ```
 
+### 5.4 i8 (crates/mr-gui/tests/create_menu_behaviour.rs and create_round_behaviour.rs, appended; applied after 5.1 and 5.3)
+
+- `s4c_bmo_step5_mint_button_mints` (create_menu_behaviour): Build my own with Alice's Everyday refuge, step 4 filled, step 5 open with Mint enabled. Pressing the bar's "Mint" (the lowest button so labelled) makes one Mint job, and the card is Minted.
+- `s4c_bmo_step6_save_opens_save` (create_menu_behaviour): the same card, minted through `CreateBridge.mint` (so this row does not lean on the step 5 row), then step 6 opened. Pressing the bar's "Save as text file…" (the lowest button so labelled; the page has its own above it) makes no job and opens the save dialog.
+- `s4c_guided_step5_primary_opens_save` (create_round_behaviour): Guided, minted, step 5 open. Pressing the bar's "Save as text file…" makes no job and opens the save dialog.
+- This block also changes row (a) (5.1) to press the screen's "Mint" in place of calling `CreateBridge.mint`.
+
+The two Build my own rows compile on main, so their RED is on main. The Guided row sits in create_round_behaviour, which does not compile on main (the choices15 rows need `set_clock`), so its RED is the PG5 plant on the proof tree.
+
+```diff fix-R-i8
+diff --git a/crates/mr-gui/tests/create_menu_behaviour.rs b/crates/mr-gui/tests/create_menu_behaviour.rs
+--- a/crates/mr-gui/tests/create_menu_behaviour.rs
++++ b/crates/mr-gui/tests/create_menu_behaviour.rs
+@@ -934,3 +934,74 @@ fn s4c_stepper_buttons_spoken() {
+     }
+     assert!(!has_label(&app, "Fewer keys at first"));
+ }
++
++// ---- S4 close (FIX_w14s2_s4_close item 8): Build my own's bar primary --------
++
++/// Seat @0's key record (the same record as create_round_behaviour.rs's `REC0`).
++const REC0: &str = "@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
++
++/// Alice's Everyday refuge, step 4 filled, step 5 (Check and mint) open with
++/// Mint enabled.
++fn bmo_ready_at_step5(app: &AppWindow) {
++    one_seed_state(app);
++    let b = app.global::<CreateBridge>();
++    assert!(b.invoke_open_step(4));
++    settle(app);
++    b.invoke_edit_key(0, REC0.into());
++    b.invoke_set_sibling(true);
++    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
++    for w in words {
++        b.invoke_toggle_first_word(w.letter);
++    }
++    assert!(b.invoke_open_step(5));
++    settle(app);
++    assert!(b.get_mint_enabled(), "{}", b.get_mint_reason());
++}
++
++/// The one button labelled `label`, lowest on the page (the action bar's).
++fn bar_button(app: &AppWindow, label: &str) -> ElementHandle {
++    let v: Vec<ElementHandle> = all_labelled(app, label)
++        .into_iter()
++        .filter(|e| e.accessible_role() == Some(AccessibleRole::Button))
++        .collect();
++    v.last()
++        .cloned()
++        .unwrap_or_else(|| panic!("no button {label:?}"))
++}
++
++/// Build my own's step 5 bar primary is "Mint" and mints: pressing it on
++/// screen makes a Mint job (S4 spec: step 5's Mint acts as today's step 4).
++#[test]
++fn s4c_bmo_step5_mint_button_mints() {
++    let sc = script();
++    let app = open_bmo(&sc);
++    bmo_ready_at_step5(&app);
++    let b = app.global::<CreateBridge>();
++    let jobs = sc.made_jobs().len();
++    bar_button(&app, "Mint").invoke_accessible_default_action();
++    settle(&app);
++    assert_eq!(sc.made_jobs().len(), jobs + 1, "no job");
++    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
++}
++
++/// Build my own's step 6 bar primary is "Save as text file…" and opens the
++/// save dialog (S4 spec: step 6's Save acts as today's step 5); it makes no
++/// job.
++#[test]
++fn s4c_bmo_step6_save_opens_save() {
++    let sc = script();
++    let app = open_bmo(&sc);
++    bmo_ready_at_step5(&app);
++    let b = app.global::<CreateBridge>();
++    // Minted through the bridge, so this row does not lean on the step 5 row.
++    b.invoke_mint();
++    settle(&app);
++    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
++    assert!(b.invoke_open_step(6));
++    settle(&app);
++    let jobs = sc.made_jobs().len();
++    bar_button(&app, refugium_view::create::SAVE_LABEL).invoke_accessible_default_action();
++    settle(&app);
++    assert_eq!(sc.made_jobs().len(), jobs, "Save made a job");
++    assert!(b.get_save_open(), "the save dialog did not open");
++}
+diff --git a/crates/mr-gui/tests/create_round_behaviour.rs b/crates/mr-gui/tests/create_round_behaviour.rs
+--- a/crates/mr-gui/tests/create_round_behaviour.rs
++++ b/crates/mr-gui/tests/create_round_behaviour.rs
+@@ -2937,8 +2937,8 @@ fn s4c_mint_reads_the_clock() {
+     clock
+         .0
+         .fetch_add(86_400, std::sync::atomic::Ordering::SeqCst);
+-    // Mint, through CreateBridge's `mint` callback.
+-    b.invoke_mint();
++    // Mint, the step 5 bar's button on screen.
++    press(&app, "Mint");
+     settle(&app);
+     assert_eq!(
+         sc.made_jobs().len(),
+@@ -2967,3 +2967,28 @@ fn s4c_redraw_reads_the_clock() {
+     assert!(!b.get_mint_enabled());
+     assert_eq!(b.get_mint_reason().as_str(), DATE_GONE);
+ }
++
++/// Guided's step 5 bar primary is still "Save as text file…" and opens the
++/// save dialog (item 8 keys Save on the mode's Save step); it makes no job.
++#[test]
++fn s4c_guided_step5_primary_opens_save() {
++    let sc = script();
++    let app = minted(&sc);
++    let b = app.global::<CreateBridge>();
++    assert!(b.invoke_open_step(5));
++    settle(&app);
++    let mut saves: Vec<ElementHandle> =
++        ElementHandle::find_by_accessible_label(&app, create::SAVE_LABEL)
++            .filter(|e| e.accessible_role() == Some(AccessibleRole::Button))
++            .collect();
++    saves.sort_by(|x, y| x.absolute_position().y.total_cmp(&y.absolute_position().y));
++    let jobs = sc.made_jobs().len();
++    // The lowest is the action bar's.
++    saves
++        .last()
++        .expect("a Save button")
++        .invoke_accessible_default_action();
++    settle(&app);
++    assert_eq!(sc.made_jobs().len(), jobs, "Save made a job");
++    assert!(b.get_save_open(), "the save dialog did not open");
++}
+```
+
 ## 6. Tests that change
 
 | test | file | why |
@@ -701,6 +875,8 @@ diff --git a/crates/mr-gui/tests/create_menu_behaviour.rs b/crates/mr-gui/tests/
 | `steppers_match`, `step_keys` and the new `stepper_names` helper (used by `s2_editor_values_on_screen`) | crates/mr-gui/tests/create_menu_behaviour.rs | It found the stepper buttons by "Fewer keys" / "More keys". A Decaying multisig's buttons now carry the "at first" / "after the wait" names, and each name must label exactly one button |
 | `gui_surv_edit_button_opens_its_own_refuges_path` | crates/mr-gui/tests/create_menu_survivors.rs | It clicked the second bare "Edit". It now clicks "Edit spending path 1 of <refuge name>" for each refuge |
 | `app_with` (the `init` helper) | crates/mr-gui/tests/create_round_behaviour.rs | The once-only backend init moves into `init()` so `bmo_at_step5` can call `install_round` itself |
+
+Item 8 changes no test that is on main. It changes row (a), `s4c_mint_reads_the_clock`, which this FIX adds (5.1): the R-i8 block makes it press the screen's "Mint" in place of calling `CreateBridge.mint`.
 
 ```diff fix-T-c11
 diff --git a/crates/mr-gui/tests/create_menu_behaviour.rs b/crates/mr-gui/tests/create_menu_behaviour.rs
@@ -847,6 +1023,18 @@ Each row's command runs from the tree root, in the `nix develop .#` devShell. Th
   sed -i 's/\.find(|n| !self\.refuges/.find(|n| self.refuges/' crates/refugium-view/src/create/menu/plane.rs
   ```
 
+- **PI8** on `crates/mr-gui/src/create_round.rs`. It puts back main's literal step 5 in item 8's Save test (proof tree only).
+
+  ```sh
+  sed -i 's/m\.current_step() == save_step/m.current_step() == 5/' crates/mr-gui/src/create_round.rs
+  ```
+
+- **PG5** on `crates/mr-gui/src/create_round.rs`. It makes item 8's Save test the literal step 6, so Guided's step 5 no longer opens Save (proof tree only).
+
+  ```sh
+  sed -i 's/m\.current_step() == save_step/m.current_step() == 6/' crates/mr-gui/src/create_round.rs
+  ```
+
 The s26 rows bound the hang with `--config-file to.toml`. Here `to.toml` holds these two lines:
 
 ```toml
@@ -862,7 +1050,7 @@ cargo nextest run --locked --no-fail-fast -p mr-gui --test create_round_behaviou
 
 - RED tree: the build fails with ``error[E0599]: no method named `set_clock` found for struct `CreateHandle` in the current scope``.
 - Proof tree with P584: `1 test run: 0 passed, 1 failed`. It panics at `crates/mr-gui/tests/create_round_behaviour.rs:2943:5` with ``assertion `left == right` failed: Mint made a job: Your node's newest block is more than 2 hours old. Check its connection to peers, then press Mint.``, `left: 2`, `right: 1`. The job was made, and run_mint then read the moved clock.
-- Proof tree, no plant: `1 test run: 1 passed` (run with RED-2 below, the gate sees `2 tests run: 2 passed`).
+- Proof tree, no plant: `1 test run: 1 passed` (run with RED-2 and RED-11 below, the gate sees `3 tests run: 3 passed`).
 
 **RED-2 (c15), row (b).**
 
@@ -932,6 +1120,36 @@ cargo nextest run --locked --no-fail-fast -p mr-gui --test create_menu_behaviour
 - RED tree: `1 test run: 0 passed, 1 failed`, with ``assertion `left == right` failed: Fewer keys at first``, `left: 0`, `right: 1`.
 - Proof tree: `1 test run: 1 passed`.
 
+**RED-9 (i8), Build my own's step 5 "Mint".**
+
+```sh
+cargo nextest run --locked --no-fail-fast -p mr-gui --test create_menu_behaviour -E 'test(=s4c_bmo_step5_mint_button_mints)'
+```
+
+- RED tree: `1 test run: 0 passed, 1 failed`. It panics at `crates/mr-gui/tests/create_menu_behaviour.rs:983:5` with ``assertion `left == right` failed: no job``, `left: 1`, `right: 2`.
+- Proof tree with PI8: the same failure (the gate runs RED-9 and RED-10 together and sees `2 tests run: 0 passed, 2 failed`).
+- Proof tree, no plant: `1 test run: 1 passed`.
+
+**RED-10 (i8), Build my own's step 6 "Save as text file…".**
+
+```sh
+cargo nextest run --locked --no-fail-fast -p mr-gui --test create_menu_behaviour -E 'test(=s4c_bmo_step6_save_opens_save)'
+```
+
+- RED tree: `1 test run: 0 passed, 1 failed`. It panics at `crates/mr-gui/tests/create_menu_behaviour.rs:1005:5` with ``assertion `left == right` failed: Save made a job``, `left: 3`, `right: 2`.
+- Proof tree with PI8: the same failure.
+- Proof tree, no plant: `1 test run: 1 passed`.
+
+**RED-11 (i8), Guided's step 5 primary.**
+
+```sh
+cargo nextest run --locked --no-fail-fast -p mr-gui --test create_round_behaviour -E 'test(=s4c_guided_step5_primary_opens_save)'
+```
+
+- RED tree: the build fails with the E0599 of RED-1 (the file needs the seam). On main the row's behaviour already holds: it is a guard, and PG5 is its RED.
+- Proof tree with PG5: `1 test run: 0 passed, 1 failed`. It panics at `crates/mr-gui/tests/create_round_behaviour.rs:2992:5` with ``assertion `left == right` failed: Save made a job``, `left: 3`, `right: 2`.
+- Proof tree, no plant: `1 test run: 1 passed` (run with RED-1 and RED-2, the gate sees `3 tests run: 3 passed`).
+
 **GREEN-T (the tests that change, proof tree).**
 
 ```sh
@@ -952,6 +1170,9 @@ The I-1 row is RED on main only as a build error, because the seam it needs is p
 | S2: Multisig stepper spoken "Fewer keys" / "More keys" | `s4c_stepper_buttons_spoken` (second half), `s2_editor_values_on_screen` (through `steppers_match`) |
 | S3: Decaying multisig steppers' four names | `s4c_stepper_buttons_spoken`, `s2_editor_values_on_screen` (through `steppers_match`) |
 | Q2 row (a) / I-1: Mint after the day changes refuses with step 3's reason (L122-123, S4-9 "Step 3's gate at steps 4 and 5") | `s4c_mint_reads_the_clock` (and the P584 plant) |
+| i8, L122-123: Build my own's step 5 Mint acts as today's Mint | `s4c_bmo_step5_mint_button_mints` (RED on main; the PI8 plant), `s4c_mint_reads_the_clock` (presses the same button) |
+| i8, L122-123: Build my own's step 6 Save acts as today's Save | `s4c_bmo_step6_save_opens_save` (RED on main; the PI8 plant) |
+| i8, L122-123: Guided unchanged (step 5's primary opens Save) | `s4c_guided_step5_primary_opens_save` (the PG5 plant) |
 | Q2 row (b): a redraw after the day changes shows step 3's reason (S4-9) | `s4c_redraw_reads_the_clock` (and the P1543 plant) |
 | Q2 seam: `CreateHandle::set_clock`, beside `set_api`, defaulting to `SystemClock` | both s4c_ rows in create_round_behaviour (they compile only with the seam) |
 | r2-m2: a Secondary heir's date crossing its floor refuses at step 3, Mint and the path call with the S4-6 Secondary heir date text | `rv_refused_lock_dropped` second block (and the PM2 plant) |
@@ -980,10 +1201,21 @@ In each of the six entries below, the line `- Status: owed-to-build` becomes `- 
 - `s4-build-s2-6`
 - `s4-wd-s1-n1-stale-pin-comment`
 
-The I-1 guard has no slug of its own. It closes with `s4-build-choices15-refresh-clock-row`, which carries row (a).
+The I-1 guard has no slug of its own. It closes with `s4-build-choices15-refresh-clock-row`, which carries row (a). Item 8 has no slug either: it came from the author report's I-A and closes with this FIX.
+
+The GREEN commit also appends this new entry (coordinator routing of author report M-A; the coordinator does the work at landing):
+
+```
+## s4-close-c11-wording-review
+
+- Tier: S4 close (wording list, mnemonic-refugium)
+- Status: open
+- Owning phase: S4 close build (landing)
+- Source: design/FIX_w14s2_s4_close.md item 7 (c11); author report M-A; coordinator routing
+- Owed: add the six c11 spoken names to mnemonic-refugium design/WORDING_REVIEW.md as S4C-W1..S4C-W6 under the S4 section (auto-approved, Brian 2026-10-14): "Edit spending path <j> of <refuge name>", "Remove spending path <j> of <refuge name>", "Fewer keys at first", "More keys at first", "Fewer keys after the wait", "More keys after the wait".
+```
 
 ## 11. Not in this FIX
 
 - s2-1 to s2-5, and the two two-role kit lines (Q3: their own phase).
-- The c11 words on the WORDING_REVIEW master list: that list is in mnemonic-refugium, outside this PR. The author report records this as a must-decide.
-- Build my own step 5's "Mint" bar button calls Save (author report I-A): a must-decide for the coordinator.
+- The c11 words on the WORDING_REVIEW master list: that list is in mnemonic-refugium, outside this PR. The FOLLOWUPS entry `s4-close-c11-wording-review` (section 10) hands it to the coordinator at landing.
