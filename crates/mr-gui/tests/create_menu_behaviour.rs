@@ -982,6 +982,11 @@ fn s4c_bmo_step5_mint_button_mints() {
     settle(&app);
     assert_eq!(sc.made_jobs().len(), jobs + 1, "no job");
     assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    // Minted: the primary is "Continue to Plate plan" and opens step 6, not Save.
+    bar_button(&app, "Continue to Plate plan").invoke_accessible_default_action();
+    settle(&app);
+    assert_eq!(b.get_step(), 6, "Continue did not open step 6");
+    assert!(!b.get_save_open(), "Continue opened the save dialog");
 }
 
 /// Build my own's step 6 bar primary is "Save as text file…" and opens the

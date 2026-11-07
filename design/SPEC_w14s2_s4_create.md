@@ -238,7 +238,7 @@ order is the shapes file's (S4-8) and so mr's "refuge <k>".
 16 px) holds, top to bottom:
 - **"Refuge name"** (field label role) and its field. The default is the first of "<band>", "<band> 2", "<band> 3", … that no refuge on the card is named (PROVISIONAL, Q22).
 - **Its spending paths**, one row each: "Spending path <j>: <the path's summary>"
-  (S4-5), then "Edit" and "Remove". The rows are numbered 1 to m in the order they were
+  (S4-5), then "Edit" and "Remove", spoken "Edit spending path <j> of <refuge name>" and "Remove spending path <j> of <refuge name>". The rows are numbered 1 to m in the order they were
   added. This is the template's order (S4-8). mr may list a refuge's paths in another
   order, and its own lines keep its numbering (S4-9).
 - **Its warnings** (S4-6), each in amber with the warning icon, each its own selectable
@@ -334,10 +334,12 @@ closes this one. The editor holds, in order:
    last. Under it, in the hint role: "To change who signs, remove this path and add it
    again." (PROVISIONAL, Q20)
 2. **Keys** (only for Multisig with n ≥ 2, and for Decaying multisig).
-   - Multisig: "Keys needed" with a stepper from 1 to n.
+   - Multisig: "Keys needed" with a stepper from 1 to n. Its buttons are spoken "Fewer keys" and "More keys".
    - Decaying multisig: "Keys needed at first" with a stepper from 2 to n, then "Keys
      needed after the wait" with a stepper from 1 to (keys at first − 1). Lowering the
-     first value below the second lowers the second to (first − 1).
+     first value below the second lowers the second to (first − 1). The first stepper's
+     buttons are spoken "Fewer keys at first" and "More keys at first", and the second's
+     "Fewer keys after the wait" and "More keys after the wait".
 3. **"Waits counted in"**, the pills "Blocks" and "Days". The choice holds for every
    wait of this path (both of BIP 68's units cannot meet in one path; row S4-M09).
    Switching empties every wait field of the path, and each then shows its refusal until

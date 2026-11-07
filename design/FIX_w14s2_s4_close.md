@@ -20,11 +20,13 @@
 
 Item keys tag the blocks: ```` ```diff fix-<kind>-<key> ````. Kind D is production code, T is a test that changes, and R is a new row. The build applies the blocks in document order. Each one applies with `git apply --recount` (the gate does this).
 
+Commits: RED = blocks 07-12 (the R and T blocks: §7's RED tree); GREEN = blocks 01-06 (the D blocks), the spec delta S1-S3 (§3) and the §10 FOLLOWUPS edits, with the new entry appended at the end of design/FOLLOWUPS.md.
+
 ## 2. What the holder sees
 
 - **c11.** Each spending path row's "Edit" and "Remove" keep their visible labels, but a screen reader now says "Edit spending path <j> of <refuge name>" and "Remove spending path <j> of <refuge name>". `<j>` is the row's own number in "Spending path <j>: …", and `<refuge name>` is the refuge's name as it stands now (the same as "Remove <refuge name>"). A Decaying multisig's two steppers say "Fewer keys at first" / "More keys at first" and "Fewer keys after the wait" / "More keys after the wait". A Multisig's one stepper still says "Fewer keys" / "More keys". Nothing else is spoken differently, and nothing visible changes.
 - **i1, c15.** No change for the holder: the app keeps `SystemClock`. Only tests give Create a clock they move.
-- **i8.** In Build my own, the bar's "Mint" at step 5 (Check and mint) now mints: on main it called Save, which did nothing there, so a holder could not mint from the screen. The bar's "Save as text file…" at step 6 now opens the save dialog: on main it called Mint. Guided does not change: its step 5 bar button still opens the save dialog.
+- **i8.** In Build my own, the bar's "Mint" at step 5 (Check and mint) now mints: on main it called Save, which did nothing there, so a holder could not mint from the screen. The bar's "Save as text file…" at step 6 now opens the save dialog: on main it called Mint. Guided does not change: its step 5 bar button still opens the save dialog. After Mint, step 5's "Continue to Plate plan" now opens step 6: on main it opened the save dialog.
 - **m2, m1, s26, n1.** No change.
 
 ## 3. Spec delta (design/SPEC_w14s2_s4_create.md)
@@ -1088,7 +1090,7 @@ grep -c step3_gate_off crates/refugium-view/src/create/mod.rs
 cargo nextest run --locked --no-fail-fast --config-file to.toml -p refugium-view --test create_menu -E 'test(=s4_refuge_name_refusals) | test(=s4p_plane_card_parts)'
 ```
 
-- RED tree with PS26: the gate runs `s4_refuge_name_refusals` alone, and gets `TIMEOUT [  60.003s] (1/1) refugium-view::create_menu s4_refuge_name_refusals` and `1 test run: 0 passed, 1 timed out`.
+- RED tree with PS26: both tests time out: `TIMEOUT [  60.00Xs] (1/2) refugium-view::create_menu s4_refuge_name_refusals`, `TIMEOUT [  60.00Xs] (2/2) refugium-view::create_menu s4p_plane_card_parts` and `2 tests run: 0 passed, 2 timed out` (the gate runs `s4_refuge_name_refusals` alone and sees `1 test run: 0 passed, 1 timed out`).
 - Proof tree with PS26: `2 tests run: 0 passed, 2 failed`, with no TIMEOUT. `s4_refuge_name_refusals` panics at `crates/refugium-view/tests/create_menu.rs:520:5` with `left: "Vault"` and `right: "Vault 2"`. `s4p_plane_card_parts` panics at `:1633:5` with `left: "Middle"` and `right: "Middle 2"`.
 - Proof tree, no plant: both pass (they are in the full nextest run).
 

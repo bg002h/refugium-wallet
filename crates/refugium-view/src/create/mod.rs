@@ -2772,7 +2772,7 @@ impl CreateModel {
     /// The path line call step 3 makes when it opens: none while the node is
     /// not Synced (§8.3); otherwise at the session tip, with no Core call.
     pub fn path_call(&self, node: &Node) -> Option<PathCall> {
-        if node.state() != &NodeState::Synced || self.date_refusal_gate().is_some() {
+        if node.state() != &NodeState::Synced || self.step3_gate_off().is_some() {
             return None;
         }
         Some(PathCall {
@@ -2843,7 +2843,7 @@ impl CreateModel {
     pub fn path_line(&self, node: &Node) -> PathLine {
         if let Some(Gate {
             reason: Some(r), ..
-        }) = self.date_refusal_gate()
+        }) = self.step3_gate_off()
         {
             return PathLine::Waiting(r);
         }
@@ -2949,7 +2949,7 @@ impl CreateModel {
         if let Some(line) = node.job_line() {
             return Gate::off(line);
         }
-        if let Some(g) = self.date_refusal_gate() {
+        if let Some(g) = self.step3_gate_off() {
             return g;
         }
         if !self.sibling {
@@ -2972,7 +2972,7 @@ impl CreateModel {
     /// refuse while step 4 or 5 is open (the clock passes it); the lock must
     /// then not be dropped from the template, so Mint and the path call
     /// refuse with step 3's reason.
-    fn date_refusal_gate(&self) -> Option<Gate> {
+    fn step3_gate_off(&self) -> Option<Gate> {
         if self.entry != Entry::BuildMyOwn {
             return None;
         }
