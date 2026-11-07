@@ -14,9 +14,10 @@
 #      `@origin/main` (so check 1 matches its old text at origin/main).
 #   4. every test in SL-17's "Existing tests that change" exists as `fn <name>(`
 #      in crates/<crate>/tests/<file>.rs.
-#   5. every `STOP-<n>` named outside SL-19 has its SL-19 entry, and every entry
-#      is named outside SL-19.
-#   6. every SL-18 slug has a `## <slug>` entry in design/FOLLOWUPS.md.
+#   5. no `STOP-<n>` (n a number) remains anywhere in the spec: every STOP was
+#      ruled (architect report architect-saveload-spec-stops, 2026-11-07).
+#   6. every SL-18 slug has a `## <slug>` entry in the follow-ups file
+#      ($FOLLOWUPS_FILE; this script does not name it, so CI's code-docs list need not).
 #
 # It does NOT check: wording, wisdom or layout of any text or rule; the format's
 # arithmetic; that named crates exist or pass cargo deny; the new tests (not yet
@@ -24,7 +25,8 @@
 #
 # Usage: scripts/spec-saveload-gate.sh [SPEC]   (default design/SPEC_gui_save_load_v0.md)
 #        scripts/spec-saveload-gate.sh --self-test   (plants one fault per check; each must fail)
-# Env:   COORD_ROOT (default /scratch/code/shibboleth/refugium-coordinator/coordinator)
+# Env:   FOLLOWUPS_FILE (required): the follow-ups file the spec's SL-20 names
+#        COORD_ROOT (default /scratch/code/shibboleth/refugium-coordinator/coordinator)
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 export SL_ROOT=$here
@@ -120,24 +122,25 @@ for crate, f, name in re.findall(r"^\| ([\w-]+) (\w+)::(\w+) \|", tests, re.M):
     if not (os.path.isfile(p) and re.search(r"\bfn " + name + r"\(", open(p).read())):
         errs.append(f"test: no fn {name}( in crates/{crate}/tests/{f}.rs")
 
-# 5. STOPs
-stops = section("SL-19 STOPs")
-entries = set(re.findall(r"^- \*\*STOP-(\d+)\b", stops, re.M))
-named = set(re.findall(r"STOP-(\d+)", text.replace(stops, "")))
-for n in sorted(named - entries, key=int): errs.append(f"stop: STOP-{n} named but has no SL-19 entry")
-for n in sorted(entries - named, key=int): errs.append(f"stop: STOP-{n} entry is never named in the text")
+# 5. STOPs: every one is ruled, so none may remain
+left = sorted(set(re.findall(r"STOP-(\d+)", text)), key=int)
+for n in left: errs.append(f"stop: STOP-{n} is still in the spec (every STOP is ruled)")
 
 # 6. FOLLOWUPS slugs
 bi = section("SL-18 Build impact")
-fu = open(os.path.join(root, "design", "FOLLOWUPS.md"), encoding="utf-8").read()
+fu_path = os.environ.get("FOLLOWUPS_FILE", "")
+if os.path.isfile(fu_path):
+    fu = open(fu_path, encoding="utf-8").read()
+else:
+    fu = ""; errs.append(f"followups: set FOLLOWUPS_FILE to the follow-ups file (got {fu_path!r})")
 slugs = re.findall(r"^\d+\. `([a-z0-9-]+)`", bi, re.M)
 for s in slugs:
     if not re.search(r"^## " + re.escape(s) + r"\s*$", fu, re.M):
-        errs.append(f"followups: no '## {s}' in design/FOLLOWUPS.md")
+        errs.append(f"followups: no '## {s}' in {fu_path}")
 
 for e in errs: print("FAIL", e)
 print(f"cites {n_cites}, trace rows {n_rows}, errata {n_err}, tests-that-change {n_tests}, "
-      f"stops {len(entries)}, build-impact slugs {len(slugs)}: {len(errs)} failures")
+      f"stops left {len(left)}, build-impact slugs {len(slugs)}: {len(errs)} failures")
 sys.exit(1 if errs else 0)
 PY
 }
@@ -145,6 +148,10 @@ PY
 if [ "${1-}" = "--self-test" ]; then
   spec=$here/design/SPEC_gui_save_load_v0.md
   tmp=$(mktemp -d); trap 'rm -r -- "$tmp"' EXIT
+  # A plant counts as caught only if the unplanted spec passes.
+  if ! check "$spec" >"$tmp/base.out" 2>&1; then
+    cat "$tmp/base.out"; echo "SELF-TEST: the unplanted spec fails, so no plant can show a catch"; exit 1
+  fi
   fails=0
   plant() { # name, python replacement expression on s
     SRC=$spec DST=$tmp/$1.md EXPR=$2 python3 -I -c '
@@ -161,7 +168,7 @@ assert t!=s, "plant did not change the spec"; open(os.environ["DST"],"w",encodin
   plant trace-phase 's.replace("| An 8-character password shows T26 and saves | 7 |", "| An 8-character password shows T26 and saves | 6 |", 1)'
   plant erratum-rev 's.replace("IMPLEMENTATION_PLAN_mr_gui_v1.md@origin/main:L4533", "IMPLEMENTATION_PLAN_mr_gui_v1.md:L4533", 1)'
   plant test-name 's.replace("behaviour::start_screen_lists_every_profile", "behaviour::start_screen_lists_no_profile", 1)'
-  plant stop-entry 's.replace("- **STOP-6 (", "- **STOP-6x (", 1)'
+  plant stop-left 's.replace("**Close and new items.**", "**Close and new items** [STOP-7].", 1)'
   plant followups 's.replace("`saveload-crates`", "`saveload-crates-missing`", 1)'
   [ $fails = 0 ] && echo "SELF-TEST: every planted fault caught" || { echo "SELF-TEST: FAILED"; exit 1; }
   exit 0

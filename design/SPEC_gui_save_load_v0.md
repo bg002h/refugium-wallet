@@ -5,9 +5,10 @@ Status: draft 1 for review (spec round 1). Branch `spec/gui-save-load-v0`, base 
 `journeys/walk-save-load-2026-11-07.md`, steps 1 to 7 and its SCOPE section) and the
 architect's ruling (coordinator `agent-reports/architect-gui-save-load-v0.md`), binding
 except where the walk overrides it. Citations come from the recon (coordinator
-`agent-reports/recon-gui-save-load.md`). Points neither source decides are STOPs (§SL-19):
-each is written here as its recommendation, marked `[STOP-n]`, so the spec is complete and
-a ruling replaces only the marked text. The gate is `scripts/spec-saveload-gate.sh` (§SL-20).
+`agent-reports/recon-gui-save-load.md`). Points neither source decides were ruled by the
+architect (`design/agent-reports/architect-saveload-spec-stops.md`); texts neither source
+gives stand as written and are on the wording-review list (§SL-19). The gate is
+`scripts/spec-saveload-gate.sh` (§SL-20).
 
 ## SL-0 Form, scope and terms
 
@@ -150,12 +151,11 @@ with a secret rule is warned and v0 proceeds, assuming an offline computer (§SL
 **One dialog form.** Save and Open use the in-app dialog of PMD-4 (at design/IMPLEMENTATION_PLAN_mr_gui_v1.md:L4386 "a path field with the default name in the home directory")
 with no file-dialog crate, so no OS recent-documents list is ever touched (walk step 2,
 at coordinator/journeys/walk-save-load-2026-11-07.md:L30-L31 "mr-gui never registers the file in OS recent documents").
-[STOP-3]
 
 **The starting folder.** Both dialogs' path fields start with the app-data folder, the
 scan record's `config_dir()` (at crates/refugium-view/src/restore/scan_record.rs:L616 "pub fn config_dir"),
 followed by the path separator and no file name. Where `config_dir()` gives none, they
-start with the home directory and the separator. [STOP-3]
+start with the home directory and the separator.
 
 **The name.** The holder names the file: there is no default name (walk step 2, at coordinator/journeys/walk-save-load-2026-11-07.md:L29 "holder names the file").
 Any name is accepted; no extension is added. The path is used as typed (a relative path
@@ -167,7 +167,7 @@ folder and it does not exist; it creates no other folder.
 ## SL-4 Save (phase 1)
 
 **The control.** Every Create screen shows a **Save** button in the header, left of "Back to
-start", with a line under it (the save line) [STOP-2]. Its accessible name is "Save".
+start", with a line under it (the save line). Its accessible name is "Save".
 Save is allowed on any step, complete or not, and with any refusal showing (walk step 1
 (iii), at coordinator/journeys/walk-save-load-2026-11-07.md:L16 "Save while a step is incomplete or shows a refusal: DEFAULT = allowed").
 
@@ -185,24 +185,24 @@ It records the network (Signet this round).
   blocks nothing.
 - No open file and Create has no input: nothing.
 - An open file whose last save wrote: T2 "Autosave is on: <file name>." (the file name
-  only, not its folder) [STOP-5].
+  only, not its folder).
 - An open file whose last save failed: that failure's text (§SL-7).
 
 **The first Save** (no open file). Pressing Save opens the Save dialog, a modal over the
-screen [STOP-3]:
+screen:
 1. The field "Save to" (the path, §SL-3), then the fields "Password" and "Password again",
    masked, each exposed to assistive technology as its label and ", hidden" without its
-   value (SPEC_ui §10.1) [STOP-5].
+   value (SPEC_ui §10.1).
 2. Under the password fields, T3 "Forgetting this password loses the work saved in this
-   file, never funds: your plates restore every setup." [STOP-5] (SPEC_ui §10.3's
+   file, never funds: your plates restore every setup." (SPEC_ui §10.3's
    passphrase text without its spending-wallet sentence; this round has no spending
    wallet).
 3. Buttons "Save" (primary) and "Go back". "Save" is disabled while "Save to" names no file
-   (it is empty or ends with a separator) or either password field is empty [STOP-4]; its
-   reason line then reads T4 "Name the file and type the password twice." [STOP-5].
+   (it is empty or ends with a separator); its reason line then reads T4 "Name the file."
+   An empty password is allowed: it is the shortest weak password, warned in phase 7 and
+   never refused (walk step 2 (a), at coordinator/journeys/walk-save-load-2026-11-07.md:L22 "Weak or short password: WARNING everywhere").
 
-Pressing the dialog's "Save" checks, in this order, and stops at the first that fails
-[STOP-5]:
+Pressing the dialog's "Save" checks, in this order, and stops at the first that fails:
 1. The two password fields differ: T5 "The two passwords differ. Type the password again in
    both fields." in the dialog's message line; both password fields are cleared (walk step
    2 (b)); the path stays.
@@ -225,8 +225,9 @@ question stays armed (walk step 2 (d), at coordinator/journeys/walk-save-load-20
 **Later saves and autosave.** After the first save in a session the window holds K1, and no
 save asks anything again (at coordinator/journeys/walk-save-load-2026-11-07.md:L34 "Autosave after the first save in a session, no further prompt").
 While a file is open, every change to the Create draft's contents (§SL-4 "What a Create
-draft holds", the step shown included) is saved within 2 seconds of the last change
-[STOP-6], and pressing Save saves at once. A save runs off the UI event loop and never
+draft holds", the step shown included) is in the file no later than 2 seconds after it is
+made, however often changes follow it (a change made while a save runs is written by the
+next save), and pressing Save saves at once. A save runs off the UI event loop and never
 blocks typing. A save that is due when the window closes is written before it closes.
 
 ## SL-5 Open saved work (phase 1)
@@ -238,16 +239,16 @@ coordinator/journeys/walk-save-load-2026-11-07.md:L37 "beside Create, Restore").
 **Refused while work is open.** Pressing "Open saved work" while this window has an open
 file, or while Create has input, opens nothing and shows under the button T8 "This window
 already has work open. Close Refugium first, then open the file in a new window."
-[STOP-1] (walk step 1 (ii), at coordinator/journeys/walk-save-load-2026-11-07.md:L14-L15 "require me to close first!").
+(walk step 1 (ii), at coordinator/journeys/walk-save-load-2026-11-07.md:L14-L15 "require me to close first!").
 The text goes when the holder leaves the start screen.
 
-**The Open dialog** [STOP-3], a modal: the field "Open from" (the path, starting as §SL-3
+**The Open dialog**, a modal: the field "Open from" (the path, starting as §SL-3
 says), the field "Password" (masked, as in the Save dialog), and buttons "Open" (primary)
-and "Go back". "Open" is disabled while "Open from" names no file or "Password" is empty,
-with the reason T9 "Name the file and type its password." [STOP-5]. There is one password
+and "Go back". "Open" is disabled while "Open from" names no file, with the reason T9
+"Name the file." An empty password is tried like any other (§SL-4). There is one password
 entry (at coordinator/journeys/walk-save-load-2026-11-07.md:L38 "one password entry").
 
-Pressing "Open" checks, in this order [STOP-5]:
+Pressing "Open" checks, in this order:
 1. No file at the path: T10 "There is no file at <path>." Nothing else changes.
 2. The lock is held by another window: T11 "This file is already open in another mr-gui
    window. Close it there first." (walk step 7, at coordinator/journeys/walk-save-load-2026-11-07.md:L71-L72 "This file is already open in another mr-gui window. Close it there").
@@ -266,7 +267,7 @@ shown again (at coordinator/journeys/walk-save-load-2026-11-07.md:L18 "Reopen re
 Create runs again the mr calls its inputs need, as after any input change. When the saved
 step cannot be opened with those inputs, Create shows the highest step below it that can.
 A file whose items hold no Create draft opens nothing: T14 "This file holds nothing this
-version of Refugium can open." [STOP-5], and the lock is released. The save line reads T2.
+version of Refugium can open.", and the lock is released. The save line reads T2.
 
 ## SL-6 One file per window, closing (phase 1)
 
@@ -275,12 +276,12 @@ Create draft. "Create a setup" while a file is open returns to that Create, as t
 
 **The close question.** Closing Refugium asks the close question when work would be lost:
 - Create has input and no file is open, or the open file's last save failed: T15 "Close
-  Refugium? Your work in Create is not saved." [STOP-5] (walk step 1 (i), at
+  Refugium? Your work in Create is not saved." (walk step 1 (i), at
   coordinator/journeys/walk-save-load-2026-11-07.md:L12-L13 "please help me to not").
 - A Minted card is not saved as a text file (SPEC_ui §8.3's existing case): today's text,
   "Close Refugium? The card is not saved anywhere." (at crates/refugium-view/src/create/texts.rs:L222 "Close Refugium? The card is not saved anywhere.").
 - Both: T16 "Close Refugium? Your work in Create is not saved, and the card is not saved
-  anywhere." [STOP-5]
+  anywhere."
 
 The buttons are today's "Close" and "Go back" (*default*). With an open file whose saves
 succeed, closing writes any due save and asks nothing about the draft.
@@ -290,7 +291,7 @@ succeed, closing writes any due save and asks nothing about the draft.
 ## SL-7 Failures (phase 1)
 
 Each text is shown where the action was taken: in the dialog's message line while a
-dialog is open, else as the save line (hint role, amber). [STOP-5]
+dialog is open, else as the save line (hint role, amber).
 - **Write failed** (no space, permission, a folder that does not exist): today's text, T17
   "Refugium could not write <path>: <error>." (at crates/refugium-view/src/create/texts.rs:L254 "Refugium could not write {path}: {error}.").
   With an open file, autosave tries again at the next change and at the next Save; the
@@ -302,9 +303,9 @@ dialog is open, else as the save line (hint role, amber). [STOP-5]
   (architect §5, at coordinator/agent-reports/architect-gui-save-load-v0.md:L69-L70 "file changed since it was opened"):
   T20 "Not saved: <file name> changed or moved since it was opened. Save again to save your
   work in a new file." Nothing is written; the file stops being the open file (lock
-  released, K1 zeroized); the next Save is a first save (§SL-4) [STOP-5].
+  released, K1 zeroized); the next Save is a first save (§SL-4).
 - **Full.** A Create draft too large for slot 0's body (over 1,048,364 bytes of records):
-  T21 "Not saved: this work is too large for a save file." [STOP-5]
+  T21 "Not saved: this work is too large for a save file."
 
 ## SL-8 Phase 2: the last file
 
@@ -312,7 +313,7 @@ The Open dialog's "Open from" starts with the path of the last save file this co
 opened or created, when that file still exists, else as §SL-3 says (walk step 3 (a), at
 coordinator/journeys/walk-save-load-2026-11-07.md:L39 "Dialog pre-selects the last file used").
 The path is kept in Refugium's own settings, the file `last-save-path` in the app-data
-folder [STOP-5], holding the path as one UTF-8 line, written as §SL-2 writes (`.tmp`,
+folder, holding the path as one UTF-8 line, written as §SL-2 writes (`.tmp`,
 flush, rename) after each successful first save or open. It is never an OS
 recent-documents entry. The Save dialog does not use it (a first save needs a new name).
 That this settings file shows a save file exists is a secret-rule conflict, warned and
@@ -325,11 +326,11 @@ way to the list, one row per item in file order (walk step 3 (c), at
 coordinator/journeys/walk-save-load-2026-11-07.md:L48-L49 "a list (name, draft or finished setup, step reached for drafts"):
 its name, its kind ("Create draft", "Restore draft" or "Finished setup"), for a draft the
 step reached ("Step <n>: <title>", the rail's number and title), and "Last saved <date>
-<time>" in the computer's local time, `YYYY-MM-DD HH:MM` [STOP-5]. Each row has "Open"; a
+<time>" in the computer's local time, `YYYY-MM-DD HH:MM`. Each row has "Open"; a
 draft row also has "Delete". The list's other button is "Go back", which closes the file.
 A file holding exactly one item opens it directly, with no list (at coordinator/journeys/walk-save-load-2026-11-07.md:L49-L50 "a file holding exactly one item opens it directly").
 
-**Names** [STOP-8]. An item's name is made, never asked: a Create draft is named by its
+**Names.** An item's name is made, never asked: a Create draft is named by its
 entry ("Build my own", or the preset's name) and ", started <YYYY-MM-DD>"; a Restore draft
 "Restore, started <YYYY-MM-DD>"; a finished setup "Setup <the first 8 characters of its set
 id>". A name record (kind 0x0003, home tier 1, UTF-8) holds it. An item saved before phase 3 has none; its name is made when the list is shown and written at its next save.
@@ -339,13 +340,15 @@ coordinator/journeys/walk-save-load-2026-11-07.md:L51-L52 "This cannot") with "D
 "Delete" removes the item's records and saves at once; the list stays. Finished setups
 have no Delete (they record cards and plates that exist).
 
-**Close and new items** [STOP-1, STOP-7]. While a file is open the header shows "Close"
-right of Save. "Close" writes any due save, ends the open item (Create, or in phase 4
-Restore, returns to a fresh start) and returns to the start screen; the file stays open
-and its key held. "Create a setup" then starts a new Create, whose first Save adds a new
-item to the open file with no dialog and no password. "Open saved work" with a file open
-and no open item shows that file's list without asking the password. From phase 3, T8
-reads T8b "Close the work open in this window first (Close, beside Save)." [STOP-5]
+**Close and new items.** While a file is open the header shows "Close" right of Save.
+"Close" writes any due save, ends the open item (Create, or in phase 4 Restore, returns to
+a fresh start) and returns to the start screen; the file stays open and its key held.
+"Create a setup" (or, from phase 4, "Open a setup from its plates") then starts fresh
+work, which from its first input is a new item of the open file, saved as §SL-4's
+autosave saves, with no dialog, no password and no Save press (at coordinator/journeys/walk-save-load-2026-11-07.md:L34 "Autosave after the first save in a session, no further prompt").
+"Open saved work" with a file open and no open item shows that file's list without asking
+the password. From phase 3, T8 reads T8b "Close the work open in this window first
+(Close, beside Save)."
 
 ## SL-10 Phase 4: the Restore draft
 
@@ -361,11 +364,11 @@ Only one item is open at a time. Save on Restore while the open item is a Create
 (or on Create while it is a Restore draft) saves nothing and shows T8b in the save line.
 Reopening a Restore draft returns to its step, as for Create. The close question also
 counts Restore: T15 and T16 name "Restore" in place of "Create" when the unsaved work is
-Restore's [STOP-5].
+Restore's.
 
 **Finishing.** When Restore's step 6 reaches "Watching" with a Restore draft open, the
 draft becomes a finished setup holding the same records (walk step 6, at
-coordinator/journeys/walk-save-load-2026-11-07.md:L67 "on finishing, replaced by the restored setup") [STOP-13]. Opening a finished setup fills
+coordinator/journeys/walk-save-load-2026-11-07.md:L67 "on finishing, replaced by the restored setup"). Opening a finished setup fills
 Restore's steps 2 to 4 with its card, digest, plates and seat checks; the holder still
 runs Check (architect §5).
 
@@ -373,28 +376,31 @@ runs Check (architect §5).
 
 **Before Mint, no open file.** On Check and mint, while no file is open, a warning (amber,
 not a refusal) above Mint: T23 "Not saved yet: after Mint, Refugium offers to save this
-setup." [STOP-5] (walk step 5, at coordinator/journeys/walk-save-load-2026-11-07.md:L61 "Mint with no file (never saved): WARNING, not refusal").
+setup." (walk step 5, at coordinator/journeys/walk-save-load-2026-11-07.md:L61 "Mint with no file (never saved): WARNING, not refusal").
 
 **After a Mint, no open file.** The question T24 "Save this setup? It records your cards and
 plates. Losing it never loses funds." with [Save] and [Not now] (at
 coordinator/journeys/walk-save-load-2026-11-07.md:L62 "Save this setup? It records your cards and plates. Losing it never loses funds.").
-"Save" is the first-save flow (§SL-4), saving a finished setup. "Not now" closes the
+"Save" is the first-save flow (§SL-4), saving a finished setup that holds what the next
+paragraph lists. "Not now" closes the
 question; the close question stays armed (at coordinator/journeys/walk-save-load-2026-11-07.md:L63 "close warning stays armed").
 
 **After a Mint, an open Create draft.** The draft item becomes a finished setup (walk step
 1, at coordinator/journeys/walk-save-load-2026-11-07.md:L11 "After Mint, the draft is replaced by the finished setup") holding the Minted card's
-strings (kind 0x0004) and digest (0x0005), saved at once, with no question [STOP-11]. Later
-Create changes in this window are not saved to it; the next Mint replaces its card. The
-save line reads T2.
+strings (kind 0x0004), its digest (0x0005) and its kit notes (kind 0x0009, home tier 2:
+exactly the text "Save as text file…" writes, the panel's lines, at coordinator/journeys/walk-save-load-2026-11-07.md:L11 "(card, plates, seat checks)"),
+saved at once, with no question. Later Create changes in this window are not saved to it;
+the next Mint replaces its card, digest and kit notes. The save line reads T2.
 
-**The card's close question** [STOP-11]: a Minted card held in the open file counts as saved
-for SPEC_ui §8.3's close question, as a text-file save does.
+**The card's close question.** A Minted card whose kit notes are held in the open file
+counts as saved for SPEC_ui §8.3's close question, as a text-file save does: the file
+holds the same text.
 
 ## SL-12 Phase 6: the synced-folder warning
 
-While the Save dialog's "Save to" path has a folder component that names a sync service
-[STOP-9], the dialog shows under the field (amber, a warning that blocks nothing) T25 "This
-folder looks synced (<component>): a copy of the file may leave this computer." [STOP-5]
+While the Save dialog's "Save to" path has a folder component that names a sync service,
+the dialog shows under the field (amber, a warning that blocks nothing) T25 "This
+folder looks synced (<component>): a copy of the file may leave this computer."
 (walk step 2, at coordinator/journeys/walk-save-load-2026-11-07.md:L31 "warns when the chosen folder looks synced").
 A component names a sync service when, compared without case, it is `Dropbox`, `OneDrive`,
 begins `OneDrive - `, or is `Google Drive`, `My Drive`, `iCloud Drive`, `Mobile Documents`,
@@ -405,10 +411,10 @@ never the file system.
 
 While the Save dialog's "Password" is shorter than 12 characters (Unicode scalar values) or
 scores below 3 in zxcvbn, the dialog shows under the password fields (amber, a warning
-that blocks nothing) [STOP-12] on Signet T26 "This password is weak. That is fine for
-testing on Signet; on mainnet, choose a stronger one." [STOP-5] and on mainnet T27 "This
+that blocks nothing), not a meter, on Signet T26 "This password is weak. That is fine for
+testing on Signet; on mainnet, choose a stronger one." and on mainnet T27 "This
 password is weak: anyone with a copy of this file can guess passwords on their own computer,
-offline and without limit." [STOP-5] (walk step 2 (a), at coordinator/journeys/walk-save-load-2026-11-07.md:L22-L23 "Weak or short password: WARNING everywhere").
+offline and without limit." (walk step 2 (a), at coordinator/journeys/walk-save-load-2026-11-07.md:L22-L23 "Weak or short password: WARNING everywhere").
 A weak password is a warning on every network, never a refusal.
 
 ## SL-14 TRACE
@@ -433,7 +439,8 @@ spec, the behaviour its test asserts, and the phase whose acceptance it belongs 
 | sl1_existing_name_refused | A save file is never written over: choosing an existing file's name is refused, never replaced | T6 shown, the existing file's bytes unchanged | 1 |
 | sl1_cancel_keeps_warning | "Go back" closes the dialog and writes nothing; the save line keeps T1 and the close question stays armed | No file; T1 shown; closing asks T15 | 1 |
 | sl1_not_saved_note | No open file and Create has input: T1 | T1 under Save after a card is chosen, none before | 1 |
-| sl1_autosave | is saved within 2 seconds of the last change | A change after the first save is in the file 2 s later with no prompt | 1 |
+| sl1_autosave | is in the file no later than 2 seconds after it is made, however often changes follow it | A change after the first save is in the file 2 s later with no prompt; with a change every 0.5 s for 10 s, no change is out of the file for more than 2 s | 1 |
+| sl1_empty_password | An empty password is allowed: it is the shortest weak password | Save with both password fields empty writes a file; Open with an empty password opens it | 1 |
 | sl1_open_button | The start screen then has four buttons. | Start screen buttons in order: Create a setup, Open a setup from its plates, Open saved work, Connect to your node | 1 |
 | sl1_open_refused_with_work | Pressing "Open saved work" while this window has an open file, or while Create has input, opens nothing | T8 shown, no dialog | 1 |
 | sl1_wrong_password | the password field is cleared, the lock is released, and the holder may try again without limit | T13 for a wrong password, a truncated file and a random file; 5 tries then the right one opens | 1 |
@@ -446,13 +453,14 @@ spec, the behaviour its test asserts, and the phase whose acceptance it belongs 
 | sl3_one_item_direct | A file holding exactly one item opens it directly, with no list | One item opens Create directly | 3 |
 | sl3_delete_draft | "Delete" removes the item's records and saves at once; the list stays. | T22 then Delete removes the row and the records | 3 |
 | sl3_no_delete_finished | Finished setups have no Delete (they record cards and plates that exist). | A finished setup row has Open only | 3 |
-| sl3_close_new_item | whose first Save adds a new item to the open file with no dialog and no password | Close, Create a setup, Save: the file holds two items | 3 |
+| sl3_close_new_item | which from its first input is a new item of the open file, saved as §SL-4's autosave saves, with no dialog, no password and no Save press | Close, Create a setup, choose a card: 2 s later the file holds two items, no prompt shown; closing asks no T15 | 3 |
 | sl4_restore_draft | A Restore draft holds Restore's card strings, card digest, plates and seat checks as typed | A Restore draft round-trips its four inputs and step | 4 |
 | sl4_one_open_item | Only one item is open at a time. | Save on Restore with a Create draft open shows T8b | 4 |
 | sl4_restore_finished | the draft becomes a finished setup holding the same records | At Watching the item's kind is finished setup | 4 |
 | sl5_mint_warning | a warning (amber, not a refusal) above Mint | T23 shown; Mint enabled | 5 |
 | sl5_after_mint_question | The question T24 | T24 with Save and Not now; Not now keeps the close question | 5 |
-| sl5_draft_replaced | The draft item becomes a finished setup | After Mint the item holds the card and digest, kind finished setup | 5 |
+| sl5_draft_replaced | The draft item becomes a finished setup | After Mint the item holds the card, the digest and kit notes equal to the text-file save's text, kind finished setup | 5 |
+| sl5_card_saved_in_file | counts as saved for SPEC_ui §8.3's close question, as a text-file save does | After a Mint with an open file, closing asks no card question | 5 |
 | sl6_synced_warning | the dialog shows under the field (amber, a warning that blocks nothing) T25 | A path under `Dropbox` shows T25; Save still writes | 6 |
 | sl7_weak_password | A weak password is a warning on every network, never a refusal. | An 8-character password shows T26 and saves | 7 |
 
@@ -465,12 +473,12 @@ One line each: the old text (as at origin/main), what it becomes, and why.
 - **SL-E3 (architect §2, §3).** Plan A5 (at design/IMPLEMENTATION_PLAN_mr_gui_v1.md@origin/main:L1585 "Encrypted profile file (Argon2id + ChaCha20-Poly1305,") splits: A5a is this container, its KDF, XChaCha20-Poly1305, the weak-password warning, atomic writes, the lock and the parser fuzz target (this spec); A5b is the secret arena, dump controls, auto-lock, backup-location checks and the hot seed, due when a secret first enters the file. Why: architect §2 "Split A5", and §3 "XChaCha20-Poly1305 (plan A5 says ChaCha20-Poly1305)".
 - **SL-E4 (architect §2).** Plan's dependency row (at design/IMPLEMENTATION_PLAN_mr_gui_v1.md@origin/main:L4533 "| A5 | A0, M0d |") becomes two rows, "A5a: A0" and "A5b: A0, M0d, A5a". Why: only the hot seed needs M0d (`hot_public_record`), and it is A5b's.
 - **SL-E5 (walk step 2, filenames).** SPEC_ui §10.3 (at design/SPEC_ui_refugium_wallet.md@origin/main:L5321 "is one file per profile, encrypted under a") becomes "is kept in save files the holder names, each encrypted under a password the holder types". Why: Brian, "Can't we have a filename?", then "I agree with your recommendation" (holder-named files, superseding architect §6).
-- **SL-E6 (walk step 2, filenames).** SPEC_ui §10.3 (at design/SPEC_ui_refugium_wallet.md@origin/main:L5322-L5324 "It lives in a non-synced application-data folder, marked for exclusion from Time Machine and File History, with the exclusion checked at each start.") becomes "The save dialog starts in the application-data folder and the holder may choose another; a folder that looks synced is warned (§SL-12)" [STOP-10]. Why: the holder picks the folder (walk step 2), so the app cannot keep the file in one excluded folder.
+- **SL-E6 (walk step 2, filenames).** SPEC_ui §10.3 (at design/SPEC_ui_refugium_wallet.md@origin/main:L5322-L5324 "It lives in a non-synced application-data folder, marked for exclusion from Time Machine and File History, with the exclusion checked at each start.") becomes "The save dialog starts in the application-data folder and the holder may choose another; a folder that looks synced is warned (§SL-12)"; v0 marks no save file for backup exclusion (A5b, §SL-18 item 8). Why: the holder picks the folder (walk step 2), so the app cannot keep the file in one excluded folder.
 - **SL-E7 (architect §1, walk step 2 (a)).** SPEC_ui §10.3 (at design/SPEC_ui_refugium_wallet.md@origin/main:L5324-L5325 "The plan sets the KDF parameters, the passphrase strength floor and the auto-lock timeout.") becomes "Each format version fixes its KDF parameters; a weak password is warned, never refused; the plan sets the auto-lock timeout (A5b)." Why: as SL-E1 and SL-E2.
-- **SL-E8 (walk step 2).** SPEC_ui §10.3's screen text (at design/SPEC_ui_refugium_wallet.md@origin/main:L5326 "The passphrase screen says") says "password", and v0's dialog shows T3 (§SL-4) [STOP-5]. Why: the walk's word is "password" throughout ("asks a new password twice").
+- **SL-E8 (walk step 2).** SPEC_ui §10.3's screen text (at design/SPEC_ui_refugium_wallet.md@origin/main:L5326 "The passphrase screen says") says "password", and v0's dialog shows T3 (§SL-4). Why: the walk's word is "password" throughout ("asks a new password twice").
 - **SL-E9 (architect §2).** SPEC_ui §10.3 "This round" (at design/SPEC_ui_refugium_wallet.md@origin/main:L5375-L5377 "No profile file exists (plan A5 is not this round's), so Refugium stores nothing between sessions (*pending* MD23-5) but the scan record [D24-E6] and the remembered cookie files [D24-E17]. It writes exactly four kinds of") gains a fifth kind: save files at the paths the holder names, with `<name>.lock` and, while one is replaced, `<name>.tmp` beside each, and from phase 2 `last-save-path` (and its `.tmp`) in the config folder. Why: architect §2 "gain the fifth file".
 - **SL-E10 (architect §2).** SPEC_ui MD23-5 (at design/SPEC_ui_refugium_wallet.md@origin/main:L6272 "MD23-5 Storage without plan A5.") is superseded by this spec: (c) "wait for A5" is what happened, with A5a's v0 file. Why: architect §2.
-- **SL-E11 (walk step 1 (i)).** SPEC_ui §8.3's close question (at design/SPEC_ui_refugium_wallet.md@origin/main:L4915 "The close question counts only a save") also asks for unsaved Create work (T15, T16), and from phase 5 counts a card held in the open file as saved [STOP-11]. Why: Brian, "please help me to not lose my work".
+- **SL-E11 (walk step 1 (i)).** SPEC_ui §8.3's close question (at design/SPEC_ui_refugium_wallet.md@origin/main:L4915 "The close question counts only a save") also asks for unsaved Create work (T15, T16), and from phase 5 counts a card whose kit notes are held in the open file as saved (§SL-11). Why: Brian, "please help me to not lose my work".
 - **SL-E12 (walk step 3).** SPEC_ui §6 (at design/SPEC_ui_refugium_wallet.md@origin/main:L4014 "The start screen offers three buttons") offers four: "Open saved work" after "Open a setup from its plates". Why: walk step 3, "Home gains Open saved work".
 - **SL-E13 (architect §2).** SPEC_ui §8.3 (at design/SPEC_ui_refugium_wallet.md@origin/main:L4295 "This round has no SeedHammer fork, Sitting image, signer transport or profile file,") drops "or profile file": the save file is v0 of it. Why: architect §2, "v0 IS plan A5's profile file".
 - **SL-E14 (walk step 6).** SPEC_ui §12.1 (at design/SPEC_ui_refugium_wallet.md@origin/main:L5475 "and stores nothing but the scan record") from phase 4 also stores a Restore draft in the open file when the holder saves. Why: Brian "Agree" to walk step 6.
@@ -542,56 +550,28 @@ fuzz target (plan A5a) and the KDF benchmark, which are not TRACE rows.
 5. `saveload-fuzz-target`: a fuzz target for the body parser (records, lengths, unknown kinds).
 6. `saveload-draft-schema`: the plan fixes the Create draft's JSON schema (and its schema number) and, in phase 4, the Restore draft's.
 7. `saveload-residual-writes`: the residual-writes list and G-4's no-write test learn the save file, `.lock`, `.tmp` and `last-save-path`.
-8. `saveload-secret-hardening` (deferred, A5b): the password fields move to the secret widget, K1 into the locked arena, and `last-save-path`'s disclosure that a save file exists is reconsidered; until then, warned and accepted (Brian's standing rule).
+8. `saveload-secret-hardening` (deferred, A5b): the password fields move to the secret widget, K1 into the locked arena, save files are marked for backup exclusion (until then old copies of an encrypted save file may sit in backups), and `last-save-path`'s disclosure that a save file exists is reconsidered; until then, warned and accepted (Brian's standing rule).
+9. `saveload-wording-review` (deferred-minor, wording review): §SL-19's texts and words go on mnemonic-refugium `design/WORDING_REVIEW.md` (auto-approved, Brian 2026-10-14).
 
-## SL-19 STOPs
+## SL-19 Wording review
 
-Each is written into the spec as its recommendation and marked; a ruling replaces only the
-marked text.
-
-- **STOP-1 (how the holder "closes first").** The walk requires closing before a second
-  piece of work is opened but does not say what closing is. Options: (a) phase 1, close the
-  Refugium window (as §12.1's "close Refugium and open it again"); phase 3 adds an in-app
-  "Close" beside Save; (b) an in-app "Close" from phase 1. Recommend (a): phase 1 stays
-  basic, and phase 3 needs "Close" anyway to add a second item to a file.
-- **STOP-2 (where Save sits).** "Same place" on every screen. Options: (a) the header, left
-  of "Back to start", with the save line under it; (b) the action bar. Recommend (a): the
-  header is on every Create and Restore screen and the bar's buttons change per step.
-- **STOP-3 (the dialog's form).** Options: (a) PMD-4's in-app path-field dialog, starting
-  at the app-data folder with no name, the password fields in the same modal (one modal for
-  Save, one for Open); (b) a native file dialog (a new crate, and some register recent
-  documents). Recommend (a): PMD-4 stands, and it can never touch OS recent documents.
-- **STOP-4 (empty password).** Options: (a) "Save" disabled while a password field is
-  empty; (b) allowed, warned in phase 7. Recommend (a).
-- **STOP-5 (texts the walk does not give).** T2, T3, T4, T5, T7, T8, T8b, T9, T10, T12,
-  T14, T15, T16, T18, T19, T20, T21, T23, T25, T26, T27, the field labels ("Save to",
-  "Password", "Password again", "Open from"), ", hidden", "Saving…", "Opening…", the
-  list's kind words and date form, the settings file's name `last-save-path`, and the order
-  of the Save and Open checks. Recommend each as written.
-- **STOP-6 (autosave timing).** "Lose seconds": Recommend within 2 seconds of the last
-  change, and at close.
-- **STOP-7 (how a second item enters a file).** Recommend §SL-9's Close: the file stays
-  open, a new Create's first Save adds an item with no password.
-- **STOP-8 (item names).** The list and Delete's text show a name nobody gives. Options:
-  (a) made from the work (§SL-9); (b) asked at an item's first save. Recommend (a): no
-  extra step.
-- **STOP-9 (what "looks synced" means).** Recommend §SL-12's list of folder names, read
-  from the path only.
-- **STOP-10 (backup exclusion).** SPEC_ui §10.3 marks the app-data folder for exclusion
-  from Time Machine and File History; holder-named files may be anywhere. Options: (a) v0
-  marks nothing (old copies of an encrypted file may be in backups); (b) v0 marks each
-  save file it creates. Recommend (a), with the checks in A5b.
-- **STOP-11 (Mint with a file open).** Recommend §SL-11: the draft becomes a finished setup
-  holding the card and digest, later changes are not saved until the next Mint, and a card
-  in the open file counts as saved for the card's close question (so "not saved anywhere"
-  stays true).
-- **STOP-12 (weak-password form).** The walk says WARNING; its SCOPE says "weak-password
-  meter". Recommend a warning line, not a meter.
-- **STOP-13 (when Restore finishes).** Recommend: when step 6 reaches "Watching".
+Every point neither source decided is ruled (`design/agent-reports/architect-saveload-spec-stops.md`).
+The texts and words below are in neither source: they stand as written, auto-approved by
+Brian's ruling of 2026-10-14 (wordings deferred), and go on the wording-review master list
+(§SL-18 item 9):
+- the texts T2, T3, T4, T5, T7, T8, T8b, T9, T10, T12, T14, T15, T16, T18, T19, T20, T21,
+  T23, T25, T26 and T27, and T15's and T16's "Restore" forms (§SL-10);
+- the field labels "Save to", "Password", "Password again" and "Open from", the spoken
+  ", hidden", "Saving…" and "Opening…", the header button "Close" (§SL-9), and the order
+  of the Save and Open checks;
+- the list's kind words, its "Step <n>: <title>" and "Last saved <date> <time>" forms, and
+  §SL-9's made names;
+- the settings file's name `last-save-path` and §SL-12's sync-service folder names.
 
 ## SL-20 What the gate checks and does not
 
-`scripts/spec-saveload-gate.sh` checks:
+`FOLLOWUPS_FILE=design/FOLLOWUPS.md bash scripts/spec-saveload-gate.sh` (and with
+`--self-test`, which first requires the unplanted spec to pass) checks:
 - every `(at <path>:L<n>[-L<m>] "<quote>")` cite: the file (at the revision, for
   `@<rev>`; in the coordinator directory, for `coordinator/`) has those lines and the quote
   occurs in them, whitespace joined;
@@ -601,7 +581,7 @@ marked text.
 - every erratum (§SL-15) cites its old text at `@origin/main`, and that text is there;
 - every test in §SL-17's "Existing tests that change" exists as `fn <name>(` in that
   crate's `tests/<file>.rs`;
-- every `[STOP-n]` mark has its §SL-19 entry and every entry is marked in the text;
+- no `STOP-<n>` mark remains (every STOP is ruled; §SL-19);
 - every §SL-18 slug has a FOLLOWUPS entry `## <slug>`.
 
 It does **not** check: whether a text or rule is wise or well worded; the format's
