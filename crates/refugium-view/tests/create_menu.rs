@@ -1758,6 +1758,16 @@ fn example() -> Ex {
 
 const VAULT_TEMPLATE: &str = "wsh(or_i(pk(@0),or_i(and_v(v:pkh(@1),older(61215)),or_i(and_v(v:pkh(@2),older(26280)),and_v(v:pkh(@3),and_v(v:after(429820),older(65535)))))))";
 
+/// S5-4's reason a letter is disabled, verbatim, with `<L>` and the other seed's title put in.
+fn taken(l: char, title: &str) -> String {
+    format!(
+        "{l} is already {title}'s letter. The letter is engraved on each plate so people can tell plates apart; two seeds with one letter could be mixed up, the wrong plate picked up and the wrong seed restored, so a card never holds two seeds with the same letter. Choose a free letter, and make this seed to fit it."
+    )
+}
+
+/// S5-4's help under the pills, verbatim.
+const LETTER_HELP_S5: &str = "This seed's letter. Make the seed so that its first word falls in this letter's block (below). Refugium cannot see your seed, so it cannot check the letter: a seed whose first word falls in another block names the wrong seed on the card, and the check each holder runs with their own seed before the first deposit refuses it. Each seed on this card has its own letter. Use a letter that no other seed of this person's, on any other card, already has.";
+
 #[test]
 fn s4_seed_letters() {
     let mut w = world();
@@ -1797,15 +1807,15 @@ fn s4_seed_letters() {
     // A letter another seed has is disabled, with its reason, and refused.
     assert_eq!(
         m.seed_letter_refusal(creator_seed(a), 'C').as_deref(),
-        Some("C is Bob's seed's letter.")
+        Some(taken('C', "Bob's seed").as_str())
     );
     assert_eq!(
         m.seed_letter_refusal(emerg(a), 'D').as_deref(),
-        Some("D is Carol's seed's letter.")
+        Some(taken('D', "Carol's seed").as_str())
     );
     assert_eq!(
         m.seed_letter_refusal(heir_seed(b), 'B').as_deref(),
-        Some("B is Alice's emergency key's letter.")
+        Some(taken('B', "Alice's emergency key").as_str())
     );
     assert_eq!(
         m.seed_letter_refusal(creator_seed(a), 'A'),
@@ -1843,12 +1853,7 @@ fn s4_seed_letters() {
     assert_eq!(m.seed_letter(cosigner_seed(d)), None);
     assert_eq!(m.seed_letter(heir_seed(b)), Some('C'));
     // The help's shared-letter sentences.
-    let h = m.seed_letter_help();
-    assert!(h.starts_with("Pick the letter of this seed phrase: the block of the word list its first word falls in, B for a seed whose first word is between avoid and cable."));
-    assert!(h.contains("A wrong letter mints a card that names the wrong seed"));
-    assert!(h.contains("Two seeds on one card cannot share a letter."));
-    assert!(h.ends_with("make it, then pick that letter here."));
-    assert!(h.contains("If this seed's letter is already another seed's, one of the two, preferably one that serves no other card, needs a new seed whose first word falls in a free letter"));
+    assert_eq!(m.seed_letter_help(), LETTER_HELP_S5);
     // A Creator whose only path is an Emergency key has only an emergency seed.
     let (mut m2, a2) = alice_only();
     let v2 = m2.add_refuge(Band::Vault).unwrap();
@@ -5273,4 +5278,48 @@ fn s5p_too_many_seeds() {
         items.iter().any(|i| i.n == 10 && i.text == want),
         "{items:?}"
     );
+}
+
+// ---- S5-4: letters (G2) -------------------------------------------------------
+
+#[test]
+fn s5_shared_letter_refused() {
+    // The pill of a letter another seed has is disabled with S5-4's reason, and the
+    // letter is refused and left as it was.
+    let mut ex = example();
+    let (a, b) = (ex.a, ex.b);
+    let m = &mut ex.m;
+    assert_eq!(
+        m.seed_letter_refusal(creator_seed(a), 'G').as_deref(),
+        Some(taken('G', "Bob's seed").as_str())
+    );
+    assert_eq!(
+        m.seed_letter_refusal(heir_seed(b), 'F').as_deref(),
+        Some(taken('F', "Alice's emergency key").as_str())
+    );
+    assert!(!m.set_seed_letter(creator_seed(a), 'G'));
+    assert_eq!(m.seed_letter(creator_seed(a)), Some('B'));
+    assert_eq!(m.seed_letter(heir_seed(b)), Some('G'));
+    // Its own letter and a free one are not refused.
+    assert_eq!(m.seed_letter_refusal(creator_seed(a), 'B'), None);
+    assert_eq!(m.seed_letter_refusal(creator_seed(a), 'E'), None);
+    // Two seeds of one person cannot share a letter either.
+    let (mut m, a) = alice_only();
+    let v = m.add_refuge(Band::Vault).unwrap();
+    let d = person(&mut m, "Dave", &[Role::Cosigner, Role::Heir]);
+    add_path(&mut m, v, &[a, d], PathKind::Multisig);
+    add_path(&mut m, v, &[d], PathKind::PrimaryHeir);
+    letters(&mut m, &[(cosigner_seed(d), 'M'), (heir_seed(d), 'G')]);
+    assert_eq!(
+        m.seed_letter_refusal(heir_seed(d), 'M').as_deref(),
+        Some(taken('M', "Dave's Co-signer seed").as_str())
+    );
+    assert!(!m.set_seed_letter(heir_seed(d), 'M'));
+    assert_eq!(m.seed_letter(heir_seed(d)), Some('G'));
+}
+
+#[test]
+fn s5_letter_help() {
+    let (m, _a) = alice_only();
+    assert_eq!(m.seed_letter_help(), LETTER_HELP_S5);
 }
