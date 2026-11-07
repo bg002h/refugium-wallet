@@ -86,8 +86,14 @@ fn quorum_key(p: &Path, opening: u64, now: u64) -> bool {
 }
 
 /// The seeds mr's hot/cold rule names at a Mint whose tip is (`height`, `time`).
-pub fn hot_cold_seeds(plane: &Plane, height: u64, time: u64, now: u64) -> Vec<SeedId> {
-    let st = seats(plane);
+pub fn hot_cold_seeds(
+    people: &People,
+    plane: &Plane,
+    height: u64,
+    time: u64,
+    now: u64,
+) -> Vec<SeedId> {
+    let st = seats(people, plane);
     let mut soon: Vec<SeedId> = Vec::new();
     let mut quorum: Vec<SeedId> = Vec::new();
     let mut idx = 0usize;

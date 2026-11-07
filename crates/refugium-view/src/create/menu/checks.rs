@@ -4,11 +4,11 @@
 use std::collections::HashMap;
 
 use super::RefugeId;
-use super::derive::{refuge_blocks, seats, seed_of, template};
+use super::derive::{refuge_blocks, seats, template};
 use super::path::{Field, NbMode, Path, PathId, PathKind, commas};
 use super::people::People;
 use super::plane::{Plane, Refuge};
-use super::seeds::{SeedId, seeds};
+use super::seeds::seeds;
 use crate::create::{Role, RowId};
 use crate::dashboard::format::wait_text;
 
@@ -23,14 +23,15 @@ const GATE_HEIGHT: u64 = 0;
 /// One phase of a path (S4-6 Warning A): its seeds, keys needed, wait (in
 /// days or blocks) and Not before (kind and value).
 struct Phase {
-    seeds: Vec<SeedId>,
+    seeds: Vec<(RowId, bool)>,
     k: u32,
     wait: Option<(bool, u32)>,
     a: Option<(NbMode, u64)>,
 }
 
 fn phases(p: &Path, now: u64) -> Vec<Phase> {
-    let seeds: Vec<SeedId> = p.people().iter().map(|&x| seed_of(p, x)).collect();
+    let emergency = p.kind() == PathKind::Emergency;
+    let seeds: Vec<(RowId, bool)> = p.people().iter().map(|&x| (x, emergency)).collect();
     let days = p.wait_unit_is_days();
     let w = p.wait_raw(Field::Wait, now);
     let d = p.wait_raw(Field::DecayWait, now);
@@ -367,7 +368,7 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
             None,
         ));
     }
-    let blocks = refuge_blocks(plane, advanced, GATE_HEIGHT, now);
+    let blocks = refuge_blocks(people, plane, advanced, GATE_HEIGHT, now);
     let mut seen: HashMap<Vec<String>, RefugeId> = HashMap::new();
     for (id, lines) in &blocks {
         if let Some(&earlier) = seen.get(lines) {
@@ -385,7 +386,7 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
         }
         seen.insert(lines.clone(), *id);
     }
-    let st = seats(plane);
+    let st = seats(people, plane);
     let mut first = 0usize;
     for r in &refuges {
         if !r.paths.is_empty() && too_many_paths(r, &st, first, now) {

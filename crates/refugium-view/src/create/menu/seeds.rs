@@ -4,15 +4,62 @@
 use super::path::{PathKind, join_names};
 use super::people::People;
 use super::plane::Plane;
-use crate::create::RowId;
+use crate::create::{Role, RowId};
 
-/// One seed: a person's main seed, or their emergency seed.
+/// A seed's kind (S5-3): the Creator's seed, a Co-signer seed, an Heir seed or
+/// an emergency key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SeedKind {
+    /// The Creator's seed.
+    Creator,
+    /// A Co-signer seed.
+    Cosigner,
+    /// An Heir seed.
+    Heir,
+    /// An emergency key.
+    Emergency,
+}
+
+/// One seed: a person's seed of a kind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct SeedId {
     /// The person.
     pub person: RowId,
-    /// Their emergency seed rather than their main seed.
-    pub emergency: bool,
+    /// The seed's kind.
+    pub kind: SeedKind,
+}
+
+impl SeedId {
+    /// Whether this is an emergency key.
+    pub fn is_emergency(self) -> bool {
+        self.kind == SeedKind::Emergency
+    }
+
+    /// The seed's identity for letters and key fields: the person and whether
+    /// an emergency key (the kind of a main seed does not enter it yet).
+    pub fn key(self) -> (RowId, bool) {
+        (self.person, self.is_emergency())
+    }
+}
+
+/// The kind of a person's main (non-emergency) seed: Creator for the Creator,
+/// else the kind of the person's first path in step 3's order.
+pub fn main_kind(people: &People, plane: &Plane, person: RowId) -> SeedKind {
+    if people.has(person, Role::Creator) {
+        return SeedKind::Creator;
+    }
+    for r in plane.ordered() {
+        for p in &r.paths {
+            if p.people().contains(&person) {
+                match p.kind() {
+                    PathKind::Multisig | PathKind::Decaying => return SeedKind::Cosigner,
+                    PathKind::PrimaryHeir | PathKind::SecondaryHeir => return SeedKind::Heir,
+                    _ => {}
+                }
+            }
+        }
+    }
+    SeedKind::Heir
 }
 
 /// The letters A to P.
@@ -45,13 +92,13 @@ pub fn seeds(people: &People, plane: &Plane) -> Vec<SeedId> {
         if on_main {
             main.push(SeedId {
                 person,
-                emergency: false,
+                kind: main_kind(people, plane, person),
             });
         }
         if on_emergency {
             emergency.push(SeedId {
                 person,
-                emergency: true,
+                kind: SeedKind::Emergency,
             });
         }
     }
@@ -62,7 +109,7 @@ pub fn seeds(people: &People, plane: &Plane) -> Vec<SeedId> {
 /// "<row title>'s seed" or "<row title>'s emergency key".
 pub fn title(people: &People, s: SeedId) -> String {
     let t = people.title(s.person);
-    if s.emergency {
+    if s.is_emergency() {
         format!("{t}'s emergency key")
     } else {
         format!("{t}'s seed")
@@ -85,9 +132,10 @@ pub struct Letters {
 impl Letters {
     /// Drop the letters of seeds that went; give each new seed its default.
     pub fn sync(&mut self, now: &[SeedId]) {
-        self.held.retain(|(s, _)| now.contains(s));
+        self.held
+            .retain(|(s, _)| now.iter().any(|n| n.key() == s.key()));
         for s in now {
-            if self.held.iter().any(|(h, _)| h == s) {
+            if self.held.iter().any(|(h, _)| h.key() == s.key()) {
                 continue;
             }
             if let Some(l) = LETTERS
@@ -101,14 +149,17 @@ impl Letters {
 
     /// A seed's letter.
     pub fn get(&self, s: SeedId) -> Option<char> {
-        self.held.iter().find(|(h, _)| *h == s).map(|(_, l)| *l)
+        self.held
+            .iter()
+            .find(|(h, _)| h.key() == s.key())
+            .map(|(_, l)| *l)
     }
 
     /// The seed that has `l`, other than `s`.
     pub fn other_with(&self, s: SeedId, l: char) -> Option<SeedId> {
         self.held
             .iter()
-            .find(|(h, x)| *h != s && *x == l)
+            .find(|(h, x)| h.key() != s.key() && *x == l)
             .map(|(h, _)| *h)
     }
 
@@ -118,7 +169,7 @@ impl Letters {
         if !LETTERS.contains(&l) || self.other_with(s, l).is_some() {
             return false;
         }
-        match self.held.iter_mut().find(|(h, _)| *h == s) {
+        match self.held.iter_mut().find(|(h, _)| h.key() == s.key()) {
             Some((_, x)) if *x != l => {
                 *x = l;
                 true

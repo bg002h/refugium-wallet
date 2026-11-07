@@ -536,7 +536,7 @@ pub struct CreateModel {
     keys: Vec<KeyField>,
     /// Build my own: each seat's seed and letter as its key field was last
     /// synced; a field is kept only while its seat's entry is unchanged (S4-7).
-    key_ids: Vec<(menu::seeds::SeedId, Option<char>)>,
+    key_ids: Vec<((RowId, bool), Option<char>)>,
     current: u8,
     path: Option<run::Called>,
     /// Moves on every change to steps 1 to 3 and on a dropped consent; a
@@ -693,11 +693,12 @@ impl CreateModel {
     /// field is kept while its seat's index has the same seed and letter,
     /// else cleared (S4-7 "Key fields after a change").
     fn sync_menu_seats(&mut self) {
-        let ids: Vec<(menu::seeds::SeedId, Option<char>)> = menu::derive::seats(&self.plane)
-            .seats
-            .into_iter()
-            .map(|s| (s, self.letters.get(s)))
-            .collect();
+        let ids: Vec<((RowId, bool), Option<char>)> =
+            menu::derive::seats(&self.people, &self.plane)
+                .seats
+                .into_iter()
+                .map(|s| (s.key(), self.letters.get(s)))
+                .collect();
         let mut held = Vec::new();
         for (i, id) in ids.iter().enumerate() {
             if self.key_ids.get(i) != Some(id) && self.keys.get_mut(i).is_some_and(KeyField::clear)
@@ -1738,17 +1739,20 @@ impl CreateModel {
 
     /// Each seat's seed, in seat order (S4-8 "Seats").
     pub fn seat_seeds(&self) -> Vec<menu::seeds::SeedId> {
-        menu::derive::seats(&self.plane).seats
+        menu::derive::seats(&self.people, &self.plane).seats
     }
 
     /// The seat map: each seat's seed letter, comma-separated.
     pub fn seat_map_text(&self) -> String {
-        menu::derive::seat_map(&menu::derive::seats(&self.plane), &self.letters)
+        menu::derive::seat_map(
+            &menu::derive::seats(&self.people, &self.plane),
+            &self.letters,
+        )
     }
 
     /// A refuge's template at a Mint whose tip is `tip` (empty with no path).
     pub fn template_text(&self, r: menu::RefugeId, tip: Tip) -> String {
-        let st = menu::derive::seats(&self.plane);
+        let st = menu::derive::seats(&self.people, &self.plane);
         let mut first = 0;
         for rf in self.plane.ordered() {
             if rf.id == r {
@@ -1762,6 +1766,7 @@ impl CreateModel {
     /// The shapes file at `tip`.
     pub fn shapes_text(&self, tip: Tip) -> String {
         menu::derive::shapes_file(
+            &self.people,
             &self.plane,
             self.level == Level::Advanced,
             tip.blocks,
@@ -1771,7 +1776,13 @@ impl CreateModel {
 
     /// The seeds mr's hot/cold rule names at a Mint whose tip is `tip` (S4-8).
     pub fn hot_cold_seeds(&self, tip: Tip) -> Vec<menu::seeds::SeedId> {
-        menu::consent::hot_cold_seeds(&self.plane, tip.blocks, tip.mediantime, self.now)
+        menu::consent::hot_cold_seeds(
+            &self.people,
+            &self.plane,
+            tip.blocks,
+            tip.mediantime,
+            self.now,
+        )
     }
 
     /// The `hot_cold_seed` tick's label at `tip`; `None` when no seed is named.
@@ -1863,7 +1874,7 @@ impl CreateModel {
     /// The template's seats.
     pub fn seat_count(&self) -> usize {
         if self.entry == Entry::BuildMyOwn {
-            return menu::derive::seats(&self.plane).seats.len();
+            return menu::derive::seats(&self.people, &self.plane).seats.len();
         }
         self.preset
             .and_then(preset_entry)
@@ -2036,7 +2047,7 @@ impl CreateModel {
     /// Seat `seat`'s seed letter.
     pub fn seat_letter(&self, seat: usize) -> Option<char> {
         if self.entry == Entry::BuildMyOwn {
-            let st = menu::derive::seats(&self.plane).seats;
+            let st = menu::derive::seats(&self.people, &self.plane).seats;
             return self.letters.get(*st.get(seat)?);
         }
         self.seats.get(seat).copied().flatten()
@@ -2180,7 +2191,11 @@ impl CreateModel {
     /// Seat `seat`'s name by the current preset.
     fn seat_name_of(&self, seat: usize) -> String {
         if self.entry == Entry::BuildMyOwn {
-            return menu::derive::seat_name(&self.people, &menu::derive::seats(&self.plane), seat);
+            return menu::derive::seat_name(
+                &self.people,
+                &menu::derive::seats(&self.people, &self.plane),
+                seat,
+            );
         }
         self.preset
             .and_then(|p| seats::seat_name(p, seat))
@@ -2445,6 +2460,7 @@ impl CreateModel {
                 keys: self.keys_values(),
                 consents: self.consents,
                 shapes: Some(run::ShapesSource {
+                    people: self.people.clone(),
                     plane: self.plane.clone(),
                     advanced: self.level == Level::Advanced,
                     now: self.now,
@@ -2900,7 +2916,7 @@ impl CreateModel {
             _ => None,
         };
         let bmo = self.entry == Entry::BuildMyOwn;
-        let bmo_seats = menu::derive::seats(&self.plane);
+        let bmo_seats = menu::derive::seats(&self.people, &self.plane);
         let spends = menu::derive::spends(&self.plane, &bmo_seats);
         (0..self.seat_count())
             .map(|s| {
@@ -3086,9 +3102,9 @@ impl CreateModel {
             })
             .collect();
         let mut s = format!("In mr's lines: {}", pairs.join(", "));
-        let seats = menu::derive::seats(&self.plane);
+        let seats = menu::derive::seats(&self.people, &self.plane);
         for (i, sd) in seats.seats.iter().enumerate() {
-            if sd.emergency {
+            if sd.is_emergency() {
                 s.push_str(&format!(
                     "; @{i} is {}'s emergency key",
                     self.people.title(sd.person)
@@ -3296,7 +3312,7 @@ impl CreateModel {
             let c = cards::preset_card(self.preset?, dating)?;
             (c.title, c.lines)
         };
-        let bmo_seats = menu::derive::seats(&self.plane);
+        let bmo_seats = menu::derive::seats(&self.people, &self.plane);
         let rows: Vec<summary::SummaryRow> = (0..self.seat_count())
             .map(|s| {
                 let (seed, held_by) = match self.seat_letter(s) {

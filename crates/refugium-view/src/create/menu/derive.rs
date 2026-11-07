@@ -5,7 +5,7 @@ use super::RefugeId;
 use super::path::{Field, NbMode, Path, PathKind};
 use super::people::People;
 use super::plane::{Plane, Refuge};
-use super::seeds::{Letters, SeedId};
+use super::seeds::{Letters, SeedId, SeedKind, main_kind};
 use crate::create::{HeirCard, Role, RowId};
 
 /// `delta-blocks` (S4-8).
@@ -23,22 +23,26 @@ pub struct Seats {
 }
 
 /// The seed a person has on a path.
-pub fn seed_of(p: &Path, person: RowId) -> SeedId {
+pub fn seed_of(people: &People, plane: &Plane, p: &Path, person: RowId) -> SeedId {
     SeedId {
         person,
-        emergency: p.kind() == PathKind::Emergency,
+        kind: if p.kind() == PathKind::Emergency {
+            SeedKind::Emergency
+        } else {
+            main_kind(people, plane, person)
+        },
     }
 }
 
 /// The seats (S4-8 "Seats").
-pub fn seats(plane: &Plane) -> Seats {
+pub fn seats(people: &People, plane: &Plane) -> Seats {
     let mut out = Seats::default();
     for r in plane.ordered() {
         let mut used: Vec<usize> = Vec::new();
         for p in &r.paths {
             let mut this = Vec::new();
             for &person in p.people() {
-                let seed = seed_of(p, person);
+                let seed = seed_of(people, plane, p, person);
                 let mine: Vec<usize> = out
                     .seats
                     .iter()
@@ -158,9 +162,15 @@ pub fn template(r: &Refuge, st: &Seats, first: usize, height: u64, now: u64) -> 
 /// The shapes file (S4-8 "The shapes file"): one block per refuge that has a
 /// path, separated by an empty line. `advanced` lets a refuge write
 /// `slots classic`.
-pub fn shapes_file(plane: &Plane, advanced: bool, height: u64, now: u64) -> String {
+pub fn shapes_file(
+    people: &People,
+    plane: &Plane,
+    advanced: bool,
+    height: u64,
+    now: u64,
+) -> String {
     let mut blocks = Vec::new();
-    for (id, mut lines) in refuge_blocks(plane, advanced, height, now) {
+    for (id, mut lines) in refuge_blocks(people, plane, advanced, height, now) {
         lines.push(format!("name {}", plane.name(id)));
         blocks.push(lines.join("\n"));
     }
@@ -172,12 +182,13 @@ pub fn shapes_file(plane: &Plane, advanced: bool, height: u64, now: u64) -> Stri
 /// Each refuge's shapes-file block with a path, in plane order, as its lines
 /// but for the `name` line.
 pub fn refuge_blocks(
+    people: &People,
     plane: &Plane,
     advanced: bool,
     height: u64,
     now: u64,
 ) -> Vec<(RefugeId, Vec<String>)> {
-    let st = seats(plane);
+    let st = seats(people, plane);
     let mut out = Vec::new();
     let mut first = 0usize;
     for r in plane.ordered() {
@@ -228,7 +239,11 @@ pub fn role_values(people: &People, letters: &Letters) -> Vec<String> {
             .filter_map(|emergency| {
                 letters.get(SeedId {
                     person: id,
-                    emergency,
+                    kind: if emergency {
+                        SeedKind::Emergency
+                    } else {
+                        SeedKind::Heir
+                    },
                 })
             })
             .map(String::from)
