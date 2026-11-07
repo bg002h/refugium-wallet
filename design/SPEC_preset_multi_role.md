@@ -12,7 +12,7 @@ ruled or already in SPEC_ui. `scripts/preset-spec-gate.sh` checks this file (§P
 **Scope.** The Preset entry's step 2 (People and roles) and what follows from it: step
 2's gate, the `role` and `heir_card` values Mint sends, step 4's "What Mint makes" item
 4, and the names later steps print. The preset shapes, step 1's cards, the slot tables
-and the Build my own entry are unchanged (presets frozen, W71). A row that holds one
+and the Build my own entry are unchanged (presets frozen, W71), except the S4 spec Minors §PM-13 folds (architect s4-close Q1). A row that holds one
 role sees and does exactly what it does today, except for the Roles checkboxes (§PM-1),
 the instruction (§PM-1) and item 4's sentence (§PM-6).
 
@@ -155,7 +155,10 @@ that role; unticking frees it
   role for <row title>." The change clears every key field as any preset change does,
   and shows the cleared-keys notice when one held text. Choosing the preset already
   chosen is no change (§PM-7 line 3).
-- **An heir's card mode when Heir is unticked and ticked again:** STOP-1 (§PM-13).
+- **An heir's card mode when Heir is unticked and ticked again:** the row keeps the mode it
+  had; ticking Heir again does not reset it to Sealed (§PM-13). Only the mode's own control
+  sets it (at crates/refugium-view/src/create/mod.rs:2012 "pub fn set_heir_card") (at crates/refugium-view/src/create/menu/people.rs:168 "pub fn set_heir_card"),
+  and the summary before Mint names it (at crates/refugium-view/src/create/mod.rs:3365 "match r.heir_card {").
 
 ## PM-3 Step 2's gate
 
@@ -494,7 +497,7 @@ One line each: the text, the ruling, why (Brian's words, or the architect's).
   (at design/SPEC_w14s2_s4_create.md:20-21 "The preset entry (step 1's three preset cards and everything after them) is unchanged") and Q3's "the preset entry is untouched"
   (at design/SPEC_w14s2_s4_create.md:1365 "the preset entry is untouched"), and S5's "It does not change the preset entry"
   (at design/SPEC_w14s2_s5_seeds.md:26 "It does not change the preset entry"), "The preset entry, Guided's and Advanced's steps 1 to 3"
-  (at design/SPEC_w14s2_s5_seeds.md:354 "The preset entry, Guided's and Advanced's steps 1 to 3") and STOP-3's "the preset entry keeps today's letters"
+  (at design/SPEC_w14s2_s5_seeds.md:354 "The preset entry, Guided's and Advanced's steps 1 to 3") and its letters ruling, "the preset entry keeps today's letters"
   (at design/SPEC_w14s2_s5_seeds.md:618 "preset entry keeps today's letters"): true for those phases; this phase changes the Preset entry's multi-role rows. Each line now ends with a pointer to this file. Why: Brian 2026-11-06, "A person can be assigned a role via preset or Chinese menu."
 
 No spec text affected: Q7 (§PM-7 adds lines, contradicting none).
@@ -515,6 +518,13 @@ No spec text affected: Q7 (§PM-7 adds lines, contradicting none).
 | refugium-view create_round::create_texts_are_the_specs | §PM-12 item 1: its table gains PT-1 to PT-6 and AT-ITEM4 and loses the retired item 4 text; it reads them from SPEC_ui |
 | mr-gui create_round_behaviour::create_step2_rows_on_screen | §PM-1: "Roles" and checkboxes for "Role" and pills |
 | mr-gui create_round_behaviour::create_step4_summary_on_screen | §PM-6: item 4's text |
+| refugium-view create_menu::s4_secondary_date_mint_refusal | §PM-13 A1: Mint's refusal reads "at least 456 days" |
+| refugium-view create_menu::s4_editor_field_refusals | §PM-13 A4: the Blocks after Mint hint gains its sentence under 4,800 blocks |
+| refugium-view create_menu::s4_path_summaries | §PM-13 A7: gains a 1-block Not before ("1 block after Mint") |
+| refugium-view create_menu::s4_shapes_file | §PM-13 A2: classic is set on a refuge that has a lock; a lock-less refuge's classic is disabled |
+| refugium-view create_menu::slot_table_notice_legs | §PM-13 A2: each leg's refuge keeps a lock while classic is chosen |
+| refugium-view create_menu::s4p_page_intros_and_statuses | §PM-13 A11: step 2's Build my own intro names executors |
+| refugium-view create_menu::gate_limit_legs | §PM-13 A12: items 10 and 13 read "remove people who hold a key" / "a person who holds a key" |
 
 The tests that call `set_role`, `role()`, `toggle_kit_letter` or `kit_letters` change
 with the model's API (23 in create_round.rs); which API replaces them is the plan's call
@@ -529,7 +539,7 @@ with the model's API (23 in create_round.rs); which API replaces them is the pla
 | pm_cosigner_disabled_on_owner_heir | §PM-1: on `owner-heir` and `owner-heir-tr` Co-signer is disabled on every row with PT-1 as reason, a tick on it does nothing; enabled on the other four presets; Creator, Heir, Executor enabled on all six |
 | pm_preset_change_unticks_cosigner | §PM-2: a Co-signer-and-Heir row on `2of3-heir` switched to `owner-heir` keeps Heir and its set, loses Co-signer and its letters; a Co-signer-only row then gives "Pick a role for <row title>."; the same preset re-chosen unticks nothing |
 | pm_letter_one_set_per_row | §PM-1: Bob's Co-signer M disables M in his Heir set with PT-2's Example text, and G the other way; a letter in two rows' sets is allowed |
-| pm_untick_role_clears_its_set | §PM-2: unticking Heir unticks G alone; the Heir seat then has no seed and its key field clears; Co-signer's M and its key stay; re-ticking Heir gives an empty set |
+| pm_untick_role_clears_its_set | §PM-2: unticking Heir unticks G alone; the Heir seat then has no seed and its key field clears; Co-signer's M and its key stay; re-ticking Heir gives an empty set; an heir's card mode set to Open before the untick is Open after the re-tick (§PM-2) |
 | pm_titles_tokens_numbers | §PM-1: Bob Co-signer and Heir is "Co-signer 1" while unnamed, token `cosigner1`, holds Heir 1; a later Heir-only row is `heir2`; unticking Co-signer makes Bob `heir1` |
 | pm_gate_items | §PM-3: each of items 5, 6 (both texts), 8 (both texts, a Co-signer-and-Executor row gives PT-5) in order, with notices placed as stated |
 | pm_heir_union | §PM-4: Bob Co-signer M,F and Heir G on `2of3-heir` and `2of3-heir-tr` refused with the Example's WT-HEIR text under the Heir set; Co-signer M and Heir G passes; `3of5-2heirs` Co-signer M,F,N and Heir G refused, M,F and G passes |
@@ -537,6 +547,7 @@ with the model's API (23 in create_round.rs); which API replaces them is the pla
 | pm_item4_role_count | §PM-6: "one kit per role: 4 kits." for the Example, "1 kit." for one Creator row |
 | pm_row_title_lists | §PM-6: the Example's seat pills read "B · Alice", "M · Bob", "F · Carol", "G · Bob" |
 | pm_kit_titles_and_notes | §PM-6: step 5 titles "Bob's kit (Co-signer)", "Bob's kit (Heir)", "Alice's kit"; opening one of Bob's notes opens no other |
+| create_menu pm_s4_classic_needs_lock | §PM-13 A2: Build my own, Advanced: a refuge with no wait, Not before or decay wait shows classic disabled with A2's reason; adding a wait enables it; with classic chosen, removing the last lock makes the pill none and counts as a step 3 change |
 | mr-gui pm_step2_multi_role_on_screen | §PM-1 drawn: the checkboxes, two labelled sets, a disabled letter's hint line, the disabled Co-signer's line on `owner-heir` with the not-allowed cursor |
 
 ## PM-11 Wording review
@@ -549,6 +560,9 @@ specs; FOLLOWUPS `preset-wording-review`):
 - `PT-4` the seeds item for a row with two or more sets.
 - `PT-5` the letter item in K2's form.
 - `PT-6` step 2's instruction ("Tick their roles", as S4-3's).
+- The S4 texts §PM-13 drafts (A2's classic reason, A4's hint sentence, A11's step 2 intro,
+  A12's items 10 and 13), and A1's "456 days". They have no PT id; the wording review
+  reads them in design/SPEC_w14s2_s4_create.md.
 
 ## PM-12 Build impact (FOLLOWUPS lines)
 
@@ -567,21 +581,62 @@ specs; FOLLOWUPS `preset-wording-review`):
    nothing about it; its line is on branch spec/w14s2-s6.
 6. Stay with this phase's build (architect O2): the nine group E nits and
    `s4-mut-gui-focus-survivors`.
+7. (`owed-to-build`, `preset-s4-minors-build`) the code for §PM-13 A1, A2, A4, A7, A11
+   and A12 (run.rs's refusal text, the classic pill, the hint, the singular phrases, the
+   step 2 intro, gate items 10 and 13), with §PM-10's create_menu rows. Closed by the
+   build's GREEN commit.
 
-## PM-13 STOPs
+## PM-13 Rulings: the heir card mode, and the S4 spec Minors
 
-- **STOP-1 (open): an heir's card mode after Heir is unticked and ticked again.** No
-  binding source or spec text says. Options: (a) the row keeps the mode it had (today's
-  code in both entries: `Row.heir_card` and `People`'s `heir_card` survive a role
-  change); (b) the mode returns to Sealed, the default. Recommendation: (a), fewer
-  re-clicks after a stray untick (memory minimize-user-work), and the mode line shows
-  the kept mode before Mint. The build waits for the ruling on this point.
-- **STOP-2 (open): the 18 group A S4 spec Minors.** Architect s4-close Q1 gave them to
-  "the Preset multi-role phase's spec", but this spec's brief does not list them and
-  several need product rulings (e.g. `s4-spec-r1-m4-pill-and-field-undecided`).
-  Options: (a) fold them into this spec in a later round; (b) re-home them to the next
-  S4 spec fold. Recommendation: (b), since none concerns multi-role. This file leaves
-  their lines unchanged.
+Architect report design/agent-reports/architect-preset-spec-stops.md.
+
+- **An heir's card mode after Heir is unticked and ticked again: kept** (§PM-2). The
+  row keeps the mode it had; it does not return to Sealed. Why: today's code in both
+  entries already keeps it, since only the mode's own control writes it (at crates/refugium-view/src/create/mod.rs:2012 "pub fn set_heir_card"),
+  and the summary before Mint names each heir's mode (at crates/refugium-view/src/create/mod.rs:3365 "match r.heir_card {"),
+  so a kept mode cannot reach a card unseen; a reset would cost a re-click after every
+  stray untick (memory minimize-user-work).
+- **The 18 group A S4 spec Minors are ruled here** (architect s4-close Q1, (at coord:coordinator/agent-reports/architect-s4-close.md@1c4df22b:13 "The 18 spec lines go to")).
+  Their code is §PM-12 item 7; the drafted texts go to the wording review (§PM-11).
+  - A1 (`s4-spec-r1-m1-same-utc-day`, `s4-spec-r3-2`, `s4-spec-r4-6`): Mint's refusal
+    reads "456 days" (at design/SPEC_w14s2_s4_create.md:687 "its date must be at least 456 days after the current block's time").
+    The check is 39,321,000 s, 455.104 days (at crates/refugium-view/src/create/run.rs:93 "SECONDARY_DATE_GAP: u64 = 39_321_000"):
+    every refused date is under 456 days out, and every date 456 days out passes. m1's
+    other half is already in the spec (at design/SPEC_w14s2_s4_create.md:368 "past any Mint on the same UTC day").
+    The Date field's "at least 455 days after Mint" stays: Mint enforces it.
+  - A2 (`s4-spec-r1-m2-classic-needs-lock`, `s4-spec-r4-2`): classic is disabled, with
+    a reason, on a refuge with no lock (at design/SPEC_w14s2_s4_create.md:623 "Classic needs a lock: give one of this refuge's spending paths a wait or a Not before.").
+    mr refuses classic without one (at mr:crates/mr-codec/src/rows.rs@93643997:467 "if lock_units(&walk.units).is_empty()").
+    A chosen classic then becomes none, as a disabled type pill stops being chosen (at design/SPEC_w14s2_s4_create.md:284 "it is no longer chosen").
+  - A3 (`s4-spec-r1-m4-pill-and-field-undecided`): stale; both halves are in the spec
+    (S4-5's pill rule above and (at design/SPEC_w14s2_s4_create.md:352 "Choosing the other pill empties the field"))
+    and in the code (at crates/refugium-view/src/create/menu/path.rs:402 "self.nb.clear();").
+  - A4 (`s4-spec-r1-m5-not-before-low-blocks-hint`): under 4,800 blocks the Blocks after
+    Mint hint adds a sentence (at design/SPEC_w14s2_s4_create.md:361 "the card may start this refuge at its next epoch").
+    Mint's lead is 30 days (at design/SPEC_ui_refugium_wallet.md:4813 "`min_lead` 30"),
+    which mr's `current` counts at 540 s a block, 4,800 blocks (at mr:crates/mr-codec/src/current.rs@93643997:10 "seconds exactly when v");
+    Mint's create starts epoch 0 from 4,320 blocks (run 2026-11-07, mr 93643997; row
+    (at design/SPEC_w14s2_s4_create.md:865 "mr's first receivable epoch is 1") at 4,319 and 4,320).
+    "May" is true under both counts. The Date pill's case is filed
+    (`preset-s4-date-not-before-lead`).
+  - A5 (`s4-spec-r1-m6-epoch-move-no-warning`): moved to the S3 spec with
+    `s4-spec-r3-3`, which owns W84's epoch move text; still deferred-minor.
+  - A6 (`s4-spec-r1-m7-ui-spec-lists`): SPEC_ui §8.3 names Build my own's `shapes` and
+    its fifth consent, `hot_cold_seed` (at design/SPEC_ui_refugium_wallet.md:4827 "Build my own sets `shapes`").
+  - A7 (`s4-spec-r1-n1-singular-days-blocks`): at 1 the phrases are singular (at design/SPEC_w14s2_s4_create.md:405 "1 block after Mint").
+  - A8 (`s4-spec-r1-n3-vault-refuge-number`): the example is refuge 0, shape 0, as row
+    S4-M01 (at design/SPEC_w14s2_s4_create.md:701 "e.g. `refuge 0").
+  - A9 (`s4-spec-r1-n4-who-is-who-join`): emergency seats join in seat order, as the code
+    builds them (at design/SPEC_w14s2_s4_create.md:715 "for each emergency seat, in seat order,").
+  - A10 (`s4-spec-r1-n5-secondary-heir-range-2038`): ratified, no change. From
+    2036-10-20 a Secondary heir's Date range is empty; Blocks after Mint still works.
+  - A11 (`s4-spec-r1-n6-step2-intro-executors`): step 2's intro names executors (at design/SPEC_w14s2_s4_create.md:106 "hold a key or be an executor").
+  - A12 (`s4-spec-r2-m3-gate10-remedy`, `s4-spec-r4-3`): gate item 10 asks to remove
+    people who hold a key until 16 or fewer seeds remain, and offers the emergency key
+    remedy only at 17 (at design/SPEC_w14s2_s4_create.md:519 "until it needs 16 or fewer"); item 13 says
+    a person who holds a key (at design/SPEC_w14s2_s4_create.md:523 "or remove a person who holds a key at step 2.").
+  - A13 (`s4-spec-r2-n2-letter-help-wording`): superseded; S5 replaces the help (at design/SPEC_w14s2_s5_seeds.md:186 "replaces S4-7's (erratum S5-E6)").
+  - A14 (`s4-spec-r3-5`): ratified, no change; the spec states the letters (at design/SPEC_w14s2_s4_create.md:646 "A person with no main seed seat lists only their emergency seed's letter").
 
 ## PM-14 What the gate checks and does not
 
