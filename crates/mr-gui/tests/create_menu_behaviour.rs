@@ -1010,3 +1010,18 @@ fn s4c_bmo_step6_save_opens_save() {
     assert_eq!(sc.made_jobs().len(), jobs, "Save made a job");
     assert!(b.get_save_open(), "the save dialog did not open");
 }
+
+/// S4 L375 "step 4's keyless path call" and L562-568 (SPEC_ui L4657 "When
+/// step 3 opens", one step on for Build my own): opening Build my own's seat
+/// step with the node Synced makes the path line call and shows the paths.
+#[test]
+fn s4_close_bmo_seat_step_path_line() {
+    let sc = script();
+    let app = open_bmo(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(3));
+    b.invoke_press_offer(0);
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    assert_eq!(b.get_path_state(), 1, "{}", b.get_path_text());
+}
