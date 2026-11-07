@@ -5411,7 +5411,7 @@ fn s5p_sorted_mint() {
     let c = person(&mut m, "Carol", &[Role::Cosigner]);
     let v = m.add_refuge(Band::Vault).unwrap();
     m.set_refuge_name(v, "Joint");
-    let p = add_path(&mut m, v, &[a, b, c], PathKind::Multisig);
+    let _p = add_path(&mut m, v, &[a, b, c], PathKind::Multisig);
     letters(
         &mut m,
         &[
@@ -5595,7 +5595,7 @@ fn s5_block_disclosure() {
     assert_eq!(w.flip, T_FLIP);
     assert_eq!(w.lines.len(), 128);
     assert_eq!(w.lines[0], "0000000 avoid");
-    assert_eq!(w.lines[1], "0000001 aware");
+    assert_eq!(w.lines[1], "0000001 awake");
     assert_eq!(w.lines[127], "1111111 cable");
     // A letter change redraws it: A starts at the first word of the list, P ends at the last.
     assert!(ex.m.set_seed_letter(s, 'A'));
@@ -5634,12 +5634,12 @@ fn s5_make_commands() {
         heads,
         [
             "Alice's seed (letter B)",
-            "Alice's emergency key (letter F)",
             "Bob's seed (letter G)",
-            "Carol's seed (letter P)"
+            "Carol's seed (letter P)",
+            "Alice's emergency key (letter F)"
         ]
     );
-    for (s, l) in sec.seeds.iter().zip(['B', 'F', 'G', 'P']) {
+    for (s, l) in sec.seeds.iter().zip(['B', 'G', 'P', 'F']) {
         assert_eq!(s.pieces, seed_pieces(l), "letter {l}");
     }
     let _: Option<&MakeSeed> = sec.seeds.first();

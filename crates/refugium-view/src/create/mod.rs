@@ -597,7 +597,14 @@ fn preset_entry(name: &str) -> Option<&'static (&'static str, &'static str, &'st
 /// The record command of seat `seat` made from the seed of letter `letter` on
 /// `net` (S5-7).
 pub fn record_command(seat: usize, letter: char, net: mr_codec::api::Network) -> String {
-    unimplemented!()
+    let c = net.coin_type();
+    let net = match net {
+        mr_codec::api::Network::Main => "mainnet",
+        other => other.as_str(),
+    };
+    format!(
+        "[ \"$(wc -w < seed-{letter}.txt)\" -eq 24 ] && mnemonic convert --from phrase=- --to fingerprint,xpub --path \"m/270028'/{c}'/{seat}'\" --network {net} < seed-{letter}.txt | awk '/^fingerprint:/{{f=$2}} /^xpub:/{{x=$2}} END{{if(f==\"\"||x==\"\"){{exit 1}}; print \"[\" f \"/270028h/{c}h/{seat}h]\" x}}'"
+    )
 }
 
 /// The seed-letter table step 2 shows: mr's header line and its 16 lines
@@ -1781,17 +1788,41 @@ impl CreateModel {
 
     /// The "Make each seed" section (S5-6); `None` on a preset card.
     pub fn make_section(&self) -> Option<menu::seedpage::MakeSection> {
-        unimplemented!()
+        use menu::seedpage as sp;
+        if self.entry != Entry::BuildMyOwn {
+            return None;
+        }
+        let seeds = self
+            .build_seeds()
+            .into_iter()
+            .filter_map(|s| {
+                let l = self.letters.get(s)?;
+                Some(sp::MakeSeed {
+                    heading: format!("{} (letter {l})", self.seed_title(s)),
+                    pieces: sp::seed_pieces(l),
+                })
+            })
+            .collect();
+        Some(sp::MakeSection {
+            lead: sp::LEAD,
+            program: sp::program(),
+            seeds,
+        })
     }
 
     /// The signer line (S5-7), once on the page; `None` on a preset card.
     pub fn signer_line(&self) -> Option<&'static str> {
-        unimplemented!()
+        (self.entry == Entry::BuildMyOwn).then_some(menu::seedpage::SIGNER)
     }
 
     /// A seed block's word-list disclosure (S5-5); `None` for a seed not on the card.
     pub fn seed_words(&self, s: menu::seeds::SeedId) -> Option<menu::seedpage::SeedWords> {
-        unimplemented!()
+        let l = self.letters.get(s)?;
+        Some(menu::seedpage::SeedWords {
+            title: format!("Show letter {l}'s 128 words"),
+            flip: menu::seedpage::FLIP,
+            lines: menu::seedpage::words_lines(l),
+        })
     }
 
     /// The seat map: each seat's seed letter, comma-separated.
@@ -2988,6 +3019,12 @@ impl CreateModel {
                         .unwrap_or_default()
                 };
                 let path = line.as_deref().and_then(|l| seats::seat_path(l, s));
+                let record = if bmo {
+                    self.seat_letter(s)
+                        .map(|l| record_command(s, l, run::NETWORK))
+                } else {
+                    None
+                };
                 SeatBlock {
                     see_details: line.is_some() && path.is_none(),
                     line: fill(
@@ -3004,10 +3041,15 @@ impl CreateModel {
                     path,
                     key_spoken: fill(KEY_RECORD_SPOKEN, &[("<seat name>", &name)]),
                     spends: bmo.then(|| spends[s].clone()),
-                    record: None,
-                    record_spoken: None,
-                    record_lead: None,
-                    record_remedy: None,
+                    record: record.clone(),
+                    record_spoken: record
+                        .as_ref()
+                        .map(|_| format!("Copy the key record command for {name}")),
+                    record_lead: record.as_ref().map(|_| menu::seedpage::RLEAD),
+                    record_remedy: record
+                        .as_ref()
+                        .and(self.seat_letter(s))
+                        .map(|l| menu::seedpage::RREM.replace("<L>", &l.to_string())),
                 }
             })
             .collect()
