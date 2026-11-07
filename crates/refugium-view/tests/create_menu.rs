@@ -3944,6 +3944,38 @@ fn rv_refused_lock_dropped() {
     assert_eq!(ex.m.path_line(&unsynced), PathLine::Waiting(reason.clone()));
     let err = ex.m.begin_mint(&mut node).expect_err("Mint refused");
     assert_eq!(err.reason.as_deref(), Some(reason.as_str()));
+    // r2-m2: a Secondary heir's date at its earliest allowed day (today + 457)
+    // passes step 3; a day later it is under the floor, and Mint and the path
+    // call refuse with the Secondary heir date text, naming the new floor.
+    let mut ex = example();
+    let s = ex.m.paths(ex.vault)[3];
+    ex.m.set_nb_mode(s, NbMode::Date);
+    let first = i64::try_from(NOW / 86_400).unwrap() + 457;
+    ex.m.set_field(
+        s,
+        Field::NotBefore,
+        &refugium_view::create::menu::path::date_text(first),
+    );
+    assert_eq!(ex.m.field_refusal(s, Field::NotBefore), None);
+    ready(&mut ex.m);
+    let (mut node, _sc) = connected(324_700);
+    assert!(ex.m.refuges_gate().enabled);
+    assert!(ex.m.mint_gate(&node).enabled);
+    assert!(ex.m.path_call(&node).is_some());
+    ex.m.set_now(NOW + 86_400);
+    let reason = ex.m.refuges_gate().reason.expect("the step 3 reason");
+    assert_eq!(
+        reason,
+        "Spending path 4 of Vault: Enter a date as YYYY-MM-DD, from 2028-01-04 to 2038-01-19: a secondary heir's date is at least 455 days after Mint."
+    );
+    assert_eq!(
+        ex.m.mint_gate(&node).reason.as_deref(),
+        Some(reason.as_str())
+    );
+    assert!(ex.m.path_call(&node).is_none());
+    assert_eq!(ex.m.path_line(&node), PathLine::Waiting(reason.clone()));
+    let err = ex.m.begin_mint(&mut node).expect_err("Mint refused");
+    assert_eq!(err.reason.as_deref(), Some(reason.as_str()));
 }
 
 // ---- whole-diff s2: tests for the mutation survivors -------------------------------

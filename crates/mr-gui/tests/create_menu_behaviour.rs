@@ -159,8 +159,8 @@ fn s4_plane_on_screen() {
     let mut card = vec![
         m.path_row(p),
         "Refuge name".to_string(),
-        "Edit".into(),
-        "Remove".into(),
+        format!("Edit spending path 1 of {}", m.refuge_name(r)),
+        format!("Remove spending path 1 of {}", m.refuge_name(r)),
     ];
     card.push(m.add_path_label(r).into());
     card.push(m.remove_refuge_spoken(r));
@@ -575,6 +575,15 @@ fn all_labelled(app: &AppWindow, label: &str) -> Vec<ElementHandle> {
     v
 }
 
+/// Stepper `i`'s spoken "fewer" and "more" names (architect s4-close Q4).
+fn stepper_names(m: &CreateModel, p: PathId, i: usize) -> (&'static str, &'static str) {
+    match (m.path_kind(p) == Some(PathKind::Decaying), i) {
+        (true, 0) => ("Fewer keys at first", "More keys at first"),
+        (true, _) => ("Fewer keys after the wait", "More keys after the wait"),
+        (false, _) => ("Fewer keys", "More keys"),
+    }
+}
+
 /// Each stepper's "Fewer keys" / "More keys" is enabled exactly when the model's
 /// range allows it, and the path's row is the model's (S4-5 "Keys needed").
 fn steppers_match(app: &AppWindow, m: &CreateModel, p: PathId) {
@@ -587,20 +596,21 @@ fn steppers_match(app: &AppWindow, m: &CreateModel, p: PathId) {
         let a = m.path_keys_after(p);
         want.push((a > lo, a < hi));
     }
-    let fewer = all_labelled(app, "Fewer keys");
-    let more = all_labelled(app, "More keys");
-    assert_eq!((fewer.len(), more.len()), (want.len(), want.len()));
     for (i, (f, mo)) in want.into_iter().enumerate() {
-        assert_eq!(fewer[i].accessible_enabled(), Some(f), "Fewer keys {i}");
-        assert_eq!(more[i].accessible_enabled(), Some(mo), "More keys {i}");
+        let (fewer, more) = stepper_names(m, p, i);
+        let (fewer, more) = (all_labelled(app, fewer), all_labelled(app, more));
+        assert_eq!((fewer.len(), more.len()), (1, 1), "stepper {i}");
+        assert_eq!(fewer[0].accessible_enabled(), Some(f), "Fewer keys {i}");
+        assert_eq!(more[0].accessible_enabled(), Some(mo), "More keys {i}");
     }
     all_shown(app, &[m.path_row(p)]);
 }
 
 /// Press stepper `i`'s button on the screen and in the twin.
 fn step_keys(app: &AppWindow, m: &mut CreateModel, p: PathId, i: usize, more: bool) {
-    let label = if more { "More keys" } else { "Fewer keys" };
-    all_labelled(app, label)[i].invoke_accessible_default_action();
+    let (fewer, plus) = stepper_names(m, p, i);
+    let label = if more { plus } else { fewer };
+    all_labelled(app, label)[0].invoke_accessible_default_action();
     let cur = if i == 0 {
         m.path_keys(p)
     } else {
@@ -777,4 +787,221 @@ fn s2_editor_values_on_screen() {
         step_keys(&app, &mut m, ms, 0, more);
         steppers_match(&app, &m, ms);
     }
+}
+
+// ---- S4 close (FIX_w14s2_s4_close): spoken names (architect s4-close Q4) ----------
+
+/// Each path row's "Edit" and "Remove" is spoken "Edit spending path <j> of
+/// <refuge name>" and "Remove spending path <j> of <refuge name>", one button
+/// each, and no button is spoken a bare "Edit" or "Remove".
+#[test]
+fn s4c_path_buttons_spoken() {
+    let sc = script();
+    let app = open_bmo(&sc);
+    let b = app.global::<CreateBridge>();
+    let mut m = twin();
+    assert!(b.invoke_open_step(2));
+    assert!(m.open_step(2));
+    let hid = b.invoke_add_person();
+    let h = m.add_person();
+    b.invoke_tick_role(hid, 2, true);
+    m.tick_role(h, Role::Heir, true);
+    assert!(b.invoke_open_step(3));
+    assert!(m.open_step(3));
+    b.invoke_press_offer(0);
+    let r1 = m.offer_press(Offer::Everyday).unwrap();
+    b.invoke_press_offer(1);
+    let r2 = m.offer_press(Offer::M1).unwrap();
+    // A second path in the first refuge: Alice's Emergency key.
+    click(&app, m.add_path_label(r1), 0);
+    m.open_picker(r1);
+    let a = m.people()[0];
+    click(&app, &m.person_title(a), 0);
+    m.picker_tick(a, true);
+    click(&app, PathKind::Emergency.label(), 0);
+    m.picker_choose(PathKind::Emergency);
+    click(&app, "Add this path", 0);
+    let e = m.picker_add().unwrap();
+    assert_eq!(m.paths(r1).len(), 2);
+    for (r, n) in [(r1, 2), (r2, 1)] {
+        for j in 1..=n {
+            for verb in ["Edit", "Remove"] {
+                let name = format!("{verb} spending path {j} of {}", m.refuge_name(r));
+                assert_eq!(
+                    by_role(&app, &name, AccessibleRole::Button).len(),
+                    1,
+                    "{name}"
+                );
+            }
+        }
+    }
+    assert!(!has_label(&app, "Edit"), "a bare \"Edit\" is spoken");
+    assert!(!has_label(&app, "Remove"), "a bare \"Remove\" is spoken");
+    // Each name is its own path's button: removing path 2 of the first refuge
+    // removes that path.
+    let name = format!("Remove spending path 2 of {}", m.refuge_name(r1));
+    by_role(&app, &name, AccessibleRole::Button)[0].invoke_accessible_default_action();
+    m.remove_path(e);
+    assert_eq!(m.paths(r1).len(), 1);
+    assert!(by_role(&app, &name, AccessibleRole::Button).is_empty());
+}
+
+/// A Decaying multisig's two steppers are spoken "Fewer keys at first" /
+/// "More keys at first" and "Fewer keys after the wait" / "More keys after
+/// the wait", one button each; a Multisig's stepper keeps "Fewer keys" /
+/// "More keys".
+#[test]
+fn s4c_stepper_buttons_spoken() {
+    let sc = script();
+    let app = open_bmo(&sc);
+    let b = app.global::<CreateBridge>();
+    let mut m = twin();
+    assert!(b.invoke_open_step(2));
+    assert!(m.open_step(2));
+    for _ in 0..2 {
+        let id = b.invoke_add_person();
+        let h = m.add_person();
+        b.invoke_tick_role(id, 2, true);
+        m.tick_role(h, Role::Heir, true);
+    }
+    assert!(b.invoke_open_step(3));
+    assert!(m.open_step(3));
+    // A Decaying multisig of all three people, in a Vault.
+    click(&app, menu::ADD_REFUGE_HERE, 2);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    click(&app, menu::ADD_FIRST_PATH, 0);
+    m.open_picker(v);
+    for id in m.people() {
+        click(&app, &m.person_title(id), 0);
+        m.picker_tick(id, true);
+    }
+    click(&app, PathKind::Decaying.label(), 0);
+    m.picker_choose(PathKind::Decaying);
+    click(&app, "Add this path", 0);
+    let d = m.picker_add().unwrap();
+    b.invoke_open_path_editor(1, 1);
+    m.open_editor(d);
+    for name in [
+        "Fewer keys at first",
+        "More keys at first",
+        "Fewer keys after the wait",
+        "More keys after the wait",
+    ] {
+        assert_eq!(
+            by_role(&app, name, AccessibleRole::Button).len(),
+            1,
+            "{name}"
+        );
+    }
+    assert!(
+        !has_label(&app, "Fewer keys"),
+        "a bare \"Fewer keys\" is spoken"
+    );
+    assert!(
+        !has_label(&app, "More keys"),
+        "a bare \"More keys\" is spoken"
+    );
+    // "More keys at first" is the first stepper's button.
+    let k = m.path_keys(d);
+    by_role(&app, "More keys at first", AccessibleRole::Button)[0]
+        .invoke_accessible_default_action();
+    m.set_path_keys(d, k + 1);
+    assert_eq!(m.path_keys(d), k + 1);
+    all_shown(&app, &[m.path_row(d)]);
+    // A Multisig of two people, in a second Vault: "Fewer keys" / "More keys".
+    click(&app, "Done", 0);
+    m.close_editor();
+    click(&app, menu::ADD_REFUGE_HERE, 2);
+    let v2 = m.add_refuge(Band::Vault).unwrap();
+    click(&app, menu::ADD_FIRST_PATH, 0);
+    m.open_picker(v2);
+    for id in m.people().into_iter().take(2) {
+        click(&app, &m.person_title(id), 0);
+        m.picker_tick(id, true);
+    }
+    click(&app, PathKind::Multisig.label(), 0);
+    m.picker_choose(PathKind::Multisig);
+    click(&app, "Add this path", 0);
+    let ms = m.picker_add().unwrap();
+    b.invoke_open_path_editor(2, 1);
+    m.open_editor(ms);
+    for name in ["Fewer keys", "More keys"] {
+        assert_eq!(
+            by_role(&app, name, AccessibleRole::Button).len(),
+            1,
+            "{name}"
+        );
+    }
+    assert!(!has_label(&app, "Fewer keys at first"));
+}
+
+// ---- S4 close (FIX_w14s2_s4_close item 8): Build my own's bar primary --------
+
+/// Seat @0's key record (the same record as create_round_behaviour.rs's `REC0`).
+const REC0: &str = "@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
+
+/// Alice's Everyday refuge, step 4 filled, step 5 (Check and mint) open with
+/// Mint enabled.
+fn bmo_ready_at_step5(app: &AppWindow) {
+    one_seed_state(app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(4));
+    settle(app);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_set_sibling(true);
+    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
+    for w in words {
+        b.invoke_toggle_first_word(w.letter);
+    }
+    assert!(b.invoke_open_step(5));
+    settle(app);
+    assert!(b.get_mint_enabled(), "{}", b.get_mint_reason());
+}
+
+/// The one button labelled `label`, lowest on the page (the action bar's).
+fn bar_button(app: &AppWindow, label: &str) -> ElementHandle {
+    let v: Vec<ElementHandle> = all_labelled(app, label)
+        .into_iter()
+        .filter(|e| e.accessible_role() == Some(AccessibleRole::Button))
+        .collect();
+    v.last()
+        .cloned()
+        .unwrap_or_else(|| panic!("no button {label:?}"))
+}
+
+/// Build my own's step 5 bar primary is "Mint" and mints: pressing it on
+/// screen makes a Mint job (S4 spec: step 5's Mint acts as today's step 4).
+#[test]
+fn s4c_bmo_step5_mint_button_mints() {
+    let sc = script();
+    let app = open_bmo(&sc);
+    bmo_ready_at_step5(&app);
+    let b = app.global::<CreateBridge>();
+    let jobs = sc.made_jobs().len();
+    bar_button(&app, "Mint").invoke_accessible_default_action();
+    settle(&app);
+    assert_eq!(sc.made_jobs().len(), jobs + 1, "no job");
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+}
+
+/// Build my own's step 6 bar primary is "Save as text file…" and opens the
+/// save dialog (S4 spec: step 6's Save acts as today's step 5); it makes no
+/// job.
+#[test]
+fn s4c_bmo_step6_save_opens_save() {
+    let sc = script();
+    let app = open_bmo(&sc);
+    bmo_ready_at_step5(&app);
+    let b = app.global::<CreateBridge>();
+    // Minted through the bridge, so this row does not lean on the step 5 row.
+    b.invoke_mint();
+    settle(&app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    assert!(b.invoke_open_step(6));
+    settle(&app);
+    let jobs = sc.made_jobs().len();
+    bar_button(&app, refugium_view::create::SAVE_LABEL).invoke_accessible_default_action();
+    settle(&app);
+    assert_eq!(sc.made_jobs().len(), jobs, "Save made a job");
+    assert!(b.get_save_open(), "the save dialog did not open");
 }

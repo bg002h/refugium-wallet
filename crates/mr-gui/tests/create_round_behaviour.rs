@@ -49,9 +49,14 @@ fn script() -> ScriptedCore {
     sc
 }
 
-fn app_with(sc: &ScriptedCore) -> AppWindow {
+/// Slint's testing backend, once per test binary.
+fn init() {
     static INIT: std::sync::Once = std::sync::Once::new();
     INIT.call_once(i_slint_backend_testing::init_integration_test_with_system_time);
+}
+
+fn app_with(sc: &ScriptedCore) -> AppWindow {
+    init();
     let app = AppWindow::new().unwrap();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
@@ -2855,4 +2860,135 @@ fn create_step4_order_on_screen() {
         other => failures.push(format!("Mint: {:?}", other.map(|m| m.accessible_enabled()))),
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+// ---- S4 close (FIX_w14s2_s4_close): Create's wall clock, `CreateHandle::set_clock` ----------
+
+/// A wall clock the row moves.
+struct MovedClock(std::sync::atomic::AtomicU64);
+
+impl Clock for MovedClock {
+    fn now(&self) -> u64 {
+        self.0.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+/// Build my own over `clock`, at step 5 with Mint enabled: Alice's Everyday
+/// path with Not before the date of tomorrow (by `clock`), its seat's key
+/// entered and step 4's ticks given.
+fn bmo_at_step5(sc: &ScriptedCore, clock: &std::sync::Arc<MovedClock>) -> AppWindow {
+    use refugium_view::create::menu::{self, Offer, path};
+    init();
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    let installed = shell::install_round(
+        &app,
+        fixtures::profiles(),
+        Box::new(sc.factory()),
+        Rc::new(InstantClock::new()),
+    );
+    installed.create.set_clock(clock.clone());
+    std::mem::forget(installed);
+    app.show().unwrap();
+    shell::start_up_connect(&app);
+    settle(&app);
+    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    let b = app.global::<CreateBridge>();
+    b.invoke_choose_preset(menu::BMO_CARD.into());
+    let mut m = create::CreateModel::new();
+    assert!(m.choose_build_my_own());
+    assert!(b.invoke_open_step(3));
+    assert!(m.open_step(3));
+    b.invoke_press_offer(0);
+    let r = m.offer_press(Offer::Everyday).unwrap();
+    let p = i32::try_from(m.paths(r)[0].0).unwrap();
+    let tomorrow = i64::try_from(clock.now() / 86_400).unwrap() + 1;
+    b.invoke_set_nb_on(p, true);
+    b.invoke_set_nb_mode(p, 1);
+    b.invoke_set_path_field(p, 2, path::date_text(tomorrow).into());
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_set_sibling(true);
+    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
+    for w in words {
+        b.invoke_toggle_first_word(w.letter);
+    }
+    assert!(b.invoke_open_step(5));
+    settle(&app);
+    assert!(b.get_mint_enabled(), "{}", b.get_mint_reason());
+    app
+}
+
+/// Step 3's gate reason once Alice's Everyday Not before date is today.
+const DATE_GONE: &str = "Spending path 1 of Everyday: Enter a date as YYYY-MM-DD, after today and no later than 2038-01-19.";
+
+/// choices15 / r2 I-1 (S4-9 "Step 3's gate at steps 4 and 5"): the clock
+/// moves a day while step 5 is open and nothing redraws; Mint reads the
+/// clock first, so it refuses with step 3's reason and makes no Mint job.
+#[test]
+fn s4c_mint_reads_the_clock() {
+    let sc = script();
+    let clock = std::sync::Arc::new(MovedClock(now().into()));
+    let app = bmo_at_step5(&sc, &clock);
+    let b = app.global::<CreateBridge>();
+    let jobs = sc.made_jobs().len();
+    clock
+        .0
+        .fetch_add(86_400, std::sync::atomic::Ordering::SeqCst);
+    // Mint, the step 5 bar's button on screen.
+    press(&app, "Mint");
+    settle(&app);
+    assert_eq!(
+        sc.made_jobs().len(),
+        jobs,
+        "Mint made a job: {}",
+        b.get_job_text()
+    );
+    assert!(!b.get_minted());
+    assert!(!b.get_mint_enabled());
+    assert_eq!(b.get_mint_reason().as_str(), DATE_GONE);
+}
+
+/// choices15 (refresh half): the clock moves a day while step 5 is open, and
+/// a redraw (step 5 opened again) reads it: Mint is disabled with step 3's
+/// reason before any press.
+#[test]
+fn s4c_redraw_reads_the_clock() {
+    let sc = script();
+    let clock = std::sync::Arc::new(MovedClock(now().into()));
+    let app = bmo_at_step5(&sc, &clock);
+    let b = app.global::<CreateBridge>();
+    clock
+        .0
+        .fetch_add(86_400, std::sync::atomic::Ordering::SeqCst);
+    assert!(b.invoke_open_step(5));
+    assert!(!b.get_mint_enabled());
+    assert_eq!(b.get_mint_reason().as_str(), DATE_GONE);
+}
+
+/// Guided's step 5 bar primary is still "Save as text file…" and opens the
+/// save dialog (item 8 keys Save on the mode's Save step); it makes no job.
+#[test]
+fn s4c_guided_step5_primary_opens_save() {
+    let sc = script();
+    let app = minted(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(5));
+    settle(&app);
+    let mut saves: Vec<ElementHandle> =
+        ElementHandle::find_by_accessible_label(&app, create::SAVE_LABEL)
+            .filter(|e| e.accessible_role() == Some(AccessibleRole::Button))
+            .collect();
+    saves.sort_by(|x, y| x.absolute_position().y.total_cmp(&y.absolute_position().y));
+    let jobs = sc.made_jobs().len();
+    // The lowest is the action bar's.
+    saves
+        .last()
+        .expect("a Save button")
+        .invoke_accessible_default_action();
+    settle(&app);
+    assert_eq!(sc.made_jobs().len(), jobs, "Save made a job");
+    assert!(b.get_save_open(), "the save dialog did not open");
 }
