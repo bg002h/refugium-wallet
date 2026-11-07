@@ -378,7 +378,7 @@ and every Preset-entry test (`create_page_heads`, `create_action_bar` keep "Plat
 
 ### G7: mr-gui (S6-1 to S6-7 drawn)
 
-- `s6_kit_page_on_screen`. As S6-11. Plan legs (each a sentence S6-6/S6-7/S6-2 decides): (a) the closing line
+- `s6_kit_page_on_screen`. As S6-11. Plan legs (each a sentence S6-6/S6-7/S6-2 decides): Order inside the row: first assert the title "Backup kits" is shown, then find (do not press) the first card's "Save this kit's notes" button by its accessible label, then legs (a) to (e). (The RED fails at that find.) (a) the closing line
   is drawn on step 6 under the "Create ends here" note and above "Saved to <path>."; (b) after a whole-file
   save through the dialog, step 6's bar button and step 5's "Keep a copy" button are found by the accessible
   label "Saved. Save again…"; (c) after one kit's save, exactly one button is found by the label "Saved. Save
