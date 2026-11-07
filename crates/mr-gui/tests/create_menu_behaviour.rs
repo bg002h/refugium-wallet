@@ -490,6 +490,53 @@ fn seeds_drawn(app: &AppWindow, m: &CreateModel, node: &Node) {
     all_shown(app, &want);
 }
 
+/// Two seeds on step 4: the Creator's (Everyday) and Heir 1's (a Secondary heir
+/// path in the Vault); the app and its twin model both at step 4.
+fn two_seeds(app: &AppWindow, m: &mut CreateModel) {
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(2));
+    assert!(m.open_step(2));
+    click(app, menu::ADD_PERSON, 0);
+    let h = m.add_person();
+    role_box(app, Role::Heir, 1).invoke_accessible_default_action();
+    m.tick_role(h, Role::Heir, true);
+    assert!(b.invoke_open_step(3));
+    assert!(m.open_step(3));
+    b.invoke_press_offer(0);
+    m.offer_press(Offer::Everyday).unwrap();
+    click(app, menu::ADD_REFUGE_HERE, 2);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    click(app, menu::ADD_FIRST_PATH, 0);
+    m.open_picker(v);
+    click(app, &m.person_title(h), 0);
+    m.picker_tick(h, true);
+    click(app, PathKind::SecondaryHeir.label(), 0);
+    m.picker_choose(PathKind::SecondaryHeir);
+    click(app, "Add this path", 0);
+    m.picker_add().unwrap();
+    assert!(b.invoke_open_step(4));
+    assert!(m.open_step(4));
+}
+
+/// Step 4's four parts (S5-1) drawn in order, with the intro and the explanation (S5-2).
+fn parts_drawn(app: &AppWindow, m: &CreateModel) {
+    let page = m
+        .step4_page()
+        .expect("a Build my own card has the S5 parts");
+    let mut texts: Vec<String> = vec![page.intro.to_owned()];
+    texts.extend(page.headings.iter().map(|h| (*h).to_owned()));
+    texts.extend(page.explanation.paragraphs.iter().map(|p| (*p).to_owned()));
+    texts.extend(page.explanation.refuges.iter().cloned());
+    texts.push(page.explanation.closing.to_owned());
+    all_shown(app, &texts);
+    let tops: Vec<f32> = page.headings.iter().map(|h| top(app, h)).collect();
+    assert!(tops.windows(2).all(|w| w[0] < w[1]), "parts out of order");
+    // The explanation sits under the first heading, the seed blocks under the second.
+    let seeds: Vec<String> = m.build_seeds().iter().map(|s| m.seed_title(*s)).collect();
+    assert!(top(app, &seeds[0]) > tops[1] && top(app, &seeds[0]) < tops[2]);
+    assert!(top(app, &page.explanation.closing) < tops[1]);
+}
+
 #[test]
 fn s4p_seeds_on_screen() {
     let sc = script();
@@ -500,35 +547,159 @@ fn s4p_seeds_on_screen() {
         std::path::PathBuf::from("/nonexistent/.cookie"),
     );
     let mut m = twin();
-    // Two seeds: the Creator's (Everyday) and Heir 1's (a Secondary heir path in the Vault).
-    assert!(b.invoke_open_step(2));
-    assert!(m.open_step(2));
-    click(&app, menu::ADD_PERSON, 0);
-    let h = m.add_person();
-    role_box(&app, Role::Heir, 1).invoke_accessible_default_action();
-    m.tick_role(h, Role::Heir, true);
-    assert!(b.invoke_open_step(3));
-    assert!(m.open_step(3));
-    b.invoke_press_offer(0);
-    m.offer_press(Offer::Everyday).unwrap();
-    click(&app, menu::ADD_REFUGE_HERE, 2);
-    let v = m.add_refuge(Band::Vault).unwrap();
-    click(&app, menu::ADD_FIRST_PATH, 0);
-    m.open_picker(v);
-    click(&app, &m.person_title(h), 0);
-    m.picker_tick(h, true);
-    click(&app, PathKind::SecondaryHeir.label(), 0);
-    m.picker_choose(PathKind::SecondaryHeir);
-    click(&app, "Add this path", 0);
-    m.picker_add().unwrap();
-    assert!(b.invoke_open_step(4));
-    assert!(m.open_step(4));
+    two_seeds(&app, &mut m);
     let seeds = m.build_seeds();
     assert_eq!(seeds.len(), 2);
+    parts_drawn(&app, &m);
     seeds_drawn(&app, &m, &node);
     // The second block's "C" pressed: Heir 1's seed is C, so the first block's C is disabled.
     by_role(&app, "C", AccessibleRole::Tab)[1].invoke_accessible_default_action();
     assert!(m.set_seed_letter(seeds[1], 'C'));
+    seeds_drawn(&app, &m, &node);
+    let _ = b;
+}
+
+#[derive(Clone, Default)]
+struct Clip {
+    sets: Rc<std::cell::RefCell<Vec<(&'static str, String)>>>,
+}
+
+impl mr_gui::clipboard::Clipboard for Clip {
+    fn text(&self) -> Option<String> {
+        self.sets.borrow().last().map(|(_, t)| t.clone())
+    }
+    fn set_text(&self, text: &str) {
+        self.sets.borrow_mut().push(("set_text", text.to_owned()));
+    }
+    fn set_text_excluded(&self, text: &str) {
+        self.sets
+            .borrow_mut()
+            .push(("set_text_excluded", text.to_owned()));
+    }
+    fn clear(&self) {}
+}
+
+/// Press the Copy button spoken `spoken` and check the clipboard got `line` by `set_text`.
+fn copied(app: &AppWindow, clip: &Clip, spoken: &str, line: &str) {
+    assert_eq!(count(app, spoken), 1, "one Copy button spoken {spoken:?}");
+    click(app, spoken, 0);
+    assert_eq!(
+        clip.sets.borrow().last(),
+        Some(&("set_text", line.to_owned())),
+        "{spoken}"
+    );
+}
+
+#[test]
+fn s5_seeds_page_on_screen() {
+    use refugium_view::create::menu::seedpage::Piece;
+    let sc = script();
+    let app = open_bmo(&sc);
+    let clip = Clip::default();
+    mr_gui::round_fields::install(&app, Rc::new(clip.clone()));
+    let node = Node::new(
+        Network::signet(),
+        std::path::PathBuf::from("/nonexistent/.cookie"),
+    );
+    let mut m = twin();
+    two_seeds(&app, &mut m);
+    parts_drawn(&app, &m);
+    // "Make each seed": the lead once, the program text once, each seed's heading and pieces.
+    let sec = m.make_section().unwrap();
+    assert_eq!(count(&app, sec.lead), 1);
+    let mut lines: Vec<(String, String)> = Vec::new();
+    let mut all: Vec<&Piece> = sec.program.iter().collect();
+    for s in &sec.seeds {
+        assert_eq!(count(&app, &s.heading), 1);
+        all.extend(s.pieces.iter());
+    }
+    for p in all {
+        match p {
+            Piece::Text(t) => assert!(has_label(&app, t), "no text {t:?}"),
+            Piece::Command(c) => {
+                assert!(has_label(&app, &c.text), "no command {:?}", c.text);
+                lines.push((c.spoken.clone(), c.text.clone()));
+            }
+        }
+    }
+    // The signer line once, above the first seat block; each seat's record command.
+    let signer = m.signer_line().unwrap();
+    assert_eq!(count(&app, signer), 1);
+    let blocks = m.seat_blocks(&node);
+    assert!(top(&app, signer) < top(&app, &blocks[0].line));
+    for b in &blocks {
+        let (rec, spoken) = (b.record.clone().unwrap(), b.record_spoken.clone().unwrap());
+        assert!(has_label(&app, &rec), "no record {rec:?}");
+        assert!(has_label(&app, b.record_lead.unwrap()));
+        assert!(has_label(&app, b.record_remedy.as_ref().unwrap()));
+        lines.push((spoken, rec));
+    }
+    // Every Copy puts exactly its line on the clipboard by set_text.
+    for (spoken, line) in &lines {
+        copied(&app, &clip, spoken, line);
+    }
+    assert!(clip.sets.borrow().iter().all(|(m, _)| *m == "set_text"));
+    // A preset card draws none of it.
+    let preset = open_bmo(&sc);
+    preset
+        .global::<CreateBridge>()
+        .invoke_choose_preset("owner-heir".into());
+    for n in 1..=6 {
+        let _ = preset.global::<CreateBridge>().invoke_open_step(n);
+        for t in [
+            sec.lead,
+            signer,
+            "Letters and key order",
+            "Make each seed",
+            "Each seat's key",
+        ] {
+            assert!(!has_label(&preset, t), "step {n} draws {t:?}");
+        }
+    }
+}
+
+#[test]
+fn s5p_seed_block_on_screen() {
+    let sc = script();
+    let app = open_bmo(&sc);
+    let node = Node::new(
+        Network::signet(),
+        std::path::PathBuf::from("/nonexistent/.cookie"),
+    );
+    let mut m = twin();
+    two_seeds(&app, &mut m);
+    let seeds = m.build_seeds();
+    let words: Vec<String> = seeds
+        .iter()
+        .map(|s| m.seed_words(*s).unwrap().title)
+        .collect();
+    all_shown(&app, &words);
+    let titles: Vec<String> = seeds.iter().map(|s| m.seed_title(*s)).collect();
+    // Each block, in order: title, Letter, pills, help, the words disclosure.
+    for (i, s) in seeds.iter().enumerate() {
+        assert_eq!(count(&app, &words[i]), 1);
+        let w = m.seed_words(*s).unwrap();
+        // Closed at first: the flip text and the lines are not drawn.
+        assert!(!has_label(&app, w.flip), "open at first");
+        assert!(!has_label(&app, &w.lines[0]));
+        assert!(top(&app, &titles[i]) < top(&app, &words[i]));
+    }
+    // The letter table once, under the first block, after its disclosure.
+    assert_eq!(count(&app, "Show the letter table"), 1);
+    assert!(top(&app, &words[0]) < top(&app, "Show the letter table"));
+    assert!(top(&app, "Show the letter table") < top(&app, &titles[1]));
+    // Open: the flip text and 128 lines; a letter change redraws it, still open.
+    click(&app, &words[0], 0);
+    let w = m.seed_words(seeds[0]).unwrap();
+    assert!(has_label(&app, w.flip));
+    assert_eq!(w.lines.len(), 128);
+    all_shown(&app, &w.lines);
+    by_role(&app, "C", AccessibleRole::Tab)[0].invoke_accessible_default_action();
+    assert!(m.set_seed_letter(seeds[0], 'C'));
+    let w = m.seed_words(seeds[0]).unwrap();
+    assert_eq!(w.title, "Show letter C's 128 words");
+    assert!(has_label(&app, w.flip));
+    all_shown(&app, &w.lines);
     seeds_drawn(&app, &m, &node);
 }
 
