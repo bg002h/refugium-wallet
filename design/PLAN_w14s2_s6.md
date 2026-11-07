@@ -209,6 +209,8 @@ DISP s6-plan-r1-m6 parked the S6 build (deferred-minor, review-s6-plan-r1.md)
 DISP s6-plan-r1-m7 parked the S6 build (deferred-minor, review-s6-plan-r1.md)
 DISP s6-plan-r1-n1 parked the S6 build (deferred-minor, review-s6-plan-r1.md)
 DISP s6-plan-r1-n2 parked the S6 build (deferred-minor, review-s6-plan-r1.md)
+DISP s6-plan-r2-m1 parked the S6 build (deferred-minor, review-s6-plan-r2.md)
+DISP s6-plan-r2-m2 parked the S6 build (deferred-minor, review-s6-plan-r2.md)
 DISP s6-no-card-line-executor-kit closed GREEN G2 (filed by S0 F1)
 
 **S6-W6** (new, for the coordinator's WORDING_REVIEW list): step 5's "Keep a copy" text on Build my own ends

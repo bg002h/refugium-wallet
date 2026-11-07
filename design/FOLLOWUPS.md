@@ -3067,3 +3067,19 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S6 build
 - Source: design/agent-reports/review-s6-plan-r1.md N-2
 - Owed: N-2 [pre-existing] E3's check is not printed: `git show 8b0d8d16:design/SPEC_w14s2_s4_create.md | sed -n 725p` (ran: prints the anchor line).
+
+## s6-plan-r2-m1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r2.md M-1
+- Owed: M-1 [4232457] Gates "Modes" list does not name `s0`; the fold record says it does Where: PLAN_w14s2_s6.md:456-458 ("Modes: `static` ..., `build` ..., `red <group>` ..., `green` (everything)"). The commit message and fold-s6-plan-r1.md say the Gates modes list was updated; only the S0 row (:73), the gate header and usage were. Fails closed (the S0 row names the mode and the gate prints usage). Fix: after "`static` (parts 1 to 3), " insert "`s0` (parts 1 to 3 with the post-S0 checks E1 to E9, F1, T1: S0's gate), ".
+
+## s6-plan-r2-m2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r2.md M-2
+- Owed: M-2 [4232457] G0 "F-M01 built without m15d's call" contradicts the plan's own definition of F-M01 Where: :280-281 against :140 ("F-M01 is `m15d()` (S5's) minted"). Only way to build it is a local copy of m15d()'s body minus the one line (m15d is shared; I did exactly that and it works). The row should say so. Fails closed (the row fails to build or the plant passes visibly). Fix: replace "F-M01 built without m15d's `set_person_heir_card` call" by "F-M01 built from a local copy of `m15d()`'s body without its `set_person_heir_card` call".
