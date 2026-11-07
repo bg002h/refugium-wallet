@@ -2963,3 +2963,27 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S5 build
 - Source: design/agent-reports/review-w14s2-s5-plan-r3.md N-2
 - Owed: Plan "Who builds it" still says "off `/tmp`"; same item as s5-plan-r1-n1 and closes with it.
+
+## tempfix-wd-m1-only-untested
+
+- Tier: mr-gui launcher tests (Windows)
+- Status: deferred-minor
+- Owning phase: none (ownerless test-hygiene residue; batch at end)
+- Source: design/agent-reports/whole-diff-directfix-temp-race.md M1
+- Owed: the `only` check of the real-Temp name filter is untested (forcing it true survives); add rows `Temp\ccAbC123\f` and `Temp\refugium-shapes-1-2.txt\f` to `guard_still_flags_a_launcher_write_in_the_real_folders` and raise its expected count from 5 to 7, with a RED row on the forced-true mutant.
+
+## tempfix-wd-m2-rustc-subtree
+
+- Tier: mr-gui launcher tests (Windows)
+- Status: deferred-minor
+- Owning phase: none (ownerless test-hygiene residue; batch at end)
+- Source: design/agent-reports/whole-diff-directfix-temp-race.md M2
+- Owed: the `rustc`+6 match ignores every path beneath that directory; narrow it to the directory itself if a launcher write there ever becomes plausible.
+
+## tempfix-wd-m3-case-sensitive
+
+- Tier: mr-gui launcher tests (Windows)
+- Status: deferred-minor
+- Owning phase: none (ownerless test-hygiene residue; batch at end)
+- Source: design/agent-reports/whole-diff-directfix-temp-race.md M3
+- Owed: the name filter is case-sensitive, so an upper-case `CC...` writer is flagged (fails safe); make it case-insensitive only if such a writer is seen.
