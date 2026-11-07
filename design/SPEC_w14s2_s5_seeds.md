@@ -1,8 +1,8 @@
 # SPEC W-14 Stage 2 S5: seeds and letters (Create step 4, Build my own)
 
 Status: draft 1 for review (spec round 1). Branch `spec/w14s2-s5`, base origin/main
-b2f44ff. Points the walk notes leave open are STOPs (§S5-14), each with the text this
-draft carries marked PROVISIONAL and its STOP number. The S5 architect's four answers
+b2f44ff. Points the walk notes left open were STOPs (§S5-14); the STOPs architect
+(coordinator `agent-reports/s5-architect-stops.md`) closed them. The S5 architect's four answers
 (coordinator `agent-reports/s5-architect.md`, Q-A to Q-D) are folded in and bind; two
 of them change walk rulings (Q11's warning becomes a refusal; U5 leaves S5), and the
 errata (§S5-11) say so.
@@ -59,8 +59,8 @@ this order, each a section with a heading (field label role):
 1. **"Letters and key order"**: the explanation (§S5-2).
 2. **"Your seeds"**: one block per seed (§S5-3, §S5-4, §S5-5).
 3. **"Make each seed"**: per seed, the commands that make it (§S5-6).
-4. **"Each seat's key"**: today's seat blocks, with the record command added to each
-   (§S5-7).
+4. **"Each seat's key"**: the Coldcard line once, then today's seat blocks, with the
+   record command added to each (§S5-7).
 
 The text under step 4's title (body role), drafted: "Here you make every seed this card
 needs, on this computer, and bring each seat's public key back to this page. Refugium
@@ -70,7 +70,7 @@ Step 4 has no gate of its own (today's rule, at design/SPEC_w14s2_s4_create.md:1
 
 ## S5-2 The explanation (Q3b; s5-direction pt 6)
 
-Shown always, not behind a disclosure (PROVISIONAL, STOP-5). Body role. Three paragraphs,
+Shown always, not behind a disclosure (STOP-5, closed). Body role. Three paragraphs,
 then one line per refuge, then a closing paragraph.
 
 1. "Each seed has a letter, A to P. The letter is the block of 128 words in the English
@@ -257,6 +257,13 @@ prints `24` after the last word is added. A file of 22 words makes `final-word` 
 
 ## S5-7 Each seat's key
 
+**The Coldcard line** (walk Q13, W45; STOP-4): under the section's heading, before the
+first seat block, one line (hint role), shown once on the page: "This version signs with
+a Coldcard only, and the Coldcard needs EDGE firmware: 6.6.1X on a Mk4 or Mk5, or 6.6.1QX
+on a Q, or later. Refugium cannot read the firmware, and a Coldcard without it fails only
+when it signs." Once, because Coldcard is the only v1 signer (at design/SPEC_ui_refugium_wallet.md:1958 "Coldcard is the only signer in v1"),
+so every seat is a Coldcard seat; the GUI asks no signer.
+
 Today's seat blocks (S4-7 part 2 and 3: first line, Spends line, key field, path line,
 Show details, other-cards tick) stay. Each block adds, under its path line:
 
@@ -271,11 +278,6 @@ Show details, other-cards tick) stay. Each block adds, under its path line:
    `[4fcfb6de/270028h/1h/0h]tpubDD17qLHG9tqnMaXaZEfmszPX4VstTH4mfQxQ6u93K9Aj7XsAdVa8mJgZHAGqce7iwZPWek4SUzhq7AjQi9GtU26jeoZnDSsqYigtNRSY4qi`
    (row S5-C06), the form the key field takes today. A file whose last word fails the
    checksum prints nothing and exits 1 (row S5-C07).
-2. **The Coldcard line** (walk Q13), hint role (drafted): "If this seat's signer is a
-   Coldcard, it needs EDGE firmware: Mk4 6.6.1X or Q 6.6.1QX, or later (W45). Refugium
-   cannot read the firmware, and a Coldcard without it fails only when it signs."
-   STOP-4 (PROVISIONAL): the GUI does not know any seat's signer, so this draft shows the
-   line on every seat block; the ruling says "on Coldcard seats".
 
 A BitBox02 seat gets no line of its own: BitBox02's multisig is sorted (architect Q-B).
 
@@ -518,7 +520,7 @@ other branches; their folds are FOLLOWUPS lines (§S5-13 item 5).
 | s5_letter_help | §S5-4: the new help text |
 | s5_block_disclosure | §S5-5: closed at first; open shows the 7-flip text and 128 lines `0000000 avoid` … `1111111 cable` for B; a letter change redraws it |
 | s5_make_commands | §S5-6: each command line, with `<n>` put in, per seed in order; the lead text |
-| s5_record_command | §S5-7: the record command per seat with `<i>` and `<n>`; the Coldcard line on every seat (STOP-4) |
+| s5_record_command | §S5-7: the record command per seat with `<i>` and `<n>`; the Coldcard line once, above the first seat block, and in no seat block (STOP-4) |
 | s5_sorted_shape | §S5-8: sorted only for one path, Multisig, 2 ≤ n ≤ 15, no lock; n = 16 stays `multi`; a second path or a lock unsorts it; Decaying never sorted |
 | mr-gui s5_seeds_page_on_screen | §S5-1 to §S5-7 drawn; the disclosure opens; each Copy button copies its command |
 
@@ -543,20 +545,21 @@ other branches; their folds are FOLLOWUPS lines (§S5-13 item 5).
 
 ## S5-14 STOPs
 
-Each STOP: question, options, recommendation (what this draft carries, PROVISIONAL).
+Every STOP is closed (coordinator `agent-reports/s5-architect-stops.md`).
 
-- **STOP-1 (final word).** Staging S5 and the 11-07 follow-up say the GUI shows each
-  seed's final word, yet the GUI takes no seed words. Options: (a) the GUI prints the
-  `mnemonic final-word` command and the 3-flip pick (the W-14 note's S2 rule); (b) a
-  words-in field (against s5-direction pt 5). Recommendation (a), drafted in §S5-6.
+- **STOP-1 (final word): (a).** The page shows each seed's final word the one way a GUI
+  that takes no seed words can: §S5-6 step 2 prints `mnemonic final-word`, run on this
+  computer (Q12), which lists the 8 words, and the 3 flips pick one. A words-in field
+  would put seed words in the GUI (s5-direction pt 5 and its 11-07 follow-up). The final
+  word inside Refugium's own window is the Offline Sitting's S2 screen (W-14 stage 4).
 - **STOP-2** is closed by architect Q-D (a shared letter is refused, §S5-4).
-- **STOP-3 (scope).** S5 changes only the Build my own entry's step 4; the preset entry
-  keeps today's letters and first-word ticks (frozen presets). Confirm.
-- **STOP-4 (Coldcard seats).** The GUI does not know a seat's signer. Options: (a) the
-  conditional line on every seat (this draft); (b) a signer pick per seat (new input);
-  (c) one line for the page. Recommendation (a) (least work, no new input).
-- **STOP-5 (explanation placement).** Always shown (this draft) or behind a disclosure.
-  Recommendation: always shown (pt 6 "clearly explained").
+- **STOP-3 (scope): confirmed.** S5 changes only the Build my own entry's step 4; the
+  preset entry keeps today's letters and first-word ticks. Presets are parked as they
+  are (W71), and the code S5 changes (`create/menu/seeds.rs`) serves only Build my own.
+- **STOP-4 (Coldcard seats): one line for the page** (§S5-7). Coldcard is the only v1
+  signer, so the line holds for every seat; once keeps the page short and asks the
+  holder nothing.
+- **STOP-5 (explanation placement): always shown** (pt 6 "clearly explained").
 
 No `[ARCHITECT` placeholder is left.
 
