@@ -47,14 +47,6 @@ S6 (kits, plan `plan/w14s2-s6`) changes `create/kits.rs`, `texts.rs`, `menu/mod.
 
 ## STOP and report (do not choose) when
 
-- **Q-2 (open, spec r3 M-2).** Whether item 9's amber notice also shows for a row with Creator and Heir
-  ticked (item 5 already refuses it first). The spec says "Two amber notices versus one is an implementer
-  choice; the gate is closed either way"; the plan does not choose. Options: (A) no notice for a row that
-  also has Creator ticked (the reviewer's sentence: "item 9 judges only a row's Co-signer and Heir sets
-  and shows no notice for a row that also has Creator ticked."); (B) the notice shows over the union of
-  all of the row's sets. Recommendation: A (one notice, the one that tells the holder what to fix). The
-  row `pmp_creator_heir_notice` is **not in the index** until the ruling; no other row asserts this case,
-  and G4's GREEN may be built without it. The build STOPs at G4 if it is still unruled.
 - A test other than those named in the CHANGE lines fails at a GREEN.
 - A spoken text, an exit code or an order the spec lacks is needed.
 - `unimplemented!()` stubs cannot be written because a new item's signature is not in "Names".
@@ -62,7 +54,7 @@ S6 (kits, plan `plan/w14s2-s6`) changes `create/kits.rs`, `texts.rs`, `menu/mod.
 
 **Decisions the plan makes (not STOPs; the controller may overrule, only the named group changes).**
 
-- **D-1 SPEC_ui is additive.** PM-12 item 1 says SPEC_ui §8.3 "takes" PE-1..PE-7's texts. The spec's own
+- **D-1 SPEC_ui is additive** (confirmed by architect-preset-plan-stops). PM-12 item 1 says SPEC_ui §8.3 "takes" PE-1..PE-7's texts. The spec's own
   cites quote the old SPEC_ui sentences (lines 4486, 4515-4516, 4526-4527, 4543-4545, 4588-4608, 4616,
   4768-4769, 4807, 5044, 5141) as what is replaced, and `preset-spec-gate.sh` checks that those lines
   still hold the old text. Replacing them would turn the spec gate red. So G1 adds **one new block**
@@ -93,7 +85,9 @@ G0 and G8 are single commits (text edits, no rows). One PR; the GREEN commits ar
 | G8 | housekeeping: named text edits, FOLLOWUPS | PM-12 |
 
 G6 waits for S6's constant; if S6's build has not merged when G5 is green, the build does G7 and G8
-first and G6 last. G7 (mr-gui) draws the kit-less Preset step 2 and does not need G6.
+first and G6 last. G7 (mr-gui) draws the kit-less Preset step 2 and does not need G6. When G6 runs
+last, merge main (with S6) into the build branch before G6's RED commit, and G6's GREEN commit also
+writes the FOLLOWUPS lines of G6 (`s4-wd-s1-m1-kit-notes-disclosure`) that G8 would have written.
 
 ### G0 Base, cites, E1
 
@@ -149,7 +143,9 @@ items of PM-3 in order (new item 5; items 6 and 8 per role, PT-4 and PT-5 for ro
 or roles, the unchanged one-set texts otherwise; item 8's role of the set holding the letter); item 9
 judges the union of a row's Co-signer and Heir sets; `row_notices` returns the card notices (items 2, 4,
 5) and per-set notes (PT-2 hints first, then notices in the order seeds, letter, heir; item 9 under the
-Heir set). Q-2 must be ruled before this GREEN. `create/mod.rs` comment edit (`s4-close-fix-r1-n3`): the
+Heir set); item 9 passes over a row with Creator ticked (spec PM-3 item 9; architect Q-2: item 5
+already refuses that row and names its fix, so a second notice would only advise unticking seeds the
+fix changes anyway). `create/mod.rs` comment edit (`s4-close-fix-r1-n3`): the
 comment at the R-7 line ("step 5's Save is step 4's ...", in `q` terms) is reworded to name the steps
 by their titles.
 
@@ -196,7 +192,8 @@ not edit it).
 3. No test function is renamed; a row's Rule cell (spec PM-10 Asserts) and the legs below are binding.
 4. mr-gui tests run inside `nix develop .# -c` (its own 1.92.0 cargo first); the view tests run with
    `$HOME/.cargo/bin` first. `cargo nextest run --locked -j 8`, never `--release`.
-5. Full gate once to a file at the end of G8 (`plan-preset-gate.sh green`), then the mutation gate
+5. Full gate once to a file at the end of the last group (G8, or G6 when G6 runs last;
+   `plan-preset-gate.sh green`), then the mutation gate
    (`coordinator/scripts/mutation-gate.sh`), then the whole-diff review. The planted-mutant list in
    "Rows" is run at each GREEN and listed in the build report.
 6. Stage with `git add` of named files. Commit trailers per the brief of the build.
@@ -347,8 +344,11 @@ than those in the CHANGE lines that call a removed item are found by the compile
 - **`pmp_tick_keeps_keys`** (G3). Legs: ticking a role on a row with typed key fields clears none and
   shows no notice (PM-2 first bullet). Catches a tick that counts as a seat change.
 - **`pm_gate_items`** (G4). Legs: each text exactly (QUOTE lines); item 8 for a Co-signer-and-Executor
-  row is PT-5 with "Co-signer"; notices placement per PM-3. The Creator-and-Heir row's item 9 notice is
-  not asserted (Q-2). Catches the S4 one-set text on a two-set row.
+  row is PT-5 with "Co-signer"; notices placement per PM-3. A row with Creator and Heir ticked whose
+  Heir set fails §PM-4, above an Heir-only row that also fails it: the bar is item 5; the first row
+  shows item 5's notice under its card and no WT-HEIR; the second row shows WT-HEIR under its Heir set.
+  Catches the S4 one-set text on a two-set row, a heir notice on the Creator's row, and an item 9 that
+  stops at the Creator's row.
 - **`pm_heir_union`** (G4). Legs as the spec cell. Catches an Heir-set-only rule (Co-signer M,F + Heir G
   passes) and a per-set rule.
 - **`pm_request_values`** (G5). Legs: PM-01's, PM-04's and PM-12's request lines equal the gated mr rows'
@@ -368,7 +368,8 @@ than those in the CHANGE lines that call a removed item are found by the compile
   four runs.
 
 **Planted mutants at each GREEN** (the build report lists them): G3 a re-tick resets the card mode; a
-uniqueness check across rows; G4 item 9 judging only the Heir set; G5 `role` values using the Heir
+uniqueness check across rows; G4 item 9 judging only the Heir set, and item 9 not passing over a row
+with Creator ticked; G5 `role` values using the Heir
 set's letters for the Co-signer value; G6 the disclosure key without the role word.
 
 ## Dispositions (every deferred-minor FOLLOWUPS line whose owning phase names Preset)
@@ -383,33 +384,34 @@ DISP s4-close-fix-r1-n2 apply G8 close: the plan is historical, no edit
 DISP s4-close-fix-r1-n3 apply G4 reword the R-7 comment
 DISP s4-close-fix-r1-n4 park wording review (WORDING_REVIEW, spoken-name duplicates)
 DISP s4-close-fix-r1-n5 apply G7 read the shown bar text
-DISP s4-picker-reason-lines park Create polish after Preset (needs a spec ruling, Q-3)
-DISP s4-close-wd-m1 park Create polish after Preset
-DISP s4-close-wd-m2 park Create polish after Preset
+DISP s4-picker-reason-lines park Preset plan r1 fold (ruled: architect walk-2of3 Q4 N-2 text; the fold adds the S4 erratum, the two tests to spec PM-10, a G2 row and the G7 draw)
+DISP s4-close-wd-m1 park Preset plan r1 fold (a G7 kill row)
+DISP s4-close-wd-m2 park Preset plan r1 fold (a G7 kill row)
 DISP s4-close-wd-m3 park wording review (WORDING_REVIEW, same as r1-n4)
-DISP s4-close-wd-n1 park Create polish after Preset
+DISP s4-close-wd-n1 apply G8 close: the tree order holds and mutant B proves the rows, no change
 DISP preset-wording-review park wording review (handover list in G8's commit)
 DISP preset-mr-heir-check-per-kit park mr repo FOLLOWUPS (the controller proposes it at landing)
 DISP preset-spec-ui-executor-quote apply G1 the mr quote correction
 DISP preset-architect-walk-cites park none: nothing reads the report's numbers; close at Preset close
-DISP preset-s4-date-not-before-lead park Preset spec erratum (a hint text needs a decision)
+DISP preset-s4-date-not-before-lead park S3 spec (an epoch warning before Mint, as s4-spec-r1-m6)
 DISP s4-spec-gate-citeless-file-failures apply G8 print "no cites" for a citeless file, exit status unchanged
-DISP preset-spec-r1-m1-creator-item4-advice park Preset spec erratum (new text needs a ruling)
-DISP preset-spec-r1-m2-item6-one-set-text park Preset spec erratum (new text needs a ruling)
+DISP preset-spec-r1-m1-creator-item4-advice park Preset plan r1 fold (its architect pass rules the text)
+DISP preset-spec-r1-m2-item6-one-set-text park Preset plan r1 fold (its architect pass rules the text)
 DISP preset-spec-r1-m3-k2-nocard-kit-title park S6 build (the kit step owns NO_CARD_LINE)
 DISP preset-spec-r1-m4-single-role-exceptions apply G0 edit E1
-DISP preset-spec-r1-n1-pm01-kit-count-cite park Preset spec erratum
-DISP preset-spec-r2-m1-s4-type-change-unreachable park Preset spec erratum (S4 spec line, wording open)
-DISP preset-spec-r2-n1-last-lock-wording park Preset spec erratum
-DISP preset-spec-r3-m1-pm3-notice-seat-set park Preset spec erratum (design question; the build follows the spec text)
-DISP preset-spec-r3-m2-pm4-creator-heir-notice park Q-2 ruling
-DISP preset-spec-r3-m3-untick-executor-mr-text park Preset spec erratum (design question; the build follows PM-8)
+DISP preset-spec-r1-n1-pm01-kit-count-cite park Preset plan r1 fold
+DISP preset-spec-r2-m1-s4-type-change-unreachable park Preset plan r1 fold (S4 spec line; its architect pass rules the text)
+DISP preset-spec-r2-n1-last-lock-wording park Preset plan r1 fold
+DISP preset-spec-r3-m1-pm3-notice-seat-set park Preset plan r1 fold (its architect pass rules the placement)
+DISP preset-spec-r3-m2-pm4-creator-heir-notice apply G4 item 9 passes over a row with Creator ticked (spec PM-3 item 9, architect Q-2)
+DISP preset-spec-r3-m3-untick-executor-mr-text park Preset plan r1 fold (its architect pass rules a step 2 gate item or a lead text)
 DISP preset-spec-r3-n1-ui-quote-mr-text apply G1 same edit as preset-spec-ui-executor-quote
 DISP s4-spec-r1-m6-epoch-move-no-warning park S3 spec
 
 `s6-emergency-key-own-kit` is not this plan's (spec PM-12 item 5; its line is on branch `spec/w14s2-s6`).
-The park owners "Create polish after Preset" and "Preset spec erratum" are not yet scheduled phases; the
-controller names them (report question Q-4).
+"Preset plan r1 fold" (architect-preset-plan-stops Q-4) is this plan's r1 round: its one architect pass
+rules each such line's text, and the r1 fold writes it into the spec and into this plan's groups, so
+this build carries it. "S3 spec" is the deferred S3 stage's spec.
 
 ## Closing commits (every `owed-to-build` FOLLOWUPS line and PM-12 item)
 

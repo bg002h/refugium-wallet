@@ -183,7 +183,7 @@ Otherwise the button is disabled with the first that applies, in this order (R4)
    choose it for a seat, or untick it." (unchanged). A row with two or more ticked
    roles, Executor included: PT-5, <Role> the role of the set holding <L> (K2's kit
    name).
-9. The heir item: the first Heir-ticked row in order that "An heir's seeds" refuses,
+9. The heir item: the first Heir-ticked row in order, Creator not ticked, that "An heir's seeds" refuses,
    judged on all of its sets (§PM-4), with the Q6 text WT-HEIR (unchanged).
 
 ```text PT-4
@@ -463,7 +463,7 @@ at design/SPEC_ui_refugium_wallet.md:4542-4546 "An heir whose mode names a row t
 - a value that lists no seed: item 6;
 - a listed letter no seat uses: item 8; a seat with no letter: item 7;
 - an heir kit that spends today or holds every seat (PM-11): item 9, which judges the
-  union of the row's sets and so refuses everything mr's per-kit check refuses;
+  union of the row's sets and so, with item 5 for a row with Creator ticked, refuses everything mr's per-kit check refuses;
 - two values for one token and role (PM-07): never sent, since a row ticks each role
   once and tokens are one per row;
 - a helper value with letters: never sent (`<token>=helper`).
