@@ -36,7 +36,13 @@ check() { python3 -I scripts/plan-preset-check.py "$@"; }
 crate_of() { case $1 in view) echo refugium-view ;; gui) echo mr-gui ;; esac; }
 filters() { grep '^FILTER ' "$PLAN"; }
 kills() { grep '^KILL ' "$PLAN"; }
-changes() { grep -E '^CHANGE\+? ' "$PLAN"; }
+# CHANGE lines with a helper's name replaced by the test that calls it (VIA lines)
+changes() {
+  grep -E '^CHANGE\+? ' "$PLAN" | while read -r k c b n g; do
+    v=$(awk -v c="$c" -v b="$b" -v n="$n" '$1=="VIA" && $2==c && $3==b && $4==n {print $5}' "$PLAN")
+    echo "$k $c $b ${v:-$n} $g"
+  done
+}
 expr_of() { local e="" n; for n in "$@"; do e="${e:+$e | }test(=$n)"; done; echo "$e"; }
 # How many of the named tests `cargo nextest list` shows (exact names; -T human prints one indented
 # name per line).
@@ -61,6 +67,7 @@ part_static() {
   grep -v '^DISP preset-spec-r3-m1-pm3-notice-seat-set ' "$PLAN" > "$w/plan-disp"
   grep -v '^CLOSE preset-s4-minors-build ' "$PLAN" > "$w/plan-close"
   grep -v '^CHANGE view create_menu gate_limit_legs ' "$PLAN" > "$w/plan-chg"
+  grep -v '^VIA view create_menu gate_limit_legs ' "$PLAN" > "$w/plan-via"
   sed 's/^CHANGE+ view create_round step2_glance G3$/CHANGE+ view create_round step2_glance_no_such G3/' "$PLAN" > "$w/plan-fn"
   grep -v '^FILTER G4 ' "$PLAN" > "$w/plan-filter"
   sed 's/^QUOTE PT-1 .*/QUOTE PT-1 This setup has keys for co-signers./' "$PLAN" > "$w/plan-quote"
@@ -77,6 +84,7 @@ part_static() {
   prove "removed closing line" "has no CLOSE line" PLAN="$w/plan-close"
   prove "removed CHANGE line" "CHANGE lines differ" PLAN="$w/plan-chg"
   prove "CHANGE name not a fn" "CHANGE test is no fn" PLAN="$w/plan-fn"
+  prove "removed VIA line" "is a helper with no VIA line" PLAN="$w/plan-via"
   prove "removed FILTER line" "FILTER and KILL union differs" PLAN="$w/plan-filter"
   prove "QUOTE not in the spec" "not in the spec" PLAN="$w/plan-quote"
 }

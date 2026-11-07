@@ -305,6 +305,12 @@ CHANGE+ view create_round stop_6_tokens_keep_numbers G3
 CHANGE+ gui create_round_behaviour create_step2_glance_on_screen G7
 CHANGE+ gui create_round_behaviour s4c_redraw_reads_the_clock G7
 
+`slot_table_notice_legs` and `gate_limit_legs` (named in spec PM-10) are helper functions, not tests; the
+gate runs them through the test that calls each (machine-read `VIA` lines: crate, binary, helper, test):
+
+VIA view create_menu slot_table_notice_legs s4_remove_person_removes_paths
+VIA view create_menu gate_limit_legs s4_refuges_gate_order
+
 The helpers `owner_heir`, `same_seed_fixture` and `build` in `tests/create_round.rs` and `create_example`
 in `tests/watch_support/mod.rs` call the old API and change with G3 (they are not tests). Tests other
 than those in the CHANGE lines that call a removed item are found by the compiler at G3's RED commit; each is added to a

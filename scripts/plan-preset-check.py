@@ -130,9 +130,32 @@ if set(chg) != spec_chg:
     fail("CHANGE lines differ from PM-10: only plan %s, only spec %s" % (sorted(set(chg) - spec_chg), sorted(spec_chg - set(chg))))
 else:
     ok("CHANGE lines equal PM-10's existing table (%d) plus %d CHANGE+" % (len(chg), len(chgp)))
+via = {}
+for l in PL:
+    m = re.match(r"^VIA (view|gui) (\w+) (\w+) (\w+)$", l)
+    if m:
+        via[(m.group(1), m.group(2), m.group(3))] = m.group(4)
+
+
+def is_test(c, bn, n):
+    p = "crates/%s/tests/%s.rs" % (CRATES[c], bn)
+    if not os.path.exists(p):
+        return False
+    return re.search(r"(?m)^#\[test\]\s*\n(?:#\[[^\n]*\]\s*\n)*(?:pub )?fn %s\b" % re.escape(n), open(p, encoding="utf-8").read()) is not None
+
+
 for (c, bn, n) in list(chg) + list(chgp):
     if not test_exists(c, bn, n):
         fail("CHANGE test is no fn in %s %s: %s" % (c, bn, n))
+    elif not is_test(c, bn, n):
+        v = via.get((c, bn, n))
+        if not v:
+            fail("CHANGE name %s is a helper with no VIA line" % n)
+        elif not is_test(c, bn, v) or (n + "(") not in open("crates/%s/tests/%s.rs" % (CRATES[c], bn), encoding="utf-8").read():
+            fail("VIA %s for %s is no test, or %s is never called" % (v, n, n))
+for k in via:
+    if k not in chg and k not in chgp:
+        fail("VIA line for %s is no CHANGE name" % k[2])
 
 # ---- 3. FILTER / KILL
 filt = {}
