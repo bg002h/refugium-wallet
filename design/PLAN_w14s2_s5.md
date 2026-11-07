@@ -113,7 +113,13 @@ only the new after it.
 - Names the plan decides (the spec does not name them; they are code, not holder text):
   `SeedId { person, kind: SeedKind }` with `SeedKind` = `Creator`, `Cosigner`, `Heir`, `Emergency`;
   the test helpers `creator_seed(p)`, `cosigner_seed(p)`, `heir_seed(p)` and `emerg(p)` replace
-  `seed(p)` and `emerg(p)` in `create_menu.rs`. Every other name follows the existing items.
+  `seed(p)` and `emerg(p)` in `create_menu.rs`. `SeatBlock` (`create/mod.rs`) gets one field,
+  `pub record: Option<String>`, the seat's S5-7 record command: `seat_blocks` sets it to
+  `Some(record_command(s, <the seat's letter>, run::NETWORK))` for a Build-my-own seat whose letter
+  is known, at any step (`seat_blocks` reads no step; only step 4 draws it), and to `None` on a
+  preset or for a seat with no letter. The G5 RED commit adds the field with `record: None` in
+  `seat_blocks` (it never calls the `record_command` stub, so `seat_blocks`' callers keep passing).
+  Every other name follows the existing items.
 - TRACE rows: the S5-12 table's Asserts cell and the plan legs below are binding. A plan leg is a
   case the spec decides on a sentence a spec row quotes; a case the spec does not decide is a STOP.
 - Intermediate commits are not releasable; the PR merges as a whole.
@@ -163,7 +169,7 @@ the fix is not decided in the spec; the owner is the next S5 spec fold or the st
 TRACE rows: the Rule cell (S5-12's Asserts) and its plan legs are binding. Names starting `s5_` are
 S5-12's; names starting `s5p_` are this plan's, for spec sentences no S5-12 row quotes. All view rows
 are in `crates/refugium-view/tests/create_menu.rs`, gui rows in
-`crates/mr-gui/tests/create_menu_behaviour.rs`. Every row's RED reason: G4 and G5 rows panic "not implemented" from the stubs of the group's new items; `s5p_no_bitbox_line` reads each seat block's lines through the same new item `s5_record_command` reads, so it panics too. G1, G2, G3 and G6 rows fail at their first assertion of S5 behaviour against today's code (`assertion `left == right` failed` or `assertion failed`), and no existing item is stubbed. There are
+`crates/mr-gui/tests/create_menu_behaviour.rs`. Every row's RED reason: G4 and G5 rows panic "not implemented" from the stubs of the group's new items; `s5p_no_bitbox_line` fails at its first assertion (`assertion failed`), since the RED commit's `seat_blocks` leaves every `record` `None`. G1, G2, G3 and G6 rows fail at their first assertion of S5 behaviour against today's code (`assertion `left == right` failed` or `assertion failed`), and no existing item is stubbed. There are
 13 view rows and 2 gui rows.
 
 **Row index** (machine-read by the gate; one line per row: row, crate, group):
@@ -321,16 +327,20 @@ CASE sorted 1 emergency 1 free no
   plan legs (s5-spec-r3-m4) a testnet card and a regtest card: `record_command(2, 'G',
   mr_api::Network::Testnet)` and `(…, Regtest)` equal the signet string with `--network signet`
   replaced by `--network testnet` and `--network regtest`. Then on a Build-my-own card at step 4,
-  each seat's record command equals `record_command(<seat>, <its letter>, mr_api::Network::Signet)`; the
+  each seat block's `record` (`seat_blocks(&node)[s].record`) equals
+  `Some(record_command(<seat>, <its letter>, mr_api::Network::Signet))`; the
   "If it prints nothing ..." remedy text verbatim; the signer line (Brian's text, exact) once, above
   the first seat block and in no seat block. The record text, the 24-word guard and the `awk` tail
   are the gate rows S5-C06, C07, C09, C10, which run on `mnemonic` itself. Plan leg (S5-E9): each
-  seat's Copy spoken text "Copy the key record command for <seat name>". Plan leg (S5-9, STOP-3): on a preset card (`choose_preset("2of3-heir")`, step 4) no seat block has a record command and the page has none of S5's parts (no "Letters and key order", "Your seeds", "Make each seed" or "Each seat's key" heading, no lead, program or signer text). Mutant: coin 0 on every
+  seat's Copy spoken text "Copy the key record command for <seat name>". Plan leg (S5-9, STOP-3): on a preset card (`choose_preset("2of3-heir")`, step 4) every seat block's `record` is `None` and the page has none of S5's parts (no "Letters and key order", "Your seeds", "Make each seed" or "Each seat's key" heading, no lead, program or signer text). Mutant: coin 0 on every
   network, or the signer line per seat; the record command and signer line on every entry's step 4;
   `main` for `Main` (mr's spelling, which `mnemonic` refuses); the seat blocks built for
   `Network::Main`; `<i>` always 0.
-- `s5p_no_bitbox_line`. No seat block holds a BitBox02 line (S5-7: BitBox02's multisig is sorted).
-  Mutant: a per-seat BitBox02 line.
+- `s5p_no_bitbox_line`. On `example()`'s Build-my-own card (`connected(324_700)`), `seat_blocks` is
+  not empty, and for each block: first `record.is_some()` (at RED every `record` is `None`, so the
+  row fails here with `assertion failed`), then the block's `Debug` text (`format!("{b:?}")`, every
+  field) holds no `BitBox02` (S5-7: BitBox02's multisig is sorted). Mutant: a per-seat BitBox02
+  line (for example appended to `record`).
 
 ### G6: mr-gui (S5-1 to S5-7 drawn)
 
@@ -366,6 +376,7 @@ grown-seed stage).
 | `s5-spec-r3-i1-owed-to-build` | GREEN G5 (`s5_record_command`, rows S5-C07 and S5-C10 in the gate) |
 | `s5-spec-r3-i2-owed-to-build` | GREEN G5 (`s5_make_commands`, the program text and the "not found" text; row S5-C00 in the gate) |
 | `s5-spec-r3-i3-owed-to-build` | GREEN G1 (`s5_role_seeds`, the Identity cases) |
+| `s5-plan-r3-i1-owed-to-build` | GREEN G5 (`SeatBlock.record` filled; `s5p_no_bitbox_line` and `s5_record_command` pass) |
 
 Each closing GREEN sets `Status: closed (GREEN <id>)` on its lines. No new `s5-build-*` entries are
 planned: S5-13 items 3 to 5 are already `deferred-minor` and stay parked.
