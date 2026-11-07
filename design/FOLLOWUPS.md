@@ -2995,3 +2995,194 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S6 build
 - Source: coordinator observation 2026-11-07 (171 `/tmp/s6gate-*` dirs on 13764k)
 - Owed: `scripts/s6-spec-gate.sh` keeps its `tempfile.mkdtemp(prefix="s6gate-")` dir whenever the gate fails (L157 removes it only when there are no fails), so every `--self-test` plant leaves one; the `--self-test` `mktemp -d` dir (L264) is never removed. Also both live under /tmp (RULES: never under /tmp for builds; here scratch only). Fix: `trap` cleanup of both dirs, keeping them only with an opt-in env var for debugging.
+## s5-plan-r1-m1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-1 (fix text there)
+- Owed: S1's kind rule (first path's kind) contradicts S5-3 for a Heir-only person on a Multisig; the plan never says G1 replaces it, so the S1 helper choice follows a dropped rule.
+
+## s5-plan-r1-m2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-2 (fix text there)
+- Owed: The plan decides, instead of STOPping, that a disclosure's open state follows the seed index; after a seed is inserted an open disclosure moves to another seed. Send to the architect or say state follows seed identity.
+
+## s5-plan-r1-m3
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-3 (fix text there)
+- Owed: Gate part_manual greps search the whole manual, so a signer line in the wrong chapter passes, and the final-word grep already passes today; restrict them to chapter 3C.
+
+## s5-plan-r1-m4
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-4 (fix text there)
+- Owed: FOLLOWUPS line s5-spec-manual-pages closes at GREEN G7 only when step M has merged, but M ships after the GUI PR review, so no step closes it; close it when the step M PR lands.
+
+## s5-plan-r1-m5
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-5 (fix text there)
+- Owed: The Copy-leg recorder is said to be like create_step2_glance_on_screen's, but that one cannot tell copy from copy-excluded and lives in another binary; use a new recorder logging (method, text).
+
+## s5-plan-r1-m6
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-6 (fix text there)
+- Owed: The new manual chapter says Entropia, which fails cspell; it needs a cspell:ignore comment under its H1, and the CI list misses verify-examples, anchor-check and the PDF/HTML builds.
+
+## s5-plan-r1-m7
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-7 (fix text there)
+- Owed: Coverage units (no source choice and no parent warning; no other computer mentioned; record command under its path line) point at rows with no leg for them; add legs or map them NOT:reviewer.
+
+## s5-plan-r1-n1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md N-1 (fix text there)
+- Owed: Plan says 'one git worktree off /tmp', readable as branched from /tmp; say not under /tmp.
+
+## s5-plan-r1-n2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md N-2 (fix text there)
+- Owed: Plan says G1 rewrites s4_seed_letters' order-and-titles part, but nothing there changes at G1 beyond S1's helpers, which invites an invented rewrite.
+
+## s5-plan-r1-n3
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md N-3 (fix text there)
+- Owed: G4 and G5 public item names are left to follow the existing items although the plan claims to hold the names the implementer would otherwise choose.
+
+## s5-plan-fold-e6-quotes
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: controller check of fold 7fd6497
+- Owed: Plan S0 row E6 has unescaped double quotes inside a table cell (Nit).
+
+## s5-plan-r2-m1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r2.md M-1 (fix text there)
+- Owed: The RED proof writes `red-<id>-all.txt` to the worktree root and nothing keeps it out of the commit; write it outside the repo, e.g. under the build-out dir.
+
+## s5-plan-r2-m2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r2.md M-2
+- Owed: S1 says Letters and key fields still key on person and emergency-or-not while `SeedId` (derived Eq/Hash) gains a kind; the mechanism (hand-written equality or a pair key) is unstated, and a derived Eq can silently drop a letter when the path-based kind changes, which the same-pass-count proof may not exercise.
+
+## s5-plan-r2-m3
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r2.md M-3 (fix text there)
+- Owed: The gate's `red` mode checks "0 passed, n failed" but not the failure reason; add each RED row's panic line to the pasted RED proof.
+
+## s5-plan-r2-n1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r2.md N-1
+- Owed: Coldcard EDGE "Mk5" sharing the 6.6.1X build is not confirmed in sources found; the signer line is Brian's exact text and stays; recheck when Coinkite documents Mk5.
+
+## s5-plan-r2-n2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r2.md N-2
+- Owed: Plan "Who builds it" still says "off `/tmp`"; same item as s5-plan-r1-n1 and closes with it.
+
+## s5-plan-r3-i1-owed-to-build
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: owed-to-build
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md I-1; ruling design/agent-reports/s5-plan-r3-architect.md Q1
+- Owed: `SeatBlock` gets `pub record: Option<String>` (RED G5: `record: None`; GREEN G5: `Some(record_command(s, letter, run::NETWORK))` on a Build-my-own seat with a letter, `None` on a preset). RED row: `scripts/plan-w14s2-s5-gate.sh red G5` prints `RED G5: 4 rows run, all fail` ("4 tests run: 0 passed, 4 failed"), with `s5p_no_bitbox_line` failing at its `record.is_some()` assertion. Closed by the GREEN G5 commit.
+
+## s5-plan-r3-m1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md M-1 (fix text there)
+- Owed: S1 gives a person's one seed kind Cosigner for any Multisig or Decaying multisig path; spec S5-3 gives Heir when Co-signer is not one of the person's roles. Implement S5-3's rule at G1 (`s5_role_seeds`' table row catches the S1 wording).
+
+## s5-plan-r3-m2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md M-2 (fix text there)
+- Owed: The G7 row lists "cite re-points" while the Implementer protocol re-points in the GREEN that moves the line; follow the protocol (S4 spec cite `create/mod.rs:2027 "fn token"` moves at S1/G1/G5), G7 only re-points what is left.
+
+## s5-plan-r3-m3
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md M-3
+- Owed: G4/G5/G6 model items other than `record_command` and `SeatBlock.record` (page headings and texts, order lines, seed-block disclosure, make-command lines, Copy spoken texts, signer line) are unnamed; they follow the existing `seat_blocks`/`seed_letter_help` style and the RED commit names them.
+
+## s5-plan-r3-m4
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md M-4
+- Owed: Coordinator `scripts/catalog/refugium-wallet.tsv` row for `plan-w14s2-s5-check.py` says "E1 to E4 spec edit states"; it checks E1 to E6. Fix the row (coordinator repo).
+
+## s5-plan-r3-m5
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md M-5 (fix text there)
+- Owed: S0 says to wrap E4's new sentence "over the same three lines" without break points; any break passes the checker (whitespace folded), so use the reviewer's three-line break.
+
+## s5-plan-r3-n1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md N-1
+- Owed: The RED proof command writes `red-<id>-all.txt` in the worktree root and sets no CARGO_TARGET_DIR (a second build in `target/`); write to `$OUT/red-<id>-all.txt` with the gate's `CARGO_TARGET_DIR=` prefix. Same item as s5-plan-r2-m1 plus the target dir.
+
+## s5-plan-r3-n2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md N-2
+- Owed: Plan "Who builds it" still says "off `/tmp`"; same item as s5-plan-r1-n1 and closes with it.
