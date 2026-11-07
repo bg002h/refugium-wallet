@@ -58,8 +58,30 @@ struct KnownFolders {
 /// `.cdtor.c`/`.cdtor.o` suffix (gcc), anything under `rustc` plus six letters
 /// or digits (rustc's link directory), or `refugium-shapes-<pid>-<n>.txt`
 /// (`refugium-view`'s `write_shapes`, from the test binaries running beside).
-fn foreign_temp_writer(_rel: &Path) -> bool {
-    false // RED stub
+fn foreign_temp_writer(rel: &Path) -> bool {
+    let Some(first) = rel.components().next().and_then(|c| c.as_os_str().to_str()) else {
+        return false;
+    };
+    let six = |s: &str| s.len() == 6 && s.bytes().all(|b| b.is_ascii_alphanumeric());
+    let only = rel.components().count() == 1;
+    if let Some(r) = first.strip_prefix("rustc") {
+        return six(r);
+    }
+    if let Some(r) = first.strip_prefix("cc") {
+        let stem = r.split('.').next().unwrap_or("");
+        let suffix = &r[stem.len()..];
+        return only && six(stem) && ["", ".cdtor.c", ".cdtor.o"].contains(&suffix);
+    }
+    if let Some(r) = first.strip_prefix("refugium-shapes-") {
+        let Some(r) = r.strip_suffix(".txt") else {
+            return false;
+        };
+        let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+        return only
+            && r.split_once('-')
+                .is_some_and(|(p, n)| digits(p) && digits(n));
+    }
+    false
 }
 
 impl KnownFolders {
