@@ -534,7 +534,7 @@ fn parts_drawn(app: &AppWindow, m: &CreateModel) {
     // The explanation sits under the first heading, the seed blocks under the second.
     let seeds: Vec<String> = m.build_seeds().iter().map(|s| m.seed_title(*s)).collect();
     assert!(top(app, &seeds[0]) > tops[1] && top(app, &seeds[0]) < tops[2]);
-    assert!(top(app, &page.explanation.closing) < tops[1]);
+    assert!(top(app, page.explanation.closing) < tops[1]);
 }
 
 #[test]
