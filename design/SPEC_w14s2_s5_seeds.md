@@ -43,8 +43,9 @@ history) is a later item and is not S5 text (Q12); FOLLOWUPS carries it (§S5-13
 
 **Pins.** The gate runs the installed `mr 0.1.0-alpha.1 (93643997)`, an ancestor of
 mr master e329ab29 with no change to `create`, `child` or `root` between them, and
-`mnemonic 0.106.0`. rw pins mr-codec by rev in `Cargo.lock`; this delta needs no mr
-change.
+`mnemonic 0.106.0`, the least version §S5-6's lead text names (the toolkit installer's
+pin, mnemonic-toolkit-v0.106.0; no older version is run). rw pins mr-codec by rev in
+`Cargo.lock`; this delta needs no mr change.
 
 **The example.** Signet test wallets only (memory walks-supply-test-seeds). S4's people
 (at design/SPEC_w14s2_s4_create.md:50 "| Person | Role | Main seed | Letter |"):
@@ -136,6 +137,16 @@ and "<row title>'s emergency key". A person with a Co-signer seed and an Heir se
 "<row title>'s Co-signer seed" and "<row title>'s Heir seed". The Creator's titles are
 today's (the Creator holds no other role, S4 Q18).
 
+**Identity** (architect s5-r3 I-3). A seed is its person and its kind: Creator,
+Co-signer, Heir or emergency key. One case differs: when a change leaves a person with
+one seed other than an emergency key, as before, and only that seed's kind changed (a
+Co-signer tick added or removed), it is the same seed. It keeps its title (one seed has
+today's title), its letter (§S5-4) and, at each seat index it still fills, its key field
+(§S5-7); a seat's record depends on the seed and the index only
+(`m/270028'/<c>'/<i>'`), not on the kind. When a change gives a person a second seed or
+takes one of two away, the seed whose kind stays is the same seed; the other is new (it
+takes the default letter) or gone.
+
 **The request** (replaces S4-8's role-value letters, at design/SPEC_w14s2_s4_create.md:646 "each value of one person lists the same letters"): each `role` value lists only the letters of
 that role's own seeds: the Creator's `creator=creator:<seed>,<emergency key>` as today; a
 person with two seeds `<token>=cosigner:<Co-signer seed's letter>` and
@@ -157,7 +168,7 @@ refuge) for each seed the refuge's paths name.
 **The story** (walk Q2). No seed exists yet. Each seed gets a proposed letter, and the
 holder makes the seed to fit it. The page never asks "what letter is your seed".
 
-**Defaults.** Today's rule stands (at design/SPEC_w14s2_s4_create.md:554 "**Letter defaults.**"): a seed with no letter starts on the first letter, from A, that no other seed has; a seed keeps its letter while it lasts. A is
+**Defaults.** Today's rule stands (at design/SPEC_w14s2_s4_create.md:554 "**Letter defaults.**"): a seed with no letter starts on the first letter, from A, that no other seed has; a seed keeps its letter while it lasts (which seed is the same seed: §S5-3's Identity). A is
 offered: every S5 seed is independent (architect Q-A), and mr mints an independent seed
 of letter A (row S5-M05); A is a root's letter only when roots come (the W-14 note's
 "ordinary seeds skip A" belongs to the stage with roots, FOLLOWUPS §S5-13 item 4).
@@ -213,6 +224,18 @@ terminal on this computer, in a folder kept for this card's seeds. Each seed's w
 into its own file, named by its letter (seed-B.txt for letter B), typed into the
 terminal, never on a command line."
 
+**The program** (architect s5-r3 I-2; once, under the lead text), drafted: "These
+commands use the `mnemonic` program, version 0.106.0 or later. Check it first; this
+prints `mnemonic` and its version:"
+```gui-cmd version
+mnemonic --version
+```
+"If the terminal says `mnemonic` is not found, or the version is older, install it from
+mnemonic-toolkit (github.com/bg002h/mnemonic-toolkit, the Install section of its README;
+`--only mnemonic` installs this program alone), then check again. A command that says
+`mnemonic` is not found has not read your seed's file: your words are not wrong." Run
+with 0.106.0 it prints `mnemonic 0.106.0` and exits 0 (row S5-C00).
+
 **Each seed** follows the hand procedure of mr's "Making a lettered seed"
 (at design/SPEC_refugium_mr1.md@e329ab29:14589 "**Making a lettered seed.**") and the
 W-14 note's sitting S2: word 1 by 7 flips, 22 draws, word 24 by 3 flips
@@ -234,7 +257,8 @@ today's command lines have):
    ```
    "It prints two warnings first; the 8 words follow. If it prints an error and no words,
    a word in the file is misspelled or missing (mnemonic counts positions from 0:
-   position 0 is word 1): run the first command again and type the 23 words again."
+   position 0 is word 1): run the first command again and type the 23 words again. If it lists more than 8 words, the file holds fewer
+   than 23: run the first command again and type all 23 words."
    "Flip a coin 3 times (heads 1, tails 0, first flip leftmost). The number, 0 to 7,
    picks your last word: 0 is the first word listed, 7 the last. Add it to the file: run
    this command, type that one word, press Enter, then Ctrl-D:"
@@ -245,6 +269,8 @@ today's command lines have):
    ```gui-cmd count
    wc -w < seed-<L>.txt
    ```
+   "If it prints any other number, the file is wrong: go back to the first command, type
+   the 23 words again, and repeat the steps after it."
 4. "Write the 24 words on paper for the plate, in order. The key for each of this
    seed's seats is made in Each seat's key, below."
 
@@ -275,7 +301,7 @@ Show details, other-cards tick) stay. Each block adds, under its path line:
 1. **The record command** (drafted lead): "Make this seat's key record from its seed's
    file, then paste the line it prints into the field above:"
    ```gui-cmd record
-   mnemonic convert --from phrase=- --to fingerprint,xpub --path "m/270028'/<c>'/<i>'" --network <net> < seed-<L>.txt | awk '/^fingerprint:/{f=$2} /^xpub:/{x=$2} END{if(f==""||x==""){exit 1}; print "[" f "/270028h/<c>h/<i>h]" x}'
+   [ "$(wc -w < seed-<L>.txt)" -eq 24 ] && mnemonic convert --from phrase=- --to fingerprint,xpub --path "m/270028'/<c>'/<i>'" --network <net> < seed-<L>.txt | awk '/^fingerprint:/{f=$2} /^xpub:/{x=$2} END{if(f==""||x==""){exit 1}; print "[" f "/270028h/<c>h/<i>h]" x}'
    ```
    `<i>` is the seat's index, `<L>` its seed's letter. `<net>` is the card's network in
    mnemonic's spelling: `mainnet` for mr's `main`, else `signet`, `testnet` or `regtest`
@@ -286,13 +312,15 @@ Show details, other-cards tick) stay. Each block adds, under its path line:
    (row S5-C06), the form the key field takes today; on mainnet (`<c>` 0) the same seed
    prints `[4fcfb6de/270028h/0h/0h]xpub6CjVc7rY3ZoZuKg3xVebqmGe5pE1ePfv5ea1gfBV6dYCHTkpjcSM6rdgFoLiWuXx4n4WQv71noVFZCjR8Ka5vXUcc5m3Ufg2pZ8UYZzgD4o`
    (row S5-C09). A file whose last word fails the checksum prints an error and no record
-   and exits 1 (row S5-C07). The page then says: "If it prints an error and no record,
-   the file's words are wrong: check them against your paper; to type them again, run
+   and exits 1 (row S5-C07). The page then says: "If it prints nothing, or an error and no record,
+   the file does not hold 24 words or its words are wrong: check them against your paper; to type them again, run
    `cat > seed-<L>.txt`, type the 24 words, press Enter, then Ctrl-D."
 
 A BitBox02 seat gets no line of its own: BitBox02's multisig is sorted (architect Q-B).
 
-**Key fields after a change** (S4-7's rule) also holds for a letter change: a seat's key
+**Key fields after a change** (S4-7's rule) reads "same seed" as §S5-3's Identity: a
+person's one seed whose kind changes is the same seed, so a seat it still fills at the
+same index keeps its key field. The rule also holds for a letter change: a seat's key
 field is cleared when its seed's letter changes (today's rule, unchanged).
 
 ## S5-8 The sorted shape (Brian's ruling; architect Q-B)
@@ -416,6 +444,12 @@ file from the words after it (test seeds only); `stdin` is the input typed at th
 command; `exit`, `out`, `out~`, `err~` as in `mr-row`. The gate checks each `gui-cmd` is
 used by at least one row, and runs the command text with the values put in.
 
+```cmd-row S5-C00 the program's version
+uses version
+exit 0
+out mnemonic 0.106.0
+```
+
 ```cmd-row S5-C01 make the file: the 23 words typed
 uses make-file
 set L=B
@@ -494,6 +528,13 @@ exit 0
 out [4fcfb6de/270028h/0h/0h]xpub6CjVc7rY3ZoZuKg3xVebqmGe5pE1ePfv5ea1gfBV6dYCHTkpjcSM6rdgFoLiWuXx4n4WQv71noVFZCjR8Ka5vXUcc5m3Ufg2pZ8UYZzgD4o
 ```
 
+```cmd-row S5-C10 a 21-word file prints no record and exits 1
+uses record
+set L=B i=0 c=1 net=signet
+file seed-B.txt bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon bacon asthma
+exit 1
+```
+
 `then count <k>` checks the file `seed-<L>.txt` then holds k words.
 
 ## S5-11 Errata (walk and architect rulings against spec text)
@@ -508,6 +549,7 @@ architect answer changed a ruling).
 - **S5-E5 (walk Q8a).** U3 (the copy question, staging): dropped; no copy question, and kits never mention extra copies. Why: Brian "no" ("Even if I do keep a copy of wife's seed, her kit needs a copy of it").
 - **S5-E6 (walk Q2).** S4-7's letter help "Pick the letter of this seed phrase" (at design/SPEC_w14s2_s4_create.md:546 "Pick the letter of this seed phrase"): replaced by §S5-4's help, since the seed is made after its letter. Why: "assume keys don't exist yet".
 - **S5-E7 (walk Q5, changed by architect Q-A).** Staging S5's "Each seed is chosen as independent or derived" and U5 ("S5 offers only root parents until mr's stage 5a ships"): S5 offers independent seeds only; W47's parent warning, W48's parent pick, W57's growing and U5 move to the stage that ships grown seeds, where Brian's Q5 ("Could be any but default to creator") stands. Why (architect): a GUI Mint of a root-grown seat would leave out `--root`, skipping the day-0 check and naming ms1 plates the holder never engraves (wrong kits); `mr child --parent` is unbuilt.
+- **S5-E8 (architect s5-r3 I-3).** S4-7's key-field rule, "same person and kind, main or emergency" (at design/SPEC_w14s2_s4_create.md:580 "kind, main or emergency"): the kinds are now Creator, Co-signer, Heir and emergency key, and a person's one seed whose kind changes is the same seed (§S5-3's Identity). Why (architect): a one-seed person's title shows no kind, so a new letter and a cleared field would change a block that looks the same, and the seat's record does not depend on the kind.
 - No spec text affected: Q1 (shape), Q3b (no spec text said order never matters), Q6 (no S5 text; binds the grown-seed stage), Q13 (§4.3's EDGE text stands; the GUI line is new), Q15.
 
 The staging file and the walk ledger rows (U2, U3, U5, W16, W47, W48, W57) are on
@@ -533,12 +575,12 @@ other branches; their folds are FOLLOWUPS lines (§S5-13 item 5).
 |---|---|
 | s5_page_parts_order | §S5-1: the four headings in order, the intro text |
 | s5_order_explanation | §S5-2: the three paragraphs and the closing one; one line per refuge for one seat, sorted, and order-matters (the S4 Vault: "@0 Alice's seed, @1 Alice's emergency key, @2 Bob's seed, @3 Carol's seed"); a refuge with no path has none; a plane change updates it |
-| s5_role_seeds | §S5-3: the seat-to-seed table row by row; Dave Co-signer and Heir on a Multisig and a Primary heir path gets two seeds, ordered and titled; on only a Primary heir path, one seed with today's title; an Heir-only person on a Multisig uses their Heir seed |
+| s5_role_seeds | §S5-3: the seat-to-seed table row by row; Dave Co-signer and Heir on a Multisig and a Primary heir path gets two seeds, ordered and titled; on only a Primary heir path, one seed with today's title; an Heir-only person on a Multisig uses their Heir seed; Identity: Alice (Creator) and Dave (Heir only) on one Multisig, Dave's seed set to G and seat 1's field filled, then Co-signer ticked: one seed "Dave's seed", letter G, seat 1's field kept (a seed keyed by person and kind alone gives B and a cleared field), and the same after the tick is removed; with a Primary heir path in that refuge holding Dave too (his Heir seed then fills seats 1 and 2) and seat 2's field filled, the tick gives "Dave's Co-signer seed" B and "Dave's Heir seed" G, seat 1's field cleared and seat 2's kept |
 | s5_role_values | §S5-3: `cosigner1=cosigner:M` and `cosigner1=heir:G` (row S5-M04's request); one-seed persons as today |
 | s5_shared_letter_refused | §S5-4: the taken pill disabled with the new reason text; `set_seed_letter` refuses it |
 | s5_letter_help | §S5-4: the new help text |
 | s5_block_disclosure | §S5-5: closed at first; open shows the 7-flip text and 128 lines `0000000 avoid` … `1111111 cable` for B; a letter change redraws it |
-| s5_make_commands | §S5-6: each command line, with `<L>` put in, per seed in order; the lead text |
+| s5_make_commands | §S5-6: each command line, with `<L>` put in, per seed in order; the lead text; the program text and `mnemonic --version` once, under the lead text and above the first seed's commands |
 | s5_record_command | §S5-7: the record command per seat with `<i>`, `<L>`, `<c>` and `<net>`, for a signet card and a mainnet card (coin 1 and `signet`; coin 0 and `mainnet`); the signer line ("Use a signer that can load this wallet's descriptor. For a Coldcard, that means EDGE firmware (6.6.1X or later on a Mk4 or Mk5, 6.6.1QX or later on a Q).") once, above the first seat block, and in no seat block (STOP-4) |
 | s5_sorted_shape | §S5-8: sorted only for one path, Multisig, 2 ≤ n ≤ 15, no lock; n = 16 stays `multi`; a second path or a lock unsorts it; Decaying never sorted |
 | mr-gui s5_seeds_page_on_screen | §S5-1 to §S5-7 drawn; the disclosure opens; each Copy button copies its command |
