@@ -148,12 +148,14 @@ E = {
  "E2": ("| refugium-view create_menu::s4_hot_cold_consent |", "create_menu::s4_hot_cold_consent | §S5-3: seeds carry a kind; the Creator's and a Co-signer's seeds are named as before (rows S4-M03 and S4-M15 keep their values; helper calls rewritten) |"),
  "E3": ("Status: draft 1 for review (spec round 1).", "Status: signed off after review r3 (fold 07bec64)."),
  "E4": ("mr stores the `@i` of a `sortedmulti` in card seat order; the GUI's seats are already ascending, so the template mr stores is the one the GUI wrote (row S5-M01).", "mr stores a sorted unit's `@i` as the GUI wrote them; any order gives the same addresses (row S5-M01)."),
+ "E5": ("each with a Copy button as today's command lines have):", "each with a Copy button as §S5-11 S5-E9 rules):"),
+ "E6": ("- No spec text affected: Q1 (shape)", "- **S5-E9 (plan Q-1, architect).** §S5-6's \"each with a Copy button as today's command lines have\": no command line has one today"),
 }
 sf = fold(spec)
 for k, (old, new) in E.items():
-    has_old = old in sf if k in ("E3", "E4") else False
+    has_old = old in sf if k in ("E3", "E4", "E5") else False
     has_new = new in sf
-    if k in ("E1", "E2"):
+    if k in ("E1", "E2", "E6"):
         state = "post" if has_new else "pre"
     else:
         state = "post" if has_new and not has_old else "pre" if has_old and not has_new else "?"

@@ -24,7 +24,7 @@ implementer.
 **What the build changes** (and nothing else): `crates/refugium-view` (`create/menu/{seeds,derive,
 checks,consent,mint}.rs` and `create/mod.rs`'s seed, seat and page items), `crates/mr-gui`
 (`src/create_round.rs`'s `seed_blocks()` and the step 4 page in `ui/round/create.slint`), this repo's
-`design/` (`SPEC_w14s2_s5_seeds.md` text edits E1 to E4, `SPEC_w14s2_s4_create.md` and
+`design/` (`SPEC_w14s2_s5_seeds.md` text edits E1 to E6, `SPEC_w14s2_s4_create.md` and
 `SPEC_w14s2_s5_seeds.md` cite re-points, `SPEC_ui_refugium_wallet.md` §8.3, `FOLLOWUPS.md`), and in
 mnemonic-toolkit `docs/manual/src` (step M). **Not touched:** mnemonic-refugium (mr, mr-codec), the
 mr-codec pin, the Preset entry's code, `ci/` and `.github/` (this plan's PR edits neither:
@@ -36,21 +36,11 @@ to the list; `bash ci/code-docs-check.sh` passes on this branch).
 
 - A test or text the spec does not decide turns up (a name, a wording, an order, an edge case).
 - An existing test NOT on the "tests that change" list fails at a GREEN.
-- **Q-1, the Copy button (open, blocks the Copy leg of `s5_seeds_page_on_screen`, G6).** Spec S5-6
-  says each command line has "a Copy button as today's command lines have", but no command line has a
-  Copy button today (Step 4 and the Create summary have Copy buttons only for "Your setup at a glance"
-  and "What Mint makes"). Undecided: the button's label, its spoken text, and whether it copies as the
-  Create summary's Copy does (a plain copy) or as the Receive Copy does (excluded from clipboard
-  history, cleared after 60 seconds). Recommendation to the coordinator: label "Copy", spoken "Copy
-  <command name>" (for example "Copy make-file"), plain copy (the commands hold no secret). The
-  implementer builds every other leg, leaves the Copy leg out and reports the question; it does not
-  choose.
-- **Q-2, where the toolkit manual puts the signer line and "Making a lettered seed" (open, blocks
-  step M).** S5-13 item 2 names the content, not the file or section. Options: (a) a new chapter
-  `30-workflows/3C-making-a-lettered-seed.md` for the page and the signer line in
-  `37-wallet-export.md`'s Coldcard section; (b) a new H2 in `40-cli-reference/45-mr.md` after
-  `mr create`; (c) an appendix. Recommendation: (a). The gate's `manual` mode greps the whole manual
-  for the exact signer line and the heading "Making a lettered seed", whatever the file.
+- **Q-1, the Copy button: closed by the architect (design/agent-reports/s5-plan-architect-q1-q2.md);
+  spec erratum S5-E9 via S0 rows E5 and E6.** Every command line has a "Copy" button to its right,
+  copying the line as drawn by a plain copy (`RoundBridge.copy`), with S5-E9's spoken texts.
+- **Q-2, the manual's placement: closed by the architect (design/agent-reports/s5-plan-architect-q1-q2.md).**
+  Step M adds one chapter, `docs/manual/src/30-workflows/3C-making-a-lettered-seed.md` (see Step M).
 - A per-seed disclosure's state when the seed list changes (S5-5 says only that a letter change
   redraws it "open or closed as it was"): the implementer keeps the state of the seed at the same
   seed index; if a row needs more than that, STOP.
@@ -68,7 +58,7 @@ named row failing, and nothing else newly failing, with the printed command. Com
 
 | Id | Step | Rows built |
 |---|---|---|
-| S0 | spec text edits E1 to E4 (below) and FOLLOWUPS dispositions | gate part "spec edits" |
+| S0 | spec text edits E1 to E6 (below) and FOLLOWUPS dispositions | gate part "spec edits" |
 | S1 | behaviour-neutral reshape: `SeedId` gets a kind (no RED; the suite keeps its pass count) | none |
 | G1 | role seeds: which seed fills a seat, order, titles, identity, request, seed cap | 3 view rows |
 | G2 | letters: the shared-letter refusal text and the help | 2 view rows |
@@ -77,15 +67,15 @@ named row failing, and nothing else newly failing, with the printed command. Com
 | G5 | seed blocks, make commands, record command, no BitBox02 line | 4 view rows |
 | G6 | mr-gui: the step 4 page drawn | 2 gui rows |
 | G7 | SPEC_ui §8.3 pointer, cite re-points, FOLLOWUPS closure, full CI (the controller then runs `coordinator/scripts/mutation-gate.sh <worktree> origin/master` before review, per RULES-main "Mutation gate and risk class"; not an implementer step) | gate green |
-| M | the toolkit manual PR (S5-13 item 2); needs Q-2 answered | gate `manual` mode |
+| M | the toolkit manual PR (S5-13 item 2): chapter 3C | gate `manual` mode |
 
-Order is fixed: S0, S1, G1 to G7, then M (M may run beside G1 to G7 once Q-2 is answered; it ships
+Order is fixed: S0, S1, G1 to G7, then M (M may run beside G1 to G7; it ships
 after the GUI PR is reviewed, as the page names `mnemonic` 0.106.0 and the manual has to hold the
 page the GUI points to). Each row sits after everything it asserts on: the page rows of G4 and G5
 read G1's seeds and G2's letters; `s5_record_command` reads G1's seats; the mr-gui rows of G6 draw
 G4 and G5's model.
 
-**S0 text edits (the spec file only; all four are exact):**
+**S0 text edits (the spec file only; all six are exact):**
 
 | Id | Where | Old | New |
 |---|---|---|---|
@@ -93,9 +83,11 @@ G4 and G5's model.
 | E2 (s5-spec-r3-m6) | S5-12 existing table, a new last row | none | "refugium-view create_menu::s4_hot_cold_consent" with Why "§S5-3: seeds carry a kind; the Creator's and a Co-signer's seeds are named as before (rows S4-M03 and S4-M15 keep their values; helper calls rewritten)" |
 | E3 (s5-spec-r3-n1) | line 3 | "Status: draft 1 for review (spec round 1)." | "Status: signed off after review r3 (fold 07bec64)." |
 | E4 (s5-spec-r3-m2) | S5-8, the sentence "mr stores the `@i` of a `sortedmulti` in card seat order; the GUI's seats are already ascending, so the template mr stores is the one the GUI wrote (row S5-M01)." | that sentence | "mr stores a sorted unit's `@i` as the GUI wrote them; any order gives the same addresses (row S5-M01)." |
+| E5 (plan Q-1) | S5-6, line 244, in place | "today's command lines have):" (the text "each with a Copy button as today's command lines have):") | "§S5-11 S5-E9 rules):" (so the text reads "each with a Copy button as §S5-11 S5-E9 rules):") |
+| E6 (plan Q-1) | S5-11, a new bullet on its own line, inserted before the line starting "- No spec text affected:" | none | "- **S5-E9 (plan Q-1, architect).** §S5-6's "each with a Copy button as today's command lines have": no command line has one today (the Create round's only Copy buttons are the glance card's and "What Mint makes"'s). Every command line on step 4's page (`mnemonic --version`, each seed's four, each seat's record command; not the `cat > seed-<L>.txt` inside the record's remedy text) is a selectable block in monospace with a secondary button "Copy" to its right. "Copy" puts the line's text as drawn on the clipboard, its values put in and no line break added, as the glance card's Copy does: not excluded from clipboard history and not cleared (no command holds a secret); nothing else shows. Spoken: "Copy the command that checks mnemonic's version"; "Copy the command that makes seed-<L>.txt"; "Copy the command that lists the words that can end seed-<L>.txt"; "Copy the command that adds the last word to seed-<L>.txt"; "Copy the command that counts the words in seed-<L>.txt"; "Copy the key record command for <seat name>" (§S4-7's seat name). Why: the record command is one line of about 250 characters whose `--path` and `awk` label must agree; retyping it can print a record whose origin is not its key's." (the `"` are plain `"` in the spec) |
 
-S0 keeps every line count of the spec: wrap E4's new sentence over the same three lines (the rows of
-E1 and E2 sit after the units the coverage map names, so they move nothing it cites). The checker
+S0 keeps every line count of the spec up to S5-10: wrap E4's new sentence over the same three lines and change E5 on line 244 alone (the rows of
+E1 and E2 and E6's bullet sit after the units the coverage map names, so they move nothing it cites). The checker
 (part 1) fails if a unit's line moved. The gate's part "spec edits" accepts the old text before S0 and
 only the new after it.
 
@@ -160,7 +152,7 @@ the fix is not decided in the spec; the owner is the next S5 spec fold or the st
 - `s5-spec-r3-m2`: applied by S0 (E4).
 - `s5-spec-r3-m3`: parked; the record remedy text is holder-visible and undecided.
 - `s5-spec-r3-m4`: applied; legs of `s5_record_command` (testnet and regtest cards).
-- `s5-spec-r3-m5`: parked; the manual page it points to is created by step M, whose placement is Q-2.
+- `s5-spec-r3-m5`: parked; step M creates the page (chapter "Making a lettered seed", 3C), but naming the manual in step 1's text is holder-visible wording the spec did not decide.
 - `s5-spec-r3-m6`: applied by S0 (E2).
 - `s5-spec-r3-m7`: parked; the stderr note text is holder-visible and undecided.
 - `s5-spec-r3-n1`: applied by S0 (E3).
@@ -303,22 +295,28 @@ CASE sorted 1 emergency 1 free no
   seed-<L>.txt`, `wc -w < seed-<L>.txt` with the S5-6 texts verbatim; the lead text once above the
   first subsection; the program text with `mnemonic --version` and the "not found" text once, under
   the lead text and above the first seed's commands. Plan leg: an emergency-key seed gets a subsection
-  too. Mutant: `<L>` left unreplaced, or the program text repeated per seed. The Copy button is Q-1
-  (STOP): this row does not assert it.
+  too. Mutant: `<L>` left unreplaced, or the program text repeated per seed. Plan leg (S5-E9): each
+  command line's Copy spoken text, with `<L>` put in, and the copied text equal to the line. Mutant: a
+  spoken text with `<L>` unreplaced.
 - `s5_record_command`. The record command (S5-7's single line, verbatim) per seat with `<i>`, `<L>`,
   `<c>`, `<net>` put in: a signet card (coin 1, `signet`), a mainnet card (coin 0, `mainnet`), and
   plan legs a testnet card and a regtest card (coin 1; `testnet`, `regtest`; s5-spec-r3-m4); the
   "If it prints nothing ..." remedy text verbatim; the signer line (Brian's text, exact) once, above
   the first seat block and in no seat block. The record text, the 24-word guard and the `awk` tail
-  are the gate rows S5-C06, C07, C09, C10, which run on `mnemonic` itself. Mutant: coin 0 on every
+  are the gate rows S5-C06, C07, C09, C10, which run on `mnemonic` itself. Plan leg (S5-E9): each
+  seat's Copy spoken text "Copy the key record command for <seat name>". Mutant: coin 0 on every
   network, or the signer line per seat.
 - `s5p_no_bitbox_line`. No seat block holds a BitBox02 line (S5-7: BitBox02's multisig is sorted).
   Mutant: a per-seat BitBox02 line.
 
 ### G6: mr-gui (S5-1 to S5-7 drawn)
 
-- `s5_seeds_page_on_screen`. The four parts drawn in order; the disclosure opens; Copy legs wait on
-  Q-1. Existing `s4p_seeds_on_screen` changes at G6 (the four parts, not today's two). The
+- `s5_seeds_page_on_screen`. The four parts drawn in order; the disclosure opens; Copy legs (S5-E9): with a
+  recording clipboard installed by `round_fields::install` (as `create_step2_glance_on_screen` does,
+  its recorder noting which method ran), pressing the first seed's `cat > seed-<L>.txt` Copy and the
+  first seat's record Copy each puts exactly that drawn line on the clipboard by `set_text`, never
+  `set_text_excluded`, and each button's accessible label is its S5-E9 spoken text. Mutant: Copy
+  wired to `copy-excluded`, or the template copied with `<L>` unreplaced. Existing `s4p_seeds_on_screen` changes at G6 (the four parts, not today's two). The
   `seeds_drawn` helper asserts `count(app, m.seed_letter_help()) == seeds.len()` and keeps working
   because the help appears once per seed block. Mutant: the "Make each seed" part not drawn.
 - `s5p_seed_block_on_screen`. A seed block draws the title, "Letter", the pills with the help, the
@@ -362,7 +360,7 @@ the devShell (cargo-deny and MinGW-w64 come only from it):
 1. Plan checks (`scripts/plan-w14s2-s5-check.py`): the row index equals S5-12's new tests plus the
    `s5p_` rows, none twice; the CHANGE lines equal S5-12's existing tests plus the two the plan adds;
    FILTER counts; the coverage map is complete and every row resolves; every `s5-spec-*` follow-up
-   has a disposition or closing line here; E1 to E4 (before S0 the old text, after it the new);
+   has a disposition or closing line here; E1 to E6 (before S0 the old text, after it the new);
    the sorted-shape CASE lines against the model and every mutant.
 2. The spec gate: `scripts/s5-spec-gate.sh` and its `--self-test`, against the installed `mr` and
    `mnemonic` (0.106.0 or later).
@@ -389,7 +387,12 @@ the devShell (cargo-deny and MinGW-w64 come only from it):
 (exactly the S5-7 text) and a page "Making a lettered seed" (word 1 by 7 flips from the letter's
 block; words 2 to 23 by 22 pill draws, or dice by W60's rule (1 to 4 = 2 bits 00 to 11, 5 = 0,
 6 = 1) or coins, 11 bits per word; word 24 by 3 flips among `mnemonic final-word`'s 8). No `mr` or
-`md-cli` flag or printed text changes. Where: Q-2. The manual CI jobs (guard, markdownlint, cspell,
+`md-cli` flag or printed text changes. Where: a new chapter
+`docs/manual/src/30-workflows/3C-making-a-lettered-seed.md`, first line `# Making a lettered seed`; its
+last section `## The signer` holds the signer line verbatim as one paragraph on one source line (the
+gate greps it with `grep -F`). No other manual file changes (not 37's Coldcard section: that format
+needs no EDGE; not 45-mr.md: lint step 7, root-shaped). If the chapter shows a 23-word example from
+a test seed, it opens with AUTHORING.md's worked-example-seed admonition. The manual CI jobs (guard, markdownlint, cspell,
 lychee, flag-coverage, glossary-coverage, index, doc-flag-lint) must pass.
 
 **Does not cover:** whether a row's expected text is what the spec means beyond the quoted texts;
@@ -397,5 +400,5 @@ screen layout, wording as drawn, spoken text and styling (only the build's revie
 the Create round); the xvfb job and the real-window tests (`scripts/xvfb-tests.sh` needs Xvfb; run on
 CI), the regtest job and the Windows job (CI on the head); the planted-mutant runs at each GREEN (the
 report lists them; the gate shows only the sorted-shape models); the parked follow-ups; the Preset
-flow beyond the existing tests; the Copy button (Q-1) and the manual's placement (Q-2); the toolkit's
+flow beyond the existing tests; the Copy button's look and position (S5-E9; the reviewer); the toolkit's
 CI jobs themselves (they run on the toolkit PR).

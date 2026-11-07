@@ -17,8 +17,8 @@
 #
 # It does NOT cover: what a row's expected text means beyond the quoted texts; layout, spoken
 # text, styling; the xvfb, regtest and Windows jobs (CI on the head); the planted-mutant runs at
-# each GREEN (the build report lists them); the parked follow-ups; the Copy button (plan Q-1); the
-# manual's placement (plan Q-2); the toolkit's own CI jobs.
+# each GREEN (the build report lists them); the parked follow-ups; the Copy button's look and
+# position (plan S5-E9); the manual page's prose beyond the greps (step M); the toolkit's own CI jobs.
 set -uo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 cd "$here"
