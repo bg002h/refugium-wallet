@@ -263,11 +263,17 @@ CASE sorted 1 emergency 1 free no
   paths ignored; Decaying sorted too; n from 3; n up to 14.
   Also the mutant "Not before ignored (only a wait unsorts)": the CASE lines carry one lock flag, so the gate
   does not show it; the Not before leg above kills it.
-- `s5p_sorted_mint`. The sorted refuge mints through `api::create` with the sorted template
-  (row S5-M01 shape: mr keeps the GUI's template, the addresses equal the S5-M01 values); the same
-  refuge with a second path is the unsorted card (row S5-M02); a sorted refuge given a wait is
-  never requested (row S5-M02b: mr refuses it, so the GUI must have unsorted it). Mutant: the sorted
-  template kept after a lock is added.
+- `s5p_sorted_mint`. Row S5-M01's card in the model: seeds with letters B, G and M (test words
+  bacon, gas and slice), one refuge "Joint" whose only path is a 2-of-3 Multisig with no lock. It
+  mints in-process through the helper `mr_run` (create_menu.rs:1926, `hot` false), which this row's
+  RED commit extends to return `(code, stderr, stdout)`, stdout from `o.stdout()` (its three callers
+  take `(code, err, _)`): exit 0 and a stdout line equal to
+  `template, in the stored numbering: wsh(sortedmulti(2,@0,@1,@2))` (row S5-M01's `out` line; S5
+  prints no address, so the row asserts none). The same refuge with a second Multisig path of two of its seats is the unsorted card: exit
+  0, and the stdout line starting `template, in the stored numbering: ` holds `multi(` and no
+  `sortedmulti(` (if mr refuses it, STOP). The sole-path refuge given a wait is never requested
+  sorted (row S5-M02b: mr refuses a sorted unit with a wait): the model's template holds no
+  `sortedmulti(`, and its mint exits 0. Mutant: the sorted template kept after a lock is added.
 - Existing `s4_templates` changes at G3 as S5-12 says (`wsh(sortedmulti(2,@0,@1))` for a sole-path
   two-person Multisig; with a wait, `multi` as today).
 
@@ -298,14 +304,31 @@ CASE sorted 1 emergency 1 free no
   too. Mutant: `<L>` left unreplaced, or the program text repeated per seed. Plan leg (S5-E9): each
   command line's Copy spoken text, with `<L>` put in, and the copied text equal to the line. Mutant: a
   spoken text with `<L>` unreplaced.
-- `s5_record_command`. The record command (S5-7's single line, verbatim) per seat with `<i>`, `<L>`,
-  `<c>`, `<net>` put in: a signet card (coin 1, `signet`), a mainnet card (coin 0, `mainnet`), and
-  plan legs a testnet card and a regtest card (coin 1; `testnet`, `regtest`; s5-spec-r3-m4); the
+- `s5_record_command`. The record command (S5-7's single line, verbatim) with `<i>`, `<L>`, `<c>`,
+  `<net>` put in is built by one new pure item in `crates/refugium-view/src/create/mod.rs`,
+  `pub fn record_command(seat: usize, letter: char, net: mr_codec::api::Network) -> String`: `<i>` is
+  `seat`, `<L>` is `letter`, `<c>` is `net.coin_type()` (0 for `Main`, 1 for the others), `<net>` is
+  `mainnet` for `Main`, else `net.as_str()` (`signet`, `testnet`, `regtest`). The card's network is
+  the one Create mints on, `run::NETWORK` (`crates/refugium-view/src/create/run.rs:17`, always
+  Signet today), so on a real card `<net>` is always `signet` and `<c>` 1; no `Node` or profile is
+  read. The row first calls the item directly (write `mr_api::Network::…`: the file already imports
+  `refugium_node::node::Network`), so at RED it panics "not implemented" from the item's stub; the
+  RED commit stubs the item and `seat_blocks` does not call it before the GREEN. A mainnet card:
+  `record_command(0, 'B', mr_api::Network::Main)` equals exactly
+  `[ "$(wc -w < seed-B.txt)" -eq 24 ] && mnemonic convert --from phrase=- --to fingerprint,xpub --path "m/270028'/0'/0'" --network mainnet < seed-B.txt | awk '/^fingerprint:/{f=$2} /^xpub:/{x=$2} END{if(f==""||x==""){exit 1}; print "[" f "/270028h/0h/0h]" x}'`;
+  a signet card: `record_command(2, 'G', mr_api::Network::Signet)` equals exactly
+  `[ "$(wc -w < seed-G.txt)" -eq 24 ] && mnemonic convert --from phrase=- --to fingerprint,xpub --path "m/270028'/1'/2'" --network signet < seed-G.txt | awk '/^fingerprint:/{f=$2} /^xpub:/{x=$2} END{if(f==""||x==""){exit 1}; print "[" f "/270028h/1h/2h]" x}'`;
+  plan legs (s5-spec-r3-m4) a testnet card and a regtest card: `record_command(2, 'G',
+  mr_api::Network::Testnet)` and `(…, Regtest)` equal the signet string with `--network signet`
+  replaced by `--network testnet` and `--network regtest`. Then on a Build-my-own card at step 4,
+  each seat's record command equals `record_command(<seat>, <its letter>, mr_api::Network::Signet)`; the
   "If it prints nothing ..." remedy text verbatim; the signer line (Brian's text, exact) once, above
   the first seat block and in no seat block. The record text, the 24-word guard and the `awk` tail
   are the gate rows S5-C06, C07, C09, C10, which run on `mnemonic` itself. Plan leg (S5-E9): each
   seat's Copy spoken text "Copy the key record command for <seat name>". Plan leg (S5-9, STOP-3): on a preset card (`choose_preset("2of3-heir")`, step 4) no seat block has a record command and the page has none of S5's parts (no "Letters and key order", "Your seeds", "Make each seed" or "Each seat's key" heading, no lead, program or signer text). Mutant: coin 0 on every
-  network, or the signer line per seat; the record command and signer line on every entry's step 4.
+  network, or the signer line per seat; the record command and signer line on every entry's step 4;
+  `main` for `Main` (mr's spelling, which `mnemonic` refuses); the seat blocks built for
+  `Network::Main`; `<i>` always 0.
 - `s5p_no_bitbox_line`. No seat block holds a BitBox02 line (S5-7: BitBox02's multisig is sorted).
   Mutant: a per-seat BitBox02 line.
 

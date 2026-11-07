@@ -2859,3 +2859,43 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S5 build
 - Source: controller check of fold 7fd6497
 - Owed: Plan S0 row E6 has unescaped double quotes inside a table cell (Nit).
+
+## s5-plan-r2-m1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r2.md M-1 (fix text there)
+- Owed: The RED proof writes `red-<id>-all.txt` to the worktree root and nothing keeps it out of the commit; write it outside the repo, e.g. under the build-out dir.
+
+## s5-plan-r2-m2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r2.md M-2
+- Owed: S1 says Letters and key fields still key on person and emergency-or-not while `SeedId` (derived Eq/Hash) gains a kind; the mechanism (hand-written equality or a pair key) is unstated, and a derived Eq can silently drop a letter when the path-based kind changes, which the same-pass-count proof may not exercise.
+
+## s5-plan-r2-m3
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r2.md M-3 (fix text there)
+- Owed: The gate's `red` mode checks "0 passed, n failed" but not the failure reason; add each RED row's panic line to the pasted RED proof.
+
+## s5-plan-r2-n1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r2.md N-1
+- Owed: Coldcard EDGE "Mk5" sharing the 6.6.1X build is not confirmed in sources found; the signer line is Brian's exact text and stays; recheck when Coinkite documents Mk5.
+
+## s5-plan-r2-n2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r2.md N-2
+- Owed: Plan "Who builds it" still says "off `/tmp`"; same item as s5-plan-r1-n1 and closes with it.
