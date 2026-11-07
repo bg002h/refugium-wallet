@@ -2543,7 +2543,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-bmo-path-line-call
 
 - Tier: S4 close (mr-gui Create, Build my own step 4)
-- Status: owed-to-build
+- Status: closed (GREEN, S4 close build, design/FIX_w14s2_s4_close.md)
 - Owning phase: S4 close build (fix/w14s2-s4-close, beside item 8)
 - Source: coordinator `agent-reports/walk-mrgui-2of3-heirs-emergency.md` Round 2 R4 (shots 101-105); `coordinator/agent-reports/architect-walk-2of3-r2.md` Q1
 - Owed: create_round.rs@ebe9f81f:358 starts the path line call only when internal step 3 opens (`n == 3`), so Build my own's seat step (internal step 4) never calls and shows "The path for each seat's key shows once your node is synced (Node: Synced)." with the node Synced (S4 L375 "step 4's keyless path call", L562-571; SPEC_ui L4657). Fix: make `CreateModel::seat_step` pub and test `n == c.borrow().model.seat_step()`. RED row `s4_close_bmo_seat_step_path_line` in crates/mr-gui/tests/create_menu_behaviour.rs (text in the architect report), seen failing on ebe9f81f. Closed by its GREEN commit.

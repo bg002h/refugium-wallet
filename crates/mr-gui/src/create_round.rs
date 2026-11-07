@@ -363,7 +363,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         };
         let n = u8::try_from(n).unwrap_or(0);
         let ok = c.borrow_mut().model.open_step(n);
-        if ok && n == 3 {
+        if ok && n == c.borrow().model.seat_step() {
             start_path_call(&app, &c);
         }
         refresh(&app, &c);
@@ -558,7 +558,7 @@ fn redraw(w: &slint::Weak<AppWindow>, c: &Shared) {
     }
 }
 
-/// Step 3's path line call, when step 3 opens or the node becomes Synced
+/// Step 3's path line call, when the seat step (3, or 4 for Build my own) opens or the node becomes Synced
 /// while it is shown (no Core call).
 fn start_path_call(app: &AppWindow, c: &Shared) {
     let (call, api, tx) = {

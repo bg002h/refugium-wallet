@@ -2803,7 +2803,7 @@ impl CreateModel {
     }
 
     /// The step that holds the seat blocks: 3, or 4 for Build my own.
-    fn seat_step(&self) -> u8 {
+    pub fn seat_step(&self) -> u8 {
         if self.entry == Entry::BuildMyOwn {
             4
         } else {
