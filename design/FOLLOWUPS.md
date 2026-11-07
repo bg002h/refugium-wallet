@@ -2883,3 +2883,107 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S6 build
 - Source: design/agent-reports/review-w14s2-s6-spec-r2.md M-1
 - Owed: §S6-3's two-kit no-card line when the Executor's own kit is a plain "Kit" card (kits.rs:262 `plain()`): the count rule still gives "(Executor)" while that card is titled "Kit"; decide the line for that case.
+
+## s6-spec-ui-files-written
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: owed-to-build
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md I-1; design/SPEC_w14s2_s6_kits.md §S6-12 item 8, S6-E9
+- Owed: SPEC_ui §10.3 "This round" says Refugium writes exactly five kinds of file, three to a path the holder picks in a save dialog: a minted card's "Save as text file…", Build my own's per-kit "Save this kit's notes" and "Save unsigned PSBT…"; "the text files hold role tokens, never names".
+
+## s6-spec-r3-m1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-1
+- Owed: M-1 [fold 550f024] §S6-10 has two errata labelled S6-E7 (L490 "S6-E7 (walk K2)", L491 "S6-E7 (W65, W66)"); §S6-12 item 7 and FOLLOWUPS `s6-wording-review` cite "S6-E7" ambiguously. Fix: rename L491's label "- **S6-E7 (W65, W66).**" to "- **S6-E8 (W65, W66).**" (no reference to that erratum exists; grep run).
+
+## s6-spec-r3-m2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-2
+- Owed: M-2 [fold 550f024] §S6-12 item 7 is `owed-to-build` but has no FOLLOWUPS entry (items 1-6 each have one), and it gives no exact SPEC_ui sentence (only the constant's text is fixed). Fix: append to design/FOLLOWUPS.md "## s6-no-card-line-executor-kit" with "- Tier: S6 (mr-gui Create step 6)", "- Status: owed-to-build", "- Owning phase: S6 build", "- Source: design/SPEC_w14s2_s6_kits.md §S6-12 item 7, §S6-3, S6-E7 (walk K2)", "- Owed: SPEC_ui §8.3 gets, directly under the no-card line, the bullet: on Build my own, when the row whose token mr's `card: none` line names has more than one kit, the line (hint role) \"The card and this heir's key plates are in <the Executor row's title>'s kit (Executor).\"; texts.rs gets `NO_CARD_LINE_EXECUTOR_KIT` holding it, listed in WALK2_PR3_SPEC."
+
+## s6-spec-r3-m3
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-3
+- Owed: M-3 [author] §S6-6 L248-249 says the same card minted again "differs only in the re-mint line's `--height` and `--time`"; run: S6-M01 with all five consent flags gives the same card and a re-mint line that also gains "the consent flags (`--same-seed`, `--lockup-slot`, `--lockup-no-window`, `--reorder-slot`, `--hot-cold-seed`)". `tick_consent` re-Mints without clearing (create/mod.rs:3221-3234), so a per-kit saved state can survive a consent tick. The saved line still re-makes the card at its pinned height (it minted then without the flag), so no false state; only the stated reason is incomplete. Fix: replace "differs only in the re-mint line's `--height` and `--time`" with "differs only in the re-mint line's `--height`, `--time` and consent flags".
+
+## s6-spec-r3-m4
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-4
+- Owed: M-4 [author] Uncited cite wrong line: §S6-0 L11 "at rw:design/SPEC_w14s2_s4_create.md@8b0d8d16:L728 "**Step 6's kit cards** are today's step 5 kit cards"": the anchor is at L725 (`git show 8b0d8d16:design/SPEC_w14s2_s4_create.md | grep -n` gives 725). The gate skips it (no "(at"). Fix: "L728" -> "L725" in that cite (run: with "(at" added the gate reports "ok cite …L725", rc 0). The other four uncited cites (L69, L114, L196, L286) check OK by script.
+
+## s6-spec-r3-m5
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-5
+- Owed: M-5 [author] SPEC_ui D24-E34 (4) (L906-L912) says a kit card's "Tab stops are its "Show this kit's notes" and, open, its notes block"; S6 adds "Save this kit's notes" and the per-kit "Saved to <path>." block (and a plain card's button) with no erratum, and states no Tab order. Derivable from layout (left to right, top to bottom), so Minor. Fix: add to §S6-6 after "Each kit's state is its own.": "On Build my own a kit card's Tab stops are, in order, "Show this kit's notes", "Save this kit's notes", its "Saved to <path>." line while shown, and, open, its notes block; a plain "Kit" card's are its block, its button and its "Saved to <path>." line."
+
+## s6-spec-r3-m6
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-6
+- Owed: M-6 [author] A per-kit save of kit B to the file kit A was saved to (holder edits the path and confirms Replace) leaves A's card showing "Saved. Save again" and "Saved to <path>." while the file holds B's notes. Conditions: path edited away from the default AND Replace confirmed (the replace question warns). Same class as filed s6-spec-r1-m2 (per-kit vs whole-file); extend that entry to kit vs kit.
+
+## s6-spec-r3-m7
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-7
+- Owed: M-7 [pre-existing, S4] On Build my own, step 5's "Keep a copy" text is SPEC_ui's KEEP_COPY_TEXT ending "Each holder needs their own kit's part (step 5 shows which)." (texts.rs:519-522, set for every entry at mr-gui create_round.rs:746), but Build my own's kits are on step 6, beside the per-kit Save S6 adds. S6 re-labels that section's button (S6-E4) but leaves its pointer wrong. Fix (needs a wording choice, so for the coordinator): a Build my own form reading "(step 6 shows which, and saves each kit's notes)", PROVISIONAL as S6-W6.
+
+## s6-spec-r3-m8
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-8
+- Owed: M-8 [author] §S6-12 item 2 places the pointer "under S5's" (FOLLOWUPS s6-spec-ui-pointer); S5's pointer is still owed-to-build (FOLLOWUPS L2591 `s5-spec-ui-pointer`), not in SPEC_ui (only S4's at L4293). Lands fine if S5's build lands first; else the builder must choose. Fix: "under S5's (or, while S5's is absent, under S4's line "The Build my own entry (step 1's fourth card) is specified in design/SPEC_w14s2_s4_create.md.")".
+
+## s6-spec-r3-m9
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-9
+- Owed: M-9 [author] Row S6-M07's title says the Executor's kit is "unsealed", but its `out sealed in a tamper-evident bag: …` is heir1's kit and nothing pins helper1's kit (the gate's `out!` is whole-stdout); the row is cited nowhere. Fix: retitle "```mr-row S6-M07 an Executor who keeps no heir's card still gets a kit (helper1, no card: none line); the Sealed heir's kit (heir1) holds the bag" (run: gate rc 0, "ok row S6-M07").
+
+## s6-spec-r3-n1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md N-1
+- Owed: N-1 [author] §S6-0 L64 "mr names them `creator`, `cosigner1` (two kits) and `helper1` (rows S6-M01, S6-M02)": S6-M02 has no helper1.
+
+## s6-spec-r3-n2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md N-2
+- Owed: N-2 [fold 550f024] §S6-12 item 7 cites "texts.rs:702" with no commit; S5's build will move it (cite `@8b0d8d16`).
+
+## s6-spec-r3-n3
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md N-3
+- Owed: N-3 [author] §S6-6 L271-272 "(`Verify`, `Procedure` in at mr:…" reads "in at"; write "in mr:crates/mr-cli/src/main.rs (at mr:…)" so the gate checks the cite.

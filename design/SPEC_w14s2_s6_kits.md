@@ -489,6 +489,7 @@ One line each: the text, the ruling, why (Brian's words).
 - **S6-E6 (walk K3, W92).** No spec text contradicted: S4's Emergency key text "kept apart from your main seed" (at rw:design/SPEC_w14s2_s4_create.md@8b0d8d16:L308 "kept apart from your main seed") now has the kit card's line behind it (§S6-4). The new kit card part is an addition to SPEC_ui's card list, not a change of one.
 - **S6-E7 (walk K2).** SPEC_ui §8.3's no-card line "The card and this heir's key plates are in <the Executor row's title>'s kit.": on Build my own, when the person mr names as executor has more than one kit, it reads "The card and this heir's key plates are in <the Executor row's title>'s kit (Executor)." (§S6-3). Why: K2 titles a two-kit person's cards with the role, so the pointer must name one of them.
 - **S6-E7 (W65, W66).** Staging S6's "a holderless key goes in the creator's kit" and "Every grown seed gets its own plate in its holder's kit" (at rw:design/W14S2_STAGING.md@53776c35:L140-L141 "gets its own plate in its holder's kit; a holderless key goes in the"): no spec text affected; mr already does the first (§S6-4) and the second waits for grown seeds (§S6-8).
+- **S6-E9 (walk K5).** SPEC_ui §10.3's list of the files Refugium writes, "It writes exactly four kinds of file: two only to a path the holder picks in a save dialog" (at rw:design/SPEC_ui_refugium_wallet.md@8b0d8d16:L5377-L5378 "It writes exactly four kinds of file: two only to a path the holder"): on Build my own, a kit card's "Save this kit's notes" (§S6-6) is a fifth kind, written only to a path the holder picks in the save dialog; it holds one kit's notes, with role tokens and no names. Why: Brian "A) and after successful save, the button should say something to indicate save already completed." (K5 adds the button).
 
 The staging file and the walk ledger (W67's class line) are on another branch; their fold
 is a FOLLOWUPS line (§S6-12 item 4).
@@ -547,6 +548,7 @@ every kit:
    S6-E7) directly under the existing one, and crates/refugium-view/src/create/texts.rs
    gets a second constant `NO_CARD_LINE_EXECUTOR_KIT` holding it, added to the list of
    constants pinned against SPEC_ui §8.3 (texts.rs:702).
+8. (`owed-to-build`) SPEC_ui §10.3's "This round" paragraph (S6-E9) reads "It writes exactly five kinds of file: three only to a path the holder picks in a save dialog, a minted card's "Save as text file…" (§8.3), a Build my own kit card's "Save this kit's notes" (design/SPEC_w14s2_s6_kits.md §S6-6) and "Save unsigned PSBT…" (§12.3); and the scan record," in place of "It writes exactly four kinds of file: two only to a path the holder picks in a save dialog, a minted card's "Save as text file…" (§8.3) and "Save unsigned PSBT…" (§12.3); and the scan record,", and "and the text file holds role tokens, never names" reads "and the text files hold role tokens, never names".
 
 No `mr` or `md-cli` flag or printed text changes here, so the toolkit manual has no
 lockstep change.
