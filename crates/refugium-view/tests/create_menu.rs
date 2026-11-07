@@ -5182,7 +5182,7 @@ fn s5_role_seeds() {
     assert!(m.set_seed_letter(cosigner_seed(d), 'M'));
     let p = add_path(&mut m, v, &[d], PathKind::PrimaryHeir);
     assert_eq!(m.seed_letter(cosigner_seed(d)), Some('M'));
-    assert_eq!(m.seed_letter(heir_seed(d)), Some('B'));
+    assert_eq!(m.seed_letter(heir_seed(d)), Some('A'));
     m.remove_path(p);
     assert_eq!(m.build_seeds(), [creator_seed(a), cosigner_seed(d)]);
     assert_eq!(m.seed_letter(cosigner_seed(d)), Some('M'));

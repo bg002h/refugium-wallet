@@ -2695,7 +2695,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s5-spec-r3-i3-owed-to-build
 
 - Tier: S5 (mr-gui Create step 4)
-- Status: owed-to-build
+- Status: closed (GREEN G1)
 - Owning phase: S5 build
 - Source: design/agent-reports/s5-r3-architect.md I-3 (folded 07bec64)
 - Owed: erratum S5-E8: a lone seed keeps its letter and key field on a kind change; s5_role_seeds RED cases (Dave G kept vs B/cleared; one seed -> two) built; closed by its GREEN commit.

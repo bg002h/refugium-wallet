@@ -122,8 +122,8 @@ pub fn hot_cold_seeds(
 }
 
 /// The tick's label for these seeds.
-pub fn hot_cold_label(people: &People, seeds: &[SeedId]) -> String {
-    let titles = join_titles(people, seeds);
+pub fn hot_cold_label(people: &People, plane: &Plane, seeds: &[SeedId]) -> String {
+    let titles = join_titles(people, plane, seeds);
     if seeds.len() == 1 {
         ONE.replace("<seed title>", &titles)
     } else {

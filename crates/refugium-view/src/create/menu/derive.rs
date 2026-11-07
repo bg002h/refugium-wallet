@@ -5,7 +5,7 @@ use super::RefugeId;
 use super::path::{Field, NbMode, Path, PathKind};
 use super::people::People;
 use super::plane::{Plane, Refuge};
-use super::seeds::{Letters, SeedId, SeedKind, main_kind};
+use super::seeds::{Letters, SeedId, SeedKind, kind_on, seeds};
 use crate::create::{HeirCard, Role, RowId};
 
 /// `delta-blocks` (S4-8).
@@ -23,14 +23,10 @@ pub struct Seats {
 }
 
 /// The seed a person has on a path.
-pub fn seed_of(people: &People, plane: &Plane, p: &Path, person: RowId) -> SeedId {
+pub fn seed_of(people: &People, p: &Path, person: RowId) -> SeedId {
     SeedId {
         person,
-        kind: if p.kind() == PathKind::Emergency {
-            SeedKind::Emergency
-        } else {
-            main_kind(people, plane, person)
-        },
+        kind: kind_on(people, p.kind(), person),
     }
 }
 
@@ -42,7 +38,7 @@ pub fn seats(people: &People, plane: &Plane) -> Seats {
         for p in &r.paths {
             let mut this = Vec::new();
             for &person in p.people() {
-                let seed = seed_of(people, plane, p, person);
+                let seed = seed_of(people, p, person);
                 let mine: Vec<usize> = out
                     .seats
                     .iter()
@@ -69,11 +65,11 @@ pub fn seats(people: &People, plane: &Plane) -> Seats {
 /// Seat `seat`'s name (S4-7): its seed's title when that seed has one seat,
 /// else "<seed title>, key <m>", m counting that seed's seats in seat order
 /// from 1.
-pub fn seat_name(people: &People, st: &Seats, seat: usize) -> String {
+pub fn seat_name(people: &People, plane: &Plane, st: &Seats, seat: usize) -> String {
     let Some(&sd) = st.seats.get(seat) else {
         return String::new();
     };
-    let title = super::seeds::title(people, sd);
+    let title = super::seeds::title(people, plane, sd);
     let same: Vec<usize> = (0..st.seats.len()).filter(|&i| st.seats[i] == sd).collect();
     if same.len() == 1 {
         return title;
@@ -228,32 +224,33 @@ pub fn token(people: &People, id: RowId) -> Option<String> {
 }
 
 /// The `role` values (S4-8 "The request").
-pub fn role_values(people: &People, letters: &Letters) -> Vec<String> {
+pub fn role_values(people: &People, plane: &Plane, letters: &Letters) -> Vec<String> {
+    let all = seeds(people, plane);
     let mut v = Vec::new();
     for id in people.ids() {
         let Some(tok) = token(people, id) else {
             continue;
         };
-        let ls: Vec<String> = [false, true]
-            .into_iter()
-            .filter_map(|emergency| {
-                letters.get(SeedId {
-                    person: id,
-                    kind: if emergency {
-                        SeedKind::Emergency
-                    } else {
-                        SeedKind::Heir
-                    },
-                })
-            })
-            .map(String::from)
-            .collect();
+        let mine: Vec<SeedId> = all.iter().copied().filter(|s| s.person == id).collect();
+        let two = mine.iter().filter(|s| !s.is_emergency()).count() > 1;
         for role in people.roles(id) {
             if role == Role::Helper {
                 v.push(format!("{tok}=helper"));
-            } else {
-                v.push(format!("{tok}={}:{}", role.name(), ls.join(",")));
+                continue;
             }
+            // A person with two seeds lists each role's own seed (S5-3); with
+            // one, that seed in each role's value.
+            let own = match role {
+                Role::Cosigner => SeedKind::Cosigner,
+                _ => SeedKind::Heir,
+            };
+            let ls: Vec<String> = mine
+                .iter()
+                .filter(|s| !two || s.is_emergency() || s.kind == own)
+                .filter_map(|s| letters.get(*s))
+                .map(String::from)
+                .collect();
+            v.push(format!("{tok}={}:{}", role.name(), ls.join(",")));
         }
     }
     v

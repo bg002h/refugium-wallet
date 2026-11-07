@@ -536,7 +536,7 @@ pub struct CreateModel {
     keys: Vec<KeyField>,
     /// Build my own: each seat's seed and letter as its key field was last
     /// synced; a field is kept only while its seat's entry is unchanged (S4-7).
-    key_ids: Vec<((RowId, bool), Option<char>)>,
+    key_ids: Vec<(menu::seeds::SeedId, Option<char>)>,
     current: u8,
     path: Option<run::Called>,
     /// Moves on every change to steps 1 to 3 and on a dropped consent; a
@@ -693,16 +693,21 @@ impl CreateModel {
     /// field is kept while its seat's index has the same seed and letter,
     /// else cleared (S4-7 "Key fields after a change").
     fn sync_menu_seats(&mut self) {
-        let ids: Vec<((RowId, bool), Option<char>)> =
+        let ids: Vec<(menu::seeds::SeedId, Option<char>)> =
             menu::derive::seats(&self.people, &self.plane)
                 .seats
                 .into_iter()
-                .map(|s| (s.key(), self.letters.get(s)))
+                .map(|s| (s, self.letters.get(s)))
                 .collect();
+        let new_seeds = self.build_seeds();
+        let old_seeds: Vec<menu::seeds::SeedId> = self.key_ids.iter().map(|(s, _)| *s).collect();
         let mut held = Vec::new();
-        for (i, id) in ids.iter().enumerate() {
-            if self.key_ids.get(i) != Some(id) && self.keys.get_mut(i).is_some_and(KeyField::clear)
-            {
+        for (i, (s, l)) in ids.iter().enumerate() {
+            // The same seed (S5-3's Identity) under the same letter keeps its field.
+            let same = self.key_ids.get(i).is_some_and(|(o, ol)| {
+                ol == l && menu::seeds::carry(&old_seeds, &new_seeds, *o) == Some(*s)
+            });
+            if !same && self.keys.get_mut(i).is_some_and(KeyField::clear) {
                 held.push(i);
             }
         }
@@ -1706,7 +1711,7 @@ impl CreateModel {
 
     /// A seed's title: "<row title>'s seed" or "<row title>'s emergency key".
     pub fn seed_title(&self, s: menu::seeds::SeedId) -> String {
-        menu::seeds::title(&self.people, s)
+        menu::seeds::title(&self.people, &self.plane, s)
     }
 
     /// A seed's letter.
@@ -1728,7 +1733,7 @@ impl CreateModel {
         let other = self.letters.other_with(s, l)?;
         Some(format!(
             "{l} is {}'s letter.",
-            menu::seeds::title(&self.people, other)
+            menu::seeds::title(&self.people, &self.plane, other)
         ))
     }
 
@@ -1788,7 +1793,8 @@ impl CreateModel {
     /// The `hot_cold_seed` tick's label at `tip`; `None` when no seed is named.
     pub fn hot_cold_label(&self, tip: Tip) -> Option<String> {
         let seeds = self.hot_cold_seeds(tip);
-        (!seeds.is_empty()).then(|| menu::consent::hot_cold_label(&self.people, &seeds))
+        (!seeds.is_empty())
+            .then(|| menu::consent::hot_cold_label(&self.people, &self.plane, &seeds))
     }
 
     /// A refusal's lines at `tip`: each consent whose flag a line holds is
@@ -2193,6 +2199,7 @@ impl CreateModel {
         if self.entry == Entry::BuildMyOwn {
             return menu::derive::seat_name(
                 &self.people,
+                &self.plane,
                 &menu::derive::seats(&self.people, &self.plane),
                 seat,
             );
@@ -2454,7 +2461,7 @@ impl CreateModel {
             return run::Inputs {
                 template_preset: None,
                 preset: None,
-                role: menu::derive::role_values(&self.people, &self.letters),
+                role: menu::derive::role_values(&self.people, &self.plane, &self.letters),
                 seat_map: self.seat_map_text(),
                 heir_card: menu::derive::heir_card_values(&self.people),
                 keys: self.keys_values(),
