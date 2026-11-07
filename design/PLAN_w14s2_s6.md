@@ -40,7 +40,7 @@ last paragraph).
 
 **What the build changes** (and nothing else): `crates/refugium-view` (`create/kits.rs`,
 `create/texts.rs`, `create/menu/mod.rs`, `create/mod.rs`), `crates/mr-gui` (`src/create_round.rs`,
-`ui/round/create.slint`), this repo's `design/` (`SPEC_w14s2_s6_kits.md` text edits E1 to E6,
+`ui/round/create.slint`), this repo's `design/` (`SPEC_w14s2_s6_kits.md` text edits E1 to E9,
 `SPEC_ui_refugium_wallet.md` section 8.3 and 10.3, `FOLLOWUPS.md`), `scripts/s6-spec-gate.sh` (the
 temp-dir fix, T1). **Not touched:** mnemonic-refugium (mr, mr-codec), the mr-codec pin, the Preset
 entry's code and texts (S6-13 STOP-1; presets are frozen, W71), `.github/`, and `ci/` (this PR, the
@@ -53,8 +53,6 @@ gate names them; the build PR changes neither).
 - An existing test NOT on the "tests that change" list fails at a GREEN.
 - S5's pointer is not in SPEC_ui when G8 runs, or `m15d()` is not S5's version: the base assumption
   is broken.
-- The Executor's own kit reads as a plain card (`FOLLOWUPS s6-spec-r2-m1`): the spec has no line for
-  it. The rows cannot reach it (every setup reads); if a run reaches it, STOP.
 - A GREEN moves a line a spec cite names (for example `texts.rs`) and the spec gate then fails: that
   is not a STOP; re-point the cite in the same commit and re-run `scripts/s6-spec-gate.sh`,
   `scripts/s5-spec-gate.sh` and `scripts/s4-spec-gate.sh`.
@@ -72,10 +70,10 @@ tests; the build report pastes both. Commit shapes: `RED <id>: <title>` and `GRE
 
 | Id | Step | Rows built |
 |---|---|---|
-| S0 | spec text edits E1 to E6, the FOLLOWUPS entry F1, the spec-gate temp-dir fix T1 (no RED) | gate part "spec edits" |
+| S0 | spec text edits E1 to E9, the FOLLOWUPS entry F1, the spec-gate temp-dir fix T1 (no RED) | gate part "spec edits" |
 | G0 | `s6_sealing_follows_heir`, written GREEN: the K4 regression row (one commit, no RED) | 1 view row |
 | G1 | page title, intro and rail title (S6-1 item 1, S6-2) | 1 view row, 3 CHANGE |
-| G2 | kit card titles and the two-kit no-card line (S6-3, S6-12 item 7) | 1 view row, 1 CHANGE+ |
+| G2 | kit card titles and the two-kit no-card line (S6-3, S6-12 item 7) | 2 view rows, 1 CHANGE+ |
 | G3 | the emergency plate line (S6-4) | 1 view row |
 | G4 | the closing line (S6-7) | 1 view row |
 | G5 | the whole-file Save's saved state (S6-6) | 1 view row |
@@ -87,7 +85,7 @@ Order is fixed: S0, G0 to G8. Each row sits after everything it asserts on: G3 n
 `KitCard.role`; G6 needs G2's `KitCard.role` and `multi`, and G5's saved-state plumbing; G7 draws what
 G1 to G6 model. G0 sits first so the regression is pinned before any other group touches `kits.rs`.
 
-**S0 text edits (the spec file only; all six are exact; the old and the new text are in the checker):**
+**S0 text edits (the spec file only; all nine are exact; the old and the new text are in the checker):**
 
 | Id | Follow-up | Where | Change |
 |---|---|---|---|
@@ -97,6 +95,9 @@ G1 to G6 model. G0 sits first so the regression is pinned before any other group
 | E4 | s6-spec-r3-m9 | S6-9 | row S6-M07's title: "an Executor who keeps no heir's card still gets a kit (helper1, no card: none line); the Sealed heir's kit (heir1) holds the bag" |
 | E5 | s6-spec-r3-m3 | S6-6 | "differs only in the re-mint line's `--height` and `--time`," reads "differs only in the re-mint line's `--height`, `--time` and consent flags," |
 | E6 | s6-spec-r3-n3 | S6-7 | "(`Verify`, `Procedure` in\nat mr:crates/mr-cli/src/main.rs@e329ab29:L121" reads "(`Verify`, `Procedure` in mr:crates/mr-cli/src/main.rs\n(at mr:crates/mr-cli/src/main.rs@e329ab29:L121" so the gate reads the cite (cites 14 become 15) |
+| E7 | s6-spec-r2-m1 | S6-3 | the paragraph of E7 (architect-s6-plan-r2m1.md): inserted after the line ending "Carol's kit (Executor)."" |
+| E8 | s6-spec-r2-m1 | S6-10 | erratum S6-E10, added after the S6-E9 bullet |
+| E9 | s6-spec-r2-m1 | S6-11 | row s6_executor_kit_plain, added after the s6_two_kit_titles row |
 
 - **F1** (s6-spec-r3-m2): append to `design/FOLLOWUPS.md` the entry `## s6-no-card-line-executor-kit` with
   "- Tier: S6 (mr-gui Create step 6)", "- Status: owed-to-build", "- Owning phase: S6 build", "- Source:
@@ -183,7 +184,7 @@ DISP s6-spec-r1-m4 parked WORDING_REVIEW numbering: the coordinator adds S6-W1 t
 DISP s6-spec-r1-n1 applied S0 E1
 DISP s6-spec-r1-n2 applied plan leg of `s6_emergency_plate_line`: letter C is Alice's seed, K her emergency key
 DISP s6-spec-r1-n3 parked a11y pass: note only; the gui row finds a saved button by its label and counts labels, so several cards do not confuse it
-DISP s6-spec-r2-m1 parked next S6 spec fold: the Executor's kit as a plain card; unreachable by the rows (STOP above)
+DISP s6-spec-r2-m1 closed GREEN G2 (ruled by S0 E7 to E9; architect-s6-plan-r2m1.md)
 DISP s6-spec-ui-files-written closed GREEN G8 (S6-12 item 8)
 DISP s6-spec-r3-m1 applied S0 E2
 DISP s6-spec-r3-m2 applied S0 F1 files it; GREEN G2 closes it
@@ -224,6 +225,7 @@ gui row.
 | `s6_sealing_follows_heir` | view | G0 |
 | `s6_page_title_intro` | view | G1 |
 | `s6_two_kit_titles` | view | G2 |
+| `s6_executor_kit_plain` | view | G2 |
 | `s6_emergency_plate_line` | view | G3 |
 | `s6_closing_line` | view | G4 |
 | `s6_whole_save_saved_state` | view | G5 |
@@ -236,7 +238,7 @@ GREENONLY s6_sealing_follows_heir
 
 FILTER G0 view create_menu s6_sealing_follows_heir
 FILTER G1 view create_menu s6_page_title_intro
-FILTER G2 view create_menu s6_two_kit_titles
+FILTER G2 view create_menu s6_two_kit_titles s6_executor_kit_plain
 FILTER G3 view create_menu s6_emergency_plate_line
 FILTER G4 view create_menu s6_closing_line
 FILTER G5 view create_menu s6_whole_save_saved_state
@@ -302,6 +304,12 @@ and every Preset-entry test (`create_page_heads`, `create_action_bar` keep "Plat
   one kit" counted per row instead of per header token (Carol's two cards would read "Carol's kit" in F-M09
   if counted by row roles that are not headers); the two-kit no-card form applied when the Executor has one
   kit; the role word taken from the role line ("Executor" for `helper` mapped wrong, e.g. "Helper").
+- `s6_executor_kit_plain`. As S6-11. `kits::read` demotes a kit whose `card: none`
+  executor token has no reading `(helper)` kit to a plain card (KIT_PLAIN_TITLE, its notes, no tiles). Mutants:
+  demote on any plain card (Alice's card fails); check only a plain `(helper)` card, not an absent one (the last
+  leg fails); match the token on any role, not `(helper)` (Carol's Heir kit reads, so the two-kit leg fails).
+  Printed RED command: `cargo nextest run --locked -p refugium-view --test create_menu -E
+  'test(=s6_executor_kit_plain)' -j 8` gives `1 test run: 0 passed, 1 failed` (panic `Bob's card reads: …`).
 - The same GREEN adds `NO_CARD_LINE_EXECUTOR_KIT` text to SPEC_ui section 8.3 directly under the existing
   no-card bullet (the bullet of FOLLOWUPS `s6-no-card-line-executor-kit`, F1), closes that entry, and
   `create_pr3_texts_are_the_specs` passes.
@@ -402,6 +410,7 @@ ERRATUM S6-E6 G3 no spec text contradicted; the line is the addition
 ERRATUM S6-E7 G2 the two-kit no-card line (the first "S6-E7"; the second is E8 after S0 E2)
 ERRATUM S6-E8 G0 no spec text affected (W65, W66): nothing to build
 ERRATUM S6-E9 G8 SPEC_ui section 10.3 (the per-kit file is a fifth kind)
+ERRATUM S6-E10 G2 a no-card line naming an unreadable Executor kit: that kit is plain too
 
 ## Coverage map
 
@@ -409,11 +418,12 @@ ERRATUM S6-E9 G8 SPEC_ui section 10.3 (the per-kit file is a fifth kind)
 occurring exactly once), the section, the row. The row is an index row, `existing:<test fn>`,
 `GATE:<id>` (an S6-9 mr-row, verify-row or mr-cmd the spec gate runs, or `walk-texts`, the gate's comparison
 of the `text S6-T..` blocks with the walk notes) or `NOT:<owner>`, several joined by commas. The gate checks
-that each of the spec's 47 units (paragraph, list item, table row, fenced block) has a line, every quote
+that each of the spec's 48 units (paragraph, list item, table row, fenced block) has a line, every quote
 occurs, every row resolves, and every S6-11 test is used by some line. A unit with several sentences has
 one line per sentence the author listed; the checker cannot see a sentence the author left out. Not this
 plan's: S6-1 items 2, 4 and 5 (unchanged from step 5, SPEC_ui section 8.3); the PROVISIONAL words (WORDING_
 REVIEW); W63 and W66 (S6-8: no change, grown-seed stage).
+Before S0 runs, the checker reads the spec with S0's E7 to E9 applied in memory, so the E7 coverage line (which quotes the E7 paragraph) and the 48th unit are checked now and again after S0 (E1 to E6 change no quote).
 
 ## FOLLOWUPS: each owed-to-build line and the commit that closes it
 
@@ -422,6 +432,7 @@ REVIEW); W63 and W66 (S6-8: no change, grown-seed stage).
 | `s6-spec-ui-pointer` | GREEN G8 (the pointer under S5's) |
 | `s6-spec-ui-files-written` | GREEN G8 (section 10.3) |
 | `s6-no-card-line-executor-kit` | GREEN G2 (filed by S0 F1) |
+| `s6-spec-r2-m1` | GREEN G2 (ruled by S0 E7 to E9) |
 
 Each closing GREEN sets `Status: closed (GREEN <id>)` on its entry. S6-12 items 1, 3, 4, 5, 6 are already
 `deferred` or `deferred-minor` and stay parked (table above).
@@ -441,7 +452,7 @@ CARGO_TARGET_DIR=/scratch/cache/w14s2-s6-build-out/target scripts/plan-w14s2-s6-
 1. Plan checks (`scripts/plan-w14s2-s6-check.py`): the row index equals S6-11's new tests, none twice;
    the CHANGE lines equal S6-11's existing tests plus the CHANGE+ line; FILTER counts; the coverage map
    is complete and every row resolves; S6-12 items and S6-10 errata have lines; every `s6-` follow-up has
-   a DISP line; E1 to E6 (before S0 the old text, after it the new).
+   a DISP line; E1 to E9 (before S0 the old text, after it the new).
 2. The spec gate: `scripts/s6-spec-gate.sh` and its `--self-test`, against the installed `mr` (93643997 or
    later) and `mnemonic`, with `TMPDIR` in the gate's output directory (after S0 that directory must be
    empty: T1).

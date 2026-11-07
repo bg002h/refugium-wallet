@@ -29,6 +29,7 @@ Creator never has two kits	S6-3	NOT:S4's row S4-M14 and S4-3 (scripts/s4-spec-ga
 The no-card line (SPEC_ui §8.3) names the Executor's kit card	S6-3	s6_two_kit_titles
 has more than one kit, the line reads "The card and this heir's key plates are	S6-3	s6_two_kit_titles,existing:create_pr3_texts_are_the_specs
 two-kit form is PROVISIONAL	S6-3	NOT:WORDING_REVIEW S6-W5 (s6-wording-review)
+A kit whose `card: none (…)` line names a token with no `kit <token> (helper):` kit that	S6-3	s6_executor_kit_plain
 S6-M09 (Carol is Heir and Executor	S6-3	s6_two_kit_titles,GATE:S6-M09
 Ruling (walk K3): Brian "A".	S6-4	s6_emergency_plate_line
     Keep seed plate <E> in a different place	S6-4	s6_emergency_plate_line

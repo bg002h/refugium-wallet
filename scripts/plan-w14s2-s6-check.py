@@ -18,12 +18,13 @@ Checks:
     fenced block) has a line whose quote occurs in it; each quote occurs exactly once in the
     spec; each row is an index row, `existing:<fn>`, `GATE:<id>` (an mr-row, verify-row or
     mr-cmd id of the spec, or `walk-texts`) or `NOT:<owner>`; every S6-11 test is used;
-    S6-12 items 1..8 and S6-10 errata E1..E9 each have a plan line (`ITEM n ...`,
+    S6-12 items 1..8 and S6-10 errata E1..E10 each have a plan line (`ITEM n ...`,
     `ERRATUM S6-En ...`);
  5. every `## s6-` FOLLOWUPS entry has a `DISP <name> <applied|parked|closed|moot> ...` line
     in the plan, and every DISP line names an entry (or the one S0 files);
- 6. S0's spec edits E1..E6: the spec holds the old text (before S0) or the new (after S0);
-    with --want-post-edits only the new;
+ 6. S0's spec edits E1..E9: the spec holds the old text (before S0) or the new (after S0);
+    with --want-post-edits only the new. Sections 1 to 4 read the spec with E7..E9 applied in
+    memory when S0 has not run, so the plan's S6-11 rows and coverage lines are checked now;
  7. --want-green-docs: SPEC_ui holds the three S6-12 edits (pointer after S5's, the two-kit
     no-card bullet, section 10.3's five kinds) and not the old text.
 Does not check: whether a row's expectation is what the spec means.
@@ -57,6 +58,49 @@ spec = open(env("SPEC"), encoding="utf-8").read()
 cov = open(env("COV"), encoding="utf-8").read()
 fu = open(env("FOLLOWUPS"), encoding="utf-8").read()
 
+EDITS = [
+    ("E1", "mismatch the holder sees on every visit. The\n  Ruled (b).",
+     "mismatch the holder sees on every visit.\n  Ruled (b)."),
+    ("E2", "- **S6-E7 (W65, W66).**", "- **S6-E8 (W65, W66).**"),
+    ("E3", "@8b0d8d16:L728 \"**Step 6's kit cards**", "@8b0d8d16:L725 \"**Step 6's kit cards**"),
+    ("E4", "```mr-row S6-M07 an Executor who keeps no heir's card still gets a kit, unsealed\n",
+     "```mr-row S6-M07 an Executor who keeps no heir's card still gets a kit (helper1, no card: none line); "
+     "the Sealed heir's kit (heir1) holds the bag\n"),
+    ("E5", "differs only in the re-mint line's `--height` and `--time`,",
+     "differs only in the re-mint line's `--height`, `--time` and consent flags,"),
+    ("E6", "(`Verify`, `Procedure` in\nat mr:crates/mr-cli/src/main.rs@e329ab29:L121",
+     "(`Verify`, `Procedure` in mr:crates/mr-cli/src/main.rs\n(at mr:crates/mr-cli/src/main.rs@e329ab29:L121"),
+    ("E7", "and this heir's key plates are in Carol's kit (Executor).\"\n\n## S6-4",
+     "and this heir's key plates are in Carol's kit (Executor).\"\n\n"
+     "A kit whose `card: none (\u2026)` line names a token with no `kit <token> (helper):` kit that\n"
+     "reads so is a plain \"Kit\" card too (FOLLOWUPS `s6-spec-r2-m1`): no line then names a card\n"
+     "the page does not show. Nothing is refused; mr's lines on both plain cards name the token,\n"
+     "and either card's Save writes its block (\u00a7S6-6).\n\n## S6-4"),
+    ("E8", "\n\nThe staging file and the walk ledger (W67's class line)",
+     "\n- **S6-E10 (s6-spec-r2-m1).** SPEC_ui \u00a78.3's \"A kit whose lines do not read so (the header's token is "
+     "no row's, or it lacks an `ms1 plates:` or `mk1 plates:` line of these forms)\": a kit whose "
+     "`card: none (\u2026)` line names a token with no `kit <token> (helper):` kit that reads so does not read "
+     "so either (\u00a7S6-3). Why: its no-card line would name \"<title>'s kit\" while that card is titled "
+     "\"Kit\".\n\nThe staging file and the walk ledger (W67's class line)"),
+    ("E9", "\n| s6_emergency_plate_line |",
+     "\n| s6_executor_kit_plain | \u00a7S6-3: with `kit helper1 (helper):` reading (`mk1 plates: seats @0, @1`) "
+     "Bob's Heir card reads, no-card line \"The card and this heir's key plates are in Carol's kit.\"; with it "
+     "naming seat @7 (no such seat), Carol's Executor card and Bob's Heir card are plain \"Kit\" cards, Bob's "
+     "with no tiles, no no-card line and notes starting `kit cosigner1 (heir):` then its `card: none (\u2026)` "
+     "line; Alice's card and Carol's Heir card (when she has one) still read; no total; with no `(helper)` kit "
+     "at all Bob's card is plain |\n| s6_emergency_plate_line |"),
+]
+
+# E7..E9 only insert text, so the old anchor stays in the new text. A spec that is not yet
+# post-S0 is read with E7..E9 applied in memory (spec_eff): the coverage map, the unit list
+# and the S6-11 tables are checked against the spec as S0 leaves it. Sections 1 to 4 use it.
+spec_real = spec
+spec_eff = spec
+for eid, old, newt in EDITS:
+    if eid in ("E7", "E8", "E9") and newt not in spec_eff and spec_eff.count(old) == 1:
+        spec_eff = spec_eff.replace(old, newt)
+spec = spec_eff
+
 # ---- the spec's S6-11 tables -------------------------------------------------------------
 s11 = spec[spec.index("## S6-11 Tests"):spec.index("## S6-12 ")]
 ex_part, new_part = s11.split("**New tests**")
@@ -68,8 +112,8 @@ for m in re.finditer(r"^\| (mr-gui )?(s6_[a-z_0-9]+) \|", new_part, re.M):
     new.append(("gui" if m.group(1) else "view", m.group(2)))
 if len(existing) != 3:
     fail(f"spec S6-11 existing table has {len(existing)} tests, expected 3")
-if len(new) != 8:
-    fail(f"spec S6-11 new table has {len(new)} tests, expected 8")
+if len(new) != 9:
+    fail(f"spec S6-11 new table has {len(new)} tests, expected 9")
 
 # ---- 1. row index -------------------------------------------------------------------------
 idx = {}
@@ -200,7 +244,7 @@ for n in sorted(need - rows_used):
 for k in range(1, 9):
     if not re.search(rf"^ITEM {k} \S+", plan, re.M):
         fail(f"no `ITEM {k}` line (S6-12 item {k})")
-for k in range(1, 10):
+for k in range(1, 11):
     if not re.search(rf"^ERRATUM S6-E{k} \S+", plan, re.M):
         fail(f"no `ERRATUM S6-E{k}` line (S6-10)")
 
@@ -220,22 +264,9 @@ if post:
             fail(f"after S0, FOLLOWUPS must hold {h}")
 
 # ---- 6. S0 spec edits ---------------------------------------------------------------------
-EDITS = [
-    ("E1", "mismatch the holder sees on every visit. The\n  Ruled (b).",
-     "mismatch the holder sees on every visit.\n  Ruled (b)."),
-    ("E2", "- **S6-E7 (W65, W66).**", "- **S6-E8 (W65, W66).**"),
-    ("E3", "@8b0d8d16:L728 \"**Step 6's kit cards**", "@8b0d8d16:L725 \"**Step 6's kit cards**"),
-    ("E4", "```mr-row S6-M07 an Executor who keeps no heir's card still gets a kit, unsealed\n",
-     "```mr-row S6-M07 an Executor who keeps no heir's card still gets a kit (helper1, no card: none line); "
-     "the Sealed heir's kit (heir1) holds the bag\n"),
-    ("E5", "differs only in the re-mint line's `--height` and `--time`,",
-     "differs only in the re-mint line's `--height`, `--time` and consent flags,"),
-    ("E6", "(`Verify`, `Procedure` in\nat mr:crates/mr-cli/src/main.rs@e329ab29:L121",
-     "(`Verify`, `Procedure` in mr:crates/mr-cli/src/main.rs\n(at mr:crates/mr-cli/src/main.rs@e329ab29:L121"),
-]
 for eid, old, newt in EDITS:
-    has_old, has_new = old in spec, newt in spec
-    if has_new and not has_old:
+    has_old, has_new = old in spec_real, newt in spec_real
+    if has_new and (not has_old or old in newt):
         pass
     elif has_old and not has_new and not post:
         pass
