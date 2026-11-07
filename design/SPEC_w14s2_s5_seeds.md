@@ -1,6 +1,6 @@
 # SPEC W-14 Stage 2 S5: seeds and letters (Create step 4, Build my own)
 
-Status: draft 1 for review (spec round 1). Branch `spec/w14s2-s5`, base origin/main
+Status: signed off after review r3 (fold 07bec64). Branch `spec/w14s2-s5`, base origin/main
 b2f44ff. Points the walk notes left open were STOPs (§S5-14); the STOPs architect
 (coordinator `agent-reports/s5-architect-stops.md`) closed them. The S5 architect's four answers
 (coordinator `agent-reports/s5-architect.md`, Q-A to Q-D) are folded in and bind; two
@@ -241,7 +241,7 @@ with 0.106.0 it prints `mnemonic 0.106.0` and exits 0 (row S5-C00).
 W-14 note's sitting S2: word 1 by 7 flips, 22 draws, word 24 by 3 flips
 (at design/DESIGN_w14_refugium_roles_seeds.md@e329ab29:2360 "word 24 (3 flips"). The
 subsection shows, in order (the command lines in monospace, each with a Copy button as
-today's command lines have):
+§S5-11 S5-E9 rules):
 
 1. "Choose word 1 with 7 coin flips from letter <L>'s 128 words (Your seeds, above).
    Make words 2 to 23 at random: 22 Entropia pill draws (toss each pill and take the word
@@ -342,9 +342,9 @@ So adding a second path or a lock to a sorted refuge turns it back to `multi` (t
 template the page shows), and removing them sorts it again. A sorted multisig with a lock
 is refused by mr (row S5-M02b) and by Core (fact-check Q1), and mr refuses a wait on a
 sorted unit ("use multi or multi_a in a fixed key order",
-at crates/mr-codec/src/eval.rs@e329ab29:1247 "fixed key order"). mr stores the `@i` of a
-`sortedmulti` in card seat order; the GUI's seats are already ascending, so the template
-mr stores is the one the GUI wrote (row S5-M01). Taproot stays out (S4 Q7).
+at crates/mr-codec/src/eval.rs@e329ab29:1247 "fixed key order"). mr stores a sorted unit's
+`@i` as the GUI wrote them; any order gives the same addresses (row S5-M01).
+Taproot stays out (S4 Q7).
 
 ## S5-9 Mint and what changes elsewhere
 
@@ -550,6 +550,7 @@ architect answer changed a ruling).
 - **S5-E6 (walk Q2).** S4-7's letter help "Pick the letter of this seed phrase" (at design/SPEC_w14s2_s4_create.md:546 "Pick the letter of this seed phrase"): replaced by §S5-4's help, since the seed is made after its letter. Why: "assume keys don't exist yet".
 - **S5-E7 (walk Q5, changed by architect Q-A).** Staging S5's "Each seed is chosen as independent or derived" and U5 ("S5 offers only root parents until mr's stage 5a ships"): S5 offers independent seeds only; W47's parent warning, W48's parent pick, W57's growing and U5 move to the stage that ships grown seeds, where Brian's Q5 ("Could be any but default to creator") stands. Why (architect): a GUI Mint of a root-grown seat would leave out `--root`, skipping the day-0 check and naming ms1 plates the holder never engraves (wrong kits); `mr child --parent` is unbuilt.
 - **S5-E8 (architect s5-r3 I-3).** S4-7's key-field rule, "same person and kind, main or emergency" (at design/SPEC_w14s2_s4_create.md:580 "kind, main or emergency"): the kinds are now Creator, Co-signer, Heir and emergency key, and a person's one seed whose kind changes is the same seed (§S5-3's Identity). Why (architect): a one-seed person's title shows no kind, so a new letter and a cleared field would change a block that looks the same, and the seat's record does not depend on the kind.
+- **S5-E9 (plan Q-1, architect).** §S5-6's "each with a Copy button as today's command lines have": no command line has one today (the Create round's only Copy buttons are the glance card's and "What Mint makes"'s). Every command line on step 4's page (`mnemonic --version`, each seed's four, each seat's record command; not the `cat > seed-<L>.txt` inside the record's remedy text) is a selectable block in monospace with a secondary button "Copy" to its right. "Copy" puts the line's text as drawn on the clipboard, its values put in and no line break added, as the glance card's Copy does: not excluded from clipboard history and not cleared (no command holds a secret); nothing else shows. Spoken: "Copy the command that checks mnemonic's version"; "Copy the command that makes seed-<L>.txt"; "Copy the command that lists the words that can end seed-<L>.txt"; "Copy the command that adds the last word to seed-<L>.txt"; "Copy the command that counts the words in seed-<L>.txt"; "Copy the key record command for <seat name>" (§S4-7's seat name). Why: the record command is one line of about 250 characters whose `--path` and `awk` label must agree; retyping it can print a record whose origin is not its key's.
 - No spec text affected: Q1 (shape), Q3b (no spec text said order never matters), Q6 (no S5 text; binds the grown-seed stage), Q13 (§4.3's EDGE text stands; the GUI line is new), Q15.
 
 The staging file and the walk ledger rows (U2, U3, U5, W16, W47, W48, W57) are on
@@ -567,6 +568,8 @@ other branches; their folds are FOLLOWUPS lines (§S5-13 item 5).
 | refugium-view create_menu::s4_request_fields | §S5-3: role values list each role's own seed's letter |
 | refugium-view create_menu::s4_two_role_kit_lines | §S5-3: a two-role person's two seeds and two kits |
 | mr-gui create_menu_behaviour::s4p_seeds_on_screen | §S5-1: the four parts drawn in order |
+| refugium-view create_menu::s4_what_mint_makes | §S5-3: Bob's Co-signer seed and Heir seed (two letters), 4 seats' seeds, 4 first-word ticks, `mr_full` with four words |
+| refugium-view create_menu::s4_hot_cold_consent | §S5-3: seeds carry a kind; the Creator's and a Co-signer's seeds are named as before (rows S4-M03 and S4-M15 keep their values; helper calls rewritten) |
 
 **New tests** (TRACE row names; refugium-view `tests/create_menu.rs` unless marked mr-gui
 `tests/create_menu_behaviour.rs`). Each is RED before its build step:
