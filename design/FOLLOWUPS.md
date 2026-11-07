@@ -3171,3 +3171,35 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: save/load v0, a convenience step after phase 7 (walk SCOPE: conveniences after the core)
 - Source: design/agent-reports/review-saveload-spec-r1.md Design concern; design/agent-reports/architect-saveload-spec-r1-fold.md
 - Owed: No route saves unsaved Create or Restore work into an existing save file: phase 3's several items are reached only by opening the file first (§SL-9), and T6's "open it" with Create input meets T8. Out of v0's basic scope (no silent loss: T15 warns). A later step may add "Add to an existing file" (Open with unsaved work, the work joining the opened file as a new item); whether to take it up is Brian's.
+
+## saveload-spec-r2-m3
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r2.md M-3
+- Owed: T6b's reserved-name check (§SL-4, the Save dialog's check 2) compares the path as typed and with case, so `Last-Save-Path` on a case-insensitive file system (macOS, Windows), a roundabout path such as `<app-data>/../<app-data>/last-save-path`, a symlinked app-data folder, or a Windows name with a trailing dot or space reaches a reserved file. State that names are compared without case and paths after resolving the folder (trailing dots and spaces stripped on Windows), and add those cases to sl1_reserved_name_refused.
+
+## saveload-spec-r2-m4
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r2.md M-4
+- Owed: A first Save to `<name>` truncates a foreign file `<name>.tmp` already beside it (§SL-2 writes `<name>.tmp` with a plain create). Decide whether a first save refuses while `<name>.tmp` exists (T6 or T6b; a new text goes on the wording list) or keeps the plain create; a later save may still replace a `.tmp` its own crash left.
+
+## saveload-spec-r2-m5
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r2.md M-5
+- Owed: When the window closes while the open item's screen is not shown (the holder on the start screen) and the close-time save fails, the failure's text goes to a save line that is not visible; T15 still asks, so nothing is lost silently, but the holder does not see why. Decide whether the close question shows the failure's text (a wording-review item) or the window shows the item's screen first.
+
+## saveload-spec-r2-m6
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 3 (taking it up is a product choice: Brian's)
+- Source: design/agent-reports/review-saveload-spec-r2.md M-6
+- Owed: With a write that fails every time (T17 on a read-only file or folder, T21 too large), the in-app "Close" (§SL-9) never ends the item, so the holder reaches no other item of the file without closing the window (T15 asks; its Close drops the unsaved change knowingly). A "Close without saving" choice after a failed Close would remove the dead end; take it up only if a walk asks for it.

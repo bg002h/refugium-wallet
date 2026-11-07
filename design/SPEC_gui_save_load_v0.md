@@ -124,13 +124,13 @@ The Create draft's home tier is 2 because a draft reveals the setup's policy (at
 its salt is the salt it was opened with (§SL-7 "Changed"), seals slot 0's body again with a
 fresh nonce, leaves every other byte as it read it, writes the result to `<file name>.tmp`
 beside it, flushes it, renames it over the file, and flushes the folder (Unix), in the order the scan
-record does (at crates/refugium-view/src/restore/scan_record.rs:L526-L529 "File::create(&tmp)").
+record does (at crates/refugium-view/src/restore/scan_record.rs:L526-L545 "File::create(&tmp)").
 The `.tmp` name is the whole file name with `.tmp` appended (never a replaced extension).
 A save never writes bytes outside [32, 1,048,608) differently from the bytes it read.
 
 **Creating.** A new save file's 4,194,336 bytes come from the OS CSPRNG; then the salt is
 kept, K1 is made, slot 0's wrap and body are sealed, and the file is written as above
-(`.tmp`, flush, rename). Creation never replaces an existing file (§SL-4 "Refusals").
+(`.tmp`, flush, rename). Creation never replaces an existing file (§SL-4, T6).
 
 **The lock.** While a window has a save file open it holds an exclusive OS advisory lock on
 `<file name>.lock` beside it (created when missing, empty, never deleted), taken with the
@@ -230,7 +230,8 @@ save asks anything again (at coordinator/journeys/walk-save-load-2026-11-07.md:L
 While a file is open, every change to the Create draft's contents (§SL-4 "What a Create
 draft holds", the step shown included) is in the file no later than 2 seconds after it is
 made, however often changes follow it (a change made while a save runs is written by the
-next save), and pressing Save saves at once. A save runs off the UI event loop and never
+next save; a change whose write failed stays due until a save writes it), and pressing Save
+saves at once. A save runs off the UI event loop and never
 blocks typing. Closing with an open file first finishes any running save and writes any
 due save, then asks the close question; if that save fails (§SL-7, T20 included), the close
 question asks T15 (T16 with a Minted card not saved) with the failure's text in the save
@@ -290,7 +291,8 @@ Create draft. "Create a setup" while a file is open returns to that Create, as t
   anywhere."
 
 The buttons are today's "Close" and "Go back" (*default*). With an open file whose saves
-succeed, closing writes any due save and asks nothing about the draft.
+succeed, closing writes any due save and asks nothing about the draft; from phase 4, input on
+the screen that is not the open item still asks (§SL-10).
 
 **Lock and key at close.** Closing the window releases the lock and zeroizes K1.
 
@@ -355,8 +357,12 @@ save line (§SL-7).
 work, which from its first input is a new item of the open file, saved as §SL-4's
 autosave saves, with no dialog, no password and no Save press (at coordinator/journeys/walk-save-load-2026-11-07.md:L34 "Autosave after the first save in a session, no further prompt").
 "Open saved work" with a file open and no open item shows that file's list without asking
-the password. From phase 3, while a file is open, T8 reads T8b "Close the work open in
-this window first (Close, beside Save)."; with no file open it stays T8.
+the password. From phase 3, while a file is open and an item is open, T8 reads T8c "Close
+the work open in this window first: choose Create a setup to return to it, then press Close
+beside Save." (from phase 4, "Open a setup from its plates" in place of "Create a setup" when
+the open item is Restore's); with no file open it stays T8. On a Create or Restore screen,
+where Close is beside Save, the save line's form is T8b "Close the work open in this window
+first (Close, beside Save)." (§SL-10).
 
 ## SL-10 Phase 4: the Restore draft
 
@@ -367,7 +373,7 @@ and the step shown, public data only (walk step 6, at coordinator/journeys/walk-
 never Check's results. Kinds: 0x0004 card text (home tier 2), 0x0005 card digest (home
 tier 2), 0x0006 plate (home tier 1, one per plate), 0x0007 seat check (home tier 1, one
 per seat check), 0x0008 step (u8, home tier 1) (architect §4's kinds).
-From phase 4, Restore has input joins Create has input in T8's condition (§SL-5), in T15's
+From phase 4, "Restore has input" joins "Create has input" in T8's condition (§SL-5), in T15's
 first case (§SL-6, in its Restore form) and in T1 on Restore's save line.
 
 Only one item is open at a time. Save on Restore while the open item is a Create draft
@@ -409,10 +415,11 @@ question; the close question stays armed (at coordinator/journeys/walk-save-load
 1, at coordinator/journeys/walk-save-load-2026-11-07.md:L11 "After Mint, the draft is replaced by the finished setup") holding the Minted card's
 strings (kind 0x0004), its digest (0x0005) and its kit notes (kind 0x0009, home tier 2:
 exactly the text "Save as text file…" writes, the panel's lines, at coordinator/journeys/walk-save-load-2026-11-07.md:L11 "(card, plates, seat checks)"),
-saved at once, with no question. A change to steps 1 to 3 after Mint (one that clears the
-card, at crates/refugium-view/src/create/mod.rs:L662 "Any change after Minted") starts a new
+saved at once, with no question. A change after Mint that clears the card, on any of the
+draft's steps (§SL-0; Build my own's step 4 included, at crates/refugium-view/src/create/mod.rs:L662 "Any change after Minted"), starts a new
 Create draft item of the open file, which becomes the open item, holding the changed inputs
-and saved as §SL-4's autosave saves; moving between steps alone writes nothing. The
+and saved as §SL-4's autosave saves; moving between steps alone, or a change that leaves the
+card (a first-word tick), writes nothing. The
 finished setup keeps its card, digest and kit notes, and a later Mint makes the new draft a
 second finished setup. The save line reads T2.
 
@@ -472,7 +479,7 @@ spec, the behaviour its test asserts, and the phase whose acceptance it belongs 
 | sl1_close_question | Closing Refugium asks the close question when work would be lost: | T15, today's text and T16 in their three cases; none with an open file whose saves succeed | 1 |
 | sl1_file_changed | Nothing is written; the file stops being the open file | A swapped salt gives T20; the next Save opens the Save dialog | 1 |
 | sl1_write_failed | With an open file, autosave tries again at the next change and at the next Save | T17 in the save line; close question armed; a later save succeeds and clears it | 1 |
-| sl1_close_due_save | Closing with an open file first finishes any running save and writes any due save | A change made 0.5 s before close is in the file after close; with the write made to fail, closing asks T15 and the window stays open until Close | 1 |
+| sl1_close_due_save | Closing with an open file first finishes any running save and writes any due save | A change made 0.5 s before close is in the file after close; with the write made to fail, closing asks T15 and the window stays open until Close; after a failed autosave and no further change, with the write fixed, closing writes the change and asks nothing | 1 |
 | sl1_reserved_name_refused | Refugium uses that name for its own files. | x.tmp, x.lock, and last-save-path and scan-records in the app-data folder each show T6b and write nothing | 1 |
 | sl2_last_file | starts with the path of the last save file this computer opened or created, when that file still exists | Open's field holds the last path; with it deleted, the folder | 2 |
 | sl3_list | the dialog gives way to the list, one row per item in file order | Two items give two rows with name, kind, step and last saved | 3 |
@@ -480,21 +487,22 @@ spec, the behaviour its test asserts, and the phase whose acceptance it belongs 
 | sl3_delete_draft | "Delete" removes the item's records and saves at once; the list stays. | T22 then Delete removes the row and the records | 3 |
 | sl3_no_delete_finished | Finished setups have no Delete (they record cards and plates that exist). | A finished setup row has Open only | 3 |
 | sl3_close_new_item | which from its first input is a new item of the open file, saved as §SL-4's autosave saves, with no dialog, no password and no Save press | Close, Create a setup, choose a card: 2 s later the file holds two items, no prompt shown; closing asks no T15 | 3 |
-| sl3_close_save_fails | If that save fails, "Close" ends nothing | With the write made to fail, Close leaves Create on its step with its inputs and T17 in the save line | 3 |
-| sl3_t8b_only_with_file | while a file is open, T8 reads T8b | Create input and no file: T8; a file and an open item: T8b, and the header shows Close | 3 |
+| sl3_close_save_fails | If that save fails, "Close" ends nothing | With the write made to fail, Close leaves Create on its step with its inputs and T17 in the save line; then with no further change, Close again retries the write and leaves Create in place | 3 |
+| sl3_t8c_with_open_item | while a file is open and an item is open, T8 reads T8c | Create input and no file: T8; a file and an open Create draft: T8c, then Create a setup shows that draft with Close beside Save; a file and no open item: the list, no T8c | 3 |
 | sl4_restore_draft | A Restore draft holds Restore's card strings, card digest, plates and seat checks as typed | A Restore draft round-trips its four inputs and step | 4 |
-| sl4_one_open_item | Only one item is open at a time. | Save on Restore with a Create draft open shows T8b | 4 |
+| sl4_one_open_item | Only one item is open at a time. | Save on Restore with a Create draft open shows T8b; with a Restore draft open, Open saved work on the start screen shows T8c's Restore form | 4 |
 | sl4_restore_finished | the draft becomes a finished setup holding the same records | At Watching the item's kind is finished setup | 4 |
 | sl4_other_screen_unsaved | input in Create or Restore that is not the open item is unsaved work | Create draft open, Restore card typed: Restore's save line T8b, closing asks T15 in its Restore form; after Close the file holds a Restore draft within 2 s | 4 |
-| sl4_open_refused_restore_input | Restore has input joins Create has input in T8's condition | Restore card typed, no file open: Open saved work shows T8 and no dialog; closing asks T15 in its Restore form | 4 |
+| sl4_open_refused_restore_input | "Restore has input" joins "Create has input" in T8's condition | Restore card typed, no file open: Open saved work shows T8 and no dialog; closing asks T15 in its Restore form | 4 |
 | sl4_finished_setup_read_only | An opened finished setup is the open item but is never written. | A Restore-made finished setup opens on step 5; editing a plate leaves its records unchanged and the file gains a Restore draft holding the edit | 4 |
 | sl4_finished_setup_name | When an item becomes a finished setup its name record is rewritten | At Watching the item's name record reads Setup and the first 8 characters of Check's set id | 4 |
 | sl5_mint_warning | a warning (amber, not a refusal) above Mint | T23 shown; Mint enabled | 5 |
 | sl5_after_mint_question | The question T24 | T24 with Save and Not now; Not now keeps the close question | 5 |
 | sl5_draft_replaced | The draft item becomes a finished setup | After Mint the item holds the card, the digest and kit notes equal to the text-file save's text, kind finished setup | 5 |
 | sl5_card_saved_in_file | counts as saved for SPEC_ui §8.3's close question, as a text-file save does | After a Mint with an open file, closing asks no card question | 5 |
-| sl5_change_after_mint_new_item | starts a new Create draft item of the open file, which becomes the open item | Mint, change a step-2 input, close: the file holds the finished setup unchanged and a Create draft with the change; Mint again: two finished setups with different digests; Mint, then open step 2 and change nothing: the file's items unchanged | 5 |
+| sl5_change_after_mint_new_item | starts a new Create draft item of the open file, which becomes the open item | Mint, change a step-2 input, close: the file holds the finished setup unchanged and a Create draft with the change; Mint again: two finished setups with different digests; Mint, then open step 2 and change nothing: the file's items unchanged; Build my own: Mint, change a step-4 key field: the same; Mint, then tick a first-word box: the file's items unchanged | 5 |
 | sl5_create_made_opens_plates | opens on step 3 (Plates) with its card and digest filled | A finished setup made by Mint opens Restore on step 3 with the card and digest filled and no plates | 5 |
+| sl5_create_finished_setup_name | When an item becomes a finished setup its name record is rewritten | After a Mint with an open file, the item's name record reads Setup and the first 8 characters of the Minted card's set id | 5 |
 | sl6_synced_warning | the dialog shows under the field (amber, a warning that blocks nothing) T25 | A path under `Dropbox` shows T25; Save still writes | 6 |
 | sl7_weak_password | A weak password is a warning on every network, never a refusal. | An 8-character password shows T26 and saves | 7 |
 
@@ -593,8 +601,8 @@ Every point neither source decided is ruled (`design/agent-reports/architect-sav
 The texts and words below are in neither source: they stand as written, auto-approved by
 Brian's ruling of 2026-10-14 (wordings deferred), and go on the wording-review master list
 (§SL-18 item 9):
-- the texts T2, T3, T4, T5, T6b, T7, T8, T8b, T9, T10, T12, T14, T15, T16, T18, T19, T20, T21,
-  T23, T25, T26 and T27, and T15's and T16's "Restore" forms (§SL-10);
+- the texts T2, T3, T4, T5, T6b, T7, T8, T8b, T8c, T9, T10, T12, T14, T15, T16, T18, T19, T20, T21,
+  T23, T25, T26 and T27, T15's and T16's "Restore" forms (§SL-10) and T8c's (§SL-9);
 - the field labels "Save to", "Password", "Password again" and "Open from", the spoken
   ", hidden", "Saving…" and "Opening…", the header button "Close" (§SL-9), and the order
   of the Save and Open checks;
