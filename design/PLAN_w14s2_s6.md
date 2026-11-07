@@ -40,7 +40,7 @@ last paragraph).
 
 **What the build changes** (and nothing else): `crates/refugium-view` (`create/kits.rs`,
 `create/texts.rs`, `create/menu/mod.rs`, `create/mod.rs`), `crates/mr-gui` (`src/create_round.rs`,
-`ui/round/create.slint`), this repo's `design/` (`SPEC_w14s2_s6_kits.md` text edits E1 to E9,
+`ui/round/create.slint`), this repo's `design/` (`SPEC_w14s2_s6_kits.md` text edits E1 to E9, `SPEC_w14s2_s4_create.md` and `SPEC_w14s2_s5_seeds.md` cite re-points (their `(at design/SPEC_ui_refugium_wallet.md:<line>` cites that G2's and G8's SPEC_ui edits move),
 `SPEC_ui_refugium_wallet.md` section 8.3 and 10.3, `FOLLOWUPS.md`), `scripts/s6-spec-gate.sh` (the
 temp-dir fix, T1). **Not touched:** mnemonic-refugium (mr, mr-codec), the mr-codec pin, the Preset
 entry's code and texts (S6-13 STOP-1; presets are frozen, W71), `.github/`, and `ci/` (this PR, the
@@ -133,8 +133,8 @@ G1 to G6 model. G0 sits first so the regression is pinned before any other group
 - Test seams. View rows go in `crates/refugium-view/tests/create_menu.rs`, the gui row in
   `crates/mr-gui/tests/create_menu_behaviour.rs`. Rows that need mr's truth reach Minted as
   `s4_minted_who_can_spend` does (`ready`, then `mint_now(&mut m, &RealApi)`: `mr_codec::api::create`
-  in-process, in-memory I/O), never the `mr` binary, a node or a network. The gui row uses the existing
-  `script()`, `open_bmo`, `bmo_ready_at_step5` and `settle` helpers with the scripted node. A per-kit or
+  in-process, in-memory I/O), never the `mr` binary, a node or a network. The gui row (G7) uses
+  `script()`, `open_bmo` and `settle` with the scripted node and builds F-M01C on screen in a new helper `fm01c_on_screen(app: &AppWindow) -> CreateModel` (not `bmo_ready_at_step5`: its `one_seed_state` is Alice alone, one seed, no consent). Each `CreateBridge` call is mirrored on a `twin()` model, and the bridge gets the twin's raw ids (`RowId.0`, `RefugeId.0`, `PathId.0` as `i32`; `add-person`'s returned id is asserted equal to the twin's). Step 2: `set-person-name` Alice (`people()[0]`); Bob (`add-person`, `set-person-name`, `tick-role` with the `Role::ALL` index of Co-signer, then of Heir); Carol (Helper); `set-person-heir-card(<bob>, "executor:<carol id>")`. Step 3: `add-refuge` (the `Band::ALL` index) Vault, then three paths, each by `open-picker`, `picker-tick`, `picker-choose` (the `PathKind::ALL` index) and `picker-add`: a Multisig of Alice and Bob, an Emergency key of Alice, and a Primary heir of Bob; `set-path-wait-on(p, true)` and `set-path-field(p, 1, ..)` set the Emergency path to 61215 and the Primary heir path to 26280; then the Everyday refuge and its Multisig of Alice alone. Letters B, M, F, G go to Alice's seed, Bob's Co-signer seed, Alice's emergency key and Bob's Heir seed by `set-seed-letter` (1 plus the index in `build_seeds()`), through H, I, J, K first, as `letters` does. Step 4 (`settle` after `open-step(4)`): `edit-key` for each of the twin's `seat_count()` seats with the record `fill_keys` uses (the file includes `crates/refugium-view/tests/support/menu_records.rs` by `#[path = "../../refugium-view/tests/support/menu_records.rs"]`), `set-sibling(true)`, and `toggle-first-word` for each of `get_first_words()`. Step 5: `settle`; Mint is enabled. The row presses `mint` and `settle`s: refused, not Minted, one consent offered. It then pushes a second GetBlockchainInfo reply, the one `script()` pushes, because the scripted core's replies are a queue and the Mint used the first (without it the consent's job fails "cannot reach Bitcoin Core"). It calls `toggle-consent("--hot-cold-seed")` and `settle`s (Minted), then `open-step(6)` and `settle`, and asserts that `kit-cards` holds four cards, two with the token `cosigner1`, before any leg. A per-kit or
   whole-file save in a view row writes to a directory the test creates under the system temp dir
   (`std::env::temp_dir()` plus a unique name, removed at the end), never under the repo. Test seeds are
   signet only. Fixtures: **F-M01** is `m15d()` (S5's) minted: row S6-M01 (Alice Creator B with emergency
@@ -142,7 +142,7 @@ G1 to G6 model. G0 sits first so the regression is pinned before any other group
   S6-M09's setup (Alice Creator B; Bob Heir M with card mode Executor Carol; Carol Heir G, Sealed, and
   Executor; both heirs on 26,280-block paths); **F-M04** is row S6-M04's (Alice Creator B; Bob and Carol
   Co-signers on a Decaying multisig, 52,560 blocks); **F-M08** is row S6-M08's (Alice's only path an
-  Emergency key path, her only seed the emergency key F; Bob Heir G). Each fixture's test first asserts
+  Emergency key path, her only seed the emergency key F; Bob Heir G); **F-M01C** (every consent leg: G5 leg (a), G6's "while a consent waits" sentence, all of G7) is F-M01 plus an Everyday refuge whose one path is a Multisig of Alice alone (after `m15d()`: `let e = m.add_refuge(Band::Everyday).unwrap(); add_path(&mut m, e, &[a], PathKind::Multisig);`). Then `ready` and `mint_now(&mut m, &RealApi)`: mr refuses it (`mint_shown()` has state `Refused` and its lead names `--hot-cold-seed`; `refused()` stays `None`, so do not read it). A new helper `tick_now(&mut m, Consent::HotColdSeed)` repeats `mint_now`'s `connected(324_700)` and its tip reply (`tip_reply_at(NOW, 324_700, u64::from(TIP_TIME))`), then runs `big(|| m.tick_consent(c, &mut node, &mut core, &CLOCK, &RealApi)).unwrap()`. It gives Minted under the consent. `untick_consent(Consent::HotColdSeed)` then makes the consent wait: Build my own starts in Guided, so `save_gate().reason` is "Switch to Advanced and tick the consent again to save this card.". F-M01C's headers are `kit creator (creator):`, `kit cosigner1 (co-signer):`, `kit cosigner1 (heir):` with `card: none (the card and the mk1 plates are with executor helper1)`, and `kit helper1 (helper):` (run on the S5 head 0e42f95, architect-s6-plan-r3.md). Each fixture's test first asserts
   the `kit ...` header lines and the `card: none` line the row's `out` lines name are in the panel's lines
   (`panel_lines(&m)`), so the model is the row's.
 - Names the plan decides (the spec does not name them; they are code, not holder text):
@@ -211,6 +211,15 @@ DISP s6-plan-r1-n1 parked the S6 build (deferred-minor, review-s6-plan-r1.md)
 DISP s6-plan-r1-n2 parked the S6 build (deferred-minor, review-s6-plan-r1.md)
 DISP s6-plan-r2-m1 parked the S6 build (deferred-minor, review-s6-plan-r2.md)
 DISP s6-plan-r2-m2 parked the S6 build (deferred-minor, review-s6-plan-r2.md)
+DISP s6-r3-i1 closed GREEN G7 (owed-to-build, architect-s6-plan-r3.md)
+DISP s6-r3-i2 closed GREEN G6 (owed-to-build, architect-s6-plan-r3.md)
+DISP s6-r3-i3 closed GREEN G8 (owed-to-build, review-s6-plan-r3.md)
+DISP s6-plan-r3-m1 parked the S6 build (deferred-minor, review-s6-plan-r3.md)
+DISP s6-plan-r3-m2 parked the S6 build (deferred-minor, review-s6-plan-r3.md)
+DISP s6-plan-r3-m3 parked the S6 build (deferred-minor, review-s6-plan-r3.md)
+DISP s6-plan-r3-m4 parked the S6 build (deferred-minor, review-s6-plan-r3.md)
+DISP s6-plan-r3-n1 parked the S6 build (deferred-minor, review-s6-plan-r3.md)
+DISP s6-plan-r3-n2 parked the S6 build (deferred-minor, review-s6-plan-r3.md)
 DISP s6-no-card-line-executor-kit closed GREEN G2 (filed by S0 F1)
 
 **S6-W6** (new, for the coordinator's WORDING_REVIEW list): step 5's "Keep a copy" text on Build my own ends
@@ -325,7 +334,7 @@ and every Preset-entry test (`create_page_heads`, `create_action_bar` keep "Plat
   'test(=s6_executor_kit_plain)' -j 8` gives `1 test run: 0 passed, 1 failed` (panic `Bob's card reads: …`).
 - The same GREEN adds `NO_CARD_LINE_EXECUTOR_KIT` text to SPEC_ui section 8.3 directly under the existing
   no-card bullet (the bullet of FOLLOWUPS `s6-no-card-line-executor-kit`, F1), closes that entry, and
-  `create_pr3_texts_are_the_specs` passes.
+  `create_pr3_texts_are_the_specs` passes. The same GREEN re-points the S4 and S5 spec cites the bullet moves and re-runs `scripts/s4-spec-gate.sh` and `scripts/s5-spec-gate.sh`; neither may gain a failure (their output is pasted in the build report).
 - Printed RED command: `cargo nextest run --locked -p refugium-view --test create_menu -E
   'test(=s6_two_kit_titles)' -j 8` gives `1 test run: 0 passed, 1 failed`; and `cargo nextest run --locked
   -p refugium-view --test create_round -E 'test(=create_pr3_texts_are_the_specs)' -j 8` gives `1 test run: 0
@@ -385,7 +394,7 @@ and every Preset-entry test (`create_page_heads`, `create_action_bar` keep "Plat
   save through the dialog, step 6's bar button and step 5's "Keep a copy" button are found by the accessible
   label "Saved. Save again…"; (c) after one kit's save, exactly one button is found by the label "Saved. Save
   again" (s6-spec-r1-n3: several cards share the name); (d) Bob's two cards are drawn titled "Bob's kit
-  (Co-signer)" and "Bob's kit (Heir)"; (e) pressing a disabled per-kit button (a consent waits) opens no
+  (Co-signer)" and "Bob's kit (Heir)"; (e) last, after a second `toggle-consent("--hot-cold-seed")` unticks the consent (no job), pressing a disabled per-kit button (a consent waits) opens no
   dialog (it "ignores clicks"). Mutants: the per-kit button wired to the whole-file dialog; the saved line
   drawn above the buttons row; the closing line drawn above the "Create ends here" note; the K3 line drawn on every card; the reason line drawn on a card.
 - Printed RED command (inside the devShell, without `$HOME/.cargo/bin` first): `cargo nextest run --locked -p

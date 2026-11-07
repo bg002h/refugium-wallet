@@ -3083,3 +3083,75 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S6 build
 - Source: design/agent-reports/review-s6-plan-r2.md M-2
 - Owed: M-2 [4232457] G0 "F-M01 built without m15d's call" contradicts the plan's own definition of F-M01 Where: :280-281 against :140 ("F-M01 is `m15d()` (S5's) minted"). Only way to build it is a local copy of m15d()'s body minus the one line (m15d is shared; I did exactly that and it works). The row should say so. Fails closed (the row fails to build or the plant passes visibly). Fix: replace "F-M01 built without m15d's `set_person_heir_card` call" by "F-M01 built from a local copy of `m15d()`'s body without its `set_person_heir_card` call".
+
+## s6-r3-i1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: owed-to-build
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r3.md I-1; ruling architect-s6-plan-r3.md
+- Owed: G7 s6_kit_page_on_screen builds F-M01C through the bridge (`fm01c_on_screen`, with the second GetBlockchainInfo reply before `toggle-consent`) and unticks the consent for leg (e); RED row: G7's printed command `cargo nextest run --locked -p mr-gui --test create_menu_behaviour -E 'test(=s6_kit_page_on_screen)' -j 8` gives `1 test run: 0 passed, 1 failed`; closed by GREEN G7.
+
+## s6-r3-i2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: owed-to-build
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r3.md I-2; ruling architect-s6-plan-r3.md
+- Owed: F-M01C and `tick_now` in create_menu.rs serve G5 leg (a) and G6's "while a consent waits" sentence (refusal read from `mint_shown()`, not `refused()`); RED rows: G5's and G6's printed commands (`-E 'test(=s6_whole_save_saved_state)'`, `-E 'test(=s6_kit_save_writes_notes)'`) each give `1 test run: 0 passed, 1 failed`; closed by GREEN G6.
+
+## s6-r3-i3
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: owed-to-build
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r3.md I-3
+- Owed: G2's and G8's SPEC_ui edits move the unpinned `(at design/SPEC_ui_refugium_wallet.md:<line>` cites of `SPEC_w14s2_s4_create.md` and `SPEC_w14s2_s5_seeds.md`; the same GREEN re-points them. RED row: `scripts/s4-spec-gate.sh` on the S5 head plus G2's SPEC_ui bullet gives `failures 3` (two SPEC_ui anchors plus the S5-owed `mod.rs:2027`); after the re-point `failures 1`. Closed by GREEN G8 when `scripts/s4-spec-gate.sh` and `scripts/s5-spec-gate.sh` gain no failure over the S5 head (output pasted in the build report).
+
+## s6-plan-r3-m1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r3.md M-1
+- Owed: M-1 [pre-existing, a4f0ee2] PLAN:128-130: the twins grep as printed, run on the S5 head, also lists `crates/mr-gui/tests/round_screens.rs` (7 hits, :5696-8956, all Preset step 4/5 flows), which the parenthetical "(`create_round.rs`, `wizard_model.rs`, `wizard_behaviour.rs`)" omits; fails safe (the gate's twins check reads only the two Build my own files, and editing a Preset test would fail it). Fix: add "`round_screens.rs`" to the list.
+
+## s6-plan-r3-m2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r3.md M-2
+- Owed: M-2 [fold c3b395e, Sonnet judgement fold] PLAN:231-232 "There are 7 view rows and 1 gui row": the index (:238-246) has 8 view rows since E9 added `s6_executor_kit_plain`; text only (the gate counts from the index). Fix: "8 view rows".
+
+## s6-plan-r3-m3
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r3.md M-3
+- Owed: M-3 [pre-existing, a4f0ee2] PLAN:478 "(1, 1 view + 1 gui, 1 + 1, 1, 1, 1, 1 and 1 tests; G0 1 test)": G1 runs 3 view + 1 gui and G2 2 + 1 (the gate computes the right counts: `red G1` gave 3 and 1, `red G2` 2 and 1). Fix: "(G0 1; G1 3 view + 1 gui; G2 2 + 1; G3 to G7 1 each)".
+
+## s6-plan-r3-m4
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r3.md M-4
+- Owed: M-4 [pre-existing, a4f0ee2] The twins check (gate part 5) flags the comment create_menu_behaviour.rs:1156 ("// Minted: the primary is \"Continue to Plate plan\" ...") inside `s4c_bmo_step5_mint_button_mints`, which the "Notes on the changes" (PLAN:271-272) only tell the implementer to re-press; run on 62e62d0 with G1's test edits it is the one hit. Fails closed with the line named. Fix: add to the s4c note "and its comment's \"Continue to Plate plan\"".
+
+## s6-plan-r3-n1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r3.md N-1
+- Owed: N-1 [pre-existing] gate `run_group` prints "RED G2 create_round: 1 tests run, all fail" (plural for one).
+
+## s6-plan-r3-n2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r3.md N-2
+- Owed: N-2 [pre-existing] Stale source comments naming "Continue to Plate plan" on Build my own (refugium-view create/mod.rs:366, create.slint:2177) are in no step.
