@@ -1,0 +1,67 @@
+58	59	Step 4 keeps its title "Seeds and keys" and its rail place. 	s5_page_parts_order,s5_seeds_page_on_screen,existing:s4p_seeds_on_screen
+60	60	1. **"Letters and key order"**: the explanation (§S5-2).	s5_page_parts_order
+61	61	2. **"Your seeds"**: one block per seed (§S5-3, §S5-4, §S5-5	s5_page_parts_order
+62	62	3. **"Make each seed"**: per seed, the commands that make it	s5_page_parts_order
+63	64	4. **"Each seat's key"**: the signer line once, then today's	s5_page_parts_order,s5_record_command
+66	68	The text under step 4's title (body role), drafted: "Here yo	s5_page_parts_order
+70	70	Step 4 has no gate of its own (today's rule, at design/SPEC_	NOT:unchanged from S4 (step 4 has no gate)
+74	75	Shown always, not behind a disclosure (STOP-5, closed). Body	s5_order_explanation
+77	80	1. "Each seed has a letter, A to P. The letter is the block 	s5_order_explanation
+81	84	2. "Each refuge's script lists its keys in a fixed order: @0	s5_order_explanation
+85	85	3. "Whether the order changes a refuge's addresses depends o	s5_order_explanation
+87	87	Then, per refuge in plane order, one line (body role), by th	s5_order_explanation
+89	89	| Refuge shape | Line |	s5_order_explanation
+91	91	| one seat in total | "<refuge name>: one key, so there is n	s5_order_explanation
+92	92	| sorted (§S5-8) | "<refuge name>: its keys are sorted, so t	s5_order_explanation
+93	93	| any other | "<refuge name>: key order matters. Swapping th	s5_order_explanation
+95	97	The order list names each seat the refuge uses, ascending by	s5_order_explanation
+99	99	After the lines, one more paragraph (body role):	s5_order_explanation
+101	102	4. "In this version every seed is made on its own. Growing a	s5_order_explanation
+104	106	Fact behind the rows (walk Q7, fact-check Q4): the minted te	GATE:S5-M01,GATE:S5-M02
+110	114	Ruling: "one seed per ROLE. A person with two roles gets two	s5_role_seeds
+116	116	**Which seed fills a seat.** Each seat on a path takes, by t	s5_role_seeds
+118	118	| Path type | The seat's seed |	s5_role_seeds
+120	120	| Emergency key | the Creator's emergency key (unchanged) |	s5_role_seeds
+121	121	| Primary heir, Secondary heir | the person's Heir seed |	s5_role_seeds
+122	122	| Multisig, Decaying multisig | the Creator's seed for the C	s5_role_seeds
+124	129	So a person has a Co-signer seed when a Multisig or Decaying	s5_role_seeds,existing:s4_two_role_kit_lines,existing:s4_what_mint_makes
+131	133	**Order.** For each person in step 2's row order: the Creato	s5_role_seeds
+135	138	**Titles** (drafted). A person with one seed keeps today's t	s5_role_seeds,existing:s4_hot_cold_consent
+140	148	**Identity** (architect s5-r3 I-3). A seed is its person and	s5_role_seeds
+150	158	**The request** (replaces S4-8's role-value letters, at desi	s5_role_values,existing:s4_request_fields
+160	161	**Seats** follow seeds as today (S4-8's derivation, unchange	existing:s4_seat_derivation
+163	164	**Letters run out sooner**: a card holds at most 16 seeds, e	s5p_too_many_seeds
+168	169	**The story** (walk Q2). No seed exists yet. Each seed gets 	s5_letter_help
+171	174	**Defaults.** Today's rule stands (at design/SPEC_w14s2_s4_c	existing:s4_seed_letters,s5_role_seeds
+176	184	**A shared letter is refused** (architect Q-D, overriding wa	s5_shared_letter_refused
+186	194	**The help under the pills** replaces S4-7's (erratum S5-E6)	s5_letter_help
+196	198	**A grown seed's letter** (walk Q6) has no S5 text: S5 grows	NOT:the grown-seed stage (S5 grows no seed)
+202	202	Each seed block holds, in order:	s5p_seed_block_on_screen
+203	203	1. The title (body role, weight 600), as today.	s5p_seed_block_on_screen
+204	204	2. "Letter", the pills and the help (§S5-4).	s5p_seed_block_on_screen
+205	211	3. **"Show letter <L>'s 128 words"**, a disclosure, closed a	s5_block_disclosure
+212	212	4. Today's "Show the letter table" disclosure stands once, u	s5p_seed_block_on_screen
+214	215	There is no source choice and no parent warning: every seed 	s5p_seed_block_on_screen
+219	220	One subsection per seed, in seed order, headed "<seed title>	s5_make_commands,s5_seeds_page_on_screen
+222	225	**Lead text** (once, above the first subsection), drafted: "	s5_make_commands
+227	237	**The program** (architect s5-r3 I-2; once, under the lead t	s5_make_commands
+239	244	**Each seed** follows the hand procedure of mr's "Making a l	s5_make_commands
+246	253	1. "Choose word 1 with 7 coin flips from letter <L>'s 128 wo	s5_make_commands
+254	267	2. "List the 8 words that can end it:"	s5_make_commands
+268	273	3. "Check that the file holds 24 words; this prints 24:"	s5_make_commands
+274	275	4. "Write the 24 words on paper for the plate, in order. The	s5_make_commands
+277	281	Values: `<L>` is the seed's letter. A card's letters are dis	s5_make_commands
+283	287	What the commands print, run on the test seed (rows S5-C01 t	GATE:S5-C01,GATE:S5-C02,GATE:S5-C03,GATE:S5-C04,GATE:S5-C05
+291	296	**The signer line** (walk Q13, W45; STOP-4): under the secti	s5_record_command
+298	299	Today's seat blocks (S4-7 part 2 and 3: first line, Spends l	existing:s4p_seat_blocks
+301	317	1. **The record command** (drafted lead): "Make this seat's 	s5_record_command,GATE:S5-C06,GATE:S5-C07,GATE:S5-C09,GATE:S5-C10
+319	319	A BitBox02 seat gets no line of its own: BitBox02's multisig	s5p_no_bitbox_line
+321	324	**Key fields after a change** (S4-7's rule) reads "same seed	s5_role_seeds,existing:s4p_key_fields_after_change
+328	334	Ruling (after the fact-check): "Only sort for multisig witho	s5_sorted_shape
+336	336	| Path | Key part | Fragment with a lock |	s5_sorted_shape
+338	338	| Multisig, 2 ≤ n ≤ 15, the refuge's only path, no lock | th	s5_sorted_shape
+339	339	| Multisig, n ≥ 2, otherwise | `multi(k,@s1,…,@sn)` | `and_v	existing:s4_templates
+341	347	So adding a second path or a lock to a sorted refuge turns i	s5_sorted_shape,s5p_sorted_mint,GATE:S5-M02b
+351	352	- The request is S4-8's, with the sorted template where §S5-	s5p_sorted_mint
+353	353	- A shared letter cannot reach mr (§S5-4).	s5_shared_letter_refused
+354	354	- The preset entry, Guided's and Advanced's steps 1 to 3, an	NOT:unchanged from S4
