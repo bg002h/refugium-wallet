@@ -4740,3 +4740,125 @@ fn s2_back_from_step_four_when_a_date_has_gone_by() {
         "Back to Refuges is enabled, so the holder can mend the date"
     );
 }
+
+/// Row S4-M15d minted by mr itself (B1, triage two-role-kit-lines): Bob is Co-signer and
+/// Heir, so mr names his two kits "cosigner1 (co-signer)" and "cosigner1 (heir)" in its
+/// later plate lines (mr-codec kits.rs `RoleDecl::label`). Each kit card keeps its own
+/// lines and none of the other's, and holds one engrave line per seed plate and one
+/// `mk encode` line per key plate it counts.
+#[test]
+fn s4_two_role_kit_lines() {
+    use refugium_view::create::kits::TileKind;
+    let (mut m, a, b, _c) = m15d();
+    let words = [(seed(a), "bacon"), (seed(b), "slice"), (emerg(a), "flag")];
+    for (s, sd) in m.seat_seeds().iter().enumerate() {
+        let w = words
+            .iter()
+            .find(|(x, _)| x == sd)
+            .expect("a word per seed")
+            .1;
+        assert!(!m.edit_key(s, menu_records::record(w, s as u32)));
+    }
+    m.set_sibling_tick(true);
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true);
+    }
+    mint_now(&mut m, &RealApi);
+    let s = m.step5().expect("Minted");
+    let heads: Vec<&str> = s.cards.iter().map(|c| c.notes[0].as_str()).collect();
+    assert_eq!(
+        heads,
+        [
+            "kit creator (creator):",
+            "kit cosigner1 (co-signer):",
+            "kit cosigner1 (heir):",
+            "kit helper1 (helper):"
+        ]
+    );
+    let stray: Vec<&String> = s
+        .other_lines
+        .iter()
+        .filter(|l| l.starts_with("kit "))
+        .collect();
+    assert!(stray.is_empty(), "kit lines in no kit card: {stray:?}");
+    let has = |i: usize, p: &str| s.cards[i].notes.iter().any(|n| n.starts_with(p));
+    let cs = "kit cosigner1 (co-signer), ms1 plate of seed M: engrave letter M as a plain label";
+    let heir = "kit cosigner1 (heir), ms1 plate of seed M: engrave letter M as a plain label";
+    assert!(
+        has(1, cs) && !has(1, "kit cosigner1 (heir), "),
+        "{:?}",
+        s.cards[1].notes
+    );
+    assert!(
+        has(2, heir) && !has(2, "kit cosigner1 (co-signer), "),
+        "{:?}",
+        s.cards[2].notes
+    );
+    // Each card's "<n> plates" has its lines: an engrave line per seed plate, an
+    // `mk encode` line per key plate.
+    for c in &s.cards {
+        assert!(!c.plain, "{}", c.notes[0]);
+        let n = |k: TileKind| c.tiles.iter().filter(|t| t.kind == k).count();
+        let engrave = c
+            .notes
+            .iter()
+            .filter(|l| l.contains(": engrave letter "))
+            .count();
+        let mk = c
+            .notes
+            .iter()
+            .filter(|l| l.starts_with("kit mk1 plate for seat "))
+            .count();
+        assert_eq!(
+            (engrave, mk),
+            (n(TileKind::Seed), n(TileKind::Key)),
+            "{}",
+            c.notes[0]
+        );
+    }
+}
+
+/// mr's plate-line contract names a kit as "<token> (<role>)" also in a lone "(kit …)"
+/// owner (mr-codec api/typed.rs `KitView::plate_lines`): that line goes to that kit only.
+#[test]
+fn s4_two_role_kit_lone_owner() {
+    use refugium_view::create::kits::{KitContext, read};
+    let ctx = KitContext {
+        titles: vec![
+            ("creator".to_owned(), "Alice".to_owned()),
+            ("heir1".to_owned(), "Bob".to_owned()),
+        ],
+        seat_names: vec!["Alice's seed".into(), "Bob's seed".into()],
+        seat_letters: vec![Some('B'), Some('G')],
+    };
+    let lone = "kit mk1 plate for seat @1: `mk encode …` (kit heir1 (helper))";
+    let lines: Vec<String> = [
+        "kit creator (creator):",
+        "  ms1 plates: seed B",
+        "  mk1 plates: none",
+        "kit heir1 (heir):",
+        "  ms1 plates: seed G",
+        "  mk1 plates: none",
+        "kit heir1 (helper):",
+        "  ms1 plates: none",
+        "  mk1 plates: seat @1",
+        "kit heir1 (helper): label the plate \"x\"",
+        lone,
+    ]
+    .iter()
+    .map(|l| (*l).to_owned())
+    .collect();
+    let k = read(&lines, &ctx);
+    assert!(k.other_lines.is_empty(), "{:?}", k.other_lines);
+    assert!(
+        !k.cards[1].notes.iter().any(|n| n == lone),
+        "{:?}",
+        k.cards[1].notes
+    );
+    assert!(
+        k.cards[2].notes.iter().any(|n| n == lone),
+        "{:?}",
+        k.cards[2].notes
+    );
+    assert_eq!(k.cards[2].notes.last().map(String::as_str), Some(lone));
+}
