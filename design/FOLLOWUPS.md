@@ -2667,3 +2667,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S5 build
 - Source: design/agent-reports/review-w14s2-s5-spec-r1.md N-1 (fix text there)
 - Owed: `.github/workflows/ci.yml` (lines 89, 127) is edited by the S5 change; the PR description must say so (RULES "Builds and tests").
+
+## s5-spec-r2-m1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r2.md M-1 (fix text there)
+- Owed: a stale letter file after a letter swap can feed another seed's record if the holder skips the make step; optional fix appends to the §S5-6 Values paragraph "The folder holds one file per letter; when a letter changes, delete the old file before making the seed again."
