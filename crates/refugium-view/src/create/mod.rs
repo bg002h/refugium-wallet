@@ -1749,7 +1749,20 @@ impl CreateModel {
 
     /// Step 4's page parts (S5-1, S5-2); `None` on a preset card.
     pub fn step4_page(&self) -> Option<menu::seedpage::Step4Page> {
-        unimplemented!()
+        use menu::seedpage as sp;
+        if self.entry != Entry::BuildMyOwn {
+            return None;
+        }
+        let st = menu::derive::seats(&self.people, &self.plane);
+        Some(sp::Step4Page {
+            intro: sp::INTRO,
+            headings: sp::HEADINGS,
+            explanation: sp::Explanation {
+                paragraphs: sp::PARAGRAPHS,
+                refuges: sp::refuge_lines(&self.people, &self.plane, &st, self.now),
+                closing: sp::CLOSING,
+            },
+        })
     }
 
     /// The seat map: each seat's seed letter, comma-separated.

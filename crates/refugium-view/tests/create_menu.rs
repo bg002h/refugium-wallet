@@ -5463,7 +5463,9 @@ const STEP4_INTRO: &str = "Here you make every seed this card needs, on this com
 #[test]
 fn s5_page_parts_order() {
     let ex = example();
-    let page = ex.m.step4_page().expect("a Build my own card has the S5 parts");
+    let page =
+        ex.m.step4_page()
+            .expect("a Build my own card has the S5 parts");
     assert_eq!(page.intro, STEP4_INTRO);
     assert_eq!(
         page.headings,
@@ -5494,7 +5496,9 @@ fn s5_order_explanation() {
     // The S4 Vault line (the S5-12 row).
     assert_eq!(
         page.explanation.refuges,
-        ["Vault: key order matters. Swapping the seeds of two of its seats would give other addresses. Its order: @0 Alice's seed, @1 Alice's emergency key, @2 Bob's seed, @3 Carol's seed"]
+        [
+            "Vault: key order matters. Swapping the seeds of two of its seats would give other addresses. Its order: @0 Alice's seed, @1 Alice's emergency key, @2 Bob's seed, @3 Carol's seed"
+        ]
     );
     // Plane order: Middle (sorted), Everyday (one seat), then Vault; a refuge with no path has none.
     let d = person(&mut ex.m, "Dan", &[Role::Cosigner]);
@@ -5519,7 +5523,9 @@ fn s5_order_explanation() {
     let l = ex.m.step4_page().unwrap().explanation.refuges;
     assert_eq!(
         l[1],
-        format!("{mn}: key order matters. Swapping the seeds of two of its seats would give other addresses. Its order: @0 Alice's seed, @1 Dan's seed")
+        format!(
+            "{mn}: key order matters. Swapping the seeds of two of its seats would give other addresses. Its order: @0 Alice's seed, @1 Dan's seed"
+        )
     );
     let _ = vault;
 }
