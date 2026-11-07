@@ -5367,7 +5367,7 @@ fn s5_sorted_shape() {
     let t = |m: &CreateModel| m.template_text(v, G4_TIP);
     assert_eq!(t(&m), "wsh(sortedmulti(2,@0,@1,@2))");
     let q = add_path(&mut m, v, &who[..2], PathKind::Multisig);
-    assert_eq!(t(&m), "wsh(or_i(multi(2,@0,@1),multi(2,@0,@1,@2)))");
+    assert_eq!(t(&m), "wsh(or_i(multi(2,@0,@1,@2),multi(2,@3,@4)))");
     m.remove_path(q);
     assert_eq!(t(&m), "wsh(sortedmulti(2,@0,@1,@2))");
     m.set_wait_on(p, true);
@@ -5388,6 +5388,7 @@ fn s5_sorted_shape() {
     let e = add_path(&mut m, v, &who[..1], PathKind::Emergency);
     assert!(!t(&m).contains("sortedmulti"), "{}", t(&m));
     m.remove_path(e);
+    m.tick_role(who[1], Role::Heir, true);
     let h = add_path(&mut m, v, &who[1..2], PathKind::PrimaryHeir);
     assert!(!t(&m).contains("sortedmulti"), "{}", t(&m));
     m.remove_path(h);

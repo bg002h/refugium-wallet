@@ -136,9 +136,24 @@ pub fn fragment(p: &Path, at: &[usize], height: u64, now: u64) -> String {
     }
 }
 
+/// Whether a refuge whose only path is `p`, of `n` people, is sorted (S5-8): a
+/// Multisig of 2 to 15 people with no wait and no Not before.
+fn is_sorted(p: &Path, n: usize, height: u64, now: u64) -> bool {
+    p.kind() == PathKind::Multisig
+        && (2..=15).contains(&n)
+        && p.older_value(Field::Wait, now).is_none()
+        && p.after_value(height, now).is_none()
+}
+
 /// A refuge's template (S4-8 "A refuge's template"); `first` is the index of
 /// its first path in [`Seats::paths`].
 pub fn template(r: &Refuge, st: &Seats, first: usize, height: u64, now: u64) -> String {
+    if let [p] = r.paths.as_slice()
+        && is_sorted(p, st.paths[first].len(), height, now)
+    {
+        let list: Vec<String> = st.paths[first].iter().map(|i| format!("@{i}")).collect();
+        return format!("wsh(sortedmulti({},{}))", p.keys(), list.join(","));
+    }
     let frags: Vec<String> = r
         .paths
         .iter()
