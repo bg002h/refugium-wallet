@@ -80,3 +80,52 @@ pub fn refuge_lines(people: &People, plane: &Plane, st: &Seats, now: u64) -> Vec
     }
     out
 }
+
+/// One piece of a seed's make section: a text, or a command line with its Copy.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Piece {
+    /// A text (body role).
+    Text(String),
+    /// A command line (monospace) with its Copy button.
+    Command(Command),
+}
+
+/// A command line and the spoken label of its Copy button (S5-E9).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Command {
+    /// The line, as drawn and as copied.
+    pub text: String,
+    /// The Copy button's spoken label.
+    pub spoken: String,
+}
+
+/// One seed's subsection of "Make each seed" (S5-6).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MakeSeed {
+    /// "<seed title> (letter <L>)".
+    pub heading: String,
+    /// The subsection's texts and commands, in order.
+    pub pieces: Vec<Piece>,
+}
+
+/// The "Make each seed" section (S5-6).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MakeSection {
+    /// The lead text, once.
+    pub lead: &'static str,
+    /// The program text, version command and "not found" text, once.
+    pub program: Vec<Piece>,
+    /// One subsection per seed, in seed order.
+    pub seeds: Vec<MakeSeed>,
+}
+
+/// A seed block's "Show letter <L>'s 128 words" disclosure (S5-5).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SeedWords {
+    /// "Show letter <L>'s 128 words".
+    pub title: String,
+    /// The text shown first when open.
+    pub flip: &'static str,
+    /// The 128 lines "<7-bit number> <word>".
+    pub lines: Vec<String>,
+}

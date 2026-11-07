@@ -5529,3 +5529,195 @@ fn s5_order_explanation() {
     );
     let _ = vault;
 }
+
+// ---- G5: seed blocks, make and record commands (S5-5 to S5-7) ----
+const T_LEAD: &str = "Run these commands in a terminal on this computer, in a folder kept for this card's seeds. Each seed's words go into its own file, named by its letter (seed-B.txt for letter B), typed into the terminal, never on a command line.";
+const T_PROGRAM: &str = "These commands use the `mnemonic` program, version 0.106.0 or later. Check it first; this prints `mnemonic` and its version:";
+const T_NOT_FOUND: &str = "If the terminal says `mnemonic` is not found, or the version is older, install it from mnemonic-toolkit (github.com/bg002h/mnemonic-toolkit, the Install section of its README; `--only mnemonic` installs this program alone), then check again. A command that says `mnemonic` is not found has not read your seed's file: your words are not wrong.";
+const T_FLIP: &str = "Flip a coin 7 times. Heads is 1, tails is 0, and the first flip is the leftmost digit. The 7 digits are the number of your first word in this list.";
+const T_S1: &str = "Choose word 1 with 7 coin flips from letter <L>'s 128 words (Your seeds, above). Make words 2 to 23 at random: 22 Entropia pill draws (toss each pill and take the word facing up), or dice or coins as the manual's \"Making a lettered seed\" page shows. Never choose them yourself. Then type word 1 and words 2 to 23 into the seed's file: run this command, type the 23 words, press Enter, then Ctrl-D:";
+const T_S2A: &str = "List the 8 words that can end it:";
+const T_S2B: &str = "It prints two warnings first; the 8 words follow. If it prints an error and no words, a word in the file is misspelled or missing (mnemonic counts positions from 0: position 0 is word 1): run the first command again and type the 23 words again. If it lists more than 8 words, the file holds fewer than 23: run the first command again and type all 23 words.";
+const T_S2C: &str = "Flip a coin 3 times (heads 1, tails 0, first flip leftmost). The number, 0 to 7, picks your last word: 0 is the first word listed, 7 the last. Add it to the file: run this command, type that one word, press Enter, then Ctrl-D:";
+const T_S3A: &str = "Check that the file holds 24 words; this prints 24:";
+const T_S3B: &str = "If it prints any other number, the file is wrong: go back to the first command, type the 23 words again, and repeat the steps after it.";
+const T_S4: &str = "Write the 24 words on paper for the plate, in order. The key for each of this seed's seats is made in Each seat's key, below.";
+const T_SIGNER: &str = "Use a signer that can load this wallet's descriptor. For a Coldcard, that means EDGE firmware (6.6.1X or later on a Mk4 or Mk5, 6.6.1QX or later on a Q).";
+const T_RLEAD: &str = "Make this seat's key record from its seed's file, then paste the line it prints into the field above:";
+const T_RREM: &str = "If it prints nothing, or an error and no record, the file does not hold 24 words or its words are wrong: check them against your paper; to type them again, run `cat > seed-<L>.txt`, type the 24 words, press Enter, then Ctrl-D.";
+
+use refugium_view::create::menu::seedpage::{Command, MakeSeed, Piece};
+use refugium_view::create::record_command;
+
+fn cmd(text: &str, spoken: &str) -> Piece {
+    Piece::Command(Command {
+        text: text.to_owned(),
+        spoken: spoken.to_owned(),
+    })
+}
+
+/// A seed's subsection pieces (S5-6) for letter `l`, with `<L>` put in.
+fn seed_pieces(l: char) -> Vec<Piece> {
+    let f = |t: &str| t.replace("<L>", &l.to_string());
+    vec![
+        Piece::Text(f(T_S1)),
+        cmd(
+            &f("cat > seed-<L>.txt"),
+            &f("Copy the command that makes seed-<L>.txt"),
+        ),
+        Piece::Text(f(T_S2A)),
+        cmd(
+            &f("mnemonic final-word --from phrase=- < seed-<L>.txt"),
+            &f("Copy the command that lists the words that can end seed-<L>.txt"),
+        ),
+        Piece::Text(f(T_S2B)),
+        Piece::Text(f(T_S2C)),
+        cmd(
+            &f("cat >> seed-<L>.txt"),
+            &f("Copy the command that adds the last word to seed-<L>.txt"),
+        ),
+        Piece::Text(f(T_S3A)),
+        cmd(
+            &f("wc -w < seed-<L>.txt"),
+            &f("Copy the command that counts the words in seed-<L>.txt"),
+        ),
+        Piece::Text(f(T_S3B)),
+        Piece::Text(f(T_S4)),
+    ]
+}
+
+#[test]
+fn s5_block_disclosure() {
+    let mut ex = example();
+    let s = creator_seed(ex.a);
+    let w = ex.m.seed_words(s).expect("Alice's seed is on the card");
+    assert_eq!(w.title, "Show letter B's 128 words");
+    assert_eq!(w.flip, T_FLIP);
+    assert_eq!(w.lines.len(), 128);
+    assert_eq!(w.lines[0], "0000000 avoid");
+    assert_eq!(w.lines[1], "0000001 aware");
+    assert_eq!(w.lines[127], "1111111 cable");
+    // A letter change redraws it: A starts at the first word of the list, P ends at the last.
+    assert!(ex.m.set_seed_letter(s, 'A'));
+    let w = ex.m.seed_words(s).unwrap();
+    assert_eq!(w.title, "Show letter A's 128 words");
+    assert_eq!(w.lines[0], "0000000 abandon");
+    assert_eq!(w.lines[127], "1111111 avocado");
+    let p = ex.m.seed_words(heir_seed(ex.c)).unwrap();
+    assert_eq!(p.title, "Show letter P's 128 words");
+    assert_eq!(p.lines[127], "1111111 zoo");
+    // A seed that is not on the card has none.
+    assert!(ex.m.seed_words(cosigner_seed(ex.b)).is_none());
+}
+
+#[test]
+fn s5_make_commands() {
+    let ex = example();
+    let sec =
+        ex.m.make_section()
+            .expect("a Build my own card has the section");
+    assert_eq!(sec.lead, T_LEAD);
+    assert_eq!(
+        sec.program,
+        [
+            Piece::Text(T_PROGRAM.to_owned()),
+            cmd(
+                "mnemonic --version",
+                "Copy the command that checks mnemonic's version"
+            ),
+            Piece::Text(T_NOT_FOUND.to_owned()),
+        ]
+    );
+    // One subsection per seed in seed order, the emergency key's included.
+    let heads: Vec<&str> = sec.seeds.iter().map(|s| s.heading.as_str()).collect();
+    assert_eq!(
+        heads,
+        [
+            "Alice's seed (letter B)",
+            "Alice's emergency key (letter F)",
+            "Bob's seed (letter G)",
+            "Carol's seed (letter P)"
+        ]
+    );
+    for (s, l) in sec.seeds.iter().zip(['B', 'F', 'G', 'P']) {
+        assert_eq!(s.pieces, seed_pieces(l), "letter {l}");
+    }
+    let _: Option<&MakeSeed> = sec.seeds.first();
+    // A preset card has none.
+    let mut p = CreateModel::new();
+    assert!(p.choose_preset("2of3-heir"));
+    assert!(p.make_section().is_none());
+}
+
+const RECORD_MAIN: &str = r#"[ "$(wc -w < seed-B.txt)" -eq 24 ] && mnemonic convert --from phrase=- --to fingerprint,xpub --path "m/270028'/0'/0'" --network mainnet < seed-B.txt | awk '/^fingerprint:/{f=$2} /^xpub:/{x=$2} END{if(f==""||x==""){exit 1}; print "[" f "/270028h/0h/0h]" x}'"#;
+const RECORD_SIGNET: &str = r#"[ "$(wc -w < seed-G.txt)" -eq 24 ] && mnemonic convert --from phrase=- --to fingerprint,xpub --path "m/270028'/1'/2'" --network signet < seed-G.txt | awk '/^fingerprint:/{f=$2} /^xpub:/{x=$2} END{if(f==""||x==""){exit 1}; print "[" f "/270028h/1h/2h]" x}'"#;
+
+#[test]
+fn s5_record_command() {
+    assert_eq!(record_command(0, 'B', mr_api::Network::Main), RECORD_MAIN);
+    assert_eq!(
+        record_command(2, 'G', mr_api::Network::Signet),
+        RECORD_SIGNET
+    );
+    assert_eq!(
+        record_command(2, 'G', mr_api::Network::Testnet),
+        RECORD_SIGNET.replace("--network signet", "--network testnet")
+    );
+    assert_eq!(
+        record_command(2, 'G', mr_api::Network::Regtest),
+        RECORD_SIGNET.replace("--network signet", "--network regtest")
+    );
+    // On the card at step 4 each seat block holds its own record command.
+    let ex = example();
+    let (node, _sc) = connected(324_700);
+    let blocks = ex.m.seat_blocks(&node);
+    let names = [
+        "Alice's seed",
+        "Alice's emergency key",
+        "Bob's seed",
+        "Carol's seed",
+    ];
+    assert_eq!(blocks.len(), 4);
+    for (s, (b, l)) in blocks.iter().zip(['B', 'F', 'G', 'P']).enumerate() {
+        assert_eq!(
+            b.record,
+            Some(record_command(s, l, mr_api::Network::Signet))
+        );
+        assert_eq!(
+            b.record_spoken.as_deref(),
+            Some(format!("Copy the key record command for {}", names[s]).as_str())
+        );
+        assert_eq!(b.record_lead, Some(T_RLEAD));
+        assert_eq!(
+            b.record_remedy.as_deref(),
+            Some(T_RREM.replace("<L>", &l.to_string()).as_str())
+        );
+        assert!(
+            !format!("{b:?}").contains("Coldcard"),
+            "the signer line is not per seat"
+        );
+    }
+    // The signer line, once.
+    assert_eq!(ex.m.signer_line(), Some(T_SIGNER));
+    // A preset card has none of it.
+    let mut p = CreateModel::new();
+    assert!(p.choose_preset("2of3-heir"));
+    assert!(p.seat_blocks(&node).iter().all(|b| b.record.is_none()
+        && b.record_spoken.is_none()
+        && b.record_lead.is_none()
+        && b.record_remedy.is_none()));
+    assert!(p.signer_line().is_none());
+    assert!(p.step4_page().is_none());
+}
+
+#[test]
+fn s5p_no_bitbox_line() {
+    let ex = example();
+    let (node, _sc) = connected(324_700);
+    let blocks = ex.m.seat_blocks(&node);
+    assert!(!blocks.is_empty());
+    for b in &blocks {
+        assert!(b.record.is_some());
+        assert!(!format!("{b:?}").contains("BitBox02"), "{b:?}");
+    }
+}

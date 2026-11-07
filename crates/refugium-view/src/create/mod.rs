@@ -456,6 +456,14 @@ pub struct SeatBlock {
     /// "Path: see Show details": mr's line is shown but gives no path for
     /// this seat [D24-E20].
     pub see_details: bool,
+    /// Build my own's record command (S5-7); `None` for a preset.
+    pub record: Option<String>,
+    /// The record command's Copy button's spoken label (S5-E9).
+    pub record_spoken: Option<String>,
+    /// The lead above the record command (S5-7).
+    pub record_lead: Option<&'static str>,
+    /// The text under the record command (S5-7).
+    pub record_remedy: Option<String>,
 }
 
 /// One first-word check of step 4 (§8.3 "First-word checks" [D24-E25]).
@@ -584,6 +592,12 @@ fn seat_count_of(template: &str) -> usize {
 
 fn preset_entry(name: &str) -> Option<&'static (&'static str, &'static str, &'static str)> {
     TEMPLATE_PRESETS.iter().find(|(n, _, _)| *n == name)
+}
+
+/// The record command of seat `seat` made from the seed of letter `letter` on
+/// `net` (S5-7).
+pub fn record_command(seat: usize, letter: char, net: mr_codec::api::Network) -> String {
+    unimplemented!()
 }
 
 /// The seed-letter table step 2 shows: mr's header line and its 16 lines
@@ -1763,6 +1777,21 @@ impl CreateModel {
                 closing: sp::CLOSING,
             },
         })
+    }
+
+    /// The "Make each seed" section (S5-6); `None` on a preset card.
+    pub fn make_section(&self) -> Option<menu::seedpage::MakeSection> {
+        unimplemented!()
+    }
+
+    /// The signer line (S5-7), once on the page; `None` on a preset card.
+    pub fn signer_line(&self) -> Option<&'static str> {
+        unimplemented!()
+    }
+
+    /// A seed block's word-list disclosure (S5-5); `None` for a seed not on the card.
+    pub fn seed_words(&self, s: menu::seeds::SeedId) -> Option<menu::seedpage::SeedWords> {
+        unimplemented!()
     }
 
     /// The seat map: each seat's seed letter, comma-separated.
@@ -2975,6 +3004,10 @@ impl CreateModel {
                     path,
                     key_spoken: fill(KEY_RECORD_SPOKEN, &[("<seat name>", &name)]),
                     spends: bmo.then(|| spends[s].clone()),
+                    record: None,
+                    record_spoken: None,
+                    record_lead: None,
+                    record_remedy: None,
                 }
             })
             .collect()
