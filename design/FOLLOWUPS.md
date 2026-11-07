@@ -2771,3 +2771,91 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S5 build
 - Source: design/agent-reports/review-w14s2-s5-spec-r3.md N-2 (fix text there)
 - Owed: 16-key multi rule has no row.
+
+## s5-plan-r1-m1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-1 (fix text there)
+- Owed: S1's kind rule (first path's kind) contradicts S5-3 for a Heir-only person on a Multisig; the plan never says G1 replaces it, so the S1 helper choice follows a dropped rule.
+
+## s5-plan-r1-m2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-2 (fix text there)
+- Owed: The plan decides, instead of STOPping, that a disclosure's open state follows the seed index; after a seed is inserted an open disclosure moves to another seed. Send to the architect or say state follows seed identity.
+
+## s5-plan-r1-m3
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-3 (fix text there)
+- Owed: Gate part_manual greps search the whole manual, so a signer line in the wrong chapter passes, and the final-word grep already passes today; restrict them to chapter 3C.
+
+## s5-plan-r1-m4
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-4 (fix text there)
+- Owed: FOLLOWUPS line s5-spec-manual-pages closes at GREEN G7 only when step M has merged, but M ships after the GUI PR review, so no step closes it; close it when the step M PR lands.
+
+## s5-plan-r1-m5
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-5 (fix text there)
+- Owed: The Copy-leg recorder is said to be like create_step2_glance_on_screen's, but that one cannot tell copy from copy-excluded and lives in another binary; use a new recorder logging (method, text).
+
+## s5-plan-r1-m6
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-6 (fix text there)
+- Owed: The new manual chapter says Entropia, which fails cspell; it needs a cspell:ignore comment under its H1, and the CI list misses verify-examples, anchor-check and the PDF/HTML builds.
+
+## s5-plan-r1-m7
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-7 (fix text there)
+- Owed: Coverage units (no source choice and no parent warning; no other computer mentioned; record command under its path line) point at rows with no leg for them; add legs or map them NOT:reviewer.
+
+## s5-plan-r1-n1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md N-1 (fix text there)
+- Owed: Plan says 'one git worktree off /tmp', readable as branched from /tmp; say not under /tmp.
+
+## s5-plan-r1-n2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md N-2 (fix text there)
+- Owed: Plan says G1 rewrites s4_seed_letters' order-and-titles part, but nothing there changes at G1 beyond S1's helpers, which invites an invented rewrite.
+
+## s5-plan-r1-n3
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md N-3 (fix text there)
+- Owed: G4 and G5 public item names are left to follow the existing items although the plan claims to hold the names the implementer would otherwise choose.
+
+## s5-plan-fold-e6-quotes
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: controller check of fold 7fd6497
+- Owed: Plan S0 row E6 has unescaped double quotes inside a table cell (Nit).

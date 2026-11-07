@@ -64,4 +64,4 @@
 341	347	So adding a second path or a lock to a sorted refuge turns i	s5_sorted_shape,s5p_sorted_mint,GATE:S5-M02b
 351	352	- The request is S4-8's, with the sorted template where §S5-	s5p_sorted_mint
 353	353	- A shared letter cannot reach mr (§S5-4).	s5_shared_letter_refused
-354	354	- The preset entry, Guided's and Advanced's steps 1 to 3, an	NOT:unchanged from S4
+354	354	- The preset entry, Guided's and Advanced's steps 1 to 3, an	s5_record_command,s5_seeds_page_on_screen

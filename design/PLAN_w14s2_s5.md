@@ -53,7 +53,7 @@ to the list; `bash ci/code-docs-check.sh` passes on this branch).
 Each group is a RED commit (stubs of the group's public items, with `unimplemented!()` bodies, plus
 the tests, plus the rewrites of existing tests the group changes) and a GREEN commit (bodies, the
 Slint or text edits the group needs, the FOLLOWUPS lines it closes). A RED commit must show every
-named row failing, and nothing else newly failing, with the printed command. Commit shapes: `RED
+named row failing, and nothing else newly failing, with the printed command, and, from the worktree root inside the devShell, `cargo nextest run --locked -p refugium-view --test create_menu --no-fail-fast -j 8 > red-<id>-all.txt 2>&1` (G6: `-p mr-gui --test create_menu_behaviour`), then `grep -E '^\s+FAIL \[' red-<id>-all.txt`: every line names one of the group's FILTER rows or a CHANGE test this RED commit rewrites; the build report pastes both. Commit shapes: `RED
 <id>: <title>` and `GREEN <id>: <title>`.
 
 | Id | Step | Rows built |
@@ -66,7 +66,7 @@ named row failing, and nothing else newly failing, with the printed command. Com
 | G4 | step 4 page parts and the explanation | 2 view rows |
 | G5 | seed blocks, make commands, record command, no BitBox02 line | 4 view rows |
 | G6 | mr-gui: the step 4 page drawn | 2 gui rows |
-| G7 | SPEC_ui §8.3 pointer, cite re-points, FOLLOWUPS closure, full CI (the controller then runs `coordinator/scripts/mutation-gate.sh <worktree> origin/master` before review, per RULES-main "Mutation gate and risk class"; not an implementer step) | gate green |
+| G7 | SPEC_ui §8.3 pointer, cite re-points, FOLLOWUPS closure, full CI (the controller then runs `coordinator/scripts/mutation-gate.sh <worktree> origin/main` before review, per RULES-main "Mutation gate and risk class"; not an implementer step) | gate green |
 | M | the toolkit manual PR (S5-13 item 2): chapter 3C | gate `manual` mode |
 
 Order is fixed: S0, S1, G1 to G7, then M (M may run beside G1 to G7; it ships
@@ -163,8 +163,7 @@ the fix is not decided in the spec; the owner is the next S5 spec fold or the st
 TRACE rows: the Rule cell (S5-12's Asserts) and its plan legs are binding. Names starting `s5_` are
 S5-12's; names starting `s5p_` are this plan's, for spec sentences no S5-12 row quotes. All view rows
 are in `crates/refugium-view/tests/create_menu.rs`, gui rows in
-`crates/mr-gui/tests/create_menu_behaviour.rs`. Every row: RED means the named reason, from the
-`unimplemented!()` stub of the group's items (panic "not implemented") unless stated. There are
+`crates/mr-gui/tests/create_menu_behaviour.rs`. Every row's RED reason: G4 and G5 rows panic "not implemented" from the stubs of the group's new items; `s5p_no_bitbox_line` reads each seat block's lines through the same new item `s5_record_command` reads, so it panics too. G1, G2, G3 and G6 rows fail at their first assertion of S5 behaviour against today's code (`assertion `left == right` failed` or `assertion failed`), and no existing item is stubbed. There are
 13 view rows and 2 gui rows.
 
 **Row index** (machine-read by the gate; one line per row: row, crate, group):
@@ -226,7 +225,7 @@ changes only its helper calls at S1 (rows S4-M03 and S4-M15 keep their values; E
   seat 1's field kept; the same after the tick is removed; the two-seed split gives B and G, seat 1
   cleared, seat 2 kept). Plan legs: (a) one seed becomes two and back: the seed whose kind stays keeps
   its letter; (b) an Executor has no seed. Mutant: a seed keyed by person and kind alone (the Identity
-  case gives B and a cleared field). RED: panic "not implemented".
+  case gives B and a cleared field).
 - `s5_role_values`. `cosigner1=cosigner:M` and `cosigner1=heir:G` for Dave's two seeds with the seat
   map `B,M,G` (row S5-M04); a one-seed person lists their one seed in each role's value as today
   (row S4-M15's form). Mutant: both letters in both values (S4-8's old form).
@@ -248,8 +247,7 @@ changes only its helper calls at S1 (rows S4-M03 and S4-M15 keep their values; E
 
 - `s5_sorted_shape`. Sorted only when the refuge has one path, that path is a Multisig of 2 to 15
   people, and there is no wait and no Not before: the template is `wsh(sortedmulti(k,@a,@b,...))`.
-  Plan legs: n = 15 sorts, n = 16 stays `multi` (s5-spec-r3-n2); a second path unsorts; a lock
-  unsorts; a Decaying multisig never sorts; non-ascending seats keep path order in the `@i` list
+  Plan legs: n = 15 sorts, n = 16 stays `multi` (s5-spec-r3-n2); a second path unsorts; a wait alone unsorts; a Not before alone unsorts (two legs); a Decaying multisig never sorts; non-ascending seats keep path order in the `@i` list
   (`sortedmulti(2,@2,@1)` is a legal template; E4). The machine-read models:
 
 CASE sorted 1 multisig 2 free yes
@@ -263,6 +261,8 @@ CASE sorted 1 emergency 1 free no
 
   Mutants (each differs on some CASE line; the gate shows it): n up to 16; locks ignored; other
   paths ignored; Decaying sorted too; n from 3; n up to 14.
+  Also the mutant "Not before ignored (only a wait unsorts)": the CASE lines carry one lock flag, so the gate
+  does not show it; the Not before leg above kills it.
 - `s5p_sorted_mint`. The sorted refuge mints through `api::create` with the sorted template
   (row S5-M01 shape: mr keeps the GUI's template, the addresses equal the S5-M01 values); the same
   refuge with a second path is the unsorted card (row S5-M02); a sorted refuge given a wait is
@@ -304,8 +304,8 @@ CASE sorted 1 emergency 1 free no
   "If it prints nothing ..." remedy text verbatim; the signer line (Brian's text, exact) once, above
   the first seat block and in no seat block. The record text, the 24-word guard and the `awk` tail
   are the gate rows S5-C06, C07, C09, C10, which run on `mnemonic` itself. Plan leg (S5-E9): each
-  seat's Copy spoken text "Copy the key record command for <seat name>". Mutant: coin 0 on every
-  network, or the signer line per seat.
+  seat's Copy spoken text "Copy the key record command for <seat name>". Plan leg (S5-9, STOP-3): on a preset card (`choose_preset("2of3-heir")`, step 4) no seat block has a record command and the page has none of S5's parts (no "Letters and key order", "Your seeds", "Make each seed" or "Each seat's key" heading, no lead, program or signer text). Mutant: coin 0 on every
+  network, or the signer line per seat; the record command and signer line on every entry's step 4.
 - `s5p_no_bitbox_line`. No seat block holds a BitBox02 line (S5-7: BitBox02's multisig is sorted).
   Mutant: a per-seat BitBox02 line.
 
@@ -313,10 +313,9 @@ CASE sorted 1 emergency 1 free no
 
 - `s5_seeds_page_on_screen`. The four parts drawn in order; the disclosure opens; Copy legs (S5-E9): with a
   recording clipboard installed by `round_fields::install` (as `create_step2_glance_on_screen` does,
-  its recorder noting which method ran), pressing the first seed's `cat > seed-<L>.txt` Copy and the
-  first seat's record Copy each puts exactly that drawn line on the clipboard by `set_text`, never
+  its recorder noting which method ran), pressing each Copy button on the page (the version line's, each of every seed's four, and every seat's record) puts exactly the drawn line beside it on the clipboard by `set_text`, never
   `set_text_excluded`, and each button's accessible label is its S5-E9 spoken text. Mutant: Copy
-  wired to `copy-excluded`, or the template copied with `<L>` unreplaced. Existing `s4p_seeds_on_screen` changes at G6 (the four parts, not today's two). The
+  wired to `copy-excluded`, or the template copied with `<L>` unreplaced; the `cat >>` line's Copy copying `cat > seed-<L>.txt`; seat 2's Copy copying seat 1's record. Plan leg (S5-9, STOP-3): on a preset's step 4 none of those texts is drawn. Existing `s4p_seeds_on_screen` changes at G6 (the four parts, not today's two). The
   `seeds_drawn` helper asserts `count(app, m.seed_letter_help()) == seeds.len()` and keeps working
   because the help appears once per seed block. Mutant: the "Make each seed" part not drawn.
 - `s5p_seed_block_on_screen`. A seed block draws the title, "Letter", the pills with the help, the
@@ -332,7 +331,7 @@ The row is an index row, `existing:<name>` (a test of S5-12 or the two this plan
 (an S5-10 mr-row or cmd-row the spec gate runs) or `NOT:<owner>`, several joined by commas. The gate
 checks every unit has a line, every quote occurs, every row resolves, and every S5-12 test (new and
 existing) is used by some line. Not this plan's: S5-1's "Step 4 has no gate of its own" (unchanged
-from S4) and S5-9's "unchanged" line (S4's rows stay green); S5-4's "A grown seed's letter" (the
+from S4); S5-4's "A grown seed's letter" (the
 grown-seed stage).
 
 ## FOLLOWUPS: each owed-to-build line and the commit that closes it
