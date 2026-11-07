@@ -2819,3 +2819,59 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: Preset multi-role phase
 - Source: design/agent-reports/architect-s6-spec-stops.md STOP-1; design/SPEC_w14s2_s6_kits.md §S6-12 item 6, §S6-13
 - Owed: S6 gives walk K5 (per-kit "Save this kit's notes", saved states) and K6 (the closing line) to Build my own only; the preset entry's step 5 keeps today's whole-file Save. That phase's spec decides whether its step 5 takes them: K5's reason (an heir handed the whole file holds every kit's notes) holds there too, more so once a preset person can hold two kits.
+
+## s6-spec-r1-m1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r1.md M-1 (fix text there)
+- Owed: §S6-9's refusal table omits pre-empted refusals (heir spends today S4-M11; role-letter refusals).
+
+## s6-spec-r1-m2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r1.md M-2 (fix text there)
+- Owed: a per-kit save that replaces the file at the whole-file saved path leaves the whole-file saved state.
+
+## s6-spec-r1-m3
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r1.md M-3 (fix text there)
+- Owed: §S6-14 counts S6-T6 (Brian's words, walk K5) among the PROVISIONAL words.
+
+## s6-spec-r1-m4
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r1.md M-4 (fix text there)
+- Owed: §S6-12 item 5 names S6-W1 to S6-W4, but the spec defines only S6-W1 and S6-W2; owning phase differs from FOLLOWUPS s6-wording-review.
+
+## s6-spec-r1-n1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r1.md N-1 (fix text there)
+- Owed: §S6-13 STOP-2 has a stray "The" before "Ruled (b)." (from fold 3bd8e8d).
+
+## s6-spec-r1-n2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r1.md N-2 (fix text there)
+- Owed: s6_emergency_plate_line does not say which seed takes letter C and which K.
+
+## s6-spec-r1-n3
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r1.md N-3 (note only)
+- Owed: every card's per-kit button has the same accessible name; told apart only by its groupbox title.

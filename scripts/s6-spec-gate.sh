@@ -252,7 +252,7 @@ kebab = {re.sub(r"(?<!^)([A-Z])", r"-\1", v).lower() for v in variants}
 if not kebab: fail("mr master's Command enum unreadable")
 subs = sorted(set(re.findall(r"`mr ([a-z][a-z-]*)", text)))
 for s in subs:
-    (ok if s in kebab else lambda m: fail(m + ": no such subcommand on mr master (design-only command: a STOP)"))(f"mr {s}")
+    (ok if s in kebab else lambda m: fail(m + ": no such subcommand on mr master (a command not yet built: a STOP)"))(f"mr {s}")
 
 if not fails: subprocess.run(["rm", "-rf", tmp])
 print(f"cites {len(cites)}, texts {len(blocks)}, W {len(ws)}, mr rows {len(rows)}, mr subcommands {len(subs)}, failures {len(fails)}")

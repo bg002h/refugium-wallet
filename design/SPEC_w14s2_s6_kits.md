@@ -129,6 +129,13 @@ two-kit person's cards are spoken "Bob's kit (Co-signer)" and "Bob's kit (Heir)"
 Creator never has two kits: mr refuses a second role for the Creator (row S4-M14), and
 S4-3 offers none.
 
+The no-card line (SPEC_ui §8.3) names the Executor's kit card by its title. When the
+person whose token mr's `card: none (the card and the mk1 plates are with executor <token>)`
+line names has more than one kit, the line reads "The card and this heir's key plates are
+in <the Executor row's title>'s kit (Executor)."; otherwise it is today's line. With row
+S6-M09 (Carol is Heir and Executor and keeps Bob's heir card), Bob's card reads "The card
+and this heir's key plates are in Carol's kit (Executor)."
+
 ## S6-4 The emergency plate line (walk K3, W92, W65)
 
 Ruling (walk K3): Brian "A". On the Creator's kit card, a GUI-only line (mr prints no such
@@ -227,10 +234,13 @@ After a successful per-kit save, that card's button reads
 Saved. Save again
 ```
 
-and the card shows "Saved to <path>." under its buttons (a done notice with the check mark
+and the card shows "Saved to <path>." directly under its buttons row, above the kit's notes
+when they are open, and on a plain "Kit" card directly under its button (a done notice with the check mark
 in `ice`, a selectable block, as the whole-file line). The button stays enabled; a later
 save replaces the path. Its gate is the whole-file Save's: while a consent the card was
-minted under is unticked, it is disabled with the same reason and keeps its label, and as
+minted under is unticked, it is disabled and keeps its label; its reason is the button's
+accessible description, and the card shows no reason line (step 6's action bar shows the same
+reason beside the disabled whole-file Save); and as
 every disabled action it shows the not-allowed cursor and ignores clicks. Its saved state
 goes when the card's saved state would go (the kept card leaves the screen or a Mint gives
 another card); a Mint that gives the same card keeps it (a change that alters a kit's
@@ -240,7 +250,9 @@ line still re-makes that card). Each kit's state is its own.
 
 **A per-kit save does not save the card.** A kit's notes do not hold the card string (row
 S6-M01: no `mr1` chunk in any kit's lines), so a per-kit save leaves the to-do "Save the
-card and its kit notes…", the close question and the whole-file Save's label as they were.
+card and its kit notes…", the close question, the whole-file Save's label and the whole-file
+"Saved to <path>." lines (step 5's under "Keep a copy" and step 6's last line) as they were;
+a kit's "Saved to <path>." shows only on its own card.
 
 The words "Saved. Save again…" and "Saved. Save again" are PROVISIONAL (WORDING_REVIEW
 S6-W1, S6-W2).
@@ -420,6 +432,26 @@ out kit creator (creator):
 out ms1 plates: seed F
 ```
 
+```mr-row S6-M09 Carol, Heir and Executor, keeps Bob's heir card: two kits, the card with her Executor kit
+seats bacon slice gas
+role creator=creator:B
+role heir1=heir:M
+role heir2=heir:G
+role heir2=helper
+heir-card heir1=executor:heir2
+heir-card heir2=sealed
+shape
+template wsh(or_i(pk(@0),or_i(and_v(v:pkh(@1),older(26280)),and_v(v:pkh(@2),older(26280)))))
+slots none
+name Vault
+exit 0
+out kit heir1 (heir):
+out card: none (the card and the mk1 plates are with executor heir2)
+out kit heir2 (heir):
+out kit heir2 (helper):
+out mk1 plates: seats @0, @1, @2
+```
+
 `verify-row` blocks take the card and the creator kit's digest from an `mr-row`'s stdout
 (the indented `mr1` chunk lines after `card (<n> chunks):`, and the digest of the creator
 kit's `` `mr verify MR1_CARD --network signet --digest <d>` ``), run that command with the
@@ -476,18 +508,23 @@ create_menu_behaviour::s4c_bmo_step6_save_opens_save (it presses Save before any
 and every preset-entry test (§S6-13 STOP-1).
 
 **New tests** (TRACE row names; refugium-view `tests/create_menu.rs` unless marked mr-gui
-`tests/create_menu_behaviour.rs`). Each is RED before its build step:
+`tests/create_menu_behaviour.rs`). Each is RED before its build step, except
+s6_sealing_follows_heir: it pins K4's no-change ruling and passes on base, so it is written
+GREEN as a regression row (its TRACE row says so), and each half is seen to fail once under
+a scratch plant that is then reverted: the Heir half with a new Heir row's default set to
+`HeirCard::Open` (menu/people.rs), the Co-signer half with kits.rs's `sealed` set true for
+every kit:
 
 | Test | Asserts |
 |---|---|
 | s6_page_title_intro | §S6-2: Build my own's `page_title(6)` is "Backup kits" and `page_intro(6)` is S6-T2; the preset entry's `page_title(5)` and `page_intro(5)` are today's |
-| s6_two_kit_titles | §S6-3: row S6-M01's setup gives the four titles of S6-T3, in mr's order; with Bob only Heir (one kit), "Bob's kit"; a plain card stays "Kit"; each card's spoken label is its title |
+| s6_two_kit_titles | §S6-3: row S6-M01's setup gives the four titles of S6-T3, in mr's order; with Bob only Heir (one kit), "Bob's kit"; a plain card stays "Kit"; each card's spoken label is its title; with row S6-M09's setup, Carol's cards are "Carol's kit (Heir)" and "Carol's kit (Executor)" and Bob's no-card line reads "The card and this heir's key plates are in Carol's kit (Executor)."; with row S6-M01's setup (the Executor has one kit) Bob's no-card line reads "The card and this heir's key plates are in Carol's kit." |
 | s6_emergency_plate_line | §S6-4: S6-T4 on Alice's card only, after the count line, in its spoken description; with letters C and K picked at step 4 it reads "Keep seed plate K in a different place from seed plate C; …"; none with no emergency key; none when Alice's only seed is the emergency key (row S6-M08's setup) |
 | s6_sealing_follows_heir | §S6-5: an Heir row untouched sends `heir-card <token>=sealed` and its card has the bag; a Co-signer on a Decaying multisig (row S6-M04's setup) gets no bag |
-| s6_kit_save_writes_notes | §S6-6: a per-kit save writes the card's notes lines, each ended by `\n`, to the path given; the dialog starts at `kit-notes-<set id>-cosigner1-heir.txt` for Bob's Heir kit and `kit-notes-<set id>-creator.txt` for Alice's; after it the button reads S6-T7 and the card shows "Saved to <path>."; the to-do save line, the close question and the whole-file label are unchanged; disabled with the whole-file reason, keeping its label, while a consent waits; a Mint giving another card restores "Save this kit's notes" and drops the card's "Saved to" line, a Mint giving the same card keeps both; a plain "Kit" card's button starts at its header's token and writes its block |
+| s6_kit_save_writes_notes | §S6-6: a per-kit save writes the card's notes lines, each ended by `\n`, to the path given; the dialog starts at `kit-notes-<set id>-cosigner1-heir.txt` for Bob's Heir kit and `kit-notes-<set id>-creator.txt` for Alice's; after it the button reads S6-T7 and the card shows "Saved to <path>."; the to-do save line, the close question, the whole-file label and `saved_to()` (step 5's and step 6's whole-file "Saved to" line) are unchanged; disabled with the whole-file reason, keeping its label, while a consent waits; a Mint giving another card restores "Save this kit's notes" and drops the card's "Saved to" line, a Mint giving the same card keeps both; a plain "Kit" card's button starts at its header's token and writes its block |
 | s6_whole_save_saved_state | §S6-6: before a save "Save as text file…"; after a whole-file save, step 5's and step 6's buttons read S6-T5, still enabled; a failed save leaves the label; a Mint giving another card restores "Save as text file…"; a Mint giving the same card keeps S6-T5; the preset entry's label after a save stays "Save as text file…" |
 | s6_closing_line | §S6-7: S6-T8 once on step 6, after item 6's note and before "Saved to <path>." |
-| mr-gui s6_kit_page_on_screen | §S6-1 to §S6-7 drawn: the title, both buttons in each card's notes row, the K3 line; pressing a card's "Save this kit's notes" opens the save dialog at that kit's name; after a save the button is found by the accessible label "Saved. Save again" |
+| mr-gui s6_kit_page_on_screen | §S6-1 to §S6-7 drawn: the title, both buttons in each card's notes row, the K3 line; pressing a card's "Save this kit's notes" opens the save dialog at that kit's name; after a save the button is found by the accessible label "Saved. Save again"; with that card's notes open, its "Saved to" line lies below its buttons row and above the notes block; while a consent waits, no card shows a reason line and each per-kit button's accessible description is the bar's reason |
 
 ## S6-12 Build impact (FOLLOWUPS lines)
 
