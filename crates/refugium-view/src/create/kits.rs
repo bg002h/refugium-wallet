@@ -132,31 +132,30 @@ fn mk1(lines: &[String]) -> Option<Vec<usize>> {
         .collect()
 }
 
-/// The tokens of the kits a later plate line belongs to (§8.3 "Reading a
-/// kit"), among `kits`.
-fn owners<'a>(line: &str, kits: &[&'a str]) -> Vec<&'a str> {
-    if line.starts_with("kit mk1 plate for seat ") {
-        let named: Vec<&str> = if let Some(t) = line
-            .strip_suffix(')')
-            .and_then(|l| l.rsplit_once("(kit "))
-            .map(|(_, t)| t)
-        {
-            vec![t]
-        } else if let Some(ts) = line
-            .strip_suffix(": one plate each)")
-            .and_then(|l| l.rsplit_once("(kits "))
-            .map(|(_, t)| t)
-        {
-            ts.split(", ").collect()
-        } else {
-            Vec::new()
-        };
-        return kits.iter().copied().filter(|k| named.contains(k)).collect();
-    }
-    kits.iter()
-        .copied()
-        .filter(|k| {
-            line.starts_with(&format!("kit {k}, ")) || line.starts_with(&format!("kit {k}: "))
+/// The kits a later plate line belongs to (§8.3 "Reading a kit"), by index
+/// among `kits` (each kit's token and role). mr names a kit by its token, or
+/// by "<token> (<role>)" when the token holds two or more roles (mr-codec
+/// kits.rs `RoleDecl::label`; S4-9 "Step 6's kit cards"): such a line belongs
+/// to that role's kit only.
+fn owners(line: &str, kits: &[(&str, &str)]) -> Vec<usize> {
+    let mk1 = line.starts_with("kit mk1 plate for seat ");
+    let listed: Vec<&str> = line
+        .strip_suffix(": one plate each)")
+        .and_then(|l| l.rsplit_once("(kits "))
+        .map_or_else(Vec::new, |(_, ts)| ts.split(", ").collect());
+    (0..kits.len())
+        .filter(|&k| {
+            let (token, role) = kits[k];
+            [token.to_owned(), format!("{token} ({role})")]
+                .iter()
+                .any(|n| {
+                    if mk1 {
+                        line.ends_with(&format!("(kit {n})")) || listed.contains(&n.as_str())
+                    } else {
+                        line.starts_with(&format!("kit {n}, "))
+                            || line.starts_with(&format!("kit {n}: "))
+                    }
+                })
         })
         .collect()
 }
@@ -216,18 +215,19 @@ pub fn read(plate_lines: &[String], ctx: &KitContext) -> Kits {
             i += 1;
         }
     }
-    let tokens: Vec<&str> = blocks.iter().map(|(t, _, _)| t.as_str()).collect();
+    let kits: Vec<(&str, &str)> = blocks
+        .iter()
+        .map(|(t, r, _)| (t.as_str(), r.as_str()))
+        .collect();
     let mut later: Vec<Vec<String>> = vec![Vec::new(); blocks.len()];
     let mut other_lines = Vec::new();
     for line in rest {
-        let own = owners(line, &tokens);
+        let own = owners(line, &kits);
         if own.is_empty() {
             other_lines.push(line.clone());
         }
-        for t in own {
-            if let Some(k) = tokens.iter().position(|x| *x == t) {
-                later[k].push(line.clone());
-            }
+        for k in own {
+            later[k].push(line.clone());
         }
     }
     let title_of = |token: &str| {

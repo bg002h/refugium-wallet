@@ -37,13 +37,13 @@
 130	130	Steps 4 and 5 follow today's step 3 and 4 rules.	s4p_page_intros_and_statuses
 134	135	Step 2's page is today's "People" part only	s4p_people_rows
 136	137	It has no "Your setup at a glance" card, no lett	s4p_people_rows
-138	139	The instruction reads "Add each person who will 	s4p_people_rows
-140	144	Each row is the same card, in this order: the ro	s4p_people_rows,s4_role_ticks
+138	139	The instruction reads "Add each person who will 	s4p_people_rows,s4p_people_on_screen
+140	144	Each row is the same card, in this order: the ro	s4p_people_rows,s4_role_ticks,s4p_people_on_screen
 146	152	Roles.** A person has one or more roles, ticked 	s4_role_ticks
 154	154	Rows and titles.**	s4p_people_rows
 155	155	A new Create starts with one Creator row, as tod	s4p_people_rows
-156	156	"Add a person" (a secondary button, below the la	s4p_people_rows
-157	159	The row title is the name as typed (trimmed of o	s4_role_ticks
+156	156	"Add a person" (a secondary button, below the la	s4p_people_rows,s4p_people_on_screen
+157	159	The row title is the name as typed (trimmed of o	s4_role_ticks,s4p_people_on_screen
 161	161	Step 2's gate.** The reason in the bar is the fi	s4_people_gate_order
 162	162	"Add a participant first." (no row; unchanged)	s4_people_gate_order
 163	163	"Pick a role for <row title>." (unchanged)	s4_people_gate_order
@@ -51,7 +51,7 @@
 166	166	"Only one person can be the Creator: pick anothe	s4_people_gate_order
 167	168	"<row title> is the Creator, who holds no other 	s4_people_gate_order
 169	174	"Two people are called "<row title>": give each 	s4_people_gate_order
-176	179	Items 2, 4, 5 and 6 also show as amber notices u	s4p_people_rows
+176	179	Items 2, 4, 5 and 6 also show as amber notices u	s4p_people_rows,s4p_people_on_screen
 181	181	Changes at step 2 that touch step 3** (PROVISION	s4_remove_person_removes_paths
 182	186	Removing a row, or leaving Executor as its only 	s4_remove_person_removes_paths
 187	188	Any other role change keeps the paths. If a kept	s4p_people_rows
@@ -101,7 +101,7 @@
 279	279	No person is ticked and no pill is chosen when t	s4p_picker_parts,s4_plane_bands_and_offers
 281	282	"Add this path" is disabled until a type pill is	s4p_picker_parts
 284	284	When the chosen pill becomes disabled (a change 	s4_picker_type_gating
-288	291	There are five types (the brief), in this order,	s4_picker_type_gating
+288	291	There are five types (the brief), in this order,	s4_picker_type_gating,s4_editor_on_screen
 293	293	Pill | Enabled when | Disabled reason |	s4_picker_type_gating
 295	295	Primary heir | exactly one person is ticked and 	s4_picker_type_gating
 296	296	Secondary heir | as Primary heir | as Primary he	s4_picker_type_gating
@@ -131,7 +131,7 @@
 345	345	"Wait before fewer keys are needed"** (Decaying 	s4p_editor_model,s4_editor_on_screen
 346	347	"Wait after each deposit"**, a checkbox and a nu	s4p_editor_model,s4_editor_on_screen
 348	350	"Not before"**, a checkbox, then the pills "Bloc	s4_editor_field_refusals,s4_editor_on_screen
-352	353	Each number field takes a whole number written w	s4_editor_field_refusals
+352	353	Each number field takes a whole number written a	s4_editor_field_refusals
 355	355	Field | Accepted | Refusal | Hint (hint role) |	s4_editor_field_refusals
 357	357	a wait, Blocks | 1 to 65,535 | "Enter a whole nu	s4_editor_field_refusals
 358	358	a wait, Days | 1 to 388 | "Enter a whole number 	s4_editor_field_refusals
@@ -213,17 +213,17 @@
 533	534	Then, for each person with an Emergency key path	s4_seed_letters
 536	536	One person's emergency seed serves every refuge 	s4_seed_letters
 540	540	After the intro, step 4 shows these parts in ord	s4_seed_letters
-541	541	One block per seed.** Each holds:	s4_seed_letters
+541	541	One block per seed.** Each holds:	s4_seed_letters,s4p_seeds_on_screen
 542	542	its title (body role, weight 600);	s4_seed_letters
-543	543	"Letter" and the pills A to P;	s4_seed_letters
+543	543	"Letter" and the pills A to P;	s4_seed_letters,s4p_seeds_on_screen
 544	548	the help "Pick the letter of this seed phrase: t	s4_seed_letters
-550	550	Today's "Show the letter table" disclosure stand	s4_seed_letters
-552	555	**Letter defaults.** A seed that has no letter y	s4_seed_letters
+550	550	Today's "Show the letter table" disclosure stand	s4_seed_letters,s4p_seeds_on_screen
+552	555	**Letter defaults.** A seed that has no letter y	s4_seed_letters,s4p_seeds_on_screen
 556	558	The seat blocks.** Today's seat blocks follow	s4p_seat_blocks
-559	559	Each block's first line is "<seat name> · seed <	s4p_seat_blocks
+559	559	Each block's first line is "<seat name> · seed <	s4p_seat_blocks,s4p_seeds_on_screen
 560	562	A seat's name is its seed's title when that seed	s4p_seat_blocks
-563	564	Each seat's Spends line (hint role) is "Signs: <	s4p_seat_blocks
-565	567	The key-record text, the path line, Show details	s4p_seat_blocks
+563	564	Each seat's Spends line (hint role) is "Signs: <	s4p_seat_blocks,s4p_seeds_on_screen
+565	567	The key-record text, the path line, Show details	s4p_seat_blocks,s4p_seeds_on_screen
 569	572	The keyless path call** is today's call with S4-	s4p_keyless_path_call
 574	576	Key fields after a change** (today's rule	s4p_key_fields_after_change
 577	578	A seat's key field is kept while the seat's inde	s4p_key_fields_after_change
@@ -297,5 +297,6 @@
 711	714	Who is who.** mr's lines name each seat by its r	s4p_who_is_who
 716	717	Under item 3**, once: W22's warning (U11), "Date	s4_minted_who_can_spend
 719	721	mr's warnings (S2's order warning, its time-lock	s4p_mr_warnings_shown
-725	727	§5.4** (dates come from the library). It stands.	NOT:no change; the preset rows stay green
-728	729	§10.2** (guardrails as shown). This entry adds n	NOT:no change; the preset rows stay green
+723	730	Step 6's kit cards** are today's step 5 kit cards	NOT:post-plan fold (agent-reports/grade-fix-two-role-kit-lines.md); tested by s4_two_role_kit_lines and s4_two_role_kit_lone_owner
+734	736	§5.4** (dates come from the library). It stands.	NOT:no change; the preset rows stay green
+737	738	§10.2** (guardrails as shown). This entry adds n	NOT:no change; the preset rows stay green

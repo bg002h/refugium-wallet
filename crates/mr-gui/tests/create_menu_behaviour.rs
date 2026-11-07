@@ -1,0 +1,780 @@
+//! Plan G8 (spec S4-4, S4-5): Build my own's pages on Slint's testing
+//! backend. Each row builds the same state in a plain `CreateModel` and
+//! checks the screen draws the texts that model returns.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod common;
+
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+use common::{by_label, has_label};
+use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+use mr_gui::clock::InstantClock;
+use mr_gui::shell;
+use mr_gui::ui::{AppWindow, CreateBridge, NodeBridge, RoundBridge, ShellBridge};
+use refugium_node::core::Method;
+use refugium_node::fake::ScriptedCore;
+use refugium_node::node::{Clock, Network, Node, SystemClock};
+use refugium_view::create::menu::path::{EDITOR_PEOPLE_HINT, NB_LOCKED_HINT, PathId, PathKind};
+use refugium_view::create::menu::seeds::LETTERS;
+use refugium_view::create::menu::{self, Band, Offer};
+use refugium_view::create::{ADD_PARTICIPANT, HEIR_MODE_LABEL, PEOPLE_INSTRUCTION};
+use refugium_view::create::{CreateModel, HeirCard, OPEN_LINE, Role};
+use refugium_view::fixtures;
+use serde_json::json;
+use slint::{ComponentHandle, Timer, TimerMode};
+
+fn now() -> u64 {
+    SystemClock.now()
+}
+
+fn script() -> ScriptedCore {
+    let sc = ScriptedCore::new().synced(now());
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": 1_790_985_704u64, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    sc
+}
+
+fn settle(app: &AppWindow) {
+    let busy = |a: &AppWindow| {
+        a.global::<NodeBridge>().get_job_running() || a.global::<RoundBridge>().get_mr_running() > 0
+    };
+    let weak = app.as_weak();
+    let deadline = Instant::now() + Duration::from_secs(60);
+    let t = Timer::default();
+    let mut quit = false;
+    t.start(TimerMode::Repeated, Duration::from_millis(5), move || {
+        if quit {
+            return;
+        }
+        let still = weak.upgrade().is_some_and(|a| busy(&a));
+        if !still || Instant::now() > deadline {
+            quit = true;
+            slint::quit_event_loop().unwrap();
+        }
+    });
+    slint::run_event_loop_until_quit().unwrap();
+    t.stop();
+}
+
+/// Open the round's Create and choose Build my own.
+fn open_bmo(sc: &ScriptedCore) -> AppWindow {
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(i_slint_backend_testing::init_integration_test_with_system_time);
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    std::mem::forget(shell::install(
+        &app,
+        fixtures::profiles(),
+        Box::new(sc.factory()),
+        Rc::new(InstantClock::new()),
+    ));
+    app.show().unwrap();
+    shell::start_up_connect(&app);
+    settle(&app);
+    by_label(&app, "Create a setup").invoke_accessible_default_action();
+    let _ = app.global::<ShellBridge>().get_route();
+    app.global::<CreateBridge>()
+        .invoke_choose_preset(menu::BMO_CARD.into());
+    app
+}
+
+fn twin() -> CreateModel {
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    m
+}
+
+fn all_shown(app: &AppWindow, texts: &[String]) {
+    for t in texts {
+        assert!(!t.is_empty(), "an empty expected text matches any screen");
+        assert!(has_label(app, t), "the screen does not show {t:?}");
+    }
+}
+
+/// Tab to the `TextInput` labelled `label`, type "1" then "2", and check the
+/// field holds "12": a redraw that rebuilt the field would drop the focus
+/// and lose the second key.
+fn type_two(app: &AppWindow, label: &str) {
+    let field = || {
+        ElementHandle::find_by_accessible_label(app, label)
+            .find(|e| e.type_name().as_deref() == Some("TextInput"))
+            .unwrap_or_else(|| panic!("no text input labelled {label:?}"))
+    };
+    let inside = || {
+        let f = field();
+        let (q, z) = (f.absolute_position(), f.size());
+        common::focus_rings(app).iter().any(|&(x, y, w, h)| {
+            x <= q.x && y <= q.y && q.x + z.width <= x + w && q.y + z.height <= y + h && h < 80.0
+        })
+    };
+    let mut n = 0;
+    while !inside() {
+        common::tab(app.window());
+        n += 1;
+        assert!(n < 500, "Tab never reached {label:?}");
+    }
+    common::press(app.window(), "1");
+    common::press(app.window(), "2");
+    assert_eq!(
+        field().accessible_value().unwrap_or_default().as_str(),
+        "12",
+        "typing in {label:?} lost the focus"
+    );
+}
+
+#[test]
+fn s4_plane_on_screen() {
+    let sc = script();
+    let app = open_bmo(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(3));
+    let mut m = twin();
+    assert!(m.open_step(3));
+    let mut want: Vec<String> = vec![
+        menu::AXIS_ABOVE.into(),
+        menu::AXIS_BELOW.into(),
+        menu::W22_WARNING.into(),
+        menu::ADD_REFUGE_HERE.into(),
+    ];
+    for band in Band::ALL {
+        want.push(band.title().into());
+        want.push(band.caption().into());
+        for o in band.offers() {
+            want.push(m.offer_label(*o).unwrap());
+        }
+    }
+    all_shown(&app, &want);
+    // An offer adds a refuge with its first path: the card, its path row and buttons.
+    b.invoke_press_offer(0);
+    let r = m.offer_press(Offer::Everyday).unwrap();
+    let p = m.paths(r)[0];
+    let mut card = vec![
+        m.path_row(p),
+        "Refuge name".to_string(),
+        "Edit".into(),
+        "Remove".into(),
+    ];
+    card.push(m.add_path_label(r).into());
+    card.push(m.remove_refuge_spoken(r));
+    all_shown(&app, &card);
+    // Typing in the focused "Refuge name" field keeps the focus.
+    type_two(&app, "Refuge name");
+    m.set_refuge_name(r, "1");
+    m.set_refuge_name(r, "12");
+}
+
+/// The top of the first element labelled `t`.
+fn top(app: &AppWindow, t: &str) -> f32 {
+    ElementHandle::find_by_accessible_label(app, t)
+        .next()
+        .unwrap_or_else(|| panic!("the screen does not show {t:?}"))
+        .absolute_position()
+        .y
+}
+
+/// Press the `nth` element (from 0) labelled `label`.
+fn click(app: &AppWindow, label: &str, nth: usize) {
+    ElementHandle::find_by_accessible_label(app, label)
+        .nth(nth)
+        .unwrap_or_else(|| panic!("no element {nth} labelled {label:?}"))
+        .invoke_accessible_default_action();
+}
+
+/// The editor's labels for path `p`, in its parts' order (S4-5 "The path editor", items 1-6).
+fn editor_labels(m: &CreateModel, p: PathId) -> Vec<String> {
+    use menu::path::EditorPart as E;
+    let decaying = m.path_kind(p) == Some(PathKind::Decaying);
+    let mut v: Vec<String> = Vec::new();
+    for part in m.editor_parts(p) {
+        match part {
+            E::People => v.push(m.editor_people_line(p)),
+            E::Keys if decaying => {
+                v.push("Keys needed at first".into());
+                v.push("Keys needed after the wait".into());
+            }
+            E::Keys => v.push("Keys needed".into()),
+            E::Units => v.push("Waits counted in".into()),
+            E::DecayWait => v.push("Wait before fewer keys are needed".into()),
+            E::Wait => v.push("Wait after each deposit".into()),
+            E::NotBefore => v.push("Not before".into()),
+        }
+    }
+    v
+}
+
+/// Each label drawn, each below the one before.
+fn in_order(app: &AppWindow, labels: &[String]) {
+    all_shown(app, labels);
+    let ys: Vec<f32> = labels.iter().map(|t| top(app, t)).collect();
+    assert!(
+        ys.windows(2).all(|w| w[0] < w[1]),
+        "the editor's parts are out of order: {labels:?} at {ys:?}"
+    );
+}
+
+#[test]
+fn s4_editor_on_screen() {
+    let sc = script();
+    let app = open_bmo(&sc);
+    let b = app.global::<CreateBridge>();
+    let mut m = twin();
+    // Step 2: an Heir row (for the Secondary heir path below).
+    assert!(b.invoke_open_step(2));
+    assert!(m.open_step(2));
+    let hid = b.invoke_add_person();
+    let h = m.add_person();
+    b.invoke_tick_role(hid, 2, true);
+    m.tick_role(h, Role::Heir, true);
+    // Step 3: Everyday's path, its editor open.
+    assert!(b.invoke_open_step(3));
+    assert!(m.open_step(3));
+    b.invoke_press_offer(0);
+    let r = m.offer_press(Offer::Everyday).unwrap();
+    let p = m.paths(r)[0];
+    b.invoke_open_path_editor(1, 1);
+    m.open_editor(p);
+    in_order(&app, &editor_labels(&m, p));
+    all_shown(&app, &[EDITOR_PEOPLE_HINT.into(), "Done".into()]);
+    // Everyday has no wait: tick it, then typing in its field keeps the focus.
+    by_role(&app, "Wait after each deposit", AccessibleRole::Checkbox)[0]
+        .invoke_accessible_default_action();
+    m.set_wait_on(p, true);
+    type_two(&app, "Wait after each deposit (number)");
+    m.set_field(p, menu::path::Field::Wait, "1");
+    m.set_field(p, menu::path::Field::Wait, "12");
+    // A Secondary heir path in a Vault refuge, through the picker.
+    click(&app, menu::ADD_REFUGE_HERE, 2);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    click(&app, menu::ADD_FIRST_PATH, 0);
+    m.open_picker(v);
+    let title = m.person_title(h);
+    click(&app, &title, 0);
+    m.picker_tick(h, true);
+    // The "About <type>" buttons: one text at a time, under the pill row.
+    let about = |k: PathKind| format!("About {}", k.label());
+    let infos_shown = |app: &AppWindow| -> Vec<&'static str> {
+        PathKind::ALL
+            .iter()
+            .map(|k| k.info())
+            .filter(|t| has_label(app, t))
+            .collect()
+    };
+    for k in PathKind::ALL {
+        assert!(
+            has_label(&app, &about(k)),
+            "the screen does not show {:?}",
+            about(k)
+        );
+    }
+    assert!(
+        infos_shown(&app).is_empty(),
+        "an info text is shown before any button"
+    );
+    click(&app, &about(PathKind::SecondaryHeir), 0);
+    assert_eq!(infos_shown(&app), [PathKind::SecondaryHeir.info()]);
+    click(&app, &about(PathKind::Multisig), 0);
+    assert_eq!(infos_shown(&app), [PathKind::Multisig.info()]);
+    click(&app, &about(PathKind::Emergency), 0);
+    assert_eq!(infos_shown(&app), [PathKind::Emergency.info()]);
+    // S4-5: the info text is body role, directly under the pill row (above
+    // the disabled pills' reasons, here Decaying multisig's).
+    let info = common::text_items(app.window())
+        .into_iter()
+        .find(|t| t.text == PathKind::Emergency.info())
+        .expect("the info text item");
+    assert_eq!(
+        (info.family.as_deref(), info.size),
+        (Some("IBM Plex Sans"), Some(15.0)),
+        "the info text is not in the body role"
+    );
+    let (iy, ry) = (
+        top(&app, PathKind::Emergency.info()),
+        top(&app, "Tick at least two people."),
+    );
+    assert!(
+        iy < ry,
+        "the info text ({iy}) is below a pill's reason ({ry})"
+    );
+    click(&app, &about(PathKind::Emergency), 0);
+    assert!(
+        infos_shown(&app).is_empty(),
+        "a second press leaves a text shown"
+    );
+    click(&app, PathKind::SecondaryHeir.label(), 0);
+    m.picker_choose(PathKind::SecondaryHeir);
+    click(&app, "Add this path", 0);
+    let s = m.picker_add().unwrap();
+    b.invoke_open_path_editor(2, 1);
+    m.open_editor(s);
+    assert!(m.nb_locked(s));
+    in_order(&app, &editor_labels(&m, s));
+    all_shown(&app, &[NB_LOCKED_HINT.into()]);
+    // Its Not before box: drawn ticked and disabled, and a press leaves it ticked.
+    let nb = || {
+        ElementHandle::find_by_accessible_label(&app, "Not before")
+            .find(|e| e.accessible_role() == Some(AccessibleRole::Checkbox))
+            .expect("the Not before box")
+    };
+    assert_eq!(nb().accessible_checked(), Some(true));
+    assert_eq!(nb().accessible_enabled(), Some(false));
+    nb().invoke_accessible_default_action();
+    assert_eq!(nb().accessible_checked(), Some(true));
+    // Under Date (UTC) the field is a date, not a number.
+    assert!(has_label(&app, "Not before (number)"));
+    click(&app, "Date (UTC)", 0);
+    m.set_nb_mode(s, menu::path::NbMode::Date);
+    assert!(
+        has_label(&app, "Not before (date)"),
+        "the screen does not show \"Not before (date)\""
+    );
+    assert!(
+        !has_label(&app, "Not before (number)"),
+        "the date field is still called a number"
+    );
+}
+
+/// The elements labelled `label` with role `role`, top to bottom.
+fn by_role(app: &AppWindow, label: &str, role: AccessibleRole) -> Vec<ElementHandle> {
+    let mut v: Vec<ElementHandle> = ElementHandle::find_by_accessible_label(app, label)
+        .filter(|e| e.accessible_role() == Some(role))
+        .collect();
+    v.sort_by(|a, b| a.absolute_position().y.total_cmp(&b.absolute_position().y));
+    v
+}
+
+fn count(app: &AppWindow, label: &str) -> usize {
+    ElementHandle::find_by_accessible_label(app, label).count()
+}
+
+/// Row `row`'s (from 0, top to bottom) box for `role`.
+fn role_box(app: &AppWindow, role: Role, row: usize) -> ElementHandle {
+    by_role(app, role.label(), AccessibleRole::Checkbox)
+        .into_iter()
+        .nth(row)
+        .unwrap_or_else(|| panic!("no {} box on row {row}", role.label()))
+}
+
+#[test]
+fn s4p_people_on_screen() {
+    let sc = script();
+    let app = open_bmo(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(2));
+    let mut m = twin();
+    assert!(m.open_step(2));
+    // The page's own texts (S4-3), not today's.
+    all_shown(
+        &app,
+        &[
+            menu::BMO_INTRO_2.into(),
+            menu::BMO_PEOPLE_INSTRUCTION.into(),
+            menu::ROLES_LABEL.into(),
+            menu::ADD_PERSON.into(),
+        ],
+    );
+    for today in [PEOPLE_INSTRUCTION, ADD_PARTICIPANT] {
+        assert!(!has_label(&app, today), "today's {today:?} is shown");
+    }
+    // "Add a person" adds a row with no role: its title, the gate in the bar, its notice.
+    click(&app, menu::ADD_PERSON, 0);
+    let new = m.add_person();
+    let reason = m
+        .people_gate()
+        .reason
+        .expect("a row with no role holds the gate");
+    let mut want = vec![m.person_title(new)];
+    want.extend(m.person_notices(new));
+    all_shown(&app, &want);
+    assert_eq!(b.get_bar_reason().as_str(), reason);
+    for role in Role::ALL {
+        assert_eq!(
+            by_role(&app, role.label(), AccessibleRole::Checkbox).len(),
+            2
+        );
+    }
+    // The new row's Heir box, pressed: its title, its heir card choice, no gate.
+    role_box(&app, Role::Heir, 1).invoke_accessible_default_action();
+    m.tick_role(new, Role::Heir, true);
+    assert_eq!(m.people_gate().reason, None);
+    all_shown(&app, &[m.person_title(new), HEIR_MODE_LABEL.into()]);
+    assert_eq!(b.get_bar_reason().as_str(), "");
+    let ticked: Vec<bool> = by_role(&app, Role::Heir.label(), AccessibleRole::Checkbox)
+        .iter()
+        .map(|e| e.accessible_checked() == Some(true))
+        .collect();
+    assert_eq!(ticked, [false, true]);
+    // Its "Open" pill: the mode chosen and its line drawn.
+    let open = m
+        .person_heir_pills(new)
+        .into_iter()
+        .find(|p| p.card == HeirCard::Open)
+        .unwrap();
+    click(&app, &open.label, 0);
+    m.set_person_heir_card(new, HeirCard::Open);
+    assert_eq!(
+        by_label(&app, &open.label).accessible_item_selected(),
+        Some(true)
+    );
+    all_shown(&app, &[OPEN_LINE.into()]);
+    // A name typed in its Name field: the title is the name.
+    let names = by_role(&app, "Name", AccessibleRole::TextInput);
+    assert_eq!(names.len(), 2);
+    names[1].set_accessible_value("Dana");
+    m.set_person_name(new, "Dana");
+    assert_eq!(m.person_title(new), "Dana");
+    all_shown(&app, &[m.person_title(new)]);
+    assert!(!has_label(&app, "Heir 1"), "the old title is still shown");
+    // "Remove", spoken "Remove Dana": the row goes, and the bar keeps no reason.
+    click(&app, "Remove Dana", 0);
+    m.remove_person(new);
+    assert!(!has_label(&app, "Dana"));
+    assert_eq!(
+        by_role(&app, Role::Heir.label(), AccessibleRole::Checkbox).len(),
+        1
+    );
+    assert_eq!(
+        b.get_bar_reason().as_str(),
+        m.people_gate().reason.unwrap_or_default()
+    );
+}
+
+/// Step 4 draws `m`'s seeds and seats: each block's title, "Letter", pills A
+/// to P (the seed's letter chosen, another seed's disabled with its reason as
+/// its description) and the help; the letter table's disclosure once, under
+/// the first block; each seat's line, Spends line and key field.
+fn seeds_drawn(app: &AppWindow, m: &CreateModel, node: &Node) {
+    let seeds = m.build_seeds();
+    let titles: Vec<String> = seeds.iter().map(|s| m.seed_title(*s)).collect();
+    all_shown(app, &titles);
+    assert_eq!(count(app, "Letter"), seeds.len());
+    assert_eq!(count(app, m.seed_letter_help()), seeds.len());
+    let tops: Vec<f32> = titles.iter().map(|t| top(app, t)).collect();
+    assert!(
+        tops.windows(2).all(|w| w[0] < w[1]),
+        "seed blocks out of order"
+    );
+    assert_eq!(count(app, "Show the letter table"), 1);
+    let d = top(app, "Show the letter table");
+    assert!(tops[0] < d && tops.get(1).is_none_or(|t| d < *t));
+    for l in LETTERS {
+        let pills = by_role(app, &l.to_string(), AccessibleRole::Tab);
+        assert_eq!(pills.len(), seeds.len(), "pills labelled {l}");
+        for (s, p) in seeds.iter().zip(&pills) {
+            let why = m.seed_letter_refusal(*s, l);
+            assert_eq!(
+                p.accessible_item_selected(),
+                Some(m.seed_letter(*s) == Some(l)),
+                "{l}"
+            );
+            assert_eq!(p.accessible_enabled(), Some(why.is_none()), "{l}");
+            assert_eq!(
+                p.accessible_description().unwrap_or_default().as_str(),
+                why.unwrap_or_default(),
+            );
+        }
+    }
+    let mut want = Vec::new();
+    for blk in m.seat_blocks(node) {
+        want.push(blk.line);
+        want.push(blk.spends.expect("a Build my own seat signs a path"));
+        want.push(blk.key_spoken);
+    }
+    all_shown(app, &want);
+}
+
+#[test]
+fn s4p_seeds_on_screen() {
+    let sc = script();
+    let app = open_bmo(&sc);
+    let b = app.global::<CreateBridge>();
+    let node = Node::new(
+        Network::signet(),
+        std::path::PathBuf::from("/nonexistent/.cookie"),
+    );
+    let mut m = twin();
+    // Two seeds: the Creator's (Everyday) and Heir 1's (a Secondary heir path in the Vault).
+    assert!(b.invoke_open_step(2));
+    assert!(m.open_step(2));
+    click(&app, menu::ADD_PERSON, 0);
+    let h = m.add_person();
+    role_box(&app, Role::Heir, 1).invoke_accessible_default_action();
+    m.tick_role(h, Role::Heir, true);
+    assert!(b.invoke_open_step(3));
+    assert!(m.open_step(3));
+    b.invoke_press_offer(0);
+    m.offer_press(Offer::Everyday).unwrap();
+    click(&app, menu::ADD_REFUGE_HERE, 2);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    click(&app, menu::ADD_FIRST_PATH, 0);
+    m.open_picker(v);
+    click(&app, &m.person_title(h), 0);
+    m.picker_tick(h, true);
+    click(&app, PathKind::SecondaryHeir.label(), 0);
+    m.picker_choose(PathKind::SecondaryHeir);
+    click(&app, "Add this path", 0);
+    m.picker_add().unwrap();
+    assert!(b.invoke_open_step(4));
+    assert!(m.open_step(4));
+    let seeds = m.build_seeds();
+    assert_eq!(seeds.len(), 2);
+    seeds_drawn(&app, &m, &node);
+    // The second block's "C" pressed: Heir 1's seed is C, so the first block's C is disabled.
+    by_role(&app, "C", AccessibleRole::Tab)[1].invoke_accessible_default_action();
+    assert!(m.set_seed_letter(seeds[1], 'C'));
+    seeds_drawn(&app, &m, &node);
+}
+
+/// Alice's Everyday refuge on both sides: a seed with one seat.
+fn one_seed_state(app: &AppWindow) -> CreateModel {
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(3));
+    b.invoke_press_offer(0);
+    let mut m = twin();
+    assert!(m.open_step(3));
+    m.offer_press(Offer::Everyday).unwrap();
+    m
+}
+
+#[test]
+fn s4p_mint_on_screen() {
+    let sc = script();
+    let app = open_bmo(&sc);
+    let mut m = one_seed_state(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(5));
+    assert!(m.open_step(5));
+    let sum = m
+        .mint_summary(refugium_view::dashboard::format::Dating::Unknown)
+        .expect("a summary before Mint");
+    let mut want: Vec<String> = vec!["What Mint makes".into(), sum.kits.clone()];
+    for r in &sum.refuges {
+        want.push(r.name.clone());
+        want.extend(r.rows.iter().cloned());
+    }
+    for row in &sum.rows {
+        want.push(row.seat.clone());
+        want.push(row.held_by.clone());
+    }
+    want.extend(sum.heirs.iter().cloned());
+    assert!(!sum.refuges.is_empty());
+    all_shown(&app, &want);
+}
+
+/// The elements labelled `label` (any role), top to bottom.
+fn all_labelled(app: &AppWindow, label: &str) -> Vec<ElementHandle> {
+    let mut v: Vec<ElementHandle> = ElementHandle::find_by_accessible_label(app, label).collect();
+    v.sort_by(|a, b| a.absolute_position().y.total_cmp(&b.absolute_position().y));
+    v
+}
+
+/// Each stepper's "Fewer keys" / "More keys" is enabled exactly when the model's
+/// range allows it, and the path's row is the model's (S4-5 "Keys needed").
+fn steppers_match(app: &AppWindow, m: &CreateModel, p: PathId) {
+    let mut want = vec![];
+    let (lo, hi) = m.keys_range(p).expect("a keys range");
+    let k = m.path_keys(p);
+    want.push((k > lo, k < hi));
+    if m.path_kind(p) == Some(PathKind::Decaying) {
+        let (lo, hi) = m.keys_after_range(p).expect("a second range");
+        let a = m.path_keys_after(p);
+        want.push((a > lo, a < hi));
+    }
+    let fewer = all_labelled(app, "Fewer keys");
+    let more = all_labelled(app, "More keys");
+    assert_eq!((fewer.len(), more.len()), (want.len(), want.len()));
+    for (i, (f, mo)) in want.into_iter().enumerate() {
+        assert_eq!(fewer[i].accessible_enabled(), Some(f), "Fewer keys {i}");
+        assert_eq!(more[i].accessible_enabled(), Some(mo), "More keys {i}");
+    }
+    all_shown(app, &[m.path_row(p)]);
+}
+
+/// Press stepper `i`'s button on the screen and in the twin.
+fn step_keys(app: &AppWindow, m: &mut CreateModel, p: PathId, i: usize, more: bool) {
+    let label = if more { "More keys" } else { "Fewer keys" };
+    all_labelled(app, label)[i].invoke_accessible_default_action();
+    let cur = if i == 0 {
+        m.path_keys(p)
+    } else {
+        m.path_keys_after(p)
+    };
+    let to = if more { cur + 1 } else { cur.saturating_sub(1) };
+    if i == 0 {
+        m.set_path_keys(p, to);
+    } else {
+        m.set_path_keys_after(p, to);
+    }
+}
+
+/// Type "12" then "x" into the field labelled `label`, in the twin as well:
+/// the screen draws the twin's refusal when blank, the twin's hint for "12"
+/// and the twin's refusal for "12x", and a reopened editor holds the typed text.
+fn field_leg(
+    app: &AppWindow,
+    m: &mut CreateModel,
+    p: PathId,
+    f: menu::path::Field,
+    label: &str,
+    at: (i32, i32),
+) {
+    let blank = m.field_refusal(p, f).expect("a blank field is refused");
+    all_shown(app, &[blank]);
+    type_two(app, label);
+    m.set_field(p, f, "1");
+    m.set_field(p, f, "12");
+    assert_eq!(m.field_refusal(p, f), None);
+    let hint = m.field_hint(p, f).expect("a hint for 12");
+    all_shown(app, &[hint]);
+    common::press(app.window(), "x");
+    m.set_field(p, f, "12x");
+    assert_eq!(m.field_text(p, f), "12x");
+    let refusal = m.field_refusal(p, f).expect("a refusal for 12x");
+    all_shown(app, &[refusal]);
+    let input = || {
+        ElementHandle::find_by_accessible_label(app, label)
+            .find(|e| e.type_name().as_deref() == Some("TextInput"))
+            .unwrap_or_else(|| panic!("no text input labelled {label:?}"))
+    };
+    assert_eq!(
+        input().accessible_value().unwrap_or_default().as_str(),
+        "12x"
+    );
+    // Close the editor and reopen it: the field holds what the model holds.
+    click(app, "Done", 0);
+    m.close_editor();
+    app.global::<CreateBridge>()
+        .invoke_open_path_editor(at.0, at.1);
+    m.open_editor(p);
+    assert_eq!(
+        input().accessible_value().unwrap_or_default().as_str(),
+        m.field_text(p, f),
+        "the reopened field does not hold the model's text"
+    );
+}
+
+#[test]
+fn s2_editor_values_on_screen() {
+    let sc = script();
+    let app = open_bmo(&sc);
+    let b = app.global::<CreateBridge>();
+    let mut m = twin();
+    assert!(b.invoke_open_step(2));
+    assert!(m.open_step(2));
+    for _ in 0..2 {
+        let id = b.invoke_add_person();
+        let h = m.add_person();
+        b.invoke_tick_role(id, 2, true);
+        m.tick_role(h, Role::Heir, true);
+    }
+    assert!(b.invoke_open_step(3));
+    assert!(m.open_step(3));
+    b.invoke_press_offer(0);
+    let r = m.offer_press(Offer::Everyday).unwrap();
+    let e = m.paths(r)[0];
+    // Everyday: the Wait and Not before fields, ticked on, draw the model's values.
+    b.invoke_open_path_editor(1, 1);
+    m.open_editor(e);
+    by_role(&app, "Wait after each deposit", AccessibleRole::Checkbox)[0]
+        .invoke_accessible_default_action();
+    m.set_wait_on(e, true);
+    field_leg(
+        &app,
+        &mut m,
+        e,
+        menu::path::Field::Wait,
+        "Wait after each deposit (number)",
+        (1, 1),
+    );
+    by_role(&app, "Wait after each deposit", AccessibleRole::Checkbox)[0]
+        .invoke_accessible_default_action();
+    m.set_wait_on(e, false);
+    by_role(&app, "Not before", AccessibleRole::Checkbox)[0].invoke_accessible_default_action();
+    m.set_nb_on(e, true);
+    assert!(!m.nb_locked(e));
+    assert_eq!(
+        by_role(&app, "Not before", AccessibleRole::Checkbox)[0].accessible_enabled(),
+        Some(true),
+        "Everyday's Not before box is enabled"
+    );
+    field_leg(
+        &app,
+        &mut m,
+        e,
+        menu::path::Field::NotBefore,
+        "Not before (number)",
+        (1, 1),
+    );
+    // A Decaying multisig of all three people, in a Vault.
+    click(&app, menu::ADD_REFUGE_HERE, 2);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    click(&app, menu::ADD_FIRST_PATH, 0);
+    m.open_picker(v);
+    for id in m.people() {
+        click(&app, &m.person_title(id), 0);
+        m.picker_tick(id, true);
+    }
+    click(&app, PathKind::Decaying.label(), 0);
+    m.picker_choose(PathKind::Decaying);
+    click(&app, "Add this path", 0);
+    let d = m.picker_add().unwrap();
+    b.invoke_open_path_editor(2, 1);
+    m.open_editor(d);
+    in_order(&app, &editor_labels(&m, d));
+    steppers_match(&app, &m, d);
+    for (i, more) in [
+        (0, false),
+        (1, true),
+        (1, false),
+        (0, true),
+        (0, false),
+        (1, false),
+        // Three keys, then the second stepper up and down: it moves its own count.
+        (0, true),
+        (1, true),
+        (1, false),
+        (0, false),
+    ] {
+        step_keys(&app, &mut m, d, i, more);
+        steppers_match(&app, &m, d);
+    }
+    click(&app, "Days", 0);
+    m.set_path_unit(d, menu::path::Unit::Days);
+    all_shown(&app, &[m.path_row(d)]);
+    field_leg(
+        &app,
+        &mut m,
+        d,
+        menu::path::Field::DecayWait,
+        "Wait before fewer keys are needed",
+        (2, 1),
+    );
+    // A plain multisig of two people, in a second Vault.
+    click(&app, menu::ADD_REFUGE_HERE, 2);
+    let v2 = m.add_refuge(Band::Vault).unwrap();
+    click(&app, menu::ADD_FIRST_PATH, 0);
+    m.open_picker(v2);
+    for id in m.people().into_iter().take(2) {
+        click(&app, &m.person_title(id), 0);
+        m.picker_tick(id, true);
+    }
+    click(&app, PathKind::Multisig.label(), 0);
+    m.picker_choose(PathKind::Multisig);
+    click(&app, "Add this path", 0);
+    let ms = m.picker_add().unwrap();
+    b.invoke_open_path_editor(3, 1);
+    m.open_editor(ms);
+    in_order(&app, &editor_labels(&m, ms));
+    steppers_match(&app, &m, ms);
+    for more in [false, true, false] {
+        step_keys(&app, &mut m, ms, 0, more);
+        steppers_match(&app, &m, ms);
+    }
+}

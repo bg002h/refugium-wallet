@@ -1690,7 +1690,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r1-m9-creator-remove-advice
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-9)
 - Gate item 9's "or remove them at step 2" for the Creator works only through a role swap; drop it when the row is the Creator.
@@ -1706,7 +1706,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r1-n2-letter-order-contradiction
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-2)
 - S4-8 L630 "in letter order" contradicts "main seed's letter followed by their emergency seed's" (probe T04); it also does not say that a Creator with only Emergency key paths lists only F.
@@ -1754,7 +1754,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r2-m1-dominated-earlier
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (M-1)
 - L426 still defines Warning A as "dominated by an earlier path i", against L442-444 where a later path can warn: read "dominated by another path i".
@@ -1762,7 +1762,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r2-m2-emergency-only-letters
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (M-2)
 - A Creator whose only path is an Emergency key path has no main seat, yet L637-638 lists the main seed's letter first, so mint lead row 5 is reachable (L672 says not): add "A person with no main seed seat lists only their emergency seed's letter."
@@ -1778,7 +1778,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r2-m4-row2-dead-end
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (M-4)
 - Mint lead row 2 (L670) has no way out when one seed really was meant for both seats: append "If one seed is meant to serve both, make a second seed and pick its letter at step 4."
@@ -1786,7 +1786,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r2-n1-no-other-heir
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (N-1)
 - L294's "tick an heir instead" fails when step 2 has no other heir: read "...tick an heir instead, or add one at step 2."
@@ -1810,7 +1810,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-i1
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G3b)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-1), folded as its exact fix text
 - Secondary heir "Not before" cannot be unticked: the spec is silent (Brian 2026-11-05). Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
@@ -1818,7 +1818,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-i2
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G3b)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-2), folded as its exact fix text
 - A Decaying multisig's summary line states the wrong wait when the path's own wait is longer than the decay wait. Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
@@ -1826,7 +1826,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-i3
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G4)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-3), folded as its exact fix text
 - Default seed letter rule can give two seeds one letter, against "Two seeds never share a letter". Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
@@ -1834,7 +1834,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-i4
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G7)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-4), folded as its exact fix text
 - Inherited holder-facing texts still say "step 3" where the key records now live at step 4 (or are not covered). Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
@@ -1842,7 +1842,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-i5
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G4)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-5), folded as its exact fix text
 - The hot_cold_seed tick label leaves "<seed title>" undefined when more than one seed is affected. Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
@@ -1850,7 +1850,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-i6
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G3c)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-6), folded as its exact fix text
 - Default refuge names can collide after a removal. Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
@@ -1858,7 +1858,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-i7
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G3b)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-7), folded as its exact fix text
 - The removal notice is undefined for n = 0 and for two removals in a row. Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
@@ -1866,7 +1866,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-i8
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G5)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-8), folded as its exact fix text
 - Gate item 7 names one "<row title>" for a path that can let several heirs spend alone. Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
@@ -1874,7 +1874,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-i9
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G7)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-9); architect ruling
   coordinator `agent-reports/architect-s4-r3.md`
@@ -1890,7 +1890,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-1
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (M1)
 - L498-499 gate item 4 does not say which field of a path is reported when several refuse; say "in the editor's order (keys, decay wait, wait after each deposit, Not before)". Fails closed.
@@ -1914,7 +1914,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-4
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (M4)
 - L285 "or of roles at step 2": roles cannot change at step 2 while step 3's picker is open; the clause is dead.
@@ -1938,7 +1938,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r4-i1
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G4)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (I-1), folded as the architect's exact fix text (coordinator `agent-reports/architect-s4-r4.md` E1-E4, E8)
 - The `hot_cold_seed` rule covered only "no lock". mr also refuses a wait of at most 2,016 blocks or 15 days, a Multisig with k = 1, and a Decaying multisig with k1 = 1. mr counts a Decaying k1 = 1 path as a quorum only when its decay wait is longer than its opening, and never counts a Not before as soon. The tick labels now say "at once or within about 15 days". RED row: `s4_hot_cold_consent` as amended (the tick names exactly the seeds mr's `--hot-cold-seed` warnings name over rows S4-M03, S4-M03c to S4-M03h and the grid); its GREEN commit closes this line.
@@ -1946,7 +1946,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r4-i2
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G5)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (I-2), folded as the architect's exact fix text (coordinator `agent-reports/architect-s4-r4.md` E5-E7)
 - Two refuges equal but for the name (e.g. the Everyday offer pressed twice) reached mr's "shapes 0 and 1 are equal" at Mint. Step 3's gate item 11 now stops them. RED row: `s4_refuges_gate_order` item 11 (the Everyday offer pressed twice; not with slot tables none and classic), with mr row S4-M20; its GREEN commit closes this line.
@@ -1954,7 +1954,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r4-i3
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G5)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (I-3, design question), ruled and folded as the architect's exact fix text (coordinator `agent-reports/architect-s4-r4.md` Q3, E5-E7)
 - A Decaying multisig over mr's 4,096-path work limit was refused only at Mint, after n keys were pasted. Step 3's gate item 12 now runs mr-codec's own `cost::path_limit` on each template, keyless. RED row: `s4_refuges_gate_order` item 12 (10 people at the default and 8 needing 8 then 1 refused; 9 at the default not; agreement with `mr create` over n = 2 to 12, every k0 and k1, and two Decaying paths in one refuge), with mr row S4-M21; its GREEN commit closes this line.
@@ -1962,7 +1962,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r4-1
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (M-1)
 - S4-8 `role` letters: "in letter order ... main seed's letter followed by their emergency seed's" is ambiguous when the emergency letter sorts first, and silent for a Creator whose only path is an Emergency key. mr's output is identical for B,F and F,B (run). Text: "The letters are the person's main seed's letter (when they have a main seed) followed by their emergency seed's, whatever their order; e.g. `creator=creator:B,F`."
@@ -1986,7 +1986,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r4-4
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (M-4)
 - S4-3's notice "<row title> is now only an executor, so <n> spending path(s) were removed" reads "1 spending path were removed". Fix: "... so <n> spending path(s) <was|were> removed ...", with "was" for n = 1.
@@ -1994,7 +1994,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r4-5
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (N-1)
 - S4-4's name rule ("no control character", "no space at its start or end") does not name the classes. mr refuses Cc (U+0085, run) and accepts NBSP, U+3000, U+200B and U+2028. State Rust `char::is_control` and `str::trim`, which are stricter and never mint a refused name.
@@ -2010,7 +2010,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-spec-ui-8-3
 
 - Tier: S4 build (`design/PLAN_w14s2_s4.md`)
-- Status: owed-to-build
+- Status: closed (G1 GREEN and G9)
 - Owning phase: S4 build
 - Source: `design/SPEC_w14s2_s4_create.md` S4-13 item 1.
 - SPEC_ui §8.3 table row 1's intro is replaced with S4-1's text in the GREEN of plan group G1 (`create_round::create_texts_are_the_specs` reads it), and the pointer line to S4 is added in G9 with the 16 SPEC_ui cites past §8.3's title moved by 2 (plan G1 paragraph). Closed by G9 GREEN.
@@ -2018,7 +2018,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-pin-bump
 
 - Tier: S4 build (`design/PLAN_w14s2_s4.md`)
-- Status: owed-to-build
+- Status: closed (S0 commit; G9 gate green)
 - Owning phase: S4 build
 - Source: `design/SPEC_w14s2_s4_create.md` S4-13 item 2.
 - The mr-codec pin moves to 93643997723a42eff286ae28d7022a8ab4c6cee2 or later (plan step S0); the spec gate is re-run against it in S1 and G9. Closed by the S0 commit once G9's gate is green.
@@ -2026,7 +2026,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-toolkit-manual-none
 
 - Tier: S4 build (`design/PLAN_w14s2_s4.md`)
-- Status: owed-to-build
+- Status: closed (G9 gate green)
 - Owning phase: S4 build
 - Source: `design/SPEC_w14s2_s4_create.md` S4-13 item 3.
 - No toolkit manual change: the build prints no new `mr` or `md-cli` flag or text. The plan gate greps the manual for the W-LOUD line and `--hot-cold-seed`. Closed by G9 GREEN if the grep holds and no `mr`/`md-cli` text changed.
@@ -2194,7 +2194,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-plan-r2-n1-gate-target-dir
 
 - Tier: S4 plan (`design/PLAN_w14s2_s4.md` lines ~39-40)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
 - Source: `design/agent-reports/review-w14s2-s4-plan-r2.md` N-1.
 - A build outside the devShell then the gate inside it share `target/` and recompile (toolchains differ, ~77 s). Suggested: use a separate CARGO_TARGET_DIR for the gate.
@@ -2210,7 +2210,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-plan-r3-i1-g3a-singular
 
 - Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
-- Status: owed-to-build
+- Status: closed (GREEN G3a)
 - Owning phase: S4 build
 - Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` I-1, folded as its exact fix text (plan line ~242 + gate `run_group`)
 - nextest prints `1 test run:` for the one-row group G3a. RED row: at G3a's RED commit `scripts/plan-w14s2-s4-gate.sh red G3a` prints `ok   RED G3a: 1 rows run, all fail`; its GREEN commit (gate `green` passes G3a) closes this line.
@@ -2218,10 +2218,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-plan-r3-i2-records-mount
 
 - Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
-- Status: owed-to-build
+- Status: closed (GREEN of s4-build-choices13-code: full green gate at its head, ok ci: clippy, RESULT: 0 failure(s))
 - Owning phase: S4 build
 - Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` I-2, folded as its exact fix text (plan line ~107)
 - Mount `support/menu_records.rs` from `create_menu.rs` alone (`#[allow(dead_code)]` + `#[path]` + `mod menu_records;`). Must-decide closed by the fold; the commit adding the records file shows `cargo clippy --locked --workspace --all-targets -- -D warnings` -> `Finished`, and closes this line.
+- Closure (architect s4-build-choices-13 Q2): the mount is unchanged since `590da12`, beside `#[allow(dead_code)] mod support;` (plan text amended to match). The next commit that records a full `green` gate at its head (the GREEN of `s4-build-choices13-code`) closes this line, citing that gate's `ok ci: clippy`.
 
 ## s4-plan-r3-i3-mutation-gate
 
@@ -2234,7 +2235,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-plan-r3-m1-mr-row-count
 
 - Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
-- Status: deferred-minor
+- Status: closed (S1)
 - Owning phase: S4 build (fix inline when met)
 - Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` M-1.
 - Stale count: plan 15-16 says `32 mr rows`; gate prints `mr rows 34`. Fix: "34 mr rows".
@@ -2242,7 +2243,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-plan-r3-m2-changelog-pin
 
 - Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
-- Status: deferred-minor
+- Status: closed (S0)
 - Owning phase: S4 build (fix inline when met)
 - Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` M-2.
 - `CHANGELOG.md:8` names mr-codec `d954848b`; S0 makes it false. Fix: add to S0 "and `CHANGELOG.md` line 8 (`d954848b` -> `93643997`)".
@@ -2262,3 +2263,220 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S4 build (fix inline when met)
 - Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` N-1.
 - Printed RED command (plan 241) lacks `--no-fail-fast`, which the gate has. Add it.
+
+## s4-build-stop1-n1-checker-ok-after-fail
+
+- Tier: S4 plan tooling (`scripts/plan-w14s2-s4-check.py`)
+- Status: deferred-minor
+- Owning phase: S4 build (fix inline when met)
+- Source: `coordinator/design/agent-reports/architect-s4-build-stop-1.md` Nit.
+- The checker prints its "8 existing tests named" ok line even after that check fails; the overall RESULT still fails. Print ok only on pass.
+
+## s4-build-choices1-q2-later-row-pair
+
+- Tier: S4 spec/plan (S4-3 item 6; plan row `s4_people_gate_order`)
+- Status: closed (G2b)
+- Owning phase: S4 build (next round, before G3c continues)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-1.md` Q2, folded as its exact Edits 1-2
+- Gate item 6's duplicate pair is found by its later row (first row whose title case-insensitively matches an earlier one, with the lowest such earlier row). RED row: the new `s4_people_gate_order` leg (Alice, Bob, bob, alice -> names "Bob" and "bob", notice under "bob" only) fails at 35b7ede; the GREEN commit changing `people.rs` `duplicate()` closes this line.
+
+## s4-build-choices2-code
+
+- Tier: S4 spec/plan (S4-5 number fields, summaries, Decaying `<w1>`; S4-3 picker; plan G3b/G3c rows)
+- Status: closed (GREEN G3b2)
+- Owning phase: S4 build (next round, before G4)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-2.md` Q1, Q4, Q5, folded as its exact Edits 1-10
+- Q1 comma parse ("1,5" days is silently 15 today), Q4 Decaying summary with a refused path/decay wait, Q5 opening the picker in another refuge acts as the open picker's Cancel and re-opening the same refuge keeps ticks. RED legs (Edits 6, 7, 9) seen failing at c318d33's code; plant-proved legs (Edits 8, 10) shown failing with the named fault planted. The GREEN commit fixing the code closes this line.
+
+## s4-build-choices3-code
+
+- Tier: S4 spec/plan (S4-4 offers, picker/editor on refuge removal; plan G3c/G5 rows)
+- Status: closed (GREEN G5)
+- Owning phase: S4 build (next round, before G4)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-3.md` Q2, Q4, Q5, folded as its exact Edits 1-5
+- Q5: pressing an M2/M3 offer while a picker is open first does that picker's Cancel (code: `offer_press`). Owed legs: Edit 3 (removing a refuge closes its picker/editor), Edit 4 (offer press cancels the open picker), Edit 5 (Warnings part position, G5). Each leg is seen failing on unmodified code, or, where the code already behaves, shown failing with the named fault planted. The commit making the last of them GREEN closes this line.
+
+## s4-build-choices4-code
+
+- Tier: S4 spec/plan (gate item 12 oracle, G5 rows, S4-8 slots on level switch, Warning B text)
+- Status: closed (GREEN G5)
+- Owning phase: S4 build (round h, G5)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-4.md` Q1-Q3, folded as its exact Edits 1-15 (98954cc)
+- Owed: regenerate `crates/refugium-view/tests/support/menu_records.rs` from `records --emit` (105 entries, j = 0 to 14); merge the `s4_refuges_gate_limits` legs into `s4_refuges_gate_order` as a helper; fix the `mr_too_many` oracle (one key record per seat; any other refusal than the path line or the two later refusals fails the row) and add the two-Decaying-multisig and Not before legs (working code: `/scratch/cache/arch-s4-choices4/oracle-legs.diff`, drop its `arch4_probe*` tests); Q3.2 Advanced->Guided resets every refuge's Slots to none as a step 3 change; Q3.9 Warning B "1 day" at d = 1; RED legs for plan Edits 2, 3, 4; re-point spec l.640 cite `mod.rs:1926` to the current `fn token` line. Closed by the GREEN commit that makes the static gate `RESULT: 0 failure(s)` with these legs green. Closed at GREEN G5 with one part open: the Q3.2 leg's "clears a Minted card" assertion cannot be seen while a Build my own model has no seats to key (`seat_count` is 0 for it), so `s4_shapes_file` asserts the Slot table reset only; the code does call `changed(true)`. Asserting it is reported to the architect (build report, round h).
+
+## s4-build-choices5-code
+
+- Tier: S4 spec/plan (S4-6 item placement, step 3 notices, Minted card on level switch; plan G3b/G5/G7 rows)
+- Status: closed (GREEN G7)
+- Owning phase: S4 build (next round, G6)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-5.md` Q1-Q3, folded as its exact Edits 1-7
+- Owed: `set_refuge_classic` calls `plane_changed()` (RED leg, Edit 5; seen failing at 2603d3f); a model call giving each gate item's place (RED leg, Edit 4); the G7 leg of Edit 2 (proved by its two mutants), which also closes the open part of `s4-build-choices4-code`; the `checks.rs` doc comment above `GATE_HEIGHT` describes the height (Nit). Closed by the GREEN commit that makes the last of these legs green.
+
+## s4-build-choices6-code
+
+- Tier: S4 spec/plan (S4-6 item 1 placement, S4-7 cleared-keys notice; plan G5/G7 rows)
+- Status: closed (GREEN fix)
+- Owning phase: S4 build (next round, G7)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-6.md` Q1-Q2, folded as its exact Edits 1-5
+- Owed: `sync_menu_seats` drops seats no longer on the card from the notice and clears the notice when none is left (RED leg, Edit 4; seen failing at f110193); the item 1 leg of Edit 2 (proved by its mutant); the `at_top` doc comment says item 1 shows only in the bar (Nit). Closed by the GREEN commit that makes the last of these legs green.
+
+## s4-build-choices7-code
+
+- Tier: S4 spec/plan (S4-7 result clearing, S4-9 pre-call refusal and W84; plan G7 rows)
+- Status: closed (GREEN legs)
+- Owning phase: S4 build (next round, before G8)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-7.md` Q1-Q2, folded as its exact Edits 1-8
+- Owed (tests only; no production code): the W84 leg of Edit 6 with its mutant seen failing; in `s4p_mr_warnings_shown` the assert comparing `menu::mint::warnings` with the card removed and the W-LOUD prefix check replaced by S4-M16's full line, once (Edit 7), with the "drops mr warnings" mutant seen failing. Closed by the commit that makes both legs green.
+
+## s4-build-choices8-code
+
+- Tier: S4 plan G3b and G8 rows; refugium-view constants
+- Status: closed (GREEN G8)
+- Owning phase: S4 build (round l or next; before GREEN of the people page)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-8.md` Q1, folded as its exact Edits 1-5
+- Owed: production code `menu::BMO_PEOPLE_INSTRUCTION`, `menu::ROLES_LABEL`, `menu::ADD_PERSON` with Edit 1's leg (RED E0425, then GREEN, its mutant seen failing); the stub `CreateBridge.tick-role(int, int, bool)`; `s4p_people_on_screen` and `s4_editor_on_screen` rewritten and `s4_plane_on_screen`'s "Remove refuge" replaced by its spoken name, as Edit 2, each RED seen at the line Edit 2 gives; `all_shown` refusing an empty text. Closed by the commit that makes Edit 1's leg green and, for the gui rows, by GREEN G8.
+
+## s4-build-choices9-code
+
+- Tier: S4 plan G8 rows; refugium-view doc comment; mr-gui people and seeds pages
+- Status: closed (GREEN G8 Mint page; clippy exit 0)
+- Owning phase: S4 build (round m or next; before GREEN G8)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-9.md` Q1-Q2, folded as its exact Edits 1-5
+- Owed: `cargo clippy --locked --workspace --all-targets -- -D warnings` seen exiting 0 (at bfb7971 it failed, `missing documentation for a constant` at menu/mod.rs:65; round m's d9b4c4b moved `BMO_INTRO_2`'s doc comment back); `s4p_people_on_screen` given Edit 1's page legs with its five mutants seen failing; `s4p_seeds_on_screen` rewritten as Edit 2 (RED seen at the line Edit 2 gives, then GREEN with the seeds page, its four mutants seen failing); the seed pills drawn as `Pill`s labelled with the letter alone, `spoken` empty, the refusal as `reason`. Closed by GREEN G8.
+
+## s4-build-choices11-code
+
+- Tier: S4 plan G8 rows; mr-gui plane page
+- Status: closed (GREEN G8 out-of-range arms; clippy exit 0)
+- Owning phase: S4 build (round o or next; before GREEN G8)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-11.md` Q1-Q2, folded as its exact Edits 1-7
+- Owed: `sync_bands` in place of the fresh `bands` model per redraw, with the plan's focus legs in `s4_plane_on_screen` and `s4_editor_on_screen` (RED "1" for "12", then GREEN, two mutants seen failing); the picker's "About <type>" buttons and their leg (RED `the screen does not show "About Primary heir"`, three mutants); `CrEdPart.field-label` with "Not before (date)" under Date (UTC) and its leg; the step 3 callbacks' coded ints outside their range changing nothing (`set-path-keys`, `set-path-unit`, `set-path-field`, `set-nb-mode`; unreachable from the page, so no row). Closed by GREEN G8.
+
+## s4-build-choices11-a11y
+
+- Tier: mr-gui plane page, spoken names
+- Status: parked
+- Owning phase: the S4 accessibility walk (after GREEN G8)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-11.md` Q2
+- Owed: Tab reaches each path row's "Edit" and "Remove" and each Keys stepper's buttons by a name that does not say which path or which stepper: two refuges' paths read "Edit", "Remove" alike, and a Decaying multisig's two steppers both read "Fewer keys", "More keys". Proposal to rule then: spoken "Edit spending path <j> of <refuge name>" and "Remove spending path <j> of <refuge name>" (S4-6 item 8's phrasing), and "Fewer keys at first" / "More keys after the wait" on a Decaying multisig.
+
+## s4-build-choices12-code
+
+- Tier: S4 plan G7 row `s4_minted_who_can_spend`; refugium-view `CreateModel::step5`
+- Status: closed (GREEN s4_minted_who_can_spend kit titles; mutants seen failing)
+- Owning phase: S4 build (round p or next; before G9's green gate)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-12.md` Q1, folded as its exact Edits 1-2
+- Owed: Build my own's step 6 kit cards titled from step 2's people by role token, not from the preset's rows, with the plan leg in `s4_minted_who_can_spend` (RED `["Creator's kit", "Kit", "Kit"]`, then GREEN, one mutant seen failing). Closed by its GREEN commit.
+
+## s4-build-choices13-code
+
+- Tier: S4 plan G8 row `s4_editor_on_screen`; mr-gui `MenuPicker`
+- Status: closed (GREEN s4_editor_on_screen About text body face and place; two mutants seen failing)
+- Owning phase: S4 build (round r or next; its GREEN re-runs the full green gate)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-13.md` Q1, folded as its exact Edits 1-4
+- Owed: the picker's info text in the body role (IBM Plex Sans 15 px, not `SelectableText`'s Plex Mono 14 px default) and drawn above every disabled pill's reason, with the plan leg in `s4_editor_on_screen` (RED `(Some("IBM Plex Mono"), Some(14.0))`, then GREEN, two mutants seen failing). Closed by its GREEN commit.
+
+## s4-build-choices14-owning-phase
+
+- Tier: FOLLOWUPS bookkeeping (the S4 build's deferred minors)
+- Status: open
+- Owning phase: S4 close: the controller, in the commit that closes `s4-plan-r3-i3-mutation-gate`
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-14.md` Q3
+- Owed: 46 deferred-minor lines still name "S4 build" as their owning phase, a phase that ends at that commit. Re-home each one in that commit. (1) The 24 `s4-spec-*` lines follow the plan's "Deferred minors: disposition". `s4-spec-r2-n3-creator-heir-tests`, `-r1-m3-no-path-notice-n0`, `-r1-m8-decay-wait-counts`, `-r1-n7-decay-wait-format` and `s4-spec-r3-6` become `closed (plan disposition)`. `s4-spec-r1-m1-same-utc-day` (E1 applied; its 455-day half is with `s4-spec-r3-2`) and `-r1-m4-pill-and-field-undecided` (pill half closed) move to the owning phase "next S4 spec fold". So do 16 of the 17 parked lines; the 17th, `s4-spec-r3-3`, goes to "S3 wording". (2) The 21 `s4-plan-r*` lines and `s4-build-stop1-n1-checker-ok-after-fail` each name a defect in the S4 plan, its gate script or its checker, which no later phase runs. Each becomes `closed (lapsed: the S4 plan is built)`.
+
+
+## s4-wd-s1-m1-kit-titles-two-roles
+
+- Tier: S4 build (Build my own, step 6 kit cards)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s1.md` M-1.
+- Step 6 kit cards of a person with two roles are all titled "<name>'s kit" (two "Bob's kit" in bmo_multi_roles); they differ only in their role line, and the count lines list seat names that contain ", key 1"/", key 2", so a comma-joined list reads ambiguously. Labels only; fails closed.
+
+## s4-wd-s1-m1-kit-notes-disclosure
+
+- Tier: S4 build (Build my own, step 6 kit cards)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `agent-reports/grade-fix-two-role-kit-lines.md` section 2 (Minor), under M-1.
+- The two kit cards of one person with two roles share one notes disclosure (`Disclosure::KitNotes(token)` is keyed by the person's token): opening one card's notes opens the other's. Fix: key `Disclosure::KitNotes` by the card's index or its header label. Fails closed.
+
+## s4-wd-s1-n1-stale-pin-comment
+
+- Tier: S4 build (`Cargo.toml`)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s1.md` N-1.
+- The comments above the mr-codec pin and the miniscript patch still say mnemonic-refugium master d954848b (PR 146) though the rev is now 93643997 (the patch rev ff4732e5 matches mr at 93643997). Update the comment text.
+
+## s4-build-r2-m1-gate-fn-name
+
+- Tier: S4 build (refugium-view Create model)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-r2.md` M-1
+- Owed: `date_refusal_gate` returns the whole step 3 gate's reason, not only a date refusal; rename it (e.g. `step3_gate_off`) so its name says what it checks.
+
+## s4-build-r2-m2-secondary-heir-crossing-row
+
+- Tier: S4 build (refugium-view Create model tests)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-r2.md` M-2
+- Owed: no row moves the clock past a Secondary heir's earliest allowed date with step 4 or 5 open and reads Mint's and the path line's reason (the S4-6 Secondary heir date text); `rv_refused_lock_dropped` covers only a Multisig Not before date.
+
+## s4-build-choices15-refresh-clock-row
+
+- Tier: S4 build (mr-gui Create `refresh` and `start_mint`)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-15.md` Q3; `design/agent-reports/whole-diff-w14s2-s4-r2.md` I-1
+- Owed: the same seam must also cover `start_mint`, which calls `model.set_now(SystemClock.now())` before Mint is judged (r2 I-1: without it, a window left idle across 00:00 UTC at step 5 mints a Not before date that is already today, so its lock opens at once); its row deletes that call as its mutant. And no row shows that mr-gui's Create `refresh` passes the wall clock to the model (`ctl.model.set_now(SystemClock.now())`): `create_round` reads `SystemClock` itself, so its harness cannot move the clock. The seam: `create_round`'s install takes a `refugium_node::node::Clock`, as `shell::install` takes a `MonotonicClock`; then a `create_round_behaviour` row moves that clock past a Not before date with step 5 open and reads Mint's reason (S4-9 "Step 3's gate at steps 4 and 5"), with the `set_now` call deleted as its mutant. Without the call, a session that crosses 00:00 UTC judges dates against the day the model was made. A date entered as tomorrow is then not refused once it is today, but its `after()` still derives, so no lock is dropped.
+
+## s4-build-s2-1
+
+- Tier: S4 build (refugium-view Create model)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-1
+- Owed: Back from step 4 stays enabled-by-rule when a date Not before has gone by (mod.rs:2667); no spec line decides it. Test `s2_back_from_step_four_when_a_date_has_gone_by` pins today's behaviour.
+
+## s4-build-s2-2
+
+- Tier: S4 build (refugium-view Create model)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-2
+- Owed: setters called with an unchanged value keep a Minted card; no spec line decides it. Test `s2_unchanged_setters_keep_minted_card` pins today's behaviour.
+
+## s4-build-s2-3
+
+- Tier: S4 build (refugium-view Create model)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-3
+- Owed: choosing the same preset again keeps the keys; no spec line decides it. A test in `create_round.rs` pins today's behaviour.
+
+## s4-build-s2-4
+
+- Tier: S4 build (refugium-view Create model)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-4
+- Owed: picker sanitising (`picker_add_reason`, `remove_path`) has no spec line. Test `s2_picker_sanitising_reason_and_editor` pins today's behaviour.
+
+## s4-build-s2-5
+
+- Tier: S4 build (refugium-view Create model)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-5
+- Owed: `template_text` numbering in a second refuge has no spec line or test.
+
+## s4-build-s2-6
+
+- Tier: S4 build (refugium-view Create model)
+- Status: deferred-minor
+- Owning phase: S4 close (controller re-homes)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` N-1
+- Owed: bound `Plane::default_name`'s `find` loop (plane.rs:54); the mutant deleting its `!` is caught only by a hang (TIMEOUT).

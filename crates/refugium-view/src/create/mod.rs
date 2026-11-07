@@ -26,6 +26,7 @@
 pub mod cards;
 mod keys;
 pub mod kits;
+pub mod menu;
 pub mod minted;
 pub mod refusal;
 pub mod run;
@@ -46,6 +47,7 @@ use crate::mr_panel::{LegendContext, Panel, Shown};
 use crate::wizard::texts::fill;
 
 pub use keys::KeyField;
+pub use menu::Entry;
 pub use run::{
     CreateApi, MintCall, MintDone, NETWORK, PathCall, PathDone, RealApi, run_mint, run_path_call,
 };
@@ -148,6 +150,8 @@ pub enum Consent {
     LockupSlot,
     /// `lockup_no_window`.
     LockupNoWindow,
+    /// `hot_cold_seed` (Build my own, S4-8).
+    HotColdSeed,
 }
 
 impl Consent {
@@ -167,12 +171,22 @@ impl Consent {
             Consent::ReorderSlot => "--reorder-slot",
             Consent::LockupSlot => "--lockup-slot",
             Consent::LockupNoWindow => "--lockup-no-window",
+            Consent::HotColdSeed => "--hot-cold-seed",
         }
     }
 
+    /// The five, in the request's order.
+    pub const EVERY: [Consent; 5] = [
+        Consent::SameSeed,
+        Consent::ReorderSlot,
+        Consent::LockupSlot,
+        Consent::LockupNoWindow,
+        Consent::HotColdSeed,
+    ];
+
     /// The consent of mr's flag.
     pub fn from_flag(flag: &str) -> Option<Consent> {
-        Consent::ALL.into_iter().find(|c| c.flag() == flag)
+        Consent::EVERY.into_iter().find(|c| c.flag() == flag)
     }
 
     fn index(self) -> usize {
@@ -181,6 +195,7 @@ impl Consent {
             Consent::ReorderSlot => 1,
             Consent::LockupSlot => 2,
             Consent::LockupNoWindow => 3,
+            Consent::HotColdSeed => 4,
         }
     }
 }
@@ -311,8 +326,8 @@ pub struct Step5 {
 pub struct ConsentOffer {
     /// The consent.
     pub consent: Consent,
-    /// Its label: mr's flag.
-    pub label: &'static str,
+    /// Its label: mr's flag, or for `hot_cold_seed` its sentence naming the seeds.
+    pub label: String,
     /// Ticked.
     pub ticked: bool,
     /// Whether the box may be pressed (Mint's gate: STOP 1, provisional).
@@ -435,6 +450,9 @@ pub struct SeatBlock {
     pub path: Option<String>,
     /// The key field's spoken label, "Key record for <seat name>".
     pub key_spoken: String,
+    /// Build my own's Spends line, "Signs: <refuge name> path <j>, ..."
+    /// (S4-7); `None` for a preset.
+    pub spends: Option<String>,
     /// "Path: see Show details": mr's line is shown but gives no path for
     /// this seat [D24-E20].
     pub see_details: bool,
@@ -481,12 +499,30 @@ struct Minted {
     saved_path: Option<PathBuf>,
     /// The consents the card was minted under (STOP 2: Save waits while
     /// any of them is unticked).
-    consents: [bool; 4],
+    consents: [bool; 5],
 }
 
 /// The round's Create, this session (nothing is stored).
 #[derive(Clone, Debug)]
 pub struct CreateModel {
+    /// Which card started the setup (S4-1).
+    entry: Entry,
+    /// Build my own's people (S4-3), kept apart from the preset entry's rows.
+    people: menu::people::People,
+    /// Build my own's refuges (S4-4).
+    plane: menu::plane::Plane,
+    /// This computer's clock, for the editor's date fields (S4-5).
+    now: u64,
+    /// Build my own's seed letters (S4-7).
+    letters: menu::seeds::Letters,
+    /// The tip of the latest refusal that named `hot_cold_seed`, for its label.
+    refusal_tip: Option<Tip>,
+    /// The open person picker (S4-5).
+    picker: Option<menu::path::Picker>,
+    /// The path whose editor is open (one at a time).
+    editor: Option<menu::path::PathId>,
+    /// Step 3's amber notices about paths a step 2 change removed (S4-3).
+    plane_notices: Vec<String>,
     level: Level,
     preset: Option<&'static str>,
     slot: SlotTable,
@@ -498,6 +534,9 @@ pub struct CreateModel {
     /// The first-word checks ticked, by letter (§8.3 "First-word checks").
     first_words: BTreeSet<char>,
     keys: Vec<KeyField>,
+    /// Build my own: each seat's seed and letter as its key field was last
+    /// synced; a field is kept only while its seat's entry is unchanged (S4-7).
+    key_ids: Vec<(menu::seeds::SeedId, Option<char>)>,
     current: u8,
     path: Option<run::Called>,
     /// Moves on every change to steps 1 to 3 and on a dropped consent; a
@@ -505,8 +544,8 @@ pub struct CreateModel {
     /// Mint).
     generation: u64,
     path_generation: u64,
-    consents: [bool; 4],
-    named: [bool; 4],
+    consents: [bool; 5],
+    named: [bool; 5],
     latest_names_consent: bool,
     minted: Option<Minted>,
     /// A change cleared a Minted card; reset by the next Minted (the rail's
@@ -572,6 +611,17 @@ impl CreateModel {
     /// role is Creator (§8.3 "Step 2's page" [D24-E23]; nothing cleared).
     pub fn new() -> Self {
         CreateModel {
+            entry: Entry::Preset,
+            people: menu::people::People::new(),
+            plane: menu::plane::Plane::default(),
+            now: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs()),
+            letters: menu::seeds::Letters::default(),
+            refusal_tip: None,
+            picker: None,
+            editor: None,
+            plane_notices: Vec::new(),
             level: Level::Guided,
             preset: None,
             slot: SlotTable::None,
@@ -587,14 +637,15 @@ impl CreateModel {
             seats: Vec::new(),
             sibling: false,
             cleared: None,
+            key_ids: Vec::new(),
             first_words: BTreeSet::new(),
             keys: Vec::new(),
             current: 1,
             path: None,
             generation: 0,
             path_generation: 0,
-            consents: [false; 4],
-            named: [false; 4],
+            consents: [false; 5],
+            named: [false; 5],
             latest_names_consent: false,
             minted: None,
             mint_cleared: false,
@@ -612,6 +663,16 @@ impl CreateModel {
     /// returns the wizard to step 4 and clears the card"); `paths` for a
     /// change to steps 1 or 2, after which step 3 calls again.
     fn changed(&mut self, paths: bool) {
+        if self.entry == Entry::BuildMyOwn {
+            let seeds = self.build_seeds();
+            self.letters.sync(&seeds);
+            self.sync_menu_seats();
+            // A change at steps 1 to 3 also clears a refused Mint's result;
+            // a key field edit (`paths` false) keeps it (S4-7).
+            if paths {
+                self.shown = None;
+            }
+        }
         // A first-word tick belongs to its letter: it goes when the letter
         // fills no seat any longer.
         let seats = self.seats.clone();
@@ -622,7 +683,41 @@ impl CreateModel {
             self.path = None;
         }
         self.clear_card();
+        self.sanitize_picker();
+        let seeds = self.build_seeds();
+        self.letters.sync(&seeds);
         self.fall_back();
+    }
+
+    /// Build my own: size the seats and their key fields to S4-8's seats. A
+    /// field is kept while its seat's index has the same seed and letter,
+    /// else cleared (S4-7 "Key fields after a change").
+    fn sync_menu_seats(&mut self) {
+        let ids: Vec<(menu::seeds::SeedId, Option<char>)> = menu::derive::seats(&self.plane)
+            .seats
+            .into_iter()
+            .map(|s| (s, self.letters.get(s)))
+            .collect();
+        let mut held = Vec::new();
+        for (i, id) in ids.iter().enumerate() {
+            if self.key_ids.get(i) != Some(id) && self.keys.get_mut(i).is_some_and(KeyField::clear)
+            {
+                held.push(i);
+            }
+        }
+        self.keys.resize_with(ids.len(), KeyField::default);
+        self.seats = ids.iter().map(|(_, l)| *l).collect();
+        let n = ids.len();
+        self.key_ids = ids;
+        self.note_cleared(held);
+        // A seat that is gone has nothing to paste again; the notice goes when
+        // it names no seat (architect s4-build-choices-6 Q2).
+        if let Some(ClearedNotice::Seats(set)) = &mut self.cleared {
+            set.retain(|s| *s < n);
+            if set.is_empty() {
+                self.cleared = None;
+            }
+        }
     }
 
     fn clear_card(&mut self) {
@@ -734,11 +829,19 @@ impl CreateModel {
                 self.slot = SlotTable::None;
                 step1 = true;
             }
+            // Every refuge's Slot table becomes none (architect
+            // s4-build-choices-4 Q3.2): a step 3 change when one was classic.
+            let plane = self.plane.clear_classic();
             // STOP 2 (Brian 2026-10-20, A′): a dropped tick is not a change
             // after Minted; a kept card's Save waits ([`Self::save_gate`]).
-            self.consents = [false; 4];
+            for c in Consent::ALL {
+                self.consents[c.index()] = false;
+            }
             if step1 {
                 self.step1_changed();
+            }
+            if plane {
+                self.changed(true);
             }
         }
     }
@@ -800,6 +903,920 @@ impl CreateModel {
         }
     }
 
+    /// Which entry the setup was started from (S4-1).
+    pub fn entry(&self) -> Entry {
+        self.entry
+    }
+
+    /// Pick the Build my own card (S4-1): the setup's entry becomes Build my
+    /// own and every key field is cleared. `true` always.
+    pub fn choose_build_my_own(&mut self) -> bool {
+        if self.entry != Entry::BuildMyOwn {
+            // Every key field goes with the switch; the notice is the step 1
+            // one when a field held text.
+            let held = self.clear_all_keys();
+            self.entry = Entry::BuildMyOwn;
+            self.step1_changed();
+            if !held.is_empty() {
+                self.cleared = Some(ClearedNotice::Step1);
+            }
+        }
+        true
+    }
+
+    /// Step 1's cards in order: the offered presets, then Build my own (S4-1).
+    pub fn step1_cards(&self, dating: Dating) -> Vec<cards::Step1Card> {
+        let mut v: Vec<cards::Step1Card> = self
+            .preset_cards(dating)
+            .into_iter()
+            .map(|(c, selected)| cards::Step1Card {
+                name: c.name,
+                title: c.title,
+                blurb: c.blurb,
+                lines: c.lines,
+                heir_note: c.heir_note,
+                spoken: c.spoken,
+                selected,
+            })
+            .collect();
+        v.push(cards::build_my_own_card(self.entry == Entry::BuildMyOwn));
+        v
+    }
+
+    /// The kicker of step `n` for this entry (S4-2).
+    pub fn kicker(&self, n: u8) -> String {
+        match self.entry {
+            Entry::Preset => kicker(n),
+            Entry::BuildMyOwn => fill(
+                menu::BMO_KICKER,
+                &[(
+                    "<n in Roman>",
+                    &crate::dashboard::format::epoch_numeral(u64::from(n)),
+                )],
+            ),
+        }
+    }
+
+    /// Step `n`'s Back and Continue texts for this entry (S4-2); `None` where
+    /// the step has none.
+    pub fn bar_labels(&self, n: u8) -> (Option<String>, Option<String>) {
+        match self.entry {
+            Entry::Preset => (
+                (2..=5)
+                    .contains(&n)
+                    .then(|| format!("Back to {}", STEP_TITLES[usize::from(n) - 2])),
+                (1..=3)
+                    .contains(&n)
+                    .then(|| format!("Continue to {}", STEP_TITLES[usize::from(n)])),
+            ),
+            Entry::BuildMyOwn => (
+                (2..=6).contains(&n).then(|| menu::back_label(n - 1)),
+                (1..=4).contains(&n).then(|| menu::continue_label(n + 1)),
+            ),
+        }
+    }
+
+    /// The kicker of step `n`, spoken (S4-2).
+    pub fn kicker_spoken(&self, n: u8) -> String {
+        match self.entry {
+            Entry::Preset => kicker_spoken(n),
+            Entry::BuildMyOwn => fill(menu::BMO_KICKER_SPOKEN, &[("<n>", &n.to_string())]),
+        }
+    }
+
+    // ---- Build my own: step 2, people and roles (S4-3) -------------------------
+
+    /// The people rows of Build my own, in the order added.
+    pub fn people(&self) -> Vec<RowId> {
+        self.people.ids()
+    }
+
+    /// Add a person with no role (S4-3 "Add a person").
+    pub fn add_person(&mut self) -> RowId {
+        let id = self.people.add();
+        let held = self.clear_all_keys();
+        self.note_cleared(held);
+        self.changed(true);
+        id
+    }
+
+    /// Remove a person (S4-3).
+    pub fn remove_person(&mut self, id: RowId) {
+        let title = self.people.title(id);
+        if self.people.remove(id) {
+            let held = self.clear_all_keys();
+            self.note_cleared(held);
+            self.drop_person_paths(id, &title, false);
+            self.changed(true);
+        }
+    }
+
+    /// The roles ticked on a person's row, in the order Creator, Co-signer,
+    /// Heir, Executor.
+    pub fn person_roles(&self, id: RowId) -> Vec<Role> {
+        self.people.roles(id)
+    }
+
+    /// Tick or untick one role of a person (S4-3).
+    pub fn tick_role(&mut self, id: RowId, role: Role, on: bool) {
+        let title = self.people.title(id);
+        if self.people.tick(id, role, on) {
+            let only_exec = self.people.roles(id) == [Role::Helper];
+            if only_exec {
+                self.drop_person_paths(id, &title, true);
+            }
+            self.changed(true);
+        }
+    }
+
+    /// A person's name as typed.
+    pub fn set_person_name(&mut self, id: RowId, name: &str) {
+        if self.people.set_name(id, name) {
+            self.changed(true);
+        }
+    }
+
+    /// A person's name as typed (S4-3).
+    pub fn person_name(&self, id: RowId) -> String {
+        self.people.name(id)
+    }
+
+    /// A person's row title (S4-3 "Rows and titles").
+    pub fn person_title(&self, id: RowId) -> String {
+        self.people.title(id)
+    }
+
+    /// Step 2's gate for Build my own (S4-3).
+    pub fn people_gate(&self) -> Gate {
+        self.people.gate()
+    }
+
+    /// The amber notices under a person's row (gate items 2, 4, 5, 6).
+    pub fn person_notices(&self, id: RowId) -> Vec<String> {
+        self.people.notices(id)
+    }
+
+    /// An Heir row's chosen card mode (S4-3).
+    pub fn person_heir_card(&self, id: RowId) -> HeirCard {
+        self.people.heir_card(id)
+    }
+
+    /// The pills of "How this heir's card is kept" for an Heir row.
+    pub fn person_heir_pills(&self, id: RowId) -> Vec<menu::HeirPill> {
+        self.people.heir_pills(id)
+    }
+
+    // ---- Build my own: step 3, the plane (S4-4) ------------------------------------
+
+    /// The refuges in plane order: the Everyday band's first, then the
+    /// Middle's, then the Vault's, each in the order added.
+    pub fn refuges(&self) -> Vec<menu::RefugeId> {
+        self.plane.ids()
+    }
+
+    /// "Add a refuge here": an empty refuge in `band`, named by default.
+    /// `None` when the card already holds its most.
+    pub fn add_refuge(&mut self, band: menu::Band) -> Option<menu::RefugeId> {
+        let id = self.plane.add(band)?;
+        self.plane_changed();
+        Some(id)
+    }
+
+    /// A refuge's name as typed.
+    pub fn refuge_name(&self, id: menu::RefugeId) -> String {
+        self.plane.name(id)
+    }
+
+    /// Type a refuge's name.
+    pub fn set_refuge_name(&mut self, id: menu::RefugeId, name: &str) {
+        if self.plane.set_name(id, name) {
+            self.plane_changed();
+        }
+    }
+
+    /// The first name rule a refuge's name breaks (S4-4 "Refuge names").
+    pub fn refuge_name_refusal(&self, id: menu::RefugeId) -> Option<String> {
+        self.plane.name_refusal(id)
+    }
+
+    // G3B-BEGIN
+    // ---- Build my own: spending paths (S4-5) ---------------------------------------
+
+    /// Pass this computer's clock (Unix seconds); the editor's date fields
+    /// read today's UTC date from it, never from the tip.
+    pub fn set_now(&mut self, now: u64) {
+        self.now = now;
+    }
+
+    fn plane_changed(&mut self) {
+        self.plane_notices.clear();
+        self.changed(true);
+    }
+
+    fn eligible(&self, id: RowId) -> bool {
+        self.people.roles(id).iter().any(|r| *r != Role::Helper)
+    }
+
+    fn sanitize_picker(&mut self) {
+        let Some(pk) = self.picker.take() else {
+            return;
+        };
+        let ids = self.people.ids();
+        let refuge_ok = pk.refuge.is_some_and(|r| self.plane.ids().contains(&r));
+        if !refuge_ok {
+            return;
+        }
+        let ticked: Vec<RowId> = ids
+            .into_iter()
+            .filter(|i| pk.ticked.contains(i) && self.eligible(*i))
+            .collect();
+        let mut pk = menu::path::Picker { ticked, ..pk };
+        if pk
+            .chosen
+            .is_some_and(|k| self.pill_reason(&pk, k).is_some())
+        {
+            pk.chosen = None;
+        }
+        self.picker = Some(pk);
+    }
+
+    fn drop_person_paths(&mut self, id: RowId, title: &str, only_executor: bool) {
+        let (n, refuges) = self.plane.remove_paths_of(id);
+        if n == 0 {
+            return;
+        }
+        let where_ = refuges.join(", ");
+        let paths = if n == 1 { "path" } else { "paths" };
+        let text = if only_executor {
+            let was = if n == 1 { "was" } else { "were" };
+            format!(
+                "{title} is now only an executor, so {n} spending {paths} {was} removed, from {where_}."
+            )
+        } else {
+            format!("Removing {title} removed {n} spending {paths}, from {where_}.")
+        };
+        self.plane_notices.push(text);
+    }
+
+    /// Step 3's amber notices about paths a change at step 2 removed, in the
+    /// order made; they go at the next change at step 3.
+    pub fn plane_notices(&self) -> Vec<String> {
+        self.plane_notices.clone()
+    }
+
+    /// "Add the first spending path" / "Add a spending path": open the
+    /// picker in a refuge. No person is ticked and no pill chosen. An open
+    /// picker in another refuge is cancelled first; reopening where it is open
+    /// changes nothing.
+    pub fn open_picker(&mut self, refuge: menu::RefugeId) {
+        if self.plane.ids().contains(&refuge) {
+            if self.picker_refuge() == Some(refuge) {
+                return;
+            }
+            self.picker_cancel();
+            self.picker = Some(menu::path::Picker {
+                refuge: Some(refuge),
+                ..Default::default()
+            });
+        }
+    }
+
+    /// The refuge the open picker adds to.
+    pub fn picker_refuge(&self) -> Option<menu::RefugeId> {
+        self.picker.as_ref().and_then(|p| p.refuge)
+    }
+
+    /// The people the picker lists: a role other than Executor, in step 2's
+    /// row order.
+    pub fn picker_people(&self) -> Vec<RowId> {
+        self.people
+            .ids()
+            .into_iter()
+            .filter(|i| self.eligible(*i))
+            .collect()
+    }
+
+    /// Whether the picker's hint about executors shows.
+    pub fn picker_hint(&self) -> Option<&'static str> {
+        self.people
+            .ids()
+            .into_iter()
+            .any(|i| self.people.roles(i) == [Role::Helper])
+            .then_some(menu::path::PICKER_EXECUTOR_HINT)
+    }
+
+    /// Tick or untick a person in the picker. A chosen pill that becomes
+    /// disabled is unchosen.
+    pub fn picker_tick(&mut self, id: RowId, on: bool) {
+        if !self.eligible(id) {
+            return;
+        }
+        if let Some(pk) = self.picker.as_mut() {
+            pk.ticked.retain(|i| *i != id);
+            if on {
+                pk.ticked.push(id);
+            }
+        }
+        self.sanitize_picker();
+    }
+
+    /// Who is ticked, in step 2's row order.
+    pub fn picker_ticked(&self) -> Vec<RowId> {
+        let Some(pk) = &self.picker else {
+            return Vec::new();
+        };
+        self.people
+            .ids()
+            .into_iter()
+            .filter(|i| pk.ticked.contains(i))
+            .collect()
+    }
+
+    fn pill_reason(&self, pk: &menu::path::Picker, kind: menu::path::PathKind) -> Option<String> {
+        use menu::path::PathKind as K;
+        let n = pk.ticked.len();
+        let creator = self
+            .people
+            .ids()
+            .into_iter()
+            .find(|i| self.people.has(*i, Role::Creator));
+        let creator_title = creator.map(|c| self.people.title(c)).unwrap_or_default();
+        match kind {
+            K::PrimaryHeir | K::SecondaryHeir => {
+                if n != 1 {
+                    return Some("For one heir: tick one person.".to_owned());
+                }
+                let one = pk.ticked[0];
+                if self.people.has(one, Role::Heir) {
+                    return None;
+                }
+                let t = self.people.title(one);
+                Some(if self.people.has(one, Role::Creator) {
+                    format!(
+                        "{t} is the Creator, who cannot also be an heir: tick an heir instead, or add one at step 2."
+                    )
+                } else {
+                    format!("{t} is not an heir: tick Heir for them at step 2.")
+                })
+            }
+            K::Multisig => (n < 1).then(|| "Tick at least one person.".to_owned()),
+            K::Decaying => (n < 2).then(|| "Tick at least two people.".to_owned()),
+            K::Emergency => {
+                let ok = n == 1 && self.people.has(pk.ticked[0], Role::Creator);
+                (!ok).then(|| format!("For you alone: tick only {creator_title}."))
+            }
+        }
+    }
+
+    /// Why a pill is disabled; `None` when it is enabled.
+    pub fn picker_pill_reason(&self, kind: menu::path::PathKind) -> Option<String> {
+        self.pill_reason(self.picker.as_ref()?, kind)
+    }
+
+    /// Choose a pill; ignored while it is disabled.
+    pub fn picker_choose(&mut self, kind: menu::path::PathKind) {
+        if self.picker_pill_reason(kind).is_none()
+            && let Some(pk) = self.picker.as_mut()
+        {
+            pk.chosen = Some(kind);
+        }
+    }
+
+    /// The chosen pill.
+    pub fn picker_chosen(&self) -> Option<menu::path::PathKind> {
+        self.picker.as_ref().and_then(|p| p.chosen)
+    }
+
+    /// Whether "Add this path" is enabled.
+    pub fn picker_add_enabled(&self) -> bool {
+        self.picker_chosen().is_some()
+    }
+
+    /// The reason "Add this path" is disabled.
+    pub fn picker_add_reason(&self) -> Option<&'static str> {
+        (self.picker.is_some() && !self.picker_add_enabled())
+            .then_some(menu::path::PICKER_ADD_REASON)
+    }
+
+    /// "Add this path": the path with its type's defaults, numbered next in
+    /// the refuge; the panel closes and the path's editor opens.
+    pub fn picker_add(&mut self) -> Option<menu::path::PathId> {
+        let pk = self.picker.clone()?;
+        let kind = pk.chosen?;
+        let refuge = pk.refuge?;
+        let wait = (pk.offer == Some(menu::Offer::M3)).then_some(menu::OFFER_WAIT);
+        let id = self
+            .plane
+            .add_path(refuge, kind, self.picker_ticked(), wait)?;
+        self.picker = None;
+        self.editor = Some(id);
+        self.plane_changed();
+        Some(id)
+    }
+
+    /// "Cancel": close the panel and change nothing.
+    pub fn picker_cancel(&mut self) {
+        if let Some(pk) = self.picker.take()
+            && pk.offer.is_some()
+            && let Some(r) = pk.refuge
+            && self.plane.remove(r)
+        {
+            self.plane_changed();
+        }
+    }
+
+    /// A refuge's paths, numbered from 1 in the order added.
+    pub fn paths(&self, refuge: menu::RefugeId) -> Vec<menu::path::PathId> {
+        self.plane.paths(refuge)
+    }
+
+    /// A path's type.
+    pub fn path_kind(&self, p: menu::path::PathId) -> Option<menu::path::PathKind> {
+        self.plane.path(p).map(|x| x.kind)
+    }
+
+    /// A path's people, in step 2's row order.
+    pub fn path_people(&self, p: menu::path::PathId) -> Vec<RowId> {
+        self.plane
+            .path(p)
+            .map(|x| x.people.clone())
+            .unwrap_or_default()
+    }
+
+    /// The row text after "Spending path <j>: " (S4-5 "The path's summary").
+    pub fn path_summary(&self, p: menu::path::PathId) -> String {
+        let title = |i: RowId| self.people.title(i);
+        self.plane
+            .path(p)
+            .map(|x| x.summary(&title, self.now))
+            .unwrap_or_default()
+    }
+
+    /// The path's row: "Spending path <j>: <summary>".
+    pub fn path_row(&self, p: menu::path::PathId) -> String {
+        let j = self.plane.path_number(p).unwrap_or(0);
+        format!("Spending path {j}: {}", self.path_summary(p))
+    }
+
+    /// "Remove" on a path's row.
+    pub fn remove_path(&mut self, p: menu::path::PathId) {
+        if self.plane.remove_path(p) {
+            if self.editor == Some(p) {
+                self.editor = None;
+            }
+            self.plane_changed();
+        }
+    }
+
+    /// "Edit": open a path's editor, closing any other.
+    pub fn open_editor(&mut self, p: menu::path::PathId) {
+        if self.plane.path(p).is_some() {
+            self.editor = Some(p);
+        }
+    }
+
+    /// "Done": close the editor.
+    pub fn close_editor(&mut self) {
+        self.editor = None;
+    }
+
+    /// The path whose editor is open.
+    pub fn editor_open(&self) -> Option<menu::path::PathId> {
+        self.editor
+    }
+
+    /// The editor's parts, in order.
+    pub fn editor_parts(&self, p: menu::path::PathId) -> Vec<menu::path::EditorPart> {
+        self.plane.path(p).map(|x| x.parts()).unwrap_or_default()
+    }
+
+    /// The editor's "People:" line.
+    pub fn editor_people_line(&self, p: menu::path::PathId) -> String {
+        let names: Vec<String> = self
+            .path_people(p)
+            .into_iter()
+            .map(|i| self.people.title(i))
+            .collect();
+        format!("People: {}", menu::path::join_names(&names))
+    }
+
+    /// Keys needed (at first): its stepper range, when it has one.
+    pub fn keys_range(&self, p: menu::path::PathId) -> Option<(u32, u32)> {
+        self.plane.path(p)?.keys_range()
+    }
+
+    /// Keys needed after the wait: its stepper range (Decaying only).
+    pub fn keys_after_range(&self, p: menu::path::PathId) -> Option<(u32, u32)> {
+        self.plane.path(p)?.keys_after_range()
+    }
+
+    /// Keys needed (at first).
+    pub fn path_keys(&self, p: menu::path::PathId) -> u32 {
+        self.plane.path(p).map_or(0, |x| x.keys)
+    }
+
+    /// Keys needed after the wait (Decaying only).
+    pub fn path_keys_after(&self, p: menu::path::PathId) -> u32 {
+        self.plane.path(p).map_or(0, |x| x.keys_after)
+    }
+
+    /// Set keys needed (at first); a value outside its range is ignored.
+    pub fn set_path_keys(&mut self, p: menu::path::PathId, k: u32) {
+        if self.plane.path_mut(p).is_some_and(|x| x.set_keys(k)) {
+            self.plane_changed();
+        }
+    }
+
+    /// Set keys needed after the wait.
+    pub fn set_path_keys_after(&mut self, p: menu::path::PathId, k: u32) {
+        if self.plane.path_mut(p).is_some_and(|x| x.set_keys_after(k)) {
+            self.plane_changed();
+        }
+    }
+
+    /// The unit a path counts its waits in.
+    pub fn path_unit(&self, p: menu::path::PathId) -> menu::path::Unit {
+        self.plane
+            .path(p)
+            .map_or(menu::path::Unit::Blocks, |x| x.unit)
+    }
+
+    /// Choose "Blocks" or "Days": every wait field of the path is emptied.
+    pub fn set_path_unit(&mut self, p: menu::path::PathId, u: menu::path::Unit) {
+        if self.plane.path_mut(p).is_some_and(|x| x.set_unit(u)) {
+            self.plane_changed();
+        }
+    }
+
+    /// A field's text as typed.
+    pub fn field_text(&self, p: menu::path::PathId, f: menu::path::Field) -> String {
+        self.plane
+            .path(p)
+            .map(|x| x.field_text(f).to_owned())
+            .unwrap_or_default()
+    }
+
+    /// Type into a field.
+    pub fn set_field(&mut self, p: menu::path::PathId, f: menu::path::Field, text: &str) {
+        if self.plane.path_mut(p).is_some_and(|x| x.set_field(f, text)) {
+            self.plane_changed();
+        }
+    }
+
+    /// Whether the editor shows a field.
+    pub fn field_shown(&self, p: menu::path::PathId, f: menu::path::Field) -> bool {
+        self.plane.path(p).is_some_and(|x| x.shows(f))
+    }
+
+    /// A shown field's refusal.
+    pub fn field_refusal(&self, p: menu::path::PathId, f: menu::path::Field) -> Option<String> {
+        self.plane.path(p)?.field_refusal(f, self.now)
+    }
+
+    /// A shown field's hint (none while it is refused).
+    pub fn field_hint(&self, p: menu::path::PathId, f: menu::path::Field) -> Option<String> {
+        self.plane.path(p)?.field_hint(f, self.now)
+    }
+
+    /// Tick or untick "Wait after each deposit".
+    pub fn set_wait_on(&mut self, p: menu::path::PathId, on: bool) {
+        if self.plane.path_mut(p).is_some_and(|x| x.set_wait_on(on)) {
+            self.plane_changed();
+        }
+    }
+
+    /// Tick or untick "Not before"; unticking does nothing on a Secondary heir.
+    pub fn set_nb_on(&mut self, p: menu::path::PathId, on: bool) {
+        if self.plane.path_mut(p).is_some_and(|x| x.set_nb_on(on)) {
+            self.plane_changed();
+        }
+    }
+
+    /// Whether Not before is drawn ticked and disabled (Secondary heir).
+    pub fn nb_locked(&self, p: menu::path::PathId) -> bool {
+        self.plane.path(p).is_some_and(|x| x.nb_locked())
+    }
+
+    /// Whether the wait box is ticked.
+    pub fn wait_on(&self, p: menu::path::PathId) -> bool {
+        self.plane.path(p).is_some_and(|x| x.wait_on)
+    }
+
+    /// Whether the Not before box is ticked.
+    pub fn nb_on(&self, p: menu::path::PathId) -> bool {
+        self.plane.path(p).is_some_and(|x| x.nb_on)
+    }
+
+    /// The Not before pill.
+    pub fn nb_mode(&self, p: menu::path::PathId) -> menu::path::NbMode {
+        self.plane
+            .path(p)
+            .map_or(menu::path::NbMode::Blocks, |x| x.nb_mode)
+    }
+
+    /// Choose Not before's pill; the field is emptied.
+    pub fn set_nb_mode(&mut self, p: menu::path::PathId, m: menu::path::NbMode) {
+        if self.plane.path_mut(p).is_some_and(|x| x.set_nb_mode(m)) {
+            self.plane_changed();
+        }
+    }
+    // G3B-END
+
+    // G3C-BEGIN
+    // ---- Build my own: bands, offers, cap (S4-4) -----------------------------------
+
+    /// The Creator row's title; `None` while no row is the Creator.
+    fn creator_title(&self) -> Option<String> {
+        self.people
+            .ids()
+            .into_iter()
+            .find(|i| self.people.roles(*i).contains(&Role::Creator))
+            .map(|i| self.people.title(i))
+    }
+
+    /// The refuges of a band, in the order added.
+    pub fn band_refuges(&self, band: menu::Band) -> Vec<menu::RefugeId> {
+        self.plane.band_ids(band)
+    }
+
+    /// A refuge's band.
+    pub fn refuge_band(&self, id: menu::RefugeId) -> Option<menu::Band> {
+        self.plane.band(id)
+    }
+
+    /// Whether the card holds its most refuges.
+    pub fn refuges_full(&self) -> bool {
+        self.plane.ids().len() >= menu::plane::MAX_REFUGES
+    }
+
+    /// The reason every offer and "Add a refuge here" is disabled, shown once
+    /// under the plane's first band.
+    pub fn refuge_cap_reason(&self) -> Option<&'static str> {
+        self.refuges_full().then_some(menu::CAP_REASON)
+    }
+
+    /// W22's warning, shown once on the page.
+    pub fn w22_warning(&self) -> &'static str {
+        menu::W22_WARNING
+    }
+
+    /// An offer's button text; `None` for an offer naming the Creator while no
+    /// row is the Creator (step 3 cannot be reached then).
+    pub fn offer_label(&self, offer: menu::Offer) -> Option<String> {
+        Some(match offer {
+            menu::Offer::Everyday => format!("Add: {} alone, any time", self.creator_title()?),
+            menu::Offer::M1 => format!("Add: {} alone after a wait", self.creator_title()?),
+            menu::Offer::M2 => format!("Add: {} in a multisig", self.creator_title()?),
+            menu::Offer::M3 => "Add: a multisig with a wait".to_owned(),
+        })
+    }
+
+    /// Whether "Add a refuge here" is enabled.
+    pub fn add_refuge_enabled(&self) -> bool {
+        !self.refuges_full()
+    }
+
+    /// Whether an offer is enabled.
+    pub fn offer_enabled(&self, offer: menu::Offer) -> bool {
+        !self.refuges_full() && self.creator_id().is_some() && self.offer_label(offer).is_some()
+    }
+
+    fn creator_id(&self) -> Option<RowId> {
+        self.people
+            .ids()
+            .into_iter()
+            .find(|i| self.people.roles(*i).contains(&Role::Creator))
+    }
+
+    /// Press an offer in a band: add its refuge and fill its first path (the
+    /// Creator alone, 1 key). M2 and M3 open the picker on the refuge with the
+    /// Creator ticked and Multisig chosen. `None` while disabled.
+    pub fn offer_press(&mut self, offer: menu::Offer) -> Option<menu::RefugeId> {
+        if !self.offer_enabled(offer) {
+            return None;
+        }
+        let creator = self.creator_id()?;
+        let band = match offer {
+            menu::Offer::Everyday => menu::Band::Everyday,
+            _ => menu::Band::Middle,
+        };
+        // M2 and M3 open a picker: an open one first does its Cancel (choices-3 Q5).
+        if matches!(offer, menu::Offer::M2 | menu::Offer::M3) {
+            self.picker_cancel();
+        }
+        let refuge = self.plane.add(band)?;
+        match offer {
+            menu::Offer::Everyday | menu::Offer::M1 => {
+                let wait = (offer == menu::Offer::M1).then_some(menu::OFFER_WAIT);
+                self.plane
+                    .add_path(refuge, menu::path::PathKind::Multisig, vec![creator], wait);
+            }
+            menu::Offer::M2 | menu::Offer::M3 => {
+                self.picker = Some(menu::path::Picker {
+                    refuge: Some(refuge),
+                    ticked: vec![creator],
+                    chosen: Some(menu::path::PathKind::Multisig),
+                    offer: Some(offer),
+                });
+            }
+        }
+        self.plane_changed();
+        Some(refuge)
+    }
+
+    /// "Remove refuge": the refuge and its paths go.
+    pub fn remove_refuge(&mut self, id: menu::RefugeId) {
+        let paths = self.plane.paths(id);
+        if self.plane.remove(id) {
+            if self.picker_refuge() == Some(id) {
+                self.picker = None;
+            }
+            if self.editor.is_some_and(|e| paths.contains(&e)) {
+                self.editor = None;
+            }
+            self.plane_changed();
+        }
+    }
+
+    /// The parts of a refuge's card, in order.
+    pub fn refuge_parts(&self, id: menu::RefugeId) -> Vec<menu::RefugePart> {
+        use menu::RefugePart as P;
+        let mut v = vec![P::Name];
+        if !self.plane.paths(id).is_empty() {
+            v.push(P::Paths);
+        }
+        if !self.refuge_warnings(id).is_empty() {
+            v.push(P::Warnings);
+        }
+        v.push(P::AddPath);
+        v.push(P::Remove);
+        v
+    }
+
+    /// A refuge's warnings (S4-6 A, B and D), in amber on its card.
+    pub fn refuge_warnings(&self, id: menu::RefugeId) -> Vec<String> {
+        self.plane
+            .ordered()
+            .into_iter()
+            .find(|r| r.id == id)
+            .map(|r| menu::checks::warnings(r, &self.people, self.now))
+            .unwrap_or_default()
+    }
+
+    /// Every item of step 3's gate that applies, in the gate's order (S4-6).
+    pub fn refuges_gate_items(&self) -> Vec<menu::checks::Item> {
+        menu::checks::items(
+            &self.people,
+            &self.plane,
+            self.level == Level::Advanced,
+            self.now,
+        )
+    }
+
+    /// Step 3's gate (S4-6): off with the first item's text.
+    pub fn refuges_gate(&self) -> Gate {
+        match self.refuges_gate_items().into_iter().next() {
+            Some(i) => Gate::off(i.text),
+            None => Gate::on(),
+        }
+    }
+
+    /// The text of a refuge's add button.
+    pub fn add_path_label(&self, id: menu::RefugeId) -> &'static str {
+        if self.plane.paths(id).is_empty() {
+            menu::ADD_FIRST_PATH
+        } else {
+            menu::ADD_PATH
+        }
+    }
+
+    /// What "Remove refuge" is spoken as.
+    pub fn remove_refuge_spoken(&self, id: menu::RefugeId) -> String {
+        format!("Remove {}", self.plane.name(id))
+    }
+    // G3C-END
+
+    // ---- Build my own: step 4's seeds and the derivation (S4-7, S4-8) -----------------
+
+    /// The seeds in order (S4-7): each person's main seed, then each emergency key.
+    pub fn build_seeds(&self) -> Vec<menu::seeds::SeedId> {
+        menu::seeds::seeds(&self.people, &self.plane)
+    }
+
+    /// A seed's title: "<row title>'s seed" or "<row title>'s emergency key".
+    pub fn seed_title(&self, s: menu::seeds::SeedId) -> String {
+        menu::seeds::title(&self.people, s)
+    }
+
+    /// A seed's letter.
+    pub fn seed_letter(&self, s: menu::seeds::SeedId) -> Option<char> {
+        self.letters.get(s)
+    }
+
+    /// Give a seed a letter no other seed has; whether it changed.
+    pub fn set_seed_letter(&mut self, s: menu::seeds::SeedId, l: char) -> bool {
+        let changed = self.letters.set(s, l);
+        if changed {
+            self.changed(false);
+        }
+        changed
+    }
+
+    /// Why `l` is disabled for `s`: "<L> is <other seed's title>'s letter."
+    pub fn seed_letter_refusal(&self, s: menu::seeds::SeedId, l: char) -> Option<String> {
+        let other = self.letters.other_with(s, l)?;
+        Some(format!(
+            "{l} is {}'s letter.",
+            menu::seeds::title(&self.people, other)
+        ))
+    }
+
+    /// The help under each seed block.
+    pub fn seed_letter_help(&self) -> &'static str {
+        menu::seeds::LETTER_HELP
+    }
+
+    /// Each seat's seed, in seat order (S4-8 "Seats").
+    pub fn seat_seeds(&self) -> Vec<menu::seeds::SeedId> {
+        menu::derive::seats(&self.plane).seats
+    }
+
+    /// The seat map: each seat's seed letter, comma-separated.
+    pub fn seat_map_text(&self) -> String {
+        menu::derive::seat_map(&menu::derive::seats(&self.plane), &self.letters)
+    }
+
+    /// A refuge's template at a Mint whose tip is `tip` (empty with no path).
+    pub fn template_text(&self, r: menu::RefugeId, tip: Tip) -> String {
+        let st = menu::derive::seats(&self.plane);
+        let mut first = 0;
+        for rf in self.plane.ordered() {
+            if rf.id == r {
+                return menu::derive::template(rf, &st, first, tip.blocks, self.now);
+            }
+            first += rf.paths.len();
+        }
+        String::new()
+    }
+
+    /// The shapes file at `tip`.
+    pub fn shapes_text(&self, tip: Tip) -> String {
+        menu::derive::shapes_file(
+            &self.plane,
+            self.level == Level::Advanced,
+            tip.blocks,
+            self.now,
+        )
+    }
+
+    /// The seeds mr's hot/cold rule names at a Mint whose tip is `tip` (S4-8).
+    pub fn hot_cold_seeds(&self, tip: Tip) -> Vec<menu::seeds::SeedId> {
+        menu::consent::hot_cold_seeds(&self.plane, tip.blocks, tip.mediantime, self.now)
+    }
+
+    /// The `hot_cold_seed` tick's label at `tip`; `None` when no seed is named.
+    pub fn hot_cold_label(&self, tip: Tip) -> Option<String> {
+        let seeds = self.hot_cold_seeds(tip);
+        (!seeds.is_empty()).then(|| menu::consent::hot_cold_label(&self.people, &seeds))
+    }
+
+    /// A refusal's lines at `tip`: each consent whose flag a line holds is
+    /// named (its tick is offered). Only the four consents Guided does not
+    /// show make the "Switch to Advanced" text.
+    pub fn note_refusal(&mut self, lines: &[String], tip: Tip) {
+        let mut names = false;
+        for c in Consent::EVERY {
+            if lines.iter().any(|l| l.contains(c.flag())) {
+                self.named[c.index()] = true;
+                if c == Consent::HotColdSeed {
+                    self.refusal_tip = Some(tip);
+                } else {
+                    names = true;
+                }
+            }
+        }
+        self.latest_names_consent = names;
+    }
+
+    /// Set a refuge's Slot table (Advanced's pills none and classic).
+    pub fn set_refuge_classic(&mut self, r: menu::RefugeId, on: bool) {
+        if self.plane.set_classic(r, on) {
+            self.plane_changed();
+        }
+    }
+
+    /// Whether a refuge's Slot table is classic.
+    pub fn refuge_classic(&self, r: menu::RefugeId) -> bool {
+        self.plane.classic(r)
+    }
+
+    /// Set an heir's card mode (S4-3).
+    pub fn set_person_heir_card(&mut self, id: RowId, mode: HeirCard) {
+        if self.people.set_heir_card(id, mode) {
+            self.changed(true);
+        }
+    }
+
     /// The preset picked.
     pub fn preset(&self) -> Option<&'static str> {
         self.preset
@@ -810,8 +1827,9 @@ impl CreateModel {
         let Some(&p) = self.offered_presets().iter().find(|p| **p == name) else {
             return false;
         };
-        if self.preset != Some(p) {
+        if self.preset != Some(p) || self.entry != Entry::Preset {
             self.preset = Some(p);
+            self.entry = Entry::Preset;
             self.step1_changed();
         }
         true
@@ -844,6 +1862,9 @@ impl CreateModel {
 
     /// The template's seats.
     pub fn seat_count(&self) -> usize {
+        if self.entry == Entry::BuildMyOwn {
+            return menu::derive::seats(&self.plane).seats.len();
+        }
         self.preset
             .and_then(preset_entry)
             .map_or(0, |(_, t, _)| seat_count_of(t))
@@ -1014,6 +2035,10 @@ impl CreateModel {
 
     /// Seat `seat`'s seed letter.
     pub fn seat_letter(&self, seat: usize) -> Option<char> {
+        if self.entry == Entry::BuildMyOwn {
+            let st = menu::derive::seats(&self.plane).seats;
+            return self.letters.get(*st.get(seat)?);
+        }
         self.seats.get(seat).copied().flatten()
     }
 
@@ -1047,6 +2072,15 @@ impl CreateModel {
 
     /// The row titles of the kits that hold `letter`, joined by ", ".
     fn holders(&self, letter: char) -> String {
+        if self.entry == Entry::BuildMyOwn {
+            // A seed has one holder (S4-7): the person it belongs to.
+            return menu::seeds::seeds(&self.people, &self.plane)
+                .into_iter()
+                .filter(|sd| self.letters.get(*sd) == Some(letter))
+                .map(|sd| self.people.title(sd.person))
+                .collect::<Vec<_>>()
+                .join(", ");
+        }
         self.rows
             .iter()
             .filter(|r| r.letters.contains(&letter))
@@ -1145,6 +2179,9 @@ impl CreateModel {
 
     /// Seat `seat`'s name by the current preset.
     fn seat_name_of(&self, seat: usize) -> String {
+        if self.entry == Entry::BuildMyOwn {
+            return menu::derive::seat_name(&self.people, &menu::derive::seats(&self.plane), seat);
+        }
         self.preset
             .and_then(|p| seats::seat_name(p, seat))
             .unwrap_or_default()
@@ -1337,6 +2374,9 @@ impl CreateModel {
     /// holding text until step 3 is next opened (P-8, P-8b).
     pub fn cleared_notice(&self) -> Option<String> {
         match self.cleared.as_ref()? {
+            ClearedNotice::Step1 if self.entry == Entry::BuildMyOwn => {
+                Some(menu::BMO_CLEARED_STEP1.to_owned())
+            }
             ClearedNotice::Step1 => Some(CLEARED_STEP1.to_owned()),
             ClearedNotice::Seats(set) => {
                 let names = set
@@ -1345,8 +2385,13 @@ impl CreateModel {
                     .map(|s| self.seat_name_of(*s))
                     .collect::<Vec<_>>()
                     .join(", ");
+                let text = if self.entry == Entry::BuildMyOwn {
+                    menu::BMO_CLEARED_SEATS
+                } else {
+                    CLEARED_SEATS
+                };
                 Some(fill(
-                    CLEARED_SEATS,
+                    text,
                     &[(
                         "<the seat names, by the current preset's names, in seat order, joined \
                          by ', '>",
@@ -1390,6 +2435,22 @@ impl CreateModel {
     // ---- the request -----------------------------------------------------------
 
     fn inputs(&self) -> run::Inputs {
+        if self.entry == Entry::BuildMyOwn {
+            return run::Inputs {
+                template_preset: None,
+                preset: None,
+                role: menu::derive::role_values(&self.people, &self.letters),
+                seat_map: self.seat_map_text(),
+                heir_card: menu::derive::heir_card_values(&self.people),
+                keys: self.keys_values(),
+                consents: self.consents,
+                shapes: Some(run::ShapesSource {
+                    plane: self.plane.clone(),
+                    advanced: self.level == Level::Advanced,
+                    now: self.now,
+                }),
+            };
+        }
         let mut role = Vec::new();
         let mut heir_card = Vec::new();
         for r in &self.rows {
@@ -1423,12 +2484,13 @@ impl CreateModel {
             .join(",");
         run::Inputs {
             template_preset: self.preset.map(str::to_owned),
-            preset: self.slot.name().to_owned(),
+            preset: Some(self.slot.name().to_owned()),
             role,
             seat_map,
             heir_card,
             keys: self.keys_values(),
             consents: self.consents,
+            shapes: None,
         }
     }
 
@@ -1453,6 +2515,16 @@ impl CreateModel {
     /// (a preset picked), 3 after 2 (PMD-7d), 4 after 3, 5 once Minted; 6
     /// to 9 never.
     pub fn step_open(&self, n: u8) -> bool {
+        if self.entry == Entry::BuildMyOwn {
+            // The pages after step 2 arrive with their groups (S4-3 on).
+            return match n {
+                1 | 2 => true,
+                3 => self.people.gate().enabled,
+                4 | 5 => self.people.gate().enabled && self.refuges_gate().enabled,
+                6 => self.step_open(5) && self.minted.is_some(),
+                _ => false,
+            };
+        }
         match n {
             1 => true,
             2 => self.preset.is_some(),
@@ -1466,8 +2538,8 @@ impl CreateModel {
     pub fn open_step(&mut self, n: u8) -> bool {
         if self.step_open(n) {
             self.current = n;
-            if n == 3 {
-                // The cleared-keys notice shows until step 3 is next opened.
+            if n == self.seat_step() {
+                // The cleared-keys notice shows until the seat step is next opened.
                 self.cleared = None;
             }
             true
@@ -1476,19 +2548,31 @@ impl CreateModel {
         }
     }
 
-    /// The rail: steps 1 to 9.
+    /// The rail: steps 1 to 9, or 1 to 10 for Build my own (S4-2).
     pub fn rail(&self) -> Vec<RailItem> {
-        (1u8..=9)
+        let (last, first_disabled) = match self.entry {
+            Entry::Preset => (9u8, 6u8),
+            Entry::BuildMyOwn => (10, 7),
+        };
+        (1u8..=last)
             .map(|n| RailItem {
                 number: n,
                 numeral: crate::dashboard::format::epoch_numeral(u64::from(n)),
                 status: self.rail_status(n),
-                title: STEP_TITLES[usize::from(n - 1)],
+                title: self.step_title(n),
                 open: self.step_open(n),
                 current: self.current == n,
-                reason: (n >= 6).then_some(STEPS_6_TO_9_REASON),
+                reason: (n >= first_disabled).then_some(STEPS_6_TO_9_REASON),
             })
             .collect()
+    }
+
+    /// Step `n`'s rail title for this entry.
+    fn step_title(&self, n: u8) -> &'static str {
+        match self.entry {
+            Entry::Preset => STEP_TITLES[usize::from(n - 1)],
+            Entry::BuildMyOwn => menu::BMO_STEP_TITLES[usize::from(n - 1)],
+        }
     }
 
     /// A reached step's status (§8.3 "The rail", P-19): step 1 done while a
@@ -1498,6 +2582,28 @@ impl CreateModel {
     /// Minted, needing attention from a change that cleared a Minted card
     /// until the next Minted. Steps that cannot be opened have none.
     fn rail_status(&self, n: u8) -> RailStatus {
+        if self.entry == Entry::BuildMyOwn {
+            // Step 1 is done while a card is chosen; the later statuses
+            // arrive with their groups (S4-2).
+            return match n {
+                1 => RailStatus::Done,
+                2 if self.people.gate().enabled => RailStatus::Done,
+                3 if self.step_open(3) && self.refuges_gate().enabled => RailStatus::Done,
+                // Steps 4 and 5 follow today's step 3 and 4 rules (S4-2).
+                4 if self.step_open(4) => {
+                    if self.keys.iter().any(|k| k.cleared_text().is_some()) {
+                        RailStatus::Attention
+                    } else if self.all_records() && self.sibling {
+                        RailStatus::Done
+                    } else {
+                        RailStatus::None
+                    }
+                }
+                5 if self.step_open(5) && self.minted.is_some() => RailStatus::Done,
+                5 if self.step_open(5) && self.mint_cleared => RailStatus::Attention,
+                _ => RailStatus::None,
+            };
+        }
         if !(1..=5).contains(&n) || !self.step_open(n) {
             return RailStatus::None;
         }
@@ -1521,7 +2627,11 @@ impl CreateModel {
 
     /// Step `n`'s page title (§8.3 "Each step's page", P-6).
     pub fn page_title(&self, n: u8) -> &'static str {
-        PAGE_TITLES
+        let titles: &[&'static str] = match self.entry {
+            Entry::Preset => &PAGE_TITLES,
+            Entry::BuildMyOwn => &menu::BMO_PAGE_TITLES,
+        };
+        titles
             .get(usize::from(n).wrapping_sub(1))
             .copied()
             .unwrap_or_default()
@@ -1529,21 +2639,33 @@ impl CreateModel {
 
     /// Step `n`'s page intro (P-6).
     pub fn page_intro(&self, n: u8) -> &'static str {
-        PAGE_INTROS
-            .get(usize::from(n).wrapping_sub(1))
-            .copied()
-            .unwrap_or_default()
+        let i = usize::from(n).wrapping_sub(1);
+        if self.entry == Entry::BuildMyOwn {
+            // Steps 4 to 6 keep today's step 3 to 5 intros (S4-2).
+            return match n {
+                2 => menu::BMO_INTRO_2,
+                3 => menu::BMO_INTRO_3,
+                5 => menu::BMO_INTRO_5,
+                4 | 6 => PAGE_INTROS[i - 1],
+                1 => PAGE_INTROS[0],
+                _ => "",
+            };
+        }
+        PAGE_INTROS.get(i).copied().unwrap_or_default()
     }
 
     /// The action bar of the step shown (§8.3 "The action bar", P-21).
     pub fn action_bar(&self, node: &Node) -> ActionBar {
         let n = self.current;
-        let title = |k: u8| STEP_TITLES[usize::from(k - 1)];
-        let back = (2..=5).contains(&n).then(|| BarButton {
-            label: format!("Back to {}", title(n - 1)),
-            opens: Some(n - 1),
-            enabled: self.step_open(n - 1),
-        });
+        let bmo = self.entry == Entry::BuildMyOwn;
+        let title = |k: u8| self.step_title(k);
+        let back = (2..=if bmo { 6 } else { 5 })
+            .contains(&n)
+            .then(|| BarButton {
+                label: format!("Back to {}", title(n - 1)),
+                opens: Some(n - 1),
+                enabled: self.step_open(n - 1),
+            });
         let next = |k: u8| BarButton {
             label: format!("Continue to {}", title(k)),
             opens: Some(k),
@@ -1554,7 +2676,11 @@ impl CreateModel {
             opens: None,
             enabled: gate.enabled,
         };
-        let (primary, mint_secondary, reason) = match n {
+        // Build my own's steps 4 to 6 act as today's steps 3 to 5 (S4-2).
+        let nx = |k: u8| next(if bmo && k >= 4 { k + 1 } else { k });
+        let q = if bmo && n >= 4 { n - 1 } else { n };
+        let (primary, mint_secondary, reason) = match q {
+            _ if bmo && n == 3 => (Some(next(4)), None, self.refuges_gate().reason),
             1 => {
                 let b = next(2);
                 let reason = (!b.enabled).then(|| PICK_SHAPE_FIRST.to_owned());
@@ -1564,16 +2690,18 @@ impl CreateModel {
                 let b = next(3);
                 let reason = if b.enabled {
                     None
+                } else if bmo {
+                    self.people.gate().reason
                 } else {
                     self.step2_gate().reason
                 };
                 (Some(b), None, reason)
             }
-            3 => (Some(next(4)), None, None),
+            3 => (Some(nx(4)), None, None),
             4 => {
                 let gate = self.mint_gate(node);
                 if self.minted.is_some() {
-                    (Some(next(5)), Some(mint(&gate)), gate.reason)
+                    (Some(nx(5)), Some(mint(&gate)), gate.reason)
                 } else {
                     (Some(mint(&gate)), None, gate.reason)
                 }
@@ -1604,7 +2732,10 @@ impl CreateModel {
     pub fn preset_cards(&self, dating: Dating) -> Vec<(cards::PresetCard, bool)> {
         self.offered_presets()
             .into_iter()
-            .filter_map(|p| cards::preset_card(p, dating).map(|c| (c, self.preset == Some(p))))
+            .filter_map(|p| {
+                cards::preset_card(p, dating)
+                    .map(|c| (c, self.entry == Entry::Preset && self.preset == Some(p)))
+            })
             .collect()
     }
 
@@ -1641,7 +2772,7 @@ impl CreateModel {
     /// The path line call step 3 makes when it opens: none while the node is
     /// not Synced (§8.3); otherwise at the session tip, with no Core call.
     pub fn path_call(&self, node: &Node) -> Option<PathCall> {
-        if node.state() != &NodeState::Synced {
+        if node.state() != &NodeState::Synced || self.date_refusal_gate().is_some() {
             return None;
         }
         Some(PathCall {
@@ -1657,7 +2788,7 @@ impl CreateModel {
     /// for steps 1 and 2 as they are. The screens make it when the node
     /// changes.
     pub fn path_call_due(&self, node: &Node) -> Option<PathCall> {
-        if self.current != 3 || self.path.is_some() {
+        if self.current != self.seat_step() || self.path.is_some() {
             return None;
         }
         self.path_call(node)
@@ -1669,6 +2800,29 @@ impl CreateModel {
         if done.generation == self.path_generation {
             self.path = Some(done.result);
         }
+    }
+
+    /// The step that holds the seat blocks: 3, or 4 for Build my own.
+    fn seat_step(&self) -> u8 {
+        if self.entry == Entry::BuildMyOwn {
+            4
+        } else {
+            3
+        }
+    }
+
+    /// Open the step that holds the seat blocks (step 3; step 4 for Build my
+    /// own) and make its path line call on this thread (which the caller
+    /// gives `STACK_BYTES` of stack).
+    pub fn open_seat_step(&mut self, node: &Node, api: &dyn CreateApi) -> bool {
+        if !self.open_step(self.seat_step()) {
+            return false;
+        }
+        if let Some(c) = self.path_call(node) {
+            let done = run_path_call(c, api);
+            self.finish_path_call(done);
+        }
+        true
     }
 
     /// Open step 3 and make its path line call on this thread (which the
@@ -1684,8 +2838,15 @@ impl CreateModel {
         true
     }
 
-    /// What step 3 shows for the path line.
+    /// What step 3 shows for the path line. Build my own: while step 3's
+    /// gate is off, its reason (S4-9 "Step 3's gate at steps 4 and 5").
     pub fn path_line(&self, node: &Node) -> PathLine {
+        if let Some(Gate {
+            reason: Some(r), ..
+        }) = self.date_refusal_gate()
+        {
+            return PathLine::Waiting(r);
+        }
         if node.state() != &NodeState::Synced {
             return PathLine::Waiting(path_waits(node.state().name()));
         }
@@ -1738,14 +2899,24 @@ impl CreateModel {
             PathLine::Paths { line, .. } => Some(line),
             _ => None,
         };
+        let bmo = self.entry == Entry::BuildMyOwn;
+        let bmo_seats = menu::derive::seats(&self.plane);
+        let spends = menu::derive::spends(&self.plane, &bmo_seats);
         (0..self.seat_count())
             .map(|s| {
                 let name = self.seat_name_of(s);
                 let letter = self.seat_letter(s).map(String::from).unwrap_or_default();
-                let holders = self
-                    .seat_letter(s)
-                    .map(|l| self.holders(l))
-                    .unwrap_or_default();
+                let holders = if bmo {
+                    bmo_seats
+                        .seats
+                        .get(s)
+                        .map(|sd| self.people.title(sd.person))
+                        .unwrap_or_default()
+                } else {
+                    self.seat_letter(s)
+                        .map(|l| self.holders(l))
+                        .unwrap_or_default()
+                };
                 let path = line.as_deref().and_then(|l| seats::seat_path(l, s));
                 SeatBlock {
                     see_details: line.is_some() && path.is_none(),
@@ -1762,6 +2933,7 @@ impl CreateModel {
                     ),
                     path,
                     key_spoken: fill(KEY_RECORD_SPOKEN, &[("<seat name>", &name)]),
+                    spends: bmo.then(|| spends[s].clone()),
                 }
             })
             .collect()
@@ -1777,8 +2949,15 @@ impl CreateModel {
         if let Some(line) = node.job_line() {
             return Gate::off(line);
         }
+        if let Some(g) = self.date_refusal_gate() {
+            return g;
+        }
         if !self.sibling {
-            return Gate::off(MINT_WAITS_OTHER_CARDS);
+            return Gate::off(if self.entry == Entry::BuildMyOwn {
+                menu::BMO_MINT_WAITS_OTHER_CARDS
+            } else {
+                MINT_WAITS_OTHER_CARDS
+            });
         }
         if self.first_word_checks().iter().any(|c| !c.ticked) {
             return Gate::off(MINT_WAITS_FIRST_WORDS);
@@ -1787,6 +2966,18 @@ impl CreateModel {
             return Gate::off(mint_waits(node.state().name()));
         }
         Gate::on()
+    }
+
+    /// Build my own: step 3's gate when it is off now. A date can start to
+    /// refuse while step 4 or 5 is open (the clock passes it); the lock must
+    /// then not be dropped from the template, so Mint and the path call
+    /// refuse with step 3's reason.
+    fn date_refusal_gate(&self) -> Option<Gate> {
+        if self.entry != Entry::BuildMyOwn {
+            return None;
+        }
+        let g = self.refuges_gate();
+        (!g.enabled).then_some(g)
     }
 
     /// Start a Mint job: it holds the job lock until [`Self::finish_mint`].
@@ -1817,6 +3008,13 @@ impl CreateModel {
             self.job_text = None;
             return;
         }
+        if let (None, Some(text)) = (&reply, done.refusal) {
+            // Build my own, S4-9: refused before the call; a Minted card
+            // stays, as for a reply that ends the job.
+            self.job_text = Some(text);
+            self.shown = None;
+            return;
+        }
         match (reply, done.result) {
             (Some(r), _) => {
                 // In place of that job's result; a Minted card stays (MR-2).
@@ -1831,7 +3029,77 @@ impl CreateModel {
         }
     }
 
-    fn take_result(&mut self, r: run::Called, consents: [bool; 4]) {
+    /// Build my own, "Who can spend, and when" (S4-9), from mr's lines.
+    fn bmo_who_can_spend(&self, panel: &crate::mr_panel::Panel) -> Vec<String> {
+        let mut out = Vec::new();
+        let refuges = self.plane.ordered();
+        for b in menu::mint::mr_blocks(panel) {
+            out.push(b.header.clone());
+            out.extend(b.paths.iter().cloned());
+            out.extend(b.epoch.iter().cloned());
+            let Some(r) = refuges.get(b.index) else {
+                continue;
+            };
+            let mut named: Vec<RowId> = Vec::new();
+            for p in &r.paths {
+                if p.nb_counts(self.now).is_none() {
+                    continue;
+                }
+                for h in menu::checks::heirs_alone(p, &self.people) {
+                    if !named.contains(&h) {
+                        named.push(h);
+                    }
+                }
+            }
+            for id in self.people.ids() {
+                if named.contains(&id) {
+                    out.push(menu::mint::w84(
+                        &self.people.title(id),
+                        &r.name,
+                        b.epoch.is_some(),
+                    ));
+                }
+            }
+        }
+        out.push(self.bmo_who_is_who());
+        out.push(menu::W22_WARNING.to_owned());
+        out
+    }
+
+    /// "In mr's lines: <token> is <row title>, ...; @<i> is <row title>'s
+    /// emergency key" (S4-9 "Who is who").
+    fn bmo_who_is_who(&self) -> String {
+        let on_path = |id: RowId| {
+            self.plane
+                .ordered()
+                .iter()
+                .any(|r| r.paths.iter().any(|p| p.people().contains(&id)))
+        };
+        let pairs: Vec<String> = self
+            .people
+            .ids()
+            .into_iter()
+            .filter(|id| on_path(*id))
+            .filter_map(|id| {
+                let t = menu::derive::token(&self.people, id)?;
+                Some(format!("{t} is {}", self.people.title(id)))
+            })
+            .collect();
+        let mut s = format!("In mr's lines: {}", pairs.join(", "));
+        let seats = menu::derive::seats(&self.plane);
+        for (i, sd) in seats.seats.iter().enumerate() {
+            if sd.emergency {
+                s.push_str(&format!(
+                    "; @{i} is {}'s emergency key",
+                    self.people.title(sd.person)
+                ));
+            }
+        }
+        s.push('.');
+        s
+    }
+
+    fn take_result(&mut self, r: run::Called, consents: [bool; 5]) {
         match (r.code, r.card) {
             (0, Some(card)) => {
                 let same = self.minted.as_ref().filter(|m| same_card(&m.view, &card));
@@ -1853,8 +3121,17 @@ impl CreateModel {
                     height: i64::try_from(tip.blocks).unwrap_or(i64::MAX),
                     time: i64::try_from(tip.mediantime).unwrap_or(i64::MAX),
                 });
-                let who_can_spend = minted::who_can_spend(self.preset.unwrap_or_default(), dating);
-                let warnings = warnings::warning_lines(&r.panel);
+                let bmo = self.entry == Entry::BuildMyOwn;
+                let who_can_spend = if bmo {
+                    self.bmo_who_can_spend(&r.panel)
+                } else {
+                    minted::who_can_spend(self.preset.unwrap_or_default(), dating)
+                };
+                let warnings = if bmo {
+                    menu::mint::warnings(&r.panel)
+                } else {
+                    warnings::warning_lines(&r.panel)
+                };
                 let placeholders = minted::placeholder_legend(&r.panel.copy_all());
 
                 let legend = r.panel.legend(LegendContext::Minted);
@@ -1885,14 +3162,19 @@ impl CreateModel {
             (code, _) => {
                 let code = if code == 0 { 2 } else { code };
                 let shown = Shown::new(code, r.panel);
-                let mut names = false;
-                for c in Consent::ALL {
-                    if shown.panel().top().iter().any(|l| l.contains(c.flag())) {
-                        self.named[c.index()] = true;
-                        names = true;
-                    }
-                }
-                self.latest_names_consent = names;
+                let lines: Vec<String> = shown
+                    .panel()
+                    .top()
+                    .iter()
+                    .map(|l| (*l).to_owned())
+                    .collect();
+                self.note_refusal(
+                    &lines,
+                    r.tip.unwrap_or(Tip {
+                        blocks: 0,
+                        mediantime: 0,
+                    }),
+                );
                 if self.minted.is_some() {
                     self.refused = Some(shown);
                 } else {
@@ -1967,20 +3249,29 @@ impl CreateModel {
     /// The consent ticks Advanced shows: each consent a refusal named this
     /// session, or ticked. None in Guided.
     pub fn consent_offers(&self, node: &Node) -> Vec<ConsentOffer> {
-        if self.level != Level::Advanced {
-            return Vec::new();
-        }
         let gate = self.mint_gate(node);
-        Consent::ALL
+        Consent::EVERY
             .into_iter()
+            .filter(|c| self.level == Level::Advanced || *c == Consent::HotColdSeed)
             .filter(|c| self.named[c.index()] || self.consents[c.index()])
             .map(|c| ConsentOffer {
                 consent: c,
-                label: c.flag(),
+                label: self.consent_label(c),
                 ticked: self.consents[c.index()],
                 gate: gate.clone(),
             })
             .collect()
+    }
+
+    /// A consent tick's label: mr's flag, but for `hot_cold_seed`, whose label
+    /// names the seeds (S4-8) when it can.
+    fn consent_label(&self, c: Consent) -> String {
+        if c == Consent::HotColdSeed
+            && let Some(l) = self.refusal_tip.and_then(|t| self.hot_cold_label(t))
+        {
+            return l;
+        }
+        c.flag().to_owned()
     }
 
     /// In Guided, after a refusal that names a consent: "Switch to Advanced
@@ -1998,10 +3289,25 @@ impl CreateModel {
         if self.minted.is_some() {
             return None;
         }
-        let card = cards::preset_card(self.preset?, dating)?;
+        let bmo = self.entry == Entry::BuildMyOwn;
+        let (card_title, card_lines) = if bmo {
+            (String::new(), Vec::new())
+        } else {
+            let c = cards::preset_card(self.preset?, dating)?;
+            (c.title, c.lines)
+        };
+        let bmo_seats = menu::derive::seats(&self.plane);
         let rows: Vec<summary::SummaryRow> = (0..self.seat_count())
             .map(|s| {
                 let (seed, held_by) = match self.seat_letter(s) {
+                    Some(l) if bmo => (
+                        l.to_string(),
+                        bmo_seats
+                            .seats
+                            .get(s)
+                            .map(|sd| self.people.title(sd.person))
+                            .unwrap_or_default(),
+                    ),
                     Some(l) => {
                         let h = self.holders(l);
                         let h = if h.is_empty() {
@@ -2027,10 +3333,32 @@ impl CreateModel {
                 }
             })
             .collect();
+        let bmo_heirs: Vec<String> = self
+            .people
+            .ids()
+            .into_iter()
+            .filter(|id| bmo && self.people.has(*id, Role::Heir))
+            .map(|id| {
+                let title = self.people.title(id);
+                let t = [("<row title>", title.as_str())];
+                match self.people.heir_card(id) {
+                    HeirCard::Sealed => fill(HEIR_SEALED, &t),
+                    HeirCard::Open => fill(HEIR_OPEN, &t),
+                    HeirCard::Executor(Some(h)) if self.people.has(h, Role::Helper) => fill(
+                        HEIR_EXECUTOR,
+                        &[
+                            ("<row title>", title.as_str()),
+                            ("<that Executor row's title>", &self.people.title(h)),
+                        ],
+                    ),
+                    HeirCard::Executor(_) => fill(HEIR_NO_MODE, &t),
+                }
+            })
+            .collect();
         let heirs: Vec<String> = self
             .rows
             .iter()
-            .filter(|r| r.role == Some(Role::Heir))
+            .filter(|r| !bmo && r.role == Some(Role::Heir))
             .map(|r| {
                 let title = self.row_title(r.id);
                 let t = [("<row title>", title.as_str())];
@@ -2048,10 +3376,40 @@ impl CreateModel {
                     HeirCard::Executor(_) => fill(HEIR_NO_MODE, &t),
                 }
             })
+            .chain(bmo_heirs)
             .collect();
-        let kits = summary::kits_sentence(self.rows.len());
-        let mut copy = vec![SUMMARY_TITLE.to_owned(), card.title.clone()];
-        copy.extend(card.lines.iter().map(|l| l.text.clone()));
+        let refuges: Vec<summary::RefugeSummary> = if bmo {
+            self.plane
+                .ordered()
+                .iter()
+                .map(|r| summary::RefugeSummary {
+                    name: r.name.clone(),
+                    rows: self
+                        .plane
+                        .paths(r.id)
+                        .into_iter()
+                        .map(|p| self.path_row(p))
+                        .collect(),
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let kits = if bmo {
+            summary::kits_sentence(self.inputs().role.len(), true)
+        } else {
+            summary::kits_sentence(self.rows.len(), false)
+        };
+        let mut copy = vec![SUMMARY_TITLE.to_owned()];
+        if bmo {
+            for r in &refuges {
+                copy.push(r.name.clone());
+                copy.extend(r.rows.iter().cloned());
+            }
+        } else {
+            copy.push(card_title.clone());
+            copy.extend(card_lines.iter().map(|l| l.text.clone()));
+        }
         copy.extend(rows.iter().map(|r| {
             format!(
                 "{}: seed {}; held by {}; key record {}",
@@ -2061,8 +3419,9 @@ impl CreateModel {
         copy.extend(heirs.iter().cloned());
         copy.push(kits.clone());
         Some(summary::MintSummary {
-            title: card.title,
-            lines: card.lines,
+            title: card_title,
+            lines: card_lines,
+            refuges,
             rows,
             heirs,
             kits,
@@ -2161,7 +3520,7 @@ impl CreateModel {
     /// [`Self::save`] says so).
     pub fn save_gate(&self) -> Gate {
         let waits = self.minted.as_ref().is_some_and(|m| {
-            Consent::ALL
+            Consent::EVERY
                 .into_iter()
                 .any(|c| m.consents[c.index()] && !self.consents[c.index()])
         });
@@ -2289,11 +3648,20 @@ impl CreateModel {
             _ => &[][..],
         };
         let ctx = kits::KitContext {
-            titles: self
-                .rows
-                .iter()
-                .filter_map(|r| self.token(r.id).map(|t| (t, self.row_title(r.id))))
-                .collect(),
+            titles: if self.entry == Entry::BuildMyOwn {
+                self.people
+                    .ids()
+                    .into_iter()
+                    .filter_map(|id| {
+                        menu::derive::token(&self.people, id).map(|t| (t, self.people.title(id)))
+                    })
+                    .collect()
+            } else {
+                self.rows
+                    .iter()
+                    .filter_map(|r| self.token(r.id).map(|t| (t, self.row_title(r.id))))
+                    .collect()
+            },
             seat_names: self.seat_names(),
             seat_letters: (0..self.seat_count())
                 .map(|s| self.seat_letter(s))

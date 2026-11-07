@@ -49,6 +49,21 @@ export struct CrSeedChoice {
     reason: string,
 }
 
+// One seed block of Build my own's step 4 (S4-7): its title, its letter
+// pills and the help.
+export struct CrSeedBlock {
+    title: string,
+    choices: [CrSeedChoice],
+    help: string,
+}
+
+// One refuge of a Build my own "What Mint makes" (S4-9): its name and one
+// row per spending path.
+export struct CrSummaryRefuge {
+    name: string,
+    rows: [string],
+}
+
 // One row of "Your setup at a glance" (D24-E23, P-18c).
 export struct CrGlanceRow {
     seat: string,
@@ -71,6 +86,19 @@ export struct CrRow {
     letters: [CrLetter],
     is-heir: bool,
     modes: [CrChoice],
+}
+
+// One person row of Build my own's step 2 (S4-3).
+export struct CrPerson {
+    id: int,
+    title: string,
+    remove-spoken: string,
+    roles: [CrChoice],
+    name: string,
+    notices: [string],
+    is-heir: bool,
+    modes: [CrChoice],
+    mode-line: string,
 }
 
 // One seat: its letter (step 2) and its key field (step 3).
@@ -159,9 +187,136 @@ export struct CrWarning {
     note: bool,
 }
 
+// Build my own's step 3 (S4-4, S4-5): the plane's bands, refuges, pickers and editors.
+// One part of a path's editor. `kind`: 0 People, 1 Keys, 2 Units, 3 DecayWait,
+// 4 Wait, 5 NotBefore. `id` is the field (DecayWait 0, Wait 1, NotBefore 2) or,
+// for Keys, 0 at first and 1 after the wait.
+export struct CrEdPart {
+    kind: int,
+    id: int,
+    label: string,
+    field-label: string,
+    hint: string,
+    note: string,
+    refusal: string,
+    number: int,
+    lo: int,
+    hi: int,
+    on: bool,
+    enabled: bool,
+    text: string,
+    pills: [CrChoice],
+}
+
+export struct CrPathRow {
+    id: int,
+    row: string,
+    editing: bool,
+    parts: [CrEdPart],
+}
+
+export struct CrPickPerson {
+    id: int,
+    label: string,
+    ticked: bool,
+}
+
+export struct CrPickKind {
+    kind: int,
+    label: string,
+    chosen: bool,
+    enabled: bool,
+    reason: string,
+    info: string,
+}
+
+export struct CrPicker {
+    open: bool,
+    title: string,
+    people: [CrPickPerson],
+    hint: string,
+    kinds: [CrPickKind],
+    add-enabled: bool,
+    add-reason: string,
+}
+
+export struct CrRefuge {
+    id: int,
+    index: int,
+    name: string,
+    name-refusal: string,
+    paths: [CrPathRow],
+    warnings: [string],
+    add-path-label: string,
+    remove-spoken: string,
+    picker: CrPicker,
+}
+
+export struct CrOffer {
+    index: int,
+    label: string,
+    enabled: bool,
+}
+
+export struct CrBand {
+    index: int,
+    title: string,
+    caption: string,
+    offers: [CrOffer],
+    refuges: [CrRefuge],
+    add-enabled: bool,
+}
+
 export global CreateBridge {
+    // Build my own (S4): stubs until GREEN G8 wires them. `press-offer`:
+    // 0 Everyday, 1 M1, 2 M2, 3 M3 (S4-4's order). `open-path-editor`: the
+    // refuge k and its path j, both from 1 in plane order. `add-person`
+    // gives the new row's id.
+    callback add-person() -> int;
+    callback remove-person(int);
+    // A role of a person's row: the row, the role (0 to 3, `Role::ALL`
+    // order), and whether it is now ticked.
+    callback tick-role(int, int, bool);
+    callback set-person-name(int, string);
+    callback set-person-heir-card(int, string);
+    callback press-offer(int);
+    callback open-path-editor(int, int);
+    // `set-seed-letter`: the seed k (from 1, S4-7's order) takes a letter.
+    callback set-seed-letter(int, string);
+    in property <[CrSeedBlock]> seed-blocks;
+    // Build my own's step 3 (S4-4, S4-5).
+    in property <[CrBand]> bands;
+    in property <string> axis-above;
+    in property <string> axis-below;
+    in property <string> w22-warning;
+    in property <string> cap-reason;
+    in property <[string]> plane-notices;
+    callback add-refuge(int);
+    callback set-refuge-name(int, string);
+    callback open-picker(int);
+    callback picker-tick(int, bool);
+    callback picker-choose(int);
+    callback picker-add();
+    callback picker-cancel();
+    callback close-editor();
+    callback remove-path(int);
+    callback remove-refuge(int);
+    // The path, 0 at first or 1 after the wait, the keys needed.
+    callback set-path-keys(int, int, int);
+    callback set-path-unit(int, int);
+    // The path, the field (0 DecayWait, 1 Wait, 2 NotBefore), its text.
+    callback set-path-field(int, int, string);
+    callback set-path-wait-on(int, bool);
+    callback set-nb-on(int, bool);
+    callback set-nb-mode(int, int);
     // The rail and the step shown.
     in property <[CrRail]> rail;
+    // Build my own is the entry (S4): steps 2 to 6 draw its pages.
+    in property <bool> bmo;
+    in property <[CrPerson]> people;
+    in property <string> people-instruction;
+    in property <string> roles-label;
+    in property <string> add-person-label;
     in property <int> step: 1;
     // The step page's head (§8.3 "Each step's page"; D24-E18, D24-E21).
     in property <string> kicker;
@@ -237,6 +392,7 @@ export global CreateBridge {
     in property <bool> summary-shown;
     in property <string> summary-preset;
     in property <[CrCardLine]> summary-lines;
+    in property <[CrSummaryRefuge]> summary-refuges;
     in property <[CrSummaryRow]> summary-rows;
     in property <[string]> summary-heirs;
     in property <string> summary-kits;
@@ -911,6 +1067,104 @@ component SeatPicker inherits VerticalLayout {
     if root.seat.seat-notice != "": create-gate-notice := SelectableNotice { text: root.seat.seat-notice; }
 }
 
+// Build my own's step 2 (S4-3): the People part alone. Each row: its title and
+// "Remove"; "Roles" and four checkboxes; "Name"; for an Heir, how the card is kept.
+component MenuPersonCard inherits Rectangle {
+    in property <CrPerson> person;
+    border-radius: 12px;
+    background: Theme.panel;
+    border-width: 1px;
+    border-color: Theme.line;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 8px;
+            RowTitle {
+                text: root.person.title;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            QuietButton {
+                label: "Remove";
+                spoken: root.person.remove-spoken;
+                enabled: CreateBridge.inputs-enabled;
+                reason: CreateBridge.inputs-reason;
+                clicked => { CreateBridge.remove-person(root.person.id); }
+            }
+        }
+        Muted { text: CreateBridge.roles-label; }
+        HorizontalLayout {
+            spacing: 24px;
+            alignment: start;
+            for r[ri] in root.person.roles: TickBox {
+                label: r.label;
+                checked: r.selected;
+                enabled: CreateBridge.inputs-enabled;
+                reason: CreateBridge.inputs-reason;
+                toggled => { CreateBridge.tick-role(root.person.id, ri, !r.selected); }
+            }
+        }
+        GuardedField {
+            label: "Name";
+            font-family: Theme.body;
+            enabled: CreateBridge.inputs-enabled;
+            text: root.person.name;
+            edited(t) => { CreateBridge.set-person-name(root.person.id, t); }
+        }
+        if root.person.is-heir: VerticalLayout {
+            spacing: 10px;
+            Muted { text: "How this heir's card is kept"; }
+            PillRow {
+                for m in root.person.modes: Pill {
+                    label: m.label;
+                    chosen: m.selected;
+                    enabled: CreateBridge.inputs-enabled;
+                    reason: CreateBridge.inputs-reason;
+                    picked => { CreateBridge.set-person-heir-card(root.person.id, m.value); }
+                }
+            }
+            if root.person.mode-line != "": Text {
+                text: root.person.mode-line;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+component MenuPeople inherits VerticalLayout {
+    StepHead {
+        kicker: CreateBridge.kicker;
+        kicker-spoken: CreateBridge.kicker-spoken;
+        title: CreateBridge.page-title;
+        intro: CreateBridge.page-intro;
+    }
+    VerticalLayout {
+        spacing: 18px;
+        if CreateBridge.cleared-notice != "": SelectableNotice { text: CreateBridge.cleared-notice; }
+        if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
+        Text {
+            text: CreateBridge.people-instruction;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        for p in CreateBridge.people: VerticalLayout {
+            spacing: 8px;
+            MenuPersonCard { person: p; }
+            for n in p.notices: SelectableNotice { text: n; }
+        }
+        HorizontalLayout {
+            alignment: start;
+            IceButton { label: CreateBridge.add-person-label; enabled: CreateBridge.inputs-enabled; clicked => { let id = CreateBridge.add-person(); } }
+        }
+    }
+}
+
 component Step2 inherits VerticalLayout {
     StepHead {
         kicker: CreateBridge.kicker;
@@ -961,11 +1215,14 @@ component Step2 inherits VerticalLayout {
 component KeySeatBlock inherits VerticalLayout {
     in property <string> line;
     in property <string> path;
+    // Build my own's "Signs: ..." line (S4-7).
+    in property <string> spends;
     // mr's line is shown but gives no path for this seat (D24-E20): the
     // hint, not a selectable block.
     in property <bool> see-details;
     spacing: 6px;
     RowTitle { text: root.line; }
+    if root.spends != "": Muted { text: root.spends; }
     if root.see-details: Muted { text: "Path: see Show details"; }
     if root.path != "": HorizontalLayout {
         spacing: 8px;
@@ -997,6 +1254,294 @@ component OtherCards inherits VerticalLayout {
     }
 }
 
+component MenuEdPart inherits VerticalLayout {
+    in property <CrEdPart> part;
+    in property <int> path;
+    spacing: 6px;
+    if root.part.kind == 0: VerticalLayout {
+        spacing: 4px;
+        RowTitle { text: root.part.label; }
+        Muted { text: root.part.hint; }
+    }
+    if root.part.kind == 1: VerticalLayout {
+        spacing: 4px;
+        Muted { text: root.part.label; }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            QuietButton {
+                label: "−";
+                spoken: "Fewer keys";
+                enabled: root.part.number > root.part.lo;
+                clicked => { CreateBridge.set-path-keys(root.path, root.part.id, root.part.number - 1); }
+            }
+            Text {
+                text: root.part.number;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                color: Theme.text;
+                vertical-alignment: center;
+            }
+            QuietButton {
+                label: "+";
+                spoken: "More keys";
+                enabled: root.part.number < root.part.hi;
+                clicked => { CreateBridge.set-path-keys(root.path, root.part.id, root.part.number + 1); }
+            }
+        }
+    }
+    if root.part.kind == 2: VerticalLayout {
+        spacing: 4px;
+        Muted { text: root.part.label; }
+        PillRow {
+            for m in root.part.pills: Pill {
+                label: m.label;
+                chosen: m.selected;
+                picked => { CreateBridge.set-path-unit(root.path, m.value == "days" ? 1 : 0); }
+            }
+        }
+    }
+    if root.part.kind == 3: VerticalLayout {
+        spacing: 4px;
+        GuardedField {
+            label: root.part.label;
+            font-family: Theme.body;
+            text: root.part.text;
+            edited(t) => { CreateBridge.set-path-field(root.path, root.part.id, t); }
+        }
+        if root.part.refusal != "": SelectableNotice { text: root.part.refusal; }
+        if root.part.refusal == "" && root.part.hint != "": Muted { text: root.part.hint; }
+    }
+    if root.part.kind == 4 || root.part.kind == 5: VerticalLayout {
+        spacing: 4px;
+        TickBox {
+            label: root.part.label;
+            checked: root.part.on;
+            enabled: root.part.enabled;
+            reason: root.part.note;
+            toggled => {
+                if (root.part.kind == 4) { CreateBridge.set-path-wait-on(root.path, !root.part.on); }
+                else { CreateBridge.set-nb-on(root.path, !root.part.on); }
+            }
+        }
+        if root.part.note != "": Muted { text: root.part.note; }
+        if root.part.kind == 5 && root.part.on: PillRow {
+            for m in root.part.pills: Pill {
+                label: m.label;
+                chosen: m.selected;
+                picked => { CreateBridge.set-nb-mode(root.path, m.value == "date" ? 1 : 0); }
+            }
+        }
+        if root.part.on: GuardedField {
+            label: root.part.field-label;
+            font-family: Theme.body;
+            text: root.part.text;
+            edited(t) => { CreateBridge.set-path-field(root.path, root.part.id, t); }
+        }
+        if root.part.on && root.part.refusal != "": SelectableNotice { text: root.part.refusal; }
+        if root.part.on && root.part.refusal == "" && root.part.hint != "": Muted { text: root.part.hint; }
+    }
+}
+
+component MenuPicker inherits VerticalLayout {
+    in property <CrPicker> picker;
+    // The kind whose "About" text is open, or -1; the picker's own state.
+    property <int> about: -1;
+    spacing: 8px;
+    RowTitle { text: root.picker.title; }
+    for p in root.picker.people: TickBox {
+        label: p.label;
+        checked: p.ticked;
+        toggled => { CreateBridge.picker-tick(p.id, !p.ticked); }
+    }
+    if root.picker.hint != "": Muted { text: root.picker.hint; }
+    PillRow {
+        for k in root.picker.kinds: HorizontalLayout {
+            spacing: 2px;
+            Pill {
+                label: k.label;
+                chosen: k.chosen;
+                enabled: k.enabled;
+                reason: k.reason;
+                picked => { CreateBridge.picker-choose(k.kind); }
+            }
+            QuietButton {
+                label: "About";
+                spoken: "About " + k.label;
+                clicked => { root.about = root.about == k.kind ? -1 : k.kind; }
+            }
+        }
+    }
+    for k in root.picker.kinds: VerticalLayout {
+        if root.about == k.kind: SelectableText {
+            text: k.info;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+        }
+    }
+    for k in root.picker.kinds: VerticalLayout {
+        if !k.enabled: Muted { text: k.reason; }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        IceButton {
+            label: "Add this path";
+            primary: true;
+            enabled: root.picker.add-enabled;
+            clicked => { CreateBridge.picker-add(); }
+        }
+        IceButton {
+            label: "Cancel";
+            clicked => { CreateBridge.picker-cancel(); }
+        }
+    }
+    if !root.picker.add-enabled: Muted { text: root.picker.add-reason; }
+}
+
+component MenuRefuge inherits Rectangle {
+    in property <CrRefuge> refuge;
+    border-radius: 12px;
+    background: Theme.panel-raised;
+    border-width: 1px;
+    border-color: Theme.line;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        GuardedField {
+            label: "Refuge name";
+            font-family: Theme.body;
+            enabled: CreateBridge.inputs-enabled;
+            text: root.refuge.name;
+            edited(t) => { CreateBridge.set-refuge-name(root.refuge.id, t); }
+        }
+        if root.refuge.name-refusal != "": SelectableNotice { text: root.refuge.name-refusal; }
+        for p[pi] in root.refuge.paths: VerticalLayout {
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 8px;
+                RowTitle {
+                    text: p.row;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                QuietButton {
+                    label: "Edit";
+                    enabled: CreateBridge.inputs-enabled;
+                    clicked => { CreateBridge.open-path-editor(root.refuge.index, pi + 1); }
+                }
+                QuietButton {
+                    label: "Remove";
+                    enabled: CreateBridge.inputs-enabled;
+                    clicked => { CreateBridge.remove-path(p.id); }
+                }
+            }
+            if p.editing: VerticalLayout {
+                spacing: 10px;
+                for part in p.parts: MenuEdPart { part: part; path: p.id; }
+                IceButton {
+                    label: "Done";
+                    clicked => { CreateBridge.close-editor(); }
+                }
+            }
+        }
+        for w in root.refuge.warnings: SelectableNotice { text: w; }
+        if !root.refuge.picker.open: HorizontalLayout {
+            alignment: start;
+            IceButton {
+                label: root.refuge.add-path-label;
+                primary: true;
+                enabled: CreateBridge.inputs-enabled;
+                clicked => { CreateBridge.open-picker(root.refuge.id); }
+            }
+        }
+        if root.refuge.picker.open: MenuPicker { picker: root.refuge.picker; }
+        HorizontalLayout {
+            alignment: start;
+            QuietButton {
+                label: "Remove refuge";
+                spoken: root.refuge.remove-spoken;
+                enabled: CreateBridge.inputs-enabled;
+                clicked => { CreateBridge.remove-refuge(root.refuge.id); }
+            }
+        }
+    }
+}
+
+component MenuBand inherits Rectangle {
+    in property <CrBand> band;
+    border-radius: 16px;
+    background: Theme.panel;
+    border-width: 1px;
+    border-color: Theme.line;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+        SectionTitle { text: root.band.title; }
+        Muted { text: root.band.caption; }
+        for r in root.band.refuges: MenuRefuge { refuge: r; }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            for o in root.band.offers: IceButton {
+                label: o.label;
+                enabled: o.enabled;
+                clicked => { CreateBridge.press-offer(o.index); }
+            }
+            IceButton {
+                label: "Add a refuge here";
+                enabled: root.band.add-enabled;
+                clicked => { CreateBridge.add-refuge(root.band.index); }
+            }
+        }
+    }
+}
+
+component MenuPlane inherits VerticalLayout {
+    StepHead {
+        kicker: CreateBridge.kicker;
+        kicker-spoken: CreateBridge.kicker-spoken;
+        title: CreateBridge.page-title;
+        intro: CreateBridge.page-intro;
+    }
+    VerticalLayout {
+        spacing: 14px;
+        if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
+        for n in CreateBridge.plane-notices: SelectableNotice { text: n; }
+        Muted { text: CreateBridge.axis-above; }
+        for b[bi] in CreateBridge.bands: VerticalLayout {
+            spacing: 14px;
+            MenuBand { band: b; }
+            if bi == 0 && CreateBridge.cap-reason != "": Muted { text: CreateBridge.cap-reason; }
+        }
+        Muted { text: CreateBridge.axis-below; }
+        Muted { text: CreateBridge.w22-warning; }
+    }
+}
+
+// One seed block (S4-7): its title, "Letter" with the pills A to P (the
+// seed's chosen, a taken one disabled with its reason as its description),
+// the help, and the letter table's disclosure once, under the first block.
+component SeedBlock inherits VerticalLayout {
+    in property <CrSeedBlock> block;
+    in property <int> index;
+    spacing: 8px;
+    RowTitle { text: root.block.title; }
+    Muted { text: "Letter"; }
+    PillRow {
+        for c in root.block.choices: Pill {
+            label: c.label;
+            spoken: c.spoken;
+            chosen: c.chosen;
+            enabled: c.enabled && CreateBridge.inputs-enabled;
+            reason: c.enabled ? CreateBridge.inputs-reason : c.reason;
+            picked => { CreateBridge.set-seed-letter(root.index + 1, c.letter); }
+        }
+    }
+    Muted { text: root.block.help; }
+    if root.index == 0: LetterTableDisclosure { }
+}
+
 component Step3 inherits VerticalLayout {
     StepHead {
         kicker: CreateBridge.kicker;
@@ -1007,11 +1552,15 @@ component Step3 inherits VerticalLayout {
     VerticalLayout {
         spacing: 18px;
         if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
+        // Build my own's step 4 (S4-7): the seed blocks first, the key-record
+        // text after the seat blocks.
+        for blk[k] in CreateBridge.seed-blocks: SeedBlock { block: blk; index: k; }
         // The key-record text (hint role; P-12).
-        Muted { text: CreateBridge.key-record-text; }
+        if !CreateBridge.bmo: Muted { text: CreateBridge.key-record-text; }
         for seat[i] in CreateBridge.seats: KeySeatBlock {
             line: seat.block-line;
             path: seat.path;
+            spends: seat.spends;
             see-details: seat.see-details;
             GuardedField {
                 label: seat.key-label;
@@ -1025,6 +1574,7 @@ component Step3 inherits VerticalLayout {
             if seat.key-refusal != "": create-key-refusal := SelectableNotice { text: seat.key-refusal; }
             if seat.key-cleared != "": create-key-cleared := SelectableNotice { text: seat.key-cleared; }
         }
+        if CreateBridge.bmo: Muted { text: CreateBridge.key-record-text; }
         if RoundBridge.mr-running > 0: MrWorking { }
         if CreateBridge.path-state == 0: Muted { text: CreateBridge.path-text; }
         // Another result: its heading and failure lines (step 4's lead is
@@ -1085,7 +1635,18 @@ component MintSummaryCard inherits Rectangle {
         padding: 20px;
         spacing: 12px;
         SectionTitle { text: "What Mint makes"; }
-        RowTitle { text: CreateBridge.summary-preset; }
+        if CreateBridge.summary-preset != "": RowTitle { text: CreateBridge.summary-preset; }
+        for rf in CreateBridge.summary-refuges: VerticalLayout {
+            spacing: 6px;
+            RowTitle { text: rf.name; }
+            for l in rf.rows: Text {
+                text: l;
+                font-family: Theme.body;
+                font-size: Theme.body-min;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+        }
         VerticalLayout {
             spacing: 8px;
             for l in CreateBridge.summary-lines: HorizontalLayout {
@@ -1766,10 +2327,15 @@ export component CreateScreen inherits Rectangle {
                             padding: root.narrow ? 20px : 32px;
                             alignment: start;
                             if CreateBridge.step == 1: Step1 { }
-                            if CreateBridge.step == 2: Step2 { }
-                            if CreateBridge.step == 3: Step3 { }
-                            if CreateBridge.step == 4: Step4 { }
-                            if CreateBridge.step == 5: Step5 { }
+                            if CreateBridge.step == 2 && !CreateBridge.bmo: Step2 { }
+                            if CreateBridge.step == 2 && CreateBridge.bmo: MenuPeople { }
+                            if CreateBridge.step == 3 && !CreateBridge.bmo: Step3 { }
+                            if CreateBridge.step == 3 && CreateBridge.bmo: MenuPlane { }
+                            if CreateBridge.step == 4 && !CreateBridge.bmo: Step4 { }
+                            if CreateBridge.step == 4 && CreateBridge.bmo: Step3 { }
+                            if CreateBridge.step == 5 && !CreateBridge.bmo: Step5 { }
+                            if CreateBridge.step == 5 && CreateBridge.bmo: Step4 { }
+                            if CreateBridge.step == 6 && CreateBridge.bmo: Step5 { }
                         }
                     }
                 }

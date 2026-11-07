@@ -12,6 +12,8 @@ pub struct MintSummary {
     pub title: String,
     /// Its spending lines, with their dots.
     pub lines: Vec<CardLine>,
+    /// A Build my own card's refuges, each with its spending-path rows.
+    pub refuges: Vec<RefugeSummary>,
     /// One row per seat.
     pub rows: Vec<SummaryRow>,
     /// One line per Heir row.
@@ -21,6 +23,15 @@ pub struct MintSummary {
     pub kits: String,
     /// What "Copy" puts on the clipboard.
     pub copy_text: String,
+}
+
+/// One refuge of a Build my own summary.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RefugeSummary {
+    /// The refuge's name.
+    pub name: String,
+    /// One row per spending path.
+    pub rows: Vec<String>,
 }
 
 /// One seat's row: Seat, Seed, Held by, Key record.
@@ -74,12 +85,18 @@ pub fn key_record_cell(record: Option<&str>) -> (String, KeyKind) {
     (KEY_ENTERED.to_owned(), KeyKind::Entered)
 }
 
-/// Item 4's sentence for `k` kits ("1 kit" when `k` is 1).
-pub fn kits_sentence(k: usize) -> String {
+/// Item 4's sentence for `k` kits ("1 kit" when `k` is 1); Build my own's
+/// reads "one kit per role" (S4-9).
+pub fn kits_sentence(k: usize, bmo: bool) -> String {
     let n = if k == 1 {
         "1 kit".to_owned()
     } else {
         format!("{k} kits")
     };
-    fill(SUMMARY_KITS, &[("<k> kits", &n)])
+    let text = if bmo {
+        crate::create::menu::mint::SUMMARY_KITS
+    } else {
+        SUMMARY_KITS
+    };
+    fill(text, &[("<k> kits", &n)])
 }

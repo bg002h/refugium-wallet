@@ -6,8 +6,8 @@ Reads (paths from environment, no literal docs paths here):
 Usage: plan-w14s2-s4-check.py [--want-post-edits]   exit 0 = all ok, 1 = a failure line printed.
 
 Checks: (1) the plan's row index equals S4-12's new tests plus the s4p_ rows, none twice;
-(2) the plan's group list names the 12 existing tests of S4-12 (by test name) and the
-S4-12 existing table is 12 rows; (3) every FILTER line names only index rows of its group
+(2) the plan's group list names the 8 existing tests of S4-12 (by test name) and the
+S4-12 existing table is 8 rows; (3) every FILTER line names only index rows of its group
 and the union of all FILTERs is the index; (4) the coverage TSV: every spec unit of S4-1..S4-10
 has a line, each quote occurs on the line, each row is an index row, `existing:` of S4-12's
 table or `NOT:<owner>`; (5) every s4-spec-* FOLLOWUPS entry has a disposition in the plan;
@@ -53,12 +53,12 @@ if "%d view rows, %d gui rows" % (nview, ngui) not in plan: fail("plan prose cou
 
 # 2. existing tests
 ex_rows = re.findall(r"^\| (refugium-view|mr-gui) (\w+::\w+) \|", s412, re.M)
-if len(ex_rows) != 12: fail("S4-12 existing table has %d rows, not 12" % len(ex_rows))
+if len(ex_rows) != 8: fail("S4-12 existing table has %d rows, not 8" % len(ex_rows))
 for crate, name in ex_rows:
     fn = name.split("::")[1]
     if "`%s::%s`" % (name.split("::")[0], fn) not in plan and "`%s`" % fn not in plan:
         fail("existing test not named in the plan: " + name)
-ok("12 existing tests named in the plan")
+ok("8 existing tests named in the plan")
 
 # 3. filters
 filt = {}
@@ -75,7 +75,7 @@ else: ok("%d FILTER lines cover the %d rows" % (len(filt), len(idx)))
 
 # 4. coverage
 units = []
-for i in range(59, 729):
+for i in range(59, 738):
     l = SL[i]
     if not l.strip() or l.startswith("#") or re.match(r"^\|[-| ]+\|$", l): continue
     new = re.match(r"^(\s*)(- |\* |\d+\. |\| )", l) or i == 59 or not SL[i-1].strip() or SL[i-1].startswith("#")

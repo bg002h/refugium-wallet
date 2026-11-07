@@ -13,7 +13,9 @@ use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
-use refugium_node::node::{Node, SystemClock};
+use refugium_node::node::{Clock, Node, SystemClock};
+use refugium_view::create::menu::path::{self, EditorPart, Field, NbMode, PathId, PathKind, Unit};
+use refugium_view::create::menu::{Band, Offer, RefugeId};
 use refugium_view::create::warnings::WarningLine;
 use refugium_view::create::{
     self, Consent, CreateApi, CreateModel, Disclosure, HeirCard, Level, MintCall, MintDone,
@@ -27,9 +29,10 @@ use crate::node_screen::NodeHandle;
 use crate::round_fields::panel_view;
 use crate::ui::RoundBridge;
 use crate::ui::{
-    AppWindow, CrCardLine, CrChoice, CrConsent, CrFirstWord, CrGlanceRow, CrKit, CrLetter,
-    CrPreset, CrRail, CrRow, CrSeat, CrSeedChoice, CrSummaryRow, CrTile, CrWarning, CreateBridge,
-    PanelView,
+    AppWindow, CrBand, CrCardLine, CrChoice, CrConsent, CrEdPart, CrFirstWord, CrGlanceRow, CrKit,
+    CrLetter, CrOffer, CrPathRow, CrPerson, CrPickKind, CrPickPerson, CrPicker, CrPreset, CrRail,
+    CrRefuge, CrRow, CrSeat, CrSeedBlock, CrSeedChoice, CrSummaryRefuge, CrSummaryRow, CrTile,
+    CrWarning, CreateBridge, PanelView,
 };
 use crate::{diag, worker};
 
@@ -59,7 +62,10 @@ struct Ctl {
     path_tx: Sender<PathDone>,
     path_rx: Receiver<PathDone>,
     rows: Rc<VecModel<CrRow>>,
+    people: Rc<VecModel<CrPerson>>,
+    bands: Rc<VecModel<CrBand>>,
     seats: Rc<VecModel<CrSeat>>,
+    seed_blocks: Rc<VecModel<CrSeedBlock>>,
     drawn: Shownd,
 }
 
@@ -90,7 +96,10 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     let (mint_tx, mint_rx) = channel();
     let (path_tx, path_rx) = channel();
     let rows = Rc::new(VecModel::default());
+    let people = Rc::new(VecModel::default());
+    let bands = Rc::new(VecModel::default());
     let seats = Rc::new(VecModel::default());
+    let seed_blocks = Rc::new(VecModel::default());
     let ctl: Shared = Rc::new(RefCell::new(Ctl {
         model: CreateModel::new(),
         node: node.clone(),
@@ -106,13 +115,23 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         path_tx,
         path_rx,
         rows: rows.clone(),
+        people: people.clone(),
+        bands: bands.clone(),
         seats: seats.clone(),
+        seed_blocks: seed_blocks.clone(),
         drawn: Shownd::default(),
     }));
     let b = app.global::<CreateBridge>();
     b.set_rows(ModelRc::from(rows));
+    b.set_people(ModelRc::from(people));
+    b.set_bands(ModelRc::from(bands));
     b.set_seats(ModelRc::from(seats));
+    b.set_seed_blocks(ModelRc::from(seed_blocks));
     set_texts(&b);
+    b.set_axis_above(create::menu::AXIS_ABOVE.into());
+    b.set_axis_below(create::menu::AXIS_BELOW.into());
+    b.set_w22_warning(create::menu::W22_WARNING.into());
+    wire_plane(app, &ctl);
 
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_set_advanced(move |a| {
@@ -130,7 +149,11 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
             redraw(&w, &c);
             return;
         }
-        c.borrow_mut().model.choose_preset(&p);
+        if p.as_str() == create::menu::BMO_CARD {
+            c.borrow_mut().model.choose_build_my_own();
+        } else {
+            c.borrow_mut().model.choose_preset(&p);
+        }
         redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
@@ -209,6 +232,63 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         }
         if let (Some(id), Some(mode)) = (row_id(id), heir_card(&mode)) {
             c.borrow_mut().model.set_heir_card(id, mode);
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_add_person(move || {
+        if !editable(&c) {
+            redraw(&w, &c);
+            return -1;
+        }
+        let id = c.borrow_mut().model.add_person();
+        redraw(&w, &c);
+        i32::try_from(id.0).unwrap_or(i32::MAX)
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_remove_person(move |id| {
+        if !editable(&c) {
+            redraw(&w, &c);
+            return;
+        }
+        if let Some(id) = row_id(id) {
+            c.borrow_mut().model.remove_person(id);
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_tick_role(move |id, role, on| {
+        if !editable(&c) {
+            redraw(&w, &c);
+            return;
+        }
+        let role = usize::try_from(role)
+            .ok()
+            .and_then(|i| Role::ALL.get(i).copied());
+        if let (Some(id), Some(role)) = (row_id(id), role) {
+            c.borrow_mut().model.tick_role(id, role, on);
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_person_name(move |id, name| {
+        if !editable(&c) {
+            redraw(&w, &c);
+            return;
+        }
+        if let Some(id) = row_id(id) {
+            c.borrow_mut().model.set_person_name(id, &name);
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_person_heir_card(move |id, mode| {
+        if !editable(&c) {
+            redraw(&w, &c);
+            return;
+        }
+        if let (Some(id), Some(mode)) = (row_id(id), heir_card(&mode)) {
+            c.borrow_mut().model.set_person_heir_card(id, mode);
         }
         redraw(&w, &c);
     });
@@ -501,6 +581,7 @@ fn start_mint(app: &AppWindow, c: &Shared, consent: Option<Consent>) {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
         let model = &mut ctl.model;
+        model.set_now(SystemClock.now());
         ctl.node.with(|n, _| match consent {
             Some(k) => model.begin_consent(k, n),
             None => model.begin_mint(n).map(Some),
@@ -636,6 +717,9 @@ fn strings<S: AsRef<str>>(v: &[S]) -> ModelRc<SharedString> {
 /// The texts set once.
 fn set_texts(b: &CreateBridge) {
     b.set_tip_note(create::TIP_NOTE.into());
+    b.set_people_instruction(create::menu::BMO_PEOPLE_INSTRUCTION.into());
+    b.set_roles_label(create::menu::ROLES_LABEL.into());
+    b.set_add_person_label(create::menu::ADD_PERSON.into());
     b.set_steps_reason(create::STEPS_6_TO_9_REASON.into());
     b.set_rail_note(create::RAIL_NOTE.into());
     b.set_key_record_text(create::KEY_RECORD_TEXT.into());
@@ -734,6 +818,527 @@ fn strings_of(v: Vec<String>) -> ModelRc<SharedString> {
     ModelRc::new(VecModel::from(v))
 }
 
+fn id_i32(n: u32) -> i32 {
+    i32::try_from(n).unwrap_or(i32::MAX)
+}
+
+fn pills(items: &[(&str, &str, bool)]) -> ModelRc<CrChoice> {
+    let v: Vec<CrChoice> = items
+        .iter()
+        .map(|(l, v, s)| CrChoice {
+            label: (*l).into(),
+            value: (*v).into(),
+            selected: *s,
+        })
+        .collect();
+    ModelRc::new(VecModel::from(v))
+}
+
+/// A path's editor parts, in the model's order (S4-5 "The path editor").
+fn editor_parts(model: &CreateModel, p: PathId) -> Vec<CrEdPart> {
+    let decaying = model.path_kind(p) == Some(PathKind::Decaying);
+    let field = |f: Field| {
+        (
+            model.field_text(p, f),
+            model.field_refusal(p, f),
+            model.field_hint(p, f),
+        )
+    };
+    let mut v = Vec::new();
+    for part in model.editor_parts(p) {
+        let base = CrEdPart::default();
+        match part {
+            EditorPart::People => v.push(CrEdPart {
+                kind: 0,
+                label: model.editor_people_line(p).into(),
+                hint: path::EDITOR_PEOPLE_HINT.into(),
+                ..base
+            }),
+            EditorPart::Keys => {
+                let (lo, hi) = model.keys_range(p).unwrap_or((1, 1));
+                if decaying {
+                    v.push(CrEdPart {
+                        kind: 1,
+                        id: 0,
+                        label: "Keys needed at first".into(),
+                        number: id_i32(model.path_keys(p)),
+                        lo: id_i32(lo),
+                        hi: id_i32(hi),
+                        ..base.clone()
+                    });
+                    let (lo, hi) = model.keys_after_range(p).unwrap_or((1, 1));
+                    v.push(CrEdPart {
+                        kind: 1,
+                        id: 1,
+                        label: "Keys needed after the wait".into(),
+                        number: id_i32(model.path_keys_after(p)),
+                        lo: id_i32(lo),
+                        hi: id_i32(hi),
+                        ..base
+                    });
+                } else {
+                    v.push(CrEdPart {
+                        kind: 1,
+                        id: 0,
+                        label: "Keys needed".into(),
+                        number: id_i32(model.path_keys(p)),
+                        lo: id_i32(lo),
+                        hi: id_i32(hi),
+                        ..base
+                    });
+                }
+            }
+            EditorPart::Units => {
+                let days = model.path_unit(p) == Unit::Days;
+                v.push(CrEdPart {
+                    kind: 2,
+                    label: "Waits counted in".into(),
+                    pills: pills(&[("Blocks", "blocks", !days), ("Days", "days", days)]),
+                    ..base
+                });
+            }
+            EditorPart::DecayWait => {
+                let (text, refusal, hint) = field(Field::DecayWait);
+                v.push(CrEdPart {
+                    kind: 3,
+                    id: 0,
+                    label: "Wait before fewer keys are needed".into(),
+                    text: text.into(),
+                    refusal: refusal.unwrap_or_default().into(),
+                    hint: hint.unwrap_or_default().into(),
+                    ..base
+                });
+            }
+            EditorPart::Wait => {
+                let (text, refusal, hint) = field(Field::Wait);
+                v.push(CrEdPart {
+                    kind: 4,
+                    id: 1,
+                    label: "Wait after each deposit".into(),
+                    field_label: "Wait after each deposit (number)".into(),
+                    on: model.wait_on(p),
+                    enabled: true,
+                    text: text.into(),
+                    refusal: refusal.unwrap_or_default().into(),
+                    hint: hint.unwrap_or_default().into(),
+                    ..base
+                });
+            }
+            EditorPart::NotBefore => {
+                let (text, refusal, hint) = field(Field::NotBefore);
+                let date = model.nb_mode(p) == NbMode::Date;
+                v.push(CrEdPart {
+                    kind: 5,
+                    id: 2,
+                    label: "Not before".into(),
+                    field_label: if date {
+                        "Not before (date)".into()
+                    } else {
+                        "Not before (number)".into()
+                    },
+                    on: model.nb_on(p),
+                    enabled: !model.nb_locked(p),
+                    note: if model.nb_locked(p) {
+                        path::NB_LOCKED_HINT.into()
+                    } else {
+                        SharedString::default()
+                    },
+                    pills: pills(&[
+                        ("Blocks after Mint", "blocks", !date),
+                        ("Date (UTC)", "date", date),
+                    ]),
+                    text: text.into(),
+                    refusal: refusal.unwrap_or_default().into(),
+                    hint: hint.unwrap_or_default().into(),
+                    ..base
+                });
+            }
+        }
+    }
+    v
+}
+
+/// The person picker of a refuge (S4-5), closed unless it is open here.
+fn picker_of(model: &CreateModel, r: RefugeId) -> CrPicker {
+    if model.picker_refuge() != Some(r) {
+        return CrPicker::default();
+    }
+    let ticked = model.picker_ticked();
+    let chosen = model.picker_chosen();
+    let people: Vec<CrPickPerson> = model
+        .picker_people()
+        .into_iter()
+        .map(|id| CrPickPerson {
+            id: id_i32(id.0),
+            label: model.person_title(id).into(),
+            ticked: ticked.contains(&id),
+        })
+        .collect();
+    let kinds: Vec<CrPickKind> = PathKind::ALL
+        .iter()
+        .enumerate()
+        .map(|(i, k)| {
+            let why = model.picker_pill_reason(*k);
+            CrPickKind {
+                kind: id_i32(u32::try_from(i).unwrap_or(0)),
+                label: k.label().into(),
+                chosen: chosen == Some(*k),
+                enabled: why.is_none(),
+                reason: why.unwrap_or_default().into(),
+                info: k.info().into(),
+            }
+        })
+        .collect();
+    CrPicker {
+        open: true,
+        title: path::PICKER_TITLE.into(),
+        people: ModelRc::new(VecModel::from(people)),
+        hint: model.picker_hint().unwrap_or_default().into(),
+        kinds: ModelRc::new(VecModel::from(kinds)),
+        add_enabled: model.picker_add_enabled(),
+        add_reason: model.picker_add_reason().unwrap_or_default().into(),
+    }
+}
+
+/// Step 3's bands for Build my own (S4-4).
+fn bands(model: &CreateModel) -> Vec<CrBand> {
+    let order = model.refuges();
+    let editing = model.editor_open();
+    Band::ALL
+        .iter()
+        .enumerate()
+        .map(|(bi, band)| {
+            let offers: Vec<CrOffer> = Offer::ALL
+                .iter()
+                .enumerate()
+                .filter(|(_, o)| band.offers().contains(o))
+                .map(|(i, o)| CrOffer {
+                    index: id_i32(u32::try_from(i).unwrap_or(0)),
+                    label: model.offer_label(*o).unwrap_or_default().into(),
+                    enabled: model.offer_enabled(*o),
+                })
+                .collect();
+            let refuges: Vec<CrRefuge> = model
+                .band_refuges(*band)
+                .into_iter()
+                .map(|r| {
+                    let paths: Vec<CrPathRow> = model
+                        .paths(r)
+                        .into_iter()
+                        .map(|p| CrPathRow {
+                            id: id_i32(p.0),
+                            row: model.path_row(p).into(),
+                            editing: editing == Some(p),
+                            parts: ModelRc::new(VecModel::from(if editing == Some(p) {
+                                editor_parts(model, p)
+                            } else {
+                                Vec::new()
+                            })),
+                        })
+                        .collect();
+                    CrRefuge {
+                        id: id_i32(r.0),
+                        index: id_i32(
+                            u32::try_from(order.iter().position(|x| *x == r).map_or(0, |i| i + 1))
+                                .unwrap_or(0),
+                        ),
+                        name: model.refuge_name(r).into(),
+                        name_refusal: model.refuge_name_refusal(r).unwrap_or_default().into(),
+                        paths: ModelRc::new(VecModel::from(paths)),
+                        warnings: strings_of(model.refuge_warnings(r)),
+                        add_path_label: model.add_path_label(r).into(),
+                        remove_spoken: model.remove_refuge_spoken(r).into(),
+                        picker: picker_of(model, r),
+                    }
+                })
+                .collect();
+            CrBand {
+                index: id_i32(u32::try_from(bi).unwrap_or(0)),
+                title: band.title().into(),
+                caption: band.caption().into(),
+                offers: ModelRc::new(VecModel::from(offers)),
+                refuges: ModelRc::new(VecModel::from(refuges)),
+                add_enabled: model.add_refuge_enabled(),
+            }
+        })
+        .collect()
+}
+
+/// Run `f` on the model when the inputs are editable, then redraw.
+fn act(w: &slint::Weak<AppWindow>, c: &Shared, f: impl FnOnce(&mut CreateModel)) {
+    if editable(c) {
+        f(&mut c.borrow_mut().model);
+    }
+    redraw(w, c);
+}
+
+fn refuge_id(n: i32) -> RefugeId {
+    RefugeId(u32::try_from(n).unwrap_or(u32::MAX))
+}
+
+fn path_id(n: i32) -> PathId {
+    PathId(u32::try_from(n).unwrap_or(u32::MAX))
+}
+
+/// The bridge's step 3 callbacks for Build my own.
+fn wire_plane(app: &AppWindow, ctl: &Shared) {
+    let b = app.global::<CreateBridge>();
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_press_offer(move |i| {
+        act(&w, &c, |m| {
+            if let Some(o) = usize::try_from(i).ok().and_then(|i| Offer::ALL.get(i)) {
+                m.offer_press(*o);
+            }
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_add_refuge(move |i| {
+        act(&w, &c, |m| {
+            if let Some(band) = usize::try_from(i).ok().and_then(|i| Band::ALL.get(i)) {
+                m.add_refuge(*band);
+            }
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_refuge_name(move |id, t| act(&w, &c, |m| m.set_refuge_name(refuge_id(id), &t)));
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_open_picker(move |id| act(&w, &c, |m| m.open_picker(refuge_id(id))));
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_picker_tick(move |id, on| {
+        act(&w, &c, |m| {
+            if let Some(id) = row_id(id) {
+                m.picker_tick(id, on);
+            }
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_picker_choose(move |k| {
+        act(&w, &c, |m| {
+            if let Some(k) = usize::try_from(k).ok().and_then(|k| PathKind::ALL.get(k)) {
+                m.picker_choose(*k);
+            }
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_picker_add(move || {
+        act(&w, &c, |m| {
+            m.picker_add();
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_picker_cancel(move || act(&w, &c, CreateModel::picker_cancel));
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_open_path_editor(move |k, j| {
+        act(&w, &c, |m| {
+            let path = usize::try_from(k - 1)
+                .ok()
+                .and_then(|k| m.refuges().get(k).copied())
+                .and_then(|r| {
+                    m.paths(r)
+                        .get(usize::try_from(j - 1).unwrap_or(usize::MAX))
+                        .copied()
+                });
+            if let Some(p) = path {
+                m.open_editor(p);
+            }
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_seed_letter(move |k, l| {
+        act(&w, &c, |m| {
+            let seed = usize::try_from(k - 1)
+                .ok()
+                .and_then(|k| m.build_seeds().get(k).copied());
+            if let (Some(s), Some(l)) = (seed, l.chars().next()) {
+                m.set_seed_letter(s, l);
+            }
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_close_editor(move || act(&w, &c, CreateModel::close_editor));
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_remove_path(move |p| act(&w, &c, |m| m.remove_path(path_id(p))));
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_remove_refuge(move |r| act(&w, &c, |m| m.remove_refuge(refuge_id(r))));
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_path_keys(move |p, after, k| {
+        act(&w, &c, |m| {
+            let k = u32::try_from(k).unwrap_or(0);
+            match after {
+                0 => m.set_path_keys(path_id(p), k),
+                1 => m.set_path_keys_after(path_id(p), k),
+                _ => {}
+            }
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_path_unit(move |p, u| {
+        act(&w, &c, |m| match u {
+            0 => m.set_path_unit(path_id(p), Unit::Blocks),
+            1 => m.set_path_unit(path_id(p), Unit::Days),
+            _ => {}
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_path_field(move |p, f, t| {
+        act(&w, &c, |m| {
+            let f = match f {
+                0 => Field::DecayWait,
+                1 => Field::Wait,
+                2 => Field::NotBefore,
+                _ => return,
+            };
+            m.set_field(path_id(p), f, &t);
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_path_wait_on(move |p, on| act(&w, &c, |m| m.set_wait_on(path_id(p), on)));
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_nb_on(move |p, on| act(&w, &c, |m| m.set_nb_on(path_id(p), on)));
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_nb_mode(move |p, mode| {
+        act(&w, &c, |m| match mode {
+            0 => m.set_nb_mode(path_id(p), NbMode::Blocks),
+            1 => m.set_nb_mode(path_id(p), NbMode::Date),
+            _ => {}
+        });
+    });
+}
+
+/// Build my own's step 2 rows (S4-3).
+fn people_rows(model: &CreateModel) -> Vec<CrPerson> {
+    model
+        .people()
+        .into_iter()
+        .map(|id| {
+            let ticked = model.person_roles(id);
+            let roles: Vec<CrChoice> = Role::ALL
+                .iter()
+                .map(|r| CrChoice {
+                    label: r.label().into(),
+                    value: r.name().into(),
+                    selected: ticked.contains(r),
+                })
+                .collect();
+            let title = model.person_title(id);
+            let card = model.person_heir_card(id);
+            let modes: Vec<CrChoice> = model
+                .person_heir_pills(id)
+                .into_iter()
+                .map(|p| CrChoice {
+                    label: p.label.into(),
+                    value: match p.card {
+                        HeirCard::Sealed => "sealed".to_owned(),
+                        HeirCard::Open => "open".to_owned(),
+                        HeirCard::Executor(h) => format!("executor:{}", h.map_or(0, |h| h.0)),
+                    }
+                    .into(),
+                    selected: p.card == card,
+                })
+                .collect();
+            let mode_line = match card {
+                HeirCard::Sealed => create::SEALED_LINE.to_owned(),
+                HeirCard::Open => create::OPEN_LINE.to_owned(),
+                HeirCard::Executor(Some(h)) if model.people().contains(&h) => fill(
+                    create::EXECUTOR_LINE,
+                    &[("<that row's title>", &model.person_title(h))],
+                ),
+                HeirCard::Executor(_) => String::new(),
+            };
+            CrPerson {
+                id: i32::try_from(id.0).unwrap_or(i32::MAX),
+                remove_spoken: fill(create::REMOVE_SPOKEN, &[("<row title>", &title)]).into(),
+                title: title.into(),
+                roles: ModelRc::new(VecModel::from(roles)),
+                name: model.person_name(id).into(),
+                notices: strings_of(model.person_notices(id)),
+                is_heir: ticked.contains(&Role::Heir),
+                modes: ModelRc::new(VecModel::from(modes)),
+                mode_line: mode_line.into(),
+            }
+        })
+        .collect()
+}
+
+/// `old`, synced to `new`'s rows with `inner` keeping each kept row's own
+/// models, when it is a `VecModel`; else `new`.
+fn keep_with<T: Clone + PartialEq + 'static>(
+    old: &ModelRc<T>,
+    new: &ModelRc<T>,
+    inner: impl Fn(&T, T) -> T,
+) -> ModelRc<T> {
+    match old.as_any().downcast_ref::<VecModel<T>>() {
+        Some(v) => {
+            let want = new
+                .iter()
+                .enumerate()
+                .map(|(i, w)| match v.row_data(i) {
+                    Some(o) => inner(&o, w),
+                    None => w,
+                })
+                .collect();
+            sync(v, want);
+            old.clone()
+        }
+        None => new.clone(),
+    }
+}
+
+/// Step 3's bands, synced in place as `sync_people` does step 2's rows: a
+/// refuge or path that keeps its id keeps its nested models, so the field
+/// the holder types in stays the same element and keeps the focus.
+fn sync_bands(m: &VecModel<CrBand>, want: Vec<CrBand>) {
+    let path = |o: &CrPathRow, mut w: CrPathRow| {
+        if o.id == w.id {
+            w.parts = keep_with(&o.parts, &w.parts, |o, mut w| {
+                if o.kind == w.kind && o.id == w.id {
+                    w.pills = keep(&o.pills, &w.pills);
+                }
+                w
+            });
+        }
+        w
+    };
+    let refuge = |o: &CrRefuge, mut w: CrRefuge| {
+        if o.id == w.id {
+            w.paths = keep_with(&o.paths, &w.paths, path);
+            w.warnings = keep(&o.warnings, &w.warnings);
+            w.picker.people = keep(&o.picker.people, &w.picker.people);
+            w.picker.kinds = keep(&o.picker.kinds, &w.picker.kinds);
+        }
+        w
+    };
+    let want = want
+        .into_iter()
+        .enumerate()
+        .map(|(i, mut w)| {
+            if let Some(old) = m.row_data(i) {
+                w.offers = keep(&old.offers, &w.offers);
+                w.refuges = keep_with(&old.refuges, &w.refuges, refuge);
+            }
+            w
+        })
+        .collect();
+    sync(m, want);
+}
+
+/// Step 2's people rows, synced in place as `sync_rows` does the presets'.
+fn sync_people(m: &VecModel<CrPerson>, want: Vec<CrPerson>) {
+    let want = want
+        .into_iter()
+        .enumerate()
+        .map(|(i, mut w)| {
+            if let Some(old) = m.row_data(i).filter(|o| o.id == w.id) {
+                w.roles = keep(&old.roles, &w.roles);
+                w.modes = keep(&old.modes, &w.modes);
+                w.notices = keep(&old.notices, &w.notices);
+            }
+            w
+        })
+        .collect();
+    sync(m, want);
+}
+
 fn rows(model: &CreateModel) -> Vec<CrRow> {
     let helpers: Vec<RowId> = model
         .participants()
@@ -828,7 +1433,9 @@ fn seats(model: &CreateModel, node: &Node) -> Vec<CrSeat> {
                 name: create::seats::seat_name(preset, s)
                     .unwrap_or_default()
                     .into(),
-                spends: create::seats::seat_spends(preset, s, dating)
+                spends: block
+                    .and_then(|b| b.spends.clone())
+                    .or_else(|| create::seats::seat_spends(preset, s, dating))
                     .unwrap_or_default()
                     .into(),
                 choices: ModelRc::new(VecModel::from(
@@ -862,6 +1469,55 @@ fn seats(model: &CreateModel, node: &Node) -> Vec<CrSeat> {
         .collect()
 }
 
+/// Build my own's step 4 seed blocks (S4-7): a title, the pills A to P (the
+/// letter alone, a taken one disabled with its refusal as its reason) and
+/// the help. Empty for a preset.
+fn seed_blocks(model: &CreateModel) -> Vec<CrSeedBlock> {
+    if model.entry() != create::Entry::BuildMyOwn {
+        return Vec::new();
+    }
+    let help = model.seed_letter_help();
+    model
+        .build_seeds()
+        .into_iter()
+        .map(|s| CrSeedBlock {
+            title: model.seed_title(s).into(),
+            choices: ModelRc::new(VecModel::from(
+                create::menu::seeds::LETTERS
+                    .into_iter()
+                    .map(|l| {
+                        let why = model.seed_letter_refusal(s, l);
+                        CrSeedChoice {
+                            letter: l.to_string().into(),
+                            label: l.to_string().into(),
+                            spoken: SharedString::new(),
+                            chosen: model.seed_letter(s) == Some(l),
+                            enabled: why.is_none(),
+                            reason: why.unwrap_or_default().into(),
+                        }
+                    })
+                    .collect::<Vec<_>>(),
+            )),
+            help: help.into(),
+        })
+        .collect()
+}
+
+/// The seed blocks, synced in place so a pressed pill keeps the focus.
+fn sync_seed_blocks(m: &VecModel<CrSeedBlock>, want: Vec<CrSeedBlock>) {
+    let want = want
+        .into_iter()
+        .enumerate()
+        .map(|(i, mut w)| {
+            if let Some(old) = m.row_data(i) {
+                w.choices = keep(&old.choices, &w.choices);
+            }
+            w
+        })
+        .collect();
+    sync(m, want);
+}
+
 /// Step 2's seats, synced in place as the rows are: a seat keeps its seed
 /// pills' model, so a pressed pill keeps the focus (walk1 M-1).
 fn sync_seats(m: &VecModel<CrSeat>, want: Vec<CrSeat>) {
@@ -883,6 +1539,8 @@ fn sync_seats(m: &VecModel<CrSeat>, want: Vec<CrSeat>) {
 fn refresh(app: &AppWindow, c: &Shared) {
     let mut guard = c.borrow_mut();
     let ctl = &mut *guard;
+    // A session that crosses 00:00 UTC judges dates against the new day.
+    ctl.model.set_now(SystemClock.now());
     let b = app.global::<CreateBridge>();
     let m = &ctl.model;
     let drawn = &mut ctl.drawn;
@@ -907,8 +1565,8 @@ fn refresh(app: &AppWindow, c: &Shared) {
         b.set_rail(ModelRc::new(VecModel::from(rail)));
         b.set_step(i32::from(m.current_step()));
         let n = m.current_step();
-        b.set_kicker(create::kicker(n).into());
-        b.set_kicker_spoken(create::kicker_spoken(n).into());
+        b.set_kicker(m.kicker(n).into());
+        b.set_kicker_spoken(m.kicker_spoken(n).into());
         b.set_page_title(m.page_title(n).into());
         b.set_page_intro(m.page_intro(n).into());
         // The action bar (§8.3, D24-E21).
@@ -936,9 +1594,9 @@ fn refresh(app: &AppWindow, c: &Shared) {
         b.set_inputs_reason(inputs.reason.unwrap_or_default().into());
         // Step 1's cards, dated from the session tip (R-9).
         let presets: Vec<CrPreset> = m
-            .preset_cards(create::cards::dating(node))
+            .step1_cards(create::cards::dating(node))
             .into_iter()
-            .map(|(c, selected)| CrPreset {
+            .map(|c| CrPreset {
                 name: c.name.into(),
                 title: c.title.into(),
                 blurb: c.blurb.into(),
@@ -953,7 +1611,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
                 )),
                 heir_note: c.heir_note.unwrap_or_default().into(),
                 spoken: c.spoken.into(),
-                selected,
+                selected: c.selected,
             })
             .collect();
         b.set_presets(ModelRc::new(VecModel::from(presets)));
@@ -970,7 +1628,13 @@ fn refresh(app: &AppWindow, c: &Shared) {
             .collect();
         b.set_slot_tables(ModelRc::new(VecModel::from(slots)));
         sync_rows(&ctl.rows, rows(m));
+        b.set_bmo(m.entry() == create::Entry::BuildMyOwn);
+        sync_people(&ctl.people, people_rows(m));
+        sync_bands(&ctl.bands, bands(m));
+        b.set_plane_notices(strings_of(m.plane_notices()));
+        b.set_cap_reason(m.refuge_cap_reason().unwrap_or_default().into());
         sync_seats(&ctl.seats, seats(m, node));
+        sync_seed_blocks(&ctl.seed_blocks, seed_blocks(m));
         // Step 2: the cleared-keys notice and the glance card (D24-E23).
         b.set_cleared_notice(m.cleared_notice().unwrap_or_default().into());
         let glance = m.glance(create::cards::dating(node));
@@ -1082,6 +1746,15 @@ fn refresh(app: &AppWindow, c: &Shared) {
             })
             .collect();
         b.set_summary_lines(ModelRc::new(VecModel::from(lines)));
+        let refuges: Vec<CrSummaryRefuge> = summary
+            .refuges
+            .into_iter()
+            .map(|rf| CrSummaryRefuge {
+                name: rf.name.into(),
+                rows: strings_of(rf.rows),
+            })
+            .collect();
+        b.set_summary_refuges(ModelRc::new(VecModel::from(refuges)));
         let rows: Vec<CrSummaryRow> = summary
             .rows
             .into_iter()

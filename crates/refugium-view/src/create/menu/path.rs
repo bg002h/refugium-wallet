@@ -1,0 +1,678 @@
+//! Build my own's spending paths (S4-5): the five types, their defaults, the
+//! editor's fields and their refusals, and the path's summary.
+
+use crate::create::RowId;
+use crate::dashboard::format::wait_text;
+use crate::wizard::texts::fill;
+
+/// Δ, one epoch, in blocks: fixed, with no field (U18).
+pub const DELTA_BLOCKS: u32 = 52_560;
+
+/// The last day a date lock may name: 2038-01-19, as days since 1970-01-01.
+pub const LAST_DATE_DAYS: i64 = 24_855;
+
+/// The longest "Not before" in blocks after Mint: ten Δ.
+pub const NB_MAX_BLOCKS: u64 = 525_600;
+
+/// The picker's title (S4-5).
+pub const PICKER_TITLE: &str = "Who can sign this path?";
+
+/// The picker's hint while a row holds only the Executor role (S4-5).
+pub const PICKER_EXECUTOR_HINT: &str =
+    "A person who is only an executor keeps no seed, so they are not listed.";
+
+/// Why "Add this path" is disabled (S4-5).
+pub const PICKER_ADD_REASON: &str = "Tick who signs, then pick a kind of path.";
+
+/// The editor's note under "People:" (S4-5).
+pub const EDITOR_PEOPLE_HINT: &str = "To change who signs, remove this path and add it again.";
+
+/// The hint under a Secondary heir's always-ticked Not before (S4-5).
+pub const NB_LOCKED_HINT: &str = "A secondary heir's path always has a Not before.";
+
+const WAIT_HINT_DAYS: &str =
+    "Bitcoin counts a wait in days in steps of 512 seconds, so up to 388 days.";
+const NB_DATE_HINT: &str =
+    "Bitcoin's date locks end at 2038-01-19. Block heights have no such limit.";
+const WAIT_BLOCKS_REFUSAL: &str = "Enter a whole number of blocks from 1 to 65,535.";
+const WAIT_DAYS_REFUSAL: &str = "Enter a whole number of days from 1 to 388.";
+const NB_BLOCKS_REFUSAL: &str = "Enter a whole number of blocks from 1 to 525,600.";
+const NB_BLOCKS_REFUSAL_SECONDARY: &str = "Enter a whole number of blocks from 65,535 to 525,600: a secondary heir's date is at least 65,535 blocks after Mint.";
+const NB_DATE_REFUSAL: &str =
+    "Enter a date as YYYY-MM-DD, after today and no later than 2038-01-19.";
+const NB_DATE_REFUSAL_SECONDARY: &str = "Enter a date as YYYY-MM-DD, from <today + 457 days> to 2038-01-19: a secondary heir's date is at least 455 days after Mint.";
+
+/// A path's id (stable while it exists, unique on the card).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct PathId(pub u32);
+
+/// The five types of path (S4-5), in the pills' order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PathKind {
+    /// An heir, alone, after a wait.
+    PrimaryHeir,
+    /// An heir, alone, from a set block and after the longest wait.
+    SecondaryHeir,
+    /// People signing together.
+    Multisig,
+    /// A multisig whose keys needed fall after a wait.
+    Decaying,
+    /// The Creator's second key.
+    Emergency,
+}
+
+impl PathKind {
+    /// The pills, in order.
+    pub const ALL: [PathKind; 5] = [
+        PathKind::PrimaryHeir,
+        PathKind::SecondaryHeir,
+        PathKind::Multisig,
+        PathKind::Decaying,
+        PathKind::Emergency,
+    ];
+
+    /// The pill's label, also the summary's `<type>`.
+    pub fn label(self) -> &'static str {
+        match self {
+            PathKind::PrimaryHeir => "Primary heir",
+            PathKind::SecondaryHeir => "Secondary heir",
+            PathKind::Multisig => "Multisig",
+            PathKind::Decaying => "Decaying multisig",
+            PathKind::Emergency => "Emergency key",
+        }
+    }
+
+    /// The type's info text (S4-5, body role).
+    pub fn info(self) -> &'static str {
+        match self {
+            PathKind::PrimaryHeir => {
+                "A primary heir, often a spouse, can spend alone once each coin has waited: by default 26,280 blocks (about 164 days) after it was deposited or last moved. Moving your coins starts the wait again."
+            }
+            PathKind::SecondaryHeir => {
+                "A secondary heir can spend alone only from a set block, by default 105,120 blocks (about 657 days) after you mint this card, and once each coin has waited 65,535 blocks (about 409 days), the longest wait Bitcoin allows. Before that block, move the refuge's coins to its next epoch: each epoch opens 52,560 blocks (about 328 days) later."
+            }
+            PathKind::Multisig => {
+                "These people sign together: the path needs as many of their keys as you choose. With one person, it is that person alone."
+            }
+            PathKind::Decaying => {
+                "These people sign together, and once a coin has waited, fewer of their keys are needed."
+            }
+            PathKind::Emergency => {
+                "A second key of yours, made from its own seed and kept apart from your main seed (some call it zenHodl). By default it can spend alone once each coin has waited 61,215 blocks (about 382 days), 4,320 blocks (about 27 days) less than a secondary heir's wait, so you can still move your coins if your main seed is lost."
+            }
+        }
+    }
+}
+
+/// The unit one path counts all its waits in (S4-5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unit {
+    /// Blocks.
+    Blocks,
+    /// Days (BIP 68's 512-second units).
+    Days,
+}
+
+/// The pill of a "Not before" (S4-5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NbMode {
+    /// "Blocks after Mint".
+    Blocks,
+    /// "Date (UTC)".
+    Date,
+}
+
+/// A number or date field of the editor, in the editor's order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Field {
+    /// "Wait before fewer keys are needed" (Decaying multisig only).
+    DecayWait,
+    /// "Wait after each deposit".
+    Wait,
+    /// "Not before".
+    NotBefore,
+}
+
+/// One part of the editor, in order (S4-5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EditorPart {
+    /// "People:" and its hint.
+    People,
+    /// "Keys needed" (or "at first" and "after the wait").
+    Keys,
+    /// "Waits counted in".
+    Units,
+    /// "Wait before fewer keys are needed".
+    DecayWait,
+    /// "Wait after each deposit".
+    Wait,
+    /// "Not before".
+    NotBefore,
+}
+
+/// The majority of `n` people: floor(n / 2) + 1 (S4-5 "Defaults").
+pub fn majority(n: usize) -> u32 {
+    u32::try_from(n / 2 + 1).unwrap_or(u32::MAX)
+}
+
+/// `older(...)` for a wait of `d` days: BIP 68's type flag plus 512-second
+/// units, rounded up (S4-5 "What a lock becomes").
+pub fn older_for_days(d: u32) -> u32 {
+    4_194_304 + (u64::from(d) * 86_400).div_ceil(512) as u32
+}
+
+/// `n` with thousands commas.
+pub fn commas(n: u64) -> String {
+    let s = n.to_string();
+    let mut out = String::new();
+    for (i, c) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// Row titles joined by ", " with " and " before the last.
+pub fn join_names(names: &[String]) -> String {
+    match names {
+        [] => String::new(),
+        [one] => one.clone(),
+        [init @ .., last] => format!("{} and {}", init.join(", "), last),
+    }
+}
+
+/// Days since 1970-01-01 of a civil date (proleptic Gregorian).
+pub fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let mp = (m + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// The civil date of days since 1970-01-01, `YYYY-MM-DD`.
+pub fn date_text(days: i64) -> String {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+/// `YYYY-MM-DD` as days since 1970-01-01; `None` unless a real date written
+/// exactly so.
+pub fn parse_date(s: &str) -> Option<i64> {
+    let b = s.as_bytes();
+    if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
+        return None;
+    }
+    let digits = |r: std::ops::Range<usize>| -> Option<i64> {
+        let t = &s[r];
+        t.bytes()
+            .all(|c| c.is_ascii_digit())
+            .then(|| t.parse().ok())
+            .flatten()
+    };
+    let (y, m, d) = (digits(0..4)?, digits(5..7)?, digits(8..10)?);
+    if !(1..=12).contains(&m) || d < 1 {
+        return None;
+    }
+    let days = days_from_civil(y, m, d);
+    (date_text(days) == s).then_some(days)
+}
+
+/// A whole number written as digits only, or with a comma before each group
+/// of three digits from the right (`^[0-9]+$` or `^[0-9]{1,3}(,[0-9]{3})+$`).
+fn parse_whole(s: &str) -> Option<u64> {
+    let mut groups = s.split(',');
+    let first = groups.next()?;
+    let rest: Vec<&str> = groups.collect();
+    let digits = |g: &str| !g.is_empty() && g.bytes().all(|c| c.is_ascii_digit());
+    let ok = if rest.is_empty() {
+        digits(first)
+    } else {
+        digits(first) && first.len() <= 3 && rest.iter().all(|g| g.len() == 3 && digits(g))
+    };
+    if !ok {
+        return None;
+    }
+    let t: String = s.chars().filter(|c| *c != ',').collect();
+    Some(t.parse().unwrap_or(u64::MAX))
+}
+
+/// One spending path.
+#[derive(Clone, Debug)]
+pub struct Path {
+    pub(crate) id: PathId,
+    pub(crate) kind: PathKind,
+    /// The people, in step 2's row order.
+    pub(crate) people: Vec<RowId>,
+    pub(crate) keys: u32,
+    pub(crate) keys_after: u32,
+    pub(crate) unit: Unit,
+    pub(crate) decay: String,
+    pub(crate) wait_on: bool,
+    pub(crate) wait: String,
+    pub(crate) nb_on: bool,
+    pub(crate) nb_mode: NbMode,
+    pub(crate) nb: String,
+}
+
+impl Path {
+    /// A path with its type's defaults (S4-5 "Defaults"); `wait` overrides a
+    /// Multisig's wait (M3's 13,140).
+    pub fn new(id: PathId, kind: PathKind, people: Vec<RowId>, wait: Option<u32>) -> Path {
+        let n = people.len();
+        let mut p = Path {
+            id,
+            kind,
+            people,
+            keys: 1,
+            keys_after: 1,
+            unit: Unit::Blocks,
+            decay: String::new(),
+            wait_on: false,
+            wait: String::new(),
+            nb_on: false,
+            nb_mode: NbMode::Blocks,
+            nb: String::new(),
+        };
+        match kind {
+            PathKind::PrimaryHeir => {
+                p.wait_on = true;
+                p.wait = "26280".to_owned();
+            }
+            PathKind::SecondaryHeir => {
+                p.wait_on = true;
+                p.wait = "65535".to_owned();
+                p.nb_on = true;
+                p.nb = "105120".to_owned();
+            }
+            PathKind::Multisig => {
+                p.keys = majority(n);
+                if let Some(w) = wait {
+                    p.wait_on = true;
+                    p.wait = w.to_string();
+                }
+            }
+            PathKind::Decaying => {
+                p.keys = majority(n);
+                p.decay = DELTA_BLOCKS.to_string();
+            }
+            PathKind::Emergency => {
+                p.wait_on = true;
+                p.wait = "61215".to_owned();
+            }
+        }
+        p
+    }
+
+    /// The first stepper's range, when the editor has one.
+    pub fn keys_range(&self) -> Option<(u32, u32)> {
+        let n = u32::try_from(self.people.len()).unwrap_or(u32::MAX);
+        match self.kind {
+            PathKind::Multisig if n >= 2 => Some((1, n)),
+            PathKind::Decaying => Some((2, n.max(2))),
+            _ => None,
+        }
+    }
+
+    /// The second stepper's range (Decaying multisig only).
+    pub fn keys_after_range(&self) -> Option<(u32, u32)> {
+        (self.kind == PathKind::Decaying).then(|| (1, self.keys.saturating_sub(1).max(1)))
+    }
+
+    /// Set the first stepper; a value outside its range changes nothing.
+    pub fn set_keys(&mut self, k: u32) -> bool {
+        let Some((lo, hi)) = self.keys_range() else {
+            return false;
+        };
+        if k < lo || k > hi || k == self.keys {
+            return false;
+        }
+        self.keys = k;
+        if self.kind == PathKind::Decaying && self.keys_after > k - 1 {
+            self.keys_after = k - 1;
+        }
+        true
+    }
+
+    /// Set the second stepper.
+    pub fn set_keys_after(&mut self, k: u32) -> bool {
+        let Some((lo, hi)) = self.keys_after_range() else {
+            return false;
+        };
+        if k < lo || k > hi || k == self.keys_after {
+            return false;
+        }
+        self.keys_after = k;
+        true
+    }
+
+    /// Switch the unit of every wait: the wait fields are emptied.
+    pub fn set_unit(&mut self, u: Unit) -> bool {
+        if self.unit == u {
+            return false;
+        }
+        self.unit = u;
+        self.decay.clear();
+        self.wait.clear();
+        true
+    }
+
+    /// Tick or untick the wait box; a Secondary heir's Not before cannot be
+    /// unticked.
+    pub fn set_wait_on(&mut self, on: bool) -> bool {
+        if self.wait_on == on {
+            return false;
+        }
+        self.wait_on = on;
+        true
+    }
+
+    /// Whether the Not before box is drawn ticked and disabled.
+    pub fn nb_locked(&self) -> bool {
+        self.kind == PathKind::SecondaryHeir
+    }
+
+    /// Tick or untick Not before; unticking does nothing on a Secondary heir.
+    pub fn set_nb_on(&mut self, on: bool) -> bool {
+        if self.nb_on == on || (self.nb_locked() && !on) {
+            return false;
+        }
+        self.nb_on = on;
+        true
+    }
+
+    /// Choose Not before's pill; the field is emptied.
+    pub fn set_nb_mode(&mut self, m: NbMode) -> bool {
+        if self.nb_mode == m {
+            return false;
+        }
+        self.nb_mode = m;
+        self.nb.clear();
+        true
+    }
+
+    /// A field's text as typed.
+    pub fn field_text(&self, f: Field) -> &str {
+        match f {
+            Field::DecayWait => &self.decay,
+            Field::Wait => &self.wait,
+            Field::NotBefore => &self.nb,
+        }
+    }
+
+    /// Type into a field; whether it changed.
+    pub fn set_field(&mut self, f: Field, text: &str) -> bool {
+        let slot = match f {
+            Field::DecayWait => &mut self.decay,
+            Field::Wait => &mut self.wait,
+            Field::NotBefore => &mut self.nb,
+        };
+        if slot == text {
+            return false;
+        }
+        *slot = text.to_owned();
+        true
+    }
+
+    /// Whether the editor shows the field.
+    pub fn shows(&self, f: Field) -> bool {
+        match f {
+            Field::DecayWait => self.kind == PathKind::Decaying,
+            Field::Wait => self.wait_on,
+            Field::NotBefore => self.nb_on,
+        }
+    }
+
+    /// The editor's parts, in order, for this path.
+    pub fn parts(&self) -> Vec<EditorPart> {
+        let mut v = vec![EditorPart::People];
+        if self.keys_range().is_some() {
+            v.push(EditorPart::Keys);
+        }
+        v.push(EditorPart::Units);
+        if self.kind == PathKind::Decaying {
+            v.push(EditorPart::DecayWait);
+        }
+        v.push(EditorPart::Wait);
+        v.push(EditorPart::NotBefore);
+        v
+    }
+
+    fn wait_refusal(&self, text: &str) -> Option<String> {
+        let (max, msg) = match self.unit {
+            Unit::Blocks => (65_535, WAIT_BLOCKS_REFUSAL),
+            Unit::Days => (388, WAIT_DAYS_REFUSAL),
+        };
+        match parse_whole(text) {
+            Some(v) if (1..=max).contains(&v) => None,
+            _ => Some(msg.to_owned()),
+        }
+    }
+
+    /// A shown field's refusal, in amber; `now` is this computer's clock.
+    pub fn field_refusal(&self, f: Field, now: u64) -> Option<String> {
+        if !self.shows(f) {
+            return None;
+        }
+        match f {
+            Field::DecayWait => self.wait_refusal(&self.decay),
+            Field::Wait => self.wait_refusal(&self.wait),
+            Field::NotBefore => self.nb_refusal(now),
+        }
+    }
+
+    fn nb_refusal(&self, now: u64) -> Option<String> {
+        let secondary = self.kind == PathKind::SecondaryHeir;
+        let today = i64::try_from(now / 86_400).unwrap_or(i64::MAX);
+        match self.nb_mode {
+            NbMode::Blocks => {
+                let lo = if secondary { 65_535 } else { 1 };
+                match parse_whole(&self.nb) {
+                    Some(v) if (lo..=NB_MAX_BLOCKS).contains(&v) => None,
+                    _ if secondary => Some(NB_BLOCKS_REFUSAL_SECONDARY.to_owned()),
+                    _ => Some(NB_BLOCKS_REFUSAL.to_owned()),
+                }
+            }
+            NbMode::Date => {
+                let lo = if secondary { today + 457 } else { today + 1 };
+                match parse_date(&self.nb) {
+                    Some(d) if (lo..=LAST_DATE_DAYS).contains(&d) => None,
+                    _ if secondary => Some(fill(
+                        NB_DATE_REFUSAL_SECONDARY,
+                        &[("<today + 457 days>", &date_text(today + 457))],
+                    )),
+                    _ => Some(NB_DATE_REFUSAL.to_owned()),
+                }
+            }
+        }
+    }
+
+    /// A shown field's hint, when it is not refused.
+    pub fn field_hint(&self, f: Field, now: u64) -> Option<String> {
+        if !self.shows(f) || self.field_refusal(f, now).is_some() {
+            return None;
+        }
+        Some(match f {
+            Field::DecayWait | Field::Wait => match self.unit {
+                Unit::Blocks => {
+                    let b = parse_whole(self.field_text(f)).unwrap_or(0);
+                    format!(
+                        "About {} after each deposit or move.",
+                        wait_text(u32::try_from(b).unwrap_or(u32::MAX))
+                    )
+                }
+                Unit::Days => WAIT_HINT_DAYS.to_owned(),
+            },
+            Field::NotBefore => match self.nb_mode {
+                NbMode::Blocks => {
+                    let o = parse_whole(&self.nb).unwrap_or(0);
+                    format!(
+                        "About {} after Mint.",
+                        wait_text(u32::try_from(o).unwrap_or(u32::MAX))
+                    )
+                }
+                NbMode::Date => NB_DATE_HINT.to_owned(),
+            },
+        })
+    }
+
+    /// A wait field's number in the path's unit.
+    pub fn wait_raw(&self, f: Field, now: u64) -> Option<u32> {
+        self.wait_value(f, now)
+    }
+
+    fn wait_value(&self, f: Field, now: u64) -> Option<u32> {
+        if !self.shows(f) || self.field_refusal(f, now).is_some() {
+            return None;
+        }
+        parse_whole(self.field_text(f)).and_then(|v| u32::try_from(v).ok())
+    }
+
+    /// A wait field as the `older(...)` value it becomes (S4-5 "What a lock
+    /// becomes"); `None` when the field is not shown or is refused.
+    pub fn older_value(&self, f: Field, now: u64) -> Option<u32> {
+        let v = self.wait_value(f, now)?;
+        Some(match self.unit {
+            Unit::Blocks => v,
+            Unit::Days => older_for_days(v),
+        })
+    }
+
+    /// A wait field in seconds (a block is 660 s, d days is 512 x
+    /// ceil(d x 86400 / 512) s).
+    pub fn wait_seconds(&self, f: Field, now: u64) -> Option<u64> {
+        let v = u64::from(self.wait_value(f, now)?);
+        Some(match self.unit {
+            Unit::Blocks => v * 660,
+            Unit::Days => (v * 86_400).div_ceil(512) * 512,
+        })
+    }
+
+    /// The Not before as an `after(...)` value at a Mint whose tip is at
+    /// `height`; `None` when it is off or refused.
+    pub fn after_value(&self, height: u64, now: u64) -> Option<u64> {
+        if !self.nb_on || self.nb_refusal(now).is_some() {
+            return None;
+        }
+        match self.nb_mode {
+            NbMode::Blocks => Some(height + parse_whole(&self.nb)?),
+            NbMode::Date => Some(u64::try_from(parse_date(&self.nb)? * 86_400).ok()?),
+        }
+    }
+
+    /// The Not before's mode when it counts (on and not refused).
+    pub fn nb_counts(&self, now: u64) -> Option<NbMode> {
+        (self.nb_on && self.nb_refusal(now).is_none()).then_some(self.nb_mode)
+    }
+
+    /// The people of the path, in step 2's row order.
+    pub fn people(&self) -> &[RowId] {
+        &self.people
+    }
+
+    /// Whether the path counts its waits in days.
+    pub fn wait_unit_is_days(&self) -> bool {
+        self.unit == Unit::Days
+    }
+
+    /// The path's type.
+    pub fn kind(&self) -> PathKind {
+        self.kind
+    }
+
+    /// Keys needed (at first).
+    pub fn keys(&self) -> u32 {
+        self.keys
+    }
+
+    /// Keys needed after the decay wait.
+    pub fn keys_after(&self) -> u32 {
+        self.keys_after
+    }
+
+    fn wait_phrase(&self, v: u32) -> String {
+        match self.unit {
+            Unit::Blocks => format!("{} blocks (about {})", commas(u64::from(v)), wait_text(v)),
+            Unit::Days => format!("{v} days"),
+        }
+    }
+
+    fn nb_phrase(&self, now: u64) -> Option<String> {
+        if !self.nb_on || self.nb_refusal(now).is_some() {
+            return None;
+        }
+        Some(match self.nb_mode {
+            NbMode::Blocks => format!(
+                "{} blocks after Mint",
+                commas(parse_whole(&self.nb).unwrap_or(0))
+            ),
+            NbMode::Date => format!("{} (UTC)", self.nb),
+        })
+    }
+
+    /// The row text after "Spending path <j>: " (S4-5 "The path's summary").
+    /// A field that is empty or refused counts as absent.
+    pub fn summary(&self, title: &dyn Fn(RowId) -> String, now: u64) -> String {
+        let names: Vec<String> = self.people.iter().map(|p| title(*p)).collect();
+        let wait = self
+            .wait_value(Field::Wait, now)
+            .map(|v| format!("{} after each deposit", self.wait_phrase(v)));
+        let nb = self.nb_phrase(now).map(|nb| format!("from {nb}"));
+        let when = match (nb, wait) {
+            (None, None) => "any time".to_owned(),
+            (None, Some(w)) => w,
+            (Some(n), None) => n,
+            (Some(n), Some(w)) => format!("{n}, and {w}"),
+        };
+        let label = self.kind.label();
+        if self.kind == PathKind::Decaying {
+            let w0 = self.wait_value(Field::Wait, now);
+            let d = self.wait_value(Field::DecayWait, now);
+            let tail = match d {
+                Some(d) => {
+                    let w1 = w0.map_or(d, |a| a.max(d));
+                    format!("once a coin has waited {}", self.wait_phrase(w1))
+                }
+                None => "after the wait".to_owned(),
+            };
+            return format!(
+                "{label}: {} of {} {when}, then {} of them {tail}",
+                self.keys,
+                join_names(&names),
+                self.keys_after
+            );
+        }
+        let who = match (self.kind, names.as_slice()) {
+            (PathKind::Emergency, [one]) => format!("{one}'s emergency key alone"),
+            (_, [one]) => format!("{one} alone"),
+            _ if self.keys as usize >= names.len() => format!("{} together", join_names(&names)),
+            _ => format!("{} of {}", self.keys, join_names(&names)),
+        };
+        format!("{label}: {who}, {when}")
+    }
+}
+
+/// The open person picker (S4-5).
+#[derive(Clone, Debug, Default)]
+pub struct Picker {
+    /// The refuge it adds to.
+    pub(crate) refuge: Option<super::RefugeId>,
+    /// Who is ticked, in step 2's row order.
+    pub(crate) ticked: Vec<RowId>,
+    /// The chosen pill.
+    pub(crate) chosen: Option<PathKind>,
+    /// The offer that opened it (M2 or M3): Cancel removes its refuge.
+    pub(crate) offer: Option<super::Offer>,
+}

@@ -45,26 +45,94 @@ impl CreateApi for RealApi {
 
 /// The request fields steps 1 to 4 set (§8.3 "Step by step"), as plain data
 /// a worker thread can take.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Inputs {
     pub(crate) template_preset: Option<String>,
-    pub(crate) preset: String,
+    pub(crate) preset: Option<String>,
     pub(crate) role: Vec<String>,
     pub(crate) seat_map: String,
     pub(crate) heir_card: Vec<String>,
     pub(crate) keys: Vec<String>,
-    /// `same_seed`, `reorder_slot`, `lockup_slot`, `lockup_no_window`.
-    pub(crate) consents: [bool; 4],
+    /// `same_seed`, `reorder_slot`, `lockup_slot`, `lockup_no_window`,
+    /// `hot_cold_seed`.
+    pub(crate) consents: [bool; 5],
+    /// Build my own: what the shapes file is written from at the call's tip.
+    pub(crate) shapes: Option<ShapesSource>,
 }
 
+/// Build my own's plane, as the shapes file (S4-8) is written from it.
+#[derive(Clone, Debug)]
+pub(crate) struct ShapesSource {
+    pub(crate) plane: crate::create::menu::plane::Plane,
+    pub(crate) advanced: bool,
+    pub(crate) now: u64,
+}
+
+/// A new file under the OS temporary directory holding `text` (removed by
+/// [`call`] after the `api::create` call returns).
+fn write_shapes(text: &str) -> Option<std::path::PathBuf> {
+    use std::io::Write;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let path = std::env::temp_dir().join(format!(
+        "refugium-shapes-{}-{}.txt",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path)
+        .ok()?;
+    f.write_all(text.as_bytes()).ok()?;
+    Some(path)
+}
+
+/// The least seconds a Secondary heir path's Date may lie past the tip's time
+/// (455 days, plus the 65,535-unit older() granularity; U9, S4-9).
+const SECONDARY_DATE_GAP: u64 = 39_321_000;
+
 impl Inputs {
+    /// Build my own, before the call (S4-9): the text of the first Secondary
+    /// heir path whose Date lies under [`SECONDARY_DATE_GAP`] s past the
+    /// tip's time, in refuge and path order.
+    pub(crate) fn secondary_date_refusal(&self, tip: Tip) -> Option<String> {
+        let s = self.shapes.as_ref()?;
+        for r in s.plane.ordered() {
+            for id in s.plane.paths(r.id) {
+                let p = s.plane.path(id)?;
+                if p.kind() != crate::create::menu::path::PathKind::SecondaryHeir
+                    || p.nb_counts(s.now) != Some(crate::create::menu::path::NbMode::Date)
+                {
+                    continue;
+                }
+                let date = p.after_value(tip.blocks, s.now)?;
+                if date < tip.mediantime.saturating_add(SECONDARY_DATE_GAP) {
+                    return Some(format!(
+                        "Spending path {} of {}: its date must be at least 455 days after the \
+                         current block's time. Pick a later date at step 3.",
+                        s.plane.path_number(id)?,
+                        s.plane.name(r.id),
+                    ));
+                }
+            }
+        }
+        None
+    }
+
     /// The request at `tip`; with `keys` false, `keys.keys` stays empty
     /// (step 3's path line). Every other field is `CreateRequest::default()`'s
     /// (§8.3 "Fields left at their default").
     pub(crate) fn request(&self, tip: Option<Tip>, keys: bool) -> CreateRequest {
         let mut r = CreateRequest::default();
         r.template_preset = self.template_preset.clone();
-        r.preset = Some(self.preset.clone());
+        r.preset = self.preset.clone();
+        if let Some(s) = &self.shapes {
+            let height = tip.map_or(0, |t| t.blocks);
+            let text =
+                crate::create::menu::derive::shapes_file(&s.plane, s.advanced, height, s.now);
+            r.shapes = write_shapes(&text);
+        }
         r.role = self.role.clone();
         r.seat_map = Some(self.seat_map.clone());
         r.heir_card = self.heir_card.clone();
@@ -81,7 +149,14 @@ impl Inputs {
             r.height = u32::try_from(t.blocks).ok();
             r.time = u32::try_from(t.mediantime).ok();
         }
-        let [same_seed, reorder_slot, lockup_slot, lockup_no_window] = self.consents;
+        let [
+            same_seed,
+            reorder_slot,
+            lockup_slot,
+            lockup_no_window,
+            hot_cold_seed,
+        ] = self.consents;
+        r.hot_cold_seed = hot_cold_seed;
         r.same_seed = same_seed;
         r.reorder_slot = reorder_slot;
         r.lockup_slot = lockup_slot;
@@ -106,7 +181,11 @@ pub(crate) struct Called {
 /// `Io`").
 fn call(api: &dyn CreateApi, req: CreateRequest, tip: Option<Tip>) -> Called {
     let mut io = ScriptedIo::new("");
+    let shapes = req.shapes.clone();
     let o = api.create(req, NETWORK, &mut io);
+    if let Some(f) = shapes {
+        let _ = std::fs::remove_file(f);
+    }
     let panel = Panel::of(&o, &io);
     let stdout = o.stdout().lines().map(str::to_owned).collect();
     let code = o.code();
@@ -174,7 +253,9 @@ pub struct MintDone {
     pub(crate) generation: u64,
     /// The consents the call was made with (STOP 2: a card minted under
     /// them keeps them).
-    pub(crate) consents: [bool; 4],
+    pub(crate) consents: [bool; 5],
+    /// Build my own: the refusal made before the call, which was not made.
+    pub(crate) refusal: Option<String>,
 }
 
 /// Run a Mint job (on a `STACK_BYTES` thread): `getblockchaininfo` first,
@@ -193,11 +274,19 @@ pub fn run_mint(
         generation,
     } = c;
     let consents = inputs.consents;
+    let mut refusal = None;
     let (end, result) = {
         let mut run = JobRun::new(&ticket, core, clock);
         let read = run.call(None, Method::GetBlockchainInfo, vec![]);
         let result = match (read, run.tip()) {
-            (Ok(_), Some(tip)) => Some(call(api, inputs.request(Some(tip), true), Some(tip))),
+            (Ok(_), Some(tip)) => {
+                refusal = inputs.secondary_date_refusal(tip);
+                if refusal.is_some() {
+                    None
+                } else {
+                    Some(call(api, inputs.request(Some(tip), true), Some(tip)))
+                }
+            }
             _ => None,
         };
         (run.end(), result)
@@ -208,5 +297,6 @@ pub fn run_mint(
         result,
         generation,
         consents,
+        refusal,
     }
 }

@@ -267,9 +267,9 @@ pub const PAGE_TITLES: [&str; 5] = [
 ];
 /// Each step's page intro, steps 1 to 5 (P-6).
 pub const PAGE_INTROS: [&str; 5] = [
-    "Pick one shape for this setup. In this version a setup has one shape, and Refugium can make \
-     it only while you have no other Refugium card: another card puts its keys on the same paths \
-     (step 3, \"Other Refugium cards\").",
+    "Pick a ready-made shape, or build your own from the people who will hold keys. Refugium can \
+     make a setup only while you have no other Refugium card: another card puts its keys on the \
+     same paths (\"Other Refugium cards\", at Seeds and keys).",
     "Each seat of this shape is filled by a seed phrase. Each holder makes their seed phrase on \
      their own hardware wallet, outside Refugium. Add the people who keep the seeds, then choose \
      which seed fills each seat. Names stay on this computer and never go on a card or plate.",

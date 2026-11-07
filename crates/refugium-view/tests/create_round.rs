@@ -460,6 +460,21 @@ fn create_step1_guided_presets() {
         ["owner-heir", "2of3-heir", "3of5-2heirs"]
     );
     assert_eq!(m.offered_slot_tables(), [SlotTable::None]);
+    // S4-1: the fourth card, after the three presets.
+    let titles: Vec<String> = m
+        .step1_cards(Dating::Unknown)
+        .into_iter()
+        .map(|c| c.title)
+        .collect();
+    assert_eq!(
+        titles,
+        [
+            "Owner and heir",
+            "2-of-3 and heir",
+            "3-of-5 and two heirs",
+            "Build my own"
+        ]
+    );
     let m = example();
     let r = m.mint_request(TIP);
     assert_eq!(r.template_preset.as_deref(), Some("owner-heir"));
@@ -486,6 +501,11 @@ fn create_step1_advanced_choices() {
         m.offered_slot_tables(),
         [SlotTable::None, SlotTable::Classic]
     );
+    // S4-1: the fourth card comes after the -tr forms.
+    let cards = m.step1_cards(Dating::Unknown);
+    assert_eq!(cards.len(), 7);
+    assert_eq!(cards[6].title, "Build my own");
+    assert_eq!(cards[5].title, "3-of-5 and two heirs (taproot)");
     // Each -tr form is a preset of its own, and `classic` reaches the request.
     for p in ["owner-heir-tr", "2of3-heir-tr", "3of5-2heirs-tr"] {
         assert!(m.choose_preset(p), "{p}");
@@ -2318,6 +2338,10 @@ fn create_step1_change_clears_shown() {
     refused(&mut m, &mut node);
     assert!(m.choose_slot_table(SlotTable::Classic));
     assert_eq!(m.mint_shown(), None, "a slot table change clears it");
+    let mut m = example();
+    refused(&mut m, &mut node);
+    assert!(m.choose_build_my_own());
+    assert_eq!(m.mint_shown(), None, "an entry switch clears it");
     let mut m = same_seed_fixture("2of3-heir-tr");
     refused(&mut m, &mut node);
     m.set_level(Level::Guided);
@@ -2555,9 +2579,9 @@ fn create_page_heads() {
     assert_eq!(
         intros,
         [
-            "Pick one shape for this setup. In this version a setup has one shape, and Refugium \
-             can make it only while you have no other Refugium card: another card puts its keys \
-             on the same paths (step 3, \"Other Refugium cards\").",
+            "Pick a ready-made shape, or build your own from the people who will hold keys. \
+             Refugium can make a setup only while you have no other Refugium card: another card \
+             puts its keys on the same paths (\"Other Refugium cards\", at Seeds and keys).",
             "Each seat of this shape is filled by a seed phrase. Each holder makes their seed \
              phrase on their own hardware wallet, outside Refugium. Add the people who keep the \
              seeds, then choose which seed fills each seat. Names stay on this computer and \
@@ -2746,6 +2770,19 @@ fn step1_preset_cards() {
             "Heir 1's wait starts again with each deposit: the key holders must move each \
              deposit within 409 days, or heir 1 can spend it."
         )
+    );
+    // S4-1: the Build my own card.
+    let bmo = CreateModel::new().step1_cards(no).pop().unwrap();
+    assert_eq!(bmo.title, "Build my own");
+    assert_eq!(
+        bmo.lines,
+        [
+            line(
+                "You choose the people first, then each refuge and who can spend from it.",
+                false
+            ),
+            line("Up to 8 refuges on one card.", false)
+        ]
     );
     let c = preset_card("owner-heir", Dating::Live(CARD_TIP)).unwrap();
     assert_eq!(
@@ -3250,6 +3287,17 @@ fn create_keys_cleared_on_step1_change() {
         }
         assert!(m.keys_values().is_empty());
     }
+    // S4-1: Preset to Build my own with a key pasted, then back.
+    let mut m = example();
+    m.edit_key(0, REC0);
+    assert!(m.key_field(0).record().is_some());
+    assert!(m.choose_build_my_own());
+    assert!(m.key_field(0).record().is_none());
+    assert!(m.keys_values().is_empty());
+    m.edit_key(0, REC0);
+    assert!(m.choose_preset("owner-heir"));
+    assert!(m.key_field(0).record().is_none());
+    assert_eq!(m.key_field(0).text(), "");
 }
 
 #[test]
@@ -5435,4 +5483,16 @@ fn stop_8_inputs_gate_during_mint() {
     assert!(g.enabled, "inputs disabled during a Run");
     assert_eq!(g.reason, None);
     node.abandon(run);
+}
+
+#[test]
+fn s2_choosing_the_same_preset_again_keeps_the_keys() {
+    // Picking the card already picked changes nothing: no key field is cleared.
+    let mut m = example();
+    assert!(m.key_field(0).record().is_some() && m.key_field(1).record().is_some());
+    assert!(m.choose_preset("owner-heir"));
+    assert!(m.key_field(0).record().is_some() && m.key_field(1).record().is_some());
+    // Another card does clear them.
+    assert!(m.choose_preset("2of3-heir"));
+    assert!(m.key_field(0).record().is_none());
 }
