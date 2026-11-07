@@ -2591,7 +2591,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s5-spec-ui-pointer
 
 - Tier: S5 (mr-gui Create step 4)
-- Status: owed-to-build
+- Status: closed (GREEN G7)
 - Owning phase: S5 build
 - Source: design/SPEC_w14s2_s5_seeds.md §S5-13 item 1
 - Owed: SPEC_ui §8.3 gets "Step 4 of the Build my own entry is specified in design/SPEC_w14s2_s5_seeds.md."
@@ -2679,7 +2679,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s5-spec-r3-i1-owed-to-build
 
 - Tier: S5 (mr-gui Create step 4)
-- Status: owed-to-build
+- Status: closed (GREEN G5)
 - Owning phase: S5 build
 - Source: design/agent-reports/review-w14s2-s5-spec-r3.md I-1 (folded 07bec64)
 - Owed: RED rows S5-C10 (21-word file -> no record, exit 1) and the word-count remedies are built and tested in s5_record_command; closed by its GREEN commit.
@@ -2687,7 +2687,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s5-spec-r3-i2-owed-to-build
 
 - Tier: S5 (mr-gui Create step 4)
-- Status: owed-to-build
+- Status: closed (GREEN G5)
 - Owning phase: S5 build
 - Source: design/agent-reports/s5-r3-architect.md I-2 (folded 07bec64)
 - Owed: the page's mnemonic >= 0.106.0 line and `mnemonic --version` (row S5-C00) and the 'not found' line are built and tested; closed by its GREEN commit.
@@ -2903,7 +2903,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s5-plan-r3-i1-owed-to-build
 
 - Tier: S5 (mr-gui Create step 4)
-- Status: owed-to-build
+- Status: closed (GREEN G5)
 - Owning phase: S5 build
 - Source: design/agent-reports/review-w14s2-s5-plan-r3.md I-1; ruling design/agent-reports/s5-plan-r3-architect.md Q1
 - Owed: `SeatBlock` gets `pub record: Option<String>` (RED G5: `record: None`; GREEN G5: `Some(record_command(s, letter, run::NETWORK))` on a Build-my-own seat with a letter, `None` on a preset). RED row: `scripts/plan-w14s2-s5-gate.sh red G5` prints `RED G5: 4 rows run, all fail` ("4 tests run: 0 passed, 4 failed"), with `s5p_no_bitbox_line` failing at its `record.is_some()` assertion. Closed by the GREEN G5 commit.
