@@ -2771,3 +2771,43 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S5 build
 - Source: design/agent-reports/review-w14s2-s5-spec-r3.md N-2 (fix text there)
 - Owed: 16-key multi rule has no row.
+
+## s6-emergency-key-own-kit
+
+- Tier: S6 follow-up (mr-gui Create, mr kit rule)
+- Status: deferred
+- Owning phase: Preset multi-role phase (its walk Q1 decides creator second role)
+- Source: coordinator `agent-reports/s6-walk-notes.md` K3 (Brian 2026-11-07: "Let us not forget"); design/SPEC_w14s2_s6_kits.md §S6-12 item 1
+- Owed: a separate emergency-key kit for the creator (seed F in its own kit, apart from main seed B); needs mr to allow a second creator role (row S4-M14 refuses today)
+
+## s6-spec-ui-pointer
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: owed-to-build
+- Owning phase: S6 build
+- Source: design/SPEC_w14s2_s6_kits.md §S6-12 item 2
+- Owed: SPEC_ui §8.3 gets "Step 6 of the Build my own entry is specified in design/SPEC_w14s2_s6_kits.md."
+
+## s6-w66-grown-seed-plates
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: the stage that ships grown seeds (mr stage 5a / W-14 stage 3)
+- Source: design/SPEC_w14s2_s6_kits.md §S6-12 item 3, §S6-8
+- Owed: W66 binds that stage: every grown seed gets its own plate in its holder's kit; the parent is a secondary backup only. No grown seed reaches step 6 today (S5-E7).
+
+## s6-staging-ledger-fold
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6
+- Source: design/SPEC_w14s2_s6_kits.md §S6-12 item 4 (erratum S6-E3)
+- Owed: fold S6-E3 into design/W14S2_STAGING.md's S6 goal (L142 at 53776c35, "kits whose paths open only after a wait are sealed") and the walk ledger's W67 class line: sealing follows the Heir role only, each Heir row Sealed by default, Open and Executor kept.
+
+## s6-wording-review
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: wording review (mnemonic-refugium `design/WORDING_REVIEW.md` master list; the coordinator adds the entries at landing)
+- Source: design/SPEC_w14s2_s6_kits.md §S6-6, §S6-4, §S6-12 item 5 (auto-approved, Brian 2026-10-14)
+- Owed: S6-W1 the whole-file Save's saved state "Saved. Save again…"; S6-W2 the per-kit Save's saved state "Saved. Save again"; S6-W3 the per-kit file names `kit-notes-<set id>-<token>.txt` and `kit-notes-<set id>-<token>-<role>.txt` (pending STOP-4 a); S6-W4 "Save this kit's notes" (Brian's words, walk K5) opens a dialog yet carries no "…", unlike "Save as text file…". Also on the list as drafted text: K3's line placement on the Creator's kit card (§S6-4, PROVISIONAL layout).
