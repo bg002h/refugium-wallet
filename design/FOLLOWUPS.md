@@ -2986,7 +2986,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: owed-to-build
 - Owning phase: save/load v0 phases 1 and 7
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 3
-- Owed: Phase 1 adds argon2, chacha20poly1305 (XChaCha20-Poly1305) and a CSPRNG source, each passing cargo deny; phase 7 adds zxcvbn.
+- Owed: Phase 1 adds argon2, chacha20poly1305 (XChaCha20-Poly1305), a CSPRNG source and unicode-normalization (already in Cargo.lock through bip39 and mr-codec; the KDF input is NFKD), each passing cargo deny; phase 7 adds zxcvbn.
 
 ## saveload-kdf-benchmark
 
@@ -3203,3 +3203,43 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: save/load v0 phase 3 (taking it up is a product choice: Brian's)
 - Source: design/agent-reports/review-saveload-spec-r2.md M-6
 - Owed: With a write that fails every time (T17 on a read-only file or folder, T21 too large), the in-app "Close" (§SL-9) never ends the item, so the holder reaches no other item of the file without closing the window (T15 asks; its Close drops the unsaved change knowingly). A "Close without saving" choice after a failed Close would remove the dead end; take it up only if a walk asks for it.
+
+## saveload-spec-r3-m1
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r3.md M-1
+- Owed: §SL-7's "Changed" check compares only presence, size and salt, so a same-salt older or newer copy of the open file (a sync service, a backup restore) is overwritten by the next autosave with no notice; the lock is per computer. Hardening: also compare slot 0's body nonce with the one this window last read or wrote, and show T20 when it differs; add the case to TRACE sl1_file_changed.
+
+## saveload-spec-r3-m3
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phases 4 and 5
+- Source: design/agent-reports/review-saveload-spec-r3.md M-3
+- Owed: With a file open and a Restore item open (§SL-10), a Mint on Create shows neither T23 nor T24 and no rule saves the Minted setup in the file; the window close question still asks (T16) and in-app Close does not end Create, so nothing is lost silently. Decide whether such a Mint offers T24 or saves the setup as a new item, and add a TRACE row.
+
+## saveload-spec-r3-m4
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 5
+- Source: design/agent-reports/review-saveload-spec-r3.md M-4
+- Owed: After T24's "Not now", with a Minted card showing and no file open, the header Save's first save writes a Create draft (no Mint result), so the card stays "not saved" and the close question still asks; the spec does not say so. Decide: the header Save saves the finished setup as T24's Save does (recommended: one save covers the card, fewest steps), or it writes the draft and the spec says the card stays unsaved. Add a TRACE row either way.
+
+## saveload-spec-r3-m6
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phases 1 and 3
+- Source: design/agent-reports/review-saveload-spec-r3.md M-6
+- Owed: Rules with no TRACE row that saveload-spec-r1-m15 does not list: T14 (a file holding no Create draft), and phase 3's list for a file holding an item of a kind this build does not know (shown, hidden or refused: no rule yet). Write the unknown-kind rule, then add a row for each.
+
+## saveload-spec-r3-m7
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phases 1 and 3
+- Source: design/agent-reports/review-saveload-spec-r3.md Minor list, unnumbered last item
+- Owed: §SL-17's "Existing tests that change" misses crates/mr-gui/tests/w38_xvfb.rs (ignored Xvfb tests): `START` (L460, three start buttons) goes stale when phase 1 adds "Open saved work", and `MINT_PAGE` (L465, header stops) when Create's header gains Save (phase 1) and Close (phase 3). Two buttons labelled "Save" (header and dialog) can make `by_label(&app, "Save")` ambiguous: the plan names which each test means.
