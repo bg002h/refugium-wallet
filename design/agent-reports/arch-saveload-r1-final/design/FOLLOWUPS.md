@@ -1,0 +1,3173 @@
+# FOLLOWUPS — refugium-wallet (`mr-gui`)
+
+Cross-repo asks from the build plan (`design/IMPLEMENTATION_PLAN_mr_gui_v1.md` §4).
+Each entry here is the companion of a primary entry in the target repository's
+`design/FOLLOWUPS.md`. The two cite each other and close in lockstep. A `Companion:`
+line reads "pending" until the owning thread files the primary entry.
+
+## mr-gui-m1-catchup
+
+- Tier: cross-repo (mnemonic-refugium, build branch `claude/project-thread-o0042a`)
+- Owner: thread "Begin the Refugium build"
+- Ask: plan phase M-1. Build mr1 PRs 32 to 35 (guard cap, hand-out `--reorder-slot`,
+  journeys round 4, purpose number 270028 on the card, retire `MainnetUntilPr` and
+  `NetworkNotGiven`). Re-mint the vectors, and update toolkit manual chapter `45-mr.md`
+  in the same PR.
+- Done when: the plan's M-1 Done-when holds.
+- Companion: mnemonic-refugium `design/FOLLOWUPS.md` entry `mr-gui-m1-catchup` (branch `claude/project-thread-o0042a`, 6e2556881; reaches master when PR 3 merges)
+- Status: open
+
+## mr-gui-m0-library-api
+
+- Tier: cross-repo (mnemonic-refugium, build branch)
+- Owner: thread "Begin the Refugium build"
+- Ask: plan phases M0-pre (golden corpus) and M0a to M0g (diagnostics model,
+  `create_plan`/`create`, `mint_mk1`, `export_descriptors`, checks and `hand_out`,
+  sitting calls behind a `sitting` feature with `hot_public_record` as the one online
+  seed call, shared texts, remaining surface including the kit-note consent-line parser).
+- Done when: each phase's Done-when holds.
+- Companion: mnemonic-refugium `design/FOLLOWUPS.md` entry `mr-gui-m0-library-api` (branch `claude/project-thread-o0042a`, 6e2556881; reaches master when PR 3 merges)
+- Status: open
+
+## mr-gui-m0e-hot-child-public-record
+
+- Tier: cross-repo (mnemonic-refugium spec)
+- Owner: thread "Reusing seeds across key slots"
+- Ask: an mr1 spec change so that `create` (`--hot-child`, `--hot-on`) can mint from the hot
+  child's public record without the parent seed, with the closing sitting confirming
+  parentage (UI spec §14 item 7). Plan phase M0e builds it. If it slips, plan §9 item 6
+  applies.
+- Companion: mnemonic-refugium `design/SPEC_refugium_mr1.md` §9 Q43 (on master since PR 45, af81664)
+- Status: resolved. mnemonic-refugium spec PR 45 (merge af81664) added §5c *Minting from the hot child's public record* (`--hot-record`, `--hot-key`, `--hot-parent-passphrase`, tried children), `verify`'s parentage form, and the sharing form, which Brian ruled on a card (2026-10-05 13:43, "Every card": later setups' cards also name the shared hot child). Folded into UI §4.1, §4.6.1 to §4.6.5, §7 (device loss (3)), §12 and §14 items 7 and 11, and plan §1 (cut line), §2, §4's owner table, M0d, M0e, A9, the dependency table, the long poles, risk 8 and §9 item 6. Plan M0e now waits on the build's mirror of PRs 45 and 47; plan §9 item 6 applies if that slips. Spec PR 47 (0cf68d8) added `--hot-parent-fp` (entry `mr-gui-q43-parent-letter-clash`); the app supplies it from seed P's own export and leaves `hot_public_record`'s signature unchanged.
+
+## mr-gui-q43-parent-letter-clash
+
+- Tier: cross-repo (mnemonic-refugium spec)
+- Owner: thread "Reusing seeds across key slots 2"
+- Ask: a later sharing-form card is a record run with `--hot-child <L>:<len>` while seed L may fill no seat; another seed of letter L on that card is not seen online, and the closing sitting then needs two seeds of one letter (UI review UI-Q43-fold-review-r2 I-D, *inferred* from mr1's letter rules). The app checks it at step 2 or 4 (UI §4.6.1); an mr-side refusal before engraving backs it up.
+- Companion: mnemonic-refugium `design/SPEC_refugium_mr1.md` §5c *The parent's fingerprint* (on master since PR 47, 0cf68d8)
+- Status: resolved. mnemonic-refugium spec PR 47 (merge 0cf68d8) adds `--hot-parent-fp`, seed L's master fingerprint, required on a record run whose card has a non-hot seat of letter L; a seat of that letter with another known fingerprint is refused before engraving, an unknown one only warns. Folded into UI §4.6.1 and plan M0e, A9 and A10 (the app takes it from the child's parent export, the export of seed P stored with the child's record, on a restored profile the export at "Restore the spending wallet", or after a device loss the new child's own step-3 export; never a later setup's own export of P, a lookup by letter, a holder's record or a card's TLV).
+
+## mr-gui-verify-passphrase-ruling
+
+- Tier: cross-repo (mnemonic-refugium spec), only if needed
+- Owner: thread "Reusing seeds across key slots"
+- Ask: say whether `verify` with passphrases (UI §14 item 11; build FOLLOWUP
+  `mr-m11-passphrase-prompt`) needs a spec ruling before M0d builds it.
+- Companion: mnemonic-refugium `design/SPEC_refugium_mr1.md` §9 Q44 (branch `claude/project-thread-4lxmv5`; reaches master with the next spec PR)
+- Status: closed, no ruling needed (Q44): mr1 §5c already gives `verify` `--passphrase <n>=…` and the prompt. M0d builds the library's verify the same way; build FOLLOWUP `mr-m11-passphrase-prompt` covers the read-verb prompt.
+
+## mr-gui-kit-note-codex32
+
+- Tier: cross-repo (mnemonic-refugium spec; ms1 spec told)
+- Owner: thread "Reusing seeds across key slots"
+- Ask: the kit-note wording "never use Coldcard's Import Codex32 on an ms1 plate" (UI
+  §14 item 13).
+- Companion: mnemonic-refugium `design/SPEC_refugium_mr1.md` §9 Q45 (on master since PR 38, c3b90a15)
+- Status: resolved. mnemonic-refugium spec PR 38 (merge c3b90a15) added §9 Q45 and the ms1 restore note to `create`'s kit notes (commit c8907657, refined in 417d82c1 and db778814).
+
+## mr-gui-e1-mr1-class
+
+- Tier: cross-repo (mnemonic-engrave)
+- Owner: new thread "mnemonic-engrave for Refugium"
+- Ask: plan phase E1. `Class::Mr` with its packed string form, partial-set rule,
+  vectors, a spec §3.3 amendment and an R0 loop. The library takes an injected mr1
+  validator; me's CLI supplies one from `mr-codec` behind the optional feature `mr1-cli`.
+- Companion: mnemonic-engrave `design/FOLLOWUPS.md` F-699 (branch `claude/project-thread-eda5dt`, 9994c11; reaches master by PR)
+- Status: open
+
+## mr-gui-e2-library-surface
+
+- Tier: cross-repo (mnemonic-engrave)
+- Owner: new thread "mnemonic-engrave for Refugium"
+- Ask: plan phase E2. Region padding as a library function, a `[features]` table with a
+  lean default, and an md-codec pin equal to mr's. When mr re-pins md-codec, me is
+  bumped in the same week.
+- Companion: mnemonic-engrave `design/FOLLOWUPS.md` F-700 (branch `claude/project-thread-eda5dt`, 9994c11; reaches master by PR)
+- Status: open
+
+## mr-gui-e3-otp-tooling
+
+- Tier: cross-repo (mnemonic-engrave)
+- Owner: new thread "mnemonic-engrave for Refugium"
+- Ask: plan phases E3a and E3b. The picotool pin; `DISABLE_OTP_BOOT`; `KEY_INVALID` 0xC
+  accepted; the precheck rows (`FLASH_DEVINFO`, white label, page locks); raw reads of
+  all three copies; explicit-range erase. Pico 2 rehearsal first. E3b runs on one real
+  SeedHammer, and only on Brian's typed go-ahead per board and step.
+- Companion: mnemonic-engrave `design/FOLLOWUPS.md` F-701 (branch `claude/project-thread-eda5dt`, 9994c11; reaches master by PR)
+- Status: open
+
+## mr-gui-f-refugium-features
+
+- Tier: cross-repo (bg002h/seedhammer)
+- Owner: new thread "SeedHammer fork for Refugium"
+- Ask: plan phases F1 to F7. The mr1 port, plan entry and codes, letter and set check,
+  read-back, the ms1 plus Standard SeedQR layout, numbered groups, and the Refugium
+  build profile. Each is Rust-first against the `refugium-codes` and `mr-codec` vectors.
+- Companion: mnemonic-engrave `design/FOLLOWUPS.md` F-702, the fork's tracker (branch `claude/project-thread-59q2a6`; reaches master by PR)
+- Status: open
+
+## mr-gui-f9-fork-release
+
+- Tier: cross-repo (bg002h/seedhammer)
+- Owner: new thread "SeedHammer fork for Refugium"
+- Ask: plan phase F9. A signed UF2 under the key model Brian picks (E4), a reproducible
+  unsigned build, and a fork `copy-signature`. Signing needs Brian's typed go-ahead.
+  Pre-release fork builds (the rehearsal images) pass on the framework addendum's G-13
+  alone; only the release-signed image needs two builders (G-13a, second builder O-10)
+  (UI brainstorm ruling 2026-10-05 09:30Z item 3; F-703 updated at mnemonic-engrave
+  5f5ce5d, PR 12). The F9b release also gets its own offline source archive in the fork,
+  built and checked the same way as the framework addendum's G-10a archive and mirrored
+  by every builder (UI brainstorm ruling 2026-10-05 09:50Z item 2; in F-703 at
+  mnemonic-engrave ae7dccc, PR 13).
+- Companion: F-703 (bg002h/mnemonic-engrave) (blocked on E4; archive rule at ae7dccc, PR 13), the fork's tracker (branch `claude/project-thread-59q2a6`; reaches master by PR)
+- Status: open
+
+## mr-gui-f9-no-otp-rollback
+
+- Tier: cross-repo (bg002h/seedhammer)
+- Owner: thread "SeedHammer fork for Refugium"
+- Ask: every v1 fork image (plan phases F9a and F9b) carries no OTP rollback version
+  and no TBYB flag. Under secure boot the RP2350 boot ROM, on first booting a signed
+  image with a rollback version, burns a thermometer bit in `DEFAULT_BOOT_VERSION0/1`
+  (OTP rows 0x04e to 0x053) and sets `BOOT_FLAGS0.ROLLBACK_REQUIRED` (pico-bootrom-rp2350
+  `varm_launch_image.c`; pico-sdk `otp_data.h`). That OTP write would condemn every
+  honestly provisioned board at its closing image check, and a later release would
+  condemn every board. The release check enforces it with the pinned picotool's `info`
+  in both F9a and F9b (no `seal --rollback`). Anti-rollback is on the post-v1 list,
+  next to key rotation (UI brainstorm ruling 2026-10-05 07:40Z; plan R24-I1, spec R37-I4).
+  The image also carries no partition table, and Refugium's step 4 boots it by a normal
+  power-on, never a flash-update boot: on a flash-update boot of an image with a
+  partition table, the boot ROM's implicit buy can erase a flash sector
+  (`varm_launch_image.c`, `varm_flash_boot.c`). The fork thread found no partition table
+  in the unsealed default and `-tags refugium` images at fork main c0f9379 (one picobin
+  block, IMAGE_DEF and LAST only); the sealed image is UNVERIFIED, and the F9a/F9b
+  release check refuses one (UI brainstorm ruling 2026-10-05 08:10Z item 4).
+- Companion: mnemonic-engrave `design/FOLLOWUPS.md` F-707 (bg002h/mnemonic-engrave, commit 35daadb, PR 9; partition-table extension 3098076, PR 10)
+- Status: open
+
+## ui-spec-d23-r1-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: thread "GUI UI spec (create/restore)"
+- Owning phase: per item, plan draft 10 lane D23, table "D23 follow-up reconciliation"
+  (Assigned, PMD-7 and Folded items: the D23 phase named there, with its test;
+  Closed: confirmed by the named test). Re-owned by the GUI plan re-fold onto draft 24
+  (2026-10-19): an item tagged `[→ D23-n]` or `[d24 → D23-n]` stays deferred, owned by
+  that D23 phase; one tagged `[settled by draft 24 (...)]` is closed by that rule
+- Source: review r1 of draft 23 (`design/agent-reports/ui-spec-d23-r1-create.md`,
+  `ui-spec-d23-r1-restore.md`, `ui-spec-d23-r1-send.md`); not fixed in the r1 fold
+  (record `design/agent-reports/ui-spec-d23-r1-fold.md`).
+- create M-1: §8.4 "unchanged" rows for texts the GUI's `fixtures/wizard.rs` does not hold should read "cited". [d24 → D23-3]
+- create M-2: §8.3's Guided consent-refusal detection rule is not fixed (the `mr: ` line contains `--same-seed`, `--reorder-slot`, `--lockup-slot` or `--lockup-no-window`).
+- create M-3: the step-2 sibling form's input format for `sibling_keys` is not fixed.
+- create M-4: Mint waits for Synced, which includes states 8 and 9; create needs only the tip. [d24 → D23-3]
+- create M-5: the file-entropy ruling is in the Must-decide header only; §8.3 and MD23-1 (a) still say "from words or dice they type". [d24 → D23-3]
+- create N-1: §8.3's example omits `--template-preset owner-heir`.
+- restore M1: Receive step 1 "the" member (0, 0) descriptor on a multi-shape card: say the first in export order (shape 0).
+- restore M2: §4.1.1's legend has no lines for `--card`, `--try-seatings`, `@i=`, `--history`. [d24 → D23-4] [D23-4: still deferred (spec text; the panel shows mr's text and the spec's texts are built verbatim)]
+- restore M3: mr's "`-keypool` left at 1000 or more" prerequisite (`export.rs:1183`) is not shown. [d24 → D23-5] [D23-5: still deferred (spec text; export prints the line in step 5's panel)]
+- restore M4: step 6.7 with several `importdescriptors` calls: read `txcount` before the first and after the last. [D23-5: done: one `txcount` read before the first import call and one after the last, `watch_item7_rescan_rule` (1,001 missing: two calls)]
+- restore M5: `digest` should be sent with its spaces removed. [D23-4: built, row `restore_digest_sent_without_spaces`]
+- restore M6: no state when no `WatchDescriptor` matches member (0, 0).
+- send M-1: Windows cookie default should check `%APPDATA%` before `%LOCALAPPDATA%`.
+- send M-2: §4.2.1 check 1 text sends the holder to the `rpcauth` hash instead of the password.
+- send M-3: §12.3 does not say `getaddressinfo` runs on wallet N's endpoint. [D23-7: done (assigned: on wallet N): `send_payto_getaddressinfo_on_n`]
+- Status: deferred-minor
+
+## ui-spec-d23-r2-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: thread "GUI UI spec (create/restore)"
+- Owning phase: per item, plan draft 10 lane D23, table "D23 follow-up reconciliation"
+  (Assigned, PMD-7 and Folded items: the D23 phase named there, with its test;
+  Closed: confirmed by the named test). Re-owned by the GUI plan re-fold onto draft 24
+  (2026-10-19): an item tagged `[→ D23-n]` or `[d24 → D23-n]` stays deferred, owned by
+  that D23 phase; one tagged `[settled by draft 24 (...)]` is closed by that rule
+- Source: review r2 of draft 23 (`design/agent-reports/ui-spec-d23-r2-create.md`,
+  `ui-spec-d23-r2-restore.md`, `ui-spec-d23-r2-send.md`); not fixed in the r2 fold
+  (record `design/agent-reports/ui-spec-d23-r2-fold.md`).
+- create M-1: §8.3 step 1 offers the `-tr` presets without saying Send refuses taproot members (MD23-17). [d24 → D23-3]
+- create M-2: the sibling tick asks only the creator, while mr's question covers every card on these paths for any of the seeds. [d24 → D23-3]
+- create M-3: §4.1.1's legend has no line for `--role`, `--seat-map`, `--sibling`, `--no-other-cards-on-these-paths`; §8.3 does not say when step 2 is complete. [d24: legend part → D23-3]
+- create N-1: step 3's `--keys` legend names Restore's field; §8.3's per-seat key field has no name. [d24 → D23-3]
+- restore M1: `listunspent` omits `lockunspent`-locked outputs that `getbalances` counts; the check line misattributes them. [d24 → D23-6] [D23-6: still deferred (Refugium locks nothing, so no output it watches is locked; no build effect)]
+- restore M2: §12.1 5b and §12.2 Rescan run item 7's rule, which reads `txcount` "before the import"; say "before the first `rescanblockchain`". [D23-5: done for item 5a: the read is before its first `rescanblockchain`, `watch_5a_txcount`]
+- restore M3: an import interrupted in this session (lost connection, -1) leads on Retry to 5a's "earlier session" text and no forced rescan; treat it as 5b. Closed by the r7 fold (restore I1: "N import unfinished" is set when an import into N starts, so item 5 gives 5b; record `design/agent-reports/ui-spec-d23-r7-fold.md`). [settled by draft 24 (S3: no "N import unfinished"; "scanned" is cleared when an import starts)]
+- restore M4: a blank line in Card strings or an empty "Add another" entry is refused; say they are dropped. [D23-4: built (PMD-7e), row `restore_blank_lines`]
+- restore M5: `loadwallet` of a long-unloaded N runs a catch-up scan with no screen text. [d24 → D23-5] [D23-5: still deferred (UX text; no build effect)]
+- restore M6: §4.1.1's legend has no line for `mk repair`. [d24 → D23-4] [D23-4: still deferred (spec text; the panel shows mr's text and the spec's texts are built verbatim)]
+- send M-1: §12.3 "Amounts" names only `amount` for decimal parsing; add `fee` and `value`.
+- send M-2: §4.2.1 "for the quorum path only" should read "for a path that spends at any time only". [d24 → D23-7] [D23-7: still deferred (spec text frozen at draft 24; no build effect)]
+- send M-3: a Send call that gets no reply (Core stopped mid-Send) has no state; say Not reachable.
+- send M-4: §4.2.1 Cookie file: the field's value and Cookie unreadable's path when no default exists are not said. [settled by draft 24 (§4.2.1 Cookie file, review r1 I-5)]
+- send N-1: §12.3 From: a member both `tr(` and with no ` any time` part gets which greyed text is not said. [D23-7: done (PMD-7g, the taproot text first): `send_from_both_failing`]
+- Status: deferred-minor
+
+## ui-spec-d23-r3-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: thread "GUI UI spec (create/restore)"
+- Status: deferred-minor
+- Owning phase: per item, plan draft 10 lane D23, table "D23 follow-up reconciliation"
+  (Assigned, PMD-7 and Folded items: the D23 phase named there, with its test;
+  Closed: confirmed by the named test). Re-owned by the GUI plan re-fold onto draft 24
+  (2026-10-19): an item tagged `[→ D23-n]` or `[d24 → D23-n]` stays deferred, owned by
+  that D23 phase; one tagged `[settled by draft 24 (...)]` is closed by that rule
+- Source: review r3 of draft 23 (`design/agent-reports/ui-spec-d23-r3-create.md`,
+  `ui-spec-d23-r3-restore.md`, `ui-spec-d23-r3-send.md`); not fixed in the r3 fold
+  (record `design/agent-reports/ui-spec-d23-r3-fold.md`).
+- create M-1: a record with fingerprint `00000000` is refused naming `--accept-typed-letter` or a seed; Refugium offers neither and §8.3 gives no text or legend line. [d24 → D23-3]
+- create M-2: a key pasted with its own `@j=` becomes `@j=@j=[…]`; say a leading `@<j>=` equal to the field's seat is dropped, any other refused with a named text.
+- create M-3: step 3/4 refusals name `--network main` and "If a seat's key is in doubt"; §4.1.1's legend has no line for either. [d24 → D23-3]
+- create N-1: "The seed's letter" shows mr's table "as a fixture" while §4.1 says never re-implement; call `block_table()` or pin the fixture to it by a test.
+- restore M1: undecided unbound plates (`--no-fingerprints`, shared paths) give export exit 0 and "Nothing to watch" with no hint that `@i=` binding in step 3 is the remedy. [d24 → D23-4] [D23-4: still deferred (spec text; the panel shows mr's text and the spec's texts are built verbatim)]
+- send M-1: checks 1 to 9 run only at Connect and Retry; while Send is open the node can fall to Syncing or Tip old and Send stays enabled. [settled by draft 24 (S1: no background watching; R14 checks 5 to 7 at each job's start)]
+- send M-2: check 10's triggers name only §12.2's screens; add "when Send opens and before its `walletcreatefundedpsbt` call". [settled by draft 24 (S1: no check 10; Send follows Balance's read)]
+- send M-3: with "Send everything" no change output exists, yet the change address is derived and its refusal stops Send; skip the change step. [d24 → D23-7] [D23-7: still deferred; built as written (the change step runs with "Send everything" and its state stops Send; fails closed)]
+- send N-1: the change step reuses Receive's "No unused address" text, which names receiving payments; say "change address". [d24 → D23-7] [D23-7: still deferred; built as written (Receive's texts verbatim for the change step)]
+
+## ui-spec-d23-r4-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: thread "GUI UI spec (create/restore)"
+- Status: deferred-minor
+- Owning phase: per item, plan draft 10 lane D23, table "D23 follow-up reconciliation"
+  (Assigned, PMD-7 and Folded items: the D23 phase named there, with its test;
+  Closed: confirmed by the named test). Re-owned by the GUI plan re-fold onto draft 24
+  (2026-10-19): an item tagged `[→ D23-n]` or `[d24 → D23-n]` stays deferred, owned by
+  that D23 phase; one tagged `[settled by draft 24 (...)]` is closed by that rule
+- Source: review r4 of draft 23 (`design/agent-reports/ui-spec-d23-r4-create.md`,
+  `ui-spec-d23-r4-restore.md`, `ui-spec-d23-r4-send.md`); not fixed in the r4 fold
+  (record `design/agent-reports/ui-spec-d23-r4-fold.md`).
+- create M-1: on create, the `--keys` legend names a field "Plates and key records" that no create screen has; give create its own line ("the key field of each seat in step 3"). [d24 → D23-3]
+- create M-2: the Minted `--seeds` legend sends holders to mr's `--seeds "THEIR_OWN_SEED"`, argv-only at 94757414 (secret handling; waits on `mr-create-seeds-from-file`). [d24 → D23-3]
+- create M-3: the SLIP-132 pre-check does not say whether surrounding whitespace or a leading `@<j>=` is stripped first, so such a paste reaches mr's checksum text.
+- restore M1: step 3's record refusal says the kit notes print the `kit mk1 plate for seat @<i>` lines; they are top-level `create` output (`create/kitrun.rs:418-447`); say "the creator's saved Kits output (§8.3 step 5)". [d24 → D23-4] [D23-4: still deferred (spec text; the panel shows mr's text and the spec's texts are built verbatim)]
+- restore M2: whether the whitespace rule runs per Card-strings line or on the whole field is unsaid; say "each line".
+- restore M3: an import interrupted in this session (now via Reconnecting) shows 5a's text, which says "an earlier session"; fail-safe. Closed by the r7 fold (restore I1: "N import unfinished" is set when an import into N starts, so item 5 gives 5b; record `design/agent-reports/ui-spec-d23-r7-fold.md`). [settled by draft 24 (S1 and S3: no "N import unfinished"; Node not reachable clears "scanned")]
+- send M-1: a JSON-RPC error from a Send call other than `walletcreatefundedpsbt` had no state; the r4 fold's table ("Replies after Connect", row R10) now gives Node error; the reviewer's Not built wording ("Bitcoin Core refused <method>: <message>") is not adopted.
+- send M-2: the Amount and Fee rate regexes are unbounded; a 20+ digit Amount overflows a u64 parse; refuse a value that does not fit in a u64 with the field's text. [D23-7: done (assigned: past `u64` is the field's text): `send_amount_field`, `send_fee_field`]
+- send M-3: after the Reconnecting give-up, Retry re-runs with the same credentials and cookie path; add "Change connection…" beside Retry, opening Node with its values kept. [settled by draft 24 (S1: no give-up)]
+- send M-4: Pay to's handling of surrounding spaces or a newline is not said; remove spaces and line breaks at both ends before `validateaddress`. [D23-7: done (PMD-7s): `send_payto_trim`]
+- send N-1: "its whole part without leading zeros" gives "" for amounts below 1 sBTC; add "(0 when it is zero)". [D23-7: done (assigned: §12.3's own `"0.00150000"`): `send_amount_strings`]
+- Status: deferred-minor
+
+## ui-spec-d23-r5-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: thread "GUI UI spec (create/restore)"
+- Status: deferred-minor
+- Owning phase: per item, plan draft 10 lane D23, table "D23 follow-up reconciliation"
+  (Assigned, PMD-7 and Folded items: the D23 phase named there, with its test;
+  Closed: confirmed by the named test). Re-owned by the GUI plan re-fold onto draft 24
+  (2026-10-19): an item tagged `[→ D23-n]` or `[d24 → D23-n]` stays deferred, owned by
+  that D23 phase; one tagged `[settled by draft 24 (...)]` is closed by that rule
+- Source: review r5 of draft 23 (`design/agent-reports/ui-spec-d23-r5-create.md`,
+  `ui-spec-d23-r5-restore.md`, `ui-spec-d23-r5-send.md`); not fixed in the r5 fold
+  (record `design/agent-reports/ui-spec-d23-r5-fold.md`).
+- create M-1: Advanced -> Guided after choosing a `-tr` preset (or ticking a consent) is undecided; say switching to Guided sets the preset to its `wsh` form and clears (or keeps, stated) ticked consents.
+- create N-1: "Cleared: the setup changed. …" does not say when it goes (on the next paste into that field).
+- restore M1: the 10-minute give-up during Core start-up or catch-up (2a Starting, 6 Syncing, 7 Tip old) says "cannot reach Bitcoin Core. Start it with `-signet`" for a running node, then 2a's "tries again every 5 seconds" after it stopped; word the give-up for 2a/6/7 or exclude them from the timer. [settled by draft 24 (S1, MD24-1: reason U4 says Core is starting)]
+- restore M2: R8's parenthetical says `importdescriptors` gives -1 after "a node shutdown"; at v31.1 a shutdown ends the scan as `USER_ABORT`, which `RescanFromTime` ignores, so the call returns `success` true; only `abortrescan` gives -1. Fix it, and say a `success` reply does not end the import until item 7 does. [d24 → D23-5] [D23-5: still deferred (spec text); built so that an import's `success` true never gives Watching before item 7 and the cookie read after it: `watch_item7_cookie_after_last_reply`, `regtest_restart_during_import`]
+- restore M3: during Core's shutdown window new requests get HTTP 503 (`httpserver.cpp` L283, L295), classified R8/R10 instead of R4 Reconnecting; add "HTTP 503" to R4's Reply cell.
+- send M-1: same as restore M1 (give-up during a long start-up or catch-up). [settled by draft 24 (S1, MD24-1)]
+- send M-2: R10 during Build or while Review is shown does not say whether the fields stay read-only or whether the built PSBT, Review and Save survive Retry; say R10 drops an unsaved PSBT and leaves the fields editable, as Reconnecting does. [D23-7: done for the fields (editable again, Build enabled): `send_fields_after_error`; whether an earlier Review stays beside a later Build's error is D23-7 STOP 1 (c), provisional]
+- send M-3: input change while a step 6 run is in progress (Balance after an old run reaches Watching); closed by the r5 fold's restore I1 text (inputs disabled during a run), recorded here for the next review to confirm. [D23-5: confirmed: `run_e02_open_step_during_job_disabled`, `run_inputs_disabled_per_job`]
+
+## ui-spec-d23-r6-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: thread "GUI UI spec (create/restore)"
+- Status: deferred-minor
+- Owning phase: per item, plan draft 10 lane D23, table "D23 follow-up reconciliation"
+  (Assigned, PMD-7 and Folded items: the D23 phase named there, with its test;
+  Closed: confirmed by the named test). Re-owned by the GUI plan re-fold onto draft 24
+  (2026-10-19): an item tagged `[→ D23-n]` or `[d24 → D23-n]` stays deferred, owned by
+  that D23 phase; one tagged `[settled by draft 24 (...)]` is closed by that rule
+- Source: review r6 of draft 23 (`design/agent-reports/ui-spec-d23-r6-restore.md`,
+  `ui-spec-d23-r6-send.md`); not fixed in the r6 fold
+  (record `design/agent-reports/ui-spec-d23-r6-fold.md`).
+- restore M1: an R8 reply to step 6's 2-second `getwalletinfo` poll (e.g. HTTP 503 in Core's shutdown window) gives Core refused and ends the run while `importdescriptors` is still in flight, re-enabling the inputs; whether its late reply is used (R11) is unsaid. Say a run ends only when no call of it is in flight, or that the polls' replies other than R1-R4 and R11 are ignored. [settled by draft 24 (S1: no poll)]
+- send M-1: §4.2.1 checks 6 (Syncing) and 7 (Tip old) say Refugium waits but do not re-run by themselves; add "While in this state the checks re-run by themselves every 5 seconds." [settled by draft 24 (S1: Retry only)]
+- send M-2: an Amount equal to From's confirmed sum gets Core's "The preselected coins total amount does not cover…" advice, which names controls Refugium lacks; when the message begins so, add "Lower the amount, or choose \"Send everything from this member\"." [d24 → D23-7] [D23-7: still deferred (advice text; Not built shows Core's message verbatim)]
+- send M-3: r1 send M-3 re-graded, still Minor: §12.3 calls `getaddressinfo` with no wallet endpoint (two wallets loaded gives -19); fix "call `getaddressinfo` on wallet N". [D23-7: done: `getaddressinfo` on wallet N, `send_payto_getaddressinfo_on_n`]
+
+## ui-spec-d23-r7-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: thread "GUI UI spec (create/restore)"
+- Status: deferred-minor
+- Owning phase: per item, plan draft 10 lane D23, table "D23 follow-up reconciliation"
+  (Assigned, PMD-7 and Folded items: the D23 phase named there, with its test;
+  Closed: confirmed by the named test). Re-owned by the GUI plan re-fold onto draft 24
+  (2026-10-19): an item tagged `[→ D23-n]` or `[d24 → D23-n]` stays deferred, owned by
+  that D23 phase; one tagged `[settled by draft 24 (...)]` is closed by that rule
+- Source: review r7 of draft 23 (`design/agent-reports/ui-spec-d23-r7-restore.md`);
+  not fixed in the r7 fold (record `design/agent-reports/ui-spec-d23-r7-fold.md`).
+- restore M1: row E13's screen for a Rescan's end is "Watching (item 8)", step 6's state, though the Rescan was started from Balance; say a Rescan's end leaves the open screen as it is (Balance refreshes). [settled by draft 24 (S2: no Rescan button)]
+- restore M2: row E11 (5b) gives "item 7's texts" for 5b's first `rescanblockchain`, which exist only for the extra passes; no progress text or 2-second `getwalletinfo` read is given for it. Say item 6's progress line and poll apply. [settled by draft 24 (S1, MD24-2: no poll; the elapsed-time display)]
+- restore M3: opening step 1 (Node) during a run is in no row (E2 covers steps 2 to 4, E3 needs no run); say step 1's fields and Connect are disabled as in row E2. Closed by the r8 fold (Brian's ruling (A): row E2 now covers step 1, with Port, Sign in with, its fields, Connect and Retry disabled; record `design/agent-reports/ui-spec-d23-r8-fold.md`). [D23-5: confirmed: `run_e02_open_step_during_job_disabled` (steps 1 to 4, by the rail and the flow's Back)]
+
+## ui-spec-d23-r8-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: thread "GUI UI spec (create/restore)"
+- Status: deferred-minor
+- Owning phase: per item, plan draft 10 lane D23, table "D23 follow-up reconciliation"
+  (Assigned, PMD-7 and Folded items: the D23 phase named there, with its test;
+  Closed: confirmed by the named test). Re-owned by the GUI plan re-fold onto draft 24
+  (2026-10-19): an item tagged `[→ D23-n]` or `[d24 → D23-n]` stays deferred, owned by
+  that D23 phase; one tagged `[settled by draft 24 (...)]` is closed by that rule
+- Source: review r8 of draft 23 (`design/agent-reports/ui-spec-d23-r8-restore.md`);
+  not fixed as Minors in the r8 fold (record `design/agent-reports/ui-spec-d23-r8-fold.md`).
+- restore M1: row E15's Before lacked "no Rescan running" (a second Rescan press during a Rescan). Closed by the r8 fold through Brian's ruling (A), not as a Minor fix: E15's Before is now "no run in progress, no Rescan running and not Reconnecting"; the next review confirms. [settled by draft 24 (S2: no Rescan button)]
+- restore M2: §12.2's "this export's `WatchDescriptor`s" is unsaid after row E4 (Check while Watching replaces step 5's results, kept results unchanged); say §12.2, Receive and Send use the kept results' export until row E5 runs again.
+- restore M3: row E4's Before lacked "no Rescan running" while Check stayed enabled at step 5 during a Rescan. Closed by the r8 fold through Brian's ruling (A): E4's Before is now "no run in progress, no Rescan running, not Reconnecting, node Synced", and row E3 disables Check during a run, a Rescan or Reconnecting; the next review confirms. [D23-5: confirmed: `run_e04_check`; the Rescan part settled by draft 24 (S2)]
+
+## ui-spec-d23-r9-must-decide
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: GUI plan (create/restore)
+- Status: closed — closed by the r9 fold (Brian ruling: Check is a job under (A))
+- Owning phase: GUI plan update (create/restore); closed before the plan (draft 9) was written
+- Source: review r9 of draft 23 (`design/agent-reports/ui-spec-d23-r9-restore.md`).
+  Draft 23 is FROZEN after r9 (Brian 2026-10-19, thrash breaker: r5-r9 each found
+  Importants in the restore state machine); this Important is not folded into the spec.
+- restore I1 [pre-existing]: a Check still running when steps 2-4 change gives its
+  result afterwards, so step 5 shows, and "Watch this setup" watches, set X while the
+  fields hold set Y (Receive fails closed). Reviewer fix: E1's After and E4 say "a
+  Check still running gives no result (as rows E18 and E25)". Reviewer's design
+  alternative: treat a Check as a job under ruling (A) (inputs and Connect disabled
+  while it runs), which removes the class. Coordinator recommends the ruling-(A)
+  form.
+
+## ui-spec-d23-r9-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: thread "GUI UI spec (create/restore)"
+- Status: deferred-minor
+- Owning phase: per item, plan draft 10 lane D23, table "D23 follow-up reconciliation"
+  (Assigned, PMD-7 and Folded items: the D23 phase named there, with its test;
+  Closed: confirmed by the named test). Re-owned by the GUI plan re-fold onto draft 24
+  (2026-10-19): an item tagged `[→ D23-n]` or `[d24 → D23-n]` stays deferred, owned by
+  that D23 phase; one tagged `[settled by draft 24 (...)]` is closed by that rule
+- Source: review r9 of draft 23 (`design/agent-reports/ui-spec-d23-r9-restore.md`); not fixed.
+- restore M1: §12.2 Receive has no "without kept results" clause; say R comes from the kept results' export.
+- restore M2: Balance's "kept results exist" also holds after a failed run and during a run; show amounts only while N is Watching (or Watching, earlier scan).
+- restore M3: row E26 can show amounts between a Rescan's passes; show none while a Rescan runs.
+- restore M4: R10's Retry has no decided state for checks 5-7 whose content fails; classify checks 1-9 by the checks table, as Connect's Retry does. [settled by draft 24 (MD24-9: R10 has no Retry)]
+
+## ui-spec-d23-r10-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: thread "GUI UI spec (create/restore)"
+- Status: deferred-minor
+- Owning phase: per item, plan draft 10 lane D23, table "D23 follow-up reconciliation"
+  (Assigned, PMD-7 and Folded items: the D23 phase named there, with its test;
+  Closed: confirmed by the named test). Re-owned by the GUI plan re-fold onto draft 24
+  (2026-10-19): an item tagged `[→ D23-n]` or `[d24 → D23-n]` stays deferred, owned by
+  that D23 phase; one tagged `[settled by draft 24 (...)]` is closed by that rule
+- Source: review r10 of draft 23 (`design/agent-reports/ui-spec-d23-r10-restore.md`); not fixed.
+- restore M1: after row E18 ends a Check whose mr worker still runs, step 5's text is undecided ("mr is working" vs "waits for Check"), and a re-pressed Check overlaps the old worker; decide step 5's text and that only the newer worker's result is used. [settled by draft 24 (ruling (A) and S1)]
+- restore N1: r9 fold record's (D) E5 cell says "step 5 is not Checked until the Check ends"; E4 keeps an earlier Check's results until it ends (record text only). [d24 → D23-5] [D23-5: still deferred (record text, no build effect)]
+
+## ui-spec-d23-r11-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 23)
+- Owner: thread "GUI UI spec (create/restore)"
+- Status: deferred-minor
+- Owning phase: per item, plan draft 10 lane D23, table "D23 follow-up reconciliation"
+  (Assigned, PMD-7 and Folded items: the D23 phase named there, with its test;
+  Closed: confirmed by the named test). Re-owned by the GUI plan re-fold onto draft 24
+  (2026-10-19): an item tagged `[→ D23-n]` or `[d24 → D23-n]` stays deferred, owned by
+  that D23 phase; one tagged `[settled by draft 24 (...)]` is closed by that rule
+- Source: review r11 of draft 23 (`design/agent-reports/ui-spec-d23-r11-restore.md`); not fixed.
+- restore M1: E4's After names only E18 as giving no result, and E24's "its state before Check" is ambiguous; add "or row E24" to E4, and say "step 5's state and results before this Check was pressed" in E24. [D23-5: done: step 5's state and results from before that Check, with and without earlier results, `run_e24_r10_job_error`]
+- restore M2: E24's "Check is enabled again once the node is Synced" can read as enabled at once under Node error; say "once R10's Retry has passed checks 1 to 9". [settled by draft 24 (MD24-9: enabled again at once)]
+- restore N1: E24 does not say whether step 5's "Set id" and "Card digest" lines show with verify's panel. [D23-5: done (PMD-7q): this Check's "Set id" and "Card digest" not shown, `run_e24_r10_job_error`]
+
+## mr-gui-api-anytime-input-weight
+
+- Tier: cross-repo (mnemonic-refugium, `design/SPEC_mr_codec_api.md`)
+- Owner: GUI plan (create/restore)
+- Owning phase: the next mr-codec API round (after lane D23)
+- Ask: an API value for the input weight of a member's any-time path (UI spec draft 23
+  MD23-17), so Send can pass each input's `weight` to `walletcreatefundedpsbt` and
+  lift its refusal of taproot (`-tr`) members. Today `WatchDescriptor` has no weight
+  and `address` prints only the largest path's minimum deposit.
+- Companion: pending (mnemonic-refugium `design/FOLLOWUPS.md`)
+- Status: open
+
+## mr-gui-api-current
+
+- Tier: cross-repo (mnemonic-refugium, `design/SPEC_mr_codec_api.md`)
+- Owner: GUI plan (create/restore)
+- Owning phase: the next mr-codec API round (after lane D23)
+- Ask: an `api::current` call (UI spec draft 23 MD23-7 (b)), so Receive can hand out
+  the epoch and slot `mr current` picks instead of member (0, 0) only.
+- Companion: pending (mnemonic-refugium `design/FOLLOWUPS.md`)
+- Status: open
+
+## gui-plan-d23-must-decide
+
+- Tier: plan (this repo, `design/IMPLEMENTATION_PLAN_mr_gui_v1.md` draft 9, lane D23)
+- Owner: GUI plan (create/restore); Brian rules
+- Owning phase: before D23-0 starts (the build waits)
+- Items: PMD-1 (regtest network seam), PMD-2 (sibling list form), PMD-3 ("Print…"),
+  PMD-4 (save dialogs), PMD-5 (Node screen sign-in), PMD-6 (entry points and the
+  stand-in dashboard), PMD-7a to 7s (Minors whose fix needs a ruling).
+- Ruled (Brian 2026-10-19): PMD-1 to PMD-4, PMD-6 and PMD-7a to 7s as the plan
+  recommended; PMD-5 replaced: cookie file sign-in only this round (see
+  `gui-rpc-user-password-signin`). The rulings are in the plan's "D23 rulings"; no
+  PMD-7 item changes its D23 phase. UI spec draft 24 folded PMD-2, 3, 5, 7c, 7e, 7k,
+  7o and 7p into its body and superseded PMD-7f, 7l, 7m and 7n (plan draft 10, "D23
+  rulings").
+- Status: closed
+
+## gui-rpc-user-password-signin
+
+- Tier: spec and plan (this repo, `design/SPEC_ui_refugium_wallet.md` §4.2.1, plan lane D23)
+- Owner: GUI plan
+- Owning phase: a later GUI round, with U1 secret handling
+- Ask: RPC user name and password sign-in on the Node screen, beside the cookie file
+  (removed from lane D23 by PMD-5's ruling, Brian 2026-10-19). Brian: "we probably
+  need to support RPC user and RPC password as well as cookie... eventually".
+- Status: open
+
+## gui-plan-d23-r1-deferred-minors
+
+- Tier: plan (this repo, `design/IMPLEMENTATION_PLAN_mr_gui_v1.md` draft 9, lane D23)
+- Owner: GUI plan (create/restore)
+- Owning phase: per item, in brackets (the D23 phase each touches, or D23 close)
+- Source: plan review r1 (`design/agent-reports/gui-plan-d23-r1-build.md`,
+  `gui-plan-d23-r1-tests.md`); not fixed in the r1 fold (record
+  `design/agent-reports/gui-plan-d23-r1-fold.md`).
+- build M1 [D23-1]: `arboard` with default features adds `fax` and `tiff` to `Cargo.lock` against "No crate new to the graph"; say `default-features = false` and check each phase's lock diff adds no `[[package]]`. [closed: fixed in code by cdf177b (D23-1): `crates/mr-gui/Cargo.toml` declares `arboard` with `default-features = false`, and `Cargo.lock` holds no `fax` or `tiff` package (D23-8 checked; D23 minors re-grade, process note 2)]
+- build M2 [D23 close]: `scripts/deny.sh`'s advisory pin (ef6173cb, 2026-10-03) turns stale on 2026-11-02, likely mid-lane; name who bumps it and in which commit. [D23-8: not bumped here (the coordinator's brief: a separate PR); still open, due before 2026-11-02]
+- build M3 [D23-2]: Core 26.0's pin (`get-core.sh` takes one version; its SHA-256 and signature check unprinted); the regtest job copies `ci.yml`'s `linux` preamble (pinned checkout, Nix, fetch step, `CARGO_NET_OFFLINE`), not mnemonic-refugium's job.
+- build M4 [D23-0]: commit shapes name the gate-output commit only in D23-0; `windows` and `g13` run only on PRs, so each `build/d23-<phase>` branch needs a draft PR.
+- build M5 [D23-1]: the clipboard rows run in the `linux` gate, which has no display; say whether they use a clipboard seam or move to the xvfb job.
+- build N1 [D23 close]: FOLLOWUPS `ui-spec-d23-r3-deferred-minors` has no `Status:` line. [closed: D23-8 added its `Status: deferred-minor` line]
+- build N2 [D23 close]: Closed reconciliation items stay listed under `deferred-minor` entries with no per-item closed mark. [D23-8: in part: the items D23-8 closed carry a `[closed: …]` mark; earlier entries are unchanged]
+- tests M-1 [D23-8]: the seed rule's wiring is pinned per field only on Create's key fields; one row per screen (`<screen>_fields_take_seed_rule`). Secret-handling class. [D23-8: done: added row `round_fields_take_seed_rule` (`crates/mr-gui/tests/round_screens.rs`) tries the seed rule on every enabled field of every round screen the tour draws (the Node screen, Create steps 1 to 4 and its save dialog, Restore steps 1 to 4, Send and its save dialog), beside D23-2's, D23-4's and D23-7's per-screen rows]
+- tests M-2 [D23-2]: `connect_timeout_is_10s` asserts a constant and `no_read_timeout` passes for any read timeout over 12 s; assert `read_timeout() == Ok(None)` and pass the connect timeout through an observed seam.
+- tests M-3 [D23-7]: `send_fee_field` has no value past `u64`, and the boundaries `1000.001` and `0.999` are absent. [D23-7: done: `send_fee_field` has `18446744073709551616`, `1000.001` and `0.999` refused, `1000` accepted]
+- tests M-4 [D23-3]: `create_step4_wrong_path_refusal` gives `REC1` (labelled `@1=`) in seat @0's field, which PMD-7h refuses before mr runs; say "`REC1`'s record without its `@1=` label". [done in D23-3's RED: the row gives `REC1`'s record without its label; its `--keys` legend part is D23-3 STOP 5]
+- tests M-5 [D23-4]: `check_plate_of_another_wallet` needs another wallet's plate the corpus lacks; name the fixture and how it is made, or STOP. [D23-4: fixture named and made, `OTHER1` (another wallet's key under the card's declared fingerprint) and `FOREIGN1` (its own fingerprint) in `crates/refugium-view/tests/restore_check.rs`; that mr 922027fe refuses `FOREIGN1` without a seat check too, against §12.1's JR-7 text, is D23-4 STOP 1, provisional] [decided by D23-4 STOP 1, BOUND (step 5's table; fixture option A, row `stop_1_foreign_plate_refused_either_way` added); JR-7's text: `gui-d23-4-stop-1-spec-text`]
+- tests M-6 [D23-6]: Receive item 4's "no value with code 0" case has no row; add a hand-built `Outcome` with code 0 and `None`. [D23-6: done: `receive_addresses_disagree` second case, a constructed code-0 `Outcome` with `None` gives Addresses disagree]
+- tests M-7 [D23-6]: `balance_getbalances_line` with `getbalances` below the members' total gives a negative difference; sign and format undecided. [D23-6: built with a minus sign (the d24 r1 create-balance-send N-3 suggestion), case in `balance_getbalances_line`; the spec text is still to add]
+- tests M-8 [D23-5]: race-dependent regtest rows (`regtest_restore_loading_and_loaded`, `regtest_rescan_during_import`, `regtest_restart_during_import`) need a fixture that holds the window open and a retry bound. [D23-5: done: `regtest_restore.rs` holds each window open with a Core wrapper acting between the run's calls (a `loadwallet`, a `rescanblockchain` or a `stop` started by the test), with bounded attempts (5, 4); `regtest_rescan_during_import` is not a draft 24 row]
+- tests M-9 [D23-0]: `api_runs_on_stack_bytes_worker` tests a helper the crate table puts in `mr-gui`; `mr_call_uses_stack_bytes` asserts a stack size std does not expose; put the spawn helper in `refugium-view` behind a seam the test reads.
+- tests M-10 [D23-3]: Advanced's `preset` `"classic"` mapping is not asserted; `reorder_slot`, `lockup_slot`, `lockup_no_window` have no row. [D23-3: `classic`'s mapping asserted in `create_step1_advanced_choices`; the three other consents have no fixture that makes mr name them, so no row; `create_step4_consents` pins the four flags]
+- tests M-11 [D23-2]: check 1's advice on a node with `rpcpassword` set (no cookie) cannot resolve it this round; add "Refugium signs in with Core's cookie file only in this version." (spec draft 24). [settled by draft 24 (reason U1 says "Refugium signs in with the cookie file only in this version")]
+- tests M-12 [D23-5]: ruling (B) end to end (Check and "Watch this setup" after Reconnecting or Connect giving "Watching, earlier scan" with the amber text) has no row; extend `regtest_restart_during_import`. [d24: reshaped: after Retry, Check and "Watch this setup", item 5a rescans by itself; `run_journey_seat_checks_then_restart` and `regtest_restart_during_import` now walk it] [D23-5: done: `run_journey_seat_checks_then_restart`, `regtest_restart_during_import`]
+- tests M-13 [D23-2]: `reply_first_matching_row` covers only R5's error on another call; add R7's message on a call R7 does not list. [d24: R7 is gone (MD24-7); `reply_first_matching_row` was rewritten with R6's -35 and R1's 401 on other calls]
+- tests N-1 [D23-0]: `api_export_restore_set_first_descriptor` "is §8.3's string" means the API spec's §8.3.
+- tests N-2 [D23-6]: the coverage table counts `watch_poll_replies` under R8 though it pins PMD-7l; `receive_open_rows_never` is vacuous while Receive hands out slot 0 only. [d24: the `watch_poll_replies` half settled by draft 24 (S1: no poll); the `receive_open_rows_never` half still applies] [D23-6: the `receive_open_rows_never` half still applies: the row counts the restore set's open rows (0, 15) and (0, 16) in Balance and asserts R is member (0, 0)'s, which slot 0 only makes vacuous]
+- Status: deferred-minor
+
+## gui-plan-d23-r2-deferred-minors
+
+- Tier: plan (this repo, `design/IMPLEMENTATION_PLAN_mr_gui_v1.md` draft 9, lane D23)
+- Owner: GUI plan (create/restore)
+- Owning phase: per item, in brackets (the D23 phase each touches, or D23 close)
+- Source: plan review r2 (`design/agent-reports/gui-plan-d23-r2-tests.md`,
+  `gui-plan-d23-r2-build.md`); not fixed in the r2 fold (record
+  `design/agent-reports/gui-plan-d23-r2-fold.md`), except where an item says the fold's
+  placement check (brief step 3) moved the assertion it names.
+- tests M-1 [D23-6]: `balance_refresh` should say the refresh does not run during a run or Reconnecting and starts again at the next Watching. Done by the fold's placement move (D23-2's `reconnecting_end_runs_no_step6` clause now in `balance_refresh`). [settled by draft 24 (S1: no refresh timer; `balance_refresh` is now `balance_reads`)] [D23-6: confirmed: `balance_reads` asserts no call after a read with no press]
+- tests M-2 [D23-2]: `one_core_job_at_a_time` does not say how Reconnecting takes the `JobLock` while a run, Rescan or Check holds it (E18); say the lock refuses input-requested jobs and an R1-R4 reply installs Reconnecting at once, a fake Rescan in flight included. [settled by draft 24 (S1: no Reconnecting; a job ends on its own call's reply)]
+- tests M-3 [D23-7]: `receive_descriptor_r` asserted Send's change step (PMD-7b) in D23-6. Done by the fold's placement move (the PMD-7b case is in `send_change_address`). [D23-7: confirmed: `send_change_address` case (d)]
+- tests M-4 [D23-2]: `reply_r4_no_reply` lacks the 10-second connect timeout as a classification; `reply_r9_not_built` and `reply_r10_node_error` lack the non-JSON-RPC body case.
+- tests M-5 [D23-5]: `watch_poll_replies` names item 6's poll only; add a 5b case (PMD-7n gives 5b item 6's poll). [settled by draft 24 (S1: no poll)]
+- tests M-6 [D23-2]: `regtest_restart_gives_reconnecting` expects "the old cookie 401", which the client never sends (`cookie_read_before_every_request`); send it in a raw request from the test and classify that reply. [settled by draft 24 (rows R12 and R13: the rewritten `regtest_restart_gives_node_not_reachable` claims no 401)]
+- tests M-7 [D23-6]: `amounts_from_decimal_text` does not say each value goes through each of `amount`, `fee`, `value` and `mine.trusted`. [D23-6: done for `amount` and both `getbalances` fields (through a read in `amounts_from_decimal_text`); `fee` and `value` are D23-7's calls and go through the same `balance::sats`, asserted there on its own] [D23-7: `fee` (`walletcreatefundedpsbt`) and `value` (`decodepsbt`) are read through `balance::sats` from their decimal text, asserted by `send_review` (fee 141 sat, change 49,859 sat)]
+- tests M-8 [D23-6]: no row asserts check 10's `getwalletinfo` before each open, Refresh and 60-second refresh (§4.2.1); add it to `balance_refresh`. [d24: reshaped: no check 10; `balance_reads` asserts each read's `getblockchaininfo` then `getwalletinfo`] [D23-6: done: `balance_reads` asserts the read's calls in order, `getblockchaininfo` then `getwalletinfo` on N]
+- tests M-9 [D23-7]: `send_save_binary` omits PMD-4's home directory and "Go back writes nothing". [D23-7: done: `send_save_binary` asserts `save_dialog_path(home)` is `home/unsigned.psbt`, and that the replace question writes nothing until "Replace"]
+- tests M-10 [D23-7]: `send_disabled_states` has no Give-up case. [settled by draft 24 (S1: no give-up)]
+- tests M-11 [D23-3]: PMD-7h's "paste it into that seat's field" has no field when `k` is past the template's last seat (fails closed). [D23-3: built (the same text, `@7` asserted in `create_step3_key_normalisation`); fails closed]
+- tests N-1 [D23-3]: §8.3's negative text rules ("Step 3 names no `mr` command…", step 5's "'Kept at' and the running total … are not shown") have no row. [D23-3: built (no `mr` command, no "Kept at" or total is shown); no row added, still deferred]
+- build M-1 [D23-2]: regtest nodes in parallel on PMD-1's port 18443 collide; each node gets its own datadir and a free port (mnemonic-refugium's `m14_common` `free_port`). [closed: fixed in code by 561fc24 (D23-2 RED): `crates/refugium-node/tests/regtest_node.rs` gives each node its own datadir and `free_port()` for its RPC and P2P ports (D23 minors re-grade, process note 2)]
+- build M-2 [D23-2]: feature-gated code reaches no clippy; add `cargo clippy --locked -p refugium-node -p refugium-view --features refugium-node/test-regtest,refugium-view/test-regtest --all-targets -- -D warnings` to the `regtest` gate row. [closed: fixed in code by 4d90a95 (D23-2): `.github/workflows/ci.yml`'s `regtest` job runs that clippy (D23 minors re-grade, process note 2)]
+- build M-3 [D23-2]: say D23-2 adds both crates' `test-regtest` features (the script passes `refugium-view/test-regtest` from D23-2); `refugium-view`'s `[[test]]` lines come with each regtest file.
+- build M-4 [D23-2]: `regtest_no_signet_challenge_on_regtest` (in GUI-free `refugium-node`) asserts "the Node screen shows none"; say the Node model's challenge value is absent.
+- build M-5 [D23-1]: `seed_rule_clears_clipboard_after_paste` needed a round field D23-1 did not build. Done by the fold's placement move (D23-1 builds the guarded field as a shared Slint component; the row tests it alone).
+- build N-1 [D23 close]: "Starts from" pins the UI spec at 54d35b3, but the build follows errata D23-E0 to D23-E13 that exist only on this branch; name the spec at this PR's merge commit. [d24: "Starts from" now names main b11fae88, the spec at draft 24, with no errata]
+- build N-2 [D23-6]: `receive_copy_clipboard_rule`'s "an OS where `arboard` offers no exclusion is a STOP" cannot fire (arboard 3.6.1 has `exclude_from_history` on all three OSes). [D23-6: confirmed: arboard 3.6.1 has `exclude_from_history` on Linux, Windows and macOS (`SetExtLinux`, `SetExtWindows`, `SetExtApple`); `Clipboard::set_text_excluded` uses each; no STOP]
+- Status: deferred-minor
+
+## gui-plan-d23-r3-deferred-minors
+
+- Tier: plan (this repo, `design/IMPLEMENTATION_PLAN_mr_gui_v1.md` lane D23)
+- Owner: GUI plan (create/restore)
+- Owning phase: per item, in brackets (the D23 phase each touches, or settled by draft 24)
+- Source: plan review r3 of draft 9 (`design/agent-reports/gui-plan-d23-r3-build.md`,
+  `gui-plan-d23-r3-tests.md`); not fixed in the re-fold onto draft 24 (record
+  `design/agent-reports/gui-plan-d24-refold.md`).
+- build M-1 [D23-2]: the `regtest` gate's `cargo tree … -e normal,build,features` excludes dev-dependencies; add a `git grep -n 'test-regtest' -- '*Cargo.toml'` check.
+- build M-2 [D23-8]: no commit shape or owner for a signet-walk divergence that earns a change. [D23-8: not the build phase's: the signet walk is the coordinator's with Brian, after this build; still open for the coordinator to settle with the walk report]
+- tests M-1 [D23-2]: Node screen Port: a text that is not a number from 1 to 65535 has no decided text or state. [decided by D23-2 STOP 1, PROVISIONAL: `gui-d23-2-provisional-stops`]
+- tests M-2 [D23-4]: "Line <n>" and "Entry <n>" after blank lines are dropped: whether `<n>` counts the dropped ones. [D23-4 STOP 2, provisional: `<n>` counts every line and entry shown, empty ones included; no row asserts it] [decided by D23-4 STOP 2, PROVISIONAL (A): `gui-d23-4-provisional-stops`; row `stop_2_numbers_count_empty_values`]
+- tests M-3 [D23-3]: §8.3 Tokens after a row is removed: whether later tokens renumber. [decided by D23-3 STOP 6, PROVISIONAL (renumber): `gui-d23-3-provisional-stops`]
+- tests M-4 [settled by draft 24 (MD24-9: row R10 has no Retry)]: R10's Retry and the facts.
+- tests M-5 [D23-3]: PMD-7i covers `-tr` only; Advanced with `classic` to Guided has no case. [done in D23-3: case in `create_step1_advanced_to_guided`]
+- tests M-6 [D23-3]: `create_keys_kept_on_other_step2_change` has no role or kit-letter case. [done in D23-3: role and kit-letter cases added]
+- tests M-7 [D23-5]: Wallet unusable's "rename or unload it": unloading does not help (as `ui-spec-d24-r1-node-restore-deferred-minors` M-3). [D23-5: still deferred (advice text, as the spec's M-3)]
+- tests M-8 [D23-2]: `reply_r4_http_503` has no case for a 503 with a JSON-RPC error body.
+- tests M-9 [D23-7]: `send_amount_field` and `send_fee_field` have no case for surrounding spaces. [D23-7: done: `" 0.29 "` and `" 7 "` accepted]
+- tests M-10 [D23-6]: `receive_api_address_request` and `send_change_address` do not destructure `AddressRequest` exhaustively. [D23-6: done for Receive: `receive_api_address_request` destructures `AddressRequest` exhaustively (the recording stand-in in `tests/balance_support`); `send_change_address` is D23-7's] [D23-7: done: `send_change_address` case (a) records through the same exhaustive destructuring stand-in]
+- tests M-11 [settled by draft 24 (S1: no check 10)]: no row asserts no `getwalletinfo` before step 6.
+- tests M-12 [D23-1]: the seed rule's `ms1` prefix in upper case (`MS1…`) is undecided (secret-handling class).
+- tests N-1 [D23-5]: `watch_each_session_current_tip` and `create_step4_mint_twice` test a model restart and mr's determinism; build two models with different scripted tips. [D23-5: done: two models, tips 324,700 and 324,701, the export's `height` asserted, `watch_each_session_current_tip`]
+- Status: deferred-minor
+
+## gui-plan-d24-r1-deferred-minors
+
+- Tier: plan (this repo, `design/IMPLEMENTATION_PLAN_mr_gui_v1.md` lane D23)
+- Owner: GUI plan (create/restore)
+- Owning phase: per item, in brackets (the D23 phase each touches, or settled by the r1 fold)
+- Source: plan review r1 of draft 10 (`design/agent-reports/gui-plan-d24-r1-tests.md`,
+  `gui-plan-d24-r1-build.md`); not fixed in the r1 fold (record
+  `design/agent-reports/gui-plan-d24-r1-fold.md`).
+- tests M-1 [D23-3, a STOP before GREEN: "Implementer protocol", *Known open points*]: the consent tick while the node is not Synced (disabled with Mint's "waits" text, or the consent recorded); add case (d) to `create_consent_tick_is_a_mint` once decided. [decided by D23-3 STOP 1, PROVISIONAL (the tick takes Mint's gate): `gui-d23-3-provisional-stops`; case (d) is row `stop_1_tick_waits_when_not_synced`]
+- tests M-2 [D23-5]: `run_inputs_disabled_per_job` lists Create's Mint but not step 4's consent ticks (D24-E1's list); add them. [D23-5: done: a consent tick offered and asserted per job]
+- tests M-3 [D23-2]: `check_2_not_reachable` has no case for the 10-second connect timeout passing (check 2 lists it beside refused and closed).
+- tests M-4 [D23-3, D23-4]: where both "not Synced" and "a job runs" apply, §8.3 Gating and §12.1's Check text give two disabled texts and no order. [D23-3 reading: §4.2.1 "While a job runs, every input that starts a job is disabled, with the running job's line beside it" puts the job's line first; built so for Mint and the ticks; D23-4 owns Check's] [D23-4: Check's built the same way, `RestoreModel::check_gate` (the running job's line first, then the not-Synced text); `check_waits_for_synced` asserts the job's line for each kind]
+- tests M-5 [D23-6]: `receive_addresses_disagree` has no case for §12.2 item 4's "no value with code 0". [D23-6: done: `receive_addresses_disagree` second case]
+- tests M-6 [D23-5]: `elapsed_display_text` has no case for a new run after E6 (Try again, Retry, Check again): the start must be the new run's. [D23-5: done: "Try again" at 1,000 s, its own start]
+- tests M-7 [D23-7]: `send_disabled_states` does not assert the elapsed-time lines §12.3 shows under Balance's text. [D23-7: done: every case compares Send's elapsed-time lines with Balance's at 61 s; items 3 and 4 assert "Elapsed: 0 h 01 min"]
+- tests M-8 [D23-5]: `run_e02_open_step_during_job_disabled` opens steps 1 and 3 only; E2 lists steps 1 to 4 and two ways (the rail, the flow's Back). [D23-5: done: steps 1 to 4, by the rail and by the flow's Back, each of the seven jobs]
+- tests M-9 [D23-4, D23-7, D23-2; secret-handling class]: no row asserts that Restore's, Send's and the Node screen's fields use the seed guard. [D23-4 part done: row `restore_fields_take_seed_rule` added (Card strings, Card digest, a plate and a seat-check entry)] [D23-7 part done: added row `send_fields_take_seed_rule` (Pay to, Amount, Fee rate)]
+- tests N-1 [D23-2]: `no_timer_in_node_or_models`' pattern list misses `Condvar::wait_timeout` and `thread::park_timeout` (so does `round_no_call_on_mock_time`'s scan, D23-8). [D23-8: done for `round_no_call_on_mock_time`'s scan: it adds the wider patterns of `gui-plan-d24-r2-deferred-minors` tests M-4, `wait_timeout` and `park_timeout` among them; `no_timer_in_node_or_models` (D23-2) is unchanged]
+- build M-1 [settled by the r1 fold (tests I-4): *Known open points* now names the open consent-tick point; the R10/R14 re-Mint example is gone].
+- build M-2 [D23-3, the same point as tests M-1]. [decided by D23-3 STOP 1, PROVISIONAL: `gui-d23-3-provisional-stops`]
+- build M-3 [settled by ruling MR-3 (erratum D24-E2): `create_remint_failure_keeps_card` cases (e) and (f)].
+- build M-4 [D23-2]: "Test seams", *Clocks* fixes `refugium-node`'s wall `Clock` only; say how `mr-gui`'s in-process tests and the xvfb hook get one that agrees with the scripted tip (the fixture tip is 17 days old: check 7 fails under the real clock). [closed: fixed in tests by 561fc24 (D23-2 RED): `mr-gui`'s in-process tests script each tip's `time` as `SystemClock.now()`, the clock check 7 reads (later rows the same: `create_round_behaviour.rs`, `balance_behaviour.rs`); the xvfb hook does the same, 1d8d888 (D23-8, `src/test_hooks.rs`) (D23 minors re-grade, process note 2)]
+- build M-5 [D23-6]: no clipboard seam is fixed (`arboard` in the `linux` job has no display); a recording fake in tests, its clear on the Slint testing backend's mock time. [D23-6: done: the clipboard is the round fields' (`round_fields::install`, re-installable by a test), Receive's Copy goes through `RoundBridge.copy-excluded`, the clear is `round_timers::ClipboardClear` on the Slint timer; `receive_copy_clipboard_rule` uses a recording fake and the mock time]
+- build N-1 [D23-2]: "Test seams" says the existing tests "run no start-up try"; the binary-launch tests do, and get U1 with no request (harmless; say so).
+- Status: deferred-minor
+
+## gui-plan-d24-r2-deferred-minors
+
+- Tier: plan (this repo, `design/IMPLEMENTATION_PLAN_mr_gui_v1.md` lane D23)
+- Owner: GUI plan (create/restore)
+- Owning phase: per item, in brackets (the D23 phase each touches)
+- Source: plan review r2 of draft 10, tests slice (`design/agent-reports/gui-plan-d24-r2-tests.md`);
+  not fixed in the r2 fold (record `design/agent-reports/gui-plan-d24-r2-fold.md`).
+- tests M-1 [D23-3, a STOP before GREEN if the build needs it]: ruling MR-3 does not say when the "This Mint was refused" panel goes (at the next Mint job's start or result, or at a change to steps 1 to 3 that clears the card, which would leave the panel with no card above it); the reviewer's suggested ruling text for Brian: "the refusal panel goes when the next Mint job starts, and when a change to steps 1 to 3 clears the card"; then add a case (g) to `create_remint_failure_keeps_card`. [decided by D23-3 STOP 3, PROVISIONAL (option A, the reviewer's text): `gui-d23-3-provisional-stops`; case (g') is row `stop_3_refused_panel_goes`]
+- tests M-2 [D23-3; spec text, frozen at draft 24]: in case (f) of `create_remint_failure_keeps_card`, §4.1.1's code-2 text "… This is a bug in Refugium; nothing was saved." shows under a kept card the holder has saved; read literally it says their kit-notes file was not saved (the wrong action, an extra save, is harmless).
+- tests M-3 [D23-3]: erratum D24-E2 covers "code 1, code 2, or a result shown as code 2", and cases (e) and (f) test codes 1 and 2 only; add a case to `create_remint_failure_keeps_card`: a constructed code-0 `Outcome` with `None`, as (f). [done in D23-3: case (g) in `create_remint_failure_keeps_card`]
+- tests M-4 [D23-8, D23-2]: the source scan's four patterns miss a `Timer` reached without `Timer::` (a `#[derive(Default)]` struct field of type `Timer`, `let t: Timer = Default::default();`, `use std::thread::{self, sleep}` then `sleep(…)`), and a count-preserving edit inside `child.rs`'s existing `Timer::single_shot` closures; scan `\bTimer\b|TimerMode|sleep\(|park_timeout|wait_timeout|recv_deadline` and recount the base with `scripts/plan-d23-timers.py` (widens `gui-plan-d24-r1-deferred-minors` tests N-1). [D23-8 part done: `round_no_call_on_mock_time` also scans `crates/mr-gui/src/` for the four patterns or `\bTimer\b|TimerMode|sleep\(|park_timeout|wait_timeout|recv_deadline`, at b11fae88's counts by `git grep -c -E` (`child.rs` 6, `launcher.rs` 4; outside `round_timers.rs`); a mutant `use slint::{Timer as …}` that the four patterns miss fails it. Still open: a count-preserving edit inside `child.rs`'s closures, and D23-2's `no_timer_in_node_or_models`]
+- tests M-5 [D23-6]: `receive_shown_only_when` does not say whether Receive's own Refresh is enabled while Receive shows Balance's item 8 text ("Press Refresh to read this setup's amounts."); §12.2's two conditions ("the same conditions as Balance's read (Balance showing amounts)") differ there; add a line naming Refresh's state for each of items 1 to 8, or STOP on it. [D23-6: built: Receive's Refresh is enabled only while Balance shows amounts, otherwise disabled with Balance's text (item 8's included); `receive_shown_only_when` asserts it disabled in each of items 1 to 8]
+- tests N-1 [D23-5]: `watch_each_session_current_tip` has no value a wrong build fails (empty Catches); give the new session's Check tip read a `height` other than the first session's (for example 324,701 against 324,700) and assert the export's `height`. [D23-5: done: 324,701 against 324,700]
+- Status: deferred-minor
+
+## gui-electrum-backend-option
+
+- Tier: spec and plan (this repo, `design/SPEC_ui_refugium_wallet.md`, a later round)
+- Owner: GUI plan
+- Owning phase: a later GUI round
+- Ask: an OPTIONAL electrum/electrs backend (for example via BDK) for holders who run
+  one, so restore needs no Core import or rescan; Core-only stays the default. Not
+  required this round: its install burden, the non-pruned node and index it needs, and
+  Send would need Refugium's own coin selection and fees (Brian 2026-10-19).
+- Status: open
+
+## ui-spec-d24-r1-node-restore-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 24)
+- Owner: thread "GUI UI spec (create/restore)"
+- Status: deferred-minor
+- Owning phase: per item, the D23 phase tagged `[→ D23-n]` or `[d24 → D23-n]` (re-owned by
+  the GUI plan re-fold onto draft 24, 2026-10-19; plan lane D23, table "D23 follow-up
+  reconciliation"); still deferred
+- Source: review r1 of draft 24, slice node-restore
+  (`design/agent-reports/ui-spec-d24-r1-node-restore.md`); not fixed in the r1 fold
+  (record `design/agent-reports/ui-spec-d24-r1-fold.md`).
+- M-1 [d24 → D23-2]: U5 + "Press Retry when Bitcoin Core is running": Core is running and refuses the cookie (cookie of another datadir, or a Port that does not match), so Retry cannot help.
+- M-2 [d24 → D23-2]: U1 tells a holder whose cookie exists but cannot be read (permissions: Core runs as another OS user, cookie owner-only) that Core "writes it when it starts".
+- M-3 [pre-existing]: Wallet unusable's "rename or unload it": unloading does not help, because item 3 reloads N from `listwalletdir`; the text also names no next step (press Check, then "Watch this setup"). [→ D23-5] [D23-5: still deferred (advice text; spec frozen)]
+- M-4 [pre-existing, now contradicted]: §4.2 "Import and rescan show progress" and "rescan in progress (with progress)" contradict MD24-2's ruling, and "Where this differs from plan A1" does not list it. [→ D23-5] [D23-5: still deferred (v1 text; §4.2.1 and MD24-2 bind this round: no percentage is shown)]
+- M-5 [d24 → D23-5]: after E18 or E25 clears the results, E3 has step 6 show "the latest run's state", which can be Watching with Continue, while §12.2 shows the check-again text; say step 6 shows "Watch this setup", disabled, as E1. [D23-5: still deferred (spec text); built as the item says: with no step 6 results, step 6 shows "Watch this setup", disabled (with the node state's text while it is not Synced), `run_e18_node_not_reachable`, `run_e25_connect`]
+- M-6 [d24 → D23-2]: R3/U6 says "it has restarted" also when another client unloaded N (text only).
+- M-7 [d24 → D23-5]: the journey row "closes Refugium during the import or the rescan" is class "warning", but no warning at close is decided. [D23-5: still deferred (no warning built; the next session rescans by itself, item 5a)]
+- M-8 [d24 → D23-5]: the elapsed display's "monotonic clock" may stop while the system is suspended (Linux `CLOCK_MONOTONIC`), so it under-reports; name a boot-time clock, or accept this. [D23-5: still deferred (built on `std::time::Instant`; the display may under-report across a suspend; no Core effect)]
+- N-1 [d24 → D23-2]: §4.2.1 cites §4.2 "Amounts and dates are never invented"; that sentence is in §10.2.
+- N-2 [pre-existing]: check 6's `headers` equals `blocks` can fail for a moment while a new block arrives; Retry fixes it (the r1 fold's row R14 applies check 6 at each job too: the job's own button fixes it there). [→ D23-2]
+- The report's two ungraded design concerns (an idle Connect clears "scanned" and the next run rescans the whole chain without warning; a Core call that never returns holds the only job slot) are recorded there, not graded.
+
+## ui-spec-d24-r1-create-balance-send-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 24)
+- Owner: thread "GUI UI spec (create/restore)"
+- Status: deferred-minor
+- Owning phase: per item, the D23 phase tagged `[→ D23-n]` or `[d24 → D23-n]` (re-owned by
+  the GUI plan re-fold onto draft 24, 2026-10-19; plan lane D23, table "D23 follow-up
+  reconciliation"); still deferred
+- Source: review r1 of draft 24, slice create-balance-send
+  (`design/agent-reports/ui-spec-d24-r1-create-balance-send.md`); not fixed in the r1
+  fold (record `design/agent-reports/ui-spec-d24-r1-fold.md`).
+- M-1 [d24 → D23-7]: §12.3 From shows the confirmed sums of Balance's latest read with no read time; add "Confirmed sums as Bitcoin Core gave them at <hh:mm> (Balance). Build reads them again." [D23-7: still deferred (spec text frozen at draft 24; built as written: the label and confirmed sum only)]
+- M-2 [d24 → D23-6]: §12.2 "Read from Bitcoin Core at <hh:mm>": no date, and under S1 a session can span days; show "<yyyy-mm-dd> <hh:mm>" when the read was not today. [D23-6: still deferred (spec text frozen at draft 24; built as written: `<hh:mm>` of this computer's local time)]
+- M-3 [d24 → D23-3]: §8.3 "The path for each seat": a Retry that gives Synced while step 3 is open leaves "shows once your node is synced (Node: Synced)"; add "and when the node state becomes Synced while step 3 is open". [built by the D23-3 whole-diff r1 fold (I-3, BOUND by §8.3 Gating "step 3's path line … also waits for a Synced node"; `design/agent-reports/gui-d23-3-r1-fold.md`): row `fold_r1_i3_path_line_once_synced`; the spec sentence is still to add]
+- M-4 [pre-existing]: Mint's `getblockchaininfo` reply is not checked against check 6 or 7. Settled by the r1 fold's I-1 fix (§4.2.1 "The node at each job's start", rows R14 and E34: Mint's tip read now passes checks 5 to 7), not as a Minor fix; the next review confirms. [settled by draft 24 (review r1 I-1: rows R14 and E34)]
+- M-5 [d24 → D23-3]: §8.3 "Consents at step 4": "the tick re-runs `api::create`" does not say whether the tick is a Mint job or a bare call at the last Mint's tip; say "the tick runs a Mint (§4.2.1) with the field set". [settled by MR-1 (plan fold of the Mint rulings; its sha is in `design/agent-reports/gui-plan-d24-mint-rulings.md`): erratum D24-E1; `create_consent_tick_is_a_mint`]
+- M-6 [d24 → D23-7]: §12.3 Build: with "Send everything", the "sum to less than Amount" check cannot fire; with no confirmed output for From, Core gets `inputs` [] and refuses (R9); add "With 'Send everything' and no such output, Build ends with From's text 'No member has confirmed funds yet.'" [D23-7: still deferred; built as written (`inputs` [] goes to Core, which refuses: Not built; fails closed)]
+- M-7 [pre-existing]: §12.3 Pay to has no trim rule, so a pasted trailing space or newline gets "Bitcoin Core does not accept this as a signet address."; say "with leading and trailing spaces removed". [→ D23-7: PMD-7s decides it (`send_payto_trim`)] [D23-7: built (PMD-7s, `send_payto_trim`); spec text still to add]
+- M-8 [d24 → D23-7]: §12.3/§12.1: only E18 says an unsaved PSBT is dropped; when E1 or E25 stops Balance showing amounts, whether Review and Save stay is undecided; add "rows E1 and E25". [D23-7: STOP 1 (`design/agent-reports/gui-d23-7-stop-1.md`), built provisionally with option A: a Build's result is shown only while the Watching it was built under stands] [decided by D23-7 STOP 1: (a) E1, E8, E25 and a new run BOUND (drop), (b) and (c) PROVISIONAL: `gui-d23-7-provisional-stops`; rows `stop_1_*`]
+- M-9 [pre-existing]: §12.3 From: an open-row member's "… any time (open: not for receiving)" is greyed with the false "No path of this member spends at any time" (fails closed). [→ D23-7] [D23-7: still deferred; built as written (greyed with the any-time text; `send_from_no_anytime_greyed` has the open-row case)]
+- N-1: §12.2 Receive: "under the same conditions as Balance's read (Balance showing amounts)": those two differ; say "only while Balance shows amounts". [→ D23-6] [D23-6: built as "only while Balance shows amounts" (`receive_shown_only_when`'s item 8 case needs it: no Receive read call there); still deferred as spec text]
+- N-2: §12.2 item 1: name Node error's text (and Not connected) too. [→ D23-6] [D23-6: built as written: item 1 shows the node state's text, Node error's included; Not connected has no text and no kept results, so item 2 shows; still deferred as spec text]
+- N-3: §12.2 `getbalances` check: the difference can be negative; say it is shown with a minus sign. [→ D23-6] [D23-6: built with a minus sign (`balance_getbalances_line`); still deferred as spec text]
+- N-4: §12.1 E24 for a Mint when a card is already Minted: "R10's text in place of the job's result" against §8.3's "only a change to steps 1 to 3 clears it"; say the earlier card stays (the r1 fold's row E34 refers to E24, so the same applies to it). [→ D23-3] [settled by MR-2 (plan fold of the Mint rulings; its sha is in `design/agent-reports/gui-plan-d24-mint-rulings.md`): no spec text affected; `create_remint_failure_keeps_card`]
+- The report's ungraded design concern (change from any member goes to member (0, 0)'s change chain, *pending* MD23-15) is recorded there, not graded.
+
+## ui-spec-d24-r2-node-restore-deferred-minors
+
+- Tier: spec (this repo, `design/SPEC_ui_refugium_wallet.md` draft 24)
+- Owner: thread "GUI UI spec (create/restore)"
+- Status: deferred-minor
+- Owning phase: per item, the D23 phase tagged `[→ D23-n]` or `[d24 → D23-n]` (re-owned by
+  the GUI plan re-fold onto draft 24, 2026-10-19; plan lane D23, table "D23 follow-up
+  reconciliation"); still deferred
+- Source: review r2 of draft 24, slice node-restore
+  (`design/agent-reports/ui-spec-d24-r2-node-restore.md`); not fixed (0C/0I, PR #22 merges).
+- M-1 [pre-existing] At a Connect, a call after check 2 that gets no HTTP reply (Core stops between two of the Connect's calls) is "any other failure" (L612), so the state is Node error. But Node error's text template has a slot only for an HTTP status or an RPC error. Conditions: Core stops within the milliseconds between two calls of one Connect. It fails closed, with Retry. [→ D23-2] [decided by D23-2 STOP 2, BOUND: U2 or U3 on any call of the Connect, `design/agent-reports/gui-d23-2-stops-decided.md`; `stop_2_later_call_no_reply_is_check_2`]
+- M-2 [pre-existing] HTTP 503 "Work queue depth exceeded" (`src/httpserver.cpp` v31.1 L255-257) is classed as U3, "Bitcoin Core is shutting down". After a Connect it is R4, so E18 clears "scanned" and the next run rescans the whole chain. Conditions: another RPC client queues 100 or more requests, during one of Refugium's calls. It fails closed. [→ D23-2]
+- M-3 [r1-fold] After R14 the node state stays Synced, so the status bar reads "Synced" beside a job's "Your node is still syncing …" or tip-old text. This is text only. [→ D23-2]
+- M-4 [r1-fold] "The session tip is the latest tip a job read" (L771) does not say whether a `getblockchaininfo` that failed R14 updates it, or whether a Balance read's does. The read is not listed as "the tip". Only Create step 3's path line uses the session tip, and that line does not depend on the tip (MD24-8), so this fails closed. [→ D23-2]
+- M-5 [pre-existing; the r1 fold extended it to R14] L662 says that in none of the states of R8 to R10 and R12 to R14 is "any amount shown". But after R9, R10 or R14 on a Receive read or a Build, Balance's earlier read still shows its amounts, and Send's From list still shows its sums (§12.2, §12.3). Say "in place of that job's result" for R9, R10 and R14. [→ D23-6] [D23-6: built: a Receive read ended by row R10 or R14 replaces only Receive's address (`ReceiveState::ReadFailed`); Balance keeps its latest read's amounts; still deferred as spec text]
+- M-6 [r1-fold] Balance's line "Read from Bitcoin Core at <hh:mm>, block <blocks>" (L3790) has no date. Conditions: Refugium is left open for more than a day, and the holder reads the time as today's and ignores the block number. [→ D23-6] [D23-6: still deferred (as create-balance-send M-2)]
+- M-7 [d24; the r1 fold extended it to R14] Mint pressed again on a Minted card, followed by R10 or R14, puts the error "in place of that job's result" (E24, E34). The spec does not decide whether the earlier, unsaved Minted card stays: §8.3's "stays on screen through every node state change" names neither row. A deterministic re-mint recovers the card. Conditions: re-pressing Mint after Minted, and the node falling behind in between. [→ D23-3] [settled by MR-2 (plan fold of the Mint rulings; its sha is in `design/agent-reports/gui-plan-d24-mint-rulings.md`): no spec text affected; `create_remint_failure_keeps_card`]
+- N-1 [r1-fold] The signet-challenge line comes "from the latest Connect's `getblockchaininfo` reply once that Connect has passed check 5". What the Node screen shows when the latest Connect did not pass check 5 is not stated (blank is implied). [→ D23-2]
+
+## gui-plan-d24-r3-tests-i1-owed-to-build
+
+- Tier: plan (this repo, `design/IMPLEMENTATION_PLAN_mr_gui_v1.md` lane D23, draft 10)
+- Owner: GUI build implementer
+- Status: closed (D23-6: RED 2b9fa2b writes `receive_shown_only_when` to the report's fix
+  text, each of items 1 to 8 from Address ready by the events it lists; GREEN 46e9c30 passes
+  it. The plan cell's text and `scripts/plan-d23-mutants.py`'s `recv_gate` are plan tooling,
+  not changed by the build.)
+- Owning phase: D23-6 (its RED commit)
+- Source: plan review r3 (LAST round), `design/agent-reports/gui-plan-d24-r3-tests.md` I-1.
+  Per Brian 2026-10-19, an r3 Important is fixed by the build implementer in that phase's
+  RED commit, not by another plan round.
+- I-1 [refold]: `receive_shown_only_when` (D23-6) never starts with an address on screen;
+  apply the report's fix text exactly (start each of items 1 to 8 from Address ready by the
+  events the report lists; give `recv_gate` a held-address input). Closed by the D23-6 GREEN commit.
+
+## gui-plan-d24-r3-deferred-minors
+
+- Tier: plan (lane D23, draft 10)
+- Status: deferred-minor
+- Owning phase: the D23 phase each row belongs to (M-1 D23-7, M-2 D23-3, N-1 D23-8)
+- Source: plan review r3, `design/agent-reports/gui-plan-d24-r3-tests.md`; not fixed.
+- M-1 [refold] `send_disabled_states` has no case that starts with Send enabled (From chosen). A Send whose enabled state is worked out once, when the screen first opens, passes every listed case. `send_node_not_reachable_drops_unsaved` covers item 1 only. Likelihood test: (1) Build's own calls still pass row R14 and, with the kept results gone, Build ends at its reads or Core refuses. That is not quite fail-closed, but it gives no wrong PSBT. (2) No printed command fails. (3) Conditions: a build that does not re-bind Send's enabled state to the model, and the holder going from Send to Restore and back without a re-open re-evaluating it. Fix: give the row the same Before as I-1 ("from Send open and enabled, From chosen") for the events I-1 lists. [D23-7: done: every case of `send_disabled_states` starts from Send enabled with From chosen]
+- M-2 [refold] §8.3 consents: unticking a ticked consent on a Minted card is undecided. So is going from Advanced to Guided on a `wsh` preset, where PMD-7i drops the ticks with no step 1 change. Either the card clears (a change, §8.3 Gating "Any change after Minted"), or it stays ("only a change to steps 1 to 3 clears it"), or the untick runs a Mint (D24-E1 names only the tick). No row asserts any of these. No wrong card: the kept card is what mr minted under a consent the holder gave, and its kit notes print mr's same-seed text. Conditions: Advanced; a setup that needs a consent (one seed on two seats); and an untick after Minted followed by a Save. Owner D23-3: a STOP if the build meets it. [decided by D23-3 STOP 2, PROVISIONAL (option B: the card clears): `gui-d23-3-provisional-stops`]
+- N-1 [fold] `round_no_call_on_mock_time` advances 61 minutes, so a timer with a longer period (a 2-hour re-check, say) fires in no case. Neither does a Slint `changed` callback on an `animate`d property, which is not a `Timer {` element. Neither form is a plausible reading of draft 23 or 24. The FOLLOWUPS M-4 family holds the rest of the scan's blind spots. [D23-8: still deferred: built as the row says (61 minutes)]
+
+## gui-d23-0-whole-diff-deferred-minors
+
+- Tier: build (lane D23, phase D23-0)
+- Status: deferred-minor
+- Owning phase: M-1 D23-1 (closed), N-1 ownerless (any later pin that removes `crates/mr-cli/src/create.rs`)
+- Source: whole-diff review, `design/agent-reports/whole-diff-gui-d23-0.md`; not fixed.
+- M-1 [plan] Row `api_runs_on_stack_bytes_worker` says "the helper the GUI will use is the one under test", which D23-0 cannot meet (the GUI worker is D23-1's `mr_call_uses_stack_bytes`). D23-0 tests its own `STACK_BYTES` helper; D23-1 owns the GUI worker. Closed by D23-1's GREEN: `mr_call_uses_stack_bytes` (`crates/mr-gui/tests/worker.rs`) runs on `mr_gui::worker::mr_call`, the one helper every screen's `api` call uses, and checks its thread's stack is `STACK_BYTES` (the OS's report on Linux, and a 48 MiB frame probe on every OS).
+- N-1 [build] `wizard_texts.rs`'s `mr_checkout` still asserts `crates/mr-cli/src/create.rs` exists though no test reads it; its message would mislead if a later pin removes the file.
+
+## gui-d23-1-whole-diff-deferred-minors
+
+- Tier: build (lane D23, phase D23-1)
+- Status: deferred-minor
+- Owning phase: M-1 the phase that first calls `round_fields::install` (D23-2 or D23-3); M-4 D23-8 (per-screen checks); M-2, M-3 (secret-handling class), N-1, N-2 ownerless
+- Source: whole-diff review, `design/agent-reports/whole-diff-gui-d23-1.md` (full text there); not fixed.
+- M-1 [build] `RoundBridge.guard`'s uninstalled default passes seed words through; make it fail closed or install in `shell::install`, with a seed-rule assertion on a real round field. Closed by D23-2's GREEN 2 (8c98f08): both. `FieldEdit` is `accepted` (default false: with no guard a field refuses and clears), `shell::install` installs the guard with the system clipboard, and the added row `node_fields_take_seed_rule` (`crates/mr-gui/tests/node_screen.rs`) asserts the rule on the Node screen's Cookie file and Port fields.
+- M-2 [build] Seed rule misses numbered-list and comma-separated seed layouts (secret-handling class).
+- M-3 [build] `ms1` matched only at a token's start (`@0=ms1…`, `"ms1…"` pass; secret-handling class).
+- M-4 [plan] No row asserts `MrPanel`'s amber failure lines, warning icon or per-line selectability at the widget. [closed: D23-8 added row `mr_panel_widget_lines` (`crates/mr-gui/tests/round_screens.rs`): the `mr: ` line at the panel's top as an amber notice with its icon, the warning icon on the `warning: ` line only, each line read-only selectable text]
+- N-1 [build] `RoundPartsWindow` test window ships in the binary.
+- N-2 [build] `legend` uses `contains`, so `--keys-file` would show the `--keys` line (unreachable this round).
+
+## gui-d23-2-provisional-stops
+
+- Tier: build (lane D23, phase D23-2)
+- Owner: Brian (ratify or switch)
+- Status: closed (Brian 2026-10-20: STOP 1, 3a, 3b and 3c ratified as built; no code change)
+- Owning phase: D23-2 (decided and built there; a switch is a later build commit)
+- Source: `design/agent-reports/gui-d23-2-stops-decided.md`, deciding
+  `gui-d23-2-stop-1.md` and `gui-d23-2-stop-3.md` (STOP 2 was BOUND by the spec
+  and is not listed). Decided by the coordinator's decision agent under the D23
+  autonomy, not by Brian.
+- STOP 1 (Port): accepted when the text, spaces removed at both ends, is digits only and from 1 to 65535; otherwise "Port: from 1 to 65535." under the field (§12.3 Fee rate's form), Connect and every Retry disabled, no call, state unchanged. Alternative: no text, or other words. Switch: `refugium_node::node::PORT_REFUSAL` (the words) or `Node::port_refusal` returning `None` (no text); rows `stop_1_port_accepts_1_to_65535`, `stop_1_node_screen_port_refusal`. **ratified by Brian 2026-10-20**.
+- STOP 3a (text forms): the HTTP status as `HTTP 500`; an RPC error as its code, a space, its message (`-5 Invalid Bitcoin address`). Alternative: A2 `HTTP 500 Internal Server Error` and `error -5: …`, or A3 `500` and `-5: …`. Switch: `refugium_node::reply::http_status_text` and `error_detail`; rows `stop_3_node_error_detail_form`, `stop_3_reply_detail_forms`. **ratified by Brian 2026-10-20**.
+- STOP 3b (check 9's join): a line break between mr's line and "Refugium needs an unpruned node.". Alternative: one space. Switch: `refugium_node::checks::PRUNED_TEXT`'s `\n`; rows `check_9_pruned`, `node_screen_state_text_and_retry` (the check 9 case). **ratified by Brian 2026-10-20**.
+- STOP 3c (a null-`error` result missing a field a check reads, or of another type): as a body that is not a JSON-RPC reply at HTTP 200 (Node error at a Connect, R10 on a job's tip read). Alternative: a state or text of its own. Switch: the two `let … else` arms in `refugium_node::checks::connect` and the `chain_info` `None` arm in `reply::classify`; rows `stop_3_result_missing_field_is_http_200`, `stop_3_reply_detail_forms`. **ratified by Brian 2026-10-20**.
+
+## gui-d23-3-provisional-stops
+
+- Tier: build (lane D23, phase D23-3)
+- Owner: Brian (ratify or switch)
+- Status: closed (Brian 2026-10-20: STOP 1, 3, 7b-d and 8 ratified as built; STOP 2 and STOP 6 switched by fix PR `fix/d23-rulings`, GREEN 50fec84079f613460126af44545ba365262ea97e, spec errata D24-E3 and D24-E4)
+- Owning phase: D23-3 (decided and built there; a switch is a later build commit)
+- Source: `design/agent-reports/gui-d23-3-stops-decided.md`, deciding
+  `gui-d23-3-stop-1.md` to `-stop-8.md` (STOP 4, STOP 5 and STOP 7a were
+  BOUND by the spec and the plan's rows and are not listed). Decided by the
+  coordinator's decision agent under the D23 autonomy, not by Brian.
+- STOP 1 (consent tick while the node is not Synced): the tick takes Mint's gate, disabled with "Mint waits for a key record for every seat and a synced node (Node: <state>)."; no consent recorded, no call. Alternative: B, record the consent with no job. Switch: `CreateModel::begin_consent` (tick before the gate; no job when only the node state refuses) and `consent_offers`' gate; row `stop_1_tick_waits_when_not_synced`. **ratified by Brian 2026-10-20**.
+- STOP 2 (untick, or Advanced to Guided dropping a ticked consent, on a Minted card): a change after Minted: the card and any refusal panel clear, step 5 closes, key fields kept. Alternative: A, the card stays (the consent changes only); or C, the untick runs a Mint job. Switch: the `changed(false)` calls in `CreateModel::untick_consent` and `set_level`; row `stop_2_untick_clears_card`. **Switched by Brian 2026-10-20** to A′ (reason: minimise user effort; stray clicks happen): the untick, or Advanced to Guided dropping a ticked consent, keeps the card, step 5 and the key fields; Save is disabled with "Tick the consent again to save this card." while any consent the card was minted under is unticked; the re-tick restores Save with no Mint job. GREEN 50fec84079f613460126af44545ba365262ea97e; row `stop_2_untick_keeps_card_save_waits` (replaces `stop_2_untick_clears_card`) and `stop_2_save_waits_on_screen`; spec erratum D24-E3.
+- STOP 3 ("This Mint was refused" panel): goes when the next Mint job starts, and when the card clears. Alternative: B, at the next Mint's end; or C, only when the card clears. Switch: the `self.refused = None` in `CreateModel::begin_mint` (B: move it to `finish_mint`; C: drop it); row `stop_3_refused_panel_goes`. **ratified by Brian 2026-10-20**.
+- STOP 6 (tokens after a row is removed): renumber among the rows there now (heir2 becomes heir1). Alternative: B, keep each row's number (gaps). Switch: `CreateModel::token` (store the number on the row when `set_role` first gives the role); row `stop_6_tokens_renumber`. **Switched by Brian 2026-10-20** to B with the lowest free number reused: a row's number is fixed when `set_role` gives it the role, removing a row renumbers no other, a newly roled row takes the lowest free number for that role. GREEN 50fec84079f613460126af44545ba365262ea97e; row `stop_6_tokens_keep_numbers` (replaces `stop_6_tokens_renumber`); spec erratum D24-E4.
+- STOP 7b-d (save dialog texts): field label "Save to"; replace question "A file already exists at <path>. Replace it?" with "Replace"; failed write "Refugium could not write <path>: <the OS error>." under the field, dialog kept open, not counted as saved. Alternative: other words. Switch: `SAVE_FIELD_LABEL`, `REPLACE_LABEL`, `replace_question`, `save_failed` in `refugium_view::create::texts` and the literal "Replace" in `create.slint`; row `stop_7_save_dialog_texts`. **ratified by Brian 2026-10-20**.
+- STOP 8 (a change to steps 1 to 3 while a Mint runs): every step 1 to 3 input disabled while a Mint job runs, with "Refugium is minting the card."; enabled during any other job. A Mint whose inputs changed while it ran still shows no result (defence). Alternative: A, inputs stay enabled and such a Mint's result is dropped; B (shows a card that does not match the inputs) is excluded. Switch: `CreateModel::inputs_gate` (always on for A) and `CreateBridge.inputs-enabled`; rows `stop_8_inputs_gate_during_mint`, `stop_8_inputs_disabled_during_mint`. **ratified by Brian 2026-10-20**.
+- Not provisional, for the spec thread: STOP 5 is BOUND by §4.1.1's legend rule, but §8.3's code 1 example and its journey row still say the wrong-path refusal shows "with the `--keys` legend", which mr's text at 94757414 and 922027fe does not produce. Filed as `gui-d23-3-stop-5-spec-text`.
+
+## gui-d23-4-provisional-stops
+
+- Tier: build (lane D23, phase D23-4)
+- Owner: Brian (ratify or switch)
+- Status: closed (Brian 2026-10-21 ratification batch: STOP 2 and STOP 3(i) ratified as built, items 27 and 28; STOP 3(ii) changed to option B, item 29, closed by GREEN bb99587a4b5dc532ecbac63e262308a78675d449 on `fix/ratification-batch`, spec erratum D24-E11)
+- Owning phase: D23-4 (decided and built there; a switch is a later build commit)
+- Source: `design/agent-reports/gui-d23-4-stops-decided.md`, deciding
+  `gui-d23-4-stop-1.md` to `-stop-3.md` (STOP 1 is BOUND by §12.1's step 5
+  table and is not listed; its spec text is `gui-d23-4-stop-1-spec-text`).
+  Decided by the coordinator's decision agent under the D23 autonomy, not by
+  Brian.
+- STOP 2 (`<n>` in "Line <n>" / "Entry <n>" after a dropped empty value): `<n>` counts every line of Card strings and every Plate entry shown, blank lines and empty entries included (1 first). Alternative: B, count only the non-empty values. Switch: number the filtered values in `RestoreModel::card_lines` and in `RestoreModel::plate_refusal` / `plate_values`' `plate_check` calls; row `stop_2_numbers_count_empty_values`. **ratified by Brian 2026-10-21 ratification batch (item 27)**.
+- STOP 3(i) (what "not kept" keeps): a refused card line stays in the field as typed, its refusal under it, and gives no request value. Alternative: B, remove the refused lines when Check or step 2's Continue is pressed. Switch: clear them in `RestoreModel::begin_check` (and the step 2 Continue handler in `ui/round/restore.slint` / `RestoreBridge`); row `stop_3_refused_line_stays_typed`. **ratified by Brian 2026-10-21 ratification batch (item 28)**.
+- STOP 3(ii) (Check while a value is refused or no card line is given): Check disabled, beside it the first refusal's text (card lines, digest, plate entries, seat checks), and no text when only the card is missing; nothing sent. Alternative: B, a text of the spec thread's for both cases (e.g. for the missing card); or C, run with the refused values left out. Switch: B, give `RestoreModel::check_gate`'s `None` arm a reason; C, drop the `first_refusal` test in `RestoreModel::inputs`; row `stop_3_check_disabled_while_refused`. **Switched by Brian 2026-10-21 ratification batch (item 29) to B**: with no card line, Check is disabled with "Check waits for the card: type or paste its strings at step 2." (`CHECK_WAITS_CARD`); a refused value keeps the first refusal's text. Closed by GREEN bb99587a4b5dc532ecbac63e262308a78675d449 on `fix/ratification-batch`; rows `stop_3_check_disabled_while_refused` (updated), `ratify_item_29_check_waits_for_card` (crates/mr-gui/tests/restore_behaviour.rs); spec erratum D24-E11.
+
+## gui-d23-6-provisional-stops
+
+- Tier: build (lane D23, phase D23-6)
+- Owner: Brian (ratify or switch)
+- Status: closed (Brian 2026-10-21 ratification batch: STOP 2 ratified as built, item 30; no code change)
+- Owning phase: D23-6 (decided and built there; a switch is a later build commit)
+- Source: `design/agent-reports/gui-d23-6-stops-decided.md`, deciding
+  `gui-d23-6-stop-1.md` and `gui-d23-6-stop-2.md` (STOP 1 is BOUND by §12.2
+  item 4 and Address ready and is not listed; its spec text is
+  `gui-d23-6-stop-1-spec-text`). Decided by the coordinator's decision agent
+  under the D23 autonomy, not by Brian.
+- STOP 2 (Receive's earlier address once Balance shows amounts again after a new run reached Watching): an address is shown only when its Receive read was made after the latest run reached Watching (the read's watch stamp equals the current one); until then Receive shows no address, and opening Receive or its Refresh reads again. Alternative: B, the earlier address comes back as soon as Balance shows amounts again, until the next Receive read. Switch: drop the `.filter(|r| Some(r.stamp) == stamp)` on `self.recv` in `refugium_view::balance::BalanceModel::receive`; row `stop_2_address_not_kept_across_runs` (crates/refugium-view/tests/receive.rs) then expects Address ready with the earlier address before the new read. **ratified by Brian 2026-10-21 ratification batch (item 30)**.
+
+## gui-d23-7-provisional-stops
+
+- Tier: build (lane D23, phase D23-7)
+- Owner: Brian (ratify or switch)
+- Status: closed (Brian 2026-10-21 ratification batch: STOP 1 (b), STOP 1 (c) and STOP 2 ratified as built, items 31 to 33; no code change)
+- Owning phase: D23-7 (decided and built there; a switch is a later build commit)
+- Source: `design/agent-reports/gui-d23-7-stops-decided.md`, deciding
+  `gui-d23-7-stop-1.md` and `gui-d23-7-stop-2.md` (STOP 1 (a) is BOUND by
+  §12.2 "Reads" with §12.3 Save and is not listed). Decided by the
+  coordinator's decision agent under the D23 autonomy, not by Brian. Rows in
+  `crates/refugium-view/tests/send.rs`.
+- STOP 1 (b) (a Balance Refresh ending at item 6 or 7 under the same Watching): the Review and Save are hidden while Send is disabled and shown again after a good Refresh; nothing is dropped. Alternative: B, drop the PSBT whenever Send is disabled. Switch: clear `result` in `refugium_view::send::SendModel` when its gate is off (a `&mut` step from the bridge); row `stop_1_balance_refresh_hides_then_restores` then expects no Review after the good Refresh. **ratified by Brian 2026-10-21 ratification batch (item 31)**.
+- STOP 1 (c) ("Build PSBT" pressed again, no field change, ending without a PSBT): rows R10 and R14 (§12.1 E24, E34) and a result the Build cannot use keep the earlier Review and Save under the same Watching, with that row's text beside them until the next Build starts (ruling MR-2's reading; D23-3 STOP 3); R9 (Not built), a change-step state, `isvalid` false and the sum check replace the Review (each says the PSBT's basis changed); E18 drops it (bound). Alternative: A (the implementer's stand-in), every ending replaces the Review; or C, every ending but E18 keeps it. Switch: A, remove the two `keep_beside` calls in `SendModel::finish_build` and invert `stop_1_rebuild_reply_keeps_review`; C, route every non-E18 arm through `keep_beside` and invert `stop_1_rebuild_state_drops_review`. **ratified by Brian 2026-10-21 ratification batch (item 32)**.
+- STOP 2 (the Review's line forms): in §12.3's order, `<address>: <amount> sBTC` per output in the PSBT's order, the change as `<address>: <amount> sBTC (Change, back to this setup)`, then `Fee: <amount> sBTC`, `Inputs: <count>, <sum> sBTC`, the fee warning when it applies, and the "Not signed. …" text last. Alternative: B, a two-column table; or other words from the spec thread. Switch: `output_line`, `fee_line`, `inputs_line` in `refugium_view::send::texts` (and `review_of`'s order); row `stop_2_review_line_forms`. **ratified by Brian 2026-10-21 ratification batch (item 33)**.
+
+## gui-d23-8-provisional-stops
+
+- Tier: build (lane D23, phase D23-8)
+- Owner: Brian (ratify or switch)
+- Status: closed (Brian 2026-10-21: STOP 1 (a) and (c) ratified as built; no code change)
+- Owning phase: D23-8 (decided and built there; a switch is a later build commit)
+- Source: `design/agent-reports/gui-d23-8-stops-decided.md`, deciding
+  `gui-d23-8-stop-1.md` (STOP 1 (b), Retry on Balance, Receive and Send in
+  Node not reachable, is BOUND by §4.2.1 "with 'Retry'" and is not listed).
+  Decided by the coordinator's decision agent under the D23 autonomy, not by
+  Brian. Rows in `crates/mr-gui/tests/round_screens.rs`.
+- STOP 1 (a) (what opens the Node screen from a screen that needs the node): a "Connect to your node" button (the start screen's label) on Create step 3 (under the path line's waiting text), Create step 4 (under Mint's text), Balance, Receive and Send (under the text in place of the amounts, address or fields), shown in every state but Synced (Not connected included), hidden while Synced; it opens the Node screen, makes no call and discards nothing (Create keeps its step and key fields). Alternative: B, the status bar's node state as a button on every round screen in every state. Switch: drop `NodeOpener` / `NodeActions`' opener from `ui/round/create.slint`, `balance.slint`, `send.slint` and make the `Footer`'s state a button in `ui/shell.slint`; rows `round_entry_points` (finds the opener whatever its name), `stop_1_node_opener_only_while_not_synced`. **ratified by Brian 2026-10-21**.
+- STOP 1 (c) (Retry beside the other node states' texts on Balance, Receive and Send): shown in every state that shows Retry on the Node screen (`NodeState::shows_retry`: all but Synced and Not connected), with (b)'s behaviour (a Connect; disabled with `NodeBridge.can-connect`). Alternative: Retry only in Node not reachable, the other states' "press Retry" reached through the Node screen. Switch: `if NodeBridge.state-name == "Node not reachable"` on `NodeActions`' Retry in `ui/round/node.slint`; row `stop_1_retry_beside_check_state_text` then expects no Retry. **ratified by Brian 2026-10-21**.
+- Fold STOP 1 (r1 I-1 fold, `design/agent-reports/gui-d23-8-fold-stop-1.md`: the status bar's text and Retry in the Retry states other than Node not reachable): **ruled B by Brian 2026-10-21** (the state's own text tells the holder how to fix it). The status bar shows the state's text and Retry whenever `NodeState::shows_retry` holds (`if root.round && NodeBridge.show-retry` in `ui/shell.slint` `Footer`); `NodeBridge.not-reachable` dropped. Rows `fold_i1_status_bar_not_reachable_text_and_retry`, `fold_i1_status_bar_every_retry_state_text_and_retry`. The spec text is `gui-d23-8-fold-stop-1-spec-text`.
+
+## gui-d23-2-whole-diff-deferred-minors
+
+- Tier: build (lane D23, phase D23-2)
+- Status: deferred-minor
+- Owning phase: M-3 D23-3; M-5 ratified as built (Brian 2026-10-21 ratification batch, item 35); M-2, M-4, N-1..N-3 ownerless; M-1 closed
+- Source: whole-diff review, `design/agent-reports/whole-diff-gui-d23-2.md` (full text there); not fixed.
+- M-1 [build] `http.rs` `read_reply` sizes the body from Content-Length / chunk size with no cap; `n + 2` unchecked (security plugin flag, graded Minor). **Closed** 2026-10-20 by the GREEN commit on `fix/http-body-cap` ("fix(GREEN): cap Core reply body size"): `http::MAX_BODY` (64 MiB), over-cap or overflowing lengths give `Failure::Http { status }`; rows `reply_*` in `crates/refugium-node/tests/transport.rs`.
+- M-2 [plan] `connect_timeout_is_10s` does not pin that the configured timeout is the one used.
+- M-3 [build] The Node screen gates its fields and job line on a Connect only; other jobs (D23-3 on) need the same gate. [closed by D23-3's GREEN screens: `NodeBridge.job-running`; row added `node_screen_gated_during_mint` (crates/mr-gui/tests/create_round_behaviour.rs)]
+- M-4 [build] Check 4's text names Core before 22.0 wrongly ("Core 21.1" for 0.21.1).
+- M-5 [build] STOP 2's BOUND reading is weaker for a non-JSON 503 reply; Brian should see it with the provisional stops. **ratified as built by Brian 2026-10-21 ratification batch (item 35)**: a non-JSON HTTP 503 stays named "shutting down".
+- N-1 [build, metrics], N-2 [build] (cleared Cookie file field holds ""), N-3 [plan] (`reply_r14_tip_check` wording): see the report.
+
+## fix-http-cap-whole-diff-deferred-minors
+
+- Tier: build (fix PR #27)
+- Status: deferred-minor
+- Owning phase: N-1 ownerless; M-1 closed (Brian 2026-10-20: fix it)
+- Source: whole-diff review, `design/agent-reports/whole-diff-fix-http-cap.md`; N-1 not fixed.
+- M-1 `http.rs` `read_reply`: status-line, header-line and chunk-size-line `read_line` calls are unbounded; a peer that never sends a newline grows the String to OOM. Fix: `(&mut r).take(LIMIT).read_line` per line. **Closed** 2026-10-20 by GREEN a6b0a1b9 on `fix/http-line-cap` ("fix(GREEN): cap Core reply line length"): `http::MAX_LINE` (64 KiB); a line reaching it with no newline is `Failure::NoReply` for the status line, `Failure::Http { status }` for a header or chunk-size line; rows `reply_status_line_over_cap`, `reply_header_line_over_cap`, `reply_chunk_size_line_over_cap`, `reply_line_at_cap_minus_one_ok` in `crates/refugium-node/tests/transport.rs`.
+- N-1 A non-hex chunk size or a short body stays NoReply (U2) while an overflowing size is Http: classes inconsistent (pre-existing).
+
+## ci-trim-review-deferred-minors
+
+- Tier: CI (PR #28)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: `design/agent-reports/review-ci-trim.md`; not fixed.
+- M1 ci.yml's comment "pushes to main (and manual runs) are never cancelled" overstates it: a pending run is still cancelled when a newer one joins the group.
+- M2 Re-running a superseded PR run joins the PR group and cancels the head's in-progress run (fails closed: head shows CANCELLED).
+
+## gui-d23-3-r2-deferred-minors
+
+- Tier: build (lane D23, phase D23-3)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r2, `design/agent-reports/whole-diff-gui-d23-3-r2.md` (full text there); not fixed. Both from the r1 fold.
+- M-1 [build] No row reaches `paths_running`'s bookkeeping (removing the result handler's decrement passes every test); add a second-cycle case to `fold_r1_i3_path_line_once_synced`.
+- M-2 [build] The due path call is re-checked only on a node change, not when a stale path result arrives; step 3 can stay "(Node: Synced)" waiting until step 2's Continue. Fix: after the `path_rx` loop, start the call when `path_call_due` and none runs.
+
+## fix-http-line-whole-diff-deferred-nits
+
+- Tier: build (fix PR #29)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff review, `design/agent-reports/whole-diff-fix-http-line.md`; not fixed.
+- N-1 `reply_line_at_cap_minus_one_ok` also covers a line of exactly MAX_LINE; the name says only "minus one".
+- N-2 A 64 KiB cut inside a multi-byte UTF-8 character gives NoReply, not `Http { status }` (fails closed; rides with the fix-http-cap N-1 class item).
+
+## gui-settle-early-quit-flake
+
+- Tier: build (tests; lane D23)
+- Status: closed
+- Owning phase: fix PR `fix/d23-rulings`
+- Source: CI run on main after PR #26: `crates/mr-gui/tests/create_round_behaviour.rs` `settle()` failed once, "a job or an mr call did not end" after 0.276s (deadline 60s); 200/200 locally.
+- Cause: the testing backend (`i-slint-backend-testing` 1.18.1, `testing_backend.rs` `run_event_loop`) queues each `quit_event_loop()` as an `Event::Quit` and stops at the first one it pops. `settle`'s `TimerMode::Repeated` timer could ask to quit again before the queued quit was reached (other queued events first), and the second quit, left in the queue, ended the next `settle`'s loop at once while a job still ran.
+- Fix: `settle` in `create_round_behaviour.rs` and its copy in `crates/mr-gui/tests/node_screen.rs` ask to quit at most once (a flag in the timer's closure) and stop the timer after the loop. `crates/mr-gui/tests/worker.rs` quits once from a one-shot callback and is unchanged. **Closed** by the commit "test: settle quits the event loop at most once" on `fix/d23-rulings`.
+
+## gui-d23-3-stop-5-spec-text
+
+- Tier: spec (UI spec draft 24, §8.3)
+- Owner: spec thread
+- Status: open
+- Owning phase: the next UI spec erratum or draft
+- Source: `design/agent-reports/gui-d23-3-stops-decided.md` STOP 5 (BOUND) and `gui-d23-3-stop-5.md`; row `stop_5_wrong_path_refusal_no_keys_legend` (crates/refugium-view/tests/create_round.rs).
+- §8.3 "What step 4 shows from the `Outcome`", code 1's example ("… with the `--keys` legend line"), and the journey row "gives a record exported at another seat's path or network" ("mr's refusal (code 1) with the `--keys` legend") say the wrong-path refusal shows the `--keys` legend line. mr's text for it (`crates/mr-cli/src/create.rs:1567` at 94757414, and at the pin 922027fe) names no `--keys`, so §4.1.1's legend rule ("only the lines whose flag occurs"), which binds, gives no such line. The two clauses need correcting to match.
+
+## gui-d23-8-fold-stop-1-spec-text
+
+- Tier: spec (UI spec draft 24, §4.2.1)
+- Owner: spec thread
+- Status: closed (spec text written by erratum D24-E14, signet walk 2 PR 1: §4.2.1 "Node not reachable" and the status bar's sentences in the paragraph "States 6, 7 and 9 let the holder reach every screen"; the build is unchanged by it except that the Node screen's and Restore step 1's status bar shows the name only, `walk2-pr1-build-impact` item 3; Restore step 1 added by walk-2 PR 1 spec r1 I-2)
+- Owning phase: the next UI spec erratum or draft
+- Source: `design/agent-reports/gui-d23-8-fold-stop-1.md` (ruled B by Brian 2026-10-21; `gui-d23-8-provisional-stops`); rows `fold_i1_status_bar_not_reachable_text_and_retry`, `fold_i1_status_bar_every_retry_state_text_and_retry` (crates/mr-gui/tests/round_screens.rs).
+- §4.2.1 binds the text and "Retry" on the status bar's state for Node not reachable only ("On the Node screen, on the status bar's state, and in place of every amount and address …"; §12.1 row E18), says "Every state but Synced shows 'Retry'" without saying where, and says "The status bar shows the node state's name". The build, at Brian's ruling, shows the state's text and Retry on the status bar in every state that shows Retry (all but Synced and Not connected). §4.2.1 should say so: every state that shows "Retry" shows its text and "Retry" on the status bar, beside the state's name.
+
+## gui-d23-4-stop-1-spec-text
+
+- Tier: spec (UI spec draft 24, §12.1)
+- Owner: spec thread
+- Status: open
+- Owning phase: the next UI spec erratum or draft
+- Source: `design/agent-reports/gui-d23-4-stops-decided.md` STOP 1 (BOUND) and `gui-d23-4-stop-1.md`; rows `check_plate_of_another_wallet` and `stop_1_foreign_plate_refused_either_way` (crates/refugium-view/tests/restore_check.rs).
+- §12.1 "Journey decisions", step 3, "types a plate of another wallet": "with a seat check, mr refuses the key; without one, mr's verify last line says the seat is only filled (amber state)". At mr 922027fe a card that declares fingerprints (the restore set's: `mr create` prints "this card declares fingerprints") refuses another wallet's plate made the ordinary way at verify with or without seat checks, before any seat check is compared: "mr: the seating rule fails: plate 2 at seat @1's path m/270028'/1'/1' carries fingerprint 9a6a2580, but the card declares 5d388376 for seat @1: most likely another wallet's plate, …" (exit 1, both ways, re-run by the decision agent). The amber outcome needs a `--no-fingerprints` card, or a plate minted under the declared fingerprint over a foreign key. The GUI shows mr's state either way (step 5's table), so only the row's text needs correcting.
+
+## gui-d23-6-stop-1-spec-text
+
+- Tier: spec (UI spec draft 24, §12.2 and MD23-10)
+- Owner: spec thread
+- Status: open
+- Owning phase: the next UI spec erratum or draft
+- Source: `design/agent-reports/gui-d23-6-stops-decided.md` STOP 1 (BOUND) and `gui-d23-6-stop-1.md`; row `receive_not_tied_repeats_line` (crates/refugium-view/tests/receive.rs).
+- §12.2 Address ready: "After a step 5 state of "Checked, not every seat tied", the amber block also repeats verify's last line", and MD23-10 (a) "repeat the line beside Receive". At mr 922027fe `api::address` refuses every seat verify calls only filled (code 1, "mr: seat @0: filled by plate 1, but nothing on this card ties this key to this wallet: …"), so after S5-2 a Receive read ends in item 4's refusal state and the repeated line never shows. Suggested note (the STOP's): at 922027fe an untied seat makes `api::address` refuse, so the repeated line shows only with a future mr that hands out an address for a filled seat. Spec text only; the build follows both rules as written.
+- Update (Brian 2026-10-21 ratification batch, item 36): step 5's "Checked, not every seat tied" text now warns before Watch that Receive can refuse to give an address until the seat checks are added (spec erratum D24-E8, amended; GREEN bb99587a4b5dc532ecbac63e262308a78675d449 on `fix/ratification-batch`). §12.2 Address ready's and MD23-10 (a)'s repeated line are not changed by it; this entry stays open for them.
+
+## fix-d23-rulings-whole-diff-deferred-minors
+
+- Tier: build (fix PR #30)
+- Status: deferred-minor
+- Owning phase: M-1 closed (Brian 2026-10-21 ratification batch, item 34); M-2..M-4, N-1..N-3 ownerless
+- Source: whole-diff review, `design/agent-reports/whole-diff-fix-d23-rulings.md` (full text there); not fixed.
+- M-1 [advice lens] After Advanced→Guided drops a consent, Guided shows no tick, so "Tick the consent again to save this card." cannot be followed where it is shown; fails closed (Save disabled). Fix at Brian's word: a "Switch to Advanced…" line in Guided. **Closed** (Brian 2026-10-21 ratification batch, item 34: "yes, add the line") by GREEN bb99587a4b5dc532ecbac63e262308a78675d449 on `fix/ratification-batch`: in Guided, Save's gate text is "Switch to Advanced and tick the consent again to save this card." (`SAVE_WAITS_CONSENT_GUIDED`); Advanced keeps "Tick the consent again to save this card."; row `ratify_item_34_guided_consent_text` (crates/mr-gui/tests/create_round_behaviour.rs); spec erratum D24-E12.
+- M-2 D24-E3 / §8.3 Gating text omits the ratified re-tick-through-Mint-gate and refused-panel-stays choices.
+- M-3 `gui-settle-early-quit-flake` closure should cite f46ba30.
+- M-4 No row for `set_role` re-picking the held role (keeps its number) or for the `on_open_save` Rust guard.
+- N-1..N-3: see the report.
+
+## gui-d23-3-whole-diff-deferred-minors
+
+- Tier: build (lane D23, phase D23-3)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff review r1, `design/agent-reports/whole-diff-gui-d23-3.md` (full text there);
+  not folded (record `design/agent-reports/gui-d23-3-r1-fold.md`, which folded I-1 to I-3 only).
+  Filed by D23-8 from the D23 minors re-grade (`design/agent-reports/d23-minors-regrade.md`,
+  branch `reports/d23-minors-regrade`, process note 1: never filed before); re-graded there M/N.
+- M-1 [build] A step 1 to 3 change leaves a Mint's earlier refusal (`shown`, no card) and a job's reply text (`job_text`) on step 4, and `begin_mint` does not clear `job_text`, so an R10/R14 text stays beside "Refugium is minting the card." during the next Mint; the stale refusal also keeps its consent tick offered for the changed setup (mr still judges every Mint: fails closed).
+- M-2 [build] `step2_complete` is true with no participant rows at all (`all` over an empty list), so step 2's Continue opens step 3 with no role; mr's refusal shows as the path line's other result (fails closed).
+- M-3 [build] The bridge's `toggle-consent` untick path is not refused while a Mint runs (the box is disabled in the UI and the generation check drops that Mint's result, so no wrong card); STOP 8's bridge-level refusal covers steps 1 to 3 only.
+- N-1 [build] The presets are read from `mr_codec::app::create::TEMPLATE_PRESETS`, a `#[doc(hidden)]` module: a later pin bump may move it without notice; `preset_descriptions_are_the_pinned_mr_sources` would catch a text change, not a move.
+- N-2 [build] `CFLAGS_x86_64_unknown_linux_gnu` shadows any plain `CFLAGS` for the cc crate (it takes the first variable found); none is set today.
+
+## gui-d23-4-whole-diff-deferred-minors
+
+- Tier: build (lane D23, phase D23-4)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-gui-d23-4.md` (full text there); not fixed.
+- M-1 [build] Step 3 opens with no Plate entry (`RestoreModel::new` has `plates: []`); §12.1 reads "'Plate': one entry per mk1 plate, 'Add another' for more". Fails closed.
+- M-2 [build] `restore_round::start_check`: on a worker spawn failure `RestoreModel::checking` stays `true` (stale "mr is working" line).
+- M-3 [build] No mr-gui screen test reads `s5-lead`, `watch-reason` or the interrupted block; the model side is pinned in `restore_check.rs`.
+- N-1 [build], N-2 [plan], N-3 [build]: see the report.
+
+## gui-d23-5-whole-diff-deferred-minors
+
+- Tier: build (lane D23, phase D23-5)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-gui-d23-5.md` (full text there); not fixed.
+- M1 [build] `restore/run.rs` `item_6`: an import entry with no `success` field counts as failed with an empty message line; Core always sends `success`.
+- M2 [build] `watch_item5_scanning`'s 6-second no-call check runs on the synchronous pure model; D23-8's `round_no_call_on_mock_time` is the backstop. [D23-8: backstop built: `round_no_call_on_mock_time`'s case "Restore step 6, Scanning" on the window, test clock and mock time]
+- N1 [build], N2 [build]: see the report.
+
+## fix-ci-skip-deferred-minors
+
+- Tier: CI (PR #33, fix/ci-skip-redundant-runs)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: `design/agent-reports/whole-diff-fix-ci-skip.md` (r1: M-1..M-5, N-1, N-2), `whole-diff-fix-ci-skip-r2.md` (r2: M-1, N-1, N-2), `whole-diff-fix-ci-skip-r4.md` (r4: M-1), `whole-diff-fix-ci-skip-r5.md` (r5, after merging main: M1 stale G-13 store step in ci.yml decide job, M2 run-decision.sh header still names g13.yml, M3 readme-skip tests do not pin the *.toml condition, N1); full text there; not fixed. r1 M-3 was re-graded in r3 and closed by removing skip (B).
+- r1 N-1 (token in curl argv) is secret-handling: logged, never C/I.
+
+## gui-d23-6-whole-diff-deferred-minors
+
+- Tier: build/plan (lane D23, phase D23-6)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-gui-d23-6.md` (full text there); not fixed.
+- M1 [plan] `regtest_balance_split`'s values cannot catch the mutant its own row names.
+- M2 [plan] The no-call clauses (6 seconds, +61 minutes) are not exercised on the GUI timer. [D23-8: backstop built: `round_no_call_on_mock_time` runs Balance with amounts, Receive at Address ready and Send with a Review on the window, test clock and mock time]
+- M3 [plan] What Balance and Receive show in place of amounts and address: see the report. [D23-8: the Node screen from Balance, Receive and Send is STOP 1 (`design/agent-reports/gui-d23-8-stop-1.md`, option C adds their Retry); `round_entry_points` asserts it once decided] [decided by D23-8 STOP 1: (a) PROVISIONAL opener, (b) BOUND Retry in Node not reachable, (c) PROVISIONAL Retry in the other states: `gui-d23-8-provisional-stops`; rows `round_entry_points`, `stop_1_*`]
+- M4 [build] Receive's Waiting state (STOP 2) draws a blank screen with no text.
+- M5 [plan] Holder work after S5-2 (STOP 1): the holder watches, then gets no address; goes in the D23-7 ratification batch to Brian. [D23-7: not a build item (the coordinator's ratification batch); nothing built] **Closed** (Brian 2026-10-21 ratification batch, item 36: warn at step 5, before Watch) by GREEN bb99587a4b5dc532ecbac63e262308a78675d449 on `fix/ratification-batch`: "Checked, not every seat tied"'s text (`NOT_TIED_TEXT`) now says "You can watch this setup, but Receive can refuse to give an address until the seat checks are added."; row `ratify_item_36_not_tied_warns_receive` (crates/mr-gui/tests/restore_behaviour.rs); spec erratum D24-E8, amended.
+- N1 [build], N2 [build]: see the report.
+
+## gui-d23-7-whole-diff-deferred-minors
+
+- Tier: build (lane D23, phase D23-7)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-gui-d23-7.md` (full text there); not fixed.
+- M-1 [build] `send_build_sum_changed` boundary untested: mutant `sum < a` -> `sum <= a` survives.
+- M-2 [build] STOP 1 (b): a good Balance read under the same Watching shows the Review and Save again whatever the new amounts are (stale, not wrong); goes with the (b) item in the D23-7 ratification batch to Brian. [ratified as built with STOP 1 (b), Brian 2026-10-21 ratification batch, item 31]
+- M-3 [build/decision] STOP 1 (a) cites a Balance/Receive read rule for a Build; the outcome (drop) is fail-closed.
+- N-1 [build], N-2 [build], N-3 [build]: see the report.
+
+## gui-d23-8-whole-diff-deferred-minors
+
+- Tier: build (lane D23, phase D23-8)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-gui-d23-8.md` (full text there); not fixed. Its I-1 (status bar text and Retry) is folded in D23-8 at Brian's word (2026-10-21), with fold STOP 1 ruled B (`gui-d23-8-provisional-stops`).
+- M-1 [build], M-2 [build], M-3 [build], M-4 [build], N-1 [plan]: see the report.
+
+## gui-d23-8-whole-diff-r2-deferred-minors
+
+- Tier: build (lane D23, phase D23-8)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r2, `design/agent-reports/whole-diff-gui-d23-8-r2.md` (full text there); not fixed. Both caused by the r1 fold.
+- M-1 [build] (status bar has no height bound; a Core error over ~1,400 chars in a near-minimum window hides the screen), N-1 [plan] (port remedy on Create 1-2 / Restore 2-4 has no opener on screen): see the report.
+
+## fix-deny-pin-whole-diff-deferred-minors
+
+- Tier: build (CI policy)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-fix-deny-pin.md` (full text there); not fixed.
+- M-1 [report] `fix-deny-pin-build.md` keeps its STOP-stage lines ("NOT committed", "PR number: none"), stale after ruling A was applied.
+
+## walk1-provisional-wordings
+
+- Tier: spec text (UI draft 24 erratum D24-E5), built in the walk1 fixes PR
+- Owner: Brian (ratify or reword)
+- Status: ratified (Brian 2026-10-21: "I agree with your recommendations"). The walk1 nits PR changes the new line's last sentence to "Restore's card, plates and seat checks can change after that." (erratum D24-E9, PROVISIONAL, FOLLOWUPS `walk1-nits-provisional`).
+- Owning phase: walk1 fixes (written and built there; a rewording is a later build commit with its erratum)
+- Source: the signet walk's M-2; `design/agent-reports/walk1-im-build.md`.
+- D24-E5 (§4.2.1 jobs table, row Run; §12.1 row E2): while a run waits at item 3's screen (the wallet file) for the holder's answer, the Run's line, shown beside every disabled job input and on Restore steps 1 to 4, Create's Mint and §12.2 item 4.
+  - Old: "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends."
+  - New: "Refugium is waiting for your answer about Bitcoin Core's wallet file: open Restore, step 6, and press 'Create the wallet' or 'Back'. The card, plates and seat checks can change after that."
+  - State unchanged (the run is in progress, row E2: fields and job inputs stay disabled). Alternatives: other words; or the new line on Restore steps 1 to 4 only, keeping the old line elsewhere. Switch: `refugium_node::job::RUN_WAITS_LINE`; `Node::set_run_waits` / `job_line` for the scope; rows `walk1_m2_wallet_file_wait_line` (crates/mr-gui/tests/round_screens.rs), `run_e02_open_step_during_job_disabled` and `run_e07_create_the_wallet` (crates/refugium-view/tests/restore_run.rs).
+
+## walk1-provisional-stops
+
+- Tier: build (walk1 fixes)
+- Owner: Brian (ratify or switch)
+- Status: ratified (Brian 2026-10-21: "I agree with your recommendations"): STOP 1 option A and STOP 2 option B. STOP 2's 360 x 560 re-test is done in the walk1 nits PR (N-8). The patch's removal stays open as `walk1-accesskit-patch-drop`.
+- Owning phase: walk1 fixes (decided and built there; a switch is a later build commit)
+- Source: `design/agent-reports/walk1-im-stop-1.md` and `walk1-im-stop-2.md`, decided by the implementer as recommended under the brief's STOP rule, not by Brian.
+- STOP 1 (M-3: disabled buttons report enabled over AT-SPI; cause `accesskit_atspi_common` 0.19.1 under the Slint pin, fixed upstream by 0.21.0): option A, a workspace patch, `third_party/accesskit_atspi_common` (crates.io 0.19.1 plus upstream's `state()` hunk) through `[patch.crates-io]`. Alternative: B, no patch, a FOLLOWUPS item closed by the Slint upgrade. Switch: delete `third_party/accesskit_atspi_common`, its `[patch.crates-io]` and `exclude` lines in the root `Cargo.toml`, run `cargo update -w --offline`; row `walk1_m3_atspi_disabled_button_state` (crates/mr-gui/tests/atspi_state.rs) then fails. Drop the patch at any Slint upgrade that brings 0.21 or later.
+- STOP 2 (I-1: "the spec's minimum window", which the spec does not name): option B, Save and "Watch this setup" reached by Tab at 1512 x 1230 and 720 x 1080 (`NARROW`). At the AppWindow minimum, 360 x 560, the fixed 280 px step rail leaves the page 80 px and Create's rail pushes the status bar off the window (walk N-8): the N-8 fix re-runs `walk1_i1_save_by_tab_from_copy_all` and `walk1_i1_watch_by_tab_from_copy_all` at 360 x 560 (add it to `WALK1_SIZES`).
+
+## walk1-accesskit-patch-drop
+
+- Tier: build (dependency)
+- Owner: the GUI build lane, in the PR that upgrades Slint
+- Status: open
+- Owning phase: the Slint upgrade (any upgrade whose accessibility stack resolves `accesskit_atspi_common` 0.21 or later)
+- Source: `walk1-provisional-stops` STOP 1, option A, ratified by Brian 2026-10-21 with the patch to be dropped at the Slint upgrade.
+- Do: delete `third_party/accesskit_atspi_common`, its `[patch.crates-io]` and `exclude` lines in the root `Cargo.toml`, run `cargo update -w --offline`, drop the gate's `patch-diff` step; row `walk1_m3_atspi_disabled_button_state` (crates/mr-gui/tests/atspi_state.rs) must still pass on the upgraded stack.
+
+## walk1-im-whole-diff-deferred-minors
+
+- Tier: build (signet walk 1 fixes, PR 40)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-walk1-im.md` (full text there); not fixed.
+- M-1, M-2, M-3, M-4, N-1, N-2: see the report.
+
+## rescan-offer-provisional
+
+- Tier: spec + build (spec erratum D24-E6; branch `fix/rescan-offer`)
+- Owner: Brian (ratify or switch)
+- Status: closed (STOP 1 ruled 2026-10-21 and built; every item below that was PROVISIONAL ratified as built by Brian 2026-10-21 ratification batch, items 1 to 8; no code change)
+- Owning phase: fix/rescan-offer (decided and built there; a switch is a later build commit)
+- Source: Brian's rulings of 2026-10-21, verbatim: "Reconnecting should not force a rescan but if scan not completed recently it should offer one." and (binding) "Recently means during that session or within 24 hours". STOPs `design/agent-reports/rescan-offer-stop-1.md` and `-stop-2.md`; build report `design/agent-reports/rescan-offer-build.md`. Rows in `crates/refugium-view/tests/rescan_offer.rs` (`rescan_ruling_*`), `crates/refugium-view/tests/regtest_restore.rs` (`regtest_rescan_ruling_*`) and `crates/mr-gui/tests/restore_behaviour.rs` (`rescan_ruling_*`).
+- Old behaviour (ruling (B), S2): a Connect, a Core restart or a reply of row R1 to R4, R12 or R13 cleared "scanned", and the next "Watch this setup" on a wallet holding every descriptor rescanned the whole chain by itself with the amber doubt text (74 to 76 s on signet in the walk; hours on mainnet). No Rescan button.
+- New behaviour: a Connect, a restart and those replies leave "scanned" (they still clear steps 5 and 6's results, so Check and "Watch this setup" again). When nothing is missing and "scanned" holds: Watching, no rescan, no offer. When it does not hold: Watching with the offer on step 6 and the offer note on Balance, Receive and Send; nothing rescans until "Rescan the chain" is pressed, which runs one run (items 2 to 5, one `rescanblockchain`, item 7's passes) and sets "scanned".
+- Definition of "the scan completed recently" (BOUND part: Brian's "during that session or within 24 hours"): "scanned" holds when this wallet's import or rescan ended without an error in this session (row E13, after item 7's cookie read), under a Connect with the same port and cookie file. A scan cut off by a Core restart or an abort never sets it, because an import or rescan clears it when it starts.
+- STOP 1 RULED (Brian 2026-10-21, verbatim): "Look in debug.log; time is usually recorded there. But also store time manually as in A". Built in the fold (`design/agent-reports/rescan-offer-build.md` "Fold: STOP 1 ruling"); its debug.log half is CLOSED by the ruling below ("Never counts"). At item 5 the run takes N's end from Refugium's scan record only; recent (not after now, at most 86,400 s before) gives item 5b and sets "scanned". Rows `rescan_ruling_record_*`, `rescan_ruling_debug_log_never_counts`, `regtest_rescan_ruling_earlier_session_sources`.
+- RATIFIED (Brian 2026-10-21 ratification batch, item 1; was PROVISIONAL) (fold, config folder): `scan-records` in `$XDG_CONFIG_HOME/refugium/` (else `~/.config/refugium/`), macOS `~/Library/Application Support/Refugium/`, Windows `%APPDATA%\Refugium\`. Switch: `refugium_view::restore::scan_record::record_path`.
+- RATIFIED (Brian 2026-10-21 ratification batch, item 2; was PROVISIONAL) (fold, record form): first line `refugium scan records 1`, then `<unix seconds>\t<port>\t<wallet>\t<cookie file>` per (port, cookie file, wallet), or `pending` in place of the time (whole-diff r1 C1 fold): the line becomes pending when an import or a rescan starts and gets the end only at row E13 with Core's RPC evidence (never for a cut-off scan, a scan without that evidence, row E37, or a recent end found at item 5); replaced atomically (temp file flushed to disk, then rename); a read failure is no line (the offer) and an end that cannot be written is silent (the pending line stays: the offer). The pending line fails closed (whole-diff r2 I1, below), which closes the disclosed case "an older end that can still count". Only a real node writes it: mr-gui installs the file store in `child.rs` when no scripted Core (test hook) is used; `RestoreModel::new()` keeps an in-memory store, so tests write nothing.
+- Whole-diff r1 C1 fold (Brian 2026-10-21, verbatim: "Bitcoin address/wallet scans have an opening and a closing line in debug.log"; "Multiple users may scan simultaneously, so knowing when your scan starts and ended matters"; "Debug log may not be enough"). BUILT hierarchy: (1) Refugium's own scan is complete only on Core's RPC evidence (calls returned without error; every `rescanblockchain` pass's `stop_height` a number at or past the following `getwalletinfo`'s `lastprocessedblock.height`; item 7 finished with its cookie read; item 7's last `getwalletinfo` `scanning` false); only that writes the end over the pending line; never debug.log. Core's "Wallet is currently rescanning" refusal (-4) is row R8, never complete. (2) An end on record decides alone. (3) A wallet with no record line gets the offer.
+- CLOSED, ruled "never counts" (Brian 2026-10-21, verbatim: "Never counts"; binding; supersedes the debug.log half of the STOP 1 ruling). The r1 fold's provisional debug.log items (where debug.log is looked for; what counts in it: matched same-wallet whole-chain pair, cut scans cancel, catch-ups ignored; rule 2's AddToWallet-new / MarkUnusedAddresses / rate-limit / lastprocessedblock-at-tip checks) are closed: fold 2 (`design/agent-reports/rescan-offer-r1-fold.md` "Fold 2") removed the debug.log reader, parser, location logic, `RunCall::tip` and their rows (`rescan_ruling_log_within_24h_no_offer`, `rescan_ruling_log_pass_rule`, `rescan_ruling_log_needs_rpc_now`, `rescan_ruling_log_unreadable_record_decides`, `rescan_ruling_both_older_offers`, `regtest_rescan_ruling_log_pass_rule`). Row `rescan_ruling_debug_log_never_counts` pins that a valid debug.log pair beside the cookie file changes nothing. Whole-diff r1 Minors now moot: M2 (stale debug.log after `-debuglogfile`), M3 (debug.log read whole into memory), M5 (Core logs "Rescan completed" after a failed scan: Refugium's ends rest on RPC, and `rescanblockchain` errors on failure), N1 (the parser's abort branch, gone). N2's reasoning is restored: an empty or unwritable record gives no line, which gives the offer. Still open: M1, M4, N2 (as a fail-safe nit).
+- Whole-diff r2 I1 fold (`design/agent-reports/whole-diff-rescan-offer-r2.md`, fold report `design/agent-reports/rescan-offer-r2-fold.md`). BUILT: before an import or item 5c's rescan, and before "scanned" is cleared, the pending line is written and read back under the lock; a failed write, lock or read-back (the file must hold N's pending line and no end of N) starts no scan and changes nothing: row E38 (after "Rescan the chain": Watching, the offer, the refusal under it) or row E39 (before an import: state "Scan record unwritable", "Retry"). A key the file cannot hold (cookie path not UTF-8 or with a line break) is not refused: no end of it can ever count. Rows `rescan_ruling_record_unwritable_refuses_scan`, `rescan_ruling_record_read_back_mismatch_refuses`, `rescan_ruling_record_two_writers_no_lost_update`.
+- RATIFIED (Brian 2026-10-21 ratification batch, item 3; was PROVISIONAL) wording (whole-diff r2 I1, rows E38 and E39): "Refugium could not write its scan record, <path>: <reason>. It did not start the scan: without that record, a scan cut short could later count as finished. Free space on that disk, or make that folder writable for your user account, then try again." `<reason>` is the OS error's text (for the lock: "its lock file scan-records.lock could not be opened: …" or "… could not be locked: …") or "reading it back did not show the new pending line". State name for row E39: "Scan record unwritable". Switch: `record_unwritable_text` in `crates/refugium-view/src/restore/texts.rs`.
+- RATIFIED (Brian 2026-10-21 ratification batch, item 4; was PROVISIONAL) (whole-diff r2 I1, two processes): every write holds an exclusive advisory lock (`std::fs::File::lock`: `flock` on Unix, `LockFileEx` on Windows) on `scan-records.lock` beside the record from its read to its read-back. Chosen over "unique temp name plus a re-read just before the rename", which still leaves a window between that re-read and the rename. Cost: one more empty file in the config folder (spec §10.3's file list names it), and a write waits while another process holds the lock. A lock that cannot be opened or taken refuses a pending write (rows E38, E39) and skips an end's write (silent). Switch: `FileRecords::set` in `crates/refugium-view/src/restore/scan_record.rs`.
+- RATIFIED (Brian 2026-10-21 ratification batch, item 5; was PROVISIONAL) (whole-diff r1 C1, rule 1's tip check): `stop_height` must be at or past the `lastprocessedblock.height` read right after the pass; a block that arrives between the pass's end and that read gives row E37 (an extra offer). Alternative: allow one block. Switch: `Steps::item_7` in `crates/refugium-view/src/restore/run.rs`.
+- RATIFIED (Brian 2026-10-21 ratification batch, item 6; was PROVISIONAL) (fold, when "recent" is judged): once, at item 5, by this computer's clock; a found end sets "scanned" for the rest of the session even if the session outlasts the 24 hours.
+- RATIFIED (Brian 2026-10-21 ratification batch, item 7; was PROVISIONAL) (STOP 2): "scanned" holds only while the latest Connect's port and cookie file equal those of the run that set it. Alternative: B keep it for every Connect. Switch: drop the values comparison in `RestoreModel::scanned`; row `rescan_ruling_other_node_offers` then expects no offer.
+- RATIFIED (Brian 2026-10-21 ratification batch, item 8; was PROVISIONAL) wording: offer (step 6, amber, under "Watching"): "Refugium has no record that Bitcoin Core finished a scan of the chain for this setup's wallet in this session or the last 24 hours. If a scan was cut short, amounts and addresses can miss payments. A rescan scans the whole chain again: hours without `-blockfilterindex=1`, and amounts and addresses wait until it ends. You can go on watching without one." Button: "Rescan the chain". Note (Balance, Receive, Send, amber): "Refugium has no record that Bitcoin Core finished a scan of the chain for this setup's wallet in this session or the last 24 hours, so these amounts and addresses can miss payments. Restore, step 6, offers a rescan." While it runs (amber, replaces the doubt text): "Bitcoin Core is scanning the whole chain for this setup's wallet again, as you asked (hours without `-blockfilterindex=1`). Amounts and addresses show when it ends."
+
+## rescan-offer-review-deferred-minors
+
+- Tier: build (PR 39, branch `fix/rescan-offer`)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: the whole-diff reviews of the rescan offer; full text in each report (not fixed, no re-review round):
+  - r1, `design/agent-reports/whole-diff-rescan-offer.md`: M1 (an earlier session's end sets "scanned" for the rest of the session, even past 24 h; the PROVISIONAL "when recent is judged" item; ratified as built by Brian 2026-10-21 ratification batch, item 6), M4 (a clock set back makes an old end look recent), N2 (fixed `scan-records.tmp` name; the lock covers two Refugium processes, the fsync was added by the r2 fold). Moot after fold 2: M2, M3, M5, N1. r1's M1 test case was added in the r2 fold.
+  - r2, `design/agent-reports/whole-diff-rescan-offer-r2.md`: M2 (an import with no item-7 pass has no `stop_height` evidence; practically unreachable false E13 on a Core shutdown), N1 (`Network::genesis()` unused public API with a stale doc comment), N2 (row E37 repeats the pre-scan offer's wording). M1 was folded (r2 fold).
+  - r3, `design/agent-reports/whole-diff-rescan-offer-r3.md`: M1 (config folder on a file system that refuses `flock`/`LockFileEx` refuses every import and rescan, with advice that cannot fix it), M2 (a cookie path or wallet name ending in `\r` never reads back, so E38/E39 refuse every time; fix: treat `\r` like `\n` in `set`'s unholdable-key test), M3 (advice for the ENOTDIR/183 and read-back reasons does not describe the fix), M4 (`lock()` blocks with no timeout), N1 (`rescan_ruling_record_two_writers_no_lost_update` costs about 3 s per run). I1 was folded (platform error text, `rescan-offer-r3-fold.md`). [M1 and M4: built by PR D, branch `fix/lock-diagnostics` (UI erratum D24-E10, PROVISIONAL), at Brian's word of 2026-10-21; see `pr-d-lock-diag-provisional`.]
+  - The r2 fold's over-long doc-comment line on `again_gate` in `crates/refugium-view/src/restore/watch.rs` (cosmetic; fmt and clippy do not check comment width).
+
+## walk1-nits-provisional
+
+- Tier: spec text (UI draft 24 errata D24-E8 and D24-E9) and build (STOP 1), in the walk1 nits PR
+- Owner: Brian (ratify, reword or switch)
+- Status: D24-E8 (N-6) and D24-E9 (N-7) RATIFIED (Brian 2026-10-21: "N6,7 ratified"); STOP 1 option A RATIFIED (Brian 2026-10-21 ratification batch, item 9).
+- Owning phase: walk1 nits (written and built there; a rewording or switch is a later build commit with its erratum)
+- Source: the signet walk's N-6, N-7 and N-8; `design/agent-reports/walk1-nits-build.md` and `walk1-nits-stop-1.md`.
+- D24-E8 (RATIFIED; N-6; §12.1 "Step 5, Check", state "Checked, not every seat tied"; `refugium_view::restore::texts::NOT_TIED_TEXT`):
+  - Old: "mr checked the card and the plates, but nothing ties every seat's key to this wallet: its last line above says which and why. You can watch this setup. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again."
+  - New: "mr checked the card and the plates, but nothing ties every seat's key to this wallet: the last line of the first panel below says which and why. You can watch this setup. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again."
+- D24-E9 (RATIFIED; N-7; §4.2.1 jobs table, rows Check and Run; `refugium_node::job::JobKind::line`, `RUN_WAITS_LINE`): "The card, plates and seat checks" becomes "Restore's card, plates and seat checks" in three lines.
+  - Check, old: "mr is checking this setup. The card, plates and seat checks can change when it ends." New: "mr is checking this setup. Restore's card, plates and seat checks can change when it ends."
+  - Run, old: "Bitcoin Core is setting up this setup's wallet. The card, plates and seat checks can change when it ends." New: "Bitcoin Core is setting up this setup's wallet. Restore's card, plates and seat checks can change when it ends."
+  - Run waiting (D24-E5, ratified), old: "… press 'Create the wallet' or 'Back'. The card, plates and seat checks can change after that." New: "… press 'Create the wallet' or 'Back'. Restore's card, plates and seat checks can change after that."
+  - Alternative: change the Run's line only (the walk saw it), or only where Create shows it. Rows `walk1_n7_mint_reason_names_restores_card` (crates/mr-gui/tests/round_screens.rs), `one_core_job_at_a_time` (crates/refugium-node/tests/jobs.rs).
+- STOP 1 (RATIFIED, Brian 2026-10-21 ratification batch, item 9; was PROVISIONAL; N-8 and N-1, the narrow layout; `walk1-nits-stop-1.md`): option A. Below 960 px wide (`Theme.narrow-below`) Create's and Restore's step rails stack above the step inside the page's scroll, and a step opens with its own first line at the page's top (the rail just above it, reached by scrolling up or Shift+Tab); at 960 px and wider the rail sits beside the page in its own scroller. Below 480 px the flow header's brand shows its shield only. Alternatives: B, a compact rail (numbered tabs in one row) above the page; C, a rail folded behind a "Steps" button. Switch: `CreateScreen` and `RestoreScreen` (ui/round/create.slint, restore.slint), `StartFlowHeader` (ui/shell.slint); rows `walk1_n8_every_screen_fits_minimum_window`, `walk1_n1_steps_open_at_top`.
+
+## walk1-nits-whole-diff-deferred-minors
+
+- Tier: build (signet walk 1 nits, PR 41)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-walk1-nits.md` (full text there); not fixed. Its I-1 and I-2 are folded in PR 41 (`design/agent-reports/walk1-nits-r1-fold.md`).
+- M-1 [spec] (D24-E8's "the last line of the first panel below" is a `warning:` line, not verify's `verify: passed, but …` line, when verify also writes to stderr), M-2 [spec] (D24-E5 still marked PROVISIONAL in SPEC_ui_refugium_wallet.md though ratified), M-3 [build] (N-2 drops the repeat on exact equality only; §12.2 item 4 still repeats the Run's line), N-1 [build] (the narrow layout's content height leaves up to a window's height of blank page under a short step, by design): see the report.
+
+## walk1-nits-r2-deferred-minors
+
+- Tier: build (signet walk 1 nits, PR 41)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: review r2, `design/agent-reports/whole-diff-walk1-nits-r2.md` (full text there); not fixed.
+- M-1 [build, fold] (the "stays scrolled when resizing within narrow" case covers Create only; a mutant removing Restore's scrolled guard survives; add the Restore case), M-2 [process] (the r2 brief's I-2 check was worded backwards; code and fold follow §12.2, no build effect): see the report.
+
+## fix-xvfb-stale-locks-r1-deferred-minors
+
+- Tier: build (test harness, PR 44)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-fix-xvfb-stale-locks.md` (full text there); not fixed.
+- M1 (claim() removing the files is redundant and the only source of new races), M2 (EPERM skip rule untested; add a pid-1 lock case), M3 (test (a) does not assert it reclaimed a stale number), M4 (a SIGKILLed test process orphans its Xvfb, which holds its number for good), M5 (pid_is_gone ignores pid namespaces: a container X server sharing /tmp can have its lock reclaimed), N1-N5 (stop() on try_wait Err; leftover .reclaim-<pid> file; pid<=0 guard untested; shared fbdir readiness; Planted::drop read/unlink window): see the report.
+
+## fix-xvfb-stale-locks-r2-r3-deferred-minors
+
+- Tier: build (test harness, PR 44)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: reviews r2 and r3, `design/agent-reports/whole-diff-fix-xvfb-stale-locks-r2.md` and `-r3.md` (full text there); not fixed. r2's I1 is folded (fold2, `fix-xvfb-stale-locks-fold2.md`).
+- r2 M1 (pre-existing `Planted::drop` read/unlink window; fold1 widens exposure), r3 M1 (race-only vacuous window in the reclaim test's precondition; pre-existing, fold2 widens slightly): see the reports.
+
+## pr-d-lock-diag-provisional
+
+- Tier: spec + build (UI spec erratum D24-E10; branch `fix/lock-diagnostics`, PR D)
+- Owner: Brian (ratify or reword, in one batch)
+- Status: closed (Brian 2026-10-21 ratification batch: items 10 to 14 and 16 to 26 ratified as built; item 15, "Holder, not running", changed and closed by GREEN bb99587a4b5dc532ecbac63e262308a78675d449 on `fix/ratification-batch`, spec erratum D24-E10 amended)
+- Owning phase: PR D, lock diagnostics (decided and built there; a rewording or a switch is a later build commit with its erratum)
+- Source: Brian 2026-10-21 on PR 39's review Minors (`design/agent-reports/whole-diff-rescan-offer-r3.md` M1 and M4), verbatim: M1 "make error also state something like: note, network mounted folder doesn't support file lock (if we can tell that statement is true)"; M4 "display lock status with the id of what instance owns the lock? can we tell if that instance is running?". Design decided by the coordinator from those words; build report `design/agent-reports/pr-d-lock-diag-build.md`. Rows: `crates/refugium-view/tests/lock_diag.rs` (`lock_diag_*`), `crates/refugium-view/tests/rescan_offer.rs` (`lock_diag_run_*`), `crates/mr-gui/tests/restore_behaviour.rs` (`lock_diag_wait_and_cancel_on_step6`).
+- Built (M4): a write that takes the scan record's lock writes its holder into `scan-records.lock` and empties it before letting go; a write that cannot take the lock tries again every 100 ms (`LOCK_POLL`) and, after 3 s (`LOCK_WAIT_SHOW`), step 6 shows who holds it with a Cancel button. Same computer: running or not by process id AND start time (Linux `/proc/<pid>/stat` field 22, macOS `proc_pidinfo` start time, Windows `GetProcessTimes` creation time while `GetExitCodeProcess` is `STILL_ACTIVE`); another computer: the name only. Malformed or empty: "unknown holder". Cancel before a scan: rows E38/E39 with the cancelled text; Cancel at row E13's end write: the end is not written, silently (the pending line stays, so the next session offers). [Both ratified as built, Brian 2026-10-21 ratification batch, items 24 and 25.] Switch: `crates/refugium-view/src/restore/lock_diag.rs`, `FileRecords::take_lock` in `scan_record.rs`, `RestoreModel::cancel_lock_wait` in `watch.rs`. The pause between tries is mr-gui's `round_timers::LockPause`, given to the app's `FileRecords` in `child.rs` (`with_pacer`): refugium-view holds no timer (ruling S1, row `no_timer_in_node_or_models`); a `FileRecords` without a pacer waits on the OS's blocking lock with nothing shown, as before PR D.
+- Built (M1): when taking the lock fails with an error, the E38/E39 refusal ends with a note only when the folder's file system is a known network one (Linux `statfs` `f_type`: nfs, smb, cifs, smb2, afs, coda, ncp, ceph; macOS `f_fstypename`: nfs, smbfs, afpfs, webdav; Windows `GetDriveTypeW` `DRIVE_REMOTE`) or the error says no lock (Unix ENOLCK, EOPNOTSUPP, ENOTSUP; Windows ERROR_INVALID_FUNCTION, ERROR_NOT_SUPPORTED; kind Unsupported). FUSE and 9p are never claimed. The note is added after the existing advice, which is unchanged [ratified as built, Brian 2026-10-21 ratification batch, item 26]. Switch: `lock_note`, `fs_kind_from_*` in `lock_diag.rs`; `refusal_text` in `texts.rs`.
+- RATIFIED (Brian 2026-10-21 ratification batch, item 10; was PROVISIONAL) (lock file form): `refugium lock holder 1`, then `<pid>\t<start>\t<host>` (`-` for an unknown start time). Before PR D the lock file was always empty.
+- RATIFIED (Brian 2026-10-21 ratification batch, item 11; was PROVISIONAL) (Windows lock range): `LockFileEx` on one byte at offset 2^62 instead of std's whole-file lock, so a waiter can read the holder line (a whole-file `LockFileEx` lock makes the locked bytes unreadable to every other handle). The `flock` lock on Unix is unchanged (std's `try_lock`).
+- RATIFIED wording (Brian 2026-10-21 ratification batch, items 12 to 23; was PROVISIONAL), every new string verbatim (`<…>` filled in at run time), but item 15's, changed:
+  - Step 6 button: "Cancel"
+  - Wait lead: "Another Refugium is writing its scan record, so this one is waiting for its lock file, <lock file path>."
+  - Holder, running: "The lock is held by Refugium process <pid> on this computer (<host>), which is still running."
+  - Holder, not running: "The lock is held by Refugium process <pid> on this computer (<host>), which is no longer running." **Changed** (Brian 2026-10-21 ratification batch, item 15; PR 42 r1 M1) to "The lock file names Refugium process <pid> on this computer (<host>), which is no longer running, so another process holds the lock now."; closed by GREEN bb99587a4b5dc532ecbac63e262308a78675d449 on `fix/ratification-batch`; rows `ratify_item_15_lock_holder_gone_text` (crates/mr-gui/tests/restore_behaviour.rs), `lock_diag_liveness_other_host` (updated).
+  - Holder, cannot tell: "The lock is held by Refugium process <pid> on this computer (<host>); Refugium cannot tell whether it is still running."
+  - Holder, another computer: "The lock is held by Refugium process <pid> on another computer, <host>; Refugium cannot check from here whether it is still running."
+  - Holder unknown: "The lock file does not say which process holds it (unknown holder)."
+  - What Cancel does: "Cancel stops waiting and leaves the scan record as it is."
+  - Rows E38/E39 after Cancel: "Refugium did not write its scan record, <path>: you cancelled the wait for its lock file. It did not start the scan: without that record, a scan cut short could later count as finished. Try again when the other Refugium has let go of the lock."
+  - Note, network file system: "Note: that folder is on a network file system (<fs>), and network-mounted folders often do not support file locks." (`<fs>` is nfs, smb, cifs, smb2, afs, coda, ncp, ceph, smbfs, afpfs, webdav, or "Windows network drive")
+  - Note, no lock: "Note: the file system that folder is on could not provide a file lock, which is common for network-mounted folders."
+  - Internal reason (not shown; Cancel shows its own text): "the wait for its lock file was cancelled" (`CANCELLED_REASON`)
+
+## pr-d-lock-diag-r1-deferred-minors
+
+- Tier: build (PR D lock diagnostics, PR 42)
+- Status: deferred-minor
+- Owning phase: ownerless; M1 closed (Brian 2026-10-21 ratification batch, item 15)
+- Source: whole-diff r1, `design/agent-reports/whole-diff-pr-d-lock-diag.md` (full text there); not fixed.
+- M1 [build/wording] (a stable "no longer running" while the lock is still held is false; say the process the lock file names is gone and another process holds the lock) [closed by GREEN bb99587a4b5dc532ecbac63e262308a78675d449 on `fix/ratification-batch`, item 15], M2 [build] (Cancel racing take_lock leaves the flag set; E13's record wait then gives up silently; fails safe), M3 [build] (holder read can race set_len(0)+write; corrected on the next 100 ms read), N1 [build] (macOS host-name change shows "another computer"), N2 [build] (macOS proc_pidinfo partial size reads stale errno; treat as CannotTell): see the report.
+
+## ci-g13-pre-merge-r1-deferred-minors
+
+- Tier: CI / coordinator merge scripts (PR 45)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-ci-g13-pre-merge.md` (full text there); not fixed. I-1 and I-2 are folded in the coordinator's scripts (refugium-coordinator a48c3872).
+- M-1 (G-13 dispatched even when CI failed), M-2 (dispatched run can be missed; refusal names the wrong cause), M-3 (merged tree never G-13'd when main has moved), M-4 (docs-only PR spends a G-13 run and is refused), N-1 (cancelled G-13 run reported as FAILED): see the report.
+
+## ci-g13-dedicated-runner-r1-deferred-minors
+
+- Tier: CI (PR 46)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-ci-g13-dedicated-runner.md` (full text there); not fixed.
+- M1 (ci.yml comments say a stopped G-13 run "no longer touches this workspace"; false for branches without #46), M2 (three heavy jobs on a 16 GB VM until the 24 GB cold start), N1 (g13.yml line 11 still says its runners are ci.yml's): see the report.
+
+## fix-ratification-batch-r1-deferred-minors
+
+- Tier: GUI (PR 47)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff r1, `design/agent-reports/whole-diff-fix-ratification-batch.md` (full text there); not fixed.
+- N1 (STOP 1's flipped doc comments run past the wrapping width; e.g. restore/run.rs:51-52, tests restore_check.rs, send.rs): see the report.
+
+## walk2-fix-provisional
+
+- Tier: spec text (UI draft 24 errata from D24-E13), built in the signet walk 2 fix PRs
+- Owner: Brian (ratify, reword or switch)
+- Status: owed-to-brian (each item below, except P-1 and P-3: ratified 2026-10-22, and P-28: ratified 2026-10-25)
+- Owning phase: the walk-2 fix PR that writes the item (written and built there; a rewording or switch is a later build commit with its erratum)
+- Source: signet walk 2 (`rw-d23-8-logs/signet-walk-live/findings.md`); `design/agent-reports/walk2-fix-spec-brief.md` (P-1 to P-21); PR 1's items written by `design/agent-reports/walk2-pr1-spec-author.md`. PRs 2 and 3 add their own items here (P-6 to P-17 and P-19 to P-21, and P-18's "Copy" buttons on summaries). PR 2's are P-6 to P-13, P-18c, P-19 and P-21 (`design/agent-reports/walk2-pr2-spec-author.md`), P-8b (`design/agent-reports/walk2-pr2-spec-r1-fold.md`) and P-8c (`design/agent-reports/walk2-pr2-spec-r2-fold.md`). PR 3's are P-7b, P-14 to P-17, P-18d, P-20, P-22 and P-23 (`design/agent-reports/walk2-pr3-spec-author.md`) and P-24 (`design/agent-reports/walk2-pr3-spec-r1-fold.md`). OP-1 to OP-20 are PR 1's plan's open points (`design/PLAN_walk2_pr1.md`), decided as UI erratum D24-E32 by an Opus agent under Brian's autonomy grant through PR 3 (2026-10-21; record `design/agent-reports/walk2-pr1-plan-decide.md`). PR 2's plan's OP-1 to OP-17 (`design/PLAN_walk2_pr2.md`; lines "OP-n [PR 2, …]" below) are decided as UI erratum D24-E33 the same way (record `design/agent-reports/walk2-pr2-plan-decide.md`); R1-1 [PR 2] is the plan review r1 fold's one open point, D24-E33 (18) (record `design/agent-reports/walk2-pr2-plan-r1-fold.md`). PR 3's plan's OP-1 to OP-9 (`design/PLAN_walk2_pr3.md`; lines "OP-n [PR 3, …]" below) are decided as UI erratum D24-E34 the same way (record `design/agent-reports/walk2-pr3-plan-decide.md`). P-25 to P-27 are UI erratum D24-E35's (a) (Brian 2026-10-25 ruled that mr's `warning: ` lines show above the "Show details" fold; where, as what text and without which line are the author's, `design/agent-reports/warnings-above-fold-spec-author.md`). P-28 is UI erratum D24-E35 (c)'s (Brian 2026-10-25, ruling on spec review r1 M-4, gave the note's text; record `design/agent-reports/warnings-above-fold-spec-r1-fold.md`).
+- P-1 [PR 1, D24-E15, W-1] (ratified 2026-10-22, Brian: "These are approved"): the whole state texts of reasons U1 (no cookie file: start Core with `-signet` and `-server`; or, when it runs on signet without `-server`, restart it with `-server`; or put the network folder's `.cookie` of its `-datadir`, or its `-rpccookiefile`, in Cookie file; `-rpcpassword` writes none) and U1a (unreadable: the error's text, then one of three endings: a folder, a permission refusal, anything else). Recommendation: as written in §4.2.1. Known limits kept on purpose: the file name is spelled `signet/.cookie` with `/` on Windows too; a relative `-rpccookiefile` (under the network folder) is not spelled out; the text says "on the Node screen" also where Restore step 1 shows the same form; `-rpccookieperms` (Core 28.0 and later) is not named, so the advice works on Core 26.0 to 31.1. Switch: the texts in `refugium-node` `Reason::text()`.
+- P-2 [PR 1, D24-E16, W-3] (owed-to-brian): the Connected line "Connected to Bitcoin Core <major>.<minor> on signet, synced to block <blocks>." and the labels "Continue to the start screen", "Continue to Create a setup", "Continue to Open a setup from its plates", "Continue to Balance", "Continue to Receive", "Continue to Send", focused after a Synced Connect on the Node screen. Recommendation: as written. Alternative: the line only, no button. Switch: the Connected line's and labels' constants in the build.
+- P-3 [PR 1, D24-E17, W-34] (ratified 2026-10-22, Brian: "These are approved"): the Node form's list "Cookie files that worked before:" with "Use this file" and "Forget" per remembered path other than the field's. Recommendation: as written. Alternatives: remember silently with no list, or show the most recent only. Switch: the list's component in `ui/round/node.slint`.
+- P-4 [PR 1, D24-E13, W-2/W-33] (owed-to-brian): the line "Network: signet" above the fields, and the signet challenge moved under "Show details" (closed at start). Recommendation: as written. Alternatives: no network line (the status bar's band already says Signet); the challenge shown as before, wrapped. Switch: `NodeForm` in `ui/round/node.slint`.
+- P-5 [PR 1, D24-E17, W-34] (owed-to-brian): the first-run line "Refugium needs your Bitcoin Core node, running on signet on this computer. It did not find the node's cookie file where Bitcoin Core keeps it by default.", shown when nothing was remembered at start and the start-up try gave reason U1, until the next Connect starts. Recommendation: as written. Alternative: no line (U1's text alone). Switch: the line's constant and its flag in the build.
+- P-18 [PR 1, D24-E30, W-42] (owed-to-brian): the scope of selectable text: values, state texts and notices, refusals and mr's panel text, each one block; titles, intros, labels, hints and button texts not selectable; secret fields and displays never. Recommendation: as written. Alternatives: every text on screen, titles and labels included (more Tab stops); values only. The "Copy" buttons on row-laid summaries are PRs 2 and 3's half of P-18. Switch: which components use `SelectableText` in `ui/round/`. On the Node form the blocks are named exactly (UI §5.5, review r1 I-3): Address's value, Sign in with's value, "Network: signet", the first-run line, Port's refusal, each remembered path, the state's text, the Connected line and the signet challenge line; the field notes and the running job's line are hints. Any other borderline text on a round screen is a stop to Brian.
+- P-18b [PR 1, D24-E30, W-42; walk-2 PR 1 spec r1 I-1] (owed-to-brian): mouse selection on a page that scrolls. Pages keep `mouse-drag-pan-enabled` at its default, so a quick press-and-drag over a block pans the page and selects nothing; a press held still for half a second then dragged selects; double- and triple-click select a word and a paragraph; Tab then the select-all key selects a whole block; on a page that cannot scroll a drag selects at once. Why: Brian scrolls by dragging (walk 2: pages have no scroll bars, W-12, W-32), and the other choice takes that away. Recommendation: as written. Alternative: every round page sets `mouse-drag-pan-enabled: false`, so a drag always selects at once and the page scrolls only with the wheel and by Tab keeping a focused block in view. Switch: one property on each round page's `Flickable` (`RoundPage` in `ui/round/parts.slint`, `NodeScreen` in `node.slint`, Restore's in `restore.slint`).
+- OP-1 [PR 1, D24-E32 (1); spec r1 M-2] (owed-to-brian): the start-up try ending while the Node screen is shown keeps the place "Continue to <place>" was given when the Node screen opened. Alternative: reset it (the start screen). Switch: `AppView::navigate` in refugium-view.
+- OP-2 [PR 1, D24-E32 (2); spec r2 M-3] (owed-to-brian): the focus moves to "Continue to <place>" only when the Node screen is shown as the Connect gives Synced; after the holder left it, no focus moves, then or later. Alternative: move it when the Node screen is next shown. Switch: the Synced handling in mr-gui `node_screen.rs`.
+- OP-3 [PR 1, D24-E32 (3); spec r1 M-3] (owed-to-brian): `cookie-paths` lines: written with `\n` after every line; read as Rust's `str::lines` reads (a `\r` before `\n` dropped, the last line with or without `\n`); blank, `\r`-holding and repeated lines skipped; a file that is not UTF-8 is unreadable; `\n` and `\r` are a path's line breaks. Alternative: any irregular line makes the file unreadable. Switch: `refugium_node::remembered::parse` and `render`.
+- OP-4 [PR 1, D24-E32 (4); spec r2 M-4] (owed-to-brian): the Connected line's check mark is the app's `WizIcons.check` path `M5 12l5 5 9-10`, 14 px, `ice`, placed as an amber notice's icon; the text Plex Sans, `body-size`, `text`. Alternative: r2's `M5 12.5 L10 17.5 L19 7`. Switch: `ConnectedLine` in `ui/round/node.slint`.
+- OP-5 [PR 1, D24-E32 (5); spec r2 M-1] (owed-to-brian): the status bar's block is outside the page: focusing it does not scroll the page (r2's fix text). Alternative: it reports its place as the page's blocks do. Switch: `SelectableText.in-page` on the `Footer`.
+- OP-6 [PR 1, D24-E32 (6); spec r1 N-3] (owed-to-brian): a focused block shows the text cursor (it marks where Shift and the arrow keys start a selection); no code. Alternative: hide it (`text-cursor-width: 0px`). Switch: the three block components in `ui/round/parts.slint`.
+- OP-7 [PR 1, D24-E32 (7)] (owed-to-brian): a list of amber notices is one block per notice, each with its icon. Alternative: one block for the list, an icon per line (fewer Tab stops, a new banded component). Switch: the `for` loops using `SelectableNotice`.
+- OP-8 [PR 1, D24-E32 (8)] (owed-to-brian): a reason under a disabled button or choice is not a block (the control speaks it as its description). Alternative: a block (one more Tab stop per disabled control). Switch: the `Muted` reason elements.
+- OP-9 [PR 1, D24-E32 (9)] (owed-to-brian): the running job's or an mr call's line is not a block anywhere (a hint, as on the Node form). Alternative: a block off the Node form. Switch: `MrWorking`, the inputs' reasons, the `Footer`'s job line, Send's "Building…".
+- OP-10 [PR 1, D24-E32 (10)] (owed-to-brian): legend lines (under each panel, Create step 3's path legend) are not blocks. Alternative: part of the panel's block. Switch: `MrPanel`'s legend and Create step 3's.
+- OP-11 [PR 1, D24-E32 (11)] (owed-to-brian): preset descriptions, the letter hint, Create step 5's mk1 note and Receive's "Shown until …" are not blocks. Alternative: notices (blocks). Switch: those `Muted`/`Body` elements.
+- OP-12 [PR 1, D24-E32 (12)] (owed-to-brian): Balance's read line and Core line, and Send's saved lines (one block), are blocks; the elapsed-time lines are not (redrawn from the clock). Alternative: all hints. Switch: those elements in `balance.slint`, `send.slint`, `restore.slint`.
+- OP-13 [PR 1, D24-E32 (13)] (owed-to-brian): Restore step 6's state name is not a block (a state's name). Alternative: a block. Switch: `restore.slint` step 6.
+- OP-14 [PR 1, D24-E32 (14)] (owed-to-brian): Create step 5's plate-plan tokens, kit lines and checklist lines are one block per list; step 2's participant token and letter table are not blocks. Alternative: step 2's too. Switch: `create.slint` steps 2 and 5.
+- OP-15 [PR 1, D24-E32 (15); spec r1 design concern] (owed-to-brian): Balance: each member's label one block, and its two amounts one block on one line (three spaces between): two Tab stops per member shown; Send's From list labels are control labels, not blocks. Alternative: the amounts as two blocks, as they are laid out today (three stops per member). Switch: `MemberRow` in `balance.slint`.
+- OP-16 [PR 1, D24-E32 (16)] (owed-to-brian): the save dialog's replace question and the close question are not blocks. Alternative: blocks. Switch: `create.slint`, `send.slint` dialogs.
+- OP-17 [PR 1, D24-E32 (17)] (owed-to-brian): the status bar's network band and tagline are not blocks. Alternative: blocks. Switch: `Footer` in `ui/shell.slint`.
+- OP-18 [PR 1, D24-E32 (18)] (owed-to-brian): Create step 3's waiting path line and Send's "No member has confirmed funds yet." are not blocks (waiting texts). Alternative: state texts (blocks). Switch: those elements.
+- OP-19 [PR 1, D24-E32 (19)] (owed-to-brian): "Network: signet" a note's look (Plex Sans, `body-min`, `text-muted`); the first-run line body text (Plex Sans, `body-size`, `text`), no icon, not amber; the list heading a field label's look, not a block. Alternative: the first-run line an amber notice. Switch: `NodeForm` in `ui/round/node.slint`.
+- OP-20 [PR 1, D24-E32 (20); spec r1 N-4] (owed-to-brian): a remembered path's row: the path on its own line, as wide as the column, "Use this file" and "Forget" under it. Alternative: the buttons beside the path. Switch: `RememberedCookieFiles` in `ui/round/node.slint`.
+- P-6 [PR 2, D24-E21, W-5/W-19/W-36] (owed-to-brian): Create's page titles and intros, §8.3 "Each step's page" (1 "Who can spend, and when?", 2 "Who holds each seat?", 3 "Bring each seat's public key", 4 "Check, then mint the card", 5 "What each kit gets"; step 1's intro says a setup has one shape in this version and Refugium can make it only while the holder has no other Refugium card, since another card puts its keys on the same paths; review r1 I-1 replaced "to use another shape as well, make another setup after this one", which invited a second card this version cannot mint, mr1 §7 `create`, PMD-2). Recommendation: as written. Alternative: the rail titles as page titles, no intro. Switch: the step texts in `refugium_view::create::texts`.
+- P-7 [PR 2, D24-E22, W-35] (owed-to-brian): the preset cards' titles, blurbs, who-and-when lines and the `3of5-2heirs` heir-1 line (§8.3 "Step 1's cards"), mr's description kept verbatim on each card. Recommendation: as written. Alternative: mr's names and descriptions as the titles and blurbs (no composed text). Switch: the card data function in `refugium_view::create`.
+- P-8 [PR 2, D24-E23, W-7/W-8/W-13/W-28] (owed-to-brian): step 2's instruction, the glance card's texts and columns, the seat names and Spends texts (owner-heir "Owner"/"Heir", "Key k of n", "Heir 1"/"Heir 2"; quorum seats "With any 1 other key, any time" / "With any 2 other keys, any time"), "Add a participant first.", the other gate texts (review r1 I-2 added "Tick the seeds <row title> keeps, or remove them."; review r2 I-1 added "Make one person the Creator: the one making this setup, who keeps a seed of it." and "Only one person can be the Creator: pick another role for <row title>."; the r2 fold's class sweep added P-8c's heir text) and the cleared-keys notice, one notice on steps 1 and 2 ("A change at step 1 cleared every key record at step 3: paste each again there." after a step 1 change; otherwise "A change cleared the key record of … at step 3: paste each again there.", review r1 I-4). Recommendation: as written. Alternative: "Seat 1" … numbering with the role in brackets. Switch: `refugium_view::create::seat_name` and the step 2 texts.
+- P-8b [PR 2, D24-E23, W-28; review r1 I-4, decided in the r1 fold] (owed-to-brian): the cleared-keys notice's step 1 text reads "A change at step 1" where r1's fix text read "A change to the shape" (the slot table is also a step 1 change and clears every key field, §8.3 "Key fields after a change"), and a step 1 change after a step 2 notice replaces its text with the step 1 text (r1's fix decided only the other order). Recommendation: as written. Alternative: "A change to the shape" (wrong after a slot-table change); the step 2 text kept and "every seat" appended. Switch: the notice's texts in `refugium_view::create::texts`.
+- P-8c [PR 2, D24-E23, W-15/W-16/W-25; decided in the r2 fold's class sweep] (owed-to-brian): a new step 2 gate rule, §8.3 "An heir's seeds": an Heir row whose ticked letters fill the Owner seat (`owner-heir`), two or more Key seats (`2of3-heir`) or three or more (`3of5-2heirs`) holds Continue with "An heir cannot keep seeds that spend at any time: <row title> keeps the seeds of <seat names>. Untick some of them, or pick another role for <row title>.", last in the first-of order, its notice under the row's ticks. Why: mr refuses such a kit ("heir … kit spends today" or "would hold every seat") only at Mint, after every key record is collected; the rule matched mr on all 580 Heir letter sets of every preset and slot table (run at mr 922027fe). Review r2's design concern placed these with W-25's Mint-refusal texts (PR 3); the fold brief's sweep rule (every refusal no gate stops before key records are collected gets a gate rule) moved them here. Recommendation: as written. Alternative: no gate, mr's text at Mint (PR 3's W-25 texts). Switch: the rule and its text in `CreateModel`'s step 2 gate.
+- P-9 [PR 2, D24-E23, W-17] (owed-to-brian): the heir card mode label "How this heir's card is kept" and the Sealed, Open and Executor lines. Recommendation: as written (checked against mr1 §5c *Heir card modes*). Alternative: the mode names only, with mr's help text. Switch: the mode-line texts.
+- P-10 [PR 2, D24-E23, W-9/W-10] (owed-to-brian): the letter help (once above the rows, with the wrong-letter consequence, run at mr 922027fe) and the letter table behind "Show the letter table". Recommendation: as written. Alternative: the help under each row's ticks. Switch: the help text and its place in `ui/round/create.slint`.
+- P-11 [PR 2, D24-E24, W-10/W-20] (owed-to-brian): "Other Refugium cards" at step 3, its text, the tick "No other mr1 or md1 card of mine is on these paths" and Mint's wait "Mint waits for your answer about other cards (step 3)."; the tick changes no Minted card and no Save. The text says, after mr1 §7 `create`, that the question covers every card of the owner's on these paths whatever its keys, so an owner with an earlier Refugium card cannot mint another in this version (no sibling list, PMD-2). Recommendation: as written. Alternative: keep the tick at step 2 with the new text. Switch: the texts and the tick's place.
+- P-12 [PR 2, D24-E24, W-22] (owed-to-brian): the key-record text at step 3 (the record's form with `REC0`'s example, export at the seat's path, no hardware wallet link this version), with no device menus (FOLLOWUPS `walk2-key-record-how-to`). Recommendation: as written. Alternative: none until a device route is verified. Switch: the step 3 text.
+- P-13 [PR 2, D24-E25, W-27] (owed-to-brian): a new gate, one first-word tick per seat letter at step 4 ("Seed <L> (<holders>): its first word is between <first> and <last>"), Mint waiting with "Mint waits until you tick each seed's first-word check."; kept per letter; no effect on a Minted card or Save. Recommendation: as written (the one online mitigation of W-27; the holder's own check before the first deposit still refuses a wrong letter, run). Alternative: no gate, the text only. Switch: `mint_gate`'s order and the ticks in `refugium_view::create`.
+- P-18c [PR 2, D24-E23, W-42] (owed-to-brian): P-18's "Copy" half for PR 2's one row-laid summary, step 2's "Your setup at a glance": a "Copy" button copying its plain text (title, one line per seat, the sentence under the rows), its texts not selectable blocks. Recommendation: as written. Alternative: each cell a selectable block (more Tab stops). Switch: the glance card in `ui/round/create.slint`.
+- P-19 [PR 2, D24-E21, W-23/W-28] (owed-to-brian): the rail's note "Go back to any step you have reached: what you entered is kept, also through Back to start, until you close Refugium." and the per-step statuses done / needs attention with their rules. Recommendation: as written. Alternative: statuses without the note. Switch: `CreateModel::rail` and the rail texts.
+- P-21 [PR 2, D24-E21, W-19/W-23] (owed-to-brian): the fixed action bar (Back to <rail title>, Continue to <rail title>, Mint on step 4, Mint secondary beside "Continue to Plate plan" once Minted, the disabled reason beside the button, step 1's "Pick a shape for this setup first."), labels from the rail's titles rather than the page titles (a question inside a button, "Continue to Who holds each seat?", reads as a broken sentence). Recommendation: as written. Alternative: page titles in the labels; the buttons at the page's end. Switch: `CreateScreen`'s bar and the label texts.
+- OP-1 [PR 2, D24-E33 (1)] (owed-to-brian): the status bar's state name is Plex Sans 14 px, weight 500, `text` on this round's screens (the `Footer` with `round`); the stand-in shell's footers (dashboard, stand-in wizard) keep Plex Mono. Alternative: every `Footer` (eight more golden sets re-blessed). Switch: `Footer` in `ui/shell.slint`.
+- OP-2 [PR 2, D24-E33 (2)] (owed-to-brian): an amber notice keeps its size: a state's or result's text 15 px (`body-size`), every other amber notice 14 px (`body-min`), step 2's gate notices and the cleared-keys notice included. Alternative: every amber notice on Create and Restore 15 px (§5.2's body row read literally). Switch: `SelectableNotice`'s `font-size` default and each instance's override in `ui/round/`.
+- OP-3 [PR 2, D24-E33 (3)] (owed-to-brian): Restore step 2's "Card strings" field text Plex Mono 14 px, as every round field. Alternative: 15 px ("card strings 15 px"). Switch: that `GuardedField` in `ui/round/restore.slint`.
+- OP-4 [PR 2, D24-E33 (4)] (owed-to-brian): the rail's step titles (Plex Sans 14 px, 600 current / 400 otherwise) and disc numerals (Cinzel 700 12 px) unchanged. Alternative: the concept's weights and colours (500 current; `#8FA8C8` otherwise). Switch: `RailBody` and `Disc` in `ui/wizard/parts.slint` (shared with the stand-in wizard).
+- OP-5 [PR 2, D24-E33 (5)] (owed-to-brian): "line height ×1.55" / "×1.5" read as CSS (relative to the font size): Slint `line-height-factor` 1.55 / 1.3 and 1.5 / 1.3. Alternative: Slint's factor as written (lines 2.015 em and 1.95 em apart). Switch: `PageIntro` and `ShapeCard`'s blurb in `ui/round/`.
+- OP-6 [PR 2, D24-E33 (6)] (owed-to-brian): 26 px under the page title on Restore's step pages (no intro). Alternative: the step's spacing, 18 px. Switch: `StepHead` in `ui/round/parts.slint`.
+- OP-7 [PR 2, D24-E33 (7)] (owed-to-brian): a preset card's spoken description: blurb, each path line, the heir-1 line where shown, mr's description, joined by `\n`. Alternative: the blurb and mr's description only. Switch: `refugium_view::create::cards::preset_card`'s `spoken`.
+- OP-8 [PR 2, D24-E33 (8); spec r1 M-4] (owed-to-brian): an heir whose mode names a row no longer an Executor keeps that mode, with no pill chosen and no mode line; the pill is chosen again if that row is an Executor again; step 3's path call shows mr's refusal ("the executor names no helper role", run at mr 922027fe) until a mode is picked. Alternative: the mode falls back to Sealed. Switch: `CreateModel`'s heir modes and `create_round.rs`'s mode pills.
+- OP-9 [PR 2, D24-E33 (9); spec r1 M-5] (owed-to-brian): Guided's disabled-letter reasons under the seat block, one line per disabled letter in letter order, each naming the first seat in seat order that chose it. Alternative: one line only (the first disabled letter). Switch: `CreateModel::seat_choices`' reasons and `SeatPicker`.
+- OP-10 [PR 2, D24-E33 (10); spec r2 M-3] (owed-to-brian): only a step 1 change that clears a key field holding text replaces a step 2 cleared-keys notice with the step 1 text; one that clears none leaves it. Alternative: every step 1 change replaces it (the text then says step 1 cleared records it did not). Switch: `CreateModel::cleared_notice`.
+- OP-11 [PR 2, D24-E33 (11); spec r1 M-3] (owed-to-brian): "Other Refugium cards" (title, text, tick) last on step 3 whatever the path line shows (r1's fix text). Alternative: shown only beside the paths. Switch: `OtherCards`' place in `Step3`.
+- OP-12 [PR 2, D24-E33 (12)] (owed-to-brian): a seat block's Path line: "Path:" a field label (not a block), the path alone a Plex Mono block 8 px to its right. Alternative: the whole line one block in Plex Mono or Plex Sans. Switch: `KeySeatBlock` in `ui/round/create.slint`.
+- OP-13 [PR 2, D24-E33 (13)] (owed-to-brian): the glance card's columns as the concept's seat table: Seed 64 px; Seat, Spends, Held by 2 : 1.4 : 2 of the rest; 16 px between columns; cells wrap. Alternative: equal quarters. Switch: `GlanceCard` in `ui/round/create.slint`.
+- OP-14 [PR 2, D24-E33 (14)] (owed-to-brian): pills that do not fit one line wrap (role, heir-mode, seed and slot-table pills), left-aligned, 8 px apart along and between lines (`FlexboxLayout`). Alternative: one line, clipped or scrolled. Switch: the pill rows in `ui/round/create.slint`.
+- OP-15 [PR 2, D24-E33 (15)] (owed-to-brian): "What mr printed" a section title (Cinzel 19 px) everywhere the panel shows, Balance, Receive and Send included. Alternative: 19 px on Create and Restore only (a size property on `MrPanel`). Switch: `MrPanel` in `ui/round/parts.slint`.
+- OP-16 [PR 2, D24-E33 (16)] (owed-to-brian): pressing a seat's chosen seed pill again does nothing and is no change. Alternative: it unchooses the seed (and clears the seat's key field). Switch: `CreateModel::choose_seat_seed`.
+- OP-17 [PR 2, D24-E33 (17)] (owed-to-brian): Create step 5's "<token>: <name>" block Plex Sans 14 px `text`. Alternative: Plex Mono as before (the token is mr's). Switch: `create-plate-plan` in `ui/round/create.slint`.
+- R1-1 [PR 2, D24-E33 (18)] (owed-to-brian): a tick's check mark (the "✓" a ticked box draws) keeps its look, Plex Sans 14 px 400 `on-frost`; `round_type_roles` lists it among the looks it accepts. Why: it is the box's mark, not a text of §5.2's table (plan review r1 I-4 found it in no listed look). Alternative: the body role (Plex Sans 15 px), or an icon in place of the glyph. Switch: `TickBox`'s check mark `Text` in `ui/round/create.slint`.
+- P-7b [PR 3, D24-E20, W-6] (owed-to-brian): mr's preset description moves off each step 1 card (and out of its spoken description) into step 1's "Show details", which holds "<mr's name>: <mr's description>" per offered preset and, with a `3of5-2heirs` card, the sentence that heir 1's wait is 65,535 blocks, "<W>" as Refugium writes it (rounded down) and "about 410 days" as mr writes it (settles `walk2-pr2-spec-r1-deferred-minors` M-2). mr's privacy and heir-1 notes are not public in mr-codec 922027fe, so step 3's "Show details" (the path call's panel) holds them. Recommendation: as written. Alternative: mr's description kept on each card (PR 2's) with the sentence added under the `3of5-2heirs` card. Switch: the step 1 card data and the details lines in `refugium_view::create`. Seen again by the 2026-11-06 2-of-3 walk (coordinator `agent-reports/walk-mrgui-2of3-heirs-emergency.md` N-1, shot 06-details.png: "owner-heir: the owner spends any time, the heir after the epoch deadline" on a Build my own screen); architect walk-2of3 Q4 folds it here, no separate entry.
+- P-14 [PR 3, D24-E26, W-25] (owed-to-brian): a refused Mint's lead, "mr refused to mint this card." and, for the first failure line matching one of five rows (a record at another path; one seed's records on two seats with different letters; two seeds on one letter; one seed inside a quorum, `--same-seed`; a kit letter no seat uses), a plain lead with seat names and row titles, and the reason "Correct it at step <n>, then press Mint again." Recommendation: as written (each row's line run at mr 922027fe). Alternative: mr's failure lines only, as draft 24. Switch: the lead table function in `refugium_view::create` and its use in step 4's refusal and "This Mint was refused".
+- P-15 [PR 3, D24-E27, W-26/W-29/W-30/W-31] (owed-to-brian): the Minted section first on step 4, shown from the page's top: "Card minted" with "Set <set id>, minted at block <h>.", the values, "Who can spend, and when" (step 1's lines at the Mint's tip, with seat names), "To do before the first deposit" (save, one check per seat from mr's "typed, not checked against a seed" lines, engrave and the checklist; never amber), warnings in amber without mr's set-end line, the placeholder legend under "Show details". Recommendation: as written. Alternatives: mr's seat lines in amber above the panel and every warning shown (draft 24); the set-end line kept. Switch: `MintedView` and step 4's Minted part in `ui/round/create.slint`.
+- P-16 [PR 3, D24-E27, W-39/W-40] (owed-to-brian): "Keep a copy" and its text (what the file holds, no seed, no names, keep it as the kits), "Saved to <path>." after a save, the dialog's `kit-notes-<set id>.txt`. Recommendation: as written. Alternative: `kit-notes.txt` and no line (draft 24). Switch: the save's default name function and the Keep-a-copy texts.
+- P-17 [PR 3, D24-E28, W-41] (owed-to-brian): step 5's kit cards (title "<row title>'s kit", "<role> · <token> in mr's text", MR1/MS1/MK1 tiles, a solid `heir` bag outline and "SEALED" for a sealed kit since Slint 1.18.1 draws no dashed stroke, the executor-mode line, the count line, "Show this kit's notes"), "Plates to engrave: <total>", the checklist and mr's other plate lines behind disclosures, the end note on the page, "Save as text file…" in step 5's bar; the "<token>: <name>" lines gone. Recommendation: as written. Alternative: mr's plate lines verbatim under disclosures, no cards (draft 24 plus W-41's disclosures). Switch: `Step5` in `refugium_view::create` and `Step5` in `ui/round/create.slint`.
+- P-18d [PR 3, D24-E25/E27/E28, W-42] (owed-to-brian): P-18's half for PR 3's summaries: "What Mint makes" copied by its "Copy" button, its texts not blocks; Minted's "Who can spend, and when" lines one block; each to-do its own block with its mark; a kit card's tiles and texts not blocks (its notes are). Recommendation: as written. Alternative: each cell a block (more Tab stops). Switch: the summary card and the Minted section in `ui/round/create.slint`.
+- P-20 [PR 3, D24-E29, W-21/W-39] (owed-to-brian): Create's legend lines: before Minted "`--keys` is the Key record field of each seat at step 3."; on Minted, `--keys`, `--seat-check`, `--digest` and `--set-id` "(in the kit notes): …" lines. Recommendation: as written. Alternative: §4.1.1's lines (which name fields Create lacks). Switch: `refugium_view::mr_panel::legend_line`'s contexts.
+- P-22 [PR 3, D24-E25, W-24/W-31] (owed-to-brian): step 4's "What Mint makes" before Mint: the preset's title and lines at the session tip, a seat table (Seat, Seed, Held by, Key record: the record's fingerprint, "mk1 plate", "entered (mr reads it at Mint)" or "not yet", read from the field's text only, review r1 I-1), each heir's card mode, "Mint makes one card (mr1) and the kit notes of each person at step 2: <k> kits.", and Copy; replaced by the Minted section once Minted. Recommendation: as written. Alternative: the summary also shown while Minted, above the Minted section. Switch: the summary function in `refugium_view::create`.
+- P-23 [PR 3, D24-E20, W-6/W-21/W-26] (owed-to-brian): Create's "Show details" disclosures (steps 1, 3 and 4; step 5's named disclosures): closed when Refugium starts, each keeping its state for the session, also while its content changes; every panel of steps 3 and 4 inside one with its legend; step 3's path call panel (every line it printed) in place of mr's line under "Export each seat's key at this path"; "Path: see Show details" when mr's line gives a seat no path. Recommendation: as written (the Node form's and the letter table's disclosures behave so). Alternative: a disclosure closes when its content is cleared (the brief's first text). Switch: the disclosure states in `CreateBridge` / `CreateModel`.
+- P-24 [PR 3, D24-E27, review r1 I-3] (owed-to-brian): on a Minted card, step 4's order after the Minted section: the first-word checks, the node line, the working line and the job line, the consents and the Guided consent text, then "This Mint was refused" (§8.3 "What step 4 shows from the `Outcome`"). The review fixed only the order before Minted; this keeps the same order under the Minted section, so row 4's "tick `--same-seed` above" holds in both states. Recommendation: as written. Alternative: the node, working and job lines above the Minted section (where a Mint's progress is seen without scrolling). Switch: the order of `Step4`'s parts in `ui/round/create.slint`.
+- STOP2-1 [PR 2, D24-E33 (19)] (owed-to-brian): in mr's text shown in Plex Mono (the "What mr printed" panel, its block and its "Copy all"), "Δ" (U+0394) is shown and copied as "∆" (U+2206), Plex Mono's same glyph; nothing else changes. Why: no IBM Plex Mono release maps U+0394 (2.3 shipped; 2.005, `@ibm/plex-mono` 2.5.0, checked 2026-10-22), and G-18 forbids a fallback face (record `design/agent-reports/walk2-pr2-stop-2-ruling.md`). Alternatives: a renamed Plex Mono with U+0394 added (the OFL's reserved name "Plex"; a G-3 change), or mr printing "delta" in place of "Δ" (a mnemonic-refugium change, after which the substitute goes). Switch: `refugium_view::mr_panel::MONO_SUBSTITUTES`.
+- OP-1 [PR 3, D24-E34 (1); spec r2 N-1] (owed-to-brian): step 1's heir-1 wait line shown as written between its outer quotes, `<W>` filled, its inner double quotes and backticks shown; "(§5.4)" leaves the shown text. Alternative: no inner quotes and no backticks (plain words). Switch: `create::texts::HEIR1_WAIT_SENTENCE`.
+- OP-2 [PR 3, D24-E34 (2)] (owed-to-brian): the card tile's mark "◊" (U+25CA), Cinzel 700 20 px, in place of the concept's "◈" (U+25C8), which no shipped face maps. Alternative: no mark on the card tile (its kind "MR1" alone). Switch: `create::texts::CARD_MARK`.
+- OP-3 [PR 3, D24-E34 (3)] (owed-to-brian): in a sealed kit the bag (card, then key tiles) first, the seed tiles after it in mr's order, their tops level with the bag's tiles. Alternative: the seed tiles before the bag (mr's order kept for the card, broken for the keys). Switch: `KitCardView`'s tile row in `ui/round/create.slint`.
+- OP-4 [PR 3, D24-E34 (4)] (owed-to-brian): a kit card is a `groupbox`, labelled by its title, its description the role line, the tag or the no-card line and the count line joined by `\n`; no Tab stop; a plain "Kit" card has no description. Alternative: accessible role `text` (a leaf, as `StepKicker`). Switch: `kits::KitCard.spoken` and `KitCardView`'s accessible properties.
+- OP-5 [PR 3, D24-E34 (5)] (owed-to-brian): "What Mint makes"' Seat, Seed and Held by cells and the Key record cells "not yet" and "mk1 plate" in the glance card's cell look, Plex Sans 14 px 400 `text`. Alternative: "not yet" and "mk1 plate" in the hint role (`text-muted`). Switch: `MintSummaryCard` in `ui/round/create.slint`.
+- OP-6 [PR 3, D24-E34 (6)] (owed-to-brian): an heir whose mode is `HeirCard::Executor(None)` shows "<row title>'s card: no way of keeping it is chosen (step 2)", as a mode naming a row that is no longer an Executor (both send `executor:` naming no helper, which mr refuses). Alternative: no line for that heir. Switch: `create::summary`'s heir lines.
+- OP-7 [PR 3, D24-E34 (7)] (owed-to-brian): a Minted seat line whose seat <j> this setup lacks, or whose letter <L> no kit holds, is a to-do as the line itself, verbatim (what mr printed). Alternative: a check line naming "seat <j>". Switch: `create::minted::todo_line`.
+- OP-8 [PR 3, D24-E34 (8)] (owed-to-brian): the "SEALED" tag in Plex Sans (as step 1's "Selected" chip, whose values it has). Alternative: Plex Mono, as the concept draws it. Switch: the tag `Text` in `KitCardView`.
+- OP-9 [PR 3, D24-E34 (9)] (owed-to-brian): a Mint that gives Minted puts the page where a step opens (`to-step-top()`: the step's first line at the top of the view; a narrow window's stacked rail out of view above it). Alternative: the page's own top (`content-y` 0, the rail first on a narrow window). Switch: `CreateScreen`'s `changed CreateBridge.minted-count` handler.
+- P-25 [D24-E35 (a)] (owed-to-brian): where a result's warning lines stand: outside its "Show details", directly above the button, after the result's other parts: on step 3 under the last seat block (mr's path line) or under the heading and failure lines or usage text (any other result); on step 4 under the reason line (code 1) or the usage text (code 2), before Minted and under "This Mint was refused". Recommendation: as written (Minted's item 5 also stands after the plain parts; the line sits beside the disclosure that holds it in context). Alternative: first in each result (above the seat blocks on step 3, above the lead of a refusal). Switch: the order of the parts in `Step3` and `Step4` of `ui/round/create.slint`.
+- P-26 [D24-E35 (a)] (owed-to-brian): each warning line is mr's whole line verbatim, `warning: ` included, its own selectable block spoken as its text, with Minted's item 5 look (an amber notice at `body-min`: IBM Plex Sans 14 px, 400, `amber`, the warning icon), and stays in the panel too. Recommendation: as written (the icon has no accessible text, so the prefix is what says it is mr's warning; the failure lines keep `mr: `). Alternatives: the prefix dropped (the icon marks it); Plex Mono (mr's verbatim text). Switch: the warning-line filter in `refugium_view::create` (shared with `MintedView::warnings`) and the lines' `SelectableNotice` in `ui/round/create.slint`.
+- P-27 [D24-E35 (a)] (owed-to-brian): mr's set-end line (§8.3 Minted item 5's pattern) stays only in the panel at step 3 and at a refused or usage Mint, as on Minted. Recommendation: as written (one filter for every place; the line says the set ends after the year 9999). Alternative: every `warning: ` line shown (the ruling's letter). No refusal or path call run here printed it (mr 922027fe, 2026-10-25: the path call, row 1's and row 4's refusals, slot tables `none` and `classic`, heights 100 and 324,700), so this decides an unseen case. Switch: `minted::is_set_end` in the warning-line filter.
+- P-28 [D24-E35 (c)] (ratified 2026-10-25, Brian: "One note under last tip warning in each block"): on Create, at each place that shows mr's tip warning lines outside a disclosure (step 3, step 4 before Minted, "This Mint was refused", and Minted's item 5), one fixed note, once, directly under the last tip warning line there (Brian 2026-10-25: "One note under last tip warning in each block") in the hint role, not a selectable block: "In Refugium the tip comes from your Bitcoin Core node, not from `--height` or `--time`. If this warning is unexpected, let the node finish syncing and check that it is on the right network, then press Connect again." Recommendation: as written (Brian's text; mr's line stays verbatim, P-26). Alternatives: one note under each tip warning line (Brian 2026-10-25 ruled one per place instead); a legend line under the panel instead. Switch: the tip-warning note in `refugium_view::create`'s warning-line filter and the note's element in `ui/round/create.slint`.
+
+## walk2-pr2-build-stop-2-deferred-minors
+
+- Tier: mr's printed text (cross-repo: mnemonic-refugium) and the app's fonts (framework G-3)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: `design/agent-reports/walk2-pr2-stop-2-ruling.md` (STOP 2 ruling, item 1).
+- M (STOP 2 ruling): mr 922027fe's printed text holds two more characters IBM Plex Mono does not map and has no same-glyph code point for: "σ" (U+03C3) in the refusals `malformed: σ_base is 0 on an addendum card` (`crates/mr-codec/src/error.rs:3362`) and `σ_base <x> of card <card> is not the chain's next slot …` (`crates/mr-codec/src/chain_text.rs:29`, `:38`), and "⁺" (U+207A, which Plex Sans lacks too) in `P⁺ is <n> bits long; total_bits is at most 20,480 (spec §3)` (`error.rs:3699`). Each is a refusal (fails closed) that a holder reaches only with a crafted card or an addendum set; its panel line would take a host fallback face or show a missing glyph. Fix when one becomes reachable: mr's text in ASCII ("sigma_base", "P+"; companion in mnemonic-refugium), or a face that maps them (G-3).
+
+## walk2-key-record-how-to
+
+- Tier: spec text (UI §8.3 "The path for each seat", the key-record text, D24-E24)
+- Owner: Brian (a device route to verify, or none)
+- Status: owed-to-brian
+- Owning phase: a later walk-2 spec PR or the next walk (no PR of the three needs it)
+- Source: signet walk 2 W-22; `design/agent-reports/walk2-fix-spec-brief.md` P-12; `design/agent-reports/walk2-pr2-spec-author.md`.
+- Step 3 says what a key record looks like and that it is exported at the seat's path, but names no device menu: §4.3 says keys there come over USB only, and no Coldcard (or other) menu route that exports a `[fingerprint/path]tpub` record at `m/270028'/1'/<j>'` has been verified on a device. Recommendation: verify one route on a signet Coldcard (and any second device Brian uses) and add it as a "How to export it" disclosure; until then the text stays device-neutral.
+
+## walk2-pr2-build-deferred-minors
+
+- Tier: build tests and screens (walk-2 PR 2)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: the walk-2 PR 2 build, `design/agent-reports/walk2-pr2-build.md`.
+- M-1: `round_type_roles` sees "What mr printed" on Create, Restore and Receive only: Balance shows no panel, and Send shows one only after a refused Build, which the tour does not reach. The title is one component's (`MrPanel`, D24-E33 (15)), so Send's is drawn the same way; a refused-Build scenario in the test would check it there too.
+- M-2: the action bar's reason line (`ActionBar`'s `beside` Text) stays in the tree as an accessible text with an empty label while no button is disabled (seen as `Text ""` in walk1_n3's report at the STOP 3 candidate); Slint 1.18.1's `accessible-role` must be a constant, so it cannot be made `none` while empty. Not a Tab stop and not drawn; a screen reader may meet an empty text.
+- M-3 (whole-diff r1 M-1, `design/agent-reports/whole-diff-walk2-pr2.md`): the cleared-keys notice can name no seat: `cleared_notice` drops seat indices at or past the current preset's seat count, so a shrinking preset change that clears no text leaves "A change cleared the key record of  at step 3: paste each again there." (empty list). Spec does not decide this case; no wrong card or binding.
+
+## walk2-pr2-build-impact
+
+- Tier: build (signet walk 2 fix PR 2, from the UI spec's "Build impact (walk-2 PR 2)" list)
+- Owner: the walk-2 PR 2 build implementer
+- Status: closed (each item below by its GREEN commit: S4 ec16336 items 1 and 2, S5 f70f5df item 3, S6 93ec18c item 4, S7 afa9f85 item 5, S8 03fd67d items 6 and 7)
+- Owning phase: walk-2 PR 2's build
+- Source: `design/SPEC_ui_refugium_wallet.md` header, "Build impact (walk-2 PR 2)"; `design/agent-reports/walk2-pr2-spec-author.md`.
+- 1 [D24-E18] (closed (ec16336)): Roman numerals in Create's (I to IX) and Restore's (I to VI) rail discs; each step page's kicker "STEP <Roman> OF IX" / "OF VI", spoken "Step <n> of 9" / "of 6"; rail rows still spoken with Arabic numbers.
+- 2 [D24-E19] (closed (ec16336)): §5.2's type roles on every round screen and the status bar (kicker, 34 px page titles, intros, 19 px section and card titles, Plex Mono for values and mr's verbatim text only); `#8FA8C8` kicker on the page's ground; step 2's Name field, the Node form's Sign in with value and the status bar's state name in Plex Sans; the font test walks the round screens.
+- 3 [D24-E21] (closed (f70f5df)): Create's page titles and intros; the action bar outside the page's scroll (Back, Continue or Mint, Mint secondary once Minted, the disabled reason beside the button or on its own line under 160 px of room), the in-page Continue buttons and Mint gone; the rail's note and each reached step's done / needs-attention status by §8.3's rules.
+- 4 [D24-E22] (closed (93ec18c)): step 1's preset cards (radio buttons, frame at rest, selected ground, border, glow and "Selected" chip, title, blurb, lines with dots, the 3of5 heir-1 line, mr's description), the cards-per-row rule, the detail switch's pill group, framed slot-table pills; `<D>` and `<W>` from `format::when` and `format::wait_text` at the session tip.
+- 5 [D24-E23] (closed (afa9f85)): step 2 as §8.3 "Step 2's page": the glance card with its Copy, one Creator row at start, row titles, framed role and mode pills, the quiet Remove, the letter help once and "Show the letter table", Executor rows without ticks (taking the role unticks), the heir card mode lines, seat pickers among the kits' letters (the letter field and `LETTER_REFUSAL` gone; Guided's disabled letters), seat names and Spends texts, step 2's gate with its eight texts (review r1 I-2 added "Tick the seeds <row title> keeps, or remove them.": every row but an Executor's needs a ticked letter before step 3 opens; review r2 I-1 added exactly one Creator, two texts; the r2 fold added P-8c's heir rule and text, "An heir's seeds"; step 2's rail status follows the gate), a seat's seed cleared when its letter stops being held by any kit, a row's removal and the Executor role included (review r2 I-2) and the amber notices under items, the cleared-keys notice shown on both steps 1 and 2 with its step 1 and step 2 texts (review r1 I-4); existing pins of "Seat @j's seed letter", `LETTER_HINT` and `LETTER_REFUSAL` rewritten in the RED commit that changes them.
+- 6 [D24-E24] (closed (03fd67d)): step 3's seat blocks (seat line, Path parsed from mr's line, "Key record"), the key-record text, mr's line under the blocks, "Other Refugium cards" with its tick (`SIBLING_TICK`'s new text), the path call always sending `no_other_cards_on_these_paths` = true, the tick no longer a change (no card clear), Mint's other-cards wait first after the job line.
+- 7 [D24-E25] (closed (03fd67d)): step 4's first-word ticks, one per seat letter in first-use order, kept per letter, Mint's wait for them after the other-cards wait; neither tick changes a Minted card or Save.
+
+## walk2-pr4-build-impact
+
+- Tier: build (signet walk 2 fix PR 4, from the UI spec's "Build impact (walk-2 PR 4)" list)
+- Owner: the walk-2 PR 4 build implementer
+- Status: closed (each item below by its GREEN commit, build PR #60)
+- Owning phase: walk-2 PR 4's build
+- Source: `design/SPEC_ui_refugium_wallet.md` header, "Build impact (walk-2 PR 4)" (erratum D24-E31, W-38); `design/agent-reports/walk2-pr4-spec-author.md`; diagnosis `design/agent-reports/walk2-pr4-w38-diagnose.md` on branch `reports/walk2-pr4-w38-diagnose` (3f9f9a6), whose `w38_*` rows, `tests/w38_xvfb.rs` and `scripts/w38-xvfb-diag.sh` the build takes.
+- 1 [D24-E31] (closed (65488fe)): `crates/mr-gui/src/modifiers.rs` with `releases_for(state, apple)`, `resync(window, state)` (releases only, never a press) and the debug-only `resync_record()`; row `modifiers_releases_for_each_state` (`crates/mr-gui/tests/modifiers.rs`), the ten cases the spec's item 1 gives.
+- 2 [D24-E31] (closed (65488fe)): `child::arm_first_frame_signal` installs one winit event filter on every window it arms, for every renderer: `ModifiersChanged` calls `modifiers::resync`; the software first-frame branch kept in the same filter; `Propagate` always; every row of `tests/xvfb.rs` unchanged and green.
+- 3 [D24-E31] (closed (65488fe)): the three `w38_*` rows of 3f9f9a6 in `round_screens.rs`, `w38_event_stream_shift_release_dropped_tab_forward` un-ignored, with helpers `w38_mods` and `w38_backtab` and the platform's reports (`w38_mods`) in `w38_shift_tab` and after the RED row's second Shift press; assertions unchanged.
+- 4 [D24-E31] (closed (65488fe)): rows `w38_event_stream_shift_r_release_dropped_tab_forward`, `w38_event_stream_ctrl_release_dropped_tab_forward` (Control and ControlR), `w38_event_stream_alt_release_dropped_tab_forward` and `w38_event_stream_super_release_dropped_tab_forward` (Meta and MetaR), as the spec's item 4 gives them.
+- 5 [D24-E31] (closed (65488fe)): row `w38_event_stream_held_modifier_kept`, steps (a) to (f) as the spec's item 5 gives them (no press from a report; no release of a key reported held).
+- 6 [D24-E31] (closed (65488fe)): rows `w38_real_x11_filter_wired_femtovg` and `w38_real_x11_filter_wired_software` in `tests/w38_xvfb.rs` (the product's filter through `arm_first_frame_signal`, real `xdotool` keys under Xvfb, `resync_record()` holding SHIFT then empty, and Brian's Tab form on Start, Brian 2026-10-25, OP-1 (B): Tab to stop 1, then 1. Tab -> stop 2, 2. Tab -> stop 3, 3. Shift+Tab -> stop 2, 4. Tab -> stop 3, the focused stop asserted after every key); `scripts/w38-xvfb-diag.sh` reads `$W38_XDOTOOL` and runs one test at a time; the flake's `xvfb` shell provides `xdotool` and `W38_XDOTOOL`; CI's `xvfb` job runs the script (a CI and flake change, said in the build PR).
+
+## slint-modifier-release-upstream
+
+- Tier: upstream report (slint-ui/slint; filed)
+- Status: filed: https://github.com/slint-ui/slint/issues/14429 (2026-10-25; Slint master 8e5a10b5 re-checked first: no change to `i-slint-backend-winit` or `i-slint-common` `key_codes.rs` since 592a25e3)
+- Owning phase: ownerless
+- Source: `design/agent-reports/walk2-pr4-spec-author.md` § "Draft upstream issue" (the text to file); diagnosis `design/agent-reports/walk2-pr4-w38-diagnose.md` §2 and §4 option 3 (branch `reports/walk2-pr4-w38-diagnose`, 3f9f9a6).
+- Ask: report to Slint that i-slint-backend-winit 1.18.1 (the latest release; and master at 592a25e3, 2026-10-25) drops a modifier release winit names by its level-2 keysym (Shift's release named `Caps_Lock` under xkb option `shift:both_capslock_cancel`, Alt's `ISO_Next_Group` under `grp:alts_toggle`), since `CapsLock` has no winit mapping and the backend never reads `WindowEvent::ModifiersChanged`, so the modifier stays held until focus loss. Nearest existing issue: slint-ui/slint #6263 (closed; a window closed while a key was held). Filing is Brian's call; nobody files it without his word.
+- Done when: an issue is filed (link here) or Brian declines. Done: filed as slint-ui/slint #14429 (closed in the D24-E35 + E31 plan commit). D24-E31's resync stays after any upstream fix: it is harmless when Slint already agrees, and it is dropped only by a later erratum.
+
+## walk2-pr3-build-impact
+
+- Tier: build (signet walk 2 fix PR 3, from the UI spec's "Build impact (walk-2 PR 3)" list)
+- Owner: the walk-2 PR 3 build implementer
+- Status: closed (each item below by its GREEN commit, build PR #56)
+- Owning phase: walk-2 PR 3's build
+- Source: `design/SPEC_ui_refugium_wallet.md` header, "Build impact (walk-2 PR 3)"; `design/agent-reports/walk2-pr3-spec-author.md`.
+- 1 [D24-E20] (closed (ee08048)): the "Show details" disclosures of Create steps 1, 3, 4 and 5, each closed when Refugium starts and keeping its state for the session; every panel "What mr printed" of steps 3 and 4 inside one, with its legend lines.
+- 2 [D24-E20, W-6] (closed (92adcd5)): step 1's cards without mr's description (their spoken description too); step 1's "Show details" with mr's names and descriptions and the heir-1 wait sentence.
+- 3 [D24-E20, W-21] (closed (92adcd5)): step 3's path call panel, every line it printed, under "Show details" in place of mr's line under its heading; "Path: see Show details" for a seat mr's line gives no path for; step 3's other results without step 4's lead.
+- 4 [D24-E25] (closed (373f219)): step 4's "What Mint makes" with its Copy, before Mint and not while a card is Minted; the first-word checks under it (after the Minted section once a card is Minted).
+- 5 [D24-E26] (closed (17de98c)): a refused Mint's lead, "mr refused to mint this card." and the five rows' texts, and "Correct it at step <n>, then press Mint again.", on a first Mint and on a re-Mint.
+- 6 [D24-E27] (closed (17de98c)): the Minted section in its order (headline, set line, values, "Who can spend, and when", the to-do list in place of the amber seat lines and the Minted text, warnings without the set-end line, "Keep a copy", "Show details" with the placeholder legend), shown from the page's top when a Mint gives Minted.
+- 7 [D24-E27] (closed (17de98c)): the save dialog's `kit-notes-<set id>.txt` and the "Saved to <path>." line.
+- 8 [D24-E28] (closed (ee08048)): step 5's kit cards (title, role and token, tiles, the bag's outline and tag, the executor line, the count line, "Show this kit's notes"), the plate total, the mk1 note, the closing checklist and mr's other lines behind disclosures, the end note, Save in step 5's bar; the "<token>: <name>" lines gone.
+- 9 [D24-E29] (closed (17de98c)): Create's legend lines, before Minted and on Minted.
+- 10 [D24-E25, D24-E27, review r1 I-1/I-3] (closed (17de98c)): "What Mint makes"'s Key record column read from `KeyField::record()` (fingerprint, "mk1 plate", "entered (mr reads it at Mint)" or "not yet"); step 4's order before Minted (intro, "What Mint makes", first-word checks, node, working and job lines, consents and Guided consent text, then a code 1 or 2 result) and on Minted (the Minted section first, then the same parts, then "This Mint was refused").
+- 11 [D24-E27, review r1 I-2] (closed (17de98c)): the Mint request's tip (`height`, `time`) kept with the Minted card, read by the set line and "Who can spend, and when"; a refused re-Mint changes neither, nor the to-do list, "Keep a copy" or "Saved to".
+- 12 [D24-E28, review r2 I-1] (closed (ee08048)): a kit card's plate count beside its title and its count line in the singular when the kit holds one plate ("1 plate", "1 plate: ", e.g. an executor-mode heir's kit: "1 plate: seed plate P"); the no-card line and that plate count not selectable blocks.
+
+## d24-e35-build-impact
+
+- Tier: build (UI erratum D24-E35, from the UI spec's "Build impact (D24-E35)" list)
+- Owner: the D24-E35 build implementer
+- Status: closed (each item below by its GREEN commit, build PR #60)
+- Owning phase: D24-E35's build
+- Source: `design/SPEC_ui_refugium_wallet.md` header, "Build impact (D24-E35)"; `design/agent-reports/warnings-above-fold-spec-author.md`. D24-E35 (b) has no item: built in walk-2 PR 3 (S3, row `create_step1_change_clears_shown`).
+- 1 [D24-E35 (a), places 1 and 2] (closed (e6b6eb3)): step 3's warning lines directly above step 3's "Show details" button, under the seat blocks (mr's path line) and under the heading and failure lines or usage text (any other result); rows `create_step3_warnings_above_details` (refugium-view) and `create_step3_warnings_on_screen` (mr-gui), as the spec's item 1 gives them.
+- 2 [D24-E35 (a), places 3 and 4] (closed (e6b6eb3)): step 4's warning lines before Minted, between the reason line and "Show details" (code 1) and between the usage text and "Show details" (code 2); rows `create_refused_warnings_above_details` (refugium-view; the test's `Fake::Usage` gains a `warning: ` line) and `create_refused_warnings_on_screen` (mr-gui).
+- 3 [D24-E35 (a), place 5] (closed (e6b6eb3)): "This Mint was refused"'s warning lines between its reason line and its own "Show details", the Minted section's item 5 lines unchanged; row `create_remint_refused_warnings_on_screen` (mr-gui, `refused_remint()`'s steps with every tip at height 100).
+- 4 [D24-E35 (a)] (closed (e6b6eb3)): existing tests extended: `round_screens_selectable_blocks`'s `expected_blocks` (the new blocks on steps 3 and 4, open or closed), `round_blocks_keep_their_look`'s `LOOKS_S5B` (one row per new element id, `create-warning`'s look), `step3_path_line_panel`'s `PathLine::Paths` pattern if the variant gains a field.
+- 5 [D24-E35 (a), place 2] (closed (c25e44e)): step 3's warning lines for a result that is not mr's path line on screen; row `create_step3_other_warnings_on_screen` (mr-gui), with the scripted path call result the plan names (mr-gui calls mr through `RealApi` only).
+- 6 [D24-E35 (a), place 4] (closed (c25e44e)): step 4's warning lines for a code 2 result on screen; row `create_usage_warnings_on_screen` (mr-gui), the same scripted result as item 5.
+- 7 [D24-E35 (c)] (closed (c25e44e)): one note at each of places 1 to 5 and on Minted's item 5, directly under the last tip warning line there (Brian 2026-10-25), nowhere else; row `create_tip_note_under_last_tip_warning` (refugium-view), and its look and block status checked in the mr-gui rows of items 1, 2, 3, 5 and 6 (r1 M-4, folded at the owner's word).
+- 8 [D24-E35 (a), mr's tip warning text] (closed (b164683), cross-repo, owner mnemonic-refugium): D24-E35's build bumps the mr-codec git dependency to the mnemonic-refugium rev that adds 'days' to the tip warning (fix/tip-warning-days), runs `cargo update -p mr-codec` (no vendoring: refugium-wallet has no `vendor/`), pinning #108's master merge commit, and updates any refugium-wallet test that quotes the line (r1 design concern: mr's first tip warning ended "more than 180" with no unit, mr-codec 922027fe `tip.rs` L236-238, now shown above the fold; Brian 2026-10-25).
+
+## walk2-pr3-build-deferred-minors
+
+- Tier: minor (signet walk 2 fix PR 3's build, found by its implementer; none blocks)
+- Owner: Brian / the walk-2 PR 3 whole-diff review
+- Status: deferred-minor
+- Owning phase: none (residue; cross-cutting)
+- Source: `design/agent-reports/walk2-pr3-build.md`.
+- M-1 (deferred-minor): a sealed kit's tile row spaces its seed tiles by their own 8 px left padding (a repeater's hidden slot took the flex spacing, S9 GREEN), so a seed tile that wraps to a new line starts 8 px in from the row's left edge. Reached only by a sealed kit with more seed tiles than one card row holds (no preset this round gives one at the widths measured).
+- M-2 (deferred-minor): the bag's tag line is 16 px high with 6 px under it, so a sealed kit's seed tiles start 28 px down (tag, gap, the outline's 6 px padding); plan r1 M-3 left the tag-to-outline gap unsaid. `create_step5_kits_on_screen` measures the levelled tops; a change of the tag's size moves them.
+- M-3 (deferred-minor): "This Mint was refused"'s reason line needed a bridge property the plan's list does not name: `refused-reason` (as `shown-reason` for a first Mint).
+- M-4 (deferred-minor): several new texts are literals in `ui/round/create.slint` ("Path: see Show details", "What Mint makes", "Card minted", "Who can spend, and when", "To do before the first deposit", "Keep a copy", "SEALED", the disclosures' labels, as "Path:", "Set id" and "Card digest" already are), not the `texts.rs` constants through the bridge; `create_pr3_texts_are_the_specs` checks the constants, and the screen rows check the drawn texts.
+- M-5 (deferred-minor): the three step 5 "Hide …" labels (`HIDE_KIT_NOTES`, `HIDE_CHECKLIST`, `HIDE_OTHER_LINES`) are not quoted in the spec, which gives them by the rule "read \"Hide\" in place of \"Show\" while open" (§4.1.1); `create_pr3_texts_are_the_specs` finds each as its "Show …" text. The plan's row asked for every text in the spec.
+- M-6 (deferred-minor): a kit whose `mk1 plates:` line names a seat this setup does not have is drawn as a plain "Kit" card (the build's reading of "does not read so"; unreachable while mr's seats are the preset's).
+- M-7 (closed (D24-E35 (b), the spec records the ruling)): coordinator-added row `create_step1_change_clears_shown` (Brian's ruling on plan r1 M-4, 2026-10-23: any step 1 change also clears a refused Mint's result) is built (S3); the spec records the ruling later.
+
+## whole-diff-walk2-pr3-deferred-minors
+
+- Tier: minor (walk-2 PR 3 whole-diff review r1; none blocks)
+- Status: deferred-minor
+- Owning phase: none (residue; cross-cutting)
+- Source: `design/agent-reports/whole-diff-walk2-pr3.md` (full text there); not folded (RULES).
+- M-1 (closed (6f1413c)): spec §8.3 Minted item 6 ("Saved to" goes when a Mint gives another card) is not pinned by a test; code correct.
+- M-2 (closed (6f1413c)): the e8aec16 item 12 check accepts any 7-40 hex sha, not item 12's GREEN or an existing commit.
+- N-1 (closed (6f1413c)): `step3_path_line_panel`'s 4-line count holds only at tip 324,700; the plan row does not say so.
+- r2 M-1 (closed (0ae94a0); from fold 6f1413c): `Fake::OtherCard` differs from the example card in all three fields, so a `same_card` that compares only the set id passes all tests (two cards can share a set id per mr1). Code correct; test gap. Source `design/agent-reports/whole-diff-walk2-pr3-r2.md`.
+- Design concern (ungraded, for Brian; ruled 2026-10-25, written as UI erratum D24-E35 (a), its open parts `walk2-fix-provisional` P-25 to P-27, built by `d24-e35-build-impact`): a refused Mint's and step 3's `warning:` lines show only inside the closed "Show details" (spec decides; only Minted lifts warnings out).
+
+## walk2-pr3-spec-r1-deferred-minors
+
+- Tier: spec text (UI draft 24 errata D24-E20, D24-E25 to D24-E29, signet walk 2 PR 3)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: review r1, `design/agent-reports/walk2-pr3-spec-r1.md` (full text there); not folded (RULES: Minors and Nits are not fixed in the same PR). I-1 to I-4 are folded, `design/agent-reports/walk2-pr3-spec-r1-fold.md`.
+- M-1: "Who can spend, and when" on a `classic` card says the heir spends "from block 1,260,000", while slots 15 and 16 open the heir's path at the tip; true for slot 0, where Refugium receives (needs Advanced with `classic` and an outside `--open-slot` deposit). Fix: add "(slot 0, where this version receives)" to the heading's line.
+- M-2: the placeholder legend's closing claim ("the capitalised placeholders of mr 922027fe's Minted text") omits the one-letter ones (`X`, `I`, `N`), which mr's text explains in place.
+- M-3: step 5's kit notes hold the same placeholders and flags (MR1_CARD, THEIR_SEEDS, `--seat-check`) but step 5 shows neither the placeholder legend nor legend lines.
+- M-4: step 5's per-kit "Show this kit's notes" keeps "its own state for the session"; which kit's state a card takes after a re-Mint that changes the kits is unsaid; say "by the kit's token".
+- M-5 (secret-handling class, never C or I): "Keep a copy" says the file holds "no seed, no passphrase"; it holds every seat-check value and fingerprint, which with a seed test a passphrase.
+- Design concern (ungraded, r1): row 4's reason line "Correct it at step 2, then press Mint again." sits beside a lead whose other remedy is a consent tick that itself runs the Mint; Brian may prefer the reason to name both.
+
+## walk2-pr3-spec-r2-deferred-minors
+
+- Tier: spec text (UI draft 24 errata D24-E20, D24-E25 to D24-E29, signet walk 2 PR 3)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: review r2, `design/agent-reports/walk2-pr3-spec-r2.md` (full text there); not folded (RULES: Minors and Nits are not fixed in the same PR). I-1 is folded, `design/agent-reports/walk2-pr3-spec-r2-fold.md`.
+- M-1: the cites `crates/mr-cli/src/create.rs:5017` (and `:1330`, `:1567`) and `crates/mr-cli/src/create/kitrun.rs:441` in step 5 and the code-1 text are 94757414 cites (§8.4's baseline); at the pin 922027fe `kitrun.rs` is `crates/mr-codec/src/app/create/kitrun.rs` L436-444.
+- M-2: the Minted legend line "`--set-id` (in the kit notes): …": at 922027fe `--set-id` occurs only in the closing checklist; fix: "(in the closing checklist)".
+- M-3 (re-grade of r1 M-1, text touched by the r1 fold): `classic`'s "from block 1,260,000" is right for slot 0, where this version receives; stays Minor.
+- M-4: the P-14 row-3 lead offers only "Choose another seed … at step 2", where mr's remedy is "make a new seed for one of them with a free letter"; the key field clears on the letter change, so the holder pastes again (fails closed). Conditions: Advanced, two real seeds whose word 1 shares a block, on two seats.
+- N-1: step 1's details line nests double quotes ("Heir 1's wait is …: "<W>" as Refugium writes it, …"); whether the inner quotes are shown is unsaid; either reading is harmless.
+- Closed by D24-E34 (2026-10-22, PROVISIONAL owed-to-brian, `walk2-fix-provisional` line OP-1 [PR 3]): N-1 (OP-1 of the walk-2 PR 3 plan, item (1): the inner quotes and backticks are shown, "(§5.4)" is not). Still deferred: M-1, M-2, M-3, M-4.
+- Design concern (ungraded, r2): none raised.
+
+## walk2-pr2-plan-r1-deferred-minors
+
+- Tier: plan text (`design/PLAN_walk2_pr2.md`; spec erratum D24-E33), signet walk 2 PR 2
+- Status: deferred-minor
+- Owning phase: walk-2 PR 2's build (the implementer meets each in the step named)
+- Source: review r1, `design/agent-reports/walk2-pr2-plan-r1.md` (full text there); not folded (RULES: Minors and Nits are not fixed in the same PR). I-1 to I-5 are folded, `design/agent-reports/walk2-pr2-plan-r1-fold.md`.
+- M-1 (spec §8.3 step 3: "Each Path line is a selectable block" beside D24-E33 (12)'s path-alone block), M-2 (D24-E33 (2) and (17) cite §5.5's "keeps a block's size" while (17) and R-4 change a block's font), M-3 (R-4 and §5.2's "otherwise unchanged" predate D24-E33 (15)), M-4 (S1/F-1: rows added in a loop or `map` closure; say how the start row stands in), M-5 (S5 `create_rail_on_screen`: "its typed record cleared" with a fixture that types no record), M-6 (S3 `create_rail_statuses`: the re-tick, the re-typed REC1 and the key edit unnamed), M-7 (S4 `round_type_roles`: create.slint's 17 px `Heading`s never named as becoming `SectionTitle`s), M-8 (D24-E33 (14): `PillRow` for step 1's slot-table pills at S6, not "from S7"): see the report.
+- N-1 (Names: `SEED_PILL` written as ("<L> · <…>") where `create_texts_are_the_specs` needs the spec's text verbatim): see the report.
+- Design concern (ungraded, r1): with D24-E33 (8), step 2 shows nothing for an orphaned Executor mode; the holder meets it only at step 3 as mr's `--heir-card` refusal; a step 2 notice under the heir's mode pills would say it where it can be fixed.
+
+## walk2-pr2-spec-r1-deferred-minors
+
+- Tier: spec text (UI draft 24 errata D24-E18 to D24-E25, signet walk 2 PR 2)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: review r1, `design/agent-reports/walk2-pr2-spec-r1.md` (full text there); not folded (RULES: Minors and Nits are not fixed in the same PR). I-1 to I-4 are folded, `design/agent-reports/walk2-pr2-spec-r1-fold.md`.
+- M-1: the Executor mode line says the heir's kit holds "a note naming <that row's title>", but names never reach mr (§8.3 "Tokens, not names"), so mr's note names the token (`helper1`); fails closed; text only.
+- M-2: the `3of5-2heirs` card shows `wait_text` "409 days" and mr's verbatim description "about 410 days" on the same card (create.rs L106); one sentence saying both are the same wait, or W-6's PR, settles it.
+- M-3: "Other Refugium cards" stands "Below mr's line"; whether its title, text and tick show while step 3 waits for the node or shows another result is unsaid; fix text: "Last on step 3, whatever the path line shows".
+- M-4: an heir whose card mode is "Executor: X" when X leaves the Executor role or is removed: no pill is chosen and no mode line is decided (pre-existing in the model; mr refuses `executor:` with no helper at step 3; fails closed).
+- M-5: Guided's disabled-letter reason "under the block": with several disabled letters, one line per letter or one only, and for a letter filling two seats (kept from Advanced) which seat's name, are unsaid.
+- M-6: the glance card's "Copy" puts row titles (names) on the clipboard without saying whether it uses §8 step 9's rule (excluded from history); privacy class, never gating.
+- M-7 (re-grade): `ui-spec-d24-r2-node-restore-deferred-minors` M-4's premise "Only Create step 3's path line uses the session tip" is now false (step 1's `<D>` reads it); still Minor. `ui-spec-d24-r1-create-balance-send-deferred-minors` M-3: still Minor.
+- N-1: cards per row use "the width they are given"; name it as the page's content column inside its padding.
+- N-2: a first-word tick is kept when its letter's holders change, so the tick's text names a holder who did not check; "any other change keeps the ticks" decides it, by choice.
+- Design concern (ungraded, r1): the other-cards tick, unticked on a Minted card, leaves Save enabled (P-11), while an unticked consent holds Save (D24-E3); Brian may want D24-E3's rule for it too.
+- Closed by D24-E33 (2026-10-22, PROVISIONAL owed-to-brian, `walk2-fix-provisional` lines OP-n [PR 2]): M-3 (OP-11, item (11), the fix text adopted), M-4 (OP-8, item (8)), M-5 (OP-9, item (9)). Still deferred: M-1, M-2, M-6, M-7, N-1, N-2, and the design concern.
+- Closed by D24-E20 (walk-2 PR 3, 2026-10-22, PROVISIONAL owed-to-brian, `walk2-fix-provisional` line P-7b): M-2 (mr's description moves off the `3of5-2heirs` card into step 1's "Show details", with a sentence saying that "409 days" and mr's "about 410 days" are one wait of 65,535 blocks, §8.3 "Step 1's details"). Still deferred: M-1, M-6, M-7, N-1, N-2, and the design concern.
+
+## walk2-pr2-spec-r3-deferred-minors
+
+- Tier: spec text (walk-2 PR 2)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: review r3, `design/agent-reports/walk2-pr2-spec-r3.md` (full text there).
+- M-1 [fold]: "<seat names> are those seats' names" can read as every seat the heir's letters fill (Owner, Heir) or only the any-time ones (Owner); say "the seats of that list it fills, in seat order".
+- M-2 [fold]: with three or more Creator rows, "one notice per item that fails" leaves open whether every Creator row after the first shows the second-Creator notice or only the second row; say "under every Creator row after the first".
+- N-1 [fold]: two Creator rows with empty names are both titled "Creator", so "pick another role for Creator." names no row by itself; the notice under the second row locates it.
+
+## walk2-pr2-spec-r2-deferred-minors
+
+- Tier: spec text (UI draft 24 errata D24-E21 to D24-E23, signet walk 2 PR 2)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: review r2, `design/agent-reports/walk2-pr2-spec-r2.md` (full text there); not folded (RULES: Minors and Nits are not fixed in the same PR). I-1 and I-2 are folded, `design/agent-reports/walk2-pr2-spec-r2-fold.md`.
+- M-1: step 1's intro says "only while you have no other Refugium card", but the tick it points to covers "mr1 or md1" cards on these paths; an owner with only an md1 card there reads step 1 as clear (step 3 still asks; fails closed at the tick).
+- M-2: "Tick the seeds <row title> keeps, or remove them." can read "them" as the seeds; "or remove <row title>" is unambiguous.
+- M-3: a step 1 change that clears no field holding text while a step 2 notice shows: "a later step 1 change replaces it" makes the notice say step 1 cleared every record, which it did not; three conditions; text only.
+- Closed by D24-E33 (2026-10-22, PROVISIONAL owed-to-brian, `walk2-fix-provisional` line OP-10 [PR 2]): M-3 (OP-10, item (10)). Still deferred: M-1, M-2.
+
+## walk2-pr1-plan-r1-deferred-minors
+
+- Tier: plan text (`design/PLAN_walk2_pr1.md`, signet walk 2 PR 1)
+- Status: deferred-minor
+- Owning phase: walk-2 PR 1's build (the implementer meets each in the step named)
+- Source: review r1, `design/agent-reports/walk2-pr1-plan-r1.md` (full text there); not folded (RULES: Minors and Nits are not fixed in the same PR). I-1 to I-7 are folded, `design/agent-reports/walk2-pr1-plan-r1-fold.md`.
+- M-1 (S1: `http.rs`'s third G1 hit, `Signing::Connect(None)`, is not a read error; name its variant, `CookieMissing`), M-2 (S5a/S5b: block ids inside components and how `round_blocks_keep_their_look` reads a component's defaults), M-3 (S4b: the focus move is tested only for a Connect started on the Node screen, not for a Retry pressed elsewhere then the Node screen opened), M-4 (S5a: `status_bar_state_text_block`'s "the page at its top" against "Tab to the block"; say Shift+Tab twice with nothing focused) [folded by plan commit `plan: walk-2 PR 1 row status_bar_state_text_block per STOP 2 ruling`, re-graded Important by `design/agent-reports/walk2-pr1-stop-2-ruling.md`], M-5 (every RED step: whether a compile failure is an accepted RED, or RED adds signature stubs; S5a's harness is now in its RED, review r1 I-7): see the report.
+- N-1 (S1: `cookie::read_failure`'s `path` parameter is unused by its stated rule): see the report.
+- Design concern (ungraded, r1): `balance_round::refresh` re-sets `[string]` models on every node change and on the once-a-minute redraw, so blocks in `for` loops over them are re-created, dropping a focused block's focus and selection.
+
+## whole-diff-walk2-pr1-deferred-minors
+
+- Tier: build (walk-2 PR 1, #50)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: whole-diff review r1, `design/agent-reports/whole-diff-walk2-pr1.md` (full text there).
+- M-1 [build, S2 `remembered.rs` `FileStore::save`]: the `.tmp` name is fixed.
+- M-2 [build, S4c/S5b]: blocks inside `for` loops are re-made whenever their `[string]` model is set again.
+- N-1 [build, `remembered::parse`]: a `cookie-paths` saved with a UTF-8 BOM fails the first-line test and holds no path.
+- N-2 [build, `remember`]: a relative Cookie file path that gave Synced is remembered as typed.
+
+## walk2-pr1-plan-r3-deferred-minors
+
+- Tier: plan + spec §5.5 text (walk-2 PR 1)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: plan review r3, `design/agent-reports/walk2-pr1-plan-r3.md` (full text and fix text there).
+- M-1: §5.5's Node form "exactly" list omits a field's seed-rule refusal (`parts.slint:127`), which the inventory makes a block; no row shows it. The build follows the inventory (selectable). Fix text in r3.
+
+## walk2-pr1-plan-r2-deferred-minors
+
+- Tier: plan text (`design/PLAN_walk2_pr1.md`, signet walk 2 PR 1)
+- Status: deferred-minor
+- Owning phase: walk-2 PR 1's build (the implementer meets each in the step named)
+- Source: review r2, `design/agent-reports/walk2-pr1-plan-r2.md` (full text there); not folded (RULES: Minors and Nits are not fixed in the same PR). I-1 to I-4 are folded, `design/agent-reports/walk2-pr1-plan-r2-fold.md`.
+- M-1 (S1: `cookie_read_failure_kinds` says "the two" raw-errno cases are `#[cfg(unix)]`, but three are; the seam's general rule decides it), M-2 (S5a: `SelectableHarness`'s layout is not placed: a button before and after the first `SelectableText`, the blocks inside the `RoundPage`), M-3 (Names: `continue_pressed` "navigates, then calls the opener", the reverse of the app's openers; either order works): see the report.
+- N-1 (PROVISIONAL items: the lead line still calls P-1 and P-3 owed-to-brian, which FOLLOWUPS marks ratified 2026-10-22): see the report.
+
+## walk2-pr1-build-impact
+
+- Tier: build (signet walk 2 fix PR 1, from the UI spec's "Build impact (walk-2 PR 1)" list)
+- Owner: the walk-2 PR 1 build implementer
+- Status: closed (each item below closed by its GREEN commit, walk-2 PR 1 build, `design/agent-reports/walk2-pr1-build.md`)
+- Owning phase: walk-2 PR 1's build
+- Source: `design/SPEC_ui_refugium_wallet.md` header, "Build impact (walk-2 PR 1)"; `design/agent-reports/walk2-pr1-spec-author.md`.
+- 1 [D24-E13] (closed (be55d2692cd39ac2894eaa4f3ecd5f9969732e8e)): the Node form's set column width (720 px, or the given width when less), centred, wrapping with long words broken anywhere, and the order of §4.2.1 "Layout"; Restore step 1's form alike.
+- 2 [D24-E13] (closed (be55d2692cd39ac2894eaa4f3ecd5f9969732e8e)): the "Network: signet" line and the signet challenge under the Node form's "Show details" (expandable, closed at start, kept for the session).
+- 3 [D24-E14] (closed (be55d2692cd39ac2894eaa4f3ecd5f9969732e8e)): the status bar shows only the state's name while the Node screen or Restore step 1 is shown (review r1 I-2); elsewhere every Retry state's text and Retry, as now.
+- 4 [D24-E15] (closed (fd1a4895d77ef1af873084dcee7a94a4376408d4)): reasons U1 (not found) and U1a (any other read error; folder, permission and other endings) at check 1 and row R12, with their whole texts; the existing U1 text pins updated in the same commits.
+- 5 [D24-E16] (closed (b4034748cf7e624d6f519b261cb62637fb3966c6)): the Connected line, "Continue to <place>" with the place the Node screen opened from, its focus after a Synced Connect on the Node screen, Connect drawn secondary while Synced; Restore step 1 shows the line without the button.
+- 6 [D24-E17] (closed (9e0c0cb2d69b655f3518a8fae182d8f80ee5742e)): `cookie-paths` in the config folder (read once at start, remember on Synced with `.tmp` and rename, forget), the Cookie file default's order, the Node form's list and the first-run line; tests point the config folder away from the real one.
+- 7 [D24-E30] (closed (193d86474de420a41fc4a11fd0366914e3cc6a4d)): selectable values, state texts, notices and refusals on the round's screens, one Tab stop per block, a focused block kept in view, Tab and the mouse wheel unchanged over a block; never on a secret field or display. Each block keeps its text's font, size, colour and icon; a table in the build's test names every round screen's selectable blocks, and the keyboard-traversal test counts them as Tab stops (review r1 I-3). Pages keep `mouse-drag-pan-enabled` at its default, with rows `selectable_text_quick_drag_pans` and `selectable_text_held_drag_selects` (review r1 I-1, P-18b).
+- 8 [D24-E30] (closed (7706c3ed5af07e821f47186e166d942e02c9fbf5)): every selectable block, `SelectableText` and `PanelLines` included, keeps its value through a middle-click and shows each new value (review r1 C-1: `edited` restores the text, a `changed` callback on the value sets it again); test row `selectable_text_middle_click_keeps_value`: the testing backend ignores the selection clipboard (`i-slint-backend-testing` `testing_backend.rs` L238-250), so the test installs its own platform, whose selection clipboard holds `EVIL`, in its own binary. It runs once for each component in `ui/` that holds a selectable block's read-only `TextInput` (`SelectableText`, `PanelLines`, and each component the look rule adds, such as the amber notice). For each one, it middle-clicks an instance showing `bc1qREALADDRESS` and expects `bc1qREALADDRESS`. It then sets the value to `bc1qNEWVALUE` and expects `bc1qNEWVALUE`. The test lists those components by name. A second assertion fails when any `.slint` file under `ui/` (`widgets.slint`, `shell.slint`, `round/`, `wizard/`, `dashboard/` and the rest) holds a `read-only: true` `TextInput` outside the listed components, other than `PanelRow`'s disabled band (UI spec header, build impact item 8).
+
+## walk2-pr1-spec-r1-deferred-minors
+
+- Tier: spec text (UI draft 24 errata D24-E13 to D24-E17 and D24-E30, signet walk 2 PR 1)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: review r1, `design/agent-reports/walk2-pr1-spec-r1.md` (full text there); not folded (RULES: Minors and Nits are not fixed in the same PR). C-1 and I-1 to I-3 are folded, `design/agent-reports/walk2-pr1-spec-r1-fold.md`.
+- M-1 (U1a's folder and "else" endings omit "on the Node screen", so shown by row R12 on Balance, Receive, Send or Create they name a field and a button that screen lacks; fails closed), M-2 (the start-up try ending while the Node screen is already open: whether the second `navigate(Route::Node)` resets "Continue to <place>" is undecided; fails closed), M-3 (`cookie-paths` with blank, duplicate or CRLF lines under a good first line is undecided), M-4 ("Forget" is not offered for the remembered path that is the field's current default), M-5 (a relative path in Cookie file is remembered as typed and resolved against the next session's working directory): see the report.
+- N-1 (the Connected line's thousands separator named only by example; check 6's text has none), N-2 (FOLLOWUPS entries answered by this PR not marked: `ui-spec-d24-r1-node-restore-deferred-minors` M-2 by U1a, `ui-spec-d24-r2-node-restore-deferred-minors` N-1 by E13), N-3 (a focused read-only `TextInput` also shows a blinking cursor, `items/text.rs` L1230; §5.5 names only the focus ring), N-4 (a remembered path's row does not say whether its buttons sit beside or under the path): see the report.
+- Design concern (ungraded, r1): one Tab stop per value puts a stop per amount and per address on Balance and on Send's From list, which can grow large with many members (P-18 is Brian's taste).
+- Closed by D24-E32 (2026-10-21, PROVISIONAL owed-to-brian, `walk2-fix-provisional` OP lines): M-2 (OP-1, item (1)), M-3 (OP-3, item (3)), N-3 (OP-6, item (6)), N-4 (OP-20, item (20)); the design concern is answered by items (7) to (18) (lists one block, Balance two stops per member, Send's From list none). Still deferred: M-1, M-4, M-5, N-1, N-2.
+
+- Walk-2 PR 1 build (S6): no item here was answered by a build ruling (STOP 1 and STOP 2 ruled plan rows, `design/agent-reports/walk2-pr1-stop-1-ruling.md`, `walk2-pr1-stop-2-ruling.md`); the D24-E32 closures above stand as built. N-1 is built as plan reading R-9 ("," every three digits).
+## walk2-pr1-spec-r3-deferred-minors
+
+- Tier: spec text (UI draft 24 errata D24-E15, signet walk 2 PR 1)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: review r3, `design/agent-reports/walk2-pr1-spec-r3.md` (full text there); I-1 folded by the coordinator (fix text verbatim).
+- M-1: U1's "`server=1` in its `bitcoin.conf`" route loops for an app user whose `settings.json` holds `server` false (settings.json wins; `optionsmodel.cpp` L216-217, L679-683); fails closed; if reworded, put the checkbox route first.
+- N-1 (review r4, `design/agent-reports/walk2-pr1-spec-r4.md`): the two header lines the r3 fold changed are not rewrapped (102 and 124 chars).
+
+- Walk-2 PR 1 build (S6): no item here was answered by a build ruling (STOP 1 and STOP 2 ruled plan rows, `design/agent-reports/walk2-pr1-stop-1-ruling.md`, `walk2-pr1-stop-2-ruling.md`); the D24-E32 closures above stand as built.
+## walk2-pr1-spec-r2-deferred-minors
+
+- Tier: spec text (UI draft 24 errata D24-E13 to D24-E17 and D24-E30, signet walk 2 PR 1)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: review r2, `design/agent-reports/walk2-pr1-spec-r2.md` (full text there); I-1 and I-2 are folded, `design/agent-reports/walk2-pr1-spec-r2-fold.md`.
+- M-1: the status bar's state text is a block; focusing it (Tab) can make `RoundPage` scroll the page down, since the footer lies below the page; fix text: "The status bar's block is outside the page: focusing it does not scroll the page."; fails closed.
+- M-2: E17's default (the most recent remembered cookie file that exists) can pick a stale cookie left by a killed Core now run with another data directory; every Connect gets HTTP 401 (U5) and Retry re-resolves the same file; fails closed; re-grades `ui-spec-d24-r1-node-restore-deferred-minors` M-1, still Minor.
+- M-3: D24-E16 moves the focus to "Continue to <place>" on Synced but does not say what happens when the holder left the Node screen ("Back to start") before the Connect ended; fails closed.
+- M-4: the Connected line's check-mark icon names no path and no size; fix text: "the path `M5 12.5 L10 17.5 L19 7`, 14 px, stroke `ice`, as the amber warning icon is drawn (`parts.slint` L219-225)."
+- N-1: "P-18" has two meanings (the walk-2 item in §5.5, and the framework addendum's §10 P-18 on architectures, also in the UI spec's §15); write "walk-2 P-18" and "walk-2 P-18b" in the UI spec.
+- N-2: P-18b's switch names "Restore's in `restore.slint`", but `restore.slint` L401's own `Flickable` (like `create.slint` L616's) is the step rail; "No page sets `mouse-drag-pan-enabled`" should say whether the rails count as pages.
+- N-3: "Show details" "keeps its state for the session" does not say whether the Node screen and Restore step 1 share that state; both `NodeForm` instances die with their route, so it lives in a global either way.
+- Design concern (ungraded, r2): the status bar's state text as a Tab stop adds one stop at the end of every round screen's order while the node is not Synced; the build's keyboard-traversal counts change on every screen.
+- Closed by D24-E32 (2026-10-21, PROVISIONAL owed-to-brian, `walk2-fix-provisional` OP lines): M-1 (OP-5, item (5), the fix text adopted), M-3 (OP-2, item (2)), M-4 (OP-4, item (4), with the app's own check-mark path `M5 12l5 5 9-10` in place of the fix text's). Still deferred: M-2, N-1, N-2, N-3, and the design concern.
+
+- Walk-2 PR 1 build (S6): no item here was answered by a build ruling (STOP 1 and STOP 2 ruled plan rows, `design/agent-reports/walk2-pr1-stop-1-ruling.md`, `walk2-pr1-stop-2-ruling.md`); the D24-E32 closures above stand as built. N-3 is built as plan reading R-2 (one `NodeBridge.details-open` for the Node screen and Restore step 1).
+## walk2-pr1-build-stop-1-deferred-minors
+
+- Tier: spec §4.2.1 text (walk-2 PR 1)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: `design/agent-reports/walk2-pr1-stop-1-ruling.md` (STOP 1 ruling, option A).
+- M (STOP 1 ruling, `design/agent-reports/walk2-pr1-stop-1-ruling.md`): §4.2.1 "Connected" says "(opening Balance or Receive reads, §12.2)", but every route by which "Continue to Balance" or "Continue to Receive" can open runs through a Connect (§12.1 row E25), so that read is always gated to the check-again text; the plan read the parenthesis as "the read runs". A clarifying clause, or a Continue that names Restore step 5 in that state, is Brian's to weigh at the next walk; fails closed.
+
+## walk2-pr3-plan-r1-deferred-minors
+
+- Tier: plan text (`design/PLAN_walk2_pr3.md`; spec erratum D24-E34), signet walk 2 PR 3
+- Status: deferred-minor
+- Owning phase: walk-2 PR 3's build (the implementer meets each in the step named)
+- Source: review r1, `design/agent-reports/walk2-pr3-plan-r1.md` (full text there); 0 C / 0 I, not folded (RULES: Minors and Nits are not fixed in the same PR).
+- M-1 (S2/S4 "Stubs at RED": `save_dialog_path` becoming `Option` and `PathLine::Paths` gaining `panel` need a RED body that keeps today's behaviour), M-2 (step 5's bar Save: the rule setting `bar-primary-to` to -1 and the Slint `-1 => open-save()` branch are unnamed), M-3 (D24-E34 (3): the bag's geometry, padding origin, tag gap and seed-tile levelling unsaid), M-4 (R-4: a code 1 `shown` survives a step 1 preset change, so the refusal lead can name the new preset's seats for mr's old line; spec question: clear `shown` on a step 1 change, or read the lead at the Mint), N-1 (two `Tip` types in scope for `MintedView.tip`/`Called.tip`), N-2 (`fold_r1_i3_path_line_once_synced` rewrite: each case's window needs its own toggle): see the report.
+
+## create-tests-read-clock-twice
+
+- Tier: test (`crates/mr-gui/tests/create_round_behaviour.rs`)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: grade `agent-reports/grade-2026-11-03-rw-heir-date.md` in the Refugium coordinator folder (F1-M); triage `design/agent-reports/triage-heir-date.md`.
+- M (F1-M): `create_step1_cards_on_screen`, `create_step2_glance_on_screen` and `create_step4_summary_on_screen` each read `now()` a second time, after the Connect's read in `script()`. A test fails only if a whole-second tick falls between the two reads and that tick is the very second at which `wall clock - 660 + 505,062,000` reaches 00:00 UTC on the 1st of a month, about 1 in 2.6 million runs; fails closed (a red test naming the mismatched line, no product output involved).
+- Fix: pin the harness tip `time`. The Connect gets `mediantime: TIP_TIME` through `synced_but(now(), Method::GetBlockchainInfo, ...)`, and the three tests expect `TIP_TIME`. No clock is needed in production code (`checks.rs:133` checks only the tip's `time`, and the Mint read already passes with `mediantime: TIP_TIME`). About 24 tests in the binary use `script()`, so this changes the whole binary and needs its own gate.
+
+## ui-spec-session-tip-sentence
+
+- Tier: spec text (`design/SPEC_ui_refugium_wallet.md`)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: grade `agent-reports/grade-2026-11-03-rw-heir-date.md` in the Refugium coordinator folder (observation O1, filed as a Nit).
+- N (O1): L1919-1920 says "The **session tip** is the latest tip a job read; only Create step 3's path line uses it", but Create step 1's cards and step 4's summary date from the session tip too (spec L4423 and L4745; `cards.rs:82-89`, `create_round.rs:937` and `:1072`). Proposed rewording for the next UI-spec PR: "Create step 1's dates, step 3's path line and step 4's summary use it".
+
+## review-fix-heir-date-minors
+
+- Tier: FOLLOWUPS text (`create-tests-read-clock-twice`, `ui-spec-session-tip-sentence`)
+- Status: deferred-minor
+- Owning phase: ownerless (applied when either entry is worked)
+- Source: review `design/agent-reports/review-fix-heir-date.md` (PR 64; 0 C / 0 I, not folded).
+- M-1 (`ui-spec-session-tip-sentence`'s rewording omits step 2's glance card, which also dates from the session tip, `create_round.rs:976`, `cards.rs:81`), N-1 (`create-tests-read-clock-twice`: pin `mediantime`, not `time`; the reviewer ran it, 27/27), N-2 (its odds are nearer 1 in 15 million at 0.12-0.19 s runs), N-3 (both entries cite the grade only by a coordinator-folder path): see the report.
+
+## create-accept-late-unlock-consent
+
+- Tier: wallet spec (`design/SPEC_ui_refugium_wallet.md`, Create consents)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: architect ruling `architect-wallet-pin-d954848b.md` in the Refugium coordinator folder (Minor).
+- The wallet never sets `accept_late_unlock`, so a regtest Create (tip height in the hundreds) is always refused. Ran: `--network regtest --height 200` exits 1 with "paths that open in 2046 or later". This is the never-set pattern by design and safe. Possible fifth consent: wallet spec round; product wording owed there.
+
+## create-executor-role-without-letters
+
+- Tier: wallet code and spec (Create step, Executor picker)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: architect ruling `architect-wallet-pin-d954848b.md` in the Refugium coordinator folder (Minor).
+- mr now lets an executor name an "executor role without letters" (refusal text in the ruling). The wallet's Executor picker offers only Helper rows (`create_round.rs:933-953`). Check whether the wallet should offer such a row.
+
+## wallet68-review-minors
+
+- Tier: wallet code, tests and spec text (see each bullet)
+- Status: deferred-minor
+- Owning phase: ownerless
+- Source: reviews `design/agent-reports/whole-diff-wallet68-s1.md` and `design/agent-reports/whole-diff-wallet68-s2.md` (PR 68; both 0 C / 0 I).
+- s1 M-1: `crates/mr-gui/tests/round_screens.rs:7515` (`create_minted_section_on_screen`): half of the "set-end line shown outside the details" guard can no longer fail. It looks for `contains("warning: slot 0 ends at epoch 7,610")`, but at d954848b this Mint prints `warning: slot 0 ends at epoch 9,488 (height 499,949,280, …)`. Fix: `.any(|t| t.text.contains("warning: slot 0 ends at epoch "))` (the reviewer ran it on a scratch copy: 1 run, 1 passed).
+- s1 M-2: `design/SPEC_ui_refugium_wallet.md:4886-4888`: the set-end example is now a quote that no mr ever printed (labelled "`guard.rs` L2495-2560 at 922027fe"). Fix: cite d954848b (`guard.rs` `set_end_warning`, L2647) and paste the probe's lines. The same stale epoch/height is in the test constant `SET_END` (`crates/refugium-view/tests/create_round.rs:1535-1536`) and the `minted_warnings_set_end` literals (L3691-3697); those only feed constructed panels, so they are not wrong, just no longer mr's numbers.
+- s1 M-3: Step 9's placeholder still says "about Mon YYYY" after §5.4 dropped that form: `design/SPEC_ui_refugium_wallet.md:4208`, `crates/refugium-view/src/wizard/texts.rs:44` (`FIRST_ADDRESS_LIMITS`), `fixtures/wizard.rs:566` (the `fill` key) and the doc at `fixtures/wizard.rs:92`. Fix: in all four places, "block H (about Mon YYYY)" -> "block H (estimated between <e> and <l>)"; change the spec, the const and the `fill` key together.
+- s1 M-4: `crates/refugium-view/src/dashboard/fixtures.rs:566`: the stand-in "Stand-in for mr's words: @1 can spend from block 98,200, about Mar 2026" imitates a date form that neither mr nor the wallet prints. Fix: word it with `format::when(98_200, …)` or "estimated between …".
+- s1 N-1: `dashboard/format.rs:103`: with no node a date reads "estimated between A and B (estimated, no node)", so "estimated" appears twice. The label is UI §4.2's; record it for the next wording pass.
+- s1 N-2: `dashboard/mod.rs:670` (103 chars) and `format.rs:110` (106 chars): doc comment lines run past the wrapped width.
+- s1 N-3: CHANGELOG records only the pin. The holder-visible changes (date band in place of "about Mon YYYY", default Δ 52,560, the 2046 refusal) have no line.
+- s2 M-1: `crates/refugium-view/tests/create_round.rs:1535` `SET_END`, `minted_warnings_set_end`, and `crates/mr-gui/tests/round_screens.rs:7515`: the set-end warning text is a hand-copied literal, tied to mr's `guard::set_end_verdict` (`guard.rs` ~L2592) by nothing but the author. The same drift (I-1) would recur silently. Only the mr-cli binary prints that line, so a derived check is not cheap; file it, or add a one-line comment naming `guard.rs` `set_end_verdict` as the source to re-read on each mr bump.
+- s2 M-2: The "tags stay inside the card" property of the 360px strip has no geometry assertion; the three golden tests are the only guard, and they fail on any pixel change. Acceptable; a golden is the project's existing guard for layout.
+- s2 N-1: `dashboard_format.rs` `dates_are_mrs_band_verbatim`: `far.starts_with("estimated")` is weak beside the equality on the line before it; harmless.
+- s2 N-2: `format.rs` doc comment of `when`/block line (the `922,345,` sentence) is now one very long line after the sed-style rewrap (`dashboard/format.rs` ~L109); rustfmt does not reflow comments.
+- s2's open point (is_set_end matches only the 9999 tail) is by design: UI spec §8.3's pattern is anchored to `estimated after the year 9999`; mr's 'before the tip plus the horizon' lines are real warnings and stay listed.
+
+## s4-spec-r1-m1-same-utc-day
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-1)
+- L363 "457 days" is false for a Mint late on the next UTC day: say "on the same UTC day"; S4-9's "at least 455 days" understates 39,321,000 s (455.1 d).
+
+## s4-spec-r1-m2-classic-needs-lock
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-2)
+- Advanced's "classic" Slot table pill is offered on a refuge with no lock, and mr refuses it (exit 1); disable it, with a reason, on a refuge with no lock.
+
+## s4-spec-r1-m3-no-path-notice-n0
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (plan disposition: design/PLAN_w14s2_s4.md "Deferred minors: disposition")
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-3)
+- S4-3 L185: the removal notice for a person on no path (n = 0) is undecided; say "shown only when n ≥ 1".
+
+## s4-spec-r1-m4-pill-and-field-undecided
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-4)
+- S4-5: what happens to a chosen type pill that a later tick disables, and whether switching Not before between "Blocks after Mint" and "Date (UTC)" keeps or empties the field, are both undecided.
+
+## s4-spec-r1-m5-not-before-low-blocks-hint
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-5)
+- Not before 1 to about 4,800 blocks after Mint: the path opens at o + 52,560 (probe P02), while the summary says "from 1 blocks after Mint"; the editor hint could say so.
+
+## s4-spec-r1-m6-epoch-move-no-warning
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-6)
+- Reachable editor values (65,535 waits plus a Not before of 65,535) put the epoch move at the Mint tip with no step 3 warning, so W84's "move ... in time" can be false when shown.
+
+## s4-spec-r1-m7-ui-spec-lists
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-7)
+- S4-13 item 1 does not update SPEC_ui §8.3's own lists (L4812-4817 and the "exactly four" consents at L4833), which are false for Build my own.
+
+## s4-spec-r1-m8-decay-wait-counts
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (plan disposition: design/PLAN_w14s2_s4.md "Deferred minors: disposition")
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-8)
+- Warning B's "has a wait" is unclear for a Decaying multisig with no path wait; say "the decay wait counts".
+
+## s4-spec-r1-m9-creator-remove-advice
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (S1)
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-9)
+- Gate item 9's "or remove them at step 2" for the Creator works only through a role swap; drop it when the row is the Creator.
+
+## s4-spec-r1-n1-singular-days-blocks
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-1)
+- "<d> days" and "<o> blocks after Mint" print "1 days" and "1 blocks" (S4-5 summary, Warning B).
+
+## s4-spec-r1-n2-letter-order-contradiction
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (S1)
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-2)
+- S4-8 L630 "in letter order" contradicts "main seed's letter followed by their emergency seed's" (probe T04); it also does not say that a Creator with only Emergency key paths lists only F.
+
+## s4-spec-r1-n3-vault-refuge-number
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-3)
+- S4-9 item 1's example `refuge 1 "Vault"` differs from S4-8's one-refuge Vault, which is refuge 0.
+
+## s4-spec-r1-n4-who-is-who-join
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-4)
+- The "Who is who" join for two or more emergency seats is unstated.
+
+## s4-spec-r1-n5-secondary-heir-range-2038
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-5)
+- The Secondary heir Date range is empty once today + 457 days passes 2038-01-19 (from 2036-10-20).
+
+## s4-spec-r1-n6-step2-intro-executors
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-6)
+- The step 2 intro "Add everyone who will hold a key" ignores executors, who hold none.
+
+## s4-spec-r1-n7-decay-wait-format
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (plan disposition: design/PLAN_w14s2_s4.md "Deferred minors: disposition")
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-7)
+- The decaying summary's "<decay wait>" format is unstated (it presumably follows `<wait>`).
+
+## s4-spec-r2-m1-dominated-earlier
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (S1)
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (M-1)
+- L426 still defines Warning A as "dominated by an earlier path i", against L442-444 where a later path can warn: read "dominated by another path i".
+
+## s4-spec-r2-m2-emergency-only-letters
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (S1)
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (M-2)
+- A Creator whose only path is an Emergency key path has no main seat, yet L637-638 lists the main seed's letter first, so mint lead row 5 is reachable (L672 says not): add "A person with no main seed seat lists only their emergency seed's letter."
+
+## s4-spec-r2-m3-gate10-remedy
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (M-3)
+- Gate item 10's "remove a person at step 2" does not say one removal may not be enough or that removing an Executor-only person does not help: read "remove a person who keeps a seed at step 2 (and again if this shows again)".
+
+## s4-spec-r2-m4-row2-dead-end
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (S1)
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (M-4)
+- Mint lead row 2 (L670) has no way out when one seed really was meant for both seats: append "If one seed is meant to serve both, make a second seed and pick its letter at step 4."
+
+## s4-spec-r2-n1-no-other-heir
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (S1)
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (N-1)
+- L294's "tick an heir instead" fails when step 2 has no other heir: read "...tick an heir instead, or add one at step 2."
+
+## s4-spec-r2-n2-letter-help-wording
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (N-2)
+- L544's "preferably one that serves no other card" is not something the holder can read off the screen; also add "First check that both letters are right."
+
+## s4-spec-r2-n3-creator-heir-tests
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (plan disposition: design/PLAN_w14s2_s4.md "Deferred minors: disposition")
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (N-3)
+- No S4-12 test names the Creator-heir variants (the pill reason at L294, gate item 5 at L500-502): add them to `s4_picker_type_gating` and `s4_refuges_gate_order`.
+
+## s4-spec-r3-i1
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (GREEN G3b)
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-1), folded as its exact fix text
+- Secondary heir "Not before" cannot be unticked: the spec is silent (Brian 2026-11-05). Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
+
+## s4-spec-r3-i2
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (GREEN G3b)
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-2), folded as its exact fix text
+- A Decaying multisig's summary line states the wrong wait when the path's own wait is longer than the decay wait. Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
+
+## s4-spec-r3-i3
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (GREEN G4)
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-3), folded as its exact fix text
+- Default seed letter rule can give two seeds one letter, against "Two seeds never share a letter". Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
+
+## s4-spec-r3-i4
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (GREEN G7)
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-4), folded as its exact fix text
+- Inherited holder-facing texts still say "step 3" where the key records now live at step 4 (or are not covered). Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
+
+## s4-spec-r3-i5
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (GREEN G4)
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-5), folded as its exact fix text
+- The hot_cold_seed tick label leaves "<seed title>" undefined when more than one seed is affected. Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
+
+## s4-spec-r3-i6
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (GREEN G3c)
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-6), folded as its exact fix text
+- Default refuge names can collide after a removal. Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
+
+## s4-spec-r3-i7
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (GREEN G3b)
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-7), folded as its exact fix text
+- The removal notice is undefined for n = 0 and for two removals in a row. Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
+
+## s4-spec-r3-i8
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (GREEN G5)
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-8), folded as its exact fix text
+- Gate item 7 names one "<row title>" for a path that can let several heirs spend alone. Must-decide closed by the fold; the S4 build plan maps the folded text to a RED row (a test that fails before the build implements it), and that row's GREEN commit closes this line.
+
+## s4-spec-r3-i9
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (GREEN G7)
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (I-9); architect ruling
+  coordinator `agent-reports/architect-s4-r3.md`
+- S4-9 "Before Mint, "What Mint makes"": before Mint, Build my own shows each refuge name and
+  its path rows, one holder per seat, Heir rows = rows with Heir ticked, item 4 "..., one kit
+  per role: <k> kits." with <k> = the number of `role` values in S4-8's request (mr row
+  S4-M15d: 3 rows, 4 roles, 4 kits), and first-word ticks naming the one holder.
+- RED row: `cargo nextest run --locked -p refugium-view --test create_menu -E 'test(s4_what_mint_makes)'`
+  fails before the build's Build my own branch of the card (with S4-12's setup it shows the
+  preset's title, "Bob, Bob" or "3 kits", not "4 kits"), and passes at the GREEN commit, which
+  closes this line.
+
+## s4-spec-r3-1
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (S1)
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (M1)
+- L498-499 gate item 4 does not say which field of a path is reported when several refuse; say "in the editor's order (keys, decay wait, wait after each deposit, Not before)". Fails closed.
+
+## s4-spec-r3-2
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (M2)
+- L676-679 and L361: "at least 455 days after the current block's time" while the check is 39,321,000 s = 455.1 days: a date 455.05 days out is refused with text that says it is fine; reachable only when Mint is days after step 3 (two unusual conditions). Say "at least 455 days and 2 hours".
+
+## s4-spec-r3-3
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: S3 spec (its GUI wording: W84's epoch move text; coordinator/design/agent-reports/architect-s4-build-choices-14.md Q3)
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (M3)
+- L690-693 W84's "mr's epoch move line above says when": with two Not-before paths mr's single epoch move line (probe P1) names one pair of paths, not necessarily the heir's; text still true, wording only.
+
+## s4-spec-r3-4
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (S1)
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (M4)
+- L285 "or of roles at step 2": roles cannot change at step 2 while step 3's picker is open; the clause is dead.
+
+## s4-spec-r3-5
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (M5)
+- L534 / L550: a Creator whose only path is an Emergency key gets no main-seed block and `creator=creator:<emergency letter>` (probe P2 mints). Undecided whether intended; file the case or add it to gate item 9.
+
+## s4-spec-r3-6
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (plan disposition: design/PLAN_w14s2_s4.md "Deferred minors: disposition")
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (N1)
+- L181-186 the notice says "Removing" for the Executor-only case; covered by I-7's fix, nit if I-7 is declined.
+
+## s4-spec-r4-i1
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (GREEN G4)
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (I-1), folded as the architect's exact fix text (coordinator `agent-reports/architect-s4-r4.md` E1-E4, E8)
+- The `hot_cold_seed` rule covered only "no lock". mr also refuses a wait of at most 2,016 blocks or 15 days, a Multisig with k = 1, and a Decaying multisig with k1 = 1. mr counts a Decaying k1 = 1 path as a quorum only when its decay wait is longer than its opening, and never counts a Not before as soon. The tick labels now say "at once or within about 15 days". RED row: `s4_hot_cold_consent` as amended (the tick names exactly the seeds mr's `--hot-cold-seed` warnings name over rows S4-M03, S4-M03c to S4-M03h and the grid); its GREEN commit closes this line.
+
+## s4-spec-r4-i2
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (GREEN G5)
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (I-2), folded as the architect's exact fix text (coordinator `agent-reports/architect-s4-r4.md` E5-E7)
+- Two refuges equal but for the name (e.g. the Everyday offer pressed twice) reached mr's "shapes 0 and 1 are equal" at Mint. Step 3's gate item 11 now stops them. RED row: `s4_refuges_gate_order` item 11 (the Everyday offer pressed twice; not with slot tables none and classic), with mr row S4-M20; its GREEN commit closes this line.
+
+## s4-spec-r4-i3
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (GREEN G5)
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (I-3, design question), ruled and folded as the architect's exact fix text (coordinator `agent-reports/architect-s4-r4.md` Q3, E5-E7)
+- A Decaying multisig over mr's 4,096-path work limit was refused only at Mint, after n keys were pasted. Step 3's gate item 12 now runs mr-codec's own `cost::path_limit` on each template, keyless. RED row: `s4_refuges_gate_order` item 12 (10 people at the default and 8 needing 8 then 1 refused; 9 at the default not; agreement with `mr create` over n = 2 to 12, every k0 and k1, and two Decaying paths in one refuge), with mr row S4-M21; its GREEN commit closes this line.
+
+## s4-spec-r4-1
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (S1)
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (M-1)
+- S4-8 `role` letters: "in letter order ... main seed's letter followed by their emergency seed's" is ambiguous when the emergency letter sorts first, and silent for a Creator whose only path is an Emergency key. mr's output is identical for B,F and F,B (run). Text: "The letters are the person's main seed's letter (when they have a main seed) followed by their emergency seed's, whatever their order; e.g. `creator=creator:B,F`."
+
+## s4-spec-r4-2
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (M-2)
+- Advanced's "Slot table: classic" on a refuge with no lock is refused by mr ("preset classic needs a lock ... use preset none", exit 1). It fails closed at Mint. Owed: the build hides or disables classic for a refuge with no wait and no Not before, giving that mr text as the reason.
+
+## s4-spec-r4-3
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (M-3)
+- S4-6 gate item 10: ", or remove every emergency key path" cannot fix n = 18 on its own, and "remove a person at step 2" is false advice for an Executor-only person (no seed). Owed: "remove a person who holds a key at step 2".
+
+## s4-spec-r4-4
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (S1)
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (M-4)
+- S4-3's notice "<row title> is now only an executor, so <n> spending path(s) were removed" reads "1 spending path were removed". Fix: "... so <n> spending path(s) <was|were> removed ...", with "was" for n = 1.
+
+## s4-spec-r4-5
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: closed (S1)
+- Owning phase: S4 build
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (N-1)
+- S4-4's name rule ("no control character", "no space at its start or end") does not name the classes. mr refuses Cc (U+0085, run) and accepts NBSP, U+3000, U+200B and U+2028. State Rust `char::is_control` and `str::trim`, which are stricter and never mint a refused name.
+
+## s4-spec-r4-6
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
+- Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (N-2)
+- Mint's refusal "at least 455 days after the current block's time": the floor is 39,321,000 s = 455.1 days, so a date exactly 455 days ahead is refused under that text. Owed: "at least 455.1 days (39,321,000 s)" or "more than 455 days".
+
+## s4-build-spec-ui-8-3
+
+- Tier: S4 build (`design/PLAN_w14s2_s4.md`)
+- Status: closed (G1 GREEN and G9)
+- Owning phase: S4 build
+- Source: `design/SPEC_w14s2_s4_create.md` S4-13 item 1.
+- SPEC_ui §8.3 table row 1's intro is replaced with S4-1's text in the GREEN of plan group G1 (`create_round::create_texts_are_the_specs` reads it), and the pointer line to S4 is added in G9 with the 16 SPEC_ui cites past §8.3's title moved by 2 (plan G1 paragraph). Closed by G9 GREEN.
+
+## s4-build-pin-bump
+
+- Tier: S4 build (`design/PLAN_w14s2_s4.md`)
+- Status: closed (S0 commit; G9 gate green)
+- Owning phase: S4 build
+- Source: `design/SPEC_w14s2_s4_create.md` S4-13 item 2.
+- The mr-codec pin moves to 93643997723a42eff286ae28d7022a8ab4c6cee2 or later (plan step S0); the spec gate is re-run against it in S1 and G9. Closed by the S0 commit once G9's gate is green.
+
+## s4-build-toolkit-manual-none
+
+- Tier: S4 build (`design/PLAN_w14s2_s4.md`)
+- Status: closed (G9 gate green)
+- Owning phase: S4 build
+- Source: `design/SPEC_w14s2_s4_create.md` S4-13 item 3.
+- No toolkit manual change: the build prints no new `mr` or `md-cli` flag or text. The plan gate greps the manual for the W-LOUD line and `--hot-cold-seed`. Closed by G9 GREEN if the grep holds and no `mr`/`md-cli` text changed.
+
+## s4-plan-r1-m1-step-p-stale
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (lapsed: the S4 plan is built; coordinator/design/agent-reports/architect-s4-build-choices-14.md Q3)
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-1.
+- PLAN line 11 and Step P are stale: 19e935e (now on main) already made both the ci.yml and run-decision.sh edits, so Step P has nothing left to do. Fix: drop Step P and its table row, or say it is done.
+
+## s4-plan-r1-m2-s1-proof-command
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (lapsed: the S4 plan is built; coordinator/design/agent-reports/architect-s4-build-choices-14.md Q3)
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-2.
+- S1 (the E1 to E11 spec edits) prints no proof command; only `green` passes `--want-post-edits`. Fix: add to S1 "`scripts/plan-w14s2-s4-check.py --want-post-edits` (with the gate's PLAN, SPEC, COV and FOLLOWUPS) gives 0 failures".
+
+## s4-plan-r1-m3-s1-no-reflow
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (lapsed: the S4 plan is built; coordinator/design/agent-reports/architect-s4-build-choices-14.md Q3)
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-3.
+- A reflow of the spec paragraphs at S1 moves coverage line numbers and fails part 1. Fix: tell the implementer "edit in place, no reflow" (E1 to E11 applied inline give 0 failures).
+
+## s4-plan-r1-m4-new-once-claim
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (lapsed: the S4 plan is built; coordinator/design/agent-reports/architect-s4-build-choices-14.md Q3)
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-4.
+- The plan says the checker proves the E-edit "new present once", but the checker tests only presence, not the count. Fix: count the new text, or say "present".
+
+## s4-plan-r1-m5-red-reason
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (lapsed: the S4 plan is built; coordinator/design/agent-reports/architect-s4-build-choices-14.md Q3)
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-5.
+- `red <group>` checks that all of the group's rows fail, not that they fail for the stated reason (`not implemented`) or that nothing else newly fails. Fix: grep the run log for the panic text per row, and run the workspace suite at RED.
+
+## s4-plan-r1-m6-g1-existing-red
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (lapsed: the S4 plan is built; coordinator/design/agent-reports/architect-s4-build-choices-14.md Q3)
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-6.
+- G1's rewritten existing tests have no printed RED command or expected count (on the unmodified code with the new assertions: view 6 failed; gui 3 failed and 3 passed). Fix: print both commands and counts.
+
+## s4-plan-r1-m7-e11-position
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (lapsed: the S4 plan is built; coordinator/design/agent-reports/architect-s4-build-choices-14.md Q3)
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-7.
+- E11's position in the spec (which text it replaces, or which paragraph it goes after) is not stated. Fix: name the anchor (gate item 9's Creator variant).
+
+## s4-plan-r1-m8-455-current-text
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (lapsed: the S4 plan is built; coordinator/design/agent-reports/architect-s4-build-choices-14.md Q3)
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-8.
+- The row `s4_secondary_date_mint_refusal` lacks the "use the current text until the follow-up is decided" sentence that the plan gives the other parked texts (s4-spec-r3-2, s4-spec-r4-6). Fix: add it to the row.
+
+## s4-plan-r1-m9-pin-bump-closer
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (lapsed: the S4 plan is built; coordinator/design/agent-reports/architect-s4-build-choices-14.md Q3)
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-9.
+- FOLLOWUPS `s4-build-pin-bump` says "Closed by the S0 commit once G9's gate is green"; S0 is not a GREEN and the plan's closing table says S0 then G9. Fix: pick one wording.
+
+## s4-plan-r1-m10-card-mutant
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (lapsed: the S4 plan is built; coordinator/design/agent-reports/architect-s4-build-choices-14.md Q3)
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-10.
+- The `s4_build_my_own_card` mutant ("appends the card to the preset list") cannot be told apart by the row as written. Fix: pin the card count (4) and its position (last).
+
+## s4-plan-r1-m11-key-typed-field
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (lapsed: the S4 plan is built; coordinator/design/agent-reports/architect-s4-build-choices-14.md Q3)
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-11.
+- "with a key typed" (`s4p_key_fields_after_change`) does not say which entry field. Fix: name the field (seat 1's key record).
+
+## s4-plan-r1-m12-e5-leg-fixture
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (lapsed: the S4 plan is built; coordinator/design/agent-reports/architect-s4-build-choices-14.md Q3)
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-12.
+- The E5 advice "pick its letter at step 4" has nothing to pick when L1 and L2 already differ. Fix: make the row's fixture's letters collide, or drop the leg.
+
+## s4-plan-r1-m13-g8-red-stub
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (lapsed: the S4 plan is built; coordinator/design/agent-reports/architect-s4-build-choices-14.md Q3)
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` M-13.
+- G8 RED for the Slint properties does not say how the stub fails (a missing property is a compile error, not a test failure). Fix: RED declares the properties unbound (empty), so each row fails on its assertion.
+
+## s4-plan-r1-n1-gate-pin-var
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (lapsed: the S4 plan is built; coordinator/design/agent-reports/architect-s4-build-choices-14.md Q3)
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` N-1.
+- Gate line 67 assigns an unused `pin`; `grep -q "$rev"` passes on an empty `$rev`. Fix: drop `pin`; fail when `$rev` is empty.
+
+## s4-plan-r1-n2-mutants-part
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (lapsed: the S4 plan is built; coordinator/design/agent-reports/architect-s4-build-choices-14.md Q3)
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` N-2.
+- The plan's implementer protocol names a gate part "mutants"; no such part exists (the numeric mutants are the checker's section 8). Fix: say "part 1 (checker section 8)".
+
+## s4-plan-r1-n3-sets-equal
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (lapsed: the S4 plan is built; coordinator/design/agent-reports/architect-s4-build-choices-14.md Q3)
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` N-3.
+- The plan says the existing-tests "sets are equal"; the checker tests only that each name occurs. Fix: say "each is named", or compare sets.
+
+## s4-plan-r1-n4-round-mutant
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (lapsed: the S4 plan is built; coordinator/design/agent-reports/architect-s4-build-choices-14.md Q3)
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` N-4.
+- `s4_days_encoding`'s mutant text "floor or round instead of ceil (d = 1 gives 4194472)": round gives 4194473 (= ceil) at d = 1; only floor gives 4194472, and d = 91 catches both. Fix: "floor (d = 1 gives 4194472) or round (d = 91 gives 4209660)".
+
+## s4-plan-r1-i5-gate13-wording
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: deferred-minor
+- Owning phase: wording review (mnemonic-refugium `design/WORDING_REVIEW.md` master list)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r1.md` I-5 (architect ruling, erratum S4-E1).
+- The new step 3 gate item 13 text "This card needs <n> seats, and one card holds at most 32: put fewer people on one refuge's spending paths, or remove a person at step 2." is auto-approved (Brian 2026-10-14, wordings deferred) and goes on the master list for the dedicated wording review.
+
+## s4-plan-r2-m1-g5-item13-fixture
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (lapsed: the S4 plan is built; coordinator/design/agent-reports/architect-s4-build-choices-14.md Q3)
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r2.md` M-1.
+- G5 `s4_refuges_gate_order` item 13 legs leave the fixture open (which people sit on the 5-person path, each path's k and wait, refuge 1's waits); the seat count and so the output cannot change. Suggested: "on the 5-person path the first five people in step 2 order (the first four for M22b); every path keeps its Multisig default keys and has no wait; in the two-refuge leg refuge 1's paths have no wait and refuge 2's path 2 has a wait of 4,321 blocks."
+
+## s4-plan-r2-m2-gate13-remedy-paths
+
+- Tier: S4 spec erratum S4-E1 (`design/SPEC_w14s2_s4_create.md` step 3 gate item 13)
+- Status: deferred-minor
+- Owning phase: wording review (with `s4-plan-r1-i5-gate13-wording`, mnemonic-refugium WORDING_REVIEW S4P-W1)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r2.md` M-2.
+- Seats grow with paths per seed, so 33 seats can come from few people on many paths; the remedy names neither fewer paths nor that removing a person may not suffice. Fails closed. Suggested: "...at most 32: put fewer people, or fewer spending paths, on one refuge, or remove a person at step 2."
+
+## s4-plan-r2-n1-gate-target-dir
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md` lines ~39-40)
+- Status: closed (S1)
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r2.md` N-1.
+- A build outside the devShell then the gate inside it share `target/` and recompile (toolchains differ, ~77 s). Suggested: use a separate CARGO_TARGET_DIR for the gate.
+
+## s4-plan-r2-n2-page-intros-step4
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md` line ~401)
+- Status: closed (lapsed: the S4 plan is built; coordinator/design/agent-reports/architect-s4-build-choices-14.md Q3)
+- Owning phase: S4 build (fix inline when met, or the next S4 plan fold)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r2.md` N-2.
+- `s4p_page_intros_and_statuses` header says "step 4 no gate" but its Expect line and group (G5) test nothing about step 4. Drop the phrase or move that leg to G6.
+
+## s4-plan-r3-i1-g3a-singular
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (GREEN G3a)
+- Owning phase: S4 build
+- Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` I-1, folded as its exact fix text (plan line ~242 + gate `run_group`)
+- nextest prints `1 test run:` for the one-row group G3a. RED row: at G3a's RED commit `scripts/plan-w14s2-s4-gate.sh red G3a` prints `ok   RED G3a: 1 rows run, all fail`; its GREEN commit (gate `green` passes G3a) closes this line.
+
+## s4-plan-r3-i2-records-mount
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (GREEN of s4-build-choices13-code: full green gate at its head, ok ci: clippy, RESULT: 0 failure(s))
+- Owning phase: S4 build
+- Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` I-2, folded as its exact fix text (plan line ~107)
+- Mount `support/menu_records.rs` from `create_menu.rs` alone (`#[allow(dead_code)]` + `#[path]` + `mod menu_records;`). Must-decide closed by the fold; the commit adding the records file shows `cargo clippy --locked --workspace --all-targets -- -D warnings` -> `Finished`, and closes this line.
+- Closure (architect s4-build-choices-13 Q2): the mount is unchanged since `590da12`, beside `#[allow(dead_code)] mod support;` (plan text amended to match). The next commit that records a full `green` gate at its head (the GREEN of `s4-build-choices13-code`) closes this line, citing that gate's `ok ci: clippy`.
+
+## s4-plan-r3-i3-mutation-gate
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (cited in the Settled section of coordinator/briefs/whole-diff-w14s2-s4-s2.md: f91d152 hard part caught 70, missed 120; re-runs at the landed head 6e89edcd: refugium-view caught 55, MISSED 4, all graded equivalent in whole-diff-w14s2-s4-s2.md; mr-gui caught 56, MISSED 2; each "unviable 5" is SIGKILLed builds, see coordinator/agent-reports/architect-s4-close.md)
+- Owning phase: S4 build
+- Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` I-3 (design question; resolved by the controller from the standing rule RULES-main "Mutation gate and risk class": the controller runs `coordinator/scripts/mutation-gate.sh` before any review)
+- G9 no longer lists a mutation gate as an implementer step; the controller runs `mutation-gate.sh <worktree> origin/master` on the build head before the whole-diff review. Closed when that run's summary is cited in the review brief's Settled section.
+
+## s4-plan-r3-m1-mr-row-count
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (S1)
+- Owning phase: S4 build (fix inline when met)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` M-1.
+- Stale count: plan 15-16 says `32 mr rows`; gate prints `mr rows 34`. Fix: "34 mr rows".
+
+## s4-plan-r3-m2-changelog-pin
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (S0)
+- Owning phase: S4 build (fix inline when met)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` M-2.
+- `CHANGELOG.md:8` names mr-codec `d954848b`; S0 makes it false. Fix: add to S0 "and `CHANGELOG.md` line 8 (`d954848b` -> `93643997`)".
+
+## s4-plan-r3-m3-red-moves-mod-cite
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (lapsed: the S4 plan is built; coordinator/design/agent-reports/architect-s4-build-choices-14.md Q3)
+- Owning phase: S4 build (fix inline when met)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` M-3.
+- RED commits edit `create/mod.rs` above line 1006, breaking the spec cite `mod.rs:1006 "fn token"` at RED; plan 272-275 re-points only GREEN. Fix: "Each RED or GREEN that moves ...".
+
+## s4-plan-r3-n1-red-no-fail-fast
+
+- Tier: S4 plan (`design/PLAN_w14s2_s4.md`)
+- Status: closed (lapsed: the S4 plan is built; coordinator/design/agent-reports/architect-s4-build-choices-14.md Q3)
+- Owning phase: S4 build (fix inline when met)
+- Source: `design/agent-reports/review-w14s2-s4-plan-r3.md` N-1.
+- Printed RED command (plan 241) lacks `--no-fail-fast`, which the gate has. Add it.
+
+## s4-build-stop1-n1-checker-ok-after-fail
+
+- Tier: S4 plan tooling (`scripts/plan-w14s2-s4-check.py`)
+- Status: closed (lapsed: the S4 plan is built; coordinator/design/agent-reports/architect-s4-build-choices-14.md Q3)
+- Owning phase: S4 build (fix inline when met)
+- Source: `coordinator/design/agent-reports/architect-s4-build-stop-1.md` Nit.
+- The checker prints its "8 existing tests named" ok line even after that check fails; the overall RESULT still fails. Print ok only on pass.
+
+## s4-build-choices1-q2-later-row-pair
+
+- Tier: S4 spec/plan (S4-3 item 6; plan row `s4_people_gate_order`)
+- Status: closed (G2b)
+- Owning phase: S4 build (next round, before G3c continues)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-1.md` Q2, folded as its exact Edits 1-2
+- Gate item 6's duplicate pair is found by its later row (first row whose title case-insensitively matches an earlier one, with the lowest such earlier row). RED row: the new `s4_people_gate_order` leg (Alice, Bob, bob, alice -> names "Bob" and "bob", notice under "bob" only) fails at 35b7ede; the GREEN commit changing `people.rs` `duplicate()` closes this line.
+
+## s4-build-choices2-code
+
+- Tier: S4 spec/plan (S4-5 number fields, summaries, Decaying `<w1>`; S4-3 picker; plan G3b/G3c rows)
+- Status: closed (GREEN G3b2)
+- Owning phase: S4 build (next round, before G4)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-2.md` Q1, Q4, Q5, folded as its exact Edits 1-10
+- Q1 comma parse ("1,5" days is silently 15 today), Q4 Decaying summary with a refused path/decay wait, Q5 opening the picker in another refuge acts as the open picker's Cancel and re-opening the same refuge keeps ticks. RED legs (Edits 6, 7, 9) seen failing at c318d33's code; plant-proved legs (Edits 8, 10) shown failing with the named fault planted. The GREEN commit fixing the code closes this line.
+
+## s4-build-choices3-code
+
+- Tier: S4 spec/plan (S4-4 offers, picker/editor on refuge removal; plan G3c/G5 rows)
+- Status: closed (GREEN G5)
+- Owning phase: S4 build (next round, before G4)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-3.md` Q2, Q4, Q5, folded as its exact Edits 1-5
+- Q5: pressing an M2/M3 offer while a picker is open first does that picker's Cancel (code: `offer_press`). Owed legs: Edit 3 (removing a refuge closes its picker/editor), Edit 4 (offer press cancels the open picker), Edit 5 (Warnings part position, G5). Each leg is seen failing on unmodified code, or, where the code already behaves, shown failing with the named fault planted. The commit making the last of them GREEN closes this line.
+
+## s4-build-choices4-code
+
+- Tier: S4 spec/plan (gate item 12 oracle, G5 rows, S4-8 slots on level switch, Warning B text)
+- Status: closed (GREEN G5)
+- Owning phase: S4 build (round h, G5)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-4.md` Q1-Q3, folded as its exact Edits 1-15 (98954cc)
+- Owed: regenerate `crates/refugium-view/tests/support/menu_records.rs` from `records --emit` (105 entries, j = 0 to 14); merge the `s4_refuges_gate_limits` legs into `s4_refuges_gate_order` as a helper; fix the `mr_too_many` oracle (one key record per seat; any other refusal than the path line or the two later refusals fails the row) and add the two-Decaying-multisig and Not before legs (working code: `/scratch/cache/arch-s4-choices4/oracle-legs.diff`, drop its `arch4_probe*` tests); Q3.2 Advanced->Guided resets every refuge's Slots to none as a step 3 change; Q3.9 Warning B "1 day" at d = 1; RED legs for plan Edits 2, 3, 4; re-point spec l.640 cite `mod.rs:1926` to the current `fn token` line. Closed by the GREEN commit that makes the static gate `RESULT: 0 failure(s)` with these legs green. Closed at GREEN G5 with one part open: the Q3.2 leg's "clears a Minted card" assertion cannot be seen while a Build my own model has no seats to key (`seat_count` is 0 for it), so `s4_shapes_file` asserts the Slot table reset only; the code does call `changed(true)`. Asserting it is reported to the architect (build report, round h).
+
+## s4-build-choices5-code
+
+- Tier: S4 spec/plan (S4-6 item placement, step 3 notices, Minted card on level switch; plan G3b/G5/G7 rows)
+- Status: closed (GREEN G7)
+- Owning phase: S4 build (next round, G6)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-5.md` Q1-Q3, folded as its exact Edits 1-7
+- Owed: `set_refuge_classic` calls `plane_changed()` (RED leg, Edit 5; seen failing at 2603d3f); a model call giving each gate item's place (RED leg, Edit 4); the G7 leg of Edit 2 (proved by its two mutants), which also closes the open part of `s4-build-choices4-code`; the `checks.rs` doc comment above `GATE_HEIGHT` describes the height (Nit). Closed by the GREEN commit that makes the last of these legs green.
+
+## s4-build-choices6-code
+
+- Tier: S4 spec/plan (S4-6 item 1 placement, S4-7 cleared-keys notice; plan G5/G7 rows)
+- Status: closed (GREEN fix)
+- Owning phase: S4 build (next round, G7)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-6.md` Q1-Q2, folded as its exact Edits 1-5
+- Owed: `sync_menu_seats` drops seats no longer on the card from the notice and clears the notice when none is left (RED leg, Edit 4; seen failing at f110193); the item 1 leg of Edit 2 (proved by its mutant); the `at_top` doc comment says item 1 shows only in the bar (Nit). Closed by the GREEN commit that makes the last of these legs green.
+
+## s4-build-choices7-code
+
+- Tier: S4 spec/plan (S4-7 result clearing, S4-9 pre-call refusal and W84; plan G7 rows)
+- Status: closed (GREEN legs)
+- Owning phase: S4 build (next round, before G8)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-7.md` Q1-Q2, folded as its exact Edits 1-8
+- Owed (tests only; no production code): the W84 leg of Edit 6 with its mutant seen failing; in `s4p_mr_warnings_shown` the assert comparing `menu::mint::warnings` with the card removed and the W-LOUD prefix check replaced by S4-M16's full line, once (Edit 7), with the "drops mr warnings" mutant seen failing. Closed by the commit that makes both legs green.
+
+## s4-build-choices8-code
+
+- Tier: S4 plan G3b and G8 rows; refugium-view constants
+- Status: closed (GREEN G8)
+- Owning phase: S4 build (round l or next; before GREEN of the people page)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-8.md` Q1, folded as its exact Edits 1-5
+- Owed: production code `menu::BMO_PEOPLE_INSTRUCTION`, `menu::ROLES_LABEL`, `menu::ADD_PERSON` with Edit 1's leg (RED E0425, then GREEN, its mutant seen failing); the stub `CreateBridge.tick-role(int, int, bool)`; `s4p_people_on_screen` and `s4_editor_on_screen` rewritten and `s4_plane_on_screen`'s "Remove refuge" replaced by its spoken name, as Edit 2, each RED seen at the line Edit 2 gives; `all_shown` refusing an empty text. Closed by the commit that makes Edit 1's leg green and, for the gui rows, by GREEN G8.
+
+## s4-build-choices9-code
+
+- Tier: S4 plan G8 rows; refugium-view doc comment; mr-gui people and seeds pages
+- Status: closed (GREEN G8 Mint page; clippy exit 0)
+- Owning phase: S4 build (round m or next; before GREEN G8)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-9.md` Q1-Q2, folded as its exact Edits 1-5
+- Owed: `cargo clippy --locked --workspace --all-targets -- -D warnings` seen exiting 0 (at bfb7971 it failed, `missing documentation for a constant` at menu/mod.rs:65; round m's d9b4c4b moved `BMO_INTRO_2`'s doc comment back); `s4p_people_on_screen` given Edit 1's page legs with its five mutants seen failing; `s4p_seeds_on_screen` rewritten as Edit 2 (RED seen at the line Edit 2 gives, then GREEN with the seeds page, its four mutants seen failing); the seed pills drawn as `Pill`s labelled with the letter alone, `spoken` empty, the refusal as `reason`. Closed by GREEN G8.
+
+## s4-build-choices11-code
+
+- Tier: S4 plan G8 rows; mr-gui plane page
+- Status: closed (GREEN G8 out-of-range arms; clippy exit 0)
+- Owning phase: S4 build (round o or next; before GREEN G8)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-11.md` Q1-Q2, folded as its exact Edits 1-7
+- Owed: `sync_bands` in place of the fresh `bands` model per redraw, with the plan's focus legs in `s4_plane_on_screen` and `s4_editor_on_screen` (RED "1" for "12", then GREEN, two mutants seen failing); the picker's "About <type>" buttons and their leg (RED `the screen does not show "About Primary heir"`, three mutants); `CrEdPart.field-label` with "Not before (date)" under Date (UTC) and its leg; the step 3 callbacks' coded ints outside their range changing nothing (`set-path-keys`, `set-path-unit`, `set-path-field`, `set-nb-mode`; unreachable from the page, so no row). Closed by GREEN G8.
+
+## s4-build-choices11-a11y
+
+- Tier: mr-gui plane page, spoken names
+- Status: closed (GREEN, S4 close build, design/FIX_w14s2_s4_close.md)
+- Owning phase: S4 close build (one small refugium-wallet PR before S4 closes; coordinator/agent-reports/architect-s4-close.md Q2)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-11.md` Q2
+- Owed: Tab reaches each path row's "Edit" and "Remove" and each Keys stepper's buttons by a name that does not say which path or which stepper: two refuges' paths read "Edit", "Remove" alike, and a Decaying multisig's two steppers both read "Fewer keys", "More keys". Proposal to rule then: spoken "Edit spending path <j> of <refuge name>" and "Remove spending path <j> of <refuge name>" (S4-6 item 8's phrasing), and "Fewer keys at first" / "More keys after the wait" on a Decaying multisig.
+- Ruled (architect-s4-close Q4): spoken "Edit spending path <j> of <refuge name>" and "Remove spending path <j> of <refuge name>" (create.slint:1429, :1434); a Decaying multisig's steppers "Fewer keys at first" / "More keys at first" and "Fewer keys after the wait" / "More keys after the wait" (create.slint:1274, :1287; a Multisig keeps "Fewer keys" / "More keys"). An accessibility row finds each by that name, seen failing before the change; the words go to WORDING_REVIEW per Brian 2026-10-14. Closed by its GREEN commit.
+
+## s4-build-choices12-code
+
+- Tier: S4 plan G7 row `s4_minted_who_can_spend`; refugium-view `CreateModel::step5`
+- Status: closed (GREEN s4_minted_who_can_spend kit titles; mutants seen failing)
+- Owning phase: S4 build (round p or next; before G9's green gate)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-12.md` Q1, folded as its exact Edits 1-2
+- Owed: Build my own's step 6 kit cards titled from step 2's people by role token, not from the preset's rows, with the plan leg in `s4_minted_who_can_spend` (RED `["Creator's kit", "Kit", "Kit"]`, then GREEN, one mutant seen failing). Closed by its GREEN commit.
+
+## s4-build-choices13-code
+
+- Tier: S4 plan G8 row `s4_editor_on_screen`; mr-gui `MenuPicker`
+- Status: closed (GREEN s4_editor_on_screen About text body face and place; two mutants seen failing)
+- Owning phase: S4 build (round r or next; its GREEN re-runs the full green gate)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-13.md` Q1, folded as its exact Edits 1-4
+- Owed: the picker's info text in the body role (IBM Plex Sans 15 px, not `SelectableText`'s Plex Mono 14 px default) and drawn above every disabled pill's reason, with the plan leg in `s4_editor_on_screen` (RED `(Some("IBM Plex Mono"), Some(14.0))`, then GREEN, two mutants seen failing). Closed by its GREEN commit.
+
+## s4-build-choices14-owning-phase
+
+- Tier: FOLLOWUPS bookkeeping (the S4 build's deferred minors)
+- Status: closed (re-homed by the Appendix A of coordinator/agent-reports/architect-s4-close.md)
+- Owning phase: S4 close: the controller, in the commit that closes `s4-plan-r3-i3-mutation-gate`
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-14.md` Q3
+- Owed: 46 deferred-minor lines still name "S4 build" as their owning phase, a phase that ends at that commit. Re-home each one in that commit. (1) The 24 `s4-spec-*` lines follow the plan's "Deferred minors: disposition". `s4-spec-r2-n3-creator-heir-tests`, `-r1-m3-no-path-notice-n0`, `-r1-m8-decay-wait-counts`, `-r1-n7-decay-wait-format` and `s4-spec-r3-6` become `closed (plan disposition)`. `s4-spec-r1-m1-same-utc-day` (E1 applied; its 455-day half is with `s4-spec-r3-2`) and `-r1-m4-pill-and-field-undecided` (pill half closed) move to the owning phase "next S4 spec fold". So do 16 of the 17 parked lines; the 17th, `s4-spec-r3-3`, goes to "S3 wording". (2) The 21 `s4-plan-r*` lines and `s4-build-stop1-n1-checker-ok-after-fail` each name a defect in the S4 plan, its gate script or its checker, which no later phase runs. Each becomes `closed (lapsed: the S4 plan is built)`.
+
+
+## s4-wd-s1-m1-kit-titles-two-roles
+
+- Tier: S4 build (Build my own, step 6 kit cards)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase (its spec words the kit titles of a person with several roles; coordinator/agent-reports/architect-s4-close.md Q3)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s1.md` M-1.
+- Step 6 kit cards of a person with two roles are all titled "<name>'s kit" (two "Bob's kit" in bmo_multi_roles); they differ only in their role line, and the count lines list seat names that contain ", key 1"/", key 2", so a comma-joined list reads ambiguously. Labels only; fails closed.
+
+## s4-wd-s1-m1-kit-notes-disclosure
+
+- Tier: S4 build (Build my own, step 6 kit cards)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's build (with the kit titles; coordinator/agent-reports/architect-s4-close.md Q3)
+- Source: `agent-reports/grade-fix-two-role-kit-lines.md` section 2 (Minor), under M-1.
+- The two kit cards of one person with two roles share one notes disclosure (`Disclosure::KitNotes(token)` is keyed by the person's token): opening one card's notes opens the other's. Fix: key `Disclosure::KitNotes` by the card's index or its header label. Fails closed.
+
+## s4-wd-s1-n1-stale-pin-comment
+
+- Tier: S4 build (`Cargo.toml`)
+- Status: closed (GREEN, S4 close build, design/FIX_w14s2_s4_close.md)
+- Owning phase: S4 close build (one small refugium-wallet PR before S4 closes; coordinator/agent-reports/architect-s4-close.md Q2)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s1.md` N-1.
+- The comments above the mr-codec pin and the miniscript patch still say mnemonic-refugium master d954848b (PR 146) though the rev is now 93643997 (the patch rev ff4732e5 matches mr at 93643997). Update the comment text. Also Cargo.toml:49 ends on the fragment "Upstream master" before "Kept by decision": finish or drop it. Closed by its commit.
+
+## s4-build-r2-m1-gate-fn-name
+
+- Tier: S4 build (refugium-view Create model)
+- Status: closed (GREEN, S4 close build, design/FIX_w14s2_s4_close.md)
+- Owning phase: S4 close build (one small refugium-wallet PR before S4 closes; coordinator/agent-reports/architect-s4-close.md Q2)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-r2.md` M-1
+- Owed: `date_refusal_gate` returns the whole step 3 gate's reason, not only a date refusal; rename it `step3_gate_off` (mod.rs:2775, 2846, 2952, 2975 at 5b2a3c9c) so its name says what it checks. Closed by its commit.
+
+## s4-build-r2-m2-secondary-heir-crossing-row
+
+- Tier: S4 build (refugium-view Create model tests)
+- Status: closed (GREEN, S4 close build, design/FIX_w14s2_s4_close.md)
+- Owning phase: S4 close build (one small refugium-wallet PR before S4 closes; coordinator/agent-reports/architect-s4-close.md Q2)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-r2.md` M-2
+- Owed: no row moves the clock past a Secondary heir's earliest allowed date with step 4 or 5 open and reads Mint's and the path line's reason (the S4-6 Secondary heir date text); `rv_refused_lock_dropped` covers only a Multisig Not before date. A refugium-view row: the model's `set_now` moves the clock (no mr-gui seam), a second assert block in `rv_refused_lock_dropped` (create_menu.rs:3916) with `PathKind::SecondaryHeir`, seen failing with its branch of `nb_refusal` mutated. Minor by the likelihood test (U9 at run.rs:110 still refuses at Mint); built here because it is the same family and S4-owned. Closed by its GREEN commit.
+
+## s4-build-choices15-refresh-clock-row
+
+- Tier: S4 build (mr-gui Create `refresh` and `start_mint`)
+- Status: closed (GREEN, S4 close build, design/FIX_w14s2_s4_close.md)
+- Owning phase: S4 close build (one small refugium-wallet PR before S4 closes; coordinator/agent-reports/architect-s4-close.md Q2)
+- Source: `coordinator/design/agent-reports/architect-s4-build-choices-15.md` Q3; `design/agent-reports/whole-diff-w14s2-s4-r2.md` I-1
+- Owed: the same seam must also cover `start_mint`, which calls `model.set_now(SystemClock.now())` before Mint is judged (r2 I-1: without it, a window left idle across 00:00 UTC at step 5 mints a Not before date that is already today, so its lock opens at once); its row deletes that call as its mutant. And no row shows that mr-gui's Create `refresh` passes the wall clock to the model (`ctl.model.set_now(SystemClock.now())`): `create_round` reads `SystemClock` itself, so its harness cannot move the clock. The seam: `create_round`'s install takes a `refugium_node::node::Clock`, as `shell::install` takes a `MonotonicClock`; then a `create_round_behaviour` row moves that clock past a Not before date with step 5 open and reads Mint's reason (S4-9 "Step 3's gate at steps 4 and 5"), with the `set_now` call deleted as its mutant. Without the call, a session that crosses 00:00 UTC judges dates against the day the model was made. A date entered as tomorrow is then not refused once it is today, but its `after()` still derives, so no lock is dropped.
+- Grade: Important for its `start_mint` half (architect-s4-close Q2): that call is the whole fix of r2 I-1, a wrong result (a lock already open at Mint), and no row or generated mutant sees it (cargo-mutants makes no mutant at create_round.rs:584 or :1543; with :584 deleted, the mr-gui suite still passes, see the report). The `refresh` half alone stays Minor (choices-15 Q3) and rides the same seam.
+- Seam (replaces "install takes a Clock"): `CreateHandle::set_clock(Arc<dyn Clock>)` beside `set_api` (create_round.rs:83), defaulting to `SystemClock`, read by `start_mint`, `refresh` and the `run_mint` call (now :584, :1543, :619); no caller of `install` changes. Two `mr-gui` rows, each seen failing with its own call deleted: (a) Not before tomorrow at step 3, step 5 open, the test clock moved a day with no redraw, Mint pressed: Mint refuses with step 3's reason; (b) the same with a redraw and no press: the screen shows that reason. Closed by its GREEN commit.
+
+## s4-build-s2-1
+
+- Tier: S4 build (refugium-view Create model)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's spec (a Create-menu behaviour line; coordinator/agent-reports/architect-s4-close.md Q3)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-1
+- Owed: Back from step 4 stays enabled-by-rule when a date Not before has gone by (mod.rs:2667); no spec line decides it. Test `s2_back_from_step_four_when_a_date_has_gone_by` pins today's behaviour.
+
+## s4-build-s2-2
+
+- Tier: S4 build (refugium-view Create model)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's spec (a Create-menu behaviour line; coordinator/agent-reports/architect-s4-close.md Q3)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-2
+- Owed: setters called with an unchanged value keep a Minted card; no spec line decides it. Test `s2_unchanged_setters_keep_minted_card` pins today's behaviour.
+
+## s4-build-s2-3
+
+- Tier: S4 build (refugium-view Create model)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's spec (a Create-menu behaviour line; coordinator/agent-reports/architect-s4-close.md Q3)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-3
+- Owed: choosing the same preset again keeps the keys; no spec line decides it. A test in `create_round.rs` pins today's behaviour.
+
+## s4-build-s2-4
+
+- Tier: S4 build (refugium-view Create model)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's spec (a Create-menu behaviour line; coordinator/agent-reports/architect-s4-close.md Q3)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-4
+- Owed: picker sanitising (`picker_add_reason`, `remove_path`) has no spec line. Test `s2_picker_sanitising_reason_and_editor` pins today's behaviour.
+
+## s4-build-s2-5
+
+- Tier: S4 build (refugium-view Create model)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's spec (a Create-menu behaviour line; coordinator/agent-reports/architect-s4-close.md Q3)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-5
+- Owed: `template_text` numbering in a second refuge has no spec line. (Test `s2_second_refuge_rows_numbers_and_templates`, create_menu.rs:4018, pins today's behaviour; `template_text` has no caller in crates/*/src.)
+
+## s4-build-s2-6
+
+- Tier: S4 build (refugium-view Create model)
+- Status: closed (GREEN, S4 close build, design/FIX_w14s2_s4_close.md)
+- Owning phase: S4 close build (one small refugium-wallet PR before S4 closes; coordinator/agent-reports/architect-s4-close.md Q2)
+- Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` N-1
+- Owed: bound `Plane::default_name`'s `find` loop (plane.rs:54); the mutant deleting its `!` is caught only by a hang (TIMEOUT). Fix: take `MAX_REFUGES + 1` candidates before `find` (at most `MAX_REFUGES` names are taken, so one is always free and behaviour is unchanged); the existing "Vault 2" rows (create_menu.rs:520, 1637) then fail the `!` mutant fast. Closed by its commit, with that mutant seen failing.
+
+## s4-mut-gui-focus-survivors
+
+- Tier: S4 build (mr-gui Create, advisory mutation survivors)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's build (the next mr-gui Create build; RULES-main-detail advisory survivors; coordinator/agent-reports/architect-s4-close.md)
+- Source: `coordinator/agent-reports/grade-gui-survivors-d73cde0.md`; re-run /scratch/cache/mutation-gate/w14s2-s4-build-6e89edcd-gui
+- Owed: rows that kill create_round.rs 1294:27, 1294:37, 1294:45 (`sync_bands`) and 1331:62 (`sync_people`); each changes only which nested model keeps the widget (identity and focus), not a shown value. At 6e89edcd 1331:62 is MISSED and the three 1294 mutants are "unviable" only because their builds were SIGKILLed, so none is killed. 852:17 (`kind: 0` = Default) is equivalent.
+
+## s4-close-c11-wording-review
+
+- Tier: S4 close (wording list, mnemonic-refugium)
+- Status: open
+- Owning phase: S4 close build (landing)
+- Source: design/FIX_w14s2_s4_close.md item 7 (c11); author report M-A; coordinator routing
+- Owed: add the six c11 spoken names to mnemonic-refugium design/WORDING_REVIEW.md as S4C-W1..S4C-W6 under the S4 section (auto-approved, Brian 2026-10-14): "Edit spending path <j> of <refuge name>", "Remove spending path <j> of <refuge name>", "Fewer keys at first", "More keys at first", "Fewer keys after the wait", "More keys after the wait".
+
+## s4-close-fix-r1-n1
+
+- Tier: S4 close FIX review r1 (nit)
+- Status: deferred-minor
+- Owning phase: Preset multi-role phase
+- Source: `coordinator/agent-reports/review-fix-s4-close-r1.md` N-1
+- Owed: FIX L998 and L1000 define "RED tree" / "Proof tree" twice in a row; drop L998's copy.
+
+## s4-close-fix-r1-n2
+
+- Tier: S4 close FIX review r1 (nit)
+- Status: deferred-minor
+- Owning phase: Preset multi-role phase
+- Source: `coordinator/agent-reports/review-fix-s4-close-r1.md` N-2
+- Owed: design/PLAN_w14s2_s4.md:637-638 ("the path rows' "Edit" and "Remove" have no spoken name") becomes historical; a plan, so no edit needed, but no pointer says so.
+
+## s4-close-fix-r1-n3
+
+- Tier: S4 close FIX review r1 (nit)
+- Status: deferred-minor
+- Owning phase: Preset multi-role phase
+- Source: `coordinator/agent-reports/review-fix-s4-close-r1.md` N-3
+- Owed: refugium-view create/mod.rs:2709 "R-7: step 5's Save is step 4's ..." is in `q` terms (Guided 5 or Build my own 6) next to the code the FIX re-keys; the FIX re-words the mr-gui and Slint comments but not this one.
+
+## s4-close-fix-r1-n4
+
+- Tier: S4 close FIX review r1 (nit)
+- Status: deferred-minor
+- Owning phase: Preset multi-role phase
+- Source: `coordinator/agent-reports/review-fix-s4-close-r1.md` N-4
+- Owed: two refuges with the same name (refused by step 3's gate, but on screen while typing) give two identical "Edit spending path 1 of <name>" names; the same as today's "Remove <name>" (author N-4 territory), so wording-level only.
+
+## s4-close-fix-r1-n5
+
+- Tier: S4 close FIX review r1 (nit)
+- Status: deferred-minor
+- Owning phase: Preset multi-role phase
+- Source: `coordinator/agent-reports/review-fix-s4-close-r1.md` N-5
+- Owed: row (b) `s4c_redraw_reads_the_clock` reads the bridge property `mint_reason`, not the shown bar text, against the FOLLOWUPS ruling "the screen shows that reason"; P1543 still makes it fail, so it guards what it must.
+
+## s4-bmo-path-line-call
+
+- Tier: S4 close (mr-gui Create, Build my own step 4)
+- Status: closed (GREEN, S4 close build, design/FIX_w14s2_s4_close.md)
+- Owning phase: S4 close build (fix/w14s2-s4-close, beside item 8)
+- Source: coordinator `agent-reports/walk-mrgui-2of3-heirs-emergency.md` Round 2 R4 (shots 101-105); `coordinator/agent-reports/architect-walk-2of3-r2.md` Q1
+- Owed: create_round.rs@ebe9f81f:358 starts the path line call only when internal step 3 opens (`n == 3`), so Build my own's seat step (internal step 4) never calls and shows "The path for each seat's key shows once your node is synced (Node: Synced)." with the node Synced (S4 L375 "step 4's keyless path call", L562-571; SPEC_ui L4657). Fix: make `CreateModel::seat_step` pub and test `n == c.borrow().model.seat_step()`. RED row `s4_close_bmo_seat_step_path_line` in crates/mr-gui/tests/create_menu_behaviour.rs (text in the architect report), seen failing on ebe9f81f. Closed by its GREEN commit.
+
+## s4-picker-reason-lines
+
+- Tier: S4 follow-up (mr-gui Create, Build my own path picker)
+- Status: deferred-minor
+- Owning phase: the Preset multi-role phase's build (the next mr-gui Create build)
+- Source: coordinator `agent-reports/walk-mrgui-2of3-heirs-emergency.md` N-2 and M-1 (shots 23-oneheir.png, 44.png); `coordinator/agent-reports/architect-walk-2of3.md` Q3, Q4
+- Owed: the type pills' disabled reasons stand under the pills with no pill named, and Primary and Secondary heir print one line twice (create_round.rs@ebe9f81f:977-990), so "Tick at least two people." (Decaying multisig) reads as the Multisig's hint. Spec erratum, S4 L290-291: old "and a disabled pill shows its reason under the pills, spoken as its description." new "and the disabled pills' reasons stand under the pills, one line per distinct reason, in pill order: \"<the names of the pills it disables, joined by ', ' with ' and ' before the last>: <reason>\". Each pill's spoken description stays its reason alone."; and the heir pills' none-or-several reason (S4 L294, mod.rs:1247) "For one heir: tick one person." becomes "Tick one person, an heir." (PROVISIONAL wording, WORDING_REVIEW). Row: one heir ticked shows exactly "Decaying multisig: Tick at least two people." and "Emergency key: For you alone: tick only <creator>.", and none ticked shows "Primary heir and Secondary heir: Tick one person, an heir." once.
+
+## s4-close-wd-m1
+
+- Tier: S4 follow-up (mr-gui Create)
+- Status: deferred-minor
+- Owning phase: Preset multi-role phase
+- Source: coordinator `agent-reports/review-s4-close-wd.md` M-1 (rw#73 head f1da4f89)
+- Owed: GAP, Minor under the likelihood test. The mutant starts a path call after every successful open_step (and when a seat-step open is refused), not only at the seat step. Observable effect: a redundant off-thread codec call that rewrites `model.path` with the same-input result (`paths_running` feeds only the node on_change gate); no wrong card, binding or text reaches the holder, which is why no screen test sees it. Fix: a counting `CreateApi` via `set_api` (round_screens.rs:8739 shows the seam); assert the path-request count is 0 after opening BMO steps 1, 2, 3, 5, 6 and 1 after step 4 (Guided: step 3 only).
+
+## s4-close-wd-m2
+
+- Tier: S4 follow-up (mr-gui Create)
+- Status: deferred-minor
+- Owning phase: Preset multi-role phase
+- Source: coordinator `agent-reports/review-s4-close-wd.md` M-2 (rw#73 head f1da4f89)
+- Owed: start_mint clones `ctl.clock` into the worker (create_round.rs:611-616, used at :632), but no test moves the clock between the Mint press and the worker's read, so `&SystemClock` there survives. Production uses SystemClock, so no effect today; the FIX's "read at :619" claim is only half-proved. Fix: a clock whose `now()` changes after its first read, asserting what the worker derives from it; or narrow the claim.
+
+## s4-close-wd-m3
+
+- Tier: S4 follow-up (mr-gui Create)
+- Status: deferred-minor
+- Owning phase: Preset multi-role phase
+- Source: coordinator `agent-reports/review-s4-close-wd.md` M-3 (rw#73 head f1da4f89)
+- Owed: Edit/Remove spoken names use the live refuge name; two refuges briefly named alike while typing (NAME_DUPLICATE is a refusal, not a typing block) give two buttons with one spoken name until fixed. Self-heals; file as a follow-up if wanted.
+
+## s4-close-wd-n1
+
+- Tier: S4 follow-up (mr-gui Create)
+- Status: deferred-minor
+- Owning phase: Preset multi-role phase
+- Source: coordinator `agent-reports/review-s4-close-wd.md` N-1 (rw#73 head f1da4f89)
+- Owed: The `.last()` pick of the bar's Mint/Save button relies on tree order (body Save at create.slint:1809, bar at :2240); holds, and mutant B proves the rows are not vacuous.
+
+## s5-spec-ui-pointer
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: owed-to-build
+- Owning phase: S5 build
+- Source: design/SPEC_w14s2_s5_seeds.md §S5-13 item 1
+- Owed: SPEC_ui §8.3 gets "Step 4 of the Build my own entry is specified in design/SPEC_w14s2_s5_seeds.md."
+
+## s5-spec-manual-pages
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: owed-to-build
+- Owning phase: S5 build
+- Source: design/SPEC_w14s2_s5_seeds.md §S5-13 item 2
+- Owed: toolkit manual: the signer line with its Coldcard EDGE firmware text (walk Q13: "Use a signer that can load this wallet's descriptor. For a Coldcard, that means EDGE firmware (6.6.1X or later on a Mk4 or Mk5, 6.6.1QX or later on a Q).") and a "Making a lettered seed" page (word 1 by 7 flips, 22 draws or W60's dice rule or coins, word 24 by 3 flips among `mnemonic final-word`'s 8).
+
+## s5-spec-secret-hardening
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5
+- Source: design/SPEC_w14s2_s5_seeds.md §S5-13 item 3
+- Owed: seed files stay on the GUI machine after step 4 and `cat > file` input may be kept by the terminal; reproduction: run §S5-6's commands, then `ls seed-*.txt`.
+
+## s5-spec-letter-a
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5
+- Source: design/SPEC_w14s2_s5_seeds.md §S5-13 item 4
+- Owed: when roots come, decide whether letter defaults start at B (the W-14 note's "ordinary seeds skip A").
+
+## s5-spec-architect-folds
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5
+- Source: design/SPEC_w14s2_s5_seeds.md §S5-13 item 5; coordinator agent-reports/s5-architect.md
+- Owed: fold the architect's changes into the staging file (S5 goal, U2, U5) and the walk ledger (W16, W47, W48, W57); amend the fact-check's BitBox02 row; mr Minor: policy.rs's ">15 keys" line says BitBox02 takes 20, true only for its policies path.
+
+## s5-spec-r1-m1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r1.md M-1 (fix text there)
+- Owed: §S5-12's "Existing tests that change" leaves out refugium-view `create_menu::s4_what_mint_makes` (tests/create_menu.rs:3482); add the row "§S5-3: Bob's Co-signer seed and Heir seed (two letters), 4 seats' seeds, 4 first-word ticks, `mr_full` with four words".
+
+## s5-spec-r1-m2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r1.md M-2 (fix text there)
+- Owed: §S5-3 (two-role person with one seat-holding role lists that one seed under both roles): cite mr's refusal "role cosigner1=heir lists no seed: its letters are mandatory" as the reason, in place of "as today".
+
+## s5-spec-r1-m3
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r1.md M-3 (fix text there)
+- Owed: Row S5-C08's title says "the record mr takes" but no row passes a printed-command record to `mr create`; add an mr-row that takes `--keys` from the record command, or retitle the row.
+
+## s5-spec-r1-m5
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r1.md M-5 (fix text there)
+- Owed: scripts/s5-spec-gate.sh has no coordinator catalog row; add one in the same commit as the script (RULES: a new or changed script updates its catalog row).
+
+## s5-spec-r1-n1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r1.md N-1 (fix text there)
+- Owed: `.github/workflows/ci.yml` (lines 89, 127) is edited by the S5 change; the PR description must say so (RULES "Builds and tests").
+
+## s5-spec-r2-m1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r2.md M-1 (fix text there)
+- Owed: a stale letter file after a letter swap can feed another seed's record if the holder skips the make step; optional fix appends to the §S5-6 Values paragraph "The folder holds one file per letter; when a letter changes, delete the old file before making the seed again."
+
+## s5-spec-r3-i1-owed-to-build
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: owed-to-build
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md I-1 (folded 07bec64)
+- Owed: RED rows S5-C10 (21-word file -> no record, exit 1) and the word-count remedies are built and tested in s5_record_command; closed by its GREEN commit.
+
+## s5-spec-r3-i2-owed-to-build
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: owed-to-build
+- Owning phase: S5 build
+- Source: design/agent-reports/s5-r3-architect.md I-2 (folded 07bec64)
+- Owed: the page's mnemonic >= 0.106.0 line and `mnemonic --version` (row S5-C00) and the 'not found' line are built and tested; closed by its GREEN commit.
+
+## s5-spec-r3-i3-owed-to-build
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: owed-to-build
+- Owning phase: S5 build
+- Source: design/agent-reports/s5-r3-architect.md I-3 (folded 07bec64)
+- Owed: erratum S5-E8: a lone seed keeps its letter and key field on a kind change; s5_role_seeds RED cases (Dave G kept vs B/cleared; one seed -> two) built; closed by its GREEN commit.
+
+## s5-spec-r3-m1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md M-1 (fix text there)
+- Owed: one seat per (seed, refuge) vs S4-8.
+
+## s5-spec-r3-m2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md M-2 (fix text there)
+- Owed: 'seats already ascending' false across refuges.
+
+## s5-spec-r3-m3
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md M-3 (fix text there)
+- Owed: record remedy names wrong cause when run in another folder.
+
+## s5-spec-r3-m4
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md M-4 (fix text there)
+- Owed: testnet/regtest record rows untested.
+
+## s5-spec-r3-m5
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md M-5 (fix text there)
+- Owed: step 1 points to an unbuilt, unnamed manual page.
+
+## s5-spec-r3-m6
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md M-6 (fix text there)
+- Owed: S5-12 omits s4_hot_cold_consent / S4-M15 / S4-M03 re-derivation.
+
+## s5-spec-r3-m7
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md M-7 (fix text there)
+- Owed: record command's stderr note may be pasted (from fold 8792171).
+
+## s5-spec-r3-n1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md N-1 (fix text there)
+- Owed: status line 3 still says draft 1.
+
+## s5-spec-r3-n2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-spec-r3.md N-2 (fix text there)
+- Owed: 16-key multi rule has no row.
+
+## s5-plan-r1-m1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-1 (fix text there)
+- Owed: S1's kind rule (first path's kind) contradicts S5-3 for a Heir-only person on a Multisig; the plan never says G1 replaces it, so the S1 helper choice follows a dropped rule.
+
+## s5-plan-r1-m2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-2 (fix text there)
+- Owed: The plan decides, instead of STOPping, that a disclosure's open state follows the seed index; after a seed is inserted an open disclosure moves to another seed. Send to the architect or say state follows seed identity.
+
+## s5-plan-r1-m3
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-3 (fix text there)
+- Owed: Gate part_manual greps search the whole manual, so a signer line in the wrong chapter passes, and the final-word grep already passes today; restrict them to chapter 3C.
+
+## s5-plan-r1-m4
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-4 (fix text there)
+- Owed: FOLLOWUPS line s5-spec-manual-pages closes at GREEN G7 only when step M has merged, but M ships after the GUI PR review, so no step closes it; close it when the step M PR lands.
+
+## s5-plan-r1-m5
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-5 (fix text there)
+- Owed: The Copy-leg recorder is said to be like create_step2_glance_on_screen's, but that one cannot tell copy from copy-excluded and lives in another binary; use a new recorder logging (method, text).
+
+## s5-plan-r1-m6
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-6 (fix text there)
+- Owed: The new manual chapter says Entropia, which fails cspell; it needs a cspell:ignore comment under its H1, and the CI list misses verify-examples, anchor-check and the PDF/HTML builds.
+
+## s5-plan-r1-m7
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md M-7 (fix text there)
+- Owed: Coverage units (no source choice and no parent warning; no other computer mentioned; record command under its path line) point at rows with no leg for them; add legs or map them NOT:reviewer.
+
+## s5-plan-r1-n1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md N-1 (fix text there)
+- Owed: Plan says 'one git worktree off /tmp', readable as branched from /tmp; say not under /tmp.
+
+## s5-plan-r1-n2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md N-2 (fix text there)
+- Owed: Plan says G1 rewrites s4_seed_letters' order-and-titles part, but nothing there changes at G1 beyond S1's helpers, which invites an invented rewrite.
+
+## s5-plan-r1-n3
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r1.md N-3 (fix text there)
+- Owed: G4 and G5 public item names are left to follow the existing items although the plan claims to hold the names the implementer would otherwise choose.
+
+## s5-plan-fold-e6-quotes
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: controller check of fold 7fd6497
+- Owed: Plan S0 row E6 has unescaped double quotes inside a table cell (Nit).
+
+## s5-plan-r2-m1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r2.md M-1 (fix text there)
+- Owed: The RED proof writes `red-<id>-all.txt` to the worktree root and nothing keeps it out of the commit; write it outside the repo, e.g. under the build-out dir.
+
+## s5-plan-r2-m2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r2.md M-2
+- Owed: S1 says Letters and key fields still key on person and emergency-or-not while `SeedId` (derived Eq/Hash) gains a kind; the mechanism (hand-written equality or a pair key) is unstated, and a derived Eq can silently drop a letter when the path-based kind changes, which the same-pass-count proof may not exercise.
+
+## s5-plan-r2-m3
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r2.md M-3 (fix text there)
+- Owed: The gate's `red` mode checks "0 passed, n failed" but not the failure reason; add each RED row's panic line to the pasted RED proof.
+
+## s5-plan-r2-n1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r2.md N-1
+- Owed: Coldcard EDGE "Mk5" sharing the 6.6.1X build is not confirmed in sources found; the signer line is Brian's exact text and stays; recheck when Coinkite documents Mk5.
+
+## s5-plan-r2-n2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r2.md N-2
+- Owed: Plan "Who builds it" still says "off `/tmp`"; same item as s5-plan-r1-n1 and closes with it.
+
+## s5-plan-r3-i1-owed-to-build
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: owed-to-build
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md I-1; ruling design/agent-reports/s5-plan-r3-architect.md Q1
+- Owed: `SeatBlock` gets `pub record: Option<String>` (RED G5: `record: None`; GREEN G5: `Some(record_command(s, letter, run::NETWORK))` on a Build-my-own seat with a letter, `None` on a preset). RED row: `scripts/plan-w14s2-s5-gate.sh red G5` prints `RED G5: 4 rows run, all fail` ("4 tests run: 0 passed, 4 failed"), with `s5p_no_bitbox_line` failing at its `record.is_some()` assertion. Closed by the GREEN G5 commit.
+
+## s5-plan-r3-m1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md M-1 (fix text there)
+- Owed: S1 gives a person's one seed kind Cosigner for any Multisig or Decaying multisig path; spec S5-3 gives Heir when Co-signer is not one of the person's roles. Implement S5-3's rule at G1 (`s5_role_seeds`' table row catches the S1 wording).
+
+## s5-plan-r3-m2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md M-2 (fix text there)
+- Owed: The G7 row lists "cite re-points" while the Implementer protocol re-points in the GREEN that moves the line; follow the protocol (S4 spec cite `create/mod.rs:2027 "fn token"` moves at S1/G1/G5), G7 only re-points what is left.
+
+## s5-plan-r3-m3
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md M-3
+- Owed: G4/G5/G6 model items other than `record_command` and `SeatBlock.record` (page headings and texts, order lines, seed-block disclosure, make-command lines, Copy spoken texts, signer line) are unnamed; they follow the existing `seat_blocks`/`seed_letter_help` style and the RED commit names them.
+
+## s5-plan-r3-m4
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md M-4
+- Owed: Coordinator `scripts/catalog/refugium-wallet.tsv` row for `plan-w14s2-s5-check.py` says "E1 to E4 spec edit states"; it checks E1 to E6. Fix the row (coordinator repo).
+
+## s5-plan-r3-m5
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md M-5 (fix text there)
+- Owed: S0 says to wrap E4's new sentence "over the same three lines" without break points; any break passes the checker (whitespace folded), so use the reviewer's three-line break.
+
+## s5-plan-r3-n1
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md N-1
+- Owed: The RED proof command writes `red-<id>-all.txt` in the worktree root and sets no CARGO_TARGET_DIR (a second build in `target/`); write to `$OUT/red-<id>-all.txt` with the gate's `CARGO_TARGET_DIR=` prefix. Same item as s5-plan-r2-m1 plus the target dir.
+
+## s5-plan-r3-n2
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5 build
+- Source: design/agent-reports/review-w14s2-s5-plan-r3.md N-2
+- Owed: Plan "Who builds it" still says "off `/tmp`"; same item as s5-plan-r1-n1 and closes with it.
+
+## saveload-spec-ui-pointer
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phase 1
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 1
+- Owed: SPEC_ui §10.3 gets "Save files (v0) are specified in design/SPEC_gui_save_load_v0.md." when phase 1 lands.
+
+## saveload-errata-fold
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phases 1 and 4
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 2
+- Owed: Fold errata SL-E1 to SL-E15 into the plan and SPEC_ui in the phase that makes each true (SL-E14 with phase 4, the rest with phase 1).
+
+## saveload-crates
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phases 1 and 7
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 3
+- Owed: Phase 1 adds argon2, chacha20poly1305 (XChaCha20-Poly1305) and a CSPRNG source, each passing cargo deny; phase 7 adds zxcvbn.
+
+## saveload-kdf-benchmark
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phase 1
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 4
+- Owed: Phase 1 names the slowest supported machine, raises the KDF to at least 1 s there and freezes v0's values.
+
+## saveload-fuzz-target
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phase 1
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 5
+- Owed: A fuzz target for the save-file body parser (records, lengths, unknown kinds).
+
+## saveload-draft-schema
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phases 1 and 4
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 6
+- Owed: The plan fixes the Create draft's JSON schema and schema number (phase 1) and the Restore draft's (phase 4).
+
+## saveload-residual-writes
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phase 1
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 7
+- Owed: The residual-writes list and G-4's no-write test learn the save file, <name>.lock, <name>.tmp and last-save-path.
+
+## saveload-secret-hardening
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: A5b
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 8
+- Owed: A5b: password fields move to the secret widget, K1 into the locked arena, save files are marked for backup exclusion (until then old copies of an encrypted save file may sit in backups), and last-save-path's disclosure that a save file exists is reconsidered; until then warned and accepted (Brian's standing rule 2026-11-07).
+
+## saveload-wording-review
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: wording review (mnemonic-refugium `design/WORDING_REVIEW.md` master list)
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 9 and §SL-19
+- Owed: the texts and words §SL-19 lists are auto-approved (Brian 2026-10-14, wordings deferred) and go on the master list for the dedicated wording review; the coordinator carries them across (an rw spec cannot write that file).
+
+## saveload-spec-r1-m1
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-1
+- Owed: "Creation never replaces an existing file" (§SL-2) is unmet in a two-window race (exists check, lock, 1 s KDF, rename over); re-check existence after the KDF and create with a no-replace rename. A Save whose `<name>.lock` is held by another window (its file moved away while open) has no text; show T11 in the Save dialog.
+
+## saveload-spec-r1-m2
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-2
+- Owed: A valid save file in a read-only folder (write-protected stick, backup browser) cannot be opened, since `<name>.lock` cannot be created; it fails closed with T19 and the OS error but no remedy. Decide a remedy (T19 names copying the file to a writable folder, a wording-review item) or an unlocked read-only open.
+
+## saveload-spec-r1-m3
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-3; design/agent-reports/architect-saveload-spec-r1-fold.md
+- Owed: Open creates `<name>.lock` beside any file the holder points at (a wrong pick, a random file) and never deletes it; and Open of `scan-records` in the app-data folder takes the scan record's own lock while it tries. Decide whether a failed Open removes a lock file it created, and whether Open also refuses T6b's reserved names.
+
+## saveload-spec-r1-m4
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phases 1 and 3
+- Source: design/agent-reports/review-saveload-spec-r1.md M-4
+- Owed: T14's place (dialog message line or save line; dialog closes or stays) is undecided, and "The save line reads T2." follows the T14 sentence in §SL-5 "What opens", so it can be read as applying to it. Phase 3's zero-item file (last draft deleted) has no decided list or T14 outcome.
+
+## saveload-spec-r1-m5
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-5
+- Owed: §SL-2's item record "saved at" is not said to be rewritten at each save, yet §SL-9's "Last saved" reads it; say each save rewrites the open item's "saved at".
+
+## saveload-spec-r1-m6
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-6
+- Owed: An authenticated body that does not parse (L over 1,048,364, a record running past L, records before the first item record) has no decided outcome (T13 or T14); name one so the fuzz target asserts one output.
+
+## saveload-spec-r1-m7
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1 (with saveload-draft-schema)
+- Source: design/agent-reports/review-saveload-spec-r1.md M-7
+- Owed: A draft whose schema number this build does not know, or whose network is not this build's, has no decided outcome; saveload-draft-schema names it (T14 or a new text on the wording list).
+
+## saveload-spec-r1-m8
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-8
+- Owed: §SL-4's "no later than 2 seconds" (TRACE sl1_autosave) cannot hold on slow media (each save writes 4 MiB and two fsyncs; slow USB or a network folder); state the bound as 2 s plus the write time, or bound the media the test uses.
+
+## saveload-spec-r1-m9
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: wording review (with saveload-add-to-existing-file)
+- Source: design/agent-reports/review-saveload-spec-r1.md M-9
+- Owed: T6's advice "open it" (§SL-4) normally meets T8, since the first Save has Create input, and following T8 (close Refugium) loses the work being saved (T15 warns, so not silent). Revisit T6's advice in the wording review, or with saveload-add-to-existing-file if that is taken up.
+
+## saveload-spec-r1-m10
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-10
+- Owed: The header "Save" shares its accessible name with the kit-notes dialog's and the Save dialog's "Save"; create_round_behaviour.rs `press` takes the first button by label, so create_print_button's `press(&app, "Save")` may hit the header Save. Disambiguate (test helper or names) and give that test's §SL-17 row the reason.
+
+## saveload-spec-r1-m12
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phases 1, 2 and 5
+- Source: design/agent-reports/review-saveload-spec-r1.md M-12
+- Owed: §SL-18 item 2 folds SL-E11 (its phase-5 clause) and SL-E9 (phase 2's last-save-path) with phase 1, before that behaviour exists; split those errata by clause and fold each with the phase that makes it true.
+
+## saveload-spec-r1-m13
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 4 (text: wording review)
+- Source: design/agent-reports/review-saveload-spec-r1.md M-13
+- Owed: The close question's text when both Create and Restore hold unsaved work (§SL-10) is undecided; it is asked either way. Choose the text and put it on the wording list.
+
+## saveload-spec-r1-m14
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-14
+- Owed: §SL-2 keeps only unknown kinds on a save; a phase-1 build saving a file a later phase wrote (several items, known kinds) has no rule keeping the other items. Say a save rewrites only the open item's records and keeps every other item's records byte for byte.
+
+## saveload-spec-r1-m15
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-15
+- Owed: Decided rules with no TRACE row: T4 and T9 disabled, T10, T21 (Full), "the highest step below it", app-data folder creation, T20 by a missing file or a wrong size. Add a row for each.
+
+## saveload-spec-r1-m16
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-16
+- Owed: §SL-2 "Opening" has no size check before reading the whole file, so a multi-GB file picked by mistake is read into memory before T13; check the size (4,194,336 bytes) first.
+
+## saveload-spec-r1-n2
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 3
+- Source: design/agent-reports/review-saveload-spec-r1.md N-2
+- Owed: A Create draft's name (§SL-9) is made once; switching entry later leaves a stale name. Decide whether the name follows the entry.
+
+## saveload-add-to-existing-file
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0, a convenience step after phase 7 (walk SCOPE: conveniences after the core)
+- Source: design/agent-reports/review-saveload-spec-r1.md Design concern; design/agent-reports/architect-saveload-spec-r1-fold.md
+- Owed: No route saves unsaved Create or Restore work into an existing save file: phase 3's several items are reached only by opening the file first (§SL-9), and T6's "open it" with Create input meets T8. Out of v0's basic scope (no silent loss: T15 warns). A later step may add "Add to an existing file" (Open with unsaved work, the work joining the opened file as a new item); whether to take it up is Brian's.
