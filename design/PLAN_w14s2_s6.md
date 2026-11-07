@@ -200,6 +200,15 @@ DISP s6-spec-r3-n1 parked next S6 spec fold: which rows the sentence cites is a 
 DISP s6-spec-r3-n2 moot the plan finds the pinned-constants list by name (`WALK2_PR3_SPEC`), not by line
 DISP s6-spec-r3-n3 applied S0 E6
 DISP s6-spec-gate-tmp-leak applied S0 T1
+DISP s6-plan-r1-m1 parked the S6 build (deferred-minor, review-s6-plan-r1.md)
+DISP s6-plan-r1-m2 parked the S6 build (deferred-minor, review-s6-plan-r1.md)
+DISP s6-plan-r1-m3 parked the S6 build (deferred-minor, review-s6-plan-r1.md)
+DISP s6-plan-r1-m4 parked the S6 build (deferred-minor, review-s6-plan-r1.md)
+DISP s6-plan-r1-m5 parked the S6 build (deferred-minor, review-s6-plan-r1.md)
+DISP s6-plan-r1-m6 parked the S6 build (deferred-minor, review-s6-plan-r1.md)
+DISP s6-plan-r1-m7 parked the S6 build (deferred-minor, review-s6-plan-r1.md)
+DISP s6-plan-r1-n1 parked the S6 build (deferred-minor, review-s6-plan-r1.md)
+DISP s6-plan-r1-n2 parked the S6 build (deferred-minor, review-s6-plan-r1.md)
 DISP s6-no-card-line-executor-kit closed GREEN G2 (filed by S0 F1)
 
 **S6-W6** (new, for the coordinator's WORDING_REVIEW list): step 5's "Keep a copy" text on Build my own ends

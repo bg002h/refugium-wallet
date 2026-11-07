@@ -2995,3 +2995,75 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S6 build
 - Source: coordinator observation 2026-11-07 (171 `/tmp/s6gate-*` dirs on 13764k)
 - Owed: `scripts/s6-spec-gate.sh` keeps its `tempfile.mkdtemp(prefix="s6gate-")` dir whenever the gate fails (L157 removes it only when there are no fails), so every `--self-test` plant leaves one; the `--self-test` `mktemp -d` dir (L264) is never removed. Also both live under /tmp (RULES: never under /tmp for builds; here scratch only). Fix: `trap` cleanup of both dirs, keeping them only with an opt-in env var for debugging.
+
+## s6-plan-r1-m1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r1.md M-1
+- Owed: M-1 [fold c3b395e] PLAN:310 "the two-kit leg" is not in the E9 row (Carol's Heir kit is "(when she has one)"): name the leg, fed lines with `kit helper1 (heir):` reading and the helper kit at `@0, @7`, as in the architect's test (`git -C /scratch/cache/w14s2-s6-r2m1-scratch diff`), or the third mutant survives.
+
+## s6-plan-r1-m2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r1.md M-2
+- Owed: M-2 [pre-existing] G7 names the mutant "the K3 line drawn on every card" but no G7 leg says the line is found once, inside Alice's card; add that leg.
+
+## s6-plan-r1-m3
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r1.md M-3
+- Owed: M-3 [pre-existing] G6 leg (e) compares the file to `kit_save_text` (same code path), so a missing last line break in `kit_save_text` survives; compare to the card's notes each followed by `\n` (spec row's wording).
+
+## s6-plan-r1-m4
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r1.md M-4
+- Owed: M-4 [pre-existing] No row pins that a Preset kit card gets no "Save this kit's notes" (S6-13 STOP-1; KitCardView is shared); add a G7 leg on the Preset `minted_example`.
+
+## s6-plan-r1-m5
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r1.md M-5
+- Owed: M-5 [pre-existing] check.py section 7 checks the S6 pointer only comes after any "design/SPEC_w14s2_s5_seeds.md." text, not "directly under" S5's pointer (PLAN:387).
+
+## s6-plan-r1-m6
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r1.md M-6
+- Owed: M-6 [pre-existing] kits::read is shared with the Preset (E7's demotion reaches it), the architect ran only refugium-view, and no GREEN before G8 runs mr-gui `round_screens` (Preset "Eve's kit" no-card line, :8252-8260); G2's GREEN should also run `cargo nextest run --locked -p mr-gui --test round_screens -j 8` so the "unlisted test fails at a GREEN" STOP fires at G2, not G8.
+
+## s6-plan-r1-m7
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r1.md M-7
+- Owed: M-7 [fold c3b395e] PLAN:437 gives only "Status: closed (GREEN <id>)"; the architect's exact closure line for `s6-spec-r2-m1` (architect-s6-plan-r2m1.md, "FOLLOWUP closure") is not transcribed.
+
+## s6-plan-r1-n1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r1.md N-1
+- Owed: N-1 [pre-existing] G8 "the cite re-points" (PLAN:388) names no cite.
+
+## s6-plan-r1-n2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-s6-plan-r1.md N-2
+- Owed: N-2 [pre-existing] E3's check is not printed: `git show 8b0d8d16:design/SPEC_w14s2_s4_create.md | sed -n 725p` (ran: prints the anchor line).
