@@ -11,7 +11,7 @@ runs G6 last (see "Phases"). Slint 1.18.1, Rust 1.92.0. mr-codec's pin does not 
 `mr` is `mr 0.1.0-alpha.1 (93643997)`. Machine-checked at plan time: `scripts/preset-spec-gate.sh` and
 its `--self-test` pass on this branch (the gate script's static mode runs both).
 
-**Who builds it.** One implementer, one git worktree off `/tmp`, test first: each group's RED commit
+**Who builds it.** One implementer, one git worktree under /scratch/cache (never /tmp), test first: each group's RED commit
 (tests seen to fail), then its GREEN commit. Follow `coordinator/RULES.md` and "Implementer protocol".
 
 **What the build changes** (and nothing else): `crates/refugium-view` (`create/mod.rs`'s Preset rows,
@@ -86,8 +86,16 @@ G0 and G8 are single commits (text edits, no rows). One PR; the GREEN commits ar
 
 G6 waits for S6's constant; if S6's build has not merged when G5 is green, the build does G7 and G8
 first and G6 last. G7 (mr-gui) draws the kit-less Preset step 2 and does not need G6. When G6 runs
-last, merge main (with S6) into the build branch before G6's RED commit, and G6's GREEN commit also
-writes the FOLLOWUPS lines of G6 (`s4-wd-s1-m1-kit-notes-disclosure`) that G8 would have written.
+last, merge main (with S6) into the build branch as its own commit before G6's RED: resolve conflicts
+keeping both sides (S6's kit step, this build's rows), re-point the Preset spec's cites as G0 (1) does
+until `scripts/preset-spec-gate.sh` and its `--self-test` pass, add the two S6 DISP lines ("Dispositions"),
+then run `nix develop .# -c env FOLLOWUPS=design/FOLLOWUPS.md scripts/plan-preset-gate.sh green-group G7`
+and `cargo nextest run --locked --workspace --all-targets -j 8` (in the devShell); any failure other than a
+G6 CHANGE or CHANGE+ test is a STOP. G6's GREEN commit also writes the FOLLOWUPS lines of G6
+(`s4-wd-s1-m1-kit-notes-disclosure`, `preset-spec-r1-m3-k2-nocard-kit-title`) that G8 would have written.
+Before that merge, `green-group G7` (and G8's run) include G6's CHANGE tests `create_disclosures_state` and
+`step5_kit_cards_executor` in their pre-G6 form: G3 to G5 change neither the disclosure key nor the kit
+titles, so they pass, and a failure of either there is a STOP.
 
 ### G0 Base, cites, E1
 
@@ -99,7 +107,14 @@ sentence "A row that holds one role sees and does exactly what it does today, ex
 checkboxes (§PM-1), the instruction (§PM-1) and item 4's sentence (§PM-6)." becomes "... except for the
 Roles checkboxes (§PM-1), the instruction (§PM-1), item 4's sentence (§PM-6), Co-signer's disabled
 checkbox on `owner-heir` and `owner-heir-tr` (§PM-1) and a step 1 preset change that unticks a lone
-Co-signer (§PM-2)." Re-run the spec gate. No rows.
+Co-signer (§PM-2)." Re-run the spec gate. No rows. (3) Add the line `CHANGE+ view create_menu s5p_too_many_seeds G2`
+under the CHANGE+ lines: S5's test asserts gate item 10's old text, which A12 changes (it exists only once
+S5 has landed, so the plan cannot carry the line earlier). Then run `grep -n -e 'remove a person at step 2'
+-e '455 days after the current' -e 'Add everyone who will hold a key' -e 'can be the Creator: pick another role'
+-e 'For one heir: tick one person' crates/refugium-view/tests/create_menu.rs
+crates/mr-gui/tests/create_menu_behaviour.rs`: every function it hits must be a CHANGE or CHANGE+ name (or a
+helper on a VIA line); any other is a STOP. (4) When S6 is on main at the start, this commit also adds the
+two S6 DISP lines ("Dispositions").
 
 ### G1 Texts and the SPEC_ui block
 
@@ -107,8 +122,8 @@ RED: `pmp_texts_in_spec_ui` and the changed `create_texts_are_the_specs`; stub t
 strings. GREEN: add `texts.rs` constants for PT-1 to PT-5 (names in "Names"), change
 `PEOPLE_INSTRUCTION`'s value to PT-6, add the block of D-1 to SPEC_ui, correct the mr quote (N-1).
 `create_texts_are_the_specs`: its table gains PT-1 to PT-6 and AT-ITEM4 (read from `menu::mint`'s existing
-`SUMMARY_KITS`) and loses the retired item 4 text (`texts.rs` `SUMMARY_KITS`, still used by
-`summary.rs` until G5).
+`SUMMARY_KITS`). The block also carries §PM-13 A16's item 4 text (G4 changes `ONLY_ONE_CREATOR` to it).
+G1 does not touch the retired item 4 text (`texts.rs` `SUMMARY_KITS`, in `WALK2_PR3_SPEC`); G5 deletes it.
 
 ### G2 The S4 Minors (PM-13 A1, A2, A4, A7, A11, A12)
 
@@ -122,6 +137,9 @@ block after Mint" and "1 day" singular (A7); step 2's Build my own intro names e
 10 and 13 read "remove people who hold a key" and "a person who holds a key" (A12). The exact texts are
 those of `SPEC_w14s2_s4_create.md` at the lines PM-13 cites; read them from there, never from memory.
 Wording choices are listed for the wording review (G8), not reworded.
+`CreateModel::picker_reason_lines() -> Vec<String>` groups the disabled pills by equal `picker_pill_reason`
+text, in `PathKind::ALL` order, each line `<labels joined>: <reason>`; the heir pills' text in `pill_reason`
+(mod.rs:1247 at this plan's base) becomes "Tick one person, an heir." (§PM-13 A15).
 
 ### G3 Preset rows
 
@@ -132,18 +150,24 @@ adds an empty set or an Executor pill; unticking unticks the set's letters one b
 effects and frees the number; a step 1 preset change unticks Co-signer on every row (clearing key
 fields, showing the cleared-keys notice when one held text); choosing the same preset changes nothing;
 the heir card mode survives an untick and a re-tick (only `set_heir_card` writes it); titles, tokens
-(first ticked role) and numbers (one per ticked role). `inputs` and `mint_summary` compile against the new
-API (their values change in G5). The retired `role`, `set_role` and the single-set `kit_letters` /
+(first ticked role) and numbers (one per ticked role); the row-title lists name each row once with no
+role. `step2_gate`, `inputs` and `mint_summary` compile against the new API as a port of today's
+single-role code: item 9 reads the row's Heir set only, and `inputs` sends one `role` value per row, for
+its first ticked role with that role's set (the multi-role values are G4's and G5's, whose RED rows fail
+on this port). The retired `role`, `set_role` and the single-set `kit_letters` /
 `toggle_kit_letter` are deleted, not kept as shims.
 
 ### G4 Gate, notices, heir union
 
-RED: `pm_gate_items`, `pm_heir_union` and the two changed gate tests. GREEN: `step2_gate` has the nine
-items of PM-3 in order (new item 5; items 6 and 8 per role, PT-4 and PT-5 for rows with two or more sets
-or roles, the unchanged one-set texts otherwise; item 8's role of the set holding the letter); item 9
+RED: `pm_gate_items`, `pm_heir_union` and the three changed gate tests (`step2_gate_order`,
+`step2_gate_notices`, `s4_people_gate_order`). GREEN: `step2_gate` has the nine items of PM-3 in order
+(new item 5; items 6 and 8 per role, PT-4 and PT-5 for rows with two or more ticked roles, Executor
+included, the unchanged one-role texts otherwise; item 8's role of the set holding the letter); item 4
+reads §PM-13 A16's text in both entries (`texts.rs` `ONLY_ONE_CREATOR`); item 9
 judges the union of a row's Co-signer and Heir sets; `row_notices` returns the card notices (items 2, 4,
 5) and per-set notes (PT-2 hints first, then notices in the order seeds, letter, heir; item 9 under the
-Heir set); item 9 passes over a row with Creator ticked (spec PM-3 item 9; architect Q-2: item 5
+row's first set, in the order Co-signer, Heir, that holds a seed of a seat it names); item 9 passes over
+a row with Creator ticked (spec PM-3 item 9; architect Q-2: item 5
 already refuses that row and names its fix, so a second notice would only advise unticking seeds the
 fix changes anyway). `create/mod.rs` comment edit (`s4-close-fix-r1-n3`): the
 comment at the R-7 line ("step 5's Save is step 4's ...", in `q` terms) is reworded to name the steps
@@ -151,49 +175,64 @@ by their titles.
 
 ### G5 Request, item 4, names
 
-RED: `pm_request_values`, `pm_item4_role_count`, `pm_row_title_lists` and the three changed tests.
+RED: `pm_request_values`, `pm_item4_role_count` and the three changed tests.
 GREEN: `inputs` builds `role` values (one per ticked role, row order, within a row Creator, Co-signer,
 Heir, Executor, all under the row's one token; `<token>=helper` for Executor) and `heir_card` values
 (`executor:` empty when the named row no longer ticks Executor); `summary.rs` item 4 is AT-ITEM4 with
-`<k>` the number of `role` values ("1 kit" at one); item 3 unchanged; the row-title lists name each row
-once with no role. The retired `texts.rs` `SUMMARY_KITS` and its table entry are deleted here.
+`<k>` the number of `role` values ("1 kit" at one); item 3 unchanged. The retired `texts.rs`
+`SUMMARY_KITS`, its `WALK2_PR3_SPEC` entry and its name in `create_pr3_texts_are_the_specs`'s list are
+deleted here.
 
 ### G6 Kit titles, per-kit disclosure (needs S6)
 
 RED: `pm_kit_titles_and_notes`, the changed `create_disclosures_state` and `step5_kit_cards_executor`.
 GREEN: Preset kits with more than one kit title each "<row title>'s kit (<Role>)" through S6's
 `KIT_TITLE_WITH_ROLE`, a one-kit row keeps "<row title>'s kit"; the notes disclosure state is keyed per
-kit (kit key = token plus role word), not per token. This plan changes none of the kit step's text.
+kit (kit key = token plus role word), not per token. The kit step's one text change: a Preset heir's
+no-card line (`NO_CARD_LINE`) is S6's `NO_CARD_LINE_EXECUTOR_KIT` when the Executor row its mode names
+has more than one kit (spec PM-6 "Kit titles"); no kit-step text is added or reworded.
 
 ### G7 mr-gui
 
-RED: `pm_step2_multi_role_on_screen`, the three changed mr-gui tests, and the two kill rows (which pass
+RED: `pm_step2_multi_role_on_screen`, the changed mr-gui tests (G7's CHANGE and CHANGE+ lines), and the four kill rows (which pass
 on main; see "Kill rows"). GREEN: `rows()` and `install` read the new API; `CrRow` carries four role
 boxes (label, on, enabled, reason) and one `CrSet` per set (role index, label, letters with enabled and
-reason, hints, notices); callbacks `tick-role(row, role-index, on)` replaces `set-role`, and
-`toggle-letter(row, role-index, letter)` replaces `toggle-letter(row, letter)`; the heir pills come from
-`executors_for`. Build my own's `CrPerson` and its callbacks are untouched. `s4c_redraw_reads_the_clock`
-reads the shown bar text (`s4-close-fix-r1-n5`).
+reason, hints, notices); callbacks `tick-row-role(row, role-index, on)` replaces `set-role` (role-index 0
+Creator, 1 Co-signer, 2 Heir, 3 Executor, the order of `roles`), and `toggle-row-letter(row, role-index,
+letter)` replaces `toggle-letter(row, letter)`; Build my own's `tick-role` and its handler are untouched;
+the heir pills come from `executors_for`. Build my own's `CrPerson` and its callbacks are untouched.
+`s4c_redraw_reads_the_clock` reads the shown bar text (`s4-close-fix-r1-n5`). CrPicker gains
+`reason-lines: [string]`, filled from `picker_reason_lines()` in create_round.rs `picker()`; create.slint's
+`for k in root.picker.kinds: VerticalLayout { if !k.enabled: Muted { text: k.reason; } }` becomes
+`for line in root.picker.reason-lines: Muted { text: line; }`, and `CrPickKind.reason` stays for the
+accessible description. `s4_editor_on_screen`'s `top(&app, "Tick at least two people.")` becomes
+`top(&app, "Decaying multisig: Tick at least two people.")`. `create_step2_gate_on_screen` asserts item
+4's §PM-13 A16 text.
 
 ### G8 Housekeeping (no rows)
 
-Named text edits and the FOLLOWUPS lines of "Dispositions" and "Closing commits"; the wording handover
+Named text edits and the FOLLOWUPS lines of "Dispositions" and "Closing commits" (an `apply` line's
+entry gets `- Status: closed (GREEN <G> <sha>)`, <G> its group and <sha> that GREEN commit, G8's own for
+`apply G8`; a `park` line's entry keeps its status and its `- Owning phase:` becomes the owner named); the
+wording handover
 (`preset-wording-review`): the GREEN-commit message of G8 lists PT-1 to PT-6 and the S4 texts of PM-13
 for the controller to add to mnemonic-refugium `design/WORDING_REVIEW.md` (another repo; the build does
 not edit it).
 
 ## Implementer protocol
 
-1. Worktree off `/tmp`; branch `build/preset-multi-role` from main after S5 (and S6 for G6).
+1. A worktree under /scratch/cache (never /tmp); branch `build/preset-multi-role` from main after S5 (and S6 for G6).
 2. Per group: write the tests (names exactly as in the index), stub the group's new public items with
-   `unimplemented!()`, make the CHANGE tests of the group compile, run `scripts/plan-preset-gate.sh red
-   <G>`; it must print "RED <G>: n rows run, all fail". Commit `RED <G>: <title>`. Then implement, run
-   `scripts/plan-preset-gate.sh green-group <G>`; commit `GREEN <G>: <title>`.
+   `unimplemented!()`, make the CHANGE tests of the group compile, run
+   `nix develop .# -c env FOLLOWUPS=design/FOLLOWUPS.md scripts/plan-preset-gate.sh red <G>`; it must
+   print "RED <G>: n rows run, all fail". Commit `RED <G>: <title>`. Then implement, run
+   `nix develop .# -c env FOLLOWUPS=design/FOLLOWUPS.md scripts/plan-preset-gate.sh green-group <G>`;
+   commit `GREEN <G>: <title>`.
 3. No test function is renamed; a row's Rule cell (spec PM-10 Asserts) and the legs below are binding.
 4. mr-gui tests run inside `nix develop .# -c` (its own 1.92.0 cargo first); the view tests run with
    `$HOME/.cargo/bin` first. `cargo nextest run --locked -j 8`, never `--release`.
 5. Full gate once to a file at the end of the last group (G8, or G6 when G6 runs last;
-   `plan-preset-gate.sh green`), then the mutation gate
+   `nix develop .# -c env FOLLOWUPS=design/FOLLOWUPS.md scripts/plan-preset-gate.sh green`), then the mutation gate
    (`coordinator/scripts/mutation-gate.sh`), then the whole-diff review. The planted-mutant list in
    "Rows" is run at each GREEN and listed in the build report.
 6. Stage with `git add` of named files. Commit trailers per the brief of the build.
@@ -233,6 +272,7 @@ at the stub of the group's first new item" unless a row says otherwise.
 |---|---|---|---|---|
 | `pmp_texts_in_spec_ui` | view | create_round | G1 | red |
 | `pm_s4_classic_needs_lock` | view | create_menu | G2 | red |
+| `pm_s4_picker_reason_lines` | view | create_menu | G2 | red |
 | `pm_roles_checkboxes` | view | create_round | G3 | red |
 | `pm_cosigner_disabled_on_owner_heir` | view | create_round | G3 | red |
 | `pm_preset_change_unticks_cosigner` | view | create_round | G3 | red |
@@ -241,26 +281,28 @@ at the stub of the group's first new item" unless a row says otherwise.
 | `pm_titles_tokens_numbers` | view | create_round | G3 | red |
 | `pmp_heir_pills` | view | create_round | G3 | red |
 | `pmp_tick_keeps_keys` | view | create_round | G3 | red |
+| `pm_row_title_lists` | view | create_round | G3 | red |
 | `pm_gate_items` | view | create_round | G4 | red |
 | `pm_heir_union` | view | create_round | G4 | red |
 | `pm_request_values` | view | create_round | G5 | red |
 | `pm_item4_role_count` | view | create_round | G5 | red |
-| `pm_row_title_lists` | view | create_round | G5 | red |
 | `pm_kit_titles_and_notes` | view | create_round | G6 | red |
 | `pm_step2_multi_role_on_screen` | gui | create_round_behaviour | G7 | red |
 | `pmp_gui_sync_bands_identity` | gui | create_round_behaviour | G7 | kill |
 | `pmp_gui_sync_people_identity` | gui | create_round_behaviour | G7 | kill |
+| `pmp_gui_path_call_seat_step_only` | gui | create_round_behaviour | G7 | kill |
+| `pmp_gui_mint_worker_clock` | gui | create_round_behaviour | G7 | kill |
 
 **Filters** (machine-read: group, crate, binary, names; kill rows are in `KILL` lines):
 
 FILTER G1 view create_round pmp_texts_in_spec_ui
-FILTER G2 view create_menu pm_s4_classic_needs_lock
-FILTER G3 view create_round pm_roles_checkboxes pm_cosigner_disabled_on_owner_heir pm_preset_change_unticks_cosigner pm_letter_one_set_per_row pm_untick_role_clears_its_set pm_titles_tokens_numbers pmp_heir_pills pmp_tick_keeps_keys
+FILTER G2 view create_menu pm_s4_classic_needs_lock pm_s4_picker_reason_lines
+FILTER G3 view create_round pm_roles_checkboxes pm_cosigner_disabled_on_owner_heir pm_preset_change_unticks_cosigner pm_letter_one_set_per_row pm_untick_role_clears_its_set pm_titles_tokens_numbers pmp_heir_pills pmp_tick_keeps_keys pm_row_title_lists
 FILTER G4 view create_round pm_gate_items pm_heir_union
-FILTER G5 view create_round pm_request_values pm_item4_role_count pm_row_title_lists
+FILTER G5 view create_round pm_request_values pm_item4_role_count
 FILTER G6 view create_round pm_kit_titles_and_notes
 FILTER G7 gui create_round_behaviour pm_step2_multi_role_on_screen
-KILL G7 gui create_round_behaviour pmp_gui_sync_bands_identity pmp_gui_sync_people_identity
+KILL G7 gui create_round_behaviour pmp_gui_sync_bands_identity pmp_gui_sync_people_identity pmp_gui_path_call_seat_step_only pmp_gui_mint_worker_clock
 
 **Tests that change** (machine-read: the ones in spec PM-10 as `CHANGE`, the compile-forced others as
 `CHANGE+`; group = the last group that edits the test; any other existing test failing at a GREEN is a
@@ -283,6 +325,10 @@ CHANGE view create_menu s4_shapes_file G2
 CHANGE view create_menu slot_table_notice_legs G2
 CHANGE view create_menu s4p_page_intros_and_statuses G2
 CHANGE view create_menu gate_limit_legs G2
+CHANGE view create_menu s4_picker_type_gating G2
+CHANGE view create_menu s4_people_gate_order G4
+CHANGE gui create_menu_behaviour s4_editor_on_screen G7
+CHANGE gui create_round_behaviour create_step2_gate_on_screen G7
 CHANGE+ view create_round create_step2_seat_map G3
 CHANGE+ view create_round create_step2_heir_card G3
 CHANGE+ view create_round step2_starts_with_one_creator G3
@@ -301,6 +347,7 @@ CHANGE+ view create_round step5_kit_cards_executor G6
 CHANGE+ view create_round stop_6_tokens_keep_numbers G3
 CHANGE+ gui create_round_behaviour create_step2_glance_on_screen G7
 CHANGE+ gui create_round_behaviour s4c_redraw_reads_the_clock G7
+CHANGE+ view create_round create_pr3_texts_are_the_specs G5
 
 `slot_table_notice_legs` and `gate_limit_legs` (named in spec PM-10) are helper functions, not tests; the
 gate runs them through the test that calls each (machine-read `VIA` lines: crate, binary, helper, test):
@@ -343,20 +390,25 @@ than those in the CHANGE lines that call a removed item are found by the compile
   (PE-4). Catches a self pill.
 - **`pmp_tick_keeps_keys`** (G3). Legs: ticking a role on a row with typed key fields clears none and
   shows no notice (PM-2 first bullet). Catches a tick that counts as a seat change.
-- **`pm_gate_items`** (G4). Legs: each text exactly (QUOTE lines); item 8 for a Co-signer-and-Executor
-  row is PT-5 with "Co-signer"; notices placement per PM-3. A row with Creator and Heir ticked whose
+- **`pm_gate_items`** (G4). Legs: each text exactly (QUOTE lines); items 6 and 8 for a
+  Co-signer-and-Executor row are PT-4 and PT-5 with "Co-signer"; item 4 is §PM-13 A16's text; notices
+  placement per PM-3. A row with Creator and Heir ticked whose
   Heir set fails §PM-4, above an Heir-only row that also fails it: the bar is item 5; the first row
   shows item 5's notice under its card and no WT-HEIR; the second row shows WT-HEIR under its Heir set.
-  Catches the S4 one-set text on a two-set row, a heir notice on the Creator's row, and an item 9 that
+  Catches the S4 one-role text on a two-role row (Executor included), a heir notice on the Creator's row, and an item 9 that
   stops at the Creator's row.
-- **`pm_heir_union`** (G4). Legs as the spec cell. Catches an Heir-set-only rule (Co-signer M,F + Heir G
+- **`pm_heir_union`** (G4). Legs as the spec cell; WT-HEIR stands under Bob's Co-signer set.
+  Catches an Heir-set-only rule (Co-signer M,F + Heir G
   passes) and a per-set rule.
 - **`pm_request_values`** (G5). Legs: PM-01's, PM-04's and PM-12's request lines equal the gated mr rows'
   `--role` and `--heir-card` values. Catches `<token>=heir:` letters from the wrong set.
 - **`pm_item4_role_count`** (G5). Legs: AT-ITEM4 text exact; "1 kit" at one. Catches counting rows.
 - **`pm_row_title_lists`** (G5). Catches a role suffix in the seat pills.
-- **`pm_kit_titles_and_notes`** (G6). Legs as the spec cell; titles come from S6's constant. Catches a
-  notes disclosure keyed by token.
+- **`pm_kit_titles_and_notes`** (G6). Legs as the spec cell; titles come from S6's constant. On row
+  PM-08's rows (Alice Creator; Bob Heir and Executor; Carol Heir, card kept by Bob) Carol's no-card line
+  is "The card and this heir's key plates are in Bob's kit (Executor)."; with Heir unticked on Bob (one
+  kit) it is "The card and this heir's key plates are in Bob's kit.". Catches a notes disclosure keyed by
+  token, and a no-card line naming a kit title no card has.
 - **`pm_step2_multi_role_on_screen`** (G7). Legs: checkboxes drawn and spoken; the disabled letter's
   hint stands above that set's seeds notice; the not-allowed cursor on the disabled Co-signer on
   `owner-heir`. Catches hints below notices.
@@ -366,6 +418,16 @@ than those in the CHANGE lines that call a removed item are found by the compile
   `s4-mut-gui-focus-survivors` (the three `sync_bands` mutants and the `sync_people` one, found by
   function name since the lines move): each must make exactly its row fail; the build report lists the
   four runs.
+- **`pmp_gui_path_call_seat_step_only`** (G7, kill; `s4-close-wd-m1`). A `CreateApi` that counts
+  `create` calls and passes each to `RealApi`, installed with `CreateHandle::set_api`; on the Guided
+  (Preset) entry whose step 2 passes its gate, each count read after `settle`: opening step 1, then step
+  2, makes 0 calls; opening step 3 makes 1. Planted mutant: create_round.rs `on_open_step`'s `ok && n ==`
+  with `||`; the row fails.
+- **`pmp_gui_mint_worker_clock`** (G7, kill; `s4-close-wd-m2`). A `MovedClock` set one day before `now()`
+  from the start (installed with `set_clock`, as `bmo_at_step5` does), the script's Mint tip read at that
+  clock's time (the Connect's tip at the shell clock's, as `script()` gives): pressing Mint makes one
+  `create` call. Planted mutant: `start_mint`'s worker passes `&SystemClock` for `clock.as_ref()`; the
+  tip is then more than `TIP_AGE_LIMIT_SECS` old, no call is made, and the row fails.
 
 **Planted mutants at each GREEN** (the build report lists them): G3 a re-tick resets the card mode; a
 uniqueness check across rows; G4 item 9 judging only the Heir set, and item 9 not passing over a row
@@ -384,34 +446,37 @@ DISP s4-close-fix-r1-n2 apply G8 close: the plan is historical, no edit
 DISP s4-close-fix-r1-n3 apply G4 reword the R-7 comment
 DISP s4-close-fix-r1-n4 park wording review (WORDING_REVIEW, spoken-name duplicates)
 DISP s4-close-fix-r1-n5 apply G7 read the shown bar text
-DISP s4-picker-reason-lines park Preset plan r1 fold (ruled: architect walk-2of3 Q4 N-2 text; the fold adds the S4 erratum, the two tests to spec PM-10, a G2 row and the G7 draw)
-DISP s4-close-wd-m1 park Preset plan r1 fold (a G7 kill row)
-DISP s4-close-wd-m2 park Preset plan r1 fold (a G7 kill row)
+DISP s4-picker-reason-lines apply G2 reason lines (§PM-13 A15); G7 draws them
+DISP s4-close-wd-m1 apply G7 kill row pmp_gui_path_call_seat_step_only
+DISP s4-close-wd-m2 apply G7 kill row pmp_gui_mint_worker_clock
 DISP s4-close-wd-m3 park wording review (WORDING_REVIEW, same as r1-n4)
 DISP s4-close-wd-n1 apply G8 close: the tree order holds and mutant B proves the rows, no change
 DISP preset-wording-review park wording review (handover list in G8's commit)
 DISP preset-mr-heir-check-per-kit park mr repo FOLLOWUPS (the controller proposes it at landing)
 DISP preset-spec-ui-executor-quote apply G1 the mr quote correction
-DISP preset-architect-walk-cites park none: nothing reads the report's numbers; close at Preset close
+DISP preset-architect-walk-cites apply G8 close: nothing reads the report's numbers, no edit
 DISP preset-s4-date-not-before-lead park S3 spec (an epoch warning before Mint, as s4-spec-r1-m6)
 DISP s4-spec-gate-citeless-file-failures apply G8 print "no cites" for a citeless file, exit status unchanged
-DISP preset-spec-r1-m1-creator-item4-advice park Preset plan r1 fold (its architect pass rules the text)
-DISP preset-spec-r1-m2-item6-one-set-text park Preset plan r1 fold (its architect pass rules the text)
-DISP preset-spec-r1-m3-k2-nocard-kit-title park S6 build (the kit step owns NO_CARD_LINE)
+DISP preset-spec-r1-m1-creator-item4-advice apply G4 item 4 reads "untick Creator for <row title>" in both entries (§PM-13 A16)
+DISP preset-spec-r1-m2-item6-one-set-text apply G4 item 6 takes PT-4 on a row with two or more ticked roles (§PM-3 item 6)
+DISP preset-spec-r1-m3-k2-nocard-kit-title apply G6 the Preset no-card line takes NO_CARD_LINE_EXECUTOR_KIT when the Executor row has more than one kit (§PM-6)
 DISP preset-spec-r1-m4-single-role-exceptions apply G0 edit E1
-DISP preset-spec-r1-n1-pm01-kit-count-cite park Preset plan r1 fold
-DISP preset-spec-r2-m1-s4-type-change-unreachable park Preset plan r1 fold (S4 spec line; its architect pass rules the text)
-DISP preset-spec-r2-n1-last-lock-wording park Preset plan r1 fold
-DISP preset-spec-r3-m1-pm3-notice-seat-set park Preset plan r1 fold (its architect pass rules the placement)
+DISP preset-spec-r1-n1-pm01-kit-count-cite apply G8 close: the plan r1 fold cites PM-01's four kit lines in the spec's Example
+DISP preset-spec-r2-m1-s4-type-change-unreachable apply G8 close: the plan r1 fold dropped the clause from the S4 spec's A2 line
+DISP preset-spec-r2-n1-last-lock-wording apply G8 close: the plan r1 fold reworded PM-10's pm_s4_classic_needs_lock cell
+DISP preset-spec-r3-m1-pm3-notice-seat-set apply G4 item 9's notice under the row's first set, Co-signer then Heir, holding a seed of a named seat (§PM-3 Notices)
 DISP preset-spec-r3-m2-pm4-creator-heir-notice apply G4 item 9 passes over a row with Creator ticked (spec PM-3 item 9, architect Q-2)
-DISP preset-spec-r3-m3-untick-executor-mr-text park Preset plan r1 fold (its architect pass rules a step 2 gate item or a lead text)
+DISP preset-spec-r3-m3-untick-executor-mr-text park the next phase that changes the Preset entry (W71 lifts); ruled there as a step 2 gate item; mr's step 3 refusal fails closed meanwhile
 DISP preset-spec-r3-n1-ui-quote-mr-text apply G1 same edit as preset-spec-ui-executor-quote
 DISP s4-spec-r1-m6-epoch-move-no-warning park S3 spec
 
-`s6-emergency-key-own-kit` is not this plan's (spec PM-12 item 5; its line is on branch `spec/w14s2-s6`).
-"Preset plan r1 fold" (architect-preset-plan-stops Q-4) is this plan's r1 round: its one architect pass
-rules each such line's text, and the r1 fold writes it into the spec and into this plan's groups, so
-this build carries it. "S3 spec" is the deferred S3 stage's spec.
+`s6-preset-kit-save` and `s6-emergency-key-own-kit` land with S6 (status deferred, owner this phase). The
+commit that brings S6 in (G0 when S6 is on main at the start, else the merge before G6's RED) adds these
+two lines here, as ruled (architect-preset-plan-r1-fold I-6): `DISP s6-preset-kit-save park the next phase
+that changes the Preset entry (W71 lifts); this build keeps the whole-file Save` and `DISP
+s6-emergency-key-own-kit park Brian's word (architect-preset-multi-role-redo O7; walk Q1 ruled the Creator
+holds no other role)`, each on its own line. No line parks to this plan's own r1 fold (the checker refuses
+one). "S3 spec" is the deferred S3 stage's spec.
 
 ## Closing commits (every `owed-to-build` FOLLOWUPS line and PM-12 item)
 
@@ -426,7 +491,7 @@ CLOSE preset-s4-minors-build G2
 | 2 `s4-wd-s1-m1-kit-notes-disclosure` | GREEN G6 |
 | 3 no manual change | no commit (checked: the build edits no `mr` text) |
 | 4 `preset-mr-heir-check-per-kit` | parked to the mr repo (above) |
-| 5 `s6-emergency-key-own-kit` | not this plan's |
+| 5 `s6-emergency-key-own-kit` | parked to Brian's word (Dispositions) |
 | 6 group E nits, `s4-mut-gui-focus-survivors` | GREEN G4, G7, G8 and the parks above |
 | 7 `preset-s4-minors-build` | GREEN G2 |
 
@@ -451,7 +516,8 @@ to PE-7 are covered through G1's block (`pmp_texts_in_spec_ui`) and the rows of 
 
 ## Gates
 
-`scripts/plan-preset-gate.sh` (environment defaults to this repo's files):
+`scripts/plan-preset-gate.sh` (environment: PLAN, SPEC, COV default to this repo's files; FOLLOWUPS must be set,
+so every command prints `nix develop .# -c env FOLLOWUPS=design/FOLLOWUPS.md scripts/plan-preset-gate.sh <mode>`):
 
 - `static`: the plan checks (`scripts/plan-preset-check.py`), the spec gate and its `--self-test`, and the
   red proofs of the checker (broken copies of the coverage file and the plan must fail).

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """plan-preset-check.py: machine checks of the Preset multi-role build plan (its static part).
 
-Reads (paths from environment; defaults are this repository's files):
-  PLAN, SPEC, COV, FOLLOWUPS   the plan, the spec, the coverage TSV, FOLLOWUPS.
+Reads (paths from environment; PLAN, SPEC, COV default to this repository's files; FOLLOWUPS is required,
+exit 2 when unset):
+  PLAN, SPEC, COV, FOLLOWUPS   the plan, the spec, the coverage TSV, the follow-ups file.
 Usage: plan-preset-check.py [--want-post-edits]   exit 0 = all ok, 1 = a failure line printed.
 Run from the repository root (the test-fn checks read crates/*/tests/*.rs).
 
@@ -47,7 +48,10 @@ def env(k, d):
 plan = open(env("PLAN", "design/PLAN_preset_multi_role.md"), encoding="utf-8").read()
 spec = open(env("SPEC", "design/SPEC_preset_multi_role.md"), encoding="utf-8").read()
 cov = open(env("COV", "design/PLAN_preset_multi_role-coverage.tsv"), encoding="utf-8").read().split("\n")
-fu = open(env("FOLLOWUPS", "design/FOLLOWUPS.md"), encoding="utf-8").read()
+if not os.environ.get("FOLLOWUPS"):
+    print("usage: FOLLOWUPS=<the follow-ups file> plan-preset-check.py [--want-post-edits]")
+    sys.exit(2)
+fu = open(os.environ["FOLLOWUPS"], encoding="utf-8").read()
 SL = spec.split("\n")
 PL = plan.split("\n")
 post = "--want-post-edits" in sys.argv
@@ -247,7 +251,7 @@ for m in re.finditer(r"(?ms)^## (\S+)\n(.*?)(?=^## |\Z)", fu):
     st = re.search(r"^- Status: (\S+)", body, re.M)
     ow = re.search(r"^- Owning phase: (.*)$", body, re.M)
     entries[n] = (st.group(1) if st else "", ow.group(1) if ow else "")
-need = [n for n, (st, ow) in entries.items() if re.search("preset", ow, re.I) and st in ("deferred-minor", "owed-to-build", "open")]
+need = [n for n, (st, ow) in entries.items() if re.search("preset", ow, re.I) and st in ("deferred-minor", "deferred", "owed-to-build", "open")]
 for n in need:
     st = entries[n][0]
     if st == "owed-to-build":
@@ -263,6 +267,9 @@ for n in list(disp) + list(close):
 for n, (k, w) in disp.items():
     if k == "apply" and w.split()[0] not in groups:
         fail("DISP %s apply names unknown group %s" % (n, w.split()[0]))
+for n, (k, w) in disp.items():
+    if k == "park" and w.startswith("Preset plan r1 fold"):
+        fail("DISP %s is parked to the plan's own r1 fold: the fold writes it as apply <group>" % n)
 if not fails:
     ok("FOLLOWUPS: %d entries dispositioned, %d closing lines" % (len(need), len(close)))
 
@@ -289,7 +296,8 @@ for l in PL:
         nq += 1
         if m.group(2) not in spec:
             fail("QUOTE %s not in the spec: %s" % (m.group(1), m.group(2)[:50]))
-ok("%d QUOTE lines checked" % nq) if not fails else None
+if not fails:
+    ok("%d QUOTE lines checked" % nq)
 
 print("RESULT: %d failure(s)" % fails)
 sys.exit(1 if fails else 0)

@@ -57,20 +57,22 @@
 291	293	3. **Same preset.** Choosing, at step 1,	existing:s2_choosing_the_same_preset_again_keeps_the_keys
 294	297	4. **Path picker.** "Add this path" has 	existing:s2_picker_sanitising_reason_and_editor
 298	301	5. **Path numbers.** A refuge's spending	existing:s2_second_refuge_rows_numbers_and_templates
-591	591	Architect report design/agent-reports/ar	NOT:a pointer to the architect report; no rule
-593	598	- **An heir's card mode after Heir is un	pm_untick_role_clears_its_set
-599	600	- **The 18 group A S4 spec Minors are ru	NOT:heading of A1 to A14; each line is mapped below
-601	606	- A1 (`s4-spec-r1-m1-same-utc-day`, `s4-	existing:s4_secondary_date_mint_refusal
-607	610	- A2 (`s4-spec-r1-m2-classic-needs-lock`	pm_s4_classic_needs_lock,existing:s4_shapes_file
-611	613	- A3 (`s4-spec-r1-m4-pill-and-field-unde	NOT:stale; both halves already in S4 spec and code
-614	621	- A4 (`s4-spec-r1-m5-not-before-low-bloc	existing:s4_editor_field_refusals
-622	623	- A5 (`s4-spec-r1-m6-epoch-move-no-warni	NOT:S3 spec owns it (s4-spec-r1-m6-epoch-move-no-warning)
-624	625	- A6 (`s4-spec-r1-m7-ui-spec-lists`): SP	NOT:already in SPEC_ui (cite gate-checked by preset-spec-gate.sh)
-626	626	- A7 (`s4-spec-r1-n1-singular-days-block	existing:s4_path_summaries
-627	628	- A8 (`s4-spec-r1-n3-vault-refuge-number	NOT:S4 spec text only; example already row S4-M01
-629	630	- A9 (`s4-spec-r1-n4-who-is-who-join`): 	NOT:code already joins in seat order; no change
-631	632	- A10 (`s4-spec-r1-n5-secondary-heir-ran	NOT:ratified no change
-633	633	- A11 (`s4-spec-r1-n6-step2-intro-execut	existing:s4p_page_intros_and_statuses
-634	637	- A12 (`s4-spec-r2-m3-gate10-remedy`, `s	existing:gate_limit_legs
-638	638	- A13 (`s4-spec-r2-n2-letter-help-wordin	NOT:superseded by S5
-639	639	- A14 (`s4-spec-r3-5`): ratified, no cha	NOT:ratified no change
+596	596	Architect report design/agent-reports/ar	NOT:a pointer to the architect report; no rule
+598	603	- **An heir's card mode after Heir is un	pm_untick_role_clears_its_set
+604	605	- **The 18 group A S4 spec Minors are ru	NOT:heading of A1 to A14; each line is mapped below
+606	611	- A1 (`s4-spec-r1-m1-same-utc-day`, `s4-	existing:s4_secondary_date_mint_refusal
+612	615	- A2 (`s4-spec-r1-m2-classic-needs-lock`	pm_s4_classic_needs_lock,existing:s4_shapes_file
+616	618	- A3 (`s4-spec-r1-m4-pill-and-field-unde	NOT:stale; both halves already in S4 spec and code
+619	626	- A4 (`s4-spec-r1-m5-not-before-low-bloc	existing:s4_editor_field_refusals
+627	628	- A5 (`s4-spec-r1-m6-epoch-move-no-warni	NOT:S3 spec owns it (s4-spec-r1-m6-epoch-move-no-warning)
+629	630	- A6 (`s4-spec-r1-m7-ui-spec-lists`): SP	NOT:already in SPEC_ui (cite gate-checked by preset-spec-gate.sh)
+631	631	- A7 (`s4-spec-r1-n1-singular-days-block	existing:s4_path_summaries
+632	633	- A8 (`s4-spec-r1-n3-vault-refuge-number	NOT:S4 spec text only; example already row S4-M01
+634	635	- A9 (`s4-spec-r1-n4-who-is-who-join`): 	NOT:code already joins in seat order; no change
+636	637	- A10 (`s4-spec-r1-n5-secondary-heir-ran	NOT:ratified no change
+638	638	- A11 (`s4-spec-r1-n6-step2-intro-execut	existing:s4p_page_intros_and_statuses
+639	642	- A12 (`s4-spec-r2-m3-gate10-remedy`, `s	existing:gate_limit_legs
+643	643	- A13 (`s4-spec-r2-n2-letter-help-wordin	NOT:superseded by S5
+644	644	- A14 (`s4-spec-r3-5`): ratified, no cha	NOT:ratified no change
+645	649	- A15 (`s4-picker-reason-lines`, archit	pm_s4_picker_reason_lines,existing:s4_picker_type_gating
+650	653	- A16 (`preset-spec-r1-m1-creator-item4	existing:s4_people_gate_order,existing:step2_gate_order

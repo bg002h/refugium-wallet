@@ -8,7 +8,7 @@
 #   green-group <G>     the group's rows pass (kill rows too), and the CHANGE tests of groups up to G pass
 #   green               static (post-G0) + build + every group + the s4-spec-gate citeless check + full CI
 #
-# Environment (defaults: this repository's files): PLAN SPEC COV FOLLOWUPS.
+# Environment: PLAN SPEC COV (defaults: this repository's files); FOLLOWUPS is required (exit 2 when unset).
 # Needs the `nix develop .#` devShell (cargo-deny, MinGW-w64, and the toolchain that links mr-gui's
 # tests), with $HOME/.cargo/bin on its PATH for the installed `mr` (93643997 or later).
 #
@@ -28,7 +28,8 @@ mode=${1:-static}
 export PLAN=${PLAN:-design/PLAN_preset_multi_role.md}
 export SPEC=${SPEC:-design/SPEC_preset_multi_role.md}
 export COV=${COV:-design/PLAN_preset_multi_role-coverage.tsv}
-export FOLLOWUPS=${FOLLOWUPS:-design/FOLLOWUPS.md}
+[ -n "${FOLLOWUPS:-}" ] || { echo "usage: FOLLOWUPS=<the follow-ups file> $0 static|build|red <group>|green-group <group>|green"; exit 2; }
+export FOLLOWUPS
 fails=0
 bad() { echo "FAIL $*"; fails=$((fails + 1)); }
 good() { echo "ok   $*"; }
@@ -71,6 +72,7 @@ part_static() {
   sed 's/^CHANGE+ view create_round step2_glance G3$/CHANGE+ view create_round step2_glance_no_such G3/' "$PLAN" > "$w/plan-fn"
   grep -v '^FILTER G4 ' "$PLAN" > "$w/plan-filter"
   sed 's/^QUOTE PT-1 .*/QUOTE PT-1 This setup has keys for co-signers./' "$PLAN" > "$w/plan-quote"
+  sed 's/^DISP s4-close-fix-r1-n4 park .*/DISP s4-close-fix-r1-n4 park Preset plan r1 fold/' "$PLAN" > "$w/plan-park"
   prove() { # label expected-text env...
     local label=$1 want=$2; shift 2
     local o; o=$(env "$@" python3 -I scripts/plan-preset-check.py 2>&1); local rc=$?
@@ -87,6 +89,7 @@ part_static() {
   prove "removed VIA line" "is a helper with no VIA line" PLAN="$w/plan-via"
   prove "removed FILTER line" "FILTER and KILL union differs" PLAN="$w/plan-filter"
   prove "QUOTE not in the spec" "not in the spec" PLAN="$w/plan-quote"
+  prove "DISP parked to the r1 fold" "parked to the plan's own r1 fold" PLAN="$w/plan-park"
 }
 
 part_build() {
@@ -103,7 +106,7 @@ part_build() {
     got=$(listed "$c" "$b" $names)
     if [ "$got" = "$want" ]; then good "$k $g lists $got/$want"; else bad "$k $g lists $got of $want"; fi
   done < <(filters; kills)
-  for k in view:create_round view:create_menu gui:create_round_behaviour; do
+  for k in view:create_round view:create_menu gui:create_round_behaviour gui:create_menu_behaviour; do
     c=${k%%:*}; b=${k##*:}
     names=$(changes | awk -v c="$c" -v b="$b" '$2==c && $3==b {print $4}' | tr '\n' ' ')
     [ -n "$names" ] || continue
@@ -138,7 +141,7 @@ run_group() { # group red|green
     read -r _ g c b names < <(kills | awk -v g="$1" '$2==g')
     [ -n "$names" ] && run_names "$1-kill" green "$c" "$b" $names
     local k
-    for k in view:create_round view:create_menu gui:create_round_behaviour; do
+    for k in view:create_round view:create_menu gui:create_round_behaviour gui:create_menu_behaviour; do
       c=${k%%:*}; b=${k##*:}
       names=$(changes | awk -v c="$c" -v b="$b" -v g="$1" '$2==c && $3==b && (substr($5,2)+0)<=(substr(g,2)+0) {print $4}' | tr '\n' ' ')
       [ -n "$names" ] && run_names "$1-change-$b" green "$c" "$b" $names

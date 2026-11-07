@@ -50,7 +50,7 @@ Seats: Key 1 of 3 = B, Key 2 of 3 = M, Key 3 of 3 = F, Heir = G. Bob's token is
 Co-signer, number 1); he also holds Heir number 1. Carol is `cosigner2`. Mint sends
 `role` = `creator=creator:B`, `cosigner1=cosigner:M`, `cosigner1=heir:G`,
 `cosigner2=cosigner:F`; `heir_card` = `cosigner1=sealed`; `seat_map` = `B,M,F,G` (row
-PM-01: four kits). Item 4 reads "Mint makes one card (mr1) and the kit notes of each
+PM-01's four `kit` lines: four kits). Item 4 reads "Mint makes one card (mr1) and the kit notes of each
 person at step 2, one kit per role: 4 kits." Had Bob's Co-signer set ticked M and F,
 step 2's gate would refuse with "An heir cannot keep seeds that spend at any time: Bob
 keeps the seeds of Key 2 of 3, Key 3 of 3. Untick some of them, or pick another role
@@ -168,15 +168,15 @@ Otherwise the button is disabled with the first that applies, in this order (R4)
 2. "Pick a role for <row title>." (the first row in order with no role ticked; unchanged)
 3. "Make one person the Creator: the one making this setup, who keeps a seed of it."
    (no row has Creator ticked; unchanged)
-4. "Only one person can be the Creator: pick another role for <row title>." (the
-   second row in order with Creator ticked; unchanged)
+4. "Only one person can be the Creator: untick Creator for <row title>." (the
+   second row in order with Creator ticked; text of §PM-13 A16)
 5. "<row title> is the Creator, who holds no other role: untick their other roles."
    (the first row in order with Creator and another role ticked; the text of
    at design/SPEC_w14s2_s4_create.md:167 "<row title> is the Creator, who holds no other role: untick their other roles."). New here.
 6. The seeds item, per ticked Creator, Co-signer or Heir role whose set has no letter:
    the first row in order, and within it the first such role in the order Creator,
-   Co-signer, Heir. A row with one set: "Tick the seeds <row title> keeps, or remove
-   them." (unchanged). A row with two or more sets: PT-4, <Role> the role.
+   Co-signer, Heir. A row with one ticked role: "Tick the seeds <row title> keeps, or remove
+   them." (unchanged). A row with two or more ticked roles, Executor included: PT-4, <Role> the role.
 7. "Choose the seed for <seat name>." (unchanged)
 8. The letter item: the first letter ticked in a set that fills no seat, by row, then
    letter. A row with one ticked role: "Seed <L> in <row title>'s kit fills no seat:
@@ -196,7 +196,7 @@ Seed <L> in <row title>'s kit (<Role>) fills no seat: choose it for a seat, or u
 
 **Notices** (amber, warning icon, each its own selectable block, one per item that
 fails, as today): items 2, 4 and 5 under the row's card; item 6 under the set it names;
-item 8 under the set that holds <L>; item 9 under the row's Heir set; item 7 under the
+item 8 under the set that holds <L>; item 9 under the row's first set, in the order Co-signer, Heir, that holds a seed of a seat it names; item 7 under the
 seat's block. Under one set they stand in the order seeds, letter, heir. A set's PT-2 hint lines stand directly under its ticks, before its notices. Items 1 and 3
 show only in the bar, as today.
 
@@ -263,7 +263,7 @@ Mint makes one card (mr1) and the kit notes of each person at step 2, one kit pe
   (<Role>)", <Role> the kit's role word Creator, Co-signer, Heir or Executor (the role
   line's words, at design/SPEC_ui_refugium_wallet.md:5047-5048 "<role> Creator, Co-signer, Heir or Executor (mr's `helper`)");
   a row with one kit keeps "<row title>'s kit". The S6 kits spec (branch spec/w14s2-s6)
-  owns the kit step's text; this file changes none of it.
+  owns the kit step's text; this file changes none of it, except that a Preset heir's no-card line is S6's two-kit form "The card and this heir's key plates are in <the Executor row's title>'s kit (Executor)." (`NO_CARD_LINE_EXECUTOR_KIT`, S6-E7) when the Executor row its mode names has more than one kit.
 
 ```text WT-K2
 Bob's kit (Co-signer)
@@ -525,6 +525,10 @@ No spec text affected: Q7 (§PM-7 adds lines, contradicting none).
 | refugium-view create_menu::slot_table_notice_legs | §PM-13 A2: each leg's refuge keeps a lock while classic is chosen |
 | refugium-view create_menu::s4p_page_intros_and_statuses | §PM-13 A11: step 2's Build my own intro names executors |
 | refugium-view create_menu::gate_limit_legs | §PM-13 A12: items 10 and 13 read "remove people who hold a key" / "a person who holds a key" |
+| refugium-view create_menu::s4_picker_type_gating | §PM-13 A15: the heir pills' none-or-several reason reads "Tick one person, an heir." |
+| mr-gui create_menu_behaviour::s4_editor_on_screen | §PM-13 A15: the reason line under the pills reads "Decaying multisig: Tick at least two people." |
+| refugium-view create_menu::s4_people_gate_order | §PM-13 A16: Build my own's item 4 reads "Only one person can be the Creator: untick Creator for Bob." |
+| mr-gui create_round_behaviour::create_step2_gate_on_screen | §PM-13 A16: the bar and notice of item 4 read "Only one person can be the Creator: untick Creator for Cy." |
 
 The tests that call `set_role`, `role()`, `toggle_kit_letter` or `kit_letters` change
 with the model's API (23 in create_round.rs); which API replaces them is the plan's call
@@ -541,13 +545,14 @@ with the model's API (23 in create_round.rs); which API replaces them is the pla
 | pm_letter_one_set_per_row | §PM-1: Bob's Co-signer M disables M in his Heir set with PT-2's Example text, and G the other way; a letter in two rows' sets is allowed |
 | pm_untick_role_clears_its_set | §PM-2: unticking Heir unticks G alone; the Heir seat then has no seed and its key field clears; Co-signer's M and its key stay; re-ticking Heir gives an empty set; an heir's card mode set to Open before the untick is Open after the re-tick (§PM-2) |
 | pm_titles_tokens_numbers | §PM-1: Bob Co-signer and Heir is "Co-signer 1" while unnamed, token `cosigner1`, holds Heir 1; a later Heir-only row is `heir2`; unticking Co-signer makes Bob `heir1` |
-| pm_gate_items | §PM-3: each of items 5, 6 (both texts), 8 (both texts, a Co-signer-and-Executor row gives PT-5) in order, with notices placed as stated |
-| pm_heir_union | §PM-4: Bob Co-signer M,F and Heir G on `2of3-heir` and `2of3-heir-tr` refused with the Example's WT-HEIR text under the Heir set; Co-signer M and Heir G passes; `3of5-2heirs` Co-signer M,F,N and Heir G refused, M,F and G passes |
+| pm_gate_items | §PM-3: each of items 4 (§PM-13 A16's text), 5, 6 (both texts, a Co-signer-and-Executor row gives PT-4), 8 (both texts, a Co-signer-and-Executor row gives PT-5) in order, with notices placed as stated |
+| pm_heir_union | §PM-4: Bob Co-signer M,F and Heir G on `2of3-heir` and `2of3-heir-tr` refused with the Example's WT-HEIR text under his Co-signer set; Co-signer M and Heir G passes; `3of5-2heirs` Co-signer M,F,N and Heir G refused, M,F and G passes |
 | pm_request_values | §PM-5: the Example's request equals row PM-01's; PM-04's and PM-12's values; an Heir naming a row that unticked Executor sends `executor:` |
 | pm_item4_role_count | §PM-6: "one kit per role: 4 kits." for the Example, "1 kit." for one Creator row |
 | pm_row_title_lists | §PM-6: the Example's seat pills read "B · Alice", "M · Bob", "F · Carol", "G · Bob" |
 | pm_kit_titles_and_notes | §PM-6: step 5 titles "Bob's kit (Co-signer)", "Bob's kit (Heir)", "Alice's kit"; opening one of Bob's notes opens no other |
-| create_menu pm_s4_classic_needs_lock | §PM-13 A2: Build my own, Advanced: a refuge with no wait, Not before or decay wait shows classic disabled with A2's reason; adding a wait enables it; with classic chosen, removing the last lock makes the pill none and counts as a step 3 change; switching Waits counted in, or emptying the wait field, keeps classic |
+| create_menu pm_s4_classic_needs_lock | §PM-13 A2: Build my own, Advanced: a refuge none of whose paths is a Decaying multisig or has its wait or Not before box ticked shows classic disabled with A2's reason; ticking a wait box enables it; with classic chosen, unticking the last wait or Not before box makes the pill none and counts as a step 3 change; switching Waits counted in, or emptying the wait field, keeps classic |
+| create_menu pm_s4_picker_reason_lines | §PM-13 A15: with one heir ticked `picker_reason_lines()` is exactly ["Decaying multisig: Tick at least two people.", "Emergency key: For you alone: tick only Alice."]; with none ticked it is exactly ["Primary heir and Secondary heir: Tick one person, an heir.", "Multisig: Tick at least one person.", "Decaying multisig: Tick at least two people.", "Emergency key: For you alone: tick only Alice."]; `picker_pill_reason(PrimaryHeir)` stays "Tick one person, an heir." |
 | mr-gui pm_step2_multi_role_on_screen | §PM-1 drawn: the checkboxes, two labelled sets, a disabled letter's hint line above that set's seeds notice, the disabled Co-signer's line on `owner-heir` with the not-allowed cursor |
 
 ## PM-11 Wording review
@@ -557,11 +562,11 @@ specs; FOLLOWUPS `preset-wording-review`):
 - `PT-1` disabled Co-signer reason (walk Q3's example, with a full stop).
 - `PT-2` disabled letter reason.
 - `PT-3` a set's label when a row has two or more sets.
-- `PT-4` the seeds item for a row with two or more sets.
+- `PT-4` the seeds item for a row with two or more ticked roles.
 - `PT-5` the letter item in K2's form.
 - `PT-6` step 2's instruction ("Tick their roles", as S4-3's).
 - The S4 texts §PM-13 drafts (A2's classic reason, A4's hint sentence, A11's step 2 intro,
-  A12's items 10 and 13), and A1's "456 days". They have no PT id; the wording review
+  A12's items 10 and 13, A15's heir pills' reason, A16's item 4), and A1's "456 days". They have no PT id; the wording review
   reads them in design/SPEC_w14s2_s4_create.md.
 
 ## PM-12 Build impact (FOLLOWUPS lines)
@@ -637,6 +642,15 @@ Architect report design/agent-reports/architect-preset-spec-stops.md.
     a person who holds a key (at design/SPEC_w14s2_s4_create.md:523 "or remove a person who holds a key at step 2.").
   - A13 (`s4-spec-r2-n2-letter-help-wording`): superseded; S5 replaces the help (at design/SPEC_w14s2_s5_seeds.md:186 "replaces S4-7's (erratum S5-E6)").
   - A14 (`s4-spec-r3-5`): ratified, no change; the spec states the letters (at design/SPEC_w14s2_s4_create.md:646 "A person with no main seed seat lists only their emergency seed's letter").
+  - A15 (`s4-picker-reason-lines`, architect walk-2of3 Q3 and Q4): the disabled type pills' reasons
+    stand under the pills one line per distinct reason, in pill order, each led by the names of the
+    pills it disables (erratum (at design/SPEC_w14s2_s4_create.md:290 "one line per distinct")); a pill's spoken description
+    stays its reason alone; the heir pills' none-or-several reason reads "Tick one person, an heir."
+    (PROVISIONAL, §PM-11). The model gives the lines as `CreateModel::picker_reason_lines() -> Vec<String>`.
+  - A16 (`preset-spec-r1-m1-creator-item4-advice`, both entries): step 2's gate item 4 reads "Only one
+    person can be the Creator: untick Creator for <row title>." (PROVISIONAL, §PM-11; erratum (at design/SPEC_w14s2_s4_create.md:166 "untick Creator for <row title>")).
+    "Pick another role" left Creator ticked, so item 4 still applied. `ONLY_ONE_CREATOR` is shared, so
+    Build my own's gate takes the text too.
 
 ## PM-14 What the gate checks and does not
 
