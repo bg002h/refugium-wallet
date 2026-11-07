@@ -2810,4 +2810,12 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: deferred-minor
 - Owning phase: wording review (mnemonic-refugium `design/WORDING_REVIEW.md` master list; the coordinator adds the entries at landing)
 - Source: design/SPEC_w14s2_s6_kits.md §S6-6, §S6-4, §S6-12 item 5 (auto-approved, Brian 2026-10-14)
-- Owed: S6-W1 the whole-file Save's saved state "Saved. Save again…"; S6-W2 the per-kit Save's saved state "Saved. Save again"; S6-W3 the per-kit file names `kit-notes-<set id>-<token>.txt` and `kit-notes-<set id>-<token>-<role>.txt` (pending STOP-4 a); S6-W4 "Save this kit's notes" (Brian's words, walk K5) opens a dialog yet carries no "…", unlike "Save as text file…". Also on the list as drafted text: K3's line placement on the Creator's kit card (§S6-4, PROVISIONAL layout).
+- Owed: S6-W1 the whole-file Save's saved state "Saved. Save again…"; S6-W2 the per-kit Save's saved state "Saved. Save again"; S6-W3 the per-kit file names `kit-notes-<set id>-<token>.txt` and `kit-notes-<set id>-<token>-<role>.txt`; S6-W4 "Save this kit's notes" (Brian's words, walk K5) opens a dialog yet carries no "…", unlike "Save as text file…". Also on the list as drafted text: K3's line placement on the Creator's kit card (§S6-4, PROVISIONAL layout).
+
+## s6-preset-kit-save
+
+- Tier: S6 follow-up (mr-gui Create, preset entry step 5)
+- Status: deferred
+- Owning phase: Preset multi-role phase
+- Source: design/agent-reports/architect-s6-spec-stops.md STOP-1; design/SPEC_w14s2_s6_kits.md §S6-12 item 6, §S6-13
+- Owed: S6 gives walk K5 (per-kit "Save this kit's notes", saved states) and K6 (the closing line) to Build my own only; the preset entry's step 5 keeps today's whole-file Save. That phase's spec decides whether its step 5 takes them: K5's reason (an heir handed the whole file holds every kit's notes) holds there too, more so once a preset person can hold two kits.

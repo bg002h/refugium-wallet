@@ -1,10 +1,9 @@
 # SPEC W-14 Stage 2 S6: backup kits (Create step 6, Build my own)
 
 Status: draft 1 for review (spec round 1). Branch `spec/w14s2-s6`, base origin/main
-8b0d8d16. The walk (K1 to K6) is complete and binds. Points the walk, the prep pack and
-the existing specs leave open are STOPs (§S6-13); where this draft must still say
-something, it writes the STOP's recommendation and marks it `[STOP-n]`. Nothing marked so
-is decided until the STOP is answered.
+8b0d8d16. The walk (K1 to K6) is complete and binds. The four points the walk, the prep
+pack and the existing specs left open were STOPs; the architect has ruled them (§S6-13),
+and the text below is the ruled text.
 
 ## S6-0 Form, scope and sources
 
@@ -25,7 +24,7 @@ closing line after the cards says what comes next (K6).
 **What it does not do.** It adds no `mr` call and no `mr` argument: every kit still comes
 from the one `mr create` that Mint makes (S4-8), and S6 reads its lines as today
 (§S6-9 answers which `mr` refusals a kit request can reach). It does not change the
-preset entry `[STOP-1]`: presets are frozen (W71, walk Q15 of S5). It builds no
+preset entry (§S6-13 STOP-1): presets are frozen (W71, walk Q15 of S5). It builds no
 engraving, closing sitting, signer registration or first address (steps 7 to 10 stay
 disabled). It adds no labelling: Brian deferred it (W65, "labeling will be a big discussion
 to be deferred to later"). It changes no kit content: mr's §5c kit rule decides which
@@ -76,7 +75,7 @@ shows" items 1 to 6 as they are, at rw:design/SPEC_ui_refugium_wallet.md@8b0d8d1
    plate lines" (items 3 to 5, unchanged).
 5. Item 6's note, "Create ends here in this version: engraving, the closing sitting, signer
    registration and the first address are not part of it." (unchanged).
-6. §S6-7's closing line `[STOP-3]`.
+6. §S6-7's closing line.
 7. After a whole-file save, "Saved to <path>." (item 6, unchanged).
 
 The action bar's primary is the whole-file Save (S4-2; SPEC_ui "The action bar"), with
@@ -99,9 +98,10 @@ engrave for each kit, and its notes. Refugium does not engrave in this version."
 Each person gets a kit made for them. A person's kit lets them recover what their own spending paths reach. Engrave these plates, then give each person their kit. Refugium does not engrave in this version.
 ```
 
-The rail title stays "Plate plan" and the buttons that name it stay "Continue to Plate
-plan" (step 5, once Minted) and "Back to Plate plan" (none: step 7 is disabled)
-`[STOP-2]`.
+The rail's sixth title is "Backup kits" too, in place of "Plate plan", so step 5's primary
+once Minted reads "Continue to Backup kits" (it is built from the rail title, as today). No
+"Back to" button names it: step 7 is disabled. The preset entry's rail keeps "Plate plan"
+(§S6-13 STOP-1, STOP-2).
 
 ## S6-3 Kit card titles (walk K2)
 
@@ -210,13 +210,16 @@ Save this kit's notes
 ```
 
 Pressed, it opens today's save dialog (its path field "Save to", its "Save" and "Go back",
-its replace question and its failure text "Refugium could not write <path>: <error>.")
-`[STOP-4 c]`, starting at `<home>/kit-notes-<set id>-<token>.txt`, or
-`<home>/kit-notes-<set id>-<token>-<role>.txt` for a person with more than one kit
-(`<role>` as mr prints it: `creator`, `co-signer`, `heir`, `helper`) `[STOP-4 a]`. It writes
+its replace question and its failure text "Refugium could not write <path>: <error>."),
+starting at `<home>/kit-notes-<set id>-<token>.txt`, or
+`<home>/kit-notes-<set id>-<token>-<role>.txt` for a person with more than one kit,
+`<token>` and `<role>` as the kit's header line `kit <token> (<role>):` prints them
+(`<role>` one of `creator`, `co-signer`, `heir`, `helper`). No name goes in a file name.
+It writes
 exactly what "Show this kit's notes" shows: the kit's lines, then the later plate lines that
 belong to it, in mr's order, each ended by a line break, as UTF-8 (whole-file Save's
-form). A plain "Kit" card gets the button too and writes its block `[STOP-4 f]`.
+form). A plain "Kit" card gets the button too, under its block (it has no "Show this kit's
+notes"); its file name comes from its header line the same way, and it writes its block.
 
 After a successful per-kit save, that card's button reads
 
@@ -225,11 +228,15 @@ Saved. Save again
 ```
 
 and the card shows "Saved to <path>." under its buttons (a done notice with the check mark
-in `ice`, a selectable block, as the whole-file line) `[STOP-4 e]`. The button stays
-enabled; a later save replaces the path `[STOP-4 c]`. Its gate is the whole-file Save's (the
-same reason, disabled while a consent waits) `[STOP-4 b]`. Its saved state goes when the
-card's saved state would go (the kept card leaves the screen or a Mint gives another card);
-a Mint that gives the same card keeps it `[STOP-4 d]`. Each kit's state is its own.
+in `ice`, a selectable block, as the whole-file line). The button stays enabled; a later
+save replaces the path. Its gate is the whole-file Save's: while a consent the card was
+minted under is unticked, it is disabled with the same reason and keeps its label, and as
+every disabled action it shows the not-allowed cursor and ignores clicks. Its saved state
+goes when the card's saved state would go (the kept card leaves the screen or a Mint gives
+another card); a Mint that gives the same card keeps it (a change that alters a kit's
+lines, such as an Heir row's card mode, clears the card first; the same card minted again
+at a later tip differs only in the re-mint line's `--height` and `--time`, and the saved
+line still re-makes that card). Each kit's state is its own.
 
 **A per-kit save does not save the card.** A kit's notes do not hold the card string (row
 S6-M01: no `mr1` chunk in any kit's lines), so a per-kit save leaves the to-do "Save the
@@ -247,7 +254,7 @@ selectable block):
 Next, on the offline computer: engrave each plate, check each kit with `mr verify`, then hand each person their kit. The kit notes name the exact commands. `mr procedure` lists the procedure pages.
 ```
 
-Placement `[STOP-3]`: directly under item 6's note ("Create ends here in this version: …"),
+Placement (§S6-13 STOP-3): last, directly under item 6's note ("Create ends here in this version: …"),
 and above "Saved to <path>.". Both commands exist on mr master (`Verify`, `Procedure` in
 at mr:crates/mr-cli/src/main.rs@e329ab29:L121 "Verify(Box<verify::VerifyArgs>)") and
 (at mr:crates/mr-cli/src/main.rs@e329ab29:L146 "Procedure(procedure::ProcedureArgs)"); `mr procedure` prints the list of pages (row S6-P01); every kit's notes name a `mr verify` command,
@@ -441,11 +448,11 @@ lines 27
 
 One line each: the text, the ruling, why (Brian's words).
 
-- **S6-E1 (walk K1).** S4-2's step 6 page title "What each kit gets" (at rw:design/SPEC_w14s2_s4_create.md@8b0d8d16:L93 "| VI | Plate plan | What each kit gets |") and "Steps 4 to 6 keep today's step 3 to 5 intros" for step 6 (at rw:design/SPEC_w14s2_s4_create.md@8b0d8d16:L111 "Steps 4 to 6 keep today's step 3 to 5 intros"): step 6's title is "Backup kits" and its intro §S6-2's. Why: "Use proposed text."
+- **S6-E1 (walk K1).** S4-2's step 6 page title "What each kit gets" (at rw:design/SPEC_w14s2_s4_create.md@8b0d8d16:L93 "| VI | Plate plan | What each kit gets |") and "Steps 4 to 6 keep today's step 3 to 5 intros" for step 6 (at rw:design/SPEC_w14s2_s4_create.md@8b0d8d16:L111 "Steps 4 to 6 keep today's step 3 to 5 intros"): step 6's page title and its rail title are "Backup kits" (so "Continue to Backup kits") and its intro §S6-2's. Why: "Use proposed text." (the rail title: §S6-13 STOP-2, W56).
 - **S6-E2 (walk K2).** SPEC_ui's kit card title "the title \"<row title>'s kit\"" (at rw:design/SPEC_ui_refugium_wallet.md@8b0d8d16:L5044 "the title \"<row title>'s kit\" (card title role)"), and S4-9's one change for a person of two or more roles (at rw:design/SPEC_w14s2_s4_create.md@8b0d8d16:L726 "with one change for a person of"): on Build my own, a person with more than one kit has "<row title>'s kit (<role>)" on each (§S6-3). Why: Brian "A".
 - **S6-E3 (walk K4).** Staging S6's goal "kits whose paths open only after a wait are sealed" (at rw:design/W14S2_STAGING.md@53776c35:L142 "creator's kit; kits whose paths open only after a wait are sealed.") and W67's class line ("kits of holders whose paths open only after a wait or deadline are sealed"): sealing follows the Heir role only, each Heir row Sealed by default with Open and Executor kept (§S6-5). Why: Brian "I agree with your recommendation for a".
 - **S6-E4 (walk K5).** SPEC_ui's "Keep a copy" Save keeps its label after a save (at rw:design/SPEC_ui_refugium_wallet.md@8b0d8d16:L4905 "done notice (body role, `text`) and a selectable block; a later save replaces its"): on Build my own both whole-file Save buttons read "Saved. Save again…" while the kept card is saved, and each kit card gains "Save this kit's notes" with its own saved state (§S6-6). Why: Brian "A) and after successful save, the button should say something to indicate save already completed."
-- **S6-E5 (walk K6).** SPEC_ui step 5 item 6 "Last, the note" (at rw:design/SPEC_ui_refugium_wallet.md@8b0d8d16:L5107 "6. Last, the note (hint role; not a selectable block)"): on Build my own, §S6-7's closing line follows that note `[STOP-3]`. Why: Brian "(A)".
+- **S6-E5 (walk K6).** SPEC_ui step 5 item 6 "Last, the note" (at rw:design/SPEC_ui_refugium_wallet.md@8b0d8d16:L5107 "6. Last, the note (hint role; not a selectable block)"): on Build my own, §S6-7's closing line follows that note (§S6-13 STOP-3). Why: Brian "(A)".
 - **S6-E6 (walk K3, W92).** No spec text contradicted: S4's Emergency key text "kept apart from your main seed" (at rw:design/SPEC_w14s2_s4_create.md@8b0d8d16:L308 "kept apart from your main seed") now has the kit card's line behind it (§S6-4). The new kit card part is an addition to SPEC_ui's card list, not a change of one.
 - **S6-E7 (W65, W66).** Staging S6's "a holderless key goes in the creator's kit" and "Every grown seed gets its own plate in its holder's kit" (at rw:design/W14S2_STAGING.md@53776c35:L140-L141 "gets its own plate in its holder's kit; a holderless key goes in the"): no spec text affected; mr already does the first (§S6-4) and the second waits for grown seeds (§S6-8).
 
@@ -458,22 +465,15 @@ is a FOLLOWUPS line (§S6-12 item 4).
 
 | Test | Why |
 |---|---|
-| refugium-view create_menu::s4_rail_ten_steps | §S6-2: page title 6 is "Backup kits" (it asserts "What each kit gets") |
-| refugium-view create_menu::s2_bmo_rail_gates_pages_and_bar | §S6-2: it asserts `m.page_intro(6) == preset.page_intro(5)`; step 6's intro is now §S6-2's, the preset's stays |
-
-**Existing tests that change if `[STOP-2]` is answered (b)** (the rail title "Backup kits"):
-
-| Test | Why |
-|---|---|
-| refugium-view create_menu::s4_rail_ten_steps | the rail's sixth title "Plate plan" |
-| refugium-view create_menu::s2_bmo_rail_gates_pages_and_bar | "Continue to Plate plan" |
-| mr-gui create_menu_behaviour::s4c_bmo_step5_mint_button_mints | "Continue to Plate plan" |
+| refugium-view create_menu::s4_rail_ten_steps | §S6-2: page title 6 is "Backup kits" (it asserts "What each kit gets"), and so is the rail's sixth title (it asserts "Plate plan") |
+| refugium-view create_menu::s2_bmo_rail_gates_pages_and_bar | §S6-2: it asserts `m.page_intro(6) == preset.page_intro(5)`; step 6's intro is now §S6-2's, the preset's stays; and it asserts "Continue to Plate plan", now "Continue to Backup kits" |
+| mr-gui create_menu_behaviour::s4c_bmo_step5_mint_button_mints | §S6-2: it presses "Continue to Plate plan", now "Continue to Backup kits" |
 
 Unchanged, and kept as regressions: create_menu::s4_two_role_kit_lines and
 s4_two_role_kit_lone_owner (they assert kit lines, not titles), create_menu::s4_minted_who_can_spend
 (one kit a person: "Alice's kit", "Bob's kit", "Carol's kit"), mr-gui
 create_menu_behaviour::s4c_bmo_step6_save_opens_save (it presses Save before any save),
-and every preset-entry test (`[STOP-1]`).
+and every preset-entry test (§S6-13 STOP-1).
 
 **New tests** (TRACE row names; refugium-view `tests/create_menu.rs` unless marked mr-gui
 `tests/create_menu_behaviour.rs`). Each is RED before its build step:
@@ -484,7 +484,7 @@ and every preset-entry test (`[STOP-1]`).
 | s6_two_kit_titles | §S6-3: row S6-M01's setup gives the four titles of S6-T3, in mr's order; with Bob only Heir (one kit), "Bob's kit"; a plain card stays "Kit"; each card's spoken label is its title |
 | s6_emergency_plate_line | §S6-4: S6-T4 on Alice's card only, after the count line, in its spoken description; with letters C and K picked at step 4 it reads "Keep seed plate K in a different place from seed plate C; …"; none with no emergency key; none when Alice's only seed is the emergency key (row S6-M08's setup) |
 | s6_sealing_follows_heir | §S6-5: an Heir row untouched sends `heir-card <token>=sealed` and its card has the bag; a Co-signer on a Decaying multisig (row S6-M04's setup) gets no bag |
-| s6_kit_save_writes_notes | §S6-6: a per-kit save writes the card's notes lines, each ended by `\n`, to the path given; the dialog starts at `kit-notes-<set id>-cosigner1-heir.txt` for Bob's Heir kit and `kit-notes-<set id>-creator.txt` for Alice's; after it the button reads S6-T7 and the card shows "Saved to <path>."; the to-do save line, the close question and the whole-file label are unchanged; disabled with the whole-file reason while a consent waits |
+| s6_kit_save_writes_notes | §S6-6: a per-kit save writes the card's notes lines, each ended by `\n`, to the path given; the dialog starts at `kit-notes-<set id>-cosigner1-heir.txt` for Bob's Heir kit and `kit-notes-<set id>-creator.txt` for Alice's; after it the button reads S6-T7 and the card shows "Saved to <path>."; the to-do save line, the close question and the whole-file label are unchanged; disabled with the whole-file reason, keeping its label, while a consent waits; a Mint giving another card restores "Save this kit's notes" and drops the card's "Saved to" line, a Mint giving the same card keeps both; a plain "Kit" card's button starts at its header's token and writes its block |
 | s6_whole_save_saved_state | §S6-6: before a save "Save as text file…"; after a whole-file save, step 5's and step 6's buttons read S6-T5, still enabled; a failed save leaves the label; a Mint giving another card restores "Save as text file…"; a Mint giving the same card keeps S6-T5; the preset entry's label after a save stays "Save as text file…" |
 | s6_closing_line | §S6-7: S6-T8 once on step 6, after item 6's note and before "Saved to <path>." |
 | mr-gui s6_kit_page_on_screen | §S6-1 to §S6-7 drawn: the title, both buttons in each card's notes row, the K3 line; pressing a card's "Save this kit's notes" opens the save dialog at that kit's name; after a save the button is found by the accessible label "Saved. Save again" |
@@ -502,13 +502,18 @@ and every preset-entry test (`[STOP-1]`).
 5. (`deferred-minor`, S6) WORDING_REVIEW: the master list is mnemonic-refugium
    `design/WORDING_REVIEW.md`, outside this PR; add S6-W1 to S6-W4 there (the
    coordinator, at landing; precedent `s4-close-c11-wording-review`).
+6. (`deferred`, Preset multi-role phase) `s6-preset-kit-save`: whether the preset entry's
+   step 5 takes K5's per-kit Save and saved states and K6's closing line (§S6-13 STOP-1).
 
 No `mr` or `md-cli` flag or printed text changes here, so the toolkit manual has no
 lockstep change.
 
-## S6-13 STOPs
+## S6-13 STOPs (ruled)
 
-Each needs an answer before the plan. The draft writes each recommendation.
+The architect ruled each (design/agent-reports/architect-s6-spec-stops.md); the sections
+above carry the ruled text. Rulings: STOP-1 (a), with §S6-12 item 6 for the preset entry;
+STOP-2 (b), §S6-2; STOP-3 (b), §S6-7; STOP-4 (a) to (f) as recommended, §S6-6. The
+questions as the draft put them:
 
 - **STOP-1 (scope: Build my own only?).** Question: do K5's per-kit Save and saved states
   and K6's line also go on the preset entry's step 5? Options: (a) Build my own only; the
@@ -521,7 +526,7 @@ Each needs an answer before the plan. The draft writes each recommendation.
   plan"; (b) "Backup kits" in the rail and in "Continue to Backup kits". Recommendation:
   (b): W56 asks that the step declare it is about backup kits, and a rail and button naming
   another thing than the page they open is a mismatch the holder sees on every visit. The
-  draft keeps (a) until answered.
+  Ruled (b).
 - **STOP-3 (K6's place).** Question: "one closing line after the cards": where among
   item 3 to item 6 (the mk1 note, the checklist, "Show mr's other plate lines", the "Create
   ends here" note)? Options: (a) directly under the cards; (b) last, under the "Create ends
@@ -548,7 +553,7 @@ Each needs an answer before the plan. The draft writes each recommendation.
 - each `text S6-T1` to `S6-T4` and `S6-T8` block equals the walk notes' text (K1 title and
   intro, the K2 example titles, K3's line, K6's line), read at coord a1331dca;
 - every W number, against the walk handoff;
-- every test name in §S6-11's "Existing tests that change", and the three of `[STOP-2]`;
+- every test name in §S6-11's "Existing tests that change";
 - every `mr-row` against the installed `mr` (exit, `out`/`err` whole lines, `out~`/`err~`
   substrings, `out!` absent, `nocard`);
 - every `verify-row` (the kit's own `mr verify` command run on the row's card) and every
@@ -558,7 +563,7 @@ Each needs an answer before the plan. The draft writes each recommendation.
 
 It does **not** check: layout, roles, colours or the spoken form; the PROVISIONAL words
 (S6-T5 to S6-T7: WORDING_REVIEW); that the build follows the spec; the new tests (they do
-not exist yet); the STOPs' answers; the save dialog's behaviour (it is today's, not re-run);
+not exist yet); the STOP rulings; the save dialog's behaviour (it is today's, not re-run);
 mr's kit rule beyond the rows (mr's own tests); cites written without `(at …)`; flags
 of an mr subcommand (only its name); the FOLLOWUPS entries (the author's report checks
 them by hand, so the gate reads no file CI skips beyond this spec).
