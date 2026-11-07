@@ -1948,7 +1948,7 @@ fn s4_templates() {
     let m = &mut ex.m;
     let t = |m: &CreateModel| m.template_text(mid, G4_TIP);
     let p = add_path(m, mid, &[a, d], PathKind::Multisig);
-    assert_eq!(t(m), "wsh(multi(2,@0,@1))");
+    assert_eq!(t(m), "wsh(sortedmulti(2,@0,@1))");
     m.set_wait_on(p, true);
     m.set_field(p, Field::Wait, "1000");
     assert_eq!(t(m), "wsh(and_v(v:multi(2,@0,@1),older(1000)))");
@@ -2007,7 +2007,7 @@ fn s4_templates() {
 /// The key records of the seats, then `api::create` as `mr create` calls it
 /// (in-memory I/O, no node): `(exit code, stderr)`. `words` names the test
 /// wallet of each seed (its letter must be that wallet's block).
-fn mr_run(m: &CreateModel, words: &[(SeedId, &str)], hot: bool) -> (u8, String) {
+fn mr_run(m: &CreateModel, words: &[(SeedId, &str)], hot: bool) -> (u8, String, String) {
     let mut r = m.mint_request(G4_TIP);
     let recs: Vec<String> = m
         .seat_seeds()
@@ -2038,7 +2038,7 @@ fn mr_run(m: &CreateModel, words: &[(SeedId, &str)], hot: bool) -> (u8, String) 
         let _ = std::fs::remove_file(f);
     }
     let err = o.stderr().to_string();
-    (o.code(), err)
+    (o.code(), err, o.stdout().to_string())
 }
 
 #[test]
@@ -2118,7 +2118,7 @@ template wsh(pk(@0))\nslots none\nname Vault";
     letters(&mut m, &[(creator_seed(a), 'B'), (cosigner_seed(b), 'G')]);
     let text = m.shapes_text(G4_TIP);
     assert!(text.contains("name a\u{200B}b\n") && text.contains("name a\u{2028}b\n"));
-    let (code, err) = mr_run(
+    let (code, err, _) = mr_run(
         &m,
         &[(creator_seed(a), "bacon"), (cosigner_seed(b), "gas")],
         false,
@@ -2267,7 +2267,7 @@ fn hc_check(
     words: &[(SeedId, &str)],
     what: &str,
 ) -> (Vec<SeedId>, Option<String>) {
-    let (code, err) = mr_run(m, words, true);
+    let (code, err, _) = mr_run(m, words, true);
     assert_eq!(code, 0, "{what}: with the consent: {err}");
     let seats = m.seat_seeds();
     let mut named: Vec<SeedId> = Vec::new();
@@ -2281,7 +2281,7 @@ fn hc_check(
     let mut ours = m.hot_cold_seeds(G4_TIP);
     ours.sort_by_key(|s| (s.person.0, s.is_emergency()));
     assert_eq!(ours, named, "{what}: the seeds named");
-    let (code, err) = mr_run(m, words, false);
+    let (code, err, _) = mr_run(m, words, false);
     let mut refusal = None;
     if named.is_empty() {
         assert_eq!(code, 0, "{what}: no refusal: {err}");
@@ -5230,7 +5230,7 @@ fn s5_role_values() {
         (cosigner_seed(d), "slice"),
         (heir_seed(d), "gas"),
     ];
-    let (code, err) = mr_run(&m, &words, false);
+    let (code, err, _) = mr_run(&m, &words, false);
     assert_eq!(code, 0, "{err}");
     // A one-seed person lists their one seed in each role's value, as before.
     let (mut m, a) = alice_only();
@@ -5322,4 +5322,136 @@ fn s5_shared_letter_refused() {
 fn s5_letter_help() {
     let (m, _a) = alice_only();
     assert_eq!(m.seed_letter_help(), LETTER_HELP_S5);
+}
+
+// ---- S5-8: the sorted shape (G3) ----------------------------------------------
+
+/// A model of `n` people (Alice and n - 1 Co-signers) with a Vault refuge; the seat of
+/// person `i` is `@i` once one Multisig of them all is added.
+fn crowd(n: usize) -> (CreateModel, Vec<RowId>, RefugeId) {
+    let (mut m, a) = alice_only();
+    let mut who = vec![a];
+    for i in 1..n {
+        who.push(person(&mut m, &format!("C{i}"), &[Role::Cosigner]));
+    }
+    let v = m.add_refuge(Band::Vault).unwrap();
+    (m, who, v)
+}
+
+fn at_list(n: usize) -> String {
+    (0..n)
+        .map(|i| format!("@{i}"))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+#[test]
+fn s5_sorted_shape() {
+    // n = 2 and n = 15 sort; n = 16 stays multi.
+    for (n, sorted) in [(2, true), (3, true), (15, true), (16, false)] {
+        let (mut m, who, v) = crowd(n);
+        let k = {
+            let p = add_path(&mut m, v, &who, PathKind::Multisig);
+            m.path_keys(p)
+        };
+        let want = if sorted {
+            format!("wsh(sortedmulti({k},{}))", at_list(n))
+        } else {
+            format!("wsh(multi({k},{}))", at_list(n))
+        };
+        assert_eq!(m.template_text(v, G4_TIP), want, "n = {n}");
+    }
+    // A second path, a wait alone, a Not before alone: each unsorts; taking it away sorts again.
+    let (mut m, who, v) = crowd(3);
+    let p = add_path(&mut m, v, &who, PathKind::Multisig);
+    let t = |m: &CreateModel| m.template_text(v, G4_TIP);
+    assert_eq!(t(&m), "wsh(sortedmulti(2,@0,@1,@2))");
+    let q = add_path(&mut m, v, &who[..2], PathKind::Multisig);
+    assert_eq!(t(&m), "wsh(or_i(multi(2,@0,@1),multi(2,@0,@1,@2)))");
+    m.remove_path(q);
+    assert_eq!(t(&m), "wsh(sortedmulti(2,@0,@1,@2))");
+    m.set_wait_on(p, true);
+    m.set_field(p, Field::Wait, "1000");
+    assert_eq!(t(&m), "wsh(and_v(v:multi(2,@0,@1,@2),older(1000)))");
+    m.set_wait_on(p, false);
+    assert_eq!(t(&m), "wsh(sortedmulti(2,@0,@1,@2))");
+    m.set_nb_on(p, true);
+    m.set_field(p, Field::NotBefore, "5000");
+    assert_eq!(t(&m), "wsh(and_v(v:multi(2,@0,@1,@2),after(329700)))");
+    m.set_nb_on(p, false);
+    assert_eq!(t(&m), "wsh(sortedmulti(2,@0,@1,@2))");
+    // A Decaying multisig, a Primary heir and an Emergency key are never sorted.
+    m.remove_path(p);
+    let d = add_path(&mut m, v, &who, PathKind::Decaying);
+    assert!(!t(&m).contains("sortedmulti"), "{}", t(&m));
+    m.remove_path(d);
+    let e = add_path(&mut m, v, &who[..1], PathKind::Emergency);
+    assert!(!t(&m).contains("sortedmulti"), "{}", t(&m));
+    m.remove_path(e);
+    let h = add_path(&mut m, v, &who[1..2], PathKind::PrimaryHeir);
+    assert!(!t(&m).contains("sortedmulti"), "{}", t(&m));
+    m.remove_path(h);
+    // Seats not ascending keep the path's order: Bob's seat is @0 (an Everyday refuge
+    // sorts first), Alice's @1, and the Vault's Multisig of Alice and Bob lists @1,@0.
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Cosigner]);
+    let ev = m.add_refuge(Band::Everyday).unwrap();
+    add_path(&mut m, ev, &[b], PathKind::Multisig);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a, b], PathKind::Multisig);
+    assert_eq!(m.template_text(v, G4_TIP), "wsh(sortedmulti(2,@1,@0))");
+}
+
+#[test]
+fn s5p_sorted_mint() {
+    // Row S5-M01's card: Alice (B), Bob (G), Carol (M) on one 2-of-3 Multisig.
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Cosigner]);
+    let c = person(&mut m, "Carol", &[Role::Cosigner]);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    m.set_refuge_name(v, "Joint");
+    let p = add_path(&mut m, v, &[a, b, c], PathKind::Multisig);
+    letters(
+        &mut m,
+        &[
+            (creator_seed(a), 'B'),
+            (cosigner_seed(b), 'G'),
+            (cosigner_seed(c), 'M'),
+        ],
+    );
+    let words = [
+        (creator_seed(a), "bacon"),
+        (cosigner_seed(b), "gas"),
+        (cosigner_seed(c), "slice"),
+    ];
+    let line = |out: &str| {
+        out.lines()
+            .find(|l| l.starts_with("template, in the stored numbering: "))
+            .map(str::to_owned)
+            .unwrap_or_default()
+    };
+    let (code, err, out) = mr_run(&m, &words, false);
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(
+        line(&out),
+        "template, in the stored numbering: wsh(sortedmulti(2,@0,@1,@2))"
+    );
+    // A second Multisig path of two of its seats: the unsorted card.
+    add_path(&mut m, v, &[a, b], PathKind::Multisig);
+    let (code, err, out) = mr_run(&m, &words, false);
+    assert_eq!(code, 0, "{err}");
+    let l = line(&out);
+    assert!(l.contains("multi(") && !l.contains("sortedmulti("), "{l}");
+    // The sole path given a wait is never requested sorted.
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Cosigner]);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    let p = add_path(&mut m, v, &[a, b], PathKind::Multisig);
+    set_wait(&mut m, p, "1000");
+    letters(&mut m, &[(creator_seed(a), 'B'), (cosigner_seed(b), 'G')]);
+    assert!(!m.template_text(v, G4_TIP).contains("sortedmulti("));
+    let words = [(creator_seed(a), "bacon"), (cosigner_seed(b), "gas")];
+    let (code, err, _) = mr_run(&m, &words, false);
+    assert_eq!(code, 0, "{err}");
+    let _ = p;
 }
