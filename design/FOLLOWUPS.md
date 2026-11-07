@@ -2587,3 +2587,43 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: Preset multi-role phase
 - Source: coordinator `agent-reports/review-s4-close-wd.md` N-1 (rw#73 head f1da4f89)
 - Owed: The `.last()` pick of the bar's Mint/Save button relies on tree order (body Save at create.slint:1809, bar at :2240); holds, and mutant B proves the rows are not vacuous.
+
+## s5-spec-ui-pointer
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: owed-to-build
+- Owning phase: S5 build
+- Source: design/SPEC_w14s2_s5_seeds.md §S5-13 item 1
+- Owed: SPEC_ui §8.3 gets "Step 4 of the Build my own entry is specified in design/SPEC_w14s2_s5_seeds.md."
+
+## s5-spec-manual-pages
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: owed-to-build
+- Owning phase: S5 build
+- Source: design/SPEC_w14s2_s5_seeds.md §S5-13 item 2
+- Owed: toolkit manual: the Coldcard EDGE line (walk Q13) and a "Making a lettered seed" page (word 1 by 7 flips, 22 draws or W60's dice rule or coins, word 24 by 3 flips among `mnemonic final-word`'s 8).
+
+## s5-spec-secret-hardening
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5
+- Source: design/SPEC_w14s2_s5_seeds.md §S5-13 item 3
+- Owed: seed files stay on the GUI machine after step 4 and `cat > file` input may be kept by the terminal; reproduction: run §S5-6's commands, then `ls seed-*.txt`.
+
+## s5-spec-letter-a
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5
+- Source: design/SPEC_w14s2_s5_seeds.md §S5-13 item 4
+- Owed: when roots come, decide whether letter defaults start at B (the W-14 note's "ordinary seeds skip A").
+
+## s5-spec-architect-folds
+
+- Tier: S5 (mr-gui Create step 4)
+- Status: deferred-minor
+- Owning phase: S5
+- Source: design/SPEC_w14s2_s5_seeds.md §S5-13 item 5; coordinator agent-reports/s5-architect.md
+- Owed: fold the architect's changes into the staging file (S5 goal, U2, U5) and the walk ledger (W16, W47, W48, W57); amend the fact-check's BitBox02 row; mr Minor: policy.rs's ">15 keys" line says BitBox02 takes 20, true only for its policies path.
