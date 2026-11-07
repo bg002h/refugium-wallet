@@ -40,7 +40,27 @@ struct Sandbox {
 /// dependency writing through them (a driver's shader cache, a crash
 /// collector) would land here unseen by the watched tree (R2 A-M6). The
 /// test's own temp dir and target dir are left out: the harness writes there.
-struct KnownFolders(std::collections::BTreeMap<PathBuf, (u64, Option<std::time::SystemTime>)>);
+///
+/// The shared runner's real `<root>\Temp` is written all the time by other
+/// processes (the C toolchain's `cc*` scratch files, `rustc*` link
+/// directories, other test binaries' `refugium-shapes-*.txt`), so inside
+/// `<root>\Temp` a change is attributed to those writers by name and
+/// ignored ([`foreign_temp_writer`]); anything else there, and everything
+/// elsewhere under the roots, still counts as the launcher's.
+struct KnownFolders {
+    roots: Vec<PathBuf>,
+    skip: Vec<PathBuf>,
+    files: std::collections::BTreeMap<PathBuf, (u64, Option<std::time::SystemTime>)>,
+}
+
+/// Whether `rel`, a path below `<root>\Temp`, is the work of a writer that
+/// is not the launcher: `cc` plus six letters or digits, bare or with a
+/// `.cdtor.c`/`.cdtor.o` suffix (gcc), anything under `rustc` plus six letters
+/// or digits (rustc's link directory), or `refugium-shapes-<pid>-<n>.txt`
+/// (`refugium-view`'s `write_shapes`, from the test binaries running beside).
+fn foreign_temp_writer(_rel: &Path) -> bool {
+    false // RED stub
+}
 
 impl KnownFolders {
     fn roots() -> Vec<PathBuf> {
@@ -51,19 +71,32 @@ impl KnownFolders {
             .collect()
     }
 
-    fn skipped(p: &Path) -> bool {
-        let tmp = std::env::temp_dir();
-        p.starts_with(&tmp) || p.starts_with(env!("CARGO_TARGET_TMPDIR"))
+    fn skipped(&self, p: &Path) -> bool {
+        self.skip.iter().any(|s| p.starts_with(s))
+            || self.roots.iter().any(|r| {
+                p.strip_prefix(r.join("Temp"))
+                    .is_ok_and(foreign_temp_writer)
+            })
     }
 
     fn snapshot() -> Self {
+        Self::snapshot_of(
+            Self::roots(),
+            vec![
+                std::env::temp_dir(),
+                PathBuf::from(env!("CARGO_TARGET_TMPDIR")),
+            ],
+        )
+    }
+
+    fn snapshot_of(roots: Vec<PathBuf>, skip: Vec<PathBuf>) -> Self {
         fn scan(dir: &Path, out: &mut KnownFolders) {
             let Ok(rd) = std::fs::read_dir(dir) else {
                 return; // unreadable (ACLs): nothing to compare there
             };
             for e in rd.flatten() {
                 let p = e.path();
-                if KnownFolders::skipped(&p) {
+                if out.skipped(&p) {
                     continue;
                 }
                 let Ok(m) = std::fs::symlink_metadata(&p) else {
@@ -72,12 +105,16 @@ impl KnownFolders {
                 if m.is_dir() {
                     scan(&p, out);
                 } else {
-                    out.0.insert(p, (m.len(), m.modified().ok()));
+                    out.files.insert(p, (m.len(), m.modified().ok()));
                 }
             }
         }
-        let mut k = KnownFolders(Default::default());
-        for r in Self::roots() {
+        let mut k = KnownFolders {
+            roots,
+            skip,
+            files: Default::default(),
+        };
+        for r in k.roots.clone() {
             scan(&r, &mut k);
         }
         k
@@ -85,10 +122,10 @@ impl KnownFolders {
 
     /// Files added or changed since `self` was taken.
     fn changed_since(&self) -> Vec<PathBuf> {
-        let now = Self::snapshot();
-        now.0
+        let now = Self::snapshot_of(self.roots.clone(), self.skip.clone());
+        now.files
             .into_iter()
-            .filter(|(p, v)| self.0.get(p) != Some(v))
+            .filter(|(p, v)| self.files.get(p) != Some(v))
             .map(|(p, _)| p)
             .collect()
     }
@@ -657,4 +694,59 @@ fn diagnostic_from_a_terminal_and_from_explorer() {
     assert_eq!(clean_run.code, Some(0));
     assert_eq!(clean_run.shown, None, "a clean run showed a message box");
     explorer.assert_nothing_written();
+}
+
+/// A scratch "real" root with a `Temp` directory, for the guard's own tests.
+fn fake_root(name: &str) -> PathBuf {
+    let root = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("launcher-windows-guard")
+        .join(name);
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("Temp")).unwrap();
+    root
+}
+
+#[test]
+fn guard_ignores_unrelated_writers_in_the_real_temp() {
+    let root = fake_root("unrelated");
+    let k = KnownFolders::snapshot_of(vec![root.clone()], vec![]);
+    let t = root.join("Temp");
+    // Other processes writing at once: gcc, rustc, a sibling test binary.
+    let writers: Vec<_> = (0..4)
+        .map(|i| {
+            let t = t.clone();
+            std::thread::spawn(move || {
+                std::fs::write(t.join(format!("ccAbC12{i}")), b"x").unwrap();
+                std::fs::write(t.join(format!("ccAbC12{i}.cdtor.o")), b"x").unwrap();
+                std::fs::create_dir_all(t.join(format!("rustcAbC12{i}"))).unwrap();
+                std::fs::write(t.join(format!("rustcAbC12{i}")).join("symbols.o"), b"x").unwrap();
+                std::fs::write(
+                    t.join(format!("refugium-shapes-{}-{i}.txt", 4000 + i)),
+                    b"x",
+                )
+                .unwrap();
+            })
+        })
+        .collect();
+    for w in writers {
+        w.join().unwrap();
+    }
+    assert_eq!(k.changed_since(), Vec::<PathBuf>::new());
+}
+
+#[test]
+fn guard_still_flags_a_launcher_write_in_the_real_folders() {
+    let root = fake_root("launcher");
+    let k = KnownFolders::snapshot_of(vec![root.clone()], vec![]);
+    for p in [
+        root.join("Temp").join("launcher-cache.bin"),
+        root.join("Temp").join("ccshort"),
+        root.join("Temp").join("refugium-shapes-x-0.txt"),
+        root.join("Temp").join("sub").join("ccAbC123"),
+        root.join("shader-cache.bin"),
+    ] {
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(&p, b"x").unwrap();
+    }
+    assert_eq!(k.changed_since().len(), 5);
 }
