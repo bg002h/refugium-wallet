@@ -1,4 +1,4 @@
-**⚠ 1 Important (I-A: Build my own step 5 "Mint" button calls Save, outside this FIX; routing must-decide). 0 Critical.**
+**⚠ 1 Important found (I-A: Build my own step 5 "Mint" called Save); now fixed inside this FIX as item 8 on coordinator routing. 0 Critical, 0 Important open.**
 
 # Author report: FIX_w14s2_s4_close (S4 close build FIX document)
 
@@ -63,4 +63,25 @@ Rulings read: coordinator/agent-reports/architect-s4-close.md lines 1-110 (bindi
 2. M-A (above): add the six c11 spoken names to mnemonic-refugium's WORDING_REVIEW master list. The IDs and section are to be chosen.
 3. N-6 (above): the coordinator catalog row for `scripts/s4-close-fix-gate.sh`.
 
-Counts: 0 Critical, 1 Important, 1 Minor, 6 Nits.
+## Item 8 / routing (coordinator routing on the three must-decides)
+
+- **I-A: now item 8, resolved in the FIX.** The spec decides it (SPEC_w14s2_s4_create.md:122-123). `refresh` (create_round.rs :1582 on main) now sets the bar primary to -1 (Save) on the mode's Save step: 6 when `m.entry()` is `Entry::BuildMyOwn`, 5 otherwise. The create.slint comment on `bar-primary-to` follows. FIX section 4.6 (D-i8) and 5.4 (R-i8).
+- **New rows.** `s4c_bmo_step5_mint_button_mints` presses Build my own's on-screen bar "Mint" at step 5 and asserts a Mint job (main: `no job`, left 1, right 2, create_menu_behaviour.rs:983:5). `s4c_bmo_step6_save_opens_save` presses step 6's bar "Save as text file…" and asserts no job and the save dialog open (main: `Save made a job`, left 3, right 2, :1005:5). `s4c_guided_step5_primary_opens_save` (create_round_behaviour) asserts Guided step 5's primary still opens Save; its RED is the PG5 plant (`Save made a job`, :2992:5), since that file does not compile on main.
+- **Row (a) switched.** With the fix the on-screen Mint reaches `start_mint`, so `s4c_mint_reads_the_clock` now presses the screen's "Mint"; the bridge call is gone from it. P584 still fails it at :2943:5 with `Mint made a job`.
+- **Plants added.** PI8 (Save back on the literal step 5: both Build my own rows fail) and PG5 (literal step 6: the Guided row fails).
+- **M-A: routed.** FOLLOWUPS entry `s4-close-c11-wording-review` (owning phase "S4 close build (landing)") added to FIX section 10, to be appended by the GREEN commit; mnemonic-refugium not edited. Section 11 points to it.
+- **Catalog row (N-6):** the coordinator adds it.
+
+### Nits from this round (own judgement, not product points)
+
+- N-7: the step 6 row mints through `CreateBridge.mint`, not the step 5 button, so its RED on main is Save's own fault (with the step 5 button, it failed on main for the wrong reason, "not Minted").
+- N-8: the self-test now deletes row (a)'s made-jobs assertion in the built tree and commits it, not in the R-c15 block: R-i8 has those lines as context and would not apply after the old block edit.
+- N-9: the M-A entry lists the six names without assigning S4C-W1..W6 to each one; the coordinator numbers them at landing. Its Tier and Source fields are my wording.
+
+### Gate results (this round, FIX head with item 8)
+
+- `all` (OUT=/scratch/cache/s4c-gate-i8-all): `RESULT: 0 failure(s)`, exit 0. The three i8 REDs fail for their stated reasons. GREEN: 3 + 2 i8 rows pass. PI8, PG5, P584, P1543, PM2 and PS26 all fail as stated. Full CI on the proof tree: fmt, nextest (`785 tests run: 785 passed (1 slow), 15 skipped`), doc, clippy, clippy-windows, deny-self-test, codec-check (+ self-test), unwrap-deny, run-decision-test, code-docs-check (proof tree and checkout) all ok.
+- `self-test` (OUT=/scratch/cache/s4c-gate-i8-self): `FAIL I-1 (broken row): start_mint's set_now deleted: …`, `RESULT: 1 failure(s)`, exit 1 (the expected RED).
+- The proof tree's changed files are byte-identical to the verified prototype.
+
+Counts: 0 Critical, 1 Important (I-A, fixed in this FIX as item 8), 1 Minor (M-A, routed to FOLLOWUPS), 9 Nits.
