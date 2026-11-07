@@ -2963,3 +2963,67 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S5 build
 - Source: design/agent-reports/review-w14s2-s5-plan-r3.md N-2
 - Owed: Plan "Who builds it" still says "off `/tmp`"; same item as s5-plan-r1-n1 and closes with it.
+
+## saveload-spec-ui-pointer
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phase 1
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 1
+- Owed: SPEC_ui §10.3 gets "Save files (v0) are specified in design/SPEC_gui_save_load_v0.md." when phase 1 lands.
+
+## saveload-errata-fold
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phases 1 and 4
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 2
+- Owed: Fold errata SL-E1 to SL-E15 into the plan and SPEC_ui in the phase that makes each true (SL-E14 with phase 4, the rest with phase 1).
+
+## saveload-crates
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phases 1 and 7
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 3
+- Owed: Phase 1 adds argon2, chacha20poly1305 (XChaCha20-Poly1305) and a CSPRNG source, each passing cargo deny; phase 7 adds zxcvbn.
+
+## saveload-kdf-benchmark
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phase 1
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 4
+- Owed: Phase 1 names the slowest supported machine, raises the KDF to at least 1 s there and freezes v0's values.
+
+## saveload-fuzz-target
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phase 1
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 5
+- Owed: A fuzz target for the save-file body parser (records, lengths, unknown kinds).
+
+## saveload-draft-schema
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phases 1 and 4
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 6
+- Owed: The plan fixes the Create draft's JSON schema and schema number (phase 1) and the Restore draft's (phase 4).
+
+## saveload-residual-writes
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 phase 1
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 7
+- Owed: The residual-writes list and G-4's no-write test learn the save file, <name>.lock, <name>.tmp and last-save-path.
+
+## saveload-secret-hardening
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: A5b
+- Source: design/SPEC_gui_save_load_v0.md §SL-18 item 8
+- Owed: A5b: password fields move to the secret widget, K1 into the locked arena, and last-save-path's disclosure that a save file exists is reconsidered; until then warned and accepted (Brian's standing rule 2026-11-07).
