@@ -2987,3 +2987,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: S6 build
 - Source: design/agent-reports/review-w14s2-s6-spec-r3.md N-3
 - Owed: N-3 [author] §S6-6 L271-272 "(`Verify`, `Procedure` in at mr:…" reads "in at"; write "in mr:crates/mr-cli/src/main.rs (at mr:…)" so the gate checks the cite.
+
+## s6-spec-gate-tmp-leak
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: coordinator observation 2026-11-07 (171 `/tmp/s6gate-*` dirs on 13764k)
+- Owed: `scripts/s6-spec-gate.sh` keeps its `tempfile.mkdtemp(prefix="s6gate-")` dir whenever the gate fails (L157 removes it only when there are no fails), so every `--self-test` plant leaves one; the `--self-test` `mktemp -d` dir (L264) is never removed. Also both live under /tmp (RULES: never under /tmp for builds; here scratch only). Fix: `trap` cleanup of both dirs, keeping them only with an opt-in env var for debugging.
