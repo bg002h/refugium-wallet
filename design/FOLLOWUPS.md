@@ -3023,7 +3023,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-secret-hardening
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: owed-to-build
+- Status: deferred-minor
 - Owning phase: A5b
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 8
 - Owed: A5b: password fields move to the secret widget, K1 into the locked arena, save files are marked for backup exclusion (until then old copies of an encrypted save file may sit in backups), and last-save-path's disclosure that a save file exists is reconsidered; until then warned and accepted (Brian's standing rule 2026-11-07).
@@ -3035,3 +3035,139 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: wording review (mnemonic-refugium `design/WORDING_REVIEW.md` master list)
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 9 and §SL-19
 - Owed: the texts and words §SL-19 lists are auto-approved (Brian 2026-10-14, wordings deferred) and go on the master list for the dedicated wording review; the coordinator carries them across (an rw spec cannot write that file).
+
+## saveload-spec-r1-m1
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-1
+- Owed: "Creation never replaces an existing file" (§SL-2) is unmet in a two-window race (exists check, lock, 1 s KDF, rename over); re-check existence after the KDF and create with a no-replace rename. A Save whose `<name>.lock` is held by another window (its file moved away while open) has no text; show T11 in the Save dialog.
+
+## saveload-spec-r1-m2
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-2
+- Owed: A valid save file in a read-only folder (write-protected stick, backup browser) cannot be opened, since `<name>.lock` cannot be created; it fails closed with T19 and the OS error but no remedy. Decide a remedy (T19 names copying the file to a writable folder, a wording-review item) or an unlocked read-only open.
+
+## saveload-spec-r1-m3
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-3; design/agent-reports/architect-saveload-spec-r1-fold.md
+- Owed: Open creates `<name>.lock` beside any file the holder points at (a wrong pick, a random file) and never deletes it; and Open of `scan-records` in the app-data folder takes the scan record's own lock while it tries. Decide whether a failed Open removes a lock file it created, and whether Open also refuses T6b's reserved names.
+
+## saveload-spec-r1-m4
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phases 1 and 3
+- Source: design/agent-reports/review-saveload-spec-r1.md M-4
+- Owed: T14's place (dialog message line or save line; dialog closes or stays) is undecided, and "The save line reads T2." follows the T14 sentence in §SL-5 "What opens", so it can be read as applying to it. Phase 3's zero-item file (last draft deleted) has no decided list or T14 outcome.
+
+## saveload-spec-r1-m5
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-5
+- Owed: §SL-2's item record "saved at" is not said to be rewritten at each save, yet §SL-9's "Last saved" reads it; say each save rewrites the open item's "saved at".
+
+## saveload-spec-r1-m6
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-6
+- Owed: An authenticated body that does not parse (L over 1,048,364, a record running past L, records before the first item record) has no decided outcome (T13 or T14); name one so the fuzz target asserts one output.
+
+## saveload-spec-r1-m7
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1 (with saveload-draft-schema)
+- Source: design/agent-reports/review-saveload-spec-r1.md M-7
+- Owed: A draft whose schema number this build does not know, or whose network is not this build's, has no decided outcome; saveload-draft-schema names it (T14 or a new text on the wording list).
+
+## saveload-spec-r1-m8
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-8
+- Owed: §SL-4's "no later than 2 seconds" (TRACE sl1_autosave) cannot hold on slow media (each save writes 4 MiB and two fsyncs; slow USB or a network folder); state the bound as 2 s plus the write time, or bound the media the test uses.
+
+## saveload-spec-r1-m9
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: wording review (with saveload-add-to-existing-file)
+- Source: design/agent-reports/review-saveload-spec-r1.md M-9
+- Owed: T6's advice "open it" (§SL-4) normally meets T8, since the first Save has Create input, and following T8 (close Refugium) loses the work being saved (T15 warns, so not silent). Revisit T6's advice in the wording review, or with saveload-add-to-existing-file if that is taken up.
+
+## saveload-spec-r1-m10
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-10
+- Owed: The header "Save" shares its accessible name with the kit-notes dialog's and the Save dialog's "Save"; create_round_behaviour.rs `press` takes the first button by label, so create_print_button's `press(&app, "Save")` may hit the header Save. Disambiguate (test helper or names) and give that test's §SL-17 row the reason.
+
+## saveload-spec-r1-m12
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phases 1, 2 and 5
+- Source: design/agent-reports/review-saveload-spec-r1.md M-12
+- Owed: §SL-18 item 2 folds SL-E11 (its phase-5 clause) and SL-E9 (phase 2's last-save-path) with phase 1, before that behaviour exists; split those errata by clause and fold each with the phase that makes it true.
+
+## saveload-spec-r1-m13
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 4 (text: wording review)
+- Source: design/agent-reports/review-saveload-spec-r1.md M-13
+- Owed: The close question's text when both Create and Restore hold unsaved work (§SL-10) is undecided; it is asked either way. Choose the text and put it on the wording list.
+
+## saveload-spec-r1-m14
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-14
+- Owed: §SL-2 keeps only unknown kinds on a save; a phase-1 build saving a file a later phase wrote (several items, known kinds) has no rule keeping the other items. Say a save rewrites only the open item's records and keeps every other item's records byte for byte.
+
+## saveload-spec-r1-m15
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-15
+- Owed: Decided rules with no TRACE row: T4 and T9 disabled, T10, T21 (Full), "the highest step below it", app-data folder creation, T20 by a missing file or a wrong size. Add a row for each.
+
+## saveload-spec-r1-m16
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 1
+- Source: design/agent-reports/review-saveload-spec-r1.md M-16
+- Owed: §SL-2 "Opening" has no size check before reading the whole file, so a multi-GB file picked by mistake is read into memory before T13; check the size (4,194,336 bytes) first.
+
+## saveload-spec-r1-n2
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 phase 3
+- Source: design/agent-reports/review-saveload-spec-r1.md N-2
+- Owed: A Create draft's name (§SL-9) is made once; switching entry later leaves a stale name. Decide whether the name follows the entry.
+
+## saveload-add-to-existing-file
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0, a convenience step after phase 7 (walk SCOPE: conveniences after the core)
+- Source: design/agent-reports/review-saveload-spec-r1.md Design concern; design/agent-reports/architect-saveload-spec-r1-fold.md
+- Owed: No route saves unsaved Create or Restore work into an existing save file: phase 3's several items are reached only by opening the file first (§SL-9), and T6's "open it" with Create input meets T8. Out of v0's basic scope (no silent loss: T15 warns). A later step may add "Add to an existing file" (Open with unsaved work, the work joining the opened file as a new item); whether to take it up is Brian's.
