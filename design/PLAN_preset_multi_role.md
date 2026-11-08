@@ -346,6 +346,7 @@ CHANGE+ view create_round stop_6_tokens_keep_numbers G3
 CHANGE+ gui create_round_behaviour create_step2_glance_on_screen G7
 CHANGE+ gui create_round_behaviour s4c_redraw_reads_the_clock G7
 CHANGE+ view create_round create_pr3_texts_are_the_specs G5
+CHANGE+ view create_menu s5p_too_many_seeds G2
 
 `slot_table_notice_legs` and `gate_limit_legs` (named in spec PM-10) are helper functions, not tests; the
 gate runs them through the test that calls each (machine-read `VIA` lines: crate, binary, helper, test):
