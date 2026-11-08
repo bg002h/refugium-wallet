@@ -55,13 +55,97 @@ the plan files in the CI path filters; the builds' PRs edit no `ci/` or `.github
 - `FileOps`: the trait through which `file` reads, writes, renames, flushes and locks, so a test injects a
   failure at create, write, flush, rename or lock, a slow write, and the clock (saved-at, local time zone).
 - `SaveServices`: one handle (clock, `FileOps`, `KdfParams`, random source, and the folder environment `restore::scan_record::ConfigEnv` from which SL-3's app-data folder and home directory come; production: `ConfigEnv::from_process()`) that `mr-gui` receives through a
-  setter on the bridge (`set_services`); the production one is built in `main`.
+  setter on the bridge (`CreateHandle::set_services`); `create_round::install` starts with the production one (`SaveServices::production()`), as it starts with `RealApi`.
 - mr-gui bridge `save_load.rs`; test file names: refugium-view `tests/save_file.rs` (all `view` rows),
   mr-gui `tests/save_load_behaviour.rs` (all `gui` rows). Existing helpers are reused (`app_with`, `settle`,
   `open_create`, `press`, `request_close`, `ScriptedCore`).
 - The autosave timer is the first timer outside `round_timers.rs`; it is a one-shot of 1 s (half of the 2 s
   bound) started by the first due change, injected through the existing monotonic clock seam
   (`clock::MonotonicClock`, `InstantClock`). Its module states why it is not in `round_timers.rs`.
+
+### Names for P1b, P1c and P1d (architect-saveload-names)
+
+Scope: every item a row, a RED stub or a later group calls. Private items and `pub(crate)` wiring that no row
+calls are the implementer's (memory `slim-plans-default`); a row that needs an item this list lacks is a STOP.
+Compile-checked: these signatures built as stubs with `cargo check -p refugium-view --tests` at b6db42f, and
+`CreateJob`, `OpenJob`, `SaveJob` and `SaveDone` are `Send` with the fields named below.
+
+- **The draft** (`create/draft.rs`, an `impl CreateModel` block; D-5, D-6):
+  `pub fn to_draft(&self) -> Vec<u8>` (the D-6 `serde_json::Value`, as `value.to_string().into_bytes()`);
+  `#[must_use] pub fn from_draft(&mut self, draft: &[u8]) -> bool` (`false`: not UTF-8, not JSON, or any D-6
+  T14 outcome; the model is unchanged); `pub fn has_input(&self) -> bool` (SL-0: Build my own, or a preset
+  chosen). `slp1_draft_fields_accounted` asserts, through `to_draft`'s JSON, that the top-level and nested
+  key sets are exactly D-5's saved rows (plus `schema`, `network`, `step`); the destructuring in
+  `draft.rs` is the compile guard.
+- **Texts** (`saveload/texts.rs`, the spec's words): P1b adds `T1` to `T10`, `T12`, `T14`, `T15`, `T16` and
+  `T6B` (T6b; T8b and T8c become `T8B` and `T8C` in P3 and P4); today's card text stays
+  `create::CLOSE_QUESTION`, used by name.
+- **`saveload::model`** (all `pub`):
+  - `enum SaveLine { Nothing, NotSaved, On(String), Failed(String), Changed(String) }` (`#[derive(Clone,
+    Debug, PartialEq, Eq)]`): SL-4's five bullets in order; `On` holds T2 filled, `Failed` the filled
+    T17, T18 or T21 of the last save, `Changed` T20 filled. `fn text(&self) -> Option<&str>` (`NotSaved`
+    gives `T1`, `Nothing` gives `None`).
+  - `struct SaveDialog`: `fn new(svc: &SaveServices) -> SaveDialog` ("Save to" at SL-3's start, both
+    passwords empty); `fn path(&self) -> &str`, `fn set_path(&mut self, text: &str)`,
+    `fn password(&self) -> &str`, `fn set_password(&mut self, text: &str)`, `fn again(&self) -> &str`,
+    `fn set_again(&mut self, text: &str)`; `fn save_enabled(&self) -> bool`;
+    `fn save_reason(&self) -> Option<&'static str>` (T4); `fn message(&self) -> Option<&str>`;
+    `fn busy(&self) -> bool` (T7 shown, both buttons disabled);
+    `fn press_save(&mut self, svc: &SaveServices, draft: Vec<u8>) -> Option<CreateJob>` (runs SL-4's checks
+    1 to 3 at once: `None` with T5, T6b or T6 in `message`; else T7, `busy`, and the job);
+    `fn finish(&mut self, done: Result<OpenFile, CreateError>, session: &mut SaveSession) -> bool` (`true`:
+    the file is the session's open file and the dialog closes; `false`: the SL-4/SL-7 text in `message`).
+    Go back is dropping the dialog (it writes nothing).
+  - `struct CreateJob` (`Send`): `fn run(self) -> Result<OpenFile, CreateError>`: on the worker thread,
+    creates the app-data folder when the path's folder is it (SL-3), then `OpenFile::create` (lock, key
+    derivation, the last existence check, write).
+  - `struct OpenDialog`: `fn new(svc: &SaveServices) -> OpenDialog`; `fn path`, `fn set_path`,
+    `fn password`, `fn set_password` as in `SaveDialog`; `fn open_enabled(&self) -> bool`;
+    `fn open_reason(&self) -> Option<&'static str>` (T9); `fn message(&self) -> Option<&str>`;
+    `fn busy(&self) -> bool` (T12); `fn press_open(&mut self, svc: &SaveServices) -> Option<OpenJob>` (SL-5's
+    checks 1 and 2 at once, through `svc.ops`: `len`, then a probe of the lock it drops: `None` with T10,
+    T11 or T19; else T12, `busy`, and the job);
+    `fn finish(&mut self, done: Result<OpenFile, OpenError>, create: &mut CreateModel, session: &mut SaveSession) -> bool`
+    (`true`: the first Create draft item loaded by `from_draft` and the file is the session's open file;
+    `false`: T13 with the password cleared, T10, T11, T18, T19, or T14 with the file dropped (D-8)).
+  - `struct OpenJob` (`Send`): `fn run(self) -> Result<OpenFile, OpenError>` (`OpenFile::open`).
+  - `struct SaveSession` (the open file, its item, the autosave state, the T20 latch, T8):
+    `fn new() -> SaveSession` (and `Default`); `fn is_open(&self) -> bool` (true while a `SaveJob` runs);
+    `fn save_line(&mut self, has_input: bool) -> SaveLine` (`has_input` false ends the T20 latch);
+    `fn is_due(&self, draft: &[u8]) -> bool` (a file is open and `draft` differs from the last draft a
+    save wrote); `fn begin_save(&mut self, draft: Vec<u8>) -> Option<SaveJob>` (`None` with no open file
+    or while a save runs: one save at a time); `fn finish_save(&mut self, done: SaveDone)` (written: the
+    draft is the last written; T17, T18, T21: it stays due; T20: the file is dropped, lock released, K1
+    zeroized, the latch set); `fn close(&mut self)` (releases the lock and zeroizes K1, which a row sees
+    through `format::seam::zeroized_drops()`; the caller first ends a running save); `fn press_open(&mut self, svc: &SaveServices, create: &CreateModel) -> Option<OpenDialog>`
+    (`None`: T8, with a file open or `create.has_input()`); `fn open_refusal(&self) -> Option<&'static str>`;
+    `fn leave_start(&mut self)` (clears T8).
+  - `struct SaveJob` (`Send`, holds the `OpenFile` while it runs): `fn run(self) -> SaveDone`. The
+    `refugium-view` rows call each job's `run` on the test thread (the counting seam is thread-local).
+    `struct SaveDone` (`Send`, opaque).
+  - `fn close_question(create: &CreateModel, session: &SaveSession) -> Option<&'static str>`: `None`,
+    `Some(create::CLOSE_QUESTION)`, `Some(T15)` or `Some(T16)` by SL-6's cases (D-9); the caller first
+    writes any due save.
+  - `<path>` in T10, T17, T18 and T19 is the resolved path's `display()`; `<file name>` in T2 and T20 is
+    its `file_name()`, lossy.
+- **`SaveServices`** is P1a's struct (`saveload::file`, `pub` fields `clock`, `ops`, `kdf`, `random`, `env`,
+  and `SaveServices::production()`); the models take `&SaveServices` and the jobs hold a clone.
+- **mr-gui (P1c)**: `create_round::CreateHandle::set_services(&self, services: SaveServices)`, beside
+  `set_api` and `set_clock`; `create_round::install` starts with `SaveServices::production()` and the
+  model's `SaveSession` lives with Create's model. `src/save_load.rs` holds the dialogs, the jobs and the
+  autosave timer behind `pub(crate)` items. Slint: `ui/round/save_dialog.slint` exports global
+  `SaveLoadBridge` (re-exported in `ui/app.slint`, so `mr_gui::ui::SaveLoadBridge`) with
+  `in property <bool> running` (a create, open or later save job runs), which the rows' `settle` waits on;
+  its components `SlSaveDialog` and `SlOpenDialog` are not exported. Element ids: `header-save` and
+  `kit-notes-save` on the two Save buttons of `CreateScreen`, `save-button` in `SlSaveDialog`,
+  `open-button` in `SlOpenDialog`; `tests/common/mod.rs` gains `pub fn press_id(root: &impl ElementRoot, id: &str)`
+  (the default action of the one element of that qualified id, e.g. `CreateScreen::kit-notes-save`),
+  which `create_print_button` and the P1c rows use for every Save.
+- **P1d**: no new item. `slp1_kdf_frozen_values` reads the one `KDF_FROZEN ` line of this plan at
+  `concat!(env!("CARGO_MANIFEST_DIR"), "/../../design/PLAN_gui_save_load_v0.md")`, fails naming it while it is
+  `KDF_FROZEN pending`, and else compares its `m_kib`, `passes` and `lanes` with `KdfParams::V0`.
+  `slp1_kdf_benchmark` is `#[test] #[ignore] #[cfg(target_os = "linux")]`; its unlock is
+  `OpenFile::open` of a file `OpenFile::create` made, both with `svc.kdf` at the passes under test.
 
 ## Rebase over S5, S6 and Preset
 
@@ -787,6 +871,7 @@ DISP saveload-plan-r3-m2 apply P1b the fix of review-plan-saveload-r3 M-2 (FOLLO
 DISP saveload-add-to-existing-file park Brian (a convenience step after phase 7)
 DISP saveload-secret-hardening park A5b (plan A5b: password widget, K1 arena, backup exclusion)
 DISP saveload-p1a-secret-review park A5b (plaintext zeroize on drop, 0o600 temp and lock files; secret handling never gates)
+DISP saveload-windows-home park P1b (the P1b implementer adds USERPROFILE to ConfigEnv with a row if it is confined to ConfigEnv; else it STOPs; fails closed meanwhile)
 DISP saveload-wording-review park wording review (mnemonic-refugium design/WORDING_REVIEW.md master list, SL-19)
 
 ## Spec to row coverage

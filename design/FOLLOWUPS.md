@@ -3476,6 +3476,14 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: automated security review of the P1a commits (2026-11-08)
 - Owed: (1) decrypted plaintext is not zeroized: `saveload/format.rs` `Record.data` is a plain `Vec<u8>` (built by `data.to_vec()`), and `saveload/file.rs` keeps the decrypted `Body` in `OpenFile` and copies it (`self.body.clone()`) on save; make `Record`/`Body` zeroize on drop and drop the body on close. (2) `saveload/file.rs` `DiskOps::create` uses `File::create`, so the `.tmp` and `.lock` files get umask permissions; on Unix open with `create_new(true)` and mode 0o600.
 
+## saveload-windows-home
+
+- Tier: save/load v0 (refugium-view saveload)
+- Status: deferred-minor
+- Owning phase: P1b
+- Source: design/agent-reports/architect-saveload-names.md (Minor)
+- Owed: `ConfigEnv` holds `HOME` but not `USERPROFILE` (scan_record.rs:568-586), so on Windows a relative "Save to" name resolves against the process's current folder and the start path has no home folder (it stays `%APPDATA%\Refugium`). Fixing it touches `ConfigEnv`, which the scan record shares. Not a wrong card, binding or address.
+
 ## saveload-wording-review
 
 - Tier: save/load v0 (mr-gui, plan A5a)
