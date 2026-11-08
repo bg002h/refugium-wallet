@@ -4456,3 +4456,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: next tooling PR
 - Source: design/agent-reports/review-audit-wallet.md N-1
 - Owed: fix as the finding states it: crates/mr-gui/tests/round_screens.rs:4930 comment cites deleted `scripts/plan-d23-timers.py`; design/IMPLEMENTATION_PLAN_mr_gui_v1.md:3085-3252,3885,3956 still instruct running the deleted tools (historic plan, left as is).
+
+## audit-wallet-fold-m1
+
+- Tier: tooling
+- Status: deferred-minor
+- Owning phase: next tooling PR
+- Source: design/agent-reports/review-audit-wallet-fold.md M-1
+- Owed: scripts/README.md:21 usage cell still reads `bash scripts/spec-gates.sh`, which now exits 2; it should read `FOLLOWUPS_FILE=<the follow-ups file> bash scripts/spec-gates.sh`.
