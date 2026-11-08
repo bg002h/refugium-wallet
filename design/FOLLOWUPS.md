@@ -3672,18 +3672,20 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-plan-r1-m5
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed
 - Owning phase: save/load v0 plan, P1a
 - Source: design/agent-reports/review-plan-saveload-r1.md M-5
 - Owed: `sl1_wrong_password`'s Catches cell (:448) asks for the same timing for a truncated file, while `slp1_open_size_check_first` (:454) wants the size check "before any read"; it is undecided whether a wrong-size open still runs the KDF. Both fail closed. Fix: state "a wrong-size file still runs the KDF and both wrap trials before T13" (or drop "or timing").
+- Closed: P1a GREEN commit: architect-saveload-p1a Q5(a): a wrong-size file gives T13 with no key derivation (its size is public); `sl1_wrong_password`'s Catches cell asks the same timing only for a wrong and a right password on a whole file.
 
 ## saveload-plan-r1-m6
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed
 - Owning phase: save/load v0 plan, P1a
 - Source: design/agent-reports/review-plan-saveload-r1.md M-6
 - Owed: `slp1_open_size_check_first`'s "sparse 8 GiB file" is not sparse on NTFS by default (set_len allocates), which strains the Windows runner's disk; "under 1 s" is a wall-clock assertion on a loaded machine. Fix: 8 GiB on Unix only; on Windows a 5 MiB file and assert no read through the `FileOps` seam.
+- Closed: P1a GREEN commit: architect-saveload-p1a Q5(c): `slp1_open_size_check_first` uses a sparse 8 GiB file on Unix only and a 5 MiB file on Windows, asserts no read through `FileOps` on every size, and keeps the 1 s bound (no key derivation and no read run).
 
 ## saveload-plan-r1-m7
 
@@ -3752,10 +3754,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-plan-r1-m15
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed
 - Owning phase: save/load v0 plan, P1a
 - Source: design/agent-reports/review-plan-saveload-r1.md M-15
 - Owed: No row asserts the item record's 25-byte layout byte for byte (only round trips), so a symmetric layout error would pass. Fix: add the field offsets to `slp1_format_layout`'s Catches cell.
+- Closed: P1a GREEN commit: architect-saveload-p1a Q5(b): `slp1_body_parse_outcomes` asserts the item record's layout field by field in parse and in encode (no row `slp1_format_layout` exists).
 
 ## saveload-plan-r1-n1
 

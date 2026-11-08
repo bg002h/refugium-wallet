@@ -210,7 +210,8 @@ pub enum CreateError {
     LockFailed(io::Error),
     /// The records do not fit (T21).
     Full,
-    /// The write failed (T17); the `.tmp` is removed.
+    /// The write failed, or a check for an existing file failed other than
+    /// NotFound (T17); the `.tmp` is removed.
     Write(io::Error),
 }
 
@@ -218,7 +219,8 @@ pub enum CreateError {
 #[derive(Debug)]
 pub enum SaveError {
     /// The file is missing, of another size, with another salt or another slot
-    /// 0 body nonce (T20); the file is no longer open.
+    /// 0 body nonce, or the item to save is not in the body this window holds
+    /// (a caller's stale id) (T20); the file is no longer open.
     Changed,
     /// The records do not fit (T21); nothing was written.
     Full,
@@ -373,10 +375,18 @@ impl OpenFile {
 
         let tmp = tmp_path(path);
         write_tmp(svc, &tmp, &file).map_err(CreateError::Write)?;
-        // The last check, under the lock, just before the rename.
-        if svc.ops.len(path).is_ok() {
-            let _ = svc.ops.remove(&tmp);
-            return Err(CreateError::Exists);
+        // The last check, under the lock, just before the rename: only a
+        // NotFound goes on; an error is a refusal, never "no file".
+        match svc.ops.len(path) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Ok(_) => {
+                let _ = svc.ops.remove(&tmp);
+                return Err(CreateError::Exists);
+            }
+            Err(e) => {
+                let _ = svc.ops.remove(&tmp);
+                return Err(CreateError::Write(e));
+            }
         }
         finish_rename(svc, &tmp, path).map_err(CreateError::Write)?;
         Ok(OpenFile {
@@ -478,7 +488,8 @@ impl OpenFile {
     /// [`KNOWN_KINDS`]) are replaced by `records`, in place and in order
     /// (extra new ones are appended to the item, missing ones dropped); every
     /// other record is kept byte for byte; its saved-at becomes the clock's.
-    /// Only slot 0's body is rewritten.
+    /// Only slot 0's body is rewritten. An `item` not in the body is
+    /// `Changed`: nothing is written and the file is closed.
     pub fn save(&mut self, item: [u8; 16], records: &[Record]) -> Result<(), SaveError> {
         if !self.is_open() {
             return Err(SaveError::Changed);

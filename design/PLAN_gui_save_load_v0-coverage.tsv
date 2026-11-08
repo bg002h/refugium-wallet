@@ -12,8 +12,8 @@ SL-2	**Body.** The body plaintext is a little-e	slp1_body_parse_outcomes,sl1_unk
 SL-2	0x0001 | item | 1 | item id (16 bytes from	slp1_saved_at_rewritten,slp1_draft_roundtrip
 SL-2	0x0002 | Create draft | 2 | the draft (§SL	slp1_draft_roundtrip
 SL-2	The Create draft's home tier is 2 because	slp1_draft_roundtrip
-SL-2	**Writing.** A save reads the whole open f	sl1_atomic_write,sl1_save_keeps_other_bytes,slp1_tmp_removed_on_failure,sl1_file_changed,slp1_t20_missing_or_size
-SL-2	**Creating.** A new save file's 4,194,336	sl1_file_size_fixed,sl1_existing_name_refused,sl1_atomic_write
+SL-2	**Writing.** A save reads the whole open f	sl1_atomic_write,sl1_save_keeps_other_bytes,slp1_tmp_removed_on_failure,sl1_file_changed,slp1_t20_missing_or_size,slp1_folder_flush_error_ignored
+SL-2	**Creating.** A new save file's 4,194,336	sl1_file_size_fixed,sl1_existing_name_refused,sl1_atomic_write,slp1_create_stat_error_fails_closed
 SL-2	**The lock.** While a window has a save fi	sl1_lock_second_window,sl1_lock_released_on_exit,slp1_lock_file_empty_never_deleted,slp1_close_releases_lock
 SL-2	**Secrets in memory (warned, proceeding).*	slp1_secrets_zeroize_on_drop
 SL-3	**One dialog form.** Save and Open use the	slp1_gui_save_flow,slp1_gui_open_flow
@@ -36,7 +36,7 @@ SL-4	Pressing the dialog's "Save" checks, in th	slp1_save_dialog_check_order
 SL-4	The two password fields differ: T5 "The tw	sl1_password_mismatch,sl1_empty_password
 SL-4	The name ends with `.tmp` or `.lock`, or t	sl1_reserved_name_refused
 SL-4	A file exists at the path: T6 "That file e	sl1_existing_name_refused
-SL-4	Otherwise the dialog shows T7 "Saving…" wi	slp1_gui_save_flow,slp1_t19_lock_failed,slp1_tmp_removed_on_failure,sl1_write_failed
+SL-4	Otherwise the dialog shows T7 "Saving…" wi	slp1_gui_save_flow,slp1_t19_lock_failed,slp1_tmp_removed_on_failure,sl1_write_failed,slp1_create_stat_error_fails_closed,slp1_kdf_error_fails_closed
 SL-4	A save file is never written over: choosin	sl1_existing_name_refused
 SL-4	"Go back" closes the dialog and writes not	sl1_cancel_keeps_warning
 SL-4	**Later saves and autosave.** After the fi	sl1_autosave,sl1_close_due_save,slp1_autosave_due_rules,slp1_gui_save_off_ui_thread,sl1_close_question
@@ -46,7 +46,7 @@ SL-5	**The Open dialog**, a modal: the field "O	slp1_open_dialog_gating,slp1_gui
 SL-5	Pressing "Open" checks, in this order:	slp1_t11_before_kdf
 SL-5	No file at the path: T10 "There is no file	slp1_open_dialog_gating
 SL-5	The lock is held by another window: T11 "T	sl1_lock_second_window,slp1_t11_before_kdf
-SL-5	Otherwise the dialog shows T12 "Opening…"	sl1_wrong_password,slp1_t18_read_failed,slp1_gui_open_flow
+SL-5	Otherwise the dialog shows T12 "Opening…"	sl1_wrong_password,slp1_t18_read_failed,slp1_gui_open_flow,slp1_kdf_error_fails_closed
 SL-5	**What opens.** On success the file is the	sl1_reopen_step,slp1_highest_step_below,slp1_t14_no_create_draft
 SL-6	**One open file.** A window has at most on	slp1_open_refusal_rules,sl3_t8c_with_open_item
 SL-6	**The close question.** Closing Refugium a	slp1_close_question_rules
@@ -59,7 +59,7 @@ SL-7	Each text is shown where the action was ta	slp1_t18_read_failed,sl1_write_f
 SL-7	**Write failed** (no space, permission, a	sl1_write_failed
 SL-7	**Read failed** (Open, or a save's read):	slp1_t18_read_failed
 SL-7	**Lock failed** for a reason other than an	slp1_t19_lock_failed
-SL-7	**Changed.** A save finds the open file mi	slp1_t20_missing_or_size,sl1_file_changed
+SL-7	**Changed.** A save finds the open file mi	slp1_t20_missing_or_size,sl1_file_changed,slp1_save_unknown_item_changed
 SL-7	**Full.** A Create draft too large for slo	slp1_full_t21
 SL-8	The Open dialog's "Open from" starts with	sl2_last_file,slp2_last_file_written_atomic,slp2_save_dialog_ignores_last,slp2_gui_open_field
 SL-9	**The list.** After a successful open of a	sl3_list,sl3_one_item_direct,slp3_list_local_time,slp3_gui_list_screen
