@@ -191,6 +191,8 @@ pub const W22_WARNING: &str =
     "Dates are estimates: a block height can be reached earlier or later than the date shown.";
 /// The reason the offers and "Add a refuge here" are disabled at 8 refuges (S4-4).
 pub const CAP_REASON: &str = "A card holds at most 8 refuges.";
+/// S4-8 (§PM-13 A2): why a refuge's classic Slot table pill is disabled.
+pub const CLASSIC_NEEDS_LOCK: &str = "";
 /// The wait, in blocks, that M1 and M3 give (U12).
 pub const OFFER_WAIT: u32 = 13_140;
 /// "Add a refuge here" (S4-4).

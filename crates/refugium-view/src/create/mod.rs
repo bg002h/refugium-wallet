@@ -1900,6 +1900,17 @@ impl CreateModel {
         }
     }
 
+    /// Why a refuge's classic Slot table pill is disabled (§PM-13 A2); `None`
+    /// when it is enabled.
+    pub fn refuge_classic_reason(&self, _r: menu::RefugeId) -> Option<&'static str> {
+        unimplemented!()
+    }
+
+    /// The disabled type pills' reasons, one line per distinct reason (§PM-13 A15).
+    pub fn picker_reason_lines(&self) -> Vec<String> {
+        unimplemented!()
+    }
+
     /// Whether a refuge's Slot table is classic.
     pub fn refuge_classic(&self, r: menu::RefugeId) -> bool {
         self.plane.classic(r)
