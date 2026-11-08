@@ -171,7 +171,6 @@ impl Sandbox {
     }
 
     fn run(&self, hooks: &str, args: &[&str]) -> Output {
-        plant_foreign_files();
         self.command(hooks, args).output().unwrap()
     }
 
@@ -180,7 +179,6 @@ impl Sandbox {
         walk(&self.watched, &mut files);
         assert!(files.is_empty(), "files written: {files:?}");
         let real = self.known.changed_since();
-        unplant_foreign_files();
         assert!(
             real.is_empty(),
             "files written in the REAL per-user folders (Known Folder API): {real:?}"
@@ -708,29 +706,4 @@ fn foreign_subtrees_are_exact() {
     assert!(!y("C:/u/AppData/Local/x/Temp/y"));
     assert!(!y("C:/u/AppData/Roaming/Temp/x"));
     assert!(!y("C:/u/AppData/Local/refugium-shapes-1-2.txt"));
-}
-
-// SCRATCH PLANT (dropped before the final commit): files as other processes on
-// this account would write them into the real per-user folders.
-fn plant_paths() -> [PathBuf; 2] {
-    let l = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap());
-    [
-        l.join("Temp").join("refugium-shapes-4000000-0.txt"),
-        l.join("Microsoft")
-            .join("PowerShell")
-            .join(format!("refugium-plant-{}.txt", std::process::id())),
-    ]
-}
-
-fn plant_foreign_files() {
-    for p in plant_paths() {
-        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-        std::fs::write(p, b"plant").unwrap();
-    }
-}
-
-fn unplant_foreign_files() {
-    for p in plant_paths() {
-        let _ = std::fs::remove_file(p);
-    }
 }
