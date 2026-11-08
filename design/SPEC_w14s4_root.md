@@ -185,8 +185,9 @@ API spec's inventory line and a TRACE row are owed (§S4-20 items 1, 2).
   directory step of §S4-12, then creates the Sitting window in place of `AppWindow` (the
   window shows S3, or the step's S4-T31 or S4-T32 lines) and arms the first-frame signal on
   it as today (`arm_first_frame_signal`); none of the online set-up after `AppWindow::new`
-  runs. The UI child holds the directory's lock, and removes the directory (§S4-12
-  **Removal**) whenever `run_ui_child` returns after making it; a child that ends any other
+  runs. The UI child holds the sitting directory's lock, and removes the sitting directory
+  (§S4-12 **Where**, the first place that did not fail; §S4-12 **Removal**) whenever
+  `run_ui_child` returns after the directory step chose one; a child that ends any other
   way (a panic, or the launcher's kill after a hang before the first frame) may leave a
   leftover, which the next child's directory step removes. The launcher waits for a killed
   child to end before it starts the next, so the fallback child never meets the first
@@ -379,6 +380,9 @@ shown for inputs that are no longer on screen.
   `std::fs::symlink_metadata` of the path) and otherwise fails this place: between one
   start's making and its locking, a second start could take the new directory for a
   leftover and replace it.
+  A place that fails leaves its path as it is (the start removes
+  nothing it did not choose as the sitting directory, since after such a failure the path
+  may name another app's live directory) and closes its handle, which drops its lock.
 
   The first place that does not fail is the sitting directory. When every place fails,
   the window shows S4-T31 once per place, with its path and reason, and nothing else;
