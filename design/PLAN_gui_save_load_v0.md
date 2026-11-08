@@ -490,7 +490,7 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `sl1_reopen_step` | SL-14 row | a reopen at step 1, or with the refusals gone |
 | `sl1_file_changed` | SL-14 row | a save over a swapped file, or T1 returning in place of T20; a same-salt copy with another slot 0 nonce overwritten (SL-E18) |
 | `sl1_write_failed` | SL-14 row | a failed write that clears the close question |
-| `slp1_draft_roundtrip` | A model with every input group set (all steps, both entries, every key field, ticks) saves to a draft record (kind 0x0002, tier byte 2, schema 1) and loads to a model that saves to the byte-identical draft; after the load, adding a person clears no key field, the next row, person, refuge and path ids are above every loaded id, and a path or Mint result called before the load gives no result | a field dropped by the conversion; a counter reset to its start, key fields cleared by the first edit, a result from the replaced model accepted |
+| `slp1_draft_roundtrip` | A model with every input group set (all steps, both entries, every key field, ticks) saves to a draft record (kind 0x0002, tier byte 2, schema 1) and loads to a model that saves to the byte-identical draft; after the load, renaming a row (`set_name`; in a Build my own model `set_person_name`) leaves every key field's text and no cleared notice, as in a model never saved (pattern: `create_keys_kept_on_other_step2_change`), and adding a person still clears them all; the next row, person, refuge and path ids are above every loaded id; and a path or Mint result called before the load gives no result | a field dropped by the conversion; a counter reset to its start, key fields cleared by a rename, a result from the replaced model accepted |
 | `slp1_draft_fields_accounted` | Every field of the Create model is, by an exhaustive destructuring without `..`, in the draft, derived on load, or not saved (D-5 table) | a new model field silently left out |
 | `slp1_draft_no_results` | No Mint result, consent tick, mr call result, open editor, picker or Show details state appears in the draft text | result state saved as input |
 | `slp1_draft_schema_refusals` | A draft of schema 2, of network mainnet, of a wrong-type value or an unknown enum word loads as T14 and opens nothing (D-6); a missing key takes the field's default; an extra key is ignored | a panic, or a half-loaded model |
@@ -714,6 +714,8 @@ CLOSE saveload-kdf-benchmark P1d
 CLOSE saveload-fuzz-target P1d
 CLOSE saveload-draft-schema P1b
 CLOSE saveload-residual-writes P1d
+CLOSE saveload-plan-r3-i1 P1b
+CLOSE saveload-plan-r3-i2 P1a
 
 `saveload-errata-fold` is closed by P1d's GREEN for the clauses it owns; the clauses of SL-E9 (P2), SL-E14
 (P4) and SL-E11 (P5) are each closed by that group's GREEN (the ERRATA lines name the groups, and the gate
@@ -770,6 +772,8 @@ DISP saveload-plan-r2-m3 apply P1a the fix of review-plan-saveload-r2 M-3 (FOLLO
 DISP saveload-plan-r2-m4 apply P1d the fix of review-plan-saveload-r2 M-4 (FOLLOWUPS saveload-plan-r2-m4)
 DISP saveload-plan-r2-m5 apply P2 the fix of review-plan-saveload-r2 M-5 (FOLLOWUPS saveload-plan-r2-m5)
 DISP saveload-plan-r2-m6 apply P1d the fix of review-plan-saveload-r2 M-6 (FOLLOWUPS saveload-plan-r2-m6)
+DISP saveload-plan-r3-m1 apply P1d the fix of review-plan-saveload-r3 M-1 (FOLLOWUPS saveload-plan-r3-m1)
+DISP saveload-plan-r3-m2 apply P1b the fix of review-plan-saveload-r3 M-2 (FOLLOWUPS saveload-plan-r3-m2)
 DISP saveload-add-to-existing-file park Brian (a convenience step after phase 7)
 DISP saveload-secret-hardening park A5b (plan A5b: password widget, K1 arena, backup exclusion)
 DISP saveload-wording-review park wording review (mnemonic-refugium design/WORDING_REVIEW.md master list, SL-19)

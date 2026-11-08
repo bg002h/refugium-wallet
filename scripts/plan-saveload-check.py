@@ -5,7 +5,7 @@ Reads (paths from the environment; PLAN, SPEC, COV default to this repository's 
 required, exit 2 when unset; SL_BASE_REV is the revision the GONE quotes are read at):
   PLAN, SPEC, COV, FOLLOWUPS, SL_BASE_REV
 Usage: plan-saveload-check.py [--after <group>]   exit 0 = all ok, 1 = a failure line printed.
-Run from the repository root (the checks read crates/*/tests/*.rs and design/*.md).
+Run from the repository root (the checks read the crates' test files and the plan, spec and coverage files).
 
 Checks:
  1. the row index: its sl<n>_ rows equal the spec's TRACE rows (SL-14), the group's phase digit equals the

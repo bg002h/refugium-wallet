@@ -3992,3 +3992,35 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: save/load v0 plan, P1d
 - Source: design/agent-reports/review-plan-saveload-r2.md M-6
 - Owed: The benchmark's wait, sweep and message logic is written but never run by the implementer, so a loadavg parse slip costs a controller run and an implementer resume. Fails closed.
+
+## saveload-plan-r3-i1
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 plan, P1b
+- Source: design/agent-reports/review-plan-saveload-r3.md I-1
+- Owed: Row slp1_draft_roundtrip is RED on unmodified main and GREEN at P1b with the r3 I-1 text (rename keeps key fields after load; add_person still clears them). Closed by P1b's GREEN commit.
+
+## saveload-plan-r3-i2
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 plan, P1a
+- Source: design/agent-reports/review-plan-saveload-r3.md I-2
+- Owed: bash ci/code-docs-check.sh passes on every phase head (it was red at 721313a; fixed by the r3 fold). Closed by P1a's GREEN commit.
+
+## saveload-plan-r3-m1
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r3.md M-1
+- Owed: P1d `slp1_kdf_frozen_values` says it equals "the KDF_FROZEN line of this plan" but not how the test gets the line (include_str! of the plan path and a parse is the only way); implementer picks. Fails closed.
+
+## saveload-plan-r3-m2
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1b
+- Source: design/agent-reports/review-plan-saveload-r3.md M-2
+- Owed: Row `slp1_draft_roundtrip` "a path or Mint result called before the load" names no API for a stale result; the implementer must find the generation-token entry points.
