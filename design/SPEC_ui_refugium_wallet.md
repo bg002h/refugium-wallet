@@ -5068,6 +5068,9 @@ the indented lines after it. After its intro, in order:
    - in a kit that holds no card, the line (hint role) "The card and this heir's key
      plates are in <the Executor row's title>'s kit." (the row whose token mr's `card:
      none` line names);
+   - in a kit that holds no card, on Build my own, when the row whose token mr's `card: none`
+     line names has more than one kit, the line (hint role) "The card and this heir's key
+     plates are in <the Executor row's title>'s kit (Executor)." in its place;
    - the count line (hint role): "<n> plates: " ("1 plate: " when <n> is 1) and then,
      joined by "; ", "the card" (when the kit holds it), "seed plate <L>" or "seed plates
      <L>, <L>…", and "key plate for <seat name>" or "key plates for <seat name>, <seat

@@ -2879,7 +2879,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s6-spec-r2-m1
 
 - Tier: S6 (mr-gui Create step 6)
-- Status: deferred-minor
+- Status: closed (GREEN G2): ruled by design/agent-reports/architect-s6-plan-r2m1.md; the kit is plain too (§S6-3, S6-E10)
 - Owning phase: S6 build
 - Source: design/agent-reports/review-w14s2-s6-spec-r2.md M-1
 - Owed: §S6-3's two-kit no-card line when the Executor's own kit is a plain "Kit" card (kits.rs:262 `plain()`): the count rule still gives "(Executor)" while that card is titled "Kit"; decide the line for that case.
@@ -4196,7 +4196,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s6-no-card-line-executor-kit
 
 - Tier: S6 (mr-gui Create step 6)
-- Status: owed-to-build
+- Status: closed (GREEN G2)
 - Owning phase: S6 build
 - Source: design/SPEC_w14s2_s6_kits.md §S6-12 item 7, §S6-3, S6-E7 (walk K2)
 - Owed: SPEC_ui §8.3 gets, directly under the no-card line, the bullet: on Build my own, when the row whose token mr's `card: none` line names has more than one kit, the line (hint role) "The card and this heir's key plates are in <the Executor row's title>'s kit (Executor)."; texts.rs gets `NO_CARD_LINE_EXECUTOR_KIT` holding it, listed in WALK2_PR3_SPEC.

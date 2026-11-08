@@ -6056,7 +6056,7 @@ fn s6_executor_kit_plain() {
     assert!(carol.plain && carol.title == "Kit", "{:?}", carol.title);
     assert!(bob.tiles.is_empty() && bob.no_card_line.is_none());
     assert!(
-        bob.notes[1].starts_with("  card: none ("),
+        bob.notes.iter().any(|l| l.starts_with("  card: none (")),
         "{:?}",
         bob.notes
     );

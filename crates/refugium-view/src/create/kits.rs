@@ -2,8 +2,8 @@
 //! card" [D24-E28]; PROVISIONAL P-17; D24-E34 (2), (4)).
 
 use super::texts::{
-    CARD_MARK, KIT_PLAIN_TITLE, KIT_ROLE_LINE, KIT_TITLE, NO_CARD_LINE, PLATES_TO_ENGRAVE,
-    SEALED_TAG,
+    CARD_MARK, KIT_PLAIN_TITLE, KIT_ROLE_LINE, KIT_TITLE, KIT_TITLE_WITH_ROLE, NO_CARD_LINE,
+    NO_CARD_LINE_EXECUTOR_KIT, PLATES_TO_ENGRAVE, SEALED_TAG,
 };
 use crate::wizard::texts::fill;
 
@@ -241,15 +241,42 @@ pub fn read(plate_lines: &[String], ctx: &KitContext) -> Kits {
             .find(|(t, _)| t == token)
             .map(|(_, title)| title.clone())
     };
-    let cards: Vec<KitCard> = blocks
-        .into_iter()
+    // How many kit headers name each token (S6-3): a person with two or more
+    // kits has the role word in each title.
+    let count_of = |token: &str| blocks.iter().filter(|(t, _, _)| t == token).count();
+    let items: Vec<(String, String, Vec<String>, Vec<String>)> = blocks
+        .iter()
         .zip(later)
         .map(|((token, role, lines), later)| {
             let mut notes = lines.clone();
             notes.extend(later);
-            card(&token, &role, &lines, notes, ctx, &title_of)
+            (token.clone(), role.clone(), lines.clone(), notes)
         })
         .collect();
+    let build = |readers: Option<&[String]>| -> Vec<KitCard> {
+        items
+            .iter()
+            .map(|(token, role, lines, notes)| {
+                let env = Env {
+                    ctx,
+                    title_of: &title_of,
+                    count_of: &count_of,
+                    helper_reads: readers,
+                };
+                card(token, role, lines, notes.clone(), &env)
+            })
+            .collect()
+    };
+    // Pass 1: which `(helper)` kits read. Pass 2 (S6-10 E10): a kit whose
+    // `card: none` executor token has no reading `(helper)` kit is plain too.
+    let first = build(None);
+    let readers: Vec<String> = first
+        .iter()
+        .zip(&items)
+        .filter(|(c, (_, role, _, _))| role == "helper" && !c.plain)
+        .map(|(c, _)| c.token.clone())
+        .collect();
+    let cards = build(Some(&readers));
     let total = if cards.iter().any(|c| c.plain) {
         None
     } else {
@@ -265,20 +292,27 @@ pub fn read(plate_lines: &[String], ctx: &KitContext) -> Kits {
     }
 }
 
+/// What `card` reads a kit with besides its own lines.
+struct Env<'a> {
+    ctx: &'a KitContext,
+    title_of: &'a dyn Fn(&str) -> Option<String>,
+    /// How many kit headers name a token.
+    count_of: &'a dyn Fn(&str) -> usize,
+    /// The tokens whose `(helper)` kit reads; `None` on the first pass.
+    helper_reads: Option<&'a [String]>,
+}
+
 /// One kit's card, or its plain "Kit" card when it does not read so.
-fn card(
-    token: &str,
-    role: &str,
-    lines: &[String],
-    notes: Vec<String>,
-    ctx: &KitContext,
-    title_of: &dyn Fn(&str) -> Option<String>,
-) -> KitCard {
+fn card(token: &str, role: &str, lines: &[String], notes: Vec<String>, env: &Env) -> KitCard {
+    let (ctx, title_of) = (env.ctx, env.title_of);
+    let multi = (env.count_of)(token) > 1;
     let plain = || KitCard {
         token: token.to_owned(),
         title: KIT_PLAIN_TITLE.to_owned(),
         notes: notes.clone(),
         plain: true,
+        role: role.to_owned(),
+        multi,
         ..KitCard::default()
     };
     let (Some(row), Some(seeds), Some(keys)) = (title_of(token), ms1(lines), mk1(lines)) else {
@@ -300,10 +334,17 @@ fn card(
     });
     let no_card_line = match executor {
         Some(t) => match title_of(t) {
-            Some(title) => Some(fill(
-                NO_CARD_LINE,
-                &[("<the Executor row's title>", &title)],
-            )),
+            Some(title) => {
+                if env.helper_reads.is_some_and(|r| !r.iter().any(|x| x == t)) {
+                    return plain();
+                }
+                let text = if (env.count_of)(t) > 1 {
+                    NO_CARD_LINE_EXECUTOR_KIT
+                } else {
+                    NO_CARD_LINE
+                };
+                Some(fill(text, &[("<the Executor row's title>", &title)]))
+            }
             None => return plain(),
         },
         None => None,
@@ -351,7 +392,14 @@ fn card(
     spoken.push(count_line.clone());
     KitCard {
         token: token.to_owned(),
-        title: fill(KIT_TITLE, &[("<row title>", &row)]),
+        title: if multi {
+            fill(
+                KIT_TITLE_WITH_ROLE,
+                &[("<row title>", &row), ("<role>", role_label(role))],
+            )
+        } else {
+            fill(KIT_TITLE, &[("<row title>", &row)])
+        },
         plates: plates(n),
         role_line,
         tiles,
@@ -360,8 +408,8 @@ fn card(
         count_line,
         notes,
         plain: false,
-        role: String::new(),
-        multi: false,
+        role: role.to_owned(),
+        multi,
         spoken: spoken.join("\n"),
     }
 }
