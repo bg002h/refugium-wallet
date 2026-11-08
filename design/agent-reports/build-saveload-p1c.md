@@ -44,3 +44,32 @@
   properties); the RED rows type them with `set_accessible_value`.
 
 Counts: 0 Critical, 1 Important (STOP 1), 0 Minor.
+
+## Continuation (fresh builder)
+
+⚠ STOP 2 (Important): after GREEN, full local nextest has 6 failures in existing tests that are NOT in "Tests that change".
+I did not edit them. Head cce422f32cced4942ec312eda4160f9f28a4fbc0 (pushed); CI workflow NOT triggered (local run already red).
+
+Done and pushed: plan fold; RED id fix (`StartFlowHeader::header-save`, red P1c re-run: 10 rows fail); GREEN (dec092e), golden
+re-bless, w38_xvfb constants, six CHANGE-test edits, clippy collapsible_if fix (cce422f). `green-group P1c` passed before the
+local CI pass (/scratch/cache/p1c-green1.txt). fmt: clean. clippy --workspace --all-targets -D warnings: clean
+(/scratch/cache/p1c-clippy2.txt). ci/code-docs-check.sh: ok (/scratch/cache/p1c-docs.txt).
+nextest --workspace --locked -j 8: 872 run, 866 passed, 6 failed, 15 skipped (/scratch/cache/p1c-nextest2.txt).
+
+The 6 failures (all mr-gui):
+1. round_screens::round_no_call_on_mock_time (line 4962): timers rule: "save_load.rs: 2 timer lines" / "5 timer lines" outside
+   round_timers.rs. Ruling 3 (one-shot slint::Timer autosave) conflicts with this existing test's timer-location rule.
+   Decision needed: allow save_load.rs in the test, or move the timer into round_timers.rs.
+2. create_round_behaviour::create_step4_order_on_screen (2865): "the panel above its button".
+3. round_screens::create_minted_save_on_screen (7676): "nothing saved".
+4. round_screens::create_minted_section_on_screen (7587): Mint kicker at y 149 (wide) / 137 (narrow), page top 86.
+5. round_screens::walk1_i1_save_by_tab_from_copy_all (5311): Create step 4 ring on header "Save" outside content area 86..1178.
+6. round_screens::walk1_n1_steps_open_at_top (5792): step kicker at y 149/137, page top 86.
+Rows 2-6 look like the header Save changing Create's header/focus order/layout (Tab order and ring position, kicker y).
+Each needs a ruling on the new expectation (or on the header placement) before I may edit it.
+
+Notes: the stray untracked dir .p1c-scratch/ in the worktree is mine (scratch diffs), uncommitted.
+Secret-handling follow-ups (never gate): dialog passwords pass through plain Strings (model and bridge properties);
+T8 clearing runs from shell::refresh; password accessible value kept out of the model.
+
+Counts: 0 Critical, 2 Important (STOP 1, STOP 2), 0 Minor.
