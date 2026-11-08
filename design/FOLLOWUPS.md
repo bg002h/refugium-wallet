@@ -4316,7 +4316,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-bi-10
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: owed-to-build
+- Status: closed (the plan-gate commit: scripts/plan-w14s4-gate.sh runs cargo doc with RUSTDOCFLAGS -D warnings, per-crate ratchet for rw; the four older mr gates are filed in mr as plan-gate-cargo-doc-warnings)
 - Owning phase: W-14 stage 4, before the stage-4 plan gate
 - Source: design/SPEC_w14s4_root.md S4-20
 - Owed: plan-gate-cargo-doc-warnings: the plan gate scripts run cargo doc with RUSTDOCFLAGS="-D warnings"; the stage-4 plan's gate (copied from plan-w14s3-gate.sh) carries it (architect Q1 item 3). Closed by the commit that fixes it, before the stage-4 plan gate runs.
@@ -4324,7 +4324,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-bi-11
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: owed-to-build
+- Status: closed (design/PLAN_w14s4.md row index: one row per S4-17 test, gate static green)
 - Owning phase: W-14 stage 4 plan
 - Source: design/SPEC_w14s4_root.md S4-20
 - Owed: The stage-4 plan names a TRACE row per new test of S4-17. Closed by the plan's GREEN gate.
@@ -4512,3 +4512,147 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: next tooling PR
 - Source: design/agent-reports/review-audit-wallet-fold.md M-1
 - Owed: scripts/README.md:21 usage cell still reads `bash scripts/spec-gates.sh`, which now exits 2; it should read `FOLLOWUPS_FILE=<the follow-ups file> bash scripts/spec-gates.sh`.
+
+## w14s4-rw-doc-baseline
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: a docs-cleanup stage
+- Source: design/PLAN_w14s4.md (measured at rw a7fbb7e)
+- Owed: rw's `cargo doc --no-deps` with `RUSTDOCFLAGS="-D warnings"` fails at base: refugium-view 66 errors, mr-gui 2, refugium-node 2. The stage-4 plan gate ratchets the counts (no crate may rise; a crate rustdoc did not document fails); stage 4's B1 fixes mr-gui's two (base 0, documented with `--features sitting`); the refugium-view and refugium-node cleanup is owed to a later stage. mr's four older plan gates' `-D warnings` doc step (mr FOLLOWUPS `plan-gate-cargo-doc-warnings`) is fixed in stage 4's A3 (architect-w14s4-plan-stops.md).
+
+## w14s4-p3-pasted-cr
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: the next W-14 stage 4 spec fold
+- Source: design/agent-reports/architect-w14s4-plan-stops.md (P3)
+- Owed: Slint 1.18.1 replaces only LF with a space when text is pasted into a single-line field (i-slint-core `items/text.rs` L1962-L1963); a CR is kept, so a CRLF clipboard puts an invisible CR into the passphrase, and both fields match. Product point, not decided: refuse a CR in the passphrase, turn it into a space, or keep it as S4-8 says ("exactly what the field holds").
+
+## w14s4-plan-r1-m1
+
+- Tier: W-14 stage 4 plan review r1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r1.md (M-1)
+- Owed: M-1 [fold 1c2860b] PLAN L376: ITEM 10 still says "the four mr scripts are owed a fix, see the report", but the fold's DISP bi-10 makes A3 fix them. Point ITEM 10 at A3.
+
+## w14s4-plan-r1-m2
+
+- Tier: W-14 stage 4 plan review r1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r1.md (M-2)
+- Owed: M-2 [author] FOLLOWUPS `w14s4-m-catalog-row` still reads deferred-minor, though DISP says it was applied and coordinator commit 6e412ce4 closed it.
+
+## w14s4-plan-r1-m3
+
+- Tier: W-14 stage 4 plan review r1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r1.md (M-3)
+- Owed: M-3 [author] The build mode's pin check accepts any rev that contains 08b6ccb7, not 08b6ccb7 itself. The compile then fails closed, so this is not a wrong PASS.
+
+## w14s4-plan-r1-m4
+
+- Tier: W-14 stage 4 plan review r1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r1.md (M-4)
+- Owed: M-4 [author] green's `1 test run: 1 passed` grep alternation is loose. part4's per-name counts mitigate it.
+
+## w14s4-plan-r1-m5
+
+- Tier: W-14 stage 4 plan review r1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r1.md (M-5)
+- Owed: M-5 [author] The generation counter (G-15, late results dropped) is read on the worker side, but the plan does not say how it is shared across threads (it needs an `AtomicU64` or a copy taken on the UI thread).
+
+## w14s4-plan-r1-m6
+
+- Tier: W-14 stage 4 plan review r1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r1.md (M-6)
+- Owed: M-6 [author] B1's "first commit" fixes the 2 mr-gui doc errors, so its order against B1's RED commit is ambiguous. Say "before the RED commit" or "in the GREEN commit".
+
+## w14s4-plan-r1-n2
+
+- Tier: W-14 stage 4 plan review r1 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r1.md (N-2)
+- Owed: N-2 [author] PLAN L225-226 quotes cargo's unknown-feature error with backquotes. cargo 1.92.0 prints `error: the package 'mr-gui' does not contain this feature: sitting` (single quotes).
+
+## w14s4-plan-r2-m1
+
+- Tier: W-14 stage 4 plan review r2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r2.md (M-1)
+- Owed: M-1 [author, touched by fold] PLAN L377 "B6 ... sets each FOLLOWUPS closing status below" contradicts the folded L441-444 ("Each B-step's GREEN sets ... on its entries"; bi-1..-4 by B0; bi-10/-11 by the plan gate). Reword L377 to "B6 sets bi-6 and bi-7".
+
+## w14s4-plan-r2-m2
+
+- Tier: W-14 stage 4 plan review r2 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r2.md (M-2)
+- Owed: M-2 [author] gate `red()` L: `each_filter | grep -q ...` under `set -o pipefail` can take SIGPIPE (status 141) and print the false "no FILTER line" FAIL if the producer wrote after grep exited; output is one small write so I could not trigger it (all groups ran); fails closed. Use `each_filter | grep '^FILTER ' >/dev/null`... 
+
+## w14s4-plan-r2-n1
+
+- Tier: W-14 stage 4 plan review r2 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r2.md (N-1)
+- Owed: N-1 [fold e3560f2] PLAN L469-470 "each `texts.rs` const" line break leaves `named above equals its spec block` unindented at column 0 in the list item (renders fine in markdown).
+
+## w14s4-plan-r3-m1
+
+- Tier: W-14 stage 4 plan review r3 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r3.md (M-1)
+- Owed: M-1 [author] plan L93-125/L248-253: `sitting_root.rs` and `sitting_screen.rs` (and the `sitting` fn of `sitting_build.rs`) are not told to carry `#![cfg(feature = "sitting")]` (or `required-features`); the featureless `rw-nextest` step (`--workspace --all-targets`) then fails to compile them (module cfg'd out). Mechanical fix, found at the first workspace build.
+
+## w14s4-plan-r3-m2
+
+- Tier: W-14 stage 4 plan review r3 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r3.md (M-2)
+- Owed: M-2 [author] plan B0 (L293-296): the `Cargo.lock` refresh command is not printed while every command is `--locked`; the implementer must run one unlocked cargo command (`cargo update -p mr-codec`) unprompted.
+
+## w14s4-plan-r3-m3
+
+- Tier: W-14 stage 4 plan review r3 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r3.md (M-3)
+- Owed: M-3 [author] plan Gates (L456-464): only the `static` command line is printed; `partA`/`green` need `MR` = the Part A binary and `MR_BUILD_REV` exported (8 hex digits, as `mr --version` prints; part2 of `green` reads it too). Fails closed if wrong.
+
+## w14s4-plan-r3-m4
+
+- Tier: W-14 stage 4 plan review r3 (Minor, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r3.md (M-4)
+- Owed: M-4 [author] gate L118-120/L130: `each_filter` hides checker errors (`2>/dev/null`); `build` mode run alone with an unreadable PLAN prints no FILTER line and can report PASS (zero filters checked). `green` is safe (part1 fails first).
+
+## w14s4-plan-r3-n1
+
+- Tier: W-14 stage 4 plan review r3 (Nit, unfixed)
+- Status: deferred-minor
+- Owning phase: W-14 s4 build
+- Source: design/agent-reports/review-w14s4-plan-r3.md (N-1)
+- Owed: N-1 [author] plan protocol 6 (L85): "tempfile-style directory" under `target/` could be read as adding the `tempfile` crate (not an mr-gui dev-dependency; `--locked` then fails); B2 names `env!("CARGO_TARGET_TMPDIR")`, say B3 uses it too.
+
+## w14s4-plan-r3-i1-code-docs
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-plan-r3.md I-1 (folded as exact text, f9f11ee)
+- Owed: the gate script no longer names the follow-ups docs file; the build's `green` run of `scripts/plan-w14s4-gate.sh` shows its `rw-code-docs` step PASS (`bash ci/code-docs-check.sh` -> "code-docs check: ok") on the Part B head, and the policy job is green there. Closed by its GREEN commit.
