@@ -426,8 +426,19 @@ pub struct SeatChoice {
 pub struct RowNotices {
     /// Under the row's card.
     pub card: Vec<String>,
-    /// Under the row's ticks.
-    pub ticks: Vec<String>,
+    /// One entry per set the row shows, in the order Creator, Co-signer, Heir.
+    pub sets: Vec<SetNotes>,
+}
+
+/// The hint lines and gate notices under one tick set (§PM-1, §PM-3).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SetNotes {
+    /// The set's role.
+    pub role: Role,
+    /// PT-2 lines, directly under the set's ticks, in letter order.
+    pub hints: Vec<String>,
+    /// The set's gate notices.
+    pub notices: Vec<String>,
 }
 
 /// "Your setup at a glance" (§8.3 "Step 2's page", item 1).
@@ -2119,33 +2130,44 @@ impl CreateModel {
         }
     }
 
-    /// The letters of the seeds a row's kit holds.
-    pub fn kit_letters(&self, id: RowId) -> Vec<char> {
-        self.row(id)
-            .map(|r| r.letters.iter().copied().collect())
-            .unwrap_or_default()
+    /// A row's ticked roles, in the order Creator, Co-signer, Heir, Executor.
+    pub fn roles(&self, _id: RowId) -> Vec<Role> {
+        unimplemented!("G3 GREEN")
     }
 
-    /// Add or remove one letter (A to P) of a row's kit; an Executor row
-    /// ticks nothing. A letter no kit holds any longer leaves its seats.
-    pub fn toggle_kit_letter(&mut self, id: RowId, letter: char) {
-        let l = letter.to_ascii_uppercase();
-        if !('A'..='P').contains(&l) {
-            return;
-        }
-        let changed = self.row_mut(id).is_some_and(|r| {
-            if r.role == Some(Role::Helper) {
-                return false;
-            }
-            if !r.letters.remove(&l) {
-                r.letters.insert(l);
-            }
-            true
-        });
-        if changed {
-            self.letter_loss();
-            self.changed(true);
-        }
+    /// Tick or untick a role on a row; whether anything changed.
+    pub fn tick_row_role(&mut self, _id: RowId, _role: Role, _on: bool) -> bool {
+        unimplemented!("G3 GREEN")
+    }
+
+    /// Why `role`'s checkbox is disabled in the chosen preset (PT-1).
+    pub fn role_disabled(&self, _role: Role) -> Option<String> {
+        unimplemented!("G3 GREEN")
+    }
+
+    /// The letters of the set of `role` on a row.
+    pub fn kit_letters(&self, _id: RowId, _role: Role) -> Vec<char> {
+        unimplemented!("G3 GREEN")
+    }
+
+    /// Add or remove one letter (A to P) of the set of `role` on a row.
+    pub fn toggle_kit_letter(&mut self, _id: RowId, _role: Role, _letter: char) {
+        unimplemented!("G3 GREEN")
+    }
+
+    /// Why `letter` is disabled in the set of `role` on a row (PT-2).
+    pub fn letter_disabled_reason(&self, _id: RowId, _role: Role, _letter: char) -> Option<String> {
+        unimplemented!("G3 GREEN")
+    }
+
+    /// The label of the set of `role` on a row.
+    pub fn set_label(&self, _id: RowId, _role: Role) -> String {
+        unimplemented!("G3 GREEN")
+    }
+
+    /// The other rows with Executor ticked, in row order.
+    pub fn executors_for(&self, _id: RowId) -> Vec<RowId> {
+        unimplemented!("G3 GREEN")
     }
 
     /// A row's card mode (heirs only).
@@ -2457,12 +2479,12 @@ impl CreateModel {
             n.card
                 .push(fill(ONLY_ONE_CREATOR, &[("<row title>", &title)]));
         }
-        if Self::needs_seeds(r) {
-            n.ticks.push(fill(TICK_SEEDS, &[("<row title>", &title)]));
-        }
-        n.ticks.extend(self.unused_letter_texts(r));
-        n.ticks.extend(self.heir_text(r));
+        n.sets = self.set_notes_stub();
         n
+    }
+
+    fn set_notes_stub(&self) -> Vec<SetNotes> {
+        unimplemented!("G3 GREEN")
     }
 
     /// The gate notice under seat `seat`'s block: "Choose the seed for …"

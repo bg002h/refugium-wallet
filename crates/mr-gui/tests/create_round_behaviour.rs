@@ -1479,11 +1479,11 @@ fn create_step2_glance_on_screen() {
     assert!(m.choose_preset("owner-heir"));
     let a = m.participants()[0];
     m.set_name(a, "Ann");
-    m.toggle_kit_letter(a, 'B');
+    m.toggle_kit_letter(a, Role::Creator, 'B');
     let h = m.add_participant();
-    m.set_role(h, Role::Heir);
+    assert!(m.tick_row_role(h, Role::Heir, true));
     m.set_name(h, "Ben");
-    m.toggle_kit_letter(h, 'P');
+    m.toggle_kit_letter(h, Role::Heir, 'P');
     assert!(m.choose_seat_seed(0, 'B'));
     assert!(m.choose_seat_seed(1, 'P'));
     let g = m.glance(Dating::Live(Tip {

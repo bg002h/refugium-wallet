@@ -206,7 +206,15 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
             return;
         }
         if let (Some(id), Some(role)) = (row_id(id), Role::from_name(&role)) {
-            c.borrow_mut().model.set_role(id, role);
+            // Until G7 draws checkboxes the bridge keeps one role per row.
+            let model = &mut c.borrow_mut().model;
+            if model.tick_row_role(id, role, true) || model.roles(id).contains(&role) {
+                for other in Role::ALL {
+                    if other != role {
+                        model.tick_row_role(id, other, false);
+                    }
+                }
+            }
         }
         redraw(&w, &c);
     });
@@ -228,7 +236,10 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
             return;
         }
         if let (Some(id), Some(l)) = (row_id(id), l.chars().next()) {
-            c.borrow_mut().model.toggle_kit_letter(id, l);
+            let model = &mut c.borrow_mut().model;
+            if let Some(role) = model.roles(id).into_iter().find(|r| *r != Role::Helper) {
+                model.toggle_kit_letter(id, role, l);
+            }
         }
         redraw(&w, &c);
     });
@@ -1375,13 +1386,13 @@ fn rows(model: &CreateModel) -> Vec<CrRow> {
     let helpers: Vec<RowId> = model
         .participants()
         .into_iter()
-        .filter(|r| model.role(*r) == Some(Role::Helper))
+        .filter(|r| model.roles(*r).contains(&Role::Helper))
         .collect();
     model
         .participants()
         .into_iter()
         .map(|id| {
-            let role = model.role(id);
+            let role = model.roles(id).first().copied();
             let title = model.row_title(id);
             let roles: Vec<CrChoice> = Role::ALL
                 .iter()
@@ -1391,7 +1402,10 @@ fn rows(model: &CreateModel) -> Vec<CrRow> {
                     selected: role == Some(*r),
                 })
                 .collect();
-            let held = model.kit_letters(id);
+            let held = role
+                .filter(|r| *r != Role::Helper)
+                .map(|r| model.kit_letters(id, r))
+                .unwrap_or_default();
             let letters: Vec<CrLetter> = ('A'..='P')
                 .map(|l| CrLetter {
                     letter: l.to_string().into(),
@@ -1442,7 +1456,9 @@ fn rows(model: &CreateModel) -> Vec<CrRow> {
                 modes: ModelRc::new(VecModel::from(modes)),
                 mode_line: mode_line.into(),
                 card_notices: strings_of(notices.card),
-                tick_notices: strings_of(notices.ticks),
+                tick_notices: strings_of(
+                    notices.sets.into_iter().flat_map(|s| s.notices).collect(),
+                ),
             }
         })
         .collect()
