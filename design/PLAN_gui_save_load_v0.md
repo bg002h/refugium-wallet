@@ -56,7 +56,7 @@ the plan files in the CI path filters; the builds' PRs edit no `ci/` or `.github
   failure at create, write, flush, rename or lock, a slow write, and the clock (saved-at, local time zone).
 - `SaveServices`: one handle (clock, `FileOps`, `KdfParams`, random source, and the folder environment `restore::scan_record::ConfigEnv` from which SL-3's app-data folder and home directory come; production: `ConfigEnv::from_process()`) that `mr-gui` receives through a
   setter on the bridge (`CreateHandle::set_services`); `create_round::install` starts with the production one (`SaveServices::production()`), as it starts with `RealApi`.
-- mr-gui bridge `save_load.rs`; test file names: refugium-view `tests/save_file.rs` (all `view` rows),
+- mr-gui bridge `save_load.rs`; test file names: refugium-view `tests/save_file.rs` (all `view` rows; the `BENCH` test alone is in `tests/kdf_benchmark.rs`),
   mr-gui `tests/save_load_behaviour.rs` (all `gui` rows). Existing helpers are reused (`app_with`, `settle`,
   `open_create`, `press`, `request_close`, `ScriptedCore`).
 - The autosave timer is `round_timers::AutosaveDelay`, a one-shot of 1 s (half of the 2 s
@@ -147,8 +147,8 @@ Compile-checked: these signatures built as stubs with `cargo check -p refugium-v
 - **P1d**: no new item. `slp1_kdf_frozen_values` reads the one `KDF_FROZEN ` line of this plan at
   `concat!(env!("CARGO_MANIFEST_DIR"), "/../../design/PLAN_gui_save_load_v0.md")`, fails naming it while it is
   `KDF_FROZEN pending`, and else compares its `m_kib`, `passes` and `lanes` with `KdfParams::V0`.
-  `slp1_kdf_benchmark` is `#[test] #[ignore] #[cfg(target_os = "linux")]`; its unlock is
-  `OpenFile::open` of a file `OpenFile::create` made, both with `svc.kdf` at the passes under test.
+  `slp1_kdf_benchmark` is `#[test] #[ignore] #[cfg(target_os = "linux")]` in `tests/kdf_benchmark.rs`; its unlock is
+  `OpenFile::open` of a file `OpenFile::create` made, both with `SaveServices::production()` whose `kdf` is set to the passes under test.
 
 ## Rebase over S5, S6 and Preset
 
@@ -349,7 +349,7 @@ Owes: SL-18 items 1, 2, 4, 5, 6, 7; r1-m12.
    the cites of the S4, S5, S6 and Preset spec gates that these edits shift, and re-run all four gates.
 3. `fuzz/` (cargo-fuzz crate, outside the workspace: root `Cargo.toml` `exclude`), target `save_body`
    (records, lengths, unknown kinds; asserts one outcome, D-8), seeded with the P1a corpus.
-4. `slp1_kdf_benchmark` (ignored test in `tests/save_file.rs`, Linux only). It waits until the first field of /proc/loadavg is below 2.0, reading it every 15 s for at most 20 minutes; if it never is, it fails printing `load <x> stayed at or above 2.0 for 20 minutes: stop the other jobs on this machine (uptime shows the load), then run this command again`. Then for passes 3, 4, ... with V0's 262,144 KiB and 1 lane it runs one warm-up unlock and five timed ones through the production unlock call, prints each in ms and their minimum, and stops at the first passes whose minimum is at least 1,000 ms; if 10 passes do not reach it, it fails printing `no passes up to 10 reach 1,000 ms` (STOP). It then fails if the first field of /proc/loadavg is 2.0 or more, printing `load rose to <x> during the run: run this command again with no other job`; else it prints `KDF_FROZEN m_kib=262144 passes=<p> lanes=1 machine=<model name from /proc/cpuinfo>, Linux x86_64, release profile; min of 5 <ms> ms; load <before>/<after>`. The P1d implementer writes and commits the test, never runs it, and ends its report with `BENCH due <sha>`. The controller then stops dispatching agent jobs, waits until none runs on the reference machine (SL-E16), runs in the P1d worktree `cargo nextest run --locked --cargo-profile release -p refugium-view --test save_file --run-ignored only --no-capture slp1_kdf_benchmark` (release, the shipped profile; the one run that uses it), appends the output to the P1d report, and resumes dispatch. A failure prints its next step; the controller follows it and runs the command again. The implementer (resumed, or a fresh one given that output) makes the freeze commit: the printed KDF_FROZEN line replaces `KDF_FROZEN pending` in this plan and the constants in `format.rs` take the same values; it is the last P1d commit. A change of the `argon2` version in Cargo.lock before v0 ships re-runs this step.
+4. `slp1_kdf_benchmark` (ignored test in `tests/kdf_benchmark.rs`, alone in that file so the release profile builds it: `tests/save_file.rs` uses `refugium_node::fake`, which only debug-assertion builds have; Linux only). It waits until the first field of /proc/loadavg is below 2.0, reading it every 15 s for at most 20 minutes; if it never is, it fails printing `load <x> stayed at or above 2.0 for 20 minutes: stop the other jobs on this machine (uptime shows the load), then run this command again`. Then for passes 3, 4, ... with V0's 262,144 KiB and 1 lane it runs one warm-up unlock and five timed ones through the production unlock call, prints each in ms and their minimum, and stops at the first passes whose minimum is at least 1,000 ms; if 10 passes do not reach it, it fails printing `no passes up to 10 reach 1,000 ms` (STOP). It then fails if the first field of /proc/loadavg is 2.0 or more, printing `load rose to <x> during the run: run this command again with no other job`; else it prints `KDF_FROZEN m_kib=262144 passes=<p> lanes=1 machine=<model name from /proc/cpuinfo>, Linux x86_64, release profile; min of 5 <ms> ms; load <before>/<after>`. The P1d implementer writes and commits the test, never runs it, and ends its report with `BENCH due <sha>`. The controller then stops dispatching agent jobs, waits until none runs on the reference machine (SL-E16), runs in the P1d worktree `cargo nextest run --locked --cargo-profile release -p refugium-view --test kdf_benchmark --run-ignored only --no-capture slp1_kdf_benchmark` (release, the shipped profile; the one run that uses it), appends the output to the P1d report, and resumes dispatch. A failure prints its next step; the controller follows it and runs the command again. The implementer (resumed, or a fresh one given that output) makes the freeze commit: the printed KDF_FROZEN line replaces `KDF_FROZEN pending` in this plan and the constants in `format.rs` take the same values; it is the last P1d commit. A change of the `argon2` version in Cargo.lock before v0 ships re-runs this step.
 Closes: `saveload-spec-ui-pointer`, `saveload-errata-fold` (P1d clauses), `saveload-kdf-benchmark`,
 `saveload-fuzz-target`, `saveload-residual-writes`; phase 1 lands.
 
@@ -744,7 +744,7 @@ CRATE P7 zxcvbn
 VECTOR P1a argon2id RFC9106-section-5.3 0d640df58d78766c08c037a34a8b53c9d01ef0452d75b65eb52520e96b01e659
 VECTOR P1a xchacha20poly1305 draft-irtf-cfrg-xchacha-03-appendix-A.1 c0875924c1c7987947deafd8780acf49
 SLOTS 0:1 47:48 48:1 95:48 18446744073709551615:16 72623859790382856:25
-BENCH view save_file slp1_kdf_benchmark
+BENCH view kdf_benchmark slp1_kdf_benchmark
 KDF_FROZEN pending
 
 Sources run at plan time: RFC 9106 section 5.3 "Argon2id Test Vectors" (Argon2id, version number 19 = 0x13: 32 KiB, 3 passes, 4 lanes,
