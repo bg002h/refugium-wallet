@@ -6232,3 +6232,104 @@ fn s6_closing_line() {
     let s = p.step5().expect("the Preset entry is Minted");
     assert_eq!(s.closing_line, None);
 }
+
+/// A scratch directory under the test target directory.
+fn s6_scratch(name: &str) -> std::path::PathBuf {
+    let d = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("create_menu_s6")
+        .join(name);
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+const SAVED_WHOLE: &str = "Saved. Save again…";
+
+/// The whole-file Save's label on the bar of step `step`.
+fn bar_label(m: &CreateModel, node: &Node, step: u8) -> (String, bool) {
+    let mut m = m.clone();
+    assert!(m.open_step(step), "step {step} opens");
+    let p = m.action_bar(node).primary.expect("Save is the primary");
+    (p.label, p.enabled)
+}
+
+#[test]
+fn s6_whole_save_saved_state() {
+    use refugium_view::create::{Consent, SaveResult};
+    let home = s6_scratch("whole");
+    let (m, ..) = m15d();
+    let (mut m, _) = minted_cards(m);
+    let (mut node, sc) = connected(324_700);
+    // Before the first save: today's label.
+    assert_eq!(m.save_label(), "Save as text file…");
+    assert_eq!(
+        bar_label(&m, &node, 6),
+        ("Save as text file…".to_owned(), true)
+    );
+    // A save that fails leaves the label as it was.
+    let bad = home.join("no-such-dir").join("kit.txt");
+    assert!(matches!(m.save(&bad, false), SaveResult::Failed(_)));
+    assert_eq!(m.save_label(), "Save as text file…");
+    assert_eq!(m.saved_to(), None);
+    // The first save.
+    let p1 = home.join("one.txt");
+    assert_eq!(m.save(&p1, false), SaveResult::Saved);
+    assert_eq!(m.save_label(), SAVED_WHOLE);
+    assert_eq!(bar_label(&m, &node, 6), (SAVED_WHOLE.to_owned(), true));
+    assert_eq!(m.saved_to(), Some(format!("Saved to {}.", p1.display())));
+    // (b) A second save to a new path replaces the path; the label stays.
+    let p2 = home.join("two.txt");
+    assert_eq!(m.save(&p2, false), SaveResult::Saved);
+    assert_eq!(m.save_label(), SAVED_WHOLE);
+    assert_eq!(m.saved_to(), Some(format!("Saved to {}.", p2.display())));
+    // A Mint that gives the same card keeps the saved state.
+    mint_now(&mut m, &RealApi);
+    assert_eq!(m.save_label(), SAVED_WHOLE);
+    assert_eq!(m.saved_to(), Some(format!("Saved to {}.", p2.display())));
+    // A change clears the card, and the saved state with it.
+    let a = m.people()[0];
+    m.set_person_name(a, "Alicia");
+    assert!(m.minted().is_none());
+    assert_eq!(m.save_label(), "Save as text file…");
+    // (a) A consent the card was minted under, unticked after a save: disabled with today's
+    // reason, and the saved label stays.
+    let (m, ..) = m15d();
+    let (mut m, _) = minted_cards(m);
+    let c = Consent::SameSeed;
+    sc.reply(
+        Method::GetBlockchainInfo,
+        tip_reply_at(NOW, 324_700, u64::from(TIP_TIME)),
+    );
+    let mut core = sc.clone();
+    big(|| m.tick_consent(c, &mut node, &mut core, &FixedClock(NOW), &RealApi)).unwrap();
+    assert!(m.minted().is_some(), "{:?}", m.job_text());
+    let p3 = home.join("three.txt");
+    assert_eq!(m.save(&p3, false), SaveResult::Saved);
+    m.untick_consent(c);
+    let (label, enabled) = bar_label(&m, &node, 6);
+    assert_eq!((label.as_str(), enabled), (SAVED_WHOLE, false));
+    assert!(m.save_gate().reason.is_some());
+    assert_eq!(m.save(&home.join("four.txt"), false), SaveResult::Waits);
+    assert_eq!(m.save_label(), SAVED_WHOLE);
+    // The Preset entry keeps today's label after a save.
+    let mut p = CreateModel::new();
+    assert!(p.choose_preset("owner-heir"));
+    let a = p.participants()[0];
+    p.set_role(a, Role::Creator);
+    p.set_name(a, "Ann");
+    p.toggle_kit_letter(a, 'B');
+    let b = p.add_participant();
+    p.set_role(b, Role::Heir);
+    p.set_name(b, "Ben");
+    p.toggle_kit_letter(b, 'P');
+    assert!(p.choose_seat_seed(0, 'B'));
+    assert!(p.choose_seat_seed(1, 'P'));
+    ready(&mut p);
+    mint_now(&mut p, &RealApi);
+    assert_eq!(p.save(&home.join("preset.txt"), false), SaveResult::Saved);
+    assert_eq!(p.save_label(), "Save as text file…");
+    assert_eq!(
+        bar_label(&p, &node, 5),
+        ("Save as text file…".to_owned(), true)
+    );
+}

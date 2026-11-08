@@ -3680,6 +3680,11 @@ impl CreateModel {
         }
     }
 
+    /// The whole-file Save's label (S6-6): today's, stub for the RED.
+    pub fn save_label(&self) -> &'static str {
+        SAVE_LABEL
+    }
+
     /// What "Save as text file…" writes: the kept card's panel lines, in
     /// order, each ended by a line break, as UTF-8.
     pub fn save_text(&self) -> Option<String> {
