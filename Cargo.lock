@@ -3852,6 +3852,7 @@ dependencies = [
  "libc",
  "mr-codec",
  "refugium-node",
+ "refugium-view",
  "serde_json",
  "windows-sys 0.52.0",
 ]

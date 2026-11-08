@@ -54,7 +54,14 @@ windows-sys = { version = "0.52", features = [
     "Win32_System_Threading",
 ] }
 
+[dev-dependencies]
+# SL-2/D-2: the cheap `KdfParams::TEST` and the counting seam exist behind
+# `test-kdf`; this crate's own tests turn it on (never `required-features`).
+refugium-view = { path = ".", features = ["test-kdf"] }
+
 [features]
+# Save/load v0: `KdfParams::TEST` and the KDF/wrap/zeroize counting seam.
+test-kdf = []
 # PMD-1: forwards refugium-node's Regtest network value to the regtest rows
 # (scripts/regtest.sh only; no Cargo.toml enables it).
 test-regtest = ["refugium-node/test-regtest"]
