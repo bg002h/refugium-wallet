@@ -59,10 +59,10 @@ the plan files in the CI path filters; the builds' PRs edit no `ci/` or `.github
 - mr-gui bridge `save_load.rs`; test file names: refugium-view `tests/save_file.rs` (all `view` rows),
   mr-gui `tests/save_load_behaviour.rs` (all `gui` rows). Existing helpers are reused (`app_with`, `settle`,
   `open_create`, `press`, `request_close`, `ScriptedCore`).
-- The autosave timer is the first timer outside `round_timers.rs`; it is a one-shot of 1 s (half of the 2 s
+- The autosave timer is `round_timers::AutosaveDelay`, a one-shot of 1 s (half of the 2 s
   bound) started by the first due change, a `slint::Timer` single-shot like
   `round_timers::ClipboardClear`, driven in tests by the testing backend's `mock_elapsed_time`
-  (`MonotonicClock` only reads time and fires nothing). Its module states why it is not in `round_timers.rs`.
+  (`MonotonicClock` only reads time and fires nothing).
 
 ### Names for P1b, P1c and P1d (architect-saveload-names)
 
@@ -162,8 +162,8 @@ Files those builds change and the phase-1 steps that touch them (diff stats: S5
 | `refugium-view/src/create/{keys.rs,menu/people.rs,menu/plane.rs,menu/seeds.rs}` | seeds.rs | people.rs | | P1b: field visibility only (D-5) | a conflict is a visibility word: keep the other side's fields and widen each |
 | `refugium-view/src/create/texts.rs` | | yes (`KIT_TITLE_WITH_ROLE`) | yes | none in P1; the new texts live in `saveload/texts.rs`; T15/T16 compose `create::CLOSE_QUESTION` by name | no conflict |
 | `mr-gui/src/create_round.rs` | yes | yes | yes (`rows()`, `install`) | P1c: the close-request hook (`on_close_requested`) and `set_close_question`, and the header callbacks | keep each hook a call into `save_load.rs`; re-find the two anchors by name, not by line |
-| `mr-gui/ui/round/create.slint` | yes | yes | yes (`CrRow`) | P1c: save line; the close-question text property | the header Save (and P3's Close) live in `shell.slint`'s `StartFlowHeader`, not here; do not touch `CrRow` |
-| `mr-gui/ui/start.slint`, `ui/shell.slint` | | | | P1c: start.slint one button, one callback; shell.slint the header Save in `StartFlowHeader` (an `if` on a new property, a new callback), set on the Create route; P3 adds Close beside it | no other build touches them |
+| `mr-gui/ui/round/create.slint` | yes | yes | yes (`CrRow`) | P1c: the close-question text property | the header Save (and P3's Close) live in `shell.slint`'s `StartFlowHeader`, not here; do not touch `CrRow` |
+| `mr-gui/ui/start.slint`, `ui/shell.slint` | | | | P1c: start.slint one button, one callback; shell.slint the header Save in `StartFlowHeader` (an `if` on a new property, a new callback) and the save line under it (a second property, the Create route binds it to `SaveLoadBridge.save-line`), set on the Create route; P3 adds Close beside it | no other build touches them |
 | `mr-gui/tests/create_round_behaviour.rs` | | yes | yes | P1c: three tests change | rebuild the three over whatever the fixtures become; the fixture's Minted state must still give T16 |
 | `design/SPEC_ui_refugium_wallet.md` | yes (2 lines) | | yes (additive block, 8.3) | P1d: the errata edits and the 10.3 pointer | lines move: P1d re-points the cites of the S4, S5, S6 and Preset spec gates and re-runs all four (their gates are in "GREEN P1d") |
 | `design/IMPLEMENTATION_PLAN_mr_gui_v1.md` | | | | P1d: SL-E1..E4 | none |
@@ -322,13 +322,13 @@ Closes: `saveload-draft-schema` (Create part).
 
 ### P1c mr-gui: start button, header Save, dialogs, timers
 
-Files: new `src/save_load.rs`, `ui/round/save_dialog.slint`; hooks in `src/create_round.rs`,
-`ui/round/create.slint`, `ui/start.slint`, `ui/shell.slint`; `tests/save_load_behaviour.rs`; the six
+Files: new `src/save_load.rs`, `ui/round/save_dialog.slint`; hooks in `src/create_round.rs`, `src/round_timers.rs`,
+`ui/round/create.slint`, `ui/start.slint`, `ui/shell.slint`; `tests/save_load_behaviour.rs`; the eight
 existing tests of "Tests that change"; `tests/w38_xvfb.rs`; goldens `shell-start` and `shell-start-narrow`;
 `ui/round/modal.slint` (new: `Modal` moved out of `create.slint`), the import line of `ui/round/send.slint`.
 Owes: SL-5 button and refusal, the dialogs on screen, autosave timer (1 s one-shot; the spec's 2 s bound),
 close wiring, r1-m10, r3-m7.
-1. RED: the 10 P1c rows. The six CHANGE tests are edited to their new expectations in the GREEN commit
+1. RED: the 10 P1c rows. The eight CHANGE tests are edited to their new expectations in the GREEN commit
    (some of them, `create_print_button` for one, still pass before the header Save exists); they run in
    `green-group P1c` and every later group.
 2. GREEN: bridge and slint; the start screen's fourth button after "Open a setup from its plates"; the
@@ -712,7 +712,7 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 
 ## Tests that change (SL-17; machine-read, equal to the spec's table)
 
-The six existing tests change in P1c's GREEN (they run in `green-group P1c` and every later group). The
+The eight existing tests change in P1c's GREEN (they run in `green-group P1c` and every later group). The
 gate checks each is a `fn`, and that the spec's table names exactly these.
 
 CHANGE gui behaviour start_screen_lists_every_profile P1c
@@ -721,6 +721,8 @@ CHANGE gui round_screens round_entry_points P1c
 CHANGE gui create_round_behaviour create_close_question_unsaved P1c
 CHANGE gui create_round_behaviour create_print_button P1c
 CHANGE gui create_round_behaviour fold_r1_i2_close_question_on_every_route P1c
+CHANGE gui round_screens create_minted_save_on_screen P1c
+CHANGE gui round_screens walk1_i1_save_by_tab_from_copy_all P1c
 
 Also changing (r3-m7, not in SL-17's table; checked as constants and files):
 

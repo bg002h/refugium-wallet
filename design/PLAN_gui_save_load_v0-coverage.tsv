@@ -119,6 +119,8 @@ SL-17	round_entry_points	existing:round_entry_points
 SL-17	create_close_question_unsaved	existing:create_close_question_unsaved
 SL-17	create_print_button	existing:create_print_button,slp1_gui_save_label_disambiguated
 SL-17	fold_r1_i2_close_question_on_every_route	existing:fold_r1_i2_close_question_on_every_route
+SL-17	create_minted_save_on_screen	existing:create_minted_save_on_screen
+SL-17	walk1_i1_save_by_tab_from_copy_all	existing:walk1_i1_save_by_tab_from_copy_all
 SL-17	one per TRACE row	NOT:the Row index table (every TRACE row is an index row)
 SL-17	Each is RED before its build step	NOT:Implementer protocol (RED commit, then GREEN)
 SL-17	The plan adds the parser	ITEM:saveload-fuzz-target

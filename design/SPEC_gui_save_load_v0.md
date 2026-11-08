@@ -598,6 +598,8 @@ One line per ruling: does it contradict existing spec or plan text?
 | mr-gui create_round_behaviour::create_close_question_unsaved | §SL-6: the Minted fixture has unsaved Create input, so the question is T16 |
 | mr-gui create_round_behaviour::create_print_button | §SL-6: after the text-file save, closing still asks T15 (the draft is not saved) |
 | mr-gui create_round_behaviour::fold_r1_i2_close_question_on_every_route | §SL-6: the question's text is T16 |
+| mr-gui round_screens::create_minted_save_on_screen | §SL-4: the header Save is a second button labelled "Save"; the kit-notes Save is pressed by its id |
+| mr-gui round_screens::walk1_i1_save_by_tab_from_copy_all | §SL-4: the header Save is a Tab stop in the header, always in view like "Back to start" |
 
 **New tests**: one per TRACE row (§SL-14), named by its rule id. Rows of phase 1 that test
 the format live in a new refugium-view `tests/save_file.rs`; the screen rows in a new mr-gui
