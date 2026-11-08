@@ -1,0 +1,81 @@
+Step 6 shows, top to bottom	S6-1	s6_kit_page_on_screen,s6_closing_line
+1. The kicker "STEP VI OF X"	S6-1	s6_page_title_intro,existing:s4_rail_ten_steps
+2. "Plates to engrave: <total>" (item 1, unchanged).	S6-1	NOT:unchanged from step 5 (SPEC_ui §8.3 item 1; today's kit tests)
+3. The kit cards (item 2), with	S6-1	s6_two_kit_titles,s6_emergency_plate_line,s6_kit_save_writes_notes,s6_kit_page_on_screen
+4. The mk1 note, the closing checklist sentence	S6-1	NOT:unchanged from step 5 (SPEC_ui §8.3 items 3 to 5)
+5. Item 6's note, "Create ends here	S6-1	NOT:unchanged from step 5 (SPEC_ui §8.3 item 6)
+6. §S6-7's closing line.	S6-1	s6_closing_line,s6_kit_page_on_screen
+7. After a whole-file save, "Saved to <path>."	S6-1	s6_closing_line,s6_whole_save_saved_state
+The action bar's primary is the whole-file Save	S6-1	s6_whole_save_saved_state,existing:s4c_bmo_step6_save_opens_save
+Ruling (walk K1): Brian	S6-2	s6_page_title_intro
+Step 6's page title (page title role)	S6-2	s6_page_title_intro
+```text S6-T1 K1 title	S6-2	s6_page_title_intro,GATE:walk-texts
+Its intro (body role), in place of	S6-2	s6_page_title_intro
+```text S6-T2 K1 intro	S6-2	s6_page_title_intro,GATE:walk-texts
+The rail's sixth title is "Backup kits" too	S6-2	s6_page_title_intro,existing:s4_rail_ten_steps
+once Minted reads "Continue to Backup kits"	S6-2	existing:s2_bmo_rail_gates_pages_and_bar,existing:s4c_bmo_step5_mint_button_mints
+"Back to" button names it: step 7 is disabled.	S6-2	existing:s2_bmo_rail_gates_pages_and_bar
+The preset entry's rail keeps "Plate plan"	S6-2	existing:create_page_heads,existing:create_action_bar,s6_page_title_intro
+Ruling (walk K2): Brian "A".	S6-3	s6_two_kit_titles
+    <row title>'s kit (<role>)	S6-3	s6_two_kit_titles
+`<role>` the role line's word for the kit's role	S6-3	s6_two_kit_titles
+"Has more than one kit" is read from mr's lines	S6-3	s6_two_kit_titles
+```text S6-T3 K2 titles	S6-3	s6_two_kit_titles,GATE:walk-texts,GATE:S6-M01
+A person with one kit keeps	S6-3	s6_two_kit_titles,existing:s4_minted_who_can_spend
+line under the title stays as it is	S6-3	existing:s4_two_role_kit_lines,existing:s4_two_role_kit_lone_owner
+that does not read so) keeps the title "Kit".	S6-3	s6_two_kit_titles
+The card is spoken as its title	S6-3	s6_two_kit_titles
+Creator never has two kits	S6-3	NOT:S4's row S4-M14 and S4-3 (scripts/s4-spec-gate.sh); S6 adds no row
+The no-card line (SPEC_ui §8.3) names the Executor's kit card	S6-3	s6_two_kit_titles
+has more than one kit, the line reads "The card and this heir's key plates are	S6-3	s6_two_kit_titles,existing:create_pr3_texts_are_the_specs
+two-kit form is PROVISIONAL	S6-3	NOT:WORDING_REVIEW S6-W5 (s6-wording-review)
+A kit whose `card: none (…)` line names a token with no `kit <token> (helper):` kit that	S6-3	s6_executor_kit_plain
+S6-M09 (Carol is Heir and Executor	S6-3	s6_two_kit_titles,GATE:S6-M09
+Ruling (walk K3): Brian "A".	S6-4	s6_emergency_plate_line
+    Keep seed plate <E> in a different place	S6-4	s6_emergency_plate_line
+`<E>` is the letter of the Creator's emergency key seed	S6-4	s6_emergency_plate_line
+```text S6-T4 K3 line	S6-4	s6_emergency_plate_line,GATE:walk-texts
+**When it shows.** On the kit card whose header	S6-4	s6_emergency_plate_line,GATE:S6-M01
+emergency key, nor when the Creator's only seed	S6-4	s6_emergency_plate_line,GATE:S6-M08
+A plain card shows	S6-4	s6_emergency_plate_line
+no such line (it shows only mr's lines). It shows on no other kit.	S6-4	s6_emergency_plate_line
+**Where.** Under the count line, above the notes buttons	S6-4	s6_emergency_plate_line,s6_kit_page_on_screen
+W65 ("a key with no holder yet	S6-4	NOT:nothing to build (W65: every seed has a holder, S4-7; mr does it, row S6-M01)
+Ruling (walk K4): Brian	S6-5	s6_sealing_follows_heir
+row whose mode the holder never touched is Sealed	S6-5	s6_sealing_follows_heir,GATE:S6-M02
+re-mint lines`); Open and Executor are the holder's choice	S6-5	GATE:S6-M03,GATE:S6-M01
+**Sealing follows the Heir role only.**	S6-5	s6_sealing_follows_heir
+unsealed kit (row S6-M04).	S6-5	s6_sealing_follows_heir,GATE:S6-M04
+mr refuses a heir card mode for a token with no Heir role	S6-5	GATE:S6-M05
+refusal. No text is added for this	S6-5	s6_sealing_follows_heir
+Ruling (walk K5): Brian	S6-6	s6_whole_save_saved_state,s6_kit_save_writes_notes
+**The whole-file Save** is today's	S6-6	s6_whole_save_saved_state
+While the kept card is saved (the state that removes	S6-6	s6_whole_save_saved_state
+```text S6-T5 whole-file saved state	S6-6	s6_whole_save_saved_state,GATE:walk-texts
+and are spoken so. They stay enabled	S6-6	s6_whole_save_saved_state,s6_kit_page_on_screen
+to <path>." line's path (today's rule).	S6-6	s6_whole_save_saved_state
+Their gate is today's: while a consent	S6-6	s6_whole_save_saved_state
+The saved state goes when the card's saved state goes	S6-6	s6_whole_save_saved_state
+the first save they read "Save as text file…", as today.	S6-6	s6_whole_save_saved_state
+label as it was. No reason was found for the whole-file Save	S6-6	s6_whole_save_saved_state
+**The per-kit Save.** Each kit card's notes row holds two buttons	S6-6	s6_kit_save_writes_notes,s6_kit_page_on_screen
+```text S6-T6 per-kit button	S6-6	s6_kit_page_on_screen,s6_kit_save_writes_notes,GATE:walk-texts
+Pressed, it opens today's save dialog	S6-6	s6_kit_save_writes_notes,s6_kit_page_on_screen
+starting at `<home>/kit-notes-<set id>-<token>.txt`	S6-6	s6_kit_save_writes_notes
+`<token>` and `<role>` as the kit's header line	S6-6	s6_kit_save_writes_notes
+exactly what "Show this kit's notes" shows	S6-6	s6_kit_save_writes_notes
+form). A plain "Kit" card gets the button too	S6-6	s6_kit_save_writes_notes
+After a successful per-kit save, that card's button reads	S6-6	s6_kit_save_writes_notes,s6_kit_page_on_screen
+```text S6-T7 per-kit saved state	S6-6	s6_kit_save_writes_notes,s6_kit_page_on_screen,GATE:walk-texts
+and the card shows "Saved to <path>." directly under	S6-6	s6_kit_save_writes_notes,s6_kit_page_on_screen
+in `ice`, a selectable block, as the whole-file line)	S6-6	s6_kit_page_on_screen
+save replaces the path. Its gate is the whole-file Save's	S6-6	s6_kit_save_writes_notes,s6_kit_page_on_screen
+goes when the card's saved state would go	S6-6	s6_kit_save_writes_notes
+Each kit's state is its own.	S6-6	s6_kit_save_writes_notes
+**A per-kit save does not save the card.**	S6-6	s6_kit_save_writes_notes,GATE:S6-M01
+The words "Saved. Save again…" and	S6-6	NOT:WORDING_REVIEW S6-W1, S6-W2 (s6-wording-review)
+Ruling (walk K6): Brian	S6-7	s6_closing_line
+```text S6-T8 K6 closing line	S6-7	s6_closing_line,GATE:walk-texts
+Placement (§S6-13 STOP-3): last, directly under item 6's note	S6-7	s6_closing_line,s6_kit_page_on_screen
+- **W63.** Step 6 draws only from mr's lines	S6-8	NOT:no change (W63; S4-8 sends no preset, pinned by S4's request tests)
+- **W66** ("every grown seed gets its own plate	S6-8	NOT:the grown-seed stage (s6-w66-grown-seed-plates)
