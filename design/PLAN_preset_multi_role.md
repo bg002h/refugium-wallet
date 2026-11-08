@@ -35,7 +35,7 @@ S5's build changes (diff stat against main): `crates/refugium-view/src/create/mo
 
 - G0: `SPEC_w14s2_s4_create.md` and `SPEC_ui_refugium_wallet.md` (the spec's cites point into both; S5
   shifts their lines, so G0 re-points).
-- G1: `SPEC_ui_refugium_wallet.md` (additive block; S5 edited it by two lines).
+- G1: `SPEC_ui_refugium_wallet.md` (additive block; S5 edited it by two lines), `crates/mr-gui/ui/round/create.slint` (the step 2 instruction literal, plan r3 I-1).
 - G2: `create/run.rs`, `create/menu/checks.rs`, `create/mod.rs`, `tests/create_menu.rs`.
 - G3, G4, G5: `create/mod.rs`; G3 also `mr-gui/src/create_round.rs` only through the compile-forced
   callers (G7 owns the bridge).
@@ -60,8 +60,7 @@ S6 (kits, plan `plan/w14s2-s6`) changes `create/kits.rs`, `texts.rs`, `menu/mod.
   still hold the old text. Replacing them would turn the spec gate red. So G1 adds **one new block**
   just before `### 8.4` (the §8.4 heading is at line 5184 today), headed "Preset multi-role rows",
   carrying the pointer sentence, PE-1 to PE-7 as rules, PT-1 to PT-6 and AT-ITEM4 as text blocks, and
-  edits no old line **except** the one-sentence mr quote at the line that holds
-  "(the run declares no helper role)" (r3 N-1; the spec gate does not cite that line). The old
+  edits no old line **except** edit the mr quote at both places: at line 4546, replace `the executor names no helper role (the run declares no helper role)" (run at mr 922027fe)` by `the executor names no helper role and no executor role without letters (the run declares no helper role and no executor role without letters)" (run at mr 93643997)`; and at lines 766-767 replace `role (the run declares no helper role)", run at mr 922027fe)` by `role and no executor role without letters (the run declares no helper role and no executor role without letters)", run at mr 93643997)`. Insert no line (line numbers as on 3c8c1609; after G0's re-point find them by the quoted text) (r3 N-1, plan r3 I-2; the spec gate does not cite those lines). The old
   sentences stay as history under the block's first line "These supersede the sentences they name."
   If the controller rules replacement instead, only G1's block and the spec's cites change.
 - **D-2 API names** (the spec leaves them to the plan, PM-10): see "Names".
@@ -120,7 +119,7 @@ two S6 DISP lines ("Dispositions").
 
 RED: `pmp_texts_in_spec_ui` and the changed `create_texts_are_the_specs`; stub the new constants as empty
 strings. GREEN: add `texts.rs` constants for PT-1 to PT-5 (names in "Names"), change
-`PEOPLE_INSTRUCTION`'s value to PT-6, add the block of D-1 to SPEC_ui, correct the mr quote (N-1).
+`PEOPLE_INSTRUCTION`'s value to PT-6, add the block of D-1 to SPEC_ui, edit the mr quote at both places: at line 4546, replace `the executor names no helper role (the run declares no helper role)" (run at mr 922027fe)` by `the executor names no helper role and no executor role without letters (the run declares no helper role and no executor role without letters)" (run at mr 93643997)`; and at lines 766-767 replace `role (the run declares no helper role)", run at mr 922027fe)` by `role and no executor role without letters (the run declares no helper role and no executor role without letters)", run at mr 93643997)`. Insert no line (line numbers as on 3c8c1609; after G0's re-point find them by the quoted text); `pmp_texts_in_spec_ui`'s mr-quote leg asserts both places. Also in `crates/mr-gui/ui/round/create.slint` replace, in the Preset page's Text (the literal after `GlanceCard { }`), the words `Pick their role and type their name.` by `Tick their roles and type their name.` (a literal edit, same commit; `create_step2_page_order` is the test that proves it). At G1 GREEN run `green-group G1` plus `nextest -p mr-gui --test create_round_behaviour -E 'test(=create_step2_page_order)'` (plan r3 I-1).
 `create_texts_are_the_specs`: its table gains PT-1 to PT-6 and AT-ITEM4 (read from `menu::mint`'s existing
 `SUMMARY_KITS`). The block also carries §PM-13 A16's item 4 text (G4 changes `ONLY_ONE_CREATOR` to it).
 G1 does not touch the retired item 4 text (`texts.rs` `SUMMARY_KITS`, in `WALK2_PR3_SPEC`); G5 deletes it.
@@ -471,11 +470,16 @@ DISP s4-spec-r1-m6-epoch-move-no-warning park S3 spec
 DISP preset-plan-r2-m1 apply G2 the FOLLOWUPS entry's corrected counts and group (the gate's FILTER/index is authoritative)
 DISP preset-plan-r2-m2 apply G2 the FOLLOWUPS entry's leg for pm_s4_picker_reason_lines
 DISP preset-plan-r2-m3 apply G8 the build report lists the six kill-row runs; the gate header counts six
-DISP preset-plan-r2-m4 apply G1 G1 leaves create_texts_are_the_specs alone; G5 deletes the item 4 text from WALK2_PR3_SPEC
+DISP preset-plan-r2-m4 apply G1 G1 does not remove the retired item 4 text from the table; G5 deletes it from WALK2_PR3_SPEC
 DISP preset-plan-r2-m5 apply G6 S6 code or tests calling a G3-deleted item are ported to the new API in the merge commit
 DISP preset-plan-r2-n1 apply G8 close: heading omission only (G2 implements A15)
 DISP preset-plan-r2-n2 apply G2 picker_reason_lines() with the picker closed returns an empty Vec
 DISP preset-plan-r2-n3 apply G7 the FOLLOWUPS entry's script() variant and count-delta reading
+DISP preset-plan-r3-m2 apply G4 G4 and G5 RED rows fail on the G3 port's assertions, not on a stub panic; any failure satisfies the gate
+DISP preset-plan-r3-m3 apply G5 drop summary.rs kits_sentence's bmo argument and branch once both branches are the same text
+DISP preset-plan-r3-m4 apply G2 picker_reason_lines joins labels with ", " and " and " before the last (S4 spec line 290)
+DISP preset-plan-r3-m5 apply G3 set-role maps to tick_row_role; a row's role is its first ticked role
+DISP preset-plan-r3-m6 apply G2 picker_reason_lines is stubbed from G2's text as if listed in Names
 
 `s6-preset-kit-save` and `s6-emergency-key-own-kit` land with S6 (status deferred, owner this phase). The
 commit that brings S6 in (G0 when S6 is on main at the start, else the merge before G6's RED) adds these
@@ -490,6 +494,8 @@ one). "S3 spec" is the deferred S3 stage's spec.
 Machine-read: `CLOSE <name> <group>`; the closing GREEN commit's message names the line.
 
 CLOSE preset-spec-ui-texts G1
+CLOSE preset-plan-r3-i1-step2-literal G1
+CLOSE preset-plan-r3-i2-mr-quote-both G1
 CLOSE preset-s4-minors-build G2
 
 | PM-12 item | Closed by |

@@ -3160,3 +3160,59 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: preset multi-role build
 - Source: design/agent-reports/review-preset-plan-r2.md@fd7e15b N-3
 - Owed: `pmp_gui_mint_worker_clock` needs a `script()` variant with the Mint tip time at the clock's time and "makes one create call" means a count delta after the earlier path call; one sentence would settle both.
+
+## preset-plan-r3-i1-step2-literal
+
+- Tier: Preset multi-role (plan r3)
+- Status: owed-to-build
+- Owning phase: Preset multi-role build
+- Source: design/agent-reports/review-preset-plan-r3.md I-1
+- Owed: G1 GREEN edits the create.slint step 2 literal to PT-6 wording; RED row: `nextest -p mr-gui --test create_round_behaviour -E 'test(=create_step2_page_order)'` fails with PEOPLE_INSTRUCTION at PT-6 and the slint untouched ("1 test run: 0 passed, 1 failed"), passes after.
+
+## preset-plan-r3-i2-mr-quote-both
+
+- Tier: Preset multi-role (plan r3)
+- Status: owed-to-build
+- Owning phase: Preset multi-role build
+- Source: design/agent-reports/review-preset-plan-r3.md I-2
+- Owed: G1 edits the mr quote at both SPEC_ui places (lines 4546 and 766-767 on 3c8c1609); `pmp_texts_in_spec_ui` mr-quote leg asserts both; preset-spec-gate.sh 0 failures, SPEC_ui line count unchanged.
+
+## preset-plan-r3-m2
+
+- Tier: Preset multi-role (plan r3)
+- Status: deferred-minor
+- Owning phase: Preset multi-role build
+- Source: design/agent-reports/review-preset-plan-r3.md M-2
+- Owed: "Every RED reason is panics `not implemented`" is untrue for G4, G5 (no new items to stub; rows fail on the G3 port's assertions) and G2's `pm_s4_classic_needs_lock`; the gate only needs failure, so no harm.
+
+## preset-plan-r3-m3
+
+- Tier: Preset multi-role (plan r3)
+- Status: deferred-minor
+- Owning phase: Preset multi-role build
+- Source: design/agent-reports/review-preset-plan-r3.md M-3
+- Owed: G5: `summary.rs::kits_sentence(k, bmo)` already picks `menu::mint::SUMMARY_KITS` (= AT-ITEM4) when `bmo`; after G5 both branches are the same text. The plan does not say to drop the `bmo` argument/branch (clippy-clean, so a choice, not a gate failure).
+
+## preset-plan-r3-m4
+
+- Tier: Preset multi-role (plan r3)
+- Status: deferred-minor
+- Owning phase: Preset multi-role build
+- Source: design/agent-reports/review-preset-plan-r3.md M-4
+- Owed: G2 `picker_reason_lines`: "labels joined" omits the joiner; the S4 spec (line 290) says ", " with " and " before the last (the spec row 555 example "Primary heir and Secondary heir" agrees). Add the pointer.
+
+## preset-plan-r3-m5
+
+- Tier: Preset multi-role (plan r3)
+- Status: deferred-minor
+- Owning phase: Preset multi-role build
+- Source: design/agent-reports/review-preset-plan-r3.md M-5
+- Owed: G3 "only through the compile-forced callers" in `mr-gui/src/create_round.rs` does not say what `set-role`/`toggle-letter` map to (`tick_row_role`, which role for `kit_letters`); gui tests are not run before G7, so any port passes; say "role = the first ticked role; set-role ticks it".
+
+## preset-plan-r3-m6
+
+- Tier: Preset multi-role (plan r3)
+- Status: deferred-minor
+- Owning phase: Preset multi-role build
+- Source: design/agent-reports/review-preset-plan-r3.md M-6
+- Owed: `picker_reason_lines` is a new public item whose signature is in G2's text, not in "Names", yet STOP rule 3 says stubs come from "Names".
