@@ -191,7 +191,9 @@ the spec delegates to the plan are marked (spec).
 2. **RED commit**, titled `RED <G>: <title>`: the group's tests (every row of the group, by its row name as
    the test function name) plus the minimum of stubs (`unimplemented!()` bodies from "Names") so they
    compile. `FOLLOWUPS=... scripts/plan-saveload-gate.sh red <G>` must print `<n> rows run, all fail` for
-   each FILTER line of the group. A row that passes at RED is a wrong row: STOP.
+   each FILTER line of the group. A row that passes at RED is a wrong row: STOP. A row added
+   after its group's GREEN to pin a kept behaviour shows RED by a named plant (uncommitted); the RED
+   commit message carries its failing output.
 3. **GREEN commit(s)**, titled `GREEN <G>: <title>`: implementation until
    `scripts/plan-saveload-gate.sh green-group <G>` passes (the group's rows, the CHANGE tests of groups up
    to it, the post-edit checks of groups up to it).
@@ -332,6 +334,10 @@ Every TRACE row of the spec (52, `sl<phase>_...`) and the plan's own rows (`slp<
 | `slp1_secrets_zeroize_on_drop` | view | save_file | P1a |
 | `slp1_lock_file_empty_never_deleted` | view | save_file | P1a |
 | `slp1_body_parser_never_panics` | view | save_file | P1a |
+| `slp1_save_unknown_item_changed` | view | save_file | P1a |
+| `slp1_create_stat_error_fails_closed` | view | save_file | P1a |
+| `slp1_kdf_error_fails_closed` | view | save_file | P1a |
+| `slp1_folder_flush_error_ignored` | view | save_file | P1a |
 | `sl1_save_any_step` | view | save_file | P1b |
 | `sl1_first_save_dialog` | view | save_file | P1b |
 | `sl1_password_mismatch` | view | save_file | P1b |
@@ -425,7 +431,7 @@ Every TRACE row of the spec (52, `sl<phase>_...`) and the plan's own rows (`slp<
 
 ## Filters (machine-read; the gate runs and counts them)
 
-FILTER P1a view save_file sl1_file_size_fixed sl1_kdf_params sl1_wrap_k1 sl1_open_constant_work sl1_unknown_kinds_kept sl1_save_keeps_other_bytes sl1_atomic_write sl1_lock_second_window sl1_lock_released_on_exit sl1_password_nfkd sl1_empty_password sl1_wrong_password slp1_argon2id_rfc9106_vector slp1_xchacha_vector slp1_slot_index_arithmetic slp1_wrap_plaintext_layout slp1_seal_aad_binds_place slp1_open_size_check_first slp1_body_parse_outcomes slp1_full_t21 slp1_tmp_removed_on_failure slp1_saved_at_rewritten slp1_secrets_zeroize_on_drop slp1_lock_file_empty_never_deleted slp1_body_parser_never_panics
+FILTER P1a view save_file sl1_file_size_fixed sl1_kdf_params sl1_wrap_k1 sl1_open_constant_work sl1_unknown_kinds_kept sl1_save_keeps_other_bytes sl1_atomic_write sl1_lock_second_window sl1_lock_released_on_exit sl1_password_nfkd sl1_empty_password sl1_wrong_password slp1_argon2id_rfc9106_vector slp1_xchacha_vector slp1_slot_index_arithmetic slp1_wrap_plaintext_layout slp1_seal_aad_binds_place slp1_open_size_check_first slp1_body_parse_outcomes slp1_full_t21 slp1_tmp_removed_on_failure slp1_saved_at_rewritten slp1_secrets_zeroize_on_drop slp1_lock_file_empty_never_deleted slp1_body_parser_never_panics slp1_save_unknown_item_changed slp1_create_stat_error_fails_closed slp1_kdf_error_fails_closed slp1_folder_flush_error_ignored
 FILTER P1b view save_file sl1_save_any_step sl1_first_save_dialog sl1_password_mismatch sl1_existing_name_refused sl1_reserved_name_refused sl1_cancel_keeps_warning sl1_not_saved_note sl1_reopen_step sl1_file_changed sl1_write_failed slp1_draft_roundtrip slp1_draft_fields_accounted slp1_draft_no_results slp1_draft_schema_refusals slp1_save_dialog_gating slp1_save_dialog_check_order slp1_open_dialog_gating slp1_t11_before_kdf slp1_t14_no_create_draft slp1_t18_read_failed slp1_t19_lock_failed slp1_t20_missing_or_size slp1_folder_creation slp1_start_path slp1_name_as_typed slp1_autosave_due_rules slp1_open_refusal_rules slp1_save_line_states slp1_close_question_rules slp1_close_releases_lock slp1_highest_step_below
 FILTER P1c gui save_load_behaviour sl1_open_button sl1_open_refused_with_work sl1_autosave sl1_close_due_save sl1_close_question slp1_gui_save_flow slp1_gui_open_flow slp1_gui_save_off_ui_thread slp1_gui_save_label_disambiguated slp1_residual_writes_named
 FILTER P1d view save_file slp1_kdf_frozen_values
@@ -461,20 +467,24 @@ A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence)
 | `sl1_lock_released_on_exit` | SL-14 row | a lock kept as a file's existence (stale after a crash) |
 | `sl1_password_nfkd` | SL-14 row | a password hashed as typed, without NFKD |
 | `sl1_empty_password` | SL-14 row | an empty password refused, or a save that cannot be reopened |
-| `sl1_wrong_password` | SL-14 row | a different text or timing for a truncated or random file, or a lock left held after T13 |
+| `sl1_wrong_password` | SL-14 row | a different text for a truncated or random file, a different timing for a wrong and a right password on a whole file, or a lock left held after T13 |
 | `slp1_argon2id_rfc9106_vector` | The Argon2id call (version 0x13, secret and associated data used) returns RFC 9106 section 5.3 "Argon2id Test Vectors" tag 0d640df5...6b01e659 for that section's inputs | an Argon2i/Argon2d call, version 0x10, or associated data ignored |
 | `slp1_xchacha_vector` | The seal returns draft-irtf-cfrg-xchacha-03 Appendix A.1 ciphertext and tag c0875924...0acf49 for its key, 24-byte nonce, AAD and plaintext, and opens it | ChaCha20-Poly1305 with a 12-byte nonce, or a nonce truncated to 12 bytes |
 | `slp1_slot_index_arithmetic` | From a 40-byte KDF output, P is bytes 0..32 and the slot is 1 + (bytes 32..40 as little-endian u64) mod 48; the plan's table (D-7) gives 6 inputs and slots | big-endian read, mod 47, a missing +1 (slot 0 or 49), P taken from the wrong half |
 | `slp1_wrap_plaintext_layout` | The opened wrap plaintext is 128 bytes: K1, 64 zero bytes, two u16 zeros, 28 zero bytes | a wrap carrying the slot index, a counter or other data |
 | `slp1_seal_aad_binds_place` | The same sealed block fails to open when moved to another slot index, another part byte (wrap/body), another version byte or a file with another salt | an AAD missing the slot, the part byte or the salt |
-| `slp1_open_size_check_first` | A file of any size but 4,194,336 bytes gives the one failure before any read of its content (a sparse 8 GiB file opens in under 1 s with no large allocation) | reading the whole file into memory before the size check (r1-m16) |
-| `slp1_body_parse_outcomes` | An authenticated body with L over 1,048,364, a record running past L, or records before the first item record gives T13 and releases the lock (D-8); a body of zero records is a valid file | a panic, a partial parse, or a different text per malformation |
+| `slp1_open_size_check_first` | A file of any size but 4,194,336 bytes gives the one failure before any read of its content (on Unix a sparse 8 GiB file, on Windows a 5 MiB file; no read through `FileOps`) | reading the whole file into memory before the size check (r1-m16) |
+| `slp1_body_parse_outcomes` | An authenticated body with L over 1,048,364, a record running past L, or records before the first item record gives T13 and releases the lock (D-8); a body of zero records is a valid file | a panic, a partial parse, or a different text per malformation; an item record laid out other than id 0..16, kind 16, saved-at 17..25 LE, in parse or encode |
 | `slp1_full_t21` | A draft whose records pass 1,048,364 bytes gives T21; nothing is written, the file is unchanged | a truncated body, or a write that overruns slot 0's body |
 | `slp1_tmp_removed_on_failure` | After an injected failure at create, write, flush or rename, no `<name>.tmp` remains and an old file is whole | a partly written .tmp left beside the file |
 | `slp1_saved_at_rewritten` | Each save sets the open item's saved-at to the injected clock's seconds (r1-m5) | a saved-at written only at the item's first save |
 | `slp1_secrets_zeroize_on_drop` | The password buffer, P and K1 report zeroed after their drop point (Zeroizing wrappers observed by a test seam) | a plain Vec for the password or K1 |
 | `slp1_lock_file_empty_never_deleted` | `<name>.lock` is created empty beside the file and exists after the file is closed | a lock file deleted at close or holding data |
 | `slp1_body_parser_never_panics` | A fixed corpus (empty, 0xff runs, L at 0/1,048,364/1,048,365, lengths at u32 max, truncations of a valid body, every kind byte) returns Ok or an error and never panics, 10 times without change | an unchecked slice index or length add (stands in for the fuzz target in the gate) |
+| `slp1_save_unknown_item_changed` | On a created file, `save([0xEE; 16], &[draft(2, 10)])` returns `Err(SaveError::Changed)`; afterwards the file is not open, K1 is not held, the lock is free, the file's bytes equal those read before the call, no `.tmp` exists, the `TestOps` log gained no `create` entry; a following `save` with the real id also returns `Err(SaveError::Changed)` | a save that appends a new item, writes, or returns `Changed` while keeping the lock and K1 |
+| `slp1_create_stat_error_fails_closed` | (a) With a failing existence check (`Fail::Stat`), `create` returns `Err(CreateError::Write(e))` with `e.kind()` PermissionDenied, the log holds no `create` entry, and there is no file, no `.tmp` and the lock is free; (b) with the check failing only after the `.tmp` is written (`Fail::StatAfterTmp`), the same `Err(CreateError::Write(e))`, PermissionDenied, no file at the path, no `.tmp`, lock free | a failed existence check read as "no file" (a rename over a file that may exist) |
+| `slp1_kdf_error_fails_closed` | With services whose `kdf` is `KdfParams { m_kib: 1, passes: 1, lanes: 1 }`, `create` returns `Err(CreateError::Write(_))`, the log holds no `create` entry, there is no file and the lock is free; `open` of a file made with `KdfParams::TEST`, through such services, returns `Err(OpenError::Read(_))` (not `Unreadable`) and the lock is free | a KDF failure shown as T13, or a write after a failed derivation |
+| `slp1_folder_flush_error_ignored` | With a failing folder flush (`Fail::SyncDir`), `create` returns Ok and `save` returns Ok twice in a row (the second not `Changed`), the log holds `sync_dir` after each `rename`; with the fault cleared, a reopen under the password shows the second save's records | a folder flush failure reported as a failed save, or one that leaves the window's nonce stale (a false T20 next) |
 
 **P1b**
 

@@ -27,9 +27,9 @@ use refugium_view::saveload::file::{
 };
 use refugium_view::saveload::format::{
     self, BODY_PLAINTEXT_LEN, BODY0_OFFSET, Body, BodyError, FILE_SIZE, HIDDEN_BODY_PLAINTEXT_LEN,
-    HIDDEN_SLOT_LEN, HIDDEN_SLOTS, KDF_OUT_LEN, KIND_CREATE_DRAFT, KdfParams, PART_BODY, PART_WRAP,
-    Password, RECORDS_MAX, Record, SALT_LEN, SLOT0_LEN, SLOT0_OFFSET, SecretBytes, WRAP_LEN,
-    WRAP_PLAINTEXT_LEN, seam,
+    HIDDEN_SLOT_LEN, HIDDEN_SLOTS, Item, KDF_OUT_LEN, KIND_CREATE_DRAFT, KdfParams, PART_BODY,
+    PART_WRAP, Password, RECORDS_MAX, Record, SALT_LEN, SLOT0_LEN, SLOT0_OFFSET, SecretBytes,
+    WRAP_LEN, WRAP_PLAINTEXT_LEN, seam,
 };
 use refugium_view::saveload::texts;
 
@@ -80,6 +80,12 @@ enum Fail {
     Flush,
     Rename,
     Lock,
+    /// Every existence check (`len`) fails.
+    Stat,
+    /// The existence check fails once a `create` is in the log (the last check).
+    StatAfterTmp,
+    /// The folder flush fails.
+    SyncDir,
 }
 
 /// `StdOps` with one injected failure, a log of what was done and a read count.
@@ -140,6 +146,14 @@ impl WriteFile for TestWrite {
 
 impl FileOps for TestOps {
     fn len(&self, path: &Path) -> io::Result<u64> {
+        let after_tmp =
+            self.failing(Fail::StatAfterTmp) && self.log().iter().any(|e| e.starts_with("create "));
+        if self.failing(Fail::Stat) || after_tmp {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "injected stat failure",
+            ));
+        }
         StdOps.len(path)
     }
     fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
@@ -173,6 +187,9 @@ impl FileOps for TestOps {
     }
     fn sync_dir(&self, dir: &Path) -> io::Result<()> {
         self.note("sync_dir".to_owned());
+        if self.failing(Fail::SyncDir) {
+            return Err(injected("sync_dir"));
+        }
         StdOps.sync_dir(dir)
     }
     fn remove(&self, path: &Path) -> io::Result<()> {
@@ -802,6 +819,25 @@ fn slp1_body_parse_outcomes() {
         parsed.encode().unwrap(),
         body_with_l(item.len() as u32, &item)
     );
+    // The layout, field by field, in both directions (a symmetric error fails here).
+    let probe = item_record_bytes(0xA5, 2, 0x1122_3344_5566_7788);
+    let one = Body::parse(&body_with_l(probe.len() as u32, &probe)).unwrap();
+    assert_eq!(one.items.len(), 1);
+    assert_eq!(one.items[0].id, [0xA5u8; 16]);
+    assert_eq!(one.items[0].kind, 2);
+    assert_eq!(one.items[0].saved_at, 0x1122_3344_5566_7788);
+    let built = Body {
+        items: vec![Item {
+            id: [0xA5; 16],
+            kind: 2,
+            saved_at: 0x1122_3344_5566_7788,
+            records: vec![],
+        }],
+    };
+    assert_eq!(
+        built.encode().unwrap(),
+        body_with_l(probe.len() as u32, &probe)
+    );
 
     // File level: an authenticated body that does not parse is T13 and the
     // lock is released (D-8); a body of zero records opens.
@@ -1037,4 +1073,120 @@ fn slp1_body_parser_never_panics() {
     }
     assert!(first.iter().any(|r| r.starts_with("Ok")));
     assert!(first.iter().any(|r| r.starts_with("Err")));
+}
+
+// ---- rows added after the P1a GREEN, from the architect's ruling -----------
+
+fn no_create_logged(ops: &TestOps) -> bool {
+    !ops.log().iter().any(|e| e.starts_with("create "))
+}
+
+#[test]
+fn slp1_save_unknown_item_changed() {
+    let dir = scratch("unknownitem");
+    let path = dir.join("work.dat");
+    let ops = TestOps::new();
+    let svc = services(ops.clone(), TestClock::at(5));
+    let mut f = create_file(&svc, &path, "pw", vec![draft(1, 10)]);
+    let id = item_id(&f);
+    let before = fs::read(&path).unwrap();
+    ops.log.lock().unwrap().clear();
+    assert!(matches!(
+        f.save([0xEE; 16], &[draft(2, 10)]),
+        Err(SaveError::Changed)
+    ));
+    assert!(!f.is_open());
+    assert!(!f.k1_is_held());
+    assert!(lock_is_free(&path));
+    assert_eq!(fs::read(&path).unwrap(), before);
+    assert!(!tmp_path(&path).exists());
+    assert!(no_create_logged(&ops));
+    assert!(matches!(
+        f.save(id, &[draft(3, 10)]),
+        Err(SaveError::Changed)
+    ));
+}
+
+#[test]
+fn slp1_create_stat_error_fails_closed() {
+    let dir = scratch("staterror");
+    for (name, fault) in [("a", Fail::Stat), ("b", Fail::StatAfterTmp)] {
+        let path = dir.join(format!("{name}.dat"));
+        let ops = TestOps::new();
+        let svc = services(ops.clone(), TestClock::at(5));
+        ops.fail_at(Some(fault));
+        match OpenFile::create(&svc, &path, pw("pw"), 1, vec![draft(1, 10)]) {
+            Err(CreateError::Write(e)) => {
+                assert_eq!(e.kind(), io::ErrorKind::PermissionDenied, "{name}");
+            }
+            other => panic!("{name}: expected Write, got {:?}", other.map(|_| ())),
+        }
+        if fault == Fail::Stat {
+            assert!(no_create_logged(&ops), "{name}: nothing created");
+        }
+        assert!(!path.exists(), "{name}: no file");
+        assert!(!tmp_path(&path).exists(), "{name}: no tmp");
+        assert!(lock_is_free(&path), "{name}: lock free");
+    }
+}
+
+#[test]
+fn slp1_kdf_error_fails_closed() {
+    let dir = scratch("kdferror");
+    let bad = KdfParams {
+        m_kib: 1,
+        passes: 1,
+        lanes: 1,
+    };
+    let ops = TestOps::new();
+    let svc = SaveServices {
+        ops: ops.clone(),
+        kdf: bad,
+        ..std_services()
+    };
+    let path = dir.join("a.dat");
+    assert!(matches!(
+        OpenFile::create(&svc, &path, pw("pw"), 1, vec![draft(1, 10)]),
+        Err(CreateError::Write(_))
+    ));
+    assert!(no_create_logged(&ops));
+    assert!(!path.exists());
+    assert!(lock_is_free(&path));
+    let made = dir.join("b.dat");
+    drop(create_file(
+        &std_services(),
+        &made,
+        "pw",
+        vec![draft(1, 10)],
+    ));
+    assert!(matches!(
+        OpenFile::open(&svc, &made, pw("pw")),
+        Err(OpenError::Read(_))
+    ));
+    assert!(lock_is_free(&made));
+}
+
+#[test]
+fn slp1_folder_flush_error_ignored() {
+    let dir = scratch("flusherror");
+    let path = dir.join("work.dat");
+    let ops = TestOps::new();
+    let svc = services(ops.clone(), TestClock::at(5));
+    ops.fail_at(Some(Fail::SyncDir));
+    let mut f = OpenFile::create(&svc, &path, pw("pw"), 1, vec![draft(1, 10)]).unwrap();
+    let id = item_id(&f);
+    f.save(id, &[draft(2, 10)]).unwrap();
+    f.save(id, &[draft(3, 11)]).unwrap();
+    let log = ops.log();
+    let renames = log.iter().filter(|e| e.starts_with("rename ")).count();
+    assert_eq!(renames, 3, "create and two saves");
+    for (i, e) in log.iter().enumerate() {
+        if e.starts_with("rename ") {
+            assert_eq!(log[i + 1], "sync_dir", "a folder flush after each rename");
+        }
+    }
+    ops.fail_at(None);
+    drop(f);
+    let g = OpenFile::open(&svc, &path, pw("pw")).unwrap();
+    assert_eq!(g.body().items[0].records, vec![draft(3, 11)]);
 }
