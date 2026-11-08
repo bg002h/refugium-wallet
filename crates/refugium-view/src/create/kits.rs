@@ -58,6 +58,9 @@ pub struct KitCard {
     pub role: String,
     /// Two or more kit headers name this token (plain or not).
     pub multi: bool,
+    /// The Creator's emergency-key line (S6-4), on the Creator's card only; the model
+    /// sets it. It is in `spoken`, after the count line, when set.
+    pub emergency_line: Option<String>,
     /// The accessible description (D24-E34 (4)); empty on a plain card.
     pub spoken: String,
 }
@@ -410,6 +413,7 @@ fn card(token: &str, role: &str, lines: &[String], notes: Vec<String>, env: &Env
         plain: false,
         role: role.to_owned(),
         multi,
+        emergency_line: None,
         spoken: spoken.join("\n"),
     }
 }

@@ -6125,3 +6125,79 @@ fn s6_executor_kit_plain() {
     assert_eq!(carol_heir.title, "Carol's kit (Heir)");
     assert!(k.total.is_none());
 }
+
+/// S6-T4 with `<E>` and `<M>` put in.
+fn s6_t4(e: char, m: char) -> String {
+    format!(
+        "Keep seed plate {e} in a different place from seed plate {m}; an emergency key kept with your main seed adds no safety."
+    )
+}
+
+#[test]
+fn s6_emergency_plate_line() {
+    use refugium_view::create::kits::{KitContext, read};
+    // F-M01 with letters C (Alice's seed) and K (her emergency key) picked at step 4.
+    let mut ex = example();
+    letters(&mut ex.m, &[(creator_seed(ex.a), 'C'), (emerg(ex.a), 'K')]);
+    let (_m, cards) = minted_cards(ex.m);
+    let line = s6_t4('K', 'C');
+    assert!(line.starts_with("Keep seed plate K in a different place from seed plate C; "));
+    assert_eq!(cards[0].title, "Alice's kit");
+    assert_eq!(
+        cards[0].emergency_line.as_deref(),
+        Some(line.as_str()),
+        "{:?}",
+        cards[0]
+    );
+    // In her spoken description, after the count line.
+    assert!(
+        cards[0]
+            .spoken
+            .ends_with(&format!("{}\n{line}", cards[0].count_line)),
+        "{:?}",
+        cards[0].spoken
+    );
+    // Plan leg (b): none on Bob's or Carol's cards.
+    for c in &cards[1..] {
+        assert_eq!(c.emergency_line, None, "{}", c.title);
+        assert!(!c.spoken.contains("Keep seed plate"), "{}", c.title);
+    }
+    // F-M01's own letters (B, F).
+    let ex = example();
+    let (_m, cards) = minted_cards(ex.m);
+    assert_eq!(cards[0].emergency_line, Some(s6_t4('F', 'B')));
+    // None with no emergency key.
+    let (m, a) = alice_only();
+    let mut m = m;
+    let b = person(&mut m, "Bob", &[Role::Heir]);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a], PathKind::Multisig);
+    add_path(&mut m, v, &[b], PathKind::PrimaryHeir);
+    let (_m, cards) = minted_cards(m);
+    assert_eq!(cards[0].title, "Alice's kit");
+    assert_eq!(cards[0].emergency_line, None);
+    assert!(!cards[0].spoken.contains("Keep seed plate"));
+    // None when Alice's only seed is the emergency key (S6-M08).
+    let (mut m, a) = alice_only();
+    let b = person(&mut m, "Bob", &[Role::Heir]);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[a], PathKind::Emergency);
+    add_path(&mut m, v, &[b], PathKind::PrimaryHeir);
+    letters(&mut m, &[(emerg(a), 'F'), (heir_seed(b), 'G')]);
+    let (m, cards) = minted_cards(m);
+    assert!(has_line(&m, "ms1 plates: seed F"), "{:?}", kit_lines(&m));
+    assert_eq!(cards[0].emergency_line, None);
+    // Plan leg (a): a plain Creator card (mr's lines only) shows no such line.
+    let ctx = KitContext {
+        titles: vec![("creator".to_owned(), "Alice".to_owned())],
+        seat_names: vec!["Alice's seed".into()],
+        seat_letters: vec![Some('B')],
+    };
+    let lines: Vec<String> = ["kit creator (creator):", "  ms1 plates: seed B, seed F"]
+        .iter()
+        .map(|l| (*l).to_owned())
+        .collect();
+    let k = read(&lines, &ctx);
+    assert!(k.cards[0].plain);
+    assert_eq!(k.cards[0].emergency_line, None);
+}
