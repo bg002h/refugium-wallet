@@ -168,7 +168,7 @@ fn s4_rail_ten_steps() {
             "Refuges",
             "Seeds and keys",
             "Check and mint",
-            "Plate plan",
+            "Backup kits",
             "Engrave",
             "Closing sitting",
             "Register signers",
@@ -189,7 +189,7 @@ fn s4_rail_ten_steps() {
             "What goes in each refuge?",
             "Bring each seat's public key",
             "Check, then mint the card",
-            "What each kit gets",
+            "Backup kits",
             "",
             "",
             "",
@@ -4288,10 +4288,11 @@ fn s2_bmo_rail_gates_pages_and_bar() {
     let mut m = CreateModel::new();
     assert!(m.choose_build_my_own());
     let status = |m: &CreateModel, n: usize| m.rail()[n - 1].status;
-    // Intros of steps 1, 4 and 6 are today's steps 1, 3 and 5.
+    // Intros of steps 1 and 4 are today's steps 1 and 3; step 6's is S6-T2 (S6-2).
     assert_eq!(m.page_intro(1), preset.page_intro(1));
     assert_eq!(m.page_intro(4), preset.page_intro(3));
-    assert_eq!(m.page_intro(6), preset.page_intro(5));
+    assert_eq!(m.page_intro(6), S6_T2);
+    assert_ne!(m.page_intro(6), preset.page_intro(5));
     assert!(
         !m.page_intro(1).is_empty() && !m.page_intro(4).is_empty() && !m.page_intro(6).is_empty()
     );
@@ -4385,7 +4386,7 @@ fn s2_bmo_rail_gates_pages_and_bar() {
     let p = bar.primary.unwrap();
     assert_eq!(
         (p.label.as_str(), p.opens),
-        ("Continue to Plate plan", Some(6))
+        ("Continue to Backup kits", Some(6))
     );
     assert!(p.enabled);
     assert_eq!(bar.mint_secondary.unwrap().label, "Mint");
@@ -5823,4 +5824,30 @@ fn s6_sealing_follows_heir() {
         "no line holds the bag"
     );
     assert!(!panel_lines(&m).iter().any(|l| l.contains(SEALED_BAG)));
+}
+
+const S6_T2: &str = "Each person gets a kit made for them. A person's kit lets them recover what their own spending paths reach. Engrave these plates, then give each person their kit. Refugium does not engrave in this version.";
+
+#[test]
+fn s6_page_title_intro() {
+    let preset = CreateModel::new();
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    // Build my own: step 6's page title and intro are S6-T1 and S6-T2.
+    assert_eq!(m.page_title(6), "Backup kits");
+    assert_eq!(m.page_intro(6), S6_T2);
+    // Plan leg (a): the rails. Build my own's sixth title is "Backup kits", the Preset's fifth
+    // is "Plate plan".
+    assert_eq!(m.rail()[5].title, "Backup kits");
+    assert_eq!(preset.rail()[4].title, "Plate plan");
+    // The Preset entry keeps today's page title and intro.
+    assert_eq!(preset.page_title(5), "What each kit gets");
+    assert_eq!(
+        preset.page_intro(5),
+        "Each person gets a kit. These are the plates to engrave for each kit, and its notes. \
+         Refugium does not engrave in this version."
+    );
+    // Plan leg (b): the kicker stays "STEP VI OF X".
+    assert_eq!(m.kicker(6), "STEP VI OF X");
+    assert_eq!(m.kicker_spoken(6), "Step 6 of 10");
 }
