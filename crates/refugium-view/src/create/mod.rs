@@ -2837,7 +2837,7 @@ impl CreateModel {
             5 => {
                 let gate = self.save_gate();
                 let save = BarButton {
-                    label: SAVE_LABEL.to_owned(),
+                    label: self.save_label().to_owned(),
                     opens: None,
                     enabled: gate.enabled,
                 };
@@ -3680,9 +3680,14 @@ impl CreateModel {
         }
     }
 
-    /// The whole-file Save's label (S6-6): today's, stub for the RED.
+    /// The whole-file Save's label (S6-6): on Build my own, "Saved. Save again…" while the
+    /// kept card is saved, else today's.
     pub fn save_label(&self) -> &'static str {
-        SAVE_LABEL
+        if self.entry == Entry::BuildMyOwn && self.minted.as_ref().is_some_and(|m| m.saved) {
+            menu::SAVED_AGAIN_WHOLE
+        } else {
+            SAVE_LABEL
+        }
     }
 
     /// What "Save as text file…" writes: the kept card's panel lines, in
