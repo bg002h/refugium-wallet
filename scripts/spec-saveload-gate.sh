@@ -26,6 +26,9 @@
 # Usage: scripts/spec-saveload-gate.sh [SPEC]   (default design/SPEC_gui_save_load_v0.md)
 #        scripts/spec-saveload-gate.sh --self-test   (plants one fault per check; each must fail)
 # Env:   FOLLOWUPS_FILE (required): the follow-ups file the spec's SL-20 names
+#        SL_BASE_REV (optional): a commit to read `@origin/main` cites, and every other
+#        repository path a cite names, at; so a build that later edits those files can
+#        still run this gate (the plan gate pins it). Check 4 still reads the working tree.
 #        COORD_ROOT (default /scratch/code/shibboleth/refugium-coordinator/coordinator)
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -58,7 +61,12 @@ def lines_of(path):
         out = open(p, encoding="utf-8").read() if os.path.isfile(p) else None
     elif "@" in path:
         f, rev = path.split("@", 1)
+        if rev == "origin/main" and os.environ.get("SL_BASE_REV"):
+            rev = os.environ["SL_BASE_REV"]
         r = subprocess.run(["git", "-C", root, "show", f"{rev}:{f}"], capture_output=True, text=True)
+        out = r.stdout if r.returncode == 0 else None
+    elif os.environ.get("SL_BASE_REV"):
+        r = subprocess.run(["git", "-C", root, "show", f"{os.environ['SL_BASE_REV']}:{path}"], capture_output=True, text=True)
         out = r.stdout if r.returncode == 0 else None
     else:
         p = os.path.join(root, path)
