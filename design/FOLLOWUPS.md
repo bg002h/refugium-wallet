@@ -4432,3 +4432,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: W-14 stage 4 build
 - Source: design/agent-reports/review-w14s4-spec-r3.md M-3
 - Owed: S4-8's claim that Slint 1.18.1 single-line input turns a pasted line break into a space is unverified: the plan adds a build test (paste "a\nb", expect "a b") or the claim is dropped.
+
+## menu-records-recompute-standing-script
+
+- Tier: tooling
+- Status: deferred-minor
+- Owning phase: next tooling PR
+- Source: design/agent-reports/architect-script-audit-2026-11-08.md (coordinator repo), Reasons "7."
+- Owed: Move the recompute of the 105 menu_records test records (part 4 of scripts/plan-w14s2-s4-gate.sh, cited by crates/refugium-view/tests/support/menu_records.rs:4-5) into a standing script (size S), so plan-w14s2-s4-gate.sh can be deleted later.
