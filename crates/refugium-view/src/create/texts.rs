@@ -40,6 +40,16 @@ pub const COPY_LABEL: &str = "Copy";
 pub const COPY_SPOKEN: &str = "Copy Your setup at a glance";
 /// Step 2's people instruction.
 pub const PEOPLE_INSTRUCTION: &str = "Add each person who keeps a seed, starting with yourself. Pick their role and type their name.";
+/// Preset step 2: the disabled Co-signer checkbox's reason (PT-1).
+pub const ROW_COSIGNER_DISABLED: &str = "";
+/// Preset step 2: a letter ticked in another set of the row (PT-2).
+pub const LETTER_IN_OTHER_SET: &str = "";
+/// Preset step 2: a set's label when a row has two or more sets (PT-3).
+pub const SET_LABEL_ROLE: &str = "";
+/// Step 2's gate, seeds item, a row with two or more ticked roles (PT-4).
+pub const SEEDS_ITEM_ROLE: &str = "";
+/// Step 2's gate, letter item, a row with two or more ticked roles (PT-5).
+pub const LETTER_ITEM_ROLE: &str = "";
 /// Step 2's letter help (hint role).
 pub const LETTER_HELP: &str = "Tick the letter of each seed phrase this person keeps in their \
 kit. A seed's letter is the block of the word list its first word falls in: B for a seed whose \
@@ -361,6 +371,11 @@ pub const WALK2_SPEC: &[(&str, &str)] = &[
     ("§8.3 COPY_LABEL", COPY_LABEL),
     ("§8.3 COPY_SPOKEN", COPY_SPOKEN),
     ("§8.3 PEOPLE_INSTRUCTION", PEOPLE_INSTRUCTION),
+    ("§8.3 ROW_COSIGNER_DISABLED", ROW_COSIGNER_DISABLED),
+    ("§8.3 LETTER_IN_OTHER_SET", LETTER_IN_OTHER_SET),
+    ("§8.3 SET_LABEL_ROLE", SET_LABEL_ROLE),
+    ("§8.3 SEEDS_ITEM_ROLE", SEEDS_ITEM_ROLE),
+    ("§8.3 LETTER_ITEM_ROLE", LETTER_ITEM_ROLE),
     ("§8.3 LETTER_HELP", LETTER_HELP),
     ("§8.3 SHOW_LETTER_TABLE", SHOW_LETTER_TABLE),
     ("§8.3 HIDE_LETTER_TABLE", HIDE_LETTER_TABLE),

@@ -2456,7 +2456,16 @@ fn create_texts_are_the_specs() {
         ),
     ];
     let mut missing = Vec::new();
-    for (at, t) in create::WALK2_SPEC.iter().chain(restore.iter()) {
+    // AT-ITEM4 is read from Build my own's existing item 4 text (PM-12 item 1).
+    let at_item4 = [(
+        "§8.3 AT-ITEM4",
+        refugium_view::create::menu::mint::SUMMARY_KITS,
+    )];
+    for (at, t) in create::WALK2_SPEC
+        .iter()
+        .chain(restore.iter())
+        .chain(at_item4.iter())
+    {
         if t.trim().is_empty() || !spec.contains(&fold(t)) {
             missing.push(format!("{at}: {t:?}"));
         }
@@ -2488,6 +2497,11 @@ fn create_texts_are_the_specs() {
         "COPY_LABEL",
         "COPY_SPOKEN",
         "PEOPLE_INSTRUCTION",
+        "ROW_COSIGNER_DISABLED",
+        "LETTER_IN_OTHER_SET",
+        "SET_LABEL_ROLE",
+        "SEEDS_ITEM_ROLE",
+        "LETTER_ITEM_ROLE",
         "LETTER_HELP",
         "SHOW_LETTER_TABLE",
         "HIDE_LETTER_TABLE",
@@ -2537,6 +2551,63 @@ fn create_texts_are_the_specs() {
     };
     let absent: Vec<&str> = names.into_iter().filter(|n| !named(n)).collect();
     assert!(absent.is_empty(), "not in WALK2_SPEC: {absent:?}");
+}
+
+/// G1 (PM-12 item 1): SPEC_ui §8.3 carries the Preset multi-role block: the
+/// pointer sentence, PT-1 to PT-6 and AT-ITEM4 each as a text block, and the
+/// corrected mr quote at both places.
+#[test]
+fn pmp_texts_in_spec_ui() {
+    use refugium_view::create::texts;
+    let raw = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../design/SPEC_ui_refugium_wallet.md"
+    ))
+    .unwrap();
+    let fold = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+    let folded = fold(&raw);
+    assert!(
+        folded.contains(
+            "Multi-role rows of the Preset entry are specified in design/SPEC_preset_multi_role.md."
+        ),
+        "the pointer sentence is missing"
+    );
+    let block = |id: &str| -> Option<String> {
+        let open = format!("```text {id}\n");
+        let start = raw.find(&open)? + open.len();
+        let end = raw[start..].find("\n```")?;
+        Some(fold(&raw[start..start + end]))
+    };
+    let want = [
+        ("PT-1", texts::ROW_COSIGNER_DISABLED),
+        ("PT-2", texts::LETTER_IN_OTHER_SET),
+        ("PT-3", texts::SET_LABEL_ROLE),
+        ("PT-4", texts::SEEDS_ITEM_ROLE),
+        ("PT-5", texts::LETTER_ITEM_ROLE),
+        ("PT-6", texts::PEOPLE_INSTRUCTION),
+        ("AT-ITEM4", refugium_view::create::menu::mint::SUMMARY_KITS),
+    ];
+    for (id, text) in want {
+        assert!(!text.trim().is_empty(), "{id}: the constant is empty");
+        assert_eq!(block(id), Some(fold(text)), "{id}: not a text block of SPEC_ui");
+    }
+    // The mr quote names the executor role without letters, at both places.
+    assert!(
+        folded.contains(
+            "the executor names no helper role and no executor role without letters (the run declares no helper role and no executor role without letters)\" (run at mr 93643997)"
+        ),
+        "the mr quote at D24-E33 (8)"
+    );
+    assert!(
+        folded.contains(
+            "role and no executor role without letters (the run declares no helper role and no executor role without letters)\", run at mr 93643997)"
+        ),
+        "the mr quote in the journey decision"
+    );
+    assert!(
+        !folded.contains("(the run declares no helper role)"),
+        "an old mr quote remains"
+    );
 }
 
 #[test]
