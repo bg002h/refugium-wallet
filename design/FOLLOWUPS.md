@@ -2783,7 +2783,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s6-spec-ui-pointer
 
 - Tier: S6 (mr-gui Create step 6)
-- Status: owed-to-build
+- Status: closed (GREEN G8)
 - Owning phase: S6 build
 - Source: design/SPEC_w14s2_s6_kits.md §S6-12 item 2
 - Owed: SPEC_ui §8.3 gets "Step 6 of the Build my own entry is specified in design/SPEC_w14s2_s6_kits.md."
@@ -2807,10 +2807,10 @@ line reads "pending" until the owning thread files the primary entry.
 ## s6-wording-review
 
 - Tier: S6 (mr-gui Create step 6)
-- Status: closed (mnemonic-refugium PR 161, merge 240b4235: S6-W1 to S6-W5 in design/WORDING_REVIEW.md@240b4235:L2349)
+- Status: open
 - Owning phase: wording review (mnemonic-refugium `design/WORDING_REVIEW.md` master list; the coordinator adds the entries at landing)
-- Source: design/SPEC_w14s2_s6_kits.md §S6-6, §S6-4, §S6-12 item 5 (auto-approved, Brian 2026-10-14)
-- Owed: S6-W1 the whole-file Save's saved state "Saved. Save again…"; S6-W2 the per-kit Save's saved state "Saved. Save again"; S6-W3 the per-kit file names `kit-notes-<set id>-<token>.txt` and `kit-notes-<set id>-<token>-<role>.txt`; S6-W4 "Save this kit's notes" (Brian's words, walk K5) opens a dialog yet carries no "…", unlike "Save as text file…". S6-W5 the two-kit no-card line "… in <the Executor row's title>'s kit (Executor)." (§S6-3, S6-E7). Also on the list as drafted text: K3's line placement on the Creator's kit card (§S6-4, PROVISIONAL layout).
+- Source: design/SPEC_w14s2_s6_kits.md §S6-6, §S6-4, §S6-12 item 5 (auto-approved, Brian 2026-10-14); S6-W6 design/agent-reports/review-w14s2-s6-spec-r3.md M-7 (FOLLOWUPS s6-spec-r3-m7); S6-W7 design/agent-reports/whole-diff-s6-s1.md M-1 (ruling architect-s6-wholediff-i1.md Q3, number architect-s6-fold-stops.md STOP 1)
+- Owed: S6-W1 the whole-file Save's saved state "Saved. Save again…"; S6-W2 the per-kit Save's saved state "Saved. Save again"; S6-W3 the per-kit file names `kit-notes-<set id>-<token>.txt` and `kit-notes-<set id>-<token>-<role>.txt`; S6-W4 "Save this kit's notes" (Brian's words, walk K5) opens a dialog yet carries no "…", unlike "Save as text file…". S6-W5 the two-kit no-card line "… in <the Executor row's title>'s kit (Executor)." (§S6-3, S6-E7). Also on the list as drafted text: K3's line placement on the Creator's kit card (§S6-4, PROVISIONAL layout). S6-W1 to S6-W5 landed (mnemonic-refugium PR 161, merge 240b4235: design/WORDING_REVIEW.md@240b4235:L2349). Still owed, the coordinator adds them at the S6 landing: S6-W6 Build my own's step 5 "Keep a copy" text ends "Each holder needs their own kit's part (step 5 shows which)." but its kits are on step 6 (FOLLOWUPS s6-spec-r3-m7; plan S6-W6). S6-W7 S6-T2's "A person's kit lets them recover what their own spending paths reach." (§S6-2, Brian's walk-ruled words, K1) overstates an Executor-mode heir's kit (one seed plate; mr's notes say "this kit alone cannot find this set's funds: the card is with executor helper1" in probe heir-m15d) and the Executor's kit (it signs nothing); the card's no-card line corrects it on the same page, so it fails closed; not changed in S6.
 
 ## s6-preset-kit-save
 
@@ -2879,7 +2879,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s6-spec-r2-m1
 
 - Tier: S6 (mr-gui Create step 6)
-- Status: deferred-minor
+- Status: closed (GREEN G2): ruled by design/agent-reports/architect-s6-plan-r2m1.md; the kit is plain too (§S6-3, S6-E10)
 - Owning phase: S6 build
 - Source: design/agent-reports/review-w14s2-s6-spec-r2.md M-1
 - Owed: §S6-3's two-kit no-card line when the Executor's own kit is a plain "Kit" card (kits.rs:262 `plain()`): the count rule still gives "(Executor)" while that card is titled "Kit"; decide the line for that case.
@@ -2887,7 +2887,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s6-spec-ui-files-written
 
 - Tier: S6 (mr-gui Create step 6)
-- Status: owed-to-build
+- Status: closed (GREEN G8)
 - Owning phase: S6 build
 - Source: design/agent-reports/review-w14s2-s6-spec-r3.md I-1; design/SPEC_w14s2_s6_kits.md §S6-12 item 8, S6-E9
 - Owed: SPEC_ui §10.3 "This round" says Refugium writes exactly five kinds of file, three to a path the holder picks in a save dialog: a minted card's "Save as text file…", Build my own's per-kit "Save this kit's notes" and "Save unsigned PSBT…"; "the text files hold role tokens, never names".
@@ -3087,7 +3087,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s6-r3-i1
 
 - Tier: S6 (mr-gui Create step 6)
-- Status: owed-to-build
+- Status: closed (GREEN G7)
 - Owning phase: S6 build
 - Source: design/agent-reports/review-s6-plan-r3.md I-1; ruling architect-s6-plan-r3.md
 - Owed: G7 s6_kit_page_on_screen builds F-M01C through the bridge (`fm01c_on_screen`, with the second GetBlockchainInfo reply before `toggle-consent`) and unticks the consent for leg (e); RED row: G7's printed command `cargo nextest run --locked -p mr-gui --test create_menu_behaviour -E 'test(=s6_kit_page_on_screen)' -j 8` gives `1 test run: 0 passed, 1 failed`; closed by GREEN G7.
@@ -4192,3 +4192,291 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: save/load v0 plan, P1b
 - Source: design/agent-reports/review-plan-saveload-r3.md M-2
 - Owed: Row `slp1_draft_roundtrip` "a path or Mint result called before the load" names no API for a stale result; the implementer must find the generation-token entry points.
+
+## s6-no-card-line-executor-kit
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: closed (GREEN G2)
+- Owning phase: S6 build
+- Source: design/SPEC_w14s2_s6_kits.md §S6-12 item 7, §S6-3, S6-E7 (walk K2)
+- Owed: SPEC_ui §8.3 gets, directly under the no-card line, the bullet: on Build my own, when the row whose token mr's `card: none` line names has more than one kit, the line (hint role) "The card and this heir's key plates are in <the Executor row's title>'s kit (Executor)."; texts.rs gets `NO_CARD_LINE_EXECUTOR_KIT` holding it, listed in WALK2_PR3_SPEC.
+
+## s6-kit-save-target-key
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: the next phase that touches create_round.rs
+- Source: design/agent-reports/whole-diff-s6-s1.md M-2; ruling design/agent-reports/architect-s6-wholediff-i1.md Q2
+- Owed: `SaveTarget::Kit(usize)` (create_round.rs:62-66, :473) binds an open kit dialog to a card index that is resolved again at save time. No path reached today changes the kit order while a dialog is open (a stale Mint result is dropped by the generation check; every input change clears the card; mr orders kits by `--role` order), so it is Minor. Fix: `SaveTarget::Kit { token: String, role: String }`; `save_kit` finds the card by (token, role) and returns `NothingToSave` when none.
+
+## s6-whole-diff-s1-n1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: W14S2 end-of-cycle
+- Source: design/agent-reports/whole-diff-s6-s1.md N-1
+- Owed: mod.rs:3698-3725 `kit_card` runs `step5()` (two `kits::read` passes plus the emergency-line pass) on every call; `refresh` calls it three times per card (`kit_save_text`, `kit_save_label`, `kit_saved_to`).
+
+## s6-whole-diff-s1-n2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: W14S2 end-of-cycle
+- Source: design/agent-reports/whole-diff-s6-s1.md N-2
+- Owed: the installed `mr` is `0.1.0-alpha.1 (08b6ccb7)`, not the spec's Pins `93643997`; the s6 gate does not check the version. The GUI's notes come from mr-codec 93643997 (Cargo.lock); every kit's `mr verify MR1_CARD --network signet --digest <d>` still passed on 08b6ccb7 for all 15 kits of the five probe sets.
+
+## s6-whole-diff-s2-m1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: W14S2 end-of-cycle
+- Source: design/agent-reports/whole-diff-s6-s2.md M1
+- Owed: the test `s6_kit_page_on_screen` leg (e) comment and spec row (e) say "ignores clicks", but its accessible-action clicks never exercise the Rust guard; the I1 leg (`invoke_open_kit_save`) of the same fold does.
+
+## s6-whole-diff-s2-n1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: W14S2 end-of-cycle
+- Source: design/agent-reports/whole-diff-s6-s2.md N1
+- Owed: `s6_kit_page_on_screen` uses `cards.len() as i32`; a harmless cast.
+
+## w14s4-bi-1
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4, mr step 1 (Part A)
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: mr: the move and the two new functions of S4-1 into mr_codec::app::root; test w14s4_app_root_texts_public RED (E0432) then GREEN; its TRACE row in mr TRACE_mr_v0_1.md; the whole mr suite and this spec's gate rows A-1 to A-7, A-H pass on the PR's mr (gate rerun with MR_BUILD_REV). Closed by Part A's GREEN commit.
+
+## w14s4-bi-2
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4, mr step 1 (Part A)
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: mr SPEC_mr_codec_api.md inventory line L134 gains the moved and new app/root.rs items (S4-20 item 2 text). Closed by Part A's GREEN commit.
+
+## w14s4-bi-3
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4, mr step 1 (Part A)
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: mr FOLLOWUPS mr-gui-m0-library-api M0d takes erratum S4-E5 (MD13 (c) sentence; feature gating, marker and compile-fail test void). Closed by the commit that applies it.
+
+## w14s4-bi-4
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4, mr step 1 (Part A)
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: mr FOLLOWUPS gains w14s4-note-errata pointing at S4-E1 to S4-E4 and S4-E9 (the W-14 note is frozen; the spec holds their text). Closed by the commit that adds it.
+
+## w14s4-bi-5
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4, mr-gui (Part B)
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: Wallet Cargo.toml mr-codec rev 93643997 -> Part A's merge, Cargo.lock, comment S4-E6; the [patch] miniscript rev equals mr's at that commit. Closed by Part B's GREEN commit.
+
+## w14s4-bi-6
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4, mr-gui (Part B)
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: Errata S4-E7 in IMPLEMENTATION_PLAN_mr_gui_v1.md (M0d heading and erratum paragraph, A0d, L1423, L1430, L1438, L2331). Closed by the commit that applies them.
+
+## w14s4-bi-7
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4, mr-gui (Part B)
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: Erratum S4-E8 in SPEC_ui_refugium_wallet.md section 10.3 (the Sitting build's files). Closed by the commit that applies it.
+
+## w14s4-bi-8
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4, mr-gui (Part B)
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: mr-gui sitting feature, build.rs, the start, S3, the words view, the file layer and the new tests of S4-4 to S4-17, each RED then GREEN. Closed by Part B's GREEN commit.
+
+## w14s4-bi-9
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4, mr-gui (Part B)
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: scripts/sitting-feature-check.sh with --self-test (cargo error fails it; control uses -i, not -p), its catalog row, the policy job running both, the Linux job's --features sitting nextest and clippy (the .github edit inside the reviewed Part B PR). Closed by Part B's GREEN commit.
+
+## w14s4-bi-10
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4, before the stage-4 plan gate
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: plan-gate-cargo-doc-warnings: the plan gate scripts run cargo doc with RUSTDOCFLAGS="-D warnings"; the stage-4 plan's gate (copied from plan-w14s3-gate.sh) carries it (architect Q1 item 3). Closed by the commit that fixes it, before the stage-4 plan gate runs.
+
+## w14s4-bi-11
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4 plan
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: The stage-4 plan names a TRACE row per new test of S4-17. Closed by the plan's GREEN gate.
+
+## w14s4-bi-12
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: w14-stage4
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: WORDING_REVIEW: the PROVISIONAL gui blocks S4-T1, T8, T9, T17 to T20, T25 to T32 go to mr WORDING_REVIEW.md at landing.
+
+## w14s4-bi-13
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: w14-stage4
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: Architect report inaccuracies, measured by the spec gate: T7 runs without a tty (row R-12); mr fj1_base/fj2_base runs.json hold no mr root run; the Q3 grep pipeline passes when cargo fails (S4-16 closes it; also cargo tree -p with an unknown package exits 0).
+
+## w14s4-m-cli-in-gui
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: w14-stage4
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: GUI texts reused verbatim from mr (S4-T5 NONE_WARNING, S4-T14 fingerprint line, S4-T24 destroy line) name CLI flags and commands (`--letters none`, `mr child`, `mr --help`) inside a GUI; architect Q2 (d) rules verbatim reuse. Wording review may want GUI forms later.
+
+## w14s4-m-slint-secrets
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: w14-stage4
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: Slint string copies of the draws, passphrase and words (SharedString) are not zeroizable; the file-layer hardening item covers the files, not these UI copies.
+
+## w14s4-m-catalog-row
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: w14-stage4
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: scripts/w14s4-spec-gate.sh needs its row in the coordinator's scripts/catalog/refugium-wallet.tsv (another repo; the coordinator adds it).
+
+## w14s4-r1-m2-gui-io-methods
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-spec-r1.md M-2
+- Owed: S4-8 names two of mr-codec `Io`'s seven required methods (mr crates/mr-codec/src/app/io.rs L11-L30). The build either gives the other five trivial bodies (a refusing `Failure` where the method returns a `Result`, `false` for `stdout_is_terminal`; none is called by `ask_root_passphrase`) or uses `mr_codec::app::io::ScriptedIo::new("<first>\n<second>\n")` and its `stderr()`, and says which in the plan.
+
+## w14s4-r1-m3-core-wait
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-spec-r1.md M-3
+- Owed: S4-12 Removal "waits for any running core to return": `worker::spawn_blocking` returns no handle (crates/mr-gui/src/worker.rs L25-L41). The plan names the mechanism (a running-core count the done path lowers, or a variant returning the `JoinHandle`).
+
+## w14s4-r1-m5-source-kept
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-spec-r1.md M-5
+- Owed: S4-11 keeps "what the holder typed in every field" but does not say the picked source is kept after a letters edit; row G-15 ("after Next three times") assumes it is. The build keeps the picked source; the next spec fold adds "and the picked source".
+
+## w14s4-r1-m6-sitting-core-dumps
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor (secret handling: logged, never gating)
+- Owning phase: W-14 stage 4 build (with the note's file-layer hardening item)
+- Source: design/agent-reports/review-w14s4-spec-r1.md M-6
+- Owed: the Sitting UI child runs with core dumps on while it holds the draws, passphrase and words (crates/mr-gui/src/child.rs L155 `TODO(plan A5)`), and a killed run leaves `in/root-1.draws` and `in/root-1.passphrase` on the RAM disk until the next start. File with the file-layer hardening item.
+
+## w14s4-r1-n1-red-row-use
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-spec-r1.md N-1
+- Owed: S4-3's RED row "error E0432 (unresolved imports)" holds only if the test imports the items with `use`; inline paths give E0425. The test imports them with `use`.
+
+## w14s4-r1-n2-prompt-args
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-spec-r1.md N-2
+- Owed: S4-8 `ask_root_passphrase(io, 1, …, …)` leaves the two prompt arguments unnamed; the build passes S4-X3's two lines (the GUI `Io` ignores them).
+
+## w14s4-r2-m1-sitting-start-rows
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-spec-r2.md M-1
+- Owed: S4-17 has no row for the dev/inode mismatch (path replaced between lock and check fails the place), removal when `run_ui_child` returns, or the launcher waiting for a killed child; `w14s4_sitting_dir_start` and `w14s4_root_files_layout` stop short. The stage 4 plan adds RED rows for all three, with the seams they need.
+
+## w14s4-r2-m2-unreadable-file-delete
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-spec-r2.md M-2
+- Owed: S4-7 "A file the core cannot read" does not say whether `in/root-1.draws` is deleted (L267 says so for refusals), and S4-8 leaves `in/root-1.passphrase` unsaid. The stage 4 plan states both (recommended: deleted, as on any refusal).
+
+## w14s4-r2-m3-race-loser-text
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-spec-r2.md M-3
+- Owed: In a double-launch race the loser gets a place failure (S4-T31, or a fallthrough to the second place so two apps run in different places) rather than S4-T32. Rare; no data risk after r2 I-1. Decide in the plan whether a second place is tried when the first failed only because another live app holds it.
+
+## w14s4-r2-n1-removal-wording
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-spec-r2.md N-1
+- Owed: S4-12 **Removal** says "exits normally (window closed, or quit)" while the start paragraph says removal on any `run_ui_child` return (including START_FAILED). Align the wording.
+
+## w14s4-r3-i1-write-failure-drop
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-spec-r3.md I-1 (folded as exact text)
+- Owed: RED row in the stage 4 plan, added to w14s4_root_files_layout or w14s4_s3_change_drops_results: a letters Next re-press with an unwritable file deletes the later parts' files and shows no result; and a damaged `in/root-1.letters` gives S4-T27's form with "not a list of letters", never mask 0. Closed by its GREEN commit.
+
+## w14s4-r3-m1-io-impl
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-spec-r3.md M-1
+- Owed: S4-8's mr-gui `Io`: the other required methods return `Failure::fail` / false / no-op, or use `ScriptedIo`; the plan says which (see also w14s4-r1-m2-gui-io-methods).
+
+## w14s4-r3-m2-stale-core-write
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-spec-r3.md M-2
+- Owed: A core checks its generation before writing `out/root-1.words`, and the part's Next stays disabled until a dropped core has returned; the plan states both.
+
+## w14s4-r3-m3-slint-paste
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-spec-r3.md M-3
+- Owed: S4-8's claim that Slint 1.18.1 single-line input turns a pasted line break into a space is unverified: the plan adds a build test (paste "a\nb", expect "a b") or the claim is dropped.

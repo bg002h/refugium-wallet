@@ -46,6 +46,13 @@ struct Shownd {
     refused: Option<Panel>,
 }
 
+/// What the open save dialog writes: the whole file, or one kit card's notes (S6-6).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SaveTarget {
+    Whole,
+    Kit(usize),
+}
+
 struct Ctl {
     model: CreateModel,
     node: NodeHandle,
@@ -53,6 +60,7 @@ struct Ctl {
     clock: Arc<dyn Clock>,
     home: PathBuf,
     save_open: bool,
+    save_target: SaveTarget,
     ask_replace: bool,
     save_message: String,
     close_asking: bool,
@@ -114,6 +122,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         clock: Arc::new(SystemClock),
         home: home_dir(),
         save_open: false,
+        save_target: SaveTarget::Whole,
         ask_replace: false,
         save_message: String::new(),
         close_asking: false,
@@ -432,6 +441,30 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
                 return;
             };
             ctl.save_open = true;
+            ctl.save_target = SaveTarget::Whole;
+            ctl.ask_replace = false;
+            ctl.save_message.clear();
+            app.global::<CreateBridge>()
+                .set_save_path(path.display().to_string().into());
+        }
+        refresh(&app, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_open_kit_save(move |card| {
+        let Some(app) = w.upgrade() else { return };
+        {
+            let mut ctl = c.borrow_mut();
+            let Ok(card) = usize::try_from(card) else {
+                return;
+            };
+            if ctl.model.kit_save_text(card).is_none() || !ctl.model.kit_save_gate().enabled {
+                return;
+            }
+            let Some(path) = ctl.model.kit_save_dialog_path(&ctl.home, card) else {
+                return;
+            };
+            ctl.save_open = true;
+            ctl.save_target = SaveTarget::Kit(card);
             ctl.ask_replace = false;
             ctl.save_message.clear();
             app.global::<CreateBridge>()
@@ -666,7 +699,11 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
     let path = app.global::<CreateBridge>().get_save_path().to_string();
     {
         let mut ctl = c.borrow_mut();
-        match ctl.model.save(Path::new(&path), replace) {
+        let result = match ctl.save_target {
+            SaveTarget::Whole => ctl.model.save(Path::new(&path), replace),
+            SaveTarget::Kit(card) => ctl.model.save_kit(card, Path::new(&path), replace),
+        };
+        match result {
             SaveResult::Saved | SaveResult::NothingToSave => {
                 ctl.save_open = false;
                 ctl.ask_replace = false;
@@ -741,7 +778,6 @@ fn set_texts(b: &CreateBridge) {
     b.set_letter_help(create::LETTER_HELP.into());
     b.set_letter_table(strings(&create::letter_table()));
     b.set_keep_copy_text(create::KEEP_COPY_TEXT.into());
-    b.set_save_label(create::SAVE_LABEL.into());
     b.set_print_label(create::PRINT_LABEL.into());
     b.set_print_reason(create::PRINT_REASON.into());
     b.set_refused_heading(create::REFUSED_HEADING.into());
@@ -1947,6 +1983,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
         let minted = m.minted();
         b.set_minted(minted.is_some());
         let save_gate = m.save_gate();
+        b.set_save_label(m.save_label().into());
         b.set_save_enabled(save_gate.enabled);
         b.set_save_reason(save_gate.reason.unwrap_or_default().into());
         b.set_set_id(minted.map_or("", |v| v.set_id.as_str()).into());
@@ -2002,11 +2039,19 @@ fn refresh(app: &AppWindow, c: &Shared) {
                 .unwrap_or_default()
                 .into(),
         );
+        b.set_closing_line(
+            s5.as_ref()
+                .and_then(|s| s.closing_line)
+                .unwrap_or_default()
+                .into(),
+        );
+        let kit_gate = m.kit_save_gate();
         let kits: Vec<CrKit> = s5
             .as_ref()
             .map_or(&[][..], |s| &s.cards)
             .iter()
-            .map(|k| CrKit {
+            .enumerate()
+            .map(|(i, k)| CrKit {
                 token: k.token.as_str().into(),
                 title: k.title.as_str().into(),
                 plates: k.plates.as_str().into(),
@@ -2035,6 +2080,12 @@ fn refresh(app: &AppWindow, c: &Shared) {
                 notes_open: m.details_open(&Disclosure::KitNotes(k.token.clone())),
                 plain: k.plain,
                 spoken: k.spoken.as_str().into(),
+                emergency_line: k.emergency_line.as_deref().unwrap_or_default().into(),
+                can_save: m.kit_save_text(i).is_some(),
+                save_label: m.kit_save_label(i).into(),
+                save_enabled: kit_gate.enabled,
+                save_reason: kit_gate.reason.clone().unwrap_or_default().into(),
+                saved_to: m.kit_saved_to(i).unwrap_or_default().into(),
             })
             .collect();
         b.set_kit_cards(ModelRc::new(VecModel::from(kits)));

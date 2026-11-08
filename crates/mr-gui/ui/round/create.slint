@@ -196,6 +196,14 @@ export struct CrKit {
     notes-open: bool,
     plain: bool,
     spoken: string,
+    // S6-4: the Creator's kit card only; "" elsewhere.
+    emergency-line: string,
+    // S6-6: Build my own's per-kit Save; `can-save` is false on a Preset card.
+    can-save: bool,
+    save-label: string,
+    save-enabled: bool,
+    save-reason: string,
+    saved-to: string,
 }
 
 export struct CrConsent {
@@ -518,6 +526,8 @@ export global CreateBridge {
     in property <bool> has-other-lines;
     in property <bool> other-lines-open;
     in property <string> end-note;
+    // S6-7: Build my own's closing line; "" on Preset.
+    in property <string> closing-line;
     // The save dialog (PMD-4) and the close question.
     in property <bool> save-open;
     in-out property <string> save-path;
@@ -549,6 +559,7 @@ export global CreateBridge {
     callback toggle-consent(string);
     callback toggle-first-word(string);
     callback open-save();
+    callback open-kit-save(int);
     callback save();
     callback replace();
     callback cancel-save();
@@ -2090,6 +2101,7 @@ component PlateTile inherits Rectangle {
 // seed tiles after it, their tops level with the bag's tiles (D24-E34 (3)).
 component KitCardView inherits Rectangle {
     in property <CrKit> kit;
+    in property <int> index;
     // The bag's tag line and the gap under it, and the outline's padding:
     // a seed tile after the bag starts this far down.
     property <length> bag-tiles-top: 16px + 6px + 6px;
@@ -2168,15 +2180,51 @@ component KitCardView inherits Rectangle {
         }
         if root.kit.no-card-line != "": Muted { text: root.kit.no-card-line; accessible-role: none; }
         if !root.kit.plain: Muted { text: root.kit.count-line; accessible-role: none; }
-        if !root.kit.plain: DetailsButton {
-            open: root.kit.notes-open;
-            show-label: "Show this kit's notes";
-            hide-label: "Hide this kit's notes";
-            toggled => { CreateBridge.toggle-details("kit:" + root.kit.token); }
+        if root.kit.emergency-line != "": Muted { text: root.kit.emergency-line; accessible-role: none; }
+        // The notes row: "Show this kit's notes" and the per-kit Save (a plain
+        // card has no "Show"; its Save stands under its block).
+        if !root.kit.plain: HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            DetailsButton {
+                open: root.kit.notes-open;
+                show-label: "Show this kit's notes";
+                hide-label: "Hide this kit's notes";
+                toggled => { CreateBridge.toggle-details("kit:" + root.kit.token); }
+            }
+            if root.kit.can-save: WizButton {
+                label: root.kit.save-label;
+                enabled: root.kit.save-enabled;
+                reason: root.kit.save-reason;
+                clicked => { CreateBridge.open-kit-save(root.index); }
+            }
+        }
+        if !root.kit.plain && root.kit.saved-to != "": create-kit-saved-to := SelectableNotice {
+            text: root.kit.saved-to;
+            icon: WizIcons.check;
+            icon-color: Theme.ice;
+            color: Theme.text;
+            font-size: Theme.body-size;
         }
         if !root.kit.plain && root.kit.notes-open: create-kit-notes := SelectableText { text: root.kit.notes; }
         // A kit that does not read so: its lines, verbatim, one block.
         if root.kit.plain: create-plain-kit := SelectableText { text: root.kit.notes; }
+        if root.kit.plain && root.kit.can-save: HorizontalLayout {
+            alignment: start;
+            WizButton {
+                label: root.kit.save-label;
+                enabled: root.kit.save-enabled;
+                reason: root.kit.save-reason;
+                clicked => { CreateBridge.open-kit-save(root.index); }
+            }
+        }
+        if root.kit.plain && root.kit.saved-to != "": create-plain-kit-saved-to := SelectableNotice {
+            text: root.kit.saved-to;
+            icon: WizIcons.check;
+            icon-color: Theme.ice;
+            color: Theme.text;
+            font-size: Theme.body-size;
+        }
     }
 }
 
@@ -2216,6 +2264,7 @@ component Step5 inherits VerticalLayout {
                         if here: KitCardView {
                             width: kit-rows.card-width;
                             kit: k;
+                            index: i;
                         }
                     }
                 }
@@ -2244,6 +2293,13 @@ component Step5 inherits VerticalLayout {
         }
         if CreateBridge.has-other-lines && CreateBridge.other-lines-open: create-other-lines := SelectableText { text: CreateBridge.other-lines-text; }
         Muted { text: CreateBridge.end-note; }
+        if CreateBridge.closing-line != "": Text {
+            text: CreateBridge.closing-line;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
         if CreateBridge.saved-to != "": create-step5-saved-to := SelectableNotice {
             text: CreateBridge.saved-to;
             icon: WizIcons.check;
