@@ -3467,7 +3467,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: deferred-minor
 - Owning phase: A5b
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 8
-- Owed: A5b: password fields move to the secret widget, K1 into the locked arena, save files are marked for backup exclusion (until then old copies of an encrypted save file may sit in backups), and last-save-path's disclosure that a save file exists is reconsidered; until then warned and accepted (Brian's standing rule 2026-11-07).
+- Owed: A5b: password fields move to the secret widget, K1 into the locked arena, save files are marked for backup exclusion (until then old copies of an encrypted save file may sit in backups), and last-save-path's disclosure that a save file exists is reconsidered; until then warned and accepted (Brian's standing rule 2026-11-07); (P1c) the Save and Open dialogs' passwords pass through plain `String` model and `SaveLoadBridge` properties.
 
 ## saveload-p1a-secret-review
 
