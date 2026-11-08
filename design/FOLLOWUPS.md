@@ -4192,3 +4192,131 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: save/load v0 plan, P1b
 - Source: design/agent-reports/review-plan-saveload-r3.md M-2
 - Owed: Row `slp1_draft_roundtrip` "a path or Mint result called before the load" names no API for a stale result; the implementer must find the generation-token entry points.
+
+## w14s4-bi-1
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4, mr step 1 (Part A)
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: mr: the move and the two new functions of S4-1 into mr_codec::app::root; test w14s4_app_root_texts_public RED (E0432) then GREEN; its TRACE row in mr TRACE_mr_v0_1.md; the whole mr suite and this spec's gate rows A-1 to A-7, A-H pass on the PR's mr (gate rerun with MR_BUILD_REV). Closed by Part A's GREEN commit.
+
+## w14s4-bi-2
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4, mr step 1 (Part A)
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: mr SPEC_mr_codec_api.md inventory line L134 gains the moved and new app/root.rs items (S4-20 item 2 text). Closed by Part A's GREEN commit.
+
+## w14s4-bi-3
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4, mr step 1 (Part A)
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: mr FOLLOWUPS mr-gui-m0-library-api M0d takes erratum S4-E5 (MD13 (c) sentence; feature gating, marker and compile-fail test void). Closed by the commit that applies it.
+
+## w14s4-bi-4
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4, mr step 1 (Part A)
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: mr FOLLOWUPS gains w14s4-note-errata pointing at S4-E1 to S4-E4 (the W-14 note is frozen; the spec holds their text). Closed by the commit that adds it.
+
+## w14s4-bi-5
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4, mr-gui (Part B)
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: Wallet Cargo.toml mr-codec rev 93643997 -> Part A's merge, Cargo.lock, comment S4-E6; the [patch] miniscript rev equals mr's at that commit. Closed by Part B's GREEN commit.
+
+## w14s4-bi-6
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4, mr-gui (Part B)
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: Errata S4-E7 in IMPLEMENTATION_PLAN_mr_gui_v1.md (M0d heading and erratum paragraph, A0d, L1423, L1430, L1438, L2331). Closed by the commit that applies them.
+
+## w14s4-bi-7
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4, mr-gui (Part B)
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: Erratum S4-E8 in SPEC_ui_refugium_wallet.md section 10.3 (the Sitting build's files). Closed by the commit that applies it.
+
+## w14s4-bi-8
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4, mr-gui (Part B)
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: mr-gui sitting feature, build.rs, the start, S3, the words view, the file layer and the new tests of S4-4 to S4-17, each RED then GREEN. Closed by Part B's GREEN commit.
+
+## w14s4-bi-9
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4, mr-gui (Part B)
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: scripts/sitting-feature-check.sh with --self-test (cargo error fails it; control uses -i, not -p), its catalog row, the policy job running both, the Linux job's --features sitting nextest and clippy (the .github edit inside the reviewed Part B PR). Closed by Part B's GREEN commit.
+
+## w14s4-bi-10
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4, before the stage-4 plan gate
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: plan-gate-cargo-doc-warnings: the plan gate scripts run cargo doc with RUSTDOCFLAGS="-D warnings"; the stage-4 plan's gate (copied from plan-w14s3-gate.sh) carries it (architect Q1 item 3). Closed by the commit that fixes it, before the stage-4 plan gate runs.
+
+## w14s4-bi-11
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4 plan
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: The stage-4 plan names a TRACE row per new test of S4-17. Closed by the plan's GREEN gate.
+
+## w14s4-bi-12
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: w14-stage4
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: WORDING_REVIEW: the PROVISIONAL gui blocks S4-T1, T8, T9, T17 to T20, T25 to T27 go to mr WORDING_REVIEW.md at landing.
+
+## w14s4-bi-13
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: w14-stage4
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: Architect report inaccuracies, measured by the spec gate: T7 runs without a tty (row R-12); mr fj1_base/fj2_base runs.json hold no mr root run; the Q3 grep pipeline passes when cargo fails (S4-16 closes it; also cargo tree -p with an unknown package exits 0).
+
+## w14s4-m-cli-in-gui
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: w14-stage4
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: GUI texts reused verbatim from mr (S4-T5 NONE_WARNING, S4-T14 fingerprint line, S4-T24 destroy line) name CLI flags and commands (`--letters none`, `mr child`, `mr --help`) inside a GUI; architect Q2 (d) rules verbatim reuse. Wording review may want GUI forms later.
+
+## w14s4-m-slint-secrets
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: w14-stage4
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: Slint string copies of the draws, passphrase and words (SharedString) are not zeroizable; the file-layer hardening item covers the files, not these UI copies.
+
+## w14s4-m-catalog-row
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: w14-stage4
+- Source: design/SPEC_w14s4_root.md S4-20
+- Owed: scripts/w14s4-spec-gate.sh needs its row in the coordinator's scripts/catalog/refugium-wallet.tsv (another repo; the coordinator adds it).
