@@ -52,10 +52,10 @@ These bind as the spec does.
 | Step | Repo | Does | Done when |
 |---|---|---|---|
 | A1 | mr | RED: add `crates/mr-codec/tests/w14s4_root_texts.rs` and its `#[path]` line in `tests/all.rs`; stub nothing | row `w14s4_app_root_texts_public` fails to compile (E0432), commit "RED" |
-| A2 | mr | GREEN: move the items of S4-1 to `mr_codec::app::root`, add the two functions, mr-cli calls them | the row passes; whole mr suite passes unchanged |
+| A2 | mr | GREEN: move the items of S4-1 to `mr_codec::app::root`, add the two functions, mr-cli calls them, and lists input P as root fixture FGP (PE-2) | the row passes; whole mr suite passes unchanged |
 | A3 | mr | byte-identity, docs, FOLLOWUPS: rerun the spec gate with `MR_BUILD_REV`; TRACE row; API inventory line; S4-E5 and `w14s4-note-errata` entries in mr FOLLOWUPS; the four older plan gates' doc step gets `-D warnings` (closes mr `plan-gate-cargo-doc-warnings`) | gate rows A-1 to A-7, A-H pass; `grep` of `app/root.rs` shows no file function; each older gate's doc line fails on a planted `<n>` |
 | A4 | mr | full CI locally, mutation gate, PR; coordinator merges | merge commit named |
-| B0 | rw | pin bump: `mr-codec` rev, `Cargo.lock`, `[patch]` miniscript equal to mr's, comment S4-E6; erratum PE-1 on the spec | build still passes without `sitting` |
+| B0 | rw | pin bump: `mr-codec` rev, `Cargo.lock`, `[patch]` miniscript equal to mr's, comment S4-E6; errata PE-1 and PE-2 on the spec | build still passes without `sitting` |
 | B1 | rw | `sitting` feature, `build.rs` switch, `ui/sitting.slint`, `texts.rs`, `sitting_build.rs` rows, `scripts/sitting-feature-check.sh` and its `--self-test`, CI edits (the `.github` change is inside this reviewed PR) | rows of group B1 RED then GREEN; the check fails once on a scratch `default = ["sitting"]` |
 | B2 | rw | file layer and the root cores (`sitting_root.rs` rows) | group B2 rows RED then GREEN |
 | B3 | rw | the Sitting start: places, flock, dev/inode, removal on return, core wait, launcher wait | group B3 rows RED then GREEN |
@@ -301,7 +301,7 @@ row exists to catch.
   "Pinned by git rev to mnemonic-refugium master <short sha> (<PR>)." line. The gate (`build` mode) checks
   the rev is a commit that contains `08b6ccb7` and that no `mr-codec` `features` key appears in any manifest.
 - PE-1 is applied here to the spec (S4-3 and S4-22): the RED command becomes the `codec_tests` form, and
-  S4-3's RED state names the `tests/all.rs` line (without it the file is not compiled and nothing fails).
+  S4-3's RED state names the `tests/all.rs` line (without it the file is not compiled and nothing fails). PE-2 names the root fixture A2 adds (S4-3).
 
 ### B1: the feature and the build rows (S4-4, S4-16)
 
@@ -420,10 +420,11 @@ ERRATUM S4-E7 B6 the IMPLEMENTATION_PLAN edits
 ERRATUM S4-E8 B6 SPEC_ui section 10.3
 ERRATUM S4-E9 A3 the pointer entry
 
-PE-1 is this plan's one erratum against the spec (applied in B0):
+PE-1 and PE-2 are this plan's errata against the spec (applied in B0):
 
 EDIT PE-1 :: cargo nextest run --locked -p mr-codec --test w14s4_root_texts :: cargo nextest run --locked -p mr-codec --test codec_tests -E 'test(~w14s4_app_root_texts_public)'
 EDIT PE-1 :: at 08b6ccb7 with the new test file only, :: at 08b6ccb7 with the new test file and its `#[path]` line in `tests/all.rs` only,
+EDIT PE-2 :: **New test** (TRACE row name, `crates/mr-codec/tests/w14s4_root_texts.rs`): :: **New test** (TRACE row name, `crates/mr-codec/tests/w14s4_root_texts.rs`; it holds input P, so Part A lists input P in mr's `crates/mr-cli/tests/root_fixtures/mod.rs` as fixture input `FGP`, in `FIXTURE_INPUTS` and `TEST_FIXTURE_TAILS`, or mr's published-root scan `fi_root_scan_every_letter_a_phrase_is_listed` fails; no test function changes):
 
 Tests that change: none.
 
