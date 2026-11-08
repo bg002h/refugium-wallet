@@ -3843,7 +3843,7 @@ impl CreateModel {
             mk_note: MK_ENCODE_NOTE,
             other_lines: k.other_lines,
             end_note: END_NOTE,
-            closing_line: None,
+            closing_line: (self.entry == Entry::BuildMyOwn).then_some(menu::KITS_CLOSING_LINE),
         })
     }
 }
