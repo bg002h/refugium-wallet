@@ -2682,7 +2682,11 @@ fn pmp_texts_in_spec_ui() {
     ];
     for (id, text) in want {
         assert!(!text.trim().is_empty(), "{id}: the constant is empty");
-        assert_eq!(block(id), Some(fold(text)), "{id}: not a text block of SPEC_ui");
+        assert_eq!(
+            block(id),
+            Some(fold(text)),
+            "{id}: not a text block of SPEC_ui"
+        );
     }
     // The mr quote names the executor role without letters, at both places.
     assert!(

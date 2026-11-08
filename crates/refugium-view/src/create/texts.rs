@@ -41,17 +41,14 @@ pub const COPY_SPOKEN: &str = "Copy Your setup at a glance";
 /// Step 2's people instruction.
 pub const PEOPLE_INSTRUCTION: &str = "Add each person who keeps a seed, starting with yourself. Tick their roles and type their name.";
 /// Preset step 2: the disabled Co-signer checkbox's reason (PT-1).
-pub const ROW_COSIGNER_DISABLED: &str =
-    "This setup has no keys for co-signers.";
+pub const ROW_COSIGNER_DISABLED: &str = "This setup has no keys for co-signers.";
 /// Preset step 2: a letter ticked in another set of the row (PT-2).
 pub const LETTER_IN_OTHER_SET: &str =
     "Seed <L> is already in <row title>'s kit (<Role>): each role keeps its own seed.";
 /// Preset step 2: a set's label when a row has two or more sets (PT-3).
-pub const SET_LABEL_ROLE: &str =
-    "Seeds this person keeps as <Role>";
+pub const SET_LABEL_ROLE: &str = "Seeds this person keeps as <Role>";
 /// Step 2's gate, seeds item, a row with two or more ticked roles (PT-4).
-pub const SEEDS_ITEM_ROLE: &str =
-    "Tick the seeds <row title> keeps as <Role>, or untick <Role>.";
+pub const SEEDS_ITEM_ROLE: &str = "Tick the seeds <row title> keeps as <Role>, or untick <Role>.";
 /// Step 2's gate, letter item, a row with two or more ticked roles (PT-5).
 pub const LETTER_ITEM_ROLE: &str =
     "Seed <L> in <row title>'s kit (<Role>) fills no seat: choose it for a seat, or untick it.";

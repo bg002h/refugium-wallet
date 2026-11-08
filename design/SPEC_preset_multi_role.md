@@ -213,7 +213,7 @@ form as its `wsh` form, with either slot table. This is today's rule
 (at design/SPEC_ui_refugium_wallet.md:4615-4619 "the seats filled by the letters it ticks include, among the seats whose Spends text says"), with "the letters it ticks" read
 as the union of its sets (walk Q6, R4). <seat names> are those any-time seats' names,
 in seat order, joined by ", ". The text is the heir line, unchanged
-(at crates/refugium-view/src/create/texts.rs:124 "const HEIR_ANY_TIME"):
+(at crates/refugium-view/src/create/texts.rs:121 "const HEIR_ANY_TIME"):
 
 ```text WT-HEIR
 An heir cannot keep seeds that spend at any time: <row title> keeps the seeds of <seat names>. Untick some of them, or pick another role for <row title>.
