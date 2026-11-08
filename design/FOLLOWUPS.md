@@ -4268,7 +4268,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-bi-10
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: owed-to-build
+- Status: closed (the plan-gate commit: scripts/plan-w14s4-gate.sh runs cargo doc with RUSTDOCFLAGS -D warnings, per-crate ratchet for rw; the four older mr gates are filed in mr as plan-gate-cargo-doc-warnings)
 - Owning phase: W-14 stage 4, before the stage-4 plan gate
 - Source: design/SPEC_w14s4_root.md S4-20
 - Owed: plan-gate-cargo-doc-warnings: the plan gate scripts run cargo doc with RUSTDOCFLAGS="-D warnings"; the stage-4 plan's gate (copied from plan-w14s3-gate.sh) carries it (architect Q1 item 3). Closed by the commit that fixes it, before the stage-4 plan gate runs.
@@ -4276,7 +4276,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## w14s4-bi-11
 
 - Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
-- Status: owed-to-build
+- Status: closed (design/PLAN_w14s4.md row index: one row per S4-17 test, gate static green)
 - Owning phase: W-14 stage 4 plan
 - Source: design/SPEC_w14s4_root.md S4-20
 - Owed: The stage-4 plan names a TRACE row per new test of S4-17. Closed by the plan's GREEN gate.
@@ -4432,3 +4432,11 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: W-14 stage 4 build
 - Source: design/agent-reports/review-w14s4-spec-r3.md M-3
 - Owed: S4-8's claim that Slint 1.18.1 single-line input turns a pasted line break into a space is unverified: the plan adds a build test (paste "a\nb", expect "a b") or the claim is dropped.
+
+## w14s4-rw-doc-baseline
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: a docs-cleanup stage
+- Source: design/PLAN_w14s4.md (measured at rw a7fbb7e)
+- Owed: rw's `cargo doc --no-deps` with `RUSTDOCFLAGS="-D warnings"` fails at base: refugium-view 66 errors, mr-gui 2, refugium-node 2. The stage-4 plan gate ratchets the counts (no crate may rise); the cleanup itself is owed to a later stage. mr's four older plan gates (plan-w14s3-gate.sh, plan-gift-excision-gate.sh, plan-fixed-excision-gate.sh, plan-w14s2-s2-gate.sh) still lack the `-D warnings` doc step (mr FOLLOWUPS `plan-gate-cargo-doc-warnings`).
