@@ -560,6 +560,7 @@ export global CreateBridge {
     callback toggle-first-word(string);
     callback open-save();
     callback open-kit-save(int);
+    callback toggle-kit-notes(int);
     callback save();
     callback replace();
     callback cancel-save();
@@ -2190,7 +2191,7 @@ component KitCardView inherits Rectangle {
                 open: root.kit.notes-open;
                 show-label: "Show this kit's notes";
                 hide-label: "Hide this kit's notes";
-                toggled => { CreateBridge.toggle-details("kit:" + root.kit.token); }
+                toggled => { CreateBridge.toggle-kit-notes(root.index); }
             }
             if root.kit.can-save: WizButton {
                 label: root.kit.save-label;

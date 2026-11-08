@@ -572,7 +572,7 @@ fn tour(mut visit: impl FnMut(&str, &AppWindow)) {
     visit("Create, the save dialog", &app);
     press(&app, "Go back");
     assert!(c.invoke_open_step(5));
-    c.invoke_toggle_details("kit:creator".into());
+    c.invoke_toggle_kit_notes(0);
     c.invoke_toggle_details("checklist".into());
     c.invoke_toggle_details("other".into());
     visit("Create step 5", &app);

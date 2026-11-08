@@ -326,6 +326,13 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         }
         redraw(&w, &c);
     });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_toggle_kit_notes(move |card| {
+        if let Ok(card) = usize::try_from(card) {
+            c.borrow_mut().model.toggle_kit_notes(card);
+        }
+        redraw(&w, &c);
+    });
     let w = app.as_weak();
     b.on_copy_summary(move || {
         // As "Copy all" does (P-18d).
@@ -553,7 +560,7 @@ fn editable(c: &Shared) -> bool {
 }
 
 /// The disclosure of a `toggle-details` key: "step1", "step3", "result",
-/// "minted", "refused", "checklist", "other" or "kit:<token>".
+/// "minted", "refused", "checklist" or "other".
 fn disclosure(key: &str) -> Option<Disclosure> {
     Some(match key {
         "step1" => Disclosure::Step1,
@@ -563,7 +570,7 @@ fn disclosure(key: &str) -> Option<Disclosure> {
         "refused" => Disclosure::Refused,
         "checklist" => Disclosure::Checklist,
         "other" => Disclosure::OtherLines,
-        _ => Disclosure::KitNotes(key.strip_prefix("kit:")?.to_owned()),
+        _ => return None,
     })
 }
 
@@ -2077,7 +2084,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
                 no_card_line: k.no_card_line.as_deref().unwrap_or_default().into(),
                 count_line: k.count_line.as_str().into(),
                 notes: mono(&k.notes).into(),
-                notes_open: m.details_open(&Disclosure::KitNotes(k.token.clone())),
+                notes_open: m.details_open(&k.notes_disclosure()),
                 plain: k.plain,
                 spoken: k.spoken.as_str().into(),
                 emergency_line: k.emergency_line.as_deref().unwrap_or_default().into(),

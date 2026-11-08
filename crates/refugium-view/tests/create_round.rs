@@ -8,6 +8,9 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 #[allow(dead_code)]
+#[path = "support/menu_records.rs"]
+mod menu_records;
+#[allow(dead_code)]
 mod support;
 
 use std::collections::VecDeque;
@@ -3062,7 +3065,7 @@ fn create_disclosures_state() {
             Disclosure::Step4Result,
             Disclosure::Minted,
             Disclosure::Refused,
-            Disclosure::KitNotes("creator".to_owned()),
+            Disclosure::KitNotes("creator".to_owned(), "creator".to_owned()),
             Disclosure::Checklist,
             Disclosure::OtherLines,
         ]
@@ -3106,8 +3109,8 @@ fn create_disclosures_state() {
         "Minted kept through a re-Mint"
     );
 
-    // R-1: a kit's notes keep their state by the kit's token.
-    m.toggle_details(Disclosure::KitNotes("heir1".to_owned()));
+    // A kit's notes keep their state by the kit's token and role word (§PM-6).
+    m.toggle_details(Disclosure::KitNotes("heir1".to_owned(), "heir".to_owned()));
     let eve = m.add_participant();
     m.one_set_role(eve, Role::Helper);
     m.set_name(eve, "Eve");
@@ -3117,11 +3120,14 @@ fn create_disclosures_state() {
     mint(&mut m, &mut node, &sc, &api);
     assert!(m.minted().is_some(), "the executor setup mints");
     assert!(
-        m.details_open(&Disclosure::KitNotes("heir1".to_owned())),
+        m.details_open(&Disclosure::KitNotes("heir1".to_owned(), "heir".to_owned())),
         "heir1's notes kept"
     );
     assert!(
-        !m.details_open(&Disclosure::KitNotes("helper1".to_owned())),
+        !m.details_open(&Disclosure::KitNotes(
+            "helper1".to_owned(),
+            "helper".to_owned()
+        )),
         "a new kit starts closed"
     );
 
@@ -6268,5 +6274,111 @@ fn pm_item4_role_count() {
         one.mint_summary(Dating::Unknown).unwrap().kits,
         "Mint makes one card (mr1) and the kit notes of each person at step 2, one kit per \
          role: 1 kit."
+    );
+}
+
+// ---- Preset multi-role, G6: kit titles and notes (PM-6) ---------------------
+
+/// Answer step 3's question about other cards, then every seat's key field.
+fn pm_ready(m: &mut CreateModel) {
+    m.set_sibling_tick(true);
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true);
+    }
+    for seat in 0..m.seat_count() {
+        let word = ["bacon", "slice", "flag", "summer", "they", "gas", "zebra"][seat];
+        m.edit_key(seat, menu_records::record(word, seat as u32));
+    }
+}
+
+#[test]
+fn pm_kit_titles_and_notes() {
+    let api = Recorder::default();
+    let (mut node, sc) = connected(100);
+    // The Example: Bob holds the Co-signer and Heir kits.
+    let (mut m, _alice, bob, _carol) = pm_example();
+    pm_ready(&mut m);
+    mint(&mut m, &mut node, &sc, &api);
+    let s = m.step5().expect("minted");
+    let titles: Vec<&str> = s.cards.iter().map(|c| c.title.as_str()).collect();
+    assert_eq!(
+        titles,
+        [
+            "Alice's kit",
+            "Bob's kit (Co-signer)",
+            "Bob's kit (Heir)",
+            "Carol's kit"
+        ]
+    );
+    // Opening one of Bob's notes opens no other.
+    for i in 0..s.cards.len() {
+        m.toggle_kit_notes(i);
+        let s = m.step5().expect("minted");
+        for (j, c) in s.cards.iter().enumerate() {
+            assert_eq!(
+                m.details_open(&c.notes_disclosure()),
+                j == i,
+                "toggled {i}, card {j}"
+            );
+        }
+        m.toggle_kit_notes(i);
+        assert!(
+            !m.details_open(&s.cards[i].notes_disclosure()),
+            "closed again"
+        );
+    }
+    // No such card: nothing.
+    m.toggle_kit_notes(99);
+    assert!(
+        s.cards
+            .iter()
+            .all(|c| !m.details_open(&c.notes_disclosure()))
+    );
+    let _ = bob;
+
+    // PM-08: Alice Creator; Bob Heir and Executor; Carol Heir, her card kept by Bob.
+    let (mut m, ids) = pm_model(
+        "3of5-2heirs",
+        &[
+            ("Alice", &[(Role::Creator, "BMFNO")]),
+            ("Bob", &[(Role::Heir, "G"), (Role::Helper, "")]),
+            ("Carol", &[(Role::Heir, "P")]),
+        ],
+        &[
+            Some('B'),
+            Some('M'),
+            Some('F'),
+            Some('N'),
+            Some('O'),
+            Some('G'),
+            Some('P'),
+        ],
+    );
+    m.set_heir_card(ids[2], HeirCard::Executor(Some(ids[1])));
+    pm_ready(&mut m);
+    mint(&mut m, &mut node, &sc, &api);
+    let s = m.step5().expect("minted");
+    let carol = s
+        .cards
+        .iter()
+        .find(|c| c.title.starts_with("Carol"))
+        .expect("Carol's kit");
+    assert_eq!(
+        carol.no_card_line.as_deref(),
+        Some("The card and this heir's key plates are in Bob's kit (Executor).")
+    );
+    // With Heir unticked on Bob there is one kit.
+    assert!(m.tick_row_role(ids[1], Role::Heir, false));
+    pm_ready(&mut m);
+    mint(&mut m, &mut node, &sc, &api);
+    let s = m.step5().expect("minted");
+    let carol = s
+        .cards
+        .iter()
+        .find(|c| c.title.starts_with("Carol"))
+        .expect("Carol's kit");
+    assert_eq!(
+        carol.no_card_line.as_deref(),
+        Some("The card and this heir's key plates are in Bob's kit.")
     );
 }

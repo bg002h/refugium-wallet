@@ -1,6 +1,7 @@
 //! Step 5's kit cards (UI §8.3 "What step 5 shows", "Reading a kit", "A kit
 //! card" [D24-E28]; PROVISIONAL P-17; D24-E34 (2), (4)).
 
+use super::Disclosure;
 use super::texts::{
     CARD_MARK, KIT_PLAIN_TITLE, KIT_ROLE_LINE, KIT_TITLE, KIT_TITLE_WITH_ROLE, NO_CARD_LINE,
     NO_CARD_LINE_EXECUTOR_KIT, PLATES_TO_ENGRAVE, SEALED_TAG,
@@ -83,6 +84,14 @@ pub enum TileKind {
     Seed,
     /// A key plate (MK1).
     Key,
+}
+
+impl KitCard {
+    /// This kit's notes disclosure: its token and mr's role word. The only
+    /// place the key is built.
+    pub fn notes_disclosure(&self) -> Disclosure {
+        unimplemented!("notes_disclosure")
+    }
 }
 
 /// A kit's header line, `kit <token> (<role>):`: its token and role.

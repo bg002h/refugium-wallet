@@ -257,7 +257,7 @@ pub enum PathLine {
 /// One "Show details" disclosure of Create (§4.1.1 "\"Show details\""
 /// [D24-E20]; PROVISIONAL P-23): each keeps its own state for the session
 /// and makes no call (R-2). A kit's notes keep theirs by the kit's token
-/// (R-1).
+/// and role word (§PM-6).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Disclosure {
     /// Step 1's details.
@@ -270,8 +270,8 @@ pub enum Disclosure {
     Minted,
     /// "This Mint was refused"'s.
     Refused,
-    /// Step 5: one kit's notes, by its token.
-    KitNotes(String),
+    /// Step 5: one kit's notes, by its token and mr's role word.
+    KitNotes(String, String),
     /// Step 5: the closing checklist.
     Checklist,
     /// Step 5: mr's other plate lines.
@@ -1015,6 +1015,13 @@ impl CreateModel {
         if !self.open_details.remove(&d) {
             self.open_details.insert(d);
         }
+    }
+
+    /// Open or close the notes of step 5's card `card` (either entry); no such
+    /// card, nothing. As `toggle_details` (R-2).
+    pub fn toggle_kit_notes(&mut self, card: usize) {
+        let _ = card;
+        unimplemented!("toggle_kit_notes")
     }
 
     /// Which entry the setup was started from (S4-1).
