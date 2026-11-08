@@ -301,12 +301,12 @@ fn save_press(app: &AppWindow, c: &Shared) {
         b.set_save_again(d.again().into());
         job
     };
-    if let Some(job) = job {
-        if !spawn(app, c, move || JobDone::Create(job.run())) {
-            c.borrow_mut().save.save_dialog = None;
-            b.set_save_open(false);
-            clear_save_fields(app);
-        }
+    if let Some(job) = job
+        && !spawn(app, c, move || JobDone::Create(job.run()))
+    {
+        c.borrow_mut().save.save_dialog = None;
+        b.set_save_open(false);
+        clear_save_fields(app);
     }
     refresh(app, c);
 }
@@ -342,12 +342,12 @@ fn open_press(app: &AppWindow, c: &Shared) {
         d.set_password(b.get_open_password().as_str());
         d.press_open(&svc)
     };
-    if let Some(job) = job {
-        if !spawn(app, c, move || JobDone::Open(job.run())) {
-            c.borrow_mut().save.open_dialog = None;
-            b.set_open_open(false);
-            clear_open_fields(app);
-        }
+    if let Some(job) = job
+        && !spawn(app, c, move || JobDone::Open(job.run()))
+    {
+        c.borrow_mut().save.open_dialog = None;
+        b.set_open_open(false);
+        clear_open_fields(app);
     }
     refresh(app, c);
 }
