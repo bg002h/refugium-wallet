@@ -319,6 +319,8 @@ pub struct Step5 {
     pub other_lines: Vec<String>,
     /// The end note (item 6).
     pub end_note: &'static str,
+    /// Build my own's closing line (S6-7), under the end note; none on the Preset entry.
+    pub closing_line: Option<&'static str>,
 }
 
 /// A consent tick offered at step 4, in Advanced.
@@ -3841,6 +3843,7 @@ impl CreateModel {
             mk_note: MK_ENCODE_NOTE,
             other_lines: k.other_lines,
             end_note: END_NOTE,
+            closing_line: None,
         })
     }
 }

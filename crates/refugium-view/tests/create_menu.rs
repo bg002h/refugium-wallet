@@ -6201,3 +6201,34 @@ fn s6_emergency_plate_line() {
     assert!(k.cards[0].plain);
     assert_eq!(k.cards[0].emergency_line, None);
 }
+
+const S6_T8: &str = "Next, on the offline computer: engrave each plate, check each kit with `mr verify`, then hand each person their kit. The kit notes name the exact commands. `mr procedure` lists the procedure pages.";
+
+#[test]
+fn s6_closing_line() {
+    // Build my own's step 6 (Minted) shows S6-T8, once, after the end note.
+    let (m, ..) = m15d();
+    assert!(m.step5().is_none(), "no step 6 data before Mint");
+    let (m, _) = minted_cards(m);
+    let s = m.step5().expect("Minted");
+    assert_eq!(s.closing_line, Some(S6_T8));
+    assert!(s.end_note.starts_with("Create ends here in this version"));
+    assert!(!s.other_lines.iter().any(|l| l.contains("offline computer")));
+    // Plan leg: the Preset entry's step 5 data has no closing line.
+    let mut p = CreateModel::new();
+    assert!(p.choose_preset("owner-heir"));
+    let a = p.participants()[0];
+    p.set_role(a, Role::Creator);
+    p.set_name(a, "Ann");
+    p.toggle_kit_letter(a, 'B');
+    let b = p.add_participant();
+    p.set_role(b, Role::Heir);
+    p.set_name(b, "Ben");
+    p.toggle_kit_letter(b, 'P');
+    assert!(p.choose_seat_seed(0, 'B'));
+    assert!(p.choose_seat_seed(1, 'P'));
+    ready(&mut p);
+    mint_now(&mut p, &RealApi);
+    let s = p.step5().expect("the Preset entry is Minted");
+    assert_eq!(s.closing_line, None);
+}
