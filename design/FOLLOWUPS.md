@@ -3363,6 +3363,14 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: design/agent-reports/review-s5-launcher-windows-fix.md M1, M2, M3, N1
 - Owed: (M1) `foreign_subtrees_are_exact` lacks asserts for `.../Local` and `.../Local/Microsoft` (expected false). (M2) `KnownFolders::skipped` re-reads LOCALAPPDATA and `temp_dir()` per entry; hoist once per snapshot (perf only). (M3) the pre-existing `starts_with(std::env::temp_dir())` skip hides a different tree when TEMP is custom; harness-intended, note only. (N1) add a comment at `diagnostic_from_a_terminal_and_from_explorer` that it shares `assert_nothing_written`, since the RED plant could not reach it.
 
+## s5-merge-resolution-review-minors
+
+- Tier: S5 (mr-gui tests)
+- Status: deferred-minor
+- Owning phase: ownerless (end-of-cycle Minor batch)
+- Source: design/agent-reports/review-s5-merge-resolution.md M1, M2, N1
+- Owed: (M1) the merged skip no longer flags a launcher write to a non-writer-named file in the real %LOCALAPPDATA%\Temp (rw#81 did); the child's own temp is redirected, so this needs an explicit Known Folder call; architect accepted, record only. (M2) the Temp/PowerShell plant RED was not re-run on the merged file (CI 42458988869 green with no plant). (N1) nothing exercises `changed_since` flagging a write in a non-skipped real root (e.g. `LOCALAPPDATA\shader-cache.bin`); add a positive guard test.
+
 ## s5-wd-m1-word24-file-command
 
 - Tier: S5 (toolkit manual 3C page)
