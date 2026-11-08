@@ -398,14 +398,19 @@ shown for inputs that are no longer on screen.
 | `out/root-1.words` | the 24 words joined by single spaces, then LF | root core | words view |
 
 - The root core reads `in/root-1.letters` (`none` gives mask 0; otherwise the letters' mask
-  by `mask_of_letters`), `in/root-1.draws` (the whole text) and `in/root-1.passphrase`
+  by `mask_of_letters`; a file that is neither `none` nor a comma-list of letters B to P, an
+  empty or damaged file, gives S4-T27's form with the reason "not a list of letters", never
+  mask 0), `in/root-1.draws` (the whole text) and `in/root-1.passphrase`
   (its text less the one final LF). The source is not in a file: the screen passes the
   picked source to the core with the directory.
 - No mr-codec function reads or writes a sitting file (note §3.6, at mr:design/DESIGN_w14_refugium_roles_seeds.md@08b6ccb7:L848-L849 "No mr-codec function reads or writes a Sitting file");
   the cores are mr-gui's and pass contents to mr-codec in memory, in `Zeroizing` buffers
   where mr-codec takes them.
 - **Write failure:** a Next whose file cannot be written shows S4-T25 as that part's
-  refusal, keeps the part's fields, and accepts nothing.
+  refusal, keeps the part's fields, and accepts nothing; it also counts as an edit of that
+  part (§S4-11): every part below it goes back to not accepted, the result disappears, and
+  the files those parts wrote are deleted, so that a half-written file never feeds a later
+  core.
 - **Removal:** when the Sitting app exits normally (its window closed, or quit), it waits
   for any running core to return and removes the whole directory (architect Q1, at coord:coordinator/agent-reports/architect-w14-stage4-mustdecides.md@808eba11:L9 "directory removed on the app's exit (S6 is deferred)").
   A killed process cannot remove it; it lives on the RAM disk until power-off, and the next

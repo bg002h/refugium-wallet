@@ -4400,3 +4400,35 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: W-14 stage 4 build
 - Source: design/agent-reports/review-w14s4-spec-r2.md N-1
 - Owed: S4-12 **Removal** says "exits normally (window closed, or quit)" while the start paragraph says removal on any `run_ui_child` return (including START_FAILED). Align the wording.
+
+## w14s4-r3-i1-write-failure-drop
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: owed-to-build
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-spec-r3.md I-1 (folded as exact text)
+- Owed: RED row in the stage 4 plan, added to w14s4_root_files_layout or w14s4_s3_change_drops_results: a letters Next re-press with an unwritable file deletes the later parts' files and shows no result; and a damaged `in/root-1.letters` gives S4-T27's form with "not a list of letters", never mask 0. Closed by its GREEN commit.
+
+## w14s4-r3-m1-io-impl
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-spec-r3.md M-1
+- Owed: S4-8's mr-gui `Io`: the other required methods return `Failure::fail` / false / no-op, or use `ScriptedIo`; the plan says which (see also w14s4-r1-m2-gui-io-methods).
+
+## w14s4-r3-m2-stale-core-write
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-spec-r3.md M-2
+- Owed: A core checks its generation before writing `out/root-1.words`, and the part's Next stays disabled until a dropped core has returned; the plan states both.
+
+## w14s4-r3-m3-slint-paste
+
+- Tier: W-14 stage 4 (mr root texts, mr-gui Sitting build)
+- Status: deferred-minor
+- Owning phase: W-14 stage 4 build
+- Source: design/agent-reports/review-w14s4-spec-r3.md M-3
+- Owed: S4-8's claim that Slint 1.18.1 single-line input turns a pasted line break into a space is unverified: the plan adds a build test (paste "a\nb", expect "a b") or the claim is dropped.
