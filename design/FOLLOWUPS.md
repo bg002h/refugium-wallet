@@ -3944,3 +3944,51 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: none (ownerless test-hygiene residue; batch at end)
 - Source: design/agent-reports/whole-diff-directfix-temp-race.md M3
 - Owed: the name filter is case-sensitive, so an upper-case `CC...` writer is flagged (fails safe); make it case-insensitive only if such a writer is seen.
+
+## saveload-plan-r2-m1
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1b
+- Source: design/agent-reports/review-plan-saveload-r2.md M-1
+- Owed: PLAN row 494 still says "in the draft or on the plan's not-saved list"; D-5 now has a third class (derived).
+
+## saveload-plan-r2-m2
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P2
+- Source: design/agent-reports/review-plan-saveload-r2.md M-2
+- Owed: Row `slp1_residual_writes_named` (line 528) sets "home and XDG config folders"; on Windows `config_dir` reads `appdata` (scan_record.rs:625) and on macOS Library/Application Support, so from P2 the expected `last-save-path` is absent there. Windows job is advisory; fails closed. Say "home, XDG and APPDATA".
+
+## saveload-plan-r2-m3
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1a
+- Source: design/agent-reports/review-plan-saveload-r2.md M-3
+- Owed: `test-kdf = []` under `[features]` is not stated, nor which group adds each manifest line (P1a for refugium-view, P1c for mr-gui); P1a "Files" (line 213) lists only the root Cargo.toml.
+
+## saveload-plan-r2-m4
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r2.md M-4
+- Owed: FOLLOWUPS saveload-plan-r1-m4 "what remains" is stale: the new KDF_FROZEN line carries the minimum in ms, so plan "its numbers are in the KDF_FROZEN line" is now true.
+
+## saveload-plan-r2-m5
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P2
+- Source: design/agent-reports/review-plan-saveload-r2.md M-5
+- Owed: Only the residual row is told to use a test ConfigEnv; other P1c/P2 gui rows that build SaveServices (save_flow, open_flow, reopen) are not, and from P2 would write `last-save-path` in the real config folder. Add "every gui row builds SaveServices with that ConfigEnv".
+
+## saveload-plan-r2-m6
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r2.md M-6
+- Owed: The benchmark's wait, sweep and message logic is written but never run by the implementer, so a loadavg parse slip costs a controller run and an implementer resume. Fails closed.
