@@ -53,3 +53,12 @@ xvfb: not run. No `xvfb-run` or `Xvfb` on PATH. `scripts/xvfb-tests.sh` runs `--
 3. Decide whether the clippy lint at HEAD is a pre-existing failure to fix in this fold or a separate fix.
 
 Counts: Critical 0; Important 3 (cross-check difference; citeless pipefail; clippy lint at `create_round_behaviour.rs:1359`, which fails two CI jobs); G6 green rows 2 (expected); Minor 0; Nit 0.
+
+## Finish (fresh implementer)
+
+- Committed the fold as-is (f981598). Rulings 1-3 applied.
+- Ruling 2 RED: old row under `set -uo pipefail` printed BAD; new form prints GOOD.
+- Ruling 3: `*role` -> `role` at create_round_behaviour.rs:1359; native, windows-gnu and regtest clippy all clean (no other hits).
+- Green gate (/scratch/cache/build-preset-logs/fold-g8-green3.log): `RESULT: 2 failure(s)`, only the G6 rows (FILTER G6 lists 0 of 1; GREEN G6). 'no cites' row ok; all ci rows ok; nextest 823 passed.
+- xvfb job: left to CI (the `xvfb` dev shell exists but was not run).
+- Pushed; not undrafted or merged.
