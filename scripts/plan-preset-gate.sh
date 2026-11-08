@@ -163,7 +163,7 @@ part_run() {
   local g; for g in G1 G2 G3 G4 G5 G6 G7; do run_group $g green; done
   echo "== s4-spec-gate: a citeless file says so"
   local f; f=$(mktemp "$out/citeless.XXXX"); echo "no cites here" > "$f"
-  scripts/s4-spec-gate.sh "$f" 2>&1 | grep -qi "no cites" && good "s4-spec-gate says 'no cites'" || bad "s4-spec-gate does not say 'no cites' for a citeless file"
+  local o; o=$(scripts/s4-spec-gate.sh "$f" 2>&1 || true); grep -qi "no cites" <<<"$o" && good "s4-spec-gate says 'no cites'" || bad "s4-spec-gate does not say 'no cites' for a citeless file"
   echo "== full CI (RULES: Builds and tests)"
   step() { local l=$1; shift; "$@" > "$out/ci-$l.txt" 2>&1 && good "ci: $l" || bad "ci: $l (see $out/ci-$l.txt)"; }
   step fmt cargo fmt --all --check

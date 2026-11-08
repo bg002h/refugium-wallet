@@ -1356,7 +1356,7 @@ fn step2_with(app: &AppWindow, rows: &[(&str, &str, &str)], seats: &[&str]) {
         for l in letters.chars() {
             b.invoke_toggle_row_letter(
                 r,
-                common::role_index(if role.is_empty() { "creator" } else { *role }),
+                common::role_index(if role.is_empty() { "creator" } else { role }),
                 l.to_string().into(),
             );
         }
