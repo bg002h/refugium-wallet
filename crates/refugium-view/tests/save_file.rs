@@ -1586,6 +1586,7 @@ fn sl1_reserved_name_refused() {
         let was = d.message().map(str::to_owned);
         (job.is_none(), was)
     };
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut cases: Vec<PathBuf> = vec![
         dir.join("x.tmp"),
         dir.join("x.lock"),
