@@ -90,7 +90,7 @@ impl KitCard {
     /// This kit's notes disclosure: its token and mr's role word. The only
     /// place the key is built.
     pub fn notes_disclosure(&self) -> Disclosure {
-        unimplemented!("notes_disclosure")
+        Disclosure::KitNotes(self.token.clone(), self.role.clone())
     }
 }
 

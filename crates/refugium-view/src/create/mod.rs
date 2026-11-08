@@ -1020,8 +1020,10 @@ impl CreateModel {
     /// Open or close the notes of step 5's card `card` (either entry); no such
     /// card, nothing. As `toggle_details` (R-2).
     pub fn toggle_kit_notes(&mut self, card: usize) {
-        let _ = card;
-        unimplemented!("toggle_kit_notes")
+        let Some(card) = self.step5().and_then(|s| s.cards.into_iter().nth(card)) else {
+            return;
+        };
+        self.toggle_details(card.notes_disclosure());
     }
 
     /// Which entry the setup was started from (S4-1).

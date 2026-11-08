@@ -2397,7 +2397,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-wd-s1-m1-kit-notes-disclosure
 
 - Tier: S4 build (Build my own, step 6 kit cards)
-- Status: deferred-minor
+- Status: closed (GREEN G6)
 - Owning phase: the Preset multi-role phase's build (with the kit titles; coordinator/agent-reports/architect-s4-close.md Q3)
 - Source: `agent-reports/grade-fix-two-role-kit-lines.md` section 2 (Minor), under M-1.
 - The two kit cards of one person with two roles share one notes disclosure (`Disclosure::KitNotes(token)` is keyed by the person's token): opening one card's notes opens the other's. Fix: key `Disclosure::KitNotes` by the card's index or its header label. Fails closed.
@@ -3916,7 +3916,7 @@ line reads "pending" until the owning thread files the primary entry.
 
 ## preset-spec-r1-m3-k2-nocard-kit-title
 
-- Status: deferred-minor
+- Status: closed (GREEN G6)
 - Owning phase: Preset build
 - Source: design/agent-reports/review-preset-spec-r1.md@dc103a1 M-3
 - Owed: the K2 no-card line (texts.rs:619 NO_CARD_LINE) names "<row title>'s kit", which matches no card once the Executor row has two kits; the spec says no kit-step text changes, but this one's referent does.

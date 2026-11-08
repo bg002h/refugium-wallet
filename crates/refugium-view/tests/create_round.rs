@@ -6367,8 +6367,13 @@ fn pm_kit_titles_and_notes() {
         carol.no_card_line.as_deref(),
         Some("The card and this heir's key plates are in Bob's kit (Executor).")
     );
-    // With Heir unticked on Bob there is one kit.
+    // With Heir unticked on Bob (Dan takes the first Heir seat) Bob has one kit.
     assert!(m.tick_row_role(ids[1], Role::Heir, false));
+    let dan = m.add_participant();
+    m.set_name(dan, "Dan");
+    assert!(m.tick_row_role(dan, Role::Heir, true));
+    m.toggle_kit_letter(dan, Role::Heir, 'G');
+    assert!(m.choose_seat_seed(5, 'G'));
     pm_ready(&mut m);
     mint(&mut m, &mut node, &sc, &api);
     let s = m.step5().expect("minted");
