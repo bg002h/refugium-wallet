@@ -326,11 +326,11 @@ fn s4_people_gate_order() {
     m.tick_role(b, Role::Creator, true);
     assert_eq!(
         gate(&m).as_deref(),
-        Some("Only one person can be the Creator: pick another role for Bob.")
+        Some("Only one person can be the Creator: untick Creator for Bob.")
     );
     assert_eq!(
         m.person_notices(b),
-        ["Only one person can be the Creator: pick another role for Bob."]
+        ["Only one person can be the Creator: untick Creator for Bob."]
     );
     assert_eq!(m.person_notices(a), Vec::<String>::new());
     // 5: the Creator with another role (item 5 comes after item 4).
@@ -347,7 +347,7 @@ fn s4_people_gate_order() {
     m.tick_role(b, Role::Creator, true);
     assert_eq!(
         gate(&m).as_deref(),
-        Some("Only one person can be the Creator: pick another role for Bob.")
+        Some("Only one person can be the Creator: untick Creator for Bob.")
     );
     m.tick_role(b, Role::Creator, false);
     m.tick_role(a, Role::Helper, false);
