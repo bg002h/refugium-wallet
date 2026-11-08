@@ -1,0 +1,845 @@
+# PLAN: GUI save/load v0 (slim)
+
+**What this is.** The build plan for `design/SPEC_gui_save_load_v0.md` (closed at r3 FINAL, landed rw#80).
+It is a **slim plan**: the spec holds every decision, text, refusal and case; this plan holds order,
+rows, gates, commit shapes and the names the implementer would otherwise choose. Where plan and spec
+disagree the spec wins and the plan is the defect. Any point neither decides is a STOP (lists below).
+
+**Base assumption.** S5 (rw#83), S6 (plan landed, build next) and Preset (plan rw#82) build before or
+alongside; see "Rebase over S5, S6 and Preset". Slint 1.18.1, Rust 1.92.0 (`File::try_lock` is in std
+since 1.89). Machine-checked at plan time: `scripts/spec-saveload-gate.sh` and its `--self-test` pass,
+read at the base revision (the plan gate's static mode runs both).
+
+**Who builds it.** One implementer per phase group, in one git worktree under /scratch/cache (never /tmp),
+test first: each group's RED commit (tests seen to fail), then its GREEN commit. Follow
+`coordinator/RULES.md` and "Implementer protocol". Each phase is built, gated, reviewed and landed before
+the next starts; phase 1 reaches Brian as testable mr-gui first and is complete on its own.
+
+**The phase groups** (SL-1's order; phase 1 is four steps, so it can be reviewed in parts but lands whole):
+
+GROUPS P1a P1b P1c P1d P2 P3 P4 P5 P6 P7
+
+| Group | Phase | Content |
+|---|---|---|
+| P1a | 1 Core | the format, crypto, lock and atomic write in `refugium-view` (no screen) |
+| P1b | 1 Core | the Create draft, the Save and Open dialog models, the save line, autosave rules, the close question (`refugium-view`) |
+| P1c | 1 Core | mr-gui: start button, header Save, dialogs, timers, the existing tests and goldens that change |
+| P1d | 1 Core | the SPEC_ui and plan edits SL-18 owes, the fuzz target, the KDF benchmark and freeze, the crates' deny check |
+| P2 | 2 Last file | `last-save-path` |
+| P3 | 3 Item list | several items, the list, Close, Delete |
+| P4 | 4 Restore draft | Save on Restore, the Restore draft, finished Restore |
+| P5 | 5 Mint replaces draft | the Mint warning and question, draft to finished setup |
+| P6 | 6 Synced folder | the synced-folder warning |
+| P7 | 7 Weak password | the weak-password warning (adds `zxcvbn`) |
+
+**What the build changes** (and nothing else): `crates/refugium-view` (new `src/saveload/` module; new
+`src/create/draft.rs`, a submodule of `create`, so it reads the model's private fields and `create/mod.rs`
+gains one `mod draft;` line; P1b widens the fields of four create files to `pub(in crate::create)` (D-5); `src/restore/` from P4), `crates/mr-gui` (new `src/save_load.rs` bridge;
+new `ui/round/save_dialog.slint`; small hooks in `src/create_round.rs`, `ui/round/create.slint`,
+`ui/start.slint`, `ui/shell.slint`; tests), the root `Cargo.toml`, `Cargo.lock`, `deny.toml` if cargo deny
+asks, a new `fuzz/` crate outside the workspace (P1d), this repo's `design/` (SPEC_ui, the mr-gui
+implementation plan, FOLLOWUPS) and `scripts/` (the gate). **Not touched:** mnemonic-refugium (mr, mr-codec),
+the toolkit manual (no `mr` or `md-cli` flag or printed text changes), `.github/` (this plan's own PR lists
+the plan files in the CI path filters; the builds' PRs edit no `ci/` or `.github/`).
+
+## Names (D-2: the plan names; the implementer uses these and chooses no others)
+
+- Module `refugium_view::saveload` with submodules `format` (layout, `KdfParams`, seals, body and records),
+  `file` (create, open, save, lock, atomic write), `model` (Save and Open dialog models, save line, autosave
+  state, close question), `texts` (T1..T28 as constants named `T1`..`T28`, in the spec's words, and the
+  wording-review list), and in P2 `last`, in P3 `items`. `refugium_view::create::draft` holds
+  `CreateModel::to_draft`, `CreateModel::from_draft` and `CreateModel::has_input`.
+- `KdfParams` has two constants: `V0` (the production values) and `TEST` (cheap, test builds only, behind
+  `cfg(any(test, feature = "test-kdf"))`; the mr-gui tests enable the feature). refugium-view enables it for its own tests with `[dev-dependencies] refugium-view = { path = ".", features = ["test-kdf"] }`, and mr-gui with `refugium-view = { workspace = true, features = ["test-kdf"] }` under `[dev-dependencies]`; never `required-features` on `save_file` (it makes `--test save_file` refuse and a workspace run skip it). A test seam counts KDF calls
+  and wrap trials.
+- `FileOps`: the trait through which `file` reads, writes, renames, flushes and locks, so a test injects a
+  failure at create, write, flush, rename or lock, a slow write, and the clock (saved-at, local time zone).
+- `SaveServices`: one handle (clock, `FileOps`, `KdfParams`, random source, and the folder environment `restore::scan_record::ConfigEnv` from which SL-3's app-data folder and home directory come; production: `ConfigEnv::from_process()`) that `mr-gui` receives through a
+  setter on the bridge (`set_services`); the production one is built in `main`.
+- mr-gui bridge `save_load.rs`; test file names: refugium-view `tests/save_file.rs` (all `view` rows),
+  mr-gui `tests/save_load_behaviour.rs` (all `gui` rows). Existing helpers are reused (`app_with`, `settle`,
+  `open_create`, `press`, `request_close`, `ScriptedCore`).
+- The autosave timer is the first timer outside `round_timers.rs`; it is a one-shot of 1 s (half of the 2 s
+  bound) started by the first due change, injected through the existing monotonic clock seam
+  (`clock::MonotonicClock`, `InstantClock`). Its module states why it is not in `round_timers.rs`.
+
+## Rebase over S5, S6 and Preset
+
+Files those builds change and the phase-1 steps that touch them (diff stats: S5
+`git diff --stat origin/main...HEAD` in `/scratch/cache/build-w14s2-s5`; the S6 and Preset plans' file lists):
+
+| File | S5 | S6 | Preset | This plan | How a phase rebases |
+|---|---|---|---|---|---|
+| `refugium-view/src/create/mod.rs` | yes | yes | yes (rows, gate, notices) | P1b: one line `mod draft;`, nothing else | the one line merges cleanly; if the model's fields changed, see `create/draft.rs` |
+| `refugium-view/src/create/draft.rs` (new) | | | | P1b | after any merge, the compile of its exhaustive destructuring names every new or removed model field; add it to the draft or to the not-saved list (D-5), then run `slp1_draft_fields_accounted`; an additive field keeps schema 1 (a missing key takes the default); a changed meaning bumps the schema (D-6) |
+| `refugium-view/src/create/{keys.rs,menu/people.rs,menu/plane.rs,menu/seeds.rs}` | seeds.rs | people.rs | | P1b: field visibility only (D-5) | a conflict is a visibility word: keep the other side's fields and widen each |
+| `refugium-view/src/create/texts.rs` | | yes (`KIT_TITLE_WITH_ROLE`) | yes | none in P1; the new texts live in `saveload/texts.rs`; T15/T16 compose `create::CLOSE_QUESTION` by name | no conflict |
+| `mr-gui/src/create_round.rs` | yes | yes | yes (`rows()`, `install`) | P1c: the close-request hook (`on_close_requested`) and `set_close_question`, and the header callbacks | keep each hook a call into `save_load.rs`; re-find the two anchors by name, not by line |
+| `mr-gui/ui/round/create.slint` | yes | yes | yes (`CrRow`) | P1c: header Save, save line, Close (P3); the close-question text property | add the header controls beside `StartFlowHeader`'s Back to start; do not touch `CrRow` |
+| `mr-gui/ui/start.slint`, `ui/shell.slint` | | | | P1c: one button, one callback | no other build touches them |
+| `mr-gui/tests/create_round_behaviour.rs` | | yes | yes | P1c: three tests change | rebuild the three over whatever the fixtures become; the fixture's Minted state must still give T16 |
+| `design/SPEC_ui_refugium_wallet.md` | yes (2 lines) | | yes (additive block, 8.3) | P1d: the errata edits and the 10.3 pointer | lines move: P1d re-points the cites of the S4, S5, S6 and Preset spec gates and re-runs all four (their gates are in "GREEN P1d") |
+| `design/IMPLEMENTATION_PLAN_mr_gui_v1.md` | | | | P1d: SL-E1..E4 | none |
+| `design/FOLLOWUPS.md` | yes | | yes | closing lines | append-only; keep both sides |
+
+Rule for every phase: `git merge origin/main` (a clean base merge keeps the review) and re-run the
+group's `green-group` before the PR leaves draft. A phase that finds S5, S6 or Preset not yet on main
+builds on main as it is; the table's last column says what changes when they land later. The
+saveload spec's own cites into the repository are read at the revision `SL_BASE_REV` pins (the
+gate's default is the sha this plan was written at), so later edits to cited files do not turn the spec gate red.
+
+## STOP and report (do not choose)
+
+Implementer protocol: STOP and report when:
+
+- A test other than the group's rows, its CHANGE lines and the earlier rows its section lists under "Earlier rows it changes" fails at a GREEN.
+- A spoken text, a refusal, an exit code or an order the spec lacks is needed (the spec's T1..T28 and
+  SL-19's wording list are final; no new text is invented).
+- A stub cannot be written because an item's signature is not in "Names".
+- `cargo deny` refuses a crate that SL-18 item 3 names.
+- A DISP line `park architect: spec fold before <G>` remains when G is due (STOP before RED).
+- A STOP of the plan author is open when its group is due (STOP-1, STOP-2 and STOP-3 are ruled: design/agent-reports/architect-saveload-plan-stops.md).
+
+**Open STOPs the plan author raises** (an architect rules; the plan assumes the recommendation where the
+phase needs one and marks it; each group below says which STOP blocks it):
+
+- **STOP-1 ruled** (design/agent-reports/architect-saveload-plan-stops.md Q1): the reference machine and the release profile (SL-E16, P1d step 4).
+- **STOP-2 and STOP-3 ruled** (same report): SL-E17, D-15 to D-18.
+
+**Decisions the plan makes** (not STOPs; the controller may overrule, only the named group changes). Items
+the spec delegates to the plan are marked (spec).
+
+- **D-1 Phase 1 lands whole.** P1a to P1d are one PR train: each has a RED and a GREEN commit and is gated
+  alone, but phase 1 reaches Brian only when P1d has landed (its SPEC_ui pointer and benchmark close
+  SL-18). The coordinator may land P1a to P1c first as one PR (STOP-1 is ruled: design/agent-reports/architect-saveload-plan-stops.md).
+- **D-2 Names** as above.
+- **D-3 Row placement.** A TRACE row lives in `refugium-view` when its expected behaviour is a state of
+  the models or the bytes of a file; in `mr-gui` when it needs the running window (a control on a screen,
+  the event loop, a timer, the window's close request). The spec's SL-17 sentence ("rows that test the
+  format ... screen rows") is read this way.
+- **D-4 Test KDF.** Every test uses `KdfParams::TEST` except `slp1_argon2id_rfc9106_vector` (the RFC's own
+  small parameters, 32 KiB, 3 passes, 4 lanes, through the same call) and `slp1_kdf_frozen_values`, which
+  compares constants; `sl1_kdf_params` asserts through the counting seam that production calls carry `V0`'s
+  values without running them. Only the ignored `slp1_kdf_benchmark` runs `V0` (256 MiB or the frozen values).
+- **D-5 Draft fields (spec: the plan fixes the schema).** Every field of `CreateModel` and of each nested input struct is saved (a draft key named by its Rust field name), derived on load, or not saved, as this table says; `draft.rs` destructures each without `..`, so a field added by a merge breaks the build, and the implementer classes it by the not-saved classes below (a field that fits none: STOP). Not-saved classes: Minted state; consent ticks; mr call results and refusals (rebuilt by running the calls again); notices a change raised; open editors and pickers; Show details; the clock and call-staleness counters.
+  | Field | Draft |
+  |---|---|
+  | CreateModel: `entry`, `level`, `preset` (the preset's name; a name `preset_entry` does not know is T14), `slot`, `rows`, `next_id`, `seats`, `sibling`, `first_words`, `people`, `plane`, `letters`, `keys`, `key_ids` | saved |
+  | CreateModel: `current` | saved as the top-level `step`; on load the step is set, then `fall_back` (mod.rs:732) opens the highest step below it the loaded inputs allow |
+  | CreateModel: `minted`, `mint_cleared` | not saved (Minted state) |
+  | CreateModel: `consents` | not saved (consent ticks) |
+  | CreateModel: `path`, `shown`, `refused`, `job_text`, `refusal_tip`, `named`, `latest_names_consent` | not saved (mr call results and refusals) |
+  | CreateModel: `plane_notices`, `cleared` | not saved (notices a change raised) |
+  | CreateModel: `picker`, `editor` | not saved (open editors and pickers) |
+  | CreateModel: `open_details` | not saved (Show details) |
+  | CreateModel: `now`, `mints_minted` | not saved; kept from the model loaded into |
+  | CreateModel: `generation`, `path_generation` | not saved; each moves by one on load |
+  | `Row` (mod.rs): `id`, `role`, `number`, `name`, `letters`, `heir_card` | saved |
+  | `People`: `rows`, `next_id`; `Person`: `id`, `name`, `ticks`, `numbers`, `heir_card` | saved |
+  | `Plane`: `refuges`, `next_id`, `next_path`; `Refuge`: `id`, `band`, `name`, `paths`, `classic`; `Path`: every field | saved |
+  | `Letters`: `held` | saved |
+  | `KeyField`: `text` | saved (the `keys` array holds each seat's text, in seat order) |
+  | `KeyField`: `refusal`, `record` | derived: load calls `KeyField::edit(seat, text)` (keys.rs:55) for each seat |
+  | `KeyField`: `cleared` | not saved (notices a change raised) |
+  Ids and counters: every id is saved as it is, and each `next_*` counter is saved; on load each counter becomes the larger of its saved value and one more than the highest loaded id of its kind (`CreateModel.next_id`: row ids; `People.next_id`: person ids; `Plane.next_id`: refuge ids; `Plane.next_path`: path ids of every refuge). Loading: `from_draft` loads into the existing model (`&mut self`), never a new one: it parses the whole draft first and, on any T14 outcome (D-6), leaves the model unchanged; otherwise it sets every saved field, sets each not-saved field to `CreateModel::new()`'s value except the four the table keeps or moves, and calls no change path (`changed`, `sync_menu_seats`), so no loaded key field is cleared. P1b widens to `pub(in crate::create)` the fields of `People` and `Person` (create/menu/people.rs), `Plane` (create/menu/plane.rs), `Letters` (create/menu/seeds.rs) and `KeyField` (create/keys.rs), and changes nothing else in those files. `slp1_draft_fields_accounted` asserts this table.
+- **D-6 Draft JSON (spec: the plan fixes the schema).** Built by hand as `serde_json::Value` (no serde
+  derive, no new crate). Top level: `schema` (number, 1), `network` (`"signet"`), `step` (the number
+  `current_step()` gives), and one key per input group by field name. Enums are the variant's name in
+  lower snake case; options are `null` or the value; a struct is a JSON object of its fields by name (`SeedId` and `Row` included, as they are at P1b's base); `HeirCard::Executor` is `{"executor": <row id or null>}`; a letter is a one-character string; an id (RowId, PathId, RefugeId) is its number; a set is an array in ascending order; an Option<char> is a one-character string or null; a tuple is an object of its parts (`Letters.held` and `key_ids`: `{"seed": <SeedId>, "letter": ...}`); `ticks` and `numbers` are arrays in `Role::ALL` order. If S5 (it changes `SeedId`, menu/seeds.rs) or Preset's G3 (it changes `Row`) lands after P1b, that build bumps `schema` and keeps reading schema 1; the coordinator's brief for it names `create/draft.rs` and this rule. Text is a JSON string (key text as typed).
+  Loading: a `schema` other than 1, a `network` other than `signet`, a wrong-typed value or an unknown enum
+  word gives T14 (it holds nothing this version can open); a missing key takes the field's default; an extra
+  key is ignored. A changed meaning of a field bumps `schema`; a build reads every schema it ever wrote.
+  r1-m7 is closed this way.
+- **D-7 Slot arithmetic rows.** The gate recomputes the six `SLOTS` pairs below in python; the test uses
+  the same six inputs (the little-endian u64 read from 8 bytes).
+- **D-8 Failed parse and T14 (spec: SL-2 "Opening").** An authenticated body that does not parse is "a
+  damaged file", so it is T13 and the lock is released (r1-m6). T14 is shown in the Open dialog's message
+  line (SL-7's rule), the dialog stays open, the lock is released, no file is open and the save line says
+  nothing; SL-5's "save line reads T2" applies to success only (r1-m4).
+- **D-9 Close question order.** T16 when both apply; the unsaved-work clause is Create's in phase 1.
+  `CreateModel` keeps `needs_close_question` unchanged; a new `saveload::model::close_question` composes it
+  with the file state and returns none, `create::CLOSE_QUESTION`, T15 or T16.
+- **D-10 Restore draft payloads (spec: the plan fixes the Restore draft's schema).** Each record 0x0004 to
+  0x0007 holds the UTF-8 of one entry's typed text, in order; 0x0008 holds the step as one byte. The records
+  carry the tiers of SL-10. Public data only. If the Restore model's entries hold more than their text,
+  STOP.
+- **D-11 zxcvbn pair.** P7 picks a password pair that straddles score 3 at build time (twelve or more
+  characters, one scoring 2, one scoring 3) and writes both scores in the test; if no pair exists in the
+  crate's version, STOP.
+- **D-12 Errata by clause (r1-m12).** SL-E9's last-save-path clause is folded with P2, SL-E11's
+  card-held-in-file clause with P5, SL-E14 with P4, the rest with P1d.
+- **D-13 Crates.** `argon2`, `chacha20poly1305`, `getrandom` (the OS CSPRNG; Cargo.lock already carries
+  two versions, take the one the root manifest's other dependencies use), `unicode-normalization` and
+  `zeroize` (both already in the lock) become direct dependencies of `refugium-view`; versions are
+  chosen at the P1a build after `bash scripts/deny.sh` passes with them, and the build records them in its
+  report. No `argon2` or `chacha20poly1305` is in Cargo.lock today (checked).
+- **D-14 Residual writes (SL-18 item 7).** The SPEC_ui 10.3 "Residual writes" bullet gets a sentence
+  that save files, `<name>.lock`, `<name>.tmp` (until renamed) and `last-save-path` are writes the holder's
+  save names; the G-4 no-write test (launcher.rs) is unchanged because the launcher never saves, and
+  `slp1_residual_writes_named` proves the set of files a save and an open leave.
+- **D-15 Empty list (STOP-2, r1-m4).** When Delete removes the last listed item the list stays, with no rows and its Go back (SL-9 "the list stays"); no text is added. Opened again, such a file gives T14 (D-8, SL-E17).
+- **D-16 Names follow the entry (STOP-2, r1-n2).** Each save of a Create draft item rewrites its name record from the entry then chosen ("Build my own", the preset's name, or "Create draft" while the entry is Preset with none chosen), followed by the ", started <YYYY-MM-DD>" its record already ends with: the local date of the item's first save, never changed. A name record that does not end ", started " and a date is left as it is.
+- **D-17 Mint while Restore's item is open (STOP-3, r3-m3).** With a file open and Restore's item open (a Restore draft or an opened finished setup), Check and mint shows no T23 and a Mint asks no T24; Create's save line reads T8b and the close question asks T16 (SL-10). When Close ends the Restore item, Create's work becomes a new item of the open file at once (SL-10); if Create shows a Minted card, that item is written as the finished setup of SL-11 "After a Mint, an open Create draft" (0x0004, 0x0005, 0x0009 and its name record, no 0x0002), becomes the open item, and from then Create behaves as that paragraph says.
+- **D-18 Header Save after Not now (STOP-3, r3-m4).** While Create shows a Minted card and no file is open, the header Save is T24's Save: the first-save flow (SL-4) whose new file's one item is the finished setup of SL-11 (no 0x0002 record); on success the save line reads T2 and the card counts as saved (SL-11 "The card's close question").
+
+## Implementer protocol (every group)
+
+1. Worktree under `/scratch/cache`, branch from main with the previous phase landed. `git merge origin/main`
+   if main moved. mr-gui tests run inside `nix develop .# -c ...` **without** `$HOME/.cargo/bin` first (the
+   gate does this); all other cargo calls use rustup's cargo first. nextest `-j 8`; mutation runs of mr-gui
+   use `MUTATION_GATE_JOBS=2`. Never `--release`, except P1d step 4's KDF benchmark (SL-E16); never build under /tmp.
+2. **RED commit**, titled `RED <G>: <title>`: the group's tests (every row of the group, by its row name as
+   the test function name) plus the minimum of stubs (`unimplemented!()` bodies from "Names") so they
+   compile. `FOLLOWUPS=... scripts/plan-saveload-gate.sh red <G>` must print `<n> rows run, all fail` for
+   each FILTER line of the group. A row that passes at RED is a wrong row: STOP.
+3. **GREEN commit(s)**, titled `GREEN <G>: <title>`: implementation until
+   `scripts/plan-saveload-gate.sh green-group <G>` passes (the group's rows, the CHANGE tests of groups up
+   to it, the post-edit checks of groups up to it).
+4. Re-blessing a golden is its own commit, `golden: <name>`, with `REFUGIUM_UPDATE_GOLDENS=1`.
+5. The phase's build gate is **full CI on the head plus the mutation gate**
+   (`coordinator/scripts/mutation-gate.sh <worktree> <base>`), then the classed whole-diff review. The plan
+   gate's `green` mode runs the local CI list (below) once and records it; it does not replace the mutation
+   gate or the CI jobs this machine cannot run (xvfb, regtest, Windows).
+6. Windows: P1a's lock and rename rows (`sl1_atomic_write`, `sl1_lock_*`) are OS-specific; a draft PR skips
+   the Windows job, so run `gh workflow run ci.yml --ref <branch>` and read the Windows result before review.
+   Crypto vectors are never computed by hand: the two vector rows copy the published vectors and the test
+   file cites the section it copies.
+7. Never ask a commit to cite its own sha. New wording is never invented (SL-19).
+
+## Groups, steps and what each owes
+
+### P1a Format, crypto, lock, atomic write (`refugium-view`, no screen)
+
+Files: new `src/saveload/{mod,format,file,texts}.rs`, `tests/save_file.rs`, root `Cargo.toml`/`Cargo.lock`.
+Owes: SL-18 item 3 (crates), r1-m5, r1-m6, r1-m16, SL-2.
+1. RED: the 25 P1a rows (`red P1a`). The two vector rows carry the published values (VECTOR lines below).
+2. GREEN, in this order: `format` (layout constants, `KdfParams`, key derivation with NFKD, seals with the
+   AAD of SL-2, wrap and body, record parser with the outcomes of D-8); `file` (create, open with the size
+   check first, save that rewrites only slot 0's body and the open item's records, `.tmp` appended to the
+   whole name, flush, rename, folder flush on Unix, lock on `<name>.lock` with `File::try_lock`, the
+   `FileOps` seam); zeroizing wrappers for the password, P and K1.
+3. Add the crates in the same commit as their first use, after `bash scripts/deny.sh` passes.
+Closes: `saveload-crates` (the P1a part; P7 adds zxcvbn).
+
+### P1b The draft, the dialog models, the save line, autosave rules, the close question (`refugium-view`)
+
+Files: new `src/create/draft.rs` (+ `mod draft;`), `src/saveload/{model,texts}.rs`, `tests/save_file.rs`, the field visibility of `create/{keys.rs, menu/people.rs, menu/plane.rs, menu/seeds.rs}`.
+Owes: the draft schema (D-5, D-6), SL-3, SL-4, SL-5 (models), SL-6, SL-7, r1-m4, r1-m7, r1-m15, r3-m6 (T14 row).
+1. RED: the 31 P1b rows.
+2. GREEN: `draft.rs` first (`slp1_draft_fields_accounted` is the guard), then the Save model (field gating,
+   check order, T3 to T7, T17 to T21), the Open model (T9 to T14, T18, T19), the save line, the autosave
+   state (due set, one save at a time, failed write stays due), `close_question`.
+Closes: `saveload-draft-schema` (Create part).
+
+### P1c mr-gui: start button, header Save, dialogs, timers
+
+Files: new `src/save_load.rs`, `ui/round/save_dialog.slint`; hooks in `src/create_round.rs`,
+`ui/round/create.slint`, `ui/start.slint`, `ui/shell.slint`; `tests/save_load_behaviour.rs`; the six
+existing tests of "Tests that change"; `tests/w38_xvfb.rs`; goldens `shell-start` and `shell-start-narrow`.
+Owes: SL-5 button and refusal, the dialogs on screen, autosave timer (1 s one-shot; the spec's 2 s bound),
+close wiring, r1-m10, r3-m7.
+1. RED: the 10 P1c rows. The six CHANGE tests are edited to their new expectations in the GREEN commit
+   (some of them, `create_print_button` for one, still pass before the header Save exists); they run in
+   `green-group P1c` and every later group.
+2. GREEN: bridge and slint; the start screen's fourth button after "Open a setup from its plates"; the
+   header Save left of "Back to start" with the save line under it; the dialogs (masked stock fields,
+   spoken ", hidden"); the saves on a worker thread (never the event loop); the window close request
+   calls the close question and, with an open file, runs the due save first.
+3. Own commits: re-bless `shell-start` and `shell-start-narrow`; update the `START` and `MINT_PAGE`
+   constants of `w38_xvfb.rs` (`START` gains Open saved work; `MINT_PAGE` gains Save; P3 adds Close).
+   `create_print_button` presses the kit-notes Save by a disambiguated helper (r1-m10, row
+   `slp1_gui_save_label_disambiguated`).
+
+### P1d Housekeeping SL-18 owes, the fuzz target, the benchmark
+
+Owes: SL-18 items 1, 2, 4, 5, 6, 7; r1-m12.
+1. RED: `slp1_kdf_frozen_values` (fails while `KDF_FROZEN` is pending or differs).
+2. SPEC_ui and plan edits (EDIT/GONE lines below): the 10.3 pointer; errata SL-E1..SL-E13 and SL-E15 (not
+   the P2, P4 and P5 clauses of E9, E14 and E11); the 10.3 residual-writes sentence (D-14). Then re-point
+   the cites of the S4, S5, S6 and Preset spec gates that these edits shift, and re-run all four gates.
+3. `fuzz/` (cargo-fuzz crate, outside the workspace: root `Cargo.toml` `exclude`), target `save_body`
+   (records, lengths, unknown kinds; asserts one outcome, D-8), seeded with the P1a corpus.
+4. `slp1_kdf_benchmark` (ignored test in `tests/save_file.rs`, Linux only). It waits until the first field of /proc/loadavg is below 2.0, reading it every 15 s for at most 20 minutes; if it never is, it fails printing `load <x> stayed at or above 2.0 for 20 minutes: stop the other jobs on this machine (uptime shows the load), then run this command again`. Then for passes 3, 4, ... with V0's 262,144 KiB and 1 lane it runs one warm-up unlock and five timed ones through the production unlock call, prints each in ms and their minimum, and stops at the first passes whose minimum is at least 1,000 ms; if 10 passes do not reach it, it fails printing `no passes up to 10 reach 1,000 ms` (STOP). It then fails if the first field of /proc/loadavg is 2.0 or more, printing `load rose to <x> during the run: run this command again with no other job`; else it prints `KDF_FROZEN m_kib=262144 passes=<p> lanes=1 machine=<model name from /proc/cpuinfo>, Linux x86_64, release profile; min of 5 <ms> ms; load <before>/<after>`. The P1d implementer writes and commits the test, never runs it, and ends its report with `BENCH due <sha>`. The controller then stops dispatching agent jobs, waits until none runs on the reference machine (SL-E16), runs in the P1d worktree `cargo nextest run --locked --cargo-profile release -p refugium-view --test save_file --run-ignored only --no-capture slp1_kdf_benchmark` (release, the shipped profile; the one run that uses it), appends the output to the P1d report, and resumes dispatch. A failure prints its next step; the controller follows it and runs the command again. The implementer (resumed, or a fresh one given that output) makes the freeze commit: the printed KDF_FROZEN line replaces `KDF_FROZEN pending` in this plan and the constants in `format.rs` take the same values; it is the last P1d commit. A change of the `argon2` version in Cargo.lock before v0 ships re-runs this step.
+Closes: `saveload-spec-ui-pointer`, `saveload-errata-fold` (P1d clauses), `saveload-kdf-benchmark`,
+`saveload-fuzz-target`, `saveload-residual-writes`; phase 1 lands.
+
+### P2 Last file
+
+Files: `src/saveload/last.rs`; the Open dialog's start path. Owes SL-8, SL-E9's clause (D-12).
+RED 4 rows; GREEN `last-save-path` written as SL-2 writes after each first save and open; unreadable or
+missing file falls back to SL-3's start. Earlier rows it changes: `slp1_residual_writes_named` (its expected set gains `last-save-path`, SL-8).
+
+### P3 Item list, Close, Delete
+
+STOP-2 is ruled (SL-E17, D-15, D-16). Files: `src/saveload/items.rs`, the list screen slint, Close in the header,
+T8c, T22, T28. Owes SL-9, r1-m14, r1-n2 (via STOP-2), r2-m6 (parked to Brian).
+RED 17 rows; GREEN: name records (0x0003), item order, the save that rewrites only the open item's
+records, the list, Delete, Close (writes a due save first; on failure ends nothing), T8c in place of T8.
+
+### P4 Restore draft
+
+Files: `src/restore/` (a `to_draft`/`from_draft` pair beside `RestoreModel`, same pattern as Create's), the
+header controls on Restore's screens. Owes SL-10, SL-E14, D-10, `saveload-draft-schema` (Restore part).
+RED 10 rows; GREEN: records 0x0004 to 0x0008, one open item rule, finished Restore, read-only finished
+setup, T8b, the close question's Restore form (r1-m13 wording parked).
+
+### P5 Mint replaces the draft
+
+STOP-3 is ruled (D-17, D-18). Files: Create's Check-and-mint screen, `saveload/items.rs`. Owes SL-11, SL-E11's
+clause, r3-m3, r3-m4.
+RED 11 rows; GREEN: T23 above Mint, T24 after Mint with no file, the draft record replaced by the card,
+digest and kit notes (0x0009), a change after Mint starts a new draft item, the card question counts
+the file. Earlier rows it changes: `sl1_close_question` (drops the file-open today's-text case) and `sl3_close_card_question` (Mint then Close asks nothing), as SL-E19 says. GREEN removes Close's T28 branch; the `T28` constant stays (P3 and P4 builds show it).
+
+### P6 Synced-folder warning
+
+Files: `saveload/model.rs` component check, Save dialog hint. RED 3 rows; GREEN the pure path check (never reads the file system).
+
+### P7 Weak-password warning
+
+Files: `saveload/model.rs`, root `Cargo.toml` (`zxcvbn`, after `bash scripts/deny.sh` passes). RED 3 rows;
+GREEN the rule of SL-13 on Signet's T26 and mainnet's T27. Owes SL-E2 in the code. Closes the P7 part of
+`saveload-crates`.
+
+## Row index (machine-read: `scripts/plan-saveload-check.py`)
+
+Every TRACE row of the spec (52, `sl<phase>_...`) and the plan's own rows (`slp<phase>_...`). A row's name is its test function's name. Crate `view` = `refugium-view` binary `save_file`; `gui` = `mr-gui` binary `save_load_behaviour`.
+
+| Row | Crate | Binary | Group |
+|---|---|---|---|
+| `sl1_file_size_fixed` | view | save_file | P1a |
+| `sl1_kdf_params` | view | save_file | P1a |
+| `sl1_wrap_k1` | view | save_file | P1a |
+| `sl1_open_constant_work` | view | save_file | P1a |
+| `sl1_unknown_kinds_kept` | view | save_file | P1a |
+| `sl1_save_keeps_other_bytes` | view | save_file | P1a |
+| `sl1_atomic_write` | view | save_file | P1a |
+| `sl1_lock_second_window` | view | save_file | P1a |
+| `sl1_lock_released_on_exit` | view | save_file | P1a |
+| `sl1_password_nfkd` | view | save_file | P1a |
+| `sl1_empty_password` | view | save_file | P1a |
+| `sl1_wrong_password` | view | save_file | P1a |
+| `slp1_argon2id_rfc9106_vector` | view | save_file | P1a |
+| `slp1_xchacha_vector` | view | save_file | P1a |
+| `slp1_slot_index_arithmetic` | view | save_file | P1a |
+| `slp1_wrap_plaintext_layout` | view | save_file | P1a |
+| `slp1_seal_aad_binds_place` | view | save_file | P1a |
+| `slp1_open_size_check_first` | view | save_file | P1a |
+| `slp1_body_parse_outcomes` | view | save_file | P1a |
+| `slp1_full_t21` | view | save_file | P1a |
+| `slp1_tmp_removed_on_failure` | view | save_file | P1a |
+| `slp1_saved_at_rewritten` | view | save_file | P1a |
+| `slp1_secrets_zeroize_on_drop` | view | save_file | P1a |
+| `slp1_lock_file_empty_never_deleted` | view | save_file | P1a |
+| `slp1_body_parser_never_panics` | view | save_file | P1a |
+| `sl1_save_any_step` | view | save_file | P1b |
+| `sl1_first_save_dialog` | view | save_file | P1b |
+| `sl1_password_mismatch` | view | save_file | P1b |
+| `sl1_existing_name_refused` | view | save_file | P1b |
+| `sl1_reserved_name_refused` | view | save_file | P1b |
+| `sl1_cancel_keeps_warning` | view | save_file | P1b |
+| `sl1_not_saved_note` | view | save_file | P1b |
+| `sl1_reopen_step` | view | save_file | P1b |
+| `sl1_file_changed` | view | save_file | P1b |
+| `sl1_write_failed` | view | save_file | P1b |
+| `slp1_draft_roundtrip` | view | save_file | P1b |
+| `slp1_draft_fields_accounted` | view | save_file | P1b |
+| `slp1_draft_no_results` | view | save_file | P1b |
+| `slp1_draft_schema_refusals` | view | save_file | P1b |
+| `slp1_save_dialog_gating` | view | save_file | P1b |
+| `slp1_save_dialog_check_order` | view | save_file | P1b |
+| `slp1_open_dialog_gating` | view | save_file | P1b |
+| `slp1_t11_before_kdf` | view | save_file | P1b |
+| `slp1_t14_no_create_draft` | view | save_file | P1b |
+| `slp1_t18_read_failed` | view | save_file | P1b |
+| `slp1_t19_lock_failed` | view | save_file | P1b |
+| `slp1_t20_missing_or_size` | view | save_file | P1b |
+| `slp1_folder_creation` | view | save_file | P1b |
+| `slp1_start_path` | view | save_file | P1b |
+| `slp1_name_as_typed` | view | save_file | P1b |
+| `slp1_autosave_due_rules` | view | save_file | P1b |
+| `slp1_open_refusal_rules` | view | save_file | P1b |
+| `slp1_save_line_states` | view | save_file | P1b |
+| `slp1_close_question_rules` | view | save_file | P1b |
+| `slp1_close_releases_lock` | view | save_file | P1b |
+| `slp1_highest_step_below` | view | save_file | P1b |
+| `sl1_open_button` | gui | save_load_behaviour | P1c |
+| `sl1_open_refused_with_work` | gui | save_load_behaviour | P1c |
+| `sl1_autosave` | gui | save_load_behaviour | P1c |
+| `sl1_close_due_save` | gui | save_load_behaviour | P1c |
+| `sl1_close_question` | gui | save_load_behaviour | P1c |
+| `slp1_gui_save_flow` | gui | save_load_behaviour | P1c |
+| `slp1_gui_open_flow` | gui | save_load_behaviour | P1c |
+| `slp1_gui_save_off_ui_thread` | gui | save_load_behaviour | P1c |
+| `slp1_gui_save_label_disambiguated` | gui | save_load_behaviour | P1c |
+| `slp1_residual_writes_named` | gui | save_load_behaviour | P1c |
+| `slp1_kdf_frozen_values` | view | save_file | P1d |
+| `sl2_last_file` | view | save_file | P2 |
+| `slp2_last_file_written_atomic` | view | save_file | P2 |
+| `slp2_save_dialog_ignores_last` | view | save_file | P2 |
+| `slp2_gui_open_field` | gui | save_load_behaviour | P2 |
+| `sl3_list` | view | save_file | P3 |
+| `sl3_one_item_direct` | view | save_file | P3 |
+| `sl3_delete_draft` | view | save_file | P3 |
+| `sl3_no_delete_finished` | view | save_file | P3 |
+| `sl3_close_save_fails` | view | save_file | P3 |
+| `sl3_t8c_with_open_item` | gui | save_load_behaviour | P3 |
+| `sl3_close_new_item` | gui | save_load_behaviour | P3 |
+| `sl3_close_card_question` | gui | save_load_behaviour | P3 |
+| `slp3_save_keeps_other_items` | view | save_file | P3 |
+| `slp3_item_names` | view | save_file | P3 |
+| `slp3_name_made_at_list` | view | save_file | P3 |
+| `slp3_list_local_time` | view | save_file | P3 |
+| `slp3_unopenable_items_hidden` | view | save_file | P3 |
+| `slp3_empty_list_after_last_delete` | view | save_file | P3 |
+| `slp3_name_follows_entry` | view | save_file | P3 |
+| `slp3_gui_list_screen` | gui | save_load_behaviour | P3 |
+| `slp3_gui_close_button` | gui | save_load_behaviour | P3 |
+| `sl4_restore_draft` | view | save_file | P4 |
+| `sl4_one_open_item` | gui | save_load_behaviour | P4 |
+| `sl4_restore_finished` | view | save_file | P4 |
+| `sl4_other_screen_unsaved` | gui | save_load_behaviour | P4 |
+| `sl4_open_refused_restore_input` | gui | save_load_behaviour | P4 |
+| `sl4_finished_setup_read_only` | view | save_file | P4 |
+| `sl4_finished_setup_name` | view | save_file | P4 |
+| `slp4_restore_kinds_tiers` | view | save_file | P4 |
+| `slp4_restore_draft_public_only` | view | save_file | P4 |
+| `slp4_gui_restore_save` | gui | save_load_behaviour | P4 |
+| `sl5_draft_replaced` | view | save_file | P5 |
+| `sl5_card_saved_in_file` | gui | save_load_behaviour | P5 |
+| `sl5_change_after_mint_new_item` | view | save_file | P5 |
+| `sl5_create_made_opens_plates` | view | save_file | P5 |
+| `sl5_create_finished_setup_name` | view | save_file | P5 |
+| `sl5_mint_warning` | gui | save_load_behaviour | P5 |
+| `sl5_after_mint_question` | gui | save_load_behaviour | P5 |
+| `slp5_kit_notes_record` | view | save_file | P5 |
+| `slp5_gui_t24_save` | gui | save_load_behaviour | P5 |
+| `slp5_gui_mint_with_restore_open` | gui | save_load_behaviour | P5 |
+| `slp5_gui_header_save_after_not_now` | gui | save_load_behaviour | P5 |
+| `sl6_synced_warning` | view | save_file | P6 |
+| `slp6_sync_component_list` | view | save_file | P6 |
+| `slp6_gui_t25_on_screen` | gui | save_load_behaviour | P6 |
+| `sl7_weak_password` | view | save_file | P7 |
+| `slp7_weak_rule` | view | save_file | P7 |
+| `slp7_gui_t26_on_screen` | gui | save_load_behaviour | P7 |
+
+## Filters (machine-read; the gate runs and counts them)
+
+FILTER P1a view save_file sl1_file_size_fixed sl1_kdf_params sl1_wrap_k1 sl1_open_constant_work sl1_unknown_kinds_kept sl1_save_keeps_other_bytes sl1_atomic_write sl1_lock_second_window sl1_lock_released_on_exit sl1_password_nfkd sl1_empty_password sl1_wrong_password slp1_argon2id_rfc9106_vector slp1_xchacha_vector slp1_slot_index_arithmetic slp1_wrap_plaintext_layout slp1_seal_aad_binds_place slp1_open_size_check_first slp1_body_parse_outcomes slp1_full_t21 slp1_tmp_removed_on_failure slp1_saved_at_rewritten slp1_secrets_zeroize_on_drop slp1_lock_file_empty_never_deleted slp1_body_parser_never_panics
+FILTER P1b view save_file sl1_save_any_step sl1_first_save_dialog sl1_password_mismatch sl1_existing_name_refused sl1_reserved_name_refused sl1_cancel_keeps_warning sl1_not_saved_note sl1_reopen_step sl1_file_changed sl1_write_failed slp1_draft_roundtrip slp1_draft_fields_accounted slp1_draft_no_results slp1_draft_schema_refusals slp1_save_dialog_gating slp1_save_dialog_check_order slp1_open_dialog_gating slp1_t11_before_kdf slp1_t14_no_create_draft slp1_t18_read_failed slp1_t19_lock_failed slp1_t20_missing_or_size slp1_folder_creation slp1_start_path slp1_name_as_typed slp1_autosave_due_rules slp1_open_refusal_rules slp1_save_line_states slp1_close_question_rules slp1_close_releases_lock slp1_highest_step_below
+FILTER P1c gui save_load_behaviour sl1_open_button sl1_open_refused_with_work sl1_autosave sl1_close_due_save sl1_close_question slp1_gui_save_flow slp1_gui_open_flow slp1_gui_save_off_ui_thread slp1_gui_save_label_disambiguated slp1_residual_writes_named
+FILTER P1d view save_file slp1_kdf_frozen_values
+FILTER P2 view save_file sl2_last_file slp2_last_file_written_atomic slp2_save_dialog_ignores_last
+FILTER P2 gui save_load_behaviour slp2_gui_open_field
+FILTER P3 view save_file sl3_list sl3_one_item_direct sl3_delete_draft sl3_no_delete_finished sl3_close_save_fails slp3_save_keeps_other_items slp3_item_names slp3_name_made_at_list slp3_list_local_time slp3_unopenable_items_hidden slp3_empty_list_after_last_delete slp3_name_follows_entry
+FILTER P3 gui save_load_behaviour sl3_t8c_with_open_item sl3_close_new_item sl3_close_card_question slp3_gui_list_screen slp3_gui_close_button
+FILTER P4 view save_file sl4_restore_draft sl4_restore_finished sl4_finished_setup_read_only sl4_finished_setup_name slp4_restore_kinds_tiers slp4_restore_draft_public_only
+FILTER P4 gui save_load_behaviour sl4_one_open_item sl4_other_screen_unsaved sl4_open_refused_restore_input slp4_gui_restore_save
+FILTER P5 view save_file sl5_draft_replaced sl5_change_after_mint_new_item sl5_create_made_opens_plates sl5_create_finished_setup_name slp5_kit_notes_record
+FILTER P5 gui save_load_behaviour sl5_card_saved_in_file sl5_mint_warning sl5_after_mint_question slp5_gui_t24_save slp5_gui_mint_with_restore_open slp5_gui_header_save_after_not_now
+FILTER P6 view save_file sl6_synced_warning slp6_sync_component_list
+FILTER P6 gui save_load_behaviour slp6_gui_t25_on_screen
+FILTER P7 view save_file sl7_weak_password slp7_weak_rule
+FILTER P7 gui save_load_behaviour slp7_gui_t26_on_screen
+
+## Rows: expected output and the wrong implementation each catches
+
+A TRACE row's expected output is its SL-14 row (the spec gate pins the sentence); the plan's rows state theirs. Each row's printed command is the group's `red` line of the gate (`FOLLOWUPS=design/FOLLOWUPS.md scripts/plan-saveload-gate.sh red <G>`), whose RED line reads `<n> rows run, all fail`.
+
+**P1a**
+
+| Row | Expected | Catches |
+|---|---|---|
+| `sl1_file_size_fixed` | SL-14 row | a file that grows with the draft, or hidden slots not filled to 48 x 65,536 |
+| `sl1_kdf_params` | SL-14 row | parameters stored in the file, or a KDF call with other memory, passes or lanes |
+| `sl1_wrap_k1` | SL-14 row | the password used as the body key |
+| `sl1_open_constant_work` | SL-14 row | an open that skips the derived slot's wrap trial after slot 0's wrap opens |
+| `sl1_unknown_kinds_kept` | SL-14 row | a save that drops, reorders or re-encodes a record of kind 0x7fff |
+| `sl1_save_keeps_other_bytes` | SL-14 row | a save that rewrites the salt, a hidden slot or the file's tail |
+| `sl1_atomic_write` | SL-14 row | writing in place, or a tmp name made by replacing the extension (work.tmp) |
+| `sl1_lock_second_window` | SL-14 row | the lock taken after the key derivation, or no lock text |
+| `sl1_lock_released_on_exit` | SL-14 row | a lock kept as a file's existence (stale after a crash) |
+| `sl1_password_nfkd` | SL-14 row | a password hashed as typed, without NFKD |
+| `sl1_empty_password` | SL-14 row | an empty password refused, or a save that cannot be reopened |
+| `sl1_wrong_password` | SL-14 row | a different text or timing for a truncated or random file, or a lock left held after T13 |
+| `slp1_argon2id_rfc9106_vector` | The Argon2id call (version 0x13, secret and associated data used) returns RFC 9106 section 5.3 "Argon2id Test Vectors" tag 0d640df5...6b01e659 for that section's inputs | an Argon2i/Argon2d call, version 0x10, or associated data ignored |
+| `slp1_xchacha_vector` | The seal returns draft-irtf-cfrg-xchacha-03 Appendix A.1 ciphertext and tag c0875924...0acf49 for its key, 24-byte nonce, AAD and plaintext, and opens it | ChaCha20-Poly1305 with a 12-byte nonce, or a nonce truncated to 12 bytes |
+| `slp1_slot_index_arithmetic` | From a 40-byte KDF output, P is bytes 0..32 and the slot is 1 + (bytes 32..40 as little-endian u64) mod 48; the plan's table (D-7) gives 6 inputs and slots | big-endian read, mod 47, a missing +1 (slot 0 or 49), P taken from the wrong half |
+| `slp1_wrap_plaintext_layout` | The opened wrap plaintext is 128 bytes: K1, 64 zero bytes, two u16 zeros, 28 zero bytes | a wrap carrying the slot index, a counter or other data |
+| `slp1_seal_aad_binds_place` | The same sealed block fails to open when moved to another slot index, another part byte (wrap/body), another version byte or a file with another salt | an AAD missing the slot, the part byte or the salt |
+| `slp1_open_size_check_first` | A file of any size but 4,194,336 bytes gives the one failure before any read of its content (a sparse 8 GiB file opens in under 1 s with no large allocation) | reading the whole file into memory before the size check (r1-m16) |
+| `slp1_body_parse_outcomes` | An authenticated body with L over 1,048,364, a record running past L, or records before the first item record gives T13 and releases the lock (D-8); a body of zero records is a valid file | a panic, a partial parse, or a different text per malformation |
+| `slp1_full_t21` | A draft whose records pass 1,048,364 bytes gives T21; nothing is written, the file is unchanged | a truncated body, or a write that overruns slot 0's body |
+| `slp1_tmp_removed_on_failure` | After an injected failure at create, write, flush or rename, no `<name>.tmp` remains and an old file is whole | a partly written .tmp left beside the file |
+| `slp1_saved_at_rewritten` | Each save sets the open item's saved-at to the injected clock's seconds (r1-m5) | a saved-at written only at the item's first save |
+| `slp1_secrets_zeroize_on_drop` | The password buffer, P and K1 report zeroed after their drop point (Zeroizing wrappers observed by a test seam) | a plain Vec for the password or K1 |
+| `slp1_lock_file_empty_never_deleted` | `<name>.lock` is created empty beside the file and exists after the file is closed | a lock file deleted at close or holding data |
+| `slp1_body_parser_never_panics` | A fixed corpus (empty, 0xff runs, L at 0/1,048,364/1,048,365, lengths at u32 max, truncations of a valid body, every kind byte) returns Ok or an error and never panics, 10 times without change | an unchecked slice index or length add (stands in for the fuzz target in the gate) |
+
+**P1b**
+
+| Row | Expected | Catches |
+|---|---|---|
+| `sl1_save_any_step` | SL-14 row | Save refused on an incomplete step or with a refusal showing |
+| `sl1_first_save_dialog` | SL-14 row | a default file name, or the home folder when the app-data folder exists |
+| `sl1_password_mismatch` | SL-14 row | a mismatch that keeps the password text or clears the path |
+| `sl1_existing_name_refused` | SL-14 row | a save over an existing file |
+| `sl1_reserved_name_refused` | SL-14 row | an own file (scan-records, last-save-path, x.tmp, x.lock) accepted as a save name; `LAST-SAVE-PATH` or a `..` path into the app-data folder accepted (SL-E18) |
+| `sl1_cancel_keeps_warning` | SL-14 row | Go back clearing the unsaved note |
+| `sl1_not_saved_note` | SL-14 row | T1 shown before a card is chosen, or not after |
+| `sl1_reopen_step` | SL-14 row | a reopen at step 1, or with the refusals gone |
+| `sl1_file_changed` | SL-14 row | a save over a swapped file, or T1 returning in place of T20; a same-salt copy with another slot 0 nonce overwritten (SL-E18) |
+| `sl1_write_failed` | SL-14 row | a failed write that clears the close question |
+| `slp1_draft_roundtrip` | A model with every input group set (all steps, both entries, every key field, ticks) saves to a draft record (kind 0x0002, tier byte 2, schema 1) and loads to a model that saves to the byte-identical draft; after the load, renaming a row (`set_name`; in a Build my own model `set_person_name`) leaves every key field's text and no cleared notice, as in a model never saved (pattern: `create_keys_kept_on_other_step2_change`), and adding a person still clears them all; the next row, person, refuge and path ids are above every loaded id; and a path or Mint result called before the load gives no result | a field dropped by the conversion; a counter reset to its start, key fields cleared by a rename, a result from the replaced model accepted |
+| `slp1_draft_fields_accounted` | Every field of the Create model is, by an exhaustive destructuring without `..`, in the draft, derived on load, or not saved (D-5 table) | a new model field silently left out |
+| `slp1_draft_no_results` | No Mint result, consent tick, mr call result, open editor, picker or Show details state appears in the draft text | result state saved as input |
+| `slp1_draft_schema_refusals` | A draft of schema 2, of network mainnet, of a wrong-type value or an unknown enum word loads as T14 and opens nothing (D-6); a missing key takes the field's default; an extra key is ignored | a panic, or a half-loaded model |
+| `slp1_save_dialog_gating` | Save is disabled with an empty path or one ending in a separator, reason T4; enabled otherwise, with empty passwords | T4 missing or the empty password refused |
+| `slp1_save_dialog_check_order` | With mismatching passwords and a reserved name T5 shows; with a reserved name and an existing file T6b shows; then T6; a file that appears at the path during the key derivation gives T6 and writes nothing; a `<name>.lock` held by another window gives T11 in the Save dialog | checks in another order |
+| `slp1_open_dialog_gating` | Open is disabled with an empty path, reason T9; a path with no file gives T10 and changes nothing else | T9 or T10 missing |
+| `slp1_t11_before_kdf` | Check order of Open is T10, then T11, then T12; a lock held elsewhere with a wrong password still gives T11 | T11 after the wait |
+| `slp1_t14_no_create_draft` | A valid file with no Create draft gives T14 in the dialog's message line, the dialog stays open, the lock is released, no file is open, the save line stays empty (D-8) | T14 followed by the T2 line |
+| `slp1_t18_read_failed` | An unreadable file (permission) gives T18 with the path and error; not T13 | a read error shown as the wrong-password text |
+| `slp1_t19_lock_failed` | A folder that refuses locks gives T19; nothing is opened or created | a file created without its lock |
+| `slp1_t20_missing_or_size` | A save finding the file missing, of another size or with another salt gives T20, writes nothing and closes the open file (lock released, K1 zeroized) | a save that recreates the file |
+| `slp1_folder_creation` | A save into a missing app-data folder creates it; into any other missing folder gives T17 and creates no folder | folders created anywhere |
+| `slp1_start_path` | Both dialogs start at the app-data folder and a separator; with none, the home folder and a separator | a start without the separator |
+| `slp1_name_as_typed` | The path is used as typed, no extension added; a relative path is relative to the home folder | an added .dat extension |
+| `slp1_autosave_due_rules` | A change after the first save marks the draft due; a step change marks it due; a change while a save runs is due again after it; a failed write leaves it due; a successful write clears it | a lost change made during a save |
+| `slp1_open_refusal_rules` | Open saved work is refused (T8) when a file is open or Create has input; allowed otherwise; the refusal clears when the holder leaves the start screen | a refusal that stays after leaving |
+| `slp1_save_line_states` | The save line is T1, nothing, T2, a failure text or T20 by the five bullets of SL-4 | a stale T2 after a failed save |
+| `slp1_close_question_rules` | The close question is none, T15, today's text or T16 by the five cases of SL-6 (D-9) | a card question lost when Create also has input |
+| `slp1_close_releases_lock` | Closing the window releases the lock and zeroizes K1 | a lock held after close |
+| `slp1_highest_step_below` | A draft saved on a step its inputs cannot open reopens on the highest openable step below it | a reopen on a step with missing inputs |
+
+**P1c**
+
+| Row | Expected | Catches |
+|---|---|---|
+| `sl1_open_button` | SL-14 row | a button after Connect to your node, or three buttons |
+| `sl1_open_refused_with_work` | SL-14 row | a dialog opened over work |
+| `sl1_autosave` | SL-14 row | a timer restarted by every change (starves under 0.5 s typing) (the test's folder is on the local disk, SL-E18) |
+| `sl1_close_due_save` | SL-14 row | a close that skips the due save, or closes after a failed one |
+| `sl1_close_question` | SL-14 row | T15 where the card text applies, or a question with a healthy open file |
+| `slp1_gui_save_flow` | Header Save opens the dialog; typing a name and two passwords and pressing Save closes it and the save line reads T2; the accessible names read Save, Password, hidden and Password again, hidden without values | a dialog that echoes the password to the accessibility tree |
+| `slp1_gui_open_flow` | Open saved work, a name and the password opens Create on its saved step; a wrong password shows T13, clears the field and the dialog stays | a dialog that closes on T13 |
+| `slp1_gui_save_off_ui_thread` | With a 1 s write delay injected, a key typed during the save reaches the field within 100 ms | a save run on the event loop |
+| `slp1_gui_save_label_disambiguated` | create_print_button's press reaches the kit-notes Save and not the header Save (r1-m10) | a test that takes the first Save by label |
+| `slp1_residual_writes_named` | A test root under CARGO_TARGET_TMPDIR holds the home and XDG config folders of the services' ConfigEnv; after a save into its home and an open, the files (not folders) under the root are exactly the save file and its .lock; no .tmp; from P2 also `last-save-path` in the app-data folder | a stray .tmp or log file |
+
+**P1d**
+
+| Row | Expected | Catches |
+|---|---|---|
+| `slp1_kdf_frozen_values` | The V0 parameters equal the KDF_FROZEN line of this plan | constants changed after the freeze |
+
+**P2**
+
+| Row | Expected | Catches |
+|---|---|---|
+| `sl2_last_file` | SL-14 row | a last path that is not used, or one used when the file is gone |
+| `slp2_last_file_written_atomic` | After a first save and after an open, last-save-path holds the path as one UTF-8 line, written by tmp, flush, rename; no .tmp remains | a plain write |
+| `slp2_save_dialog_ignores_last` | The Save dialog starts as SL-3 says even with last-save-path set | the Save dialog preset with an existing file |
+| `slp2_gui_open_field` | The Open dialog's field shows the last path on screen after a restart of the window | a field set only in the model |
+
+**P3**
+
+| Row | Expected | Catches |
+|---|---|---|
+| `sl3_list` | SL-14 row | a list missing the kind or the saved step |
+| `sl3_one_item_direct` | SL-14 row | a one-row list |
+| `sl3_delete_draft` | SL-14 row | a delete without T22, or with records left |
+| `sl3_no_delete_finished` | SL-14 row | Delete on a finished setup |
+| `sl3_close_save_fails` | SL-14 row | Close that ends the item after a failed write |
+| `sl3_t8c_with_open_item` | SL-14 row | T8 where T8c belongs, or a list over an open item |
+| `sl3_close_new_item` | SL-14 row | a new item that needs a dialog or password |
+| `sl3_close_card_question` | SL-14 row | Close that drops a Minted card without T28 (P3, P4); T28 asked from P5 |
+| `slp3_save_keeps_other_items` | A save with an open item rewrites only that item's records; two other items' records, known and unknown kinds, are byte-identical (r1-m14) | a save that rewrites the whole body from the open item |
+| `slp3_item_names` | Names are made as SL-9 says: entry and ", started YYYY-MM-DD", "Restore, started ...", "Setup " and 8 characters of the set id; 0x0003 holds them (tier 1) | a name asked or not stored |
+| `slp3_name_made_at_list` | An item with no name record gets one made when the list is shown and written at its next save | a nameless row |
+| `slp3_list_local_time` | Last saved reads YYYY-MM-DD HH:MM in the injected zone (+0 and +5:30 cases) | UTC shown |
+| `slp3_unopenable_items_hidden` | A Create draft and an item of item kind 9 open the draft directly, no list; two Create drafts and a kind-9 item list two rows; only kind-9 items give T14 and no file open; a save keeps the kind-9 item's records byte-identical | a row or a count for an item this build cannot open, or that item dropped at save |
+| `slp3_empty_list_after_last_delete` | Deleting the only listed draft leaves the list with no rows and Go back, and the file open; after Go back, opening the file gives T14 | a list that closes itself, a row left, or the file deleted |
+| `slp3_name_follows_entry` | A draft first saved 2026-11-07 with Build my own reads "Build my own, started 2026-11-07"; after choose_preset(P) and a save it reads "<P>, started 2026-11-07"; a draft saved with no preset reads "Create draft, started <date>"; a name not ending ", started YYYY-MM-DD" is unchanged by a save | a stale entry in the name, a changed date, or a name made from nothing |
+| `slp3_gui_list_screen` | The list screen shows rows with Open, Delete only on drafts, and Go back that closes the file | a list the keyboard cannot reach |
+| `slp3_gui_close_button` | With a file open the header shows Close right of Save | Close shown with no file |
+
+**P4**
+
+| Row | Expected | Catches |
+|---|---|---|
+| `sl4_restore_draft` | SL-14 row | a draft that drops a plate or the step |
+| `sl4_one_open_item` | SL-14 row | Save on Restore overwriting a Create draft |
+| `sl4_restore_finished` | SL-14 row | a draft left a draft at Watching |
+| `sl4_other_screen_unsaved` | SL-14 row | input on the other screen treated as saved |
+| `sl4_open_refused_restore_input` | SL-14 row | Open saved work allowed over Restore input |
+| `sl4_finished_setup_read_only` | SL-14 row | an edit written into the finished setup |
+| `sl4_finished_setup_name` | SL-14 row | a name from the draft's start date |
+| `slp4_restore_kinds_tiers` | Restore records use kinds 0x0004 to 0x0008 with the tiers of SL-10, one 0x0006 per plate and one 0x0007 per seat check, UTF-8 of the entry's typed text (D-10) | a plate packed into one record |
+| `slp4_restore_draft_public_only` | No Check result and no seed word appears in a Restore draft's bytes | results saved as inputs |
+| `slp4_gui_restore_save` | Header Save and the save line on Restore's screens; step 2 to 6 each show them | Save only on Create |
+
+**P5**
+
+| Row | Expected | Catches |
+|---|---|---|
+| `sl5_draft_replaced` | SL-14 row | a kind 0x0002 record left in a finished setup |
+| `sl5_card_saved_in_file` | SL-14 row | a card question with the notes in the file |
+| `sl5_change_after_mint_new_item` | SL-14 row | a changed finished setup |
+| `sl5_create_made_opens_plates` | SL-14 row | a Create-made setup opened on step 5 |
+| `sl5_create_finished_setup_name` | SL-14 row | the name of the draft kept |
+| `sl5_mint_warning` | SL-14 row | a refusal in place of the warning |
+| `sl5_after_mint_question` | SL-14 row | a question that forgets the armed close question |
+| `slp5_kit_notes_record` | The kit-notes record (0x0009, tier 2) holds exactly the text that Save as text file writes, byte for byte | a record rebuilt from other state |
+| `slp5_gui_t24_save` | T24's Save is the first-save flow for a finished setup; the file then holds the finished setup, kit notes and digest | T24 saving the draft |
+| `slp5_gui_mint_with_restore_open` | With a file open and a Restore draft the open item: no T23 above Mint; after Mint no T24 and Create's save line reads T8b; Close then leaves the file holding a finished setup with the card, digest and kit notes and no 0x0002 record; closing the window asks no card question | T24 with a file open, the Minted work saved as a Create draft, or a card question once it is in the file |
+| `slp5_gui_header_save_after_not_now` | After a Mint with no file and Not now, the header Save opens the Save dialog; after it succeeds the file's one item is a finished setup with the card, digest and kit notes and no 0x0002 record, the save line reads T2, and closing asks no card question | a Create draft written, or the card still counted unsaved |
+
+**P6**
+
+| Row | Expected | Catches |
+|---|---|---|
+| `sl6_synced_warning` | SL-14 row | a block instead of a warning |
+| `slp6_sync_component_list` | Each listed name matches without case (Dropbox, OneDrive, OneDrive - Work, Google Drive, My Drive, iCloud Drive, Mobile Documents, Nextcloud, ownCloud, pCloud Drive, MEGA, Sync); Dropboxes, Synced and Syncthing do not; the file system is never read | a substring match |
+| `slp6_gui_t25_on_screen` | T25 shows in amber under Save to and Save stays enabled | a disabled Save |
+
+**P7**
+
+| Row | Expected | Catches |
+|---|---|---|
+| `sl7_weak_password` | SL-14 row | a 12-character password with score 2 passing |
+| `slp7_weak_rule` | Length counted in Unicode scalar values; a pair straddling zxcvbn score 3 (chosen at build, D-11); T26 on Signet and T27 on mainnet; empty is weak | bytes counted for length |
+| `slp7_gui_t26_on_screen` | T26 shows under the password fields and Save stays enabled | a refusal |
+
+
+## Tests that change (SL-17; machine-read, equal to the spec's table)
+
+The six existing tests change in P1c's GREEN (they run in `green-group P1c` and every later group). The
+gate checks each is a `fn`, and that the spec's table names exactly these.
+
+CHANGE gui behaviour start_screen_lists_every_profile P1c
+CHANGE gui keyboard keyboard_only_from_start_to_a_screen P1c
+CHANGE gui round_screens round_entry_points P1c
+CHANGE gui create_round_behaviour create_close_question_unsaved P1c
+CHANGE gui create_round_behaviour create_print_button P1c
+CHANGE gui create_round_behaviour fold_r1_i2_close_question_on_every_route P1c
+
+Also changing (r3-m7, not in SL-17's table; checked as constants and files):
+
+CONST w38_xvfb START P1c
+CONST w38_xvfb MINT_PAGE P1c
+CONST w38_xvfb MINT_PAGE P3
+GOLDEN shell-start P1c
+GOLDEN shell-start-narrow P1c
+
+`MINT_PAGE` gains the header Save at P1c and Close at P3. In `w38_xvfb.rs` two buttons are labelled "Save"
+(header and dialog): each use of `by_label(&app, "Save")` names which it means (P1c).
+
+## Crates and published vectors (machine-read)
+
+CRATE P1a argon2
+CRATE P1a chacha20poly1305
+CRATE P1a getrandom
+CRATE P7 zxcvbn
+VECTOR P1a argon2id RFC9106-section-5.3 0d640df58d78766c08c037a34a8b53c9d01ef0452d75b65eb52520e96b01e659
+VECTOR P1a xchacha20poly1305 draft-irtf-cfrg-xchacha-03-appendix-A.1 c0875924c1c7987947deafd8780acf49
+SLOTS 0:1 47:48 48:1 95:48 18446744073709551615:16 72623859790382856:25
+BENCH view save_file slp1_kdf_benchmark
+KDF_FROZEN pending
+
+Sources run at plan time: RFC 9106 section 5.3 "Argon2id Test Vectors" (Argon2id, version number 19 = 0x13: 32 KiB, 3 passes, 4 lanes,
+tag length 32; password 32 bytes of 0x01, salt 16 of 0x02, secret 8 of 0x03, associated data 12 of 0x04) and draft-irtf-cfrg-xchacha-03
+Appendix A.1 "Example and Test Vector for AEAD_XCHACHA20_POLY1305" (an IETF draft, not an RFC; the
+test cites it by that name). The VECTOR lines carry the published final tag only, copied from those
+sections; the implementer copies the full inputs from them, never computes. `SLOTS` pairs are
+`u64:slot`; the checker recomputes `1 + u64 mod 48` for each.
+
+## SPEC_ui and plan edits (machine-read; each GONE quote is the spec's own cite of the old text)
+
+`GONE` quotes are checked present at the base revision (static) and absent after the group; `EDIT` quotes
+are the spec's verbatim new texts and must be present after the group; `MANUAL` errata have no verbatim
+text and are read by the phase review.
+
+EDIT SL-18-1 P1d design/SPEC_ui_refugium_wallet.md Save files (v0) are specified in design/SPEC_gui_save_load_v0.md.
+ERRATA SL-E1 P1d
+GONE SL-E1 design/IMPLEMENTATION_PLAN_mr_gui_v1.md The parameters are stored in the file's header, so they can be raised later
+EDIT SL-E1 P1d design/IMPLEMENTATION_PLAN_mr_gui_v1.md The parameters are fixed per format version; a new version raises them
+ERRATA SL-E2 P1d
+GONE SL-E2 design/IMPLEMENTATION_PLAN_mr_gui_v1.md floor: zxcvbn score 3 or more and 12 characters or more
+ERRATA SL-E3 P1d
+GONE SL-E3 design/IMPLEMENTATION_PLAN_mr_gui_v1.md Encrypted profile file (Argon2id + ChaCha20-Poly1305,
+ERRATA SL-E4 P1d
+GONE SL-E4 design/IMPLEMENTATION_PLAN_mr_gui_v1.md | A5 | A0, M0d |
+ERRATA SL-E5 P1d
+GONE SL-E5 design/SPEC_ui_refugium_wallet.md is one file per profile, encrypted under a
+EDIT SL-E5 P1d design/SPEC_ui_refugium_wallet.md is kept in save files the holder names, each encrypted under a password the holder types
+ERRATA SL-E6 P1d
+GONE SL-E6 design/SPEC_ui_refugium_wallet.md It lives in a non-synced application-data folder, marked for exclusion from Time Machine and File History, with the exclusion checked at each start.
+EDIT SL-E6 P1d design/SPEC_ui_refugium_wallet.md The save dialog starts in the application-data folder and the holder may choose another; a folder that looks synced is warned (§SL-12)
+ERRATA SL-E7 P1d
+GONE SL-E7 design/SPEC_ui_refugium_wallet.md The plan sets the KDF parameters, the passphrase strength floor and the auto-lock timeout.
+EDIT SL-E7 P1d design/SPEC_ui_refugium_wallet.md Each format version fixes its KDF parameters; a weak password is warned, never refused; the plan sets the auto-lock timeout (A5b).
+ERRATA SL-E8 P1d
+MANUAL SL-E8 P1d
+ERRATA SL-E9 P1d,P2
+GONE SL-E9 design/SPEC_ui_refugium_wallet.md No profile file exists (plan A5 is not this round's), so Refugium stores nothing between sessions (*pending* MD23-5) but the scan record [D24-E6] and the remembered cookie files [D24-E17]. It writes exactly four kinds of
+MANUAL SL-E9 P2
+ERRATA SL-E10 P1d
+MANUAL SL-E10 P1d
+ERRATA SL-E11 P1d,P5
+GONE SL-E11 design/SPEC_ui_refugium_wallet.md The close question counts only a save
+MANUAL SL-E11 P5
+ERRATA SL-E12 P1d
+GONE SL-E12 design/SPEC_ui_refugium_wallet.md The start screen offers three buttons
+ERRATA SL-E13 P1d
+GONE SL-E13 design/SPEC_ui_refugium_wallet.md This round has no SeedHammer fork, Sitting image, signer transport or profile file,
+ERRATA SL-E14 P4
+GONE SL-E14 design/SPEC_ui_refugium_wallet.md and stores nothing but the scan record
+ERRATA SL-E15 P1d
+MANUAL SL-E15 P1d
+ERRATA SL-E16 P1d
+GONE SL-E16 design/IMPLEMENTATION_PLAN_mr_gui_v1.md A5 names the slowest supported machine and an upper bound for one unlock there
+EDIT SL-E16 P1d design/IMPLEMENTATION_PLAN_mr_gui_v1.md A5a raises the passes until one unlock of the release build takes at least 1 s on the reference machine
+ERRATA SL-E17 P3
+MANUAL SL-E17 P3
+ERRATA SL-E18 P1b
+ERRATA SL-E19 P5
+
+## Dispositions (machine-read; every `saveload-*` FOLLOWUPS entry that is deferred-minor, owed-to-build or open)
+
+CLOSE saveload-spec-ui-pointer P1d
+CLOSE saveload-errata-fold P1d
+CLOSE saveload-crates P1a
+CLOSE saveload-kdf-benchmark P1d
+CLOSE saveload-fuzz-target P1d
+CLOSE saveload-draft-schema P1b
+CLOSE saveload-residual-writes P1d
+CLOSE saveload-plan-r3-i1 P1b
+CLOSE saveload-plan-r3-i2 P1a
+
+`saveload-errata-fold` is closed by P1d's GREEN for the clauses it owns; the clauses of SL-E9 (P2), SL-E14
+(P4) and SL-E11 (P5) are each closed by that group's GREEN (the ERRATA lines name the groups, and the gate
+checks each group's GONE lines). `saveload-crates` is closed by P1a for the P1 crates; P7's GREEN adds `zxcvbn`
+and the gate checks it (CRATE line). `saveload-draft-schema` is closed by P1b for Create; P4's GREEN
+fixes the Restore draft (D-10).
+
+DISP saveload-spec-r1-m4 apply P1b T14 shows in the dialog's message line and the dialog stays open (D-8); the zero-item file keeps an empty list (D-15, row slp3_empty_list_after_last_delete)
+DISP saveload-spec-r1-m5 apply P1a each save rewrites the open item's saved-at (row slp1_saved_at_rewritten)
+DISP saveload-spec-r1-m6 apply P1a an authenticated body that does not parse is T13 (D-8; row slp1_body_parse_outcomes)
+DISP saveload-spec-r1-m7 apply P1b an unknown schema or network is T14 (D-6; row slp1_draft_schema_refusals)
+DISP saveload-spec-r1-m10 apply P1c the test helper disambiguates the two Save buttons (row slp1_gui_save_label_disambiguated)
+DISP saveload-spec-r1-m12 apply P1d errata folded by clause (D-12)
+DISP saveload-spec-r1-m14 apply P3 a save rewrites only the open item's records (row slp3_save_keeps_other_items)
+DISP saveload-spec-r1-m15 apply P1b rows for T4, T9, T10, T21, the highest step below, folder creation and T20 by missing file or size
+DISP saveload-spec-r1-m16 apply P1a size check before any read (row slp1_open_size_check_first)
+DISP saveload-spec-r3-m6 apply P1b the T14 row (slp1_t14_no_create_draft); an item kind this build does not open is kept and not listed (SL-E17, row slp3_unopenable_items_hidden)
+DISP saveload-spec-r3-m7 apply P1c the w38_xvfb constants and the Save label (CONST lines)
+DISP saveload-spec-r1-m1 apply P1b the first save holds the lock across its re-check and rename; T11 in the Save dialog (SL-E18; row slp1_save_dialog_check_order)
+DISP saveload-spec-r1-m2 park wording review (a remedy in T19 for a read-only folder; fails closed)
+DISP saveload-spec-r1-m3 park after v0 (lock files are never deleted, SL-2; Open of scan-records fails closed with T13)
+DISP saveload-spec-r1-m8 apply P1c the 2 s bound holds where a save takes under 1 s (SL-E18; row sl1_autosave)
+DISP saveload-spec-r1-m9 park wording review (with saveload-add-to-existing-file)
+DISP saveload-spec-r1-m13 park wording review (the both-screens close question text, P4)
+DISP saveload-spec-r1-n2 apply P3 the name follows the entry (D-16; row slp3_name_follows_entry)
+DISP saveload-spec-r2-m3 apply P1b reserved names compared without case and after resolving the folder (SL-E18; row sl1_reserved_name_refused)
+DISP saveload-spec-r2-m5 park wording review (the close-time failure text off screen; T15 still asks)
+DISP saveload-spec-r2-m6 park Brian (take up only if a walk asks for it)
+DISP saveload-spec-r3-m1 apply P1b "Changed" also compares slot 0's body nonce (SL-E18; row sl1_file_changed)
+DISP saveload-spec-r3-m3 apply P5 the Minted work is saved as a finished setup when Close ends Restore's item (D-17; row slp5_gui_mint_with_restore_open)
+DISP saveload-spec-r3-m4 apply P5 the header Save after Not now is T24's Save (D-18; row slp5_gui_header_save_after_not_now)
+DISP saveload-plan-r1-m1 apply P1d the fix of review-plan-saveload-r1 M-1 (FOLLOWUPS saveload-plan-r1-m1)
+DISP saveload-plan-r1-m2 apply P1d the fix of review-plan-saveload-r1 M-2 (FOLLOWUPS saveload-plan-r1-m2)
+DISP saveload-plan-r1-m3 apply P1a the fix of review-plan-saveload-r1 M-3 (FOLLOWUPS saveload-plan-r1-m3)
+DISP saveload-plan-r1-m4 apply P1d the fix of review-plan-saveload-r1 M-4 (FOLLOWUPS saveload-plan-r1-m4)
+DISP saveload-plan-r1-m5 apply P1a the fix of review-plan-saveload-r1 M-5 (FOLLOWUPS saveload-plan-r1-m5)
+DISP saveload-plan-r1-m6 apply P1a the fix of review-plan-saveload-r1 M-6 (FOLLOWUPS saveload-plan-r1-m6)
+DISP saveload-plan-r1-m7 apply P1d the fix of review-plan-saveload-r1 M-7 (FOLLOWUPS saveload-plan-r1-m7)
+DISP saveload-plan-r1-m8 apply P1d the fix of review-plan-saveload-r1 M-8 (FOLLOWUPS saveload-plan-r1-m8)
+DISP saveload-plan-r1-m9 apply P1d the fix of review-plan-saveload-r1 M-9 (FOLLOWUPS saveload-plan-r1-m9)
+DISP saveload-plan-r1-m10 apply P1d the fix of review-plan-saveload-r1 M-10 (FOLLOWUPS saveload-plan-r1-m10)
+DISP saveload-plan-r1-m11 apply P1d the fix of review-plan-saveload-r1 M-11 (FOLLOWUPS saveload-plan-r1-m11)
+DISP saveload-plan-r1-m12 apply P1b the fix of review-plan-saveload-r1 M-12 (FOLLOWUPS saveload-plan-r1-m12)
+DISP saveload-plan-r1-m13 apply P1b the fix of review-plan-saveload-r1 M-13 (FOLLOWUPS saveload-plan-r1-m13)
+DISP saveload-plan-r1-m14 apply P1a the fix of review-plan-saveload-r1 M-14 (FOLLOWUPS saveload-plan-r1-m14)
+DISP saveload-plan-r1-m15 apply P1a the fix of review-plan-saveload-r1 M-15 (FOLLOWUPS saveload-plan-r1-m15)
+DISP saveload-plan-r1-n1 apply P1b the fix of review-plan-saveload-r1 N-1 (FOLLOWUPS saveload-plan-r1-n1)
+DISP saveload-plan-r1-n2 apply P1d the fix of review-plan-saveload-r1 N-2 (FOLLOWUPS saveload-plan-r1-n2)
+DISP saveload-plan-r1-n3 apply P3 the fix of review-plan-saveload-r1 N-3 (FOLLOWUPS saveload-plan-r1-n3)
+DISP saveload-plan-r1-n4 apply P1c the fix of review-plan-saveload-r1 N-4 (FOLLOWUPS saveload-plan-r1-n4)
+DISP saveload-plan-r2-m1 apply P1b the fix of review-plan-saveload-r2 M-1 (FOLLOWUPS saveload-plan-r2-m1)
+DISP saveload-plan-r2-m2 apply P2 the fix of review-plan-saveload-r2 M-2 (FOLLOWUPS saveload-plan-r2-m2)
+DISP saveload-plan-r2-m3 apply P1a the fix of review-plan-saveload-r2 M-3 (FOLLOWUPS saveload-plan-r2-m3)
+DISP saveload-plan-r2-m4 apply P1d the fix of review-plan-saveload-r2 M-4 (FOLLOWUPS saveload-plan-r2-m4)
+DISP saveload-plan-r2-m5 apply P2 the fix of review-plan-saveload-r2 M-5 (FOLLOWUPS saveload-plan-r2-m5)
+DISP saveload-plan-r2-m6 apply P1d the fix of review-plan-saveload-r2 M-6 (FOLLOWUPS saveload-plan-r2-m6)
+DISP saveload-plan-r3-m1 apply P1d the fix of review-plan-saveload-r3 M-1 (FOLLOWUPS saveload-plan-r3-m1)
+DISP saveload-plan-r3-m2 apply P1b the fix of review-plan-saveload-r3 M-2 (FOLLOWUPS saveload-plan-r3-m2)
+DISP saveload-add-to-existing-file park Brian (a convenience step after phase 7)
+DISP saveload-secret-hardening park A5b (plan A5b: password widget, K1 arena, backup exclusion)
+DISP saveload-wording-review park wording review (mnemonic-refugium design/WORDING_REVIEW.md master list, SL-19)
+
+## Spec to row coverage
+
+`design/PLAN_gui_save_load_v0-coverage.tsv`: one line per normative unit of SL-2 to SL-13 and SL-16 (a
+paragraph, a bullet, a numbered item or a table row), `section<TAB>quote<TAB>row[,row...]`; the quote
+occurs in that unit (whitespace folded). A row is an index row, a `SL-E<n>` erratum, `existing:<fn>`, or
+`NOT:<owner>`. Further lines map every SL-17 test (section `SL-17`, the quote is the test's name, the row
+is `existing:<fn>` or an index row) and every SL-18 item (section `SL-18`, the quote is the slug, the row is
+`ITEM:<slug>`; the checker requires a CLOSE or DISP line for that slug). The checker requires every
+unit to have a line, every line to match a unit, and every index row to be used by some line.
+
+## SL-18 build impact, to steps
+
+| # | Slug | Step that closes it |
+|---|---|---|
+| 1 | saveload-spec-ui-pointer | P1d: EDIT SL-18-1 |
+| 2 | saveload-errata-fold | P1d (and P2, P4, P5 clauses): ERRATA lines |
+| 3 | saveload-crates | P1a (P7 adds zxcvbn): CRATE lines |
+| 4 | saveload-kdf-benchmark | P1d: BENCH and KDF_FROZEN lines; the freeze is P1d's last commit |
+| 5 | saveload-fuzz-target | P1d: `fuzz/fuzz_targets/save_body.rs` exists; root manifest excludes `fuzz` |
+| 6 | saveload-draft-schema | P1b (Create), P4 (Restore): D-5, D-6, D-10 |
+| 7 | saveload-residual-writes | P1d (SPEC_ui sentence, D-14) and P1c row `slp1_residual_writes_named` |
+| 8 | saveload-secret-hardening | parked to A5b (DISP) |
+| 9 | saveload-wording-review | parked to the wording review (DISP) |
+
+## Quoted spec sentences the plan relies on (machine-read)
+
+QUOTE SL-D3 A save file is exactly 4,194,336 bytes, the same for every v0 file:
+QUOTE SL-D6 Any other result (a wrong password, a damaged file, a file of the wrong size, a file this format did not write) is one failure, shown with one text
+QUOTE SL-D8 Phase 1 opens the file's first Create draft item directly
+QUOTE SL-D9 Closing Refugium asks the close question when work would be lost:
+QUOTE SL-D10 Each text is shown where the action was taken: in the dialog's message line while a dialog is open, else as the save line
+QUOTE SL-D2 UTF-8 JSON whose schema the plan fixes, with a schema number
+QUOTE SL-D12 Records after an item record belong to that item, up to the next item record.
+
+## The gate: `scripts/plan-saveload-gate.sh`
+
+`FOLLOWUPS=design/FOLLOWUPS.md bash scripts/plan-saveload-gate.sh <mode>`; needs `nix develop .#` for the
+mr-gui tests (inside it the devShell's cargo stays first; outside it `$HOME/.cargo/bin` goes first).
+
+| Mode | Runs |
+|---|---|
+| `static` | the checker; the spec gate and its `--self-test`, both read at `SL_BASE_REV`; red proofs of the checker (each broken copy must fail) |
+| `build` | `cargo nextest list` counts for every FILTER, CHANGE; RED on a tree without the tests |
+| `red <G>` | the group's rows run, each FILTER line prints `<n> rows run, all fail` |
+| `green-group <G>` | the group's rows pass; the CHANGE tests of groups up to G; the checker `--after <G>`; P1d also runs the four older spec gates |
+| `green` | static, build, every group, then the full CI list recorded once: fmt, nextest `--workspace --all-targets -j 8`, doc tests, clippy and clippy for `x86_64-pc-windows-gnu`, deny self-test, codec-check and its self-test, unwrap-deny, run-decision-test, code-docs-check; fails while `KDF_FROZEN pending` |
+
+**Each phase's build gate is full CI plus the mutation gate on the final head** (`RULES.md` Builds and
+tests). The script is the plan's gate; it replaces neither.
+
+**What the gate does not cover:** that a row's expected output is what the spec means beyond the QUOTE
+lines and the spec gate's TRACE sentences; wording (SL-19 goes to the wording review); layout, focus order
+and spoken text on screen; the `fuzz/` crate's compile (it needs nightly and the network; CI does not build
+it); the xvfb, regtest and Windows jobs (CI on the head, `gh workflow run ci.yml --ref <branch>`); the
+mutation gate and planted-mutant runs (the build report lists them); zxcvbn scores (D-11, found at P7); the
+reference-machine benchmark itself (its numbers are in the KDF_FROZEN line); the toolkit manual and mnemonic-refugium (untouched); that a
+RED row would also fail for the wrong implementation named in its "Catches" cell (the phase review reads those).
+
+## Defects found at plan time (author's list, to the controller)
+
+- The spec's errata cite `@origin/main`, and its other cites name repository files by path. Edits made
+  by P1d (and S5, Preset and S6) shift those lines, so the unpinned spec gate goes red once any cited file
+  changes. `scripts/spec-saveload-gate.sh` gains an optional `SL_BASE_REV` that reads those cites at one
+  revision; the plan gate sets it to the sha this plan was written at. The spec itself is unchanged.
+- SL-18 item 4 and three phase-3 and phase-5 points were undecided; ruled in design/agent-reports/architect-saveload-plan-stops.md (SL-E16, SL-E17, D-15 to D-18).

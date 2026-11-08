@@ -3377,7 +3377,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: owed-to-build
 - Owning phase: save/load v0 phase 1
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 4
-- Owed: Phase 1 names the slowest supported machine, raises the KDF to at least 1 s there and freezes v0's values.
+- Owed: Phase 1 measures one unlock of the release build on the reference machine (Intel Core i7-13700K, Linux x86_64, otherwise idle), raises the passes until it takes at least 1 s there and freezes v0's values (SL-E16).
 
 ## saveload-fuzz-target
 
@@ -3417,7 +3417,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: deferred-minor
 - Owning phase: wording review (mnemonic-refugium `design/WORDING_REVIEW.md` master list)
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 9 and §SL-19
-- Owed: the texts and words §SL-19 lists are auto-approved (Brian 2026-10-14, wordings deferred) and go on the master list for the dedicated wording review; the coordinator carries them across (an rw spec cannot write that file).
+- Owed: the texts and words §SL-19 lists are auto-approved (Brian 2026-10-14, wordings deferred) and go on the master list for the dedicated wording review; the coordinator carries them across (an rw spec cannot write that file). The made-name form "Create draft, started <date>" (plan D-16, a Create draft saved while the entry is Preset with none chosen) is on the list.
 
 ## saveload-spec-r1-m1
 
@@ -3431,7 +3431,7 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: save/load v0 (mr-gui, plan A5a)
 - Status: deferred-minor
-- Owning phase: save/load v0 phase 1
+- Owning phase: wording review (saveload-wording-review)
 - Source: design/agent-reports/review-saveload-spec-r1.md M-2
 - Owed: A valid save file in a read-only folder (write-protected stick, backup browser) cannot be opened, since `<name>.lock` cannot be created; it fails closed with T19 and the OS error but no remedy. Decide a remedy (T19 names copying the file to a writable folder, a wording-review item) or an unlocked read-only open.
 
@@ -3439,7 +3439,7 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: save/load v0 (mr-gui, plan A5a)
 - Status: deferred-minor
-- Owning phase: save/load v0 phase 1
+- Owning phase: after save/load v0
 - Source: design/agent-reports/review-saveload-spec-r1.md M-3; design/agent-reports/architect-saveload-spec-r1-fold.md
 - Owed: Open creates `<name>.lock` beside any file the holder points at (a wrong pick, a random file) and never deletes it; and Open of `scan-records` in the app-data folder takes the scan record's own lock while it tries. Decide whether a failed Open removes a lock file it created, and whether Open also refuses T6b's reserved names.
 
@@ -3566,16 +3566,17 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-spec-r2-m4
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: deferred-minor
+- Status: closed
 - Owning phase: save/load v0 phase 1
 - Source: design/agent-reports/review-saveload-spec-r2.md M-4
 - Owed: A first Save to `<name>` truncates a foreign file `<name>.tmp` already beside it (§SL-2 writes `<name>.tmp` with a plain create). Decide whether a first save refuses while `<name>.tmp` exists (T6 or T6b; a new text goes on the wording list) or keeps the plain create; a later save may still replace a `.tmp` its own crash left.
+- Closed: architect-saveload-plan-r1 I-5: the plain create stays; a `<name>.tmp` beside a name with no file is this save's own crash leftover.
 
 ## saveload-spec-r2-m5
 
 - Tier: save/load v0 (mr-gui, plan A5a)
 - Status: deferred-minor
-- Owning phase: save/load v0 phase 1
+- Owning phase: wording review (saveload-wording-review)
 - Source: design/agent-reports/review-saveload-spec-r2.md M-5
 - Owed: When the window closes while the open item's screen is not shown (the holder on the start screen) and the close-time save fails, the failure's text goes to a save line that is not visible; T15 still asks, so nothing is lost silently, but the holder does not see why. Decide whether the close question shows the failure's text (a wording-review item) or the window shows the item's screen first.
 
@@ -3626,6 +3627,158 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: save/load v0 phases 1 and 3
 - Source: design/agent-reports/review-saveload-spec-r3.md Minor list, unnumbered last item
 - Owed: §SL-17's "Existing tests that change" misses crates/mr-gui/tests/w38_xvfb.rs (ignored Xvfb tests): `START` (L460, three start buttons) goes stale when phase 1 adds "Open saved work", and `MINT_PAGE` (L465, header stops) when Create's header gains Save (phase 1) and Close (phase 3). Two buttons labelled "Save" (header and dialog) can make `by_label(&app, "Save")` ambiguous: the plan names which each test means.
+
+## saveload-plan-r1-m1
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r1.md M-1
+- Owed: The fold's open flag, graded Minor: SL-18 item 2's parenthetical (spec :606) omits SL-E16 (P1d) and SL-E17 (P3), and P1d step 2 (plan :241) also lists "SL-E1..SL-E13 and SL-E15" without SL-E16. Fails closed: the ERRATA/GONE/EDIT lines name it and `checker --after P1d` FAILs "EDIT SL-E16: quote absent". Fix: step 2 reads "SL-E1..SL-E13, SL-E15 and SL-E16"; the spec parenthetical gains "SL-E16 with phase 1, SL-E17 with phase 3 (already in this spec)". The spec half (SL-18 item 2) is folded by SL-E18/E19 in the plan r1 fold; the plan half (P1d step 2) remains.
+
+## saveload-plan-r1-m2
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r1.md M-2
+- Owed: Protocol rule 7 ("New wording is never invented") conflicts with P1d step 2: SL-E2, E3, E4, E9 (P1d clause), E11 (P1d clause), E12, E13 and E14 have a GONE line but no EDIT and no MANUAL, so the implementer writes their new SPEC_ui/plan text and no line tells the phase review to read it. Fix: mark each GONE-only erratum MANUAL as well, and add "rule 7 is about holder-facing text; an erratum's new doc text uses SL-15's own words".
+
+## saveload-plan-r1-m3
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1a
+- Source: design/agent-reports/review-plan-saveload-r1.md M-3
+- Owed: Plan :97 STOP "A stub cannot be written because an item's signature is not in Names": Names gives no function signatures at all, so read literally it fires at every RED. Fix: "Names fixes the module, type and test names; function signatures are the implementer's."
+
+## saveload-plan-r1-m4
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r1.md M-4
+- Owed: The KDF_FROZEN line's format (`KDF_FROZEN m_kib=262144 passes=<3..10> lanes=1 machine=<text>`) appears only in plan-saveload-check.py:396, not in the plan; and plan :790 says "its numbers are in the KDF_FROZEN line" when the format has no timings. Fails closed (checker message). Fix: write the format into P1d step 4. The I-4 fold writes the KDF_FROZEN format into P1d step 4; what remains is the "numbers are in the KDF_FROZEN line" sentence in the gate section.
+
+## saveload-plan-r1-m5
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1a
+- Source: design/agent-reports/review-plan-saveload-r1.md M-5
+- Owed: `sl1_wrong_password`'s Catches cell (:448) asks for the same timing for a truncated file, while `slp1_open_size_check_first` (:454) wants the size check "before any read"; it is undecided whether a wrong-size open still runs the KDF. Both fail closed. Fix: state "a wrong-size file still runs the KDF and both wrap trials before T13" (or drop "or timing").
+
+## saveload-plan-r1-m6
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1a
+- Source: design/agent-reports/review-plan-saveload-r1.md M-6
+- Owed: `slp1_open_size_check_first`'s "sparse 8 GiB file" is not sparse on NTFS by default (set_len allocates), which strains the Windows runner's disk; "under 1 s" is a wall-clock assertion on a loaded machine. Fix: 8 GiB on Unix only; on Windows a 5 MiB file and assert no read through the `FileOps` seam.
+
+## saveload-plan-r1-m7
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r1.md M-7
+- Owed: P1d step 2 re-points cites in the S4, S5, S6 and Preset spec files, which "What the build changes" (:35-43) does not list. Fix: list `design/SPEC_w14s2_s4_create.md`, `_s5_seeds.md`, `_s6_kits.md`, `SPEC_preset_multi_role.md` (cite lines only).
+
+## saveload-plan-r1-m8
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r1.md M-8
+- Owed: D-14 says G-4's no-write test is unchanged, where SL-18 item 7 says it "learn[s]" the new files. The reason holds (the launcher never saves), but the plan overrides the spec with no erratum. Fix: an SL-18 item 7 erratum line, or a one-sentence note in launcher.rs naming `slp1_residual_writes_named` as the save-side proof.
+
+## saveload-plan-r1-m9
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r1.md M-9
+- Owed: SPEC_ui at P1d gains "a folder that looks synced is warned", "a weak password is warned" (SL-E6, E7) and D-14's `last-save-path`, which are built only in P6, P7 and P2. For two to five phases the SPEC_ui states behaviour main does not have. Fix: fold those clauses with P6, P7 and P2, as D-12 does for E9, E11 and E14.
+
+## saveload-plan-r1-m10
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r1.md M-10
+- Owed: D-1 lets the coordinator land P1a to P1c before the freeze. A file saved on main in that window (V0 at 3 passes) does not open after the freeze raises the passes (the parameters are not in the file). Signet drafts only. Fix: "until KDF_FROZEN is set, no build of main is handed to Brian" or "P1a..P1c land behind P1d".
+
+## saveload-plan-r1-m11
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r1.md M-11
+- Owed: slp1_kdf_frozen_values reads the plan file at test time, so moving or archiving the plan breaks a production test; nothing trips "argon2 version changed in Cargo.lock" (:246). Fix: pin the frozen values in a test constant with a comment citing the plan, and add a cargo-deny/lock grep tripwire.
+
+## saveload-plan-r1-m12
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1b
+- Source: design/agent-reports/review-plan-saveload-r1.md M-12
+- Owed: If a directory path is given to Open or Save, which text shows is undecided (T10, T13, T6 or T17). It fails closed. Conditions: a directory typed as the file name, and a picker that returns it. Fix: "a path that is a directory gives T10 (open) / T17 (save)".
+
+## saveload-plan-r1-m13
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1b
+- Source: design/agent-reports/review-plan-saveload-r1.md M-13
+- Owed: If creating `<name>.lock` fails on permission, it is undecided whether T19 or T17 shows. It fails closed. Conditions: a folder writable for the file but not for new files, and a save into it. Fix: "a lock that cannot be created gives T17".
+
+## saveload-plan-r1-m14
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1a
+- Source: design/agent-reports/review-plan-saveload-r1.md M-14
+- Owed: A test placed inside a `mod` block gets a path-qualified name, so the FILTER `test(=name)` lists 0 and the gate fails closed. No line tells the implementer this. Fix: "row tests sit at the top level of their test file".
+
+## saveload-plan-r1-m15
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1a
+- Source: design/agent-reports/review-plan-saveload-r1.md M-15
+- Owed: No row asserts the item record's 25-byte layout byte for byte (only round trips), so a symmetric layout error would pass. Fix: add the field offsets to `slp1_format_layout`'s Catches cell.
+
+## saveload-plan-r1-n1
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1b
+- Source: design/agent-reports/review-plan-saveload-r1.md N-1
+- Owed: Rebase table :75 "T15/T16 compose `create::CLOSE_QUESTION` by name": T16 is not a composition of that text. D-9's "returns ... `create::CLOSE_QUESTION`" is the meaning.
+
+## saveload-plan-r1-n2
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r1.md N-2
+- Owed: plan-saveload-check.py:22 docstring "every spec erratum SL-E1..E15" is stale (it now compares the full set, 17).
+
+## saveload-plan-r1-n3
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P3
+- Source: design/agent-reports/review-plan-saveload-r1.md N-3
+- Owed: `MANUAL SL-E17 P3` sends the phase review to an erratum that is already folded into this spec (SL-9 :342) and touches no other file.
+
+## saveload-plan-r1-n4
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1c
+- Source: design/agent-reports/review-plan-saveload-r1.md N-4
+- Owed: Row `slp1_gui_save_label_disambiguated` tests a test helper and fails at RED only because the helper is a stub (a pin, not behaviour). Row `slp1_kdf_frozen_values` is a text pin by design.
 
 ## preset-wording-review
 
@@ -3903,3 +4056,83 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: none (ownerless test-hygiene residue; batch at end)
 - Source: design/agent-reports/whole-diff-directfix-temp-race.md M3
 - Owed: the name filter is case-sensitive, so an upper-case `CC...` writer is flagged (fails safe); make it case-insensitive only if such a writer is seen.
+
+## saveload-plan-r2-m1
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1b
+- Source: design/agent-reports/review-plan-saveload-r2.md M-1
+- Owed: PLAN row 494 still says "in the draft or on the plan's not-saved list"; D-5 now has a third class (derived).
+
+## saveload-plan-r2-m2
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P2
+- Source: design/agent-reports/review-plan-saveload-r2.md M-2
+- Owed: Row `slp1_residual_writes_named` (line 528) sets "home and XDG config folders"; on Windows `config_dir` reads `appdata` (scan_record.rs:625) and on macOS Library/Application Support, so from P2 the expected `last-save-path` is absent there. Windows job is advisory; fails closed. Say "home, XDG and APPDATA".
+
+## saveload-plan-r2-m3
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1a
+- Source: design/agent-reports/review-plan-saveload-r2.md M-3
+- Owed: `test-kdf = []` under `[features]` is not stated, nor which group adds each manifest line (P1a for refugium-view, P1c for mr-gui); P1a "Files" (line 213) lists only the root Cargo.toml.
+
+## saveload-plan-r2-m4
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r2.md M-4
+- Owed: FOLLOWUPS saveload-plan-r1-m4 "what remains" is stale: the new KDF_FROZEN line carries the minimum in ms, so plan "its numbers are in the KDF_FROZEN line" is now true.
+
+## saveload-plan-r2-m5
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P2
+- Source: design/agent-reports/review-plan-saveload-r2.md M-5
+- Owed: Only the residual row is told to use a test ConfigEnv; other P1c/P2 gui rows that build SaveServices (save_flow, open_flow, reopen) are not, and from P2 would write `last-save-path` in the real config folder. Add "every gui row builds SaveServices with that ConfigEnv".
+
+## saveload-plan-r2-m6
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r2.md M-6
+- Owed: The benchmark's wait, sweep and message logic is written but never run by the implementer, so a loadavg parse slip costs a controller run and an implementer resume. Fails closed.
+
+## saveload-plan-r3-i1
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 plan, P1b
+- Source: design/agent-reports/review-plan-saveload-r3.md I-1
+- Owed: Row slp1_draft_roundtrip is RED on unmodified main and GREEN at P1b with the r3 I-1 text (rename keeps key fields after load; add_person still clears them). Closed by P1b's GREEN commit.
+
+## saveload-plan-r3-i2
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: owed-to-build
+- Owning phase: save/load v0 plan, P1a
+- Source: design/agent-reports/review-plan-saveload-r3.md I-2
+- Owed: bash ci/code-docs-check.sh passes on every phase head (it was red at 721313a; fixed by the r3 fold). Closed by P1a's GREEN commit.
+
+## saveload-plan-r3-m1
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1d
+- Source: design/agent-reports/review-plan-saveload-r3.md M-1
+- Owed: P1d `slp1_kdf_frozen_values` says it equals "the KDF_FROZEN line of this plan" but not how the test gets the line (include_str! of the plan path and a parse is the only way); implementer picks. Fails closed.
+
+## saveload-plan-r3-m2
+
+- Tier: save/load v0 (mr-gui, plan A5a)
+- Status: deferred-minor
+- Owning phase: save/load v0 plan, P1b
+- Source: design/agent-reports/review-plan-saveload-r3.md M-2
+- Owed: Row `slp1_draft_roundtrip` "a path or Mint result called before the load" names no API for a stale result; the implementer must find the generation-token entry points.
