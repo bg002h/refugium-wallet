@@ -4011,8 +4011,7 @@ The footer shows the node state, the network band when not mainnet, and "Cold ke
 your signers and plates". On a narrow window the sidebar and the wizard's step rail stack above
 the content.
 
-**This round (draft 23).** The start screen offers three buttons: "Create a setup"
-(§8.3), "Open a setup from its plates" (§12.1) and "Connect to your node" (§4.2.1).
+**This round (draft 23).** The start screen offers four buttons: "Create a setup" (§8.3), "Open a setup from its plates" (§12.1), "Open saved work" and "Connect to your node" (§4.2.1).
 There is no profile picker (one Signet profile) and no lost-computer report (it
 belongs to the spending wallet, which this round does not have). The network band
 reads "Signet" on every screen. This round has no sidebar: Balance opens from Restore
@@ -4294,7 +4293,7 @@ The Build my own entry (step 1's fourth card) is specified in design/SPEC_w14s2_
 
 Step 4 of the Build my own entry is specified in design/SPEC_w14s2_s5_seeds.md.
 
-This round has no SeedHammer fork, Sitting image, signer transport or profile file,
+This round has no SeedHammer fork, Sitting image or signer transport,
 so the create wizard runs steps 1 to 5 and stops after step 5 with the card minted
 (*pending* MD23-2). Every seed is **made by its holder**, the creator's own included,
 outside Refugium (step 2's existing "by its holder" route): its holder makes it on
@@ -4914,7 +4913,7 @@ kept with the draft for this session (§7's "recorded consents").
   working line and the job line, the consents and the Guided consent text, and "This Mint
   was refused" (below) [D24-E27] (walk-2 PR 3 review r1 I-3; PROVISIONAL owed-to-brian,
   P-24: the review fixed only the order before Minted; this keeps the same order under the
-  Minted section). The close question counts only a save: closing Refugium with a Minted
+  Minted section). The close question counts a save and also asks for unsaved Create work (T15, T16 of design/SPEC_gui_save_load_v0.md): closing Refugium with a Minted
   card not saved asks "Close Refugium? The card is not saved anywhere." with "Close" and
   "Go back" (*default*).
 
@@ -5244,7 +5243,7 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
   implements the rules below: the opt-in accessibility exposure, masking, and no
   spellcheck, autocomplete or IME learning [R17-M7]. The profile passphrase and the RPC
   password (§4.2, §10.3) use the same widget, though they are not secrets in the sense
-  above (framework addendum P-12, O-11) [C2-I7].
+  above (framework addendum P-12, O-11) [C2-I7]. This holds from A5b; until then v0's password fields are masked stock fields (design/SPEC_gui_save_load_v0.md §SL-2).
 - Residual: the framework's key events and the words a screen displays pass through
   strings the app cannot wipe. Single keystrokes and single displayed words may survive
   in freed memory until it is reused. No full secret is ever assembled outside the
@@ -5320,12 +5319,9 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
 ### 10.3 Local state [B-C3, B-I12, B2-I8, B2-M11]
 
 - Everything the app stores (draft setups, names, "Kept at", RPC credentials, node,
-  registration and index records) is one file per profile, encrypted under a
-  passphrase the user types (Argon2id, then an AEAD). It lives in a non-synced
-  application-data folder, marked for exclusion from Time Machine and File History,
-  with the exclusion checked at each start. The plan sets the KDF parameters, the
-  passphrase strength floor and the auto-lock timeout.
-- The passphrase screen says: "Forgetting this passphrase loses names, places and
+  registration and index records) is kept in save files the holder names, each encrypted under a password the holder types (Argon2id, then an AEAD). The save dialog starts in the application-data folder and the holder may choose another; a folder that looks synced is warned (§SL-12); v0 marks no save file for backup exclusion (A5b, §SL-18 item 8). Each format version fixes its KDF parameters; a weak password is warned, never refused; the plan sets the auto-lock timeout (A5b).
+- Save files (v0) are specified in design/SPEC_gui_save_load_v0.md.
+- The password screen says (v0's dialog shows T3 of design/SPEC_gui_save_load_v0.md §SL-4): "Forgetting this password loses names, places and
   records here, never funds: your plates restore every setup. Your spending wallet comes
   back from seed <L>, unless this computer was lost or compromised, in which case
   Refugium helps you sweep it instead." [B3-M6, B5-I10]
@@ -5371,13 +5367,9 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
   [R5-N3], the launcher may run a desktop helper (`zenity`, `kdialog`, `xmessage`,
   `notify-send`), and such a helper may write its own toolkit state (for example KDE's
   KConfig). The addendum's G-4 no-write test covers the helpers, and whatever it finds is
-  added to this list (owner edit of the verbatim copy, UI brainstorm ruling 2026-10-05
-  09:20Z) [R41-N6].
+  added to this list (owner edit of the verbatim copy, UI brainstorm ruling 2026-10-05 09:20Z) [R41-N6]. Save files, `<name>.lock`, `<name>.tmp` (until renamed) and `last-save-path` are writes the holder's save names; the G-4 no-write test is unchanged because the launcher never saves.
 
-- **This round (draft 23).** No profile file exists (plan A5 is not this round's), so
-  Refugium stores nothing between sessions (*pending* MD23-5) but the scan record
-  [D24-E6] and the remembered cookie files [D24-E17]. It writes exactly four kinds of
-  file: two only to a path the holder
+- **This round (draft 23).** Refugium stores nothing between sessions but the save files the holder names (v0, design/SPEC_gui_save_load_v0.md), the scan record [D24-E6] and the remembered cookie files [D24-E17]. It writes exactly five kinds of file: save files at the paths the holder names, with `<name>.lock` and, while one is replaced, `<name>.tmp` beside each; two only to a path the holder
   picks in a save dialog, a minted card's "Save as text file…" (§8.3) and "Save
   unsigned PSBT…" (§12.3); and the scan record, `scan-records` in Refugium's config
   folder (§12.1 "The scan's end from earlier sessions"), which holds, per watch
@@ -6274,7 +6266,7 @@ since `mr` reads its secret lines from stdin.**
 - **MD23-5 Storage without plan A5.** (a) Nothing stored; each session types its
   inputs again, and Core keeps the watch wallet [§4.2.1, §10.3, §12.1]; (b) an
   unencrypted file of the public inputs (card, plates, seat checks), which reveals
-  every address of the setup to whoever reads it; (c) wait for A5. **Recommend (a)**.
+  every address of the setup to whoever reads it; (c) wait for A5. **Recommend (a)**. Superseded by design/SPEC_gui_save_load_v0.md: (c) "wait for A5" is what happened, with A5a's v0 file.
 - **MD23-6 The watch wallet's name.** (a) `watch-` and the set id's first 8
   characters, so a later session finds it [§12.1]; (b) a name the holder types each
   time; (c) a name derived from the card digest. **Recommend (a)**: neutral (§4.2), and

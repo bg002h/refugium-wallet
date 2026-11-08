@@ -3406,10 +3406,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-spec-ui-pointer
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: owed-to-build
+- Status: closed
 - Owning phase: save/load v0 phase 1
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 1
 - Owed: SPEC_ui §10.3 gets "Save files (v0) are specified in design/SPEC_gui_save_load_v0.md." when phase 1 lands.
+- Closed: P1d GREEN: SPEC_ui §10.3 carries "Save files (v0) are specified in design/SPEC_gui_save_load_v0.md." (plan EDIT SL-18-1, checked by `plan-saveload-check.py --after P1d`).
 
 ## saveload-errata-fold
 
@@ -3418,6 +3419,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: save/load v0 phases 1 and 4
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 2
 - Owed: Fold errata SL-E1 to SL-E15 into the plan and SPEC_ui in the phase that makes each true (SL-E14 with phase 4, the rest with phase 1).
+- P1d part closed: SL-E1 to SL-E13 and SL-E15 folded into SPEC_ui and the mr-gui v1 plan (the P2, P4 and P5 clauses of SL-E9, SL-E14 and SL-E11 remain, with their groups; SL-E8, SL-E10 and SL-E15 are read by the phase review).
 
 ## saveload-crates
 
@@ -3439,10 +3441,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-fuzz-target
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: owed-to-build
+- Status: closed
 - Owning phase: save/load v0 phase 1
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 5
 - Owed: A fuzz target for the save-file body parser (records, lengths, unknown kinds).
+- Closed: P1d GREEN: `fuzz/fuzz_targets/save_body.rs` (cargo-fuzz crate outside the workspace, seeded with the P1a corpus); the root manifest excludes `fuzz`.
 
 ## saveload-draft-schema
 
@@ -3456,10 +3459,11 @@ line reads "pending" until the owning thread files the primary entry.
 ## saveload-residual-writes
 
 - Tier: save/load v0 (mr-gui, plan A5a)
-- Status: owed-to-build
+- Status: closed
 - Owning phase: save/load v0 phase 1
 - Source: design/SPEC_gui_save_load_v0.md §SL-18 item 7
 - Owed: The residual-writes list and G-4's no-write test learn the save file, <name>.lock, <name>.tmp and last-save-path.
+- Closed: P1d GREEN: SPEC_ui §10.3 "Residual writes" gains D-14's sentence; the save-side proof is row `slp1_residual_writes_named` (P1c).
 
 ## saveload-secret-hardening
 
@@ -3481,7 +3485,7 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: save/load v0 (refugium-view saveload)
 - Status: deferred-minor
-- Owning phase: P1b
+- Owning phase: end of save/load cycle
 - Source: design/agent-reports/architect-saveload-names.md (Minor)
 - Owed: `ConfigEnv` holds `HOME` but not `USERPROFILE` (scan_record.rs:568-586), so on Windows a relative "Save to" name resolves against the process's current folder and the start path has no home folder (it stays `%APPDATA%\Refugium`). Fixing it touches `ConfigEnv`, which the scan record shares. Not a wrong card, binding or address.
 

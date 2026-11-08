@@ -59,7 +59,7 @@ The flag seed is Alice's emergency key, a second seed of Alice's (U16, W92).
 
 ## S4-1 Step 1: the fourth card
 
-Step 1's cards (at design/SPEC_ui_refugium_wallet.md:4392 "Step 1's cards") get a fourth
+Step 1's cards (at design/SPEC_ui_refugium_wallet.md:4391 "Step 1's cards") get a fourth
 card after the presets, in Guided and in Advanced. The cards-per-row rule is unchanged:
 the card takes the next place. It is a radio button of the same group.
 - Title: "Build my own".
@@ -73,7 +73,7 @@ entry **Preset**, as today. The rail and steps 2 to 10 then follow the entry (S4
 
 A switch between the two entries keeps each entry's inputs separately for the session.
 It clears every key field, as a step 1 change does today
-(at design/SPEC_ui_refugium_wallet.md:5140 "A change to step 1 (preset or slot table) clears every").
+(at design/SPEC_ui_refugium_wallet.md:5139 "A change to step 1 (preset or slot table) clears every").
 
 Step 1's reason text "Pick a shape for this setup first." stays while no card is chosen.
 
@@ -112,7 +112,7 @@ version."
   place of "steps 1 to 3".
 
 **Action bar.** It follows today's rule
-(at design/SPEC_ui_refugium_wallet.md:4352 "The action bar"), with Build my own's rail
+(at design/SPEC_ui_refugium_wallet.md:4351 "The action bar"), with Build my own's rail
 titles:
 - "Continue to People and roles", "Continue to Refuges", "Continue to Seeds and keys",
   "Continue to Check and mint".
@@ -122,7 +122,7 @@ titles:
 Step 4 has no gate of its own, as step 3 has today. Step 5's Mint and step 6's Save act
 as today's steps 4 and 5.
 
-**Rail statuses** (at design/SPEC_ui_refugium_wallet.md:4376 "The rail"). They map one
+**Rail statuses** (at design/SPEC_ui_refugium_wallet.md:4375 "The rail"). They map one
 step on:
 - Step 1 is done while a card is chosen.
 - Step 2 is done while S4-3's gate passes.
@@ -132,7 +132,7 @@ step on:
 ## S4-3 Step 2: People and roles (Build my own)
 
 Step 2's page is today's "People" part only
-(at design/SPEC_ui_refugium_wallet.md:4465 "Step 2's page"), with three changes.
+(at design/SPEC_ui_refugium_wallet.md:4464 "Step 2's page"), with three changes.
 - It has no "Your setup at a glance" card, no letter help, no letter table, no "Seeds
   this person keeps" ticks and no seat pickers. Letters move to step 4 (S4-7).
 - The instruction reads "Add each person who will hold a key, starting with yourself.
@@ -176,7 +176,7 @@ with its own plate of that seed (rows S4-M15, S4-M15b).
 Items 2, 4, 5 and 6 also show as amber notices under the row they name (item 6 under
 the later row), each its own
 selectable block. This is today's rule
-(at design/SPEC_ui_refugium_wallet.md:4590 "Step 2's gate").
+(at design/SPEC_ui_refugium_wallet.md:4589 "Step 2's gate").
 
 **Changes at step 2 that touch step 3** (PROVISIONAL, Q20).
 - Removing a row, or leaving Executor as its only role, removes every spending path the
@@ -556,7 +556,7 @@ After the intro, step 4 shows these parts in order.
    is one seed (§3), and U2's tell-apart-by-fingerprint warning belongs to S5
    (PROVISIONAL, Q8).
 2. **The seat blocks.** Today's seat blocks follow
-   (at design/SPEC_ui_refugium_wallet.md:4659 "The path for each seat"), one per derived
+   (at design/SPEC_ui_refugium_wallet.md:4658 "The path for each seat"), one per derived
    seat, in seat order.
    - Each block's first line is "<seat name> · seed <L> · <holder's row title>".
    - A seat's name is its seed's title when that seed has one seat. When it has several,
@@ -566,7 +566,7 @@ After the intro, step 4 shows these parts in order.
      (refuge, path) it signs, in plane then path order.
 3. **The key-record text, the path line, Show details, the other-cards tick and its
    rules** are today's, unchanged
-   (at design/SPEC_ui_refugium_wallet.md:4712 "Other Refugium cards").
+   (at design/SPEC_ui_refugium_wallet.md:4711 "Other Refugium cards").
 
 **The keyless path call** is today's call with S4-8's request (shapes file, roles, seat
 map, heir cards, no keys). It returns code 1 with
@@ -584,7 +584,7 @@ entry).
   changes include a name, an heir card mode, a refuge name, a lock value, keys needed,
   and adding or removing a path that adds or removes no seat.
 
-**Inherited texts for this entry.** Each step number below reads one more than today's text: the cleared-keys notice (at design/SPEC_ui_refugium_wallet.md:4638 "Cleared keys notice") says "at step 4" in both its texts, shows at steps 1, 2 and 3 (any change that clears a key field that held text, as S4-7 lists them) until step 4 is next opened, and names the seats by their S4-7 seat names; Mint's gate reason reads "Mint waits for your answer about other cards (step 4)."; a change at steps 1 to 4 clears a Minted card (a key field edit included), a change at steps 1 to 3 also clears a code 1 or 2 result, and a change at step 4 (a key field or a seed's letter) keeps that result as today's step 3 does (architect s4-build-choices-7 Q1). A seat a later change removes leaves the cleared-keys notice, and the notice goes when it names no seat (architect s4-build-choices-6 Q2).
+**Inherited texts for this entry.** Each step number below reads one more than today's text: the cleared-keys notice (at design/SPEC_ui_refugium_wallet.md:4637 "Cleared keys notice") says "at step 4" in both its texts, shows at steps 1, 2 and 3 (any change that clears a key field that held text, as S4-7 lists them) until step 4 is next opened, and names the seats by their S4-7 seat names; Mint's gate reason reads "Mint waits for your answer about other cards (step 4)."; a change at steps 1 to 4 clears a Minted card (a key field edit included), a change at steps 1 to 3 also clears a code 1 or 2 result, and a change at step 4 (a key field or a seed's letter) keeps that result as today's step 3 does (architect s4-build-choices-7 Q1). A seat a later change removes leaves the cleared-keys notice, and the notice goes when it names no seat (architect s4-build-choices-6 Q2).
 
 ## S4-8 The derivation: seats, templates, shapes file and request
 
@@ -639,7 +639,7 @@ is refused by mr; the gate runs this as row S4-M13.
 - `role` = one value per role of each person, in row order and, within a row, in the
   order Creator, Co-signer, Heir, Executor: `<token>=<role>:<letters>`, or
   `<token>=helper` for an Executor. All of a person's values use one token: today's
-  token (at crates/refugium-view/src/create/mod.rs:2122 "fn token") of their first role
+  token (at crates/refugium-view/src/create/mod.rs:2123 "fn token") of their first role
   in that order, with the number the row took with that role. A row holds one number for each role it has ticked: ticking a role gives the row that role's lowest number from 1 that no other row holds for that role, whether or not it is the row's first role, and unticking the role frees the number. The token and the title fallback use the first role's number. Two tokens on one seed
   mint as two people's kits (row S4-M15c). The letters are the
   person's main seed's letter (when they have a main seed) followed by their emergency seed's, whatever their order; e.g.
@@ -656,7 +656,7 @@ is refused by mr; the gate runs this as row S4-M13.
   - Both may be one path (row S4-M03h).
   - A Not before is never soon. mr's first receivable epoch (at crates/mr-codec/src/eval.rs@34e5a635:968 "pub fn try_first_receivable_epoch") is the smallest e at which every Not before of the refuge, moved by e deltas, is at least 30 days after the tip: 4,320 blocks or 2,592,000 s (at crates/mr-codec/src/guard.rs@34e5a635:104 "pub fn from_days"). So there each Not before is at least 30 days out (rows S4-M03e to S4-M03g).
   - `hot_cold_seed` is asked as today's consents are
-    (at design/SPEC_ui_refugium_wallet.md:4831 "Consents at step 4"), in Advanced and,
+    (at design/SPEC_ui_refugium_wallet.md:4830 "Consents at step 4"), in Advanced and,
     for this one, in Guided too, since Guided's own offers reach it.
   - Its tick label, for the one seed that the rule above names, is "I accept: <seed title> can spend alone at once or within about 15 days, and is also one key of a multisig."; for two or more seeds it is "I accept: <seed titles, joined by ', ' with ' and ' before the last> can each spend alone at once or within about 15 days, and each is also one key of a multisig." The seeds are those the rule above names, computed by the wallet from the paths (step 4's seed titles). (PROVISIONAL, Q12)
 
@@ -674,9 +674,9 @@ It derives seats B, F, G, P and, at tip 324,700, the template
 ## S4-9 Step 5: Check and mint (Build my own)
 
 Mint, its job, its gate and its consents are today's step 4
-(at design/SPEC_ui_refugium_wallet.md:5115 "Gating this round"), with S4-8's request. **Step 3's gate at steps 4 and 5.** The clock moves while steps 4 and 5 are open, so a Not before date that step 3 let through can come to refuse. While step 3's gate (S4-6) is off, Mint's gate reason is that gate's reason, before every reason but a running job's line, and step 4's path line shows the same reason; neither Mint nor the path line call is made (architect s4-build-choices-15 Q1, Q2).
+(at design/SPEC_ui_refugium_wallet.md:5114 "Gating this round"), with S4-8's request. **Step 3's gate at steps 4 and 5.** The clock moves while steps 4 and 5 are open, so a Not before date that step 3 let through can come to refuse. While step 3's gate (S4-6) is off, Mint's gate reason is that gate's reason, before every reason but a running job's line, and step 4's path line shows the same reason; neither Mint nor the path line call is made (architect s4-build-choices-15 Q1, Q2).
 
-**Mint's leads.** Today's leads (at design/SPEC_ui_refugium_wallet.md:4985 "The failure line, after `mr: `") apply, with S4-7's seat names, except:
+**Mint's leads.** Today's leads (at design/SPEC_ui_refugium_wallet.md:4984 "The failure line, after `mr: `") apply, with S4-7's seat names, except:
 - Row 1 (a record not at its seat's path): "at the path step 3 shows for its seat" reads "at the path step 4 shows for its seat", and its n is 4.
 - Row 2 (equal master fingerprints, two letters): the lead reads "The key records for <seat a> and <seat b> come from one seed (they have the same master fingerprint), but they are seats of two different seeds, <L1> and <L2>. Paste each seat's key record from the hardware wallet that holds that seat's own seed. If one seed is meant to serve both, make a second seed and pick its letter at step 4." and its n is 4.
 - Row 3 (two different seeds, one letter): the lead reads "<seat a> and <seat b> are both seed <L>, but their key records come from two different seeds. Paste each seat's key record from the hardware wallet that holds seed <L>." and its n is 4.
@@ -687,16 +687,16 @@ Mint, its job, its gate and its consents are today's step 4
 its date must be at least 456 days after the current block's time. Pick a later date at
 step 3." It shows as a Mint job's reply text does, in place of a result; a Minted card stays (architect s4-build-choices-7 Q1).
 
-**Before Mint, "What Mint makes"** (at design/SPEC_ui_refugium_wallet.md:4742 "The summary before Mint") is today's card, shown at step 5, with these changes:
+**Before Mint, "What Mint makes"** (at design/SPEC_ui_refugium_wallet.md:4741 "The summary before Mint") is today's card, shown at step 5, with these changes:
 1. Item 1 is, for each refuge in plane order, its name (body role, weight 600), then its rows "Spending path <j>: <the path's summary>" (S4-5) as step 3's refuge card shows them (body role, 14 px, no dot).
 2. In item 2, "Seat" is S4-7's seat name and "Held by" is the seat's one holder, the row title its seat block names. Every seed has a holder and a letter (S4-7), so "not chosen" and "nobody yet" do not show.
 3. Item 3's Heir rows are the rows with Heir ticked, in row order.
 4. Item 4 reads "Mint makes one card (mr1) and the kit notes of each person at step 2, one kit per role: <k> kits." <k> is the number of `role` values in S4-8's request, since mr makes one kit per role, an Executor's included (rows S4-M15, S4-M15b, S4-M15d); "1 kit" when it is one.
 5. Item 5's Copy text follows items 1 to 4 as changed: each refuge name followed by its rows where the preset's title and its spending lines stand.
-6. The first-word checks (at design/SPEC_ui_refugium_wallet.md:4789 "First-word checks") read "Seed <L> (<its holder's row title>): its first word is between <first> and <last>".
+6. The first-word checks (at design/SPEC_ui_refugium_wallet.md:4788 "First-word checks") read "Seed <L> (<its holder's row title>): its first word is between <first> and <last>".
 
 **Minted, item 3 "Who can spend, and when"**
-(at design/SPEC_ui_refugium_wallet.md:4860 "Who can spend, and when") is built for this
+(at design/SPEC_ui_refugium_wallet.md:4859 "Who can spend, and when") is built for this
 entry from mr's lines, not from step 1's preset lines. For each refuge, in mr's order:
 1. The refuge's kit-notes line, verbatim, e.g. `refuge 0 "Vault" (shape 0, id …): 4
    spending paths`.
@@ -723,7 +723,7 @@ epoch …", "one epoch (no delta) …", "refuge <k> … can never spend it or ta
 for Warning D) show above the fold as today's rule says.
 
 **Step 6's kit cards** are today's step 5 kit cards
-(at design/SPEC_ui_refugium_wallet.md:5031 "Reading a kit"), with one change for a person of
+(at design/SPEC_ui_refugium_wallet.md:5030 "Reading a kit"), with one change for a person of
 two or more roles (rows S4-M15, S4-M15d). mr names each of their kits "<token> (<role>)" in its
 later plate lines (at crates/mr-codec/src/kits.rs@93643997:235-241 "pub fn label"), e.g.
 `kit cosigner1 (heir), ms1 plate of seed M: …` and `(kits cosigner1 (co-signer), cosigner1 (heir):
