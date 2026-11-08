@@ -1,5 +1,7 @@
-//! Save/load v0, group P1a (design/PLAN_gui_save_load_v0.md): the file format,
-//! crypto, lock and atomic write. Every `#[test]` here is one TRACE row of the
+//! Save/load v0, groups P1a and P1b (design/PLAN_gui_save_load_v0.md): P1a is
+//! the file format, crypto, lock and atomic write; P1b (the section "P1b rows"
+//! below) is the Create draft, the Save and Open dialog models, the save line,
+//! autosave rules and the close question. Every `#[test]` here is one TRACE row of the
 //! plan, named exactly as the plan's row index names it, at the top level of
 //! this file (a test inside a `mod` gets a path-qualified name and the gate's
 //! `test(=name)` filter would list none).
@@ -1189,4 +1191,1354 @@ fn slp1_folder_flush_error_ignored() {
     drop(f);
     let g = OpenFile::open(&svc, &path, pw("pw")).unwrap();
     assert_eq!(g.body().items[0].records, vec![draft(3, 11)]);
+}
+
+// ---- P1b rows: the draft, the dialog models, the save line ------------------
+//
+// Support for the P1b rows. Signet test keys only (`support`, `menu_records`).
+
+#[allow(dead_code)]
+#[path = "support/menu_records.rs"]
+mod menu_records;
+#[allow(dead_code)]
+mod support;
+
+use std::collections::{BTreeSet, VecDeque};
+
+use mr_codec::api::{
+    CreateRequest, Failure as MrFailure, Io, MintedCard, Network as MrNetwork, Outcome, Report,
+};
+use refugium_node::core::Method;
+use refugium_node::fake::ScriptedCore;
+use refugium_node::node::{Clock as NodeClock, Network as NodeNetwork, Node, NodeState};
+use refugium_view::create::menu::path::{Field, PathKind};
+use refugium_view::create::menu::{Band, RefugeId};
+use refugium_view::create::{
+    CLOSE_QUESTION, CreateApi, CreateModel, Entry, HeirCard, Level, Role, SlotTable,
+};
+use refugium_view::restore::scan_record::{ConfigOs, config_dir};
+use refugium_view::saveload::model::{
+    OpenDialog, SaveDialog, SaveLine, SaveSession, close_question,
+};
+use serde_json::{Value, json};
+
+const SEP: char = std::path::MAIN_SEPARATOR;
+
+/// Services over `dir`: the app-data folder is `dir/cfg/refugium` (Unix) or
+/// `dir/cfg/Refugium` (Windows), not created; the home folder is `dir/home`.
+fn p1b_services(dir: &Path, ops: Arc<dyn FileOps>) -> SaveServices {
+    let home = dir.join("home");
+    fs::create_dir_all(&home).unwrap();
+    let cfg = dir.join("cfg");
+    SaveServices {
+        clock: TestClock::at(1_000),
+        ops,
+        kdf: KdfParams::TEST,
+        random: Arc::new(OsRandom),
+        env: ConfigEnv {
+            xdg_config_home: Some(cfg.to_string_lossy().into_owned()),
+            home: Some(home.to_string_lossy().into_owned()),
+            appdata: Some(cfg.to_string_lossy().into_owned()),
+        },
+    }
+}
+
+fn std_p1b(dir: &Path) -> SaveServices {
+    p1b_services(dir, Arc::new(StdOps))
+}
+
+fn app_dir(svc: &SaveServices) -> PathBuf {
+    config_dir(ConfigOs::this(), &svc.env).unwrap()
+}
+
+fn text_of(p: &Path) -> String {
+    p.to_string_lossy().into_owned()
+}
+
+/// The first save through the dialog; the dialog after `finish`.
+fn first_save(
+    svc: &SaveServices,
+    session: &mut SaveSession,
+    draft: Vec<u8>,
+    path: &Path,
+    password: &str,
+) -> (SaveDialog, bool) {
+    let mut d = SaveDialog::new(svc);
+    d.set_path(&text_of(path));
+    d.set_password(password);
+    d.set_again(password);
+    let job = d.press_save(svc, draft).expect("the checks pass");
+    assert!(d.busy());
+    assert_eq!(d.message(), Some(texts::T7));
+    let ok = d.finish(job.run(), session);
+    (d, ok)
+}
+
+/// Open `path` through the dialog into `create` and `session`.
+fn open_saved(
+    svc: &SaveServices,
+    session: &mut SaveSession,
+    create: &mut CreateModel,
+    path: &Path,
+    password: &str,
+) -> (OpenDialog, bool) {
+    let mut d = OpenDialog::new(svc);
+    d.set_path(&text_of(path));
+    d.set_password(password);
+    let job = d.press_open(svc).expect("the checks pass");
+    assert!(d.busy());
+    assert_eq!(d.message(), Some(texts::T12));
+    let ok = d.finish(job.run(), create, session);
+    (d, ok)
+}
+
+/// UI 8.3's example, steps 1 and 2: `owner-heir`, a creator (B) and an heir (P).
+fn owner_heir() -> CreateModel {
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("owner-heir"));
+    let a = m.participants()[0];
+    m.set_role(a, Role::Creator);
+    m.set_name(a, "Ann");
+    m.toggle_kit_letter(a, 'B');
+    let b = m.add_participant();
+    m.set_role(b, Role::Heir);
+    m.set_name(b, "Ben");
+    m.toggle_kit_letter(b, 'P');
+    assert!(m.choose_seat_seed(0, 'B'));
+    assert!(m.choose_seat_seed(1, 'P'));
+    m.set_sibling_tick(true);
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true);
+    }
+    m
+}
+
+/// The example with its two key records.
+fn example() -> CreateModel {
+    let mut m = owner_heir();
+    m.edit_key(0, support::REC0);
+    m.edit_key(1, support::REC1);
+    m
+}
+
+/// A Build my own model with every input group set.
+fn bmo_full() -> CreateModel {
+    let mut m = CreateModel::new();
+    m.set_level(Level::Advanced);
+    assert!(m.choose_build_my_own());
+    m.set_now(1_790_986_000);
+    let alice = m.people()[0];
+    m.set_person_name(alice, "Alice");
+    let bob = m.add_person();
+    m.set_person_name(bob, "Bob");
+    m.tick_role(bob, Role::Heir, true);
+    let eve = m.add_person();
+    m.set_person_name(eve, "Eve");
+    m.tick_role(eve, Role::Helper, true);
+    m.set_person_heir_card(bob, HeirCard::Executor(Some(eve)));
+    let vault = m.add_refuge(Band::Vault).unwrap();
+    m.set_refuge_name(vault, "Deep vault");
+    m.set_refuge_classic(vault, true);
+    let day = m.add_refuge(Band::Everyday).unwrap();
+    let add = |m: &mut CreateModel, r: RefugeId, who: &[_], kind| {
+        m.open_picker(r);
+        for p in who {
+            m.picker_tick(*p, true);
+        }
+        m.picker_choose(kind);
+        m.picker_add().expect("the path is added")
+    };
+    let multi = add(&mut m, vault, &[alice, bob], PathKind::Multisig);
+    m.set_path_keys(multi, 2);
+    let heir = add(&mut m, vault, &[bob], PathKind::PrimaryHeir);
+    m.set_field(heir, Field::Wait, "300");
+    m.set_nb_on(heir, true);
+    m.set_field(heir, Field::NotBefore, "500000");
+    add(&mut m, day, &[alice], PathKind::Multisig);
+    let seeds = m.build_seeds();
+    assert!(m.set_seed_letter(seeds[0], 'M'));
+    for s in 0..m.seat_count() {
+        let word = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"][s % 7];
+        assert!(!m.edit_key(s, menu_records::record(word, s as u32)));
+    }
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true);
+    }
+    m
+}
+
+fn json_of(draft: &[u8]) -> Value {
+    serde_json::from_slice(draft).unwrap()
+}
+
+fn keys_of(v: &Value) -> BTreeSet<String> {
+    v.as_object().unwrap().keys().cloned().collect()
+}
+
+fn set_of(names: &[&str]) -> BTreeSet<String> {
+    names.iter().map(|s| (*s).to_owned()).collect()
+}
+
+/// A path as the dialogs print it.
+fn shown(p: &Path) -> String {
+    p.display().to_string()
+}
+
+fn file_name_of(p: &Path) -> String {
+    p.file_name().unwrap().to_string_lossy().into_owned()
+}
+
+/// `OpenFile::open` of the file at `path`, for what the save wrote.
+fn reopen(svc: &SaveServices, path: &Path, password: &str) -> OpenFile {
+    OpenFile::open(svc, path, pw(password)).unwrap()
+}
+
+/// A file system whose reads are refused (permission denied).
+struct DenyRead;
+
+impl FileOps for DenyRead {
+    fn len(&self, path: &Path) -> io::Result<u64> {
+        StdOps.len(path)
+    }
+    fn read(&self, _path: &Path) -> io::Result<Vec<u8>> {
+        Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "injected read failure",
+        ))
+    }
+    fn create(&self, path: &Path) -> io::Result<Box<dyn WriteFile>> {
+        StdOps.create(path)
+    }
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        StdOps.rename(from, to)
+    }
+    fn sync_dir(&self, dir: &Path) -> io::Result<()> {
+        StdOps.sync_dir(dir)
+    }
+    fn remove(&self, path: &Path) -> io::Result<()> {
+        StdOps.remove(path)
+    }
+    fn lock(&self, path: &Path) -> Result<Box<dyn LockGuard>, LockError> {
+        StdOps.lock(path)
+    }
+}
+
+// A Mint without a node's mr: the API answers with a card.
+struct CardApi;
+
+impl CreateApi for CardApi {
+    fn create(
+        &self,
+        _req: CreateRequest,
+        _network: MrNetwork,
+        _io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        Outcome {
+            report: Report::default(),
+            result: Ok((
+                0,
+                Some(MintedCard {
+                    strings: vec!["mr1other".to_owned()],
+                    set_id: "0000000000000001".into(),
+                    digest: "0000000000000002".into(),
+                }),
+            )),
+        }
+    }
+}
+
+const NOW: u64 = 1_790_986_000;
+
+struct FixedClock(u64);
+
+impl NodeClock for FixedClock {
+    fn now(&self) -> u64 {
+        self.0
+    }
+}
+
+/// A node a Connect gave Synced, with its script.
+fn connected() -> (Node, ScriptedCore) {
+    let reply = json!({
+        "chain": "signet", "blocks": support::TIP_HEIGHT, "headers": support::TIP_HEIGHT,
+        "time": NOW, "mediantime": support::TIP_TIME, "initialblockdownload": false,
+        "pruned": false, "signet_challenge": "512103ad",
+    });
+    let sc = ScriptedCore::new().synced_but(NOW, Method::GetBlockchainInfo, reply);
+    let mut node = Node::new(NodeNetwork::signet(), PathBuf::from("/nonexistent/signet/.cookie"));
+    let f = sc.factory();
+    node.connect_with(&f, &FixedClock(NOW), &|| {
+        PathBuf::from("/nonexistent/signet/.cookie")
+    })
+    .unwrap();
+    assert_eq!(node.state(), &NodeState::Synced);
+    (node, sc)
+}
+
+/// Run `f` on a thread with the stack mr needs.
+fn big<T: Send>(f: impl FnOnce() -> T + Send) -> T {
+    std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn_scoped(s, f)
+            .unwrap()
+            .join()
+            .unwrap()
+    })
+}
+
+/// Press Mint on `m`; the card is Minted and not saved anywhere.
+fn mint(m: &mut CreateModel, node: &mut Node, sc: &ScriptedCore) {
+    let mut core = sc.clone();
+    big(|| m.mint(node, &mut core, &FixedClock(NOW), &CardApi)).unwrap();
+    assert!(m.minted().is_some());
+}
+
+// ---- P1b rows: sl1 -----------------------------------------------------------
+
+#[test]
+fn sl1_save_any_step() {
+    let dir = scratch("p1b-any-step");
+    let svc = std_p1b(&dir);
+    // Step 3 with a key field showing a refusal.
+    let mut m = owner_heir();
+    assert!(m.open_step(3));
+    m.edit_key(0, "@1=tpubWrongSeat");
+    assert!(m.key_field(0).refusal().is_some(), "a refusal shows");
+    let draft = m.to_draft();
+    let path = dir.join("any-step.dat");
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, draft.clone(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(session.is_open());
+    let f = reopen(&svc, &path, "pw");
+    // Cannot open while this window holds the lock; read after it is released.
+    drop(f);
+}
+
+#[test]
+fn sl1_first_save_dialog() {
+    let dir = scratch("p1b-first-dialog");
+    let svc = std_p1b(&dir);
+    let want = format!("{}{SEP}", app_dir(&svc).display());
+    // The app-data folder is absent.
+    let d = SaveDialog::new(&svc);
+    assert_eq!(d.path(), want);
+    assert_eq!((d.password(), d.again()), ("", ""));
+    assert!(!d.busy());
+    // The app-data folder exists: still it, never the home folder.
+    fs::create_dir_all(app_dir(&svc)).unwrap();
+    let d = SaveDialog::new(&svc);
+    assert_eq!(d.path(), want);
+    assert!(!d.path().starts_with(&text_of(&dir.join("home"))));
+    // No default name: nothing follows the separator.
+    assert!(d.path().ends_with(SEP));
+}
+
+#[test]
+fn sl1_password_mismatch() {
+    let dir = scratch("p1b-mismatch");
+    let svc = std_p1b(&dir);
+    let path = dir.join("m.dat");
+    let mut d = SaveDialog::new(&svc);
+    d.set_path(&text_of(&path));
+    d.set_password("one");
+    d.set_again("two");
+    assert!(d.press_save(&svc, vec![1]).is_none());
+    assert_eq!(d.message(), Some(texts::T5));
+    assert_eq!((d.password(), d.again()), ("", ""));
+    assert_eq!(d.path(), text_of(&path));
+    assert!(!d.busy());
+    assert!(!path.exists());
+    assert!(!lock_path(&path).exists());
+}
+
+#[test]
+fn sl1_existing_name_refused() {
+    let dir = scratch("p1b-existing");
+    let svc = std_p1b(&dir);
+    let path = dir.join("old.dat");
+    let mut s0 = SaveSession::new();
+    let (_, ok) = first_save(&svc, &mut s0, vec![7; 9], &path, "pw");
+    assert!(ok);
+    s0.close();
+    let before = fs::read(&path).unwrap();
+    let mut d = SaveDialog::new(&svc);
+    d.set_path(&text_of(&path));
+    d.set_password("secret");
+    d.set_again("secret");
+    assert!(d.press_save(&svc, vec![8; 9]).is_none());
+    assert_eq!(d.message(), Some(texts::T6));
+    assert_eq!((d.password(), d.again()), ("secret", "secret"));
+    assert_eq!(fs::read(&path).unwrap(), before);
+}
+
+#[test]
+fn sl1_reserved_name_refused() {
+    let dir = scratch("p1b-reserved");
+    let svc = std_p1b(&dir);
+    let app = app_dir(&svc);
+    fs::create_dir_all(&app).unwrap();
+    let refused = |path: &Path| {
+        let mut d = SaveDialog::new(&svc);
+        d.set_path(&text_of(path));
+        let job = d.press_save(&svc, vec![1]);
+        let was = d.message().map(str::to_owned);
+        (job.is_none(), was)
+    };
+    let mut cases: Vec<PathBuf> = vec![
+        dir.join("x.tmp"),
+        dir.join("x.lock"),
+        dir.join("X.TMP"),
+        dir.join("x.Lock"),
+        app.join("last-save-path"),
+        app.join("scan-records"),
+        app.join("LAST-SAVE-PATH"),
+        app.join("Scan-Records.old"),
+        // `..` into the app-data folder, through a folder that does not exist.
+        app.join("nowhere").join("..").join("LAST-SAVE-PATH"),
+        app.join("..").join(file_name_of(&app)).join("scan-records"),
+    ];
+    #[cfg(unix)]
+    {
+        let link = dir.join("link");
+        std::os::unix::fs::symlink(&app, &link).unwrap();
+        cases.push(link.join("scan-records"));
+    }
+    for c in &cases {
+        let (none, msg) = refused(c);
+        assert!(none, "{}", c.display());
+        assert_eq!(msg.as_deref(), Some(texts::T6B), "{}", c.display());
+    }
+    assert_eq!(fs::read_dir(&app).unwrap().count(), 0, "nothing written");
+    assert_eq!(fs::read_dir(&dir).unwrap().filter(|e| {
+        let n = e.as_ref().unwrap().file_name().to_string_lossy().into_owned();
+        n.ends_with(".tmp") || n.ends_with(".lock")
+    }).count(), 0);
+    // The same names elsewhere are fine: only the app-data folder's own files.
+    let (none, _) = refused(&dir.join("last-save-path"));
+    assert!(!none);
+    let (none, _) = refused(&dir.join("scan-records"));
+    assert!(!none);
+}
+
+#[test]
+fn sl1_cancel_keeps_warning() {
+    let dir = scratch("p1b-cancel");
+    let svc = std_p1b(&dir);
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("owner-heir"));
+    let mut session = SaveSession::new();
+    let mut d = SaveDialog::new(&svc);
+    d.set_path(&text_of(&dir.join("never.dat")));
+    d.set_password("a");
+    d.set_again("a");
+    // Go back: the dialog is dropped; nothing was pressed or written.
+    drop(d);
+    assert!(!dir.join("never.dat").exists());
+    assert!(!session.is_open());
+    assert_eq!(session.save_line(m.has_input()), SaveLine::NotSaved);
+    assert_eq!(session.save_line(m.has_input()).text(), Some(texts::T1));
+    assert_eq!(close_question(&m, &session), Some(texts::T15));
+}
+
+#[test]
+fn sl1_not_saved_note() {
+    let mut session = SaveSession::new();
+    let mut m = CreateModel::new();
+    assert!(!m.has_input());
+    assert_eq!(session.save_line(m.has_input()), SaveLine::Nothing);
+    assert_eq!(session.save_line(m.has_input()).text(), None);
+    assert!(m.choose_preset("owner-heir"));
+    assert!(m.has_input());
+    assert_eq!(session.save_line(m.has_input()), SaveLine::NotSaved);
+    assert_eq!(texts::T1, "Not saved yet. Save once to turn on autosave.");
+    let mut b = CreateModel::new();
+    assert!(b.choose_build_my_own());
+    assert!(b.has_input());
+}
+
+#[test]
+fn sl1_reopen_step() {
+    let dir = scratch("p1b-reopen");
+    let svc = std_p1b(&dir);
+    let mut m = example();
+    assert!(m.open_step(3));
+    m.edit_key(0, "@1=tpubWrongSeat");
+    let refusal = m.key_field(0).refusal();
+    assert!(refusal.is_some());
+    let path = dir.join("r.dat");
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    session.close();
+    let mut s2 = SaveSession::new();
+    let mut fresh = CreateModel::new();
+    let (d, ok) = open_saved(&svc, &mut s2, &mut fresh, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(fresh.current_step(), 3);
+    assert_eq!(fresh.key_field(0).refusal(), refusal);
+    assert_eq!(fresh.key_field(0).text(), "@1=tpubWrongSeat");
+    assert_eq!(fresh.key_field(1).record(), m.key_field(1).record());
+    assert_eq!(s2.save_line(fresh.has_input()).text(), Some("Autosave is on: r.dat."));
+}
+
+#[test]
+fn sl1_file_changed() {
+    let dir = scratch("p1b-changed");
+    let svc = std_p1b(&dir);
+    let m = owner_heir();
+    for case in ["salt", "nonce"] {
+        let path = dir.join(format!("{case}.dat"));
+        let mut session = SaveSession::new();
+        let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+        assert!(ok, "{:?}", d.message());
+        let mut bytes = fs::read(&path).unwrap();
+        match case {
+            // Another salt.
+            "salt" => bytes[0] ^= 0xff,
+            // The same salt, a copy with another slot 0 body nonce.
+            _ => bytes[BODY0_OFFSET] ^= 0xff,
+        }
+        fs::write(&path, &bytes).unwrap();
+        let mut m2 = owner_heir();
+        m2.set_sibling_tick(false);
+        let job = session.begin_save(m2.to_draft()).expect("a file is open");
+        session.finish_save(job.run());
+        assert_eq!(fs::read(&path).unwrap(), bytes, "{case}: nothing written");
+        assert!(!tmp_path(&path).exists());
+        assert!(!session.is_open(), "{case}: no longer the open file");
+        assert!(lock_is_free(&path), "{case}: lock released");
+        let want = texts::fill(texts::T20, &[("file name", &format!("{case}.dat"))]);
+        let line = session.save_line(true);
+        assert_eq!(line, SaveLine::Changed(want.clone()));
+        assert_eq!(line.text(), Some(want.as_str()));
+        // T20 stays, in place of T1, while Create has input.
+        assert_eq!(session.save_line(true), SaveLine::Changed(want));
+        // The next Save is a first save, and its success clears T20.
+        let second = dir.join(format!("{case}-2.dat"));
+        let (d, ok) = first_save(&svc, &mut session, m2.to_draft(), &second, "pw2");
+        assert!(ok, "{:?}", d.message());
+        assert_eq!(
+            session.save_line(true),
+            SaveLine::On(format!("Autosave is on: {case}-2.dat."))
+        );
+        session.close();
+    }
+}
+
+#[test]
+fn sl1_write_failed() {
+    let dir = scratch("p1b-write-failed");
+    let ops = TestOps::new();
+    let svc = p1b_services(&dir, ops.clone());
+    let path = dir.join("w.dat");
+    let mut m = example();
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(session.save_line(true).text(), Some("Autosave is on: w.dat."));
+    assert_eq!(close_question(&m, &session), None);
+    // A change, and the write fails.
+    m.set_sibling_tick(false);
+    ops.fail_at(Some(Fail::Write));
+    let job = session.begin_save(m.to_draft()).unwrap();
+    session.finish_save(job.run());
+    let want = texts::fill(
+        texts::T17,
+        &[("path", &shown(&path)), ("error", "injected write failure")],
+    );
+    assert_eq!(session.save_line(true), SaveLine::Failed(want.clone()));
+    assert_eq!(session.save_line(true).text(), Some(want.as_str()));
+    assert!(session.is_open(), "the file is still the open file");
+    assert!(session.is_due(&m.to_draft()), "the change stays due");
+    assert_eq!(close_question(&m, &session), Some(texts::T15));
+    // A later save succeeds and clears it.
+    ops.fail_at(None);
+    let job = session.begin_save(m.to_draft()).unwrap();
+    session.finish_save(job.run());
+    assert_eq!(
+        session.save_line(true),
+        SaveLine::On("Autosave is on: w.dat.".to_owned())
+    );
+    assert!(!session.is_due(&m.to_draft()));
+    assert_eq!(close_question(&m, &session), None);
+}
+
+// ---- P1b rows: slp1, the draft -----------------------------------------------
+
+/// Everything a draft round trip must keep, as the model shows it.
+fn roundtrip(m: &CreateModel) -> CreateModel {
+    let draft = m.to_draft();
+    let mut loaded = CreateModel::new();
+    assert!(loaded.from_draft(&draft));
+    assert_eq!(loaded.to_draft(), draft, "the byte-identical draft");
+    loaded
+}
+
+#[test]
+fn slp1_draft_roundtrip() {
+    let dir = scratch("p1b-roundtrip");
+    let svc = std_p1b(&dir);
+    // The preset entry, every group set.
+    let mut ex = example();
+    ex.set_level(Level::Advanced);
+    assert!(ex.choose_preset("owner-heir"));
+    assert!(ex.open_step(2));
+    let bmo = bmo_full();
+    for (name, m) in [("preset", ex), ("bmo", bmo)] {
+        let path = dir.join(format!("{name}.dat"));
+        let mut session = SaveSession::new();
+        let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+        assert!(ok, "{name}: {:?}", d.message());
+        session.close();
+        // The draft record: kind 0x0002, tier byte 2, schema 1.
+        let f = reopen(&svc, &path, "pw");
+        let recs = &f.body().items[0].records;
+        let rec = recs.iter().find(|r| r.kind == 0x0002).expect("a draft record");
+        assert_eq!(rec.tier, 2);
+        assert_eq!(rec.data, m.to_draft());
+        assert_eq!(json_of(&rec.data)["schema"], json!(1));
+        assert_eq!(json_of(&rec.data)["network"], json!("signet"));
+        drop(f);
+        let loaded = roundtrip(&m);
+        assert_eq!(loaded.entry(), m.entry());
+        assert_eq!(loaded.current_step(), m.current_step());
+        assert_eq!(loaded.keys_values(), m.keys_values());
+    }
+    // After the load a rename keeps every key field's text and sets no notice.
+    let mut loaded = roundtrip(&example());
+    let rows = loaded.participants();
+    let keys: Vec<String> = (0..loaded.seat_count())
+        .map(|s| loaded.key_field(s).text().to_owned())
+        .collect();
+    assert!(keys.iter().all(|k| !k.is_empty()));
+    loaded.set_name(rows[0], "Anne");
+    let after: Vec<String> = (0..loaded.seat_count())
+        .map(|s| loaded.key_field(s).text().to_owned())
+        .collect();
+    assert_eq!(after, keys);
+    assert_eq!(loaded.cleared_notice(), None);
+    let mut loaded = roundtrip(&bmo_full());
+    let keys: Vec<String> = (0..loaded.seat_count())
+        .map(|s| loaded.key_field(s).text().to_owned())
+        .collect();
+    assert!(keys.iter().all(|k| !k.is_empty()));
+    let alice = loaded.people()[0];
+    loaded.set_person_name(alice, "Alicia");
+    let after: Vec<String> = (0..loaded.seat_count())
+        .map(|s| loaded.key_field(s).text().to_owned())
+        .collect();
+    assert_eq!(after, keys, "a rename keeps the key fields");
+    assert_eq!(loaded.cleared_notice(), None);
+    // The next ids are above every loaded id.
+    let next_person = loaded.add_person();
+    assert!(!roundtrip(&bmo_full()).people().contains(&next_person));
+    assert!(loaded.people().iter().filter(|p| **p == next_person).count() == 1);
+    // And adding a person still clears them all.
+    assert!((0..loaded.seat_count()).all(|s| loaded.key_field(s).text().is_empty()));
+    // A call made before the load gives no result.
+    let (mut node, sc) = connected();
+    let mut m = example();
+    assert!(m.open_step(3));
+    let call = m.path_call(&node).expect("a path call");
+    let done = refugium_view::create::run::run_path_call(call, &CardApi);
+    let mint_call = m.begin_mint(&mut node).ok();
+    let draft = m.to_draft();
+    assert!(m.from_draft(&draft));
+    m.finish_path_call(done);
+    assert!(m.path_call_due(&node).is_some(), "the old path result is dropped");
+    if let Some(mc) = mint_call {
+        let mut core = sc.clone();
+        let done = big(|| refugium_view::create::run::run_mint(mc, &mut core, &FixedClock(NOW), &CardApi));
+        m.finish_mint(&mut node, done);
+        assert!(m.minted().is_none(), "the old Mint result is dropped");
+    }
+}
+
+#[test]
+fn slp1_draft_fields_accounted() {
+    let top = set_of(&[
+        "schema", "network", "step", "entry", "level", "preset", "slot", "rows", "next_id",
+        "seats", "sibling", "first_words", "people", "plane", "letters", "keys", "key_ids",
+    ]);
+    let row = set_of(&["id", "role", "number", "name", "letters", "heir_card"]);
+    let person = set_of(&["id", "name", "ticks", "numbers", "heir_card"]);
+    let people = set_of(&["rows", "next_id"]);
+    let plane = set_of(&["refuges", "next_id", "next_path"]);
+    let refuge = set_of(&["id", "band", "name", "paths", "classic"]);
+    let path = set_of(&[
+        "id", "kind", "people", "keys", "keys_after", "unit", "decay", "wait_on", "wait",
+        "nb_on", "nb_mode", "nb",
+    ]);
+    let letters = set_of(&["held"]);
+    let held = set_of(&["seed", "letter"]);
+    let seed = set_of(&["person", "kind"]);
+    for m in [example(), bmo_full()] {
+        let v = json_of(&m.to_draft());
+        assert_eq!(keys_of(&v), top);
+        for r in v["rows"].as_array().unwrap() {
+            assert_eq!(keys_of(r), row);
+        }
+        assert!(!v["rows"].as_array().unwrap().is_empty());
+        assert!(v["keys"].as_array().unwrap().iter().all(Value::is_string));
+        assert_eq!(keys_of(&v["people"]), people);
+        assert_eq!(keys_of(&v["plane"]), plane);
+        assert_eq!(keys_of(&v["letters"]), letters);
+        for p in v["people"]["rows"].as_array().unwrap() {
+            assert_eq!(keys_of(p), person);
+        }
+        for r in v["plane"]["refuges"].as_array().unwrap() {
+            assert_eq!(keys_of(r), refuge);
+            for p in r["paths"].as_array().unwrap() {
+                assert_eq!(keys_of(p), path);
+            }
+        }
+        for h in v["letters"]["held"].as_array().unwrap() {
+            assert_eq!(keys_of(h), held);
+            assert_eq!(keys_of(&h["seed"]), seed);
+        }
+        for h in v["key_ids"].as_array().unwrap() {
+            assert_eq!(keys_of(h), held);
+            assert_eq!(keys_of(&h["seed"]), seed);
+        }
+    }
+    let v = json_of(&bmo_full().to_draft());
+    assert!(!v["plane"]["refuges"].as_array().unwrap().is_empty());
+    assert!(!v["letters"]["held"].as_array().unwrap().is_empty());
+    assert!(!v["key_ids"].as_array().unwrap().is_empty());
+    assert!(!v["people"]["rows"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn slp1_draft_no_results() {
+    let (mut node, sc) = connected();
+    let mut m = example();
+    assert!(m.open_step(3));
+    m.edit_key(0, "@1=tpubWrongSeat");
+    let refusal = m.key_field(0).refusal().unwrap();
+    m.toggle_details(refugium_view::create::Disclosure::Step1);
+    // A Mint result, a consent tick and an mr call result.
+    m.edit_key(0, support::REC0);
+    let call = m.path_call(&node).expect("a path call");
+    m.finish_path_call(refugium_view::create::run::run_path_call(call, &CardApi));
+    mint(&mut m, &mut node, &sc);
+    assert!(m.minted().is_some());
+    let text = String::from_utf8(m.to_draft()).unwrap();
+    let v = json_of(text.as_bytes());
+    for forbidden in [
+        "minted", "mint_cleared", "consents", "named", "latest_names_consent", "path", "shown",
+        "refused", "job_text", "refusal_tip", "plane_notices", "cleared", "picker", "editor",
+        "open_details", "now", "mints_minted", "generation", "path_generation",
+    ] {
+        assert!(v.get(forbidden).is_none(), "{forbidden} is not a draft key");
+    }
+    assert!(!text.contains("mr1other"), "no card text");
+    assert!(!text.contains(&refusal), "no refusal text");
+    // An open editor and picker, in a Build my own model.
+    let mut b = bmo_full();
+    let r = b.refuges()[0];
+    b.open_picker(r);
+    let p = b.paths(r)[0];
+    b.open_editor(p);
+    let btext = String::from_utf8(b.to_draft()).unwrap();
+    assert_eq!(btext, String::from_utf8(bmo_full().to_draft()).unwrap());
+}
+
+#[test]
+fn slp1_draft_schema_refusals() {
+    let base = example();
+    let good = json_of(&base.to_draft());
+    let bytes = |v: &Value| v.to_string().into_bytes();
+    let refused = |v: &Value| {
+        let mut m = owner_heir();
+        let before = m.to_draft();
+        assert!(!m.from_draft(&bytes(v)), "{v}");
+        assert_eq!(m.to_draft(), before, "the model is unchanged");
+    };
+    let with = |k: &str, value: Value| {
+        let mut v = good.clone();
+        v[k] = value;
+        v
+    };
+    refused(&with("schema", json!(2)));
+    refused(&with("schema", json!("1")));
+    refused(&with("network", json!("mainnet")));
+    refused(&with("level", json!(5)));
+    refused(&with("level", json!("expert")));
+    refused(&with("entry", json!("somewhere")));
+    refused(&with("preset", json!("no-such-preset")));
+    refused(&with("sibling", json!("yes")));
+    refused(&with("rows", json!({"id": 1})));
+    let mut deep = good.clone();
+    deep["rows"][0]["role"] = json!("king");
+    refused(&deep);
+    refused(&json!([1, 2]));
+    // Not JSON, not UTF-8.
+    let mut m = owner_heir();
+    let before = m.to_draft();
+    assert!(!m.from_draft(b"not json"));
+    assert!(!m.from_draft(&[0xff, 0xfe, 0x00]));
+    assert!(!m.from_draft(b""));
+    assert_eq!(m.to_draft(), before);
+    // A missing key takes the field's default; an extra key is ignored.
+    let mut missing = good.clone();
+    missing.as_object_mut().unwrap().remove("sibling");
+    let mut m = owner_heir();
+    assert!(m.from_draft(&bytes(&missing)));
+    assert!(!m.sibling_tick());
+    let mut extra = good.clone();
+    extra["from_the_future"] = json!({"a": [1, 2, 3]});
+    let mut m = CreateModel::new();
+    assert!(m.from_draft(&bytes(&extra)));
+    assert_eq!(m.to_draft(), base.to_draft());
+}
+
+// ---- P1b rows: slp1, the dialogs ---------------------------------------------
+
+#[test]
+fn slp1_save_dialog_gating() {
+    let dir = scratch("p1b-save-gating");
+    let svc = std_p1b(&dir);
+    let mut d = SaveDialog::new(&svc);
+    // The start names no file.
+    assert!(!d.save_enabled());
+    assert_eq!(d.save_reason(), Some(texts::T4));
+    d.set_path("");
+    assert!(!d.save_enabled());
+    assert_eq!(d.save_reason(), Some(texts::T4));
+    d.set_path(&format!("{}{SEP}", dir.display()));
+    assert!(!d.save_enabled());
+    assert_eq!(d.save_reason(), Some(texts::T4));
+    let path = dir.join("named.dat");
+    d.set_path(&text_of(&path));
+    assert!(d.save_enabled());
+    assert_eq!(d.save_reason(), None);
+    // Empty passwords are allowed, never refused.
+    assert_eq!((d.password(), d.again()), ("", ""));
+    let job = d.press_save(&svc, vec![1, 2, 3]).expect("empty passwords pass");
+    let mut session = SaveSession::new();
+    assert!(d.finish(job.run(), &mut session), "{:?}", d.message());
+    session.close();
+    drop(reopen(&svc, &path, ""));
+}
+
+#[test]
+fn slp1_save_dialog_check_order() {
+    let dir = scratch("p1b-save-order");
+    let svc = std_p1b(&dir);
+    let press = |path: &Path, pw1: &str, pw2: &str| {
+        let mut d = SaveDialog::new(&svc);
+        d.set_path(&text_of(path));
+        d.set_password(pw1);
+        d.set_again(pw2);
+        let job = d.press_save(&svc, vec![9]);
+        (d, job)
+    };
+    // T5 before T6b.
+    let (d, job) = press(&dir.join("x.lock"), "a", "b");
+    assert!(job.is_none());
+    assert_eq!(d.message(), Some(texts::T5));
+    // T6b before T6: the reserved name exists.
+    fs::write(dir.join("y.tmp"), b"here").unwrap();
+    let (d, job) = press(&dir.join("y.tmp"), "a", "a");
+    assert!(job.is_none());
+    assert_eq!(d.message(), Some(texts::T6B));
+    // Then T6.
+    fs::write(dir.join("z.dat"), b"here").unwrap();
+    let (d, job) = press(&dir.join("z.dat"), "a", "a");
+    assert!(job.is_none());
+    assert_eq!(d.message(), Some(texts::T6));
+    // A file that appears during the key derivation: T6, nothing written.
+    let path = dir.join("late.dat");
+    let (mut d, job) = press(&path, "a", "a");
+    let job = job.expect("no file yet");
+    fs::write(&path, b"someone else's").unwrap();
+    let mut session = SaveSession::new();
+    assert!(!d.finish(job.run(), &mut session));
+    assert_eq!(d.message(), Some(texts::T6));
+    assert!(!d.busy());
+    assert_eq!(fs::read(&path).unwrap(), b"someone else's");
+    assert!(!tmp_path(&path).exists());
+    assert!(!session.is_open());
+    // A lock held by another window: T11 in the Save dialog, nothing written.
+    let held = dir.join("held.dat");
+    let (mut d, job) = press(&held, "a", "a");
+    let job = job.expect("the lock is taken after T7");
+    let _other = StdOps.lock(&lock_path(&held)).unwrap();
+    assert!(!d.finish(job.run(), &mut session));
+    assert_eq!(d.message(), Some(texts::T11));
+    assert!(!held.exists());
+    assert!(!tmp_path(&held).exists());
+    assert!(!session.is_open());
+}
+
+#[test]
+fn slp1_open_dialog_gating() {
+    let dir = scratch("p1b-open-gating");
+    let svc = std_p1b(&dir);
+    let mut d = OpenDialog::new(&svc);
+    assert!(!d.open_enabled());
+    assert_eq!(d.open_reason(), Some(texts::T9));
+    d.set_path(&format!("{}{SEP}", dir.display()));
+    assert!(!d.open_enabled());
+    let path = dir.join("missing.dat");
+    d.set_path(&text_of(&path));
+    d.set_password("kept");
+    assert!(d.open_enabled());
+    assert_eq!(d.open_reason(), None);
+    assert!(d.press_open(&svc).is_none());
+    let want = texts::fill(texts::T10, &[("path", &shown(&path))]);
+    assert_eq!(d.message(), Some(want.as_str()));
+    assert!(!d.busy());
+    assert_eq!((d.path(), d.password()), (text_of(&path).as_str(), "kept"));
+}
+
+#[test]
+fn slp1_t11_before_kdf() {
+    let dir = scratch("p1b-t11");
+    let svc = std_p1b(&dir);
+    let path = dir.join("t.dat");
+    drop(create_file(&svc, &path, "right", vec![draft(1, 4)]));
+    seam::reset();
+    // T10 is checked before T11.
+    let gone = dir.join("gone.dat");
+    let _gone_lock = StdOps.lock(&lock_path(&gone)).unwrap();
+    let mut d = OpenDialog::new(&svc);
+    d.set_path(&text_of(&gone));
+    assert!(d.press_open(&svc).is_none());
+    assert_eq!(
+        d.message(),
+        Some(texts::fill(texts::T10, &[("path", &shown(&gone))]).as_str())
+    );
+    // T11 before T12, with a wrong password and no key derivation.
+    let other = StdOps.lock(&lock_path(&path)).unwrap();
+    let mut d = OpenDialog::new(&svc);
+    d.set_path(&text_of(&path));
+    d.set_password("wrong");
+    assert!(d.press_open(&svc).is_none());
+    assert_eq!(d.message(), Some(texts::T11));
+    assert!(!d.busy());
+    assert_eq!(seam::kdf_calls(), 0, "no wait");
+    drop(other);
+    // Released: the open goes on to T12.
+    let job = d.press_open(&svc).expect("no lock held now");
+    assert!(d.busy());
+    assert_eq!(d.message(), Some(texts::T12));
+    drop(job);
+}
+
+#[test]
+fn slp1_t14_no_create_draft() {
+    let dir = scratch("p1b-t14");
+    let svc = std_p1b(&dir);
+    let path = dir.join("none.dat");
+    // A valid file whose item holds no Create draft.
+    drop(create_file(&svc, &path, "pw", vec![unknown(1)]));
+    let mut create = CreateModel::new();
+    let before = create.to_draft();
+    let mut session = SaveSession::new();
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(!ok, "the dialog stays open");
+    assert_eq!(d.message(), Some(texts::T14));
+    assert!(!d.busy());
+    assert!(lock_is_free(&path), "the lock is released");
+    assert!(!session.is_open());
+    assert_eq!(session.save_line(create.has_input()), SaveLine::Nothing);
+    assert_eq!(create.to_draft(), before);
+    // A file whose draft says schema 2 is T14 as well.
+    let mut v = json_of(&owner_heir().to_draft());
+    v["schema"] = json!(2);
+    let path = dir.join("future.dat");
+    let rec = Record { kind: KIND_CREATE_DRAFT, tier: 2, data: v.to_string().into_bytes() };
+    drop(create_file(&svc, &path, "pw", vec![rec]));
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(!ok);
+    assert_eq!(d.message(), Some(texts::T14));
+    assert!(lock_is_free(&path));
+    assert!(!session.is_open());
+    assert_eq!(create.to_draft(), before);
+}
+
+#[test]
+fn slp1_t18_read_failed() {
+    let dir = scratch("p1b-t18");
+    let svc = std_p1b(&dir);
+    let path = dir.join("r.dat");
+    drop(create_file(&svc, &path, "pw", vec![draft(1, 4)]));
+    let denied = p1b_services(&dir, Arc::new(DenyRead));
+    let mut create = CreateModel::new();
+    let mut session = SaveSession::new();
+    let (d, ok) = open_saved(&denied, &mut session, &mut create, &path, "pw");
+    assert!(!ok);
+    let want = texts::fill(
+        texts::T18,
+        &[("path", &shown(&path)), ("error", "injected read failure")],
+    );
+    assert_eq!(d.message(), Some(want.as_str()));
+    assert_ne!(d.message(), Some(texts::T13));
+    assert!(lock_is_free(&path));
+    assert!(!session.is_open());
+}
+
+#[test]
+fn slp1_t19_lock_failed() {
+    let dir = scratch("p1b-t19");
+    let ops = TestOps::new();
+    let svc = p1b_services(&dir, ops.clone());
+    // Open: the probe fails.
+    let path = dir.join("l.dat");
+    drop(create_file(&std_p1b(&dir), &path, "pw", vec![draft(1, 4)]));
+    ops.fail_at(Some(Fail::Lock));
+    let mut d = OpenDialog::new(&svc);
+    d.set_path(&text_of(&path));
+    assert!(d.press_open(&svc).is_none());
+    let want = texts::fill(
+        texts::T19,
+        &[("path", &shown(&path)), ("error", "injected lock failure")],
+    );
+    assert_eq!(d.message(), Some(want.as_str()));
+    assert!(!d.busy());
+    // Save: nothing is created.
+    let fresh = dir.join("fresh.dat");
+    let mut session = SaveSession::new();
+    let mut s = SaveDialog::new(&svc);
+    s.set_path(&text_of(&fresh));
+    let job = s.press_save(&svc, vec![1]).expect("the lock is taken after T7");
+    assert!(!s.finish(job.run(), &mut session));
+    let want = texts::fill(
+        texts::T19,
+        &[("path", &shown(&fresh)), ("error", "injected lock failure")],
+    );
+    assert_eq!(s.message(), Some(want.as_str()));
+    assert!(!fresh.exists());
+    assert!(!tmp_path(&fresh).exists());
+    assert!(!session.is_open());
+    assert!(!ops.log().iter().any(|e| e.starts_with("create ")));
+}
+
+#[test]
+fn slp1_t20_missing_or_size() {
+    let dir = scratch("p1b-t20");
+    let svc = std_p1b(&dir);
+    for case in ["missing", "size", "salt"] {
+        let path = dir.join(format!("{case}.dat"));
+        let mut session = SaveSession::new();
+        let (d, ok) = first_save(&svc, &mut session, vec![1; 5], &path, "pw");
+        assert!(ok, "{:?}", d.message());
+        let after = match case {
+            "missing" => {
+                fs::remove_file(&path).unwrap();
+                None
+            }
+            "size" => {
+                fs::write(&path, b"short").unwrap();
+                Some(b"short".to_vec())
+            }
+            _ => {
+                let mut bytes = fs::read(&path).unwrap();
+                bytes[3] ^= 0x55;
+                fs::write(&path, &bytes).unwrap();
+                Some(bytes)
+            }
+        };
+        seam::reset();
+        let job = session.begin_save(vec![2; 5]).unwrap();
+        session.finish_save(job.run());
+        match &after {
+            None => assert!(!path.exists(), "a missing file is not recreated"),
+            Some(b) => assert_eq!(&fs::read(&path).unwrap(), b),
+        }
+        assert!(!tmp_path(&path).exists());
+        assert!(!session.is_open(), "{case}");
+        assert!(lock_is_free(&path), "{case}: lock released");
+        assert!(seam::zeroized_drops() >= 1, "{case}: K1 zeroized");
+        assert_eq!(
+            session.save_line(true),
+            SaveLine::Changed(texts::fill(texts::T20, &[("file name", &format!("{case}.dat"))]))
+        );
+    }
+}
+
+#[test]
+fn slp1_folder_creation() {
+    let dir = scratch("p1b-folders");
+    let svc = std_p1b(&dir);
+    let app = app_dir(&svc);
+    assert!(!app.exists());
+    // A missing app-data folder is created.
+    let path = app.join("work.dat");
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, vec![1], &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(app.is_dir() && path.is_file());
+    session.close();
+    // Any other missing folder is T17, and is not created.
+    let other = dir.join("elsewhere");
+    let path = other.join("work.dat");
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save_expect_fail(&svc, &mut session, &path);
+    assert!(!ok);
+    let msg = d.message().unwrap().to_owned();
+    assert!(msg.starts_with("Refugium could not write "), "{msg}");
+    assert!(msg.contains(&shown(&path)), "{msg}");
+    assert!(!other.exists(), "no folder created");
+    assert!(!session.is_open());
+}
+
+/// A first save that is expected to fail at the job.
+fn first_save_expect_fail(
+    svc: &SaveServices,
+    session: &mut SaveSession,
+    path: &Path,
+) -> (SaveDialog, bool) {
+    let mut d = SaveDialog::new(svc);
+    d.set_path(&text_of(path));
+    let job = d.press_save(svc, vec![1]).expect("the checks pass");
+    let ok = d.finish(job.run(), session);
+    (d, ok)
+}
+
+#[test]
+fn slp1_start_path() {
+    let dir = scratch("p1b-start");
+    let svc = std_p1b(&dir);
+    let want = format!("{}{SEP}", app_dir(&svc).display());
+    assert_eq!(SaveDialog::new(&svc).path(), want);
+    assert_eq!(OpenDialog::new(&svc).path(), want);
+    // Where the app-data folder is none, the home folder and a separator.
+    if cfg!(windows) {
+        let mut none = svc.clone();
+        none.env.appdata = None;
+        let home = format!("{}{SEP}", dir.join("home").display());
+        assert_eq!(SaveDialog::new(&none).path(), home);
+        assert_eq!(OpenDialog::new(&none).path(), home);
+    }
+}
+
+#[test]
+fn slp1_name_as_typed() {
+    let dir = scratch("p1b-typed");
+    let svc = std_p1b(&dir);
+    // No extension is added.
+    let path = dir.join("work");
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, vec![1], &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(path.is_file());
+    assert!(!dir.join("work.dat").exists());
+    assert!(!dir.join("work.mrs").exists());
+    session.close();
+    // A relative path is relative to the home directory.
+    let home = dir.join("home");
+    let mut session = SaveSession::new();
+    let mut d = SaveDialog::new(&svc);
+    d.set_path("rel-name");
+    let job = d.press_save(&svc, vec![1]).expect("passes");
+    assert!(d.finish(job.run(), &mut session), "{:?}", d.message());
+    assert!(home.join("rel-name").is_file());
+    assert_eq!(
+        session.save_line(true).text(),
+        Some("Autosave is on: rel-name.")
+    );
+}
+
+// ---- P1b rows: slp1, the session ---------------------------------------------
+
+#[test]
+fn slp1_autosave_due_rules() {
+    let dir = scratch("p1b-due");
+    let ops = TestOps::new();
+    let svc = p1b_services(&dir, ops.clone());
+    let mut m = owner_heir();
+    let d0 = m.to_draft();
+    let path = dir.join("due.dat");
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, d0.clone(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(!session.is_due(&d0), "the first save wrote it");
+    // A change after the first save marks the draft due.
+    m.set_sibling_tick(false);
+    let d1 = m.to_draft();
+    assert!(session.is_due(&d1));
+    // A step change marks it due.
+    let mut stepped = owner_heir();
+    assert!(stepped.open_step(2));
+    assert!(session.is_due(&stepped.to_draft()));
+    // A change while a save runs is due again after it; one save at a time.
+    let job = session.begin_save(d1.clone()).unwrap();
+    assert!(session.begin_save(d1.clone()).is_none());
+    m.set_name(m.participants()[0], "Annette");
+    let d2 = m.to_draft();
+    assert!(session.is_due(&d2));
+    session.finish_save(job.run());
+    assert!(!session.is_due(&d1), "a successful write clears it");
+    assert!(session.is_due(&d2), "the change made during the save");
+    // A failed write leaves it due.
+    ops.fail_at(Some(Fail::Write));
+    let job = session.begin_save(d2.clone()).unwrap();
+    session.finish_save(job.run());
+    assert!(session.is_due(&d2));
+    ops.fail_at(None);
+    let job = session.begin_save(d2.clone()).unwrap();
+    session.finish_save(job.run());
+    assert!(!session.is_due(&d2));
+    // No file open: nothing to save and nothing due.
+    session.close();
+    assert!(session.begin_save(d2.clone()).is_none());
+    assert!(!session.is_due(&d2));
+}
+
+#[test]
+fn slp1_open_refusal_rules() {
+    let dir = scratch("p1b-refusal");
+    let svc = std_p1b(&dir);
+    let mut session = SaveSession::new();
+    let mut create = CreateModel::new();
+    // Allowed: no file, no input.
+    assert_eq!(session.open_refusal(), None);
+    assert!(session.press_open(&svc, &create).is_some());
+    assert_eq!(session.open_refusal(), None);
+    // Refused while Create has input.
+    assert!(create.choose_preset("owner-heir"));
+    assert!(session.press_open(&svc, &create).is_none());
+    assert_eq!(session.open_refusal(), Some(texts::T8));
+    // The refusal clears when the holder leaves the start screen.
+    session.leave_start();
+    assert_eq!(session.open_refusal(), None);
+    // Refused while a file is open.
+    let path = dir.join("o.dat");
+    let (d, ok) = first_save(&svc, &mut session, create.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    let empty = CreateModel::new();
+    assert!(session.press_open(&svc, &empty).is_none());
+    assert_eq!(session.open_refusal(), Some(texts::T8));
+    session.leave_start();
+    assert_eq!(session.open_refusal(), None);
+}
+
+#[test]
+fn slp1_save_line_states() {
+    let dir = scratch("p1b-line");
+    let ops = TestOps::new();
+    let svc = p1b_services(&dir, ops.clone());
+    let mut session = SaveSession::new();
+    // 1 and 2: no open file.
+    assert_eq!(session.save_line(false), SaveLine::Nothing);
+    assert_eq!(session.save_line(true), SaveLine::NotSaved);
+    // 3: an open file whose last save wrote.
+    let m = owner_heir();
+    let path = dir.join("line.dat");
+    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    let on = SaveLine::On("Autosave is on: line.dat.".to_owned());
+    assert_eq!(session.save_line(true), on);
+    assert_eq!(session.save_line(true).text(), Some("Autosave is on: line.dat."));
+    // 4: a failed save replaces T2, and a success brings it back.
+    ops.fail_at(Some(Fail::Write));
+    let job = session.begin_save(vec![3; 3]).unwrap();
+    session.finish_save(job.run());
+    assert!(matches!(session.save_line(true), SaveLine::Failed(t) if t.starts_with("Refugium could not write ")));
+    ops.fail_at(None);
+    let job = session.begin_save(vec![4; 3]).unwrap();
+    session.finish_save(job.run());
+    assert_eq!(session.save_line(true), on);
+    // 5: T20 until a save succeeds or Create has no input.
+    fs::remove_file(&path).unwrap();
+    let job = session.begin_save(vec![5; 3]).unwrap();
+    session.finish_save(job.run());
+    let changed = SaveLine::Changed(texts::fill(texts::T20, &[("file name", "line.dat")]));
+    assert_eq!(session.save_line(true), changed);
+    assert_eq!(session.save_line(false), SaveLine::Nothing, "no input ends it");
+    assert_eq!(session.save_line(true), SaveLine::NotSaved, "and T1 is back");
+}
+
+#[test]
+fn slp1_close_question_rules() {
+    let dir = scratch("p1b-close-q");
+    let ops = TestOps::new();
+    let svc = p1b_services(&dir, ops.clone());
+    let none = CreateModel::new();
+    let mut session = SaveSession::new();
+    // Nothing to lose.
+    assert_eq!(close_question(&none, &session), None);
+    // Create has input and no file is open: T15.
+    let mut m = example();
+    assert_eq!(close_question(&m, &session), Some(texts::T15));
+    // A Minted card not saved as a text file, and no file: both, T16.
+    let (mut node, sc) = connected();
+    mint(&mut m, &mut node, &sc);
+    assert!(m.needs_close_question());
+    assert_eq!(close_question(&m, &session), Some(texts::T16));
+    // An open file whose saves succeed: only the card is left, today's text.
+    let path = dir.join("q.dat");
+    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(close_question(&m, &session), Some(CLOSE_QUESTION));
+    // The card saved too: nothing.
+    let card_path = dir.join("card.txt");
+    assert_eq!(m.save(&card_path, false), refugium_view::create::SaveResult::Saved);
+    assert_eq!(close_question(&m, &session), None);
+    // The last save failed: T15 again (the card is saved).
+    ops.fail_at(Some(Fail::Write));
+    let job = session.begin_save(vec![1]).unwrap();
+    session.finish_save(job.run());
+    assert_eq!(close_question(&m, &session), Some(texts::T15));
+    // Failed and the card unsaved: T16.
+    let mut other = example();
+    mint(&mut other, &mut node, &sc);
+    assert_eq!(close_question(&other, &session), Some(texts::T16));
+}
+
+#[test]
+fn slp1_close_releases_lock() {
+    let dir = scratch("p1b-close");
+    let svc = std_p1b(&dir);
+    let path = dir.join("c.dat");
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, vec![1; 4], &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert!(!lock_is_free(&path), "held while open");
+    seam::reset();
+    session.close();
+    assert!(lock_is_free(&path));
+    assert!(!session.is_open());
+    assert!(seam::zeroized_drops() >= 1, "K1 zeroized");
+    assert_eq!(seam::unzeroed_drops(), 0);
+    // It opens again, in a window that is not this one.
+    drop(reopen(&svc, &path, "pw"));
+}
+
+#[test]
+fn slp1_highest_step_below() {
+    let dir = scratch("p1b-step");
+    let svc = std_p1b(&dir);
+    // A preset chosen and nothing else: steps 1 and 2 open. A draft that says
+    // step 4 reopens on step 2.
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("owner-heir"));
+    let mut v = json_of(&m.to_draft());
+    v["step"] = json!(4);
+    let mut loaded = CreateModel::new();
+    assert!(loaded.from_draft(v.to_string().as_bytes()));
+    assert_eq!(loaded.current_step(), 2);
+    // The same through a file.
+    let path = dir.join("s.dat");
+    let rec = Record { kind: KIND_CREATE_DRAFT, tier: 2, data: v.to_string().into_bytes() };
+    drop(create_file(&svc, &path, "pw", vec![rec]));
+    let mut session = SaveSession::new();
+    let mut create = CreateModel::new();
+    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+    assert!(ok, "{:?}", d.message());
+    assert_eq!(create.current_step(), 2);
+    // A Build my own draft whose step 5 is not open (no refuge).
+    let mut b = CreateModel::new();
+    assert!(b.choose_build_my_own());
+    let mut v = json_of(&b.to_draft());
+    v["step"] = json!(5);
+    let mut loaded = CreateModel::new();
+    assert!(loaded.from_draft(v.to_string().as_bytes()));
+    assert!(loaded.current_step() < 5 && loaded.step_open(loaded.current_step()));
+    assert_eq!(loaded.entry(), Entry::BuildMyOwn);
+    let _ = (SlotTable::None, VecDeque::<u8>::new(), MrFailure::fail("x"));
 }
