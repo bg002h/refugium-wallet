@@ -4294,6 +4294,8 @@ The Build my own entry (step 1's fourth card) is specified in design/SPEC_w14s2_
 
 Step 4 of the Build my own entry is specified in design/SPEC_w14s2_s5_seeds.md.
 
+Step 6 of the Build my own entry is specified in design/SPEC_w14s2_s6_kits.md.
+
 This round has no SeedHammer fork, Sitting image, signer transport or profile file,
 so the create wizard runs steps 1 to 5 and stops after step 5 with the card minted
 (*pending* MD23-2). Every seed is **made by its holder**, the creator's own included,
@@ -5379,9 +5381,10 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
 
 - **This round (draft 23).** No profile file exists (plan A5 is not this round's), so
   Refugium stores nothing between sessions (*pending* MD23-5) but the scan record
-  [D24-E6] and the remembered cookie files [D24-E17]. It writes exactly four kinds of
-  file: two only to a path the holder
-  picks in a save dialog, a minted card's "Save as text file…" (§8.3) and "Save
+  [D24-E6] and the remembered cookie files [D24-E17]. It writes exactly five kinds of
+  file: three only to a path the holder
+  picks in a save dialog, a minted card's "Save as text file…" (§8.3), a Build my own
+  kit card's "Save this kit's notes" (design/SPEC_w14s2_s6_kits.md §S6-6) and "Save
   unsigned PSBT…" (§12.3); and the scan record, `scan-records` in Refugium's config
   folder (§12.1 "The scan's end from earlier sessions"), which holds, per watch
   wallet, the time its last scan ended, the port and the cookie file's path, with
@@ -5390,7 +5393,7 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
   it is replaced, `scan-records.tmp` beside it [D24-E6, whole-diff r2 I1]; and the
   remembered cookie files, `cookie-paths` in the same folder, with `cookie-paths.tmp`
   beside it while it is replaced (§4.2.1 "Remembered cookie files"), which holds
-  cookie-file paths only [D24-E17]. None holds a secret (no seed reaches this computer this round), and the text file holds
+  cookie-file paths only [D24-E17]. None holds a secret (no seed reaches this computer this round), and the text files hold
   role tokens, never names. Bitcoin Core's watch wallet (§12.1 step 6) is written by Core,
   in Core's data directory.
 

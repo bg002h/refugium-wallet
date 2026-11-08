@@ -2783,7 +2783,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s6-spec-ui-pointer
 
 - Tier: S6 (mr-gui Create step 6)
-- Status: owed-to-build
+- Status: closed (GREEN G8)
 - Owning phase: S6 build
 - Source: design/SPEC_w14s2_s6_kits.md §S6-12 item 2
 - Owed: SPEC_ui §8.3 gets "Step 6 of the Build my own entry is specified in design/SPEC_w14s2_s6_kits.md."
@@ -2887,7 +2887,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s6-spec-ui-files-written
 
 - Tier: S6 (mr-gui Create step 6)
-- Status: owed-to-build
+- Status: closed (GREEN G8)
 - Owning phase: S6 build
 - Source: design/agent-reports/review-w14s2-s6-spec-r3.md I-1; design/SPEC_w14s2_s6_kits.md §S6-12 item 8, S6-E9
 - Owed: SPEC_ui §10.3 "This round" says Refugium writes exactly five kinds of file, three to a path the holder picks in a save dialog: a minted card's "Save as text file…", Build my own's per-kit "Save this kit's notes" and "Save unsigned PSBT…"; "the text files hold role tokens, never names".
