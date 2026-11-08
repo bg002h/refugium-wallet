@@ -89,8 +89,36 @@ impl KnownFolders {
         now.0
             .into_iter()
             .filter(|(p, v)| self.0.get(p) != Some(v))
+            .filter(|(p, _)| !is_foreign_shapes_file(p))
             .map(|(p, _)| p)
             .collect()
+    }
+}
+
+/// `refugium-shapes-<pid>-<n>.txt`, the scratch file refugium-view's create
+/// tests write under the OS temp dir (`write_shapes`), which a concurrent
+/// nextest process may put in the real Temp while this test runs. The child
+/// under test has TEMP redirected into the watched tree, so any such file it
+/// wrote lands there (caught by `walk`); only this exact name shape is
+/// ignored in the real folders, nothing else.
+fn is_foreign_shapes_file(p: &Path) -> bool {
+    let Some(name) = p.file_name().and_then(|n| n.to_str()) else {
+        return false;
+    };
+    let Some(rest) = name
+        .strip_prefix("refugium-shapes-")
+        .and_then(|r| r.strip_suffix(".txt"))
+    else {
+        return false;
+    };
+    match rest.split_once('-') {
+        Some((pid, n)) => {
+            !pid.is_empty()
+                && !n.is_empty()
+                && pid.bytes().all(|b| b.is_ascii_digit())
+                && n.bytes().all(|b| b.is_ascii_digit())
+        }
+        None => false,
     }
 }
 
@@ -658,6 +686,17 @@ fn diagnostic_from_a_terminal_and_from_explorer() {
     assert_eq!(clean_run.code, Some(0));
     assert_eq!(clean_run.shown, None, "a clean run showed a message box");
     explorer.assert_nothing_written();
+}
+
+#[test]
+fn foreign_shapes_filter_is_exact() {
+    let y = |n: &str| is_foreign_shapes_file(Path::new(n));
+    assert!(y("C:/t/refugium-shapes-123-0.txt"));
+    assert!(!y("C:/t/refugium-shapes-123.txt"));
+    assert!(!y("C:/t/refugium-shapes-x-0.txt"));
+    assert!(!y("C:/t/refugium-shapes-1-2-3.txt"));
+    assert!(!y("C:/t/refugium-shapes-1-2.log"));
+    assert!(!y("C:/t/other-1-2.txt"));
 }
 
 // SCRATCH PLANT (dropped before the final commit): a file as another process's
