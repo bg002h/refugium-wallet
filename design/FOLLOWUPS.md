@@ -2775,7 +2775,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s6-emergency-key-own-kit
 
 - Tier: S6 follow-up (mr-gui Create, mr kit rule)
-- Status: deferred
+- Status: closed (moved to mnemonic-refugium; owner mr FOLLOWUPS, design/FOLLOWUPS.md@240b4235:L7326)
 - Owning phase: Preset multi-role phase (its walk Q1 decides creator second role)
 - Source: coordinator `agent-reports/s6-walk-notes.md` K3 (Brian 2026-11-07: "Let us not forget"); design/SPEC_w14s2_s6_kits.md §S6-12 item 1
 - Owed: a separate emergency-key kit for the creator (seed F in its own kit, apart from main seed B); needs mr to allow a second creator role (row S4-M14 refuses today)
@@ -2807,7 +2807,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s6-wording-review
 
 - Tier: S6 (mr-gui Create step 6)
-- Status: deferred-minor
+- Status: closed (mnemonic-refugium PR 161, merge 240b4235: S6-W1 to S6-W5 in design/WORDING_REVIEW.md@240b4235:L2349)
 - Owning phase: wording review (mnemonic-refugium `design/WORDING_REVIEW.md` master list; the coordinator adds the entries at landing)
 - Source: design/SPEC_w14s2_s6_kits.md §S6-6, §S6-4, §S6-12 item 5 (auto-approved, Brian 2026-10-14)
 - Owed: S6-W1 the whole-file Save's saved state "Saved. Save again…"; S6-W2 the per-kit Save's saved state "Saved. Save again"; S6-W3 the per-kit file names `kit-notes-<set id>-<token>.txt` and `kit-notes-<set id>-<token>-<role>.txt`; S6-W4 "Save this kit's notes" (Brian's words, walk K5) opens a dialog yet carries no "…", unlike "Save as text file…". S6-W5 the two-kit no-card line "… in <the Executor row's title>'s kit (Executor)." (§S6-3, S6-E7). Also on the list as drafted text: K3's line placement on the Creator's kit card (§S6-4, PROVISIONAL layout).
@@ -3646,7 +3646,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## preset-mr-heir-check-per-kit
 
 - Tier: mr (mr-codec §5c heir check)
-- Status: deferred-minor
+- Status: closed (moved to mnemonic-refugium; owner mr FOLLOWUPS, design/FOLLOWUPS.md@240b4235:L7318)
 - Owning phase: Preset multi-role build (carry to mr's FOLLOWUPS; owner decided at mr's next §5c edit)
 - Source: architect-preset-multi-role-redo O4; design/SPEC_preset_multi_role.md rows PM-02, PM-10
 - Owed: mr checks the heir rule per role value, not per name: `bob=cosigner:M,F` + `bob=heir:G` on `2of3-heir` mints (exit 0, run 2026-11-07 with mr 93643997). The GUI's step 2 gate refuses it (§PM-4); it fails open only in CLI use.
