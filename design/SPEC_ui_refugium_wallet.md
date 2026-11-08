@@ -4826,14 +4826,14 @@ Fingerprints TLV stays on, §8 step 4), `accept_typed_letter` (needed only on a 
 without fingerprints), `check_all_epochs`, `accept_deadline`, `small_delta`,
 `accept_stub_mismatch`, `accept_tip`, `far_slot`, `open_slot`, `accept_set_end`,
 `accept_anchor`, `grown`, `accept_late_unlock`. With the fields the steps set and the four consents below, this
-names all 73 of `CreateRequest`'s fields.
+names all 73 of `CreateRequest`'s fields. Build my own sets `shapes` and offers `hot_cold_seed` as a fifth consent (design/SPEC_w14s2_s4_create.md S4-8).
 
 **Consents at step 4.** A consent field is set only after mr refuses for want of it
 and the holder, in Advanced, ticks the box that names it; the tick runs a Mint
 (§4.2.1 jobs table: its own `getblockchaininfo` tip read and checks 5 to 7, row R14,
 then `api::create`) with the field set, never a bare `api::create` call [D24-E1]; on a
 Minted card, re-ticking a consent the card was minted under runs no job (Gating
-below) [D24-E3]. This round offers exactly four: `same_seed` (one
+below) [D24-E3]. This round offers exactly four (Build my own five, with `hot_cold_seed`): `same_seed` (one
 seed on two seats, §4.6.3 item 3), `reorder_slot`, `lockup_slot` and
 `lockup_no_window` (§8 step 4). In Guided, a refusal naming one of them shows mr's
 text and "Switch to Advanced to consent, or change the setup." Ticked consents are

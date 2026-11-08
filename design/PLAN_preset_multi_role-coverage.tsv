@@ -1,0 +1,78 @@
+67	67	Each row is a card as today (at design/S	pm_roles_checkboxes
+68	68	1. The row title and "Remove", unchanged	existing:step2_row_titles
+69	71	2. "Roles" (field label role) and four c	pm_roles_checkboxes,pm_step2_multi_role_on_screen
+72	72	3. "Name" and the name field, unchanged.	existing:step2_row_titles
+73	75	4. One tick set per ticked seat-holding 	pm_roles_checkboxes,pm_step2_multi_role_on_screen
+76	76	- A row with one set labels it "Seeds th	pm_roles_checkboxes
+77	78	- A row with two or more sets labels eac	pm_roles_checkboxes
+79	83	5. With Heir ticked, after the last set:	pmp_heir_pills
+85	87	```text PT-3	pm_roles_checkboxes,pmp_texts_in_spec_ui
+89	90	The instruction above the rows reads PT-	pm_roles_checkboxes
+92	94	```text PT-6	pm_roles_checkboxes,pmp_texts_in_spec_ui
+96	96	**Who may tick what** (R1; walk Q1, Q3).	pm_cosigner_disabled_on_owner_heir
+97	99	- Any row may tick any role whose checkb	pm_gate_items
+100	103	- A role with no seat in the chosen pres	pm_cosigner_disabled_on_owner_heir
+104	108	- A disabled checkbox shows the not-allo	pm_step2_multi_role_on_screen
+110	112	```text PT-1	pm_cosigner_disabled_on_owner_heir,pmp_texts_in_spec_ui
+114	120	**One letter, one set in a row** (R2; wa	pm_letter_one_set_per_row,pm_step2_multi_role_on_screen
+122	124	```text PT-2	pm_letter_one_set_per_row,pmp_texts_in_spec_ui
+126	128	In the Example, Bob's Heir set shows M d	pm_letter_one_set_per_row
+130	137	**Title, token and numbers** (R3, S4-8 u	pm_titles_tokens_numbers
+141	144	- **Ticking a role** adds its set, empty	pmp_tick_keeps_keys,pmp_heir_pills
+145	150	- **Unticking a role** unticks every let	pm_untick_role_clears_its_set,existing:step2_letter_loss
+151	151	- **Ticking or unticking a letter** in a	existing:create_key_cleared_on_letter_change
+152	157	- **A step 1 preset change** to a preset	pm_preset_change_unticks_cosigner
+158	161	- **An heir's card mode when Heir is unt	pm_untick_role_clears_its_set
+165	166	Step 3 opens and "Continue to Seeds and 	pm_gate_items
+167	167	1. "Add a participant first." (no row; u	existing:step2_gate_order
+168	168	2. "Pick a role for <row title>." (the f	existing:step2_gate_order
+169	170	3. "Make one person the Creator: the one	existing:step2_gate_order
+171	172	4. "Only one person can be the Creator: 	existing:step2_gate_order
+173	175	5. "<row title> is the Creator, who hold	pm_gate_items
+176	179	6. The seeds item, per ticked Creator, C	pm_gate_items
+180	180	7. "Choose the seed for <seat name>." (u	existing:step2_seat_choices
+181	185	8. The letter item: the first letter tic	pm_gate_items
+186	187	9. The heir item: the first Heir-ticked 	pm_heir_union
+189	191	```text PT-4	pm_gate_items,pmp_texts_in_spec_ui
+193	195	```text PT-5	pm_gate_items,pmp_texts_in_spec_ui
+197	201	**Notices** (amber, warning icon, each i	pm_gate_items
+205	214	An Heir-ticked row fails when the seats 	pm_heir_union
+216	218	```text WT-HEIR	pm_heir_union,pmp_texts_in_spec_ui
+220	224	mr checks the heir rule per kit, not per	NOT:mr rows PM-02 and PM-10 (preset-spec-gate.sh)
+228	233	- `role`: one value per ticked role, in 	pm_request_values
+234	236	- `heir_card`: one value per Heir-ticked	pm_request_values
+237	237	- `seat_map`, `template_preset`, `preset	existing:create_step2_seat_map
+239	242	Examples: the Example's request is row P	pm_request_values
+246	251	- **Row-title lists.** "<the row titles 	pm_row_title_lists
+252	252	- **Item 4 of "What Mint makes"** (archi	pm_item4_role_count
+254	256	```text AT-ITEM4	pm_item4_role_count,pmp_texts_in_spec_ui
+258	259	<k> is the number of `role` values; "1 k	pm_item4_role_count
+260	260	- **Item 3** keeps one line per Heir-tic	existing:mint_summary_heir_modes
+261	266	- **Kit titles** (step 5) follow walk K2	pm_kit_titles_and_notes
+268	271	```text WT-K2	pm_kit_titles_and_notes
+273	275	- **Kit notes disclosure.** Each kit car	pm_kit_titles_and_notes
+279	280	Today's behaviour, ratified as spec (wal	existing:s2_back_from_step_four_when_a_date_has_gone_by
+281	286	1. **Back.** In both entries, the action	existing:s2_back_from_step_four_when_a_date_has_gone_by
+287	290	2. **Unchanged values.** Setting a field	existing:s2_unchanged_setters_keep_minted_card
+291	293	3. **Same preset.** Choosing, at step 1,	existing:s2_choosing_the_same_preset_again_keeps_the_keys
+294	297	4. **Path picker.** "Add this path" has 	existing:s2_picker_sanitising_reason_and_editor
+298	301	5. **Path numbers.** A refuge's spending	existing:s2_second_refuge_rows_numbers_and_templates
+596	596	Architect report design/agent-reports/ar	NOT:a pointer to the architect report; no rule
+598	603	- **An heir's card mode after Heir is un	pm_untick_role_clears_its_set
+604	605	- **The 18 group A S4 spec Minors are ru	NOT:heading of A1 to A14; each line is mapped below
+606	611	- A1 (`s4-spec-r1-m1-same-utc-day`, `s4-	existing:s4_secondary_date_mint_refusal
+612	615	- A2 (`s4-spec-r1-m2-classic-needs-lock`	pm_s4_classic_needs_lock,existing:s4_shapes_file
+616	618	- A3 (`s4-spec-r1-m4-pill-and-field-unde	NOT:stale; both halves already in S4 spec and code
+619	626	- A4 (`s4-spec-r1-m5-not-before-low-bloc	existing:s4_editor_field_refusals
+627	628	- A5 (`s4-spec-r1-m6-epoch-move-no-warni	NOT:S3 spec owns it (s4-spec-r1-m6-epoch-move-no-warning)
+629	630	- A6 (`s4-spec-r1-m7-ui-spec-lists`): SP	NOT:already in SPEC_ui (cite gate-checked by preset-spec-gate.sh)
+631	631	- A7 (`s4-spec-r1-n1-singular-days-block	existing:s4_path_summaries
+632	633	- A8 (`s4-spec-r1-n3-vault-refuge-number	NOT:S4 spec text only; example already row S4-M01
+634	635	- A9 (`s4-spec-r1-n4-who-is-who-join`): 	NOT:code already joins in seat order; no change
+636	637	- A10 (`s4-spec-r1-n5-secondary-heir-ran	NOT:ratified no change
+638	638	- A11 (`s4-spec-r1-n6-step2-intro-execut	existing:s4p_page_intros_and_statuses
+639	642	- A12 (`s4-spec-r2-m3-gate10-remedy`, `s	existing:gate_limit_legs
+643	643	- A13 (`s4-spec-r2-n2-letter-help-wordin	NOT:superseded by S5
+644	644	- A14 (`s4-spec-r3-5`): ratified, no cha	NOT:ratified no change
+645	649	- A15 (`s4-picker-reason-lines`, archit	pm_s4_picker_reason_lines,existing:s4_picker_type_gating
+650	653	- A16 (`preset-spec-r1-m1-creator-item4	existing:s4_people_gate_order,existing:step2_gate_order
