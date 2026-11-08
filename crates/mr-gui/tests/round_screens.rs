@@ -1149,7 +1149,7 @@ fn node_screen_openers(build: &dyn Fn() -> AppWindow) -> Vec<String> {
 
 #[test]
 fn round_entry_points() {
-    // The start screen (PMD-6): the Signet band and three buttons, nothing
+    // The start screen (PMD-6): the Signet band and four buttons, nothing
     // else to press.
     let sc = ScriptedCore::new();
     let app = app_with(&sc, &TestClock::default());
@@ -1163,6 +1163,7 @@ fn round_entry_points() {
         [
             "Create a setup",
             "Open a setup from its plates",
+            "Open saved work",
             "Connect to your node"
         ],
         "the start screen's controls"

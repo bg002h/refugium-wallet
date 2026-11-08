@@ -7,6 +7,8 @@ import { ActionNotice, FocusRing, Heading, IceButton, Icon } from "../widgets.sl
 import { ModeTab, RailStep, WizButton, WizIcons, WizRailStatus, WizStepState } from "../wizard/parts.slint";
 import { DetailsButton, GuardedField, MrPanel, MrWorking, PanelView, Pill, PillGroup, PillRow, RoundBridge, RoundPage, RowTitle, SectionTitle, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeBridge, NodeOpener } from "node.slint";
+import { Modal } from "modal.slint";
+import { SaveLoadBridge } from "save_dialog.slint";
 
 // One path line of a step 1 card: its text, and whether it is an heir's
 // (the `heir` dot) or the owner's or the quorum's (`ice`).
@@ -2228,35 +2230,6 @@ component Step5 inherits VerticalLayout {
     }
 }
 
-// A modal over the screen: nothing below it takes a press.
-export component Modal inherits Rectangle {
-    background: #050B17E0;
-    TouchArea { }
-    // The dialog is 720 px wide, or the window less 16 px each side, so its
-    // fields fill it (walk1 N-4: the path field was 150 px wide).
-    HorizontalLayout {
-        alignment: center;
-        padding-left: 16px;
-        padding-right: 16px;
-        VerticalLayout {
-            alignment: center;
-            Rectangle {
-                preferred-width: 720px;
-                max-width: 720px;
-                border-radius: 14px;
-                background: Theme.panel;
-                border-width: 1px;
-                border-color: Theme.control-edge;
-                VerticalLayout {
-                    padding: 24px;
-                    spacing: 14px;
-                    @children
-                }
-            }
-        }
-    }
-}
-
 // The step rail: a tab per step, then why the later steps are locked.
 component CreateRail inherits VerticalLayout {
     padding: 20px;
@@ -2405,6 +2378,21 @@ export component CreateScreen inherits Rectangle {
         }
     }
     VerticalLayout {
+        // The save line (SL-4), in the hint role, under the header Save.
+        if SaveLoadBridge.save-line != "": Rectangle {
+            background: Theme.panel-deep;
+            min-height: save-line-text.preferred-height + 12px;
+            save-line-text := Text {
+                x: 20px;
+                y: 6px;
+                width: parent.width - 40px;
+                text: SaveLoadBridge.save-line;
+                font-family: Theme.body;
+                font-size: Theme.body-min;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+        }
         HorizontalLayout {
             vertical-stretch: 1;
             if !root.narrow: Rectangle {
@@ -2475,7 +2463,7 @@ export component CreateScreen inherits Rectangle {
         HorizontalLayout {
             spacing: 12px;
             alignment: start;
-            if !CreateBridge.save-ask-replace: IceButton { label: "Save"; primary: true; clicked => { CreateBridge.save(); } }
+            if !CreateBridge.save-ask-replace: kit-notes-save := IceButton { label: "Save"; primary: true; clicked => { CreateBridge.save(); } }
             if CreateBridge.save-ask-replace: IceButton { label: "Replace"; primary: true; clicked => { CreateBridge.replace(); } }
             IceButton { label: "Go back"; clicked => { CreateBridge.cancel-save(); } }
         }

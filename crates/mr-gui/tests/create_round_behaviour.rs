@@ -21,6 +21,7 @@ use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock, SystemClock};
 use refugium_view::create;
 use refugium_view::fixtures;
+use refugium_view::saveload::texts;
 use serde_json::json;
 use slint::platform::WindowEvent;
 use slint::{ComponentHandle, Timer, TimerMode};
@@ -29,7 +30,6 @@ use slint::{ComponentHandle, Timer, TimerMode};
 const REC0: &str = "@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
 const REC1: &str = "@1=[5d388376/270028h/1h/1h]tpubDCNt3mHoq5qgWM9DZioZUvebRTzW5HAC1fuYdGa81eKEkJvKjgcJqyY4SuxpQKE2SZ3LeUCLPvC5euRZLT8vzhLSHNLRQthM3h8gUvAJthn";
 const TIP_TIME: u64 = 1_790_985_704;
-const CLOSE_QUESTION: &str = "Close Refugium? The card is not saved anywhere.";
 const PRINT_REASON: &str = "Printing is not part of this version: save the text file and print it.";
 
 fn now() -> u64 {
@@ -180,20 +180,20 @@ fn scratch(name: &str) -> PathBuf {
 fn create_close_question_unsaved() {
     let sc = script();
     let app = minted(&sc);
-    // Closing with a Minted card neither saved nor printed asks.
+    // Closing with a Minted card and unsaved Create input asks T16 (SL-6).
     request_close(&app);
     assert!(app.window().is_visible(), "closed without asking");
-    assert!(has_label(&app, CLOSE_QUESTION));
+    assert!(has_label(&app, texts::T16));
     assert!(by_role(&app, AccessibleRole::Button, "Close").is_some());
     assert!(by_role(&app, AccessibleRole::Button, "Go back").is_some());
     // "Go back": the question goes, Refugium stays open, the card stays.
     press(&app, "Go back");
-    assert!(!has_label(&app, CLOSE_QUESTION));
+    assert!(!has_label(&app, texts::T16));
     assert!(app.window().is_visible());
     assert!(app.global::<CreateBridge>().get_minted());
     // "Close": Refugium closes.
     request_close(&app);
-    assert!(has_label(&app, CLOSE_QUESTION));
+    assert!(has_label(&app, texts::T16));
     press(&app, "Close");
     assert!(!app.window().is_visible(), "Close did not close");
 }
@@ -211,9 +211,10 @@ fn create_print_button() {
     assert_eq!(print.accessible_description().unwrap(), PRINT_REASON);
     assert!(has_label(&app, PRINT_REASON));
     print.invoke_accessible_default_action();
-    // The close question counts only Save: still asked.
+    // The close question counts only Save: still asked (T16: a card and
+    // unsaved input).
     request_close(&app);
-    assert!(has_label(&app, CLOSE_QUESTION));
+    assert!(has_label(&app, texts::T16));
     press(&app, "Go back");
     // Save, at a scratch path in place of the home directory's.
     let dir = scratch("print");
@@ -229,14 +230,16 @@ fn create_print_button() {
         field.accessible_value()
     );
     field.set_accessible_value(path.display().to_string());
-    press(&app, "Save");
+    // Two buttons are labelled Save (the header's and the dialog's): the
+    // dialog's by its element id (save/load r1-m10).
+    common::press_id(&app, "CreateScreen::kit-notes-save");
     assert!(path.is_file(), "nothing saved");
     let b = app.global::<CreateBridge>();
     assert!(!b.get_save_open(), "the dialog stays open");
-    // Now closing asks nothing.
+    // The card is saved but the draft is not: closing asks T15 (SL-6).
     request_close(&app);
-    assert!(!has_label(&app, CLOSE_QUESTION));
-    assert!(!app.window().is_visible());
+    assert!(has_label(&app, texts::T15));
+    assert!(app.window().is_visible());
 }
 
 #[test]
@@ -500,7 +503,7 @@ fn fold_r1_i2_close_question_on_every_route() {
         assert_eq!(route(&app), to, "{case}");
         request_close(&app);
         assert!(app.window().is_visible(), "{case}: closed without asking");
-        assert!(has_label(&app, CLOSE_QUESTION), "{case}: no close question");
+        assert!(has_label(&app, texts::T16), "{case}: no close question");
         assert!(
             by_role(&app, AccessibleRole::Button, "Close").is_some(),
             "{case}"
@@ -511,14 +514,14 @@ fn fold_r1_i2_close_question_on_every_route() {
         );
         // "Go back": the question goes, the screen and the card stay.
         press(&app, "Go back");
-        assert!(!has_label(&app, CLOSE_QUESTION), "{case}");
+        assert!(!has_label(&app, texts::T16), "{case}");
         assert!(app.window().is_visible(), "{case}");
         assert_eq!(route(&app), to, "{case}: the screen changed");
         assert!(app.global::<CreateBridge>().get_minted(), "{case}");
     }
     // "Close", from the Node screen: Refugium closes.
     request_close(&app);
-    assert!(has_label(&app, CLOSE_QUESTION));
+    assert!(has_label(&app, texts::T16));
     press(&app, "Close");
     assert!(!app.window().is_visible(), "Close did not close");
 }

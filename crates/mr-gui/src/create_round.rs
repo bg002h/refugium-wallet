@@ -23,10 +23,11 @@ use refugium_view::create::{
 };
 use refugium_view::mr_panel::{self, LegendContext, Panel, Shown};
 use refugium_view::wizard::texts::fill;
-use slint::{CloseRequestResponse, ComponentHandle, Model, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::node_screen::NodeHandle;
 use crate::round_fields::panel_view;
+use crate::save_load::{self, SaveState};
 use crate::ui::RoundBridge;
 use crate::ui::{
     AppWindow, CrBand, CrCardLine, CrChoice, CrConsent, CrEdPart, CrFirstWord, CrGlanceRow, CrKit,
@@ -46,8 +47,8 @@ struct Shownd {
     refused: Option<Panel>,
 }
 
-struct Ctl {
-    model: CreateModel,
+pub(crate) struct Ctl {
+    pub(crate) model: CreateModel,
     node: NodeHandle,
     api: Arc<dyn CreateApi>,
     clock: Arc<dyn Clock>,
@@ -55,7 +56,9 @@ struct Ctl {
     save_open: bool,
     ask_replace: bool,
     save_message: String,
-    close_asking: bool,
+    pub(crate) close_asking: bool,
+    /// The save and load state (the open file, the dialogs, the autosave).
+    pub(crate) save: SaveState,
     /// Path line calls started and not yet ended.
     paths_running: u32,
     mint_tx: Sender<MintDone>,
@@ -70,7 +73,7 @@ struct Ctl {
     drawn: Shownd,
 }
 
-type Shared = Rc<RefCell<Ctl>>;
+pub(crate) type Shared = Rc<RefCell<Ctl>>;
 
 /// The round's Create, as [`install`] leaves it (D24-E35 items 5 and 6).
 #[derive(Clone)]
@@ -95,8 +98,7 @@ impl CreateHandle {
     /// the save and open dialogs and the autosave use: tests give their own;
     /// the app keeps `SaveServices::production()`.
     pub fn set_services(&self, services: refugium_view::saveload::file::SaveServices) {
-        let _ = services;
-        unimplemented!("P1c GREEN")
+        self.ctl.borrow().save.set_services(services);
     }
 }
 
@@ -125,6 +127,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         ask_replace: false,
         save_message: String::new(),
         close_asking: false,
+        save: SaveState::new(),
         paths_running: 0,
         mint_tx,
         mint_rx,
@@ -148,6 +151,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     b.set_axis_below(create::menu::AXIS_BELOW.into());
     b.set_w22_warning(create::menu::W22_WARNING.into());
     wire_plane(app, &ctl);
+    save_load::wire(app, &ctl);
 
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_set_advanced(move |a| {
@@ -480,22 +484,12 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
 
     // The close question (§8.3 Minted).
     let (c, w) = (ctl.clone(), app.as_weak());
-    app.window().on_close_requested(move || {
-        let ask = c.borrow().model.needs_close_question();
-        if !ask {
-            return CloseRequestResponse::HideWindow;
-        }
-        c.borrow_mut().close_asking = true;
-        redraw(&w, &c);
-        CloseRequestResponse::KeepWindowShown
-    });
+    app.window()
+        .on_close_requested(move || save_load::close_requested(&w, &c));
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_close_now(move || {
-        c.borrow_mut().close_asking = false;
-        if let Some(app) = w.upgrade()
-            && let Err(e) = app.hide()
-        {
-            diag!("window hide failed: {e}");
+        if let Some(app) = w.upgrade() {
+            save_load::close_now(&app, &c);
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
@@ -1616,7 +1610,12 @@ fn sync_seats(m: &VecModel<CrSeat>, want: Vec<CrSeat>) {
 }
 
 /// Push the model's state into `CreateBridge`.
-fn refresh(app: &AppWindow, c: &Shared) {
+pub(crate) fn refresh(app: &AppWindow, c: &Shared) {
+    draw(app, c);
+    save_load::after_refresh(app, c);
+}
+
+fn draw(app: &AppWindow, c: &Shared) {
     let mut guard = c.borrow_mut();
     let ctl = &mut *guard;
     // A session that crosses 00:00 UTC judges dates against the new day.

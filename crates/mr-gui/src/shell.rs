@@ -140,6 +140,11 @@ pub fn refresh(app: &AppWindow, view: &AppView) {
             .into(),
     );
     app.global::<ShellBridge>().set_route(to_ui(view.route()));
+    if view.route() != Route::Start {
+        // Leaving the start screen clears T8 (save/load SL-5).
+        app.global::<crate::ui::SaveLoadBridge>()
+            .invoke_left_start();
+    }
     // "Continue to <place>" (UI §4.2.1 "Connected"): the label of the
     // screen shown when the Node screen opened.
     app.global::<crate::ui::NodeBridge>()

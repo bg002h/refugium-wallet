@@ -41,6 +41,7 @@ fn start_screen_lists_every_profile() {
     assert!(has_label(&app, "Create a setup"));
     assert!(has_label(&app, "Connect to your node"));
     assert!(has_label(&app, "Open a setup from its plates"));
+    assert!(has_label(&app, "Open saved work"));
     let nodes = common::dump(&app);
     assert!(
         !nodes.iter().any(|n| n.label.starts_with("Open profile ")),
@@ -60,6 +61,7 @@ fn start_screen_lists_every_profile() {
         [
             "Create a setup",
             "Open a setup from its plates",
+            "Open saved work",
             "Connect to your node"
         ]
     );

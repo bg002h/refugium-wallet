@@ -1,0 +1,499 @@
+//! Save and load v0, the bridge (plan_gui_save_load_v0, P1c): binds
+//! refugium-view's `saveload` models (the Save and Open dialogs, the session's
+//! open file and its save line, the close question) to `SaveLoadBridge`. Every
+//! rule and text is the models'; this module converts, forwards and starts the
+//! jobs. Create, open and later saves run on a worker thread
+//! ([`worker::spawn_blocking`]), never on the event loop, and come back
+//! through a channel and `SaveLoadBridge.job-ended`, as a Mint does.
+//!
+//! The autosave timer lives here, not in `round_timers.rs`: that module holds
+//! the timers a screen owns outright (the elapsed-time redraw, the clipboard's
+//! clear), each started by one action; this one is started by the first due
+//! change of Create's draft, which only the Create controller sees, and it
+//! needs the controller's state when it fires. It is a `slint::Timer`
+//! single-shot like `round_timers::ClipboardClear`, so the Slint testing
+//! backend's mock time drives it (`MonotonicClock` only reads time and fires
+//! nothing).
+#![deny(clippy::unwrap_used, clippy::expect_used)]
+
+use std::cell::RefCell;
+use std::rc::{Rc, Weak};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::time::Duration;
+
+use refugium_view::saveload::file::{CreateError, OpenError, OpenFile, SaveServices};
+use refugium_view::saveload::model::{
+    OpenDialog, SaveDialog, SaveDone, SaveLine, SaveSession, close_question,
+};
+use refugium_view::saveload::texts;
+use slint::{CloseRequestResponse, ComponentHandle, Timer, TimerMode};
+
+use crate::create_round::{Ctl, Shared, refresh};
+use crate::ui::{AppWindow, CreateBridge, Route, SaveLoadBridge, ShellBridge};
+use crate::{diag, worker};
+
+/// A change is in the file no later than this after the first due change
+/// (half of the spec's 2 s bound; SL-4).
+pub(crate) const AUTOSAVE_DELAY: Duration = Duration::from_secs(1);
+
+/// What a worker thread hands back.
+pub(crate) enum JobDone {
+    Create(Result<OpenFile, CreateError>),
+    Open(Result<OpenFile, OpenError>),
+    Save(SaveDone),
+}
+
+/// Create's save state: the services, the session (the open file), the two
+/// dialogs, the autosave timer and the jobs' channel.
+pub(crate) struct SaveState {
+    /// Shared with the bridge's pure callback, which may run while the
+    /// controller is borrowed.
+    svc: Rc<RefCell<SaveServices>>,
+    session: SaveSession,
+    save_dialog: Option<SaveDialog>,
+    open_dialog: Option<OpenDialog>,
+    timer: Timer,
+    tx: Sender<JobDone>,
+    rx: Receiver<JobDone>,
+    /// Jobs started and not yet drained.
+    jobs: u32,
+    /// A later save runs (the session holds the file on the worker).
+    saving: bool,
+    /// A window close waits for the running save and the due save.
+    closing: bool,
+}
+
+impl SaveState {
+    pub(crate) fn new() -> Self {
+        let (tx, rx) = channel();
+        SaveState {
+            svc: Rc::new(RefCell::new(SaveServices::production())),
+            session: SaveSession::new(),
+            save_dialog: None,
+            open_dialog: None,
+            timer: Timer::default(),
+            tx,
+            rx,
+            jobs: 0,
+            saving: false,
+            closing: false,
+        }
+    }
+
+    /// Replace the services (tests give their own).
+    pub(crate) fn set_services(&self, services: SaveServices) {
+        *self.svc.borrow_mut() = services;
+    }
+}
+
+/// Install the bridge's callbacks and fixed texts.
+pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
+    let b = app.global::<SaveLoadBridge>();
+    b.set_save_warning(texts::T3.into());
+    b.set_save_reason(texts::T4.into());
+    b.set_open_reason(texts::T9.into());
+
+    let svc = ctl.borrow().save.svc.clone();
+    b.on_names_a_file(move |text| {
+        let mut probe = SaveDialog::new(&svc.borrow());
+        probe.set_path(&text);
+        probe.save_enabled()
+    });
+
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_header_save(move || {
+        if let Some(app) = w.upgrade() {
+            header_save(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_open_saved_work(move || {
+        if let Some(app) = w.upgrade() {
+            open_saved_work(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_save_press(move || {
+        if let Some(app) = w.upgrade() {
+            save_press(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_save_cancel(move || {
+        if let Some(app) = w.upgrade() {
+            c.borrow_mut().save.save_dialog = None;
+            clear_save_fields(&app);
+            app.global::<SaveLoadBridge>().set_save_open(false);
+            refresh(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_open_press(move || {
+        if let Some(app) = w.upgrade() {
+            open_press(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_open_cancel(move || {
+        if let Some(app) = w.upgrade() {
+            c.borrow_mut().save.open_dialog = None;
+            clear_open_fields(&app);
+            app.global::<SaveLoadBridge>().set_open_open(false);
+            refresh(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_job_ended(move || {
+        if let Some(app) = w.upgrade() {
+            jobs_ended(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_left_start(move || {
+        // Leaving the start screen clears T8 (SL-5), also on the bridge: the
+        // start screen shows the bridge's text when it comes back.
+        if let Ok(mut ctl) = c.try_borrow_mut() {
+            ctl.save.session.leave_start();
+        }
+        if let Some(app) = w.upgrade() {
+            app.global::<SaveLoadBridge>().set_open_refusal("".into());
+        }
+    });
+}
+
+fn clear_save_fields(app: &AppWindow) {
+    let b = app.global::<SaveLoadBridge>();
+    b.set_save_password("".into());
+    b.set_save_again("".into());
+}
+
+fn clear_open_fields(app: &AppWindow) {
+    app.global::<SaveLoadBridge>().set_open_password("".into());
+}
+
+/// Push the save line, the dialogs' message lines and the autosave timer
+/// after every redraw of Create.
+pub(crate) fn after_refresh(app: &AppWindow, c: &Shared) {
+    let Ok(mut guard) = c.try_borrow_mut() else {
+        return;
+    };
+    let ctl = &mut *guard;
+    let b = app.global::<SaveLoadBridge>();
+    let line = ctl.save.session.save_line(ctl.model.has_input());
+    b.set_save_line(line.text().unwrap_or_default().into());
+    b.set_open_refusal(ctl.save.session.open_refusal().unwrap_or_default().into());
+    if let Some(d) = &ctl.save.save_dialog {
+        b.set_save_message(d.message().unwrap_or_default().into());
+        b.set_save_busy(d.busy());
+    }
+    if let Some(d) = &ctl.save.open_dialog {
+        b.set_open_message(d.message().unwrap_or_default().into());
+        b.set_open_busy(d.busy());
+    }
+    // The first due change starts the timer; changes after it wait for it.
+    let draft = ctl.model.to_draft();
+    if ctl.save.session.is_due(&draft) && !ctl.save.saving && !ctl.save.timer.running() {
+        let (w, weak_ctl) = (app.as_weak(), Rc::downgrade(c));
+        ctl.save
+            .timer
+            .start(TimerMode::SingleShot, AUTOSAVE_DELAY, move || {
+                autosave(&w, &weak_ctl);
+            });
+    }
+}
+
+fn autosave(w: &slint::Weak<AppWindow>, c: &Weak<RefCell<Ctl>>) {
+    let (Some(app), Some(c)) = (w.upgrade(), c.upgrade()) else {
+        return;
+    };
+    start_save(&app, &c);
+}
+
+/// Start a later save of the current draft, unless one runs or no file is
+/// open. `true` when a job started.
+fn start_save(app: &AppWindow, c: &Shared) -> bool {
+    let job = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        if ctl.save.saving {
+            return false;
+        }
+        let draft = ctl.model.to_draft();
+        let job = ctl.save.session.begin_save(draft);
+        ctl.save.saving = job.is_some();
+        job
+    };
+    let Some(job) = job else {
+        return false;
+    };
+    if spawn(app, c, move || JobDone::Save(job.run())) {
+        return true;
+    }
+    // The thread did not start: the file went with the job (its lock is
+    // released); the session starts over.
+    let mut ctl = c.borrow_mut();
+    ctl.save.saving = false;
+    ctl.save.session.close();
+    false
+}
+
+/// Run `work` on a worker thread; its result comes back through `jobs_ended`.
+fn spawn(app: &AppWindow, c: &Shared, work: impl FnOnce() -> JobDone + Send + 'static) -> bool {
+    let tx = c.borrow().save.tx.clone();
+    let weak = app.as_weak();
+    let started = worker::spawn_blocking(work, move |done| {
+        let _ = tx.send(done);
+        if let Some(app) = weak.upgrade() {
+            app.global::<SaveLoadBridge>().invoke_job_ended();
+        }
+    });
+    match started {
+        Ok(()) => {
+            c.borrow_mut().save.jobs += 1;
+            app.global::<SaveLoadBridge>().set_running(true);
+            true
+        }
+        Err(e) => {
+            diag!("save job not started: {e:?}");
+            false
+        }
+    }
+}
+
+fn header_save(app: &AppWindow, c: &Shared) {
+    let open = c.borrow().save.session.is_open();
+    if open {
+        // With a file open, Save saves at once.
+        start_save(app, c);
+        refresh(app, c);
+        return;
+    }
+    {
+        let mut ctl = c.borrow_mut();
+        let dialog = SaveDialog::new(&ctl.save.svc.borrow());
+        let b = app.global::<SaveLoadBridge>();
+        b.set_save_to(dialog.path().into());
+        b.set_save_message("".into());
+        b.set_save_busy(false);
+        clear_save_fields(app);
+        b.set_save_open(true);
+        ctl.save.save_dialog = Some(dialog);
+    }
+    refresh(app, c);
+}
+
+fn save_press(app: &AppWindow, c: &Shared) {
+    let b = app.global::<SaveLoadBridge>();
+    let job = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let svc = ctl.save.svc.borrow().clone();
+        let draft = ctl.model.to_draft();
+        let Some(d) = ctl.save.save_dialog.as_mut() else {
+            return;
+        };
+        d.set_path(b.get_save_to().as_str());
+        d.set_password(b.get_save_password().as_str());
+        d.set_again(b.get_save_again().as_str());
+        let job = d.press_save(&svc, draft);
+        // T5 clears both fields.
+        b.set_save_password(d.password().into());
+        b.set_save_again(d.again().into());
+        job
+    };
+    if let Some(job) = job {
+        if !spawn(app, c, move || JobDone::Create(job.run())) {
+            c.borrow_mut().save.save_dialog = None;
+            b.set_save_open(false);
+            clear_save_fields(app);
+        }
+    }
+    refresh(app, c);
+}
+
+fn open_saved_work(app: &AppWindow, c: &Shared) {
+    {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let svc = ctl.save.svc.borrow().clone();
+        if let Some(dialog) = ctl.save.session.press_open(&svc, &ctl.model) {
+            let b = app.global::<SaveLoadBridge>();
+            b.set_open_from(dialog.path().into());
+            b.set_open_message("".into());
+            b.set_open_busy(false);
+            clear_open_fields(app);
+            b.set_open_open(true);
+            ctl.save.open_dialog = Some(dialog);
+        }
+    }
+    refresh(app, c);
+}
+
+fn open_press(app: &AppWindow, c: &Shared) {
+    let b = app.global::<SaveLoadBridge>();
+    let job = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let svc = ctl.save.svc.borrow().clone();
+        let Some(d) = ctl.save.open_dialog.as_mut() else {
+            return;
+        };
+        d.set_path(b.get_open_from().as_str());
+        d.set_password(b.get_open_password().as_str());
+        d.press_open(&svc)
+    };
+    if let Some(job) = job {
+        if !spawn(app, c, move || JobDone::Open(job.run())) {
+            c.borrow_mut().save.open_dialog = None;
+            b.set_open_open(false);
+            clear_open_fields(app);
+        }
+    }
+    refresh(app, c);
+}
+
+/// Drain the finished jobs.
+fn jobs_ended(app: &AppWindow, c: &Shared) {
+    let b = app.global::<SaveLoadBridge>();
+    let mut opened = false;
+    loop {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let Ok(done) = ctl.save.rx.try_recv() else {
+            break;
+        };
+        ctl.save.jobs = ctl.save.jobs.saturating_sub(1);
+        match done {
+            JobDone::Create(result) => {
+                if let Some(d) = ctl.save.save_dialog.as_mut()
+                    && d.finish(result, &mut ctl.save.session)
+                {
+                    ctl.save.save_dialog = None;
+                    b.set_save_open(false);
+                    clear_save_fields(app);
+                }
+            }
+            JobDone::Open(result) => {
+                if let Some(d) = ctl.save.open_dialog.as_mut() {
+                    let ok = d.finish(result, &mut ctl.model, &mut ctl.save.session);
+                    // T13 clears the password.
+                    b.set_open_password(d.password().into());
+                    if ok {
+                        ctl.save.open_dialog = None;
+                        b.set_open_open(false);
+                        clear_open_fields(app);
+                        opened = true;
+                    }
+                }
+            }
+            JobDone::Save(done) => {
+                ctl.save.session.finish_save(done);
+                ctl.save.saving = false;
+            }
+        }
+    }
+    let jobs = c.borrow().save.jobs;
+    b.set_running(jobs > 0);
+    if opened {
+        app.global::<ShellBridge>()
+            .invoke_navigate(Route::CreateSetup);
+    }
+    refresh(app, c);
+    continue_close(app, c);
+}
+
+// ---- the close request ---------------------------------------------------------------
+
+/// The window's close request (SL-4 "Later saves and autosave", SL-6): with an
+/// open file, any running save ends and any due save is written first; then
+/// the close question, or the window closes.
+pub(crate) fn close_requested(w: &slint::Weak<AppWindow>, c: &Shared) -> CloseRequestResponse {
+    let Some(app) = w.upgrade() else {
+        return CloseRequestResponse::HideWindow;
+    };
+    let wait = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        if ctl.save.closing {
+            return CloseRequestResponse::KeepWindowShown;
+        }
+        let due = ctl.save.session.is_due(&ctl.model.to_draft());
+        let wait = ctl.save.saving || due;
+        ctl.save.closing = wait;
+        wait
+    };
+    if wait {
+        // A running save is waited for; else the due one starts now.
+        start_save(&app, c);
+        if !c.borrow().save.saving {
+            return finish_close(&app, c);
+        }
+        return CloseRequestResponse::KeepWindowShown;
+    }
+    finish_close(&app, c)
+}
+
+/// After a job: a window close that waits goes on.
+fn continue_close(app: &AppWindow, c: &Shared) {
+    let (closing, saving) = {
+        let ctl = c.borrow();
+        (ctl.save.closing, ctl.save.saving)
+    };
+    if !closing || saving {
+        return;
+    }
+    let again = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let failed = matches!(
+            ctl.save.session.save_line(ctl.model.has_input()),
+            SaveLine::Failed(_)
+        );
+        !failed && ctl.save.session.is_due(&ctl.model.to_draft())
+    };
+    if again && start_save(app, c) {
+        return;
+    }
+    if finish_close(app, c) == CloseRequestResponse::HideWindow
+        && let Err(e) = app.hide()
+    {
+        diag!("window hide failed: {e}");
+    }
+}
+
+/// The close question, or the window closes.
+fn finish_close(app: &AppWindow, c: &Shared) -> CloseRequestResponse {
+    let ask = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        ctl.save.closing = false;
+        close_question(&ctl.model, &ctl.save.session)
+    };
+    match ask {
+        None => {
+            c.borrow_mut().save.session.close();
+            CloseRequestResponse::HideWindow
+        }
+        Some(text) => {
+            {
+                let mut ctl = c.borrow_mut();
+                ctl.close_asking = true;
+            }
+            app.global::<CreateBridge>().set_close_question(text.into());
+            refresh(app, c);
+            CloseRequestResponse::KeepWindowShown
+        }
+    }
+}
+
+/// "Close" on the close question: the file is released and the window closes.
+pub(crate) fn close_now(app: &AppWindow, c: &Shared) {
+    {
+        let mut ctl = c.borrow_mut();
+        ctl.close_asking = false;
+        ctl.save.session.close();
+    }
+    if let Err(e) = app.hide() {
+        diag!("window hide failed: {e}");
+    }
+}
