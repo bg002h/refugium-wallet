@@ -6333,3 +6333,154 @@ fn s6_whole_save_saved_state() {
         ("Save as text file…".to_owned(), true)
     );
 }
+
+const SAVE_KIT: &str = "Save this kit's notes";
+const SAVED_KIT: &str = "Saved. Save again";
+
+#[test]
+fn s6_kit_save_writes_notes() {
+    use refugium_view::create::{Consent, SaveResult};
+    let home = s6_scratch("kit");
+    let (m, ..) = m15d();
+    let (mut m, cards) = minted_cards(m);
+    let set = m.minted().unwrap().set_id.clone();
+    let titles: Vec<&str> = cards.iter().map(|c| c.title.as_str()).collect();
+    assert_eq!(
+        titles,
+        [
+            "Alice's kit",
+            "Bob's kit (Co-signer)",
+            "Bob's kit (Heir)",
+            "Carol's kit"
+        ]
+    );
+    // (a) The starting path: the token, and the role as the header prints it for a person
+    // with more than one kit.
+    let start = |m: &CreateModel, i: usize| m.kit_save_dialog_path(&home, i).unwrap();
+    assert_eq!(
+        start(&m, 0),
+        home.join(format!("kit-notes-{set}-creator.txt"))
+    );
+    assert_eq!(
+        start(&m, 1),
+        home.join(format!("kit-notes-{set}-cosigner1-co-signer.txt"))
+    );
+    assert_eq!(
+        start(&m, 2),
+        home.join(format!("kit-notes-{set}-cosigner1-heir.txt"))
+    );
+    assert_eq!(
+        start(&m, 3),
+        home.join(format!("kit-notes-{set}-helper1.txt"))
+    );
+    assert_eq!(m.kit_save_dialog_path(&home, 4), None);
+    // (e) The text is the notes: the kit's lines then the later lines, each ended by a line break.
+    for (i, c) in cards.iter().enumerate() {
+        let want: String = c.notes.iter().map(|l| format!("{l}\n")).collect();
+        assert_eq!(m.kit_save_text(i), Some(want), "{}", c.title);
+    }
+    assert!(m.kit_save_text(1).unwrap().ends_with('\n'));
+    // Before any save: every card reads "Save this kit's notes", with no "Saved to" line.
+    for i in 0..4 {
+        assert_eq!(m.kit_save_label(i), SAVE_KIT, "{i}");
+        assert_eq!(m.kit_saved_to(i), None, "{i}");
+    }
+    // (c) A write that fails: the failure text, the label stays, no "Saved to" line.
+    let bad = home.join("no-such-dir").join("k.txt");
+    assert_eq!(
+        m.save_kit(1, &bad, false),
+        SaveResult::Failed(format!(
+            "Refugium could not write {}: {}.",
+            bad.display(),
+            std::fs::write(&bad, b"").unwrap_err()
+        ))
+    );
+    assert_eq!(m.kit_save_label(1), SAVE_KIT);
+    assert_eq!(m.kit_saved_to(1), None);
+    // (b) Saving Bob's Co-signer kit leaves his Heir kit alone.
+    let p1 = home.join("cosigner.txt");
+    assert_eq!(m.save_kit(1, &p1, false), SaveResult::Saved);
+    assert_eq!(
+        std::fs::read_to_string(&p1).unwrap(),
+        m.kit_save_text(1).unwrap()
+    );
+    assert_eq!(m.kit_save_label(1), SAVED_KIT);
+    assert_eq!(
+        m.kit_saved_to(1),
+        Some(format!("Saved to {}.", p1.display()))
+    );
+    for i in [0, 2, 3] {
+        assert_eq!(m.kit_save_label(i), SAVE_KIT, "{i}");
+        assert_eq!(m.kit_saved_to(i), None, "{i}");
+    }
+    // A per-kit save does not save the card: the whole-file state is as it was.
+    assert_eq!(m.save_label(), "Save as text file…");
+    assert_eq!(m.saved_to(), None);
+    assert!(m.needs_close_question());
+    // (d) An existing path asks the replace question and writes nothing; with replace it writes.
+    std::fs::write(&p1, "older").unwrap();
+    assert_eq!(m.save_kit(1, &p1, false), SaveResult::AskReplace);
+    assert_eq!(std::fs::read_to_string(&p1).unwrap(), "older");
+    assert_eq!(m.save_kit(1, &p1, true), SaveResult::Saved);
+    assert_eq!(
+        std::fs::read_to_string(&p1).unwrap(),
+        m.kit_save_text(1).unwrap()
+    );
+    // A later save replaces the path; the label stays.
+    let p2 = home.join("cosigner2.txt");
+    assert_eq!(m.save_kit(1, &p2, false), SaveResult::Saved);
+    assert_eq!(
+        m.kit_saved_to(1),
+        Some(format!("Saved to {}.", p2.display()))
+    );
+    // No such card.
+    assert_eq!(
+        m.save_kit(9, &home.join("x.txt"), false),
+        SaveResult::NothingToSave
+    );
+    // A Mint that gives the same card keeps each kit's state; a change clears them.
+    mint_now(&mut m, &RealApi);
+    assert_eq!(m.kit_save_label(1), SAVED_KIT);
+    assert_eq!(
+        m.kit_saved_to(1),
+        Some(format!("Saved to {}.", p2.display()))
+    );
+    let a = m.people()[0];
+    m.set_person_name(a, "Alicia");
+    assert!(m.minted().is_none());
+    assert_eq!(m.kit_save_label(1), SAVE_KIT);
+    assert_eq!(m.kit_saved_to(1), None);
+    // The gate is the whole-file Save's: a consent the card was minted under, unticked.
+    let (m2, ..) = m15d();
+    let (mut m2, _) = minted_cards(m2);
+    let (mut node, sc) = connected(324_700);
+    sc.reply(
+        Method::GetBlockchainInfo,
+        tip_reply_at(NOW, 324_700, u64::from(TIP_TIME)),
+    );
+    let mut core = sc.clone();
+    big(|| {
+        m2.tick_consent(
+            Consent::SameSeed,
+            &mut node,
+            &mut core,
+            &FixedClock(NOW),
+            &RealApi,
+        )
+    })
+    .unwrap();
+    assert!(m2.minted().is_some(), "{:?}", m2.job_text());
+    assert_eq!(
+        m2.save_kit(0, &home.join("g.txt"), false),
+        SaveResult::Saved
+    );
+    m2.untick_consent(Consent::SameSeed);
+    assert_eq!(m2.kit_save_gate(), m2.save_gate());
+    assert!(!m2.kit_save_gate().enabled);
+    assert_eq!(
+        m2.save_kit(0, &home.join("h.txt"), false),
+        SaveResult::Waits
+    );
+    assert!(!home.join("h.txt").exists());
+    assert_eq!(m2.kit_save_label(0), SAVED_KIT, "the saved label stays");
+}

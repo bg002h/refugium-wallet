@@ -3690,6 +3690,36 @@ impl CreateModel {
         }
     }
 
+    /// The per-kit Save (S6-6), stubs for the RED.
+    pub fn kit_save_label(&self, _card: usize) -> &'static str {
+        SAVE_LABEL
+    }
+
+    /// The per-kit Save's gate: the whole-file Save's.
+    pub fn kit_save_gate(&self) -> Gate {
+        self.save_gate()
+    }
+
+    /// What card `card`'s "Save this kit's notes" writes.
+    pub fn kit_save_text(&self, _card: usize) -> Option<String> {
+        None
+    }
+
+    /// Card `card`'s save dialog starts here.
+    pub fn kit_save_dialog_path(&self, _home: &Path, _card: usize) -> Option<PathBuf> {
+        None
+    }
+
+    /// "Save" in card `card`'s dialog.
+    pub fn save_kit(&mut self, _card: usize, _path: &Path, _replace: bool) -> SaveResult {
+        SaveResult::NothingToSave
+    }
+
+    /// "Saved to <path>." on card `card`.
+    pub fn kit_saved_to(&self, _card: usize) -> Option<String> {
+        None
+    }
+
     /// What "Save as text file…" writes: the kept card's panel lines, in
     /// order, each ended by a line break, as UTF-8.
     pub fn save_text(&self) -> Option<String> {
