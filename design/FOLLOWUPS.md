@@ -1626,7 +1626,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r1-m1-same-utc-day
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A1: Mint's refusal reads at least 456 days; L368's same UTC day was folded in 0a843e9; code owed-to-build `preset-s4-minors-build`)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-1)
 - L363 "457 days" is false for a Mint late on the next UTC day: say "on the same UTC day"; S4-9's "at least 455 days" understates 39,321,000 s (455.1 d).
@@ -1634,7 +1634,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r1-m2-classic-needs-lock
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A2: classic is disabled, with its reason, on a refuge with no lock; code owed-to-build `preset-s4-minors-build`)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-2)
 - Advanced's "classic" Slot table pill is offered on a refuge with no lock, and mr refuses it (exit 1); disable it, with a reason, on a refuge with no lock.
@@ -1650,7 +1650,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r1-m4-pill-and-field-undecided
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A3: both halves were already decided, S4 L284 and L352, and built)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-4)
 - S4-5: what happens to a chosen type pill that a later tick disables, and whether switching Not before between "Blocks after Mint" and "Date (UTC)" keeps or empties the field, are both undecided.
@@ -1658,7 +1658,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r1-m5-not-before-low-blocks-hint
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A4: the hint's sentence under 4,800 blocks; code owed-to-build `preset-s4-minors-build`; the Date case is `preset-s4-date-not-before-lead`)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-5)
 - Not before 1 to about 4,800 blocks after Mint: the path opens at o + 52,560 (probe P02), while the summary says "from 1 blocks after Mint"; the editor hint could say so.
@@ -1667,14 +1667,14 @@ line reads "pending" until the owning thread files the primary entry.
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
 - Status: deferred-minor
-- Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
+- Owning phase: S3 spec (with s4-spec-r3-3, W84's epoch move text; design/agent-reports/architect-preset-spec-stops.md STOP-2)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-6)
 - Reachable editor values (65,535 waits plus a Not before of 65,535) put the epoch move at the Mint tip with no step 3 warning, so W84's "move ... in time" can be false when shown.
 
 ## s4-spec-r1-m7-ui-spec-lists
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A6: SPEC_ui §8.3's field list and consent sentence name Build my own's)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (M-7)
 - S4-13 item 1 does not update SPEC_ui §8.3's own lists (L4812-4817 and the "exactly four" consents at L4833), which are false for Build my own.
@@ -1698,7 +1698,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r1-n1-singular-days-blocks
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A7: 1 block, 1 day, 1 block after Mint; code owed-to-build `preset-s4-minors-build`)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-1)
 - "<d> days" and "<o> blocks after Mint" print "1 days" and "1 blocks" (S4-5 summary, Warning B).
@@ -1714,7 +1714,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r1-n3-vault-refuge-number
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A8: S4 L701's example is refuge 0, as row S4-M01)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-3)
 - S4-9 item 1's example `refuge 1 "Vault"` differs from S4-8's one-refuge Vault, which is refuge 0.
@@ -1722,7 +1722,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r1-n4-who-is-who-join
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A9: in seat order, as the code builds it)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-4)
 - The "Who is who" join for two or more emergency seats is unstated.
@@ -1730,7 +1730,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r1-n5-secondary-heir-range-2038
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A10: ratified; Blocks after Mint stays open)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-5)
 - The Secondary heir Date range is empty once today + 457 days passes 2038-01-19 (from 2036-10-20).
@@ -1738,7 +1738,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r1-n6-step2-intro-executors
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A11: the intro names executors; code owed-to-build `preset-s4-minors-build`)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r1.md` (N-6)
 - The step 2 intro "Add everyone who will hold a key" ignores executors, who hold none.
@@ -1770,7 +1770,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r2-m3-gate10-remedy
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A12: items 10 and 13 name people who hold a key; code owed-to-build `preset-s4-minors-build`)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (M-3)
 - Gate item 10's "remove a person at step 2" does not say one removal may not be enough or that removing an Executor-only person does not help: read "remove a person who keeps a seed at step 2 (and again if this shows again)".
@@ -1794,7 +1794,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r2-n2-letter-help-wording
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A13: superseded by S5 erratum S5-E6, which replaces the help)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r2.md` (N-2)
 - L544's "preferably one that serves no other card" is not something the holder can read off the screen; also add "First check that both letters are right."
@@ -1898,7 +1898,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-2
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A1: Mint's refusal reads at least 456 days; code owed-to-build `preset-s4-minors-build`)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (M2)
 - L676-679 and L361: "at least 455 days after the current block's time" while the check is 39,321,000 s = 455.1 days: a date 455.05 days out is refused with text that says it is fine; reachable only when Mint is days after step 3 (two unusual conditions). Say "at least 455 days and 2 hours".
@@ -1922,7 +1922,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r3-5
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A14: ratified; S4 L646 states the request's letters)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r3.md` (M5)
 - L534 / L550: a Creator whose only path is an Emergency key gets no main-seed block and `creator=creator:<emergency letter>` (probe P2 mints). Undecided whether intended; file the case or add it to gate item 9.
@@ -1970,7 +1970,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r4-2
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A2: classic is disabled, with its reason, on a refuge with no lock; code owed-to-build `preset-s4-minors-build`)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (M-2)
 - Advanced's "Slot table: classic" on a refuge with no lock is refused by mr ("preset classic needs a lock ... use preset none", exit 1). It fails closed at Mint. Owed: the build hides or disables classic for a refuge with no wait and no Not before, giving that mr text as the reason.
@@ -1978,7 +1978,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r4-3
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A12: items 10 and 13 name people who hold a key; code owed-to-build `preset-s4-minors-build`)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (M-3)
 - S4-6 gate item 10: ", or remove every emergency key path" cannot fix n = 18 on its own, and "remove a person at step 2" is false advice for an Executor-only person (no seed). Owed: "remove a person who holds a key at step 2".
@@ -2002,7 +2002,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-spec-r4-6
 
 - Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-13 A1: Mint's refusal reads at least 456 days; code owed-to-build `preset-s4-minors-build`)
 - Owning phase: the Preset multi-role phase's spec (the next S4 spec fold; coordinator/agent-reports/architect-s4-close.md Q1)
 - Source: review `design/agent-reports/review-w14s2-s4-spec-r4.md` (N-2)
 - Mint's refusal "at least 455 days after the current block's time": the floor is 39,321,000 s = 455.1 days, so a date exactly 455 days ahead is refused under that text. Owed: "at least 455.1 days (39,321,000 s)" or "more than 455 days".
@@ -2389,7 +2389,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-wd-s1-m1-kit-titles-two-roles
 
 - Tier: S4 build (Build my own, step 6 kit cards)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-6 states walk K2 for kit titles, "<row title>'s kit (<Role>)" for a person with more than one kit; architect O3)
 - Owning phase: the Preset multi-role phase (its spec words the kit titles of a person with several roles; coordinator/agent-reports/architect-s4-close.md Q3)
 - Source: `design/agent-reports/whole-diff-w14s2-s4-s1.md` M-1.
 - Step 6 kit cards of a person with two roles are all titled "<name>'s kit" (two "Bob's kit" in bmo_multi_roles); they differ only in their role line, and the count lines list seat names that contain ", key 1"/", key 2", so a comma-joined list reads ambiguously. Labels only; fails closed.
@@ -2439,7 +2439,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-s2-1
 
 - Tier: S4 build (refugium-view Create model)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-7 line 1 ratifies today's behaviour; walk Q7, Brian "A")
 - Owning phase: the Preset multi-role phase's spec (a Create-menu behaviour line; coordinator/agent-reports/architect-s4-close.md Q3)
 - Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-1
 - Owed: Back from step 4 stays enabled-by-rule when a date Not before has gone by (mod.rs:2667); no spec line decides it. Test `s2_back_from_step_four_when_a_date_has_gone_by` pins today's behaviour.
@@ -2447,7 +2447,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-s2-2
 
 - Tier: S4 build (refugium-view Create model)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-7 line 2 ratifies today's behaviour; walk Q7, Brian "A")
 - Owning phase: the Preset multi-role phase's spec (a Create-menu behaviour line; coordinator/agent-reports/architect-s4-close.md Q3)
 - Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-2
 - Owed: setters called with an unchanged value keep a Minted card; no spec line decides it. Test `s2_unchanged_setters_keep_minted_card` pins today's behaviour.
@@ -2455,7 +2455,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-s2-3
 
 - Tier: S4 build (refugium-view Create model)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-7 line 3 ratifies today's behaviour; walk Q7, Brian "A")
 - Owning phase: the Preset multi-role phase's spec (a Create-menu behaviour line; coordinator/agent-reports/architect-s4-close.md Q3)
 - Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-3
 - Owed: choosing the same preset again keeps the keys; no spec line decides it. A test in `create_round.rs` pins today's behaviour.
@@ -2463,7 +2463,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-s2-4
 
 - Tier: S4 build (refugium-view Create model)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-7 line 4 ratifies today's behaviour; walk Q7, Brian "A")
 - Owning phase: the Preset multi-role phase's spec (a Create-menu behaviour line; coordinator/agent-reports/architect-s4-close.md Q3)
 - Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-4
 - Owed: picker sanitising (`picker_add_reason`, `remove_path`) has no spec line. Test `s2_picker_sanitising_reason_and_editor` pins today's behaviour.
@@ -2471,7 +2471,7 @@ line reads "pending" until the owning thread files the primary entry.
 ## s4-build-s2-5
 
 - Tier: S4 build (refugium-view Create model)
-- Status: deferred-minor
+- Status: closed (design/SPEC_preset_multi_role.md §PM-7 line 5 ratifies today's behaviour; walk Q7, Brian "A")
 - Owning phase: the Preset multi-role phase's spec (a Create-menu behaviour line; coordinator/agent-reports/architect-s4-close.md Q3)
 - Source: `design/agent-reports/whole-diff-w14s2-s4-s2.md` M-5
 - Owed: `template_text` numbering in a second refuge has no spec line. (Test `s2_second_refuge_rows_numbers_and_templates`, create_menu.rs:4018, pins today's behaviour; `template_text` has no caller in crates/*/src.)
@@ -2772,6 +2772,229 @@ line reads "pending" until the owning thread files the primary entry.
 - Source: design/agent-reports/review-w14s2-s5-spec-r3.md N-2 (fix text there)
 - Owed: 16-key multi rule has no row.
 
+## s6-emergency-key-own-kit
+
+- Tier: S6 follow-up (mr-gui Create, mr kit rule)
+- Status: deferred
+- Owning phase: Preset multi-role phase (its walk Q1 decides creator second role)
+- Source: coordinator `agent-reports/s6-walk-notes.md` K3 (Brian 2026-11-07: "Let us not forget"); design/SPEC_w14s2_s6_kits.md §S6-12 item 1
+- Owed: a separate emergency-key kit for the creator (seed F in its own kit, apart from main seed B); needs mr to allow a second creator role (row S4-M14 refuses today)
+
+## s6-spec-ui-pointer
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: owed-to-build
+- Owning phase: S6 build
+- Source: design/SPEC_w14s2_s6_kits.md §S6-12 item 2
+- Owed: SPEC_ui §8.3 gets "Step 6 of the Build my own entry is specified in design/SPEC_w14s2_s6_kits.md."
+
+## s6-w66-grown-seed-plates
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: the stage that ships grown seeds (mr stage 5a / W-14 stage 3)
+- Source: design/SPEC_w14s2_s6_kits.md §S6-12 item 3, §S6-8
+- Owed: W66 binds that stage: every grown seed gets its own plate in its holder's kit; the parent is a secondary backup only. No grown seed reaches step 6 today (S5-E7).
+
+## s6-staging-ledger-fold
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6
+- Source: design/SPEC_w14s2_s6_kits.md §S6-12 item 4 (erratum S6-E3)
+- Owed: fold S6-E3 into design/W14S2_STAGING.md's S6 goal (L142 at 53776c35, "kits whose paths open only after a wait are sealed") and the walk ledger's W67 class line: sealing follows the Heir role only, each Heir row Sealed by default, Open and Executor kept.
+
+## s6-wording-review
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: wording review (mnemonic-refugium `design/WORDING_REVIEW.md` master list; the coordinator adds the entries at landing)
+- Source: design/SPEC_w14s2_s6_kits.md §S6-6, §S6-4, §S6-12 item 5 (auto-approved, Brian 2026-10-14)
+- Owed: S6-W1 the whole-file Save's saved state "Saved. Save again…"; S6-W2 the per-kit Save's saved state "Saved. Save again"; S6-W3 the per-kit file names `kit-notes-<set id>-<token>.txt` and `kit-notes-<set id>-<token>-<role>.txt`; S6-W4 "Save this kit's notes" (Brian's words, walk K5) opens a dialog yet carries no "…", unlike "Save as text file…". S6-W5 the two-kit no-card line "… in <the Executor row's title>'s kit (Executor)." (§S6-3, S6-E7). Also on the list as drafted text: K3's line placement on the Creator's kit card (§S6-4, PROVISIONAL layout).
+
+## s6-preset-kit-save
+
+- Tier: S6 follow-up (mr-gui Create, preset entry step 5)
+- Status: deferred
+- Owning phase: Preset multi-role phase
+- Source: design/agent-reports/architect-s6-spec-stops.md STOP-1; design/SPEC_w14s2_s6_kits.md §S6-12 item 6, §S6-13
+- Owed: S6 gives walk K5 (per-kit "Save this kit's notes", saved states) and K6 (the closing line) to Build my own only; the preset entry's step 5 keeps today's whole-file Save. That phase's spec decides whether its step 5 takes them: K5's reason (an heir handed the whole file holds every kit's notes) holds there too, more so once a preset person can hold two kits.
+
+## s6-spec-r1-m1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r1.md M-1 (fix text there)
+- Owed: §S6-9's refusal table omits pre-empted refusals (heir spends today S4-M11; role-letter refusals).
+
+## s6-spec-r1-m2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r1.md M-2 (fix text there)
+- Owed: a per-kit save that replaces the file at the whole-file saved path leaves the whole-file saved state.
+
+## s6-spec-r1-m3
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r1.md M-3 (fix text there)
+- Owed: §S6-14 counts S6-T6 (Brian's words, walk K5) among the PROVISIONAL words.
+
+## s6-spec-r1-m4
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r1.md M-4 (fix text there)
+- Owed: §S6-12 item 5 names S6-W1 to S6-W4, but the spec defines only S6-W1 and S6-W2; owning phase differs from FOLLOWUPS s6-wording-review.
+
+## s6-spec-r1-n1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r1.md N-1 (fix text there)
+- Owed: §S6-13 STOP-2 has a stray "The" before "Ruled (b)." (from fold 3bd8e8d).
+
+## s6-spec-r1-n2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r1.md N-2 (fix text there)
+- Owed: s6_emergency_plate_line does not say which seed takes letter C and which K.
+
+## s6-spec-r1-n3
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r1.md N-3 (note only)
+- Owed: every card's per-kit button has the same accessible name; told apart only by its groupbox title.
+
+## s6-spec-r2-m1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r2.md M-1
+- Owed: §S6-3's two-kit no-card line when the Executor's own kit is a plain "Kit" card (kits.rs:262 `plain()`): the count rule still gives "(Executor)" while that card is titled "Kit"; decide the line for that case.
+
+## s6-spec-ui-files-written
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: owed-to-build
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md I-1; design/SPEC_w14s2_s6_kits.md §S6-12 item 8, S6-E9
+- Owed: SPEC_ui §10.3 "This round" says Refugium writes exactly five kinds of file, three to a path the holder picks in a save dialog: a minted card's "Save as text file…", Build my own's per-kit "Save this kit's notes" and "Save unsigned PSBT…"; "the text files hold role tokens, never names".
+
+## s6-spec-r3-m1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-1
+- Owed: M-1 [fold 550f024] §S6-10 has two errata labelled S6-E7 (L490 "S6-E7 (walk K2)", L491 "S6-E7 (W65, W66)"); §S6-12 item 7 and FOLLOWUPS `s6-wording-review` cite "S6-E7" ambiguously. Fix: rename L491's label "- **S6-E7 (W65, W66).**" to "- **S6-E8 (W65, W66).**" (no reference to that erratum exists; grep run).
+
+## s6-spec-r3-m2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-2
+- Owed: M-2 [fold 550f024] §S6-12 item 7 is `owed-to-build` but has no FOLLOWUPS entry (items 1-6 each have one), and it gives no exact SPEC_ui sentence (only the constant's text is fixed). Fix: append to design/FOLLOWUPS.md "## s6-no-card-line-executor-kit" with "- Tier: S6 (mr-gui Create step 6)", "- Status: owed-to-build", "- Owning phase: S6 build", "- Source: design/SPEC_w14s2_s6_kits.md §S6-12 item 7, §S6-3, S6-E7 (walk K2)", "- Owed: SPEC_ui §8.3 gets, directly under the no-card line, the bullet: on Build my own, when the row whose token mr's `card: none` line names has more than one kit, the line (hint role) \"The card and this heir's key plates are in <the Executor row's title>'s kit (Executor).\"; texts.rs gets `NO_CARD_LINE_EXECUTOR_KIT` holding it, listed in WALK2_PR3_SPEC."
+
+## s6-spec-r3-m3
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-3
+- Owed: M-3 [author] §S6-6 L248-249 says the same card minted again "differs only in the re-mint line's `--height` and `--time`"; run: S6-M01 with all five consent flags gives the same card and a re-mint line that also gains "the consent flags (`--same-seed`, `--lockup-slot`, `--lockup-no-window`, `--reorder-slot`, `--hot-cold-seed`)". `tick_consent` re-Mints without clearing (create/mod.rs:3221-3234), so a per-kit saved state can survive a consent tick. The saved line still re-makes the card at its pinned height (it minted then without the flag), so no false state; only the stated reason is incomplete. Fix: replace "differs only in the re-mint line's `--height` and `--time`" with "differs only in the re-mint line's `--height`, `--time` and consent flags".
+
+## s6-spec-r3-m4
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-4
+- Owed: M-4 [author] Uncited cite wrong line: §S6-0 L11 "at rw:design/SPEC_w14s2_s4_create.md@8b0d8d16:L728 "**Step 6's kit cards** are today's step 5 kit cards"": the anchor is at L725 (`git show 8b0d8d16:design/SPEC_w14s2_s4_create.md | grep -n` gives 725). The gate skips it (no "(at"). Fix: "L728" -> "L725" in that cite (run: with "(at" added the gate reports "ok cite …L725", rc 0). The other four uncited cites (L69, L114, L196, L286) check OK by script.
+
+## s6-spec-r3-m5
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-5
+- Owed: M-5 [author] SPEC_ui D24-E34 (4) (L906-L912) says a kit card's "Tab stops are its "Show this kit's notes" and, open, its notes block"; S6 adds "Save this kit's notes" and the per-kit "Saved to <path>." block (and a plain card's button) with no erratum, and states no Tab order. Derivable from layout (left to right, top to bottom), so Minor. Fix: add to §S6-6 after "Each kit's state is its own.": "On Build my own a kit card's Tab stops are, in order, "Show this kit's notes", "Save this kit's notes", its "Saved to <path>." line while shown, and, open, its notes block; a plain "Kit" card's are its block, its button and its "Saved to <path>." line."
+
+## s6-spec-r3-m6
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-6
+- Owed: M-6 [author] A per-kit save of kit B to the file kit A was saved to (holder edits the path and confirms Replace) leaves A's card showing "Saved. Save again" and "Saved to <path>." while the file holds B's notes. Conditions: path edited away from the default AND Replace confirmed (the replace question warns). Same class as filed s6-spec-r1-m2 (per-kit vs whole-file); extend that entry to kit vs kit.
+
+## s6-spec-r3-m7
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-7
+- Owed: M-7 [pre-existing, S4] On Build my own, step 5's "Keep a copy" text is SPEC_ui's KEEP_COPY_TEXT ending "Each holder needs their own kit's part (step 5 shows which)." (texts.rs:519-522, set for every entry at mr-gui create_round.rs:746), but Build my own's kits are on step 6, beside the per-kit Save S6 adds. S6 re-labels that section's button (S6-E4) but leaves its pointer wrong. Fix (needs a wording choice, so for the coordinator): a Build my own form reading "(step 6 shows which, and saves each kit's notes)", PROVISIONAL as S6-W6.
+
+## s6-spec-r3-m8
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-8
+- Owed: M-8 [author] §S6-12 item 2 places the pointer "under S5's" (FOLLOWUPS s6-spec-ui-pointer); S5's pointer is still owed-to-build (FOLLOWUPS L2591 `s5-spec-ui-pointer`), not in SPEC_ui (only S4's at L4293). Lands fine if S5's build lands first; else the builder must choose. Fix: "under S5's (or, while S5's is absent, under S4's line "The Build my own entry (step 1's fourth card) is specified in design/SPEC_w14s2_s4_create.md.")".
+
+## s6-spec-r3-m9
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md M-9
+- Owed: M-9 [author] Row S6-M07's title says the Executor's kit is "unsealed", but its `out sealed in a tamper-evident bag: …` is heir1's kit and nothing pins helper1's kit (the gate's `out!` is whole-stdout); the row is cited nowhere. Fix: retitle "```mr-row S6-M07 an Executor who keeps no heir's card still gets a kit (helper1, no card: none line); the Sealed heir's kit (heir1) holds the bag" (run: gate rc 0, "ok row S6-M07").
+
+## s6-spec-r3-n1
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md N-1
+- Owed: N-1 [author] §S6-0 L64 "mr names them `creator`, `cosigner1` (two kits) and `helper1` (rows S6-M01, S6-M02)": S6-M02 has no helper1.
+
+## s6-spec-r3-n2
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md N-2
+- Owed: N-2 [fold 550f024] §S6-12 item 7 cites "texts.rs:702" with no commit; S5's build will move it (cite `@8b0d8d16`).
+
+## s6-spec-r3-n3
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: design/agent-reports/review-w14s2-s6-spec-r3.md N-3
+- Owed: N-3 [author] §S6-6 L271-272 "(`Verify`, `Procedure` in at mr:…" reads "in at"; write "in mr:crates/mr-cli/src/main.rs (at mr:…)" so the gate checks the cite.
+
+## s6-spec-gate-tmp-leak
+
+- Tier: S6 (mr-gui Create step 6)
+- Status: deferred-minor
+- Owning phase: S6 build
+- Source: coordinator observation 2026-11-07 (171 `/tmp/s6gate-*` dirs on 13764k)
+- Owed: `scripts/s6-spec-gate.sh` keeps its `tempfile.mkdtemp(prefix="s6gate-")` dir whenever the gate fails (L157 removes it only when there are no fails), so every `--self-test` plant leaves one; the `--self-test` `mktemp -d` dir (L264) is never removed. Also both live under /tmp (RULES: never under /tmp for builds; here scratch only). Fix: `trap` cleanup of both dirs, keeping them only with an opt-in env var for debugging.
 ## s5-plan-r1-m1
 
 - Tier: S5 (mr-gui Create step 4)
@@ -3243,6 +3466,147 @@ line reads "pending" until the owning thread files the primary entry.
 - Owning phase: save/load v0 phases 1 and 3
 - Source: design/agent-reports/review-saveload-spec-r3.md Minor list, unnumbered last item
 - Owed: §SL-17's "Existing tests that change" misses crates/mr-gui/tests/w38_xvfb.rs (ignored Xvfb tests): `START` (L460, three start buttons) goes stale when phase 1 adds "Open saved work", and `MINT_PAGE` (L465, header stops) when Create's header gains Save (phase 1) and Close (phase 3). Two buttons labelled "Save" (header and dialog) can make `by_label(&app, "Save")` ambiguous: the plan names which each test means.
+
+## preset-wording-review
+
+- Tier: Preset multi-role (mr-gui Create step 2)
+- Status: deferred-minor
+- Owning phase: Preset multi-role build
+- Source: design/SPEC_preset_multi_role.md §PM-11
+- Owed: the drafted texts PT-1 to PT-6 (the disabled Co-signer reason, the disabled letter reason, the per-role set label, the per-role seeds item, the letter item in K2's form, step 2's instruction), and the S4 texts §PM-13 drafts (A2, A4, A11, A12), go to the one wording review after all specs (memory wording-review-deferred), with the master list once it exists.
+
+## preset-spec-ui-texts
+
+- Tier: Preset multi-role (mr-gui Create step 2)
+- Status: owed-to-build
+- Owning phase: Preset multi-role build
+- Source: design/SPEC_preset_multi_role.md §PM-12 item 1
+- Owed: SPEC_ui §8.3 takes errata PE-1 to PE-7 and the texts PT-1 to PT-6, with the pointer "Multi-role rows of the Preset entry are specified in design/SPEC_preset_multi_role.md.", so `create_texts_are_the_specs` keeps reading every Create text from SPEC_ui. Closed by the build's GREEN commit.
+
+## preset-mr-heir-check-per-kit
+
+- Tier: mr (mr-codec §5c heir check)
+- Status: deferred-minor
+- Owning phase: Preset multi-role build (carry to mr's FOLLOWUPS; owner decided at mr's next §5c edit)
+- Source: architect-preset-multi-role-redo O4; design/SPEC_preset_multi_role.md rows PM-02, PM-10
+- Owed: mr checks the heir rule per role value, not per name: `bob=cosigner:M,F` + `bob=heir:G` on `2of3-heir` mints (exit 0, run 2026-11-07 with mr 93643997). The GUI's step 2 gate refuses it (§PM-4); it fails open only in CLI use.
+
+## preset-spec-ui-executor-quote
+
+- Tier: Preset multi-role (spec text)
+- Status: deferred-minor
+- Owning phase: Preset multi-role build
+- Source: design/SPEC_preset_multi_role.md row PM-09
+- Owed: SPEC_ui D24-E33 (8) quotes mr's refusal as "the executor names no helper role (the run declares no helper role)" (run at 922027fe); the installed mr (93643997) prints "the executor names no helper role and no executor role without letters (the run declares no helper role and no executor role without letters)". Update the quote with its run commit. Text only; mr still refuses.
+
+## preset-architect-walk-cites
+
+- Tier: Preset multi-role (coordinator report)
+- Status: deferred-minor
+- Owning phase: Preset multi-role build
+- Source: author report design/agent-reports/author-preset-multi-role-spec.md (Nit)
+- Owed: the architect's post-walk report cites the walk notes at the wrong lines: s6-walk-notes "L13" (K2 is at L4 at coordinator 1c4df22b) and s5-walk-notes "L43" (Q14 is at L25). The spec cites the right lines; nothing reads the report's numbers.
+
+## preset-s4-minors-build
+
+- Tier: Preset multi-role (refugium-view Create menu)
+- Status: owed-to-build
+- Owning phase: Preset multi-role build
+- Source: design/SPEC_preset_multi_role.md §PM-12 item 7 (architect design/agent-reports/architect-preset-spec-stops.md STOP-2)
+- Owed: the code for §PM-13 A1 (Mint's refusal "456 days", run.rs), A2 (the classic pill disabled with its reason on a lock-less refuge; a chosen classic becomes none when the last lock goes), A4 (the Blocks after Mint hint's sentence under 4,800 blocks), A7 (the singular phrases at 1), A11 (step 2's Build my own intro) and A12 (gate items 10 and 13), with §PM-10's create_menu rows and test `pm_s4_classic_needs_lock`. Closed by the build's GREEN commit.
+
+## preset-s4-date-not-before-lead
+
+- Tier: S4 spec (`design/SPEC_w14s2_s4_create.md`)
+- Status: deferred-minor
+- Owning phase: Preset multi-role build
+- Source: architect design/agent-reports/architect-preset-spec-stops.md (STOP-2, A4)
+- Owed: a Date Not before within 30 days of Mint can make Mint start the refuge at its next epoch (as a Blocks after Mint under 4,800 blocks can, §PM-13 A4), but the Date pill's hint says nothing. The bound is a time, not a block count, and depends on the tip's time at Mint; decide whether the Date hint gains a sentence like A4's ("Under 30 days after Mint, …") and draft it for the wording review. No wrong card: Mint still mints a card whose kit notes print the epoch; the holder is only not told before Mint.
+
+## s4-spec-gate-citeless-file-failures
+
+- Tier: S4 (tooling)
+- Status: deferred-minor
+- Owning phase: Preset build
+- Source: design/agent-reports/architect-preset-spec-stops.md Findings (Nit)
+- Owed: `scripts/s4-spec-gate.sh <file>` reports a file with no cites as "failures 3" though no cite failed; say "no cites" instead of counting failures.
+
+## preset-spec-r1-m1-creator-item4-advice
+
+- Status: deferred-minor
+- Owning phase: Preset build
+- Source: design/agent-reports/review-preset-spec-r1.md@dc103a1 M-1
+- Owed: item 4's "pick another role" advice does not clear a second Creator: Creator stays ticked, so item 4 still fires; the text should name unticking Creator, and the Build my own S4:166 flaw needs the same fix.
+
+## preset-spec-r1-m2-item6-one-set-text
+
+- Status: deferred-minor
+- Owning phase: Preset build
+- Source: design/agent-reports/review-preset-spec-r1.md@dc103a1 M-2
+- Owed: item 6's one-set text "Tick the seeds <row title> keeps, or remove them." reaches Co-signer+Executor and Heir+Executor rows, where "remove them" also removes the Executor; choose the text by ticked-role count as item 8 does.
+
+## preset-spec-r1-m3-k2-nocard-kit-title
+
+- Status: deferred-minor
+- Owning phase: Preset build
+- Source: design/agent-reports/review-preset-spec-r1.md@dc103a1 M-3
+- Owed: the K2 no-card line (texts.rs:619 NO_CARD_LINE) names "<row title>'s kit", which matches no card once the Executor row has two kits; the spec says no kit-step text changes, but this one's referent does.
+
+## preset-spec-r1-m4-single-role-exceptions
+
+- Status: deferred-minor
+- Owning phase: Preset build
+- Source: design/agent-reports/review-preset-spec-r1.md@dc103a1 M-4
+- Owed: the "sees and does exactly what it does today" exception list omits two single-role changes: Co-signer disabled under PT-1 on `owner-heir(-tr)`, and a preset change unticking a lone Co-signer (§PM-2 :152-155); add both.
+
+## preset-spec-r1-n1-pm01-kit-count-cite
+
+- Status: deferred-minor
+- Owning phase: Preset build
+- Source: design/agent-reports/review-preset-spec-r1.md@dc103a1 N-1
+- Owed: the mr-row headers say "four kits" for PM-01; cite PM-01's four `kit` lines as the proof that role values equal kits, since they are gated.
+
+## preset-spec-r2-m1-s4-type-change-unreachable
+
+- Status: deferred-minor
+- Owning phase: Preset build
+- Source: design/agent-reports/review-preset-spec-r2.md@6f7e907 M-1
+- Owed: `design/SPEC_w14s2_s4_create.md:623` "its last Decaying multisig changes type" describes a case no S4 editor allows (no editor changes a path's type); drop or reword the clause.
+
+## preset-spec-r2-n1-last-lock-wording
+
+- Status: deferred-minor
+- Owning phase: Preset build
+- Source: design/agent-reports/review-preset-spec-r2.md@6f7e907 N-1
+- Owed: `design/SPEC_preset_multi_role.md:550` "removing the last lock" should match S4's ticked-box wording.
+
+## preset-spec-r3-m1-pm3-notice-seat-set
+
+- Status: deferred-minor
+- Owning phase: preset multi-role build
+- Source: design/agent-reports/review-preset-spec-r3.md@0cbabb5 M-1
+- Owed: PM-3 "Notices" / PM-4 vs WT-HEIR advice. The item 9 notice stands "under the row's Heir set", but when the offending any-time seeds sit in the row's Co-signer set (the spec's own Example variant: Bob Co-signer M,F + Heir G) the text says "Untick some of them" and the user looking under the Heir set sees only G. Followed literally, unticking G leaves the refusal (M,F remain) and trades it for PT-4. Fails closed, names the seats, "pick another role" also works; needs multi-role plus two Key seats. Fix (design question, not blocking): place the item 9 notice under the first set that holds one of the named seats' seeds, in the order Creator, Co-signer, Heir.
+
+## preset-spec-r3-m2-pm4-creator-heir-notice
+
+- Status: deferred-minor
+- Owning phase: preset multi-role build
+- Source: design/agent-reports/review-preset-spec-r3.md@0cbabb5 M-2
+- Owed: PM-4 vs PM-3 item 9: a row with Creator and Heir ticked. PM-4 says "any of its sets (its Co-signer set and its Heir set; a row with Creator and Heir ticked is refused by item 5 first)". It does not say whether item 9's amber notice also shows for that row (the Creator's set can hold the Owner letter, so the union with the Creator set would also fail). Two amber notices versus one is an implementer choice; the gate is closed either way. Fix wording, add to PM-4 after "refused by item 5 first": "; item 9 judges only a row's Co-signer and Heir sets and shows no notice for a row that also has Creator ticked."
+
+## preset-spec-r3-m3-untick-executor-mr-text
+
+- Status: deferred-minor
+- Owning phase: preset multi-role build
+- Source: design/agent-reports/review-preset-spec-r3.md@0cbabb5 M-3
+- Owed: PM-8 closing paragraph / PM-2: the one unpre-empted refusal reaches the holder as mr's raw text "mr: `--heir-card` value 1: the executor names no helper role and no executor role without letters (the run declares no helper role and no executor role without letters)" at step 3's path call, with no remedy naming step 2's "How this heir's card is kept". Fails closed, pre-existing (D24-E33 (8)), now reachable by one more route (untick Executor). Filed as follow-up candidate: a step 2 gate item or a lead text for it.
+
+## preset-spec-r3-n1-ui-quote-mr-text
+
+- Status: deferred-minor
+- Owning phase: preset multi-role build
+- Source: design/agent-reports/review-preset-spec-r3.md@0cbabb5 N-1
+- Owed: SPEC_ui_refugium_wallet.md:4546 still quotes the old mr text "(the run declares no helper role)", while PM-8 row PM-09 pins mr 93643997's longer text; PE-4 edits that sentence's other words but not the quote. Fix: add to PE-4 "and the quoted mr text reads as row PM-09's".
 
 ## tempfix-wd-m1-only-untested
 

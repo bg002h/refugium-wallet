@@ -18,7 +18,7 @@ entry asks for people and roles first, then the card's refuges on a plane, each 
 made of spending paths picked from a menu. The seeds, seats, letters and templates are
 derived from those choices and shown (U7). The entry then makes one `mr create --shapes`
 call. The preset entry (step 1's three preset cards and everything after them) is
-unchanged, because the presets are frozen (W71).
+unchanged, because the presets are frozen (W71). Multi-role rows of the preset entry: design/SPEC_preset_multi_role.md.
 
 **What it does not do.** It does not specify mr. mr's S2 lines are quoted as the
 installed mr prints them. The reminder is the wallet's (S3: 50% of the next watched path's opening, or 3 months before an after() path's height); this file computes none (S4-9).
@@ -103,7 +103,7 @@ closing sitting, signer registration and the first address are not part of this
 version."
 
 **Intros.**
-- Step 2: "Add everyone who will hold a key, starting with yourself, and tick each one's
+- Step 2: "Add everyone who will hold a key or be an executor, starting with yourself, and tick each one's
   roles. Names stay on this computer and never go on a card or plate."
 - Step 3: "A refuge is one wallet with its own coins. Put each refuge where it fits:
   small and cheap to spend at the top, large and costlier to spend at the bottom. Then
@@ -358,7 +358,7 @@ hint, or its refusal in amber, under it:
 |---|---|---|---|
 | a wait, Blocks | 1 to 65,535 | "Enter a whole number of blocks from 1 to 65,535." | "About <wait_text(b)> after each deposit or move." |
 | a wait, Days | 1 to 388 | "Enter a whole number of days from 1 to 388." | "Bitcoin counts a wait in days in steps of 512 seconds, so up to 388 days." |
-| Not before, Blocks after Mint | 1 to 525,600; 65,535 to 525,600 on a Secondary heir path (U9) | "Enter a whole number of blocks from 1 to 525,600."; Secondary heir: "Enter a whole number of blocks from 65,535 to 525,600: a secondary heir's date is at least 65,535 blocks after Mint." | "About <wait_text(o)> after Mint." |
+| Not before, Blocks after Mint | 1 to 525,600; 65,535 to 525,600 on a Secondary heir path (U9) | "Enter a whole number of blocks from 1 to 525,600."; Secondary heir: "Enter a whole number of blocks from 65,535 to 525,600: a secondary heir's date is at least 65,535 blocks after Mint." | "About <wait_text(o)> after Mint."; under 4,800 blocks it adds "Under 4,800 blocks, the card may start this refuge at its next epoch, so this path may open 52,560 blocks later." (§PM-13 A4) |
 | Not before, Date (UTC) | YYYY-MM-DD, after today's UTC date and no later than 2038-01-19; on a Secondary heir path, from today's UTC date + 457 days | "Enter a date as YYYY-MM-DD, after today and no later than 2038-01-19."; Secondary heir: "Enter a date as YYYY-MM-DD, from <today + 457 days> to 2038-01-19: a secondary heir's date is at least 455 days after Mint." | "Bitcoin's date locks end at 2038-01-19. Block heights have no such limit." |
 
 Notes on the table:
@@ -402,7 +402,7 @@ The row text after "Spending path <j>: " is built only from the holder's inputs,
 - Both: "from <nb>, and <wait> after each deposit".
 
 `<wait>` is "<b> blocks (about <wait_text(b)>)" or "<d> days". `<nb>` is "<o> blocks
-after Mint" or "<YYYY-MM-DD> (UTC)".
+after Mint" or "<YYYY-MM-DD> (UTC)". At 1 they read "1 block (about <wait_text(1)>)", "1 day" and "1 block after Mint" (§PM-13 A7).
 
 **Decaying multisig.** `<who>, <when>` reads "<k0> of <names> <when0>, then <k1> of them
 once a coin has waited <w1>". `<when0>` is the path's own `<when>`, so "any
@@ -516,11 +516,11 @@ the bar's reason is the first that applies, in this order:
 9. "<row title> is on no spending path: add them to one, or remove them at step 2." (the
    first person, in row order, with a role other than Executor who is on no path). For the Creator's row the text is "<row title> is on no spending path: add them to one."
 10. "This card needs <n> seeds, and one card tells at most 16 seeds apart by letter:
-    remove a person at step 2." with, when the Creator has an emergency key, ", or remove
+    remove people who hold a key at step 2 until it needs 16 or fewer." with, when the Creator has an emergency key and n is 17, ", or remove
     every emergency key path" before the full stop (n is S4-7's count of seeds, over 16)
 11. "<later refuge name> is the same as <earlier refuge name>: a card cannot hold two refuges with the same spending paths. Change one of them, or remove one." (the first refuge, in plane order, whose shapes-file block (S4-8) equals an earlier refuge's block in every line but `name`; <earlier refuge name> is the lowest such refuge; mr's "shapes a and b are equal", row S4-M20)
 12. "<refuge name> has more ways to sign than mr can check (over 4,096 spending paths). Give its Decaying multisig fewer people or fewer keys at first, or use a Multisig instead." (the first refuge, in plane order, whose S4-8 template mr-codec's own work-limit test refuses: `mr_codec::cost::path_limit` (at crates/mr-codec/src/cost.rs@34e5a635:69 "pub fn path_limit") on the root of `mr_codec::walk::unit_walk` (at crates/mr-codec/src/walk.rs@34e5a635:256 "pub fn unit_walk") of the descriptor of `mr_codec::template::parse_template(<template>, Keys::Synthetic, <the session's network>)` (at crates/mr-codec/src/template.rs@34e5a635:261 "pub fn parse_template") returns `Error::TooManyPaths`; any other result leaves the refuge to Mint; no key is needed, so the holder sees it before step 4; row S4-M21). Items 11 and 12 build blocks and templates at height 0, so a Blocks after Mint o is `after(o)`; neither the equality nor the path count depends on the height (architect s4-build-choices-4 Q3).
-13. "This card needs <n> seats, and one card holds at most 32: put fewer people on one refuge's spending paths, or remove a person at step 2." (n is S4-8's seat count, over 32; mr refuses a 33rd seat with "@32 is out of range: a card holds at most 32 keys", rows S4-M22 and S4-M22b; erratum S4-E1, the architect's plan-r1 ruling on plan review r1 I-5. Why: without it a request that passes every other item asks for every key at step 4 and is then refused at Mint with a text whose remedy is at step 3)
+13. "This card needs <n> seats, and one card holds at most 32: put fewer people on one refuge's spending paths, or remove a person who holds a key at step 2." (n is S4-8's seat count, over 32; mr refuses a 33rd seat with "@32 is out of range: a card holds at most 32 keys", rows S4-M22 and S4-M22b; erratum S4-E1, the architect's plan-r1 ruling on plan review r1 I-5. Why: without it a request that passes every other item asks for every key at step 4 and is then refused at Mint with a text whose remedy is at step 3)
 
 Items 2 to 8 and 12 also show in amber under the item they name. Items 9, 10, 11 and 13 show at the top
 of the plane. Item 1 shows only as the bar's reason (architect s4-build-choices-6 Q1). Each is its own selectable block.
@@ -620,7 +620,7 @@ wait's value. Equal timers make one step down to k1 (PROVISIONAL, Q4; rows S4-M0
 empty line:
 - `template <the template>`.
 - `slots none`. In Advanced, each refuge card adds "Slot table" with the pills none and
-  classic, and that block writes `slots classic`. Advanced to Guided sets every refuge's Slot table to none, a step 3 change when one was classic, as step 1's slot table becomes none (architect s4-build-choices-4 Q3). The switch is not made at step 3, so step 2's notices on the plane stay; the Slot table pill is made at step 3 and clears them (architect s4-build-choices-5 Q3).
+  classic, and that block writes `slots classic`. On a refuge none of whose spending paths is a Decaying multisig or has its "Wait after each deposit" or "Not before" box ticked (whatever its field holds: an empty or refusing field is refused by step 3's gate, S4-6 item 4), classic is disabled with the reason "Classic needs a lock: give one of this refuge's spending paths a wait or a Not before.", as a disabled type pill is (S4-5); when classic is chosen and the refuge's last such box is unticked, its last such path is removed, or its last Decaying multisig changes type, the pill becomes none, a step 3 change. Why: mr refuses classic on a refuge with no lock (§PM-13 A2). Advanced to Guided sets every refuge's Slot table to none, a step 3 change when one was classic, as step 1's slot table becomes none (architect s4-build-choices-4 Q3). The switch is not made at step 3, so step 2's notices on the plane stay; the Slot table pill is made at step 3 and clears them (architect s4-build-choices-5 Q3).
 - `delta-blocks 52560` when any path of the refuge has a Blocks after Mint Not before.
 - `delta-seconds 31536000` when any path has a Date Not before (PROVISIONAL, Q5). A
   refuge with both writes both.
@@ -684,7 +684,7 @@ Mint, its job, its gate and its consents are today's step 4
 
 **Before the call**, Mint refuses when a Secondary heir path's Date is under
 39,321,000 s past the tip's time (U9). The text is "Spending path <j> of <refuge name>:
-its date must be at least 455 days after the current block's time. Pick a later date at
+its date must be at least 456 days after the current block's time. Pick a later date at
 step 3." It shows as a Mint job's reply text does, in place of a result; a Minted card stays (architect s4-build-choices-7 Q1).
 
 **Before Mint, "What Mint makes"** (at design/SPEC_ui_refugium_wallet.md:4740 "The summary before Mint") is today's card, shown at step 5, with these changes:
@@ -698,7 +698,7 @@ step 3." It shows as a Mint job's reply text does, in place of a result; a Minte
 **Minted, item 3 "Who can spend, and when"**
 (at design/SPEC_ui_refugium_wallet.md:4858 "Who can spend, and when") is built for this
 entry from mr's lines, not from step 1's preset lines. For each refuge, in mr's order:
-1. The refuge's kit-notes line, verbatim, e.g. `refuge 1 "Vault" (shape 1, id …): 4
+1. The refuge's kit-notes line, verbatim, e.g. `refuge 0 "Vault" (shape 0, id …): 4
    spending paths`.
 2. Its `spending path <n>:` lines, verbatim.
 3. Its `epoch move:` line, verbatim, if mr prints one. Each is the first block of its
@@ -712,7 +712,7 @@ entry from mr's lines, not from step 1's preset lines. For each refuge, in mr's 
 
 **Who is who.** mr's lines name each seat by its role token (`@0 (creator)`, `@2 (heir1)`),
 never by a name. Under the refuges, once, item 3 shows the line (body role; PROVISIONAL, Q23)
-"In mr's lines: <token> is <row title>, …", one pair per person on a spending path of the card, in step 2's row order, joined by ", ", then for each emergency seat "; @<i> is <row title>'s emergency key". For the example's Vault: "In mr's lines: creator is Alice, heir1 is Bob, heir2 is Carol; @1 is Alice's emergency key." A seat of an emergency seed shows its holder's token, as mr prints it
+"In mr's lines: <token> is <row title>, …", one pair per person on a spending path of the card, in step 2's row order, joined by ", ", then for each emergency seat, in seat order, "; @<i> is <row title>'s emergency key". For the example's Vault: "In mr's lines: creator is Alice, heir1 is Bob, heir2 is Carol; @1 is Alice's emergency key." A seat of an emergency seed shows its holder's token, as mr prints it
 (`@1 (creator)` in row S4-M01).
 
 **Under item 3**, once: W22's warning (U11), "Dates are estimates: a block height can be
@@ -1362,7 +1362,7 @@ because the item it names does not exist:
 - **Q2. "<creator> alone".** It is not one of the five types. Recommendation: a
   one-person Multisig, summarised "<name> alone" (F2), until more types are added.
 - **Q3. Where the menu enters.** Recommendation: a fourth step 1 card, "Build my own",
-  with its own ten-step rail; the preset entry is untouched (W71). W40's people-first
+  with its own ten-step rail; the preset entry is untouched (W71; multi-role rows: design/SPEC_preset_multi_role.md). W40's people-first
   order then holds for the menu entry only. The alternative is people first for both
   entries, which changes the frozen preset flow's order.
 - **Q4. Decaying multisig for n ≠ 3.** Recommendation: the majority at first, then 1 of
