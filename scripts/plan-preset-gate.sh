@@ -16,7 +16,7 @@
 # replace the CI jobs of every touched repo, nor coordinator/scripts/mutation-gate.sh on the final head.
 #
 # It does NOT cover: what a row's expected text means beyond the plan's QUOTE lines; layout, spoken
-# text, styling; the xvfb, regtest and Windows jobs (CI on the head); the planted-mutant runs at each
+# text, styling; the xvfb, regtest and Windows jobs (CI on the head; w38_xvfb's CHANGE+ test is name-checked only); the planted-mutant runs at each
 # GREEN and the four kill-row mutants (the build report lists them); the parked follow-ups; the
 # wording review; the mr and toolkit repositories; that S6's KIT_TITLE_WITH_ROLE is on main before G6.
 set -uo pipefail
@@ -106,7 +106,7 @@ part_build() {
     got=$(listed "$c" "$b" $names)
     if [ "$got" = "$want" ]; then good "$k $g lists $got/$want"; else bad "$k $g lists $got of $want"; fi
   done < <(filters; kills)
-  for k in view:create_round view:create_menu gui:create_round_behaviour gui:create_menu_behaviour; do
+  for k in view:create_round view:create_menu gui:create_round_behaviour gui:create_menu_behaviour gui:round_screens gui:node_screen; do
     c=${k%%:*}; b=${k##*:}
     names=$(changes | awk -v c="$c" -v b="$b" '$2==c && $3==b {print $4}' | tr '\n' ' ')
     [ -n "$names" ] || continue
@@ -141,7 +141,7 @@ run_group() { # group red|green
     read -r _ g c b names < <(kills | awk -v g="$1" '$2==g')
     [ -n "$names" ] && run_names "$1-kill" green "$c" "$b" $names
     local k
-    for k in view:create_round view:create_menu gui:create_round_behaviour gui:create_menu_behaviour; do
+    for k in view:create_round view:create_menu gui:create_round_behaviour gui:create_menu_behaviour gui:round_screens gui:node_screen; do
       c=${k%%:*}; b=${k##*:}
       names=$(changes | awk -v c="$c" -v b="$b" -v g="$1" '$2==c && $3==b && (substr($5,2)+0)<=(substr(g,2)+0) {print $4}' | tr '\n' ' ')
       [ -n "$names" ] && run_names "$1-change-$b" green "$c" "$b" $names

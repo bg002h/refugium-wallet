@@ -17,7 +17,9 @@ its `--self-test` pass on this branch (the gate script's static mode runs both).
 **What the build changes** (and nothing else): `crates/refugium-view` (`create/mod.rs`'s Preset rows,
 gate, notices, request and summary; `create/texts.rs`; `create/summary.rs`; `create/run.rs`;
 `create/menu/{path,checks,mod}.rs` for the PM-13 texts), `crates/mr-gui` (`src/create_round.rs`'s
-`rows()`, `install` and the callbacks; `ui/round/create.slint`'s `CrRow`), this repo's `design/`
+`rows()`, `install` and the callbacks; `ui/round/create.slint`'s `CrRow`; the replaced callbacks' calls
+in `tests/{create_round_behaviour,round_screens,node_screen,w38_xvfb}.rs` and `tests/common/mod.rs`'s
+`role_index`, G7), this repo's `design/`
 (`SPEC_ui_refugium_wallet.md` §8.3 additive block, `SPEC_preset_multi_role.md` edit E1 and cite
 re-points, `FIX_w14s2_s4_close.md`, `FOLLOWUPS.md`) and `scripts/s4-spec-gate.sh` (one message).
 **Not touched:** mnemonic-refugium (mr, mr-codec), the toolkit manual (spec PM-12 item 3: no `mr` or
@@ -39,7 +41,7 @@ S5's build changes (diff stat against main): `crates/refugium-view/src/create/mo
 - G2: `create/run.rs`, `create/menu/checks.rs`, `create/menu/mod.rs`, `create/mod.rs`, `tests/create_menu.rs`.
 - G3, G4, G5: `create/mod.rs`; G3 also `mr-gui/src/create_round.rs` only through the compile-forced
   callers (G7 owns the bridge).
-- G7: `mr-gui/src/create_round.rs`, `ui/round/create.slint`.
+- G7: `mr-gui/src/create_round.rs`, `ui/round/create.slint` (and mr-gui tests S5 does not touch).
 - G8: `FOLLOWUPS.md`.
 
 S6 (kits, plan `plan/w14s2-s6`) changes `create/kits.rs`, `texts.rs`, `menu/mod.rs`, `create/mod.rs`,
@@ -143,7 +145,7 @@ text, in `PathKind::ALL` order, each line `<labels joined>: <reason>`; the heir 
 ### G3 Preset rows
 
 RED: stubs the "Names" items; rewrites the compile-forced tests (CHANGE+ lines, group G3) to the new API;
-adds the eight G3 rows. GREEN: `Row` holds per-role ticks, per-role numbers and per-role letter sets;
+adds the nine G3 rows. GREEN: `Row` holds per-role ticks, per-role numbers and per-role letter sets;
 Co-signer disabled on `owner-heir`, `owner-heir-tr` (PT-1); one letter one set per row (PT-2); ticking
 adds an empty set or an Executor pill; unticking unticks the set's letters one by one with an untick's
 effects and frees the number; a step 1 preset change unticks Co-signer on every row (clearing key
@@ -200,6 +202,24 @@ reason, hints, notices); callbacks `tick-row-role(row, role-index, on)` replaces
 Creator, 1 Co-signer, 2 Heir, 3 Executor, the order of `roles`), and `toggle-row-letter(row, role-index,
 letter)` replaces `toggle-letter(row, letter)`; Build my own's `tick-role` and its handler are untouched;
 the heir pills come from `executors_for`. Build my own's `CrPerson` and its callbacks are untouched.
+`set-role` and `toggle-letter` are deleted, not kept as shims (as G3 deleted `set_role`). The existing
+mr-gui tests that call them change their calls only, in G7's RED commit (CHANGE+ lines, group G7; a STOP
+only if an expectation, not a call, changes), by this rule: `invoke_set_role(r, X)` becomes
+`invoke_tick_row_role(r, common::role_index(X), true)` (at every such call row r holds no role or only X,
+so the old bridge's untick of the other roles did nothing; a call where it holds another role is a STOP);
+`invoke_toggle_letter(r, L)` becomes `invoke_toggle_row_letter(r, common::role_index(X), L)`, X the role
+the test gave row r (the row's first ticked role other than Executor, the old bridge's choice). New in
+`crates/mr-gui/tests/common/mod.rs`: `pub fn role_index(role: &str) -> i32`, `creator` 0, `cosigner` 1,
+`heir` 2, `helper` 3 (mr's role words, the bridge's role-index order), panicking on any other word.
+The helpers `fill_steps_1_and_2` and `step2_with` (create_round_behaviour.rs), `create_steps_1_and_2`
+and `refused_remint_on` (round_screens.rs) and `walk_to_minted` (w38_xvfb.rs) change the same way;
+they are not tests, and a test that reaches the callbacks only through them is no CHANGE+ line (any of
+them failing at GREEN is a STOP). `w38_xvfb`'s tests are ignored outside CI's xvfb job, which runs them.
+Two tests find the Heir role control as a pill (`AccessibleRole::Tab`); PM-1 item 2 makes it a checkbox, so
+each changes that one role to `AccessibleRole::Checkbox`, label "Heir" kept, and nothing else:
+`stop_8_inputs_disabled_during_mint`'s `disabled(AccessibleRole::Tab, "Heir")` and
+`walk1_m1_pick_keeps_focus`'s `("Heir", AccessibleRole::Tab)` (Space now ticks Heir beside Creator; the
+row's focus and next-stop legs are unchanged; its comment's "pick a role" becomes "tick a role").
 `s4c_redraw_reads_the_clock` reads the shown bar text (`s4-close-fix-r1-n5`). CrPicker gains
 `reason-lines: [string]`, filled from `picker_reason_lines()` in create_round.rs `picker()`; create.slint's
 `for k in root.picker.kinds: VerticalLayout { if !k.enabled: Muted { text: k.reason; } }` becomes
@@ -352,6 +372,18 @@ CHANGE+ view create_round step5_kit_cards_executor G6
 CHANGE+ view create_round stop_6_tokens_keep_numbers G3
 CHANGE+ gui create_round_behaviour create_step2_glance_on_screen G7
 CHANGE+ gui create_round_behaviour s4c_redraw_reads_the_clock G7
+CHANGE+ gui create_round_behaviour create_step2_page_order G7
+CHANGE+ gui create_round_behaviour create_cleared_notice_on_screen G7
+CHANGE+ gui create_round_behaviour create_step4_first_words_on_screen G7
+CHANGE+ gui create_round_behaviour stop_2_save_waits_on_screen G7
+CHANGE+ gui create_round_behaviour ratify_item_34_guided_consent_text G7
+CHANGE+ gui create_round_behaviour ratify_item_34_save_dialog_waits_guided_text G7
+CHANGE+ gui round_screens create_rail_on_screen G7
+CHANGE+ gui round_screens create_step5_executor_on_screen G7
+CHANGE+ gui node_screen node_states_6_7_9_reach_other_screens G7
+CHANGE+ gui w38_xvfb w38_real_x11_shift_tab_on_minted G7
+CHANGE+ gui create_round_behaviour stop_8_inputs_disabled_during_mint G7
+CHANGE+ gui round_screens walk1_m1_pick_keeps_focus G7
 CHANGE+ view create_round create_pr3_texts_are_the_specs G5
 CHANGE+ view create_menu s5p_too_many_seeds G2
 
@@ -363,7 +395,8 @@ VIA view create_menu gate_limit_legs s4_refuges_gate_order
 
 The helpers `owner_heir`, `same_seed_fixture` and `build` in `tests/create_round.rs` and `create_example`
 in `tests/watch_support/mod.rs` call the old API and change with G3 (they are not tests). Tests other
-than those in the CHANGE lines that call a removed item are found by the compiler at G3's RED commit; each is added to a
+than those in the CHANGE lines that call a removed item are found by the compiler at G3's RED commit (G7's for the
+mr-gui callbacks); each is added to a
 `CHANGE+` line in the same commit with its group (a STOP only if its expectation, not its call, changes).
 
 ### Row legs (what each row asserts beyond the spec's Asserts cell, and the wrong build it catches)
