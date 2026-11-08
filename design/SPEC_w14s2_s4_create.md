@@ -163,7 +163,7 @@ with its own plate of that seed (rows S4-M15, S4-M15b).
 2. "Pick a role for <row title>." (unchanged)
 3. "Make one person the Creator: the one making this setup, who keeps a seed of it."
    (unchanged)
-4. "Only one person can be the Creator: pick another role for <row title>." (unchanged)
+4. "Only one person can be the Creator: untick Creator for <row title>." (erratum: Preset spec §PM-13 A16)
 5. "<row title> is the Creator, who holds no other role: untick their other roles." (a
    Creator row with another role ticked; row S4-M14; PROVISIONAL, Q18)
 6. "Two people are called "<row title>": give each their own name." when the two titles
@@ -287,12 +287,12 @@ When the chosen pill becomes disabled (a change of ticks), it is no longer chose
 
 There are five types (the brief), in this order, as pills. Each type's info button (W41)
 opens its text below the pills (PROVISIONAL, Q10): after each pill, a quiet button "About", spoken "About <type>" and enabled whatever its pill, shows that type's info text alone directly under the pill row; a second press hides it, and another type's button shows that type's text in its place (architect s4-build-choices-11 Q2). Each pill is enabled or disabled by
-the people ticked, and a disabled pill shows its reason under the pills, spoken as its
-description.
+the people ticked, and the disabled pills' reasons stand under the pills, one line per distinct reason, in pill order: "<the names of the pills it disables, joined by ', ' with ' and ' before the last>: <reason>".
+Each pill's spoken description stays its reason alone.
 
 | Pill | Enabled when | Disabled reason |
 |---|---|---|
-| Primary heir | exactly one person is ticked and Heir is one of their roles | none ticked or several: "For one heir: tick one person."; one non-heir: "<row title> is not an heir: tick Heir for them at step 2.", or, when they are the Creator, "<row title> is the Creator, who cannot also be an heir: tick an heir instead, or add one at step 2." |
+| Primary heir | exactly one person is ticked and Heir is one of their roles | none ticked or several: "Tick one person, an heir." (PROVISIONAL); one non-heir: "<row title> is not an heir: tick Heir for them at step 2.", or, when they are the Creator, "<row title> is the Creator, who cannot also be an heir: tick an heir instead, or add one at step 2." |
 | Secondary heir | as Primary heir | as Primary heir |
 | Multisig | at least one person is ticked | "Tick at least one person." |
 | Decaying multisig | at least two people are ticked | "Tick at least two people." |
@@ -620,7 +620,7 @@ wait's value. Equal timers make one step down to k1 (PROVISIONAL, Q4; rows S4-M0
 empty line:
 - `template <the template>`.
 - `slots none`. In Advanced, each refuge card adds "Slot table" with the pills none and
-  classic, and that block writes `slots classic`. On a refuge none of whose spending paths is a Decaying multisig or has its "Wait after each deposit" or "Not before" box ticked (whatever its field holds: an empty or refusing field is refused by step 3's gate, S4-6 item 4), classic is disabled with the reason "Classic needs a lock: give one of this refuge's spending paths a wait or a Not before.", as a disabled type pill is (S4-5); when classic is chosen and the refuge's last such box is unticked, its last such path is removed, or its last Decaying multisig changes type, the pill becomes none, a step 3 change. Why: mr refuses classic on a refuge with no lock (§PM-13 A2). Advanced to Guided sets every refuge's Slot table to none, a step 3 change when one was classic, as step 1's slot table becomes none (architect s4-build-choices-4 Q3). The switch is not made at step 3, so step 2's notices on the plane stay; the Slot table pill is made at step 3 and clears them (architect s4-build-choices-5 Q3).
+  classic, and that block writes `slots classic`. On a refuge none of whose spending paths is a Decaying multisig or has its "Wait after each deposit" or "Not before" box ticked (whatever its field holds: an empty or refusing field is refused by step 3's gate, S4-6 item 4), classic is disabled with the reason "Classic needs a lock: give one of this refuge's spending paths a wait or a Not before.", as a disabled type pill is (S4-5); when classic is chosen and the refuge's last such box is unticked or its last such path is removed, the pill becomes none, a step 3 change. Why: mr refuses classic on a refuge with no lock (§PM-13 A2). Advanced to Guided sets every refuge's Slot table to none, a step 3 change when one was classic, as step 1's slot table becomes none (architect s4-build-choices-4 Q3). The switch is not made at step 3, so step 2's notices on the plane stay; the Slot table pill is made at step 3 and clears them (architect s4-build-choices-5 Q3).
 - `delta-blocks 52560` when any path of the refuge has a Blocks after Mint Not before.
 - `delta-seconds 31536000` when any path has a Date Not before (PROVISIONAL, Q5). A
   refuge with both writes both.
